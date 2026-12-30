@@ -11,7 +11,7 @@ import type { SchemaEdge, SchemaNode } from '@/common/types/model/schema/schema'
 import { createEditorStore } from '@/editor';
 import { ContractsScreen } from '@/features/contracts';
 import { ensureContractsNamespace, initI18n } from '@/i18n';
-import { docOf, http, world, type World } from '@tests/editor/session-contracts/support';
+import { docOf, http, createWorld, type World } from '@tests/editor/session-contracts/support';
 
 beforeAll(async () => {
   initI18n('ru');
@@ -23,30 +23,36 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const frame = ({ trail, content, status }: ContractsFrameParts) => (
-  <div>
-    <nav aria-label="trail">{trail.map((t) => t.label).join(' / ')}</nav>
-    <div role="status">{status}</div>
-    {content}
-  </div>
-);
+function frame({ trail, content, status }: ContractsFrameParts) {
+  return (
+    <div>
+      <nav aria-label="trail">{trail.map((crumb) => crumb.label).join(' / ')}</nav>
+      <div role="status">{status}</div>
+      {content}
+    </div>
+  );
+}
 
 const E1: ContractSelection = { kind: 'edge', edgeId: 'e1' };
 
 /** The screen over the store of the open session; the panel actions go to Session.contracts (as the frame does). */
-function mountSession(w: World, selection: ContractSelection = E1) {
+function mountSession(world: World, selection: ContractSelection = E1) {
   const onExit = vi.fn();
   const onSelectionChange = vi.fn();
-  const names = new Map(w.project.manifest.schemas.map((s) => [s.id, s.name]));
+  const names = new Map(world.project.manifest.schemas.map((entry) => [entry.id, entry.name]));
+
+  const retry = () => {
+    void world.open().contracts.retry();
+  };
 
   render(
     <ContractsScreen
-      store={w.open().store}
+      store={world.open().store}
       selection={selection}
       onSelectionChange={onSelectionChange}
       onExit={onExit}
-      onRetry={() => void w.open().contracts.retry()}
-      onStartOver={() => w.open().contracts.startOver()}
+      onRetry={retry}
+      onStartOver={() => world.open().contracts.startOver()}
       schemaNameOf={(id) => names.get(id)}
       renderFrame={frame}
     />,
@@ -97,16 +103,21 @@ function readyStore(
   return store;
 }
 
-const n = (id: string, type: string, name: string): SchemaNode => ({ id, type, name });
-const e = (id: string, type: string, from: string, to: string): SchemaEdge => ({
-  id,
-  type,
-  from: { node: from },
-  to: { node: to },
-});
+function node(id: string, type: string, name: string): SchemaNode {
+  return { id, type, name };
+}
+
+function edge(id: string, type: string, from: string, to: string): SchemaEdge {
+  return {
+    id,
+    type,
+    from: { node: from },
+    to: { node: to },
+  };
+}
 
 /** The panel of the block: the nearest ancestor of the heading that holds the text and the buttons. */
-const panelOf = (heading: HTMLElement): HTMLElement => {
+function panelOf(heading: HTMLElement): HTMLElement {
   let el: HTMLElement | null = heading;
 
   while (
@@ -117,14 +128,14 @@ const panelOf = (heading: HTMLElement): HTMLElement => {
   }
 
   return el!;
-};
+}
 
 /**
  * The row's own target button (`[data-row-key]`). Since CT-11 a list row also holds its action buttons
  * (duplicate, delete, move: ux.md §2.1, §1.4), so the row is no longer a single button; the target is still
  * exactly one per row and is a real button.
  */
-const rowTarget = (row: HTMLElement): HTMLElement => {
+function rowTarget(row: HTMLElement): HTMLElement {
   const targets = row.querySelectorAll<HTMLElement>('[data-row-key]');
 
   expect(targets).toHaveLength(1);
@@ -133,12 +144,13 @@ const rowTarget = (row: HTMLElement): HTMLElement => {
   expect(within(row).getAllByRole('button')).toContain(target);
 
   return target;
-};
+}
 
-const buttonNames = (root: HTMLElement) =>
-  within(root)
+function buttonNames(root: HTMLElement) {
+  return within(root)
     .queryAllByRole('button')
-    .map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '');
+    .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim() ?? '');
+}
 
 const UNCHANGED = 'Схема работает как прежде; файл контрактов не изменён.';
 const CORRUPT = '{ not json';
@@ -147,44 +159,49 @@ interface BlockCase {
   row: string;
   arrange: () => Promise<World>;
   title: string;
-  text: (w: World) => string[];
+  text: (world: World) => string[];
   buttons: string[];
 }
 
 const CASES: Record<string, BlockCase> = {
   missing: {
     row: 'С-07',
-    arrange: () => world({ c: null, index: { e1: 4, e2: 1 } }),
+    arrange: () => createWorld({ c: null, index: { e1: 4, e2: 1 } }),
     title: 'Файл контрактов не найден',
-    text: (w) => [
+    text: (world) => [
       `По схеме у связей 5 контрактов, а файла`,
-      w.cRel,
+      world.cRel,
       'Его могли переместить, удалить или ещё не скачать (синхронизация, git).',
     ],
     buttons: ['Повторить', 'Начать заново', 'К схеме'],
   },
   corrupt: {
     row: 'С-08',
-    arrange: () => world({ c: CORRUPT }),
+    arrange: () => createWorld({ c: CORRUPT }),
     title: 'Файл контрактов повреждён',
-    text: (w) => [w.cRel, 'Исправьте файл или верните его из git и нажмите «Повторить».'],
+    text: (world) => [world.cRel, 'Исправьте файл или верните его из git и нажмите «Повторить».'],
     buttons: ['Повторить', 'Начать заново', 'К схеме'],
   },
   foreign: {
     row: 'С-13',
-    arrange: () => world({ beta: true, c: ({ beta }) => docOf(beta) }),
+    arrange: () => createWorld({ beta: true, c: ({ beta }) => docOf(beta) }),
     title: 'Файл контрактов принадлежит другой схеме',
-    text: (w) => [w.cRel, 'записан для схемы «Beta». Похоже, файлы схем переставили вручную.'],
+    text: (world) => [
+      world.cRel,
+      'записан для схемы «Beta». Похоже, файлы схем переставили вручную.',
+    ],
     buttons: ['Начать заново', 'К схеме'],
   },
   newer_version: {
     row: 'С-09',
     arrange: () =>
-      world({ c: ({ alpha }) => JSON.stringify({ formatVersion: 2, schemaId: alpha, edges: {} }) }),
+      createWorld({
+        c: ({ alpha }) => JSON.stringify({ formatVersion: 2, schemaId: alpha, edges: {} }),
+      }),
     title: 'Контракты записаны более новой версией приложения',
-    text: (w) => [
+    text: (world) => [
       'Обновите приложение, чтобы открыть контракты этой схемы.',
-      w.cRel,
+      world.cRel,
       'не изменится; схему можно править как обычно.',
     ],
     buttons: ['К схеме'],
@@ -192,23 +209,23 @@ const CASES: Record<string, BlockCase> = {
   io: {
     row: 'С-17',
     arrange: async () => {
-      const w = await world();
+      const world = await createWorld();
 
-      w.storage.failOn('readText', { match: (p) => p === w.cPath, times: Infinity });
+      world.storage.failOn('readText', { match: (path) => path === world.cPath, times: Infinity });
 
-      return w;
+      return world;
     },
     title: 'Не удалось прочитать контракты',
-    text: (w) => ['Проверьте, что файл на месте и доступен для чтения:', w.cRel],
+    text: (world) => ['Проверьте, что файл на месте и доступен для чтения:', world.cRel],
     buttons: ['Повторить', 'К схеме'],
   },
   conflict: {
     row: 'С-20',
-    arrange: () => world({ conflict: true }),
+    arrange: () => createWorld({ conflict: true }),
     title: 'Путь файла контрактов занят другой схемой',
-    text: (w) => [
+    text: (world) => [
       `Контракты этой схемы должны лежать в`,
-      w.cRel,
+      world.cRel,
       'но это файл схемы «Beta». Переименуйте файл одной из схем вручную',
     ],
     buttons: ['К схеме'],
@@ -218,39 +235,39 @@ const CASES: Record<string, BlockCase> = {
 describe('blocked panels of the six reasons (ux.md §2.5) through a real session', () => {
   it.each(Object.entries(CASES))(
     '%s: title, text with the path, buttons, focus on the title',
-    async (code, c) => {
-      const w = await c.arrange();
+    async (code, testCase) => {
+      const world = await testCase.arrange();
 
-      mountSession(w);
+      mountSession(world);
       await act(async () => {
-        await w.open().contracts.enter();
+        await world.open().contracts.enter();
       });
-      const heading = await screen.findByRole('heading', { level: 2, name: c.title });
+      const heading = await screen.findByRole('heading', { level: 2, name: testCase.title });
 
       expect(heading.getAttribute('tabindex')).toBe('-1');
       await waitFor(() => expect(document.activeElement).toBe(heading));
       const panel = panelOf(heading);
       const text = (panel.textContent ?? '').replace(/\s+/g, ' ');
 
-      for (const part of c.text(w)) {
+      for (const part of testCase.text(world)) {
         expect(text).toContain(part);
       }
 
       expect(text.includes(UNCHANGED)).toBe(code !== 'newer_version');
-      expect(buttonNames(panel).sort()).toEqual([...c.buttons].sort());
+      expect(buttonNames(panel).sort()).toEqual([...testCase.buttons].sort());
       expect(screen.queryByRole('alert')).toBeNull();
       // the row of 3.2.6 is in the name of the case table
-      expect(c.row).toMatch(/^С-\d\d$/);
+      expect(testCase.row).toMatch(/^С-\d\d$/);
     },
   );
 
   it('С-17 retry with the same reason: the panel stays, focus on «Повторить», status says it is still not read', async () => {
-    const w = await CASES['io']!.arrange();
+    const world = await CASES['io']!.arrange();
     const user = userEvent.setup();
 
-    mountSession(w);
+    mountSession(world);
     await act(async () => {
-      await w.open().contracts.enter();
+      await world.open().contracts.enter();
     });
     await user.click(await screen.findByRole('button', { name: 'Повторить' }));
     await waitFor(() =>
@@ -267,14 +284,14 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
   });
 
   it('С-17 retry that reads: the list with focus on the first row (FR-119)', async () => {
-    const w = await CASES['io']!.arrange();
+    const world = await CASES['io']!.arrange();
     const user = userEvent.setup();
 
-    mountSession(w);
+    mountSession(world);
     await act(async () => {
-      await w.open().contracts.enter();
+      await world.open().contracts.enter();
     });
-    w.storage.clearFailures();
+    world.storage.clearFailures();
     await user.click(await screen.findByRole('button', { name: 'Повторить' }));
     const list = await screen.findByRole('list');
     const rows = within(list).getAllByRole('listitem');
@@ -284,12 +301,12 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
   });
 
   it('С-08 start over through the session: confirm, copy on disk, empty C, status names the copy', async () => {
-    const w = await CASES['corrupt']!.arrange();
+    const world = await CASES['corrupt']!.arrange();
     const user = userEvent.setup();
 
-    mountSession(w);
+    mountSession(world);
     await act(async () => {
-      await w.open().contracts.enter();
+      await world.open().contracts.enter();
     });
     await user.click(await screen.findByRole('button', { name: 'Начать заново' }));
     const dialog = await screen.findByRole('dialog');
@@ -298,30 +315,30 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
       expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Отмена' })),
     );
     await user.click(within(dialog).getByRole('button', { name: 'Начать заново' }));
-    await waitFor(() => expect(w.phase().kind).toBe('ready'));
-    const copies = (await w.names()).filter((x) => x.endsWith('.bak.json'));
+    await waitFor(() => expect(world.phase().kind).toBe('ready'));
+    const copies = (await world.names()).filter((x) => x.endsWith('.bak.json'));
 
     expect(copies).toHaveLength(1);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toContain('Контракты начаты заново'),
     );
-    expect(JSON.parse(await w.onDisk())['edges']).toEqual({});
+    expect(JSON.parse(await world.onDisk())['edges']).toEqual({});
   });
 });
 
 describe('loading (ux.md §2.5): placeholder only after 150 ms, aria-busy, then the list', () => {
   it('С-06 / С-22 loading: 149 ms nothing, 151 ms the line; aria-busy until ready; one announcement', async () => {
-    const w = await world();
-    const held = w.storage.hold('readText', (p) => p === w.cPath);
+    const world = await createWorld();
+    const held = world.storage.hold('readText', (path) => path === world.cPath);
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    mountSession(w);
+    mountSession(world);
     // the screen draws after its namespace promise; one microtask round, no timer
     await act(async () => {});
     let entering!: Promise<void>;
 
     act(() => {
-      entering = w.open().contracts.enter();
+      entering = world.open().contracts.enter();
     });
     const busy = () => document.querySelector('[aria-busy="true"]');
 
@@ -350,7 +367,7 @@ describe('loading (ux.md §2.5): placeholder only after 150 ms, aria-busy, then 
   });
 });
 
-const TWO_SIDES = [n('a', 'service', 'Клиент'), n('b', 'service', 'Сервер')];
+const TWO_SIDES = [node('a', 'service', 'Клиент'), node('b', 'service', 'Сервер')];
 const FORMS: { form: string; contract: Contract; parts: string[] }[] = [
   {
     form: 'http',
@@ -415,7 +432,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
   it.each(FORMS)(
     '$form: a list with one row whose accessible name carries the signature',
     async ({ form, contract, parts }) => {
-      const store = readyStore(TWO_SIDES, [e('e1', form, 'a', 'b')], { e1: [contract] });
+      const store = readyStore(TWO_SIDES, [edge('e1', form, 'a', 'b')], { e1: [contract] });
 
       mountStore(store);
       const list = await screen.findByRole('list');
@@ -434,7 +451,9 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
   );
 
   it('FR-121: the http row name is the visible text in a row (title, signature, status tags), then the full responses and errors (typed by hand)', async () => {
-    const store = readyStore(TWO_SIDES, [e('e1', 'http', 'a', 'b')], { e1: [FORMS[0]!.contract] });
+    const store = readyStore(TWO_SIDES, [edge('e1', 'http', 'a', 'b')], {
+      e1: [FORMS[0]!.contract],
+    });
 
     mountStore(store);
     const row = await screen.findByRole('button', {
@@ -452,7 +471,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
 
   it('FR-121: more than six status tags - the name carries the visible «+N» after the shown tags, then the full lists', async () => {
     const statuses = [200, 201, 202, 203, 204, 205, 400, 401];
-    const store = readyStore(TWO_SIDES, [e('e1', 'http', 'a', 'b')], {
+    const store = readyStore(TWO_SIDES, [edge('e1', 'http', 'a', 'b')], {
       e1: [
         {
           ...FORMS[0]!.contract,
@@ -475,7 +494,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
 
   it('FR-119 / FR-121: a row opens the detail with focus on its heading; Esc goes back with focus on the row', async () => {
     const user = userEvent.setup();
-    const store = readyStore(TWO_SIDES, [e('e1', 'http', 'a', 'b')], {
+    const store = readyStore(TWO_SIDES, [edge('e1', 'http', 'a', 'b')], {
       e1: [FORMS[0]!.contract, { ...http('c2'), title: 'Обновление токена' } as Contract],
     });
 
@@ -507,8 +526,8 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
         direction: 'forward',
       }) as Contract;
     const store = readyStore(
-      [n('s', 'service', 'Заказы'), n('q', 'queue', 'Шина'), n('t', 'service', 'Оплата')],
-      [e('e1', 'async', 's', 'q'), e('e2', 'async', 'q', 't')],
+      [node('s', 'service', 'Заказы'), node('q', 'queue', 'Шина'), node('t', 'service', 'Оплата')],
+      [edge('e1', 'async', 's', 'q'), edge('e2', 'async', 'q', 't')],
       { e1: [msg('m1')], e2: [msg('m2')] },
     );
     const { onSelectionChange } = mountStore(store, {
@@ -528,14 +547,14 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
   });
 
   it('С-18 in the view: the index promised 5, the list shows the 3 of the file', async () => {
-    const w = await world({
+    const world = await createWorld({
       index: { e1: 4, e2: 1 },
       c: ({ alpha }) => docOf(alpha, { e1: [http('c1'), http('c2'), http('c3')] }),
     });
 
-    mountSession(w);
+    mountSession(world);
     await act(async () => {
-      await w.open().contracts.enter();
+      await world.open().contracts.enter();
     });
     const rows = within(await screen.findByRole('list')).getAllByRole('listitem');
 

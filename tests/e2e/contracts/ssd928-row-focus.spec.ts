@@ -11,13 +11,16 @@ const SCALE = 4;
 
 test.use({ locale: 'en-US', deviceScaleFactor: SCALE });
 
-const message = (id: string) => ({
-  id,
-  form: 'async',
-  name: 'Made',
-  channel: 'made',
-  direction: 'forward',
-});
+function message(id: string) {
+  return {
+    id,
+    form: 'async',
+    name: 'Made',
+    channel: 'made',
+    direction: 'forward',
+  };
+}
+
 const WORLD: World = {
   nodes: [
     { id: 'a', type: 'client', name: 'Web', x: 60, y: 60 },
@@ -49,7 +52,10 @@ const WORLD: World = {
 };
 
 type Theme = 'dark' | 'light';
-const rows = (page: Page): Locator => page.locator('[data-row-key]');
+
+function rows(page: Page): Locator {
+  return page.locator('[data-row-key]');
+}
 
 async function openSheet(page: Page, theme: Theme, forced = false): Promise<void> {
   await openWorld(page, WORLD, { viewport: { width: 1440, height: 900 } });
@@ -82,26 +88,32 @@ async function tabTo(page: Page, target: Locator, key: 'Tab' | 'Shift+Tab' = 'Ta
 
 /** Место элемента, когда оно перестало меняться (невиденные строки получают высоту при прокрутке). */
 async function settled(el: Locator) {
-  return el.evaluate(async (e) => {
+  return el.evaluate(async (element) => {
     let last = '';
 
     for (let i = 0, still = 0; i < 300 && still < 5; i++) {
       await new Promise((done) => requestAnimationFrame(done));
-      const now = JSON.stringify(e.getBoundingClientRect());
+      const now = JSON.stringify(element.getBoundingClientRect());
 
       still = now === last ? still + 1 : 0;
       last = now;
     }
 
-    const { x, y, width, height } = e.getBoundingClientRect();
+    const { x, y, width, height } = element.getBoundingClientRect();
 
-    return { x, y, width, height, radius: parseFloat(getComputedStyle(e).borderTopLeftRadius) };
+    return {
+      x,
+      y,
+      width,
+      height,
+      radius: parseFloat(getComputedStyle(element).borderTopLeftRadius),
+    };
   });
 }
 
 /** Цвет `css` на этой странице: `rgb(...)`; системные цвета берутся как есть, без подмены режимом. */
-const colorOf = (page: Page, css: string): Promise<string> =>
-  page.evaluate((css) => {
+function colorOf(page: Page, css: string): Promise<string> {
+  return page.evaluate((css) => {
     const i = document.createElement('i');
 
     i.style.cssText = `forced-color-adjust:none;background-color:${css}`;
@@ -112,6 +124,7 @@ const colorOf = (page: Page, css: string): Promise<string> =>
 
     return got;
   }, css);
+}
 
 interface Side {
   /** Цвет посередине линии рамки, если он один на всей стороне. */
@@ -143,7 +156,7 @@ async function ring(page: Page, el: Locator, at: number): Promise<Side[]> {
 
   return page.evaluate(
     async ([base64, box, clip, at, scale]) => {
-      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
       const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
       const canvas = new OffscreenCanvas(image.width, image.height);
       const context = canvas.getContext('2d')!;
@@ -153,15 +166,15 @@ async function ring(page: Page, el: Locator, at: number): Promise<Side[]> {
       const left = box.x - clip.x;
       const top = box.y - clip.y;
       const point = (x: number, y: number): string => {
-        const [i, j] = [Math.floor(x * scale), Math.floor(y * scale)];
+        const [i, row] = [Math.floor(x * scale), Math.floor(y * scale)];
 
-        if (i < 0 || j < 0 || i >= width || j >= height) {
+        if (i < 0 || row < 0 || i >= width || row >= height) {
           return 'за краем снимка';
         }
 
-        const k = (j * width + i) * 4;
+        const index = (row * width + i) * 4;
 
-        return `rgb(${data[k]}, ${data[k + 1]}, ${data[k + 2]})`;
+        return `rgb(${data[index]}, ${data[index + 1]}, ${data[index + 2]})`;
       };
 
       const common = (all: string[]): string => {
@@ -171,48 +184,50 @@ async function ring(page: Page, el: Locator, at: number): Promise<Side[]> {
           count.set(one, (count.get(one) ?? 0) + 1);
         }
 
-        return [...count].sort((a, b) => b[1] - a[1])[0]![0];
+        return [...count].sort((leftEntry, right) => right[1] - leftEntry[1])[0]![0];
       };
 
       const px = 1 / scale;
       const inset = box.radius + 4;
-      /** `d` - расстояние от края внутрь, `t` - вдоль стороны. */
-      const sides: [number, (t: number, d: number) => string][] = [
-        [box.width, (t, d) => point(left + t, top + d)],
-        [box.height, (t, d) => point(left + box.width - d, top + t)],
-        [box.width, (t, d) => point(left + t, top + box.height - d)],
-        [box.height, (t, d) => point(left + d, top + t)],
+      /** `depth` - расстояние от края внутрь, `offset` - вдоль стороны. */
+      const sides: [number, (offset: number, depth: number) => string][] = [
+        [box.width, (offset, depth) => point(left + offset, top + depth)],
+        [box.height, (offset, depth) => point(left + box.width - depth, top + offset)],
+        [box.width, (offset, depth) => point(left + offset, top + box.height - depth)],
+        [box.height, (offset, depth) => point(left + depth, top + offset)],
       ];
 
       return sides.map(([length, look]) => {
         const along: number[] = [];
 
-        for (let t = inset; t < length - inset; t += px) {
-          along.push(t);
+        for (let offset = inset; offset < length - inset; offset += px) {
+          along.push(offset);
         }
 
-        const color = common(along.map((t) => look(t, at + 1)));
+        const color = common(along.map((offset) => look(offset, at + 1)));
         const across: number[] = [];
 
-        for (let d = at + 1.5 * px; d < at + 2 - px; d += px) {
-          across.push(d);
+        for (let depth = at + 1.5 * px; depth < at + 2 - px; depth += px) {
+          across.push(depth);
         }
 
-        const part = (ok: (t: number) => boolean) => along.filter(ok).length / along.length;
+        const part = (ok: (offset: number) => boolean) => along.filter(ok).length / along.length;
         // браузер рисует край на целом пикселе, а место элемента бывает дробным: сдвиг до половины пикселя
-        const shifted = [0, 1, -1, 2, -2].map((n) => {
-          const by = n * px;
+        const shifted = [0, 1, -1, 2, -2].map((shift) => {
+          const by = shift * px;
           const beyond = [at - 1.5 * px + by, at + 2 + 1.5 * px + by];
 
           return {
             color,
-            solid: part((t) => across.every((d) => look(t, d + by) === color)),
-            thin: part((t) => beyond.every((d) => look(t, d) !== color)),
-            inside: common(along.map((t) => look(t, 3))),
+            solid: part((offset) => across.every((depth) => look(offset, depth + by) === color)),
+            thin: part((offset) => beyond.every((depth) => look(offset, depth) !== color)),
+            inside: common(along.map((offset) => look(offset, 3))),
           };
         });
 
-        return shifted.sort((a, b) => b.solid + b.thin - a.solid - a.thin)[0]!;
+        return shifted.sort(
+          (leftShift, right) => right.solid + right.thin - leftShift.solid - leftShift.thin,
+        )[0]!;
       });
     },
     [png.toString('base64'), box, clip, at, SCALE] as const,
@@ -235,7 +250,9 @@ async function expectRing(page: Page, el: Locator, name: string, color: string, 
   return got;
 }
 
-const accent = (page: Page) => colorOf(page, 'var(--color-accent)');
+function accent(page: Page) {
+  return colorOf(page, 'var(--color-accent)');
+}
 
 for (const theme of ['dark', 'light'] as const) {
   test(`S-1, S-2 рамка строки со всех сторон, ${theme}`, async ({ page }) => {

@@ -10,7 +10,11 @@ afterEach(async () => {
 });
 
 const [nodes, edges] = webApi();
-const status = () => screen.getByRole('status');
+
+function status() {
+  return screen.getByRole('status');
+}
+
 const sel = { kind: 'edge', edgeId: 'e1' } as const;
 
 describe('смена языка в виде контрактов (SSD-900)', () => {

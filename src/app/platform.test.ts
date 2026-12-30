@@ -375,31 +375,33 @@ describe('loadPlatform', () => {
     const second = await loadPlatform();
 
     expect(second.storage).toBe(first.storage);
-    const [a, b] = await Promise.all([loadPlatform(), loadPlatform()]);
+    const [platform, samePlatform] = await Promise.all([loadPlatform(), loadPlatform()]);
 
-    expect(a.storage).toBe(first.storage);
-    expect(b.storage).toBe(first.storage);
+    expect(platform.storage).toBe(first.storage);
+    expect(samePlatform.storage).toBe(first.storage);
   });
 
   it('overlapping first loads share one storage', async () => {
-    const [a, b] = await Promise.all([loadPlatform(), loadPlatform()]);
+    const [platform, samePlatform] = await Promise.all([loadPlatform(), loadPlatform()]);
 
-    expect(b.storage).toBe(a.storage);
+    expect(samePlatform.storage).toBe(platform.storage);
   });
 
   it('the test handle acts on the storage every platform of the page uses', async () => {
-    const [a, b] = await Promise.all([loadPlatform(), loadPlatform()]);
+    const [platform, samePlatform] = await Promise.all([loadPlatform(), loadPlatform()]);
 
     window.__SSD_TEST__!.failNextWrite();
-    await expect(a.storage.writeText('/f.txt', 'x')).rejects.toMatchObject({ code: 'io' });
+    await expect(platform.storage.writeText('/f.txt', 'x')).rejects.toMatchObject({ code: 'io' });
     window.__SSD_TEST__!.failNextWrite();
-    await expect(b.storage.writeText('/f.txt', 'x')).rejects.toMatchObject({ code: 'io' });
+    await expect(samePlatform.storage.writeText('/f.txt', 'x')).rejects.toMatchObject({
+      code: 'io',
+    });
     vi.useFakeTimers();
 
     try {
       window.__SSD_TEST__!.setDelay(300);
       let done = false;
-      const pending = b.storage.writeText('/g.txt', 'x').then(() => {
+      const pending = samePlatform.storage.writeText('/g.txt', 'x').then(() => {
         done = true;
       });
 

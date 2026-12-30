@@ -20,28 +20,35 @@ beforeAll(() => {
 afterEach(cleanup);
 
 type P = { x: number; y: number };
-const A: P = { x: 192, y: 72 };
-const B: P = { x: 216, y: 72 };
+const POINT_A: P = { x: 192, y: 72 };
+const POINT_B: P = { x: 216, y: 72 };
 const OTHER: P[] = [{ x: 96, y: 96 }];
 
 /** `e_1` с изломами A и B, вторая связь `e_2` с одним изломом. */
-function schema(a: P = A): SchemaFile {
-  const s = sampleSchema();
+function buildSchema(spot: P = POINT_A): SchemaFile {
+  const schema = sampleSchema();
 
-  s.edges.push({ id: 'e_2', type: 'http', from: { node: 'n_ui' }, to: { node: 'n_odd' } });
-  s.edges[0] = { ...s.edges[0]!, contractCount: 1 };
-  s.layout.edges = {
-    e_1: { waypoints: [{ ...a }, { ...B }] },
-    e_2: { waypoints: OTHER.map((p) => ({ ...p })) },
+  schema.edges.push({ id: 'e_2', type: 'http', from: { node: 'n_ui' }, to: { node: 'n_odd' } });
+  schema.edges[0] = { ...schema.edges[0]!, contractCount: 1 };
+  schema.layout.edges = {
+    e_1: { waypoints: [{ ...spot }, { ...POINT_B }] },
+    e_2: { waypoints: OTHER.map((spot) => ({ ...spot })) },
   };
 
-  return s;
+  return schema;
 }
 
-function setup(a: P = A, before: (store: EditorStore, tick: () => void) => void = () => {}) {
-  let t = 1_000_000;
-  const clock = { wait: (ms: number) => void (t += ms) };
-  const store = createEditorStore(schema(a), { now: () => t });
+function setup(
+  spot: P = POINT_A,
+  before: (store: EditorStore, tick: () => void) => void = () => {},
+) {
+  let time = 1_000_000;
+  const clock = {
+    wait: (ms: number) => {
+      time += ms;
+    },
+  };
+  const store = createEditorStore(buildSchema(spot), { now: () => time });
 
   before(store, () => clock.wait(2000));
   mountSheet(store);
@@ -49,7 +56,7 @@ function setup(a: P = A, before: (store: EditorStore, tick: () => void) => void 
   return { store, clock };
 }
 
-const run = (store: EditorStore, command: EditorCommand) =>
+function run(store: EditorStore, command: EditorCommand) {
   act(() => {
     const result = store.getState().dispatch(command);
 
@@ -57,31 +64,57 @@ const run = (store: EditorStore, command: EditorCommand) =>
       throw result.error;
     }
   });
-const select = (store: EditorStore, edge: string | null) =>
+}
+
+function select(store: EditorStore, edge: string | null) {
   act(() => store.getState().select({ nodes: [], edges: edge === null ? [] : [edge] }));
-const handles = () => screen.queryAllByTestId('canvas-waypoint') as unknown as SVGGElement[];
-const focus = (index = 0) => act(() => handles()[index]!.focus());
+}
+
+function handles() {
+  return screen.queryAllByTestId('canvas-waypoint') as unknown as SVGGElement[];
+}
+
+function focus(index = 0) {
+  act(() => handles()[index]!.focus());
+}
+
 /** Нажатие на том, что сейчас держит фокус: так стрелка приходит к ручке у человека. */
-const press = (key: string, extra: { shiftKey?: boolean; repeat?: boolean } = {}) => {
+function press(key: string, extra: { shiftKey?: boolean; repeat?: boolean } = {}) {
   const target = document.activeElement!;
 
   expect(target.getAttribute('data-testid'), 'фокус на ручке').toBe('canvas-waypoint');
   fireEvent.keyDown(target, { key, ...extra });
-};
+}
 
-const R = 'ArrowRight';
+const ARROW_RIGHT = 'ArrowRight';
 
-const bends = (store: EditorStore, edge = 'e_1') =>
-  store.getState().schema.layout.edges[edge]!.waypoints.map((p) => ({ x: p.x, y: p.y }));
-const bendA = (store: EditorStore) => bends(store)[0];
-const nodeName = (store: EditorStore) => store.getState().schema.nodes[0]!.name;
-const undo = (store: EditorStore) => act(() => store.getState().undo());
-const redo = (store: EditorStore) => act(() => store.getState().redo());
+function bends(store: EditorStore, edge = 'e_1') {
+  return store
+    .getState()
+    .schema.layout.edges[edge]!.waypoints.map((waypoint) => ({ x: waypoint.x, y: waypoint.y }));
+}
+
+function bendA(store: EditorStore) {
+  return bends(store)[0];
+}
+
+function nodeName(store: EditorStore) {
+  return store.getState().schema.nodes[0]!.name;
+}
+
+function undo(store: EditorStore) {
+  act(() => store.getState().undo());
+}
+
+function redo(store: EditorStore) {
+  act(() => store.getState().redo());
+}
+
 const RENAME: EditorCommand = { type: 'updateNode', id: 'n_ui', patch: { name: 'Renamed' } };
 
 /** Прежнее действие в истории, `e_1` выделена, фокус на ручке 1. */
-function withPrior(a: P = A) {
-  const env = setup(a);
+function withPrior(spot: P = POINT_A) {
+  const env = setup(spot);
 
   run(env.store, RENAME);
   env.clock.wait(100);
@@ -101,30 +134,43 @@ function fresh() {
   return env;
 }
 
-function client(p: P) {
+function client(spot: P) {
   const [x = 0, y = 0, zoom = 1] = document
     .querySelector('[data-canvas-viewport]')!
     .getAttribute('data-canvas-viewport')!
     .split(',')
     .map(Number);
 
-  return { clientX: p.x * zoom + x, clientY: p.y * zoom + y };
+  return { clientX: spot.x * zoom + x, clientY: spot.y * zoom + y };
 }
 
 const POINTER = { pointerId: 1, button: 0, buttons: 1 };
-const grab = (store: EditorStore) =>
-  fireEvent.pointerDown(handles()[0]!, { ...POINTER, ...client(bendA(store)!) });
-const moveTo = (p: P) => fireEvent.pointerMove(handles()[0]!, { ...POINTER, ...client(p) });
-const release = () => fireEvent.pointerUp(handles()[0]!, { pointerId: 1 });
+
+function grab(store: EditorStore) {
+  return fireEvent.pointerDown(handles()[0]!, { ...POINTER, ...client(bendA(store)!) });
+}
+
+function moveTo(spot: P) {
+  return fireEvent.pointerMove(handles()[0]!, { ...POINTER, ...client(spot) });
+}
+
+function release() {
+  return fireEvent.pointerUp(handles()[0]!, { pointerId: 1 });
+}
 
 describe('S-2: что остаётся одной серией (FR-1)', () => {
   type Env = ReturnType<typeof setup>;
-  const cases: { title: string; from?: P; act: (e: Env) => void | Promise<void>; to: P }[] = [
+  const cases: {
+    title: string;
+    from?: P;
+    act: (environment: Env) => void | Promise<void>;
+    to: P;
+  }[] = [
     {
       title: '→, ↓, Shift+←',
       to: { x: 156, y: 84 },
       act: ({ clock }) => {
-        press(R);
+        press(ARROW_RIGHT);
         clock.wait(100);
         press('ArrowDown');
         clock.wait(100);
@@ -135,7 +181,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
       title: 'зажаты → и ↓',
       to: { x: 216, y: 108 },
       act: ({ clock }) => {
-        const keys = [R, R, 'ArrowDown', 'ArrowDown', 'ArrowDown'];
+        const keys = [ARROW_RIGHT, ARROW_RIGHT, 'ArrowDown', 'ArrowDown', 'ArrowDown'];
 
         keys.forEach((key, i) => {
           press(key, { repeat: i === 1 || i > 2 });
@@ -152,7 +198,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
             clock.wait(900);
           }
 
-          press(R);
+          press(ARROW_RIGHT);
         }
       },
     },
@@ -160,42 +206,42 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
       title: '→, ровно 1000 мс, →',
       to: { x: 216, y: 72 },
       act: ({ clock }) => {
-        press(R);
+        press(ARROW_RIGHT);
         clock.wait(1000);
-        press(R);
+        press(ARROW_RIGHT);
       },
     },
     {
       title: '→, Tab на ручку 2, Shift+Tab обратно, →',
       to: { x: 216, y: 72 },
       act: async ({ clock }) => {
-        press(R);
+        press(ARROW_RIGHT);
         clock.wait(100);
         await userEvent.tab();
         expect(document.activeElement).toBe(handles()[1]);
         await userEvent.tab({ shift: true });
         expect(document.activeElement).toBe(handles()[0]);
-        press(R);
+        press(ARROW_RIGHT);
       },
     },
     {
       title: '→, выделение снято и поставлено снова, →',
       to: { x: 216, y: 72 },
       act: ({ store, clock }) => {
-        press(R);
+        press(ARROW_RIGHT);
         clock.wait(100);
         select(store, null);
         expect(handles()).toHaveLength(0);
         select(store, 'e_1');
         focus();
-        press(R);
+        press(ARROW_RIGHT);
       },
     },
     {
       title: '→, клавиши без действия (Shift, Home, a), →',
       to: { x: 216, y: 72 },
       act: ({ clock }) => {
-        press(R);
+        press(ARROW_RIGHT);
         clock.wait(100);
 
         for (const key of ['Shift', 'Home', 'a']) {
@@ -203,20 +249,20 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
         }
 
         clock.wait(100);
-        press(R);
+        press(ARROW_RIGHT);
       },
     },
     {
       title: '→, щелчок по ручке без движения мыши, →',
       to: { x: 216, y: 72 },
       act: ({ store, clock }) => {
-        press(R);
+        press(ARROW_RIGHT);
         clock.wait(100);
         grab(store);
         release();
         fireEvent.click(handles()[0]!);
         focus();
-        press(R);
+        press(ARROW_RIGHT);
       },
     },
     {
@@ -224,14 +270,14 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
       from: { x: 197, y: 75 },
       to: { x: 216, y: 75 },
       act: ({ clock }) => {
-        press(R);
+        press(ARROW_RIGHT);
         clock.wait(100);
-        press(R);
+        press(ARROW_RIGHT);
       },
     },
   ];
 
-  it.each(cases)('$title', async ({ from = A, act: does, to }) => {
+  it.each(cases)('$title', async ({ from = POINT_A, act: does, to }) => {
     const env = withPrior(from);
     const { store } = env;
 
@@ -253,9 +299,9 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
 
     select(store, 'e_2');
     focus();
-    press(R);
+    press(ARROW_RIGHT);
     clock.wait(100);
-    press(R);
+    press(ARROW_RIGHT);
     expect(bends(store, 'e_2')).toEqual([{ x: 120, y: 96 }]);
     undo(store);
     expect(bends(store, 'e_2')).toEqual(OTHER);
@@ -266,13 +312,13 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
 it('S-3: серия вернула излом на место, шаг остаётся и прежнее действие не забирается', () => {
   const { store, clock } = withPrior();
 
-  press(R);
+  press(ARROW_RIGHT);
   clock.wait(100);
   press('ArrowLeft');
-  expect(bendA(store)).toEqual(A);
+  expect(bendA(store)).toEqual(POINT_A);
   expect(store.getState().canUndo).toBe(true);
   undo(store);
-  expect(bendA(store)).toEqual(A);
+  expect(bendA(store)).toEqual(POINT_A);
   expect(nodeName(store)).toBe('Renamed');
   undo(store);
   expect(nodeName(store)).toBe('Chat UI');
@@ -290,21 +336,21 @@ describe('S-4: пауза и сохранение начинают новый ш
   ])('$title', ({ between, dirty }) => {
     const { store, clock } = fresh();
 
-    press(R);
+    press(ARROW_RIGHT);
     between(store, () => clock.wait(1001));
-    press(R);
+    press(ARROW_RIGHT);
     expect(bendA(store)).toEqual({ x: 216, y: 72 });
     undo(store);
     expect(bendA(store)).toEqual({ x: 204, y: 72 });
     expect(store.getState().isDirty).toBe(dirty);
     undo(store);
-    expect(bendA(store)).toEqual(A);
+    expect(bendA(store)).toEqual(POINT_A);
     expect(store.getState().canUndo).toBe(false);
   });
 });
 
 describe('S-5: другая правка между нажатиями начинает новый шаг (FR-2)', () => {
-  const a = (x: number, y = 72): P => ({ x, y });
+  const pointAt = (x: number, y = 72): P => ({ x, y });
 
   /** Отмены по одной проходят состояния `states`, последнее из них исходное. */
   function unwind(store: EditorStore, states: (() => void)[]) {
@@ -326,84 +372,96 @@ describe('S-5: другая правка между нажатиями начи�
   it('узел переименован', () => {
     const { store, clock } = fresh();
 
-    press(R);
+    press(ARROW_RIGHT);
     clock.wait(100);
     run(store, RENAME);
     clock.wait(100);
-    press(R);
+    press(ARROW_RIGHT);
     unwind(store, [
       () => {
-        is(store, [a(204), B])();
+        is(store, [pointAt(204), POINT_B])();
         expect(nodeName(store)).toBe('Renamed');
       },
       () => expect(nodeName(store)).toBe('Chat UI'),
-      is(store, [A, B]),
+      is(store, [POINT_A, POINT_B]),
     ]);
   });
 
   it('→ на ручке 2 той же связи (настоящий Tab)', async () => {
     const { store, clock } = fresh();
 
-    press(R);
+    press(ARROW_RIGHT);
     clock.wait(100);
     await userEvent.tab();
-    press(R);
+    press(ARROW_RIGHT);
     clock.wait(100);
     await userEvent.tab({ shift: true });
-    press(R);
-    unwind(store, [is(store, [a(204), a(228)]), is(store, [a(204), B]), is(store, [A, B])]);
+    press(ARROW_RIGHT);
+    unwind(store, [
+      is(store, [pointAt(204), pointAt(228)]),
+      is(store, [pointAt(204), POINT_B]),
+      is(store, [POINT_A, POINT_B]),
+    ]);
   });
 
   it('→ на изломе с тем же номером другой связи', () => {
     const { store, clock } = fresh();
 
-    press(R);
+    press(ARROW_RIGHT);
     clock.wait(100);
     select(store, 'e_2');
     focus();
-    press(R);
+    press(ARROW_RIGHT);
     clock.wait(100);
     select(store, 'e_1');
     focus();
-    press(R);
+    press(ARROW_RIGHT);
     unwind(store, [
-      is(store, [a(204), B], [{ x: 108, y: 96 }]),
-      is(store, [a(204), B]),
-      is(store, [A, B]),
+      is(store, [pointAt(204), POINT_B], [{ x: 108, y: 96 }]),
+      is(store, [pointAt(204), POINT_B]),
+      is(store, [POINT_A, POINT_B]),
     ]);
   });
 
   it('ручка 1 перетащена мышью', () => {
     const { store, clock } = fresh();
 
-    press(R);
+    press(ARROW_RIGHT);
     clock.wait(100);
     grab(store);
     moveTo({ x: 240, y: 240 });
     release();
     focus();
-    press(R);
+    press(ARROW_RIGHT);
     expect(bendA(store)).toEqual({ x: 252, y: 240 });
-    unwind(store, [is(store, [a(240, 240), B]), is(store, [a(204), B]), is(store, [A, B])]);
+    unwind(store, [
+      is(store, [pointAt(240, 240), POINT_B]),
+      is(store, [pointAt(204), POINT_B]),
+      is(store, [POINT_A, POINT_B]),
+    ]);
   });
 
   it('Delete на ручке 1: ручкой 1 стал излом B', () => {
     const { store, clock } = fresh();
 
-    press(R);
+    press(ARROW_RIGHT);
     clock.wait(100);
     press('Delete');
     clock.wait(100);
     focus();
-    press(R);
-    expect(bends(store)).toEqual([a(228)]);
-    unwind(store, [is(store, [B]), is(store, [a(204), B]), is(store, [A, B])]);
+    press(ARROW_RIGHT);
+    expect(bends(store)).toEqual([pointAt(228)]);
+    unwind(store, [
+      is(store, [POINT_B]),
+      is(store, [pointAt(204), POINT_B]),
+      is(store, [POINT_A, POINT_B]),
+    ]);
   });
 
   it('двойным щелчком по линии вставлен излом раньше A', () => {
     const { store, clock } = fresh();
 
-    press(R);
+    press(ARROW_RIGHT);
     clock.wait(100);
     const line = document.querySelector(
       '[data-edge-id="e_1"] path.react-flow__edge-path, .react-flow__edge[data-id="e_1"] path.react-flow__edge-path',
@@ -413,12 +471,16 @@ describe('S-5: другая правка между нажатиями начи�
     const inserted = bends(store);
 
     expect(inserted).toHaveLength(3);
-    expect(inserted.slice(1)).toEqual([a(204), B]);
+    expect(inserted.slice(1)).toEqual([pointAt(204), POINT_B]);
     clock.wait(100);
     focus(0);
-    press(R);
+    press(ARROW_RIGHT);
     expect(bendA(store)).not.toEqual(inserted[0]);
-    unwind(store, [is(store, inserted), is(store, [a(204), B]), is(store, [A, B])]);
+    unwind(store, [
+      is(store, inserted),
+      is(store, [pointAt(204), POINT_B]),
+      is(store, [POINT_A, POINT_B]),
+    ]);
   });
 
   it('изменено поле контракта связи', () => {
@@ -427,10 +489,10 @@ describe('S-5: другая правка между нажатиями начи�
       schemaId: 'sch_1',
       edges: { e_1: [{ id: 'h1', form: 'http', method: 'GET', path: '/x' }] },
     } as unknown as ContractsFile;
-    const { store, clock } = setup(A, (s) => {
-      const token = s.getState().beginContractsLoad();
+    const { store, clock } = setup(POINT_A, (editorStore) => {
+      const token = editorStore.getState().beginContractsLoad();
 
-      s.getState().settleContractsLoad(token, { kind: 'doc', doc });
+      editorStore.getState().settleContractsLoad(token, { kind: 'doc', doc });
     });
     const path = () => {
       const phase = store.getState().contracts;
@@ -444,7 +506,7 @@ describe('S-5: другая правка между нажатиями начи�
 
     select(store, 'e_1');
     focus();
-    press(R);
+    press(ARROW_RIGHT);
     clock.wait(100);
     run(store, {
       type: 'setContractValue',
@@ -454,18 +516,18 @@ describe('S-5: другая правка между нажатиями начи�
       value: '/z',
     });
     clock.wait(100);
-    press(R);
+    press(ARROW_RIGHT);
     expect(path()).toBe('/z');
     unwind(store, [
       () => {
-        is(store, [a(204), B])();
+        is(store, [pointAt(204), POINT_B])();
         expect(path()).toBe('/z');
       },
       () => {
-        is(store, [a(204), B])();
+        is(store, [pointAt(204), POINT_B])();
         expect(path()).toBe('/x');
       },
-      is(store, [A, B]),
+      is(store, [POINT_A, POINT_B]),
     ]);
   });
 });
@@ -489,7 +551,7 @@ describe('S-6: отмена и повтор посреди серии её за�
       } else if (step === 'r') {
         redo(store);
       } else {
-        press(R, { repeat: step === 'h' });
+        press(ARROW_RIGHT, { repeat: step === 'h' });
       }
 
       clock.wait(100);
@@ -533,16 +595,16 @@ describe('S-7: стрелка и перетаскивание одной руч�
     const { store, clock } = fresh();
 
     if (first) {
-      press(R);
+      press(ARROW_RIGHT);
     }
 
     clock.wait(100);
     grab(store);
     moveTo({ x: 240, y: 240 });
     clock.wait(100);
-    press(R);
+    press(ARROW_RIGHT);
     clock.wait(100);
-    press(R);
+    press(ARROW_RIGHT);
     moveTo({ x: 360, y: 360 });
     release();
     expect(bendA(store)).toEqual({ x: 264, y: 240 });
@@ -557,10 +619,10 @@ describe('S-7: стрелка и перетаскивание одной руч�
 });
 
 it('S-8: долгое удержание это один шаг из 200, прежние правки не вытеснены', () => {
-  const { store, clock } = setup(A, (s, wait) => {
+  const { store, clock } = setup(POINT_A, (editorStore, wait) => {
     for (let i = 1; i <= 200; i++) {
       wait();
-      const result = s.getState().dispatch({
+      const result = editorStore.getState().dispatch({
         type: 'addNode',
         args: { id: `x${i}`, type: 'service', name: `X${i}`, position: { x: 2000, y: i * 100 } },
       });
@@ -573,7 +635,7 @@ it('S-8: долгое удержание это один шаг из 200, пре
   const added = () =>
     store
       .getState()
-      .schema.nodes.map((n) => n.id)
+      .schema.nodes.map((node) => node.id)
       .filter((id) => id.startsWith('x'));
 
   select(store, 'e_1');
@@ -581,12 +643,12 @@ it('S-8: долгое удержание это один шаг из 200, пре
 
   for (let i = 0; i < 250; i++) {
     clock.wait(33);
-    press(R, { repeat: i > 0 });
+    press(ARROW_RIGHT, { repeat: i > 0 });
   }
 
   expect(bendA(store)).toEqual({ x: 3192, y: 72 });
   undo(store);
-  expect(bendA(store)).toEqual(A);
+  expect(bendA(store)).toEqual(POINT_A);
   expect(added()).toHaveLength(200);
   let more = 0;
 
@@ -645,7 +707,7 @@ describe('S-9: договор о слиянии изломов не расшир
       expect(policy).not.toBeNull();
     }
 
-    expect(new Set(keys.map((p) => p!.key)).size).toBe(keys.length);
+    expect(new Set(keys.map((policy) => policy!.key)).size).toBe(keys.length);
   });
 
   it.each([
@@ -663,7 +725,7 @@ describe('S-10: добавление, удаление и сброс излом�
     undo(store);
     first(bends(store));
     undo(store);
-    expect(bends(store)).toEqual([A, B]);
+    expect(bends(store)).toEqual([POINT_A, POINT_B]);
     expect(store.getState().canUndo).toBe(false);
   }
 
@@ -675,7 +737,7 @@ describe('S-10: добавление, удаление и сброс излом�
     focus();
     press('Delete');
     expect(bends(store)).toEqual([]);
-    twoSteps(store, (now) => expect(now).toEqual([B]));
+    twoSteps(store, (now) => expect(now).toEqual([POINT_B]));
   });
 
   it('двойной щелчок по ручке 1 дважды', () => {
@@ -685,7 +747,7 @@ describe('S-10: добавление, удаление и сброс излом�
     clock.wait(100);
     fireEvent.doubleClick(handles()[0]!);
     expect(bends(store)).toEqual([]);
-    twoSteps(store, (now) => expect(now).toEqual([B]));
+    twoSteps(store, (now) => expect(now).toEqual([POINT_B]));
   });
 
   it('двойным щелчком по линии добавлены два излома', () => {
@@ -704,10 +766,10 @@ describe('S-10: добавление, удаление и сброс излом�
   it('→ и «Сбросить изломы» (команда инспектора: setEdgeWaypoints с пустым списком)', () => {
     const { store, clock } = fresh();
 
-    press(R);
+    press(ARROW_RIGHT);
     clock.wait(100);
     run(store, { type: 'setEdgeWaypoints', id: 'e_1', waypoints: [] });
     expect(bends(store)).toEqual([]);
-    twoSteps(store, (now) => expect(now).toEqual([{ x: 204, y: 72 }, B]));
+    twoSteps(store, (now) => expect(now).toEqual([{ x: 204, y: 72 }, POINT_B]));
   });
 });

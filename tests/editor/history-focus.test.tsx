@@ -53,22 +53,54 @@ beforeAll(() => {
   stubSheetDom();
   initI18n('ru');
 });
-afterAll(() => void vi.unstubAllGlobals());
-beforeEach(() => void (probe.store = null));
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
+beforeEach(() => {
+  probe.store = null;
+});
 afterEach(cleanup);
 
 type Id = 'btn-undo' | 'btn-redo';
 const IDS = ['btn-undo', 'btn-redo'] as const;
-const other = (id: Id): Id => (id === 'btn-undo' ? 'btn-redo' : 'btn-undo');
-const button = (id: Id) => screen.getByTestId<HTMLButtonElement>(id);
-const off = (id: Id) => button(id).getAttribute('aria-disabled');
-const state = () => probe.store!.getState();
-const nameOfA = () => state().schema.nodes.find((n) => n.id === 'a')!.name;
-const saveState = () => screen.getByTestId('save-status').getAttribute('data-state');
-const rename = (name: string) =>
-  act(() => void state().dispatch({ type: 'updateNode', id: 'a', patch: { name } }));
-const key = (init: KeyboardEventInit) => fireEvent.keyDown(document, { ctrlKey: true, ...init });
-const redoKey = () => key({ key: 'Z', code: 'KeyZ', shiftKey: true });
+
+function other(id: Id): Id {
+  return id === 'btn-undo' ? 'btn-redo' : 'btn-undo';
+}
+
+function button(id: Id) {
+  return screen.getByTestId<HTMLButtonElement>(id);
+}
+
+function off(id: Id) {
+  return button(id).getAttribute('aria-disabled');
+}
+
+function state() {
+  return probe.store!.getState();
+}
+
+function nameOfA() {
+  return state().schema.nodes.find((node) => node.id === 'a')!.name;
+}
+
+function saveState() {
+  return screen.getByTestId('save-status').getAttribute('data-state');
+}
+
+function rename(name: string) {
+  act(() => {
+    state().dispatch({ type: 'updateNode', id: 'a', patch: { name } });
+  });
+}
+
+function key(init: KeyboardEventInit) {
+  return fireEvent.keyDown(document, { ctrlKey: true, ...init });
+}
+
+function redoKey() {
+  return key({ key: 'Z', code: 'KeyZ', shiftKey: true });
+}
 
 async function open(autosave: boolean) {
   const storage = new ScriptedStorage(new MemoryStorage());
@@ -87,7 +119,9 @@ async function open(autosave: boolean) {
   const context = fakeAppContext({
     storage,
     settings: { ...DEFAULT_SETTINGS, autosave },
-    setUnsavedWork: (next) => void (work.current = next),
+    setUnsavedWork: (next) => {
+      work.current = next;
+    },
   });
 
   render(
@@ -200,7 +234,7 @@ describe('S-2: a press without a step does nothing', () => {
       }
 
       // the autosave that a wrong "unsaved" would start had its time
-      await act(() => new Promise((r) => setTimeout(r, AUTOSAVE_DELAY_MS + 300)));
+      await act(() => new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 300)));
       observer.disconnect();
       expect(writes()).toBe(before.writes);
       expect(said).toEqual([]);
@@ -226,7 +260,9 @@ describe('S-4: a new step brings the button back without moving the focus', () =
     expect(off(id)).toBe('true');
     let blurs = 0;
 
-    el.addEventListener('blur', () => (blurs += 1));
+    el.addEventListener('blur', () => {
+      blurs += 1;
+    });
 
     if (id === 'btn-undo') {
       redoKey();
@@ -347,7 +383,9 @@ describe('S-7: a neighbour action brings the person back to the same button', ()
     const el = button('btn-undo');
     let blurs = 0;
 
-    el.addEventListener('blur', () => (blurs += 1));
+    el.addEventListener('blur', () => {
+      blurs += 1;
+    });
     const before = writes();
 
     key({ key: 's', code: 'KeyS' });

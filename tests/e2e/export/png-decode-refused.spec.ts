@@ -24,19 +24,19 @@ test.use({ locale: 'ru-RU' });
 const PNG_SIDE_LIMIT = 16384;
 const DENSITY = 2;
 
-const schema = (
+function schema(
   file: string,
   name: string,
   nodes: Parameters<typeof schemaText>[2] = [],
   edit: (doc: ReturnType<typeof JSON.parse>) => void = () => {},
   edges: Parameters<typeof schemaText>[3] = [],
-): SeedSchema => {
+): SeedSchema {
   const doc = JSON.parse(schemaText(`sch_${file}01`, name, nodes, edges));
 
   edit(doc);
 
   return { id: `sch_${file}01`, file: `schemas/${file}.json`, name, text: JSON.stringify(doc) };
-};
+}
 
 const pair = [
   { id: 'p1', type: 'service', name: 'First' },
@@ -73,12 +73,18 @@ const PROJECTS: SeedProject[] = [
           { id: 'n2', type: 'service', name: 'База данных заказов' },
           { id: 'n3', type: 'note', name: 'Заметка на полях: съешь ещё этих мягких булок' },
         ],
-        (doc) => (doc.edges[0].name = 'передаёт заявки'),
+        (doc) => {
+          doc.edges[0].name = 'передаёт заявки';
+        },
         [{ id: 'e1', type: 'http', from: 'n1', to: 'n2' }],
       ),
       schema('empty', 'Пустая'),
-      schema('wide', 'Широкая', pair, (doc) => (doc.layout.nodes.p2 = { x: 9072, y: 96 })),
-      schema('high', 'Высокая', pair, (doc) => (doc.layout.nodes.p2 = { x: 72, y: 9072 })),
+      schema('wide', 'Широкая', pair, (doc) => {
+        doc.layout.nodes.p2 = { x: 9072, y: 96 };
+      }),
+      schema('high', 'Высокая', pair, (doc) => {
+        doc.layout.nodes.p2 = { x: 72, y: 9072 };
+      }),
     ],
   },
 ];
@@ -135,7 +141,9 @@ test.beforeEach(async ({ page }) => {
       }
 
       if (probe.hold) {
-        await new Promise<void>((resolve) => (probe.release = resolve));
+        await new Promise<void>((resolve) => {
+          probe.release = resolve;
+        });
       }
 
       await realDecode.call(this);
@@ -186,14 +194,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** Новые ответы браузера; счётчики начинаются с нуля. */
-const answer = (page: Page, change: Partial<Omit<Probe, 'release'>> = {}) =>
-  page.evaluate((next) => Object.assign((window as unknown as Probed).probe899, next), {
+function answer(page: Page, change: Partial<Omit<Probe, 'release'>> = {}) {
+  return page.evaluate((next) => Object.assign((window as unknown as Probed).probe899, next), {
     ...FRESH,
     ...change,
   });
+}
 
-const probed = (page: Page) =>
-  page.evaluate(() => {
+function probed(page: Page) {
+  return page.evaluate(() => {
     const { decodes, loads, sheets, log, framesStopped, decodedAt } = (window as unknown as Probed)
       .probe899;
 
@@ -206,18 +215,20 @@ const probed = (page: Page) =>
       sinceDecode: performance.now() - decodedAt,
     };
   });
+}
 
 /** Все записи хранилища (файлы и папки) внутри `folder`, включая её саму. */
-const entries = (page: Page, folder: string) =>
-  page.evaluate((dir) => {
+function entries(page: Page, folder: string) {
+  return page.evaluate((dir) => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string; kind: string; data?: string }[];
     };
 
     return snap.nodes
-      .filter((n) => n.path === dir || n.path.startsWith(`${dir}/`))
-      .sort((a, b) => a.path.localeCompare(b.path));
+      .filter((node) => node.path === dir || node.path.startsWith(`${dir}/`))
+      .sort((left, right) => left.path.localeCompare(right.path));
   }, folder);
+}
 
 type ScopeName = 'Текущая схема' | 'Весь проект';
 
@@ -227,7 +238,9 @@ async function press(page: Page, scope: ScopeName) {
   await tid(page, 'export-run').click();
 }
 
-const folderOf = async (page: Page) => (await tid(page, 'export-folder').textContent())!;
+async function folderOf(page: Page) {
+  return (await tid(page, 'export-folder').textContent())!;
+}
 
 async function expectFailure(page: Page, path: string) {
   await expect(tid(page, 'export-error')).toHaveText(`Не удалось выполнить экспорт. ${path}`, {
@@ -270,9 +283,9 @@ for (const [step, which, scope, file, refusal, decodes] of [
     await expectReady(page);
     const names = scope === 'Весь проект' ? ['alpha', 'bravo', 'gamma'] : ['alpha'];
 
-    expect((await entries(page, folder)).map((n) => n.path)).toEqual([
+    expect((await entries(page, folder)).map((entry) => entry.path)).toEqual([
       folder,
-      ...names.map((n) => `${folder}/${n}.png`),
+      ...names.map((name) => `${folder}/${name}.png`),
     ]);
   });
 }
@@ -289,7 +302,7 @@ for (const [way, close] of [
     const folder = await folderOf(page);
     const before = await entries(page, folder);
 
-    expect(before.map((n) => n.path)).toEqual([folder, `${folder}/alpha.png`]);
+    expect(before.map((entry) => entry.path)).toEqual([folder, `${folder}/alpha.png`]);
 
     await answer(page, { refuseDecode: [0] });
     await press(page, 'Текущая схема');
@@ -343,37 +356,40 @@ async function setTheme(page: Page, name: 'Тёмная' | 'Светлая') {
 }
 
 /** Рисует SVG-экспорт на холсте заданного размера и отдаёт байты PNG: образец, который не идёт через код экспорта. */
-const drawSvg = (page: Page, svg: string, width: number, height: number) =>
-  page.evaluate(
-    async ([text, w, h]) => {
+function drawSvg(page: Page, svg: string, width: number, height: number) {
+  return page.evaluate(
+    async ([text, canvasWidth, canvasHeight]) => {
       const picture = new Image();
 
       picture.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
       await picture.decode();
       const canvas = document.createElement('canvas');
 
-      canvas.width = w;
-      canvas.height = h;
+      canvas.width = canvasWidth;
+      canvas.height = canvasHeight;
       const context = canvas.getContext('2d')!;
 
       context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(
         '--color-canvas',
       );
-      context.fillRect(0, 0, w, h);
-      context.drawImage(picture, 0, 0, w, h);
+      context.fillRect(0, 0, canvasWidth, canvasHeight);
+      context.drawImage(picture, 0, 0, canvasWidth, canvasHeight);
 
       return canvas.toDataURL().slice('data:image/png;base64,'.length);
     },
     [svg, width, height] as const,
   );
+}
 
-const base64 = (bytes: number[]) => Buffer.from(bytes).toString('base64');
+function base64(bytes: number[]) {
+  return Buffer.from(bytes).toString('base64');
+}
 
 /** Экспорт открытой схемы в SVG и PNG: размер листа из SVG, байты PNG, образец из SVG на холсте `sides(лист)`. */
 async function pictureAndSample(
   page: Page,
   file: string,
-  sides: (w: number, h: number) => [number, number],
+  sides: (sheetWidth: number, sheetHeight: number) => [number, number],
 ) {
   await runExport(page, 'Текущая схема', 'svg');
   const svg = asText((await writtenFiles(page, `/${file}.svg`))[0]!);
@@ -402,7 +418,10 @@ for (const [name, file] of [
 
     for (const theme of ['Тёмная', 'Светлая'] as const) {
       await setTheme(page, theme);
-      const got = await pictureAndSample(page, file, (w, h) => [w * DENSITY, h * DENSITY]);
+      const got = await pictureAndSample(page, file, (sheetWidth, sheetHeight) => [
+        sheetWidth * DENSITY,
+        sheetHeight * DENSITY,
+      ]);
 
       expect(got.sheet[0]).toBeGreaterThan(0);
       expect(got.size).toEqual(got.expected);
@@ -420,8 +439,8 @@ for (const [name, file, long] of [
 ] as const) {
   test(`S-5: ${name}: длинная сторона 16384, дробь другой отброшена`, async ({ page }) => {
     await openSeeded(page, 'Sheets', name);
-    const got = await pictureAndSample(page, file, (w, h) => {
-      const sides: [number, number] = [w * DENSITY, h * DENSITY];
+    const got = await pictureAndSample(page, file, (sheetWidth, sheetHeight) => {
+      const sides: [number, number] = [sheetWidth * DENSITY, sheetHeight * DENSITY];
       const other = 1 - long;
 
       sides[other] = Math.floor((sides[other]! * PNG_SIDE_LIMIT) / sides[long]!);
@@ -530,5 +549,8 @@ test('экспорты подряд дают одни и те же файлы, �
   expect(seen[2]).toEqual(seen[0]);
   const all = await writtenFiles(page, '.png');
 
-  expect(new Set(all.map((f) => base64(f.bytes))).size, 'три схемы - три картинки').toBe(3);
+  expect(
+    new Set(all.map((written) => base64(written.bytes))).size,
+    'три схемы - три картинки',
+  ).toBe(3);
 });

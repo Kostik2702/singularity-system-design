@@ -20,17 +20,17 @@ describe('generated JSON Schema files', () => {
   });
 
   it('describe the contract (guards against an empty or degenerate generator)', () => {
-    const s = JSON.parse(schemaOnDisk) as {
+    const schema = JSON.parse(schemaOnDisk) as {
       required: string[];
       properties: Record<string, unknown>;
     };
 
-    expect(s.required).toEqual(
+    expect(schema.required).toEqual(
       expect.arrayContaining(['formatVersion', 'id', 'kind', 'name', 'nodes', 'edges', 'layout']),
     );
-    const p = JSON.parse(projectOnDisk) as { required: string[] };
+    const parsed = JSON.parse(projectOnDisk) as { required: string[] };
 
-    expect(p.required).toEqual(
+    expect(parsed.required).toEqual(
       expect.arrayContaining(['formatVersion', 'id', 'name', 'createdAt', 'updatedAt', 'schemas']),
     );
   });
@@ -152,7 +152,7 @@ describe('schema.schema.json and the index of contracts', () => {
   });
 
   it('describes contractCount as an optional integer >= 1', () => {
-    const s = JSON.parse(schemaOnDisk) as {
+    const schema = JSON.parse(schemaOnDisk) as {
       properties: {
         edges: {
           items: {
@@ -162,7 +162,7 @@ describe('schema.schema.json and the index of contracts', () => {
         };
       };
     };
-    const edge = s.properties.edges.items;
+    const edge = schema.properties.edges.items;
 
     expect(edge.properties.contractCount).toMatchObject({ type: 'integer', minimum: 1 });
     expect(edge.required).not.toContain('contractCount');

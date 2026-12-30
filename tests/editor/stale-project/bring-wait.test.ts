@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { StorageError } from '@/storage/errors';
-import { D, X, XC, Z as Y, comesBack, lose, room } from './loss';
+import { SCHEMA_D, SCHEMA_X, XC, SCHEMA_Z as fixtureY, comesBack, lose, createRoom } from './loss';
 import type { Stage } from './loss';
 import { MANIFEST, cancelQuestion, docOf, guardOf } from './move';
 import { until } from './stage';
@@ -15,52 +15,60 @@ import { until } from './stage';
 type Way = 'create' | 'select';
 const WAYS: Way[] = ['create', 'select'];
 const AUTOSAVE = [false, true];
-const N = 'schemas/n.json';
+const SHEET_PATH_N = 'schemas/n.json';
 
-const refuse = (): void => {
+function refuse(): void {
   throw new StorageError('io', 'refused once', {});
-};
+}
 
 /** Longer than any chain of the session over a storage in memory; no timer of the application is that short. */
-const nap = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
+function nap(ms = 60) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 /** X is lost and the window knows it: nothing is unsaved, the bar offers to save it. */
 async function lost(autosave = false): Promise<Stage> {
-  const s = await room({ autosave });
+  const stage = await createRoom({ autosave });
 
-  await lose(s, 'whole');
-  await s.session.rename(Y.id, 'Y1');
-  expect(s.session.getSnapshot().removed.has(X.id)).toBe(true);
-  expect(isLostBarShown(s.session.getSnapshot(), autosave)).toBe(true);
-  expect(s.open().persistence.hasUnsavedChanges()).toBe(false);
-  s.st.log = [];
+  await lose(stage, 'whole');
+  await stage.session.rename(fixtureY.id, 'Y1');
+  expect(stage.session.getSnapshot().removed.has(SCHEMA_X.id)).toBe(true);
+  expect(isLostBarShown(stage.session.getSnapshot(), autosave)).toBe(true);
+  expect(stage.open().persistence.hasUnsavedChanges()).toBe(false);
+  stage.st.log = [];
 
-  return s;
+  return stage;
 }
 
 /** Starts the way; `act` runs right before N is written (create) or Y is read (select). */
-function go(s: Stage, way: Way, act: () => void = () => {}): { done: () => unknown } {
+function go(stage: Stage, way: Way, act: () => void = () => {}): { done: () => unknown } {
   let done: unknown = 'under way';
 
   if (way === 'create') {
-    s.st.before('writeText', N, 1, act);
-    void s.session.create('N').then((result) => (done = result));
+    stage.st.before('writeText', SHEET_PATH_N, 1, act);
+    void stage.session.create('N').then((result) => {
+      done = result;
+    });
   } else {
-    s.st.before('readText', Y.file, 1, act);
-    s.session.select(Y.id);
+    stage.st.before('readText', fixtureY.file, 1, act);
+    stage.session.select(fixtureY.id);
   }
 
   return { done: () => done };
 }
 
 /** The next write of the file stands until it is let go: well, or refused. */
-function stand(s: Stage, file = XC) {
+function stand(stage: Stage, file = XC) {
   let reach = () => {};
   let letGo: (ok: boolean) => void = () => {};
-  const reached = new Promise<void>((resolve) => (reach = resolve));
-  const gate = new Promise<boolean>((resolve) => (letGo = resolve));
+  const reached = new Promise<void>((resolve) => {
+    reach = resolve;
+  });
+  const gate = new Promise<boolean>((resolve) => {
+    letGo = resolve;
+  });
 
-  s.st.before('writeText', file, 1, async () => {
+  stage.st.before('writeText', file, 1, async () => {
     reach();
 
     if (!(await gate)) {
@@ -72,10 +80,16 @@ function stand(s: Stage, file = XC) {
 }
 
 /** In the middle of the way X is saved, and the write of its contracts stands. */
-async function standing(s: Stage, way: Way, save: () => void = () => void s.save()) {
-  const write = stand(s);
-  const old = s.open();
-  const way_ = go(s, way, save);
+async function standing(
+  stage: Stage,
+  way: Way,
+  save: () => void = () => {
+    void stage.save();
+  },
+) {
+  const write = stand(stage);
+  const old = stage.open();
+  const way_ = go(stage, way, save);
 
   await write.reached;
   await nap();
@@ -83,86 +97,114 @@ async function standing(s: Stage, way: Way, save: () => void = () => void s.save
   return { write, old, done: way_.done };
 }
 
-const idle = (s: Stage) => until(() => expect(s.session.getSnapshot().isBusy).toBe(false));
-const names = (s: Stage) => s.session.getSnapshot().project.manifest.schemas.map((e) => e.name);
-const files = async (s: Stage) => (await s.w.entries()).map((e) => e.file);
+function idle(stage: Stage) {
+  return until(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
+}
+
+function names(stage: Stage) {
+  return stage.session.getSnapshot().project.manifest.schemas.map((entry) => entry.name);
+}
+
+async function files(stage: Stage) {
+  return (await stage.w.entries()).map((entry) => entry.file);
+}
+
 /** Which schema is open: X is the very session the test began with. */
-const openIs = (s: Stage, old: ReturnType<Stage['open']>) => {
-  const now = s.open();
+function openIs(stage: Stage, old: ReturnType<Stage['open']>) {
+  const now = stage.open();
 
   if (now === old) {
     return 'X';
   }
 
-  return s.session.getSnapshot().project.manifest.schemas.find((e) => e.id === now.schemaId)!.file;
-};
+  return stage.session
+    .getSnapshot()
+    .project.manifest.schemas.find((entry) => entry.id === now.schemaId)!.file;
+}
 
-const NEXT = { create: N, select: Y.file };
+const NEXT = { create: SHEET_PATH_N, select: fixtureY.file };
 
 /** X is in the project with its sheet and the contracts of the window. */
-async function onDisk(s: Stage, title = 'loaded') {
-  expect(await s.w.fileOf(X.id)).toBe(X.file);
-  expect(await s.w.has(X.file)).toBe(true);
-  expect(await s.titleOnDisk()).toBe(title);
+async function onDisk(stage: Stage, title = 'loaded') {
+  expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+  expect(await stage.w.has(SCHEMA_X.file)).toBe(true);
+  expect(await stage.titleOnDisk()).toBe(title);
 }
 
 /** X is open, its error is shown, its contracts are in the window, and nobody is asked. */
-function kept(s: Stage, old: ReturnType<Stage['open']>, title = 'loaded') {
-  expect(openIs(s, old)).toBe('X');
+function kept(stage: Stage, old: ReturnType<Stage['open']>, title = 'loaded') {
+  expect(openIs(stage, old)).toBe('X');
   expect(old.persistence.status).toBe('error');
   expect(old.persistence.failure).not.toBeNull();
   expect(old.persistence.hasUnsavedChanges()).toBe(true);
-  expect(docOf(s)!.edges.e_1![0]).toMatchObject({ title });
-  expect(s.session.getSnapshot().isSwitching ?? false).toBe(false);
+  expect(docOf(stage)!.edges.e_1![0]).toMatchObject({ title });
+  expect(stage.session.getSnapshot().isSwitching ?? false).toBe(false);
 }
 
 describe('S-1 the way waits for the return and then ends', () => {
-  it.each<[Way, boolean, string, (s: Stage) => void]>([
-    ['create', false, 'Ctrl+S', (s) => void s.save()],
-    ['create', true, 'the button of the bar', (s) => s.session.saveLost()],
+  it.each<[Way, boolean, string, (stage: Stage) => void]>([
+    [
+      'create',
+      false,
+      'Ctrl+S',
+      (stage) => {
+        void stage.save();
+      },
+    ],
+    ['create', true, 'the button of the bar', (stage) => stage.session.saveLost()],
     [
       'select',
       false,
       'the button of the bar, twice',
-      (s) => {
-        s.session.saveLost();
-        s.session.saveLost();
+      (stage) => {
+        stage.session.saveLost();
+        stage.session.saveLost();
       },
     ],
-    ['select', true, 'Ctrl+S four times', (s) => [1, 2, 3, 4].forEach(() => void s.save())],
+    [
+      'select',
+      true,
+      'Ctrl+S four times',
+      (stage) =>
+        [1, 2, 3, 4].forEach(() => {
+          void stage.save();
+        }),
+    ],
   ])('%s, autosave %s, %s', async (way, autosave, _by, save) => {
-    const s = await lost(autosave);
-    const { write, old } = await standing(s, way, () => save(s));
+    const stage = await lost(autosave);
+    const { write, old } = await standing(stage, way, () => save(stage));
 
-    expect(openIs(s, old)).toBe('X');
-    expect(s.status()).toBe('saving');
+    expect(openIs(stage, old)).toBe('X');
+    expect(stage.status()).toBe('saving');
     write.pass();
-    await until(() => expect(openIs(s, old)).toBe(NEXT[way]));
-    await idle(s);
-    await onDisk(s);
-    expect(s.question()).toBeNull();
-    expect(s.session.getSnapshot().notice).toBeNull();
-    expect(s.session.getSnapshot().removed.has(X.id)).toBe(false);
+    await until(() => expect(openIs(stage, old)).toBe(NEXT[way]));
+    await idle(stage);
+    await onDisk(stage);
+    expect(stage.question()).toBeNull();
+    expect(stage.session.getSnapshot().notice).toBeNull();
+    expect(stage.session.getSnapshot().removed.has(SCHEMA_X.id)).toBe(false);
 
     if (way === 'create') {
-      expect(await files(s)).toContain(N);
+      expect(await files(stage)).toContain(SHEET_PATH_N);
     }
   });
 });
 
-const REFUSALS: Record<string, (s: Stage) => void> = {
-  'the write of the contracts, once': (s) => s.st.before('writeText', XC, 1, refuse),
-  'the write of the contracts': (s) => s.st.break('writeText', XC),
-  'the read of project.json after the sheet is back, once': (s) =>
-    s.st.before('writeText', X.file, 1, () => s.st.before('readText', MANIFEST, 1, refuse)),
-  'the read of project.json after the sheet is back': (s) =>
-    s.st.before('writeText', X.file, 1, () => s.st.break('readText', MANIFEST)),
-  'the write of project.json after the sheet is back': (s) =>
-    s.st.before('writeText', X.file, 1, () => s.st.break('writeText', MANIFEST)),
-  'the write of the sheet': (s) => s.st.break('writeText', X.file),
-  'the write of the sheet and of the contracts': (s) => {
-    s.st.break('writeText', X.file);
-    s.st.break('writeText', XC);
+const REFUSALS: Record<string, (stage: Stage) => void> = {
+  'the write of the contracts, once': (stage) => stage.st.before('writeText', XC, 1, refuse),
+  'the write of the contracts': (stage) => stage.st.break('writeText', XC),
+  'the read of project.json after the sheet is back, once': (stage) =>
+    stage.st.before('writeText', SCHEMA_X.file, 1, () =>
+      stage.st.before('readText', MANIFEST, 1, refuse),
+    ),
+  'the read of project.json after the sheet is back': (stage) =>
+    stage.st.before('writeText', SCHEMA_X.file, 1, () => stage.st.break('readText', MANIFEST)),
+  'the write of project.json after the sheet is back': (stage) =>
+    stage.st.before('writeText', SCHEMA_X.file, 1, () => stage.st.break('writeText', MANIFEST)),
+  'the write of the sheet': (stage) => stage.st.break('writeText', SCHEMA_X.file),
+  'the write of the sheet and of the contracts': (stage) => {
+    stage.st.break('writeText', SCHEMA_X.file);
+    stage.st.break('writeText', XC);
   },
 };
 
@@ -172,230 +214,230 @@ describe('S-2 the return is refused: X stays open', () => {
       AUTOSAVE.flatMap((auto) => Object.keys(REFUSALS).map((what) => [way, auto, what] as const)),
     ),
   )('%s, autosave %s, %s', async (way, autosave, what) => {
-    const s = await lost(autosave);
-    const old = s.open();
-    const { done } = go(s, way, () => {
-      REFUSALS[what]!(s);
-      void s.save();
+    const stage = await lost(autosave);
+    const old = stage.open();
+    const { done } = go(stage, way, () => {
+      REFUSALS[what]!(stage);
+      void stage.save();
     });
 
-    await idle(s);
-    kept(s, old);
-    expect(s.error()?.code).toBe(what.startsWith('the read') ? 'manifest_unreadable' : 'io');
-    expect(s.question()).toBeNull();
+    await idle(stage);
+    kept(stage, old);
+    expect(stage.error()?.code).toBe(what.startsWith('the read') ? 'manifest_unreadable' : 'io');
+    expect(stage.question()).toBeNull();
 
     if (way === 'create') {
       expect(done()).toEqual({ ok: true });
-      expect(names(s)).toContain('N');
-      s.st.mend();
-      expect(await files(s)).toContain(N);
+      expect(names(stage)).toContain('N');
+      stage.st.mend();
+      expect(await files(stage)).toContain(SHEET_PATH_N);
     }
 
-    s.st.mend();
-    await s.save();
-    expect(s.status()).toBe('saved');
-    await onDisk(s);
-    expect(openIs(s, old)).toBe('X');
+    stage.st.mend();
+    await stage.save();
+    expect(stage.status()).toBe('saved');
+    await onDisk(stage);
+    expect(openIs(stage, old)).toBe('X');
   });
 });
 
 describe('S-3 a way out before or after the refusal does not let out silently', () => {
-  const asked = async (s: Stage, old: ReturnType<Stage['open']>) => {
-    await until(() => expect(s.question()).not.toBeNull());
-    kept(s, old);
-    expect(s.onLeave).not.toHaveBeenCalled();
-    await cancelQuestion(s);
-    s.st.mend();
-    await s.save();
-    await onDisk(s);
+  const asked = async (stage: Stage, old: ReturnType<Stage['open']>) => {
+    await until(() => expect(stage.question()).not.toBeNull());
+    kept(stage, old);
+    expect(stage.onLeave).not.toHaveBeenCalled();
+    await cancelQuestion(stage);
+    stage.st.mend();
+    await stage.save();
+    await onDisk(stage);
   };
 
-  it.each<[boolean, string, (s: Stage) => void, boolean]>([
-    [false, 'to the projects', (s) => s.session.leave(), false],
-    [false, 'D is chosen', (s) => s.session.select(D.id), false],
-    [true, 'D is chosen, refused for good', (s) => s.session.select(D.id), true],
-    [true, 'to the projects, refused for good', (s) => s.session.leave(), true],
+  it.each<[boolean, string, (stage: Stage) => void, boolean]>([
+    [false, 'to the projects', (stage) => stage.session.leave(), false],
+    [false, 'D is chosen', (stage) => stage.session.select(SCHEMA_D.id), false],
+    [true, 'D is chosen, refused for good', (stage) => stage.session.select(SCHEMA_D.id), true],
+    [true, 'to the projects, refused for good', (stage) => stage.session.leave(), true],
   ])('autosave %s, before the refusal: %s', async (autosave, _what, out, always) => {
-    const s = await lost(autosave);
-    const { write, old } = await standing(s, 'create');
+    const stage = await lost(autosave);
+    const { write, old } = await standing(stage, 'create');
 
-    out(s);
+    out(stage);
 
     if (always) {
-      s.st.break('writeText', XC);
+      stage.st.break('writeText', XC);
     }
 
     write.fail();
-    await asked(s, old);
+    await asked(stage, old);
   });
 
   it.each(WAYS)('%s, before the refusal the window is closed', async (way) => {
-    const s = await lost();
-    const { write, old } = await standing(s, way);
-    const { guard, close } = guardOf(s);
+    const stage = await lost();
+    const { write, old } = await standing(stage, way);
+    const { guard, close } = guardOf(stage);
     const closing = close();
 
     await nap();
     expect(guard.getState().open).toBe(false);
     write.fail();
     await until(() => expect(guard.getState().open).toBe(true));
-    kept(s, old);
+    kept(stage, old);
     guard.answer('save');
     await closing.done;
     expect(closing.stopped()).toBe(false);
-    await onDisk(s);
+    await onDisk(stage);
   });
 
   it.each(WAYS)('%s, after one refusal: to the projects with autosave on', async (way) => {
-    const s = await lost(true);
-    const { write, old } = await standing(s, way);
+    const stage = await lost(true);
+    const { write, old } = await standing(stage, way);
 
     write.fail();
-    await idle(s);
-    kept(s, old);
-    s.session.leave();
-    await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
-    expect(s.question()).toBeNull();
-    await onDisk(s);
+    await idle(stage);
+    kept(stage, old);
+    stage.session.leave();
+    await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+    expect(stage.question()).toBeNull();
+    await onDisk(stage);
   });
 
   it.each(WAYS)('%s, refused for good: to the projects with autosave on', async (way) => {
-    const s = await lost(true);
-    const { write, old } = await standing(s, way);
+    const stage = await lost(true);
+    const { write, old } = await standing(stage, way);
 
-    s.st.break('writeText', XC);
+    stage.st.break('writeText', XC);
     write.fail();
-    await idle(s);
-    s.session.leave();
-    await asked(s, old);
+    await idle(stage);
+    stage.session.leave();
+    await asked(stage, old);
   });
 });
 
 describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
-  const answered = async (s: Stage) => {
-    await until(() => expect(s.question()).not.toBeNull());
-    expect(s.question()!.hasHalfSavedLink ?? false).toBe(false);
-    s.session.answerLeave('discard');
+  const answered = async (stage: Stage) => {
+    await until(() => expect(stage.question()).not.toBeNull());
+    expect(stage.question()!.hasHalfSavedLink ?? false).toBe(false);
+    stage.session.answerLeave('discard');
   };
 
   it.each(WAYS.flatMap((way) => AUTOSAVE.map((auto) => [way, auto] as const)))(
     'an edit refused, %s, autosave %s',
     async (way, autosave) => {
-      const s = await room({ autosave });
-      const old = s.open();
+      const stage = await createRoom({ autosave });
+      const old = stage.open();
 
-      s.retitle('t1');
-      s.st.break('writeText', XC);
-      await s.save();
-      expect(s.status()).toBe('error');
-      go(s, way);
-      await answered(s);
-      await until(() => expect(openIs(s, old)).toBe(NEXT[way]));
-      await idle(s);
-      expect(await s.titleOnDisk()).toBe('loaded');
+      stage.retitle('t1');
+      stage.st.break('writeText', XC);
+      await stage.save();
+      expect(stage.status()).toBe('error');
+      go(stage, way);
+      await answered(stage);
+      await until(() => expect(openIs(stage, old)).toBe(NEXT[way]));
+      await idle(stage);
+      expect(await stage.titleOnDisk()).toBe('loaded');
     },
   );
   it.each(WAYS.flatMap((way) => AUTOSAVE.map((auto) => [way, auto] as const)))(
     'the return refused in the middle of %s, the same way again, autosave %s',
     async (way, autosave) => {
-      const s = await lost(autosave);
-      const old = s.open();
+      const stage = await lost(autosave);
+      const old = stage.open();
 
-      go(s, way, () => {
-        s.st.break('writeText', XC);
-        void s.save();
+      go(stage, way, () => {
+        stage.st.break('writeText', XC);
+        void stage.save();
       });
-      await idle(s);
-      kept(s, old);
+      await idle(stage);
+      kept(stage, old);
 
       if (way === 'create') {
-        void s.session.create('N');
+        void stage.session.create('N');
       } else {
-        s.session.select(Y.id);
+        stage.session.select(fixtureY.id);
       }
 
-      await answered(s);
-      await until(() => expect(openIs(s, old)).not.toBe('X'));
-      await idle(s);
-      expect(openIs(s, old)).toBe(way === 'create' ? 'schemas/n-2.json' : Y.file);
-      expect(await s.w.has(XC)).toBe(false);
-      expect(await s.w.has(X.file)).toBe(true);
+      await answered(stage);
+      await until(() => expect(openIs(stage, old)).not.toBe('X'));
+      await idle(stage);
+      expect(openIs(stage, old)).toBe(way === 'create' ? 'schemas/n-2.json' : fixtureY.file);
+      expect(await stage.w.has(XC)).toBe(false);
+      expect(await stage.w.has(SCHEMA_X.file)).toBe(true);
     },
   );
   it.each<[Way, boolean]>([
     ['create', false],
     ['select', true],
   ])('%s, another project lies in the folder: to the projects, autosave %s', async (way, auto) => {
-    const s = await lost(auto);
-    const old = s.open();
+    const stage = await lost(auto);
+    const old = stage.open();
     const other = async () => {
-      const raw = JSON.parse(await s.w.get(MANIFEST)) as object;
+      const raw = JSON.parse(await stage.w.get(MANIFEST)) as object;
 
-      await s.w.put(MANIFEST, JSON.stringify({ ...raw, id: 'p_other', name: 'Other' }));
+      await stage.w.put(MANIFEST, JSON.stringify({ ...raw, id: 'p_other', name: 'Other' }));
     };
 
-    go(s, way, () => {
-      s.st.before('writeText', X.file, 1, other);
-      void s.save();
+    go(stage, way, () => {
+      stage.st.before('writeText', SCHEMA_X.file, 1, other);
+      void stage.save();
     });
-    await idle(s);
-    kept(s, old);
-    s.session.leave();
-    await answered(s);
-    await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
+    await idle(stage);
+    kept(stage, old);
+    stage.session.leave();
+    await answered(stage);
+    await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
   });
 });
 
 it.each(AUTOSAVE)(
   'S-5 X stays for an edit, its write is refused: the kept type goes to X; autosave %s',
   async (autosave) => {
-    const s = await room({ autosave });
-    const old = s.open();
+    const stage = await createRoom({ autosave });
+    const old = stage.open();
 
-    go(s, 'create', () => {
-      expect(s.session.addLater!({ type: 'service' })).toBe(true);
-      s.retitle('t1');
-      s.st.break('writeText', XC);
-      void s.save();
+    go(stage, 'create', () => {
+      expect(stage.session.addLater!({ type: 'service' })).toBe(true);
+      stage.retitle('t1');
+      stage.st.break('writeText', XC);
+      void stage.save();
     });
-    await idle(s);
-    kept(s, old, 't1');
-    expect(names(s)).toContain('N');
-    expect(s.session.takeLater!(old.key)).toEqual([{ type: 'service' }]);
+    await idle(stage);
+    kept(stage, old, 't1');
+    expect(names(stage)).toContain('N');
+    expect(stage.session.takeLater!(old.key)).toEqual([{ type: 'service' }]);
   },
 );
 
 describe('S-6 the return and what is begun in the list during the creation', () => {
   it('a new name of Y confirmed before N is written: written while the write of X stands', async () => {
-    const s = await lost();
-    const { write, old } = await standing(s, 'create', () => {
-      void s.save();
-      void s.session.rename(Y.id, 'Y2');
+    const stage = await lost();
+    const { write, old } = await standing(stage, 'create', () => {
+      void stage.save();
+      void stage.session.rename(fixtureY.id, 'Y2');
     });
 
     // X stays for the name anyway: the creation does not wait, and the queue goes on
-    expect((await s.w.entries()).find((e) => e.id === Y.id)!.name).toBe('Y2');
-    expect(s.status()).toBe('saving');
+    expect((await stage.w.entries()).find((entry) => entry.id === fixtureY.id)!.name).toBe('Y2');
+    expect(stage.status()).toBe('saving');
     write.pass();
-    await until(() => expect(s.status()).toBe('saved'));
-    await idle(s);
-    expect(openIs(s, old)).toBe('X');
-    await onDisk(s);
+    await until(() => expect(stage.status()).toBe('saved'));
+    await idle(stage);
+    expect(openIs(stage, old)).toBe('X');
+    await onDisk(stage);
   });
   it('the deletion of D confirmed before N is written, the return refused', async () => {
-    const s = await lost();
-    const { write, old } = await standing(s, 'create', () => {
-      void s.save();
-      void s.session.remove(D.id);
+    const stage = await lost();
+    const { write, old } = await standing(stage, 'create', () => {
+      void stage.save();
+      void stage.session.remove(SCHEMA_D.id);
     });
 
-    expect(await s.w.fileOf(D.id)).toBeUndefined();
-    expect(s.status()).toBe('saving');
+    expect(await stage.w.fileOf(SCHEMA_D.id)).toBeUndefined();
+    expect(stage.status()).toBe('saving');
     write.fail();
-    await until(() => expect(s.status()).toBe('error'));
-    await idle(s);
-    kept(s, old);
-    expect(names(s)).toContain('N');
+    await until(() => expect(stage.status()).toBe('error'));
+    await idle(stage);
+    kept(stage, old);
+    expect(names(stage)).toContain('N');
   });
   it.each<[string, boolean]>([
     ['well', true],
@@ -403,9 +445,9 @@ describe('S-6 the return and what is begun in the list during the creation', () 
   ])(
     'a field opened while the creation already waits stays; the write ends %s',
     async (_how, ok) => {
-      const s = await lost();
-      const { write, old } = await standing(s, 'create');
-      const close = s.session.holdOpen!();
+      const stage = await lost();
+      const { write, old } = await standing(stage, 'create');
+      const close = stage.session.holdOpen!();
 
       if (ok) {
         write.pass();
@@ -413,48 +455,52 @@ describe('S-6 the return and what is begun in the list during the creation', () 
         write.fail();
       }
 
-      await idle(s);
-      expect(openIs(s, old)).toBe('X');
-      expect(s.status()).toBe(ok ? 'saved' : 'error');
-      expect(names(s)).toContain('N');
+      await idle(stage);
+      expect(openIs(stage, old)).toBe('X');
+      expect(stage.status()).toBe(ok ? 'saved' : 'error');
+      expect(names(stage)).toContain('N');
 
       if (ok) {
-        await onDisk(s);
+        await onDisk(stage);
       }
 
       close();
       await nap();
-      expect(openIs(s, old)).toBe('X');
+      expect(openIs(stage, old)).toBe('X');
     },
   );
   it('a field opened and closed before N is written, the return refused', async () => {
-    const s = await lost();
+    const stage = await lost();
     let close = () => {};
-    const { write, old } = await standing(s, 'create', () => {
-      void s.save();
-      close = s.session.holdOpen!();
+    const { write, old } = await standing(stage, 'create', () => {
+      void stage.save();
+      close = stage.session.holdOpen!();
     });
 
     close();
     write.fail();
-    await until(() => expect(s.status()).toBe('error'));
-    await idle(s);
-    kept(s, old);
-    expect(names(s)).toContain('N');
+    await until(() => expect(stage.status()).toBe('error'));
+    await idle(stage);
+    kept(stage, old);
+    expect(names(stage)).toContain('N');
   });
 });
 
 describe('S-7 the return hangs and the window is closed', () => {
-  it.each(WAYS.flatMap((way) => (['discard', 'wait'] as const).map((a) => [way, a] as const)))(
+  it.each(
+    WAYS.flatMap((way) => (['discard', 'wait'] as const).map((left) => [way, left] as const)),
+  )(
     '%s, the answer "%s"',
     async (way, answer) => {
-      const s = await lost();
-      const { write } = await standing(s, way);
-      const { guard, close } = guardOf(s);
+      const stage = await lost();
+      const { write } = await standing(stage, way);
+      const { guard, close } = guardOf(stage);
       const closing = close();
       let closed = false;
 
-      void closing.done.then(() => (closed = true));
+      void closing.done.then(() => {
+        closed = true;
+      });
       await nap(5200);
       expect(guard.getState()).toMatchObject({ open: true, kind: 'slow' });
       expect(closed).toBe(false);
@@ -464,92 +510,96 @@ describe('S-7 the return hangs and the window is closed', () => {
       write.pass();
       await closing.done;
       expect(closing.stopped()).toBe(false);
-      await until(() => onDisk(s));
+      await until(() => onDisk(stage));
     },
     15000,
   );
 });
 
 describe('S-8 the way during which nothing returned', () => {
-  const calls = (s: Stage) => s.calls().filter((c) => c.startsWith('write'));
+  const calls = (stage: Stage) => stage.calls().filter((call) => call.startsWith('write'));
 
   it.each(WAYS)('%s, nothing is edited: no write of X', async (way) => {
-    const s = await room();
-    const old = s.open();
+    const stage = await createRoom();
+    const old = stage.open();
 
-    go(s, way);
-    await until(() => expect(openIs(s, old)).toBe(NEXT[way]));
-    expect(calls(s)).toEqual(way === 'create' ? [`writeText ${N}`, `writeText ${MANIFEST}`] : []);
+    go(stage, way);
+    await until(() => expect(openIs(stage, old)).toBe(NEXT[way]));
+    expect(calls(stage)).toEqual(
+      way === 'create' ? [`writeText ${SHEET_PATH_N}`, `writeText ${MANIFEST}`] : [],
+    );
   });
   it('Y is chosen, Ctrl+S in the middle: nothing is written', async () => {
-    const s = await room();
-    const old = s.open();
+    const stage = await createRoom();
+    const old = stage.open();
 
-    go(s, 'select', () => void s.save());
-    await until(() => expect(openIs(s, old)).toBe(Y.file));
-    expect(calls(s)).toEqual([]);
+    go(stage, 'select', () => {
+      void stage.save();
+    });
+    await until(() => expect(openIs(stage, old)).toBe(fixtureY.file));
+    expect(calls(stage)).toEqual([]);
   });
   it('the sheet is edited, autosave on: X is written before N', async () => {
-    const s = await room({ autosave: true });
-    const old = s.open();
+    const stage = await createRoom({ autosave: true });
+    const old = stage.open();
 
-    s.move(300);
-    go(s, 'create');
-    await until(() => expect(openIs(s, old)).toBe(N));
-    expect(calls(s)).toEqual([
-      `writeText ${X.file}`,
+    stage.move(300);
+    go(stage, 'create');
+    await until(() => expect(openIs(stage, old)).toBe(SHEET_PATH_N));
+    expect(calls(stage)).toEqual([
+      `writeText ${SCHEMA_X.file}`,
       `writeText ${MANIFEST}`,
-      `writeText ${N}`,
+      `writeText ${SHEET_PATH_N}`,
       `writeText ${MANIFEST}`,
     ]);
   });
 });
 
 describe('S-11 the return hangs and the next thing is chosen during the choice of Y', () => {
-  it.each<[string, (s: Stage) => void, string]>([
-    ['to the projects', (s) => s.session.leave(), 'out'],
-    ['D is chosen', (s) => s.session.select(D.id), D.file],
+  it.each<[string, (stage: Stage) => void, string]>([
+    ['to the projects', (stage) => stage.session.leave(), 'out'],
+    ['D is chosen', (stage) => stage.session.select(SCHEMA_D.id), SCHEMA_D.file],
   ])('%s, the write passes', async (_what, act, end) => {
-    const s = await lost();
-    const { write, old } = await standing(s, 'select');
+    const stage = await lost();
+    const { write, old } = await standing(stage, 'select');
 
-    act(s);
+    act(stage);
     write.pass();
 
     if (end === 'out') {
-      await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
+      await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
     } else {
-      await until(() => expect(openIs(s, old)).toBe(end));
+      await until(() => expect(openIs(stage, old)).toBe(end));
     }
 
-    expect(s.question()).toBeNull();
-    await onDisk(s);
+    expect(stage.question()).toBeNull();
+    await onDisk(stage);
   });
-  it.each<[string, (s: Stage) => void, string]>([
-    ['to the projects', (s) => s.session.leave(), 'out'],
-    ['D is chosen', (s) => s.session.select(D.id), D.file],
+  it.each<[string, (stage: Stage) => void, string]>([
+    ['to the projects', (stage) => stage.session.leave(), 'out'],
+    ['D is chosen', (stage) => stage.session.select(SCHEMA_D.id), SCHEMA_D.file],
   ])('%s, the write is refused; then "Save"', async (_what, act, end) => {
-    const s = await lost();
-    const { write, old } = await standing(s, 'select');
+    const stage = await lost();
+    const { write, old } = await standing(stage, 'select');
 
-    act(s);
+    act(stage);
     write.fail();
-    await until(() => expect(s.question()).not.toBeNull());
-    kept2(s, old);
-    expect(s.onLeave).not.toHaveBeenCalled();
-    s.session.answerLeave('save');
+    await until(() => expect(stage.question()).not.toBeNull());
+    kept2(stage, old);
+    expect(stage.onLeave).not.toHaveBeenCalled();
+    stage.session.answerLeave('save');
 
     if (end === 'out') {
-      await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
+      await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
     } else {
-      await until(() => expect(openIs(s, old)).toBe(end));
+      await until(() => expect(openIs(stage, old)).toBe(end));
     }
 
-    await onDisk(s);
+    await onDisk(stage);
   });
   // under the question the way chosen last is still the aim
-  const kept2 = (s: Stage, old: ReturnType<Stage['open']>) => {
-    expect(openIs(s, old)).toBe('X');
+  const kept2 = (stage: Stage, old: ReturnType<Stage['open']>) => {
+    expect(openIs(stage, old)).toBe('X');
     expect(old.persistence.status).toBe('error');
     expect(old.persistence.failure).toMatchObject({ isContractsOnly: true });
   };
@@ -557,58 +607,58 @@ describe('S-11 the return hangs and the next thing is chosen during the choice o
 
 describe('beyond the scenarios: nothing is lost silently, nobody is locked in', () => {
   it.each(WAYS)('%s: two refusals in a row, then "Save", then the same way', async (way) => {
-    const s = await lost();
-    const old = s.open();
+    const stage = await lost();
+    const old = stage.open();
 
-    go(s, way, () => {
-      s.st.break('writeText', XC);
-      void s.save();
+    go(stage, way, () => {
+      stage.st.break('writeText', XC);
+      void stage.save();
     });
-    await idle(s);
-    await s.save();
-    kept(s, old);
-    await s.save();
-    kept(s, old);
-    s.st.mend();
-    await s.save();
-    await onDisk(s);
+    await idle(stage);
+    await stage.save();
+    kept(stage, old);
+    await stage.save();
+    kept(stage, old);
+    stage.st.mend();
+    await stage.save();
+    await onDisk(stage);
 
     if (way === 'create') {
-      void s.session.create('N');
+      void stage.session.create('N');
     } else {
-      s.session.select(Y.id);
+      stage.session.select(fixtureY.id);
     }
 
-    await until(() => expect(openIs(s, old)).not.toBe('X'));
-    await idle(s);
-    expect(s.question()).toBeNull();
-    await onDisk(s);
+    await until(() => expect(openIs(stage, old)).not.toBe('X'));
+    await idle(stage);
+    expect(stage.question()).toBeNull();
+    await onDisk(stage);
   });
 
   it.each(WAYS)(
     '%s: an error written since, or undone since, does not hold the way',
     async (way) => {
       for (const end of ['written', 'undone'] as const) {
-        const s = await room();
-        const old = s.open();
+        const stage = await createRoom();
+        const old = stage.open();
 
-        s.retitle('t1');
-        s.st.break('writeText', XC);
-        await s.save();
-        expect(s.status()).toBe('error');
-        s.st.mend();
+        stage.retitle('t1');
+        stage.st.break('writeText', XC);
+        await stage.save();
+        expect(stage.status()).toBe('error');
+        stage.st.mend();
 
         if (end === 'written') {
-          await s.save();
+          await stage.save();
         } else {
-          s.editor().undo();
+          stage.editor().undo();
         }
 
         expect(old.persistence.hasUnsavedChanges()).toBe(false);
-        go(s, way);
-        await until(() => expect(openIs(s, old)).toBe(NEXT[way]));
-        expect(s.question()).toBeNull();
-        expect(await s.titleOnDisk()).toBe(end === 'written' ? 't1' : 'loaded');
+        go(stage, way);
+        await until(() => expect(openIs(stage, old)).toBe(NEXT[way]));
+        expect(stage.question()).toBeNull();
+        expect(await stage.titleOnDisk()).toBe(end === 'written' ? 't1' : 'loaded');
       }
     },
   );
@@ -616,60 +666,62 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
   it.each(['pass', 'fail'] as const)(
     'create: an edit of X made while its return stands, the write ends: %s',
     async (end) => {
-      const s = await lost();
-      const { write, old } = await standing(s, 'create');
+      const stage = await lost();
+      const { write, old } = await standing(stage, 'create');
 
-      s.retitle('t9');
+      stage.retitle('t9');
       write[end]();
-      await idle(s);
-      expect(openIs(s, old)).toBe('X');
-      expect(docOf(s)!.edges.e_1![0]).toMatchObject({ title: 't9' });
-      expect(names(s)).toContain('N');
-      await s.save();
-      expect(s.status()).toBe('saved');
-      await onDisk(s, 't9');
+      await idle(stage);
+      expect(openIs(stage, old)).toBe('X');
+      expect(docOf(stage)!.edges.e_1![0]).toMatchObject({ title: 't9' });
+      expect(names(stage)).toContain('N');
+      await stage.save();
+      expect(stage.status()).toBe('saved');
+      await onDisk(stage, 't9');
     },
   );
 
   it('select: an edit of X made while its return stands is in the write or X stays', async () => {
     for (const end of ['pass', 'fail'] as const) {
-      const s = await lost();
-      const { write, old } = await standing(s, 'select');
+      const stage = await lost();
+      const { write, old } = await standing(stage, 'select');
 
-      s.retitle('t9');
+      stage.retitle('t9');
       write[end]();
-      await idle(s);
+      await idle(stage);
 
-      if (openIs(s, old) === 'X') {
-        expect(docOf(s)!.edges.e_1![0]).toMatchObject({ title: 't9' });
+      if (openIs(stage, old) === 'X') {
+        expect(docOf(stage)!.edges.e_1![0]).toMatchObject({ title: 't9' });
       } else {
-        await onDisk(s, 't9');
+        await onDisk(stage, 't9');
       }
 
-      expect(openIs(s, old)).toBe(end === 'pass' ? Y.file : 'X');
+      expect(openIs(stage, old)).toBe(end === 'pass' ? fixtureY.file : 'X');
     }
   });
 
   it('a type of the palette kept before the wait and an edit during it, refused: only the type is forgotten', async () => {
-    const s = await lost();
-    const { write, old } = await standing(s, 'create', () => {
-      expect(s.session.addLater!({ type: 'service' })).toBe(true);
-      void s.save();
+    const stage = await lost();
+    const { write, old } = await standing(stage, 'create', () => {
+      expect(stage.session.addLater!({ type: 'service' })).toBe(true);
+      void stage.save();
     });
 
-    s.retitle('t9');
+    stage.retitle('t9');
     write.fail();
-    await idle(s);
-    kept(s, old, 't9');
-    expect(names(s)).toContain('N');
-    expect(s.session.takeLater!(old.key) ?? []).toEqual([]);
-    expect(Object.keys(s.editor().schema.nodes)).toHaveLength(2);
-    s.editor().undo();
-    expect(docOf(s)!.edges.e_1![0]).toMatchObject({ title: 'loaded' });
-    s.editor().redo();
-    await s.save();
-    await onDisk(s, 't9');
-    expect(await files(s)).toEqual(expect.arrayContaining([X.file, Y.file, D.file, N]));
+    await idle(stage);
+    kept(stage, old, 't9');
+    expect(names(stage)).toContain('N');
+    expect(stage.session.takeLater!(old.key) ?? []).toEqual([]);
+    expect(Object.keys(stage.editor().schema.nodes)).toHaveLength(2);
+    stage.editor().undo();
+    expect(docOf(stage)!.edges.e_1![0]).toMatchObject({ title: 'loaded' });
+    stage.editor().redo();
+    await stage.save();
+    await onDisk(stage, 't9');
+    expect(await files(stage)).toEqual(
+      expect.arrayContaining([SCHEMA_X.file, fixtureY.file, SCHEMA_D.file, SHEET_PATH_N]),
+    );
   });
 
   it.each<[Way, 'pass' | 'fail']>([
@@ -678,29 +730,29 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     ['select', 'pass'],
     ['select', 'fail'],
   ])('%s: X was never lost, the write of its edit is slow and ends: %s', async (way, end) => {
-    const s = await room();
-    const write = stand(s);
-    const old = s.open();
+    const stage = await createRoom();
+    const write = stand(stage);
+    const old = stage.open();
 
-    go(s, way, () => {
-      s.retitle('t1');
-      void s.save();
+    go(stage, way, () => {
+      stage.retitle('t1');
+      void stage.save();
     });
     await write.reached;
     await nap();
-    expect(openIs(s, old)).toBe('X');
+    expect(openIs(stage, old)).toBe('X');
     write[end]();
     await until(() => expect(old.persistence.status).toBe(end === 'pass' ? 'saved' : 'error'));
-    await idle(s);
+    await idle(stage);
 
     if (end === 'pass') {
       // an edit during the creation keeps X (SSD-905)
-      expect(openIs(s, old)).toBe(way === 'create' ? 'X' : Y.file);
-      await onDisk(s, 't1');
+      expect(openIs(stage, old)).toBe(way === 'create' ? 'X' : fixtureY.file);
+      await onDisk(stage, 't1');
     } else {
-      kept(s, old, 't1');
-      await s.save();
-      await onDisk(s, 't1');
+      kept(stage, old, 't1');
+      await stage.save();
+      await onDisk(stage, 't1');
     }
   });
 
@@ -709,60 +761,68 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
       (['pass', 'fail'] as const).map((end) => [way, end] as const),
     ),
   )('X is deleted while its return stands (%s), the write ends: %s', async (way, end) => {
-    const s = await lost();
-    const write = stand(s);
+    const stage = await lost();
+    const write = stand(stage);
 
     if (way === 'alone') {
-      void s.save();
+      void stage.save();
     } else {
-      go(s, way, () => void s.save());
+      go(stage, way, () => {
+        void stage.save();
+      });
     }
 
     await write.reached;
     await nap();
     let removed: unknown;
 
-    void s.session.remove(X.id).then((result) => (removed = result));
+    void stage.session.remove(SCHEMA_X.id).then((result) => {
+      removed = result;
+    });
     await nap();
     write[end]();
     await until(() => expect(removed).toEqual({ ok: true }));
-    await idle(s);
+    await idle(stage);
     await nap();
-    expect(await s.w.fileOf(X.id)).toBeUndefined();
-    expect(await s.w.has(X.file)).toBe(false);
-    expect(await s.w.has(XC)).toBe(false);
-    expect(s.open().schemaId).not.toBe(X.id);
-    expect(s.session.getSnapshot().notice).toBeNull();
-    expect((await s.w.entries()).map((e) => e.id)).toEqual(expect.arrayContaining([Y.id, D.id]));
-  });
-
-  it.each(WAYS)('%s: "Rename X" in the queue during the wait, the write refused', async (way) => {
-    const s = await lost();
-    const { write, old } = await standing(s, way);
-    const renamed = s.session.rename(X.id, 'X1');
-
-    write.fail();
-    expect(await renamed).toEqual({ ok: true });
-    await idle(s);
-    expect(openIs(s, old)).toBe('X');
-    s.st.mend();
-    await s.save();
-    expect(s.status()).toBe('saved');
-    expect((await s.w.entries()).find((e) => e.id === X.id)!.name).toBe('X1');
-    expect(await s.titleOnDisk((await s.w.fileOf(X.id))!.replace('.json', '.contracts.json'))).toBe(
-      'loaded',
+    expect(await stage.w.fileOf(SCHEMA_X.id)).toBeUndefined();
+    expect(await stage.w.has(SCHEMA_X.file)).toBe(false);
+    expect(await stage.w.has(XC)).toBe(false);
+    expect(stage.open().schemaId).not.toBe(SCHEMA_X.id);
+    expect(stage.session.getSnapshot().notice).toBeNull();
+    expect((await stage.w.entries()).map((entry) => entry.id)).toEqual(
+      expect.arrayContaining([fixtureY.id, SCHEMA_D.id]),
     );
   });
 
-  it.each(WAYS)('%s: the window is closed after the refusal, "Don\'t save"', async (way) => {
-    const s = await lost();
-    const { write, old } = await standing(s, way);
+  it.each(WAYS)('%s: "Rename X" in the queue during the wait, the write refused', async (way) => {
+    const stage = await lost();
+    const { write, old } = await standing(stage, way);
+    const renamed = stage.session.rename(SCHEMA_X.id, 'X1');
 
-    s.st.break('writeText', XC);
     write.fail();
-    await idle(s);
-    kept(s, old);
-    const { guard, close } = guardOf(s);
+    expect(await renamed).toEqual({ ok: true });
+    await idle(stage);
+    expect(openIs(stage, old)).toBe('X');
+    stage.st.mend();
+    await stage.save();
+    expect(stage.status()).toBe('saved');
+    expect((await stage.w.entries()).find((entry) => entry.id === SCHEMA_X.id)!.name).toBe('X1');
+    expect(
+      await stage.titleOnDisk(
+        (await stage.w.fileOf(SCHEMA_X.id))!.replace('.json', '.contracts.json'),
+      ),
+    ).toBe('loaded');
+  });
+
+  it.each(WAYS)('%s: the window is closed after the refusal, "Don\'t save"', async (way) => {
+    const stage = await lost();
+    const { write, old } = await standing(stage, way);
+
+    stage.st.break('writeText', XC);
+    write.fail();
+    await idle(stage);
+    kept(stage, old);
+    const { guard, close } = guardOf(stage);
     const closing = close();
 
     await until(() => expect(guard.getState().open).toBe(true));
@@ -772,36 +832,36 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
   });
 
   it('the window is closed while Y is read, before anything of X stands; the return is refused', async () => {
-    const s = await lost();
-    const old = s.open();
-    const { guard, close } = guardOf(s);
+    const stage = await lost();
+    const old = stage.open();
+    const { guard, close } = guardOf(stage);
     let closing: ReturnType<typeof close> | null = null;
 
-    go(s, 'select', () => {
-      s.st.before('writeText', XC, 1, refuse);
-      void s.save();
+    go(stage, 'select', () => {
+      stage.st.before('writeText', XC, 1, refuse);
+      void stage.save();
       closing = close();
     });
     await until(() => expect(guard.getState().open).toBe(true));
-    kept(s, old);
+    kept(stage, old);
     guard.answer('cancel');
     await closing!.done;
     expect(closing!.stopped()).toBe(true);
-    await s.save();
-    await onDisk(s);
+    await stage.save();
+    await onDisk(stage);
   });
 
   it.each(WAYS)('%s: X came back by itself meanwhile: the way goes on', async (way) => {
-    const s = await lost();
-    const old = s.open();
+    const stage = await lost();
+    const old = stage.open();
 
-    go(s, way, () => {
-      s.st.before('readText', MANIFEST, way === 'create' ? 2 : 1, () => comesBack(s));
-      void s.save();
+    go(stage, way, () => {
+      stage.st.before('readText', MANIFEST, way === 'create' ? 2 : 1, () => comesBack(stage));
+      void stage.save();
     });
-    await until(() => expect(openIs(s, old)).toBe(NEXT[way]));
-    await idle(s);
-    expect(await s.titleOnDisk()).toBe('theirs');
-    expect(s.question()).toBeNull();
+    await until(() => expect(openIs(stage, old)).toBe(NEXT[way]));
+    await idle(stage);
+    expect(await stage.titleOnDisk()).toBe('theirs');
+    expect(stage.question()).toBeNull();
   });
 });

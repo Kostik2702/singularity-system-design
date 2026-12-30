@@ -340,7 +340,9 @@ describe('tauri storage: first run without ~/Documents and ~/.config (SSD-86)', 
 
   it('the climb stops at the first folder the window may not probe', async () => {
     await storage.mkdir('/home/u/Documents/singularity-system-design');
-    const probed = [...fsModule.exists.mock.calls, ...fsModule.stat.mock.calls].map(([p]) => p);
+    const probed = [...fsModule.exists.mock.calls, ...fsModule.stat.mock.calls].map(
+      ([path]) => path,
+    );
 
     expect(probed.filter(outsideGrant)).toEqual(['/home/u']);
   });
@@ -716,7 +718,9 @@ describe('tauri storage: fileId', () => {
 
     expect(original).toBeDefined();
     let release!: () => void;
-    const gate = new Promise<void>((resolve) => (release = resolve));
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
 
     ipc.invoke.mockImplementationOnce(async (...args: Parameters<NonNullable<typeof original>>) => {
       await gate;

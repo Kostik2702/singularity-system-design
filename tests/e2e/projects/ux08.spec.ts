@@ -27,8 +27,8 @@ async function seedFiles(page: Page, files: Record<string, string>): Promise<voi
       const b64 = (text: string) => {
         let bin = '';
 
-        for (const b of new TextEncoder().encode(text)) {
-          bin += String.fromCharCode(b);
+        for (const byte of new TextEncoder().encode(text)) {
+          bin += String.fromCharCode(byte);
         }
 
         return btoa(bin);
@@ -37,17 +37,17 @@ async function seedFiles(page: Page, files: Record<string, string>): Promise<voi
       const dirs = new Set<string>();
       const nodes: { path: string; kind: string; data?: string }[] = [];
 
-      for (const [p, text] of Object.entries(entries as Record<string, string>)) {
-        const parts = p.split('/');
+      for (const [filePath, text] of Object.entries(entries as Record<string, string>)) {
+        const parts = filePath.split('/');
 
         for (let i = 2; i < parts.length; i++) {
           dirs.add(parts.slice(0, i).join('/'));
         }
 
-        nodes.push({ path: p, kind: 'file', data: b64(text) });
+        nodes.push({ path: filePath, kind: 'file', data: b64(text) });
       }
 
-      const all = [...[...dirs].map((d) => ({ path: d, kind: 'dir' })), ...nodes];
+      const all = [...[...dirs].map((folder) => ({ path: folder, kind: 'dir' })), ...nodes];
 
       sessionStorage.setItem(key as string, JSON.stringify({ version: 1, nodes: all }));
     },
@@ -55,8 +55,8 @@ async function seedFiles(page: Page, files: Record<string, string>): Promise<voi
   );
 }
 
-const manifest = (name: string, updatedAt: string) =>
-  JSON.stringify({
+function manifest(name: string, updatedAt: string) {
+  return JSON.stringify({
     formatVersion: 1,
     id: `prj_${name.length}${updatedAt.slice(5, 7)}`,
     name,
@@ -64,13 +64,17 @@ const manifest = (name: string, updatedAt: string) =>
     updatedAt,
     schemas: [],
   });
+}
 
-const rowNames = async (page: Page): Promise<string[]> =>
-  (await rows(page).allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
+async function rowNames(page: Page): Promise<string[]> {
+  return (await rows(page).allTextContents()).map((text) => text.replace(/\s+/g, ' ').trim());
+}
 
 /** Порядок строк списка как имена из `names` (строка начинается с имени проекта, дальше счётчик схем). */
-const order = async (page: Page, names: string[]): Promise<(string | undefined)[]> =>
-  (await rowNames(page)).map((t) => names.find((n) => t.startsWith(n)));
+async function order(page: Page, names: string[]): Promise<(string | undefined)[]> {
+  return (await rowNames(page)).map((text) => names.find((name) => text.startsWith(name)));
+}
+
 const C3 = ['Аналитика', 'Авторизация', 'Биллинг', 'CRM'];
 
 async function openCreateDialog(page: Page) {
@@ -306,7 +310,7 @@ test.describe('UX-08: загрузка и фокус', () => {
     const first = await tid(page, 'projects-root').boundingBox();
 
     await page.evaluate(
-      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
     const second = await tid(page, 'projects-root').boundingBox();
 

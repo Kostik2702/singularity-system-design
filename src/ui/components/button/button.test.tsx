@@ -59,11 +59,12 @@ const POINTER = /(?<!\\):hover\b/g;
 const PREVIEW = '[data-preview-hover]';
 
 /** The declarations of the hover rules which act on the element while the pointer is over it. */
-const hovered = (rules: Rules, element: Element) =>
-  rules
-    .filter((r) => r.selector.search(POINTER) >= 0 || r.selector.includes(PREVIEW))
-    .filter((r) => element.matches(r.selector.replace(POINTER, '')))
-    .map((r) => r.declaration);
+function hovered(rules: Rules, element: Element) {
+  return rules
+    .filter((rule) => rule.selector.search(POINTER) >= 0 || rule.selector.includes(PREVIEW))
+    .filter((rule) => element.matches(rule.selector.replace(POINTER, '')))
+    .map((rule) => rule.declaration);
+}
 
 describe('Button', () => {
   it('вызывает обработчик по клику', async () => {
@@ -159,8 +160,8 @@ describe('Button', () => {
     const rules = await utilityRules(held.className);
     const added = (element: Element) =>
       rules
-        .filter((r) => element.matches(r.selector) && !on.matches(r.selector))
-        .map((r) => r.declaration)
+        .filter((rule) => element.matches(rule.selector) && !on.matches(rule.selector))
+        .map((rule) => rule.declaration)
         .sort();
 
     expect(added(off)).toEqual(['cursor: not-allowed', 'opacity: 50%']);
@@ -195,14 +196,14 @@ describe('Button', () => {
       expect(hovered(rules, off)).toEqual([]);
       expect(hovered(rules, held)).toEqual([]);
       // The hover look which the gallery draws without a pointer.
-      const still = rules.filter((r) => r.selector.includes(PREVIEW));
+      const still = rules.filter((rule) => rule.selector.includes(PREVIEW));
 
       for (const element of [on, held]) {
         element.setAttribute('data-preview-hover', '');
       }
 
-      expect(still.filter((r) => on.matches(r.selector))).not.toEqual([]);
-      expect(still.filter((r) => held.matches(r.selector))).toEqual([]);
+      expect(still.filter((result) => on.matches(result.selector))).not.toEqual([]);
+      expect(still.filter((result) => held.matches(result.selector))).toEqual([]);
     },
   );
 

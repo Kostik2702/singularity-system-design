@@ -6,21 +6,21 @@
 import { describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { contractsFileOf, openProject } from '@/storage/projects';
-import { T0, T9, Tap, memoryWorld, contractsOf, markOf, ok, schemaOf, text } from './support';
+import { T0, T9, Tap, memoryWorld, contractsOf, markOf, ok, schemaOf, toJsonText } from './support';
 import type { RawEntry, Window, World } from './support';
 
 const SEED = 20261225;
 
 function mulberry32(seed: number): () => number {
-  let a = seed;
+  let state = seed;
 
   return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
 
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -65,8 +65,9 @@ interface Action {
   mid?: { act: Action; when: 'before' | 'after' };
 }
 const NAMES = ['x', 'x', 'x', 'y'];
-const draw = (rand: () => number, kinds: readonly Kind[], windows: number): Action => {
-  const pick = (n: number) => Math.floor(rand() * n);
+
+function draw(rand: () => number, kinds: readonly Kind[], windows: number): Action {
+  const pick = (count: number) => Math.floor(rand() * count);
 
   return {
     kind: kinds[pick(kinds.length)]!,
@@ -75,24 +76,37 @@ const draw = (rand: () => number, kinds: readonly Kind[], windows: number): Acti
     other: pick(1000),
     name: NAMES[pick(NAMES.length)]!,
   };
-};
+}
 
 type Snap = Record<string, string>;
-const keysIn = (
-  content: string | undefined,
-): { id?: string; schemaId?: string; formatVersion?: number } => {
+
+function keysIn(content: string | undefined): {
+  id?: string;
+  schemaId?: string;
+  formatVersion?: number;
+} {
   try {
     return JSON.parse(content ?? '') as never;
   } catch {
     return {};
   }
-};
+}
 
-const entriesIn = (snap: Snap): RawEntry[] =>
-  (JSON.parse(snap['project.json']!) as { schemas: RawEntry[] }).schemas;
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
-const isBak = (name: string): boolean => name.endsWith('.bak.json');
-const isC = (name: string): boolean => name.endsWith('.contracts.json');
+function entriesIn(snap: Snap): RawEntry[] {
+  return (JSON.parse(snap['project.json']!) as { schemas: RawEntry[] }).schemas;
+}
+
+function isSame(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function isBak(name: string): boolean {
+  return name.endsWith('.bak.json');
+}
+
+function isC(name: string): boolean {
+  return name.endsWith('.contracts.json');
+}
 
 interface Stats {
   done: Map<string, number>;
@@ -112,27 +126,35 @@ interface Theirs {
 const LATE = '2030-01-01T00:00:00.000Z';
 const UNKNOWN = ['team', 'gone', 'constructor', 'Name', '\u00e9'];
 const VALUES = [null, 0, '', 'text', [1], { deep: 1 }, false];
+
 /** A whole new root by the numbers of the action: a key that is not chosen is taken away. */
-const newRoot = ({ which, other }: Action): Record<string, unknown> => ({
-  formatVersion: 1,
-  id: 'prj_1',
-  name: ['Chat', '', 'Proj', 'Имя'][which % 4],
-  createdAt: other % 2 === 0 ? T0 : '2025-05-05T00:00:00.000Z',
-  ...Object.fromEntries(
-    UNKNOWN.filter((_key, i) => (which >> (i + 2)) & 1).map((key, i) => [
-      key,
-      VALUES[(other + i) % VALUES.length],
-    ]),
-  ),
-});
+function newRoot({ which, other }: Action): Record<string, unknown> {
+  return {
+    formatVersion: 1,
+    id: 'prj_1',
+    name: ['Chat', '', 'Proj', 'Имя'][which % 4],
+    createdAt: other % 2 === 0 ? T0 : '2025-05-05T00:00:00.000Z',
+    ...Object.fromEntries(
+      UNKNOWN.filter((_key, i) => (which >> (i + 2)) & 1).map((key, i) => [
+        key,
+        VALUES[(other + i) % VALUES.length],
+      ]),
+    ),
+  };
+}
+
 /** The keys of a root and their values, whatever their order. */
-const flat = (manifest: Record<string, unknown>): string =>
-  JSON.stringify(
+function flat(manifest: Record<string, unknown>): string {
+  return JSON.stringify(
     Object.entries(manifest)
       .filter(([key]) => key !== 'schemas')
-      .sort(([a], [b]) => (a < b ? -1 : 1)),
+      .sort(([leftKey], [rightKey]) => (leftKey < rightKey ? -1 : 1)),
   );
-const count = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
+}
+
+function addCount(map: Map<string, number>, key: string) {
+  return map.set(key, (map.get(key) ?? 0) + 1);
+}
 
 /** What is wrong with the project after an action of a window on the schema `target`; null when nothing is. */
 function broken(
@@ -155,24 +177,24 @@ function broken(
   const { kind, target, mark } = did;
   const was = entriesIn(before);
   const now = entriesIn(after);
-  const files = now.map((e) => e.file.toLowerCase());
+  const files = now.map((entry) => entry.file.toLowerCase());
 
   if (new Set(files).size !== files.length) {
     return `two entries of one file: ${files.join()}`;
   }
 
-  for (const e of now) {
-    const inside = after[e.file];
+  for (const entry of now) {
+    const inside = after[entry.file];
     // what another program left so is not the doing of this action
     const left =
-      was.find((o) => o.id === e.id)?.file === e.file &&
-      keysIn(before[e.file]).id === keysIn(inside).id;
+      was.find((listedEntry) => listedEntry.id === entry.id)?.file === entry.file &&
+      keysIn(before[entry.file]).id === keysIn(inside).id;
     // FR-8: a lost entry comes back when its file cannot be read or does not say whose it is
     const holder = keysIn(inside).id;
-    const blind = one.st.isBroken('readBytes', e.file) || holder === undefined;
+    const blind = one.st.isBroken('readBytes', entry.file) || holder === undefined;
 
-    if (inside !== undefined && holder !== e.id && !left && !blind) {
-      return `${e.file} is not of ${e.id}`;
+    if (inside !== undefined && holder !== entry.id && !left && !blind) {
+      return `${entry.file} is not of ${entry.id}`;
     }
   }
 
@@ -186,7 +208,7 @@ function broken(
     const { id, schemaId, formatVersion } = keysIn(content);
 
     if (kind === 'delete') {
-      if (!was.some((e) => e.id === target) && (isC(name) ? schemaId : id) !== target) {
+      if (!was.some((entry) => entry.id === target) && (isC(name) ? schemaId : id) !== target) {
         return `the entry of ${target} was gone, but ${name} of ${id ?? schemaId} went`;
       }
 
@@ -206,8 +228,8 @@ function broken(
     }
   }
 
-  const listedIds = new Set(one.project.manifest.schemas.map((e) => e.id));
-  const listed = one.project.manifest.schemas.map((e) => e.file.toLowerCase());
+  const listedIds = new Set(one.project.manifest.schemas.map((entry) => entry.id));
+  const listed = one.project.manifest.schemas.map((entry) => entry.file.toLowerCase());
 
   // SSD-877, FR-1: also when a file cannot be read and no free name could be looked for
   if (new Set(listed).size !== listed.length) {
@@ -231,26 +253,26 @@ function broken(
   }
 
   if (!did.ok) {
-    return same(before, after) ? null : `refused ${kind}, but the files changed`;
+    return isSame(before, after) ? null : `refused ${kind}, but the files changed`;
   }
 
   // the schemas the action does not concern: entry and both files as they were
-  for (const e of was) {
-    if (e.id === target) {
+  for (const entry of was) {
+    if (entry.id === target) {
       continue;
     }
 
     if (
-      !same(
-        now.find((n) => n.id === e.id),
-        e,
+      !isSame(
+        now.find((listedEntry) => listedEntry.id === entry.id),
+        entry,
       )
     ) {
-      return `the entry of ${e.id} changed`;
+      return `the entry of ${entry.id} changed`;
     }
   }
 
-  const live = new Set(now.map((e) => e.id));
+  const live = new Set(now.map((entry) => entry.id));
 
   for (const [name, content] of Object.entries(before)) {
     if (name === 'project.json' || after[name] === content) {
@@ -279,12 +301,16 @@ function broken(
     }
 
     // FR-11: the own file that does not say whose it is is written over
-    if (owner === undefined && !isC(name) && now.find((e) => e.id === target)?.file === name) {
+    if (
+      owner === undefined &&
+      !isC(name) &&
+      now.find((entry) => entry.id === target)?.file === name
+    ) {
       continue;
     }
 
     const copied = Object.entries(after).some(
-      ([n, c]) => isBak(n) && !(n in before) && c === content,
+      ([key, otherContent]) => isBak(key) && !(key in before) && otherContent === content,
     );
 
     if (!copied) {
@@ -304,7 +330,7 @@ function broken(
     }
   }
 
-  const mine = now.find((e) => e.id === target);
+  const mine = now.find((entry) => entry.id === target);
 
   if (kind === 'delete') {
     return mine === undefined ? null : 'deleted, but the entry is there';
@@ -373,46 +399,57 @@ async function run(
   windows: number,
   stats?: Stats,
 ): Promise<string | null> {
-  const w = await memoryWorld([
+  const world = await memoryWorld([
     { id: 'sch_x', name: 'x', file: 'schemas/x.json' },
     { id: 'sch_z', name: 'y', file: 'schemas/y.json' },
   ]);
-  const ones = await Promise.all(Array.from({ length: windows }, () => w.open()));
+  const ones = await Promise.all(Array.from({ length: windows }, () => world.open()));
   const bases = ones.map(() => new Map<string, ContractsBase>());
   const removed: { entry: RawEntry; files: Snap }[] = [];
   const theirs: Theirs = { root: { formatVersion: 1, id: 'prj_1', name: 'Proj', createdAt: T0 } };
   let fresh = 0;
 
-  for (const [i, a] of actions.entries()) {
-    let before = await w.snap();
+  for (const [i, action] of actions.entries()) {
+    let before = await world.snap();
 
-    if ([...OUTSIDE, ...INSIDE, ROOT].includes(a.kind as never)) {
-      const did = await outside(w, a, removed, () => (fresh += 1), ones, theirs);
+    if ([...OUTSIDE, ...INSIDE, ROOT].includes(action.kind as never)) {
+      const did = await outside(
+        world,
+        action,
+        removed,
+        () => {
+          fresh += 1;
+
+          return fresh;
+        },
+        ones,
+        theirs,
+      );
 
       if (did && stats) {
-        count(stats.done, a.kind);
+        addCount(stats.done, action.kind);
       }
 
       continue;
     }
 
-    const kind = a.kind as WindowKind;
-    const one = ones[a.who]!;
-    const known = bases[a.who]!;
+    const kind = action.kind as WindowKind;
+    const one = ones[action.who]!;
+    const known = bases[action.who]!;
 
     if (kind === 'reopen') {
-      one.project = ok(await openProject(one.st, w.dir));
+      one.project = ok(await openProject(one.st, world.dir));
       known.clear();
 
       if (stats) {
-        count(stats.done, kind);
+        addCount(stats.done, kind);
       }
 
       continue;
     }
 
     const list = one.project.manifest.schemas;
-    const id = list[a.which % Math.max(list.length, 1)]?.id;
+    const id = list[action.which % Math.max(list.length, 1)]?.id;
 
     if (id === undefined && kind !== 'create') {
       continue;
@@ -427,27 +464,38 @@ async function run(
     // one that did not run before belongs to an action that ended early
     one.st.forget();
 
-    if (a.mid !== undefined && kind !== 'delete') {
-      const { act, when } = a.mid;
+    if (action.mid !== undefined && kind !== 'delete') {
+      const { act, when } = action.mid;
       const enter = async (): Promise<void> => {
-        const at = one.st.log[one.st.log.length - 1]!.path.slice(w.dir.length + 1);
+        const at = one.st.log[one.st.log.length - 1]!.path.slice(world.dir.length + 1);
 
         if (at === 'project.json' && when === 'before') {
           return;
         }
 
-        mid = await outside(w, act, removed, () => (fresh += 1), ones, theirs);
+        mid = await outside(
+          world,
+          act,
+          removed,
+          () => {
+            fresh += 1;
+
+            return fresh;
+          },
+          ones,
+          theirs,
+        );
 
         if (when === 'before') {
           racing = at;
         }
 
         if (mid) {
-          before = await w.snap();
+          before = await world.snap();
         }
 
         if (mid && stats) {
-          count(stats.done, `mid ${act.kind}`);
+          addCount(stats.done, `mid ${act.kind}`);
         }
       };
 
@@ -459,31 +507,31 @@ async function run(
     }
 
     let target = id;
-    let r: { ok: boolean; isLost?: boolean };
+    let result: { ok: boolean; isLost?: boolean };
 
     if (kind === 'create') {
-      const made = await one.create(a.name);
+      const made = await one.create(action.name);
 
       if (made.ok) {
         target = made.value.schema.id;
       }
 
-      r = made;
+      result = made;
     } else if (kind === 'save') {
-      r = await one.save(id!, mark);
+      result = await one.save(id!, mark);
     } else if (kind === 'rename') {
-      r = await one.rename(id!, a.name);
+      result = await one.rename(id!, action.name);
     } else if (kind === 'delete') {
-      r = await one.drop(id!);
-      const entry = entriesIn(before).find((e) => e.id === id);
+      result = await one.drop(id!);
+      const entry = entriesIn(before).find((listedEntry) => listedEntry.id === id);
 
-      if (r.ok && entry) {
+      if (result.ok && entry) {
         removed.push({ entry, files: filesOf(before, entry) });
       }
     } else {
       let base = known.get(id!);
 
-      if (base === undefined || a.other % 4 === 0) {
+      if (base === undefined || action.other % 4 === 0) {
         const loaded = await one.loadContracts(id!);
 
         if (!loaded.ok || loaded.value.kind === 'foreign') {
@@ -503,17 +551,17 @@ async function run(
         known.set(id!, base);
       }
 
-      r =
+      result =
         kind === 'contracts'
           ? await one.contracts(id!, `/${mark}`, base)
           : await one.startOver(id!);
 
-      if (r.ok) {
+      if (result.ok) {
         known.set(id!, one.ours(id!));
       }
     }
 
-    const after = await w.snap();
+    const after = await world.snap();
 
     if (racing !== undefined && mid) {
       const { id: of, schemaId } = keysIn(before[racing]);
@@ -524,34 +572,43 @@ async function run(
       }
 
       // so is a file that does not say whose it is, once its entry is another's
-      const holder = entriesIn(before).find((e) => e.file === racing)?.id ?? target;
+      const holder = entriesIn(before).find((entry) => entry.file === racing)?.id ?? target;
 
       if (of === undefined && schemaId === undefined && holder !== target) {
         return null;
       }
     }
 
-    if (stats && one.st.log.filter((c) => c.path.endsWith('project.json')).length > 3 && mid) {
-      stats.repeats += r.ok ? 1 : 0;
+    if (
+      stats &&
+      one.st.log.filter((call) => call.path.endsWith('project.json')).length > 3 &&
+      mid
+    ) {
+      stats.repeats += result.ok ? 1 : 0;
     }
 
     if (stats) {
-      count(r.ok ? stats.done : stats.refused, kind);
+      addCount(result.ok ? stats.done : stats.refused, kind);
 
-      if (!r.ok) {
-        count(stats.codes, (r as unknown as { error: { code: string } }).error.code);
+      if (!result.ok) {
+        addCount(stats.codes, (result as unknown as { error: { code: string } }).error.code);
       }
 
       const was = entriesIn(before);
       const mine = one.project.manifest.schemas;
 
-      if (list.some((e) => !was.some((d) => d.id === e.id))) {
+      if (list.some((entry) => !was.some((listedEntry) => listedEntry.id === entry.id))) {
         stats.lost += 1;
       }
 
       if (
-        list.some((e) =>
-          was.some((d) => d.id !== e.id && d.file === e.file && !mine.includes(d as never)),
+        list.some((entry) =>
+          was.some(
+            (listedEntry) =>
+              listedEntry.id !== entry.id &&
+              listedEntry.file === entry.file &&
+              !mine.includes(listedEntry as never),
+          ),
         )
       ) {
         stats.namesakes += 1;
@@ -561,13 +618,21 @@ async function run(
     const wrong = broken(
       before,
       after,
-      { kind, target, ok: r.ok, mark, name: a.name, mid, lost: r.ok && r.isLost === true },
+      {
+        kind,
+        target,
+        ok: result.ok,
+        mark,
+        name: action.name,
+        mid,
+        lost: result.ok && result.isLost === true,
+      },
       one,
       known,
     );
 
     if (wrong !== null) {
-      return `action ${i}, window ${a.who}: ${wrong}`;
+      return `action ${i}, window ${action.who}: ${wrong}`;
     }
 
     // SSD-860: accepted - the root of the other program with the date of the action, on the disk and in the window;
@@ -575,13 +640,13 @@ async function run(
     const root = flat({ ...theirs.root, updatedAt: T9 });
     const mine = flat({ ...one.project.manifest });
 
-    if (r.ok && r.isLost && kind === 'contracts') {
+    if (result.ok && result.isLost && kind === 'contracts') {
       // nothing went to project.json, so the window has nothing new from it
       if (mine !== held) {
         return `action ${i}, lost ${kind}: the window has ${mine}`;
       }
-    } else if (r.ok) {
-      const written = flat((await w.raw()) as Record<string, unknown>);
+    } else if (result.ok) {
+      const written = flat((await world.raw()) as Record<string, unknown>);
 
       if (written !== root) {
         return `action ${i}, ${kind}: the root is ${written}, not ${root}`;
@@ -600,70 +665,76 @@ async function run(
   }
 
   // the project opens at the end, and every entry with a file loads
-  const tap = new Tap(w.inner);
-  const opened = await openProject(tap, w.dir);
+  const tap = new Tap(world.inner);
+  const opened = await openProject(tap, world.dir);
 
   return opened.ok ? null : `the project does not open: ${opened.error.code}`;
 }
 
-const filesOf = (snap: Snap, entry: RawEntry): Snap =>
-  Object.fromEntries(
-    [entry.file, contractsFileOf(entry.file)].filter((n) => n in snap).map((n) => [n, snap[n]!]),
+function filesOf(snap: Snap, entry: RawEntry): Snap {
+  return Object.fromEntries(
+    [entry.file, contractsFileOf(entry.file)]
+      .filter((name) => name in snap)
+      .map((name) => [name, snap[name]!]),
   );
+}
 
 /** Another program changes entries and files so that no entry names the file of another schema. True when it did. */
 async function outside(
-  w: World,
-  a: Action,
+  world: World,
+  action: Action,
   removed: { entry: RawEntry; files: Snap }[],
   next: () => number,
   ones: readonly Window[],
   theirs: Theirs,
 ): Promise<boolean> {
-  const snap = await w.snap();
+  const snap = await world.snap();
   const entries = entriesIn(snap);
-  const whole = entries.filter((e) => keysIn(snap[e.file]).id === e.id);
-  const e = whole[a.which % Math.max(whole.length, 1)];
+  const whole = entries.filter((entry) => keysIn(snap[entry.file]).id === entry.id);
+  const listedEntry = whole[action.which % Math.max(whole.length, 1)];
   const put = (file: string, content: string | undefined) =>
-    content === undefined ? Promise.resolve() : w.put(file, content);
-  const drop = async (file: string) => ((await w.has(file)) ? w.remove(file) : undefined);
+    content === undefined ? Promise.resolve() : world.put(file, content);
+  const drop = async (file: string) => ((await world.has(file)) ? world.remove(file) : undefined);
   const point = (id: string, file: string) =>
-    w.edit((all) => all.map((x) => (x.id === id ? { ...x, file } : x)));
+    world.edit((all) => all.map((x) => (x.id === id ? { ...x, file } : x)));
 
-  switch (a.kind) {
+  switch (action.kind) {
     case ROOT:
-      theirs.root = newRoot(a);
-      await w.put('project.json', text({ ...theirs.root, updatedAt: LATE, schemas: entries }));
+      theirs.root = newRoot(action);
+      await world.put(
+        'project.json',
+        toJsonText({ ...theirs.root, updatedAt: LATE, schemas: entries }),
+      );
 
       return true;
     case 'move': {
-      if (e === undefined) {
+      if (listedEntry === undefined) {
         return false;
       }
 
       const to = `schemas/moved${next()}.json`;
 
-      await put(to, snap[e.file]);
-      await put(contractsFileOf(to), snap[contractsFileOf(e.file)]);
-      await drop(e.file);
-      await drop(contractsFileOf(e.file));
-      await point(e.id, to);
+      await put(to, snap[listedEntry.file]);
+      await put(contractsFileOf(to), snap[contractsFileOf(listedEntry.file)]);
+      await drop(listedEntry.file);
+      await drop(contractsFileOf(listedEntry.file));
+      await point(listedEntry.id, to);
 
       return true;
     }
 
     case 'swap':
     case 'swap, contracts stay': {
-      const o = whole[a.other % Math.max(whole.length, 1)];
+      const entry = whole[action.other % Math.max(whole.length, 1)];
 
-      if (e === undefined || o === undefined || o === e) {
+      if (listedEntry === undefined || entry === undefined || entry === listedEntry) {
         return false;
       }
 
-      const pairs = [[e.file, o.file]];
+      const pairs = [[listedEntry.file, entry.file]];
 
-      if (a.kind === 'swap') {
-        pairs.push([contractsFileOf(e.file), contractsFileOf(o.file)]);
+      if (action.kind === 'swap') {
+        pairs.push([contractsFileOf(listedEntry.file), contractsFileOf(entry.file)]);
       }
 
       for (const [one, two] of pairs as [string, string][]) {
@@ -673,31 +744,31 @@ async function outside(
         await put(two, snap[one]);
       }
 
-      await point(e.id, o.file);
-      await point(o.id, e.file);
+      await point(listedEntry.id, entry.file);
+      await point(entry.id, listedEntry.file);
 
       return true;
     }
 
     case 'drop the entry':
     case 'drop the entry and the files':
-      if (e === undefined) {
+      if (listedEntry === undefined) {
         return false;
       }
 
-      removed.push({ entry: e, files: filesOf(snap, e) });
-      await w.edit((all) => all.filter((x) => x.id !== e.id));
+      removed.push({ entry: listedEntry, files: filesOf(snap, listedEntry) });
+      await world.edit((all) => all.filter((x) => x.id !== listedEntry.id));
 
-      if (a.kind === 'drop the entry and the files') {
-        for (const n of Object.keys(filesOf(snap, e))) {
-          await drop(n);
+      if (action.kind === 'drop the entry and the files') {
+        for (const key of Object.keys(filesOf(snap, listedEntry))) {
+          await drop(key);
         }
       }
 
       return true;
     case 'return the entry':
     case 'return the entry and the files': {
-      const back = removed[a.which % Math.max(removed.length, 1)];
+      const back = removed[action.which % Math.max(removed.length, 1)];
 
       if (back === undefined) {
         return false;
@@ -712,45 +783,45 @@ async function outside(
         return false;
       }
 
-      if (a.kind === 'return the entry and the files') {
-        for (const [n, content] of Object.entries(files)) {
-          if (!(n in snap)) {
-            await put(n, content);
+      if (action.kind === 'return the entry and the files') {
+        for (const [key, content] of Object.entries(files)) {
+          if (!(key in snap)) {
+            await put(key, content);
           }
         }
       }
 
-      await w.edit((all) => [entry, ...all]);
+      await world.edit((all) => [entry, ...all]);
 
       return true;
     }
 
     case 'reorder':
-      await w.edit((all) => [
-        ...all.slice(a.which % (all.length + 1)),
-        ...all.slice(0, a.which % (all.length + 1)),
+      await world.edit((all) => [
+        ...all.slice(action.which % (all.length + 1)),
+        ...all.slice(0, action.which % (all.length + 1)),
       ]);
 
       return true;
     case 'drop the file':
-      if (e === undefined) {
+      if (listedEntry === undefined) {
         return false;
       }
 
-      await drop(e.file);
+      await drop(listedEntry.file);
 
       return true;
     case 'swap the schema files':
     case 'swap the entries': {
       // of any two entries, so that a second swap may put the first right
-      const one = entries[a.which % Math.max(entries.length, 1)];
-      const two = entries[a.other % Math.max(entries.length, 1)];
+      const one = entries[action.which % Math.max(entries.length, 1)];
+      const two = entries[action.other % Math.max(entries.length, 1)];
 
       if (one === undefined || two === undefined || one === two) {
         return false;
       }
 
-      if (a.kind === 'swap the entries') {
+      if (action.kind === 'swap the entries') {
         await point(one.id, two.file);
         await point(two.id, one.file);
 
@@ -766,50 +837,56 @@ async function outside(
     }
 
     case 'move, a newer format': {
-      if (e === undefined) {
+      if (listedEntry === undefined) {
         return false;
       }
 
       const to = `schemas/next${next()}.json`;
 
-      await put(to, text({ ...JSON.parse(snap[e.file]!), formatVersion: 2 }));
-      await point(e.id, to);
+      await put(to, toJsonText({ ...JSON.parse(snap[listedEntry.file]!), formatVersion: 2 }));
+      await point(listedEntry.id, to);
 
       return true;
     }
 
     case 'change the id inside':
-      if (e === undefined) {
+      if (listedEntry === undefined) {
         return false;
       }
 
-      await put(e.file, text({ ...JSON.parse(snap[e.file]!), id: `sch_alien${next()}` }));
+      await put(
+        listedEntry.file,
+        toJsonText({ ...JSON.parse(snap[listedEntry.file]!), id: `sch_alien${next()}` }),
+      );
 
       return true;
     case 'raise the version':
-      if (e === undefined) {
+      if (listedEntry === undefined) {
         return false;
       }
 
-      await put(e.file, text({ ...JSON.parse(snap[e.file]!), formatVersion: 2 }));
+      await put(
+        listedEntry.file,
+        toJsonText({ ...JSON.parse(snap[listedEntry.file]!), formatVersion: 2 }),
+      );
 
       return true;
     case 'damage the file':
-      if (e === undefined) {
+      if (listedEntry === undefined) {
         return false;
       }
 
-      await put(e.file, '<<<<<<< HEAD');
+      await put(listedEntry.file, '<<<<<<< HEAD');
 
       return true;
     case 'forbid the reading':
-      if (e === undefined) {
+      if (listedEntry === undefined) {
         return false;
       }
 
       for (const one of ones) {
         for (const op of ['readBytes', 'readText'] as const) {
-          one.st.break(op, e.file);
+          one.st.break(op, listedEntry.file);
         }
       }
 
@@ -824,7 +901,7 @@ async function outside(
         const { id, formatVersion } = keysIn(snap[x.file]);
 
         if (id !== x.id || formatVersion === 2) {
-          await put(x.file, text(schemaOf(x.id, x.name)));
+          await put(x.file, toJsonText(schemaOf(x.id, x.name)));
           await drop(contractsFileOf(x.file));
         }
       }
@@ -855,20 +932,22 @@ async function shortest(actions: Action[], windows: number): Promise<string> {
     }
   }
 
-  const lines = left.map((a) => JSON.stringify(a));
+  const lines = left.map((action) => JSON.stringify(action));
 
   return `${await run(left, windows)}\n${lines.join('\n')}`;
 }
 
-const statsOf = (): Stats => ({
-  done: new Map(),
-  refused: new Map(),
-  namesakes: 0,
-  lost: 0,
-  repeats: 0,
-  codes: new Map(),
-  staleRoots: 0,
-});
+function statsOf(): Stats {
+  return {
+    done: new Map(),
+    refused: new Map(),
+    namesakes: 0,
+    lost: 0,
+    repeats: 0,
+    codes: new Map(),
+    staleRoots: 0,
+  };
+}
 
 async function explore(
   kinds: readonly Kind[],
@@ -1007,16 +1086,16 @@ describe('random runs', () => {
 });
 
 it('control: the check sees a file that was overwritten, a doubled entry and an edit that is not there', async () => {
-  const w = await memoryWorld();
-  const one = await w.open();
-  const before = await w.snap();
+  const world = await memoryWorld();
+  const one = await world.open();
+  const before = await world.snap();
   const did = { kind: 'save' as const, target: 'sch_z', ok: true, mark: 'm', name: 'z' };
-  const check = async () => broken(before, await w.snap(), did, one, new Map());
+  const check = async () => broken(before, await world.snap(), did, one, new Map());
 
   expect(await check()).toBe('the accepted edit is not under the entry');
-  await w.put('schemas/x.json', text(schemaOf('sch_x', 'x', 'other')));
+  await world.put('schemas/x.json', toJsonText(schemaOf('sch_x', 'x', 'other')));
   expect(await check()).toMatch(/x\.json of sch_x changed by "save"/);
-  await w.put('schemas/x.contracts.json', text(contractsOf('sch_z')));
-  await w.edit((all) => [...all, { id: 'sch_y', file: 'schemas/x.json', name: 'y' }]);
+  await world.put('schemas/x.contracts.json', toJsonText(contractsOf('sch_z')));
+  await world.edit((all) => [...all, { id: 'sch_y', file: 'schemas/x.json', name: 'y' }]);
   expect(await check()).toMatch(/two entries of one file/);
 });

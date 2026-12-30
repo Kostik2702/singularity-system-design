@@ -17,9 +17,9 @@ type W = Window & { __PROBE__?: Probe; __TAURI_INTERNALS__: Internals };
 /** Wraps the fake once per page: call after the page is open. */
 export async function installProbe(page: Page, manifest = ''): Promise<void> {
   await page.evaluate((watched) => {
-    const w = window as unknown as W;
+    const testWindow = window as unknown as W;
 
-    if (w.__PROBE__) {
+    if (testWindow.__PROBE__) {
       return;
     }
 
@@ -32,10 +32,10 @@ export async function installProbe(page: Page, manifest = ''): Promise<void> {
       release: null,
     };
 
-    w.__PROBE__ = probe;
-    const real = w.__TAURI_INTERNALS__.invoke;
+    testWindow.__PROBE__ = probe;
+    const real = testWindow.__TAURI_INTERNALS__.invoke;
 
-    w.__TAURI_INTERNALS__.invoke = (cmd, args, init) => {
+    testWindow.__TAURI_INTERNALS__.invoke = (cmd, args, init) => {
       if (cmd === 'plugin:dialog|open') {
         probe.picks += 1;
 
@@ -63,41 +63,55 @@ export async function installProbe(page: Page, manifest = ''): Promise<void> {
 
       probe.holdNext = false;
 
-      return new Promise<void>((go) => (probe.release = go)).then(() => answer);
+      return new Promise<void>((go) => {
+        probe.release = go;
+      }).then(() => answer);
     };
   }, manifest);
 }
 
 export async function answerPicker(page: Page, folder: string | null): Promise<void> {
   await installProbe(page);
-  await page.evaluate((f) => {
-    (window as unknown as W).__PROBE__!.pick = f;
+  await page.evaluate((file) => {
+    (window as unknown as W).__PROBE__!.pick = file;
   }, folder);
 }
 
-export const probe = (page: Page) =>
-  page.evaluate(() => {
-    const p = (window as unknown as W).__PROBE__!;
+export function readProbe(page: Page) {
+  return page.evaluate(() => {
+    const probe = (window as unknown as W).__PROBE__!;
 
-    return { picks: p.picks, reads: p.reads, writes: [...p.writes], held: p.release !== null };
+    return {
+      picks: probe.picks,
+      reads: probe.reads,
+      writes: [...probe.writes],
+      held: probe.release !== null,
+    };
   });
-export const holdNextRead = (page: Page) =>
-  page.evaluate(() => {
+}
+
+export function holdNextRead(page: Page) {
+  return page.evaluate(() => {
     (window as unknown as W).__PROBE__!.holdNext = true;
   });
-export const releaseRead = (page: Page) =>
-  page.evaluate(() => {
-    const p = (window as unknown as W).__PROBE__!;
+}
 
-    p.release?.();
-    p.release = null;
+export function releaseRead(page: Page) {
+  return page.evaluate(() => {
+    const probe = (window as unknown as W).__PROBE__!;
+
+    probe.release?.();
+    probe.release = null;
   });
+}
+
 /** Whether a file or a folder lies there. */
-export const onDisk = (page: Page, path: string) =>
-  page.evaluate(
-    (p) =>
+export function onDisk(page: Page, path: string) {
+  return page.evaluate(
+    (filePath) =>
       (window as unknown as W).__TAURI_INTERNALS__.invoke('plugin:fs|exists', {
-        path: p,
+        path: filePath,
       }) as Promise<boolean>,
     path,
   );
+}

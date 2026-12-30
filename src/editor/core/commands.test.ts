@@ -14,10 +14,12 @@ import { applyCommand, applyContractCommand, deleteSelection, mergePolicy } from
 
 enablePatches();
 
-const move = (...ids: string[]): SchemaCommand => ({
-  type: 'moveNodes',
-  moves: ids.map((id, i) => ({ id, x: 12 * (i + 1), y: 0 })),
-});
+function move(...ids: string[]): SchemaCommand {
+  return {
+    type: 'moveNodes',
+    moves: ids.map((id, i) => ({ id, x: 12 * (i + 1), y: 0 })),
+  };
+}
 
 describe('mergePolicy: moveNodes', () => {
   it('is null without the keyboard mark, so a mouse move never merges', () => {
@@ -71,11 +73,13 @@ describe('mergePolicy: moveNodes', () => {
   });
 });
 
-const waypoints = (id: string, ...xs: number[]): SchemaCommand => ({
-  type: 'setEdgeWaypoints',
-  id,
-  waypoints: xs.map((x) => ({ x, y: 0 })),
-});
+function waypoints(id: string, ...xs: number[]): SchemaCommand {
+  return {
+    type: 'setEdgeWaypoints',
+    id,
+    waypoints: xs.map((x) => ({ x, y: 0 })),
+  };
+}
 
 describe('mergePolicy: setEdgeWaypoints', () => {
   it('is null without a gesture, so a click on a bend point never merges', () => {
@@ -204,7 +208,7 @@ describe('applyCommand: setEdgeWaypoints', () => {
     });
 
   it('sets the waypoints of the edge in the layout', () => {
-    const next = produce(schema(), (d) => applyCommand(d, waypoints('e1', 1, 2)));
+    const next = produce(schema(), (draft) => applyCommand(draft, waypoints('e1', 1, 2)));
 
     expect(next.layout.edges.e1).toEqual({
       waypoints: [
@@ -215,12 +219,12 @@ describe('applyCommand: setEdgeWaypoints', () => {
   });
 
   it('records nothing for the same points: equal list, none to none, none to a missing entry', () => {
-    const withPoint = produce(schema(), (d) => applyCommand(d, waypoints('e1', 1)));
+    const withPoint = produce(schema(), (draft) => applyCommand(draft, waypoints('e1', 1)));
     const patches = (from: SchemaFile, command: SchemaCommand) =>
-      produceWithPatches(from, (d) => applyCommand(d, command))[1];
+      produceWithPatches(from, (draft) => applyCommand(draft, command))[1];
 
     expect(patches(withPoint, waypoints('e1', 1))).toEqual([]);
-    const cleared = produce(withPoint, (d) => applyCommand(d, waypoints('e1')));
+    const cleared = produce(withPoint, (draft) => applyCommand(draft, waypoints('e1')));
 
     expect(cleared.layout.edges.e1).toEqual({ waypoints: [] });
     expect(patches(cleared, waypoints('e1'))).toEqual([]);
@@ -228,9 +232,9 @@ describe('applyCommand: setEdgeWaypoints', () => {
   });
 
   it('records a change of count, order or one coordinate', () => {
-    const two = produce(schema(), (d) => applyCommand(d, waypoints('e1', 1, 2)));
+    const two = produce(schema(), (draft) => applyCommand(draft, waypoints('e1', 1, 2)));
     const patches = (command: SchemaCommand) =>
-      produceWithPatches(two, (d) => applyCommand(d, command))[1];
+      produceWithPatches(two, (draft) => applyCommand(draft, command))[1];
 
     expect(patches(waypoints('e1', 1))).not.toEqual([]);
     expect(patches(waypoints('e1', 1, 2, 3))).not.toEqual([]);
@@ -240,7 +244,7 @@ describe('applyCommand: setEdgeWaypoints', () => {
   });
 
   it('passes the errors of the model: not_found and invalid_position', () => {
-    expect(() => produce(schema(), (d) => applyCommand(d, waypoints('nope', 1)))).toThrow(
+    expect(() => produce(schema(), (draft) => applyCommand(draft, waypoints('nope', 1)))).toThrow(
       expect.objectContaining({ code: 'not_found' }) as ModelError,
     );
     const bad: SchemaCommand = {
@@ -249,7 +253,7 @@ describe('applyCommand: setEdgeWaypoints', () => {
       waypoints: [{ x: Number.NaN, y: 0 }],
     };
 
-    expect(() => produce(schema(), (d) => applyCommand(d, bad))).toThrow(
+    expect(() => produce(schema(), (draft) => applyCommand(draft, bad))).toThrow(
       expect.objectContaining({ code: 'invalid_position' }) as ModelError,
     );
   });
@@ -349,10 +353,10 @@ describe('joinQueueMessage with a rename (SSD-813)', () => {
   });
 
   it('judges the value like setContractValue does', () => {
-    expect(() => produce(doc, (d) => applyContractCommand(d, graph, rename(7)))).toThrow(
+    expect(() => produce(doc, (draft) => applyContractCommand(draft, graph, rename(7)))).toThrow(
       expect.objectContaining({ code: 'invalid_path' }),
     );
-    const next = produce(doc, (d) => applyContractCommand(d, graph, rename('M')));
+    const next = produce(doc, (draft) => applyContractCommand(draft, graph, rename('M')));
 
     expect(next.edges['e1']).toEqual([{ id: 'a', form: 'async', name: 'M', direction: 'forward' }]);
   });

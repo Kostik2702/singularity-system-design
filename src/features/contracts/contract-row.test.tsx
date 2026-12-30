@@ -1,17 +1,18 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import { edge, mount, newStore, node, rowButton } from './test-support';
+import { createEdge, mount, newStore, createNode, rowButton } from './test-support';
 
 afterEach(cleanup);
 
 /** Слова как их сравнивает axe label-content-name-mismatch (WCAG 2.5.3): без пунктуации и регистра. */
-const words = (text: string): string[] =>
-  text
+function words(text: string): string[] {
+  return text
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .split(' ')
     .filter(Boolean);
+}
 
 /** Видимый текст кнопки: как у axe - текстовые узлы подряд, без только-для-читалок. */
 function visibleText(button: HTMLElement): string {
@@ -33,8 +34,8 @@ const HTTP_UNTITLED = { id: 'c2', form: 'http', method: 'GET', path: '/me' } as 
 
 async function buttonOf(contract: Contract): Promise<HTMLElement> {
   const store = newStore(
-    [node('a', 'service'), node('b', 'service')],
-    [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+    [createNode('a', 'service'), createNode('b', 'service')],
+    [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
     { e1: [contract] },
   );
 
@@ -79,8 +80,8 @@ async function nameOf(
   extra: Record<string, Contract[]> = {},
 ): Promise<{ name: string; visible: string }> {
   const store = newStore(
-    [node('a', 'service'), node('b', 'service')],
-    [edge({ id: 'e1', type, from: 'a', to: 'b' })],
+    [createNode('a', 'service'), createNode('b', 'service')],
+    [createEdge({ id: 'e1', type, from: 'a', to: 'b' })],
     { e1: [contract], ...extra },
   );
 
@@ -121,10 +122,14 @@ describe('формат имени: видимое подряд, затем по�
 
   it('роли шагов цепочки: подпись с ролью идёт в имени после заголовка', async () => {
     const store = newStore(
-      [node('s1', 'service', 'S1'), node('q', 'queue', 'Q'), node('s2', 'service', 'S2')],
       [
-        edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-        edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+        createNode('s1', 'service', 'S1'),
+        createNode('q', 'queue', 'Q'),
+        createNode('s2', 'service', 'S2'),
+      ],
+      [
+        createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+        createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
       ],
       {
         e1: [
@@ -272,17 +277,17 @@ describe('повтор сообщения Async (FR-61, S-09.3): счётчик 
 
   it('оба повтора: счётчик «1 warning» в строке и «Message repeats» в детали', async () => {
     const store = newStore(
-      [node('a', 'service'), node('b', 'service')],
-      [edge({ id: 'e1', type: 'async', from: 'a', to: 'b' })],
+      [createNode('a', 'service'), createNode('b', 'service')],
+      [createEdge({ id: 'e1', type: 'async', from: 'a', to: 'b' })],
       { e1: [MSG, { ...MSG, id: 'm2' } as Contract] },
     );
 
     mount(store, { kind: 'edge', edgeId: 'e1' });
     const buttons = (await screen.findAllByTestId('contract-row')).map(rowButton);
 
-    for (const b of buttons) {
-      expect(visibleText(b)).toContain('1 warning');
-      expect(b.getAttribute('aria-label')).toContain('Message repeats');
+    for (const button of buttons) {
+      expect(visibleText(button)).toContain('1 warning');
+      expect(button.getAttribute('aria-label')).toContain('Message repeats');
     }
 
     fireEvent.click(buttons[0]!);
@@ -293,8 +298,8 @@ describe('повтор сообщения Async (FR-61, S-09.3): счётчик 
 
   it('разные имена — повтора нет (негатив)', async () => {
     const store = newStore(
-      [node('a', 'service'), node('b', 'service')],
-      [edge({ id: 'e1', type: 'async', from: 'a', to: 'b' })],
+      [createNode('a', 'service'), createNode('b', 'service')],
+      [createEdge({ id: 'e1', type: 'async', from: 'a', to: 'b' })],
       { e1: [MSG, { ...MSG, id: 'm2', name: 'Other' } as Contract] },
     );
 

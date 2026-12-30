@@ -75,17 +75,17 @@ export async function measure(
 }
 
 /**
- * Серия: `WARMUP` прогревочных и `samples` замеров `one(k)` (k — номер замера с 0, прогрев включительно);
+ * Серия: `WARMUP` прогревочных и `samples` замеров `one(index)` (k — номер замера с 0, прогрев включительно);
  * возвращает прогрев отдельно, `values` — без него.
  */
-export async function runSeries<T>(
-  one: (k: number) => Promise<T>,
+export async function runSeries<Item>(
+  one: (index: number) => Promise<Item>,
   samples: number = SAMPLES,
-): Promise<{ warm: T[]; values: T[] }> {
-  const all: T[] = [];
+): Promise<{ warm: Item[]; values: Item[] }> {
+  const all: Item[] = [];
 
-  for (let k = 0; k < WARMUP + samples; k++) {
-    all.push(await one(k));
+  for (let index = 0; index < WARMUP + samples; index++) {
+    all.push(await one(index));
   }
 
   return { warm: all.slice(0, WARMUP), values: all.slice(WARMUP) };
@@ -115,29 +115,29 @@ async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
       table.style.whiteSpace = 'nowrap';
       const labels: HTMLElement[] = [];
 
-      for (let r = 0; r < rows!; r++) {
+      for (let index = 0; index < rows!; index++) {
         const row = table.insertRow();
         const label = document.createElement('label');
 
-        label.htmlFor = `reference-${r}`;
-        label.textContent = `Field ${r}`;
+        label.htmlFor = `reference-${index}`;
+        label.textContent = `Field ${index}`;
         labels.push(label);
         row.insertCell().appendChild(label);
         const input = document.createElement('input');
 
-        input.id = `reference-${r}`;
+        input.id = `reference-${index}`;
         row.insertCell().appendChild(input);
 
-        for (let c = 0; c < cells!; c++) {
-          row.insertCell().textContent = `value ${r}.${c}`;
+        for (let column = 0; column < cells!; column++) {
+          row.insertCell().textContent = `value ${index}.${column}`;
         }
       }
 
       let height = 0;
 
-      table.addEventListener('input', (e) => {
+      table.addEventListener('input', (event) => {
         // текст постоянной длины: иначе подписи растут и работа на нажатие дрейфует внутри серии
-        const { value } = e.target as HTMLInputElement;
+        const { value } = event.target as HTMLInputElement;
         const text = `${value.slice(-5)} ${value.length}`;
 
         for (let i = 0; i < 12; i++) {
@@ -191,7 +191,7 @@ async function printReference(page: Page, cdp: CDPSession, label: string): Promi
   const ms = (x: number): number => Math.round(x * 10) / 10;
 
   console.log(
-    `NFR reference label=${label} js=${ms(median(parts.map((p) => p.js)))} dom=${ms(median(parts.map((p) => p.dom)))} typing=${ms(median(runs))} typing-runs=${JSON.stringify(runs.map(ms))}`,
+    `NFR reference label=${label} js=${ms(median(parts.map((part) => part.js)))} dom=${ms(median(parts.map((part) => part.dom)))} typing=${ms(median(runs))} typing-runs=${JSON.stringify(runs.map(ms))}`,
   );
 }
 
@@ -238,7 +238,7 @@ export async function calibrateClean(
  * на чистой странице (`calibrateClean`) и вторая серия. Если замедления (`chosen`) обеих калибровок различаются не
  * больше чем на `POOL_TOLERANCE`, вердикт — по объединённой медиане (`pooledMedian`) против порога с большим
  * stretch; иначе серии на одной шкале не сравнить, и вердикт — по второй серии одной против её порога
- * (первая на своём пороге уже не прошла). `series(n)` возвращает числа серии n (1 или 2) без прогрева.
+ * (первая на своём пороге уже не прошла). `series(seriesNumber)` возвращает числа серии n (1 или 2) без прогрева.
  * Печатает строку `<label> <name> verdict …`. Возвращает последнюю калибровку и серии.
  */
 export async function verdict(options: {
@@ -248,7 +248,7 @@ export async function verdict(options: {
   name: string;
   limit: number;
   what: string;
-  series: (n: number) => Promise<number[]>;
+  series: (seriesNumber: number) => Promise<number[]>;
   label?: string;
 }): Promise<{ machine: Machine; first: number[]; second: number[] | null; value: number }> {
   const { page, cdp, name, limit, what, series } = options;
@@ -322,7 +322,7 @@ export async function heapBytes(cdp: CDPSession): Promise<number> {
   await cdp.send('HeapProfiler.collectGarbage');
   await cdp.send('HeapProfiler.collectGarbage');
   const { metrics } = await cdp.send('Performance.getMetrics');
-  const used = metrics.find((m) => m.name === 'JSHeapUsedSize');
+  const used = metrics.find((metric) => metric.name === 'JSHeapUsedSize');
 
   if (used === undefined) {
     throw new Error('нет JSHeapUsedSize: Performance.enable не вызван?');
@@ -332,19 +332,19 @@ export async function heapBytes(cdp: CDPSession): Promise<number> {
 }
 
 /**
- * Минимум кучи из `n` замеров (оператор NFR-22а, n ≥ 16 — решение владельца). `between(k)` вызывается перед
+ * Минимум кучи из `count` замеров (оператор NFR-22а, n ≥ 16 — решение владельца). `between(index)` вызывается перед
  * k-м замером (k с 0): например, перезагрузка или возврат в состояние. Возвращает минимум и все замеры, байт.
  */
 export async function minHeap(
   cdp: CDPSession,
-  n: number,
-  between?: (k: number) => Promise<void>,
+  count: number,
+  between?: (index: number) => Promise<void>,
 ): Promise<{ min: number; all: number[] }> {
   const all: number[] = [];
 
-  for (let k = 0; k < n; k++) {
+  for (let index = 0; index < count; index++) {
     if (between !== undefined) {
-      await between(k);
+      await between(index);
     }
 
     all.push(await heapBytes(cdp));
@@ -415,10 +415,10 @@ export async function putPair(
   }
 
   const written = (await takeLog(page)).filter(
-    (e) =>
-      e.op === 'writeText' &&
-      /\/schemas\/[^/]+\.json$/.test(e.path) &&
-      !e.path.endsWith('.contracts.json'),
+    (entry) =>
+      entry.op === 'writeText' &&
+      /\/schemas\/[^/]+\.json$/.test(entry.path) &&
+      !entry.path.endsWith('.contracts.json'),
   );
 
   if (written.length !== 1) {
@@ -430,11 +430,11 @@ export async function putPair(
   const pair = buildFixture(fixture, schemaId);
 
   await page.evaluate(
-    async ([s, sText, c, cText]) => {
-      await window.__SSD_TEST__!.putFile(s!, sText!);
+    async ([otherSchemaPath, sText, otherContractsPath, cText]) => {
+      await window.__SSD_TEST__!.putFile(otherSchemaPath!, sText!);
 
       if (cText !== null) {
-        await window.__SSD_TEST__!.putFile(c!, cText);
+        await window.__SSD_TEST__!.putFile(otherContractsPath!, cText);
       }
     },
     [schemaPath, pair.schema, contractsPath, pair.contracts] as const,

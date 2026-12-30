@@ -2,7 +2,7 @@ import { act, cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import { edge, http, mount, newStore, node, rowButton } from './test-support';
+import { createEdge, http, mount, newStore, createNode, rowButton } from './test-support';
 
 afterEach(cleanup);
 
@@ -10,8 +10,8 @@ afterEach(cleanup);
 async function openEditor(contract: Contract, type = 'http', target = 'service') {
   const user = userEvent.setup();
   const store = newStore(
-    [node('a', 'service', 'Orders'), node('b', target, 'Target')],
-    [edge({ id: 'e1', type, from: 'a', to: 'b' })],
+    [createNode('a', 'service', 'Orders'), createNode('b', target, 'Target')],
+    [createEdge({ id: 'e1', type, from: 'a', to: 'b' })],
     { e1: [contract] },
   );
 

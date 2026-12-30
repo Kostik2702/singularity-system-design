@@ -18,9 +18,14 @@ import { enterContracts, fileText, openWorld, selectEdge } from './support/world
 
 test.use({ locale: 'en-US' });
 
-const visible = (page: Page, id: string): Locator =>
-  page.locator(`[data-testid=${id}]:visible`).first();
-const behavior = (page: Page): Locator => box(editor(page), 'Behavior');
+function visible(page: Page, id: string): Locator {
+  return page.locator(`[data-testid=${id}]:visible`).first();
+}
+
+function behavior(page: Page): Locator {
+  return box(editor(page), 'Behavior');
+}
+
 const SAVE = 'ControlOrMeta+s';
 
 async function setAutosave(page: Page, on: boolean): Promise<void> {
@@ -65,7 +70,9 @@ async function reopenToken(page: Page): Promise<void> {
   await rows(page).first().locator('[data-row-key]').click();
 }
 
-const dialog = (page: Page): Locator => tid(page, 'leave-dialog');
+function dialog(page: Page): Locator {
+  return tid(page, 'leave-dialog');
+}
 
 test('S-16.1 автосохранение правки контракта переживает перезапуск: у связи «GET /me»', async ({
   page,
@@ -78,7 +85,7 @@ test('S-16.1 автосохранение правки контракта пер
   await enterContracts(page);
   await page.getByRole('button', { name: 'Add contract' }).click();
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
-  await diskC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.path === '/me');
+  await diskC(page, cPath, (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.path === '/me');
   await saved(page);
   await page.reload();
   await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
@@ -106,9 +113,13 @@ test('S-16.2 явное сохранение Ctrl+S из детали: «Не с
   expect(await fileText(page, cPath)).toBe(c0);
   await page.keyboard.press(SAVE);
   await saved(page);
-  const c = await diskC(page, cPath, (f) => f.edges.e_web_auth?.[0]?.description === 'Новое');
+  const contractsFile = await diskC(
+    page,
+    cPath,
+    (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.description === 'Новое',
+  );
 
-  expect(c.edges.e_web_auth).toHaveLength(1);
+  expect(contractsFile.edges.e_web_auth).toHaveLength(1);
   // FR-101: уровень вида, режим правки и фокус не меняются
   await expect(editor(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
@@ -153,7 +164,11 @@ test.describe('S-16.4 выход к проектам из детали с нес
 
     await tid(page, 'leave-save').click();
     await expect(tid(page, 'project-row').filter({ hasText: 'Chat' })).toBeVisible();
-    await diskC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.description === 'Новое');
+    await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.description === 'Новое',
+    );
     await reopenToken(page);
     await expect(tid(page, 'contracts-view')).toContainText('Новое');
   });
@@ -194,7 +209,11 @@ test('С-15 при автосохранении уход к проектам и�
   await visible(page, 'btn-back').click(); // сразу, раньше таймера автосохранения
   await expect(tid(page, 'project-row').filter({ hasText: 'Chat' })).toBeVisible();
   await expect(dialog(page)).toHaveCount(0);
-  await diskC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.description === 'Новое');
+  await diskC(
+    page,
+    cPath,
+    (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.description === 'Новое',
+  );
   await reopenToken(page);
   await expect(tid(page, 'contracts-view')).toContainText('Новое');
 });
@@ -216,5 +235,9 @@ test('S-16.6 / С-04 ошибка записи из вида контракто�
   expect(await fileText(page, cPath)).toBe(c0);
   await page.keyboard.press(SAVE);
   await saved(page);
-  await diskC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.description === 'Новое');
+  await diskC(
+    page,
+    cPath,
+    (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.description === 'Новое',
+  );
 });

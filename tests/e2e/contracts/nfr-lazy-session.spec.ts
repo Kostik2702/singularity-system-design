@@ -10,9 +10,14 @@ import { putPair, takeLog, type Placed } from './support/nfr';
 test.use({ locale: 'en-US' });
 
 type Entry = { op: string; path: string };
-const onC = (log: Entry[]) => log.filter((e) => e.path.endsWith('.contracts.json'));
-const writesS = (log: Entry[], placed: Placed) =>
-  log.filter((e) => e.op === 'writeText' && e.path === placed.schemaPath);
+
+function onC(log: Entry[]) {
+  return log.filter((entry) => entry.path.endsWith('.contracts.json'));
+}
+
+function writesS(log: Entry[], placed: Placed) {
+  return log.filter((entry) => entry.op === 'writeText' && entry.path === placed.schemaPath);
+}
 
 /** Журнал до первой записи файла схемы (автосохранение); собранное по пути возвращается целиком. */
 async function untilSchemaSaved(page: Page, placed: Placed): Promise<Entry[]> {
@@ -39,9 +44,9 @@ async function untilSchemaSaved(page: Page, placed: Placed): Promise<Entry[]> {
 async function moveNode(page: Page, dx: number): Promise<void> {
   const id = await page.evaluate(() => {
     for (const el of document.querySelectorAll<HTMLElement>('[data-testid=canvas-node]')) {
-      const r = el.getBoundingClientRect();
-      const x = r.x + r.width / 2;
-      const y = r.y + r.height / 2;
+      const rect = el.getBoundingClientRect();
+      const x = rect.x + rect.width / 2;
+      const y = rect.y + rect.height / 2;
 
       if (x < 0 || y < 0 || x + 200 > innerWidth || y + 40 > innerHeight) {
         continue;
@@ -73,7 +78,7 @@ async function moveNode(page: Page, dx: number): Promise<void> {
  * слушает click на узле; так же SSD-609), связь — строкой панели по data-edge-id. */
 async function hot(page: Page, placed: Placed): Promise<void> {
   const from = JSON.parse(placed.pair.schema).edges.find(
-    (e: { id: string }) => e.id === placed.pair.hot.edgeId,
+    (edge: { id: string }) => edge.id === placed.pair.hot.edgeId,
   ).from.node as string;
 
   await page.locator(`[data-testid=canvas-node][data-node-id="${from}"]`).dispatchEvent('click');
@@ -91,9 +96,9 @@ test('NFR-23 сессия на PERF500-C без входа и экспорта (
 
   // открытие: C не читается; контроль — журнал открытия видит чтение S
   expect(onC(placed.openLog)).toEqual([]);
-  expect(placed.openLog.some((e) => e.op === 'readText' && e.path === placed.schemaPath)).toBe(
-    true,
-  );
+  expect(
+    placed.openLog.some((entry) => entry.op === 'readText' && entry.path === placed.schemaPath),
+  ).toBe(true);
 
   await hot(page, placed);
   await expect(tid(page, 'contracts-entry')).toHaveAccessibleName('Contracts (5)');
@@ -125,14 +130,16 @@ test('NFR-23 правка листа при загруженных и чисты
   await expect(tid(page, 'contract-row')).toHaveCount(5, { timeout: 30_000 });
   const read = await takeLog(page);
 
-  expect(read.some((e) => e.op === 'readText' && e.path === placed.contractsPath)).toBe(true);
+  expect(read.some((entry) => entry.op === 'readText' && entry.path === placed.contractsPath)).toBe(
+    true,
+  );
   await back();
   await takeLog(page);
   await moveNode(page, 60);
   const after1 = await untilSchemaSaved(page, placed);
 
   expect(
-    onC(after1).filter((e) => e.op !== 'readText'),
+    onC(after1).filter((entry) => entry.op !== 'readText'),
     'после просмотра: правка листа не пишет C',
   ).toEqual([]);
 
@@ -150,8 +157,9 @@ test('NFR-23 правка листа при загруженных и чисты
       async () => {
         cWrites.push(...(await takeLog(page)));
 
-        return cWrites.filter((e) => e.op === 'writeText' && e.path === placed.contractsPath)
-          .length;
+        return cWrites.filter(
+          (entry) => entry.op === 'writeText' && entry.path === placed.contractsPath,
+        ).length;
       },
       { timeout: 30_000, message: 'запись C после правки контракта' },
     )
@@ -167,7 +175,7 @@ test('NFR-23 правка листа при загруженных и чисты
     `NFR-23 clean-loaded log ops=${after2.length} S-writes=${writesS(after2, placed).length} C=${JSON.stringify(onC(after2))}`,
   );
   expect(
-    onC(after2).filter((e) => e.op !== 'readText'),
+    onC(after2).filter((entry) => entry.op !== 'readText'),
     'C загружен и чист: правка листа не пишет C',
   ).toEqual([]);
   expect(onC(after2), 'документ удержан: C не перечитывается').toEqual([]);

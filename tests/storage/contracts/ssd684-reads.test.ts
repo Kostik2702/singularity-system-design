@@ -11,10 +11,10 @@ import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 
 class Counting extends NodeFsAdapter {
   reads: string[] = [];
-  override readText(p: string): Promise<string> {
-    this.reads.push(p);
+  override readText(filePath: string): Promise<string> {
+    this.reads.push(filePath);
 
-    return super.readText(p);
+    return super.readText(filePath);
   }
 }
 
@@ -22,36 +22,40 @@ it('reads of project.json per write of C', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd684r-'));
 
   try {
-    const a = new Counting();
-    const p0 = await createProject(a, { root, name: 'P' });
+    const adapter = new Counting();
+    const p0 = await createProject(adapter, { root, name: 'P' });
 
     if (!p0.ok) {
       throw new Error('create');
     }
 
-    const s = await createSchema({ adapter: a, project: p0.value }, 'Orders');
+    const result = await createSchema({ adapter, project: p0.value }, 'Orders');
 
-    if (!s.ok) {
+    if (!result.ok) {
       throw new Error('schema');
     }
 
-    const p = await openProject(a, p0.value.dir);
+    const project = await openProject(adapter, p0.value.dir);
 
-    if (!p.ok) {
+    if (!project.ok) {
       throw new Error('open');
     }
 
     const out: Record<string, number> = {};
 
     for (const kind of ['absent', 'ours'] as const) {
-      a.reads = [];
-      const r = await saveContracts(
-        { adapter: a, project: p.value },
-        { schemaId: s.value.schema.id, doc: emptyContractsFile(s.value.schema.id), base: { kind } },
+      adapter.reads = [];
+      const outcome = await saveContracts(
+        { adapter, project: project.value },
+        {
+          schemaId: result.value.schema.id,
+          doc: emptyContractsFile(result.value.schema.id),
+          base: { kind },
+        },
       );
 
-      expect(r.ok).toBe(true);
-      out[kind] = a.reads.filter((x) => path.basename(x) === 'project.json').length;
+      expect(outcome.ok).toBe(true);
+      out[kind] = adapter.reads.filter((x) => path.basename(x) === 'project.json').length;
     }
 
     expect(out).toEqual({ absent: 2, ours: 2 });

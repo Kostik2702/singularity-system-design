@@ -12,7 +12,13 @@ import type { SchemaEdge } from '@/common/types/model/schema/schema';
 import { createContractsMarkdown } from '@/export/contracts';
 import { ContractsScreen } from '@/features/contracts/contracts-screen';
 import { flushContractDrafts } from '@/features/contracts/draft-flush';
-import { edge, frame, newStore, node, rowButton } from '@/features/contracts/test-support';
+import {
+  createEdge,
+  frame,
+  newStore,
+  createNode,
+  rowButton,
+} from '@/features/contracts/test-support';
 import { edgesLabel } from '@/features/editor/screen/edges-label';
 import { contractsMarkdownLabels } from '@/features/export/contracts-labels';
 import { ensureContractsNamespace, initI18n } from '@/i18n';
@@ -61,22 +67,41 @@ function show(store: EditorStore, first: ContractSelection | string, lang: Lang 
   return render(<Live store={store} first={selection} />);
 }
 
-const docOf = (store: EditorStore) => (store.getState().contracts as { doc: ContractsFile }).doc;
-const on = (store: EditorStore, edgeId = 'e1') =>
-  (docOf(store).edges[edgeId] ?? []) as unknown as Raw[];
-const names = (store: EditorStore) =>
-  Object.values(docOf(store).edges).map((l) => (l as unknown as Raw[]).map((c) => c['name']));
-const undo = (store: EditorStore) =>
+function docOf(store: EditorStore) {
+  return (store.getState().contracts as { doc: ContractsFile }).doc;
+}
+
+function on(store: EditorStore, edgeId = 'e1') {
+  return (docOf(store).edges[edgeId] ?? []) as unknown as Raw[];
+}
+
+function names(store: EditorStore) {
+  return Object.values(docOf(store).edges).map((list) =>
+    (list as unknown as Raw[]).map((contract) => contract['name']),
+  );
+}
+
+function undo(store: EditorStore) {
   act(() => {
     store.getState().undo();
   });
-const trail = () => screen.getByRole('navigation', { name: 'trail' }).textContent;
-const status = () => screen.getByRole('status');
-const rowsNow = () => screen.findAllByTestId('contract-row');
+}
+
+function trail() {
+  return screen.getByRole('navigation', { name: 'trail' }).textContent;
+}
+
+function status() {
+  return screen.getByRole('status');
+}
+
+function rowsNow() {
+  return screen.findAllByTestId('contract-row');
+}
 
 async function openEditor(user: User, contractId: string, lang: Lang = 'ru') {
-  const row = (await rowsNow()).find((r) =>
-    rowButton(r).dataset['rowKey']!.endsWith(`/${contractId}`),
+  const row = (await rowsNow()).find((element) =>
+    rowButton(element).dataset['rowKey']!.endsWith(`/${contractId}`),
   )!;
 
   await user.click(rowButton(row));
@@ -84,23 +109,25 @@ async function openEditor(user: User, contractId: string, lang: Lang = 'ru') {
 }
 
 /** Поле «Имя» или «Канал»: живёт в черновике до ухода с поля. */
-const field = (key: 'name' | 'channel') =>
-  document.querySelector<HTMLInputElement>(`[data-commit='["${key}"]'] input`)!;
-const type = async (user: User, key: 'name' | 'channel', text: string) => {
+function field(key: 'name' | 'channel') {
+  return document.querySelector<HTMLInputElement>(`[data-commit='["${key}"]'] input`)!;
+}
+
+async function type(user: User, key: 'name' | 'channel', text: string) {
   await user.clear(field(key));
   await user.type(field(key), text);
-};
+}
 
-const rename = async (user: User, key: 'name' | 'channel', text: string) => {
+async function rename(user: User, key: 'name' | 'channel', text: string) {
   await type(user, key, text);
   await user.tab();
-};
+}
 
 async function markdown(store: EditorStore, lang: Lang = 'ru') {
   initI18n(lang);
   await ensureContractsNamespace();
   const { schema } = store.getState();
-  const shown = new Map(schema.nodes.map((n) => [n.id, n.name]));
+  const shown = new Map(schema.nodes.map((node) => [node.id, node.name]));
 
   return createContractsMarkdown(contractsMarkdownLabels())
     .render(schema, docOf(store), shown)
@@ -108,48 +135,65 @@ async function markdown(store: EditorStore, lang: Lang = 'ru') {
     .join('\n\n');
 }
 
-const pair = (kind: string, contracts: Raw[], a = 'A', b = 'B') =>
-  newStore(
-    [node('a', 'service', a), node('b', 'service', b)],
-    [edge({ id: 'e1', type: kind, from: 'a', to: 'b' })],
+function pair(kind: string, contracts: Raw[], left = 'A', right = 'B') {
+  return newStore(
+    [createNode('a', 'service', left), createNode('b', 'service', right)],
+    [createEdge({ id: 'e1', type: kind, from: 'a', to: 'b' })],
     {
       e1: contracts as unknown as Contract[],
     },
   );
+}
 
 const queueEdges = [
-  edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-  edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
-  edge({ id: 'e3', type: 'async', from: 'q', to: 's3' }),
-  edge({ id: 'e4', type: 'async', from: 's1', to: 'q' }), // параллельна e1
+  createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+  createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+  createEdge({ id: 'e3', type: 'async', from: 'q', to: 's3' }),
+  createEdge({ id: 'e4', type: 'async', from: 's1', to: 'q' }), // параллельна e1
 ];
-const queueStore = (contracts: Record<string, Raw[]>, edges: SchemaEdge[] = queueEdges) =>
-  newStore(
+
+function queueStore(contracts: Record<string, Raw[]>, edges: SchemaEdge[] = queueEdges) {
+  return newStore(
     [
-      node('s1', 'service', 'Order Service'),
-      node('q', 'queue', 'Orders Queue'),
-      node('s2', 'service', 'Billing'),
-      node('s3', 'service', 'Stock'),
+      createNode('s1', 'service', 'Order Service'),
+      createNode('q', 'queue', 'Orders Queue'),
+      createNode('s2', 'service', 'Billing'),
+      createNode('s3', 'service', 'Stock'),
     ],
     edges,
     contracts as unknown as Record<string, Contract[]>,
   );
+}
+
 /** Связь, где очередь на конце «Куда» (e1, e4): forward - публикует; «Откуда» (e2, e3): forward - читает. */
-const msg = (id: string, name: string, direction = 'forward', extra: Raw = {}): Raw => ({
-  id,
-  form: 'async',
-  name,
-  channel: 'orders',
-  direction,
-  description: 'd',
-  ...extra,
-});
+function msg(id: string, name: string, direction = 'forward', extra: Raw = {}): Raw {
+  return {
+    id,
+    form: 'async',
+    name,
+    channel: 'orders',
+    direction,
+    description: 'd',
+    ...extra,
+  };
+}
+
 const PUB = 'forward';
 const READ = 'backward';
+
 /** То же имя, другое описание: совпадёт, когда в описание «d» допишут 2. */
-const other = (id: string, direction = READ) => msg(id, 'Paid', direction, { description: 'd2' });
-const used = () => screen.queryByText(/используется на/);
-const question = () => screen.queryByRole('group', { name: /^Переименовать сообщение/ });
+function other(id: string, direction = READ) {
+  return msg(id, 'Paid', direction, { description: 'd2' });
+}
+
+function used() {
+  return screen.queryByText(/используется на/);
+}
+
+function question() {
+  return screen.queryByRole('group', { name: /^Переименовать сообщение/ });
+}
+
 const MERGED_ONE = 'Сообщение совпало с сообщением на 1 связи и теперь общее с ней';
 
 describe('S-1, S-2: операция Data как в файле', () => {
@@ -163,7 +207,7 @@ describe('S-1, S-2: операция Data как в файле', () => {
     await openEditor(user, 'd', lang);
     const radios = screen.getAllByRole('radio');
 
-    expect(radios.map((r) => r.textContent)).toEqual(OPERATIONS);
+    expect(radios.map((radio) => radio.textContent)).toEqual(OPERATIONS);
 
     for (const [i, value] of OPERATIONS.entries()) {
       expect(screen.getByRole('radio', { name: value })).toBe(radios[i]);
@@ -181,7 +225,9 @@ describe('S-1, S-2: операция Data как в файле', () => {
 
     show(store, 'e1');
     await openEditor(user, 'd');
-    const states = screen.getAllByRole('radio').map((r) => r.getAttribute('aria-checked'));
+    const states = screen
+      .getAllByRole('radio')
+      .map((element) => element.getAttribute('aria-checked'));
 
     expect(states).toEqual(['false', 'false', 'false', 'false', 'false']);
     const object = screen.getByRole('textbox', { name: 'Объект данных' });
@@ -275,8 +321,8 @@ describe('S-5, S-6: стрелка пути', () => {
 
   it('S-6 петля WebSocket', async () => {
     const store = newStore(
-      [node('c', 'service', 'Chat')],
-      [edge({ id: 'e1', type: 'websocket', from: 'c', to: 'c' })],
+      [createNode('c', 'service', 'Chat')],
+      [createEdge({ id: 'e1', type: 'websocket', from: 'c', to: 'c' })],
       {
         e1: [{ id: 'w', form: 'websocket' } as unknown as Contract],
       },
@@ -292,8 +338,8 @@ describe('S-5, S-6: стрелка пути', () => {
 
     for (const kind of ['async', 'websocket']) {
       const edges = [
-        edge({ id: 'e1', type: kind, from: 's1', to: 'q' }),
-        edge({ id: 'e2', type: kind, from: 'q', to: 's2' }),
+        createEdge({ id: 'e1', type: kind, from: 's1', to: 'q' }),
+        createEdge({ id: 'e2', type: kind, from: 'q', to: 's2' }),
       ];
 
       show(queueStore(both, edges), { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] });
@@ -372,7 +418,7 @@ describe('S-9, S-10: число связей, а не записей', () => {
     expect(
       usageCount(store.getState().schema, docOf(store), { edgeId: 'e1', contractId: 't' }),
     ).toBe(links);
-    const hints = screen.queryAllByText(/^Изменится на всех/).map((h) => h.textContent);
+    const hints = screen.queryAllByText(/^Изменится на всех/).map((element) => element.textContent);
 
     if (links === 1) {
       expect(used()).toBeNull();
@@ -397,7 +443,7 @@ describe('S-9, S-10: число связей, а не записей', () => {
       Object.fromEntries(
         ids.map((id, i) => [id, i === 0 ? [paid('t'), paid('b', READ)] : [paid('c')]]),
       ),
-      ids.map((id) => edge({ id, type: 'async', from: 's1', to: 'q' })),
+      ids.map((id) => createEdge({ id, type: 'async', from: 's1', to: 'q' })),
     );
 
     show(store, 'e1', lang);
@@ -475,7 +521,7 @@ describe('S-11…S-14: слияние, удаление, переименова�
     await rename(user, key, value);
     expect(question()).toBeNull();
     expect(on(store)).toEqual(
-      (before.edges['e1'] as unknown as Raw[]).map((c) => ({ ...c, [key]: value })),
+      (before.edges['e1'] as unknown as Raw[]).map((contract) => ({ ...contract, [key]: value })),
     );
     expect(screen.queryByText(/Сообщение совпало|подставлено/)).toBeNull();
     undo(store);
@@ -672,32 +718,33 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
 // ---- случайная сверка: второй подсчёт, написанный по правилам FR-70, FR-71 и G-9
 
 function random(seed: number) {
-  let a = seed;
+  let state = seed;
 
   return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
 
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
 const EDGES = [
   ...queueEdges,
-  { ...edge({ id: 'e5', type: 'http', from: 's2', to: 'q' }) }, // тип связи не важен
-  { ...edge({ id: 'e6', type: 'async', from: 's1', to: 's2' }) }, // не связь очереди
-].map((e) => ({ ...e, name: `NAME-${e.id}` }));
+  { ...createEdge({ id: 'e5', type: 'http', from: 's2', to: 'q' }) }, // тип связи не важен
+  { ...createEdge({ id: 'e6', type: 'async', from: 's1', to: 's2' }) }, // не связь очереди
+].map((edge) => ({ ...edge, name: `NAME-${edge.id}` }));
 
 interface Place {
   edgeId: string;
   at: number;
   raw: Raw;
 }
+
 /** Сообщение очереди: форма async, непустой id строкой, известное направление; прочитана ли запись, не важно. */
-const messages = (edges: Record<string, unknown[]>): Place[] =>
-  EDGES.filter((e) => e.id !== 'e6').flatMap(({ id: edgeId }) =>
+function messages(edges: Record<string, unknown[]>): Place[] {
+  return EDGES.filter((edge) => edge.id !== 'e6').flatMap(({ id: edgeId }) =>
     (edges[edgeId] ?? [])
       .map((raw, at) => ({ edgeId, at, raw: raw as Raw }))
       .filter(
@@ -710,17 +757,27 @@ const messages = (edges: Record<string, unknown[]>): Place[] =>
           ['forward', 'backward'].includes(raw['direction'] as string),
       ),
   );
-const same = (a: Raw, b: Raw) =>
-  a['name'] === b['name'] &&
-  (a['channel'] ?? '') === (b['channel'] ?? '') &&
-  a['description'] === b['description'] &&
-  JSON.stringify(a['payload']) === JSON.stringify(b['payload']);
-const groupOf = (edges: Record<string, unknown[]>, me: Raw) =>
-  messages(edges).filter((m) => same(m.raw, me));
-const linksIn = (group: readonly Place[]) => new Set(group.map((m) => m.edgeId));
+}
+
+function same(left: Raw, right: Raw) {
+  return (
+    left['name'] === right['name'] &&
+    (left['channel'] ?? '') === (right['channel'] ?? '') &&
+    left['description'] === right['description'] &&
+    JSON.stringify(left['payload']) === JSON.stringify(right['payload'])
+  );
+}
+
+function groupOf(edges: Record<string, unknown[]>, me: Raw) {
+  return messages(edges).filter((place) => same(place.raw, me));
+}
+
+function linksIn(group: readonly Place[]) {
+  return new Set(group.map((place) => place.edgeId));
+}
 
 function randomFile(rnd: () => number): Record<string, unknown[]> {
-  const pick = <V,>(list: readonly V[]): V => list[Math.floor(rnd() * list.length)]!;
+  const pick = <Item,>(list: readonly Item[]): Item => list[Math.floor(rnd() * list.length)]!;
   const record = (): unknown => {
     if (rnd() < 0.08) {
       return pick([null, 7, 'text', { form: 'async', name: 'A' }]);
@@ -759,7 +816,7 @@ function randomFile(rnd: () => number): Record<string, unknown[]> {
   };
 
   const edges = Object.fromEntries(
-    EDGES.map((e) => [e.id, Array.from({ length: Math.floor(rnd() * 4) }, record)]),
+    EDGES.map((edge) => [edge.id, Array.from({ length: Math.floor(rnd() * 4) }, record)]),
   );
 
   edges['e1'] = [msg('t', 'A', pick([PUB, READ])), ...edges['e1']!];
@@ -770,14 +827,14 @@ function randomFile(rnd: () => number): Record<string, unknown[]> {
 /** Сколько разделов связей в экспорте ссылаются на то же описание, что первое сообщение e1. */
 function linkedSections(text: string): number {
   const sections = text.split(/^### /m).slice(1);
-  const own = sections.filter((s) => /^.*NAME-e\d/.test(s));
+  const own = sections.filter((section) => /^.*NAME-e\d/.test(section));
   const anchor = /\]\(#([^)]+)\)/.exec(
-    own.find((s) => s.split('\n')[0]!.includes('NAME-e1'))!,
+    own.find((section) => section.split('\n')[0]!.includes('NAME-e1'))!,
   )![1]!;
 
   expect(text.split(`<a id="${anchor}"></a>`).length, 'описание в разделе очереди одно').toBe(2);
 
-  return own.filter((s) => s.includes(`](#${anchor})`)).length;
+  return own.filter((section) => section.includes(`](#${anchor})`)).length;
 }
 
 describe('случайная сверка числа связей', () => {
@@ -803,8 +860,8 @@ describe('случайная сверка числа связей', () => {
     }
 
     // контроль: выборка встретила все случаи
-    for (const n of [1, 2, 3, 4, 5]) {
-      expect(seen.get(n) ?? 0, `связей ${n}`).toBeGreaterThan(5);
+    for (const count of [1, 2, 3, 4, 5]) {
+      expect(seen.get(count) ?? 0, `связей ${count}`).toBeGreaterThan(5);
     }
 
     expect(repeated).toBeGreaterThan(500);
@@ -853,11 +910,14 @@ describe('случайная сверка числа связей', () => {
       }
 
       const after = docOf(store).edges as unknown as Record<string, unknown[]>;
-      const isOld = (m: Place) => group.some((g) => g.edgeId === m.edgeId && g.at === m.at);
+      const isOld = (place: Place) =>
+        group.some(
+          (otherPlace) => otherPlace.edgeId === place.edgeId && otherPlace.at === place.at,
+        );
       const grown = groupOf(after, on(store)[0]!);
 
       expect(grown.filter(isOld).length, `${label}: имя у всех записей`).toBe(group.length);
-      const joined = grown.filter((m) => !isOld(m));
+      const joined = grown.filter((place) => !isOld(place));
       const others = linksIn(joined);
 
       others.delete('e1');
@@ -885,8 +945,8 @@ describe('случайная сверка числа связей', () => {
       cleanup();
     }
 
-    for (const [name, n] of Object.entries(met)) {
-      expect(n, name).toBeGreaterThan(2);
+    for (const [name, count] of Object.entries(met)) {
+      expect(count, name).toBeGreaterThan(2);
     }
   }, 60_000);
 });

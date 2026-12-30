@@ -29,8 +29,9 @@ let element: HTMLElement;
 
 const PNG_SIGNATURE = PNG_BYTES.slice(0, 8);
 
-const base64Of = (bytes: ArrayLike<number>): string =>
-  btoa(String.fromCharCode(...Array.from(bytes)));
+function base64Of(bytes: ArrayLike<number>): string {
+  return btoa(String.fromCharCode(...Array.from(bytes)));
+}
 
 function echoSvg(): void {
   vi.mocked(toSvg).mockImplementation(async (node, options) => {
@@ -40,10 +41,13 @@ function echoSvg(): void {
   });
 }
 
-const decodeSvgEcho = (svg: string): unknown =>
-  JSON.parse(svg.slice('<svg>'.length, -'</svg>'.length));
-const decodeEcho = (bytes: Uint8Array): unknown =>
-  decodeSvgEcho(new TextDecoder().decode(bytes.subarray(PNG_SIGNATURE.length)));
+function decodeSvgEcho(svg: string): unknown {
+  return JSON.parse(svg.slice('<svg>'.length, -'</svg>'.length));
+}
+
+function decodeEcho(bytes: Uint8Array): unknown {
+  return decodeSvgEcho(new TextDecoder().decode(bytes.subarray(PNG_SIGNATURE.length)));
+}
 
 // jsdom neither loads pictures nor draws on a canvas: both are replaced, and the canvas records its calls.
 let pictureSize: { width: number; height: number };
@@ -93,8 +97,9 @@ function echoPng(): void {
   });
 }
 
-const fills = (): unknown[] =>
-  canvasCalls.filter(([name]) => name === 'fillStyle').map(([, color]) => color);
+function fills(): unknown[] {
+  return canvasCalls.filter(([name]) => name === 'fillStyle').map(([, color]) => color);
+}
 
 beforeEach(() => {
   element = document.createElement('div');
@@ -240,7 +245,7 @@ describe('exportElementToPng', () => {
     const original = new Error('boom');
 
     vi.mocked(toSvg).mockRejectedValue(original);
-    const error = await exportElementToPng(element).catch((e: unknown) => e);
+    const error = await exportElementToPng(element).catch((failure: unknown) => failure);
 
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toMatch(/PNG/);
@@ -278,7 +283,11 @@ describe('the answers of the browser about the picture', () => {
   const settledFlag = (promise: Promise<unknown>): (() => boolean) => {
     let settled = false;
 
-    void promise.finally(() => (settled = true)).catch(() => {});
+    void promise
+      .finally(() => {
+        settled = true;
+      })
+      .catch(() => {});
 
     return () => settled;
   };
@@ -287,7 +296,7 @@ describe('the answers of the browser about the picture', () => {
     const refusal = new DOMException('The source image cannot be decoded.', 'EncodingError');
 
     decodePicture = () => Promise.reject(refusal);
-    const error = await exportElementToPng(element).catch((e: unknown) => e);
+    const error = await exportElementToPng(element).catch((failure: unknown) => failure);
 
     expect((error as Error).message).toMatch(/PNG/);
     expect((error as Error).cause).toBe(refusal);
@@ -297,7 +306,7 @@ describe('the answers of the browser about the picture', () => {
   it('a picture that does not load is an export error, and it is not decoded', async () => {
     loadPicture = (picture) => queueMicrotask(() => picture.onerror?.());
     decodePicture = vi.fn(() => Promise.resolve());
-    const error = await exportElementToPng(element).catch((e: unknown) => e);
+    const error = await exportElementToPng(element).catch((failure: unknown) => failure);
 
     expect((error as Error).message).toMatch(/PNG/);
     expect(decodePicture).not.toHaveBeenCalled();
@@ -422,7 +431,7 @@ describe('the ellipsis of a clamped text in the picture', () => {
     const original = new Error('fonts');
 
     vi.mocked(getFontEmbedCSS).mockRejectedValue(original);
-    const error = await exportElementToPng(element).catch((e: unknown) => e);
+    const error = await exportElementToPng(element).catch((failure: unknown) => failure);
 
     expect((error as Error).message).toMatch(/PNG/);
     expect((error as Error).cause).toBe(original);
@@ -496,7 +505,7 @@ describe('exportElementToSvg', () => {
     const original = new Error('boom');
 
     vi.mocked(toSvg).mockRejectedValue(original);
-    const error = await exportElementToSvg(element).catch((e: unknown) => e);
+    const error = await exportElementToSvg(element).catch((failure: unknown) => failure);
 
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toMatch(/SVG/);

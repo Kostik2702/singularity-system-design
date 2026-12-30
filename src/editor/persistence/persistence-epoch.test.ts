@@ -22,7 +22,7 @@ function fakeStore(initial: SchemaFile) {
     hasHalfSavedLink: false,
     markSaved: () => set({ hasUnsavedSchema: false }),
   };
-  const listeners = new Set<(s: PersistableState, p: PersistableState) => void>();
+  const listeners = new Set<(state: PersistableState, previous: PersistableState) => void>();
   // the schema is immutable: another reference is another revision
   const set = (patch: Partial<PersistableState>) => {
     const prev = state;
@@ -30,17 +30,17 @@ function fakeStore(initial: SchemaFile) {
 
     state = { ...state, schemaRev, ...patch };
 
-    for (const l of [...listeners]) {
-      l(state, prev);
+    for (const listener of [...listeners]) {
+      listener(state, prev);
     }
   };
 
   const store: PersistableStore = {
     getState: () => state,
-    subscribe: (l) => {
-      listeners.add(l);
+    subscribe: (listener) => {
+      listeners.add(listener);
 
-      return () => listeners.delete(l);
+      return () => listeners.delete(listener);
     },
   };
 
@@ -53,21 +53,28 @@ async function settleMicrotasks() {
   }
 }
 
-const noContracts = () => Promise.resolve();
+function noContracts() {
+  return Promise.resolve();
+}
 
 function setup() {
   const first = blankSchema({ name: 'v0' });
   const { store, set } = fakeStore(first);
   let finish!: () => void;
-  const save = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
-  const p = createPersistence({
+  const save = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const persistence = createPersistence({
     store,
     saveSchema: save,
     saveContracts: noContracts,
     isAutosaveOn: () => true,
   });
 
-  return { store, set, p, save, finish: () => finish() };
+  return { store, set, p: persistence, save, finish: () => finish() };
 }
 
 describe('persistence follows schemaEpoch', () => {

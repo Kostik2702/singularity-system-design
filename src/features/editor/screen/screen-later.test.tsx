@@ -72,30 +72,39 @@ async function open(onRender: () => void = () => {}) {
   return { storage, project, onBack, user: userEvent.setup() };
 }
 
-const paletteItem = (type: string) =>
-  screen
+function paletteItem(type: string) {
+  return screen
     .getAllByTestId('palette-item')
     .find((el) => el.getAttribute('data-node-type') === type) as HTMLElement;
-const nodes = () => screen.getByTestId('node-count').textContent;
-const activeRow = () =>
-  screen.getAllByTestId('schema-item').find((el) => el.dataset.active === 'true')?.textContent;
+}
+
+function nodes() {
+  return screen.getByTestId('node-count').textContent;
+}
+
+function activeRow() {
+  return screen.getAllByTestId('schema-item').find((el) => el.dataset.active === 'true')
+    ?.textContent;
+}
 
 /** The scrolling element of the left column that is on the screen now. */
-const leftColumn = () =>
-  screen.getByTestId('create-schema').closest<HTMLElement>('.overflow-y-auto')!;
-const scrollTo = (element: HTMLElement, top: number) => {
+function leftColumn() {
+  return screen.getByTestId('create-schema').closest<HTMLElement>('.overflow-y-auto')!;
+}
+
+function scrollTo(element: HTMLElement, top: number) {
   element.scrollTop = top;
   fireEvent.scroll(element);
-};
+}
 
-const renameActive = async ({ user }: Awaited<ReturnType<typeof open>>, name: string) => {
+async function renameActive({ user }: Awaited<ReturnType<typeof open>>, name: string) {
   const row = screen.getAllByTestId('schema-item').find((el) => el.dataset.active === 'true')!;
 
   await user.click(within(row).getByRole('button', { name: 'Rename' }));
   await user.clear(screen.getByRole('textbox'));
   await user.type(screen.getByRole('textbox'), `${name}{Enter}`);
   await waitFor(() => expect(activeRow()).toContain(name));
-};
+}
 
 /** "+", Enter, with the write of `project.json` held: the creation is under way. */
 async function creating({ storage, user }: Awaited<ReturnType<typeof open>>) {
@@ -352,11 +361,13 @@ describe('the palette while a schema is created (SSD-878)', () => {
   });
 });
 
-const queueData = () => ({
-  types: ['application/x-ssd-node-type'],
-  getData: () => 'queue',
-  dropEffect: 'none',
-});
+function queueData() {
+  return {
+    types: ['application/x-ssd-node-type'],
+    getData: () => 'queue',
+    dropEffect: 'none',
+  };
+}
 
 /** A drag event of the type over `target`; `taken`: it was cancelled, which is how a drop is accepted. */
 function drag(type: 'dragover' | 'drop', target: HTMLElement, data = queueData()) {
@@ -373,7 +384,9 @@ function drag(type: 'dragover' | 'drop', target: HTMLElement, data = queueData()
 }
 
 /** The counter says exactly `count`: "20" must not pass for "0". */
-const nodesAre = (count: string) => expect(nodes()?.match(/\d+/)?.[0]).toBe(count);
+function nodesAre(count: string) {
+  expect(nodes()?.match(/\d+/)?.[0]).toBe(count);
+}
 
 describe('what the sheet promises to a type of the palette (SSD-947)', () => {
   it.each(['creates a schema', 'deletes another one', 'renames by a key', 'does nothing'])(

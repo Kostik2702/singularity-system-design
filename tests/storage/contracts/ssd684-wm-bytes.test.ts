@@ -13,33 +13,40 @@ import { expect, it } from 'vitest';
 import { writeManifest } from '@/storage/projects/manifest';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 
-const e = (id: string, file: string, name = id) => ({ id, file, name });
-const T = '2026-01-01T00:00:00.000Z';
-const base = (schemas: ReturnType<typeof e>[]) => ({
-  formatVersion: 1,
-  id: 'prj_1',
-  name: 'P',
-  createdAt: T,
-  updatedAt: T,
-  schemas,
-});
+function expected(id: string, file: string, name = id) {
+  return { id, file, name };
+}
+
+const TEXTS = '2026-01-01T00:00:00.000Z';
+
+function base(schemas: ReturnType<typeof expected>[]) {
+  return {
+    formatVersion: 1,
+    id: 'prj_1',
+    name: 'P',
+    createdAt: TEXTS,
+    updatedAt: TEXTS,
+    schemas,
+  };
+}
+
 /** The expected text of project.json, spelt out by hand (not by the serializer under test). */
-const text = (schemas: ReturnType<typeof e>[]): string =>
-  [
+function text(schemas: ReturnType<typeof expected>[]): string {
+  return [
     '{',
     '  "formatVersion": 1,',
     '  "id": "prj_1",',
     '  "name": "P",',
-    `  "createdAt": "${T}",`,
-    `  "updatedAt": "${T}",`,
+    `  "createdAt": "${TEXTS}",`,
+    `  "updatedAt": "${TEXTS}",`,
     '  "schemas": [',
     schemas
-      .map((s) =>
+      .map((schema) =>
         [
           '    {',
-          `      "id": "${s.id}",`,
-          `      "file": "${s.file}",`,
-          `      "name": "${s.name}"`,
+          `      "id": "${schema.id}",`,
+          `      "file": "${schema.file}",`,
+          `      "name": "${schema.name}"`,
           '    }',
         ].join('\n'),
       )
@@ -48,69 +55,75 @@ const text = (schemas: ReturnType<typeof e>[]): string =>
     '}',
     '',
   ].join('\n');
+}
 
-const A = e('sch_a', 'schemas/a.json');
-const B = e('sch_b', 'schemas/b.json');
-const C = e('sch_c', 'schemas/c.json');
-const A2 = e('sch_a', 'schemas/a-disk.json', 'A on disk');
+const SHEET_PATH_A = expected('sch_a', 'schemas/a.json');
+const SHEET_PATH_B = expected('sch_b', 'schemas/b.json');
+const SHEET_PATH_C = expected('sch_c', 'schemas/c.json');
+const A2 = expected('sch_a', 'schemas/a-disk.json', 'A on disk');
 
 interface Case {
   label: string;
   disk: string | null; // the project.json on disk before the write; null = no file
   memory: ReturnType<typeof base>;
   removedId?: string;
-  written: ReturnType<typeof e>[]; // the entries project.json holds after the write, in order
+  written: ReturnType<typeof expected>[]; // the entries project.json holds after the write, in order
 }
 
 const CASES: Case[] = [
   // nothing to add
   {
     label: 'same entries',
-    disk: text([A, B]),
-    memory: base([A, B]),
-    written: [A, B],
+    disk: text([SHEET_PATH_A, SHEET_PATH_B]),
+    memory: base([SHEET_PATH_A, SHEET_PATH_B]),
+    written: [SHEET_PATH_A, SHEET_PATH_B],
   },
   // two entries added on disk, in disk order after ours (the disk lists C before B)
   {
     label: 'disk adds two',
-    disk: text([A, C, B]),
-    memory: base([A]),
-    written: [A, C, B],
+    disk: text([SHEET_PATH_A, SHEET_PATH_C, SHEET_PATH_B]),
+    memory: base([SHEET_PATH_A]),
+    written: [SHEET_PATH_A, SHEET_PATH_C, SHEET_PATH_B],
   },
   // the same id on disk with another file and name: the operation is not about it, the disk wins; C is added
   {
     label: 'an entry of memory differs on disk',
-    disk: text([A2, C]),
-    memory: base([A]),
-    written: [A2, C],
+    disk: text([A2, SHEET_PATH_C]),
+    memory: base([SHEET_PATH_A]),
+    written: [A2, SHEET_PATH_C],
   },
   // B is on disk but deleted by the caller: not brought back
   {
     label: 'removedId on disk',
-    disk: text([A, B, C]),
-    memory: base([A, C]),
+    disk: text([SHEET_PATH_A, SHEET_PATH_B, SHEET_PATH_C]),
+    memory: base([SHEET_PATH_A, SHEET_PATH_C]),
     removedId: 'sch_b',
-    written: [A, C],
+    written: [SHEET_PATH_A, SHEET_PATH_C],
   },
   {
     label: 'removedId not on disk',
-    disk: text([A]),
-    memory: base([A]),
+    disk: text([SHEET_PATH_A]),
+    memory: base([SHEET_PATH_A]),
     removedId: 'sch_x',
-    written: [A],
+    written: [SHEET_PATH_A],
   },
-  { label: 'disk missing', disk: null, memory: base([A, B]), written: [A, B] },
+  {
+    label: 'disk missing',
+    disk: null,
+    memory: base([SHEET_PATH_A, SHEET_PATH_B]),
+    written: [SHEET_PATH_A, SHEET_PATH_B],
+  },
   // a BOM at the start is accepted by the parser: the entry is merged and the BOM is not written back
   {
     label: 'disk with a BOM',
-    disk: '﻿' + text([A, C]),
-    memory: base([A]),
-    written: [A, C],
+    disk: '﻿' + text([SHEET_PATH_A, SHEET_PATH_C]),
+    memory: base([SHEET_PATH_A]),
+    written: [SHEET_PATH_A, SHEET_PATH_C],
   },
 ];
 
 it('the helper writes the canonical text (control: one text spelt out literally)', () => {
-  expect(text([A])).toBe(`{
+  expect(text([SHEET_PATH_A])).toBe(`{
   "formatVersion": 1,
   "id": "prj_1",
   "name": "P",
@@ -127,7 +140,7 @@ it('the helper writes the canonical text (control: one text spelt out literally)
 `);
 });
 
-it.each(CASES.map((c) => [c.label, c] as const))(
+it.each(CASES.map((testCase) => [testCase.label, testCase] as const))(
   'writeManifest: %s',
   async (_label, { disk, memory, removedId, written }) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd684wm-'));
@@ -174,24 +187,29 @@ const REFUSED: Refused[] = [
   // reserved id added by hand: the file is invalid; the entry on disk is kept
   {
     label: 'disk with a reserved id',
-    disk: text([A, e('constructor', 'schemas/x.json')]),
+    disk: text([SHEET_PATH_A, expected('constructor', 'schemas/x.json')]),
     reason: 'corrupt',
   },
   // a file of a newer format is never written over by this version
   {
     label: 'disk of a newer format',
-    disk: text([A, C]).replace('"formatVersion": 1', '"formatVersion": 99'),
+    disk: text([SHEET_PATH_A, SHEET_PATH_C]).replace('"formatVersion": 1', '"formatVersion": 99'),
     reason: 'newer_version',
   },
   // the file is there but cannot be read (permissions)
-  { label: 'disk unreadable (mode 000)', disk: text([A, C]), reason: 'io', unreadable: true },
+  {
+    label: 'disk unreadable (mode 000)',
+    disk: text([SHEET_PATH_A, SHEET_PATH_C]),
+    reason: 'io',
+    unreadable: true,
+  },
 ];
 
 it('the newer-format row really carries another formatVersion (control of the fixture)', () => {
   expect(REFUSED[3]?.disk).toContain('"formatVersion": 99,');
 });
 
-it.each(REFUSED.map((c) => [c.label, c] as const))(
+it.each(REFUSED.map((testCase) => [testCase.label, testCase] as const))(
   'writeManifest refuses: %s',
   async (_label, { disk, reason, unreadable }) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd684wm-'));
@@ -206,7 +224,7 @@ it.each(REFUSED.map((c) => [c.label, c] as const))(
 
       const result = await writeManifest(
         { adapter: new NodeFsAdapter(), dir },
-        base([A, B]) as never,
+        base([SHEET_PATH_A, SHEET_PATH_B]) as never,
       );
 
       await fs.chmod(file, 0o644);

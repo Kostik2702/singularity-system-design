@@ -27,7 +27,7 @@ describe('файл контрактов отказал (SSD-900)', () => {
       mount(store, { kind: 'edge', edgeId: 'e1' }, { lang: 'uk' });
       expect(await screen.findByRole('button', { name: /back to schema/i })).toBeTruthy();
       // `mount` re-runs `init`, so on the second entry the listener of the language reports the same read too
-      const told = logged.mock.calls.filter(([m]) => String(m).includes('"uk"'));
+      const told = logged.mock.calls.filter(([message]) => String(message).includes('"uk"'));
 
       expect(told.length).toBeGreaterThanOrEqual(times);
       cleanup();

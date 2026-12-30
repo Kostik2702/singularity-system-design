@@ -11,8 +11,8 @@ const SNAPSHOT_KEY = 'ssd.web-storage.v1';
 const DIR = '/projects/shop';
 
 /** The two schemas have different names of nodes, so that the text of one is not taken for the text of the other. */
-const schemaText = (id: string, name: string): string =>
-  JSON.stringify(
+function schemaText(id: string, name: string): string {
+  return JSON.stringify(
     {
       formatVersion: 1,
       id,
@@ -25,6 +25,8 @@ const schemaText = (id: string, name: string): string =>
     null,
     2,
   );
+}
+
 const TEXT_A = schemaText('sch_a', 'Заказы');
 const TEXT_B = schemaText('sch_b', 'Оплата');
 const PROJECT = JSON.stringify({
@@ -59,8 +61,8 @@ async function seed(page: Page, files: Record<string, string>): Promise<void> {
 
         let bin = '';
 
-        for (const b of new TextEncoder().encode(text)) {
-          bin += String.fromCharCode(b);
+        for (const byte of new TextEncoder().encode(text)) {
+          bin += String.fromCharCode(byte);
         }
 
         nodes.push({ path, kind: 'file', data: btoa(bin) });
@@ -75,18 +77,18 @@ async function seed(page: Page, files: Record<string, string>): Promise<void> {
 }
 
 /** The files of `schemas/` on the web disk: name -> text. */
-const onDisk = (page: Page): Promise<Record<string, string>> =>
-  page.evaluate(
+function onDisk(page: Page): Promise<Record<string, string>> {
+  return page.evaluate(
     ([key, prefix]) => {
       const snap = JSON.parse(sessionStorage.getItem(key!) ?? '{"nodes":[]}') as {
         nodes: { path: string; kind: string; data?: string }[];
       };
       const out: Record<string, string> = {};
 
-      for (const n of snap.nodes) {
-        if (n.kind === 'file' && n.path.startsWith(prefix!)) {
-          out[n.path.slice(prefix!.length)] = new TextDecoder().decode(
-            Uint8Array.from(atob(n.data!), (c) => c.charCodeAt(0)),
+      for (const node of snap.nodes) {
+        if (node.kind === 'file' && node.path.startsWith(prefix!)) {
+          out[node.path.slice(prefix!.length)] = new TextDecoder().decode(
+            Uint8Array.from(atob(node.data!), (character) => character.charCodeAt(0)),
           );
         }
       }
@@ -95,10 +97,13 @@ const onDisk = (page: Page): Promise<Record<string, string>> =>
     },
     [SNAPSHOT_KEY, `${DIR}/schemas/`] as const,
   );
+}
 
-const item = (page: Page, name: string) => tid(page, 'schema-item').filter({ hasText: name });
+function item(page: Page, name: string) {
+  return tid(page, 'schema-item').filter({ hasText: name });
+}
 
-async function openShop(page: Page, a: string, b: string): Promise<void> {
+async function openShop(page: Page, left: string, right: string): Promise<void> {
   await seed(page, {
     '/settings.json': JSON.stringify({
       formatVersion: 1,
@@ -108,8 +113,8 @@ async function openShop(page: Page, a: string, b: string): Promise<void> {
       projectsRoot: null,
     }),
     [`${DIR}/project.json`]: PROJECT,
-    [`${DIR}/schemas/a.json`]: a,
-    [`${DIR}/schemas/b.json`]: b,
+    [`${DIR}/schemas/a.json`]: left,
+    [`${DIR}/schemas/b.json`]: right,
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?storage=session');

@@ -18,10 +18,15 @@ import {
 const NOW = { now: () => new Date('2026-01-01T00:00:00.000Z') };
 
 /** Memory storage whose writes the test can hold and make fail. */
-const scripted = (): ScriptedStorage<MemoryStorage> => new ScriptedStorage(new MemoryStorage());
+function scripted(): ScriptedStorage<MemoryStorage> {
+  return new ScriptedStorage(new MemoryStorage());
+}
 
 /** Settles when it has settled; `isSettled()` is false until then. For asserting that something is still waiting. */
-function track<T>(promise: Promise<T>): { promise: Promise<T>; isSettled: () => boolean } {
+function track<Value>(promise: Promise<Value>): {
+  promise: Promise<Value>;
+  isSettled: () => boolean;
+} {
   let settled = false;
   const watched = promise.finally(() => {
     settled = true;
@@ -33,7 +38,9 @@ function track<T>(promise: Promise<T>): { promise: Promise<T>; isSettled: () => 
 }
 
 /** Lets everything ready to run in microtasks run, and the timers of the memory storage that are zero. */
-const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+function tick() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
 
 async function setup(storage: ScriptedStorage, name = 'Chat') {
   const created = unwrap(await createProject(storage, { root: '/projects', name }, NOW));
@@ -42,7 +49,9 @@ async function setup(storage: ScriptedStorage, name = 'Chat') {
   return { project: first.project, schema: first.schema };
 }
 
-const renamed = (schema: SchemaFile, name: string): SchemaFile => ({ ...schema, name });
+function renamed(schema: SchemaFile, name: string): SchemaFile {
+  return { ...schema, name };
+}
 
 describe('the write queue of a project', () => {
   it('openProject and loadSchema wait for a write that is still running and return what it wrote', async () => {
@@ -131,22 +140,26 @@ describe('the write queue of a project', () => {
 
   it('a hung write of project A does not make project B wait, for a read or a write', async () => {
     const storage = scripted();
-    const a = await setup(storage, 'Alpha');
-    const b = await setup(storage, 'Beta');
-    const gate = storage.hold('writeText', `${a.project.dir}/schemas/`);
+    const first = await setup(storage, 'Alpha');
+    const second = await setup(storage, 'Beta');
+    const gate = storage.hold('writeText', `${first.project.dir}/schemas/`);
 
     const hungWrite = track(
-      saveSchema({ adapter: storage, project: a.project }, renamed(a.schema, 'Hung'), NOW),
+      saveSchema({ adapter: storage, project: first.project }, renamed(first.schema, 'Hung'), NOW),
     );
 
     await gate.reached;
-    const hungRead = track(openProject(storage, a.project.dir));
+    const hungRead = track(openProject(storage, first.project.dir));
 
     unwrap(
-      await saveSchema({ adapter: storage, project: b.project }, renamed(b.schema, 'Free'), NOW),
+      await saveSchema(
+        { adapter: storage, project: second.project },
+        renamed(second.schema, 'Free'),
+        NOW,
+      ),
     );
-    expect(unwrap(await loadSchema(storage, b.project, b.schema.id)).name).toBe('Free');
-    expect(unwrap(await openProject(storage, b.project.dir)).manifest.schemas[0]?.name).toBe(
+    expect(unwrap(await loadSchema(storage, second.project, second.schema.id)).name).toBe('Free');
+    expect(unwrap(await openProject(storage, second.project.dir)).manifest.schemas[0]?.name).toBe(
       'Free',
     );
     expect(hungWrite.isSettled()).toBe(false);
@@ -221,15 +234,19 @@ describe('the write queue of a project', () => {
   it('two storages do not share a queue even for the same path', async () => {
     const one = scripted();
     const two = scripted();
-    const a = await setup(one);
-    const b = await setup(two);
-    const gate = one.hold('writeText', `${a.project.dir}/schemas/`);
+    const first = await setup(one);
+    const second = await setup(two);
+    const gate = one.hold('writeText', `${first.project.dir}/schemas/`);
 
-    const hung = saveSchema({ adapter: one, project: a.project }, renamed(a.schema, 'Hung'), NOW);
+    const hung = saveSchema(
+      { adapter: one, project: first.project },
+      renamed(first.schema, 'Hung'),
+      NOW,
+    );
 
     await gate.reached;
-    expect(a.project.dir).toBe(b.project.dir);
-    unwrap(await openProject(two, b.project.dir));
+    expect(first.project.dir).toBe(second.project.dir);
+    unwrap(await openProject(two, second.project.dir));
 
     gate.release();
     unwrap(await hung);
@@ -256,22 +273,22 @@ describe('the write queue of a project', () => {
 
   it('a tracked write that has not reached the storage yet is waited for by a read of its project only', async () => {
     const storage = scripted();
-    const a = await setup(storage, 'Alpha');
-    const b = await setup(storage, 'Beta');
+    const first = await setup(storage, 'Alpha');
+    const second = await setup(storage, 'Beta');
     let reachStorage = () => {};
     const later = new Promise<void>((resolve) => {
       reachStorage = resolve;
     });
     // a caller with a queue of its own: it decided to write, and calls `saveSchema` a moment later
     const outside = later.then(() =>
-      saveSchema({ adapter: storage, project: a.project }, renamed(a.schema, 'Late'), NOW),
+      saveSchema({ adapter: storage, project: first.project }, renamed(first.schema, 'Late'), NOW),
     );
 
-    trackProjectWrite(storage, a.project.dir, outside);
+    trackProjectWrite(storage, first.project.dir, outside);
 
-    const reading = track(openProject(storage, a.project.dir));
+    const reading = track(openProject(storage, first.project.dir));
 
-    unwrap(await openProject(storage, b.project.dir));
+    unwrap(await openProject(storage, second.project.dir));
     await tick();
     expect(reading.isSettled()).toBe(false);
 

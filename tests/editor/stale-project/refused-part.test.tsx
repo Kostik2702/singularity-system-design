@@ -3,13 +3,13 @@
 // refuses. The texts are typed by hand from docs/contracts/ux.md («Ошибка сохранения контрактов») and the ticket.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { text } from '@tests/storage/stale-project/support';
+import { toJsonText } from '@tests/storage/stale-project/support';
 import type { World } from '@tests/storage/stale-project/support';
 import {
   TITLE,
-  X,
+  SCHEMA_X,
   XC,
-  Y,
+  SCHEMA_Y,
   alerts,
   enter,
   is,
@@ -34,15 +34,17 @@ const OF_SCHEMA = 'Не удалось сохранить схему.';
 const REASON = 'Проверьте, что папка доступна для записи, и попробуйте ещё раз. Файл: ';
 
 /** X is open, the autosave is off. */
-const open = (options: Options = {}): Promise<Room> =>
-  enter({ autosave: false, prepare: twoSided, ...options });
+function open(options: Options = {}): Promise<Room> {
+  return enter({ autosave: false, prepare: twoSided, ...options });
+}
+
 /** The contract of X says something of a side, so a reversal of its edge changes both files. */
-const twoSided = async (w: World) => {
-  const doc = JSON.parse(await w.get(XC)) as { edges: { e_1: object[] } };
+async function twoSided(world: World) {
+  const doc = JSON.parse(await world.get(XC)) as { edges: { e_1: object[] } };
 
   doc.edges.e_1[0] = { ...doc.edges.e_1[0], responsibility: { from: 'A' } };
-  await w.put(XC, text(doc));
-};
+  await world.put(XC, toJsonText(doc));
+}
 
 const BACK: Record<Lang, string> = { ru: 'К схеме', en: 'Back to schema', uk: 'До схеми' };
 
@@ -71,36 +73,41 @@ async function loaded(options: Options = {}): Promise<Room> {
   return room;
 }
 
-const refuse = ({ tap }: Room, ...ends: string[]) => {
+function refuse({ tap }: Room, ...ends: string[]) {
   for (const one of ends) {
     tap.break('writeText', one);
   }
-};
+}
 
-const mend = ({ tap }: Room) => tap.mend();
+function mend({ tap }: Room) {
+  tap.mend();
+}
 
-const partOf = (path: string) => {
+function partOf(path: string) {
   if (path.endsWith(XC)) {
     return ['contracts'];
   }
 
-  if (path.endsWith(X.file)) {
+  if (path.endsWith(SCHEMA_X.file)) {
     return ['sheet'];
   }
 
   return [];
-};
+}
 
 /** What was asked to be written since `from`, by the part. */
-const wrote = ({ tap }: Room, from = 0): string[] =>
-  tap.log
+function wrote({ tap }: Room, from = 0): string[] {
+  return tap.log
     .slice(from)
     .filter((one) => one.op === 'writeText')
     .map(({ path }) => path)
     .flatMap(partOf);
+}
+
 /** «Сохранить» of the view on the screen: the sheet stays hidden under the contracts. */
-const press = ({ user }: Room) =>
-  user.click(screen.getAllByTestId('btn-save').find((one) => !one.closest('[hidden]'))!);
+function press({ user }: Room) {
+  return user.click(screen.getAllByTestId('btn-save').find((one) => !one.closest('[hidden]'))!);
+}
 
 /** «Сохранить» that is refused; gives the parts it asked to write. */
 async function saveRefused(room: Room): Promise<string[]> {
@@ -112,7 +119,9 @@ async function saveRefused(room: Room): Promise<string[]> {
   return wrote(room, from);
 }
 
-const undo = ({ user }: Room) => user.click(screen.getByTestId('btn-undo'));
+function undo({ user }: Room) {
+  return user.click(screen.getByTestId('btn-undo'));
+}
 
 /** «Развернуть связь» in the inspector. */
 async function reverse({ user }: Room) {
@@ -123,7 +132,7 @@ async function reverse({ user }: Room) {
 
 /** Another program: the record of X is gone from project.json, its contracts are erased, the sheet lies. */
 async function lose({ w }: Room) {
-  await w.edit((all) => all.filter((e) => e.id !== X.id));
+  await w.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
   await w.remove(XC);
 }
 
@@ -131,7 +140,7 @@ async function lose({ w }: Room) {
 async function bringBack({ w, user }: Room, to = 'Склады') {
   await rename(user, 'Доставка', to);
   await waitFor(() => expect(listed()).toContain(to));
-  await waitFor(async () => expect(await w.fileOf(X.id)).toBe(X.file));
+  await waitFor(async () => expect(await w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file));
 }
 
 /** One bar, all of its text: the part, the reason, the path. */
@@ -143,8 +152,13 @@ function barIs(text: string, file: string) {
   expect(all[0]!.slice(-file.length)).toBe(file);
 }
 
-const barOfContracts = () => barIs(OF_CONTRACTS, XC);
-const barOfSchema = (file: string = X.file) => barIs(OF_SCHEMA, file);
+function barOfContracts() {
+  barIs(OF_CONTRACTS, XC);
+}
+
+function barOfSchema(file: string = SCHEMA_X.file) {
+  barIs(OF_SCHEMA, file);
+}
 
 describe('S-1 the contracts alone were refused: the bar speaks of them', () => {
   /** A contract is edited, the record of X went and came back without the contracts. */
@@ -196,7 +210,7 @@ describe('S-2 the sheet was refused: the bar speaks of the schema', () => {
     const room = await open();
 
     move();
-    refuse(room, X.file);
+    refuse(room, SCHEMA_X.file);
     expect(await saveRefused(room)).toEqual(['sheet']);
     barOfSchema();
   });
@@ -205,7 +219,7 @@ describe('S-2 the sheet was refused: the bar speaks of the schema', () => {
 
     await edit(room, 't1');
     move();
-    refuse(room, X.file, XC);
+    refuse(room, SCHEMA_X.file, XC);
     expect(await saveRefused(room)).toEqual(['sheet', 'contracts']);
     barOfSchema();
   });
@@ -222,8 +236,8 @@ describe('S-2 the sheet was refused: the bar speaks of the schema', () => {
 
     await edit(room, 't1');
     // the sheet is taken with the record: one that lies as it was would not be written
-    await takeOut(room.w, X);
-    refuse(room, X.file);
+    await takeOut(room.w, SCHEMA_X);
+    refuse(room, SCHEMA_X.file);
     expect(await saveRefused(room)).toEqual(['sheet']);
     expect(store()).toMatchObject({ hasUnsavedContracts: true, hasUnsavedSchema: false });
     barOfSchema();
@@ -251,7 +265,7 @@ describe('S-3 an edit after the refusal does not change the text', () => {
 
     await edit(room, 't1');
     move();
-    refuse(room, X.file, XC);
+    refuse(room, SCHEMA_X.file, XC);
     await saveRefused(room);
     barOfSchema();
     const before = alerts();
@@ -269,7 +283,7 @@ describe('S-4 how long an earlier refusal of the sheet counts', () => {
     const room = await open();
 
     await reverse(room);
-    refuse(room, X.file);
+    refuse(room, SCHEMA_X.file);
     expect(await saveRefused(room)).toEqual(['contracts', 'sheet']);
     barOfSchema();
     await edit(room, 't1');
@@ -282,7 +296,7 @@ describe('S-4 how long an earlier refusal of the sheet counts', () => {
 
     await edit(room, 't1');
     move();
-    refuse(room, X.file, XC);
+    refuse(room, SCHEMA_X.file, XC);
     await saveRefused(room);
     await undo(room);
     expect(await saveRefused(room)).toEqual(['contracts']);
@@ -292,7 +306,7 @@ describe('S-4 how long an earlier refusal of the sheet counts', () => {
     const room = await loaded();
 
     move();
-    refuse(room, X.file);
+    refuse(room, SCHEMA_X.file);
     await saveRefused(room);
     await undo(room);
     await is('saved');
@@ -325,7 +339,7 @@ describe('S-5 a retry that passes', () => {
     expect(screen.getByTestId('save-status').textContent).toContain('Сохранено');
     expect(await room.w.get(XC)).toContain('"title": "t1"');
     move();
-    refuse(room, X.file);
+    refuse(room, SCHEMA_X.file);
     await saveRefused(room);
     barOfSchema();
   });
@@ -351,10 +365,12 @@ describe('S-6 the texts are as they were', () => {
       const row = rows.find((one) => one.textContent!.includes('Доставка'))!;
 
       await room.user.click(
-        [...row.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === label)!,
+        [...row.querySelectorAll('button')].find(
+          (button) => button.getAttribute('aria-label') === label,
+        )!,
       );
       await room.user.keyboard('{Control>}a{/Control}Склады{Enter}');
-      await waitFor(async () => expect(await room.w.fileOf(X.id)).toBe(X.file));
+      await waitFor(async () => expect(await room.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file));
       await undo(room);
       refuse(room, XC);
       expect(await saveRefused(room)).toEqual(['contracts']);
@@ -388,7 +404,7 @@ describe('S-7 the contracts are written alone, the sheet is unsaved', () => {
     const room = await loaded();
 
     move();
-    refuse(room, X.file);
+    refuse(room, SCHEMA_X.file);
     await saveRefused(room);
     barOfSchema();
     const before = alerts();
@@ -417,7 +433,7 @@ describe('beyond the scenarios', () => {
     await waitFor(() => expect(wrote(room, from)).toEqual(['sheet', 'contracts']));
     await is('error');
     barOfContracts();
-    refuse(room, X.file);
+    refuse(room, SCHEMA_X.file);
     from = room.tap.log.length;
     move();
     await waitFor(() => expect(wrote(room, from)).toEqual(['sheet', 'contracts']));
@@ -437,7 +453,7 @@ describe('beyond the scenarios', () => {
     barOfContracts();
     move();
     mend(room);
-    refuse(room, X.file);
+    refuse(room, SCHEMA_X.file);
     expect(await saveRefused(room)).toEqual(['sheet', 'contracts']);
     barOfSchema();
     await edit(room, 't2');
@@ -452,19 +468,19 @@ describe('beyond the scenarios', () => {
     await edit(room, 't1');
     refuse(room, XC);
     await saveRefused(room);
-    await room.user.click(screen.getAllByText(Y.name)[0]!);
+    await room.user.click(screen.getAllByText(SCHEMA_Y.name)[0]!);
     await room.user.click(await screen.findByTestId('leave-cancel'));
     barOfContracts();
-    await room.user.click(screen.getAllByText(Y.name)[0]!);
+    await room.user.click(screen.getAllByText(SCHEMA_Y.name)[0]!);
     await room.user.click(await screen.findByTestId('leave-discard'));
-    await waitFor(() => expect(store().schema.id).toBe(Y.id));
+    await waitFor(() => expect(store().schema.id).toBe(SCHEMA_Y.id));
     expect(alerts()).toEqual([]);
     mend(room);
-    await select(room.user, X.name);
-    await waitFor(() => expect(store().schema.id).toBe(X.id));
+    await select(room.user, SCHEMA_X.name);
+    await waitFor(() => expect(store().schema.id).toBe(SCHEMA_X.id));
     expect(alerts()).toEqual([]);
     move();
-    refuse(room, X.file);
+    refuse(room, SCHEMA_X.file);
     await saveRefused(room);
     barOfSchema();
   });

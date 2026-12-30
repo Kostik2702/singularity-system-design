@@ -5,10 +5,10 @@ import {
   DELETE,
   PHRASE,
   TWIN,
-  X,
+  SCHEMA_X,
   XC,
-  Y,
-  Z,
+  SCHEMA_Y,
+  SCHEMA_Z,
   active,
   alerts,
   answer,
@@ -53,10 +53,13 @@ describe('S-28: «Удалить схему» asks and deletes X itself, not its
     ['the sheet of Y', 'Y', false],
     ['the contracts of Y', 'Y', true],
   ])('%s', async (_, open, contracts) => {
-    const { w, user, seen } = await enter({ autosave: false, seeds: [X, TWIN, Y, Z] });
+    const { w, user, seen } = await enter({
+      autosave: false,
+      seeds: [SCHEMA_X, TWIN, SCHEMA_Y, SCHEMA_Z],
+    });
     const twin = await w.get(TWIN.file);
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     move();
     down();
 
@@ -82,26 +85,28 @@ describe('S-28: «Удалить схему» asks and deletes X itself, not its
 
     expect(apart()).toBeNull();
     // X came back to the end of the list: the place is the one in project.json
-    const at = (await w.entries()).findIndex((e) => e.id === X.id) + 1;
+    const at = (await w.entries()).findIndex((entry) => entry.id === SCHEMA_X.id) + 1;
 
     expect(asked.textContent).toContain('«Заказы»');
     expect(asked.textContent).toContain(`${at} из 4`);
-    expect(await w.has(X.file)).toBe(true);
+    expect(await w.has(SCHEMA_X.file)).toBe(true);
     await answer(user, 'Удалить');
-    await waitFor(async () => expect(await w.has(X.file)).toBe(false));
+    await waitFor(async () => expect(await w.has(SCHEMA_X.file)).toBe(false));
     await settle();
-    expect((await w.entries()).map((e) => e.id).sort()).toEqual([TWIN.id, Y.id, Z.id].sort());
+    expect((await w.entries()).map((entry) => entry.id).sort()).toEqual(
+      [TWIN.id, SCHEMA_Y.id, SCHEMA_Z.id].sort(),
+    );
     expect(await w.has(XC)).toBe(false);
     expect(await w.get(TWIN.file)).toBe(twin);
     expect(alerts()).toEqual([]);
 
     if (open === 'Y') {
-      expect(store().schema.id).toBe(Y.id);
+      expect(store().schema.id).toBe(SCHEMA_Y.id);
       expect(store().schema.layout.nodes['n_1']!.x).toBe(y);
       expect(store().hasUnsavedSchema).toBe(true);
       expect(screen.queryAllByRole('button', { name: 'К схеме' }).length > 0).toBe(contracts);
     } else {
-      expect(store().schema.id).not.toBe(X.id);
+      expect(store().schema.id).not.toBe(SCHEMA_X.id);
       expect(screen.queryByTestId('title-block')).not.toBeNull();
     }
 
@@ -114,7 +119,7 @@ describe('S-29: the deletion did not happen', () => {
   it.each(['Отмена', 'Esc', 'refused'])('%s', async (how) => {
     const { w, tap, user, seen } = await enter();
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     opener('Доставка').focus();
     const x = move();
 
@@ -136,8 +141,8 @@ describe('S-29: the deletion did not happen', () => {
     await settle();
     expect(document.querySelector('[role=dialog]')).toBeNull();
     expect(listed()).toContain('Заказы');
-    expect(await placeOf(w, X.file)).toBe(x);
-    expect((await w.entries()).some((e) => e.id === X.id)).toBe(true);
+    expect(await placeOf(w, SCHEMA_X.file)).toBe(x);
+    expect((await w.entries()).some((entry) => entry.id === SCHEMA_X.id)).toBe(true);
 
     if (how === 'refused') {
       expect(alerts()).toHaveLength(1);
@@ -161,7 +166,10 @@ describe('S-30: the phrase about the contracts is what the view then shows', () 
     { was: 'none', left: 'nothing', phrase: false, view: 'none' },
   ])('contracts $was, left on the disk: $left', async ({ was, left, phrase, view }) => {
     const { w, user } = await enter({
-      seeds: was === 'none' ? [{ ...X, contracts: false }, Y, Z] : [X, Y, Z],
+      seeds:
+        was === 'none'
+          ? [{ ...SCHEMA_X, contracts: false }, SCHEMA_Y, SCHEMA_Z]
+          : [SCHEMA_X, SCHEMA_Y, SCHEMA_Z],
     });
 
     if (was === 'edited' || was === 'opened and left') {
@@ -176,7 +184,7 @@ describe('S-30: the phrase about the contracts is what the view then shows', () 
       await toSheet(user);
     }
 
-    const taken = await takeOut(w, X);
+    const taken = await takeOut(w, SCHEMA_X);
 
     if (left.startsWith('contracts')) {
       await w.put(XC, taken.files[XC]!);
@@ -213,20 +221,20 @@ describe('S-30: the phrase about the contracts is what the view then shows', () 
 });
 
 describe('S-31: the way out of the project and the close: no message', () => {
-  const again = async (w: Awaited<ReturnType<typeof enter>>['w'], x: number) => {
+  const again = async (world: Awaited<ReturnType<typeof enter>>['w'], x: number) => {
     shut();
-    const { seen } = await enter({ world: w });
+    const { seen } = await enter({ world });
 
     expect(listed()).toContain('Заказы');
     await settle();
     expect(seen).toMatchObject({ windows: [], bar: '' });
-    expect(await placeOf(w, X.file)).toBe(x);
+    expect(await placeOf(world, SCHEMA_X.file)).toBe(x);
   };
 
   it.each([true, false])('to the projects, autosave %s', async (autosave) => {
     const { w, user, seen } = await enter({ autosave });
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     const x = move();
 
     await user.click(screen.getByTestId('btn-back'));
@@ -249,12 +257,12 @@ describe('S-31: the way out of the project and the close: no message', () => {
     const room = await enter({ autosave });
     const { w, user, seen } = room;
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     const x = move();
 
     if (how.startsWith('waiting')) {
       await user.click(screen.getByTestId('create-schema'));
-      await placed(w, X.file, x);
+      await placed(w, SCHEMA_X.file, x);
       await is('saved');
     }
 
@@ -296,7 +304,7 @@ describe('S-32: the close was cancelled: the message comes', () => {
     await ready();
     retitle('правка');
     await toSheet(user);
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     const x = move();
     const { done, stopped } = room.close();
 
@@ -307,7 +315,7 @@ describe('S-32: the close was cancelled: the message comes', () => {
         'Не удалось сохранить контракты схемы.',
       ),
     );
-    expect(await placeOf(w, X.file)).toBe(x);
+    expect(await placeOf(w, SCHEMA_X.file)).toBe(x);
     await settle();
     expect(seen.windows).toEqual([]);
     await user.click(screen.getByTestId('close-guard-cancel'));
@@ -324,7 +332,7 @@ describe('S-32: the close was cancelled: the message comes', () => {
     const next = move();
 
     await save(user);
-    await placed(w, X.file, next);
+    await placed(w, SCHEMA_X.file, next);
     await settle();
     expect(seen.windows).toHaveLength(1);
     expect(seen.most).toBe(1);
@@ -334,7 +342,7 @@ describe('S-32: the close was cancelled: the message comes', () => {
     const room = await enter();
     const { w, tap, user, seen } = room;
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     const gate = hold(tap, 'writeText', 'project.json');
     const x = move();
     const { done, stopped } = room.close();
@@ -347,14 +355,14 @@ describe('S-32: the close was cancelled: the message comes', () => {
     expect(stopped()).toBe(false);
     await settle();
     expect(seen.windows).toEqual([]);
-    expect(await placeOf(w, X.file)).toBe(x);
+    expect(await placeOf(w, SCHEMA_X.file)).toBe(x);
   });
 
   it('the window could not be closed: the message comes', async () => {
     const room = await enter();
     const { w, user, seen } = room;
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     const x = move();
     const { done, stopped } = room.close();
 
@@ -364,7 +372,7 @@ describe('S-32: the close was cancelled: the message comes', () => {
     expect(seen.windows).toEqual([]);
     room.closeFailed();
     await comes();
-    expect(await placeOf(w, X.file)).toBe(x);
+    expect(await placeOf(w, SCHEMA_X.file)).toBe(x);
     await keep(user);
     await settle();
     expect(seen.windows).toHaveLength(1);
@@ -373,7 +381,7 @@ describe('S-32: the close was cancelled: the message comes', () => {
   it('the way to the projects was cancelled: the window comes after the save', async () => {
     const { w, user, seen } = await enter({ autosave: false });
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     move();
     await user.click(screen.getByTestId('btn-back'));
     await user.click(await screen.findByTestId('leave-cancel'));
@@ -409,7 +417,7 @@ it('after the way out neither a timer nor a listener of the window is left', asy
 
     await settle();
     expect(live.size).toBe(0);
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     move();
     await select(user, 'Оплата');
     down();
@@ -422,7 +430,7 @@ it('after the way out neither a timer nor a listener of the window is left', asy
     await keep(user);
     await settle();
     expect(live.size).toBe(0);
-    const taken = await takeOut(w, Y);
+    const taken = await takeOut(w, SCHEMA_Y);
 
     move();
     down();

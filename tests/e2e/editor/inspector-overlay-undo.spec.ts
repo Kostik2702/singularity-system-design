@@ -31,9 +31,18 @@ test.beforeEach(({ page }) => {
 const UNDO = 'ControlOrMeta+z';
 const NAME = 'Under';
 const DESC = 'Behind the window';
-const name = (page: Page) => tid(page, 'inspector-name');
-const desc = (page: Page) => tid(page, 'inspector-description');
-const winInput = (page: Page) => tid(page, 'acc-window-input');
+
+function name(page: Page) {
+  return tid(page, 'inspector-name');
+}
+
+function desc(page: Page) {
+  return tid(page, 'inspector-description');
+}
+
+function winInput(page: Page) {
+  return tid(page, 'acc-window-input');
+}
 
 /**
  * Узел с именем NAME и описанием DESC, набранными в полях инспектора: у обоих полей есть шаги
@@ -79,13 +88,13 @@ async function setOverlay(page: Page, attrs: { host: string[]; root: string }, o
       const host = document.getElementById('acc-host')!;
       const root = document.getElementById('root')!;
 
-      for (const a of attrs.host) {
-        const [k, v] = a.split('=') as [string, string];
+      for (const attribute of attrs.host) {
+        const [key, value] = attribute.split('=') as [string, string];
 
         if (on) {
-          host.setAttribute(k, v);
+          host.setAttribute(key, value);
         } else {
-          host.removeAttribute(k);
+          host.removeAttribute(key);
         }
       }
 

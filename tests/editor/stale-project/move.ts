@@ -7,12 +7,12 @@ import { contractsFileOf } from '@/storage/projects';
 import type { World } from '@tests/storage/stale-project/support';
 import {
   OF_Y,
-  X,
-  Z,
+  SCHEMA_X,
+  SCHEMA_Z,
   contractsOf,
   namesake,
   part,
-  text,
+  toJsonText,
 } from '@tests/storage/stale-project/support';
 import { XC, until } from './stage';
 import type { Stage } from './stage';
@@ -24,37 +24,40 @@ export const MANIFEST = 'project.json';
 export const OF_Z = ['schemas/z.json', 'schemas/z.contracts.json'] as const;
 
 export type Place = 'gone' | 'twin';
-export const NEW_FILE: Record<Place, string> = { gone: X.file, twin: 'schemas/x-2.json' };
+export const NEW_FILE: Record<Place, string> = { gone: SCHEMA_X.file, twin: 'schemas/x-2.json' };
 
 /** Another program takes the files of X out, all or those named, and its entry. */
-export async function takeOut(s: Stage, files: readonly string[] = [X.file, XC]): Promise<void> {
-  await s.dropEntry();
+export async function takeOut(
+  stage: Stage,
+  files: readonly string[] = [SCHEMA_X.file, XC],
+): Promise<void> {
+  await stage.dropEntry();
 
   for (const file of files) {
-    if (await s.w.has(file)) {
-      await s.w.remove(file);
+    if (await stage.w.has(file)) {
+      await stage.w.remove(file);
     }
   }
 }
 
 /** `gone`: the entry and both files; `twin`: and another window made Y of the same name in their place. */
-export async function lose(s: Stage, place: Place): Promise<void> {
+export async function lose(stage: Stage, place: Place): Promise<void> {
   if (place === 'gone') {
-    await takeOut(s);
+    await takeOut(stage);
   } else {
-    await namesake(s.w);
+    await namesake(stage.w);
   }
 }
 
-export async function pairAt(s: Stage, file: string) {
+export async function pairAt(stage: Stage, file: string) {
   const contracts = contractsFileOf(file);
 
-  if (!(await s.w.has(file)) || !(await s.w.has(contracts))) {
+  if (!(await stage.w.has(file)) || !(await stage.w.has(contracts))) {
     return null;
   }
 
-  const schema = JSON.parse(await s.w.get(file)) as { edges: { from: { node: string } }[] };
-  const doc = JSON.parse(await s.w.get(contracts)) as {
+  const schema = JSON.parse(await stage.w.get(file)) as { edges: { from: { node: string } }[] };
+  const doc = JSON.parse(await stage.w.get(contracts)) as {
     edges: { e_1?: { responsibility: object }[] };
   };
 
@@ -62,41 +65,49 @@ export async function pairAt(s: Stage, file: string) {
 }
 
 /** Every status from now on; the last one is the present. */
-export function statuses(s: Stage): string[] {
+export function statuses(stage: Stage): string[] {
   const seen: string[] = [];
-  const { persistence } = s.open();
+  const { persistence } = stage.open();
 
-  persistence.subscribe(() => void seen.push(persistence.status));
+  persistence.subscribe(() => {
+    seen.push(persistence.status);
+  });
 
   return seen;
 }
 
-export const writesOf = (s: Stage, file: string, from = 0) =>
-  s.calls(from).filter((c) => c === `writeText ${file}`).length;
-export const allWrites = (s: Stage, from = 0) =>
-  s.calls(from).filter((c) => /^(write|remove)/.test(c));
+export function writesOf(stage: Stage, file: string, from = 0) {
+  return stage.calls(from).filter((call) => call === `writeText ${file}`).length;
+}
+
+export function allWrites(stage: Stage, from = 0) {
+  return stage.calls(from).filter((call) => /^(write|remove)/.test(call));
+}
+
 /** The files that are not of X are as they were. */
-export const others = async (s: Stage, place: Place) =>
-  part(await s.w.snap(), place === 'twin' ? [...OF_Y, ...OF_Z] : OF_Z);
-export const docOf = (s: Stage) => {
-  const phase = s.editor().contracts;
+export async function others(stage: Stage, place: Place) {
+  return part(await stage.w.snap(), place === 'twin' ? [...OF_Y, ...OF_Z] : OF_Z);
+}
+
+export function docOf(stage: Stage) {
+  const phase = stage.editor().contracts;
 
   return phase.kind === 'ready' ? phase.doc : null;
-};
+}
 
 /** The project opened anew by another session: X opens, its contracts are read. */
-export async function reopened(s: Stage) {
-  const { st, project } = await s.w.open();
+export async function reopened(stage: Stage) {
+  const { st, project } = await stage.w.open();
   const { loadContracts, loadSchema } = await import('@/storage/projects');
-  const schema = await loadSchema(st, project, X.id);
-  const contracts = await loadContracts({ adapter: st, project }, X.id);
+  const schema = await loadSchema(st, project, SCHEMA_X.id);
+  const contracts = await loadContracts({ adapter: st, project }, SCHEMA_X.id);
 
   return { project, schema, contracts };
 }
 
-export function guardOf(s: Stage, autosave = false) {
+export function guardOf(stage: Stage, autosave = false) {
   const guard = createCloseGuard({
-    getWork: () => s.session.unsavedWork,
+    getWork: () => stage.session.unsavedWork,
     isAutosaveOn: () => autosave,
   });
   const close = () => {
@@ -111,13 +122,13 @@ export function guardOf(s: Stage, autosave = false) {
 
 /** The way out with "Don't save"; the question must offer it. */
 export const discardBy = {
-  async leave(s: Stage): Promise<void> {
-    expect((await s.leave()).hasHalfSavedLink ?? false).toBe(false);
-    s.session.answerLeave('discard');
-    await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
+  async leave(stage: Stage): Promise<void> {
+    expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(false);
+    stage.session.answerLeave('discard');
+    await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
   },
-  async close(s: Stage): Promise<void> {
-    const { guard, close } = guardOf(s);
+  async close(stage: Stage): Promise<void> {
+    const { guard, close } = guardOf(stage);
     const closing = close();
 
     await until(() => expect(guard.getState().open).toBe(true));
@@ -126,34 +137,43 @@ export const discardBy = {
     await closing.done;
     expect(closing.stopped()).toBe(false);
   },
-  async select(s: Stage): Promise<void> {
-    s.session.select(Z.id);
-    await until(() => expect(s.question()).not.toBeNull());
-    expect(s.question()!.hasHalfSavedLink ?? false).toBe(false);
-    s.session.answerLeave('discard');
-    await until(() => expect(s.open().schemaId).toBe(Z.id));
+  async select(stage: Stage): Promise<void> {
+    stage.session.select(SCHEMA_Z.id);
+    await until(() => expect(stage.question()).not.toBeNull());
+    expect(stage.question()!.hasHalfSavedLink ?? false).toBe(false);
+    stage.session.answerLeave('discard');
+    await until(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
   },
 };
 /** Leaves for the projects without a question. */
-export async function leaveQuietly(s: Stage): Promise<void> {
-  s.session.leave();
-  await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
-  expect(s.question()).toBeNull();
+export async function leaveQuietly(stage: Stage): Promise<void> {
+  stage.session.leave();
+  await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+  expect(stage.question()).toBeNull();
 }
 
-export async function cancelQuestion(s: Stage): Promise<void> {
-  s.session.answerLeave('cancel');
-  await until(() => expect(s.question()).toBeNull());
+export async function cancelQuestion(stage: Stage): Promise<void> {
+  stage.session.answerLeave('cancel');
+  await until(() => expect(stage.question()).toBeNull());
 }
 
 /** Parks the next write of the file until `go`; `reached` settles when it has come to it. */
-export function park(s: Stage, file: string, nth = 1, op: 'writeText' | 'readText' = 'writeText') {
+export function park(
+  stage: Stage,
+  file: string,
+  nth = 1,
+  op: 'writeText' | 'readText' = 'writeText',
+) {
   let reach = () => {};
   let go = () => {};
-  const reached = new Promise<void>((resolve) => (reach = resolve));
-  const gate = new Promise<void>((resolve) => (go = resolve));
+  const reached = new Promise<void>((resolve) => {
+    reach = resolve;
+  });
+  const gate = new Promise<void>((resolve) => {
+    go = resolve;
+  });
 
-  s.st.before(op, file, nth, async () => {
+  stage.st.before(op, file, nth, async () => {
     reach();
     await gate;
   });
@@ -180,26 +200,32 @@ interface Contents {
   layout: { nodes: { n_1: { x: number } } };
 }
 /** The JSON of a file of the project; that it is there is asked first. */
-export async function jsonAt(s: Stage, file: string): Promise<Contents> {
-  expect(await s.w.has(file), `${file} is there`).toBe(true);
+export async function jsonAt(stage: Stage, file: string): Promise<Contents> {
+  expect(await stage.w.has(file), `${file} is there`).toBe(true);
 
-  return JSON.parse(await s.w.get(file)) as Contents;
+  return JSON.parse(await stage.w.get(file)) as Contents;
 }
 
-export const mine = (title: string, extra: object = {}) =>
-  text({
-    ...contractsOf(X.id),
+export function mine(title: string, extra: object = {}) {
+  return toJsonText({
+    ...contractsOf(SCHEMA_X.id),
     edges: {
       e_1: [
-        { ...(contractsOf(X.id).edges.e_1![0] as object), title, responsibility: { from: 'A' } },
+        {
+          ...(contractsOf(SCHEMA_X.id).edges.e_1![0] as object),
+          title,
+          responsibility: { from: 'A' },
+        },
       ],
     },
     ...extra,
   });
+}
 
 /** Notes in `bare` every write of project.json that brings X there while the file it names is not on the disk. */
-export function watched(st: StorageAdapter, w: World, bare: string[]): StorageAdapter {
-  const has = (list: { id: string; file: string }[]) => list.find((e) => e.id === X.id);
+export function watched(st: StorageAdapter, world: World, bare: string[]): StorageAdapter {
+  const has = (list: { id: string; file: string }[]) =>
+    list.find((entry) => entry.id === SCHEMA_X.id);
 
   return new Proxy(st, {
     get(target, key) {
@@ -217,7 +243,7 @@ export function watched(st: StorageAdapter, w: World, bare: string[]): StorageAd
             (JSON.parse(content) as { schemas: { id: string; file: string }[] }).schemas,
           );
 
-          if (now !== undefined && !(await w.has(now.file))) {
+          if (now !== undefined && !(await world.has(now.file))) {
             bare.push(now.file);
           }
         };

@@ -136,14 +136,17 @@ const body = {
   title: 'Created',
   payload: [{ id: 'p1', name: 'orderId', type: 'string' }],
 };
-const message = (id: string, name: string, extra: Record<string, unknown>) => ({
-  id,
-  form: 'async',
-  name,
-  channel: 'orders',
-  direction: 'forward',
-  ...extra,
-});
+
+function message(id: string, name: string, extra: Record<string, unknown>) {
+  return {
+    id,
+    form: 'async',
+    name,
+    channel: 'orders',
+    direction: 'forward',
+    ...extra,
+  };
+}
 
 /** A -e2-> Q -e3-> C. peer === 'OrderCreated' -> a group of two (same name and body). */
 async function setup(autosave: boolean, peer: string) {
@@ -243,7 +246,7 @@ async function setup(autosave: boolean, peer: string) {
     expect(name.value).toBe(expected);
   };
 
-  const cWrites = () => writes.filter((p) => p === cPath).length;
+  const cWrites = () => writes.filter((path) => path === cPath).length;
 
   return { user, namesOnDisk, enter, typeX, typeMore, cWrites, storage, cPath };
 }
@@ -473,7 +476,7 @@ describe('SSD-568 return: a second close request after the first one kept the wi
 
     await rig.enter();
     await rig.typeX();
-    rig.storage.failOn('writeText', { match: (p) => p === rig.cPath, times: 1 });
+    rig.storage.failOn('writeText', { match: (path) => path === rig.cPath, times: 1 });
     const first = requestClose();
 
     await screen.findByTestId('close-guard-dialog');

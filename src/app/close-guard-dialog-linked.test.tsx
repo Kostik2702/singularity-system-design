@@ -52,7 +52,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
     expect(
       within(dialog)
         .getAllByRole('button')
-        .map((b) => b.textContent),
+        .map((element) => element.textContent),
     ).toEqual(['Cancel', 'Save']);
     expect(screen.queryByTestId('close-guard-discard')).toBeNull();
     expect(within(dialog).getByText('Close the window?')).toBeTruthy();
@@ -132,7 +132,7 @@ describe('CloseGuardDialog without the flag', () => {
     expect(
       within(screen.getByRole('dialog'))
         .getAllByRole('button')
-        .map((b) => b.textContent),
+        .map((element) => element.textContent),
     ).toEqual(['Cancel', "Don't save", 'Save']);
     expect(screen.queryByTestId('close-guard-linked')).toBeNull();
     guard.answer('cancel');

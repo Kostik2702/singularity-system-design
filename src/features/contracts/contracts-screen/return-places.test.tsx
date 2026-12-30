@@ -4,7 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
 import { initI18n } from '@/i18n';
-import { edge, frame, mount, newStore, node, rowButton } from '@/features/contracts/test-support';
+import {
+  createEdge,
+  frame,
+  mount,
+  newStore,
+  createNode,
+  rowButton,
+} from '@/features/contracts/test-support';
 import { ContractsScreen } from './contracts-screen';
 
 const VIEW_HEIGHT_PX = 600;
@@ -50,10 +57,10 @@ function message(id: string): Contract {
 
 function queueStore() {
   return newStore(
-    [node('s1', 'service'), node('q', 'queue'), node('s2', 'service')],
+    [createNode('s1', 'service'), createNode('q', 'queue'), createNode('s2', 'service')],
     [
-      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
     ],
     { e1: [message('m1')], e2: [message('m2')] },
   );

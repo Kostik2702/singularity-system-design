@@ -6,18 +6,18 @@ import { vi } from 'vitest';
 import type { EditorNotice } from '@/common/types/features/editor/screen-notices';
 import { EditorProvider } from '@/editor';
 import { useSessionCommands } from '@/features/editor/screen/use-session-commands';
-import { world, type WorldOptions } from './support';
+import { createWorld, type WorldOptions } from './support';
 
-export async function setup(o: WorldOptions) {
+export async function setup(options: WorldOptions) {
   let cReads = 0;
-  const w = await world({
-    ...o,
-    before: async (p) => {
-      await o.before?.(p);
-      const fail = p.a.failRead;
+  const world = await createWorld({
+    ...options,
+    before: async (paths) => {
+      await options.before?.(paths);
+      const fail = paths.a.failRead;
 
-      p.a.failRead = (path) => {
-        if (path === p.cAbs) {
+      paths.a.failRead = (path) => {
+        if (path === paths.cAbs) {
           cReads += 1;
         }
 
@@ -26,7 +26,7 @@ export async function setup(o: WorldOptions) {
     },
   });
   const report = vi.fn<(notice: EditorNotice | null) => void>();
-  const session = w.open();
+  const session = world.open();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <EditorProvider store={session.store}>{children}</EditorProvider>
   );
@@ -36,9 +36,9 @@ export async function setup(o: WorldOptions) {
         session,
         isBusy: false,
         report,
-        canvas: { screenToSheet: (p) => p },
+        canvas: { screenToSheet: (point) => point },
         sheetRef: { current: null },
-        measureCorner: () => (c) => ({ x: c.x, y: c.y }),
+        measureCorner: () => (corner) => ({ x: corner.x, y: corner.y }),
       }),
     { wrapper },
   );
@@ -48,5 +48,5 @@ export async function setup(o: WorldOptions) {
     });
   };
 
-  return { w, report, click, reads: () => cReads };
+  return { w: world, report, click, reads: () => cReads };
 }

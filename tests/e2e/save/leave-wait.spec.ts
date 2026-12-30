@@ -23,11 +23,26 @@ const DELAY = 800;
 const TYPING_DELAY = 250;
 const SAVING = { timeout: 30_000 };
 
-const back = (page: Page) => page.getByRole('button', { name: /Back to projects/ });
-const projectRow = (page: Page) => tid(page, 'project-row').filter({ hasText: PROJECT });
-const dialog = (page: Page) => tid(page, 'leave-dialog');
-const order = (page: Page) => tid(page, 'canvas-node').filter({ hasText: 'Order Service' });
-const edge = (page: Page) => page.locator('[data-testid=canvas-edge][data-edge-id="e_oq"]');
+function back(page: Page) {
+  return page.getByRole('button', { name: /Back to projects/ });
+}
+
+function projectRow(page: Page) {
+  return tid(page, 'project-row').filter({ hasText: PROJECT });
+}
+
+function dialog(page: Page) {
+  return tid(page, 'leave-dialog');
+}
+
+function order(page: Page) {
+  return tid(page, 'canvas-node').filter({ hasText: 'Order Service' });
+}
+
+function edge(page: Page) {
+  return page.locator('[data-testid=canvas-edge][data-edge-id="e_oq"]');
+}
+
 const REVERSED = 'Edge from Orders Queue to Order Service';
 
 async function drag(page: Page, node: Locator) {

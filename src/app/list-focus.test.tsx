@@ -10,7 +10,9 @@ import { App } from './App';
 afterEach(cleanup);
 
 /** Lets the zero timers of the closing window and of the screen run. */
-const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+function settle() {
+  return act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+}
 
 it('focuses the first row once "Settings", opened with the focus nowhere, is closed', async () => {
   const storage = new ScriptedStorage(new MemoryStorage());

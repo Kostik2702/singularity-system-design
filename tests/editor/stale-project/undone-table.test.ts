@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf } from '@/storage/projects';
-import { ACTIONS, LIES, X, XC, copied, lay, redo, three, told, undo } from './undone';
+import { ACTIONS, LIES, SCHEMA_X, XC, copied, lay, redo, three, told, undo } from './undone';
 import type { Stage } from './undone';
 
 afterEach(() => vi.useRealTimers());
@@ -33,76 +33,76 @@ const rows = LOSSES.flatMap((loss) =>
 
 async function play({ lie, edit, autosave, loss }: Row) {
   vi.useFakeTimers();
-  const s: Stage = await three({ autosave });
-  const notices = told(s);
+  const stage: Stage = await three({ autosave });
+  const notices = told(stage);
   const title = edit === 'kept' || edit === 'undone and redone' ? 't1' : 'loaded';
-  const content = LIES[lie]!((await s.w.get(XC)).replace('"loaded"', `"${title}"`));
+  const content = LIES[lie]!((await stage.w.get(XC)).replace('"loaded"', `"${title}"`));
 
-  await s.dropEntry();
-  await lay(s, loss === 'once' ? content : null);
-  s.retitle('t1');
-  await ACTIONS['renames X']!(s);
+  await stage.dropEntry();
+  await lay(stage, loss === 'once' ? content : null);
+  stage.retitle('t1');
+  await ACTIONS['renames X']!(stage);
 
   if (edit !== 'kept') {
-    undo(s);
+    undo(stage);
   }
 
   if (edit.includes('redone')) {
-    redo(s);
+    redo(stage);
   }
 
   if (edit === 'undone, redone, undone') {
-    undo(s);
+    undo(stage);
   }
 
-  const before = s.status();
+  const before = stage.status();
 
   if (loss !== 'once') {
-    await s.dropEntry();
-    await lay(s, content);
+    await stage.dropEntry();
+    await lay(stage, content);
   }
 
   if (loss === 'twice, no sheet') {
-    await s.w.remove(X.file);
-    await ACTIONS['renames Z']!(s);
+    await stage.w.remove(SCHEMA_X.file);
+    await ACTIONS['renames Z']!(stage);
   }
 
   if (loss === 'twice, a node moved') {
-    s.move(40);
+    stage.move(40);
   }
 
-  const from = s.st.log.length;
+  const from = stage.st.log.length;
 
-  if (isLostBarShown(s.session.getSnapshot(), autosave)) {
-    s.session.saveLost();
+  if (isLostBarShown(stage.session.getSnapshot(), autosave)) {
+    stage.session.saveLost();
   } else if (!autosave) {
-    void s.save();
+    void stage.save();
   }
 
   await vi.advanceTimersByTimeAsync(3000);
-  const there = (await s.w.has(XC)) ? await s.w.get(XC) : null;
-  const file = await s.w.fileOf(X.id);
-  const own = contractsFileOf(file ?? X.file);
+  const there = (await stage.w.has(XC)) ? await stage.w.get(XC) : null;
+  const file = await stage.w.fileOf(SCHEMA_X.id);
+  const own = contractsFileOf(file ?? SCHEMA_X.file);
   const result = {
     before,
     /** The file of X, if project.json names one, and its contracts; and what became of the text that was laid. */
     file: file ?? null,
-    disk: await s.titleOnDisk(own).catch(() => 'no contracts'),
+    disk: await stage.titleOnDisk(own).catch(() => 'no contracts'),
     lies: there === content,
-    copies: (await copied(s)).map((c) => (c === content ? 'what lay there' : 'another')),
-    status: s.status(),
-    error: s.error()?.code ?? null,
-    notices: notices.map((n) => n.replace(/^(contractsAside) .*\.bak\.json$/, '$1')),
-    writes: s.calls(from).filter((c) => c === `writeText ${own}`).length,
+    copies: (await copied(stage)).map((copy) => (copy === content ? 'what lay there' : 'another')),
+    status: stage.status(),
+    error: stage.error()?.code ?? null,
+    notices: notices.map((notice) => notice.replace(/^(contractsAside) .*\.bak\.json$/, '$1')),
+    writes: stage.calls(from).filter((call) => call === `writeText ${own}`).length,
   };
   // nothing goes round: once it is saved, no call more
-  const calm = s.st.log.length;
+  const calm = stage.st.log.length;
 
   await vi.advanceTimersByTimeAsync(3000);
 
   if (result.status === 'saved') {
-    await s.save();
-    expect(s.calls(calm)).toEqual([]);
+    await stage.save();
+    expect(stage.calls(calm)).toEqual([]);
   }
 
   return { result, title };
@@ -112,7 +112,7 @@ async function play({ lie, edit, autosave, loss }: Row) {
 function due({ lie, edit, loss }: Row, title: string) {
   const plain = {
     before: 'dirty',
-    file: X.file,
+    file: SCHEMA_X.file,
     disk: title,
     lies: lie === 'the same',
     copies: [] as string[],
@@ -166,7 +166,7 @@ function due({ lie, edit, loss }: Row, title: string) {
   if (lie === 'contracts of Z' || newer) {
     return {
       ...plain,
-      file: loss === 'twice' ? null : X.file,
+      file: loss === 'twice' ? null : SCHEMA_X.file,
       disk: newer ? 'theirs' : null,
       lies: true,
       status: 'error',

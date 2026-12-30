@@ -24,15 +24,17 @@ async function listen(page: Page): Promise<void> {
   });
 }
 
-const seen = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __seen: Seen[] }).__seen.splice(0));
+function seen(page: Page) {
+  return page.evaluate(() => (window as unknown as { __seen: Seen[] }).__seen.splice(0));
+}
 
-const compose = (cdp: CDPSession, text: string) =>
-  cdp.send('Input.imeSetComposition', {
+function compose(cdp: CDPSession, text: string) {
+  return cdp.send('Input.imeSetComposition', {
     text,
     selectionStart: text.length,
     selectionEnd: text.length,
   });
+}
 
 async function press(cdp: CDPSession, keyCode: number): Promise<void> {
   const key = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: keyCode };
@@ -41,9 +43,17 @@ async function press(cdp: CDPSession, keyCode: number): Promise<void> {
   await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
 }
 
-const projectField = (page: Page) => page.getByRole('dialog').getByLabel('Project name');
-const schemaField = (page: Page) => page.getByRole('textbox', { name: 'Diagram name' });
-const schemas = (page: Page) => tid(page, 'schema-item');
+function projectField(page: Page) {
+  return page.getByRole('dialog').getByLabel('Project name');
+}
+
+function schemaField(page: Page) {
+  return page.getByRole('textbox', { name: 'Diagram name' });
+}
+
+function schemas(page: Page) {
+  return tid(page, 'schema-item');
+}
 
 test('S-7 окно «Создать проект»: Enter ввода проект не создаёт, обычный Enter создаёт один', async ({
   page,

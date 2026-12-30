@@ -14,8 +14,8 @@ import {
   shiftAlpha,
   start,
   STEP,
-  X,
-  Y,
+  DIAGRAM_ONE,
+  DIAGRAM_TWO,
   type Point,
 } from './gesture-support';
 import {
@@ -34,7 +34,7 @@ import {
 import { expectState, nodeByName, schemaItem, tid } from './support';
 
 test.use({ locale: 'en-US' });
-const W = 'Flow 3';
+const FLOW_THREE = 'Flow 3';
 const ZULU = 'Zulu';
 const NEW = 'Renamed';
 const SHIFT = 96;
@@ -43,14 +43,14 @@ let errors: string[] = [];
 
 test.beforeEach(async ({ page }) => {
   errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('pageerror', (error) => errors.push(String(error)));
   await heldDisk(page);
 });
 test.afterEach(() => expect(errors).toEqual([]));
 
 type Thing = 'node' | 'link';
 
-async function world(page: Page, autosave = true): Promise<void> {
+async function createWorld(page: Page, autosave = true): Promise<void> {
   await start(page, { autosave, edge: false, total: 3 });
   await slow(page, 10);
 }
@@ -78,11 +78,11 @@ async function grab(page: Page, what: Thing) {
   };
 }
 
-const byKey = async (page: Page, button: ReturnType<typeof tid>) => {
+async function byKey(page: Page, button: ReturnType<typeof tid>) {
   await button.focus();
   await expect(button).toBeFocused();
   await page.keyboard.press('Enter');
-};
+}
 
 async function rename(page: Page, of: string, to: string): Promise<void> {
   await byKey(page, schemaItem(page, of).getByRole('button', { name: 'Rename' }));
@@ -103,12 +103,23 @@ async function create(page: Page): Promise<void> {
   await page.keyboard.press('Enter');
 }
 
-const closed = (page: Page) => page.locator('main [inert]');
-const open = (page: Page, name: string) => expect.poll(() => openName(page)).toBe(name);
-const linksOfX = async (page: Page, name = X) =>
-  (await disk(page)).sheets[name]!.edges.map((e) => [e.from.node, e.to.node]);
+function closed(page: Page) {
+  return page.locator('main [inert]');
+}
+
+function open(page: Page, name: string) {
+  return expect.poll(() => openName(page)).toBe(name);
+}
+
+async function linksOfX(page: Page, name = DIAGRAM_ONE) {
+  return (await disk(page)).sheets[name]!.edges.map((edge) => [edge.from.node, edge.to.node]);
+}
+
 const LINK = [['n_a', 'n_b']];
-const lines = (page: Page) => page.locator('.react-flow__edge');
+
+function lines(page: Page) {
+  return page.locator('.react-flow__edge');
+}
 
 async function quiet(page: Page): Promise<void> {
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -121,7 +132,7 @@ async function movedInFile(page: Page, was: Point): Promise<void> {
 
   await expect
     .poll(async () => {
-      const now = (await placeOf(page, X, 'n_a'))!;
+      const now = (await placeOf(page, DIAGRAM_ONE, 'n_a'))!;
 
       return Math.max(
         Math.abs(now.x - was.x - SHIFT / zoom),
@@ -131,18 +142,30 @@ async function movedInFile(page: Page, was: Point): Promise<void> {
     .toBeLessThanOrEqual(STEP + 0.5);
 }
 
-const writesX = async (page: Page) => writesOf(page, (await fileOf(page, X)).split('/').pop()!);
+async function writesX(page: Page) {
+  return writesOf(page, (await fileOf(page, DIAGRAM_ONE)).split('/').pop()!);
+}
 
 test.describe('S-1: связь, отпущенная до конца записи, создана', () => {
   const cases = [
-    ['имя Y', (p: Page) => rename(p, Y, NEW), X, [X, NEW, W]],
-    ['имя X', (p: Page) => rename(p, X, NEW), NEW, [NEW, Y, W]],
-    ['удаление Flow 3', (p: Page) => remove(p, W), X, [X, Y]],
+    [
+      'имя Y',
+      (page: Page) => rename(page, DIAGRAM_TWO, NEW),
+      DIAGRAM_ONE,
+      [DIAGRAM_ONE, NEW, FLOW_THREE],
+    ],
+    ['имя X', (page: Page) => rename(page, DIAGRAM_ONE, NEW), NEW, [NEW, DIAGRAM_TWO, FLOW_THREE]],
+    [
+      'удаление Flow 3',
+      (page: Page) => remove(page, FLOW_THREE),
+      DIAGRAM_ONE,
+      [DIAGRAM_ONE, DIAGRAM_TWO],
+    ],
   ] as const;
 
   for (const [what, act, name, list] of cases) {
     test(what, async ({ page }) => {
-      await world(page);
+      await createWorld(page);
       const on = await grab(page, 'link');
 
       await hold(page, '^writeText .*project\\.json');
@@ -163,8 +186,8 @@ test.describe('S-1: связь, отпущенная до конца запис�
 
   for (const [what, act, , list] of cases) {
     test(`узел, ${what}: регрессия`, async ({ page }) => {
-      await world(page);
-      const was = (await placeOf(page, X, 'n_a'))!;
+      await createWorld(page);
+      const was = (await placeOf(page, DIAGRAM_ONE, 'n_a'))!;
       const on = await grab(page, 'node');
 
       await hold(page, '^writeText .*project\\.json');
@@ -174,7 +197,7 @@ test.describe('S-1: связь, отпущенная до конца запис�
       await page.mouse.up();
       await release(page);
       await expect.poll(() => onDisk(page)).toEqual([...list]);
-      const name = what === 'имя X' ? NEW : X;
+      const name = what === 'имя X' ? NEW : DIAGRAM_ONE;
       const { zoom } = await viewOf(page);
 
       await expect
@@ -193,8 +216,8 @@ test.describe('S-2: создание не уносит начатое вмест
     test(`${what}, отпускают ${late ? 'через 1 с после записи' : 'пока Zulu пишется'}`, async ({
       page,
     }) => {
-      await world(page);
-      const was = (await placeOf(page, X, 'n_a'))!;
+      await createWorld(page);
+      const was = (await placeOf(page, DIAGRAM_ONE, 'n_a'))!;
       const on = await grab(page, what);
 
       await hold(page, '^writeText .*project\\.json');
@@ -214,7 +237,7 @@ test.describe('S-2: создание не уносит начатое вмест
         await on();
       }
 
-      await open(page, X);
+      await open(page, DIAGRAM_ONE);
       await expect(closed(page)).toHaveCount(0);
       await page.mouse.up();
 
@@ -222,9 +245,11 @@ test.describe('S-2: создание не уносит начатое вмест
         await release(page);
       }
 
-      await expect.poll(() => onDisk(page)).toEqual([X, Y, W, ZULU]);
-      await expect.poll(() => shownNames(page)).toEqual([X, Y, W, ZULU]);
-      await open(page, X);
+      await expect.poll(() => onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, FLOW_THREE, ZULU]);
+      await expect
+        .poll(() => shownNames(page))
+        .toEqual([DIAGRAM_ONE, DIAGRAM_TWO, FLOW_THREE, ZULU]);
+      await open(page, DIAGRAM_ONE);
 
       if (what === 'link') {
         await expect(lines(page)).toHaveCount(1);
@@ -235,14 +260,14 @@ test.describe('S-2: создание не уносит начатое вмест
 
       expect((await disk(page)).sheets[ZULU]!.nodes).toEqual([]);
       await pause(page, 500);
-      await open(page, X);
+      await open(page, DIAGRAM_ONE);
       await quiet(page);
     });
   }
 });
 
 test('S-3: связь бросили на пустом месте - открыта Zulu после отпускания', async ({ page }) => {
-  await world(page);
+  await createWorld(page);
   await grab(page, 'link');
   await create(page);
   await expect.poll(() => onDisk(page)).toContain(ZULU);
@@ -250,7 +275,7 @@ test('S-3: связь бросили на пустом месте - открыт
 
   await page.mouse.move(to.x, to.y, { steps: 8 });
   await pause(page, 1200);
-  await open(page, X);
+  await open(page, DIAGRAM_ONE);
   await page.mouse.up();
   await open(page, ZULU);
   expect(await writesX(page)).toBe(0);
@@ -258,51 +283,51 @@ test('S-3: связь бросили на пустом месте - открыт
 });
 
 test('S-5: удаляют открытую X - лист закрыт сразу, файл не появился заново', async ({ page }) => {
-  await world(page);
-  const file = (await fileOf(page, X)).split('/').pop()!;
+  await createWorld(page);
+  const file = (await fileOf(page, DIAGRAM_ONE)).split('/').pop()!;
   const on = await grab(page, 'node');
 
   await hold(page, '^writeText .*project\\.json');
-  await remove(page, X);
+  await remove(page, DIAGRAM_ONE);
   await waitParked(page);
   await expect(closed(page)).toHaveCount(1);
   await on();
   await page.mouse.up();
   await release(page);
-  await open(page, Y);
+  await open(page, DIAGRAM_TWO);
   await pause(page, 2000);
-  expect(await onDisk(page)).toEqual([Y, W]);
+  expect(await onDisk(page)).toEqual([DIAGRAM_TWO, FLOW_THREE]);
   const schemas = await page.evaluate(() =>
     (
       JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
         nodes: { path: string; data?: string }[];
       }
     ).nodes
-      .filter((n) => n.data !== undefined && /\/schemas\/[^/]+\.json$/.test(n.path))
-      .map((n) => n.path),
+      .filter((node) => node.data !== undefined && /\/schemas\/[^/]+\.json$/.test(node.path))
+      .map((node) => node.path),
   );
 
   expect(schemas).toHaveLength(2);
-  expect(schemas.filter((p) => p.endsWith(`/${file}`))).toEqual([]);
+  expect(schemas.filter((path) => path.endsWith(`/${file}`))).toEqual([]);
   await quiet(page);
 });
 
 test.describe('S-6: лист, пока пишется имя Y', () => {
   test('кнопку не нажимали: закрыт', async ({ page }) => {
-    await world(page);
+    await createWorld(page);
     await hold(page, '^writeText .*project\\.json');
-    await rename(page, Y, NEW);
+    await rename(page, DIAGRAM_TWO, NEW);
     await waitParked(page);
     await expect(closed(page)).toHaveCount(1);
     await release(page);
     await expect(closed(page)).toHaveCount(0);
   });
   test('держали связь и отпустили на Beta: после отпускания живой', async ({ page }) => {
-    await world(page);
+    await createWorld(page);
     const on = await grab(page, 'link');
 
     await hold(page, '^writeText .*project\\.json');
-    await rename(page, Y, NEW);
+    await rename(page, DIAGRAM_TWO, NEW);
     await waitParked(page);
     await on();
     await page.mouse.up();
@@ -311,13 +336,13 @@ test.describe('S-6: лист, пока пишется имя Y', () => {
     await release(page);
   });
   test('держали пустое место и отпустили: после отпускания закрыт', async ({ page }) => {
-    await world(page);
+    await createWorld(page);
     const at = await emptySpot(page);
 
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
     await hold(page, '^writeText .*project\\.json');
-    await rename(page, Y, NEW);
+    await rename(page, DIAGRAM_TWO, NEW);
     await waitParked(page);
     await expect(closed(page)).toHaveCount(0);
     await page.mouse.up();
@@ -326,13 +351,13 @@ test.describe('S-6: лист, пока пишется имя Y', () => {
     await expect(closed(page)).toHaveCount(0);
   });
   test('держат кнопку на списке схем: закрыт', async ({ page }) => {
-    await world(page);
-    const row = (await schemaItem(page, W).boundingBox())!;
+    await createWorld(page);
+    const row = (await schemaItem(page, FLOW_THREE).boundingBox())!;
 
     await page.mouse.move(row.x + 12, row.y + row.height + 60);
     await page.mouse.down();
     await hold(page, '^writeText .*project\\.json');
-    await rename(page, Y, NEW);
+    await rename(page, DIAGRAM_TWO, NEW);
     await waitParked(page);
     await expect(closed(page)).toHaveCount(1);
     await page.mouse.up();
@@ -342,11 +367,11 @@ test.describe('S-6: лист, пока пишется имя Y', () => {
 
 test.describe('S-7: операция отказала, жест цел', () => {
   for (const [what, act] of [
-    ['имя Y', (p: Page) => rename(p, Y, NEW)],
+    ['имя Y', (page: Page) => rename(page, DIAGRAM_TWO, NEW)],
     ['создание Zulu', create],
   ] as const) {
     test(what, async ({ page }) => {
-      await world(page);
+      await createWorld(page);
       const on = await grab(page, 'link');
 
       await hold(page, '^writeText .*project\\.json');
@@ -357,10 +382,10 @@ test.describe('S-7: операция отказала, жест цел', () => {
       await page.mouse.up();
       await release(page);
       await expect(alerts(page)).toHaveCount(1);
-      await open(page, X);
+      await open(page, DIAGRAM_ONE);
       await expect(lines(page)).toHaveCount(1);
       await expect.poll(() => linksOfX(page)).toEqual(LINK);
-      expect(await onDisk(page)).toEqual([X, Y, W]);
+      expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, FLOW_THREE]);
     });
   }
 });
@@ -368,8 +393,8 @@ test.describe('S-7: операция отказала, жест цел', () => {
 test('S-8: автосохранение выключено, «Не сохранять» с узлом в руке оставляет X с прежней правкой', async ({
   page,
 }) => {
-  await world(page, false);
-  const text = (await disk(page)).texts[X];
+  await createWorld(page, false);
+  const text = (await disk(page)).texts[DIAGRAM_ONE];
 
   await shiftAlpha(page);
   await expectState(page, 'dirty');
@@ -383,16 +408,16 @@ test('S-8: автосохранение выключено, «Не сохран�
   await expect.poll(() => onDisk(page)).toContain(ZULU);
   await on();
   await pause(page, 1200);
-  await open(page, X);
+  await open(page, DIAGRAM_ONE);
   await page.mouse.up();
   await expect(tid(page, 'leave-dialog')).toHaveCount(0);
-  await open(page, X);
+  await open(page, DIAGRAM_ONE);
   await expectState(page, 'dirty');
   const now = await centre(page, nodeByName(page, 'Alpha') as never);
 
   expect(now.x - before.x).toBeGreaterThan(SHIFT - 24);
-  await expect.poll(() => shownNames(page)).toEqual([X, Y, W, ZULU]);
-  expect((await disk(page)).texts[X]).toBe(text);
+  await expect.poll(() => shownNames(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, FLOW_THREE, ZULU]);
+  expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(text);
 });
 
 // Сверх сценариев: другая кнопка, отпускание за краем окна, клавиша удаления по живому листу, изгиба нет.
@@ -401,7 +426,7 @@ test.describe('рядом со сценариями', () => {
     test(`на пустом месте держат кнопку ${button}: Zulu открыта после отпускания`, async ({
       page,
     }) => {
-      await world(page);
+      await createWorld(page);
       const at = await emptySpot(page);
 
       await page.mouse.move(at.x, at.y);
@@ -409,7 +434,7 @@ test.describe('рядом со сценариями', () => {
       await create(page);
       await expect.poll(() => onDisk(page)).toContain(ZULU);
       await pause(page, 1200);
-      await open(page, X);
+      await open(page, DIAGRAM_ONE);
       await page.mouse.up({ button });
       await page.mouse.move(at.x + 3, at.y + 3);
       await open(page, ZULU);
@@ -418,13 +443,13 @@ test.describe('рядом со сценариями', () => {
   }
 
   test('связь отпустили за краем окна: ожидание кончилось', async ({ page }) => {
-    await world(page);
+    await createWorld(page);
     await grab(page, 'link');
     await create(page);
     await expect.poll(() => onDisk(page)).toContain(ZULU);
     await page.mouse.move(-40, 300, { steps: 6 });
     await pause(page, 1200);
-    await open(page, X);
+    await open(page, DIAGRAM_ONE);
     await page.mouse.up();
     await open(page, ZULU);
     expect(await linksOfX(page)).toEqual([]);
@@ -434,7 +459,7 @@ test.describe('рядом со сценариями', () => {
   test('связь в руке, создание отказало на списке, потом отпускают: лист свободен', async ({
     page,
   }) => {
-    await world(page);
+    await createWorld(page);
     const on = await grab(page, 'link');
 
     await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('project.json'));
@@ -448,7 +473,7 @@ test.describe('рядом со сценариями', () => {
   });
 
   test('после записи журнал обращений с жестом: Zulu записана до отпускания', async ({ page }) => {
-    await world(page);
+    await createWorld(page);
     await grab(page, 'link');
     await create(page);
     await expect.poll(() => onDisk(page)).toContain(ZULU);
@@ -458,6 +483,6 @@ test.describe('рядом со сценариями', () => {
     await open(page, ZULU);
     const after = (await calls(page)).slice(before.length);
 
-    expect(after.filter((c) => c.startsWith('writeText'))).toEqual([]);
+    expect(after.filter((call) => call.startsWith('writeText'))).toEqual([]);
   });
 });

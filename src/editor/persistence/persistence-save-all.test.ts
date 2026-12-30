@@ -4,7 +4,9 @@ import { blankSchema } from '@/model/fixtures';
 import { createEditorStore } from '@/editor/core/store';
 import { createPersistence } from './persistence';
 
-const noContracts = () => Promise.resolve();
+function noContracts() {
+  return Promise.resolve();
+}
 
 /** `saveAll`: what a caller does before it drops the schema — flush, then save what is still unsaved. */
 
@@ -15,7 +17,7 @@ function setup(autosave: boolean, save?: (schema: SchemaFile) => Promise<unknown
     written.push(schema.name);
     await save?.(schema);
   });
-  const p = createPersistence({
+  const persistence = createPersistence({
     store,
     saveSchema: write,
     saveContracts: noContracts,
@@ -23,7 +25,7 @@ function setup(autosave: boolean, save?: (schema: SchemaFile) => Promise<unknown
   });
   const edit = (name: string) => store.getState().dispatch({ type: 'renameSchema', name });
 
-  return { store, p, write, written, edit };
+  return { store, p: persistence, write, written, edit };
 }
 
 describe('saveAll', () => {

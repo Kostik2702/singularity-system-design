@@ -42,13 +42,22 @@ const AUTH_WORLD: World = {
   },
 };
 
-const reverseBtn = (page: Page): Locator => tid(page, 'inspector-reverse');
-const edgeEl = (page: Page, id: string): Locator =>
-  page.locator(`[data-testid=canvas-edge][data-edge-id="${id}"]`);
-const status = (page: Page, text: string): Locator =>
-  page.getByRole('status').filter({ hasText: text });
+function reverseBtn(page: Page): Locator {
+  return tid(page, 'inspector-reverse');
+}
+
+function edgeEl(page: Page, id: string): Locator {
+  return page.locator(`[data-testid=canvas-edge][data-edge-id="${id}"]`);
+}
+
+function status(page: Page, text: string): Locator {
+  return page.getByRole('status').filter({ hasText: text });
+}
+
 // видимая кнопка: лист со своей верхней панелью может оставаться в DOM скрытым
-const undoBtn = (page: Page): Locator => page.locator('[data-testid=btn-undo]:visible');
+function undoBtn(page: Page): Locator {
+  return page.locator('[data-testid=btn-undo]:visible');
+}
 
 /** Связь Web App → Auth Service с двумя контрактами (AUTH_WORLD): выделена, панель связи открыта. */
 async function openAuthEdge(page: Page): Promise<string> {
@@ -325,17 +334,27 @@ test.describe('SSD-734: разворот связи', () => {
           .disableRules(['label-content-name-mismatch'])
           .analyze();
 
-        expect(result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+        expect(
+          result.violations.map((violation) => [
+            violation.id,
+            violation.nodes.map((node) => node.target),
+          ]),
+        ).toEqual([]);
         const nameRule = await new AxeBuilder({ page })
           .include('[data-testid=inspector]')
           .exclude(contractsEntry)
           .withRules(['label-content-name-mismatch'])
           .analyze();
 
-        expect(nameRule.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+        expect(
+          nameRule.violations.map((violation) => [
+            violation.id,
+            violation.nodes.map((node) => node.target),
+          ]),
+        ).toEqual([]);
         // контроль: правила (проход 1) видели саму кнопку разворота и кнопку contracts-entry
-        const seen = [...result.passes, ...result.incomplete].flatMap((r) =>
-          r.nodes.map((n) => n.html),
+        const seen = [...result.passes, ...result.incomplete].flatMap((outcome) =>
+          outcome.nodes.map((node) => node.html),
         );
 
         expect(seen.some((html) => html.includes('inspector-reverse"'))).toBe(true);
@@ -364,7 +383,7 @@ test.describe('SSD-734: разворот связи', () => {
           edges: { id: string; from: { node: string } }[];
         };
 
-        return doc.edges.find((e) => e.id === 'e_web_auth')?.from.node;
+        return doc.edges.find((edge) => edge.id === 'e_web_auth')?.from.node;
       })
       .toBe('n_auth');
     // файл контрактов повернулся вместе со связью: ответственность «от» и «к» поменялась местами
@@ -374,7 +393,7 @@ test.describe('SSD-734: разворот связи', () => {
           edges: Record<string, { id: string; responsibility?: { from?: string; to?: string } }[]>;
         };
 
-        return doc.edges['e_web_auth']?.map((c) => c.responsibility);
+        return doc.edges['e_web_auth']?.map((edge) => edge.responsibility);
       })
       .toEqual([
         { from: 'auth checks', to: 'web sends' },

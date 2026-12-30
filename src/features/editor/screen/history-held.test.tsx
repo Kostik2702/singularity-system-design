@@ -77,13 +77,15 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const NOW = () => new Date(2020, 0, 2, 12);
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
 
 async function open() {
   const storage = new MemoryStorage();
-  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }));
+  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
   const first = unwrap(
-    await createSchema({ adapter: storage, project: created }, 'Alpha', { now: NOW }),
+    await createSchema({ adapter: storage, project: created }, 'Alpha', { now }),
   );
   const schema = blankSchema({
     id: first.schema.id,
@@ -99,7 +101,7 @@ async function open() {
     },
   });
   const project = unwrap(
-    await saveSchema({ adapter: storage, project: first.project }, schema, { now: NOW }),
+    await saveSchema({ adapter: storage, project: first.project }, schema, { now }),
   );
   const file = {
     formatVersion: 1,
@@ -121,8 +123,13 @@ async function open() {
   await screen.findByTestId('title-block');
 }
 
-const undo = () => screen.getByTestId('btn-undo') as HTMLButtonElement;
-const held = () => undo().getAttribute('aria-disabled') === 'true' && !undo().disabled;
+function undo() {
+  return screen.getByTestId('btn-undo') as HTMLButtonElement;
+}
+
+function held() {
+  return undo().getAttribute('aria-disabled') === 'true' && !undo().disabled;
+}
 
 describe('the undo button while a reversal waits (SSD-770)', () => {
   it('schema view: dimmed for the time of the wait only', async () => {

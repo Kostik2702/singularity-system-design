@@ -7,7 +7,7 @@ import { createPersistence } from './persistence';
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-function stage(gone: boolean) {
+function createStage(gone: boolean) {
   const store = createEditorStore(emptySchema({ id: 's', name: 'A', kind: 'architecture' }));
   const saveSchema = vi.fn<(...args: unknown[]) => Promise<unknown>>(() => Promise.resolve());
   const persistence = createPersistence({
@@ -23,37 +23,37 @@ function stage(gone: boolean) {
 
 describe('the save of a schema that is gone (SSD-835, FR-20)', () => {
   it('writes it though nothing is edited, and tells the write so', async () => {
-    const s = stage(true);
+    const stage = createStage(true);
 
-    await s.persistence.save();
-    expect(s.saveSchema.mock.calls).toEqual([[s.store.getState().schema, true]]);
-    expect(s.persistence.status).toBe('saved');
+    await stage.persistence.save();
+    expect(stage.saveSchema.mock.calls).toEqual([[stage.store.getState().schema, true]]);
+    expect(stage.persistence.status).toBe('saved');
   });
 
   it('writes nothing when the schema is not gone', async () => {
-    const s = stage(false);
+    const stage = createStage(false);
 
-    await s.persistence.save();
-    expect(s.saveSchema).not.toHaveBeenCalled();
+    await stage.persistence.save();
+    expect(stage.saveSchema).not.toHaveBeenCalled();
   });
 
   it('saves an edited one as usual', async () => {
-    const s = stage(true);
+    const stage = createStage(true);
 
-    s.store.getState().dispatch({ type: 'renameSchema', name: 'B' });
-    await s.persistence.save();
-    expect(s.saveSchema.mock.calls).toEqual([[s.store.getState().schema]]);
+    stage.store.getState().dispatch({ type: 'renameSchema', name: 'B' });
+    await stage.persistence.save();
+    expect(stage.saveSchema.mock.calls).toEqual([[stage.store.getState().schema]]);
   });
 
   it('keeps a refused one unsaved, and the next save asks the same', async () => {
-    const s = stage(true);
+    const stage = createStage(true);
 
-    s.saveSchema.mockRejectedValueOnce(new Error('disk'));
-    await s.persistence.save();
-    expect(s.persistence.status).toBe('error');
-    await s.persistence.save();
-    expect(s.saveSchema.mock.calls.at(-1)).toEqual([s.store.getState().schema, true]);
-    expect(s.persistence.status).toBe('saved');
+    stage.saveSchema.mockRejectedValueOnce(new Error('disk'));
+    await stage.persistence.save();
+    expect(stage.persistence.status).toBe('error');
+    await stage.persistence.save();
+    expect(stage.saveSchema.mock.calls.at(-1)).toEqual([stage.store.getState().schema, true]);
+    expect(stage.persistence.status).toBe('saved');
   });
 
   it('once it passed, the next write of the contracts is not the one of that press', async () => {
@@ -78,9 +78,9 @@ describe('the save of a schema that is gone (SSD-835, FR-20)', () => {
   });
 
   it('a second press while it is written adds nothing', async () => {
-    const s = stage(true);
+    const stage = createStage(true);
 
-    await Promise.all([s.persistence.save(), s.persistence.save()]);
-    expect(s.saveSchema).toHaveBeenCalledTimes(1);
+    await Promise.all([stage.persistence.save(), stage.persistence.save()]);
+    expect(stage.saveSchema).toHaveBeenCalledTimes(1);
   });
 });

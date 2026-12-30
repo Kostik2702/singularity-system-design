@@ -13,8 +13,8 @@ const SETTINGS = JSON.stringify({
 });
 
 type Handle = {
-  failNextWrite(s?: string): void;
-  putFile(p: string, t: string): Promise<void>;
+  failNextWrite(suffix?: string): void;
+  putFile(path: string, text: string): Promise<void>;
   startLog(): void;
   takeLog(): { op: string; path: string }[];
 };
@@ -43,17 +43,23 @@ async function open(page: Page) {
   );
 }
 
-const h = <T>(page: Page, fn: (t: Handle) => T | Promise<T>) =>
-  page.evaluate(`(${fn.toString()})(window.__SSD_TEST__)`) as Promise<T>;
-const stored = (page: Page) =>
-  page.evaluate((key) => {
+function onHandle<Value>(page: Page, fn: (handle: Handle) => Value | Promise<Value>) {
+  return page.evaluate(`(${fn.toString()})(window.__SSD_TEST__)`) as Promise<Value>;
+}
+
+function stored(page: Page) {
+  return page.evaluate((key) => {
     const raw = sessionStorage.getItem(key);
 
     return raw === null
       ? []
-      : (JSON.parse(raw) as { nodes: { path: string }[] }).nodes.map((n) => n.path).sort();
+      : (JSON.parse(raw) as { nodes: { path: string }[] }).nodes.map((node) => node.path).sort();
   }, KEY);
-const underProjects = (p: string[]) => p.filter((x) => x.startsWith('/projects/'));
+}
+
+function underProjects(paths: string[]) {
+  return paths.filter((x) => x.startsWith('/projects/'));
+}
 
 async function createProject(page: Page, name: string) {
   await tid(page, 'create-project').click();
@@ -66,8 +72,8 @@ async function createProject(page: Page, name: string) {
 
 test('H1: у ручки шесть методов', async ({ page }) => {
   await open(page);
-  const kinds = await h(page, (t) =>
-    Object.fromEntries(Object.entries(t).map(([k, v]) => [k, typeof v])),
+  const kinds = await onHandle(page, (handle) =>
+    Object.fromEntries(Object.entries(handle).map(([key, value]) => [key, typeof value])),
   );
 
   expect(kinds).toEqual({
@@ -84,45 +90,49 @@ test('H2: журнал пуст, пока не включён; после startL
   page,
 }) => {
   await open(page);
-  expect(await h(page, (t) => t.takeLog())).toEqual([]);
+  expect(await onHandle(page, (handle) => handle.takeLog())).toEqual([]);
   const dialog = await createProject(page, 'Log One');
 
   await page.keyboard.press('Enter'); // log was never started: nothing recorded
   await expect(tid(page, 'editor-no-sheet')).toBeVisible();
-  expect(await h(page, (t) => t.takeLog())).toEqual([]);
+  expect(await onHandle(page, (handle) => handle.takeLog())).toEqual([]);
   await expect(dialog).toBeHidden();
 
-  await h(page, (t) => t.startLog());
+  await onHandle(page, (handle) => handle.startLog());
   await tid(page, 'btn-back').click();
   await expect(tid(page, 'create-project')).toBeVisible();
-  const first = await h(page, (t) => t.takeLog());
+  const first = await onHandle(page, (handle) => handle.takeLog());
 
   expect(first.length).toBeGreaterThan(0); // control: the log records what the app does after startLog
-  expect(first.every((e) => typeof e.op === 'string' && e.path.startsWith('/'))).toBe(true);
-  expect(await h(page, (t) => t.takeLog())).toEqual([]); // emptied
+  expect(first.every((entry) => typeof entry.op === 'string' && entry.path.startsWith('/'))).toBe(
+    true,
+  );
+  expect(await onHandle(page, (handle) => handle.takeLog())).toEqual([]); // emptied
   await createProject(page, 'Log Two');
   await page.keyboard.press('Enter');
   await expect(tid(page, 'editor-no-sheet')).toBeVisible();
-  const second = await h(page, (t) => t.takeLog());
+  const second = await onHandle(page, (handle) => handle.takeLog());
 
-  expect(second.some((e) => e.op === 'writeText' && e.path.endsWith('/project.json'))).toBe(true); // still on
+  expect(
+    second.some((entry) => entry.op === 'writeText' && entry.path.endsWith('/project.json')),
+  ).toBe(true); // still on
 });
 
 test('H3: putFile не попадает в журнал и снимок, не гасит заданный сбой, а приложение файл видит', async ({
   page,
 }) => {
   await open(page);
-  await h(page, (t) => t.startLog());
-  await h(page, (t) =>
-    t.putFile(
+  await onHandle(page, (handle) => handle.startLog());
+  await onHandle(page, (handle) =>
+    handle.putFile(
       '/projects/chat-app/project.json',
       '{"formatVersion":1,"name":"Chat App","schemas":[]}',
     ),
   );
-  expect(await h(page, (t) => t.takeLog())).toEqual([]);
+  expect(await onHandle(page, (handle) => handle.takeLog())).toEqual([]);
   expect(underProjects(await stored(page))).toEqual([]); // not in the snapshot
   // the app sees it: a new project with the same name gets a different folder
-  await h(page, (t) => t.failNextWrite('/other-suffix'));
+  await onHandle(page, (handle) => handle.failNextWrite('/other-suffix'));
   await createProject(page, 'Chat App');
   await page.keyboard.press('Enter');
   await expect(tid(page, 'editor-no-sheet')).toBeVisible();
@@ -137,7 +147,7 @@ test('H4: failNextWrite(суффикс) роняет только запись �
 }) => {
   await open(page);
   // a non-matching suffix: the write goes through (control that the failure is not global)
-  await h(page, (t) => t.failNextWrite('/nothing-ends-with-this.json'));
+  await onHandle(page, (handle) => handle.failNextWrite('/nothing-ends-with-this.json'));
   await createProject(page, 'Alpha');
   await page.keyboard.press('Enter');
   await expect(tid(page, 'editor-no-sheet')).toBeVisible();
@@ -146,14 +156,14 @@ test('H4: failNextWrite(суффикс) роняет только запись �
   // a matching suffix: the write fails, no orphan folder, one shot
   await tid(page, 'btn-back').click();
   await expect(tid(page, 'create-project')).toBeVisible();
-  await h(page, (t) => t.failNextWrite('/project.json'));
+  await onHandle(page, (handle) => handle.failNextWrite('/project.json'));
   const dialog = await createProject(page, 'Beta');
 
   await page.keyboard.press('Enter');
   await expect(dialog.getByRole('alert')).toBeVisible();
-  expect(underProjects(await stored(page)).filter((p) => p.startsWith('/projects/beta'))).toEqual(
-    [],
-  );
+  expect(
+    underProjects(await stored(page)).filter((path) => path.startsWith('/projects/beta')),
+  ).toEqual([]);
   await page.keyboard.press('Enter'); // repeat with no pending failure
   await expect(tid(page, 'editor-no-sheet')).toBeVisible();
   expect(underProjects(await stored(page))).toContain('/projects/beta/project.json');

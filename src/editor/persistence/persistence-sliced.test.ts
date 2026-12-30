@@ -17,15 +17,17 @@ afterEach(() => {
   delete (globalThis as { scheduler?: unknown }).scheduler;
 });
 
-const docOf = (schemaId: string, name: string, edgeCount = 5): ContractsFile => ({
-  ...emptyContractsFile(schemaId),
-  edges: Object.fromEntries(
-    Array.from({ length: edgeCount }, (_, i) => [
-      `e_${i + 1}`,
-      [{ id: `c_${i + 1}`, form: 'http', method: 'GET', path: `/${name}/${i + 1}` }],
-    ]),
-  ),
-});
+function docOf(schemaId: string, name: string, edgeCount = 5): ContractsFile {
+  return {
+    ...emptyContractsFile(schemaId),
+    edges: Object.fromEntries(
+      Array.from({ length: edgeCount }, (_, i) => [
+        `e_${i + 1}`,
+        [{ id: `c_${i + 1}`, form: 'http', method: 'GET', path: `/${name}/${i + 1}` }],
+      ]),
+    ),
+  };
+}
 
 async function setup() {
   const storage = new MemoryStorage();
@@ -52,7 +54,7 @@ async function setup() {
 
   const marked: DocPart[] = [];
   const markedAtWriteStart: number[] = [];
-  const listeners = new Set<(s: PersistableState, p: PersistableState) => void>();
+  const listeners = new Set<(state: PersistableState, previous: PersistableState) => void>();
   let state: PersistableState = {
     schema: blankSchema({ name: 'v0' }),
     contracts: { kind: 'ready', doc: docOf(schema.id, 'v0') },
@@ -76,14 +78,14 @@ async function setup() {
 
     state = { ...state, ...patch };
 
-    for (const l of [...listeners]) {
-      l(state, prev);
+    for (const listener of [...listeners]) {
+      listener(state, prev);
     }
   };
 
   const store: PersistableStore = {
     getState: () => state,
-    subscribe: (l) => (listeners.add(l), () => listeners.delete(l)),
+    subscribe: (listener) => (listeners.add(listener), () => listeners.delete(listener)),
   };
   const editContracts = (name: string) =>
     set({
@@ -91,7 +93,7 @@ async function setup() {
       hasUnsavedContracts: true,
       contractsRev: state.contractsRev + 1,
     });
-  const p = createPersistence({
+  const persistence = createPersistence({
     store,
     saveSchema: () => Promise.resolve(),
     saveContracts: async (doc) => {
@@ -111,7 +113,7 @@ async function setup() {
   return {
     storage,
     cPath,
-    p,
+    p: persistence,
     marked,
     markedAtWriteStart,
     editContracts,
@@ -121,11 +123,15 @@ async function setup() {
 }
 
 /** Every read of the clock moves it by 10 ms: each entry of `edges` fills a slice. */
-const slowClock = (): void => {
+function slowClock(): void {
   let now = 0;
 
-  vi.spyOn(performance, 'now').mockImplementation(() => (now += 10));
-};
+  vi.spyOn(performance, 'now').mockImplementation(() => {
+    now += 10;
+
+    return now;
+  });
+}
 
 describe('a sliced write of the contracts and the revision of the part', () => {
   it('an edit while the page has the thread back: the first write does not mark the part, the repeated one does', async () => {

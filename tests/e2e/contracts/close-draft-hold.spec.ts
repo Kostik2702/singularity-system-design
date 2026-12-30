@@ -11,16 +11,18 @@ test.use({ locale: 'en-US' });
 
 type CFile = { edges: Record<string, { name: string }[]> };
 const RENAME_Q = 'Rename the message on 2 connections?';
-const nameField = (page: Page) =>
-  tid(page, 'contract-editor').getByRole('textbox', { name: 'Message name', exact: true });
+
+function nameField(page: Page) {
+  return tid(page, 'contract-editor').getByRole('textbox', { name: 'Message name', exact: true });
+}
 
 async function namesOnDisk(page: Page, cPath: string, edgeIds: string[]): Promise<string[]> {
   const text = await fileText(page, cPath);
 
   expect(text).not.toBeNull();
-  const c = JSON.parse(text!) as CFile;
+  const contracts = JSON.parse(text!) as CFile;
 
-  return edgeIds.map((id) => c.edges[id]![0]!.name);
+  return edgeIds.map((id) => contracts.edges[id]![0]!.name);
 }
 
 /** Автосохранение выключено; правка схемы (имя узла), затем деталь первого сообщения на `edgeId`, «X» в Имя. */
@@ -51,9 +53,9 @@ async function typed(page: Page, edgeId: string, dirtySchema: boolean): Promise<
 async function closeAnswering(page: Page, answer: 'stay' | 'leave'): Promise<string[]> {
   const seen: string[] = [];
 
-  page.once('dialog', (d) => {
-    seen.push(d.type());
-    void (answer === 'stay' ? d.dismiss() : d.accept());
+  page.once('dialog', (dialog) => {
+    seen.push(dialog.type());
+    void (answer === 'stay' ? dialog.dismiss() : dialog.accept());
   });
 
   if (answer === 'stay') {

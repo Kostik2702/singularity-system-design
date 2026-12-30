@@ -63,22 +63,28 @@ const WITH_NOTE_EDGES: EdgeSpec[] = [
   ['e_notes', 'n_memo', 'n_pad'],
 ];
 
-const storedData = (page: Page): Promise<string> =>
-  page.evaluate((key) => {
+function storedData(page: Page): Promise<string> {
+  return page.evaluate((key) => {
     const snap = JSON.parse(sessionStorage.getItem(key)!) as {
       nodes: { path: string; kind: string; data?: string }[];
     };
 
-    return snap.nodes.find((n) => n.kind === 'file' && /\/schemas\/[^/]+\.json$/.test(n.path))!
-      .data!;
+    return snap.nodes.find(
+      (node) => node.kind === 'file' && /\/schemas\/[^/]+\.json$/.test(node.path),
+    )!.data!;
   }, SNAPSHOT_KEY);
+}
 
-const decode = (
-  data: string,
-): { edges: { id: string }[]; layout: { edges: Record<string, unknown> } } =>
-  JSON.parse(Buffer.from(data, 'base64').toString('utf8'));
+function decode(data: string): {
+  edges: { id: string }[];
+  layout: { edges: Record<string, unknown> };
+} {
+  return JSON.parse(Buffer.from(data, 'base64').toString('utf8'));
+}
 
-const project = (page: Page) => tid(page, 'project-row').filter({ hasText: 'Chat' });
+function project(page: Page) {
+  return tid(page, 'project-row').filter({ hasText: 'Chat' });
+}
 
 /** Project with one schema whose file is `text`, autosave on; ends on the opened sheet. */
 async function openWithFile(page: Page, text: string): Promise<string> {
@@ -100,7 +106,9 @@ async function reopen(page: Page): Promise<void> {
 }
 
 /** The bar of the dropped edges: yellow, in the area of the bars (SSD-186). */
-const noteBar = (page: Page) => tid(page, 'warning-bars').getByRole('status');
+function noteBar(page: Page) {
+  return tid(page, 'warning-bars').getByRole('status');
+}
 
 test.describe('SSD-266: opening a schema with edges at a note', () => {
   test.use({ locale: 'en-US' });
@@ -141,7 +149,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
     await expectState(page, 'saved');
     const onDisk = decode(await storedData(page));
 
-    expect(onDisk.edges.map((e) => e.id)).toEqual(['e_keep']);
+    expect(onDisk.edges.map((edge) => edge.id)).toEqual(['e_keep']);
     expect(Object.keys(onDisk.layout.edges)).toEqual(['e_keep']);
 
     // and the next opening has nothing to tell

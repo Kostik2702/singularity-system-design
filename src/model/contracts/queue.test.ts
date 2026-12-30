@@ -16,13 +16,18 @@ import {
   usageCount,
 } from './queue';
 
-const node = (id: string, type: string): SchemaNode => ({ id, type, name: id });
-const edge = (id: string, type: string, from: string, to: string): SchemaEdge => ({
-  id,
-  type,
-  from: { node: from },
-  to: { node: to },
-});
+function node(id: string, type: string): SchemaNode {
+  return { id, type, name: id };
+}
+
+function createEdge(id: string, type: string, from: string, to: string): SchemaEdge {
+  return {
+    id,
+    type,
+    from: { node: from },
+    to: { node: to },
+  };
+}
 
 /** Orders is a queue; `out` publishes to it, `in` reads from it, `pay` publishes to it, `elsewhere` is on another queue. */
 const graph: SchemaGraph = {
@@ -34,30 +39,34 @@ const graph: SchemaGraph = {
     node('audit', 'queue'),
   ],
   edges: [
-    edge('out', 'async', 'order', 'orders'),
-    edge('in', 'async', 'orders', 'billing'),
-    edge('pay', 'http', 'pay', 'orders'),
-    edge('elsewhere', 'async', 'order', 'audit'),
-    edge('qq', 'async', 'orders', 'audit'),
-    edge('plain', 'async', 'order', 'billing'),
+    createEdge('out', 'async', 'order', 'orders'),
+    createEdge('in', 'async', 'orders', 'billing'),
+    createEdge('pay', 'http', 'pay', 'orders'),
+    createEdge('elsewhere', 'async', 'order', 'audit'),
+    createEdge('qq', 'async', 'orders', 'audit'),
+    createEdge('plain', 'async', 'order', 'billing'),
   ],
 };
 
-const msg = (id: string, name: string, direction: string, extra: Record<string, unknown> = {}) => ({
-  id,
-  form: 'async',
-  name,
-  direction,
-  ...extra,
-});
+function msg(id: string, name: string, direction: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    form: 'async',
+    name,
+    direction,
+    ...extra,
+  };
+}
 
-const docOf = (edges: Record<string, unknown[]>): ContractsFile => ({
-  ...emptyContractsFile('sch'),
-  edges,
-});
+function docOf(edges: Record<string, unknown[]>): ContractsFile {
+  return {
+    ...emptyContractsFile('sch'),
+    edges,
+  };
+}
 
 describe('queueEndOf, queueRole, directionFor', () => {
-  const byId = (id: string) => graph.edges.find((e) => e.id === id)!;
+  const byId = (id: string) => graph.edges.find((edge) => edge.id === id)!;
 
   it('the end that is a Queue, whatever the type of the edge (А-03)', () => {
     expect(queueEndOf(graph, byId('out'))).toBe('to');
@@ -68,7 +77,7 @@ describe('queueEndOf, queueRole, directionFor', () => {
   it('no queue end, two queue ends and a node that is not in the schema give null', () => {
     expect(queueEndOf(graph, byId('plain'))).toBeNull();
     expect(queueEndOf(graph, byId('qq'))).toBeNull();
-    expect(queueEndOf(graph, edge('x', 'async', 'ghost', 'phantom'))).toBeNull();
+    expect(queueEndOf(graph, createEdge('x', 'async', 'ghost', 'phantom'))).toBeNull();
   });
 
   it('the role comes from the direction against the queue end (FR-68)', () => {
@@ -133,10 +142,12 @@ describe('queueMessages', () => {
     });
     const groups = queueMessages(graph, doc, 'orders');
 
-    expect(groups.map((g) => [g.key.name, g.copies.length, g.hasConflict])).toEqual([
-      ['M', 2, false],
-      ['N', 2, false],
-    ]);
+    expect(groups.map((group) => [group.key.name, group.copies.length, group.hasConflict])).toEqual(
+      [
+        ['M', 2, false],
+        ['N', 2, false],
+      ],
+    );
   });
 
   it('the same key with another content: two groups, both marked as a conflict (FR-71)', () => {
@@ -147,7 +158,9 @@ describe('queueMessages', () => {
     });
     const groups = queueMessages(graph, doc, 'orders');
 
-    expect(groups.map((g) => [g.copies.map((c) => c.contractId), g.hasConflict])).toEqual([
+    expect(
+      groups.map((group) => [group.copies.map((copy) => copy.contractId), group.hasConflict]),
+    ).toEqual([
       [['c1'], true],
       [['c2', 'c3'], true],
     ]);
@@ -160,8 +173,8 @@ describe('queueMessages', () => {
     });
     const groups = queueMessages(graph, doc, 'orders');
 
-    expect(groups.map((g) => g.copies.length)).toEqual([1, 1, 1]);
-    expect(groups.some((g) => g.hasConflict)).toBe(false);
+    expect(groups.map((group) => group.copies.length)).toEqual([1, 1, 1]);
+    expect(groups.some((group) => group.hasConflict)).toBe(false);
   });
 
   it('only the edges of this queue, only Async messages with an id and a direction', () => {
@@ -183,16 +196,18 @@ describe('queueMessages', () => {
     });
     const groups = queueMessages(graph, doc, 'orders');
 
-    expect(groups.flatMap((g) => g.copies.map((c) => c.contractId))).toEqual(['c1']);
+    expect(groups.flatMap((group) => group.copies.map((copy) => copy.contractId))).toEqual(['c1']);
     expect(
-      queueMessages(graph, doc, 'audit').flatMap((g) => g.copies.map((c) => c.contractId)),
+      queueMessages(graph, doc, 'audit').flatMap((group) =>
+        group.copies.map((copy) => copy.contractId),
+      ),
     ).toEqual(['c5']);
   });
 
   it('the type of the edge does not matter: a message stays a member after Async → HTTP (А-03)', () => {
     const doc = docOf({ pay: [msg('c1', 'M', 'forward')], in: [msg('c2', 'M', 'forward')] });
 
-    expect(queueMessages(graph, doc, 'orders')[0]!.copies.map((c) => c.contractId)).toEqual([
+    expect(queueMessages(graph, doc, 'orders')[0]!.copies.map((copy) => copy.contractId)).toEqual([
       'c2',
       'c1',
     ]);
@@ -210,14 +225,9 @@ describe('queueMessages', () => {
       ],
     });
 
-    expect(queueMessages(graph, doc, 'orders').map((g) => g.copies[0]!.contractId)).toEqual([
-      'f',
-      'c',
-      'b',
-      'a',
-      'e',
-      'd',
-    ]);
+    expect(queueMessages(graph, doc, 'orders').map((group) => group.copies[0]!.contractId)).toEqual(
+      ['f', 'c', 'b', 'a', 'e', 'd'],
+    );
     expect(compareCodePoints('\u{1F600}', '�')).toBe(1);
     expect('\u{1F600}' < '�').toBe(true);
     expect(compareCodePoints('a', 'a')).toBe(0);
@@ -231,10 +241,10 @@ describe('queueMessages', () => {
       type: 'number',
       ...extra,
     });
-    const two = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+    const two = (left: Record<string, unknown>, right: Record<string, unknown>) =>
       queueMessages(
         graph,
-        docOf({ out: [msg('c1', 'M', 'forward', a)], in: [msg('c2', 'M', 'forward', b)] }),
+        docOf({ out: [msg('c1', 'M', 'forward', left)], in: [msg('c2', 'M', 'forward', right)] }),
         'orders',
       );
 
@@ -246,7 +256,9 @@ describe('queueMessages', () => {
           { [block]: [field('q_a'), field('q_b', { name: 'x' })] },
         );
 
-        expect(groups.map((g) => [g.copies.length, g.hasConflict])).toEqual([[2, false]]);
+        expect(groups.map((group) => [group.copies.length, group.hasConflict])).toEqual([
+          [2, false],
+        ]);
       },
     );
 
@@ -261,10 +273,10 @@ describe('queueMessages', () => {
     });
 
     it('ids inside nested lists of parts do not count either', () => {
-      const reply = (id: string, h: string) => [{ id, status: 200, headers: [field(h)] }];
+      const reply = (id: string, header: string) => [{ id, status: 200, headers: [field(header)] }];
       const groups = two({ replies: reply('r1', 'h1') }, { replies: reply('r2', 'h2') });
 
-      expect(groups.map((g) => [g.copies.length, g.hasConflict])).toEqual([[2, false]]);
+      expect(groups.map((group) => [group.copies.length, group.hasConflict])).toEqual([[2, false]]);
     });
 
     const base = () => ({ payload: [field('p'), field('p2', { name: 'x' })], description: 'd' });
@@ -292,7 +304,7 @@ describe('queueMessages', () => {
     ])('%s is another content: two groups, both a conflict', (_what, other) => {
       const groups = two(base(), other);
 
-      expect(groups.map((g) => [g.copies.length, g.hasConflict])).toEqual([
+      expect(groups.map((group) => [group.copies.length, group.hasConflict])).toEqual([
         [1, true],
         [1, true],
       ]);
@@ -304,23 +316,23 @@ describe('queueMessages', () => {
         { description: 'a', extra: { id: 'y' } },
       );
 
-      expect(groups.map((g) => [g.copies.length, g.hasConflict])).toEqual([
+      expect(groups.map((group) => [group.copies.length, group.hasConflict])).toEqual([
         [1, true],
         [1, true],
       ]);
     });
 
     it('a message without a name stays a group of one copy, whatever the ids', () => {
-      const unnamed = (id: string, p: string) => ({
+      const unnamed = (id: string, path: string) => ({
         id,
         form: 'async',
         direction: 'forward',
-        payload: [field(p)],
+        payload: [field(path)],
       });
       const doc = docOf({ out: [unnamed('m1', 'p_a')], in: [unnamed('m2', 'p_b')] });
       const groups = queueMessages(graph, doc, 'orders');
 
-      expect(groups.map((g) => [g.copies.length, g.hasConflict])).toEqual([
+      expect(groups.map((group) => [group.copies.length, group.hasConflict])).toEqual([
         [1, false],
         [1, false],
       ]);
@@ -339,7 +351,7 @@ describe('queueMessages', () => {
 
       const groups = queueMessages(graph, docOf(edges), 'orders');
 
-      expect(groups.map((g) => [g.copies.length, g.hasConflict])).toEqual(
+      expect(groups.map((group) => [group.copies.length, group.hasConflict])).toEqual(
         Array.from({ length: 5 }, () => [700, false]),
       );
     });
@@ -362,13 +374,16 @@ describe('queueMessages', () => {
         const doc = docOf({ out: [withName('m1')], in: [withName('m2')] });
         const groups = queueMessages(graph, doc, 'orders');
 
-        expect(groups.map((g) => g.copies.map((c) => c.contractId))).toEqual([['m1'], ['m2']]);
-        expect(groups.map((g) => g.hasConflict)).toEqual([false, false]);
+        expect(groups.map((group) => group.copies.map((copy) => copy.contractId))).toEqual([
+          ['m1'],
+          ['m2'],
+        ]);
+        expect(groups.map((group) => group.hasConflict)).toEqual([false, false]);
         expect(usageCount(graph, doc, { edgeId: 'out', contractId: 'm1' })).toBe(1);
         expect(usageCount(graph, doc, { edgeId: 'in', contractId: 'm2' })).toBe(1);
         expect(
           queueGroupOf(graph, doc, { edgeId: 'out', contractId: 'm1' })!.copies.map(
-            (c) => c.contractId,
+            (copy) => copy.contractId,
           ),
         ).toEqual(['m1']);
       },
@@ -395,7 +410,9 @@ describe('queueMessages', () => {
       });
 
       expect(
-        queueMessages(graph, doc, 'orders').map((g) => g.copies.map((c) => c.contractId)),
+        queueMessages(graph, doc, 'orders').map((group) =>
+          group.copies.map((copy) => copy.contractId),
+        ),
       ).toEqual([['m2'], ['n1', 'n3']]);
       expect(usageCount(graph, doc, { edgeId: 'in', contractId: 'm2' })).toBe(1);
       expect(usageCount(graph, doc, { edgeId: 'out', contractId: 'n1' })).toBe(2);
@@ -410,7 +427,9 @@ describe('queueMessages', () => {
       });
 
       expect(
-        queueMessages(graph, named, 'orders').map((g) => g.copies.map((c) => c.contractId)),
+        queueMessages(graph, named, 'orders').map((group) =>
+          group.copies.map((copy) => copy.contractId),
+        ),
       ).toEqual([
         ['m3', 'm4'],
         ['m1', 'm2'],
@@ -467,7 +486,9 @@ describe('queueGroupOf and usageCount (FR-70)', () => {
 
   it('queueGroupOf returns the group that holds the copy', () => {
     expect(
-      queueGroupOf(graph, doc, { edgeId: 'in', contractId: 'c2' })!.copies.map((c) => c.contractId),
+      queueGroupOf(graph, doc, { edgeId: 'in', contractId: 'c2' })!.copies.map(
+        (copy) => copy.contractId,
+      ),
     ).toEqual(['c1', 'c2']);
     expect(queueGroupOf(graph, doc, { edgeId: 'plain', contractId: 'c4' })).toBeNull();
   });
@@ -538,8 +559,12 @@ describe('a contract id that repeats on an edge (SSD-802)', () => {
   });
 
   it('only a repeat has its place in the list of the edge, whatever the earlier record is', () => {
-    const copies = queueMessages(graph, doc, 'orders').flatMap((g) => g.copies);
-    const places = copies.map((c) => [c.edgeId, c.contractId, 'index' in c ? c.index : 'none']);
+    const copies = queueMessages(graph, doc, 'orders').flatMap((group) => group.copies);
+    const places = copies.map((copy) => [
+      copy.edgeId,
+      copy.contractId,
+      'index' in copy ? copy.index : 'none',
+    ]);
 
     expect(places).toEqual([
       ['out', 'c1', 2],

@@ -12,7 +12,10 @@ import { createProject, createSchema } from './projects';
 
 const ROOT = '/projects';
 const T0 = '2026-01-01T00:00:00.000Z';
-const at = (iso: string): { now: () => Date } => ({ now: () => new Date(iso) });
+
+function at(iso: string): { now: () => Date } {
+  return { now: () => new Date(iso) };
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -31,23 +34,29 @@ async function setup() {
   return { storage, project, schema, cPath: '/projects/chat-app/schemas/orders.contracts.json' };
 }
 
-const docOf = (schemaId: string, edgeCount: number): ContractsFile => ({
-  formatVersion: 1,
-  schemaId,
-  edges: Object.fromEntries(
-    Array.from({ length: edgeCount }, (_, i) => [
-      `e_${i + 1}`,
-      [{ id: `c_${i + 1}`, form: 'http', method: 'GET', path: `/a/${i + 1}` }],
-    ]),
-  ),
-});
+function docOf(schemaId: string, edgeCount: number): ContractsFile {
+  return {
+    formatVersion: 1,
+    schemaId,
+    edges: Object.fromEntries(
+      Array.from({ length: edgeCount }, (_, i) => [
+        `e_${i + 1}`,
+        [{ id: `c_${i + 1}`, form: 'http', method: 'GET', path: `/a/${i + 1}` }],
+      ]),
+    ),
+  };
+}
 
 /** Every read of the clock moves it by 10 ms: each entry of `edges` fills a slice. */
-const slowClock = (): void => {
+function slowClock(): void {
   let now = 0;
 
-  vi.spyOn(performance, 'now').mockImplementation(() => (now += 10));
-};
+  vi.spyOn(performance, 'now').mockImplementation(() => {
+    now += 10;
+
+    return now;
+  });
+}
 
 describe('saveContracts in slices', () => {
   it('gives the thread back between the entries of edges before the file is written', async () => {
@@ -122,7 +131,7 @@ describe('saveContracts in slices', () => {
       unwrap(result);
     }
 
-    const writes = storage.log.filter((c) => c.op === 'writeText' && c.path === cPath);
+    const writes = storage.log.filter((call) => call.op === 'writeText' && call.path === cPath);
 
     expect(writes).toHaveLength(2);
     expect(await storage.readText(cPath)).toBe(serializeContracts(second));
@@ -146,6 +155,6 @@ describe('saveContracts in slices', () => {
     );
 
     expect(result).toMatchObject({ ok: false, error: { code: 'io', path: cPath } });
-    expect(storage.log.filter((c) => c.op === 'writeText')).toEqual([]);
+    expect(storage.log.filter((call) => call.op === 'writeText')).toEqual([]);
   });
 });

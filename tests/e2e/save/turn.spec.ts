@@ -11,15 +11,15 @@ import {
   countDialogs,
   dialogs,
   field,
-  key,
+  getPaletteItem,
   pause,
   placeOf,
   shiftAlpha,
   start,
   typesIn,
   typesOn,
-  X,
-  Y,
+  DIAGRAM_ONE,
+  DIAGRAM_TWO,
 } from './gesture-support';
 import {
   answerDelete,
@@ -47,67 +47,86 @@ import { expectState, reloadAndReopen, schemaItem, tid } from './support';
 
 test.use({ locale: 'en-US' });
 test.setTimeout(60_000);
-const W = 'Flow 3';
-const V = 'Flow 4';
-const ALL = [X, Y, W, V];
+const FLOW_THREE = 'Flow 3';
+const FLOW_FOUR = 'Flow 4';
+const ALL = [DIAGRAM_ONE, DIAGRAM_TWO, FLOW_THREE, FLOW_FOUR];
 const PLACE = { x: 120, y: 120 };
 
 let errors: string[] = [];
 
 test.beforeEach(async ({ page }) => {
   errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('pageerror', (error) => errors.push(String(error)));
   await heldDisk(page);
 });
 test.afterEach(() => expect(errors, 'ошибок на странице нет').toEqual([]));
 
-const alert = (page: Page) => page.locator('main [role=alert]');
-const projects = (page: Page) => tid(page, 'project-row');
-const back = (page: Page) => tid(page, 'btn-back').click();
-const pressExport = (page: Page) => tid(page, 'btn-export').click();
-const opened = (page: Page, name: string) =>
-  expect.poll(() => openOrNone(page), { timeout: 10_000 }).toBe(name);
-const row = (page: Page, name: string) => schemaItem(page, name).getByRole('button').first();
-const named = async (page: Page, whose: string, name: string) => {
+function alert(page: Page) {
+  return page.locator('main [role=alert]');
+}
+
+function projects(page: Page) {
+  return tid(page, 'project-row');
+}
+
+function back(page: Page) {
+  return tid(page, 'btn-back').click();
+}
+
+function pressExport(page: Page) {
+  return tid(page, 'btn-export').click();
+}
+
+function opened(page: Page, name: string) {
+  return expect.poll(() => openOrNone(page), { timeout: 10_000 }).toBe(name);
+}
+
+function row(page: Page, name: string) {
+  return schemaItem(page, name).getByRole('button').first();
+}
+
+async function named(page: Page, whose: string, name: string) {
   await pencil(page, whose);
   await expect(field(page)).toBeFocused();
   await page.keyboard.type(name);
-};
+}
 
-const confirmName = async (page: Page, whose: string, name: string) => {
+async function confirmName(page: Page, whose: string, name: string) {
   await named(page, whose, name);
   await page.keyboard.press('Enter');
-};
+}
 
-const confirmTrash = async (page: Page, name: string) => {
+async function confirmTrash(page: Page, name: string) {
   await trash(page, name);
   await answerDelete(page, 'Delete');
-};
+}
 
-const failManifest = (page: Page) =>
-  page.evaluate(() => window.__SSD_TEST__!.failNextWrite('/project.json'));
-const spoil = async (page: Page, name: string) => {
+function failManifest(page: Page) {
+  return page.evaluate(() => window.__SSD_TEST__!.failNextWrite('/project.json'));
+}
+
+async function spoil(page: Page, name: string) {
   const file = await fileOf(page, name);
 
   await page.evaluate((end) => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string }[];
     };
-    const { path } = snap.nodes.find((n) => n.path.endsWith(`/${end}`))!;
+    const { path } = snap.nodes.find((node) => node.path.endsWith(`/${end}`))!;
 
     return window.__SSD_TEST__!.putFile(path, '{ broken');
   }, file);
-};
+}
 
 /** Каждая запись файла X отказывает, пока не снимут: метка отказа ставится снова раньше следующей записи. */
-const refuseXAlways = async (page: Page) => {
-  const file = await fileOf(page, X);
+async function refuseXAlways(page: Page) {
+  const file = await fileOf(page, DIAGRAM_ONE);
 
   await page.evaluate((end) => {
-    const w = window as unknown as { __REFUSE__: ReturnType<typeof setInterval> };
+    const testWindow = window as unknown as { __REFUSE__: ReturnType<typeof setInterval> };
 
     window.__SSD_TEST__!.failNextWrite(end);
-    w.__REFUSE__ = setInterval(() => window.__SSD_TEST__!.failNextWrite(end), 5);
+    testWindow.__REFUSE__ = setInterval(() => window.__SSD_TEST__!.failNextWrite(end), 5);
   }, file);
 
   return () =>
@@ -116,20 +135,23 @@ const refuseXAlways = async (page: Page) => {
         (window as unknown as { __REFUSE__: ReturnType<typeof setInterval> }).__REFUSE__,
       ),
     );
-};
+}
 
-const free = (page: Page) => expect(page.locator('main [inert]')).toHaveCount(0);
+function free(page: Page) {
+  return expect(page.locator('main [inert]')).toHaveCount(0);
+}
+
 /** Правка X сделана, её запись стоит. */
-const writingX = async (page: Page) => {
+async function writingX(page: Page) {
   await hold(page);
   await shiftAlpha(page);
-};
+}
 
-const moved = async (page: Page, whose = X) => {
+async function moved(page: Page, whose = DIAGRAM_ONE) {
   const at = await placeOf(page, whose, 'n_a');
 
   return at!.x !== PLACE.x || at!.y !== PLACE.y;
-};
+}
 
 /** «Экспорт» на экране: выгружает «Текущую схему» и отдаёт все записанные файлы. */
 async function exported(page: Page): Promise<string> {
@@ -145,8 +167,12 @@ async function exported(page: Page): Promise<string> {
     };
 
     return snap.nodes
-      .filter((n) => n.path.includes('/export/') && n.data !== undefined)
-      .map((n) => new TextDecoder().decode(Uint8Array.from(atob(n.data!), (c) => c.charCodeAt(0))))
+      .filter((node) => node.path.includes('/export/') && node.data !== undefined)
+      .map((node) =>
+        new TextDecoder().decode(
+          Uint8Array.from(atob(node.data!), (character) => character.charCodeAt(0)),
+        ),
+      )
       .join('\n');
   });
 }
@@ -155,18 +181,18 @@ test.describe('S-5: «Экспорт» ждёт последней выбран�
   for (const refused of [false, true]) {
     test(refused ? 'запись имени W отказала' : 'всё удалось', async ({ page }) => {
       await start(page, { total: 4 });
-      await choose(page, V);
-      await opened(page, V);
-      await key(page, 'queue').click();
-      await expect.poll(() => typesIn(page, V)).toEqual(['queue']);
+      await choose(page, FLOW_FOUR);
+      await opened(page, FLOW_FOUR);
+      await getPaletteItem(page, 'queue').click();
+      await expect.poll(() => typesIn(page, FLOW_FOUR)).toEqual(['queue']);
       await expectState(page, 'saved');
-      await choose(page, X);
-      await opened(page, X);
+      await choose(page, DIAGRAM_ONE);
+      await opened(page, DIAGRAM_ONE);
       await hold(page);
-      await choose(page, Y);
+      await choose(page, DIAGRAM_TWO);
       await waitParked(page);
-      await confirmName(page, W, 'W2');
-      await choose(page, V);
+      await confirmName(page, FLOW_THREE, 'W2');
+      await choose(page, FLOW_FOUR);
 
       if (refused) {
         await failManifest(page);
@@ -182,10 +208,10 @@ test.describe('S-5: «Экспорт» ждёт последней выбран�
 
       if (refused) {
         await expect(alert(page)).toHaveCount(1);
-        await opened(page, Y);
+        await opened(page, DIAGRAM_TWO);
         await pause(page, 800);
         expect(await windows()).toBe(0);
-        expect(await openOrNone(page)).toBe(Y);
+        expect(await openOrNone(page)).toBe(DIAGRAM_TWO);
         await expect(alert(page)).toContainText(/renam/i);
         expect(await onDisk(page)).toEqual(ALL);
 
@@ -195,14 +221,14 @@ test.describe('S-5: «Экспорт» ждёт последней выбран�
       await expect(exportWindow(page)).toBeVisible();
       await pause(page, 500);
       expect(await windows()).toBe(1);
-      const during = (await frames()).filter((f) => f.window === 'export');
+      const during = (await frames()).filter((frame) => frame.window === 'export');
 
-      expect(new Set(during.map((f) => f.open))).toEqual(new Set([V]));
+      expect(new Set(during.map((frame) => frame.open))).toEqual(new Set([FLOW_FOUR]));
       const text = await exported(page);
 
-      expect(text).toContain(V);
+      expect(text).toContain(FLOW_FOUR);
       expect(text).not.toContain('Alpha');
-      expect(await onDisk(page)).toEqual([X, Y, 'W2', V]);
+      expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
     });
   }
 });
@@ -214,29 +240,29 @@ test.describe('S-6: подтверждённое ждёт очереди', () =>
       await hold(page);
 
       if (what === 'открытие Y') {
-        await choose(page, Y);
+        await choose(page, DIAGRAM_TWO);
       } else {
-        await confirmTrash(page, X);
+        await confirmTrash(page, DIAGRAM_ONE);
       }
 
       await waitParked(page);
-      await confirmName(page, W, 'W2');
-      await confirmTrash(page, V);
-      await confirmTrash(page, V);
-      await confirmName(page, V, 'V2');
+      await confirmName(page, FLOW_THREE, 'W2');
+      await confirmTrash(page, FLOW_FOUR);
+      await confirmTrash(page, FLOW_FOUR);
+      await confirmName(page, FLOW_FOUR, 'V2');
       await pause(page, 200);
       expect(await onDisk(page)).toEqual(ALL);
       await release(page);
-      const list = what === 'открытие Y' ? [X, Y, 'W2'] : [Y, 'W2'];
+      const list = what === 'открытие Y' ? [DIAGRAM_ONE, DIAGRAM_TWO, 'W2'] : [DIAGRAM_TWO, 'W2'];
 
       await settled(page, list);
-      await opened(page, Y);
+      await opened(page, DIAGRAM_TWO);
       await expect(alert(page)).toHaveCount(1);
       await expect(alert(page)).toContainText(/renam/i);
       await expect(field(page)).toHaveValue('V2');
       expect(await writesOf(page, 'project.json')).toBe(list.length === 3 ? 2 : 3);
       await page.keyboard.press('Escape');
-      await reloadAndReopen(page, Y);
+      await reloadAndReopen(page, DIAGRAM_TWO);
       expect(await shownNames(page)).toEqual(list);
     });
   }
@@ -247,40 +273,40 @@ test.describe('S-8: уход идёт последним', () => {
     test(`Y, имя W, V: ${how}`, async ({ page }) => {
       await start(page, { total: 4 });
       await hold(page);
-      await choose(page, Y);
+      await choose(page, DIAGRAM_TWO);
       await waitParked(page);
-      await named(page, W, 'W2');
+      await named(page, FLOW_THREE, 'W2');
 
       if (how === 'Enter') {
         await page.keyboard.press('Enter');
       }
 
-      await choose(page, V);
+      await choose(page, FLOW_FOUR);
       await release(page);
-      await opened(page, V);
-      await settled(page, [X, Y, 'W2', V]);
+      await opened(page, FLOW_FOUR);
+      await settled(page, [DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
       await expect(field(page)).toHaveCount(0);
       await expect(alert(page)).toHaveCount(0);
-      expect(await openOrNone(page)).toBe(V);
+      expect(await openOrNone(page)).toBe(FLOW_FOUR);
     });
   }
 
   test('W удалена, имя V, «К проектам»', async ({ page }) => {
     await start(page, { total: 4 });
     await hold(page);
-    await confirmTrash(page, W);
+    await confirmTrash(page, FLOW_THREE);
     await waitParked(page);
-    await confirmName(page, V, 'V2');
+    await confirmName(page, FLOW_FOUR, 'V2');
     await back(page);
     await expect(projects(page)).toHaveCount(0);
     await release(page);
     await expect(projects(page)).toHaveCount(1);
-    expect(await onDisk(page)).toEqual([X, Y, 'V2']);
+    expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'V2']);
   });
   test('Y, «К проектам» зажато до её готовности и отпущено через 0,6 с', async ({ page }) => {
     await start(page, { total: 4 });
     await hold(page);
-    await choose(page, Y);
+    await choose(page, DIAGRAM_TWO);
     await waitParked(page);
     const at = await centre(page, tid(page, 'btn-back'));
 
@@ -294,8 +320,8 @@ test.describe('S-8: уход идёт последним', () => {
     await expect(projects(page)).toHaveCount(1);
   });
 
-  for (const to of [Y, X]) {
-    test(`«К проектам» при медленной записи X, щёлкнуть строку ${to === X ? 'X' : 'Y'}`, async ({
+  for (const to of [DIAGRAM_TWO, DIAGRAM_ONE]) {
+    test(`«К проектам» при медленной записи X, щёлкнуть строку ${to === DIAGRAM_ONE ? 'X' : 'Y'}`, async ({
       page,
     }) => {
       await start(page, { total: 4 });
@@ -312,7 +338,7 @@ test.describe('S-8: уход идёт последним', () => {
       expect(await openOrNone(page)).toBe(to);
       await expect(dialogs(page)).toHaveCount(0);
 
-      if (to === X) {
+      if (to === DIAGRAM_ONE) {
         await expect(nodes(page)).toHaveCount(2);
       }
 
@@ -338,53 +364,53 @@ test.describe('S-8: уход идёт последним', () => {
   const refusedInQueue = async (page: Page, first?: string) => {
     await start(page, { total: 4 });
     await hold(page);
-    await confirmTrash(page, V);
+    await confirmTrash(page, FLOW_FOUR);
     await waitParked(page);
 
     if (first) {
       await choose(page, first);
     }
 
-    await confirmName(page, W, 'W2');
+    await confirmName(page, FLOW_THREE, 'W2');
     await failManifest(page);
-    await releaseTo(page, `write\\w+ .*/${(await fileOf(page, W)).replace('.', '\\.')}`);
+    await releaseTo(page, `write\\w+ .*/${(await fileOf(page, FLOW_THREE)).replace('.', '\\.')}`);
     await expect(alert(page)).toContainText(/delet/i);
   };
 
   test('V не удалилась, сообщение видно, имя W ещё пишется, выбрать Y', async ({ page }) => {
     await refusedInQueue(page);
-    await choose(page, Y);
+    await choose(page, DIAGRAM_TWO);
     await release(page);
-    await opened(page, Y);
-    await settled(page, [X, Y, 'W2', V]);
+    await opened(page, DIAGRAM_TWO);
+    await settled(page, [DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
   });
   test('то же, Y выбирали и до отказа: щелчок после сообщения выполняется', async ({ page }) => {
-    await refusedInQueue(page, Y);
-    await choose(page, Y);
+    await refusedInQueue(page, DIAGRAM_TWO);
+    await choose(page, DIAGRAM_TWO);
     await release(page);
-    await settled(page, [X, Y, 'W2', V]);
-    await opened(page, Y);
+    await settled(page, [DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
+    await opened(page, DIAGRAM_TWO);
   });
 });
 
 test('S-9: Y, X не записалась, «Не сохранять», пока пишется имя W', async ({ page }) => {
   await start(page, { total: 4 });
   await writingX(page);
-  await choose(page, Y);
+  await choose(page, DIAGRAM_TWO);
   await waitParked(page);
-  await confirmName(page, W, 'W2');
+  await confirmName(page, FLOW_THREE, 'W2');
   const mend = await refuseXAlways(page);
 
-  await releaseTo(page, `write\\w+ .*/${(await fileOf(page, W)).replace('.', '\\.')}`);
+  await releaseTo(page, `write\\w+ .*/${(await fileOf(page, FLOW_THREE)).replace('.', '\\.')}`);
   await expect(tid(page, 'leave-discard')).toBeVisible();
   await answer(page, 'discard');
   await expect(dialogs(page)).toHaveCount(0);
   await pause(page, 1500);
-  expect(await openOrNone(page)).toBe(X);
+  expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
   await mend();
   await release(page);
-  await opened(page, Y);
-  await settled(page, [X, Y, 'W2', V]);
+  await opened(page, DIAGRAM_TWO);
+  await settled(page, [DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
   await pause(page, 1200);
   expect(await moved(page)).toBe(false);
 });
@@ -413,7 +439,7 @@ test.describe('S-10: начатое после «К проектам» отме�
         await refuseXAlways(page);
       }
 
-      await named(page, W, 'abc');
+      await named(page, FLOW_THREE, 'abc');
       await stay(page);
       await expect(dialogs(page)).toHaveCount(0);
       await expect(field(page)).toHaveValue('abc');
@@ -428,10 +454,10 @@ test.describe('S-10: начатое после «К проектам» отме�
 
   test('запись X, корзина у W', async ({ page }) => {
     await leaving(page);
-    await trash(page, W);
+    await trash(page, FLOW_THREE);
     await stay(page);
     await expect(dialogs(page)).toHaveCount(1);
-    await expect(dialogs(page)).toContainText(W);
+    await expect(dialogs(page)).toContainText(FLOW_THREE);
   });
   test('запись X, «+» и «abc»', async ({ page }) => {
     await leaving(page);
@@ -446,7 +472,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     await pressExport(page);
     await stay(page);
     await expect(exportWindow(page)).toHaveCount(1);
-    expect(await openOrNone(page)).toBe(X);
+    expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
     expect(await exported(page)).toContain('Alpha');
   });
   test('запись X, вид «Контракты», «Экспорт»', async ({ page }) => {
@@ -474,12 +500,12 @@ test.describe('S-10: начатое после «К проектам» отме�
   test('запись имени W, карандаш V и «abc»', async ({ page }) => {
     await start(page, { total: 4 });
     await hold(page);
-    await confirmName(page, W, 'W2');
+    await confirmName(page, FLOW_THREE, 'W2');
     await waitParked(page);
     await back(page);
-    await named(page, V, 'abc');
+    await named(page, FLOW_FOUR, 'abc');
     await stay(page);
-    expect(await onDisk(page)).toEqual([X, Y, 'W2', V]);
+    expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
     await expect(field(page)).toHaveValue('abc');
   });
   test('создание Z, карандаш W и «abc»', async ({ page }) => {
@@ -491,33 +517,33 @@ test.describe('S-10: начатое после «К проектам» отме�
     await page.keyboard.press('Enter');
     await waitParked(page);
     await back(page);
-    await named(page, W, 'abc');
+    await named(page, FLOW_THREE, 'abc');
     await stay(page);
     expect(await onDisk(page)).toEqual([...ALL, 'Zulu']);
-    expect(await openOrNone(page)).toBe(X);
+    expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
     await expect(field(page)).toHaveValue('abc');
   });
   test('запись X, карандаш W и «W2», Enter', async ({ page }) => {
     await leaving(page);
-    await confirmName(page, W, 'W2');
-    const file = await fileOf(page, W);
+    await confirmName(page, FLOW_THREE, 'W2');
+    const file = await fileOf(page, FLOW_THREE);
 
     await stay(page);
-    expect(await onDisk(page)).toEqual([X, Y, 'W2', V]);
+    expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
     expect(await writesOf(page, file)).toBe(1);
     expect(await moved(page)).toBe(true);
     await expect(field(page)).toHaveCount(0);
   });
   test('запись X, карандаш W, Escape', async ({ page }) => {
     await leaving(page);
-    await named(page, W, 'abc');
+    await named(page, FLOW_THREE, 'abc');
     await page.keyboard.press('Escape');
     await stay(page);
     expect(await onDisk(page)).toEqual(ALL);
   });
   test('запись X, карандаш W, Escape и снова «К проектам»', async ({ page }) => {
     await leaving(page);
-    await pencil(page, W);
+    await pencil(page, FLOW_THREE);
     await page.keyboard.press('Escape');
     await back(page);
     await release(page);
@@ -529,11 +555,11 @@ test.describe('S-10: начатое после «К проектам» отме�
   });
   test('запись X, карандаш W и «W2», снова «К проектам» мышью', async ({ page }) => {
     await leaving(page);
-    await named(page, W, 'W2');
+    await named(page, FLOW_THREE, 'W2');
     await back(page);
     await release(page);
     await expect(projects(page)).toHaveCount(1);
-    expect(await onDisk(page)).toEqual([X, Y, 'W2', V]);
+    expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
     expect(await moved(page)).toBe(true);
   });
 });
@@ -553,12 +579,12 @@ test.describe('S-13: конец удаления не забирает фоку�
       if (what === 'строку 27-й') {
         await choose(page, NEXT);
       } else {
-        await key(page, 'queue').click();
+        await getPaletteItem(page, 'queue').click();
       }
 
       await release(page);
       await expect(schemaItem(page, GONE)).toHaveCount(0);
-      await opened(page, what === 'строку 27-й' ? NEXT : X);
+      await opened(page, what === 'строку 27-й' ? NEXT : DIAGRAM_ONE);
       await free(page);
       await pause(page, 400);
 
@@ -568,14 +594,14 @@ test.describe('S-13: конец удаления не забирает фоку�
         await pause(page, 700);
         expect(await openOrNone(page)).toBe(NEXT);
       } else {
-        await expect(key(page, 'queue')).toBeFocused();
+        await expect(getPaletteItem(page, 'queue')).toBeFocused();
         const before = (await typesOn(page)).length;
 
         await page.keyboard.press('Enter');
         await expect.poll(async () => (await typesOn(page)).length).toBe(before + 1);
         await pause(page, 400);
         expect((await typesOn(page)).length).toBe(before + 1);
-        expect(await openOrNone(page)).toBe(X);
+        expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
       }
 
       expect(await onDisk(page)).not.toContain(GONE);
@@ -600,16 +626,16 @@ test.describe('S-15: двойной щелчок по строке', () => {
       await start(page, { total: 4 });
 
       if (kind === 'испорченной') {
-        await spoil(page, Y);
+        await spoil(page, DIAGRAM_TWO);
       }
 
-      const file = await fileOf(page, Y);
+      const file = await fileOf(page, DIAGRAM_TWO);
 
       await slow(page, 100);
-      await row(page, Y).dblclick();
+      await row(page, DIAGRAM_TWO).dblclick();
 
       if (kind === 'целой') {
-        await opened(page, Y);
+        await opened(page, DIAGRAM_TWO);
       } else {
         await expect(alert(page)).toHaveCount(1);
       }
@@ -620,8 +646,10 @@ test.describe('S-15: двойной щелчок по строке', () => {
         (window as unknown as { __HELD__: { read(): void; log: string[] } }).__HELD__.log.slice(),
       );
 
-      expect(log.filter((c) => c.startsWith('readText') && c.endsWith(`/${file}`)).length).toBe(1);
-      expect(await openOrNone(page)).toBe(kind === 'целой' ? Y : X);
+      expect(
+        log.filter((call) => call.startsWith('readText') && call.endsWith(`/${file}`)).length,
+      ).toBe(1);
+      expect(await openOrNone(page)).toBe(kind === 'целой' ? DIAGRAM_TWO : DIAGRAM_ONE);
     });
   }
 });
@@ -632,7 +660,9 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
   const WINDOW = /features\/export\//;
   const gate = async (page: Page, what: RegExp) => {
     let go = () => {};
-    const held = new Promise<void>((done) => (go = done));
+    const held = new Promise<void>((done) => {
+      go = done;
+    });
     let asked = 0;
 
     await page.route(what, async (route) => {
@@ -649,11 +679,14 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
 
   const most = (page: Page) =>
     page.evaluate(() => {
-      const w = window as unknown as { __MOST__: number };
+      const testWindow = window as unknown as { __MOST__: number };
 
-      w.__MOST__ = 0;
+      testWindow.__MOST__ = 0;
       new MutationObserver(() => {
-        w.__MOST__ = Math.max(w.__MOST__, document.querySelectorAll('[role="dialog"]').length);
+        testWindow.__MOST__ = Math.max(
+          testWindow.__MOST__,
+          document.querySelectorAll('[role="dialog"]').length,
+        );
       }).observe(document.body, { childList: true, subtree: true });
     });
   const theMost = (page: Page) =>

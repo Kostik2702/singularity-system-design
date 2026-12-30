@@ -52,16 +52,22 @@ function strings(lang: Lang): Map<string, string> {
 }
 
 /** Куски строк языка вокруг подстановок, в которых есть кириллица: названия в проекте теста английские. */
-const pieces = (lang: 'ru' | 'uk'): string[] => [
-  ...new Set(
-    [...strings(lang).values()]
-      .flatMap((text) => text.split(/\{\{[^}]*\}\}/))
-      .filter((piece) => /\p{Script=Cyrillic}/u.test(piece)),
-  ),
-];
+function pieces(lang: 'ru' | 'uk'): string[] {
+  return [
+    ...new Set(
+      [...strings(lang).values()]
+        .flatMap((text) => text.split(/\{\{[^}]*\}\}/))
+        .filter((piece) => /\p{Script=Cyrillic}/u.test(piece)),
+    ),
+  ];
+}
+
 const FOREIGN = [...pieces('uk'), ...pieces('ru')];
+
 /** Украинские и русские строки переводов, найденные в тексте файла. */
-const foreignIn = (text: string): string[] => FOREIGN.filter((piece) => text.includes(piece));
+function foreignIn(text: string): string[] {
+  return FOREIGN.filter((piece) => text.includes(piece));
+}
 
 const MARKDOWN = ['nodes', 'edges', 'notes'].map((key) => `export.markdown.${key}`);
 const CONTRACTS = [
@@ -86,17 +92,20 @@ const CONTRACTS = [
   'incomplete',
   'formMismatch',
 ].map((key) => `export.${key}`);
+
 /** Подписи языка, которых в файле нет; `contracts` - есть ли у схемы раздел контрактов. */
-const missing = (text: string, lang: Lang, contracts: boolean): string[] =>
-  [
+function missing(text: string, lang: Lang, contracts: boolean): string[] {
+  return [
     ...MARKDOWN.map((key) => mainText(lang, key)),
     ...(contracts ? CONTRACTS.map((key) => contractsText(lang, key)) : []),
   ].filter((label) => !text.includes(label));
+}
 
 const EDGE = 'e1';
-const schema = (n: number, contracts: number): SeedSchema => {
-  const id = `sch_${n}`;
-  const name = `Sheet ${n}`;
+
+function schema(index: number, contracts: number): SeedSchema {
+  const id = `sch_${index}`;
+  const name = `Sheet ${index}`;
   const doc = JSON.parse(
     schemaText(
       id,
@@ -114,14 +123,17 @@ const schema = (n: number, contracts: number): SeedSchema => {
     doc.edges[0]!.contractCount = contracts;
   }
 
-  return { id, file: `schemas/s${n}.json`, name, text: JSON.stringify(doc) };
-};
+  return { id, file: `schemas/s${index}.json`, name, text: JSON.stringify(doc) };
+}
 
-const contractsPath = (n: number): string => `/projects/shop/schemas/s${n}.contracts.json`;
-const contractsOf = (n: number): string =>
-  JSON.stringify({
+function contractsPath(index: number): string {
+  return `/projects/shop/schemas/s${index}.contracts.json`;
+}
+
+function contractsOf(index: number): string {
+  return JSON.stringify({
     formatVersion: 1,
-    schemaId: `sch_${n}`,
+    schemaId: `sch_${index}`,
     edges: {
       [EDGE]: [
         {
@@ -146,21 +158,26 @@ const contractsOf = (n: number): string =>
       ],
     },
   });
+}
 
 /** Проект из трёх схем, открыта первая; `withContracts` - у каких схем есть контракты. */
 async function open(page: Page, withContracts: number[] = []): Promise<void> {
-  const schemas = [1, 2, 3].map((n) => schema(n, withContracts.includes(n) ? 2 : 0));
+  const schemas = [1, 2, 3].map((index) => schema(index, withContracts.includes(index) ? 2 : 0));
 
   await seedProjects(page, [{ folder: 'shop', id: 'prj_shop', name: 'Shop', schemas }]);
   await openSeeded(page, 'Shop', 'Sheet 1');
 
-  for (const n of withContracts) {
-    await put(page, contractsPath(n), contractsOf(n));
+  for (const index of withContracts) {
+    await put(page, contractsPath(index), contractsOf(index));
   }
 }
 
-const put = (page: Page, path: string, text: string): Promise<void> =>
-  page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [path, text] as const);
+function put(page: Page, path: string, text: string): Promise<void> {
+  return page.evaluate(([filePath, content]) => window.__SSD_TEST__!.putFile(filePath!, content!), [
+    path,
+    text,
+  ] as const);
+}
 
 /** Меняет язык интерфейса так, как это делают «Настройки». */
 async function speak(page: Page, lang: Lang): Promise<void> {
@@ -185,7 +202,9 @@ async function holdRead(page: Page, path: string) {
     };
     const read = MemoryStorage.prototype.readText;
     let release!: () => void;
-    const opened = new Promise<void>((done) => (release = done));
+    const opened = new Promise<void>((done) => {
+      release = done;
+    });
     const state = { asked: 0, release };
 
     (window as Held).__held = state;
@@ -206,7 +225,9 @@ async function holdRead(page: Page, path: string) {
   };
 }
 
-const asText = (file: Buffer): string => file.toString('utf8');
+function asText(file: Buffer): string {
+  return file.toString('utf8');
+}
 
 /** Открывает окно на языке `lang`, выбирает область и формат. */
 async function prepare(page: Page, scope: Scope, format: Format, lang: Lang): Promise<void> {
@@ -218,12 +239,19 @@ async function prepare(page: Page, scope: Scope, format: Format, lang: Lang): Pr
   await tid(page, `export-format-${format}`).click();
 }
 
-const press = (page: Page): Promise<void> => tid(page, 'export-run').click();
-const outcome = (page: Page): Promise<void> =>
-  expect(tid(page, 'export-result').or(tid(page, 'export-error'))).toBeVisible({ timeout: 30_000 });
+function press(page: Page): Promise<void> {
+  return tid(page, 'export-run').click();
+}
+
+function outcome(page: Page): Promise<void> {
+  return expect(tid(page, 'export-result').or(tid(page, 'export-error'))).toBeVisible({
+    timeout: 30_000,
+  });
+}
+
 /** Файлы хранилища с окончанием `suffix`: путь и base64. Массив чисел (`writtenFiles`) для трёх SVG идёт секунды. */
-const stored = (page: Page, suffix: string): Promise<[string, string][]> =>
-  page.evaluate((end) => {
+function stored(page: Page, suffix: string): Promise<[string, string][]> {
+  return page.evaluate((end) => {
     const snapshot = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string; data?: string }[];
     };
@@ -232,6 +260,7 @@ const stored = (page: Page, suffix: string): Promise<[string, string][]> =>
       .filter((node) => node.path.endsWith(end) && node.data !== undefined)
       .map((node): [string, string] => [node.path, node.data!]);
   }, suffix);
+}
 
 /** Ждёт конца удачной выгрузки, закрывает окно и возвращает записанные файлы: имя -> содержимое. */
 async function exported(page: Page, format: Format) {
@@ -260,7 +289,9 @@ test('X20 (S-1): язык сменился, пока ждали файл под�
   page,
 }) => {
   let release!: () => void;
-  const opened = new Promise<void>((done) => (release = done));
+  const opened = new Promise<void>((done) => {
+    release = done;
+  });
   let asked = 0;
 
   await page.route(/features\/export\/contracts-labels/, async (route) => {
@@ -300,8 +331,10 @@ test('X21 (S-2): язык сменился посреди выгрузки пр�
     expect(foreignIn(asText(file)), name).toEqual([]);
   }
 
-  for (const n of [1, 2, 3]) {
-    expect(missing(asText(files.get(`s${n}.md`)!), 'en', n === 3), `s${n}.md`).toEqual([]);
+  for (const index of [1, 2, 3]) {
+    expect(missing(asText(files.get(`s${index}.md`)!), 'en', index === 3), `s${index}.md`).toEqual(
+      [],
+    );
   }
 
   expect(asText(files.get('index.md')!)).toContain(mainText('en', 'export.markdown.schemas'));
@@ -309,8 +342,8 @@ test('X21 (S-2): язык сменился посреди выгрузки пр�
 });
 
 /** Меняет язык в миг, когда в странице появился лист выгрузки с номером из `plan`. */
-const speakAtSheets = (page: Page, plan: Record<number, Lang>): Promise<void> =>
-  page.evaluate(async (at) => {
+function speakAtSheets(page: Page, plan: Record<number, Lang>): Promise<void> {
+  return page.evaluate(async (at) => {
     const i18n = (await import(/* @vite-ignore */ '/src/i18n/index.ts' as string)) as {
       setLanguage(lang: string): Promise<unknown>;
     };
@@ -332,6 +365,7 @@ const speakAtSheets = (page: Page, plan: Record<number, Lang>): Promise<void> =>
       }
     }).observe(document.body, { childList: true, subtree: true });
   }, plan);
+}
 
 for (const [id, format, plan, last] of [
   ['X22 (S-3)', 'svg', { 2: 'uk' }, 'uk'],

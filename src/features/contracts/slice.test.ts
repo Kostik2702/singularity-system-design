@@ -4,7 +4,7 @@ import type { ContractsSlice } from '@/common/types/features/contracts/slice';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import { emptyContractsFile } from '@/model';
 import { createContractsSliceSnapshot } from './slice';
-import { edge, newStore, node } from './test-support';
+import { createEdge, newStore, createNode } from './test-support';
 
 function message(id: string, direction = 'forward'): Contract {
   return { id, form: 'async', name: 'Paid', channel: 'billing', direction } as Contract;
@@ -13,10 +13,10 @@ function message(id: string, direction = 'forward'): Contract {
 /** The slice of the link `e1`, taken before and after a command on the other link of the queue. */
 function sliceAround(others: Contract[], change: (store: EditorStore) => void) {
   const store = newStore(
-    [node('s1', 'service'), node('q', 'queue'), node('s2', 'service')],
+    [createNode('s1', 'service'), createNode('q', 'queue'), createNode('s2', 'service')],
     [
-      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
     ],
     { e1: [message('m1')], e2: others },
   );

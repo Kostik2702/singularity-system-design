@@ -124,7 +124,12 @@ describe('CodeBlock', () => {
       let resolve: () => void = () => {};
 
       vi.stubGlobal('navigator', {
-        clipboard: { writeText: () => new Promise<void>((r) => (resolve = r)) },
+        clipboard: {
+          writeText: () =>
+            new Promise<void>((settle) => {
+              resolve = settle;
+            }),
+        },
       });
       const view = render(<CodeBlock caption="Body" code="payload" {...labels} />);
 

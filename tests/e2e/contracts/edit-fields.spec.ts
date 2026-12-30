@@ -15,13 +15,22 @@ import {
 
 test.use({ locale: 'en-US' });
 
-const rows = (page: Page) => tid(page, 'contract-row');
-const view = (page: Page) => tid(page, 'contracts-view');
+function rows(page: Page) {
+  return tid(page, 'contract-row');
+}
+
+function view(page: Page) {
+  return tid(page, 'contracts-view');
+}
 
 type Rec = Record<string, unknown> & { id: string };
 type CFile = { edges: Record<string, Rec[]> };
 
-async function diskC(page: Page, cPath: string, until: (c: CFile) => boolean): Promise<CFile> {
+async function diskC(
+  page: Page,
+  cPath: string,
+  until: (contractsFile: CFile) => boolean,
+): Promise<CFile> {
   let last: CFile = { edges: {} };
 
   await expect
@@ -56,12 +65,19 @@ async function openNew(page: Page, key: string) {
   return { cPath, edge: `e_${key}` };
 }
 
-const editor = (page: Page) => tid(page, 'contract-editor');
-const box = (scope: Locator, name: string) => scope.getByRole('textbox', { name, exact: true });
-const blockOf = (scope: Locator, label: string) =>
-  scope
+function editor(page: Page) {
+  return tid(page, 'contract-editor');
+}
+
+function box(scope: Locator, name: string) {
+  return scope.getByRole('textbox', { name, exact: true });
+}
+
+function blockOf(scope: Locator, label: string) {
+  return scope
     .locator('[data-block]')
     .filter({ has: scope.page().getByRole('heading', { name: label, exact: true }) });
+}
 
 /** Добавляет поле в блок `label` в области `scope` и заполняет имя (тип — по умолчанию, `type` — выбрать, `required` — отметить). */
 async function addField(
@@ -119,13 +135,13 @@ test.describe('история и примеры', () => {
       const notJson = editor(page).getByText(/Example is not JSON/);
 
       await expect(notJson).toHaveCount(warn ? 1 : 0);
-      await diskC(page, cPath, (f) => f.edges[edge]?.[0]?.example === text);
+      await diskC(page, cPath, (contractsFile) => contractsFile.edges[edge]?.[0]?.example === text);
       await page.reload();
       await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
       await expect(tid(page, 'title-block')).toBeVisible();
-      const c = JSON.parse((await fileText(page, cPath))!) as CFile;
+      const contractsFile = JSON.parse((await fileText(page, cPath))!) as CFile;
 
-      expect(c.edges[edge]![0]!.example).toBe(text);
+      expect(contractsFile.edges[edge]![0]!.example).toBe(text);
     });
   }
 
@@ -137,9 +153,13 @@ test.describe('история и примеры', () => {
     await expect(editor(page).getByText(/Example is not JSON/)).toHaveCount(1); // контроль: предупреждение бывает
     await ex.fill('');
     await expect(editor(page).getByText(/Example is not JSON/)).toHaveCount(0);
-    const c = await diskC(page, cPath, (f) => (f.edges[edge]?.[0]?.example ?? '') === '');
+    const contractsFile = await diskC(
+      page,
+      cPath,
+      (contractsFile) => (contractsFile.edges[edge]?.[0]?.example ?? '') === '',
+    );
 
-    expect(c.edges[edge]![0]!.example ?? '').toBe('');
+    expect(contractsFile.edges[edge]![0]!.example ?? '').toBe('');
   });
 });
 
@@ -161,13 +181,13 @@ test.describe('S-04.8, S-05 поля данных', () => {
     const row = await addField(editor(page), 'Request body', 'grant_type', { required: true });
 
     await box(row, 'Description').fill('password or refresh_token');
-    const c = await diskC(page, cPath, (f) => {
-      const body = (f.edges[edge]?.[0]?.body ?? []) as Rec[];
+    const contractsFile = await diskC(page, cPath, (contractsFile) => {
+      const body = (contractsFile.edges[edge]?.[0]?.body ?? []) as Rec[];
 
       return body[0]?.description === 'password or refresh_token';
     });
 
-    expect((c.edges[edge]![0]!.body as Rec[])[0]).toMatchObject({
+    expect((contractsFile.edges[edge]![0]!.body as Rec[])[0]).toMatchObject({
       name: 'grant_type',
       type: 'string',
       required: true,
@@ -183,7 +203,7 @@ test.describe('S-04.8, S-05 поля данных', () => {
     page,
   }) => {
     await openNew(page, 'http');
-    const dup = (s: Locator) => s.getByText('Name repeats');
+    const dup = (scope: Locator) => scope.getByText('Name repeats');
 
     await addField(editor(page), 'Request body', 'username');
     const second = await addField(editor(page), 'Request body', 'username');
@@ -208,20 +228,21 @@ test.describe('S-04.8, S-05 поля данных', () => {
 
     await editor(page).getByRole('button', { name: 'Add field: Request body' }).click();
     await expect(editor(page).getByText('Field without a name')).toHaveCount(1);
-    const c = await diskC(
+    const contractsFile = await diskC(
       page,
       cPath,
-      (f) => ((f.edges[edge]?.[0]?.body as Rec[] | undefined)?.length ?? 0) === 1,
+      (contractsFile) =>
+        ((contractsFile.edges[edge]?.[0]?.body as Rec[] | undefined)?.length ?? 0) === 1,
     );
 
-    expect((c.edges[edge]![0]!.body as Rec[])[0]!.name).toBe('');
+    expect((contractsFile.edges[edge]![0]!.body as Rec[])[0]!.name).toBe('');
   });
 
   test('S-05.8 перемещение поля вверх и отмена', async ({ page }) => {
     const { cPath, edge } = await openNew(page, 'http');
 
-    for (const n of ['a', 'b', 'c']) {
-      await addField(editor(page), 'Request body', n);
+    for (const name of ['a', 'b', 'c']) {
+      await addField(editor(page), 'Request body', name);
     }
 
     const names = async () =>
@@ -229,7 +250,8 @@ test.describe('S-04.8, S-05 поля данных', () => {
         await diskC(
           page,
           cPath,
-          (f) => ((f.edges[edge]?.[0]?.body as Rec[] | undefined)?.length ?? 0) === 3,
+          (contractsFile) =>
+            ((contractsFile.edges[edge]?.[0]?.body as Rec[] | undefined)?.length ?? 0) === 3,
         )
       ).edges[edge]![0]!.body as Rec[];
     const block = blockOf(editor(page), 'Request body');
@@ -256,18 +278,23 @@ test.describe('S-04.8, S-05 поля данных', () => {
     await diskC(
       page,
       cPath,
-      (f) => ((f.edges[edge]?.[0]?.responses as Rec[] | undefined)?.length ?? 0) === 2,
+      (contractsFile) =>
+        ((contractsFile.edges[edge]?.[0]?.responses as Rec[] | undefined)?.length ?? 0) === 2,
     );
     await editor(page).getByRole('button', { name: 'Delete response: Response 2' }).click();
-    const c = await diskC(
+    const contractsFile = await diskC(
       page,
       cPath,
-      (f) => (f.edges[edge]?.[0]?.responses as Rec[]).length === 1,
+      (contractsFile) => (contractsFile.edges[edge]?.[0]?.responses as Rec[]).length === 1,
     );
 
-    expect((c.edges[edge]![0]!.responses as Rec[])[0]!.status).toBe(200);
+    expect((contractsFile.edges[edge]![0]!.responses as Rec[])[0]!.status).toBe(200);
     await tid(page, 'btn-undo').click();
-    await diskC(page, cPath, (f) => (f.edges[edge]?.[0]?.responses as Rec[]).length === 2);
+    await diskC(
+      page,
+      cPath,
+      (contractsFile) => (contractsFile.edges[edge]?.[0]?.responses as Rec[]).length === 2,
+    );
   });
 });
 
@@ -294,13 +321,14 @@ test.describe('S-06 HTTP', () => {
       ).fill(code);
     }
 
-    const c = await diskC(
+    const contractsFile = await diskC(
       page,
       cPath,
-      (f) => ((f.edges[edge]?.[0]?.responses as Rec[] | undefined)?.length ?? 0) === 3,
+      (contractsFile) =>
+        ((contractsFile.edges[edge]?.[0]?.responses as Rec[] | undefined)?.length ?? 0) === 3,
     );
 
-    expect(c.edges[edge]![0]).toMatchObject({ method: 'POST', path: '/oauth/token' });
+    expect(contractsFile.edges[edge]![0]).toMatchObject({ method: 'POST', path: '/oauth/token' });
     await page.getByRole('button', { name: 'Done' }).click();
     const article = page.getByRole('article');
 
@@ -432,7 +460,8 @@ test.describe('S-07 gRPC', () => {
     await diskC(
       page,
       cPath,
-      (f) => ((f.edges[edge]?.[0]?.errors as Rec[] | undefined)?.length ?? 0) === 2,
+      (contractsFile) =>
+        ((contractsFile.edges[edge]?.[0]?.errors as Rec[] | undefined)?.length ?? 0) === 2,
     );
     await page.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'Back to list' }).click();
@@ -492,13 +521,14 @@ test.describe('S-08 WebSocket', () => {
 
     await editor(page).getByRole('button', { name: 'Add error' }).click();
     await box(editor(page).getByRole('group', { name: 'Error 1' }), 'Code').fill('4401');
-    const c = await diskC(
+    const contractsFile = await diskC(
       page,
       cPath,
-      (f) => (f.edges[edge]?.[0]?.errors as Rec[] | undefined)?.[0]?.code === '4401',
+      (contractsFile) =>
+        (contractsFile.edges[edge]?.[0]?.errors as Rec[] | undefined)?.[0]?.code === '4401',
     );
 
-    expect((c.edges[edge]![0]!.replies as Rec[]).map((r) => r.name)).toEqual([
+    expect((contractsFile.edges[edge]![0]!.replies as Rec[]).map((reply) => reply.name)).toEqual([
       'subscribed',
       'message',
     ]);
@@ -521,13 +551,14 @@ test.describe('S-08 WebSocket', () => {
       .getByRole('radio')
       .nth(1)
       .click();
-    const c = await diskC(
+    const contractsFile = await diskC(
       page,
       cPath,
-      (f) => (f.edges[edge]?.[0]?.message as Rec | undefined)?.direction === 'backward',
+      (contractsFile) =>
+        (contractsFile.edges[edge]?.[0]?.message as Rec | undefined)?.direction === 'backward',
     );
 
-    expect((c.edges[edge]![0]!.message as Rec).name).toBe('ping');
+    expect((contractsFile.edges[edge]![0]!.message as Rec).name).toBe('ping');
   });
 });
 
@@ -549,7 +580,11 @@ test.describe('S-09 Async без очереди', () => {
 
     await box(editor(page), 'Message name').fill('PaymentSucceeded');
     await box(editor(page), 'Channel').fill('payments.events');
-    await diskC(page, cPath, (f) => f.edges[edge]?.[0]?.channel === 'payments.events');
+    await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges[edge]?.[0]?.channel === 'payments.events',
+    );
     await page.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page).first()).toContainText('PaymentSucceeded');
@@ -569,9 +604,13 @@ test.describe('S-09 Async без очереди', () => {
       .getByRole('group', { name: 'Direction' })
       .getByRole('radio', { name: 'Orders → Payments' })
       .click();
-    const c = await diskC(page, cPath, (f) => f.edges['e_pay']?.[0]?.direction === 'backward');
+    const contractsFile = await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges['e_pay']?.[0]?.direction === 'backward',
+    );
 
-    expect(c.edges['e_pay']![0]!.name).toBe('RefundRequested');
+    expect(contractsFile.edges['e_pay']![0]!.name).toBe('RefundRequested');
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(view(page)).toContainText('Orders → Payments: RefundRequested');
     await expect(view(page)).not.toContainText('Payments → Orders');
@@ -584,7 +623,11 @@ test.describe('S-09 Async без очереди', () => {
 
     await box(editor(page), 'Message name').fill('PaymentSucceeded');
     await box(editor(page), 'Channel').fill('payments.events');
-    await diskC(page, cPath, (f) => f.edges[edge]?.[0]?.name === 'PaymentSucceeded');
+    await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges[edge]?.[0]?.name === 'PaymentSucceeded',
+    );
     await page.getByRole('button', { name: 'Back to list' }).click();
     await page.getByRole('button', { name: 'Add contract' }).click();
     await box(editor(page), 'Message name').fill('PaymentSucceeded');
@@ -612,19 +655,20 @@ test.describe('S-10 Data, S-11 Generic', () => {
     await expect(editor(page)).not.toContainText(/not filled in/i);
     await addField(editor(page), 'Condition', 'id', { required: true });
 
-    for (const n of ['id', 'status', 'total']) {
-      await addField(editor(page), 'Result', n);
+    for (const name of ['id', 'status', 'total']) {
+      await addField(editor(page), 'Result', name);
     }
 
     await editor(page).getByRole('button', { name: 'Add error' }).click();
     await box(editor(page).getByRole('group', { name: 'Error 1' }), 'Code').fill('not_found');
-    const c = await diskC(
+    const contractsFile = await diskC(
       page,
       cPath,
-      (f) => (f.edges[edge]?.[0]?.errors as Rec[] | undefined)?.[0]?.code === 'not_found',
+      (contractsFile) =>
+        (contractsFile.edges[edge]?.[0]?.errors as Rec[] | undefined)?.[0]?.code === 'not_found',
     );
 
-    expect(c.edges[edge]![0]).toMatchObject({ operation: 'read', object: 'orders' });
+    expect(contractsFile.edges[edge]![0]).toMatchObject({ operation: 'read', object: 'orders' });
     await page.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page).first()).toContainText('read orders');
@@ -648,14 +692,15 @@ test.describe('S-10 Data, S-11 Generic', () => {
     await diskC(
       page,
       cPath,
-      (f) => (f.edges[edge]?.[0]?.errors as Rec[] | undefined)?.[0]?.code === 'E_AUTH',
+      (contractsFile) =>
+        (contractsFile.edges[edge]?.[0]?.errors as Rec[] | undefined)?.[0]?.code === 'E_AUTH',
     );
     await page.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'Back to list' }).click();
     const row = rows(page).first();
 
-    for (const s of ['UploadStatement', 'receiptId', 'E_AUTH']) {
-      await expect(row).toContainText(s);
+    for (const text of ['UploadStatement', 'receiptId', 'E_AUTH']) {
+      await expect(row).toContainText(text);
     }
   });
 
@@ -665,18 +710,24 @@ test.describe('S-10 Data, S-11 Generic', () => {
     const { cPath, edge } = await openNew(page, 'soap');
 
     await box(editor(page), 'Operation name').fill('Ping');
-    const c = await diskC(page, cPath, (f) => f.edges[edge]?.[0]?.operation === 'Ping');
+    const contractsFile = await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges[edge]?.[0]?.operation === 'Ping',
+    );
 
-    expect(c.edges[edge]![0]!.form).toBe('generic');
+    expect(contractsFile.edges[edge]![0]!.form).toBe('generic');
     const snap = await page.evaluate(() => window.sessionStorage.getItem('ssd.web-storage.v1')!);
     const schemas = (JSON.parse(snap) as { nodes: { path: string; data?: string }[] }).nodes
       .filter(
-        (n) =>
-          n.data !== undefined && n.path.endsWith('.json') && !n.path.endsWith('.contracts.json'),
+        (node) =>
+          node.data !== undefined &&
+          node.path.endsWith('.json') &&
+          !node.path.endsWith('.contracts.json'),
       )
-      .map((n) => atob(n.data!));
+      .map((node) => atob(node.data!));
 
-    expect(schemas.some((s) => /"type":\s*"soap"/.test(s))).toBe(true);
+    expect(schemas.some((schema) => /"type":\s*"soap"/.test(schema))).toBe(true);
   });
 });
 
@@ -690,17 +741,15 @@ test.describe('SSD-560 вложенные поля, вид вызова, оче�
     await addField(editor(page), 'Request body', 'customer', { type: 'object' });
     await addField(editor(page), 'Request body', 'customer.id');
     await addField(editor(page), 'Request body', 'items[].sku');
-    const c = await diskC(page, cPath, (f) => {
-      const body = (f.edges[edge]?.[0]?.body ?? []) as Rec[];
+    const contractsFile = await diskC(page, cPath, (contractsFile) => {
+      const body = (contractsFile.edges[edge]?.[0]?.body ?? []) as Rec[];
 
       return body.length === 3 && body[2]?.name === 'items[].sku';
     });
 
-    expect(((c.edges[edge]![0]!.body as Rec[]) ?? []).map((f) => f.name)).toEqual([
-      'customer',
-      'customer.id',
-      'items[].sku',
-    ]);
+    expect(
+      ((contractsFile.edges[edge]![0]!.body as Rec[]) ?? []).map((field) => field.name),
+    ).toEqual(['customer', 'customer.id', 'items[].sku']);
     await page.getByRole('button', { name: 'Done' }).click();
     const article = page.getByRole('article');
     const cell = (name: string) => article.getByRole('cell', { name, exact: true }).first();
@@ -753,7 +802,11 @@ test.describe('SSD-560 вложенные поля, вид вызова, оче�
       await box(editor(page), 'Method').fill('Watch');
       await editor(page).getByRole('combobox', { name: 'Call kind' }).click();
       await page.getByRole('option', { name: kind, exact: true }).click();
-      await diskC(page, cPath, (f) => f.edges['e_g']?.[0]?.call !== undefined);
+      await diskC(
+        page,
+        cPath,
+        (contractsFile) => contractsFile.edges['e_g']?.[0]?.call !== undefined,
+      );
       await page.getByRole('button', { name: 'Done' }).click();
       const flow = page.getByRole('list', { name: 'Interaction' });
       const stream = (dir: string) =>
@@ -804,7 +857,11 @@ test.describe('SSD-560 вложенные поля, вид вызова, оче�
     }
 
     await box(editor(page), 'Message name').fill('OrderArchived');
-    await diskC(page, cPath, (f) => f.edges['e_qq']?.[0]?.name === 'OrderArchived');
+    await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges['e_qq']?.[0]?.name === 'OrderArchived',
+    );
     // редактор: нет выбора роли «Publishes / Reads»
     await expect(editor(page).getByRole('radio', { name: /^(Publishes|Reads)$/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Done' }).click();
@@ -836,9 +893,16 @@ test.describe('SSD-560 вложенные поля, вид вызова, оче�
       .getByRole('radio', { name: 'upsert' })
       .click();
     await box(editor(page), 'Data object').fill('session:{userId}');
-    const c = await diskC(page, cPath, (f) => f.edges['e_d']?.[0]?.object === 'session:{userId}');
+    const contractsFile = await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges['e_d']?.[0]?.object === 'session:{userId}',
+    );
 
-    expect(c.edges['e_d']![0]).toMatchObject({ operation: 'upsert', object: 'session:{userId}' });
+    expect(contractsFile.edges['e_d']![0]).toMatchObject({
+      operation: 'upsert',
+      object: 'session:{userId}',
+    });
     await expect(editor(page)).not.toContainText(/not filled in/i);
     await page.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'Back to list' }).click();

@@ -8,7 +8,7 @@ import {
   place,
   selectNode,
   setType,
-  snapshot,
+  takeSnapshot,
   tid,
 } from './support';
 
@@ -18,29 +18,32 @@ import {
 
 test.use({ locale: 'en-US' });
 
-const rows = (page: Page): Locator => tid(page, 'inspector-edge-row');
+function rows(page: Page): Locator {
+  return tid(page, 'inspector-edge-row');
+}
 
 /** Лист: Alpha (client) → Sigma (service) → Gamma (database), и Alpha → Delta (cache), которая Sigma не касается. */
 async function sheetWithEdges(page: Page) {
   await openEmptySheet(page, 'Notes');
-  const a = await place(page, 'client', 60, 120, 'Alpha');
-  const s = await place(page, 'service', 420, 120, 'Sigma');
-  const c = await place(page, 'database', 780, 120, 'Gamma');
-  const d = await place(page, 'cache', 60, 420, 'Delta');
+  const first = await place(page, 'client', 60, 120, 'Alpha');
+  const sigma = await place(page, 'service', 420, 120, 'Sigma');
+  const third = await place(page, 'database', 780, 120, 'Gamma');
+  const fourth = await place(page, 'cache', 60, 420, 'Delta');
 
-  await connect(page, a, 'right', s, 'left');
+  await connect(page, first, 'right', sigma, 'left');
   await expect(edges(page)).toHaveCount(1);
-  await connect(page, s, 'right', c, 'left');
+  await connect(page, sigma, 'right', third, 'left');
   await expect(edges(page)).toHaveCount(2);
-  await connect(page, a, 'bottom', d, 'top');
+  await connect(page, first, 'bottom', fourth, 'top');
   await expect(edges(page)).toHaveCount(3);
   await blank(page);
 
-  return { a, s, c, d };
+  return { a: first, s: sigma, c: third, d: fourth };
 }
 
-const edgeIdsOf = async (page: Page): Promise<string[]> =>
-  (await snapshot(page)).edges.map((e) => e.id);
+async function edgeIdsOf(page: Page): Promise<string[]> {
+  return (await takeSnapshot(page)).edges.map((edge) => edge.id);
+}
 
 test.describe('SSD-212: заметка и связи', () => {
   test('N1: смена типа на Note убирает входящую и исходящую связи, чужая связь остаётся; один Ctrl/Cmd+Z возвращает тип и связи', async ({
@@ -54,7 +57,7 @@ test.describe('SSD-212: заметка и связи', () => {
     await selectNode(page, sigma);
     await expect(rows(page)).toHaveCount(2);
     await blank(page);
-    const before = await snapshot(page);
+    const before = await takeSnapshot(page);
 
     expect(before.edges).toHaveLength(3);
 
@@ -72,7 +75,7 @@ test.describe('SSD-212: заметка и связи', () => {
     await page.keyboard.press('ControlOrMeta+z');
     await expect(sigma).toHaveAttribute('data-node-type', 'service');
     await expect(edges(page)).toHaveCount(3);
-    expect(await snapshot(page)).toEqual(before);
+    expect(await takeSnapshot(page)).toEqual(before);
 
     // повтор снова убирает обе связи
     await page.keyboard.press('ControlOrMeta+Shift+z');
@@ -105,29 +108,29 @@ test.describe('SSD-212: заметка и связи', () => {
     page,
   }) => {
     await openEmptySheet(page, 'Notes');
-    const a = await place(page, 'client', 60, 120, 'Alpha');
-    const n = await place(page, 'note', 480, 120, 'Memo');
-    const b = await place(page, 'service', 60, 460, 'Beta');
+    const first = await place(page, 'client', 60, 120, 'Alpha');
+    const note = await place(page, 'note', 480, 120, 'Memo');
+    const second = await place(page, 'service', 60, 460, 'Beta');
 
     await expect(nodes(page)).toHaveCount(3);
 
     // к телу заметки: точек соединения у неё нет, жест кончается над её телом
-    const box = (await n.boundingBox())!;
+    const box = (await note.boundingBox())!;
 
-    await a.hover();
-    const handle = (await a.locator('.react-flow__handle-right').first().boundingBox())!;
+    await first.hover();
+    const handle = (await first.locator('.react-flow__handle-right').first().boundingBox())!;
 
     await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 10 });
     await page.mouse.up();
-    await expect(n.locator('.react-flow__handle')).toHaveCount(0);
+    await expect(note.locator('.react-flow__handle')).toHaveCount(0);
 
     // контроль: тот же жест к телу сервиса создаёт связь
-    const target = (await b.boundingBox())!;
+    const target = (await second.boundingBox())!;
 
-    await a.hover();
-    const bottom = (await a.locator('.react-flow__handle-bottom').first().boundingBox())!;
+    await first.hover();
+    const bottom = (await first.locator('.react-flow__handle-bottom').first().boundingBox())!;
 
     await page.mouse.move(bottom.x + bottom.width / 2, bottom.y + bottom.height / 2);
     await page.mouse.down();
@@ -137,10 +140,10 @@ test.describe('SSD-212: заметка и связи', () => {
 
     // у заметки связей нет и в модели
     await blank(page);
-    await selectNode(page, n);
+    await selectNode(page, note);
     await expect(rows(page)).toHaveCount(0);
     await blank(page);
-    await selectNode(page, a);
+    await selectNode(page, first);
     await expect(rows(page)).toHaveCount(1);
   });
 });

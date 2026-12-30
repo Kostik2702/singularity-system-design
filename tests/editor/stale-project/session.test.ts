@@ -11,12 +11,12 @@ import { createCloseGuard } from '@/app/close-guard';
 import { contractsFileOf } from '@/storage/projects';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import {
-  A,
-  B,
-  D,
+  SCHEMA_A,
+  SCHEMA_B,
+  SCHEMA_D,
   OF_Y,
-  X,
-  Z,
+  SCHEMA_X,
+  SCHEMA_Z,
   contractsOf,
   markOf,
   memoryWorld,
@@ -24,35 +24,39 @@ import {
   ok,
   part,
   schemaOf,
-  text,
+  toJsonText,
 } from '@tests/storage/stale-project/support';
 import type { Seed, World } from '@tests/storage/stale-project/support';
 
-const until = (check: () => void | Promise<void>) =>
-  vi.waitFor(check, { timeout: 5000, interval: 10 });
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
+function until(check: () => void | Promise<void>) {
+  return vi.waitFor(check, { timeout: 5000, interval: 10 });
+}
+
+function settle() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 20));
+}
 
 /** Window 1 as a session of the screen, its first schema open. */
-async function screen(options: { autosave: boolean; seeds?: Seed[] }) {
-  const w = await memoryWorld(options.seeds ?? [X, Z]);
+async function openScreen(options: { autosave: boolean; seeds?: Seed[] }) {
+  const world = await memoryWorld(options.seeds ?? [SCHEMA_X, SCHEMA_Z]);
 
   // the index of the schemas promises the contract that is in the file
-  for (const seed of options.seeds ?? [X, Z]) {
+  for (const seed of options.seeds ?? [SCHEMA_X, SCHEMA_Z]) {
     const schema = schemaOf(seed.id, seed.name) as unknown as { edges: object[] };
 
-    schema.edges = schema.edges.map((e) => ({ ...e, contractCount: 1 }));
-    await w.put(seed.file, text(schema));
+    schema.edges = schema.edges.map((edge) => ({ ...edge, contractCount: 1 }));
+    await world.put(seed.file, toJsonText(schema));
     // a reversal turns the responsibility round, so both files change
     const contracts = contractsOf(seed.id) as unknown as { edges: Record<string, object[]> };
 
-    contracts.edges.e_1 = contracts.edges.e_1!.map((c) => ({
-      ...c,
+    contracts.edges.e_1 = contracts.edges.e_1!.map((contract) => ({
+      ...contract,
       responsibility: { from: 'A' },
     }));
-    await w.put(contractsFileOf(seed.file), text(contracts));
+    await world.put(contractsFileOf(seed.file), toJsonText(contracts));
   }
 
-  const { st, project } = await w.open();
+  const { st, project } = await world.open();
   const onLeave = vi.fn();
   const session = createProjectSession({
     storage: st,
@@ -70,7 +74,7 @@ async function screen(options: { autosave: boolean; seeds?: Seed[] }) {
   });
 
   return {
-    w,
+    w: world,
     st,
     session,
     open,
@@ -102,74 +106,78 @@ async function screen(options: { autosave: boolean; seeds?: Seed[] }) {
   };
 }
 
-type Screen = Awaited<ReturnType<typeof screen>>;
-const nodesIn = async (w: World, file: string): Promise<string[]> =>
-  (JSON.parse(await w.get(file)) as { nodes: { name: string }[] }).nodes.map((n) => n.name);
+type Screen = Awaited<ReturnType<typeof openScreen>>;
+
+async function nodesIn(world: World, file: string): Promise<string[]> {
+  return (JSON.parse(await world.get(file)) as { nodes: { name: string }[] }).nodes.map(
+    (node) => node.name,
+  );
+}
 
 it('S-5 repeated saves make no more copies, also after window 2 deletes X once more', async () => {
-  const s = await screen({ autosave: true });
-  const { w } = s;
+  const screen = await openScreen({ autosave: true });
+  const { w } = screen;
   const { y } = await namesake(w);
   const before = await w.snap();
   const names = await w.names();
 
-  for (const n of [1, 2, 3]) {
-    s.mark(`edit ${n}`, `n_e${n}`);
-    await until(() => expect(s.status()).toBe('saved'));
+  for (const index of [1, 2, 3]) {
+    screen.mark(`edit ${index}`, `n_e${index}`);
+    await until(() => expect(screen.status()).toBe('saved'));
   }
 
-  expect((await w.names()).filter((n) => !names.includes(n))).toEqual(['x-2.json']);
+  expect((await w.names()).filter((name) => !names.includes(name))).toEqual(['x-2.json']);
   expect(await nodesIn(w, 'schemas/x-2.json')).toEqual(
     expect.arrayContaining(['edit 1', 'edit 2', 'edit 3']),
   );
 
   const two = await w.open();
 
-  ok(await two.drop(X.id));
+  ok(await two.drop(SCHEMA_X.id));
   expect(await w.has('schemas/x-2.json')).toBe(false);
-  s.mark('edit 4', 'n_e4');
-  await until(() => expect(s.status()).toBe('saved'));
+  screen.mark('edit 4', 'n_e4');
+  await until(() => expect(screen.status()).toBe('saved'));
   const places = await w.places();
 
-  expect(places.filter(([id]) => id === X.id)).toHaveLength(1);
+  expect(places.filter(([id]) => id === SCHEMA_X.id)).toHaveLength(1);
   const holders = [];
 
-  for (const n of (await w.names()).filter((name) => !name.includes('contracts'))) {
-    if (JSON.parse(await w.get(`schemas/${n}`)).id === X.id) {
-      holders.push(`schemas/${n}`);
+  for (const file of (await w.names()).filter((name) => !name.includes('contracts'))) {
+    if (JSON.parse(await w.get(`schemas/${file}`)).id === SCHEMA_X.id) {
+      holders.push(`schemas/${file}`);
     }
   }
 
-  expect(holders).toEqual([await w.fileOf(X.id)]);
+  expect(holders).toEqual([await w.fileOf(SCHEMA_X.id)]);
   expect(await nodesIn(w, holders[0]!)).toContain('edit 4');
   expect(part(await w.snap(), OF_Y)).toEqual(part(before, OF_Y));
-  expect(await w.fileOf(y)).toBe(X.file);
+  expect(await w.fileOf(y)).toBe(SCHEMA_X.file);
   await w.healthy();
 }, 20_000);
 
 describe('S-7 the edit is not saved yet and X is left', () => {
-  it.each<[string, (s: Screen) => Promise<void>]>([
+  it.each<[string, (screen: Screen) => Promise<void>]>([
     [
       'to Z',
-      async (s) => {
-        s.session.select(Z.id);
-        await until(() => expect(s.open().schemaId).toBe(Z.id));
+      async (screen) => {
+        screen.session.select(SCHEMA_Z.id);
+        await until(() => expect(screen.open().schemaId).toBe(SCHEMA_Z.id));
       },
     ],
     [
       'to the list of projects',
-      async (s) => {
-        s.session.leave();
-        await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
+      async (screen) => {
+        screen.session.leave();
+        await until(() => expect(screen.onLeave).toHaveBeenCalledTimes(1));
       },
     ],
     [
       'with the window',
-      async (s) => {
+      async (screen) => {
         const asked = vi.fn();
 
-        s.guard.subscribe(() => s.guard.getState().open && asked());
-        const closing = s.close();
+        screen.guard.subscribe(() => screen.guard.getState().open && asked());
+        const closing = screen.close();
 
         await closing.done;
         expect(closing.stopped()).toBe(false);
@@ -177,144 +185,157 @@ describe('S-7 the edit is not saved yet and X is left', () => {
       },
     ],
   ])('%s: no question, nothing is lost', async (_label, go) => {
-    const s = await screen({ autosave: true });
-    const { y } = await namesake(s.w);
-    const before = await s.w.snap();
+    const screen = await openScreen({ autosave: true });
+    const { y } = await namesake(screen.w);
+    const before = await screen.w.snap();
 
-    s.mark('late edit', 'n_late');
-    expect(s.status()).toBe('dirty');
-    await go(s);
-    expect(s.question()).toBeNull();
-    expect(part(await s.w.snap(), OF_Y)).toEqual(part(before, OF_Y));
-    const project = await s.w.healthy();
+    screen.mark('late edit', 'n_late');
+    expect(screen.status()).toBe('dirty');
+    await go(screen);
+    expect(screen.question()).toBeNull();
+    expect(part(await screen.w.snap(), OF_Y)).toEqual(part(before, OF_Y));
+    const project = await screen.w.healthy();
 
     expect(
       project.manifest.schemas
-        .filter((e) => e.name === 'x')
-        .map((e) => e.id)
+        .filter((entry) => entry.name === 'x')
+        .map((entry) => entry.id)
         .sort(),
-    ).toEqual([X.id, y].sort());
-    expect(await nodesIn(s.w, (await s.w.fileOf(X.id))!)).toContain('late edit');
+    ).toEqual([SCHEMA_X.id, y].sort());
+    expect(await nodesIn(screen.w, (await screen.w.fileOf(SCHEMA_X.id))!)).toContain('late edit');
   });
 });
 
 it('S-9 X is deleted in this window and its autosave comes late: X does not come back', async () => {
-  const s = await screen({ autosave: true });
+  const screen = await openScreen({ autosave: true });
 
-  s.mark('late edit', 'n_late');
+  screen.mark('late edit', 'n_late');
   let release = (): void => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
 
   // the deletion is under way: it waits before its write of project.json
-  s.st.before('writeText', 'project.json', 1, () => held);
-  const removed = s.session.remove(X.id);
+  screen.st.before('writeText', 'project.json', 1, () => held);
+  const removed = screen.session.remove(SCHEMA_X.id);
 
-  await until(() => expect(s.status()).toBe('saving')); // the timer of the autosave fired
+  await until(() => expect(screen.status()).toBe('saving')); // the timer of the autosave fired
   release();
   expect(await removed).toEqual({ ok: true });
   await settle();
-  expect((await s.w.places()).map(([id]) => id)).toEqual([Z.id]);
-  expect(s.session.getSnapshot().project.manifest.schemas.map((e) => e.id)).toEqual([Z.id]);
-  expect(await s.w.names()).toEqual(['z.contracts.json', 'z.json']);
-  await s.w.healthy();
+  expect((await screen.w.places()).map(([id]) => id)).toEqual([SCHEMA_Z.id]);
+  expect(screen.session.getSnapshot().project.manifest.schemas.map((entry) => entry.id)).toEqual([
+    SCHEMA_Z.id,
+  ]);
+  expect(await screen.w.names()).toEqual(['z.contracts.json', 'z.json']);
+  await screen.w.healthy();
 });
 
 it('S-18 the name another window gave to Z is not taken back', async () => {
-  const s = await screen({ autosave: false });
+  const screen = await openScreen({ autosave: false });
 
-  ok(await (await s.w.open()).rename(Z.id, 'Новое имя'));
-  s.mark('edit of X', 'n_x');
-  await s.open().persistence.save();
-  expect(s.status()).toBe('saved');
-  s.session.select(Z.id);
-  await until(() => expect(s.open().schemaId).toBe(Z.id));
-  s.mark('edit of Z', 'n_z');
-  await s.open().persistence.save();
-  expect(s.status()).toBe('saved');
-  expect((await s.w.entries()).find((e) => e.id === Z.id)?.name).toBe('Новое имя');
-  expect(JSON.parse(await s.w.get(Z.file)).name).toBe('Новое имя');
-  expect(await nodesIn(s.w, Z.file)).toContain('edit of Z');
+  ok(await (await screen.w.open()).rename(SCHEMA_Z.id, 'Новое имя'));
+  screen.mark('edit of X', 'n_x');
+  await screen.open().persistence.save();
+  expect(screen.status()).toBe('saved');
+  screen.session.select(SCHEMA_Z.id);
+  await until(() => expect(screen.open().schemaId).toBe(SCHEMA_Z.id));
+  screen.mark('edit of Z', 'n_z');
+  await screen.open().persistence.save();
+  expect(screen.status()).toBe('saved');
+  expect((await screen.w.entries()).find((entry) => entry.id === SCHEMA_Z.id)?.name).toBe(
+    'Новое имя',
+  );
+  expect(JSON.parse(await screen.w.get(SCHEMA_Z.file)).name).toBe('Новое имя');
+  expect(await nodesIn(screen.w, SCHEMA_Z.file)).toContain('edit of Z');
 });
 
 /** The contracts are open, the edge that has them is reversed. */
-async function reversed(s: Screen, arrange: (s: Screen) => Promise<unknown>) {
-  await s.open().contracts.enter();
-  expect(s.open().store.getState().contracts.kind).toBe('ready');
-  await arrange(s);
-  expect(s.dispatch({ type: 'reverseEdge', id: 'e_1' })).toMatchObject({ ok: true });
-  expect(s.open().persistence.hasSettledContracts()).toBe(false);
+async function reversed(screen: Screen, arrange: (screen: Screen) => Promise<unknown>) {
+  await screen.open().contracts.enter();
+  expect(screen.open().store.getState().contracts.kind).toBe('ready');
+  await arrange(screen);
+  expect(screen.dispatch({ type: 'reverseEdge', id: 'e_1' })).toMatchObject({ ok: true });
+  expect(screen.open().persistence.hasSettledContracts()).toBe(false);
 
-  return s.w.snap();
+  return screen.w.snap();
 }
 
 const out = {
-  async leave(s: Screen): Promise<void> {
-    s.session.leave();
-    await until(() => expect(s.question()).not.toBeNull());
-    expect(s.question()!.hasHalfSavedLink ?? false).toBe(false);
-    s.session.answerLeave('discard');
-    await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
+  async leave(screen: Screen): Promise<void> {
+    screen.session.leave();
+    await until(() => expect(screen.question()).not.toBeNull());
+    expect(screen.question()!.hasHalfSavedLink ?? false).toBe(false);
+    screen.session.answerLeave('discard');
+    await until(() => expect(screen.onLeave).toHaveBeenCalledTimes(1));
   },
-  async close(s: Screen): Promise<void> {
-    const closing = s.close();
+  async close(screen: Screen): Promise<void> {
+    const closing = screen.close();
 
-    await until(() => expect(s.guard.getState().open).toBe(true));
-    expect(s.guard.getState().hasHalfSavedLink ?? false).toBe(false);
-    s.guard.answer('discard');
+    await until(() => expect(screen.guard.getState().open).toBe(true));
+    expect(screen.guard.getState().hasHalfSavedLink ?? false).toBe(false);
+    screen.guard.answer('discard');
     await closing.done;
     expect(closing.stopped()).toBe(false);
   },
 };
 
 /** Both files of X as they lie at `file`: the arrow is turned, and the contracts with it; the entry names the file. */
-async function reversedOnDisk(s: Screen, file: string): Promise<void> {
-  expect((await s.w.entries()).find((e) => e.id === X.id)).toMatchObject({ file, name: 'x' });
-  const schema = JSON.parse(await s.w.get(file));
+async function reversedOnDisk(screen: Screen, file: string): Promise<void> {
+  expect((await screen.w.entries()).find((entry) => entry.id === SCHEMA_X.id)).toMatchObject({
+    file,
+    name: 'x',
+  });
+  const schema = JSON.parse(await screen.w.get(file));
 
-  expect(schema.id).toBe(X.id);
+  expect(schema.id).toBe(SCHEMA_X.id);
   expect(schema.edges[0]).toMatchObject({ from: { node: 'n_2' }, to: { node: 'n_1' } });
-  const doc = JSON.parse(await s.w.get(contractsFileOf(file)));
+  const doc = JSON.parse(await screen.w.get(contractsFileOf(file)));
 
-  expect(doc.schemaId).toBe(X.id);
+  expect(doc.schemaId).toBe(SCHEMA_X.id);
   expect(doc.edges.e_1[0].responsibility).toEqual({ to: 'A' });
 }
 
 /** The ways out when nothing is unsaved: no question. */
 const quietly = {
-  async leave(s: Screen): Promise<void> {
-    s.session.leave();
-    await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
-    expect(s.question()).toBeNull();
+  async leave(screen: Screen): Promise<void> {
+    screen.session.leave();
+    await until(() => expect(screen.onLeave).toHaveBeenCalledTimes(1));
+    expect(screen.question()).toBeNull();
   },
-  async close(s: Screen): Promise<void> {
-    const closing = s.close();
+  async close(screen: Screen): Promise<void> {
+    const closing = screen.close();
 
     await closing.done;
-    expect(s.guard.getState().open).toBe(false);
+    expect(screen.guard.getState().open).toBe(false);
     expect(closing.stopped()).toBe(false);
   },
 };
 
 // SSD-798 replaces the refusal of SSD-789 (FR-2): one save puts the schema and its contracts on the disk
 describe('S-21 the reversal of an edge in a schema that window 2 deleted is saved, and the user can go', () => {
-  const rows: [string, string, (s: Screen) => Promise<unknown>][] = [
-    ['the namesake', 'schemas/x-2.json', (s) => namesake(s.w)],
-    ['window 2 deleted X', X.file, async (s) => ok(await (await s.w.open()).drop(X.id))],
+  const rows: [string, string, (screen: Screen) => Promise<unknown>][] = [
+    ['the namesake', 'schemas/x-2.json', (screen) => namesake(screen.w)],
+    [
+      'window 2 deleted X',
+      SCHEMA_X.file,
+      async (screen) => ok(await (await screen.w.open()).drop(SCHEMA_X.id)),
+    ],
   ];
 
   it.each(
-    rows.flatMap(([l, f, a]) =>
-      (['leave', 'close'] as const).map((way) => [l, way, f, a] as const),
+    rows.flatMap(([label, file, arrange]) =>
+      (['leave', 'close'] as const).map((way) => [label, way, file, arrange] as const),
     ),
   )('%s, %s', async (_label, way, file, arrange) => {
-    const s = await screen({ autosave: false });
-    const before = await reversed(s, arrange);
+    const screen = await openScreen({ autosave: false });
+    const before = await reversed(screen, arrange);
 
-    await s.open().persistence.save();
-    expect(s.status()).toBe('saved');
-    expect(s.open().persistence.lastError).toBeNull();
-    await reversedOnDisk(s, file);
-    const after = await s.w.snap();
+    await screen.open().persistence.save();
+    expect(screen.status()).toBe('saved');
+    expect(screen.open().persistence.lastError).toBeNull();
+    await reversedOnDisk(screen, file);
+    const after = await screen.w.snap();
 
     for (const [name, content] of Object.entries(before)) {
       if (name !== 'project.json') {
@@ -322,42 +343,48 @@ describe('S-21 the reversal of an edge in a schema that window 2 deleted is save
       }
     }
 
-    expect(await copies(s.w)).toEqual([]);
-    await quietly[way](s);
-    expect(await s.w.snap()).toEqual(after);
-    await s.w.healthy();
+    expect(await copies(screen.w)).toEqual([]);
+    await quietly[way](screen);
+    expect(await screen.w.snap()).toEqual(after);
+    await screen.w.healthy();
   });
 });
 
 describe('S-38 the reversal of an edge is refused: "Don’t save" lets the user out', () => {
-  const lost = (w: World) => w.edit((all) => all.filter((e) => e.id !== X.id));
-  const newer = async (s: Screen) => {
-    await lost(s.w);
-    await s.w.put(X.file, text({ ...schemaOf(X.id, 'x'), formatVersion: 2 }));
+  const lost = (world: World) =>
+    world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
+  const newer = async (screen: Screen) => {
+    await lost(screen.w);
+    await screen.w.put(
+      SCHEMA_X.file,
+      toJsonText({ ...schemaOf(SCHEMA_X.id, 'x'), formatVersion: 2 }),
+    );
   };
 
-  const unreadable = async (s: Screen) => {
-    await lost(s.w);
-    s.st.break('readBytes', X.file);
-    s.st.break('readText', X.file);
+  const unreadable = async (screen: Screen) => {
+    await lost(screen.w);
+    screen.st.break('readBytes', SCHEMA_X.file);
+    screen.st.break('readText', SCHEMA_X.file);
   };
 
-  const rows: [string, (s: Screen) => Promise<unknown>][] = [
+  const rows: [string, (screen: Screen) => Promise<unknown>][] = [
     ['S-38 the entry is gone, x.json is of a newer format', newer],
     ['S-38 the entry is gone, x.json cannot be read', unreadable],
   ];
 
   it.each(
-    rows.flatMap(([l, a]) => (['leave', 'close'] as const).map((way) => [l, way, a] as const)),
+    rows.flatMap(([label, arrange]) =>
+      (['leave', 'close'] as const).map((way) => [label, way, arrange] as const),
+    ),
   )('%s, %s', async (_label, way, arrange) => {
-    const s = await screen({ autosave: false });
-    const before = await reversed(s, arrange);
+    const screen = await openScreen({ autosave: false });
+    const before = await reversed(screen, arrange);
 
-    await s.open().persistence.save();
-    expect(s.status()).toBe('error');
-    expect(await s.w.snap()).toEqual(before);
-    await out[way](s);
-    expect(await s.w.snap()).toEqual(before);
+    await screen.open().persistence.save();
+    expect(screen.status()).toBe('error');
+    expect(await screen.w.snap()).toEqual(before);
+    await out[way](screen);
+    expect(await screen.w.snap()).toEqual(before);
   });
 });
 
@@ -365,44 +392,45 @@ const WHEN: ('before' | 'after')[] = ['before', 'after'];
 
 it('the path is taken while the reversed contracts are being written: X is saved beside, Y is whole', async () => {
   for (const when of WHEN) {
-    const s = await screen({ autosave: false });
+    const screen = await openScreen({ autosave: false });
 
-    await reversed(s, async () => {});
+    await reversed(screen, async () => {});
     let ofY = '';
     let y = '';
     const act = async () => {
-      const two = await s.w.open();
+      const two = await screen.w.open();
 
-      ok(await two.drop(X.id));
+      ok(await two.drop(SCHEMA_X.id));
       y = ok(await two.create('x')).schema.id;
-      ofY = await s.w.get(X.file);
+      ofY = await screen.w.get(SCHEMA_X.file);
     };
 
     // before the write of the contracts file, or between it and the second read of project.json
     if (when === 'before') {
-      s.st.before('writeText', 'schemas/x.contracts.json', 1, act);
+      screen.st.before('writeText', 'schemas/x.contracts.json', 1, act);
     } else {
-      s.st.before('readText', 'project.json', 2, act);
+      screen.st.before('readText', 'project.json', 2, act);
     }
 
-    await s.open().persistence.save();
-    expect(s.status(), when).toBe('saved');
+    await screen.open().persistence.save();
+    expect(screen.status(), when).toBe('saved');
     // nothing of X is left beside the schema of Y
-    expect(await s.w.has('schemas/x.contracts.json'), when).toBe(false);
-    expect(await s.w.get(X.file), when).toBe(ofY);
-    expect(await s.w.fileOf(y), when).toBe(X.file);
-    await reversedOnDisk(s, 'schemas/x-2.json');
-    expect(await copies(s.w), when).toEqual([]);
-    await quietly.leave(s);
-    await s.w.healthy();
+    expect(await screen.w.has('schemas/x.contracts.json'), when).toBe(false);
+    expect(await screen.w.get(SCHEMA_X.file), when).toBe(ofY);
+    expect(await screen.w.fileOf(y), when).toBe(SCHEMA_X.file);
+    await reversedOnDisk(screen, 'schemas/x-2.json');
+    expect(await copies(screen.w), when).toEqual([]);
+    await quietly.leave(screen);
+    await screen.w.healthy();
   }
 });
 
 const AC = 'schemas/a.contracts.json';
 const BC = 'schemas/b.contracts.json';
-const retitle = (s: Screen, value: string) =>
+
+function retitle(screen: Screen, value: string) {
   expect(
-    s.dispatch({
+    screen.dispatch({
       type: 'setContractValue',
       edgeId: 'e_1',
       contractId: 'c_1',
@@ -410,76 +438,81 @@ const retitle = (s: Screen, value: string) =>
       value,
     }),
   ).toMatchObject({ ok: true });
-const swapSchemas = async (w: World) => {
-  await w.swap(A.file, B.file);
-  await w.edit((all) =>
-    all.map((e) => {
-      if (e.id === A.id) {
-        return { ...e, file: B.file };
+}
+
+async function swapSchemas(world: World) {
+  await world.swap(SCHEMA_A.file, SCHEMA_B.file);
+  await world.edit((all) =>
+    all.map((entry) => {
+      if (entry.id === SCHEMA_A.id) {
+        return { ...entry, file: SCHEMA_B.file };
       }
 
-      if (e.id === B.id) {
-        return { ...e, file: A.file };
+      if (entry.id === SCHEMA_B.id) {
+        return { ...entry, file: SCHEMA_A.file };
       }
 
-      return e;
+      return entry;
     }),
   );
-};
+}
 
-const copies = async (w: World) => (await w.names()).filter((n) => n.endsWith('.bak.json'));
+async function copies(world: World) {
+  return (await world.names()).filter((name) => name.endsWith('.bak.json'));
+}
 
 describe('S-50 through the session: the contracts of B lie at the corrected path', () => {
-  it.each<[string, (s: Screen) => Promise<unknown>]>([
+  it.each<[string, (screen: Screen) => Promise<unknown>]>([
     ['nothing else was done', async () => {}],
     [
       'the third schema was renamed in this window',
-      async (s) => expect(await s.session.rename(D.id, 'New')).toEqual({ ok: true }),
+      async (screen) =>
+        expect(await screen.session.rename(SCHEMA_D.id, 'New')).toEqual({ ok: true }),
     ],
   ])('the contracts of A are edited: %s', async (_label, earlier) => {
-    const s = await screen({ autosave: false, seeds: [A, B, D] });
+    const screen = await openScreen({ autosave: false, seeds: [SCHEMA_A, SCHEMA_B, SCHEMA_D] });
 
-    await s.open().contracts.enter();
-    await swapSchemas(s.w);
-    await earlier(s);
-    const before = part(await s.w.snap(), [AC, BC]);
+    await screen.open().contracts.enter();
+    await swapSchemas(screen.w);
+    await earlier(screen);
+    const before = part(await screen.w.snap(), [AC, BC]);
 
-    retitle(s, 'edited');
-    await s.open().persistence.save();
-    expect(s.status()).toBe('error');
-    expect(part(await s.w.snap(), [AC, BC])).toEqual(before);
-    expect(await copies(s.w)).toEqual([]);
+    retitle(screen, 'edited');
+    await screen.open().persistence.save();
+    expect(screen.status()).toBe('error');
+    expect(part(await screen.w.snap(), [AC, BC])).toEqual(before);
+    expect(await copies(screen.w)).toEqual([]);
   });
 
-  it.each<[string, (s: Screen) => Promise<unknown>]>([
+  it.each<[string, (screen: Screen) => Promise<unknown>]>([
     [
       'after an earlier write',
-      async (s) => {
-        await s.open().contracts.enter();
-        retitle(s, 'earlier');
-        await s.open().persistence.save();
-        expect(s.status()).toBe('saved');
+      async (screen) => {
+        await screen.open().contracts.enter();
+        retitle(screen, 'earlier');
+        await screen.open().persistence.save();
+        expect(screen.status()).toBe('saved');
       },
     ],
     [
       'after a write whose stamp failed',
-      async (s) => {
-        await s.open().contracts.enter();
-        retitle(s, 'earlier');
-        s.st.break('writeText', 'project.json');
-        await s.open().persistence.save();
-        expect(s.status()).toBe('error');
-        s.st.mend();
+      async (screen) => {
+        await screen.open().contracts.enter();
+        retitle(screen, 'earlier');
+        screen.st.break('writeText', 'project.json');
+        await screen.open().persistence.save();
+        expect(screen.status()).toBe('error');
+        screen.st.mend();
       },
     ],
     [
       'after "Start over"',
-      async (s) => {
-        await s.w.put(AC, '{oops');
-        await s.open().contracts.enter();
-        expect(await s.open().contracts.startOver()).not.toBeNull();
+      async (screen) => {
+        await screen.w.put(AC, '{oops');
+        await screen.open().contracts.enter();
+        expect(await screen.open().contracts.startOver()).not.toBeNull();
         expect(
-          s.dispatch({
+          screen.dispatch({
             type: 'addContract',
             edgeId: 'e_1',
             contract: { id: 'c_1', form: 'http', method: 'GET', path: '/n' },
@@ -488,94 +521,96 @@ describe('S-50 through the session: the contracts of B lie at the corrected path
       },
     ],
   ])('the window remembers the file %s', async (_label, earlier) => {
-    const s = await screen({ autosave: false, seeds: [A, B, D] });
+    const screen = await openScreen({ autosave: false, seeds: [SCHEMA_A, SCHEMA_B, SCHEMA_D] });
 
-    await earlier(s);
-    await swapSchemas(s.w);
-    const before = part(await s.w.snap(), [AC, BC]);
+    await earlier(screen);
+    await swapSchemas(screen.w);
+    const before = part(await screen.w.snap(), [AC, BC]);
 
-    retitle(s, 'edited');
-    await s.open().persistence.save();
-    expect(s.status()).toBe('error');
-    expect(part(await s.w.snap(), [AC, BC])).toEqual(before);
+    retitle(screen, 'edited');
+    await screen.open().persistence.save();
+    expect(screen.status()).toBe('error');
+    expect(part(await screen.w.snap(), [AC, BC])).toEqual(before);
   });
 
   it('A is blocked by a broken file and is started over: refused, B keeps its contracts', async () => {
-    const s = await screen({ autosave: false, seeds: [A, B, D] });
+    const screen = await openScreen({ autosave: false, seeds: [SCHEMA_A, SCHEMA_B, SCHEMA_D] });
 
-    await s.w.put(AC, '{oops');
-    await s.open().contracts.enter();
-    expect(s.open().store.getState().contracts.kind).toBe('blocked');
-    await swapSchemas(s.w);
-    const before = await s.w.snap();
+    await screen.w.put(AC, '{oops');
+    await screen.open().contracts.enter();
+    expect(screen.open().store.getState().contracts.kind).toBe('blocked');
+    await swapSchemas(screen.w);
+    const before = await screen.w.snap();
 
-    await s
+    await screen
       .open()
       .contracts.startOver()
       .catch(() => null);
-    expect(await s.w.snap()).toEqual(before);
-    expect(s.open().store.getState().contracts.kind).toBe('blocked');
+    expect(await screen.w.snap()).toEqual(before);
+    expect(screen.open().store.getState().contracts.kind).toBe('blocked');
   });
 });
 
 it.each<[string, string]>([
   ['not JSON', '{oops'],
-  ['of a schema that is not in the project', text(contractsOf('sch_gone'))],
+  ['of a schema that is not in the project', toJsonText(contractsOf('sch_gone'))],
 ])(
   'S-51 through the session: the file at the corrected path is %s: one copy, told once',
   async (_l, there) => {
-    const s = await screen({ autosave: false, seeds: [A, B] });
+    const screen = await openScreen({ autosave: false, seeds: [SCHEMA_A, SCHEMA_B] });
 
-    await s.open().contracts.enter();
+    await screen.open().contracts.enter();
     const MOVED = 'schemas/moved.contracts.json';
 
-    await s.w.move(A.file, 'schemas/moved.json');
-    await s.w.edit((all) =>
-      all.map((e) => (e.id === A.id ? { ...e, file: 'schemas/moved.json' } : e)),
+    await screen.w.move(SCHEMA_A.file, 'schemas/moved.json');
+    await screen.w.edit((all) =>
+      all.map((entry) =>
+        entry.id === SCHEMA_A.id ? { ...entry, file: 'schemas/moved.json' } : entry,
+      ),
     );
-    await s.w.put(MOVED, there);
-    retitle(s, 'first');
-    await s.open().persistence.save();
-    expect(s.status()).toBe('saved');
-    expect(JSON.parse(await s.w.get(MOVED))).toMatchObject({ schemaId: A.id });
-    const baks = await copies(s.w);
+    await screen.w.put(MOVED, there);
+    retitle(screen, 'first');
+    await screen.open().persistence.save();
+    expect(screen.status()).toBe('saved');
+    expect(JSON.parse(await screen.w.get(MOVED))).toMatchObject({ schemaId: SCHEMA_A.id });
+    const baks = await copies(screen.w);
 
     expect(baks).toHaveLength(1);
-    expect(await s.w.get(`schemas/${baks[0]}`)).toBe(there);
-    expect(s.session.getSnapshot().notice).toEqual({
+    expect(await screen.w.get(`schemas/${baks[0]}`)).toBe(there);
+    expect(screen.session.getSnapshot().notice).toEqual({
       kind: 'contractsAside',
-      path: s.w.path(`schemas/${baks[0]}`),
+      path: screen.w.path(`schemas/${baks[0]}`),
       other: 'unknown',
     });
-    s.st.log = [];
-    retitle(s, 'second');
-    await s.open().persistence.save();
-    expect(await copies(s.w)).toEqual(baks);
-    expect(s.st.log.filter((c) => c.path === s.w.path(MOVED)).map((c) => c.op)).toEqual([
-      'writeText',
-    ]);
-    expect(JSON.stringify(JSON.parse(await s.w.get(MOVED)))).toContain('second');
+    screen.st.log = [];
+    retitle(screen, 'second');
+    await screen.open().persistence.save();
+    expect(await copies(screen.w)).toEqual(baks);
+    expect(
+      screen.st.log.filter((call) => call.path === screen.w.path(MOVED)).map((call) => call.op),
+    ).toEqual(['writeText']);
+    expect(JSON.stringify(JSON.parse(await screen.w.get(MOVED)))).toContain('second');
   },
 );
 
 it('Р-24 is gone: the reversal goes through at once, and so do its undo with an edit and the reversal again', async () => {
-  const s = await screen({ autosave: false });
+  const screen = await openScreen({ autosave: false });
 
-  await reversed(s, async () => ok(await (await s.w.open()).drop(X.id)));
-  await s.open().persistence.save();
-  expect(s.status()).toBe('saved');
-  await reversedOnDisk(s, X.file);
-  s.open().store.getState().undo();
-  s.mark('edit', 'n_edit');
-  await s.open().persistence.save();
-  expect(s.status()).toBe('saved');
-  expect(await nodesIn(s.w, X.file)).toContain('edit');
-  expect(JSON.parse(await s.w.get(X.file)).edges[0].from).toEqual({ node: 'n_1' });
-  expect(JSON.parse(await s.w.get(XC)).edges.e_1[0].responsibility).toEqual({ from: 'A' });
-  s.dispatch({ type: 'reverseEdge', id: 'e_1' });
-  await s.open().persistence.save();
-  expect(s.status()).toBe('saved');
-  await reversedOnDisk(s, X.file);
+  await reversed(screen, async () => ok(await (await screen.w.open()).drop(SCHEMA_X.id)));
+  await screen.open().persistence.save();
+  expect(screen.status()).toBe('saved');
+  await reversedOnDisk(screen, SCHEMA_X.file);
+  screen.open().store.getState().undo();
+  screen.mark('edit', 'n_edit');
+  await screen.open().persistence.save();
+  expect(screen.status()).toBe('saved');
+  expect(await nodesIn(screen.w, SCHEMA_X.file)).toContain('edit');
+  expect(JSON.parse(await screen.w.get(SCHEMA_X.file)).edges[0].from).toEqual({ node: 'n_1' });
+  expect(JSON.parse(await screen.w.get(XC)).edges.e_1[0].responsibility).toEqual({ from: 'A' });
+  screen.dispatch({ type: 'reverseEdge', id: 'e_1' });
+  await screen.open().persistence.save();
+  expect(screen.status()).toBe('saved');
+  await reversedOnDisk(screen, SCHEMA_X.file);
 });
 
 const MX = 'schemas/moved.json';
@@ -583,117 +618,132 @@ const MXC = 'schemas/moved.contracts.json';
 const XC = 'schemas/x.contracts.json';
 
 /** Another program moves both files of X and corrects its path; nothing is there when `files` is false. */
-async function moveX(w: World, file = MX, files = true): Promise<void> {
+async function moveX(world: World, file = MX, files = true): Promise<void> {
   if (files) {
-    await w.move(X.file, file);
-    await w.move(XC, contractsFileOf(file));
+    await world.move(SCHEMA_X.file, file);
+    await world.move(XC, contractsFileOf(file));
   }
 
-  await w.edit((all) => all.map((e) => (e.id === X.id ? { ...e, file } : e)));
+  await world.edit((all) =>
+    all.map((entry) => (entry.id === SCHEMA_X.id ? { ...entry, file } : entry)),
+  );
 }
 
 const SIDES = ['before', 'after'] as const;
 
 type Side = (typeof SIDES)[number];
+
 /** Right before the write of `file`, or between it and the second read of project.json. */
-const inTheMiddle = (s: Screen, side: Side, file: string, act: () => Promise<unknown>): void =>
-  side === 'before'
-    ? s.st.before('writeText', file, 1, async () => void (await act()))
-    : s.st.before('readText', 'project.json', 2, async () => void (await act()));
+function inTheMiddle(screen: Screen, side: Side, file: string, act: () => Promise<unknown>): void {
+  if (side === 'before') {
+    screen.st.before('writeText', file, 1, async () => {
+      await act();
+    });
+  } else {
+    screen.st.before('readText', 'project.json', 2, async () => {
+      await act();
+    });
+  }
+}
 
 describe('S-52 through the session: the path of X is corrected in the middle of an operation', () => {
   it.each(SIDES)(
     'a save of the sheet, %s the write: saved, and so is the next edit',
     async (side) => {
-      const s = await screen({ autosave: false });
+      const screen = await openScreen({ autosave: false });
 
-      s.mark('first', 'n_1st');
-      inTheMiddle(s, side, X.file, () => moveX(s.w));
-      await s.open().persistence.save();
-      expect(s.status()).toBe('saved');
-      expect(await s.w.fileOf(X.id)).toBe(MX);
-      expect(await nodesIn(s.w, MX)).toContain('first');
-      expect(await s.w.has(X.file)).toBe(false);
-      s.mark('second', 'n_2nd');
-      await s.open().persistence.save();
-      expect(await nodesIn(s.w, MX)).toEqual(expect.arrayContaining(['first', 'second']));
-      expect(await s.w.has(X.file)).toBe(false);
-      s.session.leave();
-      await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
-      await s.w.healthy();
+      screen.mark('first', 'n_1st');
+      inTheMiddle(screen, side, SCHEMA_X.file, () => moveX(screen.w));
+      await screen.open().persistence.save();
+      expect(screen.status()).toBe('saved');
+      expect(await screen.w.fileOf(SCHEMA_X.id)).toBe(MX);
+      expect(await nodesIn(screen.w, MX)).toContain('first');
+      expect(await screen.w.has(SCHEMA_X.file)).toBe(false);
+      screen.mark('second', 'n_2nd');
+      await screen.open().persistence.save();
+      expect(await nodesIn(screen.w, MX)).toEqual(expect.arrayContaining(['first', 'second']));
+      expect(await screen.w.has(SCHEMA_X.file)).toBe(false);
+      screen.session.leave();
+      await until(() => expect(screen.onLeave).toHaveBeenCalledTimes(1));
+      await screen.w.healthy();
     },
   );
 
   it.each(SIDES)(
     'an edit of the contracts, %s the write: the window remembers the new file',
     async (side) => {
-      const s = await screen({ autosave: false });
+      const screen = await openScreen({ autosave: false });
 
-      await s.open().contracts.enter();
-      retitle(s, 'first');
-      inTheMiddle(s, side, XC, () => moveX(s.w));
-      await s.open().persistence.save();
-      expect(s.status()).toBe('saved');
-      expect(await s.w.get(MXC)).toContain('first');
-      expect(await s.w.has(XC)).toBe(false);
-      expect(await copies(s.w)).toEqual([]);
+      await screen.open().contracts.enter();
+      retitle(screen, 'first');
+      inTheMiddle(screen, side, XC, () => moveX(screen.w));
+      await screen.open().persistence.save();
+      expect(screen.status()).toBe('saved');
+      expect(await screen.w.get(MXC)).toContain('first');
+      expect(await screen.w.has(XC)).toBe(false);
+      expect(await copies(screen.w)).toEqual([]);
       // the next write knows its file: it is not read again, nothing is copied
-      s.st.log = [];
-      retitle(s, 'second');
-      await s.open().persistence.save();
-      expect(s.status()).toBe('saved');
-      expect(s.st.log.filter((c) => c.path === s.w.path(MXC)).map((c) => c.op)).toEqual([
-        'writeText',
-      ]);
-      expect(await s.w.get(MXC)).toContain('second');
-      expect(await copies(s.w)).toEqual([]);
+      screen.st.log = [];
+      retitle(screen, 'second');
+      await screen.open().persistence.save();
+      expect(screen.status()).toBe('saved');
+      expect(
+        screen.st.log.filter((call) => call.path === screen.w.path(MXC)).map((call) => call.op),
+      ).toEqual(['writeText']);
+      expect(await screen.w.get(MXC)).toContain('second');
+      expect(await copies(screen.w)).toEqual([]);
     },
   );
 
   it.each(SIDES)('the reversal of an edge, %s its contracts are written', async (side) => {
-    const s = await screen({ autosave: false });
+    const screen = await openScreen({ autosave: false });
 
-    await reversed(s, async () => {});
-    inTheMiddle(s, side, XC, () => moveX(s.w));
-    await s.open().persistence.save();
-    expect(s.status()).toBe('saved');
-    expect(s.open().persistence.hasSettledContracts()).toBe(true);
+    await reversed(screen, async () => {});
+    inTheMiddle(screen, side, XC, () => moveX(screen.w));
+    await screen.open().persistence.save();
+    expect(screen.status()).toBe('saved');
+    expect(screen.open().persistence.hasSettledContracts()).toBe(true);
     // both halves are in the files the entry names
-    expect(JSON.parse(await s.w.get(MX)).edges[0]).toMatchObject({
+    expect(JSON.parse(await screen.w.get(MX)).edges[0]).toMatchObject({
       from: { node: 'n_2' },
       to: { node: 'n_1' },
     });
-    expect(JSON.parse(await s.w.get(MXC)).edges.e_1[0].responsibility).toEqual({ to: 'A' });
-    expect((await s.w.names()).filter((n) => n.startsWith('x'))).toEqual([]);
-    await s.w.healthy();
+    expect(JSON.parse(await screen.w.get(MXC)).edges.e_1[0].responsibility).toEqual({ to: 'A' });
+    expect((await screen.w.names()).filter((name) => name.startsWith('x'))).toEqual([]);
+    await screen.w.healthy();
   });
 
   it.each(SIDES)('a rename, %s the write: one name in both files', async (side) => {
-    const s = await screen({ autosave: false });
+    const screen = await openScreen({ autosave: false });
 
-    inTheMiddle(s, side, X.file, () => moveX(s.w));
-    expect(await s.session.rename(X.id, 'New')).toEqual({ ok: true });
-    expect((await s.w.entries()).find((e) => e.id === X.id)).toMatchObject({
+    inTheMiddle(screen, side, SCHEMA_X.file, () => moveX(screen.w));
+    expect(await screen.session.rename(SCHEMA_X.id, 'New')).toEqual({ ok: true });
+    expect((await screen.w.entries()).find((entry) => entry.id === SCHEMA_X.id)).toMatchObject({
       file: MX,
       name: 'New',
     });
-    expect(JSON.parse(await s.w.get(MX)).name).toBe('New');
-    expect(await s.w.has(X.file)).toBe(false);
+    expect(JSON.parse(await screen.w.get(MX)).name).toBe('New');
+    expect(await screen.w.has(SCHEMA_X.file)).toBe(false);
   });
 
   it.each(SIDES)(
     '"Start over", %s the write: empty contracts, the broken file in a copy',
     async (side) => {
-      const s = await screen({ autosave: false });
+      const screen = await openScreen({ autosave: false });
 
-      await s.w.put(XC, '{oops');
-      await s.open().contracts.enter();
-      expect(s.open().store.getState().contracts.kind).toBe('blocked');
-      inTheMiddle(s, side, XC, () => moveX(s.w));
-      expect(await s.open().contracts.startOver()).not.toBeNull();
-      expect(s.open().store.getState().contracts.kind).toBe('ready');
-      expect(JSON.parse(await s.w.get(MXC))).toMatchObject({ schemaId: X.id, edges: {} });
-      const kept = await Promise.all((await copies(s.w)).map((n) => s.w.get(`schemas/${n}`)));
+      await screen.w.put(XC, '{oops');
+      await screen.open().contracts.enter();
+      expect(screen.open().store.getState().contracts.kind).toBe('blocked');
+      inTheMiddle(screen, side, XC, () => moveX(screen.w));
+      expect(await screen.open().contracts.startOver()).not.toBeNull();
+      expect(screen.open().store.getState().contracts.kind).toBe('ready');
+      expect(JSON.parse(await screen.w.get(MXC))).toMatchObject({
+        schemaId: SCHEMA_X.id,
+        edges: {},
+      });
+      const kept = await Promise.all(
+        (await copies(screen.w)).map((copy) => screen.w.get(`schemas/${copy}`)),
+      );
 
       expect(kept).toContain('{oops');
     },
@@ -702,243 +752,257 @@ describe('S-52 through the session: the path of X is corrected in the middle of 
 
 describe('S-53 through the session: the repeat is refused, the edit stays in the window', () => {
   it.each(SIDES)('a save, the new path leads out of schemas/ (%s the write)', async (side) => {
-    const s = await screen({ autosave: false });
+    const screen = await openScreen({ autosave: false });
 
-    s.mark('edit', 'n_edit');
-    inTheMiddle(s, side, X.file, () => moveX(s.w, '../x.json', false));
-    await s.open().persistence.save();
-    expect(s.status()).toBe('error');
-    expect(await s.w.inner.exists(s.w.inner.join(s.w.root, 'x.json'))).toBe(false);
+    screen.mark('edit', 'n_edit');
+    inTheMiddle(screen, side, SCHEMA_X.file, () => moveX(screen.w, '../x.json', false));
+    await screen.open().persistence.save();
+    expect(screen.status()).toBe('error');
+    expect(await screen.w.inner.exists(screen.w.inner.join(screen.w.root, 'x.json'))).toBe(false);
     // the path is put right: the same edit is saved
-    await moveX(s.w, X.file, false);
-    await s.open().persistence.save();
-    expect(s.status()).toBe('saved');
-    expect(await nodesIn(s.w, X.file)).toContain('edit');
+    await moveX(screen.w, SCHEMA_X.file, false);
+    await screen.open().persistence.save();
+    expect(screen.status()).toBe('saved');
+    expect(await nodesIn(screen.w, SCHEMA_X.file)).toContain('edit');
   });
 
   it.each(SIDES)(
     'a reversal, the new contracts path is of another schema (%s the write): "Don’t save" lets the user out',
     async (side) => {
-      const s = await screen({ autosave: false });
+      const screen = await openScreen({ autosave: false });
 
-      await reversed(s, async () => {});
-      inTheMiddle(s, side, XC, async () => {
-        await s.w.put('schemas/x-3.contracts.json', text(schemaOf(D.id, D.name)));
-        await moveX(s.w, 'schemas/x-3.json', false);
-        await s.w.edit((all) => [
+      await reversed(screen, async () => {});
+      inTheMiddle(screen, side, XC, async () => {
+        await screen.w.put(
+          'schemas/x-3.contracts.json',
+          toJsonText(schemaOf(SCHEMA_D.id, SCHEMA_D.name)),
+        );
+        await moveX(screen.w, 'schemas/x-3.json', false);
+        await screen.w.edit((all) => [
           ...all,
-          { id: D.id, file: 'schemas/x-3.contracts.json', name: D.name },
+          { id: SCHEMA_D.id, file: 'schemas/x-3.contracts.json', name: SCHEMA_D.name },
         ]);
       });
-      await s.open().persistence.save();
-      expect(s.status()).toBe('error');
-      expect(JSON.parse(await s.w.get('schemas/x-3.contracts.json')).id).toBe(D.id);
-      await out[side === 'before' ? 'leave' : 'close'](s);
+      await screen.open().persistence.save();
+      expect(screen.status()).toBe('error');
+      expect(JSON.parse(await screen.w.get('schemas/x-3.contracts.json')).id).toBe(SCHEMA_D.id);
+      await out[side === 'before' ? 'leave' : 'close'](screen);
     },
   );
 });
 
 describe('S-58 through the session: window 2 deletes X with its files when the file is already written', () => {
-  const dropX = async (s: Screen) => ok(await (await s.w.open()).drop(X.id));
+  const dropX = async (screen: Screen) => ok(await (await screen.w.open()).drop(SCHEMA_X.id));
 
   it.each([true, false])('a save of the sheet (autosave %s): saved, no question', async (auto) => {
-    const s = await screen({ autosave: auto });
+    const screen = await openScreen({ autosave: auto });
 
-    inTheMiddle(s, 'after', X.file, () => dropX(s));
-    s.mark('hours of work', 'n_edit');
+    inTheMiddle(screen, 'after', SCHEMA_X.file, () => dropX(screen));
+    screen.mark('hours of work', 'n_edit');
 
     if (!auto) {
-      await s.open().persistence.save();
+      await screen.open().persistence.save();
     }
 
-    await until(() => expect(['saved', 'error']).toContain(s.status()));
-    expect(s.status()).toBe('saved');
-    s.session.leave();
-    await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
-    expect(s.question()).toBeNull();
-    expect((await s.w.entries()).find((e) => e.id === X.id)).toMatchObject({
-      file: X.file,
+    await until(() => expect(['saved', 'error']).toContain(screen.status()));
+    expect(screen.status()).toBe('saved');
+    screen.session.leave();
+    await until(() => expect(screen.onLeave).toHaveBeenCalledTimes(1));
+    expect(screen.question()).toBeNull();
+    expect((await screen.w.entries()).find((entry) => entry.id === SCHEMA_X.id)).toMatchObject({
+      file: SCHEMA_X.file,
       name: 'x',
     });
-    expect(await s.w.has(X.file)).toBe(true);
-    expect(await nodesIn(s.w, X.file)).toContain('hours of work');
-    await s.w.healthy();
+    expect(await screen.w.has(SCHEMA_X.file)).toBe(true);
+    expect(await nodesIn(screen.w, SCHEMA_X.file)).toContain('hours of work');
+    await screen.w.healthy();
   });
 
   it('a rename: refused, the window keeps the name, the next save brings X back', async () => {
-    const s = await screen({ autosave: false });
+    const screen = await openScreen({ autosave: false });
 
-    inTheMiddle(s, 'after', X.file, () => dropX(s));
-    expect(await s.session.rename(X.id, 'New')).toMatchObject({ ok: false });
-    expect(await s.w.places()).toEqual([[Z.id, Z.file]]);
-    expect(await s.w.names()).toEqual(['z.contracts.json', 'z.json']);
-    s.mark('edit', 'n_edit');
-    await s.open().persistence.save();
-    expect(s.status()).toBe('saved');
-    expect((await s.w.entries()).find((e) => e.id === X.id)).toMatchObject({ name: 'x' });
-    expect(await nodesIn(s.w, X.file)).toContain('edit');
-    await s.w.healthy();
+    inTheMiddle(screen, 'after', SCHEMA_X.file, () => dropX(screen));
+    expect(await screen.session.rename(SCHEMA_X.id, 'New')).toMatchObject({ ok: false });
+    expect(await screen.w.places()).toEqual([[SCHEMA_Z.id, SCHEMA_Z.file]]);
+    expect(await screen.w.names()).toEqual(['z.contracts.json', 'z.json']);
+    screen.mark('edit', 'n_edit');
+    await screen.open().persistence.save();
+    expect(screen.status()).toBe('saved');
+    expect((await screen.w.entries()).find((entry) => entry.id === SCHEMA_X.id)).toMatchObject({
+      name: 'x',
+    });
+    expect(await nodesIn(screen.w, SCHEMA_X.file)).toContain('edit');
+    await screen.w.healthy();
   });
 
   it.each(['leave', 'close'] as const)(
     'an edit of the contracts: saved at once with the schema, no question (%s)',
     async (way) => {
-      const s = await screen({ autosave: false });
+      const screen = await openScreen({ autosave: false });
 
-      await s.open().contracts.enter();
-      retitle(s, 'work');
-      inTheMiddle(s, 'after', XC, () => dropX(s));
-      await s.open().persistence.save();
-      expect(s.status()).toBe('saved');
-      expect(s.open().persistence.hasSettledContracts()).toBe(true);
-      expect((await s.w.places()).sort()).toEqual([
-        [X.id, X.file],
-        [Z.id, Z.file],
+      await screen.open().contracts.enter();
+      retitle(screen, 'work');
+      inTheMiddle(screen, 'after', XC, () => dropX(screen));
+      await screen.open().persistence.save();
+      expect(screen.status()).toBe('saved');
+      expect(screen.open().persistence.hasSettledContracts()).toBe(true);
+      expect((await screen.w.places()).sort()).toEqual([
+        [SCHEMA_X.id, SCHEMA_X.file],
+        [SCHEMA_Z.id, SCHEMA_Z.file],
       ]);
-      expect(JSON.parse(await s.w.get(X.file)).id).toBe(X.id);
-      expect(JSON.parse(await s.w.get(XC)).edges.e_1[0].title).toBe('work');
-      const after = await s.w.snap();
+      expect(JSON.parse(await screen.w.get(SCHEMA_X.file)).id).toBe(SCHEMA_X.id);
+      expect(JSON.parse(await screen.w.get(XC)).edges.e_1[0].title).toBe('work');
+      const after = await screen.w.snap();
 
-      await quietly[way](s);
-      expect(await s.w.snap()).toEqual(after);
-      await s.w.healthy();
+      await quietly[way](screen);
+      expect(await screen.w.snap()).toEqual(after);
+      await screen.w.healthy();
     },
   );
 
   it('an edit of the contracts, X is taken out, then one of the sheet: both are on the disk', async () => {
-    const s = await screen({ autosave: false });
+    const screen = await openScreen({ autosave: false });
 
-    await s.open().contracts.enter();
-    retitle(s, 'work');
-    inTheMiddle(s, 'after', XC, () => dropX(s));
-    await s.open().persistence.save();
-    expect(s.status()).toBe('saved');
-    expect(await s.w.get(XC)).toContain('work');
-    s.mark('edit', 'n_edit');
-    await s.open().persistence.save();
-    expect(s.status()).toBe('saved');
-    expect(await nodesIn(s.w, X.file)).toContain('edit');
-    expect(await s.w.get(XC)).toContain('work');
-    await s.w.healthy();
+    await screen.open().contracts.enter();
+    retitle(screen, 'work');
+    inTheMiddle(screen, 'after', XC, () => dropX(screen));
+    await screen.open().persistence.save();
+    expect(screen.status()).toBe('saved');
+    expect(await screen.w.get(XC)).toContain('work');
+    screen.mark('edit', 'n_edit');
+    await screen.open().persistence.save();
+    expect(screen.status()).toBe('saved');
+    expect(await nodesIn(screen.w, SCHEMA_X.file)).toContain('edit');
+    expect(await screen.w.get(XC)).toContain('work');
+    await screen.w.healthy();
   });
 
   it.each(['leave', 'close'] as const)(
     'the reversal of an edge: both halves are on the disk after one save, no question (%s)',
     async (way) => {
-      const s = await screen({ autosave: false });
+      const screen = await openScreen({ autosave: false });
 
-      await reversed(s, async () => {});
-      inTheMiddle(s, 'after', XC, () => dropX(s));
-      await s.open().persistence.save();
-      expect(s.status()).toBe('saved');
-      expect(s.open().persistence.hasSettledContracts()).toBe(true);
-      expect(await s.w.names()).toEqual([
+      await reversed(screen, async () => {});
+      inTheMiddle(screen, 'after', XC, () => dropX(screen));
+      await screen.open().persistence.save();
+      expect(screen.status()).toBe('saved');
+      expect(screen.open().persistence.hasSettledContracts()).toBe(true);
+      expect(await screen.w.names()).toEqual([
         'x.contracts.json',
         'x.json',
         'z.contracts.json',
         'z.json',
       ]);
-      await reversedOnDisk(s, X.file);
-      await quietly[way](s);
-      await s.w.healthy();
+      await reversedOnDisk(screen, SCHEMA_X.file);
+      await quietly[way](screen);
+      await screen.w.healthy();
     },
   );
 
   it('"Start over": refused, the broken file is in a copy, the contracts stay blocked', async () => {
-    const s = await screen({ autosave: false });
+    const screen = await openScreen({ autosave: false });
 
-    await s.w.put(XC, '{oops');
-    await s.open().contracts.enter();
-    inTheMiddle(s, 'after', XC, () => dropX(s));
-    await s
+    await screen.w.put(XC, '{oops');
+    await screen.open().contracts.enter();
+    inTheMiddle(screen, 'after', XC, () => dropX(screen));
+    await screen
       .open()
       .contracts.startOver()
       .catch(() => null);
-    expect(s.open().store.getState().contracts.kind).toBe('blocked');
-    expect(await s.w.places()).toEqual([[Z.id, Z.file]]);
-    const kept = await Promise.all((await copies(s.w)).map((n) => s.w.get(`schemas/${n}`)));
+    expect(screen.open().store.getState().contracts.kind).toBe('blocked');
+    expect(await screen.w.places()).toEqual([[SCHEMA_Z.id, SCHEMA_Z.file]]);
+    const kept = await Promise.all(
+      (await copies(screen.w)).map((copy) => screen.w.get(`schemas/${copy}`)),
+    );
 
     expect(kept).toEqual(['{oops']);
   });
 });
 
 it('S-57 through the session: a rename, x.json is of D by the second read: D is whole, the next edit is in moved.json', async () => {
-  const s = await screen({ autosave: false });
-  const theirs = text(schemaOf(D.id, D.name, 'work of D'));
+  const screen = await openScreen({ autosave: false });
+  const theirs = toJsonText(schemaOf(SCHEMA_D.id, SCHEMA_D.name, 'work of D'));
 
-  inTheMiddle(s, 'after', X.file, async () => {
-    await moveX(s.w);
-    await s.w.put(X.file, theirs);
-    await s.w.edit((all) => [...all, { id: D.id, file: X.file, name: D.name }]);
+  inTheMiddle(screen, 'after', SCHEMA_X.file, async () => {
+    await moveX(screen.w);
+    await screen.w.put(SCHEMA_X.file, theirs);
+    await screen.w.edit((all) => [
+      ...all,
+      { id: SCHEMA_D.id, file: SCHEMA_X.file, name: SCHEMA_D.name },
+    ]);
   });
-  expect(await s.session.rename(X.id, 'New')).toEqual({ ok: true });
-  expect(await s.w.get(X.file)).toBe(theirs);
-  s.mark('edit', 'n_edit');
-  await s.open().persistence.save();
-  expect(s.status()).toBe('saved');
-  expect(await nodesIn(s.w, MX)).toContain('edit');
-  expect(JSON.parse(await s.w.get(MX)).name).toBe('New');
-  expect(await s.w.get(X.file)).toBe(theirs);
-  await s.w.healthy();
+  expect(await screen.session.rename(SCHEMA_X.id, 'New')).toEqual({ ok: true });
+  expect(await screen.w.get(SCHEMA_X.file)).toBe(theirs);
+  screen.mark('edit', 'n_edit');
+  await screen.open().persistence.save();
+  expect(screen.status()).toBe('saved');
+  expect(await nodesIn(screen.w, MX)).toContain('edit');
+  expect(JSON.parse(await screen.w.get(MX)).name).toBe('New');
+  expect(await screen.w.get(SCHEMA_X.file)).toBe(theirs);
+  await screen.w.healthy();
 });
 
 describe('SSD-829 the file of X holds another schema, X of a newer format, or cannot be read', () => {
-  const swapped = (s: Screen) => s.w.swap(X.file, Z.file);
-  const newer = (s: Screen) => s.w.put(X.file, text({ ...schemaOf(X.id, 'x'), formatVersion: 2 }));
-  const unreadable = async (s: Screen) => {
-    s.st.break('readBytes', X.file);
-    s.st.break('readText', X.file);
+  const swapped = (screen: Screen) => screen.w.swap(SCHEMA_X.file, SCHEMA_Z.file);
+  const newer = (screen: Screen) =>
+    screen.w.put(SCHEMA_X.file, toJsonText({ ...schemaOf(SCHEMA_X.id, 'x'), formatVersion: 2 }));
+  const unreadable = async (screen: Screen) => {
+    screen.st.break('readBytes', SCHEMA_X.file);
+    screen.st.break('readText', SCHEMA_X.file);
   };
 
-  const folder = async (s: Screen) => {
-    await s.w.remove(X.file);
-    await s.w.inner.mkdir(s.w.path(X.file));
+  const folder = async (screen: Screen) => {
+    await screen.w.remove(SCHEMA_X.file);
+    await screen.w.inner.mkdir(screen.w.path(SCHEMA_X.file));
   };
 
   /** The autosave has had its answer, whichever. */
-  const ended = (s: Screen) => until(() => expect(['saved', 'error']).toContain(s.status()));
+  const ended = (screen: Screen) =>
+    until(() => expect(['saved', 'error']).toContain(screen.status()));
   /** The words of the red strip. */
-  const strip = async (s: Screen): Promise<string> => {
+  const strip = async (screen: Screen): Promise<string> => {
     const i18n = createInstance();
 
     await i18n.init({ lng: 'ru', resources: { ru: { translation: ru } } });
 
-    return errorReason(i18n.t, s.open().persistence.lastError);
+    return errorReason(i18n.t, screen.open().persistence.lastError);
   };
 
   it('S-22 the refusal is seen, the edit stays and is saved when the files are back', async () => {
-    const s = await screen({ autosave: true, seeds: [A, B] });
+    const screen = await openScreen({ autosave: true, seeds: [SCHEMA_A, SCHEMA_B] });
 
-    await s.w.swap(A.file, B.file);
-    const before = await s.w.snap();
+    await screen.w.swap(SCHEMA_A.file, SCHEMA_B.file);
+    const before = await screen.w.snap();
 
-    s.mark('edit', 'n_edit');
-    await ended(s);
-    expect(s.status()).toBe('error');
-    expect(await strip(s)).toContain(`Файл ${s.w.path(A.file)} записан для другой схемы`);
+    screen.mark('edit', 'n_edit');
+    await ended(screen);
+    expect(screen.status()).toBe('error');
+    expect(await strip(screen)).toContain(
+      `Файл ${screen.w.path(SCHEMA_A.file)} записан для другой схемы`,
+    );
     const nodes = () =>
-      s
+      screen
         .open()
         .store.getState()
-        .schema.nodes.map((n) => n.name);
+        .schema.nodes.map((node) => node.name);
 
     expect(nodes()).toContain('edit');
-    s.session.select(B.id);
-    await until(() => expect(s.question()).not.toBeNull());
-    s.session.answerLeave('cancel');
+    screen.session.select(SCHEMA_B.id);
+    await until(() => expect(screen.question()).not.toBeNull());
+    screen.session.answerLeave('cancel');
     await settle();
-    expect(s.question()).toBeNull();
-    expect(s.open().schemaId).toBe(A.id);
+    expect(screen.question()).toBeNull();
+    expect(screen.open().schemaId).toBe(SCHEMA_A.id);
     expect(nodes()).toContain('edit');
-    expect(await s.w.snap()).toEqual(before);
-    await s.w.swap(A.file, B.file);
-    const ofB = await s.w.get(B.file);
+    expect(await screen.w.snap()).toEqual(before);
+    await screen.w.swap(SCHEMA_A.file, SCHEMA_B.file);
+    const ofB = await screen.w.get(SCHEMA_B.file);
 
-    await s.open().persistence.save();
-    expect(s.status()).toBe('saved');
-    expect(await nodesIn(s.w, A.file)).toContain('edit');
-    expect(JSON.parse(await s.w.get(A.file)).id).toBe(A.id);
-    expect(await s.w.get(B.file)).toBe(ofB);
+    await screen.open().persistence.save();
+    expect(screen.status()).toBe('saved');
+    expect(await nodesIn(screen.w, SCHEMA_A.file)).toContain('edit');
+    expect(JSON.parse(await screen.w.get(SCHEMA_A.file)).id).toBe(SCHEMA_A.id);
+    expect(await screen.w.get(SCHEMA_B.file)).toBe(ofB);
   });
 
   it.each(
@@ -948,245 +1012,260 @@ describe('SSD-829 the file of X holds another schema, X of a newer format, or ca
         ['S-39 cannot be read', unreadable, 'io'],
         ['S-39 a folder is there', folder, 'io'],
         ['S-47 the files of X and Z are swapped', swapped, 'schema_mismatch'],
-      ] as [string, (s: Screen) => Promise<unknown>, string][]
-    ).flatMap(([l, a, code]) =>
+      ] as [string, (screen: Screen) => Promise<unknown>, string][]
+    ).flatMap(([label, arrange, code]) =>
       (['leave', 'close'] as const).flatMap((way) =>
-        [false, true].map((auto) => [l, way, auto, code, a] as const),
+        [false, true].map((auto) => [label, way, auto, code, arrange] as const),
       ),
     ),
   )(
     '%s: the reversal is refused, "Don’t save" lets the user out (%s, autosave %s)',
     async (_l, way, auto, code, arrange) => {
-      const s = await screen({ autosave: auto });
-      const before = await reversed(s, arrange);
+      const screen = await openScreen({ autosave: auto });
+      const before = await reversed(screen, arrange);
 
       if (auto) {
-        await ended(s);
-        expect(s.status()).toBe('error');
+        await ended(screen);
+        expect(screen.status()).toBe('error');
       }
 
       // pressed twice: the repeat is refused in the same way and leaves nothing either
       for (let i = 0; i < 2; i += 1) {
-        await s.open().persistence.save();
-        expect(s.status()).toBe('error');
-        expect(s.open().persistence.lastError).toMatchObject({ projectError: { code } });
-        expect(await s.w.snap()).toEqual(before);
+        await screen.open().persistence.save();
+        expect(screen.status()).toBe('error');
+        expect(screen.open().persistence.lastError).toMatchObject({ projectError: { code } });
+        expect(await screen.w.snap()).toEqual(before);
       }
 
-      await out[way](s);
-      expect(await s.w.snap()).toEqual(before);
+      await out[way](screen);
+      expect(await screen.w.snap()).toEqual(before);
     },
   );
 
   it('S-47 the files are back before the user leaves: both halves are written', async () => {
-    const s = await screen({ autosave: false });
+    const screen = await openScreen({ autosave: false });
 
-    await reversed(s, swapped);
-    await s.open().persistence.save();
-    expect(s.status()).toBe('error');
-    await swapped(s);
-    await s.open().persistence.save();
-    expect(s.status()).toBe('saved');
-    expect(JSON.parse(await s.w.get(X.file)).edges[0]).toMatchObject({ from: { node: 'n_2' } });
-    expect(JSON.parse(await s.w.get(XC)).edges.e_1[0].responsibility).toEqual({ to: 'A' });
+    await reversed(screen, swapped);
+    await screen.open().persistence.save();
+    expect(screen.status()).toBe('error');
+    await swapped(screen);
+    await screen.open().persistence.save();
+    expect(screen.status()).toBe('saved');
+    expect(JSON.parse(await screen.w.get(SCHEMA_X.file)).edges[0]).toMatchObject({
+      from: { node: 'n_2' },
+    });
+    expect(JSON.parse(await screen.w.get(XC)).edges.e_1[0].responsibility).toEqual({ to: 'A' });
   });
 
   it.each([
-    ['Z', 'schema_mismatch', text(schemaOf(Z.id, 'z', 'theirs'))],
-    ['X of a newer format', 'newer_version', text({ ...schemaOf(X.id, 'x'), formatVersion: 2 })],
+    ['Z', 'schema_mismatch', toJsonText(schemaOf(SCHEMA_Z.id, 'z', 'theirs'))],
+    [
+      'X of a newer format',
+      'newer_version',
+      toJsonText({ ...schemaOf(SCHEMA_X.id, 'x'), formatVersion: 2 }),
+    ],
   ])(
     'the path is corrected in the middle of the reversal, %s is there: no half under the entry, the user gets out',
     async (_l, code, there) => {
       for (const side of SIDES) {
         for (const way of ['leave', 'close'] as const) {
-          const s = await screen({ autosave: false });
+          const screen = await openScreen({ autosave: false });
 
-          await reversed(s, async () => {});
+          await reversed(screen, async () => {});
           let left: Record<string, string> = {};
 
-          inTheMiddle(s, side, XC, async () => {
-            await s.w.put(MX, there);
-            await s.w.put(MXC, text(contractsOf(Z.id, '/theirs')));
-            await moveX(s.w, MX, false);
-            left = await s.w.snap();
+          inTheMiddle(screen, side, XC, async () => {
+            await screen.w.put(MX, there);
+            await screen.w.put(MXC, toJsonText(contractsOf(SCHEMA_Z.id, '/theirs')));
+            await moveX(screen.w, MX, false);
+            left = await screen.w.snap();
           });
-          await s.open().persistence.save();
-          expect(s.status()).toBe('error');
-          expect(s.open().persistence.lastError).toMatchObject({ projectError: { code } });
-          const names = [MX, MXC, X.file, 'project.json'];
+          await screen.open().persistence.save();
+          expect(screen.status()).toBe('error');
+          expect(screen.open().persistence.lastError).toMatchObject({ projectError: { code } });
+          const names = [MX, MXC, SCHEMA_X.file, 'project.json'];
 
-          expect(part(await s.w.snap(), names)).toEqual(part(left, names));
-          await out[way](s);
-          expect(part(await s.w.snap(), names)).toEqual(part(left, names));
+          expect(part(await screen.w.snap(), names)).toEqual(part(left, names));
+          await out[way](screen);
+          expect(part(await screen.w.snap(), names)).toEqual(part(left, names));
         }
       }
     },
   );
 
   it('a rename from the list: refused with the reason, the window keeps the name', async () => {
-    const s = await screen({ autosave: false });
+    const screen = await openScreen({ autosave: false });
 
-    await swapped(s);
-    const before = await s.w.snap();
+    await swapped(screen);
+    const before = await screen.w.snap();
 
-    expect(await s.session.rename(X.id, 'New')).toMatchObject({ ok: false });
-    expect(await s.w.snap()).toEqual(before);
-    expect(s.session.getSnapshot().project.manifest.schemas.find((e) => e.id === X.id)?.name).toBe(
-      'x',
-    );
+    expect(await screen.session.rename(SCHEMA_X.id, 'New')).toMatchObject({ ok: false });
+    expect(await screen.w.snap()).toEqual(before);
+    expect(
+      screen.session
+        .getSnapshot()
+        .project.manifest.schemas.find((entry) => entry.id === SCHEMA_X.id)?.name,
+    ).toBe('x');
   });
 });
 
 describe('G-51 "Start over" is about the file the user was told about', () => {
-  const kindOf = (s: Screen) => s.open().store.getState().contracts.kind;
-  const startOver = (s: Screen) =>
-    s
+  const kindOf = (screen: Screen) => screen.open().store.getState().contracts.kind;
+  const startOver = (screen: Screen) =>
+    screen
       .open()
       .contracts.startOver()
       .catch(() => null);
-  const learns = async (s: Screen) =>
-    expect(await s.session.rename(D.id, 'New')).toEqual({ ok: true });
+  const learns = async (screen: Screen) =>
+    expect(await screen.session.rename(SCHEMA_D.id, 'New')).toEqual({ ok: true });
   const blockedA = async (content = '{told') => {
-    const s = await screen({ autosave: false, seeds: [A, B, D] });
+    const screen = await openScreen({ autosave: false, seeds: [SCHEMA_A, SCHEMA_B, SCHEMA_D] });
 
-    await s.w.put(AC, content);
-    await s.open().contracts.enter();
-    expect(kindOf(s)).toBe('blocked');
+    await screen.w.put(AC, content);
+    await screen.open().contracts.enter();
+    expect(kindOf(screen)).toBe('blocked');
 
-    return s;
+    return screen;
   };
 
-  const refusedNow = async (s: Screen) => {
-    const before = await s.w.snap();
+  const refusedNow = async (screen: Screen) => {
+    const before = await screen.w.snap();
 
-    expect(await startOver(s)).toBeNull();
-    expect(await s.w.snap()).toEqual(before);
-    expect(kindOf(s)).toBe('blocked');
+    expect(await startOver(screen)).toBeNull();
+    expect(await screen.w.snap()).toEqual(before);
+    expect(kindOf(screen)).toBe('blocked');
   };
 
   it('the entries of A and B were swapped with their files, a third schema was renamed: B keeps its contracts', async () => {
-    const s = await blockedA();
+    const screen = await blockedA();
 
-    await swapSchemas(s.w);
-    await learns(s);
-    await refusedNow(s);
+    await swapSchemas(screen.w);
+    await learns(screen);
+    await refusedNow(screen);
     // and once more: the refusal does not make the new file the one that was told
-    await refusedNow(s);
+    await refusedNow(screen);
   });
 
   it('the swap comes in the middle of that rename', async () => {
-    const s = await blockedA();
+    const screen = await blockedA();
 
-    s.st.before('readText', 'project.json', 2, () => swapSchemas(s.w));
-    await learns(s);
-    expect(s.session.getSnapshot().project.manifest.schemas.find((e) => e.id === A.id)?.file).toBe(
-      B.file,
-    );
-    await refusedNow(s);
+    screen.st.before('readText', 'project.json', 2, () => swapSchemas(screen.w));
+    await learns(screen);
+    expect(
+      screen.session
+        .getSnapshot()
+        .project.manifest.schemas.find((entry) => entry.id === SCHEMA_A.id)?.file,
+    ).toBe(SCHEMA_B.file);
+    await refusedNow(screen);
   });
 
   const MA = 'schemas/moved.json';
   const MAC = 'schemas/moved.contracts.json';
   /** A moved, its broken contracts with it; another broken file lies at the new path. */
-  const moveA = async (s: Screen, there: string | null) => {
-    await s.w.move(A.file, MA);
+  const moveA = async (screen: Screen, there: string | null) => {
+    await screen.w.move(SCHEMA_A.file, MA);
 
     if (there !== null) {
-      await s.w.put(MAC, there);
+      await screen.w.put(MAC, there);
     }
 
-    await s.w.edit((all) => all.map((e) => (e.id === A.id ? { ...e, file: MA } : e)));
+    await screen.w.edit((all) =>
+      all.map((entry) => (entry.id === SCHEMA_A.id ? { ...entry, file: MA } : entry)),
+    );
   };
 
-  it.each<[string, (s: Screen) => Promise<unknown>]>([
-    ['"Retry"', (s) => s.open().contracts.retry()],
+  it.each<[string, (screen: Screen) => Promise<unknown>]>([
+    ['"Retry"', (screen) => screen.open().contracts.retry()],
     [
       'the way back to the sheet and in again',
-      async (s) => {
-        s.open().contracts.leave();
-        await s.open().contracts.enter();
+      async (screen) => {
+        screen.open().contracts.leave();
+        await screen.open().contracts.enter();
       },
     ],
     [
       'the export of the contracts for memory (withContracts)',
-      (s) => s.open().contracts.withContracts(() => null),
+      (screen) => screen.open().contracts.withContracts(() => null),
     ],
     [
       'another schema and back',
-      async (s) => {
-        s.session.select(B.id);
-        await until(() => expect(s.open().schemaId).toBe(B.id));
-        s.session.select(A.id);
-        await until(() => expect(s.open().schemaId).toBe(A.id));
-        await s.open().contracts.enter();
+      async (screen) => {
+        screen.session.select(SCHEMA_B.id);
+        await until(() => expect(screen.open().schemaId).toBe(SCHEMA_B.id));
+        screen.session.select(SCHEMA_A.id);
+        await until(() => expect(screen.open().schemaId).toBe(SCHEMA_A.id));
+        await screen.open().contracts.enter();
       },
     ],
   ])('told anew by %s: the file of now is started over', async (_l, again) => {
-    const s = await blockedA();
+    const screen = await blockedA();
 
-    await moveA(s, '{there');
-    await learns(s);
-    await refusedNow(s);
-    await again(s);
-    expect(kindOf(s)).toBe('blocked');
-    const done = await startOver(s);
+    await moveA(screen, '{there');
+    await learns(screen);
+    await refusedNow(screen);
+    await again(screen);
+    expect(kindOf(screen)).toBe('blocked');
+    const done = await startOver(screen);
 
     expect(done).not.toBeNull();
-    expect(await s.w.inner.readText(done!.copy!)).toBe('{there');
-    expect(JSON.parse(await s.w.get(MAC))).toMatchObject({ schemaId: A.id, edges: {} });
-    expect(await s.w.get(AC)).toBe('{told');
+    expect(await screen.w.inner.readText(done!.copy!)).toBe('{there');
+    expect(JSON.parse(await screen.w.get(MAC))).toMatchObject({ schemaId: SCHEMA_A.id, edges: {} });
+    expect(await screen.w.get(AC)).toBe('{told');
   });
 
   it('a load that did not reach the screen does not change what was told', async () => {
-    const s = await blockedA();
+    const screen = await blockedA();
 
-    await moveA(s, '{there');
-    await learns(s);
+    await moveA(screen, '{there');
+    await learns(screen);
     // the user goes in and back before the file is read: the last word on the screen is still that of a.contracts.json
     let release = (): void => {};
 
-    s.st.before(
+    screen.st.before(
       'readText',
       'moved.contracts.json',
       1,
-      () => new Promise<void>((r) => (release = r)),
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
     );
-    const loading = s.open().contracts.retry();
+    const loading = screen.open().contracts.retry();
 
     await settle();
-    s.open().contracts.leave();
+    screen.open().contracts.leave();
     release();
     await loading;
 
-    if (kindOf(s) === 'blocked') {
-      await refusedNow(s);
+    if (kindOf(screen) === 'blocked') {
+      await refusedNow(screen);
     } else {
-      expect(await startOver(s)).toBeNull();
+      expect(await startOver(screen)).toBeNull();
     }
 
-    expect(await s.w.get(MAC)).toBe('{there');
+    expect(await screen.w.get(MAC)).toBe('{there');
   });
 
   it('the export reads the file without telling about it: what was told stays', async () => {
-    const s = await blockedA();
+    const screen = await blockedA();
 
-    await moveA(s, '{there');
-    await learns(s);
-    expect(await s.open().contracts.readForExport()).toMatchObject({ ok: false });
-    await refusedNow(s);
+    await moveA(screen, '{there');
+    await learns(screen);
+    expect(await screen.open().contracts.readForExport()).toMatchObject({ ok: false });
+    await refusedNow(screen);
   });
 
   it('nobody interferes: the file told about is started over, twice in a row', async () => {
-    const s = await blockedA();
+    const screen = await blockedA();
 
-    expect((await startOver(s))?.copy).toMatch(/a\.contracts\..*\.bak\.json$/);
-    expect(kindOf(s)).toBe('ready');
-    s.open().contracts.leave();
-    await s.w.put(AC, '{again');
-    await s.open().contracts.enter();
-    expect(kindOf(s)).toBe('blocked');
-    expect(await startOver(s)).not.toBeNull();
-    expect(await copies(s.w)).toHaveLength(2);
+    expect((await startOver(screen))?.copy).toMatch(/a\.contracts\..*\.bak\.json$/);
+    expect(kindOf(screen)).toBe('ready');
+    screen.open().contracts.leave();
+    await screen.w.put(AC, '{again');
+    await screen.open().contracts.enter();
+    expect(kindOf(screen)).toBe('blocked');
+    expect(await startOver(screen)).not.toBeNull();
+    expect(await copies(screen.w)).toHaveLength(2);
   });
 });
 

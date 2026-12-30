@@ -26,8 +26,14 @@ test.beforeEach(({ page }) => {
 const UNDO = 'ControlOrMeta+z';
 const REDO = 'ControlOrMeta+Shift+z';
 const NAME = 'Named';
-const name = (page: Page) => tid(page, 'inspector-name');
-const desc = (page: Page) => tid(page, 'inspector-description');
+
+function name(page: Page) {
+  return tid(page, 'inspector-name');
+}
+
+function desc(page: Page) {
+  return tid(page, 'inspector-description');
+}
 
 /** Сохранить, перезагрузить, открыть схему и выделить узел NAME: поля инспектора — с диска. */
 async function saveReloadSelect(page: Page, nodeName: string): Promise<void> {
@@ -163,12 +169,12 @@ test('AC4 Undo и Redo вне поля — по-прежнему история 
 
 test('связь: Undo в описании связи не откатывает её имя на листе', async ({ page }) => {
   await startPersistent(page, false);
-  const a = await addSelectedNode(page, 'Alpha', 160, 160);
+  const first = await addSelectedNode(page, 'Alpha', 160, 160);
 
   await addSelectedNode(page, 'Beta', 520, 160);
-  await connect(page, a, 'right', nodeByName(page, 'Beta'), 'left');
+  await connect(page, first, 'right', nodeByName(page, 'Beta'), 'left');
   await expect(tid(page, 'canvas-edge')).toHaveCount(1);
-  await selectEdgeVia(page, a, 'Beta');
+  await selectEdgeVia(page, first, 'Beta');
   const edgeId = await tid(page, 'canvas-edge').getAttribute('data-edge-id');
 
   expect(edgeId).not.toBeNull();

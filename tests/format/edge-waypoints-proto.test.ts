@@ -104,15 +104,15 @@ const HAND = `{
 }
 `;
 
-const parse = () => {
-  const r = parseSchemaFile(HAND);
+function parse() {
+  const result = parseSchemaFile(HAND);
 
-  if (!r.ok) {
-    throw new Error(JSON.stringify(r.errors));
+  if (!result.ok) {
+    throw new Error(JSON.stringify(result.errors));
   }
 
-  return r.data;
-};
+  return result.data;
+}
 
 describe('SSD-175: ключи из Object.prototype', () => {
   it('круг байт в байт: id связи/узла toString/valueOf/hasOwnProperty, незнакомые поля с именами constructor, hasOwnProperty, toString, valueOf', () => {
@@ -120,18 +120,24 @@ describe('SSD-175: ключи из Object.prototype', () => {
   });
 
   it('модель держит незнакомые поля как собственные свойства', () => {
-    const m = parse();
-    const rec = m.layout.edges['toString'] as Record<string, unknown>;
+    const parsed = parse();
+    const rec = parsed.layout.edges['toString'] as Record<string, unknown>;
 
-    for (const k of ['constructor', 'hasOwnProperty', 'toString', 'valueOf', '__defineGetter__']) {
-      expect(Object.hasOwn(rec, k)).toBe(true);
+    for (const key of [
+      'constructor',
+      'hasOwnProperty',
+      'toString',
+      'valueOf',
+      '__defineGetter__',
+    ]) {
+      expect(Object.hasOwn(rec, key)).toBe(true);
     }
 
-    expect(Object.hasOwn(m.layout.edges, 'hasOwnProperty')).toBe(true);
+    expect(Object.hasOwn(parsed.layout.edges, 'hasOwnProperty')).toBe(true);
   });
 
   it('setEdgeWaypoints на связи toString с записью: незнакомые поля те же, изломы заменены', () => {
-    const next = produce(parse(), (d) => setEdgeWaypoints(d, 'toString', [{ x: 9, y: 9 }]));
+    const next = produce(parse(), (draft) => setEdgeWaypoints(draft, 'toString', [{ x: 9, y: 9 }]));
     const out = serializeSchema(next);
 
     expect(out).toBe(
@@ -145,15 +151,17 @@ describe('SSD-175: ключи из Object.prototype', () => {
   it('setEdgeWaypoints на связи без записи (id hasOwnProperty): создаёт собственную запись, прототип чист', () => {
     const base = parse();
     // убираем запись у связи 'hasOwnProperty' из layout
-    const noEntry = produce(base, (d) => {
-      delete d.layout.edges['hasOwnProperty'];
+    const noEntry = produce(base, (draft) => {
+      delete draft.layout.edges['hasOwnProperty'];
     });
 
     expect(Object.hasOwn(noEntry.layout.edges, 'hasOwnProperty')).toBe(false);
-    const empty = produce(noEntry, (d) => setEdgeWaypoints(d, 'hasOwnProperty', []));
+    const empty = produce(noEntry, (draft) => setEdgeWaypoints(draft, 'hasOwnProperty', []));
 
     expect(Object.hasOwn(empty.layout.edges, 'hasOwnProperty')).toBe(false);
-    const made = produce(noEntry, (d) => setEdgeWaypoints(d, 'hasOwnProperty', [{ x: 3, y: 4 }]));
+    const made = produce(noEntry, (draft) =>
+      setEdgeWaypoints(draft, 'hasOwnProperty', [{ x: 3, y: 4 }]),
+    );
 
     expect(Object.hasOwn(made.layout.edges, 'hasOwnProperty')).toBe(true);
     expect(made.layout.edges['hasOwnProperty']).toEqual({ waypoints: [{ x: 3, y: 4 }] });
@@ -167,7 +175,7 @@ describe('SSD-175: ключи из Object.prototype', () => {
 
   it('запись у edge toString при пустом списке остаётся с незнакомыми полями', () => {
     const out = JSON.parse(
-      serializeSchema(produce(parse(), (d) => setEdgeWaypoints(d, 'toString', []))),
+      serializeSchema(produce(parse(), (draft) => setEdgeWaypoints(draft, 'toString', []))),
     );
 
     expect(out.layout.edges.toString.waypoints).toEqual([]);
@@ -179,9 +187,9 @@ describe('SSD-175: ключи из Object.prototype', () => {
     const text = JSON.stringify(doc).replace('"__defineGetter__":1', '"__proto__":1');
 
     expect(text).toContain('"__proto__"');
-    const r = parseSchemaFile(text);
+    const result = parseSchemaFile(text);
 
-    expect(r.ok).toBe(false);
+    expect(result.ok).toBe(false);
   });
 
   it('SSD-190: id связи constructor и prototype отклоняются (reserved_id), а те же имена как незнакомые поля записи проходят', () => {
@@ -189,15 +197,17 @@ describe('SSD-175: ключи из Object.prototype', () => {
       const bad = HAND.replace('"id": "hasOwnProperty"', `"id": ${JSON.stringify(id)}`);
 
       expect(bad).not.toBe(HAND);
-      const r = parseSchemaFile(bad);
+      const result = parseSchemaFile(bad);
 
-      expect(r.ok).toBe(false);
+      expect(result.ok).toBe(false);
 
-      if (r.ok) {
+      if (result.ok) {
         continue;
       }
 
-      expect(r.errors.some((e) => e.code === 'reserved_id' && e.path === 'edges[2].id')).toBe(true);
+      expect(
+        result.errors.some((error) => error.code === 'reserved_id' && error.path === 'edges[2].id'),
+      ).toBe(true);
     }
 
     expect(parseSchemaFile(HAND).ok).toBe(true);
@@ -205,13 +215,13 @@ describe('SSD-175: ключи из Object.prototype', () => {
 });
 
 function parseOk(text: string) {
-  const r = parseSchemaFile(text);
+  const result = parseSchemaFile(text);
 
-  if (!r.ok) {
-    throw new Error(JSON.stringify(r.errors));
+  if (!result.ok) {
+    throw new Error(JSON.stringify(result.errors));
   }
 
-  return r.data;
+  return result.data;
 }
 
 describe('SSD-175: числа и юникод в изломах и незнакомых полях', () => {
@@ -254,21 +264,21 @@ describe('SSD-175: числа и юникод в изломах и незнак�
 `;
 
   it('крайние числа: 1e21, 5e-324, большие целые, отрицательные, 0.1 — круг байт в байт', () => {
-    const t = doc([
+    const text = doc([
       { x: 1e21, y: 5e-324 },
       { x: -1e21, y: 123456789012345680000 },
       { x: 0.1, y: -0.000001 },
       { x: 9007199254740991, y: -9007199254740991 },
     ]);
 
-    expect(serializeSchema(parseOk(t))).toBe(t);
+    expect(serializeSchema(parseOk(text))).toBe(text);
   });
 
   it('юникод в ключах и значениях незнакомых полей: одиночный суррогат, управляющие, U+2028, эмодзи', () => {
     // порядок вставки = ожидаемый порядок по кодовым единицам
     const extra: Record<string, unknown> = {};
 
-    for (const k of [
+    for (const key of [
       '\u0001',
       'a"b\\c',
       'e\u0301',
@@ -278,12 +288,12 @@ describe('SSD-175: числа и юникод в изломах и незнак�
       '\ud83d\ude00',
       '\uff5e',
     ]) {
-      extra[k] = 'v';
+      extra[key] = 'v';
     }
 
     expect(Object.keys(extra)).toHaveLength(8);
-    const t = doc([{ x: 1, y: 2 }], extra);
+    const text = doc([{ x: 1, y: 2 }], extra);
 
-    expect(serializeSchema(parseOk(t))).toBe(t);
+    expect(serializeSchema(parseOk(text))).toBe(text);
   });
 });

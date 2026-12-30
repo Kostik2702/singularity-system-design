@@ -75,7 +75,9 @@ function App({ platform, dir, autosave }: { platform: Platform; dir: string; aut
   );
 }
 
-const sheet = () => screen.findByTestId('canvas', undefined, { timeout: 10_000 });
+function sheet() {
+  return screen.findByTestId('canvas', undefined, { timeout: 10_000 });
+}
 
 /** The application over the files of the stand; the reversal waits. */
 async function waiting(autosave: boolean) {
@@ -100,7 +102,7 @@ async function waiting(autosave: boolean) {
 
   render(<App platform={platform} dir={dir} autosave={autosave} />);
   await sheet();
-  const held = files.storage.hold('readText', (p) => p === files.paths.contracts);
+  const held = files.storage.hold('readText', (path) => path === files.paths.contracts);
 
   fireEvent.click(screen.getByTestId('pick'));
   fireEvent.click(screen.getByTestId('inspector-reverse'));
@@ -109,9 +111,13 @@ async function waiting(autosave: boolean) {
   const close = () => {
     const seen = { settled: false, prevented: false };
 
-    void request!({ preventDefault: () => void (seen.prevented = true) }).then(
-      () => (seen.settled = true),
-    );
+    void request!({
+      preventDefault: () => {
+        seen.prevented = true;
+      },
+    }).then(() => {
+      seen.settled = true;
+    });
 
     return seen;
   };
@@ -119,11 +125,11 @@ async function waiting(autosave: boolean) {
   return { files, held, close };
 }
 
-const nothing = async (files: Stand) => {
+async function nothing(files: Stand) {
   expect(await files.files()).toEqual(files.initial);
   expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
   expect(document.body.textContent).not.toMatch(/не применено|не развёрнута/);
-};
+}
 
 it('control: before the crash the window does wait for the read', async () => {
   const { files, held, close } = await waiting(true);
@@ -162,7 +168,9 @@ it('"Retry" opens the project anew while the old read is still held', async () =
   expect(screen.getByTestId('inspector-reverse').getAttribute('aria-busy')).toBeNull();
   await nothing(files);
   await files.release(held);
-  await act(async () => void (await vi.advanceTimersByTimeAsync(5000)));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5000);
+  });
   await calm();
   await nothing(files);
   expect(screen.getByTestId('canvas').dataset.from).toBe('a');

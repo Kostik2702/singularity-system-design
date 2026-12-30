@@ -26,23 +26,29 @@ import { fileText, http, openWorld, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 
-const counted = (raw: string): World => ({
-  ...tokenWorld(),
-  edges: tokenWorld().edges.map((e) => (e.id === 'e_web_auth' ? { ...e, count: 1 } : e)),
-  rawC: raw,
-});
+function counted(raw: string): World {
+  return {
+    ...tokenWorld(),
+    edges: tokenWorld().edges.map((edge) =>
+      edge.id === 'e_web_auth' ? { ...edge, count: 1 } : edge,
+    ),
+    rawC: raw,
+  };
+}
+
 /** Прототип объектов страницы чист: ни свойств контракта, ни подмены. */
-const prototypeClean = (page: Page) =>
-  page.evaluate(() => {
+function prototypeClean(page: Page) {
+  return page.evaluate(() => {
     const probe = {} as Record<string, unknown>;
 
     return {
       own: Object.getOwnPropertyNames(Object.prototype).length,
       proto: Object.getPrototypeOf(probe) === Object.prototype,
-      leaked: ['id', 'form', 'path', 'title', 'method', '0'].filter((k) => k in probe),
+      leaked: ['id', 'form', 'path', 'title', 'method', '0'].filter((key) => key in probe),
       ctor: probe.constructor === Object,
     };
   });
+}
 
 test('С-08 ключ __proto__ в edges: «Contracts file is damaged», прототип не загрязнён, правка листа C не пишет', async ({
   page,
@@ -82,7 +88,7 @@ test('С-08 / С-10 ключ constructor в edges — сирота: список
   await page.getByRole('button', { name: 'Add contract' }).click();
   await expect(editor(page)).toBeVisible();
   await blurField(page);
-  const after = await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 2);
+  const after = await diskC(page, cPath, (contracts) => contracts.edges.e_web_auth?.length === 2);
 
   expect(Object.keys(after.edges)).toEqual(['e_web_auth']);
   // контракты под этим ключом лежат в копии рядом (SSD-893)

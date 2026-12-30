@@ -81,7 +81,7 @@ describe('normalizeSvg', () => {
     ];
     const run = sheet({ before: 'ubd1h16', after: 'ubd1h17', custom: CUSTOM });
     const text = lookAlike
-      .map((t) => `<text>${t.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`)
+      .map((content) => `<text>${content.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`)
       .join('');
     const withText = run.replace('</foreignObject>', `${text}</foreignObject>`);
     const result = normalizeSvg(withText);
@@ -189,7 +189,7 @@ describe('normalizeSvg', () => {
     const changed = sheet({
       before: 'uzz9k42',
       after: 'uzz9k43',
-      custom: CUSTOM.map((d) => d.replace('8px', '9px')),
+      custom: CUSTOM.map((pathData) => pathData.replace('8px', '9px')),
     });
 
     expect(normalizeSvg(first)).not.toBe(normalizeSvg(changed));

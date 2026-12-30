@@ -8,7 +8,7 @@ import { createProjectSession } from '@/features/editor/screen/project-session';
 import { mount } from '@/features/contracts/test-support';
 import { openProject } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
-import { docOf, settleAll, world, type World } from '@tests/editor/session-contracts/support';
+import { docOf, settleAll, createWorld, type World } from '@tests/editor/session-contracts/support';
 
 type Raw = Record<string, unknown>;
 type Open = ReturnType<World['open']>;
@@ -58,7 +58,7 @@ const FORMS: [string, number, string[], Raw][] = [
   ['generic', 2, ['Add error'], { input: FIELD, output: FIELD, errors: ERROR }],
 ];
 
-const contractOf = (open: Open): Raw => {
+function contractOf(open: Open): Raw {
   const phase = open.store.getState().contracts;
 
   if (phase.kind !== 'ready') {
@@ -66,20 +66,20 @@ const contractOf = (open: Open): Raw => {
   }
 
   return phase.doc.edges['e1']![0] as unknown as Raw;
-};
+}
 
 it.each(FORMS)('S-6 %s: every «Add» adds one part', async (form, blocks, cards, expected) => {
   const user = userEvent.setup();
-  const w = await world({ index: {}, c: ({ alpha }) => docOf(alpha, {}) });
-  const { store } = w.open();
+  const world = await createWorld({ index: {}, c: ({ alpha }) => docOf(alpha, {}) });
+  const { store } = world.open();
 
-  await w.open().contracts.enter();
+  await world.open().contracts.enter();
   const typed = store.getState().dispatch({ type: 'updateEdge', id: 'e1', patch: { type: form } });
 
   expect(typed).toEqual({ ok: true });
   mount(store, { kind: 'edge', edgeId: 'e1' });
   await user.click(await screen.findByRole('button', { name: 'Add contract' }));
-  expect(contractOf(w.open())['form']).toBe(form);
+  expect(contractOf(world.open())['form']).toBe(form);
 
   for (const name of cards) {
     await user.click(screen.getByRole('button', { name }));
@@ -93,17 +93,17 @@ it.each(FORMS)('S-6 %s: every «Add» adds one part', async (form, blocks, cards
     await user.click(screen.getAllByRole('button', { name: /^Add field: / })[i]!);
   }
 
-  expect(contractOf(w.open())).toMatchObject(expected);
+  expect(contractOf(world.open())).toMatchObject(expected);
   expect(within(screen.getByRole('status')).queryByText(/could not be applied/)).toBeNull();
-  const made = structuredClone(contractOf(w.open()));
+  const made = structuredClone(contractOf(world.open()));
 
-  await w.open().persistence.save();
-  expect(w.writesOfC()).toHaveLength(1);
+  await world.open().persistence.save();
+  expect(world.writesOfC()).toHaveLength(1);
   cleanup();
 
   const again = createProjectSession({
-    storage: w.storage,
-    initial: unwrap(await openProject(w.storage, w.project.dir)),
+    storage: world.storage,
+    initial: unwrap(await openProject(world.storage, world.project.dir)),
     isAutosaveOn: () => false,
     onLeave: () => undefined,
   });

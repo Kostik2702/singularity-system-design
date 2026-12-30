@@ -23,21 +23,23 @@ export type Machine = {
 };
 
 /** Медиана: при чётном числе — верхнее из двух средних (как в PERF500). */
-export const median = (xs: number[]): number => {
-  const s = [...xs].sort((a, b) => a - b);
+export function median(xs: number[]): number {
+  const sorted = [...xs].sort((left, right) => left - right);
 
-  return s[Math.floor(s.length / 2)] ?? 0;
-};
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
+}
 
 /** Медиана объединённых серий: при чётном числе замеров — среднее двух средних значений. */
 export function pooledMedian(xs: number[]): number {
-  const s = [...xs].sort((a, b) => a - b);
-  const h = Math.floor(s.length / 2);
+  const sorted = [...xs].sort((left, right) => left - right);
+  const height = Math.floor(sorted.length / 2);
 
-  return s.length % 2 === 0 ? (s[h - 1]! + s[h]!) / 2 : s[h]!;
+  return sorted.length % 2 === 0 ? (sorted[height - 1]! + sorted[height]!) / 2 : sorted[height]!;
 }
 
-export const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
+export function sum(xs: number[]): number {
+  return xs.reduce((total, value) => total + value, 0);
+}
 
 /** Имитация более медленной машины из `PERF_SIM_SLOWDOWN` (по умолчанию 1); не число ≥ 1 — ошибка. */
 export function simSlowdown(): number {
@@ -71,7 +73,7 @@ export function speedProbe(): number {
       });
     }
 
-    items.sort((a, b) => a.x - b.x || a.name.localeCompare(b.name));
+    items.sort((left, right) => left.x - right.x || left.name.localeCompare(right.name));
     const copy = JSON.parse(JSON.stringify(items.slice(0, 4000))) as typeof items;
 
     for (const it of copy) {
@@ -93,10 +95,10 @@ export function speedProbe(): number {
       els.push(el);
     }
 
-    for (let r = 0; r < 120; r++) {
-      const el = els[(r * 37) % els.length]!;
+    for (let index = 0; index < 120; index++) {
+      const el = els[(index * 37) % els.length]!;
 
-      el.style.width = `${30 + (r % 9)}px`;
+      el.style.width = `${30 + (index % 9)}px`;
       acc += el.getBoundingClientRect().width;
     }
 
@@ -130,7 +132,7 @@ export function speedProbeParts(): { js: number; dom: number } {
       });
     }
 
-    items.sort((a, b) => a.x - b.x || a.name.localeCompare(b.name));
+    items.sort((left, right) => left.x - right.x || left.name.localeCompare(right.name));
     const copy = JSON.parse(JSON.stringify(items.slice(0, 4000))) as typeof items;
 
     for (const it of copy) {
@@ -153,10 +155,10 @@ export function speedProbeParts(): { js: number; dom: number } {
       els.push(el);
     }
 
-    for (let r = 0; r < 120; r++) {
-      const el = els[(r * 37) % els.length]!;
+    for (let index = 0; index < 120; index++) {
+      const el = els[(index * 37) % els.length]!;
 
-      el.style.width = `${30 + (r % 9)}px`;
+      el.style.width = `${30 + (index % 9)}px`;
       acc += el.getBoundingClientRect().width;
     }
 
@@ -198,7 +200,7 @@ export async function calibrate(
   const stretch = Math.max((chosen * referenceMs) / (TARGET_RATE * REFERENCE_MS), 1);
 
   console.log(
-    `${label} calibration runs=${JSON.stringify(runs.map((r) => Math.round(r)))} min=${Math.round(Math.min(...runs))}`,
+    `${label} calibration runs=${JSON.stringify(runs.map((run) => Math.round(run)))} min=${Math.round(Math.min(...runs))}`,
   );
 
   return { referenceMs, chosen, applied, stretch };
@@ -207,31 +209,32 @@ export async function calibrate(
 /** Суммарное время задач главного потока страницы, мс (CDP Performance; нужен `Performance.enable`). */
 export async function busyMs(cdp: CDPSession): Promise<number> {
   const { metrics } = await cdp.send('Performance.getMetrics');
-  const task = metrics.find((m) => m.name === 'TaskDuration');
+  const task = metrics.find((metric) => metric.name === 'TaskDuration');
 
   return (task?.value ?? 0) * 1000;
 }
 
 /** Ждёт, пока браузер отрисует результат предыдущего действия: два кадра подряд. */
-export const settle = (page: Page): Promise<void> =>
-  page.evaluate(
+export function settle(page: Page): Promise<void> {
+  return page.evaluate(
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   );
+}
 
 /** Длинные задачи главного потока (дольше 50 мс) копятся в странице, пока идёт замер. */
 export async function startLongTasks(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const w = window as unknown as { __long: number[]; __obs?: PerformanceObserver };
+    const testWindow = window as unknown as { __long: number[]; __obs?: PerformanceObserver };
 
-    w.__long = [];
-    w.__obs?.disconnect();
-    w.__obs = new PerformanceObserver((list) => {
-      for (const e of list.getEntries()) {
-        w.__long.push(e.duration);
+    testWindow.__long = [];
+    testWindow.__obs?.disconnect();
+    testWindow.__obs = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        testWindow.__long.push(entry.duration);
       }
     });
-    w.__obs.observe({ type: 'longtask', buffered: false });
+    testWindow.__obs.observe({ type: 'longtask', buffered: false });
   });
 }
 
@@ -244,17 +247,17 @@ export async function stopLongTasks(
   pending: 'drop' | 'keep' = 'drop',
 ): Promise<number[]> {
   return page.evaluate((keep) => {
-    const w = window as unknown as { __long: number[]; __obs?: PerformanceObserver };
-    const late = w.__obs?.takeRecords() ?? [];
+    const testWindow = window as unknown as { __long: number[]; __obs?: PerformanceObserver };
+    const late = testWindow.__obs?.takeRecords() ?? [];
 
     if (keep) {
-      for (const e of late) {
-        w.__long.push(e.duration);
+      for (const entry of late) {
+        testWindow.__long.push(entry.duration);
       }
     }
 
-    w.__obs?.disconnect();
+    testWindow.__obs?.disconnect();
 
-    return w.__long;
+    return testWindow.__long;
   }, pending === 'keep');
 }

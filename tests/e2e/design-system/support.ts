@@ -30,11 +30,13 @@ export const COMPONENTS = [
 ] as const;
 
 /** data-gallery-item имеет вид «Компонент / пример»; « / » отличает Icon от IconButton. */
-export const itemsOf = (page: Page, component: string): Locator =>
-  page.locator(`[data-gallery-item^="${component} / "]`);
+export function itemsOf(page: Page, component: string): Locator {
+  return page.locator(`[data-gallery-item^="${component} / "]`);
+}
 
-export const item = (page: Page, label: string): Locator =>
-  page.locator(`[data-gallery-item="${label}"]`);
+export function item(page: Page, label: string): Locator {
+  return page.locator(`[data-gallery-item="${label}"]`);
+}
 
 /** Открывает галерею и включает тему кнопкой самой галереи (так её включает пользователь). */
 export async function openGallery(page: Page, theme: Theme): Promise<void> {
@@ -73,29 +75,33 @@ export async function openLive(page: Page, theme: Theme): Promise<void> {
 export async function axeScan(page: Page) {
   const results = await new AxeBuilder({ page }).analyze();
   const blocking = results.violations.filter(
-    (v) => v.impact === 'serious' || v.impact === 'critical',
+    (violation) => violation.impact === 'serious' || violation.impact === 'critical',
   );
 
   return { results, blocking };
 }
 
-export const describeViolations = (
+export function describeViolations(
   violations: { id: string; impact?: string | null; nodes: { target: unknown }[] }[],
-): string =>
-  violations
-    .map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => JSON.stringify(n.target)).join(' ; ')}`)
+): string {
+  return violations
+    .map(
+      (violation) =>
+        `${violation.impact} ${violation.id}: ${violation.nodes.map((node) => JSON.stringify(node.target)).join(' ; ')}`,
+    )
     .join('\n');
+}
 
 /** Всё, что может показывать фокус: контур, тень, рамка, фон. */
 export async function focusLook(el: Locator): Promise<string> {
   return el.evaluate((node) => {
-    const s = getComputedStyle(node);
+    const style = getComputedStyle(node);
 
     return [
-      `outline:${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} off ${s.outlineOffset}`,
-      `shadow:${s.boxShadow}`,
-      `border:${s.borderTopColor}`,
-      `bg:${s.backgroundColor}`,
+      `outline:${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor} off ${style.outlineOffset}`,
+      `shadow:${style.boxShadow}`,
+      `border:${style.borderTopColor}`,
+      `bg:${style.backgroundColor}`,
     ].join(' | ');
   });
 }
@@ -103,9 +109,9 @@ export async function focusLook(el: Locator): Promise<string> {
 /** Контур или тень настоящие: не none и не нулевой ширины. */
 export async function hasFocusIndicator(el: Locator): Promise<boolean> {
   return el.evaluate((node) => {
-    const s = getComputedStyle(node);
-    const outline = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0;
-    const shadow = s.boxShadow !== 'none' && s.boxShadow !== '';
+    const style = getComputedStyle(node);
+    const outline = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
+    const shadow = style.boxShadow !== 'none' && style.boxShadow !== '';
 
     return outline || shadow;
   });
@@ -140,17 +146,18 @@ export async function tabTo(
 }
 
 /** Подпись примера галереи: от неё отсчитывается Tab, чтобы ловушка в соседнем примере не скрывала этот. */
-export const captionOf = (page: Page, label: string): Locator =>
-  item(page, label).locator('figcaption');
+export function captionOf(page: Page, label: string): Locator {
+  return item(page, label).locator('figcaption');
+}
 
 /** Считает клики по элементу: клавиатурная активация родной кнопки даёт click. */
 export async function countClicks(el: Locator): Promise<() => Promise<number>> {
   await el.evaluate((node) => {
-    const w = node as HTMLElement & { __clicks?: number };
+    const element = node as HTMLElement & { __clicks?: number };
 
-    w.__clicks = 0;
+    element.__clicks = 0;
     node.addEventListener('click', () => {
-      w.__clicks = (w.__clicks ?? 0) + 1;
+      element.__clicks = (element.__clicks ?? 0) + 1;
     });
   });
 
@@ -163,9 +170,9 @@ export async function countClicks(el: Locator): Promise<() => Promise<number>> {
  */
 export async function outlineVisible(el: Locator): Promise<boolean> {
   return el.evaluate((node) => {
-    const s = getComputedStyle(node);
+    const style = getComputedStyle(node);
 
-    return s.outlineStyle === 'solid' && parseFloat(s.outlineWidth) >= 2;
+    return style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 2;
   });
 }
 

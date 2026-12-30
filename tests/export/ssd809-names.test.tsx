@@ -77,7 +77,7 @@ interface Spec {
   name?: string;
 }
 
-async function world(specs: Spec[], disk = false) {
+async function createWorld(specs: Spec[], disk = false) {
   const storage: StorageAdapter = disk ? new NodeFsAdapter() : new MemoryStorage();
   let root = '';
 
@@ -93,21 +93,21 @@ async function world(specs: Spec[], disk = false) {
     name: 'P',
     createdAt: DATE,
     updatedAt: DATE,
-    schemas: specs.map((s, i) => ({
+    schemas: specs.map((spec, i) => ({
       id: `sch_${i}`,
-      file: s.file,
-      name: s.name ?? `S${i}`,
+      file: spec.file,
+      name: spec.name ?? `S${i}`,
       updatedAt: DATE,
     })),
   };
-  const schemas: SchemaFile[] = specs.map((s, i) => ({
-    ...blankSchema({ nodes: [{ id: 'n', type: 'service', name: s.node }] }),
+  const schemas: SchemaFile[] = specs.map((spec, i) => ({
+    ...blankSchema({ nodes: [{ id: 'n', type: 'service', name: spec.node }] }),
     id: `sch_${i}`,
-    name: s.name ?? `S${i}`,
+    name: spec.name ?? `S${i}`,
   }));
 
-  for (const [i, s] of specs.entries()) {
-    const path = `${dir}/${s.file}`;
+  for (const [i, spec] of specs.entries()) {
+    const path = `${dir}/${spec.file}`;
 
     await storage.mkdir(path.slice(0, path.lastIndexOf('/')));
     await storage.writeText(path, JSON.stringify(schemas[i]));
@@ -129,15 +129,20 @@ async function world(specs: Spec[], disk = false) {
       labels: LABELS,
       renderer,
     });
-  const names = (written: string[]) => written.map((p) => p.slice(out.length + 1));
+  const names = (written: string[]) => written.map((path) => path.slice(out.length + 1));
 
   return { storage, schemas, manifest, out, run, names };
 }
 
-type World = Awaited<ReturnType<typeof world>>;
+type World = Awaited<ReturnType<typeof createWorld>>;
 
 /** Each file holds its own schema; in Markdown the i-th link of the index leads to the i-th schema's file. */
-async function expectOwnContents(w: World, format: ExportFormat, names: string[], specs: Spec[]) {
+async function expectOwnContents(
+  world: World,
+  format: ExportFormat,
+  names: string[],
+  specs: Spec[],
+) {
   const own = format === 'markdown' ? names.slice(0, -1) : names;
 
   expect(own).toHaveLength(specs.length);
@@ -145,13 +150,15 @@ async function expectOwnContents(w: World, format: ExportFormat, names: string[]
   for (const [i, name] of own.entries()) {
     const bytes =
       format === 'png'
-        ? new TextDecoder().decode(await (w.storage as MemoryStorage).readBytes(`${w.out}/${name}`))
-        : await w.storage.readText(`${w.out}/${name}`);
+        ? new TextDecoder().decode(
+            await (world.storage as MemoryStorage).readBytes(`${world.out}/${name}`),
+          )
+        : await world.storage.readText(`${world.out}/${name}`);
 
     expect(bytes).toContain(specs[i]!.node);
 
-    for (const [j, other] of specs.entries()) {
-      if (j !== i) {
+    for (const [otherIndex, other] of specs.entries()) {
+      if (otherIndex !== i) {
         expect(bytes).not.toContain(other.node);
       }
     }
@@ -161,15 +168,18 @@ async function expectOwnContents(w: World, format: ExportFormat, names: string[]
     return;
   }
 
-  const index = await w.storage.readText(`${w.out}/index.md`);
-  const links = [...index.matchAll(/^- \[.*\]\((.*)\)$/gm)].map((m) => decodeURIComponent(m[1]!));
+  const index = await world.storage.readText(`${world.out}/index.md`);
+  const links = [...index.matchAll(/^- \[.*\]\((.*)\)$/gm)].map((match) =>
+    decodeURIComponent(match[1]!),
+  );
 
   expect(links).toEqual(own);
 }
 
 /** One schema per file, its node named after its position. */
-const plain = (files: string[]): Spec[] =>
-  files.map((file, i) => ({ file, node: `node-${i}-end` }));
+function plain(files: string[]): Spec[] {
+  return files.map((file, i) => ({ file, node: `node-${i}-end` }));
+}
 
 const CLASHES: [string[], ExportFormat, string[]][] = [
   [
@@ -237,19 +247,19 @@ describe('S-2, S-3, S-4: names that collide in one export', () => {
       const specs = plain(files);
 
       for (let open = 0; open < files.length; open += 1) {
-        const w = await world(specs);
+        const world = await createWorld(specs);
 
-        expect(w.names(await w.run(format, open))).toEqual(names);
-        await expectOwnContents(w, format, names, specs);
+        expect(world.names(await world.run(format, open))).toEqual(names);
+        await expectOwnContents(world, format, names, specs);
       }
     },
   );
 
   it('200 schemas of one name in different folders: 201 different files', async () => {
     const specs = plain(Array.from({ length: 200 }, (_, i) => `schemas/f${i}/a.json`));
-    const w = await world(specs);
+    const world = await createWorld(specs);
     const start = performance.now();
-    const names = w.names(await w.run('markdown'));
+    const names = world.names(await world.run('markdown'));
 
     process.stdout.write(`200 same names: ${(performance.now() - start).toFixed(1)} ms\n`);
     expect(names).toEqual([
@@ -257,15 +267,19 @@ describe('S-2, S-3, S-4: names that collide in one export', () => {
       ...Array.from({ length: 199 }, (_, i) => `a-${i + 2}.md`),
       'index.md',
     ]);
-    await expectOwnContents(w, 'markdown', names, specs);
+    await expectOwnContents(world, 'markdown', names, specs);
   });
 
   it('a name with a space and brackets is encoded in the link of the index', async () => {
     const specs = plain(['schemas/a/my (new).json', 'schemas/b/my (new).json']);
-    const w = await world(specs);
+    const world = await createWorld(specs);
 
-    expect(w.names(await w.run('markdown'))).toEqual(['my (new).md', 'my (new)-2.md', 'index.md']);
-    const index = await w.storage.readText(`${w.out}/index.md`);
+    expect(world.names(await world.run('markdown'))).toEqual([
+      'my (new).md',
+      'my (new)-2.md',
+      'index.md',
+    ]);
+    const index = await world.storage.readText(`${world.out}/index.md`);
 
     expect(index).toContain('](my%20%28new%29.md)');
     expect(index).toContain('](my%20%28new%29-2.md)');
@@ -278,15 +292,15 @@ describe('S-5: one schema exported alone has the name the project export gives i
     ['png', 'index.png'],
     ['svg', 'index.svg'],
   ] as const)('index.json of two, %s: %s', async (format, name) => {
-    const w = await world(plain(['schemas/index.json', 'schemas/orders.json']));
+    const world = await createWorld(plain(['schemas/index.json', 'schemas/orders.json']));
 
-    expect(w.names(await w.run(format, 0, 'currentDiagram'))).toEqual([name]);
+    expect(world.names(await world.run(format, 0, 'currentDiagram'))).toEqual([name]);
   });
 
   it('a clashing second schema exported alone takes the suffixed name', async () => {
-    const w = await world(plain(['schemas/a/x.json', 'schemas/b/x.json']));
+    const world = await createWorld(plain(['schemas/a/x.json', 'schemas/b/x.json']));
 
-    expect(w.names(await w.run('markdown', 1, 'currentDiagram'))).toEqual(['x-2.md']);
+    expect(world.names(await world.run('markdown', 1, 'currentDiagram'))).toEqual(['x-2.md']);
   });
 });
 
@@ -299,14 +313,17 @@ describe('on the disk of this machine (S-6, S-12)', () => {
     ['schemas/a/Index.json', 'schemas/b/index.json', ['Index-2.md', 'index-3.md', 'index.md']],
   ];
 
-  it.each(rows)('%s + %s: as many files on the disk as paths returned', async (a, b, names) => {
-    const specs = plain([a, b]);
-    const w = await world(specs, true);
+  it.each(rows)(
+    '%s + %s: as many files on the disk as paths returned',
+    async (left, right, names) => {
+      const specs = plain([left, right]);
+      const world = await createWorld(specs, true);
 
-    expect(w.names(await w.run('markdown'))).toEqual(names);
-    expect(await readdir(w.out)).toHaveLength(names.length);
-    await expectOwnContents(w, 'markdown', names, specs);
-  });
+      expect(world.names(await world.run('markdown'))).toEqual(names);
+      expect(await readdir(world.out)).toHaveLength(names.length);
+      await expectOwnContents(world, 'markdown', names, specs);
+    },
+  );
 
   /** What the disk of the temporary folder keeps apart, asked of the disk itself with names of its own. */
   async function keptApart(): Promise<string[]> {
@@ -348,7 +365,7 @@ describe('on the disk of this machine (S-6, S-12)', () => {
   });
 
   it('S-6: a second export into the same folder makes no new names and leaves a foreign file', async () => {
-    const w = await world(
+    const world = await createWorld(
       [
         { file: 'schemas/index.json', node: 'Portal' },
         { file: 'schemas/orders.json', node: 'Billing' },
@@ -356,18 +373,22 @@ describe('on the disk of this machine (S-6, S-12)', () => {
       true,
     );
 
-    await w.run('markdown');
-    await writeFile(`${w.out}/notes.md`, 'mine');
-    w.schemas[0]!.nodes[0]!.name = 'Gateway';
-    expect(w.names(await w.run('markdown'))).toEqual(['index-2.md', 'orders.md', 'index.md']);
-    expect((await readdir(w.out)).sort()).toEqual([
+    await world.run('markdown');
+    await writeFile(`${world.out}/notes.md`, 'mine');
+    world.schemas[0]!.nodes[0]!.name = 'Gateway';
+    expect(world.names(await world.run('markdown'))).toEqual([
+      'index-2.md',
+      'orders.md',
+      'index.md',
+    ]);
+    expect((await readdir(world.out)).sort()).toEqual([
       'index-2.md',
       'index.md',
       'notes.md',
       'orders.md',
     ]);
-    expect(await readFile(`${w.out}/index-2.md`, 'utf8')).toContain('Gateway');
-    expect(await readFile(`${w.out}/notes.md`, 'utf8')).toBe('mine');
+    expect(await readFile(`${world.out}/index-2.md`, 'utf8')).toContain('Gateway');
+    expect(await readFile(`${world.out}/notes.md`, 'utf8')).toBe('mine');
   });
 });
 
@@ -463,9 +484,17 @@ async function windowOn(
   return { storage, dir: `${project.dir}/export`, user };
 }
 
-const listed = () => screen.getAllByTestId('export-result-file').map((el) => el.textContent);
-const errorText = async () => (await screen.findByTestId('export-error')).textContent;
-const runButton = () => screen.getByTestId('export-run') as HTMLButtonElement;
+function listed() {
+  return screen.getAllByTestId('export-result-file').map((el) => el.textContent);
+}
+
+async function errorText() {
+  return (await screen.findByTestId('export-error')).textContent;
+}
+
+function runButton() {
+  return screen.getByTestId('export-run') as HTMLButtonElement;
+}
 
 describe('the export window', () => {
   it('S-1: three different paths, the spec of Index is kept', async () => {
@@ -475,7 +504,7 @@ describe('the export window', () => {
     await screen.findByTestId('export-success');
     // the window lists the names of the files, not full paths
     expect(listed()).toEqual(['index-2.md', 'orders.md', 'index.md']);
-    expect((await storage.list(dir)).map((e) => e.name).sort()).toEqual([
+    expect((await storage.list(dir)).map((entry) => entry.name).sort()).toEqual([
       'index-2.md',
       'index.md',
       'orders.md',
@@ -506,7 +535,7 @@ describe('the export window', () => {
       await user.click(runButton());
       await screen.findByTestId('export-success');
       expect(screen.queryByTestId('export-error')).toBeNull();
-      expect((await storage.list(dir)).map((e) => e.name).sort()).toEqual(
+      expect((await storage.list(dir)).map((entry) => entry.name).sort()).toEqual(
         ['overview.md', file, 'billing.md', 'index.md'].sort(),
       );
     },

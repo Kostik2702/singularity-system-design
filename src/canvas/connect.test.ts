@@ -286,7 +286,7 @@ describe('duplicateOfEdge', () => {
 
   it('is null when only the direction or the type differs', () => {
     const schema = twins();
-    const e2 = schema.edges.find((e) => e.id === 'e_2');
+    const e2 = schema.edges.find((edge) => edge.id === 'e_2');
 
     if (e2) {
       e2.type = 'async';

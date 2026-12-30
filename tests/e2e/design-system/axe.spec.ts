@@ -14,7 +14,7 @@ for (const theme of THEMES) {
     });
     // правило контраста действительно выполнялось на текстовых узлах
     const contrast = [...results.passes, ...results.violations].find(
-      (r) => r.id === 'color-contrast',
+      (violation) => violation.id === 'color-contrast',
     );
 
     expect(contrast, 'правило color-contrast не выполнялось').toBeDefined();
@@ -59,5 +59,5 @@ test('контроль: axe краснеет на заведомо плохом 
   );
   const { blocking } = await axeScan(page);
 
-  expect(blocking.map((v) => v.id)).toContain('color-contrast');
+  expect(blocking.map((violation) => violation.id)).toContain('color-contrast');
 });

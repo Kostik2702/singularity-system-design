@@ -4,54 +4,71 @@
 // (SSD-789, SSD-829), the root of project.json (SSD-860). Expectations come from those tickets and from FR-1…FR-5.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openProject } from '@/storage/projects';
-import { DIR, X, Y, arrive, calm, ok, openScreen, readBack, text, watch } from './support';
+import {
+  DIR,
+  CONTRACTS_PATH_X,
+  CONTRACTS_PATH_Y,
+  arrive,
+  calm,
+  ok,
+  openScreen,
+  readBack,
+  toJsonText,
+  watch,
+} from './support';
 
-beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => undefined));
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
 it('the schema the first screen still creates outlives the writes of the second one', async () => {
-  const s = await openScreen({ autosave: true });
+  const screen = await openScreen({ autosave: true });
 
-  s.addNode('N');
-  const x = s.disk.hold('writeText', '/x.json', 'temp');
-  const z = s.disk.hold('writeText', '/z.json', 'temp');
-  const creating = watch(s.session.create('Z'), 'the creation');
+  screen.addNode('N');
+  const x = screen.disk.hold('writeText', '/x.json', 'temp');
+  const held = screen.disk.hold('writeText', '/z.json', 'temp');
+  const creating = watch(screen.session.create('Z'), 'the creation');
 
   await arrive(x, 'x.json');
-  s.session.dispose();
-  const second = openScreen({ autosave: true, disk: s.disk });
+  screen.session.dispose();
+  const second = openScreen({ autosave: true, disk: screen.disk });
 
   x.release();
-  await arrive(z, 'z.json');
+  await arrive(held, 'z.json');
   await calm();
-  z.release();
+  held.release();
   const two = await second;
 
   two.addNode('M');
   two.addContract('D');
-  const renaming = watch(two.session.rename(Y.id, 'Y2'), 'the renaming');
+  const renaming = watch(two.session.rename(CONTRACTS_PATH_Y.id, 'Y2'), 'the renaming');
 
   await watch(two.open().persistence.save(), 'the save of the second screen').end();
   expect(await renaming.end()).toEqual({ ok: true });
   expect(await creating.end()).toEqual({ ok: true });
   expect(two.open().persistence.status).toBe('saved');
-  expect(s.disk.stolen).toEqual([]);
-  expect((await s.files.manifest()).schemas.map((e) => e.name).sort()).toEqual(['X', 'Y2', 'Z']);
-  expect(await s.files.nodes()).toEqual(['Of s_x', 'Billing', 'N', 'M']);
-  expect(await s.files.contracts()).toEqual(['c_1', 'D']);
+  expect(screen.disk.stolen).toEqual([]);
+  expect((await screen.files.manifest()).schemas.map((entry) => entry.name).sort()).toEqual([
+    'X',
+    'Y2',
+    'Z',
+  ]);
+  expect(await screen.files.nodes()).toEqual(['Of s_x', 'Billing', 'N', 'M']);
+  expect(await screen.files.contracts()).toEqual(['c_1', 'D']);
 });
 
 it('an open stands at its cleanup while the screen saves the contracts: no temporary file is deleted', async () => {
-  const s = await openScreen({ autosave: true });
-  const cleanup = s.disk.hold('list', (path) => path === `${DIR}/schemas`);
-  const late = s.reopen();
+  const screen = await openScreen({ autosave: true });
+  const cleanup = screen.disk.hold('list', (path) => path === `${DIR}/schemas`);
+  const late = screen.reopen();
 
-  s.addContract('D');
-  const contracts = s.disk.hold('writeText', '/x.contracts.json', 'temp');
-  const saving = watch(s.open().persistence.save(), 'the save');
+  screen.addContract('D');
+  const contracts = screen.disk.hold('writeText', '/x.contracts.json', 'temp');
+  const saving = watch(screen.open().persistence.save(), 'the save');
 
   await calm();
   expect(cleanup.reached()).toBe(true);
@@ -61,9 +78,9 @@ it('an open stands at its cleanup while the screen saves the contracts: no tempo
   contracts.release();
   await saving.end();
   ok(await late.end());
-  expect(s.open().persistence.lastError).toBeNull();
-  expect(s.disk.stolen).toEqual([]);
-  expect(await s.files.contracts()).toEqual(['c_1', 'D']);
+  expect(screen.open().persistence.lastError).toBeNull();
+  expect(screen.disk.stolen).toEqual([]);
+  expect(await screen.files.contracts()).toEqual(['c_1', 'D']);
 });
 
 describe('another spelling of the same folder', () => {
@@ -71,134 +88,140 @@ describe('another spelling of the same folder', () => {
     ['/projects/p', '/projects//p/'],
     ['/projects//p/', '/projects/p'],
   ])('the screen of %s, the open of %s', async (dir, other) => {
-    const s = await openScreen({ autosave: true, dir });
+    const screen = await openScreen({ autosave: true, dir });
 
-    s.addNode('N');
-    s.addContract('C');
-    const schema = s.disk.hold('writeText', '/x.json', 'temp');
-    const contracts = s.disk.hold('writeText', '/x.contracts.json', 'temp');
+    screen.addNode('N');
+    screen.addContract('C');
+    const schema = screen.disk.hold('writeText', '/x.json', 'temp');
+    const contracts = screen.disk.hold('writeText', '/x.contracts.json', 'temp');
 
-    s.session.dispose();
-    const open = watch(openProject(s.disk, other), 'opened');
+    screen.session.dispose();
+    const open = watch(openProject(screen.disk, other), 'opened');
 
     await arrive(schema, 'x.json');
     schema.release();
     await arrive(contracts, 'x.contracts.json');
     await calm();
-    expect({ opened: open.settled(), stolen: s.disk.stolen }).toEqual({
+    expect({ opened: open.settled(), stolen: screen.disk.stolen }).toEqual({
       opened: false,
       stolen: [],
     });
     contracts.release();
-    expect((await readBack(s.disk, ok(await open.end()))).contracts).toEqual(['c_1', 'C']);
+    expect((await readBack(screen.disk, ok(await open.end()))).contracts).toEqual(['c_1', 'C']);
   });
 });
 
 it('SSD-828 the files are written and project.json never is: the open ends, nothing is repeated for the closed screen', async () => {
-  const s = await openScreen({ autosave: true });
+  const screen = await openScreen({ autosave: true });
 
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-  s.addNode('N');
-  s.addContract('C');
-  s.disk.failOn('writeText', '/project.json');
-  const project = ok(await s.closeAndOpen().end());
+  screen.addNode('N');
+  screen.addContract('C');
+  screen.disk.failOn('writeText', '/project.json');
+  const project = ok(await screen.closeAndOpen().end());
 
-  expect(await readBack(s.disk, project)).toMatchObject({
+  expect(await readBack(screen.disk, project)).toMatchObject({
     nodes: ['Of s_x', 'Billing', 'N'],
     contracts: ['c_1', 'C'],
   });
-  expect(s.session.unsavedWork.hasUnsavedChanges()).toBe(true);
-  const writes = s.disk.writes();
+  expect(screen.session.unsavedWork.hasUnsavedChanges()).toBe(true);
+  const writes = screen.disk.writes();
 
   await vi.advanceTimersByTimeAsync(120_000);
   await calm();
-  expect(s.disk.writes()).toBe(writes);
-  s.disk.mend();
-  ok(await s.reopen().end());
+  expect(screen.disk.writes()).toBe(writes);
+  screen.disk.mend();
+  ok(await screen.reopen().end());
 });
 
 describe('another window changed the project before the final save', () => {
   it('SSD-789 it deleted X: the edits come back as a schema named X, and the open shows it', async () => {
-    const s = await openScreen({ autosave: true });
+    const screen = await openScreen({ autosave: true });
 
-    s.addNode('N');
-    s.addContract('C');
-    const { inner } = s.disk;
-    const root = await s.files.manifest();
+    screen.addNode('N');
+    screen.addContract('C');
+    const { inner } = screen.disk;
+    const root = await screen.files.manifest();
 
     await inner.writeText(
       `${DIR}/project.json`,
-      text({ ...root, schemas: root.schemas.filter((e) => e.id !== X.id) }),
+      toJsonText({
+        ...root,
+        schemas: root.schemas.filter((entry) => entry.id !== CONTRACTS_PATH_X.id),
+      }),
     );
-    await inner.remove(`${DIR}/${X.file}`);
-    await inner.remove(`${DIR}/${X.contracts}`);
-    const contracts = s.disk.hold('writeText', '.contracts.json', 'temp');
-    const open = s.closeAndOpen();
+    await inner.remove(`${DIR}/${CONTRACTS_PATH_X.file}`);
+    await inner.remove(`${DIR}/${CONTRACTS_PATH_X.contracts}`);
+    const contracts = screen.disk.hold('writeText', '.contracts.json', 'temp');
+    const open = screen.closeAndOpen();
 
     await arrive(contracts, 'the contracts file');
     await calm();
-    expect({ opened: open.settled(), stolen: s.disk.stolen }).toEqual({
+    expect({ opened: open.settled(), stolen: screen.disk.stolen }).toEqual({
       opened: false,
       stolen: [],
     });
     contracts.release();
     const project = ok(await open.end());
 
-    expect(project.manifest.schemas.map((e) => e.name).sort()).toEqual(['X', 'Y']);
-    expect(await readBack(s.disk, project)).toMatchObject({
+    expect(project.manifest.schemas.map((entry) => entry.name).sort()).toEqual(['X', 'Y']);
+    expect(await readBack(screen.disk, project)).toMatchObject({
       nodes: ['Of s_x', 'Billing', 'N'],
       contracts: ['c_1', 'C'],
     });
   });
 
   it('SSD-829 the file of X holds another schema: it is not touched, the open ends, the edits are told of', async () => {
-    const s = await openScreen({ autosave: true });
+    const screen = await openScreen({ autosave: true });
 
-    s.addNode('N');
-    s.addContract('C');
-    const foreign = text({ ...((await s.files.json(X.file)) as object), id: 's_other' });
+    screen.addNode('N');
+    screen.addContract('C');
+    const foreign = toJsonText({
+      ...((await screen.files.json(CONTRACTS_PATH_X.file)) as object),
+      id: 's_other',
+    });
 
-    await s.disk.inner.writeText(`${DIR}/${X.file}`, foreign);
-    const contracts = (await s.files.all())[X.contracts];
+    await screen.disk.inner.writeText(`${DIR}/${CONTRACTS_PATH_X.file}`, foreign);
+    const contracts = (await screen.files.all())[CONTRACTS_PATH_X.contracts];
 
-    ok(await s.closeAndOpen().end());
-    expect((await s.files.all())[X.file]).toBe(foreign);
-    expect((await s.files.all())[X.contracts]).toBe(contracts);
-    expect(s.session.unsavedWork.hasUnsavedChanges()).toBe(true);
-    expect(s.session.unsavedWork.lastError()).not.toBeNull();
+    ok(await screen.closeAndOpen().end());
+    expect((await screen.files.all())[CONTRACTS_PATH_X.file]).toBe(foreign);
+    expect((await screen.files.all())[CONTRACTS_PATH_X.contracts]).toBe(contracts);
+    expect(screen.session.unsavedWork.hasUnsavedChanges()).toBe(true);
+    expect(screen.session.unsavedWork.lastError()).not.toBeNull();
   });
 
   it('SSD-860 the root was changed: the open between the file and its stamp gives a whole pair', async () => {
-    const s = await openScreen({ autosave: true });
+    const screen = await openScreen({ autosave: true });
 
-    s.addNode('N');
-    s.addContract('C');
-    const root = await s.files.manifest();
+    screen.addNode('N');
+    screen.addContract('C');
+    const root = await screen.files.manifest();
 
-    await s.disk.inner.writeText(
+    await screen.disk.inner.writeText(
       `${DIR}/project.json`,
-      text({ ...root, name: 'P2', note: 'kept' }),
+      toJsonText({ ...root, name: 'P2', note: 'kept' }),
     );
-    const file = s.disk.hold('writeText', '/x.contracts.json', 'temp');
+    const file = screen.disk.hold('writeText', '/x.contracts.json', 'temp');
 
-    s.session.dispose();
+    screen.session.dispose();
     await arrive(file, 'x.contracts.json');
-    const stamp = s.disk.hold('writeText', '/project.json', 'temp');
+    const stamp = screen.disk.hold('writeText', '/project.json', 'temp');
 
     file.release();
     await arrive(stamp, 'the stamp of the contracts');
-    const open = s.reopen();
+    const open = screen.reopen();
 
     await calm();
-    expect({ opened: open.settled(), stolen: s.disk.stolen }).toEqual({
+    expect({ opened: open.settled(), stolen: screen.disk.stolen }).toEqual({
       opened: false,
       stolen: [],
     });
     stamp.release();
     const project = ok(await open.end());
 
-    expect(project.manifest).toEqual(await s.files.manifest());
+    expect(project.manifest).toEqual(await screen.files.manifest());
     expect(project.manifest).toMatchObject({ name: 'P2', note: 'kept' });
-    expect((await readBack(s.disk, project)).contracts).toEqual(['c_1', 'C']);
+    expect((await readBack(screen.disk, project)).contracts).toEqual(['c_1', 'C']);
   });
 });

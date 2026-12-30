@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   PHRASE,
   TEXT,
-  X,
+  SCHEMA_X,
   barButton,
   barComes,
   barGoes,
@@ -33,10 +33,11 @@ vi.mock('@/features/editor/screen/saved-apart', () => {
 });
 afterEach(shut);
 
-const told = (): HTMLElement[] =>
-  screen
+function told(): HTMLElement[] {
+  return screen
     .queryAllByRole('status')
     .filter((one) => /Ваши правки сохранены отдельной схемой/.test(one.textContent!));
+}
 
 describe('S-33: the code of the window did not come', () => {
   it.each([
@@ -53,7 +54,7 @@ describe('S-33: the code of the window did not come', () => {
       await is('saved');
     }
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
 
     if (!phrase) {
       await toContracts();
@@ -63,7 +64,7 @@ describe('S-33: the code of the window did not come', () => {
 
     const x = move();
 
-    await placed(w, X.file, x);
+    await placed(w, SCHEMA_X.file, x);
     await waitFor(() => expect(told()).toHaveLength(1));
     await settle();
     expect(refused.times).toBeGreaterThan(0);
@@ -72,7 +73,7 @@ describe('S-33: the code of the window did not come', () => {
     );
     const buttons = within(told()[0]!).getAllByRole('button');
 
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Закрыть']);
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Закрыть']);
     expect(screen.getByTestId('title-block')).toBeDefined();
     expect(seen.windows).toEqual([]);
 
@@ -82,7 +83,7 @@ describe('S-33: the code of the window did not come', () => {
 
     const next = move();
 
-    await placed(w, X.file, next);
+    await placed(w, SCHEMA_X.file, next);
     await is('saved');
     await user.click(buttons[0]!);
     await settle();
@@ -93,14 +94,14 @@ describe('S-33: the code of the window did not come', () => {
   it('the bar of the lost schema keeps its button, and it saves', async () => {
     const { w, user } = await enter({ autosave: false });
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     await learn(user);
     await barComes();
     await settle();
     await user.click(barButton());
     await barGoes();
     await recorded(w);
-    expect(await w.has(X.file)).toBe(true);
+    expect(await w.has(SCHEMA_X.file)).toBe(true);
     await settle();
     expect(told()).toEqual([]);
   });

@@ -122,10 +122,14 @@ async function seed(...contracts: Raw[][]) {
   return { storage, project, files };
 }
 
-const user = () => userEvent.setup();
+function user() {
+  return userEvent.setup();
+}
 
 /** The failure of a screen (the boundary of the app) or of the contracts view, by role: both are alerts. */
-const failure = () => screen.queryByRole('alert');
+function failure() {
+  return screen.queryByRole('alert');
+}
 
 async function openProject(storage: MemoryStorage) {
   const platform = makePlatform(storage);

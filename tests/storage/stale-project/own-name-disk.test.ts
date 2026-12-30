@@ -8,7 +8,18 @@ import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { loadContracts, loadSchema, openProject } from '@/storage/projects';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
-import { Tap, X, Z, contractsOf, makeWorld, markOf, namesake, ok, schemaOf, text } from './support';
+import {
+  Tap,
+  SCHEMA_X,
+  SCHEMA_Z,
+  contractsOf,
+  makeWorld,
+  markOf,
+  namesake,
+  ok,
+  schemaOf,
+  toJsonText,
+} from './support';
 
 const roots: string[] = [];
 
@@ -18,14 +29,14 @@ afterEach(async () => {
   }
 });
 
-async function world() {
+async function createWorld() {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-877-')));
 
   roots.push(root);
-  const w = await makeWorld(new NodeFsAdapter(), root, [X, Z]);
-  const at = (rel: string) => path.join(w.dir, rel);
+  const world = await makeWorld(new NodeFsAdapter(), root, [SCHEMA_X, SCHEMA_Z]);
+  const at = (rel: string) => path.join(world.dir, rel);
 
-  return { w, at, listed: async () => (await fs.readdir(at('schemas'))).sort() };
+  return { w: world, at, listed: async () => (await fs.readdir(at('schemas'))).sort() };
 }
 
 async function anew(dir: string) {
@@ -33,19 +44,22 @@ async function anew(dir: string) {
   const project = ok(await openProject(tap, dir));
 
   return {
-    schema: ok(await loadSchema(tap, project, X.id)),
-    contracts: ok(await loadContracts({ adapter: tap, project }, X.id)),
+    schema: ok(await loadSchema(tap, project, SCHEMA_X.id)),
+    contracts: ok(await loadContracts({ adapter: tap, project }, SCHEMA_X.id)),
   };
 }
 
 it.each([false, true])(
   'Y has x.json, the folder is not read: X is saved under its own name (a third lies there: %s)',
   async (third) => {
-    const { w, at, listed } = await world();
+    const { w, at, listed } = await createWorld();
     const one = await w.open();
 
     await namesake(w);
-    const there = [text(schemaOf('sch_third', 'third')), text(contractsOf('sch_third'))];
+    const there = [
+      toJsonText(schemaOf('sch_third', 'third')),
+      toJsonText(contractsOf('sch_third')),
+    ];
 
     if (third) {
       await fs.writeFile(at('schemas/x-sch-x.json'), there[0]!);
@@ -53,28 +67,28 @@ it.each([false, true])(
     }
 
     const yours = [
-      await fs.readFile(at(X.file)),
+      await fs.readFile(at(SCHEMA_X.file)),
       await fs.readFile(at('schemas/x.contracts.json')),
     ];
 
     one.st.break('list', 'schemas');
-    ok(await one.rename(Z.id, 'New'));
+    ok(await one.rename(SCHEMA_Z.id, 'New'));
     one.st.mend();
-    expect(one.fileOf(X.id)).toBe('schemas/x-sch-x.json');
-    ok(await one.save(X.id, 'edit'));
-    ok(await one.contracts(X.id, '/edit'));
+    expect(one.fileOf(SCHEMA_X.id)).toBe('schemas/x-sch-x.json');
+    ok(await one.save(SCHEMA_X.id, 'edit'));
+    ok(await one.contracts(SCHEMA_X.id, '/edit'));
     const stem = third ? 'x-sch-x-2' : 'x-sch-x';
 
-    expect(await w.fileOf(X.id)).toBe(`schemas/${stem}.json`);
+    expect(await w.fileOf(SCHEMA_X.id)).toBe(`schemas/${stem}.json`);
     expect(await listed()).toEqual(
       [
-        ...['x', 'x-sch-x', 'z', ...(third ? ['x-sch-x-2'] : [])].flatMap((n) => [
-          `${n}.contracts.json`,
-          `${n}.json`,
+        ...['x', 'x-sch-x', 'z', ...(third ? ['x-sch-x-2'] : [])].flatMap((name) => [
+          `${name}.contracts.json`,
+          `${name}.json`,
         ]),
       ].sort(),
     );
-    expect((await fs.readFile(at(X.file))).equals(yours[0]!)).toBe(true);
+    expect((await fs.readFile(at(SCHEMA_X.file))).equals(yours[0]!)).toBe(true);
     expect((await fs.readFile(at('schemas/x.contracts.json'))).equals(yours[1]!)).toBe(true);
 
     if (third) {
@@ -94,14 +108,14 @@ it.each([
   ['both files', ['schemas/x.json', 'schemas/x.contracts.json']],
   ['project.json and both files', ['project.json', 'schemas/x.json', 'schemas/x.contracts.json']],
 ])('%s erased: the contracts send for the sheet, then the pair is there', async (_l, gone) => {
-  const { w, at, listed } = await world();
+  const { w, at, listed } = await createWorld();
   const one = await w.open();
 
   for (const file of gone) {
     await fs.unlink(at(file));
   }
 
-  const first = await one.contracts(X.id, '/edit');
+  const first = await one.contracts(SCHEMA_X.id, '/edit');
 
   if (gone.length === 1) {
     expect(first).toMatchObject({ ok: true, isLost: true });
@@ -113,12 +127,12 @@ it.each([
     });
   }
 
-  const saved = await one.save(X.id, 'edit');
+  const saved = await one.save(SCHEMA_X.id, 'edit');
 
   expect(saved.ok).toBe(true);
-  expect((saved as { restored?: string[] }).restored).toContain(X.id);
+  expect((saved as { restored?: string[] }).restored).toContain(SCHEMA_X.id);
   expect((saved as { restored?: string[] }).restored).toHaveLength(gone.length === 3 ? 2 : 1);
-  ok(await one.contracts(X.id, '/edit'));
+  ok(await one.contracts(SCHEMA_X.id, '/edit'));
   expect(await listed()).toEqual(['x.contracts.json', 'x.json', 'z.contracts.json', 'z.json']);
   const again = await anew(w.dir);
 

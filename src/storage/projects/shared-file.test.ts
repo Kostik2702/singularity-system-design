@@ -19,12 +19,16 @@ const MANIFEST = `${DIR}/project.json`;
 const SHARED = `${DIR}/schemas/x.json`;
 const BIG = '12345678901234567890';
 
-const entry = (id: string, name: string, file = 'schemas/x.json') => ({ id, name, file });
-const X = entry('sch_x', 'Orders');
-const Z = entry('sch_z', 'Delivery', 'schemas/z.json');
-const Y = entry('sch_y', 'Payment');
-const sheet = (id: unknown) =>
-  JSON.stringify({
+function entry(id: string, name: string, file = 'schemas/x.json') {
+  return { id, name, file };
+}
+
+const SCHEMA_X = entry('sch_x', 'Orders');
+const SHEET_PATH_Z = entry('sch_z', 'Delivery', 'schemas/z.json');
+const SCHEMA_Y = entry('sch_y', 'Payment');
+
+function sheet(id: unknown) {
+  return JSON.stringify({
     formatVersion: 1,
     id,
     name: 'Old',
@@ -33,8 +37,10 @@ const sheet = (id: unknown) =>
     edges: [],
     layout: { nodes: {}, edges: {} },
   });
-const manifestText = (schemas: object[], root: object = {}) =>
-  JSON.stringify({
+}
+
+function manifestText(schemas: object[], root: object = {}) {
+  return JSON.stringify({
     formatVersion: 1,
     id: 'prj_1',
     name: 'Shop',
@@ -43,9 +49,13 @@ const manifestText = (schemas: object[], root: object = {}) =>
     ...root,
     schemas,
   });
+}
 
 /** A project with `schemas` in `project.json` and `inside` as the id of the shared file; the log starts after. */
-async function setup(schemas: object[] = [X, Z, Y], inside: unknown = 'sch_y') {
+async function setup(
+  schemas: object[] = [SCHEMA_X, SHEET_PATH_Z, SCHEMA_Y],
+  inside: unknown = 'sch_y',
+) {
   const storage = new ScriptedStorage(new MemoryStorage());
 
   await storage.mkdir(`${DIR}/schemas`);
@@ -57,31 +67,35 @@ async function setup(schemas: object[] = [X, Z, Y], inside: unknown = 'sch_y') {
   return storage;
 }
 
-const names = (schemas: { name: string }[]) => schemas.map((e) => e.name);
-const schemaReads = (storage: ScriptedStorage) =>
-  storage.log.filter((c) => c.op === 'readBytes').map((c) => c.path);
+function names(schemas: { name: string }[]) {
+  return schemas.map((schema) => schema.name);
+}
+
+function schemaReads(storage: ScriptedStorage) {
+  return storage.log.filter((call) => call.op === 'readBytes').map((call) => call.path);
+}
 
 describe('a project whose entries share a schema file (SSD-796)', () => {
   it.each([
     ['sch_y', ['Delivery', 'Payment'], 'Payment', ['Orders']],
     ['sch_x', ['Orders', 'Delivery'], 'Orders', ['Payment']],
   ])('keeps the entry of %s in its place and tells the others', async (id, left, kept, removed) => {
-    const storage = await setup([X, Z, Y], id);
+    const storage = await setup([SCHEMA_X, SHEET_PATH_Z, SCHEMA_Y], id);
     const opened = await openProject(storage, DIR);
 
     expect(names(unwrap(opened).manifest.schemas)).toEqual(left);
     expect(opened).toMatchObject({ shared: [{ file: 'schemas/x.json', kept, removed }] });
-    expect(await storage.readText(MANIFEST)).toBe(manifestText([X, Z, Y]));
-    expect(storage.log.filter((c) => c.op.startsWith('write'))).toEqual([]);
+    expect(await storage.readText(MANIFEST)).toBe(manifestText([SCHEMA_X, SHEET_PATH_Z, SCHEMA_Y]));
+    expect(storage.log.filter((call) => call.op.startsWith('write'))).toEqual([]);
   });
 
   it('two shared files and three entries on one: an owner per file, names in the order of project.json', async () => {
     const storage = await setup(
       [
         entry('sch_a', 'A', 'schemas/a.json'),
-        X,
+        SCHEMA_X,
         entry('sch_b', 'B', 'schemas/a.json'),
-        Y,
+        SCHEMA_Y,
         entry('sch_w', 'Orders'),
       ],
       'sch_y',
@@ -102,7 +116,7 @@ describe('a project whose entries share a schema file (SSD-796)', () => {
   });
 
   it('a healthy project reads no schema file and tells nothing', async () => {
-    const storage = await setup([Z, Y]);
+    const storage = await setup([SHEET_PATH_Z, SCHEMA_Y]);
     const opened = await openProject(storage, DIR);
 
     expect(opened).not.toHaveProperty('shared');
@@ -115,7 +129,7 @@ describe('a project whose entries share a schema file (SSD-796)', () => {
     const [listed] = unwrap(await listProjects(storage, ROOT));
 
     expect(listed).not.toHaveProperty('error');
-    expect(listed).toMatchObject({ manifest: { schemas: [Z, Y] } });
+    expect(listed).toMatchObject({ manifest: { schemas: [SHEET_PATH_Z, SCHEMA_Y] } });
     expect(storage.log).toHaveLength(4);
     expect(schemaReads(storage)).toEqual([SHARED]);
   });
@@ -143,7 +157,7 @@ describe('a project whose entries share a schema file (SSD-796)', () => {
       ok: false,
       error: { code: 'corrupt', path: MANIFEST, formatErrors: [{ code: 'duplicate_file' }] },
     });
-    expect(await storage.readText(MANIFEST)).toBe(manifestText([X, Z, Y]));
+    expect(await storage.readText(MANIFEST)).toBe(manifestText([SCHEMA_X, SHEET_PATH_Z, SCHEMA_Y]));
   });
 
   it('a shared file that cannot be read is io, not damage, and the next try reads anew', async () => {
@@ -165,13 +179,13 @@ describe('a project whose entries share a schema file (SSD-796)', () => {
   });
 
   it.each([
-    ['an id twice', [X, Z, Y, Y], 'corrupt'],
-    ['a reserved id', [X, Y, entry('constructor', 'C', 'schemas/c.json')], 'corrupt'],
+    ['an id twice', [SCHEMA_X, SHEET_PATH_Z, SCHEMA_Y, SCHEMA_Y], 'corrupt'],
+    ['a reserved id', [SCHEMA_X, SCHEMA_Y, entry('constructor', 'C', 'schemas/c.json')], 'corrupt'],
     [
       'a path out of schemas/',
       [
-        { ...X, file: 'schemas/../x.json' },
-        { ...Y, file: 'schemas/../x.json' },
+        { ...SCHEMA_X, file: 'schemas/../x.json' },
+        { ...SCHEMA_Y, file: 'schemas/../x.json' },
       ],
       'corrupt',
     ],
@@ -186,7 +200,7 @@ describe('a project whose entries share a schema file (SSD-796)', () => {
     const storage = await setup();
     const project = unwrap(await openProject(storage, DIR));
 
-    await storage.writeText(MANIFEST, manifestText([X, Y], { id: 'prj_2' }));
+    await storage.writeText(MANIFEST, manifestText([SCHEMA_X, SCHEMA_Y], { id: 'prj_2' }));
     await storage.remove(SHARED);
     storage.log.length = 0;
     expect(await createSchema({ adapter: storage, project }, 'New')).toMatchObject({

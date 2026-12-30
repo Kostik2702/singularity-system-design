@@ -6,14 +6,17 @@ import { createEditorStore } from '@/editor/core/store';
 import { createWriter } from './writer';
 
 // the editor store has no contracts document loaded here: this part is never written
-const noContracts = () => Promise.resolve();
+function noContracts() {
+  return Promise.resolve();
+}
 
-const base = (): SchemaFile =>
-  blankSchema({
+function base(): SchemaFile {
+  return blankSchema({
     name: 'v0',
     nodes: [{ id: 'a', type: 'client', name: 'A' }],
     layout: { nodes: { a: { x: 1, y: 2 } }, edges: {} },
   });
+}
 
 function setup(save: (schema: SchemaFile) => Promise<unknown> = () => Promise.resolve()) {
   const store = createEditorStore(base());
@@ -24,8 +27,9 @@ function setup(save: (schema: SchemaFile) => Promise<unknown> = () => Promise.re
   return { store, writer, saveSpy, afterWrite };
 }
 
-const rename = (store: ReturnType<typeof setup>['store'], name: string) =>
-  store.getState().dispatch({ type: 'renameSchema', name });
+function rename(store: ReturnType<typeof setup>['store'], name: string) {
+  return store.getState().dispatch({ type: 'renameSchema', name });
+}
 
 describe('writer', () => {
   it('writes the current schema, marks the store clean and reports success', async () => {
@@ -97,7 +101,10 @@ describe('writer', () => {
   it('an edit during the write: no markSaved, the disk is stale', async () => {
     let finish!: () => void;
     const { store, writer, afterWrite } = setup(
-      () => new Promise<void>((resolve) => (finish = resolve)),
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
     );
 
     rename(store, 'v1');
@@ -113,7 +120,10 @@ describe('writer', () => {
   it('an undo to the state before the written one leaves the disk stale although the store is clean', async () => {
     let finish!: () => void;
     const { store, writer, afterWrite } = setup(
-      () => new Promise<void>((resolve) => (finish = resolve)),
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
     );
 
     rename(store, 'v1');
@@ -129,7 +139,10 @@ describe('writer', () => {
   it('a replaced schema during the write: the old write does not make the loaded one unsaved', async () => {
     let finish!: () => void;
     const { store, writer, afterWrite } = setup(
-      () => new Promise<void>((resolve) => (finish = resolve)),
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
     );
 
     rename(store, 'v1');
@@ -152,7 +165,12 @@ describe('writer', () => {
     expect(writer.lastError).toBeNull();
 
     let finish!: () => void;
-    const stale = setup(() => new Promise<void>((resolve) => (finish = resolve)));
+    const stale = setup(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
 
     rename(stale.store, 'v1');
     stale.writer.start(stale.afterWrite);
@@ -185,7 +203,9 @@ describe('writer', () => {
 });
 
 // `saveSchema` rejected after the schema file was written: only the stamp in `project.json` failed
-const stampFailed = () => Object.assign(new Error('stamp'), { isSchemaWritten: true });
+function stampFailed() {
+  return Object.assign(new Error('stamp'), { isSchemaWritten: true });
+}
 
 describe('writer: the schema file is written and the save rejects (SSD-828)', () => {
   it('the part stays unsaved through an undo, and the next cycle writes it', async () => {
@@ -235,7 +255,10 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
     };
     const writer = createWriter({
       store: linked,
-      saveSchema: () => new Promise<void>((_, no) => (reject = no)),
+      saveSchema: () =>
+        new Promise<void>((_, no) => {
+          reject = no;
+        }),
       saveContracts: noContracts,
     });
 
@@ -250,7 +273,12 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
 
   it('a schema replaced during the write is not made unsaved', async () => {
     let reject!: (error: Error) => void;
-    const { store, writer, afterWrite } = setup(() => new Promise<void>((_, no) => (reject = no)));
+    const { store, writer, afterWrite } = setup(
+      () =>
+        new Promise<void>((_, no) => {
+          reject = no;
+        }),
+    );
 
     rename(store, 'v1');
     writer.start(afterWrite);
@@ -307,7 +335,12 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
 
   it('project.json names another file, the schema was replaced during the write: not unsaved', async () => {
     let reject!: (error: Error) => void;
-    const { store, writer, afterWrite } = setup(() => new Promise<void>((_, no) => (reject = no)));
+    const { store, writer, afterWrite } = setup(
+      () =>
+        new Promise<void>((_, no) => {
+          reject = no;
+        }),
+    );
 
     rename(store, 'v1');
     writer.start(afterWrite);

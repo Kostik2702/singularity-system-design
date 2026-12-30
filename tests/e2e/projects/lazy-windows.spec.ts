@@ -46,23 +46,23 @@ const EXPORT_NESTED = '**/src/features/export/export-dialog.tsx*';
 const SETTINGS_FILE = '**/src/features/settings/index.ts*';
 
 /** Запрос файла окна: `pass` отдаёт, `fail` обрывает, `hold` ждёт `release()`. */
-async function gate(page: Page, pattern: string, start: 'pass' | 'fail' | 'hold' = 'pass') {
-  const g = {
+async function installGate(page: Page, pattern: string, start: 'pass' | 'fail' | 'hold' = 'pass') {
+  const gate = {
     count: 0,
     mode: start,
     held: [] as Route[],
     async release(how: 'pass' | 'fail' = 'pass') {
-      expect(g.held.length, 'запрос файла окна перехвачен').toBeGreaterThan(0);
-      g.mode = how;
-      const route = g.held[0]!;
-      const answered = { predicate: (r: Request) => r === route.request() };
+      expect(gate.held.length, 'запрос файла окна перехвачен').toBeGreaterThan(0);
+      gate.mode = how;
+      const route = gate.held[0]!;
+      const answered = { predicate: (request: Request) => request === route.request() };
       const done =
         how === 'pass'
           ? page.waitForEvent('requestfinished', answered)
           : page.waitForEvent('requestfailed', answered);
 
-      for (const r of g.held.splice(0)) {
-        await (how === 'pass' ? r.fallback() : r.abort());
+      for (const heldRoute of gate.held.splice(0)) {
+        await (how === 'pass' ? heldRoute.fallback() : heldRoute.abort());
       }
 
       await done;
@@ -71,40 +71,64 @@ async function gate(page: Page, pattern: string, start: 'pass' | 'fail' | 'hold'
   };
 
   await page.route(pattern, async (route) => {
-    g.count += 1;
+    gate.count += 1;
 
-    if (g.mode === 'hold') {
-      g.held.push(route);
-    } else if (g.mode === 'fail') {
+    if (gate.mode === 'hold') {
+      gate.held.push(route);
+    } else if (gate.mode === 'fail') {
       await route.abort();
     } else {
       await route.fallback();
     }
   });
 
-  return g;
+  return gate;
 }
 
 /** Ответ файла дошёл и отрисован: два кадра и два нулевых таймера приложения. */
-const settle = (page: Page) =>
-  page.evaluate(async () => {
+function settle(page: Page) {
+  return page.evaluate(async () => {
     for (let i = 0; i < 4; i += 1) {
       await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
     }
   });
+}
 
-const exportButton = (page: Page) => tid(page, 'btn-export');
-const settingsButton = (page: Page) =>
-  tid(page, 'btn-settings').or(page.getByRole('button', { name: 'Settings', exact: true }));
-const exportWindow = (page: Page) => tid(page, 'export-dialog');
-const settingsWindow = (page: Page) => tid(page, 'settings-dialog');
-const failed = (page: Page) => tid(page, 'window-failed');
-const pending = (page: Page) => tid(page, 'window-pending');
-const dialogs = (page: Page) => page.getByRole('dialog');
-const retryButton = (page: Page, name = 'Try again') =>
-  failed(page).getByRole('button', { name, exact: true });
-const focusInDialog = (page: Page) =>
-  page.evaluate(() => document.activeElement?.closest('[role=dialog]') !== null);
+function exportButton(page: Page) {
+  return tid(page, 'btn-export');
+}
+
+function settingsButton(page: Page) {
+  return tid(page, 'btn-settings').or(page.getByRole('button', { name: 'Settings', exact: true }));
+}
+
+function exportWindow(page: Page) {
+  return tid(page, 'export-dialog');
+}
+
+function settingsWindow(page: Page) {
+  return tid(page, 'settings-dialog');
+}
+
+function failed(page: Page) {
+  return tid(page, 'window-failed');
+}
+
+function pending(page: Page) {
+  return tid(page, 'window-pending');
+}
+
+function dialogs(page: Page) {
+  return page.getByRole('dialog');
+}
+
+function retryButton(page: Page, name = 'Try again') {
+  return failed(page).getByRole('button', { name, exact: true });
+}
+
+function focusInDialog(page: Page) {
+  return page.evaluate(() => document.activeElement?.closest('[role=dialog]') !== null);
+}
 
 async function sheet(page: Page): Promise<void> {
   await gotoProjects(page);
@@ -124,13 +148,13 @@ const screens: {
   window: 'export' | 'settings';
   arrange(page: Page): Promise<void>;
 }[] = [
-  { screen: 'список проектов', window: 'settings', arrange: (p) => gotoProjects(p) },
+  { screen: 'список проектов', window: 'settings', arrange: (page) => gotoProjects(page) },
   {
     screen: 'проект без схем',
     window: 'settings',
-    arrange: async (p) => {
-      await gotoProjects(p);
-      await createProject(p, 'Alpha');
+    arrange: async (page) => {
+      await gotoProjects(page);
+      await createProject(page, 'Alpha');
     },
   },
   { screen: 'лист', window: 'settings', arrange: sheet },
@@ -139,13 +163,15 @@ const screens: {
   { screen: 'вид «Контракты»', window: 'settings', arrange: contractsView },
 ];
 
-for (const s of screens) {
-  test(`S-1: ${s.screen}, окно ${s.window} - первое и второе открытие`, async ({ page }) => {
-    const file = await gate(page, s.window === 'export' ? EXPORT_FILE : SETTINGS_FILE);
+for (const screen of screens) {
+  test(`S-1: ${screen.screen}, окно ${screen.window} - первое и второе открытие`, async ({
+    page,
+  }) => {
+    const file = await installGate(page, screen.window === 'export' ? EXPORT_FILE : SETTINGS_FILE);
 
-    await s.arrange(page);
-    const button = s.window === 'export' ? exportButton(page) : settingsButton(page);
-    const win = s.window === 'export' ? exportWindow(page) : settingsWindow(page);
+    await screen.arrange(page);
+    const button = screen.window === 'export' ? exportButton(page) : settingsButton(page);
+    const win = screen.window === 'export' ? exportWindow(page) : settingsWindow(page);
 
     expect(file.count, 'до первого открытия файл окна не читали').toBe(0);
     await button.click();
@@ -161,7 +187,7 @@ for (const s of screens) {
       await Promise.resolve();
 
       return document.querySelector(`[data-testid=${id}]`) !== null;
-    }, `${s.window}-dialog`);
+    }, `${screen.window}-dialog`);
 
     expect(sameFrame).toBe(true);
     await expect(win).toBeVisible();
@@ -212,16 +238,16 @@ async function twoNodes(page: Page): Promise<void> {
   await expect(tid(page, 'btn-redo')).toBeEnabled();
 }
 
-const picture = (page: Page) =>
-  page.evaluate(() => ({
+function picture(page: Page) {
+  return page.evaluate(() => ({
     nodes: [...document.querySelectorAll('[data-testid=canvas-node]')].map((el) => {
-      const b = el.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
 
       return [
         el.getAttribute('data-selected'),
-        Math.round(b.x),
-        Math.round(b.y),
-        Math.round(b.width),
+        Math.round(box.x),
+        Math.round(box.y),
+        Math.round(box.width),
       ];
     }),
     edges: document.querySelectorAll('[data-testid=canvas-edge]').length,
@@ -230,18 +256,21 @@ const picture = (page: Page) =>
         document.querySelector(`[data-testid=${id}]`)!.outerHTML.match(/disabled="[^"]*"/g) ?? [],
     ),
   }));
-
-async function centre(page: Page, locator: ReturnType<typeof tid>) {
-  const b = (await locator.boundingBox())!;
-
-  return [b.x + b.width / 2, b.y + b.height / 2] as const;
 }
 
-const press = (keys: string[]) => async (page: Page) => {
-  for (const key of keys) {
-    await page.keyboard.press(key);
-  }
-};
+async function centre(page: Page, locator: ReturnType<typeof tid>) {
+  const box = (await locator.boundingBox())!;
+
+  return [box.x + box.width / 2, box.y + box.height / 2] as const;
+}
+
+function press(keys: string[]) {
+  return async (page: Page) => {
+    for (const key of keys) {
+      await page.keyboard.press(key);
+    }
+  };
+}
 
 const actions: [string, (page: Page) => Promise<void>][] = [
   ['Delete, Backspace, стрелка, буква', press(['Delete', 'Backspace', 'ArrowRight', 'n'])],
@@ -251,16 +280,19 @@ const actions: [string, (page: Page) => Promise<void>][] = [
   ],
   [
     'щелчок по второму узлу',
-    async (p) => p.mouse.click(...(await centre(p, nodeByName(p, 'Api')))),
+    async (page) => page.mouse.click(...(await centre(page, nodeByName(page, 'Api')))),
   ],
-  ['второй щелчок по «Экспорт»', async (p) => p.mouse.click(...(await centre(p, exportButton(p))))],
+  [
+    'второй щелчок по «Экспорт»',
+    async (page) => page.mouse.click(...(await centre(page, exportButton(page)))),
+  ],
   ['Tab, потом Enter', press(['Tab', 'Enter', 'Space'])],
 ];
 
 for (const [name, act] of actions) {
   test(`S-3: пока окно загружается - ${name}`, async ({ page }) => {
     await twoNodes(page);
-    const file = await gate(page, EXPORT_FILE, 'hold');
+    const file = await installGate(page, EXPORT_FILE, 'hold');
     const before = await picture(page);
 
     await exportButton(page).click();
@@ -279,7 +311,7 @@ for (const [name, act] of actions) {
 
 test('S-3: пока окно загружается - Esc отменяет открытие', async ({ page }) => {
   await twoNodes(page);
-  const file = await gate(page, EXPORT_FILE, 'hold');
+  const file = await installGate(page, EXPORT_FILE, 'hold');
   const before = await picture(page);
 
   await exportButton(page).click();
@@ -336,7 +368,7 @@ for (const row of [
       button = exportButton(page);
     }
 
-    await gate(page, row.window === 'export' ? EXPORT_FILE : SETTINGS_FILE, 'fail');
+    await installGate(page, row.window === 'export' ? EXPORT_FILE : SETTINGS_FILE, 'fail');
     const listed = await nodes(page).count();
 
     await button.click();
@@ -374,7 +406,7 @@ for (const row of [
 ]) {
   test(`S-5: повтор после отказа - ${row.name}`, async ({ page }) => {
     await sheet(page);
-    const file = await gate(page, row.file, 'fail');
+    const file = await installGate(page, row.file, 'fail');
 
     await exportButton(page).click();
     await expect(failed(page)).toBeVisible();
@@ -424,28 +456,29 @@ async function hold(page: Page, key: string, times: number, at?: [number, () => 
 }
 
 /** Сколько раз на странице появлялся элемент с этим `data-testid`. */
-const countShown = (page: Page, id: string) =>
-  page.evaluate((testid) => {
-    const w = window as unknown as { shown: number };
+function countShown(page: Page, id: string) {
+  return page.evaluate((testid) => {
+    const testWindow = window as unknown as { shown: number };
 
-    w.shown = 0;
+    testWindow.shown = 0;
     new MutationObserver((list) => {
-      for (const m of list) {
-        for (const n of m.addedNodes) {
-          if (n instanceof Element && n.querySelector(`[data-testid=${testid}]`) !== null) {
-            w.shown += 1;
-          } else if (n instanceof Element && n.getAttribute('data-testid') === testid) {
-            w.shown += 1;
+      for (const record of list) {
+        for (const node of record.addedNodes) {
+          if (node instanceof Element && node.querySelector(`[data-testid=${testid}]`) !== null) {
+            testWindow.shown += 1;
+          } else if (node instanceof Element && node.getAttribute('data-testid') === testid) {
+            testWindow.shown += 1;
           }
         }
       }
     }).observe(document.body, { childList: true, subtree: true });
   }, id);
+}
 
 for (const key of ['Enter', 'Space']) {
   test(`S-6: удержанная клавиша ${key}, файл приходит`, async ({ page }) => {
     await sheet(page);
-    const file = await gate(page, EXPORT_FILE, 'hold');
+    const file = await installGate(page, EXPORT_FILE, 'hold');
 
     await exportButton(page).focus();
 
@@ -465,7 +498,7 @@ for (const key of ['Enter', 'Space']) {
 
 test('S-6: удержанный Enter, файл не читается', async ({ page }) => {
   await sheet(page);
-  const file = await gate(page, EXPORT_FILE, 'fail');
+  const file = await installGate(page, EXPORT_FILE, 'fail');
 
   await countShown(page, 'window-failed');
   await exportButton(page).focus();
@@ -491,14 +524,14 @@ test.describe('S-7: приложение просят закрыть, пока �
       await fakeTauri(page);
       await page.addInitScript(() => {
         (
-          window as unknown as { __FAKE_TAURI__: { put(p: string, t: string): void } }
+          window as unknown as { __FAKE_TAURI__: { put(path: string, text: string): void } }
         ).__FAKE_TAURI__.put(
           '/home/user/.config/com.singularity.systemdesign/settings.json',
           JSON.stringify({ formatVersion: 1, language: 'en', autosave: false }),
         );
       });
       await serveBuilt(page, built);
-      const file = await gate(page, `${APP_URL}assets/settings-*.js`, 'hold');
+      const file = await installGate(page, `${APP_URL}assets/settings-*.js`, 'hold');
 
       await page.goto(APP_URL);
       await createProject(page, 'Alpha');
@@ -534,7 +567,7 @@ test('S-7: пропавшая схема ждёт, пока «Настройки
       return set.call(this, key, value);
     };
   });
-  const file = await gate(page, SETTINGS_FILE, 'hold');
+  const file = await installGate(page, SETTINGS_FILE, 'hold');
   const { cPath } = await openWorld(page, QUEUE_WORLD);
 
   await createSchema(page, 'Delivery');
@@ -547,7 +580,7 @@ test('S-7: пропавшая схема ждёт, пока «Настройки
   const raw = JSON.parse((await fileText(page, manifest))!) as {
     schemas: { file: string }[];
   };
-  const left = raw.schemas.filter((s) => !sPath.endsWith(s.file));
+  const left = raw.schemas.filter((schema) => !sPath.endsWith(schema.file));
 
   await page.evaluate(
     async ([path, text, gone]) => {

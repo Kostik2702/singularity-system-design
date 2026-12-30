@@ -27,10 +27,12 @@ const renderer: SheetRenderer = {
 
 beforeAll(() => initI18n('en'));
 
-const doc = (schemaId: string, title: string): ContractsFile => ({
-  ...emptyContractsFile(schemaId),
-  edges: { e1: [{ id: 'c1', form: 'http', title, method: 'POST', path: '/orders' }] },
-});
+function doc(schemaId: string, title: string): ContractsFile {
+  return {
+    ...emptyContractsFile(schemaId),
+    edges: { e1: [{ id: 'c1', form: 'http', title, method: 'POST', path: '/orders' }] },
+  };
+}
 
 const edge: SchemaEdge = {
   id: 'e1',
@@ -81,13 +83,17 @@ async function makeProject(storage: MemoryStorage, names: string[]) {
   return { project, schemas };
 }
 
-const contractsPath = (project: Project, index: number) =>
-  `${project.dir}/${contractsFileOf(project.manifest.schemas[index]!.file)}`;
+function contractsPath(project: Project, index: number) {
+  return `${project.dir}/${contractsFileOf(project.manifest.schemas[index]!.file)}`;
+}
 
-const putContracts = (storage: MemoryStorage, project: Project, index: number, value: unknown) =>
-  storage.putFile(contractsPath(project, index), JSON.stringify(value));
+function putContracts(storage: MemoryStorage, project: Project, index: number, value: unknown) {
+  return storage.putFile(contractsPath(project, index), JSON.stringify(value));
+}
 
-const fail = (error: ProjectError): ProjectResult<ContractsFile | null> => ({ ok: false, error });
+function fail(error: ProjectError): ProjectResult<ContractsFile | null> {
+  return { ok: false, error };
+}
 
 interface Options {
   scope?: ExportScope;
@@ -139,7 +145,7 @@ describe('the contracts of the current schema (3.6)', () => {
     });
 
     // the open schema is read through the session, not from the file
-    expect(storage.takeLog().filter((e) => e.op === 'readText')).toEqual([]);
+    expect(storage.takeLog().filter((entry) => entry.op === 'readText')).toEqual([]);
     const text = await storage.readText(written[0]!);
 
     expect(text).toContain('## Contracts');
@@ -216,11 +222,11 @@ describe('the whole project, one schema at a time (3.6)', () => {
     storage.startLog();
     const written = await run(storage, made, { currentIndex: 1, readContracts: current });
 
-    const files = made.project.manifest.schemas.map((e) => e.file);
+    const files = made.project.manifest.schemas.map((entry) => entry.file);
     const journal = storage
       .takeLog()
-      .filter((e) => e.op === 'readText' || e.op === 'writeText')
-      .map((e) => `${e.op} ${e.path.replace(`${made.project.dir}/`, '')}`);
+      .filter((entry) => entry.op === 'readText' || entry.op === 'writeText')
+      .map((entry) => `${entry.op} ${entry.path.replace(`${made.project.dir}/`, '')}`);
 
     expect(journal).toEqual([
       `readText ${files[0]}`,
@@ -288,11 +294,13 @@ describe('the whole project, one schema at a time (3.6)', () => {
     // control: the schemas before the failing one were read, so the export had texts it could have written
     const log = storage.takeLog();
 
-    expect(log.some((e) => e.op === 'readText' && e.path.endsWith('alpha.contracts.json'))).toBe(
-      true,
-    );
     expect(
-      log.filter((e) => e.op === 'writeText' || e.op === 'writeBytes' || e.op === 'mkdir'),
+      log.some((entry) => entry.op === 'readText' && entry.path.endsWith('alpha.contracts.json')),
+    ).toBe(true);
+    expect(
+      log.filter(
+        (entry) => entry.op === 'writeText' || entry.op === 'writeBytes' || entry.op === 'mkdir',
+      ),
     ).toEqual([]);
     expect(await storage.exists('/out')).toBe(false);
   });
@@ -416,7 +424,9 @@ describe('the whole project, one schema at a time (3.6)', () => {
 
     await putContracts(storage, made.project, 1, doc(made.schemas[1]!.id, 'Old title'));
     let release = () => {};
-    const gate = new Promise<void>((resolve) => (release = resolve));
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
 
     trackProjectWrite(
       storage,
@@ -437,7 +447,7 @@ describe('the whole project, one schema at a time (3.6)', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(done).toBe(false);
-    expect(storage.takeLog().filter((e) => e.path.includes('beta'))).toEqual([]);
+    expect(storage.takeLog().filter((entry) => entry.path.includes('beta'))).toEqual([]);
     release();
     await exported;
     const text = await storage.readText('/out/beta.md');
@@ -462,7 +472,9 @@ describe('pictures do not read the contracts (FR-111)', () => {
 
       expect(written).toHaveLength(2);
       expect(readContracts).not.toHaveBeenCalled();
-      expect(storage.takeLog().filter((e) => e.path.endsWith('.contracts.json'))).toEqual([]);
+      expect(storage.takeLog().filter((entry) => entry.path.endsWith('.contracts.json'))).toEqual(
+        [],
+      );
     },
   );
 });

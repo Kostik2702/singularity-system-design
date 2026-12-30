@@ -14,20 +14,27 @@ import { createProjectSession } from './project-session';
 // the lazy part of the session must not put a step of its own before the queueing. Real session, real queue,
 // real storage; the journal of the storage is what is compared.
 
-const NOW = () => new Date(2020, 0, 2, 12);
-const settleAll = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
 
-const http = (id: string) => ({ id, form: 'http', method: 'GET', path: '/x' });
+function settleAll() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
 
-async function world(options: { c?: ContractsFile | string } = {}) {
+function http(id: string) {
+  return { id, form: 'http', method: 'GET', path: '/x' };
+}
+
+async function createWorld(options: { c?: ContractsFile | string } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
-    await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }),
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
   );
-  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
+  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now }));
 
   project = first.project;
-  const second = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now: NOW }));
+  const second = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now }));
 
   project = second.project;
   const alphaId = first.schema.id;
@@ -45,7 +52,7 @@ async function world(options: { c?: ContractsFile | string } = {}) {
     },
   });
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: NOW }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
   const entry = project.manifest.schemas[0]!;
   const cPath = storage.join(project.dir, contractsFileOf(entry.file));
   const sPath = storage.join(project.dir, entry.file);
@@ -81,8 +88,8 @@ async function world(options: { c?: ContractsFile | string } = {}) {
   };
 }
 
-const editTitle = (w: Awaited<ReturnType<typeof world>>) =>
-  w
+function editTitle(world: Awaited<ReturnType<typeof createWorld>>) {
+  return world
     .open()
     .store.getState()
     .dispatch({
@@ -92,19 +99,23 @@ const editTitle = (w: Awaited<ReturnType<typeof world>>) =>
       path: ['title'],
       value: 'Race',
     });
+}
 
 describe('the lazy part of the session keeps the order of the project queue', () => {
   it('save of a dirty C, then rename in the same task: C is written before the renamed schema', async () => {
-    const w = await world();
+    const world = await createWorld();
 
-    await w.open().contracts.enter();
-    editTitle(w);
-    const before = w.journal().length;
+    await world.open().contracts.enter();
+    editTitle(world);
+    const before = world.journal().length;
 
-    await Promise.all([w.open().persistence.save(), w.session.rename(w.alphaId, 'Renamed')]);
-    const log = w.journal().slice(before);
-    const written = log.findIndex((line) => line === `writeText ${w.cPath}`);
-    const schemaWritten = log.findIndex((line) => line === `writeText ${w.sPath}`);
+    await Promise.all([
+      world.open().persistence.save(),
+      world.session.rename(world.alphaId, 'Renamed'),
+    ]);
+    const log = world.journal().slice(before);
+    const written = log.findIndex((line) => line === `writeText ${world.cPath}`);
+    const schemaWritten = log.findIndex((line) => line === `writeText ${world.sPath}`);
 
     expect(written).toBeGreaterThanOrEqual(0);
     expect(schemaWritten).toBeGreaterThanOrEqual(0);
@@ -112,15 +123,15 @@ describe('the lazy part of the session keeps the order of the project queue', ()
   });
 
   it('save of a dirty C, then delete of another schema in the same task: C is written first', async () => {
-    const w = await world();
+    const world = await createWorld();
 
-    await w.open().contracts.enter();
-    editTitle(w);
-    const before = w.journal().length;
+    await world.open().contracts.enter();
+    editTitle(world);
+    const before = world.journal().length;
 
-    await Promise.all([w.open().persistence.save(), w.session.remove(w.betaId)]);
-    const log = w.journal().slice(before);
-    const written = log.findIndex((line) => line === `writeText ${w.cPath}`);
+    await Promise.all([world.open().persistence.save(), world.session.remove(world.betaId)]);
+    const log = world.journal().slice(before);
+    const written = log.findIndex((line) => line === `writeText ${world.cPath}`);
     const removed = log.findIndex((line) => line.startsWith('remove '));
 
     expect(written).toBeGreaterThanOrEqual(0);
@@ -129,16 +140,19 @@ describe('the lazy part of the session keeps the order of the project queue', ()
   });
 
   it('start over of a blocked C, then rename in the same task: the copy and the empty C go first', async () => {
-    const w = await world({ c: 'not json' });
+    const world = await createWorld({ c: 'not json' });
 
-    await w.open().contracts.enter();
-    expect(w.open().store.getState().contracts.kind).toBe('blocked');
-    const before = w.journal().length;
+    await world.open().contracts.enter();
+    expect(world.open().store.getState().contracts.kind).toBe('blocked');
+    const before = world.journal().length;
 
-    await Promise.all([w.open().contracts.startOver(), w.session.rename(w.alphaId, 'Renamed')]);
-    const log = w.journal().slice(before);
-    const written = log.findIndex((line) => line === `writeText ${w.cPath}`);
-    const schemaWritten = log.findIndex((line) => line === `writeText ${w.sPath}`);
+    await Promise.all([
+      world.open().contracts.startOver(),
+      world.session.rename(world.alphaId, 'Renamed'),
+    ]);
+    const log = world.journal().slice(before);
+    const written = log.findIndex((line) => line === `writeText ${world.cPath}`);
+    const schemaWritten = log.findIndex((line) => line === `writeText ${world.sPath}`);
 
     expect(written).toBeGreaterThanOrEqual(0);
     expect(schemaWritten).toBeGreaterThanOrEqual(0);

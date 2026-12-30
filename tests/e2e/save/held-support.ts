@@ -32,7 +32,7 @@ export async function heldDisk(page: Page): Promise<void> {
       read: () => {
         const calls = window.__SSD_TEST__?.takeLog() ?? [];
 
-        held.log.push(...calls.map((c) => `${c.op} ${c.path}`));
+        held.log.push(...calls.map((entry) => `${entry.op} ${entry.path}`));
 
         return held.log.at(-1) ?? '';
       },
@@ -45,7 +45,7 @@ export async function heldDisk(page: Page): Promise<void> {
 
       const call = held.read();
 
-      if (held.hold.some((h) => new RegExp(h).test(call))) {
+      if (held.hold.some((pattern) => new RegExp(pattern).test(call))) {
         held.parked.push({ call, go });
       } else {
         return real(go, held.delay);
@@ -64,19 +64,19 @@ export async function heldDisk(page: Page): Promise<void> {
       }
 
       const snap = JSON.parse(value) as { nodes: { path: string; data?: string }[] };
-      const root = snap.nodes.find((n) => n.path.endsWith('/project.json'));
+      const root = snap.nodes.find((node) => node.path.endsWith('/project.json'));
 
       if (root?.data === undefined) {
         return;
       }
 
       const text = new TextDecoder().decode(
-        Uint8Array.from(atob(root.data), (c) => c.charCodeAt(0)),
+        Uint8Array.from(atob(root.data), (character) => character.charCodeAt(0)),
       );
 
-      for (const s of (JSON.parse(text) as { schemas: { name: string }[] }).schemas) {
-        if (!held.names.includes(s.name)) {
-          held.names.push(s.name);
+      for (const schema of (JSON.parse(text) as { schemas: { name: string }[] }).schemas) {
+        if (!held.names.includes(schema.name)) {
+          held.names.push(schema.name);
         }
       }
     };
@@ -85,44 +85,70 @@ export async function heldDisk(page: Page): Promise<void> {
   }, PARK);
 }
 
-const tell = <T>(page: Page, run: (held: Held, arg: never) => T, arg?: unknown): Promise<T> =>
-  page.evaluate(
+function tell<Value>(
+  page: Page,
+  run: (held: Held, arg: never) => Value,
+  arg?: unknown,
+): Promise<Value> {
+  return page.evaluate(
     ([body, value]) =>
-      (new Function(`return (${body as string})`)() as (h: Held, a: unknown) => unknown)(
+      (new Function(`return (${body as string})`)() as (held: Held, args: unknown) => unknown)(
         (window as unknown as Page$).__HELD__,
         value,
       ),
     [run.toString(), arg] as const,
-  ) as Promise<T>;
+  ) as Promise<Value>;
+}
 
 /** Журнал с этого мига; операции идут по `ms` каждая. */
 export async function slow(page: Page, ms = 200): Promise<void> {
   await page.evaluate(() => window.__SSD_TEST__!.startLog());
-  await tell(page, (h) => (h.read(), (h.log.length = 0), (h.names.length = 0)));
-  await tell(page, (h, d) => ((h.hold = []), (h.delay = d), undefined), ms);
+  await tell(page, (held) => {
+    held.read();
+    held.log.length = 0;
+    held.names.length = 0;
+
+    return held.names.length;
+  });
+  await tell(
+    page,
+    (held, delay) => {
+      held.hold = [];
+      held.delay = delay;
+    },
+    ms,
+  );
   await setDelay(page, PARK);
 }
 
 /** Операции, чья запись журнала подходит под `what`, стоят до `release`. */
 export async function hold(page: Page, ...what: string[]): Promise<void> {
   await slow(page);
-  await tell(page, (h, w) => ((h.hold = w), undefined), what.length === 0 ? ['.'] : what);
+  await tell(
+    page,
+    (held, wanted) => {
+      held.hold = wanted;
+    },
+    what.length === 0 ? ['.'] : what,
+  );
 }
 
 /** Отпускает всё, дальше каждая операция идёт `ms`. */
-export const release = (page: Page, ms = 60) =>
-  tell(
+export function release(page: Page, ms = 60) {
+  return tell(
     page,
-    (h, d) => {
-      h.hold = [];
-      h.delay = d;
+    (held, delay) => {
+      held.hold = [];
+      held.delay = delay;
 
-      for (const p of h.parked.splice(0)) {
-        p.go();
+      for (const pending of held.parked.splice(0)) {
+        pending.go();
       }
     },
     ms,
   );
+}
+
 /** Отпускает по одной операции, пока не стоит та, что подходит под `next`: всё до неё сделано, она не начата. */
 export async function releaseTo(page: Page, next: string): Promise<void> {
   await expect
@@ -130,12 +156,12 @@ export async function releaseTo(page: Page, next: string): Promise<void> {
       () =>
         tell(
           page,
-          (h, n) => {
-            if (h.parked.some((p) => new RegExp(n).test(p.call))) {
+          (held, pattern) => {
+            if (held.parked.some((pending) => new RegExp(pattern).test(pending.call))) {
               return true;
             }
 
-            h.parked.shift()?.go();
+            held.parked.shift()?.go();
 
             return false;
           },
@@ -146,49 +172,91 @@ export async function releaseTo(page: Page, next: string): Promise<void> {
     .toBe(true);
 }
 
-export const waitParked = (page: Page) =>
-  expect.poll(() => tell(page, (h) => h.parked.length)).toBeGreaterThan(0);
-export const calls = (page: Page): Promise<string[]> => tell(page, (h) => (h.read(), [...h.log]));
-export const namesEver = (page: Page): Promise<string[]> => tell(page, (h) => [...h.names]);
-export const writesOf = async (page: Page, file: string) =>
-  (await calls(page)).filter((c) => c.startsWith('writeText') && c.endsWith(`/${file}`)).length;
+export function waitParked(page: Page) {
+  return expect.poll(() => tell(page, (held) => held.parked.length)).toBeGreaterThan(0);
+}
 
-export const alerts = (page: Page) => page.getByRole('alert');
-export const exportWindow = (page: Page) => tid(page, 'export-dialog');
-export const shownNames = async (page: Page) =>
-  (await tid(page, 'schema-item').allInnerTexts()).map((s) => s.trim());
+export function calls(page: Page): Promise<string[]> {
+  return tell(page, (held) => (held.read(), [...held.log]));
+}
+
+export function namesEver(page: Page): Promise<string[]> {
+  return tell(page, (held) => [...held.names]);
+}
+
+export async function writesOf(page: Page, file: string) {
+  return (await calls(page)).filter(
+    (call) => call.startsWith('writeText') && call.endsWith(`/${file}`),
+  ).length;
+}
+
+export function alerts(page: Page) {
+  return page.getByRole('alert');
+}
+
+export function exportWindow(page: Page) {
+  return tid(page, 'export-dialog');
+}
+
+export async function shownNames(page: Page) {
+  return (await tid(page, 'schema-item').allInnerTexts()).map((text) => text.trim());
+}
+
 /** Список project.json; сами файлы схем не читаются: один из них может быть испорчен. */
-const entries = (page: Page) =>
-  page.evaluate(() => {
+function entries(page: Page) {
+  return page.evaluate(() => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string; data?: string }[];
     };
-    const { data } = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
-    const text = new TextDecoder().decode(Uint8Array.from(atob(data!), (c) => c.charCodeAt(0)));
+    const { data } = snap.nodes.find((node) => node.path.endsWith('/project.json'))!;
+    const text = new TextDecoder().decode(
+      Uint8Array.from(atob(data!), (character) => character.charCodeAt(0)),
+    );
 
     return (JSON.parse(text) as { schemas: { name: string; file: string }[] }).schemas;
   });
+}
 
-export const onDisk = async (page: Page) => (await entries(page)).map((s) => s.name);
-export const fileOf = async (page: Page, name: string) =>
-  (await entries(page)).find((s) => s.name === name)!.file;
+export async function onDisk(page: Page) {
+  return (await entries(page)).map((schema) => schema.name);
+}
+
+export async function fileOf(page: Page, name: string) {
+  return (await entries(page)).find((stage) => stage.name === name)!.file;
+}
+
 /** Открытая схема; пусто - ни одной. */
-export const openOrNone = async (page: Page) =>
-  (await page.locator('[data-testid=schema-item][data-active=true]').count()) === 0
+export async function openOrNone(page: Page) {
+  return (await page.locator('[data-testid=schema-item][data-active=true]').count()) === 0
     ? ''
     : openName(page);
-const button = async (page: Page, row: string, name: string) => {
+}
+
+async function button(page: Page, row: string, name: string) {
   await schemaItem(page, row).hover();
   await schemaItem(page, row).getByRole('button', { name }).click();
-};
+}
 
-export const pencil = (page: Page, row: string) => button(page, row, 'Rename');
-export const trash = (page: Page, row: string) => button(page, row, 'Delete diagram');
-export const pressPlus = (page: Page) => tid(page, 'create-schema').click();
-export const choose = (page: Page, row: string) =>
-  schemaItem(page, row).getByText(row, { exact: true }).click();
-export const answerDelete = (page: Page, name: 'Delete' | 'Cancel') =>
-  dialogs(page).getByRole('button', { name, exact: true }).click();
+export function pencil(page: Page, row: string) {
+  return button(page, row, 'Rename');
+}
+
+export function trash(page: Page, row: string) {
+  return button(page, row, 'Delete diagram');
+}
+
+export function pressPlus(page: Page) {
+  return tid(page, 'create-schema').click();
+}
+
+export function choose(page: Page, row: string) {
+  return schemaItem(page, row).getByText(row, { exact: true }).click();
+}
+
+export function answerDelete(page: Page, name: 'Delete' | 'Cancel') {
+  return dialogs(page).getByRole('button', { name, exact: true }).click();
+}
+
 /** Карандаш и название по буквам; поле в фокусе. */
 export async function rename(page: Page, row: string, name: string, delay = 0): Promise<void> {
   await pencil(page, row);
@@ -198,11 +266,13 @@ export async function rename(page: Page, row: string, name: string, delay = 0): 
   await expect(field(page)).toHaveValue(name);
 }
 
-export const focusInDialog = (page: Page) =>
-  page.evaluate(() => document.activeElement?.closest('[role=dialog]') != null);
+export function focusInDialog(page: Page) {
+  return page.evaluate(() => document.activeElement?.closest('[role=dialog]') != null);
+}
+
 /** Где фокус: строка списка, поле, окно, кнопка… */
-export const focusAt = (page: Page) =>
-  page.evaluate(() => {
+export function focusAt(page: Page) {
+  return page.evaluate(() => {
     const el = document.activeElement;
 
     if (el === null || el === document.body) {
@@ -225,11 +295,12 @@ export const focusAt = (page: Page) =>
 
     return el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.tagName;
   });
+}
 
 /** A, X по порядку, открыта X (вторая); `total` 3 - за ней B. Хранилище с журналом, пока без задержки. */
-export const A = 'Diagram 1';
+export const OTHER_DIAGRAM_ONE = 'Diagram 1';
 export const XX = 'Diagram 2';
-export const B = 'Flow 3';
+export const FLOW_THREE = 'Flow 3';
 export async function openSecond(page: Page, total = 2): Promise<void> {
   await start(page, { total });
   await choose(page, XX);
@@ -241,11 +312,13 @@ export async function openSecond(page: Page, total = 2): Promise<void> {
 /** Проект открыт заново, первая схема ещё читается; `release` её отпустит. */
 export async function openWhileRead(page: Page, total = 2): Promise<void> {
   await start(page, { total });
-  const file = await fileOf(page, A);
+  const file = await fileOf(page, OTHER_DIAGRAM_ONE);
 
   await reloadToProjects(page);
   await hold(page, `^read\\w+ .*/${file.replace('.', '\\.')}$`);
-  await tell(page, (h) => ((h.delay = 0), undefined));
+  await tell(page, (held) => {
+    held.delay = 0;
+  });
   await tid(page, 'project-row').first().click();
   await expect(tid(page, 'schema-item')).toHaveCount(total);
   await waitParked(page);
@@ -255,15 +328,15 @@ export async function openWhileRead(page: Page, total = 2): Promise<void> {
 /** Файл первой схемы испорчен: проект открыт, ни одной схемы на листе. */
 export async function openBroken(page: Page, total = 2): Promise<void> {
   await start(page, { total });
-  const file = await fileOf(page, A);
+  const file = await fileOf(page, OTHER_DIAGRAM_ONE);
 
-  await page.evaluate((f) => {
+  await page.evaluate((filePath) => {
     const key = 'ssd.web-storage.v1';
     const snap = JSON.parse(sessionStorage.getItem(key)!) as {
       nodes: { path: string; data?: string }[];
     };
 
-    snap.nodes.find((n) => n.path.endsWith(`/${f}`))!.data = btoa('{ broken');
+    snap.nodes.find((node) => node.path.endsWith(`/${filePath}`))!.data = btoa('{ broken');
     sessionStorage.setItem(key, JSON.stringify(snap));
   }, file);
   await reloadToProjects(page);
@@ -335,7 +408,7 @@ export async function watch(page: Page): Promise<() => Promise<Frame[]>> {
   return async () =>
     (
       await page.evaluate(() => [...(window as unknown as { __FRAMES__: Set<string> }).__FRAMES__])
-    ).map((f) => JSON.parse(f) as Frame);
+    ).map((frame) => JSON.parse(frame) as Frame);
 }
 
 /** Создание кончилось: `list` на диске, экран свободен. */

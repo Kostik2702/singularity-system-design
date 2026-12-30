@@ -4,11 +4,12 @@
 // adds exactly one: the schema file is read once, after project.json and before the first write, by a save of the
 // schema and by a write of its contracts.
 import { expect, it } from 'vitest';
-import { A, B, X, Z, memoryWorld, ok } from './support';
+import { SCHEMA_A, SCHEMA_B, SCHEMA_X, SCHEMA_Z, memoryWorld, ok } from './support';
 import type { Window, World } from './support';
 
-const calls = (w: World, one: Window): string[] =>
-  one.st.log.map((c) => `${c.op} ${c.path.slice(w.dir.length + 1)}`);
+function calls(world: World, one: Window): string[] {
+  return one.st.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`);
+}
 
 const ORDINARY: [string, (one: Window) => Promise<{ ok: boolean }>, string[]][] = [
   [
@@ -26,7 +27,7 @@ const ORDINARY: [string, (one: Window) => Promise<{ ok: boolean }>, string[]][] 
   ],
   [
     'saveSchema',
-    (one) => one.save(A.id, 'edit'),
+    (one) => one.save(SCHEMA_A.id, 'edit'),
     [
       'readText project.json',
       'readBytes schemas/a.json',
@@ -37,7 +38,7 @@ const ORDINARY: [string, (one: Window) => Promise<{ ok: boolean }>, string[]][] 
   ],
   [
     'renameSchema',
-    (one) => one.rename(A.id, 'New'),
+    (one) => one.rename(SCHEMA_A.id, 'New'),
     [
       'readBytes schemas/a.json',
       'readText project.json',
@@ -48,7 +49,7 @@ const ORDINARY: [string, (one: Window) => Promise<{ ok: boolean }>, string[]][] 
   ],
   [
     'saveContracts, ours',
-    (one) => one.contracts(A.id, '/edit'),
+    (one) => one.contracts(SCHEMA_A.id, '/edit'),
     [
       'readText project.json',
       'readBytes schemas/a.json',
@@ -59,7 +60,7 @@ const ORDINARY: [string, (one: Window) => Promise<{ ok: boolean }>, string[]][] 
   ],
   [
     'saveContracts, absent',
-    (one) => one.contracts(A.id, '/edit', { kind: 'absent' }),
+    (one) => one.contracts(SCHEMA_A.id, '/edit', { kind: 'absent' }),
     [
       'readText project.json',
       'readBytes schemas/a.json',
@@ -73,7 +74,7 @@ const ORDINARY: [string, (one: Window) => Promise<{ ok: boolean }>, string[]][] 
   ],
   [
     'setAsideContracts',
-    (one) => one.startOver(A.id),
+    (one) => one.startOver(SCHEMA_A.id),
     [
       'readText project.json',
       'readBytes schemas/a.json',
@@ -87,7 +88,7 @@ const ORDINARY: [string, (one: Window) => Promise<{ ok: boolean }>, string[]][] 
   ],
   [
     'deleteSchema',
-    (one) => one.drop(A.id),
+    (one) => one.drop(SCHEMA_A.id),
     [
       'readText project.json',
       'writeText project.json',
@@ -100,42 +101,42 @@ const ORDINARY: [string, (one: Window) => Promise<{ ok: boolean }>, string[]][] 
 ];
 
 it.each(ORDINARY)('%s', async (_name, act, expected) => {
-  const w = await memoryWorld([A, B]);
-  const one = await w.open();
+  const world = await memoryWorld([SCHEMA_A, SCHEMA_B]);
+  const one = await world.open();
 
   expect((await act(one)).ok).toBe(true);
-  expect(calls(w, one)).toEqual(expected);
+  expect(calls(world, one)).toEqual(expected);
 });
 
 // The own entry costs nothing more: its file is read once whether the entry is there or not (SSD-829, NFR-1).
 // SSD-798, FR-21: a write of the contracts looks at them once before the lost entry comes back.
 it.each<[string, number, (one: Window) => Promise<{ ok: boolean }>, string?]>([
-  ['saves Z', 1, (one) => one.save(Z.id, 'edit')],
-  ['saves X itself', 0, (one) => one.save(X.id, 'edit')],
-  ['renames Z', 1, (one) => one.rename(Z.id, 'New')],
-  ['writes the contracts of Z', 1, (one) => one.contracts(Z.id, '/edit')],
+  ['saves Z', 1, (one) => one.save(SCHEMA_Z.id, 'edit')],
+  ['saves X itself', 0, (one) => one.save(SCHEMA_X.id, 'edit')],
+  ['renames Z', 1, (one) => one.rename(SCHEMA_Z.id, 'New')],
+  ['writes the contracts of Z', 1, (one) => one.contracts(SCHEMA_Z.id, '/edit')],
   [
     'writes the contracts of X itself',
     0,
-    (one) => one.contracts(X.id, '/edit'),
+    (one) => one.contracts(SCHEMA_X.id, '/edit'),
     'readBytes schemas/x.contracts.json',
   ],
-  ['deletes Z', 1, (one) => one.drop(Z.id)],
+  ['deletes Z', 1, (one) => one.drop(SCHEMA_Z.id)],
 ])(
   'a lost entry with its file in place: %s, %i more read(s) of it',
   async (label, more, act, also) => {
     const run = async (lost: boolean): Promise<string[]> => {
-      const w = await memoryWorld([X, Z]);
-      const one = await w.open();
+      const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
+      const one = await world.open();
 
       if (lost) {
-        await w.edit((all) => all.filter((e) => e.id !== X.id));
+        await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
       }
 
       expect((await act(one)).ok, label).toBe(true);
-      expect((await w.places()).map(([id]) => id)).toContain(X.id);
+      expect((await world.places()).map(([id]) => id)).toContain(SCHEMA_X.id);
 
-      return calls(w, one).sort();
+      return calls(world, one).sort();
     };
 
     const [ordinary, lost] = [await run(false), await run(true)];
@@ -144,21 +145,21 @@ it.each<[string, number, (one: Window) => Promise<{ ok: boolean }>, string?]>([
     expect(lost).toEqual(
       [...ordinary, ...Array<string>(more).fill(read), ...(also ? [also] : [])].sort(),
     );
-    expect(lost.filter((c) => c === read)).toHaveLength(1);
+    expect(lost.filter((content) => content === read)).toHaveLength(1);
   },
 );
 
 it('an entry that stays only in the list costs one read per action, and no more listing', async () => {
-  const w = await memoryWorld([X, Z]);
-  const one = await w.open();
-  const two = await w.open();
+  const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
+  const one = await world.open();
+  const two = await world.open();
 
-  ok(await two.drop(X.id));
+  ok(await two.drop(SCHEMA_X.id));
   ok(await two.create('x'));
-  ok(await one.save(Z.id, '1'));
+  ok(await one.save(SCHEMA_Z.id, '1'));
   one.st.log = [];
-  ok(await one.save(Z.id, '2'));
-  expect(calls(w, one).filter((c) => !c.endsWith('project.json') && !c.endsWith('z.json'))).toEqual(
-    ['readBytes schemas/x-2.json'],
-  );
+  ok(await one.save(SCHEMA_Z.id, '2'));
+  expect(
+    calls(world, one).filter((call) => !call.endsWith('project.json') && !call.endsWith('z.json')),
+  ).toEqual(['readBytes schemas/x-2.json']);
 });

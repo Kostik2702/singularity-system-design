@@ -10,7 +10,7 @@ import { ContractsScreen } from '@/features/contracts';
 import { frame, rowButton } from '@/features/contracts/test-support';
 import { contractsMarkdownLabels } from '@/features/export/contracts-labels';
 import { ensureContractsNamespace, initI18n } from '@/i18n';
-import { docOf, http, world, type World } from '@tests/editor/session-contracts/support';
+import { docOf, http, createWorld, type World } from '@tests/editor/session-contracts/support';
 
 beforeAll(async () => {
   initI18n('en');
@@ -20,11 +20,21 @@ beforeAll(async () => {
 afterEach(cleanup);
 
 const SAMPLE = 'application/json';
-const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Content type' });
-const row = async () => rowButton((await screen.findAllByTestId('contract-row'))[0]!);
-const samples = () => [...document.querySelectorAll('[placeholder]')];
-const exported = (w: World) => {
-  const { schema, contracts } = w.open().store.getState();
+
+function field() {
+  return screen.getByRole<HTMLInputElement>('textbox', { name: 'Content type' });
+}
+
+async function row() {
+  return rowButton((await screen.findAllByTestId('contract-row'))[0]!);
+}
+
+function samples() {
+  return [...document.querySelectorAll('[placeholder]')];
+}
+
+function exported(world: World) {
+  const { schema, contracts } = world.open().store.getState();
 
   return exportSchemaMarkdown(
     schema,
@@ -34,23 +44,24 @@ const exported = (w: World) => {
       renderer: createContractsMarkdown(contractsMarkdownLabels()),
     },
   );
-};
+}
 
-const inFile = async (w: World) =>
-  (JSON.parse(await w.onDisk()) as { edges: Record<string, object[]> }).edges['e1']![0]!;
+async function inFile(world: World) {
+  return (JSON.parse(await world.onDisk()) as { edges: Record<string, object[]> }).edges['e1']![0]!;
+}
 
 describe('S-8 образец в пустом «Типе содержимого»', () => {
   it('виден, пока поле пустое, и не попадает ни в файл, ни в экспорт, ни в историю', async () => {
     const user = userEvent.setup();
-    const w = await world({
+    const world = await createWorld({
       c: ({ alpha }) => docOf(alpha, { e1: [http('c1', { title: 'T' })], e2: [] }),
       index: { e1: 1 },
     });
 
     await act(async () => {
-      await w.open().contracts.enter();
+      await world.open().contracts.enter();
     });
-    const { store, persistence } = w.open();
+    const { store, persistence } = world.open();
 
     render(
       <ContractsScreen
@@ -63,8 +74,8 @@ describe('S-8 образец в пустом «Типе содержимого»
         renderFrame={frame}
       />,
     );
-    const file = await w.onDisk();
-    const markdown = exported(w);
+    const file = await world.onDisk();
+    const markdown = exported(world);
     const name = (await row()).getAttribute('aria-label');
 
     expect(file).not.toContain('contentType');
@@ -81,21 +92,27 @@ describe('S-8 образец в пустом «Типе содержимого»
     await user.tab();
     expect(document.activeElement).not.toBe(field());
     expect(store.getState().canUndo).toBe(false);
-    await act(async () => void (await persistence.save()));
-    expect(await w.onDisk()).toBe(file);
-    expect(exported(w)).toBe(markdown);
+    await act(async () => {
+      await persistence.save();
+    });
+    expect(await world.onDisk()).toBe(file);
+    expect(exported(world)).toBe(markdown);
     await user.click(screen.getByRole('button', { name: 'Back to list' }));
     expect((await row()).getAttribute('aria-label')).toBe(name);
 
     await user.click(await row());
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
     await user.type(field(), 'text/plain');
-    await act(async () => void (await persistence.save()));
-    expect(await inFile(w)).toMatchObject({ contentType: 'text/plain' }); // контроль: запись доходит до файла
+    await act(async () => {
+      await persistence.save();
+    });
+    expect(await inFile(world)).toMatchObject({ contentType: 'text/plain' }); // контроль: запись доходит до файла
     await user.clear(field());
     expect(field().value).toBe('');
     expect(field().getAttribute('placeholder')).toBe(SAMPLE);
-    await act(async () => void (await persistence.save()));
-    expect(Object.keys(await inFile(w))).not.toContain('contentType');
+    await act(async () => {
+      await persistence.save();
+    });
+    expect(Object.keys(await inFile(world))).not.toContain('contentType');
   });
 });

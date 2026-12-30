@@ -38,8 +38,13 @@ afterEach(() => {
   flow.props = null;
 });
 
-const drag = () => new MouseEvent('mousemove');
-const props = () => flow.props as ReactFlowProps;
+function drag() {
+  return new MouseEvent('mousemove');
+}
+
+function props() {
+  return flow.props as ReactFlowProps;
+}
 
 describe('usePanHint', () => {
   it('shows after the first pan with the mouse and goes after 4 s', () => {
@@ -48,9 +53,13 @@ describe('usePanHint', () => {
     expect(result.current.isVisible).toBe(false);
     act(() => result.current.onMove(drag()));
     expect(result.current.isVisible).toBe(true);
-    act(() => void vi.advanceTimersByTime(PAN_HINT_MS - 1));
+    act(() => {
+      vi.advanceTimersByTime(PAN_HINT_MS - 1);
+    });
     expect(result.current.isVisible).toBe(true);
-    act(() => void vi.advanceTimersByTime(1));
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(result.current.isVisible).toBe(false);
   });
 
@@ -62,7 +71,9 @@ describe('usePanHint', () => {
     const { result } = renderHook(() => usePanHint());
 
     act(() => result.current.onMove(drag()));
-    act(() => void vi.advanceTimersByTime(PAN_HINT_MS));
+    act(() => {
+      vi.advanceTimersByTime(PAN_HINT_MS);
+    });
     act(() => result.current.onMove(drag()));
     expect(result.current.isVisible).toBe(false);
   });
@@ -71,9 +82,13 @@ describe('usePanHint', () => {
     const { result } = renderHook(() => usePanHint());
 
     act(() => result.current.onMove(drag()));
-    act(() => void vi.advanceTimersByTime(3000));
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
     act(() => result.current.onMove(drag()));
-    act(() => void vi.advanceTimersByTime(1000));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     expect(result.current.isVisible).toBe(false);
   });
 
@@ -145,7 +160,9 @@ describe('Canvas: view and selection', () => {
     expect(screen.queryByTestId('canvas-pan-hint')).toBeNull();
     act(() => props().onMove?.(drag(), { x: 5, y: 0, zoom: 1 }));
     expect(screen.getByTestId('canvas-pan-hint')).toBeTruthy();
-    act(() => void vi.advanceTimersByTime(PAN_HINT_MS));
+    act(() => {
+      vi.advanceTimersByTime(PAN_HINT_MS);
+    });
     expect(screen.queryByTestId('canvas-pan-hint')).toBeNull();
     act(() => props().onMove?.(drag(), { x: 9, y: 0, zoom: 1 }));
     expect(screen.queryByTestId('canvas-pan-hint')).toBeNull();

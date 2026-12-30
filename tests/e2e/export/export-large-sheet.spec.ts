@@ -35,55 +35,58 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
       const bmp = await createImageBitmap(
         new Blob([Uint8Array.from(bytes)], { type: 'image/png' }),
       );
-      const { width: w, height: h } = bmp;
+      const { width, height } = bmp;
       const canvas = document.createElement('canvas');
 
-      canvas.width = w;
-      canvas.height = h;
+      canvas.width = width;
+      canvas.height = height;
       const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
 
       ctx.drawImage(bmp, 0, 0);
-      const px = ctx.getImageData(0, 0, w, h).data;
+      const px = ctx.getImageData(0, 0, width, height).data;
       const probe = document.createElement('canvas').getContext('2d')!;
 
       probe.fillStyle = fill;
       probe.fillRect(0, 0, 1, 1);
       const want = probe.getImageData(0, 0, 1, 1).data;
-      const near = (i: number, c: ArrayLike<number>, d: number) =>
-        Math.abs(px[i]! - c[0]!) + Math.abs(px[i + 1]! - c[1]!) + Math.abs(px[i + 2]! - c[2]!) <= d;
+      const near = (i: number, channels: ArrayLike<number>, margin: number) =>
+        Math.abs(px[i]! - channels[0]!) +
+          Math.abs(px[i + 1]! - channels[1]!) +
+          Math.abs(px[i + 2]! - channels[2]!) <=
+        margin;
       // фон - самый частый цвет
       const counts = new Map<number, number>();
 
       for (let i = 0; i < px.length; i += 4) {
-        const k = (px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!;
+        const color = (px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!;
 
-        counts.set(k, (counts.get(k) ?? 0) + 1);
+        counts.set(color, (counts.get(color) ?? 0) + 1);
       }
 
       let bg = 0;
       let most = 0;
 
-      for (const [k, n] of counts) {
-        if (n > most) {
-          [bg, most] = [k, n];
+      for (const [color, count] of counts) {
+        if (count > most) {
+          [bg, most] = [color, count];
         }
       }
 
       const back = [bg >> 16, (bg >> 8) & 255, bg & 255];
-      const ink = { left: w, right: -1, top: h, bottom: -1 };
+      const ink = { left: width, right: -1, top: height, bottom: -1 };
       const nodes: { left: number; top: number; width: number; height: number }[] = [];
       let stamp = { length: 0, y: 0 };
 
-      for (let y = 0; y < h; y++) {
+      for (let y = 0; y < height; y++) {
         let run = 0;
         let line = 0;
         let longest = 0;
 
-        for (let x = 0; x <= w; x++) {
-          const i = (y * w + x) * 4;
+        for (let x = 0; x <= width; x++) {
+          const i = (y * width + x) * 4;
 
           // точки сетки бледнее линий и текста
-          if (x < w && !near(i, back, 90)) {
+          if (x < width && !near(i, back, 90)) {
             line++;
             ink.left = Math.min(ink.left, x);
             ink.right = Math.max(ink.right, x);
@@ -95,7 +98,7 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
 
           longest = Math.max(longest, line);
 
-          if (x < w && near(i, want, 6)) {
+          if (x < width && near(i, want, 6)) {
             run++;
             continue;
           }
@@ -103,7 +106,7 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
           if (run >= 100) {
             const left = x - run;
             const known = nodes.find(
-              (n) => Math.abs(n.left - left) <= 12 && y - (n.top + n.height) <= 60,
+              (node) => Math.abs(node.left - left) <= 12 && y - (node.top + node.height) <= 60,
             );
 
             if (known) {
@@ -127,12 +130,13 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
       }
 
       // клетки штампа залиты цветом узла: они у нижней стороны рамки, узлы выше штампа
-      const cell = (n: { top: number; height: number }) => stamp.y - (n.top + n.height) < 20;
+      const cell = (node: { top: number; height: number }) =>
+        stamp.y - (node.top + node.height) < 20;
 
       return {
-        width: w,
-        height: h,
-        nodes: nodes.filter((n) => n.height >= 40 && !cell(n)),
+        width,
+        height,
+        nodes: nodes.filter((node) => node.height >= 40 && !cell(node)),
         ink,
         stamp: stamp.length,
       };
@@ -271,36 +275,40 @@ const CASES: {
 ];
 
 test.describe('S-11 PNG самой большой схемы не ужимается', () => {
-  for (const c of CASES) {
-    test(c.name, async ({ page }) => {
-      const { seen } = await picture(page, c.sheet);
+  for (const testCase of CASES) {
+    test(testCase.name, async ({ page }) => {
+      const { seen } = await picture(page, testCase.sheet);
 
       test.info().annotations.push({ type: 'seen', description: JSON.stringify(seen) });
       expect(Math.max(seen.width, seen.height)).toBeLessThanOrEqual(16384);
-      expect(seen.nodes, 'все узлы целиком (Note залит другим цветом)').toHaveLength(c.ends);
+      expect(seen.nodes, 'все узлы целиком (Note залит другим цветом)').toHaveLength(testCase.ends);
 
-      for (const n of seen.nodes) {
-        expect(n.width + BORDER, 'ширина узла на картинке').toBeGreaterThanOrEqual(184 * c.least);
+      for (const node of seen.nodes) {
+        expect(node.width + BORDER, 'ширина узла на картинке').toBeGreaterThanOrEqual(
+          184 * testCase.least,
+        );
       }
 
-      if (c.apart) {
-        const [axis, gap] = c.apart;
-        const at = seen.nodes.map((n) => (axis === 'x' ? n.left : n.top));
+      if (testCase.apart) {
+        const [axis, gap] = testCase.apart;
+        const at = seen.nodes.map((node) => (axis === 'x' ? node.left : node.top));
 
         expect(Math.max(...at) - Math.min(...at), 'масштаб по расстоянию').toBeGreaterThanOrEqual(
-          gap * c.least,
+          gap * testCase.least,
         );
       }
 
       // у краёв картинки чисто: ничего не упёрлось в край. В G-16 поля нет: подпись стоит вплотную
-      if (c.least === 1) {
+      if (testCase.least === 1) {
         expect(seen.ink.left).toBeGreaterThan(0);
         expect(seen.ink.right).toBeLessThan(seen.width - 1);
       }
 
       expect(seen.ink.top).toBeGreaterThan(0);
       expect(seen.ink.bottom).toBeLessThan(seen.height - 1);
-      expect(seen.stamp, 'рамка штампа, 320 точек, целиком').toBeGreaterThanOrEqual(318 * c.least);
+      expect(seen.stamp, 'рамка штампа, 320 точек, целиком').toBeGreaterThanOrEqual(
+        318 * testCase.least,
+      );
     });
   }
 
@@ -314,8 +322,8 @@ test.describe('S-11 PNG самой большой схемы не ужимает
 
     expect(seen.nodes).toHaveLength(2);
 
-    for (const n of seen.nodes) {
-      expect(n.width + BORDER).toBeLessThan(184);
+    for (const node of seen.nodes) {
+      expect(node.width + BORDER).toBeLessThan(184);
     }
   });
 });

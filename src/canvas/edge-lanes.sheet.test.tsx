@@ -10,8 +10,14 @@ import { mountSheet, SHEET_HEIGHT, stubSheetDom } from './fixtures-dom';
  * What a name of this many characters takes in the browser: it wraps at 50 of them, a line is 16.8 px
  * high, and the padding with the frame is 10 px (offsetHeight is a whole number).
  */
-const linesOf = (text: string) => Math.max(1, Math.ceil(text.length / 50));
-const heightOfName = (text: string) => Math.round(16.8 * linesOf(text) + 10);
+function linesOf(text: string) {
+  return Math.max(1, Math.ceil(text.length / 50));
+}
+
+function heightOfName(text: string) {
+  return Math.round(16.8 * linesOf(text) + 10);
+}
+
 const ONE = 'one line';
 const TWO = 'two lines '.repeat(8).trim();
 const THREE = 'three lines '.repeat(11).trim();
@@ -40,27 +46,32 @@ function pair(specs: Spec[], dy = 120, bends: Record<string, { x: number; y: num
       { id: 'a', type: 'service', name: 'A' },
       { id: 'b', type: 'service', name: 'B' },
     ],
-    edges: specs.map((s) => ({
-      id: s.id,
-      type: s.type,
-      ...(s.name === undefined ? {} : { name: s.name }),
-      from: { node: s.from },
-      to: { node: s.to },
+    edges: specs.map((spec) => ({
+      id: spec.id,
+      type: spec.type,
+      ...(spec.name === undefined ? {} : { name: spec.name }),
+      from: { node: spec.from },
+      to: { node: spec.to },
     })),
     layout: {
       nodes: { a: { x: 0, y: 0 }, b: { x: 240, y: dy } },
-      edges: Object.fromEntries(specs.map((s) => [s.id, { waypoints: bends[s.id] ?? [] }])),
+      edges: Object.fromEntries(
+        specs.map((spec) => [spec.id, { waypoints: bends[spec.id] ?? [] }]),
+      ),
     },
   });
 }
 
-const pathOf = (id: string): string =>
-  (
-    screen
-      .getAllByTestId('canvas-edge')
-      .find((el) => el.getAttribute('data-edge-id') === id)
-      ?.querySelector('path.react-flow__edge-path') as SVGPathElement
-  ).getAttribute('d') ?? '';
+function pathOf(id: string): string {
+  return (
+    (
+      screen
+        .getAllByTestId('canvas-edge')
+        .find((el) => el.getAttribute('data-edge-id') === id)
+        ?.querySelector('path.react-flow__edge-path') as SVGPathElement
+    ).getAttribute('d') ?? ''
+  );
+}
 
 /** The middle of the name of an edge, as the box is placed on the sheet. */
 function labelAt(id: string): { x: number; y: number } {
@@ -72,15 +83,21 @@ function labelAt(id: string): { x: number; y: number } {
   return { x: Number(x), y: Number(y) };
 }
 
-const mount = (schema: SchemaFile) => mountSheet(createEditorStore(schema));
+function mount(schema: SchemaFile) {
+  return mountSheet(createEditorStore(schema));
+}
 
 /** The line of `a`→`b` with `b` at (240, 120) when it is the only edge there: the path at BASE 0678884, byte for byte. */
 const ALONE = 'M190 32L 207,32Q 212,32 212,37L 212,147Q 212,152 217,152L234 152';
 
 const HEIGHT_OF_A_NAME = 28;
 const WIDTH_OF_A_NAME = 240;
-const overlaps = (p: { x: number; y: number }, q: { x: number; y: number }) =>
-  Math.abs(p.x - q.x) < WIDTH_OF_A_NAME && Math.abs(p.y - q.y) < HEIGHT_OF_A_NAME;
+
+function overlaps(point: { x: number; y: number }, other: { x: number; y: number }) {
+  return (
+    Math.abs(point.x - other.x) < WIDTH_OF_A_NAME && Math.abs(point.y - other.y) < HEIGHT_OF_A_NAME
+  );
+}
 
 describe('a single edge between two nodes is drawn as it always was (SSD-355)', () => {
   it('has the very path of the line React Flow draws for it', () => {
@@ -133,9 +150,13 @@ describe('the edges of one pair of nodes are drawn side by side (SSD-355)', () =
     );
     // the line of b→a would be the line of a→b read backwards: the same corners, not a line of its own
     const corners = (id: string) => {
-      const n = pathOf(id).match(/-?\d+(?:\.\d+)?/g) ?? [];
+      const numbers = pathOf(id).match(/-?\d+(?:\.\d+)?/g) ?? [];
 
-      return [...new Set(n.flatMap((_, i) => (i % 2 === 0 ? [`${n[i]},${n[i + 1]}`] : [])))].sort();
+      return [
+        ...new Set(
+          numbers.flatMap((_, i) => (i % 2 === 0 ? [`${numbers[i]},${numbers[i + 1]}`] : [])),
+        ),
+      ].sort();
     };
 
     expect(corners('e1')).not.toEqual(corners('e2'));
@@ -152,7 +173,7 @@ describe('the edges of one pair of nodes are drawn side by side (SSD-355)', () =
     const paths = ['e1', 'e2', 'e3'].map(pathOf);
 
     expect(new Set(paths).size).toBe(3);
-    expect(paths.filter((d) => d === ALONE)).toHaveLength(1);
+    expect(paths.filter((path) => path === ALONE)).toHaveLength(1);
   });
 
   it('keeps the names of the edges of a pair apart: no two boxes of a name overlap', () => {
@@ -170,8 +191,8 @@ describe('the edges of one pair of nodes are drawn side by side (SSD-355)', () =
     const at = ['e1', 'e2', 'e3', 'e4'].map(labelAt);
 
     for (let i = 0; i < at.length; i++) {
-      for (let j = i + 1; j < at.length; j++) {
-        expect(overlaps(at[i]!, at[j]!)).toBe(false);
+      for (let index = i + 1; index < at.length; index++) {
+        expect(overlaps(at[i]!, at[index]!)).toBe(false);
       }
     }
   });
@@ -201,7 +222,7 @@ describe('the edges of one pair of nodes are drawn side by side (SSD-355)', () =
         0,
       ),
     );
-    const ys = ['e1', 'e2', 'e3'].map((id) => labelAt(id).y).sort((p, q) => p - q);
+    const ys = ['e1', 'e2', 'e3'].map((id) => labelAt(id).y).sort((left, right) => left - right);
 
     expect([ys[1]! - ys[0]!, ys[2]! - ys[1]!]).toEqual([28, 28]);
   });
@@ -236,13 +257,18 @@ function expectNamesApart(ids: string[]) {
   const boxes = ids.map(boxOf);
 
   for (let i = 0; i < boxes.length; i++) {
-    for (let j = i + 1; j < boxes.length; j++) {
-      const [p, q] = [boxes[i]!, boxes[j]!];
-      const crossing = p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+    for (let index = i + 1; index < boxes.length; index++) {
+      const [point, other] = [boxes[i]!, boxes[index]!];
+      const crossing =
+        point.left < other.right &&
+        other.left < point.right &&
+        point.top < other.bottom &&
+        other.top < point.bottom;
 
-      expect(crossing, `${p.id} (${p.top}..${p.bottom}) and ${q.id} (${q.top}..${q.bottom})`).toBe(
-        false,
-      );
+      expect(
+        crossing,
+        `${point.id} (${point.top}..${point.bottom}) and ${other.id} (${other.top}..${other.bottom})`,
+      ).toBe(false);
     }
   }
 }

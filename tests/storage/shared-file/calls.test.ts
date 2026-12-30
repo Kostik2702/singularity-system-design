@@ -4,48 +4,51 @@ import { describe, expect, it } from 'vitest';
 import { listProjects, openProject } from '@/storage/projects';
 import { Tap, ok } from '@tests/storage/stale-project/support';
 import type { Seed, Window, World } from '@tests/storage/stale-project/support';
-import { SHARED, X, Y, Z, broken, seed, sheet } from './support';
+import { SHARED, SCHEMA_X, SCHEMA_Y, SCHEMA_Z, broken, createSeed, sheet } from './support';
 
-const [A, B] = [seed('sch_a', 'A', 'schemas/a.json'), seed('sch_b', 'B', 'schemas/a.json')];
-const W = seed('sch_w', 'W', SHARED);
+const [schemaA, schemaB] = [
+  createSeed('sch_a', 'A', 'schemas/a.json'),
+  createSeed('sch_b', 'B', 'schemas/a.json'),
+];
+const SCHEMA_W = createSeed('sch_w', 'W', SHARED);
 const PROJECTS: Record<string, readonly Seed[]> = {
-  sound: [Z, Y],
-  'one shared file': [X, Z, Y],
-  'three entries of one file': [X, Z, Y, W],
-  'two shared files': [A, X, Z, B, Y],
+  sound: [SCHEMA_Z, SCHEMA_Y],
+  'one shared file': [SCHEMA_X, SCHEMA_Z, SCHEMA_Y],
+  'three entries of one file': [SCHEMA_X, SCHEMA_Z, SCHEMA_Y, SCHEMA_W],
+  'two shared files': [schemaA, SCHEMA_X, SCHEMA_Z, schemaB, SCHEMA_Y],
 };
 const JSON_READ = 'readText project.json';
 const ASK = `readBytes ${SHARED}`;
 /** One look at the project that is put right: project.json and the shared file. */
 const LOOK = [JSON_READ, ASK];
 
-type Act = (w: World, tap: Tap, one: Window) => Promise<unknown>;
+type Act = (world: World, tap: Tap, one: Window) => Promise<unknown>;
 const ACTS: Record<string, Act> = {
-  open: async (w, tap) => ok(await openProject(tap, w.dir)),
-  list: async (w, tap) => ok(await listProjects(tap, w.root)),
-  'save Y': async (_w, _t, one) => ok(await one.save(Y.id, 'edit')),
-  'rename Y': async (_w, _t, one) => ok(await one.rename(Y.id, 'New')),
+  open: async (world, tap) => ok(await openProject(tap, world.dir)),
+  list: async (world, tap) => ok(await listProjects(tap, world.root)),
+  'save Y': async (_w, _t, one) => ok(await one.save(SCHEMA_Y.id, 'edit')),
+  'rename Y': async (_w, _t, one) => ok(await one.rename(SCHEMA_Y.id, 'New')),
   create: async (_w, _t, one) => ok(await one.create('N')),
-  'write contracts of Y': async (_w, _t, one) => ok(await one.contracts(Y.id, '/n')),
-  'delete Z': async (_w, _t, one) => ok(await one.drop(Z.id)),
+  'write contracts of Y': async (_w, _t, one) => ok(await one.contracts(SCHEMA_Y.id, '/n')),
+  'delete Z': async (_w, _t, one) => ok(await one.drop(SCHEMA_Z.id)),
 };
 
 async function callsOf(project: string, act: string): Promise<string[]> {
-  const w = await broken({ entries: PROJECTS[project]! });
+  const world = await broken({ entries: PROJECTS[project]! });
 
   if (project.startsWith('two')) {
-    await w.put(A.file, sheet(B));
+    await world.put(schemaA.file, sheet(schemaB));
   }
 
-  const one = await w.open();
-  const tap = new Tap(w.inner);
+  const one = await world.open();
+  const tap = new Tap(world.inner);
 
-  await ACTS[act]!(w, tap, one);
+  await ACTS[act]!(world, tap, one);
 
-  return [...tap.log, ...one.st.log].map((c) => {
-    const rel = c.path === w.root ? '/' : c.path.slice(w.dir.length + 1) || '.';
+  return [...tap.log, ...one.st.log].map((call) => {
+    const rel = call.path === world.root ? '/' : call.path.slice(world.dir.length + 1) || '.';
 
-    return `${c.op} ${rel}`;
+    return `${call.op} ${rel}`;
   });
 }
 
@@ -72,7 +75,7 @@ it.each<[string, string, string[]]>([
   ],
   ['one shared file', 'open', [...LOOK, ...OPENING]],
   ['three entries of one file', 'open', [...LOOK, ...OPENING]],
-  ['two shared files', 'open', [JSON_READ, `readBytes ${A.file}`, ASK, ...OPENING]],
+  ['two shared files', 'open', [JSON_READ, `readBytes ${schemaA.file}`, ASK, ...OPENING]],
   ['one shared file', 'list', ['list /', 'exists project.json', ...LOOK]],
   [
     'one shared file',
@@ -126,7 +129,7 @@ describe('S-26 the totals of the ticket', () => {
       const looks = act.startsWith('delete') ? 1 : 2;
 
       expect(one).toHaveLength(sound.length + looks);
-      const asks = (calls: string[]) => calls.filter((c) => c === ASK).length;
+      const asks = (calls: string[]) => calls.filter((call) => call === ASK).length;
 
       expect(asks(one)).toBe(asks(sound) + looks);
     },

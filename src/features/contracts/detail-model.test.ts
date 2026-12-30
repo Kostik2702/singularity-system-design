@@ -2,17 +2,22 @@ import { describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import { detailSections } from './detail-model';
 
-const ws = (extra: Record<string, unknown>) =>
-  ({
+function ws(extra: Record<string, unknown>) {
+  return {
     id: 'c1',
     form: 'websocket',
     message: { name: 'ping', direction: 'forward' },
     ...extra,
-  }) as Contract;
-const grpc = (extra: Record<string, unknown>) =>
-  ({ id: 'c1', form: 'grpc', service: '', method: 'Login', ...extra }) as Contract;
-const first = (c: Contract, section: string) =>
-  detailSections(c).find((s) => s.key === section)?.items[0];
+  } as Contract;
+}
+
+function grpc(extra: Record<string, unknown>) {
+  return { id: 'c1', form: 'grpc', service: '', method: 'Login', ...extra } as Contract;
+}
+
+function first(contract: Contract, section: string) {
+  return detailSections(contract).find((otherSection) => otherSection.key === section)?.items[0];
+}
 
 describe('путь WebSocket и сервис gRPC в чтении (SSD-816)', () => {
   it('путь - первая строка раздела «Сообщения»', () => {

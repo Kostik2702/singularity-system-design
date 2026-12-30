@@ -7,8 +7,14 @@
 import { describe, expect, it } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf, loadContracts, loadSchema } from '@/storage/projects';
-import { X, Z, contractsOf, ok, text } from '@tests/storage/stale-project/support';
-import { XC, stage } from './stage';
+import {
+  SCHEMA_X,
+  SCHEMA_Z,
+  contractsOf,
+  ok,
+  toJsonText,
+} from '@tests/storage/stale-project/support';
+import { XC, createStage } from './stage';
 import type { Stage } from './stage';
 
 const SHEETS = ['no sheet', 'the same sheet', 'another sheet', 'a damaged sheet'] as const;
@@ -39,34 +45,43 @@ const DAMAGED = '<<<<<<< HEAD\n{"id": "sch_x"\n=======\n';
 const MOST = 400;
 
 /** The value whatever the order of its keys. */
-const flat = (value: unknown): string =>
-  JSON.stringify(value, (_key, v: unknown) =>
-    typeof v === 'object' && v !== null && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : v,
+function flat(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) =>
+    typeof item === 'object' && item !== null && !Array.isArray(item)
+      ? Object.fromEntries(
+          Object.entries(item).sort(([leftKey], [rightKey]) => (leftKey < rightKey ? -1 : 1)),
+        )
+      : item,
   );
-const parsed = (content: string | undefined): { id?: string } | null => {
+}
+
+function parsed(content: string | undefined): { id?: string } | null {
   try {
     return JSON.parse(content ?? '') as never;
   } catch {
     return null;
   }
-};
+}
 
-const parsedContracts = (content: string | undefined): string | undefined =>
-  (parsed(content) as { schemaId?: string } | null)?.schemaId;
-const turn = () => new Promise<void>((done) => setImmediate(done));
-const quiet = async (s: Stage) => {
+function parsedContracts(content: string | undefined): string | undefined {
+  return (parsed(content) as { schemaId?: string } | null)?.schemaId;
+}
+
+function turn() {
+  return new Promise<void>((done) => setImmediate(done));
+}
+
+async function quiet(stage: Stage) {
   for (let calm = 0; calm < 8;) {
-    const { length } = s.st.log;
+    const { length } = stage.st.log;
 
     await turn();
-    calm = s.st.log.length === length && s.status() !== 'saving' ? calm + 1 : 0;
+    calm = stage.st.log.length === length && stage.status() !== 'saving' ? calm + 1 : 0;
   }
-};
+}
 
-function limit(s: Stage) {
-  const { log } = s.st;
+function limit(stage: Stage) {
+  const { log } = stage.st;
   const from = log.length;
   const push = log.push.bind(log);
 
@@ -83,15 +98,15 @@ function limit(s: Stage) {
 
 /** Plays the row; the answers say what is wrong by the rule, none when nothing is. */
 async function play(row: Row): Promise<string[]> {
-  const s = await stage({ autosave: false });
-  const { w } = s;
+  const stage = await createStage({ autosave: false });
+  const { w } = stage;
 
   if (row.loaded) {
-    await s.open().contracts.enter();
+    await stage.open().contracts.enter();
   }
 
-  const own = { sheet: await w.get(X.file), contracts: await w.get(XC) };
-  const entry = (await w.entries()).find((e) => e.id === X.id)!;
+  const own = { sheet: await w.get(SCHEMA_X.file), contracts: await w.get(XC) };
+  const entry = (await w.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id)!;
   const lay = async (file: string, content: string | null) => {
     if (content !== null) {
       await w.put(file, content);
@@ -100,34 +115,34 @@ async function play(row: Row): Promise<string[]> {
     }
   };
 
-  await s.dropEntry();
-  await lay(X.file, null);
+  await stage.dropEntry();
+  await lay(SCHEMA_X.file, null);
   await lay(XC, null);
-  expect((await s.session.rename(Z.id, 'zed')).ok).toBe(true);
-  expect(isLostBarShown(s.session.getSnapshot(), false)).toBe(true);
-  const used = limit(s);
+  expect((await stage.session.rename(SCHEMA_Z.id, 'zed')).ok).toBe(true);
+  expect(isLostBarShown(stage.session.getSnapshot(), false)).toBe(true);
+  const used = limit(stage);
   const press = async () => {
-    if (row.how === 'button' && isLostBarShown(s.session.getSnapshot(), false)) {
-      s.session.saveLost();
+    if (row.how === 'button' && isLostBarShown(stage.session.getSnapshot(), false)) {
+      stage.session.saveLost();
     } else {
-      void s.save();
+      void stage.save();
     }
 
-    await quiet(s);
+    await quiet(stage);
   };
 
   if (row.refused !== 'nothing') {
     const file = { 'the sheet': '/x.json', 'the contracts': XC, 'the record': 'project.json' };
 
-    s.st.break('writeText', file[row.refused]);
+    stage.st.break('writeText', file[row.refused]);
     await press();
-    s.st.mend();
-    expect(s.status()).toBe('error');
+    stage.st.mend();
+    expect(stage.status()).toBe('error');
   }
 
   // the other program: what lies there now is what the row says and nothing else
   await lay(
-    X.file,
+    SCHEMA_X.file,
     {
       'no sheet': null,
       'the same sheet': own.sheet,
@@ -145,12 +160,12 @@ async function play(row: Row): Promise<string[]> {
         '"formatVersion": 1',
         '"formatVersion": 99',
       ),
-      'contracts of a schema that is gone': text(contractsOf('sch_gone')),
-      'contracts of Z': text(contractsOf(Z.id, '/another')),
+      'contracts of a schema that is gone': toJsonText(contractsOf('sch_gone')),
+      'contracts of Z': toJsonText(contractsOf(SCHEMA_Z.id, '/another')),
       'unreadable contracts': '<<<<<<< HEAD',
     }[row.contracts],
   );
-  await s.dropEntry();
+  await stage.dropEntry();
 
   if (row.record === 'entry') {
     await w.edit((all) => [entry, ...all]);
@@ -161,15 +176,15 @@ async function play(row: Row): Promise<string[]> {
   }
 
   if (row.edit === 'the sheet, undone') {
-    s.move(500);
+    stage.move(500);
   }
 
   if (row.edit === 'the contracts, undone') {
-    s.retitle('undone');
+    stage.retitle('undone');
   }
 
   if (row.edit !== 'none') {
-    s.editor().undo();
+    stage.editor().undo();
   }
 
   const before = await w.snap();
@@ -178,7 +193,7 @@ async function play(row: Row): Promise<string[]> {
   const calls = used();
 
   await new Promise((done) => setTimeout(done, 5));
-  await quiet(s);
+  await quiet(stage);
   const after = await w.snap();
 
   const wrong: string[] = [];
@@ -196,20 +211,20 @@ async function play(row: Row): Promise<string[]> {
     wrong.push('the calls go on');
   }
 
-  for (const name of [Z.file, contractsFileOf(Z.file)]) {
+  for (const name of [SCHEMA_Z.file, contractsFileOf(SCHEMA_Z.file)]) {
     same(name, name);
   }
 
-  const lies = parsed(before[X.file])?.id === X.id;
+  const lies = parsed(before[SCHEMA_X.file])?.id === SCHEMA_X.id;
   const there0 = before[XC] !== undefined;
-  const alien = parsedContracts(before[XC]) !== X.id;
+  const alien = parsedContracts(before[XC]) !== SCHEMA_X.id;
   // a name is free only while nothing of another lies under it; an entry, or no project.json at all, holds the name
   const taken = row.sheet === 'a damaged sheet' || (there0 && alien);
-  const file = !lies && row.record === 'no entry' && taken ? 'schemas/x-2.json' : X.file;
+  const file = !lies && row.record === 'no entry' && taken ? 'schemas/x-2.json' : SCHEMA_X.file;
   const beside = contractsFileOf(file);
   const copies = Object.keys(after).filter((name) => name.endsWith('.bak.json'));
   const there = before[beside] !== undefined;
-  const { notice, removed, returned } = s.session.getSnapshot();
+  const { notice, removed, returned } = stage.session.getSnapshot();
   // contracts beside the sheet of X that this window cannot take for those of X: its own older ones may go there, or
   // the save may be refused; what lay there must not be lost
   const doubtful = lies && there && (alien || row.contracts === 'contracts of a newer version');
@@ -218,9 +233,10 @@ async function play(row: Row): Promise<string[]> {
   let refusal = false;
 
   if (lies && (doubtful || follow)) {
-    same(X.file, 'the sheet that lay');
+    same(SCHEMA_X.file, 'the sheet that lay');
     const equal = row.contracts === 'the same contracts' && copies.length === 0;
-    const kept = after[XC] === before[XC] || equal || copies.some((c) => after[c] === before[XC]);
+    const kept =
+      after[XC] === before[XC] || equal || copies.some((content) => after[content] === before[XC]);
 
     if (row.loaded ? !kept : after[XC] !== before[XC]) {
       wrong.push('the contracts that lay are lost');
@@ -234,9 +250,9 @@ async function play(row: Row): Promise<string[]> {
       wrong.push('the copy is not told');
     }
 
-    refusal = doubtful && s.status() === 'error';
+    refusal = doubtful && stage.status() === 'error';
   } else if (lies) {
-    same(X.file, 'the sheet that lay');
+    same(SCHEMA_X.file, 'the sheet that lay');
 
     if (there) {
       same(XC, 'the contracts that lay');
@@ -246,14 +262,14 @@ async function play(row: Row): Promise<string[]> {
       wrong.push('a copy was made');
     }
   } else {
-    const { schema } = s.editor();
+    const { schema } = stage.editor();
 
     if (flat(parsed(after[file])) !== flat(schema)) {
       wrong.push('the sheet is not of the window');
     }
 
-    if (file !== X.file) {
-      same(X.file, 'the damaged file');
+    if (file !== SCHEMA_X.file) {
+      same(SCHEMA_X.file, 'the damaged file');
     }
 
     const newer = row.contracts === 'contracts of a newer version';
@@ -264,7 +280,7 @@ async function play(row: Row): Promise<string[]> {
       same(XC, 'the contracts beside');
     }
 
-    if (file !== X.file) {
+    if (file !== SCHEMA_X.file) {
       same(XC, 'the contracts beside the damaged file');
     }
 
@@ -295,11 +311,11 @@ async function play(row: Row): Promise<string[]> {
     wrong.push('contracts from nowhere');
   }
 
-  if (s.status() !== (refusal ? 'error' : 'saved')) {
-    wrong.push(`the status is ${s.status()}: ${s.error()?.code}`);
+  if (stage.status() !== (refusal ? 'error' : 'saved')) {
+    wrong.push(`the status is ${stage.status()}: ${stage.error()?.code}`);
   }
 
-  if (removed.has(X.id)) {
+  if (removed.has(SCHEMA_X.id)) {
     wrong.push('the bar stands');
   }
 
@@ -316,19 +332,19 @@ async function play(row: Row): Promise<string[]> {
     return [...wrong, 'no project.json'];
   }
 
-  const ids = (await w.entries()).map((e) => e.id).sort();
+  const ids = (await w.entries()).map((listedEntry) => listedEntry.id).sort();
 
-  if (ids.join() !== [X.id, Z.id].sort().join()) {
+  if (ids.join() !== [SCHEMA_X.id, SCHEMA_Z.id].sort().join()) {
     wrong.push(`the entries are ${ids.join()}`);
   }
 
-  if ((await w.fileOf(X.id)) !== file) {
-    wrong.push(`X is at ${await w.fileOf(X.id)}`);
+  if ((await w.fileOf(SCHEMA_X.id)) !== file) {
+    wrong.push(`X is at ${await w.fileOf(SCHEMA_X.id)}`);
   }
 
   // opened again, the project shows what lies there
   const again = await w.open();
-  const shown = await loadSchema(again.st, again.project, X.id);
+  const shown = await loadSchema(again.st, again.project, SCHEMA_X.id);
 
   if (!shown.ok) {
     wrong.push(`X does not open: ${shown.error.code}`);
@@ -338,7 +354,8 @@ async function play(row: Row): Promise<string[]> {
 
   if (row.loaded && !there) {
     if (
-      ok(await loadContracts({ adapter: again.st, project: again.project }, X.id)).kind !== 'ours'
+      ok(await loadContracts({ adapter: again.st, project: again.project }, SCHEMA_X.id)).kind !==
+      'ours'
     ) {
       wrong.push('the contracts do not open');
     }
@@ -347,7 +364,7 @@ async function play(row: Row): Promise<string[]> {
   return wrong;
 }
 
-const rowsOf = (refused: Row['refused'], edit: Row['edit']): Row[] => {
+function rowsOf(refused: Row['refused'], edit: Row['edit']): Row[] {
   const rows: Row[] = [];
 
   for (const sheet of SHEETS) {
@@ -373,10 +390,13 @@ const rowsOf = (refused: Row['refused'], edit: Row['edit']): Row[] => {
   }
 
   return rows;
-};
+}
 
-const nameOf = (row: Row) =>
-  [row.sheet, row.contracts, row.record, row.loaded ? 'loaded' : 'not loaded', row.how].join(', ');
+function nameOf(row: Row) {
+  return [row.sheet, row.contracts, row.record, row.loaded ? 'loaded' : 'not loaded', row.how].join(
+    ', ',
+  );
+}
 
 describe('what lies at the place of X when nothing is edited', () => {
   it.each(REFUSED.flatMap((refused) => EDITS.map((edit) => ({ refused, edit }))))(

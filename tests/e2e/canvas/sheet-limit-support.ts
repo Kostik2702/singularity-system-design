@@ -33,17 +33,21 @@ export function sheetText({ nodes, edges = [] }: Sheet): string {
       id: 'sch_limit001',
       kind: 'architecture',
       name: 'Limit',
-      nodes: nodes.map((n) => ({ id: n.id, type: n.type ?? 'service', name: `Node ${n.id}` })),
-      edges: edges.map((e) => ({
-        id: e.id,
+      nodes: nodes.map((node) => ({
+        id: node.id,
+        type: node.type ?? 'service',
+        name: `Node ${node.id}`,
+      })),
+      edges: edges.map((edge) => ({
+        id: edge.id,
         type: 'http',
-        from: { node: e.from },
-        to: { node: e.to },
-        ...(e.name === undefined ? {} : { name: e.name }),
+        from: { node: edge.from },
+        to: { node: edge.to },
+        ...(edge.name === undefined ? {} : { name: edge.name }),
       })),
       layout: {
         nodes: Object.fromEntries(nodes.map(({ id, x, y }) => [id, { x, y }])),
-        edges: Object.fromEntries(edges.map((e) => [e.id, { waypoints: e.bends ?? [] }])),
+        edges: Object.fromEntries(edges.map((edge) => [edge.id, { waypoints: edge.bends ?? [] }])),
       },
     },
     null,
@@ -68,8 +72,9 @@ export async function openSheet(page: Page, sheet: Sheet): Promise<void> {
   await expect(tid(page, 'zoom-level')).toHaveText('100%');
 }
 
-export const fileOf = async (page: Page): Promise<string> =>
-  asText((await writtenFiles(page, FILE))[0]!);
+export async function fileOf(page: Page): Promise<string> {
+  return asText((await writtenFiles(page, FILE))[0]!);
+}
 
 export async function save(page: Page): Promise<Layout> {
   if (await tid(page, 'btn-save').isEnabled()) {
@@ -82,25 +87,28 @@ export async function save(page: Page): Promise<Layout> {
 }
 
 /** Точка листа -> точка экрана. */
-export async function toScreen(page: Page, p: Pt): Promise<Pt> {
-  const c = (await canvasOf(page).boundingBox())!;
-  const v = await viewOf(page);
+export async function toScreen(page: Page, point: Pt): Promise<Pt> {
+  const canvasBox = (await canvasOf(page).boundingBox())!;
+  const view = await viewOf(page);
 
-  return { x: c.x + v.x + p.x * v.zoom, y: c.y + v.y + p.y * v.zoom };
+  return {
+    x: canvasBox.x + view.x + point.x * view.zoom,
+    y: canvasBox.y + view.y + point.y * view.zoom,
+  };
 }
 
-/** Прокручивает лист мышью так, чтобы точка листа `p` стала на `at` от левого верхнего угла листа. */
-export async function panTo(page: Page, p: Pt, at: Pt): Promise<void> {
-  const c = (await canvasOf(page).boundingBox())!;
+/** Прокручивает лист мышью так, чтобы точка листа `point` стала на `at` от левого верхнего угла листа. */
+export async function panTo(page: Page, point: Pt, at: Pt): Promise<void> {
+  const canvasBox = (await canvasOf(page).boundingBox())!;
 
   for (let i = 0; i < 6; i++) {
-    const now = await toScreen(page, p);
-    const dx = c.x + at.x - now.x;
-    const dy = c.y + at.y - now.y;
+    const now = await toScreen(page, point);
+    const dx = canvasBox.x + at.x - now.x;
+    const dy = canvasBox.y + at.y - now.y;
 
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
       // d3-zoom гасит щелчок, пока не сработает его таймер после прокрутки: дать странице кадр
-      await page.mouse.move(c.x + c.width / 2, c.y + 12, { steps: 3 });
+      await page.mouse.move(canvasBox.x + canvasBox.width / 2, canvasBox.y + 12, { steps: 3 });
       await page.evaluate(
         () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0))),
       );
@@ -118,7 +126,7 @@ export async function panTo(page: Page, p: Pt, at: Pt): Promise<void> {
       }
 
       return null;
-    }, c);
+    }, canvasBox);
 
     expect(from, 'на листе есть пустое место').not.toBeNull();
     await page.mouse.move(from!.x, from!.y);
@@ -130,62 +138,78 @@ export async function panTo(page: Page, p: Pt, at: Pt): Promise<void> {
   throw new Error('лист не прокрутился к нужному месту');
 }
 
-const xy = (t: string | null): Pt => {
-  const m = /translate\((-?[\d.]+)(?:px)?[ ,]+(-?[\d.]+)(?:px)?\)/.exec(t ?? '');
+function xy(transform: string | null): Pt {
+  const match = /translate\((-?[\d.]+)(?:px)?[ ,]+(-?[\d.]+)(?:px)?\)/.exec(transform ?? '');
 
-  if (!m) {
-    throw new Error(`нет translate в «${t}»`);
+  if (!match) {
+    throw new Error(`нет translate в «${transform}»`);
   }
 
-  return { x: Number(m[1]), y: Number(m[2]) };
-};
+  return { x: Number(match[1]), y: Number(match[2]) };
+}
 
-export const nodeEl = (page: Page, id: string): Locator =>
-  page.locator(`.react-flow__node[data-id="${id}"]`);
+export function nodeEl(page: Page, id: string): Locator {
+  return page.locator(`.react-flow__node[data-id="${id}"]`);
+}
+
 /** Место узла на листе: то, что нарисовано. */
-export const nodeAt = async (page: Page, id: string): Promise<Pt> =>
-  xy(await nodeEl(page, id).evaluate((el) => (el as HTMLElement).style.transform));
-export const bendEls = (page: Page): Locator => tid(page, 'canvas-waypoint');
-export const bendsAt = async (page: Page): Promise<Pt[]> =>
-  (
+export async function nodeAt(page: Page, id: string): Promise<Pt> {
+  return xy(await nodeEl(page, id).evaluate((el) => (el as HTMLElement).style.transform));
+}
+
+export function bendEls(page: Page): Locator {
+  return tid(page, 'canvas-waypoint');
+}
+
+export async function bendsAt(page: Page): Promise<Pt[]> {
+  return (
     await bendEls(page).evaluateAll((els) => els.map((el) => el.getAttribute('transform') ?? ''))
   ).map(xy);
+}
 
-export const expectNode = (page: Page, id: string, at: Pt, label = id) =>
-  expect.poll(() => nodeAt(page, id), { message: label }).toEqual(at);
-export const expectBends = (page: Page, at: Pt[], label = 'изломы') =>
-  expect.poll(() => bendsAt(page), { message: label }).toEqual(at);
+export function expectNode(page: Page, id: string, at: Pt, label = id) {
+  return expect.poll(() => nodeAt(page, id), { message: label }).toEqual(at);
+}
 
-export async function centre(l: Locator): Promise<Pt> {
-  const b = (await l.boundingBox())!;
+export function expectBends(page: Page, at: Pt[], label = 'изломы') {
+  return expect.poll(() => bendsAt(page), { message: label }).toEqual(at);
+}
 
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+export async function centre(locator: Locator): Promise<Pt> {
+  const bounds = (await locator.boundingBox())!;
+
+  return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 }
 
 /**
  * Нажимает на объект и начинает его тянуть. React Flow отсчитывает сдвиг узла от указателя после первого
  * движения, а не от нажатия, поэтому оно маленькое; возвращает точку, от которой считать сдвиг.
  */
-export async function grab(page: Page, l: Locator): Promise<Pt> {
-  const c = await centre(l);
+export async function grab(page: Page, locator: Locator): Promise<Pt> {
+  const point = await centre(locator);
 
-  await page.mouse.move(c.x, c.y);
+  await page.mouse.move(point.x, point.y);
   await page.mouse.down();
-  await page.mouse.move(c.x + 2, c.y);
+  await page.mouse.move(point.x + 2, point.y);
 
-  return { x: c.x + 2, y: c.y };
+  return { x: point.x + 2, y: point.y };
 }
 
 /**
  * Ставит указатель в точку, где React Flow не прокручивает лист сам (дальше 40 px от краёв), и ждёт,
  * пока вид перестанет меняться: после этого место под указателем не зависит от скорости машины.
  */
-export async function moveAndSettle(page: Page, p: Pt): Promise<void> {
-  const c = (await canvasOf(page).boundingBox())!;
-  const edge = Math.min(p.x - c.x, p.y - c.y, c.x + c.width - p.x, c.y + c.height - p.y);
+export async function moveAndSettle(page: Page, point: Pt): Promise<void> {
+  const canvasBox = (await canvasOf(page).boundingBox())!;
+  const edge = Math.min(
+    point.x - canvasBox.x,
+    point.y - canvasBox.y,
+    canvasBox.x + canvasBox.width - point.x,
+    canvasBox.y + canvasBox.height - point.y,
+  );
 
   expect(edge, 'указатель вне полос прокрутки у края').toBeGreaterThan(40);
-  await page.mouse.move(p.x, p.y);
+  await page.mouse.move(point.x, point.y);
   await expect
     .poll(
       () =>
@@ -213,17 +237,20 @@ export async function pickEdge(page: Page, id: string): Promise<void> {
     .first()
     .evaluate((el) => {
       const path = el as unknown as SVGPathElement;
-      const m = path.getScreenCTM()!;
+      const matrix = path.getScreenCTM()!;
       const owner = el.closest('.react-flow__edge');
       const length = path.getTotalLength();
 
-      for (let l = 24; l < length; l += 12) {
-        const q = path.getPointAtLength(l);
-        const p = { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
-        const hit = document.elementFromPoint(p.x, p.y);
+      for (let offset = 24; offset < length; offset += 12) {
+        const point = path.getPointAtLength(offset);
+        const spot = {
+          x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+          y: point.x * matrix.b + point.y * matrix.d + matrix.f,
+        };
+        const hit = document.elementFromPoint(spot.x, spot.y);
 
         if (hit !== null && owner !== null && hit.closest('.react-flow__edge') === owner) {
-          return p;
+          return spot;
         }
       }
 
@@ -235,8 +262,13 @@ export async function pickEdge(page: Page, id: string): Promise<void> {
   await expect(edge).toHaveAttribute('data-selected', 'true');
 }
 
-export const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
-export const redo = (page: Page) => page.keyboard.press('ControlOrMeta+Shift+z');
+export function undo(page: Page) {
+  return page.keyboard.press('ControlOrMeta+z');
+}
+
+export function redo(page: Page) {
+  return page.keyboard.press('ControlOrMeta+Shift+z');
+}
 
 /** Правок нет: отменять нечего, статус «Сохранено». */
 export async function expectUntouched(page: Page): Promise<void> {

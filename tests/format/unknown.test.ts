@@ -127,7 +127,7 @@ describe('П2: незнакомые поля переживают операци
     const out: unknown = JSON.parse(serializeSchema(model as ReturnType<typeof mustParseSchema>));
 
     for (const [path, expected] of UNKNOWN_AT) {
-      if (except.some((e) => path.startsWith(e))) {
+      if (except.some((prefix) => path.startsWith(prefix))) {
         continue;
       }
 
@@ -136,31 +136,33 @@ describe('П2: незнакомые поля переживают операци
   };
 
   it('переименование схемы', () => {
-    assertUnknownIntact(produce(base, (d) => renameSchema(d, 'Новое имя')));
+    assertUnknownIntact(produce(base, (draft) => renameSchema(draft, 'Новое имя')));
   });
 
   it('добавление узла', () => {
     assertUnknownIntact(
-      produce(base, (d) =>
-        addNode(d, { id: 'n_new', type: 'cache', name: 'New', position: { x: 5, y: 6 } }),
+      produce(base, (draft) =>
+        addNode(draft, { id: 'n_new', type: 'cache', name: 'New', position: { x: 5, y: 6 } }),
       ),
     );
   });
 
   it('правка соседнего узла', () => {
-    assertUnknownIntact(produce(base, (d) => updateNode(d, 'n_b', { name: 'B2' })));
+    assertUnknownIntact(produce(base, (draft) => updateNode(draft, 'n_b', { name: 'B2' })));
   });
 
   it('правка самого узла сохраняет его незнакомые поля', () => {
-    assertUnknownIntact(produce(base, (d) => updateNode(d, 'n_a', { name: 'A2', type: 'cache' })));
+    assertUnknownIntact(
+      produce(base, (draft) => updateNode(draft, 'n_a', { name: 'A2', type: 'cache' })),
+    );
   });
 
   it('правка связи сохраняет её незнакомые поля и незнакомые поля концов', () => {
-    assertUnknownIntact(produce(base, (d) => updateEdge(d, 'e_a', { name: 'renamed' })));
+    assertUnknownIntact(produce(base, (draft) => updateEdge(draft, 'e_a', { name: 'renamed' })));
   });
 
   it('перемещение узла сохраняет незнакомое поле его раскладки', () => {
-    const moved = produce(base, (d) => moveNodes(d, [{ id: 'n_a', x: 99, y: 98 }]));
+    const moved = produce(base, (draft) => moveNodes(draft, [{ id: 'n_a', x: 99, y: 98 }]));
 
     assertUnknownIntact(moved);
     const out: unknown = JSON.parse(serializeSchema(moved));
@@ -171,7 +173,7 @@ describe('П2: незнакомые поля переживают операци
 
   it('удаление другого узла (вместе с его связью) не трогает остальное', () => {
     assertUnknownIntact(
-      produce(base, (d) => removeNodes(d, ['n_b'])),
+      produce(base, (draft) => removeNodes(draft, ['n_b'])),
       ['edges.0', 'nodes.1', 'layout.edges.e_a'],
     );
   });
@@ -338,14 +340,14 @@ describe('П3: узел и связь незнакомого типа', () => {
   it('читаются и пишутся без потерь, типы и props сохранены дословно', () => {
     const model = mustParseSchema(text);
 
-    expect(model.nodes.map((n) => n.type)).toEqual([
+    expect(model.nodes.map((node) => node.type)).toEqual([
       'quantum-bus',
       'Service',
       'toString',
       'constructor',
       'service',
     ]);
-    expect(model.edges.map((e) => e.type)).toEqual(['carrier-pigeon', 'hasOwnProperty']);
+    expect(model.edges.map((edge) => edge.type)).toEqual(['carrier-pigeon', 'hasOwnProperty']);
     expect(model.kind).toBe('sequence');
     expect(serializeSchema(model)).toBe(text);
     const out: unknown = JSON.parse(serializeSchema(model));
@@ -358,10 +360,10 @@ describe('П3: узел и связь незнакомого типа', () => {
 
   it('операции над соседними узлами не ломают узел незнакомого типа', () => {
     const base = mustParseSchema(text);
-    const after = produce(base, (d) => {
-      updateNode(d, 'n_ok', { name: 'Renamed' });
-      moveNodes(d, [{ id: 'n_ts', x: 1, y: 1 }]);
-      removeNodes(d, ['n_up']);
+    const after = produce(base, (draft) => {
+      updateNode(draft, 'n_ok', { name: 'Renamed' });
+      moveNodes(draft, [{ id: 'n_ts', x: 1, y: 1 }]);
+      removeNodes(draft, ['n_up']);
     });
     const out: unknown = JSON.parse(serializeSchema(after));
 

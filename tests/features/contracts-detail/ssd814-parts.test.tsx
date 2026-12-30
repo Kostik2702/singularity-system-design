@@ -25,7 +25,13 @@ import {
   makePlatform,
   SETTINGS_PATH,
 } from '@/features/app-context/test-support';
-import { edge, mount, newStore, node, rowButton } from '@/features/contracts/test-support';
+import {
+  createEdge,
+  mount,
+  newStore,
+  createNode,
+  rowButton,
+} from '@/features/contracts/test-support';
 import { contractsMarkdownLabels } from '@/features/export/contracts-labels';
 import { ensureContractsNamespace, initI18n } from '@/i18n';
 import { blankSchema } from '@/model/fixtures';
@@ -75,8 +81,8 @@ const GRPC: Raw = { id: 'c1', form: 'grpc', service: 'Auth', method: 'Login' };
 async function openDetail(type: string, contract: Raw, from: string, to: string) {
   const user = userEvent.setup();
   const store = newStore(
-    [node('n1', 'client', from), node('n2', 'service', to)],
-    [edge({ id: 'e1', type, from: 'n1', to: 'n2' })],
+    [createNode('n1', 'client', from), createNode('n2', 'service', to)],
+    [createEdge({ id: 'e1', type, from: 'n1', to: 'n2' })],
     { e1: [contract as unknown as Contract] },
   );
 
@@ -86,14 +92,21 @@ async function openDetail(type: string, contract: Raw, from: string, to: string)
   return { user, store, detail: await screen.findByTestId('contract-detail') };
 }
 
-const sectionOf = (detail: HTMLElement, key: string) =>
-  detail.querySelector<HTMLElement>(`[data-section="${key}"]`);
+function sectionOf(detail: HTMLElement, key: string) {
+  return detail.querySelector<HTMLElement>(`[data-section="${key}"]`);
+}
+
 /** Карточки раздела: всё, что в нём кроме заголовка. */
-const cardsOf = (detail: HTMLElement, key: string): HTMLElement[] =>
-  [...(sectionOf(detail, key)?.children ?? [])].slice(1) as HTMLElement[];
+function cardsOf(detail: HTMLElement, key: string): HTMLElement[] {
+  return [...(sectionOf(detail, key)?.children ?? [])].slice(1) as HTMLElement[];
+}
+
 /** Непустые тексты первой строки карточки, по порядку чтения. */
-const headOf = (card: HTMLElement): string[] =>
-  [...card.firstElementChild!.children].map((el) => el.textContent ?? '').filter((s) => s !== '');
+function headOf(card: HTMLElement): string[] {
+  return [...card.firstElementChild!.children]
+    .map((el) => el.textContent ?? '')
+    .filter((text) => text !== '');
+}
 
 // ---- экспорт
 
@@ -103,8 +116,8 @@ function spec(
   { from = 'Web App', to = 'Auth Service', lang = 'ru' as Lang, target = 'service' } = {},
 ): string {
   initI18n(lang);
-  const nodes: SchemaNode[] = [node('n1', 'client', from), node('n2', target, to)];
-  const edges: SchemaEdge[] = [edge({ id: 'e1', type, from: 'n1', to: 'n2' })];
+  const nodes: SchemaNode[] = [createNode('n1', 'client', from), createNode('n2', target, to)];
+  const edges: SchemaEdge[] = [createEdge({ id: 'e1', type, from: 'n1', to: 'n2' })];
   const schema = blankSchema({
     name: 'S',
     nodes,
@@ -123,10 +136,14 @@ function spec(
   );
 }
 
-const count = (text: string, part: string) => text.split(part).length - 1;
+function count(text: string, part: string) {
+  return text.split(part).length - 1;
+}
+
 /** Строки частей «Ответы» и «Ошибки»: заголовки и подписи ответов с текстом под ними. */
-const captions = (text: string): string[] =>
-  text.split('\n').filter((l) => /^\*\*(Ответы|Ошибки|Ответ( [^*]+)?)\*\*$/.test(l));
+function captions(text: string): string[] {
+  return text.split('\n').filter((line) => /^\*\*(Ответы|Ошибки|Ответ( [^*]+)?)\*\*$/.test(line));
+}
 
 const MIXED: Raw[] = [
   { id: 'a', status: 401 },
@@ -146,7 +163,7 @@ describe('SSD-814 S-1: ответы по коду, без кода послед�
       ['прочее'],
     ]);
     expect(cardsOf(detail, 'errors').map(headOf)).toEqual([['400'], ['401']]);
-    const headings = [...detail.querySelectorAll('h3')].map((h) => h.textContent);
+    const headings = [...detail.querySelectorAll('h3')].map((element) => element.textContent);
 
     expect(headings.slice(-2)).toEqual(['Ответы', 'Ошибки']);
   });
@@ -187,15 +204,15 @@ describe('SSD-814 S-3: граница ошибок одна в списке, д�
     const text = spec('http', contract);
 
     expect(captions(text)).toEqual([
-      ...(ok.length > 0 ? ['**Ответы**', ...ok.map((c) => `**Ответ ${c}**`)] : []),
+      ...(ok.length > 0 ? ['**Ответы**', ...ok.map((status) => `**Ответ ${status}**`)] : []),
       '**Ошибки**',
-      ...errors.map((c) => `**Ответ ${c}**`),
+      ...errors.map((status) => `**Ответ ${status}**`),
     ]);
 
     const user = userEvent.setup();
     const store = newStore(
-      [node('n1', 'client', 'Web'), node('n2', 'service', 'API')],
-      [edge({ id: 'e1', type: 'http', from: 'n1', to: 'n2' })],
+      [createNode('n1', 'client', 'Web'), createNode('n2', 'service', 'API')],
+      [createEdge({ id: 'e1', type: 'http', from: 'n1', to: 'n2' })],
       { e1: [contract as unknown as Contract] },
     );
 
@@ -203,13 +220,15 @@ describe('SSD-814 S-3: граница ошибок одна в списке, д�
     const row = rowButton(await screen.findByTestId('contract-row'));
     const name = row.getAttribute('aria-label')!.split(', ');
 
-    expect(name.filter((p) => p.startsWith('ответы '))).toEqual(ok.map((c) => `ответы ${c}`));
+    expect(name.filter((phrase) => phrase.startsWith('ответы '))).toEqual(
+      ok.map((status) => `ответы ${status}`),
+    );
     expect(row.getAttribute('aria-label')).toContain(`ошибки ${errors.join(', ')}`);
     await user.click(row);
     const detail = await screen.findByTestId('contract-detail');
 
-    expect(cardsOf(detail, 'responses').map(headOf)).toEqual(ok.map((c) => [c]));
-    expect(cardsOf(detail, 'errors').map(headOf)).toEqual(errors.map((c) => [c]));
+    expect(cardsOf(detail, 'responses').map(headOf)).toEqual(ok.map((status) => [status]));
+    expect(cardsOf(detail, 'errors').map(headOf)).toEqual(errors.map((status) => [status]));
   });
 });
 
@@ -289,7 +308,10 @@ const WORDS: Record<Lang, { from: string; to: string; requests: string; response
   },
 };
 const SIDES = { from: 'API Gateway', to: 'Auth Service' };
-const partiesOf = (text: string) => text.split('\n').filter((l) => /^- (API|Auth) .*\(/.test(l));
+
+function partiesOf(text: string) {
+  return text.split('\n').filter((line) => /^- (API|Auth) .*\(/.test(line));
+}
 
 describe('SSD-814 S-6: экспорт говорит, кто шлёт поток', () => {
   const calls: [string, boolean, boolean][] = [
@@ -300,19 +322,19 @@ describe('SSD-814 S-6: экспорт говорит, кто шлёт поток
   ];
   const langs: Lang[] = ['ru', 'en', 'uk'];
 
-  it.each(langs.flatMap((lang) => calls.map((c) => [lang, ...c] as const)))(
+  it.each(langs.flatMap((lang) => calls.map((call) => [lang, ...call] as const)))(
     '%s, %s',
     async (lang, call, requests, responses) => {
       initI18n(lang);
       await ensureContractsNamespace();
-      const w = WORDS[lang];
+      const world = WORDS[lang];
       const lines = partiesOf(spec('grpc', { ...GRPC, call }, { ...SIDES, lang })).filter(
-        (l) => l.includes(w.from) || l.includes(w.to),
+        (line) => line.includes(world.from) || line.includes(world.to),
       );
 
       expect(lines).toEqual([
-        `- API Gateway (${w.from}${requests ? `, ${w.requests}` : ''})`,
-        `- Auth Service (${w.to}${responses ? `, ${w.responses}` : ''})`,
+        `- API Gateway (${world.from}${requests ? `, ${world.requests}` : ''})`,
+        `- Auth Service (${world.to}${responses ? `, ${world.responses}` : ''})`,
       ]);
     },
   );
@@ -434,7 +456,7 @@ it('SSD-814 S-10: сообщение без имени со сторонами, 
   expect(cardsOf(detail, 'messages').map(headOf)).toEqual([[UP], ['Ack', DOWN]]);
   const copy = within(detail)
     .getAllByRole('button')
-    .map((b) => b.getAttribute('aria-label'));
+    .map((element) => element.getAttribute('aria-label'));
 
   expect(copy).toEqual(['Копировать: Пример сообщения, Ack']);
 });
@@ -455,7 +477,7 @@ it('SSD-814 S-12: кнопки одинаковых ответов копиру�
   );
   const buttons = within(detail).getAllByRole('button', { name: /^Копировать/ });
 
-  expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+  expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
     'Копировать: Пример тела ответа, 200 (1)',
     'Копировать: Пример тела ответа, 200 (2)',
     'Копировать: Пример тела ответа, 401',
@@ -519,7 +541,7 @@ describe('SSD-814 S-14: 200 000 абзацев не роняют экспорт'
   ])('у %s', (_name, type, contract, target) => {
     const lines = spec(type, contract, { target }).split('\n');
 
-    expect(lines.filter((l) => l === 'а')).toHaveLength(PARAGRAPHS);
+    expect(lines.filter((line) => line === 'а')).toHaveLength(PARAGRAPHS);
   });
 });
 
@@ -543,8 +565,10 @@ it('SSD-814 S-2: деталь и экспорт не меняют контрак
       { adapter: storage, project: added.project },
       {
         ...added.schema,
-        nodes: [node('n1', 'client', 'Web App'), node('n2', 'service', 'Auth Service')],
-        edges: [{ ...edge({ id: 'e1', type: 'http', from: 'n1', to: 'n2' }), contractCount: 1 }],
+        nodes: [createNode('n1', 'client', 'Web App'), createNode('n2', 'service', 'Auth Service')],
+        edges: [
+          { ...createEdge({ id: 'e1', type: 'http', from: 'n1', to: 'n2' }), contractCount: 1 },
+        ],
         layout: { nodes: { n1: { x: 0, y: 0 }, n2: { x: 200, y: 0 } }, edges: {} },
       },
     ),
@@ -567,7 +591,7 @@ it('SSD-814 S-2: деталь и экспорт не меняют контрак
   await user.click(await screen.findByTestId('export-run'));
   await screen.findByTestId('export-success');
   const written = await storage.list(`${project.dir}/export`);
-  const md = written.find((f) => f.name.endsWith('.md'))!;
+  const md = written.find((entry) => entry.name.endsWith('.md'))!;
 
   expect(captions(await storage.readText(`${project.dir}/export/${md.name}`))).toEqual([
     '**Ответы**',
@@ -594,7 +618,7 @@ it('SSD-814 S-2: деталь и экспорт не меняют контрак
   await user.click(await screen.findByRole('button', { name: 'Изменить' }));
   const codes = screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Код' });
 
-  expect(codes.map((c) => c.value)).toEqual(['401', '200', '', '400', '200']);
+  expect(codes.map((field) => field.value)).toEqual(['401', '200', '', '400', '200']);
   fireEvent.change(screen.getByLabelText('Описание поведения'), { target: { value: 'новое' } });
   fireEvent.keyDown(window, { key: 's', code: 'KeyS', ctrlKey: true });
   await waitFor(async () => expect(await storage.readText(file)).not.toBe(before));

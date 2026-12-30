@@ -22,7 +22,7 @@ async function expectFocusRingByTab(page: Page, el: Locator, from?: Locator): Pr
   ).toBe(false);
   await tabTo(page, el, { from });
   await expect(el).toBeFocused();
-  expect(await el.evaluate((n) => n.matches(':focus-visible'))).toBe(true);
+  expect(await el.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
   expect(await outlineVisible(el), 'фокус не виден').toBe(true);
 }
 
@@ -210,7 +210,9 @@ for (const theme of THEMES) {
       await expect(decorative).toHaveCount(1);
       await expect(decorative).toHaveAttribute('aria-hidden', 'true');
       expect(
-        await decorative.evaluate((n) => (n as unknown as { tabIndex: number }).tabIndex),
+        await decorative.evaluate(
+          (element) => (element as unknown as { tabIndex: number }).tabIndex,
+        ),
       ).toBe(-1);
       const labelled = item(page, 'Icon / labelled (role=img)').getByRole('img', { name: 'Save' });
 
@@ -226,18 +228,21 @@ for (const theme of THEMES) {
       // ожидаемое: всё, что по руками написанному списку должно быть в порядке Tab
       const expected = await page.evaluate((sel) => {
         const visible = (el: Element) => {
-          const r = el.getBoundingClientRect();
+          const rect = el.getBoundingClientRect();
 
-          return r.width > 0 && r.height > 0;
+          return rect.width > 0 && rect.height > 0;
         };
 
         const direct = Array.from(document.querySelectorAll(sel)).filter(visible);
         const groups = Array.from(
           document.querySelectorAll('[role="radiogroup"]:has([role="radio"]:not([disabled]))'),
-        ).map((g) => g.closest('[data-gallery-item]')?.getAttribute('data-gallery-item') ?? '');
+        ).map(
+          (element) =>
+            element.closest('[data-gallery-item]')?.getAttribute('data-gallery-item') ?? '',
+        );
 
         // переключатель темы в шапке уже пройден: обход идёт с места, куда щёлкнул openGallery
-        return { direct: direct.length, groups: groups.filter((g) => g !== '') };
+        return { direct: direct.length, groups: groups.filter((group) => group !== '') };
       }, TABBABLE_SELECTOR);
 
       expect(expected.direct).toBeGreaterThan(30);
@@ -275,14 +280,14 @@ for (const theme of THEMES) {
 
       expect(
         trapped,
-        `Tab не вышел из галереи за ${limit} нажатий (ловушка клавиатуры), последние остановки: ${[...new Set(reached.slice(-5).map((r) => r.where))].join(' | ')}`,
+        `Tab не вышел из галереи за ${limit} нажатий (ловушка клавиатуры), последние остановки: ${[...new Set(reached.slice(-5).map((stop) => stop.where))].join(' | ')}`,
       ).toBe(false);
-      expect(reached.filter((r) => r.disabled)).toEqual([]);
-      expect(reached.filter((r) => r.role !== 'radio').length).toBeGreaterThanOrEqual(
+      expect(reached.filter((stop) => stop.disabled)).toEqual([]);
+      expect(reached.filter((stop) => stop.role !== 'radio').length).toBeGreaterThanOrEqual(
         expected.direct,
       );
       // в каждой группе с доступными переключателями Tab берёт ровно один
-      const radioStops = reached.filter((r) => r.role === 'radio').map((r) => r.where);
+      const radioStops = reached.filter((stop) => stop.role === 'radio').map((stop) => stop.where);
 
       expect([...radioStops].sort()).toEqual([...expected.groups].sort());
     });
@@ -308,18 +313,22 @@ for (const theme of THEMES) {
 
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText('The sheet and all its nodes will be removed.');
-      expect(await dialog.evaluate((n) => n.contains(document.activeElement))).toBe(true);
+      expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(
+        true,
+      );
 
       for (let i = 0; i < 6; i++) {
         await page.keyboard.press('Tab');
         expect(
-          await dialog.evaluate((n) => n.contains(document.activeElement)),
+          await dialog.evaluate((element) => element.contains(document.activeElement)),
           `Tab №${i + 1} вывел фокус из окна`,
         ).toBe(true);
       }
 
       await page.keyboard.press('Shift+Tab');
-      expect(await dialog.evaluate((n) => n.contains(document.activeElement))).toBe(true);
+      expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(
+        true,
+      );
       await pressEscapeUntil(page, async () => expect(dialog).toBeHidden({ timeout: 700 }));
       await expect(trigger).toBeFocused();
     });

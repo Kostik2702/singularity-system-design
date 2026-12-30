@@ -7,10 +7,10 @@ import { LeaveDialog } from './leave-dialog';
 
 afterEach(cleanup);
 
-const setup = async (
+async function setup(
   question: Parameters<typeof LeaveDialog>[0]['question'],
   language: 'ru' | 'en' | 'uk' = 'ru',
-) => {
+) {
   await initI18n(language);
   await setLanguage(language);
   const onAnswer = vi.fn();
@@ -18,7 +18,7 @@ const setup = async (
   render(<LeaveDialog question={question} onAnswer={onAnswer} />);
 
   return { onAnswer, user: userEvent.setup() };
-};
+}
 
 const EXPLANATION = {
   ru: 'Файл контрактов развёрнутой связи уже записан, а схема — нет. Уйти без сохранения нельзя: направление связи и её контрактов разойдётся. «Сохранить» повторит запись схемы.',
@@ -34,7 +34,7 @@ describe('LeaveDialog with half of a linked step on disk', () => {
     expect(
       within(dialog)
         .getAllByRole('button')
-        .map((b) => b.textContent),
+        .map((element) => element.textContent),
     ).toEqual(['Отмена', 'Сохранить']);
     expect(screen.queryByTestId('leave-discard')).toBeNull();
     expect(within(dialog).getByText('Сохранить изменения?')).toBeTruthy();
@@ -104,7 +104,7 @@ describe('LeaveDialog without the flag', () => {
     expect(
       within(screen.getByTestId('leave-dialog'))
         .getAllByRole('button')
-        .map((b) => b.textContent),
+        .map((element) => element.textContent),
     ).toEqual(['Отмена', 'Не сохранять', 'Сохранить']);
     expect(screen.queryByTestId('leave-dialog-linked')).toBeNull();
     expect(i18n.language).toBe('ru');

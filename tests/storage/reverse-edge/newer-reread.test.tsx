@@ -7,13 +7,16 @@ import { setup } from './hook';
 import type { WorldOptions } from './support';
 
 afterEach(cleanup);
-const newer: WorldOptions['before'] = async ({ cAbs }) => {
-  const c = JSON.parse(await fs.readFile(cAbs, 'utf8')) as Record<string, unknown>;
 
-  await fs.writeFile(cAbs, JSON.stringify({ ...c, formatVersion: 999 }, null, 2), 'utf8');
-};
+async function newer({ cAbs }: Parameters<NonNullable<WorldOptions['before']>>[0]) {
+  const contract = JSON.parse(await fs.readFile(cAbs, 'utf8')) as Record<string, unknown>;
 
-const st = (w: Awaited<ReturnType<typeof setup>>['w']) => w.open().store.getState();
+  await fs.writeFile(cAbs, JSON.stringify({ ...contract, formatVersion: 999 }, null, 2), 'utf8');
+}
+
+function st(world: Awaited<ReturnType<typeof setup>>['w']) {
+  return world.open().store.getState();
+}
 
 describe('witness', () => {
   it('M7 blocked newer_version: the second click is refused without a second read', async () => {

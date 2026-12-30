@@ -90,13 +90,15 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const NOW = () => new Date(2020, 0, 2, 12);
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
 
 async function open() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }));
+  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
   const first = unwrap(
-    await createSchema({ adapter: storage, project: created }, 'Alpha', { now: NOW }),
+    await createSchema({ adapter: storage, project: created }, 'Alpha', { now }),
   );
   const schema = blankSchema({
     id: first.schema.id,
@@ -116,7 +118,7 @@ async function open() {
     },
   });
   const project = unwrap(
-    await saveSchema({ adapter: storage, project: first.project }, schema, { now: NOW }),
+    await saveSchema({ adapter: storage, project: first.project }, schema, { now }),
   );
   const file: ContractsFile = {
     formatVersion: 1,
@@ -140,20 +142,40 @@ async function open() {
   await screen.findByTestId('title-block');
 }
 
-const reverseButton = () => screen.getByTestId('inspector-reverse');
-const sheetUp = () => document.querySelector('.react-flow') !== null;
-const nameOfA = () => probe.store!.getState().schema.nodes.find((n) => n.id === 'a')!.name;
-const fromOfE1 = () => probe.store!.getState().schema.edges.find((e) => e.id === 'e1')!.from.node;
-const pressUndo = () => fireEvent.keyDown(document, { key: 'z', code: 'KeyZ', ctrlKey: true });
-const pressRedo = () =>
-  fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
+function reverseButton() {
+  return screen.getByTestId('inspector-reverse');
+}
 
-const text = () => document.body.textContent ?? '';
+function sheetUp() {
+  return document.querySelector('.react-flow') !== null;
+}
+
+function nameOfA() {
+  return probe.store!.getState().schema.nodes.find((node) => node.id === 'a')!.name;
+}
+
+function fromOfE1() {
+  return probe.store!.getState().schema.edges.find((edge) => edge.id === 'e1')!.from.node;
+}
+
+function pressUndo() {
+  return fireEvent.keyDown(document, { key: 'z', code: 'KeyZ', ctrlKey: true });
+}
+
+function pressRedo() {
+  return fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
+}
+
+function text() {
+  return document.body.textContent ?? '';
+}
 
 it('SessionView: the chunk of the contracts fails while the user enters the view during a reversal', async () => {
   let go!: () => void;
 
-  chunk.gate = new Promise<void>((r) => (go = r));
+  chunk.gate = new Promise<void>((resolve) => {
+    go = resolve;
+  });
   chunk.fail = true;
   // the rest of the code of the view is here already: only the chunk that waits can keep the sheet up
   await Promise.all([
@@ -168,7 +190,9 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
   fireEvent.click(reverseButton());
   expect(reverseButton().getAttribute('aria-busy')).toBe('true');
   fireEvent.click(screen.getByTestId('contracts-entry'));
-  await act(async () => void (await new Promise((r) => setTimeout(r, 100))));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  });
   // the view cannot open before the chunk: the sheet that waits is never taken down
   expect(sheetUp()).toBe(true);
   expect(screen.queryByTestId('contracts-pending')).toBeNull();
@@ -182,7 +206,9 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
     expect(reverseButton().getAttribute('aria-busy')).toBeNull();
   });
   // nothing was applied: a late application still has the pause to show itself
-  await act(async () => void (await new Promise((r) => setTimeout(r, 100))));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  });
   expect(fromOfE1()).toBe('a');
   chunk.fail = false;
   fireEvent.click(reverseButton());

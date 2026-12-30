@@ -21,22 +21,39 @@ import {
 test.use({ locale: 'en-US' });
 
 const ALPHA = 'Diagram 1';
-const reverse = (page: Page) => tid(page, 'inspector-reverse');
-const inspector = (page: Page) => tid(page, 'inspector');
-const field = (page: Page) => page.getByRole('textbox', { name: 'Diagram name' });
-const edge = (page: Page) => page.locator('[data-testid=canvas-edge][data-edge-id="e_web_auth"]');
+
+function reverse(page: Page) {
+  return tid(page, 'inspector-reverse');
+}
+
+function inspector(page: Page) {
+  return tid(page, 'inspector');
+}
+
+function field(page: Page) {
+  return page.getByRole('textbox', { name: 'Diagram name' });
+}
+
+function getEdge(page: Page) {
+  return page.locator('[data-testid=canvas-edge][data-edge-id="e_web_auth"]');
+}
+
 const FORWARD = 'Edge from Web App to Auth Service';
 
 interface Doc {
   updatedAt?: string;
   edges: { id: string; from: { node: string }; to: { node: string } }[];
 }
-const docOf = async (page: Page, path: string) => JSON.parse((await fileText(page, path))!) as Doc;
-const middle = async (page: Page, testId: string) => {
+
+async function docOf(page: Page, path: string) {
+  return JSON.parse((await fileText(page, path))!) as Doc;
+}
+
+async function middle(page: Page, testId: string) {
   const box = (await tid(page, testId).first().boundingBox())!;
 
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-};
+}
 
 /** Alpha с правкой узла (шаг для отмены) записана, Beta и Gamma есть, на листе Alpha выделена связь с контрактами. */
 async function start(page: Page): Promise<string> {
@@ -51,7 +68,7 @@ async function start(page: Page): Promise<string> {
   await setName(page, 'Pay');
   await expectState(page, 'saved');
   await selectEdge(page, 'Web App', 'Auth Service');
-  await expect(edge(page)).toHaveAttribute('aria-label', FORWARD);
+  await expect(getEdge(page)).toHaveAttribute('aria-label', FORWARD);
 
   return cPath.replace(/\.contracts\.json$/, '.json');
 }
@@ -61,7 +78,7 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
 }) => {
   const errors: string[] = [];
 
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (error) => errors.push(error.message));
   const sPath = await start(page);
 
   await expect.poll(async () => JSON.stringify(await docOf(page, sPath))).toContain('"Pay"');
@@ -69,7 +86,9 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
   const before = await docOf(page, sPath);
   const places = () =>
     tid(page, 'canvas-node').evaluateAll((all) =>
-      all.map((n) => `${n.textContent} ${JSON.stringify(n.getBoundingClientRect())}`),
+      all.map(
+        (element) => `${element.textContent} ${JSON.stringify(element.getBoundingClientRect())}`,
+      ),
     );
   const sheet = await places();
   const at = {
@@ -81,9 +100,9 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
     .locator('button, input, textarea, [role=combobox]')
     .evaluateAll((all) =>
       all.map((el) => {
-        const r = el.getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
 
-        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
       }),
     );
 
@@ -105,15 +124,15 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
   await page.mouse.move(at.node.x + 140, at.node.y + 120, { steps: 5 });
   await page.mouse.up();
 
-  for (const p of [at.from, at.reverse, ...buttons]) {
-    await page.mouse.click(p.x, p.y);
+  for (const spot of [at.from, at.reverse, ...buttons]) {
+    await page.mouse.click(spot.x, spot.y);
   }
 
   await page.keyboard.type('xyz');
   await schemaItem(page, 'Gamma').click();
 
   expect(await places()).toEqual(sheet);
-  await expect(edge(page)).toHaveAttribute('aria-label', FORWARD);
+  await expect(getEdge(page)).toHaveAttribute('aria-label', FORWARD);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(alerts(page)).toHaveCount(0);
   expect(await docOf(page, sPath)).toEqual(before);
@@ -127,8 +146,8 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
   });
   await expect(alerts(page)).toHaveCount(0);
   const after = await docOf(page, sPath);
-  const turned = before.edges.map((e) =>
-    e.id === 'e_web_auth' ? { ...e, from: e.to, to: e.from } : e,
+  const turned = before.edges.map((edge) =>
+    edge.id === 'e_web_auth' ? { ...edge, from: edge.to, to: edge.from } : edge,
   );
 
   expect({ ...after, updatedAt: null }).toEqual({ ...before, updatedAt: null, edges: turned });
@@ -140,7 +159,7 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
 test('R1к: контроль, те же щелчки по доступной правой панели действуют', async ({ page }) => {
   await start(page);
   await reverse(page).click();
-  await expect(edge(page)).not.toHaveAttribute('aria-label', FORWARD);
+  await expect(getEdge(page)).not.toHaveAttribute('aria-label', FORWARD);
 });
 
 for (const { id, how, delay } of [
@@ -161,15 +180,15 @@ for (const { id, how, delay } of [
     await tid(page, 'create-schema').click();
     await expect(field(page)).toBeFocused();
     await field(page).fill('Delta');
-    const p = await middle(page, 'inspector-reverse');
+    const spot = await middle(page, 'inspector-reverse');
 
     // R2: запись держится, пока идут проверки после отпускания, потом задержка снимается
     await setDelay(page, delay);
-    await page.mouse.move(p.x, p.y);
+    await page.mouse.move(spot.x, spot.y);
     await page.mouse.down();
     // нажатие без движения дольше 1 с само открывает новую схему (SSD-876): рука дрогнула, и лист ждёт отпускания,
     // сколько бы ни шли проверки на медленной машине (SSD-889)
-    await page.mouse.move(p.x + 1, p.y);
+    await page.mouse.move(spot.x + 1, spot.y);
     // то же нажатие увело фокус из поля и начало создание, но панель открыта: начатое действует в прежней схеме
     // (SSD-878, FR-6; раньше щелчок пропадал, и открывалась новая)
     expect(await reverse(page).evaluate((el) => el.closest('[inert]') !== null)).toBe(false);
@@ -185,11 +204,11 @@ for (const { id, how, delay } of [
       await setDelay(page, 0);
     }
 
-    await expect(edge(page)).not.toHaveAttribute('aria-label', FORWARD, { timeout: 20_000 });
+    await expect(getEdge(page)).not.toHaveAttribute('aria-label', FORWARD, { timeout: 20_000 });
     await expect(schemaItem(page, 'Delta')).toHaveCount(1, { timeout: 20_000 });
     await expect(field(page)).toHaveCount(0);
-    const turned = before.edges.map((e) =>
-      e.id === 'e_web_auth' ? { ...e, from: e.to, to: e.from } : e,
+    const turned = before.edges.map((edge) =>
+      edge.id === 'e_web_auth' ? { ...edge, from: edge.to, to: edge.from } : edge,
     );
 
     await expect

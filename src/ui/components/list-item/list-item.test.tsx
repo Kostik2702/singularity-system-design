@@ -117,7 +117,8 @@ describe('ListItem', () => {
 });
 
 describe('ListItem: высокая контрастность', () => {
-  const forced = (el: Element) => [...el.classList].filter((c) => c.startsWith('forced-colors:'));
+  const forced = (el: Element) =>
+    [...el.classList].filter((className) => className.startsWith('forced-colors:'));
 
   it('выбранный залит Highlight, обычный без правил режима', () => {
     render(

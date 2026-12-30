@@ -26,161 +26,204 @@ test.use({ locale: 'en-US' });
 type Pt = { x: number; y: number };
 type Box = { x: number; y: number; width: number; height: number };
 
-const handles = (page: Page): Locator => tid(page, 'canvas-waypoint');
-const pathEl = (page: Page, id?: string): Locator =>
-  (id ? edges(page).and(page.locator(`[data-edge-id="${id}"]`)) : edges(page).first())
+function handles(page: Page): Locator {
+  return tid(page, 'canvas-waypoint');
+}
+
+function pathEl(page: Page, id?: string): Locator {
+  return (id ? edges(page).and(page.locator(`[data-edge-id="${id}"]`)) : edges(page).first())
     .locator('.react-flow__edge-path')
     .first();
+}
+
 /**
  * `d` as painted once the editor is idle: a bent line is looked for in a render that follows the
  * one that moved its handle or node (SSD-342), so it is read after two frames, never mid-way.
  */
-const dOf = async (page: Page, id?: string) => {
+async function dOf(page: Page, id?: string) {
   await page.evaluate(
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   );
 
   return (await pathEl(page, id).getAttribute('d')) ?? '';
-};
+}
 
 /** Handles that are on screen: an element in the DOM that the user cannot see is not a handle. */
-const shownHandles = (page: Page): Locator => handles(page).filter({ visible: true });
+function shownHandles(page: Page): Locator {
+  return handles(page).filter({ visible: true });
+}
 
 /** Углы ломаной из d (M/L/Q, абсолютные): точки M и L и вершины Q; точки посреди прямой убраны. */
-function corners(d: string): Pt[] {
-  const t = d.match(/[MLQ]|-?\d+(?:\.\d+)?(?:e-?\d+)?/gi) ?? [];
+function parseCorners(pathData: string): Pt[] {
+  const tokens = pathData.match(/[MLQ]|-?\d+(?:\.\d+)?(?:e-?\d+)?/gi) ?? [];
   const raw: Pt[] = [];
   let i = 0;
 
-  while (i < t.length) {
-    const c = t[i++]!;
+  while (i < tokens.length) {
+    const command = tokens[i++]!;
 
-    if (c !== 'M' && c !== 'L' && c !== 'Q') {
-      throw new Error(`d: ${d}`);
+    if (command !== 'M' && command !== 'L' && command !== 'Q') {
+      throw new Error(`d: ${pathData}`);
     }
 
-    raw.push({ x: +t[i]!, y: +t[i + 1]! });
-    i += c === 'Q' ? 4 : 2;
+    raw.push({ x: +tokens[i]!, y: +tokens[i + 1]! });
+    i += command === 'Q' ? 4 : 2;
   }
 
   const out: Pt[] = [];
 
-  for (const p of raw) {
+  for (const point of raw) {
     const prev = out[out.length - 1];
 
-    if (prev && prev.x === p.x && prev.y === p.y) {
+    if (prev && prev.x === point.x && prev.y === point.y) {
       continue;
     }
 
-    out.push(p);
+    out.push(point);
   }
 
   const res: Pt[] = [];
 
-  for (let k = 0; k < out.length; k++) {
-    const a = res[res.length - 1],
-      p = out[k]!,
-      b = out[k + 1];
+  for (let index = 0; index < out.length; index++) {
+    const previousPoint = res[res.length - 1],
+      point = out[index]!,
+      nextPoint = out[index + 1];
     const straight =
-      a &&
-      b &&
-      ((a.x === p.x && p.x === b.x && (p.y - a.y) * (b.y - p.y) > 0) ||
-        (a.y === p.y && p.y === b.y && (p.x - a.x) * (b.x - p.x) > 0));
+      previousPoint &&
+      nextPoint &&
+      ((previousPoint.x === point.x &&
+        point.x === nextPoint.x &&
+        (point.y - previousPoint.y) * (nextPoint.y - point.y) > 0) ||
+        (previousPoint.y === point.y &&
+          point.y === nextPoint.y &&
+          (point.x - previousPoint.x) * (nextPoint.x - point.x) > 0));
 
     if (!straight) {
-      res.push(p);
+      res.push(point);
     }
   }
 
   return res;
 }
 
-const sgn = (a: Pt, b: Pt): [number, number] => [Math.sign(b.x - a.x), Math.sign(b.y - a.y)];
+function sgn(left: Pt, right: Pt): [number, number] {
+  return [Math.sign(right.x - left.x), Math.sign(right.y - left.y)];
+}
 
 /** P3: ни разворота на 180°, ни двух отрезков на одной прямой с общим участком. Возвращает нарушения. */
-function p3(p: Pt[]): string[] {
-  const v: string[] = [];
+function p3(points: Pt[]): string[] {
+  const diagonals: string[] = [];
 
-  for (let i = 1; i < p.length; i++) {
-    if (p[i]!.x !== p[i - 1]!.x && p[i]!.y !== p[i - 1]!.y) {
-      v.push(`diag ${i}`);
+  for (let i = 1; i < points.length; i++) {
+    if (points[i]!.x !== points[i - 1]!.x && points[i]!.y !== points[i - 1]!.y) {
+      diagonals.push(`diag ${i}`);
     }
   }
 
-  for (let i = 2; i < p.length; i++) {
-    const a = sgn(p[i - 2]!, p[i - 1]!),
-      b = sgn(p[i - 1]!, p[i]!);
+  for (let i = 2; i < points.length; i++) {
+    const first = sgn(points[i - 2]!, points[i - 1]!),
+      second = sgn(points[i - 1]!, points[i]!);
 
-    if (a[0] === -b[0] && a[1] === -b[1]) {
-      v.push(`u-turn at ${JSON.stringify(p[i - 1])}`);
+    if (first[0] === -second[0] && first[1] === -second[1]) {
+      diagonals.push(`u-turn at ${JSON.stringify(points[i - 1])}`);
     }
   }
 
-  for (let i = 1; i < p.length; i++) {
-    for (let j = i + 1; j < p.length; j++) {
-      const [a, b, c, d] = [p[i - 1]!, p[i]!, p[j - 1]!, p[j]!];
+  for (let i = 1; i < points.length; i++) {
+    for (let index = i + 1; index < points.length; index++) {
+      const [firstPoint, secondPoint, thirdPoint, fourthPoint] = [
+        points[i - 1]!,
+        points[i]!,
+        points[index - 1]!,
+        points[index]!,
+      ];
       const ov = (a1: number, a2: number, b1: number, b2: number) =>
         Math.min(Math.max(a1, a2), Math.max(b1, b2)) > Math.max(Math.min(a1, a2), Math.min(b1, b2));
 
-      if (a.y === b.y && c.y === d.y && a.y === c.y && ov(a.x, b.x, c.x, d.x)) {
-        v.push(`overlap row ${a.y}`);
+      if (
+        firstPoint.y === secondPoint.y &&
+        thirdPoint.y === fourthPoint.y &&
+        firstPoint.y === thirdPoint.y &&
+        ov(firstPoint.x, secondPoint.x, thirdPoint.x, fourthPoint.x)
+      ) {
+        diagonals.push(`overlap row ${firstPoint.y}`);
       }
 
-      if (a.x === b.x && c.x === d.x && a.x === c.x && ov(a.y, b.y, c.y, d.y)) {
-        v.push(`overlap col ${a.x}`);
+      if (
+        firstPoint.x === secondPoint.x &&
+        thirdPoint.x === fourthPoint.x &&
+        firstPoint.x === thirdPoint.x &&
+        ov(firstPoint.y, secondPoint.y, thirdPoint.y, fourthPoint.y)
+      ) {
+        diagonals.push(`overlap col ${firstPoint.x}`);
       }
     }
   }
 
-  return v;
+  return diagonals;
 }
 
 /** Точки линии на экране через каждые 2 px длины и её экранная матрица. */
-async function samples(page: Page, id?: string): Promise<Pt[]> {
+async function readSamples(page: Page, id?: string): Promise<Pt[]> {
   return pathEl(page, id).evaluate((el) => {
-    const p = el as unknown as SVGPathElement;
-    const m = p.getScreenCTM()!;
-    const L = p.getTotalLength();
+    const path = el as unknown as SVGPathElement;
+    const matrix = path.getScreenCTM()!;
+    const length = path.getTotalLength();
     const out: { x: number; y: number }[] = [];
 
-    for (let s = 0; s <= L; s += 2) {
-      const q = p.getPointAtLength(s);
+    for (let offset = 0; offset <= length; offset += 2) {
+      const spot = path.getPointAtLength(offset);
 
-      out.push({ x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f });
+      out.push({
+        x: spot.x * matrix.a + spot.y * matrix.c + matrix.e,
+        y: spot.x * matrix.b + spot.y * matrix.d + matrix.f,
+      });
     }
 
-    const q = p.getPointAtLength(L);
+    const point = path.getPointAtLength(length);
 
-    out.push({ x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f });
+    out.push({
+      x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+      y: point.x * matrix.b + point.y * matrix.d + matrix.f,
+    });
 
     return out;
   });
 }
 
-async function toScreen(page: Page, f: Pt): Promise<Pt> {
-  return pathEl(page).evaluate((el, q) => {
-    const m = (el as unknown as SVGPathElement).getScreenCTM()!;
+async function toScreen(page: Page, point: Pt): Promise<Pt> {
+  return pathEl(page).evaluate((el, spot) => {
+    const matrix = (el as unknown as SVGPathElement).getScreenCTM()!;
 
-    return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
-  }, f);
+    return {
+      x: spot.x * matrix.a + spot.y * matrix.c + matrix.e,
+      y: spot.x * matrix.b + spot.y * matrix.d + matrix.f,
+    };
+  }, point);
 }
 
-const strictlyIn = (p: Pt, b: Box, m = 2) =>
-  p.x > b.x + m && p.x < b.x + b.width - m && p.y > b.y + m && p.y < b.y + b.height - m;
+function strictlyIn(point: Pt, box: Box, margin = 2) {
+  return (
+    point.x > box.x + margin &&
+    point.x < box.x + box.width - margin &&
+    point.y > box.y + margin &&
+    point.y < box.y + box.height - margin
+  );
+}
 
 /** P2 по экрану: ни одна точка линии не лежит внутри прямоугольника узла. */
 async function p2(page: Page, boxes: Box[], id?: string): Promise<number> {
-  const s = await samples(page, id);
+  const samples = await readSamples(page, id);
 
-  return s.filter((q) => boxes.some((b) => strictlyIn(q, b))).length;
+  return samples.filter((point) => boxes.some((box) => strictlyIn(point, box))).length;
 }
 
 /** P1 на входе: последние 10 px линии лежат вне узла и идут к его стороне снаружи. */
 async function entersFromOutside(page: Page, box: Box, id?: string): Promise<string> {
-  const s = await samples(page, id);
-  const end = s[s.length - 1]!;
-  const before = s[s.length - 6]!; // ~10 px до конца
+  const samples = await readSamples(page, id);
+  const end = samples[samples.length - 1]!;
+  const before = samples[samples.length - 6]!; // ~10 px до конца
   const inside = strictlyIn(before, box, 0);
   const dx = end.x - before.x,
     dy = end.y - before.y;
@@ -201,21 +244,24 @@ async function entersFromOutside(page: Page, box: Box, id?: string): Promise<str
 }
 
 async function dragHandle(page: Page, to: Pt): Promise<void> {
-  const b = (await handles(page).first().boundingBox())!;
+  const box = (await handles(page).first().boundingBox())!;
 
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 12 });
   await page.mouse.up();
 }
 
 async function lineAt(page: Page, frac: number): Promise<Pt> {
-  return pathEl(page).evaluate((el, f) => {
-    const p = el as unknown as SVGPathElement;
-    const m = p.getScreenCTM()!;
-    const q = p.getPointAtLength(p.getTotalLength() * f);
+  return pathEl(page).evaluate((el, fraction) => {
+    const path = el as unknown as SVGPathElement;
+    const matrix = path.getScreenCTM()!;
+    const point = path.getPointAtLength(path.getTotalLength() * fraction);
 
-    return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
+    return {
+      x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+      y: point.x * matrix.b + point.y * matrix.d + matrix.f,
+    };
   }, frac);
 }
 
@@ -234,15 +280,15 @@ async function openWith(
       { id: 'n_a', type: 'service', name: 'Alpha' },
       { id: 'n_b', type: 'database', name: 'Beta' },
     ],
-    edges: list.map((e) => ({
-      id: e.id,
+    edges: list.map((entry) => ({
+      id: entry.id,
       type: 'http',
-      from: { node: e.from },
-      to: { node: e.to },
+      from: { node: entry.from },
+      to: { node: entry.to },
     })),
     layout: {
       nodes: { n_a: layout.a, n_b: layout.b },
-      edges: Object.fromEntries(list.map((e) => [e.id, { waypoints: e.wps }])),
+      edges: Object.fromEntries(list.map((entry) => [entry.id, { waypoints: entry.wps }])),
     },
   };
 
@@ -252,18 +298,19 @@ async function openWith(
   await expect(edges(page)).toHaveCount(list.length);
 }
 
-const nodeBox = async (page: Page, name: string): Promise<Box> =>
-  (await nodeByName(page, name).boundingBox())!;
+async function nodeBox(page: Page, name: string): Promise<Box> {
+  return (await nodeByName(page, name).boundingBox())!;
+}
 
 test.describe('UX-02: маршрут связи после изломов', () => {
   test('R1 B-02 (+): излом над целью справа — линия входит в левую сторону снаружи, не сквозь узлы', async ({
     page,
   }) => {
     await openEmptySheet(page);
-    const a = await place(page, 'service', 260, 200, 'Src');
-    const b = await place(page, 'database', 700, 520, 'Tgt');
+    const first = await place(page, 'service', 260, 200, 'Src');
+    const second = await place(page, 'database', 700, 520, 'Tgt');
 
-    await connect(page, a, 'right', b, 'left');
+    await connect(page, first, 'right', second, 'left');
     await blank(page);
     const at = await lineAt(page, 0.35);
 
@@ -273,12 +320,12 @@ test.describe('UX-02: маршрут связи после изломов', () =
 
     await dragHandle(page, { x: sb.x + sb.width + 60, y: sb.y - 80 });
     await blank(page);
-    const d = await dOf(page);
+    const pathData = await dOf(page);
     const ca = await nodeBox(page, 'Src');
 
-    expect(await entersFromOutside(page, sb), `вход в Service, d=${d}`).toBe('ok');
-    expect(await p2(page, [ca, sb]), `точек линии внутри узлов, d=${d}`).toBe(0);
-    expect(p3(corners(d)), `P3, d=${d}`).toEqual([]);
+    expect(await entersFromOutside(page, sb), `вход в Service, d=${pathData}`).toBe('ok');
+    expect(await p2(page, [ca, sb]), `точек линии внутри узлов, d=${pathData}`).toBe(0);
+    expect(p3(parseCorners(pathData)), `P3, d=${pathData}`).toEqual([]);
     await expect(edges(page).first().locator('.react-flow__edge-path').first()).toHaveAttribute(
       'marker-end',
       /url/,
@@ -289,10 +336,10 @@ test.describe('UX-02: маршрут связи после изломов', () =
     page,
   }) => {
     await openEmptySheet(page);
-    const a = await place(page, 'service', 400, 150, 'Tgt');
-    const b = await place(page, 'database', 400, 480, 'Database');
+    const first = await place(page, 'service', 400, 150, 'Tgt');
+    const second = await place(page, 'database', 400, 480, 'Database');
 
-    await connect(page, a, 'bottom', b, 'top');
+    await connect(page, first, 'bottom', second, 'top');
     await blank(page);
     const at = await lineAt(page, 0.3);
 
@@ -302,18 +349,18 @@ test.describe('UX-02: маршрут связи после изломов', () =
 
     await dragHandle(page, { x: hb.x + hb.width / 2 + 200, y: hb.y + hb.height / 2 });
     await blank(page);
-    const d = await dOf(page);
-    const c = corners(d);
+    const pathData = await dOf(page);
+    const corners = parseCorners(pathData);
 
-    expect(p3(c), `P3, d=${d}`).toEqual([]);
+    expect(p3(corners), `P3, d=${pathData}`).toEqual([]);
     const db = await nodeBox(page, 'Database');
 
-    expect(await entersFromOutside(page, db), `d=${d}`).toBe('ok');
-    expect(await p2(page, [await nodeBox(page, 'Tgt'), db]), `d=${d}`).toBe(0);
+    expect(await entersFromOutside(page, db), `d=${pathData}`).toBe('ok');
+    expect(await p2(page, [await nodeBox(page, 'Tgt'), db]), `d=${pathData}`).toBe(0);
     // линия ушла вбок (обход), а не осталась прямой: есть точка правее обоих узлов
-    const s = await samples(page);
+    const samples = await readSamples(page);
 
-    expect(Math.max(...s.map((q) => q.x))).toBeGreaterThan(db.x + db.width);
+    expect(Math.max(...samples.map((point) => point.x))).toBeGreaterThan(db.x + db.width);
   });
 
   test('R3 (−) двойной щелчок по каждому отрезку обхода, включая короткие у узла, форму не меняет', async ({
@@ -323,24 +370,27 @@ test.describe('UX-02: маршрут связи после изломов', () =
       { id: 'e_1', from: 'n_a', to: 'n_b', wps: [{ x: 492, y: 400 }] },
     ]);
     const first = await dOf(page);
-    const legs = corners(first);
+    const legs = parseCorners(first);
     const log: string[] = [];
     let added = 1; // the edge has one bend already; its handle shows once the edge is selected
 
     for (let i = 1; i < legs.length; i++) {
-      const [a, b] = [legs[i - 1]!, legs[i]!];
+      const [start, end] = [legs[i - 1]!, legs[i]!];
       let done = false;
 
-      for (const f of [0.5, 0.35, 0.65, 0.2, 0.8]) {
-        const p = await toScreen(page, { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
+      for (const fraction of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+        const point = await toScreen(page, {
+          x: start.x + (end.x - start.x) * fraction,
+          y: start.y + (end.y - start.y) * fraction,
+        });
         const onEdge = await page.evaluate(({ x, y }) => {
-          const e = document.elementFromPoint(x, y);
+          const element = document.elementFromPoint(x, y);
 
           return (
-            !!e?.closest('[data-testid=canvas-edge]') &&
-            !e?.closest('[data-testid=canvas-waypoint]')
+            !!element?.closest('[data-testid=canvas-edge]') &&
+            !element?.closest('[data-testid=canvas-waypoint]')
           );
-        }, p);
+        }, point);
 
         if (!onEdge) {
           continue;
@@ -349,7 +399,7 @@ test.describe('UX-02: маршрут связи после изломов', () =
         const n0 = await shownHandles(page).count();
 
         expect(n0, 'every handle in the DOM is on screen').toBe(await handles(page).count());
-        await page.mouse.dblclick(p.x, p.y);
+        await page.mouse.dblclick(point.x, point.y);
         added++;
         // SSD-342 lead decision on F3: extra bends at corners are allowed, the shape must stay
         await expect
@@ -357,14 +407,16 @@ test.describe('UX-02: маршрут связи после изломов', () =
           .toBeGreaterThan(n0);
         const now = await dOf(page);
 
-        log.push(`leg ${i} ${JSON.stringify(a)}→${JSON.stringify(b)} f=${f} same=${now === first}`);
-        expect(now, `отрезок ${i} (${JSON.stringify(a)}→${JSON.stringify(b)})`).toBe(first);
+        log.push(
+          `leg ${i} ${JSON.stringify(start)}→${JSON.stringify(end)} f=${fraction} same=${now === first}`,
+        );
+        expect(now, `отрезок ${i} (${JSON.stringify(start)}→${JSON.stringify(end)})`).toBe(first);
         done = true;
         break;
       }
 
       if (!done) {
-        log.push(`leg ${i} ${JSON.stringify(a)}→${JSON.stringify(b)}: NOT CLICKABLE`);
+        log.push(`leg ${i} ${JSON.stringify(start)}→${JSON.stringify(end)}: NOT CLICKABLE`);
       }
     }
 
@@ -387,21 +439,21 @@ test.describe('UX-02: маршрут связи после изломов', () =
     await expect(handles(page)).toHaveCount(1);
     await dragHandle(page, { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 });
     await blank(page);
-    const d = await dOf(page);
+    const pathData = await dOf(page);
 
-    expect(d).not.toContain('NaN');
-    expect(corners(d).length).toBeGreaterThan(1);
-    const v = p3(corners(d)).filter((x) => x.startsWith('diag'));
+    expect(pathData).not.toContain('NaN');
+    expect(parseCorners(pathData).length).toBeGreaterThan(1);
+    const diagonals = p3(parseCorners(pathData)).filter((x) => x.startsWith('diag'));
 
-    expect(v, d).toEqual([]);
+    expect(diagonals, pathData).toEqual([]);
     const inside = await p2(page, [await nodeBox(page, 'Alpha'), bb]);
 
     console.log(
       'ANN',
       'bend-in-node',
-      `entry=${await entersFromOutside(page, bb)} insidePts=${inside} d=${d}`,
+      `entry=${await entersFromOutside(page, bb)} insidePts=${inside} d=${pathData}`,
     );
-    expect(await entersFromOutside(page, bb), d).toBe('ok');
+    expect(await entersFromOutside(page, bb), pathData).toBe('ok');
   });
 
   test('R5 (+) два излома в 12 px от цели: P1–P3 держатся', async ({ page }) => {
@@ -416,22 +468,26 @@ test.describe('UX-02: маршрут связи после изломов', () =
         ],
       },
     ]);
-    const d = await dOf(page);
+    const pathData = await dOf(page);
     const bb = await nodeBox(page, 'Beta');
 
-    expect(p3(corners(d)), d).toEqual([]);
-    expect(await p2(page, [await nodeBox(page, 'Alpha'), bb]), d).toBe(0);
-    expect(await entersFromOutside(page, bb), d).toBe('ok');
-    const c = corners(d);
-    const onLine = (p: Pt) =>
-      c.some(
-        (q, i) =>
+    expect(p3(parseCorners(pathData)), pathData).toEqual([]);
+    expect(await p2(page, [await nodeBox(page, 'Alpha'), bb]), pathData).toBe(0);
+    expect(await entersFromOutside(page, bb), pathData).toBe('ok');
+    const corners = parseCorners(pathData);
+    const onLine = (point: Pt) =>
+      corners.some(
+        (spot, i) =>
           i > 0 &&
-          ((q.x === p.x && c[i - 1]!.x === p.x && (p.y - q.y) * (p.y - c[i - 1]!.y) <= 0) ||
-            (q.y === p.y && c[i - 1]!.y === p.y && (p.x - q.x) * (p.x - c[i - 1]!.x) <= 0)),
+          ((spot.x === point.x &&
+            corners[i - 1]!.x === point.x &&
+            (point.y - spot.y) * (point.y - corners[i - 1]!.y) <= 0) ||
+            (spot.y === point.y &&
+              corners[i - 1]!.y === point.y &&
+              (point.x - spot.x) * (point.x - corners[i - 1]!.x) <= 0)),
       );
 
-    expect(onLine({ x: 588, y: 144 }) && onLine({ x: 588, y: 300 }), `P4 d=${d}`).toBe(true);
+    expect(onLine({ x: 588, y: 144 }) && onLine({ x: 588, y: 300 }), `P4 d=${pathData}`).toBe(true);
   });
 
   test('R6 (+) встречные связи с изломами: обе входят снаружи, не сквозь узлы', async ({
@@ -448,11 +504,11 @@ test.describe('UX-02: маршрут связи после изломов', () =
       ['e_1', bb],
       ['e_2', ab],
     ] as const) {
-      const d = await dOf(page, id);
+      const pathData = await dOf(page, id);
 
-      expect(p3(corners(d)), `${id} d=${d}`).toEqual([]);
-      expect(await p2(page, [ab, bb], id), `${id} d=${d}`).toBe(0);
-      expect(await entersFromOutside(page, tgt, id), `${id} d=${d}`).toBe('ok');
+      expect(p3(parseCorners(pathData)), `${id} d=${pathData}`).toEqual([]);
+      expect(await p2(page, [ab, bb], id), `${id} d=${pathData}`).toBe(0);
+      expect(await entersFromOutside(page, tgt, id), `${id} d=${pathData}`).toBe('ok');
     }
   });
 });
@@ -496,7 +552,7 @@ test.describe('UX-02: экспорт', () => {
     await openSeeded(page, 'RouteP', 'Route');
     await expect(edges(page)).toHaveCount(1);
     const editorD = await dOf(page);
-    const ys = corners(editorD).map((p) => p.y);
+    const ys = parseCorners(editorD).map((point) => point.y);
 
     // обход уходит за пределы изломов и узлов (иначе случай не проверяет рамку)
     expect(Math.min(...ys) < 0 || Math.max(...ys) > 64, editorD).toBe(true);
@@ -540,17 +596,17 @@ test.describe('UX-02: линия при перетаскивании', () => {
 
     await page.mouse.click(near.x, near.y);
     await expect(handles(page)).toHaveCount(1);
-    const h = (await handles(page).first().boundingBox())!;
-    const c = { x: h.x + h.width / 2, y: h.y + h.height / 2 };
+    const box = (await handles(page).first().boundingBox())!;
+    const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 
-    await page.mouse.move(c.x, c.y);
+    await page.mouse.move(centre.x, centre.y);
     await page.mouse.down();
     expect(await dOf(page), 'нажатие без хода линию не меняет').toBe(d0);
 
-    for (let k = 1; k <= 3; k++) {
-      await page.mouse.move(c.x + 3 * k, c.y + 4 * k);
+    for (let step = 1; step <= 3; step++) {
+      await page.mouse.move(centre.x + 3 * step, centre.y + 4 * step);
       await dOf(page);
-      expect(await p2(page, [bb]), `ход ${k}: старым способом, сквозь цель`).toBeGreaterThan(0);
+      expect(await p2(page, [bb]), `ход ${step}: старым способом, сквозь цель`).toBeGreaterThan(0);
     }
 
     await page.mouse.up();
@@ -569,19 +625,19 @@ test.describe('UX-02: линия при перетаскивании', () => {
   }) => {
     await openWith(page, AB, OVER_TARGET);
     const bb = await nodeBox(page, 'Beta');
-    const a = await nodeBox(page, 'Alpha');
-    const c = { x: a.x + a.width / 2, y: a.y + a.height / 2 };
+    const first = await nodeBox(page, 'Alpha');
+    const centre = { x: first.x + first.width / 2, y: first.y + first.height / 2 };
 
-    await page.mouse.move(c.x, c.y);
+    await page.mouse.move(centre.x, centre.y);
     await page.mouse.down();
 
-    for (let k = 1; k <= 4; k++) {
-      await page.mouse.move(c.x - 4 * k, c.y + 3 * k);
+    for (let step = 1; step <= 4; step++) {
+      await page.mouse.move(centre.x - 4 * step, centre.y + 3 * step);
       await dOf(page);
 
       // первый ход только начинает перетаскивание в React Flow
-      if (k > 1) {
-        expect(await p2(page, [bb]), `ход ${k}: старым способом`).toBeGreaterThan(0);
+      if (step > 1) {
+        expect(await p2(page, [bb]), `ход ${step}: старым способом`).toBeGreaterThan(0);
       }
     }
 
@@ -593,11 +649,11 @@ test.describe('UX-02: линия при перетаскивании', () => {
 
     await page.mouse.click(near.x, near.y);
     await expect(handles(page)).toHaveCount(1);
-    const h = (await handles(page).first().boundingBox())!;
+    const box = (await handles(page).first().boundingBox())!;
 
-    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
-    await page.mouse.move(h.x + h.width / 2 + 6, h.y + h.height / 2 + 8, { steps: 2 });
+    await page.mouse.move(box.x + box.width / 2 + 6, box.y + box.height / 2 + 8, { steps: 2 });
     await dOf(page);
     expect(await p2(page, [bb]), 'ход ручки: старым способом').toBeGreaterThan(0);
     await page.keyboard.press('Escape');

@@ -53,41 +53,41 @@ export async function lookOf(target: Locator): Promise<Look> {
       ctx.clearRect(0, 0, 1, 1);
       ctx.fillStyle = css;
       ctx.fillRect(0, 0, 1, 1);
-      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      const [red, green, blue, alpha] = ctx.getImageData(0, 0, 1, 1).data;
 
-      return [r!, g!, b!, a! / 255];
+      return [red!, green!, blue!, alpha! / 255];
     };
 
     const over = (top: Rgba, below: Rgba): Rgba => {
-      const a = top[3];
-      const mix = (i: 0 | 1 | 2) => Math.round(top[i] * a + below[i] * (1 - a));
+      const alpha = top[3];
+      const mix = (i: 0 | 1 | 2) => Math.round(top[i] * alpha + below[i] * (1 - alpha));
 
       return [mix(0), mix(1), mix(2), 1];
     };
 
-    const rgb = (c: Rgba): [number, number, number] => [c[0], c[1], c[2]];
+    const rgb = (color: Rgba): [number, number, number] => [color[0], color[1], color[2]];
 
     const layers: Rgba[] = [];
     let opacity = Number(getComputedStyle(node).opacity);
     let solid = false;
 
     for (let el = node.parentElement; el; el = el.parentElement) {
-      const s = getComputedStyle(el);
+      const parentStyle = getComputedStyle(el);
 
-      opacity *= Number(s.opacity);
+      opacity *= Number(parentStyle.opacity);
 
       if (solid) {
         continue;
       }
 
-      if (s.backgroundImage !== 'none') {
+      if (parentStyle.backgroundImage !== 'none') {
         throw new Error('под элементом картинка, фон не посчитать');
       }
 
-      const c = parse(s.backgroundColor);
+      const color = parse(parentStyle.backgroundColor);
 
-      layers.push(c);
-      solid = c[3] === 1;
+      layers.push(color);
+      solid = color[3] === 1;
     }
 
     if (!solid) {
@@ -96,16 +96,16 @@ export async function lookOf(target: Locator): Promise<Look> {
 
     const under = layers.reduceRight<Rgba>((below, top) => over(top, below), [0, 0, 0, 1]);
 
-    const s = getComputedStyle(node);
-    const own = over(parse(s.backgroundColor), under);
+    const nodeStyle = getComputedStyle(node);
+    const own = over(parse(nodeStyle.backgroundColor), under);
     // «rgb(…) 0px 0px 0px 1px inset»: слои тени делятся запятыми вне скобок
-    const ring = s.boxShadow
+    const ring = nodeStyle.boxShadow
       .split(/,(?![^(]*\))/)
-      .map((l) => /^\s*(.+?) 0px 0px 0px 1px inset\s*$/.exec(l)?.[1])
-      .find((c) => c !== undefined && parse(c)[3] > 0);
+      .map((layer) => /^\s*(.+?) 0px 0px 0px 1px inset\s*$/.exec(layer)?.[1])
+      .find((color) => color !== undefined && parse(color)[3] > 0);
     const sides = (['Top', 'Right', 'Bottom', 'Left'] as const).map((side) => ({
-      width: s[`border${side}Width`],
-      css: s[`border${side}Color`],
+      width: nodeStyle[`border${side}Width`],
+      css: nodeStyle[`border${side}Color`],
     }));
     let frame: Rgba | null = null;
     let kind: 'border' | 'inset' | 'none' = 'none';
@@ -130,24 +130,24 @@ export async function lookOf(target: Locator): Promise<Look> {
       own: rgb(own),
       under: rgb(under),
       opacity,
-      color: rgb(parse(s.color)),
+      color: rgb(parse(nodeStyle.color)),
     };
   });
 }
 
 /** Контраст WCAG 2.x двух непрозрачных цветов. */
-export function contrast(a: Rgb, b: Rgb): number {
-  const lum = (c: Rgb) => {
-    const [r, g, bl] = c.map((v) => {
-      const x = v / 255;
+export function contrast(left: Rgb, right: Rgb): number {
+  const lum = (rgb: Rgb) => {
+    const [red, green, bl] = rgb.map((channel) => {
+      const x = channel / 255;
 
       return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
     }) as Rgb;
 
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+    return 0.2126 * red + 0.7152 * green + 0.0722 * bl;
   };
 
-  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+  const [hi, lo] = [lum(left), lum(right)].sort((x, y) => y - x) as [number, number];
 
   return (hi + 0.05) / (lo + 0.05);
 }
@@ -221,31 +221,32 @@ export async function openGalleryAt(page: Page, theme: Theme): Promise<void> {
   await openGallery(page, theme);
 }
 
-const textbox = (page: Page, name: string) =>
-  tid(page, 'contract-editor').getByRole('textbox', { name, exact: true });
+function textbox(page: Page, name: string) {
+  return tid(page, 'contract-editor').getByRole('textbox', { name, exact: true });
+}
 
 /** Элементы ввода на своих экранах; каждый локатор обязан находить ровно один элемент. */
 export const CONTROLS = {
-  input: { place: 'edit', at: (p: Page) => textbox(p, 'Title') },
-  textarea: { place: 'edit', at: (p: Page) => textbox(p, 'Behavior') },
+  input: { place: 'edit', at: (page: Page) => textbox(page, 'Title') },
+  textarea: { place: 'edit', at: (page: Page) => textbox(page, 'Behavior') },
   select: {
     place: 'edit',
-    at: (p: Page) =>
-      tid(p, 'contract-editor').getByRole('combobox', { name: 'Method', exact: true }),
+    at: (page: Page) =>
+      tid(page, 'contract-editor').getByRole('combobox', { name: 'Method', exact: true }),
   },
   required: {
     place: 'edit',
-    at: (p: Page) =>
-      tid(p, 'contract-editor').getByRole('switch', { name: 'Req.', exact: true }).first(),
+    at: (page: Page) =>
+      tid(page, 'contract-editor').getByRole('switch', { name: 'Req.', exact: true }).first(),
   },
-  autosave: { place: 'sheet', at: (p: Page) => tid(p, 'autosave-switch') },
-  segmented: { place: 'settings', at: (p: Page) => tid(p, 'settings-theme') },
-  card: { place: 'export', at: (p: Page) => tid(p, 'export-format-svg') },
+  autosave: { place: 'sheet', at: (page: Page) => tid(page, 'autosave-switch') },
+  segmented: { place: 'settings', at: (page: Page) => tid(page, 'settings-theme') },
+  card: { place: 'export', at: (page: Page) => tid(page, 'export-format-svg') },
   rename: {
     place: 'rename',
-    at: (p: Page) => tid(p, 'schema-name-editor').getByRole('textbox'),
+    at: (page: Page) => tid(page, 'schema-name-editor').getByRole('textbox'),
   },
-} as const satisfies Record<string, { place: Place; at: (p: Page) => Locator }>;
+} as const satisfies Record<string, { place: Place; at: (page: Page) => Locator }>;
 
 export async function turnOff(page: Page, sw: Locator): Promise<void> {
   await expect(sw).toBeVisible();
@@ -272,15 +273,23 @@ export async function inputBoxes(page: Page): Promise<Box[]> {
     const all = document.querySelectorAll<HTMLElement>(
       'input, textarea, [role=combobox], [role=switch], [role=radiogroup], [role=radio], [role=switch] > span',
     );
-    const round = (v: number) => Math.round(v * 100) / 100;
+    const round = (value: number) => Math.round(value * 100) / 100;
 
     return [...all]
-      .filter((e) => e.getClientRects().length > 0 && !e.closest('[aria-hidden=true]'))
-      .map((e) => {
-        const r = e.getBoundingClientRect();
-        const what = e.getAttribute('role') ?? e.tagName.toLowerCase();
+      .filter(
+        (element) => element.getClientRects().length > 0 && !element.closest('[aria-hidden=true]'),
+      )
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        const what = element.getAttribute('role') ?? element.tagName.toLowerCase();
 
-        return { what, x: round(r.x), y: round(r.y), w: round(r.width), h: round(r.height) };
+        return {
+          what,
+          x: round(rect.x),
+          y: round(rect.y),
+          w: round(rect.width),
+          h: round(rect.height),
+        };
       });
   });
 }

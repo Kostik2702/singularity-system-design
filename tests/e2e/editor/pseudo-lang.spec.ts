@@ -6,17 +6,19 @@ async function foreignStrings(page: Page, allowed: string[]): Promise<string[]> 
   const found = await page.evaluate(() => {
     const out: string[] = [];
     const visible = (el: Element) => {
-      const r = el.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
       const st = getComputedStyle(el);
 
-      return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none';
+      return (
+        rect.width > 0 && rect.height > 0 && st.visibility !== 'hidden' && st.display !== 'none'
+      );
     };
 
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const text = (n.textContent ?? '').trim();
-      const parent = n.parentElement;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = (node.textContent ?? '').trim();
+      const parent = node.parentElement;
 
       if (
         text &&
@@ -34,11 +36,11 @@ async function foreignStrings(page: Page, allowed: string[]): Promise<string[]> 
         continue;
       }
 
-      for (const a of ['aria-label', 'title', 'placeholder']) {
-        const v = el.getAttribute(a)?.trim();
+      for (const attribute of ['aria-label', 'title', 'placeholder']) {
+        const value = el.getAttribute(attribute)?.trim();
 
-        if (v) {
-          out.push(`@${a}: ${v}`);
+        if (value) {
+          out.push(`@${attribute}: ${value}`);
         }
       }
     }
@@ -46,8 +48,8 @@ async function foreignStrings(page: Page, allowed: string[]): Promise<string[]> 
     return out;
   });
 
-  return found.filter((s) => {
-    const text = s.replace(/^@[a-z-]+: /, '');
+  return found.filter((entry) => {
+    const text = entry.replace(/^@[a-z-]+: /, '');
 
     if (/⟦.*⟧/s.test(text)) {
       // строка из переводов
@@ -87,7 +89,7 @@ test.describe('Строки не из переводов в псевдоязык
       'Generic',
     ];
     const user = ['PseudoProject', 'Alpha', 'Beta', 'Note text'];
-    const allowed = [...types, ...types.map((t) => t.toLowerCase()), ...user];
+    const allowed = [...types, ...types.map((typeName) => typeName.toLowerCase()), ...user];
     const report: Record<string, string[]> = {};
     const screen = async (name: string) => {
       report[name] = await foreignStrings(page, allowed);
@@ -116,19 +118,19 @@ test.describe('Строки не из переводов в псевдоязык
     await expect(tid(page, 'title-block')).toBeVisible();
     await screen('редактор, пустой лист');
 
-    const a = await place(page, 'client', 100, 200, 'Alpha');
-    const b = await place(page, 'service', 500, 200, 'Beta');
+    const first = await place(page, 'client', 100, 200, 'Alpha');
+    const second = await place(page, 'service', 500, 200, 'Beta');
 
     await place(page, 'note', 300, 500, 'Note text');
     await screen('редактор, узлы, ничего не выделено');
-    await a.click();
+    await first.click();
     await screen('редактор, выделен узел');
-    await connect(page, a, 'right', b, 'left');
+    await connect(page, first, 'right', second, 'left');
     await expect(tid(page, 'edge-count')).toBeVisible();
-    await selectEdgeVia(page, a, 'Beta');
+    await selectEdgeVia(page, first, 'Beta');
     await screen('редактор, выделена связь');
     await blank(page);
-    await a.click();
+    await first.click();
     await tid(page, 'inspector-delete').click();
     await expect(nodes(page)).toHaveCount(2);
     await tid(page, 'create-schema').click();
@@ -144,7 +146,9 @@ test.describe('Строки не из переводов в псевдоязык
     });
     expect(await foreignStrings(page, allowed)).toContain('Stray english label');
 
-    const dirty = Object.fromEntries(Object.entries(report).filter(([, v]) => v.length > 0));
+    const dirty = Object.fromEntries(
+      Object.entries(report).filter(([, value]) => value.length > 0),
+    );
 
     expect(dirty, 'строки не из переводов').toEqual({});
   });

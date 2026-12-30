@@ -6,16 +6,22 @@ import { AUTH_WORLD, enterContracts, fileText, http, openWorld, selectEdge } fro
 
 test.use({ locale: 'en-US' });
 
-const rows = (page: Page) => tid(page, 'contract-row');
-const rowTarget = (page: Page, i: number) => rows(page).nth(i).locator('[data-row-key]');
+function rows(page: Page) {
+  return tid(page, 'contract-row');
+}
+
+function rowTarget(page: Page, i: number) {
+  return rows(page).nth(i).locator('[data-row-key]');
+}
+
 const UP = { name: 'Move up', exact: true } as const;
 const DOWN = { name: 'Move down', exact: true } as const;
 
-const names = async (page: Page) => {
+async function names(page: Page) {
   const out: string[] = [];
-  const n = await rows(page).count();
+  const count = await rows(page).count();
 
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < count; i++) {
     out.push(
       (await rowTarget(page, i).getAttribute('aria-label')) ??
         (await rowTarget(page, i).innerText()),
@@ -23,19 +29,21 @@ const names = async (page: Page) => {
   }
 
   return out;
-};
+}
 
-const shapeOf = (text: string | null) => {
+function shapeOf(text: string | null) {
   if (text === null) {
     return null;
   }
 
   const doc = JSON.parse(text) as { edges: Record<string, unknown[]> };
 
-  return (doc.edges['e_web_auth'] ?? []).map((c) =>
-    c === null || typeof c !== 'object' ? c : ((c as { id?: unknown }).id ?? 'obj-no-id'),
+  return (doc.edges['e_web_auth'] ?? []).map((contract) =>
+    contract === null || typeof contract !== 'object'
+      ? contract
+      : ((contract as { id?: unknown }).id ?? 'obj-no-id'),
   );
-};
+}
 
 async function open(page: Page, records: unknown[]): Promise<string> {
   const { cPath } = await openWorld(page, {
@@ -50,7 +58,9 @@ async function open(page: Page, records: unknown[]): Promise<string> {
   return cPath;
 }
 
-const save = (page: Page) => page.keyboard.press('ControlOrMeta+s');
+function save(page: Page) {
+  return page.keyboard.press('ControlOrMeta+s');
+}
 
 const CASES: {
   name: string;
@@ -86,16 +96,16 @@ const CASES: {
   },
 ];
 
-for (const c of CASES) {
-  test(`${c.name}: экран, файл после сохранения, Undo`, async ({ page }) => {
-    const cPath = await open(page, c.records);
+for (const testCase of CASES) {
+  test(`${testCase.name}: экран, файл после сохранения, Undo`, async ({ page }) => {
+    const cPath = await open(page, testCase.records);
     const before = await names(page);
-    const fileBefore = shapeOf(JSON.stringify({ edges: { e_web_auth: c.records } }));
+    const fileBefore = shapeOf(JSON.stringify({ edges: { e_web_auth: testCase.records } }));
 
-    await rows(page).nth(c.at).getByRole('button', c.btn).click();
-    await expect.poll(() => names(page)).toEqual(c.perm.map((i) => before[i]));
+    await rows(page).nth(testCase.at).getByRole('button', testCase.btn).click();
+    await expect.poll(() => names(page)).toEqual(testCase.perm.map((i) => before[i]));
     await save(page);
-    await expect.poll(async () => shapeOf(await fileText(page, cPath))).toEqual(c.file);
+    await expect.poll(async () => shapeOf(await fileText(page, cPath))).toEqual(testCase.file);
     await tid(page, 'btn-undo').click();
     await expect.poll(() => names(page)).toEqual(before);
     await save(page);

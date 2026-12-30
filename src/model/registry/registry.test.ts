@@ -112,13 +112,17 @@ const UNKNOWN = [
 
 describe('registry lists', () => {
   it('node keys are in palette order', () => {
-    expect([...NODE_TYPE_KEYS]).toEqual(EXPECTED_NODES.map((n) => n.key));
-    expect(NODE_TYPES.map((n) => n.key)).toEqual(EXPECTED_NODES.map((n) => n.key));
+    expect([...NODE_TYPE_KEYS]).toEqual(EXPECTED_NODES.map((expectedNode) => expectedNode.key));
+    expect(NODE_TYPES.map((nodeType) => nodeType.key)).toEqual(
+      EXPECTED_NODES.map((expectedNode) => expectedNode.key),
+    );
   });
 
   it('edge keys are in list order', () => {
-    expect([...EDGE_TYPE_KEYS]).toEqual(EXPECTED_EDGES.map((e) => e.key));
-    expect(EDGE_TYPES.map((e) => e.key)).toEqual(EXPECTED_EDGES.map((e) => e.key));
+    expect([...EDGE_TYPE_KEYS]).toEqual(EXPECTED_EDGES.map((expectedEdge) => expectedEdge.key));
+    expect(EDGE_TYPES.map((edgeType) => edgeType.key)).toEqual(
+      EXPECTED_EDGES.map((expectedEdge) => expectedEdge.key),
+    );
   });
 
   it('every node type matches the contract', () => {
@@ -138,11 +142,15 @@ describe('registry lists', () => {
   });
 
   it('only note is non-semantic', () => {
-    expect(NODE_TYPES.filter((n) => !n.isSemantic).map((n) => n.key)).toEqual(['note']);
+    expect(
+      NODE_TYPES.filter((nodeType) => !nodeType.isSemantic).map((nodeType) => nodeType.key),
+    ).toEqual(['note']);
   });
 
   it('only note takes no edges, each type says so', () => {
-    expect(NODE_TYPES.filter((n) => !n.canTakeEdges).map((n) => n.key)).toEqual(['note']);
+    expect(
+      NODE_TYPES.filter((nodeType) => !nodeType.canTakeEdges).map((nodeType) => nodeType.key),
+    ).toEqual(['note']);
 
     for (const key of NODE_TYPE_KEYS) {
       expect(getNodeType(key).canTakeEdges).toBe(key !== 'note');
@@ -217,13 +225,13 @@ describe('immutability', () => {
     expect(Object.isFrozen(NODE_TYPES)).toBe(true);
     expect(Object.isFrozen(EDGE_TYPES)).toBe(true);
 
-    for (const d of NODE_TYPES) {
-      expect(Object.isFrozen(d)).toBe(true);
-      expect(Object.isFrozen(d.fields)).toBe(true);
+    for (const nodeType of NODE_TYPES) {
+      expect(Object.isFrozen(nodeType)).toBe(true);
+      expect(Object.isFrozen(nodeType.fields)).toBe(true);
     }
 
-    for (const d of EDGE_TYPES) {
-      expect(Object.isFrozen(d)).toBe(true);
+    for (const edgeType of EDGE_TYPES) {
+      expect(Object.isFrozen(edgeType)).toBe(true);
     }
 
     expect(Object.isFrozen(getNodeType('mystery'))).toBe(true);
@@ -231,12 +239,14 @@ describe('immutability', () => {
   });
 
   it('a mutation does not compile', () => {
-    const n = getNodeType('client');
+    const nodeType = getNodeType('client');
 
-    // @ts-expect-error readonly property
-    expect(() => (n.label = 'x')).toThrow();
+    expect(() => {
+      // @ts-expect-error readonly property
+      nodeType.label = 'x';
+    }).toThrow();
     // @ts-expect-error readonly array has no push
-    expect(() => n.fields.push(n.fields[0])).toThrow();
+    expect(() => nodeType.fields.push(nodeType.fields[0])).toThrow();
   });
 });
 

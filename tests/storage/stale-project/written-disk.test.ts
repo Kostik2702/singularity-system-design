@@ -7,7 +7,7 @@ import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { contractsFileOf } from '@/storage/projects';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
-import { X, Z, contractsOf, makeWorld, text } from './support';
+import { SCHEMA_X, SCHEMA_Z, contractsOf, makeWorld, toJsonText } from './support';
 
 const roots: string[] = [];
 
@@ -25,16 +25,18 @@ it.each([
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-864-')));
 
   roots.push(root);
-  const w = await makeWorld(new NodeFsAdapter(), root, [{ ...X, file }, Z]);
-  const one = await w.open();
+  const world = await makeWorld(new NodeFsAdapter(), root, [{ ...SCHEMA_X, file }, SCHEMA_Z]);
+  const one = await world.open();
 
   one.st.break('writeText', contractsFileOf(named));
   one.st.before('readText', 'project.json', 2, () =>
-    w.edit((all) => all.map((e) => (e.id === X.id ? { ...e, file: named } : e))),
+    world.edit((all) =>
+      all.map((entry) => (entry.id === SCHEMA_X.id ? { ...entry, file: named } : entry)),
+    ),
   );
-  const r = await one.contracts(X.id, '/edit');
-  const opens = await fs.readFile(path.join(w.dir, contractsFileOf(named)), 'utf8').then(
-    (there) => there === text(contractsOf(X.id, '/edit')),
+  const result = await one.contracts(SCHEMA_X.id, '/edit');
+  const opens = await fs.readFile(path.join(world.dir, contractsFileOf(named)), 'utf8').then(
+    (there) => there === toJsonText(contractsOf(SCHEMA_X.id, '/edit')),
     () => false,
   );
 
@@ -43,8 +45,8 @@ it.each([
     expect(opens).toBe(true);
   }
 
-  expect(await fs.readFile(path.join(w.dir, contractsFileOf(file)), 'utf8')).toBe(
-    text(contractsOf(X.id, '/edit')),
+  expect(await fs.readFile(path.join(world.dir, contractsFileOf(file)), 'utf8')).toBe(
+    toJsonText(contractsOf(SCHEMA_X.id, '/edit')),
   );
-  expect(r).toMatchObject({ ok: false, isWritten: opens, isRepeated: true });
+  expect(result).toMatchObject({ ok: false, isWritten: opens, isRepeated: true });
 });

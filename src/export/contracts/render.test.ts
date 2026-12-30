@@ -7,51 +7,61 @@ import { RU_LABELS } from './labels.fixture';
 import { createContractsMarkdown } from './render';
 
 const renderer = createContractsMarkdown(RU_LABELS);
-const node = (id: string, type: string, name: string): SchemaNode => ({ id, type, name });
-const edge = (id: string, type: string, from: string, to: string, name?: string): SchemaEdge => ({
-  id,
-  type,
-  from: { node: from },
-  to: { node: to },
-  ...(name === undefined ? {} : { name }),
-});
+
+function createNode(id: string, type: string, name: string): SchemaNode {
+  return { id, type, name };
+}
+
+function createEdge(id: string, type: string, from: string, to: string, name?: string): SchemaEdge {
+  return {
+    id,
+    type,
+    from: { node: from },
+    to: { node: to },
+    ...(name === undefined ? {} : { name }),
+  };
+}
 
 const NODES = [
-  node('n_web', 'client', 'Web App'),
-  node('n_auth', 'service', 'Auth Service'),
-  node('n_q', 'queue', 'Orders Queue'),
-  node('n_order', 'service', 'Order Service'),
-  node('n_inv', 'service', 'Inventory'),
-  node('n_bill', 'service', 'Billing'),
-  node('n_ana', 'service', 'Analytics'),
-  node('n_aud', 'service', 'Audit'),
+  createNode('n_web', 'client', 'Web App'),
+  createNode('n_auth', 'service', 'Auth Service'),
+  createNode('n_q', 'queue', 'Orders Queue'),
+  createNode('n_order', 'service', 'Order Service'),
+  createNode('n_inv', 'service', 'Inventory'),
+  createNode('n_bill', 'service', 'Billing'),
+  createNode('n_ana', 'service', 'Analytics'),
+  createNode('n_aud', 'service', 'Audit'),
 ];
 
-const NAMES = new Map(NODES.map((n) => [n.id, n.name] as const));
+const NAMES = new Map(NODES.map((node) => [node.id, node.name] as const));
 
-const doc = (edges: Record<string, unknown[]>): ContractsFile => ({
-  ...emptyContractsFile('s'),
-  edges,
-});
+function doc(edges: Record<string, unknown[]>): ContractsFile {
+  return {
+    ...emptyContractsFile('s'),
+    edges,
+  };
+}
 
 /** Blocks as the exporter joins them. */
-const text = (blocks: readonly (readonly string[])[]): string =>
-  blocks.map((b) => b.join('\n')).join('\n\n');
+function text(blocks: readonly (readonly string[])[]): string {
+  return blocks.map((lines) => lines.join('\n')).join('\n\n');
+}
 
-const run = (
+function run(
   schemaEdges: SchemaEdge[],
   edges: Record<string, unknown[]>,
   extra: SchemaNode[] = [],
-) =>
-  text(
+) {
+  return text(
     renderer.render(
       blankSchema({ nodes: [...NODES, ...extra], edges: schemaEdges }),
       doc(edges),
-      new Map([...NODES, ...extra].map((n) => [n.id, n.name] as const)),
+      new Map([...NODES, ...extra].map((node) => [node.id, node.name] as const)),
     ),
   );
+}
 
-const LOGIN = edge('e_login', 'http', 'n_web', 'n_auth', 'Вход');
+const LOGIN = createEdge('e_login', 'http', 'n_web', 'n_auth', 'Вход');
 const TOKEN = {
   id: 'c1',
   form: 'http',
@@ -99,7 +109,7 @@ describe('createContractsMarkdown', () => {
   });
 
   it('FR-52: the side that sends a gRPC stream is named with its role', () => {
-    const grpc = edge('e_g', 'grpc', 'n_web', 'n_auth');
+    const grpc = createEdge('e_g', 'grpc', 'n_web', 'n_auth');
     const sides = (call: string) =>
       run([grpc], { e_g: [{ id: 'g', form: 'grpc', service: 'S', method: 'M', call }] })
         .split('\n')
@@ -120,7 +130,7 @@ describe('createContractsMarkdown', () => {
     });
 
     expect(http.split('конец')).toHaveLength(3);
-    const queued = run([edge('e_pub', 'async', 'n_order', 'n_q')], {
+    const queued = run([createEdge('e_pub', 'async', 'n_order', 'n_q')], {
       e_pub: [
         { id: 'm', form: 'async', name: 'OrderPaid', direction: 'forward', description: long },
       ],
@@ -173,14 +183,14 @@ describe('createContractsMarkdown', () => {
         },
       ],
     });
-    const row = out.split('\n').find((l) => l.startsWith('| a'))!;
+    const row = out.split('\n').find((line) => line.startsWith('| a'))!;
 
     expect(row.replace(/\\\|/g, '').split('|').length).toBe(6);
     expect(row).toContain('p \\| q<br>r');
   });
 
   it('S-17.8: marks for another form and for an empty required part', () => {
-    const grpcEdge = edge('e_g', 'grpc', 'n_web', 'n_auth');
+    const grpcEdge = createEdge('e_g', 'grpc', 'n_web', 'n_auth');
     const out = run([grpcEdge], {
       e_g: [
         { id: 'c1', form: 'http', method: 'GET', path: '/a' },
@@ -214,7 +224,7 @@ describe('createContractsMarkdown', () => {
   });
 
   it('S-17.5: sub-sections follow the order of the edges of the schema, not of the records', () => {
-    const second = edge('e_2', 'http', 'n_auth', 'n_web');
+    const second = createEdge('e_2', 'http', 'n_auth', 'n_web');
     const body = (id: string) => [{ id, form: 'http', method: 'GET', path: `/${id}` }];
     const out = run([LOGIN, second], { e_2: body('b'), e_login: body('a') });
 
@@ -226,10 +236,10 @@ describe('createContractsMarkdown', () => {
   it('the six forms render every filled part and no empty heading', () => {
     const out = run(
       [
-        edge('e_ws', 'websocket', 'n_web', 'n_auth'),
-        edge('e_db', 'database', 'n_web', 'n_auth'),
-        edge('e_gen', 'custom', 'n_web', 'n_auth'),
-        edge('e_rpc', 'grpc', 'n_web', 'n_auth'),
+        createEdge('e_ws', 'websocket', 'n_web', 'n_auth'),
+        createEdge('e_db', 'database', 'n_web', 'n_auth'),
+        createEdge('e_gen', 'custom', 'n_web', 'n_auth'),
+        createEdge('e_rpc', 'grpc', 'n_web', 'n_auth'),
       ],
       {
         e_ws: [
@@ -302,11 +312,11 @@ describe('queues (FR-106)', () => {
   const rd = (id: string, extra: Record<string, unknown> = {}) =>
     pub(id, { direction: 'forward', ...extra });
   const EDGES = [
-    edge('e_o', 'async', 'n_order', 'n_q'),
-    edge('e_i', 'async', 'n_inv', 'n_q'),
-    edge('e_b', 'async', 'n_q', 'n_bill'),
-    edge('e_a', 'async', 'n_q', 'n_ana'),
-    edge('e_u', 'async', 'n_q', 'n_aud'),
+    createEdge('e_o', 'async', 'n_order', 'n_q'),
+    createEdge('e_i', 'async', 'n_inv', 'n_q'),
+    createEdge('e_b', 'async', 'n_q', 'n_bill'),
+    createEdge('e_a', 'async', 'n_q', 'n_ana'),
+    createEdge('e_u', 'async', 'n_q', 'n_aud'),
   ];
   const DOC = {
     e_o: [pub('a')],
@@ -362,8 +372,8 @@ describe('queues (FR-106)', () => {
   });
 
   it('queue sub-sections follow the order of the nodes of the schema', () => {
-    const q2 = node('n_q2', 'queue', 'Alpha Queue');
-    const e2 = edge('e_q2', 'async', 'n_order', 'n_q2');
+    const q2 = createNode('n_q2', 'queue', 'Alpha Queue');
+    const e2 = createEdge('e_q2', 'async', 'n_order', 'n_q2');
     const out = run([...EDGES, e2], { ...DOC, e_q2: [pub('z', { name: 'Other' })] }, [q2]);
 
     expect(out.indexOf('### Очередь Orders Queue')).toBeLessThan(
@@ -372,26 +382,26 @@ describe('queues (FR-106)', () => {
   });
 
   it('a hostile node id stays inside the anchor attribute', () => {
-    const q = node('q"><x', 'queue', 'Weird');
-    const e = edge('e_w', 'async', 'n_order', 'q"><x');
-    const out = run([e], { e_w: [pub('a')] }, [q]);
+    const queue = createNode('q"><x', 'queue', 'Weird');
+    const edge = createEdge('e_w', 'async', 'n_order', 'q"><x');
+    const out = run([edge], { e_w: [pub('a')] }, [queue]);
 
     expect(out).not.toContain('"><x');
     expect(out).toMatch(/<a id="msg-q\.22\..*-a"><\/a>/);
   });
 
   const anchors = (out: string): string[] =>
-    [...out.matchAll(/<a id="(msg-[^"]*)"><\/a>/g)].map((m) => m[1]!);
+    [...out.matchAll(/<a id="(msg-[^"]*)"><\/a>/g)].map((match) => match[1]!);
 
   it('SSD-533: the anchor of a group does not move when other groups of the queue merge, split or appear', () => {
     const other = (id: string, name: string, extra: Record<string, unknown> = {}) =>
       pub(id, { name, ...extra });
-    const E = [...EDGES, edge('e_x', 'async', 'n_order', 'n_q')];
-    const before = run(E, { e_o: [pub('a')], e_x: [other('x1', 'Zzz')] });
+    const allEdges = [...EDGES, createEdge('e_x', 'async', 'n_order', 'n_q')];
+    const before = run(allEdges, { e_o: [pub('a')], e_x: [other('x1', 'Zzz')] });
 
     expect(anchors(before)).toEqual(['msg-n_q-a', 'msg-n_q-x1']);
     // 'OrderCreated' on e_i with other content: a new group of the same key; 'Aaa' appears before in the sort order
-    const split = run(E, {
+    const split = run(allEdges, {
       e_o: [pub('a')],
       e_i: [pub('b', { payload: [] })],
       e_x: [other('x1', 'Zzz'), other('y1', 'Aaa')],
@@ -401,15 +411,15 @@ describe('queues (FR-106)', () => {
       expect.arrayContaining(['msg-n_q-a', 'msg-n_q-x1', 'msg-n_q-b', 'msg-n_q-y1']),
     );
     // the split group merges back with the first one: the others stay
-    const merged = run(E, { e_o: [pub('a')], e_i: [pub('b')], e_x: [other('x1', 'Zzz')] });
+    const merged = run(allEdges, { e_o: [pub('a')], e_i: [pub('b')], e_x: [other('x1', 'Zzz')] });
 
     expect(anchors(merged)).toEqual(['msg-n_q-a', 'msg-n_q-x1']);
     expect(merged).toContain('Публикуют:** Order Service, Inventory');
   });
 
   it('SSD-533: anchors are unique in the document and every link leads to the anchor of its group', () => {
-    const q2 = node('n_q2', 'queue', 'Alpha Queue');
-    const e2 = edge('e_q2', 'async', 'n_order', 'n_q2');
+    const q2 = createNode('n_q2', 'queue', 'Alpha Queue');
+    const e2 = createEdge('e_q2', 'async', 'n_order', 'n_q2');
     const out = run(
       [...EDGES, e2],
       {
@@ -423,7 +433,7 @@ describe('queues (FR-106)', () => {
 
     expect(ids.length).toBeGreaterThanOrEqual(4);
     expect(new Set(ids).size).toBe(ids.length);
-    const links = [...out.matchAll(/\]\(#(msg-[^)]*)\)/g)].map((m) => m[1]!);
+    const links = [...out.matchAll(/\]\(#(msg-[^)]*)\)/g)].map((match) => match[1]!);
 
     expect(links.length).toBeGreaterThan(0);
 
@@ -447,10 +457,10 @@ describe('queues (FR-106)', () => {
   });
 
   it('SSD-533: an anchor that repeats (ids joined through a hyphen) gets -2; every link leads to its own heading', () => {
-    const qa = node('a-b', 'queue', 'QA');
-    const qb = node('a', 'queue', 'QB');
+    const qa = createNode('a-b', 'queue', 'QA');
+    const qb = createNode('a', 'queue', 'QB');
     const out = run(
-      [edge('e_1', 'async', 'n_order', 'a-b'), edge('e_2', 'async', 'n_order', 'a')],
+      [createEdge('e_1', 'async', 'n_order', 'a-b'), createEdge('e_2', 'async', 'n_order', 'a')],
       { e_1: [pub('c', { name: 'One' })], e_2: [pub('b-c', { name: 'Two' })] },
       [qa, qb],
     );
@@ -477,7 +487,7 @@ describe('queues (FR-106)', () => {
 });
 
 describe('SSD-718: a contract id that repeats on one edge', () => {
-  const OUT = edge('e_o', 'async', 'n_order', 'n_q');
+  const OUT = createEdge('e_o', 'async', 'n_order', 'n_q');
   const msg = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
     id,
     form: 'async',
@@ -493,12 +503,12 @@ describe('SSD-718: a contract id that repeats on one edge', () => {
     const sections = out.split('#### <a id="').slice(1);
 
     expect(sections).toHaveLength(3);
-    const ids = sections.map((s) => s.slice(0, s.indexOf('"')));
+    const ids = sections.map((section) => section.slice(0, section.indexOf('"')));
 
     expect(new Set(ids).size).toBe(3);
 
     for (const name of ['One', 'Two', 'Three']) {
-      const own = sections.filter((s) => s.includes(`</a>${name} @ orders`));
+      const own = sections.filter((section) => section.includes(`</a>${name} @ orders`));
 
       expect(own).toHaveLength(1);
       expect(own[0]).toContain(`field${name}`);
@@ -606,7 +616,7 @@ describe('error keys of the form (SSD-803)', () => {
 });
 
 describe('a contract the app cannot read (SSD-806)', () => {
-  const LINK = edge('e_login', 'http', 'n_web', 'n_auth');
+  const LINK = createEdge('e_login', 'http', 'n_web', 'n_auth');
   const RESP = { from: 'Не хранит пароль', to: 'Ограничивает попытки' };
   const contractsBlocks = (out: string) => out.slice(out.indexOf('####'));
   const one = (raw: unknown) => contractsBlocks(run([LINK], { e_login: [raw] }));
@@ -658,8 +668,8 @@ describe('a contract the app cannot read (SSD-806)', () => {
     }
   });
 
-  const PUB = edge('e_pub', 'async', 'n_order', 'n_q');
-  const SUB = edge('e_sub', 'async', 'n_q', 'n_bill');
+  const PUB = createEdge('e_pub', 'async', 'n_order', 'n_q');
+  const SUB = createEdge('e_sub', 'async', 'n_q', 'n_bill');
   const msg = (extra: Record<string, unknown>) => ({
     id: 'm1',
     form: 'async',
@@ -745,7 +755,7 @@ describe('SSD-815: the side «to» of a Data contract is a storage', () => {
   };
 
   it('in the list of the sides and in the responsibility', () => {
-    const out = run([edge('e', 'data', 'n_web', 'n_auth')], { e: [DATA] });
+    const out = run([createEdge('e', 'data', 'n_web', 'n_auth')], { e: [DATA] });
 
     expect(out).toContain('- Auth Service (хранилище)');
     expect(out).toContain('Auth Service (хранилище)**');
@@ -753,7 +763,7 @@ describe('SSD-815: the side «to» of a Data contract is a storage', () => {
   });
 
   it('the form decides, not the type of the edge', () => {
-    const out = run([edge('e', 'data', 'n_web', 'n_auth')], { e: [TOKEN] });
+    const out = run([createEdge('e', 'data', 'n_web', 'n_auth')], { e: [TOKEN] });
 
     expect(out).toContain('- Auth Service (поставщик)');
     expect(out).not.toContain('хранилище');

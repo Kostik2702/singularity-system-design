@@ -47,7 +47,9 @@ function setup(
   return { ...props, ...fns, ...view };
 }
 
-const text = (id: string) => screen.getByTestId(id).textContent;
+function readText(id: string) {
+  return screen.getByTestId(id).textContent;
+}
 
 describe('StatusBar: состояние сохранения', () => {
   it.each([
@@ -90,38 +92,38 @@ describe('StatusBar: состояние сохранения', () => {
   });
 
   it('значок и акцент есть только у «Не сохранено» при выключенном автосохранении', () => {
-    const { rerender, ...p } = setup({ saveState: 'dirty', isAutosaveOn: false });
+    const { rerender, ...view } = setup({ saveState: 'dirty', isAutosaveOn: false });
     const marked = () => screen.getByTestId('save-status').classList.contains('text-accent');
 
     expect(marked()).toBe(true);
-    rerender(<StatusBar {...p} saveState="dirty" isAutosaveOn />);
+    rerender(<StatusBar {...view} saveState="dirty" isAutosaveOn />);
     expect(marked()).toBe(false);
     expect(screen.getByTestId('save-status').querySelector('svg')).toBeNull();
 
-    for (const s of ['saved', 'saving', 'error'] as const) {
-      rerender(<StatusBar {...p} saveState={s} isAutosaveOn={false} />);
-      expect(marked(), s).toBe(false);
+    for (const state of ['saved', 'saving', 'error'] as const) {
+      rerender(<StatusBar {...view} saveState={state} isAutosaveOn={false} />);
+      expect(marked(), state).toBe(false);
     }
   });
 
   it('смена автосохранения при ожидающей правке меняет текст в той же области', () => {
-    const { rerender, ...p } = setup({ saveState: 'dirty', isAutosaveOn: true });
+    const { rerender, ...view } = setup({ saveState: 'dirty', isAutosaveOn: true });
     const el = screen.getByTestId('save-status');
 
-    rerender(<StatusBar {...p} saveState="dirty" isAutosaveOn={false} />);
+    rerender(<StatusBar {...view} saveState="dirty" isAutosaveOn={false} />);
     expect(screen.getByTestId('save-status')).toBe(el);
     expect(el.textContent).toBe('Не сохранено');
   });
 
   it('галочка только у saved', () => {
-    const { rerender, ...p } = setup({ saveState: 'saved' });
+    const { rerender, ...view } = setup({ saveState: 'saved' });
     const hasCheck = () => screen.getByTestId('save-status').querySelector('[data-icon="check"]');
 
     expect(hasCheck()).not.toBeNull();
 
-    for (const s of ['dirty', 'saving', 'error'] as const) {
-      rerender(<StatusBar {...p} saveState={s} />);
-      expect(hasCheck(), s).toBeNull();
+    for (const state of ['dirty', 'saving', 'error'] as const) {
+      rerender(<StatusBar {...view} saveState={state} />);
+      expect(hasCheck(), state).toBeNull();
     }
   });
 
@@ -134,18 +136,18 @@ describe('StatusBar: состояние сохранения', () => {
   });
 
   it('у error цвет ошибки, у остальных нет', () => {
-    const { rerender, ...p } = setup({ saveState: 'error' });
+    const { rerender, ...view } = setup({ saveState: 'error' });
 
     expect(screen.getByTestId('save-status').className).toContain('text-danger');
-    rerender(<StatusBar {...p} saveState="saved" />);
+    rerender(<StatusBar {...view} saveState="saved" />);
     expect(screen.getByTestId('save-status').className).not.toContain('text-danger');
   });
 
   it('смена состояния меняет текст в той же области role=status', () => {
-    const { rerender, ...p } = setup({ saveState: 'dirty' });
+    const { rerender, ...view } = setup({ saveState: 'dirty' });
     const el = screen.getByTestId('save-status');
 
-    rerender(<StatusBar {...p} saveState="saving" />);
+    rerender(<StatusBar {...view} saveState="saving" />);
     expect(screen.getByTestId('save-status')).toBe(el);
     expect(el.textContent).toBe('Сохраняется');
   });
@@ -159,8 +161,8 @@ describe('StatusBar: счётчики', () => {
     [21, 1, '21 узел', '1 связь'],
   ] as const)('русский: узлов %i, связей %i', (nodeCount, edgeCount, nodes, edges) => {
     setup({ nodeCount, edgeCount });
-    expect(text('node-count')).toBe(nodes);
-    expect(text('edge-count')).toBe(edges);
+    expect(readText('node-count')).toBe(nodes);
+    expect(readText('edge-count')).toBe(edges);
   });
 
   it.each([
@@ -169,47 +171,47 @@ describe('StatusBar: счётчики', () => {
   ] as const)('английский: узлов %i, связей %i', (nodeCount, edgeCount, nodes, edges) => {
     initI18n('en');
     setup({ nodeCount, edgeCount });
-    expect(text('node-count')).toBe(nodes);
-    expect(text('edge-count')).toBe(edges);
+    expect(readText('node-count')).toBe(nodes);
+    expect(readText('edge-count')).toBe(edges);
   });
 });
 
 describe('StatusBar: автосохранение и масштаб', () => {
   it('переключатель отражает autosave и вызывает onToggleAutosave', async () => {
-    const p = setup({ isAutosaveOn: true });
+    const view = setup({ isAutosaveOn: true });
     const sw = screen.getByTestId('autosave-switch');
 
     expect(sw.getAttribute('role')).toBe('switch');
     expect(sw.getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('switch', { name: 'Автосохранение' })).toBe(sw);
     await userEvent.click(sw);
-    expect(p.onToggleAutosave).toHaveBeenCalledTimes(1);
+    expect(view.onToggleAutosave).toHaveBeenCalledTimes(1);
   });
 
   it('переключатель автосохранения малый: дорожка h-4 w-7.5, не 36x20', () => {
     setup();
     const sw = screen.getByTestId('autosave-switch');
 
-    for (const c of ['h-4', 'w-7.5']) {
-      expect(sw.classList.contains(c), c).toBe(true);
+    for (const className of ['h-4', 'w-7.5']) {
+      expect(sw.classList.contains(className), className).toBe(true);
     }
 
-    for (const c of ['h-5', 'w-9']) {
-      expect(sw.classList.contains(c), c).toBe(false);
+    for (const className of ['h-5', 'w-9']) {
+      expect(sw.classList.contains(className), className).toBe(false);
     }
   });
 
   it('выключенное автосохранение: aria-checked=false, щелчок тоже вызывает обработчик', async () => {
-    const p = setup({ isAutosaveOn: false });
+    const view = setup({ isAutosaveOn: false });
     const sw = screen.getByTestId('autosave-switch');
 
     expect(sw.getAttribute('aria-checked')).toBe('false');
     await userEvent.click(sw);
-    expect(p.onToggleAutosave).toHaveBeenCalledTimes(1);
+    expect(view.onToggleAutosave).toHaveBeenCalledTimes(1);
   });
 
   it('каждая кнопка масштаба вызывает свой обработчик', async () => {
-    const p = setup();
+    const view = setup();
     const buttons = {
       onZoomOut: 'Уменьшить',
       onZoomIn: 'Увеличить',
@@ -220,25 +222,27 @@ describe('StatusBar: автосохранение и масштаб', () => {
       await userEvent.click(screen.getByRole('button', { name }));
 
       for (const other of Object.keys(buttons) as (keyof typeof buttons)[]) {
-        expect(p[other], `${handler} -> ${other}`).toHaveBeenCalledTimes(other === handler ? 1 : 0);
-        p[other].mockClear();
+        expect(view[other], `${handler} -> ${other}`).toHaveBeenCalledTimes(
+          other === handler ? 1 : 0,
+        );
+        view[other].mockClear();
       }
     }
   });
 
   it('масштаб показывается целым процентом', () => {
-    const { rerender, ...p } = setup({ zoomPercent: 100 });
+    const { rerender, ...view } = setup({ zoomPercent: 100 });
 
-    expect(text('zoom-level')).toBe('100%');
-    rerender(<StatusBar {...p} zoomPercent={133.4} />);
-    expect(text('zoom-level')).toBe('133%');
-    rerender(<StatusBar {...p} zoomPercent={49.5} />);
-    expect(text('zoom-level')).toBe('50%');
+    expect(readText('zoom-level')).toBe('100%');
+    rerender(<StatusBar {...view} zoomPercent={133.4} />);
+    expect(readText('zoom-level')).toBe('133%');
+    rerender(<StatusBar {...view} zoomPercent={49.5} />);
+    expect(readText('zoom-level')).toBe('50%');
   });
 
   it('подсказка про рамку с Shift всегда видна в строке состояния', () => {
     setup();
-    expect(text('box-select-hint')).toBe('Рамка выделения: Shift + перетаскивание.');
+    expect(readText('box-select-hint')).toBe('Рамка выделения: Shift + перетаскивание.');
   });
 
   it('кнопки масштаба включены внутри диапазона', () => {
@@ -248,15 +252,15 @@ describe('StatusBar: автосохранение и масштаб', () => {
   });
 
   it('«−» выключена на минимуме, «+» остаётся включённой, и нажатие на неё не вызывает обработчик', async () => {
-    const p = setup({ zoomPercent: 25, canZoomOut: false });
+    const view = setup({ zoomPercent: 25, canZoomOut: false });
     const out = screen.getByTestId('zoom-out') as HTMLButtonElement;
 
     expect(out.disabled).toBe(true);
     expect((screen.getByTestId('zoom-in') as HTMLButtonElement).disabled).toBe(false);
     await userEvent.click(out);
-    expect(p.onZoomOut).not.toHaveBeenCalled();
+    expect(view.onZoomOut).not.toHaveBeenCalled();
     await userEvent.click(screen.getByTestId('zoom-in'));
-    expect(p.onZoomIn).toHaveBeenCalledTimes(1);
+    expect(view.onZoomIn).toHaveBeenCalledTimes(1);
   });
 
   it('«+» выключена на максимуме, «−» остаётся включённой', () => {
@@ -273,22 +277,22 @@ describe('StatusBar: автосохранение и масштаб', () => {
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
     const raw: string[] = [];
 
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const s = (n.textContent ?? '').trim();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = (node.textContent ?? '').trim();
 
-      if (s && s !== '100' && s !== '%') {
-        raw.push(s);
+      if (text && text !== '100' && text !== '%') {
+        raw.push(text);
       }
     }
 
     expect(raw.length).toBe(6);
-    expect(raw.filter((s) => !/^⟦.*⟧$/.test(s))).toEqual([]);
-    const labels = [...container.querySelectorAll('[aria-label]')].map((e) =>
-      e.getAttribute('aria-label'),
+    expect(raw.filter((text) => !/^⟦.*⟧$/.test(text))).toEqual([]);
+    const labels = [...container.querySelectorAll('[aria-label]')].map((element) =>
+      element.getAttribute('aria-label'),
     );
 
     expect(labels.length).toBe(2);
-    expect(labels.filter((s) => !/^⟦.*⟧$/.test(s ?? ''))).toEqual([]);
+    expect(labels.filter((label) => !/^⟦.*⟧$/.test(label ?? ''))).toEqual([]);
   });
 });
 
@@ -307,8 +311,8 @@ describe('StatusBar: вид контрактов (ux.md 1.1)', () => {
 
   it('вместо счётчиков и масштаба — число контрактов и подсказка Esc', () => {
     contractsView('3 контракта');
-    expect(text('contracts-count')).toBe('3 контракта');
-    expect(text('esc-hint')).toBe('Esc — назад к схеме');
+    expect(readText('contracts-count')).toBe('3 контракта');
+    expect(readText('esc-hint')).toBe('Esc — назад к схеме');
 
     for (const id of [
       'node-count',
@@ -324,8 +328,8 @@ describe('StatusBar: вид контрактов (ux.md 1.1)', () => {
 
   it('пока считать нечего, число пусто, а подсказка на месте', () => {
     contractsView(null);
-    expect(text('contracts-count')).toBe('');
-    expect(text('esc-hint')).toBe('Esc — назад к схеме');
+    expect(readText('contracts-count')).toBe('');
+    expect(readText('esc-hint')).toBe('Esc — назад к схеме');
   });
 
   it('объявление — в своей области, отдельной от состояния сохранения', () => {

@@ -7,7 +7,7 @@ import { sampleSchema } from './fixtures';
 
 describe('handleDelete', () => {
   it('removes all selected nodes with one command', () => {
-    const dispatch = vi.fn<(c: EditorCommand) => { ok: true }>(() => ({ ok: true }));
+    const dispatch = vi.fn<(command: EditorCommand) => { ok: true }>(() => ({ ok: true }));
 
     handleDelete(
       { nodes: ['n_ui', 'n_note'], edges: [] },
@@ -20,7 +20,7 @@ describe('handleDelete', () => {
   });
 
   it('does nothing when no node is selected', () => {
-    const dispatch = vi.fn<(c: EditorCommand) => { ok: true }>(() => ({ ok: true }));
+    const dispatch = vi.fn<(command: EditorCommand) => { ok: true }>(() => ({ ok: true }));
 
     handleDelete(
       { nodes: [], edges: [] },
@@ -126,8 +126,8 @@ describe('handleDelete: edges', () => {
     );
     const after = store.getState().schema;
 
-    expect(after.nodes.some((n) => n.id === 'n_ext')).toBe(false);
-    expect(after.edges.some((e) => e.id === 'e_3')).toBe(false);
+    expect(after.nodes.some((node) => node.id === 'n_ext')).toBe(false);
+    expect(after.edges.some((edge) => edge.id === 'e_3')).toBe(false);
     store.getState().undo();
     expect(store.getState().schema).toEqual(before);
     expect(store.getState().canUndo).toBe(false);

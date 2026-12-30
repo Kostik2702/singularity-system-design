@@ -26,7 +26,7 @@ vi.mock('@/export/image', () => ({
 
     captured.push({
       sheet,
-      hidden: handles.map((h) => h.style.visibility === 'hidden'),
+      hidden: handles.map((handle) => handle.style.visibility === 'hidden'),
       at: Date.now(),
       args: rest,
       hostLang: sheet.parentElement?.getAttribute('lang') ?? null,
@@ -35,7 +35,9 @@ vi.mock('@/export/image', () => ({
       hasGrid: sheet.querySelector('[data-testid=rf__background]') !== null,
       hasStamp: sheet.querySelector('[data-testid=title-block]') !== null,
       stampText: sheet.querySelector('[data-testid=title-block]')?.textContent ?? '',
-      spoken: [...sheet.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')!),
+      spoken: [...sheet.querySelectorAll('[aria-label]')].map((element) =>
+        element.getAttribute('aria-label')!,
+      ),
     });
 
     return new Uint8Array([1]);
@@ -89,7 +91,7 @@ describe('the sheet drawn for the picture', () => {
     const { hidden } = captured[0]!;
 
     expect(hidden.length).toBeGreaterThan(0);
-    expect(hidden.filter((h) => !h)).toEqual([]);
+    expect(hidden.filter((isHidden) => !isHidden)).toEqual([]);
   });
 
   it('is ready well before the wait for it times out: the sheet says so itself', async () => {
@@ -335,7 +337,7 @@ describe('the language of the sheet (SSD-964)', () => {
   it('is the `lang` of the element the sheet is drawn in; none without a job language', async () => {
     await domSheetRenderer.png({ schema: sampleSchema(), stamp, language: 'ru' });
     await domSheetRenderer.png({ schema: sampleSchema(), stamp });
-    expect(captured.map((c) => c.hostLang)).toEqual(['ru', null]);
+    expect(captured.map((capture) => capture.hostLang)).toEqual(['ru', null]);
   });
 
   it('is that of the interface when the job names none', async () => {

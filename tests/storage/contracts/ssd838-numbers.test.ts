@@ -39,7 +39,10 @@ import { createProjectSession } from '@/features/editor/screen/project-session';
 type Json = Record<string, unknown>;
 
 /** A number as it is spelled in the file: stands in a document of the test until `pretty` takes its quotes off. */
-const n = (text: string): string => `§${text}§`;
+function normalize(text: string): string {
+  return `§${text}§`;
+}
+
 const DANGEROUS = [
   '12345678901234567890',
   '9007199254740993',
@@ -49,13 +52,20 @@ const DANGEROUS = [
   '1e-400',
   '-0',
 ];
+
 /** `n0`…`n6`, a number under each key. */
-const numbers = (): Json => Object.fromEntries(DANGEROUS.map((d, i) => [`n${i}`, n(d)]));
-const deep = (): Json => ({ list: [[{ inner: DANGEROUS.map(n) }]] });
+function numbers(): Json {
+  return Object.fromEntries(DANGEROUS.map((literal, i) => [`n${i}`, normalize(literal)]));
+}
+
+function deep(): Json {
+  return { list: [[{ inner: DANGEROUS.map(normalize) }]] };
+}
 
 /** The canonical text: 2 spaces, LF; the keys must be given in the order of the file. */
-const pretty = (doc: unknown): string =>
-  `${JSON.stringify(doc, null, 2).replace(/"§([^"§]*)§"/g, '$1')}\n`;
+function pretty(doc: unknown): string {
+  return `${JSON.stringify(doc, null, 2).replace(/"§([^"§]*)§"/g, '$1')}\n`;
+}
 
 const NEIGHBOUR = {
   id: 'cn',
@@ -67,11 +77,11 @@ const NEIGHBOUR = {
 };
 
 /** Every name the mark could be seen by. */
-const expectNoMark = (text: string) => {
+function expectNoMark(text: string) {
   expect(text).not.toContain('\\u0000');
   expect(text).not.toContain('\u0000');
   expect(text).not.toContain('[object Object]');
-};
+}
 
 async function openWorld(textOf: ((schemaId: string) => string) | null) {
   const storage = new MemoryStorage();
@@ -109,7 +119,7 @@ async function openWorld(textOf: ((schemaId: string) => string) | null) {
   });
 
   project = unwrap(await saveSchema({ adapter: storage, project }, schema));
-  const entry = project.manifest.schemas.find((e) => e.id === id)!;
+  const entry = project.manifest.schemas.find((listedEntry) => listedEntry.id === id)!;
   const cPath = storage.join(project.dir, contractsFileOf(entry.file));
   const text = textOf === null ? null : textOf(id);
 
@@ -136,7 +146,7 @@ async function openWorld(textOf: ((schemaId: string) => string) | null) {
   const store = () => open().store.getState();
 
   type Command = Parameters<ReturnType<typeof store>['dispatch']>[0];
-  const w = {
+  const world = {
     id,
     betaId: beta.schema.id,
     text,
@@ -163,7 +173,7 @@ async function openWorld(textOf: ((schemaId: string) => string) | null) {
     disk: (path = cPath) => storage.readText(path),
     copies: async () =>
       (await storage.list(storage.join(project.dir, 'schemas')))
-        .map((e) => e.name)
+        .map((listedEntry) => listedEntry.name)
         .filter((name) => name.endsWith('.bak.json'))
         .map((name) => storage.join(project.dir, `schemas/${name}`)),
     moveNode: (x: number) => store().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x, y: 9 }] }),
@@ -173,25 +183,31 @@ async function openWorld(textOf: ((schemaId: string) => string) | null) {
     },
   };
 
-  return w;
+  return world;
 }
 
-const fileOf = (id: string, edges: Record<string, unknown[]>, top: Json = {}): string =>
-  pretty({ formatVersion: 1, schemaId: id, edges, ...top });
-const http = (id: string, extra: Json = {}): Json => ({
-  id,
-  form: 'http',
-  method: 'GET',
-  path: '/a',
-  ...extra,
-});
+function fileOf(id: string, edges: Record<string, unknown[]>, top: Json = {}): string {
+  return pretty({ formatVersion: 1, schemaId: id, edges, ...top });
+}
+
+function http(id: string, extra: Json = {}): Json {
+  return {
+    id,
+    form: 'http',
+    method: 'GET',
+    path: '/a',
+    ...extra,
+  };
+}
+
 /** The neighbour on `e1`, the contracts of the case on `e2`. */
-const withNeighbour =
-  (contracts: unknown[], top: Json = {}) =>
-  (id: string) =>
-    fileOf(id, { e1: [NEIGHBOUR], e2: contracts }, top);
-const editNeighbour = (text: string): string =>
-  text.replace('"description": "old"', '"description": "new"');
+function withNeighbour(contracts: unknown[], top: Json = {}) {
+  return (id: string) => fileOf(id, { e1: [NEIGHBOUR], e2: contracts }, top);
+}
+
+function editNeighbour(text: string): string {
+  return text.replace('"description": "old"', '"description": "new"');
+}
 
 describe('S-1, S-8: an edit of the neighbour changes nothing else in the file', () => {
   const field = (extra: Json) => ({ id: 'f', name: 'n', type: 'string', ...extra });
@@ -215,29 +231,29 @@ describe('S-1, S-8: an edit of the neighbour changes nothing else in the file', 
       ],
     ],
     ['unknown keys of the root', [http('h')], { ...numbers(), x: deep() }],
-    ['the list of the edge, in the place of a contract', DANGEROUS.map(n)],
+    ['the list of the edge, in the place of a contract', DANGEROUS.map(normalize)],
   ];
 
   it.each(PLACES)('%s', async (_name, contracts, top) => {
-    const w = await openWorld(withNeighbour(contracts, top));
+    const world = await openWorld(withNeighbour(contracts, top));
 
-    for (const d of DANGEROUS) {
-      expect(w.text).toMatch(new RegExp(`[ ]${d.replace('.', '\\.')}[,\n]`));
+    for (const literal of DANGEROUS) {
+      expect(world.text).toMatch(new RegExp(`[ ]${literal.replace('.', '\\.')}[,\n]`));
     }
 
-    await w.enter();
-    expect(w.open().persistence.hasSettledContracts()).toBe(true);
-    await w.save();
-    expect(await w.disk()).toBe(w.text);
-    w.set('e1', 'cn', 'description', 'new');
-    await w.save();
-    expect(await w.disk()).toBe(editNeighbour(w.text!));
+    await world.enter();
+    expect(world.open().persistence.hasSettledContracts()).toBe(true);
+    await world.save();
+    expect(await world.disk()).toBe(world.text);
+    world.set('e1', 'cn', 'description', 'new');
+    await world.save();
+    expect(await world.disk()).toBe(editNeighbour(world.text!));
     // the second round: the file the app wrote is read and written again
-    await w.reopen();
-    await w.enter();
-    w.set('e1', 'cn', 'description', 'old');
-    await w.save();
-    expect(await w.disk()).toBe(w.text);
+    await world.reopen();
+    await world.enter();
+    world.set('e1', 'cn', 'description', 'old');
+    await world.save();
+    expect(await world.disk()).toBe(world.text);
   });
 
   it('S-8: texts and keys that look like numbers or end with a backslash stay as they are, in the six forms', async () => {
@@ -251,16 +267,18 @@ describe('S-1, S-8: an edit of the neighbour changes nothing else in the file', 
       { id: 'd', form: 'data', operation: 'read', object: 'o', example, ...odd },
       { id: 'x', form: 'generic', operation: 'o', inputExample: example, ...odd },
     ];
-    const w = await openWorld(withNeighbour(list));
-    const before = await w.disk();
+    const world = await openWorld(withNeighbour(list));
+    const before = await world.disk();
 
-    await w.enter();
-    expect(w.doc().edges['e2']!.map((c) => readContract(c).isKnown)).toEqual(list.map(() => true));
-    await w.save();
-    expect(await w.disk()).toBe(before);
-    w.set('e1', 'cn', 'description', 'new');
-    await w.save();
-    expect(await w.disk()).toBe(editNeighbour(before));
+    await world.enter();
+    expect(world.doc().edges['e2']!.map((contract) => readContract(contract).isKnown)).toEqual(
+      list.map(() => true),
+    );
+    await world.save();
+    expect(await world.disk()).toBe(before);
+    world.set('e1', 'cn', 'description', 'new');
+    await world.save();
+    expect(await world.disk()).toBe(editNeighbour(before));
   });
 });
 
@@ -429,9 +447,11 @@ describe('S-2: a number in the place of a known part', () => {
       expect(readContract(round(FULL[form]).contract).isKnown).toBe(true);
 
       for (const place of places) {
-        for (const d of ['1e400', '-0', '12345678901234567890']) {
-          const { contract, written, file } = round(replaced(FULL[form]!, place, n(d)));
-          const where = `${place.join('.')} = ${d}`;
+        for (const literal of ['1e400', '-0', '12345678901234567890']) {
+          const { contract, written, file } = round(
+            replaced(FULL[form]!, place, normalize(literal)),
+          );
+          const where = `${place.join('.')} = ${literal}`;
           const read = readContract(contract);
 
           expect(read.isKnown, where).toBe(false);
@@ -441,7 +461,7 @@ describe('S-2: a number in the place of a known part', () => {
           if (place[0] !== 'form') {
             expect(written, where).toBe(file);
           } else {
-            expect(written, where).toContain(`"form": ${d},`);
+            expect(written, where).toContain(`"form": ${literal},`);
           }
 
           expectNoMark(written);
@@ -452,19 +472,21 @@ describe('S-2: a number in the place of a known part', () => {
 
   it('the neighbour is edited, the damaged contract keeps its number and refuses to be a form', async () => {
     const list = [
-      { id: 'w', form: 'websocket', message: n('1e400') },
-      { id: 'g', form: 'grpc', service: 'S', method: 'M', call: 'unary', request: n('-0') },
-      { id: 'h1', form: 'http', responsibility: n('1e400'), method: 'GET', path: '/a' },
-      http('h2', { body: [n('12345678901234567890')] }),
-      http('h3', { responses: [{ id: 'r', status: n('12345678901234567890') }] }),
+      { id: 'w', form: 'websocket', message: normalize('1e400') },
+      { id: 'g', form: 'grpc', service: 'S', method: 'M', call: 'unary', request: normalize('-0') },
+      { id: 'h1', form: 'http', responsibility: normalize('1e400'), method: 'GET', path: '/a' },
+      http('h2', { body: [normalize('12345678901234567890')] }),
+      http('h3', { responses: [{ id: 'r', status: normalize('12345678901234567890') }] }),
     ];
-    const w = await openWorld(withNeighbour(list));
+    const world = await openWorld(withNeighbour(list));
 
-    await w.enter();
-    expect(w.doc().edges['e2']!.map((c) => readContract(c).isKnown)).toEqual(list.map(() => false));
-    w.set('e1', 'cn', 'description', 'new');
-    await w.save();
-    expect(await w.disk()).toBe(editNeighbour(w.text!));
+    await world.enter();
+    expect(world.doc().edges['e2']!.map((contract) => readContract(contract).isKnown)).toEqual(
+      list.map(() => false),
+    );
+    world.set('e1', 'cn', 'description', 'new');
+    await world.save();
+    expect(await world.disk()).toBe(editNeighbour(world.text!));
   });
 });
 
@@ -511,66 +533,67 @@ describe('S-3: which numbers keep their characters', () => {
     ['0e999999999', '0'],
   ])('%s -> %s', (before, after) => {
     expect(kept(before)).toBe(after); // the reference of the random check agrees with the table of the ticket
-    const x = (value: string) => ({ form: 'soap', id: 's', x: n(value) });
+    const x = (value: string) => ({ form: 'soap', id: 's', x: normalize(value) });
 
     expect(round(x(before)).written).toBe(fileOf('s', { e: [x(after)] }));
   });
 });
 
 // mulberry32: the same seed gives the same sample on every run
-function random(seed: number) {
-  let a = seed >>> 0;
+function createRandom(seed: number) {
+  let state = seed >>> 0;
   const next = () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = Math.imul(state ^ (state >>> 15), state | 1);
 
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 
   const int = (max: number) => Math.floor(next() * max);
 
-  return { int, pick: <T>(xs: readonly T[]): T => xs[int(xs.length)]! };
+  return { int, pick: <Item>(xs: readonly Item[]): Item => xs[int(xs.length)]! };
 }
 
-type Random = ReturnType<typeof random>;
+type Random = ReturnType<typeof createRandom>;
 
-function randomNumber(r: Random): string {
-  const digits = (length: number) => Array.from({ length }, () => r.int(10)).join('');
-  const sign = r.pick(['', '', '-']);
-  const zeros = '0'.repeat(r.int(30));
-  const e = r.pick(['e', 'E']) + r.pick(['', '+', '-']) + '0'.repeat(r.int(4));
+function randomNumber(random: Random): string {
+  const digits = (length: number) => Array.from({ length }, () => random.int(10)).join('');
+  const sign = random.pick(['', '', '-']);
+  const zeros = '0'.repeat(random.int(30));
+  const exponent =
+    random.pick(['e', 'E']) + random.pick(['', '+', '-']) + '0'.repeat(random.int(4));
 
-  switch (r.int(9)) {
+  switch (random.int(9)) {
     case 0: // around 2^53 and its multiples
-      return `${sign}${(1n << BigInt(53 + r.int(12))) + BigInt(r.int(9) - 4)}`;
+      return `${sign}${(1n << BigInt(53 + random.int(12))) + BigInt(random.int(9) - 4)}`;
     case 1: // subnormal
-      return `${sign}${1 + r.int(9)}.${digits(1 + r.int(20))}e-${300 + r.int(30)}`;
+      return `${sign}${1 + random.int(9)}.${digits(1 + random.int(20))}e-${300 + random.int(30)}`;
     case 2: // near the overflow
-      return `${sign}1.79769313486231${digits(1 + r.int(8))}${r.pick(['e', 'E+'])}${306 + r.int(4)}`;
+      return `${sign}1.79769313486231${digits(1 + random.int(8))}${random.pick(['e', 'E+'])}${306 + random.int(4)}`;
     case 3: // zeros at the ends
-      return `${sign}${1 + r.int(999)}${zeros}.${zeros}${r.pick(['', digits(3)])}0`;
+      return `${sign}${1 + random.int(999)}${zeros}.${zeros}${random.pick(['', digits(3)])}0`;
     case 4: // zero in any spelling
-      return `${sign}0${r.pick(['', `.${zeros}0`])}${r.pick(['', `${e}${r.int(500)}`])}`;
+      return `${sign}0${random.pick(['', `.${zeros}0`])}${random.pick(['', `${exponent}${random.int(500)}`])}`;
     case 5: // what the app writes itself, spelled in its way and in others
-      return r.pick([
-        (v: number) => String(v),
-        (v: number) => v.toExponential(),
-        (v: number) => v.toExponential(16 + r.int(8)),
-        (v: number) => v.toPrecision(17 + r.int(20)),
-      ])(Number(`${sign}${1 + r.int(9)}.${digits(r.int(17))}e${r.int(60) - 30}`));
+      return random.pick([
+        (value: number) => String(value),
+        (value: number) => value.toExponential(),
+        (value: number) => value.toExponential(16 + random.int(8)),
+        (value: number) => value.toPrecision(17 + random.int(20)),
+      ])(Number(`${sign}${1 + random.int(9)}.${digits(random.int(17))}e${random.int(60) - 30}`));
     case 6: // a small fraction with zeros in front
-      return `${sign}0.${zeros}${digits(1 + r.int(25))}`;
+      return `${sign}0.${zeros}${digits(1 + random.int(25))}`;
     case 7:
-      return `${sign}${1 + r.int(9)}${digits(r.int(30))}${r.pick(['', `.${digits(1 + r.int(20))}`])}`;
+      return `${sign}${1 + random.int(9)}${digits(random.int(30))}${random.pick(['', `.${digits(1 + random.int(20))}`])}`;
     default:
-      return `${sign}${1 + r.int(9)}${r.pick(['', `.${digits(1 + r.int(20))}`])}${e}${r.int(420)}`;
+      return `${sign}${1 + random.int(9)}${random.pick(['', `.${digits(1 + random.int(20))}`])}${exponent}${random.int(420)}`;
   }
 }
 
 /** A text of a string or a key, spelled at random; the same letters are likely to look like a number or an escape. */
-function randomText(r: Random): string {
+function randomText(random: Random): string {
   const bits = ['1e400', '-0', '12345678901234567890', '\\\\', '\\"', '\\u0022', '\\u005c', '\\/'];
   const more = [
     '\\n',
@@ -587,38 +610,38 @@ function randomText(r: Random): string {
     'a',
   ];
 
-  return `"${Array.from({ length: r.int(6) }, () => r.pick([...bits, ...more])).join('')}"`;
+  return `"${Array.from({ length: random.int(6) }, () => random.pick([...bits, ...more])).join('')}"`;
 }
 
 /**
  * A random value: `text` as another program could spell it, `canonical` as the app must write it at `depth`.
  * The two are built side by side, so nothing here parses JSON the way the code under test does.
  */
-function randomValue(r: Random, depth: number): { text: string; canonical: string } {
-  const space = () => r.pick(['', '', ' ', '\n', '\r\n', '\t', '  ']);
+function randomValue(random: Random, depth: number): { text: string; canonical: string } {
+  const space = () => random.pick(['', '', ' ', '\n', '\r\n', '\t', '  ']);
   const pad = '  '.repeat(depth + 1);
   const end = '  '.repeat(depth);
-  const kind = depth > 7 ? r.int(5) : r.int(9);
+  const kind = depth > 7 ? random.int(5) : random.int(9);
 
   if (kind < 3) {
-    const number = randomNumber(r);
+    const number = randomNumber(random);
 
     return { text: number, canonical: kept(number) };
   }
 
   if (kind === 3) {
-    const text = randomText(r);
+    const text = randomText(random);
 
     return { text, canonical: JSON.stringify(JSON.parse(text)) };
   }
 
   if (kind === 4) {
-    const text = r.pick(['true', 'false', 'null']);
+    const text = random.pick(['true', 'false', 'null']);
 
     return { text, canonical: text };
   }
 
-  const items = Array.from({ length: r.int(5) }, () => randomValue(r, depth + 1));
+  const items = Array.from({ length: random.int(5) }, () => randomValue(random, depth + 1));
 
   if (kind < 7) {
     return {
@@ -631,7 +654,7 @@ function randomValue(r: Random, depth: number): { text: string; canonical: strin
   }
 
   // The last letter of a key is never an escape: JSON.parse of Node 24 (V8 13.6) alone can read the key `"k\n"` as `k\`.
-  const spelled = items.map((item) => [`${randomText(r).slice(0, -1)}z"`, item] as const);
+  const spelled = items.map((item) => [`${randomText(random).slice(0, -1)}z"`, item] as const);
   const keyed = new Map(spelled.map(([key, item]) => [JSON.parse(key) as string, item]));
   const sorted = [...keyed.keys()].sort();
 
@@ -653,29 +676,29 @@ const SEED = Number(process.env['SSD838_SEED'] ?? 838);
 
 describe('random files against the reference of the test', () => {
   it('each number is written by G-7, no more and no fewer keep their characters', () => {
-    const r = random(SEED);
-    const list = Array.from({ length: RUNS * 4 }, () => randomNumber(r));
-    const { written } = round({ form: 'soap', id: 's', x: list.map(n) });
+    const random = createRandom(SEED);
+    const list = Array.from({ length: RUNS * 4 }, () => randomNumber(random));
+    const { written } = round({ form: 'soap', id: 's', x: list.map(normalize) });
 
     expect(written).toBe(
-      fileOf('s', { e: [{ form: 'soap', id: 's', x: list.map((t) => n(kept(t))) }] }),
+      fileOf('s', { e: [{ form: 'soap', id: 's', x: list.map((text) => normalize(kept(text))) }] }),
     );
     // controls: the sample has many of both kinds
-    const same = list.filter((t) => kept(t) === t && String(Number(t)) !== t).length;
+    const same = list.filter((text) => kept(text) === text && String(Number(text)) !== text).length;
 
     expect(same).toBeGreaterThan(RUNS);
     expect(list.length - same).toBeGreaterThan(RUNS / 2);
   });
 
   it('a whole file: any value, any spacing, a BOM, in one piece and in slices, twice', async () => {
-    const r = random(SEED + 1);
+    const random = createRandom(SEED + 1);
 
     for (let i = 0; i < RUNS; i++) {
-      const x = randomValue(r, 4);
-      const top = randomValue(r, 1);
+      const x = randomValue(random, 4);
+      const top = randomValue(random, 1);
       const text =
-        `${r.pick(['', '\uFEFF'])}${r.pick(['', ' ', '\r\n'])}{"x":${top.text},"edges":{"e":[{"x":${x.text},` +
-        `"id":"s","form":"soap"}]},"schemaId":"s","formatVersion":1}${r.pick(['', '\n'])}`;
+        `${random.pick(['', '\uFEFF'])}${random.pick(['', ' ', '\r\n'])}{"x":${top.text},"edges":{"e":[{"x":${x.text},` +
+        `"id":"s","form":"soap"}]},"schemaId":"s","formatVersion":1}${random.pick(['', '\n'])}`;
       const expected = `{
   "formatVersion": 1,
   "schemaId": "s",
@@ -707,7 +730,7 @@ describe('random files against the reference of the test', () => {
 });
 
 describe('S-4, S-5, S-6: the operations carry the numbers', () => {
-  const extra = () => ({ future: n(DANGEROUS[0]!), futureList: DANGEROUS.map(n) });
+  const extra = () => ({ future: normalize(DANGEROUS[0]!), futureList: DANGEROUS.map(normalize) });
   const MESSAGE = {
     id: 'm1',
     form: 'async',
@@ -724,10 +747,10 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
     ['a message of a queue', 'q1', { ...MESSAGE, ...extra() }, { name: 'Made2' }],
   ])('S-4 %s: duplicated, the copy removed, opened again', async (_name, edgeId, own, changed) => {
     const contract = own as Json;
-    const w = await openWorld((id) => fileOf(id, { [edgeId]: [contract] }));
+    const world = await openWorld((id) => fileOf(id, { [edgeId]: [contract] }));
 
-    await w.enter();
-    w.do({
+    await world.enter();
+    world.do({
       type: 'duplicateContract',
       edgeId,
       contractId: contract['id'] as string,
@@ -735,17 +758,17 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
       titleSuffix: '(c)',
       queueNameSuffix: '2',
     });
-    await w.save();
+    await world.save();
     const copy = { ...contract, id: copyId, ...changed };
 
-    expect(await w.disk()).toBe(fileOf(w.id, { [edgeId]: [contract, copy] }));
-    w.do({ type: 'removeContract', edgeId, contractId: copyId });
-    await w.save();
-    await w.reopen();
-    await w.enter();
-    w.do({ type: 'addContract', edgeId: 'e1', contract: http('new') as unknown as Contract });
-    await w.save();
-    expect(await w.disk()).toBe(fileOf(w.id, { e1: [http('new')], [edgeId]: [contract] }));
+    expect(await world.disk()).toBe(fileOf(world.id, { [edgeId]: [contract, copy] }));
+    world.do({ type: 'removeContract', edgeId, contractId: copyId });
+    await world.save();
+    await world.reopen();
+    await world.enter();
+    world.do({ type: 'addContract', edgeId: 'e1', contract: http('new') as unknown as Contract });
+    await world.save();
+    expect(await world.disk()).toBe(fileOf(world.id, { e1: [http('new')], [edgeId]: [contract] }));
   });
 
   it('S-5: removed, undone, edited, undone, redone, opened again', async () => {
@@ -753,68 +776,70 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
     const file = (id: string, own: Json, neighbour = NEIGHBOUR) =>
       fileOf(id, { e1: [neighbour], e2: [own, { form: 'soap', ...extra(), id: 's' }] });
     const start = { ...known, method: 'GET', path: '/a', ...extra() };
-    const w = await openWorld((id) => file(id, start));
+    const world = await openWorld((id) => file(id, start));
 
-    await w.enter();
-    w.do({ type: 'removeContract', edgeId: 'e2', contractId: 'h' });
-    w.do({ type: 'removeContract', edgeId: 'e2', contractId: 's' });
-    await w.save();
-    expect(await w.disk()).toBe(fileOf(w.id, { e1: [NEIGHBOUR] }));
-    w.store().undo();
-    w.store().undo();
-    await w.save();
-    expect(await w.disk()).toBe(w.text);
-    w.set('e2', 'h', 'path', '/b');
-    w.set('e2', 'h', 'description', 'D');
-    await w.save();
+    await world.enter();
+    world.do({ type: 'removeContract', edgeId: 'e2', contractId: 'h' });
+    world.do({ type: 'removeContract', edgeId: 'e2', contractId: 's' });
+    await world.save();
+    expect(await world.disk()).toBe(fileOf(world.id, { e1: [NEIGHBOUR] }));
+    world.store().undo();
+    world.store().undo();
+    await world.save();
+    expect(await world.disk()).toBe(world.text);
+    world.set('e2', 'h', 'path', '/b');
+    world.set('e2', 'h', 'description', 'D');
+    await world.save();
     const edited = { ...known, description: 'D', method: 'GET', path: '/b', ...extra() };
 
-    expect(await w.disk()).toBe(file(w.id, edited));
-    w.store().undo();
-    w.store().undo();
-    await w.save();
-    expect(await w.disk()).toBe(w.text);
-    w.store().redo();
-    w.store().redo();
-    await w.save();
-    expect(await w.disk()).toBe(file(w.id, edited));
-    await w.reopen();
-    await w.enter();
-    w.set('e1', 'cn', 'description', 'new');
-    await w.save();
-    expect(await w.disk()).toBe(file(w.id, edited, { ...NEIGHBOUR, description: 'new' }));
+    expect(await world.disk()).toBe(file(world.id, edited));
+    world.store().undo();
+    world.store().undo();
+    await world.save();
+    expect(await world.disk()).toBe(world.text);
+    world.store().redo();
+    world.store().redo();
+    await world.save();
+    expect(await world.disk()).toBe(file(world.id, edited));
+    await world.reopen();
+    await world.enter();
+    world.set('e1', 'cn', 'description', 'new');
+    await world.save();
+    expect(await world.disk()).toBe(file(world.id, edited, { ...NEIGHBOUR, description: 'new' }));
   });
 
   it('S-6: a message of three edges has its number on each, and is one message in the spec', async () => {
-    const big = { future: n('12345678901234567890') };
-    const m = (id: string, description: string) => ({ ...MESSAGE, id, description, ...big });
-    const w = await openWorld((id) => fileOf(id, { q1: [m('m1', 'old')], q2: [m('m2', 'old')] }));
+    const big = { future: normalize('12345678901234567890') };
+    const message = (id: string, description: string) => ({ ...MESSAGE, id, description, ...big });
+    const world = await openWorld((id) =>
+      fileOf(id, { q1: [message('m1', 'old')], q2: [message('m2', 'old')] }),
+    );
 
-    await w.enter();
-    w.set('q1', 'm1', 'description', 'Fresh words');
-    w.do({
+    await world.enter();
+    world.set('q1', 'm1', 'description', 'Fresh words');
+    world.do({
       type: 'attachQueueMessage',
       edgeId: 'q3',
       newId: 'm3',
       source: { edgeId: 'q1', contractId: 'm1' },
       role: 'reads',
     });
-    await w.save();
-    const { schema } = w.store();
+    await world.save();
+    const { schema } = world.store();
 
-    expect(await w.disk()).toBe(
-      fileOf(w.id, {
-        q1: [m('m1', 'Fresh words')],
-        q2: [m('m2', 'Fresh words')],
-        q3: [m('m3', 'Fresh words')],
+    expect(await world.disk()).toBe(
+      fileOf(world.id, {
+        q1: [message('m1', 'Fresh words')],
+        q2: [message('m2', 'Fresh words')],
+        q3: [message('m3', 'Fresh words')],
       }),
     );
-    const group = queueGroupOf(schema, w.doc(), { edgeId: 'q3', contractId: 'm3' })!;
+    const group = queueGroupOf(schema, world.doc(), { edgeId: 'q3', contractId: 'm3' })!;
 
     expect([group.copies.length, group.hasConflict]).toEqual([3, false]);
     const names = new Map(schema.nodes.map((node) => [node.id, node.name] as const));
     const spec = createContractsMarkdown(RU_LABELS)
-      .render(schema, w.doc(), names)
+      .render(schema, world.doc(), names)
       .flat()
       .join('\n');
 
@@ -823,19 +848,22 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
   });
 
   it('G-13: copies with the number spelled differently are different messages, both are kept', async () => {
-    const m = (id: string, number: string) => ({ ...MESSAGE, id, future: n(number) });
-    const w = await openWorld((id) =>
-      fileOf(id, { q1: [m('m1', '1e400')], q2: [m('m2', '1E400')] }),
+    const message = (id: string, number: string) => ({ ...MESSAGE, id, future: normalize(number) });
+    const world = await openWorld((id) =>
+      fileOf(id, { q1: [message('m1', '1e400')], q2: [message('m2', '1E400')] }),
     );
 
-    await w.enter();
-    const group = queueGroupOf(w.store().schema, w.doc(), { edgeId: 'q1', contractId: 'm1' })!;
+    await world.enter();
+    const group = queueGroupOf(world.store().schema, world.doc(), {
+      edgeId: 'q1',
+      contractId: 'm1',
+    })!;
 
     expect([group.copies.length, group.hasConflict]).toEqual([1, true]);
   });
 
   it('a reversed edge, a removed node with its edges, undo, another schema and back', async () => {
-    const h = {
+    const contract = {
       id: 'h',
       form: 'http',
       responsibility: { from: 'one', to: 'two', ...numbers() },
@@ -843,38 +871,44 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
       path: '/a',
       ...extra(),
     };
-    const damaged = { id: 'd', form: 'http', responsibility: n('-0'), method: 'GET', path: '/a' };
-    const w = await openWorld((id) => fileOf(id, { e2: [h, damaged] }));
+    const damaged = {
+      id: 'd',
+      form: 'http',
+      responsibility: normalize('-0'),
+      method: 'GET',
+      path: '/a',
+    };
+    const world = await openWorld((id) => fileOf(id, { e2: [contract, damaged] }));
 
-    await w.enter();
-    w.do({ type: 'reverseEdge', id: 'e2' });
-    await w.save();
-    const turned = { ...h, responsibility: { from: 'two', to: 'one', ...numbers() } };
+    await world.enter();
+    world.do({ type: 'reverseEdge', id: 'e2' });
+    await world.save();
+    const turned = { ...contract, responsibility: { from: 'two', to: 'one', ...numbers() } };
 
-    expect(await w.disk()).toBe(fileOf(w.id, { e2: [turned, damaged] }));
-    w.store().undo();
-    w.do({ type: 'removeNodes', ids: ['c'] });
-    await w.save();
-    w.store().undo();
-    await w.save();
-    expect(w.store().schema.edges.some((e) => e.id === 'e2')).toBe(true);
-    expect(await w.disk()).toBe(w.text);
-    w.open().contracts.leave();
-    w.select(w.betaId);
-    await expect.poll(() => w.store().schema.id).toBe(w.betaId);
-    w.select(w.id);
-    await expect.poll(() => w.store().schema.id).toBe(w.id);
-    await w.enter();
-    w.set('e2', 'h', 'path', '/b');
-    await w.save();
-    expect(await w.disk()).toBe(
-      w.text!.replace('"path": "/a",\n        "future"', '"path": "/b",\n        "future"'),
+    expect(await world.disk()).toBe(fileOf(world.id, { e2: [turned, damaged] }));
+    world.store().undo();
+    world.do({ type: 'removeNodes', ids: ['c'] });
+    await world.save();
+    world.store().undo();
+    await world.save();
+    expect(world.store().schema.edges.some((edge) => edge.id === 'e2')).toBe(true);
+    expect(await world.disk()).toBe(world.text);
+    world.open().contracts.leave();
+    world.select(world.betaId);
+    await expect.poll(() => world.store().schema.id).toBe(world.betaId);
+    world.select(world.id);
+    await expect.poll(() => world.store().schema.id).toBe(world.id);
+    await world.enter();
+    world.set('e2', 'h', 'path', '/b');
+    await world.save();
+    expect(await world.disk()).toBe(
+      world.text!.replace('"path": "/a",\n        "future"', '"path": "/b",\n        "future"'),
     );
   });
 });
 
-const reasonOf = (w: Awaited<ReturnType<typeof openWorld>>): unknown => {
-  const phase = w.phase();
+function reasonOf(world: Awaited<ReturnType<typeof openWorld>>): unknown {
+  const phase = world.phase();
 
   if (phase.kind !== 'blocked') {
     return phase.kind;
@@ -883,27 +917,27 @@ const reasonOf = (w: Awaited<ReturnType<typeof openWorld>>): unknown => {
   const { block } = phase;
 
   return [block.code, 'reason' in block ? block.reason : undefined];
-};
+}
 
 /** The schema is changed and saved with the contracts blocked: the file keeps its bytes. */
-async function expectUntouched(w: Awaited<ReturnType<typeof openWorld>>) {
-  w.moveNode(77);
-  await w.save();
-  expect(await w.disk()).toBe(w.text);
+async function expectUntouched(world: Awaited<ReturnType<typeof openWorld>>) {
+  world.moveNode(77);
+  await world.save();
+  expect(await world.disk()).toBe(world.text);
 }
 
 describe('S-9…S-12: a file that is not read, or read as before', () => {
   it.each(['12345678901234567890.', '0012345678901234567890', '+1e400', '1e400x', '1e'])(
     'S-9: %s on line 7 stays wrong, the line is the one of the file',
     async (wrong) => {
-      const w = await openWorld(
+      const world = await openWorld(
         (id) =>
           `{\n"schemaId": "${id}",\n"a": 12345678901234567890,\n"formatVersion": 1,\n"edges": {},\n"b": 1,\n"c": ${wrong}\n}`,
       );
 
-      await w.enter();
-      expect(reasonOf(w)).toEqual(['corrupt', { kind: 'json', line: 7 }]);
-      await expectUntouched(w);
+      await world.enter();
+      expect(reasonOf(world)).toEqual(['corrupt', { kind: 'json', line: 7 }]);
+      await expectUntouched(world);
     },
   );
 
@@ -921,46 +955,46 @@ describe('S-9…S-12: a file that is not read, or read as before', () => {
     ['a file that is 1e400', () => '1e400', ''],
     ['edges is 1e400', (id: string) => root(id, '1', '1e400'), 'edges'],
   ])('S-10: %s', async (_name, text, outcome) => {
-    const w = await openWorld(text);
+    const world = await openWorld(text);
 
-    await w.enter();
-    expect(reasonOf(w)).toEqual(
+    await world.enter();
+    expect(reasonOf(world)).toEqual(
       outcome === 'newer_version'
         ? [outcome, undefined]
         : ['corrupt', { kind: 'shape', at: outcome }],
     );
 
     if (outcome === 'newer_version') {
-      expect(await w.open().contracts.startOver()).toBeNull();
+      expect(await world.open().contracts.startOver()).toBeNull();
     }
 
-    await expectUntouched(w);
+    await expectUntouched(world);
   });
 
   it('S-10: a «formatVersion» of a contract is an unknown key of it', async () => {
-    const soap = { form: 'soap', formatVersion: n('12345678901234567890'), id: 's' };
-    const w = await openWorld(withNeighbour([soap]));
+    const soap = { form: 'soap', formatVersion: normalize('12345678901234567890'), id: 's' };
+    const world = await openWorld(withNeighbour([soap]));
 
-    await w.enter();
-    w.set('e1', 'cn', 'description', 'new');
-    await w.save();
-    expect(await w.disk()).toBe(editNeighbour(w.text!));
+    await world.enter();
+    world.set('e1', 'cn', 'description', 'new');
+    await world.save();
+    expect(await world.disk()).toBe(editNeighbour(world.text!));
   });
 
   it('S-10: a number under 2000 lists', async () => {
-    let x: unknown = n('1e400');
+    let x: unknown = normalize('1e400');
 
     for (let i = 0; i < 2000; i++) {
       x = [x];
     }
 
-    const w = await openWorld(withNeighbour([{ form: 'soap', id: 's', x }]));
+    const world = await openWorld(withNeighbour([{ form: 'soap', id: 's', x }]));
 
-    await w.enter();
-    w.set('e1', 'cn', 'description', 'new');
-    await w.save();
+    await world.enter();
+    world.set('e1', 'cn', 'description', 'new');
+    await world.save();
     // not `toBe`: a difference of texts of 4 MB is not to be printed
-    expect((await w.disk()) === editNeighbour(w.text!)).toBe(true);
+    expect((await world.disk()) === editNeighbour(world.text!)).toBe(true);
   });
 
   const MARK = '"\\u0000n"';
@@ -990,61 +1024,61 @@ describe('S-9…S-12: a file that is not read, or read as before', () => {
       'edges.e2[0].x[1]',
     ],
   ])('S-11: a file with the key of the mark %s is refused and kept', async (_name, text, at) => {
-    const w = await openWorld(text);
+    const world = await openWorld(text);
 
-    await w.enter();
-    expect(reasonOf(w)).toEqual(['corrupt', { kind: 'shape', at }]);
-    await expectUntouched(w);
-    const started = await w.open().contracts.startOver();
+    await world.enter();
+    expect(reasonOf(world)).toEqual(['corrupt', { kind: 'shape', at }]);
+    await expectUntouched(world);
+    const started = await world.open().contracts.startOver();
 
-    expect(await w.disk(started!.copy!)).toBe(w.text);
-    expect(await w.disk()).toBe(fileOf(w.id, {}));
+    expect(await world.disk(started!.copy!)).toBe(world.text);
+    expect(await world.disk()).toBe(fileOf(world.id, {}));
   });
 
   it('S-12: the name of the mark as a text is a text', async () => {
-    const h = { id: 'h', form: 'http', description: '\u0000n', method: 'GET', path: '/a' };
-    const w = await openWorld(
-      withNeighbour([h, { form: 'soap', id: 's', x: ['\u0000n', n('-0')] }]),
+    const contract = { id: 'h', form: 'http', description: '\u0000n', method: 'GET', path: '/a' };
+    const world = await openWorld(
+      withNeighbour([contract, { form: 'soap', id: 's', x: ['\u0000n', normalize('-0')] }]),
     );
 
-    await w.enter();
-    w.set('e1', 'cn', 'description', 'new');
-    await w.save();
-    expect(await w.disk()).toBe(editNeighbour(w.text!));
+    await world.enter();
+    world.set('e1', 'cn', 'description', 'new');
+    await world.save();
+    expect(await world.disk()).toBe(editNeighbour(world.text!));
   });
 
   it('S-12: a newer version goes before the key of the mark, wrong JSON goes before both', async () => {
-    const w = await openWorld((id) => soapWith(id, `${MARK}:"1"`).replace('n":1', 'n":2'));
+    const world = await openWorld((id) => soapWith(id, `${MARK}:"1"`).replace('n":1', 'n":2'));
 
-    await w.enter();
-    expect(reasonOf(w)).toEqual(['newer_version', undefined]);
-    expect(await w.open().contracts.startOver()).toBeNull();
-    await expectUntouched(w);
-    const v = await openWorld(
+    await world.enter();
+    expect(reasonOf(world)).toEqual(['newer_version', undefined]);
+    expect(await world.open().contracts.startOver()).toBeNull();
+    await expectUntouched(world);
+    const otherWorld = await openWorld(
       (id) =>
         `{\n"formatVersion": 1,\n${MARK}: 1,\n"schemaId": "${id}",\n"edges": {},\n"b": 1,\n"c": [1,]\n}`,
     );
 
-    await v.enter();
-    expect(reasonOf(v)).toEqual(['corrupt', { kind: 'json', line: 7 }]);
-    await expectUntouched(v);
+    await otherWorld.enter();
+    expect(reasonOf(otherWorld)).toEqual(['corrupt', { kind: 'json', line: 7 }]);
+    await expectUntouched(otherWorld);
   });
 });
 
 describe('S-13, S-14, S-15: what is written elsewhere', () => {
   it('S-13: the spec has neither the mark nor the numbers of a contract it could not read', async () => {
     const soap = {
-      description: n('1e400'),
+      description: normalize('1e400'),
       form: 'soap',
       id: 's',
-      responsibility: { from: n('-0'), to: 'Второй отвечает' },
-      title: n('12345678901234567890'),
+      responsibility: { from: normalize('-0'), to: 'Второй отвечает' },
+      title: normalize('12345678901234567890'),
     };
-    const w = await openWorld(withNeighbour([soap, n('1e400')]));
+    const world = await openWorld(withNeighbour([soap, normalize('1e400')]));
 
-    await w.enter();
-    const doc = unwrap(await w.open().contracts.readForExport())!;
-    const { schema } = w.store();
+    await world.enter();
+    const doc = unwrap(await world.open().contracts.readForExport())!;
+    const { schema } = world.store();
     const names = new Map(schema.nodes.map((node) => [node.id, node.name] as const));
     const spec = createContractsMarkdown(RU_LABELS).render(schema, doc, names).flat().join('\n');
 
@@ -1054,13 +1088,13 @@ describe('S-13, S-14, S-15: what is written elsewhere', () => {
     expect(spec).toContain('незнакомая форма');
     expectNoMark(spec);
 
-    for (const d of ['1e400', '-0', '12345678901234567890']) {
-      expect(spec).not.toContain(d);
+    for (const literal of ['1e400', '-0', '12345678901234567890']) {
+      expect(spec).not.toContain(literal);
     }
 
-    const d = describeContract(readContract(w.doc().edges['e2']![0]), 'http');
+    const description = describeContract(readContract(world.doc().edges['e2']![0]), 'http');
 
-    expect([d.title, d.flags.isUnknownForm]).toEqual([null, true]);
+    expect([description.title, description.flags.isUnknownForm]).toEqual([null, true]);
   });
 
   it('S-14: the schema file and project.json keep their numbers too, an object with the key of the mark is refused (SSD-844)', () => {
@@ -1068,14 +1102,19 @@ describe('S-13, S-14, S-15: what is written elsewhere', () => {
     const node = { id: 'a', type: 'service', name: 'A' };
     const edge = { id: 'e', type: 'http', from: { node: 'a' }, to: { node: 'a' } };
     const schema = (extra: Json = {}) => {
-      const props = { big: n('12345678901234567890'), inf: n('1e400'), ...extra, zero: n('-0') };
+      const props = {
+        big: normalize('12345678901234567890'),
+        inf: normalize('1e400'),
+        ...extra,
+        zero: normalize('-0'),
+      };
       const layout = { nodes: { a: { x: 0, y: 0 } }, edges: {} };
       const head = { formatVersion: 1, id: 's', kind: 'architecture', name: 'S' };
 
       return pretty({
         ...head,
         nodes: [{ ...node, props }],
-        edges: [{ ...edge, future: n('12345678901234567890') }],
+        edges: [{ ...edge, future: normalize('12345678901234567890') }],
         layout,
       });
     };
@@ -1097,7 +1136,7 @@ describe('S-13, S-14, S-15: what is written elsewhere', () => {
       schemas: [],
     };
     const manifest = (extra: Json = {}) =>
-      pretty({ ...known, future: { big: n('12345678901234567890'), ...extra } });
+      pretty({ ...known, future: { big: normalize('12345678901234567890'), ...extra } });
     const project = parseProjectFile(manifest());
 
     expect(project.ok && serializeProject(project.data)).toBe(manifest());
@@ -1108,21 +1147,21 @@ describe('S-13, S-14, S-15: what is written elsewhere', () => {
   });
 
   it('S-15: a file that appeared is copied by its bytes', async () => {
-    const w = await openWorld(null);
+    const world = await openWorld(null);
 
-    await w.enter();
+    await world.enter();
     const mine = http('mine') as unknown as Contract;
 
-    w.do({ type: 'addContract', edgeId: 'e1', contract: mine });
+    world.do({ type: 'addContract', edgeId: 'e1', contract: mine });
     const soap = `{"id":"s","form":"soap","x":[1.0,-0,\t1e400,12345678901234567890]}`;
-    const theirs = `{"schemaId":"${w.id}",\r\n "formatVersion":1,"edges":{"e2":[${soap}]}}`;
+    const theirs = `{"schemaId":"${world.id}",\r\n "formatVersion":1,"edges":{"e2":[${soap}]}}`;
 
-    await w.storage.writeText(w.cPath, theirs);
-    await w.save();
-    const copies = await w.copies();
+    await world.storage.writeText(world.cPath, theirs);
+    await world.save();
+    const copies = await world.copies();
 
     expect(copies).toHaveLength(1);
-    expect(await w.disk(copies[0]!)).toBe(theirs);
-    expect(await w.disk()).toBe(fileOf(w.id, { e1: [http('mine')] }));
+    expect(await world.disk(copies[0]!)).toBe(theirs);
+    expect(await world.disk()).toBe(fileOf(world.id, { e1: [http('mine')] }));
   });
 });

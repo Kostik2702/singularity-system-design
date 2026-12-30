@@ -4,8 +4,14 @@
 // to S-38, S-42, S-44, S-45 of the ticket. The files are read past the application.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { contractsFileOf } from '@/storage/projects';
-import { X, Z, contractsOf, schemaOf, text } from '@tests/storage/stale-project/support';
-import { XC, edited, stage, until } from './stage';
+import {
+  SCHEMA_X,
+  SCHEMA_Z,
+  contractsOf,
+  schemaOf,
+  toJsonText,
+} from '@tests/storage/stale-project/support';
+import { XC, edited, createStage, until } from './stage';
 import type { Stage } from './stage';
 import {
   FORWARD,
@@ -37,21 +43,21 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const saved = (s: Stage) => {
-  expect(s.error()).toBeUndefined();
-  expect(s.status()).toBe('saved');
-  expect(s.open().persistence.hasUnsavedChanges()).toBe(false);
-};
+function saved(stage: Stage) {
+  expect(stage.error()).toBeUndefined();
+  expect(stage.status()).toBe('saved');
+  expect(stage.open().persistence.hasUnsavedChanges()).toBe(false);
+}
 
-const refused = (s: Stage, code: string, file?: string) => {
-  expect(s.status()).toBe('error');
-  expect(s.error()).toMatchObject({ code, ...(file ? { path: s.w.path(file) } : {}) });
-};
+function refused(stage: Stage, code: string, file?: string) {
+  expect(stage.status()).toBe('error');
+  expect(stage.error()).toMatchObject({ code, ...(file ? { path: stage.w.path(file) } : {}) });
+}
 
 const EDITS = {
-  sheet: (s: Stage) => s.move(40),
-  field: (s: Stage) => s.retitle('work'),
-  reversal: (s: Stage) => s.reverse(),
+  sheet: (stage: Stage) => stage.move(40),
+  field: (stage: Stage) => stage.retitle('work'),
+  reversal: (stage: Stage) => stage.reverse(),
 };
 
 type Edit = keyof typeof EDITS;
@@ -63,33 +69,33 @@ describe('S-8 X came back and the contracts are refused: the next save writes on
     ['twin', 'sheet', 'leaves the view'],
     ['gone', 'reversal', 'nothing'],
   ])('%s, %s, meanwhile %s', async (place, edit, meanwhile) => {
-    const s = await edited();
+    const stage = await edited();
 
-    await lose(s, place);
+    await lose(stage, place);
     const file = NEW_FILE[place];
 
-    s.st.break('writeText', contractsFileOf(file));
-    EDITS[edit](s);
-    await s.save();
-    refused(s, 'io', contractsFileOf(file));
-    expect(await s.w.fileOf(X.id)).toBe(file);
-    expect(await s.w.has(contractsFileOf(file))).toBe(false);
-    await s.leave();
-    await cancelQuestion(s);
+    stage.st.break('writeText', contractsFileOf(file));
+    EDITS[edit](stage);
+    await stage.save();
+    refused(stage, 'io', contractsFileOf(file));
+    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(file);
+    expect(await stage.w.has(contractsFileOf(file))).toBe(false);
+    await stage.leave();
+    await cancelQuestion(stage);
 
     if (meanwhile !== 'nothing') {
-      s.open().contracts.leave();
+      stage.open().contracts.leave();
     }
 
-    s.st.mend();
-    const from = s.st.log.length;
-    const doc = docOf(s);
+    stage.st.mend();
+    const from = stage.st.log.length;
+    const doc = docOf(stage);
 
-    await s.save();
-    saved(s);
-    expect(await jsonAt(s, contractsFileOf(file))).toEqual(doc);
-    expect(await pairAt(s, file)).toEqual(edit === 'reversal' ? REVERSED : FORWARD);
-    expect(writesOf(s, file, from)).toBe(0);
+    await stage.save();
+    saved(stage);
+    expect(await jsonAt(stage, contractsFileOf(file))).toEqual(doc);
+    expect(await pairAt(stage, file)).toEqual(edit === 'reversal' ? REVERSED : FORWARD);
+    expect(writesOf(stage, file, from)).toBe(0);
   });
 });
 
@@ -100,21 +106,21 @@ it.each<[Edit, keyof typeof discardBy]>([
 ])(
   'S-9 X came back without contracts, %s: "Don’t save" lets the user out (%s)',
   async (edit, way) => {
-    const s = await edited();
+    const stage = await edited();
 
-    await takeOut(s);
-    s.st.break('writeText', XC);
-    EDITS[edit](s);
-    await s.save();
-    refused(s, 'io', XC);
-    const from = s.st.log.length;
+    await takeOut(stage);
+    stage.st.break('writeText', XC);
+    EDITS[edit](stage);
+    await stage.save();
+    refused(stage, 'io', XC);
+    const from = stage.st.log.length;
 
-    await discardBy[way](s);
+    await discardBy[way](stage);
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(allWrites(s, from)).toEqual([]);
-    expect(await s.w.fileOf(X.id)).toBe(X.file);
-    expect(await s.w.has(XC)).toBe(false);
-    const schema = await jsonAt(s, X.file);
+    expect(allWrites(stage, from)).toEqual([]);
+    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.w.has(XC)).toBe(false);
+    const schema = await jsonAt(stage, SCHEMA_X.file);
 
     expect(schema.edges[0]!.from.node).toBe(edit === 'reversal' ? 'n_2' : 'n_1');
 
@@ -123,68 +129,78 @@ it.each<[Edit, keyof typeof discardBy]>([
     }
 
     // the view of the contracts of the project opened anew says that the file is not there
-    expect((await reopened(s)).contracts).toMatchObject({ ok: true, value: { kind: 'absent' } });
+    expect((await reopened(stage)).contracts).toMatchObject({
+      ok: true,
+      value: { kind: 'absent' },
+    });
   },
 );
 
 describe('S-10 the schema is in the project and the contracts are refused: the reversal writes no schema', () => {
-  it.each<[string, (s: Stage) => unknown, string]>([
-    ['no room for the contracts', (s) => s.st.break('writeText', XC), 'io'],
+  it.each<[string, (stage: Stage) => unknown, string]>([
+    ['no room for the contracts', (stage) => stage.st.break('writeText', XC), 'io'],
     [
       'a live Y has the same contracts file',
-      (s) => s.w.edit((all) => [...all, { id: 'sch_y', file: 'schemas/X.json', name: 'y' }]),
+      (stage) =>
+        stage.w.edit((all) => [...all, { id: 'sch_y', file: 'schemas/X.json', name: 'y' }]),
       'contracts_path_conflict',
     ],
     [
       'x.json has the id of another',
-      (s) => s.w.put(X.file, text(schemaOf('sch_other', 'other'))),
+      (stage) => stage.w.put(SCHEMA_X.file, toJsonText(schemaOf('sch_other', 'other'))),
       'schema_mismatch',
     ],
-    ['project.json cannot be read', (s) => s.st.break('readText', MANIFEST), 'manifest_unreadable'],
+    [
+      'project.json cannot be read',
+      (stage) => stage.st.break('readText', MANIFEST),
+      'manifest_unreadable',
+    ],
   ])('%s', async (_label, arrange, code) => {
-    const s = await edited();
+    const stage = await edited();
 
-    await arrange(s);
-    const before = await s.w.snap();
+    await arrange(stage);
+    const before = await stage.w.snap();
 
-    s.reverse();
-    await s.save();
-    refused(s, code);
-    await s.save();
-    refused(s, code);
-    expect(writesOf(s, X.file)).toBe(0);
-    expect(await s.w.snap()).toEqual(before);
-    await discardBy.leave(s);
-    expect(await s.w.snap()).toEqual(before);
+    stage.reverse();
+    await stage.save();
+    refused(stage, code);
+    await stage.save();
+    refused(stage, code);
+    expect(writesOf(stage, SCHEMA_X.file)).toBe(0);
+    expect(await stage.w.snap()).toEqual(before);
+    await discardBy.leave(stage);
+    expect(await stage.w.snap()).toEqual(before);
   });
 });
 
 it('S-11 X is put back before the repeat: the answer of now decides the order, not the memory', async () => {
-  const s = await edited();
-  const [sheet, contracts] = [await s.w.get(X.file), await s.w.get(XC)];
+  const stage = await edited();
+  const [sheet, contracts] = [await stage.w.get(SCHEMA_X.file), await stage.w.get(XC)];
 
-  await takeOut(s);
-  s.st.break('writeText', X.file);
-  s.reverse();
-  await s.save();
-  refused(s, 'io', X.file);
-  await s.w.put(X.file, sheet);
-  await s.w.put(XC, contracts);
-  await s.w.edit((all) => [...all, { id: X.id, file: X.file, name: 'x' }]);
-  s.st.mend();
-  s.st.break('writeText', XC);
-  await s.save();
-  expect(s.status()).toBe('error');
-  expect([await s.w.get(X.file), await s.w.get(XC)]).toEqual([sheet, contracts]);
-  s.st.mend();
-  const from = s.st.log.length;
+  await takeOut(stage);
+  stage.st.break('writeText', SCHEMA_X.file);
+  stage.reverse();
+  await stage.save();
+  refused(stage, 'io', SCHEMA_X.file);
+  await stage.w.put(SCHEMA_X.file, sheet);
+  await stage.w.put(XC, contracts);
+  await stage.w.edit((all) => [...all, { id: SCHEMA_X.id, file: SCHEMA_X.file, name: 'x' }]);
+  stage.st.mend();
+  stage.st.break('writeText', XC);
+  await stage.save();
+  expect(stage.status()).toBe('error');
+  expect([await stage.w.get(SCHEMA_X.file), await stage.w.get(XC)]).toEqual([sheet, contracts]);
+  stage.st.mend();
+  const from = stage.st.log.length;
 
-  await s.save();
-  saved(s);
-  expect(await pairAt(s, X.file)).toEqual(REVERSED);
-  const calls = s.calls(from);
+  await stage.save();
+  saved(stage);
+  expect(await pairAt(stage, SCHEMA_X.file)).toEqual(REVERSED);
+  const calls = stage.calls(from);
 
-  expect(calls.indexOf(`writeText ${X.file}`)).toBeGreaterThan(calls.indexOf(`writeText ${XC}`));
+  expect(calls.indexOf(`writeText ${SCHEMA_X.file}`)).toBeGreaterThan(
+    calls.indexOf(`writeText ${XC}`),
+  );
 });
 
 it.each<[Place, Edit]>([
@@ -195,28 +211,28 @@ it.each<[Place, Edit]>([
 ])(
   'S-12 %s, %s: the schema cannot be written, so no contracts, and its reason is told',
   async (place, edit) => {
-    const s = await edited();
+    const stage = await edited();
 
-    await lose(s, place);
-    const before = await s.w.snap();
+    await lose(stage, place);
+    const before = await stage.w.snap();
 
-    s.st.break('writeText', NEW_FILE[place]);
-    EDITS[edit](s);
-    await s.save();
-    refused(s, 'io', NEW_FILE[place]);
-    expect(await s.w.snap()).toEqual(before);
-    expect(writesOf(s, NEW_FILE[place])).toBe(1);
-    expect(s.calls().filter((c) => c.startsWith('writeText') && c.includes('.contracts.'))).toEqual(
-      [],
-    );
-    expect(s.open().persistence.hasUnsavedChanges()).toBe(true);
+    stage.st.break('writeText', NEW_FILE[place]);
+    EDITS[edit](stage);
+    await stage.save();
+    refused(stage, 'io', NEW_FILE[place]);
+    expect(await stage.w.snap()).toEqual(before);
+    expect(writesOf(stage, NEW_FILE[place])).toBe(1);
+    expect(
+      stage.calls().filter((call) => call.startsWith('writeText') && call.includes('.contracts.')),
+    ).toEqual([]);
+    expect(stage.open().persistence.hasUnsavedChanges()).toBe(true);
 
     if (edit === 'field') {
-      expect(JSON.stringify(docOf(s))).toContain('work');
+      expect(JSON.stringify(docOf(stage))).toContain('work');
     }
 
-    await discardBy.leave(s);
-    expect(await s.w.snap()).toEqual(before);
+    await discardBy.leave(stage);
+    expect(await stage.w.snap()).toEqual(before);
   },
 );
 
@@ -240,41 +256,48 @@ describe('S-18, S-37 X is removed in this window: the late save does not bring i
     },
     { label: 'the contracts', place: 'whole', edit: 'reversal', at: [XC, 'writeText'] },
     { label: 'S-37 the save waits', place: 'x.json stays', edit: 'sheet' },
-    { label: 'S-37 x.json', place: 'x.json stays', edit: 'sheet', at: [X.file, 'writeText'] },
+    {
+      label: 'S-37 x.json',
+      place: 'x.json stays',
+      edit: 'sheet',
+      at: [SCHEMA_X.file, 'writeText'],
+    },
     { label: 'S-37 the contracts', place: 'x.json stays', edit: 'sheet', at: [XC, 'writeText'] },
   ])('$label, X is $place, $edit', async ({ place, edit, at }) => {
-    const s = await edited({ autosave: true });
+    const stage = await edited({ autosave: true });
 
     if (place === 'x.json stays') {
-      await takeOut(s, [XC]);
+      await takeOut(stage, [XC]);
     } else if (place !== 'whole') {
-      await lose(s, place);
+      await lose(stage, place);
     }
 
-    const rest = await others(s, place === 'twin' ? 'twin' : 'gone');
-    const session = s.open();
+    const rest = await others(stage, place === 'twin' ? 'twin' : 'gone');
+    const session = stage.open();
 
     vi.useFakeTimers();
-    EDITS[edit](s);
+    EDITS[edit](stage);
     let removing: Promise<unknown>;
 
     if (at === undefined) {
       await vi.advanceTimersByTimeAsync(300);
-      removing = s.session.remove(X.id);
+      removing = stage.session.remove(SCHEMA_X.id);
     } else {
-      const gate = park(s, at[0], 1, at[1]);
+      const gate = park(stage, at[0], 1, at[1]);
       let parked = false;
 
-      void gate.reached.then(() => (parked = true));
+      void gate.reached.then(() => {
+        parked = true;
+      });
       await vi.advanceTimersByTimeAsync(1100);
       expect(parked).toBe(true);
-      removing = s.session.remove(X.id);
+      removing = stage.session.remove(SCHEMA_X.id);
       gate.go();
     }
 
     const check = async () => {
-      expect(await s.w.fileOf(X.id)).toBeUndefined();
-      const files = await s.w.snap();
+      expect(await stage.w.fileOf(SCHEMA_X.id)).toBeUndefined();
+      const files = await stage.w.snap();
 
       for (const [name, content] of Object.entries(files)) {
         if (name.startsWith('schemas/')) {
@@ -282,19 +305,19 @@ describe('S-18, S-37 X is removed in this window: the late save does not bring i
         }
       }
 
-      expect(await others(s, place === 'twin' ? 'twin' : 'gone')).toEqual(rest);
+      expect(await others(stage, place === 'twin' ? 'twin' : 'gone')).toEqual(rest);
     };
 
     await vi.advanceTimersByTimeAsync(500);
     await removing;
     await vi.advanceTimersByTimeAsync(100);
-    expect(s.open()).not.toBe(session);
-    expect(s.open().schemaId).not.toBe(X.id);
+    expect(stage.open()).not.toBe(session);
+    expect(stage.open().schemaId).not.toBe(SCHEMA_X.id);
     await check();
     await vi.advanceTimersByTimeAsync(2000);
     await check();
     vi.useRealTimers();
-    await leaveQuietly(s);
+    await leaveQuietly(stage);
     await check();
   });
 });
@@ -306,21 +329,23 @@ describe('S-19 a way out in the middle of the return waits for both parts', () =
     [false, 'sheet', 'close'],
     [true, 'sheet', 'select'],
   ])('autosave %s, %s, %s', async (autosave, edit, way) => {
-    const s = await edited({ autosave });
+    const stage = await edited({ autosave });
 
-    await takeOut(s);
-    EDITS[edit](s);
-    const gate = park(s, X.file);
-    const saving = s.save();
+    await takeOut(stage);
+    EDITS[edit](stage);
+    const gate = park(stage, SCHEMA_X.file);
+    const saving = stage.save();
 
     await parkedIn(gate, saving);
 
     if (way === 'close') {
-      const { guard, close } = guardOf(s, autosave);
+      const { guard, close } = guardOf(stage, autosave);
       const closing = close();
       let closed = false;
 
-      void closing.done.then(() => (closed = true));
+      void closing.done.then(() => {
+        closed = true;
+      });
       await new Promise((resolve) => setTimeout(resolve, 30));
       expect(closed).toBe(false);
 
@@ -340,26 +365,26 @@ describe('S-19 a way out in the middle of the return waits for both parts', () =
       expect(closing.stopped()).toBe(false);
     } else {
       if (way === 'leave') {
-        s.session.leave();
+        stage.session.leave();
       } else {
-        s.session.select(Z.id);
+        stage.session.select(SCHEMA_Z.id);
       }
 
       gate.go();
       await until(() =>
         way === 'leave'
-          ? expect(s.onLeave).toHaveBeenCalledTimes(1)
-          : expect(s.open().schemaId).toBe(Z.id),
+          ? expect(stage.onLeave).toHaveBeenCalledTimes(1)
+          : expect(stage.open().schemaId).toBe(SCHEMA_Z.id),
       );
-      expect(s.question()).toBeNull();
+      expect(stage.question()).toBeNull();
     }
 
     await saving;
-    expect(await s.w.fileOf(X.id)).toBe(X.file);
-    expect(await pairAt(s, X.file)).toEqual(edit === 'reversal' ? REVERSED : FORWARD);
+    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await pairAt(stage, SCHEMA_X.file)).toEqual(edit === 'reversal' ? REVERSED : FORWARD);
 
     if (edit === 'field') {
-      expect(await s.titleOnDisk()).toBe('work');
+      expect(await stage.titleOnDisk()).toBe('work');
     }
   });
 });
@@ -367,127 +392,127 @@ describe('S-19 a way out in the middle of the return waits for both parts', () =
 describe('S-20 what is known of X says nothing of Z', () => {
   const ZC = OF_Z[1];
   const atZ = async () => {
-    const s = await edited();
+    const stage = await edited();
 
-    await takeOut(s);
-    s.st.break('writeText', X.file);
-    s.move(40);
-    await s.save();
-    expect(s.status()).toBe('error');
-    await discardBy.select(s);
-    s.st.mend();
-    await s.open().contracts.enter();
-    s.retitle('of Z');
-    await s.save();
-    saved(s);
-    s.st.log = [];
+    await takeOut(stage);
+    stage.st.break('writeText', SCHEMA_X.file);
+    stage.move(40);
+    await stage.save();
+    expect(stage.status()).toBe('error');
+    await discardBy.select(stage);
+    stage.st.mend();
+    await stage.open().contracts.enter();
+    stage.retitle('of Z');
+    await stage.save();
+    saved(stage);
+    stage.st.log = [];
 
-    return s;
+    return stage;
   };
 
-  const noX = async (s: Stage) => {
-    expect(await s.w.fileOf(X.id)).toBeUndefined();
-    expect((await s.w.names()).filter((n) => n.startsWith('x'))).toEqual([]);
+  const noX = async (stage: Stage) => {
+    expect(await stage.w.fileOf(SCHEMA_X.id)).toBeUndefined();
+    expect((await stage.w.names()).filter((name) => name.startsWith('x'))).toEqual([]);
   };
 
   it('the sheet of Z is edited: its contracts are not written', async () => {
-    const s = await atZ();
+    const stage = await atZ();
 
-    s.move(70);
-    await s.save();
-    saved(s);
-    expect(writesOf(s, ZC)).toBe(0);
-    await noX(s);
+    stage.move(70);
+    await stage.save();
+    saved(stage);
+    expect(writesOf(stage, ZC)).toBe(0);
+    await noX(stage);
   });
   it('an edge of Z is reversed and its contracts are refused: z.json is as it was', async () => {
-    const s = await atZ();
-    const before = await s.w.get(Z.file);
+    const stage = await atZ();
+    const before = await stage.w.get(SCHEMA_Z.file);
 
-    s.st.break('writeText', ZC);
-    s.reverse();
-    await s.save();
-    refused(s, 'io', ZC);
-    expect(await s.w.get(Z.file)).toBe(before);
-    await noX(s);
+    stage.st.break('writeText', ZC);
+    stage.reverse();
+    await stage.save();
+    refused(stage, 'io', ZC);
+    expect(await stage.w.get(SCHEMA_Z.file)).toBe(before);
+    await noX(stage);
   });
   it('Z is taken out too and its sheet is edited: it comes back with its contracts, X does not', async () => {
-    const s = await atZ();
+    const stage = await atZ();
 
-    await s.w.edit((all) => all.filter((e) => e.id !== Z.id));
-    await s.w.remove(Z.file);
-    await s.w.remove(ZC);
-    s.move(70);
-    await s.save();
-    saved(s);
-    expect(await s.w.fileOf(Z.id)).toBe(Z.file);
-    expect(await jsonAt(s, ZC)).toEqual(docOf(s));
-    await noX(s);
+    await stage.w.edit((all) => all.filter((entry) => entry.id !== SCHEMA_Z.id));
+    await stage.w.remove(SCHEMA_Z.file);
+    await stage.w.remove(ZC);
+    stage.move(70);
+    await stage.save();
+    saved(stage);
+    expect(await stage.w.fileOf(SCHEMA_Z.id)).toBe(SCHEMA_Z.file);
+    expect(await jsonAt(stage, ZC)).toEqual(docOf(stage));
+    await noX(stage);
   });
 });
 
 describe('S-24 the contracts of X stayed: no half after any refusal (G-26)', () => {
   it.each(['the contracts', 'x.json', 'project.json'] as const)('%s refuse(s)', async (what) => {
-    const s = await stage();
+    const stage = await createStage();
 
-    await takeOut(s, [X.file]);
-    await s.open().contracts.enter();
-    expect(s.editor().contracts.kind).toBe('ready');
-    const old = await s.w.get(XC);
+    await takeOut(stage, [SCHEMA_X.file]);
+    await stage.open().contracts.enter();
+    expect(stage.editor().contracts.kind).toBe('ready');
+    const old = await stage.w.get(XC);
 
-    s.st.break(
+    stage.st.break(
       'writeText',
-      { 'the contracts': XC, 'x.json': X.file, 'project.json': MANIFEST }[what],
+      { 'the contracts': XC, 'x.json': SCHEMA_X.file, 'project.json': MANIFEST }[what],
     );
-    s.reverse();
-    await s.save();
-    expect(s.status()).toBe('error');
+    stage.reverse();
+    await stage.save();
+    expect(stage.status()).toBe('error');
 
     if (what === 'project.json') {
-      expect(await pairAt(s, X.file)).toEqual(REVERSED);
+      expect(await pairAt(stage, SCHEMA_X.file)).toEqual(REVERSED);
     } else {
-      expect(await s.w.has(X.file)).toBe(false);
+      expect(await stage.w.has(SCHEMA_X.file)).toBe(false);
     }
 
     if (what === 'the contracts') {
-      expect(await s.w.get(XC)).toBe(old);
+      expect(await stage.w.get(XC)).toBe(old);
     }
 
     // the contracts are turned and there is no schema beside them: С-27
     const half = what === 'x.json';
 
     if (half) {
-      expect((await jsonAt(s, XC)).edges.e_1[0]!.responsibility).toEqual({ to: 'A' });
+      expect((await jsonAt(stage, XC)).edges.e_1[0]!.responsibility).toEqual({ to: 'A' });
     }
 
-    expect((await s.leave()).hasHalfSavedLink ?? false).toBe(half);
-    await cancelQuestion(s);
-    s.st.mend();
-    await s.save();
-    saved(s);
-    expect(await s.w.fileOf(X.id)).toBe(X.file);
-    expect(await pairAt(s, X.file)).toEqual(REVERSED);
-    expect(await s.copies()).toEqual([]);
+    expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(half);
+    await cancelQuestion(stage);
+    stage.st.mend();
+    await stage.save();
+    saved(stage);
+    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await pairAt(stage, SCHEMA_X.file)).toEqual(REVERSED);
+    expect(await stage.copies()).toEqual([]);
   });
 
   it('a field is edited, the contracts land and x.json is refused: not saved, and the project opened anew keeps them', async () => {
-    const s = await edited();
+    const stage = await edited();
 
-    await takeOut(s, [X.file]);
-    s.st.break('writeText', X.file);
-    s.retitle('work');
-    await s.save();
-    refused(s, 'io', X.file);
-    expect(await s.titleOnDisk()).toBe('work');
-    expect(s.open().persistence.hasUnsavedChanges()).toBe(true);
+    await takeOut(stage, [SCHEMA_X.file]);
+    stage.st.break('writeText', SCHEMA_X.file);
+    stage.retitle('work');
+    await stage.save();
+    refused(stage, 'io', SCHEMA_X.file);
+    expect(await stage.titleOnDisk()).toBe('work');
+    expect(stage.open().persistence.hasUnsavedChanges()).toBe(true);
     // another window opens the folder meanwhile: what it takes for an orphan is not lost
-    await (await s.w.open()).loadContracts(Z.id);
-    s.st.mend();
-    await s.save();
-    saved(s);
-    expect(await s.titleOnDisk()).toBe('work');
-    expect(await s.w.fileOf(X.id)).toBe(X.file);
-    await s.w.healthy();
-    expect(await s.titleOnDisk()).toBe('work');
+    await (await stage.w.open()).loadContracts(SCHEMA_Z.id);
+    stage.st.mend();
+    await stage.save();
+    saved(stage);
+    expect(await stage.titleOnDisk()).toBe('work');
+    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    await stage.w.healthy();
+    expect(await stage.titleOnDisk()).toBe('work');
   });
 });
 
@@ -497,26 +522,26 @@ it.each<[Place, 'leave' | 'close']>([
 ])(
   'S-25 the reversal wrote only the schema, project.json is never written (%s): "Don’t save" by %s',
   async (place, way) => {
-    const s = await edited();
+    const stage = await edited();
 
-    await lose(s, place);
-    const [manifest, rest] = [await s.w.get(MANIFEST), await others(s, place)];
+    await lose(stage, place);
+    const [manifest, rest] = [await stage.w.get(MANIFEST), await others(stage, place)];
 
-    s.st.break('writeText', MANIFEST);
-    s.reverse();
-    await s.save();
-    refused(s, 'io', MANIFEST);
-    expect(await s.w.has(NEW_FILE[place])).toBe(true);
-    expect(await s.w.has(contractsFileOf(NEW_FILE[place]))).toBe(false);
-    await discardBy[way](s);
-    expect(await s.w.get(MANIFEST)).toBe(manifest);
-    expect(await others(s, place)).toEqual(rest);
+    stage.st.break('writeText', MANIFEST);
+    stage.reverse();
+    await stage.save();
+    refused(stage, 'io', MANIFEST);
+    expect(await stage.w.has(NEW_FILE[place])).toBe(true);
+    expect(await stage.w.has(contractsFileOf(NEW_FILE[place]))).toBe(false);
+    await discardBy[way](stage);
+    expect(await stage.w.get(MANIFEST)).toBe(manifest);
+    expect(await others(stage, place)).toEqual(rest);
   },
 );
 
 describe('S-26, S-36 contracts nobody changed here, and their file beside the record that comes back (FR-3, G-28)', () => {
   const NEWER = mine('later', { formatVersion: 99 });
-  const Z_THERE = text(contractsOf(Z.id, '/put there'));
+  const Z_THERE = toJsonText(contractsOf(SCHEMA_Z.id, '/put there'));
 
   /** The same contracts, the keys turned round and other indents. */
   const turned = (value: unknown): unknown => {
@@ -531,7 +556,7 @@ describe('S-26, S-36 contracts nobody changed here, and their file beside the re
     return Object.fromEntries(
       Object.entries(value)
         .reverse()
-        .map(([k, v]) => [k, turned(v)]),
+        .map(([key, item]) => [key, turned(item)]),
     );
   };
 
@@ -549,146 +574,151 @@ describe('S-26, S-36 contracts nobody changed here, and their file beside the re
     ['changed outside', [], () => mine('theirs'), 'saved', 'copied'],
     ['of a newer version', [], () => NEWER, 'newer_version', 'kept'],
     ['of the live Z', [], () => Z_THERE, 'schema_mismatch', 'kept'],
-    ['S-26 equal', [X.file], (now) => now, 'saved', 'kept'],
-    ['S-26 changed outside', [X.file], () => mine('theirs'), 'saved', 'copied'],
+    ['S-26 equal', [SCHEMA_X.file], (now) => now, 'saved', 'kept'],
+    ['S-26 changed outside', [SCHEMA_X.file], () => mine('theirs'), 'saved', 'copied'],
   ])('%s', async (_label, files, there, outcome, what) => {
-    const s = await edited();
+    const stage = await edited();
 
-    await takeOut(s, files);
-    const content = there(await s.w.get(XC));
+    await takeOut(stage, files);
+    const content = there(await stage.w.get(XC));
 
     if (content === null) {
-      await s.w.remove(XC);
+      await stage.w.remove(XC);
     } else {
-      await s.w.put(XC, content);
+      await stage.w.put(XC, content);
     }
 
     for (const [i, x] of [40, 50].entries()) {
-      const from = s.st.log.length;
+      const from = stage.st.log.length;
 
-      s.move(x);
-      await s.save();
+      stage.move(x);
+      await stage.save();
 
       if (outcome === 'saved') {
-        saved(s);
+        saved(stage);
       } else {
-        refused(s, outcome, XC);
+        refused(stage, outcome, XC);
       }
 
-      expect(await s.w.fileOf(X.id)).toBe(X.file);
-      expect((await s.nodeOnDisk()).x).toBe(x);
-      expect(writesOf(s, XC, from)).toBe(i === 0 && what !== 'kept' ? 1 : 0);
+      expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+      expect((await stage.nodeOnDisk()).x).toBe(x);
+      expect(writesOf(stage, XC, from)).toBe(i === 0 && what !== 'kept' ? 1 : 0);
     }
 
     if (what === 'kept') {
-      expect(await s.w.get(XC)).toBe(content);
+      expect(await stage.w.get(XC)).toBe(content);
     } else {
-      expect(await jsonAt(s, XC)).toEqual(docOf(s));
+      expect(await jsonAt(stage, XC)).toEqual(docOf(stage));
     }
 
-    const copies = await s.copies();
+    const copies = await stage.copies();
 
     expect(copies).toHaveLength(what === 'copied' ? 1 : 0);
-    const { notice } = s.session.getSnapshot();
+    const { notice } = stage.session.getSnapshot();
 
     if (what === 'copied') {
-      expect(await s.w.get(`schemas/${copies[0]}`)).toBe(content);
-      expect(notice).toEqual({ kind: 'contractsAside', path: s.w.path(`schemas/${copies[0]}`) });
+      expect(await stage.w.get(`schemas/${copies[0]}`)).toBe(content);
+      expect(notice).toEqual({
+        kind: 'contractsAside',
+        path: stage.w.path(`schemas/${copies[0]}`),
+      });
     } else {
       expect(notice).toBeNull();
     }
   });
 
   it('refused once by the disk, their edit is still copied by the next save', async () => {
-    const s = await edited();
+    const stage = await edited();
 
-    await s.dropEntry();
-    await s.w.put(XC, mine('theirs'));
-    s.st.break('writeText', XC);
-    s.move(40);
-    await s.save();
-    refused(s, 'io', XC);
-    s.st.mend();
-    await s.save();
-    saved(s);
-    const copies = await s.copies();
+    await stage.dropEntry();
+    await stage.w.put(XC, mine('theirs'));
+    stage.st.break('writeText', XC);
+    stage.move(40);
+    await stage.save();
+    refused(stage, 'io', XC);
+    stage.st.mend();
+    await stage.save();
+    saved(stage);
+    const copies = await stage.copies();
 
-    expect(await Promise.all(copies.map((n) => s.w.get(`schemas/${n}`)))).toEqual([mine('theirs')]);
-    expect(await s.titleOnDisk()).toBe('loaded');
+    expect(await Promise.all(copies.map((copy) => stage.w.get(`schemas/${copy}`)))).toEqual([
+      mine('theirs'),
+    ]);
+    expect(await stage.titleOnDisk()).toBe('loaded');
   });
 
-  it.each<[string, (s: Stage) => void, (doc: string) => void]>([
-    ['a field is edited', (s) => s.retitle('work'), (doc) => expect(doc).toContain('work')],
+  it.each<[string, (stage: Stage) => void, (doc: string) => void]>([
+    ['a field is edited', (stage) => stage.retitle('work'), (doc) => expect(doc).toContain('work')],
     [
       'the last contract is removed',
-      (s) => s.dispatch({ type: 'removeContract', edgeId: 'e_1', contractId: 'c_1' }),
+      (stage) => stage.dispatch({ type: 'removeContract', edgeId: 'e_1', contractId: 'c_1' }),
       (doc) => expect(JSON.parse(doc).edges.e_1 ?? []).toEqual([]),
     ],
   ])(
     'refused, then %s here and their file changes: a copy of theirs, the edit is written',
     async (_l, act, check) => {
-      const s = await edited();
+      const stage = await edited();
 
-      await s.dropEntry();
-      await s.w.remove(XC);
-      s.st.break('writeText', XC);
-      s.move(40);
-      await s.save();
-      refused(s, 'io', XC);
-      s.st.mend();
-      await s.w.put(XC, mine('theirs'));
-      act(s);
-      await s.save();
-      saved(s);
-      const copies = await s.copies();
+      await stage.dropEntry();
+      await stage.w.remove(XC);
+      stage.st.break('writeText', XC);
+      stage.move(40);
+      await stage.save();
+      refused(stage, 'io', XC);
+      stage.st.mend();
+      await stage.w.put(XC, mine('theirs'));
+      act(stage);
+      await stage.save();
+      saved(stage);
+      const copies = await stage.copies();
 
-      expect(await Promise.all(copies.map((n) => s.w.get(`schemas/${n}`)))).toEqual([
+      expect(await Promise.all(copies.map((copy) => stage.w.get(`schemas/${copy}`)))).toEqual([
         mine('theirs'),
       ]);
-      check(await s.w.get(XC));
+      check(await stage.w.get(XC));
     },
   );
 });
 
 it('S-34 the contracts are erased once and x.json is refused: a half, as in С-27', async () => {
-  const s = await edited();
-  const sheet = await s.w.get(X.file);
+  const stage = await edited();
+  const sheet = await stage.w.get(SCHEMA_X.file);
 
-  s.afterWrite(async () => {
-    await takeOut(s, [XC]);
-    s.st.break('writeText', X.file);
+  stage.afterWrite(async () => {
+    await takeOut(stage, [XC]);
+    stage.st.break('writeText', SCHEMA_X.file);
   });
-  s.reverse();
-  await s.save();
-  expect(s.status()).toBe('error');
-  expect(await s.w.get(X.file)).toBe(sheet);
-  expect((await jsonAt(s, XC)).edges.e_1[0]!.responsibility).toEqual({ to: 'A' });
-  expect((await s.leave()).hasHalfSavedLink).toBe(true);
-  await cancelQuestion(s);
-  s.st.mend();
-  await s.save();
-  saved(s);
-  expect(await pairAt(s, X.file)).toEqual(REVERSED);
+  stage.reverse();
+  await stage.save();
+  expect(stage.status()).toBe('error');
+  expect(await stage.w.get(SCHEMA_X.file)).toBe(sheet);
+  expect((await jsonAt(stage, XC)).edges.e_1[0]!.responsibility).toEqual({ to: 'A' });
+  expect((await stage.leave()).hasHalfSavedLink).toBe(true);
+  await cancelQuestion(stage);
+  stage.st.mend();
+  await stage.save();
+  saved(stage);
+  expect(await pairAt(stage, SCHEMA_X.file)).toEqual(REVERSED);
 });
 
 it('S-38 the record came back and the contracts are refused: the next save writes only them', async () => {
-  const s = await edited();
+  const stage = await edited();
 
-  await takeOut(s, [XC]);
-  s.st.break('writeText', XC);
-  s.move(40);
-  await s.save();
-  refused(s, 'io', XC);
-  expect(await s.w.fileOf(X.id)).toBe(X.file);
-  expect((await s.leave()).hasHalfSavedLink ?? false).toBe(false);
-  await cancelQuestion(s);
-  s.st.mend();
-  const from = s.st.log.length;
+  await takeOut(stage, [XC]);
+  stage.st.break('writeText', XC);
+  stage.move(40);
+  await stage.save();
+  refused(stage, 'io', XC);
+  expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+  expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(false);
+  await cancelQuestion(stage);
+  stage.st.mend();
+  const from = stage.st.log.length;
 
-  await s.save();
-  saved(s);
-  expect(await jsonAt(s, XC)).toEqual(docOf(s));
-  expect(writesOf(s, X.file, from)).toBe(0);
+  await stage.save();
+  saved(stage);
+  expect(await jsonAt(stage, XC)).toEqual(docOf(stage));
+  expect(writesOf(stage, SCHEMA_X.file, from)).toBe(0);
 });
 
 describe('S-42 nothing to write beside the record that came back: no file and no read', () => {
@@ -697,24 +727,24 @@ describe('S-42 nothing to write beside the record that came back: no file and no
     ['the document is empty', true, 1],
   ])('%s', async (_label, open, reads) => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const s = await stage();
+    const stage = await createStage();
 
     if (open) {
-      await s.w.put(XC, text({ formatVersion: 1, schemaId: X.id, edges: {} }));
-      await s.open().contracts.enter();
-      await s.save();
-      saved(s);
+      await stage.w.put(XC, toJsonText({ formatVersion: 1, schemaId: SCHEMA_X.id, edges: {} }));
+      await stage.open().contracts.enter();
+      await stage.save();
+      saved(stage);
     }
 
-    await takeOut(s, [XC]);
-    const from = s.st.log.length;
+    await takeOut(stage, [XC]);
+    const from = stage.st.log.length;
 
-    s.move(40);
-    await s.save();
-    saved(s);
-    expect(await s.w.fileOf(X.id)).toBe(X.file);
-    expect(await s.w.has(XC)).toBe(false);
-    const read = s.calls(from).filter((c) => c.startsWith('read') && c.endsWith(XC));
+    stage.move(40);
+    await stage.save();
+    saved(stage);
+    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.w.has(XC)).toBe(false);
+    const read = stage.calls(from).filter((call) => call.startsWith('read') && call.endsWith(XC));
 
     expect(read.length).toBeLessThanOrEqual(reads);
     expect(errors).not.toHaveBeenCalled();
@@ -723,71 +753,77 @@ describe('S-42 nothing to write beside the record that came back: no file and no
 
 describe('S-44 the former file of X itself is put in the place of the written one (G-42)', () => {
   it('the former contracts: the edit is on the disk, no copies', async () => {
-    const s = await edited();
-    const old = await s.w.get(XC);
+    const stage = await edited();
+    const old = await stage.w.get(XC);
 
-    s.afterWrite(async () => {
-      await s.dropEntry();
-      await s.w.put(XC, old);
+    stage.afterWrite(async () => {
+      await stage.dropEntry();
+      await stage.w.put(XC, old);
     });
-    s.retitle('work');
-    await s.save();
-    saved(s);
-    expect(await s.titleOnDisk()).toBe('work');
-    expect(await s.w.fileOf(X.id)).toBe(X.file);
-    expect(await s.copies()).toEqual([]);
+    stage.retitle('work');
+    await stage.save();
+    saved(stage);
+    expect(await stage.titleOnDisk()).toBe('work');
+    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.copies()).toEqual([]);
   });
   it('contracts of X of a newer version: refused, the edit stays in the window', async () => {
-    const s = await edited();
+    const stage = await edited();
     const newer = mine('later', { formatVersion: 99 });
 
-    s.afterWrite(async () => {
-      await s.dropEntry();
-      await s.w.put(XC, newer);
+    stage.afterWrite(async () => {
+      await stage.dropEntry();
+      await stage.w.put(XC, newer);
     });
-    s.retitle('work');
-    await s.save();
-    refused(s, 'newer_version', XC);
-    expect(await s.w.get(XC)).toBe(newer);
-    expect(await s.w.fileOf(X.id)).toBeUndefined();
-    expect(JSON.stringify(docOf(s))).toContain('work');
-    expect(s.open().persistence.hasUnsavedChanges()).toBe(true);
+    stage.retitle('work');
+    await stage.save();
+    refused(stage, 'newer_version', XC);
+    expect(await stage.w.get(XC)).toBe(newer);
+    expect(await stage.w.fileOf(SCHEMA_X.id)).toBeUndefined();
+    expect(JSON.stringify(docOf(stage))).toContain('work');
+    expect(stage.open().persistence.hasUnsavedChanges()).toBe(true);
   });
 });
 
 describe('S-45 the path of X was given to Y and back, a file of another beside it (G-43)', () => {
   it.each<[string, string, boolean]>([
-    ['a schema that is not in the project', text(contractsOf('sch_gone', '/gone')), true],
-    ['the live Z', text(contractsOf(Z.id, '/z')), false],
+    ['a schema that is not in the project', toJsonText(contractsOf('sch_gone', '/gone')), true],
+    ['the live Z', toJsonText(contractsOf(SCHEMA_Z.id, '/z')), false],
   ])('%s', async (_label, there, passes) => {
-    const s = await edited();
+    const stage = await edited();
 
     // x.json is still of X, only the entry is of Y
-    await s.w.edit((all) =>
-      all.map((e) => (e.id === X.id ? { id: 'sch_y', file: X.file, name: 'y' } : e)),
+    await stage.w.edit((all) =>
+      all.map((entry) =>
+        entry.id === SCHEMA_X.id ? { id: 'sch_y', file: SCHEMA_X.file, name: 'y' } : entry,
+      ),
     );
-    s.retitle('work');
-    await s.save();
-    refused(s, 'contracts_path_conflict');
-    await s.w.edit((all) =>
-      all.map((e) => (e.id === 'sch_y' ? { id: X.id, file: X.file, name: 'x' } : e)),
+    stage.retitle('work');
+    await stage.save();
+    refused(stage, 'contracts_path_conflict');
+    await stage.w.edit((all) =>
+      all.map((entry) =>
+        entry.id === 'sch_y' ? { id: SCHEMA_X.id, file: SCHEMA_X.file, name: 'x' } : entry,
+      ),
     );
-    await s.w.put(XC, there);
-    await s.save();
-    const copies = await s.copies();
+    await stage.w.put(XC, there);
+    await stage.save();
+    const copies = await stage.copies();
 
     if (passes) {
-      saved(s);
-      expect(await s.titleOnDisk()).toBe('work');
-      expect(await Promise.all(copies.map((n) => s.w.get(`schemas/${n}`)))).toEqual([there]);
-      expect(s.session.getSnapshot().notice).toEqual({
+      saved(stage);
+      expect(await stage.titleOnDisk()).toBe('work');
+      expect(await Promise.all(copies.map((copy) => stage.w.get(`schemas/${copy}`)))).toEqual([
+        there,
+      ]);
+      expect(stage.session.getSnapshot().notice).toEqual({
         kind: 'contractsAside',
-        path: s.w.path(`schemas/${copies[0]}`),
+        path: stage.w.path(`schemas/${copies[0]}`),
         other: 'unknown',
       });
     } else {
-      refused(s, 'schema_mismatch');
-      expect(await s.w.get(XC)).toBe(there);
+      refused(stage, 'schema_mismatch');
+      expect(await stage.w.get(XC)).toBe(there);
       expect(copies).toEqual([]);
     }
   });

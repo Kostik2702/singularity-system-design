@@ -17,19 +17,23 @@ import { nodeByName, nodes, selectNode, setName } from './support';
 test.use({ locale: 'en-US' });
 
 type Name = 'Undo' | 'Redo';
+
 // оба вида могут быть в DOM: берётся видимая кнопка
-const btn = (page: Page, name: Name): Locator =>
-  page.locator(`[data-testid=btn-${name.toLowerCase()}]:visible`);
+function btn(page: Page, name: Name): Locator {
+  return page.locator(`[data-testid=btn-${name.toLowerCase()}]:visible`);
+}
+
 const NEXT: Record<Name, string> = { Undo: 'btn-redo', Redo: 'btn-save' };
 
 /** Уходы фокуса с кнопки, в том числе те, после которых фокус вернули. */
-const watchBlur = (el: Locator) =>
-  el.evaluate((n) => {
-    n.setAttribute('data-blurs', '0');
-    n.addEventListener('blur', () =>
-      n.setAttribute('data-blurs', String(Number(n.getAttribute('data-blurs')) + 1)),
+function watchBlur(el: Locator) {
+  return el.evaluate((target) => {
+    target.setAttribute('data-blurs', '0');
+    target.addEventListener('blur', () =>
+      target.setAttribute('data-blurs', String(Number(target.getAttribute('data-blurs')) + 1)),
     );
   });
+}
 
 async function expectSpent(el: Locator): Promise<void> {
   // браузер забирает фокус у `disabled` при отрисовке, а не сразу: смотреть надо после неё
@@ -151,9 +155,9 @@ test.describe('S-1: последний шаг не уводит фокус с к
       await el.focus();
       await watchBlur(el);
 
-      for (const n of made) {
+      for (const count of made) {
         await page.keyboard.press(combo);
-        await expect.poll(() => SCHEMA.made(page)).toBe(n);
+        await expect.poll(() => SCHEMA.made(page)).toBe(count);
       }
 
       await expectSpent(el);
@@ -168,12 +172,12 @@ test('S-3: удержанный Enter проходит все шаги и ост
 
   await undo.focus();
   await watchBlur(undo);
-  await undo.evaluate((n) => {
-    n.setAttribute('data-downs', '');
-    n.addEventListener('keydown', (e) =>
-      n.setAttribute(
+  await undo.evaluate((target) => {
+    target.setAttribute('data-downs', '');
+    target.addEventListener('keydown', (event) =>
+      target.setAttribute(
         'data-downs',
-        `${n.getAttribute('data-downs')}${(e as KeyboardEvent).repeat ? 'r' : 'd'}`,
+        `${target.getAttribute('data-downs')}${(event as KeyboardEvent).repeat ? 'r' : 'd'}`,
       ),
     );
   });
@@ -200,23 +204,34 @@ test('S-3: удержанный Enter проходит все шаги и ост
 });
 
 /** Стили кнопки и значка, когда переходы закончены. */
-const look = (el: Locator) =>
-  el.evaluate(async (n) => {
-    await Promise.all(n.getAnimations({ subtree: true }).map((a) => a.finished));
-    const of = (e: Element) => {
-      const s = getComputedStyle(e);
+function look(el: Locator) {
+  return el.evaluate(async (target) => {
+    await Promise.all(
+      target.getAnimations({ subtree: true }).map((animation) => animation.finished),
+    );
+    const of = (target: Element) => {
+      const style = getComputedStyle(target);
 
-      return [s.opacity, s.cursor, s.backgroundColor, s.color, s.borderTopColor];
+      return [
+        style.opacity,
+        style.cursor,
+        style.backgroundColor,
+        style.color,
+        style.borderTopColor,
+      ];
     };
 
-    return [of(n), of(n.querySelector('svg')!)];
+    return [of(target), of(target.querySelector('svg')!)];
   });
-const outline = (el: Locator) =>
-  el.evaluate((n) => {
-    const s = getComputedStyle(n);
+}
 
-    return s.outlineStyle === 'none' ? 0 : parseFloat(s.outlineWidth);
+function outline(el: Locator) {
+  return el.evaluate((target) => {
+    const style = getComputedStyle(target);
+
+    return style.outlineStyle === 'none' ? 0 : parseFloat(style.outlineWidth);
   });
+}
 
 async function tipOf(page: Page, el: Locator): Promise<string | null> {
   await el.hover({ force: true });
@@ -241,13 +256,13 @@ test.describe('S-6: недоступная кнопка выглядит как 
       await away(page);
 
       // образец: та же кнопка с настоящим `disabled`, как рисовалось до правки
-      await undo.evaluate((n) => {
-        const twin = n.cloneNode(true) as HTMLButtonElement;
+      await undo.evaluate((target) => {
+        const twin = target.cloneNode(true) as HTMLButtonElement;
 
         twin.removeAttribute('aria-disabled');
         twin.disabled = true;
         twin.dataset['testid'] = 'twin';
-        n.after(twin);
+        target.after(twin);
       });
       const twin = page.getByTestId('twin');
       const rest = await look(undo);
@@ -257,7 +272,7 @@ test.describe('S-6: недоступная кнопка выглядит как 
       await twin.hover({ force: true });
       const twinHover = await look(twin);
 
-      await twin.evaluate((n) => n.remove());
+      await twin.evaluate((target) => target.remove());
 
       const tip = await tipOf(page, undo); // подсказка видна - наведение дошло
       const hover = await look(undo);
@@ -276,16 +291,20 @@ test.describe('S-6: недоступная кнопка выглядит как 
       expect(await outline(undo)).toBeGreaterThanOrEqual(2);
 
       const result = await new AxeBuilder({ page }).include('header').analyze();
-      const bad = result.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''));
-
-      expect(bad.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
-      const seen = [...result.passes, ...result.incomplete].flatMap((r) =>
-        r.nodes.map((n) => n.html),
+      const bad = result.violations.filter((violation) =>
+        ['serious', 'critical'].includes(violation.impact ?? ''),
       );
 
-      expect(seen.some((h) => h.includes('btn-undo') && h.includes('aria-disabled="true"'))).toBe(
-        true,
+      expect(
+        bad.map((violation) => [violation.id, violation.nodes.map((node) => node.target)]),
+      ).toEqual([]);
+      const seen = [...result.passes, ...result.incomplete].flatMap((outcome) =>
+        outcome.nodes.map((node) => node.html),
       );
+
+      expect(
+        seen.some((html) => html.includes('btn-undo') && html.includes('aria-disabled="true"')),
+      ).toBe(true);
 
       // контроль: у доступной кнопки мышь меняет фон, подсказка и имя те же
       await selectNode(page, nodeByName(page, 'Billing'));

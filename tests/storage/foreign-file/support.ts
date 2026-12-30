@@ -2,15 +2,15 @@
 // contracts, and what gets put in place of `schemas/a.json` past the application.
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
-import { contractsOf, makeWorld, schemaOf, text } from '@tests/storage/stale-project/support';
+import { contractsOf, makeWorld, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Seed, World } from '@tests/storage/stale-project/support';
 
-export const A: Seed = { id: 'sch_a', name: 'Заказы', file: 'schemas/a.json' };
-export const B: Seed = { id: 'sch_b', name: 'Оплата', file: 'schemas/b.json' };
-export const D: Seed = { id: 'sch_d', name: 'Склад', file: 'schemas/d.json' };
+export const SCHEMA_A: Seed = { id: 'sch_a', name: 'Заказы', file: 'schemas/a.json' };
+export const SCHEMA_B: Seed = { id: 'sch_b', name: 'Оплата', file: 'schemas/b.json' };
+export const SCHEMA_D: Seed = { id: 'sch_d', name: 'Склад', file: 'schemas/d.json' };
 
 export async function shop(
-  seeds: readonly Seed[] = [A, B, D],
+  seeds: readonly Seed[] = [SCHEMA_A, SCHEMA_B, SCHEMA_D],
   on?: { inner: StorageAdapter; root: string },
 ): Promise<World> {
   let at = on;
@@ -22,26 +22,26 @@ export async function shop(
     at = { inner, root: '/work' };
   }
 
-  const w = await makeWorld(at.inner, at.root, seeds);
+  const world = await makeWorld(at.inner, at.root, seeds);
 
-  await w.put('project.json', text({ ...(await w.raw()), name: 'Магазин' }));
+  await world.put('project.json', toJsonText({ ...(await world.raw()), name: 'Магазин' }));
 
-  return w;
+  return world;
 }
 
 /** A link to a node that is not there: whole JSON with its own id and name, and it does not parse as a schema. */
-export const broken = (id: string, name: string): string => {
+export function broken(id: string, name: string): string {
   const schema = schemaOf(id, name) as unknown as { edges: { to: { node: string } }[] };
 
   schema.edges[0]!.to.node = 'n_nowhere';
 
-  return text(schema);
-};
+  return toJsonText(schema);
+}
 
-export const reserved = (id: string, name: string): string => {
+export function reserved(id: string, name: string): string {
   const schema = schemaOf(id, name) as unknown as { nodes: { id: string }[] };
 
-  return text({
+  return toJsonText({
     ...schema,
     nodes: [...schema.nodes, { id: 'constructor', type: 'service', name: 'x' }],
     layout: {
@@ -49,8 +49,12 @@ export const reserved = (id: string, name: string): string => {
       edges: { e_1: { waypoints: [] } },
     },
   });
-};
+}
 
-export const whole = (id: string, name: string, more: object = {}): string =>
-  text({ ...schemaOf(id, name), ...more });
-export const contracts = (schemaId: string): string => text(contractsOf(schemaId));
+export function whole(id: string, name: string, more: object = {}): string {
+  return toJsonText({ ...schemaOf(id, name), ...more });
+}
+
+export function contracts(schemaId: string): string {
+  return toJsonText(contractsOf(schemaId));
+}

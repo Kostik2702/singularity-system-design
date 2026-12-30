@@ -66,18 +66,25 @@ const census = vi.hoisted(() => {
 afterEach(cleanup);
 
 const ROWS = 50;
-const columns = (): DataTableColumn[] => [
-  { key: 'a', header: 'Field' },
-  { key: 'b', header: 'Type', width: '120px' },
-];
+
+function columns(): DataTableColumn[] {
+  return [
+    { key: 'a', header: 'Field' },
+    { key: 'b', header: 'Type', width: '120px' },
+  ];
+}
 
 /** Узлы ячеек строки: пока строка не менялась, они те же элементы, как у вызывающего, что держит их между отрисовками. */
-const cellsOf = (n: number, label = `v${n}`): DataTableRow['cells'] => ({
-  a: <span data-testid={`a${n}`}>{label}</span>,
-  b: `t${n}`,
-});
+function cellsOf(index: number, label = `v${index}`): DataTableRow['cells'] {
+  return {
+    a: <span data-testid={`a${index}`}>{label}</span>,
+    b: `t${index}`,
+  };
+}
 
-const rendersOfRows = () => census.counts.get('DataTableRowView') ?? 0;
+function rendersOfRows() {
+  return census.counts.get('DataTableRowView') ?? 0;
+}
 
 function update(rerender: () => void) {
   census.counts.clear();
@@ -88,8 +95,9 @@ function update(rerender: () => void) {
 
 describe('DataTable: перерисовка строк (NFR-06)', () => {
   it('правка ячеек одной строки из пятидесяти перерисовывает одну строку', () => {
-    const cells = Array.from({ length: ROWS }, (_, n) => cellsOf(n));
-    const build = (): DataTableRow[] => cells.map((c, n) => ({ key: `r${n}`, cells: c }));
+    const cells = Array.from({ length: ROWS }, (_, index) => cellsOf(index));
+    const build = (): DataTableRow[] =>
+      cells.map((cell, index) => ({ key: `r${index}`, cells: cell }));
     const { rerender } = render(<DataTable label="Fields" columns={columns()} rows={build()} />);
 
     expect(screen.getAllByRole('row')).toHaveLength(ROWS + 1);
@@ -105,7 +113,10 @@ describe('DataTable: перерисовка строк (NFR-06)', () => {
 
   it('новые узлы ячеек или другие столбцы перерисовывают строки: поведение прежнее', () => {
     const rows = (suffix: string): DataTableRow[] =>
-      Array.from({ length: 5 }, (_, n) => ({ key: `r${n}`, cells: cellsOf(n, `${suffix}${n}`) }));
+      Array.from({ length: 5 }, (_, index) => ({
+        key: `r${index}`,
+        cells: cellsOf(index, `${suffix}${index}`),
+      }));
     const { rerender } = render(<DataTable label="Fields" columns={columns()} rows={rows('x')} />);
 
     update(() => rerender(<DataTable label="Fields" columns={columns()} rows={rows('y')} />));
@@ -137,8 +148,8 @@ describe('DataTable: перерисовка строк (NFR-06)', () => {
   });
 
   it('строки без изменений не перерисовываются, пока таблица получает те же данные (контроль счётчика)', () => {
-    const cells = Array.from({ length: 3 }, (_, n) => cellsOf(n));
-    const rows: DataTableRow[] = cells.map((c, n) => ({ key: `r${n}`, cells: c }));
+    const cells = Array.from({ length: 3 }, (_, index) => cellsOf(index));
+    const rows: DataTableRow[] = cells.map((cell, index) => ({ key: `r${index}`, cells: cell }));
     const { rerender } = render(<DataTable label="L" columns={columns()} rows={rows} />);
 
     update(() => rerender(<DataTable label="L" columns={columns()} rows={[...rows]} />));

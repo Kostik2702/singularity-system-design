@@ -38,7 +38,9 @@ async function openView(page: Page): Promise<void> {
   await enterContracts(page);
 }
 
-const title = (page: Page) => page.getByRole('textbox', { name: /^(Title|Назва)$/ });
+function title(page: Page) {
+  return page.getByRole('textbox', { name: /^(Title|Назва)$/ });
+}
 
 test('ушли из вида и открыли другую схему, пока файл стоит: язык сменился один раз', async ({
   page,
@@ -110,7 +112,7 @@ test('«Отменить» на экране: язык убирает объяв
   const { frames, focused } = await watched(page);
 
   expect(frames[0]!.said).toBe('Contract deletedUndo'); // контроль: срок объявления ещё не вышел
-  expect(frames.filter((f) => f.lang === 'uk' && (f.said ?? '') !== '')).toEqual([]);
+  expect(frames.filter((frame) => frame.lang === 'uk' && (frame.said ?? '') !== '')).toEqual([]);
   expect(focused.filter((place) => place.startsWith('view'))).toEqual([]);
   await closeSettings(page);
   await expect(settingsButton(page, 'uk')).toBeFocused();

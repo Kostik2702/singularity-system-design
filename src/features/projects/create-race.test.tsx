@@ -43,9 +43,9 @@ async function projectFolders(storage: MemoryStorage): Promise<string[]> {
 
   const out: string[] = [];
 
-  for (const e of await storage.list(ROOT)) {
-    if (await storage.exists(storage.join(ROOT, e.name, 'project.json'))) {
-      out.push(e.name);
+  for (const entry of await storage.list(ROOT)) {
+    if (await storage.exists(storage.join(ROOT, entry.name, 'project.json'))) {
+      out.push(entry.name);
     }
   }
 
@@ -73,7 +73,7 @@ describe('SSD-361: repeated create trigger (race)', () => {
     fireEvent.keyDown(field, { key: 'Enter' });
     fireEvent.keyDown(field, { key: 'Enter' });
     await waitFor(() => expect(onOpen).toHaveBeenCalled(), { timeout: 3000 });
-    await new Promise((r) => setTimeout(r, 600));
+    await new Promise((resolve) => setTimeout(resolve, 600));
     expect(await projectFolders(storage)).toEqual(['race']);
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
@@ -88,7 +88,7 @@ describe('SSD-361: repeated create trigger (race)', () => {
     fireEvent.click(create);
     fireEvent.click(create);
     await waitFor(() => expect(onOpen).toHaveBeenCalled(), { timeout: 3000 });
-    await new Promise((r) => setTimeout(r, 600));
+    await new Promise((resolve) => setTimeout(resolve, 600));
     expect(await projectFolders(storage)).toEqual(['race']);
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
@@ -101,7 +101,7 @@ describe('SSD-361: repeated create trigger (race)', () => {
     storage.setDelay(30);
     fireEvent.keyDown(within(dialog).getByLabelText('Project name'), { key: 'Enter' });
     await waitFor(() => expect(onOpen).toHaveBeenCalled(), { timeout: 3000 });
-    await new Promise((r) => setTimeout(r, 600));
+    await new Promise((resolve) => setTimeout(resolve, 600));
     expect(await projectFolders(storage)).toEqual(['race']);
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
@@ -138,14 +138,14 @@ describe('SSD-361: second trigger after the first create has listed the folder',
 
     storage.setDelay(30);
     fireEvent.keyDown(field, { key: 'Enter' });
-    await new Promise((r) => setTimeout(r, 75));
+    await new Promise((resolve) => setTimeout(resolve, 75));
 
     if (screen.queryByRole('dialog')) {
       fireEvent.keyDown(field, { key: 'Enter' });
     }
 
     await waitFor(() => expect(onOpen).toHaveBeenCalled(), { timeout: 3000 });
-    await new Promise((r) => setTimeout(r, 600));
+    await new Promise((resolve) => setTimeout(resolve, 600));
     expect(await projectFolders(storage)).toEqual(['race']);
     expect(onOpen).toHaveBeenCalledTimes(1);
   });

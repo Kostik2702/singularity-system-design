@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { edge, http, mount, newStore, node, rowButton } from './test-support';
+import { createEdge, http, mount, newStore, createNode, rowButton } from './test-support';
 
 /**
  * Перепись отрисовок по дереву fiber (как зонд SSD-619): подставной хук devtools видит каждый коммит и считает
@@ -79,19 +79,21 @@ afterEach(cleanup);
 /** Большой контракт формы EDGE200: 50 полей тела, 20 ответов, пример; рядом ещё один контракт. */
 const FIELDS = 50;
 const RESPONSES = 20;
-const fieldsOf = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({
+
+function fieldsOf(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
     id: `p_${i}`,
     name: `field${i}`,
     type: 'string',
     description: `about ${i}`,
   }));
+}
 
 async function openBig() {
   const user = userEvent.setup();
   const store = newStore(
-    [node('a', 'client', 'A'), node('b', 'service', 'B')],
-    [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+    [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+    [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
     {
       e1: [
         http('c_big', {
@@ -128,7 +130,7 @@ function press(field: HTMLElement, text: string) {
   const stringified = stringify.mock.calls.length;
 
   stringify.mockRestore();
-  const total = [...census.counts.values()].reduce((sum, n) => sum + n, 0);
+  const total = [...census.counts.values()].reduce((sum, count) => sum + count, 0);
 
   return { total, stringified, count: (name: string) => census.counts.get(name) ?? 0 };
 }
@@ -181,7 +183,7 @@ describe('нажатие в поле большого контракта пер�
     expect(run.count('DataTableRowView')).toBeLessThanOrEqual(2);
     expect(run.count('DataTableRowView')).toBeGreaterThan(0);
 
-    for (const shell of SHELLS.filter((n) => n !== 'FieldBlock')) {
+    for (const shell of SHELLS.filter((shellName) => shellName !== 'FieldBlock')) {
       expect(run.count(shell), shell).toBe(0);
     }
 

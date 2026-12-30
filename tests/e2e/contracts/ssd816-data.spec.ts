@@ -14,19 +14,22 @@ import { EDGE, bodyOf, descriptionAt, editFirst, fieldRow, openEdit } from './su
 
 test.use({ locale: 'en-US' });
 
-const bodyIn = (c: CFile, edge = EDGE, key = 'body') => (c.edges[edge]?.[0]?.[key] ?? []) as Rec[];
+function bodyIn(contractsFile: CFile, edge = EDGE, key = 'body') {
+  return (contractsFile.edges[edge]?.[0]?.[key] ?? []) as Rec[];
+}
 
 /** Описание поля `id` в файле, когда файл дошёл до `until`. */
 async function fileAfter(page: Page, cPath: string, until: (body: Rec[]) => boolean) {
-  const c = await diskC(page, cPath, (f) => until(bodyIn(f)));
+  const contractsFile = await diskC(page, cPath, (contractsFile) => until(bodyIn(contractsFile)));
 
   await saved(page);
 
-  return Object.fromEntries(bodyIn(c).map((f) => [f.id, f.description]));
+  return Object.fromEntries(bodyIn(contractsFile).map((field) => [field.id, field.description]));
 }
 
-const nameIs = (id: string, name: string) => (body: Rec[]) =>
-  body.some((f) => f.id === id && f.name === name);
+function nameIs(id: string, name: string) {
+  return (body: Rec[]) => body.some((field) => field.id === id && field.name === name);
+}
 
 test.describe('S-7 переносы доходят до файла', () => {
   const reopened = async (page: Page, want: string) => {
@@ -53,7 +56,7 @@ test.describe('S-7 переносы доходят до файла', () => {
       }
 
       await page.keyboard.type('two');
-      await diskC(page, cPath, (f) => bodyIn(f)[0]?.description === want);
+      await diskC(page, cPath, (contractsFile) => bodyIn(contractsFile)[0]?.description === want);
       await reopened(page, want);
     });
   }
@@ -66,7 +69,11 @@ test.describe('S-7 переносы доходят до файла', () => {
     await descriptionAt(page, 0).click();
     await page.keyboard.press('End');
     await page.keyboard.press('ControlOrMeta+v');
-    await diskC(page, cPath, (f) => bodyIn(f)[0]?.description === 'one+a\nb\nc');
+    await diskC(
+      page,
+      cPath,
+      (contractsFile) => bodyIn(contractsFile)[0]?.description === 'one+a\nb\nc',
+    );
     await reopened(page, 'one+a\nb\nc');
   });
 });
@@ -82,7 +89,10 @@ test.describe('S-8 описание, которого не касались, п�
     const got = await fileAfter(
       page,
       cPath,
-      (b) => nameIs('p1', 'renamed')(b) && b[0]?.type === 'number' && b[1]?.description === 'near',
+      (body) =>
+        nameIs('p1', 'renamed')(body) &&
+        body[0]?.type === 'number' &&
+        body[1]?.description === 'near',
     );
 
     expect(got).toEqual({ p1: 'one\ntwo', p2: 'near' });
@@ -93,7 +103,11 @@ test.describe('S-8 описание, которого не касались, п�
 
     await fieldRow(page, 0).getByRole('button', { name: 'Move down' }).click();
     await page.getByRole('button', { name: 'Delete field f3' }).click();
-    const got = await fileAfter(page, cPath, (b) => b.map((f) => f.id).join() === 'p2,p1');
+    const got = await fileAfter(
+      page,
+      cPath,
+      (body) => body.map((field) => field.id).join() === 'p2,p1',
+    );
 
     expect(got).toEqual({ p2: 'x', p1: 'one\ntwo' });
   });
@@ -123,12 +137,20 @@ for (const [name, text] of [
     await page.keyboard.press('ControlOrMeta+ArrowDown');
     await page.keyboard.press('End');
     await page.keyboard.type('!');
-    await diskC(page, cPath, (f) => bodyIn(f)[0]?.description === 'one\ntwo!');
+    await diskC(
+      page,
+      cPath,
+      (contractsFile) => bodyIn(contractsFile)[0]?.description === 'one\ntwo!',
+    );
     await tid(page, 'btn-undo').click();
-    await diskC(page, cPath, (f) => bodyIn(f)[0]?.description === text);
+    await diskC(page, cPath, (contractsFile) => bodyIn(contractsFile)[0]?.description === text);
     await expect(field).toHaveValue('one\ntwo');
     await tid(page, 'btn-redo').click();
-    await diskC(page, cPath, (f) => bodyIn(f)[0]?.description === 'one\ntwo!');
+    await diskC(
+      page,
+      cPath,
+      (contractsFile) => bodyIn(contractsFile)[0]?.description === 'one\ntwo!',
+    );
   });
 }
 
@@ -154,8 +176,8 @@ test.describe('сообщение очереди на двух связях', ()
     return cPath;
   };
 
-  const both = (c: CFile) =>
-    ['e_oq', 'e_qb'].map((edge) => bodyIn(c, edge, 'payload')[0]?.description);
+  const both = (contractsFile: CFile) =>
+    ['e_oq', 'e_qb'].map((edge) => bodyIn(contractsFile, edge, 'payload')[0]?.description);
 
   test('S-10 набранное ждёт ухода с поля, затем на обеих связях; одна отмена возвращает', async ({
     page,
@@ -166,7 +188,11 @@ test.describe('сообщение очереди на двух связях', ()
     // правка имени: файл записан, дальше виден любой уход описания в него
     await box(fieldRow(page, 0, 'payload'), 'Field').fill('orderKey');
     await page.keyboard.press('Tab');
-    await diskC(page, cPath, (f) => bodyIn(f, 'e_qb', 'payload')[0]?.name === 'orderKey');
+    await diskC(
+      page,
+      cPath,
+      (contractsFile) => bodyIn(contractsFile, 'e_qb', 'payload')[0]?.name === 'orderKey',
+    );
     await saved(page);
     await field.click();
     await page.keyboard.press('ControlOrMeta+a');
@@ -178,9 +204,13 @@ test.describe('сообщение очереди на двух связях', ()
     await saved(page);
     expect(both(await diskC(page, cPath, () => true))).toEqual(['old', 'old']);
     await page.keyboard.press('Tab');
-    await diskC(page, cPath, (f) => both(f).every((d) => d === 'one\ntwo'));
+    await diskC(page, cPath, (contractsFile) =>
+      both(contractsFile).every((description) => description === 'one\ntwo'),
+    );
     await tid(page, 'btn-undo').click();
-    await diskC(page, cPath, (f) => both(f).every((d) => d === 'old'));
+    await diskC(page, cPath, (contractsFile) =>
+      both(contractsFile).every((description) => description === 'old'),
+    );
     await expect(field).toHaveValue('old');
     await expect(box(fieldRow(page, 0, 'payload'), 'Field')).toHaveValue('orderKey');
   });
@@ -194,9 +224,13 @@ test.describe('сообщение очереди на двух связях', ()
     await page.keyboard.press('Tab');
     await box(fieldRow(page, 0, 'payload'), 'Field').fill('renamed');
     await page.keyboard.press('Tab');
-    const c = await diskC(page, cPath, (f) => bodyIn(f, 'e_oq', 'payload')[0]?.name === 'renamed');
+    const contractsFile = await diskC(
+      page,
+      cPath,
+      (contractsFile) => bodyIn(contractsFile, 'e_oq', 'payload')[0]?.name === 'renamed',
+    );
 
-    expect(both(c)).toEqual(['one\r\ntwo', 'one\r\ntwo']);
+    expect(both(contractsFile)).toEqual(['one\r\ntwo', 'one\r\ntwo']);
   });
 
   test('S-9 очередь, one\\r\\ntwo: дописали «!», отмена возвращает прежние байты', async ({
@@ -209,9 +243,13 @@ test.describe('сообщение очереди на двух связях', ()
     await page.keyboard.press('ArrowRight');
     await page.keyboard.type('!');
     await page.keyboard.press('Tab');
-    await diskC(page, cPath, (f) => both(f).every((d) => d === 'one\ntwo!'));
+    await diskC(page, cPath, (contractsFile) =>
+      both(contractsFile).every((description) => description === 'one\ntwo!'),
+    );
     await tid(page, 'btn-undo').click();
-    await diskC(page, cPath, (f) => both(f).every((d) => d === 'one\r\ntwo'));
+    await diskC(page, cPath, (contractsFile) =>
+      both(contractsFile).every((description) => description === 'one\r\ntwo'),
+    );
   });
 });
 
@@ -251,16 +289,16 @@ test('S-11 клавиатура, диктор и число шагов отме�
     const cell = await row.getByRole('cell').nth(3).ariaSnapshot();
 
     expect(cell).toContain(`cell "Description ${lines.join(' ')}"`);
-    let n = 0;
+    let count = 0;
 
     while (await undo.isEnabled()) {
       await undo.click();
-      n++;
+      count++;
     }
 
     await expect(editor(page).locator('[data-block="body"] tbody tr')).toHaveCount(1);
 
-    return n;
+    return count;
   };
 
   const one = await steps(['zebra']);
@@ -273,21 +311,27 @@ test('S-11 клавиатура, диктор и число шагов отме�
 test.describe('S-12 остальные поля прежние', () => {
   // высоты сняты на базе e83c4ee: [поле, высота, ручка, итог]
   const REST: [string, (page: Page) => ReturnType<typeof box>, number, string, string][] = [
-    ['описание поведения', (p) => box(editor(p), 'Behavior'), 64.5625, 'vertical', 'one\ntwo'],
+    [
+      'описание поведения',
+      (page) => box(editor(page), 'Behavior'),
+      64.5625,
+      'vertical',
+      'one\ntwo',
+    ],
     [
       'пример запроса',
-      (p) => box(editor(p), 'Request body example'),
+      (page) => box(editor(page), 'Request body example'),
       82.75,
       'vertical',
       'one\ntwo',
     ],
-    ['имя поля', (p) => box(fieldRow(p, 0), 'Field'), 32, 'none', 'onetwo'],
+    ['имя поля', (page) => box(fieldRow(page, 0), 'Field'), 32, 'none', 'onetwo'],
     [
       'описание ответа HTTP',
-      (p) =>
-        editor(p)
+      (page) =>
+        editor(page)
           .locator('input')
-          .and(box(editor(p), 'Description'))
+          .and(box(editor(page), 'Description'))
           .last(),
       32,
       'none',

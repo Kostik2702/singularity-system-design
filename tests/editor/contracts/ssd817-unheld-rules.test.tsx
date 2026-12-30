@@ -6,7 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
-import { edge, mount, newStore, node, rowButton, webApi } from '@/features/contracts/test-support';
+import {
+  createEdge,
+  mount,
+  newStore,
+  createNode,
+  rowButton,
+  webApi,
+} from '@/features/contracts/test-support';
 import { EditorScreen } from '@/features/editor/screen/editor-screen';
 import { initI18n } from '@/i18n';
 import { blankSchema } from '@/model/fixtures';
@@ -39,7 +46,7 @@ vi.mock('@/canvas', async (importOriginal) => {
 afterEach(cleanup);
 
 describe('FR-10: the contracts view shows neither the diagram list nor the palette', () => {
-  const NOW = () => new Date(2020, 0, 2, 12);
+  const now = () => new Date(2020, 0, 2, 12);
   /** Что на листе называется списком схем и палитрой: сколько таких элементов в документе. */
   const leftPanel = () => ({
     diagramList: screen.queryAllByTestId('schema-list').length,
@@ -49,7 +56,7 @@ describe('FR-10: the contracts view shows neither the diagram list nor the palet
   });
   const ON_SHEET = { diagramList: 1, diagramRows: 2, newDiagram: 1, paletteItems: true };
   const GONE = { diagramList: 0, diagramRows: 0, newDiagram: 0, paletteItems: false };
-  const AT_NOW = { now: NOW };
+  const AT_NOW = { now };
 
   it('both are on the sheet, both are gone in the contracts view, both come back with the sheet', async () => {
     initI18n('en');
@@ -59,7 +66,7 @@ describe('FR-10: the contracts view shows neither the diagram list nor the palet
       await createSchema({ adapter: storage, project: created }, 'Alpha', AT_NOW),
     );
     const second = unwrap(
-      await createSchema({ adapter: storage, project: first.project }, 'Beta', { now: NOW }),
+      await createSchema({ adapter: storage, project: first.project }, 'Beta', { now }),
     );
     const [nodes, edges] = webApi();
     const schema = blankSchema({
@@ -73,7 +80,7 @@ describe('FR-10: the contracts view shows neither the diagram list nor the palet
       },
     });
     const project = unwrap(
-      await saveSchema({ adapter: storage, project: second.project }, schema, { now: NOW }),
+      await saveSchema({ adapter: storage, project: second.project }, schema, { now }),
     );
 
     render(
@@ -101,8 +108,8 @@ describe('FR-10: the contracts view shows neither the diagram list nor the palet
 
 function screenWith(contracts: Contract[], type = 'http') {
   const store = newStore(
-    [node('web', 'client', 'Web App'), node('api', 'service', 'API')],
-    [edge({ id: 'e1', type, from: 'web', to: 'api' })],
+    [createNode('web', 'client', 'Web App'), createNode('api', 'service', 'API')],
+    [createEdge({ id: 'e1', type, from: 'web', to: 'api' })],
     { e1: contracts },
   );
 
@@ -122,18 +129,24 @@ async function openDetail(contract: Contract, type = 'http') {
 }
 
 const base = { id: 'c1', form: 'http', method: 'POST', path: '/login' };
-const contract = (extra: Record<string, unknown>) => ({ ...base, ...extra }) as unknown as Contract;
-const field = (name: string, type = 'string', description = '') => ({
-  id: `p_${name}`,
-  name,
-  type,
-  description,
-});
+
+function createContract(extra: Record<string, unknown>) {
+  return { ...base, ...extra } as unknown as Contract;
+}
+
+function field(name: string, type = 'string', description = '') {
+  return {
+    id: `p_${name}`,
+    name,
+    type,
+    description,
+  };
+}
 
 describe('FR-16: the row warns about an example that is not JSON', () => {
   const MARK = 'пример — не JSON';
-  const rowOf = async (c: Contract) => {
-    screenWith([c]);
+  const rowOf = async (contract: Contract) => {
+    screenWith([contract]);
 
     return screen.findByTestId('contract-row');
   };
@@ -142,12 +155,12 @@ describe('FR-16: the row warns about an example that is not JSON', () => {
     ['of the request', { example: '{"login": ' }],
     ['of a response', { responses: [{ id: 'p_r', status: 200, example: 'ok, token' }] }],
   ])('the example %s', async (_name, extra) => {
-    expect(within(await rowOf(contract(extra))).getByText(MARK)).not.toBeNull();
+    expect(within(await rowOf(createContract(extra))).getByText(MARK)).not.toBeNull();
   });
 
   it('examples that are JSON: no warning', async () => {
     const row = await rowOf(
-      contract({
+      createContract({
         example: '{"login": "a"}',
         responses: [{ id: 'p_r', status: 200, example: '[1, 2]' }],
       }),
@@ -162,7 +175,7 @@ describe('FR-30: the responsibility fields name the node and the role', () => {
     ['Отвечает Web App (инициатор)', 'from'],
     ['Отвечает API (поставщик)', 'to'],
   ])('«%s» is a multiline field of the side «%s»', async (label, side) => {
-    const { user, store } = await openDetail(contract({}));
+    const { user, store } = await openDetail(createContract({}));
 
     await user.click(screen.getByRole('button', { name: 'Изменить' }));
     const box = await screen.findByRole('textbox', { name: label });
@@ -183,14 +196,14 @@ describe('FR-41: a block without fields is not shown in read mode', () => {
   const blocks = (detail: HTMLElement) =>
     within(detail)
       .queryAllByRole('heading', { level: 4 })
-      .map((h) => h.textContent);
+      .map((element) => element.textContent);
 
   it.each([
     ['empty lists', []],
     ['no lists at all', undefined],
   ])('%s: only the blocks that have fields are drawn', async (_name, none) => {
     const { detail } = await openDetail(
-      contract({
+      createContract({
         pathParams: none,
         query: none,
         headers: none,
@@ -205,12 +218,14 @@ describe('FR-41: a block without fields is not shown in read mode', () => {
 });
 
 /** jsdom не считает шрифт: моноширинность видна только по утилите `font-mono` на элементе или выше. */
-const isMono = (el: Element): boolean => el.closest('.font-mono') !== null;
+function isMono(el: Element): boolean {
+  return el.closest('.font-mono') !== null;
+}
 
 describe('FR-42: names, types and codes are monospace, descriptions are not', () => {
   it('a field: the name and the type are monospace, the description is not', async () => {
     const { detail } = await openDetail(
-      contract({ body: [field('login', 'integer', 'account name')] }),
+      createContract({ body: [field('login', 'integer', 'account name')] }),
     );
 
     expect(isMono(within(detail).getByRole('cell', { name: 'login' }))).toBe(true);
@@ -223,7 +238,7 @@ describe('FR-42: names, types and codes are monospace, descriptions are not', ()
     ['an error code', 401, 'errors'],
   ])('%s of HTTP is monospace, its description is not', async (_name, status, section) => {
     const { detail } = await openDetail(
-      contract({ responses: [{ id: 'p_r', status, description: 'what it means' }] }),
+      createContract({ responses: [{ id: 'p_r', status, description: 'what it means' }] }),
     );
     const part = within(detail.querySelector<HTMLElement>(`[data-section="${section}"]`)!);
 
@@ -234,7 +249,7 @@ describe('FR-42: names, types and codes are monospace, descriptions are not', ()
 
 describe('FR-46: every response has the blocks «Headers» and «Response body»', () => {
   const full = () =>
-    contract({
+    createContract({
       responses: [
         { id: 'p_r', status: 200, headers: [field('X-Request-Id')], body: [field('token')] },
       ],

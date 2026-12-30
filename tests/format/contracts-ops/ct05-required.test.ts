@@ -26,7 +26,7 @@ import {
 
 type Z = {
   _zod: { def: Record<string, unknown> };
-  safeParse: (v: unknown) => { success: boolean };
+  safeParse: (value: unknown) => { success: boolean };
 };
 type Step = string | number | { id: string };
 const SCHEMAS: Record<string, Z> = {
@@ -37,35 +37,50 @@ const SCHEMAS: Record<string, Z> = {
   data: DataContractSchema as unknown as Z,
   generic: GenericContractSchema as unknown as Z,
 };
-const def = (s: Z) => s._zod.def;
-const unwrap = (s: Z): Z => (def(s)['type'] === 'optional' ? unwrap(def(s)['innerType'] as Z) : s);
-const shapeOf = (s: Z): Record<string, Z> => def(unwrap(s))['shape'] as Record<string, Z>;
-const isReq = (s: Z) => !s.safeParse(undefined).success;
-const takesText = (s: Z) => s.safeParse('').success;
+
+function def(schema: Z) {
+  return schema._zod.def;
+}
+
+function unwrap(schema: Z): Z {
+  return def(schema)['type'] === 'optional' ? unwrap(def(schema)['innerType'] as Z) : schema;
+}
+
+function shapeOf(schema: Z): Record<string, Z> {
+  return def(unwrap(schema))['shape'] as Record<string, Z>;
+}
+
+function isReq(schema: Z) {
+  return !schema.safeParse(undefined).success;
+}
+
+function takesText(schema: Z) {
+  return schema.safeParse('').success;
+}
 
 let seq = 0;
 
-function sample(s: Z): unknown {
-  const u = unwrap(s);
-  const d = def(u);
+function sample(schema: Z): unknown {
+  const sheet = unwrap(schema);
+  const definition = def(sheet);
 
-  switch (d['type']) {
+  switch (definition['type']) {
     case 'object': {
-      const o: Record<string, unknown> = {};
+      const record: Record<string, unknown> = {};
 
-      for (const [k, v] of Object.entries(shapeOf(u))) {
-        o[k] = k === 'id' ? `p${seq++}` : sample(v);
+      for (const [key, shape] of Object.entries(shapeOf(sheet))) {
+        record[key] = key === 'id' ? `p${seq++}` : sample(shape);
       }
 
-      return o;
+      return record;
     }
 
     case 'array':
-      return [sample(d['element'] as Z)];
+      return [sample(definition['element'] as Z)];
     case 'literal':
-      return (d['values'] as unknown[])[0];
+      return (definition['values'] as unknown[])[0];
     case 'enum':
-      return Object.values(d['entries'] as Record<string, string>)[0];
+      return Object.values(definition['entries'] as Record<string, string>)[0];
     case 'string':
       return 'v';
     case 'number':
@@ -73,7 +88,7 @@ function sample(s: Z): unknown {
     case 'boolean':
       return true;
     default:
-      throw new Error(`no sample for ${String(d['type'])}`);
+      throw new Error(`no sample for ${String(definition['type'])}`);
   }
 }
 
@@ -85,26 +100,26 @@ interface Slot {
 }
 
 // Every key of every object of the full sample, with the Zod schema of that key.
-function slots(s: Z, value: unknown, parent: Step[], where: string, out: Slot[]): Slot[] {
-  const shape = shapeOf(s);
+function slots(schema: Z, value: unknown, parent: Step[], where: string, out: Slot[]): Slot[] {
+  const shape = shapeOf(schema);
 
-  for (const [k, ks] of Object.entries(shape)) {
-    out.push({ parent, key: k, schema: ks, where });
-    const u = unwrap(ks);
-    const v = (value as Record<string, unknown>)[k];
+  for (const [key, ks] of Object.entries(shape)) {
+    out.push({ parent, key, schema: ks, where });
+    const sheet = unwrap(ks);
+    const childValue = (value as Record<string, unknown>)[key];
 
-    if (def(u)['type'] === 'object') {
-      slots(u, v, [...parent, k], `${where}.${k}`, out);
+    if (def(sheet)['type'] === 'object') {
+      slots(sheet, childValue, [...parent, key], `${where}.${key}`, out);
     }
 
-    if (def(u)['type'] === 'array' && def(def(u)['element'] as Z)['type'] === 'object') {
-      const item = (v as Record<string, unknown>[])[0]!;
+    if (def(sheet)['type'] === 'array' && def(def(sheet)['element'] as Z)['type'] === 'object') {
+      const item = (childValue as Record<string, unknown>[])[0]!;
 
       slots(
-        def(u)['element'] as Z,
+        def(sheet)['element'] as Z,
         item,
-        [...parent, k, { id: item['id'] as string }],
-        `${where}.${k}[]`,
+        [...parent, key, { id: item['id'] as string }],
+        `${where}.${key}[]`,
         out,
       );
     }
@@ -113,7 +128,7 @@ function slots(s: Z, value: unknown, parent: Step[], where: string, out: Slot[])
   return out;
 }
 
-const g = {
+const graph = {
   nodes: [
     { id: 's', type: 'service', name: 's' },
     { id: 't', type: 'service', name: 't' },
@@ -121,7 +136,7 @@ const g = {
   edges: [{ id: 'e', type: 'http', from: { node: 's' }, to: { node: 't' } }],
 } as unknown as SchemaGraph;
 
-const at = (root: unknown, path: Step[]): Record<string, unknown> => {
+function at(root: unknown, path: Step[]): Record<string, unknown> {
   let cur = root as unknown;
 
   for (const st of path) {
@@ -132,7 +147,7 @@ const at = (root: unknown, path: Step[]): Record<string, unknown> => {
   }
 
   return cur as Record<string, unknown>;
-};
+}
 
 const stats = { accepted: 0, removed: 0, keptEmpty: 0, refused: 0, slots: 0 };
 
@@ -144,7 +159,7 @@ describe.each(Object.keys(SCHEMAS))('form %s: every key × "" / undefined', (for
   it('control: the full sample is valid for the schema and readable; walk found parts', () => {
     expect(schema.safeParse(contract).success).toBe(true);
     expect((readContract(contract as never) as { isKnown: boolean }).isKnown).toBe(true);
-    expect(all.filter((s) => s.parent.length > 0).length).toBeGreaterThan(3);
+    expect(all.filter((slot) => slot.parent.length > 0).length).toBeGreaterThan(3);
   });
 
   for (const slot of all) {
@@ -163,8 +178,8 @@ describe.each(Object.keys(SCHEMAS))('form %s: every key × "" / undefined', (for
         const never = slot.key === 'id' || (slot.parent.length === 0 && slot.key === 'form');
         const required = isReq(slot.schema);
         const call = () =>
-          produce(doc, (d) =>
-            setContractValue(d, g, {
+          produce(doc, (draft) =>
+            setContractValue(draft, graph, {
               edgeId: 'e',
               contractId: contract['id'] as string,
               path,
@@ -178,8 +193,8 @@ describe.each(Object.keys(SCHEMAS))('form %s: every key × "" / undefined', (for
 
           try {
             call();
-          } catch (e) {
-            err = e;
+          } catch (error) {
+            err = error;
           }
 
           expect(err).toBeInstanceOf(ModelError);
@@ -188,7 +203,7 @@ describe.each(Object.keys(SCHEMAS))('form %s: every key × "" / undefined', (for
           const plain = structuredClone(doc);
 
           expect(() =>
-            setContractValue(plain, g, {
+            setContractValue(plain, graph, {
               edgeId: 'e',
               contractId: contract['id'] as string,
               path,
@@ -243,13 +258,13 @@ describe('hand table from forms/*.ts vs Zod vs the coder constants', () => {
     wsReply: ['name', 'direction!'],
     responsibility: [],
   };
-  const mark = (k: string, s: Z) => (takesText(s) ? k : `${k}!`);
+  const mark = (key: string, schema: Z) => (takesText(schema) ? key : `${key}!`);
 
   it('Zod (contract level, without id/form) equals the hand table', () => {
     for (const [form, schema] of Object.entries(SCHEMAS)) {
       const got = Object.entries(shapeOf(schema))
-        .filter(([k, s]) => k !== 'id' && k !== 'form' && isReq(s))
-        .map(([k, s]) => mark(k, s));
+        .filter(([key, sheet]) => key !== 'id' && key !== 'form' && isReq(sheet))
+        .map(([key, sheet]) => mark(key, sheet));
 
       expect(got.sort(), form).toEqual([...HAND_CONTRACT[form]!].sort());
     }
@@ -260,12 +275,12 @@ describe('hand table from forms/*.ts vs Zod vs the coder constants', () => {
       const nonText =
         (REQUIRED_NON_TEXT_CONTRACT_KEYS as Record<string, readonly string[] | undefined>)[form] ??
         [];
-      const got = req.map((k) => (nonText.includes(k) ? `${k}!` : k));
+      const got = req.map((key) => (nonText.includes(key) ? `${key}!` : key));
 
       expect(got.sort(), form).toEqual([...HAND_CONTRACT[form]!].sort());
 
-      for (const k of nonText) {
-        expect(req, `${form}.${k} non-text but not required`).toContain(k);
+      for (const key of nonText) {
+        expect(req, `${form}.${key} non-text but not required`).toContain(key);
       }
     }
   });
@@ -276,15 +291,15 @@ describe('hand table from forms/*.ts vs Zod vs the coder constants', () => {
       const req = [...(REQUIRED_PART_KEYS as Record<string, readonly string[]>)[kind]!];
       const nonText =
         (REQUIRED_NON_TEXT_PART_KEYS as Record<string, readonly string[] | undefined>)[kind] ?? [];
-      const got = req.map((k) => (nonText.includes(k) ? `${k}!` : k));
+      const got = req.map((key) => (nonText.includes(key) ? `${key}!` : key));
 
       expect(got.sort(), kind).toEqual([...HAND_PART[kind]!].sort());
     }
   });
   it('isRequiredKey (public, no product consumer yet) answers by the hand table at the contract level', () => {
     for (const [form, keys] of Object.entries(HAND_CONTRACT)) {
-      for (const k of keys) {
-        expect(isRequiredKey(form, [], k.replace('!', '')), `${form}.${k}`).toBe(true);
+      for (const key of keys) {
+        expect(isRequiredKey(form, [], key.replace('!', '')), `${form}.${key}`).toBe(true);
       }
 
       expect(isRequiredKey(form, [], 'description'), `${form}.description`).toBe(false);
@@ -327,10 +342,10 @@ describe('neighbours of the rule', () => {
     'x-future': 'k',
     responsibility: { from: 'a', form: 'q' },
   });
-  const run = (c: Record<string, unknown>, path: Step[], value: unknown) =>
+  const run = (contract: Record<string, unknown>, path: Step[], value: unknown) =>
     produce(
-      { formatVersion: 1, schemaId: 's', edges: { e: [c] } } as unknown as ContractsFile,
-      (d) => setContractValue(d, g, { edgeId: 'e', contractId: 'h', path, value }),
+      { formatVersion: 1, schemaId: 's', edges: { e: [contract] } } as unknown as ContractsFile,
+      (draft) => setContractValue(draft, graph, { edgeId: 'e', contractId: 'h', path, value }),
     ).edges['e']![0] as Record<string, unknown>;
 
   it('form at the top is refused for any value, not only blank', () => {
@@ -348,32 +363,32 @@ describe('neighbours of the rule', () => {
     expect(run(http(), ['path'], '  ')['path']).toBe('  ');
   });
   it('an absent required text key gets "" (and the contract becomes readable)', () => {
-    const c = http() as Record<string, unknown>;
+    const contract = http() as Record<string, unknown>;
 
-    delete c['path'];
-    const after = run(c, ['path'], undefined);
+    delete contract['path'];
+    const after = run(contract, ['path'], undefined);
 
     expect(after['path']).toBe('');
     expect((readContract(after as never) as { isKnown: boolean }).isKnown).toBe(true);
   });
   it('index steps are parts too: ["body", 0, "name"] = "" keeps "", ["body", 0, "description"] = "" removes', () => {
-    const c = { ...http(), body: [{ id: 'f', name: 'n', type: 't', description: 'd' }] };
+    const contract = { ...http(), body: [{ id: 'f', name: 'n', type: 't', description: 'd' }] };
 
-    expect(run(c, ['body', 0, 'name'], '')['body']).toEqual([
+    expect(run(contract, ['body', 0, 'name'], '')['body']).toEqual([
       { id: 'f', name: '', type: 't', description: 'd' },
     ]);
-    expect(run(c, ['body', 0, 'description'], '')['body']).toEqual([
+    expect(run(contract, ['body', 0, 'description'], '')['body']).toEqual([
       { id: 'f', name: 'n', type: 't' },
     ]);
-    expect(() => run(c, ['body', 0, 'id'], '')).toThrow(
+    expect(() => run(contract, ['body', 0, 'id'], '')).toThrow(
       expect.objectContaining({ code: 'invalid_path' }),
     );
   });
   it('catalog 5: prototype names as form / as an unknown key do not crash the requirement lookup', () => {
     for (const form of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
-      const c = { id: 'h', form, path: '/a', name: 'n' };
+      const contract = { id: 'h', form, path: '/a', name: 'n' };
 
-      expect(Object.hasOwn(run(c, ['path'], ''), 'path'), form).toBe(false);
+      expect(Object.hasOwn(run(contract, ['path'], ''), 'path'), form).toBe(false);
     }
 
     expect(Object.hasOwn(run({ ...http(), toString: 'x' }, ['toString'], ''), 'toString')).toBe(
@@ -384,8 +399,8 @@ describe('neighbours of the rule', () => {
     );
   });
   it('a contract of an unknown form: "" removes any key (no schema to keep)', () => {
-    const c = { id: 'h', form: 'x-new', path: '/a' };
+    const contract = { id: 'h', form: 'x-new', path: '/a' };
 
-    expect(Object.hasOwn(run(c, ['path'], ''), 'path')).toBe(false);
+    expect(Object.hasOwn(run(contract, ['path'], ''), 'path')).toBe(false);
   });
 });

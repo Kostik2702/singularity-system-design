@@ -1,35 +1,47 @@
 // SSD-476 CT-T4: rows of architecture table 3.2.6 at the session level; expected values typed from the table by hand.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { serializeContracts } from '@/storage/serialization';
-import { addContract, docOf, editTitle, http, moveNode, parse, settleAll, world } from './support';
+import {
+  addContract,
+  docOf,
+  editTitle,
+  http,
+  moveNode,
+  parse,
+  settleAll,
+  createWorld,
+} from './support';
 
 afterEach(() => vi.restoreAllMocks());
 
 const CORRUPT = '{ not json';
 const noIndex = { e1: 0, e2: 0 };
-const bak = (names: string[]) => names.filter((n) => n.endsWith('.bak.json'));
+
+function bak(names: string[]) {
+  return names.filter((name) => name.endsWith('.bak.json'));
+}
 
 describe('session contracts: table 3.2.6 (CT-T4)', () => {
   it('С-03: S newer than C (crash between the writes): contracts as of the last C, index reconciled on entry', async () => {
     // S promises e1 = 1, e2 = 2; C holds only e1 (its last write was before the last S)
-    const w = await world({ c: ({ alpha }) => docOf(alpha, { e1: [http('c1')] }) });
+    const world = await createWorld({ c: ({ alpha }) => docOf(alpha, { e1: [http('c1')] }) });
 
-    expect(w.indexSum()).toBe(3);
-    await w.open().contracts.enter();
-    const phase = w.phase();
+    expect(world.indexSum()).toBe(3);
+    await world.open().contracts.enter();
+    const phase = world.phase();
 
     expect(phase.kind).toBe('ready');
     expect(phase.kind === 'ready' && Object.keys(phase.doc.edges)).toEqual(['e1']);
-    expect(w.indexSum()).toBe(1);
+    expect(world.indexSum()).toBe(1);
     // the next write of S carries the reconciled index
-    moveNode(w);
-    await w.open().persistence.save();
-    const edges = parse(await w.onDisk(w.sPath))['edges'] as {
+    moveNode(world);
+    await world.open().persistence.save();
+    const edges = parse(await world.onDisk(world.sPath))['edges'] as {
       id: string;
       contractCount?: number;
     }[];
 
-    expect(edges.map((e) => [e.id, e.contractCount ?? 0])).toEqual([
+    expect(edges.map((edge) => [edge.id, edge.contractCount ?? 0])).toEqual([
       ['e1', 1],
       ['e2', 0],
       ['e3', 0],
@@ -37,54 +49,54 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
   });
 
   it('С-06: no C, empty index: ready empty, nothing written; the first edit creates the file', async () => {
-    const w = await world({ index: noIndex, c: null });
+    const world = await createWorld({ index: noIndex, c: null });
 
-    await w.open().contracts.enter();
-    const phase = w.phase();
+    await world.open().contracts.enter();
+    const phase = world.phase();
 
     expect(phase.kind === 'ready' && phase.doc.edges).toEqual({});
-    expect(w.calls('writeText')).toEqual([]);
-    expect(await w.names()).not.toContain(w.cRel.split('/')[1]);
-    addContract(w, 'e1', http('n1'));
-    await w.open().persistence.save();
-    const onDisk = parse(await w.onDisk());
+    expect(world.calls('writeText')).toEqual([]);
+    expect(await world.names()).not.toContain(world.cRel.split('/')[1]);
+    addContract(world, 'e1', http('n1'));
+    await world.open().persistence.save();
+    const onDisk = parse(await world.onDisk());
 
     expect(Object.keys(onDisk['edges'] as object)).toEqual(['e1']);
-    expect(w.open().persistence.status).toBe('saved');
+    expect(world.open().persistence.status).toBe('saved');
   });
 
   it('С-07: no C while the index promises 3: blocked missing with the path, nothing written, the schema works; retry reads again', async () => {
-    const w = await world({ c: null });
+    const world = await createWorld({ c: null });
 
-    await w.open().contracts.enter();
-    expect(w.phase()).toEqual({
+    await world.open().contracts.enter();
+    expect(world.phase()).toEqual({
       kind: 'blocked',
-      block: { code: 'missing', path: w.cPath, expected: 3 },
+      block: { code: 'missing', path: world.cPath, expected: 3 },
     });
-    moveNode(w);
-    await w.open().persistence.save();
-    expect(w.writesOfS()).toHaveLength(1);
-    expect(w.writesOfC()).toEqual([]);
+    moveNode(world);
+    await world.open().persistence.save();
+    expect(world.writesOfS()).toHaveLength(1);
+    expect(world.writesOfC()).toEqual([]);
     // the file came back (sync, git): retry reads it
-    await w.putOutside(serializeContracts(docOf(w.alphaId)));
-    await w.open().contracts.retry();
-    expect(w.phase().kind).toBe('ready');
-    expect(w.writesOfC()).toEqual([]);
+    await world.putOutside(serializeContracts(docOf(world.alphaId)));
+    await world.open().contracts.retry();
+    expect(world.phase().kind).toBe('ready');
+    expect(world.writesOfC()).toEqual([]);
   });
 
   it('С-07: start over writes an empty C without a copy and the index becomes 0', async () => {
-    const w = await world({ c: null });
+    const world = await createWorld({ c: null });
 
-    await w.open().contracts.enter();
-    const result = await w.open().contracts.startOver();
+    await world.open().contracts.enter();
+    const result = await world.open().contracts.startOver();
 
     expect(result).toEqual({ copy: null });
-    const phase = w.phase();
+    const phase = world.phase();
 
     expect(phase.kind === 'ready' && phase.doc.edges).toEqual({});
-    expect(parse(await w.onDisk())['edges']).toEqual({});
-    expect(bak(await w.names())).toEqual([]);
-    expect(w.indexSum()).toBe(0);
+    expect(parse(await world.onDisk())['edges']).toEqual({});
+    expect(bak(await world.names())).toEqual([]);
+    expect(world.indexSum()).toBe(0);
   });
 
   it.each([
@@ -100,262 +112,271 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     ],
   ])(
     'С-08: corrupt C (%s): blocked corrupt with the path, C never rewritten by a schema write',
-    async (_, c) => {
-      const w = await world({ c });
-      const before = await w.onDisk();
+    async (_, contracts) => {
+      const world = await createWorld({ c: contracts });
+      const before = await world.onDisk();
 
-      await w.open().contracts.enter();
-      const phase = w.phase();
+      await world.open().contracts.enter();
+      const phase = world.phase();
 
       expect(phase.kind === 'blocked' && [phase.block.code, phase.block.path]).toEqual([
         'corrupt',
-        w.cPath,
+        world.cPath,
       ]);
-      moveNode(w);
-      await w.open().persistence.save();
-      expect(w.writesOfC()).toEqual([]);
-      expect(await w.onDisk()).toBe(before);
+      moveNode(world);
+      await world.open().persistence.save();
+      expect(world.writesOfC()).toEqual([]);
+      expect(await world.onDisk()).toBe(before);
     },
   );
 
   it('С-08: start over puts the old bytes into <name>.contracts.<time>.bak.json, then an empty C; ready, no history step', async () => {
-    const w = await world({ c: CORRUPT });
+    const world = await createWorld({ c: CORRUPT });
 
-    await w.open().contracts.enter();
-    const result = await w.open().contracts.startOver();
+    await world.open().contracts.enter();
+    const result = await world.open().contracts.startOver();
 
     expect(result?.copy).toMatch(/\.contracts\.\d{8}T\d{6}Z\.bak\.json$/);
-    expect(await w.onDisk(result!.copy!)).toBe(CORRUPT);
-    expect(parse(await w.onDisk())).toEqual({ formatVersion: 1, schemaId: w.alphaId, edges: {} });
-    expect(w.phase().kind).toBe('ready');
-    expect(w.open().store.getState().canUndo).toBe(false);
+    expect(await world.onDisk(result!.copy!)).toBe(CORRUPT);
+    expect(parse(await world.onDisk())).toEqual({
+      formatVersion: 1,
+      schemaId: world.alphaId,
+      edges: {},
+    });
+    expect(world.phase().kind).toBe('ready');
+    expect(world.open().store.getState().canUndo).toBe(false);
   });
 
   it('С-08: a failed copy changes nothing: null, still blocked, C bytes the same, no copy left', async () => {
-    const w = await world({ c: CORRUPT });
+    const world = await createWorld({ c: CORRUPT });
 
-    await w.open().contracts.enter();
-    w.storage.failOn('writeText', { match: (p) => p.endsWith('.bak.json') });
-    w.storage.failOn('writeBytes', { match: (p) => p.endsWith('.bak.json') });
-    const result = await w.open().contracts.startOver();
+    await world.open().contracts.enter();
+    world.storage.failOn('writeText', { match: (path) => path.endsWith('.bak.json') });
+    world.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
+    const result = await world.open().contracts.startOver();
 
     expect(result).toBeNull();
-    expect(w.phase().kind).toBe('blocked');
-    expect(await w.onDisk()).toBe(CORRUPT);
-    expect(bak(await w.names())).toEqual([]);
+    expect(world.phase().kind).toBe('blocked');
+    expect(await world.onDisk()).toBe(CORRUPT);
+    expect(bak(await world.names())).toEqual([]);
   });
 
   it('С-09: newer version: blocked newer_version; start over refused without a copy or a write; the schema is edited', async () => {
     const newer = (ids: { alpha: string }) =>
       JSON.stringify({ formatVersion: 2, schemaId: ids.alpha, edges: {} });
-    const w = await world({ c: newer });
-    const before = await w.onDisk();
+    const world = await createWorld({ c: newer });
+    const before = await world.onDisk();
 
-    await w.open().contracts.enter();
-    const phase = w.phase();
+    await world.open().contracts.enter();
+    const phase = world.phase();
 
     expect(phase.kind === 'blocked' && [phase.block.code, phase.block.path]).toEqual([
       'newer_version',
-      w.cPath,
+      world.cPath,
     ]);
-    expect(await w.open().contracts.startOver()).toBeNull();
-    moveNode(w);
-    await w.open().persistence.save();
-    expect(w.writesOfS()).toHaveLength(1);
-    expect(w.calls('writeText', (p) => p.includes('.contracts.'))).toEqual([]);
-    expect(await w.onDisk()).toBe(before);
-    expect(w.phase().kind).toBe('blocked');
+    expect(await world.open().contracts.startOver()).toBeNull();
+    moveNode(world);
+    await world.open().persistence.save();
+    expect(world.writesOfS()).toHaveLength(1);
+    expect(world.calls('writeText', (path) => path.includes('.contracts.'))).toEqual([]);
+    expect(await world.onDisk()).toBe(before);
+    expect(world.phase().kind).toBe('blocked');
   });
 
   it('С-13: C of another live schema: blocked foreign naming its owner; start over copies it, then writes our empty C', async () => {
-    const w = await world({ beta: true, c: ({ beta }) => docOf(beta) });
-    const before = await w.onDisk();
+    const world = await createWorld({ beta: true, c: ({ beta }) => docOf(beta) });
+    const before = await world.onDisk();
 
-    await w.open().contracts.enter();
-    expect(w.phase()).toEqual({
+    await world.open().contracts.enter();
+    expect(world.phase()).toEqual({
       kind: 'blocked',
-      block: { code: 'foreign', path: w.cPath, ownerId: w.betaId },
+      block: { code: 'foreign', path: world.cPath, ownerId: world.betaId },
     });
-    const result = await w.open().contracts.startOver();
+    const result = await world.open().contracts.startOver();
 
-    expect(await w.onDisk(result!.copy!)).toBe(before);
-    expect(parse(await w.onDisk())['schemaId']).toBe(w.alphaId);
+    expect(await world.onDisk(result!.copy!)).toBe(before);
+    expect(parse(await world.onDisk())['schemaId']).toBe(world.alphaId);
   });
 
   it('С-15: unsaved C, autosave off: switching asks; "Don\'t save" drops both parts and leaves C on disk as it was', async () => {
-    const w = await world({ beta: true });
-    const before = await w.onDisk();
+    const world = await createWorld({ beta: true });
+    const before = await world.onDisk();
 
-    await w.open().contracts.enter();
-    editTitle(w, 'Edited');
-    expect(w.session.unsavedWork.hasUnsavedChanges()).toBe(true);
-    w.session.select(w.betaId);
+    await world.open().contracts.enter();
+    editTitle(world, 'Edited');
+    expect(world.session.unsavedWork.hasUnsavedChanges()).toBe(true);
+    world.session.select(world.betaId);
     await settleAll();
-    expect(w.session.getSnapshot().leaveQuestion).not.toBeNull();
-    w.session.answerLeave('discard');
+    expect(world.session.getSnapshot().leaveQuestion).not.toBeNull();
+    world.session.answerLeave('discard');
     await settleAll();
     await settleAll();
-    expect(w.open().schemaId).toBe(w.betaId);
-    expect(w.writesOfC()).toEqual([]);
-    expect(await w.onDisk()).toBe(before);
+    expect(world.open().schemaId).toBe(world.betaId);
+    expect(world.writesOfC()).toEqual([]);
+    expect(await world.onDisk()).toBe(before);
   });
 
   it('С-15: unsaved C, autosave on: switching writes C quietly, no question', async () => {
-    const w = await world({ beta: true, autosave: true });
+    const world = await createWorld({ beta: true, autosave: true });
 
-    await w.open().contracts.enter();
-    editTitle(w, 'Edited');
-    w.session.select(w.betaId);
+    await world.open().contracts.enter();
+    editTitle(world, 'Edited');
+    world.session.select(world.betaId);
     await settleAll();
     await settleAll();
-    expect(w.session.getSnapshot().leaveQuestion).toBeNull();
-    expect(w.open().schemaId).toBe(w.betaId);
-    const edges = parse(await w.onDisk())['edges'] as Record<string, { title?: string }[]>;
+    expect(world.session.getSnapshot().leaveQuestion).toBeNull();
+    expect(world.open().schemaId).toBe(world.betaId);
+    const edges = parse(await world.onDisk())['edges'] as Record<string, { title?: string }[]>;
 
     expect(edges['e1']![0]!.title).toBe('Edited');
   });
 
   it('С-16: the read of C is held and the user opens another schema: the late result reaches nothing', async () => {
-    const w = await world({ beta: true });
-    const held = w.storage.hold('readText', (p) => p === w.cPath);
-    const alpha = w.open();
+    const world = await createWorld({ beta: true });
+    const held = world.storage.hold('readText', (path) => path === world.cPath);
+    const alpha = world.open();
     const entering = alpha.contracts.enter();
 
     await held.reached;
-    w.session.select(w.betaId);
+    world.session.select(world.betaId);
     await settleAll();
     held.release();
     await entering;
     await settleAll();
-    expect(w.open().schemaId).toBe(w.betaId);
-    expect(w.phase().kind).toBe('unloaded');
+    expect(world.open().schemaId).toBe(world.betaId);
+    expect(world.phase().kind).toBe('unloaded');
     expect(alpha.store.getState().contracts.kind).not.toBe('ready');
-    expect(w.calls('writeText', (p) => p.includes('.contracts.'))).toEqual([]);
+    expect(world.calls('writeText', (path) => path.includes('.contracts.'))).toEqual([]);
   });
 
   it('С-17: the read fails (io): blocked io with the path, nothing written; retry reads again', async () => {
-    const w = await world();
+    const world = await createWorld();
 
-    w.storage.failOn('readText', { match: (p) => p === w.cPath });
-    await w.open().contracts.enter();
-    expect(w.phase()).toEqual({ kind: 'blocked', block: { code: 'io', path: w.cPath } });
-    expect(w.calls('writeText', (p) => p.includes('.contracts.'))).toEqual([]);
-    await w.open().contracts.retry();
-    expect(w.phase().kind).toBe('ready');
-    expect(w.readsOfC()).toHaveLength(2);
+    world.storage.failOn('readText', { match: (path) => path === world.cPath });
+    await world.open().contracts.enter();
+    expect(world.phase()).toEqual({ kind: 'blocked', block: { code: 'io', path: world.cPath } });
+    expect(world.calls('writeText', (path) => path.includes('.contracts.'))).toEqual([]);
+    await world.open().contracts.retry();
+    expect(world.phase().kind).toBe('ready');
+    expect(world.readsOfC()).toHaveLength(2);
   });
 
   it('С-18: the index says 5, C holds 3: wrong N before entry, right after', async () => {
-    const w = await world({ index: { e1: 4, e2: 1 } });
+    const world = await createWorld({ index: { e1: 4, e2: 1 } });
 
-    expect(w.indexSum()).toBe(5);
-    await w.open().contracts.enter();
-    expect(w.indexSum()).toBe(3);
-    const counts = w
+    expect(world.indexSum()).toBe(5);
+    await world.open().contracts.enter();
+    expect(world.indexSum()).toBe(3);
+    const counts = world
       .open()
       .store.getState()
-      .schema.edges.map((e) => e.contractCount ?? 0);
+      .schema.edges.map((edge) => edge.contractCount ?? 0);
 
     expect(counts).toEqual([1, 2, 0]);
   });
 
   it('С-20: the C path is the file of Beta: blocked conflict naming Beta, the file is never read as C nor written', async () => {
-    const w = await world({ conflict: true });
-    const before = await w.onDisk();
+    const world = await createWorld({ conflict: true });
+    const before = await world.onDisk();
 
-    await w.open().contracts.enter();
-    expect(w.phase()).toEqual({
+    await world.open().contracts.enter();
+    expect(world.phase()).toEqual({
       kind: 'blocked',
-      block: { code: 'conflict', path: w.cPath, ownerId: w.betaId },
+      block: { code: 'conflict', path: world.cPath, ownerId: world.betaId },
     });
-    expect(w.readsOfC()).toEqual([]);
-    expect(await w.open().contracts.startOver()).toBeNull();
-    moveNode(w);
-    await w.open().persistence.save();
-    expect(w.writesOfC()).toEqual([]);
-    expect(await w.onDisk()).toBe(before);
+    expect(world.readsOfC()).toEqual([]);
+    expect(await world.open().contracts.startOver()).toBeNull();
+    moveNode(world);
+    await world.open().persistence.save();
+    expect(world.writesOfC()).toEqual([]);
+    expect(await world.onDisk()).toBe(before);
   });
 
   it('С-21: absent at entry, a file appears, then an edit: the file is copied aside, ours written, the user told once', async () => {
-    const w = await world({ index: noIndex, c: null });
+    const world = await createWorld({ index: noIndex, c: null });
 
-    await w.open().contracts.enter();
-    const appeared = serializeContracts(docOf(w.alphaId, { e2: [http('z1')] }));
+    await world.open().contracts.enter();
+    const appeared = serializeContracts(docOf(world.alphaId, { e2: [http('z1')] }));
 
-    await w.putOutside(appeared);
-    addContract(w, 'e1', http('n1'));
-    await w.open().persistence.save();
-    const copies = bak(await w.names());
+    await world.putOutside(appeared);
+    addContract(world, 'e1', http('n1'));
+    await world.open().persistence.save();
+    const copies = bak(await world.names());
 
     expect(copies).toHaveLength(1);
-    expect(await w.onDisk(w.storage.join(w.project.dir, 'schemas', copies[0]!))).toBe(appeared);
-    expect(Object.keys(parse(await w.onDisk())['edges'] as object)).toEqual(['e1']);
-    expect(w.session.getSnapshot().notice).toEqual({
+    expect(await world.onDisk(world.storage.join(world.project.dir, 'schemas', copies[0]!))).toBe(
+      appeared,
+    );
+    expect(Object.keys(parse(await world.onDisk())['edges'] as object)).toEqual(['e1']);
+    expect(world.session.getSnapshot().notice).toEqual({
       kind: 'contractsAside',
-      path: w.storage.join(w.project.dir, 'schemas', copies[0]!),
+      path: world.storage.join(world.project.dir, 'schemas', copies[0]!),
     });
     // the base is ours now: a second write copies nothing
-    editTitle(w, 'Again', 'e1', 'n1');
-    await w.open().persistence.save();
-    expect(bak(await w.names())).toHaveLength(1);
+    editTitle(world, 'Again', 'e1', 'n1');
+    await world.open().persistence.save();
+    expect(bak(await world.names())).toHaveLength(1);
   });
 
   it('С-21 control: absent at entry and nothing appears: no copy, no message', async () => {
-    const w = await world({ index: noIndex, c: null });
+    const world = await createWorld({ index: noIndex, c: null });
 
-    await w.open().contracts.enter();
-    addContract(w, 'e1', http('n1'));
-    await w.open().persistence.save();
-    expect(bak(await w.names())).toEqual([]);
-    expect(w.session.getSnapshot().notice).toBeNull();
-    expect(w.writesOfC()).toHaveLength(1);
+    await world.open().contracts.enter();
+    addContract(world, 'e1', http('n1'));
+    await world.open().persistence.save();
+    expect(bak(await world.names())).toEqual([]);
+    expect(world.session.getSnapshot().notice).toBeNull();
+    expect(world.writesOfC()).toHaveLength(1);
   });
 
   it('С-21: a newer-version file appears over an absent base: С-09 wins, no copy and no write of C', async () => {
-    const w = await world({ index: noIndex, c: null });
+    const world = await createWorld({ index: noIndex, c: null });
 
-    await w.open().contracts.enter();
-    const newer = JSON.stringify({ formatVersion: 2, schemaId: w.alphaId, edges: {} });
+    await world.open().contracts.enter();
+    const newer = JSON.stringify({ formatVersion: 2, schemaId: world.alphaId, edges: {} });
 
-    await w.putOutside(newer);
-    addContract(w, 'e1', http('n1'));
-    await w.open().persistence.save();
-    expect(await w.onDisk()).toBe(newer);
-    expect(bak(await w.names())).toEqual([]);
-    expect(w.open().persistence.status).toBe('error');
+    await world.putOutside(newer);
+    addContract(world, 'e1', http('n1'));
+    await world.open().persistence.save();
+    expect(await world.onDisk()).toBe(newer);
+    expect(bak(await world.names())).toEqual([]);
+    expect(world.open().persistence.status).toBe('error');
   });
 
   it('С-21 via start over for missing: a file that appeared meanwhile is copied aside and the user told', async () => {
-    const w = await world({ c: null });
+    const world = await createWorld({ c: null });
 
-    await w.open().contracts.enter();
-    expect(w.phase().kind).toBe('blocked');
-    const appeared = serializeContracts(docOf(w.alphaId));
+    await world.open().contracts.enter();
+    expect(world.phase().kind).toBe('blocked');
+    const appeared = serializeContracts(docOf(world.alphaId));
 
-    await w.putOutside(appeared);
-    const result = await w.open().contracts.startOver();
+    await world.putOutside(appeared);
+    const result = await world.open().contracts.startOver();
 
     expect(result?.copy).toMatch(/\.bak\.json$/);
-    expect(await w.onDisk(result!.copy!)).toBe(appeared);
-    expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: result!.copy });
-    expect(parse(await w.onDisk())['edges']).toEqual({});
+    expect(await world.onDisk(result!.copy!)).toBe(appeared);
+    expect(world.session.getSnapshot().notice).toEqual({
+      kind: 'contractsAside',
+      path: result!.copy,
+    });
+    expect(parse(await world.onDisk())['edges']).toEqual({});
   });
 
   it('С-22: the read is held and the user goes back: unloaded; the late text is not installed; entering again reads anew', async () => {
-    const w = await world();
-    const held = w.storage.hold('readText', (p) => p === w.cPath);
-    const entering = w.open().contracts.enter();
+    const world = await createWorld();
+    const held = world.storage.hold('readText', (path) => path === world.cPath);
+    const entering = world.open().contracts.enter();
 
     await held.reached;
-    expect(w.phase().kind).toBe('loading');
-    w.open().contracts.leave();
-    expect(w.phase().kind).toBe('unloaded');
+    expect(world.phase().kind).toBe('loading');
+    world.open().contracts.leave();
+    expect(world.phase().kind).toBe('unloaded');
     held.release();
     await entering;
     await settleAll();
-    expect(w.phase().kind).toBe('unloaded');
-    await w.open().contracts.enter();
-    expect(w.phase().kind).toBe('ready');
-    expect(w.readsOfC()).toHaveLength(2);
+    expect(world.phase().kind).toBe('unloaded');
+    await world.open().contracts.enter();
+    expect(world.phase().kind).toBe('ready');
+    expect(world.readsOfC()).toHaveLength(2);
   });
 });

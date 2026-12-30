@@ -16,12 +16,12 @@ import {
 async function jsonFiles(dir: string): Promise<string[]> {
   const out: string[] = [];
 
-  for (const e of await fs.readdir(dir, { withFileTypes: true })) {
-    const full = path.join(dir, e.name);
+  for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
 
-    if (e.isDirectory()) {
+    if (entry.isDirectory()) {
       out.push(...(await jsonFiles(full)));
-    } else if (e.name.endsWith('.json')) {
+    } else if (entry.name.endsWith('.json')) {
       out.push(full);
     }
   }
@@ -34,8 +34,8 @@ describe('K1.2 serializeSchema with contractCount (FR-95)', () => {
     const files = await jsonFiles(path.resolve(__dirname, '../../fixtures'));
     let done = 0;
 
-    for (const f of files) {
-      const raw = JSON.parse(await fs.readFile(f, 'utf8'));
+    for (const file of files) {
+      const raw = JSON.parse(await fs.readFile(file, 'utf8'));
 
       if (
         !Array.isArray(raw?.edges) ||
@@ -52,22 +52,22 @@ describe('K1.2 serializeSchema with contractCount (FR-95)', () => {
       const counted = parseSchemaFile(JSON.stringify(raw));
 
       if (!plain.ok || !counted.ok) {
-        throw new Error(f);
+        throw new Error(file);
       }
 
       const out = serializeSchema(counted.data);
       const from = out.indexOf(JSON.stringify(raw.edges[0].id));
       const edge = out.slice(from, out.indexOf('\n    }', from));
-      const keys = [...edge.matchAll(/\n {6}"([^"]+)":/g)].map((m) => m[1]);
-      const known = keys.filter((k) => (EDGE_KEYS as readonly string[]).includes(k as string));
+      const keys = [...edge.matchAll(/\n {6}"([^"]+)":/g)].map((match) => match[1]);
+      const known = keys.filter((key) => (EDGE_KEYS as readonly string[]).includes(key as string));
 
-      expect(known.at(-1), f).toBe('contractCount');
+      expect(known.at(-1), file).toBe('contractCount');
       // hand oracle: dropping the one line (and, when it closes the edge, the comma it added before itself)
       // gives the plain text; unknown edge keys stay after it (А-10)
       const lines = out.split('\n');
-      const at = lines.findIndex((l) => /^ {6}"contractCount": 2,?$/.test(l));
+      const at = lines.findIndex((line) => /^ {6}"contractCount": 2,?$/.test(line));
 
-      expect(at, f).toBeGreaterThan(0);
+      expect(at, file).toBeGreaterThan(0);
       const closes = !lines[at]!.endsWith(',');
 
       lines.splice(at, 1);
@@ -76,7 +76,7 @@ describe('K1.2 serializeSchema with contractCount (FR-95)', () => {
         lines[at - 1] = lines[at - 1]!.replace(/,$/, '');
       }
 
-      expect(lines.join('\n'), f).toBe(serializeSchema(plain.data));
+      expect(lines.join('\n'), file).toBe(serializeSchema(plain.data));
       done += 1;
     }
 
@@ -117,7 +117,7 @@ describe('K2 serializeContracts', () => {
     expect(serializeContracts(doc as never)).toBe(expected);
   });
   it('K2.1 deterministic and independent of insertion order', () => {
-    const a = {
+    const items = {
       formatVersion: 1,
       schemaId: 's',
       edges: { a: [], Z: [], '9': [], é: [], e_b: [], '10': [] },
@@ -125,8 +125,8 @@ describe('K2 serializeContracts', () => {
       zeta: 1,
     };
 
-    expect(serializeContracts(a as never)).toBe(expected);
-    expect(serializeContracts(a as never)).toBe(serializeContracts(a as never));
+    expect(serializeContracts(items as never)).toBe(expected);
+    expect(serializeContracts(items as never)).toBe(serializeContracts(items as never));
   });
   it('K2.3b unknown key inside a contract goes after the known ones; K2.4 parse(serialize) round trip', () => {
     const doc = {

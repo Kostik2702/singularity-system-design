@@ -25,13 +25,13 @@ async function addSchemas(page: Page, more: number): Promise<void> {
         data?: string;
       }
       const snap = JSON.parse(sessionStorage.getItem(key)!) as { nodes: Item[] };
-      const manifest = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
+      const manifest = snap.nodes.find((node) => node.path.endsWith('/project.json'))!;
       const dir = manifest.path.slice(0, -'project.json'.length);
       const project = JSON.parse(atob(manifest.data!)) as {
         schemas: { id: string; name: string; file: string }[];
       };
       const record = project.schemas[0]!;
-      const source = snap.nodes.find((n) => n.path === dir + record.file)!;
+      const source = snap.nodes.find((node) => node.path === dir + record.file)!;
 
       for (let i = 0; i < count; i++) {
         const copy = {

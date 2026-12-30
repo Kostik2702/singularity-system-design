@@ -6,8 +6,14 @@ import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './suppo
 
 test.use({ locale: 'en-US' });
 
-const rows = (page: Page) => tid(page, 'contract-row');
-const rowTarget = (page: Page, i: number) => rows(page).nth(i).locator('[data-row-key]');
+function rows(page: Page) {
+  return tid(page, 'contract-row');
+}
+
+function rowTarget(page: Page, i: number) {
+  return rows(page).nth(i).locator('[data-row-key]');
+}
+
 const DUP = { name: 'Duplicate', exact: true } as const;
 const DEL = { name: 'Delete contract', exact: true } as const;
 

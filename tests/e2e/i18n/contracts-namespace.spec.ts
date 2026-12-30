@@ -3,22 +3,27 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-const file = (lng: string): Record<string, unknown> =>
-  JSON.parse(
+function file(lng: string): Record<string, unknown> {
+  return JSON.parse(
     readFileSync(
       new URL(`../../../src/i18n/locales/contracts/${lng}.json`, import.meta.url),
       'utf8',
     ),
   ) as Record<string, unknown>;
+}
 
-const contractsRequests = (urls: string[]) =>
-  urls.filter((u) => /\/locales\/contracts\/(en|ru|uk)\.json/.test(u));
-const lang = (u: string) => /contracts\/(en|ru|uk)\.json/.exec(u)![1]!;
+function contractsRequests(urls: string[]) {
+  return urls.filter((url) => /\/locales\/contracts\/(en|ru|uk)\.json/.test(url));
+}
+
+function lang(url: string) {
+  return /contracts\/(en|ru|uk)\.json/.exec(url)![1]!;
+}
 
 async function setup(page: Page) {
   const urls: string[] = [];
 
-  page.on('request', (r) => urls.push(r.url()));
+  page.on('request', (request) => urls.push(request.url()));
   await page.goto('/');
   await expect(page.getByTestId('create-project')).toBeVisible();
   await page.waitForLoadState('networkidle');
@@ -31,37 +36,46 @@ test('список проектов не запрашивает простран
 }) => {
   const urls = await setup(page);
 
-  expect(urls.some((u) => /\/i18n\/locales\/(en|ru|uk)\.json/.test(u))).toBe(true); // control: the same query finds a specimen
+  // control: the same query finds a specimen
+  expect(urls.some((url) => /\/i18n\/locales\/(en|ru|uk)\.json/.test(url))).toBe(true);
   expect(contractsRequests(urls)).toEqual([]);
 });
 
 const I18N = '/src/i18n/index.ts';
-const bundles = (page: Page) =>
-  page.evaluate(async (path) => {
+
+function bundles(page: Page) {
+  return page.evaluate(async (path) => {
     const { i18n } = await import(/* @vite-ignore */ path);
 
     return Object.fromEntries(
-      (['en', 'ru', 'uk'] as const).map((l) => [
-        l,
-        i18n.hasResourceBundle(l, 'contracts') ? i18n.getResourceBundle(l, 'contracts') : null,
+      (['en', 'ru', 'uk'] as const).map((language) => [
+        language,
+        i18n.hasResourceBundle(language, 'contracts')
+          ? i18n.getResourceBundle(language, 'contracts')
+          : null,
       ]),
     );
   }, I18N);
-const ensure = (page: Page) =>
-  page.evaluate(async (path) => {
+}
+
+function ensure(page: Page) {
+  return page.evaluate(async (path) => {
     const { ensureContractsNamespace } = await import(/* @vite-ignore */ path);
 
     await ensureContractsNamespace();
   }, I18N);
-const change = (page: Page, lng: string) =>
-  page.evaluate(
-    async ([path, l]) => {
+}
+
+function change(page: Page, lng: string) {
+  return page.evaluate(
+    async ([path, language]) => {
       const { i18n } = await import(/* @vite-ignore */ path);
 
-      await i18n.changeLanguage(l);
+      await i18n.changeLanguage(language);
     },
     [I18N, lng] as const,
   );
+}
 
 test('смена языка без загрузчика пространство не грузит; загрузчик грузит en и текущий язык отдельными запросами', async ({
   page,

@@ -18,26 +18,46 @@ import {
 test.use({ locale: 'en-US' });
 
 const EDGE = 'e_web_auth';
-const row = (page: Page, id: string, edge = EDGE) => page.locator(`[data-row-key="${edge}/${id}"]`);
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
-const combobox = (page: Page, name: string) =>
-  page.getByRole('combobox', { name, exact: true, includeHidden: true });
-const heading = (page: Page, name: string) =>
-  page.getByRole('heading', { level: 2, name, exact: true });
-const inRow = (page: Page, id: string, name: string) =>
-  page
+
+function row(page: Page, id: string, edge = EDGE) {
+  return page.locator(`[data-row-key="${edge}/${id}"]`);
+}
+
+function button(page: Page, name: string) {
+  return page.getByRole('button', { name, exact: true });
+}
+
+function field(page: Page, name: string) {
+  return page.getByRole('textbox', { name, exact: true });
+}
+
+function combobox(page: Page, name: string) {
+  return page.getByRole('combobox', { name, exact: true, includeHidden: true });
+}
+
+function heading(page: Page, name: string) {
+  return page.getByRole('heading', { level: 2, name, exact: true });
+}
+
+function inRow(page: Page, id: string, name: string) {
+  return page
     .locator(`[data-testid=contract-row][data-contract-id="${id}"]`)
     .getByRole('button', { name, exact: true });
-const order = (page: Page) =>
-  rows(page).evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset['contractId']));
+}
+
+function order(page: Page) {
+  return rows(page).evaluateAll((els) =>
+    els.map((el) => (el as HTMLElement).dataset['contractId']),
+  );
+}
 
 /** Два кадра: React дорисовал и перевёл фокус раньше следующего повтора, как между повторами настоящей клавиши. */
-const drawn = (page: Page) =>
-  page.evaluate(
+function drawn(page: Page) {
+  return page.evaluate(
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   );
+}
 
 async function repeats(page: Page, key: string, count: number): Promise<void> {
   for (let i = 0; i < count; i++) {
@@ -471,27 +491,30 @@ test('после ухода из вида слушателей клавиш на
 }) => {
   await page.addInitScript(() => {
     const live: [string, unknown, boolean][] = [];
-    const captured = (o: unknown) =>
-      o === true || (o as { capture?: boolean } | null)?.capture === true;
-    const at = (type: string, fn: unknown, o: unknown) =>
-      live.findIndex((l) => l[0] === type && l[1] === fn && l[2] === captured(o));
+    const captured = (options: unknown) =>
+      options === true || (options as { capture?: boolean } | null)?.capture === true;
+    const at = (type: string, fn: unknown, options: unknown) =>
+      live.findIndex(
+        (listener) =>
+          listener[0] === type && listener[1] === fn && listener[2] === captured(options),
+      );
     const { addEventListener: add, removeEventListener: remove } = document;
 
-    document.addEventListener = function (type: string, fn: unknown, o?: unknown) {
-      if (/^key/.test(type) && at(type, fn, o) < 0) {
-        live.push([type, fn, captured(o)]);
+    document.addEventListener = function (type: string, fn: unknown, options?: unknown) {
+      if (/^key/.test(type) && at(type, fn, options) < 0) {
+        live.push([type, fn, captured(options)]);
       }
 
-      add.call(document, type, fn as EventListener, o as boolean);
+      add.call(document, type, fn as EventListener, options as boolean);
     } as typeof document.addEventListener;
-    document.removeEventListener = function (type: string, fn: unknown, o?: unknown) {
-      const i = at(type, fn, o);
+    document.removeEventListener = function (type: string, fn: unknown, options?: unknown) {
+      const i = at(type, fn, options);
 
       if (i >= 0) {
         live.splice(i, 1);
       }
 
-      remove.call(document, type, fn as EventListener, o as boolean);
+      remove.call(document, type, fn as EventListener, options as boolean);
     } as typeof document.removeEventListener;
     Object.assign(window, { __keys: live });
   });

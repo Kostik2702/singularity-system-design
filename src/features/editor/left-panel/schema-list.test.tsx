@@ -47,26 +47,30 @@ function setup(
 /** A write the test finishes by hand. */
 function deferred() {
   let resolve!: (value: boolean) => void;
-  const promise = new Promise<boolean>((r) => {
-    resolve = r;
+  const promise = new Promise<boolean>((settle) => {
+    resolve = settle;
   });
 
   return { promise, resolve };
 }
 
-const entry = (id: string, name: string): ProjectSchemaEntry => ({
-  id,
-  file: `schemas/${id}.json`,
-  name,
-});
+function createEntry(id: string, name: string): ProjectSchemaEntry {
+  return {
+    id,
+    file: `schemas/${id}.json`,
+    name,
+  };
+}
 
-const row = (i: number) => screen.getAllByTestId('schema-item')[i]!;
+function row(i: number) {
+  return screen.getAllByTestId('schema-item')[i]!;
+}
 
 describe('SchemaList: выбор', () => {
   it('показывает схемы в порядке массива, активная помечена', () => {
     setup('sch_b');
-    expect(screen.getAllByTestId('schema-item').map((r) => r.textContent)).toEqual(
-      SCHEMAS.map((s) => s.name),
+    expect(screen.getAllByTestId('schema-item').map((element) => element.textContent)).toEqual(
+      SCHEMAS.map((entry) => entry.name),
     );
     expect(row(1).getAttribute('data-active')).toBe('true');
     expect(row(0).getAttribute('data-active')).toBe('false');
@@ -76,10 +80,10 @@ describe('SchemaList: выбор', () => {
   });
 
   it('щелчок по строке вызывает onSelect с id', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(within(row(2)).getByRole('button', { name: 'Хранение истории' }));
-    expect(p.onSelect.mock.calls).toEqual([['sch_c']]);
+    expect(props.onSelect.mock.calls).toEqual([['sch_c']]);
   });
 
   it('у каждой строки две кнопки: переименовать и удалить', () => {
@@ -104,7 +108,7 @@ describe('SchemaList: выбор', () => {
 
 describe('SchemaList: создание', () => {
   it('плюс открывает ввод, Enter вызывает onCreate с обрезанным названием', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(screen.getByTestId('create-schema'));
     const input = screen.getByRole('textbox', { name: 'Название схемы' });
@@ -112,12 +116,12 @@ describe('SchemaList: создание', () => {
     expect(document.activeElement).toBe(input);
     // the suggested name is selected: typing replaces it
     await userEvent.keyboard('  Новая  {Enter}');
-    expect(p.onCreate.mock.calls).toEqual([['Новая']]);
+    expect(props.onCreate.mock.calls).toEqual([['Новая']]);
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
   it('пустое и из одних пробелов отклоняется с текстом, onCreate не вызван', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(screen.getByTestId('create-schema'));
     const input = screen.getByRole('textbox');
@@ -128,7 +132,7 @@ describe('SchemaList: создание', () => {
     await userEvent.type(input, '   {Enter}');
     expect(screen.getByRole('alert').textContent).toBe('Введите название');
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    expect(p.onCreate).not.toHaveBeenCalled();
+    expect(props.onCreate).not.toHaveBeenCalled();
     expect(screen.getByRole('textbox')).toBe(input);
   });
 
@@ -142,18 +146,18 @@ describe('SchemaList: создание', () => {
   });
 
   it('Escape отменяет, onCreate не вызван', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(screen.getByTestId('create-schema'));
     await userEvent.type(screen.getByRole('textbox'), 'Черновик{Escape}');
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(p.onCreate).not.toHaveBeenCalled();
+    expect(props.onCreate).not.toHaveBeenCalled();
   });
 });
 
 describe('SchemaList: имя по умолчанию и подсказка', () => {
   it('поле новой схемы открывается с «Схема N» (число схем + 1), весь текст выделен, есть placeholder', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(screen.getByTestId('create-schema'));
     const input = screen.getByRole<HTMLInputElement>('textbox');
@@ -162,11 +166,11 @@ describe('SchemaList: имя по умолчанию и подсказка', () 
     expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'Схема 4'.length]);
     expect(input.placeholder).toBe('Название схемы');
     await userEvent.keyboard('{Enter}');
-    expect(p.onCreate.mock.calls).toEqual([['Схема 4']]);
+    expect(props.onCreate.mock.calls).toEqual([['Схема 4']]);
   });
 
   it('занятое имя (в другом регистре, с пробелами) пропускается: «Схема 5»', async () => {
-    setup('sch_a', { schemas: [...SCHEMAS, entry('sch_d', ' схема 4 ')] });
+    setup('sch_a', { schemas: [...SCHEMAS, createEntry('sch_d', ' схема 4 ')] });
     await userEvent.click(screen.getByTestId('create-schema'));
     expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('Схема 5');
   });
@@ -187,39 +191,39 @@ describe('SchemaList: имя по умолчанию и подсказка', () 
 
 describe('SchemaList: потеря фокуса при создании', () => {
   it('blur с текстом вызывает onCreate ровно один раз с обрезанным названием', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(screen.getByTestId('create-schema'));
     await userEvent.keyboard('  Платежи ');
     await userEvent.click(document.body);
-    expect(p.onCreate.mock.calls).toEqual([['Платежи']]);
+    expect(props.onCreate.mock.calls).toEqual([['Платежи']]);
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
   });
 
   it('blur с пустым текстом молча отменяет: onCreate не вызван, ошибки нет, поле закрыто', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(screen.getByTestId('create-schema'));
     await userEvent.clear(screen.getByRole('textbox'));
     await userEvent.click(document.body);
-    expect(p.onCreate).not.toHaveBeenCalled();
+    expect(props.onCreate).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('blur из одних пробелов тоже отменяет молча', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(screen.getByTestId('create-schema'));
     await userEvent.keyboard('   ');
     await userEvent.click(document.body);
-    expect(p.onCreate).not.toHaveBeenCalled();
+    expect(props.onCreate).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
   it('Enter, затем blur: onCreate вызван один раз, пока запись идёт', async () => {
     const write = deferred();
-    const p = setup('sch_a', { onCreate: () => write.promise });
+    const props = setup('sch_a', { onCreate: () => write.promise });
 
     await userEvent.click(screen.getByTestId('create-schema'));
     const input = screen.getByRole('textbox');
@@ -230,18 +234,18 @@ describe('SchemaList: потеря фокуса при создании', () => 
     write.resolve(true);
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
     fireEvent.blur(input);
-    expect(p.onCreate.mock.calls).toEqual([['Платежи']]);
+    expect(props.onCreate.mock.calls).toEqual([['Платежи']]);
   });
 
   it('Escape, затем blur: onCreate не вызван', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(screen.getByTestId('create-schema'));
     const input = screen.getByRole('textbox');
 
     await userEvent.keyboard('Черновик{Escape}');
     fireEvent.blur(input);
-    expect(p.onCreate).not.toHaveBeenCalled();
+    expect(props.onCreate).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
@@ -260,11 +264,11 @@ describe('SchemaList: потеря фокуса при создании', () => 
 
   it('onCreate → false: поле остаётся с текстом и фокусом, повторный Enter повторяет попытку', async () => {
     const results = [false, true];
-    const p = setup('sch_a', { onCreate: () => Promise.resolve(results.shift()!) });
+    const props = setup('sch_a', { onCreate: () => Promise.resolve(results.shift()!) });
 
     await userEvent.click(screen.getByTestId('create-schema'));
     await userEvent.keyboard('Платежи{Enter}');
-    await waitFor(() => expect(p.onCreate).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(props.onCreate).toHaveBeenCalledTimes(1));
     const input = await screen.findByRole<HTMLInputElement>('textbox');
 
     await waitFor(() => expect(input.disabled).toBe(false));
@@ -273,13 +277,13 @@ describe('SchemaList: потеря фокуса при создании', () => 
     expect(screen.queryByRole('alert')).toBeNull();
 
     await userEvent.keyboard('{Enter}');
-    expect(p.onCreate.mock.calls).toEqual([['Платежи'], ['Платежи']]);
+    expect(props.onCreate.mock.calls).toEqual([['Платежи'], ['Платежи']]);
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
   });
 
   it('неудача, когда фокус уже ушёл в другое место (окно): поле остаётся, но фокус не отнимается', async () => {
     const write = deferred();
-    const p = setup('sch_a', { onCreate: () => write.promise });
+    const props = setup('sch_a', { onCreate: () => write.promise });
 
     await userEvent.click(screen.getByTestId('create-schema'));
     await userEvent.keyboard('Платежи{Enter}');
@@ -289,18 +293,18 @@ describe('SchemaList: потеря фокуса при создании', () => 
     write.resolve(false);
     await waitFor(() => expect(screen.getByRole<HTMLInputElement>('textbox').disabled).toBe(false));
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(p.onCreate).toHaveBeenCalledTimes(1);
+    expect(props.onCreate).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(elsewhere);
     expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('Платежи');
   });
 
   it('blur при onCreate → false: поле остаётся с текстом', async () => {
-    const p = setup('sch_a', { onCreate: () => false });
+    const props = setup('sch_a', { onCreate: () => false });
 
     await userEvent.click(screen.getByTestId('create-schema'));
     await userEvent.keyboard('Платежи');
     await userEvent.click(document.body);
-    await waitFor(() => expect(p.onCreate).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(props.onCreate).toHaveBeenCalledTimes(1));
     expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('Платежи');
   });
 
@@ -317,7 +321,7 @@ describe('SchemaList: потеря фокуса при создании', () => 
 
 describe('SchemaList: повтор названия', () => {
   it('имя другой схемы в другом регистре: предупреждение под полем; Enter всё равно создаёт', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(screen.getByTestId('create-schema'));
     const input = screen.getByRole('textbox');
@@ -326,7 +330,7 @@ describe('SchemaList: повтор названия', () => {
     expect(screen.getByRole('status').textContent).toBe('Схема с таким названием уже есть.');
     expect(input.getAttribute('aria-describedby')).toBe(screen.getByRole('status').id);
     await userEvent.keyboard('{Enter}');
-    expect(p.onCreate.mock.calls).toEqual([['ОБЗОР СИСТЕМЫ']]);
+    expect(props.onCreate.mock.calls).toEqual([['ОБЗОР СИСТЕМЫ']]);
   });
 
   it('уникальное имя: предупреждения нет; оно уходит, когда имя меняют', async () => {
@@ -352,7 +356,7 @@ describe('SchemaList: повтор названия', () => {
 
 describe('SchemaList: переименование', () => {
   it('значок открывает ввод с текущим названием; Enter вызывает onRename', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(within(row(1)).getByRole('button', { name: 'Переименовать' }));
     const input = screen.getByRole<HTMLInputElement>('textbox');
@@ -360,22 +364,22 @@ describe('SchemaList: переименование', () => {
     expect(input.value).toBe('Обмен сообщениями');
     await userEvent.clear(input);
     await userEvent.type(input, ' Чат {Enter}');
-    expect(p.onRename.mock.calls).toEqual([['sch_b', 'Чат']]);
+    expect(props.onRename.mock.calls).toEqual([['sch_b', 'Чат']]);
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
   it('Escape отменяет: onRename не вызван, прежнее название на месте', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(within(row(0)).getByRole('button', { name: 'Переименовать' }));
     await userEvent.type(screen.getByRole('textbox'), 'ХХХ{Escape}');
-    expect(p.onRename).not.toHaveBeenCalled();
+    expect(props.onRename).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(row(0).textContent).toBe('Обзор системы');
   });
 
   it('пустое название отклоняется, поле остаётся, onRename не вызван', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(within(row(0)).getByRole('button', { name: 'Переименовать' }));
     await userEvent.clear(screen.getByRole('textbox'));
@@ -383,24 +387,24 @@ describe('SchemaList: переименование', () => {
     expect(screen.getByRole('alert').textContent).toBe('Введите название');
     expect(screen.getByRole('textbox')).toBeTruthy();
     await userEvent.type(screen.getByRole('textbox'), '   {Enter}');
-    expect(p.onRename).not.toHaveBeenCalled();
+    expect(props.onRename).not.toHaveBeenCalled();
   });
 });
 
 describe('SchemaList: потеря фокуса при переименовании', () => {
   it('blur с новым текстом вызывает onRename ровно один раз', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(within(row(1)).getByRole('button', { name: 'Переименовать' }));
     await userEvent.clear(screen.getByRole('textbox'));
     await userEvent.keyboard(' Через клик мимо ');
     await userEvent.click(document.body);
-    expect(p.onRename.mock.calls).toEqual([['sch_b', 'Через клик мимо']]);
+    expect(props.onRename.mock.calls).toEqual([['sch_b', 'Через клик мимо']]);
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
   });
 
   it('blur с пустым текстом или с прежним названием: onRename не вызван, поле закрыто', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(within(row(0)).getByRole('button', { name: 'Переименовать' }));
     await userEvent.clear(screen.getByRole('textbox'));
@@ -409,13 +413,13 @@ describe('SchemaList: потеря фокуса при переименован�
     await userEvent.click(within(row(0)).getByRole('button', { name: 'Переименовать' }));
     await userEvent.click(document.body);
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(p.onRename).not.toHaveBeenCalled();
+    expect(props.onRename).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('Enter, затем blur: onRename один раз', async () => {
     const write = deferred();
-    const p = setup('sch_a', { onRename: () => write.promise });
+    const props = setup('sch_a', { onRename: () => write.promise });
 
     await userEvent.click(within(row(0)).getByRole('button', { name: 'Переименовать' }));
     const input = screen.getByRole('textbox');
@@ -424,16 +428,16 @@ describe('SchemaList: потеря фокуса при переименован�
     fireEvent.blur(input);
     write.resolve(true);
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
-    expect(p.onRename).toHaveBeenCalledTimes(1);
+    expect(props.onRename).toHaveBeenCalledTimes(1);
   });
 
   it('onRename → false: поле остаётся с текстом, прежнее название не подменено', async () => {
-    const p = setup('sch_a', { onRename: () => Promise.resolve(false) });
+    const props = setup('sch_a', { onRename: () => Promise.resolve(false) });
 
     await userEvent.click(within(row(0)).getByRole('button', { name: 'Переименовать' }));
     await userEvent.clear(screen.getByRole('textbox'));
     await userEvent.keyboard('Платежи{Enter}');
-    await waitFor(() => expect(p.onRename).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(props.onRename).toHaveBeenCalledTimes(1));
     const input = screen.getByRole<HTMLInputElement>('textbox');
 
     await waitFor(() => expect(input.disabled).toBe(false));
@@ -443,28 +447,28 @@ describe('SchemaList: потеря фокуса при переименован�
 
 describe('SchemaList: удаление', () => {
   it('значок открывает окно подтверждения с названием; onDelete ещё не вызван', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(within(row(2)).getByRole('button', { name: 'Удалить схему' }));
     const dialog = screen.getByRole('dialog');
 
     expect(dialog.textContent).toContain('«Хранение истории»');
-    expect(p.onDelete).not.toHaveBeenCalled();
+    expect(props.onDelete).not.toHaveBeenCalled();
   });
 
   it('подтверждение вызывает onDelete с id и закрывает окно', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(within(row(2)).getByRole('button', { name: 'Удалить схему' }));
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }),
     );
-    expect(p.onDelete.mock.calls).toEqual([['sch_c']]);
+    expect(props.onDelete.mock.calls).toEqual([['sch_c']]);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('«Отмена» и Escape закрывают окно без onDelete', async () => {
-    const p = setup();
+    const props = setup();
 
     await userEvent.click(within(row(0)).getByRole('button', { name: 'Удалить схему' }));
     await userEvent.click(
@@ -474,12 +478,16 @@ describe('SchemaList: удаление', () => {
     await userEvent.click(within(row(0)).getByRole('button', { name: 'Удалить схему' }));
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(p.onDelete).not.toHaveBeenCalled();
+    expect(props.onDelete).not.toHaveBeenCalled();
   });
 
   it('окно называет номер схемы в списке: одноимённые различимы', async () => {
     setup('sch_a', {
-      schemas: [entry('x1', 'Схема 1'), entry('x2', 'Схема 1'), entry('x3', 'Схема 2')],
+      schemas: [
+        createEntry('x1', 'Схема 1'),
+        createEntry('x2', 'Схема 1'),
+        createEntry('x3', 'Схема 2'),
+      ],
     });
     await userEvent.click(within(row(1)).getByRole('button', { name: 'Удалить схему' }));
     expect(screen.getByRole('dialog').textContent).toContain('«Схема 1» (2 из 3)');
@@ -502,7 +510,7 @@ function Stateful({ initial, result = true }: { initial: ProjectSchemaEntry[]; r
       onRename={vi.fn()}
       onDelete={async (id) => {
         if (result) {
-          setSchemas((all) => all.filter((s) => s.id !== id));
+          setSchemas((all) => all.filter((entry) => entry.id !== id));
         }
 
         return result;
@@ -518,7 +526,9 @@ async function deleteWithKeyboard(index: number) {
 }
 
 /** The row button of a schema by its name: rows move up when one is deleted. */
-const rowButton = (i: number) => screen.getByRole('button', { name: SCHEMAS[i]!.name });
+function rowButton(i: number) {
+  return screen.getByRole('button', { name: SCHEMAS[i]!.name });
+}
 
 describe('SchemaList: фокус после удаления', () => {
   it('средней схемы: фокус на следующей строке', async () => {
@@ -613,9 +623,13 @@ describe('SchemaList: клик, на котором поле потеряло ф
     return { storage, session, onLeave };
   }
 
-  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+  const settle = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
   const activeName = () =>
-    screen.getAllByTestId('schema-item').find((r) => r.dataset.active === 'true')?.textContent;
+    screen.getAllByTestId('schema-item').find((element) => element.dataset.active === 'true')
+      ?.textContent;
 
   async function press(user: ReturnType<typeof userEvent.setup>, target: Element) {
     await user.pointer({ keys: '[MouseLeft>]', target });
@@ -636,7 +650,7 @@ describe('SchemaList: клик, на котором поле потеряло ф
     await lift(user, target);
     await settle();
 
-    expect(session.getSnapshot().project.manifest.schemas.map((e) => e.name)).toEqual([
+    expect(session.getSnapshot().project.manifest.schemas.map((entry) => entry.name)).toEqual([
       'Alpha',
       'Beta',
       'Схема 3',
@@ -660,7 +674,7 @@ describe('SchemaList: клик, на котором поле потеряло ф
     await lift(user, target);
     await settle();
 
-    expect(session.getSnapshot().project.manifest.schemas.map((e) => e.name)).toEqual([
+    expect(session.getSnapshot().project.manifest.schemas.map((entry) => entry.name)).toEqual([
       'Alpha',
       'Beta',
       'Схема 3',
@@ -708,8 +722,8 @@ describe('SchemaList: клик, на котором поле потеряло ф
 
 describe('SchemaList: a lost row with an id that is not selector-safe (SSD-835)', () => {
   it('hands the focus on', async () => {
-    const odd = entry('a"b\\', 'Odd');
-    const next = entry('n', 'Next');
+    const odd = createEntry('a"b\\', 'Odd');
+    const next = createEntry('n', 'Next');
     const props = {
       activeId: null,
       onSelect: () => {},
@@ -892,7 +906,7 @@ describe('SchemaList: повтор названия, пока идёт запи�
 
     await userEvent.click(screen.getByTestId('create-schema'));
     await userEvent.keyboard('Платежи{Enter}');
-    rerender(<SchemaList schemas={[...SCHEMAS, entry('sch_new', 'Платежи')]} {...props} />);
+    rerender(<SchemaList schemas={[...SCHEMAS, createEntry('sch_new', 'Платежи')]} {...props} />);
     expect(screen.getByRole<HTMLInputElement>('textbox').disabled).toBe(true);
     expect(screen.getAllByTestId('schema-item')).toHaveLength(4);
 
@@ -928,13 +942,17 @@ describe('SchemaList: a schema that left the project (SSD-835, FR-10)', () => {
       onDelete={() => true}
     />
   );
-  const [a, b, c] = SCHEMAS as [ProjectSchemaEntry, ProjectSchemaEntry, ProjectSchemaEntry];
+  const [firstEntry, secondEntry, thirdEntry] = SCHEMAS as [
+    ProjectSchemaEntry,
+    ProjectSchemaEntry,
+    ProjectSchemaEntry,
+  ];
   const names = () => screen.getAllByTestId('schema-item').map((el) => el.textContent);
   const focusedRow = () => document.activeElement?.closest('[data-schema-id]')?.textContent;
 
   it.each([
-    ['the next one', [a, b, c], 1, c.name],
-    ['else the previous one', [a, b], 1, a.name],
+    ['the next one', [firstEntry, secondEntry, thirdEntry], 1, thirdEntry.name],
+    ['else the previous one', [firstEntry, secondEntry], 1, firstEntry.name],
   ])('the focus of its row goes to %s', async (_name, schemas, at, expected) => {
     const view = render(list(schemas));
 
@@ -944,7 +962,7 @@ describe('SchemaList: a schema that left the project (SSD-835, FR-10)', () => {
   });
 
   it('with no row left the focus goes to "+"', async () => {
-    const view = render(list([b]));
+    const view = render(list([secondEntry]));
 
     row(0).querySelector('button')!.focus();
     view.rerender(list([]));
@@ -952,42 +970,42 @@ describe('SchemaList: a schema that left the project (SSD-835, FR-10)', () => {
   });
 
   it('a focus that left the row is not moved', async () => {
-    const view = render(list([a, b]));
+    const view = render(list([firstEntry, secondEntry]));
 
     row(1).querySelector('button')!.focus();
     screen.getByTestId('create-schema').focus();
     await act(async () => {});
-    view.rerender(list([a]));
+    view.rerender(list([firstEntry]));
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(document.activeElement).toBe(screen.getByTestId('create-schema'));
   });
 
   it('a row with an open name field stays until the field closes (G-39)', async () => {
     const user = userEvent.setup();
-    const view = render(list([a, b, c]));
+    const view = render(list([firstEntry, secondEntry, thirdEntry]));
 
     await user.click(within(row(1)).getByRole('button', { name: 'Переименовать' }));
     await user.clear(screen.getByRole('textbox'));
     await user.type(screen.getByRole('textbox'), 'Счета');
-    view.rerender(list([a, c]));
+    view.rerender(list([firstEntry, thirdEntry]));
     expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('Счета');
     expect(document.activeElement).toBe(screen.getByRole('textbox'));
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(names()).toEqual([a.name, c.name]);
-    await waitFor(() => expect(focusedRow()).toBe(c.name));
+    expect(names()).toEqual([firstEntry.name, thirdEntry.name]);
+    await waitFor(() => expect(focusedRow()).toBe(thirdEntry.name));
   });
 
   it('a row with an open delete question stays, counted, until the answer', async () => {
     const user = userEvent.setup();
-    const view = render(list([a, b, c]));
+    const view = render(list([firstEntry, secondEntry, thirdEntry]));
 
     await user.click(within(row(1)).getByRole('button', { name: 'Удалить схему' }));
-    view.rerender(list([a, c]));
+    view.rerender(list([firstEntry, thirdEntry]));
     expect(screen.getByRole('dialog').textContent).toContain('2 из 3');
     await user.click(screen.getByRole('button', { name: 'Отмена' }));
-    expect(names()).toEqual([a.name, c.name]);
-    await waitFor(() => expect(focusedRow()).toBe(c.name));
+    expect(names()).toEqual([firstEntry.name, thirdEntry.name]);
+    await waitFor(() => expect(focusedRow()).toBe(thirdEntry.name));
   });
 });
 
@@ -1019,7 +1037,8 @@ describe('SchemaList: экран снят (SSD-835)', () => {
 });
 
 describe('SchemaList: высокая контрастность', () => {
-  const forced = (el: Element) => [...el.classList].filter((c) => c.startsWith('forced-colors:'));
+  const forced = (el: Element) =>
+    [...el.classList].filter((className) => className.startsWith('forced-colors:'));
 
   it('значок и кнопки открытой строки - HighlightText, у остальных строк правил режима нет', () => {
     setup('sch_a');

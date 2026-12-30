@@ -3,21 +3,25 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import { edge, http, mount, newStore, node, rowButton } from './test-support';
+import { createEdge, http, mount, newStore, createNode, rowButton } from './test-support';
 
 afterEach(cleanup);
 
-const docOf = (store: EditorStore) => (store.getState().contracts as { doc: ContractsFile }).doc;
-const stored = (store: EditorStore) =>
-  (docOf(store).edges['e1']![0] as unknown as { body: { description?: string }[] }).body.map(
-    (f) => f.description,
+function docOf(store: EditorStore) {
+  return (store.getState().contracts as { doc: ContractsFile }).doc;
+}
+
+function stored(store: EditorStore) {
+  return (docOf(store).edges['e1']![0] as unknown as { body: { description?: string }[] }).body.map(
+    (field) => field.description,
   );
+}
 
 async function openWith(description: string) {
   const user = userEvent.setup();
   const store = newStore(
-    [node('a', 'client', 'A'), node('b', 'service', 'B')],
-    [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+    [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+    [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
     {
       e1: [
         http('c1', {

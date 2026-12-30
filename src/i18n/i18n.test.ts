@@ -150,15 +150,15 @@ describe('формы числительных', () => {
     it(`узлы, ${lang}`, () => {
       initI18n(lang);
 
-      for (const [n, text] of Object.entries(nodes[lang])) {
-        expect(i18n.t('count.nodes', { count: Number(n) }), `${lang} ${n}`).toBe(text);
+      for (const [count, text] of Object.entries(nodes[lang])) {
+        expect(i18n.t('count.nodes', { count: Number(count) }), `${lang} ${count}`).toBe(text);
       }
     });
     it(`связи, ${lang}`, () => {
       initI18n(lang);
 
-      for (const [n, text] of Object.entries(edges[lang])) {
-        expect(i18n.t('count.edges', { count: Number(n) }), `${lang} ${n}`).toBe(text);
+      for (const [count, text] of Object.entries(edges[lang])) {
+        expect(i18n.t('count.edges', { count: Number(count) }), `${lang} ${count}`).toBe(text);
       }
     });
   }

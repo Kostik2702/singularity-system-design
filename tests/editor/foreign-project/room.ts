@@ -3,30 +3,41 @@
 import { expect, vi } from 'vitest';
 import { createCloseGuard } from '@/app/close-guard';
 import { createProjectSession } from '@/features/editor/screen/project-session';
-import { X, Z, contractsOf, schemaOf, text } from '@tests/storage/stale-project/support';
+import {
+  SCHEMA_X,
+  SCHEMA_Z,
+  contractsOf,
+  schemaOf,
+  toJsonText,
+} from '@tests/storage/stale-project/support';
 import type { Seed } from '@tests/storage/stale-project/support';
-import { XC, scene } from '@tests/storage/foreign-project/support';
+import { XC, createScene } from '@tests/storage/foreign-project/support';
 import type { Kind } from '@tests/storage/foreign-project/support';
 
-export const until = (check: () => void | Promise<void>) =>
-  vi.waitFor(check, { timeout: 6000, interval: 10 });
+export function until(check: () => void | Promise<void>) {
+  return vi.waitFor(check, { timeout: 6000, interval: 10 });
+}
+
 export const FORWARD = { from: 'n_1', side: { from: 'A' } };
 export const REVERSED = { from: 'n_2', side: { to: 'A' } };
 
-export async function room(kind: Kind = 'memory', options: { autosave?: boolean } = {}) {
+export async function createRoom(kind: Kind = 'memory', options: { autosave?: boolean } = {}) {
   const autosave = options.autosave ?? false;
-  const s = await scene(kind);
-  const { w } = s;
+  const scene = await createScene(kind);
+  const { w } = scene;
 
-  for (const seed of [X, Z] as Seed[]) {
+  for (const seed of [SCHEMA_X, SCHEMA_Z] as Seed[]) {
     const schema = schemaOf(seed.id, seed.name) as unknown as { edges: object[] };
-    const edges = schema.edges.map((e) => ({ ...e, contractCount: 1 }));
+    const edges = schema.edges.map((edge) => ({ ...edge, contractCount: 1 }));
 
-    await w.put(seed.file, text({ ...schema, edges }));
+    await w.put(seed.file, toJsonText({ ...schema, edges }));
     const doc = contractsOf(seed.id) as unknown as { edges: { e_1: object[] } };
-    const e_1 = doc.edges.e_1.map((c) => ({ ...c, responsibility: { from: 'A' } }));
+    const e_1 = doc.edges.e_1.map((contract) => ({ ...contract, responsibility: { from: 'A' } }));
 
-    await w.put(seed.file.replace('.json', '.contracts.json'), text({ ...doc, edges: { e_1 } }));
+    await w.put(
+      seed.file.replace('.json', '.contracts.json'),
+      toJsonText({ ...doc, edges: { e_1 } }),
+    );
   }
 
   const start = async () => {
@@ -104,10 +115,10 @@ export async function room(kind: Kind = 'memory', options: { autosave?: boolean 
   const json = async (rel: string) => JSON.parse(await w.get(rel)) as never;
 
   return {
-    ...s,
+    ...scene,
     start,
     async nodeOnDisk() {
-      const doc: { layout: { nodes: { n_1: { x: number } } } } = await json(X.file);
+      const doc: { layout: { nodes: { n_1: { x: number } } } } = await json(SCHEMA_X.file);
 
       return doc.layout.nodes.n_1.x;
     },
@@ -118,7 +129,7 @@ export async function room(kind: Kind = 'memory', options: { autosave?: boolean 
     },
     /** Both files of X: which way the edge goes and which end the contract names. */
     async pair() {
-      const schema: { edges: { from: { node: string } }[] } = await json(X.file);
+      const schema: { edges: { from: { node: string } }[] } = await json(SCHEMA_X.file);
       const doc: { edges: { e_1: { responsibility: object }[] } } = await json(XC);
 
       return { from: schema.edges[0]!.from.node, side: doc.edges.e_1[0]!.responsibility };
@@ -126,4 +137,4 @@ export async function room(kind: Kind = 'memory', options: { autosave?: boolean 
   };
 }
 
-export type Room = Awaited<ReturnType<typeof room>>;
+export type Room = Awaited<ReturnType<typeof createRoom>>;

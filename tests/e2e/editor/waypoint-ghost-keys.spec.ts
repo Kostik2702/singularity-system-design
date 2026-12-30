@@ -5,18 +5,31 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { blank, connect, edges, openEmptySheet, place, tid } from './support';
 
 type Marked = Element & { __mark?: string };
-const handles = (page: Page): Locator => tid(page, 'canvas-waypoint');
-const ghosts = (page: Page): Locator => tid(page, 'canvas-waypoint-ghost');
-const edgePath = (page: Page): Locator =>
-  edges(page).first().locator('.react-flow__edge-path').first();
-const onLine = (page: Page, frac: number) =>
-  edgePath(page).evaluate((el, f) => {
-    const p = el as unknown as SVGPathElement;
-    const m = p.getScreenCTM()!;
-    const q = p.getPointAtLength(p.getTotalLength() * f);
 
-    return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
+function handles(page: Page): Locator {
+  return tid(page, 'canvas-waypoint');
+}
+
+function ghosts(page: Page): Locator {
+  return tid(page, 'canvas-waypoint-ghost');
+}
+
+function edgePath(page: Page): Locator {
+  return edges(page).first().locator('.react-flow__edge-path').first();
+}
+
+function onLine(page: Page, frac: number) {
+  return edgePath(page).evaluate((el, fraction) => {
+    const path = el as unknown as SVGPathElement;
+    const matrix = path.getScreenCTM()!;
+    const point = path.getPointAtLength(path.getTotalLength() * fraction);
+
+    return {
+      x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+      y: point.x * matrix.b + point.y * matrix.d + matrix.f,
+    };
   }, frac);
+}
 
 test.use({ locale: 'en-US' });
 
@@ -24,14 +37,14 @@ test('K1: a ghost whose place did not change is the same DOM node while a neighb
   page,
 }) => {
   await openEmptySheet(page);
-  const a = await place(page, 'service', 260, 200, 'Alpha');
-  const b = await place(page, 'database', 700, 520, 'Beta');
+  const first = await place(page, 'service', 260, 200, 'Alpha');
+  const second = await place(page, 'database', 700, 520, 'Beta');
 
-  await connect(page, a, 'right', b, 'left');
+  await connect(page, first, 'right', second, 'left');
   await blank(page);
-  const p = await onLine(page, 0.2);
+  const line = await onLine(page, 0.2);
 
-  await page.mouse.click(p.x, p.y);
+  await page.mouse.click(line.x, line.y);
   const q1 = await onLine(page, 0.35);
 
   await page.mouse.dblclick(q1.x, q1.y);
@@ -40,35 +53,38 @@ test('K1: a ghost whose place did not change is the same DOM node while a neighb
   await page.mouse.dblclick(q2.x, q2.y);
   await expect(handles(page)).toHaveCount(2);
   const before = await ghosts(page).evaluateAll((els) =>
-    els.map((e) => {
-      (e as Marked).__mark = e.getAttribute('transform') ?? '';
+    els.map((element) => {
+      (element as Marked).__mark = element.getAttribute('transform') ?? '';
 
-      return e.getAttribute('transform');
+      return element.getAttribute('transform');
     }),
   );
   const box = (await handles(page).first().boundingBox())!;
-  const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 
-  await page.mouse.move(c.x, c.y);
+  await page.mouse.move(centre.x, centre.y);
   await page.mouse.down();
-  await page.mouse.move(c.x + 20, c.y, { steps: 4 });
-  await page.mouse.move(c.x + 40, c.y, { steps: 4 });
+  await page.mouse.move(centre.x + 20, centre.y, { steps: 4 });
+  await page.mouse.move(centre.x + 40, centre.y, { steps: 4 });
   const during = await ghosts(page).evaluateAll((els) =>
-    els.map((e) => ({ at: e.getAttribute('transform'), mark: (e as Marked).__mark ?? null })),
+    els.map((element) => ({
+      at: element.getAttribute('transform'),
+      mark: (element as Marked).__mark ?? null,
+    })),
   );
 
   await page.mouse.up();
   // control: the ghosts at the dragged handle moved (new place = new node), so the check is not empty
   expect(
-    during.some((d) => d.mark === null),
+    during.some((drawn) => drawn.mark === null),
     'some ghost moved with the handle',
   ).toBe(true);
   // the ghosts far from the handle did not move: they are the very nodes marked before the drag
-  const unmoved = during.filter((d) => d.at !== null && before.includes(d.at));
+  const unmoved = during.filter((drawn) => drawn.at !== null && before.includes(drawn.at));
 
   expect(unmoved.length, 'at least one ghost keeps its place').toBeGreaterThan(0);
 
-  for (const d of unmoved) {
-    expect(d.mark, `ghost at ${d.at} is the same DOM node`).toBe(d.at);
+  for (const drawn of unmoved) {
+    expect(drawn.mark, `ghost at ${drawn.at} is the same DOM node`).toBe(drawn.at);
   }
 });

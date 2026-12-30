@@ -16,7 +16,7 @@ import {
 
 const ORD = 'ordinary';
 
-function schema(): SchemaFile {
+function buildSchema(): SchemaFile {
   return {
     formatVersion: 1,
     id: 's',
@@ -31,70 +31,70 @@ function schema(): SchemaFile {
   } as SchemaFile;
 }
 
-const withNode = (id: string, entry?: { x: number; y: number }) => {
-  const s = schema();
+function withNode(id: string, entry?: { x: number; y: number }) {
+  const schema = buildSchema();
 
-  s.nodes.push({ id, type: 'db', name: 'P' });
-
-  if (entry) {
-    s.layout.nodes[id] = entry;
-  }
-
-  return s;
-};
-
-const withEdge = (id: string, entry?: object) => {
-  const s = schema();
-
-  s.edges.push({ id, type: 'http', from: { node: 'a' }, to: { node: 'b' } });
+  schema.nodes.push({ id, type: 'db', name: 'P' });
 
   if (entry) {
-    (s.layout.edges as Record<string, unknown>)[id] = entry;
+    schema.layout.nodes[id] = entry;
   }
 
-  return s;
-};
+  return schema;
+}
+
+function withEdge(id: string, entry?: object) {
+  const schema = buildSchema();
+
+  schema.edges.push({ id, type: 'http', from: { node: 'a' }, to: { node: 'b' } });
+
+  if (entry) {
+    (schema.layout.edges as Record<string, unknown>)[id] = entry;
+  }
+
+  return schema;
+}
 
 interface Case {
   name: string;
   build: (id: string) => SchemaFile;
-  op: (d: SchemaFile, id: string) => void;
+  op: (draft: SchemaFile, id: string) => void;
   /** hand-written expectation for the id's own layout entry (undefined = no own entry) */
   expectEntry: { map: 'nodes' | 'edges'; value: unknown };
   error?: string;
 }
 
-const P = [{ x: 7, y: 8 }];
+const POINT_P = [{ x: 7, y: 8 }];
 const CASES: Case[] = [
   {
     name: 'addNode',
-    build: () => schema(),
-    op: (d, id) => addNode(d, { id, type: 'db', name: 'N', position: { x: 5, y: 6 } }),
+    build: () => buildSchema(),
+    op: (draft, id) => addNode(draft, { id, type: 'db', name: 'N', position: { x: 5, y: 6 } }),
     expectEntry: { map: 'nodes', value: { x: 5, y: 6 } },
   },
   {
     name: 'addEdge',
-    build: () => schema(),
-    op: (d, id) => addEdge(d, { id, type: 'http', from: 'a', to: 'b' }),
+    build: () => buildSchema(),
+    op: (draft, id) => addEdge(draft, { id, type: 'http', from: 'a', to: 'b' }),
     expectEntry: { map: 'edges', value: { waypoints: [] } },
   },
   {
     name: 'moveNodes creates an entry',
     build: (id) => withNode(id),
-    op: (d, id) => moveNodes(d, [{ id, x: 11, y: 12 }]),
+    op: (draft, id) => moveNodes(draft, [{ id, x: 11, y: 12 }]),
     expectEntry: { map: 'nodes', value: { x: 11, y: 12 } },
   },
   {
     name: 'moveNodes updates an entry',
     build: (id) => withNode(id, { x: 1, y: 1 }),
-    op: (d, id) => moveNodes(d, [{ id, x: 11, y: 12 }]),
+    op: (draft, id) => moveNodes(draft, [{ id, x: 11, y: 12 }]),
     expectEntry: { map: 'nodes', value: { x: 11, y: 12 } },
   },
   {
     name: 'moveNodes repeated id, last wins',
     build: (id) => withNode(id),
-    op: (d, id) =>
-      moveNodes(d, [
+    op: (draft, id) =>
+      moveNodes(draft, [
         { id, x: 1, y: 1 },
         { id: 'a', x: 0, y: 0 },
         { id, x: 2, y: 3 },
@@ -104,87 +104,87 @@ const CASES: Case[] = [
   {
     name: 'setEdgeWaypoints creates an entry',
     build: (id) => withEdge(id),
-    op: (d, id) => setEdgeWaypoints(d, id, P),
-    expectEntry: { map: 'edges', value: { waypoints: P } },
+    op: (draft, id) => setEdgeWaypoints(draft, id, POINT_P),
+    expectEntry: { map: 'edges', value: { waypoints: POINT_P } },
   },
   {
     name: 'setEdgeWaypoints replaces, keeps extras',
     build: (id) => withEdge(id, { waypoints: [{ x: 1, y: 1 }], extra: 1 }),
-    op: (d, id) => setEdgeWaypoints(d, id, P),
-    expectEntry: { map: 'edges', value: { waypoints: P, extra: 1 } },
+    op: (draft, id) => setEdgeWaypoints(draft, id, POINT_P),
+    expectEntry: { map: 'edges', value: { waypoints: POINT_P, extra: 1 } },
   },
   {
     name: 'setEdgeWaypoints [] with no entry creates nothing',
     build: (id) => withEdge(id),
-    op: (d, id) => setEdgeWaypoints(d, id, []),
+    op: (draft, id) => setEdgeWaypoints(draft, id, []),
     expectEntry: { map: 'edges', value: undefined },
   },
   {
     name: 'setEdgeWaypoints [] keeps the entry with []',
-    build: (id) => withEdge(id, { waypoints: P, extra: 2 }),
-    op: (d, id) => setEdgeWaypoints(d, id, []),
+    build: (id) => withEdge(id, { waypoints: POINT_P, extra: 2 }),
+    op: (draft, id) => setEdgeWaypoints(draft, id, []),
     expectEntry: { map: 'edges', value: { waypoints: [], extra: 2 } },
   },
   {
     name: 'removeNodes drops the entry',
     build: (id) => withNode(id, { x: 1, y: 1 }),
-    op: (d, id) => removeNodes(d, [id]),
+    op: (draft, id) => removeNodes(draft, [id]),
     expectEntry: { map: 'nodes', value: undefined },
   },
   {
     name: 'removeNodes without entry',
     build: (id) => withNode(id),
-    op: (d, id) => removeNodes(d, [id]),
+    op: (draft, id) => removeNodes(draft, [id]),
     expectEntry: { map: 'nodes', value: undefined },
   },
   {
     name: 'removeNodes drops the attached edge entry',
     build: (id) => {
-      const s = withEdge(id, { waypoints: P });
+      const edge = withEdge(id, { waypoints: POINT_P });
 
-      return s;
+      return edge;
     },
-    op: (d) => removeNodes(d, ['b']),
+    op: (draft) => removeNodes(draft, ['b']),
     expectEntry: { map: 'edges', value: undefined },
   },
   {
     name: 'removeEdges drops the entry',
-    build: (id) => withEdge(id, { waypoints: P }),
-    op: (d, id) => removeEdges(d, [id]),
+    build: (id) => withEdge(id, { waypoints: POINT_P }),
+    op: (draft, id) => removeEdges(draft, [id]),
     expectEntry: { map: 'edges', value: undefined },
   },
   {
     name: 'removeEdges without entry',
     build: (id) => withEdge(id),
-    op: (d, id) => removeEdges(d, [id]),
+    op: (draft, id) => removeEdges(draft, [id]),
     expectEntry: { map: 'edges', value: undefined },
   },
   // negatives: rejected, no side effect
   {
     name: 'moveNodes NaN rejected',
     build: (id) => withNode(id, { x: 1, y: 1 }),
-    op: (d, id) => moveNodes(d, [{ id, x: Number.NaN, y: 1 }]),
+    op: (draft, id) => moveNodes(draft, [{ id, x: Number.NaN, y: 1 }]),
     expectEntry: { map: 'nodes', value: { x: 1, y: 1 } },
     error: 'invalid_position',
   },
   {
     name: 'setEdgeWaypoints Infinity rejected',
     build: (id) => withEdge(id),
-    op: (d, id) => setEdgeWaypoints(d, id, [{ x: 1, y: Infinity }]),
+    op: (draft, id) => setEdgeWaypoints(draft, id, [{ x: 1, y: Infinity }]),
     expectEntry: { map: 'edges', value: undefined },
     error: 'invalid_position',
   },
   {
     name: 'addNode duplicate rejected',
     build: (id) => withNode(id, { x: 1, y: 1 }),
-    op: (d, id) => addNode(d, { id, type: 'db', name: 'N', position: { x: 9, y: 9 } }),
+    op: (draft, id) => addNode(draft, { id, type: 'db', name: 'N', position: { x: 9, y: 9 } }),
     expectEntry: { map: 'nodes', value: { x: 1, y: 1 } },
     error: 'duplicate_id',
   },
   {
     name: 'addEdge duplicate rejected',
     build: (id) => withEdge(id),
-    op: (d, id) => addEdge(d, { id, type: 'http', from: 'a', to: 'b' }),
+    op: (draft, id) => addEdge(draft, { id, type: 'http', from: 'a', to: 'b' }),
     expectEntry: { map: 'edges', value: undefined },
     error: 'duplicate_id',
   },
@@ -192,44 +192,45 @@ const CASES: Case[] = [
 
 type Outcome = { schema: SchemaFile; error?: string };
 
-function apply(c: Case, id: string, mode: 'immer' | 'plain'): Outcome {
-  const src = c.build(id);
+function apply(testCase: Case, id: string, mode: 'immer' | 'plain'): Outcome {
+  const src = testCase.build(id);
   const before = structuredClone(src);
 
   try {
     if (mode === 'immer') {
-      return { schema: produce(src, (d) => c.op(d, id)) };
+      return { schema: produce(src, (draft) => testCase.op(draft, id)) };
     }
 
-    c.op(src, id);
+    testCase.op(src, id);
 
     return { schema: src };
-  } catch (e) {
-    if (!(e instanceof ModelError)) {
-      throw e;
+  } catch (error) {
+    if (!(error instanceof ModelError)) {
+      throw error;
     }
 
     // rejection leaves no side effect
     expect(src).toEqual(before);
 
-    return { schema: src, error: e.code };
+    return { schema: src, error: error.code };
   }
 }
 
 /** The schema with `id` renamed to '@' everywhere, own keys only (Object.entries never sees inherited members). */
-function normalise(s: SchemaFile, id: string) {
-  const r = (k: string) => (k === id ? '@' : k);
-  const map = (m: object) => Object.fromEntries(Object.entries(m).map(([k, v]) => [r(k), v]));
+function normalise(schema: SchemaFile, id: string) {
+  const renamedId = (key: string) => (key === id ? '@' : key);
+  const map = (target: object) =>
+    Object.fromEntries(Object.entries(target).map(([key, value]) => [renamedId(key), value]));
 
   return {
-    nodes: s.nodes.map((n) => ({ ...n, id: r(n.id) })),
-    edges: s.edges.map((e) => ({
-      ...e,
-      id: r(e.id),
-      from: { node: r(e.from.node) },
-      to: { node: r(e.to.node) },
+    nodes: schema.nodes.map((node) => ({ ...node, id: renamedId(node.id) })),
+    edges: schema.edges.map((edge) => ({
+      ...edge,
+      id: renamedId(edge.id),
+      from: { node: renamedId(edge.from.node) },
+      to: { node: renamedId(edge.to.node) },
     })),
-    layout: { nodes: map(s.layout.nodes), edges: map(s.layout.edges) },
+    layout: { nodes: map(schema.layout.nodes), edges: map(schema.layout.edges) },
   };
 }
 
@@ -246,7 +247,7 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
   });
 
   it('control: the key list holds the keys named by the brief', () => {
-    for (const k of [
+    for (const key of [
       'toString',
       'hasOwnProperty',
       'valueOf',
@@ -254,32 +255,32 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
       'propertyIsEnumerable',
       'toLocaleString',
     ]) {
-      expect(PROTO_KEYS).toContain(k);
+      expect(PROTO_KEYS).toContain(key);
     }
 
-    for (const k of RESERVED_IDS) {
-      expect(PROTO_KEYS).not.toContain(k);
+    for (const reservedId of RESERVED_IDS) {
+      expect(PROTO_KEYS).not.toContain(reservedId);
     }
   });
 
   for (const mode of ['immer', 'plain'] as const) {
-    for (const c of CASES) {
-      describe(`${mode}: ${c.name}`, () => {
+    for (const testCase of CASES) {
+      describe(`${mode}: ${testCase.name}`, () => {
         for (const id of PROTO_KEYS) {
           it(`id "${id}"`, () => {
             const globals = globalsSnapshot();
-            const ord = apply(c, ORD, mode);
-            const got = apply(c, id, mode);
+            const ord = apply(testCase, ORD, mode);
+            const got = apply(testCase, id, mode);
 
-            expect(got.error).toBe(c.error);
-            expect(ord.error).toBe(c.error);
-            const map = got.schema.layout[c.expectEntry.map] as Record<string, unknown>;
+            expect(got.error).toBe(testCase.error);
+            expect(ord.error).toBe(testCase.error);
+            const map = got.schema.layout[testCase.expectEntry.map] as Record<string, unknown>;
 
-            if (c.expectEntry.value === undefined) {
+            if (testCase.expectEntry.value === undefined) {
               expect(Object.hasOwn(map, id)).toBe(false);
             } else {
               expect(Object.hasOwn(map, id)).toBe(true);
-              expect(map[id]).toEqual(c.expectEntry.value);
+              expect(map[id]).toEqual(testCase.expectEntry.value);
             }
 
             expect(normalise(got.schema, id)).toEqual(normalise(ord.schema, ORD));
@@ -291,23 +292,27 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
   }
 
   describe.each(RESERVED_IDS)('reserved id "%s"', (id) => {
-    const ops: [string, (d: SchemaFile) => void, string][] = [
+    const ops: [string, (draft: SchemaFile) => void, string][] = [
       [
         'addNode',
-        (d) => addNode(d, { id, type: 'db', name: 'N', position: { x: 1, y: 1 } }),
+        (draft) => addNode(draft, { id, type: 'db', name: 'N', position: { x: 1, y: 1 } }),
         'invalid_id',
       ],
-      ['addEdge', (d) => addEdge(d, { id, type: 'http', from: 'a', to: 'b' }), 'invalid_id'],
-      ['moveNodes', (d) => moveNodes(d, [{ id, x: 1, y: 1 }]), 'not_found'],
-      ['setEdgeWaypoints', (d) => setEdgeWaypoints(d, id, P), 'not_found'],
-      ['removeNodes', (d) => removeNodes(d, [id]), 'not_found'],
-      ['removeEdges', (d) => removeEdges(d, [id]), 'not_found'],
+      [
+        'addEdge',
+        (draft) => addEdge(draft, { id, type: 'http', from: 'a', to: 'b' }),
+        'invalid_id',
+      ],
+      ['moveNodes', (draft) => moveNodes(draft, [{ id, x: 1, y: 1 }]), 'not_found'],
+      ['setEdgeWaypoints', (draft) => setEdgeWaypoints(draft, id, POINT_P), 'not_found'],
+      ['removeNodes', (draft) => removeNodes(draft, [id]), 'not_found'],
+      ['removeEdges', (draft) => removeEdges(draft, [id]), 'not_found'],
     ];
 
     for (const mode of ['immer', 'plain'] as const) {
       it.each(ops)(`%s is refused (${mode}), no side effect, no pollution`, (_name, op, code) => {
         const globals = globalsSnapshot();
-        const src = schema();
+        const src = buildSchema();
         const before = structuredClone(src);
         let got = 'ok';
 
@@ -317,8 +322,8 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
           } else {
             op(src);
           }
-        } catch (e) {
-          got = e instanceof ModelError ? e.code : `other:${String(e)}`;
+        } catch (error) {
+          got = error instanceof ModelError ? error.code : `other:${String(error)}`;
         }
 
         expect(got).toBe(code);
@@ -331,8 +336,8 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
   });
 
   it('negative control: an ordinary id passes the op that refuses the reserved ids', () => {
-    const next = produce(schema(), (d) => {
-      addNode(d, { id: ORD, type: 'db', name: 'N', position: { x: 1, y: 1 } });
+    const next = produce(buildSchema(), (draft) => {
+      addNode(draft, { id: ORD, type: 'db', name: 'N', position: { x: 1, y: 1 } });
     });
 
     expect(next.layout.nodes[ORD]).toEqual({ x: 1, y: 1 });
@@ -344,19 +349,19 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
 describe('removal without a layout entry keeps the layout map reference', () => {
   for (const id of [ORD, ...PROTO_KEYS]) {
     it(`id "${id}"`, () => {
-      const n = withNode(id);
-      const nn = produce(n, (d) => removeNodes(d, [id]));
+      const node = withNode(id);
+      const nn = produce(node, (draft) => removeNodes(draft, [id]));
 
-      expect(nn.layout.nodes).toBe(n.layout.nodes);
-      const e = withEdge(id);
-      const ne = produce(e, (d) => removeEdges(d, [id]));
+      expect(nn.layout.nodes).toBe(node.layout.nodes);
+      const edge = withEdge(id);
+      const ne = produce(edge, (draft) => removeEdges(draft, [id]));
 
-      expect(ne.layout.edges).toBe(e.layout.edges);
+      expect(ne.layout.edges).toBe(edge.layout.edges);
       const e2 = withEdge(id);
 
       e2.edges.at(-1)!.to = { node: 'c' };
       e2.nodes.push({ id: 'c', type: 'db', name: 'C' });
-      const ne2 = produce(e2, (d) => removeNodes(d, ['c']));
+      const ne2 = produce(e2, (draft) => removeNodes(draft, ['c']));
 
       expect(ne2.layout.edges).toBe(e2.layout.edges);
     });

@@ -43,8 +43,9 @@ interface Hold {
   open: Promise<void>;
 }
 
-const matcherOf = (match: PathMatch): ((path: string) => boolean) =>
-  typeof match === 'string' ? (path) => path.startsWith(match) : match;
+function matcherOf(match: PathMatch): (path: string) => boolean {
+  return typeof match === 'string' ? (path) => path.startsWith(match) : match;
+}
 
 /**
  * A storage that does what the inner one does, except where the test scripted otherwise: a call can be made

@@ -11,19 +11,36 @@ import { nodeByName, selectNode, setName, tid } from './support';
 test.use({ locale: 'en-US' });
 
 // оба вида могут быть в DOM: берётся видимая кнопка
-const undoBtn = (page: Page): Locator => page.locator('[data-testid=btn-undo]:visible');
-const redoBtn = (page: Page): Locator => page.locator('[data-testid=btn-redo]:visible');
-const reverseBtn = (page: Page): Locator => tid(page, 'inspector-reverse');
-const edgeLabelOf = (page: Page): Locator =>
-  page.locator('[data-testid=canvas-edge][data-edge-id="e_web_auth"]');
+function undoBtn(page: Page): Locator {
+  return page.locator('[data-testid=btn-undo]:visible');
+}
+
+function redoBtn(page: Page): Locator {
+  return page.locator('[data-testid=btn-redo]:visible');
+}
+
+function reverseBtn(page: Page): Locator {
+  return tid(page, 'inspector-reverse');
+}
+
+function edgeLabelOf(page: Page): Locator {
+  return page.locator('[data-testid=canvas-edge][data-edge-id="e_web_auth"]');
+}
+
 const FORWARD = 'Edge from Web App to Auth Service';
 const BACKWARD = 'Edge from Auth Service to Web App';
-const opacity = (el: Locator): Promise<string> => el.evaluate((n) => getComputedStyle(n).opacity);
-const focused = (el: Locator): Promise<boolean> => el.evaluate((n) => n === document.activeElement);
+
+function opacity(el: Locator): Promise<string> {
+  return el.evaluate((element) => getComputedStyle(element).opacity);
+}
+
+function focused(el: Locator): Promise<boolean> {
+  return el.evaluate((element) => element === document.activeElement);
+}
 
 async function expectHeld(el: Locator): Promise<void> {
   await expect(el).toHaveAttribute('aria-disabled', 'true');
-  expect(await el.evaluate((n) => n.hasAttribute('disabled'))).toBe(false);
+  expect(await el.evaluate((element) => element.hasAttribute('disabled'))).toBe(false);
   expect(await el.getAttribute('aria-description')).toBeNull();
   expect(await opacity(el)).toBe('0.5');
 }
@@ -56,8 +73,11 @@ async function reverseSlowly(page: Page, ms: number): Promise<void> {
   await expect(reverseBtn(page)).toHaveAttribute('aria-busy', 'true');
 }
 
-const names = (el: Locator) =>
-  el.evaluate((n) => ['aria-label', 'aria-keyshortcuts'].map((a) => n.getAttribute(a)));
+function names(el: Locator) {
+  return el.evaluate((element) =>
+    ['aria-label', 'aria-keyshortcuts'].map((attribute) => element.getAttribute(attribute)),
+  );
+}
 
 async function tipOf(page: Page, el: Locator): Promise<string | null> {
   await page.mouse.move(5, 400, { steps: 5 }); // подсказка закрывается по движению мыши вне её
@@ -164,8 +184,8 @@ test.describe('SSD-770: кнопки истории, пока разворот �
     expect(reached, 'Tab дошёл до «Отменить»').toBe(true);
     await expectHeld(undoBtn(page));
     // ни одного ухода фокуса до конца ожидания и после него
-    await undoBtn(page).evaluate((n) => {
-      n.addEventListener('blur', () => n.setAttribute('data-blurred', ''));
+    await undoBtn(page).evaluate((element) => {
+      element.addEventListener('blur', () => element.setAttribute('data-blurred', ''));
     });
     await expect(edgeLabelOf(page)).toHaveAttribute('aria-label', BACKWARD, { timeout: 20_000 });
     await expectFree(undoBtn(page));
@@ -180,7 +200,9 @@ test.describe('SSD-770: кнопки истории, пока разворот �
     page,
   }) => {
     let fail!: () => void;
-    const gate = new Promise<void>((resolve) => (fail = resolve));
+    const gate = new Promise<void>((resolve) => {
+      fail = resolve;
+    });
     let asked = 0;
 
     await page.route(/\/session-contracts\.ts(\?|$)/, async (route) => {
@@ -237,15 +259,22 @@ test.describe('SSD-770: кнопки истории, пока разворот �
       const result = await new AxeBuilder({ page }).include('header').analyze();
 
       await expect(reverseBtn(page)).toHaveAttribute('aria-busy', 'true'); // проверено во время ожидания
-      expect(result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+      expect(
+        result.violations.map((violation) => [
+          violation.id,
+          violation.nodes.map((node) => node.target),
+        ]),
+      ).toEqual([]);
       // контроль: правила видели обе приглушённые кнопки
-      const seen = [...result.passes, ...result.incomplete].flatMap((r) =>
-        r.nodes.map((n) => n.html),
+      const seen = [...result.passes, ...result.incomplete].flatMap((outcome) =>
+        outcome.nodes.map((node) => node.html),
       );
 
       for (const id of ['btn-undo', 'btn-redo']) {
         expect(
-          seen.some((h) => h.includes(`data-testid="${id}"`) && h.includes('aria-disabled="true"')),
+          seen.some(
+            (html) => html.includes(`data-testid="${id}"`) && html.includes('aria-disabled="true"'),
+          ),
         ).toBe(true);
       }
     });

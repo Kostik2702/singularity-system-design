@@ -15,22 +15,22 @@ import { createProject, createSchema } from '@/storage/projects';
 vi.stubGlobal('jest', { advanceTimersByTime: (ms: number) => vi.advanceTimersByTime(ms) });
 
 /** Mulberry32: the same seed gives the same run. */
-export function dice(seed: number) {
-  let a = seed >>> 0;
+export function createDice(seed: number) {
+  let state = seed >>> 0;
   const next = () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = state;
 
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 
   return {
     next,
-    upTo: (n: number) => Math.floor(next() * n),
-    pick: <T,>(all: readonly T[]): T => all[Math.floor(next() * all.length)]!,
+    upTo: (count: number) => Math.floor(next() * count),
+    pick: <Item,>(all: readonly Item[]): Item => all[Math.floor(next() * all.length)]!,
   };
 }
 
@@ -95,7 +95,7 @@ export async function screenWorld(wait: () => number, names = ['Alpha', 'Beta', 
           throw new Error('the disk is full');
         }
 
-        return (real as (...a: unknown[]) => unknown).apply(target, args);
+        return (real as (...args: unknown[]) => unknown).apply(target, args);
       };
     },
   }) as unknown as StorageAdapter;
@@ -108,14 +108,19 @@ export async function screenWorld(wait: () => number, names = ['Alpha', 'Beta', 
       </AppContextProvider>
     </StrictMode>,
   );
-  const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  const pass = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
 
   await pass(50);
   late = true;
   log.length = 0;
   const user = userEvent.setup({
     delay: null,
-    advanceTimers: (ms) => void vi.advanceTimersByTime(ms),
+    advanceTimers: (ms) => {
+      vi.advanceTimersByTime(ms);
+    },
   });
   const manifest = async () =>
     (
@@ -130,20 +135,22 @@ export async function screenWorld(wait: () => number, names = ['Alpha', 'Beta', 
     user,
     pass,
     onBack,
-    failNext: (call: RegExp | null) => void (failing = call),
+    failNext: (call: RegExp | null) => {
+      failing = call;
+    },
     failed: () => failing === null,
-    names: async () => (await manifest()).map((s) => s.name),
+    names: async () => (await manifest()).map((schema) => schema.name),
     /** The types on the disk by the id of the schema. */
     types: async () =>
       Object.fromEntries(
         await Promise.all(
-          (await manifest()).map(async (s) => [
-            s.id,
+          (await manifest()).map(async (schema) => [
+            schema.id,
             (
-              JSON.parse(await inner.readText(`${project.dir}/${s.file}`)) as {
+              JSON.parse(await inner.readText(`${project.dir}/${schema.file}`)) as {
                 nodes: { type: string }[];
               }
-            ).nodes.map((n) => n.type),
+            ).nodes.map((node) => node.type),
           ]),
         ),
       ) as Record<string, string[]>,
@@ -153,7 +160,9 @@ export async function screenWorld(wait: () => number, names = ['Alpha', 'Beta', 
 
 export type ScreenWorld = Awaited<ReturnType<typeof screenWorld>>;
 
-const q = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector);
+function query<Found extends HTMLElement>(selector: string) {
+  return document.querySelector<Found>(selector);
+}
 
 export const at = {
   rows: () => [...document.querySelectorAll<HTMLElement>('[data-schema-id]')],
@@ -162,21 +171,22 @@ export const at = {
       .rows()
       .find((el) => el.dataset.schemaId === id)
       ?.querySelector('button') ?? null,
-  tool: (id: string, n: 1 | 2) =>
+  tool: (id: string, index: 1 | 2) =>
     at
       .rows()
       .find((el) => el.dataset.schemaId === id)
-      ?.querySelectorAll('button')[n] ?? null,
-  open: () => q('[data-schema-id][data-active=true]')?.dataset.schemaId ?? null,
+      ?.querySelectorAll('button')[index] ?? null,
+  open: () => query('[data-schema-id][data-active=true]')?.dataset.schemaId ?? null,
   /** The title on the sheet: the open one also while a field stands in place of its row. */
-  sheet: () => q('[data-testid=title-block]')?.textContent ?? '',
-  field: () => q<HTMLInputElement>('[data-testid=schema-name-editor] input'),
-  dialog: () => q('[role=dialog]'),
-  alert: () => q('main [role=alert]')?.textContent ?? '',
-  type: (type: string) => q(`[data-node-type=${type}]`),
-  plus: () => q('[data-testid=create-schema]')!,
-  header: (name: 'btn-export' | 'btn-save' | 'btn-back' | 'btn-undo') => q(`[data-testid=${name}]`),
-  count: () => Number(/\d+/.exec(q('[data-testid=node-count]')?.textContent ?? '')?.[0] ?? 0),
+  sheet: () => query('[data-testid=title-block]')?.textContent ?? '',
+  field: () => query<HTMLInputElement>('[data-testid=schema-name-editor] input'),
+  dialog: () => query('[role=dialog]'),
+  alert: () => query('main [role=alert]')?.textContent ?? '',
+  type: (type: string) => query(`[data-node-type=${type}]`),
+  plus: () => query('[data-testid=create-schema]')!,
+  header: (name: 'btn-export' | 'btn-save' | 'btn-back' | 'btn-undo') =>
+    query(`[data-testid=${name}]`),
+  count: () => Number(/\d+/.exec(query('[data-testid=node-count]')?.textContent ?? '')?.[0] ?? 0),
 };
 
 /** A whole click with nothing between its parts. */

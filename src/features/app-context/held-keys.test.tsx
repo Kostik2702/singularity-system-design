@@ -4,11 +4,18 @@ import { fireEvent, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useHeldKeyGuard } from './held-keys';
 
-const button = () => document.body.appendChild(document.createElement('button'));
+function button() {
+  return document.body.appendChild(document.createElement('button'));
+}
+
 /** False: the guard refused the repeat. */
-const repeat = (on: Element, key: string, init: object = {}) =>
-  fireEvent.keyDown(on, { key, repeat: true, ...init });
-const hold = () => renderHook(() => useHeldKeyGuard());
+function repeat(on: Element, key: string, init: object = {}) {
+  return fireEvent.keyDown(on, { key, repeat: true, ...init });
+}
+
+function hold() {
+  return renderHook(() => useHeldKeyGuard());
+}
 
 afterEach(() => {
   fireEvent.keyUp(document.body, { key: 'Enter' });

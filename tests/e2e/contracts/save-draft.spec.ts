@@ -16,14 +16,15 @@ import { enterContracts } from './support/world';
 test.use({ locale: 'en-US' });
 
 /** Событие beforeunload, как при закрытии вкладки; страница остаётся (ответ «остаться»). */
-const beforeUnload = (page: Page) =>
-  page.evaluate(() => {
+function beforeUnload(page: Page) {
+  return page.evaluate(() => {
     window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
   });
+}
 
 /** Все файлы контрактов из снимка хранилища, текстом. */
-const storedC = (page: Page) =>
-  page.evaluate(() => {
+function storedC(page: Page) {
+  return page.evaluate(() => {
     const raw = sessionStorage.getItem('ssd.web-storage.v1');
 
     if (raw === null) {
@@ -33,10 +34,15 @@ const storedC = (page: Page) =>
     const snap = JSON.parse(raw) as { nodes: { path: string; data?: string }[] };
 
     return snap.nodes
-      .filter((n) => n.path.endsWith('.contracts.json') && typeof n.data === 'string')
-      .map((n) => new TextDecoder().decode(Uint8Array.from(atob(n.data!), (c) => c.charCodeAt(0))))
+      .filter((node) => node.path.endsWith('.contracts.json') && typeof node.data === 'string')
+      .map((node) =>
+        new TextDecoder().decode(
+          Uint8Array.from(atob(node.data!), (character) => character.charCodeAt(0)),
+        ),
+      )
       .join('\n');
   });
+}
 
 // Регрессия: на HEAD f5387aa зелёный (draft-flush.ts слушает beforeunload на каждом событии); SSD-552 переносит
 // сброс черновиков в сессию — тест держит «второй черновик учтён» и после его правки.
@@ -44,11 +50,11 @@ test('S-16.5 / FR-98 черновик имени сообщения (групп�
   page,
 }) => {
   await openEmptySheet(page, 'Chat', '/?storage=session');
-  const a = await place(page, 'service', 300, 300, 'Orders');
-  const q = await place(page, 'queue', 700, 300, 'Bus');
+  const first = await place(page, 'service', 300, 300, 'Orders');
+  const queue = await place(page, 'queue', 700, 300, 'Bus');
 
-  await connect(page, a, 'right', q, 'left');
-  await selectEdgeVia(page, a, 'Bus');
+  await connect(page, first, 'right', queue, 'left');
+  await selectEdgeVia(page, first, 'Bus');
   await setType(page, EDGE_LABEL.async);
   await enterContracts(page);
   await page.getByRole('button', { name: 'Add message' }).first().click();

@@ -22,8 +22,14 @@ afterEach(() => {
 });
 
 const TITLE = 'The app started over';
-const button = (name: string) => screen.getByRole('button', { name });
-const stored = () => window.sessionStorage.getItem(OPEN_PROJECT_KEY);
+
+function button(name: string) {
+  return screen.getByRole('button', { name });
+}
+
+function stored() {
+  return window.sessionStorage.getItem(OPEN_PROJECT_KEY);
+}
 
 describe('PageRestartDialog', () => {
   const setup = () => {

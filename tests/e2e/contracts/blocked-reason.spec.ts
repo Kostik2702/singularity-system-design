@@ -6,27 +6,32 @@ import { TOKEN, rows, tokenWorld } from '@tests/fixtures/contracts/two-files';
 import { enterContracts, openWorld, selectEdge, type World } from './support/world';
 
 // openWorld разбирает rawC как JSON (помощник тестов), поэтому повреждённый текст кладём сами после открытия
-const counted = (raw: string): World & { raw: string } => ({
-  ...tokenWorld(),
-  edges: tokenWorld().edges.map((e) => (e.id === 'e_web_auth' ? { ...e, count: 1 } : e)),
-  contracts: null,
-  raw,
-});
-const panelText = async (page: Page, world: World & { raw: string }): Promise<string> => {
+function counted(raw: string): World & { raw: string } {
+  return {
+    ...tokenWorld(),
+    edges: tokenWorld().edges.map((edge) =>
+      edge.id === 'e_web_auth' ? { ...edge, count: 1 } : edge,
+    ),
+    contracts: null,
+    raw,
+  };
+}
+
+async function panelText(page: Page, world: World & { raw: string }): Promise<string> {
   const { cPath } = await openWorld(page, world);
 
-  await page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [
+  await page.evaluate(([path, text]) => window.__SSD_TEST__!.putFile(path!, text!), [
     cPath,
     world.raw,
   ] as const);
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  const p = tid(page, 'contracts-block-text');
+  const locator = tid(page, 'contracts-block-text');
 
-  await expect(p).toBeVisible();
+  await expect(locator).toBeVisible();
 
-  return (await p.innerText()).replace(/\s+/g, ' ');
-};
+  return (await locator.innerText()).replace(/\s+/g, ' ');
+}
 
 const HEAD = '{"formatVersion":1,"schemaId":"x"';
 // ожидание строки считаем руками: номер строки (1-based) первого символа, ломающего JSON
@@ -40,17 +45,17 @@ const JSON_CASES: [string, string, number][] = [
 const LANG = {
   en: [
     'en-US',
-    (n: number) => `invalid JSON on line ${n}`,
+    (line: number) => `invalid JSON on line ${line}`,
     'the file does not look like a contracts file',
   ],
   ru: [
     'ru-RU',
-    (n: number) => `неверный JSON в строке ${n}`,
+    (line: number) => `неверный JSON в строке ${line}`,
     'содержимое не похоже на файл контрактов',
   ],
   uk: [
     'uk-UA',
-    (n: number) => `неправильний JSON у рядку ${n}`,
+    (line: number) => `неправильний JSON у рядку ${line}`,
     'вміст не схожий на файл контрактів',
   ],
 } as const;
@@ -61,29 +66,29 @@ for (const [lang, [locale, json, shape]] of Object.entries(LANG)) {
 
     for (const [name, raw, line] of JSON_CASES) {
       test(`JSON ${name}`, async ({ page }) => {
-        const t = await panelText(page, counted(raw));
+        const text = await panelText(page, counted(raw));
 
-        expect(t).toContain(json(line));
-        expect(t).not.toMatch(
+        expect(text).toContain(json(line));
+        expect(text).not.toMatch(
           /Unexpected|position|token|JSON\.parse|Expected|не удалось|SyntaxError/i,
         );
-        expect(t).not.toContain('$');
+        expect(text).not.toContain('$');
       });
     }
 
     test('корень файла — массив: без скобок и «$»', async ({ page }) => {
-      const t = await panelText(page, counted('[]'));
+      const text = await panelText(page, counted('[]'));
 
-      expect(t).toContain(shape);
-      expect(t).not.toMatch(/[()$]/);
-      expect(t).not.toMatch(/must be a JSON object/);
+      expect(text).toContain(shape);
+      expect(text).not.toMatch(/[()$]/);
+      expect(text).not.toMatch(/must be a JSON object/);
     });
     test('форма с местом: edges — массив', async ({ page }) => {
-      const t = await panelText(page, counted(`${HEAD},"edges":[]}`));
+      const text = await panelText(page, counted(`${HEAD},"edges":[]}`));
 
-      console.log(`SHAPE-AT ${lang}: ${t}`);
-      expect(t).toContain(shape);
-      expect(t).not.toMatch(/must be|Invalid|invalid_/);
+      console.log(`SHAPE-AT ${lang}: ${text}`);
+      expect(text).toContain(shape);
+      expect(text).not.toMatch(/must be|Invalid|invalid_/);
     });
   });
 }
@@ -93,9 +98,11 @@ test.describe('axe и сырой текст', () => {
   test('axe панели: serious/critical 0', async ({ page }) => {
     await panelText(page, counted(JSON_CASES[0]![1]));
     const res = await new AxeBuilder({ page }).analyze();
-    const bad = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    const bad = res.violations.filter(
+      (violation) => violation.impact === 'serious' || violation.impact === 'critical',
+    );
 
-    expect(bad.map((v) => v.id)).toEqual([]);
+    expect(bad.map((violation) => violation.id)).toEqual([]);
     expect(res.passes.length).toBeGreaterThan(5);
   });
 });
@@ -112,10 +119,12 @@ test.describe('FR-85 стрелка', () => {
         type === 'websocket'
           ? { id: 'w1', form: 'websocket', message: { name: 'ping', direction: 'forward' } }
           : TOKEN;
-      const w = tokenWorld([contract]);
+      const world = tokenWorld([contract]);
 
-      w.edges = w.edges.map((e) => (e.id === 'e_web_auth' ? { ...e, type } : e));
-      await openWorld(page, w);
+      world.edges = world.edges.map((edge) =>
+        edge.id === 'e_web_auth' ? { ...edge, type } : edge,
+      );
+      await openWorld(page, world);
       await selectEdge(page, 'Web App', 'Auth Service');
       await enterContracts(page);
       await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();

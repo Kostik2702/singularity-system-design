@@ -28,7 +28,9 @@ vi.mock('@xyflow/react', async (importOriginal) => {
   };
 });
 
-const props = () => flow.props as ReactFlowProps;
+function props() {
+  return flow.props as ReactFlowProps;
+}
 
 beforeAll(() => {
   initI18n('en');

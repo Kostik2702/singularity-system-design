@@ -24,8 +24,9 @@ function makeWork(overrides: Partial<UnsavedWork> = {}): UnsavedWork {
   };
 }
 
-const failedWork = (flush: () => Promise<void> = async () => {}, error = new Error('disk full')) =>
-  makeWork({ hasUnsavedChanges: () => true, lastError: () => error, flush });
+function failedWork(flush: () => Promise<void> = async () => {}, error = new Error('disk full')) {
+  return makeWork({ hasUnsavedChanges: () => true, lastError: () => error, flush });
+}
 
 describe('useUnsavedWorkRegistry', () => {
   it('hands out the registered work at the moment of the request', () => {

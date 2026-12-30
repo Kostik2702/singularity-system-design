@@ -55,12 +55,29 @@ async function open() {
   return { storage, read, user: userEvent.setup() };
 }
 
-const rows = () => screen.getAllByTestId('schema-item');
-const row = (name: string) => rows().find((el) => el.textContent === name)!;
-const rowButton = (name: string) => within(row(name)).getByRole('button', { name });
-const active = () => rows().find((el) => el.dataset.active === 'true')?.textContent;
-const tick = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-const exportButton = () => screen.getByRole('button', { name: /export/i });
+function rows() {
+  return screen.getAllByTestId('schema-item');
+}
+
+function row(name: string) {
+  return rows().find((el) => el.textContent === name)!;
+}
+
+function rowButton(name: string) {
+  return within(row(name)).getByRole('button', { name });
+}
+
+function active() {
+  return rows().find((el) => el.dataset.active === 'true')?.textContent;
+}
+
+function tick() {
+  return act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+}
+
+function exportButton() {
+  return screen.getByRole('button', { name: /export/i });
+}
 
 describe('what is begun in the left column while the schema changes (SSD-924)', () => {
   it('a name field stays the same element, with its letters and the focus (G-21)', async () => {

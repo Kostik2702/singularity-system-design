@@ -13,23 +13,28 @@ import { createBackend, type Backend } from '@tests/storage/support';
 import { foldsNames, mustFold } from './fs-folds';
 
 const T0 = '2026-01-01T00:00:00.000Z';
-const at = (iso: string) => ({ now: () => new Date(iso) });
 
-function ok<T>(r: { ok: true; value: T } | { ok: false; error: unknown }): T {
-  if (!r.ok) {
-    throw new Error(`expected ok, got ${JSON.stringify(r.error)}`);
-  }
-
-  return r.value;
+function at(iso: string) {
+  return { now: () => new Date(iso) };
 }
 
-const cText = (id: string) =>
-  `{\n  "formatVersion": 1,\n  "schemaId": ${JSON.stringify(id)},\n  "edges": {}\n}\n`;
+function ok<Value>(result: { ok: true; value: Value } | { ok: false; error: unknown }): Value {
+  if (!result.ok) {
+    throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
+  }
+
+  return result.value;
+}
+
+function cText(id: string) {
+  return `{\n  "formatVersion": 1,\n  "schemaId": ${JSON.stringify(id)},\n  "edges": {}\n}\n`;
+}
+
 const worlds: Backend[] = [];
 
 afterEach(async () => {
-  for (const b of worlds.splice(0)) {
-    await b.cleanup();
+  for (const backend of worlds.splice(0)) {
+    await backend.cleanup();
   }
 });
 
@@ -39,37 +44,39 @@ for (const [entryStem, cStem] of [
 ] as const) {
   describe(`[disk APFS] witness: entry "${entryStem}.json", C on disk "${cStem}.contracts.json"`, () => {
     it('the C reads as ours before open (absent where the disk tells the names apart) and must survive the cleanup', async () => {
-      const b = await createBackend('disk');
+      const backend = await createBackend('disk');
 
-      worlds.push(b);
-      const a = b.adapter;
-      let p: Project = ok(await createProject(a, { root: b.root, name: 'Proj' }, at(T0)));
+      worlds.push(backend);
+      const adapter = backend.adapter;
+      let project: Project = ok(
+        await createProject(adapter, { root: backend.root, name: 'Proj' }, at(T0)),
+      );
 
-      p = ok(await createSchema({ adapter: a, project: p }, 'S0', at(T0))).project;
-      const pj = a.join(p.dir, 'project.json');
-      const m = JSON.parse(await a.readText(pj));
-      const text = await a.readText(a.join(p.dir, m.schemas[0].file));
+      project = ok(await createSchema({ adapter, project }, 'S0', at(T0))).project;
+      const pj = adapter.join(project.dir, 'project.json');
+      const manifest = JSON.parse(await adapter.readText(pj));
+      const text = await adapter.readText(adapter.join(project.dir, manifest.schemas[0].file));
 
-      await a.remove(a.join(p.dir, m.schemas[0].file));
-      m.schemas[0].file = `schemas/${entryStem}.json`;
-      await a.writeText(a.join(p.dir, 'schemas', `${entryStem}.json`), text);
-      await a.writeText(pj, JSON.stringify(m, null, 2) + '\n');
-      p = ok(await openProject(a, p.dir));
-      const id = p.manifest.schemas[0]!.id;
-      const schemas = a.join(p.dir, 'schemas');
+      await adapter.remove(adapter.join(project.dir, manifest.schemas[0].file));
+      manifest.schemas[0].file = `schemas/${entryStem}.json`;
+      await adapter.writeText(adapter.join(project.dir, 'schemas', `${entryStem}.json`), text);
+      await adapter.writeText(pj, JSON.stringify(manifest, null, 2) + '\n');
+      project = ok(await openProject(adapter, project.dir));
+      const id = project.manifest.schemas[0]!.id;
+      const schemas = adapter.join(project.dir, 'schemas');
       const names = [`${entryStem}.contracts.json`, `${cStem}.contracts.json`] as const;
-      const folds = await foldsNames(a, schemas, ...names);
+      const folds = await foldsNames(adapter, schemas, ...names);
 
       expect(folds).toBe(await mustFold(schemas, ...names));
       const kind = folds ? 'ours' : 'absent';
-      const c = path.join(p.dir, 'schemas', `${cStem}.contracts.json`);
+      const contractsPath = path.join(project.dir, 'schemas', `${cStem}.contracts.json`);
 
-      await fs.writeFile(c, cText(id));
-      expect(ok(await loadContracts({ adapter: a, project: p }, id)).kind).toBe(kind);
-      const reopened = ok(await openProject(a, p.dir));
+      await fs.writeFile(contractsPath, cText(id));
+      expect(ok(await loadContracts({ adapter, project }, id)).kind).toBe(kind);
+      const reopened = ok(await openProject(adapter, project.dir));
 
-      expect(ok(await loadContracts({ adapter: a, project: reopened }, id)).kind).toBe(kind);
-      expect(await fs.readFile(c, 'utf8')).toBe(cText(id));
+      expect(ok(await loadContracts({ adapter, project: reopened }, id)).kind).toBe(kind);
+      expect(await fs.readFile(contractsPath, 'utf8')).toBe(cText(id));
     });
   });
 }

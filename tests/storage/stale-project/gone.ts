@@ -3,45 +3,59 @@
 import { shop } from '@tests/storage/other-branch/support';
 import type { Kind } from '@tests/storage/other-branch/support';
 import type { Seed, World } from './support';
-import { schemaOf, text } from './support';
+import { schemaOf, toJsonText } from './support';
 
 export { KINDS, cleanup } from '@tests/storage/other-branch/support';
 export type { Kind } from '@tests/storage/other-branch/support';
 
-export const X: Seed = { id: 'sch_x', name: 'Заказы', file: 'schemas/x.json' };
-export const Y: Seed = { id: 'sch_y', name: 'Оплата', file: 'schemas/y.json' };
-export const Z: Seed = { id: 'sch_z', name: 'Доставка', file: 'schemas/z.json' };
-export const V: Seed = { id: 'sch_v', name: 'Возвраты', file: 'schemas/v.json' };
+export const SCHEMA_X: Seed = { id: 'sch_x', name: 'Заказы', file: 'schemas/x.json' };
+export const SCHEMA_Y: Seed = { id: 'sch_y', name: 'Оплата', file: 'schemas/y.json' };
+export const SCHEMA_Z: Seed = { id: 'sch_z', name: 'Доставка', file: 'schemas/z.json' };
+export const SCHEMA_V: Seed = { id: 'sch_v', name: 'Возвраты', file: 'schemas/v.json' };
 /** Another schema, not of the window. */
-export const Q: Seed = { id: 'sch_q', name: 'Чужая', file: 'schemas/y.json' };
+export const SCHEMA_Q: Seed = { id: 'sch_q', name: 'Чужая', file: 'schemas/y.json' };
 export const MANIFEST = 'project.json';
-export const contractsAt = (one: Seed): string => one.file.replace(/\.json$/, '.contracts.json');
+export function contractsAt(one: Seed): string {
+  return one.file.replace(/\.json$/, '.contracts.json');
+}
 
-export const world = (kind: Kind, seeds: readonly Seed[] = [X, Y, Z, V]): Promise<World> =>
-  shop(kind, seeds);
+export function createWorld(
+  kind: Kind,
+  seeds: readonly Seed[] = [SCHEMA_X, SCHEMA_Y, SCHEMA_Z, SCHEMA_V],
+): Promise<World> {
+  return shop(kind, seeds);
+}
 
-export const dropEntry = (w: World, ...gone: Seed[]): Promise<void> =>
-  w.edit((all) => all.filter((e) => !gone.some((one) => one.id === e.id)));
+export function dropEntry(world: World, ...gone: Seed[]): Promise<void> {
+  return world.edit((all) => all.filter((entry) => !gone.some((one) => one.id === entry.id)));
+}
+
 /** «Убрали»: the entry and the file of the sheet; the contracts, not committed as a rule, stay. */
-export async function take(w: World, ...gone: Seed[]): Promise<void> {
-  await dropEntry(w, ...gone);
+export async function take(world: World, ...gone: Seed[]): Promise<void> {
+  await dropEntry(world, ...gone);
 
   for (const one of gone) {
-    await w.remove(one.file);
+    await world.remove(one.file);
   }
 }
 
 /** Another schema at the path of `place`, with an entry of its own when `listed`. */
-export async function occupy(w: World, place: Seed, by: Seed = Q, listed = true): Promise<void> {
-  await w.put(place.file, text(schemaOf(by.id, by.name)));
+export async function occupy(
+  world: World,
+  place: Seed,
+  by: Seed = SCHEMA_Q,
+  listed = true,
+): Promise<void> {
+  await world.put(place.file, toJsonText(schemaOf(by.id, by.name)));
 
   if (listed) {
-    await w.edit((all) => [
-      ...all.filter((e) => e.id !== place.id),
+    await world.edit((all) => [
+      ...all.filter((entry) => entry.id !== place.id),
       { id: by.id, name: by.name, file: place.file },
     ]);
   }
 }
 
-export const idsOnDisk = async (w: World): Promise<string[]> =>
-  (await w.entries()).map((e) => e.id);
+export async function idsOnDisk(world: World): Promise<string[]> {
+  return (await world.entries()).map((entry) => entry.id);
+}

@@ -17,45 +17,53 @@ test.beforeEach(({ page }) => {
 type Spec = { nodes: string[]; edges: string[]; layoutNodes?: string[]; layoutEdges?: string[] };
 
 /** Replaces the only schema file in the page's session snapshot; returns the data (base64) written. */
-async function seed(page: Page, s: Spec): Promise<string> {
-  const nodeList = s.nodes.map((id, i) => ({
+async function seed(page: Page, spec: Spec): Promise<string> {
+  const nodeList = spec.nodes.map((id, i) => ({
     id,
     type: 'service',
     name: `N${i}`,
     props: { constructor: 1 },
   }));
-  const first = s.nodes[0] ?? 'x';
-  const last = s.nodes[s.nodes.length - 1] ?? 'x';
+  const first = spec.nodes[0] ?? 'x';
+  const last = spec.nodes[spec.nodes.length - 1] ?? 'x';
   const doc = {
     formatVersion: 1,
     kind: 'architecture',
     nodes: nodeList,
-    edges: s.edges.map((id) => ({ id, type: 'http', from: { node: first }, to: { node: last } })),
+    edges: spec.edges.map((id) => ({
+      id,
+      type: 'http',
+      from: { node: first },
+      to: { node: last },
+    })),
     layout: {
       nodes: Object.fromEntries(
-        (s.layoutNodes ?? s.nodes).map((id, i) => [
+        (spec.layoutNodes ?? spec.nodes).map((id, i) => [
           id,
           { x: 40 + i * 260, y: 120 + (i % 2) * 150 },
         ]),
       ),
-      edges: Object.fromEntries((s.layoutEdges ?? s.edges).map((id) => [id, { waypoints: [] }])),
+      edges: Object.fromEntries(
+        (spec.layoutEdges ?? spec.edges).map((id) => [id, { waypoints: [] }]),
+      ),
     },
   };
 
   return replaceEmptySheet(page, JSON.stringify(doc, null, 2) + '\n');
 }
 
-const storedFile = (page: Page): Promise<{ path: string; data: string }> =>
-  page.evaluate((key) => {
+function storedFile(page: Page): Promise<{ path: string; data: string }> {
+  return page.evaluate((key) => {
     const snap = JSON.parse(sessionStorage.getItem(key)!) as {
       nodes: { path: string; kind: string; data?: string }[];
     };
     const { path, data } = snap.nodes.find(
-      (n) => n.kind === 'file' && /\/schemas\/[^/]+\.json$/.test(n.path),
+      (node) => node.kind === 'file' && /\/schemas\/[^/]+\.json$/.test(node.path),
     )!;
 
     return { path, data: data! };
   }, SNAPSHOT_KEY);
+}
 
 async function prepare(page: Page, spec: Spec): Promise<string> {
   await openEmptySheet(page, 'Chat', PERSIST_URL);
@@ -76,7 +84,7 @@ for (const id of ['constructor', 'prototype']) {
     }) => {
       const errors: string[] = [];
 
-      page.on('pageerror', (e) => errors.push(String(e)));
+      page.on('pageerror', (error) => errors.push(String(error)));
       const spec: Spec =
         role === 'node'
           ? { nodes: ['n_a', id], edges: ['e_1'] }
@@ -111,7 +119,7 @@ test('lookalikes ("Constructor", " constructor", zero-width) are ordinary ids: o
 }) => {
   const errors: string[] = [];
 
-  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('pageerror', (error) => errors.push(String(error)));
   await prepare(page, {
     nodes: ['Constructor', ' constructor', 'constructor​', 'Prototype'],
     edges: ['prototype '],
@@ -126,10 +134,10 @@ test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload kee
 }) => {
   const errors: string[] = [];
 
-  page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => {
-    if (m.type() === 'error') {
-      errors.push(`console: ${m.text()}`);
+  page.on('pageerror', (error) => errors.push(String(error)));
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      errors.push(`console: ${message.text()}`);
     }
   });
   const ids = ['toString', 'hasOwnProperty', '__defineGetter__', 'valueOf'];

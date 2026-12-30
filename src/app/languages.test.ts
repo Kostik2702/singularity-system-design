@@ -29,6 +29,6 @@ describe('the language lists of i18n and storage/settings', () => {
     const loaded = await loadSettings(storage, '/s.json');
 
     expect(loaded.settings.language).toBeNull();
-    expect(loaded.warnings.map((w) => w.code)).toEqual(['invalid_value']);
+    expect(loaded.warnings.map((warning) => warning.code)).toEqual(['invalid_value']);
   });
 });

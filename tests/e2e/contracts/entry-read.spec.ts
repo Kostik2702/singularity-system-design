@@ -6,13 +6,17 @@ import { AUTH_WORLD, enterContracts, openWorld, selectEdge } from './support/wor
 
 test.use({ locale: 'en-US' });
 
-const view = (page: Page) => tid(page, 'contracts-view');
-const slow = (page: Page, ms: number) =>
-  page.evaluate((n) => {
+function view(page: Page) {
+  return tid(page, 'contracts-view');
+}
+
+function slow(page: Page, ms: number) {
+  return page.evaluate((delayMs) => {
     window.__SSD_TEST__!.startLog();
     window.__SSD_TEST__!.takeLog();
-    window.__SSD_TEST__!.setDelay(n);
+    window.__SSD_TEST__!.setDelay(delayMs);
   }, ms);
+}
 
 /** Ждёт, пока хранилище выполнит чтение файла контрактов (по журналу операций), и два кадра отрисовки после него. */
 async function untilContractsRead(page: Page): Promise<void> {
@@ -20,20 +24,25 @@ async function untilContractsRead(page: Page): Promise<void> {
     .poll(
       () =>
         page.evaluate(() => {
-          const w = window as unknown as { __seen?: boolean };
+          const testWindow = window as unknown as { __seen?: boolean };
           const log = window.__SSD_TEST__!.takeLog();
 
-          if (log.some((e) => e.op === 'readText' && e.path.endsWith('.contracts.json'))) {
-            w.__seen = true;
+          if (
+            log.some((entry) => entry.op === 'readText' && entry.path.endsWith('.contracts.json'))
+          ) {
+            testWindow.__seen = true;
           }
 
-          return w.__seen === true;
+          return testWindow.__seen === true;
         }),
       { timeout: 10_000 },
     )
     .toBe(true);
   await page.evaluate(
-    () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
   );
 }
 
@@ -77,7 +86,9 @@ test.describe('первое чтение', () => {
   }) => {
     const world = {
       ...AUTH_WORLD,
-      edges: AUTH_WORLD.edges.map((e) => (e.id === 'e_web_auth' ? { ...e, count: 3 } : e)),
+      edges: AUTH_WORLD.edges.map((edge) =>
+        edge.id === 'e_web_auth' ? { ...edge, count: 3 } : edge,
+      ),
     };
 
     await openWorld(page, world);

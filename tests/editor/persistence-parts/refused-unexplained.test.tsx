@@ -16,8 +16,14 @@ afterEach(cleanup);
 const OF_SCHEMA = 'Не удалось сохранить схему. Правки остались несохранёнными.';
 const OF_CONTRACTS = 'Не удалось сохранить контракты схемы. Правки остались несохранёнными.';
 const REASON = 'Проверьте, что папка доступна для записи, и попробуйте ещё раз. Файл: ';
-const told = (path: string) => new ProjectOpError({ code: 'io', path });
-const untold = () => new Error('EPERM inner words');
+
+function told(path: string) {
+  return new ProjectOpError({ code: 'io', path });
+}
+
+function untold() {
+  return new Error('EPERM inner words');
+}
 
 /** Both parts unsaved (or the contracts alone), nothing is ever marked as saved. */
 function storeOf(schemaDirty: boolean): PersistableStore {
@@ -55,19 +61,19 @@ it.each([
   ],
 ])('%s', async (_what, sheet, contracts, text) => {
   await initI18n('ru');
-  const p = createPersistence({
+  const persistence = createPersistence({
     store: storeOf(sheet !== null),
     saveSchema: () => (sheet ? Promise.reject(sheet) : Promise.resolve()),
     saveContracts: () => Promise.reject(contracts),
     isAutosaveOn: () => true,
   });
 
-  await p.save();
+  await persistence.save();
   const guard = createCloseGuard({
     getWork: () => ({
-      hasUnsavedChanges: () => p.hasUnsavedChanges(),
-      lastError: () => p.lastError,
-      failure: () => p.failure,
+      hasUnsavedChanges: () => persistence.hasUnsavedChanges(),
+      lastError: () => persistence.lastError,
+      failure: () => persistence.failure,
       flush: async () => {},
       save: async () => {},
       freeze: () => {},

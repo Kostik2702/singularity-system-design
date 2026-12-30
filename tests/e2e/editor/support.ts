@@ -37,15 +37,30 @@ export type EdgeType = keyof typeof EDGE_LABEL;
 
 export type Side = 'top' | 'right' | 'bottom' | 'left';
 
-export const tid = (page: Page, id: string): Locator => page.getByTestId(id);
-export const canvasOf = (page: Page): Locator => tid(page, 'canvas');
-export const nodes = (page: Page): Locator => tid(page, 'canvas-node');
-export const edges = (page: Page): Locator => tid(page, 'canvas-edge');
+export function tid(page: Page, id: string): Locator {
+  return page.getByTestId(id);
+}
+
+export function canvasOf(page: Page): Locator {
+  return tid(page, 'canvas');
+}
+
+export function nodes(page: Page): Locator {
+  return tid(page, 'canvas-node');
+}
+
+export function edges(page: Page): Locator {
+  return tid(page, 'canvas-edge');
+}
+
 /** Подпись связи: она лежит в слое подписей над всеми линиями, а не внутри элемента связи (SSD-99). */
-export const edgeLabel = (page: Page, edgeId: string): Locator =>
-  page.locator(`[data-testid=canvas-edge-label][data-edge-id="${edgeId}"]`);
-export const nodeByName = (page: Page, name: string): Locator =>
-  nodes(page).filter({ hasText: name });
+export function edgeLabel(page: Page, edgeId: string): Locator {
+  return page.locator(`[data-testid=canvas-edge-label][data-edge-id="${edgeId}"]`);
+}
+
+export function nodeByName(page: Page, name: string): Locator {
+  return nodes(page).filter({ hasText: name });
+}
 
 /** Проект → открыть → новая схема, всё через интерфейс. Возвращает страницу с пустым листом. */
 export async function openEmptySheet(
@@ -93,41 +108,49 @@ export async function expectNodesApart(page: Page): Promise<void> {
   const items: { name: string; x: number; y: number; width: number; height: number }[] = [];
 
   for (const node of await nodes(page).all()) {
-    const b = (await node.boundingBox())!;
+    const nodeBox = (await node.boundingBox())!;
 
-    items.push({ name: ((await node.textContent()) ?? '').slice(0, 24), ...b });
+    items.push({ name: ((await node.textContent()) ?? '').slice(0, 24), ...nodeBox });
   }
 
-  const overlap = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
-    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  const overlap = (
+    left: { x: number; y: number; width: number; height: number },
+    right: typeof left,
+  ) =>
+    left.x < right.x + right.width &&
+    right.x < left.x + left.width &&
+    left.y < right.y + right.height &&
+    right.y < left.y + left.height;
 
-  for (const a of items) {
-    expect(a.x, `${a.name}: левый край в пределах листа`).toBeGreaterThanOrEqual(sheet.x);
-    expect(a.y, `${a.name}: верхний край в пределах листа`).toBeGreaterThanOrEqual(sheet.y);
-    expect(a.x + a.width, `${a.name}: правый край в пределах листа`).toBeLessThanOrEqual(
+  for (const item of items) {
+    expect(item.x, `${item.name}: левый край в пределах листа`).toBeGreaterThanOrEqual(sheet.x);
+    expect(item.y, `${item.name}: верхний край в пределах листа`).toBeGreaterThanOrEqual(sheet.y);
+    expect(item.x + item.width, `${item.name}: правый край в пределах листа`).toBeLessThanOrEqual(
       sheet.x + sheet.width,
     );
-    expect(a.y + a.height, `${a.name}: нижний край в пределах листа`).toBeLessThanOrEqual(
+    expect(item.y + item.height, `${item.name}: нижний край в пределах листа`).toBeLessThanOrEqual(
       sheet.y + sheet.height,
     );
 
     if (stamp) {
-      expect(overlap(a, stamp), `${a.name} не лежит на штампе`).toBe(false);
+      expect(overlap(item, stamp), `${item.name} не лежит на штампе`).toBe(false);
     }
   }
 
-  for (const [i, a] of items.entries()) {
-    for (const b of items.slice(i + 1)) {
-      expect(overlap(a, b), `узлы «${a.name}» и «${b.name}» не перекрываются`).toBe(false);
+  for (const [i, first] of items.entries()) {
+    for (const item of items.slice(i + 1)) {
+      expect(overlap(first, item), `узлы «${first.name}» и «${item.name}» не перекрываются`).toBe(
+        false,
+      );
     }
   }
 }
 
 /** Клик по пустому месту листа (правый верхний угол) снимает выделение. */
 export async function blank(page: Page): Promise<void> {
-  const c = (await canvasOf(page).boundingBox())!;
+  const canvasBox = (await canvasOf(page).boundingBox())!;
 
-  await page.mouse.click(c.x + c.width - 30, c.y + 30);
+  await page.mouse.click(canvasBox.x + canvasBox.width - 30, canvasBox.y + 30);
 }
 
 async function handleCentre(node: Locator, side: Side) {
@@ -149,12 +172,12 @@ export async function connect(
   toSide: Side,
 ): Promise<void> {
   await from.hover(); // точки соединения проявляются при наведении
-  const a = await handleCentre(from, fromSide);
-  const b = await handleCentre(to, toSide);
+  const start = await handleCentre(from, fromSide);
+  const end = await handleCentre(to, toSide);
 
-  await page.mouse.move(a.x, a.y);
+  await page.mouse.move(start.x, start.y);
   await page.mouse.down();
-  await page.mouse.move(b.x, b.y, { steps: 10 });
+  await page.mouse.move(end.x, end.y, { steps: 10 });
   await page.mouse.up();
 }
 
@@ -212,17 +235,17 @@ export type Snapshot = {
  * (id, тип, подпись, геометрия линии — по ней видно, к каким узлам она приходит).
  * Выделение в снимок не входит: оно не часть данных.
  */
-export async function snapshot(page: Page): Promise<Snapshot> {
+export async function takeSnapshot(page: Page): Promise<Snapshot> {
   return page.evaluate(() => {
     const ns = [...document.querySelectorAll('[data-testid=canvas-node]')].map((el) => {
-      const r = el.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
 
       return {
         id: (el as HTMLElement).dataset.nodeId ?? '',
         type: (el as HTMLElement).dataset.nodeType ?? '',
         text: (el.textContent ?? '').trim(),
-        x: Math.round(r.x),
-        y: Math.round(r.y),
+        x: Math.round(rect.x),
+        y: Math.round(rect.y),
       };
     });
     // подпись связи лежит в слое подписей (SSD-99), её находят по id связи
@@ -243,8 +266,8 @@ export async function snapshot(page: Page): Promise<Snapshot> {
       };
     });
 
-    ns.sort((a, b) => a.id.localeCompare(b.id));
-    es.sort((a, b) => a.id.localeCompare(b.id));
+    ns.sort((left, right) => left.id.localeCompare(right.id));
+    es.sort((left, right) => left.id.localeCompare(right.id));
 
     return { nodes: ns, edges: es };
   });
@@ -252,13 +275,13 @@ export async function snapshot(page: Page): Promise<Snapshot> {
 
 export async function numberIn(locator: Locator): Promise<number> {
   const text = (await locator.textContent()) ?? '';
-  const m = /\d+/.exec(text);
+  const match = /\d+/.exec(text);
 
-  if (!m) {
+  if (!match) {
     throw new Error(`no number in "${text}"`);
   }
 
-  return Number(m[0]);
+  return Number(match[0]);
 }
 
 /** Ключ снимка хранилища веб-сборки при `?storage=session`: файлы проекта в base64 в sessionStorage. */
@@ -276,11 +299,11 @@ export async function replaceEmptySheet(page: Page, text: string): Promise<strin
       const snap = JSON.parse(window.sessionStorage.getItem(key!)!) as {
         nodes: { path: string; kind: string; data?: string }[];
       };
-      const toBase64 = (t: string): string => {
+      const toBase64 = (content: string): string => {
         let bin = '';
 
-        for (const b of new TextEncoder().encode(t)) {
-          bin += String.fromCharCode(b);
+        for (const byte of new TextEncoder().encode(content)) {
+          bin += String.fromCharCode(byte);
         }
 
         return btoa(bin);

@@ -18,7 +18,7 @@ import {
 import { i18n } from '@/i18n';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import { putProject } from '@tests/editor/reopen/support';
-import { LateDisk, X, Y, calm, folder } from './support';
+import { LateDisk, CONTRACTS_PATH_X, CONTRACTS_PATH_Y, calm, folder } from './support';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
@@ -39,40 +39,57 @@ vi.mock('@/editor', async (importOriginal) => {
 });
 
 beforeAll(() => stubSheetDom());
-afterAll(() => void vi.unstubAllGlobals());
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 beforeEach(() => {
   probe.store = null;
 });
 afterEach(() => cleanup());
 
 const DIR = `${DEFAULT_PROJECTS_ROOT}/p`;
-const settle = () => act(() => calm());
-const row = (name: string) =>
-  screen.getAllByTestId('schema-item').find((r) => r.textContent!.includes(name))!;
+
+function settle() {
+  return act(() => calm());
+}
+
+function row(name: string) {
+  return screen
+    .getAllByTestId('schema-item')
+    .find((element) => element.textContent!.includes(name))!;
+}
+
 /** What the user sees in the three places the ticket names. */
-const seen = () => ({
-  opening: screen.queryByText(i18n.t('editor.screen.loading')) !== null,
-  sheet: screen.queryByTestId('title-block') !== null,
-  marked: screen
-    .queryAllByTestId('schema-item')
-    .filter((r) => r.dataset.active === 'true')
-    .map((r) => r.textContent),
-  notice: screen.queryByRole('alert')?.textContent ?? null,
-});
+function seen() {
+  return {
+    opening: screen.queryByText(i18n.t('editor.screen.loading')) !== null,
+    sheet: screen.queryByTestId('title-block') !== null,
+    marked: screen
+      .queryAllByTestId('schema-item')
+      .filter((element) => element.dataset.active === 'true')
+      .map((element) => element.textContent),
+    notice: screen.queryByRole('alert')?.textContent ?? null,
+  };
+}
+
 const waiting = { opening: true, sheet: false, marked: [], notice: null };
-const click = (element: HTMLElement) => userEvent.click(element);
-const choose = async (name: string) => {
+
+function click(element: HTMLElement) {
+  return userEvent.click(element);
+}
+
+async function choose(name: string) {
   await click(within(row(name)).getByRole('button', { name }));
   await screen.findByTestId('title-block');
-};
+}
 
-const remove = async (name: string) => {
+async function remove(name: string) {
   await click(within(row(name)).getByRole('button', { name: i18n.t('editor.left.deleteDiagram') }));
   const dialog = await screen.findByRole('dialog');
 
   await click(within(dialog).getByRole('button', { name: i18n.t('common.delete') }));
   await settle();
-};
+}
 
 /** The project is open on the screen, X is being read (twice in StrictMode). */
 async function openedProject(strict = false) {
@@ -91,7 +108,7 @@ async function openedProject(strict = false) {
   render(strict ? <StrictMode>{app}</StrictMode> : app);
   await click(await screen.findByTestId('project-row'));
   await settle();
-  expect(reads.map((r) => r.reached())).toEqual(reads.map(() => true));
+  expect(reads.map((held) => held.reached())).toEqual(reads.map(() => true));
   expect(seen()).toEqual(waiting);
   const end = (how: 'release' | 'fail') =>
     act(async () => {
@@ -113,7 +130,7 @@ describe('S-3 the user sees the schema they chose, not the first one', () => {
   ] as const)('%s', async (_what, strict, how) => {
     const { files, end } = await openedProject(strict);
 
-    await choose(Y.name);
+    await choose(CONTRACTS_PATH_Y.name);
     act(() => {
       const done = probe.store!.getState().dispatch({
         type: 'addNode',
@@ -125,32 +142,37 @@ describe('S-3 the user sees the schema they chose, not the first one', () => {
 
     await end(how);
 
-    expect(seen()).toEqual({ opening: false, sheet: true, marked: [Y.name], notice: null });
-    const nodes = screen.getAllByTestId('canvas-node').map((n) => n.textContent);
+    expect(seen()).toEqual({
+      opening: false,
+      sheet: true,
+      marked: [CONTRACTS_PATH_Y.name],
+      notice: null,
+    });
+    const nodes = screen.getAllByTestId('canvas-node').map((element) => element.textContent);
 
     for (const name of ['Of s_y', 'Billing', 'N']) {
       expect(
-        nodes.filter((n) => n!.includes(name)),
+        nodes.filter((node) => node!.includes(name)),
         name,
       ).toHaveLength(1);
     }
 
-    expect(nodes.filter((n) => n!.includes('Of s_x'))).toEqual([]);
+    expect(nodes.filter((node) => node!.includes('Of s_x'))).toEqual([]);
     // the way back writes the edit into the file of Y
     await click(screen.getByRole('button', { name: new RegExp(i18n.t('common.backToProjects')) }));
     await screen.findByTestId('project-row');
     await settle();
-    expect(await files.nodes(Y.file)).toEqual(['Of s_y', 'Billing', 'N']);
-    expect(await files.nodes(X.file)).toEqual(['Of s_x', 'Billing']);
+    expect(await files.nodes(CONTRACTS_PATH_Y.file)).toEqual(['Of s_y', 'Billing', 'N']);
+    expect(await files.nodes(CONTRACTS_PATH_X.file)).toEqual(['Of s_x', 'Billing']);
   });
 });
 
 it('S-15 on the screen: every schema is deleted while X is still being read', async () => {
   const { end } = await openedProject();
 
-  await choose(Y.name);
-  await remove(Y.name);
-  await remove(X.name);
+  await choose(CONTRACTS_PATH_Y.name);
+  await remove(CONTRACTS_PATH_Y.name);
+  await remove(CONTRACTS_PATH_X.name);
   const empty = () => screen.queryByText(i18n.t('editor.screen.emptyTitle')) !== null;
   const nothing = { opening: false, sheet: false, marked: [], notice: null };
 
@@ -162,8 +184,8 @@ it('S-15 on the screen: every schema is deleted while X is still being read', as
 it('S-13 on the screen: X is deleted while it is being read, Y opens, the late failure is not told', async () => {
   const { end } = await openedProject();
 
-  await remove(X.name);
-  const open = { opening: false, sheet: true, marked: [Y.name], notice: null };
+  await remove(CONTRACTS_PATH_X.name);
+  const open = { opening: false, sheet: true, marked: [CONTRACTS_PATH_Y.name], notice: null };
 
   expect(seen()).toEqual(open);
   await end('fail');
@@ -176,6 +198,11 @@ it('S-14 on the screen: nothing was done and X could not be read, a click on it 
   await end('fail');
   expect(seen()).toMatchObject({ opening: false, sheet: false, marked: [] });
   expect(seen().notice).toContain('“X”');
-  await choose(X.name);
-  expect(seen()).toEqual({ opening: false, sheet: true, marked: [X.name], notice: null });
+  await choose(CONTRACTS_PATH_X.name);
+  expect(seen()).toEqual({
+    opening: false,
+    sheet: true,
+    marked: [CONTRACTS_PATH_X.name],
+    notice: null,
+  });
 });

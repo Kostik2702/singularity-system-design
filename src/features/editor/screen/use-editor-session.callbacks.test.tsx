@@ -9,11 +9,13 @@ import { useEditorSession } from './use-editor-session';
 
 afterEach(cleanup);
 
-const NOW = () => new Date(2020, 0, 2, 12);
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
 
 async function makeProject() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -23,7 +25,7 @@ async function makeProject() {
   const ids: string[] = [];
 
   for (const name of ['Alpha', 'Beta']) {
-    const next = await createSchema({ adapter: storage, project }, name, { now: NOW });
+    const next = await createSchema({ adapter: storage, project }, name, { now });
 
     if (!next.ok) {
       throw new Error('setup');
@@ -47,7 +49,7 @@ async function makeProject() {
       throw new Error('reload');
     }
 
-    return loaded.value.nodes.map((n) => n.id).join(',');
+    return loaded.value.nodes.map((node) => node.id).join(',');
   };
 
   return { storage, project, nodesOnDisk };

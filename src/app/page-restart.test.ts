@@ -6,10 +6,10 @@ import {
   takeOpenProject,
 } from './page-restart';
 
-const builtApp = () => {
+function builtApp() {
   vi.stubGlobal('__TAURI_INTERNALS__', {});
   vi.stubEnv('DEV', false);
-};
+}
 
 beforeEach(() => {
   window.sessionStorage.clear();
@@ -21,7 +21,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const stored = () => window.sessionStorage.getItem(OPEN_PROJECT_KEY);
+function stored() {
+  return window.sessionStorage.getItem(OPEN_PROJECT_KEY);
+}
 
 describe('the record of the open project', () => {
   it('holds the folder until it is taken, once', () => {

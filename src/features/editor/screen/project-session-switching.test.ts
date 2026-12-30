@@ -10,9 +10,13 @@ import { createProjectSession, somethingBegun } from './project-session';
 // SSD-924: "another schema is on its way" (`isSwitching`), how it ended (`isMissed`),
 // and the wait for a press in the header.
 
-const settle = () => vi.advanceTimersByTimeAsync(0);
-const mouse = (type: string, buttons: number, target: Element | Document = document) =>
-  target.dispatchEvent(new MouseEvent(type, { bubbles: true, buttons }));
+function settle() {
+  return vi.advanceTimersByTimeAsync(0);
+}
+
+function mouse(type: string, buttons: number, target: Element | Document = document) {
+  return target.dispatchEvent(new MouseEvent(type, { bubbles: true, buttons }));
+}
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(async () => {
@@ -86,8 +90,13 @@ async function setup(names = ['Alpha', 'Beta']) {
   };
 }
 
-const state = (session: ProjectSession) => session.getSnapshot();
-const openId = (session: ProjectSession) => state(session).session?.schemaId;
+function state(session: ProjectSession) {
+  return session.getSnapshot();
+}
+
+function openId(session: ProjectSession) {
+  return state(session).session?.schemaId;
+}
 
 describe('another schema is on its way (SSD-924)', () => {
   it('from the choice to the opening', async () => {
@@ -288,37 +297,43 @@ describe('the chosen schema is deleted before the answer is given (SSD-949, G-26
     { answer: 'save', gone: ['alpha', 'first'], open: 'beta' },
     { answer: 'discard', gone: ['alpha', 'first'], open: 'beta' },
   ] as const)('$answer after deleting $gone: passed over', async ({ answer, gone, open }) => {
-    const s = await setup(['Alpha', 'Beta', 'Gamma']);
+    const stage = await setup(['Alpha', 'Beta', 'Gamma']);
 
-    state(s.session).session!.store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
+    state(stage.session)
+      .session!.store.getState()
+      .dispatch({ type: 'renameSchema', name: 'Edited' });
     const sheet = (path: string) => path.includes('/schemas/');
-    const held = s.storage.hold('writeText', sheet);
+    const held = stage.storage.hold('writeText', sheet);
 
-    s.session.select(s.alpha);
+    stage.session.select(stage.alpha);
     await settle();
 
     for (const name of gone) {
-      void s.session.remove(s[name]);
+      void stage.session.remove(stage[name]);
     }
 
-    s.storage.failOn('writeText', { match: sheet, times: Infinity });
+    stage.storage.failOn('writeText', { match: sheet, times: Infinity });
     held.fail(new Error('full'));
     await settle();
-    expect(state(s.session).leaveQuestion).not.toBeNull();
-    s.storage.clearFailures();
-    s.session.answerLeave(answer);
+    expect(state(stage.session).leaveQuestion).not.toBeNull();
+    stage.storage.clearFailures();
+    stage.session.answerLeave(answer);
     await settle();
-    expect(openId(s.session)).toBe(s[open]);
-    expect(state(s.session).notice?.kind).not.toBe('load');
-    expect(state(s.session)).toMatchObject({ isBusy: false, isSwitching: false, isMissed: false });
+    expect(openId(stage.session)).toBe(stage[open]);
+    expect(state(stage.session).notice?.kind).not.toBe('load');
+    expect(state(stage.session)).toMatchObject({
+      isBusy: false,
+      isSwitching: false,
+      isMissed: false,
+    });
   });
 });
 
 describe('a button pressed while a creation waits for the save of the open one (SSD-946)', () => {
   /** A creation whose end waits for a save of the open schema, with the button of the header pressed then. */
   async function pressed() {
-    const s = await setup();
-    const open = state(s.session).session!;
+    const stage = await setup();
+    const open = state(stage.session).session!;
     let under: Promise<void> | null = null;
     /** A save of the open schema under way from now until the returned call. */
     const save = () => {
@@ -334,9 +349,9 @@ describe('a button pressed while a creation waits for the save of the open one (
       return () => end();
     };
 
-    const held = s.write();
+    const held = stage.write();
 
-    void s.session.create('Gamma');
+    void stage.session.create('Gamma');
     await settle();
     vi.spyOn(open.persistence, 'underWay').mockImplementation(() => under);
     const written = save();
@@ -347,7 +362,7 @@ describe('a button pressed while a creation waits for the save of the open one (
 
     mouse('mousedown', 1, button);
 
-    return { ...s, save, written, button };
+    return { ...stage, save, written, button };
   }
 
   it('the new schema waits for its release', async () => {
@@ -365,7 +380,9 @@ describe('a button pressed while a creation waits for the save of the open one (
     const { session, first, save, written, button } = await pressed();
     let again = () => {};
 
-    button.addEventListener('click', () => (again = save()));
+    button.addEventListener('click', () => {
+      again = save();
+    });
     written();
     await settle();
     mouse('mouseup', 0);
@@ -381,161 +398,169 @@ describe('a button pressed while a creation waits for the save of the open one (
 describe('the same schema chosen again after its way out was called off (SSD-949, FR-4)', () => {
   /** X is open, Y is to be chosen, V deleted, and W renamed twice. */
   async function four() {
-    const s = await setup(['X', 'Y', 'V', 'W']);
-    const w = state(s.session).project.manifest.schemas[3]!.id;
+    const stage = await setup(['X', 'Y', 'V', 'W']);
+    const fourthId = state(stage.session).project.manifest.schemas[3]!.id;
 
-    return { ...s, x: s.first, y: s.alpha, v: s.beta, w };
+    return { ...stage, x: stage.first, y: stage.alpha, v: stage.beta, w: fourthId };
   }
 
   it('after a refused deletion', async () => {
-    const s = await four();
-    const deletion = s.write();
+    const stage = await four();
+    const deletion = stage.write();
 
-    void s.session.remove(s.v);
+    void stage.session.remove(stage.v);
     await settle();
-    s.session.select(s.y);
-    void s.session.rename(s.w, 'W2');
-    const name = s.write();
+    stage.session.select(stage.y);
+    void stage.session.rename(stage.w, 'W2');
+    const name = stage.write();
 
     deletion.fail(new Error('full'));
     await settle();
-    s.session.select(s.y);
+    stage.session.select(stage.y);
     name.release();
     await settle();
-    expect(openId(s.session)).toBe(s.y);
+    expect(openId(stage.session)).toBe(stage.y);
   });
 
   it('after the press that chose it came before the failure', async () => {
-    const s = await four();
-    const first = s.write();
+    const stage = await four();
+    const first = stage.write();
 
     mouse('mousedown', 1);
-    void s.session.rename(s.w, 'W2');
-    void s.session.rename(s.w, 'W3');
-    const second = s.write();
+    void stage.session.rename(stage.w, 'W2');
+    void stage.session.rename(stage.w, 'W3');
+    const second = stage.write();
 
     first.fail(new Error('full'));
     await settle();
-    s.session.select(s.y);
+    stage.session.select(stage.y);
     mouse('mouseup', 0);
     await settle();
     mouse('mousedown', 1);
     mouse('mouseup', 0);
-    s.session.select(s.y);
+    stage.session.select(stage.y);
     second.release();
     await settle();
-    expect(openId(s.session)).toBe(s.y);
+    expect(openId(stage.session)).toBe(stage.y);
   });
 
   it('after a refused reversal', async () => {
-    const s = await four();
+    const stage = await four();
     let end: (value: ReversalEnd) => void = () => {};
 
-    state(s.session).session!.trackReversal!(new Promise((resolve) => (end = resolve)));
-    s.session.select(s.y);
+    state(stage.session).session!.trackReversal!(
+      new Promise((resolve) => {
+        end = resolve;
+      }),
+    );
+    stage.session.select(stage.y);
     await settle();
-    const name = s.write();
+    const name = stage.write();
 
-    void s.session.rename(s.w, 'W2');
+    void stage.session.rename(stage.w, 'W2');
     end({ notice: null, isRefused: true, isUntold: false });
     await settle();
-    s.session.select(s.y);
+    stage.session.select(stage.y);
     name.release();
     await settle();
-    expect(openId(s.session)).toBe(s.y);
+    expect(openId(stage.session)).toBe(stage.y);
   });
 
   /** The write of X on the way to Y fails and the question stands; the name of W is being written. */
-  async function asked(then?: (s: Awaited<ReturnType<typeof four>>) => void) {
-    const s = await four();
+  async function asked(then?: (world: Awaited<ReturnType<typeof four>>) => void) {
+    const stage = await four();
 
-    state(s.session).session!.store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
-    const file = state(s.session).project.manifest.schemas[0]!.file;
+    state(stage.session)
+      .session!.store.getState()
+      .dispatch({ type: 'renameSchema', name: 'Edited' });
+    const file = state(stage.session).project.manifest.schemas[0]!.file;
     const sheet = (path: string) => path.endsWith(file);
-    const held = s.storage.hold('writeText', sheet);
+    const held = stage.storage.hold('writeText', sheet);
 
-    s.session.select(s.y);
+    stage.session.select(stage.y);
     await settle();
-    then?.(s);
-    const name = s.write();
+    then?.(stage);
+    const name = stage.write();
 
-    void s.session.rename(s.w, 'W2');
-    s.storage.failOn('writeText', { match: sheet, times: Infinity });
+    void stage.session.rename(stage.w, 'W2');
+    stage.storage.failOn('writeText', { match: sheet, times: Infinity });
     held.fail(new Error('full'));
     await settle();
-    expect(state(s.session).leaveQuestion).not.toBeNull();
+    expect(state(stage.session).leaveQuestion).not.toBeNull();
 
-    return { ...s, name };
+    return { ...stage, name };
   }
 
   it('after "Cancel"', async () => {
-    const s = await asked();
+    const stage = await asked();
 
-    s.session.answerLeave('cancel');
-    s.storage.clearFailures();
-    s.session.select(s.y);
-    s.name.release();
+    stage.session.answerLeave('cancel');
+    stage.storage.clearFailures();
+    stage.session.select(stage.y);
+    stage.name.release();
     await settle();
-    expect(openId(s.session)).toBe(s.y);
+    expect(openId(stage.session)).toBe(stage.y);
   });
 
   it('"To the projects" called off does not take the answer from Y (FR-10)', async () => {
-    const s = await asked(({ session }) => {
+    const stage = await asked(({ session }) => {
       session.leave();
       somethingBegun();
     });
 
-    s.session.answerLeave('discard');
-    s.name.release();
+    stage.session.answerLeave('discard');
+    stage.name.release();
     await settle();
-    expect(openId(s.session)).toBe(s.y);
-    expect(s.onLeave).not.toHaveBeenCalled();
+    expect(openId(stage.session)).toBe(stage.y);
+    expect(stage.onLeave).not.toHaveBeenCalled();
   });
 });
 
 describe('the sign goes when the choice is called off, not at the end of the queue (SSD-959)', () => {
   /** X is open, Y to be chosen, V and W. The name of W stands in the queue behind what is done first. */
   async function four() {
-    const s = await setup(['X', 'Y', 'V', 'W']);
-    const w = state(s.session).project.manifest.schemas[3]!.id;
+    const stage = await setup(['X', 'Y', 'V', 'W']);
+    const fourthId = state(stage.session).project.manifest.schemas[3]!.id;
 
-    return { ...s, x: s.first, y: s.alpha, v: s.beta, w };
+    return { ...stage, x: stage.first, y: stage.alpha, v: stage.beta, w: fourthId };
   }
 
   /** The write of the deletion fails while the name of W is being written. */
-  async function refused(s: Awaited<ReturnType<typeof four>>, act: () => void) {
-    const deletion = s.write();
+  async function refused(stage: Awaited<ReturnType<typeof four>>, act: () => void) {
+    const deletion = stage.write();
 
     act();
-    void s.session.rename(s.w, 'W2');
-    const name = s.write();
+    void stage.session.rename(stage.w, 'W2');
+    const name = stage.write();
 
     deletion.fail(new Error('full'));
     await settle();
-    expect(state(s.session).isBusy).toBe(true);
+    expect(state(stage.session).isBusy).toBe(true);
 
     return name;
   }
 
   it('a refused deletion', async () => {
-    const s = await four();
-    const name = await refused(s, () => {
-      void s.session.remove(s.v);
-      s.session.select(s.y);
+    const stage = await four();
+    const name = await refused(stage, () => {
+      void stage.session.remove(stage.v);
+      stage.session.select(stage.y);
     });
 
-    expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: true });
+    expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: true });
     name.release();
     await settle();
-    expect(openId(s.session)).toBe(s.x);
-    expect(s.seen).toEqual([true, false]);
+    expect(openId(stage.session)).toBe(stage.x);
+    expect(stage.seen).toEqual([true, false]);
   });
 
   it('a refused deletion of the open one', async () => {
-    const s = await four();
-    const name = await refused(s, () => void s.session.remove(s.x));
+    const stage = await four();
+    const name = await refused(stage, () => {
+      void stage.session.remove(stage.x);
+    });
 
-    expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: true });
+    expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: true });
     name.release();
     await settle();
   });
@@ -543,42 +568,42 @@ describe('the sign goes when the choice is called off, not at the end of the que
   it.each(['before', 'after'] as const)(
     'but not while the deletion of the open one waits, confirmed %s the choice',
     async (order) => {
-      const s = await four();
-      const name = await refused(s, () => {
-        void s.session.remove(s.v);
+      const stage = await four();
+      const name = await refused(stage, () => {
+        void stage.session.remove(stage.v);
 
         if (order === 'before') {
-          void s.session.remove(s.x);
+          void stage.session.remove(stage.x);
         }
 
-        s.session.select(s.y);
+        stage.session.select(stage.y);
 
         if (order === 'after') {
-          void s.session.remove(s.x);
+          void stage.session.remove(stage.x);
         }
       });
 
-      expect(state(s.session).isSwitching).toBe(true);
+      expect(state(stage.session).isSwitching).toBe(true);
       name.release();
       await settle();
-      expect(openId(s.session)).toBe(s.y);
-      expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: false });
-      expect(s.seen).toEqual([true, false]);
+      expect(openId(stage.session)).toBe(stage.y);
+      expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: false });
+      expect(stage.seen).toEqual([true, false]);
     },
   );
 
   it.each(['refused', 'done'] as const)(
     'nor after "To the projects" while the deletion of the open one waits, that of V %s',
     async (ending) => {
-      const s = await four();
-      const deletion = s.write();
+      const stage = await four();
+      const deletion = stage.write();
 
-      void s.session.remove(s.v);
-      void s.session.remove(s.x);
-      s.session.leave();
-      expect(state(s.session).isSwitching).toBe(true);
-      void s.session.rename(s.w, 'W2');
-      const name = s.write();
+      void stage.session.remove(stage.v);
+      void stage.session.remove(stage.x);
+      stage.session.leave();
+      expect(state(stage.session).isSwitching).toBe(true);
+      void stage.session.rename(stage.w, 'W2');
+      const name = stage.write();
 
       if (ending === 'refused') {
         deletion.fail(new Error('full'));
@@ -587,196 +612,216 @@ describe('the sign goes when the choice is called off, not at the end of the que
       }
 
       await settle();
-      expect(state(s.session)).toMatchObject({ isBusy: true, isSwitching: true });
+      expect(state(stage.session)).toMatchObject({ isBusy: true, isSwitching: true });
       name.release();
       await settle();
-      expect(state(s.session).isSwitching).toBe(false);
+      expect(state(stage.session).isSwitching).toBe(false);
     },
   );
 
   it('"Cancel" of the question', async () => {
-    const s = await four();
+    const stage = await four();
 
-    state(s.session).session!.store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
-    const file = state(s.session).project.manifest.schemas[0]!.file;
+    state(stage.session)
+      .session!.store.getState()
+      .dispatch({ type: 'renameSchema', name: 'Edited' });
+    const file = state(stage.session).project.manifest.schemas[0]!.file;
     const sheet = (path: string) => path.endsWith(file);
-    const held = s.storage.hold('writeText', sheet);
+    const held = stage.storage.hold('writeText', sheet);
 
-    s.session.select(s.y);
+    stage.session.select(stage.y);
     await settle();
-    const name = s.write();
+    const name = stage.write();
 
-    void s.session.rename(s.w, 'W2');
-    s.storage.failOn('writeText', { match: sheet, times: Infinity });
+    void stage.session.rename(stage.w, 'W2');
+    stage.storage.failOn('writeText', { match: sheet, times: Infinity });
     held.fail(new Error('full'));
     await settle();
-    expect(state(s.session).isSwitching).toBe(true);
-    s.session.answerLeave('cancel');
-    expect(state(s.session)).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
-    s.storage.clearFailures();
+    expect(state(stage.session).isSwitching).toBe(true);
+    stage.session.answerLeave('cancel');
+    expect(state(stage.session)).toMatchObject({
+      isBusy: true,
+      isSwitching: false,
+      isMissed: true,
+    });
+    stage.storage.clearFailures();
     name.release();
     await settle();
   });
 
   it.each(['chosen before', 'postponed'] as const)('a refused reversal, Y %s', async (when) => {
-    const s = await four();
+    const stage = await four();
     let end: (value: ReversalEnd) => void = () => {};
 
-    state(s.session).session!.trackReversal!(new Promise((resolve) => (end = resolve)));
-    const name = s.write();
+    state(stage.session).session!.trackReversal!(
+      new Promise((resolve) => {
+        end = resolve;
+      }),
+    );
+    const name = stage.write();
 
     if (when === 'chosen before') {
-      s.session.select(s.y);
+      stage.session.select(stage.y);
     }
 
-    void s.session.rename(s.w, 'W2');
+    void stage.session.rename(stage.w, 'W2');
     await settle();
 
     if (when === 'postponed') {
-      s.session.select(s.y);
+      stage.session.select(stage.y);
     }
 
     end({ notice: null, isRefused: true, isUntold: false });
     await settle();
-    expect(state(s.session)).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
+    expect(state(stage.session)).toMatchObject({
+      isBusy: true,
+      isSwitching: false,
+      isMissed: true,
+    });
     name.release();
     await settle();
-    expect(openId(s.session)).toBe(s.x);
+    expect(openId(stage.session)).toBe(stage.x);
   });
 
   it.each([
     { then: 'nothing else', isSwitching: false },
     { then: 'V chosen', isSwitching: true },
   ])('a schema that cannot be read, $then', async ({ then, isSwitching }) => {
-    const s = await four();
-    const read = s.read();
+    const stage = await four();
+    const read = stage.read();
 
-    s.session.select(s.y);
+    stage.session.select(stage.y);
     await settle();
-    const name = s.write();
+    const name = stage.write();
 
-    void s.session.rename(s.w, 'W2');
+    void stage.session.rename(stage.w, 'W2');
 
     if (then === 'V chosen') {
-      s.session.select(s.v);
+      stage.session.select(stage.v);
     }
 
     read.fail(new Error('broken'));
     await settle();
-    expect(state(s.session)).toMatchObject({ isBusy: true, isSwitching });
+    expect(state(stage.session)).toMatchObject({ isBusy: true, isSwitching });
     name.release();
     await settle();
-    expect(openId(s.session)).toBe(then === 'V chosen' ? s.v : s.x);
+    expect(openId(stage.session)).toBe(then === 'V chosen' ? stage.v : stage.x);
   });
 
   /** Y is being read by the way out to it. */
   async function reading() {
-    const s = await four();
-    const read = s.read();
+    const stage = await four();
+    const read = stage.read();
 
-    s.session.select(s.y);
+    stage.session.select(stage.y);
     await settle();
 
-    return { ...s, read };
+    return { ...stage, read };
   }
 
   it('"To the projects" leaves the schema being read on its way', async () => {
-    const s = await reading();
+    const stage = await reading();
 
-    s.session.leave();
+    stage.session.leave();
     somethingBegun();
-    expect(state(s.session).isSwitching).toBe(true);
-    s.read.release();
+    expect(state(stage.session).isSwitching).toBe(true);
+    stage.read.release();
     await settle();
-    expect(openId(s.session)).toBe(s.y);
-    expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: false });
-    expect(s.onLeave).not.toHaveBeenCalled();
+    expect(openId(stage.session)).toBe(stage.y);
+    expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: false });
+    expect(stage.onLeave).not.toHaveBeenCalled();
   });
 
   it('and over it while its deletion waits behind a name', async () => {
-    const s = await reading();
+    const stage = await reading();
 
-    s.session.leave();
+    stage.session.leave();
     somethingBegun();
-    const name = s.write();
+    const name = stage.write();
 
-    void s.session.rename(s.w, 'W2');
-    void s.session.remove(s.y);
-    s.read.release();
+    void stage.session.rename(stage.w, 'W2');
+    void stage.session.remove(stage.y);
+    stage.read.release();
     await settle();
-    expect(openId(s.session)).toBe(s.y);
-    expect(state(s.session)).toMatchObject({ isSwitching: true, isMissed: false });
+    expect(openId(stage.session)).toBe(stage.y);
+    expect(state(stage.session)).toMatchObject({ isSwitching: true, isMissed: false });
     name.release();
     await settle();
-    expect(openId(s.session)).toBe(s.v);
-    expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: false });
+    expect(openId(stage.session)).toBe(stage.v);
+    expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: false });
   });
 
   it('"To the projects" calls off the third one, not the one being read', async () => {
-    const s = await reading();
+    const stage = await reading();
 
-    s.session.select(s.v);
-    s.session.leave();
+    stage.session.select(stage.v);
+    stage.session.leave();
     somethingBegun();
-    expect(state(s.session).isSwitching).toBe(true);
-    s.read.release();
+    expect(state(stage.session).isSwitching).toBe(true);
+    stage.read.release();
     await settle();
-    expect(openId(s.session)).toBe(s.y);
-    expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: false });
+    expect(openId(stage.session)).toBe(stage.y);
+    expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: false });
   });
 
   it.each(['nothing', 'V chosen'] as const)(
     'the one being read cannot be read after "To the projects", then %s',
     async (then) => {
-      const s = await reading();
-      const name = s.write();
+      const stage = await reading();
+      const name = stage.write();
 
-      void s.session.rename(s.w, 'W2');
-      s.session.leave();
+      void stage.session.rename(stage.w, 'W2');
+      stage.session.leave();
 
       if (then === 'V chosen') {
-        s.session.select(s.v);
+        stage.session.select(stage.v);
       }
 
-      s.read.fail(new Error('broken'));
+      stage.read.fail(new Error('broken'));
       await settle();
       const still = then === 'V chosen';
 
-      expect(state(s.session)).toMatchObject({
+      expect(state(stage.session)).toMatchObject({
         isBusy: true,
         isSwitching: still,
         isMissed: !still,
       });
-      expect(openId(s.session)).toBe(s.x);
+      expect(openId(stage.session)).toBe(stage.x);
       name.release();
       await settle();
-      expect(openId(s.session)).toBe(still ? s.v : s.x);
-      expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: !still });
+      expect(openId(stage.session)).toBe(still ? stage.v : stage.x);
+      expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: !still });
     },
   );
 
   it('"Cancel" after "To the projects", the write of X on the way to Y refused', async () => {
-    const s = await four();
+    const stage = await four();
 
-    state(s.session).session!.store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
-    const file = state(s.session).project.manifest.schemas[0]!.file;
+    state(stage.session)
+      .session!.store.getState()
+      .dispatch({ type: 'renameSchema', name: 'Edited' });
+    const file = state(stage.session).project.manifest.schemas[0]!.file;
     const sheet = (path: string) => path.endsWith(file);
-    const held = s.storage.hold('writeText', sheet);
+    const held = stage.storage.hold('writeText', sheet);
 
-    s.session.select(s.y);
+    stage.session.select(stage.y);
     await settle();
-    s.session.leave();
-    expect(state(s.session).isSwitching).toBe(true);
-    const name = s.write();
+    stage.session.leave();
+    expect(state(stage.session).isSwitching).toBe(true);
+    const name = stage.write();
 
-    void s.session.rename(s.w, 'W2');
-    s.storage.failOn('writeText', { match: sheet, times: Infinity });
+    void stage.session.rename(stage.w, 'W2');
+    stage.storage.failOn('writeText', { match: sheet, times: Infinity });
     held.fail(new Error('full'));
     await settle();
-    s.session.answerLeave('cancel');
-    expect(state(s.session)).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
-    expect(openId(s.session)).toBe(s.x);
-    s.storage.clearFailures();
+    stage.session.answerLeave('cancel');
+    expect(state(stage.session)).toMatchObject({
+      isBusy: true,
+      isSwitching: false,
+      isMissed: true,
+    });
+    expect(openId(stage.session)).toBe(stage.x);
+    stage.storage.clearFailures();
     name.release();
     await settle();
   });

@@ -91,14 +91,19 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const NOW = () => new Date(2020, 0, 2, 12);
-const http = (id: string, extra: Record<string, unknown> = {}) => ({
-  id,
-  form: 'http',
-  method: 'GET',
-  path: '/x',
-  ...extra,
-});
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
+
+function http(id: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    form: 'http',
+    method: 'GET',
+    path: '/x',
+    ...extra,
+  };
+}
 
 interface Options {
   autosave?: boolean;
@@ -111,16 +116,14 @@ interface Options {
 async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
-    await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }),
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
   );
-  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
+  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now }));
 
   project = first.project;
 
   if (schemas > 1) {
-    project = unwrap(
-      await createSchema({ adapter: storage, project }, 'Beta', { now: NOW }),
-    ).project;
+    project = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now })).project;
   }
 
   const alphaId = first.schema.id;
@@ -155,7 +158,7 @@ async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
     },
   });
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: NOW }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
   const given: ContractsFile | string | null =
     c === undefined
@@ -204,11 +207,22 @@ async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
   };
 }
 
-const pick = (id: string) => fireEvent.click(screen.getByTestId(`pick-${id}`));
-const entry = () => screen.getByTestId('contracts-entry');
-const sheet = () => document.querySelector('.react-flow');
+function pick(id: string) {
+  return fireEvent.click(screen.getByTestId(`pick-${id}`));
+}
+
+function entry() {
+  return screen.getByTestId('contracts-entry');
+}
+
+function sheet() {
+  return document.querySelector('.react-flow');
+}
+
 /** The title of the contracts view: its h1 reads "Contracts: …". */
-const inContracts = () => screen.queryByRole('heading', { level: 1, name: /^Contracts:/ });
+function inContracts() {
+  return screen.queryByRole('heading', { level: 1, name: /^Contracts:/ });
+}
 
 async function enterContracts(id = 'e1') {
   pick(id);
@@ -217,26 +231,27 @@ async function enterContracts(id = 'e1') {
   await waitFor(() => expect(sheet()).toBeNull());
 }
 
-const editTitle = (store: EditorStore, value = 'edited', edgeId = 'e1', contractId = 'c1') =>
-  store.getState().dispatch({
+function editTitle(store: EditorStore, value = 'edited', edgeId = 'e1', contractId = 'c1') {
+  return store.getState().dispatch({
     type: 'setContractValue',
     edgeId,
     contractId,
     path: ['title'],
     value,
   });
+}
 
 describe('SessionView: the entry button in the panel (criterion 2)', () => {
   it('shows the number of the index and reads no contracts file before the entry', async () => {
-    const w = await open();
+    const world = await open();
 
     pick('e1');
     expect(entry().getAttribute('aria-label')).toBe('Contracts (1)');
     expect(within(entry()).getByTestId('contracts-entry-count').textContent).toBe('1');
-    expect(w.contractsCalls()).toEqual([]);
+    expect(world.contractsCalls()).toEqual([]);
     // control: the entry is what reads the file, so the filter is not looking at nothing
     fireEvent.click(entry());
-    await waitFor(() => expect(w.contractsCalls('readText').length).toBeGreaterThan(0));
+    await waitFor(() => expect(world.contractsCalls('readText').length).toBeGreaterThan(0));
   });
 
   it('an edge without contracts says 0', async () => {
@@ -324,36 +339,36 @@ describe('SessionView: the two views (criterion 1)', () => {
   });
 
   it('the way back draws the sheet with the view it had and the edge selected; the contracts are let go; the button has the focus', async () => {
-    const w = await open();
+    const world = await open();
 
     await enterContracts();
-    expect(w.store().getState().contracts.kind).toBe('ready');
+    expect(world.store().getState().contracts.kind).toBe('ready');
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(sheet()).not.toBeNull());
     expect(inContracts()).toBeNull();
     expect(probe.viewports.at(-1)).toEqual(VIEWPORT);
-    expect(w.store().getState().selection).toEqual({ nodes: [], edges: ['e1'] });
-    expect(w.store().getState().contracts.kind).toBe('unloaded');
+    expect(world.store().getState().selection).toEqual({ nodes: [], edges: ['e1'] });
+    expect(world.store().getState().contracts.kind).toBe('unloaded');
     await waitFor(() => expect(document.activeElement).toBe(entry()));
   });
 
   it('entering twice at once enters once', async () => {
-    const w = await open();
+    const world = await open();
 
     pick('e1');
     fireEvent.click(entry());
     fireEvent.click(entry());
     await waitFor(() => expect(inContracts()).not.toBeNull());
-    expect(w.contractsCalls('readText')).toHaveLength(1);
+    expect(world.contractsCalls('readText')).toHaveLength(1);
   });
 
   it('a chain opens the view for both edges, and the way back selects both', async () => {
-    const w = await open();
+    const world = await open();
 
     await enterContracts('e2-e3');
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(sheet()).not.toBeNull());
-    expect(w.store().getState().selection.edges).toEqual(['e2', 'e3']);
+    expect(world.store().getState().selection.edges).toEqual(['e2', 'e3']);
   });
 
   it('the keys of the sheet are not taken in the contracts view: zoom and select all are left to the system', async () => {
@@ -388,9 +403,10 @@ describe('SessionView: the two views (criterion 1)', () => {
 
 describe('SessionView: undo and redo in the contracts view (criterion 3)', () => {
   it('a step of the schema is not undone here: the button says so, Ctrl+Z does nothing', async () => {
-    const w = await open();
+    const world = await open();
 
-    w.store()
+    world
+      .store()
       .getState()
       .dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 5, y: 5 }] });
     await enterContracts();
@@ -401,43 +417,43 @@ describe('SessionView: undo and redo in the contracts view (criterion 3)', () =>
     expect((undo as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(undo);
     fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true });
-    expect(w.store().getState().canUndo).toBe(true);
-    expect(w.store().getState().schema.layout.nodes['a']).toEqual({ x: 5, y: 5 });
+    expect(world.store().getState().canUndo).toBe(true);
+    expect(world.store().getState().schema.layout.nodes['a']).toEqual({ x: 5, y: 5 });
   });
 
   it('a step of the selection is undone by the button and by Ctrl+Z, and redone by Ctrl+Y', async () => {
-    const w = await open();
+    const world = await open();
 
     await enterContracts();
-    act(() => editTitle(w.store()));
+    act(() => editTitle(world.store()));
     const undo = screen.getByTestId('btn-undo');
 
     expect(undo.getAttribute('aria-disabled')).toBeNull();
     expect(undo.getAttribute('aria-description')).toBeNull();
     fireEvent.click(undo);
-    expect(w.store().getState().canUndo).toBe(false);
-    expect(w.store().getState().canRedo).toBe(true);
+    expect(world.store().getState().canUndo).toBe(false);
+    expect(world.store().getState().canRedo).toBe(true);
     fireEvent.keyDown(document.body, { key: 'y', code: 'KeyY', ctrlKey: true });
-    expect(w.store().getState().canRedo).toBe(false);
+    expect(world.store().getState().canRedo).toBe(false);
     fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true });
-    expect(w.store().getState().canUndo).toBe(false);
+    expect(world.store().getState().canUndo).toBe(false);
   });
 
   it('a step on another edge is not undone from this edge’s view', async () => {
-    const w = await open();
+    const world = await open();
 
     await enterContracts('e4');
-    act(() => editTitle(w.store()));
+    act(() => editTitle(world.store()));
     expect(screen.getByTestId('btn-undo').getAttribute('aria-disabled')).toBe('true');
     fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true });
-    expect(w.store().getState().canUndo).toBe(true);
+    expect(world.store().getState().canUndo).toBe(true);
   });
 
   it('in the schema view the undo of a contracts step says what it undid (FR-85)', async () => {
-    const w = await open();
+    const world = await open();
 
     await enterContracts();
-    act(() => editTitle(w.store()));
+    act(() => editTitle(world.store()));
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(sheet()).not.toBeNull());
     expect(screen.getByTestId('frame-status').textContent).toBe('');
@@ -448,11 +464,11 @@ describe('SessionView: undo and redo in the contracts view (criterion 3)', () =>
   });
 
   it('the message of a WebSocket edge reads with the two-way arrow, as the path of FR-05 does (FR-85)', async () => {
-    const w = await open();
+    const world = await open();
 
     await enterContracts('e6');
     act(() =>
-      w
+      world
         .store()
         .getState()
         .dispatch({
@@ -472,16 +488,16 @@ describe('SessionView: undo and redo in the contracts view (criterion 3)', () =>
   });
 
   it('in the schema view the undo of a step of the schema says nothing', async () => {
-    const w = await open();
+    const world = await open();
 
     act(() =>
-      w
+      world
         .store()
         .getState()
         .dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 5, y: 5 }] }),
     );
     fireEvent.click(screen.getByTestId('btn-undo'));
-    expect(w.store().getState().canUndo).toBe(false);
+    expect(world.store().getState().canUndo).toBe(false);
     expect(screen.getByTestId('frame-status').textContent).toBe('');
   });
 });
@@ -491,69 +507,69 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
     fireEvent.click(screen.getByTestId(`leave-${which}`));
 
   it('autosave off, "to the projects": the question of the schema; "Don’t save" drops both parts', async () => {
-    const w = await open();
+    const world = await open();
 
     await enterContracts();
-    act(() => editTitle(w.store()));
+    act(() => editTitle(world.store()));
     fireEvent.click(screen.getByTestId('btn-back'));
     await screen.findByTestId('leave-dialog');
-    expect(w.onBack).not.toHaveBeenCalled();
+    expect(world.onBack).not.toHaveBeenCalled();
     answer('discard');
-    await waitFor(() => expect(w.onBack).toHaveBeenCalledTimes(1));
-    expect(w.contractsCalls('writeText')).toEqual([]);
-    expect(JSON.parse(await w.storage.readText(w.cPath)).edges.e1[0].title).toBeUndefined();
+    await waitFor(() => expect(world.onBack).toHaveBeenCalledTimes(1));
+    expect(world.contractsCalls('writeText')).toEqual([]);
+    expect(JSON.parse(await world.storage.readText(world.cPath)).edges.e1[0].title).toBeUndefined();
   });
 
   it('"Save" writes the contracts and goes', async () => {
-    const w = await open();
+    const world = await open();
 
     await enterContracts();
-    act(() => editTitle(w.store()));
+    act(() => editTitle(world.store()));
     fireEvent.click(screen.getByTestId('btn-back'));
     await screen.findByTestId('leave-dialog');
     answer('save');
-    await waitFor(() => expect(w.onBack).toHaveBeenCalledTimes(1));
-    expect(JSON.parse(await w.storage.readText(w.cPath)).edges.e1[0].title).toBe('edited');
+    await waitFor(() => expect(world.onBack).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(await world.storage.readText(world.cPath)).edges.e1[0].title).toBe('edited');
   });
 
   it('"Cancel" stays in the view with the edit', async () => {
-    const w = await open();
+    const world = await open();
 
     await enterContracts();
-    act(() => editTitle(w.store()));
+    act(() => editTitle(world.store()));
     fireEvent.click(screen.getByTestId('btn-back'));
     await screen.findByTestId('leave-dialog');
     answer('cancel');
-    expect(w.onBack).not.toHaveBeenCalled();
+    expect(world.onBack).not.toHaveBeenCalled();
     expect(inContracts()).not.toBeNull();
-    expect(w.store().getState().hasUnsavedContracts).toBe(true);
+    expect(world.store().getState().hasUnsavedContracts).toBe(true);
   });
 
   it('autosave on: no question, both parts are written and it goes (С-15)', async () => {
-    const w = await open({ autosave: true });
+    const world = await open({ autosave: true });
 
     await enterContracts();
-    act(() => editTitle(w.store()));
+    act(() => editTitle(world.store()));
     fireEvent.click(screen.getByTestId('btn-back'));
-    await waitFor(() => expect(w.onBack).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(world.onBack).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId('leave-dialog')).toBeNull();
-    expect(JSON.parse(await w.storage.readText(w.cPath)).edges.e1[0].title).toBe('edited');
+    expect(JSON.parse(await world.storage.readText(world.cPath)).edges.e1[0].title).toBe('edited');
   });
 
   it('an open question about nothing else: with no edit there is no question', async () => {
-    const w = await open();
+    const world = await open();
 
     await enterContracts();
     fireEvent.click(screen.getByTestId('btn-back'));
-    await waitFor(() => expect(w.onBack).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(world.onBack).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId('leave-dialog')).toBeNull();
   });
 
   it('a switch of the schema after a contracts edit asks the same; "Don’t save" opens the other', async () => {
-    const w = await open({ schemas: 2 });
+    const world = await open({ schemas: 2 });
 
     await enterContracts();
-    act(() => editTitle(w.store()));
+    act(() => editTitle(world.store()));
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(sheet()).not.toBeNull());
     const beta = screen
@@ -569,7 +585,7 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
           ?.textContent,
       ).toContain('Beta'),
     );
-    expect(w.contractsCalls('writeText')).toEqual([]);
+    expect(world.contractsCalls('writeText')).toEqual([]);
     // the other schema starts from the schema view (FR-09)
     expect(inContracts()).toBeNull();
     expect(sheet()).not.toBeNull();
@@ -578,12 +594,12 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
 
 describe('SessionView: alerts of the frame (criterion 5)', () => {
   it('a failed write of the contracts shows in the contracts view and in the schema view; the view stays', async () => {
-    const w = await open();
+    const world = await open();
 
     await enterContracts();
-    act(() => editTitle(w.store()));
-    w.storage.failOn('writeText', {
-      match: (p) => p.endsWith('.contracts.json'),
+    act(() => editTitle(world.store()));
+    world.storage.failOn('writeText', {
+      match: (path) => path.endsWith('.contracts.json'),
       times: Infinity,
       error: new Error('disk full'),
     });
@@ -598,17 +614,17 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
   });
 
   it('a failed write of the schema in the contracts view has the text of the schema', async () => {
-    const w = await open();
+    const world = await open();
 
     await enterContracts();
     act(() =>
-      w
+      world
         .store()
         .getState()
         .dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 5, y: 5 }] }),
     );
-    w.storage.failOn('writeText', {
-      match: (p) => p.includes('/schemas/') && !p.includes('.contracts.'),
+    world.storage.failOn('writeText', {
+      match: (path) => path.includes('/schemas/') && !path.includes('.contracts.'),
       times: Infinity,
       error: new Error('disk full'),
     });
@@ -618,16 +634,16 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
   });
 
   it('the message about the copy of the file that appeared comes once, in the view, with a way to close it', async () => {
-    const w = await open({ c: null });
+    const world = await open({ c: null });
 
     await enterContracts('e4');
     // the file appears after it was read as absent
-    await w.storage.writeText(
-      w.cPath,
+    await world.storage.writeText(
+      world.cPath,
       serializeContracts({ formatVersion: 1, schemaId: 'x', edges: {} } as ContractsFile),
     );
     act(() =>
-      w
+      world
         .store()
         .getState()
         .dispatch({
@@ -643,9 +659,9 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
     fireEvent.click(within(note.closest('[role="status"]') as HTMLElement).getByRole('button'));
     expect(screen.queryByText(/Another file was in place of the contracts file/)).toBeNull();
     // a second write of the same session does not say it again
-    act(() => editTitle(w.store(), 'again', 'e4', 'n1'));
+    act(() => editTitle(world.store(), 'again', 'e4', 'n1'));
     fireEvent.click(screen.getByTestId('btn-save'));
-    await waitFor(() => expect(w.store().getState().hasUnsavedContracts).toBe(false));
+    await waitFor(() => expect(world.store().getState().hasUnsavedContracts).toBe(false));
     expect(screen.queryByText(/Another file was in place of the contracts file/)).toBeNull();
   });
 });

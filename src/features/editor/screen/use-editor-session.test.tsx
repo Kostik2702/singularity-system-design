@@ -11,16 +11,21 @@ import { useEditorSession } from './use-editor-session';
 afterEach(cleanup);
 
 /** A write can be held: a rename or a creation is "schema file, then manifest"; a save is the same two writes. */
-const holdManifest = (storage: ScriptedStorage) =>
-  storage.hold('writeText', (path) => path.endsWith('/project.json'));
-const holdSchemaFile = (storage: ScriptedStorage) =>
-  storage.hold('writeText', (path) => path.includes('/schemas/'));
+function holdManifest(storage: ScriptedStorage) {
+  return storage.hold('writeText', (path) => path.endsWith('/project.json'));
+}
 
-const NOW = () => new Date(2020, 0, 2, 12);
+function holdSchemaFile(storage: ScriptedStorage) {
+  return storage.hold('writeText', (path) => path.includes('/schemas/'));
+}
+
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
 
 async function setup(autosave = false) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -30,7 +35,7 @@ async function setup(autosave = false) {
   const ids: string[] = [];
 
   for (const name of ['Alpha', 'Beta']) {
-    const next = await createSchema({ adapter: storage, project }, name, { now: NOW });
+    const next = await createSchema({ adapter: storage, project }, name, { now });
 
     if (!next.ok) {
       throw new Error('setup');
@@ -131,7 +136,7 @@ describe('closing the window during an operation of the project', () => {
       await close.result;
     });
 
-    expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
+    expect((await onDisk()).map((entry) => entry.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
   });
 
   it('delete: the close waits for the manifest write, and the schema is gone from the manifest', async () => {
@@ -152,7 +157,7 @@ describe('closing the window during an operation of the project', () => {
       await close.result;
     });
 
-    expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha']);
+    expect((await onDisk()).map((entry) => entry.entry)).toEqual(['Alpha']);
   });
 
   it('a close that comes after the operation was started, before its first write is queued, still waits', async () => {
@@ -296,8 +301,8 @@ describe('a new session of the same project while the closed one is still writin
     }
 
     // the final write moved `updatedAt` of the entry off the value `setup` gave it
-    expect(project.value.manifest.schemas.find((e) => e.id === ids[0])?.updatedAt).not.toBe(
-      NOW().toISOString(),
+    expect(project.value.manifest.schemas.find((entry) => entry.id === ids[0])?.updatedAt).not.toBe(
+      now().toISOString(),
     );
   });
 

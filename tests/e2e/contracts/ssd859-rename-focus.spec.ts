@@ -8,10 +8,21 @@ import { clickEdge, enterContracts, fileText, openWorld, QUEUE_WORLD } from './s
 
 test.use({ locale: 'en-US' });
 
-const field = (page: Page) => page.getByRole('textbox', { name: 'Message name', exact: true });
-const question = (page: Page) => page.getByRole('group', { name: /^Rename the message on 2/ });
-const rename = (page: Page) => question(page).getByRole('button', { name: 'Rename' });
-const undo = (page: Page) => page.locator('[data-testid=btn-undo]:visible');
+function field(page: Page) {
+  return page.getByRole('textbox', { name: 'Message name', exact: true });
+}
+
+function question(page: Page) {
+  return page.getByRole('group', { name: /^Rename the message on 2/ });
+}
+
+function rename(page: Page) {
+  return question(page).getByRole('button', { name: 'Rename' });
+}
+
+function undo(page: Page) {
+  return page.locator('[data-testid=btn-undo]:visible');
+}
 
 /** Имена обеих копий в файле контрактов: автосохранение пишет каждую правку документа; `null` - ещё не писало. */
 async function names(page: Page, cPath: string): Promise<string[] | null> {
@@ -124,12 +135,13 @@ async function askAgain(page: Page, undone = false): Promise<string> {
   return cPath;
 }
 
-const caret = (page: Page) =>
-  field(page).evaluate((el) => {
+function caret(page: Page) {
+  return field(page).evaluate((el) => {
     const input = el as HTMLInputElement;
 
     return [input.selectionStart, input.selectionEnd];
   });
+}
 
 for (const [on, keys, value] of [
   ['Rename', 'ControlOrMeta+z', 'OrderCreated'],
@@ -208,7 +220,7 @@ for (const asked of [false, true]) {
       Object.assign(window, { __ime: seen });
       document.addEventListener(
         'keydown',
-        (e) => seen.push([e.key, e.isComposing, e.keyCode]),
+        (event) => seen.push([event.key, event.isComposing, event.keyCode]),
         true,
       );
     });

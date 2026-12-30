@@ -4,41 +4,57 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { blank, connect, edges, openEmptySheet, place, tid } from './support';
 
-const ghosts = (page: Page): Locator => tid(page, 'canvas-waypoint-ghost');
-const labelOf = (page: Page): Locator => tid(page, 'canvas-edge-label').first();
+function ghosts(page: Page): Locator {
+  return tid(page, 'canvas-waypoint-ghost');
+}
+
+function labelOf(page: Page): Locator {
+  return tid(page, 'canvas-edge-label').first();
+}
+
 const LONG =
   'Очень длинное имя связи, которое обязано перенестись на несколько строк внутри подписи, чтобы она выросла в высоту';
 
 type Box = { x: number; y: number; width: number; height: number };
-const overlap = (a: Box, b: Box) =>
-  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+function overlap(left: Box, right: Box) {
+  return (
+    left.x < right.x + right.width &&
+    right.x < left.x + left.width &&
+    left.y < right.y + right.height &&
+    right.y < left.y + left.height
+  );
+}
 
 test.use({ locale: 'en-US' });
 
 async function twoNodes(page: Page): Promise<void> {
   await openEmptySheet(page);
-  const a = await place(page, 'service', 260, 200, 'Alpha');
-  const b = await place(page, 'database', 700, 520, 'Beta');
+  const first = await place(page, 'service', 260, 200, 'Alpha');
+  const second = await place(page, 'database', 700, 520, 'Beta');
 
-  await connect(page, a, 'right', b, 'left');
+  await connect(page, first, 'right', second, 'left');
   await expect(edges(page)).toHaveCount(1);
   await blank(page);
 }
 
 async function selectEdge(page: Page): Promise<void> {
-  const p = await edges(page)
+  const measured = await edges(page)
     .first()
     .locator('.react-flow__edge-path')
     .first()
     .evaluate((el) => {
       const path = el as unknown as SVGPathElement;
-      const m = path.getScreenCTM()!;
-      const q = path.getPointAtLength(path.getTotalLength() * 0.2);
+      const matrix = path.getScreenCTM()!;
+      const point = path.getPointAtLength(path.getTotalLength() * 0.2);
 
-      return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
+      return {
+        x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+        y: point.x * matrix.b + point.y * matrix.d + matrix.f,
+      };
     });
 
-  await page.mouse.click(p.x, p.y);
+  await page.mouse.click(measured.x, measured.y);
   await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
 }
 
@@ -125,7 +141,9 @@ test.describe('SSD-427 размер подписи и заготовки изл�
       // ждём, пока наблюдатель размера успеет сработать (кадры), затем меряем заготовки
       await page.evaluate(
         () =>
-          new Promise<void>((d) => requestAnimationFrame(() => requestAnimationFrame(() => d()))),
+          new Promise<void>((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done())),
+          ),
       );
       await expectGhostsClear(page, `стиль, ${when}`);
     });
@@ -153,7 +171,10 @@ test.describe('SSD-427 размер подписи и заготовки изл�
       .toBeGreaterThan(before.height * 1.3);
     await selectEdge(page);
     await page.evaluate(
-      () => new Promise<void>((d) => requestAnimationFrame(() => requestAnimationFrame(() => d()))),
+      () =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done())),
+        ),
     );
     await expectGhostsClear(page, 'стиль при снятой связи, затем выделение');
   });

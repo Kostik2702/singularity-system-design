@@ -476,7 +476,7 @@ describe('a bend drag that is not finished', () => {
 
     const schema = { ...sampleSchema(), id: made.value.schema.id, name: 'Alpha' };
 
-    schema.layout.edges['e_1'] = { waypoints: BENDS.map((p) => ({ ...p })) };
+    schema.layout.edges['e_1'] = { waypoints: BENDS.map((bend) => ({ ...bend })) };
     const saved = await saveSchema({ adapter: storage, project: made.value.project }, schema);
 
     if (!saved.ok) {
@@ -555,21 +555,21 @@ describe('a bend drag that is not finished', () => {
 
   const handle = (index = 0) =>
     screen.getAllByTestId('canvas-waypoint')[index] as unknown as SVGGElement;
-  const client = (p: Point) => {
+  const client = (point: Point) => {
     const [x = 0, y = 0, zoom = 1] = (
       document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
     )
       .split(',')
       .map(Number);
 
-    return { clientX: p.x * zoom + x, clientY: p.y * zoom + y };
+    return { clientX: point.x * zoom + x, clientY: point.y * zoom + y };
   };
 
   const press = () =>
     fireEvent.pointerDown(handle(), { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
   const move = (...points: Point[]) => {
-    for (const p of points) {
-      fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, ...client(p) });
+    for (const point of points) {
+      fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, ...client(point) });
     }
   };
 
@@ -741,7 +741,7 @@ describe('a bend drag that is not finished', () => {
 
       // UX-11: the modal question of the leave locks the page scroll (touchmove/wheel on the document)
       // while it is open; nothing of it outlives the screen
-      const count = (list: string[], type: string) => list.filter((t) => t === type).length;
+      const count = (list: string[], type: string) => list.filter((item) => item === type).length;
 
       for (const type of ['touchmove', 'wheel']) {
         expect(count(removed, type), type).toBe(count(added, type));

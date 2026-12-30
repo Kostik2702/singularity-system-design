@@ -21,11 +21,11 @@ test.setTimeout(120_000);
 
 async function newMessageWithDraft(page: Page, typed: string): Promise<void> {
   await openEmptySheet(page, 'Chat', '/?storage=session');
-  const a = await place(page, 'service', 300, 300, 'Orders');
-  const q = await place(page, 'queue', 700, 300, 'Bus');
+  const first = await place(page, 'service', 300, 300, 'Orders');
+  const queue = await place(page, 'queue', 700, 300, 'Bus');
 
-  await connect(page, a, 'right', q, 'left');
-  await selectEdgeVia(page, a, 'Bus');
+  await connect(page, first, 'right', queue, 'left');
+  await selectEdgeVia(page, first, 'Bus');
   await setType(page, EDGE_LABEL.async);
   await tid(page, 'contracts-entry').click();
   await expect(tid(page, 'contracts-view')).toBeVisible();
@@ -41,8 +41,8 @@ async function newMessageWithDraft(page: Page, typed: string): Promise<void> {
   await expect(name).toHaveValue(typed);
 }
 
-const storedContracts = (page: Page) =>
-  page.evaluate((key) => {
+function storedContracts(page: Page) {
+  return page.evaluate((key) => {
     const raw = sessionStorage.getItem(key);
 
     if (raw === null) {
@@ -52,19 +52,25 @@ const storedContracts = (page: Page) =>
     const snap = JSON.parse(raw) as { nodes: { path: string; data?: string }[] };
 
     return snap.nodes
-      .filter((n) => n.path.endsWith('.contracts.json') && typeof n.data === 'string')
-      .map((n) => new TextDecoder().decode(Uint8Array.from(atob(n.data!), (c) => c.charCodeAt(0))))
+      .filter((node) => node.path.endsWith('.contracts.json') && typeof node.data === 'string')
+      .map((node) =>
+        new TextDecoder().decode(
+          Uint8Array.from(atob(node.data!), (character) => character.charCodeAt(0)),
+        ),
+      )
       .join('\n');
   }, SNAPSHOT_KEY);
+}
 
-const fireLeave = (page: Page) =>
-  page.evaluate(() => {
+function fireLeave(page: Page) {
+  return page.evaluate(() => {
     const ev = new Event('beforeunload', { cancelable: true });
 
     window.dispatchEvent(ev);
 
     return ev.defaultPrevented;
   });
+}
 
 async function saveAndWait(page: Page, stored: string): Promise<void> {
   await page.keyboard.press('ControlOrMeta+s');
@@ -96,9 +102,9 @@ test('T568-R2 real page close: "Leave site?" answered stay, save, type again -> 
 }, info) => {
   const dialogs: string[] = [];
 
-  page.on('dialog', (d) => {
-    dialogs.push(d.type());
-    void d.dismiss();
+  page.on('dialog', (dialog) => {
+    dialogs.push(dialog.type());
+    void dialog.dismiss();
   });
 
   try {

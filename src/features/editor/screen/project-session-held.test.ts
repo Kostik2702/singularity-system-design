@@ -7,7 +7,9 @@ import { createProject, createSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from './project-session';
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+function settle() {
+  return new Promise((resolve) => setTimeout(resolve, 20));
+}
 
 /** Schemas Xray (open), Alpha, Beta. */
 async function setup({ autosave = true } = {}) {
@@ -41,19 +43,33 @@ async function setup({ autosave = true } = {}) {
   session.start();
   await settle();
   const first = session.getSnapshot().session!;
-  const [, a, b] = project.manifest.schemas.map((entry) => entry.id) as [string, string, string];
+  const [, secondId, thirdId] = project.manifest.schemas.map((entry) => entry.id) as [
+    string,
+    string,
+    string,
+  ];
 
-  return { storage, session, first, onLeave, a, b };
+  return { storage, session, first, onLeave, a: secondId, b: thirdId };
 }
 
-const holdManifest = (storage: ScriptedStorage) =>
-  storage.hold('writeText', (path) => path.endsWith('/project.json'));
-const state = (session: ProjectSession) => session.getSnapshot();
-const names = (session: ProjectSession) =>
-  state(session).project.manifest.schemas.map((entry) => entry.name);
-const openName = (session: ProjectSession) =>
-  state(session).project.manifest.schemas.find((e) => e.id === state(session).session?.schemaId)
-    ?.name;
+function holdManifest(storage: ScriptedStorage) {
+  return storage.hold('writeText', (path) => path.endsWith('/project.json'));
+}
+
+function state(session: ProjectSession) {
+  return session.getSnapshot();
+}
+
+function names(session: ProjectSession) {
+  return state(session).project.manifest.schemas.map((entry) => entry.name);
+}
+
+function openName(session: ProjectSession) {
+  return state(session).project.manifest.schemas.find(
+    (entry) => entry.id === state(session).session?.schemaId,
+  )?.name;
+}
+
 const done = { ok: true };
 
 describe('what is begun over the open schema keeps it after a creation (SSD-905)', () => {

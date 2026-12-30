@@ -101,7 +101,7 @@ async function open() {
   await screen.findByTestId('btn-export');
 }
 
-const titleOf = async () => {
+async function titleOf() {
   // the code of the window comes with its first opening
   await waitFor(() => expect(seen.dialog?.open).toBe(true));
   const read = seen.dialog?.readContracts;
@@ -119,7 +119,7 @@ const titleOf = async () => {
   const contract = result.value?.edges.e1?.[0] as { title?: string } | undefined;
 
   return contract?.title;
-};
+}
 
 describe('the export dialog gets the contracts of the open schema in both views (3.6)', () => {
   it('schema view: the contracts file, read around the store', async () => {

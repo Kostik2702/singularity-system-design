@@ -19,13 +19,29 @@ const PROJECT = 'Имена';
 const FIRST = 'Схема 1';
 const DUPLICATE = 'Схема с таким названием уже есть.';
 
-const items = (page: Page): Locator => tid(page, 'schema-item');
-const item = (page: Page, name: string): Locator =>
-  items(page).filter({ has: page.getByText(name, { exact: true }) });
-const editor = (page: Page): Locator => tid(page, 'schema-name-editor');
-const field = (page: Page): Locator => page.getByRole('textbox', { name: 'Название схемы' });
-const warning = (page: Page): Locator => editor(page).getByRole('status');
-const blurByCanvas = (page: Page) => canvasOf(page).click({ position: { x: 420, y: 320 } });
+function items(page: Page): Locator {
+  return tid(page, 'schema-item');
+}
+
+function item(page: Page, name: string): Locator {
+  return items(page).filter({ has: page.getByText(name, { exact: true }) });
+}
+
+function editor(page: Page): Locator {
+  return tid(page, 'schema-name-editor');
+}
+
+function field(page: Page): Locator {
+  return page.getByRole('textbox', { name: 'Название схемы' });
+}
+
+function warning(page: Page): Locator {
+  return editor(page).getByRole('status');
+}
+
+function blurByCanvas(page: Page) {
+  return canvasOf(page).click({ position: { x: 420, y: 320 } });
+}
 
 test.beforeEach(({ page }) => {
   recordDialogs(page);
@@ -60,8 +76,8 @@ async function reloadProject(page: Page): Promise<void> {
 }
 
 /** Где фокус: строка схемы (её имя и тег), элемент с data-testid или body. */
-const focused = (page: Page) =>
-  page.evaluate(() => {
+function focused(page: Page) {
+  return page.evaluate(() => {
     const el = document.activeElement as HTMLElement | null;
 
     if (el === null || el === document.body) {
@@ -76,6 +92,7 @@ const focused = (page: Page) =>
 
     return `tid:${el.dataset['testid'] ?? el.tagName}`;
   });
+}
 
 /** Удаление с клавиатуры: фокус на «Удалить схему» строки, Enter, затем Enter на «Удалить» в диалоге. */
 async function deleteByKeyboard(page: Page, name: string): Promise<void> {
@@ -832,21 +849,24 @@ test.describe('SSD-382 запись кончается между нажатие
     await field(page).fill('Новая');
     // в одной задаче: pointerup прежнего клика (его отложенное отпускание ещё в очереди), нажатие на строку, blur поля
     await page.evaluate(() => {
-      const w = window as unknown as { __up: boolean; __early: boolean };
+      const testWindow = window as unknown as { __up: boolean; __early: boolean };
 
-      w.__up = false;
-      w.__early = false;
+      testWindow.__up = false;
+      testWindow.__early = false;
       new MutationObserver(() => {
         const opened = [
           ...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]'),
-        ].some((e) => e.dataset['active'] === 'true' && (e.textContent ?? '').trim() === 'Новая');
+        ].some(
+          (element) =>
+            element.dataset['active'] === 'true' && (element.textContent ?? '').trim() === 'Новая',
+        );
 
-        if (opened && !w.__up) {
-          w.__early = true;
+        if (opened && !testWindow.__up) {
+          testWindow.__early = true;
         }
       }).observe(document.body, { subtree: true, childList: true, attributes: true });
-      const row = [...document.querySelectorAll('[data-testid="schema-item"]')].find((e) =>
-        (e.textContent ?? '').includes('Схема 1'),
+      const row = [...document.querySelectorAll('[data-testid="schema-item"]')].find((element) =>
+        (element.textContent ?? '').includes('Схема 1'),
       );
 
       document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
@@ -878,20 +898,28 @@ test.describe('SSD-382 запись кончается между нажатие
     await page.keyboard.press('Enter');
     await field(page).fill('Клавиатура');
     await page.evaluate(() => {
-      const w = window as unknown as { __created: Promise<number> };
+      const testWindow = window as unknown as { __created: Promise<number> };
 
-      w.__created = new Promise((resolve) => {
+      testWindow.__created = new Promise((resolve) => {
         let start = 0;
 
-        document.addEventListener('keydown', () => void (start ||= performance.now()), {
-          capture: true,
-          once: true,
-        });
+        document.addEventListener(
+          'keydown',
+          () => {
+            start ||= performance.now();
+          },
+          {
+            capture: true,
+            once: true,
+          },
+        );
         const obs = new MutationObserver(() => {
           const on = [
             ...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]'),
           ].some(
-            (e) => e.dataset['active'] === 'true' && (e.textContent ?? '').trim() === 'Клавиатура',
+            (element) =>
+              element.dataset['active'] === 'true' &&
+              (element.textContent ?? '').trim() === 'Клавиатура',
           );
 
           if (on && start > 0) {
@@ -940,20 +968,26 @@ test.describe('SSD-382 запись кончается между нажатие
     await page.keyboard.press('Enter');
     await field(page).fill('Клавиатура');
     await page.evaluate(() => {
-      const w = window as unknown as { __t: { start: number; end: number } };
+      const testWindow = window as unknown as { __t: { start: number; end: number } };
 
-      w.__t = { start: 0, end: 0 };
-      document.addEventListener('keydown', () => void (w.__t.start ||= performance.now()), {
-        capture: true,
-        once: true,
-      });
+      testWindow.__t = { start: 0, end: 0 };
+      document.addEventListener(
+        'keydown',
+        () => {
+          testWindow.__t.start ||= performance.now();
+        },
+        {
+          capture: true,
+          once: true,
+        },
+      );
       const obs = new MutationObserver(() => {
         const on = [...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]')].some(
-          (e) => (e.textContent ?? '').trim() === 'Клавиатура',
+          (element) => (element.textContent ?? '').trim() === 'Клавиатура',
         );
 
-        if (on && w.__t.start > 0 && !w.__t.end) {
-          w.__t.end = performance.now();
+        if (on && testWindow.__t.start > 0 && !testWindow.__t.end) {
+          testWindow.__t.end = performance.now();
           obs.disconnect();
         }
       });
@@ -966,9 +1000,9 @@ test.describe('SSD-382 запись кончается между нажатие
     await page.evaluate(() => new Promise((done) => setTimeout(done, 1200)));
     await expect(item(page, 'Клавиатура')).toHaveAttribute('data-active', 'false');
     const ms = await page.evaluate(() => {
-      const t = (window as unknown as { __t: { start: number; end: number } }).__t;
+      const timing = (window as unknown as { __t: { start: number; end: number } }).__t;
 
-      return t.end - t.start;
+      return timing.end - timing.start;
     });
 
     await page.mouse.up();
@@ -984,17 +1018,20 @@ test.describe('SSD-382 запись кончается между нажатие
     await tid(page, 'create-schema').click();
     await field(page).fill('Новая');
     await page.evaluate(() => {
-      const w = window as unknown as { __up: boolean; __early: boolean };
+      const testWindow = window as unknown as { __up: boolean; __early: boolean };
 
-      w.__up = false;
-      w.__early = false;
+      testWindow.__up = false;
+      testWindow.__early = false;
       new MutationObserver(() => {
         const opened = [
           ...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]'),
-        ].some((e) => e.dataset['active'] === 'true' && (e.textContent ?? '').trim() === 'Новая');
+        ].some(
+          (element) =>
+            element.dataset['active'] === 'true' && (element.textContent ?? '').trim() === 'Новая',
+        );
 
-        if (opened && !w.__up) {
-          w.__early = true;
+        if (opened && !testWindow.__up) {
+          testWindow.__early = true;
         }
       }).observe(document.body, { subtree: true, childList: true, attributes: true });
     });
@@ -1013,7 +1050,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await page.keyboard.up('Shift');
     await page.keyboard.press('Control');
     await page.evaluate(
-      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
     await page.evaluate(() => {
       (window as unknown as { __up: boolean }).__up = true;

@@ -8,8 +8,9 @@ import { Switch } from './switch';
 afterEach(cleanup);
 
 /** Классы режима высокой контрастности, по алфавиту. */
-const forcedColorsOf = (el: Element) =>
-  [...el.classList].filter((c) => c.startsWith('forced-colors:')).sort();
+function forcedColorsOf(el: Element) {
+  return [...el.classList].filter((className) => className.startsWith('forced-colors:')).sort();
+}
 
 function Controlled({ onChange }: { onChange?: (value: boolean) => void }) {
   const [checked, setChecked] = useState(false);
@@ -79,14 +80,14 @@ describe('Switch', () => {
     render(<Switch aria-label="Snap" />);
     const el = screen.getByRole('switch');
 
-    for (const c of ['h-5', 'w-9']) {
-      expect(el.classList.contains(c), c).toBe(true);
+    for (const className of ['h-5', 'w-9']) {
+      expect(el.classList.contains(className), className).toBe(true);
     }
 
     const thumb = el.firstElementChild as HTMLElement;
 
-    for (const c of ['size-4', 'data-[state=checked]:translate-x-4.5']) {
-      expect(thumb.classList.contains(c), c).toBe(true);
+    for (const className of ['size-4', 'data-[state=checked]:translate-x-4.5']) {
+      expect(thumb.classList.contains(className), className).toBe(true);
     }
 
     expect(el.classList.contains('h-4')).toBe(false);
@@ -96,22 +97,22 @@ describe('Switch', () => {
     render(<Switch aria-label="Snap" size="sm" />);
     const el = screen.getByRole('switch');
 
-    for (const c of ['h-4', 'w-7.5']) {
-      expect(el.classList.contains(c), c).toBe(true);
+    for (const className of ['h-4', 'w-7.5']) {
+      expect(el.classList.contains(className), className).toBe(true);
     }
 
-    for (const c of ['h-5', 'w-9']) {
-      expect(el.classList.contains(c), c).toBe(false);
+    for (const className of ['h-5', 'w-9']) {
+      expect(el.classList.contains(className), className).toBe(false);
     }
 
     const thumb = el.firstElementChild as HTMLElement;
 
-    for (const c of ['size-3', 'data-[state=checked]:translate-x-4']) {
-      expect(thumb.classList.contains(c), c).toBe(true);
+    for (const className of ['size-3', 'data-[state=checked]:translate-x-4']) {
+      expect(thumb.classList.contains(className), className).toBe(true);
     }
 
-    for (const c of ['size-4', 'data-[state=checked]:translate-x-4.5']) {
-      expect(thumb.classList.contains(c), c).toBe(false);
+    for (const className of ['size-4', 'data-[state=checked]:translate-x-4.5']) {
+      expect(thumb.classList.contains(className), className).toBe(false);
     }
 
     for (const token of focusRing.split(' ')) {
@@ -136,16 +137,16 @@ describe('Switch', () => {
     const { unmount } = render(<Switch aria-label="Snap" size="sm" />);
     const sm = screen.getByRole('switch');
 
-    for (const c of ['relative', 'after:absolute', 'after:inset-x-0', 'after:-inset-y-1']) {
-      expect(sm.classList.contains(c), c).toBe(true);
+    for (const className of ['relative', 'after:absolute', 'after:inset-x-0', 'after:-inset-y-1']) {
+      expect(sm.classList.contains(className), className).toBe(true);
     }
 
     unmount();
     render(<Switch aria-label="Snap" />);
     const md = screen.getByRole('switch');
 
-    for (const c of ['relative', 'after:absolute', 'after:inset-x-0', 'after:-inset-y-1']) {
-      expect(md.classList.contains(c), c).toBe(false);
+    for (const className of ['relative', 'after:absolute', 'after:inset-x-0', 'after:-inset-y-1']) {
+      expect(md.classList.contains(className), className).toBe(false);
     }
   });
 
@@ -154,17 +155,17 @@ describe('Switch', () => {
     const classes = screen.getByRole('switch').className.split(' ');
     const off = 'data-[state=unchecked]';
 
-    for (const c of [
+    for (const className of [
       `${off}:inset-ring`,
       `${off}:inset-ring-control`,
       `${off}:enabled:hover:inset-ring-edge`,
       `${off}:data-preview-hover:inset-ring-edge`,
     ]) {
-      expect(classes, c).toContain(c);
+      expect(classes, className).toContain(className);
     }
 
     // Настоящая рамка сдвинула бы кружок и сжала область нажатия малого.
-    expect(classes.filter((c) => /(^|:)border(-|$)/.test(c))).toEqual([]);
+    expect(classes.filter((className) => /(^|:)border(-|$)/.test(className))).toEqual([]);
   });
 
   // jsdom не считает CSS: сверяются классы режима и атрибуты, по которым их выбирают селекторы.

@@ -5,7 +5,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
-import { edge, focusRow, http, mount, newStore, node, webApi } from './test-support';
+import { createEdge, focusRow, http, mount, newStore, createNode, webApi } from './test-support';
 
 const HOLD = '{Enter>6/}';
 const sel: ContractSelection = { kind: 'edge', edgeId: 'e1' };
@@ -25,17 +25,32 @@ async function openList(ids: string[], extra: Record<string, unknown> = {}) {
   return { store, user, view };
 }
 
-const rows = () => screen.queryAllByTestId('contract-row');
-const titles = () => rows().map((r) => r.dataset['contractId']);
-const rowTarget = (id: string) => document.querySelector<HTMLElement>(`[data-row-key="e1/${id}"]`)!;
-const level = () => screen.getByTestId('contracts-view').dataset['level'];
-const inRow = (id: string, name: string) =>
-  rowTarget(id)
+function rows() {
+  return screen.queryAllByTestId('contract-row');
+}
+
+function titles() {
+  return rows().map((row) => row.dataset['contractId']);
+}
+
+function rowTarget(id: string) {
+  return document.querySelector<HTMLElement>(`[data-row-key="e1/${id}"]`)!;
+}
+
+function level() {
+  return screen.getByTestId('contracts-view').dataset['level'];
+}
+
+function inRow(id: string, name: string) {
+  return rowTarget(id)
     .closest('[data-testid="contract-row"]')!
     .querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
+}
+
 /** A repeat the browser must not act on: the event comes back refused. */
-const repeatOn = (element: Element, init: object = {}) =>
-  fireEvent.keyDown(element, { key: 'Enter', repeat: true, ...init });
+function repeatOn(element: Element, init: object = {}) {
+  return fireEvent.keyDown(element, { key: 'Enter', repeat: true, ...init });
+}
 
 async function focusIn(id: string, name: string): Promise<void> {
   await focusRow(rows()[0]!);
@@ -208,10 +223,14 @@ describe('across the border of the view (G-4)', () => {
 
   it('a chain selection is guarded the same way', async () => {
     const store = newStore(
-      [node('a', 'client', 'A'), node('q', 'queue', 'Q'), node('b', 'service', 'B')],
       [
-        edge({ id: 'e1', type: 'async', from: 'a', to: 'q' }),
-        edge({ id: 'e2', type: 'async', from: 'q', to: 'b' }),
+        createNode('a', 'client', 'A'),
+        createNode('q', 'queue', 'Q'),
+        createNode('b', 'service', 'B'),
+      ],
+      [
+        createEdge({ id: 'e1', type: 'async', from: 'a', to: 'q' }),
+        createEdge({ id: 'e2', type: 'async', from: 'q', to: 'b' }),
       ],
       {},
     );

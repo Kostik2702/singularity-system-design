@@ -15,13 +15,13 @@ const FORMS = {
 function flatten(obj: object, prefix = ''): Record<string, unknown> {
   const out: Record<string, unknown> = {};
 
-  for (const [k, v] of Object.entries(obj)) {
-    const key = prefix ? `${prefix}.${k}` : k;
+  for (const [keyName, value] of Object.entries(obj)) {
+    const key = prefix ? `${prefix}.${keyName}` : keyName;
 
-    if (v !== null && typeof v === 'object') {
-      Object.assign(out, flatten(v, key));
+    if (value !== null && typeof value === 'object') {
+      Object.assign(out, flatten(value, key));
     } else {
-      out[key] = v;
+      out[key] = value;
     }
   }
 
@@ -29,13 +29,21 @@ function flatten(obj: object, prefix = ''): Record<string, unknown> {
 }
 
 const flat = { en: flatten(en), ru: flatten(ru), uk: flatten(uk) };
-const baseOf = (key: string) => key.replace(PLURAL, '');
-const bases = (lang: keyof typeof flat) => [...new Set(Object.keys(flat[lang]).map(baseOf))].sort();
-const formsOf = (lang: keyof typeof flat, base: string) =>
-  Object.keys(flat[lang])
-    .filter((k) => baseOf(k) === base && PLURAL.test(k))
-    .map((k) => k.slice(base.length + 1))
+
+function baseOf(key: string) {
+  return key.replace(PLURAL, '');
+}
+
+function bases(lang: keyof typeof flat) {
+  return [...new Set(Object.keys(flat[lang]).map(baseOf))].sort();
+}
+
+function formsOf(lang: keyof typeof flat, base: string) {
+  return Object.keys(flat[lang])
+    .filter((keyName) => baseOf(keyName) === base && PLURAL.test(keyName))
+    .map((keyName) => keyName.slice(base.length + 1))
     .sort();
+}
 
 describe('пространство contracts: паритет языков', () => {
   it('у ru и uk тот же набор ключей, что у en (формы числительных - по базовому ключу)', () => {
@@ -45,9 +53,9 @@ describe('пространство contracts: паритет языков', () =
 
   it('у каждого числительного ровно нужные формы языка', () => {
     const pluralBases = new Set(
-      (['en', 'ru', 'uk'] as const).flatMap((l) =>
-        Object.keys(flat[l])
-          .filter((k) => PLURAL.test(k))
+      (['en', 'ru', 'uk'] as const).flatMap((locale) =>
+        Object.keys(flat[locale])
+          .filter((keyName) => PLURAL.test(keyName))
           .map(baseOf),
       ),
     );
@@ -61,11 +69,11 @@ describe('пространство contracts: паритет языков', () =
 
   it('подстановки {{…}} у каждого ключа те же, что у en (числительные - по базовому ключу)', () => {
     const namesOf = (value: unknown) =>
-      [...String(value).matchAll(/\{\{\s*([^}]*?)\s*\}\}/g)].map((m) => m[1]!);
+      [...String(value).matchAll(/\{\{\s*([^}]*?)\s*\}\}/g)].map((match) => match[1]!);
     const namesByBase = (lang: keyof typeof flat, base: string) =>
       Object.keys(flat[lang])
-        .filter((k) => baseOf(k) === base)
-        .flatMap((k) => namesOf(flat[lang][k]));
+        .filter((keyName) => baseOf(keyName) === base)
+        .flatMap((keyName) => namesOf(flat[lang][keyName]));
     let seen = 0;
 
     for (const lang of ['en', 'ru', 'uk'] as const) {
@@ -111,7 +119,7 @@ describe('пространство contracts: подписи экспорта (C
       }
 
       const extra = Object.keys(flat[lang]).filter(
-        (k) => k.startsWith('export.') && !EXPORT_LABEL_KEYS.includes(k.slice(7)),
+        (keyName) => keyName.startsWith('export.') && !EXPORT_LABEL_KEYS.includes(keyName.slice(7)),
       );
 
       expect(extra, `${lang}: лишние ключи export.*`).toEqual([]);

@@ -43,7 +43,11 @@ function mount(schema = sampleSchema(), onSettled?: () => void) {
   );
 }
 
-const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+function advance(ms: number) {
+  return act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
 
 describe('Canvas onSettled', () => {
   it('says so once, after the view has held still, and not at mount', async () => {
@@ -66,7 +70,10 @@ describe('Canvas onSettled', () => {
     let x = 0;
 
     for (let i = 0; i < 20; i += 1) {
-      act(() => void probe.flow?.setViewport({ x: (x += 10), y: 0, zoom: 1 }));
+      act(() => {
+        x += 10;
+        void probe.flow?.setViewport({ x: x, y: 0, zoom: 1 });
+      });
       await advance(20);
     }
 
@@ -91,7 +98,9 @@ describe('Canvas onSettled', () => {
     mount(sampleSchema(), onSettled);
     await advance(1000);
     expect(onSettled).toHaveBeenCalledTimes(1);
-    act(() => void probe.flow?.setViewport({ x: 123, y: 45, zoom: 0.7 }));
+    act(() => {
+      void probe.flow?.setViewport({ x: 123, y: 45, zoom: 0.7 });
+    });
     await advance(1000);
     expect(onSettled).toHaveBeenCalledTimes(1);
   });

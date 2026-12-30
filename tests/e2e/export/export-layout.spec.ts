@@ -78,9 +78,9 @@ test.describe('Окно экспорта: вёрстка', () => {
     expect(button.x).toBeGreaterThanOrEqual(folder.x + folder.width - 0.5);
 
     // обе рамки лежат внутри строки
-    for (const b of [folder, button]) {
-      expect(b.y).toBeGreaterThanOrEqual(row.y - 0.5);
-      expect(b.y + b.height).toBeLessThanOrEqual(row.y + row.height + 0.5);
+    for (const box of [folder, button]) {
+      expect(box.y).toBeGreaterThanOrEqual(row.y - 0.5);
+      expect(box.y + box.height).toBeLessThanOrEqual(row.y + row.height + 0.5);
     }
   });
 

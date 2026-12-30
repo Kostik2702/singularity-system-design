@@ -7,7 +7,14 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
-import { X, Z, contractsOf, makeWorld, schemaOf, text } from '@tests/storage/stale-project/support';
+import {
+  SCHEMA_X,
+  SCHEMA_Z,
+  contractsOf,
+  makeWorld,
+  schemaOf,
+  toJsonText,
+} from '@tests/storage/stale-project/support';
 import { until } from './stage';
 
 const roots: string[] = [];
@@ -19,24 +26,24 @@ afterEach(async () => {
 });
 const OF_X = ['project.json', 'schemas/x.json', 'schemas/x.contracts.json'];
 
-async function opened() {
+async function openOnDisk() {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-798b-')));
 
   roots.push(root);
-  const w = await makeWorld(new NodeFsAdapter(), root, [X, Z]);
-  const schema = schemaOf(X.id, X.name) as unknown as { edges: object[] };
+  const world = await makeWorld(new NodeFsAdapter(), root, [SCHEMA_X, SCHEMA_Z]);
+  const schema = schemaOf(SCHEMA_X.id, SCHEMA_X.name) as unknown as { edges: object[] };
 
-  await w.put(
-    X.file,
-    text({ ...schema, edges: schema.edges.map((e) => ({ ...e, contractCount: 1 })) }),
+  await world.put(
+    SCHEMA_X.file,
+    toJsonText({ ...schema, edges: schema.edges.map((edge) => ({ ...edge, contractCount: 1 })) }),
   );
-  const doc = contractsOf(X.id) as unknown as { edges: { e_1: object[] } };
+  const doc = contractsOf(SCHEMA_X.id) as unknown as { edges: { e_1: object[] } };
 
-  doc.edges.e_1 = doc.edges.e_1.map((c) => ({ ...c, responsibility: { from: 'A' } }));
-  await w.put('schemas/x.contracts.json', text(doc));
-  const at = (rel: string) => path.join(w.dir, rel);
+  doc.edges.e_1 = doc.edges.e_1.map((contract) => ({ ...contract, responsibility: { from: 'A' } }));
+  await world.put('schemas/x.contracts.json', toJsonText(doc));
+  const at = (rel: string) => path.join(world.dir, rel);
   const start = async () => {
-    const { st, project } = await w.open();
+    const { st, project } = await world.open();
     const session = createProjectSession({
       storage: st,
       initial: project,
@@ -66,7 +73,7 @@ async function opened() {
   const branch = new Map<string, Buffer>();
 
   return {
-    w,
+    w: world,
     at,
     start,
     /** The branch without X, as `git checkout` leaves it; what X had is kept by the other program. */
@@ -79,8 +86,8 @@ async function opened() {
         schemas: { id: string }[];
       };
 
-      raw.schemas = raw.schemas.filter((e) => e.id !== X.id);
-      await fs.writeFile(at('project.json'), text(raw));
+      raw.schemas = raw.schemas.filter((sheet) => sheet.id !== SCHEMA_X.id);
+      await fs.writeFile(at('project.json'), toJsonText(raw));
 
       for (const rel of OF_X.slice(1)) {
         await fs.unlink(at(rel));
@@ -112,21 +119,28 @@ describe('a branch without X and back, on a real disk', () => {
   it.each(Object.keys(EDITS))(
     '%s: saved in the branch without X, both files lie there',
     async (what) => {
-      const p = await opened();
-      const s = await p.start();
+      const opened = await openOnDisk();
+      const stage = await opened.start();
 
-      await p.without();
-      s.dispatch(EDITS[what]);
-      await s.open().persistence.save();
-      expect(s.open().persistence.status).toBe('saved');
-      expect(await p.names()).toEqual(['x.contracts.json', 'x.json', 'z.contracts.json', 'z.json']);
-      const again = await p.start();
+      await opened.without();
+      stage.dispatch(EDITS[what]);
+      await stage.open().persistence.save();
+      expect(stage.open().persistence.status).toBe('saved');
+      expect(await opened.names()).toEqual([
+        'x.contracts.json',
+        'x.json',
+        'z.contracts.json',
+        'z.json',
+      ]);
+      const again = await opened.start();
       const state = again.open().store.getState();
-      const now = s.open().store.getState();
-      const doc = await p.json('schemas/x.contracts.json');
+      const now = stage.open().store.getState();
+      const doc = await opened.json('schemas/x.contracts.json');
 
       expect(now.contracts).toMatchObject({ kind: 'ready', doc });
-      const schema: { edges: { from: object }[]; layout: object } = await p.json(X.file);
+      const schema: { edges: { from: object }[]; layout: object } = await opened.json(
+        SCHEMA_X.file,
+      );
 
       expect(schema.edges[0]!.from).toEqual(now.schema.edges[0]!.from);
       expect(schema.layout).toMatchObject({ nodes: { n_1: now.schema.layout.nodes.n_1 } });
@@ -137,21 +151,26 @@ describe('a branch without X and back, on a real disk', () => {
   it.each(Object.keys(EDITS))(
     '%s: X went and came back between two saves: the second edit is there after a reopening',
     async (what) => {
-      const p = await opened();
-      const s = await p.start();
+      const opened = await openOnDisk();
+      const stage = await opened.start();
 
-      s.dispatch({ type: 'moveNodes', moves: [{ id: 'n_2', x: 555, y: 7 }] });
-      await s.open().persistence.save();
-      await p.without();
-      await p.back();
-      s.dispatch(EDITS[what]);
-      await s.open().persistence.save();
-      expect(s.open().persistence.status).toBe('saved');
-      expect(await p.names()).toEqual(['x.contracts.json', 'x.json', 'z.contracts.json', 'z.json']);
-      const again = await p.start();
+      stage.dispatch({ type: 'moveNodes', moves: [{ id: 'n_2', x: 555, y: 7 }] });
+      await stage.open().persistence.save();
+      await opened.without();
+      await opened.back();
+      stage.dispatch(EDITS[what]);
+      await stage.open().persistence.save();
+      expect(stage.open().persistence.status).toBe('saved');
+      expect(await opened.names()).toEqual([
+        'x.contracts.json',
+        'x.json',
+        'z.contracts.json',
+        'z.json',
+      ]);
+      const again = await opened.start();
 
-      expect(again.open().schemaId).toBe(X.id);
-      const [was, is] = [s, again].map((t) => t.open().store.getState());
+      expect(again.open().schemaId).toBe(SCHEMA_X.id);
+      const [was, is] = [stage, again].map((disk) => disk.open().store.getState());
 
       expect(is!.contracts).toEqual(was!.contracts);
       expect(is!.schema.layout.nodes).toEqual(was!.schema.layout.nodes);

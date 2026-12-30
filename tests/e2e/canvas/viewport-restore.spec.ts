@@ -21,9 +21,9 @@ async function zoomTo(page: Page, atLeast: number): Promise<void> {
 }
 
 async function pan(page: Page, dx: number, dy: number): Promise<void> {
-  const c = (await canvasOf(page).boundingBox())!;
-  const x = c.x + c.width - 120;
-  const y = c.y + c.height - 80; // пустое место листа
+  const canvasBox = (await canvasOf(page).boundingBox())!;
+  const x = canvasBox.x + canvasBox.width - 120;
+  const y = canvasBox.y + canvasBox.height - 80; // пустое место листа
 
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -50,17 +50,17 @@ test.describe('вид листа после возврата', () => {
 
     // наблюдатель за transform области просмотра живёт на документе и переживёт пересоздание листа
     await page.evaluate(() => {
-      const w = window as unknown as { __vp: string[] };
+      const testWindow = window as unknown as { __vp: string[] };
 
-      w.__vp = [];
+      testWindow.__vp = [];
       const seen = () => {
         const el = document.querySelector('.react-flow__viewport') as HTMLElement | null;
 
         if (el) {
-          const t = el.style.transform;
+          const transform = el.style.transform;
 
-          if (w.__vp[w.__vp.length - 1] !== t) {
-            w.__vp.push(t);
+          if (testWindow.__vp[testWindow.__vp.length - 1] !== transform) {
+            testWindow.__vp.push(transform);
           }
         }
       };
@@ -85,12 +85,16 @@ test.describe('вид листа после возврата', () => {
     expect(seen.length, 'контроль: наблюдатель увидел появление листа').toBeGreaterThan(0);
 
     // каждый кадр листа уже в прежнем виде: промежуточного fitView нет
-    for (const t of seen) {
-      const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(t)!;
+    for (const transform of seen) {
+      const match = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(
+        transform,
+      )!;
 
-      expect(Math.abs(Number(m[1]) - before.x), `кадр ${t}: x`).toBeLessThanOrEqual(1);
-      expect(Math.abs(Number(m[2]) - before.y), `кадр ${t}: y`).toBeLessThanOrEqual(1);
-      expect(Math.abs(Number(m[3]) - before.zoom), `кадр ${t}: масштаб`).toBeLessThan(0.005);
+      expect(Math.abs(Number(match[1]) - before.x), `кадр ${transform}: x`).toBeLessThanOrEqual(1);
+      expect(Math.abs(Number(match[2]) - before.y), `кадр ${transform}: y`).toBeLessThanOrEqual(1);
+      expect(Math.abs(Number(match[3]) - before.zoom), `кадр ${transform}: масштаб`).toBeLessThan(
+        0.005,
+      );
     }
 
     // выделение и панель

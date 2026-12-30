@@ -10,21 +10,32 @@ const LANGS: Lang[] = ['en', 'ru', 'uk'];
 const NAMES: Record<Lang, string> = { en: 'English', ru: 'Русский', uk: 'Українська' };
 
 type Tree = { [key: string]: string | Tree };
-const read = (path: string): Tree =>
-  JSON.parse(
+
+function read(path: string): Tree {
+  return JSON.parse(
     readFileSync(new URL(`../../../src/i18n/locales/${path}.json`, import.meta.url), 'utf8'),
   ) as Tree;
-const main = Object.fromEntries(LANGS.map((l) => [l, read(l)])) as Record<Lang, Tree>;
-const contracts = Object.fromEntries(LANGS.map((l) => [l, read(`contracts/${l}`)])) as Record<
-  Lang,
-  Tree
->;
-const at = (tree: Tree, key: string): string =>
-  key.split('.').reduce<string | Tree>((node, part) => (node as Tree)[part]!, tree) as string;
+}
+
+const main = Object.fromEntries(LANGS.map((lang) => [lang, read(lang)])) as Record<Lang, Tree>;
+const contracts = Object.fromEntries(
+  LANGS.map((lang) => [lang, read(`contracts/${lang}`)]),
+) as Record<Lang, Tree>;
+
+function at(tree: Tree, key: string): string {
+  return key
+    .split('.')
+    .reduce<string | Tree>((node, part) => (node as Tree)[part]!, tree) as string;
+}
 
 /** Строка основного перевода и перевода контрактов, как она записана в файле языка. */
-export const mainText = (lang: Lang, key: string): string => at(main[lang], key);
-export const contractsText = (lang: Lang, key: string): string => at(contracts[lang], key);
+export function mainText(lang: Lang, key: string): string {
+  return at(main[lang], key);
+}
+
+export function contractsText(lang: Lang, key: string): string {
+  return at(contracts[lang], key);
+}
 
 /** Не перевод: названия типов английские во всех языках, а название схемы - данные человека. */
 const NOT_TEXT = new Set<string>([
@@ -66,7 +77,9 @@ export async function gate(page: Page, kind: 'main' | 'contracts', lang: Lang): 
   let mode: 'hold' | 'abort' | 'pass' = 'hold';
   let reads = 0;
   let release!: () => void;
-  const opened = new Promise<void>((done) => (release = done));
+  const opened = new Promise<void>((done) => {
+    release = done;
+  });
   const folder = kind === 'main' ? 'i18n/locales' : 'locales/contracts';
 
   await page.route(new RegExp(`/${folder}/${lang}\\.json`), async (route) => {
@@ -83,7 +96,13 @@ export async function gate(page: Page, kind: 'main' | 'contracts', lang: Lang): 
     return route.continue();
   });
 
-  return { reads: () => reads, release, set: (next) => (mode = next) };
+  return {
+    reads: () => reads,
+    release,
+    set: (next) => {
+      mode = next;
+    },
+  };
 }
 
 export interface Frame {
@@ -180,8 +199,10 @@ export async function watch(page: Page): Promise<void> {
   }, dictionary());
 }
 
-export const watched = (page: Page): Promise<Watch> =>
-  page.evaluate(() => (window as Watched).__watch!);
+export function watched(page: Page): Promise<Watch> {
+  return page.evaluate(() => (window as Watched).__watch!);
+}
+
 /**
  * Кадры, где виден язык кроме `<html lang>`; пустой журнал - ошибка, а не «таких нет».
  * `firstEntry` - вид «Контракты» впервые открывают под журналом: пока грузится его код (`React.lazy`), на
@@ -193,28 +214,40 @@ export async function mixedFrames(
   { firstEntry = false }: { firstEntry?: boolean } = {},
 ): Promise<Frame[]> {
   const { frames } = await watched(page);
-  const judged = firstEntry ? frames.filter((f) => !f.blank) : frames;
+  const judged = firstEntry ? frames.filter((frame) => !frame.blank) : frames;
 
   expect(judged.length).toBeGreaterThan(0);
-  expect(Math.min(...judged.map((f) => f.known))).toBeGreaterThan(5);
+  expect(Math.min(...judged.map((frame) => frame.known))).toBeGreaterThan(5);
 
-  return frames.filter((f) => f.foreign.length > 0);
+  return frames.filter((frame) => frame.foreign.length > 0);
 }
 
 /** Десять отрисованных кадров: смена, которая могла случиться, уже случилась бы. */
-export const settle = (page: Page): Promise<void> =>
-  page.evaluate(async () => {
+export function settle(page: Page): Promise<void> {
+  return page.evaluate(async () => {
     for (let i = 0; i < 10; i++) {
       await new Promise((done) => requestAnimationFrame(done));
     }
   });
+}
 
-export const view = (page: Page): Locator => tid(page, 'contracts-view');
-export const said = (page: Page): Locator => tid(page, 'contracts-announcement');
+export function view(page: Page): Locator {
+  return tid(page, 'contracts-view');
+}
+
+export function said(page: Page): Locator {
+  return tid(page, 'contracts-announcement');
+}
+
 /** Кнопка возврата вида: первая в нём. */
-export const backButton = (page: Page): Locator => view(page).locator('[data-focus=back]').first();
-export const settingsButton = (page: Page, lang: Lang): Locator =>
-  page.locator(`button[aria-label="${mainText(lang, 'settings.title')}"]:visible`).first();
+export function backButton(page: Page): Locator {
+  return view(page).locator('[data-focus=back]').first();
+}
+
+export function settingsButton(page: Page, lang: Lang): Locator {
+  return page.locator(`button[aria-label="${mainText(lang, 'settings.title')}"]:visible`).first();
+}
+
 export async function openSettings(page: Page, shown: Lang): Promise<void> {
   await settingsButton(page, shown).click();
   await expect(settingsDialog(page)).toBeVisible();
@@ -231,7 +264,10 @@ export async function pick(page: Page, lang: Lang): Promise<void> {
   await expect(langBox(page)).toHaveText(NAMES[lang]);
 }
 
-export const htmlLang = (page: Page): Locator => page.locator('html');
+export function htmlLang(page: Page): Locator {
+  return page.locator('html');
+}
+
 export async function expectLang(page: Page, lang: Lang): Promise<void> {
   await expect(htmlLang(page)).toHaveAttribute('lang', lang);
 }

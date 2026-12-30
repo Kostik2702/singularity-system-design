@@ -32,7 +32,10 @@ import { unwrap } from '@/storage/testing/results';
 type Json = Record<string, unknown>;
 
 /** A number as it is spelled in the file: stands in a document of the test until `pretty` takes its quotes off. */
-const n = (text: string): string => `§${text}§`;
+function normalize(text: string): string {
+  return `§${text}§`;
+}
+
 const DANGEROUS = [
   '12345678901234567890',
   '9007199254740993',
@@ -43,19 +46,23 @@ const DANGEROUS = [
   '-0',
 ];
 const BIG = DANGEROUS[0]!;
+
 /** `n0`…`n6`, a number under each key. */
-const numbers = (): Json => Object.fromEntries(DANGEROUS.map((d, i) => [`n${i}`, n(d)]));
+function numbers(): Json {
+  return Object.fromEntries(DANGEROUS.map((literal, i) => [`n${i}`, normalize(literal)]));
+}
 
 /** The canonical text: 2 spaces, LF; the keys must be given in the order of the file. */
-const pretty = (doc: unknown): string =>
-  `${JSON.stringify(doc, null, 2).replace(/"§([^"§]*)§"/g, '$1')}\n`;
+function pretty(doc: unknown): string {
+  return `${JSON.stringify(doc, null, 2).replace(/"§([^"§]*)§"/g, '$1')}\n`;
+}
 
 /** Every name the mark could be seen by. */
-const expectNoMark = (text: string) => {
+function expectNoMark(text: string) {
   expect(text).not.toContain('\\u0000');
   expect(text).not.toContain('\u0000');
   expect(text).not.toContain('[object Object]');
-};
+}
 
 const MARK_KEY = String.raw`"\u0000n"`;
 
@@ -91,7 +98,7 @@ function docOf(id: string, places: readonly Place[] = PLACES, name = 'Alpha'): D
   const ext = () => ({ ext: numbers() });
   const props = {
     ...at('a list in a list in an object of props', {
-      deep: { list: [[{ inner: DANGEROUS.map(n) }]] },
+      deep: { list: [[{ inner: DANGEROUS.map(normalize) }]] },
     }),
     ...at('props of a node', numbers()),
     tech: 'Go',
@@ -118,7 +125,7 @@ function docOf(id: string, places: readonly Place[] = PLACES, name = 'Alpha'): D
         id: 'e',
         type: 'http',
         from: { node: 'a', ...at('an unknown key of from and to', ext()) },
-        to: { node: 'b', ...at('an unknown key of from and to', { ext: { n0: n('-0') } }) },
+        to: { node: 'b', ...at('an unknown key of from and to', { ext: { n0: normalize('-0') } }) },
         props: { ...at('props of an edge', numbers()), z: 1 },
         ...at('an unknown key of a node and of an edge', ext()),
       },
@@ -151,27 +158,38 @@ function docOf(id: string, places: readonly Place[] = PLACES, name = 'Alpha'): D
 const AT = '2026-01-02T03:04:05.678Z';
 
 type Entry = { id: string; file: string; name: string } & Json;
-const entryOf = (entry: { id: string; file: string; name: string }): Entry => ({
-  id: entry.id,
-  file: entry.file,
-  name: entry.name,
-  ticket: numbers(),
-  updatedAt: AT,
-});
-const manifestOf = (id: string, schemas: Entry[]): Json => ({
-  formatVersion: 1,
-  id,
-  name: 'Chat',
-  createdAt: AT,
-  updatedAt: AT,
-  schemas,
-  ext: numbers(),
-  list: [DANGEROUS.map(n)],
-});
-/** The dates are the only thing a save changes in project.json. */
-const undated = (text: string) => text.replace(/"\d{4}-\d\d-\d\dT[\d:.]+Z"/g, `"${AT}"`);
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+function entryOf(entry: { id: string; file: string; name: string }): Entry {
+  return {
+    id: entry.id,
+    file: entry.file,
+    name: entry.name,
+    ticket: numbers(),
+    updatedAt: AT,
+  };
+}
+
+function manifestOf(id: string, schemas: Entry[]): Json {
+  return {
+    formatVersion: 1,
+    id,
+    name: 'Chat',
+    createdAt: AT,
+    updatedAt: AT,
+    schemas,
+    ext: numbers(),
+    list: [DANGEROUS.map(normalize)],
+  };
+}
+
+/** The dates are the only thing a save changes in project.json. */
+function undated(text: string) {
+  return text.replace(/"\d{4}-\d\d-\d\dT[\d:.]+Z"/g, `"${AT}"`);
+}
+
+function settle() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 /** A project on disk with the schemas Alpha (the text of the case) and Beta, numbers in project.json too. */
 async function openWorld(textOf: (id: string) => string = (id) => pretty(docOf(id))) {
@@ -181,18 +199,18 @@ async function openWorld(textOf: (id: string) => string = (id) => pretty(docOf(i
   const beta = unwrap(await createSchema({ adapter: storage, project: alpha.project }, 'Beta'));
 
   project = beta.project;
-  const [a, b] = project.manifest.schemas.map(entryOf) as [Entry, Entry];
-  const path = storage.join(project.dir, a.file);
+  const [firstEntry, secondEntry] = project.manifest.schemas.map(entryOf) as [Entry, Entry];
+  const path = storage.join(project.dir, firstEntry.file);
   const manifestPath = storage.join(project.dir, 'project.json');
-  const manifest = pretty(manifestOf(project.manifest.id, [a, b]));
+  const manifest = pretty(manifestOf(project.manifest.id, [firstEntry, secondEntry]));
 
   await storage.writeText(manifestPath, manifest);
-  const text = textOf(a.id);
+  const text = textOf(firstEntry.id);
 
   await storage.writeText(path, text);
   const open = async () => unwrap(await openProject(storage, project.dir));
 
-  const start = async (schemaId = a.id) => {
+  const start = async (schemaId = firstEntry.id) => {
     const session = createProjectSession({
       storage,
       initial: await open(),
@@ -221,8 +239,8 @@ async function openWorld(textOf: (id: string) => string = (id) => pretty(docOf(i
     storage,
     dir: project.dir,
     projectId: project.manifest.id,
-    a,
-    b,
+    a: firstEntry,
+    b: secondEntry,
     path,
     text,
     manifest,
@@ -250,122 +268,142 @@ async function openWorld(textOf: (id: string) => string = (id) => pretty(docOf(i
 }
 
 type World = Awaited<ReturnType<typeof openWorld>>;
-const renameC = (w: World, name: string) => w.do({ type: 'updateNode', id: 'c', patch: { name } });
-const cNamed = (text: string, name: string) => text.replace('"name": "C"', `"name": "${name}"`);
+
+function renameC(world: World, name: string) {
+  world.do({ type: 'updateNode', id: 'c', patch: { name } });
+}
+
+function cNamed(text: string, name: string) {
+  return text.replace('"name": "C"', `"name": "${name}"`);
+}
 
 describe('S-1: an edit of a neighbour node changes nothing else in the file', () => {
   it.each(PLACES)('%s', async (place) => {
-    const w = await openWorld((id) => pretty(docOf(id, [place])));
+    const world = await openWorld((id) => pretty(docOf(id, [place])));
 
-    for (const d of DANGEROUS) {
-      expect(w.text).toMatch(new RegExp(`[ ]${d.replace('.', '\\.')}[,\n]`));
+    for (const literal of DANGEROUS) {
+      expect(world.text).toMatch(new RegExp(`[ ]${literal.replace('.', '\\.')}[,\n]`));
     }
 
-    renameC(w, 'C2');
-    await w.save();
-    expect(await w.disk()).toBe(cNamed(w.text, 'C2'));
-    await w.expectManifest(w.a, w.b);
+    renameC(world, 'C2');
+    await world.save();
+    expect(await world.disk()).toBe(cNamed(world.text, 'C2'));
+    await world.expectManifest(world.a, world.b);
   });
 });
 
 describe('S-2: an action with the same element, a save and another opening', () => {
   const contract = { id: 'k', form: 'http', method: 'GET', path: '/x' };
-  const tech = (w: World, value: string) =>
-    w.do({
+  const tech = (world: World, value: string) =>
+    world.do({
       type: 'updateNode',
       id: 'a',
-      patch: { props: { ...w.store().schema.nodes[0]!.props, tech: value } },
+      patch: { props: { ...world.store().schema.nodes[0]!.props, tech: value } },
     });
-  const CASES: [string, (w: World) => unknown, ((doc: Doc) => void)?][] = [
-    ['tech', (w) => tech(w, 'Rust'), (d) => void (d.nodes[0]!.props!['tech'] = 'Rust')],
+  const CASES: [string, (world: World) => unknown, ((doc: Doc) => void)?][] = [
+    [
+      'tech',
+      (world) => tech(world, 'Rust'),
+      (draft) => {
+        draft.nodes[0]!.props!['tech'] = 'Rust';
+      },
+    ],
     [
       'name and description',
-      (w) => w.do({ type: 'updateNode', id: 'a', patch: { name: 'A2', description: 'd' } }),
-      (d) => {
-        const { id, type, props, ext } = d.nodes[0]!;
+      (world) => world.do({ type: 'updateNode', id: 'a', patch: { name: 'A2', description: 'd' } }),
+      (draft) => {
+        const { id, type, props, ext } = draft.nodes[0]!;
 
-        d.nodes[0] = { id, type, name: 'A2', description: 'd', props: props!, ext };
+        draft.nodes[0] = { id, type, name: 'A2', description: 'd', props: props!, ext };
       },
     ],
     [
       'the type of the node',
-      (w) => w.do({ type: 'updateNode', id: 'a', patch: { type: 'database' } }),
-      (d) => void (d.nodes[0]!.type = 'database'),
+      (world) => world.do({ type: 'updateNode', id: 'a', patch: { type: 'database' } }),
+      (draft) => {
+        draft.nodes[0]!.type = 'database';
+      },
     ],
     [
       'the type of the edge',
-      (w) => w.do({ type: 'updateEdge', id: 'e', patch: { type: 'grpc' } }),
-      (d) => void (d.edges[0]!['type'] = 'grpc'),
+      (world) => world.do({ type: 'updateEdge', id: 'e', patch: { type: 'grpc' } }),
+      (draft) => {
+        draft.edges[0]!['type'] = 'grpc';
+      },
     ],
     [
       'a note, the edge goes, undo',
-      (w) => {
-        w.do({ type: 'updateNode', id: 'a', patch: { type: 'note' } });
-        expect(w.store().schema.edges).toHaveLength(0);
-        w.store().undo();
+      (world) => {
+        world.do({ type: 'updateNode', id: 'a', patch: { type: 'note' } });
+        expect(world.store().schema.edges).toHaveLength(0);
+        world.store().undo();
       },
     ],
     [
       'a move',
-      (w) => w.do({ type: 'moveNodes', moves: [{ id: 'a', x: 7, y: 9 }] }),
-      (d) => void Object.assign(d.layout.nodes['a']!, { x: 7, y: 9 }),
+      (world) => world.do({ type: 'moveNodes', moves: [{ id: 'a', x: 7, y: 9 }] }),
+      (draft) => {
+        Object.assign(draft.layout.nodes['a']!, { x: 7, y: 9 });
+      },
     ],
     [
       'the edge reversed',
-      async (w) => {
-        await w.snapshot().session!.contracts.enter();
-        w.store().dispatch({ type: 'reverseEdge', id: 'e' });
+      async (world) => {
+        await world.snapshot().session!.contracts.enter();
+        world.store().dispatch({ type: 'reverseEdge', id: 'e' });
       },
-      (d) => {
-        const edge = d.edges[0]!;
+      (draft) => {
+        const edge = draft.edges[0]!;
 
         [edge['from'], edge['to']] = [edge['to'], edge['from']];
       },
     ],
     [
       'removed with its edge, undo',
-      (w) => {
-        w.do({ type: 'removeSelection', nodes: ['a'], edges: ['e'] });
-        w.store().undo();
+      (world) => {
+        world.do({ type: 'removeSelection', nodes: ['a'], edges: ['e'] });
+        world.store().undo();
       },
     ],
     [
       'tech, undo, redo',
-      (w) => {
-        tech(w, 'Zig');
-        w.store().undo();
-        w.store().redo();
+      (world) => {
+        tech(world, 'Zig');
+        world.store().undo();
+        world.store().redo();
       },
-      (d) => void (d.nodes[0]!.props!['tech'] = 'Zig'),
+      (draft) => {
+        draft.nodes[0]!.props!['tech'] = 'Zig';
+      },
     ],
     [
       'a contract of the edge',
-      async (w) => {
-        await w.snapshot().session!.contracts.enter();
-        w.do({ type: 'addContract', edgeId: 'e', contract: contract as unknown as Contract });
+      async (world) => {
+        await world.snapshot().session!.contracts.enter();
+        world.do({ type: 'addContract', edgeId: 'e', contract: contract as unknown as Contract });
       },
-      (d) => {
-        const { ext, ...rest } = d.edges[0]!;
+      (draft) => {
+        const { ext, ...rest } = draft.edges[0]!;
 
-        d.edges[0] = { ...rest, contractCount: 1, ext };
+        draft.edges[0] = { ...rest, contractCount: 1, ext };
       },
     ],
   ];
 
   it.each(CASES)('%s', async (_name, act, edit) => {
-    const w = await openWorld();
-    const doc = docOf(w.a.id);
+    const world = await openWorld();
+    const doc = docOf(world.a.id);
 
     edit?.(doc);
-    await act(w);
-    renameC(w, 'C2'); // an undone action alone leaves nothing to save
-    await w.save();
-    expect(await w.disk()).toBe(cNamed(pretty(doc), 'C2'));
-    await w.reopen();
-    renameC(w, 'C3');
-    await w.save();
-    expect(await w.disk()).toBe(cNamed(pretty(doc), 'C3'));
-    await w.expectManifest(w.a, w.b);
+    await act(world);
+    renameC(world, 'C2'); // an undone action alone leaves nothing to save
+    await world.save();
+    expect(await world.disk()).toBe(cNamed(pretty(doc), 'C2'));
+    await world.reopen();
+    renameC(world, 'C3');
+    await world.save();
+    expect(await world.disk()).toBe(cNamed(pretty(doc), 'C3'));
+    await world.expectManifest(world.a, world.b);
   });
 });
 
@@ -377,132 +415,145 @@ describe('S-3: a rename of the schema keeps its numbers', () => {
     ['open and not changed', undefined, false],
     ['not open, the file has a BOM and CRLF', crlf, true],
   ])('%s', async (_name, textOf, closed) => {
-    const w = await openWorld(textOf);
+    const world = await openWorld(textOf);
 
     if (closed) {
-      await w.reopen(w.b.id);
+      await world.reopen(world.b.id);
     }
 
-    expect((await w.session().rename(w.a.id, 'Renamed')).ok).toBe(true);
-    expect(await w.disk()).toBe(pretty(docOf(w.a.id, PLACES, 'Renamed')));
-    await w.expectManifest({ ...w.a, name: 'Renamed' }, w.b);
+    expect((await world.session().rename(world.a.id, 'Renamed')).ok).toBe(true);
+    expect(await world.disk()).toBe(pretty(docOf(world.a.id, PLACES, 'Renamed')));
+    await world.expectManifest({ ...world.a, name: 'Renamed' }, world.b);
   });
 });
 
 it('S-4: edits of a schema removed in another window are saved with its numbers', async () => {
-  const w = await openWorld();
-  let other = unwrap(await deleteSchema({ adapter: w.storage, project: await w.open() }, w.a.id));
+  const world = await openWorld();
+  let other = unwrap(
+    await deleteSchema({ adapter: world.storage, project: await world.open() }, world.a.id),
+  );
 
-  other = unwrap(await createSchema({ adapter: w.storage, project: other }, 'Alpha')).project;
+  other = unwrap(await createSchema({ adapter: world.storage, project: other }, 'Alpha')).project;
   const taken = other.manifest.schemas.at(-1)!;
 
-  expect(taken.file).toBe(w.a.file); // the new schema has the same file
-  const theirs = await w.disk();
+  expect(taken.file).toBe(world.a.file); // the new schema has the same file
+  const theirs = await world.disk();
 
-  renameC(w, 'C2');
-  await w.save();
-  const list = unwrap(await openProject(w.storage, w.dir)).manifest.schemas;
-  const mine = list.find((entry) => entry.id === w.a.id)!;
+  renameC(world, 'C2');
+  await world.save();
+  const list = unwrap(await openProject(world.storage, world.dir)).manifest.schemas;
+  const mine = list.find((entry) => entry.id === world.a.id)!;
 
-  expect(mine.file).not.toBe(w.a.file);
-  expect(await w.disk(w.storage.join(w.dir, mine.file))).toBe(cNamed(w.text, 'C2'));
-  expect(await w.disk()).toBe(theirs);
+  expect(mine.file).not.toBe(world.a.file);
+  expect(await world.disk(world.storage.join(world.dir, mine.file))).toBe(cNamed(world.text, 'C2'));
+  expect(await world.disk()).toBe(theirs);
   const { id, file, name } = taken;
 
-  await w.expectManifest(w.b, { id, file, name, updatedAt: AT }, { ...w.a, file: mine.file });
+  await world.expectManifest(
+    world.b,
+    { id, file, name, updatedAt: AT },
+    { ...world.a, file: mine.file },
+  );
 });
 
 describe('S-5: project.json keeps the numbers at every write', () => {
   const contracts = (id: string) => ({ formatVersion: 1, schemaId: id, edges: {} }) as never;
   const CASES: [
     string,
-    (w: World, project: Project) => Promise<{ ok: boolean }>,
-    (w: World, list: Entry[]) => Json[],
+    (world: World, project: Project) => Promise<{ ok: boolean }>,
+    (world: World, list: Entry[]) => Json[],
   ][] = [
     [
       'a schema is created',
-      (w, p) => createSchema({ adapter: w.storage, project: p }, 'Gamma'),
-      (w, list) => [w.a, w.b, { ...list[2]!, updatedAt: AT }],
+      (world, project) => createSchema({ adapter: world.storage, project }, 'Gamma'),
+      (world, list) => [world.a, world.b, { ...list[2]!, updatedAt: AT }],
     ],
     [
       'Alpha is changed and saved',
-      async (w, p) => {
-        const read = parseSchemaFile(w.text);
+      async (world, project) => {
+        const read = parseSchemaFile(world.text);
 
         if (!read.ok) {
           throw new Error('not read');
         }
 
-        return saveSchema({ adapter: w.storage, project: p }, read.data);
+        return saveSchema({ adapter: world.storage, project }, read.data);
       },
-      (w) => [w.a, w.b],
+      (world) => [world.a, world.b],
     ],
     [
       'Alpha is renamed',
-      (w, p) => renameSchema({ adapter: w.storage, project: p }, { schemaId: w.a.id, name: 'A2' }),
-      (w) => [{ ...w.a, name: 'A2' }, w.b],
+      (world, project) =>
+        renameSchema({ adapter: world.storage, project }, { schemaId: world.a.id, name: 'A2' }),
+      (world) => [{ ...world.a, name: 'A2' }, world.b],
     ],
     [
       'Alpha is removed',
-      (w, p) => deleteSchema({ adapter: w.storage, project: p }, w.a.id),
-      (w) => [w.b],
+      (world, project) => deleteSchema({ adapter: world.storage, project }, world.a.id),
+      (world) => [world.b],
     ],
     [
       'contracts of Alpha are saved',
-      (w, p) =>
+      (world, project) =>
         saveContracts(
-          { adapter: w.storage, project: p },
-          { schemaId: w.a.id, doc: contracts(w.a.id), base: { kind: 'absent' } as never },
+          { adapter: world.storage, project },
+          { schemaId: world.a.id, doc: contracts(world.a.id), base: { kind: 'absent' } as never },
         ),
-      (w) => [w.a, w.b],
+      (world) => [world.a, world.b],
     ],
     [
       '«Start over» at a damaged contracts file',
-      async (w, p) => {
-        await w.storage.writeText(w.storage.join(w.dir, contractsFileOf(w.a.file)), '{bad');
+      async (world, project) => {
+        await world.storage.writeText(
+          world.storage.join(world.dir, contractsFileOf(world.a.file)),
+          '{bad',
+        );
 
-        return setAsideContracts({ adapter: w.storage, project: p }, w.a.id);
+        return setAsideContracts({ adapter: world.storage, project }, world.a.id);
       },
-      (w) => [w.a, w.b],
+      (world) => [world.a, world.b],
     ],
   ];
 
   it.each(CASES)('%s', async (_name, act, entries) => {
-    const w = await openWorld();
-    const result = await act(w, await w.open());
+    const world = await openWorld();
+    const result = await act(world, await world.open());
 
     expect(result.ok).toBe(true);
-    const text = await w.disk(w.manifestPath);
+    const text = await world.disk(world.manifestPath);
 
-    expect(text).not.toBe(w.manifest); // the control: the file was written
+    expect(text).not.toBe(world.manifest); // the control: the file was written
     const list = (JSON.parse(text) as { schemas: Entry[] }).schemas;
 
-    await w.expectManifest(...entries(w, list));
+    await world.expectManifest(...entries(world, list));
   });
 });
 
 it('S-6: the numbers of the disk and of the memory of the window meet in one project.json', async () => {
-  const w = await openWorld();
+  const world = await openWorld();
   const gamma = {
     ...entryOf({ id: 'g', file: 'schemas/g.json', name: 'G' }),
-    ticket: n('1e-400'),
+    ticket: normalize('1e-400'),
   };
-  const beta = { ...w.b, ticket: n('-0') };
-  const alpha = { ...w.a, name: 'Old', ticket: n(BIG) };
+  const beta = { ...world.b, ticket: normalize('-0') };
+  const alpha = { ...world.a, name: 'Old', ticket: normalize(BIG) };
 
-  await w.storage.writeText(
-    w.manifestPath,
-    pretty(manifestOf(w.projectId, [gamma, beta, alpha] as Entry[])),
+  await world.storage.writeText(
+    world.manifestPath,
+    pretty(manifestOf(world.projectId, [gamma, beta, alpha] as Entry[])),
   );
-  await w.storage.writeText(w.storage.join(w.dir, gamma.file), pretty(docOf('g', [], 'G')));
-  renameC(w, 'C2');
-  await w.save();
-  expect(await w.disk()).toBe(cNamed(w.text, 'C2'));
-  await w.expectManifest(gamma, beta, { ...alpha, name: 'Alpha' });
+  await world.storage.writeText(
+    world.storage.join(world.dir, gamma.file),
+    pretty(docOf('g', [], 'G')),
+  );
+  renameC(world, 'C2');
+  await world.save();
+  expect(await world.disk()).toBe(cNamed(world.text, 'C2'));
+  await world.expectManifest(gamma, beta, { ...alpha, name: 'Alpha' });
 });
 
 /** A one-line schema file of one node `n`, its parts given as raw JSON text. */
-const small = ({
+function small({
   version = '1',
   id = '"s"',
   name = '"S"',
@@ -513,14 +564,19 @@ const small = ({
   edges = '',
   layout = '{"nodes":{},"edges":{}}',
   root = '',
-} = {}): string =>
-  `{"formatVersion":${version},"id":${id},"kind":"architecture","name":${name},"nodes":[{"id":${nodeId},` +
-  `"type":"service","name":"N","description":${description},"props":${props}${node}},` +
-  `{"id":"m","type":"service","name":"M"}],"edges":[${edges}],"layout":${layout}${root}}`;
-const edgeText = (extra = '', from = '{"node":"m"}', id = '"e"') =>
-  `{"id":${id},"type":"http","from":${from},"to":{"node":"m"}${extra}}`;
+} = {}): string {
+  return (
+    `{"formatVersion":${version},"id":${id},"kind":"architecture","name":${name},"nodes":[{"id":${nodeId},` +
+    `"type":"service","name":"N","description":${description},"props":${props}${node}},` +
+    `{"id":"m","type":"service","name":"M"}],"edges":[${edges}],"layout":${layout}${root}}`
+  );
+}
 
-const read = (text: string) => {
+function edgeText(extra = '', from = '{"node":"m"}', id = '"e"') {
+  return `{"id":${id},"type":"http","from":${from},"to":{"node":"m"}${extra}}`;
+}
+
+function read(text: string) {
   const result = parseSchemaFile(text);
 
   if (!result.ok) {
@@ -528,16 +584,20 @@ const read = (text: string) => {
   }
 
   return result;
-};
+}
 
-const rewritten = (text: string) => serializeSchema(read(text).data);
+function rewritten(text: string) {
+  return serializeSchema(read(text).data);
+}
+
 /** What the reader says about a file: the errors, or the warnings of an opened one. */
-const outcome = (result: ReturnType<typeof parseSchemaFile | typeof parseProjectFile>) =>
-  (result.ok ? result.warnings : result.errors).map((issue) =>
+function outcome(result: ReturnType<typeof parseSchemaFile | typeof parseProjectFile>) {
+  return (result.ok ? result.warnings : result.errors).map((issue) =>
     [issue.code, issue.path, 'line' in issue ? issue.line : undefined]
       .filter((x) => x !== undefined)
       .join(' '),
   );
+}
 
 describe('S-8: what «Other properties» and the export show', () => {
   const LABELS = {
@@ -568,7 +628,7 @@ describe('S-8: what «Other properties» and the export show', () => {
     const text = exportSchemaMarkdown(data, LABELS);
 
     expect(text).toContain(` — d. ${spec}\n`);
-    const items = otherNodeProperties(data.nodes[0]!, ['tech']).map((p) => p.text);
+    const items = otherNodeProperties(data.nodes[0]!, ['tech']).map((property) => property.text);
 
     expect(items).toEqual(shown === undefined ? [] : [shown]);
   });
@@ -580,7 +640,10 @@ describe('S-8: what «Other properties» and the export show', () => {
         edges: edgeText(`,"props":{"ratio":0.1234567890123456789}`),
       }),
     );
-    const items = otherNodeProperties(data.nodes[0]!, ['tech']).map((p) => [p.key, p.text]);
+    const items = otherNodeProperties(data.nodes[0]!, ['tech']).map((property) => [
+      property.key,
+      property.text,
+    ]);
 
     expect(items).toEqual([['ext', '{\n  "l": [\n    1e400,\n    -0\n  ]\n}']]);
     const spec = exportSchemaMarkdown(data, LABELS);
@@ -645,7 +708,7 @@ describe('S-9: one name at its own place and at another', () => {
     ['formatVersion of props', small({ props: '{"formatVersion":-0}' }), 'formatVersion', '-0'],
   ])('%s', (_name, text, key, expected) => {
     const values = [...rewritten(text).matchAll(new RegExp(`"${key}": ([^,\n]+)`, 'g'))].map(
-      (m) => m[1],
+      (match) => match[1],
     );
     const usual = { x: ['0', '1', '5'], y: ['0', '1', '5'], formatVersion: ['1'] }[key] ?? [];
 
@@ -654,7 +717,7 @@ describe('S-9: one name at its own place and at another', () => {
     } else if (usual.includes(expected)) {
       expect(values).toContain(expected);
     } else {
-      expect(values.filter((v) => !usual.includes(v!))).toEqual([expected]);
+      expect(values.filter((value) => !usual.includes(value!))).toEqual([expected]);
     }
   });
 
@@ -673,23 +736,23 @@ describe('S-9: one name at its own place and at another', () => {
 /** The file stays closed with the reason, and no save, rename or opening writes it. */
 async function expectRefused(text: string, reason: string[]) {
   expect(outcome(parseSchemaFile(text))).toEqual(reason);
-  const w = await openWorld(() => text);
+  const world = await openWorld(() => text);
   // `readText` leaves the BOM out
-  const bytes = await w.storage.readBytes(w.path);
-  const { session, notice } = w.snapshot();
+  const bytes = await world.storage.readBytes(world.path);
+  const { session, notice } = world.snapshot();
 
   expect(session).toBeNull();
   expect(notice).toMatchObject({ kind: 'load', error: { code: 'corrupt' } });
-  expect((await w.session().rename(w.a.id, 'Renamed')).ok).toBe(false);
-  await w.reopen(w.b.id);
-  w.do({
+  expect((await world.session().rename(world.a.id, 'Renamed')).ok).toBe(false);
+  await world.reopen(world.b.id);
+  world.do({
     type: 'addNode',
     args: { id: 'x', type: 'service', name: 'X', position: { x: 0, y: 0 } } as never,
   });
-  await w.save();
-  expect(w.snapshot().session!.persistence.lastError).toBeNull();
-  await w.expectManifest(w.a, w.b);
-  expect(await w.storage.readBytes(w.path)).toEqual(bytes);
+  await world.save();
+  expect(world.snapshot().session!.persistence.lastError).toBeNull();
+  await world.expectManifest(world.a, world.b);
+  expect(await world.storage.readBytes(world.path)).toEqual(bytes);
   expect(bytes).toEqual(new TextEncoder().encode(text));
 }
 
@@ -710,13 +773,13 @@ describe('S-10: a number at a known place is refused as before', () => {
   });
 
   it('updatedAt of an entry of project.json', async () => {
-    const w = await openWorld();
-    const text = w.manifest.replace(`"updatedAt": "${AT}"\n    }`, '"updatedAt": 1e400\n    }');
+    const world = await openWorld();
+    const text = world.manifest.replace(`"updatedAt": "${AT}"\n    }`, '"updatedAt": 1e400\n    }');
 
     expect(outcome(parseProjectFile(text))).toEqual(['invalid_shape schemas[0].updatedAt']);
-    await w.storage.writeText(w.manifestPath, text);
-    expect((await openProject(w.storage, w.dir)).ok).toBe(false);
-    expect(await w.disk(w.manifestPath)).toBe(text);
+    await world.storage.writeText(world.manifestPath, text);
+    expect((await openProject(world.storage, world.dir)).ok).toBe(false);
+    expect(await world.disk(world.manifestPath)).toBe(text);
   });
 });
 
@@ -726,8 +789,14 @@ it('S-11: files without such numbers are read and written as before', async () =
     json: `{"a": "\\"", "b": 12345678901234567890}`,
     slash: 'ends with \\',
   };
-  const source = { ...odd, u1: n('1.0'), u2: n('1E5'), u3: n('1e23'), u4: n('5e-324') };
-  const written = { ...odd, u1: 1, u2: 100000, u3: n('1e+23'), u4: n('5e-324') };
+  const source = {
+    ...odd,
+    u1: normalize('1.0'),
+    u2: normalize('1E5'),
+    u3: normalize('1e23'),
+    u4: normalize('5e-324'),
+  };
+  const written = { ...odd, u1: 1, u2: 100000, u3: normalize('1e+23'), u4: normalize('5e-324') };
   const file = (props: Json) => (id: string) => {
     const doc = docOf(id, []);
 
@@ -736,17 +805,17 @@ it('S-11: files without such numbers are read and written as before', async () =
     return pretty(doc);
   };
 
-  const w = await openWorld(file(source));
+  const world = await openWorld(file(source));
 
-  w.storage.writeText = new Proxy(w.storage.writeText, {
+  world.storage.writeText = new Proxy(world.storage.writeText, {
     apply: () => {
       throw new Error('a write');
     },
   });
-  await w.reopen();
-  expect(w.snapshot().session!.persistence.status).toBe('saved');
-  await w.save();
-  expect(await w.disk()).toBe(w.text);
+  await world.reopen();
+  expect(world.snapshot().session!.persistence.status).toBe('saved');
+  await world.save();
+  expect(await world.disk()).toBe(world.text);
   const again = await openWorld(file(source));
 
   renameC(again, 'C2');
@@ -772,10 +841,10 @@ describe('S-12: an unusual file with a dangerous number', () => {
     const [first] = outcome(parseSchemaFile(text));
 
     expect(first).toMatch(/^newer_version/);
-    const w = await openWorld(() => text);
+    const world = await openWorld(() => text);
 
-    expect(w.snapshot().notice).toMatchObject({ kind: 'load' });
-    expect(await w.disk()).toBe(text);
+    expect(world.snapshot().notice).toMatchObject({ kind: 'load' });
+    expect(await world.disk()).toBe(text);
   });
 
   it('an entry of layout without its node goes, with its number and the warning', () => {
@@ -797,12 +866,12 @@ describe('S-12: an unusual file with a dangerous number', () => {
 
     expect(nodes).toContain(
       pretty({
-        '10': n('1e400'),
-        '9': n('-0'),
+        '10': normalize('1e400'),
+        '9': normalize('-0'),
         a: 5,
-        b: n('-0'),
+        b: normalize('-0'),
         c: { d: 7 },
-        e: [2, n('-0')],
+        e: [2, normalize('-0')],
       })
         .trimEnd()
         // JSON.stringify of the test lists `9` first; the file is by code units
@@ -843,7 +912,7 @@ describe('S-12: an unusual file with a dangerous number', () => {
 it('a schema of 500 nodes and 700 edges: a number of its own at every place, all where they were', () => {
   let count = 0;
   // 20 digits, the last one is 1: no two are equal, and the application would round each of them
-  const next = () => n(`${1000000000000000 + ++count}0001`);
+  const next = () => normalize(`${1000000000000000 + ++count}0001`);
   const nodeIds = Array.from({ length: 500 }, (_, i) => `n${i}`);
   const edgeIds = Array.from({ length: 700 }, (_, i) => `e${i}`);
   const text = pretty({
@@ -928,16 +997,16 @@ describe('S-13: a file with the key of the mark is not opened and not written', 
     ['an unknown key of the root', '"list": [', `"list": [\n    {${MARK_KEY}: "1"},`, 'list[0]'],
     ['an entry', '"name": "Alpha",', `"name": "Alpha",\n      ${MARK_KEY}: 1,`, 'schemas[0]'],
   ])('project.json, %s', async (_name, from, to, path) => {
-    const w = await openWorld();
-    const text = w.manifest.replace(from, to);
+    const world = await openWorld();
+    const text = world.manifest.replace(from, to);
 
     expect(outcome(parseProjectFile(text))).toEqual([`reserved_key ${path}`]);
-    await w.storage.writeText(w.manifestPath, text);
-    expect(await openProject(w.storage, w.dir)).toMatchObject({
+    await world.storage.writeText(world.manifestPath, text);
+    expect(await openProject(world.storage, world.dir)).toMatchObject({
       ok: false,
       error: { code: 'corrupt' },
     });
-    expect(await w.disk(w.manifestPath)).toBe(text);
+    expect(await world.disk(world.manifestPath)).toBe(text);
   });
 });
 
@@ -968,21 +1037,24 @@ describe('S-14: the name of the mark that is not a key, and the order of the rea
 });
 
 it('S-15: the key of the mark came into project.json while the project is open', async () => {
-  const w = await openWorld();
-  const broken = w.manifest.replace('"list": [', `"o": {\n    ${MARK_KEY}: "1"\n  },\n  "list": [`);
+  const world = await openWorld();
+  const broken = world.manifest.replace(
+    '"list": [',
+    `"o": {\n    ${MARK_KEY}: "1"\n  },\n  "list": [`,
+  );
 
-  await w.storage.writeText(w.manifestPath, broken);
-  renameC(w, 'C2');
-  await w.save();
-  expect(await w.disk()).toBe(cNamed(w.text, 'C2'));
-  expect(await w.disk(w.manifestPath)).toBe(broken);
-  expect(w.snapshot().session!.persistence.status).toBe('error');
-  await w.storage.writeText(w.manifestPath, w.manifest);
-  renameC(w, 'C3');
-  await w.save();
-  expect(w.snapshot().session!.persistence.status).toBe('saved');
-  expect(await w.disk()).toBe(cNamed(w.text, 'C3'));
-  await w.expectManifest(w.a, w.b);
+  await world.storage.writeText(world.manifestPath, broken);
+  renameC(world, 'C2');
+  await world.save();
+  expect(await world.disk()).toBe(cNamed(world.text, 'C2'));
+  expect(await world.disk(world.manifestPath)).toBe(broken);
+  expect(world.snapshot().session!.persistence.status).toBe('error');
+  await world.storage.writeText(world.manifestPath, world.manifest);
+  renameC(world, 'C3');
+  await world.save();
+  expect(world.snapshot().session!.persistence.status).toBe('saved');
+  expect(await world.disk()).toBe(cNamed(world.text, 'C3'));
+  await world.expectManifest(world.a, world.b);
 });
 
 describe('S-16: a file of an older version is read as JSON.parse reads it', () => {
@@ -994,16 +1066,31 @@ describe('S-16: a file of an older version is read as JSON.parse reads it', () =
   };
 
   it.each([
-    ['nothing', onProps((p) => p), { a: null, b: 5 }, {}],
-    ['props go into a new key', onProps((p) => ({ inner: p })), { inner: { a: null, b: 5 } }, {}],
-    ['a and b change places', onProps((p) => ({ a: p['b'], b: p['a'] })), { a: 5, b: null }, {}],
+    ['nothing', onProps((properties) => properties), { a: null, b: 5 }, {}],
+    [
+      'props go into a new key',
+      onProps((properties) => ({ inner: properties })),
+      { inner: { a: null, b: 5 } },
+      {},
+    ],
+    [
+      'a and b change places',
+      onProps((properties) => ({ a: properties['b'], b: properties['a'] })),
+      { a: 5, b: null },
+      {},
+    ],
     [
       'a new object with a number',
       (raw: Json) => ({ ...raw, o: { k: 7 } }),
       { a: null, b: 5 },
       { o: { k: 7 } },
     ],
-    ['b is doubled', onProps((p) => ({ ...p, b: (p['b'] as number) * 2 })), { a: null, b: 10 }, {}],
+    [
+      'b is doubled',
+      onProps((properties) => ({ ...properties, b: (properties['b'] as number) * 2 })),
+      { a: null, b: 10 },
+      {},
+    ],
   ])('%s', (_name, step, props, root) => {
     const result = parseSchemaFile(small({ version: '0', props: '{"a":1e400,"b":5}' }), {
       0: step as never,
@@ -1040,22 +1127,22 @@ describe('S-17: an id equal to the name of the mark', () => {
   });
 
   it('of the schema and of the project it is a value like any other: saved, opened again, the numbers stay', async () => {
-    const w = await openWorld();
+    const world = await openWorld();
     const mark = '\u0000n';
     const file = pretty(docOf(mark));
-    const manifest = pretty(manifestOf(mark, [{ ...w.a, id: mark }, w.b]));
+    const manifest = pretty(manifestOf(mark, [{ ...world.a, id: mark }, world.b]));
 
-    await w.storage.writeText(w.path, file);
-    await w.storage.writeText(w.manifestPath, manifest);
-    await w.reopen(mark);
-    renameC(w, 'C2');
-    await w.save();
-    await w.reopen(mark);
-    renameC(w, 'C3');
-    await w.save();
-    expect(w.snapshot().session!.persistence.status).toBe('saved');
-    expect(await w.disk()).toBe(cNamed(file, 'C3'));
-    expect(undated(await w.disk(w.manifestPath))).toBe(manifest);
+    await world.storage.writeText(world.path, file);
+    await world.storage.writeText(world.manifestPath, manifest);
+    await world.reopen(mark);
+    renameC(world, 'C2');
+    await world.save();
+    await world.reopen(mark);
+    renameC(world, 'C3');
+    await world.save();
+    expect(world.snapshot().session!.persistence.status).toBe('saved');
+    expect(await world.disk()).toBe(cNamed(file, 'C3'));
+    expect(undated(await world.disk(world.manifestPath))).toBe(manifest);
   });
 });
 
@@ -1081,26 +1168,30 @@ function decimal(text: string): string {
   return `${sign}${digits}e${exponent}`;
 }
 
-const plain = (text: string): string => JSON.stringify(Number(text));
-const isDangerous = (text: string): boolean =>
-  plain(text) === 'null' || decimal(plain(text)) !== decimal(text);
-
-/** Mulberry32: the same seed gives the same files. */
-function random(seed: number) {
-  let a = seed;
-  const int = (max: number) => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-
-    return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * max);
-  };
-
-  return { int, pick: <T>(xs: readonly T[]): T => xs[int(xs.length)]! };
+function plain(text: string): string {
+  return JSON.stringify(Number(text));
 }
 
-type Random = ReturnType<typeof random>;
+function isDangerous(text: string): boolean {
+  return plain(text) === 'null' || decimal(plain(text)) !== decimal(text);
+}
+
+/** Mulberry32: the same seed gives the same files. */
+function createRandom(seed: number) {
+  let state = seed;
+  const int = (max: number) => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+
+    return Math.floor((((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296) * max);
+  };
+
+  return { int, pick: <Item>(xs: readonly Item[]): Item => xs[int(xs.length)]! };
+}
+
+type Random = ReturnType<typeof createRandom>;
 
 const EDGE_NUMBERS = [
   ...DANGEROUS,
@@ -1122,17 +1213,22 @@ const EDGE_NUMBERS = [
   '3.0000000000000000001',
 ];
 
-function randomNumber(r: Random): string {
-  if (r.int(3) === 0) {
-    return r.pick(EDGE_NUMBERS);
+function randomNumber(random: Random): string {
+  if (random.int(3) === 0) {
+    return random.pick(EDGE_NUMBERS);
   }
 
-  const digits = (length: number) => Array.from({ length }, () => r.int(10)).join('');
-  const whole = r.pick(['0', `${1 + r.int(9)}${digits(r.int(22))}`]);
-  const fraction = r.pick(['', '', `.${digits(1 + r.int(22))}`]);
-  const power = r.pick(['', '', '', `${r.pick(['e', 'E'])}${r.pick(['', '+', '-'])}${r.int(330)}`]);
+  const digits = (length: number) => Array.from({ length }, () => random.int(10)).join('');
+  const whole = random.pick(['0', `${1 + random.int(9)}${digits(random.int(22))}`]);
+  const fraction = random.pick(['', '', `.${digits(1 + random.int(22))}`]);
+  const power = random.pick([
+    '',
+    '',
+    '',
+    `${random.pick(['e', 'E'])}${random.pick(['', '+', '-'])}${random.int(330)}`,
+  ]);
 
-  return `${r.pick(['', '', '-'])}${whole}${fraction}${power}`;
+  return `${random.pick(['', '', '-'])}${whole}${fraction}${power}`;
 }
 
 /** `text` as another program could spell it, `canonical` as the app must write it. */
@@ -1140,8 +1236,14 @@ interface Spelled {
   text: string;
   canonical: string;
 }
-const same = (text: string): Spelled => ({ text, canonical: text });
-const string = (value: string): Spelled => same(JSON.stringify(value));
+
+function same(text: string): Spelled {
+  return { text, canonical: text };
+}
+
+function string(value: string): Spelled {
+  return same(JSON.stringify(value));
+}
 
 interface Kit {
   r: Random;
@@ -1149,7 +1251,10 @@ interface Kit {
   foreign: () => Spelled;
   dangerous: number;
 }
-const space = (r: Random) => r.pick(['', '', '', ' ', '\n', '\r\n', '\t ']);
+
+function space(random: Random) {
+  return random.pick(['', '', '', ' ', '\n', '\r\n', '\t ']);
+}
 
 /** Keys that mean something at other places of the format, keys like numbers, prototype names. */
 const KEYS = [
@@ -1203,13 +1308,13 @@ function object(
     r.int(8) === 0 && /^[a-z]/.test(key)
       ? `"\\u${key.charCodeAt(0).toString(16).padStart(4, '0')}${JSON.stringify(key).slice(2)}`
       : JSON.stringify(key);
-  const written = [...known, ...unknown.sort(([a], [b]) => (a < b ? -1 : 1))];
+  const written = [...known, ...unknown.sort(([first], [second]) => (first < second ? -1 : 1))];
   const pad = '  '.repeat(depth + 1);
-  const body = written.map(([key, v]) => `${pad}${JSON.stringify(key)}: ${v.canonical}`);
+  const body = written.map(([key, value]) => `${pad}${JSON.stringify(key)}: ${value.canonical}`);
 
   return {
     text: `{${space(r)}${members
-      .map(([key, v]) => `${spelledKey(key)}${space(r)}:${space(r)}${v.text}${space(r)}`)
+      .map(([key, member]) => `${spelledKey(key)}${space(r)}:${space(r)}${member.text}${space(r)}`)
       .join(`,${space(r)}`)}}`,
     canonical: body.length === 0 ? '{}' : `{\n${body.join(',\n')}\n${'  '.repeat(depth)}}`,
   };
@@ -1276,7 +1381,7 @@ interface Sample extends Spelled {
   outcome: string[];
 }
 
-const coordinate = (kit: Kit): Spelled => {
+function coordinate(kit: Kit): Spelled {
   let text = randomNumber(kit.r);
 
   while (plain(text) === 'null') {
@@ -1284,13 +1389,17 @@ const coordinate = (kit: Kit): Spelled => {
   }
 
   return { text, canonical: plain(text) };
-};
+}
 
 const VERSIONS = ['1', '1', '1.0', '1e0', '1.0000000000000000001'];
-const version = (kit: Kit, fault: Fault): Spelled => ({
-  text: fault === 'newer' ? kit.r.pick(['2', BIG, '1e300']) : kit.r.pick(VERSIONS),
-  canonical: '1',
-});
+
+function version(kit: Kit, fault: Fault): Spelled {
+  return {
+    text: fault === 'newer' ? kit.r.pick(['2', BIG, '1e300']) : kit.r.pick(VERSIONS),
+    canonical: '1',
+  };
+}
+
 const COUNTS: [string, string | null][] = [
   ['3', '3'],
   ['3.0000000000000000001', '3'],
@@ -1520,17 +1629,17 @@ function* samples(
   dangerous: boolean,
   count = FILES,
 ): Generator<Sample & { fault: Fault; dangerous: number }> {
-  const r = random(SEED + (dangerous ? 0 : 1));
+  const random = createRandom(SEED + (dangerous ? 0 : 1));
 
   for (let i = 0; i < count; i++) {
     const kit: Kit = {
-      r,
+      r: random,
       dangerous: 0,
       foreign: () => {
-        let text = randomNumber(r);
+        let text = randomNumber(random);
 
         while (!dangerous && isDangerous(text)) {
-          text = randomNumber(r);
+          text = randomNumber(random);
         }
 
         if (isDangerous(text)) {
@@ -1540,7 +1649,7 @@ function* samples(
         return { text, canonical: isDangerous(text) ? text : plain(text) };
       },
     };
-    const fault = i % 3 === 2 ? r.pick(FAULTS) : null;
+    const fault = i % 3 === 2 ? random.pick(FAULTS) : null;
     const sample = build(kit, fault);
 
     yield { ...sample, fault, dangerous: kit.dangerous };

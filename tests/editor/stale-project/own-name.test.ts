@@ -3,12 +3,12 @@
 // for. One save puts X with its contracts under the name of its id; the files of others stay byte for byte.
 import { describe, expect, it } from 'vitest';
 import {
-  X,
-  Z,
+  SCHEMA_X,
+  SCHEMA_Z,
   namesake,
   part,
   schemaOf,
-  text,
+  toJsonText,
   without,
 } from '@tests/storage/stale-project/support';
 import { edited, until } from './stage';
@@ -34,15 +34,15 @@ const NEXT_C = 'schemas/x-sch-x-2.contracts.json';
 const TWO = 'schemas/x-2.json';
 
 describe('S-1 one save puts the lost schema with its contracts', () => {
-  it.each<[string, boolean, (s: Stage) => unknown, (s: Stage) => Promise<unknown>]>([
-    ['a field, "Save"', false, (s) => s.retitle('f'), (s) => s.save()],
-    ['a reversal, "Save"', false, (s) => s.reverse(), (s) => s.save()],
-    ['a sheet, "Save"', false, (s) => s.move(40), (s) => s.save()],
+  it.each<[string, boolean, (stage: Stage) => unknown, (stage: Stage) => Promise<unknown>]>([
+    ['a field, "Save"', false, (stage) => stage.retitle('f'), (stage) => stage.save()],
+    ['a reversal, "Save"', false, (stage) => stage.reverse(), (stage) => stage.save()],
+    ['a sheet, "Save"', false, (stage) => stage.move(40), (stage) => stage.save()],
     [
       'a field, the autosave',
       true,
-      (s) => s.retitle('f'),
-      (s) => until(() => expect(s.status()).toBe('saved')),
+      (stage) => stage.retitle('f'),
+      (stage) => until(() => expect(stage.status()).toBe('saved')),
     ],
   ])('%s', async (_label, autosave, edit, save) => {
     const { s, yours } = await mishap({ autosave });
@@ -83,34 +83,38 @@ it.each<[string, Record<string, string>]>([
 
 it.each<[string, string, boolean]>([
   ['of a third schema, never read', THIRD, true],
-  ['of X itself, of a newer version', text({ ...schemaOf(X.id, 'x'), formatVersion: 99 }), false],
+  [
+    'of X itself, of a newer version',
+    toJsonText({ ...schemaOf(SCHEMA_X.id, 'x'), formatVersion: 99 }),
+    false,
+  ],
 ])('S-7 x-2.json is %s, the trouble stays', async (_label, content, broken) => {
-  const s = await edited();
+  const stage = await edited();
 
-  await namesake(s.w);
-  await s.w.put(TWO, content);
+  await namesake(stage.w);
+  await stage.w.put(TWO, content);
 
   if (broken) {
-    s.st.break('readBytes', TWO);
+    stage.st.break('readBytes', TWO);
   }
 
-  const yours = await filesOfY(s);
+  const yours = await filesOfY(stage);
 
-  await s.session.rename(Z.id, 'New');
-  s.retitle('f');
-  await s.save();
-  await isWhole(s, OWN);
-  expect(await s.w.get(TWO)).toBe(content);
-  expect(await filesOfY(s)).toEqual(yours);
+  await stage.session.rename(SCHEMA_Z.id, 'New');
+  stage.retitle('f');
+  await stage.save();
+  await isWhole(stage, OWN);
+  expect(await stage.w.get(TWO)).toBe(content);
+  expect(await filesOfY(stage)).toEqual(yours);
 });
 
 it('S-8 the folder is not read for several writes: the name does not grow, the save passes', async () => {
   const { s, yours } = await mishap({ trouble: 'forever' });
 
   for (const name of ['Two', 'Three']) {
-    await s.session.rename(Z.id, name);
+    await s.session.rename(SCHEMA_Z.id, name);
     expect(fileInWindow(s)).toBe(OWN);
-    expect(await s.w.fileOf(X.id)).toBeUndefined();
+    expect(await s.w.fileOf(SCHEMA_X.id)).toBeUndefined();
   }
 
   s.retitle('f');
@@ -123,9 +127,9 @@ it('S-8 the folder is not read for several writes: the name does not grow, the s
 it('S-9 X is brought back from outside under another name: the save goes there', async () => {
   const { s, yours } = await mishap();
 
-  await s.w.put('schemas/x-9.json', text(s.editor().schema));
-  await s.w.put('schemas/x-9.contracts.json', text(docOf(s)));
-  await s.w.edit((all) => [...all, { id: X.id, file: 'schemas/x-9.json', name: 'x' }]);
+  await s.w.put('schemas/x-9.json', toJsonText(s.editor().schema));
+  await s.w.put('schemas/x-9.contracts.json', toJsonText(docOf(s)));
+  await s.w.edit((all) => [...all, { id: SCHEMA_X.id, file: 'schemas/x-9.json', name: 'x' }]);
   s.retitle('f');
   await s.save();
   await isWhole(s, 'schemas/x-9.json');
@@ -138,7 +142,7 @@ it('S-10 project.json is erased while X is lost: the next rename makes a project
 
   // the window learnt of Y by the rename
   await s.w.remove(MANIFEST);
-  expect(await s.session.rename(Z.id, 'Newer')).toEqual({ ok: true });
+  expect(await s.session.rename(SCHEMA_Z.id, 'Newer')).toEqual({ ok: true });
   await isWhole(s, OWN);
   const files = (await s.w.places()).map(([, file]) => file.toLowerCase());
 
@@ -150,16 +154,16 @@ it('S-10 project.json is erased while X is lost: the next rename makes a project
 });
 
 describe('S-17 the contracts were never loaded: the window speaks of X, not of Y', () => {
-  it.each<[string, (s: Stage) => Promise<unknown>]>([
+  it.each<[string, (stage: Stage) => Promise<unknown>]>([
     [
       'the view is entered',
-      async (s) => {
-        await s.open().contracts.enter();
+      async (stage) => {
+        await stage.open().contracts.enter();
 
-        return s.editor().contracts;
+        return stage.editor().contracts;
       },
     ],
-    ['an export with contracts', (s) => s.open().contracts.readForExport()],
+    ['an export with contracts', (stage) => stage.open().contracts.readForExport()],
   ])('%s', async (_label, act) => {
     const { s } = await mishap({ loaded: false });
     const before = await s.w.snap();
@@ -193,10 +197,10 @@ it('S-18 the file under the name of the id is not read at the save: refused, the
   expect(await filesOfY(s)).toEqual(yours);
 });
 
-const HANDS: [string, (s: Stage) => unknown][] = [
-  ['a field', (s) => s.retitle('f')],
-  ['a reversal', (s) => s.reverse()],
-  ['the sheet', (s) => s.move(40)],
+const HANDS: [string, (stage: Stage) => unknown][] = [
+  ['a field', (stage) => stage.retitle('f')],
+  ['a reversal', (stage) => stage.reverse()],
+  ['the sheet', (stage) => stage.move(40)],
 ];
 
 it.each(HANDS)(
@@ -205,9 +209,9 @@ it.each(HANDS)(
     const { s, yours } = await mishap();
 
     failOnce(s, 'readBytes', OWN);
-    await s.session.rename(Z.id, 'Newer');
+    await s.session.rename(SCHEMA_Z.id, 'Newer');
     // nobody knows what lies there: the entry waits in the window, under the same name
-    expect(await s.w.fileOf(X.id)).toBeUndefined();
+    expect(await s.w.fileOf(SCHEMA_X.id)).toBeUndefined();
     expect(fileInWindow(s)).toBe(OWN);
     edit(s);
     await s.save();
@@ -222,7 +226,7 @@ it.each(HANDS)(
   async (_l, edit) => {
     const { s, yours } = await mishap();
 
-    await s.w.edit((all) => [...all, { id: X.id, file: OWN, name: 'x' }]);
+    await s.w.edit((all) => [...all, { id: SCHEMA_X.id, file: OWN, name: 'x' }]);
     edit(s);
     await s.save();
     await isWhole(s, OWN);
@@ -241,9 +245,9 @@ describe('AC-10 a file of another, or of nobody known, lies under the name of th
     const { s } = await mishap({ lying });
 
     await s.w.remove(MANIFEST);
-    expect(await s.session.remove(X.id)).toEqual({ ok: true });
+    expect(await s.session.remove(SCHEMA_X.id)).toEqual({ ok: true });
     expect(part(await s.w.snap(), [OWN, OWN_C])).toEqual(lying);
-    expect((await s.w.places()).map(([id]) => id)).not.toContain(X.id);
+    expect((await s.w.places()).map(([id]) => id)).not.toContain(SCHEMA_X.id);
   });
 
   it.each(
@@ -255,8 +259,8 @@ describe('AC-10 a file of another, or of nobody known, lies under the name of th
     async (_l, _h, lying, edit) => {
       const { s, yours } = await mishap({ lying });
 
-      expect(await s.session.rename(Z.id, 'Newer')).toEqual({ ok: true });
-      expect(await s.w.fileOf(X.id)).toBeUndefined();
+      expect(await s.session.rename(SCHEMA_Z.id, 'Newer')).toEqual({ ok: true });
+      expect(await s.w.fileOf(SCHEMA_X.id)).toBeUndefined();
       expect(fileInWindow(s)).toBe(NEXT);
       edit(s);
       await s.save();
@@ -274,8 +278,8 @@ describe('AC-10 a file of another, or of nobody known, lies under the name of th
 
       s.st.break('list', 'schemas');
       s.st.break('readBytes', OWN);
-      expect(await s.session.rename(Z.id, 'Newer')).toEqual({ ok: true });
-      expect(await s.w.fileOf(X.id)).toBeUndefined();
+      expect(await s.session.rename(SCHEMA_Z.id, 'Newer')).toEqual({ ok: true });
+      expect(await s.w.fileOf(SCHEMA_X.id)).toBeUndefined();
       expect(fileInWindow(s)).toBe(OWN);
       s.retitle('f');
       await s.save();

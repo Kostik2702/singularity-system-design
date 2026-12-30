@@ -3,10 +3,12 @@ import { abcSchema, blankSchema } from '@/model/fixtures';
 import { SHEET_LAST, SHEET_LIMIT, SNAP_STEP } from './metrics';
 import { clampPoint, countBeyondLimit, limitedMoves } from './sheet-limit';
 
-const move = (fx: number, fy: number, tx: number, ty: number) => ({
-  from: { x: fx, y: fy },
-  to: { x: tx, y: ty },
-});
+function move(fx: number, fy: number, tx: number, ty: number) {
+  return {
+    from: { x: fx, y: fy },
+    to: { x: tx, y: ty },
+  };
+}
 
 describe('the limit of the sheet', () => {
   it('is 8000, and its last place on the grid is 7992', () => {

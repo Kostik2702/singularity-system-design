@@ -11,16 +11,19 @@ type Store = ReturnType<typeof readyStore>['store'];
 /** One answer of a save: resolves with `ok`, or rejects with an error that carries `fail`. */
 type Step = { ok?: object; fail?: object; during?: () => void };
 
-const editContracts = (store: Store) =>
-  store.getState().dispatch({
+function editContracts(store: Store) {
+  return store.getState().dispatch({
     type: 'setContractValue',
     edgeId: 'web',
     contractId: 'h1',
     path: ['title'],
     value: 'Edited',
   });
-const editSheet = (store: Store) =>
-  store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
+}
+
+function editSheet(store: Store) {
+  return store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
+}
 
 function setup({ doc = contractsDoc() as ContractsFile, autosave = false } = {}) {
   const { store } = readyStore(doc);
@@ -76,20 +79,24 @@ function setup({ doc = contractsDoc() as ContractsFile, autosave = false } = {})
     schema,
     contracts,
     save,
-    setGone: () => (gone = true),
+    setGone: () => {
+      gone = true;
+
+      return gone;
+    },
     state: () => store.getState(),
   };
 }
 
 /** An edit of the contracts, the record of the schema comes back by another action, "Undo". */
 async function held(options?: Parameters<typeof setup>[0]) {
-  const s = setup(options);
+  const stage = setup(options);
 
-  editContracts(s.store);
-  await s.persistence.bringContracts();
-  s.state().undo();
+  editContracts(stage.store);
+  await stage.persistence.bringContracts();
+  stage.state().undo();
 
-  return s;
+  return stage;
 }
 
 afterEach(() => {
@@ -98,54 +105,54 @@ afterEach(() => {
 
 describe('contracts that did not go beside the returned record', () => {
   it('the call writes nothing, and "Undo" does not make them saved', async () => {
-    const s = await held();
+    const stage = await held();
 
-    expect(s.log).toEqual([]);
-    expect(s.persistence.hasUnsavedChanges()).toBe(true);
-    expect(s.persistence.hasSettledContracts()).toBe(false);
-    expect(s.persistence.status).toBe('dirty');
+    expect(stage.log).toEqual([]);
+    expect(stage.persistence.hasUnsavedChanges()).toBe(true);
+    expect(stage.persistence.hasSettledContracts()).toBe(false);
+    expect(stage.persistence.status).toBe('dirty');
   });
 
   it('nor do "Redo" and "Undo" again', async () => {
-    const s = await held();
+    const stage = await held();
 
-    s.state().redo();
-    s.state().undo();
-    expect(s.persistence.status).toBe('dirty');
-    expect(await s.save()).toEqual(['contracts untouched']);
+    stage.state().redo();
+    stage.state().undo();
+    expect(stage.persistence.status).toBe('dirty');
+    expect(await stage.save()).toEqual(['contracts untouched']);
   });
 
   it('with the edit undone they are written as unedited, and then nothing is left', async () => {
-    const s = await held();
+    const stage = await held();
 
-    expect(await s.save()).toEqual(['contracts untouched']);
-    expect(s.persistence.status).toBe('saved');
-    expect(await s.save()).toEqual([]);
-    editContracts(s.store);
-    expect(await s.save()).toEqual(['contracts']);
-    s.state().undo();
-    expect(await s.save()).toEqual(['contracts']);
+    expect(await stage.save()).toEqual(['contracts untouched']);
+    expect(stage.persistence.status).toBe('saved');
+    expect(await stage.save()).toEqual([]);
+    editContracts(stage.store);
+    expect(await stage.save()).toEqual(['contracts']);
+    stage.state().undo();
+    expect(await stage.save()).toEqual(['contracts']);
   });
 
   it('with the edit standing they are written as edited, and the hold ends with that write', async () => {
-    const s = setup();
+    const stage = setup();
 
-    editContracts(s.store);
-    await s.persistence.bringContracts();
-    expect(await s.save()).toEqual(['contracts']);
-    expect(s.persistence.status).toBe('saved');
-    s.state().undo();
-    expect(await s.save()).toEqual(['contracts']);
+    editContracts(stage.store);
+    await stage.persistence.bringContracts();
+    expect(await stage.save()).toEqual(['contracts']);
+    expect(stage.persistence.status).toBe('saved');
+    stage.state().undo();
+    expect(await stage.save()).toEqual(['contracts']);
   });
 
   it('an edit undone during their edited write: the old state is written back as edited', async () => {
-    const s = setup();
+    const stage = setup();
 
-    editContracts(s.store);
-    await s.persistence.bringContracts();
-    s.contracts.push({ during: () => s.state().undo() });
-    expect(await s.save()).toEqual(['contracts', 'contracts']);
-    expect(s.persistence.status).toBe('saved');
+    editContracts(stage.store);
+    await stage.persistence.bringContracts();
+    stage.contracts.push({ during: () => stage.state().undo() });
+    expect(await stage.save()).toEqual(['contracts', 'contracts']);
+    expect(stage.persistence.status).toBe('saved');
   });
 
   it('forgetStale of the contracts drops the hold', () => {
@@ -170,108 +177,108 @@ describe('contracts that did not go beside the returned record', () => {
     ['a refusal', {}],
     ['a refused stamp of a written file', { hasWrittenContracts: true }],
   ])('%s: every repeat of the unedited write is the same', async (_name, fail) => {
-    const s = await held();
+    const stage = await held();
 
-    s.contracts.push({ fail }, { fail });
-    expect(await s.save()).toEqual(['contracts untouched']);
-    expect(s.persistence.status).toBe('error');
-    expect(await s.save()).toEqual(['contracts untouched']);
-    expect(await s.save()).toEqual(['contracts untouched']);
-    expect(s.persistence.status).toBe('saved');
+    stage.contracts.push({ fail }, { fail });
+    expect(await stage.save()).toEqual(['contracts untouched']);
+    expect(stage.persistence.status).toBe('error');
+    expect(await stage.save()).toEqual(['contracts untouched']);
+    expect(await stage.save()).toEqual(['contracts untouched']);
+    expect(stage.persistence.status).toBe('saved');
   });
 
   it('the edit is refused, then undone: the repeat is unedited', async () => {
-    const s = setup();
+    const stage = setup();
 
-    editContracts(s.store);
-    await s.persistence.bringContracts();
-    s.contracts.push({ fail: {} });
-    expect(await s.save()).toEqual(['contracts']);
-    s.state().undo();
-    expect(await s.save()).toEqual(['contracts untouched']);
-    expect(s.persistence.status).toBe('saved');
+    editContracts(stage.store);
+    await stage.persistence.bringContracts();
+    stage.contracts.push({ fail: {} });
+    expect(await stage.save()).toEqual(['contracts']);
+    stage.state().undo();
+    expect(await stage.save()).toEqual(['contracts untouched']);
+    expect(stage.persistence.status).toBe('saved');
   });
 
   it('G-8: the record is lost again and the save of an edited sheet brings it back', async () => {
-    const s = await held();
+    const stage = await held();
 
-    editSheet(s.store);
-    s.schema.push({ ok: { hasSchemaReturned: true } });
-    expect(await s.save()).toEqual(['schema', 'contracts untouched']);
-    expect(s.persistence.status).toBe('saved');
+    editSheet(stage.store);
+    stage.schema.push({ ok: { hasSchemaReturned: true } });
+    expect(await stage.save()).toEqual(['schema', 'contracts untouched']);
+    expect(stage.persistence.status).toBe('saved');
   });
 
   it('G-8: the record is lost again and "Save the schema" brings it back', async () => {
-    const s = await held();
+    const stage = await held();
 
-    s.setGone();
-    s.schema.push({ ok: { hasSchemaReturned: true } });
-    expect(await s.save()).toEqual(['schema onlyGone', 'contracts untouched']);
-    expect(s.persistence.status).toBe('saved');
+    stage.setGone();
+    stage.schema.push({ ok: { hasSchemaReturned: true } });
+    expect(await stage.save()).toEqual(['schema onlyGone', 'contracts untouched']);
+    expect(stage.persistence.status).toBe('saved');
   });
 
   it('"Save the schema" beside a sheet left as it lay keeps the contracts (G-53)', async () => {
-    const s = await held();
+    const stage = await held();
 
-    s.setGone();
-    s.schema.push({ ok: { isSheetKept: true } });
-    expect(await s.save()).toEqual(['schema onlyGone', 'contracts keep']);
+    stage.setGone();
+    stage.schema.push({ ok: { isSheetKept: true } });
+    expect(await stage.save()).toEqual(['schema onlyGone', 'contracts keep']);
   });
 
   it('G-8: the contracts are refused after the second return, then the edit is undone', async () => {
-    const s = setup();
+    const stage = setup();
 
-    editSheet(s.store);
-    editContracts(s.store);
-    await s.persistence.bringContracts();
-    s.schema.push({ ok: { hasSchemaReturned: true } });
-    s.contracts.push({ fail: {} });
-    expect(await s.save()).toEqual(['schema', 'contracts']);
-    s.state().undo();
-    expect(await s.save()).toEqual(['contracts untouched']);
+    editSheet(stage.store);
+    editContracts(stage.store);
+    await stage.persistence.bringContracts();
+    stage.schema.push({ ok: { hasSchemaReturned: true } });
+    stage.contracts.push({ fail: {} });
+    expect(await stage.save()).toEqual(['schema', 'contracts']);
+    stage.state().undo();
+    expect(await stage.save()).toEqual(['contracts untouched']);
   });
 
   it('autosave writes them after "Undo", once', async () => {
     vi.useFakeTimers();
-    const s = setup({ autosave: true });
+    const stage = setup({ autosave: true });
 
-    editContracts(s.store);
-    await s.persistence.bringContracts();
-    s.state().undo();
+    editContracts(stage.store);
+    await stage.persistence.bringContracts();
+    stage.state().undo();
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
-    expect(s.log).toEqual(['contracts untouched']);
-    expect(s.persistence.status).toBe('saved');
+    expect(stage.log).toEqual(['contracts untouched']);
+    expect(stage.persistence.status).toBe('saved');
     await vi.advanceTimersByTimeAsync(2 * AUTOSAVE_DELAY_MS);
-    expect(s.log).toEqual(['contracts untouched']);
+    expect(stage.log).toEqual(['contracts untouched']);
   });
 
   it('a document empty after "Undo" is unsaved until its unedited write', async () => {
-    const s = setup({ doc: emptyContractsFile('sch_1') });
+    const stage = setup({ doc: emptyContractsFile('sch_1') });
 
-    s.state().dispatch({ type: 'addContract', edgeId: 'web', contract: http('new') });
-    await s.persistence.bringContracts();
-    s.state().undo();
-    expect(s.persistence.status).toBe('dirty');
-    expect(await s.save()).toEqual(['contracts untouched']);
-    expect(s.persistence.status).toBe('saved');
+    stage.state().dispatch({ type: 'addContract', edgeId: 'web', contract: http('new') });
+    await stage.persistence.bringContracts();
+    stage.state().undo();
+    expect(stage.persistence.status).toBe('dirty');
+    expect(await stage.save()).toEqual(['contracts untouched']);
+    expect(stage.persistence.status).toBe('saved');
   });
 
   it('a reversal keeps its order and is no half of one', async () => {
-    const s = setup();
+    const stage = setup();
 
-    s.state().dispatch({ type: 'reverseEdge', id: 'in' });
-    await s.persistence.bringContracts();
-    expect(s.state()).toMatchObject({ hasUnsavedLink: true, hasHalfSavedLink: false });
-    expect(await s.save()).toEqual(['contracts', 'schema']);
+    stage.state().dispatch({ type: 'reverseEdge', id: 'in' });
+    await stage.persistence.bringContracts();
+    expect(stage.state()).toMatchObject({ hasUnsavedLink: true, hasHalfSavedLink: false });
+    expect(await stage.save()).toEqual(['contracts', 'schema']);
   });
 
   it('nothing was edited at the call: nothing stays unsaved after a later edit is undone', async () => {
-    const s = setup();
+    const stage = setup();
 
-    await s.persistence.bringContracts();
-    expect(s.log).toEqual(['contracts untouched']);
-    editContracts(s.store);
-    s.state().undo();
-    expect(s.persistence.status).toBe('saved');
+    await stage.persistence.bringContracts();
+    expect(stage.log).toEqual(['contracts untouched']);
+    editContracts(stage.store);
+    stage.state().undo();
+    expect(stage.persistence.status).toBe('saved');
   });
 });

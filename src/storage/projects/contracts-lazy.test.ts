@@ -106,7 +106,7 @@ describe('the loaded code is called at once', () => {
     unwrap(await loadContracts({ adapter: storage, project: made.project }, id));
     const { adapter, taken } = watched(storage);
     // no `await` between the call and the check: an `import()` of any kind would leave `taken` empty
-    const reached = async <T>(call: () => Promise<T>): Promise<T> => {
+    const reached = async <Value>(call: () => Promise<Value>): Promise<Value> => {
       taken.length = 0;
       const pending = call();
 

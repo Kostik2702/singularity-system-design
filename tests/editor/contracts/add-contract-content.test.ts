@@ -17,14 +17,17 @@ import {
   editTitle,
   http as httpOf,
   settleAll,
-  world,
+  createWorld,
 } from '@tests/editor/session-contracts/support';
 
 type Raw = Record<string, unknown>;
 type FormName = 'http' | 'websocket' | 'grpc' | 'async' | 'data' | 'generic';
 const FORMS: FormName[] = ['http', 'websocket', 'grpc', 'async', 'data', 'generic'];
 
-const F = (id: string) => ({ id, name: id, type: 'string', required: true, description: 'd' });
+function field(id: string) {
+  return { id, name: id, type: 'string', required: true, description: 'd' };
+}
+
 const COMMON = { title: 't', description: 'd', responsibility: { from: 'a', to: 'b' } };
 const MINIMAL: Record<FormName, Raw> = {
   http: { method: 'GET', path: '' },
@@ -34,7 +37,11 @@ const MINIMAL: Record<FormName, Raw> = {
   data: { operation: 'read', object: '' },
   generic: { operation: '' },
 };
-const min = (form: FormName, id = 'n1'): Raw => ({ id, form, ...structuredClone(MINIMAL[form]) });
+
+function min(form: FormName, id = 'n1'): Raw {
+  return { id, form, ...structuredClone(MINIMAL[form]) };
+}
+
 const CODES = [{ id: 'e1', code: '404', description: 'd' }, { id: 'e2' }];
 /** Every key of the form and of its parts is filled. */
 const FULL: Record<FormName, Raw> = {
@@ -42,19 +49,19 @@ const FULL: Record<FormName, Raw> = {
     ...COMMON,
     method: 'POST',
     path: '/o/{id}',
-    pathParams: [F('p1')],
-    query: [F('q1')],
-    headers: [F('h1')],
+    pathParams: [field('p1')],
+    query: [field('q1')],
+    headers: [field('h1')],
     contentType: 'application/json',
-    body: [F('b1')],
+    body: [field('b1')],
     example: '{}',
     responses: [
       {
         id: 'r1',
         status: 201,
         description: 'd',
-        headers: [F('rh')],
-        body: [F('rb')],
+        headers: [field('rh')],
+        body: [field('rb')],
         example: 'x',
       },
     ],
@@ -62,14 +69,14 @@ const FULL: Record<FormName, Raw> = {
   websocket: {
     ...COMMON,
     path: '/ws',
-    message: { name: 'Hi', direction: 'forward', fields: [F('f1')], example: 'x' },
+    message: { name: 'Hi', direction: 'forward', fields: [field('f1')], example: 'x' },
     replies: [
       {
         id: 'y1',
         name: 'R',
         direction: 'backward',
         when: 'w',
-        fields: [F('f2')],
+        fields: [field('f2')],
         example: 'x',
       },
     ],
@@ -80,9 +87,9 @@ const FULL: Record<FormName, Raw> = {
     service: 'S',
     method: 'M',
     call: 'unary',
-    metadata: [F('m1')],
-    request: { message: 'Req', fields: [F('f1')], example: 'x' },
-    response: { message: 'Res', fields: [F('f2')], example: 'x' },
+    metadata: [field('m1')],
+    request: { message: 'Req', fields: [field('f1')], example: 'x' },
+    response: { message: 'Res', fields: [field('f2')], example: 'x' },
     errors: [{ id: 'e1', status: 'NOT_FOUND', description: 'd' }],
   },
   async: {
@@ -90,8 +97,8 @@ const FULL: Record<FormName, Raw> = {
     name: 'Created',
     channel: 'orders',
     direction: 'forward',
-    headers: [F('h1')],
-    payload: [F('p1')],
+    headers: [field('h1')],
+    payload: [field('p1')],
     example: 'x',
     errors: [{ id: 'e1' }],
   },
@@ -99,10 +106,10 @@ const FULL: Record<FormName, Raw> = {
     ...COMMON,
     operation: 'write',
     object: 'orders',
-    condition: [F('c1')],
+    condition: [field('c1')],
     conditionText: 'x',
-    data: [F('d1')],
-    result: [F('r1')],
+    data: [field('d1')],
+    result: [field('r1')],
     example: 'x',
     errors: CODES,
     consistency: 'strong',
@@ -110,24 +117,37 @@ const FULL: Record<FormName, Raw> = {
   generic: {
     ...COMMON,
     operation: 'Upload',
-    input: [F('i1')],
-    output: [F('o1')],
+    input: [field('i1')],
+    output: [field('o1')],
     inputExample: 'x',
     outputExample: 'y',
     errors: [{ id: 'e1' }],
   },
 };
-const full = (form: FormName): Raw => ({ id: 'n1', form, ...structuredClone(FULL[form]) });
 
-const as = (c: unknown) => c as Contract;
-const add = (contract: unknown, at: object = {}) =>
-  ({ type: 'addContract', edgeId: 'web', contract, ...at }) as EditorCommand;
-const storeWith = (web: unknown[] = [httpOf('h1')]) =>
-  readyStore({ ...emptyContractsFile('sch_1'), edges: { web: web as Contract[] } }).store;
-const listOf = (store: EditorStore, edgeId = 'web') =>
-  (readyDoc(store).edges[edgeId] ?? []) as unknown as Raw[];
-const countOf = (store: EditorStore, edgeId = 'web') =>
-  store.getState().schema.edges.find((e) => e.id === edgeId)?.contractCount ?? 0;
+function full(form: FormName): Raw {
+  return { id: 'n1', form, ...structuredClone(FULL[form]) };
+}
+
+function as(item: unknown) {
+  return item as Contract;
+}
+
+function add(contract: unknown, at: object = {}) {
+  return { type: 'addContract', edgeId: 'web', contract, ...at } as EditorCommand;
+}
+
+function storeWith(web: unknown[] = [httpOf('h1')]) {
+  return readyStore({ ...emptyContractsFile('sch_1'), edges: { web: web as Contract[] } }).store;
+}
+
+function listOf(store: EditorStore, edgeId = 'web') {
+  return (readyDoc(store).edges[edgeId] ?? []) as unknown as Raw[];
+}
+
+function countOf(store: EditorStore, edgeId = 'web') {
+  return store.getState().schema.edges.find((edge) => edge.id === edgeId)?.contractCount ?? 0;
+}
 
 function answer(store: EditorStore, command: EditorCommand): string {
   const result = store.getState().dispatch(command);
@@ -161,7 +181,7 @@ describe('S-1 the blank of every form is added', () => {
     ['http', 'async', { method: 'GET', path: '' }],
   ])('%s on a %s edge', (form, type, values) => {
     const schema = contractsSchema();
-    const web = schema.edges.find((e) => e.id === 'web')!;
+    const web = schema.edges.find((edge) => edge.id === 'web')!;
 
     web.type = type;
     delete web.contractCount;
@@ -180,18 +200,18 @@ describe('S-2 / S-8 the contract outlives save and reopen', () => {
   const DAMAGED = { id: 'bad', form: 'http', method: 'GET', 'x-keep': [1] };
 
   async function roundTrip(contract: Raw) {
-    const w = await world({
+    const world = await createWorld({
       index: { e1: 1 },
       c: ({ alpha }) => docOf(alpha, { e1: [as(structuredClone(DAMAGED))] }),
     });
 
-    await w.open().contracts.enter();
-    expect(answer(w.open().store, add(structuredClone(contract), { edgeId: 'e1' }))).toBe('ok');
-    await w.open().persistence.save();
-    expect(w.writesOfC()).toHaveLength(1);
+    await world.open().contracts.enter();
+    expect(answer(world.open().store, add(structuredClone(contract), { edgeId: 'e1' }))).toBe('ok');
+    await world.open().persistence.save();
+    expect(world.writesOfC()).toHaveLength(1);
     const again = createProjectSession({
-      storage: w.storage,
-      initial: unwrap(await openProject(w.storage, w.project.dir)),
+      storage: world.storage,
+      initial: unwrap(await openProject(world.storage, world.project.dir)),
       isAutosaveOn: () => false,
       onLeave: () => undefined,
     });
@@ -200,7 +220,7 @@ describe('S-2 / S-8 the contract outlives save and reopen', () => {
     await settleAll();
     const opened = again.getSnapshot().session!;
 
-    expect(opened.store).not.toBe(w.open().store);
+    expect(opened.store).not.toBe(world.open().store);
     await opened.contracts.enter();
     const [damaged, added] = listOf(opened.store, 'e1');
 
@@ -277,11 +297,11 @@ describe('S-4 a value of a wrong type', () => {
 });
 
 describe('S-5 a wrong part inside', () => {
-  const holes = [F('a'), F('b')];
+  const holes = [field('a'), field('b')];
 
   delete (holes as unknown[])[0];
   it.each<[string, FormName, Raw]>([
-    ['second query field without type', 'http', { query: [F('a'), { id: 'b', name: 'b' }] }],
+    ['second query field without type', 'http', { query: [field('a'), { id: 'b', name: 'b' }] }],
     ['status is a text', 'http', { responses: [{ id: 'r', status: '200' }] }],
     ['status NaN', 'http', { responses: [{ id: 'r', status: NaN }] }],
     [
@@ -293,12 +313,12 @@ describe('S-5 a wrong part inside', () => {
     [
       'message field with empty id',
       'websocket',
-      { message: { name: 'n', direction: 'forward', fields: [F('')] } },
+      { message: { name: 'n', direction: 'forward', fields: [field('')] } },
     ],
     ['reply without direction', 'websocket', { replies: [{ id: 'r', name: 'n' }] }],
     ['error without status', 'grpc', { errors: [{ id: 'e' }] }],
     ['request field without name', 'grpc', { request: { fields: [{ id: 'f', type: 't' }] } }],
-    ['required is a text', 'async', { payload: [{ ...F('a'), required: 'yes' }] }],
+    ['required is a text', 'async', { payload: [{ ...field('a'), required: 'yes' }] }],
     ['a list with a hole', 'async', { headers: holes }],
     ['code is a number', 'data', { errors: [{ id: 'e', code: 404 }] }],
     ['responsibility from 5', 'data', { responsibility: { from: 5 } }],
@@ -322,9 +342,9 @@ const VALUES: unknown[] = [
   [],
   {},
   'forward',
-  [F('z')],
+  [field('z')],
   [{ name: 'n', type: 't' }],
-  [F('z'), F('z')],
+  [field('z'), field('z')],
   [{ id: 'constructor' }],
   [null],
   { name: 'n', direction: 'forward' },
@@ -344,7 +364,7 @@ function paths(value: unknown, at: Path = []): Path[] {
   }
 
   return [
-    ...Object.entries(value).flatMap(([k, v]) => [[...at, k], ...paths(v, [...at, k])]),
+    ...Object.entries(value).flatMap(([key, item]) => [[...at, key], ...paths(item, [...at, key])]),
     [...at, 'x-note'],
   ];
 }
@@ -372,7 +392,7 @@ function mutate(base: Raw, path: Path, how: 'delete' | { value: unknown }): Raw 
  * The whole value is data of JSON (SSD-812 FR-2): null, a text, a flag, a finite number, a list without a hole and
  * without `undefined`, a plain object whose `undefined` keys are left out. Written here, not taken from the code.
  */
-function wholeJson(value: unknown): boolean {
+function isWholeJson(value: unknown): boolean {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') {
     return true;
   }
@@ -382,14 +402,14 @@ function wholeJson(value: unknown): boolean {
   }
 
   if (Array.isArray(value)) {
-    return Object.keys(value).length === value.length && value.every((item) => wholeJson(item));
+    return Object.keys(value).length === value.length && value.every((item) => isWholeJson(item));
   }
 
   if (typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) {
     return false;
   }
 
-  return Object.values(value).every((item) => item === undefined || wholeJson(item));
+  return Object.values(value).every((item) => item === undefined || isWholeJson(item));
 }
 
 describe('S-6 the answer equals what readContract reads (FR-2), nested parts too', () => {
@@ -399,7 +419,7 @@ describe('S-6 the answer equals what readContract reads (FR-2), nested parts too
     let refused = 0;
 
     for (const base of [full(form), min(form)]) {
-      const all = paths(base).filter((p) => p[0] !== 'id' && p[0] !== 'form');
+      const all = paths(base).filter((path) => path[0] !== 'id' && path[0] !== 'form');
 
       // keys of the form that the minimal contract does not have
       for (const key of Object.keys(FULL[form])) {
@@ -416,7 +436,7 @@ describe('S-6 the answer equals what readContract reads (FR-2), nested parts too
 
         for (const contract of cases) {
           // SSD-812 FR-2: a value that is not JSON is refused also where the form does not judge it
-          const known = readContract(structuredClone(contract)).isKnown && wholeJson(contract);
+          const known = readContract(structuredClone(contract)).isKnown && isWholeJson(contract);
           const store = storeWith();
           const result = store.getState().dispatch(add(contract));
 
@@ -542,33 +562,33 @@ describe('S-11 a refusal leaves no trace in the store or on the disk', () => {
     ['grpc error without status', { ...min('grpc'), errors: [{ id: 'e' }] }],
     ['null', null],
   ])('%s', async (_n, contract) => {
-    const w = await world({
+    const world = await createWorld({
       index: { e1: 1 },
       c: ({ alpha }) => docOf(alpha, { e1: [httpOf('c1', { title: 'A' })] }),
     });
-    const { store } = w.open();
+    const { store } = world.open();
 
-    await w.open().contracts.enter();
-    expect(editTitle(w, 'B')).toEqual({ ok: true });
+    await world.open().contracts.enter();
+    expect(editTitle(world, 'B')).toEqual({ ok: true });
     store.getState().undo();
     expect(store.getState()).toMatchObject({
       canRedo: true,
       isDirty: false,
       hasUnsavedContracts: false,
     });
-    const disk = await w.onDisk();
+    const disk = await world.onDisk();
     const state = store.getState();
 
     expect(answer(store, add(contract, { edgeId: 'e1' }))).toBe('invalid_path');
     expect(store.getState()).toBe(state);
     expect(countOf(store, 'e1')).toBe(1);
-    await w.open().persistence.save();
-    expect(w.writesOfC()).toEqual([]);
-    expect(await w.onDisk()).toEqual(disk);
+    await world.open().persistence.save();
+    expect(world.writesOfC()).toEqual([]);
+    expect(await world.onDisk()).toEqual(disk);
     store.getState().redo();
     expect(listOf(store, 'e1')[0]!['title']).toBe('B');
-    await w.open().persistence.save();
-    expect(w.writesOfC()).toHaveLength(1);
+    await world.open().persistence.save();
+    expect(world.writesOfC()).toHaveLength(1);
   });
 });
 
@@ -582,7 +602,7 @@ describe('S-12 one step of undo and redo, also next to damaged and newer contrac
       { id: 'h2', form: 'x-old', title: 7 },
     ];
     const store = storeWith(structuredClone(neighbours));
-    const ids = () => listOf(store).map((c) => c['id']);
+    const ids = () => listOf(store).map((otherContract) => otherContract['id']);
 
     expect(answer(store, add(contract, { after: 'h1' }))).toBe('ok');
     expect(ids()).toEqual(['h1', 'n1', 'h2']);

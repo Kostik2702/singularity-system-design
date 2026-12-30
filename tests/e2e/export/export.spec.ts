@@ -88,7 +88,9 @@ test.beforeEach(async ({ page }) => {
   await seedProjects(page, PROJECTS);
 });
 
-const base = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+function base(path: string) {
+  return path.slice(path.lastIndexOf('/') + 1);
+}
 
 test.describe('Экспорт: Markdown', () => {
   test('X2: «чат» через окно экспорта — записанный файл равен эталону, написанному руками', async ({
@@ -280,7 +282,7 @@ test.describe('Экспорт: PNG', () => {
     const all = await writtenFiles(page, '.png');
 
     expect(all).toHaveLength(2);
-    const emptyFile = all.find((f) => base(f.path) === 'empty.png');
+    const emptyFile = all.find((written) => base(written.path) === 'empty.png');
 
     expect(emptyFile, 'файл пустой схемы').toBeDefined();
     const empty = await inspectPng(page, emptyFile!.bytes);
@@ -319,7 +321,7 @@ test.describe('Экспорт: область «весь проект»', () => 
     ]);
 
     const md = await writtenFiles(page, '.md');
-    const mdBy = new Map(md.map((f) => [base(f.path), asText(f)]));
+    const mdBy = new Map(md.map((written) => [base(written.path), asText(written)]));
 
     expect(mdBy.get('system-overview.md')).toBe(fixture('chat.expected.md.txt'));
     expect(mdBy.get('admin.md')).toContain('Admin & Co');
@@ -337,8 +339,8 @@ test.describe('Экспорт: область «весь проект»', () => 
     expect(svg).toHaveLength(3);
     const svgBy = new Map<string, string>();
 
-    for (const f of svg) {
-      svgBy.set(base(f.path), (await parseXml(page, asText(f))).text);
+    for (const written of svg) {
+      svgBy.set(base(written.path), (await parseXml(page, asText(written))).text);
     }
 
     for (const name of CHAT_NAMES) {
@@ -356,8 +358,8 @@ test.describe('Экспорт: область «весь проект»', () => 
 
     expect(png).toHaveLength(3);
 
-    for (const f of png) {
-      expect((await inspectPng(page, f.bytes)).width).toBeGreaterThan(0);
+    for (const written of png) {
+      expect((await inspectPng(page, written.bytes)).width).toBeGreaterThan(0);
     }
   });
 
@@ -375,10 +377,12 @@ test.describe('Экспорт: область «весь проект»', () => 
     const svg = await writtenFiles(page, '.svg');
 
     expect(svg).toHaveLength(2);
-    const texts = await Promise.all(svg.map(async (f) => (await parseXml(page, asText(f))).text));
+    const texts = await Promise.all(
+      svg.map(async (written) => (await parseXml(page, asText(written))).text),
+    );
 
-    expect(texts.filter((t) => t.includes('First'))).toHaveLength(1);
-    expect(texts.filter((t) => t.includes('Second'))).toHaveLength(1);
+    expect(texts.filter((text) => text.includes('First'))).toHaveLength(1);
+    expect(texts.filter((text) => text.includes('Second'))).toHaveLength(1);
   });
 });
 
@@ -403,7 +407,7 @@ test.describe('Экспорт: пустая схема', () => {
         const text = asText(files[0]!);
 
         expect(text).toContain('Пустая');
-        expect(text.split('\n').filter((l) => l.startsWith('- '))).toEqual([]);
+        expect(text.split('\n').filter((line) => line.startsWith('- '))).toEqual([]);
       } else if (format === 'svg') {
         const xml = await parseXml(page, asText(files[0]!));
 
@@ -426,19 +430,19 @@ test.describe('Экспорт: пустая схема', () => {
     await openSeeded(page, 'Chat App', 'Пустая');
     await runExport(page, 'Весь проект', 'markdown');
     const md = await writtenFiles(page, '.md');
-    const by = new Map(md.map((f) => [base(f.path), asText(f)]));
+    const by = new Map(md.map((written) => [base(written.path), asText(written)]));
 
     expect(
       by
         .get('empty.md')
         ?.split('\n')
-        .filter((l) => l.startsWith('- ')),
+        .filter((line) => line.startsWith('- ')),
     ).toEqual([]);
     expect(
       by
         .get('admin.md')
         ?.split('\n')
-        .filter((l) => l.startsWith('- ')).length,
+        .filter((line) => line.startsWith('- ')).length,
     ).toBeGreaterThan(0);
   });
 });

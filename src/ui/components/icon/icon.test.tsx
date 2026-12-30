@@ -52,18 +52,18 @@ describe('Icon', () => {
       expect(svg?.getAttribute('fill')).toBe('none');
       expect(svg?.getAttribute('viewBox')).toBe('0 0 16 16');
       expect(svg?.querySelectorAll('path').length).toBeGreaterThan(0);
-      container.querySelectorAll('path').forEach((p) => {
-        expect(p.getAttribute('d')?.length).toBeGreaterThan(0);
+      container.querySelectorAll('path').forEach((path) => {
+        expect(path.getAttribute('d')?.length).toBeGreaterThan(0);
       });
     },
   );
 
   it('декоративный скрыт от скринридера, с aria-label - role=img', () => {
-    const a = render(<Icon name="plus" />);
+    const first = render(<Icon name="plus" />);
 
-    expect(a.container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-    const b = render(<Icon name="plus" aria-label="Add" />);
-    const svg = b.getByRole('img', { name: 'Add' });
+    expect(first.container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    const second = render(<Icon name="plus" aria-label="Add" />);
+    const svg = second.getByRole('img', { name: 'Add' });
 
     expect(svg.getAttribute('aria-hidden')).toBeNull();
   });
@@ -75,12 +75,12 @@ describe('Icon', () => {
         <Icon name="plus" size="md" />
       </>,
     );
-    const [a, b] = container.querySelectorAll('svg');
+    const [first, second] = container.querySelectorAll('svg');
 
-    expect(a?.classList.contains('size-4')).toBe(true);
-    expect(b?.classList.contains('size-5')).toBe(true);
-    expect(a?.classList.contains('size-5')).toBe(false);
-    expect(b?.classList.contains('size-4')).toBe(false);
+    expect(first?.classList.contains('size-4')).toBe(true);
+    expect(second?.classList.contains('size-5')).toBe(true);
+    expect(first?.classList.contains('size-5')).toBe(false);
+    expect(second?.classList.contains('size-4')).toBe(false);
   });
 
   it('размер xs (12) вместо переопределения с !: один класс размера', () => {

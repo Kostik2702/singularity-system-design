@@ -56,7 +56,10 @@ interface World {
   /** The name of the folder of the project. */
   folder?: string;
 }
-const dirOf = (w: World): string => (w.folder ? DIR.replace(/[^/]+$/, w.folder) : DIR);
+
+function dirOf(world: World): string {
+  return world.folder ? DIR.replace(/[^/]+$/, world.folder) : DIR;
+}
 
 interface Item {
   id: string;
@@ -64,19 +67,19 @@ interface Item {
   file: string;
 }
 
-function folderOf(w: World) {
+function folderOf(world: World) {
   const schemas: Item[] = [];
   const files: Record<string, string> = {};
-  const [from, to] = w.nodeNames ?? ['Client', 'Billing'];
+  const [from, to] = world.nodeNames ?? ['Client', 'Billing'];
 
-  for (let i = 0; i < w.bars; i += 1) {
-    const stem = i === 0 && w.fileName ? w.fileName : `f${i}`;
+  for (let i = 0; i < world.bars; i += 1) {
+    const stem = i === 0 && world.fileName ? world.fileName : `f${i}`;
     const file = `schemas/${stem}.json`;
-    const long = i < (w.long ?? 0);
+    const long = i < (world.long ?? 0);
 
     const shownName = () => {
-      if (i === 0 && w.openName) {
-        return w.openName;
+      if (i === 0 && world.openName) {
+        return world.openName;
       }
 
       if (long) {
@@ -92,9 +95,9 @@ function folderOf(w: World) {
       { id: `a${i}`, name: long ? WIDE : `Gone ${i}`, file },
       { id: `b${i}`, name, file },
     );
-    const x = w.beyond === i ? 8200 : 420;
+    const x = world.beyond === i ? 8200 : 420;
 
-    files[`${dirOf(w)}/${file}`] = JSON.stringify({
+    files[`${dirOf(world)}/${file}`] = JSON.stringify({
       formatVersion: 1,
       id: `b${i}`,
       kind: 'architecture',
@@ -109,7 +112,7 @@ function folderOf(w: World) {
           type: 'http',
           from: { node: 'n_1' },
           to: { node: 'n_2' },
-          contractCount: i === 0 && w.noContracts ? 0 : 1,
+          contractCount: i === 0 && world.noContracts ? 0 : 1,
         },
       ],
       layout: {
@@ -118,12 +121,12 @@ function folderOf(w: World) {
       },
     });
 
-    if (i === 0 && w.noContracts) {
+    if (i === 0 && world.noContracts) {
       continue;
     }
 
-    files[`${dirOf(w)}/schemas/${stem}.contracts.json`] =
-      i === 0 && w.damaged
+    files[`${dirOf(world)}/schemas/${stem}.contracts.json`] =
+      i === 0 && world.damaged
         ? '{"formatVersion": 1, "edges": [oops'
         : JSON.stringify({
             formatVersion: 1,
@@ -134,16 +137,16 @@ function folderOf(w: World) {
           });
   }
 
-  if (w.unreadable) {
+  if (world.unreadable) {
     schemas.unshift({ id: 'bad', name: 'Bad', file: 'schemas/bad.json' });
-    files[`${dirOf(w)}/schemas/bad.json`] = '{';
+    files[`${dirOf(world)}/schemas/bad.json`] = '{';
   }
 
   return { files, schemas };
 }
 
-const manifestOf = (schemas: Item[]): string =>
-  JSON.stringify({
+function manifestOf(schemas: Item[]): string {
+  return JSON.stringify({
     formatVersion: 1,
     id: 'prj_1',
     name: 'Shop',
@@ -151,6 +154,7 @@ const manifestOf = (schemas: Item[]): string =>
     updatedAt: '2026-06-02T00:00:00.000Z',
     schemas,
   });
+}
 
 let built = '';
 
@@ -159,8 +163,8 @@ test.beforeAll(async () => {
   built = await buildPage();
 });
 
-async function open(page: Page, w: World): Promise<Item[]> {
-  const { files, schemas } = folderOf(w);
+async function open(page: Page, world: World): Promise<Item[]> {
+  const { files, schemas } = folderOf(world);
 
   await serveBuilt(page, built);
   await fakeTauri(page);
@@ -168,7 +172,7 @@ async function open(page: Page, w: World): Promise<Item[]> {
     (all) => {
       const fake = (
         window as unknown as {
-          __FAKE_TAURI__: { put(p: string, t: string): void };
+          __FAKE_TAURI__: { put(path: string, text: string): void };
         }
       ).__FAKE_TAURI__;
 
@@ -178,10 +182,10 @@ async function open(page: Page, w: World): Promise<Item[]> {
     },
     {
       ...files,
-      [`${dirOf(w)}/project.json`]: manifestOf(schemas),
+      [`${dirOf(world)}/project.json`]: manifestOf(schemas),
       [SETTINGS]: JSON.stringify({
         formatVersion: 1,
-        language: w.language ?? 'en',
+        language: world.language ?? 'en',
         theme: 'light',
         autosave: false,
       }),
@@ -191,48 +195,69 @@ async function open(page: Page, w: World): Promise<Item[]> {
   await page.goto(APP_URL);
   await tid(page, 'project-row').click();
 
-  if (w.unreadable) {
+  if (world.unreadable) {
     await expect(page.getByRole('alert')).toHaveCount(1);
   } else {
     await expect(tid(page, 'canvas-node')).toHaveCount(2);
   }
 
-  await expect(bars(page, w.language)).toHaveCount(w.bars + (w.beyond === 0 ? 1 : 0));
+  await expect(bars(page, world.language)).toHaveCount(world.bars + (world.beyond === 0 ? 1 : 0));
 
   return schemas;
 }
 
 /** The yellow bars: every one has a close button. */
-const bars = (page: Page, language: Language = 'en'): Locator =>
-  page
+function bars(page: Page, language: Language = 'en'): Locator {
+  return page
     .locator('main')
     .getByRole('status')
     .filter({ has: page.getByLabel(WORDS[language].dismiss) });
-const red = (page: Page): Locator => page.locator('main').getByRole('alert');
-const cross = (bar: Locator, language: Language = 'en'): Locator =>
-  bar.getByRole('button', { name: WORDS[language].dismiss, exact: true });
-const area = (page: Page): Locator => tid(page, 'warning-bars');
-const scrolled = (page: Page): Promise<number> => area(page).evaluate((el) => el.scrollTop);
-const node = (page: Page, i: number): Locator => tid(page, 'canvas-node').nth(i);
-const placeOf = (page: Page, i: number): Promise<string> =>
-  node(page, i).evaluate((el) => el.closest<HTMLElement>('.react-flow__node')!.style.transform);
+}
+
+function red(page: Page): Locator {
+  return page.locator('main').getByRole('alert');
+}
+
+function cross(bar: Locator, language: Language = 'en'): Locator {
+  return bar.getByRole('button', { name: WORDS[language].dismiss, exact: true });
+}
+
+function area(page: Page): Locator {
+  return tid(page, 'warning-bars');
+}
+
+function scrolled(page: Page): Promise<number> {
+  return area(page).evaluate((el) => el.scrollTop);
+}
+
+function node(page: Page, i: number): Locator {
+  return tid(page, 'canvas-node').nth(i);
+}
+
+function placeOf(page: Page, i: number): Promise<string> {
+  return node(page, i).evaluate(
+    (el) => el.closest<HTMLElement>('.react-flow__node')!.style.transform,
+  );
+}
 
 /** Every corner and the middle of the element are in the window, and what is on top there is the element itself. */
-const whole = (one: Locator): Promise<boolean> =>
-  one.evaluate((el) => {
-    const b = el.getBoundingClientRect();
-    const xs = [b.left + 2, (b.left + b.right) / 2, b.right - 2];
-    const ys = [b.top + 2, (b.top + b.bottom) / 2, b.bottom - 2];
+function whole(one: Locator): Promise<boolean> {
+  return one.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const xs = [box.left + 2, (box.left + box.right) / 2, box.right - 2];
+    const ys = [box.top + 2, (box.top + box.bottom) / 2, box.bottom - 2];
 
     return xs.every((x) => ys.every((y) => el.contains(document.elementFromPoint(x, y))));
   });
+}
+
 /** The page: how far it can be scrolled and is scrolled; the yellow bars, what is below all the bars, the status bar. */
-const frame = (page: Page) =>
-  page.evaluate(() => {
+function frame(page: Page) {
+  return page.evaluate(() => {
     const root = document.documentElement;
     const main = document.querySelector('main')!;
-    const m = main.getBoundingClientRect();
-    const c = main.lastElementChild!.getBoundingClientRect();
+    const rect = main.getBoundingClientRect();
+    const bounds = main.lastElementChild!.getBoundingClientRect();
     const alerts = [...main.querySelectorAll('[role=alert]')].map((el) =>
       el.getBoundingClientRect(),
     );
@@ -241,16 +266,18 @@ const frame = (page: Page) =>
       over: [root.scrollWidth - innerWidth, root.scrollHeight - innerHeight],
       at: [scrollX, scrollY],
       sideways: main.scrollWidth - main.clientWidth,
-      yellow: Math.min(c.top, ...alerts.map((b) => b.top)) - m.top,
-      center: { top: c.top, height: Math.min(c.bottom, innerHeight) - c.top },
+      yellow: Math.min(bounds.top, ...alerts.map((alert) => alert.top)) - rect.top,
+      center: { top: bounds.top, height: Math.min(bounds.bottom, innerHeight) - bounds.top },
     };
   });
+}
+
 const STILL = { over: [0, 0], at: [0, 0], sideways: 0 };
 
 async function overBars(page: Page): Promise<void> {
-  const b = (await area(page).boundingBox())!;
+  const areaBox = (await area(page).boundingBox())!;
 
-  await page.mouse.move(b.x + 200, b.y + b.height / 2);
+  await page.mouse.move(areaBox.x + 200, areaBox.y + areaBox.height / 2);
 }
 
 /** The wheel over the area until it ends, and three turns more. */
@@ -272,8 +299,8 @@ async function wheelToEnd(page: Page): Promise<void> {
 }
 
 /** The disk refuses every write from now on. */
-const refuseWrites = (page: Page) =>
-  page.evaluate(() => {
+function refuseWrites(page: Page) {
+  return page.evaluate(() => {
     type Invoke = (cmd: string, args: unknown, options: unknown) => Promise<unknown>;
     const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
       .__TAURI_INTERNALS__;
@@ -284,17 +311,18 @@ const refuseWrites = (page: Page) =>
         ? Promise.reject(new Error('Permission denied (os error 13)'))
         : real(cmd, args, options);
   });
+}
 
 /** Both red bars: the link that is there already is drawn once more, then the schema cannot be written. */
 async function twoReds(page: Page): Promise<void> {
   for (let i = 0; i < 2 && (await red(page).count()) === 0; i += 1) {
     await node(page, 0).hover();
-    const a = (await node(page, 0).locator('.react-flow__handle-right').first().boundingBox())!;
-    const b = (await node(page, 1).locator('.react-flow__handle-left').first().boundingBox())!;
+    const from = (await node(page, 0).locator('.react-flow__handle-right').first().boundingBox())!;
+    const to = (await node(page, 1).locator('.react-flow__handle-left').first().boundingBox())!;
 
-    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
-    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
     await page.mouse.up();
   }
 
@@ -388,9 +416,9 @@ for (const where of ['the sheet', 'the contracts']) {
     }
 
     // the area ends where the first red bar begins
-    const a = (await area(page).boundingBox())!;
+    const areaBox = (await area(page).boundingBox())!;
 
-    expect(a.y + a.height).toBeCloseTo(at[0]!.y, 0);
+    expect(areaBox.y + areaBox.height).toBeCloseTo(at[0]!.y, 0);
   });
 }
 
@@ -436,21 +464,22 @@ for (const where of ['the sheet', 'the contracts']) {
 }
 
 /** The focused close button with its ring, all inside the area, and on top there. */
-const ringInside = (page: Page): Promise<boolean> =>
-  page.evaluate(() => {
+function ringInside(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
     const el = document.activeElement as HTMLElement;
-    const a = el.closest('[data-testid="warning-bars"]')?.getBoundingClientRect();
-    const s = getComputedStyle(el);
+    const areaRect = el.closest('[data-testid="warning-bars"]')?.getBoundingClientRect();
+    const style = getComputedStyle(el);
 
-    if (!a || s.outlineStyle === 'none' || parseFloat(s.outlineWidth) === 0) {
+    if (!areaRect || style.outlineStyle === 'none' || parseFloat(style.outlineWidth) === 0) {
       return false;
     }
 
-    const ring = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
-    const b = el.getBoundingClientRect();
+    const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const bounds = el.getBoundingClientRect();
 
-    return b.top - ring >= a.top && b.bottom + ring <= a.bottom;
+    return bounds.top - ring >= areaRect.top && bounds.bottom + ring <= areaRect.bottom;
   });
+}
 
 test('S-4: Tab passes every close button in turn, each is seen with its ring; Enter closes that one only', async ({
   page,
@@ -489,14 +518,14 @@ test('S-4: Tab passes every close button in turn, each is seen with its ring; En
   await expect(row).toHaveAttribute('data-active', 'true');
   await expect(row.getByRole('button').first()).toBeFocused();
   // no gap under the last bar
-  const a = (await area(page).boundingBox())!;
+  const areaBox = (await area(page).boundingBox())!;
 
   await wheelToEnd(page);
   await expect
     .poll(async () => {
-      const b = (await bars(page).last().boundingBox())!;
+      const lastBox = (await bars(page).last().boundingBox())!;
 
-      return Math.abs(Math.round(b.y + b.height - a.y - a.height));
+      return Math.abs(Math.round(lastBox.y + lastBox.height - areaBox.y - areaBox.height));
     })
     .toBe(0);
 });
@@ -543,9 +572,9 @@ test.describe('S-5: the area and the sheet do not take the keys and the wheel fr
     const view = () =>
       page.locator('.react-flow__viewport').evaluate((el) => (el as HTMLElement).style.transform);
     const before = await view();
-    const c = (await tid(page, 'canvas').boundingBox())!;
+    const box = (await tid(page, 'canvas').boundingBox())!;
 
-    await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.wheel(0, 120);
     await expect.poll(view).not.toBe(before);
     expect(await scrolled(page)).toBe(0);
@@ -560,9 +589,9 @@ test.describe('S-5: the area and the sheet do not take the keys and the wheel fr
     const last = cross(bars(page).last());
 
     await expect.poll(() => whole(last)).toBe(true);
-    const b = (await last.boundingBox())!;
+    const box = (await last.boundingBox())!;
 
-    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(bars(page)).toHaveCount(7);
 
     for (let i = 0; i < 7; i += 1) {
@@ -604,8 +633,8 @@ async function loseOpen(page: Page, schemas: Item[], meanwhile: () => Promise<vo
 }
 
 /** Remembers what has the focus, outside the bars; `focusKept`: it still has it. */
-const markFocus = (page: Page): Promise<void> =>
-  page.evaluate(() => {
+function markFocus(page: Page): Promise<void> {
+  return page.evaluate(() => {
     const el = document.activeElement!;
 
     if (el === document.body || el.closest('main [role=status]')) {
@@ -614,20 +643,30 @@ const markFocus = (page: Page): Promise<void> =>
 
     el.setAttribute('data-had-focus', '');
   });
-const focusKept = (page: Page): Promise<boolean> =>
-  page.evaluate(() => document.activeElement!.hasAttribute('data-had-focus'));
-const lost = (page: Page): Locator => bars(page).filter({ hasText: 'without saving' });
-const saveIt = (page: Page): Locator =>
-  page.locator('main').getByRole('button', { name: 'Save diagram', exact: true });
+}
+
+function focusKept(page: Page): Promise<boolean> {
+  return page.evaluate(() => document.activeElement!.hasAttribute('data-had-focus'));
+}
+
+function lost(page: Page): Locator {
+  return bars(page).filter({ hasText: 'without saving' });
+}
+
+function saveIt(page: Page): Locator {
+  return page.locator('main').getByRole('button', { name: 'Save diagram', exact: true });
+}
+
 /** The start of the bar is at the top of the area, or as near to it as the scroll goes. */
-const atStart = (bar: Locator): Promise<boolean> =>
-  bar.evaluate((el) => {
-    const a = el.closest('[data-testid="warning-bars"]')!;
-    const off = el.getBoundingClientRect().top - a.getBoundingClientRect().top;
-    const left = a.scrollHeight - a.clientHeight - a.scrollTop;
+function atStart(bar: Locator): Promise<boolean> {
+  return bar.evaluate((el) => {
+    const element = el.closest('[data-testid="warning-bars"]')!;
+    const off = el.getBoundingClientRect().top - element.getBoundingClientRect().top;
+    const left = element.scrollHeight - element.clientHeight - element.scrollTop;
 
     return Math.abs(off) <= 1 || (off > 0 && left <= 1);
   });
+}
 
 async function confirmStartOver(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Start over', exact: true }).click();
@@ -644,12 +683,12 @@ async function startOver(page: Page): Promise<void> {
 }
 
 test.describe('S-6: a bar that appears later is seen at once', () => {
-  for (const [what, w] of [
+  for (const [what, width] of [
     ['five bars', { bars: 5 }],
     ['five bars, a name of 120 letters', { bars: 5, openName: WIDE }],
   ] as const) {
     test(`S-6 ${what}: the schema is gone, the button that saves it is seen`, async ({ page }) => {
-      const schemas = await open(page, w);
+      const schemas = await open(page, width);
 
       await page.setViewportSize(SMALL);
       const still = await frame(page);
@@ -713,9 +752,9 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
     await expect(limit).toHaveCount(0);
     // it went by itself: the area has no empty place and the rest stay
     await expect(bars(page)).toHaveCount(5);
-    const a = (await area(page).boundingBox())!;
-    const b = (await bars(page).last().boundingBox())!;
-    const past = b.y + b.height - (a.y + a.height);
+    const areaBox = (await area(page).boundingBox())!;
+    const lastBox = (await bars(page).last().boundingBox())!;
+    const past = lastBox.y + lastBox.height - (areaBox.y + areaBox.height);
 
     expect(-past, 'an empty place under the last bar').toBeLessThan(0.5);
     // the scroll stops at a whole pixel, the bars are not whole pixels high: up to one pixel of the last may be left
@@ -788,9 +827,9 @@ test('S-7: another schema opens with the area at its start, and no bar is lost',
   await expect(tid(page, 'schema-item').nth(1)).toHaveAttribute('data-active', 'true');
   await expect(bars(page)).toHaveCount(4);
   expect(await scrolled(page)).toBe(0);
-  const a = (await area(page).boundingBox())!;
+  const areaBox = (await area(page).boundingBox())!;
 
-  expect((await bars(page).first().boundingBox())!.y).toBe(a.y);
+  expect((await bars(page).first().boundingBox())!.y).toBe(areaBox.y);
 
   for (const file of ['f0.json', 'f1.json']) {
     await cross(bars(page).filter({ hasText: file })).click();
@@ -799,7 +838,7 @@ test('S-7: another schema opens with the area at its start, and no bar is lost',
   await expect(bars(page)).toHaveCount(2);
   await expect(bars(page).nth(0)).toContainText('f2.json');
   await expect(bars(page).nth(1)).toContainText('beyond the sheet limit: 1');
-  expect((await bars(page).first().boundingBox())!.y).toBe(a.y);
+  expect((await bars(page).first().boundingBox())!.y).toBe(areaBox.y);
 });
 
 test('S-8: without bars the area takes no place, no stop of Tab and says nothing', async ({
@@ -861,8 +900,8 @@ test('the height of the window changes: the area follows it, the last bar is sti
  * SSD-954. The text of the bar, line by line: the area is scrolled down to the line, as a person does it, and the line
  * must lie inside the area with the text on top of it at its start, middle and end. Returns the lines that do not.
  */
-const linesHidden = (bar: Locator): Promise<string[]> =>
-  bar.evaluate((el) => {
+function linesHidden(bar: Locator): Promise<string[]> {
+  return bar.evaluate((el) => {
     const text = el.querySelector('span')!;
     const box = el.closest<HTMLElement>('[data-testid="warning-bars"]')!;
     const range = document.createRange();
@@ -879,17 +918,17 @@ const linesHidden = (bar: Locator): Promise<string[]> =>
 
     for (let i = 0; i < count; i += 1) {
       box.scrollTop = 0;
-      const a = box.getBoundingClientRect();
+      const bounds = box.getBoundingClientRect();
 
-      box.scrollTop = Math.max(0, range.getClientRects()[i]!.bottom - a.bottom + 2);
+      box.scrollTop = Math.max(0, range.getClientRects()[i]!.bottom - bounds.bottom + 2);
       const line = range.getClientRects()[i]!;
       const y = (line.top + line.bottom) / 2;
       const xs = [line.left + 1, (line.left + line.right) / 2, line.right - 1];
       const inside =
-        line.left >= a.left &&
-        line.right <= a.left + box.clientWidth &&
-        line.top >= a.top - 1 &&
-        line.bottom <= a.bottom + 1;
+        line.left >= bounds.left &&
+        line.right <= bounds.left + box.clientWidth &&
+        line.top >= bounds.top - 1 &&
+        line.bottom <= bounds.bottom + 1;
       const seen = xs.every((x) => {
         const top = document.elementFromPoint(x, y);
 
@@ -897,7 +936,9 @@ const linesHidden = (bar: Locator): Promise<string[]> =>
       });
 
       if (!inside || !seen) {
-        hidden.push(`line ${i} of ${count}: ${line.left}..${line.right} in ${a.left}..${a.right}`);
+        hidden.push(
+          `line ${i} of ${count}: ${line.left}..${line.right} in ${bounds.left}..${bounds.right}`,
+        );
       }
     }
 
@@ -905,9 +946,12 @@ const linesHidden = (bar: Locator): Promise<string[]> =>
 
     return hidden;
   });
+}
+
 /** The area has nothing to scroll sideways to: `frame` measures `main` and does not see this. */
-const areaSideways = (page: Page): Promise<number> =>
-  area(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+function areaSideways(page: Page): Promise<number> {
+  return area(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+}
 
 /** Everything the criterion says about a bar with a long word. Soft: a red run tells which parts failed. */
 async function wrapped(page: Page, bar: Locator, where: string): Promise<void> {
@@ -916,8 +960,9 @@ async function wrapped(page: Page, bar: Locator, where: string): Promise<void> {
   expect.soft(await frame(page), `${where}: the page`).toMatchObject(STILL);
 }
 
-const pathIn = async (bar: Locator): Promise<string | undefined> =>
-  /\S+\.bak\.json/.exec((await bar.textContent()) ?? '')?.[0];
+async function pathIn(bar: Locator): Promise<string | undefined> {
+  return /\S+\.bak\.json/.exec((await bar.textContent()) ?? '')?.[0];
+}
 
 /** The only copy on the disk. */
 async function copyOnDisk(page: Page): Promise<string> {

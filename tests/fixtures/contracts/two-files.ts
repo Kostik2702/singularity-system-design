@@ -45,7 +45,9 @@ export function tokenWorld(contracts: Rec[] = [TOKEN]): World {
 }
 
 /** Путь файла схемы по пути файла контрактов. */
-export const sPathOf = (cPath: string): string => cPath.replace(/\.contracts\.json$/, '.json');
+export function sPathOf(cPath: string): string {
+  return cPath.replace(/\.contracts\.json$/, '.json');
+}
 
 /** Ждёт, пока файл на «диске» хранилища удовлетворит условию; возвращает его текст. */
 export async function diskText(
@@ -72,16 +74,21 @@ export async function diskText(
 export async function diskC(
   page: Page,
   cPath: string,
-  until: (c: CFile) => boolean,
+  until: (contractsFile: CFile) => boolean,
 ): Promise<CFile> {
-  const text = await diskText(page, cPath, (t) => t !== null && until(JSON.parse(t) as CFile));
+  const text = await diskText(
+    page,
+    cPath,
+    (content) => content !== null && until(JSON.parse(content) as CFile),
+  );
 
   return JSON.parse(text!) as CFile;
 }
 
 /** Видимая строка состояния (в виде контрактов лист со своей строкой скрыт, но остаётся в DOM). */
-export const saveStatus = (page: Page): Locator =>
-  page.locator('[data-testid=save-status]:visible').first();
+export function saveStatus(page: Page): Locator {
+  return page.locator('[data-testid=save-status]:visible').first();
+}
 
 /** Строка состояния показывает «Saved» (автосохранение дошло до конца). */
 export async function saved(page: Page): Promise<void> {
@@ -91,9 +98,9 @@ export async function saved(page: Page): Promise<void> {
 
 /** Перетаскивание узла мышью (шаг истории «переместить узел»). */
 export async function dragNode(page: Page, node: Locator, dx: number, dy: number): Promise<void> {
-  const b = (await node.boundingBox())!;
-  const x = b.x + b.width / 2;
-  const y = b.y + b.height / 2;
+  const nodeBox = (await node.boundingBox())!;
+  const x = nodeBox.x + nodeBox.width / 2;
+  const y = nodeBox.y + nodeBox.height / 2;
 
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -101,14 +108,23 @@ export async function dragNode(page: Page, node: Locator, dx: number, dy: number
   await page.mouse.up();
 }
 
-export const editor = (page: Page): Locator => tid(page, 'contract-editor');
-export const rows = (page: Page): Locator => tid(page, 'contract-row');
-export const box = (scope: Locator, name: string): Locator =>
-  scope.getByRole('textbox', { name, exact: true });
-export const blockOf = (scope: Locator, label: string): Locator =>
-  scope
+export function editor(page: Page): Locator {
+  return tid(page, 'contract-editor');
+}
+
+export function rows(page: Page): Locator {
+  return tid(page, 'contract-row');
+}
+
+export function box(scope: Locator, name: string): Locator {
+  return scope.getByRole('textbox', { name, exact: true });
+}
+
+export function blockOf(scope: Locator, label: string): Locator {
+  return scope
     .locator('[data-block]')
     .filter({ has: scope.page().getByRole('heading', { name: label, exact: true }) });
+}
 
 /** Снимает фокус с поля ввода: сочетания отмены идут в историю схемы, а не в поле (FR-83). */
 export async function blurField(page: Page): Promise<void> {
@@ -129,18 +145,20 @@ export async function copiesOf(
     };
 
     return snap.nodes
-      .filter((n) => n.path.endsWith('.bak.json') && n.data !== undefined)
-      .map((n) => ({
-        path: n.path,
-        text: new TextDecoder().decode(Uint8Array.from(atob(n.data!), (c) => c.charCodeAt(0))),
+      .filter((node) => node.path.endsWith('.bak.json') && node.data !== undefined)
+      .map((node) => ({
+        path: node.path,
+        text: new TextDecoder().decode(
+          Uint8Array.from(atob(node.data!), (character) => character.charCodeAt(0)),
+        ),
       }));
   });
   const stem = cPath.slice(0, -'.json'.length);
 
   return all.filter(
-    (f) =>
-      f.path.startsWith(`${stem}.`) &&
-      /^\.\d{8}T\d{6}Z(-\d+)?\.bak\.json$/.test(f.path.slice(stem.length)),
+    (file) =>
+      file.path.startsWith(`${stem}.`) &&
+      /^\.\d{8}T\d{6}Z(-\d+)?\.bak\.json$/.test(file.path.slice(stem.length)),
   );
 }
 
@@ -160,7 +178,9 @@ export async function keptBeside(
   was: string,
   lng: keyof typeof LYING_BAR = 'en',
 ): Promise<Locator> {
-  await expect.poll(async () => (await copiesOf(page, cPath)).map((c) => c.text)).toEqual([was]);
+  await expect
+    .poll(async () => (await copiesOf(page, cPath)).map((otherCopy) => otherCopy.text))
+    .toEqual([was]);
   const [copy] = await copiesOf(page, cPath);
   const bar = page.getByText(LYING_BAR[lng](copy!.path), { exact: true });
 

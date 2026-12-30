@@ -32,11 +32,11 @@ let CDP: CDPSession;
 let MACHINE: Machine;
 
 /** 95-й процентиль по ближайшему рангу: ceil(0,95·n)-е значение по возрастанию. */
-const p95 = (xs: number[]): number => {
-  const s = [...xs].sort((a, b) => a - b);
+function p95(xs: number[]): number {
+  const sorted = [...xs].sort((left, right) => left - right);
 
-  return s[Math.max(Math.ceil(0.95 * s.length) - 1, 0)] ?? 0;
-};
+  return sorted[Math.max(Math.ceil(0.95 * sorted.length) - 1, 0)] ?? 0;
+}
 
 /** Список EDGE200 открыт: связь e_000 (n_000 вне видимой части листа выделяется событием click), 200 строк. */
 async function openList(page: Page): Promise<void> {
@@ -148,15 +148,15 @@ for (const [label, fieldOf, medianLimit] of FIELDS) {
       label: 'NFR-06',
       limit: medianLimit,
       what: `NFR-06 busy нажатия (${label}), медиана, мс`,
-      series: async (n) => {
+      series: async (seriesNumber) => {
         const { busy, longs } = await typing(
           page,
           fieldOf(page),
-          n === 1 ? 'abcdefghij' : 'klmnopqrst',
+          seriesNumber === 1 ? 'abcdefghij' : 'klmnopqrst',
         );
 
         console.log(
-          `NFR-06 ${label} series=${n} busy=${JSON.stringify(busy.map(Math.round))} median=${median(busy).toFixed(1)} p95=${p95(busy).toFixed(1)} longs=${JSON.stringify(longs.map(Math.round))}`,
+          `NFR-06 ${label} series=${seriesNumber} busy=${JSON.stringify(busy.map(Math.round))} median=${median(busy).toFixed(1)} p95=${p95(busy).toFixed(1)} longs=${JSON.stringify(longs.map(Math.round))}`,
         );
 
         return busy;
@@ -188,7 +188,7 @@ for (const [label, fieldOf, medianLimit] of FIELDS) {
       `NFR-06 ${label} tasks longs=${JSON.stringify(longs.map(Math.round))} limit=${Math.round(limit)} busy=${JSON.stringify(busy.map(Math.round))}`,
     );
     expect(
-      longs.filter((d) => d > limit),
+      longs.filter((duration) => duration > limit),
       `NFR-06 задачи > 100 мс за 50 нажатий (${label})`,
     ).toEqual([]);
   });
@@ -223,9 +223,9 @@ test('NFR-09 прокрутка списка EDGE200 сверху вниз ко�
   expect(max, 'список длиннее окна').toBeGreaterThan(2000);
   const list = page.locator('[data-nfr-scroll="1"]');
   const top = () => list.evaluate((el) => el.scrollTop);
-  const b = (await list.boundingBox())!;
+  const bounds = (await list.boundingBox())!;
 
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   const steps = 60; // по два кадра на шаг: ≈ 2 с при 60 кадрах/с
   const delta = Math.ceil(max / steps) + 20;
   const pass = async (sign: 1 | -1) => {
@@ -241,7 +241,7 @@ test('NFR-09 прокрутка списка EDGE200 сверху вниз ко�
   await expect.poll(top).toBe(0);
   const limit = LIMIT.task09 * MACHINE.stretch;
 
-  for (let n = 1; n <= 2; n++) {
+  for (let round = 1; round <= 2; round++) {
     await startLongTasks(page);
     const t0 = Date.now();
 
@@ -251,11 +251,11 @@ test('NFR-09 прокрутка списка EDGE200 сверху вниз ко�
 
     await expect.poll(top, 'прокрутка дошла до конца списка').toBeGreaterThanOrEqual(max - 2);
     console.log(
-      `NFR-09 pass=${n} wall=${wall} max=${max} delta=${delta} longs=${JSON.stringify(longs.map(Math.round))} limit=${Math.round(limit)}`,
+      `NFR-09 pass=${round} wall=${wall} max=${max} delta=${delta} longs=${JSON.stringify(longs.map(Math.round))} limit=${Math.round(limit)}`,
     );
     expect(
-      longs.filter((d) => d > limit),
-      `NFR-09 задачи > 50 мс за прокрутку (проход ${n})`,
+      longs.filter((duration) => duration > limit),
+      `NFR-09 задачи > 50 мс за прокрутку (проход ${round})`,
     ).toEqual([]);
     await pass(-1);
     await expect.poll(top).toBe(0);

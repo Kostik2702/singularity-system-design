@@ -18,8 +18,9 @@ const RESPONSES = 20;
 const EXAMPLE_BYTES = 100_000;
 
 /** Значения строк примера JSON дополнены до 100 знаков: строк столько же, JSON прежний, байт ≥ 100 КБ. */
-const widen = (text: string) =>
-  text.replace(/": "([^"]*)"/g, (_, v: string) => `": "${v.padEnd(100, 'x')}"`);
+function widen(text: string) {
+  return text.replace(/": "([^"]*)"/g, (_, value: string) => `": "${value.padEnd(100, 'x')}"`);
+}
 
 /** Заменяет пример `from` везде в контракте (тело, запрос, сообщение — где форма его держит). */
 function swapExample(x: unknown, from: string, to: string): unknown {
@@ -28,24 +29,26 @@ function swapExample(x: unknown, from: string, to: string): unknown {
   }
 
   if (Array.isArray(x)) {
-    return x.map((v) => swapExample(v, from, to));
+    return x.map((value) => swapExample(value, from, to));
   }
 
   if (x && typeof x === 'object') {
-    return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, swapExample(v, from, to)]));
+    return Object.fromEntries(
+      Object.entries(x).map(([key, value]) => [key, swapExample(value, from, to)]),
+    );
   }
 
   return x;
 }
 
-const exampleOf = (x: unknown): string | undefined => {
+function exampleOf(x: unknown): string | undefined {
   if (x && typeof x === 'object') {
-    for (const [k, v] of Object.entries(x)) {
-      if (k === 'example' && typeof v === 'string' && v.split('\n').length >= 1000) {
-        return v;
+    for (const [key, value] of Object.entries(x)) {
+      if (key === 'example' && typeof value === 'string' && value.split('\n').length >= 1000) {
+        return value;
       }
 
-      const found = exampleOf(v);
+      const found = exampleOf(value);
 
       if (found) {
         return found;
@@ -54,18 +57,23 @@ const exampleOf = (x: unknown): string | undefined => {
   }
 
   return undefined;
-};
+}
 
 const SHEET = '.react-flow, .react-flow *, [data-testid=canvas], [data-testid=canvas-node]';
 
-const domCount = (page: Page) => page.evaluate(() => document.querySelectorAll('*').length);
-const sheetCount = (page: Page) => page.evaluate((q) => document.querySelectorAll(q).length, SHEET);
+function domCount(page: Page) {
+  return page.evaluate(() => document.querySelectorAll('*').length);
+}
+
+function sheetCount(page: Page) {
+  return page.evaluate((selector) => document.querySelectorAll(selector).length, SHEET);
+}
 
 /** Выделяет связь HOT_EDGE: узел — событием click (узел у левого края лежит под панелью «Схемы проекта», React Flow
  * слушает click на узле; так же SSD-609), связь — строкой панели по data-edge-id. */
 async function hot(page: Page, placed: Placed): Promise<void> {
   const from = JSON.parse(placed.pair.schema).edges.find(
-    (e: { id: string }) => e.id === placed.pair.hot.edgeId,
+    (edge: { id: string }) => edge.id === placed.pair.hot.edgeId,
   ).from.node as string;
 
   await page.locator(`[data-testid=canvas-node][data-node-id="${from}"]`).dispatchEvent('click');
@@ -80,25 +88,25 @@ type Sheet = { edges: { id: string; contractCount?: number }[] };
 
 /** S и C EDGE200, у которой HOT_EDGE — 50 контрактов (индекс тоже 50), а у большого контракта 20 ответов. */
 function list50(schema: string, contracts: string): { s: Sheet; c: Doc } {
-  const s = JSON.parse(schema) as Sheet;
+  const sheet = JSON.parse(schema) as Sheet;
 
-  s.edges.find((e) => e.id === HOT_EDGE)!.contractCount = LIST;
-  const c = JSON.parse(contracts) as Doc;
+  sheet.edges.find((edge) => edge.id === HOT_EDGE)!.contractCount = LIST;
+  const doc = JSON.parse(contracts) as Doc;
 
-  c.edges[HOT_EDGE] = c.edges[HOT_EDGE]!.slice(0, LIST);
-  const raw = exampleOf(c.edges[HOT_EDGE][0])!;
+  doc.edges[HOT_EDGE] = doc.edges[HOT_EDGE]!.slice(0, LIST);
+  const raw = exampleOf(doc.edges[HOT_EDGE][0])!;
 
-  c.edges[HOT_EDGE][0] = swapExample(c.edges[HOT_EDGE][0], raw, widen(raw)) as Record<
+  doc.edges[HOT_EDGE][0] = swapExample(doc.edges[HOT_EDGE][0], raw, widen(raw)) as Record<
     string,
     unknown
   >;
-  c.edges[HOT_EDGE][0]!.responses = Array.from({ length: RESPONSES }, (_, i) => ({
+  doc.edges[HOT_EDGE][0]!.responses = Array.from({ length: RESPONSES }, (_, i) => ({
     id: `r_big_${i}`,
     status: 200 + i,
     description: `Outcome ${i} of the big contract`,
   }));
 
-  return { s, c };
+  return { s: sheet, c: doc };
 }
 
 /** Подкладывает `list50` поверх EDGE200 и открывает проект заново. */
@@ -195,7 +203,7 @@ test('NFR-10 объёмы раздела 6 требований держат ф�
   // requirements.md §6 NFR-10: 200 контрактов на связь, 3500 на схему, 50 полей в блоке, 20 ответов в контракте,
   // пример 1000 строк / 100 КБ
   const perC = JSON.parse(buildFixture('PERF500-C').contracts!) as Doc;
-  const perSchema = Object.values(perC.edges).reduce((n, xs) => n + xs.length, 0);
+  const perSchema = Object.values(perC.edges).reduce((count, xs) => count + xs.length, 0);
   const edge = buildFixture('EDGE200');
   const e200 = JSON.parse(edge.contracts!) as Doc;
   const big = e200.edges[HOT_EDGE]![0]! as { body: unknown[] };

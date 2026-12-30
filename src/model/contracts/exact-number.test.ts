@@ -4,7 +4,9 @@ import { isExactNumber, markExactNumbers, ownMarkPath, unmarkExactNumbers } from
 import { CONTRACT_FORM_KEYS, CONTRACT_FORM_WRITE_KEYS } from './keys';
 import { readContract } from './read';
 
-const mark = (number: string): unknown => JSON.parse(markExactNumbers(number));
+function mark(number: string): unknown {
+  return JSON.parse(markExactNumbers(number));
+}
 
 describe('markExactNumbers', () => {
   it('gives back the same string when no number would be changed', () => {
@@ -87,18 +89,19 @@ describe('a number in the place of a known part (G-9)', () => {
   const contractOf = (form: ContractFormKey) => ({ id: 'c', form, ...VALID[form] });
 
   // every known key of every form: a schema added later that takes the mark for an object of its own goes red here
-  it.each(CONTRACT_FORM_KEYS.flatMap((f) => CONTRACT_FORM_WRITE_KEYS[f].map((k) => [f, k])))(
-    '%s: a marked number as %s makes the contract a damaged one',
-    (form, key) => {
-      const f = form as ContractFormKey;
+  it.each(
+    CONTRACT_FORM_KEYS.flatMap((formKey) =>
+      CONTRACT_FORM_WRITE_KEYS[formKey].map((writeKey) => [formKey, writeKey]),
+    ),
+  )('%s: a marked number as %s makes the contract a damaged one', (form, key) => {
+    const formKey = form as ContractFormKey;
 
-      expect(readContract(contractOf(f)).isKnown).toBe(true);
-      expect(readContract({ ...contractOf(f), [key!]: mark('1e400') })).toMatchObject({
-        isKnown: false,
-        reason: key === 'form' ? 'invalid' : expect.any(String),
-      });
-    },
-  );
+    expect(readContract(contractOf(formKey)).isKnown).toBe(true);
+    expect(readContract({ ...contractOf(formKey), [key!]: mark('1e400') })).toMatchObject({
+      isKnown: false,
+      reason: key === 'form' ? 'invalid' : expect.any(String),
+    });
+  });
 
   it('under a key the form does not know it stays a known contract', () => {
     const raw = { ...contractOf('http'), request: mark('1e400'), future: mark('-0') };

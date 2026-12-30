@@ -20,7 +20,10 @@ const SCHEMAS = `${DIR}/schemas`;
 const C_PATH = `${SCHEMAS}/orders.contracts.json`;
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
-const at = (iso: string): { now: () => Date } => ({ now: () => new Date(iso) });
+
+function at(iso: string): { now: () => Date } {
+  return { now: () => new Date(iso) };
+}
 
 interface Fixture {
   storage: ScriptedStorage<MemoryStorage>;
@@ -40,11 +43,13 @@ async function setup(): Promise<Fixture> {
   return { storage, project, schema, good: await storage.readText(MANIFEST) };
 }
 
-const docOf = (schemaId: string): ContractsFile => ({
-  formatVersion: 1,
-  schemaId,
-  edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: '/a' }] },
-});
+function docOf(schemaId: string): ContractsFile {
+  return {
+    formatVersion: 1,
+    schemaId,
+    edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: '/a' }] },
+  };
+}
 
 /** The adapter calls that change what is on disk. */
 const MUTATIONS: StorageOp[] = ['writeText', 'writeBytes', 'mkdir', 'remove', 'removeEmptyDir'];
@@ -57,16 +62,15 @@ interface Breakage {
   apply: (storage: ScriptedStorage<MemoryStorage>, good: string) => Promise<void>;
 }
 
-const withEntries = (good: string, entries: unknown[]): string => {
+function withEntries(good: string, entries: unknown[]): string {
   const raw = JSON.parse(good) as { schemas: unknown[] };
 
   return JSON.stringify({ ...raw, schemas: [...raw.schemas, ...entries] });
-};
+}
 
-const text =
-  (make: (good: string) => string): Breakage['apply'] =>
-  (storage, good) =>
-    storage.writeText(MANIFEST, make(good));
+function text(make: (good: string) => string): Breakage['apply'] {
+  return (storage, good) => storage.writeText(MANIFEST, make(good));
+}
 
 const BREAKAGES: Breakage[] = [
   { name: 'invalid_json', reason: 'corrupt', apply: text(() => '{not json') },
@@ -113,8 +117,9 @@ const BREAKAGES: Breakage[] = [
   },
 ];
 
-const bytesOf = async (storage: StorageAdapter, path: string): Promise<Uint8Array> =>
-  storage.readBytes(path);
+async function bytesOf(storage: StorageAdapter, path: string): Promise<Uint8Array> {
+  return storage.readBytes(path);
+}
 
 /** Every file under the project folder with its bytes, to compare a state with the state before. */
 async function snapshot(storage: StorageAdapter): Promise<Record<string, string>> {
@@ -241,7 +246,9 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
     expect(result).toEqual({ ok: false, error: refused, isWritten: false, aside: null });
     expect(await snapshot(storage)).toEqual(before);
     expect(
-      (await storage.list(SCHEMAS)).map((e) => e.name).filter((n) => n.endsWith('.bak.json')),
+      (await storage.list(SCHEMAS))
+        .map((entry) => entry.name)
+        .filter((name) => name.endsWith('.bak.json')),
     ).toEqual([]);
   });
 
@@ -307,7 +314,7 @@ describe('a project.json that can be read or is not there is still written', () 
       await saveSchema({ adapter: storage, project }, { ...schema, kind: 'changed' }, at(T1)),
     );
 
-    expect(saved.manifest.schemas.map((e) => e.id)).toEqual([schema.id, 'sch_other']);
+    expect(saved.manifest.schemas.map((entry) => entry.id)).toEqual([schema.id, 'sch_other']);
     expect(JSON.parse(await storage.readText(MANIFEST)).schemas).toHaveLength(2);
   });
 
@@ -320,7 +327,7 @@ describe('a project.json that can be read or is not there is still written', () 
       await saveSchema({ adapter: storage, project }, { ...schema, kind: 'changed' }, at(T1)),
     );
 
-    expect(saved.manifest.schemas.map((e) => e.id)).toEqual([schema.id]);
+    expect(saved.manifest.schemas.map((entry) => entry.id)).toEqual([schema.id]);
     expect(JSON.parse(await storage.readText(MANIFEST)).schemas).toHaveLength(1);
   });
 
@@ -386,13 +393,13 @@ describe('renameSchema and the check before its first write', () => {
     const read = storage.readText.bind(storage);
     let manifestReads = 0;
 
-    storage.readText = async (p: string) => {
+    storage.readText = async (filePath: string) => {
       // 1st read: the check before the schema file; 2nd: the write of project.json
-      if (p === MANIFEST && ++manifestReads === 2) {
+      if (filePath === MANIFEST && ++manifestReads === 2) {
         await storage.inner.writeText(MANIFEST, '{bad');
       }
 
-      return read(p);
+      return read(filePath);
     };
 
     const start = storage.log.length;
@@ -443,13 +450,16 @@ describe('two entries of one file, the one to keep inside it (SSD-796)', () => {
 
     const created = unwrap(await createSchema({ adapter: storage, project }, 'Billing', at(T1)));
 
-    expect(created.project.manifest.schemas.map((e) => e.name)).toEqual(['Orders', 'Billing']);
+    expect(created.project.manifest.schemas.map((entry) => entry.name)).toEqual([
+      'Orders',
+      'Billing',
+    ]);
     expect(await storage.readText(MANIFEST)).not.toContain('sch_d2');
   });
 });
 
 describe('another schema inside the file and a project.json that cannot be read (SSD-829)', () => {
-  it.each(BREAKAGES.filter((b) => b.reason !== 'newer_version'))(
+  it.each(BREAKAGES.filter((breakage) => breakage.reason !== 'newer_version'))(
     '$name: the save is refused without schemaWritten, nothing changes',
     async ({ reason, apply }) => {
       const { storage, project, schema, good } = await setup();
@@ -463,7 +473,7 @@ describe('another schema inside the file and a project.json that cannot be read 
 
       expect(result).toMatchObject({ ok: false, error: { code: 'manifest_unreadable', reason } });
       expect((result as { error: object }).error).not.toHaveProperty('isSchemaWritten');
-      expect(storage.log.filter((c) => MUTATIONS.includes(c.op))).toEqual([]);
+      expect(storage.log.filter((call) => MUTATIONS.includes(call.op))).toEqual([]);
     },
   );
 });

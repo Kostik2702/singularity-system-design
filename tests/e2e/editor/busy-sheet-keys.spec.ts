@@ -38,8 +38,13 @@ const WORLD: World = {
 
 type What = 'node' | 'edge' | 'box';
 
-const inertSheet = (page: Page) => page.locator('[inert] [data-testid=canvas]');
-const expectBusy = (page: Page) => expect(inertSheet(page)).toHaveCount(1);
+function inertSheet(page: Page) {
+  return page.locator('[inert] [data-testid=canvas]');
+}
+
+function expectBusy(page: Page) {
+  return expect(inertSheet(page)).toHaveCount(1);
+}
 
 async function expectIdle(page: Page): Promise<void> {
   await expect(inertSheet(page)).toHaveCount(0, { timeout: LONG });
@@ -53,10 +58,11 @@ async function pressBusy(page: Page, key: string): Promise<void> {
   await expectBusy(page);
 }
 
-const selectedItems = (page: Page) =>
-  page.locator(
+function selectedItems(page: Page) {
+  return page.locator(
     '[data-testid=canvas-node][data-selected=true], [data-testid=canvas-edge][data-selected=true]',
   );
+}
 
 /** Что видно на листе и в верхней панели: места узлов, число связей, есть ли что отменить и повторить. */
 async function sheetState(page: Page) {
@@ -64,7 +70,12 @@ async function sheetState(page: Page) {
     places: await page
       .locator('.react-flow__node')
       .evaluateAll((all) =>
-        all.map((n) => `${n.getAttribute('data-id')} ${(n as HTMLElement).style.transform}`).sort(),
+        all
+          .map(
+            (element) =>
+              `${element.getAttribute('data-id')} ${(element as HTMLElement).style.transform}`,
+          )
+          .sort(),
       ),
     edges: await edges(page).count(),
     undo: await tid(page, 'btn-undo').isEnabled(),
@@ -140,14 +151,14 @@ async function schemaFile(page: Page): Promise<{ nodes: string[]; edges: string[
     };
 
     return snap.nodes
-      .filter((n) => n.data !== undefined && n.path.endsWith('.json'))
-      .map((n) => JSON.parse(atob(n.data!)) as Record<string, unknown>)
-      .filter((f) => Array.isArray(f.nodes) && Array.isArray(f.edges))
-      .map((f) => ({
-        nodes: (f.nodes as { name: string }[]).map((n) => n.name),
-        edges: (f.edges as { id: string }[]).map((e) => e.id),
+      .filter((node) => node.data !== undefined && node.path.endsWith('.json'))
+      .map((node) => JSON.parse(atob(node.data!)) as Record<string, unknown>)
+      .filter((parsed) => Array.isArray(parsed.nodes) && Array.isArray(parsed.edges))
+      .map((parsed) => ({
+        nodes: (parsed.nodes as { name: string }[]).map((node) => node.name),
+        edges: (parsed.edges as { id: string }[]).map((edge) => edge.id),
       }))
-      .filter((f) => f.nodes.includes('Charlie'));
+      .filter((parsed) => parsed.nodes.includes('Charlie'));
   });
 }
 
@@ -162,10 +173,13 @@ interface Row {
   back(page: Page): Promise<void>;
 }
 const stays = expectIdle;
-const returnsTo = (name: string) => async (page: Page) => {
-  await endBusy(page);
-  await openSchema(page, name);
-};
+
+function returnsTo(name: string) {
+  return async (page: Page) => {
+    await endBusy(page);
+    await openSchema(page, name);
+  };
+}
 
 const ROWS: Row[] = [
   { title: 'новое имя схемы, Enter', what: 'node', key: 'Backspace', act: rename, back: stays },

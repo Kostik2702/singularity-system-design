@@ -5,60 +5,65 @@
 // puts it back. "Saved" after an edit of X made anew means that X is in the project.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
-import { D, X, Z } from '@tests/storage/stale-project/support';
+import { SCHEMA_D, SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
 import { MANIFEST, allWrites, discardBy, docOf, takeOut } from './move';
 import { edited, until } from './stage';
 import type { Stage } from './stage';
 
 afterEach(() => vi.useRealTimers());
 
-const listed = (s: Stage) => s.session.getSnapshot().project.manifest.schemas.map((e) => e.id);
-const bar = (s: Stage) => isLostBarShown(s.session.getSnapshot(), false);
+function listed(stage: Stage) {
+  return stage.session.getSnapshot().project.manifest.schemas.map((entry) => entry.id);
+}
+
+function bar(stage: Stage) {
+  return isLostBarShown(stage.session.getSnapshot(), false);
+}
 
 /** The files named and the entry of X are gone; X is edited, the save is refused, "Don't save" on the way to Z. */
 async function givenUp(files: readonly string[]) {
-  const s = await edited({ seeds: [X, Z, D] });
+  const stage = await edited({ seeds: [SCHEMA_X, SCHEMA_Z, SCHEMA_D] });
 
-  await takeOut(s, files);
-  s.move(500);
-  s.st.break('writeText', MANIFEST);
-  await s.save();
-  expect(s.status()).toBe('error');
-  s.st.mend();
-  const from = s.st.log.length;
+  await takeOut(stage, files);
+  stage.move(500);
+  stage.st.break('writeText', MANIFEST);
+  await stage.save();
+  expect(stage.status()).toBe('error');
+  stage.st.mend();
+  const from = stage.st.log.length;
 
-  await discardBy.select(s);
+  await discardBy.select(stage);
 
-  return { s, from };
+  return { s: stage, from };
 }
 
-async function openX(s: Stage) {
-  s.session.select(X.id);
-  await until(() => expect(s.open().schemaId).toBe(X.id));
-  await s.open().contracts.enter();
-  expect(docOf(s)).not.toBeNull();
+async function openX(stage: Stage) {
+  stage.session.select(SCHEMA_X.id);
+  await until(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
+  await stage.open().contracts.enter();
+  expect(docOf(stage)).not.toBeNull();
 }
 
 describe('SSD-934 "Don’t save" after a refused save of a schema whose entry is gone', () => {
   it('the entry and x.json were taken: not in the list, the bar stands over X, "Save" returns it', async () => {
-    const { s, from } = await givenUp([X.file]);
+    const { s, from } = await givenUp([SCHEMA_X.file]);
 
     expect(allWrites(s, from)).toEqual([]);
-    expect(listed(s)).toEqual([Z.id, D.id]);
-    expect(await s.w.fileOf(X.id)).toBeUndefined();
+    expect(listed(s)).toEqual([SCHEMA_Z.id, SCHEMA_D.id]);
+    expect(await s.w.fileOf(SCHEMA_X.id)).toBeUndefined();
 
     // the list has no row of X: only a call opens it, as in run 388 of the random model
     await openX(s);
     expect(bar(s)).toBe(true);
     expect(allWrites(s, from)).toEqual([]);
-    expect(await s.w.fileOf(X.id)).toBeUndefined();
+    expect(await s.w.fileOf(SCHEMA_X.id)).toBeUndefined();
 
     await s.save();
     expect(s.status()).toBe('saved');
-    expect(await s.w.fileOf(X.id)).toBe(X.file);
+    expect(await s.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect(await s.nodeOnDisk()).toEqual({ x: 500, y: 7 });
     expect(await s.titleOnDisk()).toBe('loaded');
-    expect(listed(s)).toContain(X.id);
+    expect(listed(s)).toContain(SCHEMA_X.id);
     expect(bar(s)).toBe(false);
   });
 
@@ -66,19 +71,19 @@ describe('SSD-934 "Don’t save" after a refused save of a schema whose entry is
     const { s, from } = await givenUp([]);
 
     expect(allWrites(s, from)).toEqual([]);
-    expect(listed(s)).toContain(X.id);
+    expect(listed(s)).toContain(SCHEMA_X.id);
 
     await openX(s);
     expect(bar(s)).toBe(false);
     expect(allWrites(s, from)).toEqual([]);
-    expect(await s.w.fileOf(X.id)).toBeUndefined();
+    expect(await s.w.fileOf(SCHEMA_X.id)).toBeUndefined();
 
-    const sheet = await s.w.get(X.file);
+    const sheet = await s.w.get(SCHEMA_X.file);
 
-    expect(await s.session.rename(Z.id, 'New')).toEqual({ ok: true });
-    expect(await s.w.fileOf(X.id)).toBe(X.file);
-    expect(await s.w.get(X.file)).toBe(sheet);
-    expect(allWrites(s, from)).not.toContain(`writeText ${X.file}`);
+    expect(await s.session.rename(SCHEMA_Z.id, 'New')).toEqual({ ok: true });
+    expect(await s.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await s.w.get(SCHEMA_X.file)).toBe(sheet);
+    expect(allWrites(s, from)).not.toContain(`writeText ${SCHEMA_X.file}`);
     expect(s.status()).toBe('saved');
   });
 
@@ -90,12 +95,12 @@ describe('SSD-934 "Don’t save" after a refused save of a schema whose entry is
     s.st.break('writeText', MANIFEST);
     await s.save();
     expect(s.status()).toBe('error');
-    expect(await s.w.fileOf(X.id)).toBeUndefined();
+    expect(await s.w.fileOf(SCHEMA_X.id)).toBeUndefined();
 
     s.st.mend();
     await s.save();
     expect(s.status()).toBe('saved');
-    expect(await s.w.fileOf(X.id)).toBe(X.file);
+    expect(await s.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect(await s.nodeOnDisk()).toEqual({ x: 900, y: 7 });
   });
 });

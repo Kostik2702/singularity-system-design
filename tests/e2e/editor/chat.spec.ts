@@ -68,16 +68,16 @@ test.describe('Редактор: сценарий «чат»', () => {
 
     await expect(palette).toHaveCount(NODE_TYPES.length);
     const types = await palette.evaluateAll((els) =>
-      els.map((e) => (e as HTMLElement).dataset.nodeType),
+      els.map((element) => (element as HTMLElement).dataset.nodeType),
     );
 
     expect(types.sort()).toEqual([...NODE_TYPES].sort());
 
     // контроль: имя типа — из реестра, на экране
-    for (const t of NODE_TYPES) {
-      await expect(page.locator(`[data-testid=palette-item][data-node-type=${t}]`)).toContainText(
-        NODE_LABEL[t],
-      );
+    for (const nodeType of NODE_TYPES) {
+      await expect(
+        page.locator(`[data-testid=palette-item][data-node-type=${nodeType}]`),
+      ).toContainText(NODE_LABEL[nodeType]);
     }
   });
 
@@ -86,73 +86,82 @@ test.describe('Редактор: сценарий «чат»', () => {
   }) => {
     await openEmptySheet(page, 'Chat');
 
-    for (const n of CHAT_NODES) {
-      await place(page, n.type, n.x, n.y, n.name);
+    for (const chatNode of CHAT_NODES) {
+      await place(page, chatNode.type, chatNode.x, chatNode.y, chatNode.name);
     }
 
     await expect(nodes(page)).toHaveCount(8);
     await expectNodesApart(page);
 
-    for (const e of CHAT_EDGES) {
+    for (const chatEdge of CHAT_EDGES) {
       const before = await edges(page).count();
 
-      await connect(page, nodeByName(page, e.from), e.fromSide, nodeByName(page, e.to), e.toSide);
-      await expect(edges(page), `связь ${e.from} -> ${e.to}`).toHaveCount(before + 1);
+      await connect(
+        page,
+        nodeByName(page, chatEdge.from),
+        chatEdge.fromSide,
+        nodeByName(page, chatEdge.to),
+        chatEdge.toSide,
+      );
+      await expect(edges(page), `связь ${chatEdge.from} -> ${chatEdge.to}`).toHaveCount(before + 1);
     }
 
     // типы связей: по умолчанию их назначает приложение, спецификация требует типы из §7
-    for (const e of CHAT_EDGES) {
-      await selectEdgeVia(page, nodeByName(page, e.from), e.to);
-      await setType(page, EDGE_LABEL[e.type]);
-      await expect(tid(page, 'inspector-type')).toContainText(EDGE_LABEL[e.type]);
+    for (const chatEdge of CHAT_EDGES) {
+      await selectEdgeVia(page, nodeByName(page, chatEdge.from), chatEdge.to);
+      await setType(page, EDGE_LABEL[chatEdge.type]);
+      await expect(tid(page, 'inspector-type')).toContainText(EDGE_LABEL[chatEdge.type]);
     }
 
     await blank(page);
 
     // типы узлов
     const gotNodes = await nodes(page).evaluateAll((els) =>
-      els.map((e) => ({
-        type: (e as HTMLElement).dataset.nodeType,
-        text: e.textContent ?? '',
+      els.map((element) => ({
+        type: (element as HTMLElement).dataset.nodeType,
+        text: element.textContent ?? '',
       })),
     );
 
-    for (const n of CHAT_NODES) {
-      const found = gotNodes.filter((g) => g.text.includes(n.name));
+    for (const chatNode of CHAT_NODES) {
+      const found = gotNodes.filter((gotNode) => gotNode.text.includes(chatNode.name));
 
-      expect(found, n.name).toHaveLength(1);
-      expect(found[0]?.type, n.name).toBe(n.type);
+      expect(found, chatNode.name).toHaveLength(1);
+      expect(found[0]?.type, chatNode.name).toBe(chatNode.type);
     }
 
-    expect(gotNodes.filter((g) => g.type === 'note')).toHaveLength(1);
+    expect(gotNodes.filter((gotNode) => gotNode.type === 'note')).toHaveLength(1);
     expect(gotNodes).toHaveLength(8);
 
     // типы связей: ровно 6, мультимножество равно эталону
     const gotEdges = await edges(page).evaluateAll((els) =>
-      els.map((e) => (e as HTMLElement).dataset.edgeType),
+      els.map((element) => (element as HTMLElement).dataset.edgeType),
     );
 
-    expect(gotEdges.sort()).toEqual(CHAT_EDGES.map((e) => e.type).sort());
+    expect(gotEdges.sort()).toEqual(CHAT_EDGES.map((chatEdge) => chatEdge.type).sort());
 
     // концы связей: у каждого узла в панели свойств столько строк связей, сколько у него связей в эталоне
-    for (const n of CHAT_NODES) {
-      const expected = CHAT_EDGES.filter((e) => e.from === n.name || e.to === n.name);
+    for (const chatNode of CHAT_NODES) {
+      const expected = CHAT_EDGES.filter(
+        (chatEdge) => chatEdge.from === chatNode.name || chatEdge.to === chatNode.name,
+      );
 
-      await nodeByName(page, n.name).click();
-      await expect(tid(page, 'inspector-edge-row'), n.name).toHaveCount(expected.length);
+      await nodeByName(page, chatNode.name).click();
+      await expect(tid(page, 'inspector-edge-row'), chatNode.name).toHaveCount(expected.length);
 
-      for (const e of expected) {
-        const other = e.from === n.name ? e.to : e.from;
+      for (const edge of expected) {
+        const other = edge.from === chatNode.name ? edge.to : edge.from;
         const row = tid(page, 'inspector-edge-row').filter({ hasText: other });
 
-        await expect(row, `${n.name} <-> ${other}`).toHaveCount(1);
+        await expect(row, `${chatNode.name} <-> ${other}`).toHaveCount(1);
         // направление: у начала связи она исходящая, у конца входящая; двусторонняя видна с обеих сторон
         const direction = await row.getAttribute('data-direction');
-        const outgoing = e.from === n.name;
+        const outgoing = edge.from === chatNode.name;
 
-        expect(['both', outgoing ? 'outgoing' : 'incoming'], `${n.name} -> ${other}`).toContain(
-          direction,
-        );
+        expect(
+          ['both', outgoing ? 'outgoing' : 'incoming'],
+          `${chatNode.name} -> ${other}`,
+        ).toContain(direction);
       }
     }
 

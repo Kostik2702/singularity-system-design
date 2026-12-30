@@ -8,14 +8,17 @@ import { createEditorStore } from '@/editor/core/store';
 import { AUTOSAVE_DELAY_MS, createPersistence } from './persistence';
 
 // the editor store has no contracts document loaded here: this part is never written
-const noContracts = () => Promise.resolve();
+function noContracts() {
+  return Promise.resolve();
+}
 
-const base = (): SchemaFile =>
-  blankSchema({
+function base(): SchemaFile {
+  return blankSchema({
     name: 'v0',
     nodes: [{ id: 'a', type: 'client', name: 'A' }],
     layout: { nodes: { a: { x: 1, y: 2 } }, edges: {} },
   });
+}
 
 interface WriteCall {
   schema: SchemaFile;
@@ -50,7 +53,7 @@ function saveStub() {
   return {
     save,
     calls,
-    names: () => calls.map((c) => c.schema.name),
+    names: () => calls.map((call) => call.schema.name),
     maxActive: () => maxActive,
   };
 }
@@ -59,21 +62,23 @@ function setup(autosave = true) {
   const store = createEditorStore(base());
   const flag = { autosave };
   const stub = saveStub();
-  const p = createPersistence({
+  const persistence = createPersistence({
     store,
     saveSchema: stub.save,
     saveContracts: noContracts,
     isAutosaveOn: () => flag.autosave,
   });
 
-  return { store, flag, stub, p };
+  return { store, flag, stub, p: persistence };
 }
 
-const edit = (store: EditorStore, name: string) => {
+function edit(store: EditorStore, name: string) {
   expect(store.getState().dispatch({ type: 'renameSchema', name })).toEqual({ ok: true });
-};
+}
 
-const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+function tick(ms: number) {
+  return vi.advanceTimersByTimeAsync(ms);
+}
 
 /** Resolves a promise-returning call into a flag the test can read without awaiting. */
 function track(promise: Promise<void>) {
@@ -148,14 +153,14 @@ describe('autosave on', () => {
 
     edit(store, 'early');
     const stub = saveStub();
-    const p = createPersistence({
+    const persistence = createPersistence({
       store,
       saveSchema: stub.save,
       saveContracts: noContracts,
       isAutosaveOn: () => true,
     });
 
-    expect(p.status).toBe('dirty');
+    expect(persistence.status).toBe('dirty');
     await tick(AUTOSAVE_DELAY_MS);
     expect(stub.names()).toEqual(['early']);
   });
@@ -421,7 +426,7 @@ describe('write errors', () => {
     const save = vi.fn((): Promise<void> => {
       throw 'plain string';
     });
-    const p = createPersistence({
+    const persistence = createPersistence({
       store,
       saveSchema: save,
       saveContracts: noContracts,
@@ -429,12 +434,12 @@ describe('write errors', () => {
     });
 
     edit(store, 'v1');
-    await p.save();
-    expect(p.status).toBe('error');
-    expect(p.lastError?.message).toBe('plain string');
-    expect(p.hasUnsavedChanges()).toBe(true);
+    await persistence.save();
+    expect(persistence.status).toBe('error');
+    expect(persistence.lastError?.message).toBe('plain string');
+    expect(persistence.hasUnsavedChanges()).toBe(true);
     // not stuck in "saving": a new attempt really calls save again
-    await p.save();
+    await persistence.save();
     expect(save).toHaveBeenCalledTimes(2);
   });
 
@@ -779,23 +784,23 @@ describe('undo to the saved state', () => {
       hasHalfSavedLink: false,
       markSaved: () => {},
     };
-    const listeners = new Set<(s: PersistableState, prev: PersistableState) => void>();
+    const listeners = new Set<(state: PersistableState, prev: PersistableState) => void>();
     const set = (patch: Partial<PersistableState>) => {
       const prev = state;
 
       state = { ...state, ...patch };
 
-      for (const l of [...listeners]) {
-        l(state, prev);
+      for (const listener of [...listeners]) {
+        listener(state, prev);
       }
     };
 
     const store: PersistableStore = {
       getState: () => state,
-      subscribe: (l) => {
-        listeners.add(l);
+      subscribe: (listener) => {
+        listeners.add(listener);
 
-        return () => listeners.delete(l);
+        return () => listeners.delete(listener);
       },
     };
     const stub = saveStub();
@@ -1054,7 +1059,7 @@ describe('close()', () => {
     };
 
     const stub = saveStub();
-    const p = createPersistence({
+    const persistence = createPersistence({
       store,
       saveSchema: stub.save,
       saveContracts: noContracts,
@@ -1062,7 +1067,7 @@ describe('close()', () => {
     });
 
     edit(store, 'A');
-    void p.close();
+    void persistence.close();
     expect(dropped).toBe(1);
     stub.calls[0]!.resolve();
     await tick(0);

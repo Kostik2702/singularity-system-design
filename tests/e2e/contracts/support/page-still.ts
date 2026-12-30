@@ -107,9 +107,9 @@ export async function expectWhole(what: Locator): Promise<void> {
 
     for (let up = el.parentElement; up !== null; up = up.parentElement) {
       if (/auto|scroll/.test(getComputedStyle(up).overflowY)) {
-        const r = up.getBoundingClientRect();
+        const rect = up.getBoundingClientRect();
 
-        check(up.tagName, r.top, r.bottom);
+        check(up.tagName, rect.top, rect.bottom);
       }
     }
 

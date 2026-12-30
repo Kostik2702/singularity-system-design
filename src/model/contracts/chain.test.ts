@@ -5,13 +5,18 @@ import type { SchemaEdge, SchemaNode } from '@/common/types/model/schema/schema'
 import { chainMessages } from './chain';
 import { emptyContractsFile } from './file';
 
-const node = (id: string, type: string): SchemaNode => ({ id, type, name: id });
-const edge = (id: string, from: string, to: string): SchemaEdge => ({
-  id,
-  type: 'async',
-  from: { node: from },
-  to: { node: to },
-});
+function node(id: string, type: string): SchemaNode {
+  return { id, type, name: id };
+}
+
+function edge(id: string, from: string, to: string): SchemaEdge {
+  return {
+    id,
+    type: 'async',
+    from: { node: from },
+    to: { node: to },
+  };
+}
 
 /** Order service → Orders → Billing; `pay` is a third participant of the queue, `elsewhere` is another queue. */
 const graph: SchemaGraph = {
@@ -35,19 +40,26 @@ const chain: Extract<ContractSelection, { kind: 'chain' }> = {
   edges: ['out', 'in'],
 };
 
-const msg = (id: string, name: string, direction: string, extra: Record<string, unknown> = {}) => ({
-  id,
-  form: 'async',
-  name,
-  direction,
-  ...extra,
-});
-const docOf = (edges: Record<string, unknown[]>): ContractsFile => ({
-  ...emptyContractsFile('sch'),
-  edges,
-});
-const ids = (r: ReturnType<typeof chainMessages>) =>
-  r.items.map((i) => [i.publisher.contractId, i.reader.contractId]);
+function msg(id: string, name: string, direction: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    form: 'async',
+    name,
+    direction,
+    ...extra,
+  };
+}
+
+function docOf(edges: Record<string, unknown[]>): ContractsFile {
+  return {
+    ...emptyContractsFile('sch'),
+    edges,
+  };
+}
+
+function ids(result: ReturnType<typeof chainMessages>) {
+  return result.items.map((i) => [i.publisher.contractId, i.reader.contractId]);
+}
 
 describe('chainMessages (FR-77, FR-78, FR-81)', () => {
   it('a message that one edge publishes and the other reads, with the copies and participants', () => {
@@ -245,8 +257,13 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
     });
   });
 
-  const say = (id: string, name: string, direction: string, d: string, channel?: string) =>
-    msg(id, name, direction, { description: d, ...(channel === undefined ? {} : { channel }) });
+  const say = (
+    id: string,
+    name: string,
+    direction: string,
+    description: string,
+    channel?: string,
+  ) => msg(id, name, direction, { description, ...(channel === undefined ? {} : { channel }) });
 
   // `forward` publishes on `out` and reads on `in`; `backward` is the other way.
   it.each([

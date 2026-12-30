@@ -5,75 +5,96 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProjectSession, somethingBegun } from '@/features/editor/screen/project-session';
 import { arrive, calm, four, type Four } from '@tests/editor/turn/support';
 
-beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => undefined));
-afterEach(() => void vi.restoreAllMocks());
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
-const sign = (w: Four) => w.now().isSwitching ?? false;
+function sign(world: Four) {
+  return world.now().isSwitching ?? false;
+}
+
 /** The values the sign took, one per change. */
-const signs = (w: Four) =>
-  w.seen.map((s) => s.isSwitching ?? false).filter((v, i, all) => v !== (all[i - 1] ?? false));
+function signs(world: Four) {
+  return world.seen
+    .map((state) => state.isSwitching ?? false)
+    .filter((isSwitching, i, all) => isSwitching !== (all[i - 1] ?? false));
+}
+
 /** The first write of the file of a schema stops: its name is being written. */
-const naming = (w: Four, id: string) => w.stop('writeText', w.fileOf[id]!);
-const list = (w: Four) => w.stop('writeText', 'project.json');
+function naming(world: Four, id: string) {
+  return world.stop('writeText', world.fileOf[id]!);
+}
+
+function list(world: Four) {
+  return world.stop('writeText', 'project.json');
+}
 
 /** What was begun, and what calls the choice off. */
 type Off = () => Promise<void> | void;
-const deletion = async (w: Four, choose: string | null = w.y): Promise<Off> => {
-  const gate = list(w);
 
-  void w.session.remove(w.v);
+async function deletion(world: Four, choose: string | null = world.y): Promise<Off> {
+  const gate = list(world);
+
+  void world.session.remove(world.v);
   await arrive(gate, 'the deletion of V');
 
   if (choose !== null) {
-    w.session.select(choose);
+    world.session.select(choose);
   }
 
   return () => gate.fail();
-};
+}
 
-const slowX = async (w: Four, choose = w.y): Promise<Off> => {
-  w.edit('M');
-  const gate = w.stop('writeText', w.fileOf[w.x]!);
+async function slowX(world: Four, choose = world.y): Promise<Off> {
+  world.edit('M');
+  const gate = world.stop('writeText', world.fileOf[world.x]!);
 
-  void w.session.unsavedWork.save();
+  void world.session.unsavedWork.save();
   await arrive(gate, 'the write of X');
-  w.session.select(choose);
+  world.session.select(choose);
 
   return async () => {
-    w.disk.failOn('writeText', w.fileOf[w.x]!);
+    world.disk.failOn('writeText', world.fileOf[world.x]!);
     gate.fail();
     await calm();
-    expect(w.now().leaveQuestion, 'X is asked about').not.toBeNull();
-    w.session.answerLeave('cancel');
+    expect(world.now().leaveQuestion, 'X is asked about').not.toBeNull();
+    world.session.answerLeave('cancel');
   };
-};
+}
 
-const reversal = (w: Four, first: () => void): Off => {
+function reversal(world: Four, first: () => void): Off {
   let end: (value: never) => void = () => {};
-  const { trackReversal } = w.now().session as unknown as {
+  const { trackReversal } = world.now().session as unknown as {
     trackReversal(done: Promise<never>): void;
   };
 
-  trackReversal(new Promise((resolve) => (end = resolve)));
+  trackReversal(
+    new Promise((resolve) => {
+      end = resolve;
+    }),
+  );
   first();
   const notice = { kind: 'reverseBlocked', path: 'c.json' };
 
   return () => end({ notice, isRefused: true, isUntold: true } as never);
-};
+}
 
 describe('S-1: the sign goes at once, the queue goes on', () => {
-  const ROWS: [string, string | null, (w: Four) => Promise<Off> | Off, boolean?][] = [
-    ['V is being deleted, Y chosen; the deletion fails', 'delete', (w) => deletion(w)],
-    ['X is being written, Y chosen; the write fails, "Cancel"', null, (w) => slowX(w)],
+  const ROWS: [string, string | null, (world: Four) => Promise<Off> | Off, boolean?][] = [
+    ['V is being deleted, Y chosen; the deletion fails', 'delete', (world) => deletion(world)],
+    ['X is being written, Y chosen; the write fails, "Cancel"', null, (world) => slowX(world)],
     [
       'V is being renamed, Y chosen; the name fails',
       'rename',
-      async (w) => {
-        const gate = naming(w, w.v);
+      async (world) => {
+        const gate = naming(world, world.v);
 
-        void w.session.rename(w.v, 'V2');
+        void world.session.rename(world.v, 'V2');
         await arrive(gate, 'the name of V');
-        w.session.select(w.y);
+        world.session.select(world.y);
 
         return () => gate.fail();
       },
@@ -81,22 +102,22 @@ describe('S-1: the sign goes at once, the queue goes on', () => {
     [
       'an edge of X is being reversed, Y chosen; the reversal is refused',
       'reverseBlocked',
-      (w) => reversal(w, () => w.session.select(w.y)),
+      (world) => reversal(world, () => world.session.select(world.y)),
     ],
     [
       'X is not saved, Y chosen, "Save"; the write fails',
       'unsaved',
-      async (w) => {
-        w.edit('M');
-        w.session.select(w.y);
-        expect(w.now().leaveQuestion).not.toBeNull();
-        const gate = w.stop('writeText', w.fileOf[w.x]!);
+      async (world) => {
+        world.edit('M');
+        world.session.select(world.y);
+        expect(world.now().leaveQuestion).not.toBeNull();
+        const gate = world.stop('writeText', world.fileOf[world.x]!);
 
-        w.session.answerLeave('save');
+        world.session.answerLeave('save');
         await arrive(gate, 'the write of X');
 
         return () => {
-          w.disk.failOn('writeText', w.fileOf[w.x]!);
+          world.disk.failOn('writeText', world.fileOf[world.x]!);
           gate.fail();
         };
       },
@@ -105,10 +126,10 @@ describe('S-1: the sign goes at once, the queue goes on', () => {
     [
       'X itself is being deleted; the deletion fails',
       'delete',
-      async (w) => {
-        const gate = list(w);
+      async (world) => {
+        const gate = list(world);
 
-        void w.session.remove(w.x);
+        void world.session.remove(world.x);
         await arrive(gate, 'the deletion of X');
 
         return () => gate.fail();
@@ -117,12 +138,12 @@ describe('S-1: the sign goes at once, the queue goes on', () => {
     [
       'Zulu is being created, Y chosen; the creation fails',
       'create',
-      async (w) => {
-        const gate = list(w);
+      async (world) => {
+        const gate = list(world);
 
-        void w.session.create('Zulu');
+        void world.session.create('Zulu');
         await arrive(gate, 'the creation');
-        w.session.select(w.y);
+        world.session.select(world.y);
 
         return () => gate.fail();
       },
@@ -130,20 +151,20 @@ describe('S-1: the sign goes at once, the queue goes on', () => {
   ];
 
   it.each(ROWS)('%s', async (_name, notice, begin, autosave = true) => {
-    const w = await four({ autosave });
-    const off = await begin(w);
-    const name = naming(w, w.w);
-    const renamed = w.session.rename(w.w, 'W2');
+    const world = await four({ autosave });
+    const off = await begin(world);
+    const name = naming(world, world.w);
+    const renamed = world.session.rename(world.w, 'W2');
 
     await calm();
-    expect(sign(w), 'Y is on its way').toBe(true);
+    expect(sign(world), 'Y is on its way').toBe(true);
 
     await off();
     await arrive(name, 'the name of W');
 
-    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
-    expect(w.open()).toBe(w.x);
-    const told = w.now().notice?.kind ?? null;
+    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
+    expect(world.open()).toBe(world.x);
+    const told = world.now().notice?.kind ?? null;
 
     if (notice !== null) {
       expect(told).toBe(notice);
@@ -152,83 +173,85 @@ describe('S-1: the sign goes at once, the queue goes on', () => {
     name.release();
     await calm();
     expect((await renamed).ok).toBe(true);
-    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, leaveQuestion: null });
-    expect(w.now().notice?.kind ?? null, 'what failed stays said').toBe(told);
-    expect(w.open()).toBe(w.x);
-    expect((await w.onDisk()).join()).toBe('X,Y,W2,V');
-    expect(signs(w), 'once on, once off').toEqual([true, false]);
+    expect(world.now()).toMatchObject({ isBusy: false, isSwitching: false, leaveQuestion: null });
+    expect(world.now().notice?.kind ?? null, 'what failed stays said').toBe(told);
+    expect(world.open()).toBe(world.x);
+    expect((await world.onDisk()).join()).toBe('X,Y,W2,V');
+    expect(signs(world), 'once on, once off').toEqual([true, false]);
   });
 });
 
 describe('S-2: something else is on its way, the sign stays', () => {
   const ROWS: [
     string,
-    (w: Four) => Promise<{ off: Off; name: string; late?(): void; after?(): void }>,
+    (world: Four) => Promise<{ off: Off; name: string; late?(): void; after?(): void }>,
   ][] = [
     [
       'Y is chosen again',
-      async (w) => ({
-        off: await deletion(w),
-        name: w.w,
+      async (world) => ({
+        off: await deletion(world),
+        name: world.w,
         after: () => {
-          w.session.select(w.y);
-          w.session.select(w.y);
+          world.session.select(world.y);
+          world.session.select(world.y);
         },
       }),
     ],
     [
       'the deletion of X waits, nothing chosen',
-      async (w) => ({ off: await deletion(w, null), name: w.w }),
+      async (world) => ({ off: await deletion(world, null), name: world.w }),
     ],
     // W is chosen and Y takes the place of X, so the two cannot be mixed up
     [
       'the deletion of X waits, W chosen',
-      async (w) => ({ off: await deletion(w, w.w), name: w.y }),
+      async (world) => ({ off: await deletion(world, world.w), name: world.y }),
     ],
     [
       'the deletion of X waits, W chosen after it was confirmed',
-      async (w) => ({
-        off: await deletion(w, null),
-        name: w.y,
-        late: () => w.session.select(w.w),
+      async (world) => ({
+        off: await deletion(world, null),
+        name: world.y,
+        late: () => world.session.select(world.w),
       }),
     ],
     [
       'X is being written, W chosen, the deletion of X waits; "Cancel"',
-      async (w) => ({ off: await slowX(w, w.w), name: w.y }),
+      async (world) => ({ off: await slowX(world, world.w), name: world.y }),
     ],
   ];
 
   it.each(ROWS)('%s', async (what, begin) => {
-    const w = await four();
-    const { off, name, late, after } = await begin(w);
-    const gate = naming(w, name);
+    const world = await four();
+    const { off, name, late, after } = await begin(world);
+    const gate = naming(world, name);
 
-    void w.session.rename(name, 'N');
+    void world.session.rename(name, 'N');
 
     if (what.includes('waits')) {
-      void w.session.remove(w.x);
+      void world.session.remove(world.x);
     }
 
     late?.();
     await off();
     await arrive(gate, 'the name');
     after?.();
-    const from = w.seen.length;
+    const from = world.seen.length;
 
-    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: true });
-    expect(w.open()).toBe(w.x);
-    w.disk.log.length = 0;
+    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: true });
+    expect(world.open()).toBe(world.x);
+    world.disk.log.length = 0;
     gate.release();
     await calm();
-    const early = w.seen.slice(from).filter((s) => s.session?.schemaId === w.x);
+    const early = world.seen.slice(from).filter((state) => state.session?.schemaId === world.x);
 
     expect(early.length).toBeGreaterThan(0);
-    expect(new Set(early.map((s) => s.isSwitching)), 'never off over X').toEqual(new Set([true]));
-    expect(w.open()).toBe(w.y);
-    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: false });
-    const read = w.disk.log.filter(
-      (c) => c.op === 'readText' && c.path.endsWith(w.fileOf[w.y]!),
+    expect(new Set(early.map((state) => state.isSwitching)), 'never off over X').toEqual(
+      new Set([true]),
+    );
+    expect(world.open()).toBe(world.y);
+    expect(world.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: false });
+    const read = world.disk.log.filter(
+      (call) => call.op === 'readText' && call.path.endsWith(world.fileOf[world.y]!),
     ).length;
 
     if (after) {
@@ -244,22 +267,22 @@ describe('S-2: "To the projects" while the deletion of X waits (F-1)', () => {
     ['done', 'W'],
     ['refused', 'W'],
   ] as const)('the deletion of V is %s, chosen before: %s', async (ending, chosen) => {
-    const w = await four();
-    const gate = list(w);
+    const world = await four();
+    const gate = list(world);
 
-    void w.session.remove(w.v);
+    void world.session.remove(world.v);
     await arrive(gate, 'the deletion of V');
 
     if (chosen !== null) {
-      w.session.select(w.w);
+      world.session.select(world.w);
     }
 
-    const name = naming(w, w.y);
+    const name = naming(world, world.y);
 
-    void w.session.rename(w.y, 'Y2');
-    void w.session.remove(w.x);
-    w.session.leave();
-    expect(sign(w), 'at the press').toBe(true);
+    void world.session.rename(world.y, 'Y2');
+    void world.session.remove(world.x);
+    world.session.leave();
+    expect(sign(world), 'at the press').toBe(true);
 
     if (ending === 'refused') {
       gate.fail();
@@ -268,48 +291,52 @@ describe('S-2: "To the projects" while the deletion of X waits (F-1)', () => {
     }
 
     await arrive(name, 'the name of Y');
-    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: true });
+    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: true });
     // "Export": the way to the projects is off, the neighbour is on its way as before
     somethingBegun();
-    const from = w.seen.length;
+    const from = world.seen.length;
 
     name.release();
     await calm();
-    const early = w.seen.slice(from).filter((s) => s.session?.schemaId === w.x);
+    const early = world.seen.slice(from).filter((state) => state.session?.schemaId === world.x);
 
-    expect(new Set(early.map((s) => s.isSwitching)), 'never off over X').toEqual(new Set([true]));
-    expect(signs(w)).toEqual([true, false]);
-    expect(w.open()).toBe(w.y);
-    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: false });
-    expect(w.onLeave).not.toHaveBeenCalled();
+    expect(new Set(early.map((state) => state.isSwitching)), 'never off over X').toEqual(
+      new Set([true]),
+    );
+    expect(signs(world)).toEqual([true, false]);
+    expect(world.open()).toBe(world.y);
+    expect(world.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: false });
+    expect(world.onLeave).not.toHaveBeenCalled();
   });
 
   it('nothing is to be deleted: "To the projects" calls the chosen one off, the sign goes', async () => {
-    const w = await four();
-    const off = await deletion(w);
+    const world = await four();
+    const off = await deletion(world);
 
-    w.session.leave();
-    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
+    world.session.leave();
+    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     await off();
     await calm();
-    expect(w.open()).toBe(w.x);
+    expect(world.open()).toBe(world.x);
   });
 });
 
 describe('S-4: the export stands over X, the queue goes on', () => {
   it.each(['a name', 'a refused name', 'a deletion'] as const)('%s', async (step) => {
-    const w = await four();
-    const off = await deletion(w);
-    const gate = step === 'a deletion' ? w.stop('remove', w.fileOf[w.w]!) : naming(w, w.w);
-    const done = step === 'a deletion' ? w.session.remove(w.w) : w.session.rename(w.w, 'W2');
+    const world = await four();
+    const off = await deletion(world);
+    const gate =
+      step === 'a deletion' ? world.stop('remove', world.fileOf[world.w]!) : naming(world, world.w);
+    const done =
+      step === 'a deletion' ? world.session.remove(world.w) : world.session.rename(world.w, 'W2');
 
     await off();
     await arrive(gate, step);
-    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
+    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     somethingBegun();
-    const close = w.session.holdOpen!();
-    const from = w.seen.length;
-    const over = w.now().session;
+    const close = world.session.holdOpen!();
+    const from = world.seen.length;
+    const over = world.now().session;
 
     if (step === 'a refused name') {
       gate.fail();
@@ -319,82 +346,89 @@ describe('S-4: the export stands over X, the queue goes on', () => {
 
     await calm();
     expect((await done).ok).toBe(step !== 'a refused name');
-    expect(w.seen.length).toBeGreaterThan(from);
-    expect(new Set(w.seen.slice(from).map((s) => s.isSwitching))).toEqual(new Set([false]));
-    expect(w.now().session, 'the same sheet').toBe(over);
-    expect(w.now().isBusy).toBe(false);
-    expect(w.now().notice?.kind).toBe(step === 'a refused name' ? 'rename' : 'delete');
+    expect(world.seen.length).toBeGreaterThan(from);
+    expect(new Set(world.seen.slice(from).map((state) => state.isSwitching))).toEqual(
+      new Set([false]),
+    );
+    expect(world.now().session, 'the same sheet').toBe(over);
+    expect(world.now().isBusy).toBe(false);
+    expect(world.now().notice?.kind).toBe(step === 'a refused name' ? 'rename' : 'delete');
     const left = { 'a name': 'X,Y,W2,V', 'a refused name': 'X,Y,W,V', 'a deletion': 'X,Y,V' };
 
-    expect((await w.onDisk()).join()).toBe(left[step]);
+    expect((await world.onDisk()).join()).toBe(left[step]);
     close();
   });
 });
 
 describe('S-5: Y cannot be read, the name of W is being written', () => {
   it.each([false, true])('V chosen after Y: %s', async (third) => {
-    const w = await four();
-    const read = w.stop('readText', w.fileOf[w.y]!);
+    const world = await four();
+    const read = world.stop('readText', world.fileOf[world.y]!);
 
-    w.session.select(w.y);
+    world.session.select(world.y);
     await arrive(read, 'the read of Y');
-    const name = naming(w, w.w);
+    const name = naming(world, world.w);
 
-    void w.session.rename(w.w, 'W2');
+    void world.session.rename(world.w, 'W2');
 
     if (third) {
-      w.session.select(w.v);
+      world.session.select(world.v);
     }
 
     read.fail();
     await arrive(name, 'the name of W');
-    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: third });
-    expect(w.now().notice).toMatchObject({ kind: 'load', name: 'Y' });
-    const from = w.seen.length;
+    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: third });
+    expect(world.now().notice).toMatchObject({ kind: 'load', name: 'Y' });
+    const from = world.seen.length;
 
     name.release();
     await calm();
-    const early = w.seen.slice(from).filter((s) => s.session?.schemaId === w.x);
+    const early = world.seen.slice(from).filter((state) => state.session?.schemaId === world.x);
 
-    expect(new Set(early.map((s) => s.isSwitching))).toEqual(new Set(third ? [true] : [false]));
-    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: !third });
-    expect(w.open()).toBe(third ? w.v : w.x);
-    expect((await w.onDisk()).join()).toBe('X,Y,W2,V');
+    expect(new Set(early.map((state) => state.isSwitching))).toEqual(
+      new Set(third ? [true] : [false]),
+    );
+    expect(world.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: !third });
+    expect(world.open()).toBe(third ? world.v : world.x);
+    expect((await world.onDisk()).join()).toBe('X,Y,W2,V');
   });
 });
 
 describe('S-6: the disk is asked for the same, in the same order', () => {
   const run = async (press: 'nothing' | 'export' | 'leave') => {
-    const w = await four();
-    const off = await deletion(w);
-    const name = naming(w, w.w);
+    const world = await four();
+    const off = await deletion(world);
+    const name = naming(world, world.w);
 
-    void w.session.rename(w.w, 'W2');
+    void world.session.rename(world.w, 'W2');
     await off();
     await arrive(name, 'the name of W');
 
     if (press === 'export') {
       somethingBegun();
-      w.session.holdOpen!();
+      world.session.holdOpen!();
     }
 
     if (press === 'leave') {
-      w.session.leave();
+      world.session.leave();
     }
 
-    expect(w.onLeave).not.toHaveBeenCalled();
+    expect(world.onLeave).not.toHaveBeenCalled();
     name.release();
     await calm();
 
-    return { w, calls: w.disk.log.map((c) => `${c.op} ${c.path}`) };
+    return { w: world, calls: world.disk.log.map((call) => `${call.op} ${call.path}`) };
   };
 
   it.each(['export', 'leave'] as const)('%s', async (press) => {
     const { calls } = await run('nothing');
     const { w, calls: now } = await run(press);
     const plain = (all: string[], of: Four) =>
-      all.map((c) =>
-        Object.entries(of.fileOf).reduce((t, [, f]) => t.replace(f, f.slice(0, 9)), c),
+      all.map((entry) =>
+        Object.entries(of.fileOf).reduce(
+          (text, [, file]) => text.replace(file, file.slice(0, 9)),
+          entry,
+        ),
       );
 
     expect(plain(now, w)).toEqual(plain(calls, w));
@@ -407,152 +441,152 @@ describe('S-6: the disk is asked for the same, in the same order', () => {
 
 describe('beyond the scenarios', () => {
   it('Y, then W chosen, the deletion fails before both: nothing is on its way', async () => {
-    const w = await four();
-    const off = await deletion(w);
+    const world = await four();
+    const off = await deletion(world);
 
-    w.session.select(w.w);
-    const name = naming(w, w.w);
+    world.session.select(world.w);
+    const name = naming(world, world.w);
 
-    void w.session.rename(w.w, 'W2');
+    void world.session.rename(world.w, 'W2');
     await off();
     await arrive(name, 'the name');
-    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
+    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     name.release();
     await calm();
-    expect(w.open()).toBe(w.x);
-    expect(signs(w)).toEqual([true, false]);
+    expect(world.open()).toBe(world.x);
+    expect(signs(world)).toEqual([true, false]);
   });
 
   it('Y chosen again after the failure, and the name fails too: off again', async () => {
-    const w = await four();
-    const off = await deletion(w);
-    const name = naming(w, w.w);
+    const world = await four();
+    const off = await deletion(world);
+    const name = naming(world, world.w);
 
-    void w.session.rename(w.w, 'W2');
-    const last = naming(w, w.v);
+    void world.session.rename(world.w, 'W2');
+    const last = naming(world, world.v);
 
-    void w.session.rename(w.v, 'V2');
+    void world.session.rename(world.v, 'V2');
     await off();
     await arrive(name, 'the name of W');
-    w.session.select(w.y);
-    expect(sign(w)).toBe(true);
+    world.session.select(world.y);
+    expect(sign(world)).toBe(true);
     name.fail();
     await arrive(last, 'the name of V');
-    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
+    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     last.release();
     await calm();
-    expect(w.open()).toBe(w.x);
-    expect((await w.onDisk()).join()).toBe('X,Y,W,V2');
+    expect(world.open()).toBe(world.x);
+    expect((await world.onDisk()).join()).toBe('X,Y,W,V2');
   });
 
   it('"Save", V chosen while X is written, the write fails: V is off as well', async () => {
-    const w = await four({ autosave: false });
+    const world = await four({ autosave: false });
 
-    w.edit('M');
-    w.session.select(w.y);
-    const gate = w.stop('writeText', w.fileOf[w.x]!);
+    world.edit('M');
+    world.session.select(world.y);
+    const gate = world.stop('writeText', world.fileOf[world.x]!);
 
-    w.session.answerLeave('save');
+    world.session.answerLeave('save');
     await arrive(gate, 'the write of X');
-    w.session.select(w.v);
-    const name = naming(w, w.w);
+    world.session.select(world.v);
+    const name = naming(world, world.w);
 
-    void w.session.rename(w.w, 'W2');
-    expect(sign(w)).toBe(true);
-    w.disk.failOn('writeText', w.fileOf[w.x]!);
+    void world.session.rename(world.w, 'W2');
+    expect(sign(world)).toBe(true);
+    world.disk.failOn('writeText', world.fileOf[world.x]!);
     gate.fail();
     await arrive(name, 'the name of W');
-    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
+    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     name.release();
     await calm();
-    expect(w.open()).toBe(w.x);
-    expect(w.now().leaveQuestion).toBeNull();
+    expect(world.open()).toBe(world.x);
+    expect(world.now().leaveQuestion).toBeNull();
   });
 
   it('a reversal refused with Y and then V chosen: both are off', async () => {
-    const w = await four();
-    const off = reversal(w, () => {
-      w.session.select(w.y);
-      w.session.select(w.v);
+    const world = await four();
+    const off = reversal(world, () => {
+      world.session.select(world.y);
+      world.session.select(world.v);
     });
-    const name = naming(w, w.w);
+    const name = naming(world, world.w);
 
-    void w.session.rename(w.w, 'W2');
+    void world.session.rename(world.w, 'W2');
     await off();
     await arrive(name, 'the name of W');
-    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
+    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     name.release();
     await calm();
-    expect(w.open()).toBe(w.x);
+    expect(world.open()).toBe(world.x);
   });
 
   it('a reversal refused while Y still waits behind the name of W: Y is off at once', async () => {
-    const w = await four();
-    const off = reversal(w, () => undefined);
-    const name = naming(w, w.w);
+    const world = await four();
+    const off = reversal(world, () => undefined);
+    const name = naming(world, world.w);
 
-    void w.session.rename(w.w, 'W2');
+    void world.session.rename(world.w, 'W2');
     await arrive(name, 'the name of W');
-    w.session.select(w.y);
-    expect(sign(w)).toBe(true);
+    world.session.select(world.y);
+    expect(sign(world)).toBe(true);
     await off();
     await calm();
-    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
+    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     name.release();
     await calm();
-    expect(w.open()).toBe(w.x);
-    expect(signs(w)).toEqual([true, false]);
+    expect(world.open()).toBe(world.x);
+    expect(signs(world)).toEqual([true, false]);
   });
 
   it('the window is closed over the question in the queue: Y is off, the queue goes on', async () => {
-    const w = await four();
+    const world = await four();
 
-    w.edit('M');
-    const gate = w.stop('writeText', w.fileOf[w.x]!);
+    world.edit('M');
+    const gate = world.stop('writeText', world.fileOf[world.x]!);
 
-    void w.session.unsavedWork.save();
+    void world.session.unsavedWork.save();
     await arrive(gate, 'the write of X');
-    w.session.select(w.y);
-    const name = naming(w, w.w);
+    world.session.select(world.y);
+    const name = naming(world, world.w);
 
-    void w.session.rename(w.w, 'W2');
-    w.disk.failOn('writeText', w.fileOf[w.x]!);
+    void world.session.rename(world.w, 'W2');
+    world.disk.failOn('writeText', world.fileOf[world.x]!);
     gate.fail();
     await arrive(name, 'the name of W');
-    expect(w.now().leaveQuestion).not.toBeNull();
-    void w.session.unsavedWork.flush();
+    expect(world.now().leaveQuestion).not.toBeNull();
+    void world.session.unsavedWork.flush();
     await calm();
-    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, leaveQuestion: null });
+    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: false, leaveQuestion: null });
     name.release();
     await calm();
-    expect(w.open()).toBe(w.x);
-    expect((await w.onDisk()).join()).toBe('X,Y,W2,V');
+    expect(world.open()).toBe(world.x);
+    expect((await world.onDisk()).join()).toBe('X,Y,W2,V');
   });
 
   it.each([false, true])('X is still being read; its deletion waits: %s', async (goes) => {
-    const w = await four();
+    const world = await four();
     const session = createProjectSession({
-      storage: w.disk,
-      initial: w.now().project,
+      storage: world.disk,
+      initial: world.now().project,
       isAutosaveOn: () => true,
       onLeave: () => undefined,
     });
     const now = () => session.getSnapshot();
-    const first = w.stop('readText', w.fileOf[w.x]!);
+    const first = world.stop('readText', world.fileOf[world.x]!);
 
     session.start();
     await arrive(first, 'the read of X');
-    const gate = list(w);
+    const gate = list(world);
 
-    void session.remove(w.v);
+    void session.remove(world.v);
     await arrive(gate, 'the deletion of V');
-    session.select(w.w);
-    const name = naming(w, w.y);
+    session.select(world.w);
+    const name = naming(world, world.y);
 
-    void session.rename(w.y, 'Y2');
+    void session.rename(world.y, 'Y2');
 
     if (goes) {
-      void session.remove(w.x);
+      void session.remove(world.x);
     }
 
     expect(now().isSwitching).toBe(true);
@@ -562,24 +596,27 @@ describe('beyond the scenarios', () => {
     first.release();
     name.release();
     await calm();
-    expect(now().session?.schemaId).toBe(goes ? w.y : w.x);
+    expect(now().session?.schemaId).toBe(goes ? world.y : world.x);
     expect(now()).toMatchObject({ isBusy: false, isSwitching: false });
   });
 });
 
 /** Y is being read by the way out to it. */
-const readingY = async () => {
-  const w = await four();
-  const read = w.stop('readText', w.fileOf[w.y]!);
+async function readingY() {
+  const world = await four();
+  const read = world.stop('readText', world.fileOf[world.y]!);
 
-  w.session.select(w.y);
+  world.session.select(world.y);
   await arrive(read, 'the read of Y');
 
-  return { w, read };
-};
+  return { w: world, read };
+}
 
-const readsOfY = (w: Four) =>
-  w.disk.log.filter((c) => c.op === 'readText' && c.path.endsWith(w.fileOf[w.y]!)).length;
+function readsOfY(world: Four) {
+  return world.disk.log.filter(
+    (call) => call.op === 'readText' && call.path.endsWith(world.fileOf[world.y]!),
+  ).length;
+}
 
 describe('F-3: "To the projects" while the chosen schema is already being read', () => {
   it('then "Export": the sign stands until Y opens', async () => {
@@ -621,7 +658,7 @@ describe('F-3: "To the projects" while the chosen schema is already being read',
     expect(w.onLeave).not.toHaveBeenCalled();
     read.release();
     await calm();
-    expect(w.seen.some((s) => s.session?.schemaId === w.y)).toBe(true);
+    expect(w.seen.some((state) => state.session?.schemaId === w.y)).toBe(true);
     expect(w.onLeave).toHaveBeenCalledTimes(1);
     expect(sign(w)).toBe(false);
   });
@@ -663,57 +700,59 @@ describe('the chosen schema is deleted before its turn (SSD-959)', () => {
       isMissed: false,
       notice: null,
     });
-    const overX = w.seen.slice(from).filter((s) => s.session?.schemaId === w.x);
+    const overX = w.seen.slice(from).filter((state) => state.session?.schemaId === w.x);
 
-    expect(new Set(overX.map((s) => s.isSwitching)), 'never off over X').toEqual(new Set([true]));
+    expect(new Set(overX.map((state) => state.isSwitching)), 'never off over X').toEqual(
+      new Set([true]),
+    );
   });
 
   it('Y deleted under the question of X, "Don\'t save": passed over, the sign goes', async () => {
-    const w = await four({ autosave: false });
+    const world = await four({ autosave: false });
 
-    w.edit('M');
-    w.session.select(w.y);
-    expect(w.now().leaveQuestion).not.toBeNull();
-    const removed = w.session.remove(w.y);
+    world.edit('M');
+    world.session.select(world.y);
+    expect(world.now().leaveQuestion).not.toBeNull();
+    const removed = world.session.remove(world.y);
 
     await calm();
-    w.session.answerLeave('discard');
+    world.session.answerLeave('discard');
     await calm();
     expect((await removed).ok).toBe(true);
-    expect((await w.onDisk()).join()).toBe('X,W,V');
-    expect(w.open()).toBe(w.x);
-    expect(w.now()).toMatchObject({
+    expect((await world.onDisk()).join()).toBe('X,W,V');
+    expect(world.open()).toBe(world.x);
+    expect(world.now()).toMatchObject({
       isBusy: false,
       isSwitching: false,
       isMissed: false,
       notice: null,
     });
-    expect(w.now().leaveQuestion).toBeNull();
+    expect(world.now().leaveQuestion).toBeNull();
   });
   it('Y deleted under the question, "Save", "To the projects", "Export": passed over, the sign goes', async () => {
-    const w = await four({ autosave: false });
+    const world = await four({ autosave: false });
 
-    w.edit('M');
-    w.session.select(w.y);
-    expect(w.now().leaveQuestion).not.toBeNull();
-    const removed = w.session.remove(w.y);
+    world.edit('M');
+    world.session.select(world.y);
+    expect(world.now().leaveQuestion).not.toBeNull();
+    const removed = world.session.remove(world.y);
 
     await calm();
     expect((await removed).ok).toBe(true);
-    const gate = w.stop('writeText', w.fileOf[w.x]!);
+    const gate = world.stop('writeText', world.fileOf[world.x]!);
 
-    w.session.answerLeave('save');
+    world.session.answerLeave('save');
     await arrive(gate, 'the write of X');
-    w.session.leave();
+    world.session.leave();
     somethingBegun();
-    const name = naming(w, w.w);
+    const name = naming(world, world.w);
 
-    void w.session.rename(w.w, 'W2');
-    expect(sign(w), 'X is still being written').toBe(true);
+    void world.session.rename(world.w, 'W2');
+    expect(sign(world), 'X is still being written').toBe(true);
     gate.release();
     await arrive(name, 'the name of W');
-    expect(w.open()).toBe(w.x);
-    expect(w.now()).toMatchObject({
+    expect(world.open()).toBe(world.x);
+    expect(world.now()).toMatchObject({
       isBusy: true,
       isSwitching: false,
       isMissed: false,
@@ -721,31 +760,31 @@ describe('the chosen schema is deleted before its turn (SSD-959)', () => {
     });
     name.release();
     await calm();
-    expect(w.open()).toBe(w.x);
-    expect(w.now()).toMatchObject({
+    expect(world.open()).toBe(world.x);
+    expect(world.now()).toMatchObject({
       isBusy: false,
       isSwitching: false,
       isMissed: false,
       notice: null,
     });
-    expect(w.onLeave).not.toHaveBeenCalled();
-    expect((await w.onDisk()).join()).toBe('X,W2,V');
+    expect(world.onLeave).not.toHaveBeenCalled();
+    expect((await world.onDisk()).join()).toBe('X,W2,V');
   });
 });
 
 describe('"To the projects" while X is written by the answer "Save" (SSD-959)', () => {
   const saving = async () => {
-    const w = await four({ autosave: false });
+    const world = await four({ autosave: false });
 
-    w.edit('M');
-    w.session.select(w.y);
-    const gate = w.stop('writeText', w.fileOf[w.x]!);
+    world.edit('M');
+    world.session.select(world.y);
+    const gate = world.stop('writeText', world.fileOf[world.x]!);
 
-    w.session.answerLeave('save');
+    world.session.answerLeave('save');
     await arrive(gate, 'the write of X');
-    w.session.leave();
+    world.session.leave();
 
-    return { w, gate };
+    return { w: world, gate };
   };
 
   it('saved: Y opens, then the projects, once', async () => {
@@ -754,7 +793,7 @@ describe('"To the projects" while X is written by the answer "Save" (SSD-959)', 
     expect(sign(w)).toBe(true);
     gate.release();
     await calm();
-    expect(w.seen.some((s) => s.session?.schemaId === w.y)).toBe(true);
+    expect(w.seen.some((state) => state.session?.schemaId === w.y)).toBe(true);
     expect(w.onLeave).toHaveBeenCalledTimes(1);
     expect(sign(w)).toBe(false);
   });
@@ -786,15 +825,15 @@ describe('"To the projects" while X is written by the answer "Save" (SSD-959)', 
     expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: true });
   });
   it('X written by itself fails, "Cancel": the sign goes', async () => {
-    const w = await four();
-    const off = await slowX(w);
+    const world = await four();
+    const off = await slowX(world);
 
-    w.session.leave();
+    world.session.leave();
     await off();
     await calm();
-    expect(w.open()).toBe(w.x);
-    expect(w.onLeave).not.toHaveBeenCalled();
-    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, leaveQuestion: null });
+    expect(world.open()).toBe(world.x);
+    expect(world.onLeave).not.toHaveBeenCalled();
+    expect(world.now()).toMatchObject({ isBusy: false, isSwitching: false, leaveQuestion: null });
   });
 });
 
@@ -803,7 +842,9 @@ describe('the window of the app is closed while Y is read (SSD-959)', () => {
     const { w, read } = await readingY();
     let flushed = false;
 
-    void w.session.unsavedWork.flush().then(() => (flushed = true));
+    void w.session.unsavedWork.flush().then(() => {
+      flushed = true;
+    });
     read.release();
     await calm();
     expect(flushed).toBe(true);

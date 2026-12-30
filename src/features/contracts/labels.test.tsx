@@ -2,7 +2,7 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import { edge, mount, newStore, node, rowButton } from './test-support';
+import { createEdge, mount, newStore, createNode, rowButton } from './test-support';
 
 afterEach(cleanup);
 
@@ -11,8 +11,8 @@ describe('подписи вида контрактов (SSD-815)', () => {
   it.each(['en', 'ru', 'uk'] as const)('%s: операции Data написаны как в файле', async (lang) => {
     const user = userEvent.setup();
     const store = newStore(
-      [node('s', 'service'), node('d', 'database')],
-      [edge({ id: 'e1', type: 'data', from: 's', to: 'd' })],
+      [createNode('s', 'service'), createNode('d', 'database')],
+      [createEdge({ id: 'e1', type: 'data', from: 's', to: 'd' })],
       { e1: [{ id: 'd1', form: 'data', operation: 'read', object: 'orders' } as Contract] },
     );
 
@@ -24,8 +24,10 @@ describe('подписи вида контрактов (SSD-815)', () => {
     const radios = screen.getAllByRole('radio');
     const values = ['read', 'create', 'update', 'upsert', 'delete'];
 
-    expect(radios.map((r) => r.textContent)).toEqual(values);
-    expect(radios.map((r) => r.getAttribute('aria-label') ?? r.textContent)).toEqual(values);
+    expect(radios.map((radio) => radio.textContent)).toEqual(values);
+    expect(radios.map((radio) => radio.getAttribute('aria-label') ?? radio.textContent)).toEqual(
+      values,
+    );
   });
 
   it.each([
@@ -34,8 +36,8 @@ describe('подписи вида контрактов (SSD-815)', () => {
   ])('стрелка пути у связи %s, в списке и в детали', async (type, path) => {
     const user = userEvent.setup();
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type, from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type, from: 'a', to: 'b' })],
       { e1: [{ id: 'w', form: 'websocket', path: '/ws' } as Contract] },
     );
 
@@ -59,10 +61,14 @@ describe('подписи вида контрактов (SSD-815)', () => {
         payload: [{ id: 'f', name: payload, type: 'string' }],
       }) as Contract;
     const store = newStore(
-      [node('s1', 'service', 'S1'), node('q', 'queue', 'Q'), node('s2', 'service', 'S2')],
       [
-        edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-        edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+        createNode('s1', 'service', 'S1'),
+        createNode('q', 'queue', 'Q'),
+        createNode('s2', 'service', 'S2'),
+      ],
+      [
+        createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+        createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
       ],
       { e1: [message('m1', 'a')], e2: [message('m2', 'b')] },
     );
@@ -73,7 +79,7 @@ describe('подписи вида контрактов (SSD-815)', () => {
     expect(
       within(note)
         .getAllByRole('button')
-        .map((b) => b.textContent),
+        .map((element) => element.textContent),
     ).toEqual(['Открыть на связи S1 — Q', 'Открыть на связи Q — S2']);
   });
 });

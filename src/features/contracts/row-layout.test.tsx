@@ -1,7 +1,7 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { edge, http, mount, newStore, node, rowButton } from './test-support';
+import { createEdge, http, mount, newStore, createNode, rowButton } from './test-support';
 
 afterEach(cleanup);
 
@@ -10,8 +10,8 @@ afterEach(cleanup);
 async function openEditor() {
   const user = userEvent.setup();
   const store = newStore(
-    [node('a', 'client', 'A'), node('b', 'service', 'B')],
-    [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+    [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+    [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
     {
       e1: [http('c1', { title: 'one', body: [{ id: 'p_1', name: 'x', type: 'string' }] })],
     },
@@ -22,7 +22,9 @@ async function openEditor() {
   await user.click(await screen.findByRole('button', { name: 'Edit' }));
 }
 
-const classes = (el: Element) => el.className.split(' ');
+function classes(el: Element) {
+  return el.className.split(' ');
+}
 
 describe('строка действий и строка таблицы полей: раскладка', () => {
   it('строка действий прилипает к верху области, минуя её поле, а прокрутка к фокусу оставляет под неё место', async () => {

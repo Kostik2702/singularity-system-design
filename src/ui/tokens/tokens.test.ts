@@ -14,7 +14,7 @@ describe('tokens: the same keys in both themes', () => {
   });
 
   it('the light theme overrides colours only', () => {
-    expect(Object.keys(lightTokens).every((k) => k.startsWith('--color-'))).toBe(true);
+    expect(Object.keys(lightTokens).every((key) => key.startsWith('--color-'))).toBe(true);
   });
 
   // Явный перечень вместо числа: потеря или добавление токена видно по имени.
@@ -38,8 +38,8 @@ describe('tokens: the same keys in both themes', () => {
   });
 
   it.each(Object.entries(themes))('%s: every colour is #rrggbb', (_name, tokens) => {
-    for (const k of colorKeys(tokens)) {
-      expect(tokens[k], k).toMatch(hex);
+    for (const key of colorKeys(tokens)) {
+      expect(tokens[key], key).toMatch(hex);
     }
   });
 });
@@ -49,14 +49,14 @@ describe('tokens: contrast of text on surfaces is at least 4.5:1', () => {
   const surfaces = ['canvas', 'panel', 'field', 'node'];
 
   for (const [name, tokens] of Object.entries(themes)) {
-    for (const t of texts) {
-      for (const s of surfaces) {
-        it(`${name}: ${t} on ${s}`, () => {
-          const fg = tokens[`--color-${t}`];
-          const bg = tokens[`--color-${s}`];
+    for (const text of texts) {
+      for (const surface of surfaces) {
+        it(`${name}: ${text} on ${surface}`, () => {
+          const fg = tokens[`--color-${text}`];
+          const bg = tokens[`--color-${surface}`];
 
           if (!fg || !bg) {
-            throw new Error(`missing token for ${t} or ${s}`);
+            throw new Error(`missing token for ${text} or ${surface}`);
           }
 
           expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5);
@@ -71,14 +71,14 @@ describe('tokens: contrast of the remaining pairs used by components', () => {
 
   for (const [name, tokens] of Object.entries(themes)) {
     const ratio = (fg: string, bg: string) => {
-      const a = tokens[`--color-${fg}`];
-      const b = tokens[`--color-${bg}`];
+      const foreground = tokens[`--color-${fg}`];
+      const background = tokens[`--color-${bg}`];
 
-      if (!a || !b) {
+      if (!foreground || !background) {
         throw new Error(`missing token for ${fg} or ${bg}`);
       }
 
-      return contrastRatio(a, b);
+      return contrastRatio(foreground, background);
     };
 
     for (const bg of ['accent', 'accent-hover']) {
@@ -87,37 +87,37 @@ describe('tokens: contrast of the remaining pairs used by components', () => {
       });
     }
 
-    for (const s of surfaces) {
-      it(`${name}: danger text on ${s} is at least 4.5:1`, () => {
-        expect(ratio('danger', s)).toBeGreaterThanOrEqual(4.5);
+    for (const surface of surfaces) {
+      it(`${name}: danger text on ${surface} is at least 4.5:1`, () => {
+        expect(ratio('danger', surface)).toBeGreaterThanOrEqual(4.5);
       });
       // Кольцо фокуса и выбранный элемент - не текст, порог 3:1 (WCAG 1.4.11).
-      it(`${name}: accent focus ring on ${s} is at least 3:1`, () => {
-        expect(ratio('accent', s)).toBeGreaterThanOrEqual(3);
+      it(`${name}: accent focus ring on ${surface} is at least 3:1`, () => {
+        expect(ratio('accent', surface)).toBeGreaterThanOrEqual(3);
       });
     }
 
-    for (const s of surfaces) {
+    for (const surface of surfaces) {
       // Галочка «Сохранено» - значок, не текст: порог 3:1 (WCAG 1.4.11); строка состояния лежит на panel.
-      it(`${name}: success icon on ${s} is at least 3:1`, () => {
-        expect(ratio('success', s)).toBeGreaterThanOrEqual(3);
+      it(`${name}: success icon on ${surface} is at least 3:1`, () => {
+        expect(ratio('success', surface)).toBeGreaterThanOrEqual(3);
       });
     }
 
-    for (const s of ['canvas', 'panel']) {
-      it(`${name}: warning text on ${s} is at least 4.5:1`, () => {
-        expect(ratio('warning', s)).toBeGreaterThanOrEqual(4.5);
+    for (const surface of ['canvas', 'panel']) {
+      it(`${name}: warning text on ${surface} is at least 4.5:1`, () => {
+        expect(ratio('warning', surface)).toBeGreaterThanOrEqual(4.5);
       });
       // Значок и граница предупреждения - не текст: порог 3:1 (WCAG 1.4.11).
-      it(`${name}: warning icon and border on ${s} are at least 3:1`, () => {
-        expect(ratio('warning', s)).toBeGreaterThanOrEqual(3);
+      it(`${name}: warning icon and border on ${surface} are at least 3:1`, () => {
+        expect(ratio('warning', surface)).toBeGreaterThanOrEqual(3);
       });
     }
 
     // Рамка элемента ввода - не текст: порог 3:1 (WCAG 1.4.11); лежит на поле, панели и листе (canvas).
-    for (const s of ['field', 'panel', 'canvas']) {
-      it(`${name}: input control border on ${s} is at least 3:1`, () => {
-        expect(ratio('control', s)).toBeGreaterThanOrEqual(3);
+    for (const surface of ['field', 'panel', 'canvas']) {
+      it(`${name}: input control border on ${surface} is at least 3:1`, () => {
+        expect(ratio('control', surface)).toBeGreaterThanOrEqual(3);
       });
     }
 
@@ -176,7 +176,7 @@ describe('styles wiring', () => {
   });
 
   it('fonts: Sans 400/600 and Mono 400, latin and cyrillic, all from @fontsource', () => {
-    const imports = [...fontsCss.matchAll(/@import '([^']+)'/g)].map((m) => m[1]);
+    const imports = [...fontsCss.matchAll(/@import '([^']+)'/g)].map((match) => match[1]);
 
     expect(imports.sort()).toEqual(
       [

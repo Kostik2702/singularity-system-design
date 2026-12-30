@@ -5,52 +5,54 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { calm, contractsText, stand, type Stand } from './leave-wait';
 
 beforeAll(() => import('@/features/editor/screen/session-contracts'));
-beforeEach(() => void vi.useFakeTimers());
+beforeEach(() => {
+  vi.useFakeTimers();
+});
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
 
-const edited = async (autosave: boolean) => {
-  const t = await stand({ autosave });
+async function edited(autosave: boolean) {
+  const rig = await stand({ autosave });
 
-  t.rename('Z');
+  rig.rename('Z');
 
-  return t;
-};
+  return rig;
+}
 
 const STATES: Record<string, () => Promise<Stand>> = {
   'no edits': () => stand(),
   'autosave off, an edit': () => edited(false),
   'autosave on, an edit': () => edited(true),
   'autosave off, reversed with the contracts loaded': async () => {
-    const t = await stand({ autosave: false });
+    const rig = await stand({ autosave: false });
 
-    await t.alpha.contracts.enter();
-    await t.press();
-    expect(t.from()).toBe('b');
+    await rig.alpha.contracts.enter();
+    await rig.press();
+    expect(rig.from()).toBe('b');
 
-    return t;
+    return rig;
   },
   'the contracts are read for their view and never come': async () => {
-    const t = await stand();
-    const held = t.storage.hold('readText', (p) => p === t.paths.contracts);
+    const rig = await stand();
+    const held = rig.storage.hold('readText', (path) => path === rig.paths.contracts);
 
-    void t.alpha.contracts.enter();
+    void rig.alpha.contracts.enter();
     await held.reached;
 
-    return t;
+    return rig;
   },
   'a newer file is known, "Reverse" was refused at once': async () => {
-    const t = await stand({
+    const rig = await stand({
       contracts: (ids) => contractsText(ids.alpha, {}, { formatVersion: 999 }),
     });
 
-    await t.alpha.contracts.enter();
-    await t.press();
-    expect(t.notice()?.kind).toBe('reverseNewerVersion');
+    await rig.alpha.contracts.enter();
+    await rig.press();
+    expect(rig.notice()?.kind).toBe('reverseNewerVersion');
 
-    return t;
+    return rig;
   },
 };
 

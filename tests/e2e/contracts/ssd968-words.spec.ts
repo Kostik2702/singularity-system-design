@@ -18,14 +18,18 @@ import { enterContracts, selectEdge } from './support/world';
 
 const DIR = '/home/user/Documents/singularity-system-design/a-rather-long-folder-name-of-the-shop';
 const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
-const at = (name: string) => `${DIR}/schemas/${name}`;
+
+function at(name: string) {
+  return `${DIR}/schemas/${name}`;
+}
+
 const MANIFEST = `${DIR}/project.json`;
 const PLACE = at('billing.contracts.json');
 const ORDERS = 'Orders';
 const LONG = `«Заказы» <b>и</b>\n${'склад '.repeat(32)}конец`;
 const SHOTS = process.env['SHOTS'];
 
-const T = {
+const TEXTS = {
   ru: {
     add: 'Добавить контракт',
     path: 'Путь',
@@ -48,12 +52,16 @@ const T = {
 
 type Files = Record<string, string>;
 type Row = [id: string, name: string, file: string];
-const rows = (orders: string): Row[] => [
-  ['sch_o', orders, 'schemas/orders.json'],
-  ['sch_b', 'Billing', 'schemas/billing.json'],
-];
-const manifest = (list: Row[]) =>
-  JSON.stringify({
+
+function rows(orders: string): Row[] {
+  return [
+    ['sch_o', orders, 'schemas/orders.json'],
+    ['sch_b', 'Billing', 'schemas/billing.json'],
+  ];
+}
+
+function manifest(list: Row[]) {
+  return JSON.stringify({
     formatVersion: 1,
     id: 'prj_shop',
     name: 'Shop',
@@ -61,8 +69,10 @@ const manifest = (list: Row[]) =>
     updatedAt: '2026-06-02T00:00:00.000Z',
     schemas: list.map(([id, name, file]) => ({ id, name, file })),
   });
-const sheet = (id: string, name: string) =>
-  JSON.stringify({
+}
+
+function sheet(id: string, name: string) {
+  return JSON.stringify({
     formatVersion: 1,
     id,
     kind: 'architecture',
@@ -77,12 +87,15 @@ const sheet = (id: string, name: string) =>
       edges: { e_1: { waypoints: [] } },
     },
   });
-const contracts = (schemaId: string) =>
-  JSON.stringify({
+}
+
+function contracts(schemaId: string) {
+  return JSON.stringify({
     formatVersion: 1,
     schemaId,
     edges: { e_1: [{ id: 'a', form: 'http', method: 'GET', path: '/a' }] },
   });
+}
 
 type Fake = Window & { __FAKE_TAURI__: { put(path: string, text: string): void } };
 let built = '';
@@ -92,15 +105,19 @@ test.beforeAll(async () => {
   built = await buildPage();
 });
 
-const files = async (page: Page): Promise<Files> =>
-  Object.fromEntries(Object.entries(await diskFiles(page)).filter(([p]) => p.startsWith(DIR)));
-const copy = async (page: Page) => {
-  const found = Object.keys(await files(page)).filter((p) => p.endsWith('.bak.json'));
+async function files(page: Page): Promise<Files> {
+  return Object.fromEntries(
+    Object.entries(await diskFiles(page)).filter(([key]) => key.startsWith(DIR)),
+  );
+}
+
+async function copy(page: Page) {
+  const found = Object.keys(await files(page)).filter((key) => key.endsWith('.bak.json'));
 
   expect(found).toHaveLength(1);
 
   return found[0]!;
-};
+}
 
 async function open(
   page: Page,
@@ -113,10 +130,10 @@ async function open(
   await fakeTauri(page);
   await page.addInitScript(
     (all) => {
-      const w = window as unknown as Fake;
+      const testWindow = window as unknown as Fake;
 
       for (const [path, text] of Object.entries(all)) {
-        w.__FAKE_TAURI__.put(path, text);
+        testWindow.__FAKE_TAURI__.put(path, text);
       }
     },
     {
@@ -142,28 +159,32 @@ async function open(
   await enterContracts(page);
 }
 
-const view = (page: Page) => tid(page, 'contracts-view');
-
-async function addContract(page: Page, lang: Lang): Promise<void> {
-  await view(page).getByRole('button', { name: T[lang].add, exact: true }).first().click();
-  await page.getByRole('textbox', { name: T[lang].path, exact: true }).fill('/new');
+function view(page: Page) {
+  return tid(page, 'contracts-view');
 }
 
-const shot = async (page: Page, name: string) => {
+async function addContract(page: Page, lang: Lang): Promise<void> {
+  await view(page).getByRole('button', { name: TEXTS[lang].add, exact: true }).first().click();
+  await page.getByRole('textbox', { name: TEXTS[lang].path, exact: true }).fill('/new');
+}
+
+async function shot(page: Page, name: string) {
   if (SHOTS) {
     await page.screenshot({ path: `${SHOTS}/${name}.png` });
   }
-};
+}
 
-const panelText = (page: Page) => tid(page, 'contracts-block-text');
+function panelText(page: Page) {
+  return tid(page, 'contracts-block-text');
+}
 
 /** «Начать заново» of the panel and of its question. */
 async function startOver(page: Page, lang: Lang, name: string): Promise<void> {
-  await view(page).getByRole('button', { name: T[lang].drop }).click();
+  await view(page).getByRole('button', { name: TEXTS[lang].drop }).click();
   const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
 
   await shot(page, `${name}-question`);
-  await dialog.getByRole('button', { name: T[lang].drop }).click();
+  await dialog.getByRole('button', { name: TEXTS[lang].drop }).click();
 }
 
 for (const lang of LANGS) {
@@ -251,20 +272,20 @@ for (const lang of LANGS) {
         const there = (await files(page))[PLACE];
 
         await putOnDisk(page, MANIFEST, manifest(moved));
-        await page.getByRole('textbox', { name: T[lang].path, exact: true }).fill('/changed');
+        await page.getByRole('textbox', { name: TEXTS[lang].path, exact: true }).fill('/changed');
         const wanted = say(variant, lang, {
           path: PLACE,
           owner: ORDERS,
           file: file.replace('schemas/', ''),
         });
-        const alert = page.getByRole('alert').filter({ hasText: T[lang].failed });
+        const alert = page.getByRole('alert').filter({ hasText: TEXTS[lang].failed });
 
         await expect(alert).toContainText(wanted, { timeout: 15_000 });
         await shot(page, `${variant.split('.')[1]}-${lang}-${theme}`);
         const now = await files(page);
 
         expect(now[PLACE]).toBe(there);
-        expect(Object.keys(now).filter((p) => p.endsWith('.bak.json'))).toEqual([]);
+        expect(Object.keys(now).filter((key) => key.endsWith('.bak.json'))).toEqual([]);
         expect(before).toBeDefined();
       });
     }
@@ -288,7 +309,7 @@ for (const lang of LANGS) {
       const now = await files(page);
 
       expect(now[PLACE]).toBe('{oops');
-      expect(Object.keys(now).filter((p) => p.endsWith('.bak.json'))).toEqual([]);
+      expect(Object.keys(now).filter((key) => key.endsWith('.bak.json'))).toEqual([]);
     });
   }
 }

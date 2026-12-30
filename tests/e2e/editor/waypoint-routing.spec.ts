@@ -1,23 +1,26 @@
 // Лист рисует связь через изломы из layout.edges[id].waypoints, только H/V отрезки.
 import { expect, test, type Page } from '@playwright/test';
-import { edges, openEmptySheet, replaceEmptySheet, snapshot, tid } from './support';
+import { edges, openEmptySheet, replaceEmptySheet, takeSnapshot, tid } from './support';
 
 test.use({ locale: 'en-US' });
 type Pt = { x: number; y: number };
 
-function pts(d: string): Pt[] {
-  const n = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+function pts(pathData: string): Pt[] {
+  const numbers = (pathData.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
   const out: Pt[] = [];
 
-  for (let i = 0; i + 1 < n.length; i += 2) {
-    out.push({ x: n[i]!, y: n[i + 1]! });
+  for (let i = 0; i + 1 < numbers.length; i += 2) {
+    out.push({ x: numbers[i]!, y: numbers[i + 1]! });
   }
 
   return out;
 }
 
-const onlyHV = (p: Pt[]) =>
-  p.every((q, i) => i === 0 || q.x === p[i - 1]!.x || q.y === p[i - 1]!.y);
+function onlyHV(points: Pt[]) {
+  return points.every(
+    (point, i) => i === 0 || point.x === points[i - 1]!.x || point.y === points[i - 1]!.y,
+  );
+}
 
 /** Подменяет пустую схему файлом со своими узлами/связью, открывает её. */
 async function openWith(page: Page, wps: Pt[] | undefined, withLoop = false): Promise<void> {
@@ -53,32 +56,32 @@ async function openWith(page: Page, wps: Pt[] | undefined, withLoop = false): Pr
 }
 
 /** The line once the editor is idle: a bent line catches up with its node a render later (SSD-342). */
-const pathOf = async (page: Page, id = 'e_1') => {
+async function pathOf(page: Page, id = 'e_1') {
   await page.evaluate(
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   );
 
-  return (await snapshot(page)).edges.find((e) => e.id === id)!.path;
-};
+  return (await takeSnapshot(page)).edges.find((edge) => edge.id === id)!.path;
+}
 
 test('W1: излом рисуется ортогонально через точки', async ({ page }) => {
   const w1 = { x: 350, y: 60 },
     w2 = { x: 350, y: 400 };
 
   await openWith(page, [w1, w2]);
-  const d = await pathOf(page);
-  const p = pts(d);
+  const pathData = await pathOf(page);
+  const points = pts(pathData);
 
-  expect(d.startsWith('M')).toBe(true);
+  expect(pathData.startsWith('M')).toBe(true);
   // углы скруглены квадратичной кривой Q (радиус EDGE_CORNER_RADIUS), других кривых нет
-  expect(d).not.toMatch(/[CSAZ]/);
-  expect(d).toMatch(/Q/);
-  expect(d).not.toContain('NaN');
-  expect(onlyHV(p), 'все отрезки H/V').toBe(true);
-  expect(p).toContainEqual(w1);
-  expect(p).toContainEqual(w2);
-  expect(p.length).toBeGreaterThanOrEqual(4);
+  expect(pathData).not.toMatch(/[CSAZ]/);
+  expect(pathData).toMatch(/Q/);
+  expect(pathData).not.toContain('NaN');
+  expect(onlyHV(points), 'все отрезки H/V').toBe(true);
+  expect(points).toContainEqual(w1);
+  expect(points).toContainEqual(w2);
+  expect(points.length).toBeGreaterThanOrEqual(4);
 });
 
 test('W2: сдвиг узла мышью — изломы на месте, конец второго узла на месте', async ({ page }) => {
@@ -105,9 +108,9 @@ test('W2: сдвиг узла мышью — изломы на месте, ко�
 
 test('W3: waypoints [] — автомаршрут (smoothstep)', async ({ page }) => {
   await openWith(page, []);
-  const d = await pathOf(page);
+  const pathData = await pathOf(page);
 
-  expect(d).toMatch(/[LQ]/);
+  expect(pathData).toMatch(/[LQ]/);
 });
 
 test('W4: самосвязь игнорирует изломы', async ({ page }) => {
@@ -121,35 +124,42 @@ test('W4: самосвязь игнорирует изломы', async ({ page }
 
 test('W5: излом назад — ортогонально, без NaN', async ({ page }) => {
   await openWith(page, [{ x: 40, y: 200 }]);
-  const d = await pathOf(page);
+  const pathData = await pathOf(page);
 
-  expect(d).not.toContain('NaN');
-  expect(onlyHV(pts(d))).toBe(true);
+  expect(pathData).not.toContain('NaN');
+  expect(onlyHV(pts(pathData))).toBe(true);
   // UX-02 P4: the bend is on the line, on a straight run or in a corner
-  const p = pts(d);
-  const on = (q: Pt) =>
-    p.some((b, i) => {
-      const a = p[i - 1];
+  const points = pts(pathData);
+  const on = (point: Pt) =>
+    points.some((end, i) => {
+      const start = points[i - 1];
 
-      if (a === undefined) {
+      if (start === undefined) {
         return false;
       }
 
-      const inX = q.x >= Math.min(a.x, b.x) && q.x <= Math.max(a.x, b.x);
-      const inY = q.y >= Math.min(a.y, b.y) && q.y <= Math.max(a.y, b.y);
+      const inX = point.x >= Math.min(start.x, end.x) && point.x <= Math.max(start.x, end.x);
+      const inY = point.y >= Math.min(start.y, end.y) && point.y <= Math.max(start.y, end.y);
 
-      return (a.x === b.x && q.x === a.x && inY) || (a.y === b.y && q.y === a.y && inX);
+      return (
+        (start.x === end.x && point.x === start.x && inY) ||
+        (start.y === end.y && point.y === start.y && inX)
+      );
     });
 
-  expect(on({ x: 40, y: 200 }), `d=${d}`).toBe(true);
+  expect(on({ x: 40, y: 200 }), `d=${pathData}`).toBe(true);
   // UX-02 P3: no leg turns straight back on the one before it
-  const dirs = p
+  const dirs = points
     .slice(1)
-    .map((b, i): [number, number] => [Math.sign(b.x - p[i]!.x), Math.sign(b.y - p[i]!.y)])
+    .map((end, i): [number, number] => [
+      Math.sign(end.x - points[i]!.x),
+      Math.sign(end.y - points[i]!.y),
+    ])
     .filter(([x, y]) => x !== 0 || y !== 0);
   const back = dirs.filter(
-    (v, i) => i > 0 && v[0] === -dirs[i - 1]![0] && v[1] === -dirs[i - 1]![1],
+    (direction, i) =>
+      i > 0 && direction[0] === -dirs[i - 1]![0] && direction[1] === -dirs[i - 1]![1],
   );
 
-  expect(back, `d=${d}`).toEqual([]);
+  expect(back, `d=${pathData}`).toEqual([]);
 });

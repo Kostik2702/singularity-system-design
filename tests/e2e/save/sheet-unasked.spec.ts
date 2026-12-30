@@ -28,21 +28,27 @@ const MESSAGE = {
   channel: 'orders',
   direction: 'forward',
 };
-const edge = (page: Page) => page.locator('[data-testid=canvas-edge][data-edge-id="e_oq"]');
-const nameField = (page: Page) =>
-  page.getByRole('textbox', { name: 'Message name', exact: true }).first();
+
+function edge(page: Page) {
+  return page.locator('[data-testid=canvas-edge][data-edge-id="e_oq"]');
+}
+
+function nameField(page: Page) {
+  return page.getByRole('textbox', { name: 'Message name', exact: true }).first();
+}
 
 type Paths = { cPath: string; sPath: string };
 
 /** Файл хранилища страницы, каким его видит приложение: снимок обновляет только запись самого приложения. */
-const live = (page: Page, path: string): Promise<boolean> =>
-  page.evaluate((p) => [...window.__MAPS__!].some((map) => map.has(p)), path);
+function live(page: Page, path: string): Promise<boolean> {
+  return page.evaluate((filePath) => [...window.__MAPS__!].some((map) => map.has(filePath)), path);
+}
 
 async function takeOut(page: Page, paths: Paths, files: string[]): Promise<void> {
   const manifest = paths.cPath.replace(/\/schemas\/.*$/, '/project.json');
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
 
-  expect(raw.schemas.map((s) => paths.sPath.endsWith(s.file))).toContain(true);
+  expect(raw.schemas.map((schema) => paths.sPath.endsWith(schema.file))).toContain(true);
   await page.evaluate(
     async ([path, text, gone]) => {
       await window.__SSD_TEST__!.putFile(path, text);
@@ -55,7 +61,10 @@ async function takeOut(page: Page, paths: Paths, files: string[]): Promise<void>
     },
     [
       manifest,
-      JSON.stringify({ ...raw, schemas: raw.schemas.filter((s) => !paths.sPath.endsWith(s.file)) }),
+      JSON.stringify({
+        ...raw,
+        schemas: raw.schemas.filter((schema) => !paths.sPath.endsWith(schema.file)),
+      }),
       files,
     ] as const,
   );
@@ -69,8 +78,10 @@ async function takeOut(page: Page, paths: Paths, files: string[]): Promise<void>
 async function edited(page: Page): Promise<{ paths: Paths; errors: string[] }> {
   const errors: string[] = [];
 
-  page.on('console', (m) => (m.type() === 'error' ? errors.push(m.text()) : undefined));
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (message) =>
+    message.type() === 'error' ? errors.push(message.text()) : undefined,
+  );
+  page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => {
     const maps = (window.__MAPS__ = new Set());
     const set = Map.prototype.set;
@@ -109,7 +120,9 @@ async function toSheet(page: Page): Promise<void> {
   await expect(edge(page)).toBeVisible();
 }
 
-const field = (page: Page) => tid(page, 'schema-name-editor').getByRole('textbox');
+function field(page: Page) {
+  return tid(page, 'schema-name-editor').getByRole('textbox');
+}
 
 async function typeName(page: Page): Promise<void> {
   const row = tid(page, 'schema-item').first();
@@ -135,11 +148,18 @@ type SheetFile = {
   edges: unknown[];
   layout: { nodes: Record<string, { x: number }> };
 };
-const sheetOf = async (page: Page, paths: Paths) =>
-  JSON.parse((await fileText(page, paths.sPath))!) as SheetFile;
-const placeOf = async (page: Page, paths: Paths) =>
-  (await sheetOf(page, paths)).layout.nodes.n_o!.x;
-const node = (page: Page) => tid(page, 'canvas-node').filter({ hasText: 'Order Service' });
+
+async function sheetOf(page: Page, paths: Paths) {
+  return JSON.parse((await fileText(page, paths.sPath))!) as SheetFile;
+}
+
+async function placeOf(page: Page, paths: Paths) {
+  return (await sheetOf(page, paths)).layout.nodes.n_o!.x;
+}
+
+function node(page: Page) {
+  return tid(page, 'canvas-node').filter({ hasText: 'Order Service' });
+}
 
 for (const refused of [true, false]) {
   test(`имя записывает нажатие на узел, узел отпущен, пока контракты пишутся (первая запись отказала: ${refused}): лист не сохранён без спроса`, async ({
@@ -153,7 +173,7 @@ for (const refused of [true, false]) {
 
     if (refused) {
       await page.evaluate(() =>
-        (window.__SSD_TEST__ as unknown as { failNextWrite(p: string): void }).failNextWrite(
+        (window.__SSD_TEST__ as unknown as { failNextWrite(path: string): void }).failNextWrite(
           '.contracts.json',
         ),
       );

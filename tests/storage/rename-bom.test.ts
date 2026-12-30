@@ -41,16 +41,18 @@ const BROKEN = Buffer.from([0xff, 0xc3, 0x28]);
 const LABEL = 'Сервис';
 
 /** Документ схемы с меткой узла и полем, которого формат не знает. */
-const docOf = (id: string, label = LABEL): Record<string, unknown> => ({
-  formatVersion: 1,
-  id,
-  kind: 'architecture',
-  name: 'Alpha',
-  nodes: [{ id: 'nod_1', type: 'service', name: label }],
-  edges: [],
-  layout: { nodes: { nod_1: { x: 10, y: 20 } }, edges: {} },
-  xKeep: [1, 'два'],
-});
+function docOf(id: string, label = LABEL): Record<string, unknown> {
+  return {
+    formatVersion: 1,
+    id,
+    kind: 'architecture',
+    name: 'Alpha',
+    nodes: [{ id: 'nod_1', type: 'service', name: label }],
+    edges: [],
+    layout: { nodes: { nod_1: { x: 10, y: 20 } }, edges: {} },
+    xKeep: [1, 'два'],
+  };
+}
 
 /** Вставляет байты сразу после первого вхождения `marker`. */
 function insertAfter(bytes: Buffer, marker: string, extra: Buffer): Buffer {
@@ -65,9 +67,13 @@ function insertAfter(bytes: Buffer, marker: string, extra: Buffer): Buffer {
   return Buffer.concat([bytes.subarray(0, cut), extra, bytes.subarray(cut)]);
 }
 
-const plain = (id: string): Buffer => Buffer.from(JSON.stringify(docOf(id), null, 2));
-const handMade = (id: string): Buffer =>
-  Buffer.from(`\r\n${JSON.stringify(docOf(id), null, 7).replaceAll('\n', '\r\n')}\r\n\r\n`);
+function plain(id: string): Buffer {
+  return Buffer.from(JSON.stringify(docOf(id), null, 2));
+}
+
+function handMade(id: string): Buffer {
+  return Buffer.from(`\r\n${JSON.stringify(docOf(id), null, 7).replaceAll('\n', '\r\n')}\r\n\r\n`);
+}
 
 const FILES: { file: string; make: (id: string) => Buffer }[] = [
   { file: 'a leading BOM', make: (id) => Buffer.concat([BOM, plain(id)]) },
@@ -393,11 +399,9 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
 
       expect(await rename('Renamed')).toMatchObject({ ok: false, error: { code: 'io' } });
 
-      expect(storage.log.filter(({ op }) => op.startsWith('write')).map((c) => c.path)).toEqual([
-        file,
-        manifest,
-        file,
-      ]);
+      expect(
+        storage.log.filter(({ op }) => op.startsWith('write')).map((call) => call.path),
+      ).toEqual([file, manifest, file]);
       expect(await isOriginal()).toBe(true);
     });
 
@@ -422,13 +426,9 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
       expect(first).toMatchObject({ ok: false, error: { code: 'io', path: manifest } });
       unwrap(second);
       expect(await restored).toBe(true);
-      expect(storage.log.filter(({ op }) => op.startsWith('write')).map((c) => c.path)).toEqual([
-        file,
-        manifest,
-        file,
-        file,
-        manifest,
-      ]);
+      expect(
+        storage.log.filter(({ op }) => op.startsWith('write')).map((call) => call.path),
+      ).toEqual([file, manifest, file, file, manifest]);
       expect(await docOnDisk()).toEqual({ ...docOf(id, label), name: 'Two' });
       expect(await namesInManifest()).toEqual(['Two']);
     });

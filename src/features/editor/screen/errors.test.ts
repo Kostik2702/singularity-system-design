@@ -5,13 +5,16 @@ import { i18n, initI18n, setLanguage } from '@/i18n';
 import { ModelError } from '@/model/ops';
 import { contractsBlockOf, noticeText, ProjectOpError, saveErrorText } from './errors';
 
-const rejected = (code: ConstructorParameters<typeof ModelError>[0]) =>
-  ({ kind: 'rejected', error: new ModelError(code, 'x') }) as const;
+function rejected(code: ConstructorParameters<typeof ModelError>[0]) {
+  return { kind: 'rejected', error: new ModelError(code, 'x') } as const;
+}
 
 beforeAll(() => initI18n('en'));
 afterAll(() => setLanguage('en'));
 
-const text = (notice: Parameters<typeof noticeText>[1]) => noticeText(i18n.t as TFunction, notice);
+function text(notice: Parameters<typeof noticeText>[1]) {
+  return noticeText(i18n.t as TFunction, notice);
+}
 
 describe.each(['en', 'ru', 'uk'] as const)('noticeText in %s', (lang) => {
   beforeAll(() => setLanguage(lang));

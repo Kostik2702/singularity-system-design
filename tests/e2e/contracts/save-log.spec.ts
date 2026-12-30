@@ -25,37 +25,46 @@ test.use({ locale: 'en-US' });
 type Kind = 'S' | 'C' | 'other';
 type Entry = { op: string; path: string };
 
-const startLog = (page: Page) => page.evaluate(() => window.__SSD_TEST__!.startLog());
-const takeLog = (page: Page): Promise<Entry[]> =>
-  page.evaluate(() => window.__SSD_TEST__!.takeLog().map((e) => ({ ...e })));
-const base = (p: string): string => p.slice(p.lastIndexOf('/') + 1);
+function startLog(page: Page) {
+  return page.evaluate(() => window.__SSD_TEST__!.startLog());
+}
+
+function takeLog(page: Page): Promise<Entry[]> {
+  return page.evaluate(() => window.__SSD_TEST__!.takeLog().map((entry) => ({ ...entry })));
+}
+
+function base(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1);
+}
 
 /** К какому из двух файлов относится операция (временный файл атомарной записи носит имя целевого). */
 function kindOf(cPath: string, path: string): Kind {
-  const b = base(path);
+  const fileName = base(path);
 
-  if (b.includes(base(cPath))) {
+  if (fileName.includes(base(cPath))) {
     return 'C';
   }
 
-  if (b.includes(base(sPathOf(cPath)))) {
+  if (fileName.includes(base(sPathOf(cPath)))) {
     return 'S';
   }
 
   return 'other';
 }
 
-const isWrite = (e: Entry): boolean => /^write/.test(e.op);
+function isWrite(entry: Entry): boolean {
+  return /^write/.test(entry.op);
+}
 
 /** Последовательность записываемых файлов без повторов подряд: ['S', 'C'] — сначала S, затем C. */
 function writeOrder(cPath: string, log: Entry[]): Kind[] {
   const seq: Kind[] = [];
 
-  for (const e of log.filter(isWrite)) {
-    const k = kindOf(cPath, e.path);
+  for (const entry of log.filter(isWrite)) {
+    const kind = kindOf(cPath, entry.path);
 
-    if (k !== 'other' && seq[seq.length - 1] !== k) {
-      seq.push(k);
+    if (kind !== 'other' && seq[seq.length - 1] !== kind) {
+      seq.push(kind);
     }
   }
 
@@ -69,14 +78,18 @@ async function settle(page: Page, cPath: string): Promise<{ s: string; c: string
   await rows(page).first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await box(editor(page), 'Behavior').fill('settled');
-  await diskC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.description === 'settled');
+  await diskC(
+    page,
+    cPath,
+    (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.description === 'settled',
+  );
   await page.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Back to list' }).click();
   await page.getByRole('button', { name: 'Back to schema' }).click();
   const s0 = await fileText(page, sPathOf(cPath));
 
   await dragNode(page, nodeByName(page, 'Billing'), 60, 0);
-  await diskText(page, sPathOf(cPath), (t) => t !== null && t !== s0);
+  await diskText(page, sPathOf(cPath), (text) => text !== null && text !== s0);
   await saved(page);
 
   return { s: (await fileText(page, sPathOf(cPath)))!, c: (await fileText(page, cPath))! };
@@ -88,13 +101,15 @@ test('S-16.8 правка листа (C не загружен) пишет S и �
 
   await startLog(page);
   await dragNode(page, nodeByName(page, 'Billing'), 60, 0);
-  await diskText(page, sPathOf(cPath), (t) => t !== null && t !== s0);
+  await diskText(page, sPathOf(cPath), (text) => text !== null && text !== s0);
   await saved(page);
   const log = await takeLog(page);
 
   // контроль журнала: запись S в нём есть
-  expect(log.filter((e) => isWrite(e) && kindOf(cPath, e.path) === 'S').length).toBeGreaterThan(0);
-  expect(log.filter((e) => kindOf(cPath, e.path) === 'C')).toEqual([]);
+  expect(
+    log.filter((entry) => isWrite(entry) && kindOf(cPath, entry.path) === 'S').length,
+  ).toBeGreaterThan(0);
+  expect(log.filter((entry) => kindOf(cPath, entry.path) === 'C')).toEqual([]);
   // C из предыстории на месте: вход показывает тот же контракт
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
@@ -109,12 +124,14 @@ test('S-16.8 правка листа после входа в контракты
 
   await startLog(page);
   await dragNode(page, nodeByName(page, 'Web App'), 0, 60);
-  await diskText(page, sPathOf(cPath), (t) => t !== null && t !== before.s);
+  await diskText(page, sPathOf(cPath), (text) => text !== null && text !== before.s);
   await saved(page);
   const log = await takeLog(page);
 
-  expect(log.filter((e) => isWrite(e) && kindOf(cPath, e.path) === 'S').length).toBeGreaterThan(0);
-  expect(log.filter((e) => isWrite(e) && kindOf(cPath, e.path) === 'C')).toEqual([]);
+  expect(
+    log.filter((entry) => isWrite(entry) && kindOf(cPath, entry.path) === 'S').length,
+  ).toBeGreaterThan(0);
+  expect(log.filter((entry) => isWrite(entry) && kindOf(cPath, entry.path) === 'C')).toEqual([]);
   expect(await fileText(page, cPath)).toBe(before.c);
 });
 
@@ -131,19 +148,24 @@ test('S-16.9 правка описания контракта на связи с
   await page.getByRole('button', { name: 'Edit' }).click();
   await startLog(page);
   await box(editor(page), 'Behavior').fill('Профиль пользователя');
-  const c = await diskC(
+  const contractsFile = await diskC(
     page,
     cPath,
-    (f) => f.edges.e_web_auth?.[1]?.description === 'Профиль пользователя',
+    (contractsFile) => contractsFile.edges.e_web_auth?.[1]?.description === 'Профиль пользователя',
   );
 
   await saved(page);
   const log = await takeLog(page);
 
-  expect(log.filter((e) => isWrite(e) && kindOf(cPath, e.path) === 'C').length).toBeGreaterThan(0);
-  expect(log.filter((e) => isWrite(e) && kindOf(cPath, e.path) === 'S')).toEqual([]);
+  expect(
+    log.filter((entry) => isWrite(entry) && kindOf(cPath, entry.path) === 'C').length,
+  ).toBeGreaterThan(0);
+  expect(log.filter((entry) => isWrite(entry) && kindOf(cPath, entry.path) === 'S')).toEqual([]);
   expect(await fileText(page, sPathOf(cPath))).toBe(before.s);
-  expect(c.edges.e_web_auth!.map((r) => r.id)).toEqual(['c_token', 'c_profile']);
+  expect(contractsFile.edges.e_web_auth!.map((response) => response.id)).toEqual([
+    'c_token',
+    'c_profile',
+  ]);
 });
 
 test('критерий 4: добавление контракта пишет S, затем C; индекс S = 2', async ({ page }) => {
@@ -155,15 +177,15 @@ test('критерий 4: добавление контракта пишет S, 
   await startLog(page);
   await page.getByRole('button', { name: 'Add contract' }).click();
   await expect(editor(page)).toBeVisible();
-  await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 2);
+  await diskC(page, cPath, (contractsFile) => contractsFile.edges.e_web_auth?.length === 2);
   await saved(page);
   expect(writeOrder(cPath, await takeLog(page))).toEqual(['S', 'C']);
-  const s = JSON.parse((await fileText(page, sPathOf(cPath)))!) as {
+  const schema = JSON.parse((await fileText(page, sPathOf(cPath)))!) as {
     edges: { id: string; contractCount?: number }[];
   };
 
-  expect(s.edges.find((e) => e.id === 'e_web_auth')!.contractCount).toBe(2);
-  expect(s.edges.find((e) => e.id === 'e_auth_bill')!.contractCount).toBeUndefined();
+  expect(schema.edges.find((edge) => edge.id === 'e_web_auth')!.contractCount).toBe(2);
+  expect(schema.edges.find((edge) => edge.id === 'e_auth_bill')!.contractCount).toBeUndefined();
 });
 
 test('критерий 4: удаление контракта пишет S, затем C; индекс S = 1', async ({ page }) => {
@@ -176,14 +198,14 @@ test('критерий 4: удаление контракта пишет S, за
   await startLog(page);
   await rows(page).nth(1).getByRole('button', { name: 'Delete contract' }).click();
   await expect(rows(page)).toHaveCount(1);
-  await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 1);
+  await diskC(page, cPath, (contractsFile) => contractsFile.edges.e_web_auth?.length === 1);
   await saved(page);
   expect(writeOrder(cPath, await takeLog(page))).toEqual(['S', 'C']);
-  const s = JSON.parse((await fileText(page, sPathOf(cPath)))!) as {
+  const schema = JSON.parse((await fileText(page, sPathOf(cPath)))!) as {
     edges: { id: string; contractCount?: number }[];
   };
 
-  expect(s.edges.find((e) => e.id === 'e_web_auth')!.contractCount).toBe(1);
+  expect(schema.edges.find((edge) => edge.id === 'e_web_auth')!.contractCount).toBe(1);
 });
 
 test('S-16.16 / С-04 сбой записи C при удачной записи S: ошибка, C несохранён; «Сохранить» пишет только C', async ({
@@ -208,13 +230,17 @@ test('S-16.16 / С-04 сбой записи C при удачной записи
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'error');
   await expect(saveStatus(page)).toContainText('Save failed');
   // FR-100: S записан независимо, C — нет
-  await diskText(page, sPathOf(cPath), (t) => t !== null && t !== before.s);
+  await diskText(page, sPathOf(cPath), (text) => text !== null && text !== before.s);
   expect(await fileText(page, cPath)).toBe(before.c);
   await expect(box(editor(page), 'Behavior')).toHaveValue('Новое');
   await takeLog(page);
   await page.keyboard.press('ControlOrMeta+s');
   await saved(page);
-  await diskC(page, cPath, (f) => f.edges.e_web_auth?.[0]?.description === 'Новое');
+  await diskC(
+    page,
+    cPath,
+    (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.description === 'Новое',
+  );
   // повтор пишет только не записанную часть (С-04)
   expect(writeOrder(cPath, await takeLog(page))).toEqual(['C']);
 });

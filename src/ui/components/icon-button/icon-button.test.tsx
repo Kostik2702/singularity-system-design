@@ -76,10 +76,10 @@ describe('IconButton', () => {
         <IconButton icon="plus" aria-label="b" radius="sm" />
       </>,
     );
-    const a = screen.getByRole('button', { name: 'a' }).classList;
-    const b = screen.getByRole('button', { name: 'b' }).classList;
+    const first = screen.getByRole('button', { name: 'a' }).classList;
+    const second = screen.getByRole('button', { name: 'b' }).classList;
 
-    expect([a.contains('rounded-md'), a.contains('rounded-sm')]).toEqual([true, false]);
-    expect([b.contains('rounded-md'), b.contains('rounded-sm')]).toEqual([false, true]);
+    expect([first.contains('rounded-md'), first.contains('rounded-sm')]).toEqual([true, false]);
+    expect([second.contains('rounded-md'), second.contains('rounded-sm')]).toEqual([false, true]);
   });
 });

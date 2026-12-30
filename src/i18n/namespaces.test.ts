@@ -23,8 +23,11 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 // Ключ вне типов (файлы пока пусты): тест проверяет механизм, не словарь.
-const title = () =>
-  (mod.i18n.t as (key: string, options: object) => string)('view.title', { ns: 'contracts' });
+function title() {
+  return (mod.i18n.t as (key: string, options: object) => string)('view.title', {
+    ns: 'contracts',
+  });
+}
 
 describe('пространство contracts', () => {
   it('до загрузки пакета нет, после - есть для текущего языка и для запасного en', async () => {

@@ -84,11 +84,11 @@ describe('addNodeCommand', () => {
   });
 
   it('shifts the centre, not the corner, off an occupied place, so that `cornerAt` has its say again', () => {
-    const cornerAt = vi.fn((c: { x: number; y: number }) => ({ x: c.x, y: c.y }));
+    const cornerAt = vi.fn((corner: { x: number; y: number }) => ({ x: corner.x, y: corner.y }));
     const schema = emptySchema({ n1: { x: 500, y: 500 } });
     const args = addedAt(addNodeCommand(schema, { center, typeKey: 'service' }, { cornerAt }));
 
-    expect(cornerAt.mock.calls.map(([c]) => c)).toEqual([
+    expect(cornerAt.mock.calls.map(([call]) => call)).toEqual([
       { x: 500, y: 500 },
       { x: 524, y: 524 },
       { x: 548, y: 548 },
@@ -108,10 +108,10 @@ describe('addNodeCommand', () => {
 
   it('in a view too tight for a free place, six adds in a row give six different corners', () => {
     // 120 x 24 of room: every try is clamped onto places that are all covered after a few adds
-    const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
-    const cornerAt = (c: { x: number; y: number }) => ({
-      x: clamp(c.x, 96, 216),
-      y: clamp(c.y, 96, 120),
+    const clamp = (value: number, lo: number, hi: number) => Math.min(Math.max(value, lo), hi);
+    const cornerAt = (corner: { x: number; y: number }) => ({
+      x: clamp(corner.x, 96, 216),
+      y: clamp(corner.y, 96, 120),
     });
     const schema = emptySchema();
     const seen = new Set<string>();
@@ -162,8 +162,8 @@ describe('addNodeCommand', () => {
         bottom: view.bottom,
       };
       const mid = { x: view.right / 2, y: view.bottom / 2 };
-      const cornerAt = (c: { x: number; y: number }, typeKey: string) =>
-        keepClear(c, typeKey, { view, stamp });
+      const cornerAt = (corner: { x: number; y: number }, typeKey: string) =>
+        keepClear(corner, typeKey, { view, stamp });
 
       return { view, stamp, mid, cornerAt };
     };
@@ -194,38 +194,41 @@ describe('addNodeCommand', () => {
       return corners;
     };
 
-    it.each(windows)('Enter x 20 at $name: 20 places, inside the view, off the stamp', (w) => {
-      const env = setup(w.width, w.height);
-      const corners = enter(20, env);
+    it.each(windows)(
+      'Enter x 20 at $name: 20 places, inside the view, off the stamp',
+      (viewport) => {
+        const env = setup(viewport.width, viewport.height);
+        const corners = enter(20, env);
 
-      expect(new Set(corners.map((c) => `${c.x},${c.y}`)).size).toBe(20);
-      const h = nodeHeight('service');
+        expect(new Set(corners.map((corner) => `${corner.x},${corner.y}`)).size).toBe(20);
+        const height = nodeHeight('service');
 
-      for (const c of corners) {
-        expect(c.x).toBeGreaterThanOrEqual(env.view.left);
-        expect(c.y).toBeGreaterThanOrEqual(env.view.top);
-        expect(c.x + NODE_WIDTH).toBeLessThanOrEqual(env.view.right);
-        expect(c.y + h).toBeLessThanOrEqual(env.view.bottom);
-        const onStamp =
-          c.x < env.stamp.right &&
-          c.x + NODE_WIDTH > env.stamp.left &&
-          c.y < env.stamp.bottom &&
-          c.y + h > env.stamp.top;
+        for (const corner of corners) {
+          expect(corner.x).toBeGreaterThanOrEqual(env.view.left);
+          expect(corner.y).toBeGreaterThanOrEqual(env.view.top);
+          expect(corner.x + NODE_WIDTH).toBeLessThanOrEqual(env.view.right);
+          expect(corner.y + height).toBeLessThanOrEqual(env.view.bottom);
+          const onStamp =
+            corner.x < env.stamp.right &&
+            corner.x + NODE_WIDTH > env.stamp.left &&
+            corner.y < env.stamp.bottom &&
+            corner.y + height > env.stamp.top;
 
-        expect(onStamp).toBe(false);
-      }
-    });
+          expect(onStamp).toBe(false);
+        }
+      },
+    );
 
-    it.each(windows)('at $name the first node is where the centre puts it', (w) => {
-      const env = setup(w.width, w.height);
+    it.each(windows)('at $name the first node is where the centre puts it', (viewport) => {
+      const env = setup(viewport.width, viewport.height);
 
       expect(enter(1, env)).toEqual([env.cornerAt(env.mid, 'service')]);
     });
 
     it.each(windows)(
       'at $name a row fills to the right, then the next row starts at the left',
-      (w) => {
-        const env = setup(w.width, w.height);
+      (world) => {
+        const env = setup(world.width, world.height);
         const corners = enter(20, env);
         const at = (i: number) => {
           const corner = corners[i];
@@ -238,7 +241,7 @@ describe('addNodeCommand', () => {
         };
 
         expect(at(1)).toEqual({ x: at(0).x + 204, y: at(0).y });
-        const rowBreak = corners.findIndex((c, i) => i > 0 && c.y !== at(i - 1).y);
+        const rowBreak = corners.findIndex((corner, i) => i > 0 && corner.y !== at(i - 1).y);
 
         expect(rowBreak).toBeGreaterThan(1);
 
@@ -252,28 +255,28 @@ describe('addNodeCommand', () => {
       },
     );
 
-    const overlap = (a: { x: number; y: number }, b: { x: number; y: number }) =>
-      a.x < b.x + NODE_WIDTH &&
-      a.x + NODE_WIDTH > b.x &&
-      a.y < b.y + nodeHeight('service') &&
-      a.y + nodeHeight('service') > b.y;
+    const overlap = (left: { x: number; y: number }, right: { x: number; y: number }) =>
+      left.x < right.x + NODE_WIDTH &&
+      left.x + NODE_WIDTH > right.x &&
+      left.y < right.y + nodeHeight('service') &&
+      left.y + nodeHeight('service') > right.y;
 
     it('at 200 % (a small view) six Enter give six different places, inside the view and off the stamp', () => {
       const env = setup(1280, 720, 2);
       const corners = enter(6, env);
 
-      expect(new Set(corners.map((c) => `${c.x},${c.y}`)).size).toBe(6);
+      expect(new Set(corners.map((corner) => `${corner.x},${corner.y}`)).size).toBe(6);
 
-      for (const c of corners) {
-        expect(c.x).toBeGreaterThanOrEqual(env.view.left);
-        expect(c.y).toBeGreaterThanOrEqual(env.view.top);
-        expect(c.x + NODE_WIDTH).toBeLessThanOrEqual(env.view.right);
-        expect(c.y + nodeHeight('service')).toBeLessThanOrEqual(env.view.bottom);
+      for (const corner of corners) {
+        expect(corner.x).toBeGreaterThanOrEqual(env.view.left);
+        expect(corner.y).toBeGreaterThanOrEqual(env.view.top);
+        expect(corner.x + NODE_WIDTH).toBeLessThanOrEqual(env.view.right);
+        expect(corner.y + nodeHeight('service')).toBeLessThanOrEqual(env.view.bottom);
         const onStamp =
-          c.x < env.stamp.right &&
-          c.x + NODE_WIDTH > env.stamp.left &&
-          c.y < env.stamp.bottom &&
-          c.y + nodeHeight('service') > env.stamp.top;
+          corner.x < env.stamp.right &&
+          corner.x + NODE_WIDTH > env.stamp.left &&
+          corner.y < env.stamp.bottom &&
+          corner.y + nodeHeight('service') > env.stamp.top;
 
         expect(onStamp).toBe(false);
       }
@@ -287,20 +290,20 @@ describe('addNodeCommand', () => {
         throw new Error('no 20th corner');
       }
 
-      expect(corners.slice(0, 19).some((c) => overlap(last, c))).toBe(false);
+      expect(corners.slice(0, 19).some((corner) => overlap(last, corner))).toBe(false);
     });
 
     it('with no free cell in the rows, falls back to the diagonal: never a pile on one point', () => {
       const env = setup(1280, 720);
       const corners = enter(80, env);
-      const places = new Set(corners.map((c) => `${c.x},${c.y}`));
+      const places = new Set(corners.map((corner) => `${corner.x},${corner.y}`));
 
       expect(places.size).toBeGreaterThan(30);
 
-      for (const c of corners) {
-        expect(c.x).toBeGreaterThanOrEqual(env.view.left);
-        expect(c.x + NODE_WIDTH).toBeLessThanOrEqual(env.view.right);
-        expect(c.y + nodeHeight('service')).toBeLessThanOrEqual(env.view.bottom);
+      for (const corner of corners) {
+        expect(corner.x).toBeGreaterThanOrEqual(env.view.left);
+        expect(corner.x + NODE_WIDTH).toBeLessThanOrEqual(env.view.right);
+        expect(corner.y + nodeHeight('service')).toBeLessThanOrEqual(env.view.bottom);
       }
     });
 
@@ -317,28 +320,31 @@ describe('addNodeCommand', () => {
 });
 
 describe('addNodeCommand at the limit of the sheet', () => {
-  const view = (left: number, top: number): SheetRect => ({
+  const createView = (left: number, top: number): SheetRect => ({
     left,
     top,
     right: left + 800,
     bottom: top + 600,
   });
-  const centre = (v: SheetRect) => ({ x: (v.left + v.right) / 2, y: (v.top + v.bottom) / 2 });
+  const centre = (view: SheetRect) => ({
+    x: (view.left + view.right) / 2,
+    y: (view.top + view.bottom) / 2,
+  });
 
   it.each([
     [12000, 12000],
     [-14000, 0],
     [7600, 0],
   ])('two nodes added with the view from %i, %i are inside it and apart', (left, top) => {
-    const v = view(left, top);
+    const view = createView(left, top);
     const first = addedAt(
-      addNodeCommand(emptySchema(), { center: centre(v), typeKey: 'service' }, { view: v }),
+      addNodeCommand(emptySchema(), { center: centre(view), typeKey: 'service' }, { view }),
     );
     const second = addedAt(
       addNodeCommand(
         emptySchema({ n1: first.position }),
-        { center: centre(v), typeKey: 'service' },
-        { view: v },
+        { center: centre(view), typeKey: 'service' },
+        { view },
       ),
     );
 
@@ -384,7 +390,7 @@ describe('sixty Enter in a row at the limit of the sheet, with the stamp', () =>
         addNodeCommand(
           schema,
           { center: mid, typeKey: 'service' },
-          { cornerAt: (c, key) => keepClear(c, key, { view, stamp }), view },
+          { cornerAt: (corner, key) => keepClear(corner, key, { view, stamp }), view },
         ),
       );
 
@@ -392,23 +398,23 @@ describe('sixty Enter in a row at the limit of the sheet, with the stamp', () =>
       schema.layout.nodes[`n${i}`] = position;
     }
 
-    const places = placedNodes(schema).map((n) => n.position);
+    const places = placedNodes(schema).map((node) => node.position);
 
-    expect(new Set(places.map((p) => `${p.x},${p.y}`)).size).toBe(60);
+    expect(new Set(places.map((place) => `${place.x},${place.y}`)).size).toBe(60);
 
     for (const { x, y } of places) {
       expect(Math.abs(x)).toBeLessThanOrEqual(7992);
       expect(Math.abs(y)).toBeLessThanOrEqual(7992);
     }
 
-    for (const p of places.slice(0, seen)) {
-      expect(p.x >= view.left && p.x + NODE_WIDTH <= view.right).toBe(true);
-      expect(p.y >= view.top && p.y + height <= view.bottom).toBe(true);
+    for (const place of places.slice(0, seen)) {
+      expect(place.x >= view.left && place.x + NODE_WIDTH <= view.right).toBe(true);
+      expect(place.y >= view.top && place.y + height <= view.bottom).toBe(true);
       const onStamp =
-        p.x < stamp.right &&
-        p.x + NODE_WIDTH > stamp.left &&
-        p.y < stamp.bottom &&
-        p.y + height > stamp.top;
+        place.x < stamp.right &&
+        place.x + NODE_WIDTH > stamp.left &&
+        place.y < stamp.bottom &&
+        place.y + height > stamp.top;
 
       expect(onStamp).toBe(false);
     }
@@ -428,7 +434,7 @@ describe('a click on the palette', () => {
           session,
           isBusy: false,
           report: vi.fn(),
-          canvas: { screenToSheet: (p) => p },
+          canvas: { screenToSheet: (point) => point },
           sheetRef: { current: null },
           measureCorner,
         }),

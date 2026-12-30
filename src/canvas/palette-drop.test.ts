@@ -56,7 +56,9 @@ function dropDeps(overrides: Partial<Parameters<typeof handleDrop>[1]> = {}) {
 
 describe('handleDrop', () => {
   it('creates the node at the canvas coordinates of the drop, not at the screen coordinates', () => {
-    const ctx = dropDeps({ toFlowPosition: (s) => ({ x: s.x / 2 + 500, y: s.y / 2 + 700 }) });
+    const ctx = dropDeps({
+      toFlowPosition: (stage) => ({ x: stage.x / 2 + 500, y: stage.y / 2 + 700 }),
+    });
     const { event } = dragEvent('service', 200, 100);
 
     handleDrop(event, ctx.deps);
@@ -197,14 +199,15 @@ describe('handleDrop', () => {
   });
 });
 
-const schemaWith = (...at: [string, string, number, number][]): SchemaFile =>
-  blankSchema({
+function schemaWith(...at: [string, string, number, number][]): SchemaFile {
+  return blankSchema({
     nodes: at.map(([id, type]) => ({ id, type, name: id })),
     layout: {
       nodes: Object.fromEntries(at.map(([id, , x, y]) => [id, { x, y }])),
       edges: {},
     },
   });
+}
 
 describe('handleDrop: selection and overlap', () => {
   it('selects the node it added, and only after the command was accepted', () => {
@@ -264,7 +267,7 @@ describe('handleDrop: selection and overlap', () => {
     });
 
     handleDrop(dragEvent('service').event, ctx.deps);
-    expect(cornerAt.mock.calls.map(([c]) => c)).toEqual([
+    expect(cornerAt.mock.calls.map(([call]) => call)).toEqual([
       { x: 200, y: 104 },
       { x: 224, y: 128 },
       { x: 248, y: 152 },
@@ -320,7 +323,7 @@ describe('freeCorner', () => {
       x: 96 + 24 * (i % 5),
       y: 96 + 24 * Math.floor(i / 5),
     }));
-    const clamp = (v: number, from: number, to: number) => Math.min(Math.max(v, from), to);
+    const clamp = (value: number, from: number, to: number) => Math.min(Math.max(value, from), to);
     const view = ({ x, y }: Point) => ({ x: clamp(x, 96, 192), y: clamp(y, 96, 168) });
     const nodesAt = (places: Point[]) =>
       places.map((position) => ({ typeKey: 'service', position }));
@@ -340,7 +343,9 @@ describe('freeCorner', () => {
 
     it('takes the only free corner, at the far side of the view', () => {
       const free = { x: 192, y: 96 };
-      const taken = corners.filter((c) => c.x !== free.x || c.y !== free.y);
+      const taken = corners.filter(
+        (otherCorner) => otherCorner.x !== free.x || otherCorner.y !== free.y,
+      );
 
       expect(taken).toHaveLength(19);
       expect(
@@ -416,7 +421,7 @@ describe('the limit of the sheet', () => {
       let ids = 0;
       const ctx = dropDeps({
         toFlowPosition: () => start,
-        cornerAt: (c) => ({ x: c.x, y: c.y }),
+        cornerAt: (otherCorner) => ({ x: otherCorner.x, y: otherCorner.y }),
         getSchema: () => schema,
         newId: () => `n_${++ids}`,
         dispatch: (command) => {
@@ -441,18 +446,18 @@ describe('the limit of the sheet', () => {
 
       expect(places).toHaveLength(6);
 
-      for (const p of places) {
-        expect(Math.abs(p.x)).toBeLessThanOrEqual(7992);
-        expect(Math.abs(p.y)).toBeLessThanOrEqual(7992);
+      for (const place of places) {
+        expect(Math.abs(place.x)).toBeLessThanOrEqual(7992);
+        expect(Math.abs(place.y)).toBeLessThanOrEqual(7992);
       }
 
-      for (const [i, a] of places.entries()) {
-        for (const b of places.slice(i + 1)) {
+      for (const [i, other] of places.entries()) {
+        for (const place of places.slice(i + 1)) {
           const over =
-            a.x < b.x + NODE_WIDTH &&
-            b.x < a.x + NODE_WIDTH &&
-            a.y < b.y + NODE_HEIGHT &&
-            b.y < a.y + NODE_HEIGHT;
+            other.x < place.x + NODE_WIDTH &&
+            place.x < other.x + NODE_WIDTH &&
+            other.y < place.y + NODE_HEIGHT &&
+            place.y < other.y + NODE_HEIGHT;
 
           expect(over, `drop ${i} and a later drop`).toBe(false);
         }
@@ -475,7 +480,7 @@ describe('drops at the limit of the sheet, with the stamp over the view', () => 
     let ids = 0;
     const ctx = dropDeps({
       toFlowPosition: () => point,
-      cornerAt: (c, key) => keepClear(c, key, { view, stamp }),
+      cornerAt: (otherCorner, key) => keepClear(otherCorner, key, { view, stamp }),
       getSchema: () => schema,
       newId: () => `n_${++ids}`,
       dispatch: (command) => {
@@ -494,25 +499,25 @@ describe('drops at the limit of the sheet, with the stamp over the view', () => 
         handleDrop(dragEvent('service').event, ctx.deps);
       }
 
-      return placedNodes(schema).map((n) => n.position);
+      return placedNodes(schema).map((node) => node.position);
     };
 
-    const seen = (p: Point) =>
-      p.x >= view.left &&
-      p.x + NODE_WIDTH <= view.right &&
-      p.y >= view.top &&
-      p.y + NODE_HEIGHT <= view.bottom &&
+    const seen = (spot: Point) =>
+      spot.x >= view.left &&
+      spot.x + NODE_WIDTH <= view.right &&
+      spot.y >= view.top &&
+      spot.y + NODE_HEIGHT <= view.bottom &&
       !(
-        p.x < stamp.right &&
-        p.x + NODE_WIDTH > stamp.left &&
-        p.y < stamp.bottom &&
-        p.y + NODE_HEIGHT > stamp.top
+        spot.x < stamp.right &&
+        spot.x + NODE_WIDTH > stamp.left &&
+        spot.y < stamp.bottom &&
+        spot.y + NODE_HEIGHT > stamp.top
       );
 
     return { drop, seen };
   };
 
-  const inSheet = (p: Point) => Math.abs(p.x) <= 7992 && Math.abs(p.y) <= 7992;
+  const inSheet = (spot: Point) => Math.abs(spot.x) <= 7992 && Math.abs(spot.y) <= 7992;
 
   it.each([
     // the limit in sight, the drop beyond it next to the stamp
@@ -524,11 +529,11 @@ describe('drops at the limit of the sheet, with the stamp over the view', () => 
     const env = setup(left, top, at);
     const places = env.drop(3);
 
-    expect(new Set(places.map((p) => `${p.x},${p.y}`)).size).toBe(3);
+    expect(new Set(places.map((place) => `${place.x},${place.y}`)).size).toBe(3);
 
-    for (const p of places) {
-      expect(inSheet(p), JSON.stringify(p)).toBe(true);
-      expect(env.seen(p), JSON.stringify(p)).toBe(true);
+    for (const place of places) {
+      expect(inSheet(place), JSON.stringify(place)).toBe(true);
+      expect(env.seen(place), JSON.stringify(place)).toBe(true);
     }
   });
 
@@ -541,14 +546,14 @@ describe('drops at the limit of the sheet, with the stamp over the view', () => 
     const env = setup(left, top, at);
     const places = env.drop(60);
 
-    expect(new Set(places.map((p) => `${p.x},${p.y}`)).size).toBe(60);
+    expect(new Set(places.map((place) => `${place.x},${place.y}`)).size).toBe(60);
 
-    for (const p of places) {
-      expect(inSheet(p), JSON.stringify(p)).toBe(true);
+    for (const place of places) {
+      expect(inSheet(place), JSON.stringify(place)).toBe(true);
     }
 
-    for (const p of places.slice(0, inSight)) {
-      expect(env.seen(p), JSON.stringify(p)).toBe(true);
+    for (const place of places.slice(0, inSight)) {
+      expect(env.seen(place), JSON.stringify(place)).toBe(true);
     }
   });
 });
@@ -594,14 +599,14 @@ describe('drop after drop at one point of the view', () => {
     { size: '390x260 at 200 %', width: 390, height: 260, zoom: 2 },
   ];
   // the last place inside the limit is 7992: the views at the corners of the sheet reach beyond it
-  const positions: [string, (w: number, h: number) => Point][] = [
+  const positions: [string, (width: number, height: number) => Point][] = [
     ['the start of the sheet', () => ({ x: 0, y: 0 })],
     ['negative coordinates', () => ({ x: -3000, y: -3000 })],
     ['positive coordinates', () => ({ x: 1000, y: 1000 })],
     ['the top left corner', () => ({ x: -8052, y: -8024 })],
-    ['the top right corner', (w) => ({ x: 8236 - w, y: -8024 })],
-    ['the bottom left corner', (_w, h) => ({ x: -8052, y: 8120 - h })],
-    ['the bottom right corner', (w, h) => ({ x: 8236 - w, y: 8120 - h })],
+    ['the top right corner', (width) => ({ x: 8236 - width, y: -8024 })],
+    ['the bottom left corner', (_w, height) => ({ x: -8052, y: 8120 - height })],
+    ['the bottom right corner', (width, height) => ({ x: 8236 - width, y: 8120 - height })],
   ];
   const cases = sizes.flatMap((size) =>
     positions.flatMap(([where, origin]) =>
@@ -609,7 +614,7 @@ describe('drop after drop at one point of the view', () => {
     ),
   );
 
-  const scene = (left: number, top: number, width: number, height: number, zoom: number) => {
+  const createScene = (left: number, top: number, width: number, height: number, zoom: number) => {
     const view: SheetRect = { left, top, right: left + width, bottom: top + height };
     const stamp: SheetRect = {
       left: view.right - 336 / zoom,
@@ -627,7 +632,7 @@ describe('drop after drop at one point of the view', () => {
     '45 drops of a $type, $size at $where: in view, off the stamp, inside the limit, apart',
     ({ width, height, zoom, origin, type }) => {
       const at = origin(width, height);
-      const { view, stamp, cornerAt } = scene(at.x, at.y, width, height, zoom);
+      const { view, stamp, cornerAt } = createScene(at.x, at.y, width, height, zoom);
       const tall = type === 'note' ? NOTE_HEIGHT : NODE_HEIGHT;
       const inset = 5 / zoom;
       const xs = [view.left + inset, (view.left + view.right) / 2, view.right - inset];
@@ -641,25 +646,25 @@ describe('drop after drop at one point of the view', () => {
       for (const point of points) {
         const places = dropsAt(45, point, type, cornerAt);
 
-        for (const [i, p] of places.entries()) {
+        for (const [i, spot] of places.entries()) {
           const inView =
-            p.x >= view.left &&
-            p.x + NODE_WIDTH <= view.right &&
-            p.y >= view.top &&
-            p.y + tall <= view.bottom;
+            spot.x >= view.left &&
+            spot.x + NODE_WIDTH <= view.right &&
+            spot.y >= view.top &&
+            spot.y + tall <= view.bottom;
           const onStamp =
-            p.x < stamp.right &&
-            p.x + NODE_WIDTH > stamp.left &&
-            p.y < stamp.bottom &&
-            p.y + tall > stamp.top;
-          const beyond = Math.abs(p.x) > 7992 || Math.abs(p.y) > 7992;
+            spot.x < stamp.right &&
+            spot.x + NODE_WIDTH > stamp.left &&
+            spot.y < stamp.bottom &&
+            spot.y + tall > stamp.top;
+          const beyond = Math.abs(spot.x) > 7992 || Math.abs(spot.y) > 7992;
 
           if (!inView || onStamp || beyond) {
-            wrong.push(`point ${point.x},${point.y} drop ${i + 1}: ${p.x},${p.y}`);
+            wrong.push(`point ${point.x},${point.y} drop ${i + 1}: ${spot.x},${spot.y}`);
           }
         }
 
-        const apart = new Set(places.map((p) => `${p.x},${p.y}`)).size;
+        const apart = new Set(places.map((place) => `${place.x},${place.y}`)).size;
 
         if (apart !== 45) {
           wrong.push(`point ${point.x},${point.y}: ${apart} places of 45`);
@@ -671,9 +676,9 @@ describe('drop after drop at one point of the view', () => {
   );
 
   it('400 drops take 400 different places', () => {
-    const { cornerAt } = scene(0, 0, 900, 828, 1);
+    const { cornerAt } = createScene(0, 0, 900, 828, 1);
     const places = dropsAt(400, { x: 895, y: 823 }, 'service', cornerAt);
 
-    expect(new Set(places.map((p) => `${p.x},${p.y}`)).size).toBe(400);
+    expect(new Set(places.map((place) => `${place.x},${place.y}`)).size).toBe(400);
   });
 });

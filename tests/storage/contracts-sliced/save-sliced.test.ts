@@ -10,7 +10,10 @@ import { createProject, createSchema } from '@/storage/projects/projects';
 
 // SSD-517: saveContracts over the sliced serializer — a failed yield is a failed write, never a partial file.
 
-const at = (iso: string): { now: () => Date } => ({ now: () => new Date(iso) });
+function at(iso: string): { now: () => Date } {
+  return { now: () => new Date(iso) };
+}
+
 const T0 = '2026-01-01T00:00:00.000Z';
 
 afterEach(() => {
@@ -30,22 +33,28 @@ async function setup() {
   return { storage, project, schema, cPath: '/projects/chat-app/schemas/orders.contracts.json' };
 }
 
-const docOf = (schemaId: string, tag: string, n: number): ContractsFile => ({
-  formatVersion: 1,
-  schemaId,
-  edges: Object.fromEntries(
-    Array.from({ length: n }, (_, i) => [
-      `e_${i}`,
-      [{ id: `c_${i}`, form: 'http', path: `/${tag}/${i}` }],
-    ]),
-  ),
-});
+function docOf(schemaId: string, tag: string, count: number): ContractsFile {
+  return {
+    formatVersion: 1,
+    schemaId,
+    edges: Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [
+        `e_${i}`,
+        [{ id: `c_${i}`, form: 'http', path: `/${tag}/${i}` }],
+      ]),
+    ),
+  };
+}
 
-const everyEntryFillsASlice = (): void => {
+function everyEntryFillsASlice(): void {
   let now = 0;
 
-  vi.spyOn(performance, 'now').mockImplementation(() => (now += 10));
-};
+  vi.spyOn(performance, 'now').mockImplementation(() => {
+    now += 10;
+
+    return now;
+  });
+}
 
 describe('T517-S saveContracts in slices', () => {
   it('T517-S1 the yield fails after two slices: io error, no writeText at all, the previous file stays', async () => {
@@ -61,13 +70,13 @@ describe('T517-S saveContracts in slices', () => {
     const before = await storage.readText(cPath);
 
     expect(before).toBe(serializeContracts(first));
-    const writesBefore = storage.log.filter((c) => c.op === 'writeText').length;
+    const writesBefore = storage.log.filter((call) => call.op === 'writeText').length;
 
     everyEntryFillsASlice();
-    let n = 0;
+    let count = 0;
 
     (globalThis as { scheduler?: unknown }).scheduler = {
-      yield: () => (++n === 3 ? Promise.reject(new Error('page gone')) : Promise.resolve()),
+      yield: () => (++count === 3 ? Promise.reject(new Error('page gone')) : Promise.resolve()),
     };
     const result = await saveContracts(
       { adapter: storage, project: saved.project },
@@ -80,9 +89,9 @@ describe('T517-S saveContracts in slices', () => {
       },
     );
 
-    expect(n).toBe(3);
+    expect(count).toBe(3);
     expect(result).toMatchObject({ ok: false, error: { code: 'io', path: cPath } });
-    expect(storage.log.filter((c) => c.op === 'writeText').length).toBe(writesBefore);
+    expect(storage.log.filter((call) => call.op === 'writeText').length).toBe(writesBefore);
     expect(await storage.readText(cPath)).toBe(before);
   });
 
@@ -98,9 +107,11 @@ describe('T517-S saveContracts in slices', () => {
     );
 
     everyEntryFillsASlice();
-    let n = 0;
+    let count = 0;
 
-    (globalThis as { scheduler?: unknown }).scheduler = { yield: () => (n++, Promise.resolve()) };
+    (globalThis as { scheduler?: unknown }).scheduler = {
+      yield: () => (count++, Promise.resolve()),
+    };
     const next = docOf(schema.id, 'v1', 6);
 
     unwrap(
@@ -109,7 +120,7 @@ describe('T517-S saveContracts in slices', () => {
         { schemaId: schema.id, doc: next, base: { kind: 'ours' } },
       ),
     );
-    expect(n).toBe(6);
+    expect(count).toBe(6);
     expect(await storage.readText(cPath)).toBe(serializeContracts(next));
   });
 

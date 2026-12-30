@@ -28,7 +28,15 @@ import { ContractsScreen } from '@/features/contracts/contracts-screen';
 import { frame, mount, newStore, webApi } from '@/features/contracts/test-support';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import { contractsOf } from '@tests/storage/stale-project/support';
-import { TempDisk, X, Y, calm, folder, putProject, text } from './reopen/support';
+import {
+  TempDisk,
+  CONTRACTS_PATH_X,
+  CONTRACTS_PATH_Y,
+  calm,
+  folder,
+  putProject,
+  toJsonText,
+} from './reopen/support';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
@@ -49,7 +57,9 @@ vi.mock('@/editor', async (importOriginal) => {
 });
 
 beforeAll(() => stubSheetDom());
-afterAll(() => void vi.unstubAllGlobals());
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 beforeEach(() => {
   probe.store = null;
 });
@@ -73,22 +83,36 @@ const EDGES = [
   ['e_3', 'async', 'n_jobs', 'n_worker'],
 ] as const;
 
-const settle = () => act(() => calm());
-const manifestOf = (disk: TempDisk) => folder(disk.inner, DIR).manifest();
-const putManifest = (disk: TempDisk, manifest: Project['manifest']) =>
-  disk.inner.writeText(`${DIR}/project.json`, text(manifest));
-const recordName = async (disk: TempDisk) =>
-  (await manifestOf(disk)).schemas.find((entry) => entry.id === X.id)?.name;
+function settle() {
+  return act(() => calm());
+}
+
+function manifestOf(disk: TempDisk) {
+  return folder(disk.inner, DIR).manifest();
+}
+
+function putManifest(disk: TempDisk, manifest: Project['manifest']) {
+  return disk.inner.writeText(`${DIR}/project.json`, toJsonText(manifest));
+}
+
+async function recordName(disk: TempDisk) {
+  return (await manifestOf(disk)).schemas.find((entry) => entry.id === CONTRACTS_PATH_X.id)?.name;
+}
 
 async function nameRecord(disk: TempDisk, name: string) {
   const manifest = await manifestOf(disk);
-  const schemas = manifest.schemas.map((e) => (e.id === X.id ? { ...e, name } : e));
+  const schemas = manifest.schemas.map((entry) =>
+    entry.id === CONTRACTS_PATH_X.id ? { ...entry, name } : entry,
+  );
 
   await putManifest(disk, { ...manifest, schemas });
 }
 
-const item = () =>
-  screen.getAllByTestId('schema-item').find((e) => e.dataset['schemaId'] === X.id)!;
+function item() {
+  return screen
+    .getAllByTestId('schema-item')
+    .find((element) => element.dataset['schemaId'] === CONTRACTS_PATH_X.id)!;
+}
 
 interface Given {
   autosave?: boolean;
@@ -105,11 +129,11 @@ async function openP({ autosave = true, record = OLD, contracts }: Given = {}) {
   await disk.inner.mkdir(SETTINGS_DIR);
   await saveSettings(disk.inner, SETTINGS_PATH, { ...DEFAULT_SETTINGS, autosave, language: 'en' });
   await putProject(disk.inner, DIR);
-  const schema = JSON.parse(await disk.inner.readText(`${DIR}/${X.file}`)) as object;
+  const schema = JSON.parse(await disk.inner.readText(`${DIR}/${CONTRACTS_PATH_X.file}`)) as object;
 
   await disk.inner.writeText(
-    `${DIR}/${X.file}`,
-    text({
+    `${DIR}/${CONTRACTS_PATH_X.file}`,
+    toJsonText({
       ...schema,
       name: OLD,
       nodes: NODES.map(([id, type, name]) => ({ id, type, name })),
@@ -128,14 +152,17 @@ async function openP({ autosave = true, record = OLD, contracts }: Given = {}) {
   );
 
   if (contracts !== undefined) {
-    await disk.inner.writeText(`${DIR}/${X.contracts}`, contracts);
+    await disk.inner.writeText(`${DIR}/${CONTRACTS_PATH_X.contracts}`, contracts);
   }
 
   const manifest = await manifestOf(disk);
 
   await putManifest(disk, { ...manifest, schemas: [...manifest.schemas].reverse() });
   await nameRecord(disk, record);
-  expect((await manifestOf(disk)).schemas.map((e) => e.id)).toEqual([Y.id, X.id]);
+  expect((await manifestOf(disk)).schemas.map((entry) => entry.id)).toEqual([
+    CONTRACTS_PATH_Y.id,
+    CONTRACTS_PATH_X.id,
+  ]);
 
   render(<App platform={async () => makePlatform(disk)} />);
   await userEvent.click(await screen.findByTestId('project-row'));
@@ -143,7 +170,7 @@ async function openP({ autosave = true, record = OLD, contracts }: Given = {}) {
   await userEvent.click(within(item()).getAllByRole('button')[0]!);
   await waitFor(() => {
     expect(item().dataset['active']).toBe('true');
-    expect(probe.store!.getState().schema.id).toBe(X.id);
+    expect(probe.store!.getState().schema.id).toBe(CONTRACTS_PATH_X.id);
   });
   await settle();
 
@@ -166,17 +193,24 @@ async function rename(disk: TempDisk) {
   expect(within(item()).queryByRole('textbox'), 'the field is closed').toBeNull();
 }
 
-const nav = () => screen.getByRole('navigation', { name: 'Contracts', hidden: true });
+function nav() {
+  return screen.getByRole('navigation', { name: 'Contracts', hidden: true });
+}
+
 /** The steps of the path, as the user reads them. */
-const path = () =>
-  nav()
+function path() {
+  return nav()
     .textContent!.split('/')
     .map((step) => step.trim());
+}
+
 /** The top bar of the sheet and the stamp, when the sheet is shown. */
-const sheetSays = (name: string) => ({
-  bar: within(screen.getByRole('banner')).queryByText(name) !== null,
-  stamp: screen.getByTestId('title-block').textContent!.includes(name),
-});
+function sheetSays(name: string) {
+  return {
+    bar: within(screen.getByRole('banner')).queryByText(name) !== null,
+    stamp: screen.getByTestId('title-block').textContent!.includes(name),
+  };
+}
 
 async function enter(edges: string[] = ['e_1']) {
   act(() => probe.store!.getState().select({ nodes: [], edges }));
@@ -296,18 +330,18 @@ describe('S-5 "Start over" names the schema by its new name', () => {
   });
 
   it('the file of another schema: the reason names its owner, the question the open schema', async () => {
-    const disk = await openP({ contracts: text(contractsOf(Y.id)) });
+    const disk = await openP({ contracts: toJsonText(contractsOf(CONTRACTS_PATH_Y.id)) });
 
     await rename(disk);
     await enter();
     const reason = (await screen.findByTestId('contracts-block-text')).textContent;
 
-    expect(reason).toContain(`“${Y.name}”`);
+    expect(reason).toContain(`“${CONTRACTS_PATH_Y.name}”`);
     expect(reason).not.toContain(NEW);
     const question = await askStartOver();
 
     expect(question.textContent).toContain(`“${NEW}”`);
-    expect(question.textContent).not.toContain(`“${Y.name}”`);
+    expect(question.textContent).not.toContain(`“${CONTRACTS_PATH_Y.name}”`);
   });
 });
 
@@ -366,7 +400,9 @@ describe('S-7 the name was changed in project.json from outside', () => {
     await userEvent.type(field, '/edited');
     act(() => field.blur());
     await waitFor(async () =>
-      expect(await disk.inner.readText(`${DIR}/${X.contracts}`)).toContain('/edited'),
+      expect(await disk.inner.readText(`${DIR}/${CONTRACTS_PATH_X.contracts}`)).toContain(
+        '/edited',
+      ),
     );
     await settle();
 

@@ -15,8 +15,9 @@ const DANGEROUS = [
   '-0',
 ];
 
-/** `n` at every kind of place of a schema file that the app does not know. */
-const schemaText = (n: string): string => `{
+/** `literal` at every kind of place of a schema file that the app does not know. */
+function schemaText(literal: string): string {
+  return `{
   "formatVersion": 1,
   "id": "s",
   "kind": "system",
@@ -27,20 +28,20 @@ const schemaText = (n: string): string => `{
       "type": "service",
       "name": "A",
       "props": {
-        "contractCount": ${n},
-        "direct": ${n},
-        "formatVersion": ${n},
+        "contractCount": ${literal},
+        "direct": ${literal},
+        "formatVersion": ${literal},
         "nested": {
           "list": [
             [
-              ${n}
+              ${literal}
             ]
           ]
         },
-        "x": ${n}
+        "x": ${literal}
       },
-      "contractCount": ${n},
-      "future": ${n}
+      "contractCount": ${literal},
+      "future": ${literal}
     },
     {
       "id": "b",
@@ -54,17 +55,17 @@ const schemaText = (n: string): string => `{
       "type": "http",
       "from": {
         "node": "a",
-        "future": ${n}
+        "future": ${literal}
       },
       "to": {
         "node": "b",
-        "future": ${n}
+        "future": ${literal}
       },
       "props": {
-        "contractCount": ${n}
+        "contractCount": ${literal}
       },
       "contractCount": 2,
-      "future": ${n}
+      "future": ${literal}
     }
   ],
   "layout": {
@@ -73,7 +74,7 @@ const schemaText = (n: string): string => `{
         "x": 1.5,
         "y": -12,
         "future": {
-          "x": ${n}
+          "x": ${literal}
         }
       },
       "b": {
@@ -87,26 +88,28 @@ const schemaText = (n: string): string => `{
           {
             "x": 10,
             "y": 20,
-            "future": ${n}
+            "future": ${literal}
           }
         ],
-        "x": ${n}
+        "x": ${literal}
       }
     },
-    "y": ${n}
+    "y": ${literal}
   },
-  "future": ${n},
+  "future": ${literal},
   "zeta": {
     "deep": [
       {
-        "x": ${n}
+        "x": ${literal}
       }
     ]
   }
 }
 `;
+}
 
-const projectText = (n: string): string => `{
+function projectText(literal: string): string {
+  return `{
   "formatVersion": 1,
   "id": "p",
   "name": "P",
@@ -117,17 +120,18 @@ const projectText = (n: string): string => `{
       "id": "s",
       "file": "schemas/s.json",
       "name": "S",
-      "formatVersion": ${n},
-      "ticket": ${n},
+      "formatVersion": ${literal},
+      "ticket": ${literal},
       "updatedAt": "2026-01-02T00:00:00.000Z"
     }
   ],
-  "limit": ${n},
+  "limit": ${literal},
   "list": [
-    ${n}
+    ${literal}
   ]
 }
 `;
+}
 
 function schemaOf(text: string, migrations?: MigrationTable) {
   const read = parseSchemaFile(text, migrations);
@@ -139,26 +143,32 @@ function schemaOf(text: string, migrations?: MigrationTable) {
   return read;
 }
 
-const rewritten = (text: string): string => serializeSchema(schemaOf(text).data);
+function rewritten(text: string): string {
+  return serializeSchema(schemaOf(text).data);
+}
 
-const errorsOf = (read: ReturnType<typeof parseSchemaFile | typeof parseProjectFile>) =>
-  read.ok ? [] : read.errors.map(({ code, path, line }) => ({ code, path, line }));
+function errorsOf(read: ReturnType<typeof parseSchemaFile | typeof parseProjectFile>) {
+  return read.ok ? [] : read.errors.map(({ code, path, line }) => ({ code, path, line }));
+}
 
 /** A one-line schema file; `extra` is merged into the root as raw JSON text. */
-const small = ({
+function small({
   props = '{}',
   nodeId = '"n"',
   edges = '',
   layout = '{"nodes":{},"edges":{}}',
   extra = '',
   version = '1',
-} = {}): string =>
-  `{"formatVersion":${version},"id":"s","kind":"system","name":"S","nodes":[{"id":${nodeId},` +
-  `"type":"service","name":"N","props":${props}}],"edges":[${edges}],"layout":${layout}${extra}}`;
+} = {}): string {
+  return (
+    `{"formatVersion":${version},"id":"s","kind":"system","name":"S","nodes":[{"id":${nodeId},` +
+    `"type":"service","name":"N","props":${props}}],"edges":[${edges}],"layout":${layout}${extra}}`
+  );
+}
 
 describe('a schema file keeps the numbers the app cannot hold (FR-1, FR-2)', () => {
-  it.each(DANGEROUS)('%s stays as written at every place the app does not know', (n) => {
-    const text = schemaText(n);
+  it.each(DANGEROUS)('%s stays as written at every place the app does not know', (literal) => {
+    const text = schemaText(literal);
 
     expect(rewritten(text)).toBe(text);
   });
@@ -192,14 +202,14 @@ describe('a schema file keeps the numbers the app cannot hold (FR-1, FR-2)', () 
 });
 
 describe('project.json keeps them too (FR-3)', () => {
-  it.each(DANGEROUS)('%s stays as written in the root and in a schema entry', (n) => {
-    const read = parseProjectFile(projectText(n));
+  it.each(DANGEROUS)('%s stays as written in the root and in a schema entry', (literal) => {
+    const read = parseProjectFile(projectText(literal));
 
     if (!read.ok) {
       throw new Error(JSON.stringify(read.errors));
     }
 
-    expect(serializeProject(read.data)).toBe(projectText(n));
+    expect(serializeProject(read.data)).toBe(projectText(literal));
   });
 });
 
@@ -228,8 +238,8 @@ describe('numbers of the format itself stay numbers (FR-5)', () => {
 
   it.each(['1e400', '12345678901234567890'])(
     'contractCount %s is dropped, not brought back',
-    (n) => {
-      const written = rewritten(small({ edges: edge(n), extra: ',"z":-0' }));
+    (literal) => {
+      const written = rewritten(small({ edges: edge(literal), extra: ',"z":-0' }));
 
       expect(written).not.toContain('contractCount');
       expect(written).toContain('"z": -0');
@@ -241,7 +251,7 @@ describe('numbers of the format itself stay numbers (FR-5)', () => {
       small({ layout: '{"nodes":{"gone":{"x":1,"y":1,"f":1e400}},"edges":{}}' }),
     );
 
-    expect(read.warnings.map((w) => w.path)).toEqual(['layout.nodes.gone']);
+    expect(read.warnings.map((issue) => issue.path)).toEqual(['layout.nodes.gone']);
     expect(serializeSchema(read.data)).not.toContain('gone');
   });
 });
@@ -360,12 +370,20 @@ describe('a file of an older format version is read as JSON.parse reads it (G-11
   });
 
   it.each([
-    ['changes nothing', onProps((p) => p), '{"a": null,"b": 5}'],
-    ['moves props deeper', onProps((p) => ({ inner: p })), '{"inner": {"a": null,"b": 5}}'],
-    ['swaps the numbers', onProps((p) => ({ a: p['b'], b: p['a'] })), '{"a": 5,"b": null}'],
+    ['changes nothing', onProps((properties) => properties), '{"a": null,"b": 5}'],
+    [
+      'moves props deeper',
+      onProps((properties) => ({ inner: properties })),
+      '{"inner": {"a": null,"b": 5}}',
+    ],
+    [
+      'swaps the numbers',
+      onProps((properties) => ({ a: properties['b'], b: properties['a'] })),
+      '{"a": 5,"b": null}',
+    ],
     [
       'doubles a number',
-      onProps((p) => ({ ...p, b: (p['b'] as number) * 2 })),
+      onProps((properties) => ({ ...properties, b: (properties['b'] as number) * 2 })),
       '{"a": null,"b": 10}',
     ],
   ])('a step that %s', (_, table, props) => {

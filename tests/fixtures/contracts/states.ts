@@ -15,14 +15,30 @@ export type Entry = { op: string; path: string };
 export const SAVE = 'ControlOrMeta+s';
 export const CORRUPT = '{"formatVersion": 1, "edges": [oops';
 
-export const startLog = (page: Page) => page.evaluate(() => window.__SSD_TEST__!.startLog());
-export const takeLog = (page: Page): Promise<Entry[]> =>
-  page.evaluate(() => window.__SSD_TEST__!.takeLog().map((e) => ({ op: e.op, path: e.path })));
-export const writesTo = (log: Entry[], path: string) =>
-  log.filter((e) => /^write/.test(e.op) && e.path === path);
-export const touches = (log: Entry[], path: string) => log.filter((e) => e.path === path);
-export const put = (page: Page, path: string, text: string) =>
-  page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [path, text] as const);
+export function startLog(page: Page) {
+  return page.evaluate(() => window.__SSD_TEST__!.startLog());
+}
+
+export function takeLog(page: Page): Promise<Entry[]> {
+  return page.evaluate(() =>
+    window.__SSD_TEST__!.takeLog().map((entry) => ({ op: entry.op, path: entry.path })),
+  );
+}
+
+export function writesTo(log: Entry[], path: string) {
+  return log.filter((entry) => /^write/.test(entry.op) && entry.path === path);
+}
+
+export function touches(log: Entry[], path: string) {
+  return log.filter((entry) => entry.path === path);
+}
+
+export function put(page: Page, path: string, text: string) {
+  return page.evaluate(([filePath, content]) => window.__SSD_TEST__!.putFile(filePath!, content!), [
+    path,
+    text,
+  ] as const);
+}
 
 export async function setAutosave(page: Page, on: boolean): Promise<void> {
   const sw = page.locator('[data-testid=autosave-switch]:visible').first();
@@ -35,17 +51,21 @@ export async function setAutosave(page: Page, on: boolean): Promise<void> {
 }
 
 export async function schemaIdOf(page: Page, cPath: string): Promise<string> {
-  const s = await diskText(page, sPathOf(cPath), (t) => t !== null);
+  const content = await diskText(page, sPathOf(cPath), (content) => content !== null);
 
-  return (JSON.parse(s!) as { id: string }).id;
+  return (JSON.parse(content!) as { id: string }).id;
 }
 
 /** Мир, где по индексу схемы у связи 2 контракта, а файла C нет. */
-export const promised = (): World => ({
-  ...tokenWorld(),
-  edges: tokenWorld().edges.map((e) => (e.id === 'e_web_auth' ? { ...e, count: 2 } : e)),
-  contracts: null,
-});
+export function promised(): World {
+  return {
+    ...tokenWorld(),
+    edges: tokenWorld().edges.map((edge) =>
+      edge.id === 'e_web_auth' ? { ...edge, count: 2 } : edge,
+    ),
+    contracts: null,
+  };
+}
 
 export async function enterAuth(page: Page): Promise<void> {
   await selectEdge(page, 'Web App', 'Auth Service');
@@ -58,7 +78,7 @@ export async function moveAndSaveSchema(page: Page, sPath: string): Promise<void
 
   await dragNode(page, tid(page, 'canvas-node').filter({ hasText: 'Billing' }), 60, 40);
   await page.keyboard.press(SAVE);
-  await diskText(page, sPath, (t) => t !== null && t !== s0);
+  await diskText(page, sPath, (content) => content !== null && content !== s0);
   await saved(page);
 }
 
@@ -73,17 +93,24 @@ export async function addPayments(page: Page, file: string, clone = false): Prom
       const snap = JSON.parse(window.sessionStorage.getItem(KEY)!) as {
         nodes: { path: string; kind: string; data?: string }[];
       };
-      const enc = (t: string) => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
-      const dec = (d: string) =>
-        new TextDecoder().decode(Uint8Array.from(atob(d), (c) => c.charCodeAt(0)));
-      const pj = snap.nodes.find((n) => n.kind === 'file' && n.path.endsWith('/project.json'))!;
+      const enc = (content: string) =>
+        btoa(String.fromCharCode(...new TextEncoder().encode(content)));
+      const dec = (pathData: string) =>
+        new TextDecoder().decode(
+          Uint8Array.from(atob(pathData), (character) => character.charCodeAt(0)),
+        );
+      const pj = snap.nodes.find(
+        (schemaNode) => schemaNode.kind === 'file' && schemaNode.path.endsWith('/project.json'),
+      )!;
       const dir = pj.path.slice(0, -'/project.json'.length);
       const project = JSON.parse(dec(pj.data!)) as { schemas: Record<string, unknown>[] };
       const first = project.schemas[0]!;
 
       project.schemas.push({ ...first, id: 'sch_payments', name: 'Payments', file: rel });
       pj.data = enc(JSON.stringify(project, null, 2));
-      const firstNode = snap.nodes.find((n) => n.path === `${dir}/${String(first['file'])}`)!;
+      const firstNode = snap.nodes.find(
+        (schemaNode) => schemaNode.path === `${dir}/${String(first['file'])}`,
+      )!;
       const schema = JSON.parse(dec(firstNode.data!)) as Record<string, unknown>;
       const body = copy
         ? { ...schema, id: 'sch_payments', name: 'Payments' }
@@ -96,7 +123,7 @@ export async function addPayments(page: Page, file: string, clone = false): Prom
             layout: { nodes: {}, edges: {} },
           };
       const path = `${dir}/${rel!}`;
-      const node = snap.nodes.find((n) => n.path === path);
+      const node = snap.nodes.find((schemaNode) => schemaNode.path === path);
 
       if (node) {
         node.data = enc(JSON.stringify(body));
@@ -117,12 +144,14 @@ export async function reopenChat(page: Page): Promise<void> {
 }
 
 type Lng = 'en' | 'ru' | 'uk';
-const scopes = (lng: Lng) =>
-  (
+
+function scopes(lng: Lng) {
+  return (
     JSON.parse(
       readFileSync(new URL(`../../../src/i18n/locales/${lng}.json`, import.meta.url), 'utf8'),
     ) as { export: { scope: { currentDiagram: string; wholeProject: string } } }
   ).export.scope;
+}
 
 export interface ExportOutcome {
   error: string | null;

@@ -18,15 +18,36 @@ import {
 
 test.use({ locale: 'en-US' });
 
-const row = (page: Page, id: string) => page.locator(`[data-row-key="e_web_auth/${id}"]`);
+function row(page: Page, id: string) {
+  return page.locator(`[data-row-key="e_web_auth/${id}"]`);
+}
+
 // строка видимой рамки: сама область с текстом только для диктора на экране места не занимает
-const status = (page: Page) => page.locator('footer:visible').getByTestId('frame-status');
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
-const F = (name: string) => ({ id: `f_${name}`, name, type: 'string' });
-const view = (page: Page) => tid(page, 'contracts-view');
-const order = (page: Page) =>
-  rows(page).evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset['contractId']));
+function status(page: Page) {
+  return page.locator('footer:visible').getByTestId('frame-status');
+}
+
+function button(page: Page, name: string) {
+  return page.getByRole('button', { name, exact: true });
+}
+
+function getField(page: Page, name: string) {
+  return page.getByRole('textbox', { name, exact: true });
+}
+
+function field(name: string) {
+  return { id: `f_${name}`, name, type: 'string' };
+}
+
+function view(page: Page) {
+  return tid(page, 'contracts-view');
+}
+
+function order(page: Page) {
+  return rows(page).evaluateAll((els) =>
+    els.map((el) => (el as HTMLElement).dataset['contractId']),
+  );
+}
 
 async function openList(page: Page, extra: Record<string, unknown> = {}): Promise<void> {
   const contracts = ['A', 'B', 'C'].map((id) => http(id, { title: id, path: `/${id}`, ...extra }));
@@ -84,7 +105,7 @@ test('S-7, S-8 «Изменить» -> «Путь», «Готово» -> заг�
   await expect(page.getByRole('heading', { level: 2, name: 'A' })).toBeFocused();
   await button(page, 'Edit').focus();
   await page.keyboard.press('Enter');
-  await expect(field(page, 'Path')).toBeFocused();
+  await expect(getField(page, 'Path')).toBeFocused();
   await expect(page.getByRole('listbox')).toHaveCount(0);
   await button(page, 'Done').click();
   await expect(page.getByRole('heading', { level: 2, name: 'A' })).toBeFocused();
@@ -100,18 +121,18 @@ test('S-7 «Добавить сообщение» и ответ в окне: ф�
   await dialog.getByRole('radio', { name: /New message/ }).click();
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(field(page, 'Message name')).toBeFocused();
+  await expect(getField(page, 'Message name')).toBeFocused();
   // окно возвращает фокус само и с задержкой: через два кадра он всё ещё в поле
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
-  await expect(field(page, 'Message name')).toBeFocused();
+  await expect(getField(page, 'Message name')).toBeFocused();
 });
 
 test('S-9 удалено среднее поле тела: фокус в имени следующего, Esc оставляет в детали', async ({
   page,
 }) => {
-  await openList(page, { body: ['x', 'y', 'z'].map(F) });
+  await openList(page, { body: ['x', 'y', 'z'].map(field) });
   await openEdit(page, 'A');
   await button(page, 'Delete field y').focus();
 
@@ -153,7 +174,7 @@ test.describe('S-10 край списка: фокус на той же кноп�
   };
 
   test('поля блока, «Выше»', async ({ page }) => {
-    await openList(page, { body: ['x', 'y', 'z'].map(F) });
+    await openList(page, { body: ['x', 'y', 'z'].map(field) });
     await openEdit(page, 'A');
     const block = blockOf(editor(page), 'Request body');
 
@@ -168,10 +189,10 @@ test.describe('S-10 край списка: фокус на той же кноп�
     await expect(block.getByRole('textbox', { name: 'Field' }).first()).toHaveValue('x');
   });
   test('карточки ответов, «Ниже»', async ({ page }) => {
-    const responses = [200, 401, 500].map((s) => ({
-      id: `r${s}`,
-      status: s,
-      description: `d${s}`,
+    const responses = [200, 401, 500].map((statusCode) => ({
+      id: `r${statusCode}`,
+      status: statusCode,
+      description: `d${statusCode}`,
     }));
 
     await openList(page, { responses });
@@ -183,9 +204,9 @@ test.describe('S-10 край списка: фокус на той же кноп�
     const at = async () => (await codes()).indexOf('401') + 1;
 
     expect(await at()).toBe(2);
-    const down = (n: number) =>
+    const down = (position: number) =>
       page
-        .getByRole('group', { name: `Response ${n}`, exact: true })
+        .getByRole('group', { name: `Response ${position}`, exact: true })
         .getByRole('button', { name: 'Move down' })
         .first();
 
@@ -226,7 +247,9 @@ test.describe('S-11 отмена и повтор слышны диктору и 
       )!;
 
       new MutationObserver((list) =>
-        list.forEach((m) => m.addedNodes.forEach((n) => heard.push(n.textContent ?? ''))),
+        list.forEach((record) =>
+          record.addedNodes.forEach((node) => heard.push(node.textContent ?? '')),
+        ),
       ).observe(line, { childList: true, subtree: true });
     });
   const heard = (page: Page) =>
@@ -307,15 +330,15 @@ test('S-12 фокус в поле с набранным текстом: отме
 }) => {
   await openList(page);
   await openEdit(page, 'A');
-  await expect(field(page, 'Path')).toBeFocused();
+  await expect(getField(page, 'Path')).toBeFocused();
   await page.keyboard.press('End');
   await page.keyboard.type('zz');
-  await expect(field(page, 'Path')).toHaveValue('/Azz');
+  await expect(getField(page, 'Path')).toHaveValue('/Azz');
   const before = await status(page).innerHTML();
 
   await page.keyboard.press(UNDO);
-  await expect(field(page, 'Path')).not.toHaveValue('/Azz');
-  await expect(field(page, 'Path')).toBeFocused();
+  await expect(getField(page, 'Path')).not.toHaveValue('/Azz');
+  await expect(getField(page, 'Path')).toBeFocused();
   expect(await status(page).innerHTML()).toBe(before);
 });
 
@@ -339,7 +362,7 @@ for (const theme of ['light', 'dark'] as const) {
     page,
   }) => {
     await openList(page, {
-      body: ['x', 'y'].map(F),
+      body: ['x', 'y'].map(field),
       responses: [{ id: 'r', status: 200, description: 'ok' }],
     });
     await setTheme(page, theme);
@@ -351,8 +374,11 @@ for (const theme of ['light', 'dark'] as const) {
       expect(res.passes.length, 'контроль: axe проверил страницу').toBeGreaterThan(5);
 
       return res.violations
-        .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-        .map((v) => `${v.id}: ${v.nodes.map((n) => JSON.stringify(n.target)).join(';')}`);
+        .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
+        .map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => JSON.stringify(node.target)).join(';')}`,
+        );
     };
 
     await row(page, 'B').focus();

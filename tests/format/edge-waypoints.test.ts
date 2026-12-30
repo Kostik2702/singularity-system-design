@@ -20,9 +20,18 @@ import {
 } from './support';
 
 const NAME = 'edge-waypoints.schema.json';
-const text = () => readFixture('good', NAME);
-const model = () => mustParseSchema(text());
-const edgeRecord = (out: unknown, id: string): Doc => sub(out, `layout.edges.${id}`);
+
+function text() {
+  return readFixture('good', NAME);
+}
+
+function model() {
+  return mustParseSchema(text());
+}
+
+function edgeRecord(out: unknown, id: string): Doc {
+  return sub(out, `layout.edges.${id}`);
+}
 
 describe('SSD-175: файл с изломами и незнакомыми полями layout.edges', () => {
   it('круг прочитать → записать даёт те же байты, formatVersion остаётся 1', () => {
@@ -56,18 +65,18 @@ describe('SSD-175: файл с изломами и незнакомыми пол
   });
 
   it('изломы и их порядок, дробные и малые числа, незнакомые поля излома и записи — в разобранной модели', () => {
-    const m = model();
+    const parsed = model();
 
-    expect(at(m, 'layout.edges.e_1.waypoints.1.y')).toBe(-150.5);
-    expect(at(m, 'layout.edges.e_1.waypoints.2.x')).toBe(0.1 + 0.2);
-    expect(at(m, 'layout.edges.e_1.waypoints.2.y')).toBe(1e-7);
-    expect(at(m, 'layout.edges.e_1.x-meta.color')).toBe('#336699');
-    expect(at(m, 'layout.edges.e_1.😀')).toContain('surrogate');
-    expect(at(m, 'layout.edges.e_4.waypoints.0.x-kind')).toBe('bend');
-    expect(at(m, 'layout.edges.e_4.waypoints.0.x-locked')).toBe(false);
-    expect(at(m, 'layout.edges.e_4.x-routing.mode')).toBe('orthogonal');
-    expect(at(m, 'layout.edges.e_2.waypoints')).toEqual([]);
-    expect(at(m, 'layout.edges.e_2.x-style')).toBe('kept although there are no bends');
+    expect(at(parsed, 'layout.edges.e_1.waypoints.1.y')).toBe(-150.5);
+    expect(at(parsed, 'layout.edges.e_1.waypoints.2.x')).toBe(0.1 + 0.2);
+    expect(at(parsed, 'layout.edges.e_1.waypoints.2.y')).toBe(1e-7);
+    expect(at(parsed, 'layout.edges.e_1.x-meta.color')).toBe('#336699');
+    expect(at(parsed, 'layout.edges.e_1.😀')).toContain('surrogate');
+    expect(at(parsed, 'layout.edges.e_4.waypoints.0.x-kind')).toBe('bend');
+    expect(at(parsed, 'layout.edges.e_4.waypoints.0.x-locked')).toBe(false);
+    expect(at(parsed, 'layout.edges.e_4.x-routing.mode')).toBe('orthogonal');
+    expect(at(parsed, 'layout.edges.e_2.waypoints')).toEqual([]);
+    expect(at(parsed, 'layout.edges.e_2.x-style')).toBe('kept although there are no bends');
   });
 
   it('запись без изломов остаётся записью `{ waypoints: [] }`', () => {
@@ -114,7 +123,7 @@ describe('SSD-175: любой порядок ключей на входе даё
 
 describe('SSD-175: правка изломов операцией модели не трогает незнакомые поля записи', () => {
   const after = (edgeId: string, points: { x: number; y: number }[]) =>
-    produce(model(), (d) => setEdgeWaypoints(d, edgeId, points));
+    produce(model(), (draft) => setEdgeWaypoints(draft, edgeId, points));
 
   it('новые изломы заменяют старые, незнакомые поля записи и порядок ключей те же; круг стабилен', () => {
     const next = after('e_1', [
@@ -148,8 +157,8 @@ describe('SSD-175: правка изломов операцией модели �
 
   it('возврат к прежним изломам даёт исходные байты', () => {
     const moved = after('e_1', [{ x: 1, y: 1 }]);
-    const back = produce(moved, (d) =>
-      setEdgeWaypoints(d, 'e_1', [
+    const back = produce(moved, (draft) =>
+      setEdgeWaypoints(draft, 'e_1', [
         { x: 200, y: 0 },
         { x: 200, y: -150.5 },
         { x: 0.1 + 0.2, y: 1e-7 },
@@ -161,9 +170,9 @@ describe('SSD-175: правка изломов операцией модели �
   });
 
   it('связь, добавленная операцией, пишется как `{ waypoints: [] }`, как и раньше', () => {
-    const next = produce(model(), (d) => {
-      addNode(d, { id: 'n_d', type: 'cache', name: 'D', position: { x: 1, y: 2 } });
-      addEdge(d, { id: 'e_5', type: 'http', from: 'n_a', to: 'n_d' });
+    const next = produce(model(), (draft) => {
+      addNode(draft, { id: 'n_d', type: 'cache', name: 'D', position: { x: 1, y: 2 } });
+      addEdge(draft, { id: 'e_5', type: 'http', from: 'n_a', to: 'n_d' });
     });
     const out: unknown = JSON.parse(serializeSchema(next));
 

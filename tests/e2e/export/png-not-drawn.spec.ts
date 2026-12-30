@@ -17,12 +17,14 @@ import {
 
 test.use({ locale: 'ru-RU' });
 
-const one = (id: string, file: string, name: string, node: string) => ({
-  id,
-  file: `schemas/${file}.json`,
-  name,
-  text: schemaText(id, name, [{ id: `${id}_n`, type: 'service', name: node }]),
-});
+function one(id: string, file: string, name: string, node: string) {
+  return {
+    id,
+    file: `schemas/${file}.json`,
+    name,
+    text: schemaText(id, name, [{ id: `${id}_n`, type: 'service', name: node }]),
+  };
+}
 
 /** Два узла на расстоянии 9000 точек: лист заведомо шире 8192. */
 function wideText(): string {
@@ -94,32 +96,35 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-const respond = (page: Page, rest: string | null, script: (string | null)[] = []) =>
-  page.evaluate(
-    ([r, s]) => {
+function respond(page: Page, rest: string | null, script: (string | null)[] = []) {
+  return page.evaluate(
+    ([reason, samples]) => {
       const probe = (window as unknown as { probe: Probe }).probe;
 
-      probe.rest = r as string | null;
-      probe.script = s as (string | null)[];
+      probe.rest = reason as string | null;
+      probe.script = samples as (string | null)[];
       probe.answers = [];
     },
     [rest, script] as const,
   );
+}
 
-const answers = (page: Page) =>
-  page.evaluate(() => (window as unknown as { probe: Probe }).probe.answers);
+function answers(page: Page) {
+  return page.evaluate(() => (window as unknown as { probe: Probe }).probe.answers);
+}
 
 /** Все записи хранилища (файлы и папки) внутри `folder`, включая её саму. */
-const entries = (page: Page, folder: string) =>
-  page.evaluate((dir) => {
+function entries(page: Page, folder: string) {
+  return page.evaluate((dir) => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string; kind: string; data?: string }[];
     };
 
     return snap.nodes
-      .filter((n) => n.path === dir || n.path.startsWith(`${dir}/`))
-      .sort((a, b) => a.path.localeCompare(b.path));
+      .filter((node) => node.path === dir || node.path.startsWith(`${dir}/`))
+      .sort((left, right) => left.path.localeCompare(right.path));
   }, folder);
+}
 
 async function start(page: Page, scope: 'Текущая схема' | 'Весь проект', format: string) {
   await tid(page, 'export-scope').getByText(scope, { exact: true }).click();
@@ -135,7 +140,10 @@ async function expectFailure(page: Page, path: string) {
   await expect(tid(page, 'export-error')).toHaveText(`Не удалось выполнить экспорт. ${path}`);
 }
 
-const b64 = (bytes: number[]) => Buffer.from(bytes).toString('base64');
+function b64(bytes: number[]) {
+  return Buffer.from(bytes).toString('base64');
+}
+
 const WEBP = [
   ...Buffer.from(
     'RIFF\x1a\0\0\0WEBPVP8L\x0d\0\0\0\x2f\0\0\0\x10\x07\x10\x11\x11\x88\x88\xfe\x07\0',
@@ -164,7 +172,7 @@ for (const [label, bad] of BAD) {
     await expect(tid(page, 'export-success')).toContainText('Экспорт готов');
     const before = await entries(page, folder);
 
-    expect(before.filter((n) => n.kind === 'file').map((n) => n.path)).toEqual([
+    expect(before.filter((entry) => entry.kind === 'file').map((entry) => entry.path)).toEqual([
       `${folder}/alpha.png`,
     ]);
     await tid(page, 'export-cancel').click();
@@ -189,7 +197,11 @@ test('S-2: третья картинка проекта не вышла — не
   const got = await answers(page);
 
   expect(got).toHaveLength(3);
-  expect(got.map((a) => a.startsWith('data:image/png;base64,iVBOR'))).toEqual([true, true, false]);
+  expect(got.map((answer) => answer.startsWith('data:image/png;base64,iVBOR'))).toEqual([
+    true,
+    true,
+    false,
+  ]);
   await expectFailure(page, `${folder}/gamma.png`);
   expect(await entries(page, folder)).toEqual([]);
   expect(await writtenFiles(page, '.png')).toEqual([]);
@@ -199,8 +211,8 @@ test('S-2: третья картинка проекта не вышла — не
   await start(page, 'Весь проект', 'png');
   const after = await entries(page, folder);
 
-  expect(after.map((n) => n.path)).toEqual(
-    ['', '/alpha.png', '/bravo.png', '/gamma.png'].map((p) => `${folder}${p}`),
+  expect(after.map((entry) => entry.path)).toEqual(
+    ['', '/alpha.png', '/bravo.png', '/gamma.png'].map((path) => `${folder}${path}`),
   );
 });
 
@@ -250,7 +262,7 @@ test('S-4: после неудачи экспорт повторяется в т
   await expect(tid(page, 'export-error')).toHaveCount(0);
   const files = await writtenFiles(page, '.png');
 
-  expect(files.map((f) => f.path)).toEqual([`${folder}/alpha.png`]);
+  expect(files.map((written) => written.path)).toEqual([`${folder}/alpha.png`]);
   expect((await inspectPng(page, files[0]!.bytes)).signature).toBe(true);
 });
 

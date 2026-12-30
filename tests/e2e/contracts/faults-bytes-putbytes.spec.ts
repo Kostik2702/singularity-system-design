@@ -20,8 +20,14 @@ test.use({ locale: 'en-US' });
 
 const KEY = 'ssd.web-storage.v1';
 const BAK = /\.contracts\.\d{8}T\d{6}Z\.bak\.json$/;
-const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
-const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+function ascii(content: string) {
+  return [...content].map((character) => character.charCodeAt(0));
+}
+
+function btn(page: Page, name: string) {
+  return page.getByRole('button', { name, exact: true });
+}
 
 // «Привет» in cp1251 by the code page: П=CF р=F0 и=E8 в=E2 е=E5 т=F2
 const CP1251 = [
@@ -42,26 +48,32 @@ const BINARY = [
 const NO_C: World = { ...tokenWorld(), contracts: null };
 const PROMISED: World = {
   ...tokenWorld(),
-  edges: tokenWorld().edges.map((e) => (e.id === 'e_web_auth' ? { ...e, count: 2 } : e)),
+  edges: tokenWorld().edges.map((edge) =>
+    edge.id === 'e_web_auth' ? { ...edge, count: 2 } : edge,
+  ),
   contracts: null,
 };
 
-const putBytes = (page: Page, path: string, bytes: number[]) =>
-  page.evaluate(
-    ([p, b]) => window.__SSD_TEST__!.putBytes(p as string, Uint8Array.from(b as number[])),
+function putBytes(page: Page, path: string, bytes: number[]) {
+  return page.evaluate(
+    ([filePath, content]) =>
+      window.__SSD_TEST__!.putBytes(filePath as string, Uint8Array.from(content as number[])),
     [path, bytes] as const,
   );
+}
 
 /** Bytes of a storage file from the snapshot (null: no such file). */
 function bytesOf(page: Page, path: string): Promise<number[] | null> {
   return page.evaluate(
-    ([key, p]) => {
+    ([key, filePath]) => {
       const snap = JSON.parse(window.sessionStorage.getItem(key!) ?? '{"nodes":[]}') as {
         nodes: { path: string; data?: string }[];
       };
-      const item = snap.nodes.find((n) => n.path === p);
+      const item = snap.nodes.find((node) => node.path === filePath);
 
-      return item?.data === undefined ? null : [...atob(item.data)].map((c) => c.charCodeAt(0));
+      return item?.data === undefined
+        ? null
+        : [...atob(item.data)].map((character) => character.charCodeAt(0));
     },
     [KEY, path] as const,
   );
@@ -73,26 +85,30 @@ async function bakPaths(page: Page): Promise<string[]> {
       nodes: { path: string; kind: string }[];
     };
 
-    return snap.nodes.filter((n) => n.kind === 'file').map((n) => n.path);
+    return snap.nodes.filter((node) => node.kind === 'file').map((node) => node.path);
   }, KEY);
 
-  return all.filter((p) => BAK.test(p));
+  return all.filter((filePath) => BAK.test(filePath));
 }
 
-const parsed = (t: string | null): CFile | null => {
+function parsed(content: string | null): CFile | null {
   try {
-    return t === null ? null : (JSON.parse(t) as CFile);
+    return content === null ? null : (JSON.parse(content) as CFile);
   } catch {
     return null; // the placed C is not JSON (binary) until the app writes its own
   }
-};
+}
 
 /** Waits until C on the «disk» is JSON that satisfies `until`; the placed non-JSON bytes do not stop the wait. */
-async function appC(page: Page, cPath: string, until: (c: CFile) => boolean): Promise<CFile> {
-  const text = await diskText(page, cPath, (t) => {
-    const c = parsed(t);
+async function appC(
+  page: Page,
+  cPath: string,
+  until: (contractsFile: CFile) => boolean,
+): Promise<CFile> {
+  const text = await diskText(page, cPath, (content) => {
+    const contractsFile = parsed(content);
 
-    return c !== null && until(c);
+    return contractsFile !== null && until(contractsFile);
   });
 
   return parsed(text)!;
@@ -160,7 +176,7 @@ for (const [name, bytes] of [
 
     await btn(page, 'Add contract').click();
     await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
-    await appC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.path === '/me');
+    await appC(page, cPath, (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.path === '/me');
     await saved(page);
     const bar = page.getByText(/Another file was in place of the contracts file/);
 
@@ -170,9 +186,9 @@ for (const [name, bytes] of [
     expect(baks).toHaveLength(1);
     await expect(bar).toContainText(baks[0]!.split('/').pop()!);
     expect(await bytesOf(page, baks[0]!)).toEqual([...bytes]);
-    const c = await appC(page, cPath, () => true);
+    const contractsFile = await appC(page, cPath, () => true);
 
-    expect(c.edges.e_web_auth?.map((r) => r['path'])).toEqual(['/me']);
+    expect(contractsFile.edges.e_web_auth?.map((response) => response['path'])).toEqual(['/me']);
   });
 }
 

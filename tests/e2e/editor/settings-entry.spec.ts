@@ -4,7 +4,9 @@ import { dropNode, nodes, openEmptySheet, tid } from './support';
 
 test.use({ locale: 'en-US' });
 
-const settingsButton = (page: Page) => tid(page, 'btn-settings');
+function settingsButton(page: Page) {
+  return tid(page, 'btn-settings');
+}
 
 /** Лист с одним узлом: в истории есть что отменять, а метка на окне покажет перезагрузку страницы. */
 async function openSheetWithNode(page: Page): Promise<void> {
@@ -16,8 +18,11 @@ async function openSheetWithNode(page: Page): Promise<void> {
   });
 }
 
-const sameDocument = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __sheetMarker?: number }).__sheetMarker === 129);
+function sameDocument(page: Page) {
+  return page.evaluate(
+    () => (window as unknown as { __sheetMarker?: number }).__sheetMarker === 129,
+  );
+}
 
 async function chooseRussian(page: Page): Promise<void> {
   await tid(page, 'settings-language').click();

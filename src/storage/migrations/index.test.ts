@@ -71,10 +71,10 @@ describe('migrateToCurrent', () => {
   it('does not change the input object, even if a step mutates its argument', () => {
     const raw = { formatVersion: 0, name: 'x' };
     const table: MigrationTable = {
-      0: (r) => {
-        r.name = 'changed';
+      0: (file) => {
+        file.name = 'changed';
 
-        return r;
+        return file;
       },
     };
 
@@ -89,14 +89,16 @@ describe('migrateToCurrent', () => {
     });
 
     expect(result).toMatchObject({ ok: false, code: 'missing_step' });
-    expect(migrateToCurrent({}, 1, { table: { 1: (r) => r }, target: 3 })).toMatchObject({
+    expect(migrateToCurrent({}, 1, { table: { 1: (file) => file }, target: 3 })).toMatchObject({
       ok: false,
       code: 'missing_step',
     });
   });
 
   it('a step is looked up as an own key only', () => {
-    const table = Object.create({ 0: (r: Record<string, unknown>) => r }) as MigrationTable;
+    const table = Object.create({
+      0: (response: Record<string, unknown>) => response,
+    }) as MigrationTable;
 
     expect(migrateToCurrent({}, 0, { table, target: SCHEMA_FORMAT_VERSION })).toMatchObject({
       ok: false,
@@ -106,7 +108,13 @@ describe('migrateToCurrent', () => {
 
   it('a version above the target is newer_version and no step runs', () => {
     let called = false;
-    const table: MigrationTable = { 1: (r) => ((called = true), r) };
+    const table: MigrationTable = {
+      1: (file) => {
+        called = true;
+
+        return file;
+      },
+    };
 
     expect(migrateToCurrent({}, 2, { table, target: SCHEMA_FORMAT_VERSION })).toMatchObject({
       ok: false,
@@ -120,13 +128,13 @@ describe('migrateToCurrent step isolation', () => {
   it('a step that mutates a nested object does not change the caller input', () => {
     const raw = { formatVersion: 0, nested: { list: [1], deep: { a: 1 } }, unknown: 'kept' };
     const table: MigrationTable = {
-      0: (r) => {
-        const nested = r.nested as { list: number[]; deep: { a: number } };
+      0: (file) => {
+        const nested = file.nested as { list: number[]; deep: { a: number } };
 
         nested.list.push(2);
         nested.deep.a = 2;
 
-        return r;
+        return file;
       },
     };
     const result = migrateToCurrent(raw, 0, { table, target: SCHEMA_FORMAT_VERSION });

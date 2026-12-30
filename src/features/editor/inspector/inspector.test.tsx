@@ -80,9 +80,17 @@ function setup(selection: EditorSelection, over: Partial<InspectorProps> = {}) {
   return { ...fns, ...view, props };
 }
 
-const node = (id: string): EditorSelection => ({ nodes: [id], edges: [] });
-const edge = (id: string): EditorSelection => ({ nodes: [], edges: [id] });
-const mode = () => screen.getByTestId('inspector').getAttribute('data-mode');
+function node(id: string): EditorSelection {
+  return { nodes: [id], edges: [] };
+}
+
+function edge(id: string): EditorSelection {
+  return { nodes: [], edges: [id] };
+}
+
+function mode() {
+  return screen.getByTestId('inspector').getAttribute('data-mode');
+}
 
 async function pickType(label: string) {
   const user = userEvent.setup();
@@ -266,7 +274,7 @@ describe('Inspector: узел', () => {
   it('все типы реестра есть в списке выбора', async () => {
     setup(node('n_srv'));
     await userEvent.click(screen.getByTestId('inspector-type'));
-    const names = (await screen.findAllByRole('option')).map((o) => o.textContent);
+    const names = (await screen.findAllByRole('option')).map((element) => element.textContent);
 
     expect(names).toEqual([
       'Client',
@@ -320,7 +328,7 @@ describe('Inspector: связи узла', () => {
   it('показывает исходящие, входящие и двусторонние с типом и направлением', () => {
     setup(node('n_srv'));
     const byId = Object.fromEntries(
-      rows().map((r) => [r.getAttribute('data-edge-id'), r] as const),
+      rows().map((element) => [element.getAttribute('data-edge-id'), element] as const),
     );
 
     expect(rows()).toHaveLength(3);
@@ -335,7 +343,9 @@ describe('Inspector: связи узла', () => {
   it('со стороны получателя то же ребро входящее, а не исходящее', () => {
     setup(node('n_db'));
     const row = within(screen.getByTestId('inspector')).getAllByTestId('inspector-edge-row');
-    const byId = Object.fromEntries(row.map((r) => [r.getAttribute('data-edge-id'), r] as const));
+    const byId = Object.fromEntries(
+      row.map((element) => [element.getAttribute('data-edge-id'), element] as const),
+    );
 
     expect(byId.e_out?.textContent).toBe('Chat ServerData, входящая');
     expect(byId.e_odd?.textContent).toBe('Mysterycarrier-pigeon, исходящая');
@@ -343,7 +353,7 @@ describe('Inspector: связи узла', () => {
 
   it('щелчок по строке выделяет связь', async () => {
     const { onSelect } = setup(node('n_srv'));
-    const row = rows().find((r) => r.getAttribute('data-edge-id') === 'e_in');
+    const row = rows().find((element) => element.getAttribute('data-edge-id') === 'e_in');
 
     await userEvent.click(row!);
     expect(onSelect).toHaveBeenCalledTimes(1);
@@ -434,7 +444,7 @@ describe('Inspector: связь', () => {
   it('все типы связей реестра есть в списке', async () => {
     setup(edge('e_in'));
     await userEvent.click(screen.getByTestId('inspector-type'));
-    const names = (await screen.findAllByRole('option')).map((o) => o.textContent);
+    const names = (await screen.findAllByRole('option')).map((element) => element.textContent);
 
     expect(names).toEqual(['HTTP', 'WebSocket', 'gRPC', 'Async', 'Data', 'Generic']);
   });

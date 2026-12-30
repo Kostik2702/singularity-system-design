@@ -78,7 +78,7 @@ describe('the real disk', () => {
 
     expect(
       Object.keys(before)
-        .filter((n) => !(n in after))
+        .filter((key) => !(key in after))
         .sort(),
     ).toEqual(left.map(relative).sort());
 
@@ -96,14 +96,14 @@ describe('the real disk', () => {
   it('S-1 the open waits for the contracts, their temporary file and an old leftover side by side', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { disk, dir, files } = await realDisk();
-    const s = await openScreen({ autosave: true, disk, dir });
+    const screen = await openScreen({ autosave: true, disk, dir });
 
-    s.addNode('N');
-    s.addContract('C');
+    screen.addNode('N');
+    screen.addContract('C');
     await fs.writeFile(path.join(dir, 'schemas', '.x.contracts.json.k1a.tmp'), 'left');
     const schema = disk.hold('writeText', '/x.json', 'temp');
     const contracts = disk.hold('writeText', '/x.contracts.json', 'temp');
-    const open = s.closeAndOpen();
+    const open = screen.closeAndOpen();
 
     await arrive(schema, 'x.json');
     schema.release();
@@ -124,15 +124,15 @@ describe('the real disk', () => {
 
   it('two opens in a row and a save between them: no write fails', async () => {
     const { disk, dir, files } = await realDisk();
-    const s = await openScreen({ autosave: true, disk, dir });
+    const screen = await openScreen({ autosave: true, disk, dir });
 
     for (let i = 0; i < 15; i += 1) {
-      s.addNode(`N${i}`);
-      s.addContract(`C${i}`);
+      screen.addNode(`N${i}`);
+      screen.addContract(`C${i}`);
       const opens = [watch(openProject(disk, dir), 'one'), watch(openProject(disk, dir), 'two')];
 
-      await s.open().persistence.save();
-      expect(s.open().persistence.lastError).toBeNull();
+      await screen.open().persistence.save();
+      expect(screen.open().persistence.lastError).toBeNull();
 
       for (const open of opens) {
         ok(await open.end());

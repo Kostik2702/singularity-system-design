@@ -6,10 +6,19 @@ import { createProject, createSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from './project-session';
 
-const NOW = () => new Date(2020, 0, 2, 12);
-const settleAll = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
-const state = (session: ProjectSession) => session.getSnapshot();
-const opened = (session: ProjectSession) => {
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
+
+function settleAll() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
+function state(session: ProjectSession) {
+  return session.getSnapshot();
+}
+
+function opened(session: ProjectSession) {
   const current = state(session).session;
 
   if (current === null) {
@@ -17,11 +26,11 @@ const opened = (session: ProjectSession) => {
   }
 
   return current;
-};
+}
 
 async function setup({ autosave = false } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -31,7 +40,7 @@ async function setup({ autosave = false } = {}) {
   const ids: string[] = [];
 
   for (const name of ['Alpha', 'Beta']) {
-    const next = await createSchema({ adapter: storage, project }, name, { now: NOW });
+    const next = await createSchema({ adapter: storage, project }, name, { now });
 
     if (!next.ok) {
       throw new Error('setup');
@@ -59,18 +68,20 @@ async function setup({ autosave = false } = {}) {
  * An edit, and then the flag the writer raises when the contracts file of a linked step is on disk and the
  * schema file is not (С-27). Set after the edit, because every dispatch recomputes it from the history.
  */
-const editHalfSaved = (session: ProjectSession) => {
+function editHalfSaved(session: ProjectSession) {
   const { store } = opened(session);
 
   store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
   store.setState({ hasHalfSavedLink: true });
-};
+}
 
-const editPlain = (session: ProjectSession) =>
-  opened(session).store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
+function editPlain(session: ProjectSession) {
+  return opened(session).store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
+}
 
-const writes = (storage: ScriptedStorage) =>
-  storage.log.filter((call) => call.op === 'writeText').length;
+function writes(storage: ScriptedStorage) {
+  return storage.log.filter((call) => call.op === 'writeText').length;
+}
 
 const ways = {
   leave: {
@@ -213,7 +224,9 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       // `create` keeps waiting for the answer to the second question
       let settled = false;
 
-      void result?.then(() => (settled = true));
+      void result?.then(() => {
+        settled = true;
+      });
       await settleAll();
       expect(settled).toBe(false);
 

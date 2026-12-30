@@ -63,13 +63,14 @@ async function start(page: Page) {
 type Paths = Awaited<ReturnType<typeof start>>;
 
 /** Файл хранилища страницы, каким его видит приложение: стирания у тестовой ручки нет, файл убирают из карты. */
-const live = (page: Page, path: string): Promise<boolean> =>
-  page.evaluate((p) => [...window.__MAPS__!].some((map) => map.has(p)), path);
+function live(page: Page, path: string): Promise<boolean> {
+  return page.evaluate((filePath) => [...window.__MAPS__!].some((map) => map.has(filePath)), path);
+}
 
 /** Другая программа: записи схемы в project.json нет, её контракты стёрты, лист лежит. */
 async function lose(page: Page, { cPath, sPath, manifest }: Paths): Promise<void> {
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
-  const rest = raw.schemas.filter((s) => !sPath.endsWith(s.file));
+  const rest = raw.schemas.filter((schema) => !sPath.endsWith(schema.file));
 
   expect(rest).toHaveLength(raw.schemas.length - 1);
   await page.evaluate(
@@ -124,12 +125,20 @@ async function nudge(page: Page): Promise<void> {
   await page.keyboard.press('ArrowRight');
 }
 
-const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
-const refuse = (page: Page, end: string) =>
-  page.evaluate((e) => window.__SSD_TEST__!.failNextWrite(e), end);
+function undo(page: Page) {
+  return page.keyboard.press('ControlOrMeta+z');
+}
+
+function refuse(page: Page, end: string) {
+  return page.evaluate((suffix) => window.__SSD_TEST__!.failNextWrite(suffix), end);
+}
+
 /** Запись этих файлов отказывает, пока список не сменят: `failNextWrite` помнит только один отказ. */
-const refuseAll = (page: Page, ...files: string[]) =>
-  page.evaluate((all) => void (window.__REFUSED__ = all), files);
+function refuseAll(page: Page, ...files: string[]) {
+  return page.evaluate((all) => {
+    window.__REFUSED__ = all;
+  }, files);
+}
 
 /** Полоса одна: о какой части, какой путь, и другой части в ней нет. */
 async function barIs(page: Page, text: string, path: string): Promise<void> {

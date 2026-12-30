@@ -12,7 +12,7 @@ import {
 } from '@tests/e2e/platform/support';
 import { createProject, openSheet } from '@tests/e2e/projects/support';
 import { createSchema, setAutosave } from './support';
-import { answer, dialogs, field, key, pause } from './gesture-support';
+import { answer, dialogs, field, getPaletteItem, pause } from './gesture-support';
 import {
   answerDelete,
   exportWindow,
@@ -26,27 +26,29 @@ import { tid } from './support';
 
 test.use({ locale: 'en-US' });
 
-const A = 'Diagram 1';
-const X = 'Xray';
-const Z = 'Diagram 3';
-const destroyed = (page: Page) =>
-  page.evaluate(
+const DIAGRAM_ONE = 'Diagram 1';
+const XRAY = 'Xray';
+const DIAGRAM_THREE = 'Diagram 3';
+
+function destroyed(page: Page) {
+  return page.evaluate(
     () => (window as unknown as { __FAKE_TAURI__: { destroyed: number } }).__FAKE_TAURI__.destroyed,
   );
+}
 
 /** Названия по project.json; у каждой схемы есть её файл с тем же названием. */
 async function names(page: Page): Promise<string[]> {
   const files = await diskFiles(page);
-  const root = Object.keys(files).find((f) => f.endsWith('/project.json'))!;
+  const root = Object.keys(files).find((key) => key.endsWith('/project.json'))!;
   const { schemas } = JSON.parse(files[root]!) as { schemas: { name: string; file: string }[] };
 
-  for (const s of schemas) {
-    expect(JSON.parse(files[root.replace(/project\.json$/, s.file)]!)).toMatchObject({
-      name: s.name,
+  for (const schema of schemas) {
+    expect(JSON.parse(files[root.replace(/project\.json$/, schema.file)]!)).toMatchObject({
+      name: schema.name,
     });
   }
 
-  return schemas.map((s) => s.name);
+  return schemas.map((schema) => schema.name);
 }
 
 async function open(page: Page, autosave = true): Promise<void> {
@@ -54,37 +56,48 @@ async function open(page: Page, autosave = true): Promise<void> {
   await page.goto('/');
   await createProject(page, 'Chat');
   await openSheet(page);
-  await createSchema(page, X);
+  await createSchema(page, XRAY);
   await setAutosave(page, autosave);
-  await expect.poll(() => names(page)).toEqual([A, X]);
+  await expect.poll(() => names(page)).toEqual([DIAGRAM_ONE, XRAY]);
 }
 
-const guard = (page: Page) => tid(page, 'close-guard-dialog');
+function guard(page: Page) {
+  return tid(page, 'close-guard-dialog');
+}
 
 const ROWS: Record<string, { act(page: Page): Promise<unknown>; disk: string[] }> = {
-  'открыто поле имени A с буквами': { act: (p) => rename(p, A, 'Нов'), disk: [A, X, Z] },
-  'открыт вопрос об удалении A': { act: (p) => trash(p, A), disk: [A, X, Z] },
+  'открыто поле имени A с буквами': {
+    act: (page) => rename(page, DIAGRAM_ONE, 'Нов'),
+    disk: [DIAGRAM_ONE, XRAY, DIAGRAM_THREE],
+  },
+  'открыт вопрос об удалении A': {
+    act: (page) => trash(page, DIAGRAM_ONE),
+    disk: [DIAGRAM_ONE, XRAY, DIAGRAM_THREE],
+  },
   'открыто окно экспорта': {
-    act: async (p) => {
-      await tid(p, 'btn-export').click();
-      await expect(exportWindow(p)).toBeVisible();
+    act: async (page) => {
+      await tid(page, 'btn-export').click();
+      await expect(exportWindow(page)).toBeVisible();
     },
-    disk: [A, X, Z],
+    disk: [DIAGRAM_ONE, XRAY, DIAGRAM_THREE],
   },
   'A переименовали, Enter': {
-    act: async (p) => (await rename(p, A, 'Нов'), await p.keyboard.press('Enter')),
-    disk: ['Нов', X, Z],
+    act: async (page) => (
+      await rename(page, DIAGRAM_ONE, 'Нов'),
+      await page.keyboard.press('Enter')
+    ),
+    disk: ['Нов', XRAY, DIAGRAM_THREE],
   },
   'A переименовали и удалили X': {
-    act: async (p) => {
-      await rename(p, A, 'Нов');
-      await p.keyboard.press('Enter');
-      await trash(p, X);
-      await answerDelete(p, 'Delete');
+    act: async (page) => {
+      await rename(page, DIAGRAM_ONE, 'Нов');
+      await page.keyboard.press('Enter');
+      await trash(page, XRAY);
+      await answerDelete(page, 'Delete');
     },
-    disk: ['Нов', Z],
+    disk: ['Нов', DIAGRAM_THREE],
   },
-  'нажат второй «+»': { act: (p) => pressPlus(p), disk: [A, X, Z] },
+  'нажат второй «+»': { act: (page) => pressPlus(page), disk: [DIAGRAM_ONE, XRAY, DIAGRAM_THREE] },
 };
 
 for (const [name, row] of Object.entries(ROWS)) {
@@ -96,7 +109,7 @@ for (const [name, row] of Object.entries(ROWS)) {
     await requestClose(page);
     await pause(page, 500);
     expect(await destroyed(page), 'пока Z пишется, окно ждёт').toBe(0);
-    expect(await names(page)).toEqual([A, X]);
+    expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY]);
     await releaseWrites(page);
     await expect.poll(() => destroyed(page)).toBe(1);
     await expect(guard(page)).toHaveCount(0);
@@ -132,14 +145,14 @@ test('G-36: X не сохранена, автосохранения нет, вт
   page,
 }) => {
   await open(page, false);
-  await key(page, 'queue').click();
+  await getPaletteItem(page, 'queue').click();
   await holdWrites(page);
   await pressPlus(page);
   await expect(field(page)).toBeFocused();
   await pressPlus(page);
   await requestClose(page);
   await releaseWrites(page);
-  await oneQuestion(page, [A, X, Z]);
+  await oneQuestion(page, [DIAGRAM_ONE, XRAY, DIAGRAM_THREE]);
 });
 test('G-36: имя A подтвердили, второй «+», окно закрывают, запись имени отказала: лишней схемы нет', async ({
   page,
@@ -147,31 +160,31 @@ test('G-36: имя A подтвердили, второй «+», окно зак
   await open(page);
   await holdWrites(page);
   await plusEnter(page);
-  await rename(page, A, 'Нов');
+  await rename(page, DIAGRAM_ONE, 'Нов');
   await page.keyboard.press('Enter');
   await pressPlus(page);
   await requestClose(page);
   await page.evaluate(() => {
     type Invoke = (
-      c: string,
-      a: unknown,
+      command: string,
+      payload: unknown,
       i?: { headers?: Record<string, string> },
     ) => Promise<unknown>;
     const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
       .__TAURI_INTERNALS__;
     const real = tauri.invoke;
 
-    tauri.invoke = (c, a, i) =>
-      c === 'write_file_atomic' &&
+    tauri.invoke = (command, payload, i) =>
+      command === 'write_file_atomic' &&
       decodeURIComponent(i?.headers?.['path'] ?? '').endsWith('/diagram-1.json')
         ? Promise.reject(new Error('no space left'))
-        : real(c, a, i);
+        : real(command, payload, i);
   });
   await releaseWrites(page);
   await expect(guard(page)).toHaveCount(1);
   await pause(page, 600);
   // поле имени с набранным остаётся: запись отказала
-  expect(await names(page)).toEqual([A, X, Z]);
+  expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY, DIAGRAM_THREE]);
   await expect(dialogs(page)).toHaveCount(1);
   await expect(tid(page, 'leave-dialog')).toHaveCount(0);
 });
@@ -182,12 +195,12 @@ for (const kind of ['новой схемы', 'переименования']) {
       page,
     }) => {
       await open(page, false);
-      await key(page, 'queue').click();
+      await getPaletteItem(page, 'queue').click();
 
       if (kind === 'новой схемы') {
         await pressPlus(page);
       } else {
-        await pencil(page, A);
+        await pencil(page, DIAGRAM_ONE);
       }
 
       await expect(field(page)).toBeFocused();
@@ -215,7 +228,7 @@ for (const kind of ['новой схемы', 'переименования']) {
         await expect(guard(page)).toBeVisible();
         await pause(page, 300);
         await expect(dialogs(page), close).toHaveCount(1);
-        expect(await names(page)).toEqual([A, X]);
+        expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY]);
 
         if (close === 'мышью') {
           await tid(page, 'close-guard-cancel').click();
@@ -241,7 +254,7 @@ for (const kind of ['новой схемы', 'переименования']) {
 
       await expect
         .poll(() => names(page))
-        .toEqual(kind === 'новой схемы' ? [A, X, name] : [name, X]);
+        .toEqual(kind === 'новой схемы' ? [DIAGRAM_ONE, XRAY, name] : [name, XRAY]);
     });
   }
 }
@@ -253,13 +266,13 @@ for (const kind of ['новой схемы', 'переименования']) {
       page,
     }) => {
       await open(page, false);
-      await key(page, 'queue').click();
+      await getPaletteItem(page, 'queue').click();
       const held = when.startsWith('кнопка');
 
       if (kind === 'новой схемы') {
         await pressPlus(page);
       } else {
-        await pencil(page, A);
+        await pencil(page, DIAGRAM_ONE);
       }
 
       if (held) {
@@ -267,9 +280,9 @@ for (const kind of ['новой схемы', 'переименования']) {
         await page.keyboard.type('Новое');
         // щелчок, которым открыли поле, давно кончился
         await pause(page, 300);
-        const b = (await field(page).boundingBox())!;
+        const box = (await field(page).boundingBox())!;
 
-        await page.mouse.move(b.x + 20, b.y + b.height / 2);
+        await page.mouse.move(box.x + 20, box.y + box.height / 2);
         await page.mouse.down();
       }
 
@@ -284,7 +297,7 @@ for (const kind of ['новой схемы', 'переименования']) {
       await pause(page, 300);
       await expect(dialogs(page)).toHaveCount(1);
       await expect(tid(page, 'leave-dialog')).toHaveCount(0);
-      expect(await names(page)).toEqual([A, X]);
+      expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY]);
       await tid(page, 'close-guard-cancel').click();
       await expect(field(page)).toBeFocused();
 
@@ -294,14 +307,14 @@ for (const kind of ['новой схемы', 'переименования']) {
         }
 
         if (kind === 'новой схемы') {
-          return Z;
+          return DIAGRAM_THREE;
         }
 
-        return A;
+        return DIAGRAM_ONE;
       };
 
       await expect(field(page)).toHaveValue(valueLeft());
-      expect(await names(page)).toEqual([A, X]);
+      expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY]);
     });
   }
 }

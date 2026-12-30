@@ -11,13 +11,13 @@ import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import {
   T0,
   Tap,
-  X,
-  Z,
+  SCHEMA_X,
+  SCHEMA_Z,
   contractsOf,
   makeWorld,
   ok,
   schemaOf,
-  text,
+  toJsonText,
 } from '@tests/storage/stale-project/support';
 import type { Seed, Window, World } from '@tests/storage/stale-project/support';
 import { loadSchema, openProject } from '@/storage/projects';
@@ -29,8 +29,8 @@ export type Tree = Record<string, string>;
 
 export const MANIFEST = 'project.json';
 export const XC = 'schemas/x.contracts.json';
-export const Y: Seed = { id: 'sch_y', name: 'Of the other', file: 'schemas/x.json' };
-export const V: Seed = { id: 'sch_v', name: 'Second of the other', file: 'schemas/z.json' };
+export const SCHEMA_Y: Seed = { id: 'sch_y', name: 'Of the other', file: 'schemas/x.json' };
+export const SCHEMA_V: Seed = { id: 'sch_v', name: 'Second of the other', file: 'schemas/z.json' };
 export const NEW_ID = 'prj_2';
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -60,14 +60,14 @@ export async function rootOf(kind: Kind): Promise<{ inner: StorageAdapter; root:
 export async function treeOf(inner: StorageAdapter, dir: string): Promise<Tree> {
   const out: Tree = {};
   const walk = async (at: string, prefix: string): Promise<void> => {
-    for (const e of await inner.list(at)) {
-      const full = inner.join(at, e.name);
+    for (const entry of await inner.list(at)) {
+      const full = inner.join(at, entry.name);
 
-      if (e.kind === 'dir') {
-        out[`${prefix}${e.name}/`] = '';
-        await walk(full, `${prefix}${e.name}/`);
+      if (entry.kind === 'dir') {
+        out[`${prefix}${entry.name}/`] = '';
+        await walk(full, `${prefix}${entry.name}/`);
       } else {
-        out[prefix + e.name] = Buffer.from(await inner.readBytes(full)).toString('latin1');
+        out[prefix + entry.name] = Buffer.from(await inner.readBytes(full)).toString('latin1');
       }
     }
   };
@@ -105,8 +105,8 @@ export async function moveDir(inner: StorageAdapter, from: string, to: string): 
 }
 
 /** project.json of the other project, by hand. */
-export const theirs = (seeds: readonly Seed[], more: object = {}): string =>
-  text({
+export function theirs(seeds: readonly Seed[], more: object = {}): string {
+  return toJsonText({
     formatVersion: 1,
     id: NEW_ID,
     name: 'Proj',
@@ -115,16 +115,20 @@ export const theirs = (seeds: readonly Seed[], more: object = {}): string =>
     schemas: seeds.map(({ id, file, name }) => ({ id, file, name })),
     ...more,
   });
-const latin = (value: string) => Buffer.from(value).toString('latin1');
+}
+
+function latin(value: string) {
+  return Buffer.from(value).toString('latin1');
+}
 
 /** The whole folder of the other project: its schemas, their contracts and a folder with nothing in it. */
-export function theirTree(seeds: readonly Seed[] = [Y], more: object = {}): Tree {
+export function theirTree(seeds: readonly Seed[] = [SCHEMA_Y], more: object = {}): Tree {
   const tree: Tree = { 'drafts/': '', 'schemas/': '', [MANIFEST]: latin(theirs(seeds, more)) };
 
   for (const seed of seeds) {
-    tree[seed.file] = latin(text(schemaOf(seed.id, seed.name, 'theirs')));
+    tree[seed.file] = latin(toJsonText(schemaOf(seed.id, seed.name, 'theirs')));
     tree[seed.file.replace('.json', '.contracts.json')] = latin(
-      text(contractsOf(seed.id, '/theirs')),
+      toJsonText(contractsOf(seed.id, '/theirs')),
     );
   }
 
@@ -150,50 +154,50 @@ export interface Scene {
   intact(): Promise<void>;
 }
 
-export async function scene(
+export async function createScene(
   kind: Kind = 'memory',
   options: { tree?: Tree; seeds?: Seed[]; id?: string } = {},
 ): Promise<Scene> {
   const { inner, root } = await rootOf(kind);
-  const w = await makeWorld(inner, root, options.seeds ?? [X, Z]);
+  const world = await makeWorld(inner, root, options.seeds ?? [SCHEMA_X, SCHEMA_Z]);
 
   if (options.id !== undefined) {
-    await w.put(MANIFEST, text({ ...(await w.raw()), id: options.id }));
+    await world.put(MANIFEST, toJsonText({ ...(await world.raw()), id: options.id }));
   }
 
   const tree = options.tree ?? theirTree();
   const aside = inner.join(root, 'proj-old');
-  const s: Scene = {
-    w,
-    one: await w.open(),
+  const scene: Scene = {
+    w: world,
+    one: await world.open(),
     inner,
     root,
-    dir: w.dir,
+    dir: world.dir,
     aside,
     theirs: tree,
     async swap() {
-      await moveDir(inner, w.dir, aside);
-      await lay(inner, w.dir, tree);
+      await moveDir(inner, world.dir, aside);
+      await lay(inner, world.dir, tree);
     },
     async back() {
-      await moveDir(inner, w.dir, inner.join(root, 'proj-new'));
-      await moveDir(inner, aside, w.dir);
+      await moveDir(inner, world.dir, inner.join(root, 'proj-new'));
+      await moveDir(inner, aside, world.dir);
     },
-    now: () => treeOf(inner, w.dir),
+    now: () => treeOf(inner, world.dir),
     async intact() {
-      expect(await treeOf(inner, w.dir)).toEqual(tree);
+      expect(await treeOf(inner, world.dir)).toEqual(tree);
       const raw = JSON.parse(Buffer.from(tree[MANIFEST]!, 'latin1').toString()) as {
         id: string;
         name: string;
         schemas: { id: string }[];
       };
       const tap = new Tap(inner);
-      const project = ok(await openProject(tap, w.dir));
+      const project = ok(await openProject(tap, world.dir));
 
       expect(project.manifest).toMatchObject(raw);
 
       for (const { id } of raw.schemas) {
-        const file = raw.schemas.find((e) => e.id === id) as unknown as { file: string };
+        const file = raw.schemas.find((schema) => schema.id === id) as unknown as { file: string };
         const content = JSON.parse(Buffer.from(tree[file.file]!, 'latin1').toString()) as object;
 
         if ('formatVersion' in content) {
@@ -201,35 +205,43 @@ export async function scene(
         }
       }
 
-      expect(await treeOf(inner, w.dir)).toEqual(tree);
+      expect(await treeOf(inner, world.dir)).toEqual(tree);
     },
   };
 
-  return s;
+  return scene;
 }
 
 type Answer = { ok: boolean; error?: { code: string; path?: string }; isWritten?: boolean };
 export type Act = (one: Window) => Promise<Answer>;
 /** The ten actions of S-1. */
 export const ACTS: Record<string, Act> = {
-  'saves X': (one) => one.save(X.id, 'edit'),
-  'saves Z': (one) => one.save(Z.id, 'edit'),
+  'saves X': (one) => one.save(SCHEMA_X.id, 'edit'),
+  'saves Z': (one) => one.save(SCHEMA_Z.id, 'edit'),
   'creates W': (one) => one.create('w'),
-  'renames X': (one) => one.rename(X.id, 'New'),
-  'renames Z': (one) => one.rename(Z.id, 'New'),
-  'deletes X': (one) => one.drop(X.id),
-  'deletes Z': (one) => one.drop(Z.id),
-  'writes the contracts of X': (one) => one.contracts(X.id, '/edit'),
-  'writes the contracts of Z': (one) => one.contracts(Z.id, '/edit'),
-  'starts the contracts of X over': (one) => one.startOver(X.id),
+  'renames X': (one) => one.rename(SCHEMA_X.id, 'New'),
+  'renames Z': (one) => one.rename(SCHEMA_Z.id, 'New'),
+  'deletes X': (one) => one.drop(SCHEMA_X.id),
+  'deletes Z': (one) => one.drop(SCHEMA_Z.id),
+  'writes the contracts of X': (one) => one.contracts(SCHEMA_X.id, '/edit'),
+  'writes the contracts of Z': (one) => one.contracts(SCHEMA_Z.id, '/edit'),
+  'starts the contracts of X over': (one) => one.startOver(SCHEMA_X.id),
 };
-export const ofContracts = (label: string) => label.includes('contracts');
+export function ofContracts(label: string) {
+  return label.includes('contracts');
+}
+
 /** The whole answer of the refusal: nothing else is said, no copy, nothing written. */
-export const refusal = (s: Scene, label = ''): object => ({
-  ok: false,
-  error: { code: 'project_mismatch', path: s.w.path(MANIFEST) },
-  ...(ofContracts(label) ? { isWritten: false, aside: null } : {}),
-});
-export const callsOf = (s: Scene) =>
-  s.one.st.log.map((c) => `${c.op} ${c.path.slice(s.dir.length + 1)}`);
+export function refusal(scene: Scene, label = ''): object {
+  return {
+    ok: false,
+    error: { code: 'project_mismatch', path: scene.w.path(MANIFEST) },
+    ...(ofContracts(label) ? { isWritten: false, aside: null } : {}),
+  };
+}
+
+export function callsOf(scene: Scene) {
+  return scene.one.st.log.map((call) => `${call.op} ${call.path.slice(scene.dir.length + 1)}`);
+}
+
 export { T0 };

@@ -3,14 +3,14 @@ import type { Contract } from '@/common/types/model/contracts/contract';
 import { detailSections } from './detail-model';
 
 /** The codes shown in the errors table of the detail. */
-const shown = (form: string, errors: readonly Record<string, unknown>[]): unknown[] => {
+function shown(form: string, errors: readonly Record<string, unknown>[]): unknown[] {
   // the websocket builder reads `message`; the other forms ignore it here
   const contract = { id: 'c', form, message: { name: 'ping', direction: 'forward' }, errors };
 
   return detailSections(contract as unknown as Contract)
-    .flatMap((s) => s.items)
-    .flatMap((i) => (i.kind === 'codes' ? i.rows.map((r) => r.code) : []));
-};
+    .flatMap((section) => section.items)
+    .flatMap((i) => (i.kind === 'codes' ? i.rows.map((row) => row.code) : []));
+}
 
 describe('error keys of the form in the detail (SSD-803)', () => {
   const FOREIGN = [404, '404', null, { a: 1 }, ['NOT_FOUND'], true];
@@ -32,14 +32,16 @@ describe('error keys of the form in the detail (SSD-803)', () => {
   });
 });
 
-const sectionsOf = (contract: Record<string, unknown>) =>
-  detailSections({ id: 'c', ...contract } as unknown as Contract);
+function sectionsOf(contract: Record<string, unknown>) {
+  return detailSections({ id: 'c', ...contract } as unknown as Contract);
+}
 
-const outcomes = (contract: Record<string, unknown>, key: string): string[] =>
-  sectionsOf(contract)
-    .filter((s) => s.key === key)
-    .flatMap((s) => s.items)
+function outcomes(contract: Record<string, unknown>, key: string): string[] {
+  return sectionsOf(contract)
+    .filter((section) => section.key === key)
+    .flatMap((section) => section.items)
     .flatMap((i) => (i.kind === 'outcome' ? [`${i.code} ${i.description}`] : []));
+}
 
 describe('HTTP responses in the detail (SSD-814)', () => {
   const responses = [

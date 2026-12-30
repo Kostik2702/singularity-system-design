@@ -8,8 +8,8 @@ import { createSchema, openProject } from '@/storage/projects';
 import {
   DIR,
   TempDisk,
-  X,
-  Y,
+  CONTRACTS_PATH_X,
+  CONTRACTS_PATH_Y,
   arrive,
   calm,
   folder,
@@ -17,7 +17,7 @@ import {
   putProject,
 } from '@tests/editor/reopen/support';
 
-export { X, Y, arrive, calm, DIR, TempDisk };
+export { CONTRACTS_PATH_X, CONTRACTS_PATH_Y, arrive, calm, DIR, TempDisk };
 
 export async function four({ autosave = true }: { autosave?: boolean } = {}) {
   const disk = new TempDisk();
@@ -34,7 +34,7 @@ export async function four({ autosave = true }: { autosave?: boolean } = {}) {
   }
 
   const initial = ok(await openProject(disk, DIR));
-  const [w, v] = initial.manifest.schemas.slice(-2);
+  const [entry, listedEntry] = initial.manifest.schemas.slice(-2);
   const settings = { autosave };
   const onLeave = vi.fn();
   const session = createProjectSession({
@@ -48,13 +48,15 @@ export async function four({ autosave = true }: { autosave?: boolean } = {}) {
   await calm();
   const now = () => session.getSnapshot();
 
-  expect(now().session?.schemaId).toBe(X.id);
+  expect(now().session?.schemaId).toBe(CONTRACTS_PATH_X.id);
   const files = folder(disk.inner, DIR);
   const nameOf = (id?: string) =>
-    now().project.manifest.schemas.find((e) => e.id === id)?.name ?? null;
+    now().project.manifest.schemas.find((schemaEntry) => schemaEntry.id === id)?.name ?? null;
   const seen: ProjectSessionState[] = [];
 
-  session.subscribe(() => void seen.push(now()));
+  session.subscribe(() => {
+    seen.push(now());
+  });
   disk.log.length = 0;
   disk.events.length = 0;
 
@@ -63,20 +65,22 @@ export async function four({ autosave = true }: { autosave?: boolean } = {}) {
     session,
     settings,
     onLeave,
-    x: X.id,
-    y: Y.id,
-    w: w!.id,
-    v: v!.id,
-    fileOf: Object.fromEntries(initial.manifest.schemas.map((e) => [e.id, e.file])),
+    x: CONTRACTS_PATH_X.id,
+    y: CONTRACTS_PATH_Y.id,
+    w: entry!.id,
+    v: listedEntry!.id,
+    fileOf: Object.fromEntries(
+      initial.manifest.schemas.map((schemaEntry) => [schemaEntry.id, schemaEntry.file]),
+    ),
     files,
     now,
     seen,
     nameOf,
     open: () => now().session?.schemaId ?? null,
-    names: () => now().project.manifest.schemas.map((e) => e.name),
-    onDisk: async () => (await files.manifest()).schemas.map((e) => e.name),
+    names: () => now().project.manifest.schemas.map((schemaEntry) => schemaEntry.name),
+    onDisk: async () => (await files.manifest()).schemas.map((schemaEntry) => schemaEntry.name),
     nodesOnDisk: (id: string) =>
-      files.nodes(initial.manifest.schemas.find((e) => e.id === id)!.file),
+      files.nodes(initial.manifest.schemas.find((schemaEntry) => schemaEntry.id === id)!.file),
     /** The next call of the kind stops until `release` or `fail`. */
     stop: (op: 'writeText' | 'remove' | 'readText', ends: string) =>
       disk.hold(op, (path) => path.endsWith(ends)),
@@ -91,7 +95,7 @@ export async function four({ autosave = true }: { autosave?: boolean } = {}) {
       ).toMatchObject({ ok: true }),
     shown: () =>
       Object.values(now().session!.store.getState().schema.nodes).map(
-        (n) => (n as { name: string }).name,
+        (node) => (node as { name: string }).name,
       ),
     unsaved: () => now().session!.persistence.hasUnsavedChanges(),
   };

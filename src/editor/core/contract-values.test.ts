@@ -11,7 +11,7 @@ import {
 import { CONTRACT_FORMS, readContract } from '@/model/contracts/forms';
 import { ModelError } from '@/model/ops';
 import { assertContractValue, assertContractValueType, valueKindOf } from './contract-values';
-import { field, http, msg, readyDoc, readyStore } from './test-support';
+import { createField, http, msg, readyDoc, readyStore } from './test-support';
 
 const part = { id: 'f1' };
 
@@ -75,7 +75,9 @@ describe('valueKindOf: the kind of the value by the key', () => {
     const check = (base: ContractPath, keys: readonly string[]) => {
       for (const key of keys) {
         if (key !== 'id' && valueKindOf([...base, key]) === null) {
-          missing.push([...base, key].map((s) => (typeof s === 'string' ? s : '#')).join('.'));
+          missing.push(
+            [...base, key].map((step) => (typeof step === 'string' ? step : '#')).join('.'),
+          );
         }
       }
     };
@@ -142,7 +144,7 @@ describe('assertContractValue', () => {
     [['direction'], 'forward'],
     [['direction'], 'backward'],
     [['query'], []],
-    [['query'], [field('q1')]],
+    [['query'], [createField('q1')]],
     [['responsibility'], { to: 'billing' }],
   ] satisfies [ContractPath, unknown][])('lets %j = %j through', (path, value) => {
     expect(refused(path, value)).toBeNull();
@@ -175,7 +177,7 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
       web: [
         http('h1', {
           title: 'List',
-          body: [field('f1')],
+          body: [createField('f1')],
           responses: [{ id: 'r1', status: 200 }],
         }),
       ],
@@ -244,18 +246,25 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
     string,
     ContractPath,
     unknown,
-    (c: Record<string, unknown>) => unknown,
+    (contract: Record<string, unknown>) => unknown,
     unknown,
   ][] = [
-    ['text', 'web', ['path'], '/orders', (c) => c['path'], '/orders'],
-    ['empty text of a required key', 'web', ['path'], '', (c) => c['path'], ''],
-    ['empty text of an optional key removes it', 'web', ['title'], '', (c) => 'title' in c, false],
+    ['text', 'web', ['path'], '/orders', (contract) => contract['path'], '/orders'],
+    ['empty text of a required key', 'web', ['path'], '', (contract) => contract['path'], ''],
+    [
+      'empty text of an optional key removes it',
+      'web',
+      ['title'],
+      '',
+      (contract) => 'title' in contract,
+      false,
+    ],
     [
       'flag',
       'web',
       ['body', part, 'required'],
       true,
-      (c) => (c['body'] as { required?: boolean }[])[0]!.required,
+      (contract) => (contract['body'] as { required?: boolean }[])[0]!.required,
       true,
     ],
     [
@@ -263,16 +272,23 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
       'web',
       ['responses', { id: 'r1' }, 'status'],
       404,
-      (c) => (c['responses'] as { status: number }[])[0]!.status,
+      (contract) => (contract['responses'] as { status: number }[])[0]!.status,
       404,
     ],
-    ['direction', 'out', ['direction'], 'backward', (c) => c['direction'], 'backward'],
+    [
+      'direction',
+      'out',
+      ['direction'],
+      'backward',
+      (contract) => contract['direction'],
+      'backward',
+    ],
     [
       'a block of fields',
       'web',
       ['query'],
-      [field('q1')],
-      (c) => (c['query'] as unknown[]).length,
+      [createField('q1')],
+      (contract) => (contract['query'] as unknown[]).length,
       1,
     ],
     [
@@ -280,7 +296,7 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
       'web',
       ['responsibility'],
       { to: 'billing' },
-      (c) => c['responsibility'],
+      (contract) => contract['responsibility'],
       { to: 'billing' },
     ],
   ];
@@ -292,7 +308,7 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
 
     expect(result).toEqual({ ok: true });
     const contract = readyDoc(store).edges[edgeId]!.find(
-      (c) => (c as { id: string }).id === contractId,
+      (record) => (record as { id: string }).id === contractId,
     );
 
     expect(read(contract as unknown as Record<string, unknown>)).toEqual(expected);
@@ -394,7 +410,7 @@ describe('the contents of a list and of an object (SSD-518)', () => {
 });
 
 describe('the table against the Zod forms of the contracts (no false refusal, no false pass)', () => {
-  const F = { id: 'f1', name: 'n', type: 'string' };
+  const field = { id: 'f1', name: 'n', type: 'string' };
   const BASE: Record<ContractFormKey, Record<string, unknown>> = {
     http: {
       id: 'c',
@@ -469,16 +485,16 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
     [{ id: 1, name: 'n', type: 't' }],
     [{ id: 'f1', name: 1, type: 't' }],
     [{ id: 'f1', name: 'n', type: 1 }],
-    [{ ...F, required: 'yes' }],
-    [{ ...F, required: null }],
-    [{ ...F, description: 1 }],
-    [{ ...F, description: ['d'] }],
-    [{ ...F, extra: 1 }],
-    [F, {}],
-    [F, 1],
-    [F, { ...F, id: 'f2' }],
-    [{ ...F, required: true, description: 'd' }],
-    [{ ...F, required: undefined }],
+    [{ ...field, required: 'yes' }],
+    [{ ...field, required: null }],
+    [{ ...field, description: 1 }],
+    [{ ...field, description: ['d'] }],
+    [{ ...field, extra: 1 }],
+    [field, {}],
+    [field, 1],
+    [field, { ...field, id: 'f2' }],
+    [{ ...field, required: true, description: 'd' }],
+    [{ ...field, required: undefined }],
   ];
   const PARTS = {
     responses: [
@@ -489,7 +505,7 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
       { status: 200 },
       { id: '' },
       { id: 'r', description: 1 },
-      { id: 'r', headers: [F] },
+      { id: 'r', headers: [field] },
       { id: 'r', headers: [{}] },
       { id: 'r', body: 'x' },
       { id: 'r', example: 1 },
@@ -502,7 +518,7 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
       { id: 'r', direction: 'forward' },
       { name: 'n', direction: 'forward' },
       { id: 'r', name: 'n', direction: 'backward', when: 1 },
-      { id: 'r', name: 'n', direction: 'backward', when: 'w', fields: [F], example: 'e' },
+      { id: 'r', name: 'n', direction: 'backward', when: 'w', fields: [field], example: 'e' },
       { id: 'r', name: 'n', direction: 'backward', fields: [{}] },
     ],
     errors: [
@@ -535,7 +551,7 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
       { name: 'n' },
       { direction: 'forward' },
       { name: 1, direction: 'forward' },
-      { name: 'n', direction: 'forward', fields: [F], example: 'e' },
+      { name: 'n', direction: 'forward', fields: [field], example: 'e' },
       { name: 'n', direction: 'forward', fields: [{}] },
       { name: 'n', direction: 'forward', example: 1 },
     ],
@@ -543,12 +559,12 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
       {},
       { message: 'M' },
       { message: 1 },
-      { fields: [F] },
+      { fields: [field] },
       { fields: [{}] },
       { fields: 'x' },
       { example: 'e' },
       { example: 1 },
-      { message: 'M', fields: [F], example: 'e', extra: 1 },
+      { message: 'M', fields: [field], example: 'e', extra: 1 },
     ],
   };
 
@@ -589,17 +605,17 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
 
   for (const form of Object.keys(BASE) as ContractFormKey[]) {
     for (const path of FIELD_BLOCKS_OF[form]) {
-      for (const value of [...BAD_FIELDS, [F]]) {
+      for (const value of [...BAD_FIELDS, [field]]) {
         cases.push(['block', form, path, value]);
       }
     }
 
     cases.push(
-      ...BAD_FIELDS.map((v): [string, ContractFormKey, ContractPath, unknown] => [
+      ...BAD_FIELDS.map((badField): [string, ContractFormKey, ContractPath, unknown] => [
         'x',
         form,
         ['responsibility'],
-        v,
+        badField,
       ]),
     );
 
@@ -639,7 +655,7 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
     const covered = new Set(
       cases.map(
         ([, form, path]) =>
-          `${form}:${path.map((s) => (typeof s === 'string' ? s : '#')).join('.')}`,
+          `${form}:${path.map((step) => (typeof step === 'string' ? step : '#')).join('.')}`,
       ),
     );
 
@@ -697,7 +713,9 @@ describe('errors by the form of the contract', () => {
 describe('the store refuses a list or an object the form cannot read (SSD-518)', () => {
   const doc = () => ({
     ...emptyContractsFile('sch_1'),
-    edges: { web: [http('h1', { body: [field('f1')], responses: [{ id: 'r1', status: 200 }] })] },
+    edges: {
+      web: [http('h1', { body: [createField('f1')], responses: [{ id: 'r1', status: 200 }] })],
+    },
   });
   const dispatchSet = (store: EditorStore, path: ContractPath, value: unknown) =>
     store.getState().dispatch({
@@ -736,7 +754,7 @@ describe('the store refuses a list or an object the form cannot read (SSD-518)',
   it('negative: a right list lands as one step', () => {
     const { store } = readyStore(doc());
 
-    expect(dispatchSet(store, ['pathParams'], [field('p1')]).ok).toBe(true);
+    expect(dispatchSet(store, ['pathParams'], [createField('p1')]).ok).toBe(true);
     expect((readyDoc(store).edges['web']![0] as { pathParams: unknown[] }).pathParams).toHaveLength(
       1,
     );
@@ -796,7 +814,7 @@ describe('Return 2: holes, inherited keys, edges named like Object.prototype key
   const run = (edgeId: string, contractId: string, path: ContractPath, value: unknown) => {
     const { store } = readyStore({
       ...emptyContractsFile('sch_1'),
-      edges: { web: [http('h1', { body: [field('f1')] })] },
+      edges: { web: [http('h1', { body: [createField('f1')] })] },
     });
     const state = store.getState();
     const result = store.getState().dispatch(set(edgeId, contractId, path, value));
@@ -963,7 +981,7 @@ describe('the store refuses a path the model would break the form with (SSD-766)
     type: 'addContractPart',
     ...at,
     path,
-    part: field('n1'),
+    part: createField('n1'),
   });
   const contract = (store: EditorStore) =>
     readyDoc(store).edges['web']![0] as unknown as Record<string, unknown>;
@@ -1041,9 +1059,9 @@ describe('the store refuses a path the model would break the form with (SSD-766)
 
   const CREATED: [string, EditorCommand, string, unknown][] = [
     ['an object with its text', set(['responsibility', 'to'], 'b'), 'responsibility', { to: 'b' }],
-    ['a list with its first part', add(['query']), 'query', [field('n1')]],
+    ['a list with its first part', add(['query']), 'query', [createField('n1')]],
     ['a key the table does not know', set(['toString', 'x'], 'v'), 'toString', { x: 'v' }],
-    ['a part into an unknown key', add(['x-newer']), 'x-newer', [field('n1')]],
+    ['a part into an unknown key', add(['x-newer']), 'x-newer', [createField('n1')]],
     // a name with a dot is one key of its own, not the two keys of the table it reads like
     [
       'an unknown key named like a list',
@@ -1061,7 +1079,7 @@ describe('the store refuses a path the model would break the form with (SSD-766)
       'a part into an unknown key named like a text',
       add(['request.message']),
       'request.message',
-      [field('n1')],
+      [createField('n1')],
     ],
     [
       'a text in an unknown key named like a list',
@@ -1085,7 +1103,10 @@ describe('the store refuses a part the form cannot read (SSD-774)', () => {
     readyStore({
       ...emptyContractsFile('sch_1'),
       edges: {
-        web: [http('h1', { headers: [field('f1')], responses: [{ id: 'r1' }] }), GRPC as never],
+        web: [
+          http('h1', { headers: [createField('f1')], responses: [{ id: 'r1' }] }),
+          GRPC as never,
+        ],
       },
     }).store;
   const add = (path: ContractPath, part: unknown, at: object = {}) =>
@@ -1122,15 +1143,15 @@ describe('the store refuses a part the form cannot read (SSD-774)', () => {
   };
 
   const grpc = { contractId: 'g1' };
-  const F = field('n1');
+  const field = createField('n1');
 
   const CONTENTS: [string, ContractPath, unknown, object?][] = [
     ['a field without a name and a type', ['query'], { id: 'n1' }],
-    ['a field with a flag of a wrong type', ['query'], { ...F, required: 'yes' }],
+    ['a field with a flag of a wrong type', ['query'], { ...field, required: 'yes' }],
     ['a field of a response', ['responses', { id: 'r1' }, 'headers'], { id: 'n1', name: 'n' }],
     ['a field of a response that is not there', ['responses', { id: 'zz' }, 'body'], { id: 'n1' }],
     ['a response with a wrong field', ['responses'], { id: 'n1', body: [{ id: 'b', name: 'b' }] }],
-    ['a nested field with a blank id', ['responses'], { id: 'n1', body: [{ ...F, id: '' }] }],
+    ['a nested field with a blank id', ['responses'], { id: 'n1', body: [{ ...field, id: '' }] }],
     ['a nested field without an id', ['responses'], { id: 'n1', body: [{ name: 'b', type: 't' }] }],
     ['a reply without a direction', ['replies'], { id: 'n1', name: 'R' }],
     ['a reply without a name', ['replies'], { id: 'n1', direction: 'forward' }],
@@ -1150,7 +1171,7 @@ describe('the store refuses a part the form cannot read (SSD-774)', () => {
     ['a reply with a blank name', ['replies'], { id: 'n1', name: '', direction: 'backward' }],
     ['an error of an id alone', ['errors'], { id: 'n1' }],
     ['a gRPC error with a status', ['errors'], { id: 'n1', status: 'UNKNOWN' }, grpc],
-    ['a key of a newer version', ['query'], { ...F, 'x-note': { a: 1 } }],
+    ['a key of a newer version', ['query'], { ...field, 'x-note': { a: 1 } }],
   ];
 
   it.each(ACCEPTED)('takes %s', (_name, path, part, at) => {
@@ -1165,11 +1186,11 @@ describe('the store refuses a part the form cannot read (SSD-774)', () => {
   });
 
   it.each([
-    ['blank', { ...F, id: '' }, 'invalid_id'],
+    ['blank', { ...field, id: '' }, 'invalid_id'],
     ['missing', { name: 'n', type: 'string' }, 'invalid_id'],
-    ['not a text', { ...F, id: 5 }, 'invalid_id'],
-    ['reserved', { ...F, id: 'constructor' }, 'invalid_id'],
-    ['taken', { ...F, id: 'f1' }, 'duplicate_id'],
+    ['not a text', { ...field, id: 5 }, 'invalid_id'],
+    ['reserved', { ...field, id: 'constructor' }, 'invalid_id'],
+    ['taken', { ...field, id: 'f1' }, 'duplicate_id'],
     ['blank, the contents are wrong too', { id: '', name: 'n' }, 'invalid_path'],
     ['taken, the contents are wrong too', { id: 'f1' }, 'invalid_path'],
   ])('the id of the part is %s', (_name, part, code) => {
@@ -1179,11 +1200,11 @@ describe('the store refuses a part the form cannot read (SSD-774)', () => {
   it.each([
     ['null', null],
     ['undefined', undefined],
-    ['a list', [F]],
+    ['a list', [field]],
     ['a list with an id', Object.assign([], { id: 'n1' })],
     ['a text', 'n1'],
     ['a number', 5],
-    ['an object that inherits its keys', Object.create(F)],
+    ['an object that inherits its keys', Object.create(field)],
   ] as [string, unknown][])('%s is no part of any list: invalid_path, no throw', (_name, part) => {
     for (const path of [['query'], ['responses'], ['x-newer']]) {
       expect(codeOf(add(path, part))).toBe('invalid_path');
@@ -1199,7 +1220,7 @@ describe('the store refuses a part the form cannot read (SSD-774)', () => {
 });
 
 describe('the store refuses a whole contract the form cannot read (SSD-791)', () => {
-  const F = { id: 'f1', name: 'n', type: 'string' };
+  const field = { id: 'f1', name: 'n', type: 'string' };
   const BASE: Record<ContractFormKey, Record<string, unknown>> = {
     http: { id: 'n1', form: 'http', method: 'GET', path: '' },
     websocket: { id: 'n1', form: 'websocket', message: { name: '', direction: 'forward' } },
@@ -1247,9 +1268,9 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
     [],
     {},
     'forward',
-    [F],
+    [field],
     [{ name: 'n', type: 't' }],
-    [F, F],
+    [field, field],
     [{ id: 'r', status: 200 }],
     [{ id: 'r', name: 'n', direction: 'forward' }],
     [{ id: 'e' }],
@@ -1257,7 +1278,7 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
     { from: 'a' },
     { from: 1 },
     { name: 'n', direction: 'forward' },
-    { message: 'M', fields: [F] },
+    { message: 'M', fields: [field] },
     { fields: [{}] },
   ];
 
@@ -1378,10 +1399,10 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
 });
 
 describe('the store takes only JSON data into a contract (SSD-812)', () => {
-  const F = { id: 'f1', name: 'n', type: 'string' };
+  const field = { id: 'f1', name: 'n', type: 'string' };
   const doc = () => ({
     ...emptyContractsFile('sch_1'),
-    edges: { web: [http('h1', { body: [F] })] },
+    edges: { web: [http('h1', { body: [field] })] },
   });
   /** `x` under the key `x-note`, by each of the three commands. */
   const COMMANDS: [string, (x: unknown) => EditorCommand][] = [
@@ -1404,7 +1425,7 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
           edgeId: 'web',
           contractId: 'h1',
           path: ['body'],
-          part: { ...F, id: 'f2', 'x-note': x },
+          part: { ...field, id: 'f2', 'x-note': x },
         }) as EditorCommand,
     ],
     [
@@ -1461,7 +1482,7 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
   };
 
   class Own {
-    a = 1;
+    first = 1;
   }
 
   class OwnList extends Array<number> {}
@@ -1702,7 +1723,9 @@ describe('a proxy that throws stands for a whole argument (SSD-812, F1)', () => 
       const argument = command(make()) as EditorCommand;
       let result: { ok: boolean } | undefined;
 
-      expect(() => (result = state.dispatch(argument))).not.toThrow();
+      expect(() => {
+        result = state.dispatch(argument);
+      }).not.toThrow();
       expect(result!.ok).toBe(false);
       const error = (result as unknown as { error: ModelError }).error;
 

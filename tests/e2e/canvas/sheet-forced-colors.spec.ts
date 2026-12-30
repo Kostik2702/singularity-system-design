@@ -113,8 +113,8 @@ const SYSTEM = ['Canvas', 'GrayText', 'CanvasText', 'Highlight'] as const;
 type System = (typeof SYSTEM)[number];
 
 /** Вычисленный системный цвет у образца внутри `box`. */
-const sys = (box: Locator, name: System): Promise<string> =>
-  box.evaluate((node, color) => {
+function sys(box: Locator, name: System): Promise<string> {
+  return box.evaluate((node, color) => {
     const one = document.createElement('i');
 
     one.style.cssText = 'position:absolute;forced-color-adjust:none';
@@ -126,6 +126,7 @@ const sys = (box: Locator, name: System): Promise<string> =>
 
     return got;
   }, name);
+}
 
 /**
  * Точки снимка страницы, названные по образцам, нарисованным внутри `box` поверх `Canvas`; чужой цвет остаётся числом.
@@ -135,10 +136,10 @@ async function sample(page: Page, box: Locator, points: readonly Pt[]): Promise<
   const SIDE = 6;
   const at = await box.evaluate(
     (node, { names, SIDE }) => {
-      const b = node.getBoundingClientRect();
+      const bounds = node.getBoundingClientRect();
       // целое место: край образца не сглажен
-      const x = Math.round(b.left + b.width * 0.7);
-      const y = Math.round(b.bottom - 14);
+      const x = Math.round(bounds.left + bounds.width * 0.7);
+      const y = Math.round(bounds.bottom - 14);
       const row = document.createElement('div');
 
       row.dataset.specimens = '';
@@ -152,9 +153,9 @@ async function sample(page: Page, box: Locator, points: readonly Pt[]): Promise<
       }
 
       node.append(row);
-      const r = row.getBoundingClientRect();
+      const rect = row.getBoundingClientRect();
 
-      return { x: r.left, y: r.top };
+      return { x: rect.left, y: rect.top };
     },
     { names: SYSTEM, SIDE },
   );
@@ -167,7 +168,7 @@ async function sample(page: Page, box: Locator, points: readonly Pt[]): Promise<
   ];
   const rgb = await page.evaluate(
     async ([png, at]) => {
-      const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+      const bytes = Uint8Array.from(atob(png), (character) => character.charCodeAt(0));
       const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
       const canvas = document.createElement('canvas');
 
@@ -191,21 +192,27 @@ async function sample(page: Page, box: Locator, points: readonly Pt[]): Promise<
   // контроль: краска образцов различима, иначе совпадение ничего не значит
   expect(new Set(swatches.map(String)).size).toBe(SYSTEM.length);
   const [ground, , , light] = swatches as [number[], number[], number[], number[]];
-  const toLight = light.map((v, k) => v - ground[k]!);
-  const length = toLight.reduce((sum, v) => sum + v * v, 0);
+  const toLight = light.map((channel, index) => channel - ground[index]!);
+  const length = toLight.reduce((sum, delta) => sum + delta * delta, 0);
 
-  return rgb.slice(SYSTEM.length).map((c) => {
-    const i = swatches.findIndex((s) => s.every((v, k) => Math.abs(v - c[k]!) <= 2));
+  return rgb.slice(SYSTEM.length).map((color) => {
+    const i = swatches.findIndex((swatch) =>
+      swatch.every((channel, index) => Math.abs(channel - color[index]!) <= 2),
+    );
 
     if (i >= 0) {
       return SYSTEM[i]!;
     }
 
     // 1 - один слой; 1,25 - сплошной цвет при прозрачности 0,8
-    const share = c.reduce((sum, v, k) => sum + (v - ground[k]!) * toLight[k]!, 0) / length;
-    const hue = c.every((v, k) => Math.abs(ground[k]! + share * toLight[k]! - v) <= 3);
+    const share =
+      color.reduce((sum, channel, index) => sum + (channel - ground[index]!) * toLight[index]!, 0) /
+      length;
+    const hue = color.every(
+      (channel, index) => Math.abs(ground[index]! + share * toLight[index]! - channel) <= 3,
+    );
 
-    return hue && share > 1 && share < 1.27 ? 'Highlight' : c.join(',');
+    return hue && share > 1 && share < 1.27 ? 'Highlight' : color.join(',');
   });
 }
 
@@ -219,46 +226,47 @@ function most(seen: readonly string[], skip?: string): string | undefined {
     }
   }
 
-  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return [...counts].sort((left, right) => right[1] - left[1])[0]?.[0];
 }
 
-/** Квадрат точек со стороной `side` px вокруг `c`. */
-function patch(c: Pt, side: number): Pt[] {
-  const n = side * SCALE;
+/** Квадрат точек со стороной `side` px вокруг `point`. */
+function patch(point: Pt, side: number): Pt[] {
+  const count = side * SCALE;
 
-  return Array.from({ length: n * n }, (_, i) => ({
-    x: c.x - side / 2 + ((i % n) + 0.5) / SCALE,
-    y: c.y - side / 2 + (Math.floor(i / n) + 0.5) / SCALE,
+  return Array.from({ length: count * count }, (_, i) => ({
+    x: point.x - side / 2 + ((i % count) + 0.5) / SCALE,
+    y: point.y - side / 2 + (Math.floor(i / count) + 0.5) / SCALE,
   }));
 }
 
-const lineOf = (page: Page, id: string): Locator =>
-  page.locator(`[data-testid=canvas-edge][data-edge-id=${id}] path.react-flow__edge-path`);
+function lineOf(page: Page, id: string): Locator {
+  return page.locator(`[data-testid=canvas-edge][data-edge-id=${id}] path.react-flow__edge-path`);
+}
 
 /** Точки экрана на линии и внутри её наконечников, сбоку от линии. */
-const pointsOf = (line: Locator): Promise<{ line: Pt[]; tips: Pt[][] }> =>
-  line.evaluate((el) => {
+function pointsOf(line: Locator): Promise<{ line: Pt[]; tips: Pt[][] }> {
+  return line.evaluate((el) => {
     const path = el as unknown as SVGPathElement;
-    const m = path.getScreenCTM()!;
+    const matrix = path.getScreenCTM()!;
     const total = path.getTotalLength();
-    const at = (l: number) => {
-      const p = path.getPointAtLength(l);
+    const at = (left: number) => {
+      const point = path.getPointAtLength(left);
 
-      return { x: p.x * m.a + m.e, y: p.y * m.d + m.f };
+      return { x: point.x * matrix.a + matrix.e, y: point.y * matrix.d + matrix.f };
     };
 
     const tip = (end: number, back: number) => {
-      const p = at(end + 5 * back);
-      const q = at(end);
-      const [dx, dy] = [(p.x - q.x) / 5, (p.y - q.y) / 5];
+      const point = at(end + 5 * back);
+      const endPoint = at(end);
+      const [dx, dy] = [(point.x - endPoint.x) / 5, (point.y - endPoint.y) / 5];
 
-      return [2.6, -2.6].map((side) => ({ x: p.x - dy * side, y: p.y + dx * side }));
+      return [2.6, -2.6].map((side) => ({ x: point.x - dy * side, y: point.y + dx * side }));
     };
 
     const line = [];
 
-    for (let l = 16; l < total - 16; l += 1.5) {
-      line.push(at(l));
+    for (let offset = 16; offset < total - 16; offset += 1.5) {
+      line.push(at(offset));
     }
 
     const tips = [];
@@ -273,10 +281,11 @@ const pointsOf = (line: Locator): Promise<{ line: Pt[]; tips: Pt[][] }> =>
 
     return { line, tips };
   });
+}
 
 /** Вычисленные цвета линии и её наконечников. */
-const paintOf = (line: Locator) =>
-  line.evaluate((path) => {
+function paintOf(line: Locator) {
+  return line.evaluate((path) => {
     const colors = [getComputedStyle(path).stroke];
 
     for (const name of ['marker-end', 'marker-start']) {
@@ -294,6 +303,7 @@ const paintOf = (line: Locator) =>
 
     return colors;
   });
+}
 
 /** Каждая связь листа, линия и все наконечники: выбранные - `Highlight`, остальные - `CanvasText`. */
 async function expectEdges(page: Page, selected?: EdgeId): Promise<void> {
@@ -301,7 +311,9 @@ async function expectEdges(page: Page, selected?: EdgeId): Promise<void> {
   const want = (id: EdgeId): System => (id === selected ? 'Highlight' : 'CanvasText');
 
   // выбранная первой: сообщение говорит о ней, а не о соседке
-  for (const id of [...EDGE_IDS].sort((a, b) => Number(b === selected) - Number(a === selected))) {
+  for (const id of [...EDGE_IDS].sort(
+    (left, right) => Number(right === selected) - Number(left === selected),
+  )) {
     const color = await sys(sheet, want(id));
 
     await expect
@@ -310,7 +322,7 @@ async function expectEdges(page: Page, selected?: EdgeId): Promise<void> {
   }
 
   const places = await Promise.all(EDGE_IDS.map((id) => pointsOf(lineOf(page, id))));
-  const flat = places.flatMap((p) => [...p.line, ...p.tips.flat()]);
+  const flat = places.flatMap((place) => [...place.line, ...place.tips.flat()]);
   const seen = await sample(page, sheet, flat);
   const got: Record<string, unknown> = {};
   const wanted: Record<string, unknown> = {};
@@ -337,17 +349,17 @@ async function expectEdges(page: Page, selected?: EdgeId): Promise<void> {
 
 async function selectEdge(page: Page, id: EdgeId): Promise<void> {
   const { line } = await pointsOf(lineOf(page, id));
-  const p = line[Math.floor(line.length / 4)]!;
+  const point = line[Math.floor(line.length / 4)]!;
 
-  await page.mouse.click(p.x, p.y);
+  await page.mouse.click(point.x, point.y);
   await expect(tid(page, 'canvas-edge').and(page.locator('.selected'))).toHaveAttribute(
     'data-edge-id',
     id,
   );
   // мышь уходит с линии: заготовка изгиба под ней залита
-  const c = (await canvasOf(page).boundingBox())!;
+  const canvasBox = (await canvasOf(page).boundingBox())!;
 
-  await page.mouse.move(c.x + 8, c.y + 8);
+  await page.mouse.move(canvasBox.x + 8, canvasBox.y + 8);
 }
 
 for (const [theme, palette] of PAIRS) {
@@ -370,8 +382,8 @@ for (const [theme, palette] of PAIRS) {
     // пустое место между четырьмя узлами: в квадрате 48 px четыре точки сетки
     const empty = patch(await toScreen(page, { x: 288, y: 150 }), 48);
     // панель слева от листа
-    const c = (await sheet.boundingBox())!;
-    const panel = patch({ x: c.x - 12, y: c.y + c.height / 2 }, 8);
+    const box = (await sheet.boundingBox())!;
+    const panel = patch({ x: box.x - 12, y: box.y + box.height / 2 }, 8);
     const seen = await sample(page, sheet, [...empty, ...panel]);
     const ground = seen.slice(0, empty.length);
 
@@ -386,18 +398,18 @@ test('S-2 фон листа один при любом масштабе', async 
   await openSheet(page, 'dark');
   await force(page, 'dark', 'light');
   const sheet = canvasOf(page);
-  const c = (await sheet.boundingBox())!;
+  const box = (await sheet.boundingBox())!;
   // масштаб меняется вокруг мыши, поэтому узлы на это место не придут
-  const p = { x: c.x + 40, y: c.y + c.height - 60 };
+  const point = { x: box.x + 40, y: box.y + box.height - 60 };
   const dots = page.locator('.react-flow__background');
   const zoom = async () => parseInt((await tid(page, 'zoom-level').textContent())!, 10);
   const ground = async () => {
     const at = await zoom();
 
-    expect(most(await sample(page, sheet, patch(p, 24))), `масштаб ${at} %`).toBe('Canvas');
+    expect(most(await sample(page, sheet, patch(point, 24))), `масштаб ${at} %`).toBe('Canvas');
   };
 
-  await page.mouse.move(p.x, p.y);
+  await page.mouse.move(point.x, point.y);
   await expect(dots).toHaveCount(1);
   await ground();
 
@@ -434,9 +446,9 @@ async function expectKnob(page: Page, knob: Locator, fill: System, faded = false
   await expect
     .poll(() =>
       ring.evaluate((el) => {
-        const s = getComputedStyle(el);
+        const style = getComputedStyle(el);
 
-        return { fill: s.fill, stroke: s.stroke, opacity: s.opacity };
+        return { fill: style.fill, stroke: style.stroke, opacity: style.opacity };
       }),
     )
     .toEqual({
@@ -450,11 +462,11 @@ async function expectKnob(page: Page, knob: Locator, fill: System, faded = false
     return;
   }
 
-  const b = (await ring.boundingBox())!;
-  const on = (r: number): Pt[] =>
+  const bounds = (await ring.boundingBox())!;
+  const on = (radius: number): Pt[] =>
     DIAGONALS.map(([x, y]) => ({
-      x: b.x + b.width / 2 + x * r * Math.SQRT1_2,
-      y: b.y + b.height / 2 + y * r * Math.SQRT1_2,
+      x: bounds.x + bounds.width / 2 + x * radius * Math.SQRT1_2,
+      y: bounds.y + bounds.height / 2 + y * radius * Math.SQRT1_2,
     }));
   const seen = await sample(page, sheet, [...on(6), ...on(3.2)]);
 
@@ -500,9 +512,9 @@ for (const palette of ['dark', 'light'] as const) {
 
     test('связь ведут: линия Highlight, остальные CanvasText', async ({ page }) => {
       await nodeEl(page, 'd').hover();
-      const h = (await nodeEl(page, 'd').locator('.react-flow__handle-bottom').boundingBox())!;
+      const box = (await nodeEl(page, 'd').locator('.react-flow__handle-bottom').boundingBox())!;
 
-      await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.down();
       const to = await toScreen(page, { x: 320, y: 440 });
 
@@ -523,38 +535,46 @@ for (const palette of ['dark', 'light'] as const) {
 }
 
 /** Видимые значки сообщения; у круга с «!» точка внизу, то есть `info` перевёрнут. */
-const marksOf = (bar: Locator): Promise<string[]> =>
-  bar.evaluate((el) =>
+function marksOf(bar: Locator): Promise<string[]> {
+  return bar.evaluate((el) =>
     [...el.querySelectorAll('svg[data-icon]')]
       .filter((svg) => svg.closest('button') === null && svg.getBoundingClientRect().width > 0)
       .map((svg) => `${svg.getAttribute('data-icon')} ${getComputedStyle(svg).rotate}`),
   );
-const leftOf = (bar: Locator): Promise<string> =>
-  bar.evaluate((el) => {
-    const s = getComputedStyle(el);
+}
 
-    return `${s.borderLeftStyle} ${s.borderLeftWidth}`;
+function leftOf(bar: Locator): Promise<string> {
+  return bar.evaluate((el) => {
+    const style = getComputedStyle(el);
+
+    return `${style.borderLeftStyle} ${style.borderLeftWidth}`;
   });
+}
+
 const ERROR = ['info 180deg'];
 const WARNING = ['warning none'];
 
 /** Черта 6 px у самого края: цвет текста на всей ширине и сразу за ней фон. */
 async function expectStripe(page: Page, bar: Locator, there: boolean): Promise<void> {
-  const b = (await bar.boundingBox())!;
+  const bounds = (await bar.boundingBox())!;
   const xs = [0.75, 2, 3, 4, 5.25, 7.5];
   const seen = await sample(
     page,
     bar,
-    xs.map((x) => ({ x: Math.round(b.x) + x, y: b.y + b.height / 2 })),
+    xs.map((x) => ({ x: Math.round(bounds.x) + x, y: bounds.y + bounds.height / 2 })),
   );
   const line = there ? 'CanvasText' : 'Canvas';
 
   expect(seen).toEqual([line, line, line, line, line, 'Canvas']);
 }
 
-const redBar = (page: Page) => page.locator('main').getByRole('alert');
-const yellowBar = (page: Page) =>
-  page.locator('main').getByRole('status').filter({ hasText: 'beyond the sheet limit' });
+function redBar(page: Page) {
+  return page.locator('main').getByRole('alert');
+}
+
+function yellowBar(page: Page) {
+  return page.locator('main').getByRole('status').filter({ hasText: 'beyond the sheet limit' });
+}
 
 /** Хранилище отказывает в записи: над листом красная полоса «Could not save the diagram.». */
 async function failSave(page: Page): Promise<void> {
@@ -622,7 +642,9 @@ type Format = 'png' | 'svg';
 /** Файл картинки, записанный последним экспортом. */
 async function picture(page: Page, format: Format): Promise<number[]> {
   const [name] = await runExport(page, 'Текущая схема', format);
-  const file = (await writtenFiles(page, `.${format}`)).find((f) => f.path.endsWith(name!));
+  const file = (await writtenFiles(page, `.${format}`)).find((written) =>
+    written.path.endsWith(name!),
+  );
 
   return file!.bytes;
 }
@@ -637,7 +659,9 @@ async function normalThenForced(page: Page, format: Format, theme: Theme, palett
   return { normal, forced: await picture(page, format) };
 }
 
-const same = (a: number[], b: number[]) => Buffer.from(a).equals(Buffer.from(b));
+function same(left: number[], right: number[]) {
+  return Buffer.from(left).equals(Buffer.from(right));
+}
 
 test.describe('S-5 картинка листа не зависит от режима', () => {
   // окно экспорта берётся помощником по русским подписям
@@ -722,10 +746,10 @@ test.describe('S-5 картинка листа не зависит от режи
         return [...(await img.screenshot())];
       };
 
-      const [a, b] = [await draw(normal), await draw(forced)];
+      const [normalShot, forcedShot] = [await draw(normal), await draw(forced)];
 
-      expect((await inspectPng(plain, a)).ink).toBeGreaterThan(5_000);
-      expect(same(b, a)).toBe(true);
+      expect((await inspectPng(plain, normalShot)).ink).toBeGreaterThan(5_000);
+      expect(same(forcedShot, normalShot)).toBe(true);
     });
   }
 });
@@ -774,27 +798,33 @@ for (const [theme, palette] of PAIRS) {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
 
-    for (const p of [over, to]) {
-      await page.mouse.move(p.x, p.y, { steps: 6 });
+    for (const point of [over, to]) {
+      await page.mouse.move(point.x, point.y, { steps: 6 });
       await expect(box).toHaveCount(1);
-      const b = (await box.boundingBox())!;
+      const bounds = (await box.boundingBox())!;
       const across = [-1.75, -1.25, -0.75, -0.25, 0.25, 0.75];
       const along = Array.from({ length: 21 }, (_, i) => (i + 1) / 22);
-      const sides: Record<string, (t: number, d: number) => Pt> = {
-        сверху: (t, d) => ({ x: b.x + b.width * t, y: b.y + d }),
-        снизу: (t, d) => ({ x: b.x + b.width * t, y: b.y + b.height - d }),
-        слева: (t, d) => ({ x: b.x + d, y: b.y + b.height * t }),
-        справа: (t, d) => ({ x: b.x + b.width - d, y: b.y + b.height * t }),
+      const sides: Record<string, (ratio: number, offset: number) => Pt> = {
+        сверху: (ratio, offset) => ({ x: bounds.x + bounds.width * ratio, y: bounds.y + offset }),
+        снизу: (ratio, offset) => ({
+          x: bounds.x + bounds.width * ratio,
+          y: bounds.y + bounds.height - offset,
+        }),
+        слева: (ratio, offset) => ({ x: bounds.x + offset, y: bounds.y + bounds.height * ratio }),
+        справа: (ratio, offset) => ({
+          x: bounds.x + bounds.width - offset,
+          y: bounds.y + bounds.height * ratio,
+        }),
       };
       const points = Object.values(sides).flatMap((side) =>
-        along.flatMap((t) => across.map((d) => side(t, d))),
+        along.flatMap((ratio) => across.map((offset) => side(ratio, offset))),
       );
       const seen = await sample(page, sheet, points);
 
-      Object.keys(sides).forEach((side, s) => {
+      Object.keys(sides).forEach((side, index) => {
         // по каждому месту стороны поперёк неё есть линия; под линиями связей и точками сетки цвет смешан
         const hits = along.filter((_, i) => {
-          const at = (s * along.length + i) * across.length;
+          const at = (index * along.length + i) * across.length;
 
           return seen.slice(at, at + across.length).includes('Highlight');
         });

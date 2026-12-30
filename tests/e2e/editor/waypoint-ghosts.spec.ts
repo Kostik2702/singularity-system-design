@@ -9,55 +9,80 @@ const GRID = 12; // шаг сетки листа (SNAP_STEP)
 // окно ожидания после щелчка: вдвое больше задержки одиночного клика по заготовке (250 мс), см. G4b/G4c;
 // что окна хватает, показывает G4: в нём одиночный клик успевает добавить излом
 const CLICK_WINDOW = 500;
-const ghosts = (page: Page): Locator => tid(page, 'canvas-waypoint-ghost');
-const handles = (page: Page): Locator => tid(page, 'canvas-waypoint');
-const labelOf = (page: Page): Locator => tid(page, 'canvas-edge-label').first();
-const edgePath = (page: Page): Locator =>
-  edges(page).first().locator('.react-flow__edge-path').first();
-const undoKey = (page: Page) => page.keyboard.press('ControlOrMeta+z');
-const zoom = async (page: Page) => (await tid(page, 'zoom-level').textContent()) ?? '';
-const viewport = async (page: Page) =>
-  (await page.locator('.react-flow__viewport').getAttribute('style')) ?? '';
+
+function ghosts(page: Page): Locator {
+  return tid(page, 'canvas-waypoint-ghost');
+}
+
+function handles(page: Page): Locator {
+  return tid(page, 'canvas-waypoint');
+}
+
+function labelOf(page: Page): Locator {
+  return tid(page, 'canvas-edge-label').first();
+}
+
+function edgePath(page: Page): Locator {
+  return edges(page).first().locator('.react-flow__edge-path').first();
+}
+
+function undoKey(page: Page) {
+  return page.keyboard.press('ControlOrMeta+z');
+}
+
+async function zoom(page: Page) {
+  return (await tid(page, 'zoom-level').textContent()) ?? '';
+}
+
+async function viewport(page: Page) {
+  return (await page.locator('.react-flow__viewport').getAttribute('style')) ?? '';
+}
+
 // n кадров отрисовки: анимация зума двойным щелчком за это время уже меняет transform листа
-const frames = (page: Page, n: number) =>
-  page.evaluate(
-    (k) =>
+function frames(page: Page, count: number) {
+  return page.evaluate(
+    (frameCount) =>
       new Promise<void>((done) => {
         const step = (left: number) =>
           left === 0 ? done() : requestAnimationFrame(() => step(left - 1));
 
-        step(k);
+        step(frameCount);
       }),
-    n,
+    count,
   );
-const pause = (page: Page, ms: number) =>
-  page.evaluate((t) => new Promise<void>((done) => setTimeout(done, t)), ms);
-const tokens = async (page: Page) =>
-  ((await edgePath(page).getAttribute('d')) ?? '').match(/[A-Za-z]|-?\d+(?:\.\d+)?/g) ?? [];
+}
+
+function pause(page: Page, ms: number) {
+  return page.evaluate((delay) => new Promise<void>((done) => setTimeout(done, delay)), ms);
+}
+
+async function tokens(page: Page) {
+  return ((await edgePath(page).getAttribute('d')) ?? '').match(/[A-Za-z]|-?\d+(?:\.\d+)?/g) ?? [];
+}
 
 /** Углы линии без изломов (smoothstep): начало, контрольные точки скруглений Q, конец — в координатах листа. */
-async function corners(page: Page): Promise<Point[]> {
-  const t = await tokens(page);
+async function readCorners(page: Page): Promise<Point[]> {
+  const palette = await tokens(page);
   const out: Point[] = [];
   let last: Point | null = null;
 
-  for (let i = 0; i < t.length; i++) {
-    const c = t[i]!;
+  for (let i = 0; i < palette.length; i++) {
+    const command = palette[i]!;
 
-    if (c === 'M') {
-      out.push({ x: Number(t[i + 1]), y: Number(t[i + 2]) });
+    if (command === 'M') {
+      out.push({ x: Number(palette[i + 1]), y: Number(palette[i + 2]) });
     }
 
-    if (c === 'Q') {
-      out.push({ x: Number(t[i + 1]), y: Number(t[i + 2]) });
+    if (command === 'Q') {
+      out.push({ x: Number(palette[i + 1]), y: Number(palette[i + 2]) });
     }
 
-    if (c === 'L') {
-      last = { x: Number(t[i + 1]), y: Number(t[i + 2]) };
+    if (command === 'L') {
+      last = { x: Number(palette[i + 1]), y: Number(palette[i + 2]) };
     }
 
-    if (c === 'Q') {
-      last = { x: Number(t[i + 3]), y: Number(t[i + 4]) };
+    if (command === 'Q') {
+      last = { x: Number(palette[i + 3]), y: Number(palette[i + 4]) };
     }
   }
 
@@ -66,88 +91,103 @@ async function corners(page: Page): Promise<Point[]> {
   return out;
 }
 
-async function toScreen(page: Page, p: Point): Promise<Point> {
-  return edgePath(page).evaluate((el, q) => {
-    const m = (el as unknown as SVGPathElement).getScreenCTM()!;
+async function toScreen(page: Page, point: Point): Promise<Point> {
+  return edgePath(page).evaluate((el, spot) => {
+    const matrix = (el as unknown as SVGPathElement).getScreenCTM()!;
 
-    return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
-  }, p);
+    return {
+      x: spot.x * matrix.a + spot.y * matrix.c + matrix.e,
+      y: spot.x * matrix.b + spot.y * matrix.d + matrix.f,
+    };
+  }, point);
 }
 
 async function onLine(page: Page, frac: number): Promise<Point> {
-  return edgePath(page).evaluate((el, f) => {
-    const p = el as unknown as SVGPathElement;
-    const m = p.getScreenCTM()!;
-    const q = p.getPointAtLength(p.getTotalLength() * f);
+  return edgePath(page).evaluate((el, fraction) => {
+    const path = el as unknown as SVGPathElement;
+    const matrix = path.getScreenCTM()!;
+    const point = path.getPointAtLength(path.getTotalLength() * fraction);
 
-    return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
+    return {
+      x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+      y: point.x * matrix.b + point.y * matrix.d + matrix.f,
+    };
   }, frac);
 }
 
-async function centre(l: Locator): Promise<Point> {
-  const b = (await l.boundingBox())!;
+async function centre(locator: Locator): Promise<Point> {
+  const bounds = (await locator.boundingBox())!;
 
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 }
 
-async function at(l: Locator): Promise<Point> {
-  const t = (await l.getAttribute('transform')) ?? '';
-  const m = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(t);
+async function at(locator: Locator): Promise<Point> {
+  const transform = (await locator.getAttribute('transform')) ?? '';
+  const match = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(transform);
 
-  if (!m) {
-    throw new Error(`no translate in "${t}"`);
+  if (!match) {
+    throw new Error(`no translate in "${transform}"`);
   }
 
-  return { x: Number(m[1]), y: Number(m[2]) };
+  return { x: Number(match[1]), y: Number(match[2]) };
 }
 
 async function twoNodes(page: Page): Promise<void> {
   await openEmptySheet(page);
-  const a = await place(page, 'service', 260, 200, 'Alpha');
-  const b = await place(page, 'database', 700, 520, 'Beta');
+  const first = await place(page, 'service', 260, 200, 'Alpha');
+  const second = await place(page, 'database', 700, 520, 'Beta');
 
-  await connect(page, a, 'right', b, 'left');
+  await connect(page, first, 'right', second, 'left');
   await expect(edges(page)).toHaveCount(1);
   await blank(page);
 }
 
 async function selectEdge(page: Page): Promise<void> {
-  const p = await onLine(page, 0.2);
+  const point = await onLine(page, 0.2);
 
-  await page.mouse.click(p.x, p.y);
+  await page.mouse.click(point.x, point.y);
   await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
 }
 
 /** Середина первого (горизонтального) отрезка Z-линии, привязанная к сетке вдоль отрезка: здесь стоит заготовка. */
 async function firstLegGhostSpot(page: Page): Promise<Point> {
-  const c = await corners(page);
+  const corners = await readCorners(page);
 
-  expect(c.length, `Z-линия: 4 угла, получено ${JSON.stringify(c)}`).toBe(4);
-  expect(c[0]!.y, 'первый отрезок горизонтален').toBe(c[1]!.y);
+  expect(corners.length, `Z-линия: 4 угла, получено ${JSON.stringify(corners)}`).toBe(4);
+  expect(corners[0]!.y, 'первый отрезок горизонтален').toBe(corners[1]!.y);
 
-  return { x: Math.round((c[0]!.x + c[1]!.x) / 2 / GRID) * GRID, y: c[0]!.y };
+  return { x: Math.round((corners[0]!.x + corners[1]!.x) / 2 / GRID) * GRID, y: corners[0]!.y };
 }
 
 /** Ручки после излома в точке первого отрезка: сам излом и два угла Z (форма та же, UX-02 P4); так же даёт двойной щелчок по линии на базе 0abd6bd. */
 async function bendAtFirstLeg(page: Page, spot: Point): Promise<Point[]> {
-  const c = await corners(page);
+  const corners = await readCorners(page);
 
-  return [spot, c[1]!, c[2]!];
+  return [spot, corners[1]!, corners[2]!];
 }
 
 async function handlePoints(page: Page): Promise<Point[]> {
-  const n = await handles(page).count();
+  const count = await handles(page).count();
   const out: Point[] = [];
 
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < count; i++) {
     out.push(await at(handles(page).nth(i)));
   }
 
   return out;
 }
 
-const overlap = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
-  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+function overlap(
+  left: { x: number; y: number; width: number; height: number },
+  right: typeof left,
+) {
+  return (
+    left.x < right.x + right.width &&
+    right.x < left.x + left.width &&
+    left.y < right.y + right.height &&
+    right.y < left.y + left.height
+  );
+}
 
 test.use({ locale: 'en-US' });
 
@@ -157,21 +197,21 @@ test.describe('UX-03 заготовки изломов', () => {
       await twoNodes(page);
       const z0 = await zoom(page);
       const v0 = await viewport(page);
-      let p: Point;
+      let point: Point;
 
       if (target === 'лист') {
-        const c = (await tid(page, 'canvas').boundingBox())!;
+        const box = (await tid(page, 'canvas').boundingBox())!;
 
-        p = { x: c.x + c.width - 60, y: c.y + 60 };
+        point = { x: box.x + box.width - 60, y: box.y + 60 };
       } else if (target === 'подпись') {
-        p = await centre(labelOf(page));
+        point = await centre(labelOf(page));
       } else {
-        const q = await onLine(page, 0.35);
+        const spot = await onLine(page, 0.35);
 
-        p = { x: q.x + 5, y: q.y };
+        point = { x: spot.x + 5, y: spot.y };
       }
 
-      await page.mouse.dblclick(p.x, p.y);
+      await page.mouse.dblclick(point.x, point.y);
       await frames(page, 30);
       expect(await viewport(page), `${target}: transform листа после двойного щелчка`).toBe(v0);
       expect(await zoom(page), `${target}: zoom-level`).toBe(z0);
@@ -183,9 +223,9 @@ test.describe('UX-03 заготовки изломов', () => {
     const d0 = await tokens(page);
 
     await expect(handles(page)).toHaveCount(0);
-    const l = await centre(labelOf(page));
+    const point = await centre(labelOf(page));
 
-    await page.mouse.dblclick(l.x, l.y);
+    await page.mouse.dblclick(point.x, point.y);
     await expect(handles(page), 'двойной щелчок по подписи добавил излом').toHaveCount(1);
     await pause(page, CLICK_WINDOW);
     await expect(handles(page), 'ровно один излом').toHaveCount(1);
@@ -206,26 +246,27 @@ test.describe('UX-03 заготовки изломов', () => {
     await expect(ghosts(page), 'после снятия выделения заготовок нет').toHaveCount(0);
 
     // два излома нормального шага: заготовки на отрезках между ручками есть, ни одна не под ручкой
-    for (const f of [0.3, 0.7]) {
-      const p = await onLine(page, f);
+    for (const fraction of [0.3, 0.7]) {
+      const point = await onLine(page, fraction);
 
-      await page.mouse.dblclick(p.x, p.y);
+      await page.mouse.dblclick(point.x, point.y);
     }
 
     await expect(handles(page)).toHaveCount(2);
-    const n = await ghosts(page).count();
+    const count = await ghosts(page).count();
 
-    expect(n, 'заготовок не меньше, чем отрезков у линии с 2 изломами (3)').toBeGreaterThanOrEqual(
-      3,
-    );
+    expect(
+      count,
+      'заготовок не меньше, чем отрезков у линии с 2 изломами (3)',
+    ).toBeGreaterThanOrEqual(3);
     const hs = [await at(handles(page).nth(0)), await at(handles(page).nth(1))];
 
-    for (let i = 0; i < n; i++) {
-      const g = await at(ghosts(page).nth(i));
+    for (let i = 0; i < count; i++) {
+      const point = await at(ghosts(page).nth(i));
 
-      for (const h of hs) {
+      for (const spot of hs) {
         expect(
-          Math.hypot(g.x - h.x, g.y - h.y),
+          Math.hypot(point.x - spot.x, point.y - spot.y),
           `заготовка ${i} не под ручкой`,
         ).toBeGreaterThanOrEqual(GRID);
       }
@@ -240,9 +281,9 @@ test.describe('UX-03 заготовки изломов', () => {
     const d0 = await tokens(page);
     const spot = await firstLegGhostSpot(page);
     const want = await bendAtFirstLeg(page, spot);
-    const s = await toScreen(page, spot);
+    const point = await toScreen(page, spot);
 
-    await page.mouse.click(s.x, s.y);
+    await page.mouse.click(point.x, point.y);
     expect(
       await handles(page).count(),
       'сразу после клика излома ещё нет (ждёт второго щелчка)',
@@ -268,9 +309,9 @@ test.describe('UX-03 заготовки изломов', () => {
       `translate(${spot.x} ${spot.y})`,
     );
     const want = await bendAtFirstLeg(page, spot);
-    const s = await toScreen(page, spot);
+    const point = await toScreen(page, spot);
 
-    await page.mouse.dblclick(s.x, s.y);
+    await page.mouse.dblclick(point.x, point.y);
     await expect(handles(page)).toHaveCount(3);
     await pause(page, CLICK_WINDOW);
     await expect(handles(page), 'отложенный клик не добавил второй излом').toHaveCount(3);
@@ -285,13 +326,13 @@ test.describe('UX-03 заготовки изломов', () => {
     await twoNodes(page);
     await selectEdge(page);
     const spot = await firstLegGhostSpot(page);
-    const s = await toScreen(page, spot);
+    const point = await toScreen(page, spot);
     const want = await bendAtFirstLeg(page, spot);
 
-    await page.mouse.click(s.x, s.y);
+    await page.mouse.click(point.x, point.y);
     await expect(handles(page)).toHaveCount(3);
     await pause(page, CLICK_WINDOW);
-    await page.mouse.click(s.x, s.y); // теперь здесь ручка: она поверх заготовок
+    await page.mouse.click(point.x, point.y); // теперь здесь ручка: она поверх заготовок
     await pause(page, CLICK_WINDOW);
     expect(await handlePoints(page), 'второй клик попал в ручку, а не в заготовку').toEqual(want);
     await undoKey(page);
@@ -320,10 +361,10 @@ test.describe('UX-03 заготовки изломов', () => {
   test('G8 (кр.8): Tab по ручкам не заходит в заготовки', async ({ page }) => {
     await twoNodes(page);
 
-    for (const f of [0.3, 0.7]) {
-      const p = await onLine(page, f);
+    for (const fraction of [0.3, 0.7]) {
+      const point = await onLine(page, fraction);
 
-      await page.mouse.dblclick(p.x, p.y);
+      await page.mouse.dblclick(point.x, point.y);
     }
 
     await expect(handles(page)).toHaveCount(2);
@@ -352,18 +393,18 @@ test.describe('UX-03 заготовки изломов', () => {
     page,
   }) => {
     await twoNodes(page);
-    const p = await onLine(page, 0.35);
+    const point = await onLine(page, 0.35);
 
-    await page.mouse.dblclick(p.x, p.y);
+    await page.mouse.dblclick(point.x, point.y);
     await expect(handles(page)).toHaveCount(1);
     await expect(ghosts(page).first()).toBeVisible();
-    const h = handles(page).first();
-    const start = await at(h);
-    const c = await centre(h);
+    const handle = handles(page).first();
+    const start = await at(handle);
+    const spot = await centre(handle);
 
-    await page.mouse.move(c.x, c.y);
+    await page.mouse.move(spot.x, spot.y);
     await page.mouse.down();
-    await page.mouse.move(c.x + 40, c.y + 24, { steps: 6 });
+    await page.mouse.move(spot.x + 40, spot.y + 24, { steps: 6 });
     await page.mouse.up();
     await expect(handles(page)).toHaveCount(1);
     expect(await at(handles(page).first()), 'ручка сдвинулась').not.toEqual(start);

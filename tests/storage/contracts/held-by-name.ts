@@ -13,14 +13,15 @@ import { deleteSchema, openProject } from '@/storage/projects';
 export const GONE_CONTRACTS =
   '{\n  "formatVersion": 1,\n  "schemaId": "sch_gone",\n  "edges": {}\n}\n';
 
-const textOf = (adapter: StorageAdapter, file: string): Promise<string> =>
-  adapter.readText(file).catch((error: unknown) => {
+function textOf(adapter: StorageAdapter, file: string): Promise<string> {
+  return adapter.readText(file).catch((error: unknown) => {
     if (error instanceof StorageError && error.code === 'not_found') {
       return 'REMOVED';
     }
 
     throw error;
   });
+}
 
 /** Runs `act` with `twin` at `file`, expects it there after that, puts the old content back. */
 async function withTwin(
@@ -38,11 +39,13 @@ async function withTwin(
 }
 
 /** The open leaves `file` with the contracts of a schema that is in no project. The project is left as it was. */
-export const expectNameKeepsAtOpen = (
+export function expectNameKeepsAtOpen(
   adapter: StorageAdapter,
   dir: string,
   file: string,
-): Promise<void> => withTwin(adapter, file, GONE_CONTRACTS, () => openProject(adapter, dir));
+): Promise<void> {
+  return withTwin(adapter, file, GONE_CONTRACTS, () => openProject(adapter, dir));
+}
 
 /** The deletion of `schemaId` keeps `file` for its name (or `fileId`) alone. The deleted schema is put back. */
 export async function expectNameKeepsAtDelete(

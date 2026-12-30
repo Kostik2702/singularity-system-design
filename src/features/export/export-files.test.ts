@@ -121,7 +121,7 @@ describe('the name of one exported schema is the one the project export gives it
       },
     });
     const one = { ...request, scope: 'currentDiagram' as const, schema: broken };
-    const failure = await runExport(one).catch((e: unknown) => e);
+    const failure = await runExport(one).catch((error: unknown) => error);
 
     expect(failure).toMatchObject({ kind: 'render', path: '/out/index-2.md' });
     expect(await storage.exists('/out')).toBe(false);
@@ -189,7 +189,9 @@ describe('the names of a whole-project export (SSD-809)', () => {
 
     expect(written).toEqual(names.map((name) => `/out/${name}`));
     const index = await storage.readText('/out/index.md');
-    const links = [...index.matchAll(/\]\((.*)\)$/gm)].map((m) => decodeURIComponent(m[1]!));
+    const links = [...index.matchAll(/\]\((.*)\)$/gm)].map((match) =>
+      decodeURIComponent(match[1]!),
+    );
 
     expect(links).toEqual(names.slice(0, -1));
 
@@ -218,7 +220,9 @@ describe('the names of a whole-project export (SSD-809)', () => {
         throw new Error('boom');
       },
     });
-    const failure = await runExport({ ...request, schema: broken }).catch((e: unknown) => e);
+    const failure = await runExport({ ...request, schema: broken }).catch(
+      (error: unknown) => error,
+    );
 
     expect(failure).toMatchObject({ kind: 'render', path: '/out/index-2.md' });
     expect(await storage.exists('/out')).toBe(false);
@@ -357,7 +361,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
       schemas.push(onDisk);
     }
 
-    const files = project.manifest.schemas.map((e) => e.file);
+    const files = project.manifest.schemas.map((entry) => entry.file);
 
     for (const i of [0, 2]) {
       const doc = {
@@ -446,7 +450,7 @@ describe('a chunk of the contracts export that does not load (SSD-566)', () => {
         },
       }),
     };
-    const failure = await run(request).catch((e: unknown) => e);
+    const failure = await run(request).catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(ExportError);
     expect((failure as InstanceType<typeof ExportError>).kind).toBe('load');

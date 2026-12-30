@@ -21,7 +21,9 @@ async function expectNoSheet(page: Page): Promise<void> {
   await expect(canvasOf(page)).toHaveCount(0);
 }
 
-const trail = (page: Page) => page.getByRole('navigation', { name: 'Contracts' });
+function trail(page: Page) {
+  return page.getByRole('navigation', { name: 'Contracts' });
+}
 
 test.describe('вход из панели', () => {
   test('S-01.1 вход из панели одной связи: «Contracts (2)», путь, лист не показан', async ({
@@ -108,9 +110,9 @@ test.describe('вход из панели', () => {
       await expect(tid(page, 'contracts-hint'), name).toHaveCount(0);
     }
 
-    const c = (await canvasOf(page).boundingBox())!;
+    const canvasBox = (await canvasOf(page).boundingBox())!;
 
-    await page.mouse.click(c.x + c.width - 30, c.y + 30);
+    await page.mouse.click(canvasBox.x + canvasBox.width - 30, canvasBox.y + 30);
     await expect(entry).toHaveCount(0);
     await expect(tid(page, 'contracts-hint')).toHaveCount(0);
   });
@@ -189,13 +191,13 @@ test.describe('цепочка через очередь', () => {
     ['e_oq', 'e_qb_http', 'вторая связь не Async', false],
   ];
 
-  for (const [a, b, label, has] of PAIRS) {
+  for (const [first, second, label, has] of PAIRS) {
     test(`S-13.3 две связи — цепочка: ${label} (${has ? 'вход есть' : 'входа нет'})`, async ({
       page,
     }) => {
       await openWorld(page, QUEUE_WORLD);
-      await clickEdge(page, a);
-      await clickEdge(page, b, 'Shift');
+      await clickEdge(page, first);
+      await clickEdge(page, second, 'Shift');
 
       if (has) {
         await expect(chainEntry(page)).toHaveCount(1);

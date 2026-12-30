@@ -24,12 +24,25 @@ export const FIRST_SCHEMA = 'Diagram 1';
 
 type TestHandle = { failNextWrite(): void; setDelay(ms: number): void };
 
-export const status = (page: Page): Locator => tid(page, 'save-status');
-export const autosaveSwitch = (page: Page): Locator => tid(page, 'autosave-switch');
-export const saveButton = (page: Page): Locator => tid(page, 'btn-save');
-export const alerts = (page: Page): Locator => page.getByRole('alert');
-export const schemaItem = (page: Page, name: string): Locator =>
-  tid(page, 'schema-item').filter({ hasText: name });
+export function status(page: Page): Locator {
+  return tid(page, 'save-status');
+}
+
+export function autosaveSwitch(page: Page): Locator {
+  return tid(page, 'autosave-switch');
+}
+
+export function saveButton(page: Page): Locator {
+  return tid(page, 'btn-save');
+}
+
+export function alerts(page: Page): Locator {
+  return page.getByRole('alert');
+}
+
+export function schemaItem(page: Page, name: string): Locator {
+  return tid(page, 'schema-item').filter({ hasText: name });
+}
 
 /** `timeout` — для медленной записи: одна запись — несколько операций хранилища, каждая с задержкой. */
 export async function expectState(page: Page, state: SaveState, timeout = 5000): Promise<void> {
@@ -44,7 +57,7 @@ export async function failNextWrite(page: Page): Promise<void> {
 
 export async function setDelay(page: Page, ms: number): Promise<void> {
   await page.evaluate(
-    (v) => (window as unknown as { __SSD_TEST__: TestHandle }).__SSD_TEST__.setDelay(v),
+    (value) => (window as unknown as { __SSD_TEST__: TestHandle }).__SSD_TEST__.setDelay(value),
     ms,
   );
 }
@@ -74,9 +87,9 @@ export async function startPersistent(page: Page, autosave: boolean): Promise<vo
 export function recordDialogs(page: Page): string[] {
   const seen: string[] = [];
 
-  page.on('dialog', (d) => {
-    seen.push(d.type());
-    void d.accept();
+  page.on('dialog', (dialog) => {
+    seen.push(dialog.type());
+    void dialog.accept();
   });
 
   return seen;
@@ -103,10 +116,10 @@ export async function reopen(page: Page, schema = FIRST_SCHEMA): Promise<void> {
   await expect(item).toHaveAttribute('data-active', 'true');
 }
 
-export const reloadAndReopen = async (page: Page, schema = FIRST_SCHEMA): Promise<void> => {
+export async function reloadAndReopen(page: Page, schema = FIRST_SCHEMA): Promise<void> {
   await reloadToProjects(page);
   await reopen(page, schema);
-};
+}
 
 /** Узел с именем: бросок, имя. Выделение остаётся, чтобы следующую правку можно было сделать сразу. */
 export async function addSelectedNode(
@@ -173,9 +186,9 @@ export async function filesOf(page: Page, paths: { cPath: string; sPath: string 
   };
 
   return {
-    from: schema.edges.find((e) => e.id === 'e_oq')!.from.node,
+    from: schema.edges.find((edge) => edge.id === 'e_oq')!.from.node,
     direction: contracts.edges.e_oq![0]!.direction,
-    names: Object.values(contracts.edges).flatMap((list) => list.map((m) => m.name)),
+    names: Object.values(contracts.edges).flatMap((list) => list.map((message) => message.name)),
     place: schema.layout.nodes.n_o,
     nodes: schema.nodes.length,
   };

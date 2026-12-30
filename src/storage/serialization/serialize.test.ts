@@ -129,12 +129,12 @@ const CANONICAL_PROJECT = `{
 }
 `;
 
-function dataOf<T>(r: { ok: true; data: T } | { ok: false; errors: unknown }): T {
-  if (!r.ok) {
-    throw new Error(`expected ok, got ${JSON.stringify(r.errors)}`);
+function dataOf<Value>(result: { ok: true; data: Value } | { ok: false; errors: unknown }): Value {
+  if (!result.ok) {
+    throw new Error(`expected ok, got ${JSON.stringify(result.errors)}`);
   }
 
-  return r.data;
+  return result.data;
 }
 
 // An edge whose two ends are one node (decision of 2026-12-06): the file is written by hand.
@@ -297,14 +297,16 @@ describe('leading BOM (U+FEFF)', () => {
     for (const text of texts) {
       for (const result of [parseSchemaFile(text), parseProjectFile(text)]) {
         expect(result.ok).toBe(false);
-        expect(!result.ok && result.errors.map((e) => e.code)).toEqual(['invalid_json']);
+        expect(!result.ok && result.errors.map((error) => error.code)).toEqual(['invalid_json']);
       }
     }
 
     const projectInside = CANONICAL_PROJECT.replace('{\n', `{\n${BOM}`);
     const projectResult = parseProjectFile(projectInside);
 
-    expect(!projectResult.ok && projectResult.errors.map((e) => e.code)).toEqual(['invalid_json']);
+    expect(!projectResult.ok && projectResult.errors.map((error) => error.code)).toEqual([
+      'invalid_json',
+    ]);
   });
 });
 
@@ -578,7 +580,7 @@ describe('stable bytes for equal models', () => {
   });
 
   it('project files built in a different key order give identical bytes', () => {
-    const a: ProjectFile = {
+    const first: ProjectFile = {
       formatVersion: 1,
       id: 'p',
       name: 'P',
@@ -586,7 +588,7 @@ describe('stable bytes for equal models', () => {
       updatedAt: 'u',
       schemas: [{ id: 's2', file: 'f2.json', name: 'two', zz: 1, aa: 2 }],
     };
-    const b: ProjectFile = {
+    const second: ProjectFile = {
       schemas: [{ aa: 2, zz: 1, name: 'two', file: 'f2.json', id: 's2' }],
       updatedAt: 'u',
       createdAt: 'c',
@@ -612,8 +614,8 @@ describe('stable bytes for equal models', () => {
 }
 `;
 
-    expect(serializeProject(a)).toBe(expected);
-    expect(serializeProject(b)).toBe(expected);
+    expect(serializeProject(first)).toBe(expected);
+    expect(serializeProject(second)).toBe(expected);
   });
 
   it('does not change the model it writes', () => {
@@ -748,21 +750,21 @@ describe('unknown fields named like Object.prototype members', () => {
 
 describe('sparse arrays are written as JSON.stringify does (hole -> null)', () => {
   const sparse = (...parts: [number, unknown][]): unknown[] => {
-    const a: unknown[] = [];
+    const items: unknown[] = [];
 
-    for (const [i, v] of parts) {
-      a[i] = v;
+    for (const [i, part] of parts) {
+      items[i] = part;
     }
 
-    return a;
+    return items;
   };
 
   const trailing = (): unknown[] => {
-    const a: unknown[] = [1];
+    const items: unknown[] = [1];
 
-    a.length = 3;
+    items.length = 3;
 
-    return a;
+    return items;
   };
 
   const doc = {
@@ -801,17 +803,17 @@ describe('sparse arrays are written as JSON.stringify does (hole -> null)', () =
 });
 
 describe('arrays are walked by index, as JSON.stringify does (own Symbol.iterator is ignored)', () => {
-  const withIterator = <T>(items: T[]): T[] => {
+  const withIterator = <Item>(items: Item[]): Item[] => {
     Object.defineProperty(items, Symbol.iterator, {
       value: function* () {
-        yield 'from-iterator' as unknown as T;
+        yield 'from-iterator' as unknown as Item;
       },
     });
 
     return items;
   };
 
-  const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+  const clone = <Value>(value: Value): Value => JSON.parse(JSON.stringify(value)) as Value;
   const doc = {
     formatVersion: 1,
     schemaId: 's',

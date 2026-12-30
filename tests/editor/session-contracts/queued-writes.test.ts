@@ -4,13 +4,13 @@ import { createEditorStore } from '@/editor/core/store';
 import { createProjectWriteQueue } from '@/features/editor/screen/project-write-queue';
 import { createSessionContracts } from '@/features/editor/screen/session-contracts';
 import { serializeContracts } from '@/storage/serialization';
-import { docOf, http, world, type World, type WorldOptions } from './support';
+import { docOf, http, createWorld, type World, type WorldOptions } from './support';
 
 const COPY = /\.contracts\.\d{8}T\d{6}Z(-\d+)?\.bak\.json$/;
 
 /** The contracts part of Alpha over its own queue, with the view entered. */
 async function enterPart(options: WorldOptions) {
-  const alpha = await world(options);
+  const alpha = await createWorld(options);
   const onAside = vi.fn();
   const part = createSessionContracts({
     storage: alpha.storage,

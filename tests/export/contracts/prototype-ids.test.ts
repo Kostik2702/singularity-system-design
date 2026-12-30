@@ -17,19 +17,19 @@ type Spec = {
 function render(spec: Spec) {
   const nodes = [
     { id: 'svc', type: 'service', name: 'Svc' },
-    ...spec.queues.map((q) => ({ id: q.id, type: 'queue', name: `Queue ${q.id}` })),
+    ...spec.queues.map((queue) => ({ id: queue.id, type: 'queue', name: `Queue ${queue.id}` })),
   ];
-  const edges = spec.queues.map((q) => ({
-    id: q.edgeId,
+  const edges = spec.queues.map((queue) => ({
+    id: queue.edgeId,
     type: 'async',
     from: { node: 'svc' },
-    to: { node: q.id },
+    to: { node: queue.id },
   }));
   const names: string[] = [];
   const entries = spec.queues
-    .filter((q) => q.noEntry !== true)
-    .map((q, qi) => {
-      const list = q.contractIds.map((contractId, i) => {
+    .filter((queue) => queue.noEntry !== true)
+    .map((queue, qi) => {
+      const list = queue.contractIds.map((contractId, i) => {
         const name = `Msg${qi}x${i}`; // no '_' : a heading escapes it
 
         names.push(name);
@@ -44,22 +44,22 @@ function render(spec: Spec) {
         };
       });
 
-      return `${JSON.stringify(q.edgeId)}:${JSON.stringify(list)}`;
+      return `${JSON.stringify(queue.edgeId)}:${JSON.stringify(list)}`;
     });
   const parsed = JSON.parse(`{${entries.join(',')}}`) as Record<string, unknown>;
   const doc = { ...emptyContractsFile('s'), edges: parsed };
-  const nameOf = new Map(nodes.map((n) => [n.id, n.name] as const));
+  const nameOf = new Map(nodes.map((node) => [node.id, node.name] as const));
   const out = createContractsMarkdown(RU_LABELS)
     .render(blankSchema({ nodes, edges } as never), doc as never, nameOf)
-    .map((b) => b.join('\n'))
+    .map((block) => block.join('\n'))
     .join('\n\n');
-  const headings = [...out.matchAll(/<a id="([^"]*)"><\/a>([^\n]*)/g)].map((m) => ({
-    anchor: m[1]!,
-    text: m[2]!,
+  const headings = [...out.matchAll(/<a id="([^"]*)"><\/a>([^\n]*)/g)].map((match) => ({
+    anchor: match[1]!,
+    text: match[2]!,
   }));
-  const links = [...out.matchAll(/\[([^\]]*)\]\(#([^)]*)\)/g)].map((m) => ({
-    text: m[1]!,
-    anchor: m[2]!,
+  const links = [...out.matchAll(/\[([^\]]*)\]\(#([^)]*)\)/g)].map((match) => ({
+    text: match[1]!,
+    anchor: match[2]!,
   }));
 
   return { names, headings, links };
@@ -73,20 +73,20 @@ function expectConsistent(spec: Spec, messages: number) {
   expect(headings).toHaveLength(messages);
 
   for (const name of names) {
-    expect(headings.filter((h) => h.text.includes(name))).toHaveLength(1);
+    expect(headings.filter((heading) => heading.text.includes(name))).toHaveLength(1);
   }
 
   // anchors unique
-  expect(new Set(headings.map((h) => h.anchor)).size).toBe(messages);
+  expect(new Set(headings.map((heading) => heading.anchor)).size).toBe(messages);
   // control: the links exist, so the checks below are not vacuous
   expect(links.length).toBeGreaterThanOrEqual(messages);
 
   // no dangling link; a link leads to the heading of the message it names
   for (const link of links) {
-    const target = headings.find((h) => h.anchor === link.anchor);
+    const target = headings.find((heading) => heading.anchor === link.anchor);
 
     expect(target, `dangling #${link.anchor}`).toBeDefined();
-    const name = names.find((n) => link.text.includes(n))!;
+    const name = names.find((candidate) => link.text.includes(candidate))!;
 
     expect(name, `link text ${link.text}`).toBeDefined();
     expect(target!.text).toContain(name);

@@ -65,19 +65,19 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
   return page.evaluate(
     async ([data, cv]) => {
       const bmp = await createImageBitmap(new Blob([Uint8Array.from(data)], { type: 'image/png' }));
-      const c = document.createElement('canvas');
+      const element = document.createElement('canvas');
 
-      c.width = bmp.width;
-      c.height = bmp.height;
-      const ctx = c.getContext('2d')!;
+      element.width = bmp.width;
+      element.height = bmp.height;
+      const ctx = element.getContext('2d')!;
 
       ctx.drawImage(bmp, 0, 0);
-      const { width: w, height: h } = bmp;
-      const px = ctx.getImageData(0, 0, w, h).data;
-      const near = (i: number, ref: number[], t: number) =>
-        Math.abs(px[i]! - ref[0]!) <= t &&
-        Math.abs(px[i + 1]! - ref[1]!) <= t &&
-        Math.abs(px[i + 2]! - ref[2]!) <= t;
+      const { width, height } = bmp;
+      const px = ctx.getImageData(0, 0, width, height).data;
+      const near = (i: number, ref: number[], tolerance: number) =>
+        Math.abs(px[i]! - ref[0]!) <= tolerance &&
+        Math.abs(px[i + 1]! - ref[1]!) <= tolerance &&
+        Math.abs(px[i + 2]! - ref[2]!) <= tolerance;
       let dark = 0;
 
       for (let i = 0; i < px.length; i += 4) {
@@ -90,19 +90,19 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
 
       // Штамп: нижние 112 css-px листа (28 * 4) при pixelRatio 2 = 224 px, правая треть.
       const inkIn = (x0: number, y0: number, x1: number, y1: number) => {
-        let n = 0;
+        let count = 0;
 
         for (let y = y0; y < y1; y += 1) {
           for (let x = x0; x < x1; x += 1) {
-            const i = (y * w + x) * 4;
+            const i = (y * width + x) * 4;
 
             if (!near(i, cv!, 12)) {
-              n += 1;
+              count += 1;
             }
           }
         }
 
-        return n;
+        return count;
       };
 
       let far = -1;
@@ -110,40 +110,40 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
 
       for (let y = 0; y < 100; y += 1) {
         for (let x = 0; x < 100; x += 1) {
-          const i = (y * w + x) * 4;
-          const d =
+          const i = (y * width + x) * 4;
+          const distance =
             Math.abs(px[i]! - cv![0]!) +
             Math.abs(px[i + 1]! - cv![1]!) +
             Math.abs(px[i + 2]! - cv![2]!);
 
-          if (d > far) {
-            far = d;
+          if (distance > far) {
+            far = distance;
             gridDot = [px[i]!, px[i + 1]!, px[i + 2]!];
           }
         }
       }
 
       const band = 224;
-      const x0 = Math.floor((w * 2) / 3);
+      const x0 = Math.floor((width * 2) / 3);
 
       return {
-        width: w,
-        height: h,
+        width,
+        height,
         corner: [px[0]!, px[1]!, px[2]!] as Rgb,
         otherCorners: [
-          [w - 1, 0],
-          [0, h - 1],
-          [w - 1, h - 1],
+          [width - 1, 0],
+          [0, height - 1],
+          [width - 1, height - 1],
         ].map(([x, y]) => {
-          const i = (y! * w + x!) * 4;
+          const i = (y! * width + x!) * 4;
 
           return [px[i]!, px[i + 1]!, px[i + 2]!] as Rgb;
         }),
-        darkShare: dark / (w * h),
+        darkShare: dark / (width * height),
         gridInk: inkIn(0, 0, 100, 100),
         gridDot: gridDot as Rgb,
-        stampInk: inkIn(x0, h - band, w, h),
-        controlInk: inkIn(0, h - 20, 20, h),
+        stampInk: inkIn(x0, height - band, width, height),
+        controlInk: inkIn(0, height - 20, 20, height),
       };
     },
     [bytes, canvas] as const,
@@ -167,26 +167,31 @@ async function exportPng(page: Page): Promise<number[]> {
   return files[0]!.bytes;
 }
 
-const attr = (page: Page) =>
-  page.evaluate(() => document.documentElement.getAttribute('data-theme'));
-const liveCanvas = (page: Page) =>
-  page.evaluate(() =>
+function attr(page: Page) {
+  return page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+}
+
+function liveCanvas(page: Page) {
+  return page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--color-canvas').trim(),
   );
-const liveGrid = (page: Page) =>
-  page.evaluate(() =>
+}
+
+function liveGrid(page: Page) {
+  return page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--color-grid').trim(),
   );
+}
 
 test.beforeEach(async ({ page }) => {
   await seedProjects(page, PROJECTS);
 });
 
 function expectRgb(actual: Rgb, expected: Rgb, what: string): void {
-  for (let k = 0; k < 3; k += 1) {
+  for (let i = 0; i < 3; i += 1) {
     expect(
-      Math.abs(actual[k]! - expected[k]!),
-      `${what}, канал ${k}: ${actual} против ${expected}`,
+      Math.abs(actual[i]! - expected[i]!),
+      `${what}, канал ${i}: ${actual} против ${expected}`,
     ).toBeLessThanOrEqual(CHANNEL_TOLERANCE);
   }
 }
@@ -201,7 +206,9 @@ test.describe('PNG-экспорт повторяет тему приложени
       const png = await analyse(page, await exportPng(page), CANVAS[mode]);
 
       expectRgb(png.corner, CANVAS[mode], 'левый верхний пиксель');
-      png.otherCorners.forEach((c, k) => expectRgb(c, CANVAS[mode], `угол ${k + 2}`));
+      png.otherCorners.forEach((color, index) =>
+        expectRgb(color, CANVAS[mode], `угол ${index + 2}`),
+      );
       // контроль: ожидание отличается от цвета листа другой темы, значит проверка различает темы
       expect(Math.abs(CANVAS[mode][0] - CANVAS[other][0])).toBeGreaterThan(60);
       expect(await liveCanvas(page), 'живая переменная темы совпадает с ожиданием').toBe(
@@ -226,13 +233,13 @@ test.describe('PNG-экспорт повторяет тему приложени
       // захват идёт по листу вне экрана: живой холст он не трогает, инлайн-заливки там нет; контроль — кружки найдены
       const dots = await page.evaluate(() =>
         [...document.querySelectorAll<SVGElement>('.react-flow pattern circle')].map(
-          (c) => c.getAttribute('style') ?? '',
+          (element) => element.getAttribute('style') ?? '',
         ),
       );
 
       expect(dots.length, 'контроль: кружок сетки в живом холсте найден').toBeGreaterThan(0);
-      dots.forEach((s) =>
-        expect(s, 'инлайн-стиль кружка после экспорта').not.toMatch(/fill|stroke/),
+      dots.forEach((dot) =>
+        expect(dot, 'инлайн-стиль кружка после экспорта').not.toMatch(/fill|stroke/),
       );
       expect(png.stampInk, 'штамп в правом нижнем углу').toBeGreaterThan(0);
       expect(png.controlInk, 'контроль: в левом нижнем углу листа пусто').toBe(0);

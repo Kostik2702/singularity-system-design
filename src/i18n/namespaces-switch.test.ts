@@ -10,10 +10,14 @@ let held: Partial<Record<Lang, { resolve(): void; reject(): void }>>;
 let mod: typeof import('./index');
 let seen: string[];
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+function flush() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 /** Запрос дошёл до файла: под нагрузкой `import()` занимает больше одного тика. */
-const asked = (lng: Lang) => vi.waitFor(() => expect(held[lng]).toBeDefined());
+function asked(lng: Lang) {
+  return vi.waitFor(() => expect(held[lng]).toBeDefined());
+}
 
 /** Файл контрактов языка: задерживается до `held[lng]`, остальные приходят сразу. */
 function mockFiles(delayed: readonly Lang[]): void {
@@ -48,8 +52,11 @@ async function open(delayed: readonly Lang[], viewOpen = true): Promise<void> {
   i18next.on('languageChanged', (lng) => seen.push(lng));
 }
 
-const title = () =>
-  (mod.i18n.t as (key: string, options: object) => string)('view.title', { ns: 'contracts' });
+function title() {
+  return (mod.i18n.t as (key: string, options: object) => string)('view.title', {
+    ns: 'contracts',
+  });
+}
 
 beforeEach(() => {
   vi.resetModules();

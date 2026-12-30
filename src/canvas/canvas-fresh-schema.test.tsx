@@ -18,7 +18,9 @@ vi.mock('@xyflow/react', async (importOriginal) => {
   return withCapturedReactFlow(await importOriginal<typeof import('@xyflow/react')>(), flow);
 });
 
-const handlers = () => flow.props as ReactFlowProps;
+function handlers() {
+  return flow.props as ReactFlowProps;
+}
 
 beforeAll(() => {
   initI18n('en');
@@ -39,15 +41,16 @@ function openThenChange(change: (store: EditorStore) => void): EditorStore {
   return store;
 }
 
-const addNode = (store: EditorStore, id: string, type = 'service') =>
-  store.getState().dispatch({
+function addNode(store: EditorStore, id: string, type = 'service') {
+  return store.getState().dispatch({
     type: 'addNode',
     args: { id, type, name: id, position: { x: 480, y: 0 } },
   });
+}
 
 describe('Canvas handlers see the schema of the event, not of the opening', () => {
   it('onConnect adds the edge to a node that was added after the sheet opened', () => {
-    const store = openThenChange((s) => addNode(s, 'n_new'));
+    const store = openThenChange((editorStore) => addNode(editorStore, 'n_new'));
 
     act(() =>
       handlers().onConnect?.({
@@ -64,7 +67,7 @@ describe('Canvas handlers see the schema of the event, not of the opening', () =
   });
 
   it('onConnectEnd adds the edge when a drag ends on the body of a node that was added after opening', () => {
-    const store = openThenChange((s) => addNode(s, 'n_new'));
+    const store = openThenChange((editorStore) => addNode(editorStore, 'n_new'));
     const body = document.createElement('div');
 
     body.dataset.nodeId = 'n_new';
@@ -98,25 +101,29 @@ describe('Canvas handlers see the schema of the event, not of the opening', () =
       handlers().isValidConnection?.({ source, target, sourceHandle: null, targetHandle: null });
 
     it('accepts a node that was added after opening', () => {
-      openThenChange((s) => addNode(s, 'n_new'));
+      openThenChange((editorStore) => addNode(editorStore, 'n_new'));
       expect(valid('n_ui', 'n_new')).toBe(true);
     });
 
     it('refuses a node that became a note after opening', () => {
-      openThenChange((s) =>
-        s.getState().dispatch({ type: 'updateNode', id: 'n_ext', patch: { type: 'note' } }),
+      openThenChange((editorStore) =>
+        editorStore
+          .getState()
+          .dispatch({ type: 'updateNode', id: 'n_ext', patch: { type: 'note' } }),
       );
       expect(valid('n_ui', 'n_ext')).toBe(false);
     });
 
     it('refuses a node that was removed after opening', () => {
-      openThenChange((s) => s.getState().dispatch({ type: 'removeNodes', ids: ['n_ext'] }));
+      openThenChange((editorStore) =>
+        editorStore.getState().dispatch({ type: 'removeNodes', ids: ['n_ext'] }),
+      );
       expect(valid('n_ui', 'n_ext')).toBe(false);
     });
   });
 
   it('onNodesChange moves a node that was added after opening', () => {
-    const store = openThenChange((s) => addNode(s, 'n_new'));
+    const store = openThenChange((editorStore) => addNode(editorStore, 'n_new'));
     const changes = [
       { type: 'position', id: 'n_new', position: { x: 80, y: 40 }, dragging: false },
     ];
@@ -130,8 +137,8 @@ describe('Canvas handlers see the schema of the event, not of the opening', () =
   });
 
   it('onBeforeDelete removes an edge that was added after opening', async () => {
-    const store = openThenChange((s) =>
-      s.getState().dispatch({
+    const store = openThenChange((editorStore) =>
+      editorStore.getState().dispatch({
         type: 'addEdge',
         args: { id: 'e_new', type: 'generic', from: 'n_ui', to: 'n_odd' },
       }),
@@ -143,6 +150,6 @@ describe('Canvas handlers see the schema of the event, not of the opening', () =
         NonNullable<typeof before>
       >[0]);
     });
-    expect(store.getState().schema.edges.map((e) => e.id)).toEqual(['e_1']);
+    expect(store.getState().schema.edges.map((edge) => edge.id)).toEqual(['e_1']);
   });
 });

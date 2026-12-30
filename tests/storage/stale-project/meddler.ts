@@ -30,22 +30,23 @@ export function writtenBy(
   schemaId: string,
   unreadable: boolean,
 ): { path: string; is: boolean | undefined } {
-  const isC = (e: Event) => e.path.endsWith('.contracts.json');
-  const mine = events.filter((e) => e.who === 'window');
-  const wrote = mine.findLast((e) => e.op === 'writeText' && isC(e) && !e.failed);
+  const isC = (event: Event) => event.path.endsWith('.contracts.json');
+  const mine = events.filter((event) => event.who === 'window');
+  const wrote = mine.findLast((event) => event.op === 'writeText' && isC(event) && !event.failed);
 
   if (wrote === undefined) {
     return { path: '', is: false };
   }
 
   const look = mine.find(
-    (e) => e.at > wrote.at && e.op === 'readText' && e.path === `${dir}/project.json`,
+    (event) =>
+      event.at > wrote.at && event.op === 'readText' && event.path === `${dir}/project.json`,
   );
   const schemas =
     look === undefined || look.failed || look.after === null
       ? []
       : (JSON.parse(look.after) as { schemas: { id: string; file: string }[] }).schemas;
-  const file = schemas.find((e) => e.id === schemaId)?.file;
+  const file = schemas.find((schema) => schema.id === schemaId)?.file;
 
   if (file !== undefined && !file.startsWith('schemas/')) {
     return { path: file, is: false };
@@ -53,7 +54,9 @@ export function writtenBy(
 
   const path =
     file === undefined ? wrote.path : `${dir}/${file.replace(/\.json$/, '.contracts.json')}`;
-  const check = mine.findLast((e) => e.at > wrote.at && e.op === 'readBytes' && e.path === path);
+  const check = mine.findLast(
+    (event) => event.at > wrote.at && event.op === 'readBytes' && event.path === path,
+  );
 
   if (check?.failed && check === mine[mine.length - 1]) {
     return { path, is: unreadable };
@@ -61,7 +64,9 @@ export function writtenBy(
 
   // a name that is not the one written must have been looked at: without a look the disk is what counts
   const since = check?.at ?? (path === wrote.path ? wrote.at : Infinity);
-  const later = events.some((e) => e.who === 'outside' && e.path === path && e.at > since);
+  const later = events.some(
+    (event) => event.who === 'outside' && event.path === path && event.at > since,
+  );
 
   return { path, is: later ? undefined : files.get(path) === wrote.after };
 }
@@ -91,12 +96,12 @@ export class Meddler implements StorageAdapter {
   async files(dir = this.dir): Promise<Map<string, string>> {
     const all = new Map<string, string>();
 
-    for (const e of await this.inner.list(dir)) {
-      const path = this.inner.join(dir, e.name);
+    for (const entry of await this.inner.list(dir)) {
+      const path = this.inner.join(dir, entry.name);
 
-      if (e.kind === 'dir') {
-        for (const [p, t] of await this.files(path)) {
-          all.set(p, t);
+      if (entry.kind === 'dir') {
+        for (const [file, text] of await this.files(path)) {
+          all.set(file, text);
         }
       } else {
         all.set(path, await this.inner.readText(path));
@@ -132,10 +137,10 @@ export class Meddler implements StorageAdapter {
   private async text(path: string): Promise<string | null> {
     return this.inner.readText(path).catch(() => null);
   }
-  private async go<T>(op: Op, path: string, call: () => Promise<T>): Promise<T> {
+  private async go<Value>(op: Op, path: string, call: () => Promise<Value>): Promise<Value> {
     this.calls += 1;
-    const n = this.calls;
-    const act = this.acts.get(n);
+    const index = this.calls;
+    const act = this.acts.get(index);
 
     if (act !== undefined) {
       await this.outside(act);
@@ -146,7 +151,7 @@ export class Meddler implements StorageAdapter {
     const note = (failed: boolean, after: string | null) =>
       this.events.push({ at, who: 'window', op, path, failed, before, after });
 
-    if (this.failures.has(n)) {
+    if (this.failures.has(index)) {
       note(true, before);
 
       throw new StorageError('io', `broken ${op}: ${path}`, { path });

@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SLICED_ABOVE_CHARS, encodeTextSliced, orderedByKey, pathKey } from './encode-sliced';
 
-const reference = (text: string): Uint8Array => new TextEncoder().encode(text);
+function reference(text: string): Uint8Array {
+  return new TextEncoder().encode(text);
+}
 
 /** Byte for byte; compared as numbers because jsdom's `Uint8Array` is not the realm of `TextEncoder`'s. */
 function expectSameBytes(actual: Uint8Array, text: string): void {
@@ -25,11 +27,11 @@ function random(seed: number): () => number {
 
   return () => {
     state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
 
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -46,7 +48,9 @@ function randomText(next: () => number, length: number): string {
   return text;
 }
 
-const noYield = () => Promise.resolve();
+function noYield() {
+  return Promise.resolve();
+}
 
 describe('encodeTextSliced: the bytes', () => {
   // a piece of 2 characters and everything cut at once: every boundary of a short text is tried
@@ -94,7 +98,11 @@ describe('encodeTextSliced: the bytes', () => {
     const slow = vi.spyOn(performance, 'now');
     let clock = 0;
 
-    slow.mockImplementation(() => (clock += 100)); // every check finds the slice over
+    slow.mockImplementation(() => {
+      clock += 100;
+
+      return clock;
+    }); // every check finds the slice over
 
     try {
       const options = { chunkChars: 4, slicedAboveChars: 20, yieldToMain, sliceMs: 8 };
@@ -128,7 +136,11 @@ describe('encodeTextSliced: giving the main thread back', () => {
   function steppedClock(step: number): () => number {
     let clock = 0;
 
-    vi.spyOn(performance, 'now').mockImplementation(() => (clock += step));
+    vi.spyOn(performance, 'now').mockImplementation(() => {
+      clock += step;
+
+      return clock;
+    });
 
     return () => clock;
   }

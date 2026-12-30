@@ -23,17 +23,18 @@ import { parseSchemaFile } from '@/model/schema/parse';
 
 const FIX = join(__dirname, '..', '..', 'fixtures', 'format', 'good', 'chat-full.schema.json');
 const fixtureText = readFileSync(FIX, 'utf8');
-const deepFreeze = <T>(v: T): T => {
-  if (typeof v === 'object' && v !== null) {
-    for (const k of Object.keys(v)) {
-      deepFreeze((v as Record<string, unknown>)[k]);
+
+function deepFreeze<Value>(value: Value): Value {
+  if (typeof value === 'object' && value !== null) {
+    for (const key of Object.keys(value)) {
+      deepFreeze((value as Record<string, unknown>)[key]);
     }
 
-    Object.freeze(v);
+    Object.freeze(value);
   }
 
-  return v;
-};
+  return value;
+}
 
 // ---------- I1 / I2: index on the edge (criterion 3, 3.2.4, C-18) ----------
 describe('I: contractCount index', () => {
@@ -79,18 +80,18 @@ describe('I: contractCount index', () => {
     '-0',
     '0.5',
   ])('I2 invalid contractCount %s reads as absent; the schema opens', (literal) => {
-    const r = parseSchemaFile(withCount(literal));
+    const result = parseSchemaFile(withCount(literal));
 
-    expect(r.ok).toBe(true);
+    expect(result.ok).toBe(true);
 
-    if (!r.ok || !plain.ok) {
+    if (!result.ok || !plain.ok) {
       return;
     }
 
-    expect(r.warnings).toEqual(plain.warnings);
-    expect(Object.hasOwn(r.data.edges[0]!, 'contractCount')).toBe(false);
-    expect(contractCount(r.data.edges[0]!)).toBe(0);
-    expect(r.data).toStrictEqual(plain.data);
+    expect(result.warnings).toEqual(plain.warnings);
+    expect(Object.hasOwn(result.data.edges[0]!, 'contractCount')).toBe(false);
+    expect(contractCount(result.data.edges[0]!)).toBe(0);
+    expect(result.data).toStrictEqual(plain.data);
   });
 
   it.each([
@@ -100,35 +101,35 @@ describe('I: contractCount index', () => {
     ['200', 200],
     ['3500', 3500],
     ['9007199254740991', 9007199254740991],
-  ])('I2+ valid contractCount %s is kept', (literal, n) => {
-    const r = parseSchemaFile(withCount(literal));
+  ])('I2+ valid contractCount %s is kept', (literal, count) => {
+    const result = parseSchemaFile(withCount(literal));
 
-    expect(r.ok).toBe(true);
+    expect(result.ok).toBe(true);
 
-    if (!r.ok) {
+    if (!result.ok) {
       return;
     }
 
-    expect(r.data.edges[0]!.contractCount).toBe(n);
-    expect(contractCount(r.data.edges[0]!)).toBe(n);
+    expect(result.data.edges[0]!.contractCount).toBe(count);
+    expect(contractCount(result.data.edges[0]!)).toBe(count);
   });
 
   it('I3 contractCount() on hand-made edges (raw values, not through parse)', () => {
-    const e = (v: unknown) =>
+    const edge = (value: unknown) =>
       ({
         id: 'e',
         type: 'http',
         from: { node: 'a' },
         to: { node: 'b' },
-        contractCount: v,
+        contractCount: value,
       }) as unknown as SchemaEdge;
 
-    for (const v of [0, -1, 1.5, '3', null, Infinity, NaN, 2 ** 60, undefined, true, -0]) {
-      expect(contractCount(e(v))).toBe(0);
+    for (const value of [0, -1, 1.5, '3', null, Infinity, NaN, 2 ** 60, undefined, true, -0]) {
+      expect(contractCount(edge(value))).toBe(0);
     }
 
-    expect(contractCount(e(1))).toBe(1);
-    expect(contractCount(e(7))).toBe(7);
+    expect(contractCount(edge(1))).toBe(1);
+    expect(contractCount(edge(7))).toBe(7);
   });
 });
 
@@ -150,16 +151,16 @@ describe('F: contracts file', () => {
 
     input.zzz = 1;
     input.aaa = { b: [1, { c: null }] };
-    const r = parseContractsFile(input);
+    const result = parseContractsFile(input);
 
-    expect(r.ok).toBe(true);
+    expect(result.ok).toBe(true);
 
-    if (!r.ok) {
+    if (!result.ok) {
       return;
     }
 
-    expect(r.data).toStrictEqual(input);
-    expect(r.data.aaa).toStrictEqual({ b: [1, { c: null }] });
+    expect(result.data).toStrictEqual(input);
+    expect(result.data.aaa).toStrictEqual({ b: [1, { c: null }] });
     expect([...CONTRACTS_FILE_KEYS]).toEqual(['formatVersion', 'schemaId', 'edges']);
   });
 
@@ -183,29 +184,29 @@ describe('F: contracts file', () => {
       '{"formatVersion":1,"schemaId":"s","edges":{"e":[5,{"form":"soap","x":{"__proto__":2}}]}}',
     ],
   ])('F2 __proto__ at %s is refused with reserved_key', (_where, text) => {
-    const r = parseContractsFile(JSON.parse(text));
+    const result = parseContractsFile(JSON.parse(text));
 
-    expect(r.ok).toBe(false);
+    expect(result.ok).toBe(false);
 
-    if (r.ok) {
+    if (result.ok) {
       return;
     }
 
-    expect(r.errors.some((e) => e.code === 'reserved_key')).toBe(true);
+    expect(result.errors.some((issue) => issue.code === 'reserved_key')).toBe(true);
   });
 
   it('F2 control: constructor / prototype / toString keys are ordinary', () => {
     const text =
       '{"formatVersion":1,"schemaId":"s","edges":{"constructor":[{"id":"c","form":"x","prototype":1,"toString":2}]},"constructor":3}';
-    const r = parseContractsFile(JSON.parse(text));
+    const result = parseContractsFile(JSON.parse(text));
 
-    expect(r.ok).toBe(true);
+    expect(result.ok).toBe(true);
 
-    if (!r.ok) {
+    if (!result.ok) {
       return;
     }
 
-    expect(contractsOf(r.data, 'constructor')).toHaveLength(1);
+    expect(contractsOf(result.data, 'constructor')).toHaveLength(1);
   });
 
   it.each([
@@ -228,28 +229,28 @@ describe('F: contracts file', () => {
 
   it('F3 control: the envelope takes any element and an empty edges map', () => {
     expect(parseContractsFile({ formatVersion: 1, schemaId: 's', edges: {} }).ok).toBe(true);
-    const r = parseContractsFile({
+    const result = parseContractsFile({
       formatVersion: 1,
       schemaId: 's',
       edges: { e: [1, null, 'x', {}, [], { form: 'soap' }] },
     });
 
-    expect(r.ok).toBe(true);
+    expect(result.ok).toBe(true);
   });
 
   it('F4 prototype names are not edges: contractsOf / readEdgeContracts', () => {
-    const r = parseContractsFile(JSON.parse(ARCH_EXAMPLE));
+    const result = parseContractsFile(JSON.parse(ARCH_EXAMPLE));
 
-    if (!r.ok) {
+    if (!result.ok) {
       throw new Error('example must parse');
     }
 
     for (const id of ['constructor', 'toString', 'hasOwnProperty', '__proto__', 'valueOf']) {
-      expect(contractsOf(r.data, id)).toEqual([]);
-      expect(readEdgeContracts(r.data, id)).toEqual([]);
+      expect(contractsOf(result.data, id)).toEqual([]);
+      expect(readEdgeContracts(result.data, id)).toEqual([]);
     }
 
-    expect(contractsOf(r.data, 'e_auth')).toHaveLength(1);
+    expect(contractsOf(result.data, 'e_auth')).toHaveLength(1);
   });
 });
 
@@ -331,12 +332,12 @@ const FULL: Record<string, Record<string, unknown>> = {
 describe('R: readContract', () => {
   it.each(Object.keys(FULL))('R1 a full %s contract is known and equal to the input', (form) => {
     const raw = deepFreeze(structuredClone(FULL[form]!));
-    const r = readContract(raw);
+    const result = readContract(raw);
 
-    expect(r.isKnown).toBe(true);
+    expect(result.isKnown).toBe(true);
 
-    if (r.isKnown) {
-      expect(r.contract).toStrictEqual(raw);
+    if (result.isKnown) {
+      expect(result.contract).toStrictEqual(raw);
     }
   });
 
@@ -345,12 +346,12 @@ describe('R: readContract', () => {
     (form) => {
       const raw = deepFreeze({ id: 'c', form, zzz: { a: [1] } });
       const text = JSON.stringify(raw);
-      const r = readContract(raw);
+      const result = readContract(raw);
 
-      expect(r).toEqual({ isKnown: false, raw, reason: 'unknown_form' });
+      expect(result).toEqual({ isKnown: false, raw, reason: 'unknown_form' });
 
-      if (!r.isKnown) {
-        expect(r.raw).toBe(raw);
+      if (!result.isKnown) {
+        expect(result.raw).toBe(raw);
       }
 
       expect(JSON.stringify(raw)).toBe(text);
@@ -375,66 +376,71 @@ describe('R: readContract', () => {
     ['form number', { id: 'c', form: 1 }],
   ])('R1 damaged (%s) comes back as the same object, reason invalid', (_n, raw) => {
     deepFreeze(raw);
-    const r = readContract(raw);
+    const result = readContract(raw);
 
-    expect(r.isKnown).toBe(false);
+    expect(result.isKnown).toBe(false);
 
-    if (!r.isKnown) {
-      expect(r.reason).toBe('invalid');
-      expect(r.raw).toBe(raw);
+    if (!result.isKnown) {
+      expect(result.reason).toBe('invalid');
+      expect(result.raw).toBe(raw);
     }
   });
 
   it.each([null, 5, 'x', [], [{ id: 'c', form: 'http' }], true])(
     'R1 non-object %j is invalid, same value',
     (raw) => {
-      const r = readContract(raw);
+      const result = readContract(raw);
 
-      expect(r.isKnown).toBe(false);
+      expect(result.isKnown).toBe(false);
 
-      if (!r.isKnown) {
-        expect(r.reason).toBe('invalid');
-        expect(r.raw).toBe(raw);
+      if (!result.isKnown) {
+        expect(result.reason).toBe('invalid');
+        expect(result.raw).toBe(raw);
       }
     },
   );
 
   it('R2 known contracts keep unknown keys at every level (FR-95 parts of a newer version)', () => {
-    const X = { future: [1, { deep: null }] };
+    const fixtureX = { future: [1, { deep: null }] };
     const cases = [
       {
         ...FULL.http,
-        x: X,
-        responsibility: { from: 'a', x: X },
-        body: [{ id: 'p', name: 'n', type: 't', x: X }],
+        x: fixtureX,
+        responsibility: { from: 'a', x: fixtureX },
+        body: [{ id: 'p', name: 'n', type: 't', x: fixtureX }],
         responses: [
-          { id: 'r', status: 404, x: X, body: [{ id: 'q', name: 'm', type: 't', x: X }] },
+          {
+            id: 'r',
+            status: 404,
+            x: fixtureX,
+            body: [{ id: 'q', name: 'm', type: 't', x: fixtureX }],
+          },
         ],
       },
       {
         ...FULL.grpc,
-        x: X,
-        request: { message: 'Q', x: X },
-        errors: [{ id: 'g', status: 'INTERNAL', x: X }],
+        x: fixtureX,
+        request: { message: 'Q', x: fixtureX },
+        errors: [{ id: 'g', status: 'INTERNAL', x: fixtureX }],
       },
       {
         ...FULL.websocket,
-        message: { name: 'm', direction: 'forward', x: X },
-        replies: [{ id: 'w', name: 'r', direction: 'backward', x: X }],
-        errors: [{ id: 'k', code: '1', x: X }],
+        message: { name: 'm', direction: 'forward', x: fixtureX },
+        replies: [{ id: 'w', name: 'r', direction: 'backward', x: fixtureX }],
+        errors: [{ id: 'k', code: '1', x: fixtureX }],
       },
-      { ...FULL.async, x: X, payload: [{ id: 'p', name: 'n', type: 'uuid', x: X }] },
-      { ...FULL.data, x: X, result: [{ id: 'p', name: 'n', type: 't', x: X }] },
-      { ...FULL.generic, x: X, output: [{ id: 'p', name: 'n', type: 't', x: X }] },
+      { ...FULL.async, x: fixtureX, payload: [{ id: 'p', name: 'n', type: 'uuid', x: fixtureX }] },
+      { ...FULL.data, x: fixtureX, result: [{ id: 'p', name: 'n', type: 't', x: fixtureX }] },
+      { ...FULL.generic, x: fixtureX, output: [{ id: 'p', name: 'n', type: 't', x: fixtureX }] },
     ];
 
     for (const raw of cases) {
-      const r = readContract(deepFreeze(raw));
+      const result = readContract(deepFreeze(raw));
 
-      expect(r.isKnown, JSON.stringify(raw)).toBe(true);
+      expect(result.isKnown, JSON.stringify(raw)).toBe(true);
 
-      if (r.isKnown) {
-        expect(r.contract).toStrictEqual(raw);
+      if (result.isKnown) {
+        expect(result.contract).toStrictEqual(raw);
       }
     }
   });
@@ -451,37 +457,40 @@ describe('R: readContract', () => {
   });
 
   it('R3 readEdgeContracts: second and later equal ids are duplicate_id, same objects', () => {
-    const a = { id: 'c', form: 'generic', operation: 'x' };
-    const b = { id: 'c', form: 'generic', operation: 'y' };
-    const c = { id: 'c', form: 'soap' };
-    const doc = { formatVersion: 1 as const, schemaId: 's', edges: { e: [a, b, c] } };
+    const first = { id: 'c', form: 'generic', operation: 'x' };
+    const second = { id: 'c', form: 'generic', operation: 'y' };
+    const third = { id: 'c', form: 'soap' };
+    const doc = { formatVersion: 1 as const, schemaId: 's', edges: { e: [first, second, third] } };
     const reads = readEdgeContracts(doc, 'e');
 
     expect(reads[0]!.isKnown).toBe(true);
-    expect(reads[1]).toEqual({ isKnown: false, raw: b, reason: 'duplicate_id' });
-    expect(reads[2]).toEqual({ isKnown: false, raw: c, reason: 'duplicate_id' });
+    expect(reads[1]).toEqual({ isKnown: false, raw: second, reason: 'duplicate_id' });
+    expect(reads[2]).toEqual({ isKnown: false, raw: third, reason: 'duplicate_id' });
 
     if (!reads[1]!.isKnown) {
-      expect(reads[1]!.raw).toBe(b);
+      expect(reads[1]!.raw).toBe(second);
     }
   });
 });
 
 // ---------- D / FL: describeContract and flow (criteria 6, 7) ----------
-const read = (raw: Record<string, unknown>) => readContract(raw);
-const known = (raw: Record<string, unknown>) => {
-  const r = read(raw);
+function read(raw: Record<string, unknown>) {
+  return readContract(raw);
+}
 
-  if (!r.isKnown) {
+function known(raw: Record<string, unknown>) {
+  const result = read(raw);
+
+  if (!result.isKnown) {
     throw new Error(`not known: ${JSON.stringify(raw)}`);
   }
 
-  return r;
-};
+  return result;
+}
 
 describe('D / FL: describeContract', () => {
   it('FL1 Gherkin: HTTP POST /oauth/token with 401, 200, 400 given out of order', () => {
-    const d = describeContract(
+    const description = describeContract(
       known({
         id: 'c',
         form: 'http',
@@ -496,34 +505,34 @@ describe('D / FL: describeContract', () => {
       'http',
     );
 
-    expect(d.flow!.request.dir).toBe('forward');
-    expect(d.flow!.request.label).toBe('POST /oauth/token');
-    expect(d.flow!.arrows).toHaveLength(1);
-    expect(d.flow!.arrows[0]!.dir).toBe('backward');
-    expect(d.flow!.arrows[0]!.tags).toEqual([
+    expect(description.flow!.request.dir).toBe('forward');
+    expect(description.flow!.request.label).toBe('POST /oauth/token');
+    expect(description.flow!.arrows).toHaveLength(1);
+    expect(description.flow!.arrows[0]!.dir).toBe('backward');
+    expect(description.flow!.arrows[0]!.tags).toEqual([
       { text: '200', tone: 'success' },
       { text: '400', tone: 'danger' },
       { text: '401', tone: 'danger' },
     ]);
-    expect(d.signature).toContain('POST');
-    expect(d.signature).toContain('/oauth/token');
-    expect(d.outcomes).toEqual({ ok: ['200'], errors: ['400', '401'] });
+    expect(description.signature).toContain('POST');
+    expect(description.signature).toContain('/oauth/token');
+    expect(description.outcomes).toEqual({ ok: ['200'], errors: ['400', '401'] });
   });
 
   it('FL1 HTTP tones on the boundaries: 1xx/3xx neutral, 199 neutral, 200/299 success, 300 neutral, 399 neutral, 400/599 danger', () => {
     const statuses = [599, 100, 199, 200, 299, 300, 399, 400];
-    const d = describeContract(
+    const description = describeContract(
       known({
         id: 'c',
         form: 'http',
         method: 'GET',
         path: '/',
-        responses: statuses.map((s, i) => ({ id: `r${i}`, status: s })),
+        responses: statuses.map((status, i) => ({ id: `r${i}`, status })),
       }),
       'http',
     );
 
-    expect(d.flow!.arrows[0]!.tags.map((t) => `${t.text}:${t.tone}`)).toEqual([
+    expect(description.flow!.arrows[0]!.tags.map((tag) => `${tag.text}:${tag.tone}`)).toEqual([
       '100:neutral',
       '199:neutral',
       '200:success',
@@ -536,8 +545,8 @@ describe('D / FL: describeContract', () => {
   });
 
   it('FL2 every form: at most one arrow per direction, at most three with the request; tones from the set', () => {
-    const many = (n: number, f: (i: number) => Record<string, unknown>) =>
-      Array.from({ length: n }, (_, i) => f(i));
+    const many = (count: number, fieldOf: (i: number) => Record<string, unknown>) =>
+      Array.from({ length: count }, (_, i) => fieldOf(i));
     const raws = [
       { ...FULL.http, responses: many(11, (i) => ({ id: `r${i}`, status: 200 + i * 37 })) },
       {
@@ -571,15 +580,15 @@ describe('D / FL: describeContract', () => {
     ];
 
     for (const raw of raws) {
-      const f = describeContract(known(raw), (raw as unknown as { form: string }).form).flow!;
-      const dirs = f.arrows.map((a) => a.dir);
+      const flow = describeContract(known(raw), (raw as unknown as { form: string }).form).flow!;
+      const dirs = flow.arrows.map((arrow) => arrow.dir);
 
       expect(new Set(dirs).size, (raw as unknown as { form: string }).form).toBe(dirs.length);
-      expect(f.arrows.length + 1).toBeLessThanOrEqual(3);
+      expect(flow.arrows.length + 1).toBeLessThanOrEqual(3);
 
-      for (const a of f.arrows) {
-        for (const t of a.tags) {
-          expect(['success', 'neutral', 'danger']).toContain(t.tone);
+      for (const arrow of flow.arrows) {
+        for (const tag of arrow.tags) {
+          expect(['success', 'neutral', 'danger']).toContain(tag.tone);
         }
       }
     }
@@ -587,42 +596,42 @@ describe('D / FL: describeContract', () => {
 
   it('FL3 Async: no outcomes, no arrows, dashed request; direction follows the contract', () => {
     for (const direction of ['forward', 'backward']) {
-      const d = describeContract(
+      const description = describeContract(
         known({ ...FULL.async, direction, errors: [{ id: 'k', code: 'E1' }] }),
         'async',
       );
 
-      expect(d.flow!.arrows).toEqual([]);
-      expect(d.flow!.request.isDashed).toBe(true);
-      expect(d.flow!.request.dir).toBe(direction);
-      expect(d.outcomes).toEqual({ ok: [], errors: [] });
-      expect(d.signature).toContain('OrderCreated');
-      expect(d.signature).toContain('orders');
+      expect(description.flow!.arrows).toEqual([]);
+      expect(description.flow!.request.isDashed).toBe(true);
+      expect(description.flow!.request.dir).toBe(direction);
+      expect(description.outcomes).toEqual({ ok: [], errors: [] });
+      expect(description.signature).toContain('OrderCreated');
+      expect(description.signature).toContain('orders');
     }
   });
 
   it('FL4 gRPC stream marks by call kind (FR-52)', () => {
-    const f = (call: string) => describeContract(known({ ...FULL.grpc, call }), 'grpc').flow!;
+    const field = (call: string) => describeContract(known({ ...FULL.grpc, call }), 'grpc').flow!;
 
-    expect(f('unary').request.isStream).toBe(false);
-    expect(f('unary').arrows[0]!.isStream).toBe(false);
-    expect(f('client-streaming').request.isStream).toBe(true);
-    expect(f('client-streaming').arrows[0]!.isStream).toBe(false);
-    expect(f('server-streaming').request.isStream).toBe(false);
-    expect(f('server-streaming').arrows[0]!.isStream).toBe(true);
-    expect(f('bidi-streaming').request.isStream).toBe(true);
-    expect(f('bidi-streaming').arrows[0]!.isStream).toBe(true);
-    const d = describeContract(known(FULL.grpc!), 'grpc');
+    expect(field('unary').request.isStream).toBe(false);
+    expect(field('unary').arrows[0]!.isStream).toBe(false);
+    expect(field('client-streaming').request.isStream).toBe(true);
+    expect(field('client-streaming').arrows[0]!.isStream).toBe(false);
+    expect(field('server-streaming').request.isStream).toBe(false);
+    expect(field('server-streaming').arrows[0]!.isStream).toBe(true);
+    expect(field('bidi-streaming').request.isStream).toBe(true);
+    expect(field('bidi-streaming').arrows[0]!.isStream).toBe(true);
+    const description = describeContract(known(FULL.grpc!), 'grpc');
 
-    expect(d.flow!.request.label).toBe('Login(LoginRequest)');
-    expect(d.flow!.arrows[0]!.tags).toEqual([
+    expect(description.flow!.request.label).toBe('Login(LoginRequest)');
+    expect(description.flow!.arrows[0]!.tags).toEqual([
       { text: 'LoginReply', tone: 'success' },
       { text: 'UNAUTHENTICATED', tone: 'danger' },
     ]);
   });
 
   it('FL5 error codes ascending: numbers by value, then text', () => {
-    const d = describeContract(
+    const description = describeContract(
       known({
         ...FULL.generic,
         output: [],
@@ -631,8 +640,13 @@ describe('D / FL: describeContract', () => {
       'generic',
     );
 
-    expect(d.outcomes.errors).toEqual(['42', '404', '500', 'E_AUTH']);
-    expect(d.flow!.arrows[0]!.tags.map((t) => t.text)).toEqual(['42', '404', '500', 'E_AUTH']);
+    expect(description.outcomes.errors).toEqual(['42', '404', '500', 'E_AUTH']);
+    expect(description.flow!.arrows[0]!.tags.map((tag) => tag.text)).toEqual([
+      '42',
+      '404',
+      '500',
+      'E_AUTH',
+    ]);
   });
 
   it('D1 FR-12 rows: signature holds the required content', () => {
@@ -699,8 +713,8 @@ describe('D / FL: describeContract', () => {
   });
 
   it('D3 describe never throws on prototype-named edge types and garbage reads', () => {
-    for (const t of ['constructor', '__proto__', 'toString', '']) {
-      expect(() => describeContract(known(FULL.http!), t)).not.toThrow();
+    for (const form of ['constructor', '__proto__', 'toString', '']) {
+      expect(() => describeContract(known(FULL.http!), form)).not.toThrow();
     }
 
     for (const raw of [null, 5, 'x', []]) {
@@ -717,23 +731,25 @@ describe('E1: import graph', () => {
     const stack = [entry];
 
     while (stack.length) {
-      const f = stack.pop()!;
+      const file = stack.pop()!;
 
-      if (seen.has(f)) {
+      if (seen.has(file)) {
         continue;
       }
 
-      seen.add(f);
-      const text = readFileSync(f, 'utf8');
+      seen.add(file);
+      const text = readFileSync(file, 'utf8');
 
-      for (const m of text.matchAll(
+      for (const match of text.matchAll(
         /^\s*(import|export)\s+(?!type\b)[^;]*?from\s+'((?:\.|@\/)[^']+)'|^\s*import\s+'((?:\.|@\/)[^']+)'/gm,
       )) {
-        const spec = m[2] ?? m[3]!;
-        const base = spec.startsWith('@/') ? join(SRC, spec.slice(2)) : resolve(dirname(f), spec);
-        const cand = [`${base}.ts`, `${base}.tsx`, join(base, 'index.ts')].find((p) => {
+        const spec = match[2] ?? match[3]!;
+        const base = spec.startsWith('@/')
+          ? join(SRC, spec.slice(2))
+          : resolve(dirname(file), spec);
+        const cand = [`${base}.ts`, `${base}.tsx`, join(base, 'index.ts')].find((path) => {
           try {
-            readFileSync(p);
+            readFileSync(path);
 
             return true;
           } catch {
@@ -751,13 +767,13 @@ describe('E1: import graph', () => {
   };
 
   it('contracts/index.ts and model/index.ts reach no forms/**, read.ts, describe.ts; control: forms/index.ts does', () => {
-    const bad = (p: string) => /contracts[/\\](forms[/\\]|read\.ts|describe\.ts)/.test(p);
+    const bad = (path: string) => /contracts[/\\](forms[/\\]|read\.ts|describe\.ts)/.test(path);
 
     for (const entry of ['model/contracts/index.ts', 'model/index.ts']) {
-      const r = [...reach(join(SRC, entry))];
+      const reached = [...reach(join(SRC, entry))];
 
-      expect(r.length).toBeGreaterThan(3);
-      expect(r.filter(bad), entry).toEqual([]);
+      expect(reached.length).toBeGreaterThan(3);
+      expect(reached.filter(bad), entry).toEqual([]);
     }
 
     expect(
@@ -766,10 +782,10 @@ describe('E1: import graph', () => {
   });
   it('the contract types import nothing at run time, zod included', () => {
     const dir = join(SRC, 'common/types/model/contracts');
-    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) =>
-      f.endsWith('.ts'),
+    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((file) =>
+      file.endsWith('.ts'),
     );
-    const sources = files.map((f) => [f, readFileSync(join(dir, f), 'utf8')] as const);
+    const sources = files.map((file) => [file, readFileSync(join(dir, file), 'utf8')] as const);
     const imported = (code: string) =>
       ts.preProcessFile(code, true, true).importedFiles.map((i) => i.fileName);
     // what stays after the types are erased, as the build of the app erases them
@@ -786,7 +802,7 @@ describe('E1: import graph', () => {
     // control: the reader of imports sees them before the files are compiled
     expect(sources.flatMap(([, code]) => imported(code))).not.toEqual([]);
     expect(
-      sources.flatMap(([f, code]) => imported(compiled(code)).map((name) => `${f}: ${name}`)),
+      sources.flatMap(([file, code]) => imported(compiled(code)).map((name) => `${file}: ${name}`)),
     ).toEqual([]);
   });
 });
@@ -795,8 +811,13 @@ describe('E1: import graph', () => {
 describe('P: ContractDocSchema implies ContractsFileSchema', () => {
   it('300 documents built from full contracts of all six forms, edge keys of any shape, up to 12 contracts per edge', () => {
     let seed = 487;
-    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-    const pick = <T>(xs: readonly T[]) => xs[Math.floor(rnd() * xs.length)]!;
+    const rnd = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+
+      return seed / 2147483648;
+    };
+
+    const pick = <Item>(xs: readonly Item[]) => xs[Math.floor(rnd() * xs.length)]!;
     const forms = Object.keys(FULL);
     let full = 0;
     let contracts = 0;
@@ -804,9 +825,9 @@ describe('P: ContractDocSchema implies ContractsFileSchema', () => {
 
     for (let i = 0; i < 300; i++) {
       const edges: Record<string, unknown[]> = {};
-      const n = 1 + Math.floor(rnd() * 4);
+      const count = 1 + Math.floor(rnd() * 4);
 
-      for (let e = 0; e < n; e++) {
+      for (let position = 0; position < count; position++) {
         const key = pick([
           'e',
           'x',
@@ -815,15 +836,15 @@ describe('P: ContractDocSchema implies ContractsFileSchema', () => {
           'e_very_long_edge_id_0123456789',
           'ключ',
           ' ',
-          `e${i}_${e}`,
+          `e${i}_${position}`,
         ]);
 
-        edges[key] = Array.from({ length: 1 + Math.floor(rnd() * 12) }, (_, k) => {
-          const f = pick(forms);
+        edges[key] = Array.from({ length: 1 + Math.floor(rnd() * 12) }, (_, index) => {
+          const form = pick(forms);
 
           return {
-            ...structuredClone(FULL[f]!),
-            id: `c${k}`,
+            ...structuredClone(FULL[form]!),
+            id: `c${index}`,
             ...(rnd() < 0.3 ? { futureKey: [1] } : {}),
           };
         });
@@ -842,10 +863,10 @@ describe('P: ContractDocSchema implies ContractsFileSchema', () => {
       if (ContractDocSchema.safeParse(doc).success) {
         full++;
 
-        for (const l of Object.values(edges)) {
-          for (const c of l) {
+        for (const list of Object.values(edges)) {
+          for (const contract of list) {
             contracts++;
-            seen.add((c as { form: string }).form);
+            seen.add((contract as { form: string }).form);
           }
         }
 

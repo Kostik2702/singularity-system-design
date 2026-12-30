@@ -30,7 +30,7 @@ import {
 const opened: Backend[] = [];
 
 afterEach(async () => {
-  await Promise.all(opened.splice(0).map((b) => b.cleanup()));
+  await Promise.all(opened.splice(0).map((backend) => backend.cleanup()));
 });
 afterAll(() => {
   expect(leftoverTempDirs()).toEqual([]);
@@ -50,50 +50,62 @@ interface Setup {
 /** Проект с двумя схемами, в схеме A есть узел; всё записано через исправный адаптер. */
 async function setup(name: 'memory' | 'disk'): Promise<Setup> {
   let faulty: ScriptedStorage | undefined;
-  const b = await createBackend(name, (inner) => (faulty = new ScriptedStorage(inner)));
+  const backend = await createBackend(name, (inner) => {
+    faulty = new ScriptedStorage(inner);
 
-  opened.push(b);
+    return faulty;
+  });
+
+  opened.push(backend);
 
   if (faulty === undefined) {
     throw new Error('wrapper was not installed');
   }
 
-  const root = b.adapter.join(b.root, 'projects');
-  let project = unwrap(await createProject(b.adapter, { root, name: 'Chat' }, CLOCK_1));
-  const a = unwrap(await createSchema({ adapter: b.adapter, project }, 'Alpha', CLOCK_1));
+  const root = backend.adapter.join(backend.root, 'projects');
+  let project = unwrap(await createProject(backend.adapter, { root, name: 'Chat' }, CLOCK_1));
+  const created = unwrap(
+    await createSchema({ adapter: backend.adapter, project }, 'Alpha', CLOCK_1),
+  );
   const withNode = {
-    ...a.schema,
+    ...created.schema,
     nodes: [{ id: 'n_ui', type: 'client', name: 'Chat UI' }],
     layout: { nodes: { n_ui: { x: 72, y: 268 } }, edges: {} },
   };
 
-  project = unwrap(await saveSchema({ adapter: b.adapter, project: a.project }, withNode, CLOCK_1));
-  const c = unwrap(await createSchema({ adapter: b.adapter, project }, 'Beta', CLOCK_1));
+  project = unwrap(
+    await saveSchema({ adapter: backend.adapter, project: created.project }, withNode, CLOCK_1),
+  );
+  const betaCreated = unwrap(
+    await createSchema({ adapter: backend.adapter, project }, 'Beta', CLOCK_1),
+  );
 
-  project = c.project;
+  project = betaCreated.project;
 
   return {
-    b,
+    b: backend,
     faulty,
     root,
     project,
-    schemaA: a.schema.id,
-    schemaB: c.schema.id,
+    schemaA: created.schema.id,
+    schemaB: betaCreated.schema.id,
     fileA: project.manifest.schemas[0]?.file ?? '',
     fileB: project.manifest.schemas[1]?.file ?? '',
   };
 }
 
 /** Инварианты, которые обязаны держаться после ЛЮБОГО отказа. */
-async function expectConsistent(s: Setup): Promise<void> {
-  const manifestText = await s.b.readRaw(s.b.adapter.join(s.project.dir, 'project.json'));
+async function expectConsistent(stage: Setup): Promise<void> {
+  const manifestText = await stage.b.readRaw(
+    stage.b.adapter.join(stage.project.dir, 'project.json'),
+  );
   const manifest = json(manifestText);
   const entries = manifest['schemas'] as { id: string; file: string; name: string }[];
 
-  expect(new Set(entries.map((e) => e.id)).size).toBe(entries.length);
+  expect(new Set(entries.map((listedEntry) => listedEntry.id)).size).toBe(entries.length);
 
   for (const entry of entries) {
-    const text = await s.b.readRaw(s.b.adapter.join(s.project.dir, entry.file));
+    const text = await stage.b.readRaw(stage.b.adapter.join(stage.project.dir, entry.file));
     const schema = json(text);
 
     expect(schema['id']).toBe(entry.id);
@@ -101,17 +113,19 @@ async function expectConsistent(s: Setup): Promise<void> {
   }
 }
 
-const sizeOf = (tree: Map<string, string>): number => tree.size;
+function sizeOf(tree: Map<string, string>): number {
+  return tree.size;
+}
 
 describe.each(BACKENDS)('атомарность операций проектов, $name', ({ name }) => {
   describe('createSchema', () => {
     it('отказ 1-й записи (файл схемы): ничего не изменилось, ошибка io', async () => {
-      const s = await setup(name);
-      const before = await s.b.tree(s.root);
+      const stage = await setup(name);
+      const before = await stage.b.tree(stage.root);
 
-      failWriteAt(s.faulty, 1);
+      failWriteAt(stage.faulty, 1);
       const result = await createSchema(
-        { adapter: s.faulty, project: s.project },
+        { adapter: stage.faulty, project: stage.project },
         'Gamma',
         CLOCK_2,
       );
@@ -119,24 +133,24 @@ describe.each(BACKENDS)('атомарность операций проекто�
       expect(result.ok).toBe(false);
       expect(!result.ok && result.error.code).toBe('io');
       expect(!result.ok && result.error.storageCode).toBe('io');
-      expect(await s.b.tree(s.root)).toEqual(before);
-      await expectConsistent(s);
+      expect(await stage.b.tree(stage.root)).toEqual(before);
+      await expectConsistent(stage);
     });
 
     it('отказ 2-й записи (project.json): манифест прежний, на схему из него нет висящих ссылок', async () => {
-      const s = await setup(name);
-      const before = await s.b.tree(s.root);
+      const stage = await setup(name);
+      const before = await stage.b.tree(stage.root);
       const manifestPath = 'chat/project.json';
 
-      failWriteAt(s.faulty, 2);
+      failWriteAt(stage.faulty, 2);
       const result = await createSchema(
-        { adapter: s.faulty, project: s.project },
+        { adapter: stage.faulty, project: stage.project },
         'Gamma',
         CLOCK_2,
       );
 
       expect(!result.ok && result.error.code).toBe('io');
-      const after = await s.b.tree(s.root);
+      const after = await stage.b.tree(stage.root);
 
       expect(after.get(manifestPath)).toBe(before.get(manifestPath));
 
@@ -146,90 +160,99 @@ describe.each(BACKENDS)('атомарность операций проекто�
 
       // Допустим не больше одного файла-сироты, на который манифест не ссылается.
       expect(sizeOf(after) - sizeOf(before)).toBeLessThanOrEqual(1);
-      await expectConsistent(s);
+      await expectConsistent(stage);
     });
 
     it('после отказа повтор проходит, и в проекте ровно одна новая схема', async () => {
-      const s = await setup(name);
+      const stage = await setup(name);
 
-      failWriteAt(s.faulty, 2);
+      failWriteAt(stage.faulty, 2);
       expect(
-        (await createSchema({ adapter: s.faulty, project: s.project }, 'Gamma', CLOCK_2)).ok,
+        (await createSchema({ adapter: stage.faulty, project: stage.project }, 'Gamma', CLOCK_2))
+          .ok,
       ).toBe(false);
       const again = unwrap(
-        await createSchema({ adapter: s.faulty, project: s.project }, 'Gamma', CLOCK_2),
+        await createSchema({ adapter: stage.faulty, project: stage.project }, 'Gamma', CLOCK_2),
       );
 
-      expect(again.project.manifest.schemas.map((e) => e.name)).toEqual(['Alpha', 'Beta', 'Gamma']);
-      await expectConsistent(s);
+      expect(again.project.manifest.schemas.map((listedEntry) => listedEntry.name)).toEqual([
+        'Alpha',
+        'Beta',
+        'Gamma',
+      ]);
+      await expectConsistent(stage);
     });
   });
 
   describe('renameSchema', () => {
     it('отказ 1-й записи: файл схемы и project.json байт в байт прежние', async () => {
-      const s = await setup(name);
-      const before = await s.b.tree(s.root);
+      const stage = await setup(name);
+      const before = await stage.b.tree(stage.root);
 
-      failWriteAt(s.faulty, 1);
+      failWriteAt(stage.faulty, 1);
       const result = await renameSchema(
-        { adapter: s.faulty, project: s.project },
-        { schemaId: s.schemaA, name: 'Renamed' },
+        { adapter: stage.faulty, project: stage.project },
+        { schemaId: stage.schemaA, name: 'Renamed' },
         CLOCK_2,
       );
 
       expect(!result.ok && result.error.code).toBe('io');
-      expect(await s.b.tree(s.root)).toEqual(before);
+      expect(await stage.b.tree(stage.root)).toEqual(before);
     });
 
     it('отказ 2-й записи: project.json прежний, файл схемы читается целым, file не менялся', async () => {
-      const s = await setup(name);
-      const before = await s.b.tree(s.root);
+      const stage = await setup(name);
+      const before = await stage.b.tree(stage.root);
 
-      failWriteAt(s.faulty, 2);
+      failWriteAt(stage.faulty, 2);
       const result = await renameSchema(
-        { adapter: s.faulty, project: s.project },
-        { schemaId: s.schemaA, name: 'Renamed' },
+        { adapter: stage.faulty, project: stage.project },
+        { schemaId: stage.schemaA, name: 'Renamed' },
         CLOCK_2,
       );
 
       expect(!result.ok && result.error.code).toBe('io');
-      const after = await s.b.tree(s.root);
+      const after = await stage.b.tree(stage.root);
 
       expect(after.get('chat/project.json')).toBe(before.get('chat/project.json'));
       expect([...after.keys()].sort()).toEqual([...before.keys()].sort());
-      const schema = json(after.get(`chat/${s.fileA}`) ?? '');
+      const schema = json(after.get(`chat/${stage.fileA}`) ?? '');
 
       expect(schema['nodes']).toEqual([{ id: 'n_ui', type: 'client', name: 'Chat UI' }]);
-      await expectConsistent(s);
+      await expectConsistent(stage);
     });
 
     it('отказ 2-й записи: имя схемы в её файле и в project.json не расходятся', async () => {
-      const s = await setup(name);
+      const stage = await setup(name);
 
-      failWriteAt(s.faulty, 2);
+      failWriteAt(stage.faulty, 2);
       expect(
         (
           await renameSchema(
-            { adapter: s.faulty, project: s.project },
-            { schemaId: s.schemaA, name: 'Renamed' },
+            { adapter: stage.faulty, project: stage.project },
+            { schemaId: stage.schemaA, name: 'Renamed' },
             CLOCK_2,
           )
         ).ok,
       ).toBe(false);
-      const manifest = json(await s.b.readRaw(s.b.adapter.join(s.project.dir, 'project.json')));
-      const entry = (manifest['schemas'] as { id: string; name: string }[]).find(
-        (e) => e.id === s.schemaA,
+      const manifest = json(
+        await stage.b.readRaw(stage.b.adapter.join(stage.project.dir, 'project.json')),
       );
-      const file = json(await s.b.readRaw(s.b.adapter.join(s.project.dir, s.fileA)));
+      const entry = (manifest['schemas'] as { id: string; name: string }[]).find(
+        (listedEntry) => listedEntry.id === stage.schemaA,
+      );
+      const file = json(
+        await stage.b.readRaw(stage.b.adapter.join(stage.project.dir, stage.fileA)),
+      );
 
       expect(file['name']).toBe(entry?.name);
     });
   });
 
   describe('saveSchema', () => {
-    const edited = (s: Setup, renamed: boolean) => ({
+    const edited = (stage: Setup, renamed: boolean) => ({
       formatVersion: 1 as const,
-      id: s.schemaA,
+      id: stage.schemaA,
       kind: 'architecture',
       name: renamed ? 'Alpha v2' : 'Alpha',
       nodes: [
@@ -241,143 +264,167 @@ describe.each(BACKENDS)('атомарность операций проекто�
     });
 
     it('отказ записи файла схемы: прежний файл схемы и project.json байт в байт', async () => {
-      const s = await setup(name);
-      const before = await s.b.tree(s.root);
+      const stage = await setup(name);
+      const before = await stage.b.tree(stage.root);
 
-      failWriteAt(s.faulty, 1);
+      failWriteAt(stage.faulty, 1);
       const result = await saveSchema(
-        { adapter: s.faulty, project: s.project },
-        edited(s, true),
+        { adapter: stage.faulty, project: stage.project },
+        edited(stage, true),
         CLOCK_2,
       );
 
       expect(!result.ok && result.error.code).toBe('io');
-      expect(await s.b.tree(s.root)).toEqual(before);
-      expect(unwrap(await loadSchema(s.b.adapter, s.project, s.schemaA)).nodes).toHaveLength(1);
+      expect(await stage.b.tree(stage.root)).toEqual(before);
+      expect(
+        unwrap(await loadSchema(stage.b.adapter, stage.project, stage.schemaA)).nodes,
+      ).toHaveLength(1);
     });
 
     it('отказ записи project.json: манифест прежний, файл схемы либо прежний, либо новый целиком', async () => {
-      const s = await setup(name);
-      const before = await s.b.tree(s.root);
+      const stage = await setup(name);
+      const before = await stage.b.tree(stage.root);
 
-      failWriteAt(s.faulty, 2);
+      failWriteAt(stage.faulty, 2);
       const result = await saveSchema(
-        { adapter: s.faulty, project: s.project },
-        edited(s, false),
+        { adapter: stage.faulty, project: stage.project },
+        edited(stage, false),
         CLOCK_2,
       );
 
       expect(!result.ok && result.error.code).toBe('io');
-      const after = await s.b.tree(s.root);
+      const after = await stage.b.tree(stage.root);
 
       expect(after.get('chat/project.json')).toBe(before.get('chat/project.json'));
-      const nodes = json(after.get(`chat/${s.fileA}`) ?? '')['nodes'] as unknown[];
+      const nodes = json(after.get(`chat/${stage.fileA}`) ?? '')['nodes'] as unknown[];
 
       expect([1, 2]).toContain(nodes.length);
-      await expectConsistent(s);
+      await expectConsistent(stage);
     });
 
     it('отказ записи project.json при смене имени: данные схемы сохранены, манифест прежний, следующее сохранение выравнивает имя', async () => {
-      const s = await setup(name);
-      const manifestBefore = await s.b.readRaw(s.b.adapter.join(s.project.dir, 'project.json'));
+      const stage = await setup(name);
+      const manifestBefore = await stage.b.readRaw(
+        stage.b.adapter.join(stage.project.dir, 'project.json'),
+      );
 
-      failWriteAt(s.faulty, 2);
+      failWriteAt(stage.faulty, 2);
       const result = await saveSchema(
-        { adapter: s.faulty, project: s.project },
-        edited(s, true),
+        { adapter: stage.faulty, project: stage.project },
+        edited(stage, true),
         CLOCK_2,
       );
 
       expect(!result.ok && result.error.code).toBe('io');
 
-      const file = json(await s.b.readRaw(s.b.adapter.join(s.project.dir, s.fileA)));
+      const file = json(
+        await stage.b.readRaw(stage.b.adapter.join(stage.project.dir, stage.fileA)),
+      );
 
       expect(file['name']).toBe('Alpha v2');
-      expect((file['nodes'] as { id: string }[]).map((n) => n.id)).toEqual(['n_ui', 'n_srv']);
+      expect((file['nodes'] as { id: string }[]).map((node) => node.id)).toEqual(['n_ui', 'n_srv']);
       expect(file['layout']).toEqual({
         nodes: { n_ui: { x: 1, y: 2 }, n_srv: { x: 3, y: 4 } },
         edges: {},
       });
 
-      const manifestText = await s.b.readRaw(s.b.adapter.join(s.project.dir, 'project.json'));
+      const manifestText = await stage.b.readRaw(
+        stage.b.adapter.join(stage.project.dir, 'project.json'),
+      );
 
       expect(manifestText).toBe(manifestBefore);
       const manifest = json(manifestText);
       const entry = (manifest['schemas'] as { id: string; name: string }[]).find(
-        (e) => e.id === s.schemaA,
+        (listedEntry) => listedEntry.id === stage.schemaA,
       );
 
       expect(entry?.name).toBe('Alpha');
-      expect(manifest['updatedAt']).toBe(s.project.manifest.updatedAt);
-      await expectConsistent(s);
+      expect(manifest['updatedAt']).toBe(stage.project.manifest.updatedAt);
+      await expectConsistent(stage);
 
-      const reopened = unwrap(await openProject(s.b.adapter, s.project.dir));
+      const reopened = unwrap(await openProject(stage.b.adapter, stage.project.dir));
 
-      expect(unwrap(await loadSchema(s.b.adapter, reopened, s.schemaA)).name).toBe('Alpha v2');
-
-      const healed = unwrap(
-        await saveSchema({ adapter: s.b.adapter, project: reopened }, edited(s, true), CLOCK_2),
+      expect(unwrap(await loadSchema(stage.b.adapter, reopened, stage.schemaA)).name).toBe(
+        'Alpha v2',
       );
 
-      expect(healed.manifest.schemas.find((e) => e.id === s.schemaA)?.name).toBe('Alpha v2');
-      const after = json(await s.b.readRaw(s.b.adapter.join(s.project.dir, 'project.json')));
+      const healed = unwrap(
+        await saveSchema(
+          { adapter: stage.b.adapter, project: reopened },
+          edited(stage, true),
+          CLOCK_2,
+        ),
+      );
 
       expect(
-        (after['schemas'] as { id: string; name: string }[]).find((e) => e.id === s.schemaA)?.name,
+        healed.manifest.schemas.find((listedEntry) => listedEntry.id === stage.schemaA)?.name,
+      ).toBe('Alpha v2');
+      const after = json(
+        await stage.b.readRaw(stage.b.adapter.join(stage.project.dir, 'project.json')),
+      );
+
+      expect(
+        (after['schemas'] as { id: string; name: string }[]).find(
+          (listedEntry) => listedEntry.id === stage.schemaA,
+        )?.name,
       ).toBe('Alpha v2');
     });
   });
 
   describe('deleteSchema', () => {
     it('отказ записи project.json: запись и файл схемы остались, всё прежнее', async () => {
-      const s = await setup(name);
-      const before = await s.b.tree(s.root);
+      const stage = await setup(name);
+      const before = await stage.b.tree(stage.root);
 
-      failWriteAt(s.faulty, 1);
+      failWriteAt(stage.faulty, 1);
       const result = await deleteSchema(
-        { adapter: s.faulty, project: s.project },
-        s.schemaA,
+        { adapter: stage.faulty, project: stage.project },
+        stage.schemaA,
         CLOCK_2,
       );
 
       expect(!result.ok && result.error.code).toBe('io');
-      expect(await s.b.tree(s.root)).toEqual(before);
+      expect(await stage.b.tree(stage.root)).toEqual(before);
     });
 
     it('отказ удаления файла после записи манифеста: записи в манифесте нет, остальное цело', async () => {
-      const s = await setup(name);
+      const stage = await setup(name);
 
-      s.faulty.failOn('remove', { times: Infinity });
+      stage.faulty.failOn('remove', { times: Infinity });
       const result = await deleteSchema(
-        { adapter: s.faulty, project: s.project },
-        s.schemaA,
+        { adapter: stage.faulty, project: stage.project },
+        stage.schemaA,
         CLOCK_2,
       );
-      const after = await s.b.tree(s.root);
+      const after = await stage.b.tree(stage.root);
       const manifest = json(after.get('chat/project.json') ?? '');
 
-      expect((manifest['schemas'] as { id: string }[]).map((e) => e.id)).toEqual([s.schemaB]);
-      expect(after.has(`chat/${s.fileB}`)).toBe(true);
+      expect(
+        (manifest['schemas'] as { id: string }[]).map((listedEntry) => listedEntry.id),
+      ).toEqual([stage.schemaB]);
+      expect(after.has(`chat/${stage.fileB}`)).toBe(true);
       expect(result.ok).toBe(true);
-      await expectConsistent(s);
+      await expectConsistent(stage);
     });
   });
 
   describe('createProject', () => {
     it('отказ записи project.json: проекта в списке нет, ошибки не видно, повтор создаёт проект', async () => {
-      const s = await setup(name);
-      const root2 = s.b.adapter.join(s.b.root, 'second-root');
+      const stage = await setup(name);
+      const root2 = stage.b.adapter.join(stage.b.root, 'second-root');
 
-      failWriteAt(s.faulty, 1);
-      const failed = await createProject(s.faulty, { root: root2, name: 'Fresh' }, CLOCK_2);
+      failWriteAt(stage.faulty, 1);
+      const failed = await createProject(stage.faulty, { root: root2, name: 'Fresh' }, CLOCK_2);
 
       expect(!failed.ok && failed.error.code).toBe('io');
-      const listing = unwrap(await listProjects(s.b.adapter, root2));
+      const listing = unwrap(await listProjects(stage.b.adapter, root2));
 
       expect(listing).toEqual([]);
 
-      const retry = unwrap(await createProject(s.faulty, { root: root2, name: 'Fresh' }, CLOCK_2));
-      const after = unwrap(await listProjects(s.b.adapter, root2));
+      const retry = unwrap(
+        await createProject(stage.faulty, { root: root2, name: 'Fresh' }, CLOCK_2),
+      );
+      const after = unwrap(await listProjects(stage.b.adapter, root2));
 
       expect(after).toHaveLength(1);
       expect(after[0]).toEqual({ dir: retry.dir, manifest: retry.manifest });

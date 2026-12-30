@@ -38,14 +38,17 @@ beforeAll(() => initI18n('en'));
 afterEach(cleanup);
 
 const same = { title: 'Created', payload: [{ id: 'p1', name: 'orderId', type: 'string' }] };
-const message = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
-  id,
-  form: 'async',
-  name,
-  channel: 'orders',
-  direction: 'forward',
-  ...extra,
-});
+
+function message(id: string, name: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    form: 'async',
+    name,
+    channel: 'orders',
+    direction: 'forward',
+    ...extra,
+  };
+}
 
 /** A -e2-> Q -e3-> C; `peer`: the name of the message of e3 (the same name and body make a group of two). */
 async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
@@ -156,61 +159,63 @@ async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
 
 describe('закрытие окна с черновиком имени сообщения очереди (SSD-552, FR-98)', () => {
   it('группа 1, браузер: первый beforeunload уже предупреждает (охранник видит черновик)', async () => {
-    const w = await open({ autosave: false, peer: 'Other' });
+    const world = await open({ autosave: false, peer: 'Other' });
 
     try {
-      expect(w.beforeUnload()).toBe(true);
+      expect(world.beforeUnload()).toBe(true);
     } finally {
-      w.removeUnload();
+      world.removeUnload();
     }
   });
 
   it('группа 1, окно Tauri, автосохранение: после запроса закрытия имя в файле C, несохранённого нет', async () => {
-    const w = await open({ autosave: true, peer: 'Other' });
+    const world = await open({ autosave: true, peer: 'Other' });
 
     try {
-      expect(await w.closeRequest()).toBe(false);
-      await waitFor(async () => expect(await w.namesOnDisk()).toEqual(['OrderCreatedX', 'Other']));
+      expect(await world.closeRequest()).toBe(false);
+      await waitFor(async () =>
+        expect(await world.namesOnDisk()).toEqual(['OrderCreatedX', 'Other']),
+      );
     } finally {
-      w.removeUnload();
+      world.removeUnload();
     }
   });
 
   it('группа 1, окно Tauri, без автосохранения: правка набранного считается несохранённой', async () => {
-    const w = await open({ autosave: false, peer: 'Other' });
+    const world = await open({ autosave: false, peer: 'Other' });
 
     try {
-      expect(await w.closeRequest()).toBe(true);
-      expect(await w.namesOnDisk()).toEqual(['OrderCreated', 'Other']);
+      expect(await world.closeRequest()).toBe(true);
+      expect(await world.namesOnDisk()).toEqual(['OrderCreated', 'Other']);
     } finally {
-      w.removeUnload();
+      world.removeUnload();
     }
   });
 
   it('группа > 1: молча как «Вернуть» - ни предупреждения, ни переименования ни одного из двух', async () => {
-    const w = await open({ autosave: true, peer: 'OrderCreated' });
+    const world = await open({ autosave: true, peer: 'OrderCreated' });
 
     try {
-      expect(w.beforeUnload()).toBe(false);
-      expect(await w.closeRequest()).toBe(false);
-      expect(await w.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
+      expect(world.beforeUnload()).toBe(false);
+      expect(await world.closeRequest()).toBe(false);
+      expect(await world.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
       // no question «Rename on 2 connections?» either: the draft goes away as «Revert»
       await act(async () => {});
       expect(screen.queryByText(/Rename the message on/)).toBeNull();
     } finally {
-      w.removeUnload();
+      world.removeUnload();
     }
   });
 
   it('контроль: без черновика (поле не тронуто) ничего не несохранено', async () => {
-    const w = await open({ autosave: false, peer: 'Other' });
+    const world = await open({ autosave: false, peer: 'Other' });
 
     try {
       // the draft is put back: the field holds what the document holds
       await userEvent.setup().type(screen.getByLabelText('Message name'), '{Backspace}');
-      expect(w.beforeUnload()).toBe(false);
+      expect(world.beforeUnload()).toBe(false);
     } finally {
-      w.removeUnload();
+      world.removeUnload();
     }
   });
 });

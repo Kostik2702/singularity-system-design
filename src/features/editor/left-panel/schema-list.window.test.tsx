@@ -36,7 +36,9 @@ afterEach(async () => {
   cleanup();
 });
 
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+function settle() {
+  return act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+}
 
 function show() {
   const onCreate = vi.fn(() => true);
@@ -61,7 +63,9 @@ function show() {
   return { onCreate, onRename, window, user: userEvent.setup() };
 }
 
-const field = () => document.querySelector<HTMLInputElement>('input')!;
+function field() {
+  return document.querySelector<HTMLInputElement>('input')!;
+}
 
 function selectInNextTick(input: HTMLInputElement) {
   return new Promise<void>((resolve) => {
@@ -73,9 +77,14 @@ function selectInNextTick(input: HTMLInputElement) {
 }
 
 type World = ReturnType<typeof show>;
-const newField = (world: World) => world.user.click(screen.getByTestId('create-schema'));
-const renameField = (world: World) =>
-  world.user.click(screen.getByRole('button', { name: 'Rename' }));
+
+function newField(world: World) {
+  return world.user.click(screen.getByTestId('create-schema'));
+}
+
+function renameField(world: World) {
+  return world.user.click(screen.getByRole('button', { name: 'Rename' }));
+}
 
 describe('a window that comes up over a name field (SSD-905, G-39)', () => {
   it.each([
@@ -179,7 +188,10 @@ describe('the second "+" at the close of the window (SSD-905)', () => {
     const release = vi.fn();
     const holdOpen = vi.fn<(newer: (closing?: true) => void) => () => void>(() => release);
     let answer!: (ok: boolean) => void;
-    const onCreate = () => new Promise<boolean>((resolve) => (answer = resolve));
+    const onCreate = () =>
+      new Promise<boolean>((resolve) => {
+        answer = resolve;
+      });
 
     render(
       <SchemaList

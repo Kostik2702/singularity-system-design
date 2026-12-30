@@ -13,20 +13,22 @@ function mockSystem(initialLight: boolean) {
       return query.includes('light') ? light : !light;
     },
     media: query,
-    addEventListener: (_type: string, l: Listener) => listeners.add(l),
-    removeEventListener: (_type: string, l: Listener) => listeners.delete(l),
+    addEventListener: (_type: string, listener: Listener) => listeners.add(listener),
+    removeEventListener: (_type: string, listener: Listener) => listeners.delete(listener),
   }));
 
   return {
     setLight(value: boolean) {
       light = value;
-      listeners.forEach((l) => l());
+      listeners.forEach((listener) => listener());
     },
     listenerCount: () => listeners.size,
   };
 }
 
-const theme = () => document.documentElement.getAttribute('data-theme');
+function theme() {
+  return document.documentElement.getAttribute('data-theme');
+}
 
 describe('applyTheme', () => {
   beforeEach(() => {

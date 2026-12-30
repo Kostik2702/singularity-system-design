@@ -19,7 +19,7 @@ import {
 const opened: Backend[] = [];
 
 afterEach(async () => {
-  await Promise.all(opened.splice(0).map((b) => b.cleanup()));
+  await Promise.all(opened.splice(0).map((backend) => backend.cleanup()));
 });
 afterAll(() => {
   expect(leftoverTempDirs()).toEqual([]);
@@ -44,15 +44,19 @@ const CUSTOM: Settings = {
 describe.each(BACKENDS)('настройки, $name', ({ name }) => {
   async function open(): Promise<{ b: Backend; file: string; faulty: ScriptedStorage }> {
     let faulty: ScriptedStorage | undefined;
-    const b = await createBackend(name, (inner) => (faulty = new ScriptedStorage(inner)));
+    const backend = await createBackend(name, (inner) => {
+      faulty = new ScriptedStorage(inner);
 
-    opened.push(b);
+      return faulty;
+    });
+
+    opened.push(backend);
 
     if (faulty === undefined) {
       throw new Error('wrapper was not installed');
     }
 
-    return { b, file: b.adapter.join(b.root, 'settings.json'), faulty };
+    return { b: backend, file: backend.adapter.join(backend.root, 'settings.json'), faulty };
   }
 
   it('сохранённые настройки читаются теми же, без предупреждений', async () => {
@@ -89,7 +93,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
     });
     await saveSettings(b.adapter, file, { ...CUSTOM, projectsRoot: null });
     expect(json(await b.readRaw(file))).toEqual({ ...CUSTOM, projectsRoot: null });
-    expect((await b.adapter.list(b.root)).map((e) => e.name)).toEqual(['settings.json']);
+    expect((await b.adapter.list(b.root)).map((entry) => entry.name)).toEqual(['settings.json']);
   });
 
   it('нет файла: значения по умолчанию, предупреждений нет, файл не создаётся', async () => {
@@ -151,7 +155,9 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       '7': true,
     });
     // Известные ключи идут первыми, неизвестные по порядку кодовых единиц.
-    const rawKeys = [...(await b.readRaw(file)).matchAll(/^ {2}"([^"]+)":/gm)].map((m) => m[1]);
+    const rawKeys = [...(await b.readRaw(file)).matchAll(/^ {2}"([^"]+)":/gm)].map(
+      (match) => match[1],
+    );
 
     expect(rawKeys).toEqual([
       'formatVersion',
@@ -181,7 +187,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       const loaded = await loadSettings(b.adapter, file);
 
       expect(loaded.settings).toEqual(DEFAULTS);
-      expect(loaded.warnings.map((w) => w.code)).toEqual([code]);
+      expect(loaded.warnings.map((warning) => warning.code)).toEqual([code]);
       expect(loaded.warnings[0]?.message.length).toBeGreaterThan(0);
       // Чтение ничего не записывает: битый файл остаётся как был, для разбора.
       expect(await b.readRaw(file)).toBe(text);
@@ -194,7 +200,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       const loaded = await loadSettings(b.adapter, file);
 
       expect(loaded.settings).toEqual(DEFAULTS);
-      expect(loaded.warnings.map((w) => w.code)).toEqual(['newer_version']);
+      expect(loaded.warnings.map((warning) => warning.code)).toEqual(['newer_version']);
     });
 
     it('неверное значение одного ключа: он по умолчанию, остальные сохранены, invalid_value с путём', async () => {
@@ -207,7 +213,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       const loaded = await loadSettings(b.adapter, file);
 
       expect(loaded.settings).toEqual(DEFAULTS);
-      expect(loaded.warnings.map((w) => [w.code, w.path])).toEqual([
+      expect(loaded.warnings.map((warning) => [warning.code, warning.path])).toEqual([
         ['invalid_value', 'language'],
         ['invalid_value', 'theme'],
         ['invalid_value', 'autosave'],
@@ -221,7 +227,9 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       const mixed = await loadSettings(b.adapter, file);
 
       expect(mixed.settings).toEqual({ ...DEFAULTS, language: 'ru', autosave: false });
-      expect(mixed.warnings.map((w) => [w.code, w.path])).toEqual([['invalid_value', 'theme']]);
+      expect(mixed.warnings.map((warning) => [warning.code, warning.path])).toEqual([
+        ['invalid_value', 'theme'],
+      ]);
     });
 
     it('на месте файла настроек папка: не бросает, настройки по умолчанию, предупреждение unreadable', async () => {
@@ -231,7 +239,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       const loaded = await loadSettings(b.adapter, file);
 
       expect(loaded.settings).toEqual(DEFAULTS);
-      expect(loaded.warnings.map((w) => w.code)).toEqual(['unreadable']);
+      expect(loaded.warnings.map((warning) => warning.code)).toEqual(['unreadable']);
     });
   });
 
@@ -258,7 +266,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
 
       expect(loaded.settings).toEqual(CUSTOM);
       expect(loaded.warnings).toEqual([]);
-      expect((await b.adapter.list(b.root)).map((e) => e.name)).toEqual(['settings.json']);
+      expect((await b.adapter.list(b.root)).map((entry) => entry.name)).toEqual(['settings.json']);
     });
 
     it('отказ первой записи: файла нет, загрузка даёт умолчания', async () => {

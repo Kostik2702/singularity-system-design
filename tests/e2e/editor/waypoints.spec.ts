@@ -13,65 +13,82 @@ import { blank, connect, edges, nodes, openEmptySheet, place, tid } from './supp
 
 type Point = { x: number; y: number };
 
-const handles = (page: Page): Locator => tid(page, 'canvas-waypoint');
-const edgePath = (page: Page): Locator =>
-  edges(page).first().locator('.react-flow__edge-path').first();
-const undoKey = (page: Page) => page.keyboard.press('ControlOrMeta+z');
+function handles(page: Page): Locator {
+  return tid(page, 'canvas-waypoint');
+}
+
+function edgePath(page: Page): Locator {
+  return edges(page).first().locator('.react-flow__edge-path').first();
+}
+
+function undoKey(page: Page) {
+  return page.keyboard.press('ControlOrMeta+z');
+}
 
 /** Точка линии связи на экране, `frac` — доля длины пути. */
 async function onLine(page: Page, frac: number): Promise<Point> {
-  return edgePath(page).evaluate((el, f) => {
-    const p = el as unknown as SVGPathElement;
-    const m = p.getScreenCTM()!;
-    const q = p.getPointAtLength(p.getTotalLength() * f);
+  return edgePath(page).evaluate((el, fraction) => {
+    const path = el as unknown as SVGPathElement;
+    const matrix = path.getScreenCTM()!;
+    const point = path.getPointAtLength(path.getTotalLength() * fraction);
 
-    return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
+    return {
+      x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+      y: point.x * matrix.b + point.y * matrix.d + matrix.f,
+    };
   }, frac);
 }
 
 /** Та же точка линии в координатах листа. */
-const flowAt = (page: Page, frac: number): Promise<Point> =>
-  edgePath(page).evaluate((el, f) => {
-    const p = el as unknown as SVGPathElement;
-    const q = p.getPointAtLength(p.getTotalLength() * f);
+function flowAt(page: Page, frac: number): Promise<Point> {
+  return edgePath(page).evaluate((el, fraction) => {
+    const path = el as unknown as SVGPathElement;
+    const point = path.getPointAtLength(path.getTotalLength() * fraction);
 
-    return { x: q.x, y: q.y };
+    return { x: point.x, y: point.y };
   }, frac);
-const lineD = async (page: Page) => (await edgePath(page).getAttribute('d')) ?? '';
+}
+
+async function lineD(page: Page) {
+  return (await edgePath(page).getAttribute('d')) ?? '';
+}
 
 /** Координаты излома в листе: из transform ручки. */
 async function bend(handle: Locator): Promise<Point> {
-  const t = (await handle.getAttribute('transform')) ?? '';
-  const m = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(t);
+  const transform = (await handle.getAttribute('transform')) ?? '';
+  const match = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(transform);
 
-  if (!m) {
-    throw new Error(`no translate in "${t}"`);
+  if (!match) {
+    throw new Error(`no translate in "${transform}"`);
   }
 
-  return { x: Number(m[1]), y: Number(m[2]) };
+  return { x: Number(match[1]), y: Number(match[2]) };
 }
 
-async function centre(l: Locator): Promise<Point> {
-  const b = (await l.boundingBox())!;
+async function centre(locator: Locator): Promise<Point> {
+  const bounds = (await locator.boundingBox())!;
 
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 }
 
 /**
- * Каждый прямой отрезок и обе половины скругления горизонтальны или вертикальны: разбор `d`
+ * Каждый прямой отрезок и обе половины скругления горизонтальны или вертикальны: разбор `pathData`
  * (M/L/Q, абсолютные координаты), допуск 0.01.
  */
-function expectRightAngled(d: string): void {
-  const tokens = d.match(/[MLQ]|-?\d+(?:\.\d+)?(?:e-?\d+)?/gi) ?? [];
+function expectRightAngled(pathData: string): void {
+  const tokens = pathData.match(/[MLQ]|-?\d+(?:\.\d+)?(?:e-?\d+)?/gi) ?? [];
 
-  expect(tokens.length, `путь разобран: ${d}`).toBeGreaterThan(3);
+  expect(tokens.length, `путь разобран: ${pathData}`).toBeGreaterThan(3);
   let cmd = '';
   let cur: Point | null = null;
   const nums: number[] = [];
-  const seg = (a: Point, b: Point) => {
-    const ok = Math.abs(a.x - b.x) < 0.01 || Math.abs(a.y - b.y) < 0.01;
+  const seg = (left: Point, right: Point) => {
+    const ok = Math.abs(left.x - right.x) < 0.01 || Math.abs(left.y - right.y) < 0.01;
 
-    expect(ok, `отрезок ${a.x},${a.y} → ${b.x},${b.y} ортогонален (d=${d})`).toBe(true);
+    expect(
+      ok,
+      `отрезок ${left.x},${left.y} → ${right.x},${right.y} ортогонален (d=${pathData})`,
+    ).toBe(true);
   };
 
   const flush = () => {
@@ -81,21 +98,21 @@ function expectRightAngled(d: string): void {
 
     if (cmd === 'L') {
       for (let i = 0; i + 1 < nums.length; i += 2) {
-        const n = { x: nums[i]!, y: nums[i + 1]! };
+        const next = { x: nums[i]!, y: nums[i + 1]! };
 
-        seg(cur!, n);
-        cur = n;
+        seg(cur!, next);
+        cur = next;
       }
     }
 
     if (cmd === 'Q') {
       for (let i = 0; i + 3 < nums.length; i += 4) {
-        const c = { x: nums[i]!, y: nums[i + 1]! };
-        const n = { x: nums[i + 2]!, y: nums[i + 3]! };
+        const corner = { x: nums[i]!, y: nums[i + 1]! };
+        const next = { x: nums[i + 2]!, y: nums[i + 3]! };
 
-        seg(cur!, c);
-        seg(c, n);
-        cur = n;
+        seg(cur!, corner);
+        seg(corner, next);
+        cur = next;
       }
     }
 
@@ -117,10 +134,10 @@ function expectRightAngled(d: string): void {
 
 /** Два узла и связь между ними, у связи один излом, поставленный двойным щелчком по линии. */
 async function sheetWithBend(page: Page): Promise<void> {
-  const a = await place(page, 'service', 260, 200, 'Alpha');
-  const b = await place(page, 'database', 700, 520, 'Beta');
+  const first = await place(page, 'service', 260, 200, 'Alpha');
+  const second = await place(page, 'database', 700, 520, 'Beta');
 
-  await connect(page, a, 'right', b, 'left');
+  await connect(page, first, 'right', second, 'left');
   await expect(edges(page)).toHaveCount(1);
   await blank(page);
   const at = await onLine(page, 0.35);
@@ -136,10 +153,10 @@ test.describe('Ручки изломов', () => {
     page,
   }) => {
     await openEmptySheet(page);
-    const a = await place(page, 'service', 260, 200, 'Alpha');
-    const b = await place(page, 'database', 700, 520, 'Beta');
+    const first = await place(page, 'service', 260, 200, 'Alpha');
+    const second = await place(page, 'database', 700, 520, 'Beta');
 
-    await connect(page, a, 'right', b, 'left');
+    await connect(page, first, 'right', second, 'left');
     await blank(page);
     // выделенная связь без изломов: ручек 0, а связь выделена (контроль, что выделение работает)
     const mid = await onLine(page, 0.35);
@@ -165,8 +182,8 @@ test.describe('Ручки изломов', () => {
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'false');
     await expect(handles(page)).toHaveCount(0);
     // выделен узел, а не связь: ручек нет
-    await a.click();
-    await expect(a).toHaveAttribute('data-selected', 'true');
+    await first.click();
+    await expect(first).toHaveAttribute('data-selected', 'true');
     await expect(handles(page)).toHaveCount(0);
   });
 
@@ -174,10 +191,10 @@ test.describe('Ручки изломов', () => {
     page,
   }) => {
     await openEmptySheet(page);
-    const a = await place(page, 'service', 260, 200, 'Alpha');
-    const b = await place(page, 'database', 700, 520, 'Beta');
+    const first = await place(page, 'service', 260, 200, 'Alpha');
+    const second = await place(page, 'database', 700, 520, 'Beta');
 
-    await connect(page, a, 'right', b, 'left');
+    await connect(page, first, 'right', second, 'left');
     await blank(page);
     const mid = await onLine(page, 0.35);
     const clicked = await flowAt(page, 0.35);
@@ -202,18 +219,18 @@ test.describe('Ручки изломов', () => {
     await startPersistent(page, true);
     await sheetWithBend(page);
     await expectState(page, 'saved');
-    const h = handles(page).first();
-    const start = await bend(h);
+    const handle = handles(page).first();
+    const start = await bend(handle);
     const dBefore = await lineD(page);
-    const c = await centre(h);
+    const point = await centre(handle);
 
-    await page.mouse.move(c.x, c.y);
+    await page.mouse.move(point.x, point.y);
     await page.mouse.down();
-    await page.mouse.move(c.x + 30, c.y + 10, { steps: 4 });
-    await page.mouse.move(c.x + 60, c.y + 25, { steps: 4 });
+    await page.mouse.move(point.x + 30, point.y + 10, { steps: 4 });
+    await page.mouse.move(point.x + 60, point.y + 25, { steps: 4 });
     // пауза посреди жеста: автосохранение успевает записать файл
     await expectState(page, 'saved', 10000);
-    await page.mouse.move(c.x + 90, c.y + 40, { steps: 5 });
+    await page.mouse.move(point.x + 90, point.y + 40, { steps: 5 });
     await page.mouse.up();
     const end = await bend(handles(page).first());
 
@@ -275,31 +292,31 @@ test.describe('Ручки изломов', () => {
       page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.testid ?? '');
 
     await expect.poll(focused).toBe('canvas-waypoint');
-    const h = handles(page).first();
-    const p0 = await bend(h);
+    const handle = handles(page).first();
+    const p0 = await bend(handle);
 
     // первая стрелка вниз приводит y на сетку; дальше шаги точные
     await page.keyboard.press('ArrowDown');
-    const p1 = await bend(h);
+    const p1 = await bend(handle);
 
     expect(p1.x).toBe(p0.x);
     expect(p1.y % 12).toBe(0);
     expect(p1.y - p0.y).toBeGreaterThan(0);
     expect(p1.y - p0.y).toBeLessThanOrEqual(12);
     await page.keyboard.press('ArrowRight');
-    const p2 = await bend(h);
+    const p2 = await bend(handle);
 
     expect(p2.y).toBe(p1.y);
     await page.keyboard.press('ArrowRight');
-    const p3 = await bend(h);
+    const p3 = await bend(handle);
 
     expect(p3).toEqual({ x: p2.x + 12, y: p1.y });
     await page.keyboard.press('Shift+ArrowDown');
-    const p4 = await bend(h);
+    const p4 = await bend(handle);
 
     expect(p4).toEqual({ x: p3.x, y: p3.y + 48 });
     await page.keyboard.press('Shift+ArrowLeft');
-    const p5 = await bend(h);
+    const p5 = await bend(handle);
 
     expect(p5).toEqual({ x: p4.x - 48, y: p4.y });
     expectRightAngled(await lineD(page));
@@ -329,8 +346,8 @@ test.describe('Ручки изломов', () => {
     await openEmptySheet(page);
     await sheetWithBend(page);
 
-    for (const f of [0.3, 0.85]) {
-      const at = await onLine(page, f);
+    for (const fraction of [0.3, 0.85]) {
+      const at = await onLine(page, fraction);
 
       await page.mouse.dblclick(at.x, at.y);
     }
@@ -375,14 +392,14 @@ test.describe('Ручки изломов', () => {
     const zoom = await edgePath(page).evaluate(
       (el) => (el as unknown as SVGPathElement).getScreenCTM()!.a,
     );
-    const c = await centre(first);
+    const point = await centre(first);
 
-    await page.mouse.move(c.x, c.y);
+    await page.mouse.move(point.x, point.y);
     await page.mouse.down();
-    await page.mouse.move(c.x + 60, c.y + 36, { steps: 8 });
+    await page.mouse.move(point.x + 60, point.y + 36, { steps: 8 });
     await page.mouse.up();
     // ожидание: сетка 12, излом в ближайшей клетке к указателю (сдвиг мыши делится на масштаб листа)
-    const cell = (v: number) => Math.round(v / 12) * 12;
+    const cell = (value: number) => Math.round(value / 12) * 12;
     const dragged = { x: cell(from.x + 60 / zoom), y: cell(from.y + 36 / zoom) };
 
     expect(
@@ -448,15 +465,15 @@ for (const [locale, word] of [
       await page.mouse.dblclick(at.x, at.y);
       await expect(handles(page)).toHaveCount(2);
       const names = await handles(page).evaluateAll((els) =>
-        els.map((e) => e.getAttribute('aria-label') ?? ''),
+        els.map((element) => element.getAttribute('aria-label') ?? ''),
       );
 
       expect(names[0]).toMatch(word);
       expect(names[0]).toMatch(/1\D+2/);
       expect(names[1]).toMatch(/2\D+2/);
 
-      for (const n of names) {
-        expect(n).not.toMatch(/Bend|editor\./);
+      for (const name of names) {
+        expect(name).not.toMatch(/Bend|editor\./);
       }
 
       await expect(page.getByRole('button', { name: names[1] })).toHaveCount(1);

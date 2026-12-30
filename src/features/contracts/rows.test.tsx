@@ -9,7 +9,7 @@ import ru from '@/i18n/locales/contracts/ru.json';
 import uk from '@/i18n/locales/contracts/uk.json';
 import { buildListModel, trimTags } from './rows';
 import { createContractsSliceSnapshot } from './slice';
-import { edge, mount, newStore, node } from './test-support';
+import { createEdge, mount, newStore, createNode } from './test-support';
 
 afterEach(cleanup);
 
@@ -82,8 +82,8 @@ const FORMS: { type: string; contract: Contract }[] = [
 
 function modelOf(type: string, contract: Contract) {
   const store = newStore(
-    [node('a', 'service'), node('b', 'service')],
-    [edge({ id: 'e1', type, from: 'a', to: 'b' })],
+    [createNode('a', 'service'), createNode('b', 'service')],
+    [createEdge({ id: 'e1', type, from: 'a', to: 'b' })],
     { e1: [contract] },
   );
   const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
@@ -168,8 +168,8 @@ describe('строка списка: подпись, стрелки и теги 
   it('сообщение очереди: роль берётся из группы, строка - одна пунктирная стрелка', () => {
     const { model } = (() => {
       const store = newStore(
-        [node('s', 'service'), node('q', 'queue')],
-        [edge({ id: 'e1', type: 'async', from: 's', to: 'q' })],
+        [createNode('s', 'service'), createNode('q', 'queue')],
+        [createEdge({ id: 'e1', type: 'async', from: 's', to: 'q' })],
         {
           e1: [
             {
@@ -191,7 +191,7 @@ describe('строка списка: подпись, стрелки и теги 
     })();
 
     expect(model!.kind).toBe('queue');
-    expect(model!.groups.map((g) => g.key)).toEqual(['publishes']);
+    expect(model!.groups.map((group) => group.key)).toEqual(['publishes']);
     expect(model!.rows[0]!.steps).toHaveLength(1);
     expect(model!.rows[0]!.steps[0]!.isDashed).toBe(true);
     expect(model!.rows[0]!.steps[0]!.label).toBe('OrderCreated @ orders');
@@ -211,13 +211,13 @@ describe('строка списка: подпись, стрелки и теги 
 describe('SSD-665: ключ строки уникален, синтетический ключ строки без id не пересекается с id контрактов', () => {
   const keysOf = (records: unknown[], edgeId = 'e1') => {
     const store = newStore(
-      [node('a', 'client'), node('b', 'service')],
-      [edge({ id: edgeId, type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client'), createNode('b', 'service')],
+      [createEdge({ id: edgeId, type: 'http', from: 'a', to: 'b' })],
       { [edgeId]: records as Contract[] },
     );
     const model = buildListModel(createContractsSliceSnapshot(store, { kind: 'edge', edgeId })())!;
 
-    return model.rows.map((r) => r.key);
+    return model.rows.map((row) => row.key);
   };
 
   const http = (id: string) => ({ id, form: 'http', method: 'GET', path: `/${id}` });
@@ -257,15 +257,15 @@ describe('SSD-665: ключ строки уникален, синтетичес�
 describe('SSD-668: два контракта связи с одним настоящим id - разные ключи строки', () => {
   const keysOf = (records: unknown[]) => {
     const store = newStore(
-      [node('a', 'client'), node('b', 'service')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client'), createNode('b', 'service')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: records as Contract[] },
     );
     const model = buildListModel(
       createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })(),
     )!;
 
-    return model.rows.map((r) => r.key);
+    return model.rows.map((row) => row.key);
   };
 
   const http = (id: string) => ({ id, form: 'http', method: 'GET', path: `/${id}` });
@@ -310,8 +310,8 @@ describe('срез выборки: мемоизация', () => {
 
   it('до ready контракты и группы - null, концы есть', () => {
     const store = newStore(
-      [node('a', 'service'), node('b', 'service')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'service'), createNode('b', 'service')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       'loading',
     );
     const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
@@ -324,8 +324,8 @@ describe('срез выборки: мемоизация', () => {
 describe('код вида: без выбора по форме, ключи переводов', () => {
   const dir = __dirname;
   const sources = readdirSync(dir, { recursive: true, encoding: 'utf8' })
-    .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f) && f !== 'test-support.tsx')
-    .map((f) => ({ f, text: readFileSync(join(dir, f), 'utf8') }));
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file) && file !== 'test-support.tsx')
+    .map((file) => ({ f: file, text: readFileSync(join(dir, file), 'utf8') }));
 
   // Ключ формы пишут строкой или константой `EDGE_TYPE`: проверки читают обе записи как строку.
   const name = '(http|grpc|websocket|async|data|generic)';
@@ -372,26 +372,26 @@ describe('код вида: без выбора по форме, ключи пе�
     const found: Record<string, number> = {};
 
     for (const { f, text } of sources) {
-      for (const m of spelled(text).matchAll(comparison)) {
-        const id = `${f} ${m[1] ?? m[2]}`;
+      for (const match of spelled(text).matchAll(comparison)) {
+        const id = `${f} ${match[1] ?? match[2]}`;
 
         found[id] = (found[id] ?? 0) + 1;
       }
     }
 
-    expect(Object.entries(found).filter(([id, n]) => n > (KNOWN[id] ?? 0))).toEqual([]);
+    expect(Object.entries(found).filter(([id, count]) => count > (KNOWN[id] ?? 0))).toEqual([]);
     // контроль: поиск находит существующее сравнение
     expect(found['rows.ts async']).toBe(1);
   });
 
   it('каждый литеральный ключ t(...) есть в en.json', () => {
     const flat = new Set<string>();
-    const walk = (o: object, p = '') => {
-      for (const [k, v] of Object.entries(o)) {
-        if (typeof v === 'object') {
-          walk(v, `${p}${k}.`);
+    const walk = (value: object, path = '') => {
+      for (const [key, item] of Object.entries(value)) {
+        if (typeof item === 'object') {
+          walk(item, `${path}${key}.`);
         } else {
-          flat.add(`${p}${k}`.replace(/_(one|other)$/, ''));
+          flat.add(`${path}${key}`.replace(/_(one|other)$/, ''));
         }
       }
     };
@@ -400,15 +400,17 @@ describe('код вида: без выбора по форме, ключи пе�
     const missing: string[] = [];
 
     for (const { f, text } of sources) {
-      for (const m of text.matchAll(/\bt\(\s*'([a-zA-Z0-9_.]+)'(?!\s*,\s*\{\s*ns:)/g)) {
-        if (!flat.has(m[1]!)) {
-          missing.push(`${f}: ${m[1]}`);
+      for (const match of text.matchAll(/\bt\(\s*'([a-zA-Z0-9_.]+)'(?!\s*,\s*\{\s*ns:)/g)) {
+        if (!flat.has(match[1]!)) {
+          missing.push(`${f}: ${match[1]}`);
         }
       }
 
-      for (const m of text.matchAll(/'((?:section|block|example|form|empty|flow)\.[a-zA-Z]+)'/g)) {
-        if (!flat.has(m[1]!)) {
-          missing.push(`${f}: ${m[1]}`);
+      for (const match of text.matchAll(
+        /'((?:section|block|example|form|empty|flow)\.[a-zA-Z]+)'/g,
+      )) {
+        if (!flat.has(match[1]!)) {
+          missing.push(`${f}: ${match[1]}`);
         }
       }
     }
@@ -456,7 +458,10 @@ describe('счётчик: склонения для 0, 1, 2, 5, 11, 21, 22, 101 
     i18n.addResourceBundle('ru', 'contracts', ru, true, true);
     i18n.addResourceBundle('uk', 'contracts', uk, true, true);
     await i18n.changeLanguage(lng);
-    const t = i18n.getFixedT(lng, 'contracts') as unknown as (k: string, o: object) => string;
+    const t = i18n.getFixedT(lng, 'contracts') as unknown as (
+      key: string,
+      options: object,
+    ) => string;
 
     expect([0, 1, 2, 5, 11, 21, 22, 101].map((count) => t('count', { count }))).toEqual(
       EXPECT[lng],
@@ -478,7 +483,10 @@ describe('счётчик предупреждений: склонения (SSD-5
     i18n.addResourceBundle('ru', 'contracts', ru, true, true);
     i18n.addResourceBundle('uk', 'contracts', uk, true, true);
     await i18n.changeLanguage(lng);
-    const t = i18n.getFixedT(lng, 'contracts') as unknown as (k: string, o: object) => string;
+    const t = i18n.getFixedT(lng, 'contracts') as unknown as (
+      key: string,
+      options: object,
+    ) => string;
 
     expect(
       COUNTS.slice(0, EXPECT[lng]!.length).map((count) => t('warningCount', { count })),
@@ -492,10 +500,10 @@ describe('repeated id of a queue message: each row is its own record (SSD-820)',
     ({ id, form: 'async', name, channel: 'orders', direction }) as Contract;
   const listOf = (e1: Contract[], selection: 'edge' | 'chain' = 'edge', e2: Contract[] = []) => {
     const store = newStore(
-      [node('s', 'service'), node('q', 'queue'), node('b', 'service')],
+      [createNode('s', 'service'), createNode('q', 'queue'), createNode('b', 'service')],
       [
-        edge({ id: 'e1', type: 'async', from: 's', to: 'q' }),
-        edge({ id: 'e2', type: 'async', from: 'q', to: 'b' }),
+        createEdge({ id: 'e1', type: 'async', from: 's', to: 'q' }),
+        createEdge({ id: 'e2', type: 'async', from: 'q', to: 'b' }),
       ],
       { e1, e2 },
     );
@@ -508,7 +516,7 @@ describe('repeated id of a queue message: each row is its own record (SSD-820)',
   };
 
   const groupsOf = (model: ReturnType<typeof listOf>) =>
-    model.groups.map((g) => [g.key, g.rows.map((r) => r.index)]);
+    model.groups.map((group) => [group.key, group.rows.map((row) => row.index)]);
 
   it('a repeat of an unread form takes its own role, whichever stands first', () => {
     expect(groupsOf(listOf([msg('x', 'F1'), msg('x', 'F2', 'backward')]))).toEqual([
@@ -533,8 +541,8 @@ describe('repeated id of a queue message: each row is its own record (SSD-820)',
   it('the "repeated message" mark goes by name, channel and direction, not by id', () => {
     const marked = (rows: Contract[]) =>
       listOf(rows)
-        .rows.filter((r) => r.isDuplicateMessage)
-        .map((r) => r.index);
+        .rows.filter((row) => row.isDuplicateMessage)
+        .map((row) => row.index);
 
     expect(marked([msg('x', 'F1'), msg('x', 'F2'), msg('y', 'F2')])).toEqual([1, 2]);
     expect(marked([msg('x', 'F1'), msg('x', 'F2')])).toEqual([]);
@@ -547,11 +555,17 @@ describe('repeated id of a queue message: each row is its own record (SSD-820)',
     ]);
 
     expect(
-      model.rows.map((r) => [r.key, r.index, r.description.title, r.steps[0]!.label, r.peer]),
+      model.rows.map((row) => [
+        row.key,
+        row.index,
+        row.description.title,
+        row.steps[0]!.label,
+        row.peer,
+      ]),
     ).toEqual([
       ['e1/x', 0, 'F1 @ orders', 'F1 @ orders', { edgeId: 'e2', contractId: 'x' }],
       ['e1#1', 1, 'F2 @ orders', 'F2 @ orders', { edgeId: 'e2', contractId: 'x', index: 1 }],
     ]);
-    expect(model.rows.map((r) => r.hasDuplicateId)).toEqual([false, true]);
+    expect(model.rows.map((row) => row.hasDuplicateId)).toEqual([false, true]);
   });
 });

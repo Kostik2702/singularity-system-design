@@ -5,33 +5,48 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { blank, connect, edges, openEmptySheet, place, tid, type Side } from './support';
 
 type Pt = { x: number; y: number };
-const handles = (page: Page): Locator => tid(page, 'canvas-waypoint');
-const line = (page: Page) => edges(page).first().locator('.react-flow__edge-path').first();
 
-const samples = (page: Page, n: number): Promise<Pt[]> =>
-  line(page).evaluate((el, n) => {
-    const p = el as unknown as SVGPathElement;
-    const L = p.getTotalLength();
-
-    return Array.from({ length: n + 1 }, (_, i) => {
-      const q = p.getPointAtLength((L * i) / n);
-
-      return { x: q.x, y: q.y };
-    });
-  }, n);
-
-async function screenAt(page: Page, f: number): Promise<Pt> {
-  return line(page).evaluate((el, f) => {
-    const p = el as unknown as SVGPathElement;
-    const m = p.getScreenCTM()!;
-    const q = p.getPointAtLength(p.getTotalLength() * f);
-
-    return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
-  }, f);
+function handles(page: Page): Locator {
+  return tid(page, 'canvas-waypoint');
 }
 
-const far = (a: Pt[], b: Pt[]) =>
-  Math.max(...a.map((p) => Math.min(...b.map((q) => Math.hypot(p.x - q.x, p.y - q.y)))));
+function line(page: Page) {
+  return edges(page).first().locator('.react-flow__edge-path').first();
+}
+
+function samples(page: Page, pointCount: number): Promise<Pt[]> {
+  return line(page).evaluate((el, count) => {
+    const path = el as unknown as SVGPathElement;
+    const length = path.getTotalLength();
+
+    return Array.from({ length: count + 1 }, (_, i) => {
+      const point = path.getPointAtLength((length * i) / count);
+
+      return { x: point.x, y: point.y };
+    });
+  }, pointCount);
+}
+
+async function screenAt(page: Page, fraction: number): Promise<Pt> {
+  return line(page).evaluate((el, ratio) => {
+    const path = el as unknown as SVGPathElement;
+    const matrix = path.getScreenCTM()!;
+    const point = path.getPointAtLength(path.getTotalLength() * ratio);
+
+    return {
+      x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+      y: point.x * matrix.b + point.y * matrix.d + matrix.f,
+    };
+  }, fraction);
+}
+
+function far(left: Pt[], right: Pt[]) {
+  return Math.max(
+    ...left.map((point) =>
+      Math.min(...right.map((spot) => Math.hypot(point.x - spot.x, point.y - spot.y))),
+    ),
+  );
+}
 
 type Case = { name: string; a: Pt; b: Pt; from: Side; to: Side; fracs: number[] };
 const CASES: Case[] = [
@@ -69,18 +84,18 @@ const CASES: Case[] = [
   },
 ];
 
-for (const c of CASES) {
-  for (const f of c.fracs) {
-    test(`X: ${c.name}, щелчок на ${f} длины — форма та же`, async ({ page }) => {
+for (const testCase of CASES) {
+  for (const fraction of testCase.fracs) {
+    test(`X: ${testCase.name}, щелчок на ${fraction} длины — форма та же`, async ({ page }) => {
       await openEmptySheet(page);
-      const a = await place(page, 'service', c.a.x, c.a.y, 'Alpha');
-      const b = await place(page, 'database', c.b.x, c.b.y, 'Beta');
+      const first = await place(page, 'service', testCase.a.x, testCase.a.y, 'Alpha');
+      const second = await place(page, 'database', testCase.b.x, testCase.b.y, 'Beta');
 
-      await connect(page, a, c.from, b, c.to);
+      await connect(page, first, testCase.from, second, testCase.to);
       await expect(edges(page)).toHaveCount(1);
       await blank(page);
       const before = await samples(page, 200);
-      const at = await screenAt(page, f);
+      const at = await screenAt(page, fraction);
 
       await page.mouse.dblclick(at.x, at.y);
       await expect(handles(page).first()).toBeVisible();
@@ -95,11 +110,11 @@ for (const c of CASES) {
 test('X: связь-петля — двойной щелчок не роняет приложение, связь на месте', async ({ page }) => {
   const errors: string[] = [];
 
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (error) => errors.push(error.message));
   await openEmptySheet(page);
-  const a = await place(page, 'service', 300, 300, 'Alpha');
+  const first = await place(page, 'service', 300, 300, 'Alpha');
 
-  await connect(page, a, 'right', a, 'top');
+  await connect(page, first, 'right', first, 'top');
   await expect(edges(page)).toHaveCount(1);
   await blank(page);
   const at = await screenAt(page, 0.3);

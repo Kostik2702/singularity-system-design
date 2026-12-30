@@ -9,14 +9,14 @@ import {
   disk,
   drop,
   field,
-  key,
+  getPaletteItem,
   openName,
   pause,
   plus,
   start,
   typesIn,
-  X,
-  Y,
+  DIAGRAM_ONE,
+  DIAGRAM_TWO,
 } from './gesture-support';
 import {
   answerDelete,
@@ -30,24 +30,26 @@ import {
 import { expectState, reloadToProjects, schemaItem, setAutosave, setDelay, tid } from './support';
 
 test.use({ locale: 'en-US' });
-const W = 'Flow 3';
-const V = 'Flow 4';
+const FLOW_THREE = 'Flow 3';
+const FLOW_FOUR = 'Flow 4';
 
 let errors: string[] = [];
 
 test.beforeEach(({ page }) => {
   errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('pageerror', (error) => errors.push(String(error)));
 });
 test.afterEach(() => expect(errors, 'ошибок на странице нет').toEqual([]));
 
-const choose = async (page: Page, name: string) => {
+async function choose(page: Page, name: string) {
   await schemaItem(page, name).getByText(name, { exact: true }).click();
   await expect.poll(() => openOrNone(page), { timeout: 10_000 }).toBe(name);
   await expect(page.locator('main [inert]')).toHaveCount(0);
-};
+}
 
-const texts = async (page: Page) => (await disk(page)).texts;
+async function texts(page: Page) {
+  return (await disk(page)).texts;
+}
 
 /** Файлы схем, чей текст изменился (или появился) после `act`. */
 async function changed(page: Page, act: () => Promise<unknown>, until: () => Promise<boolean>) {
@@ -66,20 +68,20 @@ async function changed(page: Page, act: () => Promise<unknown>, until: () => Pro
 }
 
 const WAYS: Record<string, [string, (page: Page) => Promise<void>]> = {
-  'выбрали Y': [Y, (page) => choose(page, Y)],
+  'выбрали Y': [DIAGRAM_TWO, (page) => choose(page, DIAGRAM_TWO)],
   'удалили открытую X': [
-    Y,
+    DIAGRAM_TWO,
     async (page) => {
-      await trash(page, X);
+      await trash(page, DIAGRAM_ONE);
       await answerDelete(page, 'Delete');
-      await expect.poll(() => openOrNone(page), { timeout: 10_000 }).toBe(Y);
+      await expect.poll(() => openOrNone(page), { timeout: 10_000 }).toBe(DIAGRAM_TWO);
     },
   ],
   'выбрали Y, удаление «Отмена»': [
-    Y,
+    DIAGRAM_TWO,
     async (page) => {
-      await choose(page, Y);
-      await trash(page, Y);
+      await choose(page, DIAGRAM_TWO);
+      await trash(page, DIAGRAM_TWO);
       await answerDelete(page, 'Cancel');
     },
   ],
@@ -93,29 +95,29 @@ const WAYS: Record<string, [string, (page: Page) => Promise<void>]> = {
     },
   ],
   'три смены подряд': [
-    Y,
+    DIAGRAM_TWO,
     async (page) => {
-      for (const name of [Y, V, Y]) {
+      for (const name of [DIAGRAM_TWO, FLOW_FOUR, DIAGRAM_TWO]) {
         await choose(page, name);
       }
     },
   ],
   'три смены, не дожидаясь': [
-    Y,
+    DIAGRAM_TWO,
     async (page) => {
-      for (const name of [V, W, Y]) {
+      for (const name of [FLOW_FOUR, FLOW_THREE, DIAGRAM_TWO]) {
         await schemaItem(page, name).getByText(name, { exact: true }).click();
       }
 
       await pause(page, 1500);
 
-      if ((await openOrNone(page)) !== Y) {
-        await choose(page, Y);
+      if ((await openOrNone(page)) !== DIAGRAM_TWO) {
+        await choose(page, DIAGRAM_TWO);
       }
     },
   ],
   '«Контракты» и назад': [
-    X,
+    DIAGRAM_ONE,
     async (page) => {
       await clickEdge(page, 'e_1');
       await tid(page, 'contracts-entry').click();
@@ -126,13 +128,13 @@ const WAYS: Record<string, [string, (page: Page) => Promise<void>]> = {
     },
   ],
   '«Контракты», назад, выбрали Y': [
-    Y,
+    DIAGRAM_TWO,
     async (page) => {
       await clickEdge(page, 'e_1');
       await tid(page, 'contracts-entry').click();
       await expect(tid(page, 'contracts-view')).toBeVisible();
       await page.keyboard.press('Escape');
-      await choose(page, Y);
+      await choose(page, DIAGRAM_TWO);
     },
   ],
 };
@@ -157,7 +159,7 @@ for (const ms of [0, 120]) {
       expect(
         await changed(
           page,
-          () => key(page, 'queue').click(),
+          () => getPaletteItem(page, 'queue').click(),
           () => has('queue'),
         ),
       ).toEqual(only);
@@ -165,7 +167,7 @@ for (const ms of [0, 120]) {
         await changed(
           page,
           async () => {
-            await key(page, 'cache').focus();
+            await getPaletteItem(page, 'cache').focus();
             await page.keyboard.press('Enter');
           },
           () => has('queue', 'cache'),
@@ -195,7 +197,7 @@ for (const ms of [0, 120]) {
       ).toEqual(only);
       // «Сохранить» без автосохранения
       await setAutosave(page, false);
-      await key(page, 'database').click();
+      await getPaletteItem(page, 'database').click();
       await expectState(page, 'dirty');
       expect(await has('queue', 'cache', 'service')).toBe(true);
       expect(
@@ -232,7 +234,7 @@ for (const ms of [0, 120]) {
       await tid(page, 'export-cancel').click();
       await expect(dialogs(page)).toHaveCount(0);
       // карандаш у другой и у открытой
-      const other = open === V ? W : V;
+      const other = open === FLOW_FOUR ? FLOW_THREE : FLOW_FOUR;
       const rename = (from: string, to: string) => async () => {
         await pencil(page, from);
         await page.keyboard.type(to);
@@ -290,13 +292,17 @@ test('проект закрыли и открыли другой: из коло�
     const snap = JSON.parse(sessionStorage.getItem(key)!) as {
       nodes: { path: string; data?: string }[];
     };
-    const root = snap.nodes.find((n) => n.path.endsWith('/project.json'))!.path.slice(0, -13);
+    const root = snap.nodes
+      .find((schemaNode) => schemaNode.path.endsWith('/project.json'))!
+      .path.slice(0, -13);
 
-    for (const n of snap.nodes.filter((e) => e.path === root || e.path.startsWith(`${root}/`))) {
-      const copy = { ...n, path: `${root}-two${n.path.slice(root.length)}` };
+    for (const schemaNode of snap.nodes.filter(
+      (schemaNode) => schemaNode.path === root || schemaNode.path.startsWith(`${root}/`),
+    )) {
+      const copy = { ...schemaNode, path: `${root}-two${schemaNode.path.slice(root.length)}` };
 
-      if (n.path.endsWith('/project.json')) {
-        const manifest = JSON.parse(atob(n.data!)) as { id: string; name: string };
+      if (schemaNode.path.endsWith('/project.json')) {
+        const manifest = JSON.parse(atob(schemaNode.data!)) as { id: string; name: string };
 
         manifest.id = 'prj_two';
         manifest.name = 'Second';
@@ -311,8 +317,8 @@ test('проект закрыли и открыли другой: из коло�
   await reloadToProjects(page);
   await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(tid(page, 'title-block')).toBeVisible();
-  await choose(page, W);
-  await key(page, 'queue').click();
+  await choose(page, FLOW_THREE);
+  await getPaletteItem(page, 'queue').click();
   await expectState(page, 'saved');
   await pressPlus(page);
   await page.keyboard.press('ControlOrMeta+a');
@@ -322,9 +328,9 @@ test('проект закрыли и открыли другой: из коло�
   await expect(tid(page, 'title-block')).toBeVisible();
   await expect(field(page)).toHaveCount(0);
   await expect(dialogs(page)).toHaveCount(0);
-  expect(await openName(page)).toBe(X);
+  expect(await openName(page)).toBe(DIAGRAM_ONE);
   await expect(nodes(page)).toHaveCount(2);
-  await key(page, 'cache').click();
+  await getPaletteItem(page, 'cache').click();
   await expect(nodes(page)).toHaveCount(3);
   await plus(page, 'Diagram 5');
   await page.keyboard.press('Escape');

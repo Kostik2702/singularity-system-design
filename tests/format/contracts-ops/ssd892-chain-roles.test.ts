@@ -6,15 +6,27 @@ import type { SchemaGraph } from '@/common/types/model/contracts/selection';
 import { chainMessages } from '@/model/contracts';
 
 type Raw = Record<string, unknown>;
-const N = (id: string, type: string) => ({ id, type, name: id });
-const E = (id: string, from: string, to: string) => ({
-  id,
-  type: 'async',
-  from: { node: from },
-  to: { node: to },
-});
-const nodes = [N('o', 'service'), N('q', 'queue'), N('b', 'service'), N('z', 'service')];
-const edges = [E('e1', 'o', 'q'), E('e2', 'q', 'b'), E('e3', 'q', 'z')];
+
+function nodeOf(id: string, type: string) {
+  return { id, type, name: id };
+}
+
+function edgeOf(id: string, from: string, to: string) {
+  return {
+    id,
+    type: 'async',
+    from: { node: from },
+    to: { node: to },
+  };
+}
+
+const nodes = [
+  nodeOf('o', 'service'),
+  nodeOf('q', 'queue'),
+  nodeOf('b', 'service'),
+  nodeOf('z', 'service'),
+];
+const edges = [edgeOf('e1', 'o', 'q'), edgeOf('e2', 'q', 'b'), edgeOf('e3', 'q', 'z')];
 const graph = { nodes, edges } as unknown as SchemaGraph;
 const reversed = { nodes, edges: [...edges].reverse() } as unknown as SchemaGraph;
 
@@ -22,7 +34,7 @@ type Role = 'pub' | 'read';
 type M = [Role, string, string, (string | undefined)?, Raw?];
 let seq = 0;
 
-const rec = (edge: 'e1' | 'e2' | 'e3', [role, name, content, channel, extra]: M) => {
+function rec(edge: 'e1' | 'e2' | 'e3', [role, name, content, channel, extra]: M) {
   // on `e1` the publisher writes forward, on the other edges backward
   const forwardRole: Role = edge === 'e1' ? 'pub' : 'read';
 
@@ -35,146 +47,149 @@ const rec = (edge: 'e1' | 'e2' | 'e3', [role, name, content, channel, extra]: M)
     ...(channel === undefined ? {} : { channel }),
     ...extra,
   };
-};
+}
 
-const run = (first: M[], second: M[], third: M[] = [], g: SchemaGraph = graph) =>
-  chainMessages(
-    g,
+function run(first: M[], second: M[], third: M[] = [], schemaGraph: SchemaGraph = graph) {
+  return chainMessages(
+    schemaGraph,
     {
       formatVersion: 1,
       schemaId: 's',
       edges: {
-        e1: first.map((m) => rec('e1', m)),
-        e2: second.map((m) => rec('e2', m)),
-        e3: third.map((m) => rec('e3', m)),
+        e1: first.map((message) => rec('e1', message)),
+        e2: second.map((message) => rec('e2', message)),
+        e3: third.map((message) => rec('e3', message)),
       },
     } as unknown as ContractsFile,
     { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] },
   );
+}
 
-const [X, Y, Z] = ['X', 'Y', 'Z'];
-const P = 'pub' as const;
-const R = 'read' as const;
+const [labelX, labelY, labelZ] = ['X', 'Y', 'Z'];
+const PUBLISH = 'pub' as const;
+const READ = 'read' as const;
 
 describe('SSD-892 S-2: a key counts once, in any roles', () => {
   const rows: [string, M[], M[], number][] = [
-    ['r01 read/read', [[R, 'M', X]], [[R, 'M', Y]], 1],
-    ['r02 publish/read', [[P, 'M', X]], [[R, 'M', Y]], 1],
+    ['r01 read/read', [[READ, 'M', labelX]], [[READ, 'M', labelY]], 1],
+    ['r02 publish/read', [[PUBLISH, 'M', labelX]], [[READ, 'M', labelY]], 1],
     [
       'r03 two channels both differ',
       [
-        [P, 'M', X, 'a'],
-        [P, 'M', X, 'b'],
+        [PUBLISH, 'M', labelX, 'a'],
+        [PUBLISH, 'M', labelX, 'b'],
       ],
       [
-        [P, 'M', Y, 'a'],
-        [P, 'M', Y, 'b'],
+        [PUBLISH, 'M', labelY, 'a'],
+        [PUBLISH, 'M', labelY, 'b'],
       ],
       2,
     ],
     [
       'r04 two channels one differs',
       [
-        [P, 'M', X, 'a'],
-        [P, 'M', X, 'b'],
+        [PUBLISH, 'M', labelX, 'a'],
+        [PUBLISH, 'M', labelX, 'b'],
       ],
       [
-        [P, 'M', Y, 'a'],
-        [P, 'M', X, 'b'],
+        [PUBLISH, 'M', labelY, 'a'],
+        [PUBLISH, 'M', labelX, 'b'],
       ],
       1,
     ],
     [
       'r05 publishes and reads on both',
       [
-        [P, 'M', X],
-        [R, 'M', X],
+        [PUBLISH, 'M', labelX],
+        [READ, 'M', labelX],
       ],
       [
-        [P, 'M', Y],
-        [R, 'M', Y],
+        [PUBLISH, 'M', labelY],
+        [READ, 'M', labelY],
       ],
       1,
     ],
     [
       'r06 second edge reads differently',
-      [[P, 'M', X]],
+      [[PUBLISH, 'M', labelX]],
       [
-        [P, 'M', X],
-        [R, 'M', Y],
+        [PUBLISH, 'M', labelX],
+        [READ, 'M', labelY],
       ],
       1,
     ],
     [
       'r07 first edge reads differently',
       [
-        [P, 'M', X],
-        [R, 'M', Y],
+        [PUBLISH, 'M', labelX],
+        [READ, 'M', labelY],
       ],
-      [[P, 'M', X]],
+      [[PUBLISH, 'M', labelX]],
       1,
     ],
     [
       'r08 repeat',
       [
-        [P, 'M', X],
-        [P, 'M', Y],
+        [PUBLISH, 'M', labelX],
+        [PUBLISH, 'M', labelY],
       ],
-      [[P, 'M', X]],
+      [[PUBLISH, 'M', labelX]],
       0,
     ],
     [
       'r09 separators',
       [
-        [P, 'b:c', X, 'a'],
-        [P, 'c', X, 'a:b'],
+        [PUBLISH, 'b:c', labelX, 'a'],
+        [PUBLISH, 'c', labelX, 'a:b'],
       ],
       [
-        [P, 'b:c', Y, 'a'],
-        [P, 'c', Y, 'a:b'],
+        [PUBLISH, 'b:c', labelY, 'a'],
+        [PUBLISH, 'c', labelY, 'a:b'],
       ],
       2,
     ],
     [
       'r10 __proto__ / constructor',
       [
-        [P, '__proto__', X],
-        [P, 'constructor', X],
+        [PUBLISH, '__proto__', labelX],
+        [PUBLISH, 'constructor', labelX],
       ],
       [
-        [P, '__proto__', Y],
-        [P, 'constructor', Y],
+        [PUBLISH, '__proto__', labelY],
+        [PUBLISH, 'constructor', labelY],
       ],
       2,
     ],
   ];
 
-  it.each(rows)('%s', (_, first, second, n) => {
-    expect(run(first, second).conflicts).toBe(n);
-    expect(run(second, first).conflicts).toBe(n); // swapped contents: the same count
+  it.each(rows)('%s', (_, first, second, count) => {
+    expect(run(first, second).conflicts).toBe(count);
+    expect(run(second, first).conflicts).toBe(count); // swapped contents: the same count
   });
   it('three different contents on one key still count once', () => {
     expect(
       run(
         [
-          [P, 'M', X],
-          [R, 'M', Z],
+          [PUBLISH, 'M', labelX],
+          [READ, 'M', labelZ],
         ],
-        [[P, 'M', Y]],
+        [[PUBLISH, 'M', labelY]],
       ).conflicts,
     ).toBe(1);
   });
   it('__proto__ as a channel', () => {
-    expect(run([[P, 'M', X, '__proto__']], [[P, 'M', Y, '__proto__']]).conflicts).toBe(1);
+    expect(
+      run([[PUBLISH, 'M', labelX, '__proto__']], [[PUBLISH, 'M', labelY, '__proto__']]).conflicts,
+    ).toBe(1);
   });
   it('other separators do not glue keys together', () => {
-    for (const s of ['.', '/', '|', ' ', ',', '"', ':', '\u0000']) {
+    for (const separator of ['.', '/', '|', ' ', ',', '"', ':', '\u0000']) {
       const first: M[] = [
-        [P, `b${s}c`, X, 'a'],
-        [P, 'c', Y, `a${s}b`],
+        [PUBLISH, `b${separator}c`, labelX, 'a'],
+        [PUBLISH, 'c', labelY, `a${separator}b`],
       ];
 
-      expect(run(first, first).conflicts, JSON.stringify(s)).toBe(0);
+      expect(run(first, first).conflicts, JSON.stringify(separator)).toBe(0);
     }
   });
 });
@@ -184,23 +199,28 @@ describe('SSD-892 S-4 (model): no false difference', () => {
   const rows: [string, M[], M[], M[]][] = [
     [
       'field ids differ',
-      [[P, 'M', X, undefined, field('p1')]],
-      [[P, 'M', X, undefined, field('p9')]],
+      [[PUBLISH, 'M', labelX, undefined, field('p1')]],
+      [[PUBLISH, 'M', labelX, undefined, field('p9')]],
       [],
     ],
     [
       'responsibility differs',
-      [[P, 'M', X, undefined, { responsibility: { from: 'a' } }]],
-      [[P, 'M', X, undefined, { responsibility: { to: 'b' } }]],
+      [[PUBLISH, 'M', labelX, undefined, { responsibility: { from: 'a' } }]],
+      [[PUBLISH, 'M', labelX, undefined, { responsibility: { to: 'b' } }]],
       [],
     ],
-    ['different channels', [[P, 'M', X, 'a']], [[P, 'M', Y, 'b']], []],
-    ['channel differs by a space', [[P, 'M', X, 'a']], [[P, 'M', Y, 'a ']], []],
+    ['different channels', [[PUBLISH, 'M', labelX, 'a']], [[PUBLISH, 'M', labelY, 'b']], []],
+    [
+      'channel differs by a space',
+      [[PUBLISH, 'M', labelX, 'a']],
+      [[PUBLISH, 'M', labelY, 'a ']],
+      [],
+    ],
     [
       'only on the first edge',
       [
-        [P, 'M', X],
-        [R, 'M', Y],
+        [PUBLISH, 'M', labelX],
+        [READ, 'M', labelY],
       ],
       [],
       [],
@@ -208,17 +228,22 @@ describe('SSD-892 S-4 (model): no false difference', () => {
     [
       'unnamed and blank names',
       [
-        [P, '', X],
-        [P, '   ', X],
+        [PUBLISH, '', labelX],
+        [PUBLISH, '   ', labelX],
       ],
       [
-        [P, '', Y],
-        [P, '   ', Y],
+        [PUBLISH, '', labelY],
+        [PUBLISH, '   ', labelY],
       ],
       [],
     ],
-    ['third edge differs', [[P, 'M', X]], [[P, 'M', X]], [[P, 'M', Y]]],
-    ['second edge empty', [[P, 'M', X]], [], []],
+    [
+      'third edge differs',
+      [[PUBLISH, 'M', labelX]],
+      [[PUBLISH, 'M', labelX]],
+      [[PUBLISH, 'M', labelY]],
+    ],
+    ['second edge empty', [[PUBLISH, 'M', labelX]], [], []],
   ];
 
   it.each(rows)('%s', (_, first, second, third) => {
@@ -228,31 +253,39 @@ describe('SSD-892 S-4 (model): no false difference', () => {
     const other = { payload: [{ id: 'p1', name: 'orderId', type: 'integer' }] };
 
     expect(
-      run([[P, 'M', X, undefined, field('p1')]], [[P, 'M', X, undefined, other]]).conflicts,
+      run(
+        [[PUBLISH, 'M', labelX, undefined, field('p1')]],
+        [[PUBLISH, 'M', labelX, undefined, other]],
+      ).conflicts,
     ).toBe(1);
   });
 });
 
 describe('SSD-892 S-6 and neighbours', () => {
   it('schema edge order changes nothing; a difference is not an item', () => {
-    for (const g of [graph, reversed]) {
-      const got = run([[P, 'OrderCreated', X]], [[P, 'OrderCreated', Y]], [], g);
+    for (const schemaGraph of [graph, reversed]) {
+      const got = run(
+        [[PUBLISH, 'OrderCreated', labelX]],
+        [[PUBLISH, 'OrderCreated', labelY]],
+        [],
+        schemaGraph,
+      );
 
       expect(got).toEqual({ items: [], conflicts: 1 });
     }
   });
   it('items keep order by name, channel, publisher on the first edge', () => {
     const first: M[] = [
-      [P, 'b', X],
-      [P, 'a', X, 'z'],
-      [R, 'a', X, 'a'],
-      [R, 'b', X],
+      [PUBLISH, 'b', labelX],
+      [PUBLISH, 'a', labelX, 'z'],
+      [READ, 'a', labelX, 'a'],
+      [READ, 'b', labelX],
     ];
     const second: M[] = [
-      [R, 'b', X],
-      [R, 'a', X, 'z'],
-      [P, 'a', X, 'a'],
-      [P, 'b', Y],
+      [READ, 'b', labelX],
+      [READ, 'a', labelX, 'z'],
+      [PUBLISH, 'a', labelX, 'a'],
+      [PUBLISH, 'b', labelY],
     ];
     const got = run(first, second);
 

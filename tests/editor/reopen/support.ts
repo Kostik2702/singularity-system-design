@@ -12,9 +12,9 @@ import { createProjectSession } from '@/features/editor/screen/project-session';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { StorageError } from '@/storage/errors';
 import { loadContracts, loadSchema, openProject } from '@/storage/projects';
-import { contractsOf, ok, schemaOf, text } from '@tests/storage/stale-project/support';
+import { contractsOf, ok, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 
-export { ok, text };
+export { ok, toJsonText };
 
 export type Op =
   | 'readText'
@@ -47,7 +47,9 @@ interface Hold {
   gate: Promise<void>;
 }
 
-const nameAt = (path: string): number => path.lastIndexOf('/') + 1;
+function nameAt(path: string): number {
+  return path.lastIndexOf('/') + 1;
+}
 
 export class TempDisk implements StorageAdapter {
   /** Every call, at its start. */
@@ -92,7 +94,9 @@ export class TempDisk implements StorageAdapter {
       op,
       match: typeof match === 'string' ? (path) => path.endsWith(match) : match,
       stage,
-      hit: () => (hit = true),
+      hit: () => {
+        hit = true;
+      },
       gate,
     });
 
@@ -113,14 +117,16 @@ export class TempDisk implements StorageAdapter {
   }
 
   writesOf(ends: string): number {
-    return this.log.filter((c) => c.op === 'writeText' && c.path.endsWith(ends)).length;
+    return this.log.filter((call) => call.op === 'writeText' && call.path.endsWith(ends)).length;
   }
   writes(): number {
-    return this.log.filter((c) => c.op === 'writeText' || c.op === 'writeBytes').length;
+    return this.log.filter((call) => call.op === 'writeText' || call.op === 'writeBytes').length;
   }
 
   private async pass(op: Op, path: string, stage: Stage): Promise<void> {
-    const at = this.holds.findIndex((h) => h.op === op && h.stage === stage && h.match(path));
+    const at = this.holds.findIndex(
+      (hold) => hold.op === op && hold.stage === stage && hold.match(path),
+    );
 
     if (at >= 0) {
       const [held] = this.holds.splice(at, 1);
@@ -131,10 +137,12 @@ export class TempDisk implements StorageAdapter {
 
     await this.before?.(op, path, stage);
   }
-  private async go<T>(op: Op, path: string, call: () => Promise<T>): Promise<T> {
+  private async go<Value>(op: Op, path: string, call: () => Promise<Value>): Promise<Value> {
     this.log.push({ op, path });
     await this.pass(op, path, 'call');
-    const failure = this.failures.find((f) => f.times > 0 && f.op === op && f.match(path));
+    const failure = this.failures.find(
+      (entry) => entry.times > 0 && entry.op === op && entry.match(path),
+    );
 
     if (failure !== undefined) {
       failure.times -= 1;
@@ -144,7 +152,11 @@ export class TempDisk implements StorageAdapter {
 
     return call();
   }
-  private write(op: 'writeText' | 'writeBytes', path: string, put: (p: string) => Promise<void>) {
+  private write(
+    op: 'writeText' | 'writeBytes',
+    path: string,
+    put: (filePath: string) => Promise<void>,
+  ) {
     return this.go(op, path, async () => {
       this.nonce += 1;
       const temp = `${path.slice(0, nameAt(path))}.${path.slice(nameAt(path))}.w${this.nonce}.tmp`;
@@ -181,10 +193,10 @@ export class TempDisk implements StorageAdapter {
     return this.go('readBytes', path, () => this.inner.readBytes(path));
   }
   writeText(path: string, content: string): Promise<void> {
-    return this.write('writeText', path, (p) => this.inner.writeText(p, content));
+    return this.write('writeText', path, (filePath) => this.inner.writeText(filePath, content));
   }
   writeBytes(path: string, bytes: Uint8Array): Promise<void> {
-    return this.write('writeBytes', path, (p) => this.inner.writeBytes(p, bytes));
+    return this.write('writeBytes', path, (filePath) => this.inner.writeBytes(filePath, bytes));
   }
   exists(path: string): Promise<boolean> {
     return this.go('exists', path, () => this.inner.exists(path));
@@ -209,9 +221,14 @@ export class TempDisk implements StorageAdapter {
 
 // kept from before any fake clock: neither depends on the clock of the test
 const realTimeout = globalThis.setTimeout;
-const turn = (): Promise<void> => new Promise((done) => setImmediate(done));
 
-export const wait = (ms: number): Promise<void> => new Promise((done) => realTimeout(done, ms));
+function turn(): Promise<void> {
+  return new Promise((done) => setImmediate(done));
+}
+
+export function wait(ms: number): Promise<void> {
+  return new Promise((done) => realTimeout(done, ms));
+}
 
 async function spin(turns: number): Promise<void> {
   for (let i = 0; i < turns; i += 1) {
@@ -248,7 +265,7 @@ async function until(done: () => boolean): Promise<void> {
 }
 
 /** A promise that is watched; `end` fails the test by an assertion, not by a timeout, when it never settles. */
-export function watch<T>(promise: Promise<T>, what: string, disk?: TempDisk) {
+export function watch<Value>(promise: Promise<Value>, what: string, disk?: TempDisk) {
   let settled = false;
   const mark = () => {
     settled = true;
@@ -259,7 +276,7 @@ export function watch<T>(promise: Promise<T>, what: string, disk?: TempDisk) {
 
   return {
     settled: () => settled,
-    end: async (): Promise<T> => {
+    end: async (): Promise<Value> => {
       await until(() => settled);
       expect(settled, `${what}: has ended`).toBe(true);
 
@@ -274,13 +291,13 @@ export async function arrive(held: Held, what: string): Promise<void> {
   expect(held.reached(), `${what}: the write has come to the hold`).toBe(true);
 }
 
-export const X = {
+export const CONTRACTS_PATH_X = {
   id: 's_x',
   name: 'X',
   file: 'schemas/x.json',
   contracts: 'schemas/x.contracts.json',
 };
-export const Y = {
+export const CONTRACTS_PATH_Y = {
   id: 's_y',
   name: 'Y',
   file: 'schemas/y.json',
@@ -292,19 +309,22 @@ const T0 = '2026-01-01T00:00:00.000Z';
 export async function putProject(inner: StorageAdapter, dir: string, id = 'p_p'): Promise<void> {
   await inner.mkdir(inner.join(dir, 'schemas'));
 
-  for (const seed of [X, Y]) {
+  for (const seed of [CONTRACTS_PATH_X, CONTRACTS_PATH_Y]) {
     const schema = schemaOf(seed.id, seed.name) as unknown as { edges: object[] };
 
-    schema.edges = schema.edges.map((e) => ({ ...e, contractCount: 1 }));
+    schema.edges = schema.edges.map((edge) => ({ ...edge, contractCount: 1 }));
     // the responsibility is turned round by a reversal, so a reversal changes both files
     const doc = contractsOf(seed.id) as unknown as { edges: Record<string, object[]> };
 
-    doc.edges.e_1 = doc.edges.e_1!.map((c) => ({ ...c, responsibility: { from: 'A' } }));
-    await inner.writeText(inner.join(dir, seed.file), text(schema));
-    await inner.writeText(inner.join(dir, seed.contracts), text(doc));
+    doc.edges.e_1 = doc.edges.e_1!.map((contract) => ({
+      ...contract,
+      responsibility: { from: 'A' },
+    }));
+    await inner.writeText(inner.join(dir, seed.file), toJsonText(schema));
+    await inner.writeText(inner.join(dir, seed.contracts), toJsonText(doc));
   }
 
-  const entries = [X, Y].map(({ id: schemaId, name, file }) => ({
+  const entries = [CONTRACTS_PATH_X, CONTRACTS_PATH_Y].map(({ id: schemaId, name, file }) => ({
     id: schemaId,
     file,
     name,
@@ -312,36 +332,42 @@ export async function putProject(inner: StorageAdapter, dir: string, id = 'p_p')
   }));
   const root = { formatVersion: 1, id, name: 'P', createdAt: T0, updatedAt: T0 };
 
-  await inner.writeText(inner.join(dir, 'project.json'), text({ ...root, schemas: entries }));
+  await inner.writeText(inner.join(dir, 'project.json'), toJsonText({ ...root, schemas: entries }));
 }
 
 /** The ids of the contracts of the edge `e_1`, in their order. */
-export const idsOf = (doc: ContractsFile): unknown[] =>
-  (doc.edges.e_1 ?? []).map((c) => (c as { id?: unknown }).id);
+export function idsOf(doc: ContractsFile): unknown[] {
+  return (doc.edges.e_1 ?? []).map((contract) => (contract as { id?: unknown }).id);
+}
 
 /** The files as they lie, past the application. */
 export function folder(inner: StorageAdapter, dir: string) {
   const at = (rel: string) => inner.join(dir, rel);
   const json = async (rel: string) => JSON.parse(await inner.readText(at(rel))) as unknown;
-  const names = async (rel: string) => (await inner.list(at(rel))).map((e) => e.name);
+  const names = async (rel: string) => (await inner.list(at(rel))).map((entry) => entry.name);
 
   return {
     json,
     manifest: async () => (await json('project.json')) as Project['manifest'],
-    nodes: async (rel = X.file) => ((await json(rel)) as SchemaFile).nodes.map((n) => n.name),
-    from: async (rel = X.file) => ((await json(rel)) as SchemaFile).edges[0]?.from.node,
-    contracts: async (rel = X.contracts) => idsOf((await json(rel)) as ContractsFile),
+    nodes: async (rel = CONTRACTS_PATH_X.file) =>
+      ((await json(rel)) as SchemaFile).nodes.map((node) => node.name),
+    from: async (rel = CONTRACTS_PATH_X.file) =>
+      ((await json(rel)) as SchemaFile).edges[0]?.from.node,
+    contracts: async (rel = CONTRACTS_PATH_X.contracts) =>
+      idsOf((await json(rel)) as ContractsFile),
     names,
     temps: async () =>
-      [...(await names('')), ...(await names('schemas'))].filter((n) => n.endsWith('.tmp')).sort(),
+      [...(await names('')), ...(await names('schemas'))]
+        .filter((name) => name.endsWith('.tmp'))
+        .sort(),
     all: async () => {
       const out: Record<string, string> = {};
       const walk = async (path: string, prefix: string): Promise<void> => {
-        for (const e of await inner.list(path)) {
-          if (e.kind === 'dir') {
-            await walk(inner.join(path, e.name), `${prefix}${e.name}/`);
+        for (const entry of await inner.list(path)) {
+          if (entry.kind === 'dir') {
+            await walk(inner.join(path, entry.name), `${prefix}${entry.name}/`);
           } else {
-            out[prefix + e.name] = await inner.readText(inner.join(path, e.name));
+            out[prefix + entry.name] = await inner.readText(inner.join(path, entry.name));
           }
         }
       };
@@ -439,11 +465,11 @@ export type Screen = Awaited<ReturnType<typeof openScreen>>;
 
 /** X and its contracts as they are read out of the project that was opened. */
 export async function readBack(disk: TempDisk, project: Project) {
-  const schema = ok(await loadSchema(disk, project, X.id));
-  const loaded = ok(await loadContracts({ adapter: disk, project }, X.id));
+  const schema = ok(await loadSchema(disk, project, CONTRACTS_PATH_X.id));
+  const loaded = ok(await loadContracts({ adapter: disk, project }, CONTRACTS_PATH_X.id));
 
   return {
-    nodes: schema.nodes.map((n) => n.name),
+    nodes: schema.nodes.map((node) => node.name),
     from: schema.edges[0]!.from.node,
     contracts: loaded.kind === 'ours' ? idsOf(loaded.doc) : loaded.kind,
   };

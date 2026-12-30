@@ -133,20 +133,20 @@ const CASES: Case[] = [
   },
 ];
 
-function schemaWithBends(c: Case): string {
+function schemaWithBends(testCase: Case): string {
   return JSON.stringify({
     formatVersion: 1,
-    id: `sch_${c.id.toLowerCase()}wp01`,
+    id: `sch_${testCase.id.toLowerCase()}wp01`,
     kind: 'architecture',
-    name: c.name,
+    name: testCase.name,
     nodes: [
       { id: 'na', type: 'service', name: 'Alpha' },
       { id: 'nb', type: 'service', name: 'Beta' },
     ],
     edges: [{ id: 'e1', type: 'http', from: { node: 'na' }, to: { node: 'nb' } }],
     layout: {
-      nodes: { na: c.nodes[0], nb: c.nodes[1] },
-      edges: { e1: { waypoints: c.waypoints } },
+      nodes: { na: testCase.nodes[0], nb: testCase.nodes[1] },
+      edges: { e1: { waypoints: testCase.waypoints } },
     },
   });
 }
@@ -155,11 +155,11 @@ const PROJECT: SeedProject = {
   folder: 'bends',
   id: 'prj_bends001',
   name: 'Bends',
-  schemas: CASES.map((c) => ({
-    id: `sch_${c.id.toLowerCase()}wp01`,
-    file: `schemas/${c.id.toLowerCase()}.json`,
-    name: c.name,
-    text: schemaWithBends(c),
+  schemas: CASES.map((testCase) => ({
+    id: `sch_${testCase.id.toLowerCase()}wp01`,
+    file: `schemas/${testCase.id.toLowerCase()}.json`,
+    name: testCase.name,
+    text: schemaWithBends(testCase),
   })),
 };
 
@@ -180,7 +180,7 @@ interface Scan {
  * Растр (PNG-байты или SVG-текст, отрисованный в canvas) → самый длинный непрерывный отрезок пикселей,
  * отличных от самого частого цвета, вдоль строки/столбца `at*scale ± 6*scale`.
  */
-async function scan(
+async function scanSegment(
   page: Page,
   src: { png?: number[]; svg?: string },
   scale: number,
@@ -200,12 +200,12 @@ async function scan(
         img = el;
       }
 
-      const w = Math.round(img.width * scale) || img.width;
-      const h = Math.round(img.height * scale) || img.height;
+      const width = Math.round(img.width * scale) || img.width;
+      const height = Math.round(img.height * scale) || img.height;
       const canvas = document.createElement('canvas');
 
-      canvas.width = src.png ? img.width : w;
-      canvas.height = src.png ? img.height : h;
+      canvas.width = src.png ? img.width : width;
+      canvas.height = src.png ? img.height : height;
       const ctx = canvas.getContext('2d')!;
 
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -220,59 +220,68 @@ async function scan(
       let bg = 0;
       let most = -1;
 
-      for (const [k, n] of counts) {
-        if (n > most) {
-          [bg, most] = [k, n];
+      for (const [color, count] of counts) {
+        if (count > most) {
+          [bg, most] = [color, count];
         }
       }
 
       const ink = (x: number, y: number) => {
         const i = (y * canvas.width + x) * 4;
-        const k = key(i);
-        const d =
-          Math.abs(((k >> 16) & 255) - ((bg >> 16) & 255)) +
-          Math.abs(((k >> 8) & 255) - ((bg >> 8) & 255)) +
-          Math.abs((k & 255) - (bg & 255));
+        const color = key(i);
+        const distance =
+          Math.abs(((color >> 16) & 255) - ((bg >> 16) & 255)) +
+          Math.abs(((color >> 8) & 255) - ((bg >> 8) & 255)) +
+          Math.abs((color & 255) - (bg & 255));
 
-        return d > 40;
+        return distance > 40;
       };
 
-      const k = src.png ? scale : scale; // px картинки на px листа
+      const ratio = src.png ? scale : scale; // px картинки на px листа
       // По каждой строке/столбцу окна: первый и последний пиксель «чернил» и доля чернил между ними
       // на отрезке [from−20, to+20] (подпись связи стоит на середине ломаной и разрывает сплошной отрезок).
       const longest = (at: number): { start: number; end: number; line: number; cover: number } => {
         let best = { start: 0, end: -1, line: -1, cover: 0 };
-        const c = Math.round(at * k);
+        const center = Math.round(at * ratio);
         const lim = seg.axis === 'row' ? canvas.height : canvas.width;
         const len = seg.axis === 'row' ? canvas.width : canvas.height;
-        const lo = Math.max(0, Math.round((seg.from - 20) * k));
-        const hi = Math.min(len - 1, Math.round((seg.to + 20) * k));
+        const lo = Math.max(0, Math.round((seg.from - 20) * ratio));
+        const hi = Math.min(len - 1, Math.round((seg.to + 20) * ratio));
 
-        for (let line = Math.max(0, c - 6 * k); line <= Math.min(lim - 1, c + 6 * k); line++) {
+        for (
+          let line = Math.max(0, center - 6 * ratio);
+          line <= Math.min(lim - 1, center + 6 * ratio);
+          line++
+        ) {
           let first = -1;
           let last = -1;
-          let n = 0;
+          let inkCount = 0;
 
-          for (let t = lo; t <= hi; t++) {
-            if (seg.axis === 'row' ? ink(t, line) : ink(line, t)) {
+          for (let offset = lo; offset <= hi; offset++) {
+            if (seg.axis === 'row' ? ink(offset, line) : ink(line, offset)) {
               if (first < 0) {
-                first = t;
+                first = offset;
               }
 
-              last = t;
-              n++;
+              last = offset;
+              inkCount++;
             }
           }
 
-          const span = (seg.to - seg.from) * k;
-          const cover = span > 0 ? n / span : 0;
+          const span = (seg.to - seg.from) * ratio;
+          const cover = span > 0 ? inkCount / span : 0;
 
           if (cover > best.cover) {
             best = { start: first, end: last, line, cover };
           }
         }
 
-        return { start: best.start / k, end: best.end / k, line: best.line / k, cover: best.cover };
+        return {
+          start: best.start / ratio,
+          end: best.end / ratio,
+          line: best.line / ratio,
+          cover: best.cover,
+        };
       };
 
       return {
@@ -300,7 +309,7 @@ async function paneOf(
     }
 
     // первый дочерний div (html-to-image кладёт перед ним <style> псевдоэлементов)
-    const pane = [...sheet.children].find((e) => e.localName === 'div');
+    const pane = [...sheet.children].find((element) => element.localName === 'div');
 
     if (!pane) {
       throw new Error('в SVG нет области над штампом');
@@ -324,11 +333,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('Экспорт: связь с изломами за пределами узлов', () => {
-  for (const c of CASES) {
-    test(`${c.id}: ${c.name} — рамка ${c.W}×${c.H}${c.seg ? ', дальний отрезок целиком в PNG и SVG' : ''}`, async ({
+  for (const testCase of CASES) {
+    test(`${testCase.id}: ${testCase.name} — рамка ${testCase.W}×${testCase.H}${testCase.seg ? ', дальний отрезок целиком в PNG и SVG' : ''}`, async ({
       page,
     }) => {
-      await openSeeded(page, 'Bends', c.name);
+      await openSeeded(page, 'Bends', testCase.name);
       await runExport(page, 'Текущая схема', 'png');
       await runExport(page, 'Текущая схема', 'svg');
       const png = await writtenFiles(page, '.png');
@@ -340,23 +349,26 @@ test.describe('Экспорт: связь с изломами за предел�
       // артефакты рядом с результатом: картинки экспорта остаются для разбора падения
       const fs = await import('node:fs/promises');
 
-      await fs.writeFile(test.info().outputPath(`${c.id}.png`), Uint8Array.from(png[0]!.bytes));
-      await fs.writeFile(test.info().outputPath(`${c.id}.svg`), svgText);
+      await fs.writeFile(
+        test.info().outputPath(`${testCase.id}.png`),
+        Uint8Array.from(png[0]!.bytes),
+      );
+      await fs.writeFile(test.info().outputPath(`${testCase.id}.svg`), svgText);
 
       // рамка: оракул — числа выше
       const pane = await paneOf(page, svgText);
 
-      expect(pane.w, `${c.id}: ширина листа`).toBe(c.W);
-      expect(pane.h, `${c.id}: высота над штампом`).toBe(c.H);
-      expect(pane.svgW, `${c.id}: ширина SVG`).toBe(c.W);
+      expect(pane.w, `${testCase.id}: ширина листа`).toBe(testCase.W);
+      expect(pane.h, `${testCase.id}: высота над штампом`).toBe(testCase.H);
+      expect(pane.svgW, `${testCase.id}: ширина SVG`).toBe(testCase.W);
 
       // где искать «пустоту» для контроля: на 300 px дальше от узлов, чем отрезок (или там, где был бы W1)
-      const seg = c.seg ?? { axis: 'row' as const, at: 40, from: 371, to: 555 };
-      const span = seg.axis === 'row' ? c.H : c.W;
+      const seg = testCase.seg ?? { axis: 'row' as const, at: 40, from: 371, to: 555 };
+      const span = seg.axis === 'row' ? testCase.H : testCase.W;
       const away = seg.at < span / 2 ? -1 : 1;
       const ctl = Math.min(Math.max(seg.at + away * 300, 10), span - 10);
 
-      const pngScan = await scan(page, { png: png[0]!.bytes }, 2, {
+      const pngScan = await scanSegment(page, { png: png[0]!.bytes }, 2, {
         axis: seg.axis,
         at: seg.at,
         ctl,
@@ -364,8 +376,8 @@ test.describe('Экспорт: связь с изломами за предел�
         to: seg.to,
       });
 
-      expect(pngScan.width, `${c.id}: ширина PNG = 2×W`).toBe(2 * c.W);
-      const svgScan = await scan(page, { svg: svgText }, 1, {
+      expect(pngScan.width, `${testCase.id}: ширина PNG = 2×W`).toBe(2 * testCase.W);
+      const svgScan = await scanSegment(page, { svg: svgText }, 1, {
         axis: seg.axis,
         at: seg.at,
         ctl,
@@ -373,8 +385,8 @@ test.describe('Экспорт: связь с изломами за предел�
         to: seg.to,
       });
 
-      if (c.seg) {
-        for (const [kind, s] of [
+      if (testCase.seg) {
+        for (const [kind, scan] of [
           ['PNG', pngScan],
           ['SVG', svgScan],
         ] as const) {
@@ -382,32 +394,39 @@ test.describe('Экспорт: связь с изломами за предел�
           // запас 4 px, начало/конец на своих местах ±8 px
           // концы отрезка (углы ломаной) на своих местах ±8 px, а чернила покрывают не меньше 60% его длины
           // (подпись «HTTP» ~48 px из 144–184 стоит на середине и чернилами не считается)
-          expect(s.best.start, `${kind} ${c.id}: начало отрезка`).toBeGreaterThanOrEqual(
+          expect(scan.best.start, `${kind} ${testCase.id}: начало отрезка`).toBeGreaterThanOrEqual(
             seg.from - 8,
           );
-          expect(s.best.start, `${kind} ${c.id}: начало отрезка`).toBeLessThanOrEqual(seg.from + 8);
-          expect(s.best.end, `${kind} ${c.id}: конец отрезка`).toBeGreaterThanOrEqual(seg.to - 8);
-          expect(s.best.end, `${kind} ${c.id}: конец отрезка`).toBeLessThanOrEqual(seg.to + 8);
-          expect(s.best.cover, `${kind} ${c.id}: доля линии на отрезке`).toBeGreaterThanOrEqual(
-            0.6,
+          expect(scan.best.start, `${kind} ${testCase.id}: начало отрезка`).toBeLessThanOrEqual(
+            seg.from + 8,
+          );
+          expect(scan.best.end, `${kind} ${testCase.id}: конец отрезка`).toBeGreaterThanOrEqual(
+            seg.to - 8,
+          );
+          expect(scan.best.end, `${kind} ${testCase.id}: конец отрезка`).toBeLessThanOrEqual(
+            seg.to + 8,
           );
           expect(
-            Math.abs(s.best.line - seg.at),
-            `${kind} ${c.id}: линия на месте`,
+            scan.best.cover,
+            `${kind} ${testCase.id}: доля линии на отрезке`,
+          ).toBeGreaterThanOrEqual(0.6);
+          expect(
+            Math.abs(scan.best.line - seg.at),
+            `${kind} ${testCase.id}: линия на месте`,
           ).toBeLessThanOrEqual(3);
         }
       } else {
         // контроль детектора: в W5/W6 на строке 40 длинного отрезка нет (там только точки сетки)
         expect(
           pngScan.best.cover,
-          `${c.id}: на строке 40 линии нет (точки сетки дают ~0.1)`,
+          `${testCase.id}: на строке 40 линии нет (точки сетки дают ~0.1)`,
         ).toBeLessThan(0.3);
       }
 
       // за отрезком (дальше от узлов) посторонней линии нет
       expect(
         pngScan.control.cover,
-        `${c.id}: контрольная полоса пуста (точки сетки дают ~0.1)`,
+        `${testCase.id}: контрольная полоса пуста (точки сетки дают ~0.1)`,
       ).toBeLessThan(0.3);
     });
   }

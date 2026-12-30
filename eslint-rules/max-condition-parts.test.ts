@@ -8,7 +8,9 @@ RuleTester.describe = describe;
 RuleTester.it = it;
 RuleTester.itOnly = it.only;
 
-const tooMany = (count: number) => ({ messageId: 'tooManyParts', data: { count, max: 3 } });
+function tooMany(count: number) {
+  return { messageId: 'tooManyParts', data: { count, max: 3 } };
+}
 
 const ruleTester = new RuleTester({ languageOptions: { parser: tseslint.parser } });
 

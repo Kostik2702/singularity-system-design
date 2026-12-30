@@ -7,7 +7,9 @@ import { createProject, createSchema, loadSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from './project-session';
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+function settle() {
+  return new Promise((resolve) => setTimeout(resolve, 20));
+}
 
 /** Schemas Xray (open) and Alpha; a sheet with a node, and a control beside it. */
 async function setup({ autosave = true } = {}) {
@@ -41,7 +43,7 @@ async function setup({ autosave = true } = {}) {
   session.start();
   await settle();
   const first = session.getSnapshot().session!;
-  const [x, a] = project.manifest.schemas.map((entry) => entry.id) as [string, string];
+  const [x, secondId] = project.manifest.schemas.map((entry) => entry.id) as [string, string];
   const edit = (name: string) =>
     first.store.getState().dispatch({
       type: 'addNode',
@@ -59,10 +61,10 @@ async function setup({ autosave = true } = {}) {
 
   const open = () => session.getSnapshot().session?.schemaId;
 
-  return { storage, session, first, onLeave, x, a, edit, written, open };
+  return { storage, session, first, onLeave, x, a: secondId, edit, written, open };
 }
 
-const fire = (id: string, type: string, buttons: number) => {
+function fire(id: string, type: string, buttons: number) {
   const init = { bubbles: true, buttons, pointerId: 1 };
 
   document
@@ -70,18 +72,18 @@ const fire = (id: string, type: string, buttons: number) => {
     .dispatchEvent(
       type.startsWith('pointer') ? new PointerEvent(type, init) : new MouseEvent(type, init),
     );
-};
+}
 
-const press = (id: string) => {
+function press(id: string) {
   fire(id, 'pointerdown', 1);
   fire(id, 'mousedown', 1);
-};
+}
 
-const release = async (id = 'node') => {
+async function release(id = 'node') {
   fire(id, 'pointerup', 0);
   fire(id, 'mouseup', 0);
   await settle();
-};
+}
 
 beforeEach(() => {
   document.body.innerHTML =
@@ -348,138 +350,138 @@ describe('the sheet held by a button stays live under what keeps the schema open
   type Setup = Awaited<ReturnType<typeof setup>>;
   const projectWrite = (storage: Setup['storage']) =>
     storage.hold('writeText', (path) => path.endsWith('/project.json'));
-  const operations: [string, (s: Setup) => Promise<unknown>][] = [
-    ['a renaming of the open one', (s) => s.session.rename(s.x, 'Zulu')],
-    ['a renaming of another', (s) => s.session.rename(s.a, 'Zulu')],
-    ['a deletion of another', (s) => s.session.remove(s.a)],
+  const operations: [string, (stage: Setup) => Promise<unknown>][] = [
+    ['a renaming of the open one', (stage) => stage.session.rename(stage.x, 'Zulu')],
+    ['a renaming of another', (stage) => stage.session.rename(stage.a, 'Zulu')],
+    ['a deletion of another', (stage) => stage.session.remove(stage.a)],
   ];
 
   it.each(operations)('%s: live until the release, closed for the rest', async (_, run) => {
-    const s = await setup();
+    const stage = await setup();
 
     press('node');
     await settle();
-    const write = projectWrite(s.storage);
-    const done = run(s);
+    const write = projectWrite(stage.storage);
+    const done = run(stage);
 
     await write.reached;
-    expect(s.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: true });
+    expect(stage.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: true });
 
     await release();
-    expect(s.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });
+    expect(stage.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });
     write.release();
     await done;
   });
 
   it('stays live after the release when the gesture edited the schema', async () => {
-    const s = await setup();
+    const stage = await setup();
 
     press('node');
     await settle();
-    const write = projectWrite(s.storage);
-    const done = s.session.rename(s.a, 'Zulu');
+    const write = projectWrite(stage.storage);
+    const done = stage.session.rename(stage.a, 'Zulu');
 
     await write.reached;
-    s.edit('connected');
+    stage.edit('connected');
     await release();
-    expect(s.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: true });
+    expect(stage.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: true });
     write.release();
     await done;
   });
 
   it('a lost release closes it at a move without a button', async () => {
-    const s = await setup();
+    const stage = await setup();
 
     press('node');
     await settle();
-    const write = projectWrite(s.storage);
-    const done = s.session.rename(s.a, 'Zulu');
+    const write = projectWrite(stage.storage);
+    const done = stage.session.rename(stage.a, 'Zulu');
 
     await write.reached;
     fire('node', 'pointermove', 0);
     await settle();
-    expect(s.session.getSnapshot().isUnlocked).toBe(false);
+    expect(stage.session.getSnapshot().isUnlocked).toBe(false);
     write.release();
     await done;
   });
 
   it.each(['aside', null])('is closed with no button held on the sheet: %s', async (held) => {
-    const s = await setup();
+    const stage = await setup();
 
     if (held) {
       press(held);
     }
 
     await settle();
-    const write = projectWrite(s.storage);
-    const done = s.session.rename(s.a, 'Zulu');
+    const write = projectWrite(stage.storage);
+    const done = stage.session.rename(stage.a, 'Zulu');
 
     await write.reached;
-    expect(s.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });
+    expect(stage.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });
     write.release();
     await done;
   });
 
   it('the deletion of the open one closes it, also after a renaming in the same queue', async () => {
-    const s = await setup();
+    const stage = await setup();
 
     press('node');
     await settle();
-    const renaming = projectWrite(s.storage);
-    const renamed = s.session.rename(s.a, 'Zulu');
+    const renaming = projectWrite(stage.storage);
+    const renamed = stage.session.rename(stage.a, 'Zulu');
 
     await renaming.reached;
-    const removed = s.session.remove(s.x);
-    const deleting = projectWrite(s.storage);
+    const removed = stage.session.remove(stage.x);
+    const deleting = projectWrite(stage.storage);
 
     renaming.release();
     await deleting.reached;
-    expect(s.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });
+    expect(stage.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });
     deleting.release();
     await Promise.all([renamed, removed]);
-    expect(s.open()).toBe(s.a);
+    expect(stage.open()).toBe(stage.a);
   });
 
   it('a release after its operation has ended does not open the sheet under the next one', async () => {
-    const s = await setup();
+    const stage = await setup();
 
     press('node');
     await settle();
-    await s.session.rename(s.a, 'Zulu');
-    const write = projectWrite(s.storage);
-    const done = s.session.remove(s.x);
+    await stage.session.rename(stage.a, 'Zulu');
+    const write = projectWrite(stage.storage);
+    const done = stage.session.remove(stage.x);
 
     await write.reached;
     // an edit made under the deletion, so that a stale wait would find the schema worked on
-    s.edit('by a key');
+    stage.edit('by a key');
     await release();
-    expect(s.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });
+    expect(stage.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });
     write.release();
     await done;
   });
 
-  const names = (s: Setup) =>
-    s.session.getSnapshot().project.manifest.schemas.map((entry) => entry.name);
+  const names = (stage: Setup) =>
+    stage.session.getSnapshot().project.manifest.schemas.map((entry) => entry.name);
 
   it.each([true, false])(
     'a creation does not put the new schema under the button, edited: %s',
     async (edited) => {
-      const s = await setup();
+      const stage = await setup();
 
       vi.useFakeTimers();
 
       try {
         press('node');
         await vi.advanceTimersByTimeAsync(20);
-        const done = s.session.create('Zulu');
+        const done = stage.session.create('Zulu');
 
         await vi.advanceTimersByTimeAsync(5000);
-        expect(names(s)).toContain('Zulu');
-        expect(s.open()).toBe(s.x);
-        expect(s.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: true });
+        expect(names(stage)).toContain('Zulu');
+        expect(stage.open()).toBe(stage.x);
+        expect(stage.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: true });
 
         if (edited) {
-          s.edit('connected');
+          stage.edit('connected');
         }
 
         fire('node', 'pointerup', 0);
@@ -489,25 +491,25 @@ describe('the sheet held by a button stays live under what keeps the schema open
         vi.useRealTimers();
       }
 
-      expect(s.open() === s.x).toBe(edited);
-      await s.session.unsavedWork.flush();
-      expect(await s.written()).toEqual(edited ? ['connected'] : []);
+      expect(stage.open() === stage.x).toBe(edited);
+      await stage.session.unsavedWork.flush();
+      expect(await stage.written()).toEqual(edited ? ['connected'] : []);
     },
   );
 
   it('a press off the sheet holds a creation no longer than its limit', async () => {
-    const s = await setup();
+    const stage = await setup();
 
     vi.useFakeTimers();
 
     try {
       press('aside');
       await vi.advanceTimersByTimeAsync(20);
-      const done = s.session.create('Zulu');
+      const done = stage.session.create('Zulu');
 
       await vi.advanceTimersByTimeAsync(1100);
       await done;
-      expect(s.open()).not.toBe(s.x);
+      expect(stage.open()).not.toBe(stage.x);
     } finally {
       vi.useRealTimers();
     }

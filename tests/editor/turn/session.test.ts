@@ -5,73 +5,81 @@ import { describe, expect, it } from 'vitest';
 import { somethingBegun } from '@/features/editor/screen/project-session';
 import { arrive, calm, DIR, four, type Four } from './support';
 
-const spoil = (w: Four, id: string) =>
-  w.disk.inner.writeText(`${DIR}/${w.fileOf[id]!}`, '{ broken');
+function spoil(world: Four, id: string) {
+  return world.disk.inner.writeText(`${DIR}/${world.fileOf[id]!}`, '{ broken');
+}
+
 /** Every list of names the project went through, in order. */
-const lists = (w: Four) =>
-  w.seen
-    .map((s) => s.project.manifest.schemas.map((e) => e.name).join())
+function lists(world: Four) {
+  return world.seen
+    .map((state) => state.project.manifest.schemas.map((entry) => entry.name).join())
     .filter((names, i, all) => names !== all[i - 1]);
-const reads = (w: Four, id: string) =>
-  w.disk.log.filter((c) => c.op === 'readText' && c.path.endsWith(w.fileOf[id]!)).length;
+}
+
+function reads(world: Four, id: string) {
+  return world.disk.log.filter(
+    (call) => call.op === 'readText' && call.path.endsWith(world.fileOf[id]!),
+  ).length;
+}
+
 /** Nothing runs, nothing is asked and no schema is on its way. */
-const free = (w: Four) => {
-  expect(w.now()).toMatchObject({ isBusy: false, leaveQuestion: null });
-  expect(w.now().isSwitching ?? false).toBe(false);
-};
+function free(world: Four) {
+  expect(world.now()).toMatchObject({ isBusy: false, leaveQuestion: null });
+  expect(world.now().isSwitching ?? false).toBe(false);
+}
 
 describe('S-6: what is confirmed waits its turn and is done once', () => {
   const ROWS: [
     string,
-    (w: Four) => { gate: { reached(): boolean; release(): void }; list: string },
+    (world: Four) => { gate: { reached(): boolean; release(): void }; list: string },
   ][] = [
     [
       'Y is being opened',
-      (w) => {
-        const gate = w.stop('readText', w.fileOf[w.y]!);
+      (world) => {
+        const gate = world.stop('readText', world.fileOf[world.y]!);
 
-        w.session.select(w.y);
+        world.session.select(world.y);
 
         return { gate, list: 'X,Y,W,V' };
       },
     ],
     [
       'X is being deleted',
-      (w) => {
-        const gate = w.stop('writeText', 'project.json');
+      (world) => {
+        const gate = world.stop('writeText', 'project.json');
 
-        void w.session.remove(w.x);
+        void world.session.remove(world.x);
 
         return { gate, list: 'Y,W,V' };
       },
     ],
     [
       'another one is being deleted',
-      (w) => {
-        const gate = w.stop('writeText', 'project.json');
+      (world) => {
+        const gate = world.stop('writeText', 'project.json');
 
-        void w.session.remove(w.y);
+        void world.session.remove(world.y);
 
         return { gate, list: 'X,W,V' };
       },
     ],
     [
       'Y is being renamed',
-      (w) => {
-        const gate = w.stop('writeText', 'project.json');
+      (world) => {
+        const gate = world.stop('writeText', 'project.json');
 
-        void w.session.rename(w.y, 'Y2');
+        void world.session.rename(world.y, 'Y2');
 
         return { gate, list: 'X,Y2,W,V' };
       },
     ],
     [
       'Y is being opened and is broken',
-      (w) => {
-        void spoil(w, w.y);
-        const gate = w.stop('readText', w.fileOf[w.y]!);
+      (world) => {
+        void spoil(world, world.y);
+        const gate = world.stop('readText', world.fileOf[world.y]!);
 
-        w.session.select(w.y);
+        world.session.select(world.y);
 
         return { gate, list: 'X,Y,W,V' };
       },
@@ -79,17 +87,17 @@ describe('S-6: what is confirmed waits its turn and is done once', () => {
   ];
 
   it.each(ROWS)('%s', async (name, start) => {
-    const w = await four();
-    const { gate, list } = start(w);
+    const world = await four();
+    const { gate, list } = start(world);
 
     await arrive(gate as never, name);
-    const renamed = w.session.rename(w.w, 'W2');
-    const removed = w.session.remove(w.v);
-    const again = w.session.remove(w.v);
-    const late = w.session.rename(w.v, 'V2');
+    const renamed = world.session.rename(world.w, 'W2');
+    const removed = world.session.remove(world.v);
+    const again = world.session.remove(world.v);
+    const late = world.session.rename(world.v, 'V2');
 
     await calm();
-    expect(await w.onDisk(), 'nothing is done ahead').toEqual(['X', 'Y', 'W', 'V']);
+    expect(await world.onDisk(), 'nothing is done ahead').toEqual(['X', 'Y', 'W', 'V']);
     gate.release();
     await calm();
     expect([(await renamed).ok, (await removed).ok, (await again).ok]).toEqual([true, true, true]);
@@ -97,24 +105,24 @@ describe('S-6: what is confirmed waits its turn and is done once', () => {
 
     expect(refused.ok).toBe(false);
     expect(refused).not.toMatchObject({ error: null });
-    expect(w.now().notice?.kind).toBe('rename');
+    expect(world.now().notice?.kind).toBe('rename');
     const first = list === 'X,Y,W,V' ? [] : [list];
     const named = list.replace('W', 'W2');
 
-    expect(lists(w).filter((l) => l !== 'X,Y,W,V')).toEqual([
+    expect(lists(world).filter((listed) => listed !== 'X,Y,W,V')).toEqual([
       ...first,
       named,
       named.replace(',V', ''),
     ]);
-    expect((await w.onDisk()).join()).toBe(named.replace(',V', ''));
-    expect(w.disk.writesOf('project.json')).toBe(first.length + 2);
+    expect((await world.onDisk()).join()).toBe(named.replace(',V', ''));
+    expect(world.disk.writesOf('project.json')).toBe(first.length + 2);
     // one after the other: the file of W is written before the file of V is taken away
     const at = (op: string, id: string) =>
-      w.disk.log.findIndex((c) => c.op === op && c.path.endsWith(w.fileOf[id]!));
+      world.disk.log.findIndex((call) => call.op === op && call.path.endsWith(world.fileOf[id]!));
 
-    expect(at('writeText', w.w)).toBeGreaterThan(-1);
-    expect(at('remove', w.v)).toBeGreaterThan(at('writeText', w.w));
-    free(w);
+    expect(at('writeText', world.w)).toBeGreaterThan(-1);
+    expect(at('remove', world.v)).toBeGreaterThan(at('writeText', world.w));
+    free(world);
   });
 });
 
@@ -123,51 +131,53 @@ describe('S-7: the notice of a failure is not taken off by the next operation', 
     ['the opening of Y', 'load'],
     ['the deletion of X', 'delete'],
   ] as const)('%s', async (name, kind) => {
-    const w = await four();
+    const world = await four();
     const gate =
-      kind === 'load' ? w.stop('readText', w.fileOf[w.y]!) : w.stop('writeText', 'project.json');
+      kind === 'load'
+        ? world.stop('readText', world.fileOf[world.y]!)
+        : world.stop('writeText', 'project.json');
 
     if (kind === 'load') {
-      w.session.select(w.y);
+      world.session.select(world.y);
     } else {
-      void w.session.remove(w.x);
+      void world.session.remove(world.x);
     }
 
     await arrive(gate, name);
-    const renamed = w.session.rename(w.w, 'W2');
+    const renamed = world.session.rename(world.w, 'W2');
 
     gate.fail();
     await calm();
     expect((await renamed).ok).toBe(true);
-    const kinds = w.seen.map((s) => s.notice?.kind ?? null);
+    const kinds = world.seen.map((state) => state.notice?.kind ?? null);
 
     expect(new Set(kinds.slice(kinds.indexOf(kind)))).toEqual(new Set([kind]));
-    expect(w.now().notice?.kind).toBe(kind);
-    expect(await w.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
-    expect(w.open()).toBe(w.x);
-    free(w);
+    expect(world.now().notice?.kind).toBe(kind);
+    expect(await world.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
+    expect(world.open()).toBe(world.x);
+    free(world);
   });
 });
 
 describe('S-8: the way out goes last, the latest one counts', () => {
   interface Row {
     name: string;
-    prepare?: (w: Four) => Promise<unknown> | void;
+    prepare?: (world: Four) => Promise<unknown> | void;
     /** The first call of the disk that is kept until everything is pressed. */
-    gate: (w: Four) => ReturnType<Four['stop']>;
-    acts: ((w: Four) => unknown)[];
+    gate: (world: Four) => ReturnType<Four['stop']>;
+    acts: ((world: Four) => unknown)[];
     open: 'x' | 'y' | 'w' | 'v' | 'out';
     list: string;
     notice?: string;
   }
-  const manifest = (w: Four) => w.stop('writeText', 'project.json');
-  const readY = (w: Four) => w.stop('readText', w.fileOf[w.y]!);
-  const writeX = (w: Four) => w.stop('writeText', w.fileOf[w.x]!);
-  const failNext = (w: Four) => w.disk.failOn('writeText', 'project.json', 1);
-  const name = (id: 'w' | 'v', to: string) => (w: Four) => w.session.rename(w[id], to);
-  const remove = (id: 'x' | 'w' | 'v') => (w: Four) => w.session.remove(w[id]);
-  const choose = (id: 'x' | 'y' | 'v') => (w: Four) => w.session.select(w[id]);
-  const leave = (w: Four) => w.session.leave();
+  const manifest = (world: Four) => world.stop('writeText', 'project.json');
+  const readY = (world: Four) => world.stop('readText', world.fileOf[world.y]!);
+  const writeX = (world: Four) => world.stop('writeText', world.fileOf[world.x]!);
+  const failNext = (world: Four) => world.disk.failOn('writeText', 'project.json', 1);
+  const name = (id: 'w' | 'v', to: string) => (world: Four) => world.session.rename(world[id], to);
+  const remove = (id: 'x' | 'w' | 'v') => (world: Four) => world.session.remove(world[id]);
+  const choose = (id: 'x' | 'y' | 'v') => (world: Four) => world.session.select(world[id]);
+  const leave = (world: Four) => world.session.leave();
   const ROWS: Row[] = [
     {
       name: 'Y, the name W, V',
@@ -192,7 +202,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     },
     {
       name: 'Y is broken, the name W, V',
-      prepare: (w) => spoil(w, w.y),
+      prepare: (world) => spoil(world, world.y),
       gate: readY,
       acts: [choose('y'), name('w', 'W2'), choose('v')],
       open: 'v',
@@ -232,7 +242,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     },
     {
       name: '"to the projects" while X is written, Y',
-      prepare: (w) => w.edit('N'),
+      prepare: (world) => world.edit('N'),
       gate: writeX,
       acts: [leave, choose('y')],
       open: 'y',
@@ -240,7 +250,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     },
     {
       name: '"to the projects" while X is written, X',
-      prepare: (w) => w.edit('N'),
+      prepare: (world) => world.edit('N'),
       gate: writeX,
       acts: [leave, choose('x')],
       open: 'x',
@@ -248,7 +258,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     },
     {
       name: '"to the projects" twice while X is written',
-      prepare: (w) => w.edit('N'),
+      prepare: (world) => world.edit('N'),
       gate: writeX,
       acts: [leave, leave],
       open: 'out',
@@ -257,57 +267,57 @@ describe('S-8: the way out goes last, the latest one counts', () => {
   ];
 
   it.each(ROWS)('$name', async (row) => {
-    const w = await four();
+    const world = await four();
 
-    await row.prepare?.(w);
-    const gate = row.gate(w);
+    await row.prepare?.(world);
+    const gate = row.gate(world);
 
     for (const act of row.acts) {
-      void act(w);
+      void act(world);
     }
 
     await arrive(gate, 'the first call');
-    expect(w.onLeave).not.toHaveBeenCalled();
+    expect(world.onLeave).not.toHaveBeenCalled();
     gate.release();
     await calm();
-    expect((await w.onDisk()).join()).toBe(row.list);
-    expect(w.names().join()).toBe(row.list);
-    expect(w.onLeave).toHaveBeenCalledTimes(row.open === 'out' ? 1 : 0);
+    expect((await world.onDisk()).join()).toBe(row.list);
+    expect(world.names().join()).toBe(row.list);
+    expect(world.onLeave).toHaveBeenCalledTimes(row.open === 'out' ? 1 : 0);
 
     if (row.open !== 'out') {
-      expect(w.nameOf(w.open()!)).toBe(w.nameOf(w[row.open]));
+      expect(world.nameOf(world.open()!)).toBe(world.nameOf(world[row.open]));
     }
 
-    expect(w.now().notice?.kind ?? null).toBe(row.notice ?? null);
+    expect(world.now().notice?.kind ?? null).toBe(row.notice ?? null);
 
     if (row.gate === writeX) {
-      expect(await w.nodesOnDisk(w.x)).toContain('N');
+      expect(await world.nodesOnDisk(world.x)).toContain('N');
 
       if (row.open === 'x') {
-        expect(w.shown()).toContain('N');
+        expect(world.shown()).toContain('N');
       }
     }
 
-    free(w);
+    free(world);
   });
 
   /** V is not deleted and that is told; the name W is still being written. */
-  async function refusedInQueue(before: (w: Four) => void = () => {}) {
-    const w = await four();
-    const first = manifest(w);
+  async function refusedInQueue(before: (world: Four) => void = () => {}) {
+    const world = await four();
+    const first = manifest(world);
 
-    void w.session.remove(w.v);
+    void world.session.remove(world.v);
     await arrive(first, 'the deletion');
-    before(w);
-    void w.session.rename(w.w, 'W2');
-    const second = manifest(w);
+    before(world);
+    void world.session.rename(world.w, 'W2');
+    const second = manifest(world);
 
     first.fail();
     await arrive(second, 'the name');
     await calm();
-    expect(w.now().notice?.kind).toBe('delete');
+    expect(world.now().notice?.kind).toBe('delete');
 
-    return { w, second };
+    return { w: world, second };
   }
 
   it('V not deleted and told, the name W is being written, Y', async () => {
@@ -329,7 +339,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     expect(w.onLeave).toHaveBeenCalledTimes(1);
   });
   it('the same, Y was chosen before the refusal too: the click after it counts, twice is once', async () => {
-    const { w, second } = await refusedInQueue((w) => w.session.select(w.y));
+    const { w, second } = await refusedInQueue((world) => world.session.select(world.y));
 
     w.session.select(w.y);
     w.session.select(w.y);
@@ -345,34 +355,34 @@ describe('S-8: the way out goes last, the latest one counts', () => {
       document.dispatchEvent(
         new MouseEvent(type, { bubbles: true, buttons: type === 'mousedown' ? 1 : 0 }),
       );
-    const w = await four();
-    const first = manifest(w);
+    const world = await four();
+    const first = manifest(world);
 
     // the press on the row of Y takes the focus out of the field of W
     mouse('mousedown');
-    void w.session.rename(w.w, 'W2');
+    void world.session.rename(world.w, 'W2');
     await arrive(first, 'the name of W');
-    void w.session.rename(w.v, 'V2');
-    const second = manifest(w);
+    void world.session.rename(world.v, 'V2');
+    const second = manifest(world);
 
     first.fail();
     await calm();
     mouse('mouseup');
-    w.session.select(w.y);
+    world.session.select(world.y);
     await arrive(second, 'the name of V');
     await calm();
-    expect(w.now().notice?.kind).toBe('rename');
+    expect(world.now().notice?.kind).toBe('rename');
     mouse('mousedown');
     mouse('mouseup');
-    w.session.select(w.y);
+    world.session.select(world.y);
     second.release();
     await calm();
-    expect(w.open()).toBe(w.y);
-    expect(await w.onDisk()).toEqual(['X', 'Y', 'W', 'V2']);
-    free(w);
+    expect(world.open()).toBe(world.y);
+    expect(await world.onDisk()).toEqual(['X', 'Y', 'W', 'V2']);
+    free(world);
   });
   it('two refusals in a row: Y waits for the click after the second one', async () => {
-    const { w, second } = await refusedInQueue((w) => w.session.select(w.y));
+    const { w, second } = await refusedInQueue((world) => world.session.select(world.y));
 
     w.session.select(w.y);
     void w.session.rename(w.v, 'V2');
@@ -402,7 +412,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     free(w);
   });
   it('the same, "to the projects" was pressed before the refusal too', async () => {
-    const { w, second } = await refusedInQueue((w) => w.session.leave());
+    const { w, second } = await refusedInQueue((world) => world.session.leave());
 
     w.session.leave();
     second.release();
@@ -410,7 +420,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     expect(w.onLeave).toHaveBeenCalledTimes(1);
   });
   it('control: chosen before the refusal only, nothing opens', async () => {
-    const { w, second } = await refusedInQueue((w) => w.session.select(w.y));
+    const { w, second } = await refusedInQueue((world) => world.session.select(world.y));
 
     second.release();
     await calm();
@@ -421,25 +431,28 @@ describe('S-8: the way out goes last, the latest one counts', () => {
 
   describe('Y is chosen and deleted while X is being written', () => {
     /** Every notice that was ever shown, and how many questions there were. */
-    const shownIn = (w: Four) => ({
-      notices: w.seen.map((s) => s.notice?.kind ?? null).filter((k) => k !== null),
-      questions: w.seen.filter(
-        (s, i) => s.leaveQuestion !== null && (w.seen[i - 1]?.leaveQuestion ?? null) === null,
+    const shownIn = (world: Four) => ({
+      notices: world.seen
+        .map((state) => state.notice?.kind ?? null)
+        .filter((kind) => kind !== null),
+      questions: world.seen.filter(
+        (state, i) =>
+          state.leaveQuestion !== null && (world.seen[i - 1]?.leaveQuestion ?? null) === null,
       ).length,
     });
 
     async function chosenAndDeleted() {
-      const w = await four();
+      const world = await four();
 
-      w.edit('N');
-      const sheet = w.stop('writeText', w.fileOf[w.x]!);
+      world.edit('N');
+      const sheet = world.stop('writeText', world.fileOf[world.x]!);
 
-      w.session.select(w.y);
+      world.session.select(world.y);
       await arrive(sheet, 'the write of X');
-      const list = w.stop('writeText', 'project.json');
-      const removed = w.session.remove(w.y);
+      const list = world.stop('writeText', 'project.json');
+      const removed = world.session.remove(world.y);
 
-      return { w, sheet, list, removed };
+      return { w: world, sheet, list, removed };
     }
 
     it.each([
@@ -494,25 +507,25 @@ describe('S-8: the way out goes last, the latest one counts', () => {
 });
 
 describe('S-9: X is not written and the question comes in the middle of the queue', () => {
-  async function asked(then?: (w: Four) => void) {
-    const w = await four();
+  async function asked(then?: (world: Four) => void) {
+    const world = await four();
 
-    w.edit('N');
-    const sheet = w.stop('writeText', w.fileOf[w.x]!);
+    world.edit('N');
+    const sheet = world.stop('writeText', world.fileOf[world.x]!);
 
-    w.session.select(w.y);
+    world.session.select(world.y);
     await arrive(sheet, 'the write of X');
-    const list = w.stop('writeText', 'project.json');
-    const renamed = w.session.rename(w.w, 'W2');
+    const list = world.stop('writeText', 'project.json');
+    const renamed = world.session.rename(world.w, 'W2');
 
-    then?.(w);
-    w.disk.failOn('writeText', w.fileOf[w.x]!);
+    then?.(world);
+    world.disk.failOn('writeText', world.fileOf[world.x]!);
     sheet.fail();
     await arrive(list, 'the name');
     await calm();
-    expect(w.now().leaveQuestion?.name).toBe('X');
+    expect(world.now().leaveQuestion?.name).toBe('X');
 
-    return { w, list, renamed };
+    return { w: world, list, renamed };
   }
 
   it.each(['discard', 'save', 'cancel'] as const)(
@@ -544,8 +557,8 @@ describe('S-9: X is not written and the question comes in the middle of the queu
     },
   );
   it.each(['v', 'out'] as const)('Y, the name W, then %s; "discard"', async (way) => {
-    const { w, list } = await asked((w) =>
-      way === 'v' ? w.session.select(w.v) : w.session.leave(),
+    const { w, list } = await asked((world) =>
+      way === 'v' ? world.session.select(world.v) : world.session.leave(),
     );
 
     list.release();
@@ -567,25 +580,25 @@ describe('S-9: X is not written and the question comes in the middle of the queu
 
 describe('S-9: what follows "Cancel", and the ways out that were called off', () => {
   /** X is not written on the way to Y; `then` is done while it is written; W is being renamed under the question. */
-  async function asked(then?: (w: Four) => void) {
-    const w = await four();
+  async function asked(then?: (world: Four) => void) {
+    const world = await four();
 
-    w.edit('N');
-    const sheet = w.stop('writeText', w.fileOf[w.x]!);
+    world.edit('N');
+    const sheet = world.stop('writeText', world.fileOf[world.x]!);
 
-    w.session.select(w.y);
+    world.session.select(world.y);
     await arrive(sheet, 'the write of X');
-    then?.(w);
-    const list = w.stop('writeText', 'project.json');
+    then?.(world);
+    const list = world.stop('writeText', 'project.json');
 
-    void w.session.rename(w.w, 'W2');
-    w.disk.failOn('writeText', w.fileOf[w.x]!);
+    void world.session.rename(world.w, 'W2');
+    world.disk.failOn('writeText', world.fileOf[world.x]!);
     sheet.fail();
     await arrive(list, 'the name');
     await calm();
-    expect(w.now().leaveQuestion?.name).toBe('X');
+    expect(world.now().leaveQuestion?.name).toBe('X');
 
-    return { w, list };
+    return { w: world, list };
   }
 
   it('"Cancel", then the same Y twice while the name is written: Y opens, read once', async () => {
@@ -619,8 +632,8 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
   });
 
   /** "To the projects" is pressed and called off by something begun, both while X is written. */
-  const calledOff = (w: Four) => {
-    w.session.leave();
+  const calledOff = (world: Four) => {
+    world.session.leave();
     somethingBegun();
   };
 
@@ -654,9 +667,9 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
     },
   );
   it('Y, V, "to the projects" called off: one way out is kept in mind, the answer goes to Y', async () => {
-    const { w, list } = await asked((w) => {
-      w.session.select(w.v);
-      calledOff(w);
+    const { w, list } = await asked((world) => {
+      world.session.select(world.v);
+      calledOff(world);
     });
 
     list.release();
@@ -694,100 +707,110 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
 
 describe('S-15: nothing changes without a second action', () => {
   it.each(['whole', 'broken'] as const)('a double click on the row of a %s Y', async (kind) => {
-    const w = await four();
+    const world = await four();
 
     if (kind === 'broken') {
-      await spoil(w, w.y);
+      await spoil(world, world.y);
     }
 
-    w.session.select(w.y);
-    w.session.select(w.y);
+    world.session.select(world.y);
+    world.session.select(world.y);
     await calm();
-    expect(reads(w, w.y)).toBe(1);
-    const kinds = w.seen.map((s) => s.notice?.kind ?? null).filter((k, i, all) => k !== all[i - 1]);
+    expect(reads(world, world.y)).toBe(1);
+    const kinds = world.seen
+      .map((state) => state.notice?.kind ?? null)
+      .filter((noticeKind, i, all) => noticeKind !== all[i - 1]);
 
     expect(kinds).toEqual(kind === 'broken' ? [null, 'load'] : [null]);
-    expect(w.open()).toBe(kind === 'broken' ? w.x : w.y);
-    free(w);
+    expect(world.open()).toBe(kind === 'broken' ? world.x : world.y);
+    free(world);
   });
   it('a double click with a turn of the disk between the two', async () => {
-    const w = await four();
+    const world = await four();
 
-    await spoil(w, w.y);
-    const gate = w.stop('readText', w.fileOf[w.y]!);
+    await spoil(world, world.y);
+    const gate = world.stop('readText', world.fileOf[world.y]!);
 
-    w.session.select(w.y);
+    world.session.select(world.y);
     await arrive(gate, 'the read');
-    w.session.select(w.y);
+    world.session.select(world.y);
     gate.release();
     await calm();
-    expect(reads(w, w.y)).toBe(1);
+    expect(reads(world, world.y)).toBe(1);
   });
 });
 
 describe('S-16: a creation, then a name, a deletion and Y', () => {
   it('all is done in order, the new one is in the list and Y is open', async () => {
-    const w = await four();
-    const gate = w.stop('writeText', 'project.json');
-    const done = [w.session.create('Zulu'), w.session.rename(w.w, 'W2'), w.session.remove(w.v)];
+    const world = await four();
+    const gate = world.stop('writeText', 'project.json');
+    const done = [
+      world.session.create('Zulu'),
+      world.session.rename(world.w, 'W2'),
+      world.session.remove(world.v),
+    ];
 
-    w.session.select(w.y);
+    world.session.select(world.y);
     await arrive(gate, 'the creation');
     gate.release();
     await calm();
-    expect((await Promise.all(done)).map((r) => r.ok)).toEqual([true, true, true]);
-    expect(lists(w).slice(-3)).toEqual(['X,Y,W,V,Zulu', 'X,Y,W2,V,Zulu', 'X,Y,W2,Zulu']);
-    expect(w.open()).toBe(w.y);
+    expect((await Promise.all(done)).map((result) => result.ok)).toEqual([true, true, true]);
+    expect(lists(world).slice(-3)).toEqual(['X,Y,W,V,Zulu', 'X,Y,W2,V,Zulu', 'X,Y,W2,Zulu']);
+    expect(world.open()).toBe(world.y);
   });
 });
 
 describe('the window is closed in the middle of the queue', () => {
   it('it waits for all that is confirmed and for the write of X', async () => {
-    const w = await four();
+    const world = await four();
 
-    w.edit('N');
-    const gate = w.stop('writeText', w.fileOf[w.x]!);
+    world.edit('N');
+    const gate = world.stop('writeText', world.fileOf[world.x]!);
 
-    w.session.select(w.y);
+    world.session.select(world.y);
     await arrive(gate, 'the write of X');
-    void w.session.rename(w.w, 'W2');
-    void w.session.remove(w.v);
+    void world.session.rename(world.w, 'W2');
+    void world.session.remove(world.v);
     let closed = false;
 
-    void w.session.unsavedWork.flush().then(() => (closed = true));
+    void world.session.unsavedWork.flush().then(() => {
+      closed = true;
+    });
     await calm();
     expect(closed).toBe(false);
     gate.release();
     await calm();
     expect(closed).toBe(true);
-    expect(await w.onDisk()).toEqual(['X', 'Y', 'W2']);
-    expect(await w.nodesOnDisk(w.x)).toContain('N');
-    free(w);
+    expect(await world.onDisk()).toEqual(['X', 'Y', 'W2']);
+    expect(await world.nodesOnDisk(world.x)).toContain('N');
+    free(world);
   });
   it('X refused: the question of the way out goes, the changes stay for the question of the window', async () => {
-    const w = await four();
+    const world = await four();
 
-    w.edit('N');
-    const gate = w.stop('writeText', w.fileOf[w.x]!);
+    world.edit('N');
+    const gate = world.stop('writeText', world.fileOf[world.x]!);
 
-    w.session.select(w.y);
+    world.session.select(world.y);
     await arrive(gate, 'the write of X');
-    void w.session.rename(w.w, 'W2');
-    w.session.leave();
+    void world.session.rename(world.w, 'W2');
+    world.session.leave();
     let closed = false;
 
-    void w.session.unsavedWork.flush().then(() => (closed = true));
-    w.disk.failOn('writeText', w.fileOf[w.x]!);
+    void world.session.unsavedWork.flush().then(() => {
+      closed = true;
+    });
+    world.disk.failOn('writeText', world.fileOf[world.x]!);
     gate.fail();
     await calm();
     expect(closed).toBe(true);
-    expect(w.now().leaveQuestion).toBeNull();
-    expect(w.onLeave).not.toHaveBeenCalled();
-    expect([w.open(), w.shown().includes('N'), w.session.unsavedWork.hasUnsavedChanges()]).toEqual([
-      w.x,
-      true,
-      true,
-    ]);
-    expect(await w.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
+    expect(world.now().leaveQuestion).toBeNull();
+    expect(world.onLeave).not.toHaveBeenCalled();
+    expect([
+      world.open(),
+      world.shown().includes('N'),
+      world.session.unsavedWork.hasUnsavedChanges(),
+    ]).toEqual([world.x, true, true]);
+    expect(await world.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
   });
 });

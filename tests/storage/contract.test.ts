@@ -129,25 +129,25 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
     try {
       const { adapter, root } = backend;
       const file = adapter.join(root, 'big.txt');
-      const a = 'A'.repeat(512 * 1024);
-      const b = 'B'.repeat(512 * 1024);
+      const first = 'A'.repeat(512 * 1024);
+      const second = 'B'.repeat(512 * 1024);
 
-      await adapter.writeText(file, a);
+      await adapter.writeText(file, first);
       let done = false;
       const writer = (async () => {
         for (let i = 0; i < 20; i += 1) {
-          await adapter.writeText(file, i % 2 === 0 ? b : a);
+          await adapter.writeText(file, i % 2 === 0 ? second : first);
         }
 
         done = true;
       })();
 
       const versionOf = (text: string) => {
-        if (text === a) {
+        if (text === first) {
           return 'A';
         }
 
-        if (text === b) {
+        if (text === second) {
           return 'B';
         }
 
@@ -161,7 +161,7 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
         const text = await adapter.readText(file);
 
         reads += 1;
-        expect(text.length).toBe(a.length);
+        expect(text.length).toBe(first.length);
         seen.add(versionOf(text));
       }
 
@@ -191,7 +191,7 @@ describe('атомарность: обрыв процесса посреди з�
       await expect(crashing.writeText(file, '{"new":true}')).rejects.toBeInstanceOf(SimulatedCrash);
       expect(await backend.readRaw(file)).toBe('{"old":true}');
       const debris = (await backend.adapter.list(backend.root)).filter(
-        (e) => e.name !== 'settings.json',
+        (entry) => entry.name !== 'settings.json',
       );
 
       // Проверка самого стенда: обрыв действительно оставил недописанный временный файл.
@@ -243,9 +243,9 @@ describe('стенд', () => {
   });
 });
 
-const expectIo = async (promise: Promise<unknown>): Promise<void> => {
+async function expectIo(promise: Promise<unknown>): Promise<void> {
   expect(await codeOf(promise)).toBe('io');
-};
+}
 
 /**
  * Адаптер, у которого ближайшая запись упадёт. Память: штатный failNextWrite хранилища. Диск: свой адаптер

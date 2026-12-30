@@ -4,17 +4,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import { edge, http, mount, newStore, node, rowButton, webApi } from './test-support';
+import { createEdge, http, mount, newStore, createNode, rowButton, webApi } from './test-support';
 
 afterEach(cleanup);
 
 type Raw = Record<string, unknown>;
 
-const contracts = (store: EditorStore, edgeId = 'e1'): Raw[] =>
-  ((store.getState().contracts as { doc: ContractsFile }).doc.edges[edgeId] ??
+function contracts(store: EditorStore, edgeId = 'e1'): Raw[] {
+  return ((store.getState().contracts as { doc: ContractsFile }).doc.edges[edgeId] ??
     []) as unknown as Raw[];
+}
 
-const field = (id: string, name: string): Raw => ({ id, name, type: 'string' });
+function createField(id: string, name: string): Raw {
+  return { id, name, type: 'string' };
+}
 
 function webStore(extra: Raw) {
   const [nodes, edges] = webApi();
@@ -25,26 +28,28 @@ function webStore(extra: Raw) {
 function queueStore(e1: Raw[], e2: Raw[]) {
   return newStore(
     [
-      node('s1', 'service', 'Order Service'),
-      node('q', 'queue', 'Orders Queue'),
-      node('s2', 'service', 'Billing'),
+      createNode('s1', 'service', 'Order Service'),
+      createNode('q', 'queue', 'Orders Queue'),
+      createNode('s2', 'service', 'Billing'),
     ],
     [
-      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
     ],
     { e1: e1 as unknown as Contract[], e2: e2 as unknown as Contract[] },
   );
 }
 
-const message = (id: string, extra: Raw = {}): Raw => ({
-  id,
-  form: 'async',
-  name: 'OrderCreated',
-  channel: 'orders',
-  direction: 'forward',
-  ...extra,
-});
+function message(id: string, extra: Raw = {}): Raw {
+  return {
+    id,
+    form: 'async',
+    name: 'OrderCreated',
+    channel: 'orders',
+    direction: 'forward',
+    ...extra,
+  };
+}
 
 async function open(store: EditorStore, edgeId = 'e1', editing = true) {
   const user = userEvent.setup();
@@ -61,14 +66,27 @@ async function open(store: EditorStore, edgeId = 'e1', editing = true) {
   return user;
 }
 
-const cards = () =>
-  Array.from(document.querySelectorAll<HTMLElement>('[data-parts="responses"] > [role="group"]'));
-const tableRows = (block: string) =>
-  Array.from(document.querySelectorAll<HTMLElement>(`[data-block="${block}"] tbody tr`));
-const input = (row: HTMLElement, label: string) =>
-  within(row).getByRole('textbox', { name: label }) as HTMLInputElement;
-const names = (block: string) => tableRows(block).map((row) => input(row, 'Field').value);
-const trash = (row: HTMLElement) => within(row).getByRole('button', { name: /^Delete/ });
+function cards() {
+  return Array.from(
+    document.querySelectorAll<HTMLElement>('[data-parts="responses"] > [role="group"]'),
+  );
+}
+
+function tableRows(block: string) {
+  return Array.from(document.querySelectorAll<HTMLElement>(`[data-block="${block}"] tbody tr`));
+}
+
+function input(row: HTMLElement, label: string) {
+  return within(row).getByRole('textbox', { name: label }) as HTMLInputElement;
+}
+
+function names(block: string) {
+  return tableRows(block).map((row) => input(row, 'Field').value);
+}
+
+function trash(row: HTMLElement) {
+  return within(row).getByRole('button', { name: /^Delete/ });
+}
 
 describe('повтор id части: действие попадает в свою строку (SSD-802)', () => {
   const responses = () => ({
@@ -95,13 +113,13 @@ describe('повтор id части: действие попадает в св�
   });
 
   it('строки таблицы: набор и «Выше» на второй строке с тем же id', async () => {
-    const store = webStore({ body: [field('p', 'a'), field('p', 'b')] });
+    const store = webStore({ body: [createField('p', 'a'), createField('p', 'b')] });
     const user = await open(store);
 
     await user.type(input(tableRows('body')[1]!, 'Field'), '2');
-    expect(contracts(store)[0]!['body']).toEqual([field('p', 'a'), field('p', 'b2')]);
+    expect(contracts(store)[0]!['body']).toEqual([createField('p', 'a'), createField('p', 'b2')]);
     await user.click(within(tableRows('body')[1]!).getByRole('button', { name: 'Move up' }));
-    expect(contracts(store)[0]!['body']).toEqual([field('p', 'b2'), field('p', 'a')]);
+    expect(contracts(store)[0]!['body']).toEqual([createField('p', 'b2'), createField('p', 'a')]);
     expect(names('body')).toEqual(['b2', 'a']);
   });
 
@@ -119,7 +137,10 @@ describe('повтор id части: действие попадает в св�
   });
 
   it('автоповтор Enter на «Удалить» не нажимает кнопку', async () => {
-    const store = webStore({ body: [field('p', 'a'), field('p', 'b')], ...responses() });
+    const store = webStore({
+      body: [createField('p', 'a'), createField('p', 'b')],
+      ...responses(),
+    });
 
     await open(store);
 
@@ -137,7 +158,7 @@ describe('повтор id части: действие попадает в св�
       const [nodes] = webApi();
       const store = newStore(
         [...nodes],
-        [edge({ id: 'e1', type: 'grpc', from: 'web', to: 'api' })],
+        [createEdge({ id: 'e1', type: 'grpc', from: 'web', to: 'api' })],
         {
           e1: [
             {
@@ -146,7 +167,7 @@ describe('повтор id части: действие попадает в св�
               service: 'S',
               method: 'M',
               call: 'unary',
-              metadata: [field('p', 'a'), field('p', 'b')],
+              metadata: [createField('p', 'a'), createField('p', 'b')],
               errors: [
                 { id: 'p', status: 'INTERNAL' },
                 { id: 'p', status: 'NOT_FOUND' },
@@ -167,9 +188,9 @@ describe('повтор id части: действие попадает в св�
 
 describe('набранное без ухода с поля при «Удалить» (SSD-802, FR-2)', () => {
   const payload = (...ids: string[]) =>
-    ids.map((id, i) => ({ ...field(id, `f${i + 1}`), description: '' }));
+    ids.map((id, i) => ({ ...createField(id, `f${i + 1}`), description: '' }));
   const descriptions = (store: EditorStore) =>
-    (contracts(store)[0]!['payload'] as Raw[]).map((f) => f['description']);
+    (contracts(store)[0]!['payload'] as Raw[]).map((field) => field['description']);
   const shown = () => tableRows('payload').map((row) => input(row, 'Description').value);
 
   async function typeInSecond(ids: string[]) {

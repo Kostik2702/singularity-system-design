@@ -36,8 +36,8 @@ const SPEC_EDGES: [string, string][] = [
 
 describe('Реестр: состав по §7', () => {
   it('8 типов узлов и 6 типов связей, ровно перечисленные в спецификации', () => {
-    expect([...NODE_TYPE_KEYS].sort()).toEqual(SPEC_NODES.map(([k]) => k).sort());
-    expect([...EDGE_TYPE_KEYS].sort()).toEqual(SPEC_EDGES.map(([k]) => k).sort());
+    expect([...NODE_TYPE_KEYS].sort()).toEqual(SPEC_NODES.map(([nodeType]) => nodeType).sort());
+    expect([...EDGE_TYPE_KEYS].sort()).toEqual(SPEC_EDGES.map(([edgeType]) => edgeType).sort());
     expect(NODE_TYPES).toHaveLength(8);
     expect(EDGE_TYPES).toHaveLength(6);
   });
@@ -57,7 +57,7 @@ describe('Реестр: состав по §7', () => {
   it('Note — заметка, остальные узлы — смысловые (§7: «в спеку как сущность не попадает»)', () => {
     expect(getNodeType('note').isSemantic).toBe(false);
 
-    for (const [key] of SPEC_NODES.filter(([k]) => k !== 'note')) {
+    for (const [key] of SPEC_NODES.filter(([nodeType]) => nodeType !== 'note')) {
       expect(getNodeType(key).isSemantic).toBe(true);
     }
   });
@@ -68,18 +68,21 @@ describe('Реестр: состав по §7', () => {
   });
 
   it('есть связь со стрелками с двух сторон (двустороннее соединение)', () => {
-    expect(EDGE_TYPES.some((e) => e.arrows === 'both')).toBe(true);
-    expect(EDGE_TYPES.some((e) => e.arrows === 'end')).toBe(true);
+    expect(EDGE_TYPES.some((edgeType) => edgeType.arrows === 'both')).toBe(true);
+    expect(EDGE_TYPES.some((edgeType) => edgeType.arrows === 'end')).toBe(true);
   });
 
   it('ключи уникальны, регистр ключа строчный: так они лежат в файле (§6: "type": "websocket")', () => {
-    const keys = [...NODE_TYPES.map((t) => t.key), ...EDGE_TYPES.map((t) => t.key)];
+    const keys = [
+      ...NODE_TYPES.map((nodeType) => nodeType.key),
+      ...EDGE_TYPES.map((edgeType) => edgeType.key),
+    ];
 
-    expect(new Set(NODE_TYPES.map((t) => t.key)).size).toBe(NODE_TYPES.length);
-    expect(new Set(EDGE_TYPES.map((t) => t.key)).size).toBe(EDGE_TYPES.length);
+    expect(new Set(NODE_TYPES.map((nodeType) => nodeType.key)).size).toBe(NODE_TYPES.length);
+    expect(new Set(EDGE_TYPES.map((edgeType) => edgeType.key)).size).toBe(EDGE_TYPES.length);
 
-    for (const k of keys) {
-      expect(k).toBe(k.toLowerCase());
+    for (const key of keys) {
+      expect(key).toBe(key.toLowerCase());
     }
   });
 });
@@ -88,23 +91,25 @@ describe('Реестр и эталоны согласованы', () => {
   it('chat-full использует все 8 типов узлов и все 6 типов связей, и все они известны реестру', () => {
     const model = mustParseSchema(readFixture('good', 'chat-full.schema.json'));
 
-    expect(new Set(model.nodes.map((n) => n.type))).toEqual(new Set(NODE_TYPE_KEYS));
-    expect(new Set(model.edges.map((e) => e.type))).toEqual(new Set(EDGE_TYPE_KEYS));
+    expect(new Set(model.nodes.map((node) => node.type))).toEqual(new Set(NODE_TYPE_KEYS));
+    expect(new Set(model.edges.map((edge) => edge.type))).toEqual(new Set(EDGE_TYPE_KEYS));
 
-    for (const n of model.nodes) {
-      expect(isNodeTypeKey(n.type)).toBe(true);
+    for (const node of model.nodes) {
+      expect(isNodeTypeKey(node.type)).toBe(true);
     }
 
-    for (const e of model.edges) {
-      expect(isEdgeTypeKey(e.type)).toBe(true);
+    for (const edge of model.edges) {
+      expect(isEdgeTypeKey(edge.type)).toBe(true);
     }
   });
 
   it('в эталоне с незнакомыми типами реестр узнаёт только известные', () => {
     const model = mustParseSchema(readFixture('good', 'unknown-types.schema.json'));
 
-    expect(model.nodes.filter((n) => isNodeTypeKey(n.type)).map((n) => n.id)).toEqual(['n_ok']);
-    expect(model.edges.filter((e) => isEdgeTypeKey(e.type))).toEqual([]);
+    expect(model.nodes.filter((node) => isNodeTypeKey(node.type)).map((node) => node.id)).toEqual([
+      'n_ok',
+    ]);
+    expect(model.edges.filter((edge) => isEdgeTypeKey(edge.type))).toEqual([]);
     expect(at(model, 'nodes.0.type')).toBe('quantum-bus');
   });
 });

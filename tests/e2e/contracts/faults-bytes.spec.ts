@@ -19,9 +19,18 @@ test.use({ locale: 'en-US' });
 
 const KEY = 'ssd.web-storage.v1';
 const BAK = /\.contracts\.\d{8}T\d{6}Z\.bak\.json$/;
-const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
-const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const panel = (page: Page) => tid(page, 'contracts-block-text');
+
+function ascii(content: string) {
+  return [...content].map((character) => character.charCodeAt(0));
+}
+
+function btn(page: Page, name: string) {
+  return page.getByRole('button', { name, exact: true });
+}
+
+function panel(page: Page) {
+  return tid(page, 'contracts-block-text');
+}
 
 // «Привет» in cp1251 by the code page: П=CF р=F0 и=E8 в=E2 е=E5 т=F2
 const CP1251 = [
@@ -40,22 +49,28 @@ const BINARY = [
 ];
 
 /** Schema with a contract by its index and no C (C is placed as bytes afterwards). */
-const promised = (): World => ({
-  ...tokenWorld(),
-  edges: tokenWorld().edges.map((e) => (e.id === 'e_web_auth' ? { ...e, count: 2 } : e)),
-  contracts: null,
-});
+function promised(): World {
+  return {
+    ...tokenWorld(),
+    edges: tokenWorld().edges.map((edge) =>
+      edge.id === 'e_web_auth' ? { ...edge, count: 2 } : edge,
+    ),
+    contracts: null,
+  };
+}
 
 /** Bytes of a storage file from the snapshot (null: no such file). */
 function bytesOf(page: Page, path: string): Promise<number[] | null> {
   return page.evaluate(
-    ([key, p]) => {
+    ([key, filePath]) => {
       const snap = JSON.parse(window.sessionStorage.getItem(key!) ?? '{"nodes":[]}') as {
         nodes: { path: string; data?: string }[];
       };
-      const item = snap.nodes.find((n) => n.path === p);
+      const item = snap.nodes.find((node) => node.path === filePath);
 
-      return item?.data === undefined ? null : [...atob(item.data)].map((c) => c.charCodeAt(0));
+      return item?.data === undefined
+        ? null
+        : [...atob(item.data)].map((character) => character.charCodeAt(0));
     },
     [KEY, path] as const,
   );
@@ -67,10 +82,10 @@ async function bakPaths(page: Page): Promise<string[]> {
       nodes: { path: string; kind: string }[];
     };
 
-    return snap.nodes.filter((n) => n.kind === 'file').map((n) => n.path);
+    return snap.nodes.filter((node) => node.kind === 'file').map((node) => node.path);
   }, KEY);
 
-  return all.filter((p) => BAK.test(p));
+  return all.filter((filePath) => BAK.test(filePath));
 }
 
 /** Opens the world, puts `bytes` on the place of C in the snapshot, reloads, opens the project and the contracts. */
@@ -78,14 +93,14 @@ async function openWithBytes(page: Page, bytes: number[]): Promise<{ cPath: stri
   const { cPath } = await openWorld(page, promised());
 
   await page.evaluate(
-    ([key, p, b]) => {
+    ([key, filePath, fileBytes]) => {
       const snap = JSON.parse(window.sessionStorage.getItem(key as string)!) as {
         nodes: { path: string; kind: string; data?: string }[];
       };
-      const data = btoa(String.fromCharCode(...(b as number[])));
+      const data = btoa(String.fromCharCode(...(fileBytes as number[])));
 
-      snap.nodes = snap.nodes.filter((n) => n.path !== p);
-      snap.nodes.push({ path: p as string, kind: 'file', data });
+      snap.nodes = snap.nodes.filter((node) => node.path !== filePath);
+      snap.nodes.push({ path: filePath as string, kind: 'file', data });
       window.sessionStorage.setItem(key as string, JSON.stringify(snap));
     },
     [KEY, cPath, bytes] as const,
@@ -126,9 +141,9 @@ for (const [name, bytes] of [
 
     expect(baks).toHaveLength(1);
     expect(await bytesOf(page, baks[0]!)).toEqual([...bytes]);
-    const c = await diskC(page, cPath, () => true);
+    const contracts = await diskC(page, cPath, () => true);
 
-    expect(c.edges).toEqual({});
+    expect(contracts.edges).toEqual({});
   });
 }
 
@@ -160,21 +175,21 @@ test('R1-1 С-21: a C with a BOM appeared after the read — the copy keeps the 
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(btn(page, 'Add contract')).toBeVisible();
-  const s = await diskText(page, sPathOf(cPath), (t) => t !== null);
+  const content = await diskText(page, sPathOf(cPath), (content) => content !== null);
   const appeared = JSON.stringify({
     formatVersion: 1,
-    schemaId: (JSON.parse(s!) as { id: string }).id,
+    schemaId: (JSON.parse(content!) as { id: string }).id,
     edges: { e_web_auth: [{ id: 'c_sync', form: 'http', method: 'DELETE', path: '/sync' }] },
   });
 
-  await page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [
+  await page.evaluate(([filePath, content]) => window.__SSD_TEST__!.putFile(filePath!, content!), [
     cPath,
     '﻿' + appeared,
   ] as const);
   // putFile goes past the snapshot, so the placed bytes are not readable here; TextEncoder gives EF BB BF for U+FEFF
   await btn(page, 'Add contract').click();
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
-  await diskC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.path === '/me');
+  await diskC(page, cPath, (contracts) => contracts.edges.e_web_auth?.[0]?.path === '/me');
   await saved(page);
   await expect(page.getByText(/appeared on disk after the contracts were read/)).toBeVisible();
   const baks = await bakPaths(page);

@@ -2,18 +2,18 @@ import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import { edge, http, mount, newStore, node } from './test-support';
+import { createEdge, http, mount, newStore, createNode } from './test-support';
 
 afterEach(cleanup);
 
-const nodes = [node('a', 'client', 'Web App'), node('b', 'service', 'API')];
+const nodes = [createNode('a', 'client', 'Web App'), createNode('b', 'service', 'API')];
 
 /** Открывает единственный контракт связи e1 и отдаёт доступные имена всех кнопок «Copy…». */
 async function copyNames(type: string, contract: Contract, lang: 'en' | 'ru' = 'en') {
   const user = userEvent.setup();
 
   mount(
-    newStore(nodes, [edge({ id: 'e1', type, from: 'a', to: 'b' })], { e1: [contract] }),
+    newStore(nodes, [createEdge({ id: 'e1', type, from: 'a', to: 'b' })], { e1: [contract] }),
     {
       kind: 'edge',
       edgeId: 'e1',
@@ -21,18 +21,20 @@ async function copyNames(type: string, contract: Contract, lang: 'en' | 'ru' = '
     { lang },
   );
   await user.click(
-    await screen.findByTestId('contract-row').then((r) => r.querySelector('button')!),
+    await screen.findByTestId('contract-row').then((element) => element.querySelector('button')!),
   );
   await waitFor(() => expect(screen.getByTestId('contract-detail')).toBeTruthy());
   const prefix = lang === 'en' ? 'Copy' : 'Копировать';
 
   return screen
     .getAllByRole('button')
-    .map((b) => b.getAttribute('aria-label') ?? b.textContent ?? '')
-    .filter((n) => n.startsWith(prefix));
+    .map((element) => element.getAttribute('aria-label') ?? element.textContent ?? '')
+    .filter((name) => name.startsWith(prefix));
 }
 
-const unique = (names: string[]) => expect(new Set(names).size).toBe(names.length);
+function unique(names: string[]) {
+  expect(new Set(names).size).toBe(names.length);
+}
 
 describe('имена кнопок копирования на карточке различимы (WCAG 2.4.6)', () => {
   it('HTTP: запрос и ответы 200 и 409 с примерами', async () => {
@@ -158,18 +160,20 @@ describe('имена кнопок копирования на карточке �
     const user = userEvent.setup();
 
     mount(
-      newStore(nodes, [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })], {
+      newStore(nodes, [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })], {
         e1: [{ id: 'z1', form: 'http' } as Contract],
       }),
       { kind: 'edge', edgeId: 'e1' },
     );
     await user.click(
-      await screen.findByTestId('contract-row').then((r) => r.querySelector('button')!),
+      await screen.findByTestId('contract-row').then((element) => element.querySelector('button')!),
     );
     const detail = await screen.findByTestId('contract-detail');
-    const raw = [...detail.querySelectorAll('button')].filter((b) => b.textContent === 'Copy');
+    const raw = [...detail.querySelectorAll('button')].filter(
+      (button) => button.textContent === 'Copy',
+    );
 
-    expect(raw.map((b) => b.getAttribute('aria-label'))).toEqual(['Copy: http']);
+    expect(raw.map((button) => button.getAttribute('aria-label'))).toEqual(['Copy: http']);
   });
 
   it('буквальная подпись «Ack (1)» занята: номер пропускает её, все имена уникальны', async () => {

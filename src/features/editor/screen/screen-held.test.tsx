@@ -60,7 +60,7 @@ function show({ storage, project }: { storage: ScriptedStorage; project: Project
       </AppContextProvider>
     </StrictMode>,
   );
-  const work = () => setUnsavedWork.mock.calls.filter(([w]) => w !== null).at(-1)![0]!;
+  const work = () => setUnsavedWork.mock.calls.filter(([call]) => call !== null).at(-1)![0]!;
 
   return { onBack, work, user: userEvent.setup() };
 }
@@ -74,15 +74,30 @@ async function open() {
   return { ...world, ...view };
 }
 
-const holdManifest = (storage: ScriptedStorage) =>
-  storage.hold('writeText', (path) => path.endsWith('/project.json'));
-const rows = () => screen.getAllByTestId('schema-item').map((el) => el.textContent);
-const row = (name: string) =>
-  screen.getAllByTestId('schema-item').find((el) => el.textContent === name)!;
-const activeRow = () =>
-  screen.getAllByTestId('schema-item').find((el) => el.dataset.active === 'true')?.textContent;
-const field = () => screen.queryByRole<HTMLInputElement>('textbox', { name: 'Diagram name' });
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+function holdManifest(storage: ScriptedStorage) {
+  return storage.hold('writeText', (path) => path.endsWith('/project.json'));
+}
+
+function rows() {
+  return screen.getAllByTestId('schema-item').map((el) => el.textContent);
+}
+
+function row(name: string) {
+  return screen.getAllByTestId('schema-item').find((el) => el.textContent === name)!;
+}
+
+function activeRow() {
+  return screen.getAllByTestId('schema-item').find((el) => el.dataset.active === 'true')
+    ?.textContent;
+}
+
+function field() {
+  return screen.queryByRole<HTMLInputElement>('textbox', { name: 'Diagram name' });
+}
+
+function settle() {
+  return act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+}
 
 type World = Awaited<ReturnType<typeof open>>;
 
@@ -97,18 +112,28 @@ async function creating({ storage, user }: World) {
   return write;
 }
 
-const release = async (write: { release(): void }) => {
+async function release(write: { release(): void }) {
   await act(async () => write.release());
   await settle();
-};
+}
 
-const plus = (world: World) => world.user.click(screen.getByTestId('create-schema'));
-const pencil = (world: World, name: string) =>
-  world.user.click(within(row(name)).getByRole('button', { name: 'Rename' }));
-const trash = (world: World, name: string) =>
-  world.user.click(within(row(name)).getByRole('button', { name: 'Delete diagram' }));
-const confirmDelete = (world: World) =>
-  world.user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+function plus(world: World) {
+  return world.user.click(screen.getByTestId('create-schema'));
+}
+
+function pencil(world: World, name: string) {
+  return world.user.click(within(row(name)).getByRole('button', { name: 'Rename' }));
+}
+
+function trash(world: World, name: string) {
+  return world.user.click(within(row(name)).getByRole('button', { name: 'Delete diagram' }));
+}
+
+function confirmDelete(world: World) {
+  return world.user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }),
+  );
+}
 
 describe('begun over the open schema during a creation (SSD-905)', () => {
   it('a name field stays with its letters, the new schema waits in the list', async () => {

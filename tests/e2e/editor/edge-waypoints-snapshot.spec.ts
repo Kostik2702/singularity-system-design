@@ -40,11 +40,13 @@ async function openBent(page: Page): Promise<void> {
 }
 
 // Штамп с датой изменения закрыт маской: дата меняется каждый день
-const options = (page: Page) => ({
-  animations: 'disabled' as const,
-  caret: 'hide' as const,
-  mask: [tid(page, 'title-block')],
-});
+function options(page: Page) {
+  return {
+    animations: 'disabled' as const,
+    caret: 'hide' as const,
+    mask: [tid(page, 'title-block')],
+  };
+}
 
 test.describe('Снимок листа: связь с изломами', () => {
   test('связь без выделения: ломаная со скруглёнными углами совпадает с эталоном', async ({
@@ -66,11 +68,14 @@ test.describe('Снимок листа: связь с изломами', () => {
       .locator('.react-flow__edge-path')
       .first()
       .evaluate((el) => {
-        const p = el as unknown as SVGPathElement;
-        const m = p.getScreenCTM()!;
-        const q = p.getPointAtLength(p.getTotalLength() * 0.5);
+        const path = el as unknown as SVGPathElement;
+        const matrix = path.getScreenCTM()!;
+        const point = path.getPointAtLength(path.getTotalLength() * 0.5);
 
-        return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
+        return {
+          x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+          y: point.x * matrix.b + point.y * matrix.d + matrix.f,
+        };
       });
 
     await page.mouse.click(at.x, at.y);

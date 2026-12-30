@@ -62,16 +62,16 @@ async function timeTo(
   target: Target,
   trigger: () => Promise<void>,
 ): Promise<{ ms: number; busy: number; longest: number }> {
-  await page.evaluate((t) => {
-    const w = window as unknown as { __nfrDone?: Promise<number> };
+  await page.evaluate((expected) => {
+    const testWindow = window as unknown as { __nfrDone?: Promise<number> };
     const ok = () =>
-      t.all.every(([sel, n]) => {
-        const k = document.querySelectorAll(sel).length;
+      expected.all.every(([sel, count]) => {
+        const found = document.querySelectorAll(sel).length;
 
-        return n === null ? k > 0 : k === n;
-      }) && (t.none ?? []).every((sel) => document.querySelector(sel) === null);
+        return count === null ? found > 0 : found === count;
+      }) && (expected.none ?? []).every((sel) => document.querySelector(sel) === null);
 
-    w.__nfrDone = new Promise<number>((resolve) => {
+    testWindow.__nfrDone = new Promise<number>((resolve) => {
       const start = () => {
         const t0 = performance.now();
         const tick = () => {
@@ -129,10 +129,10 @@ async function addProject(page: Page, name: string, fixture: FixtureName): Promi
   await expect(tid(page, 'title-block')).toBeVisible();
   const schemaId = await tid(page, 'schema-item').first().getAttribute('data-schema-id');
   const written = (await takeLog(page)).filter(
-    (e) =>
-      e.op === 'writeText' &&
-      /\/schemas\/[^/]+\.json$/.test(e.path) &&
-      !e.path.endsWith('.contracts.json'),
+    (entry) =>
+      entry.op === 'writeText' &&
+      /\/schemas\/[^/]+\.json$/.test(entry.path) &&
+      !entry.path.endsWith('.contracts.json'),
   );
 
   expect(written.length, 'запись файла новой схемы').toBe(1);
@@ -141,7 +141,10 @@ async function addProject(page: Page, name: string, fixture: FixtureName): Promi
   PATHS[name] = { schema, contracts: schema.replace(/\.json$/, '.contracts.json') };
   const text = buildFixture(fixture, schemaId!).schema;
 
-  await page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [schema, text] as const);
+  await page.evaluate(([path, content]) => window.__SSD_TEST__!.putFile(path!, content!), [
+    schema,
+    text,
+  ] as const);
   await saved(page);
   await tid(page, 'btn-back').click();
   await expect(tid(page, 'project-row').filter({ hasText: name })).toBeVisible();
@@ -154,9 +157,11 @@ async function twoProjects(page: Page): Promise<void> {
   PATHS[WITH_C] = { schema: placed.schemaPath, contracts: placed.contractsPath };
   await addProject(page, BASE, 'PERF500');
   CDP = await openCdp(page);
-  const m = await calibrateClean(page, CDP, { label: 'NFR-SHEET' });
+  const clean = await calibrateClean(page, CDP, { label: 'NFR-SHEET' });
 
-  console.log(`NFR-SHEET machine applied=${m.applied.toFixed(2)} stretch=${m.stretch.toFixed(2)}`);
+  console.log(
+    `NFR-SHEET machine applied=${clean.applied.toFixed(2)} stretch=${clean.stretch.toFixed(2)}`,
+  );
   await takeLog(page);
 }
 
@@ -225,10 +230,13 @@ async function visibleNodes(page: Page, count: number): Promise<number[]> {
           r.y > sheet.y + 40 &&
           r.bottom < sheet.bottom - 40,
       )
-      .sort((a, b) => Math.hypot(a.r.x - cx, a.r.y - cy) - Math.hypot(b.r.x - cx, b.r.y - cy))
+      .sort(
+        (left, right) =>
+          Math.hypot(left.r.x - cx, left.r.y - cy) - Math.hypot(right.r.x - cx, right.r.y - cy),
+      )
       .map(({ i }) => i);
   });
-  const picked = found.filter((_, k) => k % 3 === 0).slice(0, count);
+  const picked = found.filter((_, index) => index % 3 === 0).slice(0, count);
 
   expect(picked.length, 'на листе видно достаточно узлов для замера').toBe(count);
 
@@ -236,9 +244,9 @@ async function visibleNodes(page: Page, count: number): Promise<number[]> {
 }
 
 async function centre(page: Page, index: number) {
-  const b = (await nodes(page).nth(index).boundingBox())!;
+  const bounds = (await nodes(page).nth(index).boundingBox())!;
 
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 }
 
 async function zoomOf(page: Page): Promise<number> {
@@ -280,8 +288,8 @@ async function actSample(page: Page, act: Act, idx: number, tag: string): Promis
     await startLongTasks(page);
     const b0 = await busyMs(CDP);
 
-    for (let m = 1; m <= 30; m++) {
-      await page.mouse.move(x - m * 4 * zoom, y - m * 2 * zoom);
+    for (let step = 1; step <= 30; step++) {
+      await page.mouse.move(x - step * 4 * zoom, y - step * 2 * zoom);
       await settle(page);
     }
 
@@ -353,7 +361,7 @@ async function ratioVerdict(
   name: string,
   limit: number,
   what: string,
-  pair: (n: number) => Promise<{ base: number[]; cand: number[] }>,
+  pair: (seriesNumber: number) => Promise<{ base: number[]; cand: number[] }>,
 ): Promise<void> {
   const t0 = Date.now();
   const first = await pair(1);
@@ -372,47 +380,49 @@ async function ratioVerdict(
 
   // вторая серия бывает в девять раз длиннее первой (`LONG` после `ONCE`)
   test.info().setTimeout(test.info().timeout + 10 * (Date.now() - t0) + 30_000);
-  const m = await calibrateClean(page, CDP, { label: 'NFR-SHEET' });
+  const clean = await calibrateClean(page, CDP, { label: 'NFR-SHEET' });
 
-  console.log(`NFR-SHEET machine applied=${m.applied.toFixed(2)} stretch=${m.stretch.toFixed(2)}`);
+  console.log(
+    `NFR-SHEET machine applied=${clean.applied.toFixed(2)} stretch=${clean.stretch.toFixed(2)}`,
+  );
   const second = await pair(2);
   const base = [...first.base, ...second.base];
   const cand = [...first.cand, ...second.cand];
-  const r = pooledMedian(cand) / pooledMedian(base);
+  const ratio = pooledMedian(cand) / pooledMedian(base);
 
   console.log(
-    `${name} series=2 base=${JSON.stringify(second.base.map(Math.round))} cand=${JSON.stringify(second.cand.map(Math.round))} verdict pooled ratio=${r.toFixed(3)} limit=${limit}`,
+    `${name} series=2 base=${JSON.stringify(second.base.map(Math.round))} cand=${JSON.stringify(second.cand.map(Math.round))} verdict pooled ratio=${ratio.toFixed(3)} limit=${limit}`,
   );
-  expect(r, `${what}, две серии`).toBeLessThanOrEqual(limit);
+  expect(ratio, `${what}, две серии`).toBeLessThanOrEqual(limit);
 }
 
-/** Прогрев и `count` замеров `one(k)` на открытом проекте; прогрев отбрасывается. */
-async function samples(count: number, one: (k: number) => Promise<number>): Promise<number[]> {
+/** Прогрев и `count` замеров `one(index)` на открытом проекте; прогрев отбрасывается. */
+async function samples(count: number, one: (index: number) => Promise<number>): Promise<number[]> {
   const all: number[] = [];
 
-  for (let k = 0; k < WARMUP + count; k++) {
-    all.push(await one(k));
+  for (let index = 0; index < WARMUP + count; index++) {
+    all.push(await one(index));
   }
 
   return all.slice(WARMUP);
 }
 
 /**
- * Серия `n` по плану: блоки сторон через один (серия 1 начинается с базы, серия 2 — с C), так что медленный отрезок
- * в два блока достаётся обеим сторонам. `side` открывает проект, снимает блок и уходит с листа.
+ * Серия `series` по плану: блоки сторон через один (серия 1 начинается с базы, серия 2 — с C), так что медленный
+ * отрезок в два блока достаётся обеим сторонам. `side` открывает проект, снимает блок и уходит с листа.
  */
 async function alternated(
-  n: number,
+  series: number,
   plan: Plan,
   side: (name: string, count: number, block: number) => Promise<number[]>,
 ): Promise<{ base: number[]; cand: number[] }> {
   const base: number[] = [];
   const cand: number[] = [];
 
-  for (let b = 0; b < 2 * plan.blocks; b++) {
-    const name = (b % 2 === 0) === (n === 1) ? BASE : WITH_C;
+  for (let block = 0; block < 2 * plan.blocks; block++) {
+    const name = (block % 2 === 0) === (series === 1) ? BASE : WITH_C;
 
-    (name === BASE ? base : cand).push(...(await side(name, plan.samples, b)));
+    (name === BASE ? base : cand).push(...(await side(name, plan.samples, block)));
   }
 
   return { base, cand };
@@ -439,8 +449,8 @@ for (const held of [false, true]) {
         `NFR-01 ${act}${held ? ' held' : ''}`,
         RATIO.nfr01,
         `NFR-01 ${label}: busy PERF500-C / PERF500`,
-        (n) =>
-          alternated(n, PLANS[act][n - 1]!, async (name, count, block) => {
+        (seriesNumber) =>
+          alternated(seriesNumber, PLANS[act][seriesNumber - 1]!, async (name, count, block) => {
             await openProject(page, name);
 
             if (held && name === WITH_C) {
@@ -448,8 +458,13 @@ for (const held of [false, true]) {
             }
 
             const middle = await visibleNodes(page, WARMUP + count);
-            const values = await samples(count, (k) =>
-              actSample(page, act, middle[k]!, `R${block}${k}${n === 1 ? 'x' : 'y'}${name[0]}`),
+            const values = await samples(count, (index) =>
+              actSample(
+                page,
+                act,
+                middle[index]!,
+                `R${block}${index}${seriesNumber === 1 ? 'x' : 'y'}${name[0]}`,
+              ),
             );
 
             await leave(page);
@@ -467,25 +482,25 @@ test('NFR-18 открытие PERF500-C ≤ +15 % к открытию PERF500', 
     'NFR-18 open',
     RATIO.nfr18,
     'NFR-18 открытие PERF500-C / PERF500',
-    async (n) => {
+    async (seriesNumber) => {
       const base: number[] = [];
       const cand: number[] = [];
 
-      for (let k = 0; k < RUNS; k++) {
+      for (let run = 0; run < RUNS; run++) {
         // попарно, порядок в паре чередуется (в серии 2 — с другого конца): дрейф машины делится поровну
-        const order = (k % 2 === 0) === (n === 1) ? [BASE, WITH_C] : [WITH_C, BASE];
+        const order = (run % 2 === 0) === (seriesNumber === 1) ? [BASE, WITH_C] : [WITH_C, BASE];
 
         for (const name of order) {
-          const s = await timeTo(page, CDP, SHEET, () => openProject(page, name));
+          const timing = await timeTo(page, CDP, SHEET, () => openProject(page, name));
 
           if (name === WITH_C) {
             expect(
-              (await takeLog(page)).filter((e) => e.path === PATHS[WITH_C]!.contracts),
+              (await takeLog(page)).filter((entry) => entry.path === PATHS[WITH_C]!.contracts),
               'NFR-18: открытие не трогает файл C',
             ).toEqual([]);
           }
 
-          (name === BASE ? base : cand).push(s.ms);
+          (name === BASE ? base : cand).push(timing.ms);
           await leave(page);
           await takeLog(page);
         }
@@ -501,7 +516,7 @@ test('NFR-05 «К схеме» → лист готов ≤ 110 % открыти�
     const base: number[] = [];
     const cand: number[] = [];
 
-    for (let k = 0; k < RUNS; k++) {
+    for (let run = 0; run < RUNS; run++) {
       base.push((await timeTo(page, CDP, SHEET, () => openProject(page, WITH_C))).ms);
       await enterContracts(page);
       cand.push((await timeTo(page, CDP, SHEET, () => backToSchema(page))).ms);
@@ -526,29 +541,31 @@ for (const held of [false, true]) {
       }
 
       const middle = await visibleNodes(page, WARMUP + count);
-      const values = await samples(count, async (k) => {
-        const { x, y } = await centre(page, middle[k]!);
+      const values = await samples(count, async (index) => {
+        const { x, y } = await centre(page, middle[index]!);
 
         await page.mouse.move(x, y);
         await page.mouse.down();
         await page.mouse.move(x - 40, y - 20, { steps: 10 });
         await takeLog(page);
-        const s = await measure(page, CDP, async () => {
+        const sample = await measure(page, CDP, async () => {
           await page.mouse.up();
           await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
           await saved(page);
         });
         const log = await takeLog(page);
-        const writes = log.filter((e) => e.op === 'writeText').map((e) => e.path);
+        const writes = log.filter((entry) => entry.op === 'writeText').map((entry) => entry.path);
 
         expect(writes, `NFR-21а ${name}: записан файл схемы`).toContain(PATHS[name]!.schema);
         expect(
-          log.filter((e) => e.path.endsWith('.contracts.json')),
+          log.filter((entry) => entry.path.endsWith('.contracts.json')),
           `NFR-21а ${name}: файл контрактов не читается и не пишется`,
         ).toEqual([]);
-        console.log(`NFR-21a ${name} k=${k} writes=${JSON.stringify(writes)} longest=${s.longest}`);
+        console.log(
+          `NFR-21a ${name} k=${index} writes=${JSON.stringify(writes)} longest=${sample.longest}`,
+        );
 
-        return s.busy;
+        return sample.busy;
       });
 
       await leave(page);
@@ -561,7 +578,7 @@ for (const held of [false, true]) {
       `NFR-21a${held ? ' held' : ''}`,
       RATIO.nfr21a,
       `NFR-21а busy автосохранения PERF500-C / PERF500 (${state})`,
-      (n) => alternated(n, PLANS.autosave[n - 1]!, side),
+      (seriesNumber) => alternated(seriesNumber, PLANS.autosave[seriesNumber - 1]!, side),
     );
   });
 }

@@ -31,7 +31,7 @@ function schemaWithEdge(edge: Record<string, unknown>): SchemaFile {
   return schema;
 }
 
-const only = (edge: Record<string, unknown>, selected = false) => {
+function only(edge: Record<string, unknown>, selected = false) {
   const [flow] = toFlowEdges(
     schemaWithEdge({ type: 'http', ...edge }),
     new Set(selected ? ['e_x'] : []),
@@ -42,7 +42,7 @@ const only = (edge: Record<string, unknown>, selected = false) => {
   }
 
   return flow;
-};
+}
 
 describe('toFlowEdges: the line of every type', () => {
   // written out by hand from the spec (docs/concept-and-poc-plan.md section 7), not read from the registry
@@ -146,11 +146,11 @@ describe('toFlowEdges: test contract and selection', () => {
     schema.edges.push({ id: 'e_2', type: 'async', from: { node: 'n_ext' }, to: { node: 'n_ui' } });
     const edges = toFlowEdges(schema, none);
 
-    expect(edges.map((e) => [e.id, e.source, e.target])).toEqual([
+    expect(edges.map((edge) => [edge.id, edge.source, edge.target])).toEqual([
       ['e_1', 'n_ui', 'n_ext'],
       ['e_2', 'n_ext', 'n_ui'],
     ]);
-    expect(edges.map((e) => e.domAttributes)).toEqual([
+    expect(edges.map((edge) => edge.domAttributes)).toEqual([
       {
         'data-testid': 'canvas-edge',
         'data-edge-id': 'e_1',
@@ -419,11 +419,11 @@ describe('selfLoopGeometry', () => {
   const start = { x: NODE_WIDTH, y: NODE_HEIGHT / 2 };
   const end = { x: NODE_WIDTH / 2, y: 0 };
   const corners = (path: string) =>
-    (path.match(/-?\d+(\.\d+)?/g) ?? []).map(Number).reduce<number[][]>((pairs, n, i) => {
+    (path.match(/-?\d+(\.\d+)?/g) ?? []).map(Number).reduce<number[][]>((pairs, coordinate, i) => {
       if (i % 2 === 0) {
-        pairs.push([n]);
+        pairs.push([coordinate]);
       } else {
-        pairs[pairs.length - 1]?.push(n);
+        pairs[pairs.length - 1]?.push(coordinate);
       }
 
       return pairs;
@@ -488,9 +488,9 @@ describe('the spoken name of an edge', () => {
   it('is in the language it is made in', () => {
     const schema = schemaWithEdge({ type: 'http', name: 'Orders' });
     const named = (lng: 'ru' | 'uk', edgeName?: string) => {
-      const s = schemaWithEdge({ type: 'http', name: edgeName });
+      const edge = schemaWithEdge({ type: 'http', name: edgeName });
 
-      return createFlowEdges(spokenIn(lng))(s, none)[0]?.ariaLabel;
+      return createFlowEdges(spokenIn(lng))(edge, none)[0]?.ariaLabel;
     };
 
     expect(createFlowEdges(spokenIn('ru'))(schema, none)[0]?.ariaLabel).toBe(
@@ -509,7 +509,7 @@ describe('the spoken name of an edge', () => {
     const before = edges(schema, none);
     const renamed = {
       ...schema,
-      nodes: schema.nodes.map((n) => (n.id === 'n_ui' ? { ...n, name: 'Web' } : n)),
+      nodes: schema.nodes.map((node) => (node.id === 'n_ui' ? { ...node, name: 'Web' } : node)),
     };
     const after = edges(renamed, none);
 

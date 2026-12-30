@@ -7,19 +7,27 @@ type Store = ReturnType<typeof readyStore>['store'];
 /** One answer of a save: resolves with `ok`, or rejects with an error that carries `fail`. */
 type Step = { ok?: object; fail?: object; during?: () => void };
 
-const reverse = (store: Store) => store.getState().dispatch({ type: 'reverseEdge', id: 'in' });
-const editSheet = (store: Store) =>
-  store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
-const editContracts = (store: Store) =>
-  store.getState().dispatch({
+function reverse(store: Store) {
+  return store.getState().dispatch({ type: 'reverseEdge', id: 'in' });
+}
+
+function editSheet(store: Store) {
+  return store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
+}
+
+function editContracts(store: Store) {
+  return store.getState().dispatch({
     type: 'setContractValue',
     edgeId: 'web',
     contractId: 'h1',
     path: ['title'],
     value: 'Edited',
   });
+}
 
-const undo = (store: Store) => store.getState().undo();
+function undo(store: Store) {
+  store.getState().undo();
+}
 
 function setup(schema: Step[] = [], contracts: Step[] = []) {
   const { store } = readyStore();
@@ -61,40 +69,40 @@ describe('contracts refused because the schema is gone (FR-2)', () => {
     ['a contracts edit', editContracts],
     ['a reversal', reverse],
   ])('%s: the schema, then the contracts, and the first refusal is no error', async (_n, edit) => {
-    const s = setup([{ ok: { hasSchemaReturned: true } }], [LOST]);
+    const stage = setup([{ ok: { hasSchemaReturned: true } }], [LOST]);
 
-    edit(s.store);
-    await expect(s.cycle()).resolves.toBe(true);
-    expect(s.log).toEqual(['contracts', 'schema', 'contracts']);
-    expect(s.writer.hasUnsavedChanges).toBe(false);
-    expect(s.writer.lastError).toBeNull();
-    expect(s.state().hasHalfSavedLink).toBe(false);
+    edit(stage.store);
+    await expect(stage.cycle()).resolves.toBe(true);
+    expect(stage.log).toEqual(['contracts', 'schema', 'contracts']);
+    expect(stage.writer.hasUnsavedChanges).toBe(false);
+    expect(stage.writer.lastError).toBeNull();
+    expect(stage.state().hasHalfSavedLink).toBe(false);
   });
 
   it('one pass a cycle: refused again after the schema, it is an ordinary error (S-17)', async () => {
-    const s = setup([{ ok: { hasSchemaReturned: true } }], [LOST, LOST]);
+    const stage = setup([{ ok: { hasSchemaReturned: true } }], [LOST, LOST]);
 
-    reverse(s.store);
-    await expect(s.cycle()).resolves.toBe(false);
-    expect(s.log).toEqual(['contracts', 'schema', 'contracts']);
-    expect(s.state()).toMatchObject({ hasUnsavedContracts: true, hasHalfSavedLink: false });
+    reverse(stage.store);
+    await expect(stage.cycle()).resolves.toBe(false);
+    expect(stage.log).toEqual(['contracts', 'schema', 'contracts']);
+    expect(stage.state()).toMatchObject({ hasUnsavedContracts: true, hasHalfSavedLink: false });
   });
 
   it('a refusal without the sign does not let the schema go first (FR-4)', async () => {
-    const s = setup([], [{ fail: {} }]);
+    const stage = setup([], [{ fail: {} }]);
 
-    reverse(s.store);
-    await expect(s.cycle()).resolves.toBe(false);
-    expect(s.log).toEqual(['contracts']);
+    reverse(stage.store);
+    await expect(stage.cycle()).resolves.toBe(false);
+    expect(stage.log).toEqual(['contracts']);
   });
 
   it('the schema of the pass fails: its error alone, no contracts (FR-6)', async () => {
-    const s = setup([LOST], [LOST]);
+    const stage = setup([LOST], [LOST]);
 
-    editContracts(s.store);
-    await expect(s.cycle()).resolves.toBe(false);
-    expect(s.log).toEqual(['contracts', 'schema']);
-    expect(s.writer.lastError?.message).toBe('schema');
+    editContracts(stage.store);
+    await expect(stage.cycle()).resolves.toBe(false);
+    expect(stage.log).toEqual(['contracts', 'schema']);
+    expect(stage.writer.lastError?.message).toBe('schema');
   });
 });
 
@@ -123,12 +131,12 @@ describe('the signs of a refused schema (the table of K-2), after a reversal', (
       { half: true, contracts: false, schema: true },
     ],
   ])('%s', async (_n, fail, expected) => {
-    const s = setup([{ fail }]);
+    const stage = setup([{ fail }]);
 
-    reverse(s.store);
-    await expect(s.cycle()).resolves.toBe(false);
-    expect(s.log).toEqual(['contracts', 'schema']);
-    expect(s.state()).toMatchObject({
+    reverse(stage.store);
+    await expect(stage.cycle()).resolves.toBe(false);
+    expect(stage.log).toEqual(['contracts', 'schema']);
+    expect(stage.state()).toMatchObject({
       hasHalfSavedLink: expected.half,
       hasUnsavedContracts: expected.contracts,
       hasUnsavedSchema: expected.schema,
@@ -136,36 +144,36 @@ describe('the signs of a refused schema (the table of K-2), after a reversal', (
   });
 
   it('3 lost, nothing written: the contracts of the cycle are not written, no half', async () => {
-    const s = setup([LOST]);
+    const stage = setup([LOST]);
 
-    editSheet(s.store);
-    editContracts(s.store);
-    await expect(s.cycle()).resolves.toBe(false);
-    expect(s.log).toEqual(['schema']);
-    expect(s.state()).toMatchObject({ hasUnsavedContracts: true, hasHalfSavedLink: false });
+    editSheet(stage.store);
+    editContracts(stage.store);
+    await expect(stage.cycle()).resolves.toBe(false);
+    expect(stage.log).toEqual(['schema']);
+    expect(stage.state()).toMatchObject({ hasUnsavedContracts: true, hasHalfSavedLink: false });
   });
 
   it('4 written and lost, sheet only: the contracts wait, untouched, for the next cycle', async () => {
-    const s = setup([
+    const stage = setup([
       { fail: { isSchemaWritten: true, isSchemaLost: true } },
       { ok: { hasSchemaReturned: true } },
     ]);
 
-    editSheet(s.store);
-    await expect(s.cycle()).resolves.toBe(false);
-    expect(s.log).toEqual(['schema']);
-    expect(s.state()).toMatchObject({ hasUnsavedContracts: true, hasHalfSavedLink: false });
-    await expect(s.cycle()).resolves.toBe(true);
-    expect(s.log).toEqual(['schema', 'contracts untouched']);
-    expect(s.writer.hasUnsavedChanges).toBe(false);
+    editSheet(stage.store);
+    await expect(stage.cycle()).resolves.toBe(false);
+    expect(stage.log).toEqual(['schema']);
+    expect(stage.state()).toMatchObject({ hasUnsavedContracts: true, hasHalfSavedLink: false });
+    await expect(stage.cycle()).resolves.toBe(true);
+    expect(stage.log).toEqual(['schema', 'contracts untouched']);
+    expect(stage.writer.hasUnsavedChanges).toBe(false);
   });
 
   it('8 the record came back and the contracts fail: unsaved, not a half (G-5)', async () => {
-    const s = setup([{ ok: { hasSchemaReturned: true } }], [LOST, { fail: {} }]);
+    const stage = setup([{ ok: { hasSchemaReturned: true } }], [LOST, { fail: {} }]);
 
-    reverse(s.store);
-    await expect(s.cycle()).resolves.toBe(false);
-    expect(s.state()).toMatchObject({
+    reverse(stage.store);
+    await expect(stage.cycle()).resolves.toBe(false);
+    expect(stage.state()).toMatchObject({
       hasUnsavedSchema: false,
       hasUnsavedContracts: true,
       hasHalfSavedLink: false,
@@ -173,56 +181,56 @@ describe('the signs of a refused schema (the table of K-2), after a reversal', (
   });
 
   it('9 the contracts are written, the lost schema is not: unsaved, a half', async () => {
-    const s = setup([LOST], [{ ok: { isSchemaLost: true } }]);
+    const stage = setup([LOST], [{ ok: { isSchemaLost: true } }]);
 
-    reverse(s.store);
-    await expect(s.cycle()).resolves.toBe(false);
-    expect(s.log).toEqual(['contracts', 'schema']);
-    expect(s.writer.hasUnsavedChanges).toBe(true);
-    expect(s.state().hasHalfSavedLink).toBe(true);
+    reverse(stage.store);
+    await expect(stage.cycle()).resolves.toBe(false);
+    expect(stage.log).toEqual(['contracts', 'schema']);
+    expect(stage.writer.hasUnsavedChanges).toBe(true);
+    expect(stage.state().hasHalfSavedLink).toBe(true);
   });
 });
 
 describe('contracts written beside a schema that has no record (G-26)', () => {
   it('the clean schema is written in the same cycle, then the contracts as untouched', async () => {
-    const s = setup([{ ok: { hasSchemaReturned: true } }], [{ ok: { isSchemaLost: true } }]);
+    const stage = setup([{ ok: { hasSchemaReturned: true } }], [{ ok: { isSchemaLost: true } }]);
 
-    editContracts(s.store);
-    await expect(s.cycle()).resolves.toBe(true);
-    expect(s.log).toEqual(['contracts', 'schema', 'contracts untouched']);
-    expect(s.writer.hasUnsavedChanges).toBe(false);
+    editContracts(stage.store);
+    await expect(stage.cycle()).resolves.toBe(true);
+    expect(stage.log).toEqual(['contracts', 'schema', 'contracts untouched']);
+    expect(stage.writer.hasUnsavedChanges).toBe(false);
   });
 
   it('its refusal leaves the window unsaved although both parts look clean', async () => {
-    const s = setup([{ fail: {} }], [{ ok: { isSchemaLost: true } }]);
+    const stage = setup([{ fail: {} }], [{ ok: { isSchemaLost: true } }]);
 
-    editContracts(s.store);
-    await expect(s.cycle()).resolves.toBe(false);
-    expect(s.state().isDirty).toBe(false);
-    expect(s.writer.hasUnsavedChanges).toBe(true);
+    editContracts(stage.store);
+    await expect(stage.cycle()).resolves.toBe(false);
+    expect(stage.state().isDirty).toBe(false);
+    expect(stage.writer.hasUnsavedChanges).toBe(true);
   });
 });
 
 describe('untouched', () => {
   it('a sheet edit brings the clean contracts back; the next one does not write them', async () => {
-    const s = setup([{ ok: { hasSchemaReturned: true } }]);
+    const stage = setup([{ ok: { hasSchemaReturned: true } }]);
 
-    editSheet(s.store);
-    await s.cycle();
-    expect(s.log).toEqual(['schema', 'contracts untouched']);
-    s.store.getState().dispatch({ type: 'renameSchema', name: 'Again' });
-    await s.cycle();
-    expect(s.log).toEqual(['schema']);
+    editSheet(stage.store);
+    await stage.cycle();
+    expect(stage.log).toEqual(['schema', 'contracts untouched']);
+    stage.store.getState().dispatch({ type: 'renameSchema', name: 'Again' });
+    await stage.cycle();
+    expect(stage.log).toEqual(['schema']);
   });
 
   it('contracts edited after a failure are not passed as untouched', async () => {
-    const s = setup([{ ok: { hasSchemaReturned: true } }], [{ fail: {} }]);
+    const stage = setup([{ ok: { hasSchemaReturned: true } }], [{ fail: {} }]);
 
-    editSheet(s.store);
-    await s.cycle();
-    editContracts(s.store);
-    await s.cycle();
-    expect(s.log).toEqual(['contracts']);
+    editSheet(stage.store);
+    await stage.cycle();
+    editContracts(stage.store);
+    await stage.cycle();
+    expect(stage.log).toEqual(['contracts']);
   });
 });
 
@@ -271,13 +279,13 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
   }
 
   it('autosave off and a hold: the contracts are written, the sheet is not', async () => {
-    const s = session();
+    const stage = session();
 
-    editSheet(s.store);
-    s.persistence.hold();
-    await expect(s.persistence.bringContracts()).resolves.toBe(true);
-    expect(s.log).toEqual(['contracts untouched']);
-    expect(s.store.getState()).toMatchObject({
+    editSheet(stage.store);
+    stage.persistence.hold();
+    await expect(stage.persistence.bringContracts()).resolves.toBe(true);
+    expect(stage.log).toEqual(['contracts untouched']);
+    expect(stage.store.getState()).toMatchObject({
       hasUnsavedSchema: true,
       hasUnsavedContracts: false,
     });
@@ -285,69 +293,69 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
 
   it('the timer of an edit of the sheet is not reset by it', async () => {
     vi.useFakeTimers();
-    const s = session([], true);
+    const stage = session([], true);
 
-    editSheet(s.store);
+    editSheet(stage.store);
     await vi.advanceTimersByTimeAsync(600);
-    await s.persistence.bringContracts();
+    await stage.persistence.bringContracts();
     await vi.advanceTimersByTimeAsync(400);
-    expect(s.log).toEqual(['contracts untouched', 'schema']);
-    s.persistence.dispose();
+    expect(stage.log).toEqual(['contracts untouched', 'schema']);
+    stage.persistence.dispose();
     vi.useRealTimers();
   });
 
   it('written beside a schema that is gone: the schema goes back at once', async () => {
-    const s = session([{ ok: { isSchemaLost: true } }]);
+    const stage = session([{ ok: { isSchemaLost: true } }]);
 
-    await expect(s.persistence.bringContracts()).resolves.toBe(true);
-    expect(s.log).toEqual(['contracts untouched', 'schema']);
-    expect(s.persistence.status).toBe('saved');
+    await expect(stage.persistence.bringContracts()).resolves.toBe(true);
+    expect(stage.log).toEqual(['contracts untouched', 'schema']);
+    expect(stage.persistence.status).toBe('saved');
   });
 
   it('the same under unsaved edits of the sheet: the sheet waits, the answer is false', async () => {
-    const s = session([{ ok: { isSchemaLost: true } }]);
+    const stage = session([{ ok: { isSchemaLost: true } }]);
 
-    editSheet(s.store);
-    await expect(s.persistence.bringContracts()).resolves.toBe(false);
-    expect(s.log).toEqual(['contracts untouched']);
-    expect(s.persistence.hasUnsavedChanges()).toBe(true);
+    editSheet(stage.store);
+    await expect(stage.persistence.bringContracts()).resolves.toBe(false);
+    expect(stage.log).toEqual(['contracts untouched']);
+    expect(stage.persistence.hasUnsavedChanges()).toBe(true);
   });
 
   it('refused under a hold: false, with the reason in the status', async () => {
-    const s = session([{ fail: {} }]);
+    const stage = session([{ fail: {} }]);
 
-    s.persistence.hold();
-    await expect(s.persistence.bringContracts()).resolves.toBe(false);
-    expect(s.log).toEqual(['contracts untouched']);
-    expect(s.persistence.status).toBe('error');
-    expect(s.persistence.lastError?.message).toBe('contracts');
+    stage.persistence.hold();
+    await expect(stage.persistence.bringContracts()).resolves.toBe(false);
+    expect(stage.log).toEqual(['contracts untouched']);
+    expect(stage.persistence.status).toBe('error');
+    expect(stage.persistence.lastError?.message).toBe('contracts');
   });
 
   it('unsaved edits of the contracts wait for their save: no write', async () => {
-    const s = session();
+    const stage = session();
 
-    editContracts(s.store);
-    await expect(s.persistence.bringContracts()).resolves.toBe(true);
-    expect(s.log).toEqual([]);
+    editContracts(stage.store);
+    await expect(stage.persistence.bringContracts()).resolves.toBe(true);
+    expect(stage.log).toEqual([]);
   });
 
   it('a way out waits for the running cycle', async () => {
-    const s = session([], false, true);
-    const bringing = s.persistence.bringContracts();
+    const stage = session([], false, true);
+    const bringing = stage.persistence.bringContracts();
 
-    await s.started();
+    await stage.started();
     let left = false;
-    const leaving = s.persistence.saveAll().then((ok) => {
+    const leaving = stage.persistence.saveAll().then((ok) => {
       left = true;
 
       return ok;
     });
 
-    expect(s.persistence.underWay()).not.toBeNull();
-    expect(s.persistence.status).toBe('saving');
+    expect(stage.persistence.underWay()).not.toBeNull();
+    expect(stage.persistence.status).toBe('saving');
     await Promise.resolve();
     expect(left).toBe(false);
-    s.finish();
+    stage.finish();
     await expect(leaving).resolves.toBe(true);
     await bringing;
   });
@@ -355,61 +363,61 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
   it.each(['save', 'close'] as const)(
     'refused while `%s` waits for it: the sheet is still written',
     async (way) => {
-      const s = session([], true, true);
-      const bringing = s.persistence.bringContracts();
+      const stage = session([], true, true);
+      const bringing = stage.persistence.bringContracts();
 
-      await s.started();
-      editSheet(s.store);
-      const waiting = s.persistence[way]();
+      await stage.started();
+      editSheet(stage.store);
+      const waiting = stage.persistence[way]();
 
-      s.finish({});
+      stage.finish({});
       await Promise.all([waiting, bringing]);
-      expect(s.log).toContain('schema');
-      expect(s.store.getState().hasUnsavedSchema).toBe(false);
+      expect(stage.log).toContain('schema');
+      expect(stage.store.getState().hasUnsavedSchema).toBe(false);
     },
   );
 
   it('the autosave that fired during a refused cycle still writes the sheet', async () => {
     vi.useFakeTimers();
-    const s = session([], true, true);
-    const bringing = s.persistence.bringContracts();
+    const stage = session([], true, true);
+    const bringing = stage.persistence.bringContracts();
 
-    await s.started();
-    editSheet(s.store);
+    await stage.started();
+    editSheet(stage.store);
     await vi.advanceTimersByTimeAsync(1000);
-    s.finish({});
+    stage.finish({});
     await expect(bringing).resolves.toBe(true);
-    expect(s.log).toContain('schema');
-    expect(s.persistence.status).toBe('saved');
-    s.persistence.dispose();
+    expect(stage.log).toContain('schema');
+    expect(stage.persistence.status).toBe('saved');
+    stage.persistence.dispose();
     vi.useRealTimers();
   });
 
   it('a sheet edited while the refused contracts are repeated is not written unasked (K-9)', async () => {
-    const s = session([{ fail: {} }, { during: () => editSheet(s.store) }]);
+    const stage = session([{ fail: {} }, { during: () => editSheet(stage.store) }]);
 
-    await expect(s.persistence.bringContracts()).resolves.toBe(true);
-    expect(s.log).toEqual(['contracts untouched', 'contracts untouched']);
-    expect(s.store.getState()).toMatchObject({
+    await expect(stage.persistence.bringContracts()).resolves.toBe(true);
+    expect(stage.log).toEqual(['contracts untouched', 'contracts untouched']);
+    expect(stage.store.getState()).toMatchObject({
       hasUnsavedSchema: true,
       hasUnsavedContracts: false,
     });
-    expect(s.persistence.hasUnsavedChanges()).toBe(true);
+    expect(stage.persistence.hasUnsavedChanges()).toBe(true);
   });
 
   it('the reason of a refused sheet outlives it, until the sheet is written (FR-6)', async () => {
-    const s = session([], false, false, [{ fail: {} }]);
+    const stage = session([], false, false, [{ fail: {} }]);
 
-    editSheet(s.store);
-    await s.persistence.save();
-    expect(s.persistence.lastError?.message).toBe('schema');
-    await expect(s.persistence.bringContracts()).resolves.toBe(true);
-    expect(s.log).toEqual(['schema', 'contracts untouched']);
-    expect(s.persistence.lastError?.message).toBe('schema');
-    expect(s.persistence.status).toBe('error');
-    await s.persistence.save();
-    expect(s.persistence.lastError).toBeNull();
-    expect(s.persistence.status).toBe('saved');
+    editSheet(stage.store);
+    await stage.persistence.save();
+    expect(stage.persistence.lastError?.message).toBe('schema');
+    await expect(stage.persistence.bringContracts()).resolves.toBe(true);
+    expect(stage.log).toEqual(['schema', 'contracts untouched']);
+    expect(stage.persistence.lastError?.message).toBe('schema');
+    expect(stage.persistence.status).toBe('error');
+    await stage.persistence.save();
+    expect(stage.persistence.lastError).toBeNull();
+    expect(stage.persistence.status).toBe('saved');
   });
 });
 
@@ -469,28 +477,28 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     ['a reversal', reverse],
   ])('%s undone while the contracts are written: X goes back whole', async (_n, edit) => {
     const steps: Step[] = [];
-    const s = told([RETURNED], steps);
+    const stage = told([RETURNED], steps);
 
-    steps.push({ ...LOST, during: () => undo(s.store) });
-    edit(s.store);
-    expect(await s.save()).toEqual(['contracts', 'schema onlyGone', 'contracts untouched']);
-    expect(s.persistence.status).toBe('saved');
-    expect(s.persistence.hasUnsavedChanges()).toBe(false);
+    steps.push({ ...LOST, during: () => undo(stage.store) });
+    edit(stage.store);
+    expect(await stage.save()).toEqual(['contracts', 'schema onlyGone', 'contracts untouched']);
+    expect(stage.persistence.status).toBe('saved');
+    expect(stage.persistence.hasUnsavedChanges()).toBe(false);
   });
 
   it('refused return, undone while the contracts are written: unsaved until a write passes', async () => {
     const steps: Step[] = [];
-    const s = told([REFUSED, RETURNED], steps);
+    const stage = told([REFUSED, RETURNED], steps);
 
-    steps.push({ ...LOST, during: () => undo(s.store) });
-    editContracts(s.store);
-    expect(await s.save()).toEqual(['contracts', 'schema onlyGone']);
-    expect(s.persistence.status).toBe('error');
-    expect(s.persistence.hasUnsavedChanges()).toBe(true);
-    expect(s.persistence.hasRefusedContracts).toBe(false);
-    expect(await s.save()).toEqual(['schema onlyGone', 'contracts untouched']);
-    expect(s.persistence.status).toBe('saved');
-    expect(await s.save()).toEqual([]);
+    steps.push({ ...LOST, during: () => undo(stage.store) });
+    editContracts(stage.store);
+    expect(await stage.save()).toEqual(['contracts', 'schema onlyGone']);
+    expect(stage.persistence.status).toBe('error');
+    expect(stage.persistence.hasUnsavedChanges()).toBe(true);
+    expect(stage.persistence.hasRefusedContracts).toBe(false);
+    expect(await stage.save()).toEqual(['schema onlyGone', 'contracts untouched']);
+    expect(stage.persistence.status).toBe('saved');
+    expect(await stage.save()).toEqual([]);
   });
 
   it.each([
@@ -498,50 +506,50 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     ['after the refusal (G-11)', false],
   ])('refused return, undone %s: the error stands, the repeat adds only', async (_n, during) => {
     const steps: Step[] = [];
-    const s = told(steps, [LOST]);
+    const stage = told(steps, [LOST]);
 
-    steps.push({ ...REFUSED, during: during ? () => undo(s.store) : undefined }, RETURNED);
-    editContracts(s.store);
-    expect(await s.save()).toEqual(['contracts', 'schema']);
+    steps.push({ ...REFUSED, during: during ? () => undo(stage.store) : undefined }, RETURNED);
+    editContracts(stage.store);
+    expect(await stage.save()).toEqual(['contracts', 'schema']);
 
     if (!during) {
-      undo(s.store);
+      undo(stage.store);
     }
 
-    expect(s.persistence.status).toBe('error');
-    expect(s.persistence.hasUnsavedChanges()).toBe(true);
-    expect(await s.save()).toEqual(['schema onlyGone', 'contracts untouched']);
-    expect(s.persistence.status).toBe('saved');
+    expect(stage.persistence.status).toBe('error');
+    expect(stage.persistence.hasUnsavedChanges()).toBe(true);
+    expect(await stage.save()).toEqual(['schema onlyGone', 'contracts untouched']);
+    expect(stage.persistence.status).toBe('saved');
   });
 
   it('the sheet came back from outside: the repeat keeps it and its contracts (FR-5)', async () => {
     const steps: Step[] = [];
-    const s = told([REFUSED, { ok: { isSheetKept: true } }], steps);
+    const stage = told([REFUSED, { ok: { isSheetKept: true } }], steps);
 
-    steps.push({ ...LOST, during: () => undo(s.store) });
-    editContracts(s.store);
-    await s.save();
-    expect(await s.save()).toEqual(['schema onlyGone', 'contracts keep']);
-    expect(s.persistence.status).toBe('saved');
+    steps.push({ ...LOST, during: () => undo(stage.store) });
+    editContracts(stage.store);
+    await stage.save();
+    expect(await stage.save()).toEqual(['schema onlyGone', 'contracts keep']);
+    expect(stage.persistence.status).toBe('saved');
   });
 
   it('an edit of the contracts stands: the pass writes the sheet, a repeat only adds it (G-13)', async () => {
-    const s = told([REFUSED, { ok: { isSheetKept: true } }], [LOST]);
+    const stage = told([REFUSED, { ok: { isSheetKept: true } }], [LOST]);
 
-    editContracts(s.store);
-    expect(await s.save()).toEqual(['contracts', 'schema']);
+    editContracts(stage.store);
+    expect(await stage.save()).toEqual(['contracts', 'schema']);
     // the edited contracts are written by the usual rules, not as kept ones
-    expect(await s.save()).toEqual(['schema onlyGone', 'contracts']);
-    expect(s.persistence.status).toBe('saved');
+    expect(await stage.save()).toEqual(['schema onlyGone', 'contracts']);
+    expect(stage.persistence.status).toBe('saved');
   });
 
   it('an edit of the sheet stands: the repeat is an ordinary write', async () => {
-    const s = told([REFUSED, RETURNED], [LOST]);
+    const stage = told([REFUSED, RETURNED], [LOST]);
 
-    editSheet(s.store);
-    editContracts(s.store);
-    await s.save();
-    expect(await s.save()).toEqual(['schema', 'contracts']);
+    editSheet(stage.store);
+    editContracts(stage.store);
+    await stage.save();
+    expect(await stage.save()).toEqual(['schema', 'contracts']);
   });
 
   /** The sheet of the cycle is written, then the contracts are refused: no second pass, the sheet is owed. */
@@ -552,59 +560,59 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     'the sheet of the cycle is written, the edit of the contracts %s (S-12)',
     async (_n, off, then) => {
       const steps: Step[] = [];
-      const s = told([{}, RETURNED], steps);
+      const stage = told([{}, RETURNED], steps);
 
-      steps.push({ ...LOST, during: off ? () => undo(s.store) : undefined });
-      editSheet(s.store);
-      editContracts(s.store);
-      expect(await s.save()).toEqual(['schema', 'contracts']);
-      expect(s.persistence.status).toBe('error');
-      expect(s.persistence.hasUnsavedChanges()).toBe(true);
-      expect(await s.save()).toEqual(['schema onlyGone', then]);
-      expect(s.persistence.status).toBe('saved');
+      steps.push({ ...LOST, during: off ? () => undo(stage.store) : undefined });
+      editSheet(stage.store);
+      editContracts(stage.store);
+      expect(await stage.save()).toEqual(['schema', 'contracts']);
+      expect(stage.persistence.status).toBe('error');
+      expect(stage.persistence.hasUnsavedChanges()).toBe(true);
+      expect(await stage.save()).toEqual(['schema onlyGone', then]);
+      expect(stage.persistence.status).toBe('saved');
     },
   );
 
   it('refused again after the pass, then undone: the sheet is still owed', async () => {
     const steps: Step[] = [LOST];
-    const s = told([RETURNED, RETURNED], steps);
+    const stage = told([RETURNED, RETURNED], steps);
 
-    steps.push({ ...LOST, during: () => undo(s.store) });
-    editContracts(s.store);
-    expect(await s.save()).toEqual(['contracts', 'schema', 'contracts']);
-    expect(s.persistence.status).toBe('error');
+    steps.push({ ...LOST, during: () => undo(stage.store) });
+    editContracts(stage.store);
+    expect(await stage.save()).toEqual(['contracts', 'schema', 'contracts']);
+    expect(stage.persistence.status).toBe('error');
     // the record came back in the pass, so the store holds the contracts as edited whatever the undo
-    expect(await s.save()).toEqual(['schema onlyGone', 'contracts']);
+    expect(await stage.save()).toEqual(['schema onlyGone', 'contracts']);
   });
 
   it('a write of the sheet that passed ends it: a later one of a clean sheet is ordinary', async () => {
-    const s = told([RETURNED, RETURNED], [LOST, {}, { ok: { isSchemaLost: true } }]);
+    const stage = told([RETURNED, RETURNED], [LOST, {}, { ok: { isSchemaLost: true } }]);
 
-    editContracts(s.store);
-    await s.save();
-    undo(s.store);
-    expect(await s.save()).toEqual(['contracts', 'schema', 'contracts untouched']);
+    editContracts(stage.store);
+    await stage.save();
+    undo(stage.store);
+    expect(await stage.save()).toEqual(['contracts', 'schema', 'contracts untouched']);
   });
 
   it('a refusal without the sign, undone: nothing is owed (FR-4)', async () => {
     const steps: Step[] = [];
-    const s = told([], steps);
+    const stage = told([], steps);
 
-    steps.push({ ...REFUSED, during: () => undo(s.store) });
-    editContracts(s.store);
-    expect(await s.save()).toEqual(['contracts']);
-    expect(s.persistence.hasUnsavedChanges()).toBe(false);
-    expect(s.persistence.status).toBe('saved');
+    steps.push({ ...REFUSED, during: () => undo(stage.store) });
+    editContracts(stage.store);
+    expect(await stage.save()).toEqual(['contracts']);
+    expect(stage.persistence.hasUnsavedChanges()).toBe(false);
+    expect(stage.persistence.status).toBe('saved');
   });
 
   it('a schema replaced while the contracts are written: nothing is owed by the new one', async () => {
     const steps: Step[] = [];
-    const s = told([], steps);
-    const { schema, replaceSchema } = s.store.getState();
+    const stage = told([], steps);
+    const { schema, replaceSchema } = stage.store.getState();
 
     steps.push({ ...LOST, during: () => replaceSchema(schema) });
-    editContracts(s.store);
-    expect(await s.save()).not.toContain('schema onlyGone');
-    expect(s.persistence.hasUnsavedChanges()).toBe(false);
+    editContracts(stage.store);
+    expect(await stage.save()).not.toContain('schema onlyGone');
+    expect(stage.persistence.hasUnsavedChanges()).toBe(false);
   });
 });

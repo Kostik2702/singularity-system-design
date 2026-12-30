@@ -10,33 +10,49 @@ import { deleteSelection } from './commands';
 const base = abcSchema;
 
 /** A clock the test drives by hand. */
-function clock(start = 1_000_000) {
-  let t = start;
+function createClock(start = 1_000_000) {
+  let time = start;
 
   return {
-    now: () => t,
-    set: (value: number) => (t = value),
-    advance: (ms: number) => (t += ms),
+    now: () => time,
+    set: (value: number) => {
+      time = value;
+
+      return time;
+    },
+    advance: (ms: number) => {
+      time += ms;
+
+      return time;
+    },
   };
 }
 
 function setup() {
-  const c = clock();
-  const store = createEditorStore(base(), { now: c.now });
+  const clock = createClock();
+  const store = createEditorStore(base(), { now: clock.now });
 
-  return { store, c };
+  return { store, c: clock };
 }
 
-const rename = (name: string): EditorCommand => ({ type: 'renameSchema', name });
-const nodeName = (id: string, name: string): EditorCommand => ({
-  type: 'updateNode',
-  id,
-  patch: { name },
-});
-const addN = (id: string): EditorCommand => ({
-  type: 'addNode',
-  args: { id, type: 'service', name: id.toUpperCase(), position: { x: 0, y: 0 } },
-});
+function rename(name: string): EditorCommand {
+  return { type: 'renameSchema', name };
+}
+
+function nodeName(id: string, name: string): EditorCommand {
+  return {
+    type: 'updateNode',
+    id,
+    patch: { name },
+  };
+}
+
+function addN(id: string): EditorCommand {
+  return {
+    type: 'addNode',
+    args: { id, type: 'service', name: id.toUpperCase(), position: { x: 0, y: 0 } },
+  };
+}
 
 function run(store: EditorStore, command: EditorCommand) {
   const result = store.getState().dispatch(command);
@@ -44,8 +60,13 @@ function run(store: EditorStore, command: EditorCommand) {
   expect(result).toEqual({ ok: true });
 }
 
-const undo = (store: EditorStore) => store.getState().undo();
-const redo = (store: EditorStore) => store.getState().redo();
+function undo(store: EditorStore) {
+  store.getState().undo();
+}
+
+function redo(store: EditorStore) {
+  store.getState().redo();
+}
 
 describe('history chain', () => {
   it('undoes 20 distinct commands step by step to the original schema and redoes them to the end', () => {
@@ -143,7 +164,7 @@ describe('history chain', () => {
 
     redo(store);
     expect(store.getState().schema).toBe(after);
-    expect(store.getState().schema.nodes.map((n) => n.id)).toEqual(['a', 'b', 'c', 'e']);
+    expect(store.getState().schema.nodes.map((node) => node.id)).toEqual(['a', 'b', 'c', 'e']);
   });
 
   it('undo and redo on empty stacks do nothing', () => {
@@ -175,7 +196,7 @@ describe('history chain', () => {
     expect(HISTORY_LIMIT).toBe(200);
     expect(steps).toBe(200);
     // the first five additions were evicted and cannot be undone
-    expect(store.getState().schema.nodes.map((n) => n.id)).toEqual([
+    expect(store.getState().schema.nodes.map((node) => node.id)).toEqual([
       'a',
       'b',
       'c',
@@ -348,7 +369,7 @@ describe('merging', () => {
     c.advance(100);
     run(store, nodeName('b', 'B1'));
     undo(store);
-    expect(store.getState().schema.nodes.map((n) => n.name)).toEqual(['A1', 'B', 'C']);
+    expect(store.getState().schema.nodes.map((node) => node.name)).toEqual(['A1', 'B', 'C']);
   });
 
   it('does not merge a node and an edge with the same id and field name', () => {
@@ -623,18 +644,18 @@ describe('merging', () => {
 
 describe('edge waypoints', () => {
   // e1 has no layout entry at all, e2 has one point, e3 has an entry with no points
-  const schema = (): SchemaFile => {
-    const s = base();
+  const buildSchema = (): SchemaFile => {
+    const schema = base();
 
-    s.layout.edges = { e2: { waypoints: [{ x: 9, y: 9 }] }, e3: { waypoints: [] } };
+    schema.layout.edges = { e2: { waypoints: [{ x: 9, y: 9 }] }, e3: { waypoints: [] } };
 
-    return s;
+    return schema;
   };
 
   function start() {
-    const c = clock();
+    const clock = createClock();
 
-    return { store: createEditorStore(schema(), { now: c.now }), c };
+    return { store: createEditorStore(buildSchema(), { now: clock.now }), c: clock };
   }
 
   const wp = (id: string, ...xs: number[]): EditorCommand => ({
@@ -647,14 +668,14 @@ describe('edge waypoints', () => {
   const layoutEdges = (store: EditorStore) => store.getState().schema.layout.edges;
   const points = (store: EditorStore, id: string) => layoutEdges(store)[id]?.waypoints;
   const steps = (store: EditorStore) => {
-    let n = 0;
+    let count = 0;
 
     while (store.getState().canUndo) {
       undo(store);
-      n++;
+      count++;
     }
 
-    return n;
+    return count;
   };
 
   describe('as a command', () => {
@@ -815,7 +836,7 @@ describe('edge waypoints', () => {
       expect(points(store, 'e1')).toHaveLength(2);
       undo(store);
       expect(store.getState().canUndo).toBe(false);
-      expect(store.getState().schema).toEqual(schema());
+      expect(store.getState().schema).toEqual(buildSchema());
       expect('e1' in layoutEdges(store)).toBe(false);
       redo(store);
       expect(points(store, 'e1')).toEqual([
@@ -824,7 +845,7 @@ describe('edge waypoints', () => {
       ]);
       expect(store.getState().canRedo).toBe(false);
       undo(store);
-      expect(store.getState().schema).toEqual(schema());
+      expect(store.getState().schema).toEqual(buildSchema());
     });
 
     it('goes back to waypoints: [] and to the old points, as they were before the drag', () => {
@@ -841,7 +862,7 @@ describe('edge waypoints', () => {
       }
 
       expect(steps(store)).toBe(2);
-      expect(store.getState().schema).toEqual(schema());
+      expect(store.getState().schema).toEqual(buildSchema());
       expect(points(store, 'e3')).toEqual([]);
       expect(points(store, 'e2')).toEqual([{ x: 9, y: 9 }]);
     });
@@ -978,7 +999,7 @@ describe('edge waypoints', () => {
       c.advance(10);
       drag(store, 'g', wp('e1', 4));
       expect(steps(store)).toBe(3);
-      expect(store.getState().schema).toEqual(schema());
+      expect(store.getState().schema).toEqual(buildSchema());
     });
 
     it('a command without a gesture neither joins a drag nor takes the next event of it', () => {
@@ -1026,7 +1047,7 @@ describe('edge waypoints', () => {
       c.advance(10);
       drag(store, 'g', wp('e2', 2));
       expect(steps(store)).toBe(3);
-      expect(store.getState().schema).toEqual(schema());
+      expect(store.getState().schema).toEqual(buildSchema());
     });
 
     it('does not let a label edit merge into a drag, and keeps both edits in order', () => {
@@ -1105,7 +1126,7 @@ describe('edge waypoints', () => {
 
       drag(store, 'g', wp('e1', 1));
       c.advance(10);
-      store.getState().replaceSchema(schema());
+      store.getState().replaceSchema(buildSchema());
       expect(store.getState().canUndo).toBe(false);
       drag(store, 'g', wp('e1', 2));
       expect(steps(store)).toBe(1);
@@ -1239,7 +1260,7 @@ describe('edge waypoints', () => {
 
       // label edits next to each other merge as before; every drag stays apart from them
       expect(steps(store)).toBe(7);
-      expect(store.getState().schema).toEqual(schema());
+      expect(store.getState().schema).toEqual(buildSchema());
     });
 
     it('cuts off the redo branch like any new command', () => {
@@ -1653,15 +1674,15 @@ describe('history of moves', () => {
   });
 
   it('presses of the keyboard on 500 nodes in a row share one entry and undo goes back to the start', () => {
-    const c = clock();
-    const store = createEditorStore(manyNodes(), { now: c.now });
+    const clock = createClock();
+    const store = createEditorStore(manyNodes(), { now: clock.now });
     const start = store.getState().schema;
 
     for (let i = 1; i <= 3; i++) {
       expect(store.getState().dispatch(moveAll(10 * i), { isFromKeyboard: true })).toEqual({
         ok: true,
       });
-      c.advance(30);
+      clock.advance(30);
     }
 
     undo(store);
@@ -1706,19 +1727,19 @@ describe('removeSelection', () => {
     return schema;
   };
 
-  const richStore = () => createEditorStore(rich(), { now: clock().now });
+  const richStore = () => createEditorStore(rich(), { now: createClock().now });
   const SELECTION: EditorCommand = { type: 'removeSelection', nodes: ['b'], edges: ['e3'] };
 
   it('removes nodes with their edges and the separately selected edges in one command', () => {
     const store = richStore();
 
     run(store, SELECTION);
-    const s = store.getState().schema;
+    const schema = store.getState().schema;
 
-    expect(s.nodes.map((n) => n.id)).toEqual(['a', 'c']);
-    expect(s.edges).toEqual([]);
-    expect(Object.keys(s.layout.nodes)).toEqual(['a', 'c']);
-    expect(s.layout.edges).toEqual({});
+    expect(schema.nodes.map((node) => node.id)).toEqual(['a', 'c']);
+    expect(schema.edges).toEqual([]);
+    expect(Object.keys(schema.layout.nodes)).toEqual(['a', 'c']);
+    expect(schema.layout.edges).toEqual({});
   });
 
   it('one undo brings back everything exactly, one redo removes it again', () => {
@@ -1727,7 +1748,7 @@ describe('removeSelection', () => {
     run(store, SELECTION);
     const after = structuredClone(store.getState().schema);
 
-    expect(after.nodes.map((n) => n.id)).toEqual(['a', 'c']);
+    expect(after.nodes.map((node) => node.id)).toEqual(['a', 'c']);
     undo(store);
     expect(store.getState().schema).toEqual(rich());
     // arrays keep their order byte for byte; only the key order inside the layout maps may differ
@@ -1748,8 +1769,8 @@ describe('removeSelection', () => {
     deleteSelection(store.getState().schema, { nodes: ['a'], edges: ['e2'] }, (command) => {
       return store.getState().dispatch(command).ok;
     });
-    expect(store.getState().schema.edges.map((e) => e.id)).toEqual([]);
-    expect(store.getState().schema.nodes.map((n) => n.id)).toEqual(['b', 'c']);
+    expect(store.getState().schema.edges.map((edge) => edge.id)).toEqual([]);
+    expect(store.getState().schema.nodes.map((node) => node.id)).toEqual(['b', 'c']);
     undo(store);
     expect(store.getState().schema).toEqual(rich());
     expect(store.getState().canUndo).toBe(false);
@@ -1855,11 +1876,11 @@ describe('removeNodes / removeEdges with nothing to remove', () => {
 // SSD-190: ids that are keys of Object.prototype (except the reserved constructor/prototype/__proto__) go through
 // edit, undo and redo like any other id, and the layout maps stay plain own-key maps.
 describe('ids that are Object.prototype keys (SSD-190)', () => {
-  const own = (m: object, id: string) => Object.hasOwn(m, id);
+  const own = (target: object, id: string) => Object.hasOwn(target, id);
   const protoKeys = () => [
     Reflect.ownKeys(Object.prototype).map(String).sort().join(','),
-    ...['toString', 'valueOf'].map((k) =>
-      Reflect.ownKeys((Object.prototype as unknown as Record<string, object>)[k]!)
+    ...['toString', 'valueOf'].map((key) =>
+      Reflect.ownKeys((Object.prototype as unknown as Record<string, object>)[key]!)
         .map(String)
         .sort()
         .join(','),
@@ -1871,7 +1892,7 @@ describe('ids that are Object.prototype keys (SSD-190)', () => {
       const { store, c } = setup();
       const pollution = protoKeys();
       const layout = () => store.getState().schema.layout.nodes;
-      const node = () => store.getState().schema.nodes.find((n) => n.id === id);
+      const findNode = () => store.getState().schema.nodes.find((node) => node.id === id);
 
       run(store, {
         type: 'addNode',
@@ -1883,15 +1904,15 @@ describe('ids that are Object.prototype keys (SSD-190)', () => {
       run(store, { type: 'updateNode', id, patch: { props: { tech: 'Go', constructor: 'x' } } });
       expect(own(layout(), id)).toBe(true);
       expect(layout()[id]).toEqual({ x: 30, y: 40 });
-      expect(node()?.props).toEqual({ tech: 'Go', constructor: 'x' });
+      expect(findNode()?.props).toEqual({ tech: 'Go', constructor: 'x' });
 
       undo(store);
-      expect(node()?.props).toBeUndefined();
+      expect(findNode()?.props).toBeUndefined();
       expect(layout()[id]).toEqual({ x: 30, y: 40 });
       undo(store);
       expect(layout()[id]).toEqual({ x: 1, y: 2 });
       undo(store);
-      expect(node()).toBeUndefined();
+      expect(findNode()).toBeUndefined();
       expect(own(layout(), id)).toBe(false);
       expect(Object.keys(layout()).sort()).toEqual(['a', 'b', 'c']);
 
@@ -1900,7 +1921,7 @@ describe('ids that are Object.prototype keys (SSD-190)', () => {
       redo(store);
       expect(layout()[id]).toEqual({ x: 30, y: 40 });
       redo(store);
-      expect(node()?.props).toEqual({ tech: 'Go', constructor: 'x' });
+      expect(findNode()?.props).toEqual({ tech: 'Go', constructor: 'x' });
       expect(store.getState().canRedo).toBe(false);
       expect(Object.getPrototypeOf(layout())).toBe(Object.prototype);
       expect(protoKeys()).toEqual(pollution);
@@ -1910,7 +1931,7 @@ describe('ids that are Object.prototype keys (SSD-190)', () => {
       const { store, c } = setup();
       const pollution = protoKeys();
       const layout = () => store.getState().schema.layout.edges;
-      const edge = () => store.getState().schema.edges.find((e) => e.id === id);
+      const findEdge = () => store.getState().schema.edges.find((edge) => edge.id === id);
 
       run(store, { type: 'addEdge', args: { id, type: 'http', from: 'a', to: 'b' } });
       c.advance(MERGE_WINDOW_MS + 1);
@@ -1932,16 +1953,16 @@ describe('ids that are Object.prototype keys (SSD-190)', () => {
           { x: 9, y: 10 },
         ],
       });
-      expect(edge()?.props).toEqual({ constructor: 1, prototype: 2 });
+      expect(findEdge()?.props).toEqual({ constructor: 1, prototype: 2 });
 
       undo(store);
-      expect(edge()?.props).toBeUndefined();
+      expect(findEdge()?.props).toBeUndefined();
       undo(store);
       expect(layout()[id]).toEqual({ waypoints: [{ x: 7, y: 8 }] });
       undo(store);
       expect(layout()[id]).toEqual({ waypoints: [] });
       undo(store);
-      expect(edge()).toBeUndefined();
+      expect(findEdge()).toBeUndefined();
       expect(own(layout(), id)).toBe(false);
       expect(Object.keys(layout()).sort()).toEqual(['e1', 'e2', 'e3']);
 
@@ -1955,7 +1976,7 @@ describe('ids that are Object.prototype keys (SSD-190)', () => {
           { x: 9, y: 10 },
         ],
       });
-      expect(edge()?.props).toEqual({ constructor: 1, prototype: 2 });
+      expect(findEdge()?.props).toEqual({ constructor: 1, prototype: 2 });
       expect(store.getState().canRedo).toBe(false);
       expect(Object.getPrototypeOf(layout())).toBe(Object.prototype);
       expect(protoKeys()).toEqual(pollution);

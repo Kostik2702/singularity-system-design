@@ -34,8 +34,8 @@ vi.mock('@/model/registry', async (importOriginal) => {
 
 const { dropNoteEdges } = await import('./drop-note-edges');
 
-const S = (edges: [string, string, string][]): SchemaFile =>
-  blankSchema({
+function sheetOf(edges: [string, string, string][]): SchemaFile {
+  return blankSchema({
     nodes: [
       { id: 'a', type: 'client', name: 'A' },
       { id: 's', type: 'service', name: 'S' },
@@ -53,6 +53,7 @@ const S = (edges: [string, string, string][]): SchemaFile =>
       edges: Object.fromEntries(edges.map(([id], i) => [id, { waypoints: [{ x: i, y: i }] }])),
     },
   });
+}
 
 describe('SSD-272 dropNoteEdges decision table', () => {
   it.each([
@@ -62,7 +63,7 @@ describe('SSD-272 dropNoteEdges decision table', () => {
     ['n', 'm', 1],
     ['n', 'n', 1],
   ] as const)('edge %s -> %s removes %i', (from, to, count) => {
-    const { schema, removed } = dropNoteEdges(S([['e', from, to]]));
+    const { schema, removed } = dropNoteEdges(sheetOf([['e', from, to]]));
 
     expect(removed).toBe(count);
     expect(schema.edges).toHaveLength(1 - count);
@@ -70,7 +71,7 @@ describe('SSD-272 dropNoteEdges decision table', () => {
   });
 
   it('note-to-note plus loop plus a kept edge: 2 removed, the kept edge and its waypoints stay byte-equal', () => {
-    const src = S([
+    const src = sheetOf([
       ['k1', 'a', 's'],
       ['nm', 'n', 'm'],
       ['nn', 'n', 'n'],
@@ -92,14 +93,14 @@ describe('SSD-272 dropNoteEdges decision table', () => {
   });
 
   it('the note node and its layout stay', () => {
-    const { schema } = dropNoteEdges(S([['e', 'a', 'n']]));
+    const { schema } = dropNoteEdges(sheetOf([['e', 'a', 'n']]));
 
-    expect(schema.nodes.map((n) => n.id)).toEqual(['a', 's', 'n', 'm']);
+    expect(schema.nodes.map((node) => node.id)).toEqual(['a', 's', 'n', 'm']);
     expect(schema.layout.nodes['n']).toEqual({ x: 2, y: 2 });
   });
 
   it('a layout entry of an edge that does not exist is left as it is', () => {
-    const src = S([['e', 'a', 'n']]);
+    const src = sheetOf([['e', 'a', 'n']]);
 
     src.layout.edges['orphan'] = { waypoints: [] };
     const { schema } = dropNoteEdges(src);
@@ -108,7 +109,7 @@ describe('SSD-272 dropNoteEdges decision table', () => {
   });
 
   it('edge id "__proto__" at a note is removed and Object.prototype stays clean', () => {
-    const src = S([['k', 'a', 's']]);
+    const src = sheetOf([['k', 'a', 's']]);
 
     src.edges.push({ id: '__proto__', type: 'http', from: { node: 'a' }, to: { node: 'n' } });
     Object.defineProperty(src.layout.edges, '__proto__', {
@@ -130,14 +131,14 @@ describe('SSD-272 dropNoteEdges decision table', () => {
 
     try {
       const { schema, removed } = dropNoteEdges(
-        S([
+        sheetOf([
           ['as', 'a', 's'],
           ['an', 'a', 'n'],
         ]),
       );
 
       expect(removed).toBe(1);
-      expect(schema.edges.map((e) => e.id)).toEqual(['an']);
+      expect(schema.edges.map((edge) => edge.id)).toEqual(['an']);
     } finally {
       flipped.on = false;
     }

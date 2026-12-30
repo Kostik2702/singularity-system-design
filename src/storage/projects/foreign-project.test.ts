@@ -14,11 +14,13 @@ const DIR = '/p/chat';
 const MANIFEST = `${DIR}/project.json`;
 const SCHEMAS = `${DIR}/schemas`;
 
-const docOf = (schemaId: string): ContractsFile => ({
-  formatVersion: 1,
-  schemaId,
-  edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: '/a' }] },
-});
+function docOf(schemaId: string): ContractsFile {
+  return {
+    formatVersion: 1,
+    schemaId,
+    edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: '/a' }] },
+  };
+}
 
 /** A `MemoryStorage` that runs `after` once, when a call it matches has been made. */
 class Swapping extends MemoryStorage {
@@ -111,125 +113,150 @@ async function put(storage: StorageAdapter, files: Record<string, string>) {
 async function setup() {
   const storage = new Swapping();
   const old = await chat(storage, ['X', 'Z']);
-  const [x, z] = old.ids as [string, string];
+  const [x, secondId] = old.ids as [string, string];
   const other = new MemoryStorage();
   const made = await chat(other, ['X']);
   const theirs = await tree(other);
   const swap = () => put(storage, theirs);
 
-  return { storage, project: old.project, x, z, theirs, swap, y: made.ids[0]! };
+  return { storage, project: old.project, x, z: secondId, theirs, swap, y: made.ids[0]! };
 }
 
 type Ctx = Awaited<ReturnType<typeof setup>>;
 
-const writers: Record<string, (c: Ctx) => Promise<{ ok: boolean }>> = {
-  'save X': async (c) =>
-    saveSchema({ adapter: c.storage, project: c.project }, unwrap(await loadedBefore(c, c.x))),
-  'save Z, its file gone': async (c) =>
-    saveSchema({ adapter: c.storage, project: c.project }, unwrap(await loadedBefore(c, c.z))),
-  create: (c) => createSchema({ adapter: c.storage, project: c.project }, 'W'),
-  'rename X': (c) =>
-    renameSchema({ adapter: c.storage, project: c.project }, { schemaId: c.x, name: 'New' }),
-  'rename Z, its file gone': (c) =>
-    renameSchema({ adapter: c.storage, project: c.project }, { schemaId: c.z, name: 'New' }),
-  'delete X': (c) => deleteSchema({ adapter: c.storage, project: c.project }, c.x),
-  'write contracts of X': (c) =>
-    saveContracts(
-      { adapter: c.storage, project: c.project },
-      { schemaId: c.x, doc: docOf(c.x), base: { kind: 'ours' } },
+const writers: Record<string, (context: Ctx) => Promise<{ ok: boolean }>> = {
+  'save X': async (context) =>
+    saveSchema(
+      { adapter: context.storage, project: context.project },
+      unwrap(await loadedBefore(context, context.x)),
     ),
-  'start over X': (c) => setAsideContracts({ adapter: c.storage, project: c.project }, c.x),
+  'save Z, its file gone': async (context) =>
+    saveSchema(
+      { adapter: context.storage, project: context.project },
+      unwrap(await loadedBefore(context, context.z)),
+    ),
+  create: (context) => createSchema({ adapter: context.storage, project: context.project }, 'W'),
+  'rename X': (context) =>
+    renameSchema(
+      { adapter: context.storage, project: context.project },
+      { schemaId: context.x, name: 'New' },
+    ),
+  'rename Z, its file gone': (context) =>
+    renameSchema(
+      { adapter: context.storage, project: context.project },
+      { schemaId: context.z, name: 'New' },
+    ),
+  'delete X': (context) =>
+    deleteSchema({ adapter: context.storage, project: context.project }, context.x),
+  'write contracts of X': (context) =>
+    saveContracts(
+      { adapter: context.storage, project: context.project },
+      { schemaId: context.x, doc: docOf(context.x), base: { kind: 'ours' } },
+    ),
+  'start over X': (context) =>
+    setAsideContracts({ adapter: context.storage, project: context.project }, context.x),
 };
 
 /** The schemas the window holds, read before the swap, by id. */
 const held = new Map<string, Awaited<ReturnType<typeof loadSchema>>>();
-const loadedBefore = async (_: Ctx, id: string) => held.get(id)!;
 
-async function swapped() {
-  const c = await setup();
-
-  held.set(c.x, await loadSchema(c.storage, c.project, c.x));
-  held.set(c.z, await loadSchema(c.storage, c.project, c.z));
-  await c.swap();
-
-  return c;
+async function loadedBefore(_: Ctx, id: string) {
+  return held.get(id)!;
 }
 
-const refused = (contracts: boolean) => ({
-  ok: false,
-  error: { code: 'project_mismatch', path: MANIFEST },
-  ...(contracts ? { isWritten: false, aside: null } : {}),
-});
+async function swapped() {
+  const context = await setup();
+
+  held.set(context.x, await loadSchema(context.storage, context.project, context.x));
+  held.set(context.z, await loadSchema(context.storage, context.project, context.z));
+  await context.swap();
+
+  return context;
+}
+
+function refused(contracts: boolean) {
+  return {
+    ok: false,
+    error: { code: 'project_mismatch', path: MANIFEST },
+    ...(contracts ? { isWritten: false, aside: null } : {}),
+  };
+}
 
 describe('another project in the folder (SSD-799)', () => {
   it.each(Object.keys(writers))('%s: refused, the folder is as it was', async (name) => {
-    const c = await swapped();
-    const before = await tree(c.storage);
-    const result = await writers[name]!(c);
+    const context = await swapped();
+    const before = await tree(context.storage);
+    const result = await writers[name]!(context);
 
     expect(result).toStrictEqual(refused(/contracts|start/.test(name)));
-    expect(await tree(c.storage)).toStrictEqual(before);
+    expect(await tree(context.storage)).toStrictEqual(before);
   });
 
   it.each(['x', 'z'] as const)('open %s: the other project is told', async (key) => {
-    const c = await swapped();
+    const context = await swapped();
 
-    expect(await loadSchema(c.storage, c.project, c[key])).toStrictEqual(refused(false));
+    expect(await loadSchema(context.storage, context.project, context[key])).toStrictEqual(
+      refused(false),
+    );
   });
 
   it.each(['{broken', '{"formatVersion":99}'])('open a schema file %s of theirs', async (text) => {
-    const c = await swapped();
+    const context = await swapped();
 
-    await c.storage.writeText(`${SCHEMAS}/x.json`, text);
-    expect(await loadSchema(c.storage, c.project, c.x)).toStrictEqual(refused(false));
+    await context.storage.writeText(`${SCHEMAS}/x.json`, text);
+    expect(await loadSchema(context.storage, context.project, context.x)).toStrictEqual(
+      refused(false),
+    );
   });
 
   it('open a missing file of the own project: not_found, as before', async () => {
-    const c = await setup();
+    const context = await setup();
 
-    await c.storage.remove(`${SCHEMAS}/x.json`);
-    const result = await loadSchema(c.storage, c.project, c.x);
+    await context.storage.remove(`${SCHEMAS}/x.json`);
+    const result = await loadSchema(context.storage, context.project, context.x);
 
     expect(result.ok ? null : result.error.code).toBe('not_found');
   });
 
   it('an id that differs in case is another project', async () => {
-    const c = await swapped();
-    const manifest = { ...c.project.manifest, id: c.project.manifest.id.toUpperCase() };
+    const context = await swapped();
+    const manifest = { ...context.project.manifest, id: context.project.manifest.id.toUpperCase() };
 
-    await c.storage.writeText(MANIFEST, JSON.stringify(manifest));
-    expect(await writers['save X']!(c)).toStrictEqual(refused(false));
+    await context.storage.writeText(MANIFEST, JSON.stringify(manifest));
+    expect(await writers['save X']!(context)).toStrictEqual(refused(false));
   });
 
   it('the same id is the same project, whatever else the file says', async () => {
-    const c = await setup();
-    const manifest = { ...c.project.manifest, name: 'Renamed', schemas: [] };
+    const context = await setup();
+    const manifest = { ...context.project.manifest, name: 'Renamed', schemas: [] };
 
-    await c.storage.writeText(MANIFEST, JSON.stringify(manifest));
-    expect((await createSchema({ adapter: c.storage, project: c.project }, 'W')).ok).toBe(true);
+    await context.storage.writeText(MANIFEST, JSON.stringify(manifest));
+    expect(
+      (await createSchema({ adapter: context.storage, project: context.project }, 'W')).ok,
+    ).toBe(true);
   });
 
   it.each([
     [null, 'ok'],
     ['{broken', 'manifest_unreadable'],
   ])('project.json %s: the rules of before', async (text, answer) => {
-    const c = await setup();
-    const schema = unwrap(await loadSchema(c.storage, c.project, c.x));
+    const context = await setup();
+    const schema = unwrap(await loadSchema(context.storage, context.project, context.x));
 
     if (text === null) {
-      await c.storage.remove(MANIFEST);
+      await context.storage.remove(MANIFEST);
     } else {
-      await c.storage.writeText(MANIFEST, text);
+      await context.storage.writeText(MANIFEST, text);
     }
 
-    const result = await saveSchema({ adapter: c.storage, project: c.project }, schema);
+    const result = await saveSchema({ adapter: context.storage, project: context.project }, schema);
 
     expect(result.ok ? 'ok' : result.error.code).toBe(answer);
   });
 });
 
 describe('the folder is swapped between two reads of project.json (SSD-799)', () => {
-  const between: [string, (c: Ctx) => Promise<{ ok: boolean }>][] = [
+  const between: [string, (context: Ctx) => Promise<{ ok: boolean }>][] = [
     ['save X', writers['save X']!],
     ['rename X', writers['rename X']!],
     ['create', writers['create']!],
@@ -238,18 +265,18 @@ describe('the folder is swapped between two reads of project.json (SSD-799)', ()
   ];
 
   it.each(between)('%s: nothing is written after the swap', async (name, run) => {
-    const c = await setup();
+    const context = await setup();
 
-    held.set(c.x, await loadSchema(c.storage, c.project, c.x));
+    held.set(context.x, await loadSchema(context.storage, context.project, context.x));
     let after: Record<string, string> = {};
 
-    c.storage.trigger = { op: 'writeText', path: `${SCHEMAS}/` };
-    c.storage.after = async () => {
-      await c.swap();
-      after = await tree(c.storage);
+    context.storage.trigger = { op: 'writeText', path: `${SCHEMAS}/` };
+    context.storage.after = async () => {
+      await context.swap();
+      after = await tree(context.storage);
     };
 
-    const result = await run(c);
+    const result = await run(context);
 
     expect(result).toMatchObject({ ok: false, error: { code: 'project_mismatch' } });
     expect(result).not.toHaveProperty('error.schemaLost');
@@ -262,7 +289,7 @@ describe('the folder is swapped between two reads of project.json (SSD-799)', ()
       expect(result).toHaveProperty('aside', expect.any(String));
     }
 
-    expect(await tree(c.storage)).toStrictEqual(after);
+    expect(await tree(context.storage)).toStrictEqual(after);
   });
 });
 
@@ -301,12 +328,12 @@ describe('reads of project.json by operations that pass', () => {
     ['write contracts of X', 2],
     ['start over X', 2],
   ])('%s: %i', async (name, reads) => {
-    const c = await setup();
+    const context = await setup();
 
-    held.set(c.x, await loadSchema(c.storage, c.project, c.x));
-    const log = new ScriptedStorage(c.storage);
+    held.set(context.x, await loadSchema(context.storage, context.project, context.x));
+    const log = new ScriptedStorage(context.storage);
 
-    expect((await writers[name]!({ ...c, storage: log as never })).ok).toBe(true);
+    expect((await writers[name]!({ ...context, storage: log as never })).ok).toBe(true);
     const made = log.log.filter((call) => call.op === 'readText' && call.path === MANIFEST);
 
     expect(made).toHaveLength(reads);
@@ -316,15 +343,15 @@ describe('reads of project.json by operations that pass', () => {
     ['a schema that loads', 0],
     ['a schema whose file is gone', 1],
   ])('open %s: %i', async (name, reads) => {
-    const c = await setup();
+    const context = await setup();
 
     if (name.includes('gone')) {
-      await c.storage.remove(`${SCHEMAS}/x.json`);
+      await context.storage.remove(`${SCHEMAS}/x.json`);
     }
 
-    const log = new ScriptedStorage(c.storage);
+    const log = new ScriptedStorage(context.storage);
 
-    await loadSchema(log, c.project, c.x);
+    await loadSchema(log, context.project, context.x);
     expect(log.log.filter((call) => call.path === MANIFEST)).toHaveLength(reads);
   });
 });

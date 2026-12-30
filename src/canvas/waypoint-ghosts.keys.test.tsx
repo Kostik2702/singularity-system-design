@@ -31,12 +31,12 @@ describe('WaypointGhosts keys', () => {
     );
     const ghosts = screen.getAllByTestId('canvas-waypoint-ghost');
 
-    expect(ghosts.map((g) => g.getAttribute('data-ghost-index'))).toEqual(['0', '1']);
-    expect(ghosts.map((g) => g.getAttribute('transform'))).toEqual([
+    expect(ghosts.map((ghost) => ghost.getAttribute('data-ghost-index'))).toEqual(['0', '1']);
+    expect(ghosts.map((ghost) => ghost.getAttribute('transform'))).toEqual([
       'translate(60 0)',
       'translate(60 0)',
     ]);
-    const duplicateKey = error.mock.calls.some((c) => String(c[0]).includes('same key'));
+    const duplicateKey = error.mock.calls.some((call) => String(call[0]).includes('same key'));
 
     expect(duplicateKey).toBe(false);
   });
@@ -63,7 +63,7 @@ describe('WaypointGhosts keys', () => {
     const before = screen.getAllByTestId('canvas-waypoint-ghost');
 
     // a new element with a new array of the same points: the ghosts are the same
-    rerender(view(there.map((p) => ({ ...p }))));
+    rerender(view(there.map((point) => ({ ...point }))));
     const same = screen.getAllByTestId('canvas-waypoint-ghost');
 
     expect(same).toHaveLength(2);

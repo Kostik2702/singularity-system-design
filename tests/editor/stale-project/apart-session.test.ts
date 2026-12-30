@@ -7,173 +7,190 @@ import type { Project } from '@/common/types/storage/project';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf, saveSchema } from '@/storage/projects';
 import {
-  X,
-  Z,
+  SCHEMA_X,
+  SCHEMA_Z,
   at,
   contractsOf,
   memoryWorld,
   schemaOf,
-  text,
+  toJsonText,
 } from '@tests/storage/stale-project/support';
 import type { World } from '@tests/storage/stale-project/support';
-import { XC, stage, until } from './stage';
+import { XC, createStage, until } from './stage';
 
-const out = async (w: World) => {
-  const [sheet, contracts] = [await w.get(X.file), (await w.has(XC)) ? await w.get(XC) : null];
+async function out(world: World) {
+  const [sheet, contracts] = [
+    await world.get(SCHEMA_X.file),
+    (await world.has(XC)) ? await world.get(XC) : null,
+  ];
 
-  await w.edit((all) => all.filter((e) => e.id !== X.id));
-  await w.remove(X.file);
+  await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
+  await world.remove(SCHEMA_X.file);
 
   if (contracts !== null) {
-    await w.remove(XC);
+    await world.remove(XC);
   }
 
   return { sheet, contracts };
-};
+}
 
 describe('S-12: loaded contracts, no edit: «Сохранить схему» writes both files', () => {
   it.each([true, false])('autosave %s', async (autosave) => {
-    const s = await stage({ autosave });
+    const stage = await createStage({ autosave });
 
-    await s.open().contracts.enter();
-    const { contracts } = await out(s.w);
+    await stage.open().contracts.enter();
+    const { contracts } = await out(stage.w);
 
-    expect((await s.session.rename(Z.id, 'zed')).ok).toBe(true);
-    expect(isLostBarShown(s.session.getSnapshot(), autosave)).toBe(true);
-    s.session.saveLost();
-    await until(() => expect(s.status()).toBe('saved'));
-    await until(async () => expect(await s.w.has(XC)).toBe(true));
-    expect(JSON.parse(await s.w.get(XC))).toEqual(JSON.parse(contracts!));
-    expect(await s.w.fileOf(X.id)).toBe(X.file);
-    const { returned, removed } = s.session.getSnapshot();
+    expect((await stage.session.rename(SCHEMA_Z.id, 'zed')).ok).toBe(true);
+    expect(isLostBarShown(stage.session.getSnapshot(), autosave)).toBe(true);
+    stage.session.saveLost();
+    await until(() => expect(stage.status()).toBe('saved'));
+    await until(async () => expect(await stage.w.has(XC)).toBe(true));
+    expect(JSON.parse(await stage.w.get(XC))).toEqual(JSON.parse(contracts!));
+    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    const { returned, removed } = stage.session.getSnapshot();
 
     expect([returned, [...removed]]).toEqual([[], []]);
     // the next loss, with an edit, is told
-    await out(s.w);
-    s.move(77);
-    await s.save();
-    expect(s.session.getSnapshot().returned).toEqual([X.id]);
+    await out(stage.w);
+    stage.move(77);
+    await stage.save();
+    expect(stage.session.getSnapshot().returned).toEqual([SCHEMA_X.id]);
   });
 });
 
 describe('G-44: `onlyGone`', () => {
-  const mine = schemaOf(X.id, X.name, 'of the window');
-  const theirs = text(schemaOf(X.id, X.name, 'of the disk'));
-  const call = async (prepare: (w: World) => Promise<unknown>, onlyGone = true) => {
-    const w = await memoryWorld();
-    const { st, project } = await w.open();
+  const mine = schemaOf(SCHEMA_X.id, SCHEMA_X.name, 'of the window');
+  const theirs = toJsonText(schemaOf(SCHEMA_X.id, SCHEMA_X.name, 'of the disk'));
+  const call = async (prepare: (world: World) => Promise<unknown>, onlyGone = true) => {
+    const world = await memoryWorld();
+    const { st, project } = await world.open();
 
-    await prepare(w);
-    const before = await w.snap();
+    await prepare(world);
+    const before = await world.snap();
 
     return {
-      w,
+      w: world,
       st,
       project,
       before,
-      run: (p: Project = project) =>
-        saveSchema({ adapter: st, project: p }, mine, { ...at, shouldWriteOnlyMissing: onlyGone }),
+      run: (otherProject: Project = project) =>
+        saveSchema({ adapter: st, project: otherProject }, mine, {
+          ...at,
+          shouldWriteOnlyMissing: onlyGone,
+        }),
     };
   };
 
-  const drop = (w: World) => w.edit((all) => all.filter((e) => e.id !== X.id));
+  const drop = (world: World) =>
+    world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
 
   it('X is on the disk with other content: nothing is written', async () => {
-    const s = await call((w) => w.put(X.file, theirs));
+    const stage = await call((world) => world.put(SCHEMA_X.file, theirs));
 
-    expect((await s.run()).ok).toBe(true);
-    expect(await s.w.snap()).toEqual(s.before);
+    expect((await stage.run()).ok).toBe(true);
+    expect(await stage.w.snap()).toEqual(stage.before);
     // the control: without the option the same call writes
-    const c = await call((w) => w.put(X.file, theirs), false);
+    const otherStage = await call((world) => world.put(SCHEMA_X.file, theirs), false);
 
-    expect((await c.run()).ok).toBe(true);
-    expect(await c.w.snap()).not.toEqual(c.before);
+    expect((await otherStage.run()).ok).toBe(true);
+    expect(await otherStage.w.snap()).not.toEqual(otherStage.before);
   });
   it('X came back under another file name: that file stays, one entry', async () => {
-    const s = await call(async (w) => {
-      await w.remove(X.file);
-      await w.put('schemas/x-9.json', theirs);
-      await w.edit((all) =>
-        all.map((e) => (e.id === X.id ? { ...e, file: 'schemas/x-9.json' } : e)),
+    const stage = await call(async (world) => {
+      await world.remove(SCHEMA_X.file);
+      await world.put('schemas/x-9.json', theirs);
+      await world.edit((all) =>
+        all.map((entry) =>
+          entry.id === SCHEMA_X.id ? { ...entry, file: 'schemas/x-9.json' } : entry,
+        ),
       );
     });
 
-    expect((await s.run()).ok).toBe(true);
-    expect(await s.w.snap()).toEqual(s.before);
+    expect((await stage.run()).ok).toBe(true);
+    expect(await stage.w.snap()).toEqual(stage.before);
   });
   it('X comes back under another file name between the two reads of project.json: that file stays', async () => {
-    const s = await call(async (w) => {
-      await drop(w);
-      await w.remove(X.file);
+    const stage = await call(async (world) => {
+      await drop(world);
+      await world.remove(SCHEMA_X.file);
     });
 
-    s.st.before('readText', 'project.json', 2, async () => {
-      await s.w.put('schemas/x-9.json', theirs);
-      await s.w.edit((all) => [{ id: X.id, name: X.name, file: 'schemas/x-9.json' }, ...all]);
+    stage.st.before('readText', 'project.json', 2, async () => {
+      await stage.w.put('schemas/x-9.json', theirs);
+      await stage.w.edit((all) => [
+        { id: SCHEMA_X.id, name: SCHEMA_X.name, file: 'schemas/x-9.json' },
+        ...all,
+      ]);
     });
-    expect((await s.run()).ok).toBe(true);
-    expect(await s.w.get('schemas/x-9.json')).toBe(theirs);
-    expect((await s.w.entries()).filter((e) => e.id === X.id).map((e) => e.file)).toEqual([
-      'schemas/x-9.json',
-    ]);
-    await s.w.healthy();
+    expect((await stage.run()).ok).toBe(true);
+    expect(await stage.w.get('schemas/x-9.json')).toBe(theirs);
+    expect(
+      (await stage.w.entries())
+        .filter((entry) => entry.id === SCHEMA_X.id)
+        .map((entry) => entry.file),
+    ).toEqual(['schemas/x-9.json']);
+    await stage.w.healthy();
   });
   it('X comes back under its own name after the write of the sheet: that file stays', async () => {
-    const s = await call(async (w) => {
-      await drop(w);
-      await w.remove(X.file);
+    const stage = await call(async (world) => {
+      await drop(world);
+      await world.remove(SCHEMA_X.file);
     });
 
-    s.st.before('readText', 'project.json', 2, async () => {
-      await s.w.put(X.file, theirs);
-      await s.w.edit((all) => [{ id: X.id, name: X.name, file: X.file }, ...all]);
+    stage.st.before('readText', 'project.json', 2, async () => {
+      await stage.w.put(SCHEMA_X.file, theirs);
+      await stage.w.edit((all) => [
+        { id: SCHEMA_X.id, name: SCHEMA_X.name, file: SCHEMA_X.file },
+        ...all,
+      ]);
     });
-    expect((await s.run()).ok).toBe(true);
-    expect(await s.w.get(X.file)).toBe(theirs);
-    await s.w.healthy();
+    expect((await stage.run()).ok).toBe(true);
+    expect(await stage.w.get(SCHEMA_X.file)).toBe(theirs);
+    await stage.w.healthy();
   });
   it.each(['gone with its entry', 'the entry is there'])(
     'the file is not: %s: it is written',
     async (what) => {
-      const s = await call(async (w) => {
-        await w.remove(X.file);
+      const stage = await call(async (world) => {
+        await world.remove(SCHEMA_X.file);
 
         if (what.startsWith('gone')) {
-          await drop(w);
+          await drop(world);
         }
       });
 
-      expect(await s.run()).toMatchObject({
+      expect(await stage.run()).toMatchObject({
         ok: true,
         ...(what.startsWith('gone') ? { isLost: true } : {}),
       });
-      expect(await s.w.markIn(X.id)).toBe('of the window');
-      await s.w.healthy();
+      expect(await stage.w.markIn(SCHEMA_X.id)).toBe('of the window');
+      await stage.w.healthy();
     },
   );
   it('project.json cannot be read: a refusal; an own file stays', async () => {
-    const s = await call(async (w) => {
-      await w.put(X.file, theirs);
-      await w.put('project.json', '<<<<<<< HEAD');
+    const stage = await call(async (world) => {
+      await world.put(SCHEMA_X.file, theirs);
+      await world.put('project.json', '<<<<<<< HEAD');
     });
 
-    expect(await s.run()).toMatchObject({ ok: false, error: { code: 'manifest_unreadable' } });
-    expect(await s.w.snap()).toEqual(s.before);
+    expect(await stage.run()).toMatchObject({ ok: false, error: { code: 'manifest_unreadable' } });
+    expect(await stage.w.snap()).toEqual(stage.before);
   });
   it('another schema lies at the path of X: it stays, X goes beside', async () => {
-    const other = text(schemaOf('sch_w', 'W', 'of W'));
-    const s = await call(async (w) => {
-      await w.put(X.file, other);
-      await w.put(contractsFileOf(X.file), text(contractsOf('sch_w')));
-      await w.edit((all) => [
-        ...all.filter((e) => e.id !== X.id),
-        { id: 'sch_w', name: 'W', file: X.file },
+    const other = toJsonText(schemaOf('sch_w', 'W', 'of W'));
+    const stage = await call(async (world) => {
+      await world.put(SCHEMA_X.file, other);
+      await world.put(contractsFileOf(SCHEMA_X.file), toJsonText(contractsOf('sch_w')));
+      await world.edit((all) => [
+        ...all.filter((entry) => entry.id !== SCHEMA_X.id),
+        { id: 'sch_w', name: 'W', file: SCHEMA_X.file },
       ]);
     });
 
-    expect(await s.run()).toMatchObject({ ok: true, isLost: true });
-    expect(await s.w.get(X.file)).toBe(other);
-    expect(await s.w.fileOf(X.id)).toBe('schemas/x-2.json');
-    await s.w.healthy();
+    expect(await stage.run()).toMatchObject({ ok: true, isLost: true });
+    expect(await stage.w.get(SCHEMA_X.file)).toBe(other);
+    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe('schemas/x-2.json');
+    await stage.w.healthy();
   });
 });

@@ -29,8 +29,8 @@ describe.each(LANGS)('the panel, %s', (lang) => {
     ['it has left the list of the window', undefined, 'contracts:blocked.foreign.textNoOwner'],
   ] as const)('%s', async (_, owner, key) => {
     await setLanguage(lang);
-    const t = ((k: string, options?: Record<string, unknown>) =>
-      i18n.t(k, { ns: 'contracts', ...options } as never)) as unknown as Translate;
+    const t = ((keyName: string, options?: Record<string, unknown>) =>
+      i18n.t(keyName, { ns: 'contracts', ...options } as never)) as unknown as Translate;
 
     render(
       <BlockedPanel

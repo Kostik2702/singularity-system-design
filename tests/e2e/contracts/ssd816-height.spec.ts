@@ -8,20 +8,29 @@ import { bodyOf, descriptionAt, expectFits, fieldRow, fitOf, openEdit } from './
 
 test.use({ locale: 'en-US' });
 
-const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n');
+function lines(count: number) {
+  return Array.from({ length: count }, (_, i) => `line ${i + 1}`).join('\n');
+}
+
 const LONG = 'several words of text '.repeat(19).slice(0, 400).trimEnd().padEnd(400, 'x');
 const URL200 = `https://example.com/${'a'.repeat(180)}`;
 const WIDE = { width: 1280, height: 800 };
-const noFieldSizing = (page: Page) =>
-  page.addStyleTag({ content: 'textarea { field-sizing: fixed !important }' });
-const columns = (page: Page) =>
-  editor(page)
+
+function noFieldSizing(page: Page) {
+  return page.addStyleTag({ content: 'textarea { field-sizing: fixed !important }' });
+}
+
+function columns(page: Page) {
+  return editor(page)
     .locator('[data-block="body"] th')
     .evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().width * 10) / 10));
-const regionOverflow = (page: Page) =>
-  editor(page)
+}
+
+function regionOverflow(page: Page) {
+  return editor(page)
     .locator('[data-block="body"] [role=region]')
     .evaluate((el) => el.scrollWidth - el.clientWidth);
+}
 
 for (const [name, text, tall] of [
   ['пусто', '', 32],
@@ -59,13 +68,13 @@ for (const [name, text, tall] of [
     if (name === 'одна строка') {
       const tops = await fieldRow(page, 0).evaluate((tr) =>
         Array.from(tr.querySelectorAll('input,textarea'), (el) => {
-          const [r, s] = [el.getBoundingClientRect(), getComputedStyle(el)];
-          const line = parseFloat(s.lineHeight);
+          const [rect, style] = [el.getBoundingClientRect(), getComputedStyle(el)];
+          const line = parseFloat(style.lineHeight);
 
           // первая строка: у однострочного поля текст по центру, у многострочного - от верхнего отступа
           return el.tagName === 'INPUT'
-            ? r.top + r.height / 2
-            : r.top + parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop) + line / 2;
+            ? rect.top + rect.height / 2
+            : rect.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop) + line / 2;
         }),
       );
 
@@ -139,8 +148,8 @@ for (const width of [800, 700, 640]) {
     const freed = Math.max(0, Math.min(single[0]! - own, natural - MIN_DESCRIPTION));
     let gained = 0;
 
-    now.forEach((w, i) => {
-      const gain = w - before[i]!;
+    now.forEach((widthNow, i) => {
+      const gain = widthNow - before[i]!;
 
       if (i === column) {
         expect(
@@ -256,20 +265,22 @@ test('S-6 набор в последнем из 50 полей не дёргае�
     .poll(
       async () => {
         const moved = await editor(page).evaluate((el) => {
-          let p = el.parentElement!;
+          let element = el.parentElement!;
 
-          while (!/auto|scroll/.test(getComputedStyle(p).overflowY)) {
-            p = p.parentElement!;
+          while (!/auto|scroll/.test(getComputedStyle(element).overflowY)) {
+            element = element.parentElement!;
           }
 
-          const was = p.scrollTop;
+          const was = element.scrollTop;
 
-          p.scrollTop = p.scrollHeight;
+          element.scrollTop = element.scrollHeight;
 
-          return Math.abs(p.scrollTop - was);
+          return Math.abs(element.scrollTop - was);
         });
 
-        return (still = moved < 1 ? still + 1 : 0);
+        still = moved < 1 ? still + 1 : 0;
+
+        return still;
       },
       { intervals: [150] },
     )
@@ -278,9 +289,9 @@ test('S-6 набор в последнем из 50 полей не дёргае�
     field.evaluate((el) => {
       const at = [Math.round(el.getBoundingClientRect().top)];
 
-      for (let p = el.parentElement; p; p = p.parentElement) {
-        if (p.scrollHeight > p.clientHeight) {
-          at.push(Math.round(p.scrollTop));
+      for (let element = el.parentElement; element; element = element.parentElement) {
+        if (element.scrollHeight > element.clientHeight) {
+          at.push(Math.round(element.scrollTop));
         }
       }
 
@@ -296,8 +307,10 @@ test('S-6 набор в последнем из 50 полей не дёргае�
     const now = await place();
 
     expect(now).toHaveLength(before.length);
-    now.forEach((v, i) =>
-      expect(Math.abs(v - before[i]!), `${key}: ${now} против ${before}`).toBeLessThanOrEqual(1),
+    now.forEach((value, i) =>
+      expect(Math.abs(value - before[i]!), `${key}: ${now} против ${before}`).toBeLessThanOrEqual(
+        1,
+      ),
     );
   }
 
@@ -309,7 +322,9 @@ test('S-6 набор в последнем из 50 полей не дёргае�
       async () => {
         const now = await place();
 
-        now.forEach((v, i) => expect(Math.abs(v - before[i]!), `${now}`).toBeLessThanOrEqual(1));
+        now.forEach((value, i) =>
+          expect(Math.abs(value - before[i]!), `${now}`).toBeLessThanOrEqual(1),
+        );
 
         return ++calm;
       },
@@ -346,10 +361,15 @@ async function sweep(page: Page, widths: number[], height = 900) {
     await page.setViewportSize({ width, height });
 
     for (const [i, [name]] of HARD.entries()) {
-      const f = await fitOf(descriptionAt(page, i));
+      const fit = await fitOf(descriptionAt(page, i));
 
-      if (f.hiddenY > 0 || f.hiddenX > 0 || f.scrolled !== 0 || Math.abs(f.height - f.need) > 1) {
-        bad.push(`${width} ${name}: ${JSON.stringify(f)}`);
+      if (
+        fit.hiddenY > 0 ||
+        fit.hiddenX > 0 ||
+        fit.scrolled !== 0 ||
+        Math.abs(fit.height - fit.need) > 1
+      ) {
+        bad.push(`${width} ${name}: ${JSON.stringify(fit)}`);
       }
     }
   }
@@ -406,15 +426,15 @@ for (const theme of ['light', 'dark'] as const) {
     const name = box(fieldRow(page, 0), 'Field');
     const look = (el: typeof field) =>
       el.evaluate((node) => {
-        const s = getComputedStyle(node);
+        const style = getComputedStyle(node);
 
         return {
-          border: `${s.borderTopWidth} ${s.borderTopStyle} ${s.borderTopColor} ${s.borderTopLeftRadius}`,
-          outline: `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.outlineOffset}`,
-          back: s.backgroundColor,
-          color: s.color,
-          opacity: s.opacity,
-          cursor: s.cursor,
+          border: `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor} ${style.borderTopLeftRadius}`,
+          outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor} ${style.outlineOffset}`,
+          back: style.backgroundColor,
+          color: style.color,
+          opacity: style.opacity,
+          cursor: style.cursor,
         };
       });
     const block = editor(page).locator('[data-block="body"]');
@@ -439,19 +459,23 @@ for (const theme of ['light', 'dark'] as const) {
     await shot('focus');
     // рамка фокуса (2px и отступ 1px) не обрезана ни одним предком
     const cut = await field.evaluate((el) => {
-      const r = el.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
 
-      for (let p = el.parentElement; p; p = p.parentElement) {
-        const s = getComputedStyle(p);
+      for (let element = el.parentElement; element; element = element.parentElement) {
+        const style = getComputedStyle(element);
 
-        if (s.overflowX === 'visible' && !/paint|strict|content/.test(s.contain)) {
+        if (style.overflowX === 'visible' && !/paint|strict|content/.test(style.contain)) {
           continue;
         }
 
-        const b = p.getBoundingClientRect();
+        const bounds = element.getBoundingClientRect();
 
-        if (r.left - 3 < b.left || r.right + 3 > b.right || r.top - 3 < b.top) {
-          return p.className;
+        if (
+          rect.left - 3 < bounds.left ||
+          rect.right + 3 > bounds.right ||
+          rect.top - 3 < bounds.top
+        ) {
+          return element.className;
         }
       }
 
@@ -461,7 +485,9 @@ for (const theme of ['light', 'dark'] as const) {
     expect(cut).toBeNull();
 
     for (const el of [field, name]) {
-      await el.evaluate((node) => ((node as HTMLInputElement).disabled = true));
+      await el.evaluate((node) => {
+        (node as HTMLInputElement).disabled = true;
+      });
     }
 
     expect(await look(field)).toEqual(await look(name));

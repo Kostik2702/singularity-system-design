@@ -17,7 +17,7 @@ import {
 
 test.use({ locale: 'en-US' });
 
-const B = 'Second';
+const SECOND = 'Second';
 
 test.beforeEach(({ page }) => {
   recordDialogs(page);
@@ -77,7 +77,7 @@ for (const autosave of [false, true]) {
       await startPersistent(page, autosave);
       await addSelectedNode(page, 'Alpha');
       // сразу, не дожидаясь таймера автосохранения
-      await createAfterEdit(page, autosave, B);
+      await createAfterEdit(page, autosave, SECOND);
       await expect(nodes(page)).toHaveCount(0); // новая схема пуста: правка A не протекла
       await addSelectedNode(page, 'Beta');
 
@@ -85,14 +85,14 @@ for (const autosave of [false, true]) {
       await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
       await expect(nodeByName(page, 'Beta')).toHaveCount(0);
 
-      await goTo(page, B);
+      await goTo(page, SECOND);
       await expect(nodeByName(page, 'Beta')).toHaveCount(1);
       await expect(nodeByName(page, 'Alpha')).toHaveCount(0);
 
       // правка поверх возвращённой схемы тоже не теряется при следующем переходе
       await addSelectedNode(page, 'Beta2', 520, 320);
       await leaveEdited(page, autosave, FIRST_SCHEMA);
-      await goTo(page, B);
+      await goTo(page, SECOND);
       await expect(nodes(page)).toHaveCount(2);
     });
 
@@ -101,20 +101,20 @@ for (const autosave of [false, true]) {
     }) => {
       await startPersistent(page, autosave);
       await addSelectedNode(page, 'Alpha');
-      await createAfterEdit(page, autosave, B);
+      await createAfterEdit(page, autosave, SECOND);
       await addSelectedNode(page, 'Beta');
       await leaveEdited(page, autosave, FIRST_SCHEMA);
       await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
       await saveButton(page).click();
       await expectState(page, 'saved');
-      await goTo(page, B);
+      await goTo(page, SECOND);
       await expect(nodeByName(page, 'Beta')).toHaveCount(1);
       await saveButton(page).click();
       await expectState(page, 'saved');
 
       await reloadAndReopen(page, FIRST_SCHEMA);
       await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
-      await goTo(page, B);
+      await goTo(page, SECOND);
       await expect(nodeByName(page, 'Beta')).toHaveCount(1);
       await expect(nodes(page)).toHaveCount(1);
     });
@@ -127,7 +127,7 @@ test('S20, П4: настоящая смена схемы — без правок
   await startPersistent(page, false);
   await addSelectedNode(page, 'Alpha');
   await saveButton(page).click();
-  await createSchema(page, B);
+  await createSchema(page, SECOND);
   await addSelectedNode(page, 'Beta');
   await saveButton(page).click();
   await expectState(page, 'saved');
@@ -141,7 +141,7 @@ test('S20, П4: настоящая смена схемы — без правок
   await addSelectedNode(page, 'Alpha 2', 520, 320);
   await expectState(page, 'dirty'); // первая правка на только что открытой схеме
 
-  await leaveEdited(page, false, B);
+  await leaveEdited(page, false, SECOND);
   await expect(nodeByName(page, 'Beta')).toHaveCount(1);
   await expect(nodeByName(page, 'Alpha 2')).toHaveCount(0);
   await expect(tid(page, 'btn-undo')).toBeDisabled();
@@ -157,7 +157,7 @@ test('S26, П3/П4, UX-11 кр. 5: переход на другую схему, 
   page,
 }) => {
   await startPersistent(page, false);
-  await createSchema(page, B);
+  await createSchema(page, SECOND);
   await addSelectedNode(page, 'Beta');
   await expectState(page, 'dirty');
   await failNextWrite(page);
@@ -165,9 +165,9 @@ test('S26, П3/П4, UX-11 кр. 5: переход на другую схему, 
   await saveOnLeave(page);
   await expect(alerts(page).first()).toBeVisible();
   await expect(nodeByName(page, 'Beta')).toHaveCount(1); // правка на листе
-  await expect(schemaItem(page, B)).toHaveAttribute('data-active', 'true'); // остались на B
+  await expect(schemaItem(page, SECOND)).toHaveAttribute('data-active', 'true'); // остались на B
 
   await leaveEdited(page, false, FIRST_SCHEMA); // повтор проходит
-  await goTo(page, B);
+  await goTo(page, SECOND);
   await expect(nodeByName(page, 'Beta')).toHaveCount(1);
 });

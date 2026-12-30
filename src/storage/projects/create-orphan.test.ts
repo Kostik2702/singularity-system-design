@@ -8,10 +8,20 @@ import { createProject, createSchema, listProjects, openProject } from './index'
 
 const ROOT = '/projects';
 const DIR = '/projects/chat-app';
-const at = (iso: string): { now: () => Date } => ({ now: () => new Date(iso) });
+
+function at(iso: string): { now: () => Date } {
+  return { now: () => new Date(iso) };
+}
+
 const T0 = '2026-01-01T00:00:00.000Z';
-const isProject = (path: string): boolean => path.endsWith('/project.json');
-const scripted = (): ScriptedStorage<MemoryStorage> => new ScriptedStorage(new MemoryStorage());
+
+function isProject(path: string): boolean {
+  return path.endsWith('/project.json');
+}
+
+function scripted(): ScriptedStorage<MemoryStorage> {
+  return new ScriptedStorage(new MemoryStorage());
+}
 
 async function names(storage: StorageAdapter, dir: string): Promise<string[]> {
   return (await storage.list(dir)).map((entry) => entry.name);
@@ -89,7 +99,7 @@ describe('createProject: failures that must not leave an orphan folder', () => {
   it('A2 mkdir of schemas/ fails before touching anything: no folder, same name on retry', async () => {
     const storage = scripted();
 
-    storage.failOn('mkdir', { match: (p) => p.endsWith('/schemas') });
+    storage.failOn('mkdir', { match: (path) => path.endsWith('/schemas') });
     expect((await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0))).ok).toBe(false);
     expect(await names(storage, ROOT)).toEqual([]);
     expect(unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0))).dir).toBe(
@@ -231,17 +241,17 @@ describe('createProject: the cleanup against a concurrent create of the same nam
     const emptyOnly = storage.hold('removeEmptyDir', DIR);
     // B's write is parked until A's cleanup has reached its removal of the folder.
     const bWrite = storage.hold('writeText', `${DIR}/project.json`);
-    const a = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
-    const b = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
+    const firstProject = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
+    const secondProject = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
 
     await Promise.race([recursive.reached, emptyOnly.reached]);
     bWrite.release();
-    const created = await b;
+    const created = await secondProject;
 
     expect(created.ok).toBe(true);
     recursive.release();
     emptyOnly.release();
-    expect((await a).ok).toBe(false);
+    expect((await firstProject).ok).toBe(false);
     expect((await openProject(storage, DIR)).ok).toBe(true);
   });
 
@@ -252,15 +262,15 @@ describe('createProject: the cleanup against a concurrent create of the same nam
     storage.failOn('writeText', { match: `${DIR}/project.json`, times: 1 });
     const parked = storage.hold('removeEmptyDir', `${DIR}/schemas`);
     const bWrite = storage.hold('writeText', `${DIR}/project.json`);
-    const a = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
-    const b = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
+    const firstProject = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
+    const secondProject = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
 
     await parked.reached;
     bWrite.release();
-    const created = await b;
+    const created = await secondProject;
 
     parked.release();
-    expect((await a).ok).toBe(false);
+    expect((await firstProject).ok).toBe(false);
     expect(created.ok).toBe(true);
     const opened = unwrap(await openProject(storage, DIR));
 

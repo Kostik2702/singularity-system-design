@@ -21,16 +21,18 @@ const LANGS = {
 
 for (const lng of ['ru', 'en', 'uk'] as const) {
   test.describe(lng, () => {
-    const t = LANGS[lng];
+    const strings = LANGS[lng];
 
-    test.use({ locale: t.locale });
+    test.use({ locale: strings.locale });
     test(`S-2 ${lng}: a yellow bar with the path of the copy, and it is closed`, async ({
       page,
     }) => {
       const edges = { e_web_auth: [TOKEN], e_gone: [http('c_gone', { title: 'Gone' })] };
       const { cPath } = await openWorld(page, {
         ...tokenWorld(),
-        edges: tokenWorld().edges.map((e) => (e.id === 'e_web_auth' ? { ...e, count: 1 } : e)),
+        edges: tokenWorld().edges.map((edge) =>
+          edge.id === 'e_web_auth' ? { ...edge, count: 1 } : edge,
+        ),
         contracts: edges,
       });
       const schemaId = await schemaIdOf(page, cPath);
@@ -40,15 +42,19 @@ for (const lng of ['ru', 'en', 'uk'] as const) {
       await selectEdge(page, 'Web App', 'Auth Service');
       await enterContracts(page);
       expect(await copiesOf(page, cPath)).toEqual([]);
-      await page.getByRole('button', { name: t.add, exact: true }).click();
-      const after = await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 2);
+      await page.getByRole('button', { name: strings.add, exact: true }).click();
+      const after = await diskC(
+        page,
+        cPath,
+        (contracts) => contracts.edges.e_web_auth?.length === 2,
+      );
 
       expect(Object.keys(after.edges)).toEqual(['e_web_auth']);
       await expect(saveStatus(page)).toHaveAttribute('data-state', 'saved');
       const bar = await keptBeside(page, cPath, was, lng);
       const [copy] = await copiesOf(page, cPath);
 
-      await page.getByRole('button', { name: t.dismiss, exact: true }).click();
+      await page.getByRole('button', { name: strings.dismiss, exact: true }).click();
       await expect(bar).toHaveCount(0);
       await expect(page.getByText(copy!.path)).toHaveCount(0);
       expect(await fileText(page, copy!.path)).toBe(was);

@@ -40,9 +40,9 @@ function setup(busy = false) {
         session,
         isBusy: busy,
         report,
-        canvas: { screenToSheet: (p) => p },
+        canvas: { screenToSheet: (point) => point },
         sheetRef: { current: null },
-        measureCorner: () => (c) => ({ x: c.x, y: c.y }),
+        measureCorner: () => (corner) => ({ x: corner.x, y: corner.y }),
       }),
     { wrapper },
   );
@@ -55,7 +55,7 @@ describe('updateEdge', () => {
     const { store, report, commands } = setup();
 
     commands.updateEdge('e1', { type: 'http' });
-    expect(store.getState().schema.edges.find((e) => e.id === 'e1')?.type).toBe('http');
+    expect(store.getState().schema.edges.find((edge) => edge.id === 'e1')?.type).toBe('http');
     expect(report).toHaveBeenCalledExactlyOnceWith({
       kind: 'duplicateEdgeRetyped',
       from: 'Client',
@@ -68,7 +68,7 @@ describe('updateEdge', () => {
     const { store, report, commands } = setup();
 
     commands.updateEdge('e1', { type: 'async' });
-    expect(store.getState().schema.edges.find((e) => e.id === 'e1')?.type).toBe('async');
+    expect(store.getState().schema.edges.find((edge) => edge.id === 'e1')?.type).toBe('async');
     expect(report).not.toHaveBeenCalled();
   });
 
@@ -78,7 +78,7 @@ describe('updateEdge', () => {
     commands.updateEdge('e1', { type: 'http' });
     report.mockClear();
     commands.updateEdge('e1', { name: 'again' });
-    expect(store.getState().schema.edges.find((e) => e.id === 'e1')?.name).toBe('again');
+    expect(store.getState().schema.edges.find((edge) => edge.id === 'e1')?.name).toBe('again');
     expect(report).not.toHaveBeenCalled();
   });
 });

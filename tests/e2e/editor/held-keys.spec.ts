@@ -18,19 +18,38 @@ import { blank, nodes, openEmptySheet, tid } from './support';
 test.use({ locale: 'en-US' });
 
 type Key = 'Enter' | ' ';
-const nameOf = (key: Key) => (key === ' ' ? 'пробел' : key);
-const button = (on: Page | Locator, name: string) => on.getByRole('button', { name, exact: true });
-const dialog = (page: Page) => page.getByRole('dialog');
-const trash = (page: Page, name: string) => button(schemaItem(page, name), 'Delete diagram');
-const listbox = (page: Page) => page.getByRole('listbox');
-const undo = (page: Page) => page.locator('[data-testid=btn-undo]:visible');
+
+function nameOf(key: Key) {
+  return key === ' ' ? 'пробел' : key;
+}
+
+function button(on: Page | Locator, name: string) {
+  return on.getByRole('button', { name, exact: true });
+}
+
+function dialog(page: Page) {
+  return page.getByRole('dialog');
+}
+
+function trash(page: Page, name: string) {
+  return button(schemaItem(page, name), 'Delete diagram');
+}
+
+function listbox(page: Page) {
+  return page.getByRole('listbox');
+}
+
+function undo(page: Page) {
+  return page.locator('[data-testid=btn-undo]:visible');
+}
 
 /** Два кадра: фокус переведён раньше следующего повтора, как между повторами настоящей клавиши. */
-const drawn = (page: Page) =>
-  page.evaluate(
+function drawn(page: Page) {
+  return page.evaluate(
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   );
+}
 
 async function press(page: Page, key: Key, times: number): Promise<void> {
   for (let i = 0; i < times; i++) {
@@ -45,7 +64,7 @@ async function hold(page: Page, key: Key, repeats: number): Promise<void> {
     const seen = { repeats: 0 };
 
     Object.assign(window, { __held: seen });
-    window.addEventListener('keydown', (e) => e.repeat && seen.repeats++, true);
+    window.addEventListener('keydown', (event) => event.repeat && seen.repeats++, true);
   });
   await press(page, key, repeats + 1);
   await page.keyboard.up(key);
@@ -167,9 +186,9 @@ test.describe('S-3: удержание на том же элементе пре�
     await expect(cache(page)).toBeFocused();
     const places = await nodes(page).evaluateAll((els) =>
       els.map((el) => {
-        const b = el.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
 
-        return `${Math.round(b.x)} ${Math.round(b.y)}`;
+        return `${Math.round(box.x)} ${Math.round(box.y)}`;
       }),
     );
 

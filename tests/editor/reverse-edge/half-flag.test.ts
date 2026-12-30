@@ -47,28 +47,36 @@ function setup() {
     half,
     save,
     reverse,
-    failS: (on: boolean) => (sFail = on ? new Error('S fails') : null),
-    failC: (on: boolean) => (cFail = on ? new Error('C fails') : null),
+    failS: (on: boolean) => {
+      sFail = on ? new Error('S fails') : null;
+
+      return sFail;
+    },
+    failC: (on: boolean) => {
+      cFail = on ? new Error('C fails') : null;
+
+      return cFail;
+    },
   };
 }
 
 describe('SSD-749 symmetric linkedHalfSaved', () => {
   it('H1 (crit 1, M5): saved reversal undone, C written back, S fails -> true; next Save writes S only -> false, clean', async () => {
-    const t = setup();
+    const stage = setup();
 
-    t.reverse('in');
-    expect(await t.save()).toEqual(['contracts', 'schema']);
-    expect(t.half()).toBe(false);
-    t.store.getState().undo();
-    t.failS(true);
-    expect(await t.save()).toEqual(['contracts', 'schema']);
-    expect(t.half()).toBe(true);
-    t.failS(false);
-    expect(await t.save()).toEqual(['schema']);
+    stage.reverse('in');
+    expect(await stage.save()).toEqual(['contracts', 'schema']);
+    expect(stage.half()).toBe(false);
+    stage.store.getState().undo();
+    stage.failS(true);
+    expect(await stage.save()).toEqual(['contracts', 'schema']);
+    expect(stage.half()).toBe(true);
+    stage.failS(false);
+    expect(await stage.save()).toEqual(['schema']);
     expect({
-      half: t.half(),
-      dirty: t.store.getState().isDirty,
-      linked: t.store.getState().hasUnsavedLink,
+      half: stage.half(),
+      dirty: stage.store.getState().isDirty,
+      linked: stage.store.getState().hasUnsavedLink,
     }).toEqual({
       half: false,
       dirty: false,
@@ -77,55 +85,55 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
   });
 
   it('H2 (no false flag): reverse -> save -> undo -> save, both ok: false at every checkpoint', async () => {
-    const t = setup();
+    const stage = setup();
     const seen: boolean[] = [];
 
-    t.reverse('in');
-    seen.push(t.half());
-    await t.save();
-    seen.push(t.half());
-    t.store.getState().undo();
-    seen.push(t.half());
-    await t.save();
-    seen.push(t.half());
+    stage.reverse('in');
+    seen.push(stage.half());
+    await stage.save();
+    seen.push(stage.half());
+    stage.store.getState().undo();
+    seen.push(stage.half());
+    await stage.save();
+    seen.push(stage.half());
     expect(seen).toEqual([false, false, false, false]);
-    expect(t.store.getState().isDirty).toBe(false);
+    expect(stage.store.getState().isDirty).toBe(false);
   });
 
   it('H3 (no false flag): undo/redo series with a good Save after each step stays false', async () => {
-    const t = setup();
+    const stage = setup();
     const seen: boolean[] = [];
 
-    t.reverse('in');
-    await t.save();
-    seen.push(t.half());
+    stage.reverse('in');
+    await stage.save();
+    seen.push(stage.half());
 
     for (const step of ['undo', 'redo', 'undo', 'redo', 'undo'] as const) {
-      t.store.getState()[step]();
-      const wrote = await t.save();
+      stage.store.getState()[step]();
+      const wrote = await stage.save();
 
       expect(wrote).toEqual(['contracts', 'schema']);
-      seen.push(t.half());
+      seen.push(stage.half());
     }
 
     expect(seen).toEqual([false, false, false, false, false, false]);
   });
 
   it('H4 (no false flag): a reversal of an edge without contracts is a schema step: S fails or C fails, flag false', async () => {
-    const t = setup();
+    const stage = setup();
 
-    t.reverse('plain');
-    t.failS(true);
-    t.failC(true);
-    await t.save();
-    expect(t.half()).toBe(false);
-    t.failS(false);
-    t.failC(false);
-    await t.save();
-    t.store.getState().undo();
-    t.failS(true);
-    await t.save();
-    expect({ half: t.half(), linked: t.store.getState().hasUnsavedLink }).toEqual({
+    stage.reverse('plain');
+    stage.failS(true);
+    stage.failC(true);
+    await stage.save();
+    expect(stage.half()).toBe(false);
+    stage.failS(false);
+    stage.failC(false);
+    await stage.save();
+    stage.store.getState().undo();
+    stage.failS(true);
+    await stage.save();
+    expect({ half: stage.half(), linked: stage.store.getState().hasUnsavedLink }).toEqual({
       half: false,
       linked: false,
     });
@@ -133,67 +141,67 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
 
   it('H5 (crit 3): replaceSchema clears a flag of either side', async () => {
     for (const mirror of [false, true]) {
-      const t = setup();
+      const stage = setup();
 
-      t.reverse('in');
+      stage.reverse('in');
 
       if (mirror) {
-        await t.save();
-        t.store.getState().undo();
+        await stage.save();
+        stage.store.getState().undo();
       }
 
-      t.failS(true);
-      await t.save();
-      expect(t.half()).toBe(true);
+      stage.failS(true);
+      await stage.save();
+      expect(stage.half()).toBe(true);
       const fresh: SchemaFile = { ...contractsSchema(), name: 'Other' };
 
-      t.store.getState().replaceSchema(fresh);
-      expect({ mirror, half: t.half() }).toEqual({ mirror, half: false });
+      stage.store.getState().replaceSchema(fresh);
+      expect({ mirror, half: stage.half() }).toEqual({ mirror, half: false });
     }
   });
 
   it('H6 (sets of equal size, different elements): C={r2}, S={r1} -> true; good Save -> false', async () => {
-    const t = setup();
+    const stage = setup();
 
-    t.reverse('in');
-    await t.save();
-    t.store.getState().undo();
-    t.reverse('elsewhere');
-    t.failS(true);
-    expect(await t.save()).toEqual(['contracts', 'schema']);
-    expect(t.half()).toBe(true);
-    t.failS(false);
-    await t.save();
-    expect({ half: t.half(), dirty: t.store.getState().isDirty }).toEqual({
+    stage.reverse('in');
+    await stage.save();
+    stage.store.getState().undo();
+    stage.reverse('elsewhere');
+    stage.failS(true);
+    expect(await stage.save()).toEqual(['contracts', 'schema']);
+    expect(stage.half()).toBe(true);
+    stage.failS(false);
+    await stage.save();
+    expect({ half: stage.half(), dirty: stage.store.getState().isDirty }).toEqual({
       half: false,
       dirty: false,
     });
   });
 
   it('H7 (two edges): halves on both edges; one good Save clears, the flag is not held by one edge', async () => {
-    const t = setup();
+    const stage = setup();
 
-    t.reverse('in');
-    t.failS(true);
-    await t.save();
-    expect(t.half()).toBe(true);
-    t.reverse('elsewhere');
-    await t.save();
-    expect(t.half()).toBe(true);
-    t.failS(false);
-    await t.save();
-    expect(t.half()).toBe(false);
+    stage.reverse('in');
+    stage.failS(true);
+    await stage.save();
+    expect(stage.half()).toBe(true);
+    stage.reverse('elsewhere');
+    await stage.save();
+    expect(stage.half()).toBe(true);
+    stage.failS(false);
+    await stage.save();
+    expect(stage.half()).toBe(false);
   });
 
   it('H8 (both directions by the marks): only S marked -> true; only C marked -> true; both -> false', () => {
     for (const first of ['schema', 'contracts'] as const) {
-      const t = setup();
+      const stage = setup();
 
-      t.reverse('in');
-      t.store.getState().markSaved(first);
-      expect({ first, half: t.half() }).toEqual({ first, half: true });
-      t.store.getState().markSaved(first === 'schema' ? 'contracts' : 'schema');
-      expect({ first, half: t.half() }).toEqual({ first, half: false });
+      stage.reverse('in');
+      stage.store.getState().markSaved(first);
+      expect({ first, half: stage.half() }).toEqual({ first, half: true });
+      stage.store.getState().markSaved(first === 'schema' ? 'contracts' : 'schema');
+      expect({ first, half: stage.half() }).toEqual({ first, half: false });
     }
   });
 });

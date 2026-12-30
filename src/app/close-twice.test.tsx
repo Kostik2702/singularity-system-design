@@ -132,7 +132,9 @@ function ask() {
 }
 
 /** Everything that is ready to run has run. */
-const quiet = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+function quiet() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
 
 /** A small seeded generator: a failing run is named by its seed. */
 function random(seed: number) {
@@ -584,9 +586,9 @@ describe('the whole app, autosave off', () => {
     { x: 216, y: 72 },
   ];
   /** Places on the 12 grid of the sheet: a bend dropped there stays there. */
-  const A = { x: 132, y: 72 };
-  const B = { x: 204, y: 36 };
-  const C = { x: 168, y: 84 };
+  const pointA = { x: 132, y: 72 };
+  const pointB = { x: 204, y: 36 };
+  const pointC = { x: 168, y: 84 };
 
   async function addProject(root: string, name: string, schemas: string[]) {
     let project = unwrap(await createProject(storage, { root, name }));
@@ -595,7 +597,7 @@ describe('the whole app, autosave off', () => {
       const made = unwrap(await createSchema({ adapter: storage, project }, title));
       const schema = { ...sampleSchema(), id: made.schema.id, name: title };
 
-      schema.layout.edges['e_1'] = { waypoints: BENDS.map((p) => ({ ...p })) };
+      schema.layout.edges['e_1'] = { waypoints: BENDS.map((point) => ({ ...point })) };
       project = unwrap(await saveSchema({ adapter: storage, project: made.project }, schema));
     }
 
@@ -657,14 +659,14 @@ describe('the whole app, autosave off', () => {
     return { x: Number(found?.[1]), y: Number(found?.[2]) };
   };
 
-  const client = (p: Point) => {
+  const client = (point: Point) => {
     const [x = 0, y = 0, zoom = 1] = (
       document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
     )
       .split(',')
       .map(Number);
 
-    return { clientX: p.x * zoom + x, clientY: p.y * zoom + y };
+    return { clientX: point.x * zoom + x, clientY: point.y * zoom + y };
   };
 
   /** One whole drag of the first bend; says where the bend is after it. */
@@ -701,12 +703,12 @@ describe('the whole app, autosave off', () => {
       await sent(1);
 
       if (from !== 'the list of projects') {
-        expect(await dragBend(A)).toEqual(BENDS[0]);
+        expect(await dragBend(pointA)).toEqual(BENDS[0]);
         await back();
       }
 
       await openProject('Alpha');
-      expect(await dragBend(A)).toEqual(A);
+      expect(await dragBend(pointA)).toEqual(pointA);
 
       ask();
       await screen.findByTestId('close-guard-dialog');
@@ -715,7 +717,7 @@ describe('the whole app, autosave off', () => {
 
       await answer('save');
       await sent(2);
-      expect(await bends()).toEqual([A, BENDS[1]]);
+      expect(await bends()).toEqual([pointA, BENDS[1]]);
     },
   );
 
@@ -724,15 +726,15 @@ describe('the whole app, autosave off', () => {
 
     await start();
     await openProject('Alpha');
-    await dragBend(A);
+    await dragBend(pointA);
     ask();
     await answer('discard');
     await sent(1);
-    expect(await dragBend(B)).toEqual(A);
+    expect(await dragBend(pointB)).toEqual(pointA);
     await back();
     await userEvent.click(await screen.findByTestId('leave-discard'));
     await openProject('Alpha');
-    expect(await dragBend(C)).toEqual(C);
+    expect(await dragBend(pointC)).toEqual(pointC);
 
     ask();
     await screen.findByTestId('close-guard-dialog');
@@ -744,7 +746,7 @@ describe('the whole app, autosave off', () => {
     expect(question()).toBeTruthy();
     await answer('save');
     await sent(2);
-    expect(await bends()).toEqual([C, BENDS[1]]);
+    expect(await bends()).toEqual([pointC, BENDS[1]]);
   });
 
   it('every command refused after the screen was left: nothing of it comes back, the next screen is whole', async () => {
@@ -754,7 +756,7 @@ describe('the whole app, autosave off', () => {
 
     await start();
     await openProject('Alpha');
-    await dragBend(A);
+    await dragBend(pointA);
     ask();
     await answer('discard');
     await sent(1);
@@ -763,7 +765,7 @@ describe('the whole app, autosave off', () => {
     await back();
     await userEvent.click(await screen.findByTestId('leave-discard'));
     await openProject('Beta');
-    expect(await dragBend(B)).toEqual(B);
+    expect(await dragBend(pointB)).toEqual(pointB);
 
     for (const command of commands) {
       command.refuse();
@@ -771,14 +773,14 @@ describe('the whole app, autosave off', () => {
 
     await settled();
 
-    expect(bend()).toEqual(B);
-    expect(await dragBend(C)).toEqual(C);
+    expect(bend()).toEqual(pointB);
+    expect(await dragBend(pointC)).toEqual(pointC);
     expect(await alpha.bends()).toEqual(BENDS);
     ask();
     await answer('save');
     await sent(3);
     expect(await alpha.bends()).toEqual(BENDS);
-    expect(await beta.bends()).toEqual([C, BENDS[1]]);
+    expect(await beta.bends()).toEqual([pointC, BENDS[1]]);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -794,7 +796,7 @@ describe('the whole app, autosave off', () => {
       expect(screen.getByTestId('title-block').textContent).toContain('Extra'),
     );
     await settled();
-    expect(await dragBend(A)).toEqual(BENDS[0]);
+    expect(await dragBend(pointA)).toEqual(BENDS[0]);
 
     ask();
     await settled();
@@ -803,14 +805,14 @@ describe('the whole app, autosave off', () => {
 
     commands[0]!.refuse();
     await settled();
-    expect(await dragBend(B)).toEqual(BENDS[0]);
+    expect(await dragBend(pointB)).toEqual(BENDS[0]);
     commands[1]!.refuse();
     await settled();
-    expect(await dragBend(C)).toEqual(C);
+    expect(await dragBend(pointC)).toEqual(pointC);
     ask();
     await answer('save');
     await sent(3);
-    expect(await bends(1)).toEqual([C, BENDS[1]]);
+    expect(await bends(1)).toEqual([pointC, BENDS[1]]);
     expect(await bends(0)).toEqual(BENDS);
   });
 
@@ -819,7 +821,7 @@ describe('the whole app, autosave off', () => {
 
     await start();
     await openProject('Alpha');
-    await dragBend(A);
+    await dragBend(pointA);
     await back();
     await screen.findByTestId('leave-dialog-text');
 
@@ -858,11 +860,11 @@ describe('the whole app, autosave off', () => {
     sheet.crash = false;
     await userEvent.click(screen.getByText('Try again'));
     await screen.findByTestId('canvas-edge');
-    expect(await dragBend(A)).toEqual(A);
+    expect(await dragBend(pointA)).toEqual(pointA);
     ask();
     await answer('save');
     await sent(3);
-    expect(await bends()).toEqual([A, BENDS[1]]);
+    expect(await bends()).toEqual([pointA, BENDS[1]]);
   });
 
   it('StrictMode: one request, one command; the refusal gives the edits back', async () => {
@@ -875,10 +877,10 @@ describe('the whole app, autosave off', () => {
     await sent(2);
     commands[0]!.refuse();
     await settled();
-    expect(await dragBend(A)).toEqual(BENDS[0]);
+    expect(await dragBend(pointA)).toEqual(BENDS[0]);
     commands[1]!.refuse();
     await settled();
-    expect(await dragBend(B)).toEqual(B);
+    expect(await dragBend(pointB)).toEqual(pointB);
   });
 
   it('any sequence on the real screens: two projects, one window', async () => {
@@ -980,7 +982,7 @@ describe('the whole app, autosave off', () => {
         await screen.findAllByTestId('project-row');
         current = null;
       } else {
-        const to = [A, B, C].filter(({ x }) => x !== current!.bend.x)[pick(2)]!;
+        const to = [pointA, pointB, pointC].filter(({ x }) => x !== current!.bend.x)[pick(2)]!;
 
         trail.push(`edit ${to.x}`);
         await dragBend(to);

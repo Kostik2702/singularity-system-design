@@ -186,7 +186,7 @@ const BAD: Expectation[] = [
 describe('П4: заведомо плохие файлы отклоняются понятной ошибкой', () => {
   it('таблица ожиданий не пуста и покрывает все плохие файлы', () => {
     expect(BAD.length).toBeGreaterThanOrEqual(30);
-    expect(BAD.map((b) => b.file).sort()).toEqual(listDir('bad'));
+    expect(BAD.map((badCase) => badCase.file).sort()).toEqual(listDir('bad'));
   });
 
   it.each(BAD)('$file', ({ file, codes, path, mentions }) => {
@@ -200,21 +200,23 @@ describe('П4: заведомо плохие файлы отклоняются �
 
     expect(errors.length).toBeGreaterThanOrEqual(1);
 
-    for (const e of errors) {
-      expect(typeof e.message).toBe('string');
-      expect(e.message.trim().length).toBeGreaterThan(0);
+    for (const error of errors) {
+      expect(typeof error.message).toBe('string');
+      expect(error.message.trim().length).toBeGreaterThan(0);
     }
 
     const first = errors[0]!;
 
     expect(codes).toContain(first.code);
 
-    for (const m of mentions) {
-      expect(errors.map((e) => `${e.path ?? ''} ${e.message}`).join('\n')).toContain(m);
+    for (const mention of mentions) {
+      expect(errors.map((error) => `${error.path ?? ''} ${error.message}`).join('\n')).toContain(
+        mention,
+      );
     }
 
     if (path !== undefined) {
-      expect(errors.map((e) => e.path)).toContain(path);
+      expect(errors.map((error) => error.path)).toContain(path);
     }
   });
 });
@@ -222,7 +224,7 @@ describe('П4: заведомо плохие файлы отклоняются �
 describe('П4: граница версии формата', () => {
   const doc = () =>
     JSON.parse(readFixture('good', 'chat-overview.schema.json')) as Record<string, unknown>;
-  const withVersion = (v: unknown) => JSON.stringify({ ...doc(), formatVersion: v });
+  const withVersion = (value: unknown) => JSON.stringify({ ...doc(), formatVersion: value });
 
   it('текущая версия принимается', () => {
     expect(parseSchemaFile(withVersion(SCHEMA_FORMAT_VERSION)).ok).toBe(true);
@@ -230,19 +232,19 @@ describe('П4: граница версии формата', () => {
 
   it.each([SCHEMA_FORMAT_VERSION + 1, SCHEMA_FORMAT_VERSION + 2, 99, 1000000])(
     'версия %s новее поддерживаемой: код newer_version',
-    (v) => {
-      const errors = appErrors('schema', withVersion(v));
+    (value) => {
+      const errors = appErrors('schema', withVersion(value));
 
-      expect(errors.map((e) => e.code)).toContain('newer_version');
-      expect(errors.map((e) => e.message).join('\n')).toContain(String(v));
+      expect(errors.map((error) => error.code)).toContain('newer_version');
+      expect(errors.map((error) => error.message).join('\n')).toContain(String(value));
     },
   );
 
-  it.each([0, -1, 1.5, '1', null, true, [], {}])('недопустимая версия %j отклонена', (v) => {
-    const errors = appErrors('schema', withVersion(v));
+  it.each([0, -1, 1.5, '1', null, true, [], {}])('недопустимая версия %j отклонена', (value) => {
+    const errors = appErrors('schema', withVersion(value));
 
     expect(errors.length).toBeGreaterThanOrEqual(1);
-    expect(errors.map((e) => e.code)).not.toContain('newer_version');
+    expect(errors.map((error) => error.code)).not.toContain('newer_version');
   });
 
   it('то же для project.json', () => {
@@ -254,7 +256,7 @@ describe('П4: граница версии формата', () => {
     expect(parseProjectFile(JSON.stringify({ ...project, formatVersion: 1 })).ok).toBe(true);
     const newer = appErrors('project', JSON.stringify({ ...project, formatVersion: 2 }));
 
-    expect(newer.map((e) => e.code)).toContain('newer_version');
+    expect(newer.map((error) => error.code)).toContain('newer_version');
     expect(
       appErrors('project', JSON.stringify({ ...project, formatVersion: 0 })).length,
     ).toBeGreaterThan(0);
@@ -282,8 +284,8 @@ describe('П4: странный текст на входе не бросает �
 
     expect(errors.length).toBeGreaterThanOrEqual(1);
 
-    for (const e of errors) {
-      expect(e.message.trim()).not.toBe('');
+    for (const error of errors) {
+      expect(error.message.trim()).not.toBe('');
     }
   });
 
@@ -315,7 +317,7 @@ describe('П4: отклонение не зависит от места дефе
     doc.nodes[7]!.id = doc.nodes[0]!.id;
     const errors = appErrors('schema', JSON.stringify(doc));
 
-    expect(errors.map((e) => e.code)).toContain('duplicate_id');
+    expect(errors.map((error) => error.code)).toContain('duplicate_id');
   });
 
   it('связь на несуществующий узел среди шести связей', () => {
@@ -324,14 +326,16 @@ describe('П4: отклонение не зависит от места дефе
     doc.edges[4]!.to.node = 'n_nowhere';
     const errors = appErrors('schema', JSON.stringify(doc));
 
-    expect(errors.map((e) => e.code)).toContain('dangling_edge');
-    expect(errors.map((e) => e.message).join('\n')).toContain('n_nowhere');
+    expect(errors.map((error) => error.code)).toContain('dangling_edge');
+    expect(errors.map((error) => error.message).join('\n')).toContain('n_nowhere');
   });
 
   it('связь, чей конец указывает на id другой связи, а не узла', () => {
     const doc = big();
 
     doc.edges[0]!.to.node = 'e_ws';
-    expect(appErrors('schema', JSON.stringify(doc)).map((e) => e.code)).toContain('dangling_edge');
+    expect(appErrors('schema', JSON.stringify(doc)).map((error) => error.code)).toContain(
+      'dangling_edge',
+    );
   });
 });

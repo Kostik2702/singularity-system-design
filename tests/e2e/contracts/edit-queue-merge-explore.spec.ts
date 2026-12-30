@@ -17,15 +17,30 @@ test.use({ locale: 'en-US' });
 type Rec = Record<string, unknown> & { id: string };
 type CFile = { edges: Record<string, Rec[]> };
 
-const rows = (page: Page) => tid(page, 'contract-row');
-const editor = (page: Page) => tid(page, 'contract-editor');
-const announcement = (page: Page) => tid(page, 'contracts-announcement');
-const behavior = (page: Page) =>
-  editor(page).getByRole('textbox', { name: 'Behavior', exact: true });
+function rows(page: Page) {
+  return tid(page, 'contract-row');
+}
+
+function editor(page: Page) {
+  return tid(page, 'contract-editor');
+}
+
+function announcement(page: Page) {
+  return tid(page, 'contracts-announcement');
+}
+
+function behavior(page: Page) {
+  return editor(page).getByRole('textbox', { name: 'Behavior', exact: true });
+}
+
 const MERGED = 'The message matched the message on 1 connection and is now shared';
 const USED_ON_2 = 'This message is used on 2 connections';
 
-async function diskC(page: Page, cPath: string, until: (c: CFile) => boolean): Promise<CFile> {
+async function diskC(
+  page: Page,
+  cPath: string,
+  until: (contractsFile: CFile) => boolean,
+): Promise<CFile> {
   let last: CFile = { edges: {} };
 
   await expect
@@ -48,26 +63,32 @@ async function diskC(page: Page, cPath: string, until: (c: CFile) => boolean): P
   return last;
 }
 
-const desc = (c: CFile, edgeId: string): unknown => c.edges[edgeId]?.[0]?.['description'];
-const m = (id: string, extra: Record<string, unknown> = {}) => ({
-  id,
-  form: 'async',
-  name: 'OrderCreated',
-  channel: 'orders',
-  direction: 'forward',
-  ...extra,
-});
+function desc(contractsFile: CFile, edgeId: string): unknown {
+  return contractsFile.edges[edgeId]?.[0]?.['description'];
+}
+
+function message(id: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    form: 'async',
+    name: 'OrderCreated',
+    channel: 'orders',
+    direction: 'forward',
+    ...extra,
+  };
+}
+
 /** R3-1: out (e_oq) «Order created», in (e_qb) «Order» — одно имя@канал, разное содержимое (FR-71 п.2). */
 const CONFLICT: World = {
   ...QUEUE_WORLD,
   contracts: {
-    e_oq: [m('m1', { description: 'Order created' })],
-    e_qb: [m('m3', { description: 'Order' })],
+    e_oq: [message('m1', { description: 'Order created' })],
+    e_qb: [message('m3', { description: 'Order' })],
   },
 };
 
-async function openFirst(page: Page, w: World, edgeId: string): Promise<string> {
-  const { cPath } = await openWorld(page, w);
+async function openFirst(page: Page, world: World, edgeId: string): Promise<string> {
+  const { cPath } = await openWorld(page, world);
 
   await clickEdge(page, edgeId);
   await enterContracts(page);
@@ -103,15 +124,15 @@ test.describe('исследование', () => {
     // в файл слитое состояние не попало или вернулось: снимка нет (модель равна диску) либо оба описания исходные
     await expect
       .poll(async () => {
-        const t = await fileText(page, cPath);
+        const text = await fileText(page, cPath);
 
-        if (t === null) {
+        if (text === null) {
           return 'unwritten';
         }
 
-        const f = JSON.parse(t) as CFile;
+        const contractsFile = JSON.parse(text) as CFile;
 
-        return `${String(desc(f, 'e_oq'))}/${String(desc(f, 'e_qb'))}`;
+        return `${String(desc(contractsFile, 'e_oq'))}/${String(desc(contractsFile, 'e_qb'))}`;
       })
       .toMatch(/^(unwritten|Order created\/Order)$/);
     await expect(tid(page, 'btn-undo')).toBeDisabled();
@@ -123,10 +144,10 @@ test.describe('исследование', () => {
     await page.keyboard.press('Tab');
     await expect(announcement(page)).toContainText(MERGED);
     const inEditor = await page.evaluate(() => {
-      const a = document.activeElement;
+      const active = document.activeElement;
       const ed = document.querySelector('[data-testid="contract-editor"]');
 
-      return a !== null && a !== document.body && ed !== null && ed.contains(a);
+      return active !== null && active !== document.body && ed !== null && ed.contains(active);
     });
 
     expect(inEditor).toBe(true);
@@ -135,14 +156,14 @@ test.describe('исследование', () => {
   test('X3 пример сообщения: совпадение на время набора не переписывает пример на in', async ({
     page,
   }) => {
-    const w: World = {
+    const world: World = {
       ...QUEUE_WORLD,
       contracts: {
-        e_oq: [m('m1', { example: '{"id":12}' })],
-        e_qb: [m('m3', { example: '{"id":1}' })],
+        e_oq: [message('m1', { example: '{"id":12}' })],
+        e_qb: [message('m3', { example: '{"id":1}' })],
       },
     };
-    const cPath = await openFirst(page, w, 'e_oq');
+    const cPath = await openFirst(page, world, 'e_oq');
     const ex = editor(page).getByRole('textbox', { name: 'Message example', exact: true });
 
     await ex.click();
@@ -152,9 +173,13 @@ test.describe('исследование', () => {
     await expect(ex).toHaveValue('{"id":1}');
     await page.keyboard.type('3');
     await page.keyboard.press('Tab');
-    const c = await diskC(page, cPath, (f) => f.edges['e_oq']?.[0]?.['example'] === '{"id":13}');
+    const contractsFile = await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges['e_oq']?.[0]?.['example'] === '{"id":13}',
+    );
 
-    expect(c.edges['e_qb']?.[0]?.['example']).toBe('{"id":1}');
+    expect(contractsFile.edges['e_qb']?.[0]?.['example']).toBe('{"id":1}');
     await expect(page.getByText(MERGED)).toHaveCount(0);
   });
 
@@ -168,7 +193,7 @@ test.describe('исследование', () => {
     await page.keyboard.type(' D');
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(tid(page, 'contract-detail')).toContainText('Order created D');
-    await diskC(page, cPath, (f) => desc(f, 'e_oq') === 'Order created D');
+    await diskC(page, cPath, (contractsFile) => desc(contractsFile, 'e_oq') === 'Order created D');
   });
 
   test('X5 Ctrl+S и сразу Tab: одна запись — одна отмена возвращает исходное описание', async ({
@@ -181,23 +206,23 @@ test.describe('исследование', () => {
     await page.keyboard.type(' 2');
     await page.keyboard.press('ControlOrMeta+S');
     await page.keyboard.press('Tab');
-    await diskC(page, cPath, (f) => desc(f, 'e_oq') === 'Order created 2');
+    await diskC(page, cPath, (contractsFile) => desc(contractsFile, 'e_oq') === 'Order created 2');
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('ControlOrMeta+Z');
     await expect(behavior(page)).toHaveValue('Order created');
-    await diskC(page, cPath, (f) => desc(f, 'e_oq') === 'Order created');
+    await diskC(page, cPath, (contractsFile) => desc(contractsFile, 'e_oq') === 'Order created');
   });
   test('X6 однострочное поле (код ошибки обработки): совпадение на время набора не переписывает копию на in', async ({
     page,
   }) => {
-    const w: World = {
+    const world: World = {
       ...QUEUE_WORLD,
       contracts: {
-        e_oq: [m('m1', { errors: [{ id: 'r1', code: 'E42' }] })],
-        e_qb: [m('m3', { errors: [{ id: 'r1', code: 'E4' }] })],
+        e_oq: [message('m1', { errors: [{ id: 'r1', code: 'E42' }] })],
+        e_qb: [message('m3', { errors: [{ id: 'r1', code: 'E4' }] })],
       },
     };
-    const cPath = await openFirst(page, w, 'e_oq');
+    const cPath = await openFirst(page, world, 'e_oq');
     const code = editor(page).getByRole('textbox', { name: 'Code', exact: true });
 
     await code.click();
@@ -206,11 +231,15 @@ test.describe('исследование', () => {
     await expect(code).toHaveValue('E4');
     await page.keyboard.type('7');
     await page.keyboard.press('Tab');
-    const codeOf = (f: CFile, e: string) =>
-      ((f.edges[e]?.[0]?.['errors'] as Rec[] | undefined) ?? [])[0]?.['code'];
-    const c = await diskC(page, cPath, (f) => codeOf(f, 'e_oq') === 'E47');
+    const codeOf = (contractsFile: CFile, edgeId: string) =>
+      ((contractsFile.edges[edgeId]?.[0]?.['errors'] as Rec[] | undefined) ?? [])[0]?.['code'];
+    const contractsFile = await diskC(
+      page,
+      cPath,
+      (contractsFile) => codeOf(contractsFile, 'e_oq') === 'E47',
+    );
 
-    expect(codeOf(c, 'e_qb')).toBe('E4');
+    expect(codeOf(contractsFile, 'e_qb')).toBe('E4');
     await expect(page.getByText(MERGED)).toHaveCount(0);
   });
 });

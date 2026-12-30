@@ -22,10 +22,10 @@ const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.
 
 type Entry = [id: string, name: string, file: string];
 
-const T: Record<
+const texts: Record<
   Lang,
   {
-    bar: (f: string, kept: string, names: string) => string;
+    bar: (file: string, kept: string, names: string) => string;
     close: string;
     toSchema: string;
     toList: string;
@@ -58,8 +58,8 @@ const T: Record<
   },
 };
 
-const sheet = (id: string, node: string): string =>
-  JSON.stringify({
+function sheet(id: string, node: string): string {
+  return JSON.stringify({
     formatVersion: 1,
     id,
     kind: 'architecture',
@@ -76,16 +76,19 @@ const sheet = (id: string, node: string): string =>
       edges: { e_1: { waypoints: [] } },
     },
   });
-const contracts = (schemaId: string): string =>
-  JSON.stringify({
+}
+
+function contracts(schemaId: string): string {
+  return JSON.stringify({
     formatVersion: 1,
     schemaId,
     edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: `/of/${schemaId}` }] },
   });
+}
 
-const X: Entry = ['sch_x', 'Orders', 'schemas/x.json'];
-const Z: Entry = ['sch_z', 'Delivery', 'schemas/z.json'];
-const Y: Entry = ['sch_y', 'Payment', 'schemas/x.json'];
+const SCHEMA_X: Entry = ['sch_x', 'Orders', 'schemas/x.json'];
+const SCHEMA_Z: Entry = ['sch_z', 'Delivery', 'schemas/z.json'];
+const SCHEMA_Y: Entry = ['sch_y', 'Payment', 'schemas/x.json'];
 
 /** The files of the folder; of the entries of one file the last one is inside it. */
 function folderOf(entries: readonly Entry[]): Record<string, string> {
@@ -124,7 +127,7 @@ interface Start {
 
 async function start(
   page: Page,
-  { lang = 'en', theme = 'light', entries = [X, Z, Y], small }: Start = {},
+  { lang = 'en', theme = 'light', entries = [SCHEMA_X, SCHEMA_Z, SCHEMA_Y], small }: Start = {},
 ) {
   const files = folderOf(entries);
 
@@ -132,10 +135,12 @@ async function start(
   await fakeTauri(page);
   await page.addInitScript(
     (all) => {
-      const w = window as unknown as { __FAKE_TAURI__: { put(path: string, text: string): void } };
+      const testWindow = window as unknown as {
+        __FAKE_TAURI__: { put(path: string, text: string): void };
+      };
 
       for (const [path, text] of Object.entries(all)) {
-        w.__FAKE_TAURI__.put(path, text);
+        testWindow.__FAKE_TAURI__.put(path, text);
       }
     },
     {
@@ -159,16 +164,31 @@ async function open(page: Page, options: Start = {}) {
   return files;
 }
 
-const folder = async (page: Page): Promise<Record<string, string>> =>
-  Object.fromEntries(Object.entries(await diskFiles(page)).filter(([p]) => p.startsWith(DIR)));
-const bars = (page: Page): Locator =>
-  page.getByRole('status').filter({ hasText: /project\.json (will be|исправится|виправиться)/ });
-const closer = (page: Page, file: string, lang: Lang): Locator =>
-  bars(page).filter({ hasText: file }).getByRole('button', { name: T[lang].close, exact: true });
-const item = (page: Page, name: string): Locator =>
-  tid(page, 'schema-item').filter({ hasText: name });
-const rowButton = (page: Page, name: string): Locator =>
-  item(page, name).getByRole('button').first();
+async function folder(page: Page): Promise<Record<string, string>> {
+  return Object.fromEntries(
+    Object.entries(await diskFiles(page)).filter(([key]) => key.startsWith(DIR)),
+  );
+}
+
+function bars(page: Page): Locator {
+  return page
+    .getByRole('status')
+    .filter({ hasText: /project\.json (will be|исправится|виправиться)/ });
+}
+
+function closer(page: Page, file: string, lang: Lang): Locator {
+  return bars(page)
+    .filter({ hasText: file })
+    .getByRole('button', { name: texts[lang].close, exact: true });
+}
+
+function item(page: Page, name: string): Locator {
+  return tid(page, 'schema-item').filter({ hasText: name });
+}
+
+function rowButton(page: Page, name: string): Locator {
+  return item(page, name).getByRole('button').first();
+}
 
 for (const lang of LANGS) {
   test(`S-1, S-9 ${lang}: a common row, the schemas that stay open with what is theirs, the bar`, async ({
@@ -179,11 +199,11 @@ for (const lang of LANGS) {
 
     await expect(row).toBeEnabled();
     await expect(row).toContainText('Shop');
-    await expect(row).toContainText(T[lang].count);
+    await expect(row).toContainText(texts[lang].count);
     await expect(tid(page, 'project-error')).toHaveCount(0);
     await row.click();
     await expect(tid(page, 'canvas-node').filter({ hasText: 'Node sch_z' })).toBeVisible();
-    await expect(bars(page)).toHaveText([T[lang].bar('schemas/x.json', 'Payment', 'Orders')]);
+    await expect(bars(page)).toHaveText([texts[lang].bar('schemas/x.json', 'Payment', 'Orders')]);
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(tid(page, 'schema-item')).toHaveCount(2);
     await rowButton(page, 'Payment').click();
@@ -201,7 +221,7 @@ test('S-21, S-11: only the close button takes the bar away; after a save the nex
   page,
 }) => {
   await open(page);
-  const text = T.en.bar('schemas/x.json', 'Payment', 'Orders');
+  const text = texts.en.bar('schemas/x.json', 'Payment', 'Orders');
 
   await rowButton(page, 'Payment').click();
   await expect(tid(page, 'canvas-node').filter({ hasText: 'Node sch_y' })).toBeVisible();
@@ -227,29 +247,34 @@ test('S-21, S-11: only the close button takes the bar away; after a save the nex
   await expect(bars(page)).toHaveCount(0);
 });
 
-const long = (letter: string): string => letter.repeat(120);
-/** `n` files, each named by two entries, all the names of 120 characters without a space. */
-const many = (n: number): Entry[] => [
-  Z,
-  ...Array.from({ length: n }, (_, i): Entry[] => [
-    [`sch_a${i}`, long('Щ'), `schemas/f${i}.json`],
-    [`sch_b${i}`, long('W'), `schemas/f${i}.json`],
-  ]).flat(),
-];
+function long(letter: string): string {
+  return letter.repeat(120);
+}
+
+/** `count` files, each named by two entries, all the names of 120 characters without a space. */
+function many(count: number): Entry[] {
+  return [
+    SCHEMA_Z,
+    ...Array.from({ length: count }, (_, i): Entry[] => [
+      [`sch_a${i}`, long('Щ'), `schemas/f${i}.json`],
+      [`sch_b${i}`, long('W'), `schemas/f${i}.json`],
+    ]).flat(),
+  ];
+}
 
 /** Whole in the window, on top at its middle, and no text of the bar under it. */
 async function reachable(page: Page, button: Locator): Promise<void> {
   const seen = await button.evaluate((el) => {
-    const b = el.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
     const text = document.createRange();
 
     text.selectNodeContents(el.parentElement!.querySelector('span')!);
 
     return {
-      whole: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight,
-      size: [b.width, b.height],
-      onTop: el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)),
-      covered: [...text.getClientRects()].some((r) => r.right > b.left + 0.5),
+      whole: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+      size: [box.width, box.height],
+      onTop: el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
+      covered: [...text.getClientRects()].some((rect) => rect.right > box.left + 0.5),
       page: document.documentElement.scrollWidth > innerWidth,
       main: (() => {
         const main = el.closest('main')!;
@@ -272,13 +297,17 @@ async function reachable(page: Page, button: Locator): Promise<void> {
 /** Turns the wheel over the bars until the button is inside their area: two bars of long names are higher (SSD-914). */
 async function bring(page: Page, button: Locator): Promise<void> {
   const area = tid(page, 'warning-bars');
-  const a = (await area.boundingBox())!;
+  const areaBox = (await area.boundingBox())!;
 
-  await page.mouse.move(a.x + 100, a.y + a.height / 2);
+  await page.mouse.move(areaBox.x + 100, areaBox.y + areaBox.height / 2);
   await expect
     .poll(async () => {
-      const b = (await button.boundingBox())!;
-      const off = Math.round(b.y < a.y ? b.y - a.y : Math.max(0, b.y + b.height - a.y - a.height));
+      const buttonBox = (await button.boundingBox())!;
+      const off = Math.round(
+        buttonBox.y < areaBox.y
+          ? buttonBox.y - areaBox.y
+          : Math.max(0, buttonBox.y + buttonBox.height - areaBox.y - areaBox.height),
+      );
 
       if (off !== 0) {
         await page.mouse.wheel(0, off);
@@ -331,9 +360,9 @@ for (const view of ['schema', 'contracts'] as const) {
   test(`five files with long names, a failed save, ${view}: from the top down every button is reached, then the error`, async ({
     page,
   }) => {
-    const n = 5;
+    const count = 5;
 
-    await open(page, { lang: 'ru', entries: many(n) });
+    await open(page, { lang: 'ru', entries: many(count) });
     // the disk refuses every write from now on
     await page.evaluate(() => {
       type Invoke = (cmd: string, args: unknown, options: unknown) => Promise<unknown>;
@@ -357,14 +386,14 @@ for (const view of ['schema', 'contracts'] as const) {
     }
 
     await page.setViewportSize({ width: 960, height: 600 });
-    await expect(bars(page)).toHaveCount(n);
+    await expect(bars(page)).toHaveCount(count);
 
-    for (let i = 0; i < n; i += 1) {
+    for (let i = 0; i < count; i += 1) {
       const button = closer(page, `f${i}.json`, 'ru');
 
       await reachable(page, button);
       await button.click();
-      await expect(bars(page)).toHaveCount(n - 1 - i);
+      await expect(bars(page)).toHaveCount(count - 1 - i);
     }
 
     const error = page.getByRole('alert');
@@ -378,9 +407,9 @@ for (const view of ['schema', 'contracts'] as const) {
 test('S-25 the close button pressed with Enter: where the focus goes', async ({ page }) => {
   await open(page, {
     entries: [
-      Z,
-      X,
-      Y,
+      SCHEMA_Z,
+      SCHEMA_X,
+      SCHEMA_Y,
       ['sch_a', 'A', 'schemas/a.json'],
       ['sch_b', 'B', 'schemas/a.json'],
       ['sch_c', 'C', 'schemas/c.json'],
@@ -397,21 +426,21 @@ test('S-25 the close button pressed with Enter: where the focus goes', async ({ 
   await closer(page, 'a.json', 'en').focus();
   await page.keyboard.press('Enter');
   await expect(bars(page)).toHaveCount(1);
-  await expect(page.getByRole('button', { name: T.en.toSchema })).toBeFocused();
+  await expect(page.getByRole('button', { name: texts.en.toSchema })).toBeFocused();
   await tid(page, 'contract-row').getByRole('button').first().click();
-  await expect(page.getByRole('button', { name: T.en.toList })).toBeVisible();
+  await expect(page.getByRole('button', { name: texts.en.toList })).toBeVisible();
   await closer(page, 'c.json', 'en').focus();
   await page.keyboard.press('Enter');
   await expect(bars(page)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: T.en.toList })).toBeFocused();
+  await expect(page.getByRole('button', { name: texts.en.toList })).toBeFocused();
 });
 
 test('S-25 no schema has opened: the first row takes the focus', async ({ page }) => {
-  await start(page, { entries: [X, Y, Z] });
+  await start(page, { entries: [SCHEMA_X, SCHEMA_Y, SCHEMA_Z] });
   await page.evaluate(
     ([path, text]) =>
       (
-        window as unknown as { __FAKE_TAURI__: { put(p: string, t: string): void } }
+        window as unknown as { __FAKE_TAURI__: { put(path: string, text: string): void } }
       ).__FAKE_TAURI__.put(path!, text!),
     [
       `${DIR}/schemas/x.json`,

@@ -4,7 +4,7 @@
 // tests/e2e/save/foreign-project.spec.ts, S-18 in create-dialog.test.tsx.
 import { afterEach, describe, expect, it } from 'vitest';
 import { listProjects } from '@/storage/projects';
-import { Tap, X, Z, ok } from '@tests/storage/stale-project/support';
+import { Tap, SCHEMA_X, SCHEMA_Z, ok } from '@tests/storage/stale-project/support';
 import {
   KINDS,
   MANIFEST,
@@ -13,12 +13,16 @@ import {
   cleanup,
   treeOf,
 } from '@tests/storage/foreign-project/support';
-import { FORWARD, REVERSED, room, until } from './room';
+import { FORWARD, REVERSED, createRoom, until } from './room';
 
 afterEach(cleanup);
 const MISMATCH = 'project_mismatch';
+
 /** Longer than two autosaves (1 s each). */
-const twoAutosaves = () => new Promise<void>((resolve) => setTimeout(resolve, 2300));
+function twoAutosaves() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 2300));
+}
+
 const BROKEN = '<<<<<<< HEAD\n{"was": "mine"}';
 
 describe('S-13 contracts written at the moment of the swap are not taken for saved', () => {
@@ -26,32 +30,32 @@ describe('S-13 contracts written at the moment of the swap are not taken for sav
     ['before the empty file is written', 'writeText', XC, 1],
     ['before the second reading of project.json', 'readText', MANIFEST, 2],
   ] as const)('the folder is swapped %s', async (_label, op, path, nth) => {
-    const r = await room();
+    const room = await createRoom();
 
-    await r.w.put(XC, BROKEN);
-    const s = await r.start();
+    await room.w.put(XC, BROKEN);
+    const screen = await room.start();
 
-    await s.open().contracts.enter();
-    expect(s.editor().contracts.kind).toBe('blocked');
-    s.st.before(op, path, nth, r.swap);
-    const refused = await s
+    await screen.open().contracts.enter();
+    expect(screen.editor().contracts.kind).toBe('blocked');
+    screen.st.before(op, path, nth, room.swap);
+    const refused = await screen
       .open()
       .contracts.startOver()
       .then(
         () => 'done',
-        (error: unknown) => s.codeOf(error),
+        (error: unknown) => screen.codeOf(error),
       );
 
     expect(refused).toBe(MISMATCH);
-    expect(s.editor().contracts.kind).toBe('blocked');
-    await r.back();
-    const copies = async () => (await r.w.names()).filter((n) => n.endsWith('.bak.json'));
+    expect(screen.editor().contracts.kind).toBe('blocked');
+    await room.back();
+    const copies = async () => (await room.w.names()).filter((name) => name.endsWith('.bak.json'));
 
     expect(await copies()).toHaveLength(1);
-    expect(await s.open().contracts.startOver()).not.toBeNull();
-    expect(s.editor().contracts.kind).toBe('ready');
+    expect(await screen.open().contracts.startOver()).not.toBeNull();
+    expect(screen.editor().contracts.kind).toBe('ready');
     // the empty file of the refused start may get a copy of its own (G-18), the broken one has exactly one
-    const kept = await Promise.all((await copies()).map((n) => r.w.get(`schemas/${n}`)));
+    const kept = await Promise.all((await copies()).map((copy) => room.w.get(`schemas/${copy}`)));
 
     expect(kept.filter((content) => content === BROKEN)).toHaveLength(1);
 
@@ -60,112 +64,116 @@ describe('S-13 contracts written at the moment of the swap are not taken for sav
       expect(kept).toHaveLength(1);
     }
 
-    expect(JSON.parse(await r.w.get(XC))).toEqual({ formatVersion: 1, schemaId: X.id, edges: {} });
+    expect(JSON.parse(await room.w.get(XC))).toEqual({
+      formatVersion: 1,
+      schemaId: SCHEMA_X.id,
+      edges: {},
+    });
   });
 });
 
 describe('S-16 the question of a way out names the reason', () => {
   it.each(['the projects', 'Z'])('autosave on: the way to %s', async (where) => {
-    const r = await room('memory', { autosave: true });
-    const s = await r.start();
+    const room = await createRoom('memory', { autosave: true });
+    const screen = await room.start();
 
-    await r.swap();
-    s.move(40);
+    await room.swap();
+    screen.move(40);
 
     if (where === 'Z') {
-      s.session.select(Z.id);
+      screen.session.select(SCHEMA_Z.id);
     } else {
-      s.session.leave();
+      screen.session.leave();
     }
 
-    const question = await s.asked();
+    const question = await screen.asked();
 
-    expect(s.codeOf(question.error)).toBe(MISMATCH);
+    expect(screen.codeOf(question.error)).toBe(MISMATCH);
     expect(question.hasHalfSavedLink ?? false).toBe(false);
-    await r.intact();
+    await room.intact();
   });
 
   it.each([true, false])('the window is closed, autosave %s', async (autosave) => {
-    const r = await room('memory', { autosave });
-    const s = await r.start();
+    const room = await createRoom('memory', { autosave });
+    const screen = await room.start();
 
-    await r.swap();
-    s.move(40);
-    const closing = s.close();
-    let state = await s.closing();
+    await room.swap();
+    screen.move(40);
+    const closing = screen.close();
+    let state = await screen.closing();
 
     if (!autosave) {
       expect(state.error).toBeNull();
-      s.guard.answer('save');
-      await until(() => expect(s.guard.getState().error).not.toBeNull());
-      state = await s.closing();
+      screen.guard.answer('save');
+      await until(() => expect(screen.guard.getState().error).not.toBeNull());
+      state = await screen.closing();
     }
 
-    expect(s.codeOf(state.error)).toBe(MISMATCH);
+    expect(screen.codeOf(state.error)).toBe(MISMATCH);
     expect(state.hasHalfSavedLink ?? false).toBe(false);
-    await r.intact();
-    s.guard.answer('cancel');
+    await room.intact();
+    screen.guard.answer('cancel');
     await closing.done;
     expect(closing.stopped()).toBe(true);
-    expect(s.editor().schema.layout.nodes.n_1).toMatchObject({ x: 40 });
+    expect(screen.editor().schema.layout.nodes.n_1).toMatchObject({ x: 40 });
   });
 });
 
 describe.each(KINDS)('S-19 the folder came back, nothing is opened anew: %s', (kind) => {
   it.each(['presses Save', 'moves one more node'])('the person %s', async (what) => {
-    const r = await room(kind, { autosave: true });
-    const s = await r.start();
+    const room = await createRoom(kind, { autosave: true });
+    const screen = await room.start();
 
-    await s.open().contracts.enter();
-    const files = Object.keys(await r.now()).sort();
-    const list = s.list();
+    await screen.open().contracts.enter();
+    const files = Object.keys(await room.now()).sort();
+    const list = screen.list();
 
-    await r.swap();
-    s.move(40);
-    s.retitle('edited');
-    await until(() => expect(s.status()).toBe('error'));
-    expect(s.failure()).toBe(MISMATCH);
-    expect(s.editor().schema.layout.nodes.n_1).toMatchObject({ x: 40 });
-    await r.intact();
-    await r.back();
+    await room.swap();
+    screen.move(40);
+    screen.retitle('edited');
+    await until(() => expect(screen.status()).toBe('error'));
+    expect(screen.failure()).toBe(MISMATCH);
+    expect(screen.editor().schema.layout.nodes.n_1).toMatchObject({ x: 40 });
+    await room.intact();
+    await room.back();
 
     if (what === 'presses Save') {
-      await s.save();
+      await screen.save();
     } else {
-      s.move(55);
+      screen.move(55);
     }
 
-    await until(() => expect(s.status()).toBe('saved'));
-    expect(s.failure()).toBeNull();
-    expect(s.session.unsavedWork.operationError()).toBeNull();
-    expect(await r.nodeOnDisk()).toBe(what === 'presses Save' ? 40 : 55);
-    expect(await r.titleOnDisk()).toBe('edited');
-    expect(Object.keys(await r.now()).sort()).toEqual(files);
-    expect(s.list()).toEqual(list);
-    expect((await r.w.raw()).id).toBe('prj_1');
-    expect(await treeOf(r.inner, r.inner.join(r.root, 'proj-new'))).toEqual(r.theirs);
-    await r.w.healthy();
+    await until(() => expect(screen.status()).toBe('saved'));
+    expect(screen.failure()).toBeNull();
+    expect(screen.session.unsavedWork.operationError()).toBeNull();
+    expect(await room.nodeOnDisk()).toBe(what === 'presses Save' ? 40 : 55);
+    expect(await room.titleOnDisk()).toBe('edited');
+    expect(Object.keys(await room.now()).sort()).toEqual(files);
+    expect(screen.list()).toEqual(list);
+    expect((await room.w.raw()).id).toBe('prj_1');
+    expect(await treeOf(room.inner, room.inner.join(room.root, 'proj-new'))).toEqual(room.theirs);
+    await room.w.healthy();
   });
 });
 
 describe.each(KINDS)('S-20 "Don\'t save" lets go and nothing is written after it: %s', (kind) => {
   it.each(['to the projects', 'and closes the window'])('the person goes %s', async (way) => {
-    const r = await room(kind, { autosave: true });
-    const s = await r.start();
+    const room = await createRoom(kind, { autosave: true });
+    const screen = await room.start();
 
-    await r.swap();
-    const old = await treeOf(r.inner, r.aside);
+    await room.swap();
+    const old = await treeOf(room.inner, room.aside);
 
-    s.move(40);
+    screen.move(40);
 
     if (way === 'to the projects') {
-      s.session.leave();
-      await s.asked();
-      s.session.answerLeave('discard');
-      await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
-      s.session.dispose();
-      const list = ok(await listProjects(new Tap(r.inner), r.root));
-      const shown = list.map((p) => ('error' in p ? p.dir : p.manifest));
+      screen.session.leave();
+      await screen.asked();
+      screen.session.answerLeave('discard');
+      await until(() => expect(screen.onLeave).toHaveBeenCalledTimes(1));
+      screen.session.dispose();
+      const list = ok(await listProjects(new Tap(room.inner), room.root));
+      const shown = list.map((project) => ('error' in project ? project.dir : project.manifest));
 
       expect(shown).toContainEqual(
         expect.objectContaining({
@@ -175,48 +183,48 @@ describe.each(KINDS)('S-20 "Don\'t save" lets go and nothing is written after it
         }),
       );
     } else {
-      const closing = s.close();
+      const closing = screen.close();
 
-      await s.closing();
-      s.guard.answer('discard');
+      await screen.closing();
+      screen.guard.answer('discard');
       await closing.done;
       expect(closing.stopped()).toBe(false);
     }
 
     await twoAutosaves();
-    await r.intact();
-    expect(await treeOf(r.inner, r.aside)).toEqual(old);
+    await room.intact();
+    expect(await treeOf(room.inner, room.aside)).toEqual(old);
   });
 });
 
 describe('S-22 a refusal does not change the list of the window', () => {
-  type Screen = Awaited<ReturnType<Awaited<ReturnType<typeof room>>['start']>>;
-  const acts: Record<string, (s: Screen) => Promise<{ ok: boolean; error?: unknown }>> = {
-    'creates W': (s) => s.session.create('w'),
-    'renames Z': (s) => s.session.rename(Z.id, 'New'),
-    'deletes Z': (s) => s.session.remove(Z.id),
+  type Screen = Awaited<ReturnType<Awaited<ReturnType<typeof createRoom>>['start']>>;
+  const acts: Record<string, (screen: Screen) => Promise<{ ok: boolean; error?: unknown }>> = {
+    'creates W': (screen) => screen.session.create('w'),
+    'renames Z': (screen) => screen.session.rename(SCHEMA_Z.id, 'New'),
+    'deletes Z': (screen) => screen.session.remove(SCHEMA_Z.id),
   };
 
   it.each(Object.keys(acts))('the person %s', async (what) => {
-    const r = await room();
-    const s = await r.start();
-    const list = s.list();
+    const room = await createRoom();
+    const screen = await room.start();
+    const list = screen.list();
 
-    await r.swap();
-    expect(await acts[what]!(s)).toMatchObject({ ok: false, error: { code: MISMATCH } });
-    expect(s.list()).toEqual(list);
-    expect(s.open().schemaId).toBe(X.id);
-    expect(s.status()).toBe('saved');
-    await r.intact();
-    s.session.leave();
-    await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
-    expect(s.question()).toBeNull();
-    await r.back();
-    const again = await r.start();
+    await room.swap();
+    expect(await acts[what]!(screen)).toMatchObject({ ok: false, error: { code: MISMATCH } });
+    expect(screen.list()).toEqual(list);
+    expect(screen.open().schemaId).toBe(SCHEMA_X.id);
+    expect(screen.status()).toBe('saved');
+    await room.intact();
+    screen.session.leave();
+    await until(() => expect(screen.onLeave).toHaveBeenCalledTimes(1));
+    expect(screen.question()).toBeNull();
+    await room.back();
+    const again = await room.start();
 
     expect(again.list()).toEqual(list);
     expect(await acts[what]!(again)).toEqual({ ok: true });
-    const names = (await r.w.entries()).map((e) => e.name);
+    const names = (await room.w.entries()).map((entry) => entry.name);
 
     expect(names).toEqual(
       { 'creates W': ['x', 'z', 'w'], 'renames Z': ['x', 'New'], 'deletes Z': ['x'] }[what],
@@ -226,13 +234,13 @@ describe('S-22 a refusal does not change the list of the window', () => {
 
 describe('a reversal and the folder of another project', () => {
   const reversed = async (autosave = false) => {
-    const r = await room('memory', { autosave });
-    const s = await r.start();
+    const room = await createRoom('memory', { autosave });
+    const screen = await room.start();
 
-    await s.open().contracts.enter();
-    expect(await r.pair()).toEqual(FORWARD);
+    await screen.open().contracts.enter();
+    expect(await room.pair()).toEqual(FORWARD);
 
-    return { r, s };
+    return { r: room, s: screen };
   };
 
   /** The contracts and the date are written into the own folder, the schema is not yet. */
@@ -249,7 +257,7 @@ describe('a reversal and the folder of another project', () => {
       await s.save();
     }
 
-    expect(s.st.log.map((c) => `${c.op} ${c.path.slice(r.dir.length + 1)}`)).toEqual([
+    expect(s.st.log.map((call) => `${call.op} ${call.path.slice(r.dir.length + 1)}`)).toEqual([
       'readText project.json',
       'readBytes schemas/x.json',
       `writeText ${XC}`,
@@ -318,7 +326,7 @@ describe('a reversal and the folder of another project', () => {
     const { r, s } = await half();
 
     await r.back();
-    s.st.break('writeText', X.file);
+    s.st.break('writeText', SCHEMA_X.file);
     await s.save();
     expect(s.failure()).toBe('io');
     s.session.leave();
@@ -348,7 +356,7 @@ describe('a reversal and the folder of another project', () => {
         expect(closing.stopped()).toBe(false);
       } else {
         if (way === 'to Z') {
-          s.session.select(Z.id);
+          s.session.select(SCHEMA_Z.id);
         } else {
           s.session.leave();
         }

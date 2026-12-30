@@ -21,7 +21,9 @@ test.use({ locale: 'en-US' });
 const BIG = 3_000_000;
 const SAVE_FAILED = 'Could not save the diagram.';
 
-const snapshotOf = (page: Page) => page.evaluate((k) => sessionStorage.getItem(k), SNAPSHOT_KEY);
+function snapshotOf(page: Page) {
+  return page.evaluate((key) => sessionStorage.getItem(key), SNAPSHOT_KEY);
+}
 
 async function describe(page: Page, name: string, length: number): Promise<void> {
   await selectNode(page, nodeByName(page, name));
@@ -106,10 +108,12 @@ test.describe('a snapshot that does not fit', () => {
     const fitted = await snapshotOf(page);
 
     await page.evaluate(
-      (n) =>
+      (count) =>
         (
-          window as unknown as { __SSD_TEST__: { putFile(p: string, t: string): Promise<void> } }
-        ).__SSD_TEST__.putFile('/zz/filler.json', 'x'.repeat(n)),
+          window as unknown as {
+            __SSD_TEST__: { putFile(path: string, text: string): Promise<void> };
+          }
+        ).__SSD_TEST__.putFile('/zz/filler.json', 'x'.repeat(count)),
       8_000_000,
     );
     await addSelectedNode(page, 'After', 360, 160);

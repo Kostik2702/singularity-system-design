@@ -9,7 +9,7 @@ import {
   holdNextRead,
   installProbe,
   onDisk,
-  probe,
+  readProbe,
   releaseRead,
   answerPicker,
 } from '@tests/e2e/save/foreign-picker';
@@ -35,8 +35,10 @@ const WARNING: Record<Lang, string> = {
 };
 const OUT = '/home/user/out';
 const EXPORT = `${DIR}/export`;
-const theirs = (names: string[]): Files =>
-  Object.fromEntries(names.map((n) => [`${EXPORT}/${n}`, `theirs ${n}`]));
+
+function theirs(names: string[]): Files {
+  return Object.fromEntries(names.map((name) => [`${EXPORT}/${name}`, `theirs ${name}`]));
+}
 
 test.use({ colorScheme: 'light' });
 test.beforeAll(async () => {
@@ -50,24 +52,27 @@ async function start(page: Page, lang: Lang = 'ru', settings: Record<string, unk
   await installProbe(page, MANIFEST);
 }
 
-const openExport = (page: Page) => tid(page, 'btn-export').first().click();
-const closeExport = async (page: Page) => {
+function openExport(page: Page) {
+  return tid(page, 'btn-export').first().click();
+}
+
+async function closeExport(page: Page) {
   await tid(page, 'export-cancel').click();
   await expect(tid(page, 'export-panel')).toHaveCount(0);
-};
+}
 
 /** Gives the window the time to have the answer of its own check; asserts nothing, the oracle of each test does. */
-const checked = async (page: Page, reads: number) => {
+async function checked(page: Page, reads: number) {
   const giveUpAt = Date.now() + 1_000;
 
-  while ((await probe(page)).reads < reads && Date.now() < giveUpAt) {
+  while ((await readProbe(page)).reads < reads && Date.now() < giveUpAt) {
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
   }
 
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
-};
+}
 
 async function withheld(page: Page, lang: Lang = 'ru') {
   await expect(tid(page, 'export-foreign-warning')).toHaveText(WARNING[lang]);
@@ -82,15 +87,17 @@ async function offered(page: Page, folder: string) {
 }
 
 /** The files of the disk but for the settings, where the chosen folder is remembered. */
-const disk = async (page: Page): Promise<Files> => {
+async function disk(page: Page): Promise<Files> {
   const all = await diskFiles(page);
 
   delete all[SETTINGS_FILE];
 
   return all;
-};
+}
 
-const added = (after: Files, before: Files) => Object.keys(after).filter((p) => !(p in before));
+function added(after: Files, before: Files) {
+  return Object.keys(after).filter((key) => !(key in before));
+}
 
 for (const lang of ['ru', 'uk', 'en'] as const) {
   for (const theme of ['light', 'dark'] as const) {
@@ -177,10 +184,10 @@ for (const row of S2) {
     await expect(tid(page, 'export-choose-folder')).toBeFocused();
     await expect(tid(page, 'export-error')).toHaveCount(0);
     await expect(tid(page, 'export-result')).toHaveCount(0);
-    expect((await probe(page)).picks).toBe(0);
+    expect((await readProbe(page)).picks).toBe(0);
     expect(await diskFiles(page)).toEqual(before);
     expect(await onDisk(page, EXPORT)).toBe(row.seeded);
-    expect((await probe(page)).writes.filter((p) => p.startsWith(DIR))).toEqual([]);
+    expect((await readProbe(page)).writes.filter((write) => write.startsWith(DIR))).toEqual([]);
   });
 }
 
@@ -276,24 +283,24 @@ for (const [state, text] of Object.entries(STATES)) {
     await closeExport(page);
     await page.evaluate(
       async ([path, value]) => {
-        const w = window as unknown as {
-          __TAURI_INTERNALS__: { invoke(c: string, a: unknown): Promise<unknown> };
-          __FAKE_TAURI__: { put(p: string, t: string): void };
+        const testWindow = window as unknown as {
+          __TAURI_INTERNALS__: { invoke(command: string, args: unknown): Promise<unknown> };
+          __FAKE_TAURI__: { put(path: string, text: string): void };
         };
 
-        await w.__TAURI_INTERNALS__.invoke('remove_entry', {
+        await testWindow.__TAURI_INTERNALS__.invoke('remove_entry', {
           path: `${path!.slice(0, -13)}/export`,
         });
 
         if (value === null) {
-          await w.__TAURI_INTERNALS__.invoke('remove_entry', { path });
+          await testWindow.__TAURI_INTERNALS__.invoke('remove_entry', { path });
         } else if (value !== undefined) {
-          w.__FAKE_TAURI__.put(path!, value);
+          testWindow.__FAKE_TAURI__.put(path!, value);
         }
       },
       [MANIFEST, text] as const,
     );
-    const was = (await probe(page)).reads;
+    const was = (await readProbe(page)).reads;
 
     await openExport(page);
     await offered(page, EXPORT);
@@ -302,7 +309,7 @@ for (const [state, text] of Object.entries(STATES)) {
     await checked(page, was);
     await offered(page, EXPORT);
     expect((await diskFiles(page))[`${EXPORT}/x.md`]).toBe(own);
-    const reads = (await probe(page)).reads - was;
+    const reads = (await readProbe(page)).reads - was;
 
     info.annotations.push({ type: 'reads', description: String(reads) });
     expect(reads).toBeLessThanOrEqual(2);
@@ -317,7 +324,7 @@ test('S-6: ответ прошлого открытия, пришедший по
   await openExport(page);
   await checked(page, 1);
   // control: the held read is the window's own check and nothing is warned before its answer
-  const first = await probe(page);
+  const first = await readProbe(page);
 
   expect(first.reads === 0 || first.held).toBe(true);
   await offered(page, EXPORT);
@@ -382,7 +389,7 @@ test('L3: Escape и повторные нажатия, пока проверка
   await page.keyboard.press('Escape');
   await page.mouse.click(5, 5);
   await expect(tid(page, 'export-panel')).toBeVisible();
-  expect((await probe(page)).reads).toBe(2);
+  expect((await readProbe(page)).reads).toBe(2);
   await releaseRead(page);
   await withheld(page);
   await expect(tid(page, 'export-choose-folder')).toBeFocused();
@@ -401,10 +408,12 @@ test('L4: «Экспортировать» дважды подряд до отв
   await holdNextRead(page);
   await tid(page, 'export-run').dblclick();
   await tid(page, 'export-run').click({ force: true });
-  expect((await probe(page)).reads).toBe(2);
+  expect((await readProbe(page)).reads).toBe(2);
   await releaseRead(page);
   await expect(tid(page, 'export-result')).toBeVisible();
-  expect((await probe(page)).writes.filter((p) => p.endsWith('.md'))).toEqual([`${DIR}/docs/x.md`]);
+  expect((await readProbe(page)).writes.filter((write) => write.endsWith('.md'))).toEqual([
+    `${DIR}/docs/x.md`,
+  ]);
 });
 
 test('L5: выгрузка удалась, проект подменили, нажали ещё раз: ни записи, список файлов убран', async ({

@@ -2,32 +2,38 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { describeContract } from './describe';
 import { readContract } from './read';
 
-const describeRaw = (raw: unknown, edgeType = 'http') =>
-  describeContract(readContract(raw), edgeType);
+function describeRaw(raw: unknown, edgeType = 'http') {
+  return describeContract(readContract(raw), edgeType);
+}
 
-const http = (extra: Record<string, unknown> = {}) => ({
-  id: 'c_1',
-  form: 'http',
-  method: 'POST',
-  path: '/oauth/token',
-  ...extra,
-});
-const res = (status: number, extra = {}) => ({ id: `r_${status}`, status, ...extra });
+function http(extra: Record<string, unknown> = {}) {
+  return {
+    id: 'c_1',
+    form: 'http',
+    method: 'POST',
+    path: '/oauth/token',
+    ...extra,
+  };
+}
+
+function res(status: number, extra = {}) {
+  return { id: `r_${status}`, status, ...extra };
+}
 
 describe('describeContract: a row of the table of FR-12', () => {
   it('HTTP: method and path, codes ascending - the successful apart from errors', () => {
-    const d = describeRaw(
+    const description = describeRaw(
       http({ title: 'Выдача токена', responses: [res(401), res(200), res(400)] }),
     );
 
-    expect(d.title).toBe('Выдача токена');
-    expect(d.signature).toBe('POST /oauth/token');
-    expect(d.outcomes).toEqual({ ok: ['200'], errors: ['400', '401'] });
-    expect(d.flow).not.toBeNull();
+    expect(description.title).toBe('Выдача токена');
+    expect(description.signature).toBe('POST /oauth/token');
+    expect(description.outcomes).toEqual({ ok: ['200'], errors: ['400', '401'] });
+    expect(description.flow).not.toBeNull();
   });
 
   it('gRPC: Service.Method, the name of the response, the statuses of errors', () => {
-    const d = describeRaw(
+    const description = describeRaw(
       {
         id: 'c',
         form: 'grpc',
@@ -40,27 +46,27 @@ describe('describeContract: a row of the table of FR-12', () => {
       'grpc',
     );
 
-    expect(d.signature).toBe('AuthService.Login · server-streaming');
-    expect(d.title).toBe('AuthService.Login · server-streaming');
-    expect(d.outcomes).toEqual({ ok: ['LoginReply'], errors: ['UNAUTHENTICATED'] });
-    expect(d.flow!.arrows[0]!.isStream).toBe(true);
+    expect(description.signature).toBe('AuthService.Login · server-streaming');
+    expect(description.title).toBe('AuthService.Login · server-streaming');
+    expect(description.outcomes).toEqual({ ok: ['LoginReply'], errors: ['UNAUTHENTICATED'] });
+    expect(description.flow!.arrows[0]!.isStream).toBe(true);
   });
 
   it.each(['server-streaming', 'bidi-streaming'])(
     'gRPC: %s without a response name and statuses keeps the stream arrow and the call kind (FR-12, FR-52)',
     (call) => {
-      const d = describeRaw(
+      const description = describeRaw(
         { id: 'c', form: 'grpc', service: 'feed.v1.Feed', method: 'Watch', call },
         'grpc',
       );
 
-      expect(d.signature).toBe(`feed.v1.Feed.Watch · ${call}`);
-      expect(d.flow!.arrows).toEqual([{ dir: 'backward', isStream: true, tags: [] }]);
+      expect(description.signature).toBe(`feed.v1.Feed.Watch · ${call}`);
+      expect(description.flow!.arrows).toEqual([{ dir: 'backward', isStream: true, tags: [] }]);
     },
   );
 
   it('WebSocket: the first message with its direction and the replies', () => {
-    const d = describeRaw(
+    const description = describeRaw(
       {
         id: 'c',
         form: 'websocket',
@@ -70,24 +76,24 @@ describe('describeContract: a row of the table of FR-12', () => {
       'websocket',
     );
 
-    expect(d.signature).toBe('chat.send');
-    expect(d.flow!.request.dir).toBe('backward');
-    expect(d.outcomes.ok).toEqual(['ack']);
+    expect(description.signature).toBe('chat.send');
+    expect(description.flow!.request.dir).toBe('backward');
+    expect(description.outcomes.ok).toEqual(['ack']);
   });
 
   it('Async: the name and the channel, no outcomes', () => {
-    const d = describeRaw(
+    const description = describeRaw(
       { id: 'c', form: 'async', name: 'OrderCreated', channel: 'orders', direction: 'forward' },
       'async',
     );
 
-    expect(d.signature).toBe('OrderCreated @ orders');
-    expect(d.outcomes).toEqual({ ok: [], errors: [] });
-    expect(d.flow!.arrows).toEqual([]);
+    expect(description.signature).toBe('OrderCreated @ orders');
+    expect(description.outcomes).toEqual({ ok: [], errors: [] });
+    expect(description.flow!.arrows).toEqual([]);
   });
 
   it('Data: the operation and the object, then the result', () => {
-    const d = describeRaw(
+    const description = describeRaw(
       {
         id: 'c',
         form: 'data',
@@ -98,12 +104,12 @@ describe('describeContract: a row of the table of FR-12', () => {
       'data',
     );
 
-    expect(d.signature).toBe('create orders');
-    expect(d.outcomes.ok).toEqual(['id']);
+    expect(description.signature).toBe('create orders');
+    expect(description.outcomes.ok).toEqual(['id']);
   });
 
   it('Generic: the name of the operation, the output and the error codes', () => {
-    const d = describeRaw(
+    const description = describeRaw(
       {
         id: 'c',
         form: 'generic',
@@ -114,8 +120,8 @@ describe('describeContract: a row of the table of FR-12', () => {
       'generic',
     );
 
-    expect(d.signature).toBe('UploadStatement');
-    expect(d.outcomes).toEqual({ ok: ['receiptId'], errors: ['E_AUTH'] });
+    expect(description.signature).toBe('UploadStatement');
+    expect(description.outcomes).toEqual({ ok: ['receiptId'], errors: ['E_AUTH'] });
   });
 });
 
@@ -215,36 +221,39 @@ describe('describeContract: a contract that cannot be read (FR-95)', () => {
     ['a damaged one', http({ method: 3, title: 'Сломан' }), 'http', 'Сломан'],
     ['one without a name', { id: 'c', form: 'graphql' }, 'graphql', null],
   ])('%s: no flow, flagged, no opinion about the rest', (_name, raw, signature, title) => {
-    const d = describeRaw(raw);
+    const description = describeRaw(raw);
 
-    expect(d.flow).toBeNull();
-    expect(d.title).toBe(title);
-    expect(d.signature).toBe(signature);
-    expect(d.flags).toEqual({
+    expect(description.flow).toBeNull();
+    expect(description.title).toBe(title);
+    expect(description.signature).toBe(signature);
+    expect(description.flags).toEqual({
       isIncomplete: false,
       hasFormMismatch: false,
       hasBrokenExample: false,
       isUnknownForm: true,
     });
-    expect(d.outcomes).toEqual({ ok: [], errors: [] });
-    expect(d.missing).toEqual([]);
-    expect(d.warnings).toEqual([]);
+    expect(description.outcomes).toEqual({ ok: [], errors: [] });
+    expect(description.missing).toEqual([]);
+    expect(description.warnings).toEqual([]);
   });
 
   it('a duplicate id is read-only as well', () => {
-    const d = describeContract({ isKnown: false, raw: http(), reason: 'duplicate_id' }, 'http');
+    const description = describeContract(
+      { isKnown: false, raw: http(), reason: 'duplicate_id' },
+      'http',
+    );
 
-    expect(d.flags.isUnknownForm).toBe(true);
-    expect(d.flow).toBeNull();
+    expect(description.flags.isUnknownForm).toBe(true);
+    expect(description.flow).toBeNull();
   });
 
   it('does not stumble over what is not an object', () => {
     for (const raw of [null, 'x', 5, []]) {
-      const d = describeContract({ isKnown: false, raw, reason: 'invalid' }, 'http');
+      const description = describeContract({ isKnown: false, raw, reason: 'invalid' }, 'http');
 
-      expect(d.title).toBeNull();
-      expect(d.signature).toBe('');
-      expect(d.flags.isUnknownForm).toBe(true);
+      expect(description.title).toBeNull();
+      expect(description.signature).toBe('');
+      expect(description.flags.isUnknownForm).toBe(true);
     }
   });
 });
@@ -269,7 +278,8 @@ describe('describeContract: warnings', () => {
 describe('describeContract: the verdict on a long example is kept (NFR-06)', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  const long = (n: number) => JSON.stringify({ n, rows: Array.from({ length: 600 }, (_, i) => i) });
+  const long = (seed: number) =>
+    JSON.stringify({ n: seed, rows: Array.from({ length: 600 }, (_, i) => i) });
   const parsesOf = (spy: { mock: { calls: unknown[][] } }, text: string) =>
     spy.mock.calls.filter(([arg]) => arg === text).length;
 

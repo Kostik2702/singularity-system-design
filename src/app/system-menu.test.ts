@@ -54,7 +54,7 @@ function put(html: string): HTMLElement {
 }
 
 /** Sends the menu event the way the browser does; true when it was refused. */
-function menuRefused(on: Element, x = 5, y = 5): boolean {
+function isMenuRefused(on: Element, x = 5, y = 5): boolean {
   return !on.dispatchEvent(
     new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }),
   );
@@ -144,12 +144,12 @@ describe('S-8 the ban depends neither on the screen nor on other handlers', () =
   const expectBan = (place: Element) => {
     const field = put('<input>').querySelector('input')!;
 
-    expect(menuRefused(place)).toBe(true);
-    expect(menuRefused(field)).toBe(false);
+    expect(isMenuRefused(place)).toBe(true);
+    expect(isMenuRefused(field)).toBe(false);
   };
 
   it('without the listener nothing is refused (specimen)', () => {
-    expect(menuRefused(put('<p>x</p>').firstElementChild!)).toBe(false);
+    expect(isMenuRefused(put('<p>x</p>').firstElementChild!)).toBe(false);
   });
 
   it('a screen failed while drawing, the error panel is in its place', () => {
@@ -179,8 +179,12 @@ describe('S-8 the ban depends neither on the screen nor on other handlers', () =
     const place = put('<p>x</p>').firstElementChild!;
 
     for (const capture of [true, false]) {
-      place.addEventListener('contextmenu', (e) => e.stopImmediatePropagation(), capture);
-      place.parentElement!.addEventListener('contextmenu', (e) => e.stopPropagation(), capture);
+      place.addEventListener('contextmenu', (event) => event.stopImmediatePropagation(), capture);
+      place.parentElement!.addEventListener(
+        'contextmenu',
+        (event) => event.stopPropagation(),
+        capture,
+      );
     }
 
     expectBan(place);
@@ -205,7 +209,7 @@ describe('S-9 main.tsx installs the listener in the built app only', () => {
     vi.doMock('react-dom/client', () => ({
       createRoot: () => ({
         render: () => {
-          seen.atRender = menuRefused(document.body);
+          seen.atRender = isMenuRefused(document.body);
         },
       }),
     }));
@@ -231,7 +235,7 @@ describe('S-9 main.tsx installs the listener in the built app only', () => {
     await import('./main');
     // already in force when the page is first drawn, and still after it
     expect(seen.atRender).toBe(installed);
-    expect(menuRefused(document.body)).toBe(installed);
+    expect(isMenuRefused(document.body)).toBe(installed);
     expect(added).toHaveLength(installed ? 1 : 0);
   });
 });

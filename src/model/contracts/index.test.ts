@@ -25,15 +25,15 @@ function reachable(entry: string, runtimeOnly = false): Set<string> {
     const text = readFileSync(file, 'utf8');
     const source = runtimeOnly ? text.replace(/^(?:import|export)\s+type\s[^;]*;/gm, '') : text;
 
-    for (const m of source.matchAll(/(?:from|import)\s*['"]((?:\.|@\/)[^'"]*)['"]/g)) {
-      const spec = m[1]!;
+    for (const match of source.matchAll(/(?:from|import)\s*['"]((?:\.|@\/)[^'"]*)['"]/g)) {
+      const spec = match[1]!;
       const base = spec.startsWith('@/')
         ? join('src', spec.slice(2))
         : normalize(join(dirname(file), spec));
-      const target = [`${base}.ts`, join(base, 'index.ts')].find((p) => existsSync(p));
+      const target = [`${base}.ts`, join(base, 'index.ts')].find((path) => existsSync(path));
 
       if (target === undefined) {
-        throw new Error(`${file}: cannot resolve "${m[1]}"`);
+        throw new Error(`${file}: cannot resolve "${match[1]}"`);
       }
 
       queue.push(target);
@@ -50,13 +50,13 @@ const HEAVY = [
 ];
 
 // What the first load must not carry: the operations, the queue, the chain and the required keys (NFR-07).
-const LAZY = ['ops', 'queue', 'chain', 'required'].map((n) => `${ROOT}/contracts/${n}.ts`);
+const LAZY = ['ops', 'queue', 'chain', 'required'].map((name) => `${ROOT}/contracts/${name}.ts`);
 
 describe('the light entry point of contracts', () => {
   const graph = [...reachable(`${ROOT}/contracts/light.ts`)];
 
   it('does not reach the forms, the reading or the description (FR-124)', () => {
-    expect(graph.filter((f) => HEAVY.some((h) => f.startsWith(h)))).toEqual([]);
+    expect(graph.filter((file) => HEAVY.some((prefix) => file.startsWith(prefix)))).toEqual([]);
   });
 
   it('stays inside the model and reaches what it needs (control: the walk finds files)', () => {
@@ -70,7 +70,7 @@ describe('the light entry point of contracts', () => {
       'src/common/constants/shared/',
     ];
 
-    expect(graph.filter((f) => !inside.some((folder) => f.startsWith(folder)))).toEqual([]);
+    expect(graph.filter((file) => !inside.some((folder) => file.startsWith(folder)))).toEqual([]);
     expect(graph).toEqual(
       expect.arrayContaining([
         `${ROOT}/contracts/keys.ts`,
@@ -87,15 +87,15 @@ describe('the light entry point of contracts', () => {
   it('the model as a whole does not reach the forms either', () => {
     const all = [...reachable(`${ROOT}/index.ts`)];
 
-    expect(all.filter((f) => HEAVY.some((h) => f.startsWith(h)))).toEqual([]);
+    expect(all.filter((file) => HEAVY.some((prefix) => file.startsWith(prefix)))).toEqual([]);
     expect(all).toContain(`${ROOT}/contracts/light.ts`);
   });
 
   it('neither it nor the model as a whole reaches the lazy part at run time (NFR-07)', () => {
     const runtime = (entry: string) => [...reachable(entry, true)];
 
-    expect(runtime(`${ROOT}/contracts/light.ts`).filter((f) => LAZY.includes(f))).toEqual([]);
-    expect(runtime(`${ROOT}/index.ts`).filter((f) => LAZY.includes(f))).toEqual([]);
+    expect(runtime(`${ROOT}/contracts/light.ts`).filter((file) => LAZY.includes(file))).toEqual([]);
+    expect(runtime(`${ROOT}/index.ts`).filter((file) => LAZY.includes(file))).toEqual([]);
     expect(runtime(`${ROOT}/index.ts`)).not.toContain(`${ROOT}/contracts/index.ts`);
   });
 

@@ -7,10 +7,10 @@ import { contractCount } from '@/model/contracts';
 import { serializeContracts, serializeSchema } from '@/storage/serialization';
 import { MERGE_WINDOW_MS, createEditorStore } from './store';
 import {
-  clock,
+  createClock,
   contractsDoc,
   contractsSchema,
-  field,
+  createField,
   http,
   msg,
   readyDoc,
@@ -22,22 +22,30 @@ import {
 type Rand = () => number;
 
 function rng(seed: number): Rand {
-  let a = seed >>> 0;
+  let state = seed >>> 0;
 
   return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = state;
 
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-const int = (r: Rand, n: number) => Math.floor(r() * n);
-const pick = <T>(r: Rand, xs: readonly T[]): T => xs[int(r, xs.length)]!;
-const chance = (r: Rand, p: number) => r() < p;
+function int(random: Rand, limit: number) {
+  return Math.floor(random() * limit);
+}
+
+function pick<Item>(random: Rand, xs: readonly Item[]): Item {
+  return xs[int(random, xs.length)]!;
+}
+
+function chance(random: Rand, probability: number) {
+  return random() < probability;
+}
 
 /** The schema as the writer writes it, without the index: the index is checked on its own. */
 function schemaText(schema: SchemaFile): string {
@@ -51,39 +59,50 @@ function schemaText(schema: SchemaFile): string {
 }
 
 type Records = Record<string, unknown>[];
-const recordsOf = (doc: ContractsFile, edgeId: string): Records =>
-  (doc.edges[edgeId] ?? []) as Records;
 
-function randomContractCommand(r: Rand, schema: SchemaFile, doc: ContractsFile, id: () => string) {
-  const edgeIds = schema.edges.map((e) => e.id);
-  const edgeId = pick(r, edgeIds);
-  const edge = schema.edges.find((e) => e.id === edgeId)!;
-  const existing = edgeIds.flatMap((e) =>
-    recordsOf(doc, e).map((c) => ({ edgeId: e, contractId: String(c['id']) })),
+function recordsOf(doc: ContractsFile, edgeId: string): Records {
+  return (doc.edges[edgeId] ?? []) as Records;
+}
+
+function randomContractCommand(
+  random: Rand,
+  schema: SchemaFile,
+  doc: ContractsFile,
+  id: () => string,
+) {
+  const edgeIds = schema.edges.map((schemaEdge) => schemaEdge.id);
+  const edgeId = pick(random, edgeIds);
+  const edge = schema.edges.find((schemaEdge) => schemaEdge.id === edgeId)!;
+  const existing = edgeIds.flatMap((existingEdgeId) =>
+    recordsOf(doc, existingEdgeId).map((contract) => ({
+      edgeId: existingEdgeId,
+      contractId: String(contract['id']),
+    })),
   );
-  const target = existing.length === 0 ? null : pick(r, existing);
+  const target = existing.length === 0 ? null : pick(random, existing);
   const NAMES = ['Created', 'Paid', ''];
   const newContract = () =>
     edge.type === 'http'
-      ? http(id(), { title: pick(r, ['List', 'Get', 'Put']) })
+      ? http(id(), { title: pick(random, ['List', 'Get', 'Put']) })
       : msg({
           id: id(),
-          name: pick(r, NAMES),
-          direction: pick(r, ['forward', 'backward']),
+          name: pick(random, NAMES),
+          direction: pick(random, ['forward', 'backward']),
           extra: {
-            channel: pick(r, ['orders', 'audit']),
+            channel: pick(random, ['orders', 'audit']),
             title: 'T',
-            payload: [field(id())],
+            payload: [createField(id())],
           },
         });
-  const kind = int(r, 11);
+  const kind = int(random, 11);
 
   if (target === null || kind === 0) {
     return { type: 'addContract', edgeId, contract: newContract() } satisfies EditorCommand;
   }
 
   const { edgeId: te, contractId: tc } = target;
-  const payload = (recordsOf(doc, te).find((c) => c['id'] === tc)?.['payload'] ?? []) as Records;
+  const payload = (recordsOf(doc, te).find((contract) => contract['id'] === tc)?.['payload'] ??
+    []) as Records;
 
   switch (kind) {
     case 1:
@@ -93,8 +112,8 @@ function randomContractCommand(r: Rand, schema: SchemaFile, doc: ContractsFile, 
         type: 'setContractValue',
         edgeId: te,
         contractId: tc,
-        path: [pick(r, ['title', 'description', 'name', 'channel'])],
-        value: pick(r, ['', 'x', 'y', 'Created', 'Paid', 'orders']),
+        path: [pick(random, ['title', 'description', 'name', 'channel'])],
+        value: pick(random, ['', 'x', 'y', 'Created', 'Paid', 'orders']),
       } satisfies EditorCommand;
     case 4:
       return { type: 'removeContract', edgeId: te, contractId: tc } satisfies EditorCommand;
@@ -112,7 +131,7 @@ function randomContractCommand(r: Rand, schema: SchemaFile, doc: ContractsFile, 
         type: 'moveContract',
         edgeId: te,
         contractId: tc,
-        to: int(r, recordsOf(doc, te).length + 1),
+        to: int(random, recordsOf(doc, te).length + 1),
       } satisfies EditorCommand;
     case 7:
       return {
@@ -120,10 +139,10 @@ function randomContractCommand(r: Rand, schema: SchemaFile, doc: ContractsFile, 
         edgeId: te,
         contractId: tc,
         path: ['payload'],
-        part: field(id()),
+        part: createField(id()),
       } satisfies EditorCommand;
     case 8: {
-      const part = payload.length === 0 ? null : pick(r, payload);
+      const part = payload.length === 0 ? null : pick(random, payload);
 
       return {
         type: 'removeContractPart',
@@ -135,7 +154,7 @@ function randomContractCommand(r: Rand, schema: SchemaFile, doc: ContractsFile, 
     }
 
     case 9: {
-      const part = payload.length === 0 ? null : pick(r, payload);
+      const part = payload.length === 0 ? null : pick(random, payload);
 
       return {
         type: 'moveContractPart',
@@ -143,33 +162,36 @@ function randomContractCommand(r: Rand, schema: SchemaFile, doc: ContractsFile, 
         contractId: tc,
         path: ['payload'],
         partId: part === null ? 'none' : String(part['id']),
-        to: int(r, payload.length + 1),
+        to: int(random, payload.length + 1),
       } satisfies EditorCommand;
     }
 
     default:
-      return chance(r, 0.5)
+      return chance(random, 0.5)
         ? ({ type: 'joinQueueMessage', edgeId: te, contractId: tc } satisfies EditorCommand)
         : ({
             type: 'attachQueueMessage',
-            edgeId: pick(r, edgeIds),
+            edgeId: pick(random, edgeIds),
             newId: id(),
             source: target,
-            role: pick(r, ['publishes', 'reads'] as const),
+            role: pick(random, ['publishes', 'reads'] as const),
           } satisfies EditorCommand);
   }
 }
 
-function randomSchemaCommand(r: Rand, schema: SchemaFile, id: () => string): EditorCommand {
-  const nodeIds = schema.nodes.map((n) => n.id);
+function randomSchemaCommand(random: Rand, schema: SchemaFile, id: () => string): EditorCommand {
+  const nodeIds = schema.nodes.map((node) => node.id);
 
-  switch (int(r, 5)) {
+  switch (int(random, 5)) {
     case 0:
-      return { type: 'moveNodes', moves: [{ id: pick(r, nodeIds), x: int(r, 99), y: int(r, 99) }] };
+      return {
+        type: 'moveNodes',
+        moves: [{ id: pick(random, nodeIds), x: int(random, 99), y: int(random, 99) }],
+      };
     case 1:
       return { type: 'renameSchema', name: `N${id()}` };
     case 2:
-      return { type: 'updateNode', id: pick(r, nodeIds), patch: { name: `n${id()}` } };
+      return { type: 'updateNode', id: pick(random, nodeIds), patch: { name: `n${id()}` } };
     case 3:
       return schema.edges.length === 0
         ? { type: 'renameSchema', name: `N${id()}` }
@@ -177,15 +199,20 @@ function randomSchemaCommand(r: Rand, schema: SchemaFile, id: () => string): Edi
             type: 'removeEdges',
             ids: [
               pick(
-                r,
-                schema.edges.map((e) => e.id),
+                random,
+                schema.edges.map((schemaEdge) => schemaEdge.id),
               ),
             ],
           };
     default:
       return {
         type: 'addEdge',
-        args: { id: `ne_${id()}`, type: 'http', from: pick(r, nodeIds), to: pick(r, nodeIds) },
+        args: {
+          id: `ne_${id()}`,
+          type: 'http',
+          from: pick(random, nodeIds),
+          to: pick(random, nodeIds),
+        },
       };
   }
 }
@@ -231,13 +258,13 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
   });
 
   function runSequence(seed: number) {
-    const r = rng(seed);
+    const random = rng(seed);
     const where = (step: number) => `seed ${seed}, step ${step}`;
     let counter = 0;
     const id = () => `g${counter++}`;
-    const c = clock();
+    const clock = createClock();
 
-    const store = createEditorStore(contractsSchema(), { now: c.now });
+    const store = createEditorStore(contractsSchema(), { now: clock.now });
     let diskDoc: ContractsFile = contractsDoc();
     let diskText = serializeContracts(diskDoc);
     let token: number | null = null;
@@ -274,7 +301,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
     };
 
     // starts loaded half of the time
-    if (chance(r, 0.5)) {
+    if (chance(random, 0.5)) {
       load();
       store.getState().settleContractsLoad(token!, { kind: 'doc', doc: structuredClone(diskDoc) });
       token = null;
@@ -282,9 +309,9 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
 
     for (let step = 0; step < STEPS; step += 1) {
       coverage.steps += 1;
-      c.advance(2 * MERGE_WINDOW_MS); // no merging: one command is one state of the model
+      clock.advance(2 * MERGE_WINDOW_MS); // no merging: one command is one state of the model
       const state = store.getState();
-      const op = int(r, 100);
+      const op = int(random, 100);
       const note = where(step);
 
       if (op < 32) {
@@ -301,7 +328,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
           coverage.refused += 1;
         } else {
           const before = [schemaText(state.schema), serializeContracts(current)];
-          const command = randomContractCommand(r, state.schema, current, id);
+          const command = randomContractCommand(random, state.schema, current, id);
           const result = state.dispatch(command);
           const now = store.getState();
           const after = [schemaText(now.schema), contractsText()];
@@ -316,7 +343,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
         }
       } else if (op < 48) {
         const before = [schemaText(state.schema), contractsText()];
-        const result = state.dispatch(randomSchemaCommand(r, state.schema, id));
+        const result = state.dispatch(randomSchemaCommand(random, state.schema, id));
         const now = store.getState();
         const after = [schemaText(now.schema), contractsText()];
 
@@ -345,7 +372,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
         }
       } else if (op < 74) {
         if (state.contracts.kind === 'unloaded' || state.contracts.kind === 'blocked') {
-          if (chance(r, 0.3) && token !== null) {
+          if (chance(random, 0.3) && token !== null) {
             staleToken = token;
           }
 
@@ -355,8 +382,8 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
         }
       } else if (op < 82) {
         if (token !== null && state.contracts.kind === 'loading') {
-          const outcome = int(r, 10);
-          const hasIndex = state.schema.edges.some((e) => contractCount(e) > 0);
+          const outcome = int(random, 10);
+          const hasIndex = state.schema.edges.some((schemaEdge) => contractCount(schemaEdge) > 0);
 
           if (outcome < 6) {
             store
@@ -423,7 +450,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
         const current = contractsText();
         const needed =
           phase.kind === 'ready' &&
-          (reachable.some((s) => s.contracts !== current) || current !== diskText);
+          (reachable.some((sent) => sent.contracts !== current) || current !== diskText);
 
         expect(
           released,
@@ -443,7 +470,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
           expect(now.contracts, `${note}: the document stays`).toBe(phase);
         }
       } else if (op < 99) {
-        const part = pick(r, ['schema', 'contracts'] as const);
+        const part = pick(random, ['schema', 'contracts'] as const);
 
         if (part === 'contracts') {
           const current = doc();
@@ -514,7 +541,7 @@ describe('С-11: any command of the schema leaves the contracts the same object'
     let checked = 0;
 
     for (let seed = 1; seed <= 300; seed += 1) {
-      const r = rng(seed * 7919);
+      const random = rng(seed * 7919);
       let counter = 0;
       const id = () => `s${counter++}`;
       const { store, c } = readyStore();
@@ -524,10 +551,10 @@ describe('С-11: any command of the schema leaves the contracts the same object'
       for (let step = 0; step < 25; step += 1) {
         c.advance(2 * MERGE_WINDOW_MS);
         const state = store.getState();
-        const op = int(r, 10);
+        const op = int(random, 10);
 
         if (op < 6) {
-          state.dispatch(randomSchemaCommand(r, state.schema, id));
+          state.dispatch(randomSchemaCommand(random, state.schema, id));
         } else if (op < 8) {
           state.undo();
         } else {
@@ -548,18 +575,18 @@ describe('С-11: any command of the schema leaves the contracts the same object'
 
   it('the same holds with the document not loaded, and the edge that came back by an undo has its index', () => {
     for (let seed = 1; seed <= 100; seed += 1) {
-      const r = rng(seed * 104729);
+      const random = rng(seed * 104729);
       let counter = 0;
       const id = () => `u${counter++}`;
-      const store = createEditorStore(contractsSchema(), { now: clock().now });
+      const store = createEditorStore(contractsSchema(), { now: createClock().now });
       const before = contractsSchema();
 
       for (let step = 0; step < 20; step += 1) {
         const state = store.getState();
-        const op = int(r, 10);
+        const op = int(random, 10);
 
         if (op < 6) {
-          state.dispatch(randomSchemaCommand(r, state.schema, id));
+          state.dispatch(randomSchemaCommand(random, state.schema, id));
         } else if (op < 8) {
           state.undo();
         } else {

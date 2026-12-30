@@ -8,12 +8,15 @@ import { createProject } from '@/storage/projects';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { SchemaList } from './schema-list';
 
-const entry = (id: string, name: string): ProjectSchemaEntry => ({
-  id,
-  name,
-  file: `schemas/${id}.json`,
-  updatedAt: '2020-01-02T12:00:00.000Z',
-});
+function entry(id: string, name: string): ProjectSchemaEntry {
+  return {
+    id,
+    name,
+    file: `schemas/${id}.json`,
+    updatedAt: '2020-01-02T12:00:00.000Z',
+  };
+}
+
 const SCHEMAS = [entry('sch_a', 'Alpha'), entry('sch_b', 'Beta')];
 
 beforeAll(async () => {
@@ -33,11 +36,12 @@ afterEach(async () => {
   await released();
 });
 
-const released = () =>
-  act(async () => {
+function released() {
+  return act(async () => {
     fireEvent.mouseUp(document.body);
     await new Promise((resolve) => setTimeout(resolve, 10));
   });
+}
 
 function show(schemas = SCHEMAS) {
   const props = {
@@ -55,11 +59,12 @@ function show(schemas = SCHEMAS) {
 }
 
 /** A press outside the field, as far as the blur it causes. */
-const pressAway = () =>
+function pressAway() {
   act(() => {
     fireEvent.mouseDown(document.body);
     screen.getByRole('textbox').blur();
   });
+}
 
 describe('SchemaList under a pressed pointer (SSD-878)', () => {
   it('an emptied field leaves only at the release', async () => {

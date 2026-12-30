@@ -19,8 +19,10 @@ import { RU_LABELS } from '@/export/contracts/labels.fixture';
 import { mustParseSchema } from '@tests/format/support';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const fixture = (name: string) =>
-  readFileSync(path.resolve(here, '../../fixtures/export', name), 'utf8');
+
+function fixture(name: string) {
+  return readFileSync(path.resolve(here, '../../fixtures/export', name), 'utf8');
+}
 
 const labels: MarkdownLabels = {
   nodes: 'Узлы',
@@ -30,10 +32,14 @@ const labels: MarkdownLabels = {
   fields: { tech: 'Технология' },
 };
 const renderer = createContractsMarkdown(RU_LABELS);
-const withC = (s: SchemaFile, d: ContractsFile, r = renderer) =>
-  exportSchemaMarkdown(s, labels, { doc: d, renderer: r });
-const docOf = (s: SchemaFile, edges: Record<string, unknown[]>) =>
-  ({ formatVersion: 1, schemaId: s.id, edges }) as unknown as ContractsFile;
+
+function withC(schema: SchemaFile, doc: ContractsFile, chosenRenderer = renderer) {
+  return exportSchemaMarkdown(schema, labels, { doc, renderer: chosenRenderer });
+}
+
+function docOf(schema: SchemaFile, edges: Record<string, unknown[]>) {
+  return { formatVersion: 1, schemaId: schema.id, edges } as unknown as ContractsFile;
+}
 
 /** The text without contracts with `section` put right before «## Заметки» (FR-102: after «Связи», before «Заметки»). */
 function spliced(base: string, section: string): string {
@@ -44,15 +50,23 @@ function spliced(base: string, section: string): string {
   return `${base.slice(0, at)}${section}\n\n${base.slice(at)}`;
 }
 
-const node = (id: string, name: string, type = 'service') => ({ id, type, name });
-const edge = (id: string, type: string, from: string, to: string, name?: string) => ({
-  id,
-  type,
-  from: { node: from },
-  to: { node: to },
-  ...(name === undefined ? {} : { name }),
-});
-const at = (ids: string[]) => Object.fromEntries(ids.map((id, i) => [id, { x: i * 100, y: 0 }]));
+function node(id: string, name: string, type = 'service') {
+  return { id, type, name };
+}
+
+function edge(id: string, type: string, from: string, to: string, name?: string) {
+  return {
+    id,
+    type,
+    from: { node: from },
+    to: { node: to },
+    ...(name === undefined ? {} : { name }),
+  };
+}
+
+function at(ids: string[]) {
+  return Object.fromEntries(ids.map((id, i) => [id, { x: i * 100, y: 0 }]));
+}
 
 // ---- reference 1: S-17.1, S-17.3, S-17.4, S-17.9, FR-104, FR-105
 
@@ -147,31 +161,33 @@ const LOGIN_SECTION = [
 
 describe('XC1 reference: one HTTP contract (S-17.1, S-17.3, S-17.4, S-17.9, FR-104, FR-105)', () => {
   it('XC1.1 the whole text equals the hand-written reference placed between «Связи» and «Заметки»', () => {
-    const s = loginSchema();
-    const base = exportSchemaMarkdown(s, labels);
+    const schema = loginSchema();
+    const base = exportSchemaMarkdown(schema, labels);
 
-    expect(withC(s, docOf(s, { e1: [tokenContract] }))).toBe(spliced(base, LOGIN_SECTION));
+    expect(withC(schema, docOf(schema, { e1: [tokenContract] }))).toBe(
+      spliced(base, LOGIN_SECTION),
+    );
   });
 
   it('XC1.2 S-17.9: the field row has as many columns as the header', () => {
-    const s = loginSchema();
-    const md = withC(s, docOf(s, { e1: [tokenContract] }));
+    const schema = loginSchema();
+    const md = withC(schema, docOf(schema, { e1: [tokenContract] }));
     const cols = (line: string) => line.replace(/\\\|/g, '').split('|').length;
-    const header = md.split('\n').find((l) => l.startsWith('| Поле'))!;
-    const row = md.split('\n').find((l) => l.startsWith('| login'))!;
+    const header = md.split('\n').find((line) => line.startsWith('| Поле'))!;
+    const row = md.split('\n').find((line) => line.startsWith('| login'))!;
 
     expect(cols(row)).toBe(cols(header));
   });
 
   it('XC1.3 S-17.7: the labels are the ones passed in; method, path and status codes are never translated', () => {
-    const s = loginSchema();
+    const schema = loginSchema();
     const en = createContractsMarkdown({
       ...RU_LABELS,
       section: 'Contracts',
       response: 'Response',
       signature: 'Signature',
     });
-    const md = withC(s, docOf(s, { e1: [tokenContract] }), en);
+    const md = withC(schema, docOf(schema, { e1: [tokenContract] }), en);
 
     expect(md).toContain('\n## Contracts\n');
     expect(md).not.toContain('Контракты');
@@ -180,17 +196,17 @@ describe('XC1 reference: one HTTP contract (S-17.1, S-17.3, S-17.4, S-17.9, FR-1
   });
 
   it('XC1.4 FR-110: the same model gives the same bytes, also with the edges of C in another key order', () => {
-    const s = loginSchema();
+    const schema = loginSchema();
 
-    s.edges.push(edge('e2', 'http', 'auth', 'web'));
+    schema.edges.push(edge('e2', 'http', 'auth', 'web'));
     const other = { id: 'c2', form: 'http', method: 'GET', path: '/back', title: 'Назад' };
-    const a = withC(s, docOf(s, { e1: [tokenContract], e2: [other] }));
-    const b = withC(s, docOf(s, { e2: [other], e1: [tokenContract] }));
+    const first = withC(schema, docOf(schema, { e1: [tokenContract], e2: [other] }));
+    const second = withC(schema, docOf(schema, { e2: [other], e1: [tokenContract] }));
 
-    expect(b).toBe(a);
+    expect(second).toBe(first);
     // FR-103: the subsections follow the order of the edges of the schema
-    expect(a.indexOf('### Web App → Auth Service')).toBeLessThan(
-      a.indexOf('### Auth Service → Web App'),
+    expect(first.indexOf('### Web App → Auth Service')).toBeLessThan(
+      first.indexOf('### Auth Service → Web App'),
     );
   });
 });
@@ -219,21 +235,23 @@ function queueSchema(): SchemaFile {
   });
 }
 
-const message = (id: string) => ({
-  id,
-  form: 'async',
-  name: 'OrderCreated',
-  channel: 'orders',
-  direction: 'forward',
-  payload: [
-    {
-      id: 'f_order' /* copies of one message share part ids (attach/join copy them) */,
-      name: 'orderId',
-      type: 'string',
-      required: true,
-    },
-  ],
-});
+function message(id: string) {
+  return {
+    id,
+    form: 'async',
+    name: 'OrderCreated',
+    channel: 'orders',
+    direction: 'forward',
+    payload: [
+      {
+        id: 'f_order' /* copies of one message share part ids (attach/join copy them) */,
+        name: 'orderId',
+        type: 'string',
+        required: true,
+      },
+    ],
+  };
+}
 
 const QUEUE_SECTION = [
   '## Контракты',
@@ -267,8 +285,8 @@ const QUEUE_SECTION = [
 ].join('\n');
 
 describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, S-17.8)', () => {
-  const contracts = (s: SchemaFile) =>
-    docOf(s, {
+  const contracts = (schema: SchemaFile) =>
+    docOf(schema, {
       p1: [message('m1')],
       p2: [message('m2')],
       r1: [message('m3')],
@@ -277,8 +295,8 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
     });
 
   it('XC2.1 the edge subsections up to the queue subsection equal the hand-written reference', () => {
-    const s = queueSchema();
-    const md = withC(s, contracts(s));
+    const schema = queueSchema();
+    const md = withC(schema, contracts(schema));
     const start = md.indexOf('## Контракты');
     const end = md.indexOf('### Очередь');
 
@@ -288,8 +306,8 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
   });
 
   it('XC2.2 S-17.5: «Очередь Orders Queue» describes the message once, with all publishers and readers, the anchor the edges link to', () => {
-    const s = queueSchema();
-    const md = withC(s, contracts(s));
+    const schema = queueSchema();
+    const md = withC(schema, contracts(schema));
     const queue = md.slice(md.indexOf('### Очередь Orders Queue'), md.indexOf('## Заметки'));
 
     expect(queue.match(/^#### /gm)).toHaveLength(1);
@@ -301,10 +319,10 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
   });
 
   it('XC2.3 S-17.8: a gRPC contract with an empty method is «(не заполнен)»; the marks are not warnings (FR-107)', () => {
-    const s = queueSchema();
-    const d = contracts(s);
+    const schema = queueSchema();
+    const doc = contracts(schema);
 
-    (d.edges as Record<string, unknown[]>).g1!.push({
+    (doc.edges as Record<string, unknown[]>).g1!.push({
       id: 'g',
       form: 'grpc',
       title: 'Пинг',
@@ -312,7 +330,7 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
       method: '',
       call: 'unary',
     });
-    const md = withC(s, d);
+    const md = withC(schema, doc);
 
     expect(md).toContain('\n#### Пинг (не заполнен)\n');
     expect(md).toContain('\n#### Старый вход (форма HTTP)\n');
@@ -323,21 +341,30 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
 // ---- SSD-533 / SSD-541: the anchor of a queue message = msg-<queue id>-<contract id of the first copy of the group
 // in the order of the edges of the schema>; stable, unique in the document, the link and the title agree
 
-const anchorsOf = (md: string) => [...md.matchAll(/<a id="([^"]+)"><\/a>/g)].map((m) => m[1]!);
-const linksOf = (md: string) => [...md.matchAll(/\]\(#([^)]+)\)/g)].map((m) => m[1]!);
-const asyncMsg = (id: string, name: string, channel = 'orders') => ({
-  id,
-  form: 'async',
-  name,
-  channel,
-  direction: 'forward',
-  payload: [],
-});
-const qSchema = (edges: ReturnType<typeof edge>[], queues = ['q']) =>
-  blankSchema({
+function anchorsOf(md: string) {
+  return [...md.matchAll(/<a id="([^"]+)"><\/a>/g)].map((match) => match[1]!);
+}
+
+function linksOf(md: string) {
+  return [...md.matchAll(/\]\(#([^)]+)\)/g)].map((match) => match[1]!);
+}
+
+function asyncMsg(id: string, name: string, channel = 'orders') {
+  return {
+    id,
+    form: 'async',
+    name,
+    channel,
+    direction: 'forward',
+    payload: [],
+  };
+}
+
+function qSchema(edges: ReturnType<typeof edge>[], queues = ['q']) {
+  return blankSchema({
     name: 'Q',
     nodes: [
-      ...queues.map((q) => node(q, `Queue ${q}`, 'queue')),
+      ...queues.map((queue) => node(queue, `Queue ${queue}`, 'queue')),
       node('a', 'A'),
       node('b', 'B'),
       { id: 'n1', type: 'note', name: 'Вопрос' },
@@ -345,17 +372,20 @@ const qSchema = (edges: ReturnType<typeof edge>[], queues = ['q']) =>
     edges,
     layout: { nodes: at([...queues, 'a', 'b', 'n1']), edges: {} },
   });
+}
+
 /** the line of the queue section under which the anchor of the group `name` stands */
-const anchorOfGroup = (md: string, title: string): string | undefined =>
-  new RegExp(`<a id="([^"]+)"></a>${title}\n`).exec(md)?.[1];
+function anchorOfGroup(md: string, title: string): string | undefined {
+  return new RegExp(`<a id="([^"]+)"></a>${title}\n`).exec(md)?.[1];
+}
 
 describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
   it('XC4.1 the anchor of a group does not move when OTHER groups of the queue merge, split or appear', () => {
     const base = [edge('p1', 'async', 'a', 'q'), edge('p2', 'async', 'b', 'q')];
     const run = (edges: ReturnType<typeof edge>[], recs: Record<string, unknown[]>) => {
-      const s = qSchema(edges);
+      const schema = qSchema(edges);
 
-      return withC(s, docOf(s, recs));
+      return withC(schema, docOf(schema, recs));
     };
 
     const alone = run(base, { p1: [asyncMsg('mA', 'Alpha')], p2: [asyncMsg('mB', 'Beta')] });
@@ -386,11 +416,11 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
 
   it('XC4.2 the anchor is the contract id of the FIRST copy in the order of the edges of the schema, not of the records', () => {
     const edges = [edge('p1', 'async', 'a', 'q'), edge('p2', 'async', 'b', 'q')];
-    const s = qSchema(edges);
+    const schema = qSchema(edges);
     // the same name on both edges; the records of C are written p2-first, the schema order wins
     const md = withC(
-      s,
-      docOf(s, { p2: [asyncMsg('second', 'Same')], p1: [asyncMsg('first', 'Same')] }),
+      schema,
+      docOf(schema, { p2: [asyncMsg('second', 'Same')], p1: [asyncMsg('first', 'Same')] }),
     );
 
     expect(anchorsOf(md)).toEqual(['msg-q-first']);
@@ -398,7 +428,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
 
   it('XC4.3 a clash is resolved in the order of the document: the first anchor is plain, the next -2, -3; every link leads to its own group', () => {
     // queue «a» + contract «b-c» and queue «a-b» + contract «c» both join to msg-a-b-c; and a duplicate contract id in one queue
-    const s = blankSchema({
+    const schema = blankSchema({
       name: 'Q',
       nodes: [
         node('a', 'Queue a', 'queue'),
@@ -416,8 +446,8 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
       layout: { nodes: at(['a', 'a-b', 's', 'n1']), edges: {} },
     });
     const md = withC(
-      s,
-      docOf(s, {
+      schema,
+      docOf(schema, {
         e1: [asyncMsg('b-c', 'One')],
         e2: [asyncMsg('dup', 'Two')],
         e3: [asyncMsg('c', 'Three')],
@@ -456,10 +486,13 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
 
   it('XC4.4 an unnamed message: the title is «Сообщение без имени» + the mark, the link on the edge says the same; the channel is a signature line', () => {
     for (const name of ['', '   ']) {
-      const s = qSchema([edge('p1', 'async', 'a', 'q'), edge('r1', 'async', 'q', 'b')]);
+      const schema = qSchema([edge('p1', 'async', 'a', 'q'), edge('r1', 'async', 'q', 'b')]);
       const md = withC(
-        s,
-        docOf(s, { p1: [asyncMsg('m1', name, 'orders')], r1: [asyncMsg('m2', name, 'orders')] }),
+        schema,
+        docOf(schema, {
+          p1: [asyncMsg('m1', name, 'orders')],
+          r1: [asyncMsg('m2', name, 'orders')],
+        }),
       );
       const titles = [...md.matchAll(/#### <a id="([^"]+)"><\/a>(.*)\n/g)];
 
@@ -470,14 +503,16 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
 
       expect(links.length).toBe(2);
 
-      for (const t of titles) {
+      for (const title of titles) {
         // the title = the label + the mark (S-17.8: an empty name is «не заполнен»)
-        expect(t[2]).toBe('Сообщение без имени (не заполнен)');
+        expect(title[2]).toBe('Сообщение без имени (не заполнен)');
       }
 
-      for (const l of links) {
-        expect(l[1]).toBe('Сообщение без имени');
-        expect(titles.some((t) => t[1] === l[2] && t[2]!.startsWith(l[1]!))).toBe(true);
+      for (const match of links) {
+        expect(match[1]).toBe('Сообщение без имени');
+        expect(
+          titles.some((title) => title[1] === match[2] && title[2]!.startsWith(match[1]!)),
+        ).toBe(true);
       }
 
       expect(md).toContain('**Подпись:** `@ orders`');
@@ -496,29 +531,33 @@ describe('XC3 S-17.2: no contracts -> the 0.1.0 text byte for byte', () => {
   });
 
   it('XC3.2 with an empty contracts document', () => {
-    const s = chat();
+    const schema = chat();
 
-    expect(withC(s, docOf(s, {}))).toBe(expected());
+    expect(withC(schema, docOf(schema, {}))).toBe(expected());
   });
 
   it('XC3.3 FR-89: records only for edges the schema does not have (orphans) are not exported', () => {
-    const s = chat();
-    const orphan = docOf(s, {
+    const schema = chat();
+    const orphan = docOf(schema, {
       gone: [{ id: 'c', form: 'http', method: 'GET', path: '/x', title: 'Сирота' }],
     });
 
-    expect(withC(s, orphan)).toBe(expected());
+    expect(withC(schema, orphan)).toBe(expected());
     // control: the same record on an edge of the schema does make a section
-    const real = docOf(s, {
-      [s.edges[1]!.id]: [{ id: 'c', form: 'http', method: 'GET', path: '/x', title: 'Сирота' }],
+    const real = docOf(schema, {
+      [schema.edges[1]!.id]: [
+        { id: 'c', form: 'http', method: 'GET', path: '/x', title: 'Сирота' },
+      ],
     });
 
-    expect(withC(s, real)).toContain('## Контракты');
+    expect(withC(schema, real)).toContain('## Контракты');
   });
 
   it('XC3.4 a document without a renderer is a programmer error, never a silent 0.1.0 text', () => {
-    const s = chat();
+    const schema = chat();
 
-    expect(() => exportSchemaMarkdown(s, labels, { doc: docOf(s, {}) } as never)).toThrow();
+    expect(() =>
+      exportSchemaMarkdown(schema, labels, { doc: docOf(schema, {}) } as never),
+    ).toThrow();
   });
 });

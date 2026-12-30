@@ -33,21 +33,21 @@ export async function buildPage(): Promise<string> {
   const giveUpAt = Date.now() + 120_000;
 
   for (;;) {
-    const r = spawnSync(process.execPath, [vite, 'build', '--outDir', out, '--emptyOutDir'], {
+    const result = spawnSync(process.execPath, [vite, 'build', '--outDir', out, '--emptyOutDir'], {
       cwd: ROOT,
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
       env: { ...process.env, NODE_ENV: 'production' },
     });
 
-    if (r.status === 0) {
+    if (result.status === 0) {
       return out;
     }
 
-    const busy = r.stderr.includes('Found another Vite build process');
+    const busy = result.stderr.includes('Found another Vite build process');
 
     if (!busy || Date.now() > giveUpAt) {
-      throw new Error(`vite build: ${r.status}\n${r.stderr}`);
+      throw new Error(`vite build: ${result.status}\n${result.stderr}`);
     }
 
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -133,8 +133,8 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
     const handle: FakeTauriHandle = {
       files: () =>
         Object.fromEntries(
-          [...disk].flatMap(([path, e]) =>
-            e.dir ? [] : [[path, new TextDecoder().decode(e.bytes)] as const],
+          [...disk].flatMap(([path, entry]) =>
+            entry.dir ? [] : [[path, new TextDecoder().decode(entry.bytes)] as const],
           ),
         ),
       put: (path, text) => {
@@ -149,12 +149,12 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
         heldWrites.splice(0).forEach((go) => go());
       },
       requestClose: () => {
-        for (const [id, l] of [...listeners]) {
-          if (l.event !== 'tauri://close-requested') {
+        for (const [id, listener] of [...listeners]) {
+          if (listener.event !== 'tauri://close-requested') {
             continue;
           }
 
-          callbacks.get(l.handler)?.({ event: l.event, id, payload: null });
+          callbacks.get(listener.handler)?.({ event: listener.event, id, payload: null });
         }
       },
       unknown: [],
@@ -197,11 +197,11 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
         }
 
         return [...disk]
-          .filter(([p]) => p !== '/' && parentOf(p) === path)
-          .map(([p, e]) => ({
-            name: p.slice(p.lastIndexOf('/') + 1),
-            isDirectory: e.dir,
-            isFile: !e.dir,
+          .filter(([filePath]) => filePath !== '/' && parentOf(filePath) === path)
+          .map(([filePath, entry]) => ({
+            name: filePath.slice(filePath.lastIndexOf('/') + 1),
+            isDirectory: entry.dir,
+            isFile: !entry.dir,
             isSymlink: false,
           }));
       },
@@ -224,9 +224,9 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
       remove_entry: ({ path }) => {
         need(path as string);
 
-        for (const p of [...disk.keys()]) {
-          if (p === path || p.startsWith(`${String(path)}/`)) {
-            disk.delete(p);
+        for (const filePath of [...disk.keys()]) {
+          if (filePath === path || filePath.startsWith(`${String(path)}/`)) {
+            disk.delete(filePath);
           }
         }
       },
@@ -235,8 +235,12 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
 
         return lastId;
       },
-      'plugin:event|unlisten': ({ eventId }) => void listeners.delete(eventId as number),
-      'plugin:window|destroy': () => void (handle.destroyed += 1),
+      'plugin:event|unlisten': ({ eventId }) => {
+        listeners.delete(eventId as number);
+      },
+      'plugin:window|destroy': () => {
+        handle.destroyed += 1;
+      },
     };
 
     function readBytes(path: string): ArrayBuffer {
@@ -295,21 +299,38 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
   }, options);
 }
 
-const call = <K extends 'holdWrites' | 'releaseWrites' | 'requestClose'>(page: Page, name: K) =>
-  page.evaluate((n) => (window as unknown as FakeWindow).__FAKE_TAURI__[n](), name);
+function call<Key extends 'holdWrites' | 'releaseWrites' | 'requestClose'>(page: Page, name: Key) {
+  return page.evaluate(
+    (unboxed) => (window as unknown as FakeWindow).__FAKE_TAURI__[unboxed](),
+    name,
+  );
+}
 
-export const holdWrites = (page: Page) => call(page, 'holdWrites');
-export const releaseWrites = (page: Page) => call(page, 'releaseWrites');
+export function holdWrites(page: Page) {
+  return call(page, 'holdWrites');
+}
+
+export function releaseWrites(page: Page) {
+  return call(page, 'releaseWrites');
+}
+
 /** What Tauri sends when the user closes the window. */
-export const requestClose = (page: Page) => call(page, 'requestClose');
+export function requestClose(page: Page) {
+  return call(page, 'requestClose');
+}
+
 /** The files on the fake disk: path -> text. */
-export const diskFiles = (page: Page) =>
-  page.evaluate(() => (window as unknown as FakeWindow).__FAKE_TAURI__.files());
-export const putOnDisk = (page: Page, path: string, text: string) =>
-  page.evaluate(([p, t]) => (window as unknown as FakeWindow).__FAKE_TAURI__.put(p!, t!), [
-    path,
-    text,
-  ] as const);
+export function diskFiles(page: Page) {
+  return page.evaluate(() => (window as unknown as FakeWindow).__FAKE_TAURI__.files());
+}
+
+export function putOnDisk(page: Page, path: string, text: string) {
+  return page.evaluate(
+    ([filePath, content]) =>
+      (window as unknown as FakeWindow).__FAKE_TAURI__.put(filePath!, content!),
+    [path, text] as const,
+  );
+}
 
 /** The fake played everything it was asked for: otherwise the app under test is not the app of the user. */
 export async function expectFakeComplete(page: Page): Promise<void> {

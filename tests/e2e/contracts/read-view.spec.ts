@@ -15,9 +15,17 @@ import {
 
 test.use({ locale: 'en-US' });
 
-const rows = (page: Page) => tid(page, 'contract-row');
-const rowTarget = (page: Page, i: number) => rows(page).nth(i).locator('[data-row-key]');
-const view = (page: Page) => tid(page, 'contracts-view');
+function rows(page: Page) {
+  return tid(page, 'contract-row');
+}
+
+function rowTarget(page: Page, i: number) {
+  return rows(page).nth(i).locator('[data-row-key]');
+}
+
+function view(page: Page) {
+  return tid(page, 'contracts-view');
+}
 
 async function openAuth(page: Page): Promise<void> {
   await openWorld(page, AUTH_WORLD);
@@ -88,7 +96,9 @@ test.describe('список', () => {
 
     expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(viewBox.x + viewBox.width + 1);
     await expect(rows(page).first().getByRole('button', { name: 'Delete contract' })).toBeVisible();
-    const scroll = await view(page).evaluate((e) => e.scrollWidth - e.clientWidth);
+    const scroll = await view(page).evaluate(
+      (element) => element.scrollWidth - element.clientWidth,
+    );
 
     expect(scroll, 'горизонтальной прокрутки нет').toBeLessThanOrEqual(1);
   });
@@ -210,11 +220,14 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(view(page)).toHaveAttribute('data-level', level);
         await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
         const res = await new AxeBuilder({ page }).analyze();
-        const bad = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+        const bad = res.violations.filter(
+          (violation) => violation.impact === 'serious' || violation.impact === 'critical',
+        );
 
         expect(
           bad.map(
-            (v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => JSON.stringify(n.target)).join(';')}`,
+            (violation) =>
+              `${violation.impact} ${violation.id}: ${violation.nodes.map((node) => JSON.stringify(node.target)).join(';')}`,
           ),
         ).toEqual([]);
         expect(res.passes.length, 'контроль: axe проверил страницу').toBeGreaterThan(5);

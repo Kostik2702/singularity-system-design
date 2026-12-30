@@ -4,7 +4,9 @@ import { StorageError } from '@/storage/errors';
 import { codeOf, unwrap } from './results';
 import { ScriptedStorage } from './scripted-storage';
 
-const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+function tick() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
 
 async function setup() {
   const inner = new MemoryStorage();

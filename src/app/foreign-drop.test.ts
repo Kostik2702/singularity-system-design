@@ -70,8 +70,9 @@ function send(on: Element, type: string, types: readonly string[] | null): Answe
 }
 
 /** Whether `dragover` and `drop` were refused. */
-const refusals = (on: Element, types: readonly string[] | null): boolean[] =>
-  DRAG_EVENTS.map((type) => send(on, type, types).refused);
+function refusals(on: Element, types: readonly string[] | null): boolean[] {
+  return DRAG_EVENTS.map((type) => send(on, type, types).refused);
+}
 
 const REFUSED = [true, true];
 const LET_THROUGH = [false, false];
@@ -166,7 +167,7 @@ describe('S-8 what is dropped and where decides', () => {
   it('takes the same places for editable as the system menu does', () => {
     // A fixed sequence, so that a failure comes back on the next run.
     let seed = 845;
-    const pick = <T>(from: readonly T[]): T => {
+    const pick = <Item>(from: readonly Item[]): Item => {
       seed = (seed * 1103515245 + 12345) % 2 ** 31;
 
       return from[Math.floor((seed / 2 ** 31) * from.length)]!;
@@ -259,8 +260,8 @@ describe('S-13 the guard depends neither on the screen nor on other handlers', (
 
     for (const type of DRAG_EVENTS) {
       for (const capture of [true, false]) {
-        place.addEventListener(type, (e) => e.stopImmediatePropagation(), capture);
-        place.parentElement!.addEventListener(type, (e) => e.stopPropagation(), capture);
+        place.addEventListener(type, (event) => event.stopImmediatePropagation(), capture);
+        place.parentElement!.addEventListener(type, (event) => event.stopPropagation(), capture);
       }
     }
 
@@ -272,7 +273,10 @@ describe('S-13 the guard depends neither on the screen nor on other handlers', (
     installForeignDropGuard();
 
     for (const type of DRAG_EVENTS) {
-      expect(new Set(added.filter(([t]) => t === type).map(([, l]) => l)).size, type).toBe(1);
+      expect(
+        new Set(added.filter(([item]) => item === type).map(([, listener]) => listener)).size,
+        type,
+      ).toBe(1);
     }
 
     expectGuard(put('<p>x</p>').firstElementChild!);

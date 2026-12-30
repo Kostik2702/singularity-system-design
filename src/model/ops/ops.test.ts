@@ -18,7 +18,7 @@ import {
   updateNode,
 } from './index';
 
-const base = (): SchemaFile => {
+function base(): SchemaFile {
   const schema = abcSchema();
 
   schema.extra = 'schema-extra';
@@ -26,9 +26,9 @@ const base = (): SchemaFile => {
   schema.edges[0]!.futureEdge = true;
 
   return schema;
-};
+}
 
-type Op = (d: SchemaFile) => void;
+type Op = (draft: SchemaFile) => void;
 
 /** Runs the op on a plain object: it must throw ModelError with `code` and leave the object deep-equal to its copy. */
 function expectRejected(code: ModelOpErrorCode, op: Op, source: SchemaFile = base()) {
@@ -37,8 +37,8 @@ function expectRejected(code: ModelOpErrorCode, op: Op, source: SchemaFile = bas
 
   try {
     op(source);
-  } catch (e) {
-    caught = e;
+  } catch (failure) {
+    caught = failure;
   }
 
   expect(caught).toBeInstanceOf(ModelError);
@@ -51,12 +51,14 @@ function expectRejected(code: ModelOpErrorCode, op: Op, source: SchemaFile = bas
   expect(source).toEqual(snapshot);
 }
 
-const run = (op: Op): SchemaFile => produce(base(), op);
+function run(op: Op): SchemaFile {
+  return produce(base(), op);
+}
 
 describe('addNode', () => {
   it('adds the node with a trimmed name and a layout position', () => {
-    const next = run((d) =>
-      addNode(d, { id: 'n', type: 'cache', name: '  Redis  ', position: { x: 10, y: 20 } }),
+    const next = run((draft) =>
+      addNode(draft, { id: 'n', type: 'cache', name: '  Redis  ', position: { x: 10, y: 20 } }),
     );
 
     expect(next.nodes).toHaveLength(4);
@@ -66,18 +68,18 @@ describe('addNode', () => {
 
   it('rejects an empty name', () => {
     for (const name of ['', '   ', '\t\n']) {
-      expectRejected('empty_name', (d) =>
-        addNode(d, { id: 'n', type: 't', name, position: { x: 0, y: 0 } }),
+      expectRejected('empty_name', (draft) =>
+        addNode(draft, { id: 'n', type: 't', name, position: { x: 0, y: 0 } }),
       );
     }
   });
 
   it('rejects an id taken by a node or by an edge', () => {
-    expectRejected('duplicate_id', (d) =>
-      addNode(d, { id: 'a', type: 't', name: 'X', position: { x: 0, y: 0 } }),
+    expectRejected('duplicate_id', (draft) =>
+      addNode(draft, { id: 'a', type: 't', name: 'X', position: { x: 0, y: 0 } }),
     );
-    expectRejected('duplicate_id', (d) =>
-      addNode(d, { id: 'e1', type: 't', name: 'X', position: { x: 0, y: 0 } }),
+    expectRejected('duplicate_id', (draft) =>
+      addNode(draft, { id: 'e1', type: 't', name: 'X', position: { x: 0, y: 0 } }),
     );
   });
 });
@@ -85,8 +87,8 @@ describe('addNode', () => {
 describe('addNode: invalid input', () => {
   const add =
     (id: string, x: number, y: number): Op =>
-    (d) =>
-      addNode(d, { id, type: 't', name: 'X', position: { x, y } });
+    (draft) =>
+      addNode(draft, { id, type: 't', name: 'X', position: { x, y } });
 
   it('rejects a coordinate that is not a finite number', () => {
     for (const bad of [NaN, Infinity, -Infinity]) {
@@ -108,16 +110,21 @@ describe('addNode: invalid input', () => {
   it('checks the id first, then the position, then duplicate_id and the name', () => {
     expectRejected('invalid_id', add('', NaN, 0));
     expectRejected('invalid_position', add('a', NaN, 0));
-    expectRejected('invalid_position', (d) =>
-      addNode(d, { id: 'n', type: 't', name: ' ', position: { x: NaN, y: 0 } }),
+    expectRejected('invalid_position', (draft) =>
+      addNode(draft, { id: 'n', type: 't', name: ' ', position: { x: NaN, y: 0 } }),
     );
   });
 });
 
 describe('updateNode', () => {
   it('changes name (trimmed), type, description and props', () => {
-    const next = run((d) =>
-      updateNode(d, 'a', { name: ' New ', type: 'mobile', description: ' text ', props: { k: 1 } }),
+    const next = run((draft) =>
+      updateNode(draft, 'a', {
+        name: ' New ',
+        type: 'mobile',
+        description: ' text ',
+        props: { k: 1 },
+      }),
     );
 
     expect(next.nodes[0]).toEqual({
@@ -131,7 +138,7 @@ describe('updateNode', () => {
   });
 
   it('leaves absent keys alone and an empty patch is a no-op', () => {
-    const next = run((d) => updateNode(d, 'b', { name: 'B2' }));
+    const next = run((draft) => updateNode(draft, 'b', { name: 'B2' }));
 
     expect(next.nodes[1]).toEqual({
       id: 'b',
@@ -140,18 +147,20 @@ describe('updateNode', () => {
       description: 'desc',
       props: { tech: 'Go' },
     });
-    expect(run((d) => updateNode(d, 'b', {}))).toEqual(base());
+    expect(run((draft) => updateNode(draft, 'b', {}))).toEqual(base());
   });
 
   it('removes the description key when it is empty after trim', () => {
-    const next = run((d) => updateNode(d, 'b', { description: '  ' }));
+    const next = run((draft) => updateNode(draft, 'b', { description: '  ' }));
 
     expect(next.nodes[1]).toEqual({ id: 'b', type: 'service', name: 'B', props: { tech: 'Go' } });
     expect('description' in (next.nodes[1] ?? {})).toBe(false);
   });
 
   it('keeps the order of existing keys', () => {
-    const next = run((d) => updateNode(d, 'b', { props: { z: 1 }, description: 'x', name: 'Q' }));
+    const next = run((draft) =>
+      updateNode(draft, 'b', { props: { z: 1 }, description: 'x', name: 'Q' }),
+    );
 
     expect(Object.keys(next.nodes[1] ?? {})).toEqual([
       'id',
@@ -163,29 +172,31 @@ describe('updateNode', () => {
   });
 
   it('keeps unknown keys of the node', () => {
-    const next = run((d) => updateNode(d, 'a', { name: 'Renamed', type: 'x', description: 'd' }));
+    const next = run((draft) =>
+      updateNode(draft, 'a', { name: 'Renamed', type: 'x', description: 'd' }),
+    );
 
     expect(next.nodes[0]?.['futureNode']).toBe(1);
   });
 
   it('rejects an empty name', () => {
-    expectRejected('empty_name', (d) => updateNode(d, 'a', { name: ' ' }));
+    expectRejected('empty_name', (draft) => updateNode(draft, 'a', { name: ' ' }));
     // an invalid name blocks the valid fields of the same patch
-    expectRejected('empty_name', (d) =>
-      updateNode(d, 'a', { type: 'z', name: '', description: 'q' }),
+    expectRejected('empty_name', (draft) =>
+      updateNode(draft, 'a', { type: 'z', name: '', description: 'q' }),
     );
   });
 
   it('rejects an unknown node', () => {
-    expectRejected('not_found', (d) => updateNode(d, 'nope', { name: 'X' }));
-    expectRejected('not_found', (d) => updateNode(d, 'e1', { name: 'X' }));
+    expectRejected('not_found', (draft) => updateNode(draft, 'nope', { name: 'X' }));
+    expectRejected('not_found', (draft) => updateNode(draft, 'e1', { name: 'X' }));
   });
 });
 
 describe('moveNodes', () => {
   it('moves several nodes and touches nothing else', () => {
-    const next = run((d) =>
-      moveNodes(d, [
+    const next = run((draft) =>
+      moveNodes(draft, [
         { id: 'a', x: 100, y: 200 },
         { id: 'c', x: -5, y: 0.5 },
       ]),
@@ -203,7 +214,7 @@ describe('moveNodes', () => {
     const source = base();
 
     delete source.layout.nodes['a'];
-    const next = produce(source, (d) => moveNodes(d, [{ id: 'a', x: 7, y: 8 }]));
+    const next = produce(source, (draft) => moveNodes(draft, [{ id: 'a', x: 7, y: 8 }]));
 
     expect(next.layout.nodes['a']).toEqual({ x: 7, y: 8 });
   });
@@ -212,14 +223,14 @@ describe('moveNodes', () => {
     const source = base();
 
     source.layout.nodes['a'] = { x: 1, y: 2, pinned: true };
-    const next = produce(source, (d) => moveNodes(d, [{ id: 'a', x: 7, y: 8 }]));
+    const next = produce(source, (draft) => moveNodes(draft, [{ id: 'a', x: 7, y: 8 }]));
 
     expect(next.layout.nodes['a']).toEqual({ x: 7, y: 8, pinned: true });
   });
 
   it('is all-or-nothing: the third id is unknown, the first two are not moved', () => {
-    expectRejected('not_found', (d) =>
-      moveNodes(d, [
+    expectRejected('not_found', (draft) =>
+      moveNodes(draft, [
         { id: 'a', x: 100, y: 100 },
         { id: 'b', x: 200, y: 200 },
         { id: 'nope', x: 300, y: 300 },
@@ -228,9 +239,9 @@ describe('moveNodes', () => {
   });
 
   it('an empty list is a no-op; a repeated id is allowed and the last position wins', () => {
-    expect(run((d) => moveNodes(d, []))).toEqual(base());
-    const next = run((d) =>
-      moveNodes(d, [
+    expect(run((draft) => moveNodes(draft, []))).toEqual(base());
+    const next = run((draft) =>
+      moveNodes(draft, [
         { id: 'a', x: 1, y: 1 },
         { id: 'a', x: 2, y: 2 },
       ]),
@@ -243,22 +254,22 @@ describe('moveNodes', () => {
 describe('moveNodes: invalid position', () => {
   it('rejects a coordinate that is not a finite number', () => {
     for (const bad of [NaN, Infinity, -Infinity]) {
-      expectRejected('invalid_position', (d) => moveNodes(d, [{ id: 'a', x: bad, y: 0 }]));
-      expectRejected('invalid_position', (d) => moveNodes(d, [{ id: 'a', x: 0, y: bad }]));
+      expectRejected('invalid_position', (draft) => moveNodes(draft, [{ id: 'a', x: bad, y: 0 }]));
+      expectRejected('invalid_position', (draft) => moveNodes(draft, [{ id: 'a', x: 0, y: bad }]));
     }
   });
 
   it('is all-or-nothing: the third move is bad, the first two are not applied', () => {
     for (const bad of [NaN, Infinity, -Infinity]) {
-      expectRejected('invalid_position', (d) =>
-        moveNodes(d, [
+      expectRejected('invalid_position', (draft) =>
+        moveNodes(draft, [
           { id: 'a', x: 100, y: 100 },
           { id: 'b', x: 200, y: 200 },
           { id: 'c', x: bad, y: 300 },
         ]),
       );
-      expectRejected('invalid_position', (d) =>
-        moveNodes(d, [
+      expectRejected('invalid_position', (draft) =>
+        moveNodes(draft, [
           { id: 'a', x: 100, y: 100 },
           { id: 'b', x: 200, y: 200 },
           { id: 'c', x: 300, y: bad },
@@ -268,14 +279,14 @@ describe('moveNodes: invalid position', () => {
   });
 
   it('the first failing move in list order decides the error', () => {
-    expectRejected('invalid_position', (d) =>
-      moveNodes(d, [
+    expectRejected('invalid_position', (draft) =>
+      moveNodes(draft, [
         { id: 'a', x: NaN, y: 0 },
         { id: 'nope', x: 0, y: 0 },
       ]),
     );
-    expectRejected('not_found', (d) =>
-      moveNodes(d, [
+    expectRejected('not_found', (draft) =>
+      moveNodes(draft, [
         { id: 'nope', x: 0, y: 0 },
         { id: 'a', x: NaN, y: 0 },
       ]),
@@ -287,15 +298,15 @@ describe('moveNodes: not found', () => {
   it('names the first unknown id, whatever follows it', () => {
     const error = (() => {
       try {
-        produce(base(), (d) =>
-          moveNodes(d, [
+        produce(base(), (draft) =>
+          moveNodes(draft, [
             { id: 'a', x: 1, y: 1 },
             { id: 'nope1', x: 0, y: 0 },
             { id: 'nope2', x: NaN, y: 0 },
           ]),
         );
-      } catch (e) {
-        return e;
+      } catch (failure) {
+        return failure;
       }
     })();
 
@@ -305,22 +316,22 @@ describe('moveNodes: not found', () => {
   });
 
   it('within one move an unknown id wins over a bad position: not_found, not invalid_position', () => {
-    expectRejected('not_found', (d) => moveNodes(d, [{ id: 'nope', x: NaN, y: 0 }]));
-    expectRejected('not_found', (d) => moveNodes(d, [{ id: 'nope', x: 0, y: Infinity }]));
+    expectRejected('not_found', (draft) => moveNodes(draft, [{ id: 'nope', x: NaN, y: 0 }]));
+    expectRejected('not_found', (draft) => moveNodes(draft, [{ id: 'nope', x: 0, y: Infinity }]));
   });
 
   it('a layout entry without a node is not a node', () => {
     const source = base();
 
     source.layout.nodes['ghost'] = { x: 0, y: 0 };
-    expect(() => produce(source, (d) => moveNodes(d, [{ id: 'ghost', x: 1, y: 1 }]))).toThrow(
-      ModelError,
-    );
+    expect(() =>
+      produce(source, (draft) => moveNodes(draft, [{ id: 'ghost', x: 1, y: 1 }])),
+    ).toThrow(ModelError);
   });
 
   it('a repeated id: the last position wins, and the bad one in the middle still decides', () => {
-    const next = produce(base(), (d) =>
-      moveNodes(d, [
+    const next = produce(base(), (draft) =>
+      moveNodes(draft, [
         { id: 'a', x: 1, y: 1 },
         { id: 'b', x: 2, y: 2 },
         { id: 'a', x: 3, y: 3 },
@@ -328,8 +339,8 @@ describe('moveNodes: not found', () => {
     );
 
     expect(next.layout.nodes['a']).toEqual({ x: 3, y: 3 });
-    expectRejected('invalid_position', (d) =>
-      moveNodes(d, [
+    expectRejected('invalid_position', (draft) =>
+      moveNodes(draft, [
         { id: 'a', x: 1, y: 1 },
         { id: 'a', x: Infinity, y: 1 },
         { id: 'nope', x: 0, y: 0 },
@@ -340,7 +351,7 @@ describe('moveNodes: not found', () => {
 
 describe('removeNodes', () => {
   it('removes the nodes, their edges and their layout, and leaves the rest alone', () => {
-    const next = run((d) => removeNodes(d, ['b']));
+    const next = run((draft) => removeNodes(draft, ['b']));
 
     expect(next.nodes).toEqual([
       { id: 'a', type: 'client', name: 'A', futureNode: 1 },
@@ -357,7 +368,7 @@ describe('removeNodes', () => {
   });
 
   it('removes several nodes at once', () => {
-    const next = run((d) => removeNodes(d, ['a', 'c']));
+    const next = run((draft) => removeNodes(draft, ['a', 'c']));
 
     expect(next.nodes).toEqual([
       { id: 'b', type: 'service', name: 'B', description: 'desc', props: { tech: 'Go' } },
@@ -367,19 +378,21 @@ describe('removeNodes', () => {
   });
 
   it('is all-or-nothing: the third id is unknown, the first two stay', () => {
-    expectRejected('not_found', (d) => removeNodes(d, ['a', 'b', 'nope']));
-    expectRejected('not_found', (d) => removeNodes(d, ['a', 'e1']));
+    expectRejected('not_found', (draft) => removeNodes(draft, ['a', 'b', 'nope']));
+    expectRejected('not_found', (draft) => removeNodes(draft, ['a', 'e1']));
   });
 
   it('an empty list is a no-op; a repeated id counts once', () => {
-    expect(run((d) => removeNodes(d, []))).toEqual(base());
-    expect(run((d) => removeNodes(d, ['b', 'b']))).toEqual(run((d) => removeNodes(d, ['b'])));
+    expect(run((draft) => removeNodes(draft, []))).toEqual(base());
+    expect(run((draft) => removeNodes(draft, ['b', 'b']))).toEqual(
+      run((draft) => removeNodes(draft, ['b'])),
+    );
   });
 });
 
 describe('addEdge', () => {
   it('adds the edge and an empty layout entry', () => {
-    const next = run((d) => addEdge(d, { id: 'e9', type: 'grpc', from: 'c', to: 'a' }));
+    const next = run((draft) => addEdge(draft, { id: 'e9', type: 'grpc', from: 'c', to: 'a' }));
 
     expect(next.edges[3]).toEqual({
       id: 'e9',
@@ -391,17 +404,17 @@ describe('addEdge', () => {
   });
 
   it('allows several edges between the same pair, in both directions', () => {
-    const next = run((d) => {
-      addEdge(d, { id: 'p1', type: 'http', from: 'a', to: 'b' });
-      addEdge(d, { id: 'p2', type: 'http', from: 'a', to: 'b' });
-      addEdge(d, { id: 'p3', type: 'http', from: 'b', to: 'a' });
+    const next = run((draft) => {
+      addEdge(draft, { id: 'p1', type: 'http', from: 'a', to: 'b' });
+      addEdge(draft, { id: 'p2', type: 'http', from: 'a', to: 'b' });
+      addEdge(draft, { id: 'p3', type: 'http', from: 'b', to: 'a' });
     });
 
-    expect(next.edges.map((e) => e.id)).toEqual(['e1', 'e2', 'e3', 'p1', 'p2', 'p3']);
+    expect(next.edges.map((edge) => edge.id)).toEqual(['e1', 'e2', 'e3', 'p1', 'p2', 'p3']);
   });
 
   it('accepts an edge from a node to itself, with an empty layout entry', () => {
-    const next = run((d) => addEdge(d, { id: 'e9', type: 'http', from: 'a', to: 'a' }));
+    const next = run((draft) => addEdge(draft, { id: 'e9', type: 'http', from: 'a', to: 'a' }));
 
     expect(next.edges[3]).toEqual({
       id: 'e9',
@@ -413,69 +426,88 @@ describe('addEdge', () => {
   });
 
   it('allows several loops on one node, next to its ordinary edges', () => {
-    const next = run((d) => {
-      addEdge(d, { id: 'l1', type: 'http', from: 'a', to: 'a' });
-      addEdge(d, { id: 'l2', type: 'async', from: 'a', to: 'a' });
+    const next = run((draft) => {
+      addEdge(draft, { id: 'l1', type: 'http', from: 'a', to: 'a' });
+      addEdge(draft, { id: 'l2', type: 'async', from: 'a', to: 'a' });
     });
 
-    expect(next.edges.map((e) => e.id)).toEqual(['e1', 'e2', 'e3', 'l1', 'l2']);
+    expect(next.edges.map((edge) => edge.id)).toEqual(['e1', 'e2', 'e3', 'l1', 'l2']);
   });
 
   it('still rejects a loop on a node that does not exist', () => {
-    expectRejected('unknown_node', (d) =>
-      addEdge(d, { id: 'e9', type: 't', from: 'nope', to: 'nope' }),
+    expectRejected('unknown_node', (draft) =>
+      addEdge(draft, { id: 'e9', type: 't', from: 'nope', to: 'nope' }),
     );
   });
 
   it('a loop is removed with its node, and its layout entry too', () => {
-    const next = run((d) => {
-      addEdge(d, { id: 'l1', type: 'http', from: 'c', to: 'c' });
-      removeNodes(d, ['c']);
+    const next = run((draft) => {
+      addEdge(draft, { id: 'l1', type: 'http', from: 'c', to: 'c' });
+      removeNodes(draft, ['c']);
     });
 
-    expect(next.edges.map((e) => e.id)).toEqual(['e1']);
+    expect(next.edges.map((edge) => edge.id)).toEqual(['e1']);
     expect(next.layout.edges['l1']).toBeUndefined();
   });
 
   it('rejects an end that is not a node', () => {
-    expectRejected('unknown_node', (d) =>
-      addEdge(d, { id: 'e9', type: 't', from: 'nope', to: 'a' }),
+    expectRejected('unknown_node', (draft) =>
+      addEdge(draft, { id: 'e9', type: 't', from: 'nope', to: 'a' }),
     );
-    expectRejected('unknown_node', (d) =>
-      addEdge(d, { id: 'e9', type: 't', from: 'a', to: 'nope' }),
+    expectRejected('unknown_node', (draft) =>
+      addEdge(draft, { id: 'e9', type: 't', from: 'a', to: 'nope' }),
     );
-    expectRejected('unknown_node', (d) => addEdge(d, { id: 'e9', type: 't', from: 'a', to: 'e1' }));
+    expectRejected('unknown_node', (draft) =>
+      addEdge(draft, { id: 'e9', type: 't', from: 'a', to: 'e1' }),
+    );
   });
 
   it('rejects an id taken by an edge or by a node', () => {
-    expectRejected('duplicate_id', (d) => addEdge(d, { id: 'e1', type: 't', from: 'a', to: 'b' }));
-    expectRejected('duplicate_id', (d) => addEdge(d, { id: 'c', type: 't', from: 'a', to: 'b' }));
+    expectRejected('duplicate_id', (draft) =>
+      addEdge(draft, { id: 'e1', type: 't', from: 'a', to: 'b' }),
+    );
+    expectRejected('duplicate_id', (draft) =>
+      addEdge(draft, { id: 'c', type: 't', from: 'a', to: 'b' }),
+    );
   });
 });
 
 describe('addEdge: invalid id', () => {
   it('rejects an empty id and the reserved id', () => {
-    expectRejected('invalid_id', (d) => addEdge(d, { id: '', type: 't', from: 'a', to: 'b' }));
+    expectRejected('invalid_id', (draft) =>
+      addEdge(draft, { id: '', type: 't', from: 'a', to: 'b' }),
+    );
 
     for (const id of ['__proto__', 'constructor', 'prototype']) {
-      expectRejected('invalid_id', (d) => addEdge(d, { id, type: 't', from: 'a', to: 'b' }));
+      expectRejected('invalid_id', (draft) =>
+        addEdge(draft, { id, type: 't', from: 'a', to: 'b' }),
+      );
     }
 
     expect(() =>
-      run((d) => addEdge(d, { id: 'toString', type: 't', from: 'a', to: 'b' })),
+      run((draft) => addEdge(draft, { id: 'toString', type: 't', from: 'a', to: 'b' })),
     ).not.toThrow();
   });
 
   it('is checked before unknown_node, for a loop as well', () => {
-    expectRejected('invalid_id', (d) => addEdge(d, { id: '', type: 't', from: 'a', to: 'a' }));
-    expectRejected('invalid_id', (d) => addEdge(d, { id: '', type: 't', from: 'nope', to: 'a' }));
+    expectRejected('invalid_id', (draft) =>
+      addEdge(draft, { id: '', type: 't', from: 'a', to: 'a' }),
+    );
+    expectRejected('invalid_id', (draft) =>
+      addEdge(draft, { id: '', type: 't', from: 'nope', to: 'a' }),
+    );
   });
 });
 
 describe('updateEdge', () => {
   it('changes type, name, description and props', () => {
-    const next = run((d) =>
-      updateEdge(d, 'e1', { type: 'grpc', name: ' Calls ', description: ' d ', props: { qos: 1 } }),
+    const next = run((draft) =>
+      updateEdge(draft, 'e1', {
+        type: 'grpc',
+        name: ' Calls ',
+        description: ' d ',
+        props: { qos: 1 },
+      }),
     );
 
     expect(next.edges[0]).toEqual({
@@ -491,7 +523,7 @@ describe('updateEdge', () => {
   });
 
   it('removes name and description keys when they are empty after trim', () => {
-    const next = run((d) => updateEdge(d, 'e2', { name: '', description: '   ' }));
+    const next = run((draft) => updateEdge(draft, 'e2', { name: '', description: '   ' }));
 
     expect(next.edges[1]).toEqual({
       id: 'e2',
@@ -504,7 +536,7 @@ describe('updateEdge', () => {
   });
 
   it('keeps unknown keys of the edge and the order of existing keys', () => {
-    const next = run((d) => updateEdge(d, 'e1', { type: 'x', name: 'n' }));
+    const next = run((draft) => updateEdge(draft, 'e1', { type: 'x', name: 'n' }));
 
     expect(next.edges[0]?.['futureEdge']).toBe(true);
     expect(Object.keys(next.edges[0] ?? {})).toEqual([
@@ -518,8 +550,8 @@ describe('updateEdge', () => {
   });
 
   it('rejects an unknown edge', () => {
-    expectRejected('not_found', (d) => updateEdge(d, 'nope', { name: 'X' }));
-    expectRejected('not_found', (d) => updateEdge(d, 'a', { name: 'X' }));
+    expectRejected('not_found', (draft) => updateEdge(draft, 'nope', { name: 'X' }));
+    expectRejected('not_found', (draft) => updateEdge(draft, 'a', { name: 'X' }));
   });
 });
 
@@ -550,7 +582,7 @@ describe('reverseEdge', () => {
   };
 
   const reversed = (id: string, source = withDetail()): SchemaFile =>
-    produce(source, (d) => reverseEdge(d, id));
+    produce(source, (draft) => reverseEdge(draft, id));
 
   it('swaps from and to whole, ports and their unknown keys included', () => {
     const next = reversed('e1');
@@ -623,8 +655,10 @@ describe('reverseEdge', () => {
     expect(next.nodes).toEqual(source.nodes);
     expect(next.layout.nodes).toEqual(source.layout.nodes);
     expect(next.layout.edges).toEqual(source.layout.edges);
-    const topLevel = (f: SchemaFile) =>
-      Object.fromEntries(Object.entries(f).filter(([k]) => k !== 'edges' && k !== 'layout'));
+    const topLevel = (schema: SchemaFile) =>
+      Object.fromEntries(
+        Object.entries(schema).filter(([key]) => key !== 'edges' && key !== 'layout'),
+      );
 
     expect(topLevel(next)).toEqual(topLevel(source));
   });
@@ -676,48 +710,51 @@ describe('reverseEdge', () => {
         { x: 2, y: 2 },
       ],
     };
-    expectRejected('loop_edge', (d) => reverseEdge(d, 'self'), loop);
+    expectRejected('loop_edge', (draft) => reverseEdge(draft, 'self'), loop);
   });
 
   it('rejects an unknown edge and an id that is a node', () => {
-    expectRejected('not_found', (d) => reverseEdge(d, 'nope'), withDetail());
-    expectRejected('not_found', (d) => reverseEdge(d, 'a'), withDetail());
-    expectRejected('not_found', (d) => reverseEdge(d, 'toString'), withDetail());
+    expectRejected('not_found', (draft) => reverseEdge(draft, 'nope'), withDetail());
+    expectRejected('not_found', (draft) => reverseEdge(draft, 'a'), withDetail());
+    expectRejected('not_found', (draft) => reverseEdge(draft, 'toString'), withDetail());
   });
 });
 
 describe('removeEdges', () => {
   it('removes the edges and their layout, nodes stay', () => {
-    const next = run((d) => removeEdges(d, ['e1', 'e3']));
+    const next = run((draft) => removeEdges(draft, ['e1', 'e3']));
 
-    expect(next.edges.map((e) => e.id)).toEqual(['e2']);
+    expect(next.edges.map((edge) => edge.id)).toEqual(['e2']);
     expect(next.layout.edges).toEqual({ e2: { waypoints: [{ x: 9, y: 9 }] } });
     expect(next.nodes).toEqual(base().nodes);
     expect(next.layout.nodes).toEqual(base().layout.nodes);
   });
 
   it('is all-or-nothing: the third id is unknown, the first two stay', () => {
-    expectRejected('not_found', (d) => removeEdges(d, ['e1', 'e2', 'nope']));
-    expectRejected('not_found', (d) => removeEdges(d, ['e1', 'a']));
+    expectRejected('not_found', (draft) => removeEdges(draft, ['e1', 'e2', 'nope']));
+    expectRejected('not_found', (draft) => removeEdges(draft, ['e1', 'a']));
   });
 
   it('an empty list is a no-op; a repeated id counts once', () => {
-    expect(run((d) => removeEdges(d, []))).toEqual(base());
-    expect(run((d) => removeEdges(d, ['e1', 'e1'])).edges.map((e) => e.id)).toEqual(['e2', 'e3']);
+    expect(run((draft) => removeEdges(draft, []))).toEqual(base());
+    expect(run((draft) => removeEdges(draft, ['e1', 'e1'])).edges.map((edge) => edge.id)).toEqual([
+      'e2',
+      'e3',
+    ]);
   });
 });
 
 describe('renameSchema', () => {
   it('stores the trimmed name and keeps the other keys', () => {
-    const next = run((d) => renameSchema(d, '  Renamed  '));
+    const next = run((draft) => renameSchema(draft, '  Renamed  '));
 
     expect(next.name).toBe('Renamed');
     expect(next['extra']).toBe('schema-extra');
   });
 
   it('rejects an empty name', () => {
-    expectRejected('empty_name', (d) => renameSchema(d, ''));
-    expectRejected('empty_name', (d) => renameSchema(d, '  \t '));
+    expectRejected('empty_name', (draft) => renameSchema(draft, ''));
+    expectRejected('empty_name', (draft) => renameSchema(draft, '  \t '));
   });
 });
 
@@ -725,7 +762,7 @@ describe('through Immer', () => {
   it('does not mutate the base and shares untouched parts', () => {
     const source = base();
     const frozen = structuredClone(source);
-    const next = produce(source, (d) => updateNode(d, 'a', { name: 'Z' }));
+    const next = produce(source, (draft) => updateNode(draft, 'a', { name: 'Z' }));
 
     expect(source).toEqual(frozen);
     expect(next).not.toBe(source);
@@ -734,16 +771,16 @@ describe('through Immer', () => {
   });
 
   it('a chain of operations gives a file that parses without errors and warnings', () => {
-    const next = produce(base(), (d) => {
-      addNode(d, { id: 'n1', type: 'cache', name: ' Redis ', position: { x: 10, y: 10 } });
-      addEdge(d, { id: 'e9', type: 'http', from: 'a', to: 'n1' });
-      addEdge(d, { id: 'e10', type: 'http', from: 'a', to: 'n1' });
-      updateNode(d, 'n1', { description: 'cache', props: { ttl: 5 } });
-      updateEdge(d, 'e9', { name: 'reads' });
-      moveNodes(d, [{ id: 'n1', x: 50, y: 60 }]);
-      removeEdges(d, ['e10']);
-      removeNodes(d, ['b']);
-      renameSchema(d, 'Final');
+    const next = produce(base(), (draft) => {
+      addNode(draft, { id: 'n1', type: 'cache', name: ' Redis ', position: { x: 10, y: 10 } });
+      addEdge(draft, { id: 'e9', type: 'http', from: 'a', to: 'n1' });
+      addEdge(draft, { id: 'e10', type: 'http', from: 'a', to: 'n1' });
+      updateNode(draft, 'n1', { description: 'cache', props: { ttl: 5 } });
+      updateEdge(draft, 'e9', { name: 'reads' });
+      moveNodes(draft, [{ id: 'n1', x: 50, y: 60 }]);
+      removeEdges(draft, ['e10']);
+      removeNodes(draft, ['b']);
+      renameSchema(draft, 'Final');
     });
     const result = parseSchemaFile(next);
 
@@ -754,32 +791,32 @@ describe('through Immer', () => {
     }
 
     expect(result.warnings).toEqual([]);
-    expect(result.data.nodes.map((n) => n.id)).toEqual(['a', 'c', 'n1']);
-    expect(result.data.edges.map((e) => e.id)).toEqual(['e3', 'e9']);
+    expect(result.data.nodes.map((node) => node.id)).toEqual(['a', 'c', 'n1']);
+    expect(result.data.edges.map((edge) => edge.id)).toEqual(['e3', 'e9']);
     expect(result.data.layout.nodes['n1']).toEqual({ x: 50, y: 60 });
     expect(result.data.layout.edges).toEqual({ e3: { waypoints: [] }, e9: { waypoints: [] } });
   });
 
   it('a long chain of all eight operations gives a file that parseSchemaFile accepts as is', () => {
-    const next = produce(base(), (d) => {
-      addNode(d, { id: 'n1', type: 'cache', name: 'Redis', position: { x: 10.5, y: -10 } });
-      addNode(d, { id: 'n2', type: 'queue', name: ' Kafka ', position: { x: 0, y: 0 } });
-      addNode(d, { id: 'n3', type: 'db', name: 'PG', position: { x: 1e6, y: -1e6 } });
-      addEdge(d, { id: 'x1', type: 'http', from: 'a', to: 'n1' });
-      addEdge(d, { id: 'x2', type: 'http', from: 'n1', to: 'n2' });
-      addEdge(d, { id: 'x3', type: 'http', from: 'n2', to: 'n3' });
-      updateNode(d, 'n1', { name: 'Redis 2', description: 'cache', props: { ttl: 5 } });
-      updateNode(d, 'n3', { type: 'storage' });
-      updateEdge(d, 'x1', { name: 'reads', props: { qos: 1 } });
-      updateEdge(d, 'x2', { description: 'async' });
-      moveNodes(d, [
+    const next = produce(base(), (draft) => {
+      addNode(draft, { id: 'n1', type: 'cache', name: 'Redis', position: { x: 10.5, y: -10 } });
+      addNode(draft, { id: 'n2', type: 'queue', name: ' Kafka ', position: { x: 0, y: 0 } });
+      addNode(draft, { id: 'n3', type: 'db', name: 'PG', position: { x: 1e6, y: -1e6 } });
+      addEdge(draft, { id: 'x1', type: 'http', from: 'a', to: 'n1' });
+      addEdge(draft, { id: 'x2', type: 'http', from: 'n1', to: 'n2' });
+      addEdge(draft, { id: 'x3', type: 'http', from: 'n2', to: 'n3' });
+      updateNode(draft, 'n1', { name: 'Redis 2', description: 'cache', props: { ttl: 5 } });
+      updateNode(draft, 'n3', { type: 'storage' });
+      updateEdge(draft, 'x1', { name: 'reads', props: { qos: 1 } });
+      updateEdge(draft, 'x2', { description: 'async' });
+      moveNodes(draft, [
         { id: 'n1', x: 50, y: 60 },
         { id: 'n2', x: -70, y: 0.25 },
         { id: 'a', x: 0, y: 0 },
       ]);
-      removeEdges(d, ['x3', 'e2']);
-      removeNodes(d, ['n3', 'b']);
-      renameSchema(d, ' Final ');
+      removeEdges(draft, ['x3', 'e2']);
+      removeNodes(draft, ['n3', 'b']);
+      renameSchema(draft, ' Final ');
     });
     const result = parseSchemaFile(next);
 
@@ -797,9 +834,9 @@ describe('through Immer', () => {
     const source = base();
 
     expect(() =>
-      produce(source, (d) => {
-        renameSchema(d, 'Ok');
-        renameSchema(d, ' ');
+      produce(source, (draft) => {
+        renameSchema(draft, 'Ok');
+        renameSchema(draft, ' ');
       }),
     ).toThrow(ModelError);
     expect(source.name).toBe('Overview');
@@ -813,7 +850,7 @@ describe('setEdgeWaypoints', () => {
   ];
 
   it('sets waypoints on an edge without any and touches nothing else', () => {
-    const next = run((d) => setEdgeWaypoints(d, 'e1', pts));
+    const next = run((draft) => setEdgeWaypoints(draft, 'e1', pts));
 
     expect(next.layout.edges['e1']).toEqual({ waypoints: pts });
     const expected = base();
@@ -825,7 +862,7 @@ describe('setEdgeWaypoints', () => {
   });
 
   it('replaces existing waypoints', () => {
-    const next = run((d) => setEdgeWaypoints(d, 'e2', pts));
+    const next = run((draft) => setEdgeWaypoints(draft, 'e2', pts));
 
     expect(next.layout.edges['e2']).toEqual({ waypoints: pts });
   });
@@ -834,7 +871,7 @@ describe('setEdgeWaypoints', () => {
     const source = base();
 
     delete source.layout.edges['e1'];
-    const next = produce(source, (d) => setEdgeWaypoints(d, 'e1', pts));
+    const next = produce(source, (draft) => setEdgeWaypoints(draft, 'e1', pts));
 
     expect(next.layout.edges['e1']).toEqual({ waypoints: pts });
   });
@@ -843,13 +880,13 @@ describe('setEdgeWaypoints', () => {
     const source = base();
 
     source.layout.edges['e2'] = { waypoints: [{ x: 1, y: 1 }], style: 'dashed' };
-    const next = produce(source, (d) => setEdgeWaypoints(d, 'e2', pts));
+    const next = produce(source, (draft) => setEdgeWaypoints(draft, 'e2', pts));
 
     expect(next.layout.edges['e2']).toEqual({ waypoints: pts, style: 'dashed' });
   });
 
   it('an empty list keeps an entry that has only waypoints, as { waypoints: [] }', () => {
-    const next = run((d) => setEdgeWaypoints(d, 'e2', []));
+    const next = run((draft) => setEdgeWaypoints(draft, 'e2', []));
 
     expect(next.layout.edges['e2']).toEqual({ waypoints: [] });
     expect(Object.keys(next.layout.edges).sort()).toEqual(['e1', 'e2', 'e3']);
@@ -859,7 +896,7 @@ describe('setEdgeWaypoints', () => {
     const source = base();
 
     source.layout.edges['e2'] = { waypoints: [{ x: 1, y: 1 }], style: 'dashed' };
-    const next = produce(source, (d) => setEdgeWaypoints(d, 'e2', []));
+    const next = produce(source, (draft) => setEdgeWaypoints(draft, 'e2', []));
 
     expect(next.layout.edges['e2']).toEqual({ waypoints: [], style: 'dashed' });
   });
@@ -868,27 +905,27 @@ describe('setEdgeWaypoints', () => {
     const source = base();
 
     delete source.layout.edges['e1'];
-    const next = produce(source, (d) => setEdgeWaypoints(d, 'e1', []));
+    const next = produce(source, (draft) => setEdgeWaypoints(draft, 'e1', []));
 
     expect(next).toEqual(source);
     expect('e1' in next.layout.edges).toBe(false);
   });
 
   it('set then clear on an edge made by addEdge returns a draft equal to the original', () => {
-    const source = produce(base(), (d) =>
-      addEdge(d, { id: 'e4', type: 'http', from: 'a', to: 'b' }),
+    const source = produce(base(), (draft) =>
+      addEdge(draft, { id: 'e4', type: 'http', from: 'a', to: 'b' }),
     );
 
     expect(source.layout.edges['e4']).toEqual({ waypoints: [] });
-    const set = produce(source, (d) => setEdgeWaypoints(d, 'e4', pts));
-    const cleared = produce(set, (d) => setEdgeWaypoints(d, 'e4', []));
+    const set = produce(source, (draft) => setEdgeWaypoints(draft, 'e4', pts));
+    const cleared = produce(set, (draft) => setEdgeWaypoints(draft, 'e4', []));
 
     expect(cleared).toEqual(source);
   });
 
   it('copies the points: no aliasing of the caller objects, no extra keys', () => {
     const input = [{ x: 1, y: 2, extra: 'no' }];
-    const next = run((d) => setEdgeWaypoints(d, 'e1', input));
+    const next = run((draft) => setEdgeWaypoints(draft, 'e1', input));
     const stored = next.layout.edges['e1']?.waypoints ?? [];
 
     expect(stored).toEqual([{ x: 1, y: 2 }]);
@@ -899,15 +936,19 @@ describe('setEdgeWaypoints', () => {
   });
 
   it('rejects an unknown edge, including a node id', () => {
-    expectRejected('not_found', (d) => setEdgeWaypoints(d, 'nope', pts));
-    expectRejected('not_found', (d) => setEdgeWaypoints(d, 'a', pts));
-    expectRejected('not_found', (d) => setEdgeWaypoints(d, 'nope', []));
+    expectRejected('not_found', (draft) => setEdgeWaypoints(draft, 'nope', pts));
+    expectRejected('not_found', (draft) => setEdgeWaypoints(draft, 'a', pts));
+    expectRejected('not_found', (draft) => setEdgeWaypoints(draft, 'nope', []));
   });
 
   it('rejects NaN and infinite coordinates', () => {
     for (const bad of [NaN, Infinity, -Infinity]) {
-      expectRejected('invalid_position', (d) => setEdgeWaypoints(d, 'e1', [{ x: bad, y: 0 }]));
-      expectRejected('invalid_position', (d) => setEdgeWaypoints(d, 'e1', [{ x: 0, y: bad }]));
+      expectRejected('invalid_position', (draft) =>
+        setEdgeWaypoints(draft, 'e1', [{ x: bad, y: 0 }]),
+      );
+      expectRejected('invalid_position', (draft) =>
+        setEdgeWaypoints(draft, 'e1', [{ x: 0, y: bad }]),
+      );
     }
   });
 
@@ -915,8 +956,8 @@ describe('setEdgeWaypoints', () => {
     const bad = [{ x: '1', y: 2 }] as unknown as { x: number; y: number }[];
     const bad2 = [{ x: 1, y: '2' }] as unknown as { x: number; y: number }[];
 
-    expectRejected('invalid_position', (d) => setEdgeWaypoints(d, 'e1', bad));
-    expectRejected('invalid_position', (d) => setEdgeWaypoints(d, 'e2', bad2));
+    expectRejected('invalid_position', (draft) => setEdgeWaypoints(draft, 'e1', bad));
+    expectRejected('invalid_position', (draft) => setEdgeWaypoints(draft, 'e2', bad2));
   });
 
   it('rejects a missing coordinate and a null point', () => {
@@ -924,20 +965,20 @@ describe('setEdgeWaypoints', () => {
     const noX = [{ y: 1 }] as unknown as { x: number; y: number }[];
     const nul = [null] as unknown as { x: number; y: number }[];
 
-    expectRejected('invalid_position', (d) => setEdgeWaypoints(d, 'e1', noY));
-    expectRejected('invalid_position', (d) => setEdgeWaypoints(d, 'e1', noX));
-    expectRejected('invalid_position', (d) => setEdgeWaypoints(d, 'e1', nul));
+    expectRejected('invalid_position', (draft) => setEdgeWaypoints(draft, 'e1', noY));
+    expectRejected('invalid_position', (draft) => setEdgeWaypoints(draft, 'e1', noX));
+    expectRejected('invalid_position', (draft) => setEdgeWaypoints(draft, 'e1', nul));
   });
 
   it('is all-or-nothing: a bad second point leaves existing waypoints and the entry intact', () => {
-    expectRejected('invalid_position', (d) =>
-      setEdgeWaypoints(d, 'e2', [
+    expectRejected('invalid_position', (draft) =>
+      setEdgeWaypoints(draft, 'e2', [
         { x: 1, y: 1 },
         { x: NaN, y: 2 },
       ]),
     );
-    expectRejected('invalid_position', (d) =>
-      setEdgeWaypoints(d, 'e1', [
+    expectRejected('invalid_position', (draft) =>
+      setEdgeWaypoints(draft, 'e1', [
         { x: 1, y: 1 },
         { x: 2, y: Infinity },
       ]),
@@ -945,7 +986,7 @@ describe('setEdgeWaypoints', () => {
   });
 
   it('an unknown edge wins over a bad point', () => {
-    expectRejected('not_found', (d) => setEdgeWaypoints(d, 'nope', [{ x: NaN, y: 0 }]));
+    expectRejected('not_found', (draft) => setEdgeWaypoints(draft, 'nope', [{ x: NaN, y: 0 }]));
   });
 });
 
@@ -967,7 +1008,7 @@ describe('layout.edges stays consistent (SSD-173)', () => {
 
   it('removeEdges drops the entry with bends and unknown keys, neighbours are untouched', () => {
     const source = withBends();
-    const next = produce(source, (d) => removeEdges(d, ['e1']));
+    const next = produce(source, (draft) => removeEdges(draft, ['e1']));
 
     expect(next.layout.edges).toEqual({
       e2: { waypoints: [{ x: 9, y: 9 }], futureKey: { a: 1 } },
@@ -979,28 +1020,28 @@ describe('layout.edges stays consistent (SSD-173)', () => {
 
   it('removeNodes drops the entries of every edge of the node, neighbours are untouched', () => {
     const source = withBends();
-    const next = produce(source, (d) => removeNodes(d, ['a']));
+    const next = produce(source, (draft) => removeNodes(draft, ['a']));
 
     // e1 (a-b) and e3 (a-c) go, e2 (b-c) stays
     expect(next.layout.edges).toEqual({ e2: { waypoints: [{ x: 9, y: 9 }], futureKey: { a: 1 } } });
     expect(next.layout.edges['e2']).toBe(source.layout.edges['e2']);
-    expect(Object.keys(next.layout.edges).every((k) => next.edges.some((e) => e.id === k))).toBe(
-      true,
-    );
+    expect(
+      Object.keys(next.layout.edges).every((key) => next.edges.some((edge) => edge.id === key)),
+    ).toBe(true);
   });
 
   it('removing a node with no edges leaves layout.edges as it was', () => {
     const source = withBends();
 
     source.nodes.push({ id: 'lonely', type: 'db', name: 'L' });
-    const next = produce(source, (d) => removeNodes(d, ['lonely']));
+    const next = produce(source, (draft) => removeNodes(draft, ['lonely']));
 
     expect(next.layout.edges).toEqual(source.layout.edges);
   });
 
   it('a rejected removal leaves the bends in place', () => {
-    expectRejected('not_found', (d) => removeEdges(d, ['e1', 'nope']), withBends());
-    expectRejected('not_found', (d) => removeNodes(d, ['a', 'nope']), withBends());
+    expectRejected('not_found', (draft) => removeEdges(draft, ['e1', 'nope']), withBends());
+    expectRejected('not_found', (draft) => removeNodes(draft, ['a', 'nope']), withBends());
   });
 
   it('moveNodes does not touch layout.edges: both ends moved, and one end moved', () => {
@@ -1009,8 +1050,8 @@ describe('layout.edges stays consistent (SSD-173)', () => {
     const edgesRef = source.layout.edges;
     const waypointsRef = source.layout.edges['e1']?.waypoints;
     // e1 is a-b (both moved), e2 is b-c (only b moved)
-    const next = produce(source, (d) =>
-      moveNodes(d, [
+    const next = produce(source, (draft) =>
+      moveNodes(draft, [
         { id: 'a', x: 100, y: 100 },
         { id: 'b', x: 200, y: 200 },
       ]),
@@ -1023,7 +1064,11 @@ describe('layout.edges stays consistent (SSD-173)', () => {
   });
 
   it('negative: moving a node that does not exist changes nothing, bends included', () => {
-    expectRejected('not_found', (d) => moveNodes(d, [{ id: 'nope', x: 1, y: 1 }]), withBends());
+    expectRejected(
+      'not_found',
+      (draft) => moveNodes(draft, [{ id: 'nope', x: 1, y: 1 }]),
+      withBends(),
+    );
   });
 
   it('a file with orphan layout.edges entries opens: the orphans are dropped with orphan_layout', () => {
@@ -1040,7 +1085,7 @@ describe('layout.edges stays consistent (SSD-173)', () => {
 
     expect(Object.keys(result.data.layout.edges).sort()).toEqual(['e1', 'e2', 'e3']);
     expect(result.data.layout.edges['e1']).toEqual(source.layout.edges['e1']);
-    expect(result.warnings.map((w) => [w.code, w.path])).toEqual([
+    expect(result.warnings.map((issue) => [issue.code, issue.path])).toEqual([
       ['orphan_layout', 'layout.edges.ghost'],
     ]);
   });
@@ -1083,19 +1128,19 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
   }
 
   const withNode = (id: string): SchemaFile => {
-    const s = base();
+    const schema = base();
 
-    s.nodes.push({ id, type: 'db', name: 'Proto' });
+    schema.nodes.push({ id, type: 'db', name: 'Proto' });
 
-    return s;
+    return schema;
   };
 
   const withEdge = (id: string): SchemaFile => {
-    const s = base();
+    const schema = base();
 
-    s.edges.push({ id, type: 'http', from: { node: 'a' }, to: { node: 'b' } });
+    schema.edges.push({ id, type: 'http', from: { node: 'a' }, to: { node: 'b' } });
 
-    return s;
+    return schema;
   };
 
   const pts = [{ x: 7, y: 8 }];
@@ -1104,8 +1149,8 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
   for (const id of ['toString']) {
     describe(`id "${id}"`, () => {
       it('addNode writes an own layout entry', () => {
-        const next = run((d) =>
-          addNode(d, { id, type: 'db', name: 'P', position: { x: 1, y: 2 } }),
+        const next = run((draft) =>
+          addNode(draft, { id, type: 'db', name: 'P', position: { x: 1, y: 2 } }),
         );
 
         expect(Object.hasOwn(next.layout.nodes, id)).toBe(true);
@@ -1114,7 +1159,7 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
       });
 
       it('addEdge writes an own layout entry', () => {
-        const next = run((d) => addEdge(d, { id, type: 'http', from: 'a', to: 'b' }));
+        const next = run((draft) => addEdge(draft, { id, type: 'http', from: 'a', to: 'b' }));
 
         expect(Object.hasOwn(next.layout.edges, id)).toBe(true);
         expect(next.layout.edges[id]).toEqual({ waypoints: [] });
@@ -1122,7 +1167,7 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
       });
 
       it('moveNodes creates the own entry when the node has none', () => {
-        const next = produce(withNode(id), (d) => moveNodes(d, [{ id, x: 11, y: 12 }]));
+        const next = produce(withNode(id), (draft) => moveNodes(draft, [{ id, x: 11, y: 12 }]));
 
         expect(Object.hasOwn(next.layout.nodes, id)).toBe(true);
         expect(next.layout.nodes[id]).toEqual({ x: 11, y: 12 });
@@ -1133,14 +1178,16 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
         const src = withNode(id);
 
         src.layout.nodes[id] = { x: 1, y: 1 };
-        const next = produce(src, (d) => moveNodes(d, [{ id, x: 11, y: 12 }]));
+        const next = produce(src, (draft) => moveNodes(draft, [{ id, x: 11, y: 12 }]));
 
         expect(next.layout.nodes[id]).toEqual({ x: 11, y: 12 });
         expectNoPollution();
       });
 
       it('moveNodes: an ordinary id still moves and the other entries stay', () => {
-        const next = produce(withNode(id), (d) => moveNodes(d, [{ id: 'a', x: 50, y: 60 }]));
+        const next = produce(withNode(id), (draft) =>
+          moveNodes(draft, [{ id: 'a', x: 50, y: 60 }]),
+        );
 
         expect(next.layout.nodes['a']).toEqual({ x: 50, y: 60 });
         expect(Object.hasOwn(next.layout.nodes, id)).toBe(false);
@@ -1148,7 +1195,7 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
       });
 
       it('setEdgeWaypoints with no entry creates an own entry', () => {
-        const next = produce(withEdge(id), (d) => setEdgeWaypoints(d, id, pts));
+        const next = produce(withEdge(id), (draft) => setEdgeWaypoints(draft, id, pts));
 
         expect(Object.hasOwn(next.layout.edges, id)).toBe(true);
         expect(next.layout.edges[id]).toEqual({ waypoints: pts });
@@ -1159,21 +1206,21 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
         const src = withEdge(id);
 
         src.layout.edges[id] = { waypoints: [{ x: 1, y: 1 }], extra: 1 } as never;
-        const next = produce(src, (d) => setEdgeWaypoints(d, id, pts));
+        const next = produce(src, (draft) => setEdgeWaypoints(draft, id, pts));
 
         expect(next.layout.edges[id]).toEqual({ waypoints: pts, extra: 1 });
         expectNoPollution();
       });
 
       it('setEdgeWaypoints with an empty list and no entry creates nothing', () => {
-        const next = produce(withEdge(id), (d) => setEdgeWaypoints(d, id, []));
+        const next = produce(withEdge(id), (draft) => setEdgeWaypoints(draft, id, []));
 
         expect(Object.hasOwn(next.layout.edges, id)).toBe(false);
         expectNoPollution();
       });
 
       it('setEdgeWaypoints on an ordinary edge does not touch the id entry', () => {
-        const next = produce(withEdge(id), (d) => setEdgeWaypoints(d, 'e1', pts));
+        const next = produce(withEdge(id), (draft) => setEdgeWaypoints(draft, 'e1', pts));
 
         expect(next.layout.edges['e1']).toEqual({ waypoints: pts });
         expect(Object.hasOwn(next.layout.edges, id)).toBe(false);
@@ -1186,16 +1233,16 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
         src.layout.nodes[id] = { x: 1, y: 1 };
         src.edges.push({ id: 'ep', type: 'http', from: { node: id }, to: { node: 'a' } });
         src.layout.edges['ep'] = { waypoints: [] };
-        const next = produce(src, (d) => removeNodes(d, [id]));
+        const next = produce(src, (draft) => removeNodes(draft, [id]));
 
         expect(Object.hasOwn(next.layout.nodes, id)).toBe(false);
         expect(Object.hasOwn(next.layout.edges, 'ep')).toBe(false);
-        expect(next.nodes.map((n) => n.id)).toEqual(['a', 'b', 'c']);
+        expect(next.nodes.map((node) => node.id)).toEqual(['a', 'b', 'c']);
         expectNoPollution();
       });
 
       it('removeNodes of an ordinary node leaves no trace of the id and does not touch Object', () => {
-        const next = run((d) => removeNodes(d, ['a']));
+        const next = run((draft) => removeNodes(draft, ['a']));
 
         expect(Object.hasOwn(next.layout.nodes, 'a')).toBe(false);
         expect(Object.hasOwn(next.layout.nodes, id)).toBe(false);
@@ -1204,7 +1251,7 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
       });
 
       it('removeNodes of a node with no layout entry does not delete the inherited member', () => {
-        const next = produce(withNode(id), (d) => removeNodes(d, [id]));
+        const next = produce(withNode(id), (draft) => removeNodes(draft, [id]));
 
         expect(Object.hasOwn(next.layout.nodes, id)).toBe(false);
         expect(typeof ({} as Record<string, unknown>)[id]).toBe('function');
@@ -1215,17 +1262,17 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
         const src = withEdge(id);
 
         src.layout.edges[id] = { waypoints: pts };
-        const next = produce(src, (d) => removeEdges(d, [id]));
+        const next = produce(src, (draft) => removeEdges(draft, [id]));
 
         expect(Object.hasOwn(next.layout.edges, id)).toBe(false);
-        expect(next.edges.map((e) => e.id)).toEqual(['e1', 'e2', 'e3']);
+        expect(next.edges.map((edge) => edge.id)).toEqual(['e1', 'e2', 'e3']);
         expectNoPollution();
       });
 
       it('removeEdges of an edge with no layout entry does not delete the inherited member', () => {
-        const next = produce(withEdge(id), (d) => removeEdges(d, [id]));
+        const next = produce(withEdge(id), (draft) => removeEdges(draft, [id]));
 
-        expect(next.edges.map((e) => e.id)).toEqual(['e1', 'e2', 'e3']);
+        expect(next.edges.map((edge) => edge.id)).toEqual(['e1', 'e2', 'e3']);
         expect(typeof ({} as Record<string, unknown>)[id]).toBe('function');
         expectNoPollution();
       });
@@ -1234,7 +1281,9 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
 
   it('node id "__proto__" given straight to moveNodes: Immer refuses, nothing reaches Object.prototype', () => {
     expect(() =>
-      produce(withNode('__proto__'), (d) => moveNodes(d, [{ id: '__proto__', x: 1, y: 2 }])),
+      produce(withNode('__proto__'), (draft) =>
+        moveNodes(draft, [{ id: '__proto__', x: 1, y: 2 }]),
+      ),
     ).toThrow(/setPrototypeOf/);
     expectNoPollution();
   });

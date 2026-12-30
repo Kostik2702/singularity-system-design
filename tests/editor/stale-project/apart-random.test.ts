@@ -11,22 +11,22 @@ import { memoryWorld } from '@tests/storage/stale-project/support';
 import type { RawEntry, Seed } from '@tests/storage/stale-project/support';
 
 function mulberry32(seed: number): () => number {
-  let a = seed;
+  let state = seed;
 
   return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
 
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-const SEEDS: Seed[] = ['x', 'y', 'z', 'v'].map((k) => ({
-  id: `sch_${k}`,
-  name: k,
-  file: `schemas/${k}.json`,
+const SEEDS: Seed[] = ['x', 'y', 'z', 'v'].map((key) => ({
+  id: `sch_${key}`,
+  name: key,
+  file: `schemas/${key}.json`,
   contracts: false,
 }));
 const KINDS = [
@@ -65,16 +65,27 @@ interface Step {
   /** Which schema, by a number that the step takes modulo what there is. */
   at: number;
 }
-const draw = (rand: () => number): Step => ({
-  kind: KINDS[Math.floor(rand() * KINDS.length)]!,
-  at: Math.floor(rand() * 1000),
-});
-const turn = () => new Promise<void>((done) => setImmediate(done));
+
+function draw(rand: () => number): Step {
+  return {
+    kind: KINDS[Math.floor(rand() * KINDS.length)]!,
+    at: Math.floor(rand() * 1000),
+  };
+}
+
+function turn() {
+  return new Promise<void>((done) => setImmediate(done));
+}
 
 async function run(steps: readonly Step[], autosave: boolean, counts: Record<string, number>) {
-  const note = (key: string) => (counts[key] = (counts[key] ?? 0) + 1);
-  const w = await memoryWorld(SEEDS);
-  const { st, project } = await w.open();
+  const note = (key: string) => {
+    counts[key] = (counts[key] ?? 0) + 1;
+
+    return counts[key];
+  };
+
+  const world = await memoryWorld(SEEDS);
+  const { st, project } = await world.open();
   const session = createProjectSession({
     storage: st,
     initial: project,
@@ -100,23 +111,24 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
 
   // the disk, as it lies
   const sheet = async (file: string) => {
-    if (!(await w.has(file))) {
+    if (!(await world.has(file))) {
       return null;
     }
 
-    return JSON.parse(await w.get(file)) as {
+    return JSON.parse(await world.get(file)) as {
       id: string;
       layout: { nodes: { n_1?: { x: number } } };
     };
   };
 
-  const recordOf = async (id: string) => (await w.entries()).find((e) => e.id === id);
+  const recordOf = async (id: string) =>
+    (await world.entries()).find((listedEntry) => listedEntry.id === id);
   /** «Пропала»: no entry, and its file is not there or is another's. */
   const lost = async (id: string, file: string) =>
     (await recordOf(id)) === undefined && (await sheet(file))?.id !== id;
 
   // the model
-  const fileOf = new Map(SEEDS.map((s) => [s.id, s.file]));
+  const fileOf = new Map(SEEDS.map((seed) => [seed.id, seed.file]));
   const away = new Map<string, { entry: RawEntry; content: string }>();
   /** Lost schemas whose sheet a refused save has put on the disk: their entry is still to come. */
   const half = new Set<string>();
@@ -176,7 +188,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
       before.set(id, await lost(id, fileOf.get(id)!));
     }
 
-    const recorded = new Set((await w.entries()).map((e) => e.id));
+    const recorded = new Set((await world.entries()).map((listedEntry) => listedEntry.id));
 
     if (pressed !== null) {
       asked.add(pressed);
@@ -188,21 +200,25 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     await task();
     await quiet();
     const calls = st.log.slice(from);
-    const writes = calls.filter((c) => c.op === 'writeText' && c.path.endsWith('project.json'));
+    const writes = calls.filter(
+      (call) => call.op === 'writeText' && call.path.endsWith('project.json'),
+    );
     // a refused write of `project.json` names those that are away as well; only one that passed brings back or forgets
     const looked = writes.length > 0;
     const learned = writes.length > refusals;
     const stillAway = async (id: string | null) =>
       id !== null && fileOf.has(id) && (await lost(id, fileOf.get(id)!));
     // a refused rename, and an opening that has looked for the sheet in vain, name every schema that is away
-    const read = calls.some((c) => target !== null && c.path.endsWith(fileOf.get(target) ?? ' '));
+    const read = calls.some(
+      (call) => target !== null && call.path.endsWith(fileOf.get(target) ?? ' '),
+    );
     const refused = (await stillAway(target)) || (opens && read && openId() !== target);
     // a refused save of a sheet names that schema alone
     const alone = (await stillAway(dirty)) ? dirty : null;
-    const after = await w.entries();
+    const after = await world.entries();
 
     for (const id of ids) {
-      const entry = after.find((e) => e.id === id);
+      const entry = after.find((listedEntry) => listedEntry.id === id);
 
       if (entry !== undefined) {
         const back = !recorded.has(id) && (before.get(id) || half.has(id));
@@ -264,7 +280,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     if (dirty === null) {
       for (const [id, file] of fileOf) {
         if ((await sheet(file))?.id === id) {
-          lay.set(file, await w.get(file));
+          lay.set(file, await world.get(file));
         }
       }
     }
@@ -278,7 +294,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     await act(task, dirty, pressed);
 
     for (const [file, content] of lay) {
-      if (!(await w.has(file)) || (await w.get(file)) !== content) {
+      if (!(await world.has(file)) || (await world.get(file)) !== content) {
         changed = `${file} was changed by a save with nothing edited`;
       }
     }
@@ -306,8 +322,8 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
   };
 
   const step = async ({ kind, at }: Step) => {
-    const entries = await w.entries();
-    const pick = <T>(all: readonly T[]): T | undefined => all[at % all.length];
+    const entries = await world.entries();
+    const pick = <Item>(all: readonly Item[]): Item | undefined => all[at % all.length];
     const listed = now().project.manifest.schemas;
 
     if (window !== null && kind !== 'keep' && !/^(take|put|erase)/.test(kind)) {
@@ -319,15 +335,16 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     switch (kind) {
       case 'take': {
         // the open one more often than the others
-        const entry = entries.find((e) => at % 5 < 3 && e.id === openId()) ?? pick(entries);
+        const entry =
+          entries.find((listedEntry) => at % 5 < 3 && listedEntry.id === openId()) ?? pick(entries);
 
-        if (!entry || !(await w.has(entry.file))) {
+        if (!entry || !(await world.has(entry.file))) {
           return;
         }
 
-        away.set(entry.id, { entry, content: await w.get(entry.file) });
-        await w.edit((all) => all.filter((e) => e.id !== entry.id));
-        await w.remove(entry.file);
+        away.set(entry.id, { entry, content: await world.get(entry.file) });
+        await world.edit((all) => all.filter((listedEntry) => listedEntry.id !== entry.id));
+        await world.remove(entry.file);
         half.delete(entry.id);
         wanted.delete(entry.id);
 
@@ -349,7 +366,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
         // the open one more often than the others
         const one = (at % 5 < 3 ? all.find(([id]) => id === openId()) : undefined) ?? pick(all);
 
-        if (!one || (await w.has(one[1].entry.file))) {
+        if (!one || (await world.has(one[1].entry.file))) {
           return;
         }
 
@@ -357,11 +374,11 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
         const other = content.replaceAll('Billing', `of the disk ${(place += 1)}`);
 
         if (kind !== 'put entry') {
-          await w.put(entry.file, kind === 'put' ? content : other);
+          await world.put(entry.file, kind === 'put' ? content : other);
         }
 
         if (kind !== 'put files') {
-          await w.edit((rest) => [...rest, entry]);
+          await world.edit((rest) => [...rest, entry]);
         }
 
         note(`${kind}: done`);
@@ -376,11 +393,11 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
       case 'erase file': {
         const entry = pick(entries);
 
-        if (!entry || !(await w.has(entry.file))) {
+        if (!entry || !(await world.has(entry.file))) {
           return;
         }
 
-        await w.remove(entry.file);
+        await world.remove(entry.file);
         wanted.delete(entry.id);
 
         return;
@@ -390,7 +407,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
         const entry = pick(entries);
 
         if (entry) {
-          await w.edit((all) => all.filter((e) => e.id !== entry.id));
+          await world.edit((all) => all.filter((listedEntry) => listedEntry.id !== entry.id));
         }
 
         return;
@@ -468,9 +485,9 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
           await settleQuestion();
         }, dirtyNow());
 
-        for (const e of await w.entries()) {
-          if (!known.has(e.id)) {
-            fileOf.set(e.id, e.file);
+        for (const listedEntry of await world.entries()) {
+          if (!known.has(listedEntry.id)) {
+            fileOf.set(listedEntry.id, listedEntry.file);
           }
         }
 
@@ -501,7 +518,11 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
         const ended = await (async () => {
           let ok = false;
 
-          await act(async () => (ok = (await session.remove(entry.id)).ok), null);
+          await act(async () => {
+            ok = (await session.remove(entry.id)).ok;
+
+            return ok;
+          }, null);
 
           return ok;
         })();
@@ -593,13 +614,20 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
   // a schema whose file is there: its rename is a write that passes
   let last: { id: string } | undefined;
 
-  for (const e of await w.entries()) {
-    if (e.id !== openId() && !now().removed.has(e.id) && (await sheet(e.file))?.id === e.id) {
-      last ??= e;
+  for (const listedEntry of await world.entries()) {
+    if (
+      listedEntry.id !== openId() &&
+      !now().removed.has(listedEntry.id) &&
+      (await sheet(listedEntry.file))?.id === listedEntry.id
+    ) {
+      last ??= listedEntry;
     }
   }
 
-  if (last !== undefined && !now().project.manifest.schemas.some((e) => e.id === last!.id)) {
+  if (
+    last !== undefined &&
+    !now().project.manifest.schemas.some((listedEntry) => listedEntry.id === last!.id)
+  ) {
     last = undefined;
   }
 
@@ -630,8 +658,8 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     return `the end: a window is stuck: ${now().returned.join()}`;
   }
 
-  const onDisk = (await w.entries()).map((e) => e.id);
-  const list = now().project.manifest.schemas.map((e) => e.id);
+  const onDisk = (await world.entries()).map((listedEntry) => listedEntry.id);
+  const list = now().project.manifest.schemas.map((listedEntry) => listedEntry.id);
   const current = openId();
   const own = current !== null && !onDisk.includes(current) ? [current] : [];
 
@@ -670,7 +698,7 @@ it(
     const rand = mulberry32(SEED);
     const counts: Record<string, number> = {};
 
-    for (let n = 0; n < RUNS; n += 1) {
+    for (let index = 0; index < RUNS; index += 1) {
       const autosave = rand() < 0.5;
       let steps = Array.from({ length: 40 }, () => draw(rand));
       let why = await run(steps, autosave, counts);
@@ -691,7 +719,7 @@ it(
       }
 
       expect.fail(
-        `seed ${SEED}, run ${n}, autosave ${autosave}: ${why}\n${steps.map((s) => `${s.kind} ${s.at}`).join('\n')}`,
+        `seed ${SEED}, run ${index}, autosave ${autosave}: ${why}\n${steps.map((step) => `${step.kind} ${step.at}`).join('\n')}`,
       );
     }
 

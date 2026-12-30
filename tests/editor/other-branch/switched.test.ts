@@ -4,11 +4,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import {
-  F,
+  SCHEMA_F,
   FILE_F,
   KINDS,
-  M,
-  O,
+  SCHEMA_M,
+  SCHEMA_O,
   PLACE,
   SHEET,
   cleanup,
@@ -18,11 +18,14 @@ import {
   shop,
   theirs,
 } from '@tests/storage/other-branch/support';
-import { schemaOf, text } from '@tests/storage/stale-project/support';
+import { schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 
 afterEach(cleanup);
-const until = (check: () => void | Promise<void>) =>
-  vi.waitFor(check, { timeout: 5000, interval: 10 });
+
+function until(check: () => void | Promise<void>) {
+  return vi.waitFor(check, { timeout: 5000, interval: 10 });
+}
+
 const SHEET_2 = 'schemas/billing-2.json';
 const PLACE_2 = 'schemas/billing-2.contracts.json';
 const OTHERS = theirs('sch_g', 'third-branch');
@@ -33,15 +36,15 @@ describe.each(KINDS)('%s', (kind) => {
     ['the contracts of G alone', { [PLACE_2]: OTHERS }, 'billing-3', []],
     [
       'the schema file of F and the contracts of G',
-      { [SHEET_2]: text(schemaOf(F.id, F.name)), [PLACE_2]: OTHERS },
+      { [SHEET_2]: toJsonText(schemaOf(SCHEMA_F.id, SCHEMA_F.name)), [PLACE_2]: OTHERS },
       'billing-2',
       [latin(OTHERS)],
     ],
   ])('S-20 beside lies: %s', async (_l, beside, name, expected) => {
-    const w = await shop(kind, [F, O]);
+    const world = await shop(kind, [SCHEMA_F, SCHEMA_O]);
 
-    await putBytes(w, PLACE, FILE_F);
-    const { st, project } = await w.open();
+    await putBytes(world, PLACE, FILE_F);
+    const { st, project } = await world.open();
     const session = createProjectSession({
       storage: st,
       initial: project,
@@ -50,7 +53,7 @@ describe.each(KINDS)('%s', (kind) => {
     });
 
     session.start();
-    await until(() => expect(session.getSnapshot().session?.schemaId).toBe(F.id));
+    await until(() => expect(session.getSnapshot().session?.schemaId).toBe(SCHEMA_F.id));
     const open = () => session.getSnapshot().session!;
 
     await open().contracts.enter();
@@ -70,16 +73,18 @@ describe.each(KINDS)('%s', (kind) => {
       value: 'edited',
     });
 
-    const sheetM = text(schemaOf(M.id, M.name));
+    const sheetM = toJsonText(schemaOf(SCHEMA_M.id, SCHEMA_M.name));
 
-    await w.put(SHEET, sheetM);
+    await world.put(SHEET, sheetM);
 
     for (const [rel, content] of Object.entries(beside)) {
-      await putBytes(w, rel, content);
+      await putBytes(world, rel, content);
     }
 
-    await w.edit((all) =>
-      all.map((e) => (e.id === F.id ? { id: M.id, file: SHEET, name: M.name } : e)),
+    await world.edit((all) =>
+      all.map((entry) =>
+        entry.id === SCHEMA_F.id ? { id: SCHEMA_M.id, file: SHEET, name: SCHEMA_M.name } : entry,
+      ),
     );
     await open().persistence.save();
 
@@ -90,28 +95,28 @@ describe.each(KINDS)('%s', (kind) => {
 
     expect(open().persistence.status).toBe('saved');
 
-    const places = Object.fromEntries(await w.places());
+    const places = Object.fromEntries(await world.places());
 
     expect(places).toEqual({
-      [M.id]: SHEET,
-      [O.id]: O.file,
-      [F.id]: `schemas/${name}.json`,
+      [SCHEMA_M.id]: SHEET,
+      [SCHEMA_O.id]: SCHEMA_O.file,
+      [SCHEMA_F.id]: `schemas/${name}.json`,
     });
-    const mine = JSON.parse(await w.get(`schemas/${name}.contracts.json`)) as {
+    const mine = JSON.parse(await world.get(`schemas/${name}.contracts.json`)) as {
       schemaId: string;
       edges: { e_1: { title?: string }[] };
     };
 
-    expect(mine).toMatchObject({ schemaId: F.id, edges: { e_1: [{ title: 'edited' }] } });
-    expect(JSON.parse(await w.get(`schemas/${name}.json`))).toMatchObject({
-      id: F.id,
+    expect(mine).toMatchObject({ schemaId: SCHEMA_F.id, edges: { e_1: [{ title: 'edited' }] } });
+    expect(JSON.parse(await world.get(`schemas/${name}.json`))).toMatchObject({
+      id: SCHEMA_F.id,
       layout: { nodes: { n_1: { x: 55, y: 7 } } },
     });
-    const snap = await w.snap();
+    const snap = await world.snap();
 
     expect(snap[SHEET]).toBe(latin(sheetM));
     expect(snap[PLACE]).toBe(latin(FILE_F));
-    expect(await copies(w)).toEqual(expected);
+    expect(await copies(world)).toEqual(expected);
 
     if (name === 'billing-3') {
       expect(snap[PLACE_2]).toBe(latin(OTHERS));

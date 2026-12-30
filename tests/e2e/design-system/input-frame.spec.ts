@@ -56,26 +56,31 @@ const S1: [title: string, name: Name][] = [
   ['экспорт, невыбранная карточка', 'card'],
   ['список схем, поле переименования', 'rename'],
 ];
-const S2: [title: string, place: Place, at: (p: Page) => Locator][] = [
-  ['обычная кнопка', 'export', (p) => tid(p, 'export-choose-folder')],
-  ['строка палитры', 'edge', (p) => tid(p, 'palette-item').first()],
-  ['кнопка узла в панели связи', 'edge', (p) => tid(p, 'inspector-from')],
-  ['таблица полей', 'edit', (p) => p.getByRole('region', { name: 'Request body', exact: true })],
+const S2: [title: string, place: Place, at: (page: Page) => Locator][] = [
+  ['обычная кнопка', 'export', (page) => tid(page, 'export-choose-folder')],
+  ['строка палитры', 'edge', (page) => tid(page, 'palette-item').first()],
+  ['кнопка узла в панели связи', 'edge', (page) => tid(page, 'inspector-from')],
+  [
+    'таблица полей',
+    'edit',
+    (page) => page.getByRole('region', { name: 'Request body', exact: true }),
+  ],
   [
     'карточка ответа в правке',
     'edit',
-    (p) => p.getByRole('group', { name: 'Response 1', exact: true }),
+    (page) => page.getByRole('group', { name: 'Response 1', exact: true }),
   ],
   [
     'карточка ответа в чтении',
     'read',
-    (p) => p.getByRole('article').getByText('Token issued', { exact: true }).locator('xpath=../..'),
+    (page) =>
+      page.getByRole('article').getByText('Token issued', { exact: true }).locator('xpath=../..'),
   ],
-  ['окно настроек', 'settings', (p) => p.getByRole('dialog')],
+  ['окно настроек', 'settings', (page) => page.getByRole('dialog')],
   [
     'метка «Тип содержимого»',
     'read',
-    (p) => p.getByRole('article').getByText('application/json', { exact: true }),
+    (page) => page.getByRole('article').getByText('application/json', { exact: true }),
   ],
 ];
 const S3: [title: string, name: Name][] = [
@@ -133,10 +138,10 @@ for (const theme of THEMES) {
         .getByRole('region', { name: 'Request body', exact: true })
         .locator('tbody tr')
         .first();
-      const line = await row.evaluate((e) => {
-        const s = getComputedStyle(e);
+      const line = await row.evaluate((element) => {
+        const style = getComputedStyle(element);
 
-        return `${s.borderBottomWidth} ${s.borderBottomStyle} ${s.borderBottomColor}`;
+        return `${style.borderBottomWidth} ${style.borderBottomStyle} ${style.borderBottomColor}`;
       });
 
       expect(line).toBe(`1px solid rgb(${old.border.join(', ')})`);
@@ -179,10 +184,10 @@ for (const theme of THEMES) {
     test('S-4 поле в фокусе с клавиатуры: контур прежний', async ({ page }) => {
       const el = await rest(page, 'input', theme);
       const outline = () =>
-        el.evaluate((e) => {
-          const s = getComputedStyle(e);
+        el.evaluate((element) => {
+          const style = getComputedStyle(element);
 
-          return `${s.outlineStyle} ${s.outlineWidth} ${s.outlineOffset} ${s.outlineColor}`;
+          return `${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset} ${style.outlineColor}`;
         });
 
       expect(await outline()).toMatch(/^none /);
@@ -224,7 +229,7 @@ for (const theme of THEMES) {
 
       expect(await look()).toEqual({ own: old.accent, color: onAccent });
       await seg.hover();
-      expect(await seg.evaluate((e) => e.matches(':hover'))).toBe(true);
+      expect(await seg.evaluate((element) => element.matches(':hover'))).toBe(true);
       expect(await look()).toEqual({ own: old.accent, color: onAccent });
     });
 
@@ -254,7 +259,7 @@ for (const theme of THEMES) {
 
       expect(before.opacity).toBe(0.5);
       await el.hover({ force: true });
-      expect(await el.evaluate((e) => e.matches(':hover'))).toBe(true);
+      expect(await el.evaluate((element) => element.matches(':hover'))).toBe(true);
       expect(await lookOf(el)).toEqual(before);
     });
   });
@@ -273,16 +278,25 @@ for (const { size, place, id, w, h, on, grow } of S5) {
     const sw = tid(page, id);
     const state = () => sw.getAttribute('aria-checked');
     const geometry = () =>
-      sw.evaluate((e) => {
-        const t = e.getBoundingClientRect();
-        const k = e.firstElementChild!.getBoundingClientRect();
+      sw.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const bounds = element.firstElementChild!.getBoundingClientRect();
 
-        return [t.width, t.height, k.x - t.x, k.y - t.y, k.width, k.height];
+        return [
+          rect.width,
+          rect.height,
+          bounds.x - rect.x,
+          bounds.y - rect.y,
+          bounds.width,
+          bounds.height,
+        ];
       });
     const near = async (want: number[]) => {
       const got = await geometry();
 
-      return got.length === want.length && got.every((v, i) => Math.abs(v - want[i]!) <= 0.5);
+      return (
+        got.length === want.length && got.every((value, i) => Math.abs(value - want[i]!) <= 0.5)
+      );
     };
 
     const knob = h - 4;
@@ -394,12 +408,14 @@ for (const theme of THEMES) {
       const moved = async () => {
         const got = await inputBoxes(page);
 
-        expect(got.map((b) => b.what)).toEqual(was.map(([what]) => what));
+        expect(got.map((measured) => measured.what)).toEqual(was.map(([what]) => what));
 
-        return got.filter((b, i) => {
-          const [, x, y, w, h] = was[i]!;
+        return got.filter((measured, i) => {
+          const [, x, y, width, height] = was[i]!;
 
-          return [b.x - x, b.y - y, b.w - w, b.h - h].some((d) => Math.abs(d) > 0.5);
+          return [measured.x - x, measured.y - y, measured.w - width, measured.h - height].some(
+            (offset) => Math.abs(offset) > 0.5,
+          );
         });
       };
 

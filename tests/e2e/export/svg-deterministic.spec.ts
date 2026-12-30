@@ -40,15 +40,17 @@ function schema(
     kind: 'architecture',
     name,
     nodes,
-    edges: edges.map((e) => ({
-      id: e.id,
-      type: e.type,
-      from: { node: e.from },
-      to: { node: e.to },
+    edges: edges.map((edge) => ({
+      id: edge.id,
+      type: edge.type,
+      from: { node: edge.from },
+      to: { node: edge.to },
     })),
     layout: {
       nodes: at,
-      edges: Object.fromEntries(edges.map((e) => [e.id, { waypoints: e.waypoints ?? [] }])),
+      edges: Object.fromEntries(
+        edges.map((edge) => [edge.id, { waypoints: edge.waypoints ?? [] }]),
+      ),
     },
   });
 }
@@ -192,26 +194,29 @@ const SMALL: SeedProject = {
   folder: 'determinism-small',
   id: 'prj_determ02',
   name: 'Повтор, три листа',
-  schemas: CASES.filter((c) => WHOLE.includes(c.name)).map(({ id, file, name, text }) => ({
-    id,
-    file,
-    name,
-    text,
-  })),
+  schemas: CASES.filter((testCase) => WHOLE.includes(testCase.name)).map(
+    ({ id, file, name, text }) => ({
+      id,
+      file,
+      name,
+      text,
+    }),
+  ),
 };
 
-const sha = (f: Written): string =>
-  createHash('sha256').update(Uint8Array.from(f.bytes)).digest('hex');
+function sha(written: Written): string {
+  return createHash('sha256').update(Uint8Array.from(written.bytes)).digest('hex');
+}
 
 /** Первое место, где тексты расходятся, с окрестностью: чтобы падение показывало причину. */
-function firstDifference(a: string, b: string): string {
+function firstDifference(left: string, right: string): string {
   let i = 0;
 
-  while (i < a.length && i < b.length && a[i] === b[i]) {
+  while (i < left.length && i < right.length && left[i] === right[i]) {
     i += 1;
   }
 
-  return `смещение ${i}: «${a.slice(Math.max(0, i - 60), i + 60)}» ≠ «${b.slice(Math.max(0, i - 60), i + 60)}»`;
+  return `смещение ${i}: «${left.slice(Math.max(0, i - 60), i + 60)}» ≠ «${right.slice(Math.max(0, i - 60), i + 60)}»`;
 }
 
 async function exportSvg(page: Page, scope: Scope): Promise<Written[]> {
@@ -220,24 +225,27 @@ async function exportSvg(page: Page, scope: Scope): Promise<Written[]> {
 
   expect(files).toHaveLength(names.length);
 
-  return files.sort((a, b) => a.path.localeCompare(b.path));
+  return files.sort((left, right) => left.path.localeCompare(right.path));
 }
 
 function expectSameBytes(first: Written[], second: Written[]): void {
-  expect(second.map((f) => f.path)).toEqual(first.map((f) => f.path));
+  expect(second.map((written) => written.path)).toEqual(first.map((written) => written.path));
 
-  for (const [i, a] of first.entries()) {
-    const b = second[i]!;
+  for (const [i, written] of first.entries()) {
+    const otherWritten = second[i]!;
 
-    expect(sha(b), `${a.path}: ${firstDifference(asText(a), asText(b))}`).toBe(sha(a));
+    expect(
+      sha(otherWritten),
+      `${written.path}: ${firstDifference(asText(written), asText(otherWritten))}`,
+    ).toBe(sha(written));
   }
 }
 
 test.describe('Экспорт SVG: два экспорта подряд дают одинаковые байты', () => {
-  for (const c of CASES) {
-    test(`схема «${c.name}»: текущая схема, два раза подряд`, async ({ page }) => {
+  for (const testCase of CASES) {
+    test(`схема «${testCase.name}»: текущая схема, два раза подряд`, async ({ page }) => {
       await seedProjects(page, [PROJECT]);
-      await openSeeded(page, 'Повтор', c.name);
+      await openSeeded(page, 'Повтор', testCase.name);
       const first = await exportSvg(page, 'Текущая схема');
 
       expect(first).toHaveLength(1);
@@ -246,9 +254,9 @@ test.describe('Экспорт SVG: два экспорта подряд дают
 
       expect(xml.root).toBe('svg');
       expect(xml.stamp, 'в картинке есть штамп листа').not.toBeNull();
-      expect(xml.stamp).toContain(c.name);
+      expect(xml.stamp).toContain(testCase.name);
 
-      for (const name of c.names) {
+      for (const name of testCase.names) {
         expect(xml.text, `узел «${name}»`).toContain(name);
       }
 

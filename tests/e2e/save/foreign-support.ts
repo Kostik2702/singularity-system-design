@@ -12,8 +12,8 @@ export const MANIFEST = `${DIR}/project.json`;
 export type Lang = 'ru' | 'en' | 'uk';
 export type Files = Record<string, string>;
 
-export const project = (id: string, schemas: [string, string, string][]) =>
-  JSON.stringify({
+export function project(id: string, schemas: [string, string, string][]) {
+  return JSON.stringify({
     formatVersion: 1,
     id,
     name: 'Chat',
@@ -21,8 +21,10 @@ export const project = (id: string, schemas: [string, string, string][]) =>
     updatedAt: '2026-06-02T00:00:00.000Z',
     schemas: schemas.map(([sid, name, file]) => ({ id: sid, name, file })),
   });
-export const sheet = (id: string, name: string, node: string, contractCount = 0) =>
-  JSON.stringify({
+}
+
+export function sheet(id: string, name: string, node: string, contractCount = 0) {
+  return JSON.stringify({
     formatVersion: 1,
     id,
     kind: 'architecture',
@@ -45,12 +47,16 @@ export const sheet = (id: string, name: string, node: string, contractCount = 0)
       edges: { e_1: { waypoints: [] } },
     },
   });
-export const contracts = (schemaId: string, path: string) =>
-  JSON.stringify({
+}
+
+export function contracts(schemaId: string, path: string) {
+  return JSON.stringify({
     formatVersion: 1,
     schemaId,
     edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path }] },
   });
+}
+
 export const OLD: Files = {
   [MANIFEST]: project('prj_old', [
     ['sch_x', 'Xray', 'schemas/x.json'],
@@ -77,20 +83,24 @@ export async function buildOnce(): Promise<void> {
   built = await buildPage();
 }
 
-export const folder = async (page: Page): Promise<Files> =>
-  Object.fromEntries(Object.entries(await diskFiles(page)).filter(([p]) => p.startsWith(DIR)));
+export async function folder(page: Page): Promise<Files> {
+  return Object.fromEntries(
+    Object.entries(await diskFiles(page)).filter(([key]) => key.startsWith(DIR)),
+  );
+}
+
 /** The folder goes away whole and one with these files takes its place; gives what lay there. */
 export async function swap(page: Page, files: Files): Promise<Files> {
   const was = await folder(page);
 
   await page.evaluate(
     async ([dir, all]) => {
-      const w = window as unknown as Fake;
+      const testWindow = window as unknown as Fake;
 
-      await w.__TAURI_INTERNALS__.invoke('remove_entry', { path: dir });
+      await testWindow.__TAURI_INTERNALS__.invoke('remove_entry', { path: dir });
 
       for (const [path, text] of Object.entries(all)) {
-        w.__FAKE_TAURI__.put(path, text);
+        testWindow.__FAKE_TAURI__.put(path, text);
       }
     },
     [DIR, files] as const,
@@ -115,10 +125,10 @@ export async function openOld(
   };
 
   await page.addInitScript((files) => {
-    const w = window as unknown as Fake;
+    const testWindow = window as unknown as Fake;
 
     for (const [path, text] of Object.entries(files)) {
-      w.__FAKE_TAURI__.put(path, text);
+      testWindow.__FAKE_TAURI__.put(path, text);
     }
   }, start);
   await page.setViewportSize({ width: 1440, height: 900 });

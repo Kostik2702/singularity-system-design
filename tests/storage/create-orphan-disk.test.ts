@@ -9,7 +9,10 @@ import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createDiskBackend, type Backend } from './support';
 
-const at = (iso: string): { now: () => Date } => ({ now: () => new Date(iso) });
+function at(iso: string): { now: () => Date } {
+  return { now: () => new Date(iso) };
+}
+
 const T0 = '2026-01-01T00:00:00.000Z';
 let backend: Backend | undefined;
 
@@ -24,14 +27,16 @@ describe('SSD-406 disk', () => {
     const storage = new ScriptedStorage(backend.adapter);
     const root = path.join(backend.root, 'projects');
 
-    storage.failOn('writeText', { match: (p) => p.endsWith('/project.json') });
+    storage.failOn('writeText', { match: (filePath) => filePath.endsWith('/project.json') });
     expect((await createProject(storage, { root, name: 'Chat App' }, at(T0))).ok).toBe(false);
     expect(await fs.readdir(root)).toEqual([]);
     const retry = unwrap(await createProject(storage, { root, name: 'Chat App' }, at(T0)));
 
     expect(retry.dir).toBe(path.join(root, 'chat-app'));
     expect((await fs.readdir(retry.dir)).sort()).toEqual(['project.json', 'schemas']);
-    expect(unwrap(await listProjects(storage, root)).map((e) => e.dir)).toEqual([retry.dir]);
+    expect(unwrap(await listProjects(storage, root)).map((project) => project.dir)).toEqual([
+      retry.dir,
+    ]);
   });
 
   it('D2 a folder made on disk by another process before our check, with a file, survives', async () => {
@@ -41,7 +46,10 @@ describe('SSD-406 disk', () => {
     const dir = path.join(root, 'chat-app');
     const parked = storage.hold('exists', dir);
 
-    storage.failOn('writeText', { match: (p) => p.endsWith('/project.json'), times: Infinity });
+    storage.failOn('writeText', {
+      match: (filePath) => filePath.endsWith('/project.json'),
+      times: Infinity,
+    });
     const creating = createProject(storage, { root, name: 'Chat App' }, at(T0));
 
     await parked.reached;

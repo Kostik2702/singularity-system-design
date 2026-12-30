@@ -13,14 +13,14 @@ import {
   place,
   selectNode,
   setType,
-  snapshot,
+  takeSnapshot,
   tid,
 } from './support';
 
 const SHOTS = process.env.LANES_SHOTS;
 
 async function newEdge(page: Page, before: string[]): Promise<string> {
-  const now = (await snapshot(page)).edges.map((e) => e.id);
+  const now = (await takeSnapshot(page)).edges.map((edge) => edge.id);
   const added = now.filter((id) => !before.includes(id));
 
   expect(added, 'ровно одна новая связь').toHaveLength(1);
@@ -47,10 +47,10 @@ async function shot(page: Page, name: string): Promise<void> {
 
 async function twoNodes(page: Page) {
   await openEmptySheet(page, 'Chat', '/?storage=session');
-  const a = await place(page, 'client', 300, 300, 'Alpha');
-  const b = await place(page, 'service', 750, 300, 'Beta');
+  const first = await place(page, 'client', 300, 300, 'Alpha');
+  const second = await place(page, 'service', 750, 300, 'Beta');
 
-  return { a, b };
+  return { a: first, b: second };
 }
 
 test.use({ locale: 'ru-RU' });
@@ -95,24 +95,24 @@ async function build(page: Page, specs: Spec[]): Promise<Built> {
 
 /** Минимальный зазор между bbox подписей по всем парам (px); > 0 = не пересекаются. */
 function minGap(boxes: Box[]): number {
-  let m = Infinity;
+  let smallest = Infinity;
 
   for (let i = 0; i < boxes.length; i++) {
-    for (let j = i + 1; j < boxes.length; j++) {
-      const a = boxes[i]!;
-      const b = boxes[j]!;
-      const g = Math.max(
-        b.x - (a.x + a.width),
-        a.x - (b.x + b.width),
-        b.y - (a.y + a.height),
-        a.y - (b.y + b.height),
+    for (let index = i + 1; index < boxes.length; index++) {
+      const first = boxes[i]!;
+      const second = boxes[index]!;
+      const gap = Math.max(
+        second.x - (first.x + first.width),
+        first.x - (second.x + second.width),
+        second.y - (first.y + first.height),
+        first.y - (second.y + second.height),
       );
 
-      m = Math.min(m, g);
+      smallest = Math.min(smallest, gap);
     }
   }
 
-  return m;
+  return smallest;
 }
 
 async function labelBoxes(page: Page, list: string[]): Promise<Box[]> {
@@ -127,18 +127,18 @@ async function labelBoxes(page: Page, list: string[]): Promise<Box[]> {
 }
 
 async function check(page: Page, tag: string, list: string[]): Promise<void> {
-  let g = -Infinity;
+  let smallestGap = -Infinity;
   let hs = '';
 
   // измерение высот и перекладка полос оседают за несколько кадров: ждём итоговое состояние
   await expect(async () => {
     const boxes = await labelBoxes(page, list);
 
-    g = minGap(boxes);
+    smallestGap = minGap(boxes);
     hs = JSON.stringify(boxes.map((x) => Math.round(x.height)));
-    expect(g, `${tag}: подписи не пересекаются`).toBeGreaterThan(0);
+    expect(smallestGap, `${tag}: подписи не пересекаются`).toBeGreaterThan(0);
   }).toPass({ timeout: 5000 });
-  console.log('D1GAP', tag, 'min gap px =', Math.round(g * 100) / 100, 'heights', hs);
+  console.log('D1GAP', tag, 'min gap px =', Math.round(smallestGap * 100) / 100, 'heights', hs);
   const first = (await labelBoxes(page, list))[0]!;
 
   expect(
@@ -147,8 +147,8 @@ async function check(page: Page, tag: string, list: string[]): Promise<void> {
   ).toBeLessThanOrEqual(0);
 }
 
-async function dragB(page: Page, b: Locator): Promise<void> {
-  const bb = (await b.boundingBox())!;
+async function dragB(page: Page, node: Locator): Promise<void> {
+  const bb = (await node.boundingBox())!;
 
   await page.mouse.move(bb.x + bb.width / 2, bb.y + 10);
   await page.mouse.down();
@@ -211,17 +211,17 @@ const CASES: { tag: string; specs: Spec[]; z: boolean }[] = [
   },
 ];
 
-for (const c of CASES) {
-  test(`D1 ${c.tag}`, async ({ page }) => {
-    const { ids: list, b } = await build(page, c.specs);
+for (const testCase of CASES) {
+  test(`D1 ${testCase.tag}`, async ({ page }) => {
+    const { ids: list, b } = await build(page, testCase.specs);
 
-    await shot(page, `sheet-${c.tag.split(' ')[0]}-straight.png`);
-    await check(page, `${c.tag} прямая`, list);
+    await shot(page, `sheet-${testCase.tag.split(' ')[0]}-straight.png`);
+    await check(page, `${testCase.tag} прямая`, list);
 
-    if (c.z) {
+    if (testCase.z) {
       await dragB(page, b);
-      await shot(page, `sheet-${c.tag.split(' ')[0]}-Z.png`);
-      await check(page, `${c.tag} Z`, list);
+      await shot(page, `sheet-${testCase.tag.split(' ')[0]}-Z.png`);
+      await check(page, `${testCase.tag} Z`, list);
     }
   });
 }
@@ -243,14 +243,22 @@ test('D1 экспорт SVG и PNG: длинные подписи пары не 
   const re = /<div data-testid="canvas-edge-label" data-edge-id="([^"]+)"[^>]*?style="([^"]*)"/g;
   const inSvg: Box[] = [];
 
-  for (const m of text.matchAll(re)) {
-    const st = m[2]!;
-    const t = /matrix\(1, 0, 0, 1, ([\d.-]+), ([\d.-]+)\)/.exec(st);
-    const w = /(?<![-\w])width: ([\d.]+)px/.exec(st);
-    const h = /(?<![-\w])height: ([\d.]+)px/.exec(st);
+  for (const match of text.matchAll(re)) {
+    const st = match[2]!;
+    const title = /matrix\(1, 0, 0, 1, ([\d.-]+), ([\d.-]+)\)/.exec(st);
+    const widthMatch = /(?<![-\w])width: ([\d.]+)px/.exec(st);
+    const heightMatch = /(?<![-\w])height: ([\d.]+)px/.exec(st);
 
-    expect(t && w && h, `подпись ${m[1]} в SVG с координатами и размером`).toBeTruthy();
-    inSvg.push({ x: Number(t![1]), y: Number(t![2]), width: Number(w![1]), height: Number(h![1]) });
+    expect(
+      title && widthMatch && heightMatch,
+      `подпись ${match[1]} в SVG с координатами и размером`,
+    ).toBeTruthy();
+    inSvg.push({
+      x: Number(title![1]),
+      y: Number(title![2]),
+      width: Number(widthMatch![1]),
+      height: Number(heightMatch![1]),
+    });
   }
 
   expect(inSvg, 'три подписи в SVG').toHaveLength(list.length);

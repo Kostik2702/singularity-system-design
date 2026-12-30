@@ -4,7 +4,7 @@
 import { expect } from 'vitest';
 import type { Kind } from '@tests/storage/other-branch/support';
 import { shop } from '@tests/storage/other-branch/support';
-import { contractsOf, schemaOf, text } from '@tests/storage/stale-project/support';
+import { contractsOf, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Seed, Window, World } from '@tests/storage/stale-project/support';
 
 export {
@@ -20,23 +20,36 @@ export type { Kind } from '@tests/storage/other-branch/support';
 
 export const SHARED = 'schemas/x.json';
 export const PLACE = 'schemas/x.contracts.json';
-export const X: Seed = { id: 'sch_x', name: 'Заказы', file: SHARED, contracts: false };
-export const Z: Seed = { id: 'sch_z', name: 'Доставка', file: 'schemas/z.json', contracts: false };
-export const Y: Seed = { id: 'sch_y', name: 'Оплата', file: SHARED, contracts: false };
-/** One more schema with an id and a file of its own. */
-export const seed = (id: string, name: string, file = `schemas/${id}.json`): Seed => ({
-  id,
-  name,
-  file,
+export const SCHEMA_X: Seed = { id: 'sch_x', name: 'Заказы', file: SHARED, contracts: false };
+export const SCHEMA_Z: Seed = {
+  id: 'sch_z',
+  name: 'Доставка',
+  file: 'schemas/z.json',
   contracts: false,
-});
+};
+export const SCHEMA_Y: Seed = { id: 'sch_y', name: 'Оплата', file: SHARED, contracts: false };
+/** One more schema with an id and a file of its own. */
+export function createSeed(id: string, name: string, file = `schemas/${id}.json`): Seed {
+  return {
+    id,
+    name,
+    file,
+    contracts: false,
+  };
+}
 
-export const entryOf = ({ id, file, name, more }: Seed) => ({ id, file, name, ...more });
+export function entryOf({ id, file, name, more }: Seed) {
+  return { id, file, name, ...more };
+}
+
 /** The sheet of a schema: another name than in project.json, and a node of its own. */
-export const sheet = (one: Pick<Seed, 'id'>, more: object = {}): string =>
-  text({ ...schemaOf(one.id, 'Старое'), ...more });
-export const setEntries = (w: World, seeds: readonly Seed[]): Promise<void> =>
-  w.edit(() => seeds.map(entryOf) as never);
+export function sheet(one: Pick<Seed, 'id'>, more: object = {}): string {
+  return toJsonText({ ...schemaOf(one.id, 'Старое'), ...more });
+}
+
+export function setEntries(world: World, seeds: readonly Seed[]): Promise<void> {
+  return world.edit(() => seeds.map(entryOf) as never);
+}
 
 export interface Shop {
   kind?: Kind;
@@ -45,47 +58,63 @@ export interface Shop {
   /** What lies in the shared file: the sheet of a schema, or a text; `null`: no file. */
   inside?: Pick<Seed, 'id'> | string | null;
 }
-export const put = async (w: World, inside: Shop['inside'], rel = SHARED): Promise<void> => {
+export async function put(world: World, inside: Shop['inside'], rel = SHARED): Promise<void> {
   if (inside === null || inside === undefined) {
-    await w.remove(rel);
+    await world.remove(rel);
   } else {
-    await w.put(rel, typeof inside === 'string' ? inside : sheet(inside));
+    await world.put(rel, typeof inside === 'string' ? inside : sheet(inside));
   }
-};
+}
 
 /** «Shop» as the ticket describes it: broken from the start, no contracts. */
-export async function broken({ kind = 'memory', entries = [X, Z, Y], inside = Y }: Shop = {}) {
-  const w = await shop(kind, entries);
+export async function broken({
+  kind = 'memory',
+  entries = [SCHEMA_X, SCHEMA_Z, SCHEMA_Y],
+  inside = SCHEMA_Y,
+}: Shop = {}) {
+  const world = await shop(kind, entries);
 
   for (const one of entries) {
     if (one.file !== SHARED) {
-      await w.put(one.file, sheet(one));
+      await world.put(one.file, sheet(one));
     }
   }
 
-  await put(w, inside);
+  await put(world, inside);
 
-  return w;
+  return world;
 }
 
 /** The window was open while project.json had one entry of the file, that of `held`; the other came afterwards. */
 export async function openedBefore(held: Seed, inside: Seed): Promise<{ w: World; one: Window }> {
-  const w = await broken({ entries: held === X ? [X, Z] : [Z, Y], inside: held });
-  const one = await w.open();
+  const world = await broken({
+    entries: held === SCHEMA_X ? [SCHEMA_X, SCHEMA_Z] : [SCHEMA_Z, SCHEMA_Y],
+    inside: held,
+  });
+  const one = await world.open();
 
-  await setEntries(w, [X, Z, Y]);
-  await put(w, inside);
+  await setEntries(world, [SCHEMA_X, SCHEMA_Z, SCHEMA_Y]);
+  await put(world, inside);
 
-  return { w, one };
+  return { w: world, one };
 }
 
 /** Contracts beside each schema of `seeds` that has a file of its own name. */
-export const putContracts = async (w: World, one: Seed): Promise<void> =>
-  w.put(one.file.replace(/\.json$/, '.contracts.json'), text(contractsOf(one.id)));
+export async function putContracts(world: World, one: Seed): Promise<void> {
+  return world.put(one.file.replace(/\.json$/, '.contracts.json'), toJsonText(contractsOf(one.id)));
+}
 
-export const ids = async (w: World): Promise<string[]> => (await w.entries()).map((e) => e.id);
-export const idsIn = (one: Window): string[] => one.project.manifest.schemas.map((e) => e.id);
-export const namesIn = (one: Window): string[] => one.project.manifest.schemas.map((e) => e.name);
+export async function ids(world: World): Promise<string[]> {
+  return (await world.entries()).map((entry) => entry.id);
+}
+
+export function idsIn(one: Window): string[] {
+  return one.project.manifest.schemas.map((entry) => entry.id);
+}
+
+export function namesIn(one: Window): string[] {
+  return one.project.manifest.schemas.map((entry) => entry.name);
+}
 
 /** `changed`: the files that are not as they were, new and removed ones too; every other one is whole. */
 export function changedOf(before: Record<string, string>, after: Record<string, string>): string[] {
@@ -94,8 +123,8 @@ export function changedOf(before: Record<string, string>, after: Record<string, 
   return [...all].filter((name) => before[name] !== after[name]).sort();
 }
 
-export async function onePathEach(w: World): Promise<void> {
-  const files = (await w.entries()).map((e) => e.file);
+export async function onePathEach(world: World): Promise<void> {
+  const files = (await world.entries()).map((entry) => entry.file);
 
   expect(new Set(files).size, files.join()).toBe(files.length);
 }

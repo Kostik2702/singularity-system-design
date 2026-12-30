@@ -7,15 +7,29 @@ import { createProject, createSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from './project-session';
 
-const settle = () => vi.advanceTimersByTimeAsync(0);
-const holdManifest = (storage: ScriptedStorage) =>
-  storage.hold('writeText', (path) => path.endsWith('/project.json'));
+function settle() {
+  return vi.advanceTimersByTimeAsync(0);
+}
 
-const mouse = (type: string, buttons: number, target: Element | Document = document) =>
-  target.dispatchEvent(new MouseEvent(type, { bubbles: true, buttons }));
-const press = (target?: Element) => mouse('mousedown', 1, target);
-const lift = () => mouse('mouseup', 0);
-const plain = (type: string) => document.dispatchEvent(new Event(type, { bubbles: true }));
+function holdManifest(storage: ScriptedStorage) {
+  return storage.hold('writeText', (path) => path.endsWith('/project.json'));
+}
+
+function mouse(type: string, buttons: number, target: Element | Document = document) {
+  return target.dispatchEvent(new MouseEvent(type, { bubbles: true, buttons }));
+}
+
+function press(target?: Element) {
+  return mouse('mousedown', 1, target);
+}
+
+function lift() {
+  return mouse('mouseup', 0);
+}
+
+function plain(type: string) {
+  return document.dispatchEvent(new Event(type, { bubbles: true }));
+}
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(async () => {
@@ -62,11 +76,19 @@ async function setup({ autosave = true } = {}) {
   return { storage, session, first, flags };
 }
 
-const state = (session: ProjectSession) => session.getSnapshot();
-const openKey = (session: ProjectSession) => state(session).session!.key;
-const edit = (session: ProjectSession, name = 'edited') =>
-  state(session).session!.store.getState().dispatch({ type: 'renameSchema', name });
-const column = () => {
+function state(session: ProjectSession) {
+  return session.getSnapshot();
+}
+
+function openKey(session: ProjectSession) {
+  return state(session).session!.key;
+}
+
+function edit(session: ProjectSession, name = 'edited') {
+  return state(session).session!.store.getState().dispatch({ type: 'renameSchema', name });
+}
+
+function column() {
   const right = document.createElement('div');
 
   right.setAttribute('data-keeps-schema', '');
@@ -76,7 +98,7 @@ const column = () => {
   document.body.append(right);
 
   return input;
-};
+}
 
 describe('the press that began a creation is carried through (SSD-878)', () => {
   it('the screen is open until the release and closed from it to the end', async () => {
@@ -272,11 +294,15 @@ describe('a type of the palette chosen during a creation (SSD-878)', () => {
   it.each([
     [
       'saves the schema',
-      ({ first }: Awaited<ReturnType<typeof setup>>) => void first.persistence.save(),
+      ({ first }: Awaited<ReturnType<typeof setup>>) => {
+        void first.persistence.save();
+      },
     ],
     [
       'switches the autosave on',
-      ({ flags }: Awaited<ReturnType<typeof setup>>) => void (flags.autosave = true),
+      ({ flags }: Awaited<ReturnType<typeof setup>>) => {
+        flags.autosave = true;
+      },
     ],
   ])('autosave off, the press that %s: nothing to lose, no question', async (_name, click) => {
     const world = await setup({ autosave: false });

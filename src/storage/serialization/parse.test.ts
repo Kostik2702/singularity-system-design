@@ -3,7 +3,7 @@ import type { FormatError } from '@/common/types/storage/format-error';
 import type { MigrationTable } from '@/common/types/storage/migrations';
 import { parseProjectFile, parseSchemaFile, serializeSchema } from './index';
 
-const schemaJson = (overrides: Record<string, unknown> = {}, drop: string[] = []): string => {
+function schemaJson(overrides: Record<string, unknown> = {}, drop: string[] = []): string {
   const base: Record<string, unknown> = {
     formatVersion: 1,
     id: 's1',
@@ -23,10 +23,10 @@ const schemaJson = (overrides: Record<string, unknown> = {}, drop: string[] = []
   }
 
   return JSON.stringify(base);
-};
+}
 
-const projectJson = (overrides: Record<string, unknown> = {}): string =>
-  JSON.stringify({
+function projectJson(overrides: Record<string, unknown> = {}): string {
+  return JSON.stringify({
     formatVersion: 1,
     id: 'p1',
     name: 'P',
@@ -35,6 +35,7 @@ const projectJson = (overrides: Record<string, unknown> = {}): string =>
     schemas: [{ id: 's1', file: 'a.json', name: 'A' }],
     ...overrides,
   });
+}
 
 function errorsOf(result: { ok: boolean; errors?: FormatError[] }): FormatError[] {
   if (result.ok || result.errors === undefined) {
@@ -238,7 +239,9 @@ describe('parse errors, one per code', () => {
       { id: 'a', type: 'client', name: 'A2' },
     ];
     const edges = [{ id: 'e', type: 'http', from: { node: 'a' }, to: { node: 'ghost' } }];
-    const codes = errorsOf(parseSchemaFile(schemaJson({ nodes, edges }))).map((e) => e.code);
+    const codes = errorsOf(parseSchemaFile(schemaJson({ nodes, edges }))).map(
+      (error) => error.code,
+    );
 
     expect(codes).toEqual(['duplicate_id', 'dangling_edge']);
   });
@@ -258,7 +261,7 @@ describe('warnings', () => {
       throw new Error(JSON.stringify(result.errors));
     }
 
-    expect(result.warnings.map((w) => [w.code, w.path])).toEqual([
+    expect(result.warnings.map((issue) => [issue.code, issue.path])).toEqual([
       ['orphan_layout', 'layout.nodes.ghost'],
       ['orphan_layout', 'layout.edges.gone'],
     ]);

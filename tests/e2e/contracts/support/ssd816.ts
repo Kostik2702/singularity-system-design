@@ -7,8 +7,8 @@ import { enterContracts, http, openWorld, selectEdge } from './world';
 export const EDGE = 'e_web_auth';
 
 /** Контракт HTTP, у которого в теле запроса поля `p1`, `p2`, … с описаниями `texts`. */
-export const bodyOf = (texts: (string | undefined)[]): Rec =>
-  http('c1', {
+export function bodyOf(texts: (string | undefined)[]): Rec {
+  return http('c1', {
     title: 'Login',
     description: 'about',
     example: '{"a": 1}',
@@ -20,6 +20,7 @@ export const bodyOf = (texts: (string | undefined)[]): Rec =>
     })),
     responses: [{ id: 'r200', status: 200, description: 'ok' }],
   });
+}
 
 /** Первый контракт связи Web App → Auth Service открыт в правке. */
 export async function openEdit(
@@ -43,10 +44,13 @@ export async function editFirst(page: Page): Promise<void> {
 }
 
 /** Строка блока полей по месту (с нуля) и её описание. */
-export const fieldRow = (page: Page, i: number, block = 'body'): Locator =>
-  editor(page).locator(`[data-block="${block}"] tbody tr`).nth(i);
-export const descriptionAt = (page: Page, i: number, block = 'body'): Locator =>
-  box(fieldRow(page, i, block), 'Description');
+export function fieldRow(page: Page, i: number, block = 'body'): Locator {
+  return editor(page).locator(`[data-block="${block}"] tbody tr`).nth(i);
+}
+
+export function descriptionAt(page: Page, i: number, block = 'body'): Locator {
+  return box(fieldRow(page, i, block), 'Description');
+}
 
 export interface Fit {
   height: number;
@@ -58,10 +62,10 @@ export interface Fit {
   resize: string;
 }
 
-export const fitOf = (field: Locator): Promise<Fit> =>
-  field.evaluate((node) => {
+export function fitOf(field: Locator): Promise<Fit> {
+  return field.evaluate((node) => {
     const el = node as HTMLTextAreaElement;
-    const r = el.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
     const probe = el.cloneNode() as HTMLTextAreaElement;
 
     probe.removeAttribute('id');
@@ -75,7 +79,7 @@ export const fitOf = (field: Locator): Promise<Fit> =>
     probe.remove();
 
     return {
-      height: r.height,
+      height: rect.height,
       need,
       hiddenY: el.scrollHeight - el.clientHeight,
       hiddenX: el.scrollWidth - el.clientWidth,
@@ -83,6 +87,7 @@ export const fitOf = (field: Locator): Promise<Fit> =>
       resize: own.resize,
     };
   });
+}
 
 /** Текст виден целиком, лишнего места нет, ручки размера и прокрутки нет. */
 export async function expectFits(field: Locator, what: string): Promise<Fit> {
@@ -98,8 +103,8 @@ export async function expectFits(field: Locator, what: string): Promise<Fit> {
 }
 
 /** Прокрутка вбок: страница и всё, что прокручивается внутри вида контрактов. */
-export const sideways = (page: Page): Promise<string[]> =>
-  page.evaluate(() => {
+export function sideways(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
     const found: string[] = [];
 
     for (const el of [document.documentElement, document.body]) {
@@ -122,6 +127,8 @@ export const sideways = (page: Page): Promise<string[]> =>
 
     return found;
   });
+}
 
-export const section = (page: Page, key: string): Locator =>
-  tid(page, 'contract-detail').locator(`[data-section="${key}"]`);
+export function section(page: Page, key: string): Locator {
+  return tid(page, 'contract-detail').locator(`[data-section="${key}"]`);
+}

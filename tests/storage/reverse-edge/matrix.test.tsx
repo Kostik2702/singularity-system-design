@@ -13,58 +13,62 @@ import { bytes, rel, type World, type WorldOptions } from './support';
 
 afterEach(cleanup);
 
-const st = (w: World) => w.open().store.getState();
-const ends = (w: World, id: string) => {
-  const e = st(w).schema.edges.find((x) => x.id === id)!;
+function st(world: World) {
+  return world.open().store.getState();
+}
 
-  return `${e.from.node}>${e.to.node}`;
-};
+function ends(world: World, id: string) {
+  const edge = st(world).schema.edges.find((x) => x.id === id)!;
 
-const docDir = (w: World) => {
-  const phase = st(w).contracts;
+  return `${edge.from.node}>${edge.to.node}`;
+}
+
+function docDir(world: World) {
+  const phase = st(world).contracts;
 
   return phase.kind === 'ready'
     ? (phase.doc.edges.in?.[0] as { direction?: string } | undefined)?.direction
     : phase.kind;
-};
+}
 
-const diskOf = async (w: World) => {
-  const s = JSON.parse(await fs.readFile(w.sAbs, 'utf8')) as SchemaFile;
+async function diskOf(world: World) {
+  const schema = JSON.parse(await fs.readFile(world.sAbs, 'utf8')) as SchemaFile;
   const end = (id: string) => {
-    const e = s.edges.find((x) => x.id === id)!;
+    const edge = schema.edges.find((x) => x.id === id)!;
 
-    return `${e.from.node}>${e.to.node}`;
+    return `${edge.from.node}>${edge.to.node}`;
   };
 
-  const c = await fs
-    .readFile(w.cAbs, 'utf8')
+  const doc = await fs
+    .readFile(world.cAbs, 'utf8')
     .then((text) => JSON.parse(text) as ContractsFile)
     .catch(() => null);
 
   return {
     in: end('in'),
     plain: end('plain'),
-    cIn: (c?.edges.in?.[0] as { direction?: string } | undefined)?.direction ?? null,
+    cIn: (doc?.edges.in?.[0] as { direction?: string } | undefined)?.direction ?? null,
   };
-};
+}
 
-const refusals = (report: ReturnType<typeof vi.fn>) =>
-  report.mock.calls
-    .map(([n]) => (n as EditorNotice | null)?.kind ?? null)
-    .filter((k) => k !== null);
+function refusals(report: ReturnType<typeof vi.fn>) {
+  return report.mock.calls
+    .map(([call]) => (call as EditorNotice | null)?.kind ?? null)
+    .filter((kind) => kind !== null);
+}
 
 /** The refusal left everything as it was: the step is not in the store, nothing unsaved, a Save writes nothing. */
-async function untouched(w: World, b0: { s: string; c: string | null }) {
-  expect(ends(w, 'in')).toBe('orders>billing');
-  expect(ends(w, 'plain')).toBe('order>billing');
-  expect(st(w).isDirty).toBe(false);
-  w.a.writes.length = 0;
-  await w.open().persistence.save();
-  expect(rel(w, w.a.writes).filter((x) => x === 'S' || x === 'C')).toEqual([]);
-  expect(await fs.readFile(w.sAbs, 'utf8')).toBe(b0.s);
-  const c = await fs.readFile(w.cAbs, 'utf8').catch(() => null);
+async function untouched(world: World, b0: { s: string; c: string | null }) {
+  expect(ends(world, 'in')).toBe('orders>billing');
+  expect(ends(world, 'plain')).toBe('order>billing');
+  expect(st(world).isDirty).toBe(false);
+  world.a.writes.length = 0;
+  await world.open().persistence.save();
+  expect(rel(world, world.a.writes).filter((x) => x === 'S' || x === 'C')).toEqual([]);
+  expect(await fs.readFile(world.sAbs, 'utf8')).toBe(b0.s);
+  const contracts = await fs.readFile(world.cAbs, 'utf8').catch(() => null);
 
-  expect(c).toBe(b0.c);
+  expect(contracts).toBe(b0.c);
 }
 
 describe('B: the states of C at the click, one by one, on the real disk', () => {
@@ -150,17 +154,17 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
   });
 
   it('M5 unloaded, index 0 in S but records in C (С-26): C is read and both parts are reversed', async () => {
-    const zero = (s: SchemaFile): SchemaFile => ({
-      ...s,
-      edges: s.edges.map((e) => (e.id === 'in' ? { ...e, contractCount: 0 } : e)),
+    const zero = (schema: SchemaFile): SchemaFile => ({
+      ...schema,
+      edges: schema.edges.map((edge) => (edge.id === 'in' ? { ...edge, contractCount: 0 } : edge)),
     });
     const { w, report, click } = await setup({
       enter: false,
       before: async ({ sAbs }) => {
         // the index of `in` in S is wrong (0) while C keeps its record: the file is edited from outside
-        const s = JSON.parse(await fs.readFile(sAbs, 'utf8')) as SchemaFile;
+        const schema = JSON.parse(await fs.readFile(sAbs, 'utf8')) as SchemaFile;
 
-        await fs.writeFile(sAbs, JSON.stringify(zero(s), null, 2), 'utf8');
+        await fs.writeFile(sAbs, JSON.stringify(zero(schema), null, 2), 'utf8');
       },
     });
 
@@ -180,13 +184,23 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
 
   const blocked: [string, WorldOptions['before'], string][] = [
     ['corrupt', async ({ cAbs }) => fs.writeFile(cAbs, '{ broken', 'utf8'), 'reverseBlocked'],
-    ['io', async ({ a, cAbs }) => void (a.failRead = (p) => p === cAbs), 'reverseBlocked'],
+    [
+      'io',
+      async ({ a, cAbs }) => {
+        a.failRead = (path) => path === cAbs;
+      },
+      'reverseBlocked',
+    ],
     [
       'newer_version',
       async ({ cAbs }) => {
-        const c = JSON.parse(await fs.readFile(cAbs, 'utf8')) as Record<string, unknown>;
+        const contract = JSON.parse(await fs.readFile(cAbs, 'utf8')) as Record<string, unknown>;
 
-        await fs.writeFile(cAbs, JSON.stringify({ ...c, formatVersion: 999 }, null, 2), 'utf8');
+        await fs.writeFile(
+          cAbs,
+          JSON.stringify({ ...contract, formatVersion: 999 }, null, 2),
+          'utf8',
+        );
       },
       'reverseNewerVersion',
     ],
@@ -203,9 +217,9 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
       expect(refusals(report)).toEqual([notice, notice]);
 
       if (notice === 'reverseBlocked') {
-        const n = report.mock.calls[0]![0] as { path?: string };
+        const reported = report.mock.calls[0]![0] as { path?: string };
 
-        expect(n.path).toContain('.contracts.json');
+        expect(reported.path).toContain('.contracts.json');
       }
 
       await untouched(w, b0);
@@ -234,10 +248,10 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
   });
 
   it('M10 no C file, every index 0 (absent): a schema-only step and release; no C file appears', async () => {
-    const noIndex = (s: SchemaFile): SchemaFile => ({
-      ...s,
-      edges: s.edges.map((e) => {
-        const copy = { ...e };
+    const noIndex = (schema: SchemaFile): SchemaFile => ({
+      ...schema,
+      edges: schema.edges.map((edge) => {
+        const copy = { ...edge };
 
         delete copy.contractCount;
 
@@ -259,9 +273,9 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
   });
 
   it('M11 contracts of an unknown form on the edge (Q2): refused whole, nothing changes, C released', async () => {
-    const unknown = (d: ContractsFile): ContractsFile => ({
-      ...d,
-      edges: { ...d.edges, in: [{ id: 'u1', form: 'telepathy', name: 'X' } as never] },
+    const unknown = (doc: ContractsFile): ContractsFile => ({
+      ...doc,
+      edges: { ...doc.edges, in: [{ id: 'u1', form: 'telepathy', name: 'X' } as never] },
     });
     const { w, report, click } = await setup({ enter: false, doc: unknown });
     const b0 = await bytes(w);

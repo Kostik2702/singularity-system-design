@@ -37,13 +37,15 @@ export interface World {
   rawC?: string;
 }
 
-export const http = (id: string, extra: Record<string, unknown> = {}) => ({
-  id,
-  form: 'http',
-  method: 'GET',
-  path: '/x',
-  ...extra,
-});
+export function http(id: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    form: 'http',
+    method: 'GET',
+    path: '/x',
+    ...extra,
+  };
+}
 
 export const AUTH_WORLD: World = {
   nodes: [
@@ -63,17 +65,17 @@ export const AUTH_WORLD: World = {
   },
 };
 
-export function schemaText(w: World): string {
-  const nodes = w.nodes.map(({ id, type, name }) => ({ id, type, name }));
-  const edges = w.edges.map((e) => {
-    const n = e.count ?? w.contracts?.[e.id]?.length ?? 0;
+export function schemaText(world: World): string {
+  const nodes = world.nodes.map(({ id, type, name }) => ({ id, type, name }));
+  const edges = world.edges.map((edge) => {
+    const count = edge.count ?? world.contracts?.[edge.id]?.length ?? 0;
 
     return {
-      id: e.id,
-      type: e.type,
-      from: { node: e.from },
-      to: { node: e.to },
-      ...(n > 0 ? { contractCount: n } : {}),
+      id: edge.id,
+      type: edge.type,
+      from: { node: edge.from },
+      to: { node: edge.to },
+      ...(count > 0 ? { contractCount: count } : {}),
     };
   });
 
@@ -85,8 +87,10 @@ export function schemaText(w: World): string {
     nodes,
     edges,
     layout: {
-      nodes: Object.fromEntries(w.nodes.map((n, i) => [n.id, { x: n.x ?? i * 200, y: n.y ?? 0 }])),
-      edges: Object.fromEntries(w.edges.map((e) => [e.id, { waypoints: [] }])),
+      nodes: Object.fromEntries(
+        world.nodes.map((node, i) => [node.id, { x: node.x ?? i * 200, y: node.y ?? 0 }]),
+      ),
+      edges: Object.fromEntries(world.edges.map((edge) => [edge.id, { waypoints: [] }])),
     },
   });
 }
@@ -125,15 +129,15 @@ async function nameRecordAsFile(page: Page, sPath: string): Promise<void> {
       nodes: { path: string; data?: string }[];
     };
     const read = (data: string): string =>
-      new TextDecoder().decode(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)));
-    const file = snap.nodes.find((n) => n.path === path)!;
+      new TextDecoder().decode(Uint8Array.from(atob(data), (character) => character.charCodeAt(0)));
+    const file = snap.nodes.find((node) => node.path === path)!;
     const { name } = JSON.parse(read(file.data!)) as { name: string };
-    const manifest = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
+    const manifest = snap.nodes.find((node) => node.path.endsWith('/project.json'))!;
     const project = JSON.parse(read(manifest.data!)) as {
       schemas: { name: string; file: string }[];
     };
     const dir = manifest.path.slice(0, -'project.json'.length);
-    const record = project.schemas.find((s) => dir + s.file === path);
+    const record = project.schemas.find((schema) => dir + schema.file === path);
 
     if (!record) {
       throw new Error(`в project.json нет записи схемы ${path}`);
@@ -142,8 +146,8 @@ async function nameRecordAsFile(page: Page, sPath: string): Promise<void> {
     record.name = name;
     let bin = '';
 
-    for (const b of new TextEncoder().encode(`${JSON.stringify(project, null, 2)}\n`)) {
-      bin += String.fromCharCode(b);
+    for (const byte of new TextEncoder().encode(`${JSON.stringify(project, null, 2)}\n`)) {
+      bin += String.fromCharCode(byte);
     }
 
     manifest.data = btoa(bin);
@@ -152,18 +156,18 @@ async function nameRecordAsFile(page: Page, sPath: string): Promise<void> {
 }
 
 /**
- * Проект «Chat» с одной схемой из `w`, открытый в редакторе; файл контрактов положен рядом со схемой
+ * Проект «Chat» с одной схемой из `world`, открытый в редакторе; файл контрактов положен рядом со схемой
  * после открытия (первый вход читает его, S-01.10). Лист схемы виден.
  */
 export async function openWorld(
   page: Page,
-  w: World,
+  world: World,
   options: { viewport?: { width: number; height: number }; schemaName?: string } = {},
 ): Promise<{ cPath: string }> {
   await openEmptySheet(page, 'Chat', '/?storage=session', options.viewport);
   // Название в файле схемы и в записи project.json одно и то же: без `schemaName` файл берёт название записи
   // (replaceEmptySheet подставляет его вместо отсутствующего), с ним название получают оба.
-  const doc = JSON.parse(schemaText(w)) as { name?: string };
+  const doc = JSON.parse(schemaText(world)) as { name?: string };
 
   doc.name = options.schemaName;
   await replaceEmptySheet(page, JSON.stringify(doc));
@@ -176,13 +180,13 @@ export async function openWorld(
   await page.reload();
   await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(tid(page, 'title-block')).toBeVisible();
-  await expect(tid(page, 'canvas-node')).toHaveCount(w.nodes.length);
+  await expect(tid(page, 'canvas-node')).toHaveCount(world.nodes.length);
   const cPath = sPath.replace(/\.json$/, '.contracts.json');
   const text =
-    w.rawC ??
-    (w.contracts === null || w.contracts === undefined
+    world.rawC ??
+    (world.contracts === null || world.contracts === undefined
       ? undefined
-      : JSON.stringify({ formatVersion: 1, schemaId: 'x', edges: w.contracts }));
+      : JSON.stringify({ formatVersion: 1, schemaId: 'x', edges: world.contracts }));
 
   if (text !== undefined) {
     await page.evaluate(
@@ -208,7 +212,7 @@ async function schemaId(page: Page, sPath: string): Promise<string> {
     const snap = JSON.parse(window.sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string; data?: string }[];
     };
-    const item = snap.nodes.find((n) => n.path === path)!;
+    const item = snap.nodes.find((node) => node.path === path)!;
 
     return (JSON.parse(atob(item.data!)) as { id: string }).id;
   }, sPath);
@@ -230,17 +234,19 @@ export async function enterContracts(page: Page): Promise<void> {
 
 /** Содержимое файла хранилища (текст) по пути; null — файла нет. */
 export async function fileText(page: Page, path: string): Promise<string | null> {
-  return page.evaluate((p) => {
+  return page.evaluate((filePath) => {
     const snap = JSON.parse(
       window.sessionStorage.getItem('ssd.web-storage.v1') ?? '{"nodes":[]}',
     ) as {
       nodes: { path: string; data?: string }[];
     };
-    const item = snap.nodes.find((n) => n.path === p);
+    const item = snap.nodes.find((node) => node.path === filePath);
 
     return item?.data === undefined
       ? null
-      : new TextDecoder().decode(Uint8Array.from(atob(item.data), (c) => c.charCodeAt(0)));
+      : new TextDecoder().decode(
+          Uint8Array.from(atob(item.data), (character) => character.charCodeAt(0)),
+        );
   }, path);
 }
 
@@ -253,15 +259,15 @@ export async function viewOf(page: Page): Promise<{ x: number; y: number; zoom: 
       throw new Error('нет области просмотра листа');
     }
 
-    const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(
+    const match = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(
       el.style.transform,
     );
 
-    if (!m) {
+    if (!match) {
       throw new Error(`transform: ${el.style.transform}`);
     }
 
-    return { x: Number(m[1]), y: Number(m[2]), zoom: Number(m[3]) };
+    return { x: Number(match[1]), y: Number(match[2]), zoom: Number(match[3]) };
   });
 }
 
@@ -270,18 +276,18 @@ const TYPE_KEYS = ['http', 'websocket', 'grpc', 'async', 'data', 'generic', 'soa
 
 export const TYPES_WORLD: World = {
   nodes: [
-    ...TYPE_KEYS.flatMap((t, i) => [
+    ...TYPE_KEYS.flatMap((nodeType, i) => [
       {
-        id: `n_${t}_a`,
+        id: `n_${nodeType}_a`,
         type: 'service',
-        name: `A ${t}`,
+        name: `A ${nodeType}`,
         x: 40 + (i % 4) * 330,
         y: 40 + Math.floor(i / 4) * 150,
       },
       {
-        id: `n_${t}_b`,
+        id: `n_${nodeType}_b`,
         type: 'service',
-        name: `B ${t}`,
+        name: `B ${nodeType}`,
         x: 190 + (i % 4) * 330,
         y: 40 + Math.floor(i / 4) * 150,
       },
@@ -291,7 +297,12 @@ export const TYPES_WORLD: World = {
     { id: 'n_queue', type: 'queue', name: 'Orders Queue', x: 700, y: 400 },
   ],
   edges: [
-    ...TYPE_KEYS.map((t) => ({ id: `e_${t}`, type: t, from: `n_${t}_a`, to: `n_${t}_b` })),
+    ...TYPE_KEYS.map((nodeType) => ({
+      id: `e_${nodeType}`,
+      type: nodeType,
+      from: `n_${nodeType}_a`,
+      to: `n_${nodeType}_b`,
+    })),
     { id: 'e_self', type: 'generic', from: 'n_self', to: 'n_self' },
   ],
   contracts: null,

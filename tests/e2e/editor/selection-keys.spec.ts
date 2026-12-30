@@ -18,19 +18,39 @@ import {
 test.use({ locale: 'en-US' });
 
 /** Два кадра подряд: события и React-обновления после жеста успели отработать. */
-const settle = (page: Page): Promise<void> =>
-  page.evaluate(
+function settle(page: Page): Promise<void> {
+  return page.evaluate(
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   );
-const hint = (page: Page) => tid(page, 'canvas-pan-hint');
-const zoom = (page: Page) => numberIn(tid(page, 'zoom-level'));
-const viewportStyle = async (page: Page) =>
-  (await page.locator('.react-flow__viewport').getAttribute('style')) ?? '';
-const selectedNodes = (page: Page) => page.locator('[data-testid=canvas-node][data-selected=true]');
-const selectedEdges = (page: Page) => page.locator('.react-flow__edge.selected');
-const pageZoom = (page: Page) =>
-  page.evaluate(() => ({ scale: window.visualViewport?.scale, dpr: window.devicePixelRatio }));
+}
+
+function hint(page: Page) {
+  return tid(page, 'canvas-pan-hint');
+}
+
+function zoom(page: Page) {
+  return numberIn(tid(page, 'zoom-level'));
+}
+
+async function viewportStyle(page: Page) {
+  return (await page.locator('.react-flow__viewport').getAttribute('style')) ?? '';
+}
+
+function selectedNodes(page: Page) {
+  return page.locator('[data-testid=canvas-node][data-selected=true]');
+}
+
+function selectedEdges(page: Page) {
+  return page.locator('.react-flow__edge.selected');
+}
+
+function pageZoom(page: Page) {
+  return page.evaluate(() => ({
+    scale: window.visualViewport?.scale,
+    dpr: window.devicePixelRatio,
+  }));
+}
 
 /** Три узла и связь A→B; узлы далеко от правого верхнего угла, где пусто. */
 async function threeNodes(page: Page) {
@@ -38,22 +58,22 @@ async function threeNodes(page: Page) {
   await dropNode(page, 'service', 200, 300);
   await dropNode(page, 'client', 500, 300);
   await dropNode(page, 'database', 350, 640);
-  const a = nodeByName(page, 'Service');
-  const b = nodeByName(page, 'Client');
-  const c = nodeByName(page, 'Database');
+  const first = nodeByName(page, 'Service');
+  const second = nodeByName(page, 'Client');
+  const third = nodeByName(page, 'Database');
 
-  await connect(page, a, 'right', b, 'left');
+  await connect(page, first, 'right', second, 'left');
   await expect(tid(page, 'canvas-edge')).toHaveCount(1);
   await blank(page);
 
-  return { a, b, c };
+  return { a: first, b: second, c: third };
 }
 
 /** Перетаскивание по пустому месту (правая верхняя часть листа). */
 async function dragBlank(page: Page, shift = false) {
-  const c = (await canvasOf(page).boundingBox())!;
-  const x = c.x + c.width - 300;
-  const y = c.y + 120;
+  const canvasBox = (await canvasOf(page).boundingBox())!;
+  const x = canvasBox.x + canvasBox.width - 300;
+  const y = canvasBox.y + 120;
 
   await page.mouse.move(x, y);
 
@@ -97,9 +117,9 @@ test.describe('UX-04: рамка и плашка', () => {
   }) => {
     // пустой лист: ничего до колеса не двигает вид программно (при мутанте это тратило бы плашку раньше жеста)
     await openEmptySheet(page, 'Wheel');
-    const c = (await canvasOf(page).boundingBox())!;
+    const canvasBox = (await canvasOf(page).boundingBox())!;
 
-    await page.mouse.move(c.x + c.width - 300, c.y + 120);
+    await page.mouse.move(canvasBox.x + canvasBox.width - 300, canvasBox.y + 120);
     const before = await viewportStyle(page);
 
     await page.mouse.wheel(0, 80);
@@ -296,9 +316,14 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     await threeNodes(page);
     const fire = (key: string, code: string) =>
       page.evaluate(
-        ([k, c]) =>
+        ([keyName, keyCode]) =>
           window.dispatchEvent(
-            new KeyboardEvent('keydown', { key: k, code: c, ctrlKey: true, bubbles: true }),
+            new KeyboardEvent('keydown', {
+              key: keyName,
+              code: keyCode,
+              ctrlKey: true,
+              bubbles: true,
+            }),
           ),
         [key, code] as const,
       );
@@ -325,7 +350,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     await name.click();
     // контроль, что preventDefault именно из-за нашего обработчика: событие отменяемо
     const prevented = await page.evaluate(() => {
-      const e = new KeyboardEvent('keydown', {
+      const event = new KeyboardEvent('keydown', {
         key: '=',
         code: 'Equal',
         ctrlKey: true,
@@ -333,15 +358,15 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
         cancelable: true,
       });
 
-      document.activeElement!.dispatchEvent(e);
+      document.activeElement!.dispatchEvent(event);
 
-      return e.defaultPrevented;
+      return event.defaultPrevented;
     });
 
     expect(prevented).toBe(true);
 
-    for (const k of ['ControlOrMeta+=', 'ControlOrMeta+-', 'ControlOrMeta+0']) {
-      await page.keyboard.press(k);
+    for (const keyName of ['ControlOrMeta+=', 'ControlOrMeta+-', 'ControlOrMeta+0']) {
+      await page.keyboard.press(keyName);
     }
 
     expect(await zoom(page)).toBe(z0);
@@ -352,8 +377,8 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     await tid(page, 'btn-settings').click();
     await expect(tid(page, 'settings-dialog')).toBeVisible();
 
-    for (const k of ['ControlOrMeta+=', 'ControlOrMeta+-', 'ControlOrMeta+0', 'Shift+1']) {
-      await page.keyboard.press(k);
+    for (const keyName of ['ControlOrMeta+=', 'ControlOrMeta+-', 'ControlOrMeta+0', 'Shift+1']) {
+      await page.keyboard.press(keyName);
     }
 
     expect(await zoom(page)).toBe(z0);
@@ -386,9 +411,9 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
 
   test('К11: колесо за границу — тоже отключает кнопку', async ({ page }) => {
     await threeNodes(page);
-    const c = (await canvasOf(page).boundingBox())!;
+    const canvasBox = (await canvasOf(page).boundingBox())!;
 
-    await page.mouse.move(c.x + c.width - 300, c.y + 120);
+    await page.mouse.move(canvasBox.x + canvasBox.width - 300, canvasBox.y + 120);
     await page.keyboard.down('Control');
 
     for (let i = 0; i < 60; i++) {
@@ -434,13 +459,13 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     await settle(page);
     const box = (await canvasOf(page).boundingBox())!;
 
-    for (const n of await nodes(page).all()) {
-      const b = (await n.boundingBox())!;
+    for (const locator of await nodes(page).all()) {
+      const nodeBox = (await locator.boundingBox())!;
 
-      expect(b.x).toBeGreaterThanOrEqual(box.x - 0.5);
-      expect(b.y).toBeGreaterThanOrEqual(box.y - 0.5);
-      expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
-      expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height + 0.5);
+      expect(nodeBox.x).toBeGreaterThanOrEqual(box.x - 0.5);
+      expect(nodeBox.y).toBeGreaterThanOrEqual(box.y - 0.5);
+      expect(nodeBox.x + nodeBox.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+      expect(nodeBox.y + nodeBox.height).toBeLessThanOrEqual(box.y + box.height + 0.5);
     }
 
     console.log('FIT zoom-level', await zoom(page));

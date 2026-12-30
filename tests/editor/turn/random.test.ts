@@ -11,65 +11,74 @@ import { calm, four } from './support';
 
 const RUNS = Number(process.env.RUNS ?? 600);
 const STEPS = 16;
-const begin = () => (controller as unknown as { somethingBegun(): void }).somethingBegun();
+
+function begin() {
+  (controller as unknown as { somethingBegun(): void }).somethingBegun();
+}
 
 function mulberry32(seed: number): () => number {
-  let a = seed;
+  let state = seed;
 
   return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
 
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-const nobody = () => ({
-  confirmedWhileOpening: 0,
-  confirmedWhileDeleting: 0,
-  confirmedWhileRenaming: 0,
-  confirmedWhileCreating: 0,
-  twoOrMore: 0,
-  deletedTwice: 0,
-  deletedOpen: 0,
-  renamedDeleted: 0,
-  confirmedRefused: 0,
-  chosenWhileBusy: 0,
-  chosenTwice: 0,
-  choseTheOpen: 0,
-  choseAGoingOne: 0,
-  chosenAfterARefusal: 0,
-  sameAfterARefusal: 0,
-  stoppedByARefusal: 0,
-  readRefused: 0,
-  offByBegun: 0,
-  offByARow: 0,
-  opened: 0,
-  left: 0,
-  asked: 0,
-  askedInTheQueue: 0,
-  answeredInTheQueue: 0,
-  discarded: 0,
-  savedByAnswer: 0,
-  cancelled: 0,
-  edited: 0,
-  contractsEdited: 0,
-  autosaveOff: 0,
-  xRefused: 0,
-  windowClosed: 0,
-  signOn: 0,
-  signOffAfterACancel: 0,
-  signKeptByADeletion: 0,
-  signOnAgain: 0,
-  createdInTheQueue: 0,
-});
+function nobody() {
+  return {
+    confirmedWhileOpening: 0,
+    confirmedWhileDeleting: 0,
+    confirmedWhileRenaming: 0,
+    confirmedWhileCreating: 0,
+    twoOrMore: 0,
+    deletedTwice: 0,
+    deletedOpen: 0,
+    renamedDeleted: 0,
+    confirmedRefused: 0,
+    chosenWhileBusy: 0,
+    chosenTwice: 0,
+    choseTheOpen: 0,
+    choseAGoingOne: 0,
+    chosenAfterARefusal: 0,
+    sameAfterARefusal: 0,
+    stoppedByARefusal: 0,
+    readRefused: 0,
+    offByBegun: 0,
+    offByARow: 0,
+    opened: 0,
+    left: 0,
+    asked: 0,
+    askedInTheQueue: 0,
+    answeredInTheQueue: 0,
+    discarded: 0,
+    savedByAnswer: 0,
+    cancelled: 0,
+    edited: 0,
+    contractsEdited: 0,
+    autosaveOff: 0,
+    xRefused: 0,
+    windowClosed: 0,
+    signOn: 0,
+    signOffAfterACancel: 0,
+    signKeptByADeletion: 0,
+    signOnAgain: 0,
+    createdInTheQueue: 0,
+  };
+}
 
 type Met = ReturnType<typeof nobody>;
 
-beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => undefined));
-afterEach(() => void vi.restoreAllMocks());
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 interface Way {
   to: string;
@@ -82,7 +91,7 @@ interface Way {
 
 async function run(seed: number, met: Met): Promise<void> {
   const rand = mulberry32(seed);
-  const pick = (n: number) => Math.floor(rand() * n);
+  const pick = (total: number) => Math.floor(rand() * total);
   const trace: string[] = [];
   const say = (what: string) => `seed ${seed}: ${what}\n${trace.join(' | ')}`;
   const autosave = rand() < 0.6;
@@ -91,7 +100,7 @@ async function run(seed: number, met: Met): Promise<void> {
     met.autosaveOff += 1;
   }
 
-  const w = await four({ autosave });
+  const world = await four({ autosave });
   const refusesX = autosave && rand() < 0.35;
 
   trace.push(`autosave ${autosave}, X refused ${refusesX}`);
@@ -100,7 +109,7 @@ async function run(seed: number, met: Met): Promise<void> {
   let chaos = true;
   let reading: string | null = null;
 
-  w.disk.before = async (op, path, stage) => {
+  world.disk.before = async (op, path, stage) => {
     if (stage !== 'call') {
       return;
     }
@@ -134,9 +143,22 @@ async function run(seed: number, met: Met): Promise<void> {
   };
 
   const problems: string[] = [];
-  const check = (holds: boolean, what: string) => void (holds || problems.push(say(what)));
-  const model = new Map(w.now().project.manifest.schemas.map((e) => [e.id, e.name] as const));
-  const fileOf = new Map(w.now().project.manifest.schemas.map((e) => [e.id, e.file] as const));
+  const check = (holds: boolean, what: string) => {
+    if (!holds) {
+      problems.push(say(what));
+    }
+  };
+
+  const model = new Map(
+    world
+      .now()
+      .project.manifest.schemas.map((listedEntry) => [listedEntry.id, listedEntry.name] as const),
+  );
+  const fileOf = new Map(
+    world
+      .now()
+      .project.manifest.schemas.map((listedEntry) => [listedEntry.id, listedEntry.file] as const),
+  );
   const name = (id: string | null | undefined) =>
     id === 'projects' ? id : (model.get(id ?? '') ?? id ?? 'nothing');
   /** Confirmed and not ended yet, in the order of the presses. */
@@ -171,7 +193,7 @@ async function run(seed: number, met: Met): Promise<void> {
    * is chosen then is decided by the answer.
    */
   const signRule = () => {
-    const now = w.now();
+    const now = world.now();
 
     if (left || now.leaveQuestion !== null) {
       return;
@@ -180,7 +202,7 @@ async function run(seed: number, met: Met): Promise<void> {
     const open = now.session?.schemaId;
     const chosen =
       way !== null && way.to !== 'projects' && way.refused === refused && way.to !== open;
-    const removal = open !== undefined && waiting.some((l) => takes.get(l) === open);
+    const removal = open !== undefined && waiting.some((line) => takes.get(line) === open);
     const sign = now.isSwitching ?? false;
 
     if (chosen || removal) {
@@ -217,7 +239,8 @@ async function run(seed: number, met: Met): Promise<void> {
   };
 
   /** A second deletion of what is gone does nothing, and is told a few turns later. */
-  const owedFirst = () => waiting.filter((l) => !takes.has(l) || model.has(takes.get(l)!)).length;
+  const owedFirst = () =>
+    waiting.filter((line) => !takes.has(line) || model.has(takes.get(line)!)).length;
   const goes = (to: string) => {
     if (way === null || way.to !== to) {
       return;
@@ -239,10 +262,10 @@ async function run(seed: number, met: Met): Promise<void> {
     way = null;
   };
 
-  let before = w.now();
+  let before = world.now();
 
-  w.session.subscribe(() => {
-    const now = w.now();
+  world.session.subscribe(() => {
+    const now = world.now();
     const last = before;
 
     before = now;
@@ -294,7 +317,11 @@ async function run(seed: number, met: Met): Promise<void> {
     const id = now.session?.schemaId ?? null;
 
     trace.push(`OPEN ${name(id)}`);
-    queueMicrotask(() => startedTo === id && (startedTo = null));
+    queueMicrotask(() => {
+      if (startedTo === id) {
+        startedTo = null;
+      }
+    });
     calledOff = false;
     met.opened += 1;
 
@@ -306,7 +333,7 @@ async function run(seed: number, met: Met): Promise<void> {
 
     if (id !== null) {
       check(
-        now.project.manifest.schemas.some((e) => e.id === id),
+        now.project.manifest.schemas.some((listedEntry) => listedEntry.id === id),
         `${name(id)} is opened and is not in the list`,
       );
       // the neighbour of a deleted one is nobody's choice, even when it is the chosen one
@@ -319,7 +346,7 @@ async function run(seed: number, met: Met): Promise<void> {
 
     begins();
   });
-  w.onLeave.mockImplementation(() => {
+  world.onLeave.mockImplementation(() => {
     trace.push('LEFT');
     met.left += 1;
     check(!left, 'left twice');
@@ -328,7 +355,7 @@ async function run(seed: number, met: Met): Promise<void> {
     check(owedFirst() <= 1, 'left before what was confirmed');
 
     if (given) {
-      forgive(w.now().session?.schemaId);
+      forgive(world.now().session?.schemaId);
     }
 
     goes('projects');
@@ -346,7 +373,7 @@ async function run(seed: number, met: Met): Promise<void> {
 
   const confirm = (what: 'rename' | 'remove') => {
     // a row that is gone from the list cannot be pressed
-    const rows = w.now().project.manifest.schemas.map((e) => e.id);
+    const rows = world.now().project.manifest.schemas.map((listedEntry) => listedEntry.id);
 
     if (rows.length === 0) {
       return;
@@ -384,7 +411,7 @@ async function run(seed: number, met: Met): Promise<void> {
         met.deletedTwice += 1;
       }
 
-      if (id === w.now().session?.schemaId) {
+      if (id === world.now().session?.schemaId) {
         met.deletedOpen += 1;
       }
 
@@ -397,7 +424,9 @@ async function run(seed: number, met: Met): Promise<void> {
     }
 
     const to = `N${count}`;
-    const { done } = { done: what === 'rename' ? w.session.rename(id, to) : w.session.remove(id) };
+    const { done } = {
+      done: what === 'rename' ? world.session.rename(id, to) : world.session.remove(id),
+    };
 
     void done.then((result) => {
       trace.push(`${label}: ${result.ok}`);
@@ -409,7 +438,7 @@ async function run(seed: number, met: Met): Promise<void> {
         refused += 1;
         calledOff = true;
         check(result.error !== null, `${label} is lost without a word`);
-        check(w.now().notice !== null, `${label} is refused and nothing is told`);
+        check(world.now().notice !== null, `${label} is refused and nothing is told`);
 
         if (way !== null && way.refused < refused) {
           met.stoppedByARefusal += 1;
@@ -437,7 +466,7 @@ async function run(seed: number, met: Met): Promise<void> {
   };
 
   const choose = (again?: string) => {
-    const rows = w.now().project.manifest.schemas.map((e) => e.id);
+    const rows = world.now().project.manifest.schemas.map((listedEntry) => listedEntry.id);
 
     if (rows.length === 0) {
       return;
@@ -449,8 +478,8 @@ async function run(seed: number, met: Met): Promise<void> {
       return;
     }
 
-    const busy = w.now().isBusy || waiting.length > 0;
-    const open = w.now().session?.schemaId;
+    const busy = world.now().isBusy || waiting.length > 0;
+    const open = world.now().session?.schemaId;
 
     if (!busy && open === id) {
       return;
@@ -495,11 +524,11 @@ async function run(seed: number, met: Met): Promise<void> {
     }
 
     running ??= 'open';
-    w.session.select(id);
+    world.session.select(id);
   };
 
   const answer = () => {
-    if (w.now().leaveQuestion === null) {
+    if (world.now().leaveQuestion === null) {
       return;
     }
 
@@ -507,7 +536,7 @@ async function run(seed: number, met: Met): Promise<void> {
 
     trace.push(what);
 
-    if (w.now().isBusy) {
+    if (world.now().isBusy) {
       met.answeredInTheQueue += 1;
     }
 
@@ -534,27 +563,29 @@ async function run(seed: number, met: Met): Promise<void> {
       begins();
     }
 
-    w.session.answerLeave(what);
+    world.session.answerLeave(what);
   };
 
   const edit = async () => {
-    const open = w.now().session;
+    const open = world.now().session;
 
     // the sheet takes nothing while something runs or is asked
-    if (open === null || w.now().isBusy || w.now().leaveQuestion !== null) {
+    if (open === null || world.now().isBusy || world.now().leaveQuestion !== null) {
       return;
     }
 
     count += 1;
     given = false;
     const id = open.schemaId;
-    const both = (id === w.x || id === w.y) && rand() < 0.5;
+    const both = (id === world.x || id === world.y) && rand() < 0.5;
 
     if (both) {
       const entered = Promise.resolve(open.contracts.enter()).catch(() => undefined);
       let ready = false;
 
-      void entered.then(() => (ready = true));
+      void entered.then(() => {
+        ready = true;
+      });
 
       for (let i = 0; i < 20 && !ready; i += 1) {
         while (parked.length > 0) {
@@ -565,8 +596,8 @@ async function run(seed: number, met: Met): Promise<void> {
       }
 
       if (
-        w.now().session !== open ||
-        w.now().isBusy ||
+        world.now().session !== open ||
+        world.now().isBusy ||
         open.store.getState().contracts.kind !== 'ready'
       ) {
         return;
@@ -586,7 +617,7 @@ async function run(seed: number, met: Met): Promise<void> {
       owed.push({ of: id, name: `C${count}`, contract: true });
       trace.push(`contract C${count} in ${name(id)}`);
     } else {
-      w.edit(`M${count}`);
+      world.edit(`M${count}`);
       met.edited += 1;
       owed.push({ of: id, name: `M${count}`, contract: false });
       trace.push(`edit M${count} in ${name(id)}`);
@@ -595,20 +626,22 @@ async function run(seed: number, met: Met): Promise<void> {
 
   /** The list, the files and what the user has done are one thing. */
   const onDisk = async (when: string) => {
-    const { schemas } = await w.files.manifest();
+    const { schemas } = await world.files.manifest();
 
     for (const { id, file } of schemas) {
       fileOf.set(id, file);
-      const text = JSON.parse(await w.disk.inner.readText(`/projects/p/${file}`)) as { id: string };
+      const text = JSON.parse(await world.disk.inner.readText(`/projects/p/${file}`)) as {
+        id: string;
+      };
 
       expect(text.id, say(`${when}: the file of ${name(id)}`)).toBe(id);
     }
 
-    const open = left ? null : w.now().session;
+    const open = left ? null : world.now().session;
 
     for (const { of, name: what, contract } of owed) {
       const file = fileOf.get(of)!;
-      const text = await w.disk.inner
+      const text = await world.disk.inner
         .readText(`/projects/p/${contract ? contractsFileOf(file) : file}`)
         .catch(() => '');
       const state = open?.schemaId === of ? open.store.getState() : null;
@@ -621,7 +654,8 @@ async function run(seed: number, met: Met): Promise<void> {
     }
   };
 
-  const isFree = () => !w.now().isBusy && waiting.length === 0 && w.now().leaveQuestion === null;
+  const isFree = () =>
+    !world.now().isBusy && waiting.length === 0 && world.now().leaveQuestion === null;
 
   if (rand() < 0.6) {
     await edit();
@@ -657,7 +691,7 @@ async function run(seed: number, met: Met): Promise<void> {
     }
 
     // the question is over everything else
-    const act = w.now().leaveQuestion !== null ? 99 : pick(13);
+    const act = world.now().leaveQuestion !== null ? 99 : pick(13);
 
     // what did not go because of a refusal is asked for again, and sometimes that is the last word
     if (
@@ -688,7 +722,7 @@ async function run(seed: number, met: Met): Promise<void> {
       choose();
     } else if (act === 8) {
       trace.push('leave');
-      const busy = w.now().isBusy || waiting.length > 0;
+      const busy = world.now().isBusy || waiting.length > 0;
 
       if (busy && way !== null) {
         met.chosenTwice += 1;
@@ -696,7 +730,7 @@ async function run(seed: number, met: Met): Promise<void> {
 
       way = { to: 'projects', refused, queued: busy };
       running ??= 'open';
-      w.session.leave();
+      world.session.leave();
     } else if (act === 9 || act === 10) {
       await edit();
     } else if (act === 11) {
@@ -704,19 +738,19 @@ async function run(seed: number, met: Met): Promise<void> {
       begun();
 
       if (rand() < 0.3) {
-        const busy = w.now().isBusy || waiting.length > 0;
+        const busy = world.now().isBusy || waiting.length > 0;
         const label = `create ${(count += 1)}`;
 
         trace.push(label);
 
         if (busy) {
           met.createdInTheQueue += 1;
-        } else if (w.now().leaveQuestion === null) {
+        } else if (world.now().leaveQuestion === null) {
           running = 'create';
           way = null;
         }
 
-        void w.session.create(`Z${count}`).then((result) => {
+        void world.session.create(`Z${count}`).then((result) => {
           trace.push(`${label}: ${result.ok}`);
 
           if (busy) {
@@ -726,8 +760,10 @@ async function run(seed: number, met: Met): Promise<void> {
           }
         });
         const made = `Z${count}`;
-        const stop = w.session.subscribe(() => {
-          const entry = w.now().project.manifest.schemas.find((e) => e.name === made);
+        const stop = world.session.subscribe(() => {
+          const entry = world
+            .now()
+            .project.manifest.schemas.find((listedEntry) => listedEntry.name === made);
 
           if (entry === undefined || model.has(entry.id)) {
             return;
@@ -746,14 +782,14 @@ async function run(seed: number, met: Met): Promise<void> {
 
       closings += 1;
 
-      if (w.now().leaveQuestion !== null) {
+      if (world.now().leaveQuestion !== null) {
         way = null;
       }
 
-      void w.session.unsavedWork.flush().then(() => {
+      void world.session.unsavedWork.flush().then(() => {
         closings -= 1;
         check(
-          already.filter((l) => waiting.includes(l)).length <= 1,
+          already.filter((line) => waiting.includes(line)).length <= 1,
           'the window does not wait for what is confirmed',
         );
       });
@@ -781,7 +817,7 @@ async function run(seed: number, met: Met): Promise<void> {
       break;
     }
 
-    if (w.now().leaveQuestion !== null) {
+    if (world.now().leaveQuestion !== null) {
       answer();
     } else if (isFree()) {
       break;
@@ -790,24 +826,24 @@ async function run(seed: number, met: Met): Promise<void> {
 
   await calm();
   expect(problems[0], problems[0]).toBeUndefined();
-  expect([waiting, left || !w.now().isBusy], say('something never ended')).toEqual([[], true]);
+  expect([waiting, left || !world.now().isBusy], say('something never ended')).toEqual([[], true]);
   await onDisk('at the end');
-  expect((await w.onDisk()).sort(), say('the disk')).toEqual([...model.values()].sort());
+  expect((await world.onDisk()).sort(), say('the disk')).toEqual([...model.values()].sort());
   const last = way as Way | null;
 
   if (last !== null && last.refused === refused) {
     if (last.to === 'projects') {
       expect(left, say('has not left')).toBe(true);
     } else {
-      expect(name(w.open()), say('the latest choice is not open')).toBe(name(last.to));
+      expect(name(world.open()), say('the latest choice is not open')).toBe(name(last.to));
     }
   }
 
   if (!left) {
-    expect(w.now().isSwitching ?? false, say('a schema is on its way for ever')).toBe(false);
+    expect(world.now().isSwitching ?? false, say('a schema is on its way for ever')).toBe(false);
 
-    if (w.open() !== null) {
-      expect(model.has(w.open()!), say('a deleted one is open')).toBe(true);
+    if (world.open() !== null) {
+      expect(model.has(world.open()!), say('a deleted one is open')).toBe(true);
     }
 
     if (created !== null) {

@@ -16,14 +16,26 @@ import {
 
 test.use({ locale: 'en-US' });
 
-const rows = (page: Page) => tid(page, 'contract-row');
-const view = (page: Page) => tid(page, 'contracts-view');
-const editor = (page: Page) => tid(page, 'contract-editor');
+function rows(page: Page) {
+  return tid(page, 'contract-row');
+}
+
+function view(page: Page) {
+  return tid(page, 'contracts-view');
+}
+
+function editor(page: Page) {
+  return tid(page, 'contract-editor');
+}
 
 type Rec = Record<string, unknown> & { id: string };
 type CFile = { edges: Record<string, Rec[]> };
 
-async function diskC(page: Page, cPath: string, until: (c: CFile) => boolean): Promise<CFile> {
+async function diskC(
+  page: Page,
+  cPath: string,
+  until: (contractsFile: CFile) => boolean,
+): Promise<CFile> {
   let last: CFile = { edges: {} };
 
   await expect
@@ -47,33 +59,36 @@ async function diskC(page: Page, cPath: string, until: (c: CFile) => boolean): P
 }
 
 /** Мир: у связи Order Service → Orders Queue и Orders Queue → Billing одно общее сообщение OrderCreated @ orders (группа 2). */
-const m = (id: string, name: string, channel: string, direction: string, extra = {}) => ({
-  id,
-  form: 'async',
-  name,
-  channel,
-  direction,
-  ...extra,
-});
+function message(id: string, name: string, channel: string, direction: string, extra = {}) {
+  return {
+    id,
+    form: 'async',
+    name,
+    channel,
+    direction,
+    ...extra,
+  };
+}
+
 const SHARED: World = {
   ...QUEUE_WORLD,
   contracts: {
     e_oq: [
-      m('m1', 'OrderCreated', 'orders', 'forward', {
+      message('m1', 'OrderCreated', 'orders', 'forward', {
         payload: [{ id: 'p1', name: 'orderId', type: 'string' }],
       }),
     ],
     e_qb: [
-      m('m3', 'OrderCreated', 'orders', 'forward', {
+      message('m3', 'OrderCreated', 'orders', 'forward', {
         payload: [{ id: 'p1', name: 'orderId', type: 'string' }],
       }),
     ],
-    e_iq: [m('m5', 'StockReserved', 'stock', 'forward')],
+    e_iq: [message('m5', 'StockReserved', 'stock', 'forward')],
   },
 };
 
-async function openEdge(page: Page, w: World, edgeId: string) {
-  const { cPath } = await openWorld(page, w);
+async function openEdge(page: Page, world: World, edgeId: string) {
+  const { cPath } = await openWorld(page, world);
 
   await clickEdge(page, edgeId);
   await enterContracts(page);
@@ -81,11 +96,11 @@ async function openEdge(page: Page, w: World, edgeId: string) {
   return cPath;
 }
 
-const open = async (page: Page, i: number) => {
+async function open(page: Page, i: number) {
   await rows(page).nth(i).locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
-};
+}
 
 test.describe('роли и участники', () => {
   test('S-12.1 роль по умолчанию — по стрелке: публикует на «→ очередь», читает на «очередь →»', async ({
@@ -106,8 +121,9 @@ test.describe('роли и участники', () => {
     await diskC(
       page,
       cPath,
-      (f) =>
-        f.edges.e_qb?.[0]?.direction === 'forward' && f.edges.e_oq?.[0]?.direction === 'forward',
+      (contractsFile) =>
+        contractsFile.edges.e_qb?.[0]?.direction === 'forward' &&
+        contractsFile.edges.e_oq?.[0]?.direction === 'forward',
     );
   });
 
@@ -118,8 +134,8 @@ test.describe('роли и участники', () => {
         ...QUEUE_WORLD,
         contracts: {
           e_oq: [
-            m('m1', 'OrderCreated', 'orders', 'forward'),
-            m('m2', 'PaymentFailed', 'payments', 'backward'),
+            message('m1', 'OrderCreated', 'orders', 'forward'),
+            message('m2', 'PaymentFailed', 'payments', 'backward'),
           ],
         },
       },
@@ -154,12 +170,12 @@ test.describe('роли и участники', () => {
   });
 
   test('S-12.10 связь с очередью не типа Async: форма Data, ролей нет', async ({ page }) => {
-    const w: World = {
+    const world: World = {
       ...QUEUE_WORLD,
       edges: [{ id: 'e_dq', type: 'data', from: 'n_o', to: 'n_q' }],
       contracts: {},
     };
-    const cPath = await openEdge(page, w, 'e_dq');
+    const cPath = await openEdge(page, world, 'e_dq');
 
     await page.getByRole('button', { name: /^Add (contract|message)$/ }).click();
     const confirm = page.getByRole('button', { name: 'Add', exact: true });
@@ -171,9 +187,13 @@ test.describe('роли и участники', () => {
     await expect(editor(page).getByRole('group', { name: 'Operation' })).toBeVisible();
     await expect(editor(page).getByRole('radio', { name: 'Publishes' })).toHaveCount(0);
     await expect(editor(page).getByRole('radio', { name: 'Reads' })).toHaveCount(0);
-    const c = await diskC(page, cPath, (f) => f.edges.e_dq?.length === 1);
+    const contractsFile = await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges.e_dq?.length === 1,
+    );
 
-    expect(c.edges.e_dq![0]!.form).toBe('data');
+    expect(contractsFile.edges.e_dq![0]!.form).toBe('data');
   });
 });
 
@@ -195,50 +215,60 @@ test.describe('общее содержимое сообщения', () => {
     await row.getByRole('textbox', { name: 'Field', exact: true }).fill('total');
     // Д-06 (SSD-578): текст сообщения очереди вносится при уходе из поля
     await page.keyboard.press('Tab');
-    const c = await diskC(
+    const contractsFile = await diskC(
       page,
       cPath,
-      (f) => (f.edges.e_oq?.[0]?.payload as Rec[] | undefined)?.[1]?.name === 'total',
+      (contractsFile) =>
+        (contractsFile.edges.e_oq?.[0]?.payload as Rec[] | undefined)?.[1]?.name === 'total',
     );
 
-    expect((c.edges.e_oq![0]!.payload as Rec[]).map((x) => x.name)).toEqual(['orderId', 'total']);
-    expect((c.edges.e_qb![0]!.payload as Rec[]).map((x) => x.name)).toEqual(['orderId', 'total']);
+    expect((contractsFile.edges.e_oq![0]!.payload as Rec[]).map((x) => x.name)).toEqual([
+      'orderId',
+      'total',
+    ]);
+    expect((contractsFile.edges.e_qb![0]!.payload as Rec[]).map((x) => x.name)).toEqual([
+      'orderId',
+      'total',
+    ]);
   });
 
   test('S-12.5 то же имя в другой очереди — другое сообщение: поле не расходится по очередям', async ({
     page,
   }) => {
-    const w: World = {
+    const world: World = {
       ...SHARED,
       contracts: {
         ...SHARED.contracts,
         e_bau: [
-          m('m9', 'OrderCreated', 'orders', 'forward', {
+          message('m9', 'OrderCreated', 'orders', 'forward', {
             payload: [{ id: 'q1', name: 'auditId', type: 'string' }],
           }),
         ],
       },
     };
-    const cPath = await openEdge(page, w, 'e_oq');
+    const cPath = await openEdge(page, world, 'e_oq');
 
     await open(page, 0);
     await editor(page).getByRole('button', { name: 'Add field: Payload' }).click();
     await editor(page).getByRole('textbox', { name: 'Field', exact: true }).last().fill('total');
-    const c = await diskC(
+    const contractsFile = await diskC(
       page,
       cPath,
-      (f) => (f.edges.e_oq?.[0]?.payload as Rec[] | undefined)?.length === 2,
+      (contractsFile) =>
+        (contractsFile.edges.e_oq?.[0]?.payload as Rec[] | undefined)?.length === 2,
     );
 
-    expect((c.edges.e_bau![0]!.payload as Rec[]).map((x) => x.name)).toEqual(['auditId']);
+    expect((contractsFile.edges.e_bau![0]!.payload as Rec[]).map((x) => x.name)).toEqual([
+      'auditId',
+    ]);
   });
 
   test('S-12.6 пустое сообщение присоединяется к существующему: уведомление и поле orderId', async ({
     page,
   }) => {
-    const w: World = { ...SHARED, contracts: { e_oq: SHARED.contracts!.e_oq! } };
+    const world: World = { ...SHARED, contracts: { e_oq: SHARED.contracts!.e_oq! } };
 
-    await openEdge(page, w, 'e_qb');
+    await openEdge(page, world, 'e_qb');
     await page.getByRole('button', { name: 'Add message' }).click();
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await editor(page).getByRole('textbox', { name: 'Channel', exact: true }).fill('orders');
@@ -255,18 +285,18 @@ test.describe('общее содержимое сообщения', () => {
   test('S-12.7 совпадение при своём описании — предупреждение, описание не перезаписано', async ({
     page,
   }) => {
-    const w: World = {
+    const world: World = {
       ...SHARED,
       contracts: {
         e_oq: SHARED.contracts!.e_oq!,
         e_qb: [
-          m('m3', 'OrderPlaced', 'orders', 'forward', {
+          message('m3', 'OrderPlaced', 'orders', 'forward', {
             payload: [{ id: 'z1', name: 'id', type: 'string' }],
           }),
         ],
       },
     };
-    const cPath = await openEdge(page, w, 'e_qb');
+    const cPath = await openEdge(page, world, 'e_qb');
 
     await open(page, 0);
     const name = editor(page).getByRole('textbox', { name: 'Message name', exact: true });
@@ -276,9 +306,13 @@ test.describe('общее содержимое сообщения', () => {
     await expect(editor(page)).toContainText(
       'The queue already has a message with this channel and name but a different description',
     );
-    const c = await diskC(page, cPath, (f) => f.edges.e_qb?.[0]?.name === 'OrderCreated');
+    const contractsFile = await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges.e_qb?.[0]?.name === 'OrderCreated',
+    );
 
-    expect((c.edges.e_qb![0]!.payload as Rec[]).map((x) => x.name)).toEqual(['id']);
+    expect((contractsFile.edges.e_qb![0]!.payload as Rec[]).map((x) => x.name)).toEqual(['id']);
   });
 
   test('S-12.8 удаление участия не удаляет общее содержимое; после последнего удаления сообщения нет среди предложенных', async ({
@@ -287,15 +321,17 @@ test.describe('общее содержимое сообщения', () => {
     const cPath = await openEdge(page, SHARED, 'e_qb');
 
     await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
-    await diskC(page, cPath, (f) => (f.edges.e_qb?.length ?? 0) === 0);
-    const c = JSON.parse((await fileText(page, cPath))!) as CFile;
+    await diskC(page, cPath, (contractsFile) => (contractsFile.edges.e_qb?.length ?? 0) === 0);
+    const contractsFile = JSON.parse((await fileText(page, cPath))!) as CFile;
 
-    expect((c.edges.e_oq![0]!.payload as Rec[]).map((x) => x.name)).toEqual(['orderId']);
+    expect((contractsFile.edges.e_oq![0]!.payload as Rec[]).map((x) => x.name)).toEqual([
+      'orderId',
+    ]);
     await page.getByRole('button', { name: 'Back to schema' }).click();
     await clickEdge(page, 'e_oq');
     await enterContracts(page);
     await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
-    await diskC(page, cPath, (f) => (f.edges.e_oq?.length ?? 0) === 0);
+    await diskC(page, cPath, (contractsFile) => (contractsFile.edges.e_oq?.length ?? 0) === 0);
     await page.getByRole('button', { name: 'Back to schema' }).click();
     await clickEdge(page, 'e_qb');
     await enterContracts(page);
@@ -320,9 +356,13 @@ test.describe('переименование группы (Н-2 B)', () => {
       editor(page).getByRole('group', { name: 'Rename the message on 2 connections?' }),
     ).toBeVisible();
     await editor(page).getByRole('button', { name: 'Rename', exact: true }).click();
-    const c = await diskC(page, cPath, (f) => f.edges.e_qb?.[0]?.name === 'OrderPlaced');
+    const contractsFile = await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges.e_qb?.[0]?.name === 'OrderPlaced',
+    );
 
-    expect(c.edges.e_oq![0]!.name).toBe('OrderPlaced');
+    expect(contractsFile.edges.e_oq![0]!.name).toBe('OrderPlaced');
   });
 
   test('S-12.R2 группа 2: «Revert» возвращает имя, файл не меняется', async ({ page }) => {
@@ -381,9 +421,13 @@ test.describe('S-13.8, S-21.2', () => {
     await enterContracts(page);
     await rows(page).first().getByRole('button', { name: 'Duplicate' }).click();
     await expect(editor(page)).toBeVisible();
-    const c = await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 2);
+    const contractsFile = await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges.e_web_auth?.length === 2,
+    );
 
-    expect(c.edges.e_web_auth![1]!.title ?? '').toBe('');
+    expect(contractsFile.edges.e_web_auth![1]!.title ?? '').toBe('');
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page).nth(1)).toContainText('GET /me');
   });
@@ -401,9 +445,13 @@ test.describe('черновик без blur (FR-98), Ctrl+S', () => {
     await name.fill('StockHeld');
     await expect(name).toBeFocused();
     await page.keyboard.press('ControlOrMeta+S');
-    const c = await diskC(page, cPath, (f) => f.edges.e_iq?.[0]?.name === 'StockHeld');
+    const contractsFile = await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges.e_iq?.[0]?.name === 'StockHeld',
+    );
 
-    expect(c.edges.e_iq![0]!.channel).toBe('stock'); // негатив: остальное не тронуто
+    expect(contractsFile.edges.e_iq![0]!.channel).toBe('stock'); // негатив: остальное не тронуто
     await expect(name).toBeFocused();
   });
 
@@ -425,10 +473,10 @@ test.describe('черновик без blur (FR-98), Ctrl+S', () => {
     const text = await fileText(page, cPath);
 
     if (text !== null) {
-      const c = JSON.parse(text) as CFile;
+      const contractsFile = JSON.parse(text) as CFile;
 
-      expect(c.edges.e_qb?.[0]?.name ?? 'OrderCreated').toBe('OrderCreated');
-      expect(c.edges.e_oq?.[0]?.name ?? 'OrderCreated').toBe('OrderCreated');
+      expect(contractsFile.edges.e_qb?.[0]?.name ?? 'OrderCreated').toBe('OrderCreated');
+      expect(contractsFile.edges.e_oq?.[0]?.name ?? 'OrderCreated').toBe('OrderCreated');
     }
   });
 });

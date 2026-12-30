@@ -29,14 +29,19 @@ const BAD: [string, string, string][] = [
   ['повреждённый JSON', '{,"formatVersion":1}', 'danger'],
   ['файл новой версии', '{"formatVersion":2,"schemaId":"x","edges":{}}', 'warning'],
 ];
-const back = (page: Page) =>
-  page.getByRole('button', { name: /^(Back to schema|До схеми|К схеме)$/ }).first();
+
+function back(page: Page) {
+  return page.getByRole('button', { name: /^(Back to schema|До схеми|К схеме)$/ }).first();
+}
 
 /** Блокировка возникает при первом чтении: заходим по одной связи, подменив файл, и возвращаемся на лист. */
 async function blockViaSingle(page: Page, raw: string): Promise<void> {
   const { cPath } = await openWorld(page, QUEUE_WORLD);
 
-  await page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [cPath, raw] as const);
+  await page.evaluate(([path, text]) => window.__SSD_TEST__!.putFile(path!, text!), [
+    cPath,
+    raw,
+  ] as const);
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
   await expect(tid(page, 'contracts-block-text')).toBeVisible();
@@ -44,12 +49,12 @@ async function blockViaSingle(page: Page, raw: string): Promise<void> {
   await expect(page.locator('.react-flow')).toHaveCount(1);
 }
 
-const chain = async (page: Page) => {
+async function chain(page: Page) {
   await clickEdge(page, 'e_oq');
   await clickEdge(page, 'e_qb', 'Shift');
 
   return tid(page, 'contracts-entry');
-};
+}
 
 for (const [lang, [locale, chainName, mark, single]] of Object.entries(LANG)) {
   test.describe(`язык ${lang}`, () => {
@@ -107,16 +112,19 @@ test.describe('axe', () => {
     await chain(page);
     await expect(tid(page, 'contracts-entry').getByTestId('contracts-entry-count')).toBeVisible();
     const res = await new AxeBuilder({ page }).include('[data-testid=inspector]').analyze();
-    const bad = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    const bad = res.violations.filter(
+      (violation) => violation.impact === 'serious' || violation.impact === 'critical',
+    );
 
-    expect(bad.map((v) => v.id)).toEqual([]);
+    expect(bad.map((violation) => violation.id)).toEqual([]);
     expect(res.passes.length).toBeGreaterThan(3);
   });
   const axeOf = async (page: Page) => {
     const res = await new AxeBuilder({ page }).include('[data-testid=inspector]').analyze();
 
     return res.violations.map(
-      (v) => `${v.id}:${v.impact}:${v.nodes.map((n) => n.target.join('|')).join(',')}`,
+      (violation) =>
+        `${violation.id}:${violation.impact}:${violation.nodes.map((node) => node.target.join('|')).join(',')}`,
     );
   };
 

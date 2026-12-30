@@ -47,7 +47,7 @@ async function setup(): Promise<{ storage: StorageAdapter; project: Project; sch
   await storage.mkdir(storage.join(dir, 'nested'));
   await storage.writeText(storage.join(dir, 'nested', '.deep.json.k3.tmp'), 'not recursed');
   await storage.mkdir(storage.join(schemasDir, '.dirnamed.k4.tmp'));
-  const entry = project.manifest.schemas.find((s) => s.id === schema.id);
+  const entry = project.manifest.schemas.find((listedEntry) => listedEntry.id === schema.id);
 
   return { storage, project, schemaFile: entry?.file ?? '' };
 }
@@ -108,8 +108,8 @@ describe('openProject with the Tauri adapter: leftover temporary files', () => {
     // Exactly our leftovers go through the command; the plugin's remove is not used.
     expect(removedPaths()).toEqual(
       [
-        ...LEFTOVERS.map((n) => `${project.dir}/${n}`),
-        ...SCHEMA_LEFTOVERS.map((n) => `${project.dir}/schemas/${n}`),
+        ...LEFTOVERS.map((leftover) => `${project.dir}/${leftover}`),
+        ...SCHEMA_LEFTOVERS.map((schemaLeftover) => `${project.dir}/schemas/${schemaLeftover}`),
       ].sort(),
     );
     expect(fsModule.remove).not.toHaveBeenCalled();
@@ -129,7 +129,7 @@ describe('openProject with the Tauri adapter: leftover temporary files', () => {
     await storage.remove(storage.join(project.dir, 'schemas'));
 
     expect(unwrap(await openProject(storage, project.dir))).toEqual(project);
-    expect(fake.names(project.dir)).toEqual(FOREIGN_ROOT.filter((n) => n !== 'schemas'));
+    expect(fake.names(project.dir)).toEqual(FOREIGN_ROOT.filter((name) => name !== 'schemas'));
   });
 
   it('a failed removal does not fail openProject or change its result; the other leftovers still go', async () => {
@@ -235,7 +235,7 @@ describe('createSchema with the Tauri adapter: the project folder is gone', () =
       await createSchema({ adapter: storage, project }, 'Second'),
     );
 
-    expect(next.manifest.schemas.map((s) => s.id)).toEqual([schema.id]);
+    expect(next.manifest.schemas.map((listedEntry) => listedEntry.id)).toEqual([schema.id]);
     expect(fake.names(`${project.dir}/schemas`)).toEqual(['second.json']);
   });
 

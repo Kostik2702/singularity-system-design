@@ -22,8 +22,13 @@ import { enterContracts, fileText, http, openWorld, selectEdge, type World } fro
 test.use({ locale: 'en-US' });
 
 // видимая кнопка: лист со своей верхней панелью может оставаться в DOM скрытым
-const undoBtn = (page: Page) => page.locator('[data-testid=btn-undo]:visible');
-const backToSchema = (page: Page) => page.getByRole('button', { name: 'Back to schema' }).click();
+function undoBtn(page: Page) {
+  return page.locator('[data-testid=btn-undo]:visible');
+}
+
+function backToSchema(page: Page) {
+  return page.getByRole('button', { name: 'Back to schema' }).click();
+}
 
 /** Пять контрактов связи (критерий 1 US-15): «Выдача токена», «Профиль» и ещё три. */
 const FIVE: Rec[] = [
@@ -44,17 +49,25 @@ async function settle(page: Page, cPath: string): Promise<{ s: string; c: string
   await rows(page).first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await box(tid(page, 'contract-editor'), 'Title').fill('Issue token!');
-  await diskC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.title === 'Issue token!');
+  await diskC(
+    page,
+    cPath,
+    (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.title === 'Issue token!',
+  );
   await blurField(page);
   await undoBtn(page).click();
-  await diskC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.title === 'Issue token');
+  await diskC(
+    page,
+    cPath,
+    (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.title === 'Issue token',
+  );
   await page.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Back to list' }).click();
   await backToSchema(page);
   const s0 = await fileText(page, sPathOf(cPath));
 
   await dragNode(page, nodeByName(page, 'Billing'), 60, 0);
-  await diskText(page, sPathOf(cPath), (t) => t !== null && t !== s0);
+  await diskText(page, sPathOf(cPath), (text) => text !== null && text !== s0);
   await saved(page);
 
   return { s: (await fileText(page, sPathOf(cPath)))!, c: (await fileText(page, cPath))! };
@@ -70,13 +83,13 @@ test('S-15.1 удаление связи с 5 контрактами без ди
   await tid(page, 'inspector-delete').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('[data-testid=canvas-edge][data-edge-id="e_web_auth"]')).toHaveCount(0);
-  await diskText(page, sPathOf(cPath), (t) => t !== null && !t.includes('e_web_auth'));
+  await diskText(page, sPathOf(cPath), (text) => text !== null && !text.includes('e_web_auth'));
   await saved(page);
   // FR-89: удаление связи не пишет C
   expect(await fileText(page, cPath)).toBe(before.c);
   await undoBtn(page).click();
   await expect(page.locator('[data-testid=canvas-edge][data-edge-id="e_web_auth"]')).toHaveCount(1);
-  await diskText(page, sPathOf(cPath), (t) => t === before.s);
+  await diskText(page, sPathOf(cPath), (text) => text === before.s);
   await saved(page);
   expect(await fileText(page, sPathOf(cPath))).toBe(before.s);
   expect(await fileText(page, cPath)).toBe(before.c);
@@ -96,12 +109,12 @@ test('S-15.2 удаление узла удаляет контракты его 
   await tid(page, 'inspector-delete').click();
   await expect(nodeByName(page, 'Auth Service')).toHaveCount(0);
   await expect(tid(page, 'canvas-edge')).toHaveCount(0);
-  await diskText(page, sPathOf(cPath), (t) => t !== null && !t.includes('n_auth'));
+  await diskText(page, sPathOf(cPath), (text) => text !== null && !text.includes('n_auth'));
   await saved(page);
   await undoBtn(page).click();
   await expect(nodeByName(page, 'Auth Service')).toHaveCount(1);
   await expect(tid(page, 'canvas-edge')).toHaveCount(2);
-  await diskText(page, sPathOf(cPath), (t) => t === before.s);
+  await diskText(page, sPathOf(cPath), (text) => text === before.s);
   await saved(page);
   expect(await fileText(page, sPathOf(cPath))).toBe(before.s);
   expect(await fileText(page, cPath)).toBe(before.c);
@@ -127,11 +140,15 @@ test('S-15.3 смена типа связи HTTP → gRPC → HTTP: контра
   }
 
   await page.getByRole('button', { name: 'Add contract' }).click();
-  const c = await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 3);
+  const contractsFile = await diskC(
+    page,
+    cPath,
+    (contractsFile) => contractsFile.edges.e_web_auth?.length === 3,
+  );
 
-  expect(c.edges.e_web_auth![2]!.form).toBe('grpc');
+  expect(contractsFile.edges.e_web_auth![2]!.form).toBe('grpc');
   // старые контракты не тронуты
-  expect(c.edges.e_web_auth!.slice(0, 2)).toEqual([TOKEN, PROFILE]);
+  expect(contractsFile.edges.e_web_auth!.slice(0, 2)).toEqual([TOKEN, PROFILE]);
   await page.getByRole('button', { name: 'Back to list' }).click();
   await backToSchema(page);
   await selectEdge(page, 'Web App', 'Auth Service');
@@ -189,13 +206,17 @@ test('S-15.5 очередь перестаёт быть очередью: соо
   await selectNode(page, nodeByName(page, 'Orders Queue'));
   await setType(page, 'Service');
   await expect(nodeByName(page, 'Orders Queue')).toHaveAttribute('data-node-type', 'service');
-  const c = await diskC(page, cPath, (f) => (f.edges.e_oq?.length ?? 0) > 0);
+  const contractsFile = await diskC(
+    page,
+    cPath,
+    (contractsFile) => (contractsFile.edges.e_oq?.length ?? 0) > 0,
+  );
 
-  for (const e of ['e_oq', 'e_qb']) {
-    const m = c.edges[e]!.find((x) => x.name === 'OrderCreated')!;
+  for (const edgeId of ['e_oq', 'e_qb']) {
+    const message = contractsFile.edges[edgeId]!.find((x) => x.name === 'OrderCreated')!;
 
-    expect(m).toMatchObject({ form: 'async', channel: 'orders', direction: 'forward' });
-    expect(JSON.stringify(m)).toContain('orderId');
+    expect(message).toMatchObject({ form: 'async', channel: 'orders', direction: 'forward' });
+    expect(JSON.stringify(message)).toContain('orderId');
   }
 
   // в интерфейсе: сообщение на связи Order Service → Orders Queue — уже не общее сообщение очереди
@@ -219,7 +240,7 @@ test('S-15.5 очередь перестаёт быть очередью: соо
 test('S-15.6 узел становится очередью, описания расходятся: поля сохранены, у обоих предупреждение', async ({
   page,
 }) => {
-  const w: World = {
+  const world: World = {
     nodes: [
       { id: 'n_a', type: 'service', name: 'A', x: 60, y: 80 },
       { id: 'n_h', type: 'service', name: 'Hub', x: 380, y: 80 },
@@ -252,7 +273,7 @@ test('S-15.6 узел становится очередью, описания р
       ],
     },
   };
-  const { cPath } = await openWorld(page, w);
+  const { cPath } = await openWorld(page, world);
 
   // вход читает C (иначе контрактов в сессии нет); затем — смена типа на схеме
   await selectEdge(page, 'A', 'Hub');
@@ -287,10 +308,10 @@ test('S-15.6 узел становится очередью, описания р
 test('S-15.7 узел становится заметкой: подтверждение, одна отмена возвращает связь и 2 контракта', async ({
   page,
 }) => {
-  const w = tokenWorld([TOKEN, PROFILE]);
+  const world = tokenWorld([TOKEN, PROFILE]);
 
-  w.edges = w.edges.filter((e) => e.id === 'e_web_auth');
-  const { cPath } = await openWorld(page, w);
+  world.edges = world.edges.filter((edge) => edge.id === 'e_web_auth');
+  const { cPath } = await openWorld(page, world);
 
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
@@ -309,7 +330,7 @@ test('S-15.7 узел становится заметкой: подтвержд�
   await saved(page);
   // FR-89/FR-90: ни удаление связей сменой типа, ни отмена не переписывают C (журнал ручки с начала шага)
   const writes = (await page.evaluate(() => window.__SSD_TEST__!.takeLog())).filter(
-    (e) => e.path === cPath && !/read|exists|stat|list/i.test(e.op),
+    (entry) => entry.path === cPath && !/read|exists|stat|list/i.test(entry.op),
   );
 
   expect(writes).toEqual([]);
@@ -320,10 +341,10 @@ test('S-15.7 (Should, FR-92) текст диалога смены на Note на
   page,
 }) => {
   // FR-92, решение владельца 2026-12-20 (вариант A): «…Will be removed from this node: N edges and M contracts.»
-  const w = tokenWorld([TOKEN, PROFILE]);
+  const world = tokenWorld([TOKEN, PROFILE]);
 
-  w.edges = w.edges.filter((e) => e.id === 'e_web_auth');
-  await openWorld(page, w);
+  world.edges = world.edges.filter((edge) => edge.id === 'e_web_auth');
+  await openWorld(page, world);
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await backToSchema(page);
@@ -377,10 +398,14 @@ test('S-15.9 незнакомая форма из новой версии: за�
   await box(tid(page, 'contract-editor'), 'Title').fill('Issue token v2');
   await blurField(page);
   await tid(page, 'btn-save').click();
-  const c = await diskC(page, cPath, (f) => f.edges.e_web_auth?.[0]?.title === 'Issue token v2');
+  const contractsFile = await diskC(
+    page,
+    cPath,
+    (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.title === 'Issue token v2',
+  );
 
-  expect(c.edges.e_web_auth![1]).toEqual(GRAPHQL);
-  expect(Object.keys(c.edges.e_web_auth![1]!)).toEqual(Object.keys(GRAPHQL));
+  expect(contractsFile.edges.e_web_auth![1]).toEqual(GRAPHQL);
+  expect(Object.keys(contractsFile.edges.e_web_auth![1]!)).toEqual(Object.keys(GRAPHQL));
   await page.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Back to list' }).click();
   await rows(page).filter({ hasText: 'Viewer query' }).locator('[data-row-key]').click();

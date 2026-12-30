@@ -159,7 +159,8 @@ describe('RadioCard', () => {
 });
 
 describe('RadioCard: высокая контрастность', () => {
-  const forced = (el: Element) => [...el.classList].filter((c) => c.startsWith('forced-colors:'));
+  const forced = (el: Element) =>
+    [...el.classList].filter((className) => className.startsWith('forced-colors:'));
 
   it('у выбранной рамка 2 px с отступом на 1 px меньше, кружок и точка Highlight', () => {
     render(<Controlled />);
@@ -192,7 +193,9 @@ describe('RadioCard: высокая контрастность', () => {
       ]),
     );
     expect(
-      forced(card).filter((c) => !c.startsWith('forced-colors:data-[state=checked]:')),
+      forced(card).filter(
+        (className) => !className.startsWith('forced-colors:data-[state=checked]:'),
+      ),
     ).toEqual([]);
     const circle = card.firstElementChild!;
 

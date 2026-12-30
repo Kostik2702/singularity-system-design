@@ -12,21 +12,30 @@ import type {
 import { createProjectSession, somethingBegun } from '@/features/editor/screen/project-session';
 import { createSchema, deleteSchema, openProject } from '@/storage/projects';
 import { putProject } from '@tests/editor/reopen/support';
-import { DIR, LateDisk, X, Y, calm, folder, ok, refused } from './support';
+import {
+  DIR,
+  LateDisk,
+  CONTRACTS_PATH_X,
+  CONTRACTS_PATH_Y,
+  calm,
+  folder,
+  ok,
+  refused,
+} from './support';
 
 const RUNS = 2000;
 const STEPS = 22;
 
 function mulberry32(seed: number): () => number {
-  let a = seed;
+  let state = seed;
 
   return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
 
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -73,13 +82,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const pointer = (type: 'pointerdown' | 'pointerup') => {
+function pointer(type: 'pointerdown' | 'pointerup') {
   document.dispatchEvent(new Event(type, { bubbles: true }));
 
   if (type === 'pointerup') {
     vi.advanceTimersByTime(1);
   }
-};
+}
 
 interface Kept {
   what: string;
@@ -102,7 +111,7 @@ class ModelDisk extends LateDisk {
 
 async function run(seed: number): Promise<void> {
   const rand = mulberry32(seed);
-  const pick = (n: number) => Math.floor(rand() * n);
+  const pick = (total: number) => Math.floor(rand() * total);
   const trace: string[] = [];
   const say = (what: string) => `seed ${seed}: ${what}\n${trace.join(' | ')}`;
   const disk = new ModelDisk();
@@ -114,7 +123,7 @@ async function run(seed: number): Promise<void> {
     ok(
       await deleteSchema(
         { adapter: disk.inner, project: ok(await openProject(disk.inner, DIR)) },
-        Y.id,
+        CONTRACTS_PATH_Y.id,
       ),
     );
   }
@@ -210,7 +219,7 @@ async function run(seed: number): Promise<void> {
     created: false,
     removed: new Set(),
   };
-  const known = new Set(initial.manifest.schemas.map((e) => e.id));
+  const known = new Set(initial.manifest.schemas.map((listedEntry) => listedEntry.id));
   const edits: { name: string; of: Session }[] = [];
   const discarded = new Set<Session>();
   const removed = new Set<string>();
@@ -263,7 +272,8 @@ async function run(seed: number): Promise<void> {
 
     if (id !== null) {
       check(
-        state.project.manifest.schemas.some((e) => e.id === id) && !removed.has(id),
+        state.project.manifest.schemas.some((listedEntry) => listedEntry.id === id) &&
+          !removed.has(id),
         'a deleted schema was opened',
       );
       check(!openedOnce.has(state.session!), 'the same session was opened again');
@@ -272,7 +282,7 @@ async function run(seed: number): Promise<void> {
 
     if (!state.isBusy) {
       check(
-        before.session === null && !everOpened && id === X.id && xRead.well,
+        before.session === null && !everOpened && id === CONTRACTS_PATH_X.id && xRead.well,
         `${id} was opened without an action of the user over ${before.session?.schemaId ?? null}`,
       );
       met.openedByItself += 1;
@@ -282,7 +292,9 @@ async function run(seed: number): Promise<void> {
       }
     } else {
       const replaced = [...asked.removed].some(
-        (gone) => gone === before.session?.schemaId || (before.session === null && gone === X.id),
+        (gone) =>
+          gone === before.session?.schemaId ||
+          (before.session === null && gone === CONTRACTS_PATH_X.id),
       );
       const byUser =
         id === null
@@ -291,7 +303,7 @@ async function run(seed: number): Promise<void> {
 
       check(byUser, `${id} was opened, which the user has not asked for`);
 
-      if (id === X.id) {
+      if (id === CONTRACTS_PATH_X.id) {
         xByUser += 1;
       }
     }
@@ -303,9 +315,11 @@ async function run(seed: number): Promise<void> {
   });
 
   const pending = new Set<Promise<unknown>>();
-  const track = <T,>(promise: Promise<T>): Promise<T> => {
+  const track = <Value,>(promise: Promise<Value>): Promise<Value> => {
     pending.add(promise);
-    const done = () => void pending.delete(promise);
+    const done = () => {
+      pending.delete(promise);
+    };
 
     promise.then(done, done);
 
@@ -341,7 +355,7 @@ async function run(seed: number): Promise<void> {
         leaveQuestion !== null ||
         open?.schemaId === id ||
         notice?.kind === 'load' ||
-        (loading && id === X.id);
+        (loading && id === CONTRACTS_PATH_X.id);
 
       check(carried, `the click on ${id} during the action was lost`);
     });
@@ -385,7 +399,7 @@ async function run(seed: number): Promise<void> {
       return void track(session.remove(id));
     }
 
-    if (id === X.id && now().isLoading) {
+    if (id === CONTRACTS_PATH_X.id && now().isLoading) {
       met.deletedWhileAwaited += 1;
     }
 
@@ -458,7 +472,7 @@ async function run(seed: number): Promise<void> {
       if (state.isLoading && !state.isBusy && !well) {
         met.failedAlone += 1;
       }
-    } else if (!well && kept!.what === `read ${DIR}/${X.file}`) {
+    } else if (!well && kept!.what === `read ${DIR}/${CONTRACTS_PATH_X.file}`) {
       xFailedForUser += 1;
     }
 
@@ -500,7 +514,7 @@ async function run(seed: number): Promise<void> {
         begin();
         asked.chosen.add(id);
 
-        if (id === X.id && loading) {
+        if (id === CONTRACTS_PATH_X.id && loading) {
           met.clickedWhileAwaited += 1;
         }
 
@@ -621,10 +635,13 @@ async function run(seed: number): Promise<void> {
           session.report(null);
         } else {
           trace.push('window');
-          const alone = idle() && current === null && parked.every((k) => k.what === 'first read');
+          const alone =
+            idle() && current === null && parked.every((kept) => kept.what === 'first read');
           let closed = false;
 
-          void track(session.unsavedWork.flush()).then(() => (closed = true));
+          void track(session.unsavedWork.flush()).then(() => {
+            closed = true;
+          });
 
           if (!alone || parked.length === 0) {
             return;
@@ -686,7 +703,7 @@ async function run(seed: number): Promise<void> {
   const xEndsAt = pick(STEPS + 4);
 
   for (let step = 0; step < STEPS && left === 0; step += 1) {
-    const at = parked.findIndex((k) => k.what === 'first read');
+    const at = parked.findIndex((kept) => kept.what === 'first read');
     const underQuestion = now().leaveQuestion !== null && rand() < 0.5;
 
     if (at >= 0 && (step >= xEndsAt || underQuestion)) {
@@ -700,7 +717,9 @@ async function run(seed: number): Promise<void> {
       await calm(1 + pick(5));
     }
 
-    const others = parked.map((k, i) => [k.what, i] as const).filter(([w]) => w !== 'first read');
+    const others = parked
+      .map((kept, i) => [kept.what, i] as const)
+      .filter(([fourthId]) => fourthId !== 'first read');
 
     if (others.length > 0 && rand() < 0.5) {
       letGo(others[pick(others.length)]![1], rand() < 0.85);
@@ -738,12 +757,14 @@ async function run(seed: number): Promise<void> {
     say('something never ended'),
   ).toEqual({ pending: 0, busy: false, loading: false, parked: 0 });
   // a deletion that was carried out stays carried out
-  const listedDeleted = now().project.manifest.schemas.filter((e) => removed.has(e.id));
+  const listedDeleted = now().project.manifest.schemas.filter((listedEntry) =>
+    removed.has(listedEntry.id),
+  );
 
   expect(listedDeleted, say('a deleted schema is still in the list')).toEqual([]);
 
   // X that was read opens when nothing else ever did and it is still in the list
-  if (!everOpened && left === 0 && !removed.has(X.id)) {
+  if (!everOpened && left === 0 && !removed.has(CONTRACTS_PATH_X.id)) {
     expect(xRead.failed, say('X was read and nothing is open')).toBe(true);
   }
 
@@ -771,7 +792,7 @@ async function run(seed: number): Promise<void> {
     }
 
     if (of === current) {
-      const shown = of.store.getState().schema.nodes.some((n) => n.name === name);
+      const shown = of.store.getState().schema.nodes.some((node) => node.name === name);
 
       expect(shown, say(`the edit ${name} is gone from the open ${of.schemaId}`)).toBe(true);
 
@@ -780,7 +801,9 @@ async function run(seed: number): Promise<void> {
       }
     }
 
-    const entry = now().project.manifest.schemas.find((e) => e.id === of.schemaId);
+    const entry = now().project.manifest.schemas.find(
+      (listedEntry) => listedEntry.id === of.schemaId,
+    );
     const onDisk = entry !== undefined && (await files.nodes(entry.file)).includes(name);
 
     expect(onDisk || discarded.has(of), say(`the edit ${name} of ${of.schemaId} is gone`)).toBe(

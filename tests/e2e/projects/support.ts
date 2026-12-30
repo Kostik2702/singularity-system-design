@@ -87,12 +87,29 @@ export const TEXT: Record<
   },
 };
 
-export const rows = (page: Page): Locator => tid(page, 'project-row');
-export const row = (page: Page, name: string): Locator => rows(page).filter({ hasText: name });
-export const settingsDialog = (page: Page): Locator => tid(page, 'settings-dialog');
-export const langBox = (page: Page): Locator => tid(page, 'settings-language');
-export const themeGroup = (page: Page): Locator => tid(page, 'settings-theme');
-export const autosaveSwitch = (page: Page): Locator => tid(page, 'settings-autosave');
+export function rows(page: Page): Locator {
+  return tid(page, 'project-row');
+}
+
+export function row(page: Page, name: string): Locator {
+  return rows(page).filter({ hasText: name });
+}
+
+export function settingsDialog(page: Page): Locator {
+  return tid(page, 'settings-dialog');
+}
+
+export function langBox(page: Page): Locator {
+  return tid(page, 'settings-language');
+}
+
+export function themeGroup(page: Page): Locator {
+  return tid(page, 'settings-theme');
+}
+
+export function autosaveSwitch(page: Page): Locator {
+  return tid(page, 'settings-autosave');
+}
 
 export async function gotoProjects(page: Page, url = PERSIST_URL): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -135,9 +152,9 @@ export async function openSheet(page: Page): Promise<void> {
 }
 
 /** Два узла с именами и связь между ними; ждёт, пока связь появится на листе. */
-export async function drawPair(page: Page, a: string, b: string): Promise<void> {
-  const na = await place(page, 'client', 120, 140, a);
-  const nb = await place(page, 'service', 480, 140, b);
+export async function drawPair(page: Page, left: string, right: string): Promise<void> {
+  const na = await place(page, 'client', 120, 140, left);
+  const nb = await place(page, 'service', 480, 140, right);
 
   await connect(page, na, 'right', nb, 'left');
   await expect(edges(page)).toHaveCount(1);
@@ -177,8 +194,9 @@ export async function chooseTheme(page: Page, lang: Lang, theme: Theme | 'system
 }
 
 /** Признак темы на документе. */
-export const themeAttr = (page: Page): Promise<string | null> =>
-  page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+export function themeAttr(page: Page): Promise<string | null> {
+  return page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+}
 
 /**
  * Фактический цвет фона корня экрана: тема видна глазом, а не только атрибутом.
@@ -186,9 +204,10 @@ export const themeAttr = (page: Page): Promise<string | null> =>
  * `display: contents` без своего фона. Поэтому обход вглубь от #root берёт первый
  * показанный элемент с непрозрачным фоном и не опирается на firstElementChild.
  */
-export const appBackground = (page: Page): Promise<string> =>
-  page.evaluate(() => {
-    const isOpaque = (c: string): boolean => c !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(c);
+export function appBackground(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const isOpaque = (color: string): boolean =>
+      color !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(color);
     const find = (el: Element): string | null => {
       const cs = getComputedStyle(el);
 
@@ -215,6 +234,7 @@ export const appBackground = (page: Page): Promise<string> =>
 
     return (root && find(root)) ?? getComputedStyle(document.body).backgroundColor;
   });
+}
 
 export async function expectTheme(page: Page, theme: Theme): Promise<void> {
   await expect.poll(() => themeAttr(page)).toBe(theme);
@@ -223,15 +243,19 @@ export async function expectTheme(page: Page, theme: Theme): Promise<void> {
 export async function axeScan(page: Page) {
   const results = await new AxeBuilder({ page }).analyze();
   const blocking = results.violations.filter(
-    (v) => v.impact === 'serious' || v.impact === 'critical',
+    (violation) => violation.impact === 'serious' || violation.impact === 'critical',
   );
 
   return { results, blocking };
 }
 
-export const describeViolations = (
+export function describeViolations(
   violations: { id: string; impact?: string | null; nodes: { target: unknown }[] }[],
-): string =>
-  violations
-    .map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => JSON.stringify(n.target)).join(' ; ')}`)
+): string {
+  return violations
+    .map(
+      (violation) =>
+        `${violation.impact} ${violation.id}: ${violation.nodes.map((node) => JSON.stringify(node.target)).join(' ; ')}`,
+    )
     .join('\n');
+}

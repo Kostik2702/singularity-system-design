@@ -8,7 +8,10 @@ import { unwrap } from '@/storage/testing/results';
 import { createProject, createSchema, listProjects, saveSchema } from './index';
 
 const ROOT = '/projects';
-const at = (iso: string) => ({ now: () => new Date(iso) });
+
+function at(iso: string) {
+  return { now: () => new Date(iso) };
+}
 
 /** Every file of the tree under `dir` with its text, plus every folder: a full picture of what is on "disk". */
 async function snapshot(
@@ -38,7 +41,7 @@ describe('SSD-361: listProjects order (UX-08)', () => {
   it('A-2: a project saved later rises above one created later, even when its folder name sorts last', async () => {
     const storage = new MemoryStorage();
     // folder order alone would give [b-created, z-saved]; the date order must give the opposite
-    const z = unwrap(
+    const otherProject = unwrap(
       await createProject(storage, { root: ROOT, name: 'z-saved' }, at('2026-03-01T00:00:00.000Z')),
     );
 
@@ -51,10 +54,14 @@ describe('SSD-361: listProjects order (UX-08)', () => {
     );
     let listing = unwrap(await listProjects(storage, ROOT));
 
-    expect(listing.map((e) => e.dir)).toEqual(['/projects/b-created', '/projects/z-saved']);
+    expect(listing.map((entry) => entry.dir)).toEqual(['/projects/b-created', '/projects/z-saved']);
 
     const made = unwrap(
-      await createSchema({ adapter: storage, project: z }, 'S', at('2026-03-02T00:00:00.000Z')),
+      await createSchema(
+        { adapter: storage, project: otherProject },
+        'S',
+        at('2026-03-02T00:00:00.000Z'),
+      ),
     );
 
     unwrap(
@@ -65,7 +72,7 @@ describe('SSD-361: listProjects order (UX-08)', () => {
       ),
     );
     listing = unwrap(await listProjects(storage, ROOT));
-    expect(listing.map((e) => e.dir)).toEqual(['/projects/z-saved', '/projects/b-created']);
+    expect(listing.map((entry) => entry.dir)).toEqual(['/projects/z-saved', '/projects/b-created']);
   });
 
   it('A-3: dates are compared as instants, not as text (time-zone offsets)', async () => {
@@ -89,7 +96,7 @@ describe('SSD-361: listProjects order (UX-08)', () => {
     await write('zulu', '2026-01-01T06:00:00Z');
     const listing = unwrap(await listProjects(storage, ROOT));
 
-    expect(listing.map((e) => e.dir)).toEqual(['/projects/zulu', '/projects/offset']);
+    expect(listing.map((entry) => entry.dir)).toEqual(['/projects/zulu', '/projects/offset']);
   });
 
   it('A-4: broken and newer-version projects are listed (not hidden), after every readable one, by folder name', async () => {
@@ -107,7 +114,7 @@ describe('SSD-361: listProjects order (UX-08)', () => {
     await storage.writeText('/projects/0-broken/project.json', '{ nope');
     const listing = unwrap(await listProjects(storage, ROOT));
 
-    expect(listing.map((e) => [e.dir, 'error' in e ? 'error' : 'ok'])).toEqual([
+    expect(listing.map((entry) => [entry.dir, 'error' in entry ? 'error' : 'ok'])).toEqual([
       ['/projects/new', 'ok'],
       ['/projects/old', 'ok'],
       ['/projects/0-broken', 'error'],

@@ -12,27 +12,33 @@ import { createProjectSession } from '@/features/editor/screen/project-session';
 import { buildFixture } from '@tests/fixtures/performance/generate-contracts';
 import { settleAll } from './support';
 
-const NOW = () => new Date(2020, 0, 2, 12);
-const isContractsFile = (p: string) => p.endsWith('.contracts.json');
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
+
+function isContractsFile(path: string) {
+  return path.endsWith('.contracts.json');
+}
+
 const PERF500_PAIR = buildFixture('PERF500-C');
 const PERF500 = { schema: PERF500_PAIR.schema, contracts: PERF500_PAIR.contracts! };
 
 async function perf500World() {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
-    await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }),
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
   );
-  const alpha = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
+  const alpha = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now }));
 
   project = alpha.project;
-  const beta = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now: NOW }));
+  const beta = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now }));
 
   project = beta.project;
   const alphaId = alpha.schema.id;
   const sheet = { ...(JSON.parse(PERF500.schema) as SchemaFile), id: alphaId, name: 'Alpha' };
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, sheet, { now: NOW }));
-  const entry = project.manifest.schemas.find((e) => e.id === alphaId)!;
+  project = unwrap(await saveSchema({ adapter: storage, project }, sheet, { now }));
+  const entry = project.manifest.schemas.find((listedEntry) => listedEntry.id === alphaId)!;
   const sPath = storage.join(project.dir, entry.file);
   const cPath = storage.join(project.dir, contractsFileOf(entry.file));
   const contracts = PERF500.contracts.replace(
@@ -65,51 +71,58 @@ async function perf500World() {
 }
 
 type W = Awaited<ReturnType<typeof perf500World>>;
-const store = (w: W) => w.open().store.getState();
-const move = (w: W, x: number) =>
-  store(w).dispatch({ type: 'moveNodes', moves: [{ id: 'n_000', x, y: 5 }] });
-const indexSum = (w: W) =>
-  store(w).schema.edges.reduce((sum, e) => sum + (e.contractCount ?? 0), 0);
+
+function store(world: W) {
+  return world.open().store.getState();
+}
+
+function move(world: W, x: number) {
+  return store(world).dispatch({ type: 'moveNodes', moves: [{ id: 'n_000', x, y: 5 }] });
+}
+
+function indexSum(world: W) {
+  return store(world).schema.edges.reduce((sum, edge) => sum + (edge.contractCount ?? 0), 0);
+}
 
 describe('NFR-23 on PERF500', () => {
   it('NFR-23 PERF500: no entry and no export: moves, delete + undo of edges with contracts, saves, switches — 0 calls on *.contracts.json', async () => {
-    const w = await perf500World();
+    const world = await perf500World();
 
     // precondition: the open sheet is PERF500 with its index (700 edges × 5)
-    expect(store(w).schema.edges).toHaveLength(700);
-    expect(indexSum(w)).toBe(3500);
-    move(w, 7);
-    await w.open().persistence.save();
-    store(w).dispatch({ type: 'removeEdges', ids: ['e_000', 'e_001'] });
-    expect(store(w).schema.edges).toHaveLength(698);
-    store(w).undo();
-    expect(indexSum(w)).toBe(3500);
-    move(w, 8);
-    await w.open().persistence.save();
-    w.session.select(w.betaId);
+    expect(store(world).schema.edges).toHaveLength(700);
+    expect(indexSum(world)).toBe(3500);
+    move(world, 7);
+    await world.open().persistence.save();
+    store(world).dispatch({ type: 'removeEdges', ids: ['e_000', 'e_001'] });
+    expect(store(world).schema.edges).toHaveLength(698);
+    store(world).undo();
+    expect(indexSum(world)).toBe(3500);
+    move(world, 8);
+    await world.open().persistence.save();
+    world.session.select(world.betaId);
     await settleAll();
     await settleAll();
-    w.session.select(w.alphaId);
+    world.session.select(world.alphaId);
     await settleAll();
     await settleAll();
-    expect(store(w).schema.edges).toHaveLength(700);
-    move(w, 9);
-    await w.open().persistence.save();
-    const sWrites = w.calls('writeText', (p) => p === w.sPath);
+    expect(store(world).schema.edges).toHaveLength(700);
+    move(world, 9);
+    await world.open().persistence.save();
+    const sWrites = world.calls('writeText', (path) => path === world.sPath);
 
     expect(sWrites.length).toBeGreaterThanOrEqual(3);
-    expect(w.calls(undefined, isContractsFile)).toEqual([]);
+    expect(world.calls(undefined, isContractsFile)).toEqual([]);
     // control: the same filter on the same log sees the C file once the user enters
-    await w.open().contracts.enter();
-    expect(w.calls('readText', (p) => p === w.cPath)).toHaveLength(1);
-    expect(w.calls(undefined, isContractsFile).length).toBeGreaterThan(0);
+    await world.open().contracts.enter();
+    expect(world.calls('readText', (path) => path === world.cPath)).toHaveLength(1);
+    expect(world.calls(undefined, isContractsFile).length).toBeGreaterThan(0);
   });
 
   it('NFR-23 PERF500: a sheet edit with 3500 loaded and clean contracts writes C 0 times', async () => {
-    const w = await perf500World();
+    const world = await perf500World();
 
-    await w.open().contracts.enter();
-    const phase = store(w).contracts;
+    await world.open().contracts.enter();
+    const phase = store(world).contracts;
 
     expect(phase.kind).toBe('ready');
 
@@ -120,23 +133,23 @@ describe('NFR-23 on PERF500', () => {
 
     expect(Object.values(phase.doc.edges).reduce((sum, list) => sum + list.length, 0)).toBe(3500);
     expect(PERF500.contracts.length).toBeGreaterThan(10_000_000);
-    expect(indexSum(w)).toBe(3500);
-    const before = w.calls('writeText', isContractsFile).length;
+    expect(indexSum(world)).toBe(3500);
+    const before = world.calls('writeText', isContractsFile).length;
 
-    move(w, 11);
-    await w.open().persistence.save();
-    expect(w.calls('writeText', (p) => p === w.sPath)).toHaveLength(1);
-    expect(w.calls('writeText', isContractsFile)).toHaveLength(before);
+    move(world, 11);
+    await world.open().persistence.save();
+    expect(world.calls('writeText', (path) => path === world.sPath)).toHaveLength(1);
+    expect(world.calls('writeText', isContractsFile)).toHaveLength(before);
     expect(before).toBe(0);
     // control: a contracts edit on the same sheet is one write of C, seen by the same filter
-    store(w).dispatch({
+    store(world).dispatch({
       type: 'setContractValue',
       edgeId: 'e_000',
       contractId: 'c_000_0',
       path: ['title'],
       value: 'T',
     });
-    await w.open().persistence.save();
-    expect(w.calls('writeText', (p) => p === w.cPath)).toHaveLength(1);
+    await world.open().persistence.save();
+    expect(world.calls('writeText', (path) => path === world.cPath)).toHaveLength(1);
   });
 });

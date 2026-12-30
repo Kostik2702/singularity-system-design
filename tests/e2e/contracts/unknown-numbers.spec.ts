@@ -29,24 +29,31 @@ import { enterContracts, fileText, openWorld, selectEdge } from './support/world
 test.use({ locale: 'en-US' });
 
 type Json = Record<string, unknown>;
+
 /** A number as it is spelled in the file; `pretty` takes its quotes off. */
-const n = (text: string): string => `§${text}§`;
+function normalize(text: string): string {
+  return `§${text}§`;
+}
+
 /** The canonical text of a value: 2 spaces, LF; the keys must be given in the order of the file. */
-const pretty = (value: unknown): string =>
-  JSON.stringify(value, null, 2).replace(/"§([^"§]*)§"/g, '$1');
-const fileOf = (id: string, edges: Record<string, unknown[]>): string =>
-  `${pretty({ formatVersion: 1, schemaId: id, edges })}\n`;
+function pretty(value: unknown): string {
+  return JSON.stringify(value, null, 2).replace(/"§([^"§]*)§"/g, '$1');
+}
+
+function fileOf(id: string, edges: Record<string, unknown[]>): string {
+  return `${pretty({ formatVersion: 1, schemaId: id, edges })}\n`;
+}
 
 const NEIGHBOUR = { id: 'c_n', form: 'http', title: 'Neighbour', method: 'GET', path: '/n' };
 const SOAP = {
   form: 'soap',
   id: 'c_soap',
-  limit: n('12345678901234567890'),
-  list: [n('1e400'), n('-0')],
-  one: n('9007199254740993'),
-  ratio: n('0.1234567890123456789'),
+  limit: normalize('12345678901234567890'),
+  list: [normalize('1e400'), normalize('-0')],
+  one: normalize('9007199254740993'),
+  ratio: normalize('0.1234567890123456789'),
   text: '12345678901234567890',
-  tiny: n('1e-400'),
+  tiny: normalize('1e-400'),
   title: 'Soap call',
   usual: 1.5,
 };
@@ -63,13 +70,25 @@ async function openWith(page: Page, contracts: readonly unknown[]) {
   return { cPath, id, file };
 }
 
-const row = (page: Page, name: string) => rows(page).filter({ hasText: name });
-const openRow = (page: Page, name: string) =>
-  row(page, name).first().locator('[data-row-key]').click();
-const backToList = (page: Page) => page.getByRole('button', { name: 'Back to list' }).click();
-const backToSchema = (page: Page) =>
-  page.getByRole('button', { name: 'Back to schema' }).first().click();
-const article = (page: Page) => page.getByRole('article');
+function row(page: Page, name: string) {
+  return rows(page).filter({ hasText: name });
+}
+
+function openRow(page: Page, name: string) {
+  return row(page, name).first().locator('[data-row-key]').click();
+}
+
+function backToList(page: Page) {
+  return page.getByRole('button', { name: 'Back to list' }).click();
+}
+
+function backToSchema(page: Page) {
+  return page.getByRole('button', { name: 'Back to schema' }).first().click();
+}
+
+function article(page: Page) {
+  return page.getByRole('article');
+}
 
 /** Nothing of the mark on the page: neither its key nor an object turned into a text. */
 async function expectNoMark(page: Page): Promise<void> {
@@ -113,12 +132,12 @@ test('S-7, S-1, S-4, S-5: the detail and the clipboard have the numbers of the f
   await setTitle(page, 'Neighbour', 'Neighbour 2');
   const renamed = { ...NEIGHBOUR, title: 'Neighbour 2' };
 
-  expect(await diskText(page, cPath, (t) => t === file([renamed, SOAP]))).not.toBeNull();
+  expect(await diskText(page, cPath, (text) => text === file([renamed, SOAP]))).not.toBeNull();
 
   await row(page, 'Soap call').getByRole('button', { name: 'Duplicate' }).click();
   await backToList(page); // the copy is opened
   await expect(rows(page)).toHaveCount(3);
-  const doubled = await diskText(page, cPath, (t) => t?.split('"form": "soap"').length === 3);
+  const doubled = await diskText(page, cPath, (text) => text?.split('"form": "soap"').length === 3);
 
   for (const line of [
     '"limit": 12345678901234567890,',
@@ -135,15 +154,15 @@ test('S-7, S-1, S-4, S-5: the detail and the clipboard have the numbers of the f
   await expect(rows(page)).toHaveCount(2);
   await row(page, 'Soap call').first().getByRole('button', { name: 'Delete contract' }).click();
   await expect(rows(page)).toHaveCount(1);
-  await diskText(page, cPath, (t) => t === file([renamed]));
+  await diskText(page, cPath, (text) => text === file([renamed]));
   await blurField(page);
   await page.keyboard.press(UNDO);
   await page.keyboard.press(UNDO);
   await expect(rows(page)).toHaveCount(3);
-  await diskText(page, cPath, (t) => t === doubled);
+  await diskText(page, cPath, (text) => text === doubled);
   await page.keyboard.press(UNDO);
   await expect(rows(page)).toHaveCount(2);
-  await diskText(page, cPath, (t) => t === file([renamed, SOAP]));
+  await diskText(page, cPath, (text) => text === file([renamed, SOAP]));
   await saved(page);
 
   await reopenChat(page);
@@ -157,15 +176,20 @@ test('S-2: a number in the place of a known part: «unknown form», no «Edit»,
 }) => {
   const base = (id: string, form: string) => ({ id, form, title: `T-${id}` });
   const damaged: Json[] = [
-    { ...base('ws', 'websocket'), message: n('1e400') },
-    { ...base('rpc', 'grpc'), service: 'S', method: 'M', call: 'unary', request: n('-0') },
-    { ...base('who', 'http'), responsibility: n('1e400'), method: 'GET', path: '/a' },
-    { ...base('body', 'http'), method: 'GET', path: '/a', body: [n('12345678901234567890')] },
+    { ...base('ws', 'websocket'), message: normalize('1e400') },
+    { ...base('rpc', 'grpc'), service: 'S', method: 'M', call: 'unary', request: normalize('-0') },
+    { ...base('who', 'http'), responsibility: normalize('1e400'), method: 'GET', path: '/a' },
+    {
+      ...base('body', 'http'),
+      method: 'GET',
+      path: '/a',
+      body: [normalize('12345678901234567890')],
+    },
     {
       ...base('code', 'http'),
       method: 'GET',
       path: '/a',
-      responses: [{ id: 'r', status: n('12345678901234567890') }],
+      responses: [{ id: 'r', status: normalize('12345678901234567890') }],
     },
   ];
   const { cPath, file } = await openWith(page, [NEIGHBOUR, ...damaged]);
@@ -189,7 +213,7 @@ test('S-2: a number in the place of a known part: «unknown form», no «Edit»,
   await diskText(
     page,
     cPath,
-    (t) => t === file([{ ...NEIGHBOUR, title: 'Neighbour 2' }, ...damaged]),
+    (text) => text === file([{ ...NEIGHBOUR, title: 'Neighbour 2' }, ...damaged]),
   );
 });
 
@@ -197,14 +221,14 @@ test('S-13: numbers in the place of the texts: «New contract», the filter and 
   page,
 }) => {
   const soap = {
-    description: n('1e400'),
+    description: normalize('1e400'),
     form: 'soap',
     id: 'c_soap',
-    responsibility: { from: n('-0'), to: 'Auth answers for it' },
-    title: n('12345678901234567890'),
+    responsibility: { from: normalize('-0'), to: 'Auth answers for it' },
+    title: normalize('12345678901234567890'),
   };
 
-  await openWith(page, [NEIGHBOUR, soap, n('1e400')]);
+  await openWith(page, [NEIGHBOUR, soap, normalize('1e400')]);
   await expect(row(page, 'New contract')).toHaveCount(2);
   await expect(row(page, 'New contract').first()).toContainText('unknown form');
   await expect(rows(page).filter({ hasText: /1234567890|1e400|-0/ })).toHaveCount(0);
@@ -231,11 +255,11 @@ test('a reversed edge, a deleted node and undo keep the numbers of a known form'
     id: 'c_h',
     form: 'http',
     title: 'Known',
-    responsibility: { from: 'web', to: 'auth', future: n('-0') },
+    responsibility: { from: 'web', to: 'auth', future: normalize('-0') },
     method: 'GET',
     path: '/a',
-    responses: [{ id: 'r', status: 200, future: n('1e400') }],
-    future: { deep: [[n('12345678901234567890')]] },
+    responses: [{ id: 'r', status: 200, future: normalize('1e400') }],
+    future: { deep: [[normalize('12345678901234567890')]] },
   };
   const { cPath, file } = await openWith(page, [known]);
 
@@ -250,9 +274,9 @@ test('a reversed edge, a deleted node and undo keep the numbers of a known form'
   await tid(page, 'inspector')
     .getByRole('button', { name: /Reverse/ })
     .click();
-  const turned = { ...known, responsibility: { from: 'auth', to: 'web', future: n('-0') } };
+  const turned = { ...known, responsibility: { from: 'auth', to: 'web', future: normalize('-0') } };
 
-  await diskText(page, cPath, (t) => t === file([turned]));
+  await diskText(page, cPath, (text) => text === file([turned]));
   await saved(page);
   await tid(page, 'canvas-node').filter({ hasText: 'Web App' }).click();
   await page.keyboard.press('Delete');
@@ -263,7 +287,7 @@ test('a reversed edge, a deleted node and undo keep the numbers of a known form'
   await expect(tid(page, 'canvas-node')).toHaveCount(3);
   await saved(page);
   await page.keyboard.press(UNDO);
-  await diskText(page, cPath, (t) => t === file([known]));
+  await diskText(page, cPath, (text) => text === file([known]));
   await enterAuth(page);
   await expect(row(page, 'Known')).toHaveCount(1);
 });

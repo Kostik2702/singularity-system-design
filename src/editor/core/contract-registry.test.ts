@@ -15,19 +15,23 @@ beforeEach(async () => {
   store = await import('./store');
 });
 
-const addCommand = (id: string): EditorCommand => ({
-  type: 'addContract',
-  edgeId: 'web',
-  contract: support.http(id),
-});
+function addCommand(id: string): EditorCommand {
+  return {
+    type: 'addContract',
+    edgeId: 'web',
+    contract: support.http(id),
+  };
+}
 
 describe('the registry of the contract commands is empty (the chunk of the contracts is not loaded)', () => {
   it('a contract command on a ready document is refused with a ModelError, nothing changes', () => {
-    const { store: s } = support.readyStore();
-    const before = s.getState();
+    const { store: editorStore } = support.readyStore();
+    const before = editorStore.getState();
     let result: ReturnType<typeof before.dispatch> | undefined;
 
-    expect(() => (result = before.dispatch(addCommand('h3')))).not.toThrow();
+    expect(() => {
+      result = before.dispatch(addCommand('h3'));
+    }).not.toThrow();
     expect(result?.ok).toBe(false);
 
     if (result !== undefined && !result.ok) {
@@ -35,15 +39,15 @@ describe('the registry of the contract commands is empty (the chunk of the contr
       expect(result.error.code).toBe('contracts_unavailable');
     }
 
-    expect(s.getState().contracts).toBe(before.contracts);
-    expect(s.getState().schema).toBe(before.schema);
-    expect(s.getState().canUndo).toBe(false);
-    expect(s.getState().hasUnsavedContracts).toBe(false);
+    expect(editorStore.getState().contracts).toBe(before.contracts);
+    expect(editorStore.getState().schema).toBe(before.schema);
+    expect(editorStore.getState().canUndo).toBe(false);
+    expect(editorStore.getState().hasUnsavedContracts).toBe(false);
   });
 
   it('outside ready the answer is the same as before: contracts_unavailable', () => {
-    const s = store.createEditorStore(support.contractsSchema());
-    const result = s.getState().dispatch(addCommand('h3'));
+    const editorStore = store.createEditorStore(support.contractsSchema());
+    const result = editorStore.getState().dispatch(addCommand('h3'));
 
     expect(result.ok).toBe(false);
 
@@ -53,13 +57,17 @@ describe('the registry of the contract commands is empty (the chunk of the contr
   });
 
   it('loading the module of the commands (the contracts chunk does it) makes the same command work', async () => {
-    const { store: s } = support.readyStore();
+    const { store: editorStore } = support.readyStore();
 
-    expect(s.getState().dispatch(addCommand('h3')).ok).toBe(false);
+    expect(editorStore.getState().dispatch(addCommand('h3')).ok).toBe(false);
     await import('./contract-commands');
-    expect(s.getState().dispatch(addCommand('h3')).ok).toBe(true);
-    expect(support.contractsOfEdge(s, 'web').map((c) => c['id'])).toEqual(['h1', 'h2', 'h3']);
-    expect(s.getState().canUndo).toBe(true);
+    expect(editorStore.getState().dispatch(addCommand('h3')).ok).toBe(true);
+    expect(support.contractsOfEdge(editorStore, 'web').map((contract) => contract['id'])).toEqual([
+      'h1',
+      'h2',
+      'h3',
+    ]);
+    expect(editorStore.getState().canUndo).toBe(true);
   });
 
   // FR-84, FR-88: the steps of the schema never reach the registry, in or out of the contracts view.
@@ -70,36 +78,39 @@ describe('the registry of the contract commands is empty (the chunk of the contr
     ],
     ['with the document held', () => support.readyStore().store],
   ])('removing an edge or a node that has contracts, %s', (_name, make) => {
-    const send = (s: ReturnType<typeof make>, command: EditorCommand) => {
-      const result = s.getState().dispatch(command);
+    const send = (editorStore: ReturnType<typeof make>, command: EditorCommand) => {
+      const result = editorStore.getState().dispatch(command);
 
       expect(result.ok).toBe(true);
     };
 
-    const edgeIds = (s: ReturnType<typeof make>) => s.getState().schema.edges.map((e) => e.id);
+    const edgeIds = (editorStore: ReturnType<typeof make>) =>
+      editorStore.getState().schema.edges.map((edge) => edge.id);
 
     it('removes, undoes and redoes the edge with its index', () => {
-      const s = make();
+      const editorStore = make();
 
-      send(s, { type: 'removeEdges', ids: ['web'] });
-      expect(edgeIds(s)).not.toContain('web');
-      s.getState().undo();
-      expect(s.getState().schema.edges.find((e) => e.id === 'web')?.contractCount).toBe(2);
-      s.getState().redo();
-      expect(edgeIds(s)).not.toContain('web');
+      send(editorStore, { type: 'removeEdges', ids: ['web'] });
+      expect(edgeIds(editorStore)).not.toContain('web');
+      editorStore.getState().undo();
+      expect(
+        editorStore.getState().schema.edges.find((edge) => edge.id === 'web')?.contractCount,
+      ).toBe(2);
+      editorStore.getState().redo();
+      expect(edgeIds(editorStore)).not.toContain('web');
     });
 
     it('removes, undoes and redoes a node together with its edges', () => {
-      const s = make();
-      const before = edgeIds(s);
+      const editorStore = make();
+      const before = edgeIds(editorStore);
 
-      send(s, { type: 'removeNodes', ids: ['billing'] });
-      expect(edgeIds(s)).not.toContain('in');
-      expect(edgeIds(s)).not.toContain('web');
-      s.getState().undo();
-      expect(edgeIds(s)).toEqual(before);
-      s.getState().redo();
-      expect(edgeIds(s)).not.toContain('in');
+      send(editorStore, { type: 'removeNodes', ids: ['billing'] });
+      expect(edgeIds(editorStore)).not.toContain('in');
+      expect(edgeIds(editorStore)).not.toContain('web');
+      editorStore.getState().undo();
+      expect(edgeIds(editorStore)).toEqual(before);
+      editorStore.getState().redo();
+      expect(edgeIds(editorStore)).not.toContain('in');
     });
   });
 });

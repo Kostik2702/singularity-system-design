@@ -44,5 +44,6 @@ export const TEXTS = {
   },
 } as const;
 
-export const say = (key: keyof typeof TEXTS, lang: Lang, params: Record<string, string> = {}) =>
-  TEXTS[key][lang].replace(/\{\{(\w+)\}\}/g, (_, name: string) => params[name]!);
+export function say(key: keyof typeof TEXTS, lang: Lang, params: Record<string, string> = {}) {
+  return TEXTS[key][lang].replace(/\{\{(\w+)\}\}/g, (_, name: string) => params[name]!);
+}

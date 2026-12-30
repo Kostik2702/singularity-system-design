@@ -34,13 +34,15 @@ const LIMIT_MS = {
   total: 150_000,
 };
 
-const PAGE_HTML = (page) => `<!doctype html>
+function pageHtml(page) {
+  return `<!doctype html>
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
 <title>SSD-854</title>
 <p>SSD-854, загрузка ${page}</p>
 <script src="/page.js" data-page="${page}"></script>
 `;
+}
 
 // Подписка тем же вызовом, что и getCurrentWindow().onCloseRequested из @tauri-apps/api: пока она есть,
 // Tauri отказывает закрытию.
@@ -64,9 +66,18 @@ addEventListener('load', async () => {
 `;
 
 const started = Date.now();
-const stamp = () => `${((Date.now() - started) / 1000).toFixed(2).padStart(6)} с`;
-const say = (text) => console.log(`[page-crash ${stamp()}] ${text}`);
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+function stamp() {
+  return `${((Date.now() - started) / 1000).toFixed(2).padStart(6)} с`;
+}
+
+function say(text) {
+  console.log(`[page-crash ${stamp()}] ${text}`);
+}
+
+function sleep(ms) {
+  return new Promise((done) => setTimeout(done, ms));
+}
 
 function command(file, args, options = {}) {
   const result = spawnSync(file, args, {
@@ -302,7 +313,7 @@ async function main() {
     if (url.pathname === '/') {
       loads += 1;
       note('load', loads);
-      send('text/html; charset=utf-8', PAGE_HTML(loads));
+      send('text/html; charset=utf-8', pageHtml(loads));
     } else if (url.pathname === '/page.js') {
       send('text/javascript; charset=utf-8', PAGE_JS);
     } else if (url.pathname === '/report') {
@@ -363,9 +374,9 @@ async function main() {
     console.log(output.join('').slice(-20_000) || '(пусто)');
     console.log('--- запросы к серверу ---');
 
-    for (const r of requests) {
+    for (const request of requests) {
       console.log(
-        `${((r.at - started) / 1000).toFixed(2)} с ${r.kind} загрузка ${r.page} ${r.text}`,
+        `${((request.at - started) / 1000).toFixed(2)} с ${request.kind} загрузка ${request.page} ${request.text}`,
       );
     }
 
@@ -420,7 +431,7 @@ async function main() {
         return found;
       }
 
-      const error = requests.find((r) => r.kind === 'error');
+      const error = requests.find((request) => request.kind === 'error');
 
       if (error) {
         fail(`страница не смогла подписаться: ${error.text}`);
@@ -436,7 +447,8 @@ async function main() {
     }
   };
 
-  const subscribedAfter = (load) => requests.find((r) => r.kind === 'subscribed' && r.page > load);
+  const subscribedAfter = (load) =>
+    requests.find((request) => request.kind === 'subscribed' && request.page > load);
   const windowStays = async () => {
     await sleep(LIMIT_MS.stays);
     alive();
@@ -452,7 +464,8 @@ async function main() {
 
     say(`запрос закрыть окно: ${platform.requestClose(app.pid)}`);
     await until(
-      () => requests.slice(from).find((r) => r.kind === 'close' && r.page === loads),
+      () =>
+        requests.slice(from).find((request) => request.kind === 'close' && request.page === loads),
       LIMIT_MS.answer,
       'запрос закрыть дошёл до страницы',
     );
@@ -490,7 +503,7 @@ async function main() {
       LIMIT_MS.reload,
       'страница загружена и подписалась снова',
     );
-    const load = requests.find((r) => r.kind === 'load' && r.page === page.page);
+    const load = requests.find((request) => request.kind === 'load' && request.page === page.page);
 
     slowest = Math.max(slowest, load.at - fall.at);
     say(
@@ -511,8 +524,12 @@ async function main() {
     });
     app.stdout.on('data', (chunk) => output.push(String(chunk)));
     app.stderr.on('data', (chunk) => output.push(String(chunk)));
-    app.on('error', (error) => (exit = { error: error.message }));
-    app.on('exit', (code, signal) => (exit = { code, signal }));
+    app.on('error', (error) => {
+      exit = { error: error.message };
+    });
+    app.on('exit', (code, signal) => {
+      exit = { code, signal };
+    });
     say(`приложение запущено, pid ${app.pid}`);
 
     step = 'а (живая страница держит окно)';

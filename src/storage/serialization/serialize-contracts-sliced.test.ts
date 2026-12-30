@@ -11,14 +11,18 @@ afterEach(() => {
   delete (globalThis as { scheduler?: unknown }).scheduler;
 });
 
-const stepClock = (stepMs: number): void => {
+function stepClock(stepMs: number): void {
   let now = 0;
 
-  vi.spyOn(performance, 'now').mockImplementation(() => (now += stepMs));
-};
+  vi.spyOn(performance, 'now').mockImplementation(() => {
+    now += stepMs;
+
+    return now;
+  });
+}
 
 /** A fake `yieldToMain` that counts its calls. */
-const counter = () => {
+function counter() {
   const calls = { count: 0 };
 
   return {
@@ -29,18 +33,20 @@ const counter = () => {
       return Promise.resolve();
     },
   };
-};
+}
 
-const docWith = (edges: unknown, extra: Record<string, unknown> = {}): ContractsFile =>
-  ({ formatVersion: 1, schemaId: 'sch_1', edges, ...extra }) as ContractsFile;
+function docWith(edges: unknown, extra: Record<string, unknown> = {}): ContractsFile {
+  return { formatVersion: 1, schemaId: 'sch_1', edges, ...extra } as ContractsFile;
+}
 
-const entries = (n: number): Record<string, unknown[]> =>
-  Object.fromEntries(
-    Array.from({ length: n }, (_, i) => [
+function entries(count: number): Record<string, unknown[]> {
+  return Object.fromEntries(
+    Array.from({ length: count }, (_, i) => [
       `e_${i + 1}`,
       [{ id: `c_${i + 1}`, form: 'http', method: 'GET', path: `/a/${i + 1}` }],
     ]),
   );
+}
 
 describe('serializeContractsSliced: the same bytes', () => {
   it('PERF500-C of S0: the text of serializeContracts, in slices of 8 ms', async () => {
@@ -160,7 +166,9 @@ describe('serializeContractsSliced: the slices', () => {
     let release = (): void => {};
     let first = true;
     let reached = (): void => {};
-    const atFirstYield = new Promise<void>((resolve) => (reached = resolve));
+    const atFirstYield = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
     let settled = false;
     const done = serializeContractsSliced(doc, {
       yieldToMain: () => {
@@ -171,7 +179,9 @@ describe('serializeContractsSliced: the slices', () => {
         first = false;
         reached();
 
-        return new Promise<void>((resolve) => (release = resolve));
+        return new Promise<void>((resolve) => {
+          release = resolve;
+        });
       },
     }).then((text) => {
       settled = true;

@@ -5,14 +5,14 @@
 // deletion), or it does not read it at all, the contracts being its own (G-5).
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
-import { contractsOf, ok, schemaOf, text } from '@tests/storage/stale-project/support';
+import { contractsOf, ok, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Op, Window, World } from '@tests/storage/stale-project/support';
 import {
-  F,
+  SCHEMA_F,
   FILE_F,
   KINDS,
-  M,
-  O,
+  SCHEMA_M,
+  SCHEMA_O,
   PLACE,
   SHEET,
   cleanup,
@@ -30,52 +30,56 @@ const AFTER = theirs('sch_g', 'came-meanwhile');
 interface Case {
   /** What lies at the place when the window reads it. */
   there: string | Uint8Array | null;
-  prepare?: (w: World, one: Window) => Promise<void>;
+  prepare?: (world: World, one: Window) => Promise<void>;
   act: (one: Window, base: ContractsBase) => Promise<{ ok: boolean }>;
   /** The calls before which the change is lost. */
   lost: string[];
   place?: string;
 }
 const COPYING = ['list schemas', `writeBytes ${COPY}`, `writeText ${PLACE}`];
-const write = (one: Window, base: ContractsBase) => one.contracts(M.id, '/m', base);
+
+function write(one: Window, base: ContractsBase) {
+  return one.contracts(SCHEMA_M.id, '/m', base);
+}
+
 const NEXT = 'schemas/billing-2.contracts.json';
 const CASES: Record<string, Case> = {
   'a write, F lay there': { there: FILE_F, act: write, lost: COPYING },
   'a write, nothing lay there': { there: null, act: write, lost: [`writeText ${PLACE}`] },
   'a write, the third schema lay there': { there: theirs('sch_t'), act: write, lost: COPYING },
   'a write after a refusal (base unsure)': {
-    there: theirs(M.id),
+    there: theirs(SCHEMA_M.id),
     act: (one) => write(one, { kind: 'unsure' } as ContractsBase),
     lost: [`writeText ${PLACE}`],
   },
   'a write over the own contracts': {
-    there: theirs(M.id),
-    act: (one) => write(one, one.ours(M.id)),
+    there: theirs(SCHEMA_M.id),
+    act: (one) => write(one, one.ours(SCHEMA_M.id)),
     // G-5: the place is not read
     lost: ['readText project.json', `readBytes ${SHEET}`, `writeText ${PLACE}`],
   },
-  'start over': { there: FILE_F, act: (one) => one.startOver(M.id), lost: COPYING },
+  'start over': { there: FILE_F, act: (one) => one.startOver(SCHEMA_M.id), lost: COPYING },
   'a deletion, its contracts lay there': {
-    there: theirs(M.id),
-    act: (one) => one.drop(M.id),
+    there: theirs(SCHEMA_M.id),
+    act: (one) => one.drop(SCHEMA_M.id),
     lost: [`remove ${SHEET}`, `remove ${PLACE}`],
   },
-  'a deletion, F lay there': { there: FILE_F, act: (one) => one.drop(M.id), lost: [] },
+  'a deletion, F lay there': { there: FILE_F, act: (one) => one.drop(SCHEMA_M.id), lost: [] },
 };
 
-/** One pass; `n` = 0: nothing is changed, the calls are counted. */
-async function pass(kind: (typeof KINDS)[number], one: Case, n: number) {
+/** One pass; `count` = 0: nothing is changed, the calls are counted. */
+async function pass(kind: (typeof KINDS)[number], one: Case, count: number) {
   const place = one.place ?? PLACE;
-  const w = await shop(kind, [M, O]);
+  const world = await shop(kind, [SCHEMA_M, SCHEMA_O]);
 
   if (one.there !== null) {
-    await putBytes(w, place, one.there);
+    await putBytes(world, place, one.there);
   }
 
-  const window = await w.open();
-  const base = (await read(window, M.id)) as ContractsBase;
+  const window = await world.open();
+  const base = (await read(window, SCHEMA_M.id)) as ContractsBase;
 
-  await one.prepare?.(w, window);
+  await one.prepare?.(world, window);
   window.st.log = [];
   const calls: string[] = [];
   const ops: Op[] = [
@@ -89,13 +93,13 @@ async function pass(kind: (typeof KINDS)[number], one: Case, n: number) {
   ];
 
   for (const op of ops) {
-    const own = window.st[op].bind(window.st) as (...a: unknown[]) => Promise<unknown>;
+    const own = window.st[op].bind(window.st) as (...args: unknown[]) => Promise<unknown>;
 
     (window.st as unknown as Record<string, unknown>)[op] = async (...args: unknown[]) => {
-      calls.push(`${op} ${String(args[0]).slice(w.dir.length + 1)}`);
+      calls.push(`${op} ${String(args[0]).slice(world.dir.length + 1)}`);
 
-      if (calls.length === n) {
-        await putBytes(w, place, AFTER);
+      if (calls.length === count) {
+        await putBytes(world, place, AFTER);
       }
 
       return own(...args);
@@ -104,7 +108,7 @@ async function pass(kind: (typeof KINDS)[number], one: Case, n: number) {
 
   await one.act(window, base);
 
-  return { w, calls };
+  return { w: world, calls };
 }
 
 describe.each(KINDS)('%s', (kind) => {
@@ -115,15 +119,15 @@ describe.each(KINDS)('%s', (kind) => {
     expect(total).toBeGreaterThanOrEqual(4);
     const lost: string[] = [];
 
-    for (let n = 1; n <= total; n += 1) {
-      const { w, calls } = await pass(kind, one, n);
+    for (let index = 1; index <= total; index += 1) {
+      const { w, calls } = await pass(kind, one, index);
       const files = Object.entries(await w.snap());
       const kept = files.some(
         ([rel, bytes]) => /\.contracts\./.test(rel) && bytes === latin(AFTER),
       );
 
       if (!kept) {
-        lost.push(calls[n - 1]!);
+        lost.push(calls[index - 1]!);
       }
       // what lay there before the change is what another program wrote over; the application never lost F on its own
     }
@@ -134,24 +138,26 @@ describe.each(KINDS)('%s', (kind) => {
 
 it('S-20 the schema moves to another name: the contracts of another branch there go to a copy', async () => {
   // the entry and the files of F are gone, M has the name; billing-2.json is of F already, contracts of G beside it
-  const w = await shop('memory', [F, O]);
+  const world = await shop('memory', [SCHEMA_F, SCHEMA_O]);
 
-  await putBytes(w, PLACE, FILE_F);
-  const one = await w.open();
+  await putBytes(world, PLACE, FILE_F);
+  const one = await world.open();
 
-  expect((await read(one, F.id)).kind).toBe('ours');
-  await w.put(SHEET, text(schemaOf(M.id, 'Billing')));
-  await w.put('schemas/billing-2.json', text(schemaOf(F.id, 'Billing')));
-  await putBytes(w, NEXT, AFTER);
-  await w.edit((all) => all.map((e) => (e.id === F.id ? { ...e, id: M.id } : e)));
-  ok(await one.save(F.id, 'edit'));
+  expect((await read(one, SCHEMA_F.id)).kind).toBe('ours');
+  await world.put(SHEET, toJsonText(schemaOf(SCHEMA_M.id, 'Billing')));
+  await world.put('schemas/billing-2.json', toJsonText(schemaOf(SCHEMA_F.id, 'Billing')));
+  await putBytes(world, NEXT, AFTER);
+  await world.edit((all) =>
+    all.map((entry) => (entry.id === SCHEMA_F.id ? { ...entry, id: SCHEMA_M.id } : entry)),
+  );
+  ok(await one.save(SCHEMA_F.id, 'edit'));
   const base = { kind: 'ours', file: PLACE } as ContractsBase;
-  const saved = await one.contracts(F.id, '/moved', base);
-  const snap = await w.snap();
+  const saved = await one.contracts(SCHEMA_F.id, '/moved', base);
+  const snap = await world.snap();
 
-  expect(await w.fileOf(F.id)).toBe('schemas/billing-2.json');
-  expect(ok(saved).aside).toBe(w.path(COPY.replace('billing.', 'billing-2.')));
+  expect(await world.fileOf(SCHEMA_F.id)).toBe('schemas/billing-2.json');
+  expect(ok(saved).aside).toBe(world.path(COPY.replace('billing.', 'billing-2.')));
   expect(snap[COPY.replace('billing.', 'billing-2.')]).toBe(latin(AFTER));
-  expect(JSON.parse(await w.get(NEXT))).toEqual(contractsOf(F.id, '/moved'));
+  expect(JSON.parse(await world.get(NEXT))).toEqual(contractsOf(SCHEMA_F.id, '/moved'));
   expect(snap[PLACE]).toBe(latin(FILE_F));
 });

@@ -10,7 +10,9 @@ import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT, SNAP_STEP } from './metrics';
 const VIEW: SheetRect = { left: 0, top: 0, right: 720, bottom: 630 };
 const STAMP: SheetRect = { left: 384, top: 524, right: 704, bottom: 614 };
 
-const heightOf = (typeKey: string) => (typeKey === 'note' ? NOTE_HEIGHT : NODE_HEIGHT);
+function heightOf(typeKey: string) {
+  return typeKey === 'note' ? NOTE_HEIGHT : NODE_HEIGHT;
+}
 
 function expectClear(corner: Point, typeKey: string, view = VIEW, stamp: SheetRect | null = STAMP) {
   const bottom = corner.y + heightOf(typeKey);

@@ -72,7 +72,9 @@ function setup(
   return { guard, request, autosave };
 }
 
-const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+function tick() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 describe('close guard: window close requests', () => {
   it('closes at once without a question when there is no work or nothing is unsaved', async () => {
@@ -750,8 +752,12 @@ describe('close guard: the work is frozen when the close is decided', () => {
 
     return Object.assign(work, {
       calls,
-      freeze: vi.fn(() => void calls.push('freeze')),
-      unfreeze: vi.fn(() => void calls.push('unfreeze')),
+      freeze: vi.fn(() => {
+        calls.push('freeze');
+      }),
+      unfreeze: vi.fn(() => {
+        calls.push('unfreeze');
+      }),
     });
   }
 
@@ -800,7 +806,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
     work.fail = false;
     guard.answer('save');
     await done;
-    expect(work.calls.filter((c) => c === 'freeze')).toHaveLength(1);
+    expect(work.calls.filter((call) => call === 'freeze')).toHaveLength(1);
     expect(work.calls.at(-1)).toBe('freeze');
     expect(work.written).toBe(1);
   });
@@ -1104,9 +1110,15 @@ describe('close guard: the draft of a field while the question is open (FR-98, S
 
     return Object.assign(work, {
       calls,
-      holdDrafts: vi.fn(() => void calls.push('hold')),
-      releaseDrafts: vi.fn(() => void calls.push('release')),
-      flush: vi.fn(async () => void calls.push('flush')),
+      holdDrafts: vi.fn(() => {
+        calls.push('hold');
+      }),
+      releaseDrafts: vi.fn(() => {
+        calls.push('release');
+      }),
+      flush: vi.fn(async () => {
+        calls.push('flush');
+      }),
     });
   }
 
@@ -1189,7 +1201,9 @@ describe('close guard: a write under the open question (SSD-801)', () => {
       onWritesEnd: (listener: () => void) => {
         ended.add(listener);
 
-        return () => void ended.delete(listener);
+        return () => {
+          ended.delete(listener);
+        };
       },
     });
     const end = async (result: { half?: boolean; error?: Error } = {}) => {

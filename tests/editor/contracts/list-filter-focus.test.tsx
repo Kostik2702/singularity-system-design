@@ -8,7 +8,14 @@ import type { ContractsFrameParts } from '@/common/types/features/contracts/cont
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import { ContractsScreen } from '@/features/contracts';
-import { edge, focusRow, http, newStore, node, rowButton } from '@/features/contracts/test-support';
+import {
+  createEdge,
+  focusRow,
+  http,
+  newStore,
+  createNode,
+  rowButton,
+} from '@/features/contracts/test-support';
 import { initI18n } from '@/i18n';
 
 afterEach(cleanup);
@@ -17,19 +24,21 @@ type User = ReturnType<typeof userEvent.setup>;
 const E1 = { kind: 'edge', edgeId: 'e1' } as const;
 
 /** Рамка с путём из кнопок: звено пути - один из трёх возвратов к списку. */
-const frame = ({ trail, content, status }: ContractsFrameParts) => (
-  <div>
-    <nav aria-label="trail">
-      {trail.map((item, i) => (
-        <button key={i} type="button" data-crumb={i} onClick={item.onActivate}>
-          {item.label}
-        </button>
-      ))}
-    </nav>
-    <div role="status">{status}</div>
-    {content}
-  </div>
-);
+function frame({ trail, content, status }: ContractsFrameParts) {
+  return (
+    <div>
+      <nav aria-label="trail">
+        {trail.map((item, i) => (
+          <button key={i} type="button" data-crumb={i} onClick={item.onActivate}>
+            {item.label}
+          </button>
+        ))}
+      </nav>
+      <div role="status">{status}</div>
+      {content}
+    </div>
+  );
+}
 
 function open(
   store: EditorStore,
@@ -54,19 +63,22 @@ function open(
   return { onExit };
 }
 
-const web = (records: Contract[]) =>
-  newStore(
-    [node('a', 'client', 'A'), node('b', 'service', 'B')],
-    [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+function web(records: Contract[]) {
+  return newStore(
+    [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+    [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
     {
       e1: records,
     },
   );
-/** HTTP-контракты; id - само название, путь искомого текста не содержит. */
-const titled = (...titles: string[]) =>
-  web(titles.map((title, i) => http(title, { title, path: `/p${i}`, example: '{"a":1}' })));
+}
 
-const records = (store: EditorStore) => {
+/** HTTP-контракты; id - само название, путь искомого текста не содержит. */
+function titled(...titles: string[]) {
+  return web(titles.map((title, i) => http(title, { title, path: `/p${i}`, example: '{"a":1}' })));
+}
+
+function records(store: EditorStore) {
   const phase = store.getState().contracts;
 
   if (phase.kind !== 'ready') {
@@ -74,15 +86,24 @@ const records = (store: EditorStore) => {
   }
 
   return ((phase.doc as ContractsFile).edges['e1'] ?? []) as { id?: string; title?: string }[];
-};
+}
 
-const ids = (store: EditorStore) => records(store).map((c) => c.id);
-const rows = () => screen.queryAllByTestId('contract-row');
+function ids(store: EditorStore) {
+  return records(store).map((record) => record.id);
+}
+
+function rows() {
+  return screen.queryAllByTestId('contract-row');
+}
+
 /** Видимые строки сверху вниз: начало доступного имени до запятой. */
-const shown = () => rows().map((r) => rowButton(r).getAttribute('aria-label')!.split(',')[0]);
-const target = (title: string) => {
+function shown() {
+  return rows().map((row) => rowButton(row).getAttribute('aria-label')!.split(',')[0]);
+}
+
+function target(title: string) {
   const found = rows().find(
-    (r) => rowButton(r).getAttribute('aria-label')!.split(',')[0] === title,
+    (row) => rowButton(row).getAttribute('aria-label')!.split(',')[0] === title,
   );
 
   if (found === undefined) {
@@ -90,12 +111,18 @@ const target = (title: string) => {
   }
 
   return rowButton(found);
-};
+}
 
-const field = () => screen.getByLabelText<HTMLInputElement>('Filter');
-const button = (name: string) => screen.getByRole('button', { name });
+function field() {
+  return screen.getByLabelText<HTMLInputElement>('Filter');
+}
+
+function button(name: string) {
+  return screen.getByRole('button', { name });
+}
+
 /** Что под фокусом - словами, чтобы провал читался. */
-const focused = (): string => {
+function focused(): string {
   const el = document.activeElement as HTMLElement;
 
   if (el === document.body) {
@@ -111,7 +138,7 @@ const focused = (): string => {
   }
 
   return `${el.tagName} ${el.textContent}`;
-};
+}
 
 async function start(store: EditorStore, filter = ''): Promise<User> {
   const user = userEvent.setup();
@@ -153,7 +180,7 @@ describe('S-1 после удаления под фильтром фокус н�
     expect(shown()).toEqual(['Login', 'Logout', 'Logs']);
     await remove(user, title, how);
     expect(focused()).toBe(`row ${next}`);
-    expect(ids(store)).toEqual(FIVE.filter((t) => t !== title));
+    expect(ids(store)).toEqual(FIVE.filter((otherTitle) => otherTitle !== title));
   });
 
   it('скрытая строка выше удалённой не сдвигает место: оно считается по видимым', async () => {
@@ -169,8 +196,8 @@ describe('S-1 после удаления под фильтром фокус н�
     const message = (id: string, direction: string) =>
       ({ id, form: 'async', name: id, channel: 'orders', direction }) as Contract;
     const store = newStore(
-      [node('s', 'service', 'S'), node('q', 'queue', 'Q')],
-      [edge({ id: 'e1', type: 'async', from: 's', to: 'q' })],
+      [createNode('s', 'service', 'S'), createNode('q', 'queue', 'Q')],
+      [createEdge({ id: 'e1', type: 'async', from: 's', to: 'q' })],
       { e1: [message('LogA', 'forward'), message('LogB', 'backward'), message('LogC', 'forward')] },
     );
     const user = await start(store, 'log');
@@ -258,7 +285,7 @@ describe('S-5 рядом записи без id и с повтором id', () =
     const user = await start(store);
 
     await user.keyboard('{Delete}');
-    expect(records(store).map((c) => c.title)).toEqual(left);
+    expect(records(store).map((record) => record.title)).toEqual(left);
     expect(rows()).toHaveLength(left.length);
     expect(document.activeElement).toBe(rowButton(rows()[0]!));
   });
@@ -275,23 +302,23 @@ describe('S-6 возврат к строке, которую скрыл филь
 
   const toList = (user: User) => user.click(button('Back to list'));
 
-  it.each<[string, (u: User) => Promise<void>, (u: User) => Promise<void>, number]>([
+  it.each<[string, (user: User) => Promise<void>, (user: User) => Promise<void>, number]>([
     ['переименован, «К списку»', rename, toList, 3],
-    ['переименован, Esc', rename, (u) => u.keyboard('{Escape}'), 3],
+    ['переименован, Esc', rename, (user) => user.keyboard('{Escape}'), 3],
     [
       '«Следующий контракт», звено пути',
-      async (u) => {
-        await u.click(target('Login'));
-        await u.click(button('Next contract'));
+      async (user) => {
+        await user.click(target('Login'));
+        await user.click(button('Next contract'));
       },
-      (u) => u.click(document.querySelector('[data-crumb="1"]')!),
+      (user) => user.click(document.querySelector('[data-crumb="1"]')!),
       3,
     ],
     [
       '«Добавить контракт», «К списку»',
-      async (u) => {
-        await u.click(button('Add contract'));
-        await u.click(button('Done'));
+      async (user) => {
+        await user.click(button('Add contract'));
+        await user.click(button('Done'));
       },
       toList,
       4,
@@ -348,8 +375,8 @@ describe('S-7 цель появляется в отрисовке самого �
   });
   it('файл повреждён, «Начать заново» -> «Добавить контракт»', async () => {
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { code: 'corrupt', detail: 'x' } as never,
     );
     const user = userEvent.setup();
@@ -379,9 +406,9 @@ describe('S-8 удержание клавиши удаляет один конт
     const user = await start(store);
     const repeats: boolean[] = [];
     const said = new Set<Element>();
-    const watch = (e: KeyboardEvent) => {
-      repeats.push(e.repeat);
-      const now = e.repeat ? screen.queryByTestId('contracts-announcement') : null;
+    const watch = (event: KeyboardEvent) => {
+      repeats.push(event.repeat);
+      const now = event.repeat ? screen.queryByTestId('contracts-announcement') : null;
 
       if (now !== null) {
         said.add(now);
@@ -438,25 +465,25 @@ describe('S-11 обновление данных не уводит фокус и
     const before = input.value;
 
     expect(before.length).toBeGreaterThan(2);
-    const e = { edgeId: 'e1' };
+    const edge = { edgeId: 'e1' };
 
     act(() => {
       store.getState().dispatch({
         type: 'setContractValue',
-        ...e,
+        ...edge,
         contractId: 'Logout',
         path: ['title'],
         value: 'Logoff',
       });
     });
     act(() => {
-      store.getState().dispatch({ type: 'addContract', ...e, contract: http('n') });
+      store.getState().dispatch({ type: 'addContract', ...edge, contract: http('n') });
     });
     act(() => {
-      store.getState().dispatch({ type: 'removeContract', ...e, contractId: 'n' });
+      store.getState().dispatch({ type: 'removeContract', ...edge, contractId: 'n' });
     });
     // Образец: правка соседа дошла до файла.
-    expect(records(store).map((c) => c.title)).toEqual(['Login', 'Logoff', 'Users']);
+    expect(records(store).map((record) => record.title)).toEqual(['Login', 'Logoff', 'Users']);
     expect(document.activeElement).toBe(input);
     expect([input.value, input.selectionStart]).toEqual([before, 2]);
     await user.keyboard('z');

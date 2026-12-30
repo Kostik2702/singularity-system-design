@@ -9,9 +9,18 @@ afterEach(cleanup);
 
 const [nodes, edges] = webApi();
 const sel = { kind: 'edge', edgeId: 'e1' } as const;
-const store = () => newStore([...nodes], [...edges], { e1: [http('c1', { title: 'Token' })] });
-const trail = () => screen.getByRole('navigation', { name: 'trail', hidden: true }).textContent;
-const record = (name: string) => (id: string) => (id === 'sch_1' ? name : 'Other');
+
+function store() {
+  return newStore([...nodes], [...edges], { e1: [http('c1', { title: 'Token' })] });
+}
+
+function trail() {
+  return screen.getByRole('navigation', { name: 'trail', hidden: true }).textContent;
+}
+
+function record(name: string) {
+  return (id: string) => (id === 'sch_1' ? name : 'Other');
+}
 
 describe('the name of the open schema in the contracts view (SSD-872)', () => {
   it('a new name of the record reaches the open editor: same field, focus and caret', async () => {

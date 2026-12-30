@@ -9,7 +9,7 @@ import { ModelError } from '@/model/ops';
 import { mergePolicy } from './commands';
 import { createEditorStore, isInScope, scopeOf } from './store';
 import {
-  clock,
+  createClock,
   contractsDoc,
   contractsOfEdge,
   contractsSchema,
@@ -20,8 +20,13 @@ import {
   written,
 } from './test-support';
 
-const reverse = (id: string): EditorCommand => ({ type: 'reverseEdge', id });
-const send = (store: EditorStore, command: EditorCommand) => store.getState().dispatch(command);
+function reverse(id: string): EditorCommand {
+  return { type: 'reverseEdge', id };
+}
+
+function send(store: EditorStore, command: EditorCommand) {
+  return store.getState().dispatch(command);
+}
 
 function run(store: EditorStore, command: EditorCommand) {
   expect(send(store, command)).toEqual({ ok: true });
@@ -39,8 +44,9 @@ function refusal(store: EditorStore, command: EditorCommand): string {
   return result.error.code;
 }
 
-const edgeOf = (store: EditorStore, id: string) =>
-  store.getState().schema.edges.find((e) => e.id === id)!;
+function edgeOf(store: EditorStore, id: string) {
+  return store.getState().schema.edges.find((edge) => edge.id === id)!;
+}
 
 /** The schema of `contractsSchema()` with an edge from a node to itself. */
 function withLoop(): SchemaFile {
@@ -108,7 +114,9 @@ describe('a reversal with records in the contracts (one step of both parts)', ()
     const { store } = readyStore();
     let publications = 0;
 
-    store.subscribe(() => (publications += 1));
+    store.subscribe(() => {
+      publications += 1;
+    });
     run(store, reverse('in'));
     expect(publications).toBe(1);
   });
@@ -235,7 +243,7 @@ describe('the phase of the contracts decides: the index is not believed', () => 
   for (const [phase, enter] of phases) {
     for (const edgeId of ['in', 'plain']) {
       it(`${phase}, edge "${edgeId}" (index ${edgeId === 'plain' ? 0 : 1}): contracts_unavailable, nothing changes`, () => {
-        const store = createEditorStore(contractsSchema(), { now: clock().now });
+        const store = createEditorStore(contractsSchema(), { now: createClock().now });
 
         run(store, { type: 'renameSchema', name: 'R' });
         enter(store);

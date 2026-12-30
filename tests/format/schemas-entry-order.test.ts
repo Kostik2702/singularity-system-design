@@ -6,8 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { serializeProject } from '@/storage/serialization';
 
-const wrap = (entry: object) =>
-  serializeProject({
+function wrap(entry: object) {
+  return serializeProject({
     formatVersion: 1,
     id: 'p',
     name: 'P',
@@ -15,9 +15,10 @@ const wrap = (entry: object) =>
     updatedAt: 'u',
     schemas: [entry],
   } as never);
+}
 
-const entryText = (lines: string[]) =>
-  [
+function entryText(lines: string[]) {
+  return [
     '{',
     '  "formatVersion": 1,',
     '  "id": "p",',
@@ -26,12 +27,13 @@ const entryText = (lines: string[]) =>
     '  "updatedAt": "u",',
     '  "schemas": [',
     '    {',
-    ...lines.map((l) => `      ${l}`),
+    ...lines.map((line) => `      ${line}`),
     '    }',
     '  ]',
     '}',
     '',
   ].join('\n');
+}
 
 describe('порядок ключей элемента schemas в project.json', () => {
   it('updatedAt пишется среди незнакомых ключей по кодовым единицам, а не четвёртым', () => {
@@ -51,11 +53,11 @@ describe('порядок ключей элемента schemas в project.json',
   });
 
   it('порядок входа не влияет: обратный порядок ключей даёт те же байты', () => {
-    const a = wrap({ id: 'i', file: 'f', name: 'n', updatedAt: 't', alpha: 1 });
-    const b = wrap({ alpha: 1, updatedAt: 't', name: 'n', file: 'f', id: 'i' });
+    const first = wrap({ id: 'i', file: 'f', name: 'n', updatedAt: 't', alpha: 1 });
+    const second = wrap({ alpha: 1, updatedAt: 't', name: 'n', file: 'f', id: 'i' });
 
-    expect(b).toBe(a);
-    expect(a).toBe(
+    expect(second).toBe(first);
+    expect(first).toBe(
       entryText(['"id": "i",', '"file": "f",', '"name": "n",', '"alpha": 1,', '"updatedAt": "t"']),
     );
   });

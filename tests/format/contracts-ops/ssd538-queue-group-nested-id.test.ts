@@ -21,19 +21,25 @@ const graph = {
   ],
 } as unknown as SchemaGraph;
 
-const field = (id: string, extra: Raw = {}): Raw => ({ id, name: 'id', type: 'string', ...extra });
-const msg = (id: string, direction: string, payload: Raw[]): Raw => ({
-  id,
-  form: 'async',
-  name: 'Created',
-  channel: 'orders',
-  direction,
-  description: 'd',
-  payload,
-});
+function field(id: string, extra: Raw = {}): Raw {
+  return { id, name: 'id', type: 'string', ...extra };
+}
+
+function msg(id: string, direction: string, payload: Raw[]): Raw {
+  return {
+    id,
+    form: 'async',
+    name: 'Created',
+    channel: 'orders',
+    direction,
+    description: 'd',
+    payload,
+  };
+}
+
 /** a publishes, b reads, c publishes; every part id differs per copy; `extra` is added to the part by copy letter. */
-const three = (extra: (p: string) => Raw): ContractsFile =>
-  ({
+function three(extra: (path: string) => Raw): ContractsFile {
+  return {
     version: 1,
     schema: 'sch',
     edges: {
@@ -41,13 +47,15 @@ const three = (extra: (p: string) => Raw): ContractsFile =>
       eb: [msg('mb', 'backward', [field('B1', extra('B'))])],
       ec: [msg('mc', 'forward', [field('C1', extra('C'))])],
     },
-  }) as unknown as ContractsFile;
+  } as unknown as ContractsFile;
+}
 
-const groupsOf = (doc: ContractsFile) =>
-  queueMessages(graph, doc, 'Q').map((g) => ({
-    copies: g.copies.map((c) => `${c.edgeId}/${c.contractId}`).sort(),
-    conflict: g.hasConflict,
+function groupsOf(doc: ContractsFile) {
+  return queueMessages(graph, doc, 'Q').map((group) => ({
+    copies: group.copies.map((copy) => `${copy.edgeId}/${copy.contractId}`).sort(),
+    conflict: group.hasConflict,
   }));
+}
 
 describe('queue grouping: an id inside a part is data (SSD-538, G9c)', () => {
   it('control: equal data, only the part ids differ -> one group, no conflict', () => {
@@ -63,7 +71,7 @@ describe('queue grouping: an id inside a part is data (SSD-538, G9c)', () => {
   });
 
   it('G9c: nested object (not a list item) with another id in copy C -> C is another group, both conflict', () => {
-    const doc = three((p) => ({ meta: { id: p === 'C' ? 'C' : 'A' } }));
+    const doc = three((path) => ({ meta: { id: path === 'C' ? 'C' : 'A' } }));
 
     expect(groupsOf(doc)).toEqual([
       { copies: ['ea/ma', 'eb/mb'], conflict: true },

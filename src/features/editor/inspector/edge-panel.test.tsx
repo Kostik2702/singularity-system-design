@@ -232,7 +232,9 @@ describe('EdgePanel: the button "Reverse"', () => {
 
   it('a click that asks for a read does not make the panel busy by itself: the screen says so through the prop', async () => {
     let finish: () => void = () => {};
-    const pending = new Promise<void>((resolve) => (finish = resolve));
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     const onReverseEdge = vi.fn(() => pending);
 
     draw({ onReverseEdge });
@@ -268,13 +270,13 @@ describe('SSD-744 acc: keys on a button that cannot act', () => {
       />,
     );
   const reach = async (user: ReturnType<typeof userEvent.setup>) => {
-    const b = () => screen.getByTestId('inspector-reverse');
+    const button = () => screen.getByTestId('inspector-reverse');
 
-    for (let i = 0; i < 30 && document.activeElement !== b(); i += 1) {
+    for (let i = 0; i < 30 && document.activeElement !== button(); i += 1) {
       await user.tab();
     }
 
-    expect(document.activeElement).toBe(b());
+    expect(document.activeElement).toBe(button());
   };
 
   it('a loop reached by Tab: Space and Enter do not call the handler', async () => {

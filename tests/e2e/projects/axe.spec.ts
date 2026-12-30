@@ -26,15 +26,15 @@ test('A4 контроль: сканер видит нарушение на эк�
 }) => {
   await gotoProjects(page);
   await page.evaluate(() => {
-    const b = document.createElement('button');
+    const button = document.createElement('button');
 
-    b.id = 'axe-control';
-    b.innerHTML = '<svg width="10" height="10"></svg>';
-    document.querySelector('main')?.append(b);
+    button.id = 'axe-control';
+    button.innerHTML = '<svg width="10" height="10"></svg>';
+    document.querySelector('main')?.append(button);
   });
   const { blocking } = await axeScan(page);
 
-  expect(blocking.map((v) => v.id)).toContain('button-name');
+  expect(blocking.map((violation) => violation.id)).toContain('button-name');
 });
 
 for (const theme of THEMES) {
@@ -55,7 +55,7 @@ for (const theme of THEMES) {
     });
     // правило контраста действительно выполнялось на тексте экрана
     const contrast = [...results.passes, ...results.violations].find(
-      (r) => r.id === 'color-contrast',
+      (violation) => violation.id === 'color-contrast',
     );
 
     expect(contrast?.nodes.length ?? 0).toBeGreaterThan(3);
@@ -81,7 +81,7 @@ for (const theme of THEMES) {
       contentType: 'application/json',
     });
     const contrast = [...results.passes, ...results.violations].find(
-      (r) => r.id === 'color-contrast',
+      (violation) => violation.id === 'color-contrast',
     );
 
     expect(contrast?.nodes.length ?? 0).toBeGreaterThan(10);
@@ -100,8 +100,8 @@ for (const theme of THEMES) {
       await expect(page.getByRole('dialog', { name: TEXT[lang].settings })).toBeVisible();
       const { results, blocking } = await axeScan(page);
       // сканер видит само окно: кнопка «Готово» попала в проверенные узлы
-      const scanned = [...results.passes, ...results.violations].some((r) =>
-        r.nodes.some((n) => JSON.stringify(n.target).includes('settings-done')),
+      const scanned = [...results.passes, ...results.violations].some((violation) =>
+        violation.nodes.some((node) => JSON.stringify(node.target).includes('settings-done')),
       );
 
       expect(scanned, 'окно настроек не попало в область сканирования').toBe(true);

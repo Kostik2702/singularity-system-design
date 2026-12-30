@@ -26,19 +26,25 @@ import {
   shuffled,
 } from './support';
 
-const fullText = () => readFixture('good', 'chat-full.schema.json');
-const full = () => mustParseSchema(fullText());
+function fullText() {
+  return readFixture('good', 'chat-full.schema.json');
+}
 
-type Op = (d: Draft<SchemaFile>) => void;
+function full() {
+  return mustParseSchema(fullText());
+}
 
-const apply = (base: SchemaFile, ops: readonly Op[]): string =>
-  serializeSchema(
-    produce(base, (d) => {
+type Op = (draft: Draft<SchemaFile>) => void;
+
+function apply(base: SchemaFile, ops: readonly Op[]): string {
+  return serializeSchema(
+    produce(base, (draft) => {
       for (const op of ops) {
-        op(d);
+        op(draft);
       }
     }),
   );
+}
 
 describe('П7: порядок ключей во входном файле не влияет на запись', () => {
   it.each(GOOD_SCHEMAS)('%s: ключи в обратном порядке', (name) => {
@@ -91,13 +97,17 @@ describe('П7: порядок ключей во входном файле не �
   });
 
   it('props узла пишутся в порядке ключей, не зависящем от порядка вставки', () => {
-    const a = produce(full(), (d) => updateNode(d, 'n_db', { props: { b: 1, a: 2, Я: 3, Z: 4 } }));
-    const b = produce(full(), (d) => updateNode(d, 'n_db', { props: { Z: 4, Я: 3, a: 2, b: 1 } }));
+    const first = produce(full(), (draft) =>
+      updateNode(draft, 'n_db', { props: { b: 1, a: 2, Я: 3, Z: 4 } }),
+    );
+    const second = produce(full(), (draft) =>
+      updateNode(draft, 'n_db', { props: { Z: 4, Я: 3, a: 2, b: 1 } }),
+    );
 
-    expect(serializeSchema(a)).toBe(serializeSchema(b));
+    expect(serializeSchema(first)).toBe(serializeSchema(second));
     const props = (
-      JSON.parse(serializeSchema(a)) as { nodes: { id: string; props: object }[] }
-    ).nodes.find((n) => n.id === 'n_db')!.props;
+      JSON.parse(serializeSchema(first)) as { nodes: { id: string; props: object }[] }
+    ).nodes.find((node) => node.id === 'n_db')!.props;
 
     expect(Object.keys(props)).toEqual(['Z', 'a', 'b', 'Я']);
   });
@@ -106,13 +116,13 @@ describe('П7: порядок ключей во входном файле не �
 describe('П7: одна и та же модель, полученная разным порядком операций, даёт одни байты', () => {
   // Правки без изменения состава и порядка элементов: независимы друг от друга.
   const independent: Op[] = [
-    (d) => renameSchema(d, 'Переименована'),
-    (d) => updateNode(d, 'n_gw', { name: 'Edge Gateway', description: 'Точка входа' }),
-    (d) => updateNode(d, 'n_db', { props: { engine: 'pg', tech: 'PostgreSQL' } }),
-    (d) => moveNodes(d, [{ id: 'n_chat', x: 520, y: 300 }]),
-    (d) => moveNodes(d, [{ id: 'n_cache', x: 11, y: 22 }]),
-    (d) => updateEdge(d, 'e_http', { name: 'Sign in', type: 'grpc' }),
-    (d) => updateEdge(d, 'e_gen', { description: 'Отправка в провайдера' }),
+    (draft) => renameSchema(draft, 'Переименована'),
+    (draft) => updateNode(draft, 'n_gw', { name: 'Edge Gateway', description: 'Точка входа' }),
+    (draft) => updateNode(draft, 'n_db', { props: { engine: 'pg', tech: 'PostgreSQL' } }),
+    (draft) => moveNodes(draft, [{ id: 'n_chat', x: 520, y: 300 }]),
+    (draft) => moveNodes(draft, [{ id: 'n_cache', x: 11, y: 22 }]),
+    (draft) => updateEdge(draft, 'e_http', { name: 'Sign in', type: 'grpc' }),
+    (draft) => updateEdge(draft, 'e_gen', { description: 'Отправка в провайдера' }),
   ];
 
   it('все перестановки четырёх правок дают одни байты', () => {
@@ -147,15 +157,15 @@ describe('П7: одна и та же модель, полученная разн
 
   it('объединение правок по-разному: одним вызовом moveNodes или двумя — те же байты', () => {
     const one = apply(full(), [
-      (d) =>
-        moveNodes(d, [
+      (draft) =>
+        moveNodes(draft, [
           { id: 'n_chat', x: 520, y: 300 },
           { id: 'n_cache', x: 11, y: 22 },
         ]),
     ]);
     const two = apply(full(), [
-      (d) => moveNodes(d, [{ id: 'n_cache', x: 11, y: 22 }]),
-      (d) => moveNodes(d, [{ id: 'n_chat', x: 520, y: 300 }]),
+      (draft) => moveNodes(draft, [{ id: 'n_cache', x: 11, y: 22 }]),
+      (draft) => moveNodes(draft, [{ id: 'n_chat', x: 520, y: 300 }]),
     ]);
 
     expect(one).toBe(two);
@@ -163,11 +173,12 @@ describe('П7: одна и та же модель, полученная разн
 
   it('окольный путь: добавить и удалить лишнее — те же байты, что и без них, байт в байт с эталоном', () => {
     const detour = apply(full(), [
-      (d) => addNode(d, { id: 'n_tmp', type: 'queue', name: 'Tmp', position: { x: 3, y: 4 } }),
-      (d) => addEdge(d, { id: 'e_tmp', type: 'async', from: 'n_tmp', to: 'n_db' }),
-      (d) => updateNode(d, 'n_tmp', { description: 'временный', props: { a: 1 } }),
-      (d) => removeEdges(d, ['e_tmp']),
-      (d) => removeNodes(d, ['n_tmp']),
+      (draft) =>
+        addNode(draft, { id: 'n_tmp', type: 'queue', name: 'Tmp', position: { x: 3, y: 4 } }),
+      (draft) => addEdge(draft, { id: 'e_tmp', type: 'async', from: 'n_tmp', to: 'n_db' }),
+      (draft) => updateNode(draft, 'n_tmp', { description: 'временный', props: { a: 1 } }),
+      (draft) => removeEdges(draft, ['e_tmp']),
+      (draft) => removeNodes(draft, ['n_tmp']),
     ]);
 
     expect(detour).toBe(fullText());
@@ -175,18 +186,18 @@ describe('П7: одна и та же модель, полученная разн
 
   it('окольный путь: переименовать и вернуть, сдвинуть и вернуть — те же байты', () => {
     const detour = apply(full(), [
-      (d) => renameSchema(d, 'Другое'),
-      (d) => moveNodes(d, [{ id: 'n_gw', x: 1, y: 1 }]),
-      (d) => renameSchema(d, 'Chat: message exchange'),
-      (d) => moveNodes(d, [{ id: 'n_gw', x: 288, y: 268 }]),
+      (draft) => renameSchema(draft, 'Другое'),
+      (draft) => moveNodes(draft, [{ id: 'n_gw', x: 1, y: 1 }]),
+      (draft) => renameSchema(draft, 'Chat: message exchange'),
+      (draft) => moveNodes(draft, [{ id: 'n_gw', x: 288, y: 268 }]),
     ]);
 
     expect(detour).toBe(fullText());
   });
 
   it('удаление узла после правок и правки после удаления: те же байты', () => {
-    const edit: Op = (d) => updateNode(d, 'n_gw', { name: 'GW2' });
-    const remove: Op = (d) => removeNodes(d, ['n_push']);
+    const edit: Op = (draft) => updateNode(draft, 'n_gw', { name: 'GW2' });
+    const remove: Op = (draft) => removeNodes(draft, ['n_push']);
 
     expect(apply(full(), [edit, remove])).toBe(apply(full(), [remove, edit]));
   });
@@ -282,17 +293,17 @@ describe('П7: одна итоговая модель, разные цепочк
 }
 `;
 
-  const addA: Op = (d) =>
-    addNode(d, { id: 'n_a', type: 'client', name: 'A', position: { x: 10, y: 10 } });
-  const addB: Op = (d) =>
-    addNode(d, { id: 'n_b', type: 'service', name: 'B', position: { x: 20, y: 20 } });
-  const addC: Op = (d) =>
-    addNode(d, { id: 'n_c', type: 'database', name: 'C', position: { x: 30, y: 30 } });
-  const addE1: Op = (d) => addEdge(d, { id: 'e_1', type: 'http', from: 'n_a', to: 'n_b' });
-  const addE2: Op = (d) => addEdge(d, { id: 'e_2', type: 'data', from: 'n_b', to: 'n_c' });
-  const descA: Op = (d) => updateNode(d, 'n_a', { description: 'первый' });
-  const propsC: Op = (d) => updateNode(d, 'n_c', { props: { a: 1, b: 2 } });
-  const nameE2: Op = (d) => updateEdge(d, 'e_2', { name: 'запись' });
+  const addA: Op = (draft) =>
+    addNode(draft, { id: 'n_a', type: 'client', name: 'A', position: { x: 10, y: 10 } });
+  const addB: Op = (draft) =>
+    addNode(draft, { id: 'n_b', type: 'service', name: 'B', position: { x: 20, y: 20 } });
+  const addC: Op = (draft) =>
+    addNode(draft, { id: 'n_c', type: 'database', name: 'C', position: { x: 30, y: 30 } });
+  const addE1: Op = (draft) => addEdge(draft, { id: 'e_1', type: 'http', from: 'n_a', to: 'n_b' });
+  const addE2: Op = (draft) => addEdge(draft, { id: 'e_2', type: 'data', from: 'n_b', to: 'n_c' });
+  const descA: Op = (draft) => updateNode(draft, 'n_a', { description: 'первый' });
+  const propsC: Op = (draft) => updateNode(draft, 'n_c', { props: { a: 1, b: 2 } });
+  const nameE2: Op = (draft) => updateEdge(draft, 'e_2', { name: 'запись' });
 
   const chains: Record<string, Op[]> = {
     'прямая цепочка': [addA, addB, addC, addE1, addE2, descA, propsC, nameE2],
@@ -301,16 +312,16 @@ describe('П7: одна итоговая модель, разные цепочк
       descA,
       addB,
       addC,
-      (d) => updateNode(d, 'n_c', { props: { b: 2, a: 1 } }),
+      (draft) => updateNode(draft, 'n_c', { props: { b: 2, a: 1 } }),
       addE1,
       addE2,
       nameE2,
     ],
     'добавить лишний узел между A и B и удалить его': [
       addA,
-      (d) => addNode(d, { id: 'n_x', type: 'cache', name: 'X', position: { x: 1, y: 2 } }),
+      (draft) => addNode(draft, { id: 'n_x', type: 'cache', name: 'X', position: { x: 1, y: 2 } }),
       addB,
-      (d) => removeNodes(d, ['n_x']),
+      (draft) => removeNodes(draft, ['n_x']),
       addC,
       addE1,
       addE2,
@@ -319,12 +330,14 @@ describe('П7: одна итоговая модель, разные цепочк
       nameE2,
     ],
     'позиции заданы сдвигом после добавления в других местах': [
-      (d) => addNode(d, { id: 'n_a', type: 'client', name: 'A', position: { x: 0, y: 0 } }),
-      (d) => addNode(d, { id: 'n_b', type: 'service', name: 'B', position: { x: 0, y: 0 } }),
-      (d) => addNode(d, { id: 'n_c', type: 'database', name: 'C', position: { x: 0, y: 0 } }),
-      (d) => moveNodes(d, [{ id: 'n_c', x: 30, y: 30 }]),
-      (d) => moveNodes(d, [{ id: 'n_a', x: 10, y: 10 }]),
-      (d) => moveNodes(d, [{ id: 'n_b', x: 20, y: 20 }]),
+      (draft) => addNode(draft, { id: 'n_a', type: 'client', name: 'A', position: { x: 0, y: 0 } }),
+      (draft) =>
+        addNode(draft, { id: 'n_b', type: 'service', name: 'B', position: { x: 0, y: 0 } }),
+      (draft) =>
+        addNode(draft, { id: 'n_c', type: 'database', name: 'C', position: { x: 0, y: 0 } }),
+      (draft) => moveNodes(draft, [{ id: 'n_c', x: 30, y: 30 }]),
+      (draft) => moveNodes(draft, [{ id: 'n_a', x: 10, y: 10 }]),
+      (draft) => moveNodes(draft, [{ id: 'n_b', x: 20, y: 20 }]),
       addE1,
       addE2,
       nameE2,
@@ -337,7 +350,7 @@ describe('П7: одна итоговая модель, разные цепочк
       addC,
       addE1,
       addE2,
-      (d) => removeEdges(d, ['e_2']),
+      (draft) => removeEdges(draft, ['e_2']),
       addE2,
       nameE2,
       descA,
@@ -347,8 +360,8 @@ describe('П7: одна итоговая модель, разные цепочк
       addA,
       addB,
       addC,
-      (d) => updateNode(d, 'n_b', { name: 'Временное', type: 'queue' }),
-      (d) => updateNode(d, 'n_b', { name: 'B', type: 'service' }),
+      (draft) => updateNode(draft, 'n_b', { name: 'Временное', type: 'queue' }),
+      (draft) => updateNode(draft, 'n_b', { name: 'B', type: 'service' }),
       addE1,
       addE2,
       propsC,
@@ -375,7 +388,7 @@ describe('П7: одна итоговая модель, разные цепочк
       addC,
       addE1,
       addE2,
-      (d) => removeEdges(d, ['e_1']),
+      (draft) => removeEdges(draft, ['e_1']),
       addE1,
       descA,
       propsC,
@@ -383,7 +396,7 @@ describe('П7: одна итоговая модель, разные цепочк
     ]);
 
     expect(reAddedE1).not.toBe(expected);
-    const ids = (JSON.parse(reAddedE1) as { edges: { id: string }[] }).edges.map((e) => e.id);
+    const ids = (JSON.parse(reAddedE1) as { edges: { id: string }[] }).edges.map((edge) => edge.id);
 
     expect(ids).toEqual(['e_2', 'e_1']);
   });
@@ -391,21 +404,21 @@ describe('П7: одна итоговая модель, разные цепочк
 
 describe('П7: порядок элементов сохраняется (решение лида от 2026-12-06 по Q1)', () => {
   const nodeIds = (text: string): string[] =>
-    (JSON.parse(text) as { nodes: { id: string }[] }).nodes.map((n) => n.id);
+    (JSON.parse(text) as { nodes: { id: string }[] }).nodes.map((node) => node.id);
   const edgeIds = (text: string): string[] =>
-    (JSON.parse(text) as { edges: { id: string }[] }).edges.map((e) => e.id);
+    (JSON.parse(text) as { edges: { id: string }[] }).edges.map((edge) => edge.id);
 
   const order = (nodes: string[], edges: string[]): string =>
     apply(mustParseSchema(readFixture('good', 'minimal.schema.json')), [
       ...nodes.map(
         (id, i): Op =>
-          (d) =>
-            addNode(d, { id, type: 'service', name: id, position: { x: i, y: i } }),
+          (draft) =>
+            addNode(draft, { id, type: 'service', name: id, position: { x: i, y: i } }),
       ),
       ...edges.map(
         (id, i): Op =>
-          (d) =>
-            addEdge(d, { id, type: 'http', from: nodes[i]!, to: nodes[i + 1]! }),
+          (draft) =>
+            addEdge(draft, { id, type: 'http', from: nodes[i]!, to: nodes[i + 1]! }),
       ),
     ]);
 
@@ -440,14 +453,14 @@ describe('П7: порядок элементов сохраняется (реш�
       apply(mustParseSchema(readFixture('good', 'minimal.schema.json')), [
         ...nodes.map(
           (id, i): Op =>
-            (d) =>
-              addNode(d, { id, type: 'service', name: id, position: { x: i, y: i } }),
+            (draft) =>
+              addNode(draft, { id, type: 'service', name: id, position: { x: i, y: i } }),
         ),
         ...(first === 'e_1' ? ['e_1', 'e_2'] : ['e_2', 'e_1']).map(
           (id): Op =>
-            (d) =>
+            (draft) =>
               addEdge(
-                d,
+                draft,
                 id === 'e_1'
                   ? { id, type: 'http', from: 'n_a', to: 'n_b' }
                   : { id, type: 'http', from: 'n_b', to: 'n_c' },
@@ -465,15 +478,15 @@ describe('П7: контроль — разные модели дают разн�
   it('сдвиг на единицу, другое имя, другой тип связи, другой props — каждый меняет запись', () => {
     const base = serializeSchema(full());
     const variants = [
-      apply(full(), [(d) => moveNodes(d, [{ id: 'n_db', x: 721, y: 268 }])]),
-      apply(full(), [(d) => updateNode(d, 'n_db', { name: 'Message Store 2' })]),
-      apply(full(), [(d) => updateEdge(d, 'e_data', { type: 'http' })]),
-      apply(full(), [(d) => updateNode(d, 'n_db', { props: { tech: 'MySQL' } })]),
-      apply(full(), [(d) => removeNodes(d, ['n_note'])]),
+      apply(full(), [(draft) => moveNodes(draft, [{ id: 'n_db', x: 721, y: 268 }])]),
+      apply(full(), [(draft) => updateNode(draft, 'n_db', { name: 'Message Store 2' })]),
+      apply(full(), [(draft) => updateEdge(draft, 'e_data', { type: 'http' })]),
+      apply(full(), [(draft) => updateNode(draft, 'n_db', { props: { tech: 'MySQL' } })]),
+      apply(full(), [(draft) => removeNodes(draft, ['n_note'])]),
     ];
 
-    for (const v of variants) {
-      expect(v).not.toBe(base);
+    for (const variant of variants) {
+      expect(variant).not.toBe(base);
     }
 
     expect(new Set([base, ...variants]).size).toBe(variants.length + 1);

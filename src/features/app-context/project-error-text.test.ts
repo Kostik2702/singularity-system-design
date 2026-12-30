@@ -141,8 +141,8 @@ describe('contracts codes', () => {
   );
 
   describe('clash: contracts', () => {
-    const tf = ((key: string, o?: { path?: string; owner?: string; file?: string }) =>
-      `${key}|${o?.path}|${o?.owner}|${o?.file}`) as unknown as TFunction;
+    const tf = ((key: string, options?: { path?: string; owner?: string; file?: string }) =>
+      `${key}|${options?.path}|${options?.owner}|${options?.file}`) as unknown as TFunction;
     const base = {
       code: 'contracts_path_conflict',
       path: PATH,
@@ -391,25 +391,25 @@ describe('manifest_unreadable', () => {
   });
 
   // The expectations are literals from the mock of SSD-704 (section 2 and A2 of section 5), not read from the locales.
-  const F = '/home/me/payments-arch/project.json';
+  const manifestPath = '/home/me/payments-arch/project.json';
   const VERBATIM = {
     en: {
-      corrupt: `project.json cannot be read (it may have been changed outside the app), so it was not overwritten. Your changes are still open in the app. Fix or restore the file, for example from git or a sync copy, then save again. File: ${F}`,
-      newer_version: `project.json was saved by a newer version of the app, so it was not overwritten. Your changes are still open in the app. Update the app, then save again. File: ${F}`,
-      io: `project.json could not be read, so it was not overwritten. Your changes are still open in the app. Check that the file is in place and readable, then save again. File: ${F}`,
-      a2: `The changes to the diagram were written to its own file, but project.json cannot be read, so it was not overwritten. Its list of diagrams and modified times stay as they were. Fix or restore project.json, for example from git or a sync copy, then save again. File: ${F}`,
+      corrupt: `project.json cannot be read (it may have been changed outside the app), so it was not overwritten. Your changes are still open in the app. Fix or restore the file, for example from git or a sync copy, then save again. File: ${manifestPath}`,
+      newer_version: `project.json was saved by a newer version of the app, so it was not overwritten. Your changes are still open in the app. Update the app, then save again. File: ${manifestPath}`,
+      io: `project.json could not be read, so it was not overwritten. Your changes are still open in the app. Check that the file is in place and readable, then save again. File: ${manifestPath}`,
+      a2: `The changes to the diagram were written to its own file, but project.json cannot be read, so it was not overwritten. Its list of diagrams and modified times stay as they were. Fix or restore project.json, for example from git or a sync copy, then save again. File: ${manifestPath}`,
     },
     ru: {
-      corrupt: `Файл project.json не читается (возможно, его изменили вне приложения), поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Исправьте или восстановите файл, например из git или копии синхронизации, и сохраните ещё раз. Файл: ${F}`,
-      newer_version: `Файл project.json сохранён более новой версией приложения, поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Обновите приложение и сохраните ещё раз. Файл: ${F}`,
-      io: `Не удалось прочитать project.json, поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Проверьте, что файл на месте и доступен для чтения, и сохраните ещё раз. Файл: ${F}`,
-      a2: `Изменения схемы записаны в её файл, но project.json не читается, поэтому его не перезаписали. Список схем и время изменения в нём пока прежние. Исправьте или восстановите project.json, например из git или копии синхронизации, и сохраните ещё раз. Файл: ${F}`,
+      corrupt: `Файл project.json не читается (возможно, его изменили вне приложения), поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Исправьте или восстановите файл, например из git или копии синхронизации, и сохраните ещё раз. Файл: ${manifestPath}`,
+      newer_version: `Файл project.json сохранён более новой версией приложения, поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Обновите приложение и сохраните ещё раз. Файл: ${manifestPath}`,
+      io: `Не удалось прочитать project.json, поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Проверьте, что файл на месте и доступен для чтения, и сохраните ещё раз. Файл: ${manifestPath}`,
+      a2: `Изменения схемы записаны в её файл, но project.json не читается, поэтому его не перезаписали. Список схем и время изменения в нём пока прежние. Исправьте или восстановите project.json, например из git или копии синхронизации, и сохраните ещё раз. Файл: ${manifestPath}`,
     },
     uk: {
-      corrupt: `Файл project.json не читається (можливо, його змінили поза застосунком), тому його не перезаписано. Ваші зміни залишаються відкритими в застосунку. Виправте або відновіть файл, наприклад із git чи копії синхронізації, і збережіть ще раз. Файл: ${F}`,
-      newer_version: `Файл project.json збережено новішою версією застосунку, тому його не перезаписано. Ваші зміни залишаються відкритими в застосунку. Оновіть застосунок і збережіть ще раз. Файл: ${F}`,
-      io: `Не вдалося прочитати project.json, тому його не перезаписано. Ваші зміни залишаються відкритими в застосунку. Перевірте, що файл на місці й доступний для читання, і збережіть ще раз. Файл: ${F}`,
-      a2: `Зміни схеми записано в її файл, але project.json не читається, тому його не перезаписано. Список схем і час зміни в ньому поки попередні. Виправте або відновіть project.json, наприклад із git чи копії синхронізації, і збережіть ще раз. Файл: ${F}`,
+      corrupt: `Файл project.json не читається (можливо, його змінили поза застосунком), тому його не перезаписано. Ваші зміни залишаються відкритими в застосунку. Виправте або відновіть файл, наприклад із git чи копії синхронізації, і збережіть ще раз. Файл: ${manifestPath}`,
+      newer_version: `Файл project.json збережено новішою версією застосунку, тому його не перезаписано. Ваші зміни залишаються відкритими в застосунку. Оновіть застосунок і збережіть ще раз. Файл: ${manifestPath}`,
+      io: `Не вдалося прочитати project.json, тому його не перезаписано. Ваші зміни залишаються відкритими в застосунку. Перевірте, що файл на місці й доступний для читання, і збережіть ще раз. Файл: ${manifestPath}`,
+      a2: `Зміни схеми записано в її файл, але project.json не читається, тому його не перезаписано. Список схем і час зміни в ньому поки попередні. Виправте або відновіть project.json, наприклад із git чи копії синхронізації, і збережіть ще раз. Файл: ${manifestPath}`,
     },
   } as const;
 
@@ -422,7 +422,11 @@ describe('manifest_unreadable', () => {
 
     it.each(['corrupt', 'newer_version', 'io'] as const)('reason %s, verbatim', (reason) => {
       expect(
-        projectErrorText(real(), { code: 'manifest_unreadable', reason, path: F }, 'write'),
+        projectErrorText(
+          real(),
+          { code: 'manifest_unreadable', reason, path: manifestPath },
+          'write',
+        ),
       ).toBe(VERBATIM[lang][reason]);
     });
 
@@ -430,7 +434,12 @@ describe('manifest_unreadable', () => {
       expect(
         projectErrorText(
           real(),
-          { code: 'manifest_unreadable', reason: 'corrupt', path: F, isSchemaWritten: true },
+          {
+            code: 'manifest_unreadable',
+            reason: 'corrupt',
+            path: manifestPath,
+            isSchemaWritten: true,
+          },
           'write',
         ),
       ).toBe(VERBATIM[lang].a2);

@@ -26,20 +26,22 @@ const old: Sheet = {
 };
 
 /** Ждёт в странице дольше задержки автосохранения. */
-const longerThanAutosave = async (page: Page) => {
+async function longerThanAutosave(page: Page) {
   const from = await page.evaluate(() => performance.now());
 
-  await page.waitForFunction((t) => performance.now() - t > 4000, from, { timeout: 15_000 });
-};
+  await page.waitForFunction((startedAt) => performance.now() - startedAt > 4000, from, {
+    timeout: 15_000,
+  });
+}
 
 test('S-10 места прежние, «Сохранено», файл байт в байт прежний, вопроса при уходе нет', async ({
   page,
 }) => {
   const dialogs: string[] = [];
 
-  page.on('dialog', (d) => {
-    dialogs.push(d.type());
-    void d.accept();
+  page.on('dialog', (dialog) => {
+    dialogs.push(dialog.type());
+    void dialog.accept();
   });
   await openSheet(page, old);
   await expect(tid(page, 'autosave-switch')).toHaveAttribute('aria-checked', 'true');

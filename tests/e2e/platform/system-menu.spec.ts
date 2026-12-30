@@ -60,30 +60,35 @@ async function recordMenus(page: Page): Promise<void> {
 }
 
 /** The menu events since the last call. */
-const menus = (page: Page): Promise<Menu[]> =>
-  page.evaluate(() =>
+function menus(page: Page): Promise<Menu[]> {
+  return page.evaluate(() =>
     (window as unknown as { __MENUS__: { event: Event; selected: string }[] }).__MENUS__
       .splice(0)
       .map(({ event, selected }) => ({ refused: event.defaultPrevented, selected })),
   );
-const refusals = async (page: Page): Promise<boolean[]> =>
-  (await menus(page)).map((m) => m.refused);
+}
 
-const rightClick = (page: Page, at: Point) => page.mouse.click(at.x, at.y, { button: 'right' });
+async function refusals(page: Page): Promise<boolean[]> {
+  return (await menus(page)).map((menu) => menu.refused);
+}
+
+function rightClick(page: Page, at: Point) {
+  return page.mouse.click(at.x, at.y, { button: 'right' });
+}
 
 async function centre(target: Locator): Promise<Point> {
-  const b = (await target.boundingBox())!;
+  const box = (await target.boundingBox())!;
 
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
 /** A point inside `area` where no text, field or button is drawn. */
 async function emptyPoint(area: Locator): Promise<Point> {
   const found = await area.evaluate((el) => {
-    const r = el.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
 
-    for (let y = r.bottom - 6; y > r.top; y -= 6) {
-      for (let x = r.left + 6; x < r.right; x += 12) {
+    for (let y = rect.bottom - 6; y > rect.top; y -= 6) {
+      for (let x = rect.left + 6; x < rect.right; x += 12) {
         const top = document.elementFromPoint(x, y);
 
         if (!top || !el.contains(top) || top.closest('button, [role], input, textarea, svg')) {
@@ -92,7 +97,11 @@ async function emptyPoint(area: Locator): Promise<Point> {
           }
         }
 
-        if ([...top.childNodes].some((n) => n instanceof Text && n.data.trim() !== '')) {
+        if (
+          [...top.childNodes].some(
+            (childNode) => childNode instanceof Text && childNode.data.trim() !== '',
+          )
+        ) {
           continue;
         }
 
@@ -111,9 +120,9 @@ async function emptyPoint(area: Locator): Promise<Point> {
 }
 
 /** The drawn box of `text` inside `target`; `nth` is the line when the text is wrapped. */
-const textBox = (target: Locator, text: string, line = 0) =>
-  target.evaluate(
-    (el, [needle, n]) => {
+function textBox(target: Locator, text: string, line = 0) {
+  return target.evaluate(
+    (el, [needle, lineIndex]) => {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
 
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -127,7 +136,7 @@ const textBox = (target: Locator, text: string, line = 0) =>
 
         range.setStart(node, at);
         range.setEnd(node, at + needle.length);
-        const { x, y, width, height } = range.getClientRects()[n]!;
+        const { x, y, width, height } = range.getClientRects()[lineIndex]!;
 
         return { x, y, width, height };
       }
@@ -136,10 +145,14 @@ const textBox = (target: Locator, text: string, line = 0) =>
     },
     [text, line] as const,
   );
-const middle = (b: { x: number; y: number; width: number; height: number }): Point => ({
-  x: b.x + b.width / 2,
-  y: b.y + b.height / 2,
-});
+}
+
+function middle(box: { x: number; y: number; width: number; height: number }): Point {
+  return {
+    x: box.x + box.width / 2,
+    y: box.y + box.height / 2,
+  };
+}
 
 /** Selects with the mouse from the start of one text to the end of another. */
 async function dragOver(
@@ -182,10 +195,10 @@ async function openApp(page: Page): Promise<void> {
 /** Two nodes, a link and a bend on it; nothing is saved. */
 async function openDrawn(page: Page): Promise<void> {
   await openApp(page);
-  const a = await place(page, 'service', 260, 200, 'Alpha');
-  const b = await place(page, 'database', 700, 520, 'Beta');
+  const first = await place(page, 'service', 260, 200, 'Alpha');
+  const second = await place(page, 'database', 700, 520, 'Beta');
 
-  await connect(page, a, 'right', b, 'left');
+  await connect(page, first, 'right', second, 'left');
   await expect(edges(page)).toHaveCount(1);
   await blank(page);
   const at = await onLine(page, 0.35);
@@ -195,18 +208,22 @@ async function openDrawn(page: Page): Promise<void> {
   await expectState(page, 'dirty');
 }
 
-const onLine = (page: Page, share: number): Promise<Point> =>
-  edges(page)
+function onLine(page: Page, share: number): Promise<Point> {
+  return edges(page)
     .first()
     .locator('.react-flow__edge-path')
     .first()
     .evaluate((el, part) => {
-      const p = el as unknown as SVGPathElement;
-      const m = p.getScreenCTM()!;
-      const q = p.getPointAtLength(p.getTotalLength() * part);
+      const path = el as unknown as SVGPathElement;
+      const matrix = path.getScreenCTM()!;
+      const point = path.getPointAtLength(path.getTotalLength() * part);
 
-      return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
+      return {
+        x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+        y: point.x * matrix.b + point.y * matrix.d + matrix.f,
+      };
     }, share);
+}
 
 /** The specimen: the same click in an editable field is let through. */
 async function expectFieldOpens(page: Page): Promise<void> {
@@ -234,9 +251,9 @@ test.describe('S-2 outside text and fields the right button opens nothing', () =
 
   const places: Record<string, (page: Page) => Promise<Point>> = {
     'an empty sheet': async (page) => {
-      const c = (await canvasOf(page).boundingBox())!;
+      const canvasBox = (await canvasOf(page).boundingBox())!;
 
-      return { x: c.x + c.width - 30, y: c.y + 30 };
+      return { x: canvasBox.x + canvasBox.width - 30, y: canvasBox.y + 30 };
     },
     'a node': (page) => centre(nodeByName(page, 'Alpha')),
     'a link': (page) => onLine(page, 0.75),
@@ -347,14 +364,14 @@ test.describe('S-3 an editable field keeps the menu', () => {
     await menus(page);
     // the event alone: a real press puts the caret into the field and drops the selection first
     const refused = await field.evaluate((el) => {
-      const r = el.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
 
       return !el.dispatchEvent(
         new MouseEvent('contextmenu', {
           bubbles: true,
           cancelable: true,
-          clientX: r.x + r.width / 2,
-          clientY: r.y + r.height / 2,
+          clientX: rect.x + rect.width / 2,
+          clientY: rect.y + rect.height / 2,
         }),
       );
     });
@@ -487,26 +504,26 @@ test.describe('S-4 the menu opens on selected text', () => {
     },
   ];
 
-  for (const c of cases) {
-    test(c.name, async ({ page }) => {
+  for (const testCase of cases) {
+    test(testCase.name, async ({ page }) => {
       await openApp(page);
-      const block = await addBlock(page, c.html);
-      const from = await textBox(block, c.from);
-      const to = await textBox(block, c.to);
-      const backwards = c.name.includes('from the end');
+      const block = await addBlock(page, testCase.html);
+      const from = await textBox(block, testCase.from);
+      const to = await textBox(block, testCase.to);
+      const backwards = testCase.name.includes('from the end');
 
       await dragOver(
         page,
         backwards ? { ...from, x: from.x + from.width - 2 } : from,
         backwards ? { ...to, width: 2 } : to,
       );
-      const word = middle(await textBox(block, c.click));
+      const word = middle(await textBox(block, testCase.click));
 
-      if (c.name.startsWith('two lines')) {
+      if (testCase.name.startsWith('two lines')) {
         expect(word.y, 'the word is on the second line').toBeGreaterThan(from.y + from.height);
       }
 
-      await expectOpensOn(page, word, c.click);
+      await expectOpensOn(page, word, testCase.click);
       const free = (await block.boundingBox())!;
 
       await rightClick(page, { x: free.x + 6, y: free.y + 6 });
@@ -717,7 +734,9 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
     await expectRefusedBeside(page, at);
     // specimen: the same word at the same point once nothing covers it
     await tid(page, 'settings-done').click();
-    await block.evaluate((el) => (el.style.zIndex = '9'));
+    await block.evaluate((el) => {
+      el.style.zIndex = '9';
+    });
     await expectWordOpens(page, block, 'covered');
   });
 });

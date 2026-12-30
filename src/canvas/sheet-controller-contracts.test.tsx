@@ -15,11 +15,16 @@ vi.mock('@xyflow/react', async (importOriginal) => {
   return withCapturedReactFlow(await importOriginal<typeof import('@xyflow/react')>(), flow);
 });
 
-const props = () => flow.props as ReactFlowProps;
+function props() {
+  return flow.props as ReactFlowProps;
+}
 
 type NodesChange = NonNullable<ReactFlowProps['onNodesChange']>;
-const changeset = (changes: unknown[]) =>
-  ({ toArray: () => changes }) as unknown as Parameters<NodesChange>[0];
+
+function changeset(changes: unknown[]) {
+  return { toArray: () => changes } as unknown as Parameters<NodesChange>[0];
+}
+
 const HANDLERS = [
   'onNodesChange',
   'onEdgesChange',
@@ -60,10 +65,10 @@ function mountSpied() {
 describe('sheet controller: handler identity', () => {
   it('every handler given to React Flow keeps its identity across a schema edit and a selection change', () => {
     const { store } = mountSpied();
-    const before = Object.fromEntries(HANDLERS.map((k) => [k, props()[k]]));
+    const before = Object.fromEntries(HANDLERS.map((handler) => [handler, props()[handler]]));
 
-    for (const k of HANDLERS) {
-      expect(typeof before[k], k).toBe('function');
+    for (const handler of HANDLERS) {
+      expect(typeof before[handler], handler).toBe('function');
     }
 
     act(() => {
@@ -73,8 +78,8 @@ describe('sheet controller: handler identity', () => {
     // control: the nodes array is new after the edit (the props were captured again)
     expect(store.getState().schema.layout.nodes['n_ui']).toEqual({ x: 48, y: 48 });
 
-    for (const k of HANDLERS) {
-      expect(props()[k], k).toBe(before[k]);
+    for (const handler of HANDLERS) {
+      expect(props()[handler], handler).toBe(before[handler]);
     }
   });
 });
@@ -91,7 +96,7 @@ describe('sheet controller: drag state written synchronously', () => {
         changeset([{ type: 'position', id: 'n_ui', position: { x: 24, y: 24 }, dragging: false }]),
       );
     });
-    const moves = sent.filter((s) => s.command.type === 'moveNodes');
+    const moves = sent.filter((seenState) => seenState.command.type === 'moveNodes');
 
     expect(moves).toHaveLength(1);
     expect(moves[0]!.options?.isFromKeyboard ?? false).toBe(false);
@@ -105,7 +110,7 @@ describe('sheet controller: drag state written synchronously', () => {
         changeset([{ type: 'position', id: 'n_ui', position: { x: 12, y: 0 }, dragging: false }]),
       );
     });
-    const moves = sent.filter((s) => s.command.type === 'moveNodes');
+    const moves = sent.filter((seenState) => seenState.command.type === 'moveNodes');
 
     expect(moves).toHaveLength(1);
     expect(moves[0]!.options?.isFromKeyboard).toBe(true);

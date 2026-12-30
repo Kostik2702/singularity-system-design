@@ -1,12 +1,17 @@
 // SSD-129 (по SSD-127): под открытым окном или раскрытым списком клавиши не принадлежат листу.
 import { expect, test, type Page } from '@playwright/test';
 import { openExportDialog } from '@tests/e2e/export/support';
-import { dropNode, nodes, openEmptySheet, selectNode, snapshot, tid } from './support';
+import { dropNode, nodes, openEmptySheet, selectNode, takeSnapshot, tid } from './support';
 
 test.use({ locale: 'en-US' });
 
-const undo = (page: Page) => tid(page, 'btn-undo');
-const redo = (page: Page) => tid(page, 'btn-redo');
+function undo(page: Page) {
+  return tid(page, 'btn-undo');
+}
+
+function redo(page: Page) {
+  return tid(page, 'btn-redo');
+}
 
 /**
  * Два узла на листе, у обоих в истории есть что отменять и что повторять (третий узел брошен и отменён),
@@ -25,7 +30,7 @@ async function prepareSheet(page: Page): Promise<void> {
 }
 
 async function sheetState(page: Page) {
-  const shot = await snapshot(page);
+  const shot = await takeSnapshot(page);
 
   return {
     nodes: shot.nodes,

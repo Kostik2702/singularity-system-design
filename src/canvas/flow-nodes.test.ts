@@ -16,8 +16,8 @@ describe('toFlowNodes', () => {
   it('maps every schema node, in order, to a node of the sheet with its layout position', () => {
     const nodes = toFlowNodes(sampleSchema(), none);
 
-    expect(nodes.map((n) => n.id)).toEqual(['n_ui', 'n_ext', 'n_note', 'n_odd']);
-    expect(nodes.map((n) => n.position)).toEqual([
+    expect(nodes.map((node) => node.id)).toEqual(['n_ui', 'n_ext', 'n_note', 'n_odd']);
+    expect(nodes.map((node) => node.position)).toEqual([
       { x: 0, y: 0 },
       { x: 240, y: 0 },
       { x: 0, y: 120 },
@@ -39,7 +39,7 @@ describe('toFlowNodes', () => {
   it('lets every node but the note take part in a connection', () => {
     const nodes = toFlowNodes(sampleSchema(), none);
 
-    expect(nodes.map((n) => [n.id, n.connectable])).toEqual([
+    expect(nodes.map((node) => [node.id, node.connectable])).toEqual([
       ['n_ui', true],
       ['n_ext', true],
       ['n_note', false],
@@ -62,7 +62,7 @@ describe('toFlowNodes', () => {
   it('marks exactly the selected ids as selected', () => {
     const nodes = toFlowNodes(sampleSchema(), new Set(['n_ext', 'n_odd']));
 
-    expect(nodes.map((n) => [n.id, n.selected])).toEqual([
+    expect(nodes.map((node) => [node.id, node.selected])).toEqual([
       ['n_ui', false],
       ['n_ext', true],
       ['n_note', false],
@@ -74,11 +74,11 @@ describe('toFlowNodes', () => {
     const nodes = toFlowNodes(sampleSchema(), new Set(['ghost']));
 
     expect(nodes).toHaveLength(4);
-    expect(nodes.some((n) => n.selected)).toBe(false);
+    expect(nodes.some((node) => node.selected)).toBe(false);
   });
 
   it('draws a type the registry does not know with the generic look and keeps its key', () => {
-    const odd = toFlowNodes(sampleSchema(), none).find((n) => n.id === 'n_odd');
+    const odd = toFlowNodes(sampleSchema(), none).find((node) => node.id === 'n_odd');
 
     expect(odd?.data.look).toBe('unknown');
     expect(odd?.data.typeKey).toBe('teleporter');
@@ -184,7 +184,7 @@ describe('nodeHeight', () => {
 
 describe('the spoken name of a node', () => {
   it('names the kind of object and the node', () => {
-    expect(toFlowNodes(sampleSchema(), none).map((n) => n.ariaLabel)).toEqual([
+    expect(toFlowNodes(sampleSchema(), none).map((node) => node.ariaLabel)).toEqual([
       'Node Chat UI',
       'Node Payments',
       'Node Remember the retries',

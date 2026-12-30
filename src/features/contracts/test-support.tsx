@@ -18,7 +18,9 @@ import { initI18n } from '@/i18n';
 import { emptyContractsFile } from '@/model';
 import { ContractsScreen } from './contracts-screen';
 
-export const node = (id: string, type: string, name = id): SchemaNode => ({ id, type, name });
+export function createNode(id: string, type: string, name = id): SchemaNode {
+  return { id, type, name };
+}
 
 /** An edge of a fixture: `from` and `to` are the ids of the nodes. */
 interface FixtureEdge {
@@ -28,7 +30,7 @@ interface FixtureEdge {
   to: string;
 }
 
-export function edge({ id, type, from, to }: FixtureEdge): SchemaEdge {
+export function createEdge({ id, type, from, to }: FixtureEdge): SchemaEdge {
   return { id, type, from: { node: from }, to: { node: to } };
 }
 
@@ -78,28 +80,32 @@ export function newStore(
   return store;
 }
 
-export const webApi = () =>
-  [
-    [node('web', NODE_TYPE.client, 'Web App'), node('api', NODE_TYPE.service, 'API')],
-    [edge({ id: 'e1', type: EDGE_TYPE.http, from: 'web', to: 'api' })],
+export function webApi() {
+  return [
+    [createNode('web', NODE_TYPE.client, 'Web App'), createNode('api', NODE_TYPE.service, 'API')],
+    [createEdge({ id: 'e1', type: EDGE_TYPE.http, from: 'web', to: 'api' })],
   ] as const;
+}
 
-export const http = (id: string, extra: Record<string, unknown> = {}): Contract =>
-  ({
+export function http(id: string, extra: Record<string, unknown> = {}): Contract {
+  return {
     id,
     form: EDGE_TYPE.http,
     method: HTTP_METHOD.POST,
     path: '/oauth/token',
     ...extra,
-  }) as Contract;
+  } as Contract;
+}
 
-export const frame = ({ trail, content, status }: ContractsFrameParts): ReactNode => (
-  <div>
-    <nav aria-label="trail">{trail.map((t) => t.label).join(' / ')}</nav>
-    <div role="status">{status}</div>
-    {content}
-  </div>
-);
+export function frame({ trail, content, status }: ContractsFrameParts): ReactNode {
+  return (
+    <div>
+      <nav aria-label="trail">{trail.map((crumb) => crumb.label).join(' / ')}</nav>
+      <div role="status">{status}</div>
+      {content}
+    </div>
+  );
+}
 
 export function mount(
   store: EditorStore,
@@ -109,7 +115,7 @@ export function mount(
     onRetry: () => void;
     onStartOver: () => Promise<{ copy: string | null } | null>;
     schemaNameOf: (id: string) => string | undefined;
-    onSelectionChange: (s: ContractSelection) => void;
+    onSelectionChange: (selection: ContractSelection) => void;
     lang: ValueOf<typeof LANGUAGE>;
   }> = {},
 ) {
@@ -132,18 +138,19 @@ export function mount(
 }
 
 /** A row holds several buttons; this one is the row itself, its actions are siblings. */
-export const rowButton = (row: HTMLElement): HTMLElement =>
-  row.querySelector<HTMLElement>('[data-row-key]')!;
+export function rowButton(row: HTMLElement): HTMLElement {
+  return row.querySelector<HTMLElement>('[data-row-key]')!;
+}
 
 /**
  * The screen focuses a row on its own, asynchronously. Waiting for that first keeps it
  * from taking the focus back after the `focus()` of a test.
  */
-export const focusRow = async (row: HTMLElement): Promise<void> => {
+export async function focusRow(row: HTMLElement): Promise<void> {
   await waitFor(() => {
     if (document.activeElement?.matches('[data-row-key]') !== true) {
       throw new Error('no initial focus');
     }
   });
   rowButton(row).focus();
-};
+}

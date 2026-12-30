@@ -28,7 +28,7 @@ const options: SelectOption[] = [
   { value: 'c', label: 'Gamma' },
 ];
 
-function Controlled({ onValueChange }: { onValueChange: (v: string) => void }) {
+function Controlled({ onValueChange }: { onValueChange: (value: string) => void }) {
   const [value, setValue] = useState('a');
 
   return (
@@ -36,9 +36,9 @@ function Controlled({ onValueChange }: { onValueChange: (v: string) => void }) {
       label="Type"
       options={options}
       value={value}
-      onValueChange={(v) => {
-        setValue(v);
-        onValueChange(v);
+      onValueChange={(nextValue) => {
+        setValue(nextValue);
+        onValueChange(nextValue);
       }}
     />
   );
@@ -188,7 +188,8 @@ describe('Select layout', () => {
 });
 
 describe('Select: высокая контрастность', () => {
-  const forced = (el: Element) => [...el.classList].filter((c) => c.startsWith('forced-colors:'));
+  const forced = (el: Element) =>
+    [...el.classList].filter((className) => className.startsWith('forced-colors:'));
 
   it('пункт под клавиатурой или мышью залит Highlight, галочка на нём HighlightText', () => {
     render(

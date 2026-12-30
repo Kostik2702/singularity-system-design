@@ -19,9 +19,13 @@ const IDS = [
 ];
 
 function prng(seed: number) {
-  let s = seed >>> 0;
+  let state = seed >>> 0;
 
-  return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+
+    return state / 2 ** 32;
+  };
 }
 
 type Ref = {
@@ -30,38 +34,52 @@ type Ref = {
   ln: Map<string, [number, number]>;
   le: Map<string, string>;
 };
-const cloneRef = (r: Ref): Ref => structuredClone(r);
-const norm = (r: Ref) =>
-  JSON.stringify({
-    nodes: [...r.nodes].sort(),
-    edges: [...r.edges].sort(),
-    ln: [...r.ln].sort(),
-    le: [...r.le].sort(),
+
+function cloneRef(ref: Ref): Ref {
+  return structuredClone(ref);
+}
+
+function norm(ref: Ref) {
+  return JSON.stringify({
+    nodes: [...ref.nodes].sort(),
+    edges: [...ref.edges].sort(),
+    ln: [...ref.ln].sort(),
+    le: [...ref.le].sort(),
   });
-const fromSchema = (s: SchemaFile) =>
-  JSON.stringify({
-    nodes: s.nodes
-      .map((n) => [n.id, { name: n.name, ...(n.props === undefined ? {} : { props: n.props }) }])
-      .sort(),
-    edges: s.edges
-      .map((e) => [
-        e.id,
-        { from: e.from.node, to: e.to.node, ...(e.props === undefined ? {} : { props: e.props }) },
+}
+
+function fromSchema(schema: SchemaFile) {
+  return JSON.stringify({
+    nodes: schema.nodes
+      .map((node) => [
+        node.id,
+        { name: node.name, ...(node.props === undefined ? {} : { props: node.props }) },
       ])
       .sort(),
-    ln: Object.entries(s.layout.nodes)
-      .map(([k, v]) => [k, [v.x, v.y]])
+    edges: schema.edges
+      .map((edge) => [
+        edge.id,
+        {
+          from: edge.from.node,
+          to: edge.to.node,
+          ...(edge.props === undefined ? {} : { props: edge.props }),
+        },
+      ])
       .sort(),
-    le: Object.entries(s.layout.edges)
-      .map(([k, v]) => [k, JSON.stringify(v.waypoints)])
+    ln: Object.entries(schema.layout.nodes)
+      .map(([nodeId, value]) => [nodeId, [value.x, value.y]])
+      .sort(),
+    le: Object.entries(schema.layout.edges)
+      .map(([edgeId, value]) => [edgeId, JSON.stringify(value.waypoints)])
       .sort(),
   });
+}
 
 describe('SSD-190: случайные команды с id из Object.prototype против модели на Map', () => {
   for (let seed = 1; seed <= 40; seed++) {
     it(`зерно ${seed}`, () => {
       const rnd = prng(seed);
-      const pick = <T>(a: readonly T[]): T => a[Math.floor(rnd() * a.length)]!;
+      const pick = <Item>(items: readonly Item[]): Item => items[Math.floor(rnd() * items.length)]!;
       let now = 1_000_000;
       const base: SchemaFile = {
         formatVersion: 1,
@@ -95,21 +113,21 @@ describe('SSD-190: случайные команды с id из Object.prototype
         Object.prototype.toString,
         Object.prototype.hasOwnProperty,
         Object.prototype.valueOf,
-      ].map((f) => Reflect.ownKeys(f).join());
+      ].map((member) => Reflect.ownKeys(member).join());
       let cur = ref;
 
       for (let step = 0; step < 60; step++) {
         now += MERGE_WINDOW_MS + 5;
-        const r = rnd();
+        const ratio = rnd();
 
-        if (r < 0.15) {
+        if (ratio < 0.15) {
           if (undoS.length > 0) {
             redoS.push(cur);
             cur = undoS.pop()!;
           }
 
           store.getState().undo();
-        } else if (r < 0.25) {
+        } else if (ratio < 0.25) {
           if (redoS.length > 0) {
             undoS.push(cur);
             cur = redoS.pop()!;
@@ -163,8 +181,8 @@ describe('SSD-190: случайные команды с id из Object.prototype
                 x.nodes.delete(id);
                 x.ln.delete(id);
 
-                for (const [eid, e] of [...x.edges]) {
-                  if (e.from === id || e.to === id) {
+                for (const [eid, edge] of [...x.edges]) {
+                  if (edge.from === id || edge.to === id) {
                     x.edges.delete(eid);
                     x.le.delete(eid);
                   }
@@ -219,7 +237,7 @@ describe('SSD-190: случайные команды с id из Object.prototype
       expect(Object.getOwnPropertyNames(Object.prototype).join()).toBe(protoBefore);
       expect(
         [Object.prototype.toString, Object.prototype.hasOwnProperty, Object.prototype.valueOf].map(
-          (f) => Reflect.ownKeys(f).join(),
+          (member) => Reflect.ownKeys(member).join(),
         ),
       ).toEqual(fnBefore);
     });

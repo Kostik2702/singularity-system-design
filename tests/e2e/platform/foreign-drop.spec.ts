@@ -43,10 +43,14 @@ interface Seen {
 const ADDRESS = 'https://example.com/x';
 const WORDS = 'plain words';
 const ANY = 1 | 2 | 16;
-const text = (data: string): Cargo => ({
-  items: [{ mimeType: 'text/plain', data }],
-  dragOperationsMask: ANY,
-});
+
+function text(data: string): Cargo {
+  return {
+    items: [{ mimeType: 'text/plain', data }],
+    dragOperationsMask: ANY,
+  };
+}
+
 const LINK: Cargo = {
   items: [
     { mimeType: 'text/uri-list', data: ADDRESS },
@@ -83,20 +87,24 @@ function folder(): Cargo {
 }
 
 /** A picture dragged from a page of a browser: the file, its address and a piece of the page. */
-const picture = (): Cargo => ({
-  ...file('picture.png'),
-  items: [
-    { mimeType: 'text/uri-list', data: ADDRESS },
-    { mimeType: 'text/html', data: `<img src="${ADDRESS}">` },
-  ],
-});
+function picture(): Cargo {
+  return {
+    ...file('picture.png'),
+    items: [
+      { mimeType: 'text/uri-list', data: ADDRESS },
+      { mimeType: 'text/html', data: `<img src="${ADDRESS}">` },
+    ],
+  };
+}
 
 let built = '';
-const buildOnce = () =>
+
+function buildOnce() {
   test.beforeAll(async () => {
     test.setTimeout(180_000);
     built = await buildPage();
   });
+}
 
 test.use({ locale: 'en-US' });
 test.beforeEach(async ({ page }) => {
@@ -111,7 +119,7 @@ test.beforeEach(async ({ page }) => {
     for (const type of ['dragover', 'drop'] as const) {
       window.addEventListener(type, (event) => seen.push({ event, effect: '' }), true);
       window.addEventListener(type, (event) => {
-        const mine = seen.find((s) => s.event === event);
+        const mine = seen.find((seenState) => seenState.event === event);
 
         if (mine) {
           mine.effect = event.dataTransfer?.dropEffect ?? '';
@@ -122,8 +130,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** The drag events since the last call. */
-const drags = (page: Page): Promise<Seen[]> =>
-  page.evaluate(() =>
+function drags(page: Page): Promise<Seen[]> {
+  return page.evaluate(() =>
     (window as unknown as { __DRAGS__: { event: DragEvent; effect: string }[] }).__DRAGS__
       .splice(0)
       .map(({ event, effect }) => ({
@@ -132,6 +140,7 @@ const drags = (page: Page): Promise<Seen[]> =>
         effect,
       })),
   );
+}
 
 /** Sends the steps of one drag: `dragOver` may be repeated, as it is while a real drag stays over the window. */
 async function sendDrag(
@@ -164,8 +173,11 @@ async function tabsOpenedBy(page: Page, act: () => Promise<void>): Promise<numbe
   await own.detach();
   const tabs = async () =>
     (await browser.send('Target.getTargets')).targetInfos
-      .filter((t) => t.type === 'page' && t.browserContextId === targetInfo.browserContextId)
-      .map((t) => t.targetId);
+      .filter(
+        (target) =>
+          target.type === 'page' && target.browserContextId === targetInfo.browserContextId,
+      )
+      .map((target) => target.targetId);
   const before = new Set(await tabs());
 
   await act();
@@ -183,13 +195,16 @@ async function tabsOpenedBy(page: Page, act: () => Promise<void>): Promise<numbe
 }
 
 /** Carries `cargo` into the page at `at` and lets it go there; the number of tabs opened for it. */
-const throwAt = (
+function throwAt(
   page: Page,
   at: Point,
   cargo: Cargo,
   { end = 'drop', modifiers = 0 }: { end?: 'drop' | 'dragCancel'; modifiers?: number } = {},
-): Promise<number> =>
-  tabsOpenedBy(page, () => sendDrag(page, at, cargo, ['dragEnter', 'dragOver', end], modifiers));
+): Promise<number> {
+  return tabsOpenedBy(page, () =>
+    sendDrag(page, at, cargo, ['dragEnter', 'dragOver', end], modifiers),
+  );
+}
 
 /** The specimen: on an empty page the same cargo opens a tab. */
 async function expectOpensElsewhere(page: Page, cargo: Cargo): Promise<void> {
@@ -203,23 +218,24 @@ async function expectOpensElsewhere(page: Page, cargo: Cargo): Promise<void> {
 }
 
 /** Everything a drop could change: the address, the nodes, the fields, the windows and the messages. */
-const look = (page: Page) =>
-  page.evaluate(() => {
+function look(page: Page) {
+  return page.evaluate(() => {
     const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
 
     return {
       url: location.href,
-      nodes: all('[data-testid=canvas-node]').map((n) => {
-        const { x, y } = n.getBoundingClientRect();
+      nodes: all('[data-testid=canvas-node]').map((element) => {
+        const { x, y } = element.getBoundingClientRect();
 
-        return [n.dataset['nodeId'], n.innerText, x, y];
+        return [element.dataset['nodeId'], element.innerText, x, y];
       }),
-      fields: all('input, textarea').map((f) => (f as HTMLInputElement).value),
-      dialogs: all('[role=dialog], [role=alertdialog]').map((d) => d.innerText),
-      messages: all('[role=alert], [role=status]').map((m) => m.innerText),
-      state: all('[data-testid=save-status]').map((s) => s.dataset['state']),
+      fields: all('input, textarea').map((element) => (element as HTMLInputElement).value),
+      dialogs: all('[role=dialog], [role=alertdialog]').map((element) => element.innerText),
+      messages: all('[role=alert], [role=status]').map((element) => element.innerText),
+      state: all('[data-testid=save-status]').map((element) => element.dataset['state']),
     };
   });
+}
 
 /** Drops `cargo` at `at`: no tab, the page as it was, every event refused and told "not here". */
 async function expectNothing(
@@ -235,48 +251,56 @@ async function expectNothing(
   const seen = await drags(page);
 
   expect(seen[0]).toEqual({ type: 'dragover', refused: true, effect: 'none' });
-  expect(seen.filter((s) => !s.refused)).toEqual([]);
+  expect(seen.filter((drag) => !drag.refused)).toEqual([]);
   expect(await look(page)).toEqual(before);
 }
 
 async function centre(target: Locator): Promise<Point> {
-  const b = (await target.boundingBox())!;
+  const box = (await target.boundingBox())!;
 
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-const paletteItem = (page: Page, type: string) =>
-  page.locator(`[data-testid=palette-item][data-node-type=${type}]`);
-const nameField = (page: Page) => tid(page, 'inspector-name');
-const descriptionField = (page: Page) => tid(page, 'inspector').locator('textarea').first();
+function paletteItem(page: Page, type: string) {
+  return page.locator(`[data-testid=palette-item][data-node-type=${type}]`);
+}
+
+function nameField(page: Page) {
+  return tid(page, 'inspector-name');
+}
+
+function descriptionField(page: Page) {
+  return tid(page, 'inspector').locator('textarea').first();
+}
 
 /** Places on the editor screen; the node "Service" is selected and stands away from all of them. */
 const PLACES: Record<string, (page: Page) => Promise<Point>> = {
   'the sheet': async (page) => {
-    const c = (await canvasOf(page).boundingBox())!;
+    const canvasBox = (await canvasOf(page).boundingBox())!;
 
-    return { x: c.x + c.width * 0.7, y: c.y + c.height * 0.6 };
+    return { x: canvasBox.x + canvasBox.width * 0.7, y: canvasBox.y + canvasBox.height * 0.6 };
   },
   'the left panel': async (page) => {
-    const b = (await paletteItem(page, 'client').boundingBox())!;
+    const box = (await paletteItem(page, 'client').boundingBox())!;
 
-    return { x: b.x + 10, y: b.y - 6 };
+    return { x: box.x + 10, y: box.y - 6 };
   },
   'the name of the node': (page) => centre(nameField(page)),
   'the description of the node': (page) => centre(descriptionField(page)),
 };
+
 /** An empty place of the open dialog: its top edge. */
-const inDialog = async (page: Page): Promise<Point> => {
-  const b = (await page.getByRole('dialog').boundingBox())!;
+async function inDialog(page: Page): Promise<Point> {
+  const box = (await page.getByRole('dialog').boundingBox())!;
 
-  return { x: b.x + b.width / 2, y: b.y + 6 };
-};
+  return { x: box.x + box.width / 2, y: box.y + 6 };
+}
 
-const besideDialog = async (page: Page): Promise<Point> => {
-  const b = (await page.getByRole('dialog').boundingBox())!;
+async function besideDialog(page: Page): Promise<Point> {
+  const box = (await page.getByRole('dialog').boundingBox())!;
 
-  return { x: b.x / 2, y: b.y + b.height / 2 };
-};
+  return { x: box.x / 2, y: box.y + box.height / 2 };
+}
 
 /** One unsaved node "Service", selected; autosave off. */
 async function openService(page: Page, url = '/'): Promise<void> {
@@ -298,7 +322,9 @@ async function openContracts(page: Page): Promise<void> {
   await enterContracts(page);
 }
 
-const filterField = (page: Page) => page.getByRole('searchbox', { name: 'Filter' });
+function filterField(page: Page) {
+  return page.getByRole('searchbox', { name: 'Filter' });
+}
 
 /** The specimen for a text: over a field that takes typing the same drag is not refused. */
 async function expectFieldTakes(page: Page, cargo: Cargo): Promise<void> {
@@ -318,8 +344,8 @@ async function expectFieldTakes(page: Page, cargo: Cargo): Promise<void> {
   await throwAt(page, await centre(specimen), cargo);
   const seen = await drags(page);
 
-  expect(seen.map((s) => s.type)).toContain('dragover');
-  expect(seen.filter((s) => s.refused)).toEqual([]);
+  expect(seen.map((drag) => drag.type)).toContain('dragover');
+  expect(seen.filter((drag) => drag.refused)).toEqual([]);
   await expect(specimen).toHaveValue(cargo.items[0]!.data);
   await field.evaluate((el) => el.remove());
 }
@@ -454,7 +480,7 @@ test.describe('S-5 a dropped link opens nothing and is not inserted', () => {
       const seen = await drags(page);
 
       expect(seen.length, 'the link was really dragged').toBeGreaterThan(0);
-      expect(seen.filter((s) => !s.refused || s.effect !== 'none')).toEqual([]);
+      expect(seen.filter((drag) => !drag.refused || drag.effect !== 'none')).toEqual([]);
       expect(await look(page)).toEqual(before);
     }
   });
@@ -471,7 +497,7 @@ test.describe('S-6 a text dropped into an editable field is inserted', () => {
     const seen = await drags(page);
 
     expect(seen.at(-1)).toMatchObject({ type: 'drop' });
-    expect(seen.filter((s) => s.refused)).toEqual([]);
+    expect(seen.filter((drag) => drag.refused)).toEqual([]);
     await expect(field).toHaveValue(data);
     await field.blur();
     await expect(field).toHaveValue(data);
@@ -561,10 +587,14 @@ test.describe('S-9 a node let go past the sheet is not added', () => {
 
   test('the sheet under the view of the contracts', async ({ page }) => {
     await openContracts(page);
-    const c = (await tid(page, 'contracts-view').boundingBox())!;
+    const box = (await tid(page, 'contracts-view').boundingBox())!;
 
     for (const share of [0.2, 0.5, 0.8]) {
-      await expectNothing(page, { x: c.x + c.width * share, y: c.y + c.height * 0.7 }, NODE);
+      await expectNothing(
+        page,
+        { x: box.x + box.width * share, y: box.y + box.height * 0.7 },
+        NODE,
+      );
     }
 
     await expect(tid(page, 'contracts-view')).toBeVisible();
@@ -645,11 +675,14 @@ test('S-11 a palette node together with a file: one node on the sheet, nothing o
 test('S-11 a palette node with keys held lands once each time', async ({ page }) => {
   await openEmptySheet(page);
   await setAutosave(page, false);
-  const c = (await canvasOf(page).boundingBox())!;
+  const canvasBox = (await canvasOf(page).boundingBox())!;
 
   // Alt, Ctrl, Cmd, Shift
   for (const [i, modifiers] of [1, 2, 4, 8].entries()) {
-    const at = { x: c.x + 200 + 220 * (i % 2), y: c.y + 150 + 200 * Math.floor(i / 2) };
+    const at = {
+      x: canvasBox.x + 200 + 220 * (i % 2),
+      y: canvasBox.y + 150 + 200 * Math.floor(i / 2),
+    };
 
     await throwAt(page, at, NODE, { modifiers });
     await expect(nodes(page)).toHaveCount(i + 1);
@@ -665,10 +698,10 @@ test('S-12 a word dragged from field to field inside the app moves', async ({ pa
   await name.fill('one two');
   await name.evaluate((el: HTMLInputElement) => el.setSelectionRange(0, 3));
   const from = await name.evaluate((el) => {
-    const [r, s] = [el.getBoundingClientRect(), getComputedStyle(el)];
+    const [rect, style] = [el.getBoundingClientRect(), getComputedStyle(el)];
 
     // inside the first letters of the selected word
-    return { x: r.x + parseFloat(s.paddingLeft) + 10, y: r.y + r.height / 2 };
+    return { x: rect.x + parseFloat(style.paddingLeft) + 10, y: rect.y + rect.height / 2 };
   });
   const to = (await description.boundingBox())!;
 
@@ -784,7 +817,9 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
   test('a file carried in before the page has loaded and let go after it', async ({ page }) => {
     await serveBuilt(page, built);
     let start = () => {};
-    const started = new Promise<void>((resolve) => (start = resolve));
+    const started = new Promise<void>((resolve) => {
+      start = resolve;
+    });
     let held = 0;
 
     await page.route(`${APP_URL}assets/*.js`, async (route) => {
@@ -807,7 +842,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
       })
       .toBeGreaterThan(0);
     expect(
-      early.filter((s) => s.refused),
+      early.filter((drag) => drag.refused),
       'nobody refuses it yet',
     ).toEqual([]);
     expect(held, 'the code of the page is held').toBeGreaterThan(0);

@@ -23,12 +23,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 /** Всё, что поле успело запустить, доходит до хранилища: у MemoryStorage своих задержек нет. */
-const settle = () =>
-  act(async () => {
+function settle() {
+  return act(async () => {
     for (let i = 0; i < 20; i++) {
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
   });
+}
 
 interface Opened {
   input: HTMLInputElement;
@@ -122,7 +123,9 @@ async function openSchema(button: 'New diagram' | 'Rename'): Promise<Opened> {
           const ok = await run(name);
 
           if (ok) {
-            setSchemas((all) => all.map((s) => (s.id === id ? { ...s, name } : s)));
+            setSchemas((all) =>
+              all.map((schema) => (schema.id === id ? { ...schema, name } : schema)),
+            );
           }
 
           return ok;
@@ -142,7 +145,9 @@ async function openSchema(button: 'New diagram' | 'Rename'): Promise<Opened> {
       return done;
     },
     attempts: () => attempts,
-    refuse: (on) => void (refused = on),
+    refuse: (on) => {
+      refused = on;
+    },
   };
 }
 
@@ -160,12 +165,17 @@ const PAIRS = FIELDS.flatMap(([field, open]) =>
   SIGNS.map(([sign, ime]) => [field, sign, open, ime] as const),
 );
 
-const type = (input: HTMLInputElement, value: string) =>
-  void fireEvent.change(input, { target: { value } });
-const enter = (input: Element, extra: KeyboardEventInit = {}) =>
-  fireEvent.keyDown(input, { key: 'Enter', keyCode: 13, ...extra });
-const escape = (input: Element, extra: KeyboardEventInit = {}) =>
-  fireEvent.keyDown(input, { key: 'Escape', keyCode: 27, ...extra });
+function type(input: HTMLInputElement, value: string) {
+  fireEvent.change(input, { target: { value } });
+}
+
+function enter(input: Element, extra: KeyboardEventInit = {}) {
+  return fireEvent.keyDown(input, { key: 'Enter', keyCode: 13, ...extra });
+}
+
+function escape(input: Element, extra: KeyboardEventInit = {}) {
+  return fireEvent.keyDown(input, { key: 'Escape', keyCode: 27, ...extra });
+}
 
 function expectOpen(input: HTMLInputElement, value: string) {
   expect(input.isConnected).toBe(true);

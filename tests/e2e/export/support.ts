@@ -12,8 +12,9 @@ export { tid };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-export const fixture = (name: string): string =>
-  readFileSync(path.resolve(here, '../../fixtures/export', name), 'utf8');
+export function fixture(name: string): string {
+  return readFileSync(path.resolve(here, '../../fixtures/export', name), 'utf8');
+}
 
 const SNAPSHOT_KEY = 'ssd.web-storage.v1';
 const PROJECTS_ROOT = '/projects';
@@ -45,17 +46,20 @@ export function schemaText(
     kind: 'architecture',
     name,
     nodes,
-    edges: edges.map((e) => ({
-      id: e.id,
-      type: e.type,
-      from: { node: e.from },
-      to: { node: e.to },
+    edges: edges.map((edge) => ({
+      id: edge.id,
+      type: edge.type,
+      from: { node: edge.from },
+      to: { node: edge.to },
     })),
     layout: {
       nodes: Object.fromEntries(
-        nodes.map((n, i) => [n.id, { x: 72 + (i % 4) * 216, y: 96 + Math.floor(i / 4) * 172 }]),
+        nodes.map((node, i) => [
+          node.id,
+          { x: 72 + (i % 4) * 216, y: 96 + Math.floor(i / 4) * 172 },
+        ]),
       ),
-      edges: Object.fromEntries(edges.map((e) => [e.id, { waypoints: [] }])),
+      edges: Object.fromEntries(edges.map((edge) => [edge.id, { waypoints: [] }])),
     },
   });
 }
@@ -71,16 +75,16 @@ export async function seedProjects(page: Page, projects: SeedProject[]): Promise
       name: project.name,
       createdAt: STAMP_DATE,
       updatedAt: STAMP_DATE,
-      schemas: project.schemas.map((s) => ({
-        id: s.id,
-        file: s.file,
-        name: s.name,
+      schemas: project.schemas.map((schema) => ({
+        id: schema.id,
+        file: schema.file,
+        name: schema.name,
         updatedAt: STAMP_DATE,
       })),
     });
 
-    for (const s of project.schemas) {
-      files[`${PROJECTS_ROOT}/${project.folder}/${s.file}`] = s.text;
+    for (const schema of project.schemas) {
+      files[`${PROJECTS_ROOT}/${project.folder}/${schema.file}`] = schema.text;
     }
   }
 
@@ -94,8 +98,8 @@ export async function seedProjects(page: Page, projects: SeedProject[]): Promise
         const bytes = new TextEncoder().encode(text);
         let bin = '';
 
-        for (const b of bytes) {
-          bin += String.fromCharCode(b);
+        for (const byte of bytes) {
+          bin += String.fromCharCode(byte);
         }
 
         return btoa(bin);
@@ -104,17 +108,17 @@ export async function seedProjects(page: Page, projects: SeedProject[]): Promise
       const dirs = new Set<string>([root as string]);
       const nodes: { path: string; kind: string; data?: string }[] = [];
 
-      for (const [p, text] of Object.entries(entries as Record<string, string>)) {
-        const parts = p.split('/');
+      for (const [filePath, text] of Object.entries(entries as Record<string, string>)) {
+        const parts = filePath.split('/');
 
         for (let i = 2; i < parts.length; i++) {
           dirs.add(parts.slice(0, i).join('/'));
         }
 
-        nodes.push({ path: p, kind: 'file', data: b64(text) });
+        nodes.push({ path: filePath, kind: 'file', data: b64(text) });
       }
 
-      const all = [...[...dirs].map((d) => ({ path: d, kind: 'dir' })), ...nodes];
+      const all = [...[...dirs].map((folder) => ({ path: folder, kind: 'dir' })), ...nodes];
 
       sessionStorage.setItem(key as string, JSON.stringify({ version: 1, nodes: all }));
     },
@@ -178,17 +182,21 @@ export async function writtenFiles(page: Page, suffix: string): Promise<Written[
       const snap = JSON.parse(raw) as { nodes: { path: string; kind: string; data?: string }[] };
 
       return snap.nodes
-        .filter((n) => n.kind === 'file' && n.path.endsWith(ext!) && n.data !== undefined)
-        .map((n) => ({
-          path: n.path,
-          bytes: [...Uint8Array.from(atob(n.data!), (c) => c.charCodeAt(0))],
+        .filter(
+          (node) => node.kind === 'file' && node.path.endsWith(ext!) && node.data !== undefined,
+        )
+        .map((node) => ({
+          path: node.path,
+          bytes: [...Uint8Array.from(atob(node.data!), (character) => character.charCodeAt(0))],
         }));
     },
     [SNAPSHOT_KEY, suffix],
   );
 }
 
-export const asText = (f: Written): string => new TextDecoder().decode(Uint8Array.from(f.bytes));
+export function asText(written: Written): string {
+  return new TextDecoder().decode(Uint8Array.from(written.bytes));
+}
 
 /** Разбирает текст как XML в странице; возвращает корень и весь видимый текст. */
 export async function parseXml(
@@ -230,7 +238,7 @@ export async function inspectPng(
 ): Promise<{ width: number; height: number; colours: number; ink: number; signature: boolean }> {
   return page.evaluate(async (data) => {
     const arr = Uint8Array.from(data);
-    const sig = [137, 80, 78, 71, 13, 10, 26, 10].every((b, i) => arr[i] === b);
+    const sig = [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => arr[i] === byte);
     const bmp = await createImageBitmap(new Blob([arr], { type: 'image/png' }));
     const canvas = document.createElement('canvas');
 
@@ -260,8 +268,9 @@ export async function inspectPng(
   }, bytes);
 }
 
-export const stampText = async (stamp: Locator): Promise<string> =>
-  ((await stamp.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+export async function stampText(stamp: Locator): Promise<string> {
+  return ((await stamp.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+}
 
 /** Открывает окно экспорта на открытой схеме и ждёт, пока оно дочитает папку. */
 export async function openExportDialog(page: Page): Promise<void> {

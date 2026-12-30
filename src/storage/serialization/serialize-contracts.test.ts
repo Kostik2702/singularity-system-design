@@ -11,10 +11,12 @@ import {
 // Expected texts are written by hand from docs/contracts/architecture.md 3.2.3 and 3.2.4: 2-space indent, LF,
 // trailing newline, edge ids in code-unit order, known keys of a contract by its form's tuple, unknown ones after.
 
-const docOf = (
+function docOf(
   edges: Record<string, unknown[]>,
   extra: Record<string, unknown> = {},
-): ContractsFile => ({ formatVersion: 1, schemaId: 'sch_1', edges, ...extra }) as ContractsFile;
+): ContractsFile {
+  return { formatVersion: 1, schemaId: 'sch_1', edges, ...extra } as ContractsFile;
+}
 
 describe('serializeSchema with the contracts index (FR-95)', () => {
   // The text the 0.1.0 serializer (commit 13c748f) writes for this input; produced by running that code, not by hand.
@@ -257,7 +259,9 @@ describe('serializeContracts', () => {
 
     expect(serializeContracts(forward)).toBe(serializeContracts(backward));
     // code units, not numbers: "10" before "9"
-    const keys = [...serializeContracts(forward).matchAll(/^ {4}"([^"]+)":/gm)].map((m) => m[1]);
+    const keys = [...serializeContracts(forward).matchAll(/^ {4}"([^"]+)":/gm)].map(
+      (match) => match[1],
+    );
 
     expect(keys).toEqual(['10', '9', 'e_a', 'e_b']);
   });

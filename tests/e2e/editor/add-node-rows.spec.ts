@@ -2,10 +2,19 @@ import { expect, test, type Page } from '@playwright/test';
 import { canvasOf, nodes, openEmptySheet, tid, NODE_TYPES, type NodeType } from './support';
 
 type Box = { x: number; y: number; width: number; height: number };
-const overlap = (a: Box, b: Box) =>
-  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-const item = (page: Page, type: NodeType) =>
-  page.locator(`[data-testid=palette-item][data-node-type=${type}]`);
+
+function overlap(left: Box, right: Box) {
+  return (
+    left.x < right.x + right.width &&
+    right.x < left.x + left.width &&
+    left.y < right.y + right.height &&
+    right.y < left.y + left.height
+  );
+}
+
+function item(page: Page, type: NodeType) {
+  return page.locator(`[data-testid=palette-item][data-node-type=${type}]`);
+}
 
 /** Enter on the palette item `type`, then the box of the node it added (read from the DOM). */
 async function pressEnter(page: Page, type: NodeType): Promise<Box> {
@@ -25,21 +34,23 @@ async function expectInsideAndClear(page: Page, boxes: Box[]) {
   const sheet = (await canvasOf(page).boundingBox())!;
   const stamp = (await tid(page, 'title-block').boundingBox())!;
 
-  boxes.forEach((b, i) => {
-    const l = `node ${i + 1} at ${b.x},${b.y}`;
+  boxes.forEach((box, i) => {
+    const line = `node ${i + 1} at ${box.x},${box.y}`;
 
-    expect(b.x, `${l}: left`).toBeGreaterThanOrEqual(sheet.x - 0.5);
-    expect(b.y, `${l}: top`).toBeGreaterThanOrEqual(sheet.y - 0.5);
-    expect(b.x + b.width, `${l}: right`).toBeLessThanOrEqual(sheet.x + sheet.width + 0.5);
-    expect(b.y + b.height, `${l}: bottom`).toBeLessThanOrEqual(sheet.y + sheet.height + 0.5);
-    expect(overlap(b, stamp), `${l}: under the stamp`).toBe(false);
+    expect(box.x, `${line}: left`).toBeGreaterThanOrEqual(sheet.x - 0.5);
+    expect(box.y, `${line}: top`).toBeGreaterThanOrEqual(sheet.y - 0.5);
+    expect(box.x + box.width, `${line}: right`).toBeLessThanOrEqual(sheet.x + sheet.width + 0.5);
+    expect(box.y + box.height, `${line}: bottom`).toBeLessThanOrEqual(sheet.y + sheet.height + 0.5);
+    expect(overlap(box, stamp), `${line}: under the stamp`).toBe(false);
   });
 }
 
 function expectNoOverlap(boxes: Box[]) {
   for (let i = 0; i < boxes.length; i++) {
-    for (let j = i + 1; j < boxes.length; j++) {
-      expect(overlap(boxes[i]!, boxes[j]!), `nodes ${i + 1} and ${j + 1} overlap`).toBe(false);
+    for (let index = i + 1; index < boxes.length; index++) {
+      expect(overlap(boxes[i]!, boxes[index]!), `nodes ${i + 1} and ${index + 1} overlap`).toBe(
+        false,
+      );
     }
   }
 }
@@ -49,11 +60,13 @@ function expectRows(boxes: Box[], minSameRow = Math.floor(boxes.length / 2)) {
   let sameRow = 0;
 
   for (let i = 1; i < boxes.length; i++) {
-    const a = boxes[i - 1]!;
-    const b = boxes[i]!;
+    const previous = boxes[i - 1]!;
+    const current = boxes[i]!;
 
-    if (Math.abs(a.y + a.height / 2 - (b.y + b.height / 2)) < 30) {
-      expect(b.x, `node ${i + 1} is right of node ${i} in the row`).toBeGreaterThan(a.x);
+    if (Math.abs(previous.y + previous.height / 2 - (current.y + current.height / 2)) < 30) {
+      expect(current.x, `node ${i + 1} is right of node ${i} in the row`).toBeGreaterThan(
+        previous.x,
+      );
       sameRow++;
     }
   }
@@ -81,7 +94,9 @@ for (const vp of VIEWPORTS) {
       }
 
       info.annotations.push({ type: 'first', description: JSON.stringify(boxes[0]) });
-      const places = new Set(boxes.map((b) => `${Math.round(b.x)},${Math.round(b.y)}`));
+      const places = new Set(
+        boxes.map((nodeBox) => `${Math.round(nodeBox.x)},${Math.round(nodeBox.y)}`),
+      );
 
       expect(places.size, '20 distinct places').toBe(20);
       await expectInsideAndClear(page, boxes);
@@ -90,13 +105,13 @@ for (const vp of VIEWPORTS) {
       expectRows(boxes);
       // the first node: centred on the sheet, as before (UX-01)
       const sheet = (await canvasOf(page).boundingBox())!;
-      const c = boxes[0]!;
+      const box = boxes[0]!;
 
-      expect(Math.abs(c.x + c.width / 2 - (sheet.x + sheet.width / 2))).toBeLessThanOrEqual(
-        c.width,
+      expect(Math.abs(box.x + box.width / 2 - (sheet.x + sheet.width / 2))).toBeLessThanOrEqual(
+        box.width,
       );
-      expect(Math.abs(c.y + c.height / 2 - (sheet.y + sheet.height / 2))).toBeLessThanOrEqual(
-        c.height * 2,
+      expect(Math.abs(box.y + box.height / 2 - (sheet.y + sheet.height / 2))).toBeLessThanOrEqual(
+        box.height * 2,
       );
     });
 
@@ -107,9 +122,9 @@ for (const vp of VIEWPORTS) {
       const boxes: Box[] = [];
 
       for (let i = 0; i < 12; i++) {
-        const t = i % 3 === 1 ? 'note' : NODE_TYPES[i % NODE_TYPES.length]!;
+        const nodeType = i % 3 === 1 ? 'note' : NODE_TYPES[i % NODE_TYPES.length]!;
 
-        boxes.push(await pressEnter(page, t as NodeType));
+        boxes.push(await pressEnter(page, nodeType as NodeType));
       }
 
       await expectInsideAndClear(page, boxes);
@@ -132,9 +147,9 @@ for (const vp of VIEWPORTS) {
       expect(level).toBeGreaterThan(100);
       const boxes: Box[] = [];
       // at 144% 1280x720 holds 4 cells, 1440x900 holds 6
-      const n = vp.height >= 900 ? 6 : 4;
+      const count = vp.height >= 900 ? 6 : 4;
 
-      for (let i = 0; i < n; i++) {
+      for (let i = 0; i < count; i++) {
         boxes.push(await pressEnter(page, 'service'));
       }
 
@@ -153,9 +168,9 @@ for (const vp of VIEWPORTS) {
       const viewport = () =>
         page.locator('[data-canvas-viewport]').getAttribute('data-canvas-viewport');
       const before = await viewport();
-      const c = (await canvasOf(page).boundingBox())!;
+      const canvasBox = (await canvasOf(page).boundingBox())!;
 
-      await page.mouse.move(c.x + 200, c.y + 200);
+      await page.mouse.move(canvasBox.x + 200, canvasBox.y + 200);
       await page.mouse.wheel(150, 200);
       await expect.poll(viewport, 'the wheel panned').not.toBe(before);
       const boxes: Box[] = [];
@@ -206,7 +221,9 @@ for (const vp of VIEWPORTS) {
       }
 
       await expectInsideAndClear(page, boxes);
-      const places = new Set(boxes.map((b) => `${Math.round(b.x)},${Math.round(b.y)}`));
+      const places = new Set(
+        boxes.map((nodeBox) => `${Math.round(nodeBox.x)},${Math.round(nodeBox.y)}`),
+      );
 
       expect(places.size, '9 distinct places').toBe(9);
     });
@@ -220,7 +237,9 @@ for (const vp of VIEWPORTS) {
       }
 
       await expectInsideAndClear(page, boxes);
-      const places = new Set(boxes.map((b) => `${Math.round(b.x)},${Math.round(b.y)}`));
+      const places = new Set(
+        boxes.map((nodeBox) => `${Math.round(nodeBox.x)},${Math.round(nodeBox.y)}`),
+      );
 
       // the distinct cells fill first; afterwards nodes may share a place (documented in addNodeCommand)
       expect(places.size).toBeGreaterThanOrEqual(8);

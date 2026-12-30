@@ -14,14 +14,14 @@ describe('newId', () => {
   // No assertion below can fail by chance. A fixed sample of N ids is checked only for things
   // whose probability of a false failure is far below 1e-12 for a correct generator
   // (36 symbols, 8 positions, so 36^8 = 2.8e12 distinct ids).
-  const N = 5000;
-  const ids = Array.from({ length: N }, () => newId('n'));
+  const COUNT = 5000;
+  const ids = Array.from({ length: COUNT }, () => newId('n'));
   const randomPart = ids.map((id) => id.slice('n_'.length));
 
   it('does not return a constant or a barely varying id', () => {
     // Expected number of colliding pairs is N^2 / (2 * 36^8) = 4.4e-6, so P(3 or more) is about
     // (4.4e-6)^3 / 3! = 1.4e-17. A constant generator gives N - 1 collisions.
-    expect(N - new Set(ids).size).toBeLessThanOrEqual(2);
+    expect(COUNT - new Set(ids).size).toBeLessThanOrEqual(2);
   });
 
   it('uses every symbol of the alphabet in every position (alphabet and padding)', () => {

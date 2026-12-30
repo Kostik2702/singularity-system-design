@@ -12,7 +12,7 @@ async function settledScrollTop(pre: Locator): Promise<number> {
 
   await expect
     .poll(async () => {
-      const cur = await pre.evaluate((n) => n.scrollTop);
+      const cur = await pre.evaluate((element) => element.scrollTop);
       const same = cur === prev;
 
       prev = cur;
@@ -21,7 +21,7 @@ async function settledScrollTop(pre: Locator): Promise<number> {
     })
     .toBe(true);
 
-  return pre.evaluate((n) => n.scrollTop);
+  return pre.evaluate((element) => element.scrollTop);
 }
 
 for (const theme of THEMES) {
@@ -37,16 +37,19 @@ for (const theme of THEMES) {
       const block = item(page, LABEL);
       const pre = block.locator('pre');
       // Контроль: содержимое действительно длиннее окна, иначе прокрутка ничего не доказывает.
-      const geo = await pre.evaluate((n) => ({ sh: n.scrollHeight, ch: n.clientHeight }));
+      const geo = await pre.evaluate((element) => ({
+        sh: element.scrollHeight,
+        ch: element.clientHeight,
+      }));
 
       expect(geo.sh).toBeGreaterThan(geo.ch);
       await expect(pre).toHaveAttribute('role', 'region');
       await expect(block.getByRole('region', { name: ACCESSIBLE_NAME })).toHaveCount(1);
-      expect(await pre.evaluate((n) => n.tabIndex)).toBe(0);
+      expect(await pre.evaluate((element) => element.tabIndex)).toBe(0);
 
       await tabTo(page, pre, { from: block.getByRole('button', { name: 'Copy' }) });
       await expect(pre).toBeFocused();
-      expect(await pre.evaluate((n) => n.scrollTop)).toBe(0);
+      expect(await pre.evaluate((element) => element.scrollTop)).toBe(0);
 
       await page.keyboard.press('PageDown');
       const afterPage = await settledScrollTop(pre);
@@ -54,7 +57,9 @@ for (const theme of THEMES) {
       expect(afterPage).toBeGreaterThan(0);
 
       await page.keyboard.press('ArrowDown');
-      await expect.poll(() => pre.evaluate((n) => n.scrollTop)).toBeGreaterThan(afterPage);
+      await expect
+        .poll(() => pre.evaluate((element) => element.scrollTop))
+        .toBeGreaterThan(afterPage);
       const afterArrow = await settledScrollTop(pre);
 
       expect(afterArrow).toBeGreaterThan(afterPage);
@@ -62,7 +67,9 @@ for (const theme of THEMES) {
       await page.keyboard.press('End');
       const max = geo.sh - geo.ch;
 
-      await expect.poll(() => pre.evaluate((n) => n.scrollTop)).toBeGreaterThanOrEqual(max - 1);
+      await expect
+        .poll(() => pre.evaluate((element) => element.scrollTop))
+        .toBeGreaterThanOrEqual(max - 1);
       expect(await settledScrollTop(pre)).toBeGreaterThan(afterArrow);
     });
 
@@ -72,7 +79,7 @@ for (const theme of THEMES) {
       const res = await new AxeBuilder({ page })
         .include(`[data-gallery-item="${LABEL}"]`)
         .analyze();
-      const bad = res.violations.filter((v) =>
+      const bad = res.violations.filter((violation) =>
         [
           'scrollable-region-focusable',
           'aria-allowed-role',
@@ -80,12 +87,14 @@ for (const theme of THEMES) {
           'aria-prohibited-attr',
           'landmark-unique',
           'region',
-        ].includes(v.id),
+        ].includes(violation.id),
       );
 
-      expect(bad.map((v) => `${v.id}:${v.nodes.map((n) => n.target)}`)).toEqual([]);
+      expect(
+        bad.map((violation) => `${violation.id}:${violation.nodes.map((node) => node.target)}`),
+      ).toEqual([]);
       // Контроль: правило действительно отработало на этой области (оно в passes, а не пропущено).
-      expect(res.passes.some((r) => r.id === 'scrollable-region-focusable')).toBe(true);
+      expect(res.passes.some((pass) => pass.id === 'scrollable-region-focusable')).toBe(true);
     });
   });
 }

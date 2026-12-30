@@ -10,11 +10,11 @@ import { emptyContractsFile } from '@/model/contracts';
 import { ModelError } from '@/model/ops';
 import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore, isInScope, scopeOf } from './store';
 import {
-  clock,
+  createClock,
   contractsDoc,
   contractsOfEdge,
   contractsSchema,
-  field,
+  createField,
   http,
   msg,
   readyDoc,
@@ -31,18 +31,22 @@ function scopeEdges(scope: HistoryScope | null): readonly string[] {
   return scope.edges;
 }
 
-const send = (store: EditorStore, command: EditorCommand) => store.getState().dispatch(command);
+function send(store: EditorStore, command: EditorCommand) {
+  return store.getState().dispatch(command);
+}
 
 function run(store: EditorStore, command: EditorCommand) {
   expect(send(store, command)).toEqual({ ok: true });
 }
 
-const setValue = (
+function setValue(
   edgeId: string,
   contractId: string,
   path: ContractPath,
   value: unknown,
-): EditorCommand => ({ type: 'setContractValue', edgeId, contractId, path, value });
+): EditorCommand {
+  return { type: 'setContractValue', edgeId, contractId, path, value };
+}
 
 /** A document in which `in` carries a message with nothing of its own: `joinQueueMessage` has something to do. */
 function joinable(): ContractsFile {
@@ -54,7 +58,7 @@ function joinable(): ContractsFile {
           id: 'a',
           name: 'M',
           direction: 'forward',
-          extra: { channel: 'c', title: 'T', payload: [field('p1')] },
+          extra: { channel: 'c', title: 'T', payload: [createField('p1')] },
         }),
       ],
       in: [msg({ id: 'b', name: 'M', direction: 'forward', extra: { channel: 'c' } })],
@@ -117,7 +121,7 @@ const CASES: Case[] = [
       edgeId: 'out',
       contractId: 'a',
       path: ['payload'],
-      part: field('p3'),
+      part: createField('p3'),
     },
     schema: false,
     scope: ['out', 'in'],
@@ -199,7 +203,7 @@ describe('contract commands: one history entry with the parts they change (crite
   it('the index of the schema follows the document: add, remove, the last contract of an edge', () => {
     const { store } = readyStore();
     const count = (id: string) =>
-      store.getState().schema.edges.find((e) => e.id === id)?.contractCount;
+      store.getState().schema.edges.find((edge) => edge.id === id)?.contractCount;
 
     run(store, { type: 'addContract', edgeId: 'web', contract: http('h3') });
     expect(count('web')).toBe(3);
@@ -514,7 +518,7 @@ describe('typing into a field (criterion 4)', () => {
 });
 
 describe('the phases of the contracts (criterion 5)', () => {
-  const fresh = () => createEditorStore(contractsSchema(), { now: clock().now });
+  const fresh = () => createEditorStore(contractsSchema(), { now: createClock().now });
   const doc = (): { kind: 'doc'; doc: ContractsFile } => ({ kind: 'doc', doc: contractsDoc() });
 
   it('starts unloaded and without a document', () => {
@@ -690,7 +694,10 @@ describe('the phases of the contracts (criterion 5)', () => {
 
     store.getState().settleContractsLoad(token, { kind: 'absent', path: 'c.json' });
     expect(store.getState().contracts.kind).toBe('ready');
-    expect(store.getState().schema.edges.map((e) => 'contractCount' in e)).toEqual([false, false]);
+    expect(store.getState().schema.edges.map((edge) => 'contractCount' in edge)).toEqual([
+      false,
+      false,
+    ]);
   });
 
   it('blocked: the phase carries the reason', () => {
@@ -743,21 +750,21 @@ describe('the settle of a load changes nothing in the history (criterion 6; С-1
     const schema = contractsSchema();
     const wrong = {
       ...schema,
-      edges: schema.edges.map((e) => {
-        if (e.id === 'web') {
-          return { ...e, contractCount: 9 };
+      edges: schema.edges.map((edge) => {
+        if (edge.id === 'web') {
+          return { ...edge, contractCount: 9 };
         }
 
-        if (e.id === 'in') {
-          return { ...e, contractCount: undefined };
+        if (edge.id === 'in') {
+          return { ...edge, contractCount: undefined };
         }
 
-        return e;
+        return edge;
       }),
     };
     const doc = { ...contractsDoc(), edges: { ...contractsDoc().edges, ghost: [http('g1')] } };
-    const c = clock();
-    const store = createEditorStore(wrong, { now: c.now });
+    const clock = createClock();
+    const store = createEditorStore(wrong, { now: clock.now });
 
     return { store, doc };
   }
@@ -771,7 +778,7 @@ describe('the settle of a load changes nothing in the history (criterion 6; С-1
 
     expect(Object.keys(loaded.edges).sort()).toEqual(['elsewhere', 'in', 'out', 'web']);
     const counts = Object.fromEntries(
-      store.getState().schema.edges.map((e) => [e.id, e.contractCount]),
+      store.getState().schema.edges.map((edge) => [edge.id, edge.contractCount]),
     );
 
     expect(counts).toMatchObject({ web: 2, in: 1, out: 1, elsewhere: 1 });
@@ -828,7 +835,7 @@ describe('the settle of a load changes nothing in the history (criterion 6; С-1
     store.getState().undo();
     store.getState().undo();
     expect(store.getState().canUndo).toBe(false);
-    expect(store.getState().schema.edges.find((e) => e.id === 'web')?.contractCount).toBe(2);
+    expect(store.getState().schema.edges.find((edge) => edge.id === 'web')?.contractCount).toBe(2);
   });
 
   it('keeps the record of an edge that left the schema in this session, and of one added in it', () => {
@@ -937,14 +944,16 @@ describe('releaseContracts (criterion 7)', () => {
     const state = store.getState();
     const wrong = {
       ...state.schema,
-      edges: state.schema.edges.map((e) => (e.id === 'web' ? { ...e, contractCount: 7 } : e)),
+      edges: state.schema.edges.map((edge) =>
+        edge.id === 'web' ? { ...edge, contractCount: 7 } : edge,
+      ),
     };
 
     store.setState({ schema: wrong });
     expect(store.getState().releaseContracts()).toBe(true);
     const after = store.getState();
 
-    expect(after.schema.edges.find((e) => e.id === 'web')?.contractCount).toBe(2);
+    expect(after.schema.edges.find((edge) => edge.id === 'web')?.contractCount).toBe(2);
     expect([after.schemaRev, after.canUndo, after.isDirty]).toEqual([
       state.schemaRev,
       false,
@@ -986,7 +995,7 @@ describe('the schema commands leave the contracts alone (criterion 8; С-11)', (
     { type: 'setEdgeWaypoints', id: 'web', waypoints: [{ x: 1, y: 2 }] },
   ];
 
-  it.each(SCHEMA_COMMANDS.map((c) => [c.type, c] as const))(
+  it.each(SCHEMA_COMMANDS.map((command) => [command.type, command] as const))(
     '%s: the same phase object and the same document; the scope is the schema',
     (_type, command) => {
       const { store } = readyStore();
@@ -1010,11 +1019,11 @@ describe('the schema commands leave the contracts alone (criterion 8; С-11)', (
     const before = written(store);
 
     run(store, { type: 'removeEdges', ids: ['web'] });
-    expect(store.getState().schema.edges.some((e) => e.id === 'web')).toBe(false);
+    expect(store.getState().schema.edges.some((edge) => edge.id === 'web')).toBe(false);
     expect(written(store).contracts).toBe(before.contracts);
     store.getState().undo();
     expect(written(store)).toEqual(before);
-    expect(store.getState().schema.edges.find((e) => e.id === 'web')?.contractCount).toBe(2);
+    expect(store.getState().schema.edges.find((edge) => edge.id === 'web')?.contractCount).toBe(2);
   });
 
   it('the same while the contracts are not loaded: the record is not an orphan after the load', () => {
@@ -1026,7 +1035,7 @@ describe('the schema commands leave the contracts alone (criterion 8; С-11)', (
     store.getState().settleContractsLoad(token, { kind: 'doc', doc: contractsDoc() });
     expect(contractsOfEdge(store, 'web')).toHaveLength(2);
     store.getState().undo();
-    expect(store.getState().schema.edges.find((e) => e.id === 'web')?.contractCount).toBe(2);
+    expect(store.getState().schema.edges.find((edge) => edge.id === 'web')?.contractCount).toBe(2);
     expect(store.getState().hasUnsavedSchema).toBe(false);
   });
 
@@ -1043,17 +1052,17 @@ describe('the schema commands leave the contracts alone (criterion 8; С-11)', (
 
 describe('the index after an undo or a redo while the document is held (С-18)', () => {
   const countOf = (store: EditorStore, id: string) =>
-    store.getState().schema.edges.find((e) => e.id === id)?.contractCount;
+    store.getState().schema.edges.find((edge) => edge.id === id)?.contractCount;
 
   /** The index of `web` on disk says 5, the document has 2; `web` is removed before the load (the case K7.6). */
   function removedBeforeLoad() {
     const schema = contractsSchema();
     const stale = {
       ...schema,
-      edges: schema.edges.map((e) => (e.id === 'web' ? { ...e, contractCount: 5 } : e)),
+      edges: schema.edges.map((edge) => (edge.id === 'web' ? { ...edge, contractCount: 5 } : edge)),
     };
-    const c = clock();
-    const store = createEditorStore(stale, { now: c.now });
+    const clock = createClock();
+    const store = createEditorStore(stale, { now: clock.now });
 
     run(store, { type: 'removeEdges', ids: ['web'] });
     store.getState().markSaved('schema');
@@ -1086,7 +1095,7 @@ describe('the index after an undo or a redo while the document is held (С-18)',
     // the redo takes the edge away again, and a second undo brings it back right as before
     store.getState().redo();
     expect(countOf(store, 'web')).toBeUndefined();
-    expect(store.getState().schema.edges.some((e) => e.id === 'web')).toBe(false);
+    expect(store.getState().schema.edges.some((edge) => edge.id === 'web')).toBe(false);
     store.getState().undo();
     expect(countOf(store, 'web')).toBe(2);
   });
@@ -1123,7 +1132,7 @@ describe('the index after an undo or a redo while the document is held (С-18)',
     const schema = contractsSchema();
     const stale = {
       ...schema,
-      edges: schema.edges.map((e) => (e.id === 'web' ? { ...e, contractCount: 5 } : e)),
+      edges: schema.edges.map((edge) => (edge.id === 'web' ? { ...edge, contractCount: 5 } : edge)),
     };
     const store = createEditorStore(stale);
 

@@ -20,7 +20,7 @@ import {
 import { answerPicker } from './foreign-picker';
 import { alerts, expectState, schemaItem, tid } from './support';
 
-const T: Record<Lang, Record<string, string>> = {
+const TEXTS: Record<Lang, Record<string, string>> = {
   ru: {
     reason: `В этой папке теперь другой проект, поэтому приложение ничего в неё не записало. Несохранённые правки, если они есть, остались только в этом окне. Чтобы сохранить их, переименуйте новую папку, верните на её место прежнюю и нажмите «Сохранить». Чтобы работать с новым проектом, вернитесь к списку проектов и откройте его. Файл: ${MANIFEST}`,
     failed: 'Не удалось сохранить схему. Правки остались несохранёнными.',
@@ -71,7 +71,7 @@ async function moveNode(page: Page, name = 'Web App'): Promise<void> {
 
 /** The red strip says the reason in the words of the owner and nothing of the usual advice. */
 async function told(page: Page, lang: Lang): Promise<void> {
-  const strip = alerts(page).filter({ hasText: T[lang].reason! });
+  const strip = alerts(page).filter({ hasText: TEXTS[lang].reason! });
 
   await expect(strip.first()).toBeVisible({ timeout: 10_000 });
 
@@ -80,8 +80,9 @@ async function told(page: Page, lang: Lang): Promise<void> {
   }
 }
 
-const destroyed = (page: Page) =>
-  page.evaluate(() => (window as unknown as Fake).__FAKE_TAURI__.destroyed);
+function destroyed(page: Page) {
+  return page.evaluate(() => (window as unknown as Fake).__FAKE_TAURI__.destroyed);
+}
 
 const ACTIONS: Record<string, (page: Page) => Promise<void>> = {
   async 'двигает узел и ждёт автосохранения'(page) {
@@ -112,7 +113,7 @@ const ACTIONS: Record<string, (page: Page) => Promise<void>> = {
 };
 
 for (const [lang, action] of [
-  ...Object.keys(ACTIONS).map((a) => ['ru', a] as const),
+  ...Object.keys(ACTIONS).map((key) => ['ru', key] as const),
   ['en', 'двигает узел и ждёт автосохранения'] as const,
   ['uk', 'двигает узел и ждёт автосохранения'] as const,
 ]) {
@@ -145,8 +146,10 @@ for (const lang of LANGS) {
     await tid(page, 'btn-back').click();
     const dialog = page.getByRole('dialog');
 
-    await expect(dialog.getByRole('alert')).toHaveText(`${T[lang].failed} ${T[lang].reason}`);
-    await expect(tid(page, 'leave-discard')).toHaveText(T[lang].discard!);
+    await expect(dialog.getByRole('alert')).toHaveText(
+      `${TEXTS[lang].failed} ${TEXTS[lang].reason}`,
+    );
+    await expect(tid(page, 'leave-discard')).toHaveText(TEXTS[lang].discard!);
     await tid(page, 'leave-discard').click();
     const row = tid(page, 'project-row').filter({ hasText: 'Chat' });
 
@@ -191,7 +194,7 @@ for (const lang of LANGS) {
     await expect(tid(page, 'close-guard-dialog')).toBeVisible();
     const alert = page.getByRole('dialog').getByRole('alert');
 
-    await expect(alert).toHaveText(`${T[lang].failed} ${T[lang].reason}`);
+    await expect(alert).toHaveText(`${TEXTS[lang].failed} ${TEXTS[lang].reason}`);
     expect(await destroyed(page)).toBe(0);
     await tid(page, 'close-guard-discard').click();
     await expect.poll(() => destroyed(page)).toBe(1);
@@ -207,17 +210,17 @@ for (const lang of LANGS) {
     await expect(tid(page, 'contracts-block-text')).toBeVisible();
     const view = tid(page, 'contracts-view');
 
-    await expect(view).not.toContainText(T[lang].reason!);
-    await view.getByRole('button', { name: T[lang].startOver!, exact: true }).click();
+    await expect(view).not.toContainText(TEXTS[lang].reason!);
+    await view.getByRole('button', { name: TEXTS[lang].startOver!, exact: true }).click();
     await page
       .getByRole('dialog')
-      .getByRole('button', { name: T[lang].startOver!, exact: true })
+      .getByRole('button', { name: TEXTS[lang].startOver!, exact: true })
       .click();
-    await expect(view).toContainText(T[lang].reason!);
+    await expect(view).toContainText(TEXTS[lang].reason!);
     await expect(tid(page, 'contracts-block-text')).toBeVisible();
     await expect(view).not.toContainText('project_mismatch');
     expect(await folder(page)).toEqual(NEW);
-    await view.getByRole('button', { name: T[lang].toSchema!, exact: true }).first().click();
+    await view.getByRole('button', { name: TEXTS[lang].toSchema!, exact: true }).first().click();
     await expect(tid(page, 'canvas-node').filter({ hasText: 'Web App' })).toBeVisible();
     await expectFakeComplete(page);
   });
@@ -246,20 +249,20 @@ for (const lang of LANGS) {
     const run = async (scope: string) => {
       await tid(page, 'btn-export').first().click();
       await expect(tid(page, 'export-folder')).toHaveText(OUT);
-      await tid(page, 'export-scope').getByText(T[lang][scope]!, { exact: true }).click();
+      await tid(page, 'export-scope').getByText(TEXTS[lang][scope]!, { exact: true }).click();
       await tid(page, 'export-format-markdown').click();
       await tid(page, 'export-run').click();
     };
 
     await run('whole');
     await expect(tid(page, 'export-error')).toContainText(
-      `${T[lang].exportFailed} ${T[lang].reason}`,
+      `${TEXTS[lang].exportFailed} ${TEXTS[lang].reason}`,
       { timeout: 30_000 },
     );
     expect((await tid(page, 'export-error').innerText()).match(WRONG)).toBeNull();
     expect(await folder(page)).toEqual(NEW);
     const added = async () =>
-      Object.keys(await diskFiles(page)).filter((p) => !(p in before) && p.endsWith('.md'));
+      Object.keys(await diskFiles(page)).filter((key) => !(key in before) && key.endsWith('.md'));
 
     expect(await added()).toEqual([]);
     await tid(page, 'export-cancel').click();
@@ -295,7 +298,7 @@ for (const lang of LANGS) {
     await swap(page, was);
     await tid(page, 'btn-save').click();
     await expectState(page, 'saved');
-    await expect(alerts(page).filter({ hasText: T[lang].reason! })).toHaveCount(0);
+    await expect(alerts(page).filter({ hasText: TEXTS[lang].reason! })).toHaveCount(0);
     const files = await folder(page);
 
     expect(Object.keys(files).sort()).toEqual(Object.keys(OLD).sort());

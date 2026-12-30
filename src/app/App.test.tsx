@@ -14,10 +14,9 @@ import { createProject, createSchema, loadSchema, openProject } from '@/storage/
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/settings';
 import { App } from './App';
 
-const loader =
-  (platform: Platform): PlatformLoader =>
-  async () =>
-    platform;
+function loader(platform: Platform): PlatformLoader {
+  return async () => platform;
+}
 
 let captured: AppContextValue | null = null;
 
@@ -79,8 +78,9 @@ async function seed(settings: Partial<Settings>, storage = new MemoryStorage()) 
   return storage;
 }
 
-const reread = async (storage: MemoryStorage) =>
-  (await loadSettings(storage, SETTINGS_PATH)).settings;
+async function reread(storage: MemoryStorage) {
+  return (await loadSettings(storage, SETTINGS_PATH)).settings;
+}
 
 describe('App startup', () => {
   it('shows the loading text first, then the project list', async () => {
@@ -105,7 +105,7 @@ describe('App startup', () => {
     await storage.writeText(SETTINGS_PATH, '{ not json');
     render(<App platform={loader(makePlatform(storage))} />);
     await screen.findByRole('heading', { name: 'Projects' });
-    expect(captured?.settingsWarnings.map((w) => w.code)).toEqual(['invalid_json']);
+    expect(captured?.settingsWarnings.map((warning) => warning.code)).toEqual(['invalid_json']);
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(await storage.readText(SETTINGS_PATH)).toBe('{ not json');
   });
@@ -421,8 +421,8 @@ describe('closing the window with unsaved work', () => {
     const unlisten = vi.fn();
     const platform: Platform = {
       ...makePlatform(storage),
-      onCloseRequested: async (h) => {
-        handler = h;
+      onCloseRequested: async (closeHandler) => {
+        handler = closeHandler;
 
         return unlisten;
       },
@@ -571,8 +571,8 @@ describe('closing the window waits for the settings write', () => {
     let handler: CloseRequestHandler | null = null;
     const platform: Platform = {
       ...makePlatform(storage),
-      onCloseRequested: async (h) => {
-        handler = h;
+      onCloseRequested: async (closeHandler) => {
+        handler = closeHandler;
 
         return () => {};
       },
@@ -772,8 +772,8 @@ describe('closing the window during a rename of a schema', () => {
     let handler: CloseRequestHandler | null = null;
     const platform: Platform = {
       ...makePlatform(storage),
-      onCloseRequested: async (h) => {
-        handler = h;
+      onCloseRequested: async (closeHandler) => {
+        handler = closeHandler;
 
         return () => {};
       },
@@ -832,7 +832,7 @@ describe('closing the window during a rename of a schema', () => {
       throw new Error('reopen');
     }
 
-    expect(opened.value.manifest.schemas.map((e) => e.name)).toEqual(['Overview']);
+    expect(opened.value.manifest.schemas.map((entry) => entry.name)).toEqual(['Overview']);
     const loaded = await loadSchema(storage, opened.value, made.value.schema.id);
 
     if (!loaded.ok) {
@@ -880,8 +880,8 @@ describe('closing the window around the end of an editor screen', () => {
     let handler: CloseRequestHandler | null = null;
     const platform: Platform = {
       ...makePlatform(storage),
-      onCloseRequested: async (h) => {
-        handler = h;
+      onCloseRequested: async (closeHandler) => {
+        handler = closeHandler;
 
         return () => {};
       },
@@ -904,7 +904,9 @@ describe('closing the window around the end of an editor screen', () => {
     const drain = drainInAct;
     const savedNodes = async () => {
       const manifest = JSON.parse(await storage.readText(`${created.value.dir}/project.json`));
-      const entry = manifest.schemas.find((e: { id: string }) => e.id === made.value.schema.id);
+      const entry = manifest.schemas.find(
+        (schema: { id: string }) => schema.id === made.value.schema.id,
+      );
       const file = JSON.parse(await storage.readText(`${created.value.dir}/${entry.file}`));
 
       return file.nodes.length as number;
@@ -1208,7 +1210,7 @@ describe('retry after the editor screen failed', () => {
     await waitFor(() => expect(schemaNames()).toHaveLength(2));
     const manifest = await manifestOf(storage, dir);
 
-    expect(manifest.schemas.map((e) => e.name)).toEqual(['Diagram 1', 'Second']);
+    expect(manifest.schemas.map((entry) => entry.name)).toEqual(['Diagram 1', 'Second']);
   });
 
   it('shows a rename and a deletion made before the failure', async () => {
@@ -1232,7 +1234,7 @@ describe('retry after the editor screen failed', () => {
     await crashAndRetry();
     await screen.findByTestId('title-block');
     expect(schemaNames()).toEqual(['Overview', 'Gamma']);
-    expect((await manifestOf(storage, dir)).schemas.map((e) => e.name)).toEqual([
+    expect((await manifestOf(storage, dir)).schemas.map((entry) => entry.name)).toEqual([
       'Overview',
       'Gamma',
     ]);

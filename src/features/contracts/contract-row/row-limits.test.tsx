@@ -1,7 +1,14 @@
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import { edge, http, mount, newStore, node, rowButton } from '@/features/contracts/test-support';
+import {
+  createEdge,
+  http,
+  mount,
+  newStore,
+  createNode,
+  rowButton,
+} from '@/features/contracts/test-support';
 
 afterEach(cleanup);
 
@@ -9,8 +16,8 @@ const selection = { kind: 'edge', edgeId: 'e1' } as const;
 
 async function onlyRow(type: string, contract: Contract): Promise<HTMLElement> {
   const store = newStore(
-    [node('web', 'client', 'Web'), node('api', 'service', 'API')],
-    [edge({ id: 'e1', type, from: 'web', to: 'api' })],
+    [createNode('web', 'client', 'Web'), createNode('api', 'service', 'API')],
+    [createEdge({ id: 'e1', type, from: 'web', to: 'api' })],
     { e1: [contract] },
   );
 

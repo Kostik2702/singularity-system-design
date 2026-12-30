@@ -15,7 +15,7 @@ const ALL = [...GOOD, ...APP_ONLY];
 describe('reference contracts files (hand-written from architecture 3.2.3)', () => {
   it('the inventory matches the directory (a file cannot silently drop out)', () => {
     const files = readdirSync(FIX)
-      .filter((f) => f.endsWith('.contracts.json'))
+      .filter((file) => file.endsWith('.contracts.json'))
       .sort();
 
     expect(files).toEqual([...ALL].sort());
@@ -25,26 +25,26 @@ describe('reference contracts files (hand-written from architecture 3.2.3)', () 
     const value: unknown = JSON.parse(readText(FIX, name));
 
     expect(ContractsFileSchema.safeParse(value).success).toBe(true);
-    const r = parseContractsFile(value);
+    const result = parseContractsFile(value);
 
-    expect(r.ok).toBe(true);
+    expect(result.ok).toBe(true);
   });
 
   it.each(GOOD)('%s passes Ajv over schema/contracts.schema.json', (name) => {
-    const v = ajvContracts(JSON.parse(readText(FIX, name)));
+    const contracts = ajvContracts(JSON.parse(readText(FIX, name)));
 
-    expect(v.messages).toEqual([]);
-    expect(v.valid).toBe(true);
+    expect(contracts.messages).toEqual([]);
+    expect(contracts.valid).toBe(true);
   });
 
   it.each(ALL)(
     '%s: the app parse keeps the value (nothing dropped, nothing added, key order kept)',
     (name) => {
       const value: unknown = JSON.parse(readText(FIX, name));
-      const r = parseContractsFile(value);
+      const result = parseContractsFile(value);
 
-      expect(r.ok && r.data).toEqual(value);
-      expect(r.ok && JSON.stringify(r.data)).toBe(JSON.stringify(value));
+      expect(result.ok && result.data).toEqual(value);
+      expect(result.ok && JSON.stringify(result.data)).toBe(JSON.stringify(value));
     },
   );
 
@@ -52,10 +52,10 @@ describe('reference contracts files (hand-written from architecture 3.2.3)', () 
     const value = JSON.parse(readText(FIX, 'unknown.contracts.json')) as {
       edges: Record<string, unknown[]>;
     };
-    const v = ajvContracts(value);
+    const contracts = ajvContracts(value);
 
-    expect(v.valid).toBe(false);
-    expect(v.messages.every((m) => m.startsWith('/edges/e_1/0'))).toBe(true);
+    expect(contracts.valid).toBe(false);
+    expect(contracts.messages.every((message) => message.startsWith('/edges/e_1/0'))).toBe(true);
     value.edges.e_1 = value.edges.e_1!.slice(1);
     expect(ajvContracts(value).messages).toEqual([]);
   });
@@ -64,28 +64,32 @@ describe('reference contracts files (hand-written from architecture 3.2.3)', () 
     const value = JSON.parse(readText(FIX, 'all-forms.contracts.json')) as {
       edges: Record<string, { form: string }[]>;
     };
-    const forms = new Set(Object.values(value.edges).flatMap((l) => l.map((c) => c.form)));
+    const forms = new Set(
+      Object.values(value.edges).flatMap((list) => list.map((contract) => contract.form)),
+    );
 
     expect([...forms].sort()).toEqual(['async', 'data', 'generic', 'grpc', 'http', 'websocket']);
   });
 });
 
-const good = (): Record<string, unknown> =>
-  JSON.parse(readText(FIX, 'all-forms.contracts.json')) as Record<string, unknown>;
+function good(): Record<string, unknown> {
+  return JSON.parse(readText(FIX, 'all-forms.contracts.json')) as Record<string, unknown>;
+}
 
-const without = (f: Record<string, unknown>, key: string): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(f).filter(([k]) => k !== key));
+function without(field: Record<string, unknown>, key: string): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(field).filter(([keyName]) => keyName !== key));
+}
 
 describe('negative cases: both validators reject what JSON Schema can express', () => {
-  const BOTH: [string, (f: Record<string, unknown>) => unknown][] = [
-    ['formatVersion 2', (f) => ({ ...f, formatVersion: 2 })],
-    ['formatVersion "1"', (f) => ({ ...f, formatVersion: '1' })],
-    ['no formatVersion', (f) => without(f, 'formatVersion')],
-    ['no schemaId', (f) => without(f, 'schemaId')],
-    ['empty schemaId', (f) => ({ ...f, schemaId: '' })],
-    ['no edges', (f) => without(f, 'edges')],
-    ['edges is an array', (f) => ({ ...f, edges: [] })],
-    ['an edge entry is not an array', (f) => ({ ...f, edges: { e: {} } })],
+  const BOTH: [string, (file: Record<string, unknown>) => unknown][] = [
+    ['formatVersion 2', (file) => ({ ...file, formatVersion: 2 })],
+    ['formatVersion "1"', (file) => ({ ...file, formatVersion: '1' })],
+    ['no formatVersion', (file) => without(file, 'formatVersion')],
+    ['no schemaId', (file) => without(file, 'schemaId')],
+    ['empty schemaId', (file) => ({ ...file, schemaId: '' })],
+    ['no edges', (file) => without(file, 'edges')],
+    ['edges is an array', (file) => ({ ...file, edges: [] })],
+    ['an edge entry is not an array', (file) => ({ ...file, edges: { e: {} } })],
     ['root is an array', () => []],
     ['root is null', () => null],
   ];
@@ -104,12 +108,12 @@ describe('negative cases: both validators reject what JSON Schema can express', 
       '{"formatVersion":1,"schemaId":"s","edges":{"e":[{"id":"c","form":"http","method":"GET","path":"/","body":[{"id":"p","name":"n","type":"t","__proto__":1}]}]}}',
     ];
 
-    for (const t of texts) {
-      const value: unknown = JSON.parse(t);
-      const r = parseContractsFile(value);
+    for (const text of texts) {
+      const value: unknown = JSON.parse(text);
+      const result = parseContractsFile(value);
 
-      expect(r.ok).toBe(false);
-      expect(!r.ok && r.errors.some((e) => e.code === 'reserved_key')).toBe(true);
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.errors.some((issue) => issue.code === 'reserved_key')).toBe(true);
       expect(ajvContracts(value).valid).toBe(true); // app-only rejection, as for schema/project files
     }
 
@@ -123,9 +127,11 @@ describe('negative cases: both validators reject what JSON Schema can express', 
   });
 
   it('the unknown file keeps `constructor` as an ordinary edge id and the unknown top key', () => {
-    const r = parseContractsFile(JSON.parse(readText(FIX, 'unknown.contracts.json')));
+    const result = parseContractsFile(JSON.parse(readText(FIX, 'unknown.contracts.json')));
 
-    expect(r.ok && Object.keys(r.data.edges)).toEqual(['e_1', 'constructor']);
-    expect(r.ok && (r.data as Record<string, unknown>).futureTop).toStrictEqual({ a: [1, 2] });
+    expect(result.ok && Object.keys(result.data.edges)).toEqual(['e_1', 'constructor']);
+    expect(result.ok && (result.data as Record<string, unknown>).futureTop).toStrictEqual({
+      a: [1, 2],
+    });
   });
 });

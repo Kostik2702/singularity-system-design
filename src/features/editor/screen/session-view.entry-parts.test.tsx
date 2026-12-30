@@ -102,8 +102,13 @@ async function setup() {
   return { contracts, report };
 }
 
-const enter = () => fireEvent.click(screen.getByTestId('contracts-entry'));
-const view = () => screen.queryByTestId('contracts-view');
+function enter() {
+  return fireEvent.click(screen.getByTestId('contracts-entry'));
+}
+
+function view() {
+  return screen.queryByTestId('contracts-view');
+}
 
 describe('SessionView: a failed part of the code is not "loaded" (SSD-875, S-4)', () => {
   it.each(['./contracts-branch', './session-contracts', '@/features/contracts'])(

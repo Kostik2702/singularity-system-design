@@ -21,12 +21,17 @@ const SWING = 24;
 
 const nodeTypes = ['service', 'client', 'database', 'cache', 'queue', 'gateway', 'external'];
 const edgeTypes = ['http', 'grpc', 'data', 'async', 'websocket', 'generic'];
-const pad = (n: number): string => String(n).padStart(3, '0');
 
-const corner = (i: number) => ({
-  x: ORIGIN_X + (i % COLS) * STEP_X,
-  y: ORIGIN_Y + Math.floor(i / COLS) * STEP_Y,
-});
+function pad(index: number): string {
+  return String(index).padStart(3, '0');
+}
+
+function corner(i: number) {
+  return {
+    x: ORIGIN_X + (i % COLS) * STEP_X,
+    y: ORIGIN_Y + Math.floor(i / COLS) * STEP_Y,
+  };
+}
 
 const nodes = Array.from({ length: NODES }, (_, i) => ({
   id: `n_${pad(i)}`,
@@ -47,40 +52,40 @@ for (let i = 0; i + COLS < NODES && pairs.length < EDGES; i++) {
   pairs.push([i, i + COLS]);
 }
 
-const edges = pairs.map(([a, b], k) => ({
-  id: `e_${pad(k)}`,
-  type: edgeTypes[k % edgeTypes.length],
-  from: { node: `n_${pad(a)}` },
-  to: { node: `n_${pad(b)}` },
-  ...(k % 5 === 0 ? { name: `Link ${pad(k)}` } : {}),
+const edges = pairs.map(([from, to], position) => ({
+  id: `e_${pad(position)}`,
+  type: edgeTypes[position % edgeTypes.length],
+  from: { node: `n_${pad(from)}` },
+  to: { node: `n_${pad(to)}` },
+  ...(position % 5 === 0 ? { name: `Link ${pad(position)}` } : {}),
 }));
 
 /** Изломы на прямой от ручки до ручки (по строке — правая к левой, по столбцу — нижняя к верхней). */
-function bends(k: number): Array<{ x: number; y: number }> {
-  if (k % 2 !== 0) {
+function bends(position: number): Array<{ x: number; y: number }> {
+  if (position % 2 !== 0) {
     return [];
   }
 
-  const count = 2 + ((k / 2) % 3);
-  const [a, b] = pairs[k]!;
-  const from = corner(a);
-  const to = corner(b);
-  const horizontal = b === a + 1;
+  const count = 2 + ((position / 2) % 3);
+  const [first, second] = pairs[position]!;
+  const from = corner(first);
+  const to = corner(second);
+  const horizontal = second === first + 1;
   const points: Array<{ x: number; y: number }> = [];
 
-  for (let j = 1; j <= count; j++) {
-    const t = j / (count + 1);
-    const swing = j % 2 === 1 ? -SWING : SWING;
+  for (let step = 1; step <= count; step++) {
+    const ratio = step / (count + 1);
+    const swing = step % 2 === 1 ? -SWING : SWING;
 
     points.push(
       horizontal
         ? {
-            x: Math.round(from.x + NODE_W + (to.x - from.x - NODE_W) * t),
+            x: Math.round(from.x + NODE_W + (to.x - from.x - NODE_W) * ratio),
             y: from.y + NODE_H / 2 + swing,
           }
         : {
             x: from.x + NODE_W / 2 + swing,
-            y: Math.round(from.y + NODE_H + (to.y - from.y - NODE_H) * t),
+            y: Math.round(from.y + NODE_H + (to.y - from.y - NODE_H) * ratio),
           },
     );
   }
@@ -89,8 +94,10 @@ function bends(k: number): Array<{ x: number; y: number }> {
 }
 
 const layout = {
-  nodes: Object.fromEntries(nodes.map((n, i) => [n.id, corner(i)])),
-  edges: Object.fromEntries(edges.map((e, k) => [e.id, { waypoints: bends(k) }])),
+  nodes: Object.fromEntries(nodes.map((node, i) => [node.id, corner(i)])),
+  edges: Object.fromEntries(
+    edges.map((edge, position) => [edge.id, { waypoints: bends(position) }]),
+  ),
 };
 
 const sheet = {

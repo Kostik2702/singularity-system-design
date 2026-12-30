@@ -38,8 +38,13 @@ const WORDS = 'Payment flow between shops and banks '.repeat(6).slice(0, 199);
 const OTHER = 'Delivery';
 const HEIGHT = 800;
 
-const dialog = (page: Page): Locator => page.getByRole('dialog');
-const answers = (page: Page): Locator => dialog(page).getByRole('button');
+function dialog(page: Page): Locator {
+  return page.getByRole('dialog');
+}
+
+function answers(page: Page): Locator {
+  return dialog(page).getByRole('button');
+}
 
 type Paths = { cPath: string; sPath: string };
 
@@ -56,7 +61,7 @@ async function openNamed(page: Page, name: string): Promise<Paths> {
 async function takeOut(page: Page, paths: Paths): Promise<void> {
   const manifest = paths.cPath.replace(/\/schemas\/.*$/, '/project.json');
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
-  const schemas = raw.schemas.filter((s) => !paths.sPath.endsWith(s.file));
+  const schemas = raw.schemas.filter((schema) => !paths.sPath.endsWith(schema.file));
 
   expect(schemas).toHaveLength(raw.schemas.length - 1);
   await page.evaluate(
@@ -144,8 +149,8 @@ async function openCase(page: Page, { title, open }: Case, name: string): Promis
 }
 
 /** Окно, его прокрутка и всё, что нарисовано текстом: слова за краем окна и слова, разорванные переносом. */
-const measure = (panel: Locator) =>
-  panel.evaluate((el) => {
+function measure(panel: Locator) {
+  return panel.evaluate((el) => {
     const box = el.getBoundingClientRect();
     const outside: string[] = [];
     const torn: string[] = [];
@@ -168,13 +173,13 @@ const measure = (panel: Locator) =>
 
         range.setStart(node, match.index);
         range.setEnd(node, match.index + match[0].length);
-        const lines = [...range.getClientRects()].filter((r) => r.width > 0);
+        const lines = [...range.getClientRects()].filter((rect) => rect.width > 0);
 
-        if (new Set(lines.map((r) => Math.round(r.top))).size > 1) {
+        if (new Set(lines.map((rect) => Math.round(rect.top))).size > 1) {
           torn.push(match[0]);
         }
 
-        if (lines.some((r) => r.left < box.left || r.right > box.right)) {
+        if (lines.some((rect) => rect.left < box.left || rect.right > box.right)) {
           outside.push(match[0]);
         }
       }
@@ -195,19 +200,20 @@ const measure = (panel: Locator) =>
       clipped,
     };
   });
+}
 
 type Measured = Awaited<ReturnType<typeof measure>>;
 
 /** Всё содержимое внутри окна, окно на экране, прокручивать нечего. */
-function expectInside(m: Measured): void {
-  expect(m.outside, 'слова за краем окна').toEqual([]);
-  expect(m.sideways, 'прокрутка вбок').toBe(0);
-  expect(m.down, 'прокрутка вниз').toBe(0);
-  expect(m.clipped, 'текст с многоточием').toBe(0);
-  expect(m.left).toBeGreaterThanOrEqual(0);
-  expect(m.top).toBeGreaterThanOrEqual(0);
-  expect(m.right).toBeLessThanOrEqual(m.screen.width);
-  expect(m.bottom).toBeLessThanOrEqual(m.screen.height);
+function expectInside(measured: Measured): void {
+  expect(measured.outside, 'слова за краем окна').toEqual([]);
+  expect(measured.sideways, 'прокрутка вбок').toBe(0);
+  expect(measured.down, 'прокрутка вниз').toBe(0);
+  expect(measured.clipped, 'текст с многоточием').toBe(0);
+  expect(measured.left).toBeGreaterThanOrEqual(0);
+  expect(measured.top).toBeGreaterThanOrEqual(0);
+  expect(measured.right).toBeLessThanOrEqual(measured.screen.width);
+  expect(measured.bottom).toBeLessThanOrEqual(measured.screen.height);
 }
 
 async function expectAnswersSeen(page: Page, count: number): Promise<void> {
@@ -229,13 +235,13 @@ for (const [one, count] of [
 
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: HEIGHT });
-      const m = await measure(dialog(page));
+      const measured = await measure(dialog(page));
 
-      expect(m.screen.width).toBe(width);
-      expect(m.text).toContain(LONG);
-      expectInside(m);
+      expect(measured.screen.width).toBe(width);
+      expect(measured.text).toContain(LONG);
+      expectInside(measured);
       expect(
-        m.torn.some((word) => word.includes(LONG)),
+        measured.torn.some((word) => word.includes(LONG)),
         'название перенесено',
       ).toBe(true);
       await expectAnswersSeen(page, count);
@@ -279,11 +285,11 @@ for (const one of [DELETE, APART]) {
 
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: HEIGHT });
-        const m = await measure(dialog(page));
+        const measured = await measure(dialog(page));
 
-        expect(m.text).toContain(name);
-        expect(m.torn, 'разорванные слова').toEqual([]);
-        expectInside(m);
+        expect(measured.text).toContain(name);
+        expect(measured.torn, 'разорванные слова').toEqual([]);
+        expectInside(measured);
         await expectAnswersSeen(page, 2);
       }
     });
@@ -299,14 +305,14 @@ test.describe('S-5: название из 2000 букв, экран 1280 x 800',
 
   test.beforeEach(async ({ page }) => {
     await openCase(page, DELETE, HUGE);
-    const m = await measure(dialog(page));
+    const measured = await measure(dialog(page));
 
-    expect(m.screen).toEqual({ width: 1280, height: HEIGHT });
-    expect(m.outside, 'слова за краем окна').toEqual([]);
-    expect(m.sideways, 'прокрутка вбок').toBe(0);
-    expect(m.top).toBeGreaterThanOrEqual(0);
-    expect(m.bottom).toBeLessThanOrEqual(HEIGHT);
-    expect(m.down, 'содержимое выше окна').toBeGreaterThan(0);
+    expect(measured.screen).toEqual({ width: 1280, height: HEIGHT });
+    expect(measured.outside, 'слова за краем окна').toEqual([]);
+    expect(measured.sideways, 'прокрутка вбок').toBe(0);
+    expect(measured.top).toBeGreaterThanOrEqual(0);
+    expect(measured.bottom).toBeLessThanOrEqual(HEIGHT);
+    expect(measured.down, 'содержимое выше окна').toBeGreaterThan(0);
   });
 
   test('колесо доводит до кнопок, лист под окном стоит, «Cancel» закрывает', async ({ page }) => {

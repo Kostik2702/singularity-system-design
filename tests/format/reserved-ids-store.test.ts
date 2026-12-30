@@ -9,55 +9,73 @@ import { createEditorStore, MERGE_WINDOW_MS } from '@/editor/core/store';
 
 const RESERVED = ['__proto__', 'constructor', 'prototype'];
 const PROTO_KEYS = Object.getOwnPropertyNames(Object.prototype).filter(
-  (k) => !RESERVED.includes(k),
+  (name) => !RESERVED.includes(name),
 );
 const EXTRA_IDS = ['Constructor', ' constructor', 'constructor\u200b', 'prototype ', 'сonstructor'];
 
-const base = (): SchemaFile => ({
-  formatVersion: 1,
-  id: 'sch_1',
-  kind: 'architecture',
-  name: 'O',
-  nodes: [
-    { id: 'a', type: 'client', name: 'A' },
-    { id: 'b', type: 'service', name: 'B' },
-  ],
-  edges: [{ id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } }],
-  layout: { nodes: { a: { x: 1, y: 2 }, b: { x: 3, y: 4 } }, edges: { e1: { waypoints: [] } } },
-});
+function base(): SchemaFile {
+  return {
+    formatVersion: 1,
+    id: 'sch_1',
+    kind: 'architecture',
+    name: 'O',
+    nodes: [
+      { id: 'a', type: 'client', name: 'A' },
+      { id: 'b', type: 'service', name: 'B' },
+    ],
+    edges: [{ id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } }],
+    layout: { nodes: { a: { x: 1, y: 2 }, b: { x: 3, y: 4 } }, edges: { e1: { waypoints: [] } } },
+  };
+}
 
-let t = 1_000_000;
-const fresh = (): EditorStore => createEditorStore(base(), { now: () => t });
-const tick = () => (t += MERGE_WINDOW_MS + 1);
-const run = (
-  s: EditorStore,
-  c: EditorCommand,
-  o?: Parameters<ReturnType<EditorStore['getState']>['dispatch']>[1],
-) => {
-  const r = s.getState().dispatch(c, o);
+let time = 1_000_000;
 
-  expect(r).toEqual({ ok: true });
+function fresh(): EditorStore {
+  return createEditorStore(base(), { now: () => time });
+}
+
+function tick() {
+  time += MERGE_WINDOW_MS + 1;
+
+  return time;
+}
+
+function run(
+  store: EditorStore,
+  command: EditorCommand,
+  options?: Parameters<ReturnType<EditorStore['getState']>['dispatch']>[1],
+) {
+  const result = store.getState().dispatch(command, options);
+
+  expect(result).toEqual({ ok: true });
   tick();
-};
+}
 
-const snap = () =>
-  [
+function snap() {
+  return [
     Object.prototype,
     Object.prototype.hasOwnProperty,
     Object.prototype.toString,
     Object.prototype.valueOf,
     Function.prototype,
     Object,
-  ].map((o) => Reflect.ownKeys(o).map(String).sort().join(','));
-const st = (s: EditorStore) => s.getState().schema;
-const J = (v: unknown) => JSON.stringify(v);
+  ].map((owner) => Reflect.ownKeys(owner).map(String).sort().join(','));
+}
+
+function st(store: EditorStore) {
+  return store.getState().schema;
+}
+
+function toJson(value: unknown) {
+  return JSON.stringify(value);
+}
 
 describe('SSD-190: хранилище, каждый допустимый ключ Object.prototype как id узла и id связи', () => {
   for (const id of [...PROTO_KEYS, ...EXTRA_IDS]) {
-    it(`id узла ${J(id)}: добавление, перемещения (со склейкой и без), props, изломы связи к нему, removeSelection; отмена до начала и повтор до конца дают те же состояния`, () => {
-      const s = fresh();
+    it(`id узла ${toJson(id)}: добавление, перемещения (со склейкой и без), props, изломы связи к нему, removeSelection; отмена до начала и повтор до конца дают те же состояния`, () => {
+      const store = fresh();
       const pol = snap();
-      const states: string[] = [J(st(s))];
+      const states: string[] = [toJson(st(store))];
       const cmds: EditorCommand[] = [
         { type: 'addNode', args: { id, type: 'service', name: 'N', position: { x: 10, y: 11 } } },
         { type: 'addEdge', args: { id: 'ex', type: 'http', from: id, to: 'a' } },
@@ -87,39 +105,39 @@ describe('SSD-190: хранилище, каждый допустимый клю�
         { type: 'removeSelection', nodes: [id], edges: [] },
       ];
 
-      for (const c of cmds) {
-        run(s, c);
-        states.push(J(st(s)));
+      for (const command of cmds) {
+        run(store, command);
+        states.push(toJson(st(store)));
       }
 
       // после removeSelection узла и его связи нет, записей раскладки тоже
-      expect(Object.hasOwn(st(s).layout.nodes, id)).toBe(false);
-      expect(st(s).edges.map((e) => e.id)).toEqual(['e1']);
+      expect(Object.hasOwn(st(store).layout.nodes, id)).toBe(false);
+      expect(st(store).edges.map((edge) => edge.id)).toEqual(['e1']);
 
       for (let i = cmds.length - 1; i >= 0; i--) {
-        s.getState().undo();
-        expect(J(st(s))).toBe(states[i]);
+        store.getState().undo();
+        expect(toJson(st(store))).toBe(states[i]);
       }
 
-      expect(s.getState().canUndo).toBe(false);
+      expect(store.getState().canUndo).toBe(false);
 
       for (let i = 1; i <= cmds.length; i++) {
-        s.getState().redo();
-        expect(J(st(s))).toBe(states[i]);
+        store.getState().redo();
+        expect(toJson(st(store))).toBe(states[i]);
       }
 
-      expect(s.getState().canRedo).toBe(false);
-      expect(Object.getPrototypeOf(st(s).layout.nodes)).toBe(Object.prototype);
+      expect(store.getState().canRedo).toBe(false);
+      expect(Object.getPrototypeOf(st(store).layout.nodes)).toBe(Object.prototype);
       expect(snap()).toEqual(pol);
     });
 
-    it(`id связи ${J(id)}: добавление, жест излома (один шаг), сброс, удаление; отмена и повтор`, () => {
-      const s = fresh();
+    it(`id связи ${toJson(id)}: добавление, жест излома (один шаг), сброс, удаление; отмена и повтор`, () => {
+      const store = fresh();
       const pol = snap();
-      const states: string[] = [J(st(s))];
-      const step = (c: EditorCommand, o?: { gesture?: string }) => {
-        run(s, c, o);
-        states.push(J(st(s)));
+      const states: string[] = [toJson(st(store))];
+      const step = (command: EditorCommand, options?: { gesture?: string }) => {
+        run(store, command, options);
+        states.push(toJson(st(store)));
       };
 
       step({ type: 'addEdge', args: { id, type: 'http', from: 'b', to: 'a' } });
@@ -128,18 +146,18 @@ describe('SSD-190: хранилище, каждый допустимый клю�
       states.splice(-2, 1); // один жест = один шаг истории: промежуточного состояния нет
       step({ type: 'setEdgeWaypoints', id, waypoints: [] });
       step({ type: 'removeEdges', ids: [id] });
-      expect(Object.hasOwn(st(s).layout.edges, id)).toBe(false);
+      expect(Object.hasOwn(st(store).layout.edges, id)).toBe(false);
 
       for (let i = states.length - 2; i >= 0; i--) {
-        s.getState().undo();
-        expect(J(st(s))).toBe(states[i]);
+        store.getState().undo();
+        expect(toJson(st(store))).toBe(states[i]);
       }
 
-      expect(s.getState().canUndo).toBe(false);
+      expect(store.getState().canUndo).toBe(false);
 
       for (let i = 1; i < states.length; i++) {
-        s.getState().redo();
-        expect(J(st(s))).toBe(states[i]);
+        store.getState().redo();
+        expect(toJson(st(store))).toBe(states[i]);
       }
 
       expect(snap()).toEqual(pol);
@@ -147,32 +165,32 @@ describe('SSD-190: хранилище, каждый допустимый клю�
   }
 
   it('контроль: зарезервированные id тем же хранилищем отвергаются (циклы выше не проходят тривиально)', () => {
-    const s = fresh();
+    const store = fresh();
 
     for (const id of RESERVED) {
-      const r = s.getState().dispatch({
+      const result = store.getState().dispatch({
         type: 'addNode',
         args: { id, type: 'service', name: 'N', position: { x: 0, y: 0 } },
       });
 
-      expect(r.ok).toBe(false);
+      expect(result.ok).toBe(false);
     }
   });
 
   it('длинная серия перемещений (не меньше порога упаковки) по id из Object.prototype точно отменяется и повторяется', () => {
-    const s = fresh();
+    const store = fresh();
 
-    run(s, {
+    run(store, {
       type: 'addNode',
       args: { id: 'hasOwnProperty', type: 'service', name: 'N', position: { x: 0, y: 0 } },
     });
-    run(s, {
+    run(store, {
       type: 'addNode',
       args: { id: 'toString', type: 'service', name: 'M', position: { x: 0, y: 0 } },
     });
-    const before = J(st(s));
+    const before = toJson(st(store));
 
-    s.getState().dispatch({
+    store.getState().dispatch({
       type: 'moveNodes',
       moves: [
         { id: 'hasOwnProperty', x: 100, y: 101 },
@@ -180,54 +198,62 @@ describe('SSD-190: хранилище, каждый допустимый клю�
         { id: 'a', x: 9, y: 9 },
       ],
     });
-    const after = J(st(s));
+    const after = toJson(st(store));
 
-    s.getState().undo();
-    expect(J(st(s))).toBe(before);
-    s.getState().redo();
-    expect(J(st(s))).toBe(after);
+    store.getState().undo();
+    expect(toJson(st(store))).toBe(before);
+    store.getState().redo();
+    expect(toJson(st(store))).toBe(after);
   });
 
   it('props с ключом "constructor", затем заменены, затем отмена: прежние props возвращаются точно', () => {
-    const s = fresh();
+    const store = fresh();
 
-    run(s, { type: 'updateNode', id: 'a', patch: { props: { constructor: { deep: 1 }, k: 1 } } });
-    run(s, { type: 'updateNode', id: 'a', patch: { props: { constructor: { deep: 2 } } } });
-    run(s, {
+    run(store, {
+      type: 'updateNode',
+      id: 'a',
+      patch: { props: { constructor: { deep: 1 }, k: 1 } },
+    });
+    run(store, { type: 'updateNode', id: 'a', patch: { props: { constructor: { deep: 2 } } } });
+    run(store, {
       type: 'updateEdge',
       id: 'e1',
       patch: { props: { prototype: [1, 2], constructor: null } },
     });
-    const mid = J(st(s));
+    const mid = toJson(st(store));
 
-    s.getState().undo();
-    s.getState().undo();
-    s.getState().undo();
-    expect(st(s).nodes[0]!.props).toBeUndefined();
-    expect(st(s).edges[0]!.props).toBeUndefined();
-    s.getState().redo();
-    expect(J(st(s).nodes[0]!.props)).toBe(J({ constructor: { deep: 1 }, k: 1 }));
-    s.getState().redo();
-    s.getState().redo();
-    expect(J(st(s))).toBe(mid);
-    expect(Object.hasOwn(st(s).nodes[0]!.props!, 'constructor')).toBe(true);
+    store.getState().undo();
+    store.getState().undo();
+    store.getState().undo();
+    expect(st(store).nodes[0]!.props).toBeUndefined();
+    expect(st(store).edges[0]!.props).toBeUndefined();
+    store.getState().redo();
+    expect(toJson(st(store).nodes[0]!.props)).toBe(toJson({ constructor: { deep: 1 }, k: 1 }));
+    store.getState().redo();
+    store.getState().redo();
+    expect(toJson(st(store))).toBe(mid);
+    expect(Object.hasOwn(st(store).nodes[0]!.props!, 'constructor')).toBe(true);
   });
 
   it('ключ "constructor" в props и более поздняя замена props целиком, когда props уже держат "constructor" (путь патча остаётся .props)', () => {
-    const s = fresh();
+    const store = fresh();
 
-    run(s, { type: 'updateNode', id: 'a', patch: { props: { constructor: { x: 1 } } } });
-    run(s, { type: 'updateNode', id: 'a', patch: { props: { constructor: { x: 2 }, other: 1 } } });
-    s.getState().undo();
-    expect(J(st(s).nodes[0]!.props)).toBe(J({ constructor: { x: 1 } }));
-    s.getState().redo();
-    expect(J(st(s).nodes[0]!.props)).toBe(J({ constructor: { x: 2 }, other: 1 }));
+    run(store, { type: 'updateNode', id: 'a', patch: { props: { constructor: { x: 1 } } } });
+    run(store, {
+      type: 'updateNode',
+      id: 'a',
+      patch: { props: { constructor: { x: 2 }, other: 1 } },
+    });
+    store.getState().undo();
+    expect(toJson(st(store).nodes[0]!.props)).toBe(toJson({ constructor: { x: 1 } }));
+    store.getState().redo();
+    expect(toJson(st(store).nodes[0]!.props)).toBe(toJson({ constructor: { x: 2 }, other: 1 }));
   });
 });
 
 describe('SSD-190: хранилище, схема из файла, где у id из Object.prototype НЕТ записей раскладки', () => {
   for (const id of [...PROTO_KEYS, ...EXTRA_IDS]) {
-    it(`id ${J(id)}: setEdgeWaypoints и moveNodes создают собственную запись, отмена её убирает`, () => {
+    it(`id ${toJson(id)}: setEdgeWaypoints и moveNodes создают собственную запись, отмена её убирает`, () => {
       const file = base();
 
       file.nodes.push({ id, type: 'service', name: 'N' });
@@ -235,35 +261,37 @@ describe('SSD-190: хранилище, схема из файла, где у id 
       // у узла и связи не может быть общего id: id связи другой, с тем же ключом внутри
       file.edges[file.edges.length - 1]!.id = `E:${id}`;
       file.edges.push({ id: `${id}#`, type: 'http', from: { node: 'a' }, to: { node: 'b' } });
-      const s = createEditorStore(file, { now: () => t });
-      const before = J(st(s));
+      const store = createEditorStore(file, { now: () => time });
+      const before = toJson(st(store));
 
-      run(s, { type: 'moveNodes', moves: [{ id, x: 9, y: 9 }] });
-      expect(Object.hasOwn(st(s).layout.nodes, id)).toBe(true);
-      run(s, { type: 'setEdgeWaypoints', id: `${id}#`, waypoints: [{ x: 1, y: 2 }] });
-      expect(st(s).layout.edges[`${id}#`]).toEqual({ waypoints: [{ x: 1, y: 2 }] });
-      s.getState().undo();
-      s.getState().undo();
-      expect(J(st(s))).toBe(before);
-      s.getState().redo();
-      s.getState().redo();
-      expect(st(s).layout.nodes[id]).toEqual({ x: 9, y: 9 });
+      run(store, { type: 'moveNodes', moves: [{ id, x: 9, y: 9 }] });
+      expect(Object.hasOwn(st(store).layout.nodes, id)).toBe(true);
+      run(store, { type: 'setEdgeWaypoints', id: `${id}#`, waypoints: [{ x: 1, y: 2 }] });
+      expect(st(store).layout.edges[`${id}#`]).toEqual({ waypoints: [{ x: 1, y: 2 }] });
+      store.getState().undo();
+      store.getState().undo();
+      expect(toJson(st(store))).toBe(before);
+      store.getState().redo();
+      store.getState().redo();
+      expect(st(store).layout.nodes[id]).toEqual({ x: 9, y: 9 });
     });
   }
 
   it('removeSelection с зарезервированным id: not_found, ничего не применено, шага истории нет', () => {
     for (const id of RESERVED) {
-      const s = fresh();
-      const r = s.getState().dispatch({ type: 'removeSelection', nodes: ['a', id], edges: [] });
+      const store = fresh();
+      const result = store
+        .getState()
+        .dispatch({ type: 'removeSelection', nodes: ['a', id], edges: [] });
 
-      expect(r.ok).toBe(false);
+      expect(result.ok).toBe(false);
 
-      if (!r.ok) {
-        expect(r.error.code).toBe('not_found');
+      if (!result.ok) {
+        expect(result.error.code).toBe('not_found');
       }
 
-      expect(s.getState().canUndo).toBe(false);
-      expect(st(s).nodes.length).toBe(2);
+      expect(store.getState().canUndo).toBe(false);
+      expect(st(store).nodes.length).toBe(2);
     }
   });
 });

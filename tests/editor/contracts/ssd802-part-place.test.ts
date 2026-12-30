@@ -11,7 +11,11 @@ import { readContract } from '@/model/contracts/forms';
 import { ModelError } from '@/model/ops';
 
 type Raw = Record<string, unknown>;
-const row = (id: string, mark: string): Raw => ({ id, name: mark, type: 'string', mark });
+
+function row(id: string, mark: string): Raw {
+  return { id, name: mark, type: 'string', mark };
+}
+
 const web = { edgeId: 'web', contractId: 'h' };
 
 function storeOf(edges: Record<string, unknown[]>) {
@@ -21,11 +25,17 @@ function storeOf(edges: Record<string, unknown[]>) {
   });
 }
 
-const webStore = (extra: Raw) =>
-  storeOf({ web: [{ id: 'h', form: 'http', method: 'GET', path: '/x', ...extra }] });
-const query = (store: EditorStore) =>
-  (readyDoc(store).edges['web']![0] as unknown as Raw)['query'] as Raw[];
-const names = (store: EditorStore) => query(store).map((p) => p['name']);
+function webStore(extra: Raw) {
+  return storeOf({ web: [{ id: 'h', form: 'http', method: 'GET', path: '/x', ...extra }] });
+}
+
+function query(store: EditorStore) {
+  return (readyDoc(store).edges['web']![0] as unknown as Raw)['query'] as Raw[];
+}
+
+function names(store: EditorStore) {
+  return query(store).map((item) => item['name']);
+}
 
 function send(store: EditorStore, command: EditorCommand) {
   const result = store.getState().dispatch(command);
@@ -36,7 +46,7 @@ function send(store: EditorStore, command: EditorCommand) {
 /** Набор буквы в строке `place`: адрес берётся от нынешнего списка, как на экране. */
 function type(store: EditorStore, place: number, letter: string, key = 'name') {
   const list = query(store);
-  const step = partStep(partAddresses(list.map((p) => p['id'] as string))[place]!);
+  const step = partStep(partAddresses(list.map((item) => item['id'] as string))[place]!);
   const value = `${(list[place]![key] as string | undefined) ?? ''}${letter}`;
 
   send(store, { type: 'setContractValue', ...web, path: ['query', step, key], value });
@@ -136,42 +146,42 @@ it('SSD-802 S-5, сверх сценария: две строки-повтора
   type(store, 1, 'x');
   type(store, 2, 'y');
   expect(names(store)).toEqual(['A', 'Bx', 'Cy']);
-  const [a, b, c] = start;
+  const [first, second, contract] = start;
 
-  expect(unwind(store)).toEqual([[a, { ...b, name: 'Bx' }, c], start]);
+  expect(unwind(store)).toEqual([[first, { ...second, name: 'Bx' }, contract], start]);
 });
 
 describe('SSD-802 S-6: место занял сосед', () => {
-  const [A, B, C] = [row('p', 'A'), row('p', 'B'), row('p', 'C')];
-  const typed = { ...B, name: 'B1' };
+  const [rowA, rowB, rowC] = [row('p', 'A'), row('p', 'B'), row('p', 'C')];
+  const typed = { ...rowB, name: 'B1' };
 
   it.each<[string, EditorCommand, Raw[], Raw[]]>([
     [
       'удаляют B',
       { type: 'removeContractPart', ...web, path: ['query'], partId: 1 },
-      [A, C],
-      [A, { ...C, name: 'C2' }],
+      [rowA, rowC],
+      [rowA, { ...rowC, name: 'C2' }],
     ],
     [
       'удаляют A',
       { type: 'removeContractPart', ...web, path: ['query'], partId: 'p' },
-      [typed, C],
-      [typed, { ...C, name: 'C2' }],
+      [typed, rowC],
+      [typed, { ...rowC, name: 'C2' }],
     ],
     [
       '«Ниже» на B',
       { type: 'moveContractPart', ...web, path: ['query'], partId: 1, to: 2 },
-      [A, C, typed],
-      [A, { ...C, name: 'C2' }, typed],
+      [rowA, rowC, typed],
+      [rowA, { ...rowC, name: 'C2' }, typed],
     ],
   ])('%s', (_name, shift, shifted, end) => {
-    const { store } = webStore({ query: [A, B, C] });
+    const { store } = webStore({ query: [rowA, rowB, rowC] });
 
     type(store, 1, '1');
     send(store, shift);
     type(store, 1, '2');
     expect(query(store)).toEqual(end);
-    expect(unwind(store)).toEqual([shifted, [A, typed, C], [A, B, C]]);
+    expect(unwind(store)).toEqual([shifted, [rowA, typed, rowC], [rowA, rowB, rowC]]);
   });
 });
 
@@ -195,35 +205,39 @@ describe('SSD-802 S-21: места нет в списке', () => {
       out: [msg({ id: 'm1', name: 'Order', direction: 'forward', extra: { payload } })],
       in: [msg({ id: 'm2', name: 'Order', direction: 'forward', extra: { payload } })],
     }).store;
-  const a = { edgeId: 'in', contractId: 'm2' };
+  const address = { edgeId: 'in', contractId: 'm2' };
   const path: ContractPath = ['payload'];
 
   it.each<[string, EditorCommand, string]>([
-    ['место 2', { type: 'removeContractPart', ...a, path, partId: 2 }, 'invalid_path'],
-    ['место -1', { type: 'removeContractPart', ...a, path, partId: -1 }, 'invalid_path'],
-    ['место 0,5', { type: 'removeContractPart', ...a, path, partId: 0.5 }, 'invalid_path'],
-    ['место NaN', { type: 'removeContractPart', ...a, path, partId: NaN }, 'invalid_path'],
+    ['место 2', { type: 'removeContractPart', ...address, path, partId: 2 }, 'invalid_path'],
+    ['место -1', { type: 'removeContractPart', ...address, path, partId: -1 }, 'invalid_path'],
+    ['место 0,5', { type: 'removeContractPart', ...address, path, partId: 0.5 }, 'invalid_path'],
+    ['место NaN', { type: 'removeContractPart', ...address, path, partId: NaN }, 'invalid_path'],
     [
       'место 1 на 2',
-      { type: 'moveContractPart', ...a, path, partId: 1, to: 2 },
+      { type: 'moveContractPart', ...address, path, partId: 1, to: 2 },
       'invalid_position',
     ],
-    ['место 2 на 0', { type: 'moveContractPart', ...a, path, partId: 2, to: 0 }, 'invalid_path'],
     [
-      'имя по месту 2',
-      { type: 'setContractValue', ...a, path: ['payload', 2, 'name'], value: 'x' },
+      'место 2 на 0',
+      { type: 'moveContractPart', ...address, path, partId: 2, to: 0 },
       'invalid_path',
     ],
-    ['id "1"', { type: 'removeContractPart', ...a, path, partId: '1' }, 'part_not_found'],
+    [
+      'имя по месту 2',
+      { type: 'setContractValue', ...address, path: ['payload', 2, 'name'], value: 'x' },
+      'invalid_path',
+    ],
+    ['id "1"', { type: 'removeContractPart', ...address, path, partId: '1' }, 'part_not_found'],
     [
       'место в списке, которого нет',
-      { type: 'removeContractPart', ...a, path: ['headers'], partId: 0 },
+      { type: 'removeContractPart', ...address, path: ['headers'], partId: 0 },
       'invalid_path',
     ],
     // тип команды не пускает, но файл с такой командой мог бы прийти из кода без типов
     [
       'место null',
-      { type: 'removeContractPart', ...a, path, partId: null as unknown as number },
+      { type: 'removeContractPart', ...address, path, partId: null as unknown as number },
       'invalid_path',
     ],
   ])('%s', (_name, command, code) => {
@@ -233,7 +247,7 @@ describe('SSD-802 S-21: места нет в списке', () => {
   it('контроль: место 1 удаляет вторую часть в обеих копиях одним шагом', () => {
     const store = start();
 
-    send(store, { type: 'removeContractPart', ...a, path, partId: 1 });
+    send(store, { type: 'removeContractPart', ...address, path, partId: 1 });
 
     for (const edge of ['out', 'in']) {
       expect((readyDoc(store).edges[edge]![0] as unknown as Raw)['payload']).toEqual([payload[0]]);
@@ -252,8 +266,8 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
         { id: 'p', status: 500, body: [row('f', 'Z'), row('f', 'W')] },
       ],
     }).store;
-  const p = { id: 'p' };
-  const f = { id: 'f' };
+  const item = { id: 'p' };
+  const field = { id: 'f' };
   const code = (command: EditorCommand) => {
     const store = twins();
     const doc = readyDoc(store);
@@ -271,42 +285,48 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
   };
 
   it.each<[string, ContractPath, ContractPath, unknown, boolean]>([
-    ['код текстом', ['responses', p, 'status'], ['responses', 1, 'status'], '500', false],
-    ['код числом', ['responses', p, 'status'], ['responses', 1, 'status'], 503, true],
-    ['описание числом', ['responses', p, 'description'], ['responses', 1, 'description'], 5, false],
-    ['тело объектом', ['responses', p, 'body'], ['responses', 1, 'body'], {}, false],
+    ['код текстом', ['responses', item, 'status'], ['responses', 1, 'status'], '500', false],
+    ['код числом', ['responses', item, 'status'], ['responses', 1, 'status'], 503, true],
+    [
+      'описание числом',
+      ['responses', item, 'description'],
+      ['responses', 1, 'description'],
+      5,
+      false,
+    ],
+    ['тело объектом', ['responses', item, 'body'], ['responses', 1, 'body'], {}, false],
     [
       'поле тела: обязательность текстом',
-      ['responses', p, 'body', f, 'required'],
+      ['responses', item, 'body', field, 'required'],
       ['responses', 1, 'body', 1, 'required'],
       'yes',
       false,
     ],
     [
       'поле тела: имя списком',
-      ['responses', p, 'body', f, 'name'],
+      ['responses', item, 'body', field, 'name'],
       ['responses', 1, 'body', 1, 'name'],
       [],
       false,
     ],
     [
       'поле тела: имя',
-      ['responses', p, 'body', f, 'name'],
+      ['responses', item, 'body', field, 'name'],
       ['responses', 1, 'body', 1, 'name'],
       'x',
       true,
     ],
     [
       'путь сквозь текст',
-      ['responses', p, 'description', 'x'],
+      ['responses', item, 'description', 'x'],
       ['responses', 1, 'description', 'x'],
       'v',
       false,
     ],
-    ['id части', ['responses', p, 'id'], ['responses', 1, 'id'], 'z', false],
+    ['id части', ['responses', item, 'id'], ['responses', 1, 'id'], 'z', false],
     [
       'список частей без id',
-      ['responses', p, 'body'],
+      ['responses', item, 'body'],
       ['responses', 1, 'body'],
       [{ name: 'a', type: 'string' }],
       false,
@@ -327,23 +347,23 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
   it.each<[string, ContractPath, ContractPath, Raw, boolean]>([
     [
       'поле без типа',
-      ['responses', p, 'body'],
+      ['responses', item, 'body'],
       ['responses', 1, 'body'],
       { id: 'n', name: 'a' },
       false,
     ],
-    ['поле', ['responses', p, 'body'], ['responses', 1, 'body'], row('n', 'N'), true],
+    ['поле', ['responses', item, 'body'], ['responses', 1, 'body'], row('n', 'N'), true],
     [
       'в описание',
-      ['responses', p, 'description'],
+      ['responses', item, 'description'],
       ['responses', 1, 'description'],
       row('n', 'N'),
       false,
     ],
-    ['занятый id', ['responses', p, 'body'], ['responses', 1, 'body'], row('f', 'N'), false],
+    ['занятый id', ['responses', item, 'body'], ['responses', 1, 'body'], row('f', 'N'), false],
     [
       'в список, которого ещё нет',
-      ['responses', p, 'headers'],
+      ['responses', item, 'headers'],
       ['responses', 1, 'headers'],
       row('n', 'N'),
       true,

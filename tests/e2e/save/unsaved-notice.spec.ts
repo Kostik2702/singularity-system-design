@@ -26,17 +26,24 @@ test.beforeEach(({ page }) => {
   recordDialogs(page);
 });
 
-const strip = (page: Page) =>
-  page.locator('[role="alert"]').filter({ hasText: 'Unsaved changes could not be saved' });
-const dialog = (page: Page) => tid(page, 'leave-dialog');
-const back = (page: Page) => page.getByRole('button', { name: /Back to projects/ });
+function strip(page: Page) {
+  return page.locator('[role="alert"]').filter({ hasText: 'Unsaved changes could not be saved' });
+}
+
+function dialog(page: Page) {
+  return tid(page, 'leave-dialog');
+}
+
+function back(page: Page) {
+  return page.getByRole('button', { name: /Back to projects/ });
+}
 
 /** «К проектам», в вопросе «Сохранить», запись отказывает: полоса видна, уход не случился. */
 async function refusedAtTheWayOut(page: Page, pathSuffix?: string): Promise<void> {
   if (pathSuffix === undefined) {
     await failNextWrite(page);
   } else {
-    await page.evaluate((s) => window.__SSD_TEST__!.failNextWrite(s), pathSuffix);
+    await page.evaluate((suffix) => window.__SSD_TEST__!.failNextWrite(suffix), pathSuffix);
   }
 
   await back(page).click();
@@ -121,7 +128,7 @@ test('S-4: only the contracts file refused: the notice stays until it is written
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
   await page.getByRole('textbox', { name: 'Path', exact: true }).blur();
   await refusedAtTheWayOut(page, '.contracts.json');
-  await diskText(page, sPathOf(cPath), (t) => (t ?? '').includes('contractCount'));
+  await diskText(page, sPathOf(cPath), (text) => (text ?? '').includes('contractCount'));
   await expectState(page, 'error');
 
   await failNextWrite(page);
@@ -130,7 +137,7 @@ test('S-4: only the contracts file refused: the notice stays until it is written
   await expect(strip(page)).toHaveCount(1);
 
   await saveButton(page).click();
-  await diskC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.path === '/me');
+  await diskC(page, cPath, (contracts) => contracts.edges.e_web_auth?.[0]?.path === '/me');
   await expectState(page, 'saved');
   await expect(strip(page)).toHaveCount(0);
 });

@@ -14,7 +14,7 @@ let level: ContractsFrameParts['level'] = 'list';
 let trailLength = 0;
 
 vi.mock('@/features/contracts', () => ({
-  ContractsScreen: ({ renderFrame }: { renderFrame: (p: ContractsFrameParts) => ReactNode }) =>
+  ContractsScreen: ({ renderFrame }: { renderFrame: (parts: ContractsFrameParts) => ReactNode }) =>
     renderFrame({
       level,
       trail: Array.from({ length: trailLength }, () => ({ label: 'x' })),

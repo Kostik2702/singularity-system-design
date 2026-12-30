@@ -3,14 +3,19 @@ import type { SchemaGraph } from '@/common/types/model/contracts/selection';
 import type { SchemaEdge, SchemaNode } from '@/common/types/model/schema/schema';
 import { contractEntry, selectionEdges } from './selection';
 
-const node = (id: string, type: string): SchemaNode => ({ id, type, name: id });
-const edge = (id: string, type: string, from: string, to: string, count?: number): SchemaEdge => ({
-  id,
-  type,
-  from: { node: from },
-  to: { node: to },
-  ...(count === undefined ? {} : { contractCount: count }),
-});
+function node(id: string, type: string): SchemaNode {
+  return { id, type, name: id };
+}
+
+function edge(id: string, type: string, from: string, to: string, count?: number): SchemaEdge {
+  return {
+    id,
+    type,
+    from: { node: from },
+    to: { node: to },
+    ...(count === undefined ? {} : { contractCount: count }),
+  };
+}
 
 /** Order and Billing (services), Orders and Audit (queues), a note, a database. */
 const graph: SchemaGraph = {
@@ -38,7 +43,9 @@ const graph: SchemaGraph = {
   ],
 };
 
-const pick = (nodes: string[], edges: string[]) => contractEntry(graph, { nodes, edges });
+function pick(nodes: string[], edges: string[]) {
+  return contractEntry(graph, { nodes, edges });
+}
 
 describe('contractEntry: the table of FR-03', () => {
   it('nothing selected: no entry and no hint', () => {
@@ -103,13 +110,13 @@ describe('contractEntry: the table of FR-03', () => {
 });
 
 describe('contractEntry: the refusals of FR-76', () => {
-  const refusal = (a: string, b: string) => {
-    const entry = pick([], [a, b]);
+  const refusal = (left: string, right: string) => {
+    const entry = pick([], [left, right]);
 
     return entry.kind === 'hint' ? entry : entry.kind;
   };
 
-  const hint = (r: string) => ({ kind: 'hint', reason: 'notChain', refusal: r });
+  const hint = (reason: string) => ({ kind: 'hint', reason: 'notChain', refusal: reason });
 
   it('at least one edge is not Async', () => {
     expect(refusal('pub', 'http')).toEqual(hint('notAsync'));

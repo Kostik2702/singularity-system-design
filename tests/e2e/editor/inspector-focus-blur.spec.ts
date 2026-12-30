@@ -16,7 +16,10 @@ test.beforeEach(({ page }) => {
 });
 const UNDO = 'ControlOrMeta+z';
 const NAME = 'Under';
-const name = (page: Page) => tid(page, 'inspector-name');
+
+function name(page: Page) {
+  return tid(page, 'inspector-name');
+}
 
 type Win = { title: string; opener: string; closer: string; dialog: string };
 const WINS: Win[] = [
@@ -24,12 +27,14 @@ const WINS: Win[] = [
   { title: 'экспорт', opener: 'btn-export', closer: 'export-cancel', dialog: 'export-dialog' },
   { title: 'уход', opener: 'btn-back', closer: 'leave-cancel', dialog: 'leave-dialog' },
 ];
-const active = (page: Page) =>
-  page.evaluate(() => {
-    const a = document.activeElement as HTMLElement | null;
 
-    return a ? `${a.tagName}#${a.getAttribute('data-testid') ?? ''}` : 'none';
+function readActive(page: Page) {
+  return page.evaluate(() => {
+    const active = document.activeElement as HTMLElement | null;
+
+    return active ? `${active.tagName}#${active.getAttribute('data-testid') ?? ''}` : 'none';
   });
+}
 
 async function setup(page: Page) {
   await startPersistent(page, false);
@@ -55,13 +60,13 @@ test('Эталон одного шага: ввод и щелчок по пуст
   await expect(tid(page, 'canvas-node')).toHaveCount(1);
 });
 
-for (const w of WINS) {
+for (const win of WINS) {
   for (const mode of ['mouse', 'programmatic'] as const) {
-    test(`${w.title} / ${mode}: поле теряет фокус, ввод после закрытия, один шаг, отмена под окном`, async ({
+    test(`${win.title} / ${mode}: поле теряет фокус, ввод после закрытия, один шаг, отмена под окном`, async ({
       page,
     }) => {
       await setup(page);
-      const op = tid(page, w.opener);
+      const op = tid(page, win.opener);
 
       if (mode === 'mouse') {
         await op.click();
@@ -69,9 +74,9 @@ for (const w of WINS) {
         await op.evaluate((el) => (el as HTMLElement).click());
       }
 
-      await expect(tid(page, w.dialog)).toBeVisible();
+      await expect(tid(page, win.dialog)).toBeVisible();
       // К1: поле не в фокусе
-      expect(await active(page)).not.toBe('INPUT#inspector-name');
+      expect(await readActive(page)).not.toBe('INPUT#inspector-name');
       await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
 
       // К2: отмена под окном не меняет модель
@@ -80,8 +85,8 @@ for (const w of WINS) {
       }
 
       await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
-      await tid(page, w.closer).click();
-      await expect(tid(page, w.dialog)).toBeHidden();
+      await tid(page, win.closer).click();
+      await expect(tid(page, win.dialog)).toBeHidden();
       await expect(name(page)).not.toHaveAttribute('readonly');
       // один шаг: щелчок по листу и одна отмена возвращают значение до ввода целиком (эталон REF)
       await blank(page);
@@ -117,7 +122,7 @@ test('окно без забора фокуса: поле теряет фоку�
     document.getElementById('root')!.setAttribute('aria-hidden', 'true');
   });
   await expect(name(page)).toHaveAttribute('readonly');
-  expect(await active(page)).not.toBe('INPUT#inspector-name');
+  expect(await readActive(page)).not.toBe('INPUT#inspector-name');
   await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
 
   for (let i = 0; i < 3; i++) {

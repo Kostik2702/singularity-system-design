@@ -17,55 +17,77 @@ import {
 import { serializeContracts, serializeSchema } from '@/storage/serialization';
 
 type Raw = Record<string, unknown>;
-const N = (id: string, type: string) => ({ id, type, name: id });
-const E = (id: string, from: string, to: string, type = 'async') => ({
-  id,
-  type,
-  from: { node: from },
-  to: { node: to },
-});
+
+function nodeOf(id: string, type: string) {
+  return { id, type, name: id };
+}
+
+function edgeOf(id: string, from: string, to: string, type = 'async') {
+  return {
+    id,
+    type,
+    from: { node: from },
+    to: { node: to },
+  };
+}
 
 function schema(e2Type = 'async'): SchemaFile {
   const nodes = [
-    N('orders', 'service'),
-    N('billing', 'service'),
-    N('audit', 'service'),
-    N('q', 'queue'),
-    N('r', 'queue'),
+    nodeOf('orders', 'service'),
+    nodeOf('billing', 'service'),
+    nodeOf('audit', 'service'),
+    nodeOf('q', 'queue'),
+    nodeOf('r', 'queue'),
   ];
 
   return blankSchema({
     nodes,
     edges: [
-      E('e1', 'orders', 'q'),
-      E('e2', 'q', 'billing', e2Type),
-      E('e3', 'q', 'audit'),
-      E('r1', 'orders', 'r'),
-      E('svc', 'orders', 'billing'),
-      E('loop', 'q', 'q'),
-      E('qr', 'q', 'r'),
+      edgeOf('e1', 'orders', 'q'),
+      edgeOf('e2', 'q', 'billing', e2Type),
+      edgeOf('e3', 'q', 'audit'),
+      edgeOf('r1', 'orders', 'r'),
+      edgeOf('svc', 'orders', 'billing'),
+      edgeOf('loop', 'q', 'q'),
+      edgeOf('qr', 'q', 'r'),
     ],
-    layout: { nodes: Object.fromEntries(nodes.map((n) => [n.id, { x: 0, y: 0 }])), edges: {} },
+    layout: {
+      nodes: Object.fromEntries(nodes.map((node) => [node.id, { x: 0, y: 0 }])),
+      edges: {},
+    },
   });
 }
 
-const field = (name: string) => ({ id: `f_${name}`, name, type: 'string' });
-const msg = (id: string, name: string | undefined, extra: Raw = {}): Raw => ({
-  id,
-  form: 'async',
-  ...(name === undefined ? {} : { name }),
-  channel: 'orders',
-  direction: 'forward',
-  ...extra,
-});
-const order = (extra: Raw = {}): Raw =>
-  msg('o', 'Order', { title: 'Заказ', payload: [field('orderId')], ...extra });
+function field(name: string) {
+  return { id: `f_${name}`, name, type: 'string' };
+}
 
-const file = (edges: Record<string, Raw[]>): ContractsFile =>
-  ({ ...emptyContractsFile('sch_1'), edges }) as unknown as ContractsFile;
-const list = (doc: ContractsFile, edgeId: string): Raw[] =>
-  (doc.edges[edgeId] ?? []) as unknown as Raw[];
-const names = (doc: ContractsFile, edgeId = 'e1') => list(doc, edgeId).map((c) => c['name']);
+function msg(id: string, name: string | undefined, extra: Raw = {}): Raw {
+  return {
+    id,
+    form: 'async',
+    ...(name === undefined ? {} : { name }),
+    channel: 'orders',
+    direction: 'forward',
+    ...extra,
+  };
+}
+
+function order(extra: Raw = {}): Raw {
+  return msg('o', 'Order', { title: 'Заказ', payload: [field('orderId')], ...extra });
+}
+
+function file(edges: Record<string, Raw[]>): ContractsFile {
+  return { ...emptyContractsFile('sch_1'), edges } as unknown as ContractsFile;
+}
+
+function list(doc: ContractsFile, edgeId: string): Raw[] {
+  return (doc.edges[edgeId] ?? []) as unknown as Raw[];
+}
+
+function names(doc: ContractsFile, edgeId = 'e1') {
+  return list(doc, edgeId).map((contract) => contract['name']);
+}
 
 let seq = 0;
 
@@ -76,8 +98,8 @@ function dup(
   extra: { titleSuffix?: string; queueNameSuffix?: string; graph?: SchemaGraph } = {},
 ): { doc: ContractsFile; copy: Raw } {
   const newId = `new${++seq}`;
-  const next = produce(doc, (d) => {
-    duplicateContract(d as ContractsFile, extra.graph ?? schema(), {
+  const next = produce(doc, (draft) => {
+    duplicateContract(draft as ContractsFile, extra.graph ?? schema(), {
       edgeId,
       contractId,
       newId,
@@ -86,7 +108,7 @@ function dup(
     });
   });
 
-  return { doc: next, copy: list(next, edgeId).find((c) => c['id'] === newId)! };
+  return { doc: next, copy: list(next, edgeId).find((contract) => contract['id'] === newId)! };
 }
 
 describe('S-1 три дубля одного сообщения', () => {
@@ -99,8 +121,8 @@ describe('S-1 три дубля одного сообщения', () => {
 
     expect(names(doc)).toEqual(['Order', 'OrderCopy3', 'OrderCopy2', 'OrderCopy']);
 
-    for (const c of list(doc, 'e1').slice(1)) {
-      expect(c).toMatchObject({
+    for (const contract of list(doc, 'e1').slice(1)) {
+      expect(contract).toMatchObject({
         channel: 'orders',
         title: 'Заказ (копия)',
         payload: [field('orderId')],
@@ -117,12 +139,12 @@ describe('S-2 освободившееся имя', () => {
   ])('на e2 %s, удалён %s', (_label, removed, onE2, want) => {
     const all = ['Order', 'OrderCopy', 'OrderCopy2', 'OrderCopy3'];
     let doc = file({
-      e1: all.map((n, i) => msg(i === 0 ? 'o' : n, n)),
+      e1: all.map((name, i) => msg(i === 0 ? 'o' : name, name)),
       ...(onE2 ? { e2: [msg('z', 'OrderCopy2')] } : {}),
     });
 
-    doc = produce(doc, (d) => {
-      removeContract(d as ContractsFile, schema(), { edgeId: 'e1', contractId: removed });
+    doc = produce(doc, (draft) => {
+      removeContract(draft as ContractsFile, schema(), { edgeId: 'e1', contractId: removed });
     });
     expect(dup(doc).copy['name']).toBe(want);
   });
@@ -221,7 +243,7 @@ function storeOf(edges: Record<string, Raw[]>) {
 }
 
 describe('S-6 правка второго дубля других не меняет', () => {
-  it.each<[string, (send: (c: EditorCommand) => void) => void, (c: Raw) => void]>([
+  it.each<[string, (send: (command: EditorCommand) => void) => void, (contract: Raw) => void]>([
     [
       'меняют описание',
       (send) =>
@@ -232,7 +254,7 @@ describe('S-6 правка второго дубля других не меня�
           path: ['description'],
           value: 'new',
         }),
-      (c) => expect(c['description']).toBe('new'),
+      (contract) => expect(contract['description']).toBe('new'),
     ],
     [
       'добавляют поле',
@@ -244,7 +266,7 @@ describe('S-6 правка второго дубля других не меня�
           path: ['payload'],
           part: field('extra'),
         }),
-      (c) => expect(c['payload']).toEqual([field('orderId'), field('extra')]),
+      (contract) => expect(contract['payload']).toEqual([field('orderId'), field('extra')]),
     ],
     [
       'удаляют поле orderId',
@@ -256,37 +278,41 @@ describe('S-6 правка второго дубля других не меня�
           path: ['payload'],
           partId: 'f_orderId',
         }),
-      (c) => expect(c['payload']).toEqual([]),
+      (contract) => expect(contract['payload']).toEqual([]),
     ],
   ])('%s', (_label, edit, check) => {
-    const s = storeOf({ e1: [order()], e2: [order()] });
+    const stage = storeOf({ e1: [order()], e2: [order()] });
 
-    s.duplicate('d1');
-    s.duplicate('d2');
-    s.send({
+    stage.duplicate('d1');
+    stage.duplicate('d2');
+    stage.send({
       type: 'attachQueueMessage',
       edgeId: 'e3',
       newId: 'a3',
       source: { edgeId: 'e1', contractId: 'd1' },
       role: 'reads',
     });
-    expect(list(s.doc(), 'e3').map((c) => c['name'])).toEqual(['OrderCopy']);
+    expect(list(stage.doc(), 'e3').map((contract) => contract['name'])).toEqual(['OrderCopy']);
     const others = () =>
       JSON.stringify([
-        list(s.doc(), 'e1').filter((c) => c['id'] !== 'd2'),
-        list(s.doc(), 'e2'),
-        list(s.doc(), 'e3'),
+        list(stage.doc(), 'e1').filter((contract) => contract['id'] !== 'd2'),
+        list(stage.doc(), 'e2'),
+        list(stage.doc(), 'e3'),
       ]);
     const before = others();
 
-    edit(s.send);
-    check(list(s.doc(), 'e1').find((c) => c['id'] === 'd2')!);
+    edit(stage.send);
+    check(list(stage.doc(), 'e1').find((contract) => contract['id'] === 'd2')!);
     expect(others()).toBe(before);
-    const group = queueMessages(schema(), s.doc(), 'q').filter((g) => g.key.name === 'OrderCopy2');
+    const group = queueMessages(schema(), stage.doc(), 'q').filter(
+      (messageGroup) => messageGroup.key.name === 'OrderCopy2',
+    );
 
-    expect(group.map((g) => g.copies.map((c) => c.contractId))).toEqual([['d2']]);
-    const keys = list(s.doc(), 'e1').map((c) =>
-      JSON.stringify([c['name'], c['channel'], c['direction']]),
+    expect(group.map((messageGroup) => messageGroup.copies.map((copy) => copy.contractId))).toEqual(
+      [['d2']],
+    );
+    const keys = list(stage.doc(), 'e1').map((contract) =>
+      JSON.stringify([contract['name'], contract['channel'], contract['direction']]),
     );
 
     expect(new Set(keys).size).toBe(keys.length);
@@ -295,23 +321,26 @@ describe('S-6 правка второго дубля других не меня�
 
 describe('S-7 дубли двух разных описаний одного имени', () => {
   it('OrderCopy и OrderCopy2 без предупреждения', () => {
-    const s = storeOf({
+    const stage = storeOf({
       e1: [order()],
       e2: [msg('p', 'Order', { title: 'Заказ', payload: [field('id')] })],
     });
     const conflicts = () =>
-      queueMessages(schema(), s.doc(), 'q')
-        .filter((g) => g.hasConflict)
-        .map((g) => g.key.name);
+      queueMessages(schema(), stage.doc(), 'q')
+        .filter((messageGroup) => messageGroup.hasConflict)
+        .map((messageGroup) => messageGroup.key.name);
 
     expect(conflicts()).toEqual(['Order', 'Order']);
-    s.duplicate('d1', 'o', 'e1');
-    s.duplicate('d2', 'p', 'e2');
-    expect(list(s.doc(), 'e1')[1]).toMatchObject({
+    stage.duplicate('d1', 'o', 'e1');
+    stage.duplicate('d2', 'p', 'e2');
+    expect(list(stage.doc(), 'e1')[1]).toMatchObject({
       name: 'OrderCopy',
       payload: [field('orderId')],
     });
-    expect(list(s.doc(), 'e2')[1]).toMatchObject({ name: 'OrderCopy2', payload: [field('id')] });
+    expect(list(stage.doc(), 'e2')[1]).toMatchObject({
+      name: 'OrderCopy2',
+      payload: [field('id')],
+    });
     expect(conflicts()).toEqual(['Order', 'Order']);
   });
 });
@@ -336,31 +365,34 @@ describe('S-8 где имя не меняется', () => {
 
 describe('S-9 одно нажатие - один шаг (стор)', () => {
   it('три отмены и три повтора', () => {
-    const s = storeOf({ e1: [order()] });
-    const bytes = () => [serializeSchema(s.store.getState().schema), serializeContracts(s.doc())];
+    const stage = storeOf({ e1: [order()] });
+    const bytes = () => [
+      serializeSchema(stage.store.getState().schema),
+      serializeContracts(stage.doc()),
+    ];
 
-    expect(s.store.getState().canUndo).toBe(false);
+    expect(stage.store.getState().canUndo).toBe(false);
     const states = [bytes()];
 
     for (const id of ['d1', 'd2', 'd3']) {
-      s.duplicate(id);
+      stage.duplicate(id);
       states.push(bytes());
     }
 
     for (let i = 2; i >= 0; i--) {
-      s.store.getState().undo();
+      stage.store.getState().undo();
       expect(bytes()).toEqual(states[i]);
-      expect(list(s.doc(), 'e1')).toHaveLength(i + 1);
+      expect(list(stage.doc(), 'e1')).toHaveLength(i + 1);
     }
 
-    expect(s.store.getState().canUndo).toBe(false);
+    expect(stage.store.getState().canUndo).toBe(false);
 
     for (let i = 1; i <= 3; i++) {
-      s.store.getState().redo();
+      stage.store.getState().redo();
       expect(bytes()).toEqual(states[i]);
     }
 
-    expect(list(s.doc(), 'e1').map((c) => [c['id'], c['name']])).toEqual([
+    expect(list(stage.doc(), 'e1').map((contract) => [contract['id'], contract['name']])).toEqual([
       ['o', 'Order'],
       ['d3', 'OrderCopy3'],
       ['d2', 'OrderCopy2'],
@@ -375,7 +407,7 @@ describe('S-10 очередь с 200 сообщениями', () => {
     const e1 = [msg('o', 'Order')];
     const e2: Raw[] = [];
 
-    rest.forEach((n, i) => (i % 2 === 0 ? e2 : e1).push(msg(`m${i}`, n)));
+    rest.forEach((name, i) => (i % 2 === 0 ? e2 : e1).push(msg(`m${i}`, name)));
     const reads = { e2: 0, schemaEdges: 0 };
     const doc = file({ e1 });
 

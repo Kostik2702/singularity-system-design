@@ -9,7 +9,9 @@ import { useEditorSession } from './use-editor-session';
 
 afterEach(cleanup);
 
-const NOW = () => new Date(2020, 0, 2, 12);
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
 
 /** a, b take edges; n is a note. Three edges are at the note (in, out, loop), two are not. */
 function withNoteEdges(base: SchemaFile): SchemaFile {
@@ -46,7 +48,7 @@ function expectedClean(base: SchemaFile): SchemaFile {
 
   return {
     ...source,
-    edges: source.edges.filter((e) => e.id === 'e1' || e.id === 'e2'),
+    edges: source.edges.filter((edge) => edge.id === 'e1' || edge.id === 'e2'),
     layout: {
       nodes: source.layout.nodes,
       edges: { e1: source.layout.edges['e1']!, e2: source.layout.edges['e2']! },
@@ -56,14 +58,14 @@ function expectedClean(base: SchemaFile): SchemaFile {
 
 async function setup(prepare: (base: SchemaFile) => SchemaFile, autosave = false) {
   const storage = new MemoryStorage();
-  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now });
 
   if (!created.ok) {
     throw new Error('setup');
   }
 
   const made = await createSchema({ adapter: storage, project: created.value }, 'Alpha', {
-    now: NOW,
+    now,
   });
 
   if (!made.ok) {
@@ -72,7 +74,7 @@ async function setup(prepare: (base: SchemaFile) => SchemaFile, autosave = false
 
   const prepared = prepare(made.value.schema);
   const saved = await saveSchema({ adapter: storage, project: made.value.project }, prepared, {
-    now: NOW,
+    now,
   });
 
   if (!saved.ok) {
@@ -136,7 +138,13 @@ describe('opening a schema that has edges at a note', () => {
   it('leaves the file as it is until the first ordinary save, which then writes it without the edges', async () => {
     const { hook, onDisk } = await setup(withNoteEdges);
 
-    expect((await onDisk()).edges.map((e) => e.id)).toEqual(['e1', 'in', 'out', 'loop', 'e2']);
+    expect((await onDisk()).edges.map((edge) => edge.id)).toEqual([
+      'e1',
+      'in',
+      'out',
+      'loop',
+      'e2',
+    ]);
 
     const { store, persistence } = hook.result.current.session!;
 
@@ -150,7 +158,7 @@ describe('opening a schema that has edges at a note', () => {
 
     const written = await onDisk();
 
-    expect(written.edges.map((e) => e.id)).toEqual(['e1', 'e2']);
+    expect(written.edges.map((edge) => edge.id)).toEqual(['e1', 'e2']);
     expect(Object.keys(written.layout.edges)).toEqual(['e1', 'e2']);
     expect(written.layout.nodes['a']).toEqual({ x: 40, y: 50 });
   });
@@ -172,14 +180,14 @@ describe('opening a schema that has edges at a note', () => {
 
 describe('opening a schema without edges at a note', () => {
   it('shows no message, and the schema is the loaded one', async () => {
-    const { hook } = await setup((b) => ({
-      ...withNoteEdges(b),
+    const { hook } = await setup((backend) => ({
+      ...withNoteEdges(backend),
       edges: [
         { id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } },
         { id: 'e2', type: 'grpc', from: { node: 'b' }, to: { node: 'a' }, name: 'back' },
       ],
       layout: {
-        ...withNoteEdges(b).layout,
+        ...withNoteEdges(backend).layout,
         edges: { e1: { waypoints: [] }, e2: { waypoints: [{ x: 9, y: 9 }] } },
       },
     }));
@@ -188,13 +196,13 @@ describe('opening a schema without edges at a note', () => {
     expect(hook.result.current.session!.opened!.noteEdgesDropped).toBe(0);
     const state = hook.result.current.session!.store.getState();
 
-    expect(state.schema.edges.map((e) => e.id)).toEqual(['e1', 'e2']);
+    expect(state.schema.edges.map((edge) => edge.id)).toEqual(['e1', 'e2']);
     expect(state.isDirty).toBe(false);
   });
 
   it('shows no message for a note that has no edges', async () => {
-    const { hook } = await setup((b) => ({
-      ...withNoteEdges(b),
+    const { hook } = await setup((backend) => ({
+      ...withNoteEdges(backend),
       edges: [],
       layout: { nodes: {}, edges: {} },
     }));

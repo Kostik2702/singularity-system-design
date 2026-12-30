@@ -21,11 +21,13 @@ vi.setConfig({ testTimeout: TYPED_LINT_TIMEOUT });
 const ROOT = path.resolve(import.meta.dirname, '..');
 
 /** A map of the project as the config hands it over. The files are real: the cases take types from them. */
-const map = (name: string, file: string, entries: Record<string, string>) => ({
-  name,
-  file: path.join(ROOT, file),
-  entries,
-});
+function map(name: string, file: string, entries: Record<string, string>) {
+  return {
+    name,
+    file: path.join(ROOT, file),
+    entries,
+  };
+}
 
 const OPTIONS = {
   maps: [

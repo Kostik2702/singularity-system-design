@@ -25,8 +25,10 @@ export const APPROVED = {
 
 export type Lang = 'ru' | 'en' | 'uk';
 export const LANGS: readonly Lang[] = ['ru', 'en', 'uk'];
-export const say = (
+export function say(
   key: keyof typeof APPROVED,
   lang: Lang,
   values: Record<string, string> = {},
-): string => APPROVED[key][lang].replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name]!);
+): string {
+  return APPROVED[key][lang].replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name]!);
+}

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import { queueMessages } from '@/model/contracts';
 import { createContractsSliceSnapshot } from './slice';
-import { edge, newStore, node } from './test-support';
+import { createEdge, newStore, createNode } from './test-support';
 import { useEditActions } from './use-edit-actions';
 
 vi.mock('@/model/contracts', async (original) => {
@@ -12,22 +12,23 @@ vi.mock('@/model/contracts', async (original) => {
   return { ...real, queueMessages: vi.fn(real.queueMessages) };
 });
 
-const message = (id: string, description: string): Contract =>
-  ({
+function message(id: string, description: string): Contract {
+  return {
     id,
     form: 'async',
     name: 'OrderCreated',
     channel: 'orders',
     direction: 'forward',
     description,
-  }) as Contract;
+  } as Contract;
+}
 
 function setup(e1: Contract[], e2: Contract[]) {
   const store = newStore(
-    [node('s1', 'service'), node('q', 'queue'), node('s2', 'service')],
+    [createNode('s1', 'service'), createNode('q', 'queue'), createNode('s2', 'service')],
     [
-      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
     ],
     { e1, e2 },
   );
@@ -67,13 +68,13 @@ describe('SSD-550: размер группы сообщений очереди -
 
   it('связь без очереди: ни одного вызова', () => {
     const store = newStore(
-      [node('s1', 'service'), node('s2', 'service')],
-      [edge({ id: 'e1', type: 'http', from: 's1', to: 's2' })],
+      [createNode('s1', 'service'), createNode('s2', 'service')],
+      [createEdge({ id: 'e1', type: 'http', from: 's1', to: 's2' })],
       { e1: [{ id: 'h1', form: 'http', method: 'GET', path: '/a' } as unknown as Contract] },
     );
     const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
     const { result } = renderHook(() =>
-      useEditActions({ store, slice, t: (k) => k, announce: vi.fn() }),
+      useEditActions({ store, slice, t: (key) => key, announce: vi.fn() }),
     );
 
     vi.mocked(queueMessages).mockClear();
@@ -109,8 +110,8 @@ describe('SSD-815: число связей сообщения и число в �
     ['копия на своей связи и на другой', ['Paid'], ['Paid'], 1],
   ])('слияние %s: N = число других связей, не меньше 1', (_, own, other, links) => {
     const { result, announce } = setup(
-      [named('m1', 'New'), ...own.map((n, i) => named(`o${i}`, n, 'backward'))],
-      other.map((n, i) => named(`x${i}`, n, i === 0 ? 'forward' : 'backward')),
+      [named('m1', 'New'), ...own.map((name, i) => named(`o${i}`, name, 'backward'))],
+      other.map((name, i) => named(`x${i}`, name, i === 0 ? 'forward' : 'backward')),
     );
 
     result.current.commandsFor('e1', 'm1').fixMessage(['name'], 'Paid');
@@ -124,11 +125,11 @@ describe('SSD-858: размер «до» при смене схемы между
     ['появилась в схеме: группа не выросла - объявления нет', true, 'C', []],
   ])('связь того же сообщения %s', (_, appears, description, said) => {
     const store = newStore(
-      [node('s1', 'service'), node('q', 'queue'), node('s2', 'service')],
+      [createNode('s1', 'service'), createNode('q', 'queue'), createNode('s2', 'service')],
       [
-        edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-        edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
-        edge({ id: 'e3', type: 'async', from: 'q', to: 's2' }),
+        createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+        createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+        createEdge({ id: 'e3', type: 'async', from: 'q', to: 's2' }),
       ],
       { e1: [message('m1', 'A')], e2: [message('m2', 'A')], e3: [message('m3', 'B')] },
     );
@@ -159,6 +160,6 @@ describe('SSD-858: размер «до» при смене схемы между
 
     expect(docNow()).toBe(doc);
     result.current.commandsFor('e1', 'm1').set(['description'], description);
-    expect(announce.mock.calls.map((c) => c[0])).toEqual(said);
+    expect(announce.mock.calls.map((call) => call[0])).toEqual(said);
   });
 });

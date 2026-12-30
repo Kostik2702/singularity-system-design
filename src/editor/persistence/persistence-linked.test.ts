@@ -9,20 +9,23 @@ import { createWriter } from './writer';
 
 type Store = ReturnType<typeof createEditorStore>;
 
-const reverse = (store: Store) => {
+function reverse(store: Store) {
   expect(store.getState().dispatch({ type: 'reverseEdge', id: 'in' })).toEqual({ ok: true });
-};
+}
 
-const renameSchema = (store: Store, name: string) =>
-  store.getState().dispatch({ type: 'renameSchema', name });
-const editContracts = (store: Store, title: string) =>
-  store.getState().dispatch({
+function renameSchema(store: Store, name: string) {
+  return store.getState().dispatch({ type: 'renameSchema', name });
+}
+
+function editContracts(store: Store, title: string) {
+  return store.getState().dispatch({
     type: 'setContractValue',
     edgeId: 'web',
     contractId: 'h1',
     path: ['title'],
     value: title,
   });
+}
 
 interface Call {
   part: 'schema' | 'contracts';
@@ -54,7 +57,9 @@ function saves() {
   };
 }
 
-const flushMicrotasks = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+function flushMicrotasks() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
 
 function setup() {
   const { store } = readyStore();
@@ -451,16 +456,16 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
       const s0 = await fsp.readFile(sFile, 'utf8');
       const c0 = await fsp.readFile(cFile, 'utf8');
       const direction = async () => {
-        const s = JSON.parse(await fsp.readFile(sFile, 'utf8')) as {
+        const schema = JSON.parse(await fsp.readFile(sFile, 'utf8')) as {
           edges: { id: string; from: { node: string } }[];
         };
-        const c = JSON.parse(await fsp.readFile(cFile, 'utf8')) as {
+        const contracts = JSON.parse(await fsp.readFile(cFile, 'utf8')) as {
           edges: Record<string, { direction?: string }[]>;
         };
 
         return {
-          from: s.edges.find((e) => e.id === 'in')!.from.node,
-          dir: c.edges.in![0]!.direction,
+          from: schema.edges.find((edge) => edge.id === 'in')!.from.node,
+          dir: contracts.edges.in![0]!.direction,
         };
       };
 
@@ -575,7 +580,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
 describe('the saved halves of a linked step on a real disk, in either direction (С-27)', () => {
   type Pair = { from: string; dir: string | undefined };
 
-  async function harness(prefix: string) {
+  async function createHarness(prefix: string) {
     const dir = await fsp.mkdtemp(path.join(tmpdir(), prefix));
     const sFile = path.join(dir, 'schema.json');
     const cFile = path.join(dir, 'schema.contracts.json');
@@ -603,16 +608,16 @@ describe('the saved halves of a linked step on a real disk, in either direction 
     await fsp.writeFile(sFile, JSON.stringify(state0.schema));
     await fsp.writeFile(cFile, JSON.stringify((state0.contracts as { doc: unknown }).doc));
     const pair = async (): Promise<Pair> => {
-      const s = JSON.parse(await fsp.readFile(sFile, 'utf8')) as {
+      const schema = JSON.parse(await fsp.readFile(sFile, 'utf8')) as {
         edges: { id: string; from: { node: string } }[];
       };
-      const c = JSON.parse(await fsp.readFile(cFile, 'utf8')) as {
+      const contracts = JSON.parse(await fsp.readFile(cFile, 'utf8')) as {
         edges: Record<string, { direction?: string }[]>;
       };
 
       return {
-        from: s.edges.find((e) => e.id === 'in')!.from.node,
-        dir: c.edges.in![0]!.direction,
+        from: schema.edges.find((edge) => edge.id === 'in')!.from.node,
+        dir: contracts.edges.in![0]!.direction,
       };
     };
 
@@ -626,82 +631,88 @@ describe('the saved halves of a linked step on a real disk, in either direction 
   }
 
   it('a saved reversal undone, the contracts written back, the schema refused: half saved, the leave is not offered; the next save writes the schema', async () => {
-    const h = await harness('ssd743-m5-');
+    const harness = await createHarness('ssd743-m5-');
 
     try {
-      const forward = await h.pair();
+      const forward = await harness.pair();
 
-      reverse(h.store);
-      await expect(h.save()).resolves.toBe(true);
-      const reversed = await h.pair();
+      reverse(harness.store);
+      await expect(harness.save()).resolves.toBe(true);
+      const reversed = await harness.pair();
 
       expect(reversed).not.toEqual(forward);
-      expect(h.store.getState().hasHalfSavedLink).toBe(false);
+      expect(harness.store.getState().hasHalfSavedLink).toBe(false);
 
-      h.store.getState().undo();
-      h.fail.schema = true;
-      h.calls.length = 0;
-      await expect(h.save()).resolves.toBe(false);
-      expect(h.calls).toEqual(['contracts', 'schema']);
-      const split = await h.pair();
+      harness.store.getState().undo();
+      harness.fail.schema = true;
+      harness.calls.length = 0;
+      await expect(harness.save()).resolves.toBe(false);
+      expect(harness.calls).toEqual(['contracts', 'schema']);
+      const split = await harness.pair();
 
       expect(split.dir).toBe(forward.dir);
       expect(split.from).toBe(reversed.from);
-      expect(h.store.getState()).toMatchObject({ hasHalfSavedLink: true, hasUnsavedLink: true });
+      expect(harness.store.getState()).toMatchObject({
+        hasHalfSavedLink: true,
+        hasUnsavedLink: true,
+      });
 
-      h.fail.schema = false;
-      h.calls.length = 0;
-      await expect(h.save()).resolves.toBe(true);
-      expect(h.calls).toEqual(['schema']);
-      expect(await h.pair()).toEqual(forward);
-      expect(h.store.getState()).toMatchObject({
+      harness.fail.schema = false;
+      harness.calls.length = 0;
+      await expect(harness.save()).resolves.toBe(true);
+      expect(harness.calls).toEqual(['schema']);
+      expect(await harness.pair()).toEqual(forward);
+      expect(harness.store.getState()).toMatchObject({
         isDirty: false,
         hasHalfSavedLink: false,
         hasUnsavedLink: false,
       });
     } finally {
-      await fsp.rm(h.dir, { recursive: true, force: true });
+      await fsp.rm(harness.dir, { recursive: true, force: true });
     }
   });
 
   it('a reversal, a save, an undo, a save (both succeed): never half saved', async () => {
-    const h = await harness('ssd743-clean-');
+    const harness = await createHarness('ssd743-clean-');
 
     try {
-      reverse(h.store);
-      await expect(h.save()).resolves.toBe(true);
-      expect(h.store.getState().hasHalfSavedLink).toBe(false);
-      h.store.getState().undo();
-      expect(h.store.getState().hasHalfSavedLink).toBe(false);
-      await expect(h.save()).resolves.toBe(true);
-      expect(h.store.getState()).toMatchObject({ isDirty: false, hasHalfSavedLink: false });
+      reverse(harness.store);
+      await expect(harness.save()).resolves.toBe(true);
+      expect(harness.store.getState().hasHalfSavedLink).toBe(false);
+      harness.store.getState().undo();
+      expect(harness.store.getState().hasHalfSavedLink).toBe(false);
+      await expect(harness.save()).resolves.toBe(true);
+      expect(harness.store.getState()).toMatchObject({ isDirty: false, hasHalfSavedLink: false });
     } finally {
-      await fsp.rm(h.dir, { recursive: true, force: true });
+      await fsp.rm(harness.dir, { recursive: true, force: true });
     }
   });
 
   it('a step of the schema alone never sets it, and replacing the schema clears it', async () => {
-    const h = await harness('ssd743-reset-');
+    const harness = await createHarness('ssd743-reset-');
 
     try {
-      renameSchema(h.store, 'Renamed');
-      await expect(h.save()).resolves.toBe(true);
-      h.store.getState().undo();
-      h.fail.schema = true;
-      await expect(h.save()).resolves.toBe(false);
-      expect(h.store.getState().hasHalfSavedLink).toBe(false);
+      renameSchema(harness.store, 'Renamed');
+      await expect(harness.save()).resolves.toBe(true);
+      harness.store.getState().undo();
+      harness.fail.schema = true;
+      await expect(harness.save()).resolves.toBe(false);
+      expect(harness.store.getState().hasHalfSavedLink).toBe(false);
 
-      h.fail.schema = false;
-      reverse(h.store);
-      await expect(h.save()).resolves.toBe(true);
-      h.store.getState().undo();
-      h.fail.schema = true;
-      await expect(h.save()).resolves.toBe(false);
-      expect(h.store.getState().hasHalfSavedLink).toBe(true);
-      h.store.getState().replaceSchema({ ...contractsSchema(), name: 'Other' });
-      expect(h.store.getState()).toMatchObject({ hasHalfSavedLink: false, hasUnsavedLink: false });
+      harness.fail.schema = false;
+      reverse(harness.store);
+      await expect(harness.save()).resolves.toBe(true);
+      harness.store.getState().undo();
+      harness.fail.schema = true;
+      await expect(harness.save()).resolves.toBe(false);
+      expect(harness.store.getState().hasHalfSavedLink).toBe(true);
+      harness.store.getState().replaceSchema({ ...contractsSchema(), name: 'Other' });
+      expect(harness.store.getState()).toMatchObject({
+        hasHalfSavedLink: false,
+        hasUnsavedLink: false,
+      });
     } finally {
-      await fsp.rm(h.dir, { recursive: true, force: true });
+      await fsp.rm(harness.dir, { recursive: true, force: true });
     }
   });
 });
@@ -717,7 +728,7 @@ describe('the persistence over a linked step', () => {
   it('the autosave writes the contracts, then the schema; a refused contracts write is repeated in the same order', async () => {
     const { store } = readyStore();
     const fn = saves();
-    const p = createPersistence({
+    const persistence = createPersistence({
       store,
       saveSchema: fn.saveSchema,
       saveContracts: fn.saveContracts,
@@ -729,11 +740,11 @@ describe('the persistence over a linked step', () => {
     expect(fn.log).toEqual(['contracts']);
     fn.fail('disk full');
     await vi.advanceTimersByTimeAsync(0);
-    expect(p.status).toBe('error');
-    expect(p.lastError?.message).toBe('disk full');
+    expect(persistence.status).toBe('error');
+    expect(persistence.lastError?.message).toBe('disk full');
     expect(fn.saveSchema).not.toHaveBeenCalled();
 
-    const saving = p.save();
+    const saving = persistence.save();
 
     expect(fn.log).toEqual(['contracts', 'contracts']);
     fn.finish();
@@ -741,16 +752,16 @@ describe('the persistence over a linked step', () => {
     expect(fn.log).toEqual(['contracts', 'contracts', 'schema']);
     fn.finish();
     await saving;
-    expect(p.status).toBe('saved');
-    expect(p.lastError).toBeNull();
+    expect(persistence.status).toBe('saved');
+    expect(persistence.lastError).toBeNull();
     expect(store.getState().isDirty).toBe(false);
-    p.dispose();
+    persistence.dispose();
   });
 
   it('a reversal during the schema write of the autosave: the next cycle starts after the quiet period and goes contracts first', async () => {
     const { store } = readyStore();
     const fn = saves();
-    const p = createPersistence({
+    const persistence = createPersistence({
       store,
       saveSchema: fn.saveSchema,
       saveContracts: fn.saveContracts,
@@ -765,7 +776,7 @@ describe('the persistence over a linked step', () => {
     fn.finish();
     await vi.advanceTimersByTimeAsync(0);
     expect(fn.log).toEqual(['schema']);
-    expect(p.hasUnsavedChanges()).toBe(true);
+    expect(persistence.hasUnsavedChanges()).toBe(true);
 
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
     expect(fn.log).toEqual(['schema', 'contracts']);
@@ -774,8 +785,8 @@ describe('the persistence over a linked step', () => {
     fn.finish();
     await vi.advanceTimersByTimeAsync(0);
     expect(fn.log).toEqual(['schema', 'contracts', 'schema']);
-    expect(p.status).toBe('saved');
+    expect(persistence.status).toBe('saved');
     expect(store.getState().isDirty).toBe(false);
-    p.dispose();
+    persistence.dispose();
   });
 });

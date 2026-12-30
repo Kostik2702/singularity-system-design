@@ -5,7 +5,7 @@ import { parseContractsFile } from './index';
 const BOM = String.fromCharCode(0xfeff);
 const VALID = '{"formatVersion":1,"schemaId":"sch_1","edges":{"e_1":[{"id":"c_1","form":"http"}]}}';
 
-const errorsOf = (text: string, migrations?: MigrationTable) => {
+function errorsOf(text: string, migrations?: MigrationTable) {
   const result = parseContractsFile(text, migrations);
 
   if (result.ok) {
@@ -13,7 +13,7 @@ const errorsOf = (text: string, migrations?: MigrationTable) => {
   }
 
   return result.errors;
-};
+}
 
 describe('parseContractsFile', () => {
   it('reads the envelope and leaves the contracts as they are', () => {
@@ -79,10 +79,10 @@ describe('parseContractsFile', () => {
     for (const text of [inEdges, inContract, inRoot]) {
       const found = errorsOf(text);
 
-      expect(found.some((e) => e.code === 'reserved_key')).toBe(true);
+      expect(found.some((error) => error.code === 'reserved_key')).toBe(true);
     }
 
-    expect(errorsOf(inContract).find((e) => e.code === 'reserved_key')!.path).toContain(
+    expect(errorsOf(inContract).find((error) => error.code === 'reserved_key')!.path).toContain(
       '__proto__',
     );
   });
@@ -147,7 +147,7 @@ describe('parseContractsFile and numbers a JS number cannot hold (SSD-838)', () 
   ])('a file with the key of the mark of its own %s is refused (G-10)', (_name, rest, path) => {
     const result = parseContractsFile(file('1', rest));
 
-    expect(result.ok ? [] : result.errors.map((e) => [e.code, e.path])).toEqual([
+    expect(result.ok ? [] : result.errors.map((error) => [error.code, error.path])).toEqual([
       ['reserved_key', path],
     ]);
   });
@@ -181,11 +181,13 @@ describe('parseContractsFile and numbers a JS number cannot hold (SSD-838)', () 
   ])('version %s, schema id %s, edges %s: damaged at %s', (version, id, edges, path) => {
     const text = `{"formatVersion":${version},"schemaId":${id},"edges":${edges}}`;
 
-    expect(errorsOf(text).map((e) => e.path)).toEqual([path]);
+    expect(errorsOf(text).map((error) => error.path)).toEqual([path]);
   });
 
   it.each(['1e400', '-0'])('a file that is just %s has a wrong root', (text) => {
-    expect(errorsOf(text).map((e) => [e.code, e.path])).toEqual([['invalid_shape', '']]);
+    expect(errorsOf(text).map((error) => [error.code, error.path])).toEqual([
+      ['invalid_shape', ''],
+    ]);
   });
 
   it('a bad number after a dangerous one keeps the line of the file as written', () => {

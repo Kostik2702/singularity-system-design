@@ -14,7 +14,7 @@ beforeAll(async () => {
 afterAll(() => setLanguage('en'));
 afterEach(cleanup);
 
-const show = (reason: ContractsCorruptReason | undefined, detail?: string) => {
+function show(reason: ContractsCorruptReason | undefined, detail?: string) {
   const block = {
     code: 'corrupt',
     path: 'schemas/a.contracts.json',
@@ -38,7 +38,7 @@ const show = (reason: ContractsCorruptReason | undefined, detail?: string) => {
   );
 
   return container.textContent ?? '';
-};
+}
 
 describe.each([
   [
@@ -100,7 +100,7 @@ describe.each([
 
 const PATH = 'schemas/orders.contracts.json';
 
-const showConflict = (block: ContractsBlock, named = true) => {
+function showConflict(block: ContractsBlock, named = true) {
   const t = ((key: string, options?: Record<string, unknown>) =>
     i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as Translate;
 
@@ -123,7 +123,7 @@ const showConflict = (block: ContractsBlock, named = true) => {
     text: screen.getByTestId('contracts-block-text').querySelector('p')?.textContent,
     buttons: screen.getAllByRole('button').map((button) => button.textContent),
   };
-};
+}
 
 const SHARED = {
   code: 'conflict',

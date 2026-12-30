@@ -1,88 +1,101 @@
 // SSD-931 (tester): what the scenarios of an undone edit share. Another program takes the record of X out, the person
 // edits a contract, an action that does not save X brings the record back, and the edit is undone.
 import { expect, vi } from 'vitest';
-import { D, X, Z, contractsOf, text } from '@tests/storage/stale-project/support';
+import {
+  SCHEMA_D,
+  SCHEMA_X,
+  SCHEMA_Z,
+  contractsOf,
+  toJsonText,
+} from '@tests/storage/stale-project/support';
 import { MANIFEST, mine, takeOut } from './move';
 import { XC, edited } from './stage';
 import type { Stage } from './stage';
 
-export { D, MANIFEST, X, XC, Z, mine, takeOut };
+export { SCHEMA_D, MANIFEST, SCHEMA_X, XC, SCHEMA_Z, mine, takeOut };
 export type { Stage };
 
 export type Options = NonNullable<Parameters<typeof edited>[0]>;
 /** X, Z and D; the contracts of X are loaded, read "loaded" and were saved by this window. */
-export const three = (options: Options = {}): Promise<Stage> => {
-  options.seeds ??= [X, Z, D];
+export function three(options: Options = {}): Promise<Stage> {
+  options.seeds ??= [SCHEMA_X, SCHEMA_Z, SCHEMA_D];
 
   return edited(options);
-};
+}
 
-export const undo = (s: Stage) => s.editor().undo();
-export const redo = (s: Stage) => s.editor().redo();
+export function undo(stage: Stage) {
+  stage.editor().undo();
+}
 
-export const ACTIONS: Record<string, (s: Stage) => Promise<unknown>> = {
-  'renames X': (s) => s.session.rename(X.id, 'New'),
-  'renames Z': (s) => s.session.rename(Z.id, 'New'),
-  'deletes D': (s) => s.session.remove(D.id),
+export function redo(stage: Stage) {
+  stage.editor().redo();
+}
+
+export const ACTIONS: Record<string, (stage: Stage) => Promise<unknown>> = {
+  'renames X': (stage) => stage.session.rename(SCHEMA_X.id, 'New'),
+  'renames Z': (stage) => stage.session.rename(SCHEMA_Z.id, 'New'),
+  'deletes D': (stage) => stage.session.remove(SCHEMA_D.id),
 };
 /** The record and the contracts are gone, a contract is edited, X is renamed: the record is back. */
 export async function returned(options: Options = {}): Promise<Stage> {
-  const s = await three(options);
+  const stage = await three(options);
 
-  await takeOut(s, [XC]);
-  s.retitle('t1');
-  expect(await s.session.rename(X.id, 'New')).toEqual({ ok: true });
-  expect(await s.w.fileOf(X.id)).toBe(X.file);
+  await takeOut(stage, [XC]);
+  stage.retitle('t1');
+  expect(await stage.session.rename(SCHEMA_X.id, 'New')).toEqual({ ok: true });
+  expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
 
-  return s;
+  return stage;
 }
 
 /** And the edit is undone: the window says that something is unsaved, the disk has no contracts of X. */
 export async function undone(options: Options = {}): Promise<Stage> {
-  const s = await returned(options);
+  const stage = await returned(options);
 
-  undo(s);
-  await waits(s);
+  undo(stage);
+  await waits(stage);
 
-  return s;
+  return stage;
 }
 
-export const titleInWindow = (s: Stage) => {
-  const phase = s.editor().contracts;
+export function titleInWindow(stage: Stage) {
+  const phase = stage.editor().contracts;
 
   return phase.kind === 'ready' ? (phase.doc.edges.e_1?.[0] as { title?: string }).title : null;
-};
+}
 
-export async function waits(s: Stage): Promise<void> {
-  expect(s.open().schemaId).toBe(X.id);
-  expect(titleInWindow(s)).toBe('loaded');
-  expect(s.status()).toBe('dirty');
-  expect(s.open().persistence.hasUnsavedChanges()).toBe(true);
-  expect(await s.w.has(XC)).toBe(false);
+export async function waits(stage: Stage): Promise<void> {
+  expect(stage.open().schemaId).toBe(SCHEMA_X.id);
+  expect(titleInWindow(stage)).toBe('loaded');
+  expect(stage.status()).toBe('dirty');
+  expect(stage.open().persistence.hasUnsavedChanges()).toBe(true);
+  expect(await stage.w.has(XC)).toBe(false);
 }
 
 /** "Saved", the contracts of the window lie beside X, and the next save asks nothing of the disk. */
-export async function lies(s: Stage, title = 'loaded', copies: readonly string[] = []) {
-  expect(s.status()).toBe('saved');
-  expect(await s.titleOnDisk()).toBe(title);
-  expect(await s.w.fileOf(X.id)).toBe(X.file);
-  expect(await copied(s)).toEqual(copies);
-  const from = s.st.log.length;
+export async function lies(stage: Stage, title = 'loaded', copies: readonly string[] = []) {
+  expect(stage.status()).toBe('saved');
+  expect(await stage.titleOnDisk()).toBe(title);
+  expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+  expect(await copied(stage)).toEqual(copies);
+  const from = stage.st.log.length;
 
-  await s.save();
-  expect(s.calls(from)).toEqual([]);
+  await stage.save();
+  expect(stage.calls(from)).toEqual([]);
 }
 
 /** What the copies hold. */
-export const copied = async (s: Stage) =>
-  Promise.all((await s.copies()).map((name) => s.w.get(`schemas/${name}`)));
-/** The kinds of the notices shown from now on, with the path they name. */
-export function told(s: Stage): string[] {
-  const all: string[] = [];
-  let last: unknown = s.session.getSnapshot().notice;
+export async function copied(stage: Stage) {
+  return Promise.all((await stage.copies()).map((name) => stage.w.get(`schemas/${name}`)));
+}
 
-  s.session.subscribe(() => {
-    const { notice } = s.session.getSnapshot();
+/** The kinds of the notices shown from now on, with the path they name. */
+export function told(stage: Stage): string[] {
+  const all: string[] = [];
+  let last: unknown = stage.session.getSnapshot().notice;
+
+  stage.session.subscribe(() => {
+    const { notice } = stage.session.getSnapshot();
 
     if (notice !== null && notice !== last) {
       all.push(`${notice.kind} ${'path' in notice ? String(notice.path) : ''}`.trim());
@@ -94,25 +107,31 @@ export function told(s: Stage): string[] {
   return all;
 }
 
-export const ofContracts = (s: Stage, from = 0) => s.calls(from).filter((c) => c.endsWith(XC));
-export const sleep = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+export function ofContracts(stage: Stage, from = 0) {
+  return stage.calls(from).filter((call) => call.endsWith(XC));
+}
+
+export function sleep(ms: number) {
+  return vi.advanceTimersByTimeAsync(ms);
+}
 
 /** What another program leaves at the path of the contracts of X; `own` is what the window has there. */
 export const LIES: Record<string, (own: string) => string | null> = {
   nothing: () => null,
   'the same': (own) => own,
   'other contracts of X': () => mine('theirs'),
-  'contracts of a schema that is gone': () => text(contractsOf('sch_gone')),
-  'contracts of Z': () => text(contractsOf(Z.id, '/theirs')),
+  'contracts of a schema that is gone': () => toJsonText(contractsOf('sch_gone')),
+  'contracts of Z': () => toJsonText(contractsOf(SCHEMA_Z.id, '/theirs')),
   'a newer version': () => mine('theirs', { formatVersion: 99 }),
   'an unreadable text': () => '<<<<<<< HEAD\n{"form',
   'an empty file': () => '',
-  'contracts of X without one contract': () => text({ ...contractsOf(X.id), edges: {} }),
+  'contracts of X without one contract': () =>
+    toJsonText({ ...contractsOf(SCHEMA_X.id), edges: {} }),
 };
-export async function lay(s: Stage, content: string | null): Promise<void> {
+export async function lay(stage: Stage, content: string | null): Promise<void> {
   if (content !== null) {
-    await s.w.put(XC, content);
-  } else if (await s.w.has(XC)) {
-    await s.w.remove(XC);
+    await stage.w.put(XC, content);
+  } else if (await stage.w.has(XC)) {
+    await stage.w.remove(XC);
   }
 }

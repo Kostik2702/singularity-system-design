@@ -25,25 +25,34 @@ import {
 
 test.use({ locale: 'ru-RU' });
 
-const msg = (id: string, name: string, direction: string, extra = {}): Rec => ({
-  id,
-  form: 'async',
-  name,
-  channel: 'orders',
-  direction,
-  description: 'd',
-  ...extra,
-});
-const queue = (contracts: Record<string, Rec[]>): World => ({ ...QUEUE_WORLD, contracts });
-const path = (page: Page) => page.getByRole('navigation', { name: 'Контракты' });
-const edit = async (page: Page, i = 0) => {
+function msg(id: string, name: string, direction: string, extra = {}): Rec {
+  return {
+    id,
+    form: 'async',
+    name,
+    channel: 'orders',
+    direction,
+    description: 'd',
+    ...extra,
+  };
+}
+
+function queue(contracts: Record<string, Rec[]>): World {
+  return { ...QUEUE_WORLD, contracts };
+}
+
+function path(page: Page) {
+  return page.getByRole('navigation', { name: 'Контракты' });
+}
+
+async function edit(page: Page, i = 0) {
   await rows(page).nth(i).locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Изменить', exact: true }).click();
   await expect(editor(page)).toBeVisible();
-};
+}
 
 /** Правка первого сообщения связи Order Service → Orders Queue. */
-const openMessage = async (page: Page, contracts: Record<string, Rec[]>) => {
+async function openMessage(page: Page, contracts: Record<string, Rec[]>) {
   const { cPath } = await openWorld(page, queue(contracts));
 
   await clickEdge(page, 'e_oq');
@@ -51,7 +60,7 @@ const openMessage = async (page: Page, contracts: Record<string, Rec[]>) => {
   await edit(page);
 
   return cPath;
-};
+}
 
 for (const [name, trail] of [
   ['Открыть на связи Order Service — Orders Queue', 'Order Service → Orders Queue · Async'],
@@ -100,7 +109,7 @@ for (const [type, arrow] of [
     await expect(path(page)).toContainText(`${label} · `);
     await box(editor(page), 'Описание поведения').fill('text');
     await blurField(page);
-    await diskC(page, cPath, (c) => c.edges[id]?.[0]?.['description'] === 'text');
+    await diskC(page, cPath, (contracts) => contracts.edges[id]?.[0]?.['description'] === 'text');
     await page.getByRole('button', { name: 'К списку' }).click();
     await page.getByRole('button', { name: 'К схеме' }).click();
     await expect(tid(page, 'title-block')).toBeVisible();
@@ -144,7 +153,11 @@ test('S-13 одна связь: удержание Enter меняет имя у 
   await page.keyboard.up('Enter');
   await expect(page.getByText(/Переименовать сообщение/)).toHaveCount(0);
   const namesAre = (value: string) =>
-    diskC(page, cPath, (c) => (c.edges['e_oq'] ?? []).map((r) => r['name']).join() === value);
+    diskC(
+      page,
+      cPath,
+      (contracts) => (contracts.edges['e_oq'] ?? []).map((edge) => edge['name']).join() === value,
+    );
 
   await namesAre('Settled,Settled');
   await blurField(page);
@@ -166,8 +179,10 @@ test('S-13 две связи: вопрос о двух, после подтве�
   await expect(question).toBeVisible();
   await question.getByRole('button', { name: 'Переименовать' }).click();
   const all = (value: string) =>
-    diskC(page, cPath, (c) =>
-      [...(c.edges['e_oq'] ?? []), ...(c.edges['e_qb'] ?? [])].every((r) => r['name'] === value),
+    diskC(page, cPath, (contracts) =>
+      [...(contracts.edges['e_oq'] ?? []), ...(contracts.edges['e_qb'] ?? [])].every(
+        (edge) => edge['name'] === value,
+      ),
     );
 
   expect((await all('Settled')).edges['e_oq']).toHaveLength(2);

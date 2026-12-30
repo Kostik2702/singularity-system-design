@@ -25,7 +25,8 @@ const MARK_KEY = String.raw`"\u0000n"`;
 const MARK_LOOKS = ['\u0000n', '\ufffdn', 'u0000', '[object Object]'];
 
 /** One line of text per value, so that an edit of the name changes one line. */
-const sheetText = (props: string, name = 'Заказы') => `{
+function sheetText(props: string, name = 'Заказы') {
+  return `{
   "formatVersion": 1,
   "id": "sch_num",
   "kind": "architecture",
@@ -80,6 +81,8 @@ const sheetText = (props: string, name = 'Заказы') => `{
   }
 }
 `;
+}
+
 const PROPS = `{
         "count": 1,
         "ratio": ${RATIO},
@@ -87,30 +90,32 @@ const PROPS = `{
         "ticket": ${BIG}
       }`;
 
-const project = (text: string): SeedProject[] => [
-  {
-    folder: 'shop',
-    id: 'prj_num',
-    name: 'Магазин',
-    schemas: [
-      { id: 'sch_num', file: 'schemas/stock.json', name: 'Склад', text },
-      {
-        id: 'sch_two',
-        file: 'schemas/two.json',
-        name: 'Вторая',
-        text: sheetText('{}', 'Прочее').replace('sch_num', 'sch_two').replace('Склад', 'Вторая'),
-      },
-    ],
-  },
-];
+function project(text: string): SeedProject[] {
+  return [
+    {
+      folder: 'shop',
+      id: 'prj_num',
+      name: 'Магазин',
+      schemas: [
+        { id: 'sch_num', file: 'schemas/stock.json', name: 'Склад', text },
+        {
+          id: 'sch_two',
+          file: 'schemas/two.json',
+          name: 'Вторая',
+          text: sheetText('{}', 'Прочее').replace('sch_num', 'sch_two').replace('Склад', 'Вторая'),
+        },
+      ],
+    },
+  ];
+}
 
-const fileText = async (page: Page, suffix: string): Promise<string> => {
+async function fileText(page: Page, suffix: string): Promise<string> {
   const files = await writtenFiles(page, suffix);
 
-  expect(files.map((f) => f.path)).toHaveLength(1);
+  expect(files.map((written) => written.path)).toHaveLength(1);
 
   return asText(files[0]!);
-};
+}
 
 /** No node of the page, no attribute and no value of a field shows the mark or an object turned into text. */
 async function expectPageClean(page: Page): Promise<void> {
@@ -129,20 +134,20 @@ async function expectPageClean(page: Page): Promise<void> {
   }
 }
 
-const save = async (page: Page) => {
+async function save(page: Page) {
   await page.keyboard.press('ControlOrMeta+s');
   await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
-};
+}
 
-const rename = async (page: Page, from: string, to: string) => {
+async function rename(page: Page, from: string, to: string) {
   await selectNode(page, nodeByName(page, from));
   await tid(page, 'inspector-name').fill(to);
   await tid(page, 'inspector-name').press('Enter');
   await expect(nodeByName(page, to)).toHaveCount(1);
-};
+}
 
-const otherProps = (page: Page) =>
-  tid(page, 'inspector-other')
+function otherProps(page: Page) {
+  return tid(page, 'inspector-other')
     .locator('dl > div')
     .evaluateAll((rows) =>
       rows.map((row) => [
@@ -150,6 +155,7 @@ const otherProps = (page: Page) =>
         row.querySelector('dd')!.textContent,
       ]),
     );
+}
 
 let problems: string[];
 

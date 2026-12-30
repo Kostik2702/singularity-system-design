@@ -9,7 +9,9 @@ import { createProjectSession, somethingBegun } from './project-session';
 
 // SSD-949: what was confirmed while an operation runs is done after it; the way out goes last.
 
-const settle = () => vi.advanceTimersByTimeAsync(0);
+function settle() {
+  return vi.advanceTimersByTimeAsync(0);
+}
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -47,8 +49,9 @@ async function setup({ autosave = true } = {}) {
   await settle();
   const [main, alpha, beta, gamma] = project.manifest.schemas.map((entry) => entry.id);
   const reads = (name: string) =>
-    storage.log.filter((c) => c.op === 'readText' && c.path.endsWith(`/schemas/${name}.json`))
-      .length;
+    storage.log.filter(
+      (call) => call.op === 'readText' && call.path.endsWith(`/schemas/${name}.json`),
+    ).length;
   const holdRead = () => storage.hold('readText', (path) => path.includes('/schemas/'));
   const holdList = () => storage.hold('writeText', (path) => path.endsWith('/project.json'));
   const holdSheet = () => storage.hold('writeText', (path) => path.includes('/schemas/'));
@@ -75,25 +78,38 @@ async function setup({ autosave = true } = {}) {
   };
 }
 
-const state = (session: ProjectSession) => session.getSnapshot();
-const openId = (session: ProjectSession) => state(session).session?.schemaId;
-const names = (session: ProjectSession) =>
-  state(session).project.manifest.schemas.map((e) => e.name);
-const edit = (session: ProjectSession) =>
-  state(session).session!.store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
-const unsaved = (session: ProjectSession) =>
-  state(session).session!.persistence.hasUnsavedChanges();
+function state(session: ProjectSession) {
+  return session.getSnapshot();
+}
+
+function openId(session: ProjectSession) {
+  return state(session).session?.schemaId;
+}
+
+function names(session: ProjectSession) {
+  return state(session).project.manifest.schemas.map((entry) => entry.name);
+}
+
+function edit(session: ProjectSession) {
+  return state(session)
+    .session!.store.getState()
+    .dispatch({ type: 'renameSchema', name: 'Edited' });
+}
+
+function unsaved(session: ProjectSession) {
+  return state(session).session!.persistence.hasUnsavedChanges();
+}
 
 type Setup = Awaited<ReturnType<typeof setup>>;
 
 describe('what is confirmed during an operation (FR-3)', () => {
-  const running: [string, (s: Setup) => { release(): void }, string[]][] = [
+  const running: [string, (stage: Setup) => { release(): void }, string[]][] = [
     [
       'the opening of another schema',
-      (s) => {
-        const held = s.holdRead();
+      (stage) => {
+        const held = stage.holdRead();
 
-        s.session.select(s.alpha);
+        stage.session.select(stage.alpha);
 
         return held;
       },
@@ -101,10 +117,10 @@ describe('what is confirmed during an operation (FR-3)', () => {
     ],
     [
       'the deletion of the open schema',
-      (s) => {
-        const held = s.holdList();
+      (stage) => {
+        const held = stage.holdList();
 
-        void s.session.remove(s.main);
+        void stage.session.remove(stage.main);
 
         return held;
       },
@@ -112,10 +128,10 @@ describe('what is confirmed during an operation (FR-3)', () => {
     ],
     [
       'the deletion of another schema',
-      (s) => {
-        const held = s.holdList();
+      (stage) => {
+        const held = stage.holdList();
 
-        void s.session.remove(s.alpha);
+        void stage.session.remove(stage.alpha);
 
         return held;
       },
@@ -123,10 +139,10 @@ describe('what is confirmed during an operation (FR-3)', () => {
     ],
     [
       'a renaming',
-      (s) => {
-        const held = s.holdList();
+      (stage) => {
+        const held = stage.holdList();
 
-        void s.session.rename(s.alpha, 'Alpha2');
+        void stage.session.rename(stage.alpha, 'Alpha2');
 
         return held;
       },
@@ -135,281 +151,284 @@ describe('what is confirmed during an operation (FR-3)', () => {
   ];
 
   it.each(running)('during %s: each is done once, in order', async (_, start, left) => {
-    const s = await setup();
-    const held = start(s);
+    const stage = await setup();
+    const held = start(stage);
 
     await settle();
-    const renamed = s.session.rename(s.beta, 'Beta2');
-    const removed = s.session.remove(s.gamma);
-    const again = s.session.remove(s.gamma);
+    const renamed = stage.session.rename(stage.beta, 'Beta2');
+    const removed = stage.session.remove(stage.gamma);
+    const again = stage.session.remove(stage.gamma);
 
     held.release();
     await settle();
     await expect(renamed).resolves.toEqual({ ok: true });
     await expect(removed).resolves.toEqual({ ok: true });
     await expect(again).resolves.toEqual({ ok: true });
-    expect([...names(s.session)].sort()).toEqual([...left].sort());
+    expect([...names(stage.session)].sort()).toEqual([...left].sort());
   });
 
   it('after the first one failed: still done, and its notice stays (G-11)', async () => {
-    const s = await setup();
-    const held = s.holdList();
+    const stage = await setup();
+    const held = stage.holdList();
 
-    void s.session.remove(s.alpha);
+    void stage.session.remove(stage.alpha);
     await settle();
-    const renamed = s.session.rename(s.beta, 'Beta2');
+    const renamed = stage.session.rename(stage.beta, 'Beta2');
 
     held.fail(new Error('full'));
     await settle();
     await expect(renamed).resolves.toEqual({ ok: true });
-    expect(state(s.session).notice?.kind).toBe('delete');
-    expect(names(s.session)).toContain('Beta2');
+    expect(state(stage.session).notice?.kind).toBe('delete');
+    expect(names(stage.session)).toContain('Beta2');
   });
 });
 
 describe('the way out goes last (FR-4)', () => {
   it('the latest choice made during an opening, after what was confirmed', async () => {
-    const s = await setup();
-    const held = s.holdRead();
+    const stage = await setup();
+    const held = stage.holdRead();
 
-    s.session.select(s.alpha);
-    void s.session.rename(s.beta, 'Beta2');
-    s.session.select(s.gamma);
-    s.session.select(s.beta);
+    stage.session.select(stage.alpha);
+    void stage.session.rename(stage.beta, 'Beta2');
+    stage.session.select(stage.gamma);
+    stage.session.select(stage.beta);
     held.release();
     await settle();
-    expect(openId(s.session)).toBe(s.beta);
-    expect(s.reads('beta')).toBe(1);
-    expect(names(s.session)).toContain('Beta2');
-    expect(s.reads('gamma')).toBe(0);
+    expect(openId(stage.session)).toBe(stage.beta);
+    expect(stage.reads('beta')).toBe(1);
+    expect(names(stage.session)).toContain('Beta2');
+    expect(stage.reads('gamma')).toBe(0);
   });
 
   it('back to the open one while another is being read', async () => {
-    const s = await setup();
-    const held = s.holdRead();
+    const stage = await setup();
+    const held = stage.holdRead();
 
-    s.session.select(s.alpha);
-    s.session.select(s.main);
+    stage.session.select(stage.alpha);
+    stage.session.select(stage.main);
     held.release();
     await settle();
-    expect(openId(s.session)).toBe(s.main);
+    expect(openId(stage.session)).toBe(stage.main);
   });
 
   it('a click on the open one during the deletion of another reads nothing anew', async () => {
-    const s = await setup();
-    const before = state(s.session).session;
-    const read = s.reads('main');
-    const held = s.holdList();
+    const stage = await setup();
+    const before = state(stage.session).session;
+    const read = stage.reads('main');
+    const held = stage.holdList();
 
-    void s.session.remove(s.alpha);
+    void stage.session.remove(stage.alpha);
     await settle();
-    s.session.select(s.main);
-    expect(state(s.session).isSwitching).toBeFalsy();
+    stage.session.select(stage.main);
+    expect(state(stage.session).isSwitching).toBeFalsy();
     held.release();
     await settle();
-    expect(state(s.session).session).toBe(before);
-    expect(s.reads('main')).toBe(read);
+    expect(state(stage.session).session).toBe(before);
+    expect(stage.reads('main')).toBe(read);
   });
 
   it('"to the projects" during a deletion: after it and after the confirmed name', async () => {
-    const s = await setup();
-    const held = s.holdList();
+    const stage = await setup();
+    const held = stage.holdList();
 
-    void s.session.remove(s.alpha);
+    void stage.session.remove(stage.alpha);
     await settle();
-    s.session.leave();
-    s.session.leave();
-    void s.session.rename(s.beta, 'Beta2');
-    expect(s.onLeave).not.toHaveBeenCalled();
+    stage.session.leave();
+    stage.session.leave();
+    void stage.session.rename(stage.beta, 'Beta2');
+    expect(stage.onLeave).not.toHaveBeenCalled();
     held.release();
     await settle();
-    expect(names(s.session)).toEqual(['Main', 'Beta2', 'Gamma']);
-    expect(s.onLeave).toHaveBeenCalledTimes(1);
+    expect(names(stage.session)).toEqual(['Main', 'Beta2', 'Gamma']);
+    expect(stage.onLeave).toHaveBeenCalledTimes(1);
   });
 
   it('a failed deletion cancels it, the confirmed name is written', async () => {
-    const s = await setup();
-    const held = s.holdList();
+    const stage = await setup();
+    const held = stage.holdList();
 
-    void s.session.remove(s.main);
+    void stage.session.remove(stage.main);
     await settle();
-    void s.session.rename(s.beta, 'Beta2');
-    s.session.select(s.gamma);
+    void stage.session.rename(stage.beta, 'Beta2');
+    stage.session.select(stage.gamma);
     held.fail(new Error('full'));
     await settle();
-    expect(openId(s.session)).toBe(s.main);
-    expect(names(s.session)).toContain('Beta2');
-    expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: true });
-    expect(state(s.session).notice?.kind).toBe('delete');
+    expect(openId(stage.session)).toBe(stage.main);
+    expect(names(stage.session)).toContain('Beta2');
+    expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: true });
+    expect(state(stage.session).notice?.kind).toBe('delete');
   });
 
   it('one chosen after the failure is carried out, while a name is still written', async () => {
-    const s = await setup();
-    const held = s.holdList();
+    const stage = await setup();
+    const held = stage.holdList();
 
-    void s.session.remove(s.alpha);
+    void stage.session.remove(stage.alpha);
     await settle();
-    void s.session.rename(s.beta, 'Beta2');
-    const list = s.holdList();
+    void stage.session.rename(stage.beta, 'Beta2');
+    const list = stage.holdList();
 
     held.fail(new Error('full'));
     await settle();
-    expect(state(s.session).notice?.kind).toBe('delete');
-    s.session.select(s.gamma);
+    expect(state(stage.session).notice?.kind).toBe('delete');
+    stage.session.select(stage.gamma);
     list.release();
     await settle();
-    expect(openId(s.session)).toBe(s.gamma);
+    expect(openId(stage.session)).toBe(stage.gamma);
   });
 
   it('"to the projects" pressed twice leaves once', async () => {
-    const s = await setup();
+    const stage = await setup();
 
-    edit(s.session);
-    const sheet = s.holdSheet();
+    edit(stage.session);
+    const sheet = stage.holdSheet();
 
-    s.session.leave();
-    s.session.leave();
+    stage.session.leave();
+    stage.session.leave();
     sheet.release();
     await settle();
-    expect(s.onLeave).toHaveBeenCalledTimes(1);
+    expect(stage.onLeave).toHaveBeenCalledTimes(1);
   });
 
   it('a schema that did not open does not cancel it, and its notice goes (G-7)', async () => {
-    const s = await setup();
-    const held = s.holdRead();
+    const stage = await setup();
+    const held = stage.holdRead();
 
-    s.session.select(s.alpha);
-    void s.session.rename(s.beta, 'Beta2');
-    s.session.select(s.gamma);
+    stage.session.select(stage.alpha);
+    void stage.session.rename(stage.beta, 'Beta2');
+    stage.session.select(stage.gamma);
     held.fail(new Error('broken'));
     await settle();
-    expect(openId(s.session)).toBe(s.gamma);
-    expect(state(s.session).notice).toBeNull();
+    expect(openId(stage.session)).toBe(stage.gamma);
+    expect(state(stage.session).notice).toBeNull();
   });
 
   it.each([
     ['another schema', 'alpha'],
     ['the open schema', 'main'],
   ] as const)('a choice of %s deleted before it is passed over (G-26)', async (_, which) => {
-    const s = await setup();
-    const id = s[which];
-    const held = s.holdList();
+    const stage = await setup();
+    const id = stage[which];
+    const held = stage.holdList();
 
-    void s.session.remove(id);
+    void stage.session.remove(id);
     await settle();
-    s.session.select(id);
+    stage.session.select(id);
     held.release();
     await settle();
-    expect(names(s.session)).toHaveLength(3);
-    expect(openId(s.session)).toBe(which === 'main' ? s.alpha : s.main);
-    expect(state(s.session).notice).toBeNull();
-    expect(state(s.session).isSwitching).toBeFalsy();
-    expect(state(s.session).isMissed).toBeFalsy();
+    expect(names(stage.session)).toHaveLength(3);
+    expect(openId(stage.session)).toBe(which === 'main' ? stage.alpha : stage.main);
+    expect(state(stage.session).notice).toBeNull();
+    expect(state(stage.session).isSwitching).toBeFalsy();
+    expect(state(stage.session).isMissed).toBeFalsy();
   });
 
   it('the schema being opened, chosen again, is read once (G-32)', async () => {
-    const s = await setup();
-    const held = s.holdRead();
+    const stage = await setup();
+    const held = stage.holdRead();
 
-    s.session.select(s.alpha);
-    s.session.select(s.alpha);
+    stage.session.select(stage.alpha);
+    stage.session.select(stage.alpha);
     held.fail(new Error('broken'));
     await settle();
-    expect(s.reads('alpha')).toBe(1);
+    expect(stage.reads('alpha')).toBe(1);
   });
 
   it('a schema that did not open may be chosen again while a name is still written', async () => {
-    const s = await setup();
-    const read = s.holdRead();
+    const stage = await setup();
+    const read = stage.holdRead();
 
-    s.session.select(s.alpha);
-    void s.session.rename(s.beta, 'Beta2');
-    const list = s.holdList();
+    stage.session.select(stage.alpha);
+    void stage.session.rename(stage.beta, 'Beta2');
+    const list = stage.holdList();
 
     read.fail(new Error('broken'));
     await settle();
-    s.session.select(s.alpha);
+    stage.session.select(stage.alpha);
     list.release();
     await settle();
-    expect(openId(s.session)).toBe(s.alpha);
-    expect(s.reads('alpha')).toBe(2);
+    expect(openId(stage.session)).toBe(stage.alpha);
+    expect(stage.reads('alpha')).toBe(2);
   });
 
   it('the sign of a choice that waits holds through the confirmed ones (G-31)', async () => {
-    const s = await setup();
+    const stage = await setup();
     const seen: boolean[] = [];
 
-    s.session.subscribe(() => {
-      const now = state(s.session).isSwitching === true;
+    stage.session.subscribe(() => {
+      const now = state(stage.session).isSwitching === true;
 
       if (now !== (seen.at(-1) ?? false)) {
         seen.push(now);
       }
     });
-    const held = s.holdRead();
+    const held = stage.holdRead();
 
-    s.session.select(s.alpha);
-    void s.session.rename(s.beta, 'Beta2');
-    s.session.select(s.gamma);
+    stage.session.select(stage.alpha);
+    void stage.session.rename(stage.beta, 'Beta2');
+    stage.session.select(stage.gamma);
     held.release();
     await settle();
     expect(seen).toEqual([true, false]);
   });
 
   it('the screen goes: nothing that waits starts', async () => {
-    const s = await setup();
-    const held = s.holdList();
+    const stage = await setup();
+    const held = stage.holdList();
 
-    void s.session.remove(s.alpha);
+    void stage.session.remove(stage.alpha);
     await settle();
-    s.session.select(s.gamma);
-    s.session.dispose();
+    stage.session.select(stage.gamma);
+    stage.session.dispose();
     held.release();
     await settle();
-    expect(s.reads('gamma')).toBe(0);
+    expect(stage.reads('gamma')).toBe(0);
   });
 });
 
 describe('the question that came up in the middle of the queue (G-24, G-25)', () => {
   /** An edit that cannot be written, `alpha` chosen, a name confirmed while that write runs. */
-  async function asked(then?: (s: Setup) => void) {
-    const s = await setup();
+  async function asked(then?: (stage: Setup) => void) {
+    const stage = await setup();
 
-    edit(s.session);
-    const sheet = s.holdSheet();
+    edit(stage.session);
+    const sheet = stage.holdSheet();
 
-    s.session.select(s.alpha);
+    stage.session.select(stage.alpha);
     await settle();
-    const list = s.holdList();
-    const renamed = s.session.rename(s.beta, 'Beta2');
+    const list = stage.holdList();
+    const renamed = stage.session.rename(stage.beta, 'Beta2');
 
-    then?.(s);
-    s.storage.failOn('writeText', {
+    then?.(stage);
+    stage.storage.failOn('writeText', {
       match: (path) => path.endsWith('/main.json'),
       times: Infinity,
     });
     sheet.fail(new Error('full'));
     await settle();
-    expect(state(s.session).leaveQuestion).not.toBeNull();
-    expect(state(s.session).isBusy).toBe(true);
+    expect(state(stage.session).leaveQuestion).not.toBeNull();
+    expect(state(stage.session).isBusy).toBe(true);
 
-    return { s, list, renamed };
+    return { s: stage, list, renamed };
   }
 
-  it.each(['discard', 'save'] as const)('"%s" waits for the name and is carried out', async (a) => {
-    const { s, list, renamed } = await asked();
+  it.each(['discard', 'save'] as const)(
+    '"%s" waits for the name and is carried out',
+    async (answer) => {
+      const { s, list, renamed } = await asked();
 
-    s.storage.clearFailures();
-    s.session.answerLeave(a);
-    expect(openId(s.session)).toBe(s.main);
-    list.release();
-    await settle();
-    await expect(renamed).resolves.toEqual({ ok: true });
-    expect(openId(s.session)).toBe(s.alpha);
-  });
+      s.storage.clearFailures();
+      s.session.answerLeave(answer);
+      expect(openId(s.session)).toBe(s.main);
+      list.release();
+      await settle();
+      await expect(renamed).resolves.toEqual({ ok: true });
+      expect(openId(s.session)).toBe(s.alpha);
+    },
+  );
 
   it('"cancel" drops both ways out', async () => {
-    const { s, list } = await asked((s) => s.session.select(s.gamma));
+    const { s, list } = await asked((stage) => stage.session.select(stage.gamma));
 
     s.session.answerLeave('cancel');
     list.release();
@@ -420,7 +439,7 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
   });
 
   it('the answer goes to the latest choice, not through the first one', async () => {
-    const { s, list } = await asked((s) => s.session.select(s.gamma));
+    const { s, list } = await asked((stage) => stage.session.select(stage.gamma));
 
     list.release();
     await settle();
@@ -431,7 +450,7 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
   });
 
   it('the answer goes out of the project when that was the latest', async () => {
-    const { s, list } = await asked((s) => s.session.leave());
+    const { s, list } = await asked((stage) => stage.session.leave());
 
     s.session.answerLeave('discard');
     list.release();
@@ -466,149 +485,149 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
   });
 
   it('a creation is still created, and the way out follows it', async () => {
-    const s = await setup({ autosave: false });
+    const stage = await setup({ autosave: false });
 
-    edit(s.session);
-    void s.session.create('Delta');
-    s.session.answerLeave('discard');
-    s.session.leave();
+    edit(stage.session);
+    void stage.session.create('Delta');
+    stage.session.answerLeave('discard');
+    stage.session.leave();
     await settle();
-    expect(names(s.session)).toContain('Delta');
-    expect(s.onLeave).toHaveBeenCalledTimes(1);
+    expect(names(stage.session)).toContain('Delta');
+    expect(stage.onLeave).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('something begun after "to the projects" (FR-10)', () => {
   it('keeps the user in the project; the next press leaves once', async () => {
-    const s = await setup();
+    const stage = await setup();
 
-    edit(s.session);
-    const sheet = s.holdSheet();
+    edit(stage.session);
+    const sheet = stage.holdSheet();
 
-    s.session.leave();
+    stage.session.leave();
     await settle();
     somethingBegun();
     sheet.release();
     await settle();
-    expect(s.onLeave).not.toHaveBeenCalled();
-    s.session.leave();
+    expect(stage.onLeave).not.toHaveBeenCalled();
+    stage.session.leave();
     await settle();
-    expect(s.onLeave).toHaveBeenCalledTimes(1);
+    expect(stage.onLeave).toHaveBeenCalledTimes(1);
   });
 
   it('pressed again while the first still writes: one way out', async () => {
-    const s = await setup();
+    const stage = await setup();
 
-    edit(s.session);
-    const sheet = s.holdSheet();
+    edit(stage.session);
+    const sheet = stage.holdSheet();
 
-    s.session.leave();
+    stage.session.leave();
     await settle();
     somethingBegun();
-    s.session.leave();
+    stage.session.leave();
     sheet.release();
     await settle();
-    expect(s.onLeave).toHaveBeenCalledTimes(1);
+    expect(stage.onLeave).toHaveBeenCalledTimes(1);
   });
 
   it('asks nothing when the write failed (G-30)', async () => {
-    const s = await setup();
+    const stage = await setup();
 
-    edit(s.session);
-    const sheet = s.holdSheet();
+    edit(stage.session);
+    const sheet = stage.holdSheet();
 
-    s.session.leave();
+    stage.session.leave();
     await settle();
     somethingBegun();
     sheet.fail(new Error('full'));
     await settle();
-    expect(state(s.session).leaveQuestion).toBeNull();
-    expect(state(s.session).isBusy).toBe(false);
+    expect(state(stage.session).leaveQuestion).toBeNull();
+    expect(state(stage.session).isBusy).toBe(false);
   });
 
   it('a way out that waits its turn is called off too', async () => {
-    const s = await setup();
-    const held = s.holdList();
+    const stage = await setup();
+    const held = stage.holdList();
 
-    void s.session.rename(s.alpha, 'Alpha2');
+    void stage.session.rename(stage.alpha, 'Alpha2');
     await settle();
-    s.session.leave();
+    stage.session.leave();
     somethingBegun();
     held.release();
     await settle();
-    expect(s.onLeave).not.toHaveBeenCalled();
+    expect(stage.onLeave).not.toHaveBeenCalled();
   });
 
   it('an answer that waits: "discard" gives nothing up once called off', async () => {
-    const s = await setup();
+    const stage = await setup();
 
-    edit(s.session);
-    const sheet = s.holdSheet();
+    edit(stage.session);
+    const sheet = stage.holdSheet();
 
-    s.session.leave();
+    stage.session.leave();
     await settle();
-    const list = s.holdList();
+    const list = stage.holdList();
 
-    void s.session.rename(s.beta, 'Beta2');
-    s.storage.failOn('writeText', {
+    void stage.session.rename(stage.beta, 'Beta2');
+    stage.storage.failOn('writeText', {
       match: (path) => path.endsWith('/main.json'),
       times: Infinity,
     });
     sheet.fail(new Error('full'));
     await settle();
-    expect(state(s.session).leaveQuestion).not.toBeNull();
-    s.session.answerLeave('discard');
+    expect(state(stage.session).leaveQuestion).not.toBeNull();
+    stage.session.answerLeave('discard');
     somethingBegun();
     list.release();
     await settle();
-    expect(s.onLeave).not.toHaveBeenCalled();
-    expect(unsaved(s.session)).toBe(true);
+    expect(stage.onLeave).not.toHaveBeenCalled();
+    expect(unsaved(stage.session)).toBe(true);
   });
 
   it.each(['alpha', 'main'] as const)(
     'a row pressed while the way out writes: the user stays, "%s" is open',
     async (which) => {
-      const s = await setup();
+      const stage = await setup();
 
-      edit(s.session);
-      const sheet = s.holdSheet();
+      edit(stage.session);
+      const sheet = stage.holdSheet();
 
-      s.session.leave();
+      stage.session.leave();
       await settle();
-      s.session.select(s[which]);
+      stage.session.select(stage[which]);
       sheet.release();
       await settle();
-      expect(s.onLeave).not.toHaveBeenCalled();
-      expect(openId(s.session)).toBe(s[which]);
-      s.session.leave();
+      expect(stage.onLeave).not.toHaveBeenCalled();
+      expect(openId(stage.session)).toBe(stage[which]);
+      stage.session.leave();
       await settle();
-      expect(s.onLeave).toHaveBeenCalledTimes(1);
+      expect(stage.onLeave).toHaveBeenCalledTimes(1);
     },
   );
 
   it('a chosen schema is not called off', async () => {
-    const s = await setup();
-    const held = s.holdRead();
+    const stage = await setup();
+    const held = stage.holdRead();
 
-    s.session.select(s.alpha);
-    s.session.select(s.gamma);
+    stage.session.select(stage.alpha);
+    stage.session.select(stage.gamma);
     somethingBegun();
     held.release();
     await settle();
-    expect(openId(s.session)).toBe(s.gamma);
+    expect(openId(stage.session)).toBe(stage.gamma);
   });
 });
 
 describe('a failed write of the sheet on the quiet way out', () => {
   it('asks as before with nothing confirmed', async () => {
-    const s = await setup();
+    const stage = await setup();
 
-    edit(s.session);
-    s.failSheet();
-    s.session.select(s.alpha);
+    edit(stage.session);
+    stage.failSheet();
+    stage.session.select(stage.alpha);
     await settle();
-    s.session.answerLeave('discard');
+    stage.session.answerLeave('discard');
     await settle();
-    expect(openId(s.session)).toBe(s.alpha);
+    expect(openId(stage.session)).toBe(stage.alpha);
   });
 });

@@ -10,9 +10,16 @@ import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorProvider } from '@/editor';
 import { SETTINGS_DIR, SETTINGS_PATH, makePlatform } from '@/features/app-context/test-support';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
-import { V, X, Y, Z, cleanup as cleanupFolders, world } from '@tests/storage/stale-project/gone';
+import {
+  SCHEMA_V,
+  SCHEMA_X,
+  SCHEMA_Y,
+  SCHEMA_Z,
+  cleanup as cleanupFolders,
+  createWorld,
+} from '@tests/storage/stale-project/gone';
 import type { Kind } from '@tests/storage/stale-project/gone';
-import { Tap, schemaOf, text } from '@tests/storage/stale-project/support';
+import { Tap, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Seed, World } from '@tests/storage/stale-project/support';
 
 configure({ asyncUtilTimeout: 15_000 });
@@ -47,35 +54,39 @@ export interface Options {
   seeds?: readonly Seed[];
   autosave?: boolean;
   language?: Lang;
-  prepare?: (w: World) => Promise<unknown>;
+  prepare?: (at: World) => Promise<unknown>;
 }
 /** The project is open, its first schema on the sheet. Every edge has one contract. */
 export async function enter(options: Options = {}) {
   const { autosave = true, language = 'ru' } = options;
-  const w = await world(options.kind ?? 'memory', options.seeds ?? [X, Y, Z, V]);
+  const world = await createWorld(
+    options.kind ?? 'memory',
+    options.seeds ?? [SCHEMA_X, SCHEMA_Y, SCHEMA_Z, SCHEMA_V],
+  );
 
-  for (const one of options.seeds ?? [X, Y, Z, V]) {
+  for (const one of options.seeds ?? [SCHEMA_X, SCHEMA_Y, SCHEMA_Z, SCHEMA_V]) {
     const sheet = schemaOf(one.id, one.name) as unknown as { edges: object[] };
 
-    await w.put(
+    await world.put(
       one.file,
-      text({ ...sheet, edges: sheet.edges.map((e) => ({ ...e, contractCount: 1 })) }),
+      toJsonText({ ...sheet, edges: sheet.edges.map((edge) => ({ ...edge, contractCount: 1 })) }),
     );
   }
 
-  await options.prepare?.(w);
-  await w.inner.mkdir(
-    SETTINGS_DIR.startsWith('/') && options.kind === 'disk' ? w.root : SETTINGS_DIR,
+  await options.prepare?.(world);
+  await world.inner.mkdir(
+    SETTINGS_DIR.startsWith('/') && options.kind === 'disk' ? world.root : SETTINGS_DIR,
   );
-  const settings = options.kind === 'disk' ? w.inner.join(w.root, '.settings.json') : SETTINGS_PATH;
+  const settings =
+    options.kind === 'disk' ? world.inner.join(world.root, '.settings.json') : SETTINGS_PATH;
 
-  await saveSettings(w.inner, settings, {
+  await saveSettings(world.inner, settings, {
     ...DEFAULT_SETTINGS,
     autosave,
     language,
-    projectsRoot: w.root,
+    projectsRoot: world.root,
   });
-  const tap = new Tap(w.inner);
+  const tap = new Tap(world.inner);
   const platform: Platform = {
     ...makePlatform(tap),
     settingsPath: settings,
@@ -89,7 +100,7 @@ export async function enter(options: Options = {}) {
   await screen.findByTestId('title-block');
   tap.log = [];
 
-  return { w, tap, user };
+  return { w: world, tap, user };
 }
 
 export type Room = Awaited<ReturnType<typeof enter>>;
@@ -101,21 +112,44 @@ export async function shut(): Promise<void> {
   await cleanupFolders();
 }
 
-const rows = (): HTMLElement[] => screen.queryAllByTestId('schema-item');
-const main = (row: HTMLElement): HTMLElement => within(row).getAllByRole('button')[0]!;
+function rows(): HTMLElement[] {
+  return screen.queryAllByTestId('schema-item');
+}
 
-export const listed = (): string[] => rows().map((row) => main(row).textContent!);
-export const item = (name: string): HTMLElement =>
-  rows().find((row) => main(row).textContent === name)!;
-export const opener = (name: string): HTMLElement => main(item(name));
-export const active = (): string | null =>
-  rows()
-    .filter((row) => row.dataset['active'] === 'true')
-    .map((row) => main(row).textContent!)[0] ?? null;
-export const alerts = (): string[] => screen.queryAllByRole('alert').map((one) => one.textContent!);
-export const body = (): string => document.body.textContent!;
+function main(row: HTMLElement): HTMLElement {
+  return within(row).getAllByRole('button')[0]!;
+}
+
+export function listed(): string[] {
+  return rows().map((row) => main(row).textContent!);
+}
+
+export function item(name: string): HTMLElement {
+  return rows().find((row) => main(row).textContent === name)!;
+}
+
+export function opener(name: string): HTMLElement {
+  return main(item(name));
+}
+
+export function active(): string | null {
+  return (
+    rows()
+      .filter((row) => row.dataset['active'] === 'true')
+      .map((row) => main(row).textContent!)[0] ?? null
+  );
+}
+
+export function alerts(): string[] {
+  return screen.queryAllByRole('alert').map((one) => one.textContent!);
+}
+
+export function body(): string {
+  return document.body.textContent!;
+}
+
 /** No message, no window, no bar. */
-export const quiet = () => {
+export function quiet() {
   expect(alerts()).toEqual([]);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(body()).not.toMatch(LATER);
@@ -123,44 +157,55 @@ export const quiet = () => {
   for (const one of Object.values(REMOVED)) {
     expect(body()).not.toContain(one);
   }
-};
+}
 
-export const state = () => screen.getByTestId('save-status').dataset['state'];
+export function state() {
+  return screen.getByTestId('save-status').dataset['state'];
+}
 
-export const send = (command: object) =>
+export function send(command: object) {
   act(() => {
     expect(probe.store!.getState().dispatch(command as EditorCommand)).toMatchObject({ ok: true });
   });
+}
+
 let place = 40;
 
 /** An edit of the open sheet; gives the new place of its node. */
-export const move = (): number => {
+export function move(): number {
   place += 8;
   send({ type: 'moveNodes', moves: [{ id: 'n_1', x: place, y: 80 }] });
 
   return place;
-};
+}
 
-export const placeOf = async (w: World, rel: string): Promise<number> =>
-  (JSON.parse(await w.get(rel)) as { layout: { nodes: { n_1: { x: number } } } }).layout.nodes.n_1
-    .x;
-export const placeHere = (): number => probe.store!.getState().schema.layout.nodes['n_1']!.x;
+export async function placeOf(world: World, rel: string): Promise<number> {
+  return (JSON.parse(await world.get(rel)) as { layout: { nodes: { n_1: { x: number } } } }).layout
+    .nodes.n_1.x;
+}
+
+export function placeHere(): number {
+  return probe.store!.getState().schema.layout.nodes['n_1']!.x;
+}
+
 /** X is edited, and the automatic save has written it. */
-export async function autosaved(w: World, file = X.file): Promise<void> {
+export async function autosaved(world: World, file = SCHEMA_X.file): Promise<void> {
   const x = move();
 
-  await waitFor(async () => expect(await placeOf(w, file)).toBe(x));
+  await waitFor(async () => expect(await placeOf(world, file)).toBe(x));
   await waitFor(() => expect(state()).toBe('saved'));
 }
 
-export const select = async (user: Room['user'], name: string) => {
+export async function select(user: Room['user'], name: string) {
   await user.click(opener(name));
   await waitFor(() => expect(active()).toBe(name));
   await screen.findByTestId('title-block');
-};
+}
 
-export const nameField = () =>
-  screen.getByRole<HTMLInputElement>('textbox', { name: 'Название схемы' });
+export function nameField() {
+  return screen.getByRole<HTMLInputElement>('textbox', { name: 'Название схемы' });
+}
+
 export async function editName(user: Room['user'], from: string, to: string) {
   await user.click(within(item(from)).getByRole('button', { name: 'Переименовать' }));
   await user.clear(nameField());
@@ -205,7 +250,13 @@ export async function startOver(user: Room['user']) {
 }
 
 /** What stands in the panel of the blocked view as an answer to «Начать заново»; null while there is none. */
-export const refusal = (): string | null =>
-  [...screen.getByTestId('contracts-block-text').children].find((el) => el.tagName !== 'P')
-    ?.textContent ?? null;
-export const blocked = () => screen.queryByTestId('contracts-block-text') !== null;
+export function refusal(): string | null {
+  return (
+    [...screen.getByTestId('contracts-block-text').children].find((el) => el.tagName !== 'P')
+      ?.textContent ?? null
+  );
+}
+
+export function blocked() {
+  return screen.queryByTestId('contracts-block-text') !== null;
+}

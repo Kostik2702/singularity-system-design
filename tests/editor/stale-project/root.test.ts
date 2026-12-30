@@ -9,17 +9,18 @@ import { createProjectSession } from '@/features/editor/screen/project-session';
 import {
   T0,
   Tap,
-  X,
-  Z,
+  SCHEMA_X,
+  SCHEMA_Z,
   memoryWorld,
   ok,
   schemaOf,
-  text,
+  toJsonText,
 } from '@tests/storage/stale-project/support';
 import type { RawEntry, World } from '@tests/storage/stale-project/support';
 
-const until = (check: () => void | Promise<void>) =>
-  vi.waitFor(check, { timeout: 5000, interval: 10 });
+function until(check: () => void | Promise<void>) {
+  return vi.waitFor(check, { timeout: 5000, interval: 10 });
+}
 
 const LATE = '2030-01-01T00:00:00.000Z';
 const DIGITS = '12345678901234567890';
@@ -36,17 +37,21 @@ const NEW = {
   kind: { deep: [1] },
   added: 'yes',
 };
-const content = (root: object, updatedAt: string, entries: readonly object[]): string =>
-  text({ formatVersion: 1, id: 'prj_1', ...root, updatedAt, schemas: entries });
-const foreign = (entries: readonly object[], root: object = NEW): string =>
-  content({ ...root, big: 'BIG' }, LATE, entries).replace('"BIG"', DIGITS);
+
+function content(root: object, updatedAt: string, entries: readonly object[]): string {
+  return toJsonText({ formatVersion: 1, id: 'prj_1', ...root, updatedAt, schemas: entries });
+}
+
+function foreign(entries: readonly object[], root: object = NEW): string {
+  return content({ ...root, big: 'BIG' }, LATE, entries).replace('"BIG"', DIGITS);
+}
 
 /** The window with the first schema (X) open; the root is still the one of the opening. */
-async function screen(autosave = false) {
-  const w = await memoryWorld([X, Z]);
+async function openScreen(autosave = false) {
+  const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
 
-  await w.put('project.json', content(OLD, T0, ENTRIES));
-  const { st, project } = await w.open();
+  await world.put('project.json', content(OLD, T0, ENTRIES));
+  const { st, project } = await world.open();
   const onLeave = vi.fn();
   const session = createProjectSession({
     storage: st,
@@ -66,7 +71,7 @@ async function screen(autosave = false) {
     ).toMatchObject({ ok: true });
 
   return {
-    w,
+    w: world,
     st,
     session,
     open,
@@ -90,40 +95,45 @@ async function screen(autosave = false) {
   };
 }
 
-type Screen = Awaited<ReturnType<typeof screen>>;
-const change = async (w: World, root: object = NEW) =>
-  w.put('project.json', foreign(await w.entries(), root));
+type Screen = Awaited<ReturnType<typeof openScreen>>;
+
+async function change(world: World, root: object = NEW) {
+  return world.put('project.json', foreign(await world.entries(), root));
+}
 
 /** The root in the window without the date of the change and the list. */
-const inWindow = (s: Screen): object => {
-  const { updatedAt, schemas, ...root } = s.session.getSnapshot().project.manifest;
+function inWindow(screen: Screen): object {
+  const { updatedAt, schemas, ...root } = screen.session.getSnapshot().project.manifest;
 
   expect([typeof updatedAt, Array.isArray(schemas)]).toEqual(['string', true]);
 
   return root;
-};
+}
 
 const OF_OLD = { formatVersion: 1, id: 'prj_1', ...OLD };
-const held = (root: object) => ({
-  formatVersion: 1,
-  id: 'prj_1',
-  ...root,
-  big: { ['\u0000n']: DIGITS },
-});
+
+function held(root: object) {
+  return {
+    formatVersion: 1,
+    id: 'prj_1',
+    ...root,
+    big: { ['\u0000n']: DIGITS },
+  };
+}
 
 /** The disk and the window have the root of the other program; the date is of an action begun after `since`. */
-async function kept(s: Screen, since: number, root: object = NEW): Promise<string> {
-  const { updatedAt, schemas, big, ...rest } = await s.w.raw();
+async function kept(screen: Screen, since: number, root: object = NEW): Promise<string> {
+  const { updatedAt, schemas, big, ...rest } = await screen.w.raw();
 
   expect(rest).toStrictEqual({ formatVersion: 1, id: 'prj_1', ...root });
   expect(typeof big).toBe('number');
-  expect(await s.w.get('project.json')).toContain(`"big": ${DIGITS},`);
+  expect(await screen.w.get('project.json')).toContain(`"big": ${DIGITS},`);
   const at = Date.parse(updatedAt as string);
 
   expect(at).toBeGreaterThanOrEqual(since);
   expect(at).toBeLessThanOrEqual(Date.now());
-  expect(inWindow(s)).toStrictEqual(held(root));
-  const { manifest } = s.session.getSnapshot().project;
+  expect(inWindow(screen)).toStrictEqual(held(root));
+  const { manifest } = screen.session.getSnapshot().project;
 
   expect(manifest.updatedAt).toBe(updatedAt);
   expect(manifest.schemas).toEqual(schemas);
@@ -132,226 +142,236 @@ async function kept(s: Screen, since: number, root: object = NEW): Promise<strin
 }
 
 describe('S-2 the window goes on with the root that was written', () => {
-  const enter = async (s: Screen) => {
-    await s.open().contracts.enter();
-    expect(s.open().store.getState().contracts.kind).toBe('ready');
+  const enter = async (screen: Screen) => {
+    await screen.open().contracts.enter();
+    expect(screen.open().store.getState().contracts.kind).toBe('ready');
   };
 
-  it.each<[string, (s: Screen) => Promise<unknown>, (s: Screen) => Promise<unknown>]>([
+  it.each<[string, (screen: Screen) => Promise<unknown>, (screen: Screen) => Promise<unknown>]>([
     [
       'edits the sheet of X, edits it again',
-      async (s) => {
-        s.mark('first');
-        await s.save();
+      async (screen) => {
+        screen.mark('first');
+        await screen.save();
       },
-      async (s) => {
-        s.mark('second');
-        await s.save();
+      async (screen) => {
+        screen.mark('second');
+        await screen.save();
       },
     ],
     [
       'edits a contract of X, renames Z',
-      async (s) => {
-        await enter(s);
-        s.retitle('first');
-        await s.save();
-        expect(await s.w.get('schemas/x.contracts.json')).toContain('first');
+      async (screen) => {
+        await enter(screen);
+        screen.retitle('first');
+        await screen.save();
+        expect(await screen.w.get('schemas/x.contracts.json')).toContain('first');
       },
-      async (s) => expect(await s.session.rename(Z.id, 'New')).toEqual({ ok: true }),
+      async (screen) =>
+        expect(await screen.session.rename(SCHEMA_Z.id, 'New')).toEqual({ ok: true }),
     ],
     [
       'creates a schema, deletes Z',
-      async (s) => expect(await s.session.create('v')).toEqual({ ok: true }),
-      async (s) => expect(await s.session.remove(Z.id)).toEqual({ ok: true }),
+      async (screen) => expect(await screen.session.create('v')).toEqual({ ok: true }),
+      async (screen) => expect(await screen.session.remove(SCHEMA_Z.id)).toEqual({ ok: true }),
     ],
   ])('%s', async (_label, first, second) => {
-    const s = await screen();
+    const screen = await openScreen();
 
-    await change(s.w);
-    expect(inWindow(s)).toStrictEqual(OF_OLD);
+    await change(screen.w);
+    expect(inWindow(screen)).toStrictEqual(OF_OLD);
     let since = Date.now();
 
-    await first(s);
-    expect(s.status()).toBe('saved');
-    await kept(s, since);
+    await first(screen);
+    expect(screen.status()).toBe('saved');
+    await kept(screen, since);
     since = Date.now();
-    await second(s);
-    expect(s.status()).toBe('saved');
-    await kept(s, since);
-    await s.w.healthy();
+    await second(screen);
+    expect(screen.status()).toBe('saved');
+    await kept(screen, since);
+    await screen.w.healthy();
   });
 
   it('autosave writes the edit: the root of the other program, one write of project.json', async () => {
-    const s = await screen(true);
+    const screen = await openScreen(true);
 
-    await change(s.w);
-    s.st.log = [];
+    await change(screen.w);
+    screen.st.log = [];
     const since = Date.now();
 
-    s.mark('first');
-    await until(() => expect(s.status()).toBe('saved'));
-    await kept(s, since);
-    const own = s.st.log.filter((c) => c.path.endsWith('project.json')).map((c) => c.op);
+    screen.mark('first');
+    await until(() => expect(screen.status()).toBe('saved'));
+    await kept(screen, since);
+    const own = screen.st.log
+      .filter((call) => call.path.endsWith('project.json'))
+      .map((call) => call.op);
 
     expect(own).toEqual(['readText', 'readText', 'writeText']);
   });
 
   it('starts broken contracts over', async () => {
-    const s = await screen();
+    const screen = await openScreen();
 
-    await s.w.put('schemas/x.contracts.json', '{oops');
-    await s.open().contracts.enter();
-    expect(s.open().store.getState().contracts.kind).toBe('blocked');
-    await change(s.w);
+    await screen.w.put('schemas/x.contracts.json', '{oops');
+    await screen.open().contracts.enter();
+    expect(screen.open().store.getState().contracts.kind).toBe('blocked');
+    await change(screen.w);
     const since = Date.now();
 
-    expect(await s.open().contracts.startOver()).not.toBeNull();
-    expect(s.open().store.getState().contracts.kind).toBe('ready');
-    await kept(s, since);
+    expect(await screen.open().contracts.startOver()).not.toBeNull();
+    expect(screen.open().store.getState().contracts.kind).toBe('ready');
+    await kept(screen, since);
   });
 
   it('the file of X is moved in the middle of a save: the repeat ends with the last root', async () => {
-    const s = await screen();
+    const screen = await openScreen();
 
-    await change(s.w);
-    s.mark('first');
+    await change(screen.w);
+    screen.mark('first');
     const since = Date.now();
     const last = { ...NEW, name: 'Chat 3' };
 
-    s.st.before('readText', 'project.json', 2, async () => {
-      await s.w.move(X.file, 'schemas/moved.json');
-      await s.w.move('schemas/x.contracts.json', 'schemas/moved.contracts.json');
-      await s.w.edit((all) =>
-        all.map((e) => (e.id === X.id ? { ...e, file: 'schemas/moved.json' } : e)),
+    screen.st.before('readText', 'project.json', 2, async () => {
+      await screen.w.move(SCHEMA_X.file, 'schemas/moved.json');
+      await screen.w.move('schemas/x.contracts.json', 'schemas/moved.contracts.json');
+      await screen.w.edit((all) =>
+        all.map((entry) =>
+          entry.id === SCHEMA_X.id ? { ...entry, file: 'schemas/moved.json' } : entry,
+        ),
       );
-      await change(s.w, last);
+      await change(screen.w, last);
     });
-    await s.save();
-    expect(s.status()).toBe('saved');
-    await kept(s, since, last);
-    expect(await s.w.fileOf(X.id)).toBe('schemas/moved.json');
-    expect(await s.w.get('schemas/moved.json')).toContain('"first"');
+    await screen.save();
+    expect(screen.status()).toBe('saved');
+    await kept(screen, since, last);
+    expect(await screen.w.fileOf(SCHEMA_X.id)).toBe('schemas/moved.json');
+    expect(await screen.w.get('schemas/moved.json')).toContain('"first"');
   });
 
   it('project.json is deleted after the first save: the next one writes the changed root', async () => {
-    const s = await screen();
+    const screen = await openScreen();
 
-    await change(s.w);
-    s.mark('first');
-    await s.save();
-    await s.w.remove('project.json');
-    s.mark('second');
+    await change(screen.w);
+    screen.mark('first');
+    await screen.save();
+    await screen.w.remove('project.json');
+    screen.mark('second');
     const since = Date.now();
 
-    await s.save();
-    expect(s.status()).toBe('saved');
-    await kept(s, since);
+    await screen.save();
+    expect(screen.status()).toBe('saved');
+    await kept(screen, since);
   });
 });
 
 describe('S-4 a refusal leaves the root of the window, the root of the disk is written after the repair', () => {
-  it.each<[string, (s: Screen) => Promise<void>, object]>([
+  it.each<[string, (screen: Screen) => Promise<void>, object]>([
     [
       'the file breaks off in the middle',
-      async (s) => {
-        const whole = await s.w.get('project.json');
+      async (screen) => {
+        const whole = await screen.w.get('project.json');
 
-        await s.w.put('project.json', whole.slice(0, whole.length / 2));
+        await screen.w.put('project.json', whole.slice(0, whole.length / 2));
       },
       { code: 'manifest_unreadable', reason: 'corrupt' },
     ],
     [
       'the format of the file is newer',
-      async (s) => {
-        const whole = await s.w.get('project.json');
+      async (screen) => {
+        const whole = await screen.w.get('project.json');
         const newer = whole.replace('"formatVersion": 1', '"formatVersion": 2');
 
         expect(newer).not.toBe(whole);
-        await s.w.put('project.json', newer);
+        await screen.w.put('project.json', newer);
       },
       { code: 'manifest_unreadable', reason: 'newer_version' },
     ],
     [
       'the reading of the file fails',
-      async (s) => s.st.break('readText', 'project.json'),
+      async (screen) => screen.st.break('readText', 'project.json'),
       { code: 'manifest_unreadable', reason: 'io' },
     ],
     [
       'the reading passes, the writing fails',
-      async (s) => s.st.break('writeText', 'project.json'),
+      async (screen) => screen.st.break('writeText', 'project.json'),
       { code: 'io' },
     ],
   ])('%s', async (_label, spoil, error) => {
-    const s = await screen();
+    const screen = await openScreen();
 
-    await change(s.w);
-    await spoil(s);
-    const before = await s.w.get('project.json');
+    await change(screen.w);
+    await spoil(screen);
+    const before = await screen.w.get('project.json');
 
-    s.mark('edit');
-    await s.save();
-    expect(s.status()).toBe('error');
-    expect(s.open().persistence.lastError).toMatchObject({ projectError: error });
-    expect(await s.w.get('project.json')).toBe(before);
-    expect(inWindow(s)).toStrictEqual(OF_OLD);
-    expect(s.session.getSnapshot().project.manifest.updatedAt).toBe(T0);
+    screen.mark('edit');
+    await screen.save();
+    expect(screen.status()).toBe('error');
+    expect(screen.open().persistence.lastError).toMatchObject({ projectError: error });
+    expect(await screen.w.get('project.json')).toBe(before);
+    expect(inWindow(screen)).toStrictEqual(OF_OLD);
+    expect(screen.session.getSnapshot().project.manifest.updatedAt).toBe(T0);
 
-    s.st.mend();
-    await s.w.put('project.json', foreign(ENTRIES));
+    screen.st.mend();
+    await screen.w.put('project.json', foreign(ENTRIES));
     const since = Date.now();
 
-    await s.save();
-    expect(s.status()).toBe('saved');
-    await kept(s, since);
-    expect(await s.w.get(X.file)).toContain('"edit"');
+    await screen.save();
+    expect(screen.status()).toBe('saved');
+    await kept(screen, since);
+    expect(await screen.w.get(SCHEMA_X.file)).toContain('"edit"');
   });
 });
 
 it('S-11 the schema file is written, project.json is refused: the next save writes the newer root', async () => {
-  const s = await screen();
+  const screen = await openScreen();
 
-  await change(s.w);
-  s.st.break('writeText', 'project.json');
-  s.mark('edit');
-  await s.save();
-  expect(s.status()).toBe('error');
-  expect(await s.w.get(X.file)).toContain('"edit"');
-  expect(inWindow(s)).toStrictEqual(OF_OLD);
+  await change(screen.w);
+  screen.st.break('writeText', 'project.json');
+  screen.mark('edit');
+  await screen.save();
+  expect(screen.status()).toBe('error');
+  expect(await screen.w.get(SCHEMA_X.file)).toContain('"edit"');
+  expect(inWindow(screen)).toStrictEqual(OF_OLD);
 
   const last = { ...NEW, name: 'Chat 3' };
 
-  await change(s.w, last);
-  s.st.mend();
+  await change(screen.w, last);
+  screen.st.mend();
   const since = Date.now();
 
-  await s.save();
-  expect(s.status()).toBe('saved');
-  await kept(s, since, last);
+  await screen.save();
+  expect(screen.status()).toBe('saved');
+  await kept(screen, since, last);
 });
 
 it.each([true, false])(
   'S-16 nothing is edited: nothing is written and the window shows the old name (autosave %s)',
   async (autosave) => {
-    const s = await screen(autosave);
+    const screen = await openScreen(autosave);
 
-    await change(s.w);
-    const before = await s.w.snap();
+    await change(screen.w);
+    const before = await screen.w.snap();
 
-    s.st.log = [];
+    screen.st.log = [];
     await new Promise((resolve) => setTimeout(resolve, 2000));
-    expect(inWindow(s)).toStrictEqual(OF_OLD);
-    expect(s.session.getSnapshot().leaveQuestion).toBeNull();
-    s.session.leave();
-    await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
-    expect(s.session.getSnapshot().leaveQuestion).toBeNull();
-    expect(s.st.log).toEqual([]);
-    expect(await s.w.snap()).toEqual(before);
-    const list = ok(await listProjects(new Tap(s.w.inner), s.w.root));
+    expect(inWindow(screen)).toStrictEqual(OF_OLD);
+    expect(screen.session.getSnapshot().leaveQuestion).toBeNull();
+    screen.session.leave();
+    await until(() => expect(screen.onLeave).toHaveBeenCalledTimes(1));
+    expect(screen.session.getSnapshot().leaveQuestion).toBeNull();
+    expect(screen.st.log).toEqual([]);
+    expect(await screen.w.snap()).toEqual(before);
+    const list = ok(await listProjects(new Tap(screen.w.inner), screen.w.root));
 
-    expect(list.map((p) => ('error' in p ? p.error : p.manifest.name))).toEqual(['Chat 2']);
+    expect(
+      list.map((project) => ('error' in project ? project.error : project.manifest.name)),
+    ).toEqual(['Chat 2']);
     // control: the log does see a write of this window
-    s.st.log = [];
-    await s.st.writeText(s.w.path(Z.file), text(schemaOf(Z.id, Z.name)));
-    expect(s.st.log).toHaveLength(1);
+    screen.st.log = [];
+    await screen.st.writeText(
+      screen.w.path(SCHEMA_Z.file),
+      toJsonText(schemaOf(SCHEMA_Z.id, SCHEMA_Z.name)),
+    );
+    expect(screen.st.log).toHaveLength(1);
   },
 );

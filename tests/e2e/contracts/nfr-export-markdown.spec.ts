@@ -60,12 +60,16 @@ async function exportOnce(
     (window as unknown as { __nfr08: ExportClock }).__nfr08 = clock;
     const done = '[data-testid=export-result],[data-testid=export-error]';
 
-    document
-      .querySelector('[data-testid=export-run]')!
-      .addEventListener('click', () => (clock.t0 = performance.now()), {
+    document.querySelector('[data-testid=export-run]')!.addEventListener(
+      'click',
+      () => {
+        clock.t0 = performance.now();
+      },
+      {
         capture: true,
         once: true,
-      });
+      },
+    );
     const observer = new MutationObserver(() => {
       if (clock.t0 === undefined || !document.querySelector(done)) {
         return;
@@ -123,7 +127,9 @@ test('NFR-08 экспорт Markdown всего проекта PERF500-C ≤ 2 �
   // контроль: экспорт читал C (иначе мерили бы экспорт без контрактов)
   const log = await takeLog(page);
 
-  expect(log.some((e) => e.op === 'readText' && e.path === placed.contractsPath)).toBe(true);
+  expect(log.some((entry) => entry.op === 'readText' && entry.path === placed.contractsPath)).toBe(
+    true,
+  );
   expect(seen.flat().length).toBeGreaterThanOrEqual(5);
 });
 
@@ -131,7 +137,10 @@ test('NFR-08 экспорт Markdown всего проекта PERF500-C ≤ 2 �
 // (2) против 0.1.0
 // ---------------------------------------------------------------------------------------------
 
-const workDir = () => join(test.info().project.outputDir, 'nfr-export');
+function workDir() {
+  return join(test.info().project.outputDir, 'nfr-export');
+}
+
 const dists = new Map<string, string>();
 
 async function dist(rev: string): Promise<string> {
@@ -148,13 +157,13 @@ async function dist(rev: string): Promise<string> {
 
     if (!existsSync(join(src, 'package.json'))) {
       mkdirSync(src, { recursive: true });
-      const r = spawnSync('bash', [
+      const result = spawnSync('bash', [
         '-c',
         `git -C "${GIT_DIR}" archive "${rev}" | tar -x -C "${src}"`,
       ]);
 
-      if (r.status !== 0) {
-        throw new Error(`git archive ${rev}: ${String(r.stderr)}`);
+      if (result.status !== 0) {
+        throw new Error(`git archive ${rev}: ${String(result.stderr)}`);
       }
 
       symlinkSync(join(ROOT, 'node_modules'), join(src, 'node_modules'));
@@ -218,19 +227,19 @@ test('NFR-08 экспорт схемы без контрактов (PERF500) ≤
   // 18 пар и вторая серия 27; после двух серий — медиана отношений соседних замеров. Перевыборка 28 серий GitHub
   // (SSD-894): ложное красное 0,011 % на прогон (было 0,63 % при 9+9), +6 мс красные в 82 % прогонов (было 80 %).
   const series = async (pairs: number) => {
-    const a: number[] = [];
-    const b: number[] = [];
+    const beforeSeries: number[] = [];
+    const afterSeries: number[] = [];
 
     await exportOnce(old.page, old.cdp, 'Current diagram');
     await exportOnce(now.page, now.cdp, 'Current diagram');
 
     // не меньше 9 замеров на сборку: медиана из 5 переключалась между уровнями времени (серия 3 SSD-610)
-    for (let k = 0; k < pairs; k++) {
-      a.push(await exportOnce(old.page, old.cdp, 'Current diagram'));
-      b.push(await exportOnce(now.page, now.cdp, 'Current diagram'));
+    for (let index = 0; index < pairs; index++) {
+      beforeSeries.push(await exportOnce(old.page, old.cdp, 'Current diagram'));
+      afterSeries.push(await exportOnce(now.page, now.cdp, 'Current diagram'));
     }
 
-    return { a, b };
+    return { a: beforeSeries, b: afterSeries };
   };
 
   const first = await series(18);
@@ -248,9 +257,9 @@ test('NFR-08 экспорт схемы без контрактов (PERF500) ≤
   }
 
   const second = await series(27);
-  const a = [...first.a, ...second.a];
-  const b = [...first.b, ...second.b];
-  const ratio = pooledMedian(b.map((t, k) => t / a[k]!));
+  const pooledBefore = [...first.a, ...second.a];
+  const pooledAfter = [...first.b, ...second.b];
+  const ratio = pooledMedian(pooledAfter.map((time, index) => time / pooledBefore[index]!));
 
   console.log(
     `NFR-08 vs-0.1.0 series=2 v010=[${second.a.join(', ')}] now=[${second.b.join(', ')}] pair-ratio ${ratio.toFixed(3)}`,

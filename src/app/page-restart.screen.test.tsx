@@ -29,8 +29,14 @@ vi.mock('@/features/editor', async (original) => {
 const KEY = 'ssd.open-project.v1';
 const TITLE = 'The app started over';
 const ROOT = '/docs/singularity-system-design';
-const stored = () => window.sessionStorage.getItem(KEY);
-const message = () => screen.queryByRole('dialog', { name: TITLE });
+
+function stored() {
+  return window.sessionStorage.getItem(KEY);
+}
+
+function message() {
+  return screen.queryByRole('dialog', { name: TITLE });
+}
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -74,7 +80,9 @@ async function app() {
     );
 }
 
-const open = async () => userEvent.click(await screen.findByTestId('project-row'));
+async function open() {
+  return userEvent.click(await screen.findByTestId('project-row'));
+}
 
 describe('SSD-852', () => {
   it('S-6: leaving from the error screen of the project erases the record', async () => {

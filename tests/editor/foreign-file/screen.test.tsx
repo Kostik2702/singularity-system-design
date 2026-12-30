@@ -20,41 +20,64 @@ import { loadSchema } from '@/storage/projects';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import { Tap, ok } from '@tests/storage/stale-project/support';
 import type { World } from '@tests/storage/stale-project/support';
-import { A, B, D, broken, contracts, shop, whole } from '@tests/storage/foreign-file/support';
+import {
+  SCHEMA_A,
+  SCHEMA_B,
+  SCHEMA_D,
+  broken,
+  contracts,
+  shop,
+  whole,
+} from '@tests/storage/foreign-file/support';
 import { say } from '@tests/storage/foreign-file/texts';
 import type { Lang } from '@tests/storage/foreign-file/texts';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 beforeAll(() => stubSheetDom());
-afterAll(() => void vi.unstubAllGlobals());
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 afterEach(cleanup);
 
 const PATH = '/work/proj/schemas/a.json';
-const KEPT = (lang: Lang) =>
-  say('deletedFileKept', lang, { name: 'Заказы', owner: 'Оплата', path: PATH, file: 'b.json' });
 
-const statuses = () =>
-  within(screen.getByTestId('warning-bars'))
+function keptText(lang: Lang) {
+  return say('deletedFileKept', lang, {
+    name: 'Заказы',
+    owner: 'Оплата',
+    path: PATH,
+    file: 'b.json',
+  });
+}
+
+function statuses() {
+  return within(screen.getByTestId('warning-bars'))
     .queryAllByRole('status')
     .map((el) => el.textContent);
-const alerts = () => screen.queryAllByRole('alert').map((el) => el.textContent);
-const item = (name: string) =>
-  screen.getAllByTestId('schema-item').find((el) => el.textContent?.includes(name))!;
+}
+
+function alerts() {
+  return screen.queryAllByRole('alert').map((el) => el.textContent);
+}
+
+function item(name: string) {
+  return screen.getAllByTestId('schema-item').find((el) => el.textContent?.includes(name))!;
+}
 
 async function start(language: Lang = 'ru') {
   window.history.replaceState({}, '', '/');
-  const w = await shop();
+  const world = await shop();
 
-  await w.inner.mkdir(SETTINGS_DIR);
-  await saveSettings(w.inner, SETTINGS_PATH, {
+  await world.inner.mkdir(SETTINGS_DIR);
+  await saveSettings(world.inner, SETTINGS_PATH, {
     ...DEFAULT_SETTINGS,
     autosave: false,
     language,
-    projectsRoot: w.root,
+    projectsRoot: world.root,
   });
   const platform: Platform = {
-    ...makePlatform(new Tap(w.inner)),
+    ...makePlatform(new Tap(world.inner)),
     onCloseRequested: async () => () => undefined,
   };
 
@@ -64,7 +87,7 @@ async function start(language: Lang = 'ru') {
   await user.click((await screen.findAllByTestId('project-row'))[0]!);
   await waitFor(() => expect(screen.getByTestId('title-block').textContent).toContain('Заказы'));
 
-  return { w, user };
+  return { w: world, user };
 }
 
 type Stage = Awaited<ReturnType<typeof start>>;
@@ -76,38 +99,42 @@ async function remove({ user }: Stage, name: string): Promise<void> {
 }
 
 async function swappedAndDeleted() {
-  const s = await start();
+  const stage = await start();
 
-  await s.w.swap(A.file, B.file);
-  const left = await s.w.get(A.file);
+  await stage.w.swap(SCHEMA_A.file, SCHEMA_B.file);
+  const left = await stage.w.get(SCHEMA_A.file);
 
-  await remove(s, 'Заказы');
-  await waitFor(() => expect(statuses()).toContain(KEPT('ru')));
+  await remove(stage, 'Заказы');
+  await waitFor(() => expect(statuses()).toContain(keptText('ru')));
 
-  return { ...s, left };
+  return { ...stage, left };
 }
 
 describe('S-4: the bar as drawn', () => {
   it('no schema open: one yellow bar, no red one', async () => {
     await swappedAndDeleted();
     expect(screen.queryByTestId('title-block')).toBeNull();
-    expect(statuses()).toEqual([KEPT('ru')]);
+    expect(statuses()).toEqual([keptText('ru')]);
     expect(alerts()).toEqual([]);
   });
-  it.each<[string, (w: World) => Promise<unknown>, string]>([
-    ['the neighbour opened', async (w) => w.put(A.file, await w.get(B.file)), 'Оплата'],
-    ['D open', (w) => w.swap(A.file, B.file), 'Склад'],
+  it.each<[string, (world: World) => Promise<unknown>, string]>([
+    [
+      'the neighbour opened',
+      async (world) => world.put(SCHEMA_A.file, await world.get(SCHEMA_B.file)),
+      'Оплата',
+    ],
+    ['D open', (world) => world.swap(SCHEMA_A.file, SCHEMA_B.file), 'Склад'],
   ])('%s: one yellow bar, no red one', async (_name, prepare, after) => {
-    const s = await start();
+    const stage = await start();
 
     if (after === 'Склад') {
-      await s.user.click(within(item('Склад')).getByText('Склад'));
+      await stage.user.click(within(item('Склад')).getByText('Склад'));
       await waitFor(() => expect(screen.getByTestId('title-block').textContent).toContain('Склад'));
     }
 
-    await prepare(s.w);
-    await remove(s, 'Заказы');
-    await waitFor(() => expect(statuses()).toEqual([KEPT('ru')]));
+    await prepare(stage.w);
+    await remove(stage, 'Заказы');
+    await waitFor(() => expect(statuses()).toEqual([keptText('ru')]));
     expect(alerts()).toEqual([]);
     expect(screen.getByTestId('title-block').textContent).toContain(after);
   });
@@ -115,29 +142,33 @@ describe('S-4: the bar as drawn', () => {
 
 describe('S-6: what happens to the bar afterwards', () => {
   it('Close removes it, with no schema open', async () => {
-    const s = await swappedAndDeleted();
+    const stage = await swappedAndDeleted();
 
-    await s.user.click(screen.getByRole('button', { name: 'Закрыть' }));
+    await stage.user.click(screen.getByRole('button', { name: 'Закрыть' }));
     expect(statuses()).toEqual([]);
     expect(alerts()).toEqual([]);
-    expect(await s.w.get(A.file)).toBe(s.left);
+    expect(await stage.w.get(SCHEMA_A.file)).toBe(stage.left);
   });
   it('another language: the same single bar in it', async () => {
-    const s = await swappedAndDeleted();
+    const stage = await swappedAndDeleted();
 
     for (const lang of ['en', 'uk'] as const) {
-      await act(async () => void (await setLanguage(lang)));
-      expect(statuses()).toEqual([KEPT(lang)]);
+      await act(async () => {
+        await setLanguage(lang);
+      });
+      expect(statuses()).toEqual([keptText(lang)]);
       expect(alerts()).toEqual([]);
     }
 
-    await act(async () => void (await setLanguage('ru')));
-    expect(await s.w.get(A.file)).toBe(s.left);
+    await act(async () => {
+      await setLanguage('ru');
+    });
+    expect(await stage.w.get(SCHEMA_A.file)).toBe(stage.left);
   });
   it('B is chosen: the bar gives way to the refusal of B, which names «Заказы»', async () => {
-    const s = await swappedAndDeleted();
+    const stage = await swappedAndDeleted();
 
-    await s.user.click(within(item('Оплата')).getByText('Оплата'));
+    await stage.user.click(within(item('Оплата')).getByText('Оплата'));
     await waitFor(() =>
       expect(alerts()).toEqual([
         `Не удалось открыть схему «Оплата». ${say('schemaFileOutsider', 'ru', {
@@ -147,12 +178,12 @@ describe('S-6: what happens to the bar afterwards', () => {
       ]),
     );
     expect(statuses()).toEqual([]);
-    expect(await s.w.get(A.file)).toBe(s.left);
+    expect(await stage.w.get(SCHEMA_A.file)).toBe(stage.left);
   });
   it('B is deleted afterwards: no bar is left', async () => {
-    const s = await swappedAndDeleted();
+    const stage = await swappedAndDeleted();
 
-    await remove(s, 'Оплата');
+    await remove(stage, 'Оплата');
     expect(statuses()).toEqual([]);
   });
 });
@@ -171,8 +202,8 @@ describe('S-3: exporting the whole project', () => {
   };
   const foreign = (lang: Lang) => say('schemaFileForeign', lang, { path: PATH, owner: 'Оплата' });
   const rows: Row[] = [
-    ['whole B', whole(B.id, B.name), 'markdown', 'ru', foreign('ru')],
-    ['broken B', broken(B.id, B.name), 'svg', 'en', foreign('en')],
+    ['whole B', whole(SCHEMA_B.id, SCHEMA_B.name), 'markdown', 'ru', foreign('ru')],
+    ['broken B', broken(SCHEMA_B.id, SCHEMA_B.name), 'svg', 'en', foreign('en')],
     [
       'whole outsider',
       whole('sch_z', 'Чужая'),
@@ -182,14 +213,14 @@ describe('S-3: exporting the whole project', () => {
     ],
     [
       'contracts of B',
-      contracts(B.id),
+      contracts(SCHEMA_B.id),
       'markdown',
       'ru',
       say('schemaFileNotThis', 'ru', { path: PATH }),
     ],
     [
       'broken A',
-      broken(A.id, A.name),
+      broken(SCHEMA_A.id, SCHEMA_A.name),
       'markdown',
       'ru',
       `Проверьте, что файл на месте и доступен для чтения. Файл: ${PATH}`,
@@ -198,15 +229,15 @@ describe('S-3: exporting the whole project', () => {
 
   it.each(rows)('%s, %s', async (_name, content, format, lang, told) => {
     initI18n(lang);
-    const w = await shop();
-    const { st, project } = await w.open();
-    const current = ok(await loadSchema(st, project, D.id));
+    const world = await shop();
+    const { st, project } = await world.open();
+    const current = ok(await loadSchema(st, project, SCHEMA_D.id));
 
-    await w.put(A.file, content);
-    const before = await w.snap();
+    await world.put(SCHEMA_A.file, content);
+    const before = await world.snap();
 
     render(
-      <AppContextProvider value={fakeAppContext({ storage: st, projectsRoot: w.root })}>
+      <AppContextProvider value={fakeAppContext({ storage: st, projectsRoot: world.root })}>
         <ExportDialog
           open
           onClose={() => undefined}
@@ -225,7 +256,7 @@ describe('S-3: exporting the whole project', () => {
     expect((await screen.findByTestId('export-error')).textContent).toBe(
       `${FAILURE[lang]} ${told}`,
     );
-    expect(await w.snap()).toEqual(before);
-    expect(st.log.filter((c) => /^(write|mkdir|remove)/.test(c.op))).toEqual([]);
+    expect(await world.snap()).toEqual(before);
+    expect(st.log.filter((call) => /^(write|mkdir|remove)/.test(call.op))).toEqual([]);
   });
 });

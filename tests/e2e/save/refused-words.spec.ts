@@ -19,7 +19,7 @@ import { alerts, expectState, saveButton, schemaItem, tid } from './support';
 
 const ROOT = '/home/user/Documents/singularity-system-design';
 const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
-const T = {
+const TEXTS = {
   ru: {
     contracts: 'Не удалось сохранить контракты схемы. Правки остались несохранёнными.',
     schema: 'Не удалось сохранить схему. Правки остались несохранёнными.',
@@ -44,7 +44,7 @@ const T = {
   },
 };
 
-type Lang = keyof typeof T;
+type Lang = keyof typeof TEXTS;
 const LANGS = ['ru', 'en'] as const;
 const WAYS = ['уходит к проектам', 'закрывает окно'] as const;
 
@@ -136,18 +136,21 @@ async function start(page: Page, options: Start): Promise<Paths> {
   await serveBuilt(page, built);
   await fakeTauri(page);
   await page.addInitScript((all) => {
-    const w = window as unknown as Fake;
+    const testWindow = window as unknown as Fake;
 
     for (const [path, text] of Object.entries(all)) {
-      w.__FAKE_TAURI__.put(path, text);
+      testWindow.__FAKE_TAURI__.put(path, text);
     }
 
-    const inner = w.__TAURI_INTERNALS__.invoke;
+    const inner = testWindow.__TAURI_INTERNALS__.invoke;
 
-    w.__TAURI_INTERNALS__.invoke = (cmd, args, init) => {
+    testWindow.__TAURI_INTERNALS__.invoke = (cmd, args, init) => {
       const path = (init as { headers?: Record<string, string> } | undefined)?.headers?.['path'];
 
-      if (cmd === 'write_file_atomic' && w.__REFUSED__?.includes(decodeURIComponent(path!))) {
+      if (
+        cmd === 'write_file_atomic' &&
+        testWindow.__REFUSED__?.includes(decodeURIComponent(path!))
+      ) {
         return Promise.reject(new Error('Permission denied (os error 13)'));
       }
 
@@ -165,8 +168,11 @@ async function start(page: Page, options: Start): Promise<Paths> {
 }
 
 /** С этого мига не пишутся ровно эти файлы. */
-const refuse = (page: Page, ...files: string[]) =>
-  page.evaluate((all) => void ((window as unknown as Fake).__REFUSED__ = all), files);
+function refuse(page: Page, ...files: string[]) {
+  return page.evaluate((all) => {
+    (window as unknown as Fake).__REFUSED__ = all;
+  }, files);
+}
 
 /** Путь контракта правят в «Контрактах», человек возвращается к листу. */
 async function editContract(page: Page, lang: Lang): Promise<void> {
@@ -175,13 +181,13 @@ async function editContract(page: Page, lang: Lang): Promise<void> {
   const view = tid(page, 'contracts-view');
 
   await tid(page, 'contract-row').first().locator('[data-row-key]').click();
-  await view.getByRole('button', { name: T[lang].edit, exact: true }).click();
+  await view.getByRole('button', { name: TEXTS[lang].edit, exact: true }).click();
   const field = view.locator('input[value="/mine"]').first();
 
   await field.fill('/changed');
   await page.keyboard.press('Tab');
-  await view.getByRole('button', { name: T[lang].toList, exact: true }).click();
-  await view.getByRole('button', { name: T[lang].toSchema, exact: true }).first().click();
+  await view.getByRole('button', { name: TEXTS[lang].toList, exact: true }).click();
+  await view.getByRole('button', { name: TEXTS[lang].toSchema, exact: true }).first().click();
   await expect(tid(page, 'save-status')).toHaveCount(1);
 }
 
@@ -204,22 +210,23 @@ async function go(page: Page, way: Way) {
 
 /** Окно и полоса под ним: слова, причина и путь целиком. */
 async function bothTell(page: Page, lang: Lang, part: 'contracts' | 'schema', path: string) {
-  const t = T[lang];
+  const strings = TEXTS[lang];
   const alert = page.getByRole('dialog').getByRole('alert');
 
-  await expect(alert).toHaveText(`${t[part]} ${t.reason}${path}`);
+  await expect(alert).toHaveText(`${strings[part]} ${strings.reason}${path}`);
   // под окном полоса скрыта от чтения с экрана, но видна
-  const bar = page
-    .getByRole('alert', { includeHidden: true })
-    .filter({ hasText: `${part === 'contracts' ? t.barContracts : t.barSchema} ${t.reason}` });
+  const bar = page.getByRole('alert', { includeHidden: true }).filter({
+    hasText: `${part === 'contracts' ? strings.barContracts : strings.barSchema} ${strings.reason}`,
+  });
 
   await expect(bar).toHaveCount(1);
   await expect(bar).toContainText(path);
   await expect(page.getByRole('alert', { includeHidden: true })).toHaveCount(2);
 }
 
-const destroyed = (page: Page) =>
-  page.evaluate(() => (window as unknown as Fake).__FAKE_TAURI__.destroyed);
+function destroyed(page: Page) {
+  return page.evaluate(() => (window as unknown as Fake).__FAKE_TAURI__.destroyed);
+}
 
 for (const lang of LANGS) {
   for (const way of WAYS) {
@@ -234,18 +241,21 @@ for (const lang of LANGS) {
       const dialog = await go(page, way);
 
       await bothTell(page, lang, 'contracts', cPath);
-      await expect(dialog.getByRole('button')).toHaveText(T[lang].buttons);
+      await expect(dialog.getByRole('button')).toHaveText(TEXTS[lang].buttons);
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
 
       await refuse(page, sPath, cPath);
       await nudge(page);
-      await expect(alerts(page)).toContainText(`${T[lang].barSchema} ${T[lang].reason}${sPath}`, {
-        timeout: 10_000,
-      });
+      await expect(alerts(page)).toContainText(
+        `${TEXTS[lang].barSchema} ${TEXTS[lang].reason}${sPath}`,
+        {
+          timeout: 10_000,
+        },
+      );
       await go(page, way);
       await bothTell(page, lang, 'schema', sPath);
-      await expect(dialog.getByRole('button')).toHaveText(T[lang].buttons);
+      await expect(dialog.getByRole('button')).toHaveText(TEXTS[lang].buttons);
       await tid(page, `${ID[way]}-cancel`).click();
       expect(await destroyed(page)).toBe(0);
 
@@ -327,7 +337,7 @@ for (const way of WAYS) {
 
       await expect(alert).toContainText(half ? sPath : manifest);
       await expect(dialog.getByRole('button')).toHaveText(
-        half ? ['Отмена', 'Сохранить'] : T.ru.buttons,
+        half ? ['Отмена', 'Сохранить'] : TEXTS.ru.buttons,
       );
       const box = (await dialog.boundingBox())!;
 

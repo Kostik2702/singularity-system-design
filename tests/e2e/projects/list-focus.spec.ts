@@ -43,7 +43,7 @@ test.beforeAll(async () => {
   built = await buildPage();
 });
 
-const project = (dir: string, name: string, minute: number): Files => {
+function project(dir: string, name: string, minute: number): Files {
   const at = new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString();
 
   return {
@@ -56,7 +56,7 @@ const project = (dir: string, name: string, minute: number): Files => {
       schemas: [],
     }),
   };
-};
+}
 
 /** "Newer" is the first row. */
 const TWO: Files = { ...project(ROOT, 'Older', 1), ...project(ROOT, 'Newer', 2) };
@@ -74,25 +74,25 @@ async function prepare(page: Page, { files = {}, hold = true, crashed }: Start =
   await fakeTauri(page);
   await page.addInitScript(
     ({ disk, held, root, other, fallen, crashKey }) => {
-      const w = window as unknown as Stand;
+      const testWindow = window as unknown as Stand;
 
       if (fallen) {
         sessionStorage.setItem(crashKey, fallen);
       }
 
-      w.__LIST__ = { hold: held, refuse: false, waiting: [] };
-      w.__WRITES__ = { refuse: false, waiting: [] };
-      const { invoke } = w.__TAURI_INTERNALS__;
+      testWindow.__LIST__ = { hold: held, refuse: false, waiting: [] };
+      testWindow.__WRITES__ = { refuse: false, waiting: [] };
+      const { invoke } = testWindow.__TAURI_INTERNALS__;
 
       for (const path of [root, other]) {
         void invoke('plugin:fs|mkdir', { path });
       }
 
       for (const [path, text] of Object.entries(disk)) {
-        w.__FAKE_TAURI__.put(path, text);
+        testWindow.__FAKE_TAURI__.put(path, text);
       }
 
-      w.__TAURI_INTERNALS__.invoke = async (cmd, args, init) => {
+      testWindow.__TAURI_INTERNALS__.invoke = async (cmd, args, init) => {
         if (cmd === 'plugin:dialog|open') {
           return other;
         }
@@ -101,16 +101,20 @@ async function prepare(page: Page, { files = {}, hold = true, crashed }: Start =
         const path =
           typeof named === 'string' ? named : decodeURIComponent(init?.headers?.['path'] ?? '');
 
-        if (cmd === 'plugin:fs|read_dir' && (path === root || path === other) && w.__LIST__.hold) {
-          await new Promise<void>((go) => w.__LIST__.waiting.push(go));
+        if (
+          cmd === 'plugin:fs|read_dir' &&
+          (path === root || path === other) &&
+          testWindow.__LIST__.hold
+        ) {
+          await new Promise<void>((go) => testWindow.__LIST__.waiting.push(go));
         }
 
-        if (w.__LIST__.refuse && path.startsWith(root)) {
+        if (testWindow.__LIST__.refuse && path.startsWith(root)) {
           throw new Error(`Permission denied (os error 13): ${path}`);
         }
 
-        if (cmd === 'write_file_atomic' && w.__WRITES__.refuse) {
-          await new Promise<void>((go) => w.__WRITES__.waiting.push(go));
+        if (cmd === 'write_file_atomic' && testWindow.__WRITES__.refuse) {
+          await new Promise<void>((go) => testWindow.__WRITES__.waiting.push(go));
 
           throw new Error('Permission denied (os error 13)');
         }
@@ -121,23 +125,23 @@ async function prepare(page: Page, { files = {}, hold = true, crashed }: Start =
       const setAttribute = Element.prototype.setAttribute;
 
       Element.prototype.setAttribute = function (name, value) {
-        if (w.__BREAK_SHEET__ && name === 'data-testid' && value === 'canvas-node') {
+        if (testWindow.__BREAK_SHEET__ && name === 'data-testid' && value === 'canvas-node') {
           throw new Error('the sheet broke');
         }
 
         setAttribute.call(this, name, value);
       };
 
-      w.__FOCUS__ = [];
+      testWindow.__FOCUS__ = [];
 
       for (const type of ['focusin', 'focusout', 'compositionend']) {
         document.addEventListener(
           type,
-          (e) => {
-            const el = e.target as Element;
+          (event) => {
+            const el = event.target as Element;
             const id = el.getAttribute('data-testid') ?? el.getAttribute('aria-label');
 
-            w.__FOCUS__.push(`${type} ${id ?? el.tagName.toLowerCase()}`);
+            testWindow.__FOCUS__.push(`${type} ${id ?? el.tagName.toLowerCase()}`);
           },
           true,
         );
@@ -157,12 +161,13 @@ async function prepare(page: Page, { files = {}, hold = true, crashed }: Start =
   );
 }
 
-const listWaits = (page: Page) =>
-  expect
+function listWaits(page: Page) {
+  return expect
     .poll(() => page.evaluate(() => (window as unknown as Stand).__LIST__?.waiting.length ?? 0), {
       timeout: 20_000,
     })
     .toBeGreaterThan(0);
+}
 
 /** The app is started, the list is still being read, the focus is nowhere. */
 async function slowStart(page: Page, start: Start = {}, url = APP_URL): Promise<void> {
@@ -173,51 +178,73 @@ async function slowStart(page: Page, start: Start = {}, url = APP_URL): Promise<
   await expect(rows(page)).toHaveCount(0);
 }
 
-const holdList = (page: Page) =>
-  page.evaluate(() => {
+function holdList(page: Page) {
+  return page.evaluate(() => {
     (window as unknown as Stand).__LIST__.hold = true;
   });
-const releaseList = (page: Page, refuse = false) =>
-  page.evaluate((no) => {
+}
+
+function releaseList(page: Page, refuse = false) {
+  return page.evaluate((no) => {
     const list = (window as unknown as Stand).__LIST__;
 
     list.hold = false;
     list.refuse = no;
     list.waiting.splice(0).forEach((go) => go());
   }, refuse);
+}
 
 /** Everything that was going to move the focus has run. */
-const settle = (page: Page) =>
-  page.evaluate(async () => {
+function settle(page: Page) {
+  return page.evaluate(async () => {
     for (let i = 0; i < 4; i += 1) {
       await new Promise((next) => requestAnimationFrame(next));
       await new Promise((next) => setTimeout(next, 0));
     }
   });
-const forget = (page: Page) =>
-  page.evaluate(() => {
+}
+
+function forget(page: Page) {
+  return page.evaluate(() => {
     (window as unknown as Stand).__FOCUS__ = [];
   });
-const moves = (page: Page) => page.evaluate(() => (window as unknown as Stand).__FOCUS__);
+}
 
-const dialog = (page: Page) => page.getByRole('dialog');
-const field = (page: Page) => dialog(page).locator('input');
-const gear = (page: Page) => page.locator('header button[aria-label=Settings]');
-const selection = (page: Page) =>
-  field(page).evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]);
-const focusIsNowhere = async (page: Page) =>
+function moves(page: Page) {
+  return page.evaluate(() => (window as unknown as Stand).__FOCUS__);
+}
+
+function dialog(page: Page) {
+  return page.getByRole('dialog');
+}
+
+function field(page: Page) {
+  return dialog(page).locator('input');
+}
+
+function gear(page: Page) {
+  return page.locator('header button[aria-label=Settings]');
+}
+
+function selection(page: Page) {
+  return field(page).evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]);
+}
+
+async function focusIsNowhere(page: Page) {
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+}
 
 async function expectFocus(page: Page, target: Locator): Promise<void> {
   await settle(page);
   await expect(target).toBeFocused();
 }
 
-const projectsOnDisk = async (page: Page) =>
-  Object.entries(await diskFiles(page))
+async function projectsOnDisk(page: Page) {
+  return Object.entries(await diskFiles(page))
     .filter(([path]) => path.endsWith('/project.json'))
     .map(([, text]) => (JSON.parse(text) as { name: string }).name)
     .sort();
+}
 
 /** The list has come under an open window; the focus did not move at all meanwhile. */
 async function listComesUnderWindow(page: Page, count: number): Promise<void> {
@@ -238,7 +265,7 @@ async function listComesUnderWindow(page: Page, count: number): Promise<void> {
 /** A press that gives the button no focus, as a mouse does in WebKit. */
 async function pressWithoutFocus(page: Page, button: Locator): Promise<void> {
   await page.evaluate(() =>
-    document.addEventListener('mousedown', (e) => e.preventDefault(), {
+    document.addEventListener('mousedown', (event) => event.preventDefault(), {
       capture: true,
       once: true,
     }),
@@ -246,8 +273,13 @@ async function pressWithoutFocus(page: Page, button: Locator): Promise<void> {
   await button.click();
 }
 
-const cancel = (page: Page) => dialog(page).getByRole('button', { name: 'Cancel' }).click();
-const escape = (page: Page) => page.keyboard.press('Escape');
+function cancel(page: Page) {
+  return dialog(page).getByRole('button', { name: 'Cancel' }).click();
+}
+
+function escape(page: Page) {
+  return page.keyboard.press('Escape');
+}
 
 test.describe('S-1 the name is typed while the list is being read', () => {
   for (const { name, files, end } of [
@@ -329,7 +361,7 @@ test.describe('S-2 the end of the reading neither selects the name nor cuts the 
     await cdp.send('Input.insertText', { text: '仮名' });
     await expect(field(page)).toHaveValue('Ab仮名');
     expect(
-      (await moves(page)).filter((m) => m.startsWith('focus')),
+      (await moves(page)).filter((move) => move.startsWith('focus')),
       'the field kept the focus',
     ).toEqual([]);
   });
@@ -473,10 +505,10 @@ test.describe('S-6 a window with nowhere to return the focus to: the list has it
     await openEmptySheet(page, 'Chat', APP_URL);
     // the sheet breaks with a node unsaved and the last write hangs: the only way to the list with a write running
     await page.evaluate(() => {
-      const w = window as unknown as Stand;
+      const testWindow = window as unknown as Stand;
 
-      w.__WRITES__.refuse = true;
-      w.__BREAK_SHEET__ = true;
+      testWindow.__WRITES__.refuse = true;
+      testWindow.__BREAK_SHEET__ = true;
     });
     await page.locator('[data-testid=palette-item][data-node-type=service]').press('Enter');
     const back = page.getByRole('alert').getByRole('button', { name: 'Back to projects' });

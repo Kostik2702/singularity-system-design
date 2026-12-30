@@ -9,38 +9,55 @@ import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import { ContractsScreen } from '@/features/contracts/contracts-screen';
 import { flushContractDrafts } from '@/features/contracts/draft-flush';
-import { edge, frame, mount, newStore, node, rowButton } from '@/features/contracts/test-support';
+import {
+  createEdge,
+  frame,
+  mount,
+  newStore,
+  createNode,
+  rowButton,
+} from '@/features/contracts/test-support';
 import { initI18n } from '@/i18n';
 
 afterEach(cleanup);
 
-const docOf = (store: EditorStore): ContractsFile =>
-  (store.getState().contracts as { doc: ContractsFile }).doc;
-const list = (store: EditorStore, edgeId: string): Record<string, unknown>[] =>
-  (docOf(store).edges[edgeId] ?? []) as unknown as Record<string, unknown>[];
-const message = (id: string, extra: Record<string, unknown> = {}): Contract =>
-  ({
+function docOf(store: EditorStore): ContractsFile {
+  return (store.getState().contracts as { doc: ContractsFile }).doc;
+}
+
+function list(store: EditorStore, edgeId: string): Record<string, unknown>[] {
+  return (docOf(store).edges[edgeId] ?? []) as unknown as Record<string, unknown>[];
+}
+
+function message(id: string, extra: Record<string, unknown> = {}): Contract {
+  return {
     id,
     form: 'async',
     name: 'OrderCreated',
     channel: 'orders',
     direction: 'forward',
     ...extra,
-  }) as Contract;
-const queueStore = (e1: Contract[], e2: Contract[]) =>
-  newStore(
+  } as Contract;
+}
+
+function queueStore(e1: Contract[], e2: Contract[]) {
+  return newStore(
     [
-      node('s1', 'service', 'Order Service'),
-      node('q', 'queue', 'Orders Queue'),
-      node('s2', 'service', 'Billing'),
+      createNode('s1', 'service', 'Order Service'),
+      createNode('q', 'queue', 'Orders Queue'),
+      createNode('s2', 'service', 'Billing'),
     ],
     [
-      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
     ],
     { e1, e2 },
   );
-const behavior = () => screen.getByLabelText('Behavior') as HTMLTextAreaElement;
+}
+
+function behavior() {
+  return screen.getByLabelText('Behavior') as HTMLTextAreaElement;
+}
 
 async function openDetail(user: ReturnType<typeof userEvent.setup>) {
   const rows = await screen.findAllByTestId('contract-row');
@@ -131,7 +148,7 @@ describe('SSD-583: черновик описания сообщения очер
     // наблюдение: пользователь видит «Contract deleted» (объявление editFailed кодера не видно)
     expect(screen.getByRole('status').textContent).toBe('Contract deleted');
     act(() => store.getState().undo());
-    expect(list(store, 'e1').map((c) => c['description'])).toEqual(['A']);
+    expect(list(store, 'e1').map((contract) => contract['description'])).toEqual(['A']);
     expect(store.getState().canUndo).toBe(false);
   });
 });

@@ -4,10 +4,14 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, openProject } from '@/storage/projects';
 import { createProjectWriteQueue } from './project-write-queue';
 
-const NOW = () => new Date(2020, 0, 2, 12);
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
 
 /** Lets every promise that can settle without outside help settle. */
-const settleAll = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+function settleAll() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
 
 function deferred() {
   let resolve!: () => void;
@@ -22,7 +26,7 @@ function deferred() {
 
 async function setup() {
   const storage = new MemoryStorage();
-  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -35,10 +39,12 @@ async function setup() {
 }
 
 /** Another project value: what a successful call returns. */
-const renamed = (project: Project, name: string): Project => ({
-  ...project,
-  manifest: { ...project.manifest, name },
-});
+function renamed(project: Project, name: string): Project {
+  return {
+    ...project,
+    manifest: { ...project.manifest, name },
+  };
+}
 
 describe('enqueue', () => {
   it('starts a task only after the one queued before it has settled', async () => {

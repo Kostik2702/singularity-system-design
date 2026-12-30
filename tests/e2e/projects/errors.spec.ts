@@ -11,7 +11,7 @@ const URL = '/?storage=session';
 type Seed = Record<string, string | { dir: true }>;
 
 /** Снимок веб-хранилища до загрузки страницы: файлы (путь → текст) и папки ({ dir: true }). */
-async function seed(page: Page, entries: Seed): Promise<void> {
+async function seedStorage(page: Page, entries: Seed): Promise<void> {
   await page.addInitScript(
     ([key, all]) => {
       if (sessionStorage.getItem(key as string)) {
@@ -21,8 +21,8 @@ async function seed(page: Page, entries: Seed): Promise<void> {
       const b64 = (text: string) => {
         let bin = '';
 
-        for (const b of new TextEncoder().encode(text)) {
-          bin += String.fromCharCode(b);
+        for (const byte of new TextEncoder().encode(text)) {
+          bin += String.fromCharCode(byte);
         }
 
         return btoa(bin);
@@ -31,21 +31,21 @@ async function seed(page: Page, entries: Seed): Promise<void> {
       const dirs = new Set<string>();
       const nodes: { path: string; kind: string; data?: string }[] = [];
 
-      for (const [p, v] of Object.entries(all as Seed)) {
-        const parts = p.split('/');
+      for (const [path, value] of Object.entries(all as Seed)) {
+        const parts = path.split('/');
 
         for (let i = 2; i < parts.length; i++) {
           dirs.add(parts.slice(0, i).join('/'));
         }
 
-        if (typeof v === 'string') {
-          nodes.push({ path: p, kind: 'file', data: b64(v) });
+        if (typeof value === 'string') {
+          nodes.push({ path, kind: 'file', data: b64(value) });
         } else {
-          dirs.add(p);
+          dirs.add(path);
         }
       }
 
-      const out = [...[...dirs].map((d) => ({ path: d, kind: 'dir' })), ...nodes];
+      const out = [...[...dirs].map((folder) => ({ path: folder, kind: 'dir' })), ...nodes];
 
       sessionStorage.setItem(key as string, JSON.stringify({ version: 1, nodes: out }));
     },
@@ -53,11 +53,18 @@ async function seed(page: Page, entries: Seed): Promise<void> {
   );
 }
 
-const settings = (theme: Theme = 'dark') =>
-  JSON.stringify({ formatVersion: 1, language: 'ru', theme, autosave: true, projectsRoot: null });
+function settings(theme: Theme = 'dark') {
+  return JSON.stringify({
+    formatVersion: 1,
+    language: 'ru',
+    theme,
+    autosave: true,
+    projectsRoot: null,
+  });
+}
 
-const manifest = (name: string) =>
-  JSON.stringify({
+function manifest(name: string) {
+  return JSON.stringify({
     formatVersion: 1,
     id: 'prj_ok1',
     name,
@@ -65,13 +72,17 @@ const manifest = (name: string) =>
     updatedAt: '2026-12-01T10:00:00.000Z',
     schemas: [],
   });
+}
 
-const failNextWrite = (page: Page) =>
-  page.evaluate(() =>
+function failNextWrite(page: Page) {
+  return page.evaluate(() =>
     (window as unknown as { __SSD_TEST__: { failNextWrite(): void } }).__SSD_TEST__.failNextWrite(),
   );
+}
 
-const text = async (l: Locator) => ((await l.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+async function text(locator: Locator) {
+  return ((await locator.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+}
 
 /** Тексты из Приложения A спеки (ru). */
 const WRITE_STEP = 'Проверьте, что папка доступна для записи, и попробуйте ещё раз.';
@@ -83,7 +94,7 @@ const FOLDER_UNAVAILABLE =
   'Папка проектов недоступна: /projects. Выберите другую папку или проверьте доступ к ней.';
 
 async function open(page: Page, entries: Seed, theme: Theme = 'dark'): Promise<void> {
-  await seed(page, { '/settings.json': settings(theme), ...entries });
+  await seedStorage(page, { '/settings.json': settings(theme), ...entries });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(URL);
   await expect(tid(page, 'create-project')).toBeVisible();
@@ -124,13 +135,13 @@ test.describe('UX-10 критерий 3: сбой записи — фраза, �
     const renamed = page.getByRole('alert').filter({ hasText: 'Не удалось переименовать схему.' });
 
     await expect(renamed).toBeVisible();
-    const r = await text(renamed);
+    const reason = await text(renamed);
 
     expect(
-      r.startsWith('Не удалось переименовать схему. ' + WRITE_STEP + ' Файл: /projects/w1/'),
+      reason.startsWith('Не удалось переименовать схему. ' + WRITE_STEP + ' Файл: /projects/w1/'),
     ).toBe(true);
-    expect(r).toMatch(/ Файл: \/projects\/w1\/\S+\.json$/);
-    expect(r).not.toMatch(/Не удалось.*Не удалось/);
+    expect(reason).toMatch(/ Файл: \/projects\/w1\/\S+\.json$/);
+    expect(reason).not.toMatch(/Не удалось.*Не удалось/);
   });
 
   test('E3: создание проекта при сбое записи — проект не создан, текст называет папку и путь', async ({
@@ -146,16 +157,16 @@ test.describe('UX-10 критерий 3: сбой записи — фраза, �
     const alert = dialog.getByRole('alert');
 
     await expect(alert).toBeVisible();
-    const a = await text(alert);
+    const message = await text(alert);
 
     expect(
-      a.startsWith(
+      message.startsWith(
         'Не удалось создать проект. Проверьте, что папка проектов доступна для записи, и попробуйте ещё раз.',
       ),
     ).toBe(true);
-    expect(a).toMatch(/: \/projects$/); // путь в конце
-    expect(a).not.toMatch(/Не удалось.*Не удалось/);
-    expect(a.toLowerCase()).not.toContain('файл');
+    expect(message).toMatch(/: \/projects$/); // путь в конце
+    expect(message).not.toMatch(/Не удалось.*Не удалось/);
+    expect(message.toLowerCase()).not.toContain('файл');
   });
 });
 
@@ -175,7 +186,7 @@ test.describe('UX-10 критерий 4: папка проектов недос�
     // «рядом / в одном блоке»: у алерта и кнопки общий ближайший блок footer
     const sameBlock = await alert.evaluate((el) => {
       const btn = [...document.querySelectorAll('button')].find(
-        (b) => b.textContent?.trim() === 'Изменить папку',
+        (button) => button.textContent?.trim() === 'Изменить папку',
       );
       const block = el.closest('footer');
 
@@ -199,11 +210,11 @@ test.describe('UX-10 критерий 4: папка проектов недос�
     const alert = dialog.getByRole('alert');
 
     await expect(alert).toBeVisible();
-    const a = await text(alert);
+    const message = await text(alert);
 
-    expect(a.toLowerCase()).toContain('папк');
-    expect(a).toContain('/projects');
-    expect(a.toLowerCase()).not.toContain('файл');
+    expect(message.toLowerCase()).toContain('папк');
+    expect(message).toContain('/projects');
+    expect(message.toLowerCase()).not.toContain('файл');
   });
 });
 
@@ -214,15 +225,17 @@ const BROKEN: Seed = {
   '/projects/d-ok/project.json': manifest('Исправный'),
 };
 
-const brokenRow = (page: Page, dir: string) => rows(page).filter({ hasText: dir });
+function brokenRow(page: Page, dir: string) {
+  return rows(page).filter({ hasText: dir });
+}
 
 /** Контраст двух цветов rgb(a) по WCAG 2.x; фон — первый непрозрачный предок. Вторая реализация к axe. */
-async function contrastOf(l: Locator): Promise<number> {
-  return l.evaluate((el) => {
-    const parse = (c: string) => {
-      const m = c.match(/[\d.]+/g)!.map(Number);
+async function contrastOf(locator: Locator): Promise<number> {
+  return locator.evaluate((el) => {
+    const parse = (color: string) => {
+      const match = color.match(/[\d.]+/g)!.map(Number);
 
-      return { r: m[0]!, g: m[1]!, b: m[2]!, a: m[3] ?? 1 };
+      return { r: match[0]!, g: match[1]!, b: match[2]!, a: match[3] ?? 1 };
     };
 
     let bgEl: Element | null = el;
@@ -239,15 +252,15 @@ async function contrastOf(l: Locator): Promise<number> {
     }
 
     const fg = parse(getComputedStyle(el).color);
-    const mix = (f: number, b: number) => f * fg.a + b * (1 - fg.a);
-    const lum = (r: number, g: number, b: number) => {
-      const ch = (v: number) => {
-        const s = v / 255;
+    const mix = (front: number, back: number) => front * fg.a + back * (1 - fg.a);
+    const lum = (red: number, green: number, blue: number) => {
+      const ch = (value: number) => {
+        const ratio = value / 255;
 
-        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        return ratio <= 0.03928 ? ratio / 12.92 : ((ratio + 0.055) / 1.055) ** 2.4;
       };
 
-      return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+      return 0.2126 * ch(red) + 0.7152 * ch(green) + 0.0722 * ch(blue);
     };
 
     const L1 = lum(mix(fg.r, bg.r), mix(fg.g, bg.g), mix(fg.b, bg.b));
@@ -279,13 +292,13 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
     await open(page, BROKEN);
 
     for (const dir of ['a-corrupt', 'b-newer', 'c-io']) {
-      const r = brokenRow(page, dir);
+      const row = brokenRow(page, dir);
 
-      await expect(r).toHaveAttribute('title', `/projects/${dir}/project.json`);
-      const p = r.getByTestId('project-error-path');
+      await expect(row).toHaveAttribute('title', `/projects/${dir}/project.json`);
+      const locator = row.getByTestId('project-error-path');
 
-      await expect(p).toBeVisible();
-      expect(await text(p)).toBe(`/projects/${dir}/project.json`);
+      await expect(locator).toBeVisible();
+      expect(await text(locator)).toBe(`/projects/${dir}/project.json`);
     }
   });
 
@@ -297,34 +310,40 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
       await expectTheme(page, theme);
 
       for (const dir of ['a-corrupt', 'b-newer', 'c-io']) {
-        const r = brokenRow(page, dir);
+        const row = brokenRow(page, dir);
         // непрозрачность самой строки и всех предков до body
-        const opacities = await r.evaluate((el) => {
+        const opacities = await row.evaluate((el) => {
           const out: string[] = [];
 
-          for (let e: Element | null = el; e && e !== document.body; e = e.parentElement) {
-            out.push(getComputedStyle(e).opacity);
+          for (
+            let index: Element | null = el;
+            index && index !== document.body;
+            index = index.parentElement
+          ) {
+            out.push(getComputedStyle(index).opacity);
           }
 
           return out;
         });
 
         expect(
-          opacities.every((o) => o === '1'),
+          opacities.every((opacity) => opacity === '1'),
           opacities.join(','),
         ).toBe(true);
-        const ratio = await contrastOf(r.getByTestId('project-error'));
+        const ratio = await contrastOf(row.getByTestId('project-error'));
 
         expect(ratio, `${dir} ${theme}`).toBeGreaterThanOrEqual(4.5);
-        const pathRatio = await contrastOf(r.getByTestId('project-error-path'));
+        const pathRatio = await contrastOf(row.getByTestId('project-error-path'));
 
         expect(pathRatio, `${dir} path ${theme}`).toBeGreaterThanOrEqual(4.5);
       }
 
       const { results } = await axeScan(page);
-      const cc = results.violations.filter((v) => v.id === 'color-contrast');
+      const cc = results.violations.filter((violation) => violation.id === 'color-contrast');
 
-      expect(cc.flatMap((v) => v.nodes.map((n) => JSON.stringify(n.target)))).toEqual([]);
+      expect(
+        cc.flatMap((violation) => violation.nodes.map((node) => JSON.stringify(node.target))),
+      ).toEqual([]);
       // axe не меряет контраст текста внутри disabled-кнопки (замер SSD-371: 0 узлов project-error в color-contrast
       // на обеих темах), поэтому оракул контраста причины — ручной расчёт выше, axe — только «нет нарушений».
     });
@@ -336,11 +355,11 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
     const dir = 'очень-длинное-имя-папки-проекта-'.repeat(6) + 'конец';
 
     await open(page, { [`/projects/${dir}/project.json`]: '{ "formatVersion": ' });
-    const r = rows(page).first();
+    const row = rows(page).first();
 
-    await expect(r.getByTestId('project-error')).toBeVisible();
-    await expect(r).toHaveAttribute('title', `/projects/${dir}/project.json`);
-    const m = await r.evaluate((el) => {
+    await expect(row.getByTestId('project-error')).toBeVisible();
+    await expect(row).toHaveAttribute('title', `/projects/${dir}/project.json`);
+    const measured = await row.evaluate((el) => {
       const reason = el.querySelector('[data-testid=project-error]') as HTMLElement;
       const path = el.querySelector('[data-testid=project-error-path]') as HTMLElement;
       const list = el.parentElement as HTMLElement;
@@ -354,9 +373,9 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
       };
     });
 
-    expect(m.reasonClipped).toBe(false);
-    expect(m.rowRight).toBeLessThanOrEqual(m.listRight + 1);
-    expect(m.pathWidth).toBeLessThanOrEqual(m.rowRight + 1);
-    expect(m.docOverflow).toBe(false);
+    expect(measured.reasonClipped).toBe(false);
+    expect(measured.rowRight).toBeLessThanOrEqual(measured.listRight + 1);
+    expect(measured.pathWidth).toBeLessThanOrEqual(measured.rowRight + 1);
+    expect(measured.docOverflow).toBe(false);
   });
 });

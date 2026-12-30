@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { AUTOSAVE_DELAY_MS } from '@/editor/persistence/persistence';
-import { calm, closeWindow, leaveQ, reverse, untilReal, world, type World } from './support';
+import { calm, closeWindow, leaveQ, reverse, untilReal, createWorld, type World } from './support';
 
 const REFERENCE: Record<string, readonly string[]> = {
   'a node renamed, "Save"': [
@@ -87,11 +87,11 @@ const REFERENCE: Record<string, readonly string[]> = {
 
 /** Every operation of the storage goes to `ops` as "operation + file", in the order of the calls. */
 function logged(
-  a: StorageAdapter,
+  adapter: StorageAdapter,
   ops: string[],
-  extra?: (op: string, p: string) => string | null,
+  extra?: (op: string, path: string) => string | null,
 ) {
-  return new Proxy(a, {
+  return new Proxy(adapter, {
     get(target, key) {
       const member = Reflect.get(target, key) as unknown;
 
@@ -118,75 +118,85 @@ function logged(
   });
 }
 
-const editor = (w: World) => w.open().store.getState();
-const rename = (w: World) =>
-  void editor(w).dispatch({ type: 'updateNode', id: 'orders', patch: { name: 'Renamed' } });
-const editContract = (w: World) =>
-  void editor(w).dispatch({
+function editor(world: World) {
+  return world.open().store.getState();
+}
+
+function rename(world: World) {
+  editor(world).dispatch({ type: 'updateNode', id: 'orders', patch: { name: 'Renamed' } });
+}
+
+function editContract(world: World) {
+  editor(world).dispatch({
     type: 'setContractValue',
     edgeId: 'in',
     contractId: 'b',
     path: ['title'],
     value: 'Edited',
   } as never);
-const saved = (w: World) => untilReal(() => expect(w.open().persistence.status).toBe('saved'));
-const pressSave = async (w: World) => {
-  void w.open().persistence.save();
-  await saved(w);
-};
+}
 
-const PATHS: Record<string, { autosave?: boolean; walk: (w: World) => Promise<void> }> = {
+function saved(world: World) {
+  return untilReal(() => expect(world.open().persistence.status).toBe('saved'));
+}
+
+async function pressSave(world: World) {
+  void world.open().persistence.save();
+  await saved(world);
+}
+
+const PATHS: Record<string, { autosave?: boolean; walk: (world: World) => Promise<void> }> = {
   'a node renamed, "Save"': {
-    walk: async (w) => {
-      rename(w);
-      await pressSave(w);
+    walk: async (world) => {
+      rename(world);
+      await pressSave(world);
     },
   },
   'a contract edited, "Save"': {
-    walk: async (w) => {
-      editContract(w);
-      await pressSave(w);
+    walk: async (world) => {
+      editContract(world);
+      await pressSave(world);
     },
   },
   'the schema and a contract edited, "Save"': {
-    walk: async (w) => {
-      rename(w);
-      editContract(w);
-      await pressSave(w);
+    walk: async (world) => {
+      rename(world);
+      editContract(world);
+      await pressSave(world);
     },
   },
   'reversed, "Save", undone, "Save"': {
-    walk: async (w) => {
-      reverse(w);
-      await pressSave(w);
-      editor(w).undo();
-      await pressSave(w);
+    walk: async (world) => {
+      reverse(world);
+      await pressSave(world);
+      editor(world).undo();
+      await pressSave(world);
     },
   },
   'reversed, autosave after 1 s, to the projects': {
     autosave: true,
-    walk: async (w) => {
+    walk: async (world) => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      reverse(w);
+      reverse(world);
       await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
-      await saved(w);
-      w.session.leave();
-      await untilReal(() => expect(w.onLeave).toHaveBeenCalledTimes(1));
+      await saved(world);
+      world.session.leave();
+      await untilReal(() => expect(world.onLeave).toHaveBeenCalledTimes(1));
     },
   },
   'reversed, the other schema opened, the answer "Save"': {
-    walk: async (w) => {
-      reverse(w);
-      w.session.select(w.otherId!);
-      await untilReal(() => expect(leaveQ(w)).not.toBeNull());
-      w.session.answerLeave('save');
-      await untilReal(() => expect(w.open().schemaId).toBe(w.otherId));
+    walk: async (world) => {
+      reverse(world);
+      world.session.select(world.otherId!);
+      await untilReal(() => expect(leaveQ(world)).not.toBeNull());
+      world.session.answerLeave('save');
+      await untilReal(() => expect(world.open().schemaId).toBe(world.otherId));
     },
   },
   'reversed, the window closed, the answer "Don\'t save"': {
-    walk: async (w) => {
-      reverse(w);
-      const closing = closeWindow(w);
+    walk: async (world) => {
+      reverse(world);
+      const closing = closeWindow(world);
 
       await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
       closing.guard.answer('discard');
@@ -198,35 +208,37 @@ const PATHS: Record<string, { autosave?: boolean; walk: (w: World) => Promise<vo
 
 async function runPath(
   name: string,
-  extra?: (w: World) => (op: string, p: string) => string | null,
+  extra?: (world: World) => (op: string, path: string) => string | null,
 ) {
   const ops: string[] = [];
   // set after the opening, so that the control adds its line only to the walk
-  const added: { more?: (op: string, p: string) => string | null } = {};
+  const added: { more?: (op: string, path: string) => string | null } = {};
   const { autosave = false, walk } = PATHS[name]!;
-  const w = await world({
+  const world = await createWorld({
     autosave,
     other: true,
-    wrap: (a) => logged(a, ops, (op, p) => added.more?.(op, p) ?? null),
+    wrap: (switched) => logged(switched, ops, (op, path) => added.more?.(op, path) ?? null),
   });
 
   expect(ops.length, 'the log sees the opening').toBeGreaterThan(0);
   ops.length = 0;
 
   if (extra) {
-    added.more = extra(w);
+    added.more = extra(world);
   }
 
-  await walk(w);
+  await walk(world);
   await calm();
   vi.useRealTimers();
-  const other = w.session.getSnapshot().project.manifest.schemas.find((e) => e.id === w.otherId)!;
+  const other = world.session
+    .getSnapshot()
+    .project.manifest.schemas.find((entry) => entry.id === world.otherId)!;
   const names: [string, string][] = [
-    [w.cAbs, 'contracts'],
-    [w.sAbs, 'schema'],
-    [w.mAbs, 'project.json'],
-    [`${w.dir}/${other.file}`, 'other schema'],
-    [w.dir, '<project>'],
+    [world.cAbs, 'contracts'],
+    [world.sAbs, 'schema'],
+    [world.mAbs, 'project.json'],
+    [`${world.dir}/${other.file}`, 'other schema'],
+    [world.dir, '<project>'],
   ];
 
   return ops.map((op) => names.reduce((line, [abs, short]) => line.replace(abs, short), op));
@@ -247,7 +259,7 @@ describe('S-25: the journal of the storage without failures', () => {
     const name = 'a node renamed, "Save"';
     const read = await runPath(
       name,
-      (w) => (op, p) => (op === 'writeText' && p === w.sAbs ? w.mAbs : null),
+      (world) => (op, path) => (op === 'writeText' && path === world.sAbs ? world.mAbs : null),
     );
 
     expect(read).not.toEqual(REFERENCE[name]);

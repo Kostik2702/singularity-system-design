@@ -9,7 +9,7 @@ import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { StorageError } from '@/storage/errors';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
-import { X, Z, makeWorld, text } from '@tests/storage/stale-project/support';
+import { SCHEMA_X, SCHEMA_Z, makeWorld, toJsonText } from '@tests/storage/stale-project/support';
 import type { Op } from '@tests/storage/stale-project/support';
 import { XC, until } from './stage';
 
@@ -22,41 +22,50 @@ export async function sweepRooms(): Promise<void> {
 }
 
 export type Edges = Record<string, object[]>;
-export const call = (id: string, title = id): object => ({
-  id,
-  form: 'http',
-  method: 'GET',
-  path: `/${id}`,
-  title,
-  responsibility: { from: 'A' },
-});
+export function createCall(id: string, title = id): object {
+  return {
+    id,
+    form: 'http',
+    method: 'GET',
+    path: `/${id}`,
+    title,
+    responsibility: { from: 'A' },
+  };
+}
+
 /** `e1` is an edge of the open sheet, `e2` is not. */
-export const BOTH: Edges = { e1: [call('c1')], e2: [call('c2')] };
-export const fileOf = (edges: Edges, schemaId = X.id, extra: object = {}): string =>
-  text({ formatVersion: 1, schemaId, edges, ...extra });
+export const BOTH: Edges = { e1: [createCall('c1')], e2: [createCall('c2')] };
+export function fileOf(edges: Edges, schemaId = SCHEMA_X.id, extra: object = {}): string {
+  return toJsonText({ formatVersion: 1, schemaId, edges, ...extra });
+}
 
 const ENDS: Record<string, [string, string]> = { e1: ['n_1', 'n_2'], e2: ['n_2', 'n_3'] };
 
 /** A sheet with these edges; `note` leads to a note, which no edge may do. */
-export function sheetOf(edges: readonly string[], id = X.id, note?: string, count = 1): string {
+export function sheetOf(
+  edges: readonly string[],
+  id = SCHEMA_X.id,
+  note?: string,
+  count = 1,
+): string {
   const all = note === undefined ? edges : [...edges, note];
 
-  return text({
+  return toJsonText({
     formatVersion: 1,
     id,
     kind: 'architecture',
-    name: id === X.id ? X.name : 'other',
+    name: id === SCHEMA_X.id ? SCHEMA_X.name : 'other',
     nodes: [
       { id: 'n_1', type: 'client', name: 'Web' },
       { id: 'n_2', type: 'service', name: 'Ledger' },
       { id: 'n_3', type: 'db', name: 'Books' },
       ...(note === undefined ? [] : [{ id: 'n_note', type: 'note', name: 'Remark' }]),
     ],
-    edges: all.map((e) => {
-      const [from, to] = e === note ? ['n_1', 'n_note'] : (ENDS[e] ?? ['n_1', 'n_3']);
+    edges: all.map((edgeId) => {
+      const [from, to] = edgeId === note ? ['n_1', 'n_note'] : (ENDS[edgeId] ?? ['n_1', 'n_3']);
       const counted = count > 0 ? { contractCount: count } : {};
 
-      return { id: e, type: 'http', from: { node: from }, to: { node: to }, ...counted };
+      return { id: edgeId, type: 'http', from: { node: from }, to: { node: to }, ...counted };
     }),
     layout: {
       nodes: {
@@ -65,7 +74,7 @@ export function sheetOf(edges: readonly string[], id = X.id, note?: string, coun
         n_3: { x: 600, y: 0 },
         ...(note === undefined ? {} : { n_note: { x: 0, y: 300 } }),
       },
-      edges: Object.fromEntries(all.map((e) => [e, { waypoints: [] }])),
+      edges: Object.fromEntries(all.map((edgeId) => [edgeId, { waypoints: [] }])),
     },
   });
 }
@@ -74,7 +83,7 @@ export function sheetOf(edges: readonly string[], id = X.id, note?: string, coun
 export class Calls {
   log: string[] = [];
   /** Asked before every call; `true` makes it fail with `io`. */
-  fails: ((entry: string, n: number) => boolean) | null = null;
+  fails: ((entry: string, at: number) => boolean) | null = null;
   /** What the window wrote over or removed in the contracts files: the bytes that lay there. */
   over: Uint8Array[] = [];
   private acts: { entry: string; act: () => unknown }[] = [];
@@ -109,7 +118,7 @@ export class Calls {
           const entry = `${String(key)} ${name.replace(/\d{8}T\d{6}Z(-\d+)?/, '<time>')}`;
 
           this.log.push(entry);
-          const at = this.acts.findIndex((a) => a.entry === entry);
+          const at = this.acts.findIndex((act) => act.entry === entry);
 
           if (at >= 0) {
             await this.acts.splice(at, 1)[0]!.act();
@@ -143,26 +152,26 @@ export interface RoomOptions {
   file?: Edges | string | null;
   autosave?: boolean;
   /** Before the project is opened. */
-  first?: (r: { dir: string; put: (rel: string, content: string) => Promise<void> }) => unknown;
+  first?: (disk: { dir: string; put: (rel: string, content: string) => Promise<void> }) => unknown;
 }
 
-export async function room(options: RoomOptions = {}) {
+export async function createRoom(options: RoomOptions = {}) {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-893-')));
 
   roots.push(root);
   const disk = new NodeFsAdapter();
-  const w = await makeWorld(disk, root, [X, Z]);
+  const world = await makeWorld(disk, root, [SCHEMA_X, SCHEMA_Z]);
   const { sheet = ['e1'], note, file = BOTH, autosave = false } = options;
 
-  await w.put(X.file, sheetOf(sheet, X.id, note, file === null ? 0 : 1));
+  await world.put(SCHEMA_X.file, sheetOf(sheet, SCHEMA_X.id, note, file === null ? 0 : 1));
 
   if (file === null) {
-    await w.remove(XC);
+    await world.remove(XC);
   } else {
-    await w.put(XC, typeof file === 'string' ? file : fileOf(file));
+    await world.put(XC, typeof file === 'string' ? file : fileOf(file));
   }
 
-  await options.first?.({ dir: w.dir, put: (rel, content) => w.put(rel, content) });
+  await options.first?.({ dir: world.dir, put: (rel, content) => world.put(rel, content) });
 
   const calls = new Calls();
   /** Every message shown, in order; the same one that stays is one. */
@@ -170,9 +179,9 @@ export async function room(options: RoomOptions = {}) {
   let auto = autosave;
   /** A window over the folder: opened again, it is a new session of the schema. */
   const start = async () => {
-    const { project } = await w.open();
+    const { project } = await world.open();
     const session = createProjectSession({
-      storage: calls.wrap(disk, w.dir),
+      storage: calls.wrap(disk, world.dir),
       initial: project,
       isAutosaveOn: () => auto,
       onLeave: () => {},
@@ -189,7 +198,7 @@ export async function room(options: RoomOptions = {}) {
       last = notice;
     });
     session.start();
-    await until(() => expect(session.getSnapshot().session?.schemaId).toBe(X.id));
+    await until(() => expect(session.getSnapshot().session?.schemaId).toBe(SCHEMA_X.id));
     calls.log = [];
 
     return session;
@@ -201,13 +210,15 @@ export async function room(options: RoomOptions = {}) {
   const dispatch = (command: unknown) =>
     expect(editor().dispatch(command as never)).toMatchObject({ ok: true });
   const names = async () =>
-    (await w.names()).filter((name) => name.endsWith('.bak.json')).map((n) => `schemas/${n}`);
+    (await world.names())
+      .filter((name) => name.endsWith('.bak.json'))
+      .map((name) => `schemas/${name}`);
   const settled = () => until(() => expect(open().persistence.status).not.toBe('saving'));
-  const r = {
-    w,
+  const room = {
+    w: world,
     calls,
     shown,
-    dir: w.dir,
+    dir: world.dir,
     get session() {
       return session;
     },
@@ -238,18 +249,18 @@ export async function room(options: RoomOptions = {}) {
         ?.code,
     notice: () => session.getSnapshot().notice as { kind: string; path?: string } | null,
     /** The bars about a copy, each once. */
-    bars: () => shown.filter((n) => n.kind === 'contractsAside'),
+    bars: () => shown.filter((notice) => notice.kind === 'contractsAside'),
     copyNames: names,
     /** The copies as text, byte for byte (latin-1). */
     copies: async () => {
-      const snap = await w.snap();
+      const snap = await world.snap();
 
-      return (await names()).map((n) => snap[n]!);
+      return (await names()).map((name) => snap[name]!);
     },
-    disk: async (rel = XC) => (await w.snap())[rel],
+    disk: async (rel = XC) => (await world.snap())[rel],
     /** The files with contracts of `id` that the window wrote over, with no copy of the same bytes beside them. */
     lost: async (id = 'e2') => {
-      const kept = await r.copies();
+      const kept = await room.copies();
 
       return calls.over
         .map((bytes) => Buffer.from(bytes))
@@ -270,29 +281,35 @@ export async function room(options: RoomOptions = {}) {
     },
     /** The titles by edges in the contracts file on the disk; edges with no contract too. */
     titles: async (rel = XC) => {
-      const doc = JSON.parse(await w.get(rel)) as { edges: Record<string, { title: string }[]> };
+      const doc = JSON.parse(await world.get(rel)) as {
+        edges: Record<string, { title: string }[]>;
+      };
 
       return Object.fromEntries(
-        Object.entries(doc.edges).map(([id, list]) => [id, list.map((c) => c.title)]),
+        Object.entries(doc.edges).map(([id, list]) => [id, list.map((contract) => contract.title)]),
       );
     },
     /** The calls that touch the contracts file or the copies, from entry `from` of the log. */
-    onC: (from = 0) => calls.log.slice(from).filter((c) => /contracts|^list schemas$/.test(c)),
+    onC: (from = 0) =>
+      calls.log.slice(from).filter((call) => /contracts|^list schemas$/.test(call)),
   };
 
-  return r;
+  return room;
 }
 
-export type Room = Awaited<ReturnType<typeof room>>;
+export type Room = Awaited<ReturnType<typeof createRoom>>;
 
-export const latin = (content: string): string => Buffer.from(content, 'utf8').toString('latin1');
+export function latin(content: string): string {
+  return Buffer.from(content, 'utf8').toString('latin1');
+}
+
 /** One copy with the bytes of `was`, one bar with its path that says why, the file is `titles` alone. */
-export async function keptOnce(r: Room, was: string, titles: object, rel = XC): Promise<void> {
-  expect(await r.copies()).toEqual([was]);
-  expect(r.bars()).toEqual([
-    { kind: 'contractsAside', path: r.w.path((await r.copyNames())[0]!), hasDropped: true },
+export async function keptOnce(room: Room, was: string, titles: object, rel = XC): Promise<void> {
+  expect(await room.copies()).toEqual([was]);
+  expect(room.bars()).toEqual([
+    { kind: 'contractsAside', path: room.w.path((await room.copyNames())[0]!), hasDropped: true },
   ]);
-  expect(await r.titles(rel)).toEqual(titles);
+  expect(await room.titles(rel)).toEqual(titles);
 }
 
-export { X, XC, Z, until, vi };
+export { SCHEMA_X, XC, SCHEMA_Z, until, vi };

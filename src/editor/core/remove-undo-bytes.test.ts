@@ -6,8 +6,8 @@ import { blankSchema } from '@/model/fixtures';
 import { serializeSchema } from '@/storage/serialization';
 import { createEditorStore } from './store';
 
-const schema = (): SchemaFile =>
-  blankSchema({
+function schema(): SchemaFile {
+  return blankSchema({
     nodes: [
       { id: 'n1', type: 'client', name: 'N1' },
       { id: 'n2', type: 'service', name: 'N2', props: { z: 1, a: 2 } },
@@ -39,6 +39,7 @@ const schema = (): SchemaFile =>
       },
     },
   });
+}
 
 // Middle elements, so a restored key cannot land in its old place by accident.
 const COMMANDS: [string, EditorCommand][] = [
@@ -47,7 +48,9 @@ const COMMANDS: [string, EditorCommand][] = [
   ['removeSelection', { type: 'removeSelection', nodes: ['n3'], edges: ['e1', 'e4'] }],
 ];
 
-const fresh = (): EditorStore => createEditorStore(schema());
+function fresh(): EditorStore {
+  return createEditorStore(schema());
+}
 
 describe('delete then undo: the saved file', () => {
   it.each(COMMANDS)('%s: the text of the file is byte for byte the same', (_name, command) => {

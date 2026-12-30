@@ -116,9 +116,13 @@ export async function createBackend(
  * обращения к внутреннему хранилищу: это то, что обещает атомарный адаптер при ошибке записи — прежнее
  * содержимое остаётся.
  */
-export function failWriteAt(storage: ScriptedStorage, k: number): void {
+export function failWriteAt(storage: ScriptedStorage, index: number): void {
   let seen = 0;
-  const kth = () => (seen += 1) === k;
+  const kth = () => {
+    seen += 1;
+
+    return seen === index;
+  };
 
   storage.failOn('writeText', { match: kth });
   storage.failOn('writeBytes', { match: kth });
@@ -173,7 +177,7 @@ export class SchemaWriteGate extends ScriptedStorage {
 
   /** Сколько записей файла схемы дошло до конца. */
   schemaWrites(): string[] {
-    return this.done.filter((w) => w.path === this.watched).map((w) => w.text);
+    return this.done.filter((world) => world.path === this.watched).map((world) => world.text);
   }
 
   override async writeText(path: string, text: string): Promise<void> {
@@ -188,7 +192,7 @@ export class SchemaWriteGate extends ScriptedStorage {
         if (this.failing > 0) {
           this.failing -= 1;
         } else if (this.holding) {
-          this.waiting.push(this.hold('writeText', (p) => p === this.watched));
+          this.waiting.push(this.hold('writeText', (filePath) => filePath === this.watched));
         }
       }
 

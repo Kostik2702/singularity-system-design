@@ -5,7 +5,9 @@ import { SidesHeader } from './sides-header';
 
 afterEach(cleanup);
 
-const end = (id: string) => ({ id, name: id, type: 'service' });
+function end(id: string) {
+  return { id, name: id, type: 'service' };
+}
 
 function lineOf(type: string): string[] {
   const edge = { id: 'e1', type, name: '', from: end('a'), to: end('b') } as SliceEdge;

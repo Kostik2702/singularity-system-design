@@ -8,18 +8,23 @@ import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './suppo
 
 test.use({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
 
-const fields = (count: number) =>
-  Array.from({ length: count }, (_, i) => ({
+function fields(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
     id: `f${i}`,
     name: `field_${String(i).padStart(2, '0')}`,
     type: 'string',
     required: i % 2 === 0,
     description: `about ${i}`,
   }));
+}
 
-const bar = (page: Page): Locator => page.locator('[data-actions]');
-const names = (page: Page): Locator =>
-  tid(page, 'contract-editor').getByRole('textbox', { name: 'Field', exact: true });
+function bar(page: Page): Locator {
+  return page.locator('[data-actions]');
+}
+
+function names(page: Page): Locator {
+  return tid(page, 'contract-editor').getByRole('textbox', { name: 'Field', exact: true });
+}
 
 async function openList(page: Page, contracts: Record<string, unknown>[]) {
   await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: contracts } });
@@ -87,18 +92,18 @@ function strip(page: Page, from: number, to: number, step = 1) {
       }
 
       const sheet = el.parentElement!;
-      const a = area.getBoundingClientRect();
-      const s = sheet.getBoundingClientRect();
-      const xs = [s.left + 1.5, s.left + 8.5, s.right - 8.5, s.right - 1.5];
+      const bounds = area.getBoundingClientRect();
+      const rect = sheet.getBoundingClientRect();
+      const xs = [rect.left + 1.5, rect.left + 8.5, rect.right - 8.5, rect.right - 1.5];
 
-      for (let x = s.left + 12; x < s.right - 10; x += 7) {
+      for (let x = rect.left + 12; x < rect.right - 10; x += 7) {
         xs.push(x);
       }
 
       const seen = { bar: 0, sheet: 0, area: 0 };
       const foreign: string[] = [];
 
-      for (let y = a.top + from! + 0.5; y < a.top + to!; y += step!) {
+      for (let y = bounds.top + from! + 0.5; y < bounds.top + to!; y += step!) {
         for (const x of xs) {
           // один верхний элемент, без всего стека под точкой: на этом тест не укладывался в срок на CI (SSD-950)
           const top = document.elementFromPoint(x, y)!;
@@ -114,14 +119,14 @@ function strip(page: Page, from: number, to: number, step = 1) {
           {
             foreign.push(
               foreign.length < 5
-                ? `${Math.round(x)},${Math.round(y - a.top)} ${top.tagName} ${top.textContent.slice(0, 20)}`
+                ? `${Math.round(x)},${Math.round(y - bounds.top)} ${top.tagName} ${top.textContent.slice(0, 20)}`
                 : '',
             );
           }
         }
       }
 
-      return { gap: el.getBoundingClientRect().top - a.top, seen, foreign };
+      return { gap: el.getBoundingClientRect().top - bounds.top, seen, foreign };
     },
     [from, to, step],
   );
@@ -264,16 +269,16 @@ const ROWS = [
 test('S-3 выключатель «Обяз.» и значки стоят по середине поля имени', async ({ page }) => {
   await openEdit(
     page,
-    ROWS.map((r, i) => ({ id: `f${i}`, type: 'string', required: i % 2 === 0, ...r.field })),
+    ROWS.map((row, i) => ({ id: `f${i}`, type: 'string', required: i % 2 === 0, ...row.field })),
   );
 
   for (const [i, want] of ROWS.entries()) {
     const row = names(page).nth(i).locator('xpath=ancestor::tr[1]');
     const got = await row.evaluate((tr) => {
-      const mid = (e: Element) => {
-        const r = e.getBoundingClientRect();
+      const mid = (element: Element) => {
+        const rect = element.getBoundingClientRect();
 
-        return r.top + r.height / 2;
+        return rect.top + rect.height / 2;
       };
 
       const name = tr.querySelector('input')!;
@@ -283,16 +288,19 @@ test('S-3 выключатель «Обяз.» и значки стоят по �
       ];
       // Высота, которую строке задают поля: содержимое самой высокой ячейки с полем (и предупреждением под ним),
       // отступы ячейки и линия строки. Ячейки выключателя и значков не в счёт: они растянуть строку не должны.
-      const px = (v: string) => parseFloat(v);
+      const px = (value: string) => parseFloat(value);
       const byFields = Math.max(
         ...[...tr.children]
           .filter((td) => td.querySelector('input, textarea, [role=combobox]') !== null)
           .map((td) => {
-            const inner = [...td.children].map((e) => {
-              const r = e.getBoundingClientRect();
-              const s = getComputedStyle(e);
+            const inner = [...td.children].map((element) => {
+              const rect = element.getBoundingClientRect();
+              const style = getComputedStyle(element);
 
-              return [r.top - px(s.marginTop), r.bottom + px(s.marginBottom)] as const;
+              return [
+                rect.top - px(style.marginTop),
+                rect.bottom + px(style.marginBottom),
+              ] as const;
             });
             const own = getComputedStyle(td);
             // border-collapse: строке достаётся половина линии сверху и половина снизу (у последней своей линии нет)
@@ -313,7 +321,7 @@ test('S-3 выключатель «Обяз.» и значки стоят по �
         byFields,
         height: tr.getBoundingClientRect().height,
         nodes: tr.querySelectorAll('*').length,
-        off: controls.map((c) => Math.round((mid(c) - mid(name)) * 100) / 100),
+        off: controls.map((control) => Math.round((mid(control) - mid(name)) * 100) / 100),
       };
     });
 
@@ -323,7 +331,7 @@ test('S-3 выключатель «Обяз.» и значки стоят по �
     ).toBeLessThan(0.5);
     expect(got.off, `${want.title}: выключатель, вверх, вниз, удалить`).toHaveLength(4);
     expect(
-      got.off.filter((d) => Math.abs(d) > 1),
+      got.off.filter((offset) => Math.abs(offset) > 1),
       `${want.title}: отклонения ${got.off}`,
     ).toEqual([]);
     expect(got.nodes, `${want.title}: узлы`).toBe(want.nodes);
@@ -351,13 +359,13 @@ test('S-6 Shift+Tab вверх по правке не прячет элемен�
         return null;
       }
 
-      const e = el.getBoundingClientRect();
-      const b = bar.getBoundingClientRect().bottom;
+      const rect = el.getBoundingClientRect();
+      const barBottom = bar.getBoundingClientRect().bottom;
       const bottom = sheet.parentElement!.getBoundingClientRect().bottom;
 
       return {
-        whole: e.top >= b - 0.5,
-        shown: Math.min(e.bottom, bottom) - Math.max(e.top, b),
+        whole: rect.top >= barBottom - 0.5,
+        shown: Math.min(rect.bottom, bottom) - Math.max(rect.top, barBottom),
         what: `${el.tagName} ${el.getAttribute('aria-label') ?? ''}`,
       };
     });

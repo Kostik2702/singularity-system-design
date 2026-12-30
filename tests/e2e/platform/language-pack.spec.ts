@@ -65,7 +65,7 @@ function leaves(value: unknown): string[] {
 function packPath(lang: Pack): string {
   const source = fileURLToPath(new URL(`../../../src/i18n/locales/${lang}.json`, import.meta.url));
   const strings = leaves(JSON.parse(readFileSync(source, 'utf8'))).filter(
-    (s) => !/["'`\\\n]/.test(s),
+    (leaf) => !/["'`\\\n]/.test(leaf),
   );
   const entry = /<script\b[^>]*\bsrc="([^"]+)"/.exec(
     readFileSync(join(built, 'index.html'), 'utf8'),
@@ -75,7 +75,7 @@ function packPath(lang: Pack): string {
     .filter((name) => {
       const code = readFileSync(join(built, 'assets', name), 'utf8');
 
-      return strings.every((s) => code.includes(s));
+      return strings.every((text) => code.includes(text));
     });
 
   return found.length === 1 ? `/assets/${found[0]}` : '';
@@ -113,14 +113,14 @@ async function start(page: Page, options: Start = {}): Promise<App> {
   const stray: string[] = [];
   const gates = { ru: [] as (() => void)[], uk: [] as (() => void)[] };
 
-  page.on('console', (m) => {
-    if (m.type() === 'error') {
-      log.push(m.text());
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      log.push(message.text());
     }
   });
-  page.on('pageerror', (e) => stray.push(e.message));
-  page.on('request', (r) => {
-    const lang = PACKS.find((l) => new URL(r.url()).pathname === paths[l]);
+  page.on('pageerror', (error) => stray.push(error.message));
+  page.on('request', (request) => {
+    const lang = PACKS.find((pack) => new URL(request.url()).pathname === paths[pack]);
 
     if (lang) {
       asked.push(lang);
@@ -164,19 +164,19 @@ async function start(page: Page, options: Start = {}): Promise<App> {
 
   await page.addInitScript(
     ([disk, fell]) => {
-      const w = window as unknown as Recorded & {
+      const testWindow = window as unknown as Recorded & {
         __FAKE_TAURI__: { put(path: string, text: string): void };
       };
 
       for (const [path, text] of Object.entries(disk)) {
-        w.__FAKE_TAURI__.put(path, text);
+        testWindow.__FAKE_TAURI__.put(path, text);
       }
 
       if (fell !== '') {
         sessionStorage.setItem('ssd.open-project.v1', fell);
       }
 
-      w.__SHOWN__ = [];
+      testWindow.__SHOWN__ = [];
       const write = () => {
         if (!document.body) {
           return;
@@ -185,29 +185,29 @@ async function start(page: Page, options: Start = {}): Promise<App> {
         const parts: string[] = [];
         const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ALL);
 
-        for (let n: Node | null = walk.currentNode; n; n = walk.nextNode()) {
-          if (n instanceof Element) {
+        for (let node: Node | null = walk.currentNode; node; node = walk.nextNode()) {
+          if (node instanceof Element) {
             for (const name of ['aria-label', 'title', 'placeholder']) {
-              const value = n.getAttribute(name);
+              const value = node.getAttribute(name);
 
               if (value) {
                 parts.push(value);
               }
             }
           } else if (
-            n.nodeType === Node.TEXT_NODE &&
-            !/^(SCRIPT|STYLE)$/.test(n.parentElement!.tagName)
+            node.nodeType === Node.TEXT_NODE &&
+            !/^(SCRIPT|STYLE)$/.test(node.parentElement!.tagName)
           ) {
-            if (n.textContent!.trim() !== '') {
-              parts.push(n.textContent!.trim());
+            if (node.textContent!.trim() !== '') {
+              parts.push(node.textContent!.trim());
             }
           }
         }
 
         const text = parts.join('\n');
 
-        if (text !== (w.__SHOWN__.at(-1)?.text ?? '')) {
-          w.__SHOWN__.push({ text, lang: document.documentElement.lang });
+        if (text !== (testWindow.__SHOWN__.at(-1)?.text ?? '')) {
+          testWindow.__SHOWN__.push({ text, lang: document.documentElement.lang });
         }
       };
 
@@ -239,22 +239,33 @@ async function start(page: Page, options: Start = {}): Promise<App> {
       );
     },
     reasons: (lang) =>
-      log.filter((t) => t.startsWith(`Translation "${lang}" is not loaded`)).length,
+      log.filter((message) => message.startsWith(`Translation "${lang}" is not loaded`)).length,
     async expectNoStrayFailures() {
       const specimen = 'specimen: nobody handles this';
 
-      await page.evaluate((text) => void Promise.reject(new Error(text)), specimen);
+      await page.evaluate((text) => {
+        void Promise.reject(new Error(text));
+      }, specimen);
       await expect.poll(() => stray.length).toBeGreaterThan(0);
       expect(stray, 'refusals nobody has handled').toEqual([specimen]);
     },
   };
 }
 
-const shown = (page: Page) => page.evaluate(() => (window as unknown as Recorded).__SHOWN__);
-const forget = (page: Page) =>
-  page.evaluate(() => void (window as unknown as Recorded).__SHOWN__.splice(0));
-const savedLanguage = async (page: Page): Promise<unknown> =>
-  (JSON.parse((await diskFiles(page))[SETTINGS_FILE] ?? '{}') as { language?: unknown }).language;
+function readShown(page: Page) {
+  return page.evaluate(() => (window as unknown as Recorded).__SHOWN__);
+}
+
+function forget(page: Page) {
+  return page.evaluate(() => {
+    (window as unknown as Recorded).__SHOWN__.splice(0);
+  });
+}
+
+async function savedLanguage(page: Page): Promise<unknown> {
+  return (JSON.parse((await diskFiles(page))[SETTINGS_FILE] ?? '{}') as { language?: unknown })
+    .language;
+}
 
 /** The list of projects in `lang`: the title, the button, the date of the project, `<html lang>`. */
 async function expectList(page: Page, lang: Lang): Promise<void> {
@@ -265,12 +276,13 @@ async function expectList(page: Page, lang: Lang): Promise<void> {
 }
 
 /** What is not translated in any language: the name of the app, of the project, and paths. */
-const translated = (text: string): string =>
-  text
+function translated(text: string): string {
+  return text
     .replaceAll('Singularity System Design', '')
     .replace(/^Chat$/gm, '')
     .replace(/\/home\/user\/\S*/g, '')
     .replaceAll('project.json', '');
+}
 
 /** No English word, and so no key either: a key is made of them. */
 function expectNoLatin(records: Shown[]): void {
@@ -280,12 +292,16 @@ function expectNoLatin(records: Shown[]): void {
 }
 
 /** The languages of the headings in one record of the page. */
-const languagesOf = (text: string): Lang[] =>
-  LANGS.filter((l) =>
-    [TEXT[l].projectsTitle, TEXT[l].newProject, TEXT[l].settings, TEXT[l].autosave].some((s) =>
-      text.split('\n').includes(s),
-    ),
+function languagesOf(text: string): Lang[] {
+  return LANGS.filter((lang) =>
+    [
+      TEXT[lang].projectsTitle,
+      TEXT[lang].newProject,
+      TEXT[lang].settings,
+      TEXT[lang].autosave,
+    ].some((phrase) => text.split('\n').includes(phrase)),
   );
+}
 
 test.describe('S-1 the start loads only the translations it needs', () => {
   const cases: { locale: string; setting?: Lang; files: Pack[]; screen: Lang }[] = [
@@ -324,10 +340,10 @@ test.describe('the system is Russian', () => {
     const app = await start(page, { answers: { ru: 'hold' } });
 
     await expect.poll(() => app.asked).toEqual(['ru']);
-    expect(await shown(page), 'the page is blank').toEqual([]);
+    expect(await readShown(page), 'the page is blank').toEqual([]);
     await app.arrive('ru');
     await expectList(page, 'ru');
-    const records = await shown(page);
+    const records = await readShown(page);
 
     expect(records[0]).toEqual({ text: LOADING.ru, lang: 'ru' });
     expectNoLatin(records);
@@ -337,11 +353,11 @@ test.describe('the system is Russian', () => {
     const app = await start(page, { setting: 'uk', answers: { uk: 'hold' } });
 
     await expect.poll(() => app.asked).toEqual(['ru', 'uk']);
-    expect((await shown(page)).map((r) => r.text)).toEqual([LOADING.ru]);
+    expect((await readShown(page)).map((shown) => shown.text)).toEqual([LOADING.ru]);
     await expect(tid(page, 'create-project')).toHaveCount(0);
     await app.arrive('uk');
     await expectList(page, 'uk');
-    const lists = (await shown(page)).filter((r) => languagesOf(r.text).length > 0);
+    const lists = (await readShown(page)).filter((shown) => languagesOf(shown.text).length > 0);
 
     expect(lists.length).toBeGreaterThan(0);
 
@@ -371,16 +387,18 @@ test.describe('the system is Russian', () => {
       Object.assign(window, { __DROPS__: seen });
 
       for (const type of ['dragover', 'drop'] as const) {
-        window.addEventListener(type, (e) => seen.push(e), true);
+        window.addEventListener(type, (event) => seen.push(event), true);
       }
     });
     const app = await start(page, { answers: { ru: 'hold' } });
 
     await expect.poll(() => app.asked).toEqual(['ru']);
     await drop(page);
-    expect(await shown(page), 'the wait is not over').toEqual([]);
+    expect(await readShown(page), 'the wait is not over').toEqual([]);
     const refused = await page.evaluate(() =>
-      (window as unknown as { __DROPS__: DragEvent[] }).__DROPS__.map((e) => e.defaultPrevented),
+      (window as unknown as { __DROPS__: DragEvent[] }).__DROPS__.map(
+        (event) => event.defaultPrevented,
+      ),
     );
 
     expect(refused.length).toBeGreaterThan(0);
@@ -402,8 +420,8 @@ test.describe('the system is Russian', () => {
     await expect(page.locator('h1')).toHaveText(`⟦${TEXT.ru.projectsTitle}⟧`);
     await expect(row(page, 'Chat')).toContainText(`⟦изменён ${DATE.ru}`);
     await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
-    const last = (await shown(page)).at(-1)!.text.split('\n');
-    const labels = last.filter((s) => /[^⟦⟧]/.test(translated(s)));
+    const last = (await readShown(page)).at(-1)!.text.split('\n');
+    const labels = last.filter((label) => /[^⟦⟧]/.test(translated(label)));
 
     expect(labels.length).toBeGreaterThan(5);
 
@@ -442,7 +460,7 @@ test.describe('the system is Ukrainian', () => {
     const app = await start(page, { setting: 'ru', answers: { ru: 'refuse' } });
 
     await expectList(page, 'uk');
-    expectNoLatin(await shown(page));
+    expectNoLatin(await readShown(page));
     expect(app.reasons('ru')).toBeGreaterThan(0);
     expect(app.reasons('uk')).toBe(0);
     expect(await savedLanguage(page)).toBe('ru');
@@ -465,10 +483,12 @@ test.describe('S-13 the file of the translation is silent at the start', () => {
         await page.clock.pauseAt(new Date('2026-03-06T12:00:01Z'));
         const app = await start(page, { setting, answers: { ru: 'hold' } });
 
-        await expect.poll(() => app.asked.filter((l) => l === 'ru')).toEqual(['ru']);
-        await expect.poll(async () => (await shown(page)).map((r) => r.text)).toEqual(before);
+        await expect.poll(() => app.asked.filter((language) => language === 'ru')).toEqual(['ru']);
+        await expect
+          .poll(async () => (await readShown(page)).map((shown) => shown.text))
+          .toEqual(before);
         await page.clock.runFor(2_900);
-        expect((await shown(page)).map((r) => r.text)).toEqual(before);
+        expect((await readShown(page)).map((shown) => shown.text)).toEqual(before);
         expect(app.reasons('ru'), 'still waiting').toBe(0);
 
         await page.clock.runFor(1_100);
@@ -478,7 +498,7 @@ test.describe('S-13 the file of the translation is silent at the start', () => {
         await forget(page);
         await app.arrive('ru');
         await expectList(page, screen);
-        expect(await shown(page), 'the late file changes nothing').toEqual([]);
+        expect(await readShown(page), 'the late file changes nothing').toEqual([]);
 
         await page.clock.resume();
         app.asked.length = 0;
@@ -489,7 +509,7 @@ test.describe('S-13 the file of the translation is silent at the start', () => {
         await expectList(page, other);
         await chooseLanguage(page, 'ru');
         await expectList(page, 'ru');
-        expect(app.asked.filter((l) => l === 'ru')).toEqual([]);
+        expect(app.asked.filter((language) => language === 'ru')).toEqual([]);
         await app.expectNoStrayFailures();
       });
     });
@@ -517,12 +537,12 @@ test.describe('the language is changed in the settings, the screen is English', 
     await expectScreen(page, 'en');
     await app.arrive('ru');
     await expectScreen(page, 'ru');
-    const seen = (await shown(page)).map((r) => languagesOf(r.text).join('+'));
+    const seen = (await readShown(page)).map((shown) => languagesOf(shown.text).join('+'));
 
     expect(seen[0]).toBe('en');
     expect(seen.at(-1)).toBe('ru');
     expect(
-      seen.filter((l) => l !== 'en' && l !== 'ru'),
+      seen.filter((language) => language !== 'en' && language !== 'ru'),
       'two languages at once',
     ).toEqual([]);
     expect(seen.lastIndexOf('en'), 'one step').toBeLessThan(seen.indexOf('ru'));
@@ -542,7 +562,7 @@ test.describe('the language is changed in the settings, the screen is English', 
       await forget(page);
       await app.arrive('ru');
       await expectScreen(page, 'uk');
-      expect(await shown(page), 'the file of the first choice changes nothing').toEqual([]);
+      expect(await readShown(page), 'the file of the first choice changes nothing').toEqual([]);
       await expect(langBox(page)).toContainText('Українська');
       await expect.poll(() => savedLanguage(page)).toBe('uk');
     });
@@ -558,7 +578,7 @@ test.describe('the language is changed in the settings, the screen is English', 
       await forget(page);
       await app.arrive('ru');
       await expectScreen(page, 'en');
-      expect(await shown(page), 'the file of the first choice changes nothing').toEqual([]);
+      expect(await readShown(page), 'the file of the first choice changes nothing').toEqual([]);
       await expect(langBox(page)).toContainText('English');
       await expect.poll(() => savedLanguage(page)).toBe('en');
     });
@@ -629,7 +649,7 @@ test.describe('the messages of the start are in the language of the system', () 
         await expect(page.locator('html')).toHaveAttribute('lang', lang);
 
         if (lang !== 'en') {
-          expectNoLatin(await shown(page));
+          expectNoLatin(await readShown(page));
         }
       });
       test('the page before has fallen (SSD-852)', async ({ page }) => {
@@ -638,7 +658,7 @@ test.describe('the messages of the start are in the language of the system', () 
         await expect(page.locator('html')).toHaveAttribute('lang', lang);
 
         if (lang !== 'en') {
-          expectNoLatin(await shown(page));
+          expectNoLatin(await readShown(page));
         }
       });
     });

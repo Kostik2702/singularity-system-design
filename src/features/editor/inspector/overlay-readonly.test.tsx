@@ -56,12 +56,13 @@ function openDialog(): HTMLElement {
   return dialog;
 }
 
-const textFields = () =>
-  Array.from(
+function textFields() {
+  return Array.from(
     screen
       .getByTestId('inspector')
       .querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea'),
   );
+}
 
 describe('Inspector: поля под модальным окном', () => {
   it('узел: окно открыто - все текстовые поля readOnly, закрыто - снова редактируемы', async () => {
@@ -69,14 +70,14 @@ describe('Inspector: поля под модальным окном', () => {
     const fields = textFields();
 
     expect(fields.length).toBeGreaterThanOrEqual(3);
-    expect(fields.every((f) => !f.readOnly)).toBe(true);
+    expect(fields.every((field) => !field.readOnly)).toBe(true);
 
     const dialog = openDialog();
 
-    await waitFor(() => expect(textFields().every((f) => f.readOnly)).toBe(true));
+    await waitFor(() => expect(textFields().every((field) => field.readOnly)).toBe(true));
 
     act(() => dialog.remove());
-    await waitFor(() => expect(textFields().every((f) => !f.readOnly)).toBe(true));
+    await waitFor(() => expect(textFields().every((field) => !field.readOnly)).toBe(true));
   });
 
   it('связь: поля readOnly под окном aria-modal', async () => {
@@ -88,9 +89,9 @@ describe('Inspector: поля под модальным окном', () => {
     act(() => {
       document.body.appendChild(dialog);
     });
-    await waitFor(() => expect(textFields().every((f) => f.readOnly)).toBe(true));
+    await waitFor(() => expect(textFields().every((field) => field.readOnly)).toBe(true));
     act(() => dialog.remove());
-    await waitFor(() => expect(textFields().every((f) => !f.readOnly)).toBe(true));
+    await waitFor(() => expect(textFields().every((field) => !field.readOnly)).toBe(true));
   });
 
   it('окно открыто атрибутом на существующем элементе (aria-hidden у корня страницы)', async () => {
@@ -101,11 +102,11 @@ describe('Inspector: поля под модальным окном', () => {
     act(() => {
       document.body.appendChild(host);
     });
-    expect(textFields().every((f) => !f.readOnly)).toBe(true);
+    expect(textFields().every((field) => !field.readOnly)).toBe(true);
     act(() => host.setAttribute('aria-hidden', 'true'));
-    await waitFor(() => expect(textFields().every((f) => f.readOnly)).toBe(true));
+    await waitFor(() => expect(textFields().every((field) => field.readOnly)).toBe(true));
     act(() => host.removeAttribute('aria-hidden'));
-    await waitFor(() => expect(textFields().every((f) => !f.readOnly)).toBe(true));
+    await waitFor(() => expect(textFields().every((field) => !field.readOnly)).toBe(true));
   });
 
   it('открытие окна не делает лишней правки модели: введённое уже ушло с вводом', async () => {

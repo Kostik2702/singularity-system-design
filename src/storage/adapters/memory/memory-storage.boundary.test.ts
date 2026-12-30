@@ -35,7 +35,10 @@ class Store {
 }
 
 const KEY = 'k703';
-const open = (store: Store) => new MemoryStorage({ snapshot: { store, key: KEY } });
+
+function open(store: Store) {
+  return new MemoryStorage({ snapshot: { store, key: KEY } });
+}
 
 async function dump(storage: MemoryStorage, dir = '/'): Promise<string[]> {
   const lines: string[] = [];
@@ -123,11 +126,11 @@ describe('snapshot estimate: an exact number on known sets, the limit is inclusi
   it('B: one node, bytes 3c-1 and 3c-2 (rounded up) are LIMIT and written', async () => {
     expect(40 + 4 + 40 + 4 * B_C).toBe(LIMIT);
 
-    for (const n of [3 * B_C - 1, 3 * B_C - 2]) {
+    for (const size of [3 * B_C - 1, 3 * B_C - 2]) {
       const store = new Store();
       const storage = open(store);
 
-      await expectWritten(store, storage, () => storage.writeBytes('/xyz', new Uint8Array(n)));
+      await expectWritten(store, storage, () => storage.writeBytes('/xyz', new Uint8Array(size)));
     }
   });
 

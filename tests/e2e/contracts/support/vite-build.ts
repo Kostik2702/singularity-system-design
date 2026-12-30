@@ -13,24 +13,24 @@ export async function viteBuild(src: string, out: string): Promise<string> {
   const giveUpAt = Date.now() + WAIT_MS;
 
   for (;;) {
-    const r = spawnSync(process.execPath, [vite, 'build', '--outDir', out, '--emptyOutDir'], {
+    const result = spawnSync(process.execPath, [vite, 'build', '--outDir', out, '--emptyOutDir'], {
       cwd: src,
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
       env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
     });
 
-    if (r.status === 0) {
-      return r.stdout;
+    if (result.status === 0) {
+      return result.stdout;
     }
 
-    if (!r.stderr.includes(BUSY)) {
-      throw new Error(`vite build в ${src}: ${r.status}\n${r.stderr}`);
+    if (!result.stderr.includes(BUSY)) {
+      throw new Error(`vite build в ${src}: ${result.status}\n${result.stderr}`);
     }
 
     if (Date.now() > giveUpAt) {
       throw new Error(
-        `vite build в ${src}: ${WAIT_MS / 1000} с идёт чужая сборка этого проекта, не дождались.\n${r.stderr}`,
+        `vite build в ${src}: ${WAIT_MS / 1000} с идёт чужая сборка этого проекта, не дождались.\n${result.stderr}`,
       );
     }
 

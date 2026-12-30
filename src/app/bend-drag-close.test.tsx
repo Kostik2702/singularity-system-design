@@ -58,7 +58,7 @@ async function setup() {
 
   const schema = { ...sampleSchema(), id: made.value.schema.id, name: 'Alpha' };
 
-  schema.layout.edges['e_1'] = { waypoints: BENDS.map((p) => ({ ...p })) };
+  schema.layout.edges['e_1'] = { waypoints: BENDS.map((bend) => ({ ...bend })) };
   const saved = await saveSchema({ adapter: storage, project: made.value.project }, schema);
 
   if (!saved.ok) {
@@ -104,33 +104,39 @@ async function setup() {
   return { bendSavedOnClose };
 }
 
-const handle = () => screen.getAllByTestId('canvas-waypoint')[0] as unknown as SVGGElement;
+function handle() {
+  return screen.getAllByTestId('canvas-waypoint')[0] as unknown as SVGGElement;
+}
+
 /** The first bend as the screen draws it. */
-const bendOnScreen = (): Point => {
+function bendOnScreen(): Point {
   const match = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(handle().getAttribute('transform') ?? '');
 
   return { x: Number(match?.[1]), y: Number(match?.[2]) };
-};
+}
 
-const client = (p: Point) => {
+function client(point: Point) {
   const [x = 0, y = 0, zoom = 1] = (
     document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
   )
     .split(',')
     .map(Number);
 
-  return { clientX: p.x * zoom + x, clientY: p.y * zoom + y };
-};
+  return { clientX: point.x * zoom + x, clientY: point.y * zoom + y };
+}
 
-const press = () =>
-  fireEvent.pointerDown(handle(), {
+function press() {
+  return fireEvent.pointerDown(handle(), {
     pointerId: 1,
     button: 0,
     buttons: MAIN,
     ...client(BENDS[0]!),
   });
-const move = (to: Point, buttons = MAIN) =>
-  fireEvent.pointerMove(handle(), { pointerId: 1, buttons, ...client(to) });
+}
+
+function move(to: Point, buttons = MAIN) {
+  return fireEvent.pointerMove(handle(), { pointerId: 1, buttons, ...client(to) });
+}
 
 describe('a bend drag with more than one mouse button held', () => {
   it.each([

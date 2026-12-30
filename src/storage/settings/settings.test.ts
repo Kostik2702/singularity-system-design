@@ -44,7 +44,7 @@ describe('loadSettings', () => {
     const result = await loadSettings(storage, PATH);
 
     expect(result.settings).toEqual(DEFAULT_SETTINGS);
-    expect(result.warnings.map((w) => w.code)).toEqual(['unreadable']);
+    expect(result.warnings.map((warning) => warning.code)).toEqual(['unreadable']);
   });
 
   it.each([
@@ -70,7 +70,7 @@ describe('loadSettings', () => {
     const result = await loadSettings(storage, PATH);
 
     expect(result.settings).toEqual(DEFAULT_SETTINGS);
-    expect(result.warnings.map((w) => w.code)).toEqual(['newer_version']);
+    expect(result.warnings.map((warning) => warning.code)).toEqual(['newer_version']);
     expect(await storage.readText(PATH)).toBe(text);
   });
 
@@ -117,7 +117,11 @@ describe('loadSettings', () => {
     const result = await loadSettings(await storageWith(text), PATH);
 
     expect(result.settings).toEqual(DEFAULT_SETTINGS);
-    expect(result.warnings.map((w) => w.path)).toEqual(['language', 'autosave', 'projectsRoot']);
+    expect(result.warnings.map((warning) => warning.path)).toEqual([
+      'language',
+      'autosave',
+      'projectsRoot',
+    ]);
   });
 
   it('accepts explicit null for language and projectsRoot', async () => {
@@ -325,7 +329,9 @@ describe('saveSettings', () => {
   });
 });
 
-const flakyRead = (): ScriptedStorage<MemoryStorage> => new ScriptedStorage(new MemoryStorage());
+function flakyRead(): ScriptedStorage<MemoryStorage> {
+  return new ScriptedStorage(new MemoryStorage());
+}
 
 describe('saveSettings keeps what this build could not use', () => {
   const FOREIGN = JSON.stringify({
@@ -347,7 +353,7 @@ describe('saveSettings keeps what this build could not use', () => {
 
     expect(settings.language).toBeNull();
     expect(settings.theme).toBe('dark');
-    expect(warnings.map((w) => w.path)).toEqual(['language', 'theme']);
+    expect(warnings.map((warning) => warning.path)).toEqual(['language', 'theme']);
     await saveSettings(storage, PATH, { ...settings, autosave: false });
     expect(await fileOf(storage)).toEqual({
       formatVersion: 1,
@@ -401,7 +407,7 @@ describe('saveSettings keeps what this build could not use', () => {
     const { settings, warnings } = await loadSettings(storage, PATH);
 
     expect(settings.exportFolders).toEqual({ '/p/a': '/out/a', '/p/b': '/out/b' });
-    expect(warnings.map((w) => w.path)).toEqual(['exportFolders']);
+    expect(warnings.map((warning) => warning.path)).toEqual(['exportFolders']);
     await saveSettings(storage, PATH, {
       ...settings,
       exportFolders: { ...settings.exportFolders, '/p/c': '/out/c' },
@@ -449,7 +455,7 @@ describe('saveSettings keeps what this build could not use', () => {
     storage.failOn('readText');
     const { settings, warnings } = await loadSettings(storage, PATH);
 
-    expect(warnings.map((w) => w.code)).toEqual(['unreadable']);
+    expect(warnings.map((warning) => warning.code)).toEqual(['unreadable']);
     expect(settings).toEqual(DEFAULT_SETTINGS);
     await saveSettings(storage, PATH, { ...settings, theme: 'light' });
     expect(await fileOf(storage)).toEqual({
@@ -476,7 +482,7 @@ describe('saveSettings keeps what this build could not use', () => {
     storage.failOn('readText');
     const { settings, warnings } = await loadSettings(storage, PATH);
 
-    expect(warnings.map((w) => w.code)).toEqual(['unreadable']);
+    expect(warnings.map((warning) => warning.code)).toEqual(['unreadable']);
     await saveSettings(storage, PATH, { ...settings, exportFolders: { added: '/added' } });
     expect(await fileOf(storage)).toMatchObject({
       projectsRoot: '/work',

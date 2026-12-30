@@ -16,18 +16,36 @@ type Rec = Record<string, unknown> & { id: string };
 type CFile = { edges: Record<string, Rec[]> };
 
 const SAVE = 'ControlOrMeta+s';
-const view = (page: Page): Locator => tid(page, 'contracts-view');
-const rows = (page: Page): Locator => tid(page, 'contract-row');
-const editor = (page: Page): Locator => tid(page, 'contract-editor');
-const box = (scope: Locator, name: string): Locator =>
-  scope.getByRole('textbox', { name, exact: true });
-const blockOf = (scope: Locator, label: string): Locator =>
-  scope
+
+function view(page: Page): Locator {
+  return tid(page, 'contracts-view');
+}
+
+function rows(page: Page): Locator {
+  return tid(page, 'contract-row');
+}
+
+function editor(page: Page): Locator {
+  return tid(page, 'contract-editor');
+}
+
+function box(scope: Locator, name: string): Locator {
+  return scope.getByRole('textbox', { name, exact: true });
+}
+
+function blockOf(scope: Locator, label: string): Locator {
+  return scope
     .locator('[data-block]')
     .filter({ has: scope.page().getByRole('heading', { name: label, exact: true }) });
-const status = (page: Page): Locator => page.locator('[data-testid=save-status]:visible').first();
-const blur = (page: Page) =>
-  page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+}
+
+function status(page: Page): Locator {
+  return page.locator('[data-testid=save-status]:visible').first();
+}
+
+function blur(page: Page) {
+  return page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+}
 
 /** Добавляет поле в блок `label` внутри `scope`: имя, тип (по умолчанию string), обязательность. */
 async function addField(
@@ -60,15 +78,17 @@ async function saveNow(page: Page): Promise<void> {
   await expect(status(page)).toHaveText(/^Сохранено/);
 }
 
-const readC = async (page: Page, cPath: string): Promise<CFile> => {
+async function readC(page: Page, cPath: string): Promise<CFile> {
   const text = await fileText(page, cPath);
 
   expect(text, `файл контрактов ${cPath} записан`).not.toBeNull();
 
   return JSON.parse(text!) as CFile;
-};
+}
 
-const names = (list: unknown): string[] => ((list ?? []) as Rec[]).map((f) => f.name as string);
+function names(list: unknown): string[] {
+  return ((list ?? []) as Rec[]).map((field) => field.name as string);
+}
 
 /** «Перезапуск» веб-сборки: перезагрузка страницы, открыть проект «Chat» из списка (хранилище то же). */
 async function restart(page: Page, nodeCount: number): Promise<void> {
@@ -78,7 +98,9 @@ async function restart(page: Page, nodeCount: number): Promise<void> {
   await expect(tid(page, 'canvas-node')).toHaveCount(nodeCount);
 }
 
-const unescapeMd = (text: string): string => text.replace(/\\([\\`*_{}[\]()#+\-.!|])/g, '$1');
+function unescapeMd(text: string): string {
+  return text.replace(/\\([\\`*_{}[\]()#+\-.!|])/g, '$1');
+}
 
 async function exportMd(page: Page): Promise<string> {
   const out = await exportVia(page, 'currentDiagram', 'markdown', 'ru');
@@ -94,7 +116,7 @@ async function exportMd(page: Page): Promise<string> {
 /** Раздел Markdown от заголовка `title` (любого уровня) до следующего заголовка того же или более высокого уровня. */
 function sectionOf(md: string, title: RegExp): string {
   const lines = md.split('\n');
-  const at = lines.findIndex((l) => /^#+ /.test(l) && title.test(l.replace(/^#+ /, '')));
+  const at = lines.findIndex((line) => /^#+ /.test(line) && title.test(line.replace(/^#+ /, '')));
 
   if (at < 0) {
     return '';
@@ -102,7 +124,7 @@ function sectionOf(md: string, title: RegExp): string {
 
   const level = /^(#+) /.exec(lines[at]!)![1]!.length;
   const end = lines.findIndex(
-    (l, i) => i > at && /^(#+) /.test(l) && /^(#+)/.exec(l)![1]!.length <= level,
+    (line, i) => i > at && /^(#+) /.test(line) && /^(#+)/.exec(line)![1]!.length <= level,
   );
 
   return lines.slice(at, end < 0 ? undefined : end).join('\n');
@@ -172,27 +194,29 @@ test('путь 1 — S-06.1, S-17.1: Web App → API, POST /oauth/token с от�
   await blur(page);
   expect(await fileText(page, cPath), 'до Ctrl+S ничего не записано').toBeNull();
   await saveNow(page);
-  const c = await readC(page, cPath);
+  const contractsFile = await readC(page, cPath);
 
-  expect(c.edges.e_web_api).toHaveLength(1);
-  const token = c.edges.e_web_api![0]!;
+  expect(contractsFile.edges.e_web_api).toHaveLength(1);
+  const token = contractsFile.edges.e_web_api![0]!;
 
   expect(token).toMatchObject({ method: 'POST', path: '/oauth/token', title: 'Выдача токена' });
   expect(names(token.body)).toEqual(['grant_type', 'username', 'password']);
   expect((token.body as Rec[])[0]!.required).toBe(true);
   const resp = token.responses as Rec[];
 
-  expect(resp.map((r) => r.status).sort()).toEqual([200, 400, 401]);
-  const r200 = resp.find((r) => r.status === 200)!;
+  expect(resp.map((response) => response.status).sort()).toEqual([200, 400, 401]);
+  const r200 = resp.find((response) => response.status === 200)!;
 
   expect(names(r200.body)).toEqual(['access_token', 'expires_in']);
-  expect((r200.body as Rec[]).map((f) => [f.type, f.required])).toEqual([
+  expect((r200.body as Rec[]).map((field) => [field.type, field.required])).toEqual([
     ['string', true],
     ['integer', true],
   ]);
   expect(r200.example).toBe(EXAMPLE_200);
-  expect(resp.find((r) => r.status === 401)!.description).toBe('неверные учётные данные');
-  expect(c.edges.e_api_bill ?? [], 'соседняя связь без контрактов').toHaveLength(0);
+  expect(resp.find((response) => response.status === 401)!.description).toBe(
+    'неверные учётные данные',
+  );
+  expect(contractsFile.edges.e_api_bill ?? [], 'соседняя связь без контрактов').toHaveLength(0);
 
   // перезапуск: контракт на месте — строка списка и деталь
   await restart(page, 3);
@@ -220,8 +244,8 @@ test('путь 1 — S-06.1, S-17.1: Web App → API, POST /oauth/token с от�
   expect(detail.slice(iErr)).toMatch(/400[\s\S]*401/);
   expect(detail.slice(iOk, iErr)).not.toMatch(/\b40[01]\b/);
 
-  for (const f of ['grant_type', 'username', 'password', 'access_token', 'expires_in']) {
-    expect(detail).toContain(f);
+  for (const field of ['grant_type', 'username', 'password', 'access_token', 'expires_in']) {
+    expect(detail).toContain(field);
   }
 
   // негатив: соседняя связь API → Billing контракта не получила
@@ -246,8 +270,8 @@ test('путь 1 — S-06.1, S-17.1: Web App → API, POST /oauth/token с от�
   expect(edge).toContain('POST /oauth/token');
   expect(edge).toContain('| Поле | Тип | Обязательное | Описание |');
 
-  for (const f of ['grant_type', 'username', 'password', 'access_token', 'expires_in']) {
-    expect(edge).toContain(f);
+  for (const field of ['grant_type', 'username', 'password', 'access_token', 'expires_in']) {
+    expect(edge).toContain(field);
   }
 
   expect(edge).toMatch(/\b400\b/);
@@ -276,7 +300,10 @@ const QUEUE: World = {
   contracts: null,
 };
 
-const radio = (page: Page, name: RegExp) => editor(page).getByRole('radio', { name });
+function radio(page: Page, name: RegExp) {
+  return editor(page).getByRole('radio', { name });
+}
+
 const PUB = /^публикует$/i;
 const READ = /^читает$/i;
 
@@ -371,12 +398,19 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
   // сохранение: байты файла контрактов
   expect(await fileText(page, cPath), 'до Ctrl+S ничего не записано').toBeNull();
   await saveNow(page);
-  const c = await readC(page, cPath);
-  const oc = (edge: string) => c.edges[edge]!.find((m) => m.name === 'OrderCreated')!;
+  const contractsFile = await readC(page, cPath);
+  const oc = (edge: string) =>
+    contractsFile.edges[edge]!.find((schemaEdge) => schemaEdge.name === 'OrderCreated')!;
 
-  for (const e of ['e_oq', 'e_qb', 'e_iq']) {
-    expect(oc(e), `OrderCreated на ${e}`).toMatchObject({ channel: 'orders', form: 'async' });
-    expect(names(oc(e).payload), `поля OrderCreated на ${e}`).toEqual(['orderId', 'total']);
+  for (const edgeId of ['e_oq', 'e_qb', 'e_iq']) {
+    expect(oc(edgeId), `OrderCreated на ${edgeId}`).toMatchObject({
+      channel: 'orders',
+      form: 'async',
+    });
+    expect(names(oc(edgeId).payload), `поля OrderCreated на ${edgeId}`).toEqual([
+      'orderId',
+      'total',
+    ]);
   }
 
   // стрелка: Order Service и Inventory публикуют (по стрелке), Billing читает (по стрелке «очередь → Billing»)
@@ -385,11 +419,11 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
     'forward',
     'forward',
   ]);
-  const pf = c.edges.e_oq!.find((m) => m.name === 'PaymentFailed')!;
+  const pf = contractsFile.edges.e_oq!.find((message) => message.name === 'PaymentFailed')!;
 
   expect(pf).toMatchObject({ channel: 'payments', direction: 'backward' });
-  expect(c.edges.e_qb).toHaveLength(1);
-  expect(c.edges.e_iq).toHaveLength(1);
+  expect(contractsFile.edges.e_qb).toHaveLength(1);
+  expect(contractsFile.edges.e_iq).toHaveLength(1);
 
   // S-17.5: спека — сообщение описано один раз в подразделе «Очередь Orders Queue»
   await page.getByRole('button', { name: 'К схеме' }).click();
@@ -400,12 +434,12 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
   const queue = sectionOf(contracts, /^Очередь Orders Queue$/);
 
   expect(queue, 'подраздел «Очередь Orders Queue»').not.toBe('');
-  const heads = queue.split('\n').filter((l) => /^#+ .*OrderCreated/.test(l));
+  const heads = queue.split('\n').filter((line) => /^#+ .*OrderCreated/.test(line));
 
   expect(heads, 'OrderCreated описано один раз').toHaveLength(1);
   const created = sectionOf(queue, /OrderCreated/);
-  const pubLine = created.split('\n').find((l) => /Публикуют/.test(l)) ?? '';
-  const readLine = created.split('\n').find((l) => /Читают/.test(l)) ?? '';
+  const pubLine = created.split('\n').find((line) => /Публикуют/.test(line)) ?? '';
+  const readLine = created.split('\n').find((line) => /Читают/.test(line)) ?? '';
 
   expect(pubLine).toContain('Order Service');
   expect(pubLine).toContain('Inventory');
@@ -426,13 +460,16 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
 
 // ——— Путь 3. Цепочка через очередь ———
 
-const msg = (id: string, name: string, channel: string, direction: 'forward' | 'backward') => ({
-  id,
-  form: 'async',
-  name,
-  channel,
-  direction,
-});
+function msg(id: string, name: string, channel: string, direction: 'forward' | 'backward') {
+  return {
+    id,
+    form: 'async',
+    name,
+    channel,
+    direction,
+  };
+}
+
 /** Предыстория US-13 (requirements.md): шесть сообщений «Orders Queue» по участникам. */
 const CHAIN: World = {
   nodes: [
@@ -474,13 +511,14 @@ const CHAIN: World = {
     ],
   },
 };
-const centerX = async (l: Locator): Promise<number> => {
-  const b = await l.boundingBox();
 
-  expect(b, 'элемент на экране').not.toBeNull();
+async function centerX(locator: Locator): Promise<number> {
+  const bounds = await locator.boundingBox();
 
-  return b!.x + b!.width / 2;
-};
+  expect(bounds, 'элемент на экране').not.toBeNull();
+
+  return bounds!.x + bounds!.width / 2;
+}
 
 const OTHERS = ['StockReserved', 'OrderShipped', 'Heartbeat', 'Replay', 'Inventory', 'Analytics'];
 
@@ -519,7 +557,8 @@ test('путь 3 — S-13.1, S-13.2, S-13.7, S-13.6: цепочка Order Servic
 
   expect(xO).toBeLessThan(xQ);
   expect(xQ).toBeLessThan(xB);
-  const step = (row: Locator, s: 'publish' | 'read') => centerX(row.locator(`[data-step="${s}"]`));
+  const step = (row: Locator, kind: 'publish' | 'read') =>
+    centerX(row.locator(`[data-step="${kind}"]`));
 
   // OrderCreated: Order Service → Billing — публикует слева от очереди, читает справа
   expect(await step(created, 'publish')).toBeLessThan(xQ);
@@ -543,7 +582,11 @@ test('путь 3 — S-13.1, S-13.2, S-13.7, S-13.6: цепочка Order Servic
 
   await expect(selected).toHaveCount(2);
   expect(
-    (await selected.evaluateAll((els) => els.map((e) => e.getAttribute('data-edge-id')))).sort(),
+    (
+      await selected.evaluateAll((els) =>
+        els.map((element) => element.getAttribute('data-edge-id')),
+      )
+    ).sort(),
   ).toEqual(['e_oq', 'e_qb']);
   // контроль того же запроса: невыделенная связь у запроса есть, но не выделена
   await expect(page.locator('[data-testid=canvas-edge][data-edge-id="e_iq"]')).toHaveCount(1);

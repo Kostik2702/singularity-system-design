@@ -26,7 +26,7 @@ interface Extra {
 }
 
 function sheet({ orphans, noteEdges = 0, beyond }: Extra): string {
-  const list = (n: number) => Array.from({ length: n }, (_, i) => i);
+  const list = (count: number) => Array.from({ length: count }, (_, i) => i);
   const edges = [
     { id: 'e_1', type: 'http', from: { node: 'n_1' }, to: { node: 'n_2' } },
     ...list(noteEdges).map((i) => ({
@@ -53,7 +53,7 @@ function sheet({ orphans, noteEdges = 0, beyond }: Extra): string {
         n_note: { x: 40, y: 240 },
         ...Object.fromEntries(list(orphans).map((i) => [`gone${i}`, { x: 1, y: 1 }])),
       },
-      edges: Object.fromEntries(edges.map((e) => [e.id, { waypoints: [] }])),
+      edges: Object.fromEntries(edges.map((edge) => [edge.id, { waypoints: [] }])),
     },
   });
 }
@@ -61,11 +61,11 @@ function sheet({ orphans, noteEdges = 0, beyond }: Extra): string {
 type Snap = { nodes: { path: string; kind: string; data?: string }[] };
 
 /** The file of the schema in the stored snapshot is replaced; its id and name stay. */
-const rewrite = (page: Page, text: string) =>
-  page.evaluate(
+function rewrite(page: Page, text: string) {
+  return page.evaluate(
     ([key, body]) => {
       const snap = JSON.parse(sessionStorage.getItem(key!)!) as Snap;
-      const file = snap.nodes.find((n) => /\/schemas\/[^/]+\.json$/.test(n.path))!;
+      const file = snap.nodes.find((node) => /\/schemas\/[^/]+\.json$/.test(node.path))!;
       const old = JSON.parse(atob(file.data!)) as { id: string; name: string };
 
       file.data = btoa(JSON.stringify({ ...JSON.parse(body!), id: old.id, name: old.name }));
@@ -73,6 +73,7 @@ const rewrite = (page: Page, text: string) =>
     },
     [SNAPSHOT_KEY, text] as const,
   );
+}
 
 async function enter(page: Page): Promise<void> {
   await page.reload();
@@ -87,8 +88,13 @@ async function prepare(page: Page, extra: Extra): Promise<void> {
   await replaceEmptySheet(page, sheet(extra));
 }
 
-const area = (page: Page) => tid(page, 'warning-bars');
-const yellow = (page: Page) => area(page).getByRole('status');
+function area(page: Page) {
+  return tid(page, 'warning-bars');
+}
+
+function yellow(page: Page) {
+  return area(page).getByRole('status');
+}
 
 const WORDS = {
   ru: ['убрана 1 запись ', 'убраны 2 записи ', 'убрано 5 записей ', 'убрана 21 запись '],
@@ -156,14 +162,14 @@ test.describe('the place of the bars', () => {
     test.slow();
     // the handle of the page cannot erase a file: the maps of the storage are caught (as in schema-gone.spec.ts)
     await page.addInitScript(() => {
-      const w = window as unknown as { maps: Set<Map<unknown, unknown>> };
+      const testWindow = window as unknown as { maps: Set<Map<unknown, unknown>> };
 
-      w.maps = new Set();
+      testWindow.maps = new Set();
       const set = Map.prototype.set;
 
       Map.prototype.set = function (key: unknown, value: unknown) {
         if (typeof key === 'string' && key.startsWith('/projects')) {
-          w.maps.add(this);
+          testWindow.maps.add(this);
         }
 
         return set.call(this, key, value);
@@ -173,8 +179,8 @@ test.describe('the place of the bars', () => {
     // a second entry of the same file (SSD-796) and a second schema, to be renamed
     await page.evaluate((key) => {
       const snap = JSON.parse(sessionStorage.getItem(key)!) as Snap;
-      const manifest = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
-      const schema = snap.nodes.find((n) => /\/schemas\/[^/]+\.json$/.test(n.path))!;
+      const manifest = snap.nodes.find((node) => node.path.endsWith('/project.json'))!;
+      const schema = snap.nodes.find((node) => /\/schemas\/[^/]+\.json$/.test(node.path))!;
       const raw = JSON.parse(atob(manifest.data!)) as {
         schemas: { id: string; name: string; file: string }[];
       };
@@ -219,10 +225,10 @@ test.describe('the place of the bars', () => {
 
     await page.evaluate(async (key) => {
       const snap = JSON.parse(sessionStorage.getItem(key)!) as Snap;
-      const manifest = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
+      const manifest = snap.nodes.find((node) => node.path.endsWith('/project.json'))!;
       const raw = JSON.parse(atob(manifest.data!)) as { schemas: { id: string; name: string }[] };
 
-      raw.schemas = raw.schemas.filter((s) => s.name === 'Delivery');
+      raw.schemas = raw.schemas.filter((schema) => schema.name === 'Delivery');
       await window.__SSD_TEST__!.putFile(manifest.path, JSON.stringify(raw));
       const { maps } = window as unknown as { maps: Set<Map<unknown, unknown>> };
 
@@ -276,7 +282,7 @@ test.describe('the place of the bars', () => {
 
     for (const own of [ORDER[2]!, ORDER[1]!, ORDER[0]!]) {
       await yellow(page).filter({ hasText: own }).getByRole('button', { name: 'Dismiss' }).click();
-      left = left.filter((t) => !own.test(t));
+      left = left.filter((text) => !own.test(text));
       expect(await yellow(page).allTextContents()).toEqual(left);
       // the save error stays; the refusal of the creation went with the renaming, as any notice does
       await expect(page.getByRole('alert')).toHaveCount(1);
@@ -287,7 +293,7 @@ test.describe('the place of the bars', () => {
     await prepare(page, { orphans: 3, noteEdges: 2 });
     await page.evaluate((key) => {
       const snap = JSON.parse(sessionStorage.getItem(key)!) as Snap;
-      const manifest = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
+      const manifest = snap.nodes.find((node) => node.path.endsWith('/project.json'))!;
       const raw = JSON.parse(atob(manifest.data!)) as {
         schemas: { id: string; name: string; file: string }[];
       };
@@ -303,7 +309,9 @@ test.describe('the place of the bars', () => {
       top: el.scrollTop,
       scroll: el.scrollHeight,
       client: el.clientHeight,
-      bars: [...el.querySelectorAll('[role=status]')].map((b) => b.getBoundingClientRect().height),
+      bars: [...el.querySelectorAll('[role=status]')].map(
+        (element) => element.getBoundingClientRect().height,
+      ),
     }));
 
     console.log('MEASURE-THREE', JSON.stringify(measure));
@@ -412,7 +420,9 @@ test.describe('the place of the bars', () => {
 
         return {
           bars: main.querySelectorAll('[data-testid=warning-bars] [role=status]').length,
-          elements: [...main.querySelectorAll('*')].map((e) => box(e.getBoundingClientRect())),
+          elements: [...main.querySelectorAll('*')].map((element) =>
+            box(element.getBoundingClientRect()),
+          ),
           lines,
         };
       });
@@ -422,7 +432,9 @@ test.describe('the place of the bars', () => {
     await area(page).hover();
     await page.mouse.wheel(0, 500);
     expect(await area(page).evaluate((el) => el.scrollTop)).toBe(0);
-    await area(page).evaluate((el) => (el.style.overflow = 'visible'));
+    await area(page).evaluate((el) => {
+      el.style.overflow = 'visible';
+    });
     expect(await geometry()).toEqual(before);
   });
 });

@@ -29,21 +29,27 @@ const MESSAGE = {
 };
 const REVERSED = 'Edge from Orders Queue to Order Service';
 const FORWARD = 'Edge from Order Service to Orders Queue';
-const edge = (page: Page) => page.locator('[data-testid=canvas-edge][data-edge-id="e_oq"]');
-const nameField = (page: Page) =>
-  page.getByRole('textbox', { name: 'Message name', exact: true }).first();
+
+function edge(page: Page) {
+  return page.locator('[data-testid=canvas-edge][data-edge-id="e_oq"]');
+}
+
+function nameField(page: Page) {
+  return page.getByRole('textbox', { name: 'Message name', exact: true }).first();
+}
 
 type Paths = { cPath: string; sPath: string };
 
 /** Файл хранилища страницы, каким его видит приложение: снимок обновляет только запись самого приложения. */
-const live = (page: Page, path: string): Promise<boolean> =>
-  page.evaluate((p) => [...window.__MAPS__!].some((map) => map.has(p)), path);
+function live(page: Page, path: string): Promise<boolean> {
+  return page.evaluate((filePath) => [...window.__MAPS__!].some((map) => map.has(filePath)), path);
+}
 
 async function takeOut(page: Page, paths: Paths, files: string[]): Promise<void> {
   const manifest = paths.cPath.replace(/\/schemas\/.*$/, '/project.json');
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
 
-  expect(raw.schemas.map((s) => paths.sPath.endsWith(s.file))).toContain(true);
+  expect(raw.schemas.map((schema) => paths.sPath.endsWith(schema.file))).toContain(true);
   await page.evaluate(
     async ([path, text, gone]) => {
       await window.__SSD_TEST__!.putFile(path, text);
@@ -56,7 +62,10 @@ async function takeOut(page: Page, paths: Paths, files: string[]): Promise<void>
     },
     [
       manifest,
-      JSON.stringify({ ...raw, schemas: raw.schemas.filter((s) => !paths.sPath.endsWith(s.file)) }),
+      JSON.stringify({
+        ...raw,
+        schemas: raw.schemas.filter((schema) => !paths.sPath.endsWith(schema.file)),
+      }),
       files,
     ] as const,
   );
@@ -70,8 +79,10 @@ async function takeOut(page: Page, paths: Paths, files: string[]): Promise<void>
 async function edited(page: Page): Promise<{ paths: Paths; errors: string[] }> {
   const errors: string[] = [];
 
-  page.on('console', (m) => (m.type() === 'error' ? errors.push(m.text()) : undefined));
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (message) =>
+    message.type() === 'error' ? errors.push(message.text()) : undefined,
+  );
+  page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => {
     const maps = (window.__MAPS__ = new Set());
     const set = Map.prototype.set;
@@ -115,11 +126,11 @@ async function moveNode(page: Page): Promise<void> {
   await page.keyboard.press('ArrowRight');
 }
 
-const quiet = async (page: Page) => {
+async function quiet(page: Page) {
   await expectState(page, 'saved', 10_000);
   await expect(alerts(page)).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-};
+}
 
 /** Перезагрузка, проект, контракты связи: в них `name`. */
 async function readAgain(page: Page, name: string, label: string): Promise<void> {

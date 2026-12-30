@@ -30,16 +30,20 @@ const ZOOMED = { width: 853, height: 533 };
 type Size = typeof WIDE;
 
 const LONG = 'veryLongFieldName'.repeat(10).slice(0, 147);
-const fields = (o: { required?: boolean; long?: boolean } = {}) =>
-  Array.from({ length: 50 }, (_, i) => ({
+
+function fields(options: { required?: boolean; long?: boolean } = {}) {
+  return Array.from({ length: 50 }, (_, i) => ({
     id: `f${i}`,
-    name: `${o.long ? LONG : 'field'}_${String(i).padStart(2, '0')}`,
+    name: `${options.long ? LONG : 'field'}_${String(i).padStart(2, '0')}`,
     type: 'string',
     description: `about ${i}`,
-    ...(o.required === false ? {} : { required: true }),
+    ...(options.required === false ? {} : { required: true }),
   }));
+}
 
-const view = (page: Page): Locator => tid(page, 'contracts-view');
+function view(page: Page): Locator {
+  return tid(page, 'contracts-view');
+}
 
 async function openList(page: Page, contracts: Record<string, unknown>[], size: Size) {
   await openWorld(
@@ -64,9 +68,13 @@ async function openEdit(page: Page, size: Size) {
   await expect(names(page)).toHaveCount(50);
 }
 
-const names = (page: Page): Locator =>
-  tid(page, 'contract-editor').getByRole('textbox', { name: 'Field', exact: true });
-const lastRow = (page: Page): Locator => view(page).locator('tbody > tr').last();
+function names(page: Page): Locator {
+  return tid(page, 'contract-editor').getByRole('textbox', { name: 'Field', exact: true });
+}
+
+function lastRow(page: Page): Locator {
+  return view(page).locator('tbody > tr').last();
+}
 
 const PLACES: { title: string; size: Size; open: (page: Page) => Promise<Locator> }[] = [
   ...[WIDE, SMALL, ZOOMED].map((size) => ({

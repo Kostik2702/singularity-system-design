@@ -16,23 +16,29 @@ const WORDS = {
   request: { en: 'Request', ru: 'Запрос', uk: 'Запит' },
 };
 
-const ws = (extra: object) => ({
-  id: 'w1',
-  form: 'websocket',
-  message: { name: 'subscribe', direction: 'forward' },
-  replies: [
-    { id: 'r1', name: 'subscribed', direction: 'backward' },
-    { id: 'r2', name: 'refused', direction: 'backward' },
-  ],
-  ...extra,
-});
-const grpc = (extra: object) => ({
-  id: 'g1',
-  form: 'grpc',
-  method: 'Login',
-  call: 'unary',
-  ...extra,
-});
+function ws(extra: object) {
+  return {
+    id: 'w1',
+    form: 'websocket',
+    message: { name: 'subscribe', direction: 'forward' },
+    replies: [
+      { id: 'r1', name: 'subscribed', direction: 'backward' },
+      { id: 'r2', name: 'refused', direction: 'backward' },
+    ],
+    ...extra,
+  };
+}
+
+function grpc(extra: object) {
+  return {
+    id: 'g1',
+    form: 'grpc',
+    method: 'Login',
+    call: 'unary',
+    ...extra,
+  };
+}
+
 const AUTH = 'auth.AuthService';
 
 async function read(page: Page, key: 'websocket' | 'grpc' | 'http', contract: object) {
@@ -48,54 +54,70 @@ async function read(page: Page, key: 'websocket' | 'grpc' | 'http', contract: ob
 }
 
 /** Прямые части раздела: заголовок, затем строки по порядку. */
-const parts = async (page: Page, key: string) => {
+async function parts(page: Page, key: string) {
   await expect(section(page, key), 'раздел есть').toHaveCount(1);
 
-  return section(page, key).evaluate((el) => Array.from(el.children, (c) => c.textContent));
-};
+  return section(page, key).evaluate((el) =>
+    Array.from(el.children, (element) => element.textContent),
+  );
+}
 
-const tagLook = async (page: Page, key: string) => {
+async function tagLook(page: Page, key: string) {
   const tag = section(page, key).locator('p [data-tone]').first();
 
   await expect(tag, 'строка с меткой есть').toBeVisible();
 
   return tag.evaluate((el) => {
-    const s = getComputedStyle(el);
+    const style = getComputedStyle(el);
 
     return {
       height: el.getBoundingClientRect().height,
       line: el.closest('p')!.getBoundingClientRect().height,
-      font: `${s.fontFamily} ${s.fontSize} ${s.fontWeight}`,
-      box: `${s.borderTopWidth} ${s.borderTopColor} ${s.borderTopLeftRadius} ${s.paddingLeft} ${s.backgroundColor}`,
-      color: s.color,
+      font: `${style.fontFamily} ${style.fontSize} ${style.fontWeight}`,
+      box: `${style.borderTopWidth} ${style.borderTopColor} ${style.borderTopLeftRadius} ${style.paddingLeft} ${style.backgroundColor}`,
+      color: style.color,
     };
   });
-};
+}
 
-const ROWS: [string, 'websocket' | 'grpc', object, (l: Lang) => string[]][] = [
+const ROWS: [string, 'websocket' | 'grpc', object, (lang: Lang) => string[]][] = [
   [
     'WebSocket с путём и двумя ответными сообщениями',
     'websocket',
     ws({ path: '/ws/chat' }),
-    (l) => [WORDS.messages[l], `${WORDS.path[l]}: /ws/chat`, 'subscribe', 'subscribed', 'refused'],
+    (lang) => [
+      WORDS.messages[lang],
+      `${WORDS.path[lang]}: /ws/chat`,
+      'subscribe',
+      'subscribed',
+      'refused',
+    ],
   ],
   [
     'gRPC с названием, сервисом и сообщением запроса',
     'grpc',
     grpc({ title: 'Sign in', service: AUTH, request: { message: 'LoginRequest' } }),
-    (l) => [WORDS.request[l], `${WORDS.service[l]}: ${AUTH}`, `${WORDS.message[l]}: LoginRequest`],
+    (lang) => [
+      WORDS.request[lang],
+      `${WORDS.service[lang]}: ${AUTH}`,
+      `${WORDS.message[lang]}: LoginRequest`,
+    ],
   ],
   [
     'gRPC без названия',
     'grpc',
     grpc({ service: AUTH, request: { message: 'LoginRequest' } }),
-    (l) => [WORDS.request[l], `${WORDS.service[l]}: ${AUTH}`, `${WORDS.message[l]}: LoginRequest`],
+    (lang) => [
+      WORDS.request[lang],
+      `${WORDS.service[lang]}: ${AUTH}`,
+      `${WORDS.message[lang]}: LoginRequest`,
+    ],
   ],
   [
     'gRPC, где есть только сервис и метод',
     'grpc',
     grpc({ service: AUTH }),
-    (l) => [WORDS.request[l], `${WORDS.service[l]}: ${AUTH}`],
+    (lang) => [WORDS.request[lang], `${WORDS.service[lang]}: ${AUTH}`],
   ],
 ];
 
@@ -180,9 +202,14 @@ test.describe('чтение, вид и пустые значения', () => {
 
       await expect(tag).toBeVisible();
       const look = await tag.evaluate((el) => {
-        const s = getComputedStyle(el);
+        const style = getComputedStyle(el);
 
-        return [el.getBoundingClientRect().height, s.whiteSpace, s.flexShrink, s.overflowWrap];
+        return [
+          el.getBoundingClientRect().height,
+          style.whiteSpace,
+          style.flexShrink,
+          style.overflowWrap,
+        ];
       });
 
       expect(look).toEqual([18, 'nowrap', '0', 'normal']);
@@ -220,23 +247,23 @@ test.describe('чтение, вид и пустые значения', () => {
         await expect(tid(page, 'contracts-announcement')).toContainText(value);
       }
 
-      const [t, s] = [(await tag.boundingBox())!, (await place.boundingBox())!];
+      const [tagBox, placeBox] = [(await tag.boundingBox())!, (await place.boundingBox())!];
 
-      expect(t.x + t.width).toBeLessThanOrEqual(s.x + s.width + 0.5);
-      expect(t.height).toBeGreaterThan(18 + 10); // перенесено: выше однострочной метки на строку
+      expect(tagBox.x + tagBox.width).toBeLessThanOrEqual(placeBox.x + placeBox.width + 0.5);
+      expect(tagBox.height).toBeGreaterThan(18 + 10); // перенесено: выше однострочной метки на строку
       // каждый знак внутри рамки метки
       const outside = await tag.evaluate((el) => {
         const range = document.createRange();
 
         range.selectNodeContents(el);
-        const b = el.getBoundingClientRect();
+        const bounds = el.getBoundingClientRect();
 
         return Array.from(range.getClientRects()).filter(
-          (r) =>
-            r.left < b.left - 0.5 ||
-            r.right > b.right + 0.5 ||
-            r.top < b.top - 1 ||
-            r.bottom > b.bottom + 1,
+          (rect) =>
+            rect.left < bounds.left - 0.5 ||
+            rect.right > bounds.right + 0.5 ||
+            rect.top < bounds.top - 1 ||
+            rect.bottom > bounds.bottom + 1,
         ).length;
       });
 
@@ -250,15 +277,15 @@ test.describe('чтение, вид и пустые значения', () => {
   }) => {
     const look = () =>
       page.evaluate(() => {
-        const h = document.querySelector('[data-testid=contract-detail] h2')!;
-        const a = document.querySelector('[data-testid=contracts-announcement]')!;
+        const element = document.querySelector('[data-testid=contract-detail] h2')!;
+        const target = document.querySelector('[data-testid=contracts-announcement]')!;
         const box = (el: Element) => {
-          const r = el.getBoundingClientRect();
+          const rect = el.getBoundingClientRect();
 
-          return { text: el.textContent, height: r.height, right: r.right };
+          return { text: el.textContent, height: rect.height, right: rect.right };
         };
 
-        return { title: box(h), said: box(a), quiet: a.className === 'sr-only' };
+        return { title: box(element), said: box(target), quiet: target.className === 'sr-only' };
       });
 
     await read(page, 'grpc', grpc({ service: AUTH }));

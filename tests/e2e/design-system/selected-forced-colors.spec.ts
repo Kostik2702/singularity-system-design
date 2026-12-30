@@ -19,8 +19,8 @@ async function forceColors(page: Page, theme: Theme): Promise<void> {
 }
 
 /** Вычисленный системный цвет у образца в контейнере элемента. */
-const sys = (near: Locator, name: System): Promise<string> =>
-  near.evaluate((node, color) => {
+function sys(near: Locator, name: System): Promise<string> {
+  return near.evaluate((node, color) => {
     const one = document.createElement('i');
 
     one.style.cssText = 'position:absolute;forced-color-adjust:none';
@@ -32,23 +32,26 @@ const sys = (near: Locator, name: System): Promise<string> =>
 
     return got;
   }, name);
+}
 
-const styleOf = (el: Locator, pseudo?: string) =>
-  el.evaluate((node, p) => {
-    const s = getComputedStyle(node, p);
+function styleOf(el: Locator, pseudo?: string) {
+  return el.evaluate((node, pseudoElement) => {
+    const style = getComputedStyle(node, pseudoElement);
 
     return {
-      color: s.color,
-      bg: s.backgroundColor,
-      border: s.borderTopColor,
-      borderWidth: s.borderTopWidth,
-      outline: s.outlineStyle === 'none' ? 'none' : `${s.outlineStyle} ${s.outlineWidth}`,
-      outlineColor: s.outlineColor,
-      outlineOffset: s.outlineOffset,
-      shadow: s.boxShadow,
-      opacity: s.opacity,
+      color: style.color,
+      bg: style.backgroundColor,
+      border: style.borderTopColor,
+      borderWidth: style.borderTopWidth,
+      outline:
+        style.outlineStyle === 'none' ? 'none' : `${style.outlineStyle} ${style.outlineWidth}`,
+      outlineColor: style.outlineColor,
+      outlineOffset: style.outlineOffset,
+      shadow: style.boxShadow,
+      opacity: style.opacity,
     };
   }, pseudo);
+}
 
 interface Rect {
   x: number;
@@ -56,10 +59,14 @@ interface Rect {
   width: number;
   height: number;
 }
-const boxOf = async (el: Locator): Promise<Rect> => (await el.boundingBox())!;
+
+async function boxOf(el: Locator): Promise<Rect> {
+  return (await el.boundingBox())!;
+}
+
 /** Прямоугольник самих букв (не коробки элемента). */
-const textBox = (el: Locator): Promise<Rect> =>
-  el.evaluate((node) => {
+function textBox(el: Locator): Promise<Rect> {
+  return el.evaluate((node) => {
     const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
     let text = walker.nextNode();
 
@@ -70,15 +77,16 @@ const textBox = (el: Locator): Promise<Rect> =>
     const range = document.createRange();
 
     range.selectNodeContents(text!);
-    const r = range.getBoundingClientRect();
+    const rect = range.getBoundingClientRect();
 
-    return { x: r.x, y: r.y, width: r.width, height: r.height };
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
   });
+}
 
 type Rgb = [number, number, number];
 interface Shot {
   /** Самый частый цвет прямоугольника. */
-  main(r: Rect): Promise<Rgb>;
+  main(rect: Rect): Promise<Rgb>;
   /** Цвет точки, координаты страницы в px. */
   at(x: number, y: number): Promise<Rgb>;
 }
@@ -86,10 +94,10 @@ interface Shot {
 /** Снимок страницы, разобранный в самой странице. */
 async function shoot(page: Page): Promise<Shot> {
   const png = (await page.screenshot({ animations: 'disabled', caret: 'hide' })).toString('base64');
-  const read = (r: Rect) =>
+  const read = (rect: Rect) =>
     page.evaluate(
       async ([data, box, scale]) => {
-        const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+        const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
         const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
         const canvas = document.createElement('canvas');
 
@@ -98,13 +106,13 @@ async function shoot(page: Page): Promise<Shot> {
         const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
 
         ctx.drawImage(image, 0, 0);
-        const w = Math.max(1, Math.floor(box.width * scale));
-        const h = Math.max(1, Math.floor(box.height * scale));
+        const width = Math.max(1, Math.floor(box.width * scale));
+        const height = Math.max(1, Math.floor(box.height * scale));
         const px = ctx.getImageData(
           Math.floor(box.x * scale),
           Math.floor(box.y * scale),
-          w,
-          h,
+          width,
+          height,
         ).data;
         const count = new Map<string, number>();
 
@@ -114,11 +122,11 @@ async function shoot(page: Page): Promise<Shot> {
           count.set(key, (count.get(key) ?? 0) + 1);
         }
 
-        const [top] = [...count].sort((a, b) => b[1] - a[1])[0]!;
+        const [top] = [...count].sort((left, right) => right[1] - left[1])[0]!;
 
         return top.split(',').map(Number) as [number, number, number];
       },
-      [png, r, SCALE] as const,
+      [png, rect, SCALE] as const,
     );
 
   return {
@@ -127,12 +135,16 @@ async function shoot(page: Page): Promise<Shot> {
   };
 }
 
-const near = (a: Rgb, b: Rgb) => a.every((v, i) => Math.abs(v - b[i]!) <= 8);
-const rgbOf = (css: string) =>
-  css
+function near(left: Rgb, right: Rgb) {
+  return left.every((channel, i) => Math.abs(channel - right[i]!) <= 8);
+}
+
+function rgbOf(css: string) {
+  return css
     .match(/\d+(\.\d+)?/g)!
     .slice(0, 3)
     .map(Number) as Rgb;
+}
 
 /**
  * Залит `Highlight`, буквы каждого из `texts` цвета `HighlightText`, а за буквами та же заливка, что и по всему
@@ -168,22 +180,23 @@ async function expectRing(box: Locator, color: System) {
 
   await expect
     .poll(async () => {
-      const s = await styleOf(box);
+      const style = await styleOf(box);
 
-      return [s.outline, s.outlineColor];
+      return [style.outline, style.outlineColor];
     })
     .toEqual(['solid 2px', want]);
 }
 
-const away = async (page: Page) => {
+async function away(page: Page) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-};
+}
 
 // ---------------- места в приложении ----------------
 
-const wrapperOf = (page: Page, node: Locator) =>
-  page.locator('.react-flow__node').filter({ has: node });
+function wrapperOf(page: Page, node: Locator) {
+  return page.locator('.react-flow__node').filter({ has: node });
+}
 
 async function openExport(page: Page, theme: Theme) {
   await openEmptySheet(page);
@@ -192,10 +205,21 @@ async function openExport(page: Page, theme: Theme) {
   await expect(tid(page, 'export-folder')).not.toBeEmpty();
 }
 
-const chosenSegment = (page: Page) => tid(page, 'export-scope').locator('[aria-checked=true]');
-const otherSegment = (page: Page) => tid(page, 'export-scope').locator('[aria-checked=false]');
-const circleOf = (c: Locator) => c.locator(':scope > span').first();
-const dotOf = (c: Locator) => circleOf(c).locator('span');
+function chosenSegment(page: Page) {
+  return tid(page, 'export-scope').locator('[aria-checked=true]');
+}
+
+function otherSegment(page: Page) {
+  return tid(page, 'export-scope').locator('[aria-checked=false]');
+}
+
+function circleOf(control: Locator) {
+  return control.locator(':scope > span').first();
+}
+
+function dotOf(control: Locator) {
+  return circleOf(control).locator('span');
+}
 
 async function openRow(page: Page, theme: Theme) {
   await openEmptySheet(page);
@@ -214,29 +238,30 @@ async function openRow(page: Page, theme: Theme) {
 
 type Row = Awaited<ReturnType<typeof openRow>>;
 
-async function expectRow(page: Page, r: Row, buttons: Locator[] = [r.rename, r.remove]) {
-  await expectFilled(page, r.row, [r.name]);
-  const ink = await sys(r.row, 'HighlightText');
+async function expectRow(page: Page, row: Row, buttons: Locator[] = [row.rename, row.remove]) {
+  await expectFilled(page, row.row, [row.name]);
+  const ink = await sys(row.row, 'HighlightText');
 
-  expect((await styleOf(r.icon)).color, 'значок листа').toBe(ink);
+  expect((await styleOf(row.icon)).color, 'значок листа').toBe(ink);
   const shot = await shoot(page);
-  const fill = await shot.main(await boxOf(r.row));
+  const fill = await shot.main(await boxOf(row.row));
 
-  for (const b of buttons) {
-    await expect.poll(async () => (await styleOf(b)).color).toBe(ink);
-    const s = await styleOf(b);
+  for (const button of buttons) {
+    await expect.poll(async () => (await styleOf(button)).color).toBe(ink);
+    const style = await styleOf(button);
 
-    expect(s.border, 'рамка кнопки').toBe(ink);
-    expect(s.opacity).toBe('1');
-    const under = await shot.main(await boxOf(b));
+    expect(style.border, 'рамка кнопки').toBe(ink);
+    expect(style.opacity).toBe('1');
+    const under = await shot.main(await boxOf(button));
 
     expect(near(under, fill), `под значком кнопки заливка: ${under} против ${fill}`).toBe(true);
   }
 }
 
 /** Тени нет: `none` или только прозрачные слои нулевого размера (так Tailwind пишет `shadow-none`). */
-const noShadow = (css: string) =>
-  css.replaceAll('rgba(0, 0, 0, 0) 0px 0px 0px 0px', '').replace(/[,\s]|none/g, '') === '';
+function noShadow(css: string) {
+  return css.replaceAll('rgba(0, 0, 0, 0) 0px 0px 0px 0px', '').replace(/[,\s]|none/g, '') === '';
+}
 
 async function expectNode(page: Page, node: Locator, note: boolean) {
   const texts = note
@@ -248,10 +273,10 @@ async function expectNode(page: Page, node: Locator, note: boolean) {
 
   await expectFilled(page, node, texts);
   const [fill, ink] = [await sys(node, 'Highlight'), await sys(node, 'HighlightText')];
-  const s = await styleOf(node);
+  const style = await styleOf(node);
 
-  expect(s.border, 'рамка узла').toBe(fill);
-  expect(noShadow(s.shadow), `каймы цвета темы нет: ${s.shadow}`).toBe(true);
+  expect(style.border, 'рамка узла').toBe(fill);
+  expect(noShadow(style.shadow), `каймы цвета темы нет: ${style.shadow}`).toBe(true);
 
   if (note) {
     return;
@@ -302,22 +327,22 @@ for (const theme of THEMES) {
       test(`S-1 строка открытой схемы, ${state}: название, значок и обе кнопки на заливке`, async ({
         page,
       }) => {
-        const r = await openRow(page, theme);
+        const row = await openRow(page, theme);
 
         await away(page);
 
         if (state === 'под мышью') {
-          await r.name.hover();
+          await row.name.hover();
         }
 
         if (state === 'в фокусе') {
-          await tabTo(page, r.row);
+          await tabTo(page, row.row);
         }
 
-        await expectRow(page, r);
+        await expectRow(page, row);
 
         if (state === 'в фокусе') {
-          await expectRing(r.row, 'Highlight');
+          await expectRing(row.row, 'Highlight');
         }
       });
 
@@ -345,45 +370,47 @@ for (const theme of THEMES) {
     test('S-1 строка открытой схемы, мышь на кнопке удаления: значок и рамка кнопки', async ({
       page,
     }) => {
-      const r = await openRow(page, theme);
+      const row = await openRow(page, theme);
 
-      await r.remove.hover();
-      expect(await r.remove.evaluate((e) => e.matches(':hover'))).toBe(true);
-      await expectRow(page, r);
+      await row.remove.hover();
+      expect(await row.remove.evaluate((element) => element.matches(':hover'))).toBe(true);
+      await expectRow(page, row);
     });
 
     test('S-1 строка открытой схемы, кнопка переименования в фокусе: рамка фокуса 2 px', async ({
       page,
     }) => {
-      const r = await openRow(page, theme);
+      const row = await openRow(page, theme);
 
       await away(page);
-      await tabTo(page, r.rename);
-      await expectRow(page, r);
-      await expectRing(r.rename, 'HighlightText');
+      await tabTo(page, row.rename);
+      await expectRow(page, row);
+      await expectRing(row.rename, 'HighlightText');
     });
 
     test('S-1 внешний узел: залит, в просветах пунктирной рамки лист', async ({ page }) => {
       const node = await openNode(page, theme, 'external');
 
       await expectNode(page, node, false);
-      expect(await node.evaluate((e) => getComputedStyle(e).borderTopStyle)).toBe('dashed');
-      const b = await boxOf(node);
+      expect(await node.evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe(
+        'dashed',
+      );
+      const box = await boxOf(node);
       const shot = await shoot(page);
-      const fill = await shot.main(b);
+      const fill = await shot.main(box);
       const window = rgbOf(await sys(node, 'Canvas'));
       const seen: Rgb[] = [];
 
-      for (let x = b.x + 16; x < b.x + b.width - 16; x += 1) {
-        seen.push(await shot.at(x, b.y + 0.25));
+      for (let x = box.x + 16; x < box.x + box.width - 16; x += 1) {
+        seen.push(await shot.at(x, box.y + 0.25));
       }
 
       expect(
-        seen.some((c) => near(c, fill)),
+        seen.some((color) => near(color, fill)),
         'штрихи цвета заливки',
       ).toBe(true);
       expect(
-        seen.some((c) => near(c, window)),
+        seen.some((color) => near(color, window)),
         'просветы с листом',
       ).toBe(true);
     });
@@ -426,11 +453,11 @@ for (const theme of THEMES) {
           expect((await styleOf(target)).borderWidth).toBe('2px');
           expect((await styleOf(circleOf(target))).border, 'кружок').toBe(fill);
           expect((await styleOf(dotOf(target))).bg, 'точка').toBe(fill);
-          const d = await boxOf(dotOf(target));
+          const dotBox = await boxOf(dotOf(target));
           const shot = await shoot(page);
 
           expect(
-            near(await shot.main(d), rgbOf(await sys(target, 'Canvas'))),
+            near(await shot.main(dotBox), rgbOf(await sys(target, 'Canvas'))),
             'точка нарисована',
           ).toBe(false);
           const plain = await styleOf(others.first());
@@ -489,39 +516,40 @@ for (const theme of THEMES) {
 
         if (isCard && checked) {
           await expect.poll(async () => (await styleOf(target)).opacity).toBe('1');
-          const s = await styleOf(target);
+          const style = await styleOf(target);
 
-          expect([s.border, s.borderWidth]).toEqual([gray, '2px']);
+          expect([style.border, style.borderWidth]).toEqual([gray, '2px']);
           expect((await styleOf(circleOf(target))).border).toBe(gray);
           expect((await styleOf(dotOf(target))).bg).toBe(gray);
         } else if (isCard) {
           await expect(dotOf(target)).toHaveCount(0);
           await expect.poll(async () => (await styleOf(target)).opacity).toBe('0.5');
-          const s = await styleOf(target);
+          const style = await styleOf(target);
 
-          expect([s.borderWidth, s.outline]).toEqual([before.borderWidth, 'none']);
-          expect(s.border).not.toBe(fill);
+          expect([style.borderWidth, style.outline]).toEqual([before.borderWidth, 'none']);
+          expect(style.border).not.toBe(fill);
         } else if (checked) {
           await expect.poll(async () => (await styleOf(target)).opacity).toBe('1');
-          const s = await styleOf(target);
+          const style = await styleOf(target);
 
-          expect([s.outline, s.outlineColor]).toEqual(['solid 1px', gray]);
-          expect(s.outlineOffset).toBe('-1px');
-          expect(s.bg).not.toBe(fill);
-          const b = await boxOf(target);
+          expect([style.outline, style.outlineColor]).toEqual(['solid 1px', gray]);
+          expect(style.outlineOffset).toBe('-1px');
+          expect(style.bg).not.toBe(fill);
+          const box = await boxOf(target);
           const shot = await shoot(page);
 
-          expect(near(await shot.main(b), rgbOf(await sys(target, 'Canvas'))), 'заливки нет').toBe(
-            true,
-          );
+          expect(
+            near(await shot.main(box), rgbOf(await sys(target, 'Canvas'))),
+            'заливки нет',
+          ).toBe(true);
           const edge: Rgb[] = [];
 
-          for (const d of [0, 0.5, 1]) {
-            edge.push(await shot.at(b.x + b.width / 2, b.y + d));
+          for (const offset of [0, 0.5, 1]) {
+            edge.push(await shot.at(box.x + box.width / 2, box.y + offset));
           }
 
           expect(
-            edge.some((c) => near(c, rgbOf(gray))),
+            edge.some((color) => near(color, rgbOf(gray))),
             `рамка по краю: ${edge.join(' / ')} против ${gray}`,
           ).toBe(true);
         } else {
@@ -566,7 +594,7 @@ for (const theme of THEMES) {
         await expectFilled(page, lit, [lit.locator('span').first()]);
         const fill = await sys(lit, 'Highlight');
         const bgs = await options.evaluateAll((els) =>
-          els.map((e) => getComputedStyle(e).backgroundColor),
+          els.map((element) => getComputedStyle(element).backgroundColor),
         );
 
         expect(bgs.filter((bg) => bg === fill)).toHaveLength(1);
@@ -597,24 +625,26 @@ for (const theme of THEMES) {
       expect((await styleOf(focused)).outlineOffset).toBe('2px');
       // нажатие мышью на точку соединения уносит фокус с узла, поэтому рамку фокуса смотрят до того
       await source.hover();
-      const h = await boxOf(source.locator('.react-flow__handle-right'));
-      const g = await boxOf(goal);
+      const sourceBox = await boxOf(source.locator('.react-flow__handle-right'));
+      const goalBox = await boxOf(goal);
 
-      expect(g.width, 'масштаб 100 %').toBe(
-        await goal.evaluate((e) => (e as HTMLElement).offsetWidth),
+      expect(goalBox.width, 'масштаб 100 %').toBe(
+        await goal.evaluate((element) => (element as HTMLElement).offsetWidth),
       );
-      await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+      await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
       await page.mouse.down();
       // указатель над узлом, в стороне от названия
-      await page.mouse.move(g.x + g.width - 24, g.y + g.height - 10, { steps: 10 });
+      await page.mouse.move(goalBox.x + goalBox.width - 24, goalBox.y + goalBox.height - 10, {
+        steps: 10,
+      });
       await expect(goal).toHaveAttribute('data-connect-target', 'true');
       const fill = await sys(goal, 'Highlight');
 
       await expect.poll(async () => (await styleOf(goal, '::before')).borderWidth).toBe('4px');
       expect((await styleOf(goal, '::before')).border).toBe(fill);
 
-      for (const n of await goal.locator('.react-flow__handle').all()) {
-        await expect.poll(async () => (await styleOf(n)).opacity).toBe('1');
+      for (const locator of await goal.locator('.react-flow__handle').all()) {
+        await expect.poll(async () => (await styleOf(locator)).opacity).toBe('1');
       }
 
       const window = rgbOf(await sys(goal, 'Canvas'));
@@ -622,23 +652,23 @@ for (const theme of THEMES) {
       const shot = await shoot(page);
       // краска рамки: `Highlight` узла поверх цвета окна
       const alpha = Number(fill.match(/\d+(\.\d+)?/g)![3] ?? 1);
-      const lit = rgbOf(fill).map((v, i) =>
-        Math.round(v * alpha + window[i]! * (1 - alpha)),
+      const lit = rgbOf(fill).map((channel, i) =>
+        Math.round(channel * alpha + window[i]! * (1 - alpha)),
       ) as Rgb;
       // в четверти стороны, в стороне от точки соединения
-      const x = g.x + g.width / 4;
-      const y = g.y + g.height / 4;
+      const x = goalBox.x + goalBox.width / 4;
+      const y = goalBox.y + goalBox.height / 4;
 
       for (const [side, ax, ay, dx, dy] of [
-        ['сверху', x, g.y, 0, 1],
-        ['снизу', x, g.y + g.height - 0.5, 0, -1],
-        ['слева', g.x, y, 1, 0],
-        ['справа', g.x + g.width - 0.5, y, -1, 0],
+        ['сверху', x, goalBox.y, 0, 1],
+        ['снизу', x, goalBox.y + goalBox.height - 0.5, 0, -1],
+        ['слева', goalBox.x, y, 1, 0],
+        ['справа', goalBox.x + goalBox.width - 0.5, y, -1, 0],
       ] as const) {
-        for (const d of [1, 2.5]) {
+        for (const offset of [1, 2.5]) {
           expect(
-            near(await shot.at(ax + dx * d, ay + dy * d), lit),
-            `${side}: рамка на ${d} px внутрь: ${await shot.at(ax + dx * d, ay + dy * d)} против ${lit}; узел ${JSON.stringify(g)}`,
+            near(await shot.at(ax + dx * offset, ay + dy * offset), lit),
+            `${side}: рамка на ${offset} px внутрь: ${await shot.at(ax + dx * offset, ay + dy * offset)} против ${lit}; узел ${JSON.stringify(goalBox)}`,
           ).toBe(true);
         }
 
@@ -657,8 +687,8 @@ for (const theme of THEMES) {
       expect(near(name, window), 'под текстом цвет окна').toBe(true);
 
       for (const pos of ['top', 'right', 'bottom', 'left']) {
-        const b = await boxOf(goal.locator(`.react-flow__handle-${pos}`));
-        const [cx, cy] = [b.x + b.width / 2, b.y + b.height / 2];
+        const box = await boxOf(goal.locator(`.react-flow__handle-${pos}`));
+        const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
 
         for (const [dx, dy] of [
           [1, 0],
@@ -678,14 +708,14 @@ for (const theme of THEMES) {
       }
 
       await expectFilled(page, picked, [picked.getByTestId('canvas-node-name')]);
-      const empty = { x: g.x + 400, y: g.y + 200 };
+      const empty = { x: goalBox.x + 400, y: goalBox.y + 200 };
 
       await page.mouse.move(empty.x, empty.y, { steps: 8 });
       await page.mouse.up();
       await expect(page.locator('[data-connect-target=true]')).toHaveCount(0);
       const frames = await page
         .getByTestId('canvas-node')
-        .evaluateAll((els) => els.map((e) => getComputedStyle(e, '::before').content));
+        .evaluateAll((els) => els.map((element) => getComputedStyle(element, '::before').content));
 
       expect(frames).toEqual(['none', 'none', 'none', 'none']);
     });
@@ -716,12 +746,12 @@ for (const theme of THEMES) {
 
           await expect(points).toHaveCount(4);
 
-          for (const p of await points.all()) {
+          for (const locator of await points.all()) {
             await expect
               .poll(async () => {
-                const s = await styleOf(p);
+                const style = await styleOf(locator);
 
-                return [s.bg, s.border, s.opacity];
+                return [style.bg, style.border, style.opacity];
               })
               .toEqual([window, line, '1']);
           }
@@ -734,24 +764,25 @@ for (const theme of THEMES) {
 // ---------------- S-7: места те же ----------------
 
 /** Прямоугольники элементов и их букв. */
-const rects = (page: Page, selector: string) =>
-  page.locator(selector).evaluateAll((els) =>
+function rects(page: Page, selector: string) {
+  return page.locator(selector).evaluateAll((els) =>
     els.map((el) => {
-      const of = (r: DOMRect) =>
-        [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 100) / 100);
+      const of = (rect: DOMRect) =>
+        [rect.x, rect.y, rect.width, rect.height].map((value) => Math.round(value * 100) / 100);
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       const texts: number[][] = [];
 
-      for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const range = document.createRange();
 
-        range.selectNodeContents(t);
+        range.selectNodeContents(node);
         texts.push(of(range.getBoundingClientRect()));
       }
 
       return { box: of(el.getBoundingClientRect()), texts };
     }),
   );
+}
 
 async function expectSamePlaces(page: Page, selector: string, atLeast: number) {
   await page.emulateMedia({ forcedColors: 'none' });
@@ -770,7 +801,7 @@ test('S-7 галерея: прямоугольники в режиме и вне
   await expectSamePlaces(
     page,
     ['SegmentedControl', 'RadioCard', 'ListItem']
-      .map((c) => `[data-gallery-item^="${c} / "] button`)
+      .map((component) => `[data-gallery-item^="${component} / "] button`)
       .join(', '),
     20,
   );
@@ -799,12 +830,14 @@ test('S-7 лист со списком схем, узел выбран и вед
 
   await selectNode(page, picked);
   await from.hover();
-  const h = await boxOf(from.locator('.react-flow__handle-right'));
-  const g = await boxOf(goal);
+  const sourceBox = await boxOf(from.locator('.react-flow__handle-right'));
+  const goalBox = await boxOf(goal);
 
-  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
   await page.mouse.down();
-  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2, { steps: 10 });
+  await page.mouse.move(goalBox.x + goalBox.width / 2, goalBox.y + goalBox.height / 2, {
+    steps: 10,
+  });
   await expect(goal).toHaveAttribute('data-connect-target', 'true');
   await expect(source).toBeVisible();
   await expectSamePlaces(

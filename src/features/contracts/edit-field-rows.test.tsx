@@ -1,7 +1,7 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { edge, http, mount, newStore, node, rowButton } from './test-support';
+import { createEdge, http, mount, newStore, createNode, rowButton } from './test-support';
 
 afterEach(cleanup);
 
@@ -9,8 +9,8 @@ afterEach(cleanup);
 async function openThree() {
   const user = userEvent.setup();
   const store = newStore(
-    [node('a', 'client', 'A'), node('b', 'service', 'B')],
-    [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+    [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+    [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
     {
       e1: [
         http('c1', {
@@ -28,12 +28,18 @@ async function openThree() {
   return user;
 }
 
-const bodyRows = () => screen.getAllByRole('row').slice(1);
-const nameOf = (row: HTMLElement) =>
-  (within(row).getByRole('textbox', { name: 'Field' }) as HTMLInputElement).value;
+function bodyRows() {
+  return screen.getAllByRole('row').slice(1);
+}
+
+function nameOf(row: HTMLElement) {
+  return (within(row).getByRole('textbox', { name: 'Field' }) as HTMLInputElement).value;
+}
+
 // SSD-808, G-11: на краю кнопка не `disabled`, а `aria-disabled` - фокус остаётся на ней
-const enabled = (row: HTMLElement, name: string) =>
-  within(row).getByRole('button', { name }).getAttribute('aria-disabled') !== 'true';
+function enabled(row: HTMLElement, name: string) {
+  return within(row).getByRole('button', { name }).getAttribute('aria-disabled') !== 'true';
+}
 
 describe('блок полей: строки после перестановки и удаления', () => {
   it('кнопки порядка строки следуют её месту: первая без «Выше», последняя без «Ниже»', async () => {

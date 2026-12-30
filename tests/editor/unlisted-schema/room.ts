@@ -5,7 +5,12 @@ import type { EditorNotice } from '@/common/types/features/editor/screen-notices
 import type { ProjectSession } from '@/common/types/features/editor/project-session';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { StorageError } from '@/storage/errors';
-import { A as ORDERS, B as PAYMENTS, D as STOCK, shop } from '@tests/storage/foreign-file/support';
+import {
+  SCHEMA_A as ORDERS,
+  SCHEMA_B as PAYMENTS,
+  SCHEMA_D as STOCK,
+  shop,
+} from '@tests/storage/foreign-file/support';
 import type { Seed, Tap, World } from '@tests/storage/stale-project/support';
 
 export { ORDERS, PAYMENTS, STOCK };

@@ -19,17 +19,17 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const byCodeUnits = (a: string, b: string) => {
-  if (a < b) {
+function byCodeUnits(left: string, right: string) {
+  if (left < right) {
     return -1;
   }
 
-  if (a > b) {
+  if (left > right) {
     return 1;
   }
 
   return 0;
-};
+}
 
 // Путь от файла модуля: под vitest с jsdom `new URL(x, import.meta.url)` разрешается от адреса документа (http:).
 const BIG_FILE = join(dirname(fileURLToPath(import.meta.url)), 'big-500-700.schema.json');
@@ -74,14 +74,19 @@ type Spec = {
   /** Число контрактов связи; 0 — у связи ни контрактов, ни индекса. */
   count: (edgeId: string) => number;
   /** Размер k-го контракта связи. */
-  size: (edgeId: string, k: number) => Size;
+  size: (edgeId: string, index: number) => Size;
 };
 
 /** Размер контракта; `responses` и `tokens` необязательны (обычный контракт: 2 ответа, 3 слова в строке примера). */
 type Size = { fields: number; lines: number; responses?: number; tokens?: number };
 
-const usual = () => ({ fields: FIELDS_PER_CONTRACT, lines: EXAMPLE_LINES });
-const only = (n: number) => (edgeId: string) => (edgeId === HOT_EDGE ? n : 0);
+function usual() {
+  return { fields: FIELDS_PER_CONTRACT, lines: EXAMPLE_LINES };
+}
+
+function only(count: number) {
+  return (edgeId: string) => (edgeId === HOT_EDGE ? count : 0);
+}
 
 const SPECS: Record<Exclude<FixtureName, 'PERF500'>, Spec> = {
   'PERF500-C': { seed: 0x5eed0608, count: () => CONTRACTS_PER_EDGE, size: usual },
@@ -94,8 +99,8 @@ const SPECS: Record<Exclude<FixtureName, 'PERF500'>, Spec> = {
   EDGE200: {
     seed: 0x5eed0200,
     count: only(EDGE200_CONTRACTS),
-    size: (_, k) =>
-      k === 0
+    size: (_, index) =>
+      index === 0
         ? {
             fields: EDGE200_BIG_FIELDS,
             lines: EDGE200_BIG_EXAMPLE_LINES,
@@ -109,16 +114,16 @@ const SPECS: Record<Exclude<FixtureName, 'PERF500'>, Spec> = {
 
 /** mulberry32: маленький детерминированный генератор с семенем. */
 function rng(seed: number): () => number {
-  let a = seed >>> 0;
+  let state = seed >>> 0;
 
   return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = state;
 
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -154,9 +159,9 @@ export function perf500Text(): string {
 }
 
 type Rand = {
-  pick: <T>(xs: readonly T[]) => T;
+  pick: <Item>(xs: readonly Item[]) => Item;
   token: () => string;
-  chance: (p: number) => boolean;
+  chance: (probability: number) => boolean;
 };
 
 function randOf(seed: number): Rand {
@@ -165,33 +170,33 @@ function randOf(seed: number): Rand {
   return {
     pick: (xs) => xs[Math.floor(next() * xs.length)]!,
     token: () => Math.floor(next() * 0x7fffffff).toString(36),
-    chance: (p) => next() < p,
+    chance: (probability) => next() < probability,
   };
 }
 
 /** Пример: ровно `lines` строк (объект JSON), без перевода строки в конце. */
-function example(r: Rand, lines: number, tokens = 3): string {
+function example(random: Rand, lines: number, tokens = 3): string {
   if (lines < 3) {
-    return Array.from({ length: lines }, () => r.token()).join('\n');
+    return Array.from({ length: lines }, () => random.token()).join('\n');
   }
 
   const inner = Array.from(
     { length: lines - 2 },
-    (_, l) =>
-      `  "${r.pick(WORDS)}_${l}": "${Array.from({ length: tokens }, () => r.token()).join('-')}"${l < lines - 3 ? ',' : ''}`,
+    (_, level) =>
+      `  "${random.pick(WORDS)}_${level}": "${Array.from({ length: tokens }, () => random.token()).join('-')}"${level < lines - 3 ? ',' : ''}`,
   );
 
   return ['{', ...inner, '}'].join('\n');
 }
 
 /** Поля в порядке записи продукта: id, name, type, required, description. */
-function fields(r: Rand, prefix: string, n: number) {
-  return Array.from({ length: n }, (_, f) => ({
-    id: `${prefix}_${f}`,
-    name: `${r.pick(WORDS)}_${f}`,
-    type: r.pick(TYPES),
-    required: r.chance(0.6),
-    description: `The ${r.pick(WORDS)} of the ${r.pick(WORDS)} ${r.token()}`,
+function fields(random: Rand, prefix: string, count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `${prefix}_${index}`,
+    name: `${random.pick(WORDS)}_${index}`,
+    type: random.pick(TYPES),
+    required: random.chance(0.6),
+    description: `The ${random.pick(WORDS)} of the ${random.pick(WORDS)} ${random.token()}`,
   }));
 }
 
@@ -201,16 +206,16 @@ const STATUSES = [
   505,
 ] as const;
 
-/** `n` ответов с различными кодами и описаниями (n ≤ числа кодов); описания зависят от семени. */
-function manyResponses(r: Rand, id: string, res: string, n: number) {
-  if (n > STATUSES.length) {
+/** `count` ответов с различными кодами и описаниями (n ≤ числа кодов); описания зависят от семени. */
+function manyResponses(random: Rand, id: string, res: string, count: number) {
+  if (count > STATUSES.length) {
     throw new Error(`ответов не больше ${STATUSES.length}`);
   }
 
-  return Array.from({ length: n }, (_, i) => ({
+  return Array.from({ length: count }, (_, i) => ({
     id: `r${id.slice(1)}_${i}`,
     status: STATUSES[i]!,
-    description: `The ${res} ${r.pick(WORDS)} answer ${i} ${r.token()}`,
+    description: `The ${res} ${random.pick(WORDS)} answer ${i} ${random.token()}`,
   }));
 }
 
@@ -220,18 +225,23 @@ function manyResponses(r: Rand, id: string, res: string, n: number) {
  * (тело HTTP, поля сообщения WebSocket, поля запроса gRPC, полезная нагрузка async, данные data, вход generic),
  * «пример» — пример того же списка.
  */
-function contract(r: Rand, form: string, id: string, size: Size) {
-  const res = r.pick(WORDS);
-  const head = { id, form, title: `${res} ${r.token()}`, description: `Works with the ${res}` };
-  const list = fields(r, `f${id.slice(1)}`, size.fields);
-  const text = example(r, size.lines, size.tokens);
+function contract(random: Rand, form: string, id: string, size: Size) {
+  const res = random.pick(WORDS);
+  const head = {
+    id,
+    form,
+    title: `${res} ${random.token()}`,
+    description: `Works with the ${res}`,
+  };
+  const list = fields(random, `f${id.slice(1)}`, size.fields);
+  const text = example(random, size.lines, size.tokens);
 
   switch (form) {
     case 'http':
       return {
         ...head,
-        method: r.pick(METHODS),
-        path: `/api/v1/${res}/{id}/${r.pick(WORDS)}`,
+        method: random.pick(METHODS),
+        path: `/api/v1/${res}/{id}/${random.pick(WORDS)}`,
         contentType: 'application/json',
         body: list,
         example: text,
@@ -245,7 +255,7 @@ function contract(r: Rand, form: string, id: string, size: Size) {
                   description: 'The request body was rejected',
                 },
               ]
-            : manyResponses(r, id, res, size.responses),
+            : manyResponses(random, id, res, size.responses),
       };
     case 'websocket':
       return {
@@ -257,7 +267,7 @@ function contract(r: Rand, form: string, id: string, size: Size) {
       return {
         ...head,
         service: `${res}.v1.${res[0]!.toUpperCase()}${res.slice(1)}Service`,
-        method: `Get${r.token()}`,
+        method: `Get${random.token()}`,
         call: 'unary',
         request: { message: `${res}Request`, fields: list, example: text },
         response: { message: `${res}Reply` },
@@ -292,13 +302,13 @@ type AsyncMessage = Record<string, unknown> & {
 function shareMessages(edges: Record<string, unknown[]>): void {
   const [from, to] = CHAIN_EDGES.map((id) => edges[id] as AsyncMessage[]);
 
-  for (let k = 0; k < CHAIN_MESSAGES; k++) {
-    const own = from![k]!;
-    const other = to![k]!;
+  for (let index = 0; index < CHAIN_MESSAGES; index++) {
+    const own = from![index]!;
+    const other = to![index]!;
 
-    own['name'] = `${WORDS[k]!}.changed`;
-    own['channel'] = `${WORDS[k]!}-events`;
-    to![k] = {
+    own['name'] = `${WORDS[index]!}.changed`;
+    own['channel'] = `${WORDS[index]!}-events`;
+    to![index] = {
       ...own,
       id: other.id,
       direction: other.direction,
@@ -384,8 +394,8 @@ export type Pair = {
 /** Пара фикстуры `name` в памяти. `schemaId` — id схемы в S и в C (по умолчанию как в эталоне). */
 export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEMA_ID): Pair {
   const sheet = JSON.parse(perf500Text()) as Sheet;
-  const hotEdge = sheet.edges.find((e) => e.id === HOT_EDGE)!;
-  const nameOf = (id: string) => sheet.nodes.find((n) => n.id === id)!.name;
+  const hotEdge = sheet.edges.find((edge) => edge.id === HOT_EDGE)!;
+  const nameOf = (id: string) => sheet.nodes.find((node) => node.id === id)!.name;
   const hot = { edgeId: HOT_EDGE, from: nameOf(hotEdge.from.node), to: nameOf(hotEdge.to.node) };
 
   if (name === 'PERF500') {
@@ -395,26 +405,26 @@ export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEM
   }
 
   const spec = SPECS[name];
-  const r = randOf(spec.seed);
+  const random = randOf(spec.seed);
   const edges: Record<string, unknown[]> = {};
   const counts: Record<string, number> = {};
   let total = 0;
 
   // эталон уже упорядочен по id (e_000…e_699): порядок ключей edges совпадает с порядком записи продукта
-  for (const edge of [...sheet.edges].sort((a, b) => byCodeUnits(a.id, b.id))) {
-    const n = spec.count(edge.id);
+  for (const edge of [...sheet.edges].sort((left, right) => byCodeUnits(left.id, right.id))) {
+    const count = spec.count(edge.id);
 
-    if (n === 0) {
+    if (count === 0) {
       continue;
     }
 
     const tail = edge.id.slice(2);
 
-    edges[edge.id] = Array.from({ length: n }, (_, k) =>
-      contract(r, edge.type, `c_${tail}_${k}`, spec.size(edge.id, k)),
+    edges[edge.id] = Array.from({ length: count }, (_, index) =>
+      contract(random, edge.type, `c_${tail}_${index}`, spec.size(edge.id, index)),
     );
-    counts[edge.id] = n;
-    total += n;
+    counts[edge.id] = count;
+    total += count;
   }
 
   if (name === 'PERF500-C50') {
@@ -434,7 +444,9 @@ export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEM
   };
 }
 
-export const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
+export function sha256(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
 
 /** Файл фикстуры в каталоге: `<имя>.schema.json` и `<имя>.contracts.json` (имя строчными). */
 export function fixturePaths(name: FixtureName, outDir: string = DEFAULT_OUT_DIR) {

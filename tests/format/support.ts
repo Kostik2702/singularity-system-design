@@ -125,7 +125,7 @@ export function ajvValue(kind: FileKind, value: unknown): AjvVerdict {
   const validate = validators[kind];
   const valid = validate(value);
   const messages = (validate.errors ?? []).map(
-    (e) => `${e.instancePath || '/'} ${e.message ?? ''}`,
+    (error) => `${error.instancePath || '/'} ${error.message ?? ''}`,
   );
 
   return { valid, stage: 'schema', messages };
@@ -136,8 +136,8 @@ export function ajvText(kind: FileKind, text: string): AjvVerdict {
 
   try {
     value = JSON.parse(text);
-  } catch (e) {
-    return { valid: false, stage: 'json', messages: [String(e)] };
+  } catch (error) {
+    return { valid: false, stage: 'json', messages: [String(error)] };
   }
 
   return ajvValue(kind, value);
@@ -199,8 +199,8 @@ export function selfLoopEdgeIds(text: string): string[] {
   };
 
   return (doc.edges ?? [])
-    .filter((e) => e.from?.node !== undefined && e.from.node === e.to?.node)
-    .map((e) => e.id);
+    .filter((edge) => edge.from?.node !== undefined && edge.from.node === edge.to?.node)
+    .map((edge) => edge.id);
 }
 
 /** Plain JSON object. */
@@ -221,7 +221,7 @@ export function reverseKeys(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value)
         .reverse()
-        .map(([k, v]) => [k, reverseKeys(v)]),
+        .map(([key, item]) => [key, reverseKeys(item)]),
     );
   }
 
@@ -230,26 +230,26 @@ export function reverseKeys(value: unknown): unknown {
 
 /** Deterministic PRNG (mulberry32) so "random" orders are the same on every run. */
 export function seeded(seed: number): () => number {
-  let a = seed >>> 0;
+  let state = seed >>> 0;
 
   return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = state;
 
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-export function shuffled<T>(items: readonly T[], rnd: () => number): T[] {
+export function shuffled<Item>(items: readonly Item[], rnd: () => number): Item[] {
   const out = [...items];
 
   for (let i = out.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rnd() * (i + 1));
+    const otherIndex = Math.floor(rnd() * (i + 1));
 
-    [out[i], out[j]] = [out[j] as T, out[i] as T];
+    [out[i], out[otherIndex]] = [out[otherIndex] as Item, out[i] as Item];
   }
 
   return out;
@@ -258,12 +258,12 @@ export function shuffled<T>(items: readonly T[], rnd: () => number): T[] {
 /** Same data, every object's keys in a seeded random order. */
 export function shuffleKeys(value: unknown, rnd: () => number): unknown {
   if (Array.isArray(value)) {
-    return value.map((v) => shuffleKeys(v, rnd));
+    return value.map((item) => shuffleKeys(item, rnd));
   }
 
   if (typeof value === 'object' && value !== null) {
     return Object.fromEntries(
-      shuffled(Object.entries(value), rnd).map(([k, v]) => [k, shuffleKeys(v, rnd)]),
+      shuffled(Object.entries(value), rnd).map(([key, item]) => [key, shuffleKeys(item, rnd)]),
     );
   }
 

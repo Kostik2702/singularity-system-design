@@ -37,26 +37,26 @@ function partsStore(phase: PersistableState['contracts']['kind'] = 'ready') {
     },
   };
   const marked: DocPart[] = [];
-  const listeners = new Set<(s: PersistableState, p: PersistableState) => void>();
+  const listeners = new Set<(state: PersistableState, previous: PersistableState) => void>();
   const set = (patch: Partial<PersistableState>) => {
     const prev = state;
 
     state = { ...state, ...patch };
 
-    for (const l of [...listeners]) {
-      l(state, prev);
+    for (const listener of [...listeners]) {
+      listener(state, prev);
     }
   };
 
   const store: PersistableStore = {
     getState: () => state,
-    subscribe: (l) => {
-      listeners.add(l);
+    subscribe: (listener) => {
+      listeners.add(listener);
 
-      return () => listeners.delete(l);
+      return () => listeners.delete(listener);
     },
   };
-  const doc = (): ContractsFile => {
+  const createDoc = (): ContractsFile => {
     if (state.contracts.kind !== 'ready') {
       throw new Error('not ready');
     }
@@ -78,11 +78,11 @@ function partsStore(phase: PersistableState['contracts']['kind'] = 'ready') {
     sweepSchema: () => set({ schema: { ...state.schema } }),
     editContracts: () =>
       set({
-        contracts: { kind: 'ready', doc: { ...doc() } },
+        contracts: { kind: 'ready', doc: { ...createDoc() } },
         hasUnsavedContracts: true,
         contractsRev: state.contractsRev + 1,
       }),
-    sweepContracts: () => set({ contracts: { kind: 'ready', doc: { ...doc() } } }),
+    sweepContracts: () => set({ contracts: { kind: 'ready', doc: { ...createDoc() } } }),
     setPhase: (kind: 'unloaded' | 'loading' | 'blocked') => set({ contracts: { kind } }),
   };
 }
@@ -102,9 +102,9 @@ function saves() {
   const log: DocPart[] = [];
   let active = 0;
   let maxActive = 0;
-  const make = <T extends SchemaFile | ContractsFile>(part: DocPart) =>
+  const make = <DocumentFile extends SchemaFile | ContractsFile>(part: DocPart) =>
     vi.fn(
-      (arg: T) =>
+      (arg: DocumentFile) =>
         new Promise<void>((resolve, reject) => {
           log.push(part);
           active += 1;
@@ -131,15 +131,15 @@ function saves() {
     log,
     maxActive: () => maxActive,
     /** The oldest call not finished yet. */
-    next: () => calls.find((c) => !done.has(c))!,
+    next: () => calls.find((loggedCall) => !done.has(loggedCall))!,
     finish: (call?: Call) => {
-      const target = call ?? calls.find((c) => !done.has(c))!;
+      const target = call ?? calls.find((loggedCall) => !done.has(loggedCall))!;
 
       done.add(target);
       target.resolve();
     },
     fail: (message: string | Error, call?: Call) => {
-      const target = call ?? calls.find((c) => !done.has(c))!;
+      const target = call ?? calls.find((loggedCall) => !done.has(loggedCall))!;
 
       done.add(target);
       target.reject(typeof message === 'string' ? new Error(message) : message);
@@ -148,20 +148,22 @@ function saves() {
 }
 
 function setup(autosave = true, phase: PersistableState['contracts']['kind'] = 'ready') {
-  const s = partsStore(phase);
+  const store = partsStore(phase);
   const fn = saves();
   const flag = { autosave };
-  const p = createPersistence({
-    store: s.store,
+  const persistence = createPersistence({
+    store: store.store,
     saveSchema: fn.saveSchema,
     saveContracts: fn.saveContracts,
     isAutosaveOn: () => flag.autosave,
   });
 
-  return { ...s, fn, flag, p };
+  return { ...store, fn, flag, p: persistence };
 }
 
-const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+function tick(ms: number) {
+  return vi.advanceTimersByTimeAsync(ms);
+}
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -328,23 +330,23 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
   });
 
   it('a synchronous throw of saveContracts is a failure of the part, not a crash', async () => {
-    const s = partsStore();
+    const store = partsStore();
     const saveSchema = vi.fn(() => Promise.resolve());
     const saveContracts = vi.fn((): Promise<unknown> => {
       throw new Error('sync C');
     });
-    const p = createPersistence({
-      store: s.store,
+    const persistence = createPersistence({
+      store: store.store,
       saveSchema,
       saveContracts,
       isAutosaveOn: () => true,
     });
 
-    s.editContracts();
+    store.editContracts();
     await tick(AUTOSAVE_DELAY_MS);
-    expect(p.status).toBe('error');
-    expect(p.lastError?.message).toBe('sync C');
-    expect(s.get().hasUnsavedContracts).toBe(true);
+    expect(persistence.status).toBe('error');
+    expect(persistence.lastError?.message).toBe('sync C');
+    expect(store.get().hasUnsavedContracts).toBe(true);
   });
 });
 
@@ -749,10 +751,10 @@ describe('save, flush, saveAll and close cover both parts', () => {
 
 describe('writer cycle', () => {
   it('start with nothing unsaved still writes the schema (the caller insists), never the contracts', async () => {
-    const s = partsStore();
+    const store = partsStore();
     const fn = saves();
     const writer = createWriter({
-      store: s.store,
+      store: store.store,
       saveSchema: fn.saveSchema,
       saveContracts: fn.saveContracts,
     });
@@ -764,17 +766,17 @@ describe('writer cycle', () => {
   });
 
   it('one afterWrite per cycle, with ok false when a part failed', async () => {
-    const s = partsStore();
+    const store = partsStore();
     const fn = saves();
     const afterWrite = vi.fn();
     const writer = createWriter({
-      store: s.store,
+      store: store.store,
       saveSchema: fn.saveSchema,
       saveContracts: fn.saveContracts,
     });
 
-    s.editSchema();
-    s.editContracts();
+    store.editSchema();
+    store.editContracts();
     writer.start(afterWrite);
     fn.finish();
     await tick(0);
@@ -786,21 +788,21 @@ describe('writer cycle', () => {
   });
 
   it('forgetStale takes one part or both', async () => {
-    const s = partsStore();
+    const store = partsStore();
     const fn = saves();
     const writer = createWriter({
-      store: s.store,
+      store: store.store,
       saveSchema: fn.saveSchema,
       saveContracts: fn.saveContracts,
     });
 
-    s.editSchema();
-    s.editContracts();
+    store.editSchema();
+    store.editContracts();
     writer.start(() => undefined);
-    s.editSchema();
+    store.editSchema();
     fn.finish();
     await tick(0);
-    s.editContracts();
+    store.editContracts();
     fn.finish();
     await writer.inFlight;
     expect(writer.isDiskStale).toBe(true);
@@ -849,35 +851,35 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   /** A reversal not saved yet, refused: the contracts went first, the sheet was not written. */
   async function reversalRefused() {
-    const s = setup(false);
+    const stage = setup(false);
 
-    s.set({ hasUnsavedLink: true });
-    s.editSchema();
-    s.editContracts();
-    await saveRefused(s);
-    expect(s.fn.log).toEqual(['contracts']);
+    stage.set({ hasUnsavedLink: true });
+    stage.editSchema();
+    stage.editContracts();
+    await saveRefused(stage);
+    expect(stage.fn.log).toEqual(['contracts']);
 
-    return s;
+    return stage;
   }
 
-  const undoSchema = (s: Setup) => s.set({ hasUnsavedSchema: false });
-  const undoContracts = (s: Setup) => s.set({ hasUnsavedContracts: false });
+  const undoSchema = (stage: Setup) => stage.set({ hasUnsavedSchema: false });
+  const undoContracts = (stage: Setup) => stage.set({ hasUnsavedContracts: false });
 
   it('a reversal whose contracts were refused: the contracts', async () => {
-    const s = await reversalRefused();
+    const stage = await reversalRefused();
 
-    expect(s.p.hasRefusedContracts).toBe(true);
+    expect(stage.p.hasRefusedContracts).toBe(true);
   });
 
   it('contracts unsaved although their edit is undone: the contracts', async () => {
-    const s = setup(false);
+    const stage = setup(false);
 
-    s.editContracts();
-    await s.p.bringContracts();
-    undoContracts(s);
-    await saveRefused(s);
-    expect(s.p.status).toBe('error');
-    expect(s.p.hasRefusedContracts).toBe(true);
+    stage.editContracts();
+    await stage.p.bringContracts();
+    undoContracts(stage);
+    await saveRefused(stage);
+    expect(stage.p.status).toBe('error');
+    expect(stage.p.hasRefusedContracts).toBe(true);
   });
 
   it('nothing failed: not the contracts', () => {
@@ -885,128 +887,128 @@ describe('which write the standing error speaks of (SSD-938)', () => {
   });
 
   it('the sheet refused, alone or with the contracts: the sheet, whatever is edited after', async () => {
-    const s = setup(false);
+    const stage = setup(false);
 
-    s.editSchema();
-    s.editContracts();
-    await saveRefused(s);
-    expect(s.p.hasRefusedContracts).toBe(false);
-    undoSchema(s);
-    expect(s.p.hasRefusedContracts).toBe(false);
+    stage.editSchema();
+    stage.editContracts();
+    await saveRefused(stage);
+    expect(stage.p.hasRefusedContracts).toBe(false);
+    undoSchema(stage);
+    expect(stage.p.hasRefusedContracts).toBe(false);
   });
 
   it('the sheet refused without an edit of it: the sheet', async () => {
-    const s = partsStore();
+    const store = partsStore();
     const fn = saves();
-    const p = createPersistence({
-      store: s.store,
+    const persistence = createPersistence({
+      store: store.store,
       saveSchema: fn.saveSchema,
       saveContracts: fn.saveContracts,
       isAutosaveOn: () => false,
       isGone: () => true,
     });
 
-    await saveRefused({ ...s, fn, flag: { autosave: false }, p });
+    await saveRefused({ ...store, fn, flag: { autosave: false }, p: persistence });
     expect(fn.log).toEqual(['schema']);
-    expect(p.status).toBe('error');
-    expect(p.hasRefusedContracts).toBe(false);
+    expect(persistence.status).toBe('error');
+    expect(persistence.hasRefusedContracts).toBe(false);
   });
 
   it('a sheet edited after the contracts were refused: still the contracts', async () => {
-    const s = setup(false);
+    const stage = setup(false);
 
-    s.editContracts();
-    await saveRefused(s);
-    s.editSchema();
-    expect(s.p.hasRefusedContracts).toBe(true);
+    stage.editContracts();
+    await saveRefused(stage);
+    stage.editSchema();
+    expect(stage.p.hasRefusedContracts).toBe(true);
   });
 
   it('the sheet refused and still unsaved, then the contracts alone refused: the sheet', async () => {
-    const s = setup(false);
+    const stage = setup(false);
 
-    s.editSchema();
-    await saveRefused(s);
-    await alone(s, false);
-    expect(s.p.status).toBe('error');
-    expect(s.p.hasRefusedContracts).toBe(false);
+    stage.editSchema();
+    await saveRefused(stage);
+    await alone(stage, false);
+    expect(stage.p.status).toBe('error');
+    expect(stage.p.hasRefusedContracts).toBe(false);
   });
 
   it('both refused, the sheet edit undone, the contracts refused again: the contracts', async () => {
-    const s = setup(false);
+    const stage = setup(false);
 
-    s.editSchema();
-    s.editContracts();
-    await saveRefused(s);
-    undoSchema(s);
-    await saveRefused(s);
-    expect(s.p.hasRefusedContracts).toBe(true);
+    stage.editSchema();
+    stage.editContracts();
+    await saveRefused(stage);
+    undoSchema(stage);
+    await saveRefused(stage);
+    expect(stage.p.hasRefusedContracts).toBe(true);
   });
 
   it('the bar left with the undone sheet edit: a later refusal of the contracts is theirs', async () => {
-    const s = setup(false);
+    const stage = setup(false);
 
-    s.editSchema();
-    await saveRefused(s);
-    undoSchema(s);
-    expect(s.p.lastError).toBeNull();
-    s.editSchema();
-    await alone(s, false);
-    expect(s.p.hasRefusedContracts).toBe(true);
+    stage.editSchema();
+    await saveRefused(stage);
+    undoSchema(stage);
+    expect(stage.p.lastError).toBeNull();
+    stage.editSchema();
+    await alone(stage, false);
+    expect(stage.p.hasRefusedContracts).toBe(true);
   });
 
   it('an edit of the sheet during the write does not revive its earlier refusal', async () => {
-    const s = setup(false);
+    const stage = setup(false);
 
-    s.editSchema();
-    s.editContracts();
-    await saveRefused(s);
-    undoSchema(s);
-    undoContracts(s);
-    s.editContracts();
-    const saving = s.p.save();
+    stage.editSchema();
+    stage.editContracts();
+    await saveRefused(stage);
+    undoSchema(stage);
+    undoContracts(stage);
+    stage.editContracts();
+    const saving = stage.p.save();
 
     await tick(0);
-    s.editSchema();
-    s.fn.fail('no space');
+    stage.editSchema();
+    stage.fn.fail('no space');
     await saving;
-    expect(s.p.hasRefusedContracts).toBe(true);
+    expect(stage.p.hasRefusedContracts).toBe(true);
   });
 
   it('a retry that passes ends it; the next refusal is judged anew', async () => {
-    const s = setup(false);
+    const stage = setup(false);
 
-    s.editContracts();
-    await saveRefused(s);
-    const saving = s.p.save();
+    stage.editContracts();
+    await saveRefused(stage);
+    const saving = stage.p.save();
 
     await tick(0);
-    s.fn.finish();
+    stage.fn.finish();
     await saving;
-    expect(s.p.lastError).toBeNull();
-    expect(s.p.hasRefusedContracts).toBe(false);
-    s.editSchema();
-    await saveRefused(s);
-    expect(s.p.hasRefusedContracts).toBe(false);
+    expect(stage.p.lastError).toBeNull();
+    expect(stage.p.hasRefusedContracts).toBe(false);
+    stage.editSchema();
+    await saveRefused(stage);
+    expect(stage.p.hasRefusedContracts).toBe(false);
   });
 
   it('the contracts alone written: their refusal is gone although the sheet is unsaved', async () => {
-    const s = await reversalRefused();
+    const stage = await reversalRefused();
 
-    undoContracts(s);
-    await alone(s, true);
-    expect(s.p.lastError).toBeNull();
-    expect(s.p.status).toBe('dirty');
+    undoContracts(stage);
+    await alone(stage, true);
+    expect(stage.p.lastError).toBeNull();
+    expect(stage.p.status).toBe('dirty');
   });
 
   it('the contracts alone written: the refusal of the unsaved sheet stays', async () => {
-    const s = setup(false);
+    const stage = setup(false);
 
-    s.editSchema();
-    await saveRefused(s);
-    await alone(s, true);
-    expect(s.p.status).toBe('error');
-    expect(s.p.lastError?.message).toBe('no space');
-    expect(s.p.hasRefusedContracts).toBe(false);
+    stage.editSchema();
+    await saveRefused(stage);
+    await alone(stage, true);
+    expect(stage.p.status).toBe('error');
+    expect(stage.p.lastError?.message).toBe('no space');
+    expect(stage.p.hasRefusedContracts).toBe(false);
   });
 
   // SSD-943: what the leave and close windows and the bar say, as one value
@@ -1026,62 +1028,62 @@ describe('which write the standing error speaks of (SSD-938)', () => {
   const said = ({ p }: Setup) => [p.failure?.error.message, p.failure?.isContractsOnly];
 
   it('both refused: the error of the sheet, the same object until it changes', async () => {
-    const s = setup(false);
+    const stage = setup(false);
 
-    expect(s.p.failure).toBeNull();
-    s.editSchema();
-    s.editContracts();
-    await bothRefused(s, 'sheet', 'contracts');
-    expect(s.p.lastError?.message).toBe('contracts');
-    expect(said(s)).toEqual(['sheet', false]);
-    expect(s.p.failure).toBe(s.p.failure);
+    expect(stage.p.failure).toBeNull();
+    stage.editSchema();
+    stage.editContracts();
+    await bothRefused(stage, 'sheet', 'contracts');
+    expect(stage.p.lastError?.message).toBe('contracts');
+    expect(said(stage)).toEqual(['sheet', false]);
+    expect(stage.p.failure).toBe(stage.p.failure);
   });
 
   it('the contracts alone refused: theirs', async () => {
-    const s = setup(false);
+    const stage = setup(false);
 
-    s.editContracts();
-    await saveRefused(s);
-    expect(said(s)).toEqual(['no space', true]);
-    expect(s.p.failure?.error).toBe(s.p.lastError);
+    stage.editContracts();
+    await saveRefused(stage);
+    expect(said(stage)).toEqual(['no space', true]);
+    expect(stage.p.failure?.error).toBe(stage.p.lastError);
   });
 
   it('the sheet refused and still unsaved: its error after the contracts alone, refused or written', async () => {
-    const s = setup(false);
+    const stage = setup(false);
 
-    s.editSchema();
-    const saving = s.p.save();
+    stage.editSchema();
+    const saving = stage.p.save();
 
     await tick(0);
-    s.fn.fail('sheet');
+    stage.fn.fail('sheet');
     await saving;
-    await alone(s, false);
-    expect(said(s)).toEqual(['sheet', false]);
-    await alone(s, true);
-    expect(said(s)).toEqual(['sheet', false]);
+    await alone(stage, false);
+    expect(said(stage)).toEqual(['sheet', false]);
+    await alone(stage, true);
+    expect(said(stage)).toEqual(['sheet', false]);
   });
 
   it('another project is told only while the last refusal says so', async () => {
-    const s = setup(false);
+    const stage = setup(false);
 
-    s.editSchema();
-    s.editContracts();
-    await bothRefused(s, 'sheet', elsewhere());
-    expect(said(s)).toEqual(['other project', false]);
-    await bothRefused(s, elsewhere(), 'contracts');
-    expect(said(s)).toEqual(['contracts', false]);
+    stage.editSchema();
+    stage.editContracts();
+    await bothRefused(stage, 'sheet', elsewhere());
+    expect(said(stage)).toEqual(['other project', false]);
+    await bothRefused(stage, elsewhere(), 'contracts');
+    expect(said(stage)).toEqual(['contracts', false]);
   });
 
   it('a retry that passes: nothing to say', async () => {
-    const s = setup(false);
+    const stage = setup(false);
 
-    s.editSchema();
-    await saveRefused(s);
-    const saving = s.p.save();
+    stage.editSchema();
+    await saveRefused(stage);
+    const saving = stage.p.save();
 
     await tick(0);
-    s.fn.finish();
+    stage.fn.finish();
     await saving;
-    expect(s.p.failure).toBeNull();
+    expect(stage.p.failure).toBeNull();
   });
 });

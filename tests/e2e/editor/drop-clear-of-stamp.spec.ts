@@ -2,27 +2,35 @@ import { expect, test, type Page } from '@playwright/test';
 import { canvasOf, dropNode, nodes, openEmptySheet, tid, type NodeType } from './support';
 
 type Box = { x: number; y: number; width: number; height: number };
-const overlap = (a: Box, b: Box) =>
-  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+function overlap(left: Box, right: Box) {
+  return (
+    left.x < right.x + right.width &&
+    right.x < left.x + left.width &&
+    left.y < right.y + right.height &&
+    right.y < left.y + left.height
+  );
+}
 
 async function expectClear(page: Page, node: ReturnType<Page['locator']>, label: string) {
   const sheet = (await canvasOf(page).boundingBox())!;
   const stamp = (await tid(page, 'title-block').boundingBox())!;
-  const b = (await node.boundingBox())!;
+  const nodeBox = (await node.boundingBox())!;
 
-  expect(b.x, `${label}: left in sheet`).toBeGreaterThanOrEqual(sheet.x - 0.5);
-  expect(b.y, `${label}: top in sheet`).toBeGreaterThanOrEqual(sheet.y - 0.5);
-  expect(b.x + b.width, `${label}: right in sheet`).toBeLessThanOrEqual(
+  expect(nodeBox.x, `${label}: left in sheet`).toBeGreaterThanOrEqual(sheet.x - 0.5);
+  expect(nodeBox.y, `${label}: top in sheet`).toBeGreaterThanOrEqual(sheet.y - 0.5);
+  expect(nodeBox.x + nodeBox.width, `${label}: right in sheet`).toBeLessThanOrEqual(
     sheet.x + sheet.width + 0.5,
   );
-  expect(b.y + b.height, `${label}: bottom in sheet`).toBeLessThanOrEqual(
+  expect(nodeBox.y + nodeBox.height, `${label}: bottom in sheet`).toBeLessThanOrEqual(
     sheet.y + sheet.height + 0.5,
   );
-  expect(overlap(b, stamp), `${label}: not under the stamp`).toBe(false);
+  expect(overlap(nodeBox, stamp), `${label}: not under the stamp`).toBe(false);
 }
 
-const num = async (page: Page, id: string) =>
-  Number(((await tid(page, id).textContent()) ?? '').replace(/[^0-9]/g, ''));
+async function num(page: Page, id: string) {
+  return Number(((await tid(page, id).textContent()) ?? '').replace(/[^0-9]/g, ''));
+}
 
 /**
  * Presses the zoom button until the first level at or beyond the target (below it when zooming out,
@@ -61,18 +69,18 @@ for (const vp of VIEWPORTS) {
       const sheet = (await canvasOf(page).boundingBox())!;
       const xs = [1, Math.floor(sheet.width / 2), Math.floor(sheet.width) - 1];
       const ys = [1, Math.floor(sheet.height / 2), Math.floor(sheet.height) - 1];
-      let n = 0;
+      let count = 0;
 
       for (const y of ys) {
         for (const x of xs) {
           const node = await dropNode(page, type, x, y);
 
-          n++;
+          count++;
           await expectClear(page, node, `${type} at ${x},${y}`);
         }
       }
 
-      expect(n).toBe(9);
+      expect(count).toBe(9);
       expect(await num(page, 'node-count')).toBe(9);
     });
   }
@@ -129,9 +137,9 @@ for (const zoom of [50, 200]) {
 
     for (const [i, node] of (await nodes(page).all()).entries()) {
       await expectClear(page, node, `enter ${i}`);
-      const b = (await node.boundingBox())!;
+      const nodeBox = (await node.boundingBox())!;
 
-      seen.add(`${Math.round(b.x)},${Math.round(b.y)}`);
+      seen.add(`${Math.round(nodeBox.x)},${Math.round(nodeBox.y)}`);
     }
 
     expect(seen.size, 'no stacking').toBe(6);
@@ -143,8 +151,8 @@ test('N1 negative: a free spot is not moved; an existing node is not moved', asy
   const sheet = (await canvasOf(page).boundingBox())!;
   const cx = Math.floor(sheet.width / 3);
   const cy = Math.floor(sheet.height / 3);
-  const a = await dropNode(page, 'service', cx, cy);
-  const ab = (await a.boundingBox())!;
+  const first = await dropNode(page, 'service', cx, cy);
+  const ab = (await first.boundingBox())!;
 
   expect(Math.abs(ab.x + ab.width / 2 - (sheet.x + cx))).toBeLessThanOrEqual(13);
   expect(Math.abs(ab.y + ab.height / 2 - (sheet.y + cy))).toBeLessThanOrEqual(13);
@@ -205,9 +213,9 @@ async function pressEnter(page: Page, count: number): Promise<Set<string>> {
 
   for (const [i, node] of (await nodes(page).all()).entries()) {
     await expectClear(page, node, `enter ${i}`);
-    const b = (await node.boundingBox())!;
+    const nodeBox = (await node.boundingBox())!;
 
-    seen.add(`${Math.round(b.x)},${Math.round(b.y)}`);
+    seen.add(`${Math.round(nodeBox.x)},${Math.round(nodeBox.y)}`);
   }
 
   return seen;

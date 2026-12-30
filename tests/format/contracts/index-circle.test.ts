@@ -23,8 +23,8 @@ describe('NFR-11 circle: index written by 0.1.0, read and written by the new ver
 
       expect(raw.edges.length).toBeGreaterThan(0);
 
-      for (const e of raw.edges) {
-        const keys = Object.keys(e);
+      for (const edge of raw.edges) {
+        const keys = Object.keys(edge);
 
         expect(keys[keys.length - 1]).toBe('contractCount');
       }
@@ -33,16 +33,16 @@ describe('NFR-11 circle: index written by 0.1.0, read and written by the new ver
 
   it.each(GOLDEN)('%s: parse then serialize gives the same bytes', (name) => {
     const text = readText(FIX, name);
-    const r = parseSchemaFile(text);
+    const result = parseSchemaFile(text);
 
-    expect(r.ok).toBe(true);
+    expect(result.ok).toBe(true);
 
-    if (!r.ok) {
+    if (!result.ok) {
       return;
     }
 
-    expect(r.warnings).toEqual([]);
-    expect(serializeSchema(r.data)).toBe(text);
+    expect(result.warnings).toEqual([]);
+    expect(serializeSchema(result.data)).toBe(text);
   });
 
   it.each(GOLDEN)(
@@ -50,27 +50,27 @@ describe('NFR-11 circle: index written by 0.1.0, read and written by the new ver
     (name) => {
       const text = readText(FIX, name);
       const raw = JSON.parse(text) as { edges: { id: string; contractCount: number }[] };
-      const r = parseSchemaFile(text);
+      const result = parseSchemaFile(text);
 
-      expect(r.ok).toBe(true);
+      expect(result.ok).toBe(true);
 
-      if (!r.ok) {
+      if (!result.ok) {
         return;
       }
 
-      expect(r.data.edges.map((e) => contractCount(e))).toEqual(
-        raw.edges.map((e) => e.contractCount),
+      expect(result.data.edges.map((edge) => contractCount(edge))).toEqual(
+        raw.edges.map((edge) => edge.contractCount),
       );
-      expect(r.data.edges.map((e) => e.contractCount)).toEqual(
-        raw.edges.map((e) => e.contractCount),
+      expect(result.data.edges.map((edge) => edge.contractCount)).toEqual(
+        raw.edges.map((edge) => edge.contractCount),
       );
     },
   );
 
   it.each(GOLDEN)('%s: the written file passes Ajv over schema/schema.schema.json', (name) => {
-    const v = ajvSchema(JSON.parse(readText(FIX, name)));
+    const schema = ajvSchema(JSON.parse(readText(FIX, name)));
 
-    expect(v.messages).toEqual([]);
+    expect(schema.messages).toEqual([]);
   });
 
   it('a stale or invalid index on disk is dropped on write: the next write is the file without the key (C-18)', () => {
@@ -78,15 +78,15 @@ describe('NFR-11 circle: index written by 0.1.0, read and written by the new ver
 
     raw.edges[0]!.contractCount = 0;
     raw.edges[1]!.contractCount = '3';
-    const r = parseSchemaFile(JSON.stringify(raw));
+    const result = parseSchemaFile(JSON.stringify(raw));
 
-    expect(r.ok).toBe(true);
+    expect(result.ok).toBe(true);
 
-    if (!r.ok) {
+    if (!result.ok) {
       return;
     }
 
-    const out = JSON.parse(serializeSchema(r.data)) as { edges: Record<string, unknown>[] };
+    const out = JSON.parse(serializeSchema(result.data)) as { edges: Record<string, unknown>[] };
 
     expect('contractCount' in out.edges[0]!).toBe(false);
     expect('contractCount' in out.edges[1]!).toBe(false);

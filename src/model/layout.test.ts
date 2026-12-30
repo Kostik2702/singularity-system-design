@@ -7,7 +7,9 @@ function schemaWith(layout: Record<string, unknown>): Pick<SchemaFile, 'layout'>
 }
 
 // JSON.parse makes "__proto__" an own key, the way a parsed file can carry one.
-const parsedKeys = <T>(json: string) => JSON.parse(json) as Record<string, T>;
+function parsedKeys<Value>(json: string) {
+  return JSON.parse(json) as Record<string, Value>;
+}
 
 describe('nodePosition', () => {
   const schema = schemaWith({ nodes: { a: { x: 1, y: 2 } } });
@@ -70,27 +72,27 @@ describe('samePoints', () => {
 
   // A shorter first list has no point that differs, so `every` alone would call it equal: only the length check rejects it.
   it('is false when the first list is shorter, empty or a prefix of the second', () => {
-    const p = { x: 1, y: 2 };
-    const q = { x: 3, y: 4 };
+    const point = { x: 1, y: 2 };
+    const second = { x: 3, y: 4 };
 
-    expect(hasSamePoints([], [p])).toBe(false);
-    expect(hasSamePoints([p], [p, q])).toBe(false);
+    expect(hasSamePoints([], [point])).toBe(false);
+    expect(hasSamePoints([point], [point, second])).toBe(false);
   });
 
   it('is false when the first list is longer', () => {
-    const p = { x: 1, y: 2 };
-    const q = { x: 3, y: 4 };
+    const point = { x: 1, y: 2 };
+    const second = { x: 3, y: 4 };
 
-    expect(hasSamePoints([p, q], [p])).toBe(false);
-    expect(hasSamePoints([p], [])).toBe(false);
+    expect(hasSamePoints([point, second], [point])).toBe(false);
+    expect(hasSamePoints([point], [])).toBe(false);
   });
 
   it('is false for another coordinate or another order', () => {
     expect(hasSamePoints([{ x: 1, y: 2 }], [{ x: 1, y: 3 }])).toBe(false);
     expect(hasSamePoints([{ x: 1, y: 2 }], [{ x: 2, y: 2 }])).toBe(false);
-    const a = { x: 1, y: 1 };
-    const b = { x: 2, y: 2 };
+    const first = { x: 1, y: 1 };
+    const second = { x: 2, y: 2 };
 
-    expect(hasSamePoints([a, b], [b, a])).toBe(false);
+    expect(hasSamePoints([first, second], [second, first])).toBe(false);
   });
 });

@@ -71,15 +71,17 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const NOW = () => new Date(2020, 0, 2, 12);
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
 
-/** Alpha with one http edge e1 (a -> b) that promises one contract; `c` is the text at the contracts path. */
-async function open(c?: string) {
+/** Alpha with one http edge e1 (a -> b) that promises one contract; `contracts` is the text at the contracts path. */
+async function open(contracts?: string) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
-    await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }),
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
   );
-  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
+  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now }));
 
   project = first.project;
   const schemaId = first.schema.id;
@@ -97,12 +99,12 @@ async function open(c?: string) {
     },
   });
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: NOW }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
 
   await storage.writeText(
     cPath,
-    c ??
+    contracts ??
       serializeContracts({
         formatVersion: 1,
         schemaId,
@@ -124,10 +126,21 @@ async function open(c?: string) {
   return { storage, cPath, schemaId, store: () => probe.store! };
 }
 
-const pickE1 = () => fireEvent.click(screen.getByTestId('pick-e1'));
-const entry = () => screen.getByTestId('contracts-entry');
-const sheet = () => document.querySelector('.react-flow');
-const inContracts = () => screen.queryByRole('heading', { level: 1, name: /^Contracts:/ });
+function pickE1() {
+  return fireEvent.click(screen.getByTestId('pick-e1'));
+}
+
+function entry() {
+  return screen.getByTestId('contracts-entry');
+}
+
+function sheet() {
+  return document.querySelector('.react-flow');
+}
+
+function inContracts() {
+  return screen.queryByRole('heading', { level: 1, name: /^Contracts:/ });
+}
 
 async function enter() {
   fireEvent.click(entry());
@@ -140,14 +153,15 @@ async function back() {
   await waitFor(() => expect(sheet()).not.toBeNull());
 }
 
-const editTitle = (store: EditorStore) =>
-  store.getState().dispatch({
+function editTitle(store: EditorStore) {
+  return store.getState().dispatch({
     type: 'setContractValue',
     edgeId: 'e1',
     contractId: 'c1',
     path: ['title'],
     value: 'edited',
   });
+}
 
 describe('M6: the tone of the "!" pill of a blocked entry button (ux.md: danger; warning for a newer version)', () => {
   it('control: a readable file gives the number and no "!"', async () => {
@@ -223,13 +237,13 @@ describe('M12: the entry button takes the focus on EVERY return (FR-119)', () =>
 
 describe('M13: Ctrl+S in the contracts view (FR-101)', () => {
   it('writes C, keeps the view and the focus; a plain "s" writes nothing', async () => {
-    const w = await open();
+    const world = await open();
 
     pickE1();
     await enter();
-    editTitle(w.store());
+    editTitle(world.store());
     const read = async () =>
-      JSON.parse(await w.storage.readText(w.cPath)).edges.e1[0].title as string | undefined;
+      JSON.parse(await world.storage.readText(world.cPath)).edges.e1[0].title as string | undefined;
     const save = screen.getByTestId('btn-save');
 
     save.focus();

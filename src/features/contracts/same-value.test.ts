@@ -37,14 +37,14 @@ describe('sameValue', () => {
   });
 
   it('функции, экземпляры классов и элементы React - только по ссылке', () => {
-    const f = () => 1;
+    const field = () => 1;
 
-    expect(isSameValue({ run: f }, { run: f })).toBe(true);
-    expect(isSameValue({ run: f }, { run: () => 1 })).toBe(false);
+    expect(isSameValue({ run: field }, { run: field })).toBe(true);
+    expect(isSameValue({ run: field }, { run: () => 1 })).toBe(false);
     expect(isSameValue(new Date(0), new Date(0))).toBe(false);
-    const d = new Date(0);
+    const date = new Date(0);
 
-    expect(isSameValue(d, d)).toBe(true);
+    expect(isSameValue(date, date)).toBe(true);
     expect(isSameValue(createElement('b', null, 'x'), createElement('b', null, 'x'))).toBe(false);
     expect(isSameValue({ node: createElement('b') }, { node: createElement('b') })).toBe(false);
   });

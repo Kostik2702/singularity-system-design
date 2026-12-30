@@ -35,7 +35,7 @@ afterEach(cleanup);
 
 const REMOVED = /was removed from the project outside this window/;
 
-async function stage(autosave = false) {
+async function createStage(autosave = false) {
   const storage = new MemoryStorage();
   let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
 
@@ -44,7 +44,7 @@ async function stage(autosave = false) {
   }
 
   const MANIFEST = `${project.dir}/project.json`;
-  const X = `${project.dir}/schemas/x.json`;
+  const sheetPathX = `${project.dir}/schemas/x.json`;
 
   render(
     <AppContextProvider
@@ -55,13 +55,13 @@ async function stage(autosave = false) {
   );
   await screen.findByText('edit sheet');
   const manifest = await storage.readText(MANIFEST);
-  const file = await storage.readText(X);
+  const file = await storage.readText(sheetPathX);
   const user = userEvent.setup();
 
   return {
     storage,
     user,
-    X,
+    X: sheetPathX,
     MANIFEST,
     manifest,
     file,
@@ -69,9 +69,9 @@ async function stage(autosave = false) {
     drop: async () => {
       const raw = JSON.parse(manifest) as { schemas: { name: string }[] };
 
-      raw.schemas = raw.schemas.filter((e) => e.name !== 'X');
+      raw.schemas = raw.schemas.filter((schema) => schema.name !== 'X');
       await storage.writeText(MANIFEST, JSON.stringify(raw));
-      await storage.remove(X);
+      await storage.remove(sheetPathX);
     },
     /** Renames the other schema: the write tells the window that X is gone. */
     learn: async () => {
@@ -86,45 +86,50 @@ async function stage(autosave = false) {
   };
 }
 
-const quiet = () => act(() => new Promise((resolve) => setTimeout(resolve, 600)));
-const saveButton = () => screen.findByRole('button', { name: 'Save diagram' });
+function quiet() {
+  return act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+}
+
+function saveButton() {
+  return screen.findByRole('button', { name: 'Save diagram' });
+}
 
 describe('the lost open schema without edits (FR-12, FR-20)', () => {
   it('has a bar whose button writes it back, with no window after it', async () => {
-    const s = await stage();
+    const stage = await createStage();
 
-    await s.drop();
-    await s.learn();
-    await s.user.click(await saveButton());
-    await waitFor(async () => expect(await s.storage.exists(s.X)).toBe(true));
+    await stage.drop();
+    await stage.learn();
+    await stage.user.click(await saveButton());
+    await waitFor(async () => expect(await stage.storage.exists(stage.X)).toBe(true));
     await waitFor(() => expect(screen.queryByText(REMOVED)).toBeNull());
     await quiet();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('leaves the files of one that is back on disk alone (G-44)', async () => {
-    const s = await stage();
+    const stage = await createStage();
 
-    await s.drop();
-    await s.learn();
+    await stage.drop();
+    await stage.learn();
     const button = await saveButton();
-    const other = s.file.replace('"X"', '"Returned"');
+    const other = stage.file.replace('"X"', '"Returned"');
 
-    await s.storage.writeText(s.MANIFEST, s.manifest);
-    await s.storage.writeText(s.X, other);
-    await s.user.click(button);
+    await stage.storage.writeText(stage.MANIFEST, stage.manifest);
+    await stage.storage.writeText(stage.X, other);
+    await stage.user.click(button);
     await waitFor(() => expect(screen.queryByText(REMOVED)).toBeNull());
-    expect(await s.storage.readText(s.X)).toBe(other);
-    expect(await s.storage.readText(s.MANIFEST)).toBe(s.manifest);
+    expect(await stage.storage.readText(stage.X)).toBe(other);
+    expect(await stage.storage.readText(stage.MANIFEST)).toBe(stage.manifest);
   });
 
   it('closes by its cross until the next loss', async () => {
-    const s = await stage();
+    const stage = await createStage();
 
-    await s.drop();
-    await s.learn();
+    await stage.drop();
+    await stage.learn();
     await saveButton();
-    await s.user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    await stage.user.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(REMOVED)).toBeNull();
     expect(document.activeElement).not.toBe(document.body);
   });
@@ -132,43 +137,45 @@ describe('the lost open schema without edits (FR-12, FR-20)', () => {
 
 describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
   it('comes after the write that brought the schema back, and "Keep" only closes it', async () => {
-    const s = await stage();
+    const stage = await createStage();
 
-    await s.drop();
-    await s.editAndSave();
+    await stage.drop();
+    await stage.editAndSave();
     expect((await screen.findByRole('dialog', {}, { timeout: 2000 })).textContent).toContain('“X”');
     const keep = screen.getByRole('button', { name: 'Keep' });
 
     expect(document.activeElement).toBe(keep);
-    await s.user.click(keep);
+    await stage.user.click(keep);
     await quiet();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(await s.storage.exists(s.X)).toBe(true);
+    expect(await stage.storage.exists(stage.X)).toBe(true);
   });
 
   it('waits while the focus is in a text field', async () => {
-    const s = await stage(true);
+    const stage = await createStage(true);
 
-    await s.drop();
-    await s.user.click(screen.getByText('edit sheet'));
-    await s.user.click(screen.getByRole('button', { name: 'New diagram' }));
-    await waitFor(async () => expect(await s.storage.exists(s.X)).toBe(true), { timeout: 3000 });
+    await stage.drop();
+    await stage.user.click(screen.getByText('edit sheet'));
+    await stage.user.click(screen.getByRole('button', { name: 'New diagram' }));
+    await waitFor(async () => expect(await stage.storage.exists(stage.X)).toBe(true), {
+      timeout: 3000,
+    });
     await quiet();
     expect(screen.queryByRole('dialog')).toBeNull();
-    await s.user.keyboard('{Escape}');
+    await stage.user.keyboard('{Escape}');
     expect(await screen.findByRole('dialog', {}, { timeout: 2000 })).toBeTruthy();
   });
 
   it('"Delete diagram" asks the usual question and deletes it', async () => {
-    const s = await stage();
+    const stage = await createStage();
 
-    await s.drop();
-    await s.editAndSave();
-    await s.user.click(
+    await stage.drop();
+    await stage.editAndSave();
+    await stage.user.click(
       await screen.findByRole('button', { name: 'Delete diagram' }, { timeout: 2000 }),
     );
-    await s.user.click(await screen.findByRole('button', { name: 'Delete' }));
-    await waitFor(async () => expect(await s.storage.exists(s.X)).toBe(false));
+    await stage.user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await waitFor(async () => expect(await stage.storage.exists(stage.X)).toBe(false));
     // the open one is gone and its neighbour opened: the focus is on that row, as after a delete from the list
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Z' })),
@@ -178,10 +185,10 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
   it.each(['Keep', 'Delete diagram'])(
     '"%s" ignores the second click of a double one (FR-17)',
     async (name) => {
-      const s = await stage();
+      const stage = await createStage();
 
-      await s.drop();
-      await s.editAndSave();
+      await stage.drop();
+      await stage.editAndSave();
       const button = await screen.findByRole('button', { name }, { timeout: 2000 });
 
       fireEvent.click(button, { detail: 2 });
@@ -189,7 +196,7 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
       await quiet();
       expect(screen.getByRole('button', { name })).toBe(button);
       expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
-      await s.user.click(button);
+      await stage.user.click(button);
       await quiet();
       expect(screen.queryByRole('button', { name })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Delete' }) !== null).toBe(name !== 'Keep');

@@ -18,18 +18,22 @@ import { expectNameKeepsAtDelete } from './held-by-name';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
-const at = (iso: string) => ({ now: () => new Date(iso) });
 
-function ok<T>(r: { ok: true; value: T } | { ok: false; error: unknown }): T {
-  if (!r.ok) {
-    throw new Error(`expected ok, got ${JSON.stringify(r.error)}`);
-  }
-
-  return r.value;
+function at(iso: string) {
+  return { now: () => new Date(iso) };
 }
 
-const cText = (schemaId: string, extra = '') =>
-  `{\n  "formatVersion": 1,\n  "schemaId": ${JSON.stringify(schemaId)},\n  "edges": {\n    "e_1": [\n      {\n        "id": "c_1",\n        "form": "http",\n        "method": "GET",\n        "path": "/x${extra}"\n      }\n    ]\n  }\n}\n`;
+function ok<Value>(result: { ok: true; value: Value } | { ok: false; error: unknown }): Value {
+  if (!result.ok) {
+    throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
+  }
+
+  return result.value;
+}
+
+function cText(schemaId: string, extra = '') {
+  return `{\n  "formatVersion": 1,\n  "schemaId": ${JSON.stringify(schemaId)},\n  "edges": {\n    "e_1": [\n      {\n        "id": "c_1",\n        "form": "http",\n        "method": "GET",\n        "path": "/x${extra}"\n      }\n    ]\n  }\n}\n`;
+}
 
 interface World {
   b: Backend;
@@ -40,91 +44,110 @@ interface World {
 const worlds: Backend[] = [];
 
 afterEach(async () => {
-  for (const b of worlds.splice(0)) {
-    await b.cleanup();
+  for (const backend of worlds.splice(0)) {
+    await backend.cleanup();
   }
 });
 
-async function world(
+async function createWorld(
   kind: 'memory' | 'disk',
-  wrap?: (s: StorageAdapter) => StorageAdapter,
+  wrap?: (storage: StorageAdapter) => StorageAdapter,
 ): Promise<World> {
-  const b = await createBackend(kind, wrap);
+  const backend = await createBackend(kind, wrap);
 
-  worlds.push(b);
-  const p = ok(await createProject(b.adapter, { root: b.root, name: 'Proj' }, at(T0)));
+  worlds.push(backend);
+  const project = ok(
+    await createProject(backend.adapter, { root: backend.root, name: 'Proj' }, at(T0)),
+  );
 
-  return { b, a: b.adapter, dir: p.dir, schemas: b.adapter.join(p.dir, 'schemas') };
+  return {
+    b: backend,
+    a: backend.adapter,
+    dir: project.dir,
+    schemas: backend.adapter.join(project.dir, 'schemas'),
+  };
 }
 
-async function manifest(
-  w: World,
+async function readManifest(
+  world: World,
 ): Promise<{ schemas: Array<Record<string, unknown>> } & Record<string, unknown>> {
-  return JSON.parse(await w.a.readText(w.a.join(w.dir, 'project.json')));
+  return JSON.parse(await world.a.readText(world.a.join(world.dir, 'project.json')));
 }
 
-async function writeManifestRaw(w: World, m: unknown): Promise<void> {
-  await w.a.writeText(w.a.join(w.dir, 'project.json'), JSON.stringify(m, null, 2) + '\n');
+async function writeManifestRaw(world: World, message: unknown): Promise<void> {
+  await world.a.writeText(
+    world.a.join(world.dir, 'project.json'),
+    JSON.stringify(message, null, 2) + '\n',
+  );
 }
 
 /** Adds schemas through the product, then rewrites their `file` fields by hand (as a person or agent would). */
 async function projectWith(
-  w: World,
+  world: World,
   files: string[],
   writeS: boolean[] = files.map(() => true),
 ): Promise<Project> {
-  let p = ok(await openProject(w.a, w.dir));
+  let project = ok(await openProject(world.a, world.dir));
 
   for (let i = 0; i < files.length; i++) {
-    p = ok(await createSchema({ adapter: w.a, project: p }, `S${i}`, at(T0))).project;
+    project = ok(await createSchema({ adapter: world.a, project }, `S${i}`, at(T0))).project;
   }
 
-  const m = await manifest(w);
+  const manifest = await readManifest(world);
 
   for (let i = 0; i < files.length; i++) {
-    const old = m.schemas[i]!.file as string;
-    const text = await w.a.readText(w.a.join(w.dir, old));
+    const old = manifest.schemas[i]!.file as string;
+    const text = await world.a.readText(world.a.join(world.dir, old));
 
-    await w.a.remove(w.a.join(w.dir, old));
-    m.schemas[i]!.file = files[i];
+    await world.a.remove(world.a.join(world.dir, old));
+    manifest.schemas[i]!.file = files[i];
 
     if (writeS[i]) {
       const segs = files[i]!.split('/');
 
       if (segs.length > 2) {
-        await w.a.mkdir(w.a.join(w.dir, ...segs.slice(0, -1)));
+        await world.a.mkdir(world.a.join(world.dir, ...segs.slice(0, -1)));
       }
 
-      await w.a.writeText(w.a.join(w.dir, ...segs), text);
+      await world.a.writeText(world.a.join(world.dir, ...segs), text);
     }
   }
 
-  await writeManifestRaw(w, m);
+  await writeManifestRaw(world, manifest);
 
-  return ok(await openProject(w.a, w.dir));
+  return ok(await openProject(world.a, world.dir));
 }
 
-const names = async (w: World, dir = w.schemas) => (await w.a.list(dir)).map((e) => e.name).sort();
-const put = (w: World, name: string, text: string) =>
-  w.a.writeText(w.a.join(w.schemas, name), text);
+async function names(world: World, dir = world.schemas) {
+  return (await world.a.list(dir)).map((entry) => entry.name).sort();
+}
+
+function put(world: World, name: string, text: string) {
+  return world.a.writeText(world.a.join(world.schemas, name), text);
+}
 
 for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] witness K8.5`, () => {
     it('K8.5 Q: deleting entry "schemas/foo" must not remove the C that is also contractsFileOf of live "schemas/foo.json"', async () => {
-      const w = await world(kind);
-      const p = await projectWith(w, ['schemas/foo', 'schemas/foo.json']);
-      const deadId = p.manifest.schemas[0]!.id;
-      const liveId = p.manifest.schemas[1]!.id;
+      const world = await createWorld(kind);
+      const project = await projectWith(world, ['schemas/foo', 'schemas/foo.json']);
+      const deadId = project.manifest.schemas[0]!.id;
+      const liveId = project.manifest.schemas[1]!.id;
 
-      await put(w, 'foo.contracts.json', cText(liveId));
-      await expectNameKeepsAtDelete(w.a, p, deadId, w.a.join(w.schemas, 'foo.contracts.json'));
+      await put(world, 'foo.contracts.json', cText(liveId));
+      await expectNameKeepsAtDelete(
+        world.a,
+        project,
+        deadId,
+        world.a.join(world.schemas, 'foo.contracts.json'),
+      );
 
       // SSD-509: "foo" and "foo.json" share one C, so neither reads it while both are listed
       for (const [own, other] of [
         [liveId, deadId],
         [deadId, liveId],
       ] as const) {
-        const refused = await loadContracts({ adapter: w.a, project: p }, own);
+        const refused = await loadContracts({ adapter: world.a, project }, own);
 
         expect(refused.ok).toBe(false);
         expect(!refused.ok && refused.error).toMatchObject({
@@ -135,23 +158,25 @@ for (const kind of ['memory', 'disk'] as const) {
       }
 
       const after = ok(
-        await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[0]!.id, at(T1)),
+        await deleteSchema({ adapter: world.a, project }, project.manifest.schemas[0]!.id, at(T1)),
       );
 
       // openProject keeps this file (condition c); deleteSchema should not be less careful than the cleanup
-      expect((await names(w)).includes('foo.contracts.json')).toBe(true);
-      expect(ok(await loadContracts({ adapter: w.a, project: after }, liveId)).kind).toBe('ours');
+      expect((await names(world)).includes('foo.contracts.json')).toBe(true);
+      expect(ok(await loadContracts({ adapter: world.a, project: after }, liveId)).kind).toBe(
+        'ours',
+      );
     });
   });
 }
 
 describe('witness K7.5', () => {
   it('K7.5 Q: entry "schemas/orders" (no .json) has C orders.contracts.json; a new "Orders" must not share it', async () => {
-    const w = await world('memory');
-    let p = await projectWith(w, ['schemas/orders']);
+    const world = await createWorld('memory');
+    let project = await projectWith(world, ['schemas/orders']);
 
-    p = ok(await createSchema({ adapter: w.a, project: p }, 'Orders', at(T1))).project;
-    expect(p.manifest.schemas[1]!.file).not.toBe('schemas/orders.json');
+    project = ok(await createSchema({ adapter: world.a, project }, 'Orders', at(T1))).project;
+    expect(project.manifest.schemas[1]!.file).not.toBe('schemas/orders.json');
   });
 });
 
@@ -163,25 +188,27 @@ describe('K6.8 Unicode normalisation on the real disk', () => {
   const pair = [`${nfc}.contracts.json`, `${nfd}.contracts.json`] as const;
 
   it('entry "schemas/café.json" (NFC); C stored with an NFD name is the same file for the reader (absent where the disk tells the names apart) and must survive open', async () => {
-    const w = await world('disk');
-    const folds = await foldsNames(w.a, w.schemas, ...pair);
-    const p = await projectWith(w, [`schemas/${nfc}.json`]);
-    const id = p.manifest.schemas[0]!.id;
-    const c = path.join(w.schemas, `${nfd}.contracts.json`);
+    const world = await createWorld('disk');
+    const folds = await foldsNames(world.a, world.schemas, ...pair);
+    const project = await projectWith(world, [`schemas/${nfc}.json`]);
+    const id = project.manifest.schemas[0]!.id;
+    const contractsPath = path.join(world.schemas, `${nfd}.contracts.json`);
 
-    await fs.writeFile(c, cText(id));
-    const before = ok(await loadContracts({ adapter: w.a, project: p }, id));
+    await fs.writeFile(contractsPath, cText(id));
+    const before = ok(await loadContracts({ adapter: world.a, project }, id));
 
     expect(before.kind).toBe(folds ? 'ours' : 'absent');
-    ok(await openProject(w.a, w.dir));
-    const after = ok(await loadContracts({ adapter: w.a, project: p }, id));
+    ok(await openProject(world.a, world.dir));
+    const after = ok(await loadContracts({ adapter: world.a, project }, id));
 
     expect(after.kind).toBe(before.kind);
-    expect(await fs.readFile(c, 'utf8')).toBe(cText(id));
+    expect(await fs.readFile(contractsPath, 'utf8')).toBe(cText(id));
   });
   it('control: the probe of the NFC and NFD names tells what the disk does (macOS default: one name)', async () => {
-    const w = await world('disk');
+    const world = await createWorld('disk');
 
-    expect(await foldsNames(w.a, w.schemas, ...pair)).toBe(await mustFold(w.schemas, ...pair));
+    expect(await foldsNames(world.a, world.schemas, ...pair)).toBe(
+      await mustFold(world.schemas, ...pair),
+    );
   });
 });

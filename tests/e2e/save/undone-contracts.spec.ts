@@ -27,19 +27,24 @@ const MESSAGE = {
   channel: 'orders',
   direction: 'forward',
 };
-const nameField = (page: Page) =>
-  page.getByRole('textbox', { name: 'Message name', exact: true }).first();
+
+function nameField(page: Page) {
+  return page.getByRole('textbox', { name: 'Message name', exact: true }).first();
+}
 
 /** Файл хранилища страницы, каким его видит приложение: стирания у тестовой ручки нет, файл убирают из карты. */
-const live = (page: Page, path: string): Promise<boolean> =>
-  page.evaluate((p) => [...window.__MAPS__!].some((map) => map.has(p)), path);
+function live(page: Page, path: string): Promise<boolean> {
+  return page.evaluate((filePath) => [...window.__MAPS__!].some((map) => map.has(filePath)), path);
+}
 
 /** Правка контракта, схема возвращена переименованием, автосохранение выключено. */
 async function returned(page: Page) {
   const errors: string[] = [];
 
-  page.on('console', (m) => (m.type() === 'error' ? errors.push(m.text()) : undefined));
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (message) =>
+    message.type() === 'error' ? errors.push(message.text()) : undefined,
+  );
+  page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => {
     const maps = (window.__MAPS__ = new Set());
     const set = Map.prototype.set;
@@ -63,7 +68,7 @@ async function returned(page: Page) {
 
   const manifest = cPath.replace(/\/schemas\/.*$/, '/project.json');
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
-  const rest = raw.schemas.filter((s) => !paths.sPath.endsWith(s.file));
+  const rest = raw.schemas.filter((schema) => !paths.sPath.endsWith(schema.file));
 
   expect(rest).toHaveLength(raw.schemas.length - 1);
   await page.evaluate(

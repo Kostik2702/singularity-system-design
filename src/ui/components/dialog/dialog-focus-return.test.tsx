@@ -30,8 +30,8 @@ function Harness() {
   const [byKey, setByKey] = useState(false);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'o') {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'o') {
         setByKey(true);
       }
     };
@@ -113,9 +113,9 @@ describe('Dialog: возврат фокуса на триггер Select', () =>
     const outside = screen.getByRole('button', { name: 'Outside' });
     // До слушателей document доходит только фокус на пункте списка, поэтому единственное, что запомнено, —
     // триггер по этому фокусу; остальные перемещения фокуса его не затирают.
-    const hide = (e: FocusEvent) => {
-      if (!(e.target as Element).closest('[role="listbox"]')) {
-        e.stopPropagation();
+    const hide = (event: FocusEvent) => {
+      if (!(event.target as Element).closest('[role="listbox"]')) {
+        event.stopPropagation();
       }
     };
 

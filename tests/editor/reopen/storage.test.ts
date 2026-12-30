@@ -2,7 +2,17 @@
 // SSD-805 (tester): the cleanup of the temporary files at the open and the writes of the project (S-5, S-9, S-10).
 import { describe, expect, it } from 'vitest';
 import { loadSchema, openProject, renameSchema, saveSchema } from '@/storage/projects';
-import { DIR, TempDisk, X, calm, folder, ok, openScreen, putProject, watch } from './support';
+import {
+  DIR,
+  TempDisk,
+  CONTRACTS_PATH_X,
+  calm,
+  folder,
+  ok,
+  openScreen,
+  putProject,
+  watch,
+} from './support';
 
 async function closed() {
   const disk = new TempDisk();
@@ -20,14 +30,14 @@ describe('S-5 the first of two opens is late, and the project is written already
   ] as const)('it stands at %s', async (_where, op, path, file) => {
     const { disk, files } = await closed();
     const project = ok(await openProject(disk, DIR));
-    const parked = disk.hold(op, (p) => p === path);
+    const parked = disk.hold(op, (filePath) => filePath === path);
     const open = watch(openProject(disk, DIR), 'opened');
 
     await calm();
     expect(parked.reached()).toBe(true);
     const write = disk.hold('writeText', `/${file}`, 'temp');
     const renaming = watch(
-      renameSchema({ adapter: disk, project }, { schemaId: X.id, name: 'Renamed' }),
+      renameSchema({ adapter: disk, project }, { schemaId: CONTRACTS_PATH_X.id, name: 'Renamed' }),
       'the renaming',
     );
 
@@ -39,8 +49,8 @@ describe('S-5 the first of two opens is late, and the project is written already
     ok(await renaming.end());
     ok(await open.end());
     expect(disk.stolen).toEqual([]);
-    expect(await files.json(X.file)).toMatchObject({ name: 'Renamed' });
-    expect((await files.manifest()).schemas.map((e) => e.name)).toEqual(['Renamed', 'Y']);
+    expect(await files.json(CONTRACTS_PATH_X.file)).toMatchObject({ name: 'Renamed' });
+    expect((await files.manifest()).schemas.map((entry) => entry.name)).toEqual(['Renamed', 'Y']);
     expect(await files.temps()).toEqual([]);
   });
 });
@@ -52,8 +62,8 @@ describe('S-9 the leftovers go at the first open, what is not ours stays', () =>
   it.each(['nothing is written', 'the final save is held, and let go after the call'] as const)(
     '%s',
     async (going) => {
-      const s = await openScreen({ autosave: true });
-      const { inner } = s.disk;
+      const screen = await openScreen({ autosave: true });
+      const { inner } = screen.disk;
 
       for (const at of [DIR, `${DIR}/schemas`]) {
         for (const name of [...LEFT, ...FOREIGN]) {
@@ -65,30 +75,34 @@ describe('S-9 the leftovers go at the first open, what is not ours stays', () =>
         await inner.writeText(`${at}/nested/.deep.json.k3.tmp`, 'deep');
       }
 
-      const before = await s.files.all();
+      const before = await screen.files.all();
 
-      expect(Object.keys(before).filter((n) => LEFT.some((l) => n.endsWith(l)))).toHaveLength(4);
+      expect(
+        Object.keys(before).filter((key) => LEFT.some((suffix) => key.endsWith(suffix))),
+      ).toHaveLength(4);
       const busy = going !== 'nothing is written';
 
       if (busy) {
-        s.addNode('N');
+        screen.addNode('N');
       }
 
-      const held = s.disk.hold('writeText', '/x.json', 'temp');
-      const open = s.closeAndOpen();
+      const held = screen.disk.hold('writeText', '/x.json', 'temp');
+      const open = screen.closeAndOpen();
 
       await calm();
       expect(held.reached()).toBe(busy);
       held.release();
       ok(await open.end());
 
-      const kept = Object.keys(before).filter((n) => !LEFT.some((l) => n.endsWith(l)));
-      const after = await s.files.all();
+      const kept = Object.keys(before).filter(
+        (key) => !LEFT.some((suffix) => key.endsWith(suffix)),
+      );
+      const after = await screen.files.all();
 
       expect(Object.keys(after).sort()).toEqual(kept.sort());
 
       for (const name of kept.filter(
-        (n) => FOREIGN.some((f) => n.endsWith(f)) || n.includes('.deep'),
+        (path) => FOREIGN.some((file) => path.endsWith(file)) || path.includes('.deep'),
       )) {
         expect(after[name]).toBe(before[name]);
       }
@@ -97,7 +111,7 @@ describe('S-9 the leftovers go at the first open, what is not ours stays', () =>
         expect(await inner.exists(`${at}/.dirnamed.k4.tmp`)).toBe(true);
       }
 
-      expect((await s.files.nodes()).includes('N')).toBe(busy);
+      expect((await screen.files.nodes()).includes('N')).toBe(busy);
     },
   );
 });
@@ -112,9 +126,9 @@ describe('S-10 a cleanup that is refused stops neither the open nor the next sav
 
     await disk.inner.writeText(`${DIR}/.p.json.k1a.tmp`, 'left');
     await disk.inner.writeText(`${DIR}/schemas/.x.json.k1b.tmp`, 'left');
-    disk.failOn(op, (p) => p === path, 1);
+    disk.failOn(op, (filePath) => filePath === path, 1);
     const project = ok(await watch(openProject(disk, DIR), 'opened').end());
-    const schema = ok(await loadSchema(disk, project, X.id));
+    const schema = ok(await loadSchema(disk, project, CONTRACTS_PATH_X.id));
     const node = { id: 'n_N', type: 'service', name: 'N' } as (typeof schema.nodes)[number];
     const edited = {
       ...schema,

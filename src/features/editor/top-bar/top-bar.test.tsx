@@ -54,7 +54,7 @@ describe('TopBar', () => {
   });
 
   it('каждая кнопка вызывает свой обработчик ровно один раз', async () => {
-    const p = setup();
+    const view = setup();
     const handlers = [
       'onUndo',
       'onRedo',
@@ -76,8 +76,8 @@ describe('TopBar', () => {
       await userEvent.click(click[name]());
 
       for (const other of handlers) {
-        expect(p[other], `${name} -> ${other}`).toHaveBeenCalledTimes(other === name ? 1 : 0);
-        p[other].mockClear();
+        expect(view[other], `${name} -> ${other}`).toHaveBeenCalledTimes(other === name ? 1 : 0);
+        view[other].mockClear();
       }
     }
   });
@@ -97,7 +97,9 @@ describe('TopBar', () => {
     const platform = (name: string) =>
       Object.defineProperty(navigator, 'platform', { value: name, configurable: true });
 
-    afterEach(() => void Reflect.deleteProperty(navigator, 'platform'));
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'platform');
+    });
 
     it.each([
       ['btn-undo', 'Отменить (Ctrl+Z)'],
@@ -156,7 +158,7 @@ describe('TopBar', () => {
   });
 
   it('при canUndo и canRedo false отмена и повтор выключены и не вызывают обработчик', async () => {
-    const p = setup({ canUndo: false, canRedo: false });
+    const view = setup({ canUndo: false, canRedo: false });
     const undo = screen.getByTestId<HTMLButtonElement>('btn-undo');
     const redo = screen.getByTestId<HTMLButtonElement>('btn-redo');
 
@@ -170,8 +172,8 @@ describe('TopBar', () => {
       expect(document.activeElement).toBe(button);
     }
 
-    expect(p.onUndo).not.toHaveBeenCalled();
-    expect(p.onRedo).not.toHaveBeenCalled();
+    expect(view.onUndo).not.toHaveBeenCalled();
+    expect(view.onRedo).not.toHaveBeenCalled();
   });
 
   it('при canUndo и canRedo true кнопки включены; «Сохранить» и «Экспорт» не зависят от них', () => {
@@ -211,22 +213,22 @@ describe('TopBar', () => {
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
     const raw: string[] = [];
 
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const s = (n.textContent ?? '').trim();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = (node.textContent ?? '').trim();
 
-      if (s && !userText.has(s)) {
-        raw.push(s);
+      if (text && !userText.has(text)) {
+        raw.push(text);
       }
     }
 
     expect(raw.length).toBeGreaterThan(0);
-    expect(raw.filter((s) => !/^⟦.*⟧$/.test(s))).toEqual([]);
-    const labels = [...container.querySelectorAll('[aria-label]')].map((e) =>
-      e.getAttribute('aria-label'),
+    expect(raw.filter((text) => !/^⟦.*⟧$/.test(text))).toEqual([]);
+    const labels = [...container.querySelectorAll('[aria-label]')].map((element) =>
+      element.getAttribute('aria-label'),
     );
 
     expect(labels.length).toBe(3);
-    expect(labels.filter((s) => !/^⟦.*⟧$/.test(s ?? ''))).toEqual([]);
+    expect(labels.filter((label) => !/^⟦.*⟧$/.test(label ?? ''))).toEqual([]);
   });
 });
 
@@ -460,7 +462,9 @@ describe('TopBar: пока разворот ждёт чтения контрак
     const { onUndo, onRedo } = fns();
     const view = render(bar({ onUndo, onRedo }));
     const undo = screen.getByTestId('btn-undo') as HTMLButtonElement;
-    const names = ['aria-label', 'aria-keyshortcuts'].map((a) => undo.getAttribute(a));
+    const names = ['aria-label', 'aria-keyshortcuts'].map((attribute) =>
+      undo.getAttribute(attribute),
+    );
 
     undo.focus();
     view.rerender(bar({ onUndo, onRedo, isHistoryHeld: true }));
@@ -479,7 +483,9 @@ describe('TopBar: пока разворот ждёт чтения контрак
 
     expect(onUndo).not.toHaveBeenCalled();
     expect(onRedo).not.toHaveBeenCalled();
-    expect(['aria-label', 'aria-keyshortcuts'].map((a) => undo.getAttribute(a))).toEqual(names);
+    expect(
+      ['aria-label', 'aria-keyshortcuts'].map((attribute) => undo.getAttribute(attribute)),
+    ).toEqual(names);
     expect(document.activeElement).toBe(undo);
     view.rerender(bar({ onUndo, onRedo, isHistoryHeld: false }));
     expect(undo.getAttribute('aria-disabled')).toBeNull();

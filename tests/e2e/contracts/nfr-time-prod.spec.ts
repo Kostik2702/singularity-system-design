@@ -36,11 +36,11 @@ test.beforeEach(() => {
 });
 
 /** p95 по ближайшему рангу: ceil(0,95·n)-е значение по возрастанию (при n = 20 — 19-е). */
-const p95 = (xs: number[]): number => {
-  const s = [...xs].sort((a, b) => a - b);
+function p95(xs: number[]): number {
+  const sorted = [...xs].sort((left, right) => left - right);
 
-  return s[Math.max(Math.ceil(0.95 * s.length) - 1, 0)] ?? 0;
-};
+  return sorted[Math.max(Math.ceil(0.95 * sorted.length) - 1, 0)] ?? 0;
+}
 
 type Runs = { longest: number[]; busy: number[]; wall: number[]; stretch: number };
 
@@ -83,26 +83,28 @@ async function writeRuns(page: Page, fixture: FixtureName, count: number): Promi
   const machine = await calibrateClean(page, cdp, { label: 'NFR-21b' });
   const out: Runs = { longest: [], busy: [], wall: [], stretch: machine.stretch };
 
-  for (let k = 0; k < WARMUP + RUNS_21B; k++) {
+  for (let index = 0; index < WARMUP + RUNS_21B; index++) {
     await takeLog(page);
-    await box(editor(page), 'Behavior').fill(`NFR-21b ${fixture} run ${k}`);
+    await box(editor(page), 'Behavior').fill(`NFR-21b ${fixture} run ${index}`);
     await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
-    const s = await measure(page, cdp, () => saved(page));
-    const writes = (await takeLog(page)).filter((e) => e.op === 'writeText').map((e) => e.path);
+    const sample = await measure(page, cdp, () => saved(page));
+    const writes = (await takeLog(page))
+      .filter((entry) => entry.op === 'writeText')
+      .map((entry) => entry.path);
 
     expect(writes, `NFR-21б ${fixture}: записан файл контрактов`).toContain(placed.contractsPath);
     expect(writes, `NFR-21б ${fixture}: файл схемы не пишется`).not.toContain(placed.schemaPath);
     console.log(
-      `NFR-21b ${fixture} k=${k}${k < WARMUP ? ' warm' : ''} longest=${Math.round(s.longest)} busy=${Math.round(s.busy)} wall=${s.ms} longs=${JSON.stringify(s.longs.map(Math.round))} writes=${JSON.stringify(writes)}`,
+      `NFR-21b ${fixture} k=${index}${index < WARMUP ? ' warm' : ''} longest=${Math.round(sample.longest)} busy=${Math.round(sample.busy)} wall=${sample.ms} longs=${JSON.stringify(sample.longs.map(Math.round))} writes=${JSON.stringify(writes)}`,
     );
 
-    if (k < WARMUP) {
+    if (index < WARMUP) {
       continue;
     }
 
-    out.longest.push(s.longest);
-    out.busy.push(s.busy);
-    out.wall.push(s.ms);
+    out.longest.push(sample.longest);
+    out.busy.push(sample.busy);
+    out.wall.push(sample.ms);
   }
 
   printSummary(fixture, out);
@@ -113,22 +115,22 @@ async function writeRuns(page: Page, fixture: FixtureName, count: number): Promi
 test('NFR-21б правка контракта на PERF500-C (prod): самая длинная задача за окно записи, p95 по 20 прогонам ≤ 50 мс', async ({
   page,
 }) => {
-  const r = await writeRuns(page, 'PERF500-C', 5);
+  const runs = await writeRuns(page, 'PERF500-C', 5);
 
-  expect(r.longest.length).toBeGreaterThanOrEqual(20);
-  expect(p95(r.longest), 'NFR-21б p95 самой длинной задачи, мс').toBeLessThanOrEqual(
-    LIMIT.longest * r.stretch,
+  expect(runs.longest.length).toBeGreaterThanOrEqual(20);
+  expect(p95(runs.longest), 'NFR-21б p95 самой длинной задачи, мс').toBeLessThanOrEqual(
+    LIMIT.longest * runs.stretch,
   );
 });
 
 test('NFR-21б правка контракта на PERF500-C (prod): busy окна записи, медиана по 20 прогонам ≤ 300 мс', async ({
   page,
 }) => {
-  const r = await writeRuns(page, 'PERF500-C', 5);
+  const runs = await writeRuns(page, 'PERF500-C', 5);
 
-  expect(r.busy.length).toBeGreaterThanOrEqual(20);
-  expect(median(r.busy), 'NFR-21б busy окна записи, медиана, мс').toBeLessThanOrEqual(
-    LIMIT.busy * r.stretch,
+  expect(runs.busy.length).toBeGreaterThanOrEqual(20);
+  expect(median(runs.busy), 'NFR-21б busy окна записи, медиана, мс').toBeLessThanOrEqual(
+    LIMIT.busy * runs.stretch,
   );
 });
 
@@ -155,7 +157,7 @@ test('SSD-893 S-12: первая и вторая запись EDGE200 с кон�
   const bak = name.replace(/json$/, '<time>.bak.json');
   const added = [[`readBytes ${name}`, 'list schemas', `writeBytes ${bak}`], [`readBytes ${name}`]];
 
-  for (let k = 0; k < WARMUP + RUNS_21B; k++) {
+  for (let index = 0; index < WARMUP + RUNS_21B; index++) {
     await page.evaluate(([path, body]) => window.__SSD_TEST__!.putFile(path!, body!), [
       placed.contractsPath,
       text,
@@ -170,31 +172,31 @@ test('SSD-893 S-12: первая и вторая запись EDGE200 с кон�
     await rows(page).first().locator('[data-row-key]').click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
 
-    for (const [n, out] of (series as Runs[]).entries()) {
+    for (const [seriesIndex, out] of (series as Runs[]).entries()) {
       await takeLog(page);
-      await box(editor(page), 'Behavior').fill(`SSD-893 run ${k} ${n}`);
+      await box(editor(page), 'Behavior').fill(`SSD-893 run ${index} ${seriesIndex}`);
       await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
-      const s = await measure(page, cdp, () => saved(page));
+      const sample = await measure(page, cdp, () => saved(page));
       const log = (await takeLog(page)).map(
-        (e) =>
-          `${e.op} ${e.path
+        (entry) =>
+          `${entry.op} ${entry.path
             .split('/')
             .pop()!
             .replace(/\d{8}T\d{6}Z(-\d+)?/, '<time>')}`,
       );
 
-      expect(log.filter((c) => /contracts|^list /.test(c))).toEqual([
-        ...added[n]!,
+      expect(log.filter((call) => /contracts|^list /.test(call))).toEqual([
+        ...added[seriesIndex]!,
         `writeText ${name}`,
       ]);
 
-      if (k < WARMUP) {
+      if (index < WARMUP) {
         continue;
       }
 
-      out.longest.push(s.longest);
-      out.busy.push(s.busy);
-      out.wall.push(s.ms);
+      out.longest.push(sample.longest);
+      out.busy.push(sample.busy);
+      out.wall.push(sample.ms);
     }
   }
 
@@ -213,9 +215,9 @@ test('SSD-893 S-12: первая и вторая запись EDGE200 с кон�
 test('NFR-21б замер HEAVY1 (500 контрактов на одной связи, prod): числа без порога, пишется только C', async ({
   page,
 }) => {
-  const r = await writeRuns(page, 'HEAVY1', 500);
+  const runs = await writeRuns(page, 'HEAVY1', 500);
 
-  expect(r.longest.length).toBeGreaterThanOrEqual(20);
+  expect(runs.longest.length).toBeGreaterThanOrEqual(20);
 });
 
 /** Изменения числа контрактов: `act` — одно нажатие в списке, `rowsAfter` — строк списка после него (из пяти). */
@@ -242,8 +244,11 @@ const COUNT_OPS = [
   },
 ] as const;
 
-const writesOf = async (page: Page): Promise<string[]> =>
-  (await takeLog(page)).filter((e) => e.op === 'writeText').map((e) => e.path);
+async function writesOf(page: Page): Promise<string[]> {
+  return (await takeLog(page))
+    .filter((entry) => entry.op === 'writeText')
+    .map((entry) => entry.path);
+}
 
 for (const op of COUNT_OPS) {
   test(`NFR-21б ${op.title} контракта на PERF500-C (prod): p95 самой длинной задачи ≤ 50 мс и медиана busy ≤ 300 мс по 20 прогонам`, async ({
@@ -255,13 +260,13 @@ for (const op of COUNT_OPS) {
     const out: Runs = { longest: [], busy: [], wall: [], stretch: machine.stretch };
     const view = tid(page, 'contracts-view');
 
-    for (let k = 0; k < WARMUP + RUNS_21B; k++) {
+    for (let index = 0; index < WARMUP + RUNS_21B; index++) {
       await takeLog(page);
       await op.act(page);
       await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
       // запись ещё впереди: она целиком попадает в окно замера
       expect(await writesOf(page), `NFR-21б ${op.id}: запись до начала окна`).toEqual([]);
-      const s = await measure(page, cdp, () => saved(page));
+      const sample = await measure(page, cdp, () => saved(page));
       const writes = await writesOf(page);
 
       expect(writes, `NFR-21б ${op.id}: записан файл контрактов`).toContain(placed.contractsPath);
@@ -274,7 +279,7 @@ for (const op of COUNT_OPS) {
 
       await expect(rows(page)).toHaveCount(op.rowsAfter);
       console.log(
-        `NFR-21b ${op.id} k=${k}${k < WARMUP ? ' warm' : ''} longest=${Math.round(s.longest)} busy=${Math.round(s.busy)} wall=${s.ms} longs=${JSON.stringify(s.longs.map(Math.round))} writes=${JSON.stringify(writes)}`,
+        `NFR-21b ${op.id} k=${index}${index < WARMUP ? ' warm' : ''} longest=${Math.round(sample.longest)} busy=${Math.round(sample.busy)} wall=${sample.ms} longs=${JSON.stringify(sample.longs.map(Math.round))} writes=${JSON.stringify(writes)}`,
       );
       // отмена вне окна: следующий прогон снова с пятью строками и без незаписанных правок
       await tid(page, 'btn-undo').click();
@@ -282,13 +287,13 @@ for (const op of COUNT_OPS) {
       await expect(view).toHaveAttribute('data-level', 'list');
       await saved(page);
 
-      if (k < WARMUP) {
+      if (index < WARMUP) {
         continue;
       }
 
-      out.longest.push(s.longest);
-      out.busy.push(s.busy);
-      out.wall.push(s.ms);
+      out.longest.push(sample.longest);
+      out.busy.push(sample.busy);
+      out.wall.push(sample.ms);
     }
 
     printSummary(op.id, out);

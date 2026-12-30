@@ -23,13 +23,13 @@ const NODES = [
 ];
 const EDGES = [{ id: 'e_1', type: 'http', from: 'n_1', to: 'n_2' }];
 
-const onDisk = async (page: Page): Promise<Record<string, unknown>> => {
+async function onDisk(page: Page): Promise<Record<string, unknown>> {
   const found = await writtenFiles(page, PATH);
 
   expect(found).toHaveLength(1);
 
   return JSON.parse(asText(found[0]!)) as Record<string, unknown>;
-};
+}
 
 /** Another program writes the file: past the queue and the memory of the window. */
 async function renameOutside(page: Page): Promise<void> {
@@ -57,7 +57,9 @@ async function shows(page: Page, name: string): Promise<void> {
   await expect(tid(page, 'title-block-project')).toHaveText(new RegExp(`${name}$`));
 }
 
-const boxOf = async (page: Page, name: string) => (await nodeByName(page, name).boundingBox())!;
+async function boxOf(page: Page, name: string) {
+  return (await nodeByName(page, name).boundingBox())!;
+}
 
 async function drag(page: Page, name: string): Promise<void> {
   const from = await boxOf(page, name);
@@ -74,8 +76,10 @@ async function drag(page: Page, name: string): Promise<void> {
 async function open(page: Page): Promise<string[]> {
   const errors: string[] = [];
 
-  page.on('console', (m) => (m.type() === 'error' ? errors.push(m.text()) : undefined));
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (message) =>
+    message.type() === 'error' ? errors.push(message.text()) : undefined,
+  );
+  page.on('pageerror', (error) => errors.push(error.message));
   await seedProjects(page, [
     {
       folder: 'chat',
@@ -124,7 +128,7 @@ test('S-3 the new name is seen in the header, the stamp and the export after the
 
   const names = await runExport(page, 'Весь проект', 'markdown');
 
-  expect(names.map((n) => n.split('/').pop()).sort()).toEqual(['index.md', 'x.md']);
+  expect(names.map((path) => path.split('/').pop()).sort()).toEqual(['index.md', 'x.md']);
   const index = asText((await writtenFiles(page, '/index.md'))[0]!);
 
   expect(index.split('\n')[0]).toBe('# Chat 2');
@@ -157,7 +161,7 @@ test('the history, the contracts view, the picture and the list of projects afte
   expect(svg).toMatch(/(^|\/)x\.svg$/);
   const written = await writtenFiles(page, '.svg');
 
-  expect(written.map((f) => f.path)).toEqual(['/projects/chat/export/x.svg']);
+  expect(written.map((file) => file.path)).toEqual(['/projects/chat/export/x.svg']);
   expect((await parseXml(page, asText(written[0]!))).stamp).toContain('Chat 2');
 
   await selectEdgeVia(page, nodeByName(page, 'Alpha'), 'Beta');

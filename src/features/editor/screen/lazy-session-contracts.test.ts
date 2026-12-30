@@ -22,7 +22,7 @@ const fake = vi.hoisted(() => ({
   exportRejects: false,
 }));
 
-const factory = () => {
+function factory() {
   fake.loads += 1;
 
   if (fake.failNext) {
@@ -61,7 +61,7 @@ const factory = () => {
       };
     },
   };
-};
+}
 
 let createLazySessionContracts: typeof import('./lazy-session-contracts').createLazySessionContracts;
 
@@ -91,12 +91,12 @@ describe('createLazySessionContracts', () => {
   });
 
   it.each([
-    ['enter', (c: SessionContractsParts) => c.contracts.enter()],
-    ['retry', (c: SessionContractsParts) => c.contracts.retry()],
-    ['startOver', (c: SessionContractsParts) => c.contracts.startOver()],
-    ['readForExport', (c: SessionContractsParts) => c.contracts.readForExport()],
-    ['write', (c: SessionContractsParts) => c.write(doc)],
-    ['withContracts', (c: SessionContractsParts) => c.contracts.withContracts(() => 1)],
+    ['enter', (parts: SessionContractsParts) => parts.contracts.enter()],
+    ['retry', (parts: SessionContractsParts) => parts.contracts.retry()],
+    ['startOver', (parts: SessionContractsParts) => parts.contracts.startOver()],
+    ['readForExport', (parts: SessionContractsParts) => parts.contracts.readForExport()],
+    ['write', (parts: SessionContractsParts) => parts.write(doc)],
+    ['withContracts', (parts: SessionContractsParts) => parts.contracts.withContracts(() => 1)],
   ])('%s loads the chunk and makes the session part once', async (_name, call) => {
     const parts = createLazySessionContracts(options);
 

@@ -26,58 +26,67 @@ import { createProjectSession } from '@/features/editor/screen/project-session';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 
 export const T0 = '2026-01-01T00:00:00.000Z';
-export const at = (iso: string) => ({ now: () => new Date(iso) });
-export function ok<T>(r: { ok: true; value: T } | { ok: false; error: unknown }): T {
-  if (!r.ok) {
-    throw new Error(`expected ok, got ${JSON.stringify(r.error)}`);
-  }
-
-  return r.value;
+export function at(iso: string) {
+  return { now: () => new Date(iso) };
 }
 
-export const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+export function ok<Value>(
+  result: { ok: true; value: Value } | { ok: false; error: unknown },
+): Value {
+  if (!result.ok) {
+    throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
+  }
+
+  return result.value;
+}
+
+export function settle() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
 /** Bounded wait for a condition (no fixed sleep). */
-export const until = (fn: () => void | Promise<void>, timeout = 5000) =>
-  vi.waitFor(fn, { timeout, interval: 5 });
+export function until(fn: () => void | Promise<void>, timeout = 5000) {
+  return vi.waitFor(fn, { timeout, interval: 5 });
+}
 
 /** The Node adapter with switches: a failing write or read, a hook after a good write, a log of writes. */
 export class Switched extends NodeFsAdapter {
-  failWrite: ((p: string) => boolean) | null = null;
-  failRead: ((p: string) => boolean) | null = null;
-  afterWrite: ((p: string) => void | Promise<void>) | null = null;
+  failWrite: ((filePath: string) => boolean) | null = null;
+  failRead: ((path: string) => boolean) | null = null;
+  afterWrite: ((path: string) => void | Promise<void>) | null = null;
   /** Runs before a write (and before `failWrite` is asked): a promise here holds the write. */
-  beforeWrite: ((p: string) => Promise<void>) | null = null;
+  beforeWrite: ((filePath: string) => Promise<void>) | null = null;
   /** The same for a read. */
-  beforeRead: ((p: string) => Promise<void>) | null = null;
+  beforeRead: ((filePath: string) => Promise<void>) | null = null;
   readonly writes: string[] = [];
-  override async writeText(p: string, text: string): Promise<void> {
+  override async writeText(filePath: string, text: string): Promise<void> {
     if (this.beforeWrite) {
-      await this.beforeWrite(p);
+      await this.beforeWrite(filePath);
     }
 
-    if (this.failWrite?.(p)) {
-      this.writes.push(`FAIL ${p}`);
+    if (this.failWrite?.(filePath)) {
+      this.writes.push(`FAIL ${filePath}`);
 
-      throw new StorageError('io', `io: ${p}`, { path: p });
+      throw new StorageError('io', `io: ${filePath}`, { path: filePath });
     }
 
-    await super.writeText(p, text);
-    this.writes.push(p);
+    await super.writeText(filePath, text);
+    this.writes.push(filePath);
 
     if (this.afterWrite) {
-      await this.afterWrite(p);
+      await this.afterWrite(filePath);
     }
   }
-  override async readText(p: string): Promise<string> {
+  override async readText(filePath: string): Promise<string> {
     if (this.beforeRead) {
-      await this.beforeRead(p);
+      await this.beforeRead(filePath);
     }
 
-    if (this.failRead?.(p)) {
-      throw new StorageError('io', `io: ${p}`, { path: p });
+    if (this.failRead?.(filePath)) {
+      throw new StorageError('io', `io: ${filePath}`, { path: filePath });
     }
 
-    return super.readText(p);
+    return super.readText(filePath);
   }
 }
 
@@ -85,13 +94,15 @@ const roots: string[] = [];
 
 afterEach(async () => {
   // the retries: a write that is still under way may put a file into the folder while it is removed
-  for (const r of roots.splice(0)) {
-    await fs.rm(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 });
+  for (const root of roots.splice(0)) {
+    await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 });
   }
 });
 
 /** contractsSchema() reuses the id `pay` for a node and an edge, which loadSchema refuses: rename the edge. */
-const ren = (k: string) => (k === 'pay' ? 'e_pay' : k);
+function ren(key: string) {
+  return key === 'pay' ? 'e_pay' : key;
+}
 
 export function baseSchema(id: string): SchemaFile {
   const raw = contractsSchema();
@@ -100,10 +111,12 @@ export function baseSchema(id: string): SchemaFile {
     ...raw,
     id,
     name: 'Orders',
-    edges: raw.edges.map((e) => ({ ...e, id: ren(e.id) })),
+    edges: raw.edges.map((edge) => ({ ...edge, id: ren(edge.id) })),
     layout: {
       ...raw.layout,
-      edges: Object.fromEntries(Object.entries(raw.layout.edges).map(([k, v]) => [ren(k), v])),
+      edges: Object.fromEntries(
+        Object.entries(raw.layout.edges).map(([edgeId, value]) => [ren(edgeId), value]),
+      ),
     },
   };
 }
@@ -114,7 +127,9 @@ export function baseDoc(id: string): ContractsFile {
   return {
     ...raw,
     schemaId: id,
-    edges: Object.fromEntries(Object.entries(raw.edges).map(([k, v]) => [ren(k), v])),
+    edges: Object.fromEntries(
+      Object.entries(raw.edges).map(([edgeId, contracts]) => [ren(edgeId), contracts]),
+    ),
   };
 }
 
@@ -127,69 +142,69 @@ export interface WorldOptions {
   /** One more schema, `Third` (a second way out while the first one waits). */
   third?: boolean;
   /** The storage the session gets instead of the adapter itself (a log of every operation, say). */
-  wrap?: (a: Switched) => StorageAdapter;
-  schema?: (s: SchemaFile) => SchemaFile;
+  wrap?: (switched: Switched) => StorageAdapter;
+  schema?: (stage: SchemaFile) => SchemaFile;
   /** The contracts document; null — no C file at all. */
-  doc?: ((d: ContractsFile) => ContractsFile) | null;
+  doc?: ((contractsFile: ContractsFile) => ContractsFile) | null;
   /** Runs on the files before the session starts (external damage of C, say). */
-  before?: (p: { sAbs: string; cAbs: string; mAbs: string; a: Switched }) => Promise<void>;
+  before?: (paths: { sAbs: string; cAbs: string; mAbs: string; a: Switched }) => Promise<void>;
 }
 
-export async function world(o: WorldOptions = {}) {
-  const { autosave = false, enter = true } = o;
+export async function createWorld(options: WorldOptions = {}) {
+  const { autosave = false, enter = true } = options;
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd733-'));
 
   roots.push(root);
-  const a = new Switched();
-  const p0 = ok(await createProject(a, { root, name: 'Proj' }, at(T0)));
-  const created = ok(await createSchema({ adapter: a, project: p0 }, 'Orders', at(T0)));
+  const adapter = new Switched();
+  const p0 = ok(await createProject(adapter, { root, name: 'Proj' }, at(T0)));
+  const created = ok(await createSchema({ adapter, project: p0 }, 'Orders', at(T0)));
   const id = created.schema.id;
   let otherId: string | null = null;
 
-  if (o.other) {
-    otherId = ok(await createSchema({ adapter: a, project: created.project }, 'Other', at(T0)))
-      .schema.id;
+  if (options.other) {
+    otherId = ok(await createSchema({ adapter, project: created.project }, 'Other', at(T0))).schema
+      .id;
   }
 
   let thirdId: string | null = null;
 
-  if (o.third) {
-    const now = ok(await openProject(a, p0.dir));
+  if (options.third) {
+    const now = ok(await openProject(adapter, p0.dir));
 
-    thirdId = ok(await createSchema({ adapter: a, project: now }, 'Third', at(T0))).schema.id;
+    thirdId = ok(await createSchema({ adapter, project: now }, 'Third', at(T0))).schema.id;
   }
 
-  let project: Project = ok(await openProject(a, p0.dir));
-  const schema = (o.schema ?? ((s) => s))(baseSchema(id));
+  let project: Project = ok(await openProject(adapter, p0.dir));
+  const schema = (options.schema ?? ((stage) => stage))(baseSchema(id));
 
-  project = ok(await saveSchema({ adapter: a, project }, schema, at(T0)));
+  project = ok(await saveSchema({ adapter, project }, schema, at(T0)));
 
-  if (o.doc !== null) {
-    const doc = (o.doc ?? ((d) => d))(baseDoc(id));
+  if (options.doc !== null) {
+    const doc = (options.doc ?? ((contractsFile) => contractsFile))(baseDoc(id));
 
     project = ok(
       await saveContracts(
-        { adapter: a, project },
+        { adapter, project },
         { schemaId: id, doc, base: { kind: 'absent' } },
         at(T0),
       ),
     ).project;
   }
 
-  const entry = project.manifest.schemas.find((e) => e.id === id)!;
+  const entry = project.manifest.schemas.find((listedEntry) => listedEntry.id === id)!;
   const sAbs = path.join(project.dir, entry.file);
   const cAbs = path.join(project.dir, entry.file.replace(/\.json$/, '') + '.contracts.json');
   const mAbs = path.join(project.dir, 'project.json');
 
-  if (o.before) {
-    await o.before({ sAbs, cAbs, mAbs, a });
+  if (options.before) {
+    await options.before({ sAbs, cAbs, mAbs, a: adapter });
   }
 
   const onLeave = vi.fn();
   // read at every decision, so a test may switch autosave in the middle of a run
   const settings = { autosave };
   const session = createProjectSession({
-    storage: o.wrap?.(a) ?? a,
+    storage: options.wrap?.(adapter) ?? adapter,
     initial: project,
     isAutosaveOn: () => settings.autosave,
     onLeave,
@@ -210,10 +225,10 @@ export async function world(o: WorldOptions = {}) {
     expect(open().store.getState().contracts.kind).toBe('ready');
   }
 
-  a.writes.length = 0;
+  adapter.writes.length = 0;
 
   return {
-    a,
+    a: adapter,
     session,
     open,
     sAbs,
@@ -228,48 +243,56 @@ export async function world(o: WorldOptions = {}) {
   };
 }
 
-export type World = Awaited<ReturnType<typeof world>>;
+export type World = Awaited<ReturnType<typeof createWorld>>;
 
-export async function direction(w: World) {
-  const s = JSON.parse(await fs.readFile(w.sAbs, 'utf8')) as SchemaFile;
-  const c = JSON.parse(await fs.readFile(w.cAbs, 'utf8')) as ContractsFile;
-  const from = s.edges.find((e) => e.id === 'in')!.from.node;
-  const dir = (c.edges.in![0] as { direction: string }).direction;
+export async function direction(world: World) {
+  const schema = JSON.parse(await fs.readFile(world.sAbs, 'utf8')) as SchemaFile;
+  const contractsFile = JSON.parse(await fs.readFile(world.cAbs, 'utf8')) as ContractsFile;
+  const from = schema.edges.find((edge) => edge.id === 'in')!.from.node;
+  const dir = (contractsFile.edges.in![0] as { direction: string }).direction;
 
   return { from, dir, agree: (from === 'orders') === (dir === 'forward') };
 }
 
-export const bytes = async (w: World) => ({
-  s: await fs.readFile(w.sAbs, 'utf8'),
-  c: await fs.readFile(w.cAbs, 'utf8'),
-});
-export const flags = (w: World) => {
-  const s = w.open().store.getState();
+export async function bytes(world: World) {
+  return {
+    s: await fs.readFile(world.sAbs, 'utf8'),
+    c: await fs.readFile(world.cAbs, 'utf8'),
+  };
+}
+
+export function flags(world: World) {
+  const state = world.open().store.getState();
 
   return {
-    hasHalfSavedLink: s.hasHalfSavedLink,
-    hasUnsavedLink: s.hasUnsavedLink,
-    hasUnsavedSchema: s.hasUnsavedSchema,
-    hasUnsavedContracts: s.hasUnsavedContracts,
+    hasHalfSavedLink: state.hasHalfSavedLink,
+    hasUnsavedLink: state.hasUnsavedLink,
+    hasUnsavedSchema: state.hasUnsavedSchema,
+    hasUnsavedContracts: state.hasUnsavedContracts,
   };
-};
+}
 
-export const half = (w: World) => w.open().store.getState().hasHalfSavedLink;
-export const reverse = (w: World, id = 'in') =>
-  expect(w.open().store.getState().dispatch({ type: 'reverseEdge', id })).toEqual({ ok: true });
+export function half(world: World) {
+  return world.open().store.getState().hasHalfSavedLink;
+}
+
+export function reverse(world: World, id = 'in') {
+  expect(world.open().store.getState().dispatch({ type: 'reverseEdge', id })).toEqual({ ok: true });
+}
+
 /** Fails the first write of project.json that follows the write of the C file (the stamp of C). */
-export const failStampOnce = (w: World) => {
+export function failStampOnce(world: World) {
   let armed = false;
   let done = false;
 
-  w.a.afterWrite = (p) => {
-    if (p === w.cAbs && !done) {
+  world.a.afterWrite = (filePath) => {
+    if (filePath === world.cAbs && !done) {
       armed = true;
     }
   };
 
-  w.a.failWrite = (p) => {
-    if (p === w.mAbs && armed && !done) {
+  world.a.failWrite = (filePath) => {
+    if (filePath === world.mAbs && armed && !done) {
       done = true;
 
       return true;
@@ -277,24 +300,31 @@ export const failStampOnce = (w: World) => {
 
     return false;
   };
-};
+}
 
-export const rel = (w: World, list: string[]) =>
-  list.map((p) =>
-    p
-      .replace(w.dir + '/', '')
+export function rel(world: World, list: string[]) {
+  return list.map((filePath) =>
+    filePath
+      .replace(world.dir + '/', '')
       .replace(/schemas\/[^/]*\.contracts\.json/, 'C')
       .replace(/schemas\/[^/]*\.json/, 'S'),
   );
-export const snap = async (w: World) => ({
-  ...flags(w),
-  isDirty: w.open().store.getState().isDirty,
-  status: w.open().persistence.status,
-  lastError: w.open().persistence.lastError?.message ?? null,
-  writes: rel(w, w.a.writes),
-  disk: await direction(w),
-});
-export const leaveQ = (w: World) => w.session.getSnapshot().leaveQuestion;
+}
+
+export async function snap(world: World) {
+  return {
+    ...flags(world),
+    isDirty: world.open().store.getState().isDirty,
+    status: world.open().persistence.status,
+    lastError: world.open().persistence.lastError?.message ?? null,
+    writes: rel(world, world.a.writes),
+    disk: await direction(world),
+  };
+}
+
+export function leaveQ(world: World) {
+  return world.session.getSnapshot().leaveQuestion;
+}
 
 // SSD-801: a save that is held or fails at a named point, and the ways out of the open schema.
 
@@ -311,31 +341,31 @@ export interface Held {
 }
 
 /** Holds and failures of the writes by point, and the log of the writes that were done. */
-export function diskOf(w: World) {
+export function diskOf(world: World) {
   let last: 'C' | 'S' | null = null;
   const holds: { point: Point; reach: () => void; gate: Promise<void> }[] = [];
   const failing = new Set<Point>();
   const written: string[] = [];
   let current: Point | null = null;
-  const pointOf = (p: string): Point | null => {
-    if (p === w.cAbs) {
+  const pointOf = (filePath: string): Point | null => {
+    if (filePath === world.cAbs) {
       return 'C';
     }
 
-    if (p === w.sAbs) {
+    if (filePath === world.sAbs) {
       return 'S';
     }
 
-    if (p === w.mAbs && last !== null) {
+    if (filePath === world.mAbs && last !== null) {
       return `${last}-stamp`;
     }
 
     return null;
   };
 
-  w.a.beforeWrite = async (p) => {
-    const point = pointOf(p);
-    const at = holds.findIndex((h) => h.point === point);
+  world.a.beforeWrite = async (filePath) => {
+    const point = pointOf(filePath);
+    const at = holds.findIndex((hold) => hold.point === point);
 
     if (at >= 0) {
       const [held] = holds.splice(at, 1);
@@ -347,15 +377,15 @@ export function diskOf(w: World) {
     current = point;
   };
 
-  w.a.failWrite = () => current !== null && failing.has(current);
-  w.a.afterWrite = (p) => {
-    const point = pointOf(p);
+  world.a.failWrite = () => current !== null && failing.has(current);
+  world.a.afterWrite = (filePath) => {
+    const point = pointOf(filePath);
 
     if (point === 'C' || point === 'S') {
       last = point;
     }
 
-    written.push(point ?? path.basename(p));
+    written.push(point ?? path.basename(filePath));
   };
 
   return {
@@ -364,8 +394,12 @@ export function diskOf(w: World) {
     hold(point: Point): Held {
       let reach = () => {};
       let release = () => {};
-      const reached = new Promise<void>((resolve) => (reach = resolve));
-      const gate = new Promise<void>((resolve) => (release = resolve));
+      const reached = new Promise<void>((resolve) => {
+        reach = resolve;
+      });
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
 
       holds.push({ point, reach, gate });
 
@@ -377,7 +411,9 @@ export function diskOf(w: World) {
 // kept from before any `vi.useFakeTimers()`: the files are real, so waiting for them takes real time
 const realTimeout = globalThis.setTimeout;
 
-export const realTick = (ms = 1) => new Promise<void>((resolve) => realTimeout(resolve, ms));
+export function realTick(ms = 1) {
+  return new Promise<void>((resolve) => realTimeout(resolve, ms));
+}
 
 /** `until` that leaves a fake clock alone (`vi.waitFor` would move it). */
 export async function untilReal(fn: () => void | Promise<void>, tries = 2000): Promise<void> {
@@ -408,40 +444,40 @@ export type Way = (typeof WAYS)[number];
 export const NEW_NAME = 'New one';
 
 /** Takes one of the three ways out: to the projects, to the other schema, to a new schema. */
-export const go = (w: World, way: Way): void => {
+export function go(world: World, way: Way): void {
   if (way === 'leave') {
-    w.session.leave();
+    world.session.leave();
   } else if (way === 'select') {
-    w.session.select(w.otherId!);
+    world.session.select(world.otherId!);
   } else {
-    void w.session.create(NEW_NAME);
+    void world.session.create(NEW_NAME);
   }
-};
+}
 
 /** How many times the way out was done, by what it leaves behind. */
-export const timesDone = (w: World, way: Way): number => {
+export function timesDone(world: World, way: Way): number {
   if (way === 'leave') {
-    return w.onLeave.mock.calls.length;
+    return world.onLeave.mock.calls.length;
   }
 
-  const { schemas } = w.session.getSnapshot().project.manifest;
+  const { schemas } = world.session.getSnapshot().project.manifest;
 
   if (way === 'select') {
-    return w.open().schemaId === w.otherId ? 1 : 0;
+    return world.open().schemaId === world.otherId ? 1 : 0;
   }
 
-  const made = schemas.filter((e) => e.name === NEW_NAME);
+  const made = schemas.filter((listedEntry) => listedEntry.name === NEW_NAME);
 
-  return made.some((e) => e.id === w.open().schemaId) ? made.length : 0;
-};
+  return made.some((listedEntry) => listedEntry.id === world.open().schemaId) ? made.length : 0;
+}
 
 /** Counts the questions about leaving that were opened (a changed question is not a new one). */
-export function countQuestions(w: World) {
-  let open = leaveQ(w) !== null;
+export function countQuestions(world: World) {
+  let open = leaveQ(world) !== null;
   const seen = { asked: 0 };
 
-  w.session.subscribe(() => {
-    const now = leaveQ(w) !== null;
+  world.session.subscribe(() => {
+    const now = leaveQ(world) !== null;
 
     if (now && !open) {
       seen.asked += 1;
@@ -454,18 +490,18 @@ export function countQuestions(w: World) {
 }
 
 /** The window asks to close; the guard of the app over the real unsaved work of the session. */
-export function closeWindow(w: World) {
+export function closeWindow(world: World) {
   const guard = createCloseGuard({
-    getWork: () => w.session.unsavedWork,
-    isAutosaveOn: () => w.settings.autosave,
+    getWork: () => world.session.unsavedWork,
+    isAutosaveOn: () => world.settings.autosave,
   });
   const event = { preventDefault: vi.fn() };
   const run = { decided: false };
   const kinds: string[] = [];
 
   guard.subscribe(() => {
-    const s = guard.getState();
-    const kind = s.open && !s.isBusy ? (s.kind ?? 'unsaved') : null;
+    const state = guard.getState();
+    const kind = state.open && !state.isBusy ? (state.kind ?? 'unsaved') : null;
 
     if (kind !== null && kinds.at(-1) !== kind) {
       kinds.push(kind);

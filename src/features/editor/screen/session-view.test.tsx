@@ -180,7 +180,9 @@ async function setup() {
   return store;
 }
 
-const counts = () => ({ ...seen });
+function counts() {
+  return { ...seen };
+}
 
 /** The code of the export window comes with its first opening; only then is there a window that could be drawn. */
 async function exportOpenedOnce() {
@@ -319,11 +321,11 @@ describe('SessionView: delete from the inspector', () => {
 
     const { schema } = store.getState();
 
-    expect(schema.nodes.map((n) => n.id)).toEqual(['b']);
+    expect(schema.nodes.map((node) => node.id)).toEqual(['b']);
     expect(schema.edges).toEqual([]);
     act(() => store.getState().undo());
-    expect(store.getState().schema.nodes.map((n) => n.id)).toEqual(['a', 'b']);
-    expect(store.getState().schema.edges.map((e) => e.id)).toEqual(['e']);
+    expect(store.getState().schema.nodes.map((node) => node.id)).toEqual(['a', 'b']);
+    expect(store.getState().schema.edges.map((edge) => edge.id)).toEqual(['e']);
     expect(store.getState().canUndo).toBe(false);
   });
 
@@ -373,7 +375,9 @@ describe('SessionView: keys of the sheet', () => {
   const press = (init: KeyboardEventInit, target: Element = document.body) => {
     const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
 
-    act(() => void target.dispatchEvent(event));
+    act(() => {
+      target.dispatchEvent(event);
+    });
 
     return event;
   };
@@ -452,7 +456,10 @@ describe('SessionView: what draws the inspector', () => {
   /** Opens the editor with a, b, e (a to b) and, apart from them, c, d and f (c to d), a selection on top. */
   async function open(selection: EditorSelection) {
     const store = await setup();
-    const send = (command: EditorCommand) => act(() => void store.getState().dispatch(command));
+    const send = (command: EditorCommand) =>
+      act(() => {
+        store.getState().dispatch(command);
+      });
     const addNode = (id: string, name: string, y: number) =>
       send({ type: 'addNode', args: { id, type: 'cache', name, position: { x: 0, y } } });
 

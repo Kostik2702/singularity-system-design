@@ -28,10 +28,19 @@ test.beforeEach(({ page }) => {
   recordDialogs(page);
 });
 
-const B = 'Second';
-const dialog = (page: Page) => tid(page, 'leave-dialog');
-const back = (page: Page) => page.getByRole('button', { name: /Back to projects/ });
-const projectRow = (page: Page) => tid(page, 'project-row').filter({ hasText: PROJECT });
+const SECOND = 'Second';
+
+function dialog(page: Page) {
+  return tid(page, 'leave-dialog');
+}
+
+function back(page: Page) {
+  return page.getByRole('button', { name: /Back to projects/ });
+}
+
+function projectRow(page: Page) {
+  return tid(page, 'project-row').filter({ hasText: PROJECT });
+}
 
 /** Уход не случился: экран схемы на месте, списка проектов нет, вопрос открыт. */
 async function expectAsked(page: Page, schema: string) {
@@ -157,23 +166,23 @@ test.describe('UX-11 кр. 8: смена схемы при выключенно�
   async function editOnB(page: Page) {
     await startPersistent(page, false);
     await tid(page, 'create-schema').click();
-    await page.getByRole('textbox', { name: 'Diagram name' }).fill(B);
+    await page.getByRole('textbox', { name: 'Diagram name' }).fill(SECOND);
     await page.keyboard.press('Enter');
-    await expect(schemaItem(page, B)).toHaveAttribute('data-active', 'true');
+    await expect(schemaItem(page, SECOND)).toHaveAttribute('data-active', 'true');
     await addSelectedNode(page, 'Beta');
     await expectState(page, 'dirty');
     await schemaItem(page, FIRST_SCHEMA).click();
-    await expectAsked(page, B);
-    await expect(schemaItem(page, B)).toHaveAttribute('data-active', 'true');
+    await expectAsked(page, SECOND);
+    await expect(schemaItem(page, SECOND)).toHaveAttribute('data-active', 'true');
   }
 
   test('L6 «Отмена»: остаёмся на B с правкой, на диске её нет', async ({ page }) => {
     await editOnB(page);
     await answer(page, 'cancel');
-    await expect(schemaItem(page, B)).toHaveAttribute('data-active', 'true');
+    await expect(schemaItem(page, SECOND)).toHaveAttribute('data-active', 'true');
     await expect(nodeByName(page, 'Beta')).toHaveCount(1);
     await expectState(page, 'dirty');
-    await reloadAndReopen(page, B);
+    await reloadAndReopen(page, SECOND);
     await expect(nodeByName(page, 'Beta')).toHaveCount(0);
   });
 
@@ -183,11 +192,11 @@ test.describe('UX-11 кр. 8: смена схемы при выключенно�
     await editOnB(page);
     await answer(page, 'discard');
     await expect(schemaItem(page, FIRST_SCHEMA)).toHaveAttribute('data-active', 'true');
-    await schemaItem(page, B).click();
-    await expect(schemaItem(page, B)).toHaveAttribute('data-active', 'true');
+    await schemaItem(page, SECOND).click();
+    await expect(schemaItem(page, SECOND)).toHaveAttribute('data-active', 'true');
     await expect(dialog(page)).toHaveCount(0);
     await expect(nodeByName(page, 'Beta')).toHaveCount(0);
-    await reloadAndReopen(page, B);
+    await reloadAndReopen(page, SECOND);
     await expect(nodeByName(page, 'Beta')).toHaveCount(0);
   });
 
@@ -195,7 +204,7 @@ test.describe('UX-11 кр. 8: смена схемы при выключенно�
     await editOnB(page);
     await answer(page, 'save');
     await expect(schemaItem(page, FIRST_SCHEMA)).toHaveAttribute('data-active', 'true');
-    await reloadAndReopen(page, B);
+    await reloadAndReopen(page, SECOND);
     await expect(nodeByName(page, 'Beta')).toHaveCount(1);
   });
 });
@@ -204,18 +213,18 @@ test.describe('UX-11 кр. 8: создание схемы при выключе�
   async function editAndCreate(page: Page) {
     await startPersistent(page, false);
     await addSelectedNode(page, 'Alpha');
-    await startCreate(page, B);
+    await startCreate(page, SECOND);
     await expectAsked(page, FIRST_SCHEMA);
   }
 
   test('L9 «Отмена»: схема не создана, первая открыта с правкой', async ({ page }) => {
     await editAndCreate(page);
     await answer(page, 'cancel');
-    await expect(schemaItem(page, B)).toHaveCount(0);
+    await expect(schemaItem(page, SECOND)).toHaveCount(0);
     await expect(schemaItem(page, FIRST_SCHEMA)).toHaveAttribute('data-active', 'true');
     await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
     await reloadAndReopen(page);
-    await expect(schemaItem(page, B)).toHaveCount(0);
+    await expect(schemaItem(page, SECOND)).toHaveCount(0);
     await expect(nodeByName(page, 'Alpha')).toHaveCount(0);
   });
 
@@ -224,9 +233,9 @@ test.describe('UX-11 кр. 8: создание схемы при выключе�
   }) => {
     await editAndCreate(page);
     await answer(page, 'discard');
-    await expect(schemaItem(page, B)).toHaveAttribute('data-active', 'true');
+    await expect(schemaItem(page, SECOND)).toHaveAttribute('data-active', 'true');
     await reloadAndReopen(page);
-    await expect(schemaItem(page, B)).toHaveCount(1);
+    await expect(schemaItem(page, SECOND)).toHaveCount(1);
     await expect(nodeByName(page, 'Alpha')).toHaveCount(0);
   });
 
@@ -235,7 +244,7 @@ test.describe('UX-11 кр. 8: создание схемы при выключе�
   }) => {
     await editAndCreate(page);
     await answer(page, 'save');
-    await expect(schemaItem(page, B)).toHaveAttribute('data-active', 'true');
+    await expect(schemaItem(page, SECOND)).toHaveAttribute('data-active', 'true');
     await reloadAndReopen(page);
     await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
   });
@@ -249,12 +258,12 @@ test.describe('UX-11 кр. 8: создание схемы при выключе�
 async function failAllWrites(page: Page) {
   await setDelay(page, 50);
   await page.evaluate(() => {
-    const w = window as unknown as {
+    const testWindow = window as unknown as {
       __SSD_TEST__: { failNextWrite(): void };
       __failId: number;
     };
 
-    w.__failId = window.setInterval(() => w.__SSD_TEST__.failNextWrite(), 5);
+    testWindow.__failId = window.setInterval(() => testWindow.__SSD_TEST__.failNextWrite(), 5);
   });
 }
 
@@ -331,24 +340,24 @@ test.describe('UX-11, решение владельца C-02: автосохра
 /** Текст статуса каждые 100 мс, пока идёт `during`, и ещё `tailMs` после. */
 async function pollStatus(page: Page, during: () => Promise<void>, tailMs: number) {
   await page.evaluate(() => {
-    const w = window as unknown as { __poll: string[]; __pollId: number };
+    const testWindow = window as unknown as { __poll: string[]; __pollId: number };
 
-    w.__poll = [];
-    w.__pollId = window.setInterval(() => {
+    testWindow.__poll = [];
+    testWindow.__pollId = window.setInterval(() => {
       const el = document.querySelector('[data-testid="save-status"]');
 
-      w.__poll.push(el?.textContent?.trim() ?? '<none>');
+      testWindow.__poll.push(el?.textContent?.trim() ?? '<none>');
     }, 100);
   });
   await during();
   await page.waitForTimeout(tailMs); // окно наблюдения критерия 9 (3 с), а не ожидание события
 
   return page.evaluate(() => {
-    const w = window as unknown as { __poll: string[]; __pollId: number };
+    const testWindow = window as unknown as { __poll: string[]; __pollId: number };
 
-    window.clearInterval(w.__pollId);
+    window.clearInterval(testWindow.__pollId);
 
-    return w.__poll;
+    return testWindow.__poll;
   });
 }
 
@@ -402,7 +411,7 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
       const label = page.locator('footer label').filter({ hasText: 'Autosave' });
 
       await expect(label).toHaveCount(1);
-      const color = (l: typeof label) => l.evaluate((el) => getComputedStyle(el).color);
+      const color = (locator: typeof label) => locator.evaluate((el) => getComputedStyle(el).color);
 
       expect(await color(status(page))).not.toBe(await color(label));
       // контроль: в «Saved» значок другой (галочка), а цвет текста — как у подписи (иначе сравнение ничего не значит)
@@ -418,10 +427,10 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
         .withRules(['color-contrast'])
         .analyze();
       const ran = [...results.passes, ...results.violations, ...results.incomplete].filter(
-        (r) => r.id === 'color-contrast',
+        (result) => result.id === 'color-contrast',
       );
 
-      expect(ran.flatMap((r) => r.nodes).length).toBeGreaterThan(0);
+      expect(ran.flatMap((result) => result.nodes).length).toBeGreaterThan(0);
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
       expect(results.incomplete).toEqual([]);
       await expect(autosaveSwitch(page)).toBeVisible();

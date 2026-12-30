@@ -21,12 +21,18 @@ import {
 } from './support';
 
 test.use({ locale: 'en-US' });
-test.beforeEach(({ page }) => void recordDialogs(page));
+test.beforeEach(({ page }) => {
+  recordDialogs(page);
+});
 
 type Thing = 'node' | 'bend';
 type Point = { x: number; y: number };
 const P0: Record<Thing, Point> = { node: { x: 120, y: 120 }, bend: { x: 384, y: 240 } };
-const by = (p: Point, d: number): Point => ({ x: p.x + d, y: p.y + d });
+
+function by(point: Point, offset: number): Point {
+  return { x: point.x + offset, y: point.y + offset };
+}
+
 const SHEET = JSON.stringify({
   formatVersion: 1,
   id: 'sch_placeholder',
@@ -42,11 +48,25 @@ const SHEET = JSON.stringify({
   },
 });
 
-const items = (page: Page) => tid(page, 'schema-item');
-const active = (page: Page) => page.locator('[data-testid=schema-item][data-active=true]');
-const field = (page: Page) => page.getByRole('textbox', { name: 'Diagram name' });
-const names = async (page: Page) => (await items(page).allInnerTexts()).map((s) => s.trim());
-const bend = (page: Page) => tid(page, 'canvas-waypoint');
+function items(page: Page) {
+  return tid(page, 'schema-item');
+}
+
+function active(page: Page) {
+  return page.locator('[data-testid=schema-item][data-active=true]');
+}
+
+function field(page: Page) {
+  return page.getByRole('textbox', { name: 'Diagram name' });
+}
+
+async function names(page: Page) {
+  return (await items(page).allInnerTexts()).map((text) => text.trim());
+}
+
+function bend(page: Page) {
+  return tid(page, 'canvas-waypoint');
+}
 
 async function start(page: Page, autosave: boolean): Promise<{ file: string }> {
   await openEmptySheet(page, PROJECT, PERSIST_URL);
@@ -59,7 +79,9 @@ async function start(page: Page, autosave: boolean): Promise<{ file: string }> {
       nodes: { path: string }[];
     };
 
-    return snap.nodes.map((n) => n.path).find((p) => /\/schemas\/[^/]+\.json$/.test(p))!;
+    return snap.nodes
+      .map((node) => node.path)
+      .find((path) => /\/schemas\/[^/]+\.json$/.test(path))!;
   });
 
   return { file };
@@ -74,11 +96,11 @@ async function written(page: Page, file: string, what: Thing): Promise<Point> {
   return what === 'node' ? layout.nodes['n_a']! : layout.edges['e_1']!.waypoints[0]!;
 }
 
-const centre = async (page: Page, what: Thing): Promise<Point> => {
-  const b = (await (what === 'node' ? nodeByName(page, 'Alpha') : bend(page)).boundingBox())!;
+async function centre(page: Page, what: Thing): Promise<Point> {
+  const box = (await (what === 'node' ? nodeByName(page, 'Alpha') : bend(page)).boundingBox())!;
 
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-};
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
 
 /** Место на листе: сдвиг от неподвижного узла Beta в единицах листа, от сдвига и масштаба вида не зависит. */
 async function onSheet(page: Page, what: Thing): Promise<Point> {
@@ -91,14 +113,14 @@ async function onSheet(page: Page, what: Thing): Promise<Point> {
   return { x: (thing.x - beta.x) / zoom, y: (thing.y - beta.y) / zoom };
 }
 
-async function expectMoved(page: Page, what: Thing, from: Point, d: number): Promise<void> {
+async function expectMoved(page: Page, what: Thing, from: Point, offset: number): Promise<void> {
   await expect
     .poll(async () => {
       const now = await onSheet(page, what);
 
       return [Math.round(now.x - from.x), Math.round(now.y - from.y)];
     })
-    .toEqual([d, d]);
+    .toEqual([offset, offset]);
 }
 
 /** Излом виден у выделенной связи: щелчок по её линии. */
@@ -112,10 +134,10 @@ async function showBend(page: Page): Promise<void> {
     .first()
     .evaluate((el) => {
       const path = el as SVGPathElement;
-      const m = path.getScreenCTM()!;
-      const q = path.getPointAtLength(path.getTotalLength() * 0.2);
+      const matrix = path.getScreenCTM()!;
+      const point = path.getPointAtLength(path.getTotalLength() * 0.2);
 
-      return { x: q.x * m.a + m.e, y: q.y * m.d + m.f };
+      return { x: point.x * matrix.a + matrix.e, y: point.y * matrix.d + matrix.f };
     });
 
   await page.mouse.click(at.x, at.y);
@@ -128,18 +150,18 @@ async function plus(page: Page): Promise<void> {
 }
 
 /**
- * Ведёт мышь по прямой из `a` в `b` за `ms`, начиная коротким шагом на 2 px. Лист берёт точку захвата не при нажатии,
- * а на первом движении дальше 1 px, и этот кусок пути в сдвиг не входит: без короткого шага первое движение по времени
- * на медленной машине - десяток пикселей, и сдвиг короче на клетку сетки (SSD-889). 2 px клетка поглощает всегда.
+ * Ведёт мышь по прямой из `from` в `to` за `ms`, начиная коротким шагом на 2 px. Лист берёт точку захвата не при
+ * нажатии, а на первом движении дальше 1 px, и этот кусок пути в сдвиг не входит: без короткого шага первое движение по
+ * времени на медленной машине - десяток px, и сдвиг короче на клетку сетки (SSD-889). 2 px клетка поглощает всегда.
  */
-async function lead(page: Page, a: Point, b: Point, ms: number): Promise<void> {
-  await page.mouse.move(a.x + 2, a.y + 2);
+async function lead(page: Page, from: Point, to: Point, ms: number): Promise<void> {
+  await page.mouse.move(from.x + 2, from.y + 2);
   const began = Date.now();
 
   for (;;) {
     const part = Math.min(1, (Date.now() - began) / ms);
 
-    await page.mouse.move(a.x + (b.x - a.x) * part, a.y + (b.y - a.y) * part);
+    await page.mouse.move(from.x + (to.x - from.x) * part, from.y + (to.y - from.y) * part);
 
     if (part === 1) {
       return;
@@ -156,7 +178,9 @@ async function holds(ms: number, look: () => Promise<unknown>, expected: unknown
   } while (Date.now() < until);
 }
 
-const shownX = async (page: Page) => (await active(page).innerText()).trim();
+async function shownX(page: Page) {
+  return (await active(page).innerText()).trim();
+}
 
 for (const [what, autosave] of [
   ['node', true],

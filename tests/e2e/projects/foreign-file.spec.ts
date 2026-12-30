@@ -9,8 +9,8 @@ const SNAPSHOT_KEY = 'ssd.web-storage.v1';
 const DIR = '/projects/shop';
 const PATH = `${DIR}/schemas/a.json`;
 
-const schema = (id: string, name: string): string =>
-  JSON.stringify(
+function schema(id: string, name: string): string {
+  return JSON.stringify(
     {
       formatVersion: 1,
       id,
@@ -23,8 +23,10 @@ const schema = (id: string, name: string): string =>
     null,
     2,
   );
-const A = schema('sch_a', 'Заказы');
-const B = schema('sch_b', 'Оплата');
+}
+
+const SCHEMA_A = schema('sch_a', 'Заказы');
+const SCHEMA_B = schema('sch_b', 'Оплата');
 const OUTSIDER = schema('sch_z', 'Чужая');
 
 const OPEN: Record<Lang, string> = {
@@ -33,7 +35,7 @@ const OPEN: Record<Lang, string> = {
   uk: 'Не вдалося відкрити схему «Заказы».',
 };
 
-async function enter(page: Page, language: Lang, a: string, b: string): Promise<void> {
+async function enter(page: Page, language: Lang, left: string, right: string): Promise<void> {
   const files: Record<string, string> = {
     '/settings.json': JSON.stringify({
       formatVersion: 1,
@@ -53,8 +55,8 @@ async function enter(page: Page, language: Lang, a: string, b: string): Promise<
         { id: 'sch_b', file: 'schemas/b.json', name: 'Оплата' },
       ],
     }),
-    [PATH]: a,
-    [`${DIR}/schemas/b.json`]: b,
+    [PATH]: left,
+    [`${DIR}/schemas/b.json`]: right,
   };
 
   await page.addInitScript(
@@ -99,7 +101,7 @@ async function enter(page: Page, language: Lang, a: string, b: string): Promise<
 
 for (const language of LANGS) {
   test(`S-1 the file holds another diagram of the project (${language})`, async ({ page }) => {
-    await enter(page, language, B, B);
+    await enter(page, language, SCHEMA_B, SCHEMA_B);
     await expect(page.getByRole('alert')).toHaveText(
       `${OPEN[language]} ${say('schemaFileForeign', language, { path: PATH, owner: 'Оплата' })}`,
     );
@@ -108,7 +110,7 @@ for (const language of LANGS) {
   test(`S-1 the file holds a diagram that is not in the project (${language})`, async ({
     page,
   }) => {
-    await enter(page, language, OUTSIDER, B);
+    await enter(page, language, OUTSIDER, SCHEMA_B);
     await expect(page.getByRole('alert')).toHaveText(
       `${OPEN[language]} ${say('schemaFileOutsider', language, { path: PATH, owner: 'Чужая' })}`,
     );
@@ -118,7 +120,7 @@ for (const language of LANGS) {
 test('S-4 swapped files, the diagram deleted: one yellow bar, closed by its button', async ({
   page,
 }) => {
-  await enter(page, 'ru', B, A);
+  await enter(page, 'ru', SCHEMA_B, SCHEMA_A);
   await expect(page.getByRole('alert')).toBeVisible();
   const item = tid(page, 'schema-item').filter({ hasText: 'Заказы' });
 

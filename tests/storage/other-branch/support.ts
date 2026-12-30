@@ -8,7 +8,7 @@ import { expect } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
-import { contractsOf, makeWorld, schemaOf, text } from '@tests/storage/stale-project/support';
+import { contractsOf, makeWorld, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Seed, Window, World } from '@tests/storage/stale-project/support';
 
 export const KINDS = ['memory', 'disk'] as const;
@@ -17,25 +17,27 @@ export type Kind = (typeof KINDS)[number];
 export const SHEET = 'schemas/billing.json';
 export const PLACE = 'schemas/billing.contracts.json';
 /** Billing of the branch feature; it is not in the project of the branch main. */
-export const F: Seed = { id: 'sch_f', name: 'Billing', file: SHEET, contracts: false };
+export const SCHEMA_F: Seed = { id: 'sch_f', name: 'Billing', file: SHEET, contracts: false };
 /** Billing of the branch main: the same file name, another id. */
-export const M: Seed = { id: 'sch_m', name: 'Billing', file: SHEET, contracts: false };
+export const SCHEMA_M: Seed = { id: 'sch_m', name: 'Billing', file: SHEET, contracts: false };
 /** A schema both branches have. */
-export const O: Seed = { id: 'sch_o', name: 'Orders', file: 'schemas/orders.json' };
+export const SCHEMA_O: Seed = { id: 'sch_o', name: 'Orders', file: 'schemas/orders.json' };
 
-export const latin = (content: string | Uint8Array): string =>
-  Buffer.from(content as string).toString('latin1');
+export function latin(content: string | Uint8Array): string {
+  return Buffer.from(content as string).toString('latin1');
+}
+
 /** Contracts of three edges, with a key the application does not know, a BOM and CRLF line ends. */
-export const theirs = (schemaId: string, tag = 'feature'): Uint8Array =>
-  Buffer.from(
+export function theirs(schemaId: string, tag = 'feature'): Uint8Array {
+  return Buffer.from(
     `\uFEFF${JSON.stringify(
       {
         formatVersion: 1,
         'x-team': 'платежи',
         schemaId,
         edges: Object.fromEntries(
-          ['e_1', 'e_2', 'e_3'].map((e, i) => [
-            e,
+          ['e_1', 'e_2', 'e_3'].map((edgeId, i) => [
+            edgeId,
             [{ id: `c_${i}`, form: 'http', method: 'GET', path: `/${tag}/${i}` }],
           ]),
         ),
@@ -44,9 +46,14 @@ export const theirs = (schemaId: string, tag = 'feature'): Uint8Array =>
       2,
     ).replaceAll('\n', '\r\n')}\r\n`,
   );
-export const FILE_F = theirs(F.id);
-export const pathsOf = (doc: { edges: Record<string, unknown> }): string[] =>
-  Object.values(doc.edges).flatMap((list) => (list as { path: string }[]).map((c) => c.path));
+}
+
+export const FILE_F = theirs(SCHEMA_F.id);
+export function pathsOf(doc: { edges: Record<string, unknown> }): string[] {
+  return Object.values(doc.edges).flatMap((list) =>
+    (list as { path: string }[]).map((contract) => contract.path),
+  );
+}
 
 const roots: string[] = [];
 
@@ -71,37 +78,48 @@ export async function shop(kind: Kind, seeds: readonly Seed[]): Promise<World> {
   return makeWorld(inner, root, seeds);
 }
 
-export const putBytes = (w: World, rel: string, content: string | Uint8Array): Promise<void> =>
-  w.inner.writeBytes(w.path(rel), Buffer.from(content as string));
+export function putBytes(world: World, rel: string, content: string | Uint8Array): Promise<void> {
+  return world.inner.writeBytes(world.path(rel), Buffer.from(content as string));
+}
+
 /** What `git checkout` does to the files it tracks: project.json and the schema files. The contracts files stay. */
-export async function checkout(w: World, seeds: readonly Seed[]): Promise<void> {
-  for (const name of await w.names()) {
+export async function checkout(world: World, seeds: readonly Seed[]): Promise<void> {
+  for (const name of await world.names()) {
     if (!name.includes('.contracts.')) {
-      await w.remove(`schemas/${name}`);
+      await world.remove(`schemas/${name}`);
     }
   }
 
   for (const seed of seeds) {
-    await w.put(seed.file, text(schemaOf(seed.id, seed.name)));
+    await world.put(seed.file, toJsonText(schemaOf(seed.id, seed.name)));
   }
 
-  await w.edit(() => seeds.map(({ id, file, name }) => ({ id, file, name })));
+  await world.edit(() => seeds.map(({ id, file, name }) => ({ id, file, name })));
 }
 
-export const copyNames = async (w: World): Promise<string[]> =>
-  (await w.names()).filter((n) => n.endsWith('.bak.json'));
+export async function copyNames(world: World): Promise<string[]> {
+  return (await world.names()).filter((name) => name.endsWith('.bak.json'));
+}
+
 /** The bytes of every copy, in the order of the names. */
-export async function copies(w: World): Promise<string[]> {
-  const snap = await w.snap();
+export async function copies(world: World): Promise<string[]> {
+  const snap = await world.snap();
 
-  return (await copyNames(w)).map((n) => snap[`schemas/${n}`]!);
+  return (await copyNames(world)).map((name) => snap[`schemas/${name}`]!);
 }
 
-export const bytesAt = async (w: World, rel: string): Promise<string | undefined> =>
-  (await w.snap())[rel];
+export async function bytesAt(world: World, rel: string): Promise<string | undefined> {
+  return (await world.snap())[rel];
+}
+
 /** The contracts at the place are those of the schema, with the one path the test wrote. */
-export async function expectMine(w: World, id: string, mark: string, rel = PLACE): Promise<void> {
-  expect(JSON.parse(await w.get(rel))).toEqual(contractsOf(id, mark));
+export async function expectMine(
+  world: World,
+  id: string,
+  mark: string,
+  rel = PLACE,
+): Promise<void> {
+  expect(JSON.parse(await world.get(rel))).toEqual(contractsOf(id, mark));
 }
 
 /** The window reads the contracts of the schema; gives the base of its first write. */
@@ -117,5 +135,6 @@ export async function read(one: Window, id: string) {
   return answer.value;
 }
 
-export const callsOf = (w: World, one: Window): string[] =>
-  one.st.log.map((c) => `${c.op} ${c.path.slice(w.dir.length + 1) || '.'}`);
+export function callsOf(world: World, one: Window): string[] {
+  return one.st.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1) || '.'}`);
+}

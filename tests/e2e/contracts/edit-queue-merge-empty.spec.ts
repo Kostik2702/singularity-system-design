@@ -18,11 +18,23 @@ test.use({ locale: 'en-US' });
 type Rec = Record<string, unknown> & { id: string };
 type CFile = { edges: Record<string, Rec[]> };
 
-const rows = (page: Page) => tid(page, 'contract-row');
-const editor = (page: Page) => tid(page, 'contract-editor');
-const undo = (page: Page) => tid(page, 'btn-undo');
+function rows(page: Page) {
+  return tid(page, 'contract-row');
+}
 
-async function diskC(page: Page, cPath: string, until: (c: CFile) => boolean): Promise<CFile> {
+function editor(page: Page) {
+  return tid(page, 'contract-editor');
+}
+
+function undo(page: Page) {
+  return tid(page, 'btn-undo');
+}
+
+async function diskC(
+  page: Page,
+  cPath: string,
+  until: (contractsFile: CFile) => boolean,
+): Promise<CFile> {
   let last: CFile = { edges: {} };
 
   await expect
@@ -45,54 +57,69 @@ async function diskC(page: Page, cPath: string, until: (c: CFile) => boolean): P
   return last;
 }
 
-const msg = (extra: Record<string, unknown>) => ({
-  id: 'm1',
-  form: 'async',
-  name: 'OrderCreated',
-  channel: 'orders',
-  direction: 'forward',
-  ...extra,
-});
-const first = (c: CFile): Rec | undefined => c.edges['e_oq']?.[0];
-const listItem = (c: CFile, key: string, id: string): Rec | undefined =>
-  ((first(c)?.[key] as Rec[] | undefined) ?? []).find((x) => x.id === id);
-const empty = (v: unknown) => v === undefined || v === '';
+function msg(extra: Record<string, unknown>) {
+  return {
+    id: 'm1',
+    form: 'async',
+    name: 'OrderCreated',
+    channel: 'orders',
+    direction: 'forward',
+    ...extra,
+  };
+}
+
+function first(contractsFile: CFile): Rec | undefined {
+  return contractsFile.edges['e_oq']?.[0];
+}
+
+function listItem(contractsFile: CFile, key: string, id: string): Rec | undefined {
+  return ((first(contractsFile)?.[key] as Rec[] | undefined) ?? []).find((x) => x.id === id);
+}
+
+function empty(value: unknown) {
+  return value === undefined || value === '';
+}
 
 /** Три вида поля текста сообщения очереди: многострочное описание, однострочное TextField, ячейка блока полей. */
 const KINDS: {
   key: string;
   extra: Record<string, unknown>;
   field: (page: Page) => Locator;
-  read: (c: CFile) => unknown;
+  read: (contractsFile: CFile) => unknown;
   start: string;
 }[] = [
   {
     key: 'описание (Behavior)',
     extra: { description: 'Order created' },
     field: (page) => editor(page).getByRole('textbox', { name: 'Behavior', exact: true }),
-    read: (c) => first(c)?.['description'],
+    read: (contractsFile) => first(contractsFile)?.['description'],
     start: 'Order created',
   },
   {
     key: 'TextField (Code ошибки обработки)',
     extra: { errors: [{ id: 'r1', code: 'E42' }] },
     field: (page) => editor(page).getByRole('textbox', { name: 'Code', exact: true }),
-    read: (c) => (listItem(c, 'errors', 'r1') ? listItem(c, 'errors', 'r1')!['code'] : 'ROW GONE'),
+    read: (contractsFile) =>
+      listItem(contractsFile, 'errors', 'r1')
+        ? listItem(contractsFile, 'errors', 'r1')!['code']
+        : 'ROW GONE',
     start: 'E42',
   },
   {
     key: 'ячейка блока полей (Payload, имя)',
     extra: { payload: [{ id: 'p1', name: 'orderId', type: 'string' }] },
     field: (page) => editor(page).locator('[data-field-name="p1"]'),
-    read: (c) =>
-      listItem(c, 'payload', 'p1') ? listItem(c, 'payload', 'p1')!['name'] : 'ROW GONE',
+    read: (contractsFile) =>
+      listItem(contractsFile, 'payload', 'p1')
+        ? listItem(contractsFile, 'payload', 'p1')!['name']
+        : 'ROW GONE',
     start: 'orderId',
   },
 ];
 
 async function openMessage(page: Page, extra: Record<string, unknown>): Promise<string> {
-  const w: World = { ...QUEUE_WORLD, contracts: { e_oq: [msg(extra)] } };
-  const { cPath } = await openWorld(page, w);
+  const world: World = { ...QUEUE_WORLD, contracts: { e_oq: [msg(extra)] } };
+  const { cPath } = await openWorld(page, world);
 
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
@@ -112,23 +139,25 @@ async function clear(page: Page, field: Locator) {
 }
 
 test.describe('пустой черновик вносится', () => {
-  for (const k of KINDS) {
+  for (const kind of KINDS) {
     for (const via of ['Tab', 'ControlOrMeta+S'] as const) {
-      test(`E ${k.key}: очистить до "" → ${via} — пусто на диске; один шаг отмены возвращает «${k.start}»`, async ({
+      test(`E ${kind.key}: очистить до "" → ${via} — пусто на диске; один шаг отмены возвращает «${kind.start}»`, async ({
         page,
       }) => {
         // контроль читателя диска — в конце: после отмены тот же читатель находит исходное значение
         // (файл, положенный миром, в снимок хранилища попадает только с первой записью приложения)
-        const cPath = await openMessage(page, k.extra);
+        const cPath = await openMessage(page, kind.extra);
 
         await expect(undo(page)).toBeDisabled();
-        const field = k.field(page);
+        const field = kind.field(page);
 
         await clear(page, field);
         await page.keyboard.press(via);
-        const c = await diskC(page, cPath, (f) => empty(k.read(f)));
+        const contractsFile = await diskC(page, cPath, (contractsFile) =>
+          empty(kind.read(contractsFile)),
+        );
 
-        expect(c.edges['e_oq']).toHaveLength(1);
+        expect(contractsFile.edges['e_oq']).toHaveLength(1);
 
         if (via !== 'Tab') {
           await expect(field).toBeFocused();
@@ -139,8 +168,8 @@ test.describe('пустой черновик вносится', () => {
         // модель: внесённая правка — шаг истории; отмена возвращает исходный текст в поле и на диск
         await expect(undo(page)).toBeEnabled();
         await undo(page).click();
-        await expect(field).toHaveValue(k.start);
-        await diskC(page, cPath, (f) => k.read(f) === k.start);
+        await expect(field).toHaveValue(kind.start);
+        await diskC(page, cPath, (contractsFile) => kind.read(contractsFile) === kind.start);
       });
     }
   }

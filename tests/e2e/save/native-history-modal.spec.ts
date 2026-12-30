@@ -24,7 +24,10 @@ const UNDO = 'ControlOrMeta+z';
 const REDO = 'ControlOrMeta+Shift+z';
 const CTRL_Y = 'Control+y';
 const NAME = 'Under';
-const inspectorName = (page: Page) => tid(page, 'inspector-name');
+
+function inspectorName(page: Page) {
+  return tid(page, 'inspector-name');
+}
 
 type Win = {
   name: string;

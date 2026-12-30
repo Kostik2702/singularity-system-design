@@ -8,12 +8,12 @@ import { LeaveDialog } from './leave-dialog';
 beforeEach(() => initI18n('ru'));
 afterEach(cleanup);
 
-const setup = (question: Parameters<typeof LeaveDialog>[0]['question']) => {
+function setup(question: Parameters<typeof LeaveDialog>[0]['question']) {
   const onAnswer = vi.fn();
   const view = render(<LeaveDialog question={question} onAnswer={onAnswer} />);
 
   return { onAnswer, user: userEvent.setup(), ...view };
-};
+}
 
 describe('LeaveDialog', () => {
   it('нет вопроса — нет окна', () => {
@@ -32,7 +32,7 @@ describe('LeaveDialog', () => {
     expect(
       within(dialog)
         .getAllByRole('button')
-        .map((b) => b.textContent),
+        .map((element) => element.textContent),
     ).toEqual(['Отмена', 'Не сохранять', 'Сохранить']);
     expect(within(dialog).queryByRole('alert')).toBeNull();
   });

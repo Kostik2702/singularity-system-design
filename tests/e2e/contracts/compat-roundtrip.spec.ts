@@ -36,28 +36,36 @@ import { enterContracts, fileText, http, openWorld, selectEdge, type World } fro
 
 test.use({ locale: 'en-US' });
 
-const fixture = (name: string): string =>
-  readFileSync(new URL(`../../fixtures/contracts/v010/${name}`, import.meta.url), 'utf8');
+function fixture(name: string): string {
+  return readFileSync(new URL(`../../fixtures/contracts/v010/${name}`, import.meta.url), 'utf8');
+}
+
 /** Фикстура с настоящим id схемы вместо `sch_v010`. */
-const withId = (text: string, id: string): string =>
-  text.replace('"id": "sch_v010"', `"id": "${id}"`);
+function withId(text: string, id: string): string {
+  return text.replace('"id": "sch_v010"', `"id": "${id}"`);
+}
+
 const GHOST = http('c_ghost', { title: 'Ghost call', method: 'DELETE', path: '/ghost' });
 
 /** Кладёт файл в снимок хранилища (переживает перезагрузку страницы). */
 async function seed(page: Page, path: string, text: string): Promise<void> {
   await page.evaluate(
-    ([p, t]) => {
+    ([filePath, content]) => {
       const KEY = 'ssd.web-storage.v1';
       const snap = JSON.parse(window.sessionStorage.getItem(KEY)!) as {
         nodes: { path: string; kind: string; data?: string }[];
       };
-      const data = btoa(String.fromCharCode(...new TextEncoder().encode(t!)));
-      const node = snap.nodes.find((n) => n.path === p);
+      const data = btoa(String.fromCharCode(...new TextEncoder().encode(content!)));
+      const node = snap.nodes.find((schemaNode) => schemaNode.path === filePath);
 
       if (node) {
         node.data = data;
       } else {
-        snap.nodes.push({ ...snap.nodes.find((n) => n.kind === 'file')!, path: p!, data });
+        snap.nodes.push({
+          ...snap.nodes.find((schemaNode) => schemaNode.kind === 'file')!,
+          path: filePath!,
+          data,
+        });
       }
 
       window.sessionStorage.setItem(KEY, JSON.stringify(snap));
@@ -66,15 +74,20 @@ async function seed(page: Page, path: string, text: string): Promise<void> {
   );
 }
 
-const cText = (schemaId: string, edges: Record<string, unknown[]>): string =>
-  JSON.stringify({ formatVersion: 1, schemaId, edges });
+function cText(schemaId: string, edges: Record<string, unknown[]>): string {
+  return JSON.stringify({ formatVersion: 1, schemaId, edges });
+}
 
 /** Мир token без файла C, индекс S обещает 1 контракт у Web App → Auth Service. */
-const indexOnly = (): World => ({
-  ...tokenWorld(),
-  edges: tokenWorld().edges.map((e) => (e.id === 'e_web_auth' ? { ...e, count: 1 } : e)),
-  contracts: null,
-});
+function indexOnly(): World {
+  return {
+    ...tokenWorld(),
+    edges: tokenWorld().edges.map((edge) =>
+      edge.id === 'e_web_auth' ? { ...edge, count: 1 } : edge,
+    ),
+    contracts: null,
+  };
+}
 
 test.describe('круг 0.1.0 (критерий 6)', () => {
   test('круг 0.1.0: S с индексом, записанный HEAD, после разбора и записи сериализатором 13c748f побайтно тот же', () => {
@@ -99,14 +112,14 @@ test.describe('круг 0.1.0 (критерий 6)', () => {
     const s0 = await fileText(page, sPath);
 
     await dragNode(page, tid(page, 'canvas-node').filter({ hasText: 'Billing' }), 60, 40);
-    const moved = await diskText(page, sPath, (t) => t !== null && t !== s0);
+    const moved = await diskText(page, sPath, (content) => content !== null && content !== s0);
 
     await page.keyboard.press(UNDO);
-    const s = await diskText(page, sPath, (t) => t !== moved);
+    const content = await diskText(page, sPath, (content) => content !== moved);
 
     await saved(page);
     expect(writesTo(await takeLog(page), sPath).length).toBeGreaterThanOrEqual(2);
-    expect(s).toBe(withId(fixture('token.head.json'), id));
+    expect(content).toBe(withId(fixture('token.head.json'), id));
   });
 
   test('круг 0.1.0: после круга S 0.1.0 + C — контракты на месте (индекс, список), правка листа C не трогает', async ({
@@ -115,10 +128,10 @@ test.describe('круг 0.1.0 (критерий 6)', () => {
     const { cPath } = await openWorld(page, indexOnly());
     const id = await schemaIdOf(page, cPath);
     const sPath = sPathOf(cPath);
-    const c = cText(id, { e_web_auth: [TOKEN] });
+    const contractsFile = cText(id, { e_web_auth: [TOKEN] });
 
     await seed(page, sPath, withId(fixture('token.v010.json'), id));
-    await seed(page, cPath, c);
+    await seed(page, cPath, contractsFile);
     await reopenChat(page);
     await selectEdge(page, 'Web App', 'Auth Service');
     await expect(tid(page, 'contracts-entry')).toHaveAccessibleName('Contracts (1)');
@@ -131,12 +144,12 @@ test.describe('круг 0.1.0 (критерий 6)', () => {
     const log = await takeLog(page);
 
     expect(writesTo(log, cPath)).toEqual([]);
-    expect(await fileText(page, cPath)).toBe(c);
-    const s = JSON.parse((await fileText(page, sPath))!) as {
+    expect(await fileText(page, cPath)).toBe(contractsFile);
+    const schema = JSON.parse((await fileText(page, sPath))!) as {
       edges: { id: string; contractCount?: number }[];
     };
 
-    expect(s.edges.find((e) => e.id === 'e_web_auth')!.contractCount).toBe(1);
+    expect(schema.edges.find((edge) => edge.id === 'e_web_auth')!.contractCount).toBe(1);
   });
 });
 
@@ -154,16 +167,16 @@ test('S-16.7 схема без контрактов, записанная 0.1.0:
   await setAutosave(page, true);
   await startLog(page);
   await dragNode(page, tid(page, 'canvas-node').filter({ hasText: 'Billing' }), 60, 40);
-  const moved = await diskText(page, sPath, (t) => t !== null && t !== plain);
+  const moved = await diskText(page, sPath, (content) => content !== null && content !== plain);
 
   await page.keyboard.press(UNDO);
-  const s = await diskText(page, sPath, (t) => t !== moved);
+  const content = await diskText(page, sPath, (content) => content !== moved);
 
   await saved(page);
   const log = await takeLog(page);
 
   expect(writesTo(log, sPath).length).toBeGreaterThanOrEqual(2);
-  expect(s).toBe(plain);
+  expect(content).toBe(plain);
   expect(touches(log, cPath)).toEqual([]);
   expect(await fileText(page, cPath)).toBeNull();
 });
@@ -174,21 +187,21 @@ test('S-15.10 / С-10 удалённая связь: C не читан и не �
   const { cPath } = await openWorld(page, indexOnly());
   const id = await schemaIdOf(page, cPath);
   const sPath = sPathOf(cPath);
-  const c = cText(id, { e_web_auth: [TOKEN] });
+  const contractsFile = cText(id, { e_web_auth: [TOKEN] });
 
-  await seed(page, cPath, c);
+  await seed(page, cPath, contractsFile);
   await reopenChat(page);
   await setAutosave(page, true);
   await startLog(page);
   await selectEdge(page, 'Web App', 'Auth Service');
   await tid(page, 'inspector-delete').click();
-  await diskText(page, sPath, (t) => t !== null && !t.includes('e_web_auth'));
+  await diskText(page, sPath, (content) => content !== null && !content.includes('e_web_auth'));
   await saved(page);
   const log = await takeLog(page);
 
   expect(writesTo(log, sPath).length).toBeGreaterThan(0);
   expect(touches(log, cPath)).toEqual([]);
-  expect(await fileText(page, cPath)).toBe(c);
+  expect(await fileText(page, cPath)).toBe(contractsFile);
   // в интерфейсе связи нет (у Web App нет связей; контроль — у Auth Service осталась связь с Billing)
   await tid(page, 'canvas-node').filter({ hasText: 'Web App' }).first().click();
   await expect(tid(page, 'inspector-edge-row')).toHaveCount(0);
@@ -207,11 +220,15 @@ test('S-15.10 / С-10 удалённая связь: C не читан и не �
   await enterContracts(page);
   await page.getByRole('button', { name: 'Add contract' }).click();
   await expect(editor(page)).toBeVisible();
-  const after = await diskC(page, cPath, (f) => f.edges.e_auth_bill?.length === 1);
+  const after = await diskC(
+    page,
+    cPath,
+    (contractsFile) => contractsFile.edges.e_auth_bill?.length === 1,
+  );
 
   expect(Object.keys(after.edges)).toEqual(['e_auth_bill']);
   // прежний файл с контрактами удалённой связи лежит рядом, полоса называет его (SSD-893)
-  await keptBeside(page, cPath, c);
+  await keptBeside(page, cPath, contractsFile);
 });
 
 test('SSD-893, S-8 связь с контрактами удалена в приложении: без вопроса, один шаг, C не читан и не писан; «Отменить» возвращает её с контрактами', async ({
@@ -219,9 +236,9 @@ test('SSD-893, S-8 связь с контрактами удалена в при
 }) => {
   const { cPath } = await openWorld(page, indexOnly());
   const sPath = sPathOf(cPath);
-  const c = cText(await schemaIdOf(page, cPath), { e_web_auth: [TOKEN] });
+  const contractsFile = cText(await schemaIdOf(page, cPath), { e_web_auth: [TOKEN] });
 
-  await seed(page, cPath, c);
+  await seed(page, cPath, contractsFile);
   await reopenChat(page);
   await setAutosave(page, true);
   await startLog(page);
@@ -229,10 +246,10 @@ test('SSD-893, S-8 связь с контрактами удалена в при
   await tid(page, 'inspector-delete').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
-  await diskText(page, sPath, (t) => t !== null && !t.includes('e_web_auth'));
+  await diskText(page, sPath, (content) => content !== null && !content.includes('e_web_auth'));
   await saved(page);
   await page.keyboard.press(UNDO);
-  await diskText(page, sPath, (t) => t !== null && t.includes('e_web_auth'));
+  await diskText(page, sPath, (content) => content !== null && content.includes('e_web_auth'));
   await saved(page);
   expect(touches(await takeLog(page), cPath)).toEqual([]);
   // шаг был один: отменять больше нечего
@@ -241,7 +258,7 @@ test('SSD-893, S-8 связь с контрактами удалена в при
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText('Issue token');
-  expect(await fileText(page, cPath)).toBe(c);
+  expect(await fileText(page, cPath)).toBe(contractsFile);
   expect(await copiesOf(page, cPath)).toEqual([]);
 });
 
@@ -250,7 +267,9 @@ test('С-10 сироты от удаления в 0.1.0: ничего не ви�
 }) => {
   const { cPath } = await openWorld(page, {
     ...tokenWorld(),
-    edges: tokenWorld().edges.map((e) => (e.id === 'e_web_auth' ? { ...e, count: 1 } : e)),
+    edges: tokenWorld().edges.map((edge) =>
+      edge.id === 'e_web_auth' ? { ...edge, count: 1 } : edge,
+    ),
     contracts: { e_web_auth: [TOKEN], e_gone: [GHOST] },
   });
   const sPath = sPathOf(cPath);
@@ -278,7 +297,11 @@ test('С-10 сироты от удаления в 0.1.0: ничего не ви�
   await page.getByRole('button', { name: 'Add contract' }).click();
   await expect(editor(page)).toBeVisible();
   await blurField(page);
-  const after = await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 2);
+  const after = await diskC(
+    page,
+    cPath,
+    (contractsFile) => contractsFile.edges.e_web_auth?.length === 2,
+  );
 
   expect(Object.keys(after.edges)).toEqual(['e_web_auth']);
   expect(after.edges.e_web_auth![0]!.id).toBe('c_token');

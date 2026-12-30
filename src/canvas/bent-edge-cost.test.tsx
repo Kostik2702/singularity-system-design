@@ -63,11 +63,16 @@ const NODE_W = 184;
 const NODE_H = 64;
 const SWING = 24;
 
-const corner = (i: number) => ({
-  x: 72 + (i % COLS) * STEP_X,
-  y: 96 + Math.floor(i / COLS) * STEP_Y,
-});
-const pad = (n: number) => String(n).padStart(3, '0');
+function corner(i: number) {
+  return {
+    x: 72 + (i % COLS) * STEP_X,
+    y: 96 + Math.floor(i / COLS) * STEP_Y,
+  };
+}
+
+function pad(index: number) {
+  return String(index).padStart(3, '0');
+}
 
 /**
  * The sheet of tests/fixtures/performance/big-500-700-bends: 500 nodes in a 25 x 20 grid, 700 edges
@@ -93,36 +98,36 @@ function bigBentSchema(): SchemaFile {
     schema.layout.nodes[`n_${pad(i)}`] = corner(i);
   }
 
-  pairs.forEach(([a, b], k) => {
-    const id = `e_${pad(k)}`;
+  pairs.forEach(([fromIndex, toIndex], position) => {
+    const id = `e_${pad(position)}`;
 
     schema.edges.push({
       id,
       type: 'http',
-      from: { node: `n_${pad(a)}` },
-      to: { node: `n_${pad(b)}` },
+      from: { node: `n_${pad(fromIndex)}` },
+      to: { node: `n_${pad(toIndex)}` },
     });
     const waypoints: { x: number; y: number }[] = [];
 
-    if (k % 2 === 0) {
-      const count = 2 + ((k / 2) % 3);
-      const from = corner(a);
-      const to = corner(b);
-      const horizontal = b === a + 1;
+    if (position % 2 === 0) {
+      const count = 2 + ((position / 2) % 3);
+      const from = corner(fromIndex);
+      const to = corner(toIndex);
+      const horizontal = toIndex === fromIndex + 1;
 
-      for (let j = 1; j <= count; j++) {
-        const t = j / (count + 1);
-        const swing = j % 2 === 1 ? -SWING : SWING;
+      for (let step = 1; step <= count; step++) {
+        const ratio = step / (count + 1);
+        const swing = step % 2 === 1 ? -SWING : SWING;
 
         waypoints.push(
           horizontal
             ? {
-                x: Math.round(from.x + NODE_W + (to.x - from.x - NODE_W) * t),
+                x: Math.round(from.x + NODE_W + (to.x - from.x - NODE_W) * ratio),
                 y: from.y + NODE_H / 2 + swing,
               }
             : {
                 x: from.x + NODE_W / 2 + swing,
-                y: Math.round(from.y + NODE_H + (to.y - from.y - NODE_H) * t),
+                y: Math.round(from.y + NODE_H + (to.y - from.y - NODE_H) * ratio),
               },
         );
       }
@@ -134,28 +139,33 @@ function bigBentSchema(): SchemaFile {
   return schema;
 }
 
-const calls = () => vi.mocked(edgePath.orthogonalPath).mock.calls.length;
-const handleAt = (index: number) =>
-  screen.getAllByTestId('canvas-waypoint')[index] as unknown as SVGGElement;
+function calls() {
+  return vi.mocked(edgePath.orthogonalPath).mock.calls.length;
+}
 
-function client(p: { x: number; y: number }) {
+function handleAt(index: number) {
+  return screen.getAllByTestId('canvas-waypoint')[index] as unknown as SVGGElement;
+}
+
+function client(point: { x: number; y: number }) {
   const [x = 0, y = 0, zoom = 1] = (
     document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
   )
     .split(',')
     .map(Number);
 
-  return { clientX: p.x * zoom + x, clientY: p.y * zoom + y };
+  return { clientX: point.x * zoom + x, clientY: point.y * zoom + y };
 }
 
-const lineOf = (id: string) =>
-  document
+function lineOf(id: string) {
+  return document
     .querySelector(`[data-testid=canvas-edge][data-edge-id="${id}"] path.react-flow__edge-path`)!
     .getAttribute('d');
+}
 
 /** Where the line of an edge starts and ends, from the corners the nodes are at (the layout, unless `corners` says otherwise). */
 function anchorsOf(schema: SchemaFile, id: string, corners: ReadonlyMap<string, Point>) {
-  const edge = schema.edges.find((e) => e.id === id)!;
+  const edge = schema.edges.find((schemaEdge) => schemaEdge.id === id)!;
   const from = corners.get(edge.from.node) ?? layoutPosition(schema, edge.from.node);
   const to = corners.get(edge.to.node) ?? layoutPosition(schema, edge.to.node);
   const sides = nearestSides(from, to);
@@ -177,10 +187,10 @@ function oldRoute(source: PathAnchor, target: PathAnchor, bends: readonly Point[
   let lastWasHorizontal = alongX(source.side);
 
   for (let i = 1; i < stops.length; i++) {
-    const a = stops[i - 1]!;
-    const b = stops[i]!;
+    const start = stops[i - 1]!;
+    const end = stops[i]!;
 
-    if (a.x !== b.x && a.y !== b.y) {
+    if (start.x !== end.x && start.y !== end.y) {
       const firstTurn = () => {
         if (i === stops.length - 1) {
           return !alongX(target.side);
@@ -195,20 +205,22 @@ function oldRoute(source: PathAnchor, target: PathAnchor, bends: readonly Point[
 
       const horizontalFirst = firstTurn();
 
-      raw.push(horizontalFirst ? { x: b.x, y: a.y } : { x: a.x, y: b.y });
+      raw.push(horizontalFirst ? { x: end.x, y: start.y } : { x: start.x, y: end.y });
       lastWasHorizontal = !horizontalFirst;
-    } else if (a.y === b.y && a.x !== b.x) {
+    } else if (start.y === end.y && start.x !== end.x) {
       lastWasHorizontal = true;
-    } else if (a.x === b.x && a.y !== b.y) {
+    } else if (start.x === end.x && start.y !== end.y) {
       lastWasHorizontal = false;
     }
 
-    raw.push({ x: b.x, y: b.y });
+    raw.push({ x: end.x, y: end.y });
   }
 
-  const distinct = raw.filter((p, i) => i === 0 || p.x !== raw[i - 1]!.x || p.y !== raw[i - 1]!.y);
+  const distinct = raw.filter(
+    (point, i) => i === 0 || point.x !== raw[i - 1]!.x || point.y !== raw[i - 1]!.y,
+  );
 
-  return distinct.filter((p, i) => {
+  return distinct.filter((point, i) => {
     const prev = distinct[i - 1];
     const next = distinct[i + 1];
 
@@ -216,18 +228,20 @@ function oldRoute(source: PathAnchor, target: PathAnchor, bends: readonly Point[
       return true;
     }
 
-    const straightX = prev.x === p.x && p.x === next.x && (p.y - prev.y) * (next.y - p.y) > 0;
-    const straightY = prev.y === p.y && p.y === next.y && (p.x - prev.x) * (next.x - p.x) > 0;
+    const straightX =
+      prev.x === point.x && point.x === next.x && (point.y - prev.y) * (next.y - point.y) > 0;
+    const straightY =
+      prev.y === point.y && point.y === next.y && (point.x - prev.x) * (next.x - point.x) > 0;
 
     return !straightX && !straightY;
   });
 }
 
-/** The corners of a drawn `d`: the ends and, for each rounded corner, the point the curve is pulled to. */
-function cornersOf(d: string | null): Point[] {
-  const commands = [...(d ?? '').matchAll(/([MLQ])((?:\s+-?[\d.]+)+)/g)].map((m) => ({
-    kind: m[1],
-    n: m[2]!.trim().split(/\s+/).map(Number),
+/** The corners of a drawn `pathData`: the ends and, for each rounded corner, the point the curve is pulled to. */
+function cornersOf(pathData: string | null): Point[] {
+  const commands = [...(pathData ?? '').matchAll(/([MLQ])((?:\s+-?[\d.]+)+)/g)].map((match) => ({
+    kind: match[1],
+    n: match[2]!.trim().split(/\s+/).map(Number),
   }));
   const out: Point[] = [];
 
@@ -255,14 +269,15 @@ function plainCorners(
 }
 
 /** The edges of a node that have bends: the lines the router has to look for when the node moves. */
-const bentEdgesOf = (schema: SchemaFile, id: string) =>
-  schema.edges
+function bentEdgesOf(schema: SchemaFile, id: string) {
+  return schema.edges
     .filter(
-      (e) =>
-        (e.from.node === id || e.to.node === id) &&
-        (schema.layout.edges[e.id]?.waypoints.length ?? 0) > 0,
+      (schemaEdge) =>
+        (schemaEdge.from.node === id || schemaEdge.to.node === id) &&
+        (schema.layout.edges[schemaEdge.id]?.waypoints.length ?? 0) > 0,
     )
-    .map((e) => e.id);
+    .map((schemaEdge) => schemaEdge.id);
+}
 
 /** The line of an edge drawn from nothing over the schema the store has now: what a line that has caught up must be. */
 function freshLines(store: EditorStore, ids: string[]): (string | null)[] {
@@ -294,11 +309,11 @@ describe('A bend dragged on a big sheet', () => {
     expect(lineOf('e_000')).toBe(routed);
     const before = calls();
 
-    for (let k = 1; k <= 8; k++) {
+    for (let step = 1; step <= 8; step++) {
       fireEvent.pointerMove(el, {
         pointerId: 1,
         buttons: 1,
-        ...client({ x: start.x + 12 * k, y: start.y - 12 * k }),
+        ...client({ x: start.x + 12 * step, y: start.y - 12 * step }),
       });
       expect(cornersOf(lineOf('e_000'))).toEqual(plainCorners(store.getState().schema, 'e_000'));
     }
@@ -329,11 +344,11 @@ describe('A bend dragged on a big sheet', () => {
     }
 
     function moveSome(el: SVGGElement, from: Point) {
-      for (let k = 1; k <= 3; k++) {
+      for (let step = 1; step <= 3; step++) {
         fireEvent.pointerMove(el, {
           pointerId: 1,
           buttons: 1,
-          ...client({ x: from.x + 12 * k, y: from.y - 12 * k }),
+          ...client({ x: from.x + 12 * step, y: from.y - 12 * step }),
         });
       }
     }

@@ -74,7 +74,7 @@ describe('node fs: removeEmptyDir against a write into the folder', () => {
           : await Promise.allSettled([
               fs.writeFile(file, text),
               adapter.removeEmptyDir(folder),
-            ]).then(([w, r]) => [r, w] as const);
+            ]).then(([written, result]) => [result, written] as const);
       const content = await contentOf(file);
 
       if (write.status === 'fulfilled' && content !== text) {

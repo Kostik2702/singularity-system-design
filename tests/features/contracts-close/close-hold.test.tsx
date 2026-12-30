@@ -146,14 +146,17 @@ const body = {
   title: 'Created',
   payload: [{ id: 'p1', name: 'orderId', type: 'string' }],
 };
-const message = (id: string, name: string, extra: Record<string, unknown>) => ({
-  id,
-  form: 'async',
-  name,
-  channel: 'orders',
-  direction: 'forward',
-  ...extra,
-});
+
+function message(id: string, name: string, extra: Record<string, unknown>) {
+  return {
+    id,
+    form: 'async',
+    name,
+    channel: 'orders',
+    direction: 'forward',
+    ...extra,
+  };
+}
 
 /** A -e2-> Q -e3-> C. peer === 'OrderCreated' -> a group of two (same name and body). */
 async function setup(autosave: boolean, peer: string) {
@@ -253,7 +256,7 @@ async function setup(autosave: boolean, peer: string) {
     expect(name.value).toBe(expected);
   };
 
-  const cWrites = () => writes.filter((p) => p === cPath).length;
+  const cWrites = () => writes.filter((path) => path === cPath).length;
   /** A second unsaved change (schema), so that the close asks; made on the sheet before the contracts view. */
   const dirtySchema = async () => {
     await user.click(await screen.findByTestId('dirty-schema'));
@@ -291,7 +294,10 @@ function requestClose() {
 }
 
 const RENAME_Q = /Rename the message on 2 connections/;
-const nameField = () => screen.getByLabelText('Message name') as HTMLInputElement;
+
+function nameField() {
+  return screen.getByLabelText('Message name') as HTMLInputElement;
+}
 
 /** Group of two, autosave off, a schema change unsaved, 'X' typed into the Name; the field keeps the focus. */
 async function typedWithQuestion() {

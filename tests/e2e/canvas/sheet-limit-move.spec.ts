@@ -28,15 +28,21 @@ import {
 test.use({ locale: 'en-US' });
 
 const MIDDLE = { x: 400, y: 330 };
-const one = (x: number, y = 0): Sheet => ({ nodes: [{ id: 'A', x, y }] });
-/** Излом в точке `p`; второй узел дальше первого, чтобы подпись на середине линии не легла на ручку. */
-const bent = (p: Pt): Sheet => ({
-  nodes: [
-    { id: 'A', x: p.x - 480, y: p.y + 180 },
-    { id: 'B', x: p.x - 480, y: p.y - 900 },
-  ],
-  edges: [{ id: 'e1', from: 'A', to: 'B', bends: [p] }],
-});
+
+function one(x: number, y = 0): Sheet {
+  return { nodes: [{ id: 'A', x, y }] };
+}
+
+/** Излом в точке `point`; второй узел дальше первого, чтобы подпись на середине линии не легла на ручку. */
+function bent(point: Pt): Sheet {
+  return {
+    nodes: [
+      { id: 'A', x: point.x - 480, y: point.y + 180 },
+      { id: 'B', x: point.x - 480, y: point.y - 900 },
+    ],
+    edges: [{ id: 'e1', from: 'A', to: 'B', bends: [point] }],
+  };
+}
 
 test.describe('S-1 мышью дальше границы не уведёшь', () => {
   for (const kind of ['узел', 'излом'] as const) {
@@ -56,8 +62,8 @@ test.describe('S-1 мышью дальше границы не уведёшь', 
         }
 
         const el = kind === 'узел' ? nodeEl(page, 'A') : bendEls(page).first();
-        const stands = (p: Pt, label: string) =>
-          kind === 'узел' ? expectNode(page, 'A', p, label) : expectBends(page, [p], label);
+        const stands = (spot: Pt, label: string) =>
+          kind === 'узел' ? expectNode(page, 'A', spot, label) : expectBends(page, [spot], label);
 
         await stands(start, 'в начале');
 
@@ -65,32 +71,32 @@ test.describe('S-1 мышью дальше границы не уведёшь', 
           await el.click();
         }
 
-        const c = await grab(page, el);
+        const point = await grab(page, el);
 
-        await page.mouse.move(c.x + 60, c.y, { steps: 3 });
+        await page.mouse.move(point.x + 60, point.y, { steps: 3 });
         await stands({ x: 7860, y: 0 }, 'контроль: объект идёт за указателем');
         // указатель уходит скачком, чтобы лист не прокручивался сам; возврат сверяется там же
-        await page.mouse.move(c.x + dx, c.y + dy);
+        await page.mouse.move(point.x + dx, point.y + dy);
         await stands(at, 'на границе, указатель дальше');
-        await page.mouse.move(c.x + dx * 1.1, c.y + dy * 1.1);
+        await page.mouse.move(point.x + dx * 1.1, point.y + dy * 1.1);
         await stands(at, 'стоит, пока указатель уходит');
 
         if (kind === 'излом') {
-          await page.mouse.move(c.x - 120, c.y);
+          await page.mouse.move(point.x - 120, point.y);
           await stands({ x: 7680, y: 0 }, 'вернулся под указатель');
         } else {
           // лист под указателем у края прокручивается: место под указателем считается от вида
-          await page.mouse.move(c.x - 120, c.y);
+          await page.mouse.move(point.x - 120, point.y);
           await expect
             .poll(async () => {
-              const b = await centre(el);
+              const current = await centre(el);
 
-              return Math.max(Math.abs(b.x - (c.x - 120)), Math.abs(b.y - c.y));
+              return Math.max(Math.abs(current.x - (point.x - 120)), Math.abs(current.y - point.y));
             })
             .toBeLessThanOrEqual(8);
         }
 
-        await page.mouse.move(c.x + dx, c.y + dy);
+        await page.mouse.move(point.x + dx, point.y + dy);
         await stands(at, 'снова на границе');
         await page.mouse.up();
         await stands(at, 'после отпускания не прыгнул');
@@ -111,9 +117,9 @@ test.describe('S-1 мышью дальше границы не уведёшь', 
 
     await panTo(page, { x: 7800, y: 0 }, { x: box.width - 420, y: 330 });
     await nodeEl(page, 'A').click();
-    const c = await grab(page, nodeEl(page, 'A'));
+    const point = await grab(page, nodeEl(page, 'A'));
 
-    await page.mouse.move(box.x + box.width - 8, c.y, { steps: 6 });
+    await page.mouse.move(box.x + box.width - 8, point.y, { steps: 6 });
     await expectNode(page, 'A', { x: 7992, y: 0 });
     // лист едет дальше, хотя узел уже стоит (G-12): узел на экране уходит влево
     const seen = (await centre(nodeEl(page, 'A'))).x;
@@ -197,22 +203,23 @@ test.describe('S-3 группа останавливается целиком', 
       const y = how === 'мышь' ? 600 : 0;
 
       if (how === 'мышь') {
-        const c = await grab(page, nodeEl(page, 'A'));
+        const point = await grab(page, nodeEl(page, 'A'));
 
-        await page.mouse.move(c.x + 24, c.y, { steps: 2 });
-        const v = await centre(nodeEl(page, 'A'));
+        await page.mouse.move(point.x + 24, point.y, { steps: 2 });
+        const spot = await centre(nodeEl(page, 'A'));
 
-        expect(v.x - c.x, 'контроль: группа пошла').toBeGreaterThan(10);
+        expect(spot.x - point.x, 'контроль: группа пошла').toBeGreaterThan(10);
         // далеко за правую границу и на 600 вниз: вправо лист прокручивается сам, по высоте стоит
-        await page.mouse.move(c.x + 3000, c.y + 600);
+        await page.mouse.move(point.x + 3000, point.y + 600);
         await expectNode(page, 'A', { x: 7992, y }, 'на границе, указатель далеко');
         // назад на лист, всё ещё дальше границы (240 при запасе 192): место сверяют, когда лист стоит
-        await moveAndSettle(page, { x: c.x + 240, y: c.y + y });
+        await moveAndSettle(page, { x: point.x + 240, y: point.y + y });
         const held = await centre(nodeEl(page, 'A'));
 
-        expect(Math.abs(held.y - (c.y + y)), 'узел под указателем по высоте').toBeLessThanOrEqual(
-          8,
-        );
+        expect(
+          Math.abs(held.y - (point.y + y)),
+          'узел под указателем по высоте',
+        ).toBeLessThanOrEqual(8);
       } else {
         for (let i = 0; i < 16 + 10; i++) {
           await page.keyboard.press('ArrowRight');
@@ -230,8 +237,8 @@ test.describe('S-3 группа останавливается целиком', 
       await expectNode(page, 'C', { x: 7392, y: y + 240 });
       await undoOnly(page);
 
-      for (const n of group.nodes) {
-        await expectNode(page, n.id, { x: n.x, y: n.y });
+      for (const node of group.nodes) {
+        await expectNode(page, node.id, { x: node.x, y: node.y });
       }
     });
   }
@@ -246,7 +253,7 @@ test.describe('S-4 в группе есть узел из-за границы', 
     ],
   };
 
-  for (const [how, b, c] of [
+  for (const [how, xOfB, xOfC] of [
     ['ArrowRight', 612, 912],
     ['ArrowLeft', 588, 888],
     ['мышь', 720, 1020],
@@ -257,10 +264,10 @@ test.describe('S-4 в группе есть узел из-за границы', 
       await selectAll(page, 'B', 3);
 
       if (how === 'мышь') {
-        const p = await grab(page, nodeEl(page, 'B'));
+        const point = await grab(page, nodeEl(page, 'B'));
 
-        await page.mouse.move(p.x + 120, p.y, { steps: 5 });
-        await expectNode(page, 'B', { x: b, y: 0 }, 'B в движении');
+        await page.mouse.move(point.x + 120, point.y, { steps: 5 });
+        await expectNode(page, 'B', { x: xOfB, y: 0 }, 'B в движении');
         await expectNode(page, 'A', { x: 7992, y: 0 }, 'A в движении');
         await page.mouse.up();
       } else {
@@ -268,8 +275,8 @@ test.describe('S-4 в группе есть узел из-за границы', 
       }
 
       await expectNode(page, 'A', { x: 7992, y: 0 });
-      await expectNode(page, 'B', { x: b, y: 0 });
-      await expectNode(page, 'C', { x: c, y: 120 });
+      await expectNode(page, 'B', { x: xOfB, y: 0 });
+      await expectNode(page, 'C', { x: xOfC, y: 120 });
       await undoOnly(page);
       await expectNode(page, 'A', { x: 20004, y: 0 });
     });
@@ -277,18 +284,18 @@ test.describe('S-4 в группе есть узел из-за границы', 
 });
 
 test.describe('S-5 другие правки место не меняют', () => {
-  const P = { x: 15000, y: 300 };
-  const Q = { x: 12000, y: 600 };
+  const pointP = { x: 15000, y: 300 };
+  const pointQ = { x: 12000, y: 600 };
   const old: Sheet = {
     nodes: [
       { id: 'A', x: 20000, y: 0 },
       { id: 'B', x: 11400, y: 900 },
       { id: 'C', x: 20000, y: 240 },
     ],
-    edges: [{ id: 'e1', from: 'A', to: 'B', bends: [P, Q] }],
+    edges: [{ id: 'e1', from: 'A', to: 'B', bends: [pointP, pointQ] }],
   };
   const pickBent = async (page: Parameters<typeof panTo>[0]) => {
-    await panTo(page, P, MIDDLE);
+    await panTo(page, pointP, MIDDLE);
     await pickEdge(page, 'e1');
     await expect(bendEls(page)).toHaveCount(2);
   };
@@ -309,7 +316,7 @@ test.describe('S-5 другие правки место не меняют', () =
     const saved = await save(page);
 
     expect(saved.nodes.A).toEqual({ x: 20000, y: 0 });
-    expect(saved.edges.e1!.waypoints).toEqual([P, Q]);
+    expect(saved.edges.e1!.waypoints).toEqual([pointP, pointQ]);
   });
 
   test('разворот связи', async ({ page }) => {
@@ -317,11 +324,11 @@ test.describe('S-5 другие правки место не меняют', () =
     await pickBent(page);
     await tid(page, 'inspector-reverse').click();
     // разворот ждёт загрузки кода контрактов (FR-138): до неё правки нет, и save() прочёл бы прежний файл
-    await expectBends(page, [Q, P], 'развёрнуто на листе');
+    await expectBends(page, [pointQ, pointP], 'развёрнуто на листе');
     const saved = await save(page);
 
     expect(saved.nodes.A).toEqual({ x: 20000, y: 0 });
-    expect(saved.edges.e1!.waypoints, 'порядок обратный, места прежние').toEqual([Q, P]);
+    expect(saved.edges.e1!.waypoints, 'порядок обратный, места прежние').toEqual([pointQ, pointP]);
   });
 
   test('удаление соседнего узла', async ({ page }) => {
@@ -333,7 +340,7 @@ test.describe('S-5 другие правки место не меняют', () =
     const saved = await save(page);
 
     expect(saved.nodes.A).toEqual({ x: 20000, y: 0 });
-    expect(saved.edges.e1!.waypoints).toEqual([P, Q]);
+    expect(saved.edges.e1!.waypoints).toEqual([pointP, pointQ]);
   });
 
   test('удаление одного излома', async ({ page }) => {
@@ -341,11 +348,11 @@ test.describe('S-5 другие правки место не меняют', () =
     await pickBent(page);
     await bendEls(page).first().focus();
     await page.keyboard.press('Delete');
-    await expectBends(page, [Q]);
+    await expectBends(page, [pointQ]);
     const saved = await save(page);
 
     expect(saved.nodes.A).toEqual({ x: 20000, y: 0 });
-    expect(saved.edges.e1!.waypoints).toEqual([Q]);
+    expect(saved.edges.e1!.waypoints).toEqual([pointQ]);
   });
 
   test('сдвиг другого узла, «Отменить» и «Повторить»; после записи и открытия всё на местах', async ({
@@ -364,7 +371,7 @@ test.describe('S-5 другие правки место не меняют', () =
     const saved = await save(page);
 
     expect(saved.nodes.A).toEqual({ x: 20000, y: 0 });
-    expect(saved.edges.e1!.waypoints).toEqual([P, Q]);
+    expect(saved.edges.e1!.waypoints).toEqual([pointP, pointQ]);
     await page.reload();
     await tid(page, 'project-row').click();
     await tid(page, 'schema-item').click();
@@ -390,13 +397,13 @@ test.describe('S-6 первый сдвиг узла из-за границы', (
       if (how.startsWith('Arrow')) {
         await page.keyboard.press(how);
       } else {
-        const c = await grab(page, nodeEl(page, 'A'));
+        const point = await grab(page, nodeEl(page, 'A'));
 
-        await page.mouse.move(c.x + 120, c.y, { steps: 5 });
+        await page.mouse.move(point.x + 120, point.y, { steps: 5 });
         await expectNode(page, 'A', { x: 7992, y }, 'в движении');
 
         if (how.endsWith('обратно')) {
-          await page.mouse.move(c.x, c.y, { steps: 5 });
+          await page.mouse.move(point.x, point.y, { steps: 5 });
         }
 
         await page.mouse.up();
@@ -410,7 +417,7 @@ test.describe('S-6 первый сдвиг узла из-за границы', (
 });
 
 test.describe('S-7 у связи двигают один излом из двух', () => {
-  const Q = { x: 12000, y: 600 };
+  const pointQ = { x: 12000, y: 600 };
 
   for (const [how, at] of [
     ['ArrowDown', { x: 7992, y: 312 }],
@@ -422,28 +429,28 @@ test.describe('S-7 у связи двигают один излом из дву�
           { id: 'A', x: 15600, y: 0 },
           { id: 'B', x: 11400, y: 900 },
         ],
-        edges: [{ id: 'e1', from: 'A', to: 'B', bends: [{ x: 15000, y: 300 }, Q] }],
+        edges: [{ id: 'e1', from: 'A', to: 'B', bends: [{ x: 15000, y: 300 }, pointQ] }],
       });
       await panTo(page, { x: 15000, y: 300 }, MIDDLE);
       await pickEdge(page, 'e1');
-      await expectBends(page, [{ x: 15000, y: 300 }, Q]);
+      await expectBends(page, [{ x: 15000, y: 300 }, pointQ]);
       const handle = bendEls(page).first();
 
       if (how === 'ArrowDown') {
         await handle.focus();
         await page.keyboard.press('ArrowDown');
       } else {
-        const c = await grab(page, handle);
+        const point = await grab(page, handle);
 
-        await page.mouse.move(c.x, c.y + 120, { steps: 5 });
-        await expectBends(page, [at, Q], 'в движении');
+        await page.mouse.move(point.x, point.y + 120, { steps: 5 });
+        await expectBends(page, [at, pointQ], 'в движении');
         await page.mouse.up();
       }
 
-      await expectBends(page, [at, Q]);
-      expect((await save(page)).edges.e1!.waypoints).toEqual([at, Q]);
+      await expectBends(page, [at, pointQ]);
+      expect((await save(page)).edges.e1!.waypoints).toEqual([at, pointQ]);
       await undoOnly(page);
-      await expectBends(page, [{ x: 15000, y: 300 }, Q]);
+      await expectBends(page, [{ x: 15000, y: 300 }, pointQ]);
     });
   }
 });
@@ -469,16 +476,16 @@ test('S-14 старую схему возвращают внутрь грани�
 
   await panTo(page, { x: 9000, y: 0 }, { x: box.width - 200, y: 330 });
   await selectAll(page, 'A', 3);
-  const c = await grab(page, nodeEl(page, 'A'));
-  let x = c.x - 24;
+  const point = await grab(page, nodeEl(page, 'A'));
+  let x = point.x - 24;
 
-  await page.mouse.move(x, c.y);
+  await page.mouse.move(x, point.y);
   await expectNode(page, 'A', { x: 7992, y: 0 }, 'ещё за границей: на границе');
   await expectNode(page, 'B', { x: 7992, y: 0 }, 'ещё за границей: на границе');
   // ведут, пока C не встанет на -600: C внутри границы и идёт ровно за указателем
   await expect(async () => {
     x += (-600 - (await nodeAt(page, 'C')).x) * 0.48;
-    await page.mouse.move(x, c.y);
+    await page.mouse.move(x, point.y);
     expect(await nodeAt(page, 'C')).toEqual({ x: -600, y: 120 });
   }).toPass();
   await page.mouse.up();

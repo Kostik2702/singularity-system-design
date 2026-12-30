@@ -14,13 +14,13 @@ const FORMS = {
 function flatten(obj: object, prefix = ''): Record<string, unknown> {
   const out: Record<string, unknown> = {};
 
-  for (const [k, v] of Object.entries(obj)) {
-    const key = prefix ? `${prefix}.${k}` : k;
+  for (const [keyName, value] of Object.entries(obj)) {
+    const key = prefix ? `${prefix}.${keyName}` : keyName;
 
-    if (v !== null && typeof v === 'object') {
-      Object.assign(out, flatten(v, key));
+    if (value !== null && typeof value === 'object') {
+      Object.assign(out, flatten(value, key));
     } else {
-      out[key] = v;
+      out[key] = value;
     }
   }
 
@@ -28,13 +28,21 @@ function flatten(obj: object, prefix = ''): Record<string, unknown> {
 }
 
 const flat = { en: flatten(en), ru: flatten(ru), uk: flatten(uk) };
-const baseOf = (key: string) => key.replace(PLURAL, '');
-const bases = (lang: keyof typeof flat) => [...new Set(Object.keys(flat[lang]).map(baseOf))].sort();
-const formsOf = (lang: keyof typeof flat, base: string) =>
-  Object.keys(flat[lang])
-    .filter((k) => baseOf(k) === base && PLURAL.test(k))
-    .map((k) => k.slice(base.length + 1))
+
+function baseOf(key: string) {
+  return key.replace(PLURAL, '');
+}
+
+function bases(lang: keyof typeof flat) {
+  return [...new Set(Object.keys(flat[lang]).map(baseOf))].sort();
+}
+
+function formsOf(lang: keyof typeof flat, base: string) {
+  return Object.keys(flat[lang])
+    .filter((keyName) => baseOf(keyName) === base && PLURAL.test(keyName))
+    .map((keyName) => keyName.slice(base.length + 1))
     .sort();
+}
 
 describe('locales', () => {
   it('содержат обязательные общие ключи', () => {
@@ -64,9 +72,9 @@ describe('locales', () => {
   it('у каждого ключа-числительного ровно нужные формы языка', () => {
     for (const lang of ['en', 'ru', 'uk'] as const) {
       const pluralBases = new Set(
-        ['en', 'ru', 'uk'].flatMap((l) =>
-          Object.keys(flat[l as keyof typeof flat])
-            .filter((k) => PLURAL.test(k))
+        ['en', 'ru', 'uk'].flatMap((locale) =>
+          Object.keys(flat[locale as keyof typeof flat])
+            .filter((keyName) => PLURAL.test(keyName))
             .map(baseOf),
         ),
       );
@@ -184,9 +192,9 @@ describe('тексты интерфейса', () => {
   });
 
   it('en: нет кавычек « и », только “ ”', () => {
-    const bad = Object.entries(flat.en).filter(([, v]) => /[«»]/.test(String(v)));
+    const bad = Object.entries(flat.en).filter(([, value]) => /[«»]/.test(String(value)));
 
-    expect(bad.map(([k]) => k)).toEqual([]);
+    expect(bad.map(([keyName]) => keyName)).toEqual([]);
   });
 
   // Решение владельца (C-03): в сообщениях тип назван как в палитре («Note»), не «заметкой».
@@ -194,10 +202,11 @@ describe('тексты интерфейса', () => {
   for (const lang of ['ru', 'uk'] as const) {
     it(`${lang}: сообщения editor.screen.alerts.* не называют тип «заметкой»`, () => {
       const bad = Object.entries(flat[lang]).filter(
-        ([k, v]) => k.startsWith('editor.screen.alerts.') && /заметк|нотатк/i.test(String(v)),
+        ([keyName, value]) =>
+          keyName.startsWith('editor.screen.alerts.') && /заметк|нотатк/i.test(String(value)),
       );
 
-      expect(bad.map(([k]) => k)).toEqual([]);
+      expect(bad.map(([keyName]) => keyName)).toEqual([]);
       expect(flat[lang]['export.markdown.notes']).toMatch(/^(Заметки|Нотатки)$/);
     });
   }
@@ -205,14 +214,14 @@ describe('тексты интерфейса', () => {
   // Правило точек: подсказка — предложение, поэтому с точкой; заголовки и подписи без точки.
   it('подсказки (*.hint, *Hint) во всех языках заканчиваются точкой', () => {
     for (const lang of ['en', 'ru', 'uk'] as const) {
-      const hints = Object.entries(flat[lang]).filter(([k]) =>
-        /(^|\.)(hint|[a-zA-Z]*Hint)$/.test(k),
+      const hints = Object.entries(flat[lang]).filter(([keyName]) =>
+        /(^|\.)(hint|[a-zA-Z]*Hint)$/.test(keyName),
       );
 
       expect(hints.length, `${lang}: подсказки найдены`).toBeGreaterThan(8);
-      const bad = hints.filter(([, v]) => !String(v).endsWith('.'));
+      const bad = hints.filter(([, hint]) => !String(hint).endsWith('.'));
 
-      expect(bad.map(([k]) => `${lang}: ${k}`)).toEqual([]);
+      expect(bad.map(([keyName]) => `${lang}: ${keyName}`)).toEqual([]);
     }
   });
 

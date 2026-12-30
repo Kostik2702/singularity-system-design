@@ -22,24 +22,31 @@ const LABELS: MarkdownLabels = {
   schemas: 'Схемы',
   fields: {},
 };
-const node = (id: string, type: string, name: string) => ({ id, type, name });
-const edge = (id: string, type: string, from: string, to: string) => ({
-  id,
-  type,
-  from: { node: from },
-  to: { node: to },
-});
+
+function createNode(id: string, type: string, name: string) {
+  return { id, type, name };
+}
+
+function createEdge(id: string, type: string, from: string, to: string) {
+  return {
+    id,
+    type,
+    from: { node: from },
+    to: { node: to },
+  };
+}
+
 const NODES = [
-  node('web', 'client', 'Web App'),
-  node('auth', 'service', 'Auth Service'),
-  node('order', 'service', 'Order Service'),
-  node('q', 'queue', 'События'),
-  node('bill', 'service', 'Billing'),
+  createNode('web', 'client', 'Web App'),
+  createNode('auth', 'service', 'Auth Service'),
+  createNode('order', 'service', 'Order Service'),
+  createNode('q', 'queue', 'События'),
+  createNode('bill', 'service', 'Billing'),
 ];
 const EDGES = [
-  edge('login', 'http', 'web', 'auth'),
-  edge('pub', 'async', 'order', 'q'),
-  edge('sub', 'async', 'q', 'bill'),
+  createEdge('login', 'http', 'web', 'auth'),
+  createEdge('pub', 'async', 'order', 'q'),
+  createEdge('sub', 'async', 'q', 'bill'),
 ];
 
 beforeAll(() => initI18n('ru'));
@@ -59,9 +66,9 @@ async function exported(edges: Edges): Promise<string[]> {
     const schema: SchemaFile = {
       ...added.schema,
       nodes: NODES,
-      edges: EDGES.map((e) => ({ ...e, contractCount: edges[e.id]?.length ?? 0 })),
+      edges: EDGES.map((edge) => ({ ...edge, contractCount: edges[edge.id]?.length ?? 0 })),
       layout: {
-        nodes: Object.fromEntries(NODES.map((n, i) => [n.id, { x: i * 200, y: 0 }])),
+        nodes: Object.fromEntries(NODES.map((node, i) => [node.id, { x: i * 200, y: 0 }])),
         edges: {},
       },
     };
@@ -103,21 +110,31 @@ async function exported(edges: Edges): Promise<string[]> {
 /** The blocks after the heading that starts so, up to the next heading of the same level. */
 function under(blocks: string[], heading: string): string[] {
   const level = `${heading.split(' ')[0]!} `;
-  const at = blocks.findIndex((b) => b.startsWith(heading));
+  const at = blocks.findIndex((block) => block.startsWith(heading));
 
   expect(at, `no heading ${heading}`).toBeGreaterThanOrEqual(0);
   const rest = blocks.slice(at + 1);
-  const end = rest.findIndex((b) => b.startsWith(level) || b.startsWith('### '));
+  const end = rest.findIndex((block) => block.startsWith(level) || block.startsWith('### '));
 
   return end < 0 ? rest : rest.slice(0, end);
 }
 
-const onLogin = async (...contracts: unknown[]) =>
-  under(await exported({ login: contracts }), '### Web App');
-const onPub = (blocks: string[]) => under(blocks, '### Order Service');
-const onSub = (blocks: string[]) => under(blocks, '### События');
+async function onLogin(...contracts: unknown[]) {
+  return under(await exported({ login: contracts }), '### Web App');
+}
+
+function onPub(blocks: string[]) {
+  return under(blocks, '### Order Service');
+}
+
+function onSub(blocks: string[]) {
+  return under(blocks, '### События');
+}
+
 /** The queue subsection holds `####` headings, so it ends with the text. */
-const onQueue = (blocks: string[]) => blocks.slice(blocks.indexOf('### Очередь События') + 1);
+function onQueue(blocks: string[]) {
+  return blocks.slice(blocks.indexOf('### Очередь События') + 1);
+}
 
 const RESP = { from: 'Не хранит пароль', to: 'Ограничивает попытки' };
 const RESP_BLOCKS = [
@@ -128,22 +145,28 @@ const RESP_BLOCKS = [
 ];
 const HEAD = '#### Старый вход (незнакомая форма)';
 const NEW = '#### Новый контракт (незнакомая форма)';
-const soap = (extra: Raw = {}): Raw => ({
-  id: 'c1',
-  form: 'soap',
-  title: 'Старый вход',
-  wsdl: 'x.wsdl',
-  operations: ['login'],
-  ...extra,
-});
-const http = (extra: Raw = {}): Raw => ({
-  id: 'h1',
-  form: 'http',
-  title: 'Вход',
-  method: 'POST',
-  path: '/login',
-  ...extra,
-});
+
+function soap(extra: Raw = {}): Raw {
+  return {
+    id: 'c1',
+    form: 'soap',
+    title: 'Старый вход',
+    wsdl: 'x.wsdl',
+    operations: ['login'],
+    ...extra,
+  };
+}
+
+function http(extra: Raw = {}): Raw {
+  return {
+    id: 'h1',
+    form: 'http',
+    title: 'Вход',
+    method: 'POST',
+    path: '/login',
+    ...extra,
+  };
+}
 
 describe('SSD-806: a contract of an edge', () => {
   it('S-1: an unknown form is exported with its description and responsibility', async () => {

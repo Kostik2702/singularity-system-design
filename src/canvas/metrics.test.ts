@@ -25,7 +25,7 @@ import {
   snapToGrid,
 } from './metrics';
 
-const px = (token: string | undefined): number => {
+function px(token: string | undefined): number {
   const match = /^(\d+)px$/.exec(token ?? '');
 
   if (match === null) {
@@ -33,7 +33,7 @@ const px = (token: string | undefined): number => {
   }
 
   return Number(match[1]);
-};
+}
 
 describe('canvas metrics vs design tokens', () => {
   it('uses the same base step as --spacing', () => {

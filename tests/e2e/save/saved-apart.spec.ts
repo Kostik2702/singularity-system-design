@@ -43,38 +43,59 @@ const MESSAGE = {
 
 type Paths = { cPath: string; sPath: string };
 
-const apart = (page: Page) => page.getByRole('dialog', { name: TITLE });
-const bar = (page: Page) =>
-  page.getByRole('status').filter({ hasText: 'will be gone if you leave without saving' });
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const nameField = (page: Page) => page.getByRole('textbox', { name: 'Diagram name' });
-const inspectorName = (page: Page) =>
-  tid(page, 'inspector').getByRole('textbox', { name: 'Name', exact: true });
-const typeName = async (page: Page, text: string) => {
+function apart(page: Page) {
+  return page.getByRole('dialog', { name: TITLE });
+}
+
+function bar(page: Page) {
+  return page.getByRole('status').filter({ hasText: 'will be gone if you leave without saving' });
+}
+
+function button(page: Page, name: string) {
+  return page.getByRole('button', { name, exact: true });
+}
+
+function nameField(page: Page) {
+  return page.getByRole('textbox', { name: 'Diagram name' });
+}
+
+function inspectorName(page: Page) {
+  return tid(page, 'inspector').getByRole('textbox', { name: 'Name', exact: true });
+}
+
+async function typeName(page: Page, text: string) {
   await inspectorName(page).click();
   await page.keyboard.press('End');
   await page.keyboard.type(text);
-};
+}
 
-const center = async (page: Page, name: string) => {
-  const b = (await nodeByName(page, name).boundingBox())!;
+async function center(page: Page, name: string) {
+  const box = (await nodeByName(page, name).boundingBox())!;
 
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-};
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
 
-const live = (page: Page, path: string): Promise<boolean> =>
-  page.evaluate((p) => [...window.__MAPS__!].some((map) => map.has(p)), path);
-const manifestOf = (paths: Paths) => paths.cPath.replace(/\/schemas\/.*$/, '/project.json');
+function live(page: Page, path: string): Promise<boolean> {
+  return page.evaluate((filePath) => [...window.__MAPS__!].some((map) => map.has(filePath)), path);
+}
+
+function manifestOf(paths: Paths) {
+  return paths.cPath.replace(/\/schemas\/.*$/, '/project.json');
+}
 
 type Entry = { id: string; name: string; file: string };
-const entries = async (page: Page, paths: Paths) =>
-  (JSON.parse((await fileText(page, manifestOf(paths)))!) as { schemas: Entry[] }).schemas;
-const placeOf = async (page: Page, paths: Paths, id = 'n_o') =>
-  (
+
+async function entries(page: Page, paths: Paths) {
+  return (JSON.parse((await fileText(page, manifestOf(paths)))!) as { schemas: Entry[] }).schemas;
+}
+
+async function placeOf(page: Page, paths: Paths, id = 'n_o') {
+  return (
     JSON.parse((await fileText(page, paths.sPath))!) as {
       layout: { nodes: Record<string, { x: number; y: number }> };
     }
   ).layout.nodes[id]!;
+}
 
 /**
  * Проект с двумя схемами, открыта первая. Карты, в которых хранилище страницы держит файлы, ловит скрипт до загрузки
@@ -111,7 +132,13 @@ async function start(page: Page, autosave = true): Promise<Paths> {
     (window as unknown as { __MARKS__: typeof marks }).__MARKS__ = marks;
 
     for (const type of ['pointerdown', 'pointerup', 'keydown', 'keyup', 'dragend', 'pointermove']) {
-      window.addEventListener(type, () => (marks.input = performance.now()), true);
+      window.addEventListener(
+        type,
+        () => {
+          marks.input = performance.now();
+        },
+        true,
+      );
     }
 
     new MutationObserver(() => {
@@ -146,7 +173,7 @@ async function start(page: Page, autosave = true): Promise<Paths> {
 /** Первую схему убирают из проекта снаружи: запись, лист и контракты. */
 async function takeOut(page: Page, paths: Paths): Promise<void> {
   const raw = JSON.parse((await fileText(page, manifestOf(paths)))!) as { schemas: Entry[] };
-  const schemas = raw.schemas.filter((s) => !paths.sPath.endsWith(s.file));
+  const schemas = raw.schemas.filter((entry) => !paths.sPath.endsWith(entry.file));
 
   expect(schemas).toHaveLength(raw.schemas.length - 1);
   await page.evaluate(
@@ -206,10 +233,10 @@ async function comes(page: Page): Promise<number> {
   return after;
 }
 
-const keep = async (page: Page) => {
+async function keep(page: Page) {
   await button(page, 'Keep').click();
   await expect(apart(page)).toHaveCount(0);
-};
+}
 
 /** «Полоса стоит»: другую схему переименовали, запись узнала о пропаже. */
 async function learn(page: Page, name = 'Shipping'): Promise<void> {
@@ -222,8 +249,8 @@ async function learn(page: Page, name = 'Shipping'): Promise<void> {
   await expect(bar(page)).toHaveCount(1);
 }
 
-const focused = (page: Page) =>
-  page.evaluate(() => {
+function focused(page: Page) {
+  return page.evaluate(() => {
     const el = document.activeElement as HTMLElement;
     const row = el.closest<HTMLElement>('[data-testid=schema-item]');
 
@@ -231,24 +258,26 @@ const focused = (page: Page) =>
       ? `row ${row.dataset.active}`
       : (el.dataset.testid ?? el.dataset.focus ?? el.tagName);
   });
+}
 
 type Row = { what: string; start(page: Page): Promise<unknown>; end(page: Page): Promise<unknown> };
+
 /** Точка на листе, где узлов нет. */
-const drag = async (page: Page, from: { x: number; y: number }, dx: number, dy: number) => {
+async function drag(page: Page, from: { x: number; y: number }, dx: number, dy: number) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + dx, from.y + dy, { steps: 6 });
-};
+}
 
-const handle = async (page: Page, name: string, side: string) => {
+async function handle(page: Page, name: string, side: string) {
   await nodeByName(page, name).hover();
-  const b = (await nodeByName(page, name)
+  const box = (await nodeByName(page, name)
     .locator(`.react-flow__handle-${side}`)
     .first()
     .boundingBox())!;
 
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-};
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
 
 test.describe('S-24: окно ждёт конца набора, жеста и другого окна', () => {
   const kept: Record<string, unknown> = {};
@@ -274,13 +303,13 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
         const item = page.locator('[data-testid=palette-item][data-node-type=cache]');
 
         await item.scrollIntoViewIfNeeded();
-        const b = (await item.boundingBox())!;
+        const box = (await item.boundingBox())!;
 
-        await page.mouse.move(b.x + 20, b.y + b.height / 2);
+        await page.mouse.move(box.x + 20, box.y + box.height / 2);
         await page.mouse.down();
         const sheet = (await tid(page, 'canvas').boundingBox())!;
 
-        await page.mouse.move(b.x + 60, b.y + 10, { steps: 3 });
+        await page.mouse.move(box.x + 60, box.y + 10, { steps: 3 });
         await page.mouse.move(sheet.x + sheet.width / 2, sheet.y + sheet.height - 120, {
           steps: 5,
         });
@@ -293,10 +322,10 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
     {
       what: 'тянет излом связи',
       start: async (page) => {
-        const c = (await tid(page, 'canvas-waypoint').first().boundingBox())!;
+        const box = (await tid(page, 'canvas-waypoint').first().boundingBox())!;
 
         kept.bend = await tid(page, 'canvas-waypoint').first().getAttribute('transform');
-        await drag(page, { x: c.x + c.width / 2, y: c.y + c.height / 2 }, 24, 60);
+        await drag(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 24, 60);
       },
       end: async (page) => {
         await page.mouse.up();
@@ -418,11 +447,14 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
           .locator('[data-testid=canvas-edge][data-edge-id="e_iq"] .react-flow__edge-path')
           .first()
           .evaluate((el) => {
-            const p = el as unknown as SVGPathElement;
-            const m = p.getScreenCTM()!;
-            const q = p.getPointAtLength(p.getTotalLength() * 0.3);
+            const filePath = el as unknown as SVGPathElement;
+            const matrix = filePath.getScreenCTM()!;
+            const point = filePath.getPointAtLength(filePath.getTotalLength() * 0.3);
 
-            return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
+            return {
+              x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+              y: point.x * matrix.b + point.y * matrix.d + matrix.f,
+            };
           });
 
         await page.mouse.dblclick(at.x, at.y);
@@ -445,7 +477,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       await keep(page);
       await expectState(page, 'saved', 15_000);
       await expect(alerts(page)).toHaveCount(0);
-      expect((await entries(page, paths)).map((e) => e.name).sort()).toEqual(
+      expect((await entries(page, paths)).map((entry) => entry.name).sort()).toEqual(
         [OTHER, FIRST_SCHEMA].sort(),
       );
     });
@@ -509,22 +541,26 @@ test.describe('S-25: границы помехи', () => {
 
     await takeOut(page, paths);
     await nudge(page, 60);
-    const c = (await tid(page, 'canvas').boundingBox())!;
+    const box = (await tid(page, 'canvas').boundingBox())!;
 
-    await page.mouse.move(c.x + c.width - 40, c.y + 40);
+    await page.mouse.move(box.x + box.width - 40, box.y + 40);
     await page.mouse.down();
     await writtenAndQuiet(page, paths);
-    await page.evaluate(() => (document.documentElement.dataset.swallow = '1'));
+    await page.evaluate(() => {
+      document.documentElement.dataset.swallow = '1';
+    });
     await page.mouse.up();
     await page.evaluate(() => new Promise((done) => setTimeout(done, 800)));
     await expect(apart(page)).toHaveCount(0);
-    await page.mouse.move(c.x + c.width - 60, c.y + 60, { steps: 2 });
+    await page.mouse.move(box.x + box.width - 60, box.y + 60, { steps: 2 });
     await comes(page);
   });
 
   test('код окна ещё грузится, начато перетаскивание: окна нет до отпускания', async ({ page }) => {
     let letGo = () => {};
-    const gate = new Promise<void>((done) => (letGo = done));
+    const gate = new Promise<void>((done) => {
+      letGo = done;
+    });
     let asked = 0;
 
     await page.route(SAVED_APART_CODE, async (route) => {
@@ -641,7 +677,7 @@ test.describe('S-26: закрытие ничего не меняет и возв
       await page.evaluate(() => new Promise((done) => setTimeout(done, 1200)));
       const log = await page.evaluate(() => window.__SSD_TEST__!.takeLog());
 
-      expect(log.filter((c) => /write|remove/i.test(c.op))).toEqual([]);
+      expect(log.filter((call) => /write|remove/i.test(call.op))).toEqual([]);
       expect(await read()).toEqual(old);
       await page.keyboard.press('ControlOrMeta+z');
 
@@ -661,10 +697,10 @@ test.describe('S-27: нажатие, что вызвало окно, его не
 
       await takeOut(page, paths);
       await nudge(page);
-      const b = (await saveButton(page).boundingBox())!;
+      const box = (await saveButton(page).boundingBox())!;
 
       if (how === 'двойной щелчок') {
-        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await page.mouse.down({ clickCount: 1 });
         await page.mouse.up({ clickCount: 1 });
         await page.evaluate(() => new Promise((done) => setTimeout(done, 150)));
@@ -729,10 +765,10 @@ test.describe('SSD-921: окно, появившееся под зажатой �
 
         window.addEventListener(
           'keydown',
-          (e) => e.repeat && e.target === keep && got.repeats++,
+          (event) => event.repeat && event.target === keep && got.repeats++,
           true,
         );
-        window.addEventListener('keyup', (e) => e.target === keep && got.ups++, true);
+        window.addEventListener('keyup', (event) => event.target === keep && got.ups++, true);
       });
 
       for (let i = 0; i < 6; i += 1) {
@@ -764,7 +800,7 @@ test('S-28: «Удалить схему» спрашивает и удаляет
   await nameField(page).fill(FIRST_SCHEMA);
   await page.keyboard.press('Enter');
   await expect(schemaItem(page, FIRST_SCHEMA)).toHaveCount(2);
-  const twin = (await entries(page, paths)).find((e) => !paths.sPath.endsWith(e.file))!;
+  const twin = (await entries(page, paths)).find((entry) => !paths.sPath.endsWith(entry.file))!;
   const twinPath = `${manifestOf(paths).replace('project.json', '')}${twin.file}`;
   const twinText = await fileText(page, twinPath);
 
@@ -781,7 +817,7 @@ test('S-28: «Удалить схему» спрашивает и удаляет
   await button(page, 'Delete').click();
   await expect(schemaItem(page, FIRST_SCHEMA)).toHaveCount(1);
   await expect.poll(() => fileText(page, paths.sPath)).toBeNull();
-  expect((await entries(page, paths)).map((e) => e.id)).toEqual([twin.id]);
+  expect((await entries(page, paths)).map((entry) => entry.id)).toEqual([twin.id]);
   expect(await fileText(page, twinPath)).toBe(twinText);
   // фокус на строке, что осталась, и схема открыта
   await expect.poll(() => focused(page)).toBe('row true');
@@ -797,9 +833,9 @@ test('S-32: вкладку закрывают, браузер спрашивае
   await nudge(page);
   const asked: string[] = [];
 
-  page.on('dialog', async (d) => {
-    asked.push(d.type());
-    await d.dismiss();
+  page.on('dialog', async (dialog) => {
+    asked.push(dialog.type());
+    await dialog.dismiss();
   });
   await page.close({ runBeforeUnload: true });
   await expect.poll(() => asked).toEqual(['beforeunload']);
@@ -915,12 +951,12 @@ test('окно и полоса при 960 на 600: кнопки видны, с�
   await takeOut(page, paths);
   await learn(page);
   const inView = async (name: string) => {
-    const b = (await button(page, name).boundingBox())!;
+    const box = (await button(page, name).boundingBox())!;
 
-    expect(b.x).toBeGreaterThanOrEqual(0);
-    expect(b.y).toBeGreaterThanOrEqual(0);
-    expect(b.x + b.width).toBeLessThanOrEqual(960);
-    expect(b.y + b.height).toBeLessThanOrEqual(600);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(960);
+    expect(box.y + box.height).toBeLessThanOrEqual(600);
   };
 
   await inView('Save diagram');

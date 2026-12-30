@@ -5,47 +5,48 @@ import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { contractsFileOf } from '@/storage/projects';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import {
-  X,
-  Z,
+  SCHEMA_X,
+  SCHEMA_Z,
   contractsOf,
   memoryWorld,
   schemaOf,
-  text,
+  toJsonText,
 } from '@tests/storage/stale-project/support';
 import type { Seed, World } from '@tests/storage/stale-project/support';
 
-export const XC = contractsFileOf(X.file);
-export const until = (check: () => void | Promise<void>) =>
-  vi.waitFor(check, { timeout: 5000, interval: 10 });
+export const XC = contractsFileOf(SCHEMA_X.file);
+export function until(check: () => void | Promise<void>) {
+  return vi.waitFor(check, { timeout: 5000, interval: 10 });
+}
 
-export async function stage(
+export async function createStage(
   options: {
     autosave?: boolean;
     seeds?: Seed[];
-    wrap?: (st: StorageAdapter, w: World) => StorageAdapter;
+    wrap?: (st: StorageAdapter, world: World) => StorageAdapter;
   } = {},
 ) {
-  const seeds = options.seeds ?? [X, Z];
-  const w = await memoryWorld(seeds);
+  const seeds = options.seeds ?? [SCHEMA_X, SCHEMA_Z];
+  const world = await memoryWorld(seeds);
 
   for (const seed of seeds) {
     const schema = schemaOf(seed.id, seed.name) as unknown as { edges: object[] };
 
-    schema.edges = schema.edges.map((e) => ({ ...e, contractCount: 1 }));
-    await w.put(seed.file, text(schema));
+    schema.edges = schema.edges.map((edge) => ({ ...edge, contractCount: 1 }));
+    await world.put(seed.file, toJsonText(schema));
     const contracts = contractsOf(seed.id) as unknown as { edges: Record<string, object[]> };
 
-    contracts.edges.e_1 = contracts.edges.e_1!.map((c) => ({
-      ...c,
+    contracts.edges.e_1 = contracts.edges.e_1!.map((contract) => ({
+      ...contract,
       responsibility: { from: 'A' },
     }));
-    await w.put(contractsFileOf(seed.file), text(contracts));
+    await world.put(contractsFileOf(seed.file), toJsonText(contracts));
   }
 
-  const { st, project } = await w.open();
+  const { st, project } = await world.open();
   const onLeave = vi.fn();
   const session = createProjectSession({
-    storage: options.wrap?.(st, w) ?? st,
+    storage: options.wrap?.(st, world) ?? st,
     initial: project,
     isAutosaveOn: () => options.autosave ?? false,
     onLeave,
@@ -57,10 +58,10 @@ export async function stage(
   const editor = () => open().store.getState();
   const dispatch = (command: unknown) =>
     expect(editor().dispatch(command as never)).toMatchObject({ ok: true });
-  const json = async (file: string) => JSON.parse(await w.get(file)) as never;
+  const json = async (file: string) => JSON.parse(await world.get(file)) as never;
 
   return {
-    w,
+    w: world,
     st,
     session,
     open,
@@ -94,7 +95,7 @@ export async function stage(
     reverse: () => dispatch({ type: 'reverseEdge', id: 'e_1' }),
     /** The title of the contract as it lies on the disk; null when it is not there. */
     async titleOnDisk(file = XC): Promise<string | null> {
-      if (!(await w.has(file))) {
+      if (!(await world.has(file))) {
         return null;
       }
 
@@ -102,17 +103,17 @@ export async function stage(
 
       return doc.edges.e_1?.[0]?.title ?? null;
     },
-    async nodeOnDisk(file = X.file): Promise<{ x: number; y: number }> {
+    async nodeOnDisk(file = SCHEMA_X.file): Promise<{ x: number; y: number }> {
       return ((await json(file)) as { layout: { nodes: { n_1: { x: number; y: number } } } }).layout
         .nodes.n_1;
     },
     /** Both files of X: which way the edge goes, and which end the contract names. */
     async pair(): Promise<{ from: string; responsibility: string } | null> {
-      if (!(await w.has(X.file)) || !(await w.has(XC))) {
+      if (!(await world.has(SCHEMA_X.file)) || !(await world.has(XC))) {
         return null;
       }
 
-      const schema: { edges: { from: { node: string } }[] } = await json(X.file);
+      const schema: { edges: { from: { node: string } }[] } = await json(SCHEMA_X.file);
       const doc: { edges: { e_1: { responsibility: { from: string } }[] } } = await json(XC);
 
       return {
@@ -120,28 +121,32 @@ export async function stage(
         responsibility: doc.edges.e_1[0]!.responsibility.from,
       };
     },
-    copies: async () => (await w.names()).filter((n) => n.endsWith('.bak.json')),
-    dropEntry: () => w.edit((all) => all.filter((e) => e.id !== X.id)),
+    copies: async () => (await world.names()).filter((name) => name.endsWith('.bak.json')),
+    dropEntry: () => world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id)),
     calls: (from = 0) =>
-      st.log.slice(from).map((c) => `${c.op} ${c.path.slice(w.dir.length + 1) || '.'}`),
+      st.log
+        .slice(from)
+        .map((call) => `${call.op} ${call.path.slice(world.dir.length + 1) || '.'}`),
     /** Right after the contracts of X were written in the pass number `pass` of the next write of them. */
     afterWrite: (act: () => Promise<unknown>, pass = 1) =>
-      st.before('readText', 'project.json', pass * 2, async () => void (await act())),
+      st.before('readText', 'project.json', pass * 2, async () => {
+        await act();
+      }),
   };
 }
 
-export type Stage = Awaited<ReturnType<typeof stage>>;
+export type Stage = Awaited<ReturnType<typeof createStage>>;
 
 /** The stage with the contracts loaded, edited and saved once by this window. */
-export async function edited(options: Parameters<typeof stage>[0] = {}): Promise<Stage> {
-  const s = await stage(options);
+export async function edited(options: Parameters<typeof createStage>[0] = {}): Promise<Stage> {
+  const stage = await createStage(options);
 
-  await s.open().contracts.enter();
-  s.retitle('loaded');
-  await s.save();
-  expect(s.status()).toBe('saved');
-  expect(await s.titleOnDisk()).toBe('loaded');
-  s.st.log = [];
+  await stage.open().contracts.enter();
+  stage.retitle('loaded');
+  await stage.save();
+  expect(stage.status()).toBe('saved');
+  expect(await stage.titleOnDisk()).toBe('loaded');
+  stage.st.log = [];
 
-  return s;
+  return stage;
 }

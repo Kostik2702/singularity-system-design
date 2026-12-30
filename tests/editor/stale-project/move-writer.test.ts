@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import '@/editor/core/contract-commands';
 import { createEditorStore } from '@/editor';
 import { createPersistence } from '@/editor/persistence';
-import { X, contractsOf, schemaOf } from '@tests/storage/stale-project/support';
+import { SCHEMA_X, contractsOf, schemaOf } from '@tests/storage/stale-project/support';
 
 type Answer = { ok?: object; fail?: object; during?: () => void };
 const LOST = { isSchemaLost: true };
@@ -14,14 +14,14 @@ const MOVED = { hasSchemaMoved: true };
 const RETURNED = { ok: { hasSchemaReturned: true } };
 
 function setup(schema: Answer[], contracts: Answer[]) {
-  const base = schemaOf(X.id, X.name) as unknown as { edges: object[] };
+  const base = schemaOf(SCHEMA_X.id, SCHEMA_X.name) as unknown as { edges: object[] };
   const store = createEditorStore({
     ...base,
-    edges: base.edges.map((e) => ({ ...e, contractCount: 1 })),
+    edges: base.edges.map((edge) => ({ ...edge, contractCount: 1 })),
   } as never);
-  const doc = contractsOf(X.id) as unknown as { edges: { e_1: object[] } };
+  const doc = contractsOf(SCHEMA_X.id) as unknown as { edges: { e_1: object[] } };
 
-  doc.edges.e_1 = doc.edges.e_1.map((c) => ({ ...c, responsibility: { from: 'A' } }));
+  doc.edges.e_1 = doc.edges.e_1.map((contract) => ({ ...contract, responsibility: { from: 'A' } }));
   const token = store.getState().beginContractsLoad();
 
   store.getState().settleContractsLoad(token, { kind: 'doc', doc: doc as never });
@@ -168,128 +168,154 @@ const ROWS: Row[] = [
 
 describe('the table of K-2: a reversal, and what the answers of the storage make of it', () => {
   it.each(ROWS)('$row', async ({ schema, contracts, writes, then, next }) => {
-    const s = setup(schema, contracts);
+    const stage = setup(schema, contracts);
 
-    s.reverse();
-    expect(await s.save()).toEqual(writes);
-    expect(s.seen()).toEqual({ status: 'error', ...then });
-    expect(await s.save()).toEqual(next);
-    expect(s.seen()).toEqual({ status: 'saved', reason: null, contracts: false, half: false });
-    expect(await s.save()).toEqual([]);
+    stage.reverse();
+    expect(await stage.save()).toEqual(writes);
+    expect(stage.seen()).toEqual({ status: 'error', ...then });
+    expect(await stage.save()).toEqual(next);
+    expect(stage.seen()).toEqual({ status: 'saved', reason: null, contracts: false, half: false });
+    expect(await stage.save()).toEqual([]);
   });
 
   it('6 beside 4: `schemaMoved` is stronger than `schemaLost`, the contracts are not asked for', async () => {
-    const s = setup([{ fail: { ...WRITTEN, ...MOVED, ...LOST } }], []);
+    const stage = setup([{ fail: { ...WRITTEN, ...MOVED, ...LOST } }], []);
 
-    s.move();
-    expect(await s.save()).toEqual(['schema']);
-    expect(s.seen()).toEqual({ status: 'error', reason: 'schema', contracts: false, half: false });
+    stage.move();
+    expect(await stage.save()).toEqual(['schema']);
+    expect(stage.seen()).toEqual({
+      status: 'error',
+      reason: 'schema',
+      contracts: false,
+      half: false,
+    });
   });
 });
 
 describe('the dangerous places of the plan', () => {
   it('1: a field alone, the contracts are written, x.json is refused: never "saved", not for a moment', async () => {
-    const s = setup([{ fail: LOST }], [{ ok: LOST }]);
+    const stage = setup([{ fail: LOST }], [{ ok: LOST }]);
 
-    s.retitle();
+    stage.retitle();
     const quiet: boolean[] = [];
 
-    s.store.subscribe(() => quiet.push(s.persistence.hasUnsavedChanges()));
-    expect(await s.save()).toEqual(['contracts', 'schema']);
+    stage.store.subscribe(() => quiet.push(stage.persistence.hasUnsavedChanges()));
+    expect(await stage.save()).toEqual(['contracts', 'schema']);
     // the listeners of the store hear that the contracts are saved, and the schema is unsaved by then
     expect(quiet.length).toBeGreaterThan(0);
     expect(quiet).not.toContain(false);
-    expect(s.seen()).toEqual({ status: 'error', reason: 'schema', contracts: false, half: false });
-    expect(s.persistence.hasUnsavedChanges()).toBe(true);
-    expect(await s.save()).toEqual(['schema']);
-    expect(s.seen().status).toBe('saved');
+    expect(stage.seen()).toEqual({
+      status: 'error',
+      reason: 'schema',
+      contracts: false,
+      half: false,
+    });
+    expect(stage.persistence.hasUnsavedChanges()).toBe(true);
+    expect(await stage.save()).toEqual(['schema']);
+    expect(stage.seen().status).toBe('saved');
   });
 
   it('2: the contracts nobody changed are "untouched" from the refusal of project.json to the write that passes', async () => {
-    const s = setup([{ fail: { ...WRITTEN, ...LOST } }, RETURNED], [{ fail: {} }, { fail: {} }]);
+    const stage = setup(
+      [{ fail: { ...WRITTEN, ...LOST } }, RETURNED],
+      [{ fail: {} }, { fail: {} }],
+    );
 
-    s.move();
-    expect(await s.save()).toEqual(['schema']);
-    expect(await s.save()).toEqual(['schema', 'contracts, untouched']);
-    expect(await s.save()).toEqual(['contracts, untouched']);
-    expect(await s.save()).toEqual(['contracts, untouched']);
-    s.retitle();
-    expect(await s.save()).toEqual(['contracts']);
+    stage.move();
+    expect(await stage.save()).toEqual(['schema']);
+    expect(await stage.save()).toEqual(['schema', 'contracts, untouched']);
+    expect(await stage.save()).toEqual(['contracts, untouched']);
+    expect(await stage.save()).toEqual(['contracts, untouched']);
+    stage.retitle();
+    expect(await stage.save()).toEqual(['contracts']);
   });
 
   it('2: contracts edited before X came back are not "untouched"', async () => {
-    const s = setup([RETURNED], []);
+    const stage = setup([RETURNED], []);
 
-    s.move();
-    s.retitle();
-    expect(await s.save()).toEqual(['schema', 'contracts']);
+    stage.move();
+    stage.retitle();
+    expect(await stage.save()).toEqual(['schema', 'contracts']);
   });
 
   it('3: the reversal is undone while x.json is written: the marks are of what was written', async () => {
     const act = { during: () => {} };
-    const s = setup(
+    const stage = setup(
       [{ fail: { ...WRITTEN, ...LOST }, during: () => act.during() }],
       [{ fail: LOST }],
     );
 
-    act.during = () => s.store.getState().undo();
-    s.reverse();
-    await s.save();
+    act.during = () => stage.store.getState().undo();
+    stage.reverse();
+    await stage.save();
     // on the disk: the turned schema alone, so no half; in the window: neither, and both are to be written
-    expect(s.seen()).toEqual({ status: 'error', reason: 'schema', contracts: true, half: false });
-    expect(s.store.getState().hasUnsavedLink).toBe(true);
-    expect(s.persistence.hasUnsavedChanges()).toBe(true);
+    expect(stage.seen()).toEqual({
+      status: 'error',
+      reason: 'schema',
+      contracts: true,
+      half: false,
+    });
+    expect(stage.store.getState().hasUnsavedLink).toBe(true);
+    expect(stage.persistence.hasUnsavedChanges()).toBe(true);
   });
 
   it('3: the same when X came back and the contracts are refused', async () => {
     const act = { during: () => {} };
-    const s = setup([{ ...RETURNED, during: () => act.during() }], [{ fail: LOST }, { fail: {} }]);
+    const stage = setup(
+      [{ ...RETURNED, during: () => act.during() }],
+      [{ fail: LOST }, { fail: {} }],
+    );
 
-    act.during = () => s.store.getState().undo();
-    s.reverse();
-    await s.save();
-    expect(s.seen()).toMatchObject({ status: 'error', contracts: true, half: false });
+    act.during = () => stage.store.getState().undo();
+    stage.reverse();
+    await stage.save();
+    expect(stage.seen()).toMatchObject({ status: 'error', contracts: true, half: false });
   });
 
   it('one pass a cycle, whoever began it', async () => {
-    const s = setup([RETURNED], [{ fail: LOST }, { fail: LOST }]);
+    const stage = setup([RETURNED], [{ fail: LOST }, { fail: LOST }]);
 
-    s.retitle();
-    expect(await s.save()).toEqual(['contracts', 'schema', 'contracts']);
-    expect(s.seen()).toMatchObject({ status: 'error', contracts: true });
+    stage.retitle();
+    expect(await stage.save()).toEqual(['contracts', 'schema', 'contracts']);
+    expect(stage.seen()).toMatchObject({ status: 'error', contracts: true });
   });
 
   it('one pass a cycle also when the schema of it is written already', async () => {
-    const s = setup([RETURNED, RETURNED], [{ fail: LOST }]);
+    const stage = setup([RETURNED, RETURNED], [{ fail: LOST }]);
 
-    s.move();
-    s.retitle();
-    expect(await s.save()).toEqual(['schema', 'contracts']);
-    expect(s.seen()).toMatchObject({ status: 'error', contracts: true, half: false });
+    stage.move();
+    stage.retitle();
+    expect(await stage.save()).toEqual(['schema', 'contracts']);
+    expect(stage.seen()).toMatchObject({ status: 'error', contracts: true, half: false });
     // the sheet nobody edited since is looked for first, and never written over another one (G-13, G-14 of SSD-944)
-    expect(await s.save()).toEqual(['schema, only if gone', 'contracts']);
-    expect(s.seen()).toMatchObject({ status: 'saved', contracts: false });
+    expect(await stage.save()).toEqual(['schema, only if gone', 'contracts']);
+    expect(stage.seen()).toMatchObject({ status: 'saved', contracts: false });
   });
 
   it('a refusal without the sign keeps the order: the schema of a reversal waits (FR-4)', async () => {
-    const s = setup([], [{ fail: {} }, { fail: { hasWrittenContracts: true } }]);
+    const stage = setup([], [{ fail: {} }, { fail: { hasWrittenContracts: true } }]);
 
-    s.reverse();
-    expect(await s.save()).toEqual(['contracts']);
-    expect(await s.save()).toEqual(['contracts']);
-    expect(s.seen()).toEqual({ status: 'error', reason: 'contracts', contracts: true, half: true });
+    stage.reverse();
+    expect(await stage.save()).toEqual(['contracts']);
+    expect(await stage.save()).toEqual(['contracts']);
+    expect(stage.seen()).toEqual({
+      status: 'error',
+      reason: 'contracts',
+      contracts: true,
+      half: true,
+    });
   });
 
   it('gone again after the second write of the contracts: unsaved after the cycle, and "Save" goes on by itself', async () => {
-    const s = setup([RETURNED, RETURNED], [{ ok: LOST }]);
+    const stage = setup([RETURNED, RETURNED], [{ ok: LOST }]);
 
-    s.move();
-    expect(await s.save()).toEqual([
+    stage.move();
+    expect(await stage.save()).toEqual([
       'schema',
       'contracts, untouched',
       'schema',
       'contracts, untouched',
     ]);
-    expect(s.seen().status).toBe('saved');
+    expect(stage.seen().status).toBe('saved');
   });
 });

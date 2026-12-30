@@ -35,7 +35,9 @@ function makeWork(overrides: Partial<UnsavedWork> = {}): UnsavedWork {
 }
 
 /** A window close request; it closes unless `preventDefault()` was called. */
-const closeRequest = () => ({ preventDefault: vi.fn() });
+function closeRequest() {
+  return { preventDefault: vi.fn() };
+}
 
 /** The hook as `AppShell` composes it: the same three hooks over one platform. */
 async function setup(platformOf: (base: Platform) => Platform = (base) => base) {

@@ -47,7 +47,9 @@ function makeWork(opts: { halfSaved?: boolean; failWrites?: boolean; autosave?: 
   return work satisfies UnsavedWork;
 }
 
-const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+function tick() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 function setup(work: ReturnType<typeof makeWork>, autosave = false) {
   const guard = createCloseGuard({ getWork: () => work, isAutosaveOn: () => autosave });

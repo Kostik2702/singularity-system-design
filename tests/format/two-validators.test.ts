@@ -106,7 +106,7 @@ describe('П5: дефекты, которые JSON Schema выразить не 
       const result = appParse(kindOf(name), text);
 
       expect(result.ok).toBe(false);
-      expect(!result.ok && result.errors.map((e) => e.code)).toContain('reserved_key');
+      expect(!result.ok && result.errors.map((error) => error.code)).toContain('reserved_key');
     }
   });
 
@@ -181,7 +181,7 @@ describe('SSD-89, §6 п.9: связь узла с самим собой доп�
     expect(verdict.messages).toEqual([]);
     expect(verdict.valid).toBe(true);
     const schema = mustParseSchema(text);
-    const loop = schema.edges.find((e) => e.id === 'e_retry')!;
+    const loop = schema.edges.find((edge) => edge.id === 'e_retry')!;
 
     expect(loop.from.node).toBe('n_worker');
     expect(loop.to.node).toBe('n_worker');
@@ -213,16 +213,16 @@ describe('SSD-89, §6 п.9: связь узла с самим собой доп�
 
   it('среди заведомо плохих файлов нет файла со связью узла с самим собой', () => {
     const offenders = listDir('bad')
-      .filter((n) => n.endsWith('.json'))
-      .filter((n) => {
+      .filter((name) => name.endsWith('.json'))
+      .filter((name) => {
         try {
-          return selfLoopEdgeIds(readFixture('bad', n)).length > 0;
+          return selfLoopEdgeIds(readFixture('bad', name)).length > 0;
         } catch {
           return false; // эти файлы — не схемы или не тот разбор: их петли не касаются
         }
       });
 
     expect(offenders).toEqual([]);
-    expect(listDir('bad').filter((n) => /self|loop|петл/i.test(n))).toEqual([]);
+    expect(listDir('bad').filter((name) => /self|loop|петл/i.test(name))).toEqual([]);
   });
 });

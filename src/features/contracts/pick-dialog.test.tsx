@@ -8,12 +8,14 @@ afterEach(cleanup);
 
 const t = ((key: string) => key) as unknown as Translate;
 
-const group = (name: string) => ({
-  key: { name, channel: 'ch' },
-  sample: { edgeId: 'e', contractId: name },
-});
+function group(name: string) {
+  return {
+    key: { name, channel: 'ch' },
+    sample: { edgeId: 'e', contractId: name },
+  };
+}
 
-const open = (names: string[]) => {
+function open(names: string[]) {
   render(
     <PickDialog
       groups={names.map(group) as unknown as QueueMessageGroup[]}
@@ -25,11 +27,11 @@ const open = (names: string[]) => {
   );
 
   return screen.getByRole('radiogroup').parentElement!;
-};
+}
 
 describe('PickDialog', () => {
-  it.each([1, 3])('чужих сообщений %i: прокручивается только список', (n) => {
-    const body = open(['a', 'b', 'c'].slice(0, n));
+  it.each([1, 3])('чужих сообщений %i: прокручивается только список', (count) => {
+    const body = open(['a', 'b', 'c'].slice(0, count));
 
     expect(body).not.toBe(screen.getByTestId('pick-message-dialog'));
     expect(body.className.split(' ')).toContain('overflow-y-auto');

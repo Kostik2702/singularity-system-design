@@ -55,7 +55,7 @@ function setup({ settings = {}, pick = null, saveResults = [{ ok: true }] }: Opt
       updateSettings: fakeUpdateSettings({
         apply: async (patch) => {
           saved.push(patch);
-          setCurrent((s) => ({ ...s, ...patch }));
+          setCurrent((previous) => ({ ...previous, ...patch }));
 
           if (patch.language) {
             await setLanguage(patch.language);
@@ -82,10 +82,12 @@ describe('SettingsDialog', () => {
     setup({ settings: { language: 'en', projectsRoot: '/data/p' } });
     const dialog = screen.getByRole('dialog', { name: 'Settings' });
     const text = dialog.textContent ?? '';
-    const order = ['Language', 'Theme', 'Autosave', 'Projects folder'].map((s) => text.indexOf(s));
+    const order = ['Language', 'Theme', 'Autosave', 'Projects folder'].map((label) =>
+      text.indexOf(label),
+    );
 
     expect(order.every((i) => i >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect([...order].sort((left, right) => left - right)).toEqual(order);
     expect(text).toContain(
       'Changes are written to disk right after each edit. If turned off, save with the “Save” button or the Ctrl+S shortcut (⌘S on Mac).',
     );
@@ -93,9 +95,9 @@ describe('SettingsDialog', () => {
     expect(screen.getByRole('button', { name: 'Change folder' })).toBeTruthy();
     const buttons = within(dialog)
       .getAllByRole('button')
-      .map((b) => b.textContent);
+      .map((element) => element.textContent);
 
-    expect(buttons.filter((b) => b === 'Done')).toEqual(['Done']);
+    expect(buttons.filter((button) => button === 'Done')).toEqual(['Done']);
     expect(buttons).not.toContain('Cancel');
     expect(buttons).not.toContain('Apply');
   });

@@ -17,8 +17,8 @@ vi.mock('@/export/image', () => {
   const read = (sheet: HTMLElement) =>
     drawn.push(
       [...sheet.querySelectorAll('[data-testid=canvas-edge] path')]
-        .map((p) => p.getAttribute('d') ?? '')
-        .filter((d) => d !== ''),
+        .map((element) => element.getAttribute('d') ?? '')
+        .filter((pathData) => pathData !== ''),
     );
 
   return {
@@ -57,8 +57,11 @@ function withBends(edgeId: string, waypoints: { x: number; y: number }[]): Schem
 }
 
 /** The ends of the line as the sheet put them: the first and the last point of the plain path. */
-function ends(d: string): { source: { x: number; y: number }; target: { x: number; y: number } } {
-  const nums = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+function ends(pathData: string): {
+  source: { x: number; y: number };
+  target: { x: number; y: number };
+} {
+  const nums = pathData.match(/-?\d+(\.\d+)?/g)!.map(Number);
 
   return {
     source: { x: nums[0]!, y: nums[1]! },
@@ -79,7 +82,7 @@ describe('Экспорт: связь с изломами в картинке', (
 
       drawn.length = 0;
       await domSheetRenderer[format]({ schema: withBends('e_1', bends), stamp });
-      const [d] = drawn[0]!;
+      const [pathData] = drawn[0]!;
       const { source, target } = ends(plain);
       const expected = orthogonalPath(
         { source: { ...source, side: 'right' }, target: { ...target, side: 'left' } },
@@ -87,9 +90,9 @@ describe('Экспорт: связь с изломами в картинке', (
         EDGE_CORNER_RADIUS,
       );
 
-      expect(d).toBe(expected.path);
-      expect(d).not.toBe(plain);
-      expect(expected.points.some((p) => p.x === 900 && p.y === -300)).toBe(true);
+      expect(pathData).toBe(expected.path);
+      expect(pathData).not.toBe(plain);
+      expect(expected.points.some((point) => point.x === 900 && point.y === -300)).toBe(true);
     });
   }
 

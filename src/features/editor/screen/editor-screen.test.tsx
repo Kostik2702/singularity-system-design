@@ -69,27 +69,38 @@ afterEach(cleanup);
 type TestStorage = ScriptedStorage<MemoryStorage>;
 
 /** Logs every call in order; the failures and the held calls are scripted by the test. */
-const newStorage = (): TestStorage => new ScriptedStorage(new MemoryStorage());
+function newStorage(): TestStorage {
+  return new ScriptedStorage(new MemoryStorage());
+}
 
-const isSchemaFile = (path: string) => path.includes('/schemas/');
-const isManifest = (path: string) => path.endsWith('/project.json');
+function isSchemaFile(path: string) {
+  return path.includes('/schemas/');
+}
+
+function isManifest(path: string) {
+  return path.endsWith('/project.json');
+}
 
 /** Every write of a schema file from now on refuses. */
-const failSchemaWrites = (storage: TestStorage) =>
+function failSchemaWrites(storage: TestStorage) {
   storage.failOn('writeText', {
     match: isSchemaFile,
     times: Infinity,
     error: new Error('disk full'),
   });
+}
 
 /** Every read of `project.json` from now on refuses. */
-const failManifestReads = (storage: TestStorage) =>
+function failManifestReads(storage: TestStorage) {
   storage.failOn('readText', { match: isManifest, times: Infinity, error: new Error('disk gone') });
+}
 
-const OLD_DATE = () => new Date(2020, 0, 2, 12);
+function oldDate() {
+  return new Date(2020, 0, 2, 12);
+}
 
 async function makeProject(storage: TestStorage, names: string[]): Promise<Project> {
-  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: OLD_DATE });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: oldDate });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -98,7 +109,7 @@ async function makeProject(storage: TestStorage, names: string[]): Promise<Proje
   let project = created.value;
 
   for (const name of names) {
-    const next = await createSchema({ adapter: storage, project }, name, { now: OLD_DATE });
+    const next = await createSchema({ adapter: storage, project }, name, { now: oldDate });
 
     if (!next.ok) {
       throw new Error('setup');
@@ -172,28 +183,42 @@ async function open(names: string[] = ['Alpha', 'Beta'], autosave = true) {
   return { storage, project, onBack, onSettings, user: userEvent.setup() };
 }
 
-const item = (name: string) =>
-  screen.getAllByTestId('schema-item').find((el) => el.textContent?.includes(name)) as HTMLElement;
-const activeName = () =>
-  screen
+function item(name: string) {
+  return screen
+    .getAllByTestId('schema-item')
+    .find((el) => el.textContent?.includes(name)) as HTMLElement;
+}
+
+function activeName() {
+  return screen
     .getAllByTestId('schema-item')
     .find((el) => el.getAttribute('data-active') === 'true')
     ?.textContent?.trim();
-const nodeCount = () => screen.getByTestId('node-count').textContent;
-const fileOf = (name: string) => `/schemas/${name}.json`;
-const indexOfLog = (storage: TestStorage, op: StorageOp, name: string) =>
-  storage.log.findIndex((call) => call.op === op && call.path.endsWith(fileOf(name)));
+}
+
+function nodeCount() {
+  return screen.getByTestId('node-count').textContent;
+}
+
+function fileOf(name: string) {
+  return `/schemas/${name}.json`;
+}
+
+function indexOfLog(storage: TestStorage, op: StorageOp, name: string) {
+  return storage.log.findIndex((call) => call.op === op && call.path.endsWith(fileOf(name)));
+}
 
 /** The node count of a schema file as the storage holds it (not the editor state). */
-const nodesInSchemaFile = async (storage: TestStorage, project: Project, name: string) => {
+async function nodesInSchemaFile(storage: TestStorage, project: Project, name: string) {
   const file = await storage.readText(storage.join(project.dir, `schemas/${name}.json`));
 
   return (JSON.parse(file) as { nodes: unknown[] }).nodes.length;
-};
+}
 
 /** The answer to the question before a schema with unsaved changes is left. */
-const answer = (user: ReturnType<typeof userEvent.setup>, which: 'save' | 'discard' | 'cancel') =>
-  user.click(screen.getByTestId(`leave-${which}`));
+function answer(user: ReturnType<typeof userEvent.setup>, which: 'save' | 'discard' | 'cancel') {
+  return user.click(screen.getByTestId(`leave-${which}`));
+}
 
 /** Enter on a palette item adds a node of that type. */
 async function addNode(user: ReturnType<typeof userEvent.setup>, type = 'service') {
@@ -222,7 +247,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
     const storage = newStorage();
     const stale = await makeProject(storage, []);
     const current = await createSchema({ adapter: storage, project: stale }, 'Alpha', {
-      now: OLD_DATE,
+      now: oldDate,
     });
 
     if (!current.ok) {
@@ -241,7 +266,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
     const storage = newStorage();
     const stale = await makeProject(storage, []);
     const current = await createSchema({ adapter: storage, project: stale }, 'Alpha', {
-      now: OLD_DATE,
+      now: oldDate,
     });
 
     if (!current.ok) {
@@ -369,11 +394,13 @@ describe('EditorScreen: the frame without a sheet (UX-07)', () => {
   it('a kept file is told by a yellow bar with no schema open too (SSD-790)', async () => {
     const user = userEvent.setup();
     const { storage, project } = await open(['Alpha', 'Beta']);
-    const [a, b] = project.manifest.schemas.map((e) => storage.join(project.dir, e.file));
-    const [textA, textB] = [await storage.readText(a!), await storage.readText(b!)];
+    const [first, second] = project.manifest.schemas.map((entry) =>
+      storage.join(project.dir, entry.file),
+    );
+    const [textA, textB] = [await storage.readText(first!), await storage.readText(second!)];
 
-    await storage.writeText(a!, textB);
-    await storage.writeText(b!, textA);
+    await storage.writeText(first!, textB);
+    await storage.writeText(second!, textA);
 
     await user.click(screen.getAllByRole('button', { name: 'Delete diagram' })[0]!);
     await user.click(screen.getByRole('button', { name: /^delete$/i }));
@@ -564,7 +591,7 @@ describe('EditorScreen: the question before the schema is left', () => {
     expect(
       within(dialog)
         .getAllByRole('button')
-        .map((b) => b.textContent),
+        .map((element) => element.textContent),
     ).toEqual(['Cancel', "Don't save", 'Save']);
     expect(onBack).not.toHaveBeenCalled();
     expect(writesOf(storage)).toBe(0);
@@ -857,7 +884,7 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
     await work.save();
     expect(work.hasUnsavedChanges()).toBe(false);
     expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(1);
-    expect(registry.calls.filter((c) => c !== null)).toEqual([work]);
+    expect(registry.calls.filter((call) => call !== null)).toEqual([work]);
   });
 
   it('reports the error of a failed write', async () => {
@@ -998,7 +1025,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
     expect(nodeCount()).toBe('1 node');
     const manifest = JSON.parse(await storage.readText('/p/chat/project.json'));
 
-    expect(manifest.schemas.map((e: { name: string }) => e.name)).toEqual(['Alpha']);
+    expect(manifest.schemas.map((schema: { name: string }) => schema.name)).toEqual(['Alpha']);
     expect(screen.getAllByTestId('schema-item')).toHaveLength(1);
   });
 
@@ -1058,29 +1085,33 @@ describe('EditorScreen: the date in the stamp', () => {
 
   it('saving schema A leaves the date of schema B alone', async () => {
     const storage = newStorage();
-    const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: OLD_DATE });
+    const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: oldDate });
 
     if (!created.ok) {
       throw new Error('setup');
     }
 
-    const a = await createSchema({ adapter: storage, project: created.value }, 'Alpha', {
-      now: OLD_DATE,
+    const firstResult = await createSchema({ adapter: storage, project: created.value }, 'Alpha', {
+      now: oldDate,
     });
 
-    if (!a.ok) {
+    if (!firstResult.ok) {
       throw new Error('setup');
     }
 
-    const b = await createSchema({ adapter: storage, project: a.value.project }, 'Beta', {
-      now: () => new Date(2021, 2, 5, 12),
-    });
+    const secondResult = await createSchema(
+      { adapter: storage, project: firstResult.value.project },
+      'Beta',
+      {
+        now: () => new Date(2021, 2, 5, 12),
+      },
+    );
 
-    if (!b.ok) {
+    if (!secondResult.ok) {
       throw new Error('setup');
     }
 
-    renderProject(storage, b.value.project);
+    renderProject(storage, secondResult.value.project);
     await screen.findByTestId('title-block');
     const user = userEvent.setup();
 
@@ -1100,17 +1131,17 @@ describe('EditorScreen: the date in the stamp', () => {
 
   it('a project written before the field existed shows the date of the project', async () => {
     const storage = newStorage();
-    const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: OLD_DATE });
+    const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: oldDate });
 
     if (!created.ok) {
       throw new Error('setup');
     }
 
-    const a = await createSchema({ adapter: storage, project: created.value }, 'Alpha', {
-      now: OLD_DATE,
+    const result = await createSchema({ adapter: storage, project: created.value }, 'Alpha', {
+      now: oldDate,
     });
 
-    if (!a.ok) {
+    if (!result.ok) {
       throw new Error('setup');
     }
 
@@ -1263,6 +1294,6 @@ describe('EditorScreen: shortcuts (decision 5)', () => {
     const files = await storage.list('/p/chat/schemas');
     const saved = JSON.parse(await storage.readText(`/p/chat/schemas/${files[0]?.name}`));
 
-    expect(saved.nodes.map((n: { name: string }) => n.name)).toEqual(['Chat Server']);
+    expect(saved.nodes.map((node: { name: string }) => node.name)).toEqual(['Chat Server']);
   });
 });

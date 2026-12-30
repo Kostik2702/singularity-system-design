@@ -4,62 +4,71 @@
 import { expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { contractsFileOf, saveContracts } from '@/storage/projects';
-import { X, Z, at, contractsOf, memoryWorld, text } from './support';
+import { SCHEMA_X, SCHEMA_Z, at, contractsOf, memoryWorld, toJsonText } from './support';
 import type { World } from './support';
 
-const XC = contractsFileOf(X.file);
+const XC = contractsFileOf(SCHEMA_X.file);
 const KNOWN: ReadonlySet<string> = new Set(['e_1', 'e_2']);
-const list = (id: string, title = id) => [{ id, form: 'http', method: 'GET', path: '/p', title }];
-const lying = (edges: object = { e_9: list('c_9') }, more: object = {}) =>
-  text({
+
+function list(id: string, title = id) {
+  return [{ id, form: 'http', method: 'GET', path: '/p', title }];
+}
+
+function lying(edges: object = { e_9: list('c_9') }, more: object = {}) {
+  return toJsonText({
     formatVersion: 1,
-    schemaId: X.id,
-    edges: { ...contractsOf(X.id).edges, ...edges },
+    schemaId: SCHEMA_X.id,
+    edges: { ...contractsOf(SCHEMA_X.id).edges, ...edges },
     ...more,
   });
-const MINE = contractsOf(X.id, '/mine');
-const latin = (content: string) => Buffer.from(content, 'utf8').toString('latin1');
+}
+
+const MINE = contractsOf(SCHEMA_X.id, '/mine');
+
+function latin(content: string) {
+  return Buffer.from(content, 'utf8').toString('latin1');
+}
 
 async function write(
-  w: World,
+  world: World,
   base: ContractsBase,
   known: ReadonlySet<string> | undefined = KNOWN,
 ) {
-  const one = await w.open();
+  const one = await world.open();
   const told: [string, boolean][] = [];
-  const r = await saveContracts(
+  const result = await saveContracts(
     { adapter: one.st, project: one.project },
-    { schemaId: X.id, doc: MINE, base },
+    { schemaId: SCHEMA_X.id, doc: MINE, base },
     {
       ...at,
       known,
       onFile: (content, dropped) => told.push([content, dropped]),
     },
   );
-  const calls = one.st.log.map((c) => `${c.op} ${c.path.slice(w.dir.length + 1)}`);
-  const snap = await w.snap();
+  const calls = one.st.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`);
+  const snap = await world.snap();
 
   return {
-    r,
+    r: result,
     told,
-    reads: calls.filter((c) => c === `readBytes ${XC}` || c === `readText ${XC}`).length,
+    reads: calls.filter((call) => call === `readBytes ${XC}` || call === `readText ${XC}`).length,
     copies: Object.keys(snap)
-      .filter((n) => n.endsWith('.bak.json'))
-      .map((n) => snap[n]!),
+      .filter((key) => key.endsWith('.bak.json'))
+      .map((key) => snap[key]!),
     file: snap[XC],
   };
 }
 
 const OURS: ContractsBase = { kind: 'ours', file: XC };
-const DONE = latin(text(MINE));
+const DONE = latin(toJsonText(MINE));
 
 it('the window remembers a lying edge: the copy is the bytes on the disk, the answer names it and says why', async () => {
-  const w = await memoryWorld();
+  const world = await memoryWorld();
   const there = `\uFEFF${lying({ e_9: list('ї') }, { 'x-team': 'a' }).replaceAll('\n', '\r\n')}`;
 
-  await w.put(XC, there);
+  await world.put(XC, there);
   const seen = { text: 'another text', hasDropped: false };
-  const { r, told, copies, file, reads } = await write(w, { kind: 'unsure', seen });
+  const { r, told, copies, file, reads } = await write(world, { kind: 'unsure', seen });
 
   expect(r).toMatchObject({ ok: true, value: { hasDropped: true } });
   expect(r.ok && r.value.aside).toMatch(/\/schemas\/x\.contracts\.20261225T100000Z\.bak\.json$/);
@@ -68,7 +77,7 @@ it('the window remembers a lying edge: the copy is the bytes on the disk, the an
   expect(reads).toBe(1);
   expect(told).toEqual([
     [there.slice(1), true],
-    [text(MINE), false],
+    [toJsonText(MINE), false],
   ]);
 });
 
@@ -77,10 +86,10 @@ it.each<[string, object]>([
   ['its list is empty', { e_9: [] }],
   ['the edge is one the session has had', { e_2: list('c_2') }],
 ])('the file is read, nothing to erase - %s: no copy', async (_what, edges) => {
-  const w = await memoryWorld();
+  const world = await memoryWorld();
 
-  await w.put(XC, lying(edges));
-  const { r, copies, file } = await write(w, { kind: 'unsure' });
+  await world.put(XC, lying(edges));
+  const { r, copies, file } = await write(world, { kind: 'unsure' });
 
   expect(r).toMatchObject({ ok: true, value: { aside: null } });
   expect(r.ok && r.value.hasDropped).toBeFalsy();
@@ -89,8 +98,8 @@ it.each<[string, object]>([
 });
 
 it('base `ours`: the file is not read, as before', async () => {
-  const w = await memoryWorld();
-  const { r, reads, copies } = await write(w, OURS);
+  const world = await memoryWorld();
+  const { r, reads, copies } = await write(world, OURS);
 
   expect(r.ok).toBe(true);
   expect(reads).toBe(0);
@@ -101,42 +110,44 @@ it.each<[string, object, number]>([
   ['with a lying edge: a copy', { e_9: list('c_9') }, 1],
   ['without one: one read more and no copy', {}, 0],
 ])('no record of the schema and no sheet (`unrecorded`), %s', async (_what, edges, copies) => {
-  const w = await memoryWorld();
+  const world = await memoryWorld();
   const there = lying(edges);
 
-  await w.put(XC, there);
-  const one = await w.open();
+  await world.put(XC, there);
+  const one = await world.open();
 
-  await w.edit((all) => all.filter((e) => e.id !== X.id));
-  await w.remove(X.file);
+  await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
+  await world.remove(SCHEMA_X.file);
   one.st.log = [];
-  const r = await saveContracts(
+  const result = await saveContracts(
     { adapter: one.st, project: one.project },
-    { schemaId: X.id, doc: MINE, base: OURS },
+    { schemaId: SCHEMA_X.id, doc: MINE, base: OURS },
     { ...at, known: KNOWN },
   );
 
-  expect(r).toMatchObject({ ok: true, isLost: true });
+  expect(result).toMatchObject({ ok: true, isLost: true });
   // the look that tells the contracts lie there without their sheet (G-26), and the one before the write (G-15)
-  expect(one.st.log.filter((c) => c.path.endsWith(XC) && c.op.startsWith('read'))).toHaveLength(2);
-  const snap = await w.snap();
-  const made = Object.keys(snap).filter((n) => n.endsWith('.bak.json'));
+  expect(
+    one.st.log.filter((call) => call.path.endsWith(XC) && call.op.startsWith('read')),
+  ).toHaveLength(2);
+  const snap = await world.snap();
+  const made = Object.keys(snap).filter((key) => key.endsWith('.bak.json'));
 
-  expect(made.map((n) => snap[n])).toEqual(Array(copies).fill(latin(there)));
+  expect(made.map((name) => snap[name])).toEqual(Array(copies).fill(latin(there)));
   expect(snap[XC]).toBe(DONE);
 });
 
 it.each([
   ['a newer format', lying({ e_9: list('c_9') }, { formatVersion: 99 }), 'newer_version'],
-  ['another schema of the project', text(contractsOf(Z.id)), 'schema_mismatch'],
+  ['another schema of the project', toJsonText(contractsOf(SCHEMA_Z.id)), 'schema_mismatch'],
 ])(
   'the window remembers a lying edge and %s lies there: refused, the file is whole',
   async (_w, there, code) => {
-    const w = await memoryWorld();
+    const world = await memoryWorld();
 
-    await w.put(XC, there);
+    await world.put(XC, there);
     const seen = { text: lying(), hasDropped: true };
-    const { r, copies, file } = await write(w, { kind: 'unsure', seen });
+    const { r, copies, file } = await write(world, { kind: 'unsure', seen });
 
     expect(r).toMatchObject({ ok: false, isWritten: false, error: { code } });
     expect(copies).toEqual([]);
@@ -145,7 +156,7 @@ it.each([
 );
 
 it('a large file of the same length that differs at its very end is judged anew', async () => {
-  const w = await memoryWorld();
+  const world = await memoryWorld();
   // more than one piece of the comparison, and the edges differ in the last one
   const big = {
     e_1: Array.from({ length: 12_000 }, (_x, i) => list(`c_${i}`, 't'.repeat(60))[0]!),
@@ -158,8 +169,8 @@ it('a large file of the same length that differs at its very end is judged anew'
   expect(other).toHaveLength(known.length);
   expect(known.length).toBeGreaterThan(1 << 20);
   expect(other.lastIndexOf('"e_9"')).toBeGreaterThan(1 << 20);
-  await w.put(XC, other);
-  const { copies, file } = await write(w, {
+  await world.put(XC, other);
+  const { copies, file } = await write(world, {
     kind: 'unsure',
     seen: { text: known, hasDropped: false },
   });

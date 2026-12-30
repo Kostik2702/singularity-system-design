@@ -20,7 +20,7 @@ import {
 } from '@/features/app-context/test-support';
 import { i18n } from '@/i18n';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
-import { TempDisk, X, arrive, calm, folder, putProject } from './support';
+import { TempDisk, CONTRACTS_PATH_X, arrive, calm, folder, putProject } from './support';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
@@ -59,7 +59,9 @@ vi.mock('@/canvas', async (importOriginal) => {
 });
 
 beforeAll(() => stubSheetDom());
-afterAll(() => void vi.unstubAllGlobals());
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 beforeEach(() => {
   Object.assign(probe, { store: null, fall: null });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -70,14 +72,26 @@ afterEach(() => {
 });
 
 const DIR = `${DEFAULT_PROJECTS_ROOT}/p`;
-const settle = () => act(() => calm());
-const dispatch = (command: unknown) =>
+
+function settle() {
+  return act(() => calm());
+}
+
+function dispatch(command: unknown) {
   act(() => {
     expect(probe.store!.getState().dispatch(command as EditorCommand)).toMatchObject({ ok: true });
   });
-const nodesShown = () => probe.store!.getState().schema.nodes.map((n) => n.name);
-const pathsShown = () =>
-  screen.getAllByTestId('contract-row').map((row) => /\/\w+(\/\w+)?/.exec(row.textContent!)?.[0]);
+}
+
+function nodesShown() {
+  return probe.store!.getState().schema.nodes.map((node) => node.name);
+}
+
+function pathsShown() {
+  return screen
+    .getAllByTestId('contract-row')
+    .map((row) => /\/\w+(\/\w+)?/.exec(row.textContent!)?.[0]);
+}
 
 async function enterContracts() {
   act(() => probe.store!.getState().select({ nodes: [], edges: ['e_1'] }));
@@ -99,8 +113,8 @@ async function editing(language: 'ru' | 'en' | 'uk' = 'en') {
   let handler: CloseRequestHandler | null = null;
   const platform: Platform = {
     ...makePlatform(disk),
-    onCloseRequested: async (h) => {
-      handler = h;
+    onCloseRequested: async (closeHandler) => {
+      handler = closeHandler;
 
       return () => undefined;
     },
@@ -121,7 +135,7 @@ async function editing(language: 'ru' | 'en' | 'uk' = 'en') {
   });
   const path = screen.getByRole('navigation', { name: i18n.t('contracts.entryLabel') });
 
-  await userEvent.click(within(path).getByRole('button', { name: X.name }));
+  await userEvent.click(within(path).getByRole('button', { name: CONTRACTS_PATH_X.name }));
   await screen.findByTestId('title-block');
   dispatch({
     type: 'addNode',
@@ -136,13 +150,17 @@ async function editing(language: 'ru' | 'en' | 'uk' = 'en') {
   return { disk, schema, fall, files: folder(disk.inner, DIR), close: () => handler! };
 }
 
-const retry = () => userEvent.click(screen.getByText(i18n.t('app.error.retry')));
+function retry() {
+  return userEvent.click(screen.getByText(i18n.t('app.error.retry')));
+}
 
 /** The screen of the project while it is being read: no sheet, no list of schemas. */
-const loading = () => ({
-  sheet: screen.queryByTestId('title-block') !== null,
-  text: document.body.textContent!.includes(i18n.t('editor.screen.loadingProject')),
-});
+function loading() {
+  return {
+    sheet: screen.queryByTestId('title-block') !== null,
+    text: document.body.textContent!.includes(i18n.t('editor.screen.loadingProject')),
+  };
+}
 
 describe('S-14 the user goes back into the project right after the sheet fell', () => {
   it.each([
@@ -200,7 +218,9 @@ it('S-4 the contracts are refused: the project opens, and the window says what w
   )!;
 
   expect(dialog.textContent).toContain('Changes were not saved');
-  expect(within(dialog).getByRole('alert').textContent).toContain(X.contracts.split('/')[1]);
+  expect(within(dialog).getByRole('alert').textContent).toContain(
+    CONTRACTS_PATH_X.contracts.split('/')[1],
+  );
   await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('common.done') }));
   await waitFor(() => expect(screen.queryByTestId('left-unsaved-dialog')).toBeNull());
 
@@ -224,7 +244,9 @@ it('the window asked to close meanwhile waits for the contracts and closes witho
   let closing: Promise<void> | null = null;
 
   await act(async () => {
-    closing = close()(request).then(() => void (closed = true));
+    closing = close()(request).then(() => {
+      closed = true;
+    });
     schema.release();
     await arrive(contracts, 'x.contracts.json');
     await calm();
@@ -289,14 +311,14 @@ describe('SSD-843 the window about the changes that were not saved', () => {
       await screen.findByTestId('title-block');
       expect(nodesShown()).toContain('N');
       expect(await files.contracts()).toEqual(['c_1']);
-      await expectLeftWindow(language, X.contracts);
+      await expectLeftWindow(language, CONTRACTS_PATH_X.contracts);
     },
   );
 
   it.each([
-    ['the schema file', ['/x.json'], X.file],
+    ['the schema file', ['/x.json'], CONTRACTS_PATH_X.file],
     // the reason and the path are those of the refused sheet (SSD-943, FR-2)
-    ['both files', ['/x.json', '/x.contracts.json'], X.file],
+    ['both files', ['/x.json', '/x.contracts.json'], CONTRACTS_PATH_X.file],
   ] as const)('S-2 ru: %s refused, the same text', async (_what, refused, named) => {
     const { disk, schema, fall, files } = await editing('ru');
 

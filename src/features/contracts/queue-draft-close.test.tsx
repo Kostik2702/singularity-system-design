@@ -5,36 +5,41 @@ import type { EditorStore } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import { flushContractDrafts } from './draft-flush';
-import { edge, mount, newStore, node, rowButton } from './test-support';
+import { createEdge, mount, newStore, createNode, rowButton } from './test-support';
 
 afterEach(() => {
   cleanup();
   flushContractDrafts('release');
 });
 
-const docOf = (store: EditorStore): ContractsFile =>
-  (store.getState().contracts as { doc: ContractsFile }).doc;
-const list = (store: EditorStore, edgeId: string): Record<string, unknown>[] =>
-  (docOf(store).edges[edgeId] ?? []) as unknown as Record<string, unknown>[];
-const message = (id: string): Contract =>
-  ({
+function docOf(store: EditorStore): ContractsFile {
+  return (store.getState().contracts as { doc: ContractsFile }).doc;
+}
+
+function list(store: EditorStore, edgeId: string): Record<string, unknown>[] {
+  return (docOf(store).edges[edgeId] ?? []) as unknown as Record<string, unknown>[];
+}
+
+function message(id: string): Contract {
+  return {
     id,
     form: 'async',
     name: 'OrderCreated',
     channel: 'orders',
     direction: 'forward',
-  }) as Contract;
+  } as Contract;
+}
 
 function queueStore(twoCopies: boolean) {
   return newStore(
     [
-      node('s1', 'service', 'Order Service'),
-      node('q', 'queue', 'Orders Queue'),
-      node('s2', 'service', 'Billing'),
+      createNode('s1', 'service', 'Order Service'),
+      createNode('q', 'queue', 'Orders Queue'),
+      createNode('s2', 'service', 'Billing'),
     ],
     [
-      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
     ],
     { e1: [message('m1')], e2: twoCopies ? [message('m2')] : [] },
   );

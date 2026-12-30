@@ -41,12 +41,25 @@ const SCHEMA = JSON.stringify({
   },
 });
 
-const handles = (page: Page): Locator => tid(page, 'canvas-waypoint');
-const at = (x: number, y = 72) => `translate(${x} ${y})`;
-const expectBend = (page: Page, index: number, x: number, y = 72) =>
-  expect(handles(page).nth(index)).toHaveAttribute('transform', at(x, y));
-const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
-const redo = (page: Page) => page.keyboard.press('ControlOrMeta+Shift+z');
+function handles(page: Page): Locator {
+  return tid(page, 'canvas-waypoint');
+}
+
+function at(x: number, y = 72) {
+  return `translate(${x} ${y})`;
+}
+
+function expectBend(page: Page, index: number, x: number, y = 72) {
+  return expect(handles(page).nth(index)).toHaveAttribute('transform', at(x, y));
+}
+
+function undo(page: Page) {
+  return page.keyboard.press('ControlOrMeta+z');
+}
+
+function redo(page: Page) {
+  return page.keyboard.press('ControlOrMeta+Shift+z');
+}
 
 /** Одно нажатие и `repeats` повторов той же клавиши, потом отпускание. */
 async function hold(page: Page, key: string, repeats: number): Promise<void> {
@@ -86,7 +99,11 @@ test('SSD-195 S-1: удержанная стрелка отменяется од
     const seen: boolean[] = [];
 
     Object.assign(window, { seenRepeats: seen });
-    window.addEventListener('keydown', (e) => e.key === 'ArrowRight' && seen.push(e.repeat), true);
+    window.addEventListener(
+      'keydown',
+      (event) => event.key === 'ArrowRight' && seen.push(event.repeat),
+      true,
+    );
   });
 
   await hold(page, 'ArrowRight', 9);
@@ -118,7 +135,9 @@ test('SSD-195 S-1: удержанная стрелка отменяется од
   await expectBend(page, 0, 192);
   await expect(nodeByName(page, 'Renamed')).toHaveCount(1);
   await expect(tid(page, 'btn-redo')).toBeEnabled();
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))),
+  );
   const said = await page.evaluate(() => (window as unknown as { said: string[] }).said);
 
   // вид схемы об отмене изломов не объявляет: ни одного сообщения, значит и не дважды

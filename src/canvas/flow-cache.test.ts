@@ -45,14 +45,18 @@ function bigStore() {
 }
 
 /** Ids whose object is not the same one in both lists (lists of the same ids in the same order). */
-function changed<T extends { id: string }>(before: readonly T[], after: readonly T[]): string[] {
+function changed<Item extends { id: string }>(
+  before: readonly Item[],
+  after: readonly Item[],
+): string[] {
   expect(after.map((item) => item.id)).toEqual(before.map((item) => item.id));
 
   return after.filter((item, i) => item !== before[i]).map((item) => item.id);
 }
 
-const touching = (flows: readonly SchemaFlowEdge[], id: string) =>
-  flows.filter((edge) => edge.source === id || edge.target === id).map((edge) => edge.id);
+function touching(flows: readonly SchemaFlowEdge[], id: string) {
+  return flows.filter((edge) => edge.source === id || edge.target === id).map((edge) => edge.id);
+}
 
 describe('the converters reuse what did not change (500 nodes, 700 edges)', () => {
   it('moving one node makes one new node and new edges only for the edges of that node', () => {

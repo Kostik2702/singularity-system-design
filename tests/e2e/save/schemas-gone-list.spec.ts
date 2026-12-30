@@ -19,8 +19,8 @@ const REASON =
   /^Could not open the diagram “(.+)”\. It is no longer in the project: the diagram was removed outside this window\.$/;
 
 /** Путь project.json открытого проекта в хранилище страницы. */
-const manifestOf = (page: Page): Promise<string> =>
-  page.evaluate(() => {
+function manifestOf(page: Page): Promise<string> {
+  return page.evaluate(() => {
     for (const map of window.__MAPS__!) {
       for (const key of map.keys()) {
         if (typeof key === 'string' && key.endsWith('/project.json')) {
@@ -31,15 +31,16 @@ const manifestOf = (page: Page): Promise<string> =>
 
     throw new Error('в хранилище страницы нет project.json');
   });
+}
 
 /** Все схемы, кроме `kept`, убирают из проекта: и записи, и файлы. */
 async function takeOthers(page: Page, kept: string): Promise<void> {
   const manifest = await manifestOf(page);
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: Entry[] };
-  const gone = raw.schemas.filter((s) => s.name !== kept);
+  const gone = raw.schemas.filter((entry) => entry.name !== kept);
 
   expect(gone).toHaveLength(raw.schemas.length - 1);
-  const files = gone.map((s) => manifest.replace(/project\.json$/, s.file));
+  const files = gone.map((entry) => manifest.replace(/project\.json$/, entry.file));
   const left = await page.evaluate(
     async ([path, text, paths]) => {
       await window.__SSD_TEST__!.putFile(path, text);
@@ -54,7 +55,7 @@ async function takeOthers(page: Page, kept: string): Promise<void> {
     },
     [
       manifest,
-      JSON.stringify({ ...raw, schemas: raw.schemas.filter((s) => s.name === kept) }),
+      JSON.stringify({ ...raw, schemas: raw.schemas.filter((entry) => entry.name === kept) }),
       files,
     ] as const,
   );
@@ -107,7 +108,7 @@ for (const [names, pressed] of [
   }) => {
     const errors: string[] = [];
 
-    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('pageerror', (error) => errors.push(error.message));
     await project(page, [...names]);
     await takeOthers(page, OPENED);
     const target = schemaItem(page, pressed).getByRole('button').first();

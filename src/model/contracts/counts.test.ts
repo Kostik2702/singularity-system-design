@@ -8,11 +8,16 @@ import { emptyContractsFile } from './file';
 
 enablePatches();
 
-const docOf = (edges: Record<string, unknown[]>): ContractsFile => ({
-  ...emptyContractsFile('sch_1'),
-  edges,
-});
-const counts = (s: SchemaFile) => s.edges.map((e) => e.contractCount);
+function docOf(edges: Record<string, unknown[]>): ContractsFile {
+  return {
+    ...emptyContractsFile('sch_1'),
+    edges,
+  };
+}
+
+function counts(schema: SchemaFile) {
+  return schema.edges.map((edge) => edge.contractCount);
+}
 
 describe('syncContractCounts', () => {
   it('puts the length of the list of every edge into the index; no list, no key', () => {
@@ -20,8 +25,8 @@ describe('syncContractCounts', () => {
 
     schema.edges[0]!.contractCount = 9;
     schema.edges[2]!.contractCount = 4;
-    const next = produce(schema, (d) =>
-      syncContractCounts(d, docOf({ e1: [{}, {}, {}], e2: [{}] })),
+    const next = produce(schema, (draft) =>
+      syncContractCounts(draft, docOf({ e1: [{}, {}, {}], e2: [{}] })),
     );
 
     expect(counts(next)).toEqual([3, 1, undefined]);
@@ -33,7 +38,7 @@ describe('syncContractCounts', () => {
 
     (schema.edges[0] as { contractCount: unknown }).contractCount = 'many';
     (schema.edges[1] as { contractCount: unknown }).contractCount = 0;
-    const next = produce(schema, (d) => syncContractCounts(d, docOf({ e1: [{}] })));
+    const next = produce(schema, (draft) => syncContractCounts(draft, docOf({ e1: [{}] })));
 
     expect(counts(next)).toEqual([1, undefined, undefined]);
   });
@@ -41,10 +46,10 @@ describe('syncContractCounts', () => {
   it('only the listed edges when `edgeIds` is given; unknown ids are ignored', () => {
     const schema = abcSchema();
     const doc = docOf({ e1: [{}], e2: [{}, {}] });
-    const next = produce(schema, (d) => syncContractCounts(d, doc, ['e2', 'ghost']));
+    const next = produce(schema, (draft) => syncContractCounts(draft, doc, ['e2', 'ghost']));
 
     expect(counts(next)).toEqual([undefined, 2, undefined]);
-    const none = produce(schema, (d) => syncContractCounts(d, doc, []));
+    const none = produce(schema, (draft) => syncContractCounts(draft, doc, []));
 
     expect(none).toBe(schema);
   });
@@ -53,8 +58,8 @@ describe('syncContractCounts', () => {
     const schema = abcSchema();
 
     schema.edges[0]!.contractCount = 2;
-    const [next, patches] = produceWithPatches(schema, (d) =>
-      syncContractCounts(d, docOf({ e1: [{}, {}] })),
+    const [next, patches] = produceWithPatches(schema, (draft) =>
+      syncContractCounts(draft, docOf({ e1: [{}, {}] })),
     );
 
     expect(patches).toEqual([]);
@@ -72,13 +77,13 @@ describe('syncContractCounts', () => {
   });
 
   describe('the recipe changed the list of edges before the call', () => {
-    const idsOf = (s: SchemaFile) => s.edges.map((e) => e.id);
+    const idsOf = (schema: SchemaFile) => schema.edges.map((edge) => edge.id);
     const doc = docOf({ e1: [{}], e2: [{}, {}], e3: [{}, {}, {}] });
 
     it('a deleted edge: no crash, the count lands on the right edge', () => {
-      const next = produce(abcSchema(), (d) => {
-        d.edges.splice(0, 1);
-        syncContractCounts(d, doc, ['e3']);
+      const next = produce(abcSchema(), (draft) => {
+        draft.edges.splice(0, 1);
+        syncContractCounts(draft, doc, ['e3']);
       });
 
       expect(idsOf(next)).toEqual(['e2', 'e3']);
@@ -86,9 +91,9 @@ describe('syncContractCounts', () => {
     });
 
     it('an inserted edge: the count lands on the right edge', () => {
-      const next = produce(abcSchema(), (d) => {
-        d.edges.unshift({ id: 'e0', type: 'http', from: { node: 'a' }, to: { node: 'b' } });
-        syncContractCounts(d, doc, ['e3']);
+      const next = produce(abcSchema(), (draft) => {
+        draft.edges.unshift({ id: 'e0', type: 'http', from: { node: 'a' }, to: { node: 'b' } });
+        syncContractCounts(draft, doc, ['e3']);
       });
 
       expect(idsOf(next)).toEqual(['e0', 'e1', 'e2', 'e3']);
@@ -96,9 +101,9 @@ describe('syncContractCounts', () => {
     });
 
     it('a reordered list: the count lands on the right edge', () => {
-      const next = produce(abcSchema(), (d) => {
-        d.edges.reverse();
-        syncContractCounts(d, doc, ['e1']);
+      const next = produce(abcSchema(), (draft) => {
+        draft.edges.reverse();
+        syncContractCounts(draft, doc, ['e1']);
       });
 
       expect(idsOf(next)).toEqual(['e3', 'e2', 'e1']);
@@ -143,11 +148,13 @@ describe('syncContractCounts', () => {
           delete edited.edges[id];
         }
 
-        const partial = produce(schema, (d) => syncContractCounts(d, edited, [id]));
-        const full = produce(schema, (d) => syncContractCounts(d, edited));
+        const partial = produce(schema, (draft) => syncContractCounts(draft, edited, [id]));
+        const full = produce(schema, (draft) => syncContractCounts(draft, edited));
 
         expect(JSON.stringify(partial)).toBe(JSON.stringify(full));
-        expect(partial.edges.filter((e, i) => e !== schema.edges[i]).length).toBeLessThanOrEqual(1);
+        expect(
+          partial.edges.filter((edge, i) => edge !== schema.edges[i]).length,
+        ).toBeLessThanOrEqual(1);
       }
     });
 
@@ -155,8 +162,8 @@ describe('syncContractCounts', () => {
       const { schema, doc } = big();
       const last = `e_${EDGES - 1}`;
       const edited = { ...doc, edges: { ...doc.edges, [last]: [{}, {}, {}, {}, {}] } };
-      const partial = produce(schema, (d) => syncContractCounts(d, edited, [last]));
-      const full = produce(schema, (d) => syncContractCounts(d, edited));
+      const partial = produce(schema, (draft) => syncContractCounts(draft, edited, [last]));
+      const full = produce(schema, (draft) => syncContractCounts(draft, edited));
 
       expect(partial.edges[EDGES - 1]!.contractCount).toBe(5);
       expect(JSON.stringify(partial)).toBe(JSON.stringify(full));
@@ -166,7 +173,7 @@ describe('syncContractCounts', () => {
       const { schema, doc } = big();
       const edited = { ...doc, edges: { ...doc.edges, e_7: [{}, {}, {}, {}, {}, {}, {}] } };
       const proxies = vi.spyOn(Proxy, 'revocable');
-      const next = produce(schema, (d) => syncContractCounts(d, edited, ['e_7']));
+      const next = produce(schema, (draft) => syncContractCounts(draft, edited, ['e_7']));
       const opened = proxies.mock.calls.length;
 
       proxies.mockRestore();
@@ -174,7 +181,7 @@ describe('syncContractCounts', () => {
       expect(opened).toBeLessThanOrEqual(4);
       const proxiesAll = vi.spyOn(Proxy, 'revocable');
 
-      produce(schema, (d) => syncContractCounts(d, edited));
+      produce(schema, (draft) => syncContractCounts(draft, edited));
       expect(proxiesAll.mock.calls.length).toBeGreaterThan(EDGES);
       proxiesAll.mockRestore();
     });

@@ -6,25 +6,32 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { renameSchema } from '@/storage/projects';
 import { KINDS, cleanup, shop } from '@tests/storage/other-branch/support';
 import type { Kind } from '@tests/storage/other-branch/support';
-import { D, X, Z, at, contractsOf, schemaOf, text } from './support';
+import { SCHEMA_D, SCHEMA_X, SCHEMA_Z, at, contractsOf, schemaOf, toJsonText } from './support';
 import type { Seed, Tap, World } from './support';
 
 afterEach(cleanup);
 
 const XC = 'schemas/x.contracts.json';
-const drop = (w: World, ...gone: Seed[]) =>
-  w.edit((all) => all.filter((e) => !gone.some((one) => one.id === e.id)));
-const yOf = (more: object = {}) => text({ ...schemaOf('sch_y', 'y'), ...more });
+
+function drop(world: World, ...gone: Seed[]) {
+  return world.edit((all) => all.filter((entry) => !gone.some((one) => one.id === entry.id)));
+}
+
+function yOf(more: object = {}) {
+  return toJsonText({ ...schemaOf('sch_y', 'y'), ...more });
+}
+
 /** `put` leaves the file as told; null erases it. */
 const CONTENT: Record<string, () => string | null> = {
   'Y without an entry': () => yOf(),
   'Y with a BOM': () => `\uFEFF${yOf()}`,
   'Y of a newer version': () => yOf({ formatVersion: 999 }),
   nothing: () => null,
-  'a sheet without an id': () => text({ formatVersion: 1, nodes: [], edges: [] }),
+  'a sheet without an id': () => toJsonText({ formatVersion: 1, nodes: [], edges: [] }),
   'a text that is no JSON': () => '<<<<<<< HEAD\n{"form',
   'an empty file': () => '',
-  'X of a newer version': () => text({ ...schemaOf(X.id, X.name), formatVersion: 999 }),
+  'X of a newer version': () =>
+    toJsonText({ ...schemaOf(SCHEMA_X.id, SCHEMA_X.name), formatVersion: 999 }),
 };
 
 /** After the first reading: right before the second, when project.json was looked at. */
@@ -55,24 +62,26 @@ function afterRead(st: Tap, file: string, nth: number, act: () => Promise<unknow
   return () => left <= 0;
 }
 
-const writes = (st: Tap) => st.log.filter((c) => /^(write|remove)/.test(c.op));
+function writes(st: Tap) {
+  return st.log.filter((call) => /^(write|remove)/.test(call.op));
+}
 
 /** The entry of X is gone; `act` runs after the reading `nth` of `file` while X is renamed. */
 async function rename(
   kind: Kind,
   nth: number,
-  act: (w: World, st: Tap) => Promise<unknown>,
-  { file = 'schemas/x.json', who = X }: { file?: string; who?: Seed } = {},
-  before: (w: World) => Promise<unknown> = (w) => drop(w, X),
+  act: (world: World, st: Tap) => Promise<unknown>,
+  { file = 'schemas/x.json', who = SCHEMA_X }: { file?: string; who?: Seed } = {},
+  before: (world: World) => Promise<unknown> = (world) => drop(world, SCHEMA_X),
 ) {
-  const w = await shop(kind, [X, Z, D]);
-  const { st, project } = await w.open();
+  const world = await shop(kind, [SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
+  const { st, project } = await world.open();
 
-  await before(w);
+  await before(world);
   let lay: Record<string, string> = {};
   const fired = afterRead(st, file, nth, async () => {
-    await act(w, st);
-    lay = await w.snap();
+    await act(world, st);
+    lay = await world.snap();
   });
   const result = await renameSchema(
     { adapter: st, project },
@@ -82,25 +91,28 @@ async function rename(
 
   expect(fired()).toBe(true);
 
-  return { w, st, result, lay, now: await w.snap() };
+  return { w: world, st, result, lay, now: await world.snap() };
 }
 
-const errorOf = (r: { ok: boolean }) =>
-  r.ok ? expect.fail('the rename passed') : (r as unknown as { error: object }).error;
+function errorOf(result: { ok: boolean }) {
+  return result.ok
+    ? expect.fail('the rename passed')
+    : (result as unknown as { error: object }).error;
+}
 
 describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) => {
   it.each([1, 2])('Y with its entry comes after the reading %i: untouched', async (nth) => {
-    const { result, lay, now, st } = await rename(kind, nth, async (w) => {
-      await w.put(X.file, yOf());
-      await w.put(XC, text(contractsOf('sch_y')));
-      await w.edit((all) => [...all, { id: 'sch_y', file: X.file, name: 'y' }]);
+    const { result, lay, now, st } = await rename(kind, nth, async (world) => {
+      await world.put(SCHEMA_X.file, yOf());
+      await world.put(XC, toJsonText(contractsOf('sch_y')));
+      await world.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'y' }]);
     });
 
     expect(now).toEqual(lay);
     expect(errorOf(result)).toMatchObject({
       code: 'schema_not_found',
       isRemoved: true,
-      gone: [X.id],
+      gone: [SCHEMA_X.id],
     });
     expect(writes(st)).toEqual([]);
   });
@@ -116,13 +128,13 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
     [2, 'an empty file', 'corrupt', false],
     [2, 'X of a newer version', 'newer_version', false],
   ] as const)('after the reading %i lies %s: %s, X is lost: %s', async (nth, what, code, lost) => {
-    const { result, lay, now, st } = await rename(kind, nth, async (w) => {
+    const { result, lay, now, st } = await rename(kind, nth, async (world) => {
       const content = CONTENT[what]!();
 
       if (content === null) {
-        await w.remove(X.file);
+        await world.remove(SCHEMA_X.file);
       } else {
-        await w.put(X.file, content);
+        await world.put(SCHEMA_X.file, content);
       }
     });
 
@@ -132,7 +144,7 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
     expect(error).toMatchObject({ code });
 
     if (lost) {
-      expect(error).toMatchObject({ isRemoved: true, gone: [X.id] });
+      expect(error).toMatchObject({ isRemoved: true, gone: [SCHEMA_X.id] });
     } else {
       expect(error).not.toHaveProperty('isRemoved');
     }
@@ -152,79 +164,79 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
   });
 
   it('another sheet of X itself comes after the reading 2: it is that one that gets the name', async () => {
-    const { result, now } = await rename(kind, 2, (w) =>
-      w.put(X.file, text(schemaOf(X.id, X.name, 'theirs'))),
+    const { result, now } = await rename(kind, 2, (world) =>
+      world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_X.id, SCHEMA_X.name, 'theirs'))),
     );
 
     expect(result.ok).toBe(true);
-    const sheet = JSON.parse(now[X.file]!) as { name: string; nodes: { id: string }[] };
+    const sheet = JSON.parse(now[SCHEMA_X.file]!) as { name: string; nodes: { id: string }[] };
 
     expect(sheet.name).toBe('New');
-    expect(sheet.nodes.map((n) => n.id)).toContain('n_mark');
+    expect(sheet.nodes.map((node) => node.id)).toContain('n_mark');
   });
 });
 
 describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
   it('X, Z and D are, Y comes while z.json is looked for: untouched, all three are named', async () => {
-    const w = await shop(kind, [X, Z, D]);
-    const { st, project } = await w.open();
+    const world = await shop(kind, [SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
+    const { st, project } = await world.open();
 
-    await drop(w, X, Z, D);
+    await drop(world, SCHEMA_X, SCHEMA_Z, SCHEMA_D);
 
-    for (const file of [Z.file, D.file]) {
-      await w.remove(file);
+    for (const file of [SCHEMA_Z.file, SCHEMA_D.file]) {
+      await world.remove(file);
     }
 
     let lay: Record<string, string> = {};
 
-    st.before('readBytes', Z.file, 1, async () => {
-      await w.put(X.file, yOf());
-      await w.edit((all) => [...all, { id: 'sch_y', file: X.file, name: 'y' }]);
-      lay = await w.snap();
+    st.before('readBytes', SCHEMA_Z.file, 1, async () => {
+      await world.put(SCHEMA_X.file, yOf());
+      await world.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'y' }]);
+      lay = await world.snap();
     });
     const result = await renameSchema(
       { adapter: st, project },
-      { schemaId: X.id, name: 'New' },
+      { schemaId: SCHEMA_X.id, name: 'New' },
       at,
     );
 
-    expect(lay[X.file]).toBeDefined();
-    expect(await w.snap()).toEqual(lay);
+    expect(lay[SCHEMA_X.file]).toBeDefined();
+    expect(await world.snap()).toEqual(lay);
     const error = errorOf(result) as { gone: string[] };
 
     expect(error).toMatchObject({ code: 'schema_not_found', isRemoved: true });
-    expect([...error.gone].sort()).toEqual([D.id, X.id, Z.id]);
+    expect([...error.gone].sort()).toEqual([SCHEMA_D.id, SCHEMA_X.id, SCHEMA_Z.id]);
     expect(writes(st)).toEqual([]);
   });
   it('Z is, X stays: Y comes after the reading 2 of z.json: untouched, Z alone is named', async () => {
     const { result, lay, now, st } = await rename(
       kind,
       2,
-      (w) => w.put(Z.file, yOf()),
-      { file: Z.file, who: Z },
-      (w) => drop(w, Z),
+      (world) => world.put(SCHEMA_Z.file, yOf()),
+      { file: SCHEMA_Z.file, who: SCHEMA_Z },
+      (world) => drop(world, SCHEMA_Z),
     );
 
     expect(now).toEqual(lay);
-    expect(errorOf(result)).toMatchObject({ code: 'schema_not_found', gone: [Z.id] });
+    expect(errorOf(result)).toMatchObject({ code: 'schema_not_found', gone: [SCHEMA_Z.id] });
     expect(writes(st)).toEqual([]);
   });
 });
 
 describe('S-9 the calls of a rename (NFR-1)', () => {
   const calls = async (lost: boolean) => {
-    const w = await shop('memory', [X, Z, D]);
-    const { st, project } = await w.open();
+    const world = await shop('memory', [SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
+    const { st, project } = await world.open();
 
     if (lost) {
-      await drop(w, X);
+      await drop(world, SCHEMA_X);
     }
 
     expect(
-      (await renameSchema({ adapter: st, project }, { schemaId: X.id, name: 'New' }, at)).ok,
+      (await renameSchema({ adapter: st, project }, { schemaId: SCHEMA_X.id, name: 'New' }, at)).ok,
     ).toBe(true);
 
-    return st.log.map((c) => `${c.op} ${c.path.slice(w.dir.length + 1)}`);
+    return st.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`);
   };
 
   const [read, write] = ['readBytes schemas/x.json', 'writeText schemas/x.json'];

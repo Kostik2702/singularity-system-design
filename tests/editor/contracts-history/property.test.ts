@@ -20,19 +20,19 @@ import {
 import { ModelError } from '@/model/ops';
 import { applyCommand } from '@/editor/core/commands';
 import { MERGE_WINDOW_MS, createEditorStore } from '@/editor/core/store';
-import { canon, doc as initialDoc, http, schema as initialSchema } from './support';
+import { canon, createDoc as initialDoc, http, buildSchema as initialSchema } from './support';
 
 function rng(seed: number) {
-  let a = seed >>> 0;
+  let state = seed >>> 0;
 
   return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = state;
 
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -46,40 +46,48 @@ interface MEntry {
   time: number;
 }
 
-const strip = (s: SchemaFile) => ({
-  ...s,
-  edges: s.edges.map((e) => ({ ...e, contractCount: undefined })),
-});
-const reconcile = (s: SchemaFile, d: ContractsFile): SchemaFile =>
-  produce(s, (draft) => {
-    for (const e of draft.edges) {
-      const n = (d.edges[e.id] ?? []).length;
+function strip(schema: SchemaFile) {
+  return {
+    ...schema,
+    edges: schema.edges.map((edge) => ({ ...edge, contractCount: undefined })),
+  };
+}
 
-      if (n > 0) {
-        e.contractCount = n;
+function reconcile(schema: SchemaFile, doc: ContractsFile): SchemaFile {
+  return produce(schema, (draft) => {
+    for (const editedDraft of draft.edges) {
+      const count = (doc.edges[editedDraft.id] ?? []).length;
+
+      if (count > 0) {
+        editedDraft.contractCount = count;
       } else {
-        delete e.contractCount;
+        delete editedDraft.contractCount;
       }
     }
   });
+}
 
-function modelContract(d: ContractsFile, s: SchemaFile, c: ContractCommand): ContractsFile {
-  return produce(d, (draft) => {
-    switch (c.type) {
+function modelContract(
+  doc: ContractsFile,
+  schema: SchemaFile,
+  command: ContractCommand,
+): ContractsFile {
+  return produce(doc, (draft) => {
+    switch (command.type) {
       case 'addContract':
-        return addContract(draft, s, c);
+        return addContract(draft, schema, command);
       case 'setContractValue':
-        return setContractValue(draft, s, c);
+        return setContractValue(draft, schema, command);
       case 'removeContract':
-        return removeContract(draft, s, c);
+        return removeContract(draft, schema, command);
       case 'duplicateContract':
-        return duplicateContract(draft, s, c);
+        return duplicateContract(draft, schema, command);
       case 'moveContract':
-        return moveContract(draft, s, c);
+        return moveContract(draft, schema, command);
       case 'joinQueueMessage':
-        return joinQueueMessage(draft, s, c);
+        return joinQueueMessage(draft, schema, command);
       case 'attachQueueMessage':
-        return attachQueueMessage(draft, s, c);
+        return attachQueueMessage(draft, schema, command);
       default:
         throw new Error('not generated');
     }
@@ -108,8 +116,8 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
       ready: 0,
     };
     const sequence = (seed: number) => {
-      const r = rng(seed);
-      const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!;
+      const random = rng(seed);
+      const pick = <Item>(xs: readonly Item[]): Item => xs[Math.floor(random() * xs.length)]!;
       let time = 1_000_000;
       const store = createEditorStore(initialSchema(), { now: () => time });
       // ---- model
@@ -121,18 +129,18 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
       (disk.edges as Record<string, unknown[]>).ghost = [http('g')];
       let token = 0;
       const oldTokens: number[] = [];
-      const known = new Set(mSchema.edges.map((e) => e.id));
+      const known = new Set(mSchema.edges.map((edge) => edge.id));
       const undoS: MEntry[] = [];
       let redoS: MEntry[] = [];
       let stampN = 0;
       const cur: Record<Part, number> = { schema: 0, contracts: 0 };
       const saved: Record<Part, number> = { schema: 0, contracts: 0 };
       let mergeTarget: MEntry | null = null;
-      const touches = (e: MEntry, p: Part) => e.stampAfter[p] !== undefined;
-      const learn = (s: SchemaFile) => s.edges.forEach((e) => known.add(e.id));
+      const touches = (entry: MEntry, part: Part) => entry.stampAfter[part] !== undefined;
+      const learn = (schema: SchemaFile) => schema.edges.forEach((edge) => known.add(edge.id));
       let edgeN = 0;
       const trace: string[] = [];
-      const forced: string[] = r() < 0.7 ? ['begin', 'settle'] : [];
+      const forced: string[] = random() < 0.7 ? ['begin', 'settle'] : [];
       let lastSet: ContractCommand | null = null;
 
       const record = (
@@ -142,8 +150,8 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
       ) => {
         const st: Partial<Record<Part, number>> = {};
 
-        for (const p of parts) {
-          st[p] = ++stampN;
+        for (const part of parts) {
+          st[part] = ++stampN;
         }
 
         const tgt = mergeTarget;
@@ -151,12 +159,12 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
         if (tgt && key !== null && tgt.key === key && time - tgt.time <= MERGE_WINDOW_MS) {
           stats.merged += 1;
 
-          for (const p of parts) {
-            if (tgt.stampBefore[p] === undefined) {
-              tgt.stampBefore[p] = cur[p];
+          for (const part of parts) {
+            if (tgt.stampBefore[part] === undefined) {
+              tgt.stampBefore[part] = cur[part];
             }
 
-            tgt.stampAfter[p] = st[p];
+            tgt.stampAfter[part] = st[part];
           }
 
           tgt.after = after;
@@ -165,11 +173,11 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
           redoS = [];
           const before: Partial<Record<Part, number>> = {};
 
-          for (const p of parts) {
-            before[p] = cur[p];
+          for (const part of parts) {
+            before[part] = cur[part];
           }
 
-          const e: MEntry = {
+          const entry: MEntry = {
             before: { schema: mSchema, doc: mDoc },
             after,
             stampBefore: before,
@@ -178,12 +186,12 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
             time,
           };
 
-          undoS.push(e);
-          mergeTarget = e;
+          undoS.push(entry);
+          mergeTarget = entry;
         }
 
-        for (const p of parts) {
-          cur[p] = st[p]!;
+        for (const part of parts) {
+          cur[part] = st[part]!;
         }
 
         mSchema = after.schema;
@@ -193,20 +201,20 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
 
       // undo/redo in the model replay snapshots of the parts the entry touches (the index of the schema
       // is outside the comparison: reconciliation moves it outside the history)
-      const walk = (e: MEntry, side: 'before' | 'after') => {
-        if (touches(e, 'schema')) {
-          mSchema = e[side].schema;
+      const walk = (entry: MEntry, side: 'before' | 'after') => {
+        if (touches(entry, 'schema')) {
+          mSchema = entry[side].schema;
         }
 
-        if (touches(e, 'contracts')) {
-          mDoc = e[side].doc;
+        if (touches(entry, 'contracts')) {
+          mDoc = entry[side].doc;
         }
 
-        for (const p of ['schema', 'contracts'] as Part[]) {
-          const v = side === 'before' ? e.stampBefore[p] : e.stampAfter[p];
+        for (const part of ['schema', 'contracts'] as Part[]) {
+          const value = side === 'before' ? entry.stampBefore[part] : entry.stampAfter[part];
 
-          if (v !== undefined) {
-            cur[p] = v;
+          if (value !== undefined) {
+            cur[part] = value;
           }
         }
 
@@ -214,7 +222,7 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
       };
 
       const needsDoc = () =>
-        [...undoS, ...redoS].some((e) => touches(e, 'contracts')) ||
+        [...undoS, ...redoS].some((entry) => touches(entry, 'contracts')) ||
         cur.contracts !== saved.contracts;
 
       for (let i = 0; i < OPS; i += 1) {
@@ -246,52 +254,52 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
 
         if (kind === 'c') {
           const edges = mDoc ? Object.keys(mDoc.edges) : ['web'];
-          const e = pick([...edges, 'web', 'out']);
-          const ids = mDoc ? (mDoc.edges[e] ?? []).map((x) => (x as { id: string }).id) : [];
+          const edgeId = pick([...edges, 'web', 'out']);
+          const ids = mDoc ? (mDoc.edges[edgeId] ?? []).map((x) => (x as { id: string }).id) : [];
           const cid = ids.length ? pick([...ids, 'zz']) : 'zz';
-          const n = ++edgeN;
+          const index = ++edgeN;
           let cmd: ContractCommand = pick<ContractCommand>([
             {
               type: 'setContractValue',
-              edgeId: e,
+              edgeId,
               contractId: cid,
               path: [pick(['description', 'title'])],
               value: pick(['', 'x', 'xy', 'y']),
             },
             {
               type: 'setContractValue',
-              edgeId: e,
+              edgeId,
               contractId: cid,
               path: ['description'],
-              value: `v${n}`,
+              value: `v${index}`,
             },
             {
               type: 'addContract',
               edgeId: pick(['web', 'plain']),
-              contract: http(`n${n}`) as never,
+              contract: http(`n${index}`) as never,
             },
-            { type: 'removeContract', edgeId: e, contractId: cid },
+            { type: 'removeContract', edgeId, contractId: cid },
             {
               type: 'duplicateContract',
-              edgeId: e,
+              edgeId,
               contractId: cid,
-              newId: `d${n}`,
+              newId: `d${index}`,
               titleSuffix: '(copy)',
               queueNameSuffix: 'Copy',
             },
-            { type: 'moveContract', edgeId: e, contractId: cid, to: 0 },
+            { type: 'moveContract', edgeId, contractId: cid, to: 0 },
             { type: 'joinQueueMessage', edgeId: 'pay', contractId: 'c' },
             {
               type: 'attachQueueMessage',
               edgeId: 'pay',
-              newId: `q${n}`,
+              newId: `q${index}`,
               source: { edgeId: 'out', contractId: 'a' },
               role: 'publishes',
             },
           ]);
 
-          if (lastSet !== null && r() < 0.35) {
-            cmd = { ...lastSet, value: `t${n}` } as ContractCommand;
+          if (lastSet !== null && random() < 0.35) {
+            cmd = { ...lastSet, value: `t${index}` } as ContractCommand;
           }
 
           if (cmd.type === 'setContractValue') {
@@ -342,20 +350,20 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
             }
           }
         } else if (kind === 's') {
-          const edges = mSchema.edges.map((e) => e.id);
-          const n = ++edgeN;
+          const edges = mSchema.edges.map((edge) => edge.id);
+          const index = ++edgeN;
           const cmd: SchemaCommand = pick<SchemaCommand>([
             { type: 'renameSchema', name: pick(['A', 'B', 'Overview']) },
             { type: 'removeEdges', ids: edges.length ? [pick(edges)] : [] },
             {
               type: 'addEdge',
-              args: { id: `x${n}`, type: 'http', from: 'order', to: 'billing' },
+              args: { id: `x${index}`, type: 'http', from: 'order', to: 'billing' },
             },
-            { type: 'moveNodes', moves: [{ id: 'pay', x: n, y: n }] },
+            { type: 'moveNodes', moves: [{ id: 'pay', x: index, y: index }] },
           ]);
 
           trace.push(JSON.stringify(cmd));
-          const next = produce(mSchema, (d) => applyCommand(d, cmd));
+          const next = produce(mSchema, (editedDraft) => applyCommand(editedDraft, cmd));
           const res = st.dispatch(cmd);
 
           expect(res.ok).toBe(true);
@@ -368,34 +376,34 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
             );
           }
         } else if (kind === 'undo') {
-          const e = undoS.pop();
+          const entry = undoS.pop();
 
           expect(() => st.undo()).not.toThrow();
 
-          if (e) {
-            if (touches(e, 'contracts')) {
+          if (entry) {
+            if (touches(entry, 'contracts')) {
               stats.undoC += 1;
               // the invariant of Р-14: an undoable contract step implies a held document
               expect(phase, trace.join(' ')).toBe('ready');
             }
 
-            redoS.push(e);
-            walk(e, 'before');
+            redoS.push(entry);
+            walk(entry, 'before');
           }
 
           mergeTarget = null;
         } else if (kind === 'redo') {
-          const e = redoS.pop();
+          const entry = redoS.pop();
 
           expect(() => st.redo()).not.toThrow();
 
-          if (e) {
-            if (touches(e, 'contracts')) {
+          if (entry) {
+            if (touches(entry, 'contracts')) {
               expect(phase).toBe('ready');
             }
 
-            undoS.push(e);
-            walk(e, 'after');
+            undoS.push(entry);
+            walk(entry, 'after');
           }
         } else if (kind === 'begin') {
           const got = st.beginContractsLoad();
@@ -441,7 +449,10 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
             if (resKind === 'blocked') {
               phase = 'blocked';
             } else {
-              const sum = mSchema.edges.reduce((a, e) => a + (e.contractCount ?? 0), 0);
+              const sum = mSchema.edges.reduce(
+                (total, edge) => total + (edge.contractCount ?? 0),
+                0,
+              );
 
               if (resKind === 'absent' && sum > 0) {
                 phase = 'blocked';
@@ -496,26 +507,26 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
         }
 
         // ---- compare the store with the model after every op
-        const s = store.getState();
+        const state = store.getState();
         const where = `seed ${seed} op ${i}: ${trace.join(' ')}`;
 
-        expect(s.contracts.kind, where).toBe(phase);
+        expect(state.contracts.kind, where).toBe(phase);
 
         if (phase === 'ready') {
-          const d = (s.contracts as { doc: ContractsFile }).doc;
+          const doc = (state.contracts as { doc: ContractsFile }).doc;
 
-          expect(canon(d), where).toBe(canon(mDoc!));
+          expect(canon(doc), where).toBe(canon(mDoc!));
 
-          for (const e of s.schema.edges) {
-            expect(e.contractCount ?? 0, `${where} index ${e.id}`).toBe(
-              (d.edges[e.id] ?? []).length,
+          for (const edge of state.schema.edges) {
+            expect(edge.contractCount ?? 0, `${where} index ${edge.id}`).toBe(
+              (doc.edges[edge.id] ?? []).length,
             );
           }
         }
 
-        expect(strip(s.schema), where).toEqual(strip(mSchema));
-        expect([s.canUndo, s.canRedo], where).toEqual([undoS.length > 0, redoS.length > 0]);
-        expect([s.hasUnsavedSchema, s.hasUnsavedContracts], where).toEqual([
+        expect(strip(state.schema), where).toEqual(strip(mSchema));
+        expect([state.canUndo, state.canRedo], where).toEqual([undoS.length > 0, redoS.length > 0]);
+        expect([state.hasUnsavedSchema, state.hasUnsavedContracts], where).toEqual([
           cur.schema !== saved.schema,
           cur.contracts !== saved.contracts,
         ]);
@@ -523,10 +534,10 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
 
       // the end of a sequence: undo to the bottom never throws and every part comes back
       while (store.getState().canUndo) {
-        const e = undoS.pop()!;
+        const entry = undoS.pop()!;
 
         expect(() => store.getState().undo()).not.toThrow();
-        walk(e, 'before');
+        walk(entry, 'before');
       }
 
       expect(strip(store.getState().schema)).toEqual(strip(mSchema));

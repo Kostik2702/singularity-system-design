@@ -13,14 +13,26 @@ import {
 
 test.use({ locale: 'en-US' });
 
-const rows = (page: Page) => tid(page, 'contract-row');
-const rowTarget = (page: Page, i: number) => rows(page).nth(i).locator('[data-row-key]');
-const view = (page: Page) => tid(page, 'contracts-view');
+function rows(page: Page) {
+  return tid(page, 'contract-row');
+}
+
+function rowTarget(page: Page, i: number) {
+  return rows(page).nth(i).locator('[data-row-key]');
+}
+
+function view(page: Page) {
+  return tid(page, 'contracts-view');
+}
 
 type CFile = { edges: Record<string, Record<string, unknown>[]> };
 
 /** Файл контрактов на «диске» хранилища после автосохранения. */
-async function diskC(page: Page, cPath: string, until: (c: CFile) => boolean): Promise<CFile> {
+async function diskC(
+  page: Page,
+  cPath: string,
+  until: (contractsFile: CFile) => boolean,
+): Promise<CFile> {
   let last: CFile = { edges: {} };
 
   await expect
@@ -63,16 +75,20 @@ test.describe('создание, изменение, удаление', () => {
     await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/orders');
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill('List orders');
     await page.getByRole('textbox', { name: 'Behavior', exact: true }).fill('Returns the orders');
-    const c = await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 3);
+    const contractsFile = await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges.e_web_auth?.length === 3,
+    );
 
-    expect(c.edges.e_web_auth![2]).toMatchObject({
+    expect(contractsFile.edges.e_web_auth![2]).toMatchObject({
       form: 'http',
       path: '/orders',
       title: 'List orders',
       description: 'Returns the orders',
     });
     // негатив: чужая связь не получила контракта
-    expect(c.edges.e_auth_bill ?? []).toHaveLength(0);
+    expect(contractsFile.edges.e_auth_bill ?? []).toHaveLength(0);
   });
 
   test('S-04.4 пример не JSON — предупреждение, не запрет: значение сохраняется', async ({
@@ -84,7 +100,11 @@ test.describe('создание, изменение, удаление', () => {
     await page.getByRole('button', { name: 'Edit' }).click();
     await page.getByRole('textbox', { name: 'Request body example' }).fill('not json {');
     await expect(page.getByRole('article')).toContainText(/JSON/);
-    await diskC(page, cPath, (f) => f.edges.e_web_auth?.[0]?.example === 'not json {');
+    await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.example === 'not json {',
+    );
   });
 
   test('S-04.6 удаление контракта без диалога и его отмена', async ({ page }) => {
@@ -93,10 +113,10 @@ test.describe('создание, изменение, удаление', () => {
     await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(rows(page)).toHaveCount(1);
-    await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 1);
+    await diskC(page, cPath, (contractsFile) => contractsFile.edges.e_web_auth?.length === 1);
     await tid(page, 'btn-undo').click();
     await expect(rows(page)).toHaveCount(2);
-    await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 2);
+    await diskC(page, cPath, (contractsFile) => contractsFile.edges.e_web_auth?.length === 2);
   });
 
   test('S-04.7 удаление клавишей в списке', async ({ page }) => {
@@ -131,12 +151,16 @@ test.describe('шесть форм', () => {
 
       await first.fill('Probe42');
       await first.blur();
-      const c = await diskC(page, cPath, (f) => (f.edges[`e_${key}`]?.length ?? 0) === 1);
+      const contractsFile = await diskC(
+        page,
+        cPath,
+        (contractsFile) => (contractsFile.edges[`e_${key}`]?.length ?? 0) === 1,
+      );
 
-      expect(c.edges[`e_${key}`]![0]!.form).toBe(key);
-      expect(JSON.stringify(c.edges[`e_${key}`]![0])).toContain('Probe42');
+      expect(contractsFile.edges[`e_${key}`]![0]!.form).toBe(key);
+      expect(JSON.stringify(contractsFile.edges[`e_${key}`]![0])).toContain('Probe42');
       // негатив: другой тип связи файла не тронут
-      expect(Object.keys(c.edges)).toEqual([`e_${key}`]);
+      expect(Object.keys(contractsFile.edges)).toEqual([`e_${key}`]);
     });
   }
 });
@@ -149,7 +173,7 @@ test.describe('дубль и порядок', () => {
 
     await rows(page).first().getByRole('button', { name: 'Duplicate' }).click();
     await expect(tid(page, 'contract-editor')).toBeVisible();
-    await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 3);
+    await diskC(page, cPath, (contractsFile) => contractsFile.edges.e_web_auth?.length === 3);
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page)).toHaveCount(3);
   });
@@ -159,9 +183,13 @@ test.describe('дубль и порядок', () => {
 
     await rows(page).first().getByRole('button', { name: 'Move down' }).click();
     await expect(rowTarget(page, 0)).toHaveAccessibleName('GET /me, GET /me');
-    const c = await diskC(page, cPath, (f) => f.edges.e_web_auth?.[0]?.id === 'c2');
+    const contractsFile = await diskC(
+      page,
+      cPath,
+      (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.id === 'c2',
+    );
 
-    expect(c.edges.e_web_auth!.map((x) => x.id)).toEqual(['c2', 'c1']);
+    expect(contractsFile.edges.e_web_auth!.map((x) => x.id)).toEqual(['c2', 'c1']);
   });
 
   test('S-22.2/S-22.3 фильтр: совпадение и отсутствие совпадений', async ({ page }) => {

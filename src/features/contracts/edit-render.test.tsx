@@ -5,7 +5,7 @@ import type { EditorStore } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
-import { edge, http, mount, newStore, node, rowButton } from './test-support';
+import { createEdge, http, mount, newStore, createNode, rowButton } from './test-support';
 
 /** Счётчики отрисовок тяжёлых частей формы: по ним видно, сколько формы нажатие перерисовывает (NFR-06). */
 const renders = vi.hoisted(() => ({
@@ -89,27 +89,32 @@ beforeEach(() => {
 
 const sel: ContractSelection = { kind: 'edge', edgeId: 'e1' };
 const ROWS = 30;
-const fieldsOf = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({
+
+function fieldsOf(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
     id: `p_${i}`,
     name: `field${i}`,
     type: 'string',
     description: `about ${i}`,
   }));
-const bigContract = (id: string, n: number): Contract =>
-  http(id, { title: id, body: fieldsOf(n), example: '{"a":1}' });
-const list = (store: EditorStore): Record<string, unknown>[] =>
-  (store.getState().contracts as { doc: ContractsFile }).doc.edges['e1'] as unknown as Record<
-    string,
-    unknown
-  >[];
+}
+
+function bigContract(id: string, count: number): Contract {
+  return http(id, { title: id, body: fieldsOf(count), example: '{"a":1}' });
+}
+
+function list(store: EditorStore): Record<string, unknown>[] {
+  return (store.getState().contracts as { doc: ContractsFile }).doc.edges[
+    'e1'
+  ] as unknown as Record<string, unknown>[];
+}
 
 /** Связь с большим контрактом (ROWS полей) и ещё несколькими: деталь открыта в режиме правки. */
 async function openBig(extra = 3) {
   const user = userEvent.setup();
   const store = newStore(
-    [node('a', 'client', 'A'), node('b', 'service', 'B')],
-    [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+    [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+    [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
     {
       e1: [
         bigContract('c_big', ROWS),
@@ -127,15 +132,16 @@ async function openBig(extra = 3) {
   return { user, store };
 }
 
-const resetCounts = () => {
+function resetCounts() {
   renders.select = renders.switch = renders.input = renders.iconButton = 0;
   renders.nameInputs.clear();
-};
+}
 
-const nameInput = (i: number) =>
-  screen
+function nameInput(i: number) {
+  return screen
     .getByRole('region', { name: 'Request body' })
     .querySelectorAll<HTMLInputElement>('[data-field-name]')[i]!;
+}
 
 describe('набор в большом контракте не перерисовывает форму (NFR-06)', () => {
   it('нажатие в имени одной строки блока перерисовывает только её поле', async () => {
@@ -185,7 +191,9 @@ describe('набор в большом контракте не перерисо�
 
     const body = list(store)[0]!['body'] as { id: string; required?: boolean }[];
 
-    expect(body.filter((f) => f.required === true).map((f) => f.id)).toEqual(['p_4']);
+    expect(body.filter((field) => field.required === true).map((field) => field.id)).toEqual([
+      'p_4',
+    ]);
     expect(renders.switch).toBe(1);
     expect(renders.select).toBe(0);
     expect(renders.input).toBe(0);
@@ -212,14 +220,14 @@ describe('набор в большом контракте не перерисо�
     const table = screen.getByRole('region', { name: 'Request body' });
 
     await user.click(within(table).getAllByRole('button', { name: 'Move down' })[0]!);
-    const ids = (list(store)[0]!['body'] as { id: string }[]).map((f) => f.id);
+    const ids = (list(store)[0]!['body'] as { id: string }[]).map((field) => field.id);
 
     expect(ids.slice(0, 2)).toEqual(['p_1', 'p_0']);
     // после перемещения первая строка - бывшая вторая: её набор попадает в неё, а не в соседа по индексу
     fireEvent.change(nameInput(0), { target: { value: 'moved' } });
     const body = list(store)[0]!['body'] as { id: string; name: string }[];
 
-    expect(body.map((f) => [f.id, f.name]).slice(0, 2)).toEqual([
+    expect(body.map((field) => [field.id, field.name]).slice(0, 2)).toEqual([
       ['p_1', 'moved'],
       ['p_0', 'field0'],
     ]);
@@ -250,8 +258,8 @@ describe('деталь не строит список (NFR-06)', () => {
   it('buildListModel не зовётся ни на открытие детали, ни на нажатия; список после возврата строится', async () => {
     const user = userEvent.setup();
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [bigContract('c_big', 5), http('c_2', { title: 'second' })] },
     );
 

@@ -75,56 +75,57 @@ for (const mode of ['dark', 'light'] as const) {
     expect(svg, 'правило в <style> картинки').toContain('-webkit-line-clamp');
     // шрифты встроены, как раньше (fontEmbedCSS теперь собираем сами): без @font-face картинка рисует запасной шрифт
     expect(svg, 'шрифты встроены в SVG').toMatch(/@font-face[^}]*IBM Plex Sans/);
-    const m = await page.evaluate(async (src) => {
+    const measured = await page.evaluate(async (src) => {
       const img = new Image();
 
       img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(src)}`;
       await img.decode();
-      const c = document.createElement('canvas');
+      const element = document.createElement('canvas');
 
-      c.width = img.naturalWidth * 2;
-      c.height = img.naturalHeight * 2;
-      const ctx = c.getContext('2d')!;
+      element.width = img.naturalWidth * 2;
+      element.height = img.naturalHeight * 2;
+      const ctx = element.getContext('2d')!;
 
       ctx.scale(2, 2);
       ctx.drawImage(img, 0, 0);
-      const w = c.width;
-      const px = ctx.getImageData(0, 0, w, c.height).data;
-      const at = (x: number, y: number) => (y * w + x) * 4;
+      const width = element.width;
+      const px = ctx.getImageData(0, 0, width, element.height).data;
+      const at = (x: number, y: number) => (y * width + x) * 4;
       const ref = at(650, 181);
-      const count = (x0: number, y0: number, x1: number, y1: number) => {
-        let n = 0;
+      const countPixels = (x0: number, y0: number, x1: number, y1: number) => {
+        let count = 0;
 
         for (let y = y0; y < y1; y += 1) {
           for (let x = x0; x < x1; x += 1) {
             const i = at(x, y);
-            const d =
+            const distance =
               Math.abs(px[i]! - px[ref]!) +
               Math.abs(px[i + 1]! - px[ref + 1]!) +
               Math.abs(px[i + 2]! - px[ref + 2]!);
 
-            if (d > 90) {
-              n += 1;
+            if (distance > 90) {
+              count += 1;
             }
           }
         }
 
-        return n;
+        return count;
       };
 
       return {
-        line1Top: count(596, 134, 640, 156),
-        line2Top: count(608, 176, 640, 190),
-        line2Base: count(608, 192, 640, 202),
+        line1Top: countPixels(596, 134, 640, 156),
+        line2Top: countPixels(608, 176, 640, 190),
+        line2Base: countPixels(608, 192, 640, 202),
       };
     }, svg);
 
-    console.log('SVGINK', mode, JSON.stringify(m));
-    expect(m.line1Top, 'контроль: у первой строки справа есть чернила букв «W»').toBeGreaterThan(
-      50,
-    );
-    expect(m.line2Base, '«…» стоит у базовой линии второй строки').toBeGreaterThan(20);
-    expect(m.line2Top, 'над «…» во второй строке чернил нет').toBeLessThan(25);
+    console.log('SVGINK', mode, JSON.stringify(measured));
+    expect(
+      measured.line1Top,
+      'контроль: у первой строки справа есть чернила букв «W»',
+    ).toBeGreaterThan(50);
+    expect(measured.line2Base, '«…» стоит у базовой линии второй строки').toBeGreaterThan(20);
+    expect(measured.line2Top, 'над «…» во второй строке чернил нет').toBeLessThan(25);
   });
 
   test(`${mode}: PNG — правый край второй строки обрезанного имени без «шапок» букв (там «…»)`, async ({
@@ -143,58 +144,60 @@ for (const mode of ['dark', 'light'] as const) {
       writeFileSync(`${OUT}/export-${mode}.png`, Buffer.from(bytes));
     }
 
-    const m = await page.evaluate(async (data) => {
+    const measured = await page.evaluate(async (data) => {
       const bmp = await createImageBitmap(new Blob([Uint8Array.from(data)], { type: 'image/png' }));
-      const c = document.createElement('canvas');
+      const element = document.createElement('canvas');
 
-      c.width = bmp.width;
-      c.height = bmp.height;
-      const ctx = c.getContext('2d')!;
+      element.width = bmp.width;
+      element.height = bmp.height;
+      const ctx = element.getContext('2d')!;
 
       ctx.drawImage(bmp, 0, 0);
 
       return ink(ctx.getImageData(0, 0, bmp.width, bmp.height), bmp.width);
 
-      function ink(img: ImageData, w: number) {
+      function ink(img: ImageData, width: number) {
         const px = img.data;
-        const at = (x: number, y: number) => (y * w + x) * 4;
+        const at = (x: number, y: number) => (y * width + x) * 4;
         const ref = at(650, 181); // заливка узла справа от подписи
-        const count = (x0: number, y0: number, x1: number, y1: number) => {
-          let n = 0;
+        const countPixels = (x0: number, y0: number, x1: number, y1: number) => {
+          let count = 0;
 
           for (let y = y0; y < y1; y += 1) {
             for (let x = x0; x < x1; x += 1) {
               const i = at(x, y);
-              const d =
+              const distance =
                 Math.abs(px[i]! - px[ref]!) +
                 Math.abs(px[i + 1]! - px[ref + 1]!) +
                 Math.abs(px[i + 2]! - px[ref + 2]!);
 
-              if (d > 90) {
-                n += 1;
+              if (distance > 90) {
+                count += 1;
               }
             }
           }
 
-          return n;
+          return count;
         };
 
         // подпись узла n1: строка 1 — y 130..166, строка 2 — y 172..208 (px картинки, pixelRatio 2); правый край x 596..640
         return {
-          line1Top: count(596, 134, 640, 156),
-          line2Top: count(608, 176, 640, 190),
-          line2Base: count(608, 192, 640, 202),
+          line1Top: countPixels(596, 134, 640, 156),
+          line2Top: countPixels(608, 176, 640, 190),
+          line2Base: countPixels(608, 192, 640, 202),
         };
       }
     }, bytes);
 
-    console.log('INK', mode, JSON.stringify(m));
-    expect(m.line1Top, 'контроль: у первой строки справа есть чернила букв «W»').toBeGreaterThan(
-      50,
-    );
-    expect(m.line2Base, '«…» стоит у базовой линии второй строки').toBeGreaterThan(20);
-    expect(m.line2Top, 'над «…» во второй строке чернил нет — букву не режет край').toBeLessThan(
-      25,
-    );
+    console.log('INK', mode, JSON.stringify(measured));
+    expect(
+      measured.line1Top,
+      'контроль: у первой строки справа есть чернила букв «W»',
+    ).toBeGreaterThan(50);
+    expect(measured.line2Base, '«…» стоит у базовой линии второй строки').toBeGreaterThan(20);
+    expect(
+      measured.line2Top,
+      'над «…» во второй строке чернил нет — букву не режет край',
+    ).toBeLessThan(25);
   });
 }

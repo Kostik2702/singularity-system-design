@@ -31,39 +31,45 @@ const RUNS = 100;
 
 type Built = { dir: string; entry: string; rawKb: number; gzipKb: number; report: string };
 
-const workDir = () => join(test.info().project.outputDir, 'nfr-bundle');
+function workDir() {
+  return join(test.info().project.outputDir, 'nfr-bundle');
+}
 
 /** Размеры файла сборки `name` из её отчёта. */
 function sizeOf(report: string, name: string): { rawKb: number; gzipKb: number } {
-  const line = report.split('\n').find((l) => l.includes(`/${name} `));
-  const m = line?.match(/([\d,.]+) kB\s*│\s*gzip:\s*([\d,.]+) kB/);
+  const line = report.split('\n').find((textLine) => textLine.includes(`/${name} `));
+  const match = line?.match(/([\d,.]+) kB\s*│\s*gzip:\s*([\d,.]+) kB/);
 
-  if (!m) {
+  if (!match) {
     throw new Error(`в отчёте сборки нет строки ${name}`);
   }
 
-  return { rawKb: Number(m[1]!.replaceAll(',', '')), gzipKb: Number(m[2]!.replaceAll(',', '')) };
+  return {
+    rawKb: Number(match[1]!.replaceAll(',', '')),
+    gzipKb: Number(match[2]!.replaceAll(',', '')),
+  };
 }
 
-const leaves = (value: unknown): string[] =>
-  typeof value === 'string' ? [value] : Object.values(value as object).flatMap(leaves);
+function leaves(value: unknown): string[] {
+  return typeof value === 'string' ? [value] : Object.values(value as object).flatMap(leaves);
+}
 
 /**
  * Файлы сборки, кроме входного, в которых лежит весь основной перевод `lang`. Ищутся по строкам, а не по имени (у
  * переводов контрактов имена такие же) и не по манифесту: им пользуется check:size, а это независимый счёт.
  */
-function packsOf(b: Built, lang: 'ru' | 'uk'): string[] {
+function packsOf(built: Built, lang: 'ru' | 'uk'): string[] {
   const source = readFileSync(join(ROOT, 'src', 'i18n', 'locales', `${lang}.json`), 'utf8');
-  const strings = leaves(JSON.parse(source)).filter((s) => !/["'`\\\n]/.test(s));
+  const strings = leaves(JSON.parse(source)).filter((leaf) => !/["'`\\\n]/.test(leaf));
 
-  return readdirSync(join(b.dir, 'assets')).filter((name) => {
-    if (!name.endsWith('.js') || name === b.entry) {
+  return readdirSync(join(built.dir, 'assets')).filter((name) => {
+    if (!name.endsWith('.js') || name === built.entry) {
       return false;
     }
 
-    const code = readFileSync(join(b.dir, 'assets', name), 'utf8');
+    const code = readFileSync(join(built.dir, 'assets', name), 'utf8');
 
-    return strings.every((s) => code.includes(s));
+    return strings.every((text) => code.includes(text));
   });
 }
 
@@ -84,7 +90,7 @@ async function build(src: string, out: string): Promise<Built> {
 const builds = new Map<string, Built>();
 
 /** Сборка ревизии `rev` из git archive (или этого дерева, rev = 'tree'); одна на прогон. */
-async function built(rev: string): Promise<Built> {
+async function buildRevision(rev: string): Promise<Built> {
   const known = builds.get(rev);
 
   if (known) {
@@ -98,25 +104,25 @@ async function built(rev: string): Promise<Built> {
 
     if (!existsSync(join(src, 'package.json'))) {
       mkdirSync(src, { recursive: true });
-      const r = spawnSync('bash', [
+      const result = spawnSync('bash', [
         '-c',
         `git -C "${GIT_DIR}" archive "${rev}" | tar -x -C "${src}"`,
       ]);
 
-      if (r.status !== 0) {
-        throw new Error(`git archive ${rev}: ${String(r.stderr)}`);
+      if (result.status !== 0) {
+        throw new Error(`git archive ${rev}: ${String(result.stderr)}`);
       }
 
       symlinkSync(join(ROOT, 'node_modules'), join(src, 'node_modules'));
     }
   }
 
-  const b = await build(src, join(workDir(), `dist-${rev}`));
+  const built = await build(src, join(workDir(), `dist-${rev}`));
 
-  console.log(`NFR-07 ${rev}: ${b.entry} raw=${b.rawKb} gzip=${b.gzipKb}`);
-  builds.set(rev, b);
+  console.log(`NFR-07 ${rev}: ${built.entry} raw=${built.rawKb} gzip=${built.gzipKb}`);
+  builds.set(rev, built);
 
-  return b;
+  return built;
 }
 
 test('NFR-07 gzip index и большего файла перевода ≤ 328,57 КБ (порог check:size)', async () => {
@@ -126,7 +132,7 @@ test('NFR-07 gzip index и большего файла перевода ≤ 328,
   expect(Number(/LIMIT_GZIP_KB = ([\d.]+)/.exec(script)?.[1])).toBe(INDEX_LIMIT_KB);
   // Тот же файл, что и здесь: основной перевод, а не `locales/contracts`.
   expect(script).toContain('`src/i18n/locales/${lang}.json`');
-  const after = await built('tree');
+  const after = await buildRevision('tree');
   const packs = (['ru', 'uk'] as const).map((lang) => {
     const files = packsOf(after, lang);
 
@@ -151,13 +157,13 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
 };
 
-/** Холодный старт сборки `b` в новом контексте: мс от начала навигации до кнопки «Создать проект». */
-async function coldStart(browser: Browser, b: Built): Promise<number> {
+/** Холодный старт сборки `built` в новом контексте: мс от начала навигации до кнопки «Создать проект». */
+async function coldStart(browser: Browser, built: Built): Promise<number> {
   const context = await browser.newContext({ locale: 'en-US' });
 
   await context.route('http://nfr07.test/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
-    const file = join(b.dir, path === '/' ? 'index.html' : path);
+    const file = join(built.dir, path === '/' ? 'index.html' : path);
 
     if (!existsSync(file)) {
       return route.fulfill({ status: 404, body: '' });
@@ -196,21 +202,21 @@ test('NFR-07 запуск после эпика ≤ 103 % запуска до э
   browser,
 }) => {
   test.setTimeout(600_000);
-  const before = await built(BEFORE_EPIC);
-  const after = await built('tree');
+  const before = await buildRevision(BEFORE_EPIC);
+  const after = await buildRevision('tree');
   const series = async () => {
-    const a: number[] = [];
-    const b: number[] = [];
+    const beforeSeries: number[] = [];
+    const afterSeries: number[] = [];
 
     await coldStart(browser, before);
     await coldStart(browser, after);
 
-    for (let k = 0; k < RUNS; k++) {
-      a.push(await coldStart(browser, before));
-      b.push(await coldStart(browser, after));
+    for (let run = 0; run < RUNS; run++) {
+      beforeSeries.push(await coldStart(browser, before));
+      afterSeries.push(await coldStart(browser, after));
     }
 
-    return { a, b };
+    return { a: beforeSeries, b: afterSeries };
   };
 
   const first = await series();
@@ -228,11 +234,13 @@ test('NFR-07 запуск после эпика ≤ 103 % запуска до э
   }
 
   const second = await series();
-  const a = [...first.a, ...second.a];
-  const b = [...first.b, ...second.b];
+  const pooledBefore = [...first.a, ...second.a];
+  const pooledAfter = [...first.b, ...second.b];
 
   console.log(
-    `NFR-07 startup series=2 before=[${second.a.map(Math.round).join(', ')}] after=[${second.b.map(Math.round).join(', ')}] pooled ${Math.round(typical(a))} / ${Math.round(typical(b))}`,
+    `NFR-07 startup series=2 before=[${second.a.map(Math.round).join(', ')}] after=[${second.b.map(Math.round).join(', ')}] pooled ${Math.round(typical(pooledBefore))} / ${Math.round(typical(pooledAfter))}`,
   );
-  expect(typical(b), 'NFR-07: холодный старт, две серии').toBeLessThanOrEqual(STARTUP * typical(a));
+  expect(typical(pooledAfter), 'NFR-07: холодный старт, две серии').toBeLessThanOrEqual(
+    STARTUP * typical(pooledBefore),
+  );
 });

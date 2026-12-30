@@ -36,7 +36,7 @@ beforeAll(() => initI18n('en'));
 afterEach(cleanup);
 
 /** X with a link that has contracts, and Z; autosave off; X open. */
-async function stage() {
+async function createStage() {
   const storage = new MemoryStorage();
   let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
 
@@ -45,11 +45,11 @@ async function stage() {
   }
 
   const MANIFEST = `${project.dir}/project.json`;
-  const X = `${project.dir}/schemas/x.json`;
-  const sheet = JSON.parse(await storage.readText(X)) as Record<string, unknown>;
+  const sheetPathX = `${project.dir}/schemas/x.json`;
+  const sheet = JSON.parse(await storage.readText(sheetPathX)) as Record<string, unknown>;
 
   await storage.writeText(
-    X,
+    sheetPathX,
     JSON.stringify({
       ...sheet,
       nodes: [
@@ -78,35 +78,35 @@ async function stage() {
   return {
     storage,
     user,
-    X,
+    X: sheetPathX,
     drop: async () => {
       const raw = JSON.parse(await storage.readText(MANIFEST)) as { schemas: { name: string }[] };
 
-      raw.schemas = raw.schemas.filter((e) => e.name !== 'X');
+      raw.schemas = raw.schemas.filter((schema) => schema.name !== 'X');
       await storage.writeText(MANIFEST, JSON.stringify(raw));
-      await storage.remove(X);
+      await storage.remove(sheetPathX);
     },
   };
 }
 
 describe('the code of the window does not come (SSD-835)', () => {
   it('the bar of the lost schema keeps its button, and it saves (FR-12)', async () => {
-    const s = await stage();
+    const stage = await createStage();
 
-    await s.drop();
-    await s.user.click(screen.getAllByRole('button', { name: 'Rename' })[1]!);
-    await s.user.keyboard('Zed{Enter}');
-    await s.user.click(await screen.findByRole('button', { name: 'Save diagram' }));
-    await waitFor(async () => expect(await s.storage.exists(s.X)).toBe(true));
+    await stage.drop();
+    await stage.user.click(screen.getAllByRole('button', { name: 'Rename' })[1]!);
+    await stage.user.keyboard('Zed{Enter}');
+    await stage.user.click(await screen.findByRole('button', { name: 'Save diagram' }));
+    await waitFor(async () => expect(await stage.storage.exists(stage.X)).toBe(true));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Save diagram' })).toBeNull());
   });
 
   it('the text stands without the second phrase when the contracts file cannot be looked for', async () => {
-    const s = await stage();
-    const exists = s.storage.exists.bind(s.storage);
+    const stage = await createStage();
+    const exists = stage.storage.exists.bind(stage.storage);
     let refused = 0;
 
-    s.storage.exists = (path) => {
+    stage.storage.exists = (path) => {
       if (!path.endsWith('.contracts.json')) {
         return exists(path);
       }
@@ -116,9 +116,9 @@ describe('the code of the window does not come (SSD-835)', () => {
       return Promise.reject(new Error('gone'));
     };
 
-    await s.drop();
-    await s.user.click(screen.getByText('edit sheet'));
-    await s.user.click(screen.getByTestId('btn-save'));
+    await stage.drop();
+    await stage.user.click(screen.getByText('edit sheet'));
+    await stage.user.click(screen.getByTestId('btn-save'));
     const bar = await screen.findByText(/was removed from the project outside this window/);
 
     await waitFor(() => expect(refused).toBeGreaterThan(0));

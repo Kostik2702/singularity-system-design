@@ -24,7 +24,7 @@ describe('MemoryStorage.remove: the root', () => {
       await storage.writeText('/top.txt', 'top');
       const error = await storage.remove(spelling).then(
         () => undefined,
-        (e: unknown) => e,
+        (failure: unknown) => failure,
       );
 
       expect(error).toBeInstanceOf(StorageError);
@@ -116,7 +116,9 @@ describe('StorageError codes', () => {
   });
 
   it('carries name, message and path', async () => {
-    const error = await new MemoryStorage().readText('/missing').catch((e: unknown) => e);
+    const error = await new MemoryStorage()
+      .readText('/missing')
+      .catch((failure: unknown) => failure);
 
     expect(error).toBeInstanceOf(Error);
     expect(error).toMatchObject({ name: 'StorageError', code: 'not_found', path: '/missing' });
@@ -195,7 +197,10 @@ class FakeStore {
 }
 
 const KEY = 'snap';
-const withSnapshot = (store: FakeStore) => new MemoryStorage({ snapshot: { store, key: KEY } });
+
+function withSnapshot(store: FakeStore) {
+  return new MemoryStorage({ snapshot: { store, key: KEY } });
+}
 
 describeStorageContract('MemoryStorage with snapshot', async () => {
   const adapter = withSnapshot(new FakeStore());
@@ -555,14 +560,14 @@ async function dump(storage: MemoryStorage, dir = '/'): Promise<string[]> {
 const OVER_LIMIT_BYTES = 8_000_000;
 
 const mutations: [string, (storage: MemoryStorage) => Promise<void>][] = [
-  ['writeText: new file', (s) => s.writeText('/d/new.txt', 'new')],
-  ['writeText: overwrite', (s) => s.writeText('/d/f.txt', 'changed')],
-  ['writeBytes: new file', (s) => s.writeBytes('/d/new.bin', new Uint8Array([9, 8]))],
-  ['writeBytes: overwrite', (s) => s.writeBytes('/d/f.txt', new Uint8Array([7]))],
-  ['mkdir: new nested folders', (s) => s.mkdir('/n/m')],
-  ['remove: file', (s) => s.remove('/d/f.txt')],
-  ['remove: folder with content', (s) => s.remove('/d')],
-  ['removeEmptyDir: empty folder', (s) => s.removeEmptyDir('/empty')],
+  ['writeText: new file', (storage) => storage.writeText('/d/new.txt', 'new')],
+  ['writeText: overwrite', (storage) => storage.writeText('/d/f.txt', 'changed')],
+  ['writeBytes: new file', (storage) => storage.writeBytes('/d/new.bin', new Uint8Array([9, 8]))],
+  ['writeBytes: overwrite', (storage) => storage.writeBytes('/d/f.txt', new Uint8Array([7]))],
+  ['mkdir: new nested folders', (storage) => storage.mkdir('/n/m')],
+  ['remove: file', (storage) => storage.remove('/d/f.txt')],
+  ['remove: folder with content', (storage) => storage.remove('/d')],
+  ['removeEmptyDir: empty folder', (storage) => storage.removeEmptyDir('/empty')],
 ];
 
 /** Each way the snapshot can fail to be written: `trip` makes the next snapshot impossible, `heal` undoes it. */
@@ -1186,7 +1191,9 @@ describe('MemoryStorage: the changes of one path go in the order of the calls (S
     const values = new Map<string, string>();
     const store = {
       getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => void values.set(key, value),
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      },
     };
     const storage = new MemoryStorage({ snapshot: { store, key: 's' } });
 

@@ -24,8 +24,8 @@ const BY_NUMERIC_CODE = [
   'UNAUTHENTICATED', // 16
 ];
 
-const grpc = (statuses: string[]) =>
-  describeContract(
+function grpc(statuses: string[]) {
+  return describeContract(
     readContract({
       id: 'c',
       form: 'grpc',
@@ -36,6 +36,7 @@ const grpc = (statuses: string[]) =>
     }),
     'grpc',
   );
+}
 
 describe('gRPC statuses: order of the 16 codes', () => {
   it('GRPC_STATUSES is the 16 statuses without OK in the order of their numeric codes', () => {
@@ -43,11 +44,11 @@ describe('gRPC statuses: order of the 16 codes', () => {
   });
 
   it('errors in reverse order come out in numeric-code order, in outcomes and in the flow tags', () => {
-    const d = grpc([...BY_NUMERIC_CODE].reverse());
+    const description = grpc([...BY_NUMERIC_CODE].reverse());
 
-    expect(d.outcomes.errors).toEqual(BY_NUMERIC_CODE);
-    expect(d.flow!.arrows[0]!.tags.map((t) => t.text)).toEqual(BY_NUMERIC_CODE);
-    expect(d.flow!.arrows[0]!.tags.every((t) => t.tone === 'danger')).toBe(true);
+    expect(description.outcomes.errors).toEqual(BY_NUMERIC_CODE);
+    expect(description.flow!.arrows[0]!.tags.map((tag) => tag.text)).toEqual(BY_NUMERIC_CODE);
+    expect(description.flow!.arrows[0]!.tags.every((tag) => tag.tone === 'danger')).toBe(true);
   });
 
   it('INTERNAL (13) goes before UNAVAILABLE (14) whichever way they arrive; and so does every adjacent pair', () => {

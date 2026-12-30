@@ -60,7 +60,9 @@ function setup({ storage = new MemoryStorage(), pick = null, saveResult }: Optio
   return { storage, onOpen, openSettings, updateSettingsSpy };
 }
 
-const rows = () => screen.queryAllByTestId('project-row');
+function rows() {
+  return screen.queryAllByTestId('project-row');
+}
 
 async function createViaDialog(name: string, submitWith: 'button' | 'enter' = 'button') {
   await userEvent.click(screen.getByTestId('create-project'));
@@ -129,7 +131,7 @@ describe('ProjectsScreen: список', () => {
     await storage.writeText(storage.join(ROOT, 'broken', 'project.json'), '{ not json');
     setup({ storage });
     await waitFor(() => expect(rows()).toHaveLength(2));
-    const alpha = rows().find((r) => r.textContent?.includes('Alpha'))!;
+    const alpha = rows().find((row) => row.textContent?.includes('Alpha'))!;
 
     await waitFor(() => expect(document.activeElement).toBe(alpha));
   });
@@ -142,7 +144,7 @@ describe('ProjectsScreen: список', () => {
     await createProject(storage, { root: ROOT, name: 'Fresh' }, at('2026-02-01T00:00:00Z'));
     setup({ storage });
     await waitFor(() => expect(rows()).toHaveLength(2));
-    expect(rows().map((r) => r.textContent)).toEqual([
+    expect(rows().map((row) => row.textContent)).toEqual([
       expect.stringContaining('Fresh'),
       expect.stringContaining('Old'),
     ]);
@@ -177,7 +179,7 @@ describe('ProjectsScreen: список', () => {
     }
   }
 
-  const rowOf = (name: string) => rows().find((r) => r.textContent?.includes(name))!;
+  const rowOf = (name: string) => rows().find((row) => row.textContent?.includes(name))!;
 
   it('показывает название, число схем (0, 1, 2) и дату в формате текущего языка', async () => {
     const storage = new MemoryStorage();
@@ -389,8 +391,8 @@ describe('ProjectsScreen: повреждённый проект', () => {
     const { onOpen } = setup({ storage });
 
     await waitFor(() => expect(rows()).toHaveLength(2));
-    const broken = rows().find((r) => r.textContent?.includes('broken'))!;
-    const good = rows().find((r) => r.textContent?.includes('Good'))!;
+    const broken = rows().find((row) => row.textContent?.includes('broken'))!;
+    const good = rows().find((row) => row.textContent?.includes('Good'))!;
 
     expect(broken.textContent).toContain(
       'The project file is damaged. Restore project.json from a copy or delete the project folder.',
@@ -412,7 +414,7 @@ describe('ProjectsScreen: повреждённый проект', () => {
 
     setup({ storage });
     await waitFor(() => expect(rows()).toHaveLength(2));
-    const broken = rows().find((r) => r.textContent?.includes('broken'))!;
+    const broken = rows().find((row) => row.textContent?.includes('broken'))!;
     const filePath = storage.join(ROOT, 'broken', 'project.json');
 
     expect(broken.getAttribute('title')).toBe(filePath);
@@ -428,7 +430,7 @@ describe('ProjectsScreen: повреждённый проект', () => {
       path.includes('broken') ? Promise.reject(new Error('EIO')) : read(path);
     setup({ storage });
     await waitFor(() => expect(rows()).toHaveLength(2));
-    const broken = rows().find((r) => r.textContent?.includes('broken'))!;
+    const broken = rows().find((row) => row.textContent?.includes('broken'))!;
 
     expect(within(broken).getByTestId('project-error').textContent).toBe(
       'Could not read the project. Check access to the folder.',
@@ -445,8 +447,8 @@ describe('ProjectsScreen: повреждённый проект', () => {
     const { onOpen } = setup({ storage });
 
     await waitFor(() => expect(rows()).toHaveLength(2));
-    const future = rows().find((r) => r.textContent?.includes('future'))!;
-    const good = rows().find((r) => r.textContent?.includes('Good'))!;
+    const future = rows().find((row) => row.textContent?.includes('future'))!;
+    const good = rows().find((row) => row.textContent?.includes('Good'))!;
 
     expect(future.textContent).toContain(
       'The project was created by a newer version of the app. Update the app.',
@@ -537,16 +539,16 @@ describe('ProjectsScreen: одноимённые проекты', () => {
 
     setup({ storage });
     await waitFor(() => expect(rows()).toHaveLength(3));
-    const shopRows = rows().filter((r) => r.textContent?.includes('Shop'));
+    const shopRows = rows().filter((row) => row.textContent?.includes('Shop'));
 
     expect(shopRows).toHaveLength(2);
-    const [a, b] = shopRows.map((r) => folders(r));
+    const [first, second] = shopRows.map((shopRow) => folders(shopRow));
 
-    expect(a).toHaveLength(1);
-    expect(b).toHaveLength(1);
-    expect(a![0]).not.toBe(b![0]);
-    expect(a![0]).not.toContain('/');
-    expect(folders(rows().find((r) => r.textContent?.includes('Blog'))!)).toEqual([]);
+    expect(first).toHaveLength(1);
+    expect(second).toHaveLength(1);
+    expect(first![0]).not.toBe(second![0]);
+    expect(first![0]).not.toContain('/');
+    expect(folders(rows().find((row) => row.textContent?.includes('Blog'))!)).toEqual([]);
     expect(shopRows[0]!.textContent).not.toBe(shopRows[1]!.textContent);
   });
 
@@ -559,7 +561,7 @@ describe('ProjectsScreen: одноимённые проекты', () => {
 
     setup({ storage });
     await waitFor(() => expect(rows()).toHaveLength(3));
-    const names = rows().flatMap((r) => folders(r));
+    const names = rows().flatMap((row) => folders(row));
 
     expect(names).toHaveLength(3);
     expect(new Set(names).size).toBe(3);
@@ -600,7 +602,7 @@ describe('ProjectsScreen: одноимённые проекты', () => {
 
     setup({ storage });
     await waitFor(() => expect(rows()).toHaveLength(2));
-    const folderEls = rows().map((r) => within(r).getByTestId('project-folder'));
+    const folderEls = rows().map((row) => within(row).getByTestId('project-folder'));
     const texts = folderEls.map((el) => el.textContent ?? '');
 
     expect(new Set(texts).size).toBe(2);
@@ -648,8 +650,8 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     setup({ storage });
     await waitFor(() => expect(rows()).toHaveLength(2));
     const el = rows()
-      .map((r) => within(r).getByTestId('project-folder'))
-      .find((f) => f.textContent === 'project backup01')!;
+      .map((row) => within(row).getByTestId('project-folder'))
+      .find((element) => element.textContent === 'project backup01')!;
 
     expect(el.children).toHaveLength(2);
 

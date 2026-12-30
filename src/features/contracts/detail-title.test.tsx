@@ -2,7 +2,7 @@ import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import { edge, mount, newStore, node, rowButton } from './test-support';
+import { createEdge, mount, newStore, createNode, rowButton } from './test-support';
 
 afterEach(cleanup);
 
@@ -15,8 +15,8 @@ describe('длинное имя безымянного gRPC не растяги�
 
     mount(
       newStore(
-        [node('a', 'client', 'A'), node('b', 'service', 'B')],
-        [edge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' })],
+        [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+        [createEdge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' })],
         { e1: [contract as Contract] },
       ),
       { kind: 'edge', edgeId: 'e1' },

@@ -6,21 +6,24 @@ import path from 'node:path';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { StorageError } from '@/storage/errors';
 
-/** Writes a file named `a` and reads it as `b`, in a folder of its own inside `dir`: true when `b` opens that file. */
+/**
+ * Writes a file named `left` and reads it as `right`, in a folder of its own inside `dir`: true when `right` opens that
+ * file.
+ */
 export async function foldsNames(
   adapter: StorageAdapter,
   dir: string,
-  a: string,
-  b: string,
+  left: string,
+  right: string,
 ): Promise<boolean> {
   const probe = adapter.join(dir, 'fold-probe');
 
   await adapter.mkdir(probe);
 
   try {
-    await adapter.writeText(adapter.join(probe, a), a);
+    await adapter.writeText(adapter.join(probe, left), left);
 
-    return (await adapter.readText(adapter.join(probe, b))) === a;
+    return (await adapter.readText(adapter.join(probe, right))) === left;
   } catch (error) {
     if (error instanceof StorageError && error.code === 'not_found') {
       return false;
@@ -45,7 +48,7 @@ async function ignoresCase(dir: string): Promise<boolean> {
  * default APFS) every pair of the ct06 cases is one name, so the answer is `true` and nothing can turn those cases into
  * the weaker "another file" ones. Elsewhere both names are written, and one directory entry means one name.
  */
-export async function mustFold(dir: string, a: string, b: string): Promise<boolean> {
+export async function mustFold(dir: string, left: string, right: string): Promise<boolean> {
   if (process.platform === 'darwin' && (await ignoresCase(dir))) {
     return true;
   }
@@ -53,8 +56,8 @@ export async function mustFold(dir: string, a: string, b: string): Promise<boole
   const probe = await fs.mkdtemp(path.join(dir, 'fold-control-'));
 
   try {
-    await fs.writeFile(path.join(probe, a), a);
-    await fs.writeFile(path.join(probe, b), b);
+    await fs.writeFile(path.join(probe, left), left);
+    await fs.writeFile(path.join(probe, right), right);
 
     return (await fs.readdir(probe)).length === 1;
   } finally {

@@ -15,7 +15,9 @@ import {
 
 test.use({ locale: 'en-US' });
 
-const editor = (page: Page) => tid(page, 'contract-editor');
+function editor(page: Page) {
+  return tid(page, 'contract-editor');
+}
 
 const WORLD: World = {
   ...AUTH_WORLD,
@@ -44,24 +46,24 @@ test('Next to a contract of another form: no newly mounted input changes its val
   await expect(editor(page)).toBeVisible();
   // наблюдатель: запись на каждое изменение атрибута value у узла, добавленного после старта (сами узлы и их поля)
   await page.evaluate(() => {
-    const w = window as unknown as { __rec: string[] };
+    const testWindow = window as unknown as { __rec: string[] };
 
-    w.__rec = [];
+    testWindow.__rec = [];
     const added = new Set<Node>();
     const root = document.querySelector('[data-testid="contract-detail"]')!.parentElement!;
 
     new MutationObserver((list) => {
-      for (const r of list) {
-        if (r.type === 'childList') {
-          r.addedNodes.forEach((n) => {
-            added.add(n);
-            (n as Element).querySelectorAll?.('input,textarea').forEach((x) => added.add(x));
+      for (const record of list) {
+        if (record.type === 'childList') {
+          record.addedNodes.forEach((node) => {
+            added.add(node);
+            (node as Element).querySelectorAll?.('input,textarea').forEach((x) => added.add(x));
           });
         }
 
-        if (r.type === 'attributes' && added.has(r.target)) {
-          w.__rec.push(
-            `${(r.target as HTMLInputElement).name || (r.target as Element).getAttribute('data-field-name') || (r.target as Element).id}:${r.oldValue}->${(r.target as Element).getAttribute('value')}`,
+        if (record.type === 'attributes' && added.has(record.target)) {
+          testWindow.__rec.push(
+            `${(record.target as HTMLInputElement).name || (record.target as Element).getAttribute('data-field-name') || (record.target as Element).id}:${record.oldValue}->${(record.target as Element).getAttribute('value')}`,
           );
         }
       }

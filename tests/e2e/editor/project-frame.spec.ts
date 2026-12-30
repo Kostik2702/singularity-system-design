@@ -17,13 +17,15 @@ import {
 const BACK = 'Back to projects';
 const SCHEMA_BUTTONS = ['btn-undo', 'btn-redo', 'btn-save', 'btn-export'];
 
-const header = (page: Page) => page.getByRole('banner');
+function header(page: Page) {
+  return page.getByRole('banner');
+}
 
 async function setDelay(page: Page, ms: number): Promise<void> {
   await page.evaluate(
-    (v) =>
+    (value) =>
       (window as unknown as { __SSD_TEST__: { setDelay(ms: number): void } }).__SSD_TEST__.setDelay(
-        v,
+        value,
       ),
     ms,
   );
@@ -183,10 +185,12 @@ test.describe('UX-07 каркас экрана проекта', () => {
   const RULES = ['page-has-heading-one', 'landmark-complementary-is-top-level'];
 
   async function scanStructure(page: Page) {
-    const r = await new AxeBuilder({ page }).withRules(RULES).analyze();
-    const ran = [...r.passes, ...r.violations, ...r.incomplete].map((v) => v.id);
+    const report = await new AxeBuilder({ page }).withRules(RULES).analyze();
+    const ran = [...report.passes, ...report.violations, ...report.incomplete].map(
+      (violation) => violation.id,
+    );
 
-    return { violations: r.violations.map((v) => v.id), ran };
+    return { violations: report.violations.map((violation) => violation.id), ran };
   }
 
   async function expectAsidesNamed(page: Page, min: number) {
@@ -195,8 +199,8 @@ test.describe('UX-07 каркас экрана проекта', () => {
     expect(await asides.count()).toBeGreaterThanOrEqual(min);
     await expect(page.locator('aside:not([aria-label])')).toHaveCount(0);
 
-    for (const a of await asides.all()) {
-      expect((await a.getAttribute('aria-label'))?.trim()).toBeTruthy();
+    for (const locator of await asides.all()) {
+      expect((await locator.getAttribute('aria-label'))?.trim()).toBeTruthy();
     }
   }
 
@@ -205,10 +209,10 @@ test.describe('UX-07 каркас экрана проекта', () => {
   }) => {
     await gotoProjects(page);
     await expect(page.locator('h1')).toHaveCount(1);
-    const s = await scanStructure(page);
+    const structure = await scanStructure(page);
 
-    expect(s.ran).toContain('page-has-heading-one');
-    expect(s.violations).toEqual([]);
+    expect(structure.ran).toContain('page-has-heading-one');
+    expect(structure.violations).toEqual([]);
   });
 
   test('PF6b (кр. 6): пустой проект — один h1, обе aside... (левая) с именем, нет нарушений', async ({
@@ -220,10 +224,10 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expect(page.locator('h1')).toHaveText('Frame-Axe');
     await expectAsidesNamed(page, 1);
     await expect(page.getByRole('complementary', { name: 'Project diagrams' })).toHaveCount(1);
-    const s = await scanStructure(page);
+    const structure = await scanStructure(page);
 
-    expect(s.ran).toContain('page-has-heading-one');
-    expect(s.violations).toEqual([]);
+    expect(structure.ran).toContain('page-has-heading-one');
+    expect(structure.violations).toEqual([]);
   });
 
   test('PF6c (кр. 6): редактор со схемой — один h1 с именем схемы и проекта, обе aside с именами', async ({
@@ -237,20 +241,22 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expectAsidesNamed(page, 2);
     await expect(page.getByRole('complementary', { name: 'Project diagrams' })).toHaveCount(1);
     await expect(page.getByRole('complementary', { name: 'Properties' })).toHaveCount(1);
-    const s = await scanStructure(page);
+    const structure = await scanStructure(page);
 
-    expect(s.ran).toEqual(expect.arrayContaining(RULES));
-    expect(s.violations).toEqual([]);
+    expect(structure.ran).toEqual(expect.arrayContaining(RULES));
+    expect(structure.violations).toEqual([]);
   });
 
   test('PF6− контроль сканера: страница без h1 даёт нарушение page-has-heading-one', async ({
     page,
   }) => {
     await gotoProjects(page);
-    await page.evaluate(() => document.querySelectorAll('h1').forEach((h) => h.remove()));
-    const s = await scanStructure(page);
+    await page.evaluate(() =>
+      document.querySelectorAll('h1').forEach((element) => element.remove()),
+    );
+    const structure = await scanStructure(page);
 
-    expect(s.violations).toContain('page-has-heading-one');
+    expect(structure.violations).toContain('page-has-heading-one');
   });
 
   for (const close of ['Escape', 'Done-keyboard'] as const) {
@@ -292,7 +298,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
   // Повторная проверка после правки C5: Enter и Space по btn-back гасятся только в первые 400 мс после автофокуса.
   async function pastGrace(page: Page): Promise<void> {
     // явное ожидание больше окна 400 мс: проверяется именно граница окна, а не время отклика
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 700)));
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 700)));
   }
 
   test('PF8a (окно 400 мс, −): Enter по btn-back позже окна уводит на список', async ({ page }) => {

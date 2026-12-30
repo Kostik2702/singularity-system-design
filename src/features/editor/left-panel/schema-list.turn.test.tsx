@@ -16,15 +16,20 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const settle = () => vi.advanceTimersByTimeAsync(0);
+function settle() {
+  return vi.advanceTimersByTimeAsync(0);
+}
+
 const entries = ['a', 'b', 'c'].map((id) => ({
   id,
   file: `schemas/${id}.json`,
   name: id.toUpperCase(),
   updatedAt: '2026-12-28T00:00:00.000Z',
 }));
-const rowButton = (id: string) =>
-  document.querySelector<HTMLButtonElement>(`[data-schema-id="${id}"] button`)!;
+
+function rowButton(id: string) {
+  return document.querySelector<HTMLButtonElement>(`[data-schema-id="${id}"] button`)!;
+}
 
 function draw(onDelete: (id: string) => Promise<boolean> | boolean = () => true) {
   render(
@@ -89,7 +94,12 @@ describe('the end of a deletion (FR-7)', () => {
   async function confirmed() {
     let end: (ok: boolean) => void = () => {};
 
-    draw(() => new Promise<boolean>((resolve) => (end = resolve)));
+    draw(
+      () =>
+        new Promise<boolean>((resolve) => {
+          end = resolve;
+        }),
+    );
     fireEvent.click(screen.getAllByRole('button', { name: /delete|Удалить/i })[1]!);
     await settle();
     const yes = screen.getByRole('dialog').querySelectorAll('button');

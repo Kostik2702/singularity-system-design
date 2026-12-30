@@ -247,8 +247,12 @@ test.describe('экран на английском', () => {
 
       const { frames, focused } = await watched(page);
 
-      expect(frames.filter((f) => f.lang === 'uk').map((f) => f.said ?? '')).toContain('');
-      expect(frames.filter((f) => f.lang === 'uk' && (f.said ?? '') !== '')).toEqual([]);
+      expect(
+        frames.filter((frame) => frame.lang === 'uk').map((frame) => frame.said ?? ''),
+      ).toContain('');
+      expect(frames.filter((frame) => frame.lang === 'uk' && (frame.said ?? '') !== '')).toEqual(
+        [],
+      );
       expect(focused.length).toBeGreaterThan(0); // контроль: переходы фокуса записываются
       expect(focused.filter((place) => place.startsWith('view'))).toEqual([]);
       await expect(langBox(page)).toBeFocused();

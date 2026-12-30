@@ -2,7 +2,7 @@
 // контрактов на «диске» хранилища после автосохранения (по умолчанию включено), доступность отмены — по кнопке
 // верхней панели и её подсказке (ux.md §5), без внутренностей компонентов.
 import { expect, test, type Page } from '@playwright/test';
-import { nodeByName, snapshot, tid } from '@tests/e2e/editor/support';
+import { nodeByName, takeSnapshot, tid } from '@tests/e2e/editor/support';
 import {
   REDO,
   TOKEN,
@@ -23,28 +23,36 @@ import { enterContracts, openWorld, selectEdge } from './support/world';
 test.use({ locale: 'en-US' });
 
 const UNDO_ELSEWHERE = 'The next undo step is on the schema. Go back to the schema to undo it';
+
 // видимая кнопка: лист со своей верхней панелью может оставаться в DOM скрытым
-const undoBtn = (page: Page) => page.locator('[data-testid=btn-undo]:visible');
-const token = (c: CFile): Rec | undefined => c.edges.e_web_auth?.find((x) => x.id === 'c_token');
+function undoBtn(page: Page) {
+  return page.locator('[data-testid=btn-undo]:visible');
+}
+
+function token(contractsFile: CFile): Rec | undefined {
+  return contractsFile.edges.e_web_auth?.find((x) => x.id === 'c_token');
+}
 
 /** Равенство значений без учёта порядка ключей (файл пишет сериализатор приложения, предыстория — тест). */
-const norm = (v: unknown): unknown => {
-  if (Array.isArray(v)) {
-    return v.map(norm);
+function norm(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(norm);
   }
 
-  if (v === null || typeof v !== 'object') {
-    return v;
+  if (value === null || typeof value !== 'object') {
+    return value;
   }
 
   return Object.fromEntries(
-    Object.keys(v)
+    Object.keys(value)
       .sort()
-      .map((k) => [k, norm((v as Record<string, unknown>)[k])]),
+      .map((key) => [key, norm((value as Record<string, unknown>)[key])]),
   );
-};
+}
 
-const same = (a: unknown, b: unknown) => JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+function same(left: unknown, right: unknown) {
+  return JSON.stringify(norm(left)) === JSON.stringify(norm(right));
+}
 
 async function openTokenDetail(page: Page): Promise<string> {
   const { cPath } = await openWorld(page, tokenWorld());
@@ -59,13 +67,13 @@ async function openTokenDetail(page: Page): Promise<string> {
 }
 
 /** Действия S-14.1: каждое — ровно один шаг истории. Ожидаемое «после» записано руками из примера сценария. */
-const ACTIONS: [string, (page: Page) => Promise<void>, (t: Rec) => boolean][] = [
+const ACTIONS: [string, (page: Page) => Promise<void>, (contract: Rec) => boolean][] = [
   [
     'добавляет поле в тело запроса',
     async (page) => {
       await editor(page).getByRole('button', { name: 'Add field: Request body' }).click();
     },
-    (t) => (t.body as Rec[]).length === 3,
+    (contract) => (contract.body as Rec[]).length === 3,
   ],
   [
     'вводит текст в имя поля: «password» → «secret»',
@@ -74,7 +82,7 @@ const ACTIONS: [string, (page: Page) => Promise<void>, (t: Rec) => boolean][] = 
         'secret',
       );
     },
-    (t) => (t.body as Rec[])[1]!.name === 'secret',
+    (contract) => (contract.body as Rec[])[1]!.name === 'secret',
   ],
   [
     'меняет тип поля «username» на «integer»',
@@ -86,7 +94,7 @@ const ACTIONS: [string, (page: Page) => Promise<void>, (t: Rec) => boolean][] = 
         .click();
       await page.getByRole('option', { name: 'integer', exact: true }).click();
     },
-    (t) => (t.body as Rec[])[0]!.type === 'integer',
+    (contract) => (contract.body as Rec[])[0]!.type === 'integer',
   ],
   [
     'снимает обязательность поля «password»',
@@ -97,7 +105,7 @@ const ACTIONS: [string, (page: Page) => Promise<void>, (t: Rec) => boolean][] = 
         .getByRole('switch', { name: 'Req.' })
         .click();
     },
-    (t) => !(t.body as Rec[])[1]!.required,
+    (contract) => !(contract.body as Rec[])[1]!.required,
   ],
   [
     'меняет метод на «PUT»',
@@ -105,28 +113,30 @@ const ACTIONS: [string, (page: Page) => Promise<void>, (t: Rec) => boolean][] = 
       await editor(page).getByRole('combobox', { name: 'Method' }).click();
       await page.getByRole('option', { name: 'PUT', exact: true }).click();
     },
-    (t) => t.method === 'PUT',
+    (contract) => contract.method === 'PUT',
   ],
   [
     'добавляет ответ',
     async (page) => {
       await editor(page).getByRole('button', { name: 'Add response' }).click();
     },
-    (t) => (t.responses as Rec[]).length === 3,
+    (contract) => (contract.responses as Rec[]).length === 3,
   ],
   [
     'удаляет ответ 401',
     async (page) => {
       await editor(page).getByRole('button', { name: 'Delete response: Response 2' }).click();
     },
-    (t) => (t.responses as Rec[]).length === 1 && (t.responses as Rec[])[0]!.status === 200,
+    (contract) =>
+      (contract.responses as Rec[]).length === 1 &&
+      (contract.responses as Rec[])[0]!.status === 200,
   ],
   [
     'вводит «Выдаёт токен» в описание',
     async (page) => {
       await box(editor(page), 'Behavior').fill('Выдаёт токен');
     },
-    (t) => t.description === 'Выдаёт токен',
+    (contract) => contract.description === 'Выдаёт токен',
   ],
 ];
 
@@ -137,18 +147,20 @@ test.describe('S-14.1 каждая правка — один шаг', () => {
       const before: Rec = TOKEN; // предыстория: контракт в файле до действия
 
       await act(page);
-      const after = token(await diskC(page, cPath, (c) => isAfter(token(c)!)))!;
+      const after = token(
+        await diskC(page, cPath, (contractsFile) => isAfter(token(contractsFile)!)),
+      )!;
 
       expect(same(after, before)).toBe(false);
       await blurField(page);
       await page.keyboard.press(UNDO);
-      await diskC(page, cPath, (c) => same(token(c), before));
+      await diskC(page, cPath, (contractsFile) => same(token(contractsFile), before));
       await page.keyboard.press(REDO);
-      await diskC(page, cPath, (c) => same(token(c), after));
+      await diskC(page, cPath, (contractsFile) => same(token(contractsFile), after));
       // негатив: соседняя связь файла не получила контрактов
-      const c = await diskC(page, cPath, () => true);
+      const contractsFile = await diskC(page, cPath, () => true);
 
-      expect(c.edges.e_auth_bill ?? []).toHaveLength(0);
+      expect(contractsFile.edges.e_auth_bill ?? []).toHaveLength(0);
     });
   }
 });
@@ -158,7 +170,7 @@ test('S-14.2 отмена шага вне выборки недоступна в
 }) => {
   await openWorld(page, tokenWorld());
   await dragNode(page, nodeByName(page, 'Web App'), 0, 140);
-  const moved = (await snapshot(page)).nodes.find((n) => n.id === 'n_web')!;
+  const moved = (await takeSnapshot(page)).nodes.find((node) => node.id === 'n_web')!;
 
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
@@ -169,13 +181,13 @@ test('S-14.2 отмена шага вне выборки недоступна в
   await undoBtn(page).click({ force: true });
   await page.getByRole('button', { name: 'Back to schema' }).click();
   await expect(tid(page, 'canvas')).toBeVisible();
-  expect((await snapshot(page)).nodes.find((n) => n.id === 'n_web')).toEqual(moved);
+  expect((await takeSnapshot(page)).nodes.find((node) => node.id === 'n_web')).toEqual(moved);
   // контроль: шаг есть и отменяется в виде схемы — узел возвращается
   await expect(undoBtn(page)).toBeEnabled();
   await expect(undoBtn(page)).not.toHaveAttribute('aria-disabled', 'true');
   await undoBtn(page).click();
   await expect
-    .poll(async () => (await snapshot(page)).nodes.find((n) => n.id === 'n_web')!.y)
+    .poll(async () => (await takeSnapshot(page)).nodes.find((node) => node.id === 'n_web')!.y)
     .toBeLessThan(moved.y - 100);
 });
 
@@ -261,7 +273,11 @@ test('S-14.6 ввод в поле отменяется средствами по
   await expect(behavior).toHaveValue('abc');
   await expect(behavior).toBeFocused();
   await expect(editor(page)).toBeVisible();
-  const c = await diskC(page, cPath, (f) => token(f)?.description === 'abc');
+  const contractsFile = await diskC(
+    page,
+    cPath,
+    (contractsFile) => token(contractsFile)?.description === 'abc',
+  );
 
-  expect(token(c)).toEqual(TOKEN);
+  expect(token(contractsFile)).toEqual(TOKEN);
 });

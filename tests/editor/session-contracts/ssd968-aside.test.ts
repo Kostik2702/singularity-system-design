@@ -11,7 +11,7 @@ import { blankSchema } from '@/model/fixtures';
 import { noticeText } from '@/features/editor/screen/errors';
 import { serializeContracts, serializeSchema } from '@/storage/serialization';
 import { LANGS, say, type Lang } from './ssd968-texts';
-import { addContract, docOf, http, settleAll, world, type World } from './support';
+import { addContract, docOf, http, settleAll, createWorld, type World } from './support';
 
 beforeAll(async () => {
   await initI18n('en');
@@ -22,61 +22,84 @@ afterAll(async () => {
 
 type Ids = { alpha: string; beta: string };
 const COPY = /\.contracts\.\d{8}T\d{6}Z(-\d+)?\.bak\.json$/;
-const manifestPath = (w: World) => w.storage.join(w.project.dir, 'project.json');
-const at = (w: World, name: string) => w.storage.join(w.project.dir, 'schemas', name);
+
+function manifestPath(world: World) {
+  return world.storage.join(world.project.dir, 'project.json');
+}
+
+function at(world: World, name: string) {
+  return world.storage.join(world.project.dir, 'schemas', name);
+}
 
 type Entry = { id: string; name: string; file: string };
 
 /** project.json changed outside the app. */
-async function editManifest(w: World, change: (schemas: Entry[]) => Entry[]) {
-  const manifest = JSON.parse(await w.onDisk(manifestPath(w))) as { schemas: Entry[] };
+async function editManifest(world: World, change: (schemas: Entry[]) => Entry[]) {
+  const manifest = JSON.parse(await world.onDisk(manifestPath(world))) as { schemas: Entry[] };
 
   manifest.schemas = change(manifest.schemas);
-  await w.putOutside(JSON.stringify(manifest), manifestPath(w));
+  await world.putOutside(JSON.stringify(manifest), manifestPath(world));
 }
 
 /** B is open with no contracts on its edges; A is «Заказы» in project.json, not in the memory of the window. */
-async function setup(c: string | null = null) {
-  const w = await world({ beta: true, index: {}, c: c === null ? null : () => c });
+async function setup(contracts: string | null = null) {
+  const world = await createWorld({
+    beta: true,
+    index: {},
+    c: contracts === null ? null : () => contracts,
+  });
 
-  await editManifest(w, (all) =>
-    all.map((e) => (e.id === w.betaId ? { ...e, name: 'Заказы' } : e)),
+  await editManifest(world, (all) =>
+    all.map((entry) => (entry.id === world.betaId ? { ...entry, name: 'Заказы' } : entry)),
   );
 
-  return w;
+  return world;
 }
 
-const ids = (w: World): Ids => ({ alpha: w.alphaId, beta: w.betaId });
-const fileOfA = (w: World) =>
-  w.project.manifest.schemas
-    .find((e) => e.id === w.betaId)!
+function ids(world: World): Ids {
+  return { alpha: world.alphaId, beta: world.betaId };
+}
+
+function fileOfA(world: World) {
+  return world.project.manifest.schemas
+    .find((entry) => entry.id === world.betaId)!
     .file.split('/')[1]!
     .replace('.json', '.contracts.json');
+}
 
-const whole = (schemaId: string, id = 'other_1') =>
-  serializeContracts(docOf(schemaId, { e1: [http(id)] }));
-const broken = (schemaId: string) => JSON.stringify({ schemaId, edges: 5 });
+function whole(schemaId: string, id = 'other_1') {
+  return serializeContracts(docOf(schemaId, { e1: [http(id)] }));
+}
 
-const copies = async (w: World) => (await w.names()).filter((name) => COPY.test(name)).sort();
-const only = async (w: World) => {
-  const names = await copies(w);
+function broken(schemaId: string) {
+  return JSON.stringify({ schemaId, edges: 5 });
+}
+
+async function copies(world: World) {
+  return (await world.names()).filter((name) => COPY.test(name)).sort();
+}
+
+async function only(world: World) {
+  const names = await copies(world);
 
   expect(names).toHaveLength(1);
 
-  return at(w, names[0]!);
-};
+  return at(world, names[0]!);
+}
 
-const notice = (w: World) => w.session.getSnapshot().notice;
+function notice(world: World) {
+  return world.session.getSnapshot().notice;
+}
 
 /** The text of the strip, word for word, in the three languages. */
 async function says(
-  w: World,
+  world: World,
   key: Parameters<typeof say>[0] | ((lang: Lang) => string),
   params: Record<string, string>,
 ) {
   for (const lang of LANGS) {
     await setLanguage(lang);
-    const shown = noticeText(i18n.t as TFunction, notice(w)!);
+    const shown = noticeText(i18n.t as TFunction, notice(world)!);
 
     expect(shown).toBe(typeof key === 'function' ? key(lang) : say(key, lang, params));
   }
@@ -86,31 +109,37 @@ async function says(
 
 // the texts of the file of this schema are not changed by the ticket: typed from the product before it
 const OWN: Record<Lang, (path: string) => string> = {
-  ru: (p) =>
-    `Файл контрактов появился на диске после того, как контракты были прочитаны. Он сохранён рядом как ${p}; записаны контракты из приложения.`,
-  en: (p) =>
-    `The contracts file appeared on disk after the contracts were read. It has been kept next to it as ${p}; the contracts from the app were saved.`,
-  uk: (p) =>
-    `Файл контрактів з’явився на диску після того, як контракти було прочитано. Його збережено поруч як ${p}; записано контракти із застосунку.`,
+  ru: (filePath) =>
+    `Файл контрактов появился на диске после того, как контракты были прочитаны. Он сохранён рядом как ${filePath}; записаны контракты из приложения.`,
+  en: (filePath) =>
+    `The contracts file appeared on disk after the contracts were read. It has been kept next to it as ${filePath}; the contracts from the app were saved.`,
+  uk: (filePath) =>
+    `Файл контрактів з’явився на диску після того, як контракти було прочитано. Його збережено поруч як ${filePath}; записано контракти із застосунку.`,
 };
 
-const add = (w: World, id = 'n1') => addContract(w, 'e1', http(id));
-const save = (w: World) => w.open().persistence.save();
-const enter = async (w: World) => {
-  await w.open().contracts.enter();
-  expect(w.phase().kind).toBe('ready');
-};
+function add(world: World, id = 'n1') {
+  return addContract(world, 'e1', http(id));
+}
 
-const written = async (w: World) => {
-  const doc = JSON.parse(await w.onDisk()) as {
+function save(world: World) {
+  return world.open().persistence.save();
+}
+
+async function enter(world: World) {
+  await world.open().contracts.enter();
+  expect(world.phase().kind).toBe('ready');
+}
+
+async function written(world: World) {
+  const doc = JSON.parse(await world.onDisk()) as {
     schemaId: string;
     edges: Record<string, { id: string }[]>;
   };
 
-  expect(doc.schemaId).toBe(w.alphaId);
+  expect(doc.schemaId).toBe(world.alphaId);
 
-  return Object.values(doc.edges).flatMap((list) => list.map((c) => c.id));
-};
+  return Object.values(doc.edges).flatMap((list) => list.map((contracts) => contracts.id));
+}
 
 describe('S-1: the strip names the schema whose contracts went to the copy', () => {
   it.each([
@@ -120,49 +149,49 @@ describe('S-1: the strip names the schema whose contracts went to the copy', () 
     'whole contracts of A appear and project.json is gone',
   ])('%s', async (state) => {
     const late = state.startsWith('A is back');
-    const w = await setup();
+    const world = await setup();
     // the returned schema is one the window has never listed; its file is schemas/a.json
-    const owner = late ? 'sch_a' : w.betaId;
-    const name = late ? 'a.contracts.json' : fileOfA(w);
+    const owner = late ? 'sch_a' : world.betaId;
+    const name = late ? 'a.contracts.json' : fileOfA(world);
     const text = state.startsWith('broken') ? broken(owner) : whole(owner);
 
     if (late) {
-      await w.putOutside(text);
+      await world.putOutside(text);
     }
 
-    await enter(w);
+    await enter(world);
 
     if (late) {
-      await w.putOutside(
+      await world.putOutside(
         serializeSchema(blankSchema({ id: owner, name: 'Заказы', nodes: [], edges: [] })),
-        at(w, 'a.json'),
+        at(world, 'a.json'),
       );
-      await editManifest(w, (all) => [
+      await editManifest(world, (all) => [
         ...all,
         { id: owner, name: 'Заказы', file: 'schemas/a.json' },
       ]);
     } else {
-      await w.putOutside(text);
+      await world.putOutside(text);
     }
 
     const noManifest = state.endsWith('is gone');
 
     if (noManifest) {
-      await w.storage.inner.remove(manifestPath(w));
+      await world.storage.inner.remove(manifestPath(world));
     }
 
-    const aPath = at(w, name);
+    const aPath = at(world, name);
 
-    await w.putOutside('A keeps this', aPath);
-    add(w);
-    await save(w);
-    const path = await only(w);
+    await world.putOutside('A keeps this', aPath);
+    add(world);
+    await save(world);
+    const path = await only(world);
 
-    expect(await w.onDisk(path)).toBe(text);
-    expect(await written(w)).toEqual(['n1']);
-    expect(await w.onDisk(aPath)).toBe('A keeps this');
+    expect(await world.onDisk(path)).toBe(text);
+    expect(await written(world)).toEqual(['n1']);
+    expect(await world.onDisk(aPath)).toBe('A keeps this');
     // without project.json the list is the one in the memory of the window, where A still has its first name (G-10)
-    await says(w, 'editor.screen.alerts.contractsAsideOwner', {
+    await says(world, 'editor.screen.alerts.contractsAsideOwner', {
       owner: noManifest ? 'Beta' : 'Заказы',
       path,
       file: name,
@@ -174,35 +203,39 @@ describe('S-1: the strip names the schema whose contracts went to the copy', () 
     ['a name that looks like a placeholder', '{{path}} $t(errors.io) <b>«x»</b>', 'same'],
     ['a name of 200 letters with a line break', `Я\n${'я'.repeat(198)}`, 'same'],
   ])('%s', async (_, name, expected) => {
-    const w = await setup();
+    const world = await setup();
 
-    await editManifest(w, (all) => all.map((e) => (e.id === w.betaId ? { ...e, name } : e)));
-    await enter(w);
-    await w.putOutside(whole(w.betaId));
-    add(w);
-    await save(w);
-    const stem = fileOfA(w).replace('.contracts.json', '');
+    await editManifest(world, (all) =>
+      all.map((entry) => (entry.id === world.betaId ? { ...entry, name } : entry)),
+    );
+    await enter(world);
+    await world.putOutside(whole(world.betaId));
+    add(world);
+    await save(world);
+    const stem = fileOfA(world).replace('.contracts.json', '');
 
-    await says(w, 'editor.screen.alerts.contractsAsideOwner', {
+    await says(world, 'editor.screen.alerts.contractsAsideOwner', {
       owner: expected === 'stem' ? stem : name,
-      path: await only(w),
-      file: fileOfA(w),
+      path: await only(world),
+      file: fileOfA(world),
     });
   });
 
   it('the schema of A lies in another folder: the whole path of its contracts file (G-17)', async () => {
-    const w = await setup();
+    const world = await setup();
 
-    await editManifest(w, (all) =>
-      all.map((e) => (e.id === w.betaId ? { ...e, file: 'schemas/sub/a.json' } : e)),
+    await editManifest(world, (all) =>
+      all.map((entry) =>
+        entry.id === world.betaId ? { ...entry, file: 'schemas/sub/a.json' } : entry,
+      ),
     );
-    await enter(w);
-    await w.putOutside(whole(w.betaId));
-    add(w);
-    await save(w);
-    await says(w, 'editor.screen.alerts.contractsAsideOwner', {
+    await enter(world);
+    await world.putOutside(whole(world.betaId));
+    add(world);
+    await save(world);
+    await says(world, 'editor.screen.alerts.contractsAsideOwner', {
       owner: 'Заказы',
-      path: await only(w),
+      path: await only(world),
       file: 'schemas/sub/a.contracts.json',
     });
   });
@@ -223,67 +256,70 @@ describe('S-2: nobody to name, or a file of its own', () => {
   ];
 
   it.each(cases)('%s', async (_, there, kind, atEntry) => {
-    const w = await setup();
-    const text = there(ids(w));
+    const world = await setup();
+    const text = there(ids(world));
 
     if (atEntry) {
-      await w.putOutside(text);
+      await world.putOutside(text);
     }
 
-    await enter(w);
+    await enter(world);
 
     if (!atEntry) {
-      await w.putOutside(text);
+      await world.putOutside(text);
     }
 
-    add(w);
-    await save(w);
-    const path = await only(w);
+    add(world);
+    await save(world);
+    const path = await only(world);
 
-    expect(await w.onDisk(path)).toBe(text);
-    expect(await written(w)).toEqual(['n1']);
+    expect(await world.onDisk(path)).toBe(text);
+    expect(await written(world)).toEqual(['n1']);
 
     if (kind === 'other') {
-      await says(w, 'editor.screen.alerts.contractsAsideOther', { path });
-      expect(noticeText(i18n.t as TFunction, notice(w)!)).not.toContain('sch_');
+      await says(world, 'editor.screen.alerts.contractsAsideOther', { path });
+      expect(noticeText(i18n.t as TFunction, notice(world)!)).not.toContain('sch_');
     } else {
-      await says(w, (lang) => OWN[lang](path), {});
+      await says(world, (lang) => OWN[lang](path), {});
     }
   });
 });
 
 /** A third schema, D «Склад», as git would bring it. */
-async function addD(w: World) {
-  await w.putOutside(
+async function addD(world: World) {
+  await world.putOutside(
     serializeSchema(blankSchema({ id: 'sch_d', name: 'Склад', nodes: [], edges: [] })),
-    at(w, 'd.json'),
+    at(world, 'd.json'),
   );
-  await editManifest(w, (all) => [...all, { id: 'sch_d', name: 'Склад', file: 'schemas/d.json' }]);
+  await editManifest(world, (all) => [
+    ...all,
+    { id: 'sch_d', name: 'Склад', file: 'schemas/d.json' },
+  ]);
 }
 
 describe('S-3: a write that failed after the copy: the path and the owner are of one copy', () => {
   async function failed() {
-    const w = await setup();
+    const world = await setup();
 
-    await enter(w);
-    const first = whole(w.betaId);
+    await enter(world);
+    const first = whole(world.betaId);
 
-    await w.putOutside(first);
-    add(w);
-    w.storage.failOn('writeText', { match: w.cPath });
-    await save(w);
-    expect(notice(w)).toBeNull();
-    w.storage.clearFailures();
+    await world.putOutside(first);
+    add(world);
+    world.storage.failOn('writeText', { match: world.cPath });
+    await save(world);
+    expect(notice(world)).toBeNull();
+    world.storage.clearFailures();
 
-    return { w, first, path: await only(w) };
+    return { w: world, first, path: await only(world) };
   }
 
-  const again = async (w: World) => {
-    add(w, 'n2');
-    await save(w);
+  const again = async (world: World) => {
+    add(world, 'n2');
+    await save(world);
   };
 
-  const owner = (path: string, w: World) => ({ owner: 'Заказы', path, file: fileOfA(w) });
+  const owner = (path: string, world: World) => ({ owner: 'Заказы', path, file: fileOfA(world) });
 
   it.each(['nothing changes', 'the file is removed'])('%s', async (between) => {
     const { w, first, path } = await failed();
@@ -316,7 +352,7 @@ describe('S-3: a write that failed after the copy: the path and the owner are of
     const names = await copies(w);
 
     expect(names).toHaveLength(2);
-    const second = names.map((n) => at(w, n)).find((p) => p !== path)!;
+    const second = names.map((name) => at(w, name)).find((filePath) => filePath !== path)!;
 
     expect(await w.onDisk(second)).toBe(text);
 
@@ -334,20 +370,20 @@ describe('S-3: a write that failed after the copy: the path and the owner are of
   });
 
   it('only project.json failed: the strip at once, and no second copy by the repeat', async () => {
-    const w = await setup();
+    const world = await setup();
 
-    await enter(w);
-    await w.putOutside(whole(w.betaId));
-    add(w);
-    w.storage.failOn('writeText', { match: manifestPath(w) });
-    await save(w);
-    const path = await only(w);
+    await enter(world);
+    await world.putOutside(whole(world.betaId));
+    add(world);
+    world.storage.failOn('writeText', { match: manifestPath(world) });
+    await save(world);
+    const path = await only(world);
 
-    await says(w, 'editor.screen.alerts.contractsAsideOwner', owner(path, w));
-    w.storage.clearFailures();
-    await again(w);
-    expect(await only(w)).toBe(path);
-    await says(w, 'editor.screen.alerts.contractsAsideOwner', owner(path, w));
+    await says(world, 'editor.screen.alerts.contractsAsideOwner', owner(path, world));
+    world.storage.clearFailures();
+    await again(world);
+    expect(await only(world)).toBe(path);
+    await says(world, 'editor.screen.alerts.contractsAsideOwner', owner(path, world));
   });
 
   it('after the strip was closed, the next write of B says nothing', async () => {
@@ -362,31 +398,32 @@ describe('S-3: a write that failed after the copy: the path and the owner are of
   });
 
   it('another schema is opened before the write ends: the strip still names the owner of its copy', async () => {
-    const w = await setup();
+    const world = await setup();
 
-    await enter(w);
-    await w.putOutside(whole(w.betaId));
-    add(w);
-    const held = w.storage.hold('writeText', (p) => p === w.cPath);
-    const saving = save(w);
+    await enter(world);
+    await world.putOutside(whole(world.betaId));
+    add(world);
+    const held = world.storage.hold('writeText', (filePath) => filePath === world.cPath);
+    const saving = save(world);
 
     await held.reached;
-    const switching = w.session.select(w.betaId);
+    const switching = world.session.select(world.betaId);
 
     held.release();
     await Promise.all([saving, switching]);
     // the other schema opens after that write (SSD-946): the strip over it is still of the copy it names
-    await vi.waitFor(() => expect(w.open().schemaId).toBe(w.betaId), { timeout: 5000 });
-    await says(w, 'editor.screen.alerts.contractsAsideOwner', owner(await only(w), w));
+    await vi.waitFor(() => expect(world.open().schemaId).toBe(world.betaId), { timeout: 5000 });
+    await says(world, 'editor.screen.alerts.contractsAsideOwner', owner(await only(world), world));
   });
 });
 
 describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file', () => {
   type Key = 'editor.screen.alerts.contractsStartedOverOwner' | 'started' | 'appeared';
-  const STARTED: Record<Lang, (p: string) => string> = {
-    ru: (p) => `Контракты начаты заново. Прежний файл сохранён рядом как ${p}.`,
-    en: (p) => `Contracts started over. The previous file has been kept next to it as ${p}.`,
-    uk: (p) => `Контракти почато заново. Попередній файл збережено поруч як ${p}.`,
+  const STARTED: Record<Lang, (filePath: string) => string> = {
+    ru: (filePath) => `Контракты начаты заново. Прежний файл сохранён рядом как ${filePath}.`,
+    en: (filePath) =>
+      `Contracts started over. The previous file has been kept next to it as ${filePath}.`,
+    uk: (filePath) => `Контракти почато заново. Попередній файл збережено поруч як ${filePath}.`,
   };
   const OWNER: Key = 'editor.screen.alerts.contractsStartedOverOwner';
   const own = (i: Ids) => whole(i.alpha, 'theirs');
@@ -407,71 +444,75 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
 
   it.each(rows)('%s', async (_, first, panel, then, key) => {
     // the panel "not found" needs an edge that promises contracts
-    const w = await world({ beta: true, index: panel === 'missing' ? { e1: 1 } : {}, c: null });
+    const world = await createWorld({
+      beta: true,
+      index: panel === 'missing' ? { e1: 1 } : {},
+      c: null,
+    });
 
-    await editManifest(w, (all) =>
-      all.map((e) => (e.id === w.betaId ? { ...e, name: 'Заказы' } : e)),
+    await editManifest(world, (all) =>
+      all.map((entry) => (entry.id === world.betaId ? { ...entry, name: 'Заказы' } : entry)),
     );
 
     if (first) {
-      await w.putOutside(first(ids(w)));
+      await world.putOutside(first(ids(world)));
     }
 
-    await w.open().contracts.enter();
-    const phase = w.phase();
+    await world.open().contracts.enter();
+    const phase = world.phase();
 
     expect(phase.kind === 'blocked' && phase.block.code).toBe(panel);
 
     if (then) {
-      await w.putOutside(then(ids(w)));
+      await world.putOutside(then(ids(world)));
     }
 
-    const before = await w.onDisk();
+    const before = await world.onDisk();
 
-    await w.open().contracts.startOver();
-    const path = await only(w);
+    await world.open().contracts.startOver();
+    const path = await only(world);
 
-    expect(await w.onDisk(path)).toBe(before);
-    expect(await written(w)).toEqual([]);
+    expect(await world.onDisk(path)).toBe(before);
+    expect(await written(world)).toEqual([]);
 
     if (key === OWNER) {
-      await says(w, OWNER, { owner: 'Заказы', path, file: fileOfA(w) });
+      await says(world, OWNER, { owner: 'Заказы', path, file: fileOfA(world) });
     } else {
-      await says(w, (lang) => (key === 'started' ? STARTED : OWN)[lang](path), {});
+      await says(world, (lang) => (key === 'started' ? STARTED : OWN)[lang](path), {});
     }
   });
 
   it('G-12: the session still remembers the stray edge: its own copy under the old name is copied again', async () => {
-    const w = await world({ index: {}, c: 'not json' });
+    const world = await createWorld({ index: {}, c: 'not json' });
 
-    await w.open().contracts.enter();
-    const stray = serializeContracts(docOf(w.alphaId, { gone: [http('x')] }));
+    await world.open().contracts.enter();
+    const stray = serializeContracts(docOf(world.alphaId, { gone: [http('x')] }));
 
-    await w.putOutside(stray);
-    await w.open().contracts.startOver();
-    expect(notice(w)!.kind).toBe('contractsStartedOver');
-    const first = (await copies(w)).map((n) => at(w, n));
+    await world.putOutside(stray);
+    await world.open().contracts.startOver();
+    expect(notice(world)!.kind).toBe('contractsStartedOver');
+    const first = (await copies(world)).map((copy) => at(world, copy));
 
     expect(first).toHaveLength(1);
     // the person gives the copy its name back
-    await w.storage.inner.remove(first[0]!);
-    await w.putOutside(stray);
-    w.session.report(null);
-    addContract(w, 'e1', http('n1'));
-    await save(w);
-    const path = await only(w);
+    await world.storage.inner.remove(first[0]!);
+    await world.putOutside(stray);
+    world.session.report(null);
+    addContract(world, 'e1', http('n1'));
+    await save(world);
+    const path = await only(world);
 
-    expect(await w.onDisk(path)).toBe(stray);
+    expect(await world.onDisk(path)).toBe(stray);
 
     for (const lang of LANGS) {
       await setLanguage(lang);
-      const shown = noticeText(i18n.t as TFunction, notice(w)!);
+      const shown = noticeText(i18n.t as TFunction, notice(world)!);
 
       expect(shown).toContain(path);
       expect(shown).not.toBe(OWN[lang](path));
     }
 
-    expect(notice(w)).toMatchObject({ kind: 'contractsAside', hasDropped: true });
+    expect(notice(world)).toMatchObject({ kind: 'contractsAside', hasDropped: true });
   });
 
   // a panel after a failed write: built on the part itself, the session does not release unsaved contracts.
@@ -486,37 +527,41 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
     'the copy of an earlier write with a stray edge, named by "Start over" on the panel "%s", says its own reason',
     async (panel, text) => {
       const stray = (id: string) => serializeContracts(docOf(id, { gone: [http('x')] }));
-      const w = await world({ beta: true, index: { e1: 1 }, c: ({ alpha }) => stray(alpha) });
-      const store = createEditorStore(w.open().store.getState().schema);
+      const world = await createWorld({
+        beta: true,
+        index: { e1: 1 },
+        c: ({ alpha }) => stray(alpha),
+      });
+      const store = createEditorStore(world.open().store.getState().schema);
       const onAside = vi.fn();
       const queue = createProjectWriteQueue({
-        storage: w.storage,
-        initial: w.project,
+        storage: world.storage,
+        initial: world.project,
         onProject: () => {},
       });
       const part = createSessionContracts({
-        storage: w.storage,
+        storage: world.storage,
         queue,
         store,
-        schemaId: w.alphaId,
+        schemaId: world.alphaId,
         hasSettledContracts: () => true,
         isCurrent: () => true,
         onAside,
       });
 
       await part.contracts.enter();
-      const there = await w.onDisk();
+      const there = await world.onDisk();
 
-      w.storage.failOn('writeText', { match: w.cPath });
-      await expect(part.write(docOf(w.alphaId, { e1: [http('n1')] }))).rejects.toThrow();
-      w.storage.clearFailures();
+      world.storage.failOn('writeText', { match: world.cPath });
+      await expect(part.write(docOf(world.alphaId, { e1: [http('n1')] }))).rejects.toThrow();
+      world.storage.clearFailures();
       expect(onAside).not.toHaveBeenCalled();
-      const path = await only(w);
+      const path = await only(world);
 
       if (text) {
-        await w.putOutside(text(ids(w)));
+        await world.putOutside(text(ids(world)));
       } else {
-        await w.storage.inner.remove(w.cPath);
+        await world.storage.inner.remove(world.cPath);
       }
 
       part.contracts.leave();
@@ -527,7 +572,9 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
       store.setState({
         schema: {
           ...schema,
-          edges: schema.edges.map((e) => (e.id === 'e1' ? { ...e, contractCount: 1 } : e)),
+          edges: schema.edges.map((edge) =>
+            edge.id === 'e1' ? { ...edge, contractCount: 1 } : edge,
+          ),
         },
       });
       await part.contracts.enter();
@@ -536,13 +583,13 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
       expect(phase.kind === 'blocked' && phase.block.code).toBe(panel);
 
       if (text) {
-        await w.storage.inner.remove(w.cPath);
+        await world.storage.inner.remove(world.cPath);
       }
 
       await part.contracts.startOver();
       expect(onAside.mock.calls).toEqual([[{ path, hasDropped: true }, 'appeared']]);
-      expect(await only(w)).toBe(path);
-      expect(await w.onDisk(path)).toBe(there);
+      expect(await only(world)).toBe(path);
+      expect(await world.onDisk(path)).toBe(there);
     },
   );
 });

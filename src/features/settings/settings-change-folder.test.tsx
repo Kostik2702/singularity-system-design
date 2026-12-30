@@ -54,7 +54,7 @@ function setup(picks: Array<string | null>, results: SaveSettingsResult[]) {
       updateSettings: fakeUpdateSettings({
         apply: (patch) => {
           saved.push(patch);
-          setCurrent((s) => ({ ...s, ...patch }));
+          setCurrent((previous) => ({ ...previous, ...patch }));
         },
         write: () => results[Math.min(saved.length, results.length) - 1],
       }),
@@ -72,8 +72,13 @@ function setup(picks: Array<string | null>, results: SaveSettingsResult[]) {
   return { saved };
 }
 
-const changeFolder = () => userEvent.click(screen.getByTestId('settings-change-folder'));
-const error = () => screen.queryByTestId('settings-error');
+function changeFolder() {
+  return userEvent.click(screen.getByTestId('settings-change-folder'));
+}
+
+function error() {
+  return screen.queryByTestId('settings-error');
+}
 
 describe('SettingsDialog: the error before a folder choice', () => {
   it('drops the folder error when the next folder choice is cancelled', async () => {

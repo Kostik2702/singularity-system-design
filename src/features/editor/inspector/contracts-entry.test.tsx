@@ -10,18 +10,23 @@ afterEach(async () => {
   await setLanguage('en');
 });
 
-const edge = (count: number): InspectorEntry => ({
-  kind: 'edge',
-  selection: { kind: 'edge', edgeId: 'e1' },
-  count,
-});
+function edge(count: number): InspectorEntry {
+  return {
+    kind: 'edge',
+    selection: { kind: 'edge', edgeId: 'e1' },
+    count,
+  };
+}
+
 const chain: InspectorEntry = {
   kind: 'chain',
   selection: { kind: 'chain', queueId: 'q', edges: ['e2', 'e3'] },
   names: { a: 'Orders', b: 'Billing', queue: 'Kafka' },
 };
 
-const count = () => screen.getByTestId('contracts-entry-count');
+function count() {
+  return screen.getByTestId('contracts-entry-count');
+}
 
 describe('ContractsEntry', () => {
   it('shows the number of the index in the name and in the pill, and opens the edge', () => {

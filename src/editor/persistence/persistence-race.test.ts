@@ -11,9 +11,13 @@ import { createPersistence } from './persistence';
  * store subscription, and an edit made in the loaded schema must still be written.
  */
 
-const noContracts = () => Promise.resolve();
+function noContracts() {
+  return Promise.resolve();
+}
 
-const base = (): SchemaFile => blankSchema({ name: 'v0' });
+function base(): SchemaFile {
+  return blankSchema({ name: 'v0' });
+}
 
 interface WriteCall {
   schema: SchemaFile;
@@ -30,27 +34,29 @@ function saveStub() {
       }),
   );
 
-  return { save, calls, names: () => calls.map((c) => c.schema.name) };
+  return { save, calls, names: () => calls.map((call) => call.schema.name) };
 }
 
 function setup() {
   const store = createEditorStore(base());
   const stub = saveStub();
-  const p = createPersistence({
+  const persistence = createPersistence({
     store,
     saveSchema: stub.save,
     saveContracts: noContracts,
     isAutosaveOn: () => true,
   });
 
-  return { store, stub, p };
+  return { store, stub, p: persistence };
 }
 
-const edit = (store: EditorStore, name: string) => {
+function edit(store: EditorStore, name: string) {
   expect(store.getState().dispatch({ type: 'renameSchema', name })).toEqual({ ok: true });
-};
+}
 
-const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+function tick(ms: number) {
+  return vi.advanceTimersByTimeAsync(ms);
+}
 
 beforeEach(() => {
   vi.useFakeTimers();

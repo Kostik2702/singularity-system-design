@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 function schema(): SchemaFile {
-  const e = (id: string, from: string, to: string) => ({
+  const edge = (id: string, from: string, to: string) => ({
     id,
     type: 'http',
     from: { node: from },
@@ -31,24 +31,27 @@ function schema(): SchemaFile {
       { id: 'web', type: 'service', name: 'Web App' },
       { id: 'auth', type: 'service', name: 'Auth Service' },
     ],
-    edges: [e('e1', 'web', 'auth'), e('e2', 'auth', 'web')],
+    edges: [edge('e1', 'web', 'auth'), edge('e2', 'auth', 'web')],
     layout: { nodes: { web: { x: 0, y: 0 }, auth: { x: 100, y: 0 } }, edges: {} },
   });
 }
 
-const doc = (): ContractsFile =>
-  ({
+function createDoc(): ContractsFile {
+  return {
     formatVersion: 1,
     schemaId: schema().id,
     edges: {
       e1: [{ id: 'c1', form: 'http', method: 'POST', path: '/oauth/token' }],
       e2: [{ id: 'c2', form: 'http', method: 'GET', path: '/back' }],
     },
-  }) as unknown as ContractsFile;
+  } as unknown as ContractsFile;
+}
 
 function deferred() {
   let resolve!: () => void;
-  const promise = new Promise<void>((r) => (resolve = r));
+  const promise = new Promise<void>((settle) => {
+    resolve = settle;
+  });
 
   return { promise, resolve };
 }
@@ -57,9 +60,9 @@ function setup(opts: { load?: boolean; autosave?: boolean } = {}) {
   const store: EditorStore = createEditorStore(schema());
 
   if (opts.load !== false) {
-    const t = store.getState().beginContractsLoad();
+    const ticket = store.getState().beginContractsLoad();
 
-    store.getState().settleContractsLoad(t, { kind: 'doc', doc: doc() });
+    store.getState().settleContractsLoad(ticket, { kind: 'doc', doc: createDoc() });
   }
 
   const disk = { schema: null as string | null, contracts: null as string | null };
@@ -84,277 +87,285 @@ function setup(opts: { load?: boolean; autosave?: boolean } = {}) {
     disk[part] = text;
   };
 
-  const p = createPersistence({
+  const persistence = createPersistence({
     store,
-    saveSchema: (s) => write('schema', serializeSchema(s))(),
-    saveContracts: (d) => write('contracts', serializeContracts(d))(),
+    saveSchema: (stage) => write('schema', serializeSchema(stage))(),
+    saveContracts: (doc) => write('contracts', serializeContracts(doc))(),
     isAutosaveOn: () => opts.autosave === true,
   });
   const ok = (cmd: EditorCommand) => {
-    const r = store.getState().dispatch(cmd);
+    const result = store.getState().dispatch(cmd);
 
-    if (!r.ok) {
-      throw new Error(r.error.code);
+    if (!result.ok) {
+      throw new Error(result.error.code);
     }
   };
 
   const memText = () => {
-    const c = store.getState().contracts;
+    const phase = store.getState().contracts;
 
-    return c.kind === 'ready' ? serializeContracts(c.doc) : null;
+    return phase.kind === 'ready' ? serializeContracts(phase.doc) : null;
   };
 
-  return { store, p, disk, log, fail, gate, ok, memText };
+  return { store, p: persistence, disk, log, fail, gate, ok, memText };
 }
 
-const addOn = (edgeId: string, id: string): EditorCommand => ({
-  type: 'addContract',
-  edgeId,
-  contract: { id, form: 'http', method: 'GET', path: '/me' } as never,
-});
-const setDesc = (value: string, contractId = 'c1', edgeId = 'e1'): EditorCommand => ({
-  type: 'setContractValue',
-  edgeId,
-  contractId,
-  path: ['description'],
-  value,
-});
+function addOn(edgeId: string, id: string): EditorCommand {
+  return {
+    type: 'addContract',
+    edgeId,
+    contract: { id, form: 'http', method: 'GET', path: '/me' } as never,
+  };
+}
+
+function setDesc(value: string, contractId = 'c1', edgeId = 'e1'): EditorCommand {
+  return {
+    type: 'setContractValue',
+    edgeId,
+    contractId,
+    path: ['description'],
+    value,
+  };
+}
+
 const move: EditorCommand = { type: 'moveNodes', moves: [{ id: 'web', x: 50, y: 5 }] };
 
 describe('PP1 which part a command writes and in which order', () => {
   it('PP1.1 a count-changing contract command: schema first, then contracts; both texts are the store state', async () => {
-    const t = setup();
+    const stage = setup();
 
-    t.ok(addOn('e1', 'c_new'));
-    expect([t.store.getState().hasUnsavedSchema, t.store.getState().hasUnsavedContracts]).toEqual([
-      true,
-      true,
-    ]);
-    await t.p.save();
-    expect(t.log).toEqual(['schema', 'contracts']);
-    expect(t.disk.schema).toBe(serializeSchema(t.store.getState().schema));
-    expect(JSON.parse(t.disk.schema!).edges[0].contractCount).toBe(2);
-    expect(t.disk.contracts).toBe(t.memText());
-    expect(t.p.status).toBe('saved');
-    expect(t.store.getState().isDirty).toBe(false);
+    stage.ok(addOn('e1', 'c_new'));
+    expect([
+      stage.store.getState().hasUnsavedSchema,
+      stage.store.getState().hasUnsavedContracts,
+    ]).toEqual([true, true]);
+    await stage.p.save();
+    expect(stage.log).toEqual(['schema', 'contracts']);
+    expect(stage.disk.schema).toBe(serializeSchema(stage.store.getState().schema));
+    expect(JSON.parse(stage.disk.schema!).edges[0].contractCount).toBe(2);
+    expect(stage.disk.contracts).toBe(stage.memText());
+    expect(stage.p.status).toBe('saved');
+    expect(stage.store.getState().isDirty).toBe(false);
   });
 
   it('PP1.2 S-16.9 / NFR-06: a value edit writes the contracts file only', async () => {
-    const t = setup();
+    const stage = setup();
 
-    t.ok(setDesc('d'));
-    await t.p.save();
-    expect(t.log).toEqual(['contracts']);
-    expect(t.disk.schema).toBeNull();
+    stage.ok(setDesc('d'));
+    await stage.p.save();
+    expect(stage.log).toEqual(['contracts']);
+    expect(stage.disk.schema).toBeNull();
   });
 
   it('PP1.3 S-16.8: a node move writes the schema file only', async () => {
-    const t = setup();
+    const stage = setup();
 
-    t.ok(move);
-    await t.p.save();
-    expect(t.log).toEqual(['schema']);
-    expect(t.disk.contracts).toBeNull();
+    stage.ok(move);
+    await stage.p.save();
+    expect(stage.log).toEqual(['schema']);
+    expect(stage.disk.contracts).toBeNull();
   });
 
   it('PP1.4 a document outside ready is never written: unloaded contracts, a schema edit writes the schema only', async () => {
-    const t = setup({ load: false });
+    const stage = setup({ load: false });
 
-    t.ok(move);
-    await t.p.save();
-    expect(t.log).toEqual(['schema']);
-    expect(t.p.hasSettledContracts()).toBe(true);
+    stage.ok(move);
+    await stage.p.save();
+    expect(stage.log).toEqual(['schema']);
+    expect(stage.p.hasSettledContracts()).toBe(true);
   });
 
   it('PP1.5 nothing unsaved: save writes nothing', async () => {
-    const t = setup();
+    const stage = setup();
 
-    await t.p.save();
-    expect(t.log).toEqual([]);
+    await stage.p.save();
+    expect(stage.log).toEqual([]);
   });
 });
 
 describe('PP2 С-04 / С-05 / S-16.16: one part fails, the other is written, a retry writes only the unsaved one', () => {
   it('PP2.1 С-04: the schema write fails -> contracts written, status error, retry writes the schema only', async () => {
-    const t = setup();
+    const stage = setup();
 
-    t.ok(addOn('e1', 'c_new'));
-    t.fail.schema = true;
-    await t.p.save();
-    expect(t.log).toEqual(['schema!', 'contracts']);
-    expect(t.disk.contracts).toBe(t.memText());
-    expect(t.disk.schema).toBeNull();
-    expect(t.p.status).toBe('error');
-    expect(t.p.lastError).not.toBeNull();
-    expect(t.store.getState().hasUnsavedSchema).toBe(true);
-    expect(t.store.getState().hasUnsavedContracts).toBe(false);
-    expect(t.p.hasSettledContracts()).toBe(true);
-    t.fail.schema = false;
-    t.log.length = 0;
-    await t.p.save();
-    expect(t.log).toEqual(['schema']);
-    expect(t.p.status).toBe('saved');
-    expect(t.p.lastError).toBeNull();
+    stage.ok(addOn('e1', 'c_new'));
+    stage.fail.schema = true;
+    await stage.p.save();
+    expect(stage.log).toEqual(['schema!', 'contracts']);
+    expect(stage.disk.contracts).toBe(stage.memText());
+    expect(stage.disk.schema).toBeNull();
+    expect(stage.p.status).toBe('error');
+    expect(stage.p.lastError).not.toBeNull();
+    expect(stage.store.getState().hasUnsavedSchema).toBe(true);
+    expect(stage.store.getState().hasUnsavedContracts).toBe(false);
+    expect(stage.p.hasSettledContracts()).toBe(true);
+    stage.fail.schema = false;
+    stage.log.length = 0;
+    await stage.p.save();
+    expect(stage.log).toEqual(['schema']);
+    expect(stage.p.status).toBe('saved');
+    expect(stage.p.lastError).toBeNull();
   });
 
   it('PP2.2 С-05 / S-16.16: the contracts write fails -> schema written, edits kept unsaved, retry writes contracts only', async () => {
-    const t = setup();
+    const stage = setup();
 
-    t.ok(move);
-    t.ok(setDesc('новое'));
-    t.fail.contracts = true;
-    await t.p.save();
-    expect(t.log).toEqual(['schema', 'contracts!']);
-    expect(t.disk.schema).toBe(serializeSchema(t.store.getState().schema));
-    expect(t.disk.contracts).toBeNull();
-    expect(t.p.status).toBe('error');
-    expect(t.store.getState().hasUnsavedSchema).toBe(false);
-    expect(t.store.getState().hasUnsavedContracts).toBe(true);
-    expect(t.p.hasSettledContracts()).toBe(false);
-    t.fail.contracts = false;
-    t.log.length = 0;
-    await t.p.save();
-    expect(t.log).toEqual(['contracts']);
-    expect(t.disk.contracts).toBe(t.memText());
-    expect(t.p.status).toBe('saved');
-    expect(t.p.hasSettledContracts()).toBe(true);
+    stage.ok(move);
+    stage.ok(setDesc('новое'));
+    stage.fail.contracts = true;
+    await stage.p.save();
+    expect(stage.log).toEqual(['schema', 'contracts!']);
+    expect(stage.disk.schema).toBe(serializeSchema(stage.store.getState().schema));
+    expect(stage.disk.contracts).toBeNull();
+    expect(stage.p.status).toBe('error');
+    expect(stage.store.getState().hasUnsavedSchema).toBe(false);
+    expect(stage.store.getState().hasUnsavedContracts).toBe(true);
+    expect(stage.p.hasSettledContracts()).toBe(false);
+    stage.fail.contracts = false;
+    stage.log.length = 0;
+    await stage.p.save();
+    expect(stage.log).toEqual(['contracts']);
+    expect(stage.disk.contracts).toBe(stage.memText());
+    expect(stage.p.status).toBe('saved');
+    expect(stage.p.hasSettledContracts()).toBe(true);
   });
 
   it('PP2.3 S-16.6: a failed write keeps the edit in the store (nothing rolled back)', async () => {
-    const t = setup();
+    const stage = setup();
 
-    t.ok(setDesc('правка'));
-    const before = t.memText();
+    stage.ok(setDesc('правка'));
+    const before = stage.memText();
 
-    t.fail.contracts = true;
-    await t.p.save();
-    expect(t.memText()).toBe(before);
-    expect(t.p.hasUnsavedChanges()).toBe(true);
+    stage.fail.contracts = true;
+    await stage.p.save();
+    expect(stage.memText()).toBe(before);
+    expect(stage.p.hasUnsavedChanges()).toBe(true);
   });
 });
 
 describe('PP3 К-08: "saved" by the revision of the part, contractsSettled during a write', () => {
   it('PP3.1 an edit while the contracts write runs: not marked for the old revision, a second write takes the edit', async () => {
-    const t = setup();
-    const g = deferred();
+    const stage = setup();
+    const gate = deferred();
 
-    t.gate.contracts = g.promise;
-    t.ok(setDesc('x'));
-    const saving = t.p.save();
+    stage.gate.contracts = gate.promise;
+    stage.ok(setDesc('x'));
+    const saving = stage.p.save();
 
     await Promise.resolve();
-    expect(t.p.hasSettledContracts()).toBe(false);
-    t.ok(setDesc('y', 'c2', 'e2'));
-    t.gate.contracts = null;
-    g.resolve();
+    expect(stage.p.hasSettledContracts()).toBe(false);
+    stage.ok(setDesc('y', 'c2', 'e2'));
+    stage.gate.contracts = null;
+    gate.resolve();
     await saving;
-    expect(t.log).toEqual(['contracts', 'contracts']);
-    expect(t.disk.contracts).toBe(t.memText());
-    expect(t.disk.contracts).toContain('"y"');
-    expect(t.store.getState().hasUnsavedContracts).toBe(false);
-    expect(t.p.hasSettledContracts()).toBe(true);
+    expect(stage.log).toEqual(['contracts', 'contracts']);
+    expect(stage.disk.contracts).toBe(stage.memText());
+    expect(stage.disk.contracts).toContain('"y"');
+    expect(stage.store.getState().hasUnsavedContracts).toBe(false);
+    expect(stage.p.hasSettledContracts()).toBe(true);
   });
 
   it('PP3.5 between the first write (old revision) and the second: the part stays dirty, no "saved"', async () => {
-    const t = setup();
+    const stage = setup();
     const g1 = deferred();
     const g2 = deferred();
 
-    t.gate.contracts = g1.promise;
-    t.ok(setDesc('x'));
+    stage.gate.contracts = g1.promise;
+    stage.ok(setDesc('x'));
     const statuses: string[] = [];
 
-    t.p.subscribe(() => statuses.push(t.p.status));
-    const saving = t.p.save();
+    stage.p.subscribe(() => statuses.push(stage.p.status));
+    const saving = stage.p.save();
 
     await Promise.resolve();
-    t.ok(setDesc('y', 'c2', 'e2'));
-    t.gate.contracts = g2.promise; // the second write waits here
+    stage.ok(setDesc('y', 'c2', 'e2'));
+    stage.gate.contracts = g2.promise; // the second write waits here
     g1.resolve();
-    await vi.waitFor(() => expect(t.log).toEqual(['contracts']));
+    await vi.waitFor(() => expect(stage.log).toEqual(['contracts']));
     // the disk holds 'x' only; the store holds 'y' as well
-    expect(t.disk.contracts).not.toContain('"y"');
-    expect(t.store.getState().hasUnsavedContracts).toBe(true);
-    expect(t.p.hasSettledContracts()).toBe(false);
+    expect(stage.disk.contracts).not.toContain('"y"');
+    expect(stage.store.getState().hasUnsavedContracts).toBe(true);
+    expect(stage.p.hasSettledContracts()).toBe(false);
     expect(statuses).not.toContain('saved');
     g2.resolve();
     await saving;
-    expect(t.log).toEqual(['contracts', 'contracts']);
-    expect(t.store.getState().hasUnsavedContracts).toBe(false);
+    expect(stage.log).toEqual(['contracts', 'contracts']);
+    expect(stage.store.getState().hasUnsavedContracts).toBe(false);
   });
 
   it('PP3.2 edit and undo back while the write runs: same revision as the written one -> saved after ONE write', async () => {
-    const t = setup();
-    const g = deferred();
+    const stage = setup();
+    const gate = deferred();
 
-    t.gate.contracts = g.promise;
-    t.ok(setDesc('x'));
-    const written = t.memText();
-    const saving = t.p.save();
+    stage.gate.contracts = gate.promise;
+    stage.ok(setDesc('x'));
+    const written = stage.memText();
+    const saving = stage.p.save();
 
     await Promise.resolve();
-    t.ok(setDesc('y', 'c2', 'e2'));
-    t.store.getState().undo();
-    expect(t.memText()).toBe(written);
-    g.resolve();
+    stage.ok(setDesc('y', 'c2', 'e2'));
+    stage.store.getState().undo();
+    expect(stage.memText()).toBe(written);
+    gate.resolve();
     await saving;
-    expect(t.log).toEqual(['contracts']);
-    expect(t.disk.contracts).toBe(written);
-    expect(t.store.getState().hasUnsavedContracts).toBe(false);
-    expect(t.p.status).toBe('saved');
+    expect(stage.log).toEqual(['contracts']);
+    expect(stage.disk.contracts).toBe(written);
+    expect(stage.store.getState().hasUnsavedContracts).toBe(false);
+    expect(stage.p.status).toBe('saved');
   });
 
   it('PP3.3 undo of the written edit while the write runs: the disk ends equal to the store (the undone state is written)', async () => {
-    const t = setup();
-    const g = deferred();
+    const stage = setup();
+    const gate = deferred();
 
-    t.gate.contracts = g.promise;
-    t.ok(setDesc('x'));
-    const saving = t.p.save();
+    stage.gate.contracts = gate.promise;
+    stage.ok(setDesc('x'));
+    const saving = stage.p.save();
 
     await Promise.resolve();
-    t.store.getState().undo(); // back to the loaded state: clean in the store, but the disk is about to get 'x'
-    t.gate.contracts = null;
-    g.resolve();
+    stage.store.getState().undo(); // back to the loaded state: clean in the store, but the disk is about to get 'x'
+    stage.gate.contracts = null;
+    gate.resolve();
     await saving;
-    await t.p.saveAll();
-    expect(t.disk.contracts).toBe(t.memText());
-    expect(t.disk.contracts).not.toContain('"x"');
-    expect(t.p.hasUnsavedChanges()).toBe(false);
+    await stage.p.saveAll();
+    expect(stage.disk.contracts).toBe(stage.memText());
+    expect(stage.disk.contracts).not.toContain('"x"');
+    expect(stage.p.hasUnsavedChanges()).toBe(false);
   });
 
   it('PP3.4 a schema write running does not unsettle clean contracts; a contracts write running does', async () => {
-    const t = setup();
-    const g = deferred();
+    const stage = setup();
+    const gate = deferred();
 
-    t.gate.schema = g.promise;
-    t.ok(move);
-    const saving = t.p.save();
+    stage.gate.schema = gate.promise;
+    stage.ok(move);
+    const saving = stage.p.save();
 
     await Promise.resolve();
-    expect(t.p.hasSettledContracts()).toBe(true);
-    g.resolve();
+    expect(stage.p.hasSettledContracts()).toBe(true);
+    gate.resolve();
     await saving;
-    expect(t.log).toEqual(['schema']);
+    expect(stage.log).toEqual(['schema']);
   });
 });
 
 describe('PP4 S-16.1 autosave of a contract edit', () => {
   it('PP4.1 nothing before the quiet period, the contracts written right after it, with the new path', async () => {
     vi.useFakeTimers();
-    const t = setup({ autosave: true });
+    const stage = setup({ autosave: true });
 
-    t.ok(addOn('e2', 'c_me'));
+    stage.ok(addOn('e2', 'c_me'));
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS - 1);
-    expect(t.log).toEqual([]);
+    expect(stage.log).toEqual([]);
     await vi.advanceTimersByTimeAsync(1);
-    await t.p.flush();
-    expect(t.log).toEqual(['schema', 'contracts']);
-    const written = JSON.parse(t.disk.contracts!) as ContractsFile;
+    await stage.p.flush();
+    expect(stage.log).toEqual(['schema', 'contracts']);
+    const written = JSON.parse(stage.disk.contracts!) as ContractsFile;
 
     expect(
-      (written.edges.e2 as unknown as { id: string; path: string }[]).map((c) => c.path),
+      (written.edges.e2 as unknown as { id: string; path: string }[]).map(
+        (contracts) => contracts.path,
+      ),
     ).toEqual(['/back', '/me']);
-    expect(t.p.status).toBe('saved');
+    expect(stage.p.status).toBe('saved');
   });
 });

@@ -33,8 +33,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 /** `s` has an edge in, an edge out and a loop; `a` has one two-way edge; `lone` has none. */
-const schema = (): SchemaFile =>
-  blankSchema({
+function schema(): SchemaFile {
+  return blankSchema({
     nodes: [
       { id: 'a', type: 'client', name: 'A' },
       { id: 's', type: 'service', name: 'S' },
@@ -48,6 +48,7 @@ const schema = (): SchemaFile =>
       { id: 'self', type: 'async', from: { node: 'loopy' }, to: { node: 'loopy' } },
     ],
   });
+}
 
 function Harness({ store, id }: { store: EditorStore; id: string }) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
@@ -81,8 +82,13 @@ async function pick(label: string) {
   return user;
 }
 
-const dialog = () => screen.queryByTestId('change-type-confirm');
-const types = (store: EditorStore) => store.getState().schema.nodes.map((n) => n.type);
+function dialog() {
+  return screen.queryByTestId('change-type-confirm');
+}
+
+function types(store: EditorStore) {
+  return store.getState().schema.nodes.map((node) => node.type);
+}
 
 describe('Inspector: смена типа на тип без связей у узла со связями', () => {
   it('открывает вопрос с числом связей и ничего не меняет, пока нет ответа', async () => {
@@ -104,7 +110,7 @@ describe('Inspector: смена типа на тип без связей у уз
     await user.click(screen.getByTestId('change-type-confirm-ok'));
     expect(dialog()).toBeNull();
     expect(types(store)).toEqual(['client', 'note', 'cache', 'cache']);
-    expect(store.getState().schema.edges.map((e) => e.id)).toEqual(['self']);
+    expect(store.getState().schema.edges.map((edge) => edge.id)).toEqual(['self']);
     act(() => store.getState().undo());
     expect(JSON.stringify(store.getState().schema)).toBe(before);
     expect(store.getState().canUndo).toBe(false);
@@ -138,8 +144,8 @@ describe('Inspector: смена типа на тип без связей у уз
 
     expect(dialog()!.textContent).toContain('1 edge of this node will be removed');
     await user.click(screen.getByTestId('change-type-confirm-ok'));
-    expect(store.getState().schema.edges.map((e) => e.id)).toEqual(['in', 'out', 'two']);
-    expect(store.getState().schema.nodes.find((n) => n.id === 'loopy')?.type).toBe('note');
+    expect(store.getState().schema.edges.map((edge) => edge.id)).toEqual(['in', 'out', 'two']);
+    expect(store.getState().schema.nodes.find((node) => node.id === 'loopy')?.type).toBe('note');
   });
 
   it('связь в обе стороны считается одной', async () => {
@@ -204,30 +210,31 @@ describe('Inspector: смена типа без вопроса', () => {
 });
 
 /** Node `s` with `n` edges to a client (contracts `counts[i]`) and, when `queueCounts` is set, edges to a queue. */
-const withContracts = (counts: number[], queueCounts: number[] = []): SchemaFile =>
-  blankSchema({
+function withContracts(counts: number[], queueCounts: number[] = []): SchemaFile {
+  return blankSchema({
     nodes: [
       { id: 'a', type: 'client', name: 'A' },
       { id: 's', type: 'service', name: 'S' },
       { id: 'q', type: 'queue', name: 'Q' },
     ],
     edges: [
-      ...counts.map((c, i) => ({
+      ...counts.map((count, i) => ({
         id: `c${i}`,
         type: 'http',
         from: { node: 'a' },
         to: { node: 's' },
-        ...(c > 0 ? { contractCount: c } : {}),
+        ...(count > 0 ? { contractCount: count } : {}),
       })),
-      ...queueCounts.map((c, i) => ({
+      ...queueCounts.map((queueCount, i) => ({
         id: `q${i}`,
         type: 'async',
         from: { node: 's' },
         to: { node: 'q' },
-        ...(c > 0 ? { contractCount: c } : {}),
+        ...(queueCount > 0 ? { contractCount: queueCount } : {}),
       })),
     ],
   });
+}
 
 async function text(file: SchemaFile) {
   setup('s', file);

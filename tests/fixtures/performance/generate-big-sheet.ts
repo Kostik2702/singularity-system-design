@@ -12,7 +12,10 @@ const STEP_Y = 172;
 
 const nodeTypes = ['service', 'client', 'database', 'cache', 'queue', 'gateway', 'external'];
 const edgeTypes = ['http', 'grpc', 'data', 'async', 'websocket', 'generic'];
-const pad = (n: number): string => String(n).padStart(3, '0');
+
+function pad(index: number): string {
+  return String(index).padStart(3, '0');
+}
 
 const nodes = Array.from({ length: NODES }, (_, i) => ({
   id: `n_${pad(i)}`,
@@ -33,22 +36,22 @@ for (let i = 0; i + COLS < NODES && pairs.length < EDGES; i++) {
   pairs.push([i, i + COLS]);
 }
 
-const edges = pairs.map(([a, b], k) => ({
-  id: `e_${pad(k)}`,
-  type: edgeTypes[k % edgeTypes.length],
-  from: { node: `n_${pad(a)}` },
-  to: { node: `n_${pad(b)}` },
-  ...(k % 5 === 0 ? { name: `Link ${pad(k)}` } : {}),
+const edges = pairs.map(([from, to], index) => ({
+  id: `e_${pad(index)}`,
+  type: edgeTypes[index % edgeTypes.length],
+  from: { node: `n_${pad(from)}` },
+  to: { node: `n_${pad(to)}` },
+  ...(index % 5 === 0 ? { name: `Link ${pad(index)}` } : {}),
 }));
 
 const layout = {
   nodes: Object.fromEntries(
-    nodes.map((n, i) => [
-      n.id,
+    nodes.map((node, i) => [
+      node.id,
       { x: 72 + (i % COLS) * STEP_X, y: 96 + Math.floor(i / COLS) * STEP_Y },
     ]),
   ),
-  edges: Object.fromEntries(edges.map((e) => [e.id, { waypoints: [] }])),
+  edges: Object.fromEntries(edges.map((edge) => [edge.id, { waypoints: [] }])),
 };
 
 const sheet = {

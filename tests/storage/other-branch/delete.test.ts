@@ -3,13 +3,13 @@
 // contracts file is typed out against the rule of FR-4: a `schemaId` that can be read and names another schema keeps
 // the file; what else decides is as it was before the ticket.
 import { afterEach, describe, expect, it } from 'vitest';
-import { contractsOf, ok, schemaOf, text } from '@tests/storage/stale-project/support';
+import { contractsOf, ok, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import {
-  F,
+  SCHEMA_F,
   FILE_F,
   KINDS,
-  M,
-  O,
+  SCHEMA_M,
+  SCHEMA_O,
   PLACE,
   SHEET,
   cleanup,
@@ -20,31 +20,38 @@ import {
 } from './support';
 
 afterEach(cleanup);
-const newer = (id: string) => text({ ...contractsOf(id), formatVersion: 99 });
+
+function newer(id: string) {
+  return toJsonText({ ...contractsOf(id), formatVersion: 99 });
+}
 
 describe.each(KINDS)('%s', (kind) => {
   it.each<[string, string | Uint8Array, boolean, string?]>([
-    ['the contracts of M', theirs(M.id), false],
+    ['the contracts of M', theirs(SCHEMA_M.id), false],
     ['the contracts of F, which is not in the project', FILE_F, true],
-    ['the contracts of another schema of the project', theirs(O.id), true],
-    ['`schemaId` of F, `id` of M', text({ ...contractsOf(F.id), id: M.id }), true],
-    ['the contracts of F of a newer format', newer(F.id), true],
-    ['the contracts of M of a newer format', newer(M.id), false],
-    ['the id of M and a space', text(contractsOf(`${M.id} `)), true],
-    ['`constructor`', text(contractsOf('constructor')), true],
+    ['the contracts of another schema of the project', theirs(SCHEMA_O.id), true],
+    [
+      '`schemaId` of F, `id` of M',
+      toJsonText({ ...contractsOf(SCHEMA_F.id), id: SCHEMA_M.id }),
+      true,
+    ],
+    ['the contracts of F of a newer format', newer(SCHEMA_F.id), true],
+    ['the contracts of M of a newer format', newer(SCHEMA_M.id), false],
+    ['the id of M and a space', toJsonText(contractsOf(`${SCHEMA_M.id} `)), true],
+    ['`constructor`', toJsonText(contractsOf('constructor')), true],
     ['not JSON', '{oops', false],
     ['JSON without `schemaId`', '{"formatVersion":1,"edges":{}}', false],
     ['the contracts of F, the schema file is broken', FILE_F, true, '{oops'],
   ])('S-12 the place holds %s', async (_l, content, stays, sheet) => {
-    const w = await shop(kind, [M, O]);
+    const world = await shop(kind, [SCHEMA_M, SCHEMA_O]);
 
-    await putBytes(w, PLACE, content);
+    await putBytes(world, PLACE, content);
 
     if (sheet !== undefined) {
-      await w.put(SHEET, sheet);
+      await world.put(SHEET, sheet);
     }
 
-    const expected = await w.snap();
+    const expected = await world.snap();
 
     delete expected[SHEET];
 
@@ -52,29 +59,33 @@ describe.each(KINDS)('%s', (kind) => {
       delete expected[PLACE];
     }
 
-    const one = await w.open();
+    const one = await world.open();
 
-    ok(await one.drop(M.id));
-    expect(one.fileOf(M.id)).toBeUndefined();
-    expect(await w.places()).toEqual([[O.id, O.file]]);
-    const after = await w.snap();
+    ok(await one.drop(SCHEMA_M.id));
+    expect(one.fileOf(SCHEMA_M.id)).toBeUndefined();
+    expect(await world.places()).toEqual([[SCHEMA_O.id, SCHEMA_O.file]]);
+    const after = await world.snap();
 
     expect({ ...after, 'project.json': '' }).toEqual({ ...expected, 'project.json': '' });
-    expect(await copyNames(w)).toEqual([]);
+    expect(await copyNames(world)).toEqual([]);
   });
 
   it('S-13 an ordinary schema goes with its contracts and nothing else', async () => {
-    const w = await shop(kind, [M, O]);
+    const world = await shop(kind, [SCHEMA_M, SCHEMA_O]);
 
-    await putBytes(w, PLACE, theirs(M.id));
-    await putBytes(w, 'schemas/billing.contracts.20261227T090000Z.bak.json', theirs(M.id));
-    await putBytes(w, 'schemas/old.contracts.json', FILE_F);
-    const expected = await w.snap();
+    await putBytes(world, PLACE, theirs(SCHEMA_M.id));
+    await putBytes(
+      world,
+      'schemas/billing.contracts.20261227T090000Z.bak.json',
+      theirs(SCHEMA_M.id),
+    );
+    await putBytes(world, 'schemas/old.contracts.json', FILE_F);
+    const expected = await world.snap();
 
     delete expected[SHEET];
     delete expected[PLACE];
-    ok(await (await w.open()).drop(M.id));
-    const after = await w.snap();
+    ok(await (await world.open()).drop(SCHEMA_M.id));
+    const after = await world.snap();
 
     expect({ ...after, 'project.json': '' }).toEqual({ ...expected, 'project.json': '' });
   });
@@ -82,42 +93,42 @@ describe.each(KINDS)('%s', (kind) => {
 
 describe('every pair of `schemaId` and `id` in the contracts file', () => {
   const VALUES: Record<string, unknown> = {
-    M: M.id,
-    O: O.id,
-    F: F.id,
+    M: SCHEMA_M.id,
+    O: SCHEMA_O.id,
+    F: SCHEMA_F.id,
     none: undefined,
     empty: '',
     'U+FFFD': 'sch_\uFFFD',
     'a number': 7,
   };
   const names = Object.keys(VALUES);
-  const pairs = names.flatMap((s) => names.map((i) => [s, i] as const));
+  const pairs = names.flatMap((name) => names.map((i) => [name, i] as const));
 
   it.each(pairs)('schemaId %s, id %s', async (schemaId, id) => {
-    const w = await shop('memory', [M, O]);
+    const world = await shop('memory', [SCHEMA_M, SCHEMA_O]);
 
-    await w.put(
+    await world.put(
       PLACE,
       JSON.stringify({ formatVersion: 1, schemaId: VALUES[schemaId], id: VALUES[id], edges: {} }),
     );
-    ok(await (await w.open()).drop(M.id));
+    ok(await (await world.open()).drop(SCHEMA_M.id));
     // FR-4 for F and O; by the id of a live schema as before (decision of the lead); the rest is named by the file name
     const stays = schemaId === 'F' || schemaId === 'O' || id === 'O';
 
-    expect(await w.has(PLACE)).toBe(stays);
-    expect(await w.has(SHEET)).toBe(false);
+    expect(await world.has(PLACE)).toBe(stays);
+    expect(await world.has(SHEET)).toBe(false);
   });
 
   it.each([
-    ['of O, the contracts of F', O.id, F.id, true, true],
-    ['of O, the contracts of M', O.id, M.id, true, false],
-    ['of F, the contracts of F', F.id, F.id, false, true],
+    ['of O, the contracts of F', SCHEMA_O.id, SCHEMA_F.id, true, true],
+    ['of O, the contracts of M', SCHEMA_O.id, SCHEMA_M.id, true, false],
+    ['of F, the contracts of F', SCHEMA_F.id, SCHEMA_F.id, false, true],
   ])('the schema file is %s', async (_l, inSheet, inPlace, sheetStays, stays) => {
-    const w = await shop('memory', [M, O]);
+    const world = await shop('memory', [SCHEMA_M, SCHEMA_O]);
 
-    await w.put(SHEET, text(schemaOf(inSheet, 'x')));
-    await w.put(PLACE, text(contractsOf(inPlace)));
-    ok(await (await w.open()).drop(M.id));
-    expect([await w.has(SHEET), await w.has(PLACE)]).toEqual([sheetStays, stays]);
+    await world.put(SHEET, toJsonText(schemaOf(inSheet, 'x')));
+    await world.put(PLACE, toJsonText(contractsOf(inPlace)));
+    ok(await (await world.open()).drop(SCHEMA_M.id));
+    expect([await world.has(SHEET), await world.has(PLACE)]).toEqual([sheetStays, stays]);
   });
 });

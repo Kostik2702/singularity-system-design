@@ -135,7 +135,7 @@ async function setup() {
 
   const schema = { ...sampleSchema(), id: made.value.schema.id, name: 'Alpha' };
 
-  schema.layout.edges['e_1'] = { waypoints: BENDS.map((p) => ({ ...p })) };
+  schema.layout.edges['e_1'] = { waypoints: BENDS.map((bend) => ({ ...bend })) };
   const saved = await saveSchema({ adapter: storage, project: made.value.project }, schema);
 
   if (!saved.ok) {
@@ -160,30 +160,40 @@ async function setup() {
   };
 }
 
-const handle = () => screen.getAllByTestId('canvas-waypoint')[0] as unknown as SVGGElement;
-const bendOnScreen = (): Point => {
+function handle() {
+  return screen.getAllByTestId('canvas-waypoint')[0] as unknown as SVGGElement;
+}
+
+function bendOnScreen(): Point {
   const match = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(handle().getAttribute('transform') ?? '');
 
   return { x: Number(match?.[1]), y: Number(match?.[2]) };
-};
+}
 
-const client = (p: Point) => {
+function client(point: Point) {
   const [x = 0, y = 0, zoom = 1] = (
     document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
   )
     .split(',')
     .map(Number);
 
-  return { clientX: p.x * zoom + x, clientY: p.y * zoom + y };
-};
+  return { clientX: point.x * zoom + x, clientY: point.y * zoom + y };
+}
 
-const press = () =>
-  fireEvent.pointerDown(handle(), { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
-const move = (...points: Point[]) => {
-  for (const p of points) {
-    fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, ...client(p) });
+function press() {
+  return fireEvent.pointerDown(handle(), {
+    pointerId: 1,
+    button: 0,
+    buttons: 1,
+    ...client(BENDS[0]!),
+  });
+}
+
+function move(...points: Point[]) {
+  for (const point of points) {
+    fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, ...client(point) });
   }
-};
+}
 
 /** The window asks to close, as the Tauri window does; settles with what its listener settles with. */
 function requestClose() {

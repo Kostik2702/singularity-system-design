@@ -8,8 +8,8 @@ import { createSchema, openProject } from '@/storage/projects';
 import {
   DIR,
   TempDisk,
-  X,
-  Y,
+  CONTRACTS_PATH_X,
+  CONTRACTS_PATH_Y,
   arrive,
   calm,
   folder,
@@ -17,9 +17,9 @@ import {
   putProject,
 } from '@tests/editor/reopen/support';
 
-export { X, Y as A, arrive, calm };
+export { CONTRACTS_PATH_X, CONTRACTS_PATH_Y as A, arrive, calm };
 
-export async function world({ autosave = true }: { autosave?: boolean } = {}) {
+export async function createWorld({ autosave = true }: { autosave?: boolean } = {}) {
   const disk = new TempDisk();
 
   await putProject(disk.inner, DIR);
@@ -29,7 +29,7 @@ export async function world({ autosave = true }: { autosave?: boolean } = {}) {
       'Beta',
     ),
   );
-  const b = made.project.manifest.schemas.at(-1)!;
+  const listedEntry = made.project.manifest.schemas.at(-1)!;
   const settings = { autosave };
   const onLeave = vi.fn();
   const session = createProjectSession({
@@ -43,9 +43,10 @@ export async function world({ autosave = true }: { autosave?: boolean } = {}) {
   await calm();
   const now = () => session.getSnapshot();
 
-  expect(now().session?.schemaId).toBe(X.id);
+  expect(now().session?.schemaId).toBe(CONTRACTS_PATH_X.id);
   const files = folder(disk.inner, DIR);
-  const nameOf = (id?: string) => now().project.manifest.schemas.find((e) => e.id === id)?.name;
+  const nameOf = (id?: string) =>
+    now().project.manifest.schemas.find((listedEntry) => listedEntry.id === id)?.name;
 
   disk.log.length = 0;
   const guard = createCloseGuard({
@@ -58,15 +59,15 @@ export async function world({ autosave = true }: { autosave?: boolean } = {}) {
     session,
     settings,
     onLeave,
-    b,
+    b: listedEntry,
     files,
     guard,
     now,
     nameOf,
     open: () => nameOf(now().session?.schemaId) ?? null,
-    names: () => now().project.manifest.schemas.map((e) => e.name),
-    onDisk: async () => (await files.manifest()).schemas.map((e) => e.name),
-    calls: () => disk.log.map((c) => `${c.op} ${c.path.slice(DIR.length + 1) || '.'}`),
+    names: () => now().project.manifest.schemas.map((listedEntry) => listedEntry.name),
+    onDisk: async () => (await files.manifest()).schemas.map((listedEntry) => listedEntry.name),
+    calls: () => disk.log.map((call) => `${call.op} ${call.path.slice(DIR.length + 1) || '.'}`),
     /** The next call of the kind stops until `release` or `fail`. */
     stop: (op: 'writeText' | 'remove' | 'readText' | 'readBytes', ends: string) =>
       disk.hold(op, (path) => path.endsWith(ends)),
@@ -84,12 +85,20 @@ export async function world({ autosave = true }: { autosave?: boolean } = {}) {
       let done = false;
 
       void guard
-        .onCloseRequest({ preventDefault: () => (stopped = true) } as never)
-        .then(() => (done = true));
+        .onCloseRequest({
+          preventDefault: () => {
+            stopped = true;
+
+            return stopped;
+          },
+        } as never)
+        .then(() => {
+          done = true;
+        });
 
       return { done: () => done, stopped: () => stopped };
     },
   };
 }
 
-export type World = Awaited<ReturnType<typeof world>>;
+export type World = Awaited<ReturnType<typeof createWorld>>;

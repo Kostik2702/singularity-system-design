@@ -3,7 +3,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  X,
+  SCHEMA_X,
   XC,
   alerts,
   apart,
@@ -43,9 +43,16 @@ vi.mock('@/features/export', async (importOriginal) => {
 const CARRIED = { dataTransfer: { setData: () => undefined, effectAllowed: '' } };
 
 type Hindrance = { start(room: Room): Promise<unknown>; end(room: Room): Promise<unknown> };
-const escape = ({ user }: Room) => user.keyboard('{Escape}');
+
+function escape({ user }: Room) {
+  return user.keyboard('{Escape}');
+}
+
 /** Clicks without a pointer, so that one hindrance does not end another. */
-const click = (el: HTMLElement) => fireEvent.click(el);
+function click(el: HTMLElement) {
+  return fireEvent.click(el);
+}
+
 const HINDRANCES: Record<string, Hindrance> = {
   'a pressed button': { start: async () => down(), end: async () => up() },
   'a type dragged from the palette': {
@@ -81,15 +88,16 @@ const HINDRANCES: Record<string, Hindrance> = {
     end: escape,
   },
 };
-const back = async (room: Room) => {
-  await takeOut(room.w, X);
+
+async function back(room: Room) {
+  await takeOut(room.w, SCHEMA_X);
   const x = move();
 
   return async () => {
-    await placed(room.w, X.file, x);
+    await placed(room.w, SCHEMA_X.file, x);
     await is('saved');
   };
-};
+}
 
 // Stands before every other opening of «Экспорт»: the code of a window is read once in a file.
 it('the layer shown while the code of a window comes is waited for as well', async () => {
@@ -97,7 +105,9 @@ it('the layer shown while the code of a window comes is waited for as well', asy
   const written = await back(room);
   let come = () => {};
 
-  code.come = new Promise<void>((done) => (come = done));
+  code.come = new Promise<void>((done) => {
+    come = done;
+  });
   click(screen.getByTestId('btn-export'));
   await screen.findByTestId('window-pending');
   await written();
@@ -228,12 +238,12 @@ describe('a switch, a creation and a deletion under way', () => {
   it('the read of Y is held', async () => {
     const room = await enter();
 
-    await takeOut(room.w, X);
+    await takeOut(room.w, SCHEMA_X);
     const gate = hold(room.tap, 'readText', 'y.json');
     const x = move();
 
     await room.user.click(opener('Оплата'));
-    await placed(room.w, X.file, x);
+    await placed(room.w, SCHEMA_X.file, x);
     await waitFor(() => expect(gate.reached()).toBe(true));
     await settle();
     expect(room.seen.windows).toEqual([]);
@@ -262,11 +272,11 @@ describe('a switch, a creation and a deletion under way', () => {
 it('a hindrance that begins while the disk is asked about the contracts is waited for as well', async () => {
   const room = await enter();
 
-  await takeOut(room.w, X);
+  await takeOut(room.w, SCHEMA_X);
   const x = move();
 
   down();
-  await placed(room.w, X.file, x);
+  await placed(room.w, SCHEMA_X.file, x);
   await is('saved');
   const gate = hold(room.tap, 'exists', XC);
 

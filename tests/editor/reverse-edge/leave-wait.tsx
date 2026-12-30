@@ -15,7 +15,10 @@ import { contractsFileOf, createProject, createSchema, saveSchema } from '@/stor
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 
-const NOW = () => new Date(2020, 0, 2, 12);
+function fixedNow() {
+  return new Date(2020, 0, 2, 12);
+}
+
 const realImmediate = setImmediate;
 
 /** Everything that needs no clock is over: turns of the loop, never the (possibly fake) timers. */
@@ -29,7 +32,9 @@ export async function calm(turns = 40): Promise<void> {
 
 /** The fake clock goes on by `ms`, and what that started is over. */
 export async function pass(ms: number): Promise<void> {
-  await act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
   await calm();
 }
 
@@ -48,8 +53,8 @@ const E1: SchemaEdge = {
 /** After the reversal of `e1` this one goes the same way between the same nodes. */
 export const TWIN: SchemaEdge = { id: 'e2', type: 'http', from: { node: 'b' }, to: { node: 'a' } };
 
-export const contractsText = (schemaId: string, patch: object = {}, file: object = {}) =>
-  `${JSON.stringify({
+export function contractsText(schemaId: string, patch: object = {}, file: object = {}) {
+  return `${JSON.stringify({
     formatVersion: 1,
     schemaId,
     edges: {
@@ -66,6 +71,7 @@ export const contractsText = (schemaId: string, patch: object = {}, file: object
     },
     ...file,
   })}\n`;
+}
 
 type Commands = ReturnType<typeof useSessionCommands>;
 interface SheetProps {
@@ -81,9 +87,9 @@ function CommandsOf({ model, onCommands }: SheetProps) {
     session,
     isBusy: model.getSnapshot().isBusy,
     report: model.report,
-    canvas: { screenToSheet: (p) => p },
+    canvas: { screenToSheet: (point) => point },
     sheetRef: { current: null },
-    measureCorner: () => (c) => c,
+    measureCorner: () => (corner) => corner,
     reversal,
   });
 
@@ -116,11 +122,13 @@ interface Options {
 
 export async function stand(options: Options = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }));
+  let project = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: fixedNow }),
+  );
   const ids = { alpha: '', beta: '', gamma: '' };
 
   for (const name of ['Alpha', 'Beta', 'Gamma']) {
-    const made = unwrap(await createSchema({ adapter: storage, project }, name, { now: NOW }));
+    const made = unwrap(await createSchema({ adapter: storage, project }, name, { now: fixedNow }));
 
     ids[name.toLowerCase() as keyof typeof ids] = made.schema.id;
 
@@ -145,20 +153,21 @@ export async function stand(options: Options = {}) {
         { id: 'a', type: 'service', name: 'A' },
         { id: 'b', type: 'service', name: 'B' },
       ],
-      edges: edges.map((e) => JSON.parse(JSON.stringify(e)) as SchemaEdge),
+      edges: edges.map((edge) => JSON.parse(JSON.stringify(edge)) as SchemaEdge),
       layout: {
         nodes: { a: { x: 0, y: 0 }, b: { x: 240, y: 0 } },
-        edges: Object.fromEntries(edges.map((e) => [e.id, { waypoints: [] }])),
+        edges: Object.fromEntries(edges.map((edge) => [edge.id, { waypoints: [] }])),
       },
     });
 
     project = unwrap(
-      await saveSchema({ adapter: storage, project: made.project }, schema, { now: NOW }),
+      await saveSchema({ adapter: storage, project: made.project }, schema, { now: fixedNow }),
     );
   }
 
   const at = (file: string) => storage.join(project.dir, file);
-  const fileOf = (id: string) => at(project.manifest.schemas.find((e) => e.id === id)!.file);
+  const fileOf = (id: string) =>
+    at(project.manifest.schemas.find((entry) => entry.id === id)!.file);
   const paths = {
     schema: fileOf(ids.alpha),
     contracts: contractsFileOf(fileOf(ids.alpha)),
@@ -187,7 +196,9 @@ export async function stand(options: Options = {}) {
 
   const setting = { autosave: options.autosave ?? true };
   const events: string[] = [];
-  const onLeave = vi.fn(() => void events.push(`left at ${storage.log.length}`));
+  const onLeave = vi.fn(() => {
+    events.push(`left at ${storage.log.length}`);
+  });
   const session = createProjectSession({
     storage,
     initial: project,
@@ -215,16 +226,20 @@ export async function stand(options: Options = {}) {
   session.start();
   await vi.waitFor(() => expect(session.getSnapshot().session).not.toBeNull(), { interval: 1 });
   const box = {} as { commands: Commands };
-  const view = render(
-    <Sheet model={session} onCommands={(commands) => void (box.commands = commands)} />,
-  );
+  const keepCommands = (commands: Commands) => {
+    box.commands = commands;
+  };
+
+  const view = render(<Sheet model={session} onCommands={keepCommands} />);
 
   await calm(2);
   const alpha = session.getSnapshot().session!;
   const before = storage.log.length;
 
   const calls = (from = before) =>
-    storage.log.slice(from).map((c) => `${c.op} ${c.path.slice(project.dir.length + 1) || '.'}`);
+    storage.log
+      .slice(from)
+      .map((call) => `${call.op} ${call.path.slice(project.dir.length + 1) || '.'}`);
   const text = async (path: string) =>
     (await storage.inner.exists(path)) ? await storage.inner.readText(path) : null;
   const files = async () => ({
@@ -232,7 +247,7 @@ export async function stand(options: Options = {}) {
     contracts: await text(paths.contracts),
   });
   const initial = await files();
-  const doc = async <T,>(path: string) => JSON.parse((await text(path))!) as T;
+  const doc = async <Value,>(path: string) => JSON.parse((await text(path))!) as Value;
 
   type SchemaDoc = { name: string; edges: SchemaEdge[]; nodes: { id: string; name: string }[] };
 
@@ -258,8 +273,14 @@ export async function stand(options: Options = {}) {
     const seen = { settled: false, prevented: false };
 
     void guard
-      .onCloseRequest({ preventDefault: () => void (seen.prevented = true) } as never)
-      .then(() => (seen.settled = true));
+      .onCloseRequest({
+        preventDefault: () => {
+          seen.prevented = true;
+        },
+      } as never)
+      .then(() => {
+        seen.settled = true;
+      });
 
     return {
       get state() {
@@ -277,7 +298,7 @@ export async function stand(options: Options = {}) {
   };
 
   const editor = () => alpha.store.getState();
-  const t = {
+  const rig = {
     storage,
     session,
     alpha,
@@ -315,11 +336,11 @@ export async function stand(options: Options = {}) {
     openId: () => session.getSnapshot().session?.schemaId ?? null,
     notice: () => session.getSnapshot().notice,
     question: () => session.getSnapshot().leaveQuestion,
-    from: () => editor().schema.edges.find((e) => e.id === 'e1')?.from.node,
-    nameOfA: () => editor().schema.nodes.find((n) => n.id === 'a')?.name,
+    from: () => editor().schema.edges.find((edge) => edge.id === 'e1')?.from.node,
+    nameOfA: () => editor().schema.nodes.find((node) => node.id === 'a')?.name,
     schemas: async () =>
       (await doc<{ schemas: { id: string; name: string }[] }>(paths.manifest)).schemas.map(
-        (e) => e.name,
+        (schema) => schema.name,
       ),
     /** Both files of Alpha: which way `e1` goes and who answers for what. */
     async pair() {
@@ -327,14 +348,16 @@ export async function stand(options: Options = {}) {
       const contracts = await doc<{ edges: { e1: { responsibility: object }[] } }>(paths.contracts);
 
       return {
-        from: schema.edges.find((e) => e.id === 'e1')?.from.node,
+        from: schema.edges.find((edge) => edge.id === 'e1')?.from.node,
         side: contracts.edges.e1[0]!.responsibility,
       };
     },
     schemaOnDisk: () => doc<SchemaDoc>(paths.schema),
     dispatch: (command: unknown) =>
-      act(() => void expect(editor().dispatch(command as never)).toMatchObject({ ok: true })),
-    rename: (name: string) => t.dispatch({ type: 'updateNode', id: 'a', patch: { name } }),
+      act(() => {
+        expect(editor().dispatch(command as never)).toMatchObject({ ok: true });
+      }),
+    rename: (name: string) => rig.dispatch({ type: 'updateNode', id: 'a', patch: { name } }),
     /** "Reverse" pressed on `e1`; an exception of the read is the caller's own event and is not looked at here. */
     press: () =>
       act(() => {
@@ -342,18 +365,18 @@ export async function stand(options: Options = {}) {
       }),
     /** "Reverse" pressed, the read of the contracts of Alpha is parked. */
     async wait() {
-      const held = storage.hold('readText', (p) => p === paths.contracts);
+      const held = storage.hold('readText', (filePath) => filePath === paths.contracts);
 
-      await t.press();
+      await rig.press();
       await held.reached;
       await calm();
       expect(box.commands.isReversePending).toBe(true);
-      expect(calls().filter((c) => c === READ_C)).toHaveLength(1);
+      expect(calls().filter((call) => call === READ_C)).toHaveLength(1);
 
       return held;
     },
     reads: (path = paths.contracts, from = before) =>
-      storage.log.slice(from).filter((c) => c.op === 'readText' && c.path === path).length,
+      storage.log.slice(from).filter((call) => call.op === 'readText' && call.path === path).length,
     async release(held: { release(): void }) {
       held.release();
       await calm();
@@ -367,13 +390,13 @@ export async function stand(options: Options = {}) {
       await calm();
     },
     async go(way: Way): Promise<void> {
-      act(() => WAYS[way].go(t));
+      act(() => WAYS[way].go(rig));
       await calm();
     },
-    taken: (way: Way): boolean => WAYS[way].taken(t),
+    taken: (way: Way): boolean => WAYS[way].taken(rig),
   };
 
-  return t;
+  return rig;
 }
 
 export type Stand = Awaited<ReturnType<typeof stand>>;
@@ -383,22 +406,26 @@ export const WRITE_C = 'writeText schemas/alpha.contracts.json';
 export const WRITE_S = 'writeText schemas/alpha.json';
 
 export type Way = 'to the projects' | 'open Beta' | 'create';
-const WAYS: Record<Way, { go(t: Stand): void; taken(t: Stand): boolean }> = {
+const WAYS: Record<Way, { go(rig: Stand): void; taken(rig: Stand): boolean }> = {
   'to the projects': {
-    go: (t) => t.session.leave(),
-    taken: (t) => t.onLeave.mock.calls.length > 0,
+    go: (rig) => rig.session.leave(),
+    taken: (rig) => rig.onLeave.mock.calls.length > 0,
   },
   'open Beta': {
-    go: (t) => t.session.select(t.ids.beta),
-    taken: (t) => t.openId() === t.ids.beta,
+    go: (rig) => rig.session.select(rig.ids.beta),
+    taken: (rig) => rig.openId() === rig.ids.beta,
   },
   create: {
-    go: (t) => void t.session.create('Delta'),
-    taken: (t) => t.session.getSnapshot().session?.store.getState().schema.name === 'Delta',
+    go: (rig) => {
+      void rig.session.create('Delta');
+    },
+    taken: (rig) => rig.session.getSnapshot().session?.store.getState().schema.name === 'Delta',
   },
 };
 
 export const ALL_WAYS = Object.keys(WAYS) as Way[];
 
 /** Parks the next write of the file. */
-export const holdWrite = (t: Stand, path: string) => t.storage.hold('writeText', (p) => p === path);
+export function holdWrite(rig: Stand, path: string) {
+  return rig.storage.hold('writeText', (filePath) => filePath === path);
+}

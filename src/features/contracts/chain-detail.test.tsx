@@ -7,18 +7,30 @@ import type { ContractSelection } from '@/common/types/model/contracts/selection
 import { emptyContractsFile } from '@/model';
 import { stepCaptions } from './detail-model';
 import { ContractsScreen } from './contracts-screen';
-import { edge, frame, http, mount, newStore, node, rowButton, webApi } from './test-support';
+import {
+  createEdge,
+  frame,
+  http,
+  mount,
+  newStore,
+  createNode,
+  rowButton,
+  webApi,
+} from './test-support';
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
 
-const status = () => within(screen.getByRole('status'));
+function status() {
+  return within(screen.getByRole('status'));
+}
+
 const chainSel: ContractSelection = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] };
 
-const message = (id: string, direction: 'forward' | 'backward', extra = {}): Contract =>
-  ({
+function message(id: string, direction: 'forward' | 'backward', extra = {}): Contract {
+  return {
     id,
     form: 'async',
     name: 'OrderCreated',
@@ -26,21 +38,25 @@ const message = (id: string, direction: 'forward' | 'backward', extra = {}): Con
     direction,
     title: 'Order created',
     ...extra,
-  }) as Contract;
+  } as Contract;
+}
 
 /** Цепочка Order Service → Orders Queue → Billing: e1 публикует, e2 (очередь → Billing) читает. */
-function chainStore(a: Contract[] = [message('m1', 'forward')], b = [message('m2', 'forward')]) {
+function chainStore(
+  left: Contract[] = [message('m1', 'forward')],
+  right = [message('m2', 'forward')],
+) {
   return newStore(
     [
-      node('s1', 'service', 'Order Service'),
-      node('q', 'queue', 'Orders Queue'),
-      node('s2', 'service', 'Billing'),
+      createNode('s1', 'service', 'Order Service'),
+      createNode('q', 'queue', 'Orders Queue'),
+      createNode('s2', 'service', 'Billing'),
     ],
     [
-      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
     ],
-    { e1: a, e2: b },
+    { e1: left, e2: right },
   );
 }
 
@@ -55,8 +71,8 @@ describe('цепочка: список и «Открыть на связи» (FR
     ).toBeTruthy();
     const cards = [...screen.getByTestId('contracts-sides').querySelectorAll('[data-end]')];
 
-    expect(cards.map((c) => (c as HTMLElement).dataset['end'])).toEqual(['s1', 'q', 's2']);
-    expect(cards.map((c) => c.textContent)).toEqual([
+    expect(cards.map((card) => (card as HTMLElement).dataset['end'])).toEqual(['s1', 'q', 's2']);
+    expect(cards.map((card) => card.textContent)).toEqual([
       expect.stringContaining('participant'),
       expect.stringContaining('queue'),
       expect.stringContaining('participant'),
@@ -89,10 +105,14 @@ describe('цепочка: список и «Открыть на связи» (FR
     const detail = screen.getByTestId('contract-detail');
     const heads = within(detail).getAllByText(/^(Order Service|Orders Queue|Billing)$/);
 
-    expect(heads.map((h) => h.textContent)).toEqual(['Order Service', 'Orders Queue', 'Billing']);
+    expect(heads.map((head) => head.textContent)).toEqual([
+      'Order Service',
+      'Orders Queue',
+      'Billing',
+    ]);
     const openers = within(detail).getAllByRole('button', { name: /^Open on connection/ });
 
-    expect(openers.map((b) => b.textContent)).toEqual([
+    expect(openers.map((opener) => opener.textContent)).toEqual([
       'Open on connection Order Service — Orders Queue',
       'Open on connection Orders Queue — Billing',
     ]);
@@ -135,7 +155,7 @@ describe('цепочка: список и «Открыть на связи» (FR
   it('FR-81: «N сообщений совпадают по имени, но описаны по-разному» с переходом на связи', async () => {
     const user = userEvent.setup();
     const onSelectionChange = vi.fn();
-    const payload = (n: string) => ({ payload: [{ id: 'f', name: n, type: 'string' }] });
+    const payload = (name: string) => ({ payload: [{ id: 'f', name, type: 'string' }] });
 
     mount(
       chainStore(
@@ -196,14 +216,16 @@ describe('шапка сторон: роли по типам связи (FR-11)',
   it.each(cases)('%s: %s / %s', async (type, left, right) => {
     mount(
       newStore(
-        [node('a', 'service', 'A'), node('b', 'service', 'B')],
-        [edge({ id: 'e1', type, from: 'a', to: 'b' })],
+        [createNode('a', 'service', 'A'), createNode('b', 'service', 'B')],
+        [createEdge({ id: 'e1', type, from: 'a', to: 'b' })],
         { e1: [] },
       ),
       { kind: 'edge', edgeId: 'e1' },
     );
     const header = await screen.findByTestId('contracts-sides');
-    const cards = [...header.querySelectorAll('[data-end]')].map((c) => c.textContent ?? '');
+    const cards = [...header.querySelectorAll('[data-end]')].map(
+      (element) => element.textContent ?? '',
+    );
 
     expect(cards[0]).toContain(left);
     expect(cards[1]).toContain(right);
@@ -212,14 +234,16 @@ describe('шапка сторон: роли по типам связи (FR-11)',
   it('связь с очередью: участник и очередь', async () => {
     mount(
       newStore(
-        [node('s', 'service', 'S'), node('q', 'queue', 'Q')],
-        [edge({ id: 'e1', type: 'async', from: 's', to: 'q' })],
+        [createNode('s', 'service', 'S'), createNode('q', 'queue', 'Q')],
+        [createEdge({ id: 'e1', type: 'async', from: 's', to: 'q' })],
         { e1: [] },
       ),
       { kind: 'edge', edgeId: 'e1' },
     );
     const header = await screen.findByTestId('contracts-sides');
-    const cards = [...header.querySelectorAll('[data-end]')].map((c) => c.textContent ?? '');
+    const cards = [...header.querySelectorAll('[data-end]')].map(
+      (element) => element.textContent ?? '',
+    );
 
     expect(cards[0]).toContain('participant');
     expect(cards[1]).toContain('queue');
@@ -250,8 +274,8 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
 
     mount(
       newStore(
-        [node('a', 'service', 'A'), node('b', 'service', 'B')],
-        [edge({ id: 'e1', type, from: 'a', to: 'b' })],
+        [createNode('a', 'service', 'A'), createNode('b', 'service', 'B')],
+        [createEdge({ id: 'e1', type, from: 'a', to: 'b' })],
         {
           e1: [contract],
         },
@@ -263,10 +287,12 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
     return screen.getByTestId('contract-detail');
   };
 
-  const f = (name: string) => ({ id: `f-${name}`, name, type: 'string' });
+  const field = (name: string) => ({ id: `f-${name}`, name, type: 'string' });
 
   it('HTTP: под запросом - имена полей тела', async () => {
-    const detail = await open(http('c', { title: 'T', body: [f('username'), f('password')] }));
+    const detail = await open(
+      http('c', { title: 'T', body: [field('username'), field('password')] }),
+    );
 
     expect(
       within(detail).getByText('username, password', { selector: 'span.text-faint' }),
@@ -303,7 +329,7 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
         form: 'data',
         operation: 'read',
         object: 'orders',
-        condition: [f('id')],
+        condition: [field('id')],
       } as Contract,
       'data',
     );
@@ -311,7 +337,12 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
     expect(within(data).getByText('where id', { selector: 'span.text-faint' })).toBeTruthy();
     cleanup();
     const generic = await open(
-      { id: 'c', form: 'generic', operation: 'Upload', input: [f('file'), f('size')] } as Contract,
+      {
+        id: 'c',
+        form: 'generic',
+        operation: 'Upload',
+        input: [field('file'), field('size')],
+      } as Contract,
       'generic',
     );
 
@@ -319,7 +350,7 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
   });
 
   it('больше 6 имён - первые 6 и «+N»', () => {
-    const body = Array.from({ length: 8 }, (_, i) => f(`p${i}`));
+    const body = Array.from({ length: 8 }, (_, i) => field(`p${i}`));
 
     expect(stepCaptions(http('c', { body })).request).toEqual({
       key: null,

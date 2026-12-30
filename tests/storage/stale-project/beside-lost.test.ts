@@ -5,41 +5,64 @@
 import { describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { saveContracts } from '@/storage/projects';
-import { X, Z, at, contractsOf, memoryWorld, schemaOf, text, without } from './support';
+import {
+  SCHEMA_X,
+  SCHEMA_Z,
+  at,
+  contractsOf,
+  memoryWorld,
+  schemaOf,
+  toJsonText,
+  without,
+} from './support';
 import type { Window, World } from './support';
 
 const XC = 'schemas/x.contracts.json';
-const NEWER = text({ ...contractsOf(X.id), formatVersion: 99 });
+const NEWER = toJsonText({ ...contractsOf(SCHEMA_X.id), formatVersion: 99 });
 const UNTOUCHED: ContractsBase = { kind: 'unsure', isUntouched: true };
-const dropEntry = (w: World) => w.edit((all) => all.filter((e) => e.id !== X.id));
-const setup = async () => {
-  const w = await memoryWorld();
-  const one = await w.open();
 
-  return { w, one };
-};
+function dropEntry(world: World) {
+  return world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
+}
 
-const copies = async (w: World) =>
-  Promise.all(
-    (await w.names()).filter((n) => n.endsWith('.bak.json')).map((n) => w.get(`schemas/${n}`)),
+async function setup() {
+  const world = await memoryWorld();
+  const one = await world.open();
+
+  return { w: world, one };
+}
+
+async function copies(world: World) {
+  return Promise.all(
+    (await world.names())
+      .filter((name) => name.endsWith('.bak.json'))
+      .map((name) => world.get(`schemas/${name}`)),
   );
-const writes = (one: Window, w: World) =>
-  one.st.log.filter((c) => /^(write|remove)/.test(c.op)).map((c) => c.path.slice(w.dir.length + 1));
-const pathIn = async (w: World) =>
-  (JSON.parse(await w.get(XC)) as { edges: { e_1: { path: string }[] } }).edges.e_1[0]!.path;
+}
+
+function writes(one: Window, world: World) {
+  return one.st.log
+    .filter((call) => /^(write|remove)/.test(call.op))
+    .map((call) => call.path.slice(world.dir.length + 1));
+}
+
+async function pathIn(world: World) {
+  return (JSON.parse(await world.get(XC)) as { edges: { e_1: { path: string }[] } }).edges.e_1[0]!
+    .path;
+}
 
 describe('G-26 the entry and x.json are gone', () => {
   it('the contracts of X lie there: they are written alone, and the answer says so', async () => {
     const { w, one } = await setup();
 
     await dropEntry(w);
-    await w.remove(X.file);
+    await w.remove(SCHEMA_X.file);
     const before = await w.snap();
     const project = one.project;
-    const r = await one.contracts(X.id, '/edit');
+    const result = await one.contracts(SCHEMA_X.id, '/edit');
 
-    expect(r).toMatchObject({ ok: true, isLost: true, value: { aside: null } });
-    expect(r).not.toHaveProperty('restored');
+    expect(result).toMatchObject({ ok: true, isLost: true, value: { aside: null } });
+    expect(result).not.toHaveProperty('restored');
     expect(one.project).toEqual(project);
     expect(writes(one, w)).toEqual([XC]);
     expect(await pathIn(w)).toBe('/edit');
@@ -48,15 +71,15 @@ describe('G-26 the entry and x.json are gone', () => {
 
   it.each<[string, string | null, string, true | undefined]>([
     ['nothing', null, 'schema_not_found', true],
-    ['the contracts of Z', text(contractsOf(Z.id)), 'schema_not_found', true],
-    ['contracts of a gone schema', text(contractsOf('sch_gone')), 'schema_not_found', true],
+    ['the contracts of Z', toJsonText(contractsOf(SCHEMA_Z.id)), 'schema_not_found', true],
+    ['contracts of a gone schema', toJsonText(contractsOf('sch_gone')), 'schema_not_found', true],
     ['not JSON', '<<<<<<< HEAD', 'schema_not_found', true],
     ['the contracts of X of a newer version', NEWER, 'newer_version', undefined],
   ])('%s lies there: refused, the disk is as it was', async (_label, there, code, lost) => {
     const { w, one } = await setup();
 
     await dropEntry(w);
-    await w.remove(X.file);
+    await w.remove(SCHEMA_X.file);
 
     if (there === null) {
       await w.remove(XC);
@@ -65,10 +88,10 @@ describe('G-26 the entry and x.json are gone', () => {
     }
 
     const before = await w.snap();
-    const r = await one.contracts(X.id, '/edit');
+    const result = await one.contracts(SCHEMA_X.id, '/edit');
 
-    expect(r).toMatchObject({ ok: false, error: { code }, isWritten: false, aside: null });
-    expect((r as { error: { isSchemaLost?: true } }).error.isSchemaLost).toBe(lost);
+    expect(result).toMatchObject({ ok: false, error: { code }, isWritten: false, aside: null });
+    expect((result as { error: { isSchemaLost?: true } }).error.isSchemaLost).toBe(lost);
     expect(await w.snap()).toEqual(before);
   });
 
@@ -76,12 +99,15 @@ describe('G-26 the entry and x.json are gone', () => {
     const { w, one } = await setup();
 
     await dropEntry(w);
-    await w.remove(X.file);
+    await w.remove(SCHEMA_X.file);
     one.st.break('readBytes', XC);
     one.st.break('readText', XC);
     const before = await w.snap();
 
-    expect(await one.contracts(X.id, '/edit')).toMatchObject({ ok: false, error: { code: 'io' } });
+    expect(await one.contracts(SCHEMA_X.id, '/edit')).toMatchObject({
+      ok: false,
+      error: { code: 'io' },
+    });
     expect(await w.snap()).toEqual(before);
   });
 
@@ -89,10 +115,10 @@ describe('G-26 the entry and x.json are gone', () => {
     const { w, one } = await setup();
 
     await dropEntry(w);
-    await w.remove(X.file);
+    await w.remove(SCHEMA_X.file);
     const before = await w.snap();
 
-    expect(await one.startOver(X.id)).toMatchObject({
+    expect(await one.startOver(SCHEMA_X.id)).toMatchObject({
       ok: false,
       error: { code: 'schema_not_found', isSchemaLost: true },
     });
@@ -102,16 +128,21 @@ describe('G-26 the entry and x.json are gone', () => {
 
 describe('G-29 the entry is gone and x.json does not say whose it is', () => {
   it.each([
-    ['contracts', (one: Window) => one.contracts(X.id, '/edit')],
-    ['start over', (one: Window) => one.startOver(X.id)],
+    ['contracts', (one: Window) => one.contracts(SCHEMA_X.id, '/edit')],
+    ['start over', (one: Window) => one.startOver(SCHEMA_X.id)],
   ] as const)(
     '%s: refused as a schema that is gone, no entry comes back to it',
     async (_l, act) => {
-      for (const junk of ['<<<<<<< HEAD', '', '{"id":7}', text(schemaOf('sch_\uFFFD', 'x'))]) {
+      for (const junk of [
+        '<<<<<<< HEAD',
+        '',
+        '{"id":7}',
+        toJsonText(schemaOf('sch_\uFFFD', 'x')),
+      ]) {
         const { w, one } = await setup();
 
         await dropEntry(w);
-        await w.put(X.file, junk);
+        await w.put(SCHEMA_X.file, junk);
         const before = await w.snap();
 
         expect(await act(one)).toMatchObject({
@@ -126,21 +157,21 @@ describe('G-29 the entry is gone and x.json does not say whose it is', () => {
 });
 
 describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
-  const same = contractsOf(X.id);
+  const same = contractsOf(SCHEMA_X.id);
 
   it('an equal file, the entry is there: not a write', async () => {
     const { w, one } = await setup();
 
     await w.put(XC, JSON.stringify(same));
     const before = await w.snap();
-    const r = await saveContracts(
+    const result = await saveContracts(
       { adapter: one.st, project: one.project },
-      { schemaId: X.id, doc: same, base: UNTOUCHED },
+      { schemaId: SCHEMA_X.id, doc: same, base: UNTOUCHED },
       at,
     );
 
-    expect(r).toMatchObject({ ok: true, value: { aside: null } });
-    expect(r).not.toHaveProperty('isLost');
+    expect(result).toMatchObject({ ok: true, value: { aside: null } });
+    expect(result).not.toHaveProperty('isLost');
     expect(writes(one, w)).toEqual([]);
     expect(await w.snap()).toEqual(before);
   });
@@ -148,28 +179,28 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
     const { w, one } = await setup();
 
     await dropEntry(w);
-    await w.remove(X.file);
-    const r = await saveContracts(
+    await w.remove(SCHEMA_X.file);
+    const result = await saveContracts(
       { adapter: one.st, project: one.project },
-      { schemaId: X.id, doc: same, base: UNTOUCHED },
+      { schemaId: SCHEMA_X.id, doc: same, base: UNTOUCHED },
       at,
     );
 
-    expect(r).toMatchObject({ ok: true, isLost: true });
+    expect(result).toMatchObject({ ok: true, isLost: true });
     expect(writes(one, w)).toEqual([]);
   });
   it('an equal file, only the entry is gone: the entry comes back', async () => {
     const { w, one } = await setup();
 
     await dropEntry(w);
-    const r = await saveContracts(
+    const result = await saveContracts(
       { adapter: one.st, project: one.project },
-      { schemaId: X.id, doc: same, base: UNTOUCHED },
+      { schemaId: SCHEMA_X.id, doc: same, base: UNTOUCHED },
       at,
     );
 
-    expect(r).toMatchObject({ ok: true, restored: [X.id], value: { aside: null } });
-    expect(await w.fileOf(X.id)).toBe(X.file);
+    expect(result).toMatchObject({ ok: true, restored: [SCHEMA_X.id], value: { aside: null } });
+    expect(await w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect(await copies(w)).toEqual([]);
   });
   it.each<[string, ContractsBase, string[]]>([
@@ -177,34 +208,34 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
     ['edited here', { kind: 'unsure' }, []],
   ])('a file of X that says otherwise, %s: %j', async (_l, base, kept) => {
     const { w, one } = await setup();
-    const theirs = text(contractsOf(X.id, '/theirs'));
+    const theirs = toJsonText(contractsOf(SCHEMA_X.id, '/theirs'));
 
     await w.put(XC, theirs);
-    const r = await saveContracts(
+    const result = await saveContracts(
       { adapter: one.st, project: one.project },
-      { schemaId: X.id, doc: same, base },
+      { schemaId: SCHEMA_X.id, doc: same, base },
       at,
     );
 
-    expect(r.ok).toBe(true);
+    expect(result.ok).toBe(true);
     expect(JSON.parse(await w.get(XC))).toEqual(same);
-    expect(await copies(w)).toEqual(kept.map((path) => text(contractsOf(X.id, path))));
+    expect(await copies(w)).toEqual(kept.map((path) => toJsonText(contractsOf(SCHEMA_X.id, path))));
   });
   it.each<[string, string, string]>([
-    ['of the live Z', text(contractsOf(Z.id)), 'schema_mismatch'],
+    ['of the live Z', toJsonText(contractsOf(SCHEMA_Z.id)), 'schema_mismatch'],
     ['of X of a newer version', NEWER, 'newer_version'],
   ])('a file %s: refused, whole', async (_l, there, code) => {
     const { w, one } = await setup();
 
     await w.put(XC, there);
     const before = await w.snap();
-    const r = await saveContracts(
+    const result = await saveContracts(
       { adapter: one.st, project: one.project },
-      { schemaId: X.id, doc: same, base: UNTOUCHED },
+      { schemaId: SCHEMA_X.id, doc: same, base: UNTOUCHED },
       at,
     );
 
-    expect(r).toMatchObject({ ok: false, error: { code }, isWritten: false });
+    expect(result).toMatchObject({ ok: false, error: { code }, isWritten: false });
     expect(await w.snap()).toEqual(before);
   });
 });
@@ -221,28 +252,28 @@ describe('S-44 the former file of X itself is put where the written one lay (G-4
     return { w, r: await act(one) };
   };
 
-  const OLD = text(contractsOf(X.id));
+  const OLD = toJsonText(contractsOf(SCHEMA_X.id));
 
   it('the former contracts: written again, the entry is back, no copies', async () => {
-    const { w, r } = await swapped(OLD, (one) => one.contracts(X.id, '/edit'));
+    const { w, r } = await swapped(OLD, (one) => one.contracts(SCHEMA_X.id, '/edit'));
 
-    expect(r).toMatchObject({ ok: true, restored: [X.id] });
+    expect(r).toMatchObject({ ok: true, restored: [SCHEMA_X.id] });
     expect(await pathIn(w)).toBe('/edit');
-    expect(await w.fileOf(X.id)).toBe(X.file);
+    expect(await w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect(await copies(w)).toEqual([]);
   });
   it('a newer version: refused, whole, no entry', async () => {
-    const { w, r } = await swapped(NEWER, (one) => one.contracts(X.id, '/edit'));
+    const { w, r } = await swapped(NEWER, (one) => one.contracts(SCHEMA_X.id, '/edit'));
 
     expect(r).toMatchObject({ ok: false, error: { code: 'newer_version' }, isWritten: false });
     expect(await w.get(XC)).toBe(NEWER);
-    expect(await w.fileOf(X.id)).toBeUndefined();
+    expect(await w.fileOf(SCHEMA_X.id)).toBeUndefined();
   });
   it('"Start over": the empty file lies there in the end, one copy of the same bytes', async () => {
-    const { w, r } = await swapped(OLD, (one) => one.startOver(X.id));
+    const { w, r } = await swapped(OLD, (one) => one.startOver(SCHEMA_X.id));
 
     expect(r).toMatchObject({ ok: true });
-    expect(JSON.parse(await w.get(XC))).toMatchObject({ schemaId: X.id, edges: {} });
+    expect(JSON.parse(await w.get(XC))).toMatchObject({ schemaId: SCHEMA_X.id, edges: {} });
     expect(await copies(w)).toEqual([OLD]);
   });
 });
@@ -258,12 +289,12 @@ it.each<[string, string]>([
     await dropEntry(w);
     await w.put(XC, back);
   });
-  const r = await one.contracts(X.id, '/edit', { kind: 'absent' });
+  const result = await one.contracts(SCHEMA_X.id, '/edit', { kind: 'absent' });
   const all = await copies(w);
 
   expect(all.sort()).toEqual([...new Set(['{oops', back])].sort());
-  expect(r).toMatchObject({ ok: true });
-  const { aside } = (r as { value: { aside: string } }).value;
+  expect(result).toMatchObject({ ok: true });
+  const { aside } = (result as { value: { aside: string } }).value;
 
   expect(await w.inner.readText(aside)).toBe('{oops');
   expect(await pathIn(w)).toBe('/edit');

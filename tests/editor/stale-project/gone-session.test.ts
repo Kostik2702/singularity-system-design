@@ -7,36 +7,36 @@ import { createProjectSession } from '@/features/editor/screen/project-session';
 import { runExport } from '@/features/export/export-files';
 import {
   KINDS,
-  V,
-  X,
-  Y,
-  Z,
+  SCHEMA_V,
+  SCHEMA_X,
+  SCHEMA_Y,
+  SCHEMA_Z,
   cleanup,
   contractsAt,
   dropEntry,
   idsOnDisk,
   occupy,
   take,
-  world,
+  createWorld,
 } from '@tests/storage/stale-project/gone';
 import type { Kind } from '@tests/storage/stale-project/gone';
-import { schemaOf, text } from '@tests/storage/stale-project/support';
+import { schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Seed, World } from '@tests/storage/stale-project/support';
 import { until } from './stage';
 
 afterEach(cleanup);
 
-async function sit(kind: Kind = 'memory', seeds: Seed[] = [X, Y, Z]) {
-  const w = await world(kind, seeds);
+async function sit(kind: Kind = 'memory', seeds: Seed[] = [SCHEMA_X, SCHEMA_Y, SCHEMA_Z]) {
+  const world = await createWorld(kind, seeds);
 
   for (const one of seeds) {
     const sheet = schemaOf(one.id, one.name) as unknown as { edges: object[] };
-    const edges = sheet.edges.map((e) => ({ ...e, contractCount: 1 }));
+    const edges = sheet.edges.map((edge) => ({ ...edge, contractCount: 1 }));
 
-    await w.put(one.file, text({ ...sheet, edges }));
+    await world.put(one.file, toJsonText({ ...sheet, edges }));
   }
 
-  const { st, project } = await w.open();
+  const { st, project } = await world.open();
   const session = createProjectSession({
     storage: st,
     initial: project,
@@ -52,11 +52,11 @@ async function sit(kind: Kind = 'memory', seeds: Seed[] = [X, Y, Z]) {
   let place = 40;
 
   return {
-    w,
+    w: world,
     st,
     session,
     snap,
-    list: () => snap().project.manifest.schemas.map((e) => e.id),
+    list: () => snap().project.manifest.schemas.map((listedEntry) => listedEntry.id),
     open: () => snap().session?.schemaId ?? null,
     error: () => {
       const notice = snap().notice;
@@ -78,74 +78,82 @@ async function sit(kind: Kind = 'memory', seeds: Seed[] = [X, Y, Z]) {
 
       return place;
     },
-    calls: () => st.log.map((c) => `${c.op} ${c.path.slice(w.dir.length + 1)}`),
+    calls: () => st.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`),
   };
 }
 
 type Seat = Awaited<ReturnType<typeof sit>>;
-const placeIn = async (w: World, rel: string) =>
-  (JSON.parse(await w.get(rel)) as { layout: { nodes: { n_1: { x: number } } } }).layout.nodes.n_1
-    .x;
+
+async function placeIn(world: World, rel: string) {
+  return (JSON.parse(await world.get(rel)) as { layout: { nodes: { n_1: { x: number } } } }).layout
+    .nodes.n_1.x;
+}
 
 describe.each(KINDS)('SSD-796 and a loss: the entry of Y names x.json: %s', (kind) => {
   /** Y opened, then its entry put to the file of X; `there`: its own file stays. */
-  const point = async (s: Seat, there: boolean) => {
-    await s.w.edit((all) => all.map((e) => (e.id === Y.id ? { ...e, file: X.file } : e)));
+  const point = async (seat: Seat, there: boolean) => {
+    await seat.w.edit((all) =>
+      all.map((listedEntry) =>
+        listedEntry.id === SCHEMA_Y.id ? { ...listedEntry, file: SCHEMA_X.file } : listedEntry,
+      ),
+    );
 
     if (!there) {
-      await s.w.remove(Y.file);
+      await seat.w.remove(SCHEMA_Y.file);
     }
 
-    return s.w.get(X.file);
+    return seat.w.get(SCHEMA_X.file);
   };
 
   it.each([true, false])('Y is closed (y.json there: %s)', async (there) => {
-    const s = await sit(kind);
-    const x = await point(s, there);
+    const seat = await sit(kind);
+    const x = await point(seat, there);
 
-    expect(await s.session.rename(Z.id, 'Новая')).toEqual({ ok: true });
-    expect([...s.list()].sort()).toEqual((there ? [X.id, Y.id, Z.id] : [X.id, Z.id]).sort());
-    expect(s.snap().notice).toBeNull();
+    expect(await seat.session.rename(SCHEMA_Z.id, 'Новая')).toEqual({ ok: true });
+    expect([...seat.list()].sort()).toEqual(
+      (there ? [SCHEMA_X.id, SCHEMA_Y.id, SCHEMA_Z.id] : [SCHEMA_X.id, SCHEMA_Z.id]).sort(),
+    );
+    expect(seat.snap().notice).toBeNull();
 
     if (there) {
-      await s.select(Y.id);
-      expect(s.open()).toBe(Y.id);
+      await seat.select(SCHEMA_Y.id);
+      expect(seat.open()).toBe(SCHEMA_Y.id);
     }
 
-    expect(await s.w.get(X.file)).toBe(x);
-    await s.w.healthy();
+    expect(await seat.w.get(SCHEMA_X.file)).toBe(x);
+    await seat.w.healthy();
   });
   it.each([true, false])('Y is open without edits (y.json there: %s)', async (there) => {
-    const s = await sit(kind);
+    const seat = await sit(kind);
 
-    await s.select(Y.id);
-    const x = await point(s, there);
+    await seat.select(SCHEMA_Y.id);
+    const x = await point(seat, there);
 
-    expect(await s.session.rename(Z.id, 'Новая')).toEqual({ ok: true });
-    expect(s.open()).toBe(Y.id);
-    expect(s.list()).toContain(Y.id);
-    await s.select(X.id);
-    expect(s.list().includes(Y.id)).toBe(there);
-    expect(await s.w.get(X.file)).toBe(x);
-    await s.w.healthy();
+    expect(await seat.session.rename(SCHEMA_Z.id, 'Новая')).toEqual({ ok: true });
+    expect(seat.open()).toBe(SCHEMA_Y.id);
+    expect(seat.list()).toContain(SCHEMA_Y.id);
+    await seat.select(SCHEMA_X.id);
+    expect(seat.list().includes(SCHEMA_Y.id)).toBe(there);
+    expect(await seat.w.get(SCHEMA_X.file)).toBe(x);
+    await seat.w.healthy();
   });
   it.each([true, false])('Y is open with edits (y.json there: %s)', async (there) => {
-    const s = await sit(kind);
+    const seat = await sit(kind);
 
-    await s.select(Y.id);
-    const x = await point(s, there);
-    const place = await s.edit();
+    await seat.select(SCHEMA_Y.id);
+    const x = await point(seat, there);
+    const place = await seat.edit();
 
-    expect(s.snap().session!.persistence.status).toBe('saved');
-    const file = (await s.w.fileOf(Y.id))!;
+    expect(seat.snap().session!.persistence.status).toBe('saved');
+    const file = (await seat.w.fileOf(SCHEMA_Y.id))!;
 
-    expect(file).not.toBe(X.file);
-    expect(await placeIn(s.w, file)).toBe(place);
-    expect(await s.w.get(X.file)).toBe(x);
-    expect(s.list().filter((id) => id === Y.id)).toEqual([Y.id]);
-    await s.select(X.id);
-    expect([...s.list()].sort()).toEqual([X.id, Y.id, Z.id].sort());
-    await s.w.healthy();
+    expect(file).not.toBe(SCHEMA_X.file);
+    expect(await placeIn(seat.w, file)).toBe(place);
+    expect(await seat.w.get(SCHEMA_X.file)).toBe(x);
+    expect(seat.list().filter((id) => id === SCHEMA_Y.id)).toEqual([SCHEMA_Y.id]);
+    await seat.select(SCHEMA_X.id);
+    expect([...seat.list()].sort()).toEqual([SCHEMA_X.id, SCHEMA_Y.id, SCHEMA_Z.id].sort());
+    await seat.w.healthy();
   });
 });
 
@@ -165,9 +173,9 @@ describe('a walk of two programs: after every write the list is that of project.
 
   it.each(Array.from({ length: 60 }, (_, i) => i + 1))('walk %i', async (seed) => {
     const next = random(seed);
-    const one = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
-    const s = await sit('memory', [X, Y, Z, V]);
-    const { w, session } = s;
+    const one = <Item>(list: readonly Item[]): Item => list[Math.floor(next() * list.length)]!;
+    const seat = await sit('memory', [SCHEMA_X, SCHEMA_Y, SCHEMA_Z, SCHEMA_V]);
+    const { w, session } = seat;
     const whole = new Map<string, { file: string; name: string; sheet: string }>();
     const steps: string[] = [];
     const outside = async () => {
@@ -184,7 +192,7 @@ describe('a walk of two programs: after every write the list is that of project.
           return;
         }
 
-        if (entries.some((e) => e.file === was!.file)) {
+        if (entries.some((listedEntry) => listedEntry.file === was!.file)) {
           return;
         }
 
@@ -222,7 +230,7 @@ describe('a walk of two programs: after every write the list is that of project.
     };
 
     const inside = async (): Promise<boolean> => {
-      const shown = s.list();
+      const shown = seat.list();
       const target = shown.length > 0 ? one(shown) : null;
       const kind = one(['rename', 'rename', 'create', 'remove', 'select', 'edit', 'edit']);
 
@@ -233,17 +241,18 @@ describe('a walk of two programs: after every write the list is that of project.
       }
 
       if (kind === 'edit') {
-        if (s.open() === null) {
+        if (seat.open() === null) {
           return false;
         }
 
         // a new schema has no node to move
-        s.snap()
+        seat
+          .snap()
           .session!.store.getState()
           .dispatch({ type: 'renameSchema', name: `e${steps.length}` });
-        await s.snap().session!.persistence.save();
+        await seat.snap().session!.persistence.save();
 
-        return s.snap().session!.persistence.status === 'saved';
+        return seat.snap().session!.persistence.status === 'saved';
       }
 
       if (target === null) {
@@ -258,7 +267,7 @@ describe('a walk of two programs: after every write the list is that of project.
         return (await session.remove(target)).ok;
       }
 
-      await s.select(target);
+      await seat.select(target);
 
       return false;
     };
@@ -268,72 +277,76 @@ describe('a walk of two programs: after every write the list is that of project.
         await outside();
       }
 
-      const listed = s.list();
+      const listed = seat.list();
       const wrote = await inside();
 
-      await until(() => expect(s.snap().isBusy).toBe(false));
+      await until(() => expect(seat.snap().isBusy).toBe(false));
       const why = steps.join(' | ');
       const disk = await idsOnDisk(w);
-      const open = s.open();
+      const open = seat.open();
 
       if (wrote) {
         const away = open !== null && !disk.includes(open) ? [open] : [];
 
-        met.left += listed.filter((id) => !s.list().includes(id)).length;
+        met.left += listed.filter((id) => !seat.list().includes(id)).length;
         met.away += away.length;
         // after a deletion the neighbour is opened, and what its opening found is taken in as well
-        expect(s.list(), why).toEqual([...disk, ...away]);
+        expect(seat.list(), why).toEqual([...disk, ...away]);
       }
 
       // whatever happened, a schema of project.json that was listed is listed
       const kept = listed.filter((id) => disk.includes(id));
 
       expect(
-        kept.filter((id) => !s.list().includes(id)),
+        kept.filter((id) => !seat.list().includes(id)),
         why,
       ).toEqual([]);
-      expect(new Set(s.list()).size, why).toBe(s.list().length);
-      expect(s.snap().project.manifest.id).toBe('prj_1');
+      expect(new Set(seat.list()).size, why).toBe(seat.list().length);
+      expect(seat.snap().project.manifest.id).toBe('prj_1');
     }
   });
 });
 
 describe('S-34 nothing is lost: the calls are those made before the ticket (taken on 176db14)', () => {
-  const XC = contractsAt(X);
-  const requested = (s: Seat) => ({
-    storage: s.st,
-    project: s.snap().project,
-    schema: s.snap().session!.store.getState().schema,
+  const XC = contractsAt(SCHEMA_X);
+  const requested = (seat: Seat) => ({
+    storage: seat.st,
+    project: seat.snap().project,
+    schema: seat.snap().session!.store.getState().schema,
     scope: 'wholeProject' as const,
     format: 'svg' as const,
-    folder: `${s.w.dir}/export`,
+    folder: `${seat.w.dir}/export`,
     labels: { nodes: 'n', edges: 'e', notes: 'o', schemas: 's', fields: {} },
     renderer: { png: async () => new Uint8Array(1), svg: async () => '<svg/>' },
-    readContracts: () => s.snap().session!.contracts.readForExport(),
+    readContracts: () => seat.snap().session!.contracts.readForExport(),
   });
-  const over = async (s: Seat) => {
-    const { contracts, store } = s.snap().session!;
+  const over = async (seat: Seat) => {
+    const { contracts, store } = seat.snap().session!;
 
     await contracts.enter();
     expect(store.getState().contracts.kind).toBe('blocked');
-    s.st.log = [];
+    seat.st.log = [];
     expect(await contracts.startOver()).not.toBeNull();
   };
 
-  const ACTS: Record<string, (s: Seat) => Promise<unknown>> = {
-    'edits the sheet of X': (s) => s.edit(),
-    'creates W': async (s) => expect(await s.session.create('w')).toEqual({ ok: true }),
-    'renames X, the open one': async (s) =>
-      expect(await s.session.rename(X.id, 'n')).toEqual({ ok: true }),
-    'renames Z': async (s) => expect(await s.session.rename(Z.id, 'n')).toEqual({ ok: true }),
-    'deletes X, the open one': async (s) => {
-      expect(await s.session.remove(X.id)).toEqual({ ok: true });
-      expect(s.open()).toBe(Y.id);
+  const ACTS: Record<string, (seat: Seat) => Promise<unknown>> = {
+    'edits the sheet of X': (seat) => seat.edit(),
+    'creates W': async (seat) => expect(await seat.session.create('w')).toEqual({ ok: true }),
+    'renames X, the open one': async (seat) =>
+      expect(await seat.session.rename(SCHEMA_X.id, 'n')).toEqual({ ok: true }),
+    'renames Z': async (seat) =>
+      expect(await seat.session.rename(SCHEMA_Z.id, 'n')).toEqual({ ok: true }),
+    'deletes X, the open one': async (seat) => {
+      expect(await seat.session.remove(SCHEMA_X.id)).toEqual({ ok: true });
+      expect(seat.open()).toBe(SCHEMA_Y.id);
     },
-    'opens Z': (s) => s.select(Z.id),
-    'starts over, no file': async (s) => (await s.w.remove(XC), await over(s)),
-    'starts over, a damaged file': async (s) => (await s.w.put(XC, 'not json'), await over(s)),
-    'exports the project': (s) => runExport(requested(s)),
+    'opens Z': (seat) => seat.select(SCHEMA_Z.id),
+    'starts over, no file': async (seat) => (await seat.w.remove(XC), await over(seat)),
+    'starts over, a damaged file': async (seat) => (
+      await seat.w.put(XC, 'not json'),
+      await over(seat)
+    ),
+    'exports the project': (seat) => runExport(requested(seat)),
   };
   const REFERENCE: Record<string, string[]> = {
     'edits the sheet of X': [
@@ -407,11 +420,11 @@ describe('S-34 nothing is lost: the calls are those made before the ticket (take
   it('has a list for every action', () =>
     expect(Object.keys(REFERENCE)).toEqual(Object.keys(ACTS)));
   it.each(Object.keys(ACTS))('%s', async (label) => {
-    const s = await sit();
+    const seat = await sit();
 
-    s.st.log = [];
-    await ACTS[label]!(s);
-    const calls = s.calls().map((c) => c.replace(/\d{8}T\d{6}Z/, '<stamp>'));
+    seat.st.log = [];
+    await ACTS[label]!(seat);
+    const calls = seat.calls().map((call) => call.replace(/\d{8}T\d{6}Z/, '<stamp>'));
 
     expect(calls).toEqual(REFERENCE[label]);
   });

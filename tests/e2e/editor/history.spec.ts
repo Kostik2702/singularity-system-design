@@ -12,22 +12,29 @@ import {
   selectNode,
   setName,
   setType,
-  snapshot,
+  takeSnapshot,
   tid,
   type Snapshot,
 } from './support';
 
 test.use({ locale: 'en-US' });
 
-const undo = (page: Page) => tid(page, 'btn-undo');
-const redo = (page: Page) => tid(page, 'btn-redo');
-const byId = (page: Page, id: string): Locator =>
-  page.locator(`[data-testid=canvas-node][data-node-id="${id}"]`);
+function undo(page: Page) {
+  return tid(page, 'btn-undo');
+}
+
+function redo(page: Page) {
+  return tid(page, 'btn-redo');
+}
+
+function byId(page: Page, id: string): Locator {
+  return page.locator(`[data-testid=canvas-node][data-node-id="${id}"]`);
+}
 
 async function dragNode(page: Page, node: Locator, dx: number, dy: number, steps = 30) {
-  const b = (await node.boundingBox())!;
-  const x = b.x + b.width / 2;
-  const y = b.y + b.height / 2;
+  const nodeBox = (await node.boundingBox())!;
+  const x = nodeBox.x + nodeBox.width / 2;
+  const y = nodeBox.y + nodeBox.height / 2;
 
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -51,18 +58,27 @@ test.describe('Редактор: история и счётчики', () => {
 
     // сначала занимаем лист: положение первого узла проверяет отдельно E4d
     const ids = { a: '', b: '', c: '', d: '', e: '' };
-    const states: Snapshot[] = [await snapshot(page)];
+    const states: Snapshot[] = [await takeSnapshot(page)];
     const log: string[] = [];
 
     const actions: [string, () => Promise<void>][] = [
-      ['1 создать Client A', async () => void (ids.a = await dropAndId(page, 'client', 60, 120))],
+      [
+        '1 создать Client A',
+        async () => {
+          ids.a = await dropAndId(page, 'client', 60, 120);
+        },
+      ],
       [
         '2 создать Service B',
-        async () => void (ids.b = await dropAndId(page, 'service', 400, 120)),
+        async () => {
+          ids.b = await dropAndId(page, 'service', 400, 120);
+        },
       ],
       [
         '3 создать Database C',
-        async () => void (ids.c = await dropAndId(page, 'database', 740, 120)),
+        async () => {
+          ids.c = await dropAndId(page, 'database', 740, 120);
+        },
       ],
       [
         '4 переименовать A',
@@ -101,7 +117,12 @@ test.describe('Редактор: история и счётчики', () => {
           await setType(page, 'Async');
         },
       ],
-      ['11 создать Queue D', async () => void (ids.d = await dropAndId(page, 'queue', 400, 560))],
+      [
+        '11 создать Queue D',
+        async () => {
+          ids.d = await dropAndId(page, 'queue', 400, 560);
+        },
+      ],
       [
         '12 связь B-D',
         async () => connect(page, byId(page, ids.b), 'bottom', byId(page, ids.d), 'top'),
@@ -120,7 +141,12 @@ test.describe('Редактор: история и счётчики', () => {
           await setType(page, 'External');
         },
       ],
-      ['15 создать Note E', async () => void (ids.e = await dropAndId(page, 'note', 60, 560))],
+      [
+        '15 создать Note E',
+        async () => {
+          ids.e = await dropAndId(page, 'note', 60, 560);
+        },
+      ],
       [
         '16 удалить C (со связью B-C)',
         async () => {
@@ -158,10 +184,12 @@ test.describe('Редактор: история и счётчики', () => {
       await blank(page);
       await run();
       await blank(page);
-      const s = await snapshot(page);
+      const snapshot = await takeSnapshot(page);
 
-      expect(s, `действие «${name}» ничего не изменило`).not.toEqual(states[states.length - 1]);
-      states.push(s);
+      expect(snapshot, `действие «${name}» ничего не изменило`).not.toEqual(
+        states[states.length - 1],
+      );
+      states.push(snapshot);
       log.push(name);
     }
 
@@ -173,9 +201,11 @@ test.describe('Редактор: история и счётчики', () => {
     // назад: после k-й отмены лист равен состоянию до действия 20-k+1
     await blank(page);
 
-    for (let k = 19; k >= 0; k--) {
+    for (let index = 19; index >= 0; index--) {
       await undo(page).click();
-      await expect.poll(() => snapshot(page), `отмена до состояния ${k}`).toEqual(states[k]);
+      await expect
+        .poll(() => takeSnapshot(page), `отмена до состояния ${index}`)
+        .toEqual(states[index]);
     }
 
     await expect(undo(page)).toBeDisabled();
@@ -183,9 +213,11 @@ test.describe('Редактор: история и счётчики', () => {
     await expect(redo(page)).toBeEnabled();
 
     // вперёд
-    for (let k = 1; k <= 20; k++) {
+    for (let index = 1; index <= 20; index++) {
       await redo(page).click();
-      await expect.poll(() => snapshot(page), `повтор до состояния ${k}`).toEqual(states[k]);
+      await expect
+        .poll(() => takeSnapshot(page), `повтор до состояния ${index}`)
+        .toEqual(states[index]);
     }
 
     await expect(redo(page)).toBeDisabled();
@@ -193,14 +225,14 @@ test.describe('Редактор: история и счётчики', () => {
     await expect(tid(page, 'edge-count')).toContainText('1');
 
     // и ещё раз туда и обратно на половину пути: расхождений не накопилось
-    for (let k = 19; k >= 10; k--) {
+    for (let index = 19; index >= 10; index--) {
       await undo(page).click();
-      await expect.poll(() => snapshot(page)).toEqual(states[k]);
+      await expect.poll(() => takeSnapshot(page)).toEqual(states[index]);
     }
 
-    for (let k = 11; k <= 20; k++) {
+    for (let index = 11; index <= 20; index++) {
       await redo(page).click();
-      await expect.poll(() => snapshot(page)).toEqual(states[k]);
+      await expect.poll(() => takeSnapshot(page)).toEqual(states[index]);
     }
   });
 
@@ -238,26 +270,26 @@ test.describe('Редактор: история и счётчики', () => {
     await dropNode(page, 'client', 500, 300);
     await blank(page);
     const node = byId(page, first);
-    const before = await snapshot(page);
+    const before = await takeSnapshot(page);
     const start = (await node.boundingBox())!;
 
     await dragNode(page, node, 240, 160, 40); // 40 движений мыши
 
-    const moved = await snapshot(page);
+    const moved = await takeSnapshot(page);
     const end = (await node.boundingBox())!;
 
     expect(end.x - start.x).toBeGreaterThan(150);
     expect(end.y - start.y).toBeGreaterThan(100);
     await undo(page).click(); // одна отмена — исходное положение
-    await expect.poll(() => snapshot(page)).toEqual(before);
+    await expect.poll(() => takeSnapshot(page)).toEqual(before);
     await redo(page).click(); // один повтор — конечное положение
-    await expect.poll(() => snapshot(page)).toEqual(moved);
+    await expect.poll(() => takeSnapshot(page)).toEqual(moved);
     await undo(page).click();
-    await expect.poll(() => snapshot(page)).toEqual(before);
+    await expect.poll(() => takeSnapshot(page)).toEqual(before);
     // следующая отмена откатывает уже создание второго узла, а не часть движения
     await undo(page).click();
     await expect(nodes(page)).toHaveCount(1);
-    await expect.poll(async () => (await snapshot(page)).nodes[0]?.id).toBe(first);
+    await expect.poll(async () => (await takeSnapshot(page)).nodes[0]?.id).toBe(first);
     expect((await byId(page, first).boundingBox())!.x).toBe(start.x);
   });
 
@@ -276,27 +308,27 @@ test.describe('Редактор: история и счётчики', () => {
 
   test('E19, П9: счётчики равны числу узлов и связей после каждого действия', async ({ page }) => {
     await openEmptySheet(page);
-    const check = async (n: number, e: number, why: string) => {
-      await expect(nodes(page), why).toHaveCount(n);
-      await expect(edges(page), why).toHaveCount(e);
-      expect(await numberIn(tid(page, 'node-count')), `${why}: узлы`).toBe(n);
-      expect(await numberIn(tid(page, 'edge-count')), `${why}: связи`).toBe(e);
+    const check = async (count: number, expected: number, why: string) => {
+      await expect(nodes(page), why).toHaveCount(count);
+      await expect(edges(page), why).toHaveCount(expected);
+      expect(await numberIn(tid(page, 'node-count')), `${why}: узлы`).toBe(count);
+      expect(await numberIn(tid(page, 'edge-count')), `${why}: связи`).toBe(expected);
     };
 
     await check(0, 0, 'пустой лист');
-    const a = await dropAndId(page, 'client', 100, 150);
+    const firstId = await dropAndId(page, 'client', 100, 150);
 
     await check(1, 0, 'узел 1');
-    const b = await dropAndId(page, 'service', 500, 150);
+    const secondId = await dropAndId(page, 'service', 500, 150);
 
     await check(2, 0, 'узел 2');
-    await connect(page, byId(page, a), 'right', byId(page, b), 'left');
+    await connect(page, byId(page, firstId), 'right', byId(page, secondId), 'left');
     await check(2, 1, 'связь');
-    const c = await dropAndId(page, 'database', 500, 450);
+    const nodeId = await dropAndId(page, 'database', 500, 450);
 
-    await connect(page, byId(page, b), 'bottom', byId(page, c), 'top');
+    await connect(page, byId(page, secondId), 'bottom', byId(page, nodeId), 'top');
     await check(3, 2, 'узел 3 и связь');
-    await selectNode(page, byId(page, b));
+    await selectNode(page, byId(page, secondId));
     await tid(page, 'inspector-delete').click();
     await check(2, 0, 'удалён узел со связями');
     await undo(page).click();
@@ -304,7 +336,7 @@ test.describe('Редактор: история и счётчики', () => {
     await redo(page).click();
     await check(2, 0, 'повтор удаления');
     // формулировка единственного числа
-    await selectNode(page, byId(page, a));
+    await selectNode(page, byId(page, firstId));
     await tid(page, 'inspector-delete').click();
     await check(1, 0, 'один узел');
     await expect(tid(page, 'node-count')).toHaveText(/\b1 node\b(?!s)/);
@@ -330,11 +362,11 @@ test.describe('Редактор: история и счётчики', () => {
     expect(modified).toBe(today);
     await expect(stamp).toBeVisible();
     // штамп в правом нижнем углу листа
-    const c = (await canvasOf(page).boundingBox())!;
-    const s = (await stamp.boundingBox())!;
+    const canvasBox = (await canvasOf(page).boundingBox())!;
+    const box = (await stamp.boundingBox())!;
 
-    expect(s.x + s.width / 2).toBeGreaterThan(c.x + c.width / 2);
-    expect(s.y + s.height / 2).toBeGreaterThan(c.y + c.height / 2);
+    expect(box.x + box.width / 2).toBeGreaterThan(canvasBox.x + canvasBox.width / 2);
+    expect(box.y + box.height / 2).toBeGreaterThan(canvasBox.y + canvasBox.height / 2);
 
     // вторая схема: номер листа «2 of 2» у неё, и «1 of 2» у первой
     await tid(page, 'create-schema').click();

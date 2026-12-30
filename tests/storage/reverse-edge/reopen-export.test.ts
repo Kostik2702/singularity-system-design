@@ -17,7 +17,7 @@ import { openProject } from '@/storage/projects';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { runExport } from '@/features/export/export-files';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
-import { ok, reverse, settle, until, world, type World } from './support';
+import { ok, reverse, settle, until, createWorld, type World } from './support';
 
 beforeAll(() => initI18n('en'));
 
@@ -26,35 +26,49 @@ const BENDS = [
   { x: 120, y: 20 },
   { x: 130, y: 30 },
 ];
-const X = 'Order side keeps the list';
-const Y = 'Billing side answers in 1 s';
-const withPorts = (s: SchemaFile): SchemaFile => ({
-  ...s,
-  edges: s.edges.map((e) =>
-    e.id === 'web'
-      ? { ...e, from: { node: 'order', port: 'right' }, to: { node: 'billing', port: 'left' } }
-      : e,
-  ),
-  layout: { ...s.layout, edges: { ...s.layout.edges, web: { waypoints: BENDS } } },
-});
-const withResponsibility = (d: ContractsFile): ContractsFile => ({
-  ...d,
-  edges: {
-    ...d.edges,
-    web: d.edges.web!.map((c, i) =>
-      i === 0 ? ({ ...(c as object), responsibility: { from: X, to: Y } } as typeof c) : c,
+const NAME_X = 'Order side keeps the list';
+const NAME_Y = 'Billing side answers in 1 s';
+
+function withPorts(schema: SchemaFile): SchemaFile {
+  return {
+    ...schema,
+    edges: schema.edges.map((edge) =>
+      edge.id === 'web'
+        ? { ...edge, from: { node: 'order', port: 'right' }, to: { node: 'billing', port: 'left' } }
+        : edge,
     ),
-  },
-});
+    layout: { ...schema.layout, edges: { ...schema.layout.edges, web: { waypoints: BENDS } } },
+  };
+}
+
+function withResponsibility(doc: ContractsFile): ContractsFile {
+  return {
+    ...doc,
+    edges: {
+      ...doc.edges,
+      web: doc.edges.web!.map((contract, i) => {
+        if (i === 0) {
+          return {
+            ...(contract as object),
+            responsibility: { from: NAME_X, to: NAME_Y },
+          } as typeof contract;
+        }
+
+        return contract;
+      }),
+    },
+  };
+}
+
 const LABELS = { nodes: 'Nodes', edges: 'Edges', notes: 'Notes', schemas: 'Schemas', fields: {} };
 const sheets: SheetRenderer = { png: async () => new Uint8Array([1]), svg: async () => '<svg/>' };
 
 /** A fresh session over the project as it lies on disk (a new adapter: nothing is shared with the first one). */
-async function reopen(w: World) {
-  const a = new NodeFsAdapter();
-  const project = ok(await openProject(a, w.dir));
+async function reopen(world: World) {
+  const adapter = new NodeFsAdapter();
+  const project = ok(await openProject(adapter, world.dir));
   const session = createProjectSession({
-    storage: a,
+    storage: adapter,
     initial: project,
     isAutosaveOn: () => false,
     onLeave: vi.fn(),
@@ -62,22 +76,22 @@ async function reopen(w: World) {
 
   session.start();
   await settle();
-  await until(() => expect(session.getSnapshot().session?.schemaId).toBe(w.id));
+  await until(() => expect(session.getSnapshot().session?.schemaId).toBe(world.id));
 
-  return { a, project, open: () => session.getSnapshot().session! };
+  return { a: adapter, project, open: () => session.getSnapshot().session! };
 }
 
-async function exportMd(r: Awaited<ReturnType<typeof reopen>>, folder: string) {
+async function exportMd(reopened: Awaited<ReturnType<typeof reopen>>, folder: string) {
   const written = await runExport({
-    storage: r.a,
-    project: r.project,
-    schema: r.open().store.getState().schema,
+    storage: reopened.a,
+    project: reopened.project,
+    schema: reopened.open().store.getState().schema,
     scope: 'currentDiagram',
     format: 'markdown',
     folder,
     labels: LABELS,
     renderer: sheets,
-    readContracts: () => r.open().contracts.readForExport(),
+    readContracts: () => reopened.open().contracts.readForExport(),
   });
 
   expect(written).toHaveLength(1);
@@ -85,40 +99,45 @@ async function exportMd(r: Awaited<ReturnType<typeof reopen>>, folder: string) {
   return fs.readFile(written[0]!, 'utf8');
 }
 
-const lines = (md: string) => md.split('\n');
+function lines(md: string) {
+  return md.split('\n');
+}
+
 /** The position of each needle in the text, in order; -1 for a missing one. */
-const order = (md: string, needles: string[]) => needles.map((n) => md.indexOf(n));
+function order(md: string, needles: string[]) {
+  return needles.map((needle) => md.indexOf(needle));
+}
 
 describe('A: reversal -> Save -> reopen -> export', () => {
   it('control before the reversal: the export says order → billing and keeps each responsibility under its node', async () => {
-    const w = await world({ schema: withPorts, doc: withResponsibility });
-    const md = await exportMd(await reopen(w), path.join(w.dir, '..', 'out0'));
+    const world = await createWorld({ schema: withPorts, doc: withResponsibility });
+    const md = await exportMd(await reopen(world), path.join(world.dir, '..', 'out0'));
 
     expect(lines(md)).toContain('- order → billing, HTTP.');
     expect(lines(md)).not.toContain('- billing → order, HTTP.');
     const at = order(md, [
       'Responsibility: order (initiator)',
-      X,
+      NAME_X,
       'Responsibility: billing (provider)',
-      Y,
+      NAME_Y,
     ]);
 
     expect(at.every((i) => i >= 0)).toBe(true);
-    expect([...at].sort((p, q) => p - q)).toEqual(at);
+    expect([...at].sort((left, right) => left - right)).toEqual(at);
     expect(lines(md)).toContain('- orders → billing, Async.');
     expect(md).toContain('**Responsibility: billing (reads)**');
   });
 
   it('A1: the reopened project has B -> A with swapped ports, reversed bends, contracts in place and swapped responsibility', async () => {
-    const w = await world({ schema: withPorts, doc: withResponsibility });
+    const world = await createWorld({ schema: withPorts, doc: withResponsibility });
 
-    reverse(w, 'web');
-    reverse(w, 'in');
-    await w.open().persistence.save();
-    expect(w.open().store.getState().isDirty).toBe(false);
-    const r = await reopen(w);
-    const schema = r.open().store.getState().schema;
-    const web = schema.edges.find((e) => e.id === 'web')!;
+    reverse(world, 'web');
+    reverse(world, 'in');
+    await world.open().persistence.save();
+    expect(world.open().store.getState().isDirty).toBe(false);
+    const reopened = await reopen(world);
+    const schema = reopened.open().store.getState().schema;
+    const web = schema.edges.find((edge) => edge.id === 'web')!;
 
     expect({ from: web.from, to: web.to, count: web.contractCount }).toEqual({
       from: { node: 'billing', port: 'left' },
@@ -126,11 +145,11 @@ describe('A: reversal -> Save -> reopen -> export', () => {
       count: 2,
     });
     expect(schema.layout.edges.web!.waypoints).toEqual([...BENDS].reverse());
-    const inEdge = schema.edges.find((e) => e.id === 'in')!;
+    const inEdge = schema.edges.find((edge) => edge.id === 'in')!;
 
     expect(`${inEdge.from.node}>${inEdge.to.node}`).toBe('billing>orders');
-    await r.open().contracts.enter();
-    const phase = r.open().store.getState().contracts;
+    await reopened.open().contracts.enter();
+    const phase = reopened.open().store.getState().contracts;
 
     expect(phase.kind).toBe('ready');
 
@@ -142,7 +161,7 @@ describe('A: reversal -> Save -> reopen -> export', () => {
 
     expect({ ids: [h1!.id, h2!.id], resp: h1!.responsibility }).toEqual({
       ids: ['h1', 'h2'],
-      resp: { from: Y, to: X },
+      resp: { from: NAME_Y, to: NAME_X },
     });
     const msg = phase.doc.edges.in![0] as { direction: string; responsibility: unknown };
 
@@ -153,12 +172,12 @@ describe('A: reversal -> Save -> reopen -> export', () => {
   });
 
   it('A2: the Markdown export of the reopened project says billing → order and keeps each responsibility under its own node', async () => {
-    const w = await world({ schema: withPorts, doc: withResponsibility });
+    const world = await createWorld({ schema: withPorts, doc: withResponsibility });
 
-    reverse(w, 'web');
-    reverse(w, 'in');
-    await w.open().persistence.save();
-    const md = await exportMd(await reopen(w), path.join(w.dir, '..', 'out1'));
+    reverse(world, 'web');
+    reverse(world, 'in');
+    await world.open().persistence.save();
+    const md = await exportMd(await reopen(world), path.join(world.dir, '..', 'out1'));
 
     expect(lines(md)).toContain('- billing → order, HTTP.');
     expect(lines(md)).not.toContain('- order → billing, HTTP.');
@@ -166,13 +185,13 @@ describe('A: reversal -> Save -> reopen -> export', () => {
     // billing is now the initiator and its own text follows it; order is the provider with its own text
     const at = order(md, [
       'Responsibility: billing (initiator)',
-      Y,
+      NAME_Y,
       'Responsibility: order (provider)',
-      X,
+      NAME_X,
     ]);
 
     expect(at.every((i) => i >= 0)).toBe(true);
-    expect([...at].sort((p, q) => p - q)).toEqual(at);
+    expect([...at].sort((left, right) => left - right)).toEqual(at);
     expect(md).not.toContain('Responsibility: billing (provider)');
     expect(md).not.toContain('Responsibility: order (initiator)');
     // the queue edge `in`: billing -> orders now, billing keeps its role on the queue (it reads) and its text

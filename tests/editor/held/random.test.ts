@@ -5,22 +5,22 @@
 // failure does not go, one chosen after it does.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { StorageError } from '@/storage/errors';
-import { A, calm, world } from './support';
-import { mouse } from './sheet-press';
+import { A, calm, createWorld } from './support';
+import { mountMouse } from './sheet-press';
 
 const RUNS = 1500;
 const STEPS = 14;
 
 function mulberry32(seed: number): () => number {
-  let a = seed;
+  let state = seed;
 
   return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
 
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -45,20 +45,24 @@ const met = {
   windowClosed: 0,
 };
 
-beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => undefined));
-afterEach(() => void vi.restoreAllMocks());
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 async function run(seed: number): Promise<void> {
   const rand = mulberry32(seed);
-  const pick = (n: number) => Math.floor(rand() * n);
+  const pick = (total: number) => Math.floor(rand() * total);
   const trace: string[] = [];
   const say = (what: string) => `seed ${seed}: ${what}\n${trace.join(' | ')}`;
-  const w = await world();
-  const x = w.now().session!.schemaId;
+  const world = await createWorld();
+  const x = world.now().session!.schemaId;
   const parked: (() => void)[] = [];
   let chaos = true;
 
-  w.disk.before = async (op, path, stage) => {
+  world.disk.before = async (op, path, stage) => {
     if (!chaos || stage !== 'call') {
       return;
     }
@@ -75,11 +79,18 @@ async function run(seed: number): Promise<void> {
   };
 
   /** The names of the project as the successful actions make them. */
-  const model = new Map(w.now().project.manifest.schemas.map((e) => [e.id, e.name] as const));
+  const model = new Map(
+    world.now().project.manifest.schemas.map((entry) => [entry.id, entry.name] as const),
+  );
   const waiting: string[] = [];
   const holds: (() => void)[] = [];
   const problems: string[] = [];
-  const check = (holds: boolean, what: string) => void (holds || problems.push(say(what)));
+  const check = (holds: boolean, what: string) => {
+    if (!holds) {
+      problems.push(say(what));
+    }
+  };
+
   /** The last of the queue may be told a few turns after it is done; that it was done is seen at the end. */
   const toldLate = () => waiting.filter((label) => !again.has(label)).length <= 1;
   /** Second deletions of one schema: nothing is done for them. */
@@ -89,7 +100,7 @@ async function run(seed: number): Promise<void> {
   let chosenAt = 0;
   const failed = () => failures > 0;
   const stopped = () => failures > chosenAt;
-  let told = w.now().notice;
+  let told = world.now().notice;
   let wayOut: string | null = null;
   const chooses = (way: string) => {
     wayOut = way;
@@ -102,17 +113,17 @@ async function run(seed: number): Promise<void> {
 
   let creation: 'runs' | 'ok' | 'failed' = 'runs';
   let zed: string | null = null;
-  let before = w.now().session;
+  let before = world.now().session;
 
-  w.session.subscribe(() => {
-    const { session, project, notice } = w.now();
+  world.session.subscribe(() => {
+    const { session, project, notice } = world.now();
 
     if (notice !== told && ['create', 'rename', 'delete'].includes(notice?.kind ?? '')) {
       failures += 1;
     }
 
     told = notice;
-    zed ??= project.manifest.schemas.find((e) => e.name === 'Zulu')?.id ?? null;
+    zed ??= project.manifest.schemas.find((entry) => entry.name === 'Zulu')?.id ?? null;
 
     if (session === before) {
       return;
@@ -121,7 +132,7 @@ async function run(seed: number): Promise<void> {
     const from = before?.schemaId;
 
     before = session;
-    trace.push(`OPEN ${w.nameOf(session?.schemaId)}`);
+    trace.push(`OPEN ${world.nameOf(session?.schemaId)}`);
     const byDeletion = deletedOf(from);
 
     if (session?.schemaId === zed && !byDeletion && wayOut !== zed) {
@@ -143,7 +154,7 @@ async function run(seed: number): Promise<void> {
   const asked = new Set<string>();
   const deletedOf = (id?: string) => id !== undefined && asked.has(id);
 
-  w.onLeave.mockImplementation(() => {
+  world.onLeave.mockImplementation(() => {
     trace.push('LEFT');
     check(wayOut === 'projects', 'left, though something else was chosen later');
     check(toldLate(), 'left before what was confirmed');
@@ -158,11 +169,11 @@ async function run(seed: number): Promise<void> {
 
   let count = 0;
   const confirm = (what: 'rename' | 'remove') => {
-    const ids = [x, A.id, w.b.id, ...(zed === null ? [] : [zed])];
+    const ids = [x, A.id, world.b.id, ...(zed === null ? [] : [zed])];
     const id = ids[pick(ids.length)]!;
 
     count += 1;
-    const label = `${what} ${count} ${w.nameOf(id) ?? 'gone'}`;
+    const label = `${what} ${count} ${world.nameOf(id) ?? 'gone'}`;
 
     trace.push(label);
     met[creation === 'runs' ? 'confirmedInCreation' : 'confirmedInQueue'] += 1;
@@ -187,25 +198,27 @@ async function run(seed: number): Promise<void> {
 
     const name = `N${count}`;
 
-    void (what === 'rename' ? w.session.rename(id, name) : w.session.remove(id)).then((result) => {
-      trace.push(`${label}: ${result.ok}`);
-      check(waiting[0] === label, `${label} is not carried out in its turn`);
-      waiting.splice(waiting.indexOf(label), 1);
+    void (what === 'rename' ? world.session.rename(id, name) : world.session.remove(id)).then(
+      (result) => {
+        trace.push(`${label}: ${result.ok}`);
+        check(waiting[0] === label, `${label} is not carried out in its turn`);
+        waiting.splice(waiting.indexOf(label), 1);
 
-      if (!result.ok) {
-        met.confirmedFailed += 1;
-        check(result.error !== null, `${label} is lost without a word`);
-        check(w.now().notice !== null, `${label} failed and nothing is told`);
-      } else if (what === 'remove') {
-        model.delete(id);
-      } else {
-        check(model.has(id), `${label}: a deleted schema is renamed`);
-        model.set(id, name);
-      }
-    });
+        if (!result.ok) {
+          met.confirmedFailed += 1;
+          check(result.error !== null, `${label} is lost without a word`);
+          check(world.now().notice !== null, `${label} failed and nothing is told`);
+        } else if (what === 'remove') {
+          model.delete(id);
+        } else {
+          check(model.has(id), `${label}: a deleted schema is renamed`);
+          model.set(id, name);
+        }
+      },
+    );
   };
 
-  void w.session.create('Zulu').then((result) => {
+  void world.session.create('Zulu').then((result) => {
     creation = result.ok ? 'ok' : 'failed';
     trace.push(`created: ${result.ok}`);
 
@@ -232,19 +245,19 @@ async function run(seed: number): Promise<void> {
         break;
       case 3:
         trace.push('begin');
-        holds.push(w.session.holdOpen!());
+        holds.push(world.session.holdOpen!());
         break;
       case 4:
         trace.push('end');
         holds.shift()?.();
         break;
       case 5: {
-        const row = [x, A.id, w.b.id][pick(3)]!;
+        const row = [x, A.id, world.b.id][pick(3)]!;
         // what did not open because of a failure is mostly clicked again
         const same: boolean = stopped() && wayOut !== null && wayOut !== 'projects' && step % 3 > 0;
         const id: string = same ? wayOut! : row;
 
-        trace.push(`choose ${w.nameOf(id) ?? 'gone'}`);
+        trace.push(`choose ${world.nameOf(id) ?? 'gone'}`);
 
         // a schema that is to be deleted by then is another story
         if (asked.has(id)) {
@@ -256,7 +269,7 @@ async function run(seed: number): Promise<void> {
         }
 
         chooses(id);
-        w.session.select(id);
+        world.session.select(id);
         break;
       }
 
@@ -264,14 +277,14 @@ async function run(seed: number): Promise<void> {
         if (rand() < 0.4) {
           trace.push('leave');
           chooses('projects');
-          w.session.leave();
+          world.session.leave();
         }
 
         break;
       case 7:
         trace.push('create');
         met.createdInQueue += 1;
-        void w.session.create('More').then((result) => {
+        void world.session.create('More').then((result) => {
           check(!result.ok && result.error === null, 'a second creation runs in the queue');
         });
         break;
@@ -281,13 +294,13 @@ async function run(seed: number): Promise<void> {
         const already = [...waiting];
         const begun = creation === 'runs';
 
-        void w.session.unsavedWork.flush().then(() => {
-          const over = zed !== null || w.now().notice?.kind === 'create' || creation !== 'runs';
+        void world.session.unsavedWork.flush().then(() => {
+          const over = zed !== null || world.now().notice?.kind === 'create' || creation !== 'runs';
 
           check(!begun || over, 'the window does not wait for the creation');
           // the last one may be told a few turns later
           check(
-            already.filter((l) => waiting.includes(l)).length <= 1,
+            already.filter((line) => waiting.includes(line)).length <= 1,
             'the window does not wait for the queue',
           );
         });
@@ -312,21 +325,21 @@ async function run(seed: number): Promise<void> {
 
     await calm(10);
 
-    if (free() && !w.now().isBusy) {
+    if (free() && !world.now().isBusy) {
       break;
     }
   }
 
   await calm();
   expect(problems[0], problems[0]).toBeUndefined();
-  expect([waiting, w.now().isBusy, creation === 'runs'], say('something never ended')).toEqual([
+  expect([waiting, world.now().isBusy, creation === 'runs'], say('something never ended')).toEqual([
     [],
     false,
     false,
   ]);
-  expect(w.names(), say('the list')).toEqual([...model.values()]);
-  expect(await w.onDisk(), say('the disk')).toEqual([...model.values()]);
-  const now = w.now().session?.schemaId ?? null;
+  expect(world.names(), say('the list')).toEqual([...model.values()]);
+  expect(await world.onDisk(), say('the disk')).toEqual([...model.values()]);
+  const now = world.now().session?.schemaId ?? null;
 
   if (wayOut !== null && stopped()) {
     met.wayOutCancelled += 1;
@@ -343,12 +356,12 @@ async function run(seed: number): Promise<void> {
   }
 
   if (wayOut === 'projects' && !stopped()) {
-    expect(w.onLeave, say('has not left')).toHaveBeenCalledTimes(1);
+    expect(world.onLeave, say('has not left')).toHaveBeenCalledTimes(1);
   }
 
   // a way out that went over the notice takes it off, as any click does
   if (stopped() || (failed() && wayOut === null)) {
-    expect(w.now().notice, say('a failure is not on the screen')).not.toBeNull();
+    expect(world.now().notice, say('a failure is not on the screen')).not.toBeNull();
   }
 
   if (now !== null) {
@@ -388,12 +401,12 @@ const kept = {
  */
 async function runUnsaved(seed: number): Promise<void> {
   const rand = mulberry32(seed);
-  const pick = (n: number) => Math.floor(rand() * n);
+  const pick = (total: number) => Math.floor(rand() * total);
   const trace: string[] = [];
   const say = (what: string) => `seed ${seed}: ${what}\n${trace.join(' | ')}`;
   const autosave = rand() < 0.35;
-  const w = await world({ autosave });
-  const x = w.now().session!.schemaId;
+  const world = await createWorld({ autosave });
+  const x = world.now().session!.schemaId;
   const refuses = autosave && rand() < 0.7;
   const refusesNew = rand() < 0.15;
 
@@ -401,7 +414,7 @@ async function runUnsaved(seed: number): Promise<void> {
   const parked: (() => void)[] = [];
   let chaos = true;
 
-  w.disk.before = async (op, path, stage) => {
+  world.disk.before = async (op, path, stage) => {
     if (stage !== 'call') {
       return;
     }
@@ -430,9 +443,9 @@ async function runUnsaved(seed: number): Promise<void> {
   let left = false;
   const add = () => {
     given += 1;
-    w.addNode(`M${given}`);
+    world.addNode(`M${given}`);
 
-    if (w.now().session!.schemaId !== x) {
+    if (world.now().session!.schemaId !== x) {
       return;
     }
 
@@ -441,16 +454,16 @@ async function runUnsaved(seed: number): Promise<void> {
     trace.push(`edit M${given}`);
   };
 
-  let before = w.now().session;
+  let before = world.now().session;
 
-  w.session.subscribe(() => {
-    const { session } = w.now();
+  world.session.subscribe(() => {
+    const { session } = world.now();
 
     if (session === before) {
       return;
     }
 
-    trace.push(`OPEN ${w.nameOf(session?.schemaId)}`);
+    trace.push(`OPEN ${world.nameOf(session?.schemaId)}`);
 
     if (before?.schemaId === x) {
       kept.leftX += 1;
@@ -462,7 +475,7 @@ async function runUnsaved(seed: number): Promise<void> {
 
     before = session;
   });
-  w.onLeave.mockImplementation(() => {
+  world.onLeave.mockImplementation(() => {
     trace.push('LEFT');
     left = true;
 
@@ -471,7 +484,7 @@ async function runUnsaved(seed: number): Promise<void> {
     }
   });
   const answer = () => {
-    if (w.now().leaveQuestion === null) {
+    if (world.now().leaveQuestion === null) {
       return;
     }
 
@@ -482,21 +495,21 @@ async function runUnsaved(seed: number): Promise<void> {
 
     if (what === 'discard') {
       kept.discarded += 1;
-      allowed = w.now().session?.schemaId === x;
+      allowed = world.now().session?.schemaId === x;
     }
 
-    w.session.answerLeave(what);
+    world.session.answerLeave(what);
   };
 
   /** On the screen or on the disk, or given up by the answer. */
   const nothingLost = async (when: string) => {
-    const { session } = w.now();
-    const file = (await w.files.json('schemas/x.json')) as { nodes: { name: string }[] };
+    const { session } = world.now();
+    const file = (await world.files.json('schemas/x.json')) as { nodes: { name: string }[] };
     const onScreen =
       session?.schemaId === x && !left
-        ? Object.values(session.store.getState().schema.nodes).map((n) => n.name)
+        ? Object.values(session.store.getState().schema.nodes).map((node) => node.name)
         : [];
-    const there = [...file.nodes.map((n) => n.name), ...onScreen];
+    const there = [...file.nodes.map((node) => node.name), ...onScreen];
 
     expect(
       owed.filter((name) => !there.includes(name)),
@@ -514,7 +527,7 @@ async function runUnsaved(seed: number): Promise<void> {
 
       await calm(12);
 
-      if (!w.now().isBusy) {
+      if (!world.now().isBusy) {
         break;
       }
     }
@@ -534,7 +547,7 @@ async function runUnsaved(seed: number): Promise<void> {
   if (rand() < 0.25) {
     trace.push('Ctrl+S');
     kept.writing += 1;
-    void w.session.unsavedWork.save();
+    void world.session.unsavedWork.save();
     await calm(1 + pick(6));
 
     if (rand() < 0.7) {
@@ -551,7 +564,7 @@ async function runUnsaved(seed: number): Promise<void> {
   trace.push(pressed ? '"+" and a press' : '"+" and Enter');
   let creation: 'runs' | 'ok' | 'failed' = 'runs';
 
-  void w.session.create('Zulu').then((result) => {
+  void world.session.create('Zulu').then((result) => {
     creation = result.ok ? 'ok' : 'failed';
     trace.push(`created: ${result.ok}`);
 
@@ -559,7 +572,7 @@ async function runUnsaved(seed: number): Promise<void> {
       kept.creationFailed += 1;
     }
 
-    if (w.now().session?.schemaId !== x) {
+    if (world.now().session?.schemaId !== x) {
       return;
     }
 
@@ -570,7 +583,7 @@ async function runUnsaved(seed: number): Promise<void> {
       result.ok &&
       holds.length === 0 &&
       begun &&
-      w.now().session!.persistence.hasUnsavedChanges()
+      world.now().session!.persistence.hasUnsavedChanges()
     ) {
       kept.closedEarly += 1;
     }
@@ -578,7 +591,7 @@ async function runUnsaved(seed: number): Promise<void> {
   let held = pressed;
   const holds: (() => void)[] = [];
   let begun = false;
-  const others = [A.id, w.b.id];
+  const others = [A.id, world.b.id];
 
   for (let step = 0; step < STEPS && creation === 'runs' && !left; step += 1) {
     switch (pick(10)) {
@@ -587,7 +600,7 @@ async function runUnsaved(seed: number): Promise<void> {
       case 2:
         trace.push('begin');
         begun = true;
-        holds.push(w.session.holdOpen!());
+        holds.push(world.session.holdOpen!());
         break;
       case 3:
       case 4:
@@ -595,7 +608,7 @@ async function runUnsaved(seed: number): Promise<void> {
         holds.shift()?.();
         break;
       case 5:
-        if (w.now().isBusy && w.now().isUnlocked && w.now().session?.schemaId === x) {
+        if (world.now().isBusy && world.now().isUnlocked && world.now().session?.schemaId === x) {
           kept.editedInCreation += 1;
           add();
         }
@@ -603,7 +616,7 @@ async function runUnsaved(seed: number): Promise<void> {
         break;
       case 6:
         trace.push('rename Y');
-        void w.session.rename(A.id, `N${step}`);
+        void world.session.rename(A.id, `N${step}`);
         break;
       case 7: {
         const way = pick(4);
@@ -615,9 +628,9 @@ async function runUnsaved(seed: number): Promise<void> {
         trace.push(way < 2 ? 'choose' : 'leave');
 
         if (way < 2) {
-          w.session.select(others[way]!);
+          world.session.select(others[way]!);
         } else {
-          w.session.leave();
+          world.session.leave();
         }
 
         break;
@@ -627,8 +640,10 @@ async function runUnsaved(seed: number): Promise<void> {
         if (rand() < 0.3) {
           trace.push('close the window, "Cancel"');
           kept.windowClosed += 1;
-          w.session.unsavedWork.holdDrafts?.();
-          void w.session.unsavedWork.flush().then(() => w.session.unsavedWork.releaseDrafts?.());
+          world.session.unsavedWork.holdDrafts?.();
+          void world.session.unsavedWork
+            .flush()
+            .then(() => world.session.unsavedWork.releaseDrafts?.());
         }
 
         break;
@@ -659,34 +674,34 @@ async function runUnsaved(seed: number): Promise<void> {
   answer();
   await settle();
 
-  if (w.now().session?.persistence.lastError) {
+  if (world.now().session?.persistence.lastError) {
     kept.refused += 1;
   }
 
   await nothingLost('after the creation');
   // then the ways out of what is open
-  const zed = w.now().project.manifest.schemas.find((e) => e.name === 'Zulu')?.id;
+  const zed = world.now().project.manifest.schemas.find((entry) => entry.name === 'Zulu')?.id;
 
   for (const way of [zed, others[pick(2)], x, 'projects']) {
     if (way === undefined || left) {
       continue;
     }
 
-    trace.push(`then ${w.nameOf(way) ?? way}`);
+    trace.push(`then ${world.nameOf(way) ?? way}`);
 
     if (way === 'projects') {
-      w.session.leave();
+      world.session.leave();
     } else {
-      w.session.select(way);
+      world.session.select(way);
     }
 
     await settle();
     answer();
     await settle();
-    await nothingLost(`the way out, ${w.nameOf(way) ?? way}`);
+    await nothingLost(`the way out, ${world.nameOf(way) ?? way}`);
   }
 
-  expect(w.now().isBusy, say('something never ended')).toBe(false);
+  expect(world.now().isBusy, say('something never ended')).toBe(false);
 }
 
 it(`${RUNS} random runs with unsaved changes`, async () => {
@@ -732,14 +747,14 @@ const drawn = {
  */
 async function runDrawn(seed: number): Promise<void> {
   const rand = mulberry32(seed);
-  const pick = (n: number) => Math.floor(rand() * n);
+  const pick = (total: number) => Math.floor(rand() * total);
   const trace: string[] = [];
   const say = (what: string) => `seed ${seed}: ${what}\n${trace.join(' | ')}`;
   const autosave = rand() < 0.5;
   const refuses = rand() < 0.2;
-  const w = await world({ autosave });
-  const x = w.now().session!.schemaId;
-  const m = mouse();
+  const world = await createWorld({ autosave });
+  const x = world.now().session!.schemaId;
+  const mouse = mountMouse();
 
   trace.push(`autosave ${autosave}, X refused ${refuses}`);
   drawn[autosave ? 'autosaveOn' : 'autosaveOff'] += 1;
@@ -747,7 +762,7 @@ async function runDrawn(seed: number): Promise<void> {
   let chaos = true;
   let refused = false;
 
-  w.disk.before = async (op, path, stage) => {
+  world.disk.before = async (op, path, stage) => {
     if (stage !== 'call') {
       return;
     }
@@ -779,26 +794,26 @@ async function runDrawn(seed: number): Promise<void> {
   let saves = false;
   /** The way out chosen last; null when "Cancel" has called it off. */
   let goal: string | null = null;
-  const inX = () => !left && w.now().session?.schemaId === x;
-  const live = () => inX() && (!w.now().isBusy || w.now().isUnlocked === true);
+  const inX = () => !left && world.now().session?.schemaId === x;
+  const live = () => inX() && (!world.now().isBusy || world.now().isUnlocked === true);
   const add = (what: string) => {
     given += 1;
     const name = `M${given}`;
 
     trace.push(`${what} ${name}`);
     expect(live(), say(`the sheet of X does not take the ${what}`)).toBe(true);
-    w.addNode(name);
+    world.addNode(name);
     owed.push(name);
   };
 
   const beside = rand() < 0.1;
   let inHand = false;
   const problems: string[] = [];
-  let before = w.now().session;
+  let before = world.now().session;
   let asked = false;
 
-  w.session.subscribe(() => {
-    const { session, leaveQuestion } = w.now();
+  world.session.subscribe(() => {
+    const { session, leaveQuestion } = world.now();
 
     if (leaveQuestion !== null && !asked) {
       trace.push('ASKED');
@@ -819,7 +834,7 @@ async function runDrawn(seed: number): Promise<void> {
       return;
     }
 
-    trace.push(`OPEN ${w.nameOf(session?.schemaId)}`);
+    trace.push(`OPEN ${world.nameOf(session?.schemaId)}`);
     expect(inHand, say('X is replaced under the hand')).toBe(false);
 
     if (before?.schemaId === x && givenUp) {
@@ -828,7 +843,7 @@ async function runDrawn(seed: number): Promise<void> {
 
     before = session;
   });
-  w.onLeave.mockImplementation(() => {
+  world.onLeave.mockImplementation(() => {
     trace.push('LEFT');
     expect(inHand, say('the project is left under the hand')).toBe(false);
     left = true;
@@ -838,7 +853,7 @@ async function runDrawn(seed: number): Promise<void> {
     }
   });
   const answer = () => {
-    if (w.now().leaveQuestion === null) {
+    if (world.now().leaveQuestion === null) {
       return;
     }
 
@@ -868,12 +883,12 @@ async function runDrawn(seed: number): Promise<void> {
     }
 
     givenUp = what === 'discard';
-    w.session.answerLeave(what);
+    world.session.answerLeave(what);
   };
 
   let ways = 0;
   const wayOut = () => {
-    const to = [A.id, w.b.id, x, 'projects'][pick(4)]!;
+    const to = [A.id, world.b.id, x, 'projects'][pick(4)]!;
 
     // the open one, chosen first, is no way out
     if (to === x && ways === 0) {
@@ -881,7 +896,7 @@ async function runDrawn(seed: number): Promise<void> {
     }
 
     // under a question no row can be pressed
-    if (w.now().leaveQuestion !== null) {
+    if (world.now().leaveQuestion !== null) {
       return;
     }
 
@@ -903,13 +918,13 @@ async function runDrawn(seed: number): Promise<void> {
       drawn.backToOpen += 1;
     }
 
-    trace.push(`choose ${w.nameOf(to) ?? to}`);
+    trace.push(`choose ${world.nameOf(to) ?? to}`);
     goal = to;
 
     if (to === 'projects') {
-      w.session.leave();
+      world.session.leave();
     } else {
-      w.session.select(to);
+      world.session.select(to);
     }
   };
 
@@ -933,12 +948,12 @@ async function runDrawn(seed: number): Promise<void> {
   };
 
   trace.push(pressed());
-  await m.down(beside ? 'list' : 'node');
+  await mouse.down(beside ? 'list' : 'node');
 
   if (beside) {
     drawn.beside += 1;
     chaos = false;
-    w.session.select(A.id);
+    world.session.select(A.id);
 
     for (let i = 0; i < 10; i += 1) {
       while (parked.length > 0) {
@@ -948,14 +963,14 @@ async function runDrawn(seed: number): Promise<void> {
       await calm(12);
     }
 
-    if (w.now().leaveQuestion === null) {
-      expect(w.open(), say('a press beside the sheet keeps X')).toBe('Y');
+    if (world.now().leaveQuestion === null) {
+      expect(world.open(), say('a press beside the sheet keeps X')).toBe('Y');
     } else {
       expect(owed.length, say('a question about nothing')).toBeGreaterThan(0);
     }
 
-    await m.up();
-    w.session.dispose();
+    await mouse.up();
+    world.session.dispose();
 
     return;
   }
@@ -980,11 +995,11 @@ async function runDrawn(seed: number): Promise<void> {
 
         trace.push('rename Y');
         drawn.renamedInHand += 1;
-        void w.session.rename(A.id, `N${step}`);
+        void world.session.rename(A.id, `N${step}`);
         break;
       case 5:
         // a key on the sheet; a renaming under way may have closed it
-        if (!live() || w.now().leaveQuestion !== null) {
+        if (!live() || world.now().leaveQuestion !== null) {
           break;
         }
 
@@ -995,12 +1010,12 @@ async function runDrawn(seed: number): Promise<void> {
       case 6:
         trace.push('the right button beside the sheet');
         drawn.secondButton += 1;
-        await m.down('list', 'right');
-        m.move('node');
-        await m.up(undefined, 'right');
+        await mouse.down('list', 'right');
+        mouse.move('node');
+        await mouse.up(undefined, 'right');
         break;
       case 7:
-        if (!live() || w.now().leaveQuestion !== null) {
+        if (!live() || world.now().leaveQuestion !== null) {
           break;
         }
 
@@ -1011,10 +1026,10 @@ async function runDrawn(seed: number): Promise<void> {
         }
 
         saves = true;
-        void w.session.unsavedWork.save();
+        void world.session.unsavedWork.save();
         break;
       default:
-        m.move();
+        mouse.move();
     }
 
     await calm(1 + pick(4));
@@ -1026,7 +1041,7 @@ async function runDrawn(seed: number): Promise<void> {
 
   expect(inX(), say('X is not open at the release')).toBe(true);
 
-  if (ways > 0 && w.now().session!.persistence.underWay() !== null) {
+  if (ways > 0 && world.now().session!.persistence.underWay() !== null) {
     drawn.writingAtRelease += 1;
   }
 
@@ -1034,13 +1049,13 @@ async function runDrawn(seed: number): Promise<void> {
     // the change of a lost release is lost without a way out too (G-11)
     trace.push('the release is lost, a move');
     drawn.releaseLost += 1;
-    m.lose();
+    mouse.lose();
     await calm(20);
     expect(inX(), say('X is not open before the move')).toBe(true);
     inHand = false;
-    m.move();
+    mouse.move();
   } else {
-    await m.up(() => {
+    await mouse.up(() => {
       if (link) {
         add('link');
       } else {
@@ -1048,7 +1063,7 @@ async function runDrawn(seed: number): Promise<void> {
         given += 1;
         trace.push(`drop M${given}`);
         expect(inX(), say('X does not take the node')).toBe(true);
-        w.addNode(`M${given}`);
+        world.addNode(`M${given}`);
         owed.push(`M${given}`);
       }
 
@@ -1065,7 +1080,7 @@ async function runDrawn(seed: number): Promise<void> {
 
       await calm(12);
 
-      if (!w.now().isBusy) {
+      if (!world.now().isBusy) {
         break;
       }
     }
@@ -1075,19 +1090,19 @@ async function runDrawn(seed: number): Promise<void> {
 
   await settle();
 
-  for (let i = 0; i < 4 && w.now().leaveQuestion !== null; i += 1) {
+  for (let i = 0; i < 4 && world.now().leaveQuestion !== null; i += 1) {
     answer();
     await settle();
   }
 
   expect(problems).toEqual([]);
-  const { session, isBusy: busy, isUnlocked: unlocked, leaveQuestion, notice } = w.now();
+  const { session, isBusy: busy, isUnlocked: unlocked, leaveQuestion, notice } = world.now();
 
   expect([busy, unlocked === true], say('something never ended')).toEqual([false, false]);
-  const file = (await w.files.json('schemas/x.json')) as { nodes: { name: string }[] };
-  const written = file.nodes.map((n) => n.name);
+  const file = (await world.files.json('schemas/x.json')) as { nodes: { name: string }[] };
+  const written = file.nodes.map((node) => node.name);
   const shown = inX()
-    ? Object.values(session!.store.getState().schema.nodes).map((n) => n.name)
+    ? Object.values(session!.store.getState().schema.nodes).map((node) => node.name)
     : [];
 
   expect(
@@ -1112,7 +1127,7 @@ async function runDrawn(seed: number): Promise<void> {
     }
   }
 
-  w.session.dispose();
+  world.session.dispose();
 }
 
 it.each([1, 100_001, 200_001])(
@@ -1159,17 +1174,17 @@ const inHandMet = {
  */
 async function runOperations(seed: number): Promise<void> {
   const rand = mulberry32(seed);
-  const pick = (n: number) => Math.floor(rand() * n);
+  const pick = (total: number) => Math.floor(rand() * total);
   const trace: string[] = [];
   const say = (what: string) => `seed ${seed}: ${what}\n${trace.join(' | ')}`;
-  const w = await world();
-  const x = w.now().session!.schemaId;
-  const m = mouse();
+  const world = await createWorld();
+  const x = world.now().session!.schemaId;
+  const mouse = mountMouse();
   const parked: (() => void)[] = [];
   let chaos = true;
   let refused = false;
 
-  w.disk.before = async (op, path, stage) => {
+  world.disk.before = async (op, path, stage) => {
     if (!chaos || stage !== 'call') {
       return;
     }
@@ -1197,11 +1212,16 @@ async function runOperations(seed: number): Promise<void> {
   let pending = 0;
   const owed: string[] = [];
   const problems: string[] = [];
-  const check = (holds: boolean, what: string) => void (holds || problems.push(say(what)));
-  const open = () => w.now().session?.schemaId;
-  const live = () => !w.now().isBusy || w.now().isUnlocked === true;
+  const check = (holds: boolean, what: string) => {
+    if (!holds) {
+      problems.push(say(what));
+    }
+  };
 
-  w.session.subscribe(() => {
+  const open = () => world.now().session?.schemaId;
+  const live = () => !world.now().isBusy || world.now().isUnlocked === true;
+
+  world.session.subscribe(() => {
     if (!held || gone) {
       return;
     }
@@ -1210,19 +1230,19 @@ async function runOperations(seed: number): Promise<void> {
     check(live(), 'the sheet is closed under the button');
   });
   const press = async () => {
-    if (w.now().isBusy) {
+    if (world.now().isBusy) {
       inHandMet.pressedAgain += 1;
     }
 
     held = true;
     trace.push('press');
-    await m.down('node');
+    await mouse.down('node');
   };
 
   const change = () => {
     const name = `M${owed.length}`;
 
-    w.addNode(name);
+    world.addNode(name);
     owed.push(name);
     inHandMet.changed += 1;
 
@@ -1241,7 +1261,7 @@ async function runOperations(seed: number): Promise<void> {
     }
 
     trace.push(edits ? 'release with a change' : 'release');
-    await m.up(edits ? change : undefined);
+    await mouse.up(edits ? change : undefined);
   };
 
   const confirm = (label: string, run: () => Promise<{ ok: boolean }>) => {
@@ -1270,24 +1290,26 @@ async function runOperations(seed: number): Promise<void> {
       case 0:
       case 1:
         inHandMet.renamed += 1;
-        confirm(`rename ${step}`, () => w.session.rename([x, A.id, w.b.id][pick(3)]!, `N${step}`));
+        confirm(`rename ${step}`, () =>
+          world.session.rename([x, A.id, world.b.id][pick(3)]!, `N${step}`),
+        );
         break;
       case 2:
         inHandMet.removedOther += 1;
-        confirm('remove another', () => w.session.remove(rand() < 0.5 ? A.id : w.b.id));
+        confirm('remove another', () => world.session.remove(rand() < 0.5 ? A.id : world.b.id));
         break;
       case 3:
         if (rand() < 0.3) {
           inHandMet.removedOpen += 1;
           gone = true;
-          confirm('remove X', () => w.session.remove(x));
+          confirm('remove X', () => world.session.remove(x));
         }
 
         break;
       case 4:
       case 5:
         // a creation is taken only when nothing runs
-        if (creation || pending > 0 || w.now().isBusy) {
+        if (creation || pending > 0 || world.now().isBusy) {
           break;
         }
 
@@ -1298,7 +1320,11 @@ async function runOperations(seed: number): Promise<void> {
           inHandMet.createdUnderPress += 1;
         }
 
-        confirm('create', () => w.session.create('Zulu').finally(() => (creating = false)));
+        confirm('create', () =>
+          world.session.create('Zulu').finally(() => {
+            creating = false;
+          }),
+        );
         creating = true;
         break;
       case 6:
@@ -1320,13 +1346,13 @@ async function runOperations(seed: number): Promise<void> {
         }
 
         inHandMet.otherButton += 1;
-        await m.down('list', 'right');
-        m.move('node');
-        await m.up(undefined, 'right');
+        await mouse.down('list', 'right');
+        mouse.move('node');
+        await mouse.up(undefined, 'right');
         break;
       default:
         if (held) {
-          m.move();
+          mouse.move();
         }
     }
 
@@ -1349,8 +1375,8 @@ async function runOperations(seed: number): Promise<void> {
       trace.push('lost, a move');
       inHandMet.lost += 1;
       held = false;
-      m.lose();
-      m.move();
+      mouse.lose();
+      mouse.move();
     } else {
       await release();
     }
@@ -1363,20 +1389,23 @@ async function runOperations(seed: number): Promise<void> {
 
     await calm(12);
 
-    if (!w.now().isBusy && pending === 0) {
+    if (!world.now().isBusy && pending === 0) {
       break;
     }
   }
 
   await calm();
-  check(pending === 0 && !w.now().isBusy && w.now().isUnlocked !== true, 'something never ended');
+  check(
+    pending === 0 && !world.now().isBusy && world.now().isUnlocked !== true,
+    'something never ended',
+  );
   // the autosave waits a while after the last change
-  await w.session.unsavedWork.flush();
+  await world.session.unsavedWork.flush();
   await calm();
 
   if (!gone) {
-    const file = (await w.files.json('schemas/x.json')) as { nodes: { name: string }[] };
-    const written = file.nodes.map((n) => n.name);
+    const file = (await world.files.json('schemas/x.json')) as { nodes: { name: string }[] };
+    const written = file.nodes.map((node) => node.name);
 
     check(
       owed.every((name) => written.includes(name)),
@@ -1384,7 +1413,7 @@ async function runOperations(seed: number): Promise<void> {
     );
   }
 
-  const made = w.names().includes('Zulu');
+  const made = world.names().includes('Zulu');
 
   if (creation && !gone && !refused && made) {
     if (changedSince || confirmedSince) {
@@ -1398,7 +1427,7 @@ async function runOperations(seed: number): Promise<void> {
   }
 
   expect(problems[0], problems[0]).toBeUndefined();
-  w.session.dispose();
+  world.session.dispose();
 }
 
 it.each([1, 100_001, 958_000])(

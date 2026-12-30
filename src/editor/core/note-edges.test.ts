@@ -7,8 +7,8 @@ import { serializeSchema } from '@/storage/serialization';
 import { MERGE_WINDOW_MS, createEditorStore } from './store';
 
 /** `s` has an edge in, one out and a loop; `t` keeps its own edge. */
-const schema = (): SchemaFile =>
-  blankSchema({
+function schema(): SchemaFile {
+  return blankSchema({
     nodes: [
       { id: 'a', type: 'client', name: 'A' },
       { id: 's', type: 'service', name: 'S', description: 'keep me' },
@@ -31,11 +31,17 @@ const schema = (): SchemaFile =>
       },
     },
   });
+}
 
 const toNote: EditorCommand = { type: 'updateNode', id: 's', patch: { type: 'note' } };
 
-const bytes = (store: EditorStore) => serializeSchema(store.getState().schema);
-const edgeIds = (store: EditorStore) => store.getState().schema.edges.map((e) => e.id);
+function bytes(store: EditorStore) {
+  return serializeSchema(store.getState().schema);
+}
+
+function edgeIds(store: EditorStore) {
+  return store.getState().schema.edges.map((edge) => edge.id);
+}
 
 describe('a node becomes a note', () => {
   it('removes its edges at once; one undo brings back the type and the edges byte for byte, redo removes them again', () => {
@@ -48,7 +54,7 @@ describe('a node becomes a note', () => {
     expect(after).not.toBe(before);
     expect(edgeIds(store)).toEqual(['own']);
     expect(Object.keys(store.getState().schema.layout.edges)).toEqual(['own']);
-    expect(store.getState().schema.nodes.find((n) => n.id === 's')?.type).toBe('note');
+    expect(store.getState().schema.nodes.find((node) => node.id === 's')?.type).toBe('note');
 
     // one command is one history entry: the first undo is the last one
     store.getState().undo();
@@ -93,13 +99,13 @@ describe('a node becomes a note', () => {
 
   it('a note turned into another type keeps what it has, and that is its own undo step', () => {
     // two type changes of one node inside the merge window would be one entry (`mergeKey`)
-    let t = 1_000_000;
-    const store = createEditorStore(schema(), { now: () => t });
+    let time = 1_000_000;
+    const store = createEditorStore(schema(), { now: () => time });
 
     store.getState().dispatch(toNote);
     const note = bytes(store);
 
-    t += MERGE_WINDOW_MS + 1;
+    time += MERGE_WINDOW_MS + 1;
     store.getState().dispatch({ type: 'updateNode', id: 's', patch: { type: 'cache' } });
     expect(edgeIds(store)).toEqual(['own']);
     store.getState().undo();

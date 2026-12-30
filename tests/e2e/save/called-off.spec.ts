@@ -11,8 +11,8 @@ import {
   pause,
   shiftAlpha,
   start,
-  X,
-  Y,
+  DIAGRAM_ONE,
+  DIAGRAM_TWO,
 } from './gesture-support';
 import {
   answerDelete,
@@ -35,62 +35,72 @@ import {
 import { tid } from './support';
 
 test.use({ locale: 'en-US' });
-const W = 'Flow 3';
-const V = 'Flow 4';
-const ALL = [X, Y, W, V];
-const DONE = [X, Y, 'W2', V];
+const FLOW_THREE = 'Flow 3';
+const FLOW_FOUR = 'Flow 4';
+const ALL = [DIAGRAM_ONE, DIAGRAM_TWO, FLOW_THREE, FLOW_FOUR];
+const DONE = [DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR];
 
 let errors: string[] = [];
 
 test.beforeEach(async ({ page }) => {
   errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('pageerror', (error) => errors.push(String(error)));
   await heldDisk(page);
 });
 test.afterEach(() => expect(errors, 'ошибок на странице нет').toEqual([]));
 
-const alert = (page: Page) => page.locator('main [role=alert]');
-const pressExport = (page: Page) => tid(page, 'btn-export').click();
-const confirmTrash = async (page: Page, name: string) => {
+function alert(page: Page) {
+  return page.locator('main [role=alert]');
+}
+
+function pressExport(page: Page) {
+  return tid(page, 'btn-export').click();
+}
+
+async function confirmTrash(page: Page, name: string) {
   await trash(page, name);
   await answerDelete(page, 'Delete');
-};
+}
 
-const confirmName = async (page: Page) => {
-  await pencil(page, W);
+async function confirmName(page: Page) {
+  await pencil(page, FLOW_THREE);
   await expect(field(page)).toBeFocused();
   await page.keyboard.type('W2');
   await page.keyboard.press('Enter');
-};
+}
 
-const failManifest = (page: Page) =>
-  page.evaluate(() => window.__SSD_TEST__!.failNextWrite('/project.json'));
+function failManifest(page: Page) {
+  return page.evaluate(() => window.__SSD_TEST__!.failNextWrite('/project.json'));
+}
+
 /** Всё до имени W сделано или отказано, само имя пишется и стоит. */
-const toName = async (page: Page) =>
-  releaseTo(page, `write\\w+ .*/${(await fileOf(page, W)).replace('.', '\\.')}`);
+async function toName(page: Page) {
+  return releaseTo(page, `write\\w+ .*/${(await fileOf(page, FLOW_THREE)).replace('.', '\\.')}`);
+}
+
 /** Файл Y на диске испорчен. */
-const spoilY = async (page: Page) => {
-  const file = await fileOf(page, Y);
+async function spoilY(page: Page) {
+  const file = await fileOf(page, DIAGRAM_TWO);
 
   await page.evaluate((end) => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string }[];
     };
-    const { path } = snap.nodes.find((n) => n.path.endsWith(`/${end}`))!;
+    const { path } = snap.nodes.find((node) => node.path.endsWith(`/${end}`))!;
 
     return window.__SSD_TEST__!.putFile(path, '{ broken');
   }, file);
-};
+}
 
 /** Каждая запись файла X отказывает, пока не снимут. */
-const refuseXAlways = async (page: Page) => {
-  const file = await fileOf(page, X);
+async function refuseXAlways(page: Page) {
+  const file = await fileOf(page, DIAGRAM_ONE);
 
   await page.evaluate((end) => {
-    const w = window as unknown as { __REFUSE__: ReturnType<typeof setInterval> };
+    const testWindow = window as unknown as { __REFUSE__: ReturnType<typeof setInterval> };
 
     window.__SSD_TEST__!.failNextWrite(end);
-    w.__REFUSE__ = setInterval(() => window.__SSD_TEST__!.failNextWrite(end), 5);
+    testWindow.__REFUSE__ = setInterval(() => window.__SSD_TEST__!.failNextWrite(end), 5);
   }, file);
 
   return () =>
@@ -99,23 +109,23 @@ const refuseXAlways = async (page: Page) => {
         (window as unknown as { __REFUSE__: ReturnType<typeof setInterval> }).__REFUSE__,
       ),
     );
-};
+}
 
 /** V удаляется, выбрали Y, подтвердили имя W (и удаление X), удаление V отказало, имя W пишется. */
 async function refusedDeletion(
   page: Page,
-  o: { choose?: boolean; early?: boolean; removeX?: boolean } = {},
+  options: { choose?: boolean; early?: boolean; removeX?: boolean } = {},
 ): Promise<void> {
   await start(page, { total: 4 });
   await hold(page, '^write');
-  await confirmTrash(page, V);
+  await confirmTrash(page, FLOW_FOUR);
   await waitParked(page);
 
-  if (o.choose !== false) {
-    await choose(page, Y);
+  if (options.choose !== false) {
+    await choose(page, DIAGRAM_TWO);
   }
 
-  if (o.early) {
+  if (options.early) {
     await pressExport(page);
     await pause(page, 300);
     await expect(dialogs(page), 'Y ещё в пути, окна нет').toHaveCount(0);
@@ -123,8 +133,8 @@ async function refusedDeletion(
 
   await confirmName(page);
 
-  if (o.removeX) {
-    await confirmTrash(page, X);
+  if (options.removeX) {
+    await confirmTrash(page, DIAGRAM_ONE);
   }
 
   await failManifest(page);
@@ -147,8 +157,12 @@ async function exported(page: Page): Promise<string> {
     };
 
     return snap.nodes
-      .filter((n) => n.path.includes('/export/') && n.data !== undefined)
-      .map((n) => new TextDecoder().decode(Uint8Array.from(atob(n.data!), (c) => c.charCodeAt(0))))
+      .filter((node) => node.path.includes('/export/') && node.data !== undefined)
+      .map((node) =>
+        new TextDecoder().decode(
+          Uint8Array.from(atob(node.data!), (character) => character.charCodeAt(0)),
+        ),
+      )
       .join('\n');
   });
 }
@@ -165,15 +179,15 @@ async function opensOverX(page: Page): Promise<void> {
   await release(page);
   await settled(page, DONE);
   await pause(page, 500);
-  expect(new Set((await frames()).map((f) => `${f.window} ${f.open}`))).toEqual(
-    new Set([`export ${X}`]),
+  expect(new Set((await frames()).map((frame) => `${frame.window} ${frame.open}`))).toEqual(
+    new Set([`export ${DIAGRAM_ONE}`]),
   );
   expect(await windows()).toBe(1);
   expect(await writesOf(page, await fileOf(page, 'W2'))).toBe(1);
   const text = await exported(page);
 
   expect(text).toContain('Alpha');
-  expect(await openOrNone(page)).toBe(X);
+  expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
 }
 
 test('S-1: удаление V отказало', async ({ page }) => {
@@ -188,7 +202,7 @@ test('S-1: запись X отказала, на вопрос ответили �
   await start(page, { total: 4 });
   await hold(page, '^write');
   await shiftAlpha(page);
-  await choose(page, Y);
+  await choose(page, DIAGRAM_TWO);
   await waitParked(page);
   await confirmName(page);
   const mend = await refuseXAlways(page);
@@ -210,13 +224,13 @@ test('S-5: Y не прочиталась', async ({ page }) => {
   await start(page, { total: 4 });
   await spoilY(page);
   await hold(page);
-  await choose(page, Y);
+  await choose(page, DIAGRAM_TWO);
   await waitParked(page);
   await confirmName(page);
   await toName(page);
-  await expect(alert(page)).toContainText(Y);
+  await expect(alert(page)).toContainText(DIAGRAM_TWO);
   await opensOverX(page);
-  await expect(alert(page)).toContainText(Y);
+  await expect(alert(page)).toContainText(DIAGRAM_TWO);
 });
 
 for (const [name, again, removeX] of [
@@ -227,7 +241,7 @@ for (const [name, again, removeX] of [
     await refusedDeletion(page, { choose: again, removeX });
 
     if (again) {
-      await choose(page, Y);
+      await choose(page, DIAGRAM_TWO);
     }
 
     const windows = await countDialogs(page);
@@ -236,20 +250,20 @@ for (const [name, again, removeX] of [
     await pressExport(page);
     await pause(page, 400);
     expect(await windows(), 'до конца очереди окна нет').toBe(0);
-    expect(await openOrNone(page)).toBe(X);
+    expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
     await release(page);
     await expect(exportWindow(page)).toBeVisible({ timeout: 10_000 });
-    await settled(page, removeX ? DONE.filter((n) => n !== X) : DONE);
+    await settled(page, removeX ? DONE.filter((title) => title !== DIAGRAM_ONE) : DONE);
     await pause(page, 500);
     expect(await windows()).toBe(1);
-    const during = (await frames()).filter((f) => f.window !== '');
+    const during = (await frames()).filter((frame) => frame.window !== '');
 
     // код окна ещё грузится (window-pending) или уже само окно: под ним всегда Y
-    expect(during.map((f) => f.window)).toContain('export');
-    expect(new Set(during.map((f) => f.open))).toEqual(new Set([Y]));
+    expect(during.map((frame) => frame.window)).toContain('export');
+    expect(new Set(during.map((frame) => frame.open))).toEqual(new Set([DIAGRAM_TWO]));
     const text = await exported(page);
 
-    expect(text).toContain(Y);
+    expect(text).toContain(DIAGRAM_TWO);
     expect(text).not.toContain('Alpha');
   });
 }
@@ -257,9 +271,9 @@ for (const [name, again, removeX] of [
 test('S-2: удаление X ждёт, «К проектам», затем «Экспорт»', async ({ page }) => {
   await start(page, { total: 4 });
   await hold(page, '^write');
-  await confirmTrash(page, V);
+  await confirmTrash(page, FLOW_FOUR);
   await waitParked(page);
-  await confirmTrash(page, X);
+  await confirmTrash(page, DIAGRAM_ONE);
   await tid(page, 'btn-back').click();
   const windows = await countDialogs(page);
   const frames = await watch(page);
@@ -267,21 +281,21 @@ test('S-2: удаление X ждёт, «К проектам», затем «Э
   await pressExport(page);
   await pause(page, 400);
   expect(await windows(), 'над X окна нет').toBe(0);
-  expect(await openOrNone(page)).toBe(X);
+  expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
   await release(page);
   await expect(exportWindow(page)).toBeVisible({ timeout: 10_000 });
-  await settled(page, [Y, W]);
+  await settled(page, [DIAGRAM_TWO, FLOW_THREE]);
   await pause(page, 700);
   expect(await windows()).toBe(1);
-  const during = (await frames()).filter((f) => f.window !== '');
+  const during = (await frames()).filter((frame) => frame.window !== '');
 
-  expect(during.map((f) => f.window)).toContain('export');
-  expect(new Set(during.map((f) => f.open))).toEqual(new Set([Y]));
+  expect(during.map((frame) => frame.window)).toContain('export');
+  expect(new Set(during.map((frame) => frame.open))).toEqual(new Set([DIAGRAM_TWO]));
   // «Экспорт» отменил уход: проект открыт
   await expect(tid(page, 'project-row')).toHaveCount(0);
   const text = await exported(page);
 
-  expect(text).toContain(Y);
+  expect(text).toContain(DIAGRAM_TWO);
   expect(text).not.toContain('Alpha');
 });
 
@@ -296,7 +310,7 @@ test('S-3: «Экспорт» нажат до отказа, потом ещё р
 test('F-3: Y читается, «К проектам», затем «Экспорт»', async ({ page }) => {
   await start(page, { total: 4 });
   await hold(page);
-  await choose(page, Y);
+  await choose(page, DIAGRAM_TWO);
   await waitParked(page);
   await tid(page, 'btn-back').click();
   const frames = await watch(page);
@@ -304,13 +318,15 @@ test('F-3: Y читается, «К проектам», затем «Экспо�
   await pressExport(page);
   await pause(page, 500);
   await release(page);
-  await expect.poll(() => openOrNone(page), { timeout: 10_000 }).toBe(Y);
+  await expect.poll(() => openOrNone(page), { timeout: 10_000 }).toBe(DIAGRAM_TWO);
   await pause(page, 700);
   await expect(exportWindow(page)).toBeVisible();
-  const during = (await frames()).filter((f) => f.window !== '');
+  const during = (await frames()).filter((frame) => frame.window !== '');
 
-  expect(during.map((f) => f.window)).toContain('export');
-  expect(new Set(during.map((f) => f.open)), 'под окном всегда одна схема').toEqual(new Set([Y]));
+  expect(during.map((frame) => frame.window)).toContain('export');
+  expect(new Set(during.map((frame) => frame.open)), 'под окном всегда одна схема').toEqual(
+    new Set([DIAGRAM_TWO]),
+  );
   // «Экспорт» отменил уход: проект открыт
   await expect(tid(page, 'project-row')).toHaveCount(0);
 });
@@ -318,7 +334,7 @@ test('F-3: Y читается, «К проектам», затем «Экспо�
 test('Y читается, «Экспорт», затем «К проектам»: окна не было', async ({ page }) => {
   await start(page, { total: 4 });
   await hold(page);
-  await choose(page, Y);
+  await choose(page, DIAGRAM_TWO);
   await waitParked(page);
   const windows = await countDialogs(page);
 

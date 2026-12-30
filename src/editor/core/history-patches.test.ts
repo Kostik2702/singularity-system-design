@@ -7,11 +7,13 @@ import { packPatches, unpackPatches } from './history-patches';
 
 enablePatches();
 
-const set = (id: string, axis: 'x' | 'y', value: number): Patch => ({
-  op: 'replace',
-  path: ['layout', 'nodes', id, axis],
-  value,
-});
+function set(id: string, axis: 'x' | 'y', value: number): Patch {
+  return {
+    op: 'replace',
+    path: ['layout', 'nodes', id, axis],
+    value,
+  };
+}
 
 describe('packPatches / unpackPatches', () => {
   it('round-trips x/y pairs, a lone x, a lone y and a reversed pair in the same order', () => {
@@ -99,8 +101,8 @@ describe('the history entry of setEdgeWaypoints', () => {
     ['clearing the waypoints', 'e2', []],
   ])('replays %s forwards and backwards through pack and unpack', (_name, id, waypoints) => {
     const base = small();
-    const [next, redo, undo] = produceWithPatches(base, (d) =>
-      applyCommand(d, { type: 'setEdgeWaypoints', id, waypoints }),
+    const [next, redo, undo] = produceWithPatches(base, (draft) =>
+      applyCommand(draft, { type: 'setEdgeWaypoints', id, waypoints }),
     );
 
     expect(redo.length).toBeGreaterThan(0);
@@ -111,8 +113,8 @@ describe('the history entry of setEdgeWaypoints', () => {
 
   it('undoes back to a missing layout entry, not to an empty one', () => {
     const base = small();
-    const [next, , undo] = produceWithPatches(base, (d) =>
-      applyCommand(d, { type: 'setEdgeWaypoints', id: 'e1', waypoints: pts(1) }),
+    const [next, , undo] = produceWithPatches(base, (draft) =>
+      applyCommand(draft, { type: 'setEdgeWaypoints', id: 'e1', waypoints: pts(1) }),
     );
     const back = applyPatches(next, unpackPatches(packPatches(undo)));
 
@@ -121,15 +123,17 @@ describe('the history entry of setEdgeWaypoints', () => {
 });
 
 const TOTAL = 500;
-const bigSchema = (): SchemaFile =>
-  bigNodes(TOTAL, 0, (i) => `n_${i.toString(36).padStart(8, 'k')}`);
+
+function bigSchema(): SchemaFile {
+  return bigNodes(TOTAL, 0, (i) => `n_${i.toString(36).padStart(8, 'k')}`);
+}
 
 describe('the history entry of a move of 500 nodes', () => {
   it('weighs at most 50 KB as JSON, a fraction of the raw patches, and replays to the same schema', () => {
     const base = bigSchema();
-    const moves = base.nodes.map((n) => ({ id: n.id, x: 1234.5, y: 678.25 }));
-    const [next, redo, undo] = produceWithPatches(base, (d) =>
-      applyCommand(d, { type: 'moveNodes', moves }),
+    const moves = base.nodes.map((node) => ({ id: node.id, x: 1234.5, y: 678.25 }));
+    const [next, redo, undo] = produceWithPatches(base, (draft) =>
+      applyCommand(draft, { type: 'moveNodes', moves }),
     );
     const raw = JSON.stringify({ undo, redo }).length;
     const packed = JSON.stringify({ undo: packPatches(undo), redo: packPatches(redo) }).length;

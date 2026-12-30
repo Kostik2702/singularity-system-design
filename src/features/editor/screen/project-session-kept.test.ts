@@ -7,7 +7,9 @@ import { unwrap } from '@/storage/testing/results';
 import { noticeText } from './errors';
 import { createProjectSession } from './project-session';
 
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+function settle() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
 
 /** `Orders`, `Payments` and `Stock`; the files of the first two swapped before `open` is opened. */
 async function swapped(open: 'Orders' | 'Stock') {
@@ -46,14 +48,14 @@ async function swapped(open: 'Orders' | 'Stock') {
     }
   }
 
-  const a = `${project.dir}/schemas/orders.json`;
-  const b = `${project.dir}/schemas/payments.json`;
-  const [textA, textB] = [await storage.readText(a), await storage.readText(b)];
+  const first = `${project.dir}/schemas/orders.json`;
+  const second = `${project.dir}/schemas/payments.json`;
+  const [textA, textB] = [await storage.readText(first), await storage.readText(second)];
 
-  await storage.writeText(a, textB);
-  await storage.writeText(b, textA);
+  await storage.writeText(first, textB);
+  await storage.writeText(second, textA);
 
-  return { session, ids, a, state: () => session.getSnapshot() };
+  return { session, ids, a: first, state: () => session.getSnapshot() };
 }
 
 describe('the message about a kept file (SSD-790)', () => {
@@ -62,27 +64,27 @@ describe('the message about a kept file (SSD-790)', () => {
   });
 
   it.each(['Orders', 'Stock'] as const)('stands after a deletion with %s open', async (open) => {
-    const s = await swapped(open);
+    const stage = await swapped(open);
 
-    await s.session.remove(s.ids.Orders!);
+    await stage.session.remove(stage.ids.Orders!);
 
-    const notice = s.state().notice;
+    const notice = stage.state().notice;
 
-    expect(notice).toMatchObject({ kind: 'deletedFileKept', ownerId: s.ids.Payments });
+    expect(notice).toMatchObject({ kind: 'deletedFileKept', ownerId: stage.ids.Payments });
     expect(noticeText(i18n.t.bind(i18n), notice!)).toBe(
-      `Схема «Orders» удалена, а файл ${s.a} оставлен: в нём лежит схема «Payments». Если схема «Payments» не открывается, верните этому файлу имя payments.json.`,
+      `Схема «Orders» удалена, а файл ${stage.a} оставлен: в нём лежит схема «Payments». Если схема «Payments» не открывается, верните этому файлу имя payments.json.`,
     );
     // the neighbour of the open one is the owner, and it does not open: its own refusal does not replace this
-    expect(s.state().session?.schemaId).toBe(open === 'Orders' ? undefined : s.ids.Stock);
+    expect(stage.state().session?.schemaId).toBe(open === 'Orders' ? undefined : stage.ids.Stock);
   });
 
   it('goes with the deletion of the owner', async () => {
-    const s = await swapped('Stock');
+    const stage = await swapped('Stock');
 
-    await s.session.remove(s.ids.Orders!);
+    await stage.session.remove(stage.ids.Orders!);
 
-    await s.session.remove(s.ids.Payments!);
+    await stage.session.remove(stage.ids.Payments!);
 
-    expect(s.state().notice).toBeNull();
+    expect(stage.state().notice).toBeNull();
   });
 });

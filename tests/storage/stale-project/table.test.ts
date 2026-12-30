@@ -3,36 +3,49 @@
 // SAVE is the table of the ticket (FR-7, FR-10 ... FR-13), typed in; RENAME is FR-3 and FR-15, CONTRACTS is FR-14. The
 // code under test is asked for nothing but its answer; the files are read past it.
 import { expect, it } from 'vitest';
-import { Q, X, Z, contractsOf, markOf, memoryWorld, schemaOf, text, without } from './support';
+import {
+  SCHEMA_Q,
+  SCHEMA_X,
+  SCHEMA_Z,
+  contractsOf,
+  markOf,
+  memoryWorld,
+  schemaOf,
+  toJsonText,
+  without,
+} from './support';
 import type { Window, World } from './support';
 
 const XC = 'schemas/x.contracts.json';
 const TWO = 'schemas/x-2.json';
 
-type Arrange = (w: World, one: Window) => Promise<unknown>;
+type Arrange = (world: World, one: Window) => Promise<unknown>;
 
 const ROWS = ['none', 'own', 'foreign', 'unknown', 'newer', 'unread'] as const;
 
 type Row = (typeof ROWS)[number];
-const put =
-  (content: string): Arrange =>
-  (w) =>
-    w.put(X.file, content);
+
+function put(content: string): Arrange {
+  return (world) => world.put(SCHEMA_X.file, content);
+}
+
 /** What lies in x.json. */
 const FILES: Record<Row, Record<string, Arrange>> = {
-  none: { 'no file': (w) => w.remove(X.file) },
+  none: { 'no file': (world) => world.remove(SCHEMA_X.file) },
   own: {
     'the schema as it was': async () => {},
-    'edited by another': put(text(schemaOf(X.id, 'x', 'theirs'))),
+    'edited by another': put(toJsonText(schemaOf(SCHEMA_X.id, 'x', 'theirs'))),
     'the id of X, the rest is damaged': put('{"id":"sch_x","nodes":7}'),
   },
   foreign: {
-    'schema Z': put(text(schemaOf(Z.id, 'z'))),
-    'a schema not in the project': put(text(schemaOf('sch_third', 'third'))),
-    'the id in another case': put(text(schemaOf('SCH_X', 'x'))),
-    'the id with a space': put(text(schemaOf('sch_x ', 'x'))),
-    'a name of the prototype': put(text({ ...schemaOf('sch_x', 'x'), id: 'constructor' })),
-    'another schema of a newer format': put(text({ ...schemaOf('sch_n', 'n'), formatVersion: 2 })),
+    'schema Z': put(toJsonText(schemaOf(SCHEMA_Z.id, 'z'))),
+    'a schema not in the project': put(toJsonText(schemaOf('sch_third', 'third'))),
+    'the id in another case': put(toJsonText(schemaOf('SCH_X', 'x'))),
+    'the id with a space': put(toJsonText(schemaOf('sch_x ', 'x'))),
+    'a name of the prototype': put(toJsonText({ ...schemaOf('sch_x', 'x'), id: 'constructor' })),
+    'another schema of a newer format': put(
+      toJsonText({ ...schemaOf('sch_n', 'n'), formatVersion: 2 }),
+    ),
     'another schema, damaged': put('{"id":"sch_third","nodes":7}'),
   },
   unknown: {
@@ -43,20 +56,20 @@ const FILES: Record<Row, Record<string, Arrange>> = {
     'no id': put('{"nodes":[{"id":"sch_third"}]}'),
     'an id that is a number': put('{"id":7}'),
     'an empty id': put('{"id":""}'),
-    'an id that could not be decoded': put(text(schemaOf('sch_\uFFFD', 'x'))),
+    'an id that could not be decoded': put(toJsonText(schemaOf('sch_\uFFFD', 'x'))),
   },
   newer: {
-    'the next format': put(text({ ...schemaOf(X.id, 'x'), formatVersion: 2 })),
+    'the next format': put(toJsonText({ ...schemaOf(SCHEMA_X.id, 'x'), formatVersion: 2 })),
     'a format of the far future': put('{"formatVersion":99,"id":"sch_x"}'),
   },
   unread: {
     'a failed reading': async (_w, one) => {
-      one.st.break('readBytes', X.file);
-      one.st.break('readText', X.file);
+      one.st.break('readBytes', SCHEMA_X.file);
+      one.st.break('readText', SCHEMA_X.file);
     },
-    'a folder of that name': async (w) => {
-      await w.remove(X.file);
-      await w.inner.mkdir(w.path(X.file));
+    'a folder of that name': async (world) => {
+      await world.remove(SCHEMA_X.file);
+      await world.inner.mkdir(world.path(SCHEMA_X.file));
     },
   },
 };
@@ -64,30 +77,38 @@ const FILES: Record<Row, Record<string, Arrange>> = {
 const COLUMNS = ['entry', 'lost', 'taken', 'absent', 'broken', 'shared'] as const;
 
 type Column = (typeof COLUMNS)[number];
-const lose = (w: World) => w.edit((all) => all.filter((e) => e.id !== X.id));
+
+function lose(world: World) {
+  return world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
+}
+
 /** What project.json says. */
 const MANIFESTS: Record<Column | 'future', Record<string, Arrange>> = {
   entry: { 'the entry is there': async () => {} },
   lost: { 'the entry is gone': lose },
   taken: {
-    'the path is of Q': (w) =>
-      w.edit((all) => all.map((e) => (e.id === X.id ? { id: Q.id, file: X.file, name: 'q' } : e))),
+    'the path is of Q': (world) =>
+      world.edit((all) =>
+        all.map((entry) =>
+          entry.id === SCHEMA_X.id ? { id: SCHEMA_Q.id, file: SCHEMA_X.file, name: 'q' } : entry,
+        ),
+      ),
   },
-  absent: { 'no project.json': (w) => w.remove('project.json') },
+  absent: { 'no project.json': (world) => world.remove('project.json') },
   broken: {
-    'not JSON': (w) => w.put('project.json', '{oops'),
+    'not JSON': (world) => world.put('project.json', '{oops'),
     'a failed reading': async (_w, one) => one.st.break('readText', 'project.json'),
   },
   // SSD-796: put right by the id inside the file; when that is of neither, the same as `broken`
   shared: {
-    'two entries of one file': (w) =>
-      w.edit((all) => [...all, { id: Q.id, file: X.file, name: 'q' }]),
-    'two entries of one file, that of X the last': (w) =>
-      w.edit((all) => [{ id: Q.id, file: X.file, name: 'q' }, ...all]),
+    'two entries of one file': (world) =>
+      world.edit((all) => [...all, { id: SCHEMA_Q.id, file: SCHEMA_X.file, name: 'q' }]),
+    'two entries of one file, that of X the last': (world) =>
+      world.edit((all) => [{ id: SCHEMA_Q.id, file: SCHEMA_X.file, name: 'q' }, ...all]),
   },
   future: {
-    'a newer format': async (w) =>
-      w.put('project.json', text({ ...(await w.raw()), formatVersion: 2 })),
+    'a newer format': async (world) =>
+      world.put('project.json', toJsonText({ ...(await world.raw()), formatVersion: 2 })),
   },
 };
 
@@ -96,7 +117,10 @@ const MANIFESTS: Record<Column | 'future', Record<string, Arrange>> = {
  * contracts alone, project.json as it was, and the answer says that the schema is gone (SSD-798, G-26; SSD-877).
  */
 type Outcome = 'here' | 'free' | 'half' | 'beside' | readonly string[];
-const no = (...codes: string[]): readonly string[] => codes;
+
+function no(...codes: string[]): readonly string[] {
+  return codes;
+}
 
 type Table = Record<Row, Record<Column, Outcome>>;
 
@@ -153,15 +177,18 @@ const SAVE: Table = {
 };
 
 /** The order of FR-14: project.json, the path, the file of the schema, the lost entry without a file. */
-const everywhere = (code: string): Record<Column, Outcome> => ({
-  entry: no(code),
-  lost: no(code),
-  taken: no('contracts_path_conflict'),
-  absent: no(code),
-  broken: no('manifest_unreadable'),
-  // the owner is asked with project.json: only its own file, newer or not, gets past that
-  shared: no(code === 'newer_version' ? code : 'manifest_unreadable'),
-});
+function everywhere(code: string): Record<Column, Outcome> {
+  return {
+    entry: no(code),
+    lost: no(code),
+    taken: no('contracts_path_conflict'),
+    absent: no(code),
+    broken: no('manifest_unreadable'),
+    // the owner is asked with project.json: only its own file, newer or not, gets past that
+    shared: no(code === 'newer_version' ? code : 'manifest_unreadable'),
+  };
+}
+
 const passes: Record<Column, Outcome> = {
   entry: 'here',
   lost: 'here',
@@ -258,32 +285,46 @@ interface Op {
   /** The file the operation writes beside project.json, for the file of the schema. */
   target: (schema: string) => string;
 }
-const contractsOp = (table: Table, act: Op['act']): Op => ({ table, act, target: () => XC });
+
+function contractsOp(table: Table, act: Op['act']): Op {
+  return { table, act, target: () => XC };
+}
+
 const OPS: Record<string, Op> = {
-  save: { table: SAVE, act: (one) => one.save(X.id, 'edit') as never, target: (file) => file },
-  rename: { table: RENAME, act: (one) => one.rename(X.id, 'New') as never, target: (file) => file },
-  contracts: contractsOp(CONTRACTS, (one) => one.contracts(X.id, '/edit') as never),
-  'start over': contractsOp(STARTED_OVER, (one) => one.startOver(X.id) as never),
+  save: {
+    table: SAVE,
+    act: (one) => one.save(SCHEMA_X.id, 'edit') as never,
+    target: (file) => file,
+  },
+  rename: {
+    table: RENAME,
+    act: (one) => one.rename(SCHEMA_X.id, 'New') as never,
+    target: (file) => file,
+  },
+  contracts: contractsOp(CONTRACTS, (one) => one.contracts(SCHEMA_X.id, '/edit') as never),
+  'start over': contractsOp(STARTED_OVER, (one) => one.startOver(SCHEMA_X.id) as never),
 };
 
-const isBak = (name: string) => name.endsWith('.bak.json');
+function isBak(name: string) {
+  return name.endsWith('.bak.json');
+}
 
 /** One cell: what is wrong with it, or nothing. */
 async function cell(op: string, row: Row, file: string, column: Column | 'future', way: string) {
   const { table, act, target } = OPS[op]!;
-  const w = await memoryWorld([X, Z], true);
-  const one = await w.open();
+  const world = await memoryWorld([SCHEMA_X, SCHEMA_Z], true);
+  const one = await world.open();
 
-  await FILES[row][file]!(w, one);
-  await MANIFESTS[column][way]!(w, one);
-  const [before, folders] = [await w.snap(), await w.inner.list(w.dir)];
+  await FILES[row][file]!(world, one);
+  await MANIFESTS[column][way]!(world, one);
+  const [before, folders] = [await world.snap(), await world.inner.list(world.dir)];
 
   one.st.log = [];
-  const r = await act(one);
-  const after = await w.snap();
+  const result = await act(one);
+  const after = await world.snap();
   const wrong: string[] = [];
   const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])]
-    .filter((n) => before[n] !== after[n])
+    .filter((key) => before[key] !== after[key])
     .sort();
   let want: Outcome = column === 'future' ? no('manifest_unreadable') : table[row][column];
 
@@ -300,7 +341,7 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
   }
 
   if (typeof want !== 'string') {
-    if (r.ok || !want.includes(r.error!.code)) {
+    if (result.ok || !want.includes(result.error!.code)) {
       wrong.push(`wanted ${want.join(' or ')}`);
     }
 
@@ -308,31 +349,35 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
       wrong.push(`changed ${changed.join()}`);
     }
 
-    if (r.error?.isSchemaWritten) {
+    if (result.error?.isSchemaWritten) {
       wrong.push('schemaWritten');
     }
 
-    if (r.error?.code === 'schema_not_found' && op !== 'rename' && r.error.isSchemaLost !== true) {
+    if (
+      result.error?.code === 'schema_not_found' &&
+      op !== 'rename' &&
+      result.error.isSchemaLost !== true
+    ) {
       wrong.push('no word that the schema is gone');
     }
 
-    if (op !== 'save' && op !== 'rename' && (r.isWritten !== false || r.aside !== null)) {
-      wrong.push(`written ${r.isWritten}, aside ${r.aside}`);
+    if (op !== 'save' && op !== 'rename' && (result.isWritten !== false || result.aside !== null)) {
+      wrong.push(`written ${result.isWritten}, aside ${result.aside}`);
     }
 
-    if (JSON.stringify(await w.inner.list(w.dir)) !== JSON.stringify(folders)) {
+    if (JSON.stringify(await world.inner.list(world.dir)) !== JSON.stringify(folders)) {
       wrong.push('folders');
     }
 
-    const writes = one.st.log.filter((c) => !/^(read|exists|list)/.test(c.op));
+    const writes = one.st.log.filter((call) => !/^(read|exists|list)/.test(call.op));
 
     if (writes.length > 0) {
-      wrong.push(`asked for ${writes.map((c) => c.op).join()}`);
+      wrong.push(`asked for ${writes.map((write) => write.op).join()}`);
     }
   } else {
-    const schema = want === 'free' ? TWO : X.file;
+    const schema = want === 'free' ? TWO : SCHEMA_X.file;
     const to = target(schema);
-    const files = changed.filter((n) => !isBak(n));
+    const files = changed.filter((name) => !isBak(name));
     const expected = want === 'half' || want === 'beside' ? [to] : ['project.json', to].sort();
 
     if (JSON.stringify(files) !== JSON.stringify(expected)) {
@@ -340,39 +385,43 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
     }
 
     if (want === 'half') {
-      if (r.ok || r.error!.code !== 'manifest_unreadable' || r.error!.isSchemaWritten !== true) {
+      if (
+        result.ok ||
+        result.error!.code !== 'manifest_unreadable' ||
+        result.error!.isSchemaWritten !== true
+      ) {
         wrong.push('wanted manifest_unreadable with schemaWritten');
       }
     } else if (want === 'beside') {
-      if (!r.ok || r.isLost !== true) {
+      if (!result.ok || result.isLost !== true) {
         wrong.push('wanted ok with lost');
       }
     } else {
-      if (!r.ok) {
-        wrong.push(`wanted ok, got ${r.error!.code}`);
+      if (!result.ok) {
+        wrong.push(`wanted ok, got ${result.error!.code}`);
       }
 
-      if ((await w.fileOf(X.id)) !== schema) {
-        wrong.push(`the entry names ${await w.fileOf(X.id)}`);
+      if ((await world.fileOf(SCHEMA_X.id)) !== schema) {
+        wrong.push(`the entry names ${await world.fileOf(SCHEMA_X.id)}`);
       }
     }
 
     const doc = JSON.parse(after[to] ?? '{}') as Record<string, unknown> & { edges?: object };
 
-    if (op === 'save' && (doc.id !== X.id || markOf(doc as never) !== 'edit')) {
+    if (op === 'save' && (doc.id !== SCHEMA_X.id || markOf(doc as never) !== 'edit')) {
       wrong.push('no edit');
     }
 
-    if (op === 'rename' && (doc.id !== X.id || doc.name !== 'New')) {
+    if (op === 'rename' && (doc.id !== SCHEMA_X.id || doc.name !== 'New')) {
       wrong.push('no name');
     }
 
-    if (op === 'contracts' && (doc.schemaId !== X.id || !after[to]!.includes('/edit'))) {
+    if (op === 'contracts' && (doc.schemaId !== SCHEMA_X.id || !after[to]!.includes('/edit'))) {
       wrong.push('no contracts');
     }
 
     if (op === 'start over') {
-      if (doc.schemaId !== X.id || JSON.stringify(doc.edges) !== '{}') {
+      if (doc.schemaId !== SCHEMA_X.id || JSON.stringify(doc.edges) !== '{}') {
         wrong.push('not empty');
       }
 
@@ -385,7 +434,7 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
   }
 
   return wrong.map(
-    (why) => `${op}, ${file}, ${way}: ${why}; answer ${r.ok ? 'ok' : r.error!.code}`,
+    (why) => `${op}, ${file}, ${way}: ${why}; answer ${result.ok ? 'ok' : result.error!.code}`,
   );
 }
 
@@ -428,55 +477,57 @@ it.each(Object.keys(OPS))('%s: project.json of a newer format, nothing is writte
 });
 
 it.each<[string, string, string]>([
-  ['the contracts of Z', text(contractsOf(Z.id)), TWO],
-  ['the contracts of a schema that is gone', text(contractsOf('sch_gone')), TWO],
+  ['the contracts of Z', toJsonText(contractsOf(SCHEMA_Z.id)), TWO],
+  ['the contracts of a schema that is gone', toJsonText(contractsOf('sch_gone')), TWO],
   ['contracts that do not say whose they are', '{oops', TWO],
-  ['the contracts of X', text(contractsOf(X.id)), X.file],
+  ['the contracts of X', toJsonText(contractsOf(SCHEMA_X.id)), SCHEMA_X.file],
 ])('the entry and the file are gone, next to it are %s', async (_l, contracts, file) => {
-  const w = await memoryWorld();
-  const one = await w.open();
+  const world = await memoryWorld();
+  const one = await world.open();
 
-  await lose(w);
-  await w.remove(X.file);
-  await w.put(XC, contracts);
-  const before = await w.snap();
+  await lose(world);
+  await world.remove(SCHEMA_X.file);
+  await world.put(XC, contracts);
+  const before = await world.snap();
 
-  expect((await one.save(X.id, 'edit')).ok).toBe(true);
-  expect(await w.fileOf(X.id)).toBe(file);
-  expect(without(await w.snap(), 'project.json', file)).toEqual(without(before, 'project.json'));
+  expect((await one.save(SCHEMA_X.id, 'edit')).ok).toBe(true);
+  expect(await world.fileOf(SCHEMA_X.id)).toBe(file);
+  expect(without(await world.snap(), 'project.json', file)).toEqual(
+    without(before, 'project.json'),
+  );
 });
 
 it.each(['save', 'rename', 'contracts', 'start over'])(
   '%s: X is neither in the window nor on the disk: schema_not_found, whatever is in the file',
   async (op) => {
-    const w = await memoryWorld();
-    const one = await w.open();
+    const world = await memoryWorld();
+    const one = await world.open();
 
-    expect((await one.drop(X.id)).ok).toBe(true);
-    await w.put(X.file, text(schemaOf(Z.id, 'z')));
-    const before = await w.snap();
+    expect((await one.drop(SCHEMA_X.id)).ok).toBe(true);
+    await world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_Z.id, 'z')));
+    const before = await world.snap();
 
     one.st.log = [];
-    const r =
+    const result =
       op === 'contracts'
-        ? await one.contracts(X.id, '/edit', { kind: 'absent' })
+        ? await one.contracts(SCHEMA_X.id, '/edit', { kind: 'absent' })
         : await OPS[op]!.act(one);
 
-    expect(r).toMatchObject({ ok: false, error: { code: 'schema_not_found' } });
-    expect(await w.snap()).toEqual(before);
+    expect(result).toMatchObject({ ok: false, error: { code: 'schema_not_found' } });
+    expect(await world.snap()).toEqual(before);
   },
 );
 
 it('no project.json and no folders: the save makes none (FR-11)', async () => {
-  const w = await memoryWorld();
-  const one = await w.open();
+  const world = await memoryWorld();
+  const one = await world.open();
 
-  for (const name of Object.keys(await w.snap())) {
-    await w.remove(name);
+  for (const name of Object.keys(await world.snap())) {
+    await world.remove(name);
   }
 
-  await w.inner.removeEmptyDir(w.path('schemas'));
-  await w.inner.removeEmptyDir(w.dir);
-  await one.save(X.id, 'edit').catch(() => null);
-  expect(one.st.log.map((c) => c.op)).not.toContain('mkdir');
+  await world.inner.removeEmptyDir(world.path('schemas'));
+  await world.inner.removeEmptyDir(world.dir);
+  await one.save(SCHEMA_X.id, 'edit').catch(() => null);
+  expect(one.st.log.map((call) => call.op)).not.toContain('mkdir');
 });

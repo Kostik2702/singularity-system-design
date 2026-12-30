@@ -6,27 +6,29 @@ import { blank, connect, edges, openEmptySheet, place, tid } from './support';
 
 type Point = { x: number; y: number };
 
-const handles = (page: Page): Locator => tid(page, 'canvas-waypoint');
+function handles(page: Page): Locator {
+  return tid(page, 'canvas-waypoint');
+}
 
-async function centre(l: Locator): Promise<Point> {
-  const b = (await l.boundingBox())!;
+async function centre(locator: Locator): Promise<Point> {
+  const bounds = (await locator.boundingBox())!;
 
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 }
 
 /** How far the drawn handle is from the pointer, px: a followed pointer is within half a grid step. */
-const offBy = async (page: Page, to: Point) => {
+async function offBy(page: Page, to: Point) {
   const at = await centre(handles(page).first());
 
   return Math.max(Math.abs(at.x - to.x), Math.abs(at.y - to.y));
-};
+}
 
 /** Two nodes, a link between them and one bend on it, put by a double click on the line. */
 async function sheetWithBend(page: Page): Promise<void> {
-  const a = await place(page, 'service', 260, 200, 'Alpha');
-  const b = await place(page, 'database', 700, 520, 'Beta');
+  const first = await place(page, 'service', 260, 200, 'Alpha');
+  const second = await place(page, 'database', 700, 520, 'Beta');
 
-  await connect(page, a, 'right', b, 'left');
+  await connect(page, first, 'right', second, 'left');
   await expect(edges(page)).toHaveCount(1);
   await blank(page);
   const at = await edges(page)
@@ -34,11 +36,14 @@ async function sheetWithBend(page: Page): Promise<void> {
     .locator('.react-flow__edge-path')
     .first()
     .evaluate((el) => {
-      const p = el as unknown as SVGPathElement;
-      const m = p.getScreenCTM()!;
-      const q = p.getPointAtLength(p.getTotalLength() * 0.35);
+      const path = el as unknown as SVGPathElement;
+      const matrix = path.getScreenCTM()!;
+      const point = path.getPointAtLength(path.getTotalLength() * 0.35);
 
-      return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
+      return {
+        x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+        y: point.x * matrix.b + point.y * matrix.d + matrix.f,
+      };
     });
 
   await page.mouse.dblclick(at.x, at.y);
@@ -54,20 +59,20 @@ test('the secondary button held in the middle of a bend drag does not cut it off
   await sheetWithBend(page);
   const handle = handles(page).first();
   const before = (await handle.getAttribute('transform'))!;
-  const c = await centre(handle);
+  const point = await centre(handle);
   // the distance that is allowed: half of the 12 grid at the zoom of the sheet, and a pixel of rounding
   const scale = await handle.evaluate((el) => (el as unknown as SVGGElement).getScreenCTM()!.a);
   const near = 6 * scale + 1;
 
-  await page.mouse.move(c.x, c.y);
+  await page.mouse.move(point.x, point.y);
   await page.mouse.down();
-  const first = { x: c.x + 48, y: c.y + 24 };
+  const first = { x: point.x + 48, y: point.y + 24 };
 
   await page.mouse.move(first.x, first.y, { steps: 4 });
   expect(await offBy(page, first)).toBeLessThanOrEqual(near);
 
   await page.mouse.down({ button: 'right' });
-  const both = { x: c.x + 120, y: c.y + 72 };
+  const both = { x: point.x + 120, y: point.y + 72 };
 
   await page.mouse.move(both.x, both.y, { steps: 4 });
   expect(await offBy(page, both), 'follows with two buttons held').toBeLessThanOrEqual(near);
@@ -83,24 +88,40 @@ test('the secondary button held in the middle of a bend drag does not cut it off
 
 type Button = 'left' | 'middle' | 'right';
 
-const sheetAt = async (page: Page): Promise<string> =>
-  (await page.locator('[data-canvas-viewport]').first().getAttribute('data-canvas-viewport'))!;
-const sheetShift = (before: string, after: string): number[] => {
-  const n = (t: string) => (t.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+async function sheetAt(page: Page): Promise<string> {
+  return (await page
+    .locator('[data-canvas-viewport]')
+    .first()
+    .getAttribute('data-canvas-viewport'))!;
+}
 
-  return [n(after)[0]! - n(before)[0]!, n(after)[1]! - n(before)[1]!];
-};
+function sheetShift(before: string, after: string): number[] {
+  const numbers = (transform: string) => (transform.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
 
-const nearOf = async (page: Page): Promise<number> =>
-  6 *
-    (await handles(page)
-      .first()
-      .evaluate((el) => (el as unknown as SVGGElement).getScreenCTM()!.a)) +
-  1;
-const bendOf = async (page: Page): Promise<string> =>
-  (await handles(page).first().getAttribute('transform'))!;
-const plus = (p: Point, x: number, y = 0): Point => ({ x: p.x + x, y: p.y + y });
-const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
+  return [numbers(after)[0]! - numbers(before)[0]!, numbers(after)[1]! - numbers(before)[1]!];
+}
+
+async function nearOf(page: Page): Promise<number> {
+  return (
+    6 *
+      (await handles(page)
+        .first()
+        .evaluate((el) => (el as unknown as SVGGElement).getScreenCTM()!.a)) +
+    1
+  );
+}
+
+async function bendOf(page: Page): Promise<string> {
+  return (await handles(page).first().getAttribute('transform'))!;
+}
+
+function plus(point: Point, x: number, y = 0): Point {
+  return { x: point.x + x, y: point.y + y };
+}
+
+function undo(page: Page) {
+  return page.keyboard.press('ControlOrMeta+z');
+}
 
 /** One jump of the mouse, with no steps: a slow move over the handle would hide a lost capture. */
 async function follows(page: Page, to: Point, label: string): Promise<void> {
@@ -114,24 +135,24 @@ async function follows(page: Page, to: Point, label: string): Promise<void> {
 async function dragging(page: Page) {
   const errors: string[] = [];
 
-  page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => {
-    if (m.type() === 'error') {
-      errors.push(m.text());
+  page.on('pageerror', (error) => errors.push(String(error)));
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      errors.push(message.text());
     }
   });
   await openEmptySheet(page);
   await sheetWithBend(page);
   const before = await bendOf(page);
-  const c = await centre(handles(page).first());
+  const point = await centre(handles(page).first());
 
-  await page.mouse.move(c.x, c.y);
+  await page.mouse.move(point.x, point.y);
   await page.mouse.down();
-  const at = plus(c, 48, 24);
+  const at = plus(point, 48, 24);
 
   await follows(page, at, 'first move');
 
-  return { c, at, before, errors };
+  return { c: point, at, before, errors };
 }
 
 const CHORDS: [string, [Button, 'down' | 'up'][]][] = [
@@ -228,11 +249,11 @@ for (const other of ['right', 'middle'] as const) {
     await page.mouse.up({ button: other });
     await page.mouse.move(at.x + 200, at.y);
     expect(await bendOf(page)).toBe(stood);
-    const c = await centre(handles(page).first());
+    const point = await centre(handles(page).first());
 
-    await page.mouse.move(c.x, c.y);
+    await page.mouse.move(point.x, point.y);
     await page.mouse.down();
-    await follows(page, plus(c, -72, 48), 'the next drag');
+    await follows(page, plus(point, -72, 48), 'the next drag');
     await page.mouse.up();
     await undo(page);
     await expect(handles(page).first()).toHaveAttribute('transform', stood);
@@ -292,15 +313,18 @@ for (const where of ['the empty sheet', 'the bend handle']) {
 }
 
 /** Records `defaultPrevented` of every `contextmenu`, after all handlers. */
-const watchMenu = (page: Page) =>
-  page.evaluate(() => {
+function watchMenu(page: Page) {
+  return page.evaluate(() => {
     const seen: boolean[] = [];
 
     (window as unknown as { menus: boolean[] }).menus = seen;
-    window.addEventListener('contextmenu', (e) => seen.push(e.defaultPrevented));
+    window.addEventListener('contextmenu', (event) => seen.push(event.defaultPrevented));
   });
-const menus = (page: Page) =>
-  page.evaluate(() => (window as unknown as { menus: boolean[] }).menus.splice(0));
+}
+
+function menus(page: Page) {
+  return page.evaluate(() => (window as unknown as { menus: boolean[] }).menus.splice(0));
+}
 
 test('S-7 the menu is refused on the handle during a drag, and given back after it', async ({
   page,
@@ -325,9 +349,9 @@ test('S-7 at 200 % the menu is refused half a grid step off the centre of the ha
 }) => {
   await openEmptySheet(page);
   await sheetWithBend(page);
-  let c = await centre(handles(page).first());
+  let point = await centre(handles(page).first());
 
-  await page.mouse.move(c.x, c.y);
+  await page.mouse.move(point.x, point.y);
 
   for (let i = 0; i < 20; i += 1) {
     if ((await nearOf(page)) - 1 >= 12) {
@@ -335,15 +359,17 @@ test('S-7 at 200 % the menu is refused half a grid step off the centre of the ha
     }
 
     await page.mouse.wheel(0, -100);
-    await page.waitForFunction(() => new Promise((r) => requestAnimationFrame(() => r(true))));
+    await page.waitForFunction(
+      () => new Promise((resolve) => requestAnimationFrame(() => resolve(true))),
+    );
   }
 
   expect((await nearOf(page)) - 1).toBeCloseTo(12, 1);
-  c = await centre(handles(page).first());
+  point = await centre(handles(page).first());
   await watchMenu(page);
-  await page.mouse.move(c.x, c.y);
+  await page.mouse.move(point.x, point.y);
   await page.mouse.down();
-  await follows(page, plus(c, 96, 48), 'drag at 200 %');
+  await follows(page, plus(point, 96, 48), 'drag at 200 %');
   const bend = await centre(handles(page).first());
 
   await page.mouse.move(bend.x + 12, bend.y);
@@ -380,15 +406,15 @@ for (const [name, buttons, pans] of STARTS) {
       edges(page).first().locator('.react-flow__edge-path').first().getAttribute('d');
     const before = (await line())!;
     const sheet = await sheetAt(page);
-    const c = await centre(handles(page).first());
+    const point = await centre(handles(page).first());
 
-    await page.mouse.move(c.x, c.y);
+    await page.mouse.move(point.x, point.y);
 
     for (const button of buttons) {
       await page.mouse.down({ button });
     }
 
-    await page.mouse.move(c.x + 96, c.y + 48, { steps: 5 });
+    await page.mouse.move(point.x + 96, point.y + 48, { steps: 5 });
 
     for (const button of [...buttons].reverse()) {
       await page.mouse.up({ button });

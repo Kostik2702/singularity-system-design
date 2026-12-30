@@ -13,19 +13,23 @@ const BIG = { width: 960, height: 600 };
 const SMALL = { width: 480, height: 300 };
 
 type Msg = Record<string, unknown>;
-const many = (n: number): Msg[] =>
-  Array.from({ length: n }, (_, i) => ({
+
+function many(count: number): Msg[] {
+  return Array.from({ length: count }, (_, i) => ({
     id: `p${i + 1}`,
     form: 'async',
     name: `Message${i + 1}`,
     channel: `ch${i + 1}`,
     direction: 'forward',
   }));
+}
+
 /** Порядок на экране - по имени: Message9 после Message60. */
-const onScreen = (n: number) =>
-  many(n)
-    .map((m) => m.name as string)
-    .sort((a, b) => a.localeCompare(b));
+function onScreen(count: number) {
+  return many(count)
+    .map((message) => message.name as string)
+    .sort((left, right) => left.localeCompare(right));
+}
 
 async function openPick(
   page: Page,
@@ -34,8 +38,8 @@ async function openPick(
 ): Promise<{ cPath: string }> {
   const world = {
     ...QUEUE_WORLD,
-    nodes: QUEUE_WORLD.nodes.map((n) =>
-      n.id === 'n_q' && options.queue ? { ...n, name: options.queue } : n,
+    nodes: QUEUE_WORLD.nodes.map((node) =>
+      node.id === 'n_q' && options.queue ? { ...node, name: options.queue } : node,
     ),
     contracts: { e_oq: messages },
   };
@@ -56,80 +60,104 @@ async function openPick(
   return made;
 }
 
-const dialog = (page: Page) => tid(page, 'pick-message-dialog');
-const cards = (page: Page) => dialog(page).getByRole('radio');
-const card = (page: Page, name: string) => dialog(page).getByRole('radio', { name, exact: true });
-const addButton = (page: Page) => dialog(page).getByRole('button', { name: 'Add', exact: true });
-const cancelButton = (page: Page) => dialog(page).getByRole('button', { name: 'Cancel' });
-const titleOf = (page: Page) => dialog(page).getByRole('heading');
-const textOf = (page: Page) =>
-  dialog(page)
+function dialog(page: Page) {
+  return tid(page, 'pick-message-dialog');
+}
+
+function cards(page: Page) {
+  return dialog(page).getByRole('radio');
+}
+
+function card(page: Page, name: string) {
+  return dialog(page).getByRole('radio', { name, exact: true });
+}
+
+function addButton(page: Page) {
+  return dialog(page).getByRole('button', { name: 'Add', exact: true });
+}
+
+function cancelButton(page: Page) {
+  return dialog(page).getByRole('button', { name: 'Cancel' });
+}
+
+function titleOf(page: Page) {
+  return dialog(page).getByRole('heading');
+}
+
+function textOf(page: Page) {
+  return dialog(page)
     .getByText(/Orders Queue|WWWW/)
     .first();
+}
 
 /** `ring` - сколько пикселей вокруг рамки элемента тоже должно быть видно (рамка фокуса). */
 async function fullyVisible(target: Locator, ring = 0): Promise<boolean> {
   return target.evaluate((el, pad) => {
-    const r = el.getBoundingClientRect();
+    const bounds = el.getBoundingClientRect();
     const box = {
-      l: r.left - pad,
-      t: r.top - pad,
-      r: r.right + pad,
-      b: r.bottom + pad,
+      l: bounds.left - pad,
+      t: bounds.top - pad,
+      r: bounds.right + pad,
+      b: bounds.bottom + pad,
     };
-    const inside = (l: number, t: number, rr: number, b: number) =>
-      box.l >= l - 0.5 && box.t >= t - 0.5 && box.r <= rr + 0.5 && box.b <= b + 0.5;
+    const inside = (left: number, top: number, rr: number, bottom: number) =>
+      box.l >= left - 0.5 && box.t >= top - 0.5 && box.r <= rr + 0.5 && box.b <= bottom + 0.5;
 
     if (!inside(0, 0, window.innerWidth, window.innerHeight)) {
       return false;
     }
 
-    for (let p = el.parentElement; p; p = p.parentElement) {
-      const s = getComputedStyle(p);
+    for (let element = el.parentElement; element; element = element.parentElement) {
+      const style = getComputedStyle(element);
 
-      if (s.overflowX === 'visible' && s.overflowY === 'visible') {
+      if (style.overflowX === 'visible' && style.overflowY === 'visible') {
         continue;
       }
 
-      const c = p.getBoundingClientRect();
-      const l = c.left + p.clientLeft;
-      const t = c.top + p.clientTop;
+      const bounds = element.getBoundingClientRect();
+      const left = bounds.left + element.clientLeft;
+      const top = bounds.top + element.clientTop;
 
-      if (!inside(l, t, l + p.clientWidth, t + p.clientHeight)) {
+      if (!inside(left, top, left + element.clientWidth, top + element.clientHeight)) {
         return false;
       }
     }
 
-    const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    const hit = document.elementFromPoint(
+      (bounds.left + bounds.right) / 2,
+      (bounds.top + bounds.bottom) / 2,
+    );
 
     return hit !== null && el.contains(hit);
   }, ring);
 }
 
 /** Окно прокручивается само (а не только список). */
-const overflow = (target: Locator) =>
-  target.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+function overflow(target: Locator) {
+  return target.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+}
 
 /** Область прокрутки списка: ближайший прокручиваемый предок группы карточек (может оказаться всем окном). */
 async function scroller(page: Page) {
   return dialog(page)
     .getByRole('radiogroup')
     .evaluate((group) => {
-      let p: Element | null = group.parentElement;
+      let element: Element | null = group.parentElement;
 
-      while (p && getComputedStyle(p).overflowY === 'visible') {
-        p = p.parentElement;
+      while (element && getComputedStyle(element).overflowY === 'visible') {
+        element = element.parentElement;
       }
 
-      const s = getComputedStyle(p!);
+      const style = getComputedStyle(element!);
 
       return {
-        isDialog: p!.getAttribute('role') === 'dialog',
-        scroll: p!.scrollHeight,
-        client: p!.clientHeight,
-        inner: p!.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom),
-        scrollW: p!.scrollWidth,
-        clientW: p!.clientWidth,
+        isDialog: element!.getAttribute('role') === 'dialog',
+        scroll: element!.scrollHeight,
+        client: element!.clientHeight,
+        inner:
+          element!.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
+        scrollW: element!.scrollWidth,
+        clientW: element!.clientWidth,
       };
     });
 }
@@ -140,10 +168,13 @@ async function expectFrameVisible(page: Page): Promise<void> {
   }
 }
 
-const places = async (page: Page) =>
-  Promise.all(
-    [titleOf(page), textOf(page), addButton(page), cancelButton(page)].map((l) => l.boundingBox()),
+async function places(page: Page) {
+  return Promise.all(
+    [titleOf(page), textOf(page), addButton(page), cancelButton(page)].map((locator) =>
+      locator.boundingBox(),
+    ),
   );
+}
 
 /** Колесо над `over`, пока `target` не станет виден целиком. */
 async function wheelTo(page: Page, over: Locator, target: Locator, dir = 1): Promise<void> {
@@ -172,7 +203,7 @@ async function savedOnLink(page: Page, cPath: string, name: string): Promise<voi
       const text = await fileText(page, cPath);
       const edges = JSON.parse(text ?? '{"edges":{}}').edges as Record<string, { name: string }[]>;
 
-      return (edges.e_qb ?? []).map((m) => m.name);
+      return (edges.e_qb ?? []).map((message) => message.name);
     })
     .toEqual([name]);
 }
@@ -204,19 +235,19 @@ async function pixels(page: Page, points: [number, number][]): Promise<string[]>
 /** Рамка фокуса карточки видна на снимке посередине каждой из четырёх сторон. */
 async function expectRingPainted(page: Page, target: Locator): Promise<void> {
   const ring = await target.evaluate((el) => {
-    const s = getComputedStyle(el);
-    const r = el.getBoundingClientRect();
-    const c = document.createElement('canvas').getContext('2d')!;
+    const style = getComputedStyle(el);
+    const bounds = el.getBoundingClientRect();
+    const context = document.createElement('canvas').getContext('2d')!;
 
-    c.fillStyle = s.outlineColor;
-    c.fillRect(0, 0, 1, 1);
+    context.fillStyle = style.outlineColor;
+    context.fillRect(0, 0, 1, 1);
 
     return {
-      color: c.getImageData(0, 0, 1, 1).data.slice(0, 3).join(','),
-      width: parseFloat(s.outlineWidth),
-      offset: parseFloat(s.outlineOffset),
-      style: s.outlineStyle,
-      r: { l: r.left, t: r.top, r: r.right, b: r.bottom },
+      color: context.getImageData(0, 0, 1, 1).data.slice(0, 3).join(','),
+      width: parseFloat(style.outlineWidth),
+      offset: parseFloat(style.outlineOffset),
+      style: style.outlineStyle,
+      r: { l: bounds.left, t: bounds.top, r: bounds.right, b: bounds.bottom },
     };
   });
 
@@ -234,12 +265,15 @@ async function expectRingPainted(page: Page, target: Locator): Promise<void> {
   expect(await pixels(page, points)).toEqual(Array(4).fill(ring.color));
 }
 
-const ringSize = (target: Locator) =>
-  target.evaluate((el) => {
-    const s = getComputedStyle(el);
+function ringSize(target: Locator) {
+  return target.evaluate((el) => {
+    const style = getComputedStyle(el);
 
-    return s.outlineStyle === 'none' ? 0 : parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
+    return style.outlineStyle === 'none'
+      ? 0
+      : parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
   });
+}
 
 test.describe('SSD-906 окно выбора сообщения', () => {
   const PICKS: [string, number][] = [
@@ -310,12 +344,12 @@ test.describe('SSD-906 окно выбора сообщения', () => {
     await savedOnLink(page, cPath, names[59]!);
   });
 
-  for (const [n, scrolls] of [
+  for (const [count, scrolls] of [
     [4, false],
     [5, true],
   ] as const) {
-    test(`S-4 граница прокрутки: ${n} сообщений`, async ({ page }) => {
-      await openPick(page, many(n));
+    test(`S-4 граница прокрутки: ${count} сообщений`, async ({ page }) => {
+      await openPick(page, many(count));
       const list = await scroller(page);
 
       expect(list.scroll > list.client).toBe(scrolls);
@@ -334,9 +368,9 @@ test.describe('SSD-906 окно выбора сообщения', () => {
   }
 
   // FR-3: когда выбирать не из чего, в окне одна карточка - под ней только обычный промежуток до кнопок
-  for (const n of [0, 1]) {
-    test(`FR-3 без пустого места под списком: чужих сообщений ${n}`, async ({ page }) => {
-      await openPick(page, many(n));
+  for (const count of [0, 1]) {
+    test(`FR-3 без пустого места под списком: чужих сообщений ${count}`, async ({ page }) => {
+      await openPick(page, many(count));
       const card = (await cards(page).last().boundingBox())!;
       const add = (await addButton(page).boundingBox())!;
 
@@ -365,11 +399,11 @@ test.describe('SSD-906 окно выбора сообщения', () => {
         return {
           lines: lines.length,
           inside: lines.every(
-            (l) =>
-              l.left >= own.left &&
-              l.right <= own.right &&
-              l.top >= own.top &&
-              l.bottom <= own.bottom,
+            (bounds) =>
+              bounds.left >= own.left &&
+              bounds.right <= own.right &&
+              bounds.top >= own.top &&
+              bounds.bottom <= own.bottom,
           ),
         };
       });
@@ -381,9 +415,9 @@ test.describe('SSD-906 окно выбора сообщения', () => {
       expect(list.scrollW).toBeLessThanOrEqual(list.clientW);
 
       for (const target of [dialog(page), page.locator('html')]) {
-        const w = await target.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+        const widths = await target.evaluate((el) => [el.scrollWidth, el.clientWidth]);
 
-        expect(w[0]).toBeLessThanOrEqual(w[1]!);
+        expect(widths[0]).toBeLessThanOrEqual(widths[1]!);
       }
     });
   }

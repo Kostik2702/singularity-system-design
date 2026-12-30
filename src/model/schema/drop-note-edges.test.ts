@@ -4,8 +4,8 @@ import { blankSchema } from '@/model/fixtures';
 import { dropNoteEdges } from './drop-note-edges';
 
 /** Nodes a, b (take edges), n (a note), u (a type the registry does not know). */
-const base = (): SchemaFile =>
-  blankSchema({
+function base(): SchemaFile {
+  return blankSchema({
     nodes: [
       { id: 'a', type: 'client', name: 'A' },
       { id: 'b', type: 'service', name: 'B' },
@@ -32,13 +32,14 @@ const base = (): SchemaFile =>
       },
     },
   });
+}
 
 describe('dropNoteEdges', () => {
   it('removes the edges into, out of and looping at a note, and counts them', () => {
     const { schema, removed } = dropNoteEdges(base());
 
     expect(removed).toBe(3);
-    expect(schema.edges.map((e) => e.id)).toEqual(['ok1', 'toUnknown', 'ok2']);
+    expect(schema.edges.map((edge) => edge.id)).toEqual(['ok1', 'toUnknown', 'ok2']);
   });
 
   it('removes the layout entries of the removed edges only, and keeps the other layout as it was', () => {
@@ -54,7 +55,7 @@ describe('dropNoteEdges', () => {
   it('keeps an edge at a node of an unknown type: the registry says it takes edges', () => {
     const { schema, removed } = dropNoteEdges(base());
 
-    expect(schema.edges.find((e) => e.id === 'toUnknown')).toBeDefined();
+    expect(schema.edges.find((edge) => edge.id === 'toUnknown')).toBeDefined();
     expect(removed).toBe(3);
   });
 
@@ -64,7 +65,7 @@ describe('dropNoteEdges', () => {
     source.layout = { ...source.layout, extra: 1 } as SchemaFile['layout'];
     const { schema } = dropNoteEdges(source);
 
-    expect(schema.nodes.map((n) => n.id)).toEqual(['a', 'b', 'n', 'u']);
+    expect(schema.nodes.map((node) => node.id)).toEqual(['a', 'b', 'n', 'u']);
     expect(schema).toMatchObject({ future: { a: 1 }, id: 'sch_1', name: 'Overview' });
     expect(schema.layout).toMatchObject({ extra: 1 });
     expect(Object.keys(schema)).toEqual(Object.keys(source));
@@ -81,7 +82,9 @@ describe('dropNoteEdges', () => {
   it('returns the same object when no edge is at a note', () => {
     const source = base();
 
-    source.edges = source.edges.filter((e) => e.id.startsWith('ok') || e.id === 'toUnknown');
+    source.edges = source.edges.filter(
+      (edge) => edge.id.startsWith('ok') || edge.id === 'toUnknown',
+    );
     const result = dropNoteEdges(source);
 
     expect(result.removed).toBe(0);
@@ -137,7 +140,7 @@ describe('dropNoteEdges', () => {
       const { schema, removed } = dropNoteEdges(source);
 
       expect(removed).toBe(1);
-      expect(schema.edges.map((e) => e.id)).toEqual(['keep']);
+      expect(schema.edges.map((edge) => edge.id)).toEqual(['keep']);
       expect(Object.keys(schema.layout.edges)).toEqual(['keep']);
     });
 

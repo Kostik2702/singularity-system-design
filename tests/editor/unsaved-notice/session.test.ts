@@ -12,249 +12,278 @@ import {
   addContract,
   moveNode,
   settleAll,
-  world,
+  createWorld,
   type World,
   type WorldOptions,
 } from '@tests/editor/session-contracts/support';
 
 const UNSAVED = { kind: 'unsaved' };
-const until = (check: () => void) => vi.waitFor(check, { timeout: 5000, interval: 5 });
 
-const snapshot = (w: World) => w.session.getSnapshot();
-const notice = (w: World) => snapshot(w).notice;
-const status = (w: World) => w.open().persistence.status;
-const save = (w: World) => w.open().persistence.save();
-const manifestOf = (w: World) => w.storage.join(w.project.dir, 'project.json');
-const isSheet = (w: World) => (path: string) => path === w.sPath;
-const nodeX = (text: string) =>
-  (JSON.parse(text) as { layout: { nodes: Record<string, { x: number }> } }).layout.nodes.a!.x;
-const titleOnDisk = async (w: World) =>
-  (JSON.parse(await w.onDisk()) as { edges: { e1: { title?: string }[] } }).edges.e1[0]!.title;
+function until(check: () => void) {
+  return vi.waitFor(check, { timeout: 5000, interval: 5 });
+}
+
+function snapshot(world: World) {
+  return world.session.getSnapshot();
+}
+
+function notice(world: World) {
+  return snapshot(world).notice;
+}
+
+function status(world: World) {
+  return world.open().persistence.status;
+}
+
+function save(world: World) {
+  return world.open().persistence.save();
+}
+
+function manifestOf(world: World) {
+  return world.storage.join(world.project.dir, 'project.json');
+}
+
+function isSheet(world: World) {
+  return (path: string) => path === world.sPath;
+}
+
+function nodeX(text: string) {
+  return (JSON.parse(text) as { layout: { nodes: Record<string, { x: number }> } }).layout.nodes.a!
+    .x;
+}
+
+async function titleOnDisk(world: World) {
+  return (JSON.parse(await world.onDisk()) as { edges: { e1: { title?: string }[] } }).edges.e1[0]!
+    .title;
+}
 
 /** "Back to the projects", "Save" in the question. */
-async function leaveAndSave(w: World) {
-  w.session.leave();
-  await until(() => expect(snapshot(w).leaveQuestion).not.toBeNull());
-  w.session.answerLeave('save');
-  await until(() => expect(snapshot(w).isBusy).toBe(false));
+async function leaveAndSave(world: World) {
+  world.session.leave();
+  await until(() => expect(snapshot(world).leaveQuestion).not.toBeNull());
+  world.session.answerLeave('save');
+  await until(() => expect(snapshot(world).isBusy).toBe(false));
 }
 
 /** An edit of the sheet, the way out with "save", the write of `path` refused until `clearFailures`. */
-async function refused(options: WorldOptions = { beta: true }, path?: (w: World) => string) {
-  const w = await world(options);
+async function refused(options: WorldOptions = { beta: true }, path?: (world: World) => string) {
+  const world = await createWorld(options);
 
-  moveNode(w, 40);
-  const target = path?.(w) ?? w.sPath;
+  moveNode(world, 40);
+  const target = path?.(world) ?? world.sPath;
 
-  w.storage.failOn('writeText', { match: (p) => p === target, times: Infinity });
-  await leaveAndSave(w);
-  expect(notice(w)).toEqual(UNSAVED);
-  expect(w.onLeave).not.toHaveBeenCalled();
+  world.storage.failOn('writeText', { match: (filePath) => filePath === target, times: Infinity });
+  await leaveAndSave(world);
+  expect(notice(world)).toEqual(UNSAVED);
+  expect(world.onLeave).not.toHaveBeenCalled();
 
-  return w;
+  return world;
 }
 
-function thenGoneForGood(w: World, schemaId: string) {
-  expect(notice(w)).toBeNull();
-  expect(status(w)).toBe('saved');
-  expect(w.open().schemaId).toBe(schemaId);
-  moveNode(w, 90);
-  expect(notice(w)).toBeNull();
-  expect(status(w)).toBe('dirty');
+function thenGoneForGood(world: World, schemaId: string) {
+  expect(notice(world)).toBeNull();
+  expect(status(world)).toBe('saved');
+  expect(world.open().schemaId).toBe(schemaId);
+  moveNode(world, 90);
+  expect(notice(world)).toBeNull();
+  expect(status(world)).toBe('dirty');
 }
 
 describe('S-1: written or undone, the notice goes by itself', () => {
   it('X, the button "Save"', async () => {
-    const w = await refused();
+    const world = await refused();
 
-    w.storage.clearFailures();
+    world.storage.clearFailures();
 
-    await w.session.unsavedWork.save();
+    await world.session.unsavedWork.save();
 
-    expect(nodeX(await w.onDisk(w.sPath))).toBe(40);
-    thenGoneForGood(w, w.alphaId);
+    expect(nodeX(await world.onDisk(world.sPath))).toBe(40);
+    thenGoneForGood(world, world.alphaId);
   });
 
   it('X, the edit undone down to what is written, nothing saved', async () => {
-    const w = await refused();
+    const world = await refused();
 
-    w.storage.clearFailures();
-    const calls = w.storage.log.length;
+    world.storage.clearFailures();
+    const calls = world.storage.log.length;
 
-    w.open().store.getState().undo();
+    world.open().store.getState().undo();
 
-    expect(w.storage.log).toHaveLength(calls);
-    thenGoneForGood(w, w.alphaId);
+    expect(world.storage.log).toHaveLength(calls);
+    thenGoneForGood(world, world.alphaId);
   });
 
   it('X, "Save" and a node moved while the write runs: both are written', async () => {
-    const w = await refused();
+    const world = await refused();
 
-    w.storage.clearFailures();
-    const held = w.storage.hold('writeText', isSheet(w));
-    const saving = w.session.unsavedWork.save();
+    world.storage.clearFailures();
+    const held = world.storage.hold('writeText', isSheet(world));
+    const saving = world.session.unsavedWork.save();
 
     await held.reached;
-    moveNode(w, 70);
-    expect(notice(w)).toEqual(UNSAVED);
+    moveNode(world, 70);
+    expect(notice(world)).toEqual(UNSAVED);
 
     held.release();
     await saving;
 
-    expect(nodeX(await w.onDisk(w.sPath))).toBe(70);
-    thenGoneForGood(w, w.alphaId);
+    expect(nodeX(await world.onDisk(world.sPath))).toBe(70);
+    thenGoneForGood(world, world.alphaId);
   });
 
   it('Y opened after X, a save', async () => {
-    const w = await world({ beta: true });
+    const world = await createWorld({ beta: true });
 
-    w.session.select(w.betaId);
+    world.session.select(world.betaId);
     await settleAll();
-    expect(w.open().schemaId).toBe(w.betaId);
-    w.open().store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
-    w.storage.failOn('writeText', { match: (p) => p.includes('/schemas/'), times: Infinity });
-    await leaveAndSave(w);
-    expect(notice(w)).toEqual(UNSAVED);
-    w.storage.clearFailures();
+    expect(world.open().schemaId).toBe(world.betaId);
+    world.open().store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
+    world.storage.failOn('writeText', {
+      match: (filePath) => filePath.includes('/schemas/'),
+      times: Infinity,
+    });
+    await leaveAndSave(world);
+    expect(notice(world)).toEqual(UNSAVED);
+    world.storage.clearFailures();
 
-    await save(w);
+    await save(world);
 
-    expect(notice(w)).toBeNull();
-    expect(status(w)).toBe('saved');
-    expect(w.open().schemaId).toBe(w.betaId);
-    w.open().store.getState().dispatch({ type: 'renameSchema', name: 'Once more' });
-    expect(notice(w)).toBeNull();
-    expect(status(w)).toBe('dirty');
+    expect(notice(world)).toBeNull();
+    expect(status(world)).toBe('saved');
+    expect(world.open().schemaId).toBe(world.betaId);
+    world.open().store.getState().dispatch({ type: 'renameSchema', name: 'Once more' });
+    expect(notice(world)).toBeNull();
+    expect(status(world)).toBe('dirty');
   });
 });
 
 describe('S-3: saved under the question of the next way out', () => {
   it('the notice goes, the question stays, "Cancel" keeps X', async () => {
-    const w = await refused();
+    const world = await refused();
 
-    w.storage.clearFailures();
-    w.session.leave();
-    await until(() => expect(snapshot(w).leaveQuestion).not.toBeNull());
-    expect(notice(w)).toEqual(UNSAVED);
+    world.storage.clearFailures();
+    world.session.leave();
+    await until(() => expect(snapshot(world).leaveQuestion).not.toBeNull());
+    expect(notice(world)).toEqual(UNSAVED);
 
-    await save(w);
+    await save(world);
 
-    expect(notice(w)).toBeNull();
-    expect(snapshot(w).leaveQuestion).not.toBeNull();
-    w.session.answerLeave('cancel');
+    expect(notice(world)).toBeNull();
+    expect(snapshot(world).leaveQuestion).not.toBeNull();
+    world.session.answerLeave('cancel');
     await settleAll();
-    expect(w.open().schemaId).toBe(w.alphaId);
-    expect(notice(w)).toBeNull();
-    expect(status(w)).toBe('saved');
-    expect(w.onLeave).not.toHaveBeenCalled();
+    expect(world.open().schemaId).toBe(world.alphaId);
+    expect(notice(world)).toBeNull();
+    expect(status(world)).toBe('saved');
+    expect(world.onLeave).not.toHaveBeenCalled();
   });
 });
 
 describe('S-4: not everything is written, the notice stays', () => {
-  const rows: [string, (w: World) => string, 'save' | 'leave' | 'undo'][] = [
-    ['the sheet file, "Save" again', (w) => w.sPath, 'save'],
-    ['the sheet file, the way out and "Save" again', (w) => w.sPath, 'leave'],
-    ['the contracts file only, the sheet written, "Save" again', (w) => w.cPath, 'save'],
+  const rows: [string, (world: World) => string, 'save' | 'leave' | 'undo'][] = [
+    ['the sheet file, "Save" again', (world) => world.sPath, 'save'],
+    ['the sheet file, the way out and "Save" again', (world) => world.sPath, 'leave'],
+    ['the contracts file only, the sheet written, "Save" again', (world) => world.cPath, 'save'],
     ['the record in project.json only, all edits undone', manifestOf, 'undo'],
   ];
 
   it.each(rows)('%s', async (_label, pathOf, action) => {
-    const w = await world({ beta: true });
+    const world = await createWorld({ beta: true });
 
-    await w.open().contracts.enter();
-    moveNode(w, 40);
-    editTitle(w, 'New title');
-    const path = pathOf(w);
+    await world.open().contracts.enter();
+    moveNode(world, 40);
+    editTitle(world, 'New title');
+    const path = pathOf(world);
 
-    w.storage.failOn('writeText', { match: (p) => p === path, times: Infinity });
-    await leaveAndSave(w);
-    expect(notice(w)).toEqual(UNSAVED);
+    world.storage.failOn('writeText', { match: (filePath) => filePath === path, times: Infinity });
+    await leaveAndSave(world);
+    expect(notice(world)).toEqual(UNSAVED);
 
-    if (path === w.cPath) {
-      expect(nodeX(await w.onDisk(w.sPath))).toBe(40);
+    if (path === world.cPath) {
+      expect(nodeX(await world.onDisk(world.sPath))).toBe(40);
     }
 
     if (action === 'save') {
-      await save(w);
+      await save(world);
     }
 
     if (action === 'leave') {
-      await leaveAndSave(w);
+      await leaveAndSave(world);
     }
 
     if (action === 'undo') {
-      w.open().store.getState().undo();
-      w.open().store.getState().undo();
+      world.open().store.getState().undo();
+      world.open().store.getState().undo();
       await settleAll();
     }
 
-    expect(notice(w)).toEqual(UNSAVED);
-    expect(status(w)).toBe('error');
+    expect(notice(world)).toEqual(UNSAVED);
+    expect(status(world)).toBe('error');
 
-    w.storage.clearFailures();
-    await save(w);
+    world.storage.clearFailures();
+    await save(world);
 
-    expect(status(w)).toBe('saved');
-    expect(notice(w)).toBeNull();
+    expect(status(world)).toBe('saved');
+    expect(notice(world)).toBeNull();
 
     if (action !== 'undo') {
-      expect(nodeX(await w.onDisk(w.sPath))).toBe(40);
-      expect(await titleOnDisk(w)).toBe('New title');
+      expect(nodeX(await world.onDisk(world.sPath))).toBe(40);
+      expect(await titleOnDisk(world)).toBe('New title');
     } else {
-      expect(nodeX(await w.onDisk(w.sPath))).toBe(0);
-      expect(await titleOnDisk(w)).toBeUndefined();
+      expect(nodeX(await world.onDisk(world.sPath))).toBe(0);
+      expect(await titleOnDisk(world)).toBeUndefined();
     }
   });
 });
 
 describe('S-5: an action of the user takes the notice down, as before', () => {
   it('the cross, then a refused "Save": it does not come back', async () => {
-    const w = await refused();
+    const world = await refused();
 
-    w.session.report(null);
-    expect(notice(w)).toBeNull();
+    world.session.report(null);
+    expect(notice(world)).toBeNull();
 
-    await w.session.unsavedWork.save().catch(() => undefined);
+    await world.session.unsavedWork.save().catch(() => undefined);
 
-    expect(notice(w)).toBeNull();
-    expect(status(w)).toBe('error');
+    expect(notice(world)).toBeNull();
+    expect(status(world)).toBe('error');
   });
 
   it('Y renamed: X stays unsaved', async () => {
-    const w = await refused();
+    const world = await refused();
 
-    expect((await w.session.rename(w.betaId, 'Gamma')).ok).toBe(true);
+    expect((await world.session.rename(world.betaId, 'Gamma')).ok).toBe(true);
 
-    expect(notice(w)).toBeNull();
-    expect(status(w)).toBe('error');
+    expect(notice(world)).toBeNull();
+    expect(status(world)).toBe('error');
   });
 
   it('Y chosen and "Don\'t save": Y is open, nothing of X is on disk', async () => {
-    const w = await refused();
+    const world = await refused();
 
-    w.storage.clearFailures();
+    world.storage.clearFailures();
 
-    w.session.select(w.betaId);
-    await until(() => expect(snapshot(w).leaveQuestion).not.toBeNull());
-    w.session.answerLeave('discard');
-    await until(() => expect(w.open().schemaId).toBe(w.betaId));
+    world.session.select(world.betaId);
+    await until(() => expect(snapshot(world).leaveQuestion).not.toBeNull());
+    world.session.answerLeave('discard');
+    await until(() => expect(world.open().schemaId).toBe(world.betaId));
 
-    expect(notice(w)).toBeNull();
-    expect(status(w)).toBe('saved');
-    expect(nodeX(await w.onDisk(w.sPath))).toBe(0);
+    expect(notice(world)).toBeNull();
+    expect(status(world)).toBe('saved');
+    expect(nodeX(await world.onDisk(world.sPath))).toBe(0);
   });
 });
 
 describe('S-6: the way out while the repeated save runs', () => {
   it.each(['passes', 'is refused'])('the write %s', async (outcome) => {
-    const w = await refused();
+    const world = await refused();
 
-    w.storage.clearFailures();
-    const held = w.storage.hold('writeText', isSheet(w));
-    const saving = w.session.unsavedWork.save();
+    world.storage.clearFailures();
+    const held = world.storage.hold('writeText', isSheet(world));
+    const saving = world.session.unsavedWork.save();
 
     await held.reached;
-    w.session.leave();
+    world.session.leave();
 
     if (outcome === 'passes') {
       held.release();
@@ -265,98 +294,98 @@ describe('S-6: the way out while the repeated save runs', () => {
     await saving.catch(() => undefined);
 
     if (outcome === 'passes') {
-      await until(() => expect(w.onLeave).toHaveBeenCalledTimes(1));
-      expect(snapshot(w).leaveQuestion).toBeNull();
+      await until(() => expect(world.onLeave).toHaveBeenCalledTimes(1));
+      expect(snapshot(world).leaveQuestion).toBeNull();
 
       return;
     }
 
-    await until(() => expect(snapshot(w).leaveQuestion).not.toBeNull());
-    w.session.answerLeave('cancel');
+    await until(() => expect(snapshot(world).leaveQuestion).not.toBeNull());
+    world.session.answerLeave('cancel');
     await settleAll();
-    expect(w.open().schemaId).toBe(w.alphaId);
-    expect(notice(w)).toBeNull();
-    expect(status(w)).toBe('error');
-    expect(w.onLeave).not.toHaveBeenCalled();
+    expect(world.open().schemaId).toBe(world.alphaId);
+    expect(notice(world)).toBeNull();
+    expect(status(world)).toBe('error');
+    expect(world.onLeave).not.toHaveBeenCalled();
   });
 });
 
 describe('S-7: a save that passes leaves another notice', () => {
-  const failures: [string, string, (w: World) => Promise<unknown>][] = [
+  const failures: [string, string, (world: World) => Promise<unknown>][] = [
     [
       'create',
       'create',
-      (w) => {
-        w.storage.failOn('writeText', { match: (p) => p.includes('/schemas/') });
+      (world) => {
+        world.storage.failOn('writeText', { match: (filePath) => filePath.includes('/schemas/') });
 
-        return w.session.create('Gamma');
+        return world.session.create('Gamma');
       },
     ],
     [
       'rename of Y',
       'rename',
-      (w) => {
-        w.storage.failOn('writeText', { match: (p) => p === manifestOf(w) });
+      (world) => {
+        world.storage.failOn('writeText', { match: (filePath) => filePath === manifestOf(world) });
 
-        return w.session.rename(w.betaId, 'Gamma');
+        return world.session.rename(world.betaId, 'Gamma');
       },
     ],
     [
       'delete of Y',
       'delete',
-      (w) => {
-        w.storage.failOn('writeText', { match: (p) => p === manifestOf(w) });
+      (world) => {
+        world.storage.failOn('writeText', { match: (filePath) => filePath === manifestOf(world) });
 
-        return w.session.remove(w.betaId);
+        return world.session.remove(world.betaId);
       },
     ],
     [
       'open of Y',
       'load',
-      async (w) => {
-        w.storage.failOn('readText', { match: (p) => p.includes('/schemas/') });
-        w.session.select(w.betaId);
+      async (world) => {
+        world.storage.failOn('readText', { match: (filePath) => filePath.includes('/schemas/') });
+        world.session.select(world.betaId);
         await settleAll();
       },
     ],
   ];
 
   it.each(failures)('%s failed', async (_label, kind, fail) => {
-    const w = await world({ beta: true });
+    const world = await createWorld({ beta: true });
 
-    await fail(w);
+    await fail(world);
     await settleAll();
-    expect(notice(w)).toMatchObject({ kind });
-    expect(w.open().schemaId).toBe(w.alphaId);
-    const shown = notice(w);
+    expect(notice(world)).toMatchObject({ kind });
+    expect(world.open().schemaId).toBe(world.alphaId);
+    const shown = notice(world);
 
-    moveNode(w, 40);
+    moveNode(world, 40);
 
-    await save(w);
+    await save(world);
 
-    expect(status(w)).toBe('saved');
-    expect(notice(w)).toBe(shown);
-    w.session.report(null);
-    expect(notice(w)).toBeNull();
+    expect(status(world)).toBe('saved');
+    expect(notice(world)).toBe(shown);
+    world.session.report(null);
+    expect(notice(world)).toBeNull();
   });
 
   it('the copy of the contracts file, told during this very write in place of "unsaved"', async () => {
     const remnant = serializeContracts(docOf('sch_a', { e1: [http('old_1')] }));
-    const w = await world({ index: {}, c: remnant });
+    const world = await createWorld({ index: {}, c: remnant });
 
-    await w.open().contracts.enter();
-    addContract(w, 'e1', http('new_1'));
+    await world.open().contracts.enter();
+    addContract(world, 'e1', http('new_1'));
     // nothing lands at the way out, neither the copy nor a file: the copy is made by the next save
-    w.storage.failOn('writeText', { match: () => true, times: Infinity });
-    w.storage.failOn('writeBytes', { match: () => true, times: Infinity });
-    await leaveAndSave(w);
-    expect(notice(w)).toEqual(UNSAVED);
-    expect((await w.names()).filter((n) => n.endsWith('.bak.json'))).toEqual([]);
+    world.storage.failOn('writeText', { match: () => true, times: Infinity });
+    world.storage.failOn('writeBytes', { match: () => true, times: Infinity });
+    await leaveAndSave(world);
+    expect(notice(world)).toEqual(UNSAVED);
+    expect((await world.names()).filter((name) => name.endsWith('.bak.json'))).toEqual([]);
     // the schema that owns the file comes back to project.json
-    const manifest = JSON.parse(await w.onDisk(manifestOf(w))) as { schemas: unknown[] };
+    const manifest = JSON.parse(await world.onDisk(manifestOf(world))) as { schemas: unknown[] };
 
     manifest.schemas.push({ id: 'sch_a', file: 'schemas/a2.json', name: 'Former' });
-    await w.putOutside(
+    await world.putOutside(
       serializeSchema(
         blankSchema({
           id: 'sch_a',
@@ -374,33 +403,36 @@ describe('S-7: a save that passes leaves another notice', () => {
           },
         }),
       ),
-      w.storage.join(w.project.dir, 'schemas', 'a2.json'),
+      world.storage.join(world.project.dir, 'schemas', 'a2.json'),
     );
-    await w.putOutside(JSON.stringify(manifest), manifestOf(w));
-    w.storage.clearFailures();
+    await world.putOutside(JSON.stringify(manifest), manifestOf(world));
+    world.storage.clearFailures();
 
-    await save(w);
+    await save(world);
 
-    expect(status(w)).toBe('saved');
-    expect(notice(w)).toMatchObject({ kind: 'contractsAside' });
-    w.session.report(null);
-    expect(notice(w)).toBeNull();
+    expect(status(world)).toBe('saved');
+    expect(notice(world)).toMatchObject({ kind: 'contractsAside' });
+    world.session.report(null);
+    expect(notice(world)).toBeNull();
   });
 });
 
 describe('S-8: the storage is touched as before the change', () => {
   it('refusal at the way out, a refused repeat, a save that passes, one more edit', async () => {
-    const w = await refused();
+    const world = await refused();
 
-    await save(w);
-    w.storage.clearFailures();
-    await save(w);
-    moveNode(w, 90);
+    await save(world);
+    world.storage.clearFailures();
+    await save(world);
+    moveNode(world, 90);
     await settleAll();
 
-    const journal = w
+    const journal = world
       .calls()
-      .map((c) => `${c.op} ${c.path.replace(w.project.dir, '').replace(/\d{8}T\d{6}Z/, 'T')}`);
+      .map(
+        (call) =>
+          `${call.op} ${call.path.replace(world.project.dir, '').replace(/\d{8}T\d{6}Z/, 'T')}`,
+      );
 
     expect(journal).toMatchInlineSnapshot(`
       [
@@ -424,29 +456,29 @@ describe('S-8: the storage is touched as before the change', () => {
 // writes tells the screen once (the new date of the record in project.json), an edit tells it nothing.
 describe('the screen is told nothing more', () => {
   it('no notice: an edit tells nothing, a save tells once', async () => {
-    const w = await world({ beta: true });
+    const world = await createWorld({ beta: true });
     const listener = vi.fn();
 
-    w.session.subscribe(listener);
-    moveNode(w, 40);
+    world.session.subscribe(listener);
+    moveNode(world, 40);
     expect(listener).not.toHaveBeenCalled();
-    await save(w);
-    moveNode(w, 50);
-    await save(w);
+    await save(world);
+    moveNode(world, 50);
+    await save(world);
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
   it('with the notice: one more time, to take it down, and never again', async () => {
-    const w = await refused();
+    const world = await refused();
 
-    w.storage.clearFailures();
+    world.storage.clearFailures();
     const listener = vi.fn();
 
-    w.session.subscribe(listener);
-    await save(w);
+    world.session.subscribe(listener);
+    await save(world);
     expect(listener).toHaveBeenCalledTimes(2);
-    moveNode(w, 50);
-    await save(w);
+    moveNode(world, 50);
+    await save(world);
     expect(listener).toHaveBeenCalledTimes(3);
   });
 });

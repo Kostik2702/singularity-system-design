@@ -84,7 +84,7 @@ describe('галереи компонентов', () => {
     it('есть примеры с уникальными именами', () => {
       expect(gallery.title).not.toBe('');
       expect(gallery.examples.length).toBeGreaterThan(0);
-      const names = gallery.examples.map((e) => e.name);
+      const names = gallery.examples.map((example) => example.name);
 
       expect(new Set(names).size).toBe(names.length);
     });
@@ -107,14 +107,14 @@ describe('галереи компонентов', () => {
     '%s: состояния',
     (_path, mod) => {
       it('показывает наведение, фокус и выключено отдельными примерами', () => {
-        const names = mod.default.examples.map((e) => e.name);
+        const names = mod.default.examples.map((example) => example.name);
 
         for (const state of ['hover', 'focus', 'disabled']) {
           // состояние - отдельное слово в имени примера, а не кусок другого слова
           const word = new RegExp(`(^|[^a-zA-Z])${state}([^a-zA-Z]|$)`);
 
           expect(
-            names.some((n) => word.test(n)),
+            names.some((name) => word.test(name)),
             `${mod.default.title}: нет примера «${state}» среди ${names.join(' | ')}`,
           ).toBe(true);
         }
@@ -125,22 +125,24 @@ describe('галереи компонентов', () => {
   it('без состояний только Color, Icon, Typography и компоненты без интерактива: список stateful не сужается молча', () => {
     const titles = entries.map(([, mod]) => mod.default.title);
 
-    expect(titles.filter((t) => !stateful.includes(t)).sort()).toEqual(
+    expect(titles.filter((title) => !stateful.includes(title)).sort()).toEqual(
       ['CodeBlock', 'Color', 'DataTable', 'Icon', 'Notice', 'Sequence', 'Tag', 'Typography'].sort(),
     );
-    expect(titles.filter((t) => stateful.includes(t))).toHaveLength(stateful.length);
+    expect(titles.filter((title) => stateful.includes(title))).toHaveLength(stateful.length);
   });
 });
 
 describe('страница галереи', () => {
   const overlayLabels = entries.flatMap(([, mod]) =>
-    mod.default.examples.filter((e) => e.isOverlay).map((e) => `${mod.default.title} / ${e.name}`),
+    mod.default.examples
+      .filter((example) => example.isOverlay)
+      .map((example) => `${mod.default.title} / ${example.name}`),
   );
 
   it('показывает data-gallery-item для каждого примера каждого компонента', () => {
     const { container } = render(<Gallery />);
     const expected = entries.flatMap(([, mod]) =>
-      mod.default.examples.map((e) => `${mod.default.title} / ${e.name}`),
+      mod.default.examples.map((example) => `${mod.default.title} / ${example.name}`),
     );
     const shown = [...container.querySelectorAll('[data-gallery-item]')].map((el) =>
       el.getAttribute('data-gallery-item'),
@@ -187,9 +189,11 @@ describe('страница галереи', () => {
 
   it('разделы идут по алфавиту title', () => {
     const { container } = render(<Gallery />);
-    const titles = [...container.querySelectorAll('section > h2')].map((h) => h.textContent ?? '');
+    const titles = [...container.querySelectorAll('section > h2')].map(
+      (element) => element.textContent ?? '',
+    );
 
-    expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
+    expect(titles).toEqual([...titles].sort((left, right) => left.localeCompare(right)));
     expect(titles).toHaveLength(entries.length);
   });
 

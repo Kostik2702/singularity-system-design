@@ -7,35 +7,55 @@ import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
 import { ContractsScreen } from './contracts-screen';
-import { edge, focusRow, frame, http, mount, newStore, node, rowButton } from './test-support';
+import {
+  createEdge,
+  focusRow,
+  frame,
+  http,
+  mount,
+  newStore,
+  createNode,
+  rowButton,
+} from './test-support';
 
 afterEach(cleanup);
 
 const sel: ContractSelection = { kind: 'edge', edgeId: 'e1' };
-const docOf = (store: EditorStore): ContractsFile =>
-  (store.getState().contracts as { doc: ContractsFile }).doc;
-const list = (store: EditorStore, edgeId = 'e1'): Record<string, unknown>[] =>
-  (docOf(store).edges[edgeId] ?? []) as unknown as Record<string, unknown>[];
-const status = () => within(screen.getByRole('status'));
 
-const field = (name: string, id: string): Record<string, unknown> => ({
-  id,
-  name,
-  type: 'string',
-});
-const message = (id: string, name: string, extra: Record<string, unknown> = {}): Contract =>
-  ({ id, form: 'async', name, channel: 'orders', direction: 'forward', ...extra }) as Contract;
+function docOf(store: EditorStore): ContractsFile {
+  return (store.getState().contracts as { doc: ContractsFile }).doc;
+}
+
+function list(store: EditorStore, edgeId = 'e1'): Record<string, unknown>[] {
+  return (docOf(store).edges[edgeId] ?? []) as unknown as Record<string, unknown>[];
+}
+
+function status() {
+  return within(screen.getByRole('status'));
+}
+
+function field(name: string, id: string): Record<string, unknown> {
+  return {
+    id,
+    name,
+    type: 'string',
+  };
+}
+
+function message(id: string, name: string, extra: Record<string, unknown> = {}): Contract {
+  return { id, form: 'async', name, channel: 'orders', direction: 'forward', ...extra } as Contract;
+}
 
 function queueStore(e1: Contract[], e2: Contract[]) {
   return newStore(
     [
-      node('s1', 'service', 'Order Service'),
-      node('q', 'queue', 'Orders Queue'),
-      node('s2', 'service', 'Billing'),
+      createNode('s1', 'service', 'Order Service'),
+      createNode('q', 'queue', 'Orders Queue'),
+      createNode('s2', 'service', 'Billing'),
     ],
     [
-      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
     ],
     { e1, e2 },
   );
@@ -65,8 +85,8 @@ describe('создание контракта: шесть форм (критер
     it(`${form}: «Добавить контракт» создаёт контракт формы с умолчаниями, фокус - «${first}»`, async () => {
       const user = userEvent.setup();
       const store = newStore(
-        [node('a', from, 'A'), node('b', to, 'B')],
-        [edge({ id: 'e1', type: form, from: 'a', to: 'b' })],
+        [createNode('a', from, 'A'), createNode('b', to, 'B')],
+        [createEdge({ id: 'e1', type: form, from: 'a', to: 'b' })],
         {
           e1: [],
         },
@@ -84,8 +104,8 @@ describe('создание контракта: шесть форм (критер
   it('HTTP: метод GET, путь пуст - заметка «не заполнен» (FR-35)', async () => {
     const user = userEvent.setup();
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       {
         e1: [],
       },
@@ -101,8 +121,8 @@ describe('создание контракта: шесть форм (критер
 describe('ввод в поле (критерий 2)', () => {
   const webStore = () =>
     newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       {
         e1: [http('c1', { path: '' })],
       },
@@ -138,8 +158,8 @@ describe('ввод в поле (критерий 2)', () => {
   it('пустое необязательное поле удаляет ключ; обязательное остаётся пустой строкой', async () => {
     const user = userEvent.setup();
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [http('c1', { contentType: 'text/plain', title: 'T' })] },
     );
 
@@ -207,8 +227,8 @@ describe('ввод в поле (критерий 2)', () => {
 describe('удаление (критерий 3)', () => {
   const two = () =>
     newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       {
         e1: [http('c1', { title: 'One' }), http('c2', { title: 'Two' })],
       },
@@ -223,10 +243,10 @@ describe('удаление (критерий 3)', () => {
 
     await user.click(within(rows[0]!).getByRole('button', { name: 'Delete contract' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(list(store).map((c) => c['id'])).toEqual(['c2']);
+    expect(list(store).map((contract) => contract['id'])).toEqual(['c2']);
     expect(status().getByText('Contract deleted')).toBeTruthy();
     await user.click(status().getByRole('button', { name: 'Undo' }));
-    expect(list(store).map((c) => c['id'])).toEqual(['c1', 'c2']);
+    expect(list(store).map((contract) => contract['id'])).toEqual(['c1', 'c2']);
   });
 
   it('Delete и Backspace на строке удаляют', async () => {
@@ -238,7 +258,7 @@ describe('удаление (критерий 3)', () => {
 
     await focusRow(rows[0]!);
     await user.keyboard('{Delete}');
-    expect(list(store).map((c) => c['id'])).toEqual(['c2']);
+    expect(list(store).map((contract) => contract['id'])).toEqual(['c2']);
     rowButton(screen.getByTestId('contract-row')).focus();
     await user.keyboard('{Backspace}');
     expect(list(store)).toHaveLength(0);
@@ -284,8 +304,8 @@ describe('дублирование (критерий 4)', () => {
     it(`${lang}: копия после исходного с суффиксом «${SUFFIX[lang]}»`, async () => {
       const user = userEvent.setup();
       const store = newStore(
-        [node('a', 'client', 'A'), node('b', 'service', 'B')],
-        [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+        [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+        [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
         { e1: [http('c1', { title: 'One' }), http('c2', { title: 'Two' })] },
       );
 
@@ -293,7 +313,11 @@ describe('дублирование (критерий 4)', () => {
       const rows = await screen.findAllByTestId('contract-row');
 
       await user.click(within(rows[0]!).getAllByRole('button')[3]!);
-      expect(list(store).map((c) => c['title'])).toEqual(['One', `One ${SUFFIX[lang]}`, 'Two']);
+      expect(list(store).map((contract) => contract['title'])).toEqual([
+        'One',
+        `One ${SUFFIX[lang]}`,
+        'Two',
+      ]);
       expect(list(store)[1]!['id']).not.toBe('c1');
     });
   }
@@ -306,7 +330,10 @@ describe('дублирование (критерий 4)', () => {
     const row = await screen.findByTestId('contract-row');
 
     await user.click(within(row).getByRole('button', { name: 'Duplicate' }));
-    expect(list(store).map((c) => c['name'])).toEqual(['OrderCreated', 'OrderCreatedCopy']);
+    expect(list(store).map((contract) => contract['name'])).toEqual([
+      'OrderCreated',
+      'OrderCreatedCopy',
+    ]);
   });
 });
 
@@ -509,8 +536,8 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
 describe('порядок и фильтр (FR-128, FR-129)', () => {
   const three = () =>
     newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       {
         e1: [
           http('c1', { title: 'Alpha' }),
@@ -528,9 +555,9 @@ describe('порядок и фильтр (FR-128, FR-129)', () => {
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(within(rows[0]!).getByRole('button', { name: 'Move down' }));
-    expect(list(store).map((c) => c['id'])).toEqual(['c2', 'c1', 'c3']);
+    expect(list(store).map((contract) => contract['id'])).toEqual(['c2', 'c1', 'c3']);
     act(() => store.getState().undo());
-    expect(list(store).map((c) => c['id'])).toEqual(['c1', 'c2', 'c3']);
+    expect(list(store).map((contract) => contract['id'])).toEqual(['c1', 'c2', 'c3']);
   });
 
   it('фильтр скрывает строки без текста и не создаёт шага истории', async () => {
@@ -553,10 +580,10 @@ describe('другие формы: правка частей', () => {
   it('gRPC: ошибка добавляется со статусом; WebSocket: ответ с обратным направлением', async () => {
     const user = userEvent.setup();
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
       [
-        edge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' }),
-        edge({ id: 'e2', type: 'websocket', from: 'a', to: 'b' }),
+        createEdge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' }),
+        createEdge({ id: 'e2', type: 'websocket', from: 'a', to: 'b' }),
       ],
       {
         e1: [{ id: 'g1', form: 'grpc', service: 'S', method: 'M', call: 'unary' } as Contract],
@@ -584,8 +611,8 @@ describe('другие формы: правка частей', () => {
   it('незнакомая форма: «Изменить» нет (FR-95)', async () => {
     const user = userEvent.setup();
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [{ id: 'x1', form: 'soap', title: 'Old' } as unknown as Contract] },
     );
 
@@ -609,8 +636,8 @@ describe('FR-61: повтор сообщения на связи', () => {
 describe('SSD-475 D1, FR-126: «Дублировать» открывает деталь копии в режиме правки', () => {
   const two = () =>
     newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       {
         e1: [
           http('c1', { path: '/one', title: 'One' }),
@@ -628,7 +655,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(within(rows[0]!).getByRole('button', { name: 'Duplicate' }));
-    expect(list(store).map((c) => c['title'])).toEqual(['One', 'One (copy)', 'Two']);
+    expect(list(store).map((contract) => contract['title'])).toEqual(['One', 'One (copy)', 'Two']);
     expect(screen.getByTestId('contracts-view').dataset['level']).toBe('detail');
     expect(detail().dataset['editing']).toBe('true');
     expect(detail().textContent).toContain('One (copy)');
@@ -663,8 +690,8 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
   it('незнакомая форма: копия открывается для чтения (правки у неё нет, FR-95)', async () => {
     const user = userEvent.setup();
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [{ id: 'x1', form: 'soap', title: 'Old' } as unknown as Contract] },
     );
 
@@ -685,7 +712,10 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     const row = await screen.findByTestId('contract-row');
 
     await user.click(within(row).getByRole('button', { name: 'Duplicate' }));
-    expect(list(store).map((c) => c['name'])).toEqual(['OrderCreated', 'OrderCreatedCopy']);
+    expect(list(store).map((contract) => contract['name'])).toEqual([
+      'OrderCreated',
+      'OrderCreatedCopy',
+    ]);
     expect(detail().dataset['editing']).toBe('true');
     expect((screen.getByLabelText('Message name') as HTMLInputElement).value).toBe(
       'OrderCreatedCopy',
@@ -696,8 +726,8 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
 describe('SSD-649: у контракта без id в файле (null, не-объект) нет «Дублировать» и «Удалить»', () => {
   const unknownStore = (records: unknown[]) =>
     newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       {
         e1: records as Contract[],
       },
@@ -751,8 +781,8 @@ describe('SSD-654: у контракта без id в файле нет и «В�
   const noId = [null, 0, 'x', { kind: 'http', method: 'GET', path: '/noid' }];
   const mixed = (bad: unknown) =>
     newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [bad, http('c1', { title: 'One' }), http('c2', { title: 'Two' })] as Contract[] },
     );
 
@@ -788,8 +818,8 @@ describe('SSD-654: у контракта без id в файле нет и «В�
   it('строка с id: Вниз меняет порядок, Delete удаляет (контроль)', async () => {
     const user = userEvent.setup();
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [http('c1', { title: 'One' }), http('c2', { title: 'Two' })] },
     );
 
@@ -797,22 +827,24 @@ describe('SSD-654: у контракта без id в файле нет и «В�
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(within(rows[0]!).getByRole('button', { name: 'Move down' }));
-    expect(list(store).map((c) => c['id'])).toEqual(['c2', 'c1']);
+    expect(list(store).map((contract) => contract['id'])).toEqual(['c2', 'c1']);
     rowButton(screen.getAllByTestId('contract-row')[0]!).focus();
     await user.keyboard('{Delete}');
-    expect(list(store).map((c) => c['id'])).toEqual(['c1']);
+    expect(list(store).map((contract) => contract['id'])).toEqual(['c1']);
   });
 });
 
 describe('SSD-665: строка без id и контракт с id «#N» - разные строки (ключ, Delete, стрелки)', () => {
   const hashStore = (records: unknown[]) =>
     newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: records as Contract[] },
     );
   const keysOnScreen = () =>
-    [...document.querySelectorAll<HTMLElement>('[data-row-key]')].map((e) => e.dataset['rowKey']);
+    [...document.querySelectorAll<HTMLElement>('[data-row-key]')].map(
+      (element) => element.dataset['rowKey'],
+    );
 
   it('[null, {id:"#0"}]: data-row-key двух строк разные', async () => {
     mount(hashStore([null, http('#0', { title: 'Hash' })]), sel);
@@ -840,7 +872,10 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
 
       await focusRow(rows[1]!);
       await user.keyboard(key);
-      expect(list(store).map((c) => (c as { id?: unknown } | null)?.id)).toEqual([undefined, 'c1']);
+      expect(list(store).map((contract) => (contract as { id?: unknown } | null)?.id)).toEqual([
+        undefined,
+        'c1',
+      ]);
       expect(list(store)[0]).toBeNull();
       expect(store.getState().canUndo).toBe(true);
       act(() => store.getState().undo());
@@ -887,11 +922,11 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(within(rows[0]!).getByRole('button', { name: 'Move down' }));
-    expect(list(store).map((c) => c['id'])).toEqual(['#1', '#0']);
+    expect(list(store).map((contract) => contract['id'])).toEqual(['#1', '#0']);
     await user.click(
       within(screen.getAllByTestId('contract-row')[1]!).getByRole('button', { name: 'Move up' }),
     );
-    expect(list(store).map((c) => c['id'])).toEqual(['#0', '#1']);
+    expect(list(store).map((contract) => contract['id'])).toEqual(['#0', '#1']);
   });
 
   it('деталь строки «#0» после строки null открывает именно её', async () => {
@@ -908,12 +943,14 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
 describe('SSD-668: два контракта связи с одним id - разные строки (ключ, деталь, стрелки, возврат)', () => {
   const dupStore = () =>
     newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [http('x', { title: 'First' }), http('x', { title: 'Second' })] as Contract[] },
     );
   const keysOnScreen = () =>
-    [...document.querySelectorAll<HTMLElement>('[data-row-key]')].map((e) => e.dataset['rowKey']);
+    [...document.querySelectorAll<HTMLElement>('[data-row-key]')].map(
+      (element) => element.dataset['rowKey'],
+    );
 
   it('data-row-key двух строк разные, первая «e1/x»', async () => {
     mount(dupStore(), sel);
@@ -1129,8 +1166,8 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
   it('F2, S-05.1: после «Добавить поле» фокус в имени нового поля; в блоке с полями - в последнем', async () => {
     const user = userEvent.setup();
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [http('c1', { path: '/x' })] },
     );
 
@@ -1146,9 +1183,9 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
 
   it('F3, S-07.4: у двух ошибок gRPC с одним статусом - «Status repeats» у обеих; у разных - нет', async () => {
     const user = userEvent.setup();
-    const errors = (a: string, b: string) => [
-      { id: 'p1', status: a },
-      { id: 'p2', status: b },
+    const errors = (left: string, right: string) => [
+      { id: 'p1', status: left },
+      { id: 'p2', status: right },
     ];
     const grpc = (list: unknown) =>
       ({
@@ -1160,8 +1197,8 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
         errors: list,
       }) as Contract;
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' })],
       { e1: [grpc(errors('NOT_FOUND', 'NOT_FOUND'))] },
     );
 
@@ -1170,8 +1207,8 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
     expect(screen.getAllByText('Status repeats')).toHaveLength(2);
     cleanup();
     const other = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' })],
       { e1: [grpc(errors('NOT_FOUND', 'UNKNOWN'))] },
     );
 
@@ -1183,8 +1220,8 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
   it('F4, S-09.2: у Async без очереди выбор направления; «против стрелки» пишет backward', async () => {
     const user = userEvent.setup();
     const store = newStore(
-      [node('a', 'service', 'Orders'), node('b', 'service', 'Payments')],
-      [edge({ id: 'e1', type: 'async', from: 'a', to: 'b' })],
+      [createNode('a', 'service', 'Orders'), createNode('b', 'service', 'Payments')],
+      [createEdge({ id: 'e1', type: 'async', from: 'a', to: 'b' })],
       { e1: [message('m1', 'RefundRequested')] },
     );
 
@@ -1211,12 +1248,16 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
 describe('SSD-659: «Вверх»/«Вниз» переставляет строку с id через соседнюю строку без id', () => {
   const store3 = (records: unknown[]) =>
     newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: records as Contract[] },
     );
-  const shape = (s: EditorStore) =>
-    list(s).map((c) => (c === null || typeof c !== 'object' ? c : (c['id'] ?? 'obj-no-id')));
+  const shape = (store: EditorStore) =>
+    list(store).map((contract) =>
+      contract === null || typeof contract !== 'object'
+        ? contract
+        : (contract['id'] ?? 'obj-no-id'),
+    );
   const press = async (
     user: ReturnType<typeof userEvent.setup>,
     at: number,
@@ -1293,12 +1334,16 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
 describe('SSD-659 (тестер SSD-671): индекс соседа без id - его позиция в массиве связи', () => {
   const store3 = (records: unknown[]) =>
     newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: records as Contract[] },
     );
-  const shape = (s: EditorStore) =>
-    list(s).map((c) => (c === null || typeof c !== 'object' ? c : (c['id'] ?? 'obj-no-id')));
+  const shape = (store: EditorStore) =>
+    list(store).map((contract) =>
+      contract === null || typeof contract !== 'object'
+        ? contract
+        : (contract['id'] ?? 'obj-no-id'),
+    );
   const press = async (
     user: ReturnType<typeof userEvent.setup>,
     at: number,
@@ -1431,9 +1476,9 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     mount(store, sel);
     const rows = await screen.findAllByTestId('contract-row');
     const ix = rows.findIndex(
-      (r) =>
-        within(r).queryAllByRole('button', { name: 'Move down' }).length > 0 &&
-        r.textContent?.includes('Old'),
+      (row) =>
+        within(row).queryAllByRole('button', { name: 'Move down' }).length > 0 &&
+        row.textContent?.includes('Old'),
     );
 
     expect(ix).toBeGreaterThanOrEqual(0);
@@ -1445,11 +1490,11 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
 describe('SSD-674: строка-повтор id не адресует первую запись с тем же id', () => {
   const mk = (records: unknown[]) =>
     newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: records as Contract[] },
     );
-  const titles = (s: EditorStore) => list(s).map((c) => c['title']);
+  const titles = (store: EditorStore) => list(store).map((contract) => contract['title']);
 
   for (const key of ['{Delete}', '{Backspace}']) {
     it(`${key} на строке-повторе: файл не меняется, первая запись на месте`, async () => {
@@ -1557,13 +1602,13 @@ describe('SSD-680: окно «Добавить сообщение» не пре�
 describe('SSD-800: фокус в списке под фильтром не уходит с поля на появившуюся строку', () => {
   const webStore = (records: unknown[]) =>
     newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: records as Contract[] },
     );
   /** Контракты с названиями; id - само название. */
   const titled = (...titles: string[]) => webStore(titles.map((title) => http(title, { title })));
-  const ids = (store: EditorStore) => list(store).map((c) => c['id']);
+  const ids = (store: EditorStore) => list(store).map((contract) => contract['id']);
   const rowOf = (title: string) =>
     screen
       .getAllByTestId('contract-row')
@@ -1796,7 +1841,7 @@ describe('SSD-813: присоединение и слияние сообщени
     expect(notice()).toBeNull();
   });
 
-  const parts = (...names: string[]) => ({ payload: names.map((n, i) => field(n, `p${i}`)) });
+  const parts = (...names: string[]) => ({ payload: names.map((name, i) => field(name, `p${i}`)) });
   const two = async (e1: string[], e2: string[]) => {
     const user = userEvent.setup();
     const store = queueStore(
@@ -1853,8 +1898,8 @@ describe('SSD-813: присоединение и слияние сообщени
 describe('SSD-808: фокус вида контрактов, «Отменить» в объявлении, объявление о входе', () => {
   const three = () =>
     newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       {
         e1: [
           http('c1', { title: 'Login' }),
@@ -1863,7 +1908,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
         ],
       },
     );
-  const titles = (store: EditorStore) => list(store).map((c) => c['title']);
+  const titles = (store: EditorStore) => list(store).map((contract) => contract['title']);
   const focusedRow = () => document.activeElement?.closest('[data-contract-id]');
   const undoInStatus = () => status().queryByRole('button', { name: 'Undo' });
   const press = (name: string) => screen.getByRole('button', { name });
@@ -1929,8 +1974,8 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
   it('повтор id: удаление из детали ведёт в список, следующая отмена объявлена (FR-2)', async () => {
     const user = userEvent.setup();
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [http('x', { title: 'One' }), http('x', { title: 'Two' })] },
     );
 
@@ -2027,9 +2072,9 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
 
   const withBody = (names: string[]) =>
     newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
-      { e1: [http('c1', { body: names.map((n) => field(n, `p_${n}`)) })] },
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      { e1: [http('c1', { body: names.map((name) => field(name, `p_${name}`)) })] },
     );
   const fieldName = () => (document.activeElement as HTMLInputElement).value;
 
@@ -2151,14 +2196,15 @@ describe('SSD-859: вопрос «Переименовать?» и фокус п
       [
         'правка другой копии',
         'Elsewhere',
-        (store: EditorStore) =>
-          void store.getState().dispatch({
+        (store: EditorStore) => {
+          store.getState().dispatch({
             type: 'joinQueueMessage',
             edgeId: 'e2',
             contractId: 'm2',
             path: ['name'],
             value: 'Elsewhere',
-          }),
+          });
+        },
       ],
     ])('%s снимает вопрос: фокус в поле, Esc оставляет в правке', async (_, value, change) => {
       const { user, store } = await typed();

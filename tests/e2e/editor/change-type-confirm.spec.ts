@@ -15,7 +15,7 @@ import {
   place,
   selectNode,
   setType,
-  snapshot,
+  takeSnapshot,
   tid,
 } from './support';
 
@@ -26,28 +26,33 @@ import {
 
 test.use({ locale: 'en-US' });
 
-const confirm = (page: Page): Locator => tid(page, 'change-type-confirm');
-const typeSelect = (page: Page): Locator => tid(page, 'inspector-type');
+function confirm(page: Page): Locator {
+  return tid(page, 'change-type-confirm');
+}
+
+function typeSelect(page: Page): Locator {
+  return tid(page, 'inspector-type');
+}
 
 /** Лист: Alpha (client) → Sigma (service) → Gamma (database), и Alpha → Delta (cache), которая Sigma не касается. */
 async function sheetWithEdges(page: Page, url = '/') {
   await openEmptySheet(page, 'Chat', url);
-  const a = await place(page, 'client', 60, 120, 'Alpha');
-  const s = await place(page, 'service', 420, 120, 'Sigma');
-  const c = await place(page, 'database', 780, 120, 'Gamma');
-  const d = await place(page, 'cache', 60, 420, 'Delta');
+  const first = await place(page, 'client', 60, 120, 'Alpha');
+  const service = await place(page, 'service', 420, 120, 'Sigma');
+  const third = await place(page, 'database', 780, 120, 'Gamma');
+  const fourth = await place(page, 'cache', 60, 420, 'Delta');
 
-  await connect(page, a, 'right', s, 'left');
+  await connect(page, first, 'right', service, 'left');
   await expect(edges(page)).toHaveCount(1);
-  await connect(page, s, 'right', c, 'left');
+  await connect(page, service, 'right', third, 'left');
   await expect(edges(page)).toHaveCount(2);
-  await connect(page, a, 'bottom', d, 'top');
+  await connect(page, first, 'bottom', fourth, 'top');
   await expect(edges(page)).toHaveCount(3);
   await blank(page);
-  const sigmaId = (await s.getAttribute('data-node-id'))!;
+  const sigmaId = (await service.getAttribute('data-node-id'))!;
   const sigma = page.locator(`[data-testid=canvas-node][data-node-id="${sigmaId}"]`);
 
-  return { a, sigma, c, d };
+  return { a: first, sigma, c: third, d: fourth };
 }
 
 /** Выделяет Sigma и выбирает Note: вопрос открыт, а лист и селект ещё прежние. */
@@ -60,20 +65,20 @@ async function askNote(page: Page, sigma: Locator) {
 test.describe('SSD-267: вопрос перед сменой типа на тип без связей', () => {
   test('C1: вопрос называет число связей; пока ответа нет, лист не меняется', async ({ page }) => {
     const { sigma } = await sheetWithEdges(page);
-    const before = await snapshot(page);
+    const before = await takeSnapshot(page);
 
     await askNote(page, sigma);
     await expect(confirm(page)).toContainText('2 edges of this node will be removed');
     await expect(sigma).toHaveAttribute('data-node-type', 'service');
     await expect(typeSelect(page)).toHaveText('Service');
-    expect(await snapshot(page)).toEqual(before);
+    expect(await takeSnapshot(page)).toEqual(before);
   });
 
   test('C2: «Change» — тип Note, обе связи Sigma удалены, чужая осталась; один Ctrl/Cmd+Z возвращает всё, повтор снова убирает', async ({
     page,
   }) => {
     const { sigma } = await sheetWithEdges(page);
-    const before = await snapshot(page);
+    const before = await takeSnapshot(page);
 
     await askNote(page, sigma);
     await tid(page, 'change-type-confirm-ok').click();
@@ -87,7 +92,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     await page.keyboard.press('ControlOrMeta+z');
     await expect(sigma).toHaveAttribute('data-node-type', 'service');
     await expect(edges(page)).toHaveCount(3);
-    expect(await snapshot(page)).toEqual(before);
+    expect(await takeSnapshot(page)).toEqual(before);
 
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect(sigma).toHaveAttribute('data-node-type', 'note');
@@ -99,7 +104,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
       page,
     }) => {
       const { sigma } = await sheetWithEdges(page);
-      const before = await snapshot(page);
+      const before = await takeSnapshot(page);
 
       await askNote(page, sigma);
 
@@ -112,7 +117,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
       await expect(confirm(page)).toHaveCount(0);
       await expect(typeSelect(page)).toHaveText('Service');
       await expect(sigma).toHaveAttribute('data-node-type', 'service');
-      expect(await snapshot(page)).toEqual(before);
+      expect(await takeSnapshot(page)).toEqual(before);
 
       // последняя запись истории — связь Alpha → Delta, а не смена типа
       await blank(page);
@@ -130,21 +135,21 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     // в истории есть что отменить и что повторить: связь Alpha → Delta отменена
     await page.keyboard.press('ControlOrMeta+z');
     await expect(edges(page)).toHaveCount(2);
-    const before = await snapshot(page);
+    const before = await takeSnapshot(page);
 
     await askNote(page, sigma);
 
     for (const key of ['Delete', 'Backspace', 'ControlOrMeta+z', 'ControlOrMeta+Shift+z']) {
       await page.keyboard.press(key);
       await expect
-        .poll(() => snapshot(page), { message: `${key}: лист не меняется` })
+        .poll(() => takeSnapshot(page), { message: `${key}: лист не меняется` })
         .toEqual(before);
       await expect(confirm(page)).toBeVisible();
     }
 
     await tid(page, 'change-type-confirm-cancel').click();
     await expect(confirm(page)).toHaveCount(0);
-    expect(await snapshot(page)).toEqual(before);
+    expect(await takeSnapshot(page)).toEqual(before);
 
     // контроль: без вопроса те же клавиши работают на этом листе
     await blank(page);
@@ -165,11 +170,11 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     await tid(page, 'change-type-confirm-cancel').click();
     await expect(confirm(page)).toHaveCount(0);
 
-    const g = await place(page, 'gateway', 780, 420, 'Lone');
+    const gateway = await place(page, 'gateway', 780, 420, 'Lone');
 
-    await selectNode(page, g);
+    await selectNode(page, gateway);
     await setType(page, 'Note');
-    await expect(g).toHaveAttribute('data-node-type', 'note');
+    await expect(gateway).toHaveAttribute('data-node-type', 'note');
     await expect(confirm(page)).toHaveCount(0);
     await expect(edges(page)).toHaveCount(3);
 

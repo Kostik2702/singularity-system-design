@@ -15,7 +15,13 @@ import { EditorProvider } from '@/editor';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { ContractsScreen } from '@/features/contracts';
-import { edge, http, newStore, node, rowButton } from '@/features/contracts/test-support';
+import {
+  createEdge,
+  http,
+  newStore,
+  createNode,
+  rowButton,
+} from '@/features/contracts/test-support';
 import { ContractsBranch } from '@/features/editor/screen/contracts-branch';
 import { initI18n } from '@/i18n';
 
@@ -39,7 +45,7 @@ afterEach(() => {
   vi.useRealTimers();
   cleanup();
   // ни один сценарий не даёт предупреждений React (в том числе о flushSync и повторных ключах)
-  const said = errors.mock.calls.map((c) => String(c[0]));
+  const said = errors.mock.calls.map((call) => String(call[0]));
 
   vi.restoreAllMocks();
   expect(said).toEqual([]);
@@ -104,17 +110,22 @@ async function open(
   return { user: userEvent.setup(), model, hold, redraw: () => view.rerender(make()) };
 }
 
-const web = (records: unknown[]) =>
-  newStore(
-    [node('a', 'client', 'Web App'), node('b', 'service', 'API')],
-    [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+function web(records: unknown[]) {
+  return newStore(
+    [createNode('a', 'client', 'Web App'), createNode('b', 'service', 'API')],
+    [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
     { e1: records as Contract[] },
   );
-/** HTTP-контракты; id - само название. */
-const titled = (...titles: string[]) =>
-  web(titles.map((title, i) => http(title, { title, path: `/p${i}`, description: `d${title}` })));
+}
 
-const records = (store: EditorStore, edgeId = 'e1'): Raw[] => {
+/** HTTP-контракты; id - само название. */
+function titled(...titles: string[]) {
+  return web(
+    titles.map((title, i) => http(title, { title, path: `/p${i}`, description: `d${title}` })),
+  );
+}
+
+function records(store: EditorStore, edgeId = 'e1'): Raw[] {
   const phase = store.getState().contracts;
 
   if (phase.kind !== 'ready') {
@@ -122,29 +133,52 @@ const records = (store: EditorStore, edgeId = 'e1'): Raw[] => {
   }
 
   return ((phase.doc as ContractsFile).edges[edgeId] ?? []) as unknown as Raw[];
-};
+}
 
-const ids = (store: EditorStore) => records(store).map((c) => c['id']);
-const line = () => screen.getByTestId('frame-status');
-const undoSaid = () => within(line()).queryByRole('button', { name: 'Undo' });
-const button = (name: string) => screen.getByRole('button', { name });
-const rows = () => screen.queryAllByTestId('contract-row');
-const titleOf = (el: Element) => el.getAttribute('aria-label')!.split(',')[0]!;
-const shown = () => rows().map((r) => titleOf(rowButton(r)));
-const target = (title: string) => {
-  const found = rows().find((r) => titleOf(rowButton(r)) === title);
+function ids(store: EditorStore) {
+  return records(store).map((contract) => contract['id']);
+}
+
+function line() {
+  return screen.getByTestId('frame-status');
+}
+
+function undoSaid() {
+  return within(line()).queryByRole('button', { name: 'Undo' });
+}
+
+function button(name: string) {
+  return screen.getByRole('button', { name });
+}
+
+function rows() {
+  return screen.queryAllByTestId('contract-row');
+}
+
+function titleOf(el: Element) {
+  return el.getAttribute('aria-label')!.split(',')[0]!;
+}
+
+function shown() {
+  return rows().map((row) => titleOf(rowButton(row)));
+}
+
+function target(title: string) {
+  const found = rows().find((row) => titleOf(rowButton(row)) === title);
 
   if (found === undefined) {
     throw new Error(`no row ${title} in ${shown().join('|')}`);
   }
 
   return rowButton(found);
-};
+}
 
-const inRow = (title: string, name: string) =>
-  within(target(title).closest('li')!).getByRole('button', { name });
+function inRow(title: string, name: string) {
+  return within(target(title).closest('li')!).getByRole('button', { name });
+}
+
 /** Что под фокусом - словами. */
-const focused = (): string => {
+function focused(): string {
   const el = document.activeElement as HTMLElement;
 
   if (el === document.body) {
@@ -162,39 +196,56 @@ const focused = (): string => {
   }
 
   return `${el.tagName} ${el.getAttribute('aria-label') ?? el.textContent}`;
-};
+}
 
-const rename = (store: EditorStore, id: string, value: string, edgeId = 'e1') =>
-  store
+function rename(store: EditorStore, id: string, value: string, edgeId = 'e1') {
+  return store
     .getState()
     .dispatch({ type: 'setContractValue', edgeId, contractId: id, path: ['title'], value });
-const sheetStep = (store: EditorStore) =>
-  store.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Moved' } });
-const nodeName = (store: EditorStore) => store.getState().schema.nodes[0]!.name;
-const removeInList = (user: User, title: string) => user.click(inRow(title, 'Delete contract'));
+}
+
+function sheetStep(store: EditorStore) {
+  return store.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Moved' } });
+}
+
+function nodeName(store: EditorStore) {
+  return store.getState().schema.nodes[0]!.name;
+}
+
+function removeInList(user: User, title: string) {
+  return user.click(inRow(title, 'Delete contract'));
+}
 
 async function edit(user: User, title: string) {
   await user.click(target(title));
   await user.click(button('Edit'));
 }
 
-const message = (id: string, name: string, extra: Raw = {}) => ({
-  id,
-  form: 'async',
-  name,
-  channel: 'orders',
-  direction: 'forward',
-  ...extra,
-});
-const queue = (e1: unknown[], e2: unknown[]) =>
-  newStore(
-    [node('s1', 'service', 'Shop'), node('q', 'queue', 'Orders'), node('s2', 'service', 'Billing')],
+function message(id: string, name: string, extra: Raw = {}) {
+  return {
+    id,
+    form: 'async',
+    name,
+    channel: 'orders',
+    direction: 'forward',
+    ...extra,
+  };
+}
+
+function queue(e1: unknown[], e2: unknown[]) {
+  return newStore(
     [
-      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      createNode('s1', 'service', 'Shop'),
+      createNode('q', 'queue', 'Orders'),
+      createNode('s2', 'service', 'Billing'),
+    ],
+    [
+      createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
     ],
     { e1: e1 as Contract[], e2: e2 as Contract[] },
   );
+}
 
 /** Имя сообщения набрано и совпало с сообщением другой связи: объявление о слиянии. */
 async function merge(store: EditorStore, user: User) {
@@ -244,24 +295,24 @@ describe('S-1 «Отменить» в объявлении возвращает 
 describe('S-2 следующий шаг истории убирает объявление сразу', () => {
   const STEPS: [
     string,
-    (s: EditorStore, u: User) => unknown,
-    (s: EditorStore) => unknown,
+    (store: EditorStore, user: User) => unknown,
+    (store: EditorStore) => unknown,
     unknown,
   ][] = [
     [
       'название соседа',
-      (s) => act(() => rename(s, 'A', 'A2')),
-      (s) => records(s)[0]!['title'],
+      (store) => act(() => rename(store, 'A', 'A2')),
+      (store) => records(store)[0]!['title'],
       'A2',
     ],
-    ['«Ниже» у строки', (_s, u) => u.click(inRow('A', 'Move down')), ids, ['C', 'A']],
-    ['шаг листа', (s) => act(() => sheetStep(s)), nodeName, 'Moved'],
-    ['отмена', (_s, u) => u.click(screen.getByTestId('btn-undo')), ids, ['A', 'B', 'C']],
+    ['«Ниже» у строки', (_s, user) => user.click(inRow('A', 'Move down')), ids, ['C', 'A']],
+    ['шаг листа', (store) => act(() => sheetStep(store)), nodeName, 'Moved'],
+    ['отмена', (_s, user) => user.click(screen.getByTestId('btn-undo')), ids, ['A', 'B', 'C']],
     [
       'отмена и повтор',
-      async (_s, u) => {
-        await u.click(screen.getByTestId('btn-undo'));
-        await u.click(screen.getByTestId('btn-redo'));
+      async (_s, user) => {
+        await user.click(screen.getByTestId('btn-undo'));
+        await user.click(screen.getByTestId('btn-redo'));
       },
       ids,
       ['A', 'C'],
@@ -269,10 +320,10 @@ describe('S-2 следующий шаг истории убирает объяв
     [
       // между отменой и повтором отрисовки нет: отметки стора снова те же
       'отмена и повтор одним разом',
-      (s) =>
+      (store) =>
         act(() => {
-          s.getState().undo();
-          s.getState().redo();
+          store.getState().undo();
+          store.getState().redo();
         }),
       ids,
       ['A', 'C'],
@@ -309,10 +360,10 @@ describe('S-2 следующий шаг истории убирает объяв
 });
 
 describe('S-3 не шаг истории объявление не убирает', () => {
-  it.each<[string, (s: EditorStore, u: User) => unknown]>([
-    ['запись закончилась', (s) => act(() => s.getState().markSaved())],
-    ['текст в фильтре', (_s, u) => u.type(screen.getByRole('searchbox'), 'a')],
-    ['стрелка', (_s, u) => u.keyboard('{ArrowUp}')],
+  it.each<[string, (store: EditorStore, user: User) => unknown]>([
+    ['запись закончилась', (store) => act(() => store.getState().markSaved())],
+    ['текст в фильтре', (_s, user) => user.type(screen.getByRole('searchbox'), 'a')],
+    ['стрелка', (_s, user) => user.keyboard('{ArrowUp}')],
   ])('%s', async (_name, action) => {
     const store = titled('A', 'B', 'Ca');
     const { user } = await open(store);
@@ -326,10 +377,28 @@ describe('S-3 не шаг истории объявление не убирае�
 });
 
 describe('S-4 опоздавшее нажатие чужого не отменяет', () => {
-  it.each<[string, (s: EditorStore, h: Host) => void, string]>([
-    ['шаг листа', (s) => void sheetStep(s), 'Moved'],
-    ['история удержана', (_s, h) => void (h.hold.on = true), 'Web App'],
-    ['busy', (_s, h) => void (h.model.isBusy = true), 'Web App'],
+  it.each<[string, (store: EditorStore, host: Host) => void, string]>([
+    [
+      'шаг листа',
+      (store) => {
+        sheetStep(store);
+      },
+      'Moved',
+    ],
+    [
+      'история удержана',
+      (_s, host) => {
+        host.hold.on = true;
+      },
+      'Web App',
+    ],
+    [
+      'busy',
+      (_s, host) => {
+        host.model.isBusy = true;
+      },
+      'Web App',
+    ],
   ])('%s: контракт', async (_name, event, name) => {
     const store = titled('A', 'B', 'C');
     const host = await open(store);
@@ -345,10 +414,28 @@ describe('S-4 опоздавшее нажатие чужого не отменя
     expect(nodeName(store)).toBe(name);
     expect(line().textContent).toBe('');
   });
-  it.each<[string, (s: EditorStore, h: Host) => void, string]>([
-    ['шаг листа', (s) => void sheetStep(s), 'Moved'],
-    ['история удержана', (_s, h) => void (h.hold.on = true), 'Shop'],
-    ['busy', (_s, h) => void (h.model.isBusy = true), 'Shop'],
+  it.each<[string, (store: EditorStore, host: Host) => void, string]>([
+    [
+      'шаг листа',
+      (store) => {
+        sheetStep(store);
+      },
+      'Moved',
+    ],
+    [
+      'история удержана',
+      (_s, host) => {
+        host.hold.on = true;
+      },
+      'Shop',
+    ],
+    [
+      'busy',
+      (_s, host) => {
+        host.model.isBusy = true;
+      },
+      'Shop',
+    ],
   ])('%s: слияние', async (_name, event, _node) => {
     const store = queue([message('m1', 'Old')], [message('m2', 'Paid')]);
 
@@ -473,7 +560,7 @@ describe('AC-9 повтор id контракта: удаление из дет�
       http('x', { title: 'Two' }),
       ...others.map((title) => http(title, { title })),
     ]);
-  const titles = (store: EditorStore) => records(store).map((c) => c['title']);
+  const titles = (store: EditorStore) => records(store).map((contract) => contract['title']);
   const level = () => screen.getByTestId('contracts-view').dataset['level'];
   const removeFromDetail = async (user: User, title: string) => {
     await user.click(target(title));
@@ -618,8 +705,8 @@ describe('S-7 вход в правку: первое обязательное т
     const [from, to, content] = FULL[form];
 
     return newStore(
-      [node('a', from, 'A'), node('b', to, 'B')],
-      [edge({ id: 'e1', type: form, from: 'a', to: 'b' })],
+      [createNode('a', from, 'A'), createNode('b', to, 'B')],
+      [createEdge({ id: 'e1', type: form, from: 'a', to: 'b' })],
       {
         e1: [{ id: 'c1', form, title: 'T1', ...content, ...extra } as unknown as Contract],
       },
@@ -719,11 +806,18 @@ describe('S-8 без правки фокус на заголовке', () => {
   });
 });
 
-const F = (name: string) => ({ id: `f_${name}`, name, type: 'string' });
-const names = (list: unknown) => (list as Raw[]).map((f) => f['name']);
+function fieldOf(name: string) {
+  return { id: `f_${name}`, name, type: 'string' };
+}
+
+function names(list: unknown) {
+  return (list as Raw[]).map((field) => field['name']);
+}
+
 /** Список частей по его адресу в файле (`body`, `responses`), вложенный - внутри карточки. */
-const block = (path: string, scope: ParentNode = document) =>
-  scope.querySelector<HTMLElement>(`[data-block="${path}"], [data-parts="${path}"]`)!;
+function block(path: string, scope: ParentNode = document) {
+  return scope.querySelector<HTMLElement>(`[data-block="${path}"], [data-parts="${path}"]`)!;
+}
 
 describe('S-9 фокус после «Удалить» у части формы', () => {
   const level = () => screen.getByTestId('contracts-view').dataset['level'];
@@ -733,7 +827,7 @@ describe('S-9 фокус после «Удалить» у части формы'
     [['x', 'y'], 'y', 'field Field = x', 'detail'],
     [['x'], 'x', 'BUTTON Add field: Request body', 'list'],
   ])('поля %j, удалено %s -> %s, Esc: %s', async (all, gone, focus, after) => {
-    const store = web([http('A', { title: 'A', body: all.map(F) })]);
+    const store = web([http('A', { title: 'A', body: all.map(fieldOf) })]);
     const { user } = await open(store);
 
     await edit(user, 'A');
@@ -746,7 +840,7 @@ describe('S-9 фокус после «Удалить» у части формы'
       await user.click(button('Done'));
     }
 
-    expect(names(records(store)[0]!['body'] ?? [])).toEqual(all.filter((n) => n !== gone));
+    expect(names(records(store)[0]!['body'] ?? [])).toEqual(all.filter((name) => name !== gone));
   });
   it('ответы HTTP: код следующего', async () => {
     const responses = [
@@ -763,8 +857,8 @@ describe('S-9 фокус после «Удалить» у части формы'
   });
   it('ошибки gRPC: закрытый список «Статус» следующей; зажатый Enter его не раскрывает', async () => {
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' })],
       {
         e1: [
           {
@@ -801,8 +895,8 @@ describe('S-9 фокус после «Удалить» у части формы'
   });
   it('поле внутри второго ответа: следующее того же ответа, не соседнего', async () => {
     const responses = [
-      { id: 'r1', status: 200, body: [F('p'), F('q')] },
-      { id: 'r2', status: 401, body: [F('a'), F('b')] },
+      { id: 'r1', status: 200, body: [fieldOf('p'), fieldOf('q')] },
+      { id: 'r2', status: 401, body: [fieldOf('a'), fieldOf('b')] },
     ];
     const { user } = await open(web([http('A', { title: 'A', responses })]));
 
@@ -817,8 +911,8 @@ describe('S-9 фокус после «Удалить» у части формы'
   });
   it('поле сообщения WebSocket и ответа на него', async () => {
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'websocket', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'websocket', from: 'a', to: 'b' })],
       {
         e1: [
           {
@@ -826,9 +920,9 @@ describe('S-9 фокус после «Удалить» у части формы'
             form: 'websocket',
             title: 'T',
             path: '/ws',
-            message: { name: 'hi', direction: 'forward', fields: [F('m1'), F('m2')] },
+            message: { name: 'hi', direction: 'forward', fields: [fieldOf('m1'), fieldOf('m2')] },
             replies: [
-              { id: 'p1', name: 'R1', direction: 'backward', fields: [F('z'), F('w')] },
+              { id: 'p1', name: 'R1', direction: 'backward', fields: [fieldOf('z'), fieldOf('w')] },
               { id: 'p2', name: 'R2', direction: 'backward' },
             ],
           } as unknown as Contract,
@@ -848,7 +942,7 @@ describe('S-9 фокус после «Удалить» у части формы'
     expect(focused()).toBe('BUTTON Add reply');
   });
   it('команда отказала: фокус на той же кнопке, черновик и части целы', async () => {
-    const store = web([http('A', { title: 'A', body: [F('x'), F('y')] })]);
+    const store = web([http('A', { title: 'A', body: [fieldOf('x'), fieldOf('y')] })]);
     const { user } = await open(store);
 
     await edit(user, 'A');
@@ -889,7 +983,7 @@ describe('S-10 край списка: aria-disabled, фокус на той же
   };
 
   it('поля блока, «Выше»', async () => {
-    const store = web([http('A', { title: 'A', body: ['x', 'y', 'z'].map(F) })]);
+    const store = web([http('A', { title: 'A', body: ['x', 'y', 'z'].map(fieldOf) })]);
     const { user } = await open(store);
 
     await edit(user, 'A');
@@ -920,7 +1014,7 @@ describe('S-10 край списка: aria-disabled, фокус на той же
     expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list');
   });
   it('нажатие на краю не теряет черновик имени сообщения очереди', async () => {
-    const store = queue([message('m1', 'Old', { payload: [F('x'), F('y')] })], []);
+    const store = queue([message('m1', 'Old', { payload: [fieldOf('x'), fieldOf('y')] })], []);
     const { user } = await open(store);
 
     await edit(user, 'Old @ orders');
@@ -939,9 +1033,9 @@ describe('S-11 отмена и повтор слышны диктору', () => 
   const listen = () => {
     const heard: string[] = [];
     const watch = new MutationObserver((list) => {
-      for (const m of list) {
-        for (const n of m.addedNodes) {
-          heard.push(n.textContent ?? '');
+      for (const record of list) {
+        for (const node of record.addedNodes) {
+          heard.push(node.textContent ?? '');
         }
       }
     });
@@ -977,11 +1071,11 @@ describe('S-11 отмена и повтор слышны диктору', () => 
     };
 
     await step('undo');
-    expect(records(store).map((c) => c['title'])).toEqual(['A1', 'B']);
+    expect(records(store).map((contract) => contract['title'])).toEqual(['A1', 'B']);
     await step('undo');
     await step('redo');
     await step('redo');
-    expect(records(store).map((c) => c['title'])).toEqual(['A1', 'B1']);
+    expect(records(store).map((contract) => contract['title'])).toEqual(['A1', 'B1']);
     const link = 'Web App → API';
 
     await waitFor(() =>
@@ -1018,26 +1112,31 @@ describe('S-11 отмена и повтор слышны диктору', () => 
     const link = 'Orders → Billing';
 
     await waitFor(() => expect(heard).toHaveLength(4));
-    expect(heard).toEqual([UNDONE, UNDONE, REDONE, REDONE].map((h) => h + link));
+    expect(heard).toEqual([UNDONE, UNDONE, REDONE, REDONE].map((prefix) => prefix + link));
   });
 });
 
 describe('S-12 шаг не выполнен: объявления нет', () => {
-  it.each<[string, (s: EditorStore, h: Host) => void]>([
-    ['последний шаг на листе', (s) => void sheetStep(s)],
+  it.each<[string, (store: EditorStore, host: Host) => void]>([
+    [
+      'последний шаг на листе',
+      (store) => {
+        sheetStep(store);
+      },
+    ],
     ['история пуста', () => undefined],
     [
       'история удержана',
-      (s, h) => {
-        rename(s, 'A', 'A2');
-        h.hold.on = true;
+      (store, host) => {
+        rename(store, 'A', 'A2');
+        host.hold.on = true;
       },
     ],
     [
       'busy',
-      (s, h) => {
-        rename(s, 'A', 'A2');
-        h.model.isBusy = true;
+      (store, host) => {
+        rename(store, 'A', 'A2');
+        host.model.isBusy = true;
       },
     ],
   ])('%s', async (_name, prepare) => {
@@ -1048,7 +1147,7 @@ describe('S-12 шаг не выполнен: объявления нет', () =>
     host.redraw();
     const said = line().innerHTML;
     const changes: MutationRecord[] = [];
-    const watch = new MutationObserver((l) => changes.push(...l));
+    const watch = new MutationObserver((list) => changes.push(...list));
 
     watch.observe(line(), { childList: true, subtree: true, characterData: true });
     const { contractsRev, schemaRev } = store.getState();
@@ -1079,8 +1178,10 @@ describe('S-13 отмена убрала открытый контракт', () 
     await user.click(button('Add contract'));
     expect(ids(store)).toHaveLength(titles.length + 1);
     const heard: string[] = [];
-    const watch = new MutationObserver((l) =>
-      l.forEach((m) => m.addedNodes.forEach((n) => heard.push(n.textContent ?? ''))),
+    const watch = new MutationObserver((list) =>
+      list.forEach((record) =>
+        record.addedNodes.forEach((node) => heard.push(node.textContent ?? '')),
+      ),
     );
 
     watch.observe(line(), { childList: true, subtree: true });
@@ -1108,7 +1209,9 @@ it('S-14 повтор id части: фокус по месту, переста�
       name: 'Move down',
     })[0]!,
   );
-  expect((records(store)[0]!['responses'] as Raw[]).map((r) => r['status'])).toEqual([404, 500]);
+  expect((records(store)[0]!['responses'] as Raw[]).map((response) => response['status'])).toEqual([
+    404, 500,
+  ]);
   const second = screen.getByRole('group', { name: 'Response 2' });
 
   expect(within(second).getByDisplayValue('500')).not.toBeNull();
@@ -1125,11 +1228,12 @@ describe('S-15 фокус не отнимается и не теряется', (
 
     await edit(user, 'A');
     await user.click(screen.getByLabelText('Behavior'));
-    act(() => void rename(store, 'B', 'B2'));
-    act(
-      () =>
-        void store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n') }),
-    );
+    act(() => {
+      rename(store, 'B', 'B2');
+    });
+    act(() => {
+      store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n') });
+    });
     expect(focused()).toBe('field Behavior = dA');
   });
   it('в поле фильтра, объявление погасло само', async () => {
@@ -1139,7 +1243,9 @@ describe('S-15 фокус не отнимается и не теряется', (
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     fireEvent.click(inRow('B', 'Delete contract'));
     act(() => screen.getByRole('searchbox').focus());
-    act(() => void vi.advanceTimersByTime(GONE));
+    act(() => {
+      vi.advanceTimersByTime(GONE);
+    });
     expect(undoSaid()).toBeNull();
     expect(focused()).toBe('field Filter = ');
     void user;
@@ -1160,9 +1266,13 @@ describe('S-15 фокус не отнимается и не теряется', (
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     fireEvent.click(inRow('B', 'Delete contract'));
     act(() => undoSaid()!.focus());
-    act(() => void vi.advanceTimersByTime(5900));
+    act(() => {
+      vi.advanceTimersByTime(5900);
+    });
     expect(undoSaid()).not.toBeNull();
-    act(() => void vi.advanceTimersByTime(200));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
     expect(undoSaid()).toBeNull();
     expect(focused()).toBe('row A');
   });
@@ -1279,15 +1389,17 @@ describe('объявление о входе не пропадает', () => {
     expect(line().textContent).toBe('Contract opened: A');
     await user.keyboard('{Escape}');
     await removeInList(user, 'C');
-    act(() => void sheetStep(store));
+    act(() => {
+      sheetStep(store);
+    });
     expect(line().textContent).toBe('');
     await user.click(target('A'));
     expect(line().textContent).toBe('Contract opened: A');
   });
   it('после повтора чтения с диска', async () => {
     const store = newStore(
-      [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
+      [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { code: 'corrupt', detail: 'x' } as never,
     );
 
@@ -1334,7 +1446,7 @@ describe('объявление о входе не пропадает', () => {
 });
 
 it('автоповтор: «Добавить» и кнопка удаления; одиночные Enter и пробел работают', async () => {
-  const store = web([http('A', { title: 'A', body: [F('x')] })]);
+  const store = web([http('A', { title: 'A', body: [fieldOf('x')] })]);
   const { user } = await open(store);
 
   await edit(user, 'A');

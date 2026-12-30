@@ -17,13 +17,13 @@ import {
   tid,
 } from './support';
 import {
-  X,
-  Y,
-  Z,
+  DIAGRAM_ONE,
+  DIAGRAM_TWO,
+  DIAGRAM_THREE,
   STEP,
   SLOW,
   SPEEDS,
-  key,
+  getPaletteItem,
   field,
   inspectorName,
   dialogs,
@@ -72,9 +72,9 @@ test.describe('S-1: тип, перетащенный сразу после «+»
 
         await tid(page, 'zoom-in').click();
         await tid(page, 'zoom-in').click();
-        const c = await emptySpot(page);
+        const point = await emptySpot(page);
 
-        await page.mouse.move(c.x, c.y);
+        await page.mouse.move(point.x, point.y);
         await page.mouse.wheel(90, 70);
         await expect.poll(async () => (await viewOf(page)).zoom).not.toBe(was.zoom);
       },
@@ -85,17 +85,17 @@ test.describe('S-1: тип, перетащенный сразу после «+»
     test(name, async ({ page }) => {
       await start(page);
       await before?.(page);
-      const x = (await disk(page)).texts[X];
+      const x = (await disk(page)).texts[DIAGRAM_ONE];
 
       await setDelay(page, delay);
       await plus(page);
       const at = await drop(page, 'queue', ms);
 
-      await ended(page, Z);
+      await ended(page, DIAGRAM_THREE);
       await nodesOfZ(page, ['queue']);
       await under(page, 'queue', at);
       await expect(nodes(page)).toHaveAttribute('data-selected', 'true');
-      expect((await disk(page)).texts[X]).toBe(x);
+      expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(x);
       await expect(dialogs(page)).toHaveCount(0);
     });
   }
@@ -107,7 +107,7 @@ test.describe('S-1: тип, перетащенный сразу после «+»
 
     await carry(page, 'queue', middle(stamp));
     await page.mouse.up();
-    await ended(page, Z);
+    await ended(page, DIAGRAM_THREE);
     await nodesOfZ(page, ['queue']);
     await expectNodesApart(page);
     const node = (await nodes(page).boundingBox())!;
@@ -127,18 +127,23 @@ test.describe('S-1: тип, перетащенный сразу после «+»
     const to = await emptySpot(page);
 
     await carry(page, 'queue', to, 300);
-    expect((await disk(page)).names, 'тип взят до конца создания').toEqual([X, Y]);
-    await expect.poll(async () => (await disk(page)).names, { timeout: 10_000 }).toEqual([X, Y, Z]);
+    expect((await disk(page)).names, 'тип взят до конца создания').toEqual([
+      DIAGRAM_ONE,
+      DIAGRAM_TWO,
+    ]);
+    await expect
+      .poll(async () => (await disk(page)).names, { timeout: 10_000 })
+      .toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
 
     for (let i = 0; i < 20; i++) {
       await page.mouse.move(to.x - (i % 2), to.y);
       await pause(page, 100);
-      expect(await openName(page)).toBe(X);
+      expect(await openName(page)).toBe(DIAGRAM_ONE);
     }
 
     await page.mouse.move(to.x, to.y);
     await page.mouse.up();
-    await ended(page, Z);
+    await ended(page, DIAGRAM_THREE);
     await nodesOfZ(page, ['queue']);
     await under(page, 'queue', to);
   });
@@ -146,13 +151,13 @@ test.describe('S-1: тип, перетащенный сразу после «+»
 
 test.describe('S-2: палитра не уезжает под нажатой кнопкой', () => {
   const ROWS: [string, number, string, string?, { width: number; height: number }?][] = [
-    ['две схемы', 2, Z],
-    ['две схемы, название-повтор с предупреждением', 2, X, 'already exists'],
+    ['две схемы', 2, DIAGRAM_THREE],
+    ['две схемы, название-повтор с предупреждением', 2, DIAGRAM_ONE, 'already exists'],
     ['28 схем, колонка прокручена до палитры', 28, 'Diagram 29'],
     [
       '28 схем, окно 960x600, название-повтор',
       28,
-      X,
+      DIAGRAM_ONE,
       'already exists',
       { width: 960, height: 600 },
     ],
@@ -168,7 +173,7 @@ test.describe('S-2: палитра не уезжает под нажатой к�
         await expect(column(page).getByText(warning)).toBeVisible();
       }
 
-      await key(page, 'queue').scrollIntoViewIfNeeded();
+      await getPaletteItem(page, 'queue').scrollIntoViewIfNeeded();
 
       if (total > 2) {
         expect(await column(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
@@ -179,7 +184,7 @@ test.describe('S-2: палитра не уезжает под нажатой к�
       const { tops, open } = await seen();
 
       expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
-      expect(open).toEqual([X]);
+      expect(open).toEqual([DIAGRAM_ONE]);
       await expect(field(page)).toHaveCount(0);
       await expect(tid(page, 'schema-item')).toHaveCount(total + 1);
       await expect.poll(() => typesOn(page)).toEqual(['queue']);
@@ -214,9 +219,9 @@ test.describe('S-3: название стёрли и взялись за тип'
       if (how === 'перетащили') {
         at = await drop(page, 'queue', 300);
       } else {
-        const p = await centre(page, key(page, 'queue'));
+        const point = await centre(page, getPaletteItem(page, 'queue'));
 
-        await page.mouse.move(p.x, p.y);
+        await page.mouse.move(point.x, point.y);
         await page.mouse.down();
         await pause(page, 120);
         await page.mouse.up();
@@ -226,8 +231,8 @@ test.describe('S-3: название стёрли и взялись за тип'
 
       expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
       await expect.poll(() => typesOn(page)).toEqual(['client', 'database', 'queue']);
-      await ended(page, X, [X, Y]);
-      await expect.poll(() => typesIn(page, X)).toEqual(['client', 'database', 'queue']);
+      await ended(page, DIAGRAM_ONE, [DIAGRAM_ONE, DIAGRAM_TWO]);
+      await expect.poll(() => typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database', 'queue']);
 
       if (at) {
         await under(page, 'queue', at);
@@ -239,9 +244,9 @@ test.describe('S-3: название стёрли и взялись за тип'
 for (const [speed, delay] of SPEEDS) {
   test.describe(`S-4: щелчки по палитре во время создания, ${speed}`, () => {
     const click = async (page: Page, type: NodeType) => {
-      const p = await centre(page, key(page, type));
+      const point = await centre(page, getPaletteItem(page, type));
 
-      await page.mouse.click(p.x, p.y);
+      await page.mouse.click(point.x, point.y);
     };
 
     const ROWS: Record<string, [string[], (page: Page) => Promise<Point | void>]> = {
@@ -249,23 +254,23 @@ for (const [speed, delay] of SPEEDS) {
       'двойной щелчок, пауза 80 мс': [
         ['queue', 'queue'],
         async (page) => {
-          const p = await centre(page, key(page, 'queue'));
+          const point = await centre(page, getPaletteItem(page, 'queue'));
 
-          await page.mouse.click(p.x, p.y);
+          await page.mouse.click(point.x, point.y);
           await pause(page, 80);
-          await page.mouse.click(p.x, p.y);
+          await page.mouse.click(point.x, point.y);
         },
       ],
       'Queue, сразу Service': [
         ['queue', 'service'],
         async (page) => {
-          const [q, s] = [
-            await centre(page, key(page, 'queue')),
-            await centre(page, key(page, 'service')),
+          const [point, spot] = [
+            await centre(page, getPaletteItem(page, 'queue')),
+            await centre(page, getPaletteItem(page, 'service')),
           ];
 
-          await page.mouse.click(q.x, q.y);
-          await page.mouse.click(s.x, s.y);
+          await page.mouse.click(point.x, point.y);
+          await page.mouse.click(spot.x, spot.y);
         },
       ],
       'Queue, сразу перетащили Service': [
@@ -285,7 +290,7 @@ for (const [speed, delay] of SPEEDS) {
         await plus(page);
         const at = await act(page);
 
-        await ended(page, Z);
+        await ended(page, DIAGRAM_THREE);
         await nodesOfZ(page, types);
         await expectNodesApart(page);
 
@@ -312,10 +317,10 @@ test.describe('S-4: касание', () => {
       await start(page);
       await setDelay(page, delay);
       await plus(page);
-      const p = await centre(page, key(page, 'queue'));
+      const point = await centre(page, getPaletteItem(page, 'queue'));
 
-      await page.touchscreen.tap(p.x, p.y);
-      await ended(page, Z);
+      await page.touchscreen.tap(point.x, point.y);
+      await ended(page, DIAGRAM_THREE);
       await nodesOfZ(page, ['queue']);
     });
   }
@@ -323,19 +328,19 @@ test.describe('S-4: касание', () => {
 
 test('S-5: тип выбрали, пока перед созданием ещё пишется прежняя схема', async ({ page }) => {
   await start(page);
-  const was = await placeOf(page, X, 'n_a');
+  const was = await placeOf(page, DIAGRAM_ONE, 'n_a');
 
   await shiftAlpha(page);
   await setDelay(page, SLOW);
   await plus(page);
   await page.keyboard.press('Enter');
-  const p = await centre(page, key(page, 'queue'));
+  const point = await centre(page, getPaletteItem(page, 'queue'));
 
-  await page.mouse.click(p.x, p.y);
-  expect(await placeOf(page, X, 'n_a'), 'X ещё не записана').toEqual(was);
-  await ended(page, Z);
+  await page.mouse.click(point.x, point.y);
+  expect(await placeOf(page, DIAGRAM_ONE, 'n_a'), 'X ещё не записана').toEqual(was);
+  await ended(page, DIAGRAM_THREE);
   await nodesOfZ(page, ['queue']);
-  expect(await placeOf(page, X, 'n_a')).not.toEqual(was);
+  expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).not.toEqual(was);
 });
 
 test('S-6: тип выбрали с клавиатуры, медленно: фокус остался на пункте, второй Enter - второй узел', async ({
@@ -345,11 +350,11 @@ test('S-6: тип выбрали с клавиатуры, медленно: фо
   await setDelay(page, SLOW);
   await plus(page);
   await page.keyboard.press('Tab');
-  await expect(key(page, 'client')).toBeFocused();
+  await expect(getPaletteItem(page, 'client')).toBeFocused();
   await page.keyboard.press('Enter');
-  await ended(page, Z);
+  await ended(page, DIAGRAM_THREE);
   await expect.poll(() => typesOn(page)).toEqual(['client']);
-  await expect(key(page, 'client')).toBeFocused();
+  await expect(getPaletteItem(page, 'client')).toBeFocused();
   await pause(page, 1000);
   await page.keyboard.press('Enter');
   await nodesOfZ(page, ['client', 'client']);
@@ -359,9 +364,9 @@ test('S-32: Tab и сразу Enter при быстром хранилище', a
   await plus(page);
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
-  await ended(page, Z);
+  await ended(page, DIAGRAM_THREE);
   await nodesOfZ(page, ['client']);
-  await expect(key(page, 'client')).toBeFocused();
+  await expect(getPaletteItem(page, 'client')).toBeFocused();
 });
 
 test.describe('S-7: нажатие на тип, которое не щелчок', () => {
@@ -369,25 +374,25 @@ test.describe('S-7: нажатие на тип, которое не щелчок
     test(how, async ({ page }) => {
       await start(page);
       await plus(page);
-      const p = await centre(page, key(page, 'queue'));
+      const point = await centre(page, getPaletteItem(page, 'queue'));
 
       if (how === 'правой кнопкой') {
-        await page.mouse.click(p.x, p.y, { button: 'right' });
+        await page.mouse.click(point.x, point.y, { button: 'right' });
       } else {
-        await page.mouse.move(p.x, p.y);
+        await page.mouse.move(point.x, point.y);
         await page.mouse.down();
         await pause(page, 1500);
         await page.mouse.up();
       }
 
-      await ended(page, Z);
+      await ended(page, DIAGRAM_THREE);
       await pause(page, 400);
       // неподвижно удержанный тип ложится в Z: пункт под рукой больше не пересоздаётся (SSD-924, G-16)
       const held = how === 'правой кнопкой' ? [] : ['queue'];
 
       expect(await typesOn(page)).toEqual(held);
       await usable(page);
-      await key(page, 'queue').click();
+      await getPaletteItem(page, 'queue').click();
       await nodesOfZ(page, [...held, 'queue']);
     });
   }
@@ -400,21 +405,21 @@ test.describe('S-8: перетаскивание кончилось не на л
       await page.mouse.up();
     },
     'над списком схем': async (page) => {
-      const p = await centre(page, schemaItem(page, Y));
+      const point = await centre(page, schemaItem(page, DIAGRAM_TWO));
 
-      await page.mouse.move(p.x, p.y, { steps: 5 });
+      await page.mouse.move(point.x, point.y, { steps: 5 });
       await page.mouse.up();
     },
     'над шапкой': async (page) => {
-      const p = await centre(page, status(page));
+      const point = await centre(page, status(page));
 
-      await page.mouse.move(p.x, p.y, { steps: 5 });
+      await page.mouse.move(point.x, point.y, { steps: 5 });
       await page.mouse.up();
     },
     'над правой колонкой': async (page) => {
-      const p = await centre(page, tid(page, 'inspector'));
+      const point = await centre(page, tid(page, 'inspector'));
 
-      await page.mouse.move(p.x, p.y, { steps: 5 });
+      await page.mouse.move(point.x, point.y, { steps: 5 });
       await page.mouse.up();
     },
   };
@@ -425,15 +430,15 @@ test.describe('S-8: перетаскивание кончилось не на л
       await plus(page);
       await carry(page, 'queue', await emptySpot(page));
       await end(page);
-      await ended(page, Z);
+      await ended(page, DIAGRAM_THREE);
       await pause(page, 400);
       expect(await typesOn(page)).toEqual([]);
-      expect(await typesIn(page, Z)).toEqual([]);
-      expect(await typesIn(page, X)).toEqual(['client', 'database']);
+      expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
+      expect(await typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database']);
       await usable(page);
       await plus(page, 'Diagram 4');
       await page.keyboard.press('Enter');
-      await ended(page, 'Diagram 4', [X, Y, Z, 'Diagram 4']);
+      await ended(page, 'Diagram 4', [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE, 'Diagram 4']);
       await pause(page, 300);
       expect(await typesOn(page)).toEqual([]);
     });
@@ -452,13 +457,18 @@ for (const [speed, delay] of SPEEDS) {
         await setDelay(page, delay);
         await plus(page);
         await link(page, to, stop);
-        await ended(page, X);
+        await ended(page, DIAGRAM_ONE);
         await expect(edges(page)).toHaveCount(1);
-        await expect.poll(async () => (await disk(page)).sheets[X]!.edges).toHaveLength(1);
+        await expect
+          .poll(async () => (await disk(page)).sheets[DIAGRAM_ONE]!.edges)
+          .toHaveLength(1);
         const { sheets } = await disk(page);
 
-        expect(sheets[X]!.edges[0]).toMatchObject({ from: { node: 'n_a' }, to: { node: 'n_b' } });
-        expect([sheets[Z]!.nodes, sheets[Z]!.edges]).toEqual([[], []]);
+        expect(sheets[DIAGRAM_ONE]!.edges[0]).toMatchObject({
+          from: { node: 'n_a' },
+          to: { node: 'n_b' },
+        });
+        expect([sheets[DIAGRAM_THREE]!.nodes, sheets[DIAGRAM_THREE]!.edges]).toEqual([[], []]);
         await setDelay(page, 0);
         await usable(page);
       });
@@ -471,24 +481,24 @@ test.describe('S-11: связь не получилась', () => {
     await start(page);
     await plus(page);
     await link(page, 'пусто');
-    await ended(page, Z);
+    await ended(page, DIAGRAM_THREE);
     await expect(page.getByRole('alert')).toHaveCount(0);
     expect(await typesOn(page)).toEqual([]);
-    expect((await disk(page)).sheets[X]!.edges).toHaveLength(0);
+    expect((await disk(page)).sheets[DIAGRAM_ONE]!.edges).toHaveLength(0);
   });
   test('такая связь уже есть: видно сообщение о повторе', async ({ page }) => {
     await start(page);
     await link(page, 'точка');
     await expect(edges(page)).toHaveCount(1);
     await expectState(page, 'saved');
-    const x = (await disk(page)).texts[X];
+    const x = (await disk(page)).texts[DIAGRAM_ONE];
 
     await plus(page);
     await link(page, 'точка');
-    await ended(page, Z);
+    await ended(page, DIAGRAM_THREE);
     await expect(page.getByText(/already/i).first()).toBeVisible();
     expect(await typesOn(page)).toEqual([]);
-    expect((await disk(page)).texts[X]).toBe(x);
+    expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(x);
   });
 });
 
@@ -533,16 +543,18 @@ test.describe('S-12: набранное в поле справа остаётс�
         }
       }
 
-      await ended(page, X);
+      await ended(page, DIAGRAM_ONE);
       await expect(inspectorName(page)).toHaveValue(`Alpha${text}`);
       await expect(inspectorName(page)).toBeFocused();
       expect(
         await inspectorName(page).evaluate((el) => (el as HTMLInputElement).selectionStart),
       ).toBe(5 + text.length);
       await expect
-        .poll(async () => (await disk(page)).sheets[X]!.nodes[0]!.name, { timeout: 15_000 })
+        .poll(async () => (await disk(page)).sheets[DIAGRAM_ONE]!.nodes[0]!.name, {
+          timeout: 15_000,
+        })
         .toBe(`Alpha${text}`);
-      expect(await typesIn(page, Z)).toEqual([]);
+      expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
     });
   }
 });
@@ -566,10 +578,12 @@ for (const [speed, delay] of SPEEDS) {
     test('«Удалить» узел', async ({ page }) => {
       await begin(page, 'node');
       await tid(page, 'inspector-delete').click();
-      await ended(page, X);
+      await ended(page, DIAGRAM_ONE);
       await expect.poll(() => typesOn(page)).toEqual(['database']);
-      await expect.poll(() => typesIn(page, X), { timeout: 10_000 }).toEqual(['database']);
-      expect(await typesIn(page, Z)).toEqual([]);
+      await expect
+        .poll(() => typesIn(page, DIAGRAM_ONE), { timeout: 10_000 })
+        .toEqual(['database']);
+      expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
     });
     test('«Контракты» связи', async ({ page }) => {
       await begin(page, 'edge');
@@ -578,38 +592,38 @@ for (const [speed, delay] of SPEEDS) {
       await expect(tid(page, 'contract-row')).toHaveCount(1);
       await expect
         .poll(async () => (await disk(page)).names, { timeout: 10_000 })
-        .toEqual([X, Y, Z]);
+        .toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
       await pause(page, 600);
       await expect(tid(page, 'contract-row')).toHaveCount(1);
       await setDelay(page, 0);
       await page.getByRole('button', { name: 'Back to schema' }).click();
-      await ended(page, X);
+      await ended(page, DIAGRAM_ONE);
       await expect(nodes(page)).toHaveCount(2);
-      expect(await typesIn(page, Z)).toEqual([]);
+      expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
     });
     test('список типа, выбор через 900 мс', async ({ page }) => {
       await begin(page, 'node');
       await tid(page, 'inspector-type').click();
       await pause(page, 900);
       await page.getByRole('option', { name: 'Service', exact: true }).click();
-      await ended(page, X);
+      await ended(page, DIAGRAM_ONE);
       await expect.poll(() => typesOn(page)).toEqual(['database', 'service']);
       await expect
-        .poll(() => typesIn(page, X), { timeout: 10_000 })
+        .poll(() => typesIn(page, DIAGRAM_ONE), { timeout: 10_000 })
         .toEqual(['database', 'service']);
-      expect(await typesIn(page, Z)).toEqual([]);
+      expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
     });
     test('«Развернуть» связь', async ({ page }) => {
       await begin(page, 'edge');
       await tid(page, 'inspector-reverse').click();
-      await ended(page, X);
+      await ended(page, DIAGRAM_ONE);
       await expect
-        .poll(async () => (await disk(page)).sheets[X]!.edges[0], { timeout: 15_000 })
+        .poll(async () => (await disk(page)).sheets[DIAGRAM_ONE]!.edges[0], { timeout: 15_000 })
         .toMatchObject({ from: { node: 'n_b' }, to: { node: 'n_a' } });
       await expect(edges(page)).toHaveCount(1);
       await setDelay(page, 0);
       await expect(tid(page, 'contracts-entry')).toContainText('1');
-      expect(await typesIn(page, Z)).toEqual([]);
+      expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
     });
   });
 }
@@ -618,7 +632,7 @@ test.describe('S-14: вопрос о несохранённом не обрыв�
   for (const reply of ['save', 'discard'] as const) {
     test(reply === 'save' ? '«Сохранить»' : '«Не сохранять»', async ({ page }) => {
       await start(page, { autosave: false });
-      const was = await placeOf(page, X, 'n_a');
+      const was = await placeOf(page, DIAGRAM_ONE, 'n_a');
 
       await shiftAlpha(page);
       await expectState(page, 'dirty');
@@ -627,14 +641,14 @@ test.describe('S-14: вопрос о несохранённом не обрыв�
       const seen = await watchPress(page, 'queue');
       const at = await drop(page, 'queue', 1200);
 
-      expect(await seen()).toMatchObject({ open: [X], questions: 0 });
+      expect(await seen()).toMatchObject({ open: [DIAGRAM_ONE], questions: 0 });
       await answer(page, reply);
-      await ended(page, Z);
+      await ended(page, DIAGRAM_THREE);
       await expect.poll(() => typesOn(page)).toEqual(['queue']);
       await under(page, 'queue', at);
       expect(await asked()).toBe(1);
-      expect(await typesIn(page, X)).toEqual(['client', 'database']);
-      const now = await placeOf(page, X, 'n_a');
+      expect(await typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database']);
+      const now = await placeOf(page, DIAGRAM_ONE, 'n_a');
 
       if (reply === 'save') {
         expect(now).not.toEqual(was);
@@ -650,12 +664,12 @@ test.describe('S-15: вопрос по другим причинам тоже ж
   // раз получив отказ браузера, больше не пишет в снимок
   test('автосохранение включено, каждая запись отказывает', async ({ page }) => {
     await start(page);
-    const x = (await disk(page)).texts[X];
+    const x = (await disk(page)).texts[DIAGRAM_ONE];
 
     await page.evaluate(() => {
-      const w = window as unknown as { __SET__: typeof Storage.prototype.setItem };
+      const testWindow = window as unknown as { __SET__: typeof Storage.prototype.setItem };
 
-      w.__SET__ = Storage.prototype.setItem;
+      testWindow.__SET__ = Storage.prototype.setItem;
       Storage.prototype.setItem = () => {
         throw new DOMException('full', 'QuotaExceededError');
       };
@@ -666,16 +680,16 @@ test.describe('S-15: вопрос по другим причинам тоже ж
     const seen = await watchPress(page, 'queue');
     const at = await drop(page, 'queue', 1200);
 
-    expect(await seen()).toMatchObject({ open: [X], questions: 0 });
+    expect(await seen()).toMatchObject({ open: [DIAGRAM_ONE], questions: 0 });
     await expect(tid(page, 'leave-dialog')).toBeVisible();
-    expect((await disk(page)).texts[X]).toBe(x);
+    expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(x);
     await page.evaluate(() => {
-      const w = window as unknown as { __SET__: typeof Storage.prototype.setItem };
+      const testWindow = window as unknown as { __SET__: typeof Storage.prototype.setItem };
 
-      Storage.prototype.setItem = w.__SET__;
+      Storage.prototype.setItem = testWindow.__SET__;
     });
     await answer(page, 'discard');
-    await expect.poll(() => openName(page)).toBe(Z);
+    await expect.poll(() => openName(page)).toBe(DIAGRAM_THREE);
     await expect.poll(() => typesOn(page)).toEqual(['queue']);
     await under(page, 'queue', at);
   });
@@ -683,7 +697,7 @@ test.describe('S-15: вопрос по другим причинам тоже ж
     await start(page, { autosave: false });
     await shiftAlpha(page);
     await expectState(page, 'dirty');
-    const was = await placeOf(page, X, 'n_a');
+    const was = await placeOf(page, DIAGRAM_ONE, 'n_a');
 
     await setDelay(page, SLOW);
     await refuseX(page);
@@ -693,14 +707,14 @@ test.describe('S-15: вопрос по другим причинам тоже ж
     const seen = await watchPress(page, 'queue');
     const at = await drop(page, 'queue', 1500);
 
-    expect(await seen()).toMatchObject({ open: [X], questions: 0 });
+    expect(await seen()).toMatchObject({ open: [DIAGRAM_ONE], questions: 0 });
     await expect(tid(page, 'leave-dialog')).toBeVisible({ timeout: 10_000 });
     await setDelay(page, 0);
     await answer(page, 'save');
-    await ended(page, Z);
+    await ended(page, DIAGRAM_THREE);
     await expect.poll(() => typesOn(page)).toEqual(['queue']);
     await under(page, 'queue', at);
-    expect(await placeOf(page, X, 'n_a')).not.toEqual(was);
+    expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).not.toEqual(was);
   });
 });
 
@@ -717,7 +731,7 @@ test.describe('S-16: из прежней схемы не уходят, и воп
   for (const [name, [work, kept]] of Object.entries(WORK)) {
     test(name, async ({ page }) => {
       await start(page, { autosave: false });
-      const x = (await disk(page)).texts[X];
+      const x = (await disk(page)).texts[DIAGRAM_ONE];
       const beta = await centre(page, nodeByName(page, 'Beta'));
 
       await nodeByName(page, 'Beta').click();
@@ -733,7 +747,7 @@ test.describe('S-16: из прежней схемы не уходят, и воп
       const asked = await countDialogs(page);
 
       await work(page);
-      await ended(page, X);
+      await ended(page, DIAGRAM_ONE);
       await pause(page, 500);
       expect(await asked()).toBe(0);
       await kept(page);
@@ -744,10 +758,10 @@ test.describe('S-16: из прежней схемы не уходят, и воп
 
       expect((await centre(page, nodeByName(page, 'Beta'))).y).toBeCloseTo(moved.y, 0);
       await expectState(page, 'dirty');
-      expect((await disk(page)).texts[X]).toBe(x);
-      expect(await typesIn(page, Z)).toEqual([]);
+      expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(x);
+      expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
       await tid(page, 'btn-back').click();
-      await expect(tid(page, 'leave-dialog-text')).toContainText(X);
+      await expect(tid(page, 'leave-dialog-text')).toContainText(DIAGRAM_ONE);
       expect(await asked()).toBe(1);
       await answer(page, 'cancel');
     });
@@ -758,7 +772,7 @@ test('S-16: X сохранили тем же нажатием на «Сохра�
   page,
 }) => {
   await start(page, { autosave: false });
-  const was = await placeOf(page, X, 'n_a');
+  const was = await placeOf(page, DIAGRAM_ONE, 'n_a');
 
   await shiftAlpha(page);
   await expectState(page, 'dirty');
@@ -766,31 +780,33 @@ test('S-16: X сохранили тем же нажатием на «Сохра�
   const asked = await countDialogs(page);
 
   await tid(page, 'btn-save').click();
-  await expect.poll(() => placeOf(page, X, 'n_a')).not.toEqual(was);
+  await expect.poll(() => placeOf(page, DIAGRAM_ONE, 'n_a')).not.toEqual(was);
   await pause(page, 500);
   expect(await asked()).toBe(0);
-  await expect.poll(async () => (await disk(page)).names).toEqual([X, Y, Z]);
+  await expect
+    .poll(async () => (await disk(page)).names)
+    .toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
 });
 
 test.describe('S-17: новая схема не открылась, узла нет нигде', () => {
   const nowhere = async (page: Page) => {
     await pause(page, 500);
-    expect(await openName(page)).toBe(X);
+    expect(await openName(page)).toBe(DIAGRAM_ONE);
     expect(await typesOn(page)).toEqual(['client', 'database']);
-    expect(await typesIn(page, X)).toEqual(['client', 'database']);
-    expect((await disk(page)).names).toEqual([X, Y]);
-    await expect(field(page)).toHaveValue(Z);
+    expect(await typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database']);
+    expect((await disk(page)).names).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
+    await expect(field(page)).toHaveValue(DIAGRAM_THREE);
   };
 
   test('запись отказывает', async ({ page }) => {
     await start(page);
     await failNextWrite(page);
     await plus(page);
-    await key(page, 'queue').click();
+    await getPaletteItem(page, 'queue').click();
     await expect(page.getByRole('alert')).toHaveCount(1);
     await nowhere(page);
     await field(page).press('Enter');
-    await ended(page, Z);
+    await ended(page, DIAGRAM_THREE);
     await pause(page, 400);
     expect(await typesOn(page)).toEqual([]);
   });
@@ -800,7 +816,7 @@ test.describe('S-17: новая схема не открылась, узла н�
       await start(page, { autosave: false });
       await shiftAlpha(page);
       await plus(page);
-      await key(page, 'queue').click();
+      await getPaletteItem(page, 'queue').click();
       await expect(tid(page, 'leave-dialog')).toBeVisible();
 
       if (reply === 'save') {
@@ -820,7 +836,7 @@ test.describe('S-17: новая схема не открылась, узла н�
       await expect(status(page)).not.toHaveAttribute('data-state', 'saved');
       await field(page).press('Enter');
       await answer(page, 'discard');
-      await ended(page, Z);
+      await ended(page, DIAGRAM_THREE);
       await pause(page, 400);
       expect(await typesOn(page)).toEqual([]);
     });
@@ -851,7 +867,7 @@ test.describe('S-18: отказ создания не трогает работ�
 
       await expect(page.getByRole('alert')).toHaveCount(1);
       await pause(page, 500);
-      expect(await openName(page)).toBe(X);
+      expect(await openName(page)).toBe(DIAGRAM_ONE);
 
       if (work === 'связь') {
         await expect(edges(page)).toHaveCount(1);
@@ -866,9 +882,9 @@ test.describe('S-18: отказ создания не трогает работ�
         expect((await centre(page, nodeByName(page, 'Alpha'))).x).toBeGreaterThan(alpha.x + 50);
       }
 
-      await expect(field(page)).toHaveValue(Z);
+      await expect(field(page)).toHaveValue(DIAGRAM_THREE);
       await expect(field(page)).not.toBeFocused();
-      expect((await disk(page)).names).toEqual([X, Y]);
+      expect((await disk(page)).names).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
     });
   }
 });
@@ -888,13 +904,13 @@ test.describe('S-20: после работы в прежней схеме тип
       }
 
       await expect(field(page), 'создание ещё идёт').toHaveCount(1);
-      const p = await centre(page, key(page, 'queue'));
+      const point = await centre(page, getPaletteItem(page, 'queue'));
 
-      await page.mouse.click(p.x, p.y);
-      await ended(page, X);
+      await page.mouse.click(point.x, point.y);
+      await ended(page, DIAGRAM_ONE);
       await expect.poll(() => typesOn(page)).toEqual(['client', 'database', 'queue']);
       await expect
-        .poll(() => typesIn(page, X), { timeout: 15_000 })
+        .poll(() => typesIn(page, DIAGRAM_ONE), { timeout: 15_000 })
         .toEqual(['client', 'database', 'queue']);
 
       if (work === 'связь') {
@@ -903,7 +919,7 @@ test.describe('S-20: после работы в прежней схеме тип
         await expect(nodeByName(page, 'Alphaabc')).toHaveCount(1);
       }
 
-      expect(await typesIn(page, Z)).toEqual([]);
+      expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
     });
   }
 });
@@ -913,11 +929,11 @@ test.describe('S-21: отмена одним шагом в своей схеме
     await start(page);
     await plus(page);
     await drop(page, 'queue');
-    await ended(page, Z);
+    await ended(page, DIAGRAM_THREE);
     await expect.poll(() => typesOn(page)).toEqual(['queue']);
     await page.keyboard.press('ControlOrMeta+z');
     await expect.poll(() => typesOn(page)).toEqual([]);
-    expect(await openName(page)).toBe(Z);
+    expect(await openName(page)).toBe(DIAGRAM_THREE);
     await expect(tid(page, 'btn-undo')).toBeDisabled();
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect.poll(() => typesOn(page)).toEqual(['queue']);
@@ -926,7 +942,7 @@ test.describe('S-21: отмена одним шагом в своей схеме
     await start(page);
     await plus(page);
     await link(page, 'точка');
-    await ended(page, X);
+    await ended(page, DIAGRAM_ONE);
     await expect(edges(page)).toHaveCount(1);
     await page.keyboard.press('ControlOrMeta+z');
     await expect(edges(page)).toHaveCount(0);
@@ -940,8 +956,8 @@ test.describe('S-21: отмена одним шагом в своей схеме
 test.describe('S-22: уход сразу после броска, автосохранение включено, медленно', () => {
   for (const [name, where] of [
     ['«К проектам»', null],
-    ['схема Y', Y],
-    ['схема X', X],
+    ['схема Y', DIAGRAM_TWO],
+    ['схема X', DIAGRAM_ONE],
   ] as const) {
     test(name, async ({ page }) => {
       await start(page);
@@ -962,15 +978,19 @@ test.describe('S-22: уход сразу после броска, автосох
       } else {
         await expect
           .poll(async () => (await disk(page)).names, { timeout: 15_000 })
-          .toEqual([X, Y, Z]);
-        await expect.poll(() => typesIn(page, Z), { timeout: 15_000 }).toEqual(['queue']);
+          .toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
+        await expect
+          .poll(() => typesIn(page, DIAGRAM_THREE), { timeout: 15_000 })
+          .toEqual(['queue']);
         await ended(page, where);
         await setDelay(page, 0);
-        await expect.poll(() => typesOn(page)).toEqual(where === X ? ['client', 'database'] : []);
+        await expect
+          .poll(() => typesOn(page))
+          .toEqual(where === DIAGRAM_ONE ? ['client', 'database'] : []);
       }
 
-      expect(await typesIn(page, Z)).toEqual(['queue']);
-      expect(await typesIn(page, X)).toEqual(['client', 'database']);
+      expect(await typesIn(page, DIAGRAM_THREE)).toEqual(['queue']);
+      expect(await typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database']);
       expect(await asked()).toBe(0);
     });
   }
@@ -988,20 +1008,22 @@ test.describe('S-23: уход сразу после броска, автосох
 
       await drop(page, 'queue');
       await page.mouse.click(back.x, back.y);
-      await expect(tid(page, 'leave-dialog-text')).toContainText(Z, { timeout: 15_000 });
+      await expect(tid(page, 'leave-dialog-text')).toContainText(DIAGRAM_THREE, {
+        timeout: 15_000,
+      });
       await setDelay(page, 0);
       await answer(page, reply);
 
       if (reply === 'cancel') {
-        await ended(page, Z);
+        await ended(page, DIAGRAM_THREE);
         expect(await typesOn(page)).toEqual(['queue']);
         await expectState(page, 'dirty');
       } else {
         await expect(tid(page, 'project-row')).toHaveCount(1);
       }
 
-      expect(await typesIn(page, Z)).toEqual(reply === 'save' ? ['queue'] : []);
-      expect(await typesIn(page, X)).toEqual(['client', 'database']);
+      expect(await typesIn(page, DIAGRAM_THREE)).toEqual(reply === 'save' ? ['queue'] : []);
+      expect(await typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database']);
       expect(await asked()).toBe(1);
     });
   }
@@ -1010,8 +1032,8 @@ test.describe('S-23: уход сразу после броска, автосох
 for (const [speed, delay] of SPEEDS) {
   test.describe(`S-24: переименование щелчком мимо не съедает жест, ${speed}`, () => {
     const rename = async (page: Page, name: string) => {
-      await schemaItem(page, X).hover();
-      await schemaItem(page, X).getByRole('button', { name: 'Rename' }).click();
+      await schemaItem(page, DIAGRAM_ONE).hover();
+      await schemaItem(page, DIAGRAM_ONE).getByRole('button', { name: 'Rename' }).click();
       await field(page).fill(name);
     };
 
@@ -1019,7 +1041,7 @@ for (const [speed, delay] of SPEEDS) {
 
     for (const [name, title, act] of [
       ['щелчок по типу', 'Bills', 'click'],
-      ['название-повтор, перетащили тип', Y, 'drag'],
+      ['название-повтор, перетащили тип', DIAGRAM_TWO, 'drag'],
       ['связь', 'Bills', 'link'],
       ['имя узла', 'Bills', 'name'],
       ['запись отказывает, щелчок по типу', 'Bills', 'refused'],
@@ -1037,7 +1059,7 @@ for (const [speed, delay] of SPEEDS) {
         let at: Point | null = null;
 
         if (act === 'click' || act === 'refused') {
-          await key(page, 'queue').click();
+          await getPaletteItem(page, 'queue').click();
         }
 
         if (act === 'drag') {
@@ -1055,9 +1077,9 @@ for (const [speed, delay] of SPEEDS) {
         if (act === 'refused') {
           await expect(page.getByRole('alert')).toHaveCount(1, { timeout: 10_000 });
           await expect(field(page)).toHaveValue('Bills');
-          expect((await disk(page)).names).toEqual([X, Y]);
+          expect((await disk(page)).names).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
         } else {
-          await ended(page, title, [title, Y]);
+          await ended(page, title, [title, DIAGRAM_TWO]);
         }
 
         if (act === 'link') {
@@ -1079,21 +1101,21 @@ for (const [speed, delay] of SPEEDS) {
 
 test.describe('S-25: на закрытом экране прежняя схема не меняется, медленно', () => {
   const press = async (page: Page) => {
-    for (const k of ['Delete', 'ArrowRight', 'ControlOrMeta+z']) {
-      await page.keyboard.press(k);
+    for (const key of ['Delete', 'ArrowRight', 'ControlOrMeta+z']) {
+      await page.keyboard.press(key);
     }
   };
 
   const clickSheet = async (page: Page) => {
-    const p = await emptySpot(page);
+    const point = await emptySpot(page);
 
-    await page.mouse.click(p.x, p.y);
+    await page.mouse.click(point.x, point.y);
   };
 
   const clickType = async (page: Page) => {
-    const p = await centre(page, key(page, 'queue'));
+    const point = await centre(page, getPaletteItem(page, 'queue'));
 
-    await page.mouse.click(p.x, p.y);
+    await page.mouse.click(point.x, point.y);
   };
 
   const ROWS: Record<
@@ -1106,8 +1128,8 @@ test.describe('S-25: на закрытом экране прежняя схем�
         await clickType(page);
       },
       clickSheet,
-      Z,
-      [X, Y, Z],
+      DIAGRAM_THREE,
+      [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
       ['queue'],
     ],
     '«+» и щелчок по пустому листу': [
@@ -1116,41 +1138,41 @@ test.describe('S-25: на закрытом экране прежняя схем�
         await clickSheet(page);
       },
       clickSheet,
-      Z,
-      [X, Y, Z],
+      DIAGRAM_THREE,
+      [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
       [],
     ],
     'переименование по Enter': [
       async (page) => {
-        await schemaItem(page, X).getByRole('button', { name: 'Rename' }).click();
+        await schemaItem(page, DIAGRAM_ONE).getByRole('button', { name: 'Rename' }).click();
         await field(page).fill('Bills');
         await page.keyboard.press('Enter');
       },
       clickType,
       'Bills',
-      ['Bills', Y],
+      ['Bills', DIAGRAM_TWO],
       ['client', 'database'],
     ],
     'удаление Y': [
       async (page) => {
-        await schemaItem(page, Y).getByRole('button', { name: 'Delete' }).click();
+        await schemaItem(page, DIAGRAM_TWO).getByRole('button', { name: 'Delete' }).click();
         await dialogs(page).getByRole('button', { name: 'Delete' }).click();
         await expect(dialogs(page)).toHaveCount(0);
       },
       clickType,
-      X,
-      [X],
+      DIAGRAM_ONE,
+      [DIAGRAM_ONE],
       ['client', 'database'],
     ],
     'открытие Y': [
       async (page) => {
-        const p = await centre(page, schemaItem(page, Y));
+        const point = await centre(page, schemaItem(page, DIAGRAM_TWO));
 
-        await page.mouse.click(p.x, p.y);
+        await page.mouse.click(point.x, point.y);
       },
       clickType,
-      Y,
-      [X, Y],
+      DIAGRAM_TWO,
+      [DIAGRAM_ONE, DIAGRAM_TWO],
       [],
     ],
   };
@@ -1159,20 +1181,22 @@ test.describe('S-25: на закрытом экране прежняя схем�
     test(name, async ({ page }) => {
       await start(page);
       await selectAlpha(page);
-      const place = await placeOf(page, X, 'n_a');
+      const place = await placeOf(page, DIAGRAM_ONE, 'n_a');
 
       await setDelay(page, SLOW);
       await occupy(page);
       await press(page);
       await more(page);
-      expect((await disk(page)).names, 'дело ещё шло').not.toEqual(shown === Y ? [] : list);
+      expect((await disk(page)).names, 'дело ещё шло').not.toEqual(
+        shown === DIAGRAM_TWO ? [] : list,
+      );
       await ended(page, shown, list);
       await pause(page, 1500);
       await expect.poll(() => typesOn(page)).toEqual(types);
       const { sheets } = await disk(page);
-      const x = sheets[shown === 'Bills' ? 'Bills' : X]!;
+      const x = sheets[shown === 'Bills' ? 'Bills' : DIAGRAM_ONE]!;
 
-      expect(x.nodes.map((n) => n.type).sort()).toEqual(['client', 'database']);
+      expect(x.nodes.map((node) => node.type).sort()).toEqual(['client', 'database']);
       expect(x.layout.nodes.n_a).toEqual(place);
 
       if (types.length === 2) {
@@ -1186,31 +1210,31 @@ test.describe('S-26: узел записан один раз и в один фа
   for (const edited of [false, true]) {
     test(edited ? 'Alpha сдвинут прямо перед «+»' : 'X сохранена', async ({ page }) => {
       await start(page);
-      const x = (await disk(page)).texts[X];
-      const was = await placeOf(page, X, 'n_a');
+      const x = (await disk(page)).texts[DIAGRAM_ONE];
+      const was = await placeOf(page, DIAGRAM_ONE, 'n_a');
 
       if (edited) {
         await shiftAlpha(page);
         await pause(page, 500);
-        expect(await placeOf(page, X, 'n_a')).toEqual(was);
+        expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).toEqual(was);
       }
 
       await plus(page);
       await drop(page, 'queue');
-      await ended(page, Z);
+      await ended(page, DIAGRAM_THREE);
       await nodesOfZ(page, ['queue']);
       await expectState(page, 'saved');
 
       if (edited) {
-        expect(await placeOf(page, X, 'n_a')).not.toEqual(was);
+        expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).not.toEqual(was);
       } else {
-        expect((await disk(page)).texts[X]).toBe(x);
+        expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(x);
       }
 
-      await reloadAndReopen(page, Z);
+      await reloadAndReopen(page, DIAGRAM_THREE);
       await expect.poll(() => typesOn(page)).toEqual(['queue']);
-      await ended(page, Z);
-      await schemaItem(page, X).click();
+      await ended(page, DIAGRAM_THREE);
+      await schemaItem(page, DIAGRAM_ONE).click();
       await expect.poll(() => typesOn(page)).toEqual(['client', 'database']);
     });
   }
@@ -1224,12 +1248,12 @@ test.describe('S-27: схема пропала с диска во время ж�
         new Set());
       const set = Map.prototype.set;
 
-      Map.prototype.set = function (k: unknown, v: unknown) {
-        if (typeof k === 'string' && k.startsWith('/projects')) {
+      Map.prototype.set = function (key: unknown, value: unknown) {
+        if (typeof key === 'string' && key.startsWith('/projects')) {
           maps.add(this);
         }
 
-        return set.call(this, k, v);
+        return set.call(this, key, value);
       };
     });
   /** Другая программа убирает схему: запись из project.json и файл. */
@@ -1238,11 +1262,11 @@ test.describe('S-27: схема пропала с диска во время ж�
       const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
         nodes: { path: string; data?: string }[];
       };
-      const at = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
+      const at = snap.nodes.find((node) => node.path.endsWith('/project.json'))!;
       const manifest = JSON.parse(atob(at.data!)) as { schemas: { name: string; file: string }[] };
-      const { file } = manifest.schemas.find((s) => s.name === gone)!;
+      const { file } = manifest.schemas.find((schema) => schema.name === gone)!;
 
-      manifest.schemas = manifest.schemas.filter((s) => s.name !== gone);
+      manifest.schemas = manifest.schemas.filter((schema) => schema.name !== gone);
       await window.__SSD_TEST__!.putFile(at.path, JSON.stringify(manifest));
       const path = at.path.replace(/project\.json$/, file);
       let deleted = 0;
@@ -1263,9 +1287,9 @@ test.describe('S-27: схема пропала с диска во время ж�
   }) => {
     await watchMaps(page);
     await start(page);
-    await takeOut(page, X);
+    await takeOut(page, DIAGRAM_ONE);
     // запись узнаёт о пропаже: переименовали Y
-    await schemaItem(page, Y).getByRole('button', { name: 'Rename' }).click();
+    await schemaItem(page, DIAGRAM_TWO).getByRole('button', { name: 'Rename' }).click();
     await field(page).fill('Payments');
     await page.keyboard.press('Enter');
     await expect(page.getByText(BAR)).toBeVisible();
@@ -1287,20 +1311,22 @@ test.describe('S-27: схема пропала с диска во время ж�
   test('X с правками убрали снаружи: окно о ней приходит после создания', async ({ page }) => {
     await watchMaps(page);
     await start(page);
-    await takeOut(page, X);
+    await takeOut(page, DIAGRAM_ONE);
     await shiftAlpha(page);
     await plus(page);
     const seen = await watchPress(page, 'queue');
     const at = await drop(page, 'queue', 1500);
 
-    expect(await seen()).toMatchObject({ open: [X], questions: 0 });
+    expect(await seen()).toMatchObject({ open: [DIAGRAM_ONE], questions: 0 });
     await expect(page.getByRole('dialog', { name: 'Diagram saved separately' })).toBeVisible();
     await page.getByRole('button', { name: 'Keep', exact: true }).click();
-    await expect.poll(() => openName(page)).toBe(Z);
+    await expect.poll(() => openName(page)).toBe(DIAGRAM_THREE);
     await expect.poll(() => typesOn(page)).toEqual(['queue']);
     await under(page, 'queue', at);
-    await expect.poll(async () => [...(await disk(page)).names].sort()).toEqual([X, Y, Z]);
-    expect(await typesIn(page, X)).toEqual(['client', 'database']);
+    await expect
+      .poll(async () => [...(await disk(page)).names].sort())
+      .toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
+    expect(await typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database']);
   });
   test('файл и запись Z стёрли до первой записи узла', async ({ page }) => {
     await watchMaps(page);
@@ -1309,9 +1335,9 @@ test.describe('S-27: схема пропала с диска во время ж�
     const at = await drop(page, 'queue');
 
     await expect.poll(() => typesOn(page)).toEqual(['queue']);
-    await takeOut(page, Z);
+    await takeOut(page, DIAGRAM_THREE);
     await under(page, 'queue', at);
-    await expect.poll(() => typesIn(page, Z), { timeout: 10_000 }).toEqual(['queue']);
+    await expect.poll(() => typesIn(page, DIAGRAM_THREE), { timeout: 10_000 }).toEqual(['queue']);
     expect(await typesOn(page)).toEqual(['queue']);
   });
 });
@@ -1319,24 +1345,24 @@ test.describe('S-27: схема пропала с диска во время ж�
 test.describe('S-28: «Отменить» в шапке сразу после «+»', () => {
   test('Alpha сдвинут: шаг отменён, открыта X', async ({ page }) => {
     await start(page);
-    const was = await placeOf(page, X, 'n_a');
+    const was = await placeOf(page, DIAGRAM_ONE, 'n_a');
 
     await shiftAlpha(page);
-    await expect.poll(() => placeOf(page, X, 'n_a')).not.toEqual(was);
+    await expect.poll(() => placeOf(page, DIAGRAM_ONE, 'n_a')).not.toEqual(was);
     await expectState(page, 'saved');
     await plus(page);
     await tid(page, 'btn-undo').click();
-    await ended(page, X);
-    await expect.poll(() => placeOf(page, X, 'n_a')).toEqual(was);
-    expect(await typesIn(page, Z)).toEqual([]);
+    await ended(page, DIAGRAM_ONE);
+    await expect.poll(() => placeOf(page, DIAGRAM_ONE, 'n_a')).toEqual(was);
+    expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
   });
   test('отменять нечего: открыта Z', async ({ page }) => {
     await start(page);
     await plus(page);
-    const p = await centre(page, tid(page, 'btn-undo'));
+    const point = await centre(page, tid(page, 'btn-undo'));
 
-    await page.mouse.click(p.x, p.y);
-    await ended(page, Z);
+    await page.mouse.click(point.x, point.y);
+    await ended(page, DIAGRAM_THREE);
     expect(await typesOn(page)).toEqual([]);
   });
 });
@@ -1344,16 +1370,16 @@ test.describe('S-28: «Отменить» в шапке сразу после «
 test('S-29: двойной щелчок по типу под длинным списком', async ({ page }) => {
   await start(page, { total: 28 });
   await plus(page, 'Diagram 29');
-  await key(page, 'queue').scrollIntoViewIfNeeded();
+  await getPaletteItem(page, 'queue').scrollIntoViewIfNeeded();
   const scroll = () => column(page).evaluate((el) => el.scrollTop);
   const was = await scroll();
 
   expect(was).toBeGreaterThan(100);
-  const p = await centre(page, key(page, 'queue'));
+  const point = await centre(page, getPaletteItem(page, 'queue'));
 
-  await page.mouse.click(p.x, p.y);
+  await page.mouse.click(point.x, point.y);
   await pause(page, 80);
-  await page.mouse.click(p.x, p.y);
+  await page.mouse.click(point.x, point.y);
   await expect.poll(() => openName(page)).toBe('Diagram 29');
   await expect.poll(() => typesOn(page)).toEqual(['queue', 'queue']);
   expect(Math.abs((await scroll()) - was)).toBeLessThanOrEqual(1);
@@ -1364,7 +1390,7 @@ test('S-29: двойной щелчок по типу под длинным сп
           .elementFromPoint(at.x, at.y)
           ?.closest('[data-node-type]')
           ?.getAttribute('data-node-type'),
-      p,
+      point,
     ),
   ).toBe('queue');
 });
@@ -1379,16 +1405,16 @@ test('S-29: длинное название прокрутило само пол
   );
   const name = await field(page).inputValue();
 
-  await key(page, 'queue').scrollIntoViewIfNeeded();
+  await getPaletteItem(page, 'queue').scrollIntoViewIfNeeded();
   const scroll = () => column(page).evaluate((el) => el.scrollTop);
   const was = await scroll();
 
   expect(was).toBeGreaterThan(100);
-  const p = await centre(page, key(page, 'queue'));
+  const point = await centre(page, getPaletteItem(page, 'queue'));
 
-  await page.mouse.click(p.x, p.y);
+  await page.mouse.click(point.x, point.y);
   await pause(page, 80);
-  await page.mouse.click(p.x, p.y);
+  await page.mouse.click(point.x, point.y);
   await expect.poll(async () => (await disk(page)).names.at(-1)).toBe(name);
   await pause(page, 500);
   expect(await openName(page)).toBe(name);
@@ -1402,11 +1428,15 @@ test.describe('FR-16: без жеста колонка не двигается',
       await start(page, { total: 28 });
       const scroll = () => column(page).evaluate((el) => el.scrollTop);
 
-      await column(page).evaluate((el) => (el.scrollTop = 300));
+      await column(page).evaluate((el) => {
+        el.scrollTop = 300;
+      });
       await expect.poll(scroll).toBe(300);
       await schemaItem(page, 'Flow 12').click();
       await expect.poll(() => openName(page)).toBe('Flow 12');
-      await column(page).evaluate((el) => (el.scrollTop = 0));
+      await column(page).evaluate((el) => {
+        el.scrollTop = 0;
+      });
 
       if (what === 'создание') {
         await plus(page, 'Diagram 29');
@@ -1435,16 +1465,16 @@ test.describe('S-30: без начатого жеста всё прежнее', 
     await start(page);
     await plus(page);
     await page.keyboard.press('Escape');
-    await key(page, 'queue').click();
-    await ended(page, X, [X, Y]);
-    await expect.poll(() => typesIn(page, X)).toEqual(['client', 'database', 'queue']);
+    await getPaletteItem(page, 'queue').click();
+    await ended(page, DIAGRAM_ONE, [DIAGRAM_ONE, DIAGRAM_TWO]);
+    await expect.poll(() => typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database', 'queue']);
   });
   test('тип перетащили на лист без «+»: один узел точно под рукой', async ({ page }) => {
     await start(page);
     const at = await drop(page, 'queue');
 
-    await ended(page, X, [X, Y]);
-    await expect.poll(() => typesIn(page, X)).toEqual(['client', 'database', 'queue']);
+    await ended(page, DIAGRAM_ONE, [DIAGRAM_ONE, DIAGRAM_TWO]);
+    await expect.poll(() => typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database', 'queue']);
     expect(await typesOn(page)).toEqual(['client', 'database', 'queue']);
     await under(page, 'queue', at);
   });
@@ -1452,7 +1482,7 @@ test.describe('S-30: без начатого жеста всё прежнее', 
     await start(page);
     await link(page, 'точка');
     await expect(edges(page)).toHaveCount(1);
-    await expect.poll(async () => (await disk(page)).sheets[X]!.edges).toHaveLength(1);
-    expect((await disk(page)).names).toEqual([X, Y]);
+    await expect.poll(async () => (await disk(page)).sheets[DIAGRAM_ONE]!.edges).toHaveLength(1);
+    expect((await disk(page)).names).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
   });
 });

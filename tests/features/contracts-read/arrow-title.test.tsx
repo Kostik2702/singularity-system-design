@@ -4,7 +4,13 @@ import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import { edge, mount, newStore, node, rowButton } from '@/features/contracts/test-support';
+import {
+  createEdge,
+  mount,
+  newStore,
+  createNode,
+  rowButton,
+} from '@/features/contracts/test-support';
 
 afterEach(cleanup);
 
@@ -13,8 +19,8 @@ type Raw = Record<string, unknown>;
 /** Строка списка связи `type` с одним контрактом. */
 async function rowOf(type: string, contract: Raw) {
   const store = newStore(
-    [node('a', 'service', 'Orders'), node('b', 'service', 'Billing')],
-    [edge({ id: 'e1', type, from: 'a', to: 'b' })],
+    [createNode('a', 'service', 'Orders'), createNode('b', 'service', 'Billing')],
+    [createEdge({ id: 'e1', type, from: 'a', to: 'b' })],
     { e1: [{ id: 'c1', form: type, ...contract } as unknown as Contract] },
   );
 
@@ -31,10 +37,14 @@ async function chainRow() {
     ({ id, form: 'async', title: 'Created', name: MESSAGE, channel: CHANNEL }) as const;
   const sent = (id: string) => ({ ...contract(id), direction: 'forward' }) as unknown as Contract;
   const store = newStore(
-    [node('s1', 'service', 'S1'), node('q', 'queue', 'Q'), node('s2', 'service', 'S2')],
     [
-      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      createNode('s1', 'service', 'S1'),
+      createNode('q', 'queue', 'Q'),
+      createNode('s2', 'service', 'S2'),
+    ],
+    [
+      createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
     ],
     { e1: [sent('m1')], e2: [sent('m2')] },
   );
@@ -44,15 +54,25 @@ async function chainRow() {
   return rowButton(await screen.findByTestId('contract-row'));
 }
 
-const arrows = (root: Element) => [...root.querySelectorAll('li[data-step]')];
+function arrows(root: Element) {
+  return [...root.querySelectorAll('li[data-step]')];
+}
+
 /** Подсказки внутри стрелки: своя у подписи и, если есть, у метки «+N». */
-const titles = (arrow: Element) =>
-  [...arrow.querySelectorAll('[title]')].map((el) => el.getAttribute('title'));
-const text = (el: Element) => el.textContent.replace(/\s+/g, ' ').trim();
+function titles(arrow: Element) {
+  return [...arrow.querySelectorAll('[title]')].map((el) => el.getAttribute('title'));
+}
+
+function text(el: Element) {
+  return el.textContent.replace(/\s+/g, ' ').trim();
+}
 
 const PATH = '/v1/customers/current/orders/latest/shipments/undelivered/labels/print';
 const CODES = [200, 201, 204, 400, 401, 403, 404, 500];
-const reply = (id: string, name: string) => ({ id, name, direction: 'backward' });
+
+function reply(id: string, name: string) {
+  return { id, name, direction: 'backward' };
+}
 
 describe('S-6 подсказка подписи стрелки равна полному тексту', () => {
   it.each<[string, () => Promise<HTMLElement>, string, string[][]]>([

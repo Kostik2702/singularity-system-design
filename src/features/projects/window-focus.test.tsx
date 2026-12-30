@@ -52,10 +52,17 @@ async function slowList(names: string[], strict = false) {
 }
 
 /** Lets the zero timers of the closing window and of the screen run. */
-const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+function settle() {
+  return act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+}
 
-const header = () => screen.getByTestId('create-project');
-const nameField = () => within(screen.getByRole('dialog')).getByRole<HTMLInputElement>('textbox');
+function header() {
+  return screen.getByTestId('create-project');
+}
+
+function nameField() {
+  return within(screen.getByRole('dialog')).getByRole<HTMLInputElement>('textbox');
+}
 
 describe('SSD-907: focus and the windows above a list being read', () => {
   it.each([[['Alpha']], [[]]])(

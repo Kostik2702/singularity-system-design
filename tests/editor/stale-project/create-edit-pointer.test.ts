@@ -3,10 +3,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { guardOf } from './move';
 import { edited } from './stage';
-import { P1, X, busy, listed, mouse, openName, place, shift } from './create-edit';
+import { P1, SCHEMA_X, busy, listed, mouse, openName, place, shift } from './create-edit';
 import type { Stage } from './create-edit';
 
-const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+function pass(ms: number) {
+  return vi.advanceTimersByTimeAsync(ms);
+}
 
 /** A move of the last press of a test must not reach the next one. */
 afterEach(() => {
@@ -14,32 +16,35 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const pressed = async (act: (s: Stage) => Promise<unknown>) => {
-  const s = await edited();
+async function pressed(act: (stage: Stage) => Promise<unknown>) {
+  const stage = await edited();
 
   vi.useFakeTimers();
   mouse.press();
-  const done = act(s);
+  const done = act(stage);
 
   await pass(20);
   mouse.move();
 
-  return { s, done };
-};
+  return { s: stage, done };
+}
 
-const create = (s: Stage) => s.session.create('new');
-const waits = async (s: Stage) => {
+function create(stage: Stage) {
+  return stage.session.create('new');
+}
+
+async function waits(stage: Stage) {
   await pass(5000);
-  expect(busy(s)).toBe(true);
-  expect(openName(s)).toBe('x');
-};
+  expect(busy(stage)).toBe(true);
+  expect(openName(stage)).toBe('x');
+}
 
-const ended = async (s: Stage, done: Promise<unknown>) => {
+async function ended(stage: Stage, done: Promise<unknown>) {
   await pass(50);
-  expect(busy(s)).toBe(false);
+  expect(busy(stage)).toBe(false);
   expect(await done).toEqual({ ok: true });
-  expect(openName(s)).toBe('new');
-};
+  expect(openName(stage)).toBe('new');
+}
 
 describe('S-3 the release is lost after a move', () => {
   it.each([
@@ -55,7 +60,7 @@ describe('S-3 the release is lost after a move', () => {
 
     // the gesture leaves nothing behind: a renaming by Enter does not wait at all
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    const renaming = s.session.rename(X.id, 'renamed');
+    const renaming = s.session.rename(SCHEMA_X.id, 'renamed');
 
     await pass(0);
     expect(busy(s)).toBe(false);
@@ -121,24 +126,24 @@ describe('several pointers: the release is told by the pointer of the latest pre
   });
 
   it('a pen has a new number at every press: the lost release of the second one is noticed', async () => {
-    const s = await edited();
+    const stage = await edited();
 
     vi.useFakeTimers();
     pointer('pointerdown', 7, 1);
     pointer('pointerup', 7, 0);
     await pass(20);
     pointer('pointerdown', 8, 1);
-    const done = create(s);
+    const done = create(stage);
 
     pointer('pointermove', 8, 1);
-    await waits(s);
+    await waits(stage);
     pointer('pointermove', 8, 0);
-    await ended(s, done);
+    await ended(stage, done);
   });
 });
 
 it('S-17 a renaming waits in the same way, the name is written once', async () => {
-  const { s, done } = await pressed((stage) => stage.session.rename(X.id, 'renamed'));
+  const { s, done } = await pressed((stage) => stage.session.rename(SCHEMA_X.id, 'renamed'));
 
   await pass(5000);
   expect(busy(s)).toBe(true);
@@ -147,20 +152,20 @@ it('S-17 a renaming waits in the same way, the name is written once', async () =
   expect(busy(s)).toBe(false);
   expect(await done).toEqual({ ok: true });
   expect(await listed(s)).toContain('renamed');
-  expect(s.calls().filter((c) => c === `writeText ${X.file}`)).toHaveLength(1);
+  expect(s.calls().filter((call) => call === `writeText ${SCHEMA_X.file}`)).toHaveLength(1);
 });
 
 it('a press without a move is waited for no longer than 1 s', async () => {
-  const s = await edited();
+  const stage = await edited();
 
   vi.useFakeTimers();
   mouse.press();
-  const done = create(s);
+  const done = create(stage);
 
   await pass(950);
-  expect(busy(s)).toBe(true);
+  expect(busy(stage)).toBe(true);
   await pass(100);
-  await ended(s, done);
+  await ended(stage, done);
 });
 
 it('the window is closed while a long drag is waited for: the question of the window comes after 5 s', async () => {

@@ -18,29 +18,42 @@ test.use({ locale: 'en-US' });
 type Rec = Record<string, unknown>;
 type CFile = { edges: Record<string, Rec[]> };
 
-const f = (id: string, name: string) => ({ id, name, type: 'string' });
-const worldOf = (first: Rec[], second: Rec[]): World => ({
-  ...AUTH_WORLD,
-  contracts: {
-    e_web_auth: [
-      http('c1', { method: 'POST', path: '/one', title: 'One', body: first }),
-      http('c2', { method: 'POST', path: '/two', title: 'Two', body: second }),
-    ],
-  },
-});
-const SAME = worldOf([f('fa', 'a'), f('fb', 'b')], [f('fa', 'a'), f('fb', 'b')]);
+function field(id: string, name: string) {
+  return { id, name, type: 'string' };
+}
+
+function worldOf(first: Rec[], second: Rec[]): World {
+  return {
+    ...AUTH_WORLD,
+    contracts: {
+      e_web_auth: [
+        http('c1', { method: 'POST', path: '/one', title: 'One', body: first }),
+        http('c2', { method: 'POST', path: '/two', title: 'Two', body: second }),
+      ],
+    },
+  };
+}
+
+const SAME = worldOf([field('fa', 'a'), field('fb', 'b')], [field('fa', 'a'), field('fb', 'b')]);
 const FOUR = worldOf(
-  [f('fa', 'a'), f('fb', 'b'), f('fc', 'c'), f('fd', 'd')],
-  [f('fa', 'w'), f('fb', 'x')],
+  [field('fa', 'a'), field('fb', 'b'), field('fc', 'c'), field('fd', 'd')],
+  [field('fa', 'w'), field('fb', 'x')],
 );
 
-const editor = (page: Page) => tid(page, 'contract-editor');
-const rowsOf = (page: Page) =>
-  editor(page)
+function editor(page: Page) {
+  return tid(page, 'contract-editor');
+}
+
+function rowsOf(page: Page) {
+  return editor(page)
     .locator('[data-block]')
     .filter({ has: page.getByRole('heading', { name: 'Request body', exact: true }) })
     .locator('tbody > tr');
-const nameBox = (row: Locator) => row.getByRole('textbox', { name: 'Field', exact: true });
+}
+
+function nameBox(row: Locator) {
+  return row.getByRole('textbox', { name: 'Field', exact: true });
+}
 
 async function openEditor(page: Page, world: World, count: number) {
   const { cPath } = await openWorld(page, world);
@@ -62,7 +75,9 @@ async function readC(page: Page, cPath: string): Promise<Rec[][] | null> {
     return null;
   }
 
-  return (JSON.parse(text) as CFile).edges['e_web_auth']!.map((c) => (c['body'] as Rec[]) ?? []);
+  return (JSON.parse(text) as CFile).edges['e_web_auth']!.map(
+    (edge) => (edge['body'] as Rec[]) ?? [],
+  );
 }
 
 test('R6 Next to a contract with identical fields, then edit name, type and delete: only the shown contract changes', async ({
@@ -74,7 +89,7 @@ test('R6 Next to a contract with identical fields, then edit name, type and dele
 
     return all === null
       ? null
-      : all.map((b) => b.map((x) => `${String(x['name'])}/${String(x['type'])}`).join(','));
+      : all.map((body) => body.map((x) => `${String(x['name'])}/${String(x['type'])}`).join(','));
   };
 
   await page.getByRole('button', { name: 'Next contract' }).click();
@@ -135,7 +150,7 @@ test('R7 type, required and description of one row change on screen and in C, un
 
   await page.locator('body').click({ position: { x: 5, y: 5 } });
 
-  for (let k = 0; k < 3; k += 1) {
+  for (let i = 0; i < 3; i += 1) {
     await tid(page, 'btn-undo').click();
   }
 

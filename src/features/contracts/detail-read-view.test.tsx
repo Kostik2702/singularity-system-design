@@ -3,17 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import { markExactNumbers } from '@/model/contracts/light';
-import { edge, http, mount, newStore, node, rowButton } from './test-support';
+import { createEdge, http, mount, newStore, createNode, rowButton } from './test-support';
 
 afterEach(cleanup);
 
-const nodes = [node('a', 'client', 'Web App'), node('b', 'service', 'API')];
+const nodes = [createNode('a', 'client', 'Web App'), createNode('b', 'service', 'API')];
 
 /** Mounts the only contract of the link and opens its detail. */
 async function openDetail(contract: Contract, type = 'http') {
   const user = userEvent.setup();
 
-  mount(newStore(nodes, [edge({ id: 'e1', type, from: 'a', to: 'b' })], { e1: [contract] }), {
+  mount(newStore(nodes, [createEdge({ id: 'e1', type, from: 'a', to: 'b' })], { e1: [contract] }), {
     kind: 'edge',
     edgeId: 'e1',
   });

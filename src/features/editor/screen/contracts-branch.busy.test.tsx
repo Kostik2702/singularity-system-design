@@ -115,11 +115,11 @@ function storeWithContract() {
   return store;
 }
 
-const contractsIn = (store: ReturnType<typeof createEditorStore>) => {
+function contractsIn(store: ReturnType<typeof createEditorStore>) {
   const phase = store.getState().contracts;
 
   return phase.kind === 'ready' ? (phase.doc.edges['e1'] ?? []).length : null;
-};
+}
 
 describe('the contracts view while a reversal waits for the contracts (SSD-753)', () => {
   it('keys and buttons of undo and redo are asked at the call and do nothing', () => {

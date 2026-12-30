@@ -26,12 +26,14 @@ export const T0 = '2026-01-01T00:00:00.000Z';
 export const T9 = '2026-12-25T10:00:00.000Z';
 export const at = { now: () => new Date(T9) };
 
-export function ok<T>(r: { ok: true; value: T } | { ok: false; error: unknown }): T {
-  if (!r.ok) {
-    return expect.fail(`expected ok, got ${JSON.stringify(r.error)}`);
+export function ok<Value>(
+  result: { ok: true; value: Value } | { ok: false; error: unknown },
+): Value {
+  if (!result.ok) {
+    return expect.fail(`expected ok, got ${JSON.stringify(result.error)}`);
   }
 
-  return r.value;
+  return result.value;
 }
 
 export type Op =
@@ -70,14 +72,16 @@ export class Tap implements StorageAdapter {
     this.broken = [];
   }
   isBroken(op: Op, ends?: string): boolean {
-    return this.broken.some((b) => b.op === op && (ends === undefined || b.ends === ends));
+    return this.broken.some(
+      (broken) => broken.op === op && (ends === undefined || broken.ends === ends),
+    );
   }
   /** Drops the scripts that have not run. */
   forget(): void {
     this.scripts = [];
   }
 
-  private async go<T>(op: Op, path: string, call: () => Promise<T>): Promise<T> {
+  private async go<Value>(op: Op, path: string, call: () => Promise<Value>): Promise<Value> {
     this.log.push({ op, path });
 
     for (const script of [...this.scripts]) {
@@ -94,7 +98,7 @@ export class Tap implements StorageAdapter {
       await script.run();
     }
 
-    if (this.broken.some((b) => b.op === op && path.endsWith(b.ends))) {
+    if (this.broken.some((broken) => broken.op === op && path.endsWith(broken.ends))) {
       throw new StorageError('io', `broken ${op}: ${path}`, { path });
     }
 
@@ -141,8 +145,8 @@ export class MemoryWithIds extends MemoryStorage {
 }
 
 /** A schema of two nodes and an edge; `mark` becomes one more node: by it an edit is recognised. */
-export const schemaOf = (id: string, name: string, mark?: string): SchemaFile =>
-  ({
+export function schemaOf(id: string, name: string, mark?: string): SchemaFile {
+  return {
     formatVersion: 1,
     id,
     kind: 'architecture',
@@ -161,18 +165,24 @@ export const schemaOf = (id: string, name: string, mark?: string): SchemaFile =>
       },
       edges: { e_1: { waypoints: [] } },
     },
-  }) as unknown as SchemaFile;
+  } as unknown as SchemaFile;
+}
 
-export const contractsOf = (schemaId: string, path = `/of/${schemaId}`): ContractsFile =>
-  ({
+export function contractsOf(schemaId: string, path = `/of/${schemaId}`): ContractsFile {
+  return {
     formatVersion: 1,
     schemaId,
     edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path }] },
-  }) as unknown as ContractsFile;
+  } as unknown as ContractsFile;
+}
 
-export const text = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
-export const markOf = (schema: { nodes: { id: string; name: string }[] }): string | undefined =>
-  schema.nodes.find((n) => n.id === 'n_mark')?.name;
+export function toJsonText(value: unknown): string {
+  return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+export function markOf(schema: { nodes: { id: string; name: string }[] }): string | undefined {
+  return schema.nodes.find((node) => node.id === 'n_mark')?.name;
+}
 
 export interface RawEntry {
   id: string;
@@ -212,22 +222,22 @@ export class Folder {
     await this.remove(from);
   }
   async swap(one: string, two: string): Promise<void> {
-    const [a, b] = [await this.get(one), await this.get(two)];
+    const [first, second] = [await this.get(one), await this.get(two)];
 
-    await this.put(one, b);
-    await this.put(two, a);
+    await this.put(one, second);
+    await this.put(two, first);
   }
   /** Every file below `from` (the project folder by default): path -> bytes as latin-1. */
   async snap(from = this.dir): Promise<Record<string, string>> {
     const out: Record<string, string> = {};
     const walk = async (dir: string, prefix: string): Promise<void> => {
-      for (const e of await this.inner.list(dir)) {
-        const full = this.inner.join(dir, e.name);
+      for (const entry of await this.inner.list(dir)) {
+        const full = this.inner.join(dir, entry.name);
 
-        if (e.kind === 'dir') {
-          await walk(full, `${prefix}${e.name}/`);
+        if (entry.kind === 'dir') {
+          await walk(full, `${prefix}${entry.name}/`);
         } else {
-          out[`${prefix}${e.name}`] = Buffer.from(await this.inner.readBytes(full)).toString(
+          out[`${prefix}${entry.name}`] = Buffer.from(await this.inner.readBytes(full)).toString(
             'latin1',
           );
         }
@@ -240,8 +250,8 @@ export class Folder {
   }
   async names(): Promise<string[]> {
     return Object.keys(await this.snap())
-      .filter((n) => n.startsWith('schemas/'))
-      .map((n) => n.slice('schemas/'.length))
+      .filter((key) => key.startsWith('schemas/'))
+      .map((key) => key.slice('schemas/'.length))
       .sort();
   }
   async raw(): Promise<{ schemas: RawEntry[]; [key: string]: unknown }> {
@@ -252,15 +262,15 @@ export class Folder {
   }
   /** `id -> file` of project.json, in its order. */
   async places(): Promise<[string, string][]> {
-    return (await this.entries()).map((e) => [e.id, e.file]);
+    return (await this.entries()).map((entry) => [entry.id, entry.file]);
   }
   async fileOf(id: string): Promise<string | undefined> {
-    return (await this.entries()).find((e) => e.id === id)?.file;
+    return (await this.entries()).find((entry) => entry.id === id)?.file;
   }
   async edit(change: (entries: RawEntry[]) => RawEntry[]): Promise<void> {
     const raw = await this.raw();
 
-    await this.put('project.json', text({ ...raw, schemas: change(raw.schemas) }));
+    await this.put('project.json', toJsonText({ ...raw, schemas: change(raw.schemas) }));
   }
   /** The node an edit left in the file of the schema as the project reopened now shows it. */
   async markIn(id: string): Promise<string | undefined> {
@@ -292,46 +302,49 @@ export class Window {
     public project: Project,
   ) {}
   name(id: string): string {
-    return this.project.manifest.schemas.find((e) => e.id === id)?.name ?? id;
+    return this.project.manifest.schemas.find((entry) => entry.id === id)?.name ?? id;
   }
   fileOf(id: string): string | undefined {
-    return this.project.manifest.schemas.find((e) => e.id === id)?.file;
+    return this.project.manifest.schemas.find((entry) => entry.id === id)?.file;
   }
-  private keep<R extends { ok: boolean }>(r: R, project: (r: R & { ok: true }) => Project): R {
-    if (r.ok) {
-      this.project = project(r as R & { ok: true });
+  private keep<Result extends { ok: boolean }>(
+    result: Result,
+    project: (done: Result & { ok: true }) => Project,
+  ): Result {
+    if (result.ok) {
+      this.project = project(result as Result & { ok: true });
     }
 
-    return r;
+    return result;
   }
   async save(id: string, mark: string) {
-    const r = await saveSchema(
+    const result = await saveSchema(
       { adapter: this.st, project: this.project },
       schemaOf(id, this.name(id), mark),
       at,
     );
 
-    return this.keep(r, (done) => (done as unknown as { value: Project }).value);
+    return this.keep(result, (done) => (done as unknown as { value: Project }).value);
   }
   async rename(id: string, name: string) {
-    const r = await renameSchema(
+    const result = await renameSchema(
       { adapter: this.st, project: this.project },
       { schemaId: id, name },
       at,
     );
 
-    return this.keep(r, (done) => (done as unknown as { value: Project }).value);
+    return this.keep(result, (done) => (done as unknown as { value: Project }).value);
   }
   async drop(id: string) {
-    const r = await deleteSchema({ adapter: this.st, project: this.project }, id, at);
+    const result = await deleteSchema({ adapter: this.st, project: this.project }, id, at);
 
-    return this.keep(r, (done) => (done as unknown as { value: Project }).value);
+    return this.keep(result, (done) => (done as unknown as { value: Project }).value);
   }
   async create(name: string) {
-    const r = await createSchema({ adapter: this.st, project: this.project }, name, at);
+    const result = await createSchema({ adapter: this.st, project: this.project }, name, at);
 
     return this.keep(
-      r,
+      result,
       (done) => (done as unknown as { value: { project: Project } }).value.project,
     );
   }
@@ -340,26 +353,26 @@ export class Window {
     return { kind: 'ours', file: contractsFileOf(this.fileOf(id)!) };
   }
   async contracts(id: string, path: string, base = this.ours(id)) {
-    const r = await saveContracts(
+    const result = await saveContracts(
       { adapter: this.st, project: this.project },
       { schemaId: id, doc: contractsOf(id, path), base },
       at,
     );
 
     return this.keep(
-      r,
+      result,
       (done) => (done as unknown as { value: { project: Project } }).value.project,
     );
   }
   /** `file`: the contracts file the user was told about (G-51). */
   async startOver(id: string, file?: string) {
-    const r = await setAsideContracts({ adapter: this.st, project: this.project }, id, {
+    const result = await setAsideContracts({ adapter: this.st, project: this.project }, id, {
       ...at,
       ...(file === undefined ? {} : { file }),
     });
 
     return this.keep(
-      r,
+      result,
       (done) => (done as unknown as { value: { project: Project } }).value.project,
     );
   }
@@ -379,12 +392,12 @@ export interface Seed {
   contracts?: boolean;
   more?: Record<string, unknown>;
 }
-export const X: Seed = { id: 'sch_x', name: 'x', file: 'schemas/x.json' };
-export const Z: Seed = { id: 'sch_z', name: 'z', file: 'schemas/z.json' };
-export const A: Seed = { id: 'sch_a', name: 'a', file: 'schemas/a.json' };
-export const B: Seed = { id: 'sch_b', name: 'b', file: 'schemas/b.json' };
-export const D: Seed = { id: 'sch_d', name: 'd', file: 'schemas/d.json' };
-export const Q: Seed = { id: 'sch_q', name: 'q', file: 'schemas/q.json' };
+export const SCHEMA_X: Seed = { id: 'sch_x', name: 'x', file: 'schemas/x.json' };
+export const SCHEMA_Z: Seed = { id: 'sch_z', name: 'z', file: 'schemas/z.json' };
+export const SCHEMA_A: Seed = { id: 'sch_a', name: 'a', file: 'schemas/a.json' };
+export const SCHEMA_B: Seed = { id: 'sch_b', name: 'b', file: 'schemas/b.json' };
+export const SCHEMA_D: Seed = { id: 'sch_d', name: 'd', file: 'schemas/d.json' };
+export const SCHEMA_Q: Seed = { id: 'sch_q', name: 'q', file: 'schemas/q.json' };
 
 export class World extends Folder {
   async open(): Promise<Window> {
@@ -403,22 +416,22 @@ export async function makeWorld(
   root: string,
   seeds: readonly Seed[],
 ): Promise<World> {
-  const w = new World(inner, root);
+  const world = new World(inner, root);
 
-  await inner.mkdir(w.path('schemas'));
+  await inner.mkdir(world.path('schemas'));
 
   for (const seed of seeds) {
-    await inner.mkdir(w.path(seed.file.split('/').slice(0, -1).join('/')));
-    await w.put(seed.file, text(schemaOf(seed.id, seed.name)));
+    await inner.mkdir(world.path(seed.file.split('/').slice(0, -1).join('/')));
+    await world.put(seed.file, toJsonText(schemaOf(seed.id, seed.name)));
 
     if (seed.contracts !== false) {
-      await w.put(contractsFileOf(seed.file), text(contractsOf(seed.id)));
+      await world.put(contractsFileOf(seed.file), toJsonText(contractsOf(seed.id)));
     }
   }
 
-  await w.put(
+  await world.put(
     'project.json',
-    text({
+    toJsonText({
       formatVersion: 1,
       id: 'prj_1',
       name: 'Proj',
@@ -428,10 +441,13 @@ export async function makeWorld(
     }),
   );
 
-  return w;
+  return world;
 }
 
-export async function memoryWorld(seeds: readonly Seed[] = [X, Z], ids = false): Promise<World> {
+export async function memoryWorld(
+  seeds: readonly Seed[] = [SCHEMA_X, SCHEMA_Z],
+  ids = false,
+): Promise<World> {
   const inner = ids ? new MemoryWithIds() : new MemoryStorage();
 
   await inner.mkdir('/work');
@@ -443,23 +459,26 @@ export async function memoryWorld(seeds: readonly Seed[] = [X, Z], ids = false):
  * The second window deletes X and makes Y of the same name, fills it and writes its contracts: Y has `x.json`.
  * Returns the id of Y and the second window.
  */
-export async function namesake(w: World): Promise<{ y: string; two: Window }> {
-  const two = await w.open();
+export async function namesake(world: World): Promise<{ y: string; two: Window }> {
+  const two = await world.open();
 
-  ok(await two.drop(X.id));
+  ok(await two.drop(SCHEMA_X.id));
   const made = ok(await two.create('x'));
   const y = made.schema.id;
 
   ok(await two.save(y, 'of Y'));
   ok(await two.contracts(y, '/y'));
-  expect(await w.fileOf(y)).toBe('schemas/x.json');
+  expect(await world.fileOf(y)).toBe('schemas/x.json');
 
   return { y, two };
 }
 
 /** What `snap` holds under the names given. */
-export const part = (snap: Record<string, string>, names: readonly string[]) =>
-  Object.fromEntries(names.map((n) => [n, snap[n]]));
+export function part(snap: Record<string, string>, names: readonly string[]) {
+  return Object.fromEntries(names.map((name) => [name, snap[name]]));
+}
+
 export const OF_Y = ['schemas/x.json', 'schemas/x.contracts.json'] as const;
-export const without = (snap: Record<string, string>, ...names: string[]) =>
-  Object.fromEntries(Object.entries(snap).filter(([n]) => !names.includes(n)));
+export function without(snap: Record<string, string>, ...names: string[]) {
+  return Object.fromEntries(Object.entries(snap).filter(([key]) => !names.includes(key)));
+}

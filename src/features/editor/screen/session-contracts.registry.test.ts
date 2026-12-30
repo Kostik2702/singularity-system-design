@@ -21,5 +21,9 @@ it('evaluating the chunk of the session registers the contract commands of the s
 
   await import('./session-contracts');
   expect(store.getState().dispatch(command).ok).toBe(true);
-  expect(support.contractsOfEdge(store, 'web').map((c) => c['id'])).toEqual(['h1', 'h2', 'h3']);
+  expect(support.contractsOfEdge(store, 'web').map((contract) => contract['id'])).toEqual([
+    'h1',
+    'h2',
+    'h3',
+  ]);
 });

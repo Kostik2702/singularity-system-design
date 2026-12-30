@@ -56,8 +56,9 @@ const EDGES: [string, string, string, string[]][] = [
   ['e3_bill_ledger', 'Billing', 'Ledger', ['Post entry']],
 ];
 
-const visible = (page: Page, id: string): Locator =>
-  page.locator(`[data-testid=${id}]:visible`).first();
+function visible(page: Page, id: string): Locator {
+  return page.locator(`[data-testid=${id}]:visible`).first();
+}
 
 async function setAutosave(page: Page, on: boolean): Promise<void> {
   const sw = visible(page, 'autosave-switch');
@@ -81,9 +82,9 @@ async function editFirst(page: Page, from: string, to: string, text: string): Pr
 
 /** C на диске, разобранный; null — файла нет. */
 async function readC(page: Page, cPath: string): Promise<CFile | null> {
-  const t = await fileText(page, cPath);
+  const text = await fileText(page, cPath);
 
-  return t === null ? null : (JSON.parse(t) as CFile);
+  return text === null ? null : (JSON.parse(text) as CFile);
 }
 
 /** После перезапуска: у каждой связи с контрактами число и заголовки контрактов прежние, у связи без них — нет. */

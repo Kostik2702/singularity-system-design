@@ -6,24 +6,24 @@ import { createEditorStore } from '@/editor/core/store';
 import { createProjectWriteQueue } from '@/features/editor/screen/project-write-queue';
 import { createSessionContracts } from '@/features/editor/screen/session-contracts';
 import { serializeContracts } from '@/storage/serialization';
-import { docOf, settleAll, world } from './support';
+import { docOf, settleAll, createWorld } from './support';
 
 /** The part built directly, on the real queue and store, with the session state in the hands of the test. */
-async function part() {
-  const w = await world({ c: null, index: {} });
+async function createPart() {
+  const world = await createWorld({ c: null, index: {} });
   const state = { current: true, settled: true };
   const onAside = vi.fn();
-  const store = createEditorStore(w.open().store.getState().schema);
+  const store = createEditorStore(world.open().store.getState().schema);
   const queue = createProjectWriteQueue({
-    storage: w.storage,
-    initial: w.project,
+    storage: world.storage,
+    initial: world.project,
     onProject: () => {},
   });
   const made = createSessionContracts({
-    storage: w.storage,
+    storage: world.storage,
     queue,
     store,
-    schemaId: w.alphaId,
+    schemaId: world.alphaId,
     hasSettledContracts: () => state.settled,
     isCurrent: () => state.current,
     onAside,
@@ -31,22 +31,22 @@ async function part() {
 
   await made.contracts.enter();
 
-  return { w, state, onAside, store, ...made };
+  return { w: world, state, onAside, store, ...made };
 }
 
 describe('SSD-832: write - the copy of a file that appeared is told only to the living session (С-16)', () => {
   const run = async (gone: boolean, stampFails: boolean) => {
-    const p = await part();
+    const part = await createPart();
 
     // a file appears after the read found none: the first write copies it aside
-    await p.w.putOutside(serializeContracts(docOf(p.w.alphaId)));
+    await part.w.putOutside(serializeContracts(docOf(part.w.alphaId)));
 
     if (stampFails) {
-      p.w.storage.failOn('writeText', { match: (path) => path.endsWith('project.json') });
+      part.w.storage.failOn('writeText', { match: (path) => path.endsWith('project.json') });
     }
 
-    const held = p.w.storage.hold('writeText', (path) => path === p.w.cPath);
-    const writing = p.write(docOf(p.w.alphaId, {})).then(
+    const held = part.w.storage.hold('writeText', (path) => path === part.w.cPath);
+    const writing = part.write(docOf(part.w.alphaId, {})).then(
       () => 'done',
       () => 'failed',
     );
@@ -54,15 +54,15 @@ describe('SSD-832: write - the copy of a file that appeared is told only to the 
     await held.reached;
 
     if (gone) {
-      p.state.current = false;
+      part.state.current = false;
     }
 
     held.release();
     expect(await writing).toBe(stampFails ? 'failed' : 'done');
     // the copy is made in both cases
-    expect((await p.w.names()).filter((n) => n.includes('.bak'))).toHaveLength(1);
+    expect((await part.w.names()).filter((name) => name.includes('.bak'))).toHaveLength(1);
 
-    return p.onAside.mock.calls;
+    return part.onAside.mock.calls;
   };
 
   it.each([
@@ -76,18 +76,20 @@ describe('SSD-832: write - the copy of a file that appeared is told only to the 
 
 describe('SSD-832: arm - the release is asked from a microtask, not inside the notification', () => {
   it('a listener subscribed after `leave` sees the release as one step, after the change that settled the part', async () => {
-    const p = await part();
+    const part = await createPart();
 
-    expect(p.store.getState().contracts.kind).toBe('ready');
-    p.state.settled = false;
-    p.contracts.leave();
-    expect(p.store.getState().contracts.kind).toBe('ready');
+    expect(part.store.getState().contracts.kind).toBe('ready');
+    part.state.settled = false;
+    part.contracts.leave();
+    expect(part.store.getState().contracts.kind).toBe('ready');
     const handed: string[] = [];
 
-    p.store.subscribe((s, prev) => handed.push(`${prev.contracts.kind}>${s.contracts.kind}`));
-    p.state.settled = true;
+    part.store.subscribe((state, prev) =>
+      handed.push(`${prev.contracts.kind}>${state.contracts.kind}`),
+    );
+    part.state.settled = true;
     // any change of the store: in the app, the one the writer makes when it marks the part saved
-    p.store.setState({ hasUnsavedContracts: false });
+    part.store.setState({ hasUnsavedContracts: false });
     await settleAll();
     // a release nested in the notification hands the later listener "ready>unloaded" twice
     expect(handed).toEqual(['ready>ready', 'ready>unloaded']);

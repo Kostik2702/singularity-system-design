@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import { flushContractDrafts } from './draft-flush';
-import { edge, mount, newStore, node, rowButton } from './test-support';
+import { createEdge, mount, newStore, createNode, rowButton } from './test-support';
 
 afterEach(cleanup);
 
@@ -19,13 +19,13 @@ async function openEditor(first: Contract, second: Contract) {
   const user = userEvent.setup();
   const store = newStore(
     [
-      node('s1', 'service', 'Orders'),
-      node('q', 'queue', 'Queue'),
-      node('s2', 'service', 'Billing'),
+      createNode('s1', 'service', 'Orders'),
+      createNode('q', 'queue', 'Queue'),
+      createNode('s2', 'service', 'Billing'),
     ],
     [
-      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
     ],
     { e1: [first], e2: [second] },
   );

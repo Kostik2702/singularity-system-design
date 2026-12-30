@@ -17,7 +17,9 @@ function fakeWriter() {
     isDiskStale: false,
     start: vi.fn((after: (ok: boolean) => void) => {
       afterWrite = after;
-      state.inFlight = new Promise<boolean>((r) => (resolve = r));
+      state.inFlight = new Promise<boolean>((settle) => {
+        resolve = settle;
+      });
     }),
     forgetStale: vi.fn(),
     clearError: vi.fn(),
@@ -33,17 +35,17 @@ function fakeWriter() {
 
 function setup(dirty = true, autosave = true) {
   const flags = { dirty, autosave };
-  const w = fakeWriter();
+  const world = fakeWriter();
   const onChange = vi.fn();
   const scheduler = createScheduler({
-    writer: w.writer,
+    writer: world.writer,
     delayMs: DELAY,
     isDirty: () => flags.dirty,
     isAutosaveOn: () => flags.autosave,
     onChange,
   });
 
-  return { ...w, flags, onChange, scheduler };
+  return { ...world, flags, onChange, scheduler };
 }
 
 beforeEach(() => {

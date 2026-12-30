@@ -5,9 +5,9 @@ import { blank, nodes, type NodeType } from '@tests/e2e/editor/support';
 import { http, openWorld, viewOf } from '@tests/e2e/contracts/support/world';
 import { expectState, nodeByName, reloadAndReopen, setAutosave, tid } from './support';
 
-export const X = 'Diagram 1';
-export const Y = 'Diagram 2';
-export const Z = 'Diagram 3';
+export const DIAGRAM_ONE = 'Diagram 1';
+export const DIAGRAM_TWO = 'Diagram 2';
+export const DIAGRAM_THREE = 'Diagram 3';
 /** Шаг сетки листа. */
 export const STEP = 12;
 export const SLOW = 200;
@@ -22,34 +22,57 @@ export type Sheet = {
   layout: { nodes: Record<string, Point> };
 };
 
-export const key = (page: Page, type: NodeType) =>
-  page.locator(`[data-testid=palette-item][data-node-type=${type}]`);
-export const field = (page: Page) => page.getByRole('textbox', { name: 'Diagram name' });
-export const inspectorName = (page: Page) => tid(page, 'inspector-name');
-export const dialogs = (page: Page) => page.getByRole('dialog');
-export const column = (page: Page) => page.locator('aside').first();
-export const pause = (page: Page, ms: number) =>
-  page.evaluate((wait) => new Promise((done) => setTimeout(done, wait)), ms);
+export function getPaletteItem(page: Page, type: NodeType) {
+  return page.locator(`[data-testid=palette-item][data-node-type=${type}]`);
+}
 
-export const middle = (b: { x: number; y: number; width: number; height: number }): Point => ({
-  x: b.x + b.width / 2,
-  y: b.y + b.height / 2,
-});
-export const centre = async (page: Page, of: ReturnType<typeof key>): Promise<Point> =>
-  middle((await of.boundingBox())!);
+export function field(page: Page) {
+  return page.getByRole('textbox', { name: 'Diagram name' });
+}
+
+export function inspectorName(page: Page) {
+  return tid(page, 'inspector-name');
+}
+
+export function dialogs(page: Page) {
+  return page.getByRole('dialog');
+}
+
+export function column(page: Page) {
+  return page.locator('aside').first();
+}
+
+export function pause(page: Page, ms: number) {
+  return page.evaluate((wait) => new Promise((done) => setTimeout(done, wait)), ms);
+}
+
+export function middle(box: { x: number; y: number; width: number; height: number }): Point {
+  return {
+    x: box.x + box.width / 2,
+    y: box.y + box.height / 2,
+  };
+}
+
+export async function centre(page: Page, of: ReturnType<typeof getPaletteItem>): Promise<Point> {
+  return middle((await of.boundingBox())!);
+}
+
 /** Точка пустого места листа: далеко от штампа и от обоих узлов X. */
-export const emptySpot = async (page: Page): Promise<Point> => {
-  const b = (await tid(page, 'canvas').boundingBox())!;
+export async function emptySpot(page: Page): Promise<Point> {
+  const box = (await tid(page, 'canvas').boundingBox())!;
 
-  return { x: b.x + b.width * 0.62, y: b.y + b.height * 0.3 };
-};
+  return { x: box.x + box.width * 0.62, y: box.y + box.height * 0.3 };
+}
 
-export const openName = async (page: Page) =>
-  (await page.locator('[data-testid=schema-item][data-active=true]').innerText()).trim();
-export const typesOn = async (page: Page) =>
-  (
+export async function openName(page: Page) {
+  return (await page.locator('[data-testid=schema-item][data-active=true]').innerText()).trim();
+}
+
+export async function typesOn(page: Page) {
+  return (
     await nodes(page).evaluateAll((all) => all.map((el) => el.getAttribute('data-node-type')))
   ).sort();
+}
 
 /** Что лежит на диске: название схемы -> её лист, по списку project.json. */
 export async function disk(
@@ -60,18 +83,22 @@ export async function disk(
       nodes: { path: string; data?: string }[];
     };
     const read = (end: string) => {
-      const { data } = snap.nodes.find((n) => n.path.endsWith(end))!;
+      const { data } = snap.nodes.find((node) => node.path.endsWith(end))!;
 
-      return new TextDecoder().decode(Uint8Array.from(atob(data!), (c) => c.charCodeAt(0)));
+      return new TextDecoder().decode(
+        Uint8Array.from(atob(data!), (character) => character.charCodeAt(0)),
+      );
     };
 
     const { schemas } = JSON.parse(read('/project.json')) as {
       schemas: { name: string; file: string }[];
     };
-    const texts = Object.fromEntries(schemas.map((s) => [s.name, read(`/${s.file}`)]));
+    const texts = Object.fromEntries(
+      schemas.map((schema) => [schema.name, read(`/${schema.file}`)]),
+    );
 
     return {
-      names: schemas.map((s) => s.name),
+      names: schemas.map((schema) => schema.name),
       texts,
       sheets: Object.fromEntries(
         Object.entries(texts).map(([name, text]) => [name, JSON.parse(text) as never]),
@@ -80,8 +107,9 @@ export async function disk(
   });
 }
 
-export const typesIn = async (page: Page, name: string) =>
-  (await disk(page)).sheets[name]?.nodes.map((n) => n.type).sort();
+export async function typesIn(page: Page, name: string) {
+  return (await disk(page)).sheets[name]?.nodes.map((node) => node.type).sort();
+}
 
 /**
  * Проект из `total` схем: X с узлами Alpha и Beta (`edge` - и связь между ними, `contract` - с одним контрактом),
@@ -89,7 +117,7 @@ export const typesIn = async (page: Page, name: string) =>
  */
 export async function start(
   page: Page,
-  o: {
+  options: {
     autosave?: boolean;
     edge?: boolean;
     contract?: boolean;
@@ -106,9 +134,9 @@ export async function start(
         { id: 'n_a', type: 'client', name: 'Alpha', x: 120, y: 120 },
         { id: 'n_b', type: 'database', name: 'Beta', x: 600, y: 420 },
       ],
-      edges: o.edge || o.contract ? [edge] : [],
+      edges: options.edge || options.contract ? [edge] : [],
     } as never,
-    o.viewport ? { viewport: o.viewport } : {},
+    options.viewport ? { viewport: options.viewport } : {},
   );
   // снимок хранилища правят целиком: ручка страницы пишет мимо него, и перезагрузка её записи не помнит
   await page.evaluate(
@@ -117,16 +145,16 @@ export async function start(
       const snap = JSON.parse(sessionStorage.getItem(key)!) as {
         nodes: { path: string; data?: string }[];
       };
-      const at = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
+      const at = snap.nodes.find((node) => node.path.endsWith('/project.json'))!;
       const manifest = JSON.parse(atob(at.data!)) as {
         schemas: { id: string; name: string; file: string }[];
       };
       const first = manifest.schemas[0]!;
-      const like = snap.nodes.find((n) => n.path.endsWith(`/${first.file}`))!;
+      const like = snap.nodes.find((node) => node.path.endsWith(`/${first.file}`))!;
       const put = (file: string, body: unknown) => {
         const path = at.path.replace(/project\.json$/, file);
 
-        snap.nodes = snap.nodes.filter((n) => n.path !== path);
+        snap.nodes = snap.nodes.filter((node) => node.path !== path);
         snap.nodes.push({ ...like, path, data: btoa(JSON.stringify(body)) });
       };
 
@@ -138,11 +166,11 @@ export async function start(
         });
       }
 
-      for (let n = 2; n <= total; n++) {
+      for (let index = 2; index <= total; index++) {
         const [id, name, file] = [
-          `sch_more_${n}`,
-          n === 2 ? 'Diagram 2' : `Flow ${n}`,
-          `schemas/more-${n}.json`,
+          `sch_more_${index}`,
+          index === 2 ? 'Diagram 2' : `Flow ${index}`,
+          `schemas/more-${index}.json`,
         ];
 
         manifest.schemas.push({ ...first, id, name, file });
@@ -162,16 +190,16 @@ export async function start(
       at.data = btoa(JSON.stringify(manifest));
       sessionStorage.setItem(key, JSON.stringify(snap));
     },
-    [o.total ?? 2, o.contract ? http('c_1') : null] as const,
+    [options.total ?? 2, options.contract ? http('c_1') : null] as const,
   );
   await reloadAndReopen(page);
-  await expect(tid(page, 'schema-item')).toHaveCount(o.total ?? 2);
+  await expect(tid(page, 'schema-item')).toHaveCount(options.total ?? 2);
   await expect(nodes(page)).toHaveCount(2);
-  await setAutosave(page, o.autosave ?? true);
+  await setAutosave(page, options.autosave ?? true);
   await expectState(page, 'saved');
 }
 
-export async function plus(page: Page, name = Z): Promise<void> {
+export async function plus(page: Page, name = DIAGRAM_THREE): Promise<void> {
   await tid(page, 'create-schema').click();
   await expect(field(page)).toBeFocused();
   await expect(field(page)).toHaveValue(name);
@@ -188,12 +216,13 @@ export async function shiftAlpha(page: Page): Promise<void> {
   await page.mouse.up();
 }
 
-export const placeOf = async (page: Page, name: string, node: string) =>
-  (await disk(page)).sheets[name]!.layout.nodes[node];
+export async function placeOf(page: Page, name: string, node: string) {
+  return (await disk(page)).sheets[name]!.layout.nodes[node];
+}
 
 /** Берёт тип и ведёт его к точке; кнопка остаётся нажатой. */
 export async function carry(page: Page, type: NodeType, to: Point, ms = 0): Promise<void> {
-  const from = await centre(page, key(page, type));
+  const from = await centre(page, getPaletteItem(page, type));
 
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
@@ -257,26 +286,30 @@ export async function typeInName(page: Page, text = 'abc'): Promise<void> {
   await page.keyboard.type(text);
 }
 
-export const selectAlpha = async (page: Page) => {
+export async function selectAlpha(page: Page) {
   await nodeByName(page, 'Alpha').click();
   await expect(inspectorName(page)).toHaveValue('Alpha');
-};
+}
 
 /** Создание кончилось: поля нет, открыта `name`, в списке и на диске одни и те же схемы. */
-export async function ended(page: Page, name: string, list = [X, Y, Z]): Promise<void> {
+export async function ended(
+  page: Page,
+  name: string,
+  list = [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
+): Promise<void> {
   await expect.poll(() => openName(page), { timeout: 10_000 }).toBe(name);
   await expect(field(page)).toHaveCount(0);
   await expect.poll(async () => (await disk(page)).names, { timeout: 10_000 }).toEqual(list);
   await expect
-    .poll(async () => (await tid(page, 'schema-item').allInnerTexts()).map((s) => s.trim()))
+    .poll(async () => (await tid(page, 'schema-item').allInnerTexts()).map((text) => text.trim()))
     .toEqual(list);
 }
 
 /** В Z на листе и, с автосохранением, на диске ровно эти типы; в X по-прежнему двое. */
-export async function nodesOfZ(page: Page, types: string[], name = Z): Promise<void> {
+export async function nodesOfZ(page: Page, types: string[], name = DIAGRAM_THREE): Promise<void> {
   await expect.poll(() => typesOn(page)).toEqual([...types].sort());
   await expect.poll(() => typesIn(page, name), { timeout: 10_000 }).toEqual([...types].sort());
-  expect(await typesIn(page, X)).toEqual(['client', 'database']);
+  expect(await typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database']);
 }
 
 /** Лист принимает щелчок, «+» открывает поле. */
@@ -293,10 +326,13 @@ export async function usable(page: Page): Promise<void> {
 /** Центр узла не дальше шага сетки от точки экрана. */
 export async function under(page: Page, type: NodeType, at: Point): Promise<void> {
   const { zoom } = await viewOf(page);
-  const c = await centre(page, page.locator(`[data-testid=canvas-node][data-node-type=${type}]`));
+  const point = await centre(
+    page,
+    page.locator(`[data-testid=canvas-node][data-node-type=${type}]`),
+  );
 
-  expect(Math.abs(c.x - at.x), `x: ${c.x} и ${at.x}`).toBeLessThanOrEqual(STEP * zoom + 1);
-  expect(Math.abs(c.y - at.y), `y: ${c.y} и ${at.y}`).toBeLessThanOrEqual(STEP * zoom + 1);
+  expect(Math.abs(point.x - at.x), `x: ${point.x} и ${at.x}`).toBeLessThanOrEqual(STEP * zoom + 1);
+  expect(Math.abs(point.y - at.y), `y: ${point.y} и ${at.y}`).toBeLessThanOrEqual(STEP * zoom + 1);
 }
 
 /** Кадр за кадром, пока кнопка нажата: где пункт палитры и какая схема открыта. */
@@ -327,13 +363,27 @@ export async function watchPress(
       requestAnimationFrame(look);
     };
 
-    window.addEventListener('pointerdown', () => ((on = true), look()), {
-      capture: true,
-      once: true,
-    });
+    window.addEventListener(
+      'pointerdown',
+      () => {
+        on = true;
+        look();
+      },
+      {
+        capture: true,
+        once: true,
+      },
+    );
 
     for (const end of ['drop', 'pointerup', 'dragend']) {
-      window.addEventListener(end, () => (look(), (on = false)), true);
+      window.addEventListener(
+        end,
+        () => {
+          look();
+          on = false;
+        },
+        true,
+      );
     }
 
     (window as unknown as { __SEEN__: typeof seen }).__SEEN__ = seen;
@@ -341,13 +391,18 @@ export async function watchPress(
 
   return async () => {
     const seen = await page.evaluate(() => {
-      const s = (
+      const watch = (
         window as unknown as {
           __SEEN__: { tops: Set<number>; open: Set<string>; questions: number; frames: number };
         }
       ).__SEEN__;
 
-      return { tops: [...s.tops], open: [...s.open], questions: s.questions, frames: s.frames };
+      return {
+        tops: [...watch.tops],
+        open: [...watch.open],
+        questions: watch.questions,
+        frames: watch.frames,
+      };
     });
 
     expect(seen.frames, 'кадры в самом деле сняты').toBeGreaterThan(3);
@@ -359,16 +414,16 @@ export async function watchPress(
 /** Сколько раз с этого мига появлялось окно. */
 export async function countDialogs(page: Page): Promise<() => Promise<number>> {
   await page.evaluate(() => {
-    const w = window as unknown as { __DIALOGS__: number };
+    const testWindow = window as unknown as { __DIALOGS__: number };
 
-    w.__DIALOGS__ = 0;
+    testWindow.__DIALOGS__ = 0;
     let there = false;
 
     new MutationObserver(() => {
       const now = document.querySelector('[role=dialog]') !== null;
 
       if (now && !there) {
-        w.__DIALOGS__ += 1;
+        testWindow.__DIALOGS__ += 1;
       }
 
       there = now;
@@ -379,17 +434,20 @@ export async function countDialogs(page: Page): Promise<() => Promise<number>> {
 }
 
 /** Откажет следующая запись самого файла X; остальные записи её не снимают. */
-export const refuseX = (page: Page) =>
-  page.evaluate(() => {
+export function refuseX(page: Page) {
+  return page.evaluate(() => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string; data?: string }[];
     };
-    const { data } = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
+    const { data } = snap.nodes.find((node) => node.path.endsWith('/project.json'))!;
     const { schemas } = JSON.parse(atob(data!)) as { schemas: { file: string }[] };
 
     (
       window as unknown as { __SSD_TEST__: { failNextWrite(end: string): void } }
     ).__SSD_TEST__.failNextWrite(schemas[0]!.file);
   });
-export const answer = (page: Page, what: 'save' | 'discard' | 'cancel') =>
-  tid(page, `leave-${what}`).click();
+}
+
+export function answer(page: Page, what: 'save' | 'discard' | 'cancel') {
+  return tid(page, `leave-${what}`).click();
+}

@@ -36,7 +36,11 @@ describe('SegmentedControl', () => {
     const radios = screen.getAllByRole('radio');
 
     expect(radios).toHaveLength(3);
-    expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+      'false',
+    ]);
   });
 
   it('стрелки меняют значение', async () => {
@@ -140,7 +144,8 @@ describe('SegmentedControl', () => {
 });
 
 describe('SegmentedControl: высокая контрастность', () => {
-  const forced = (el: Element) => [...el.classList].filter((c) => c.startsWith('forced-colors:'));
+  const forced = (el: Element) =>
+    [...el.classList].filter((className) => className.startsWith('forced-colors:'));
 
   it('выбранный отрезок залит Highlight, фокус той же системной краской', () => {
     render(<Controlled />);
@@ -167,6 +172,8 @@ describe('SegmentedControl: высокая контрастность', () => {
       ]),
     );
     // every rule of this mode is bound to the chosen segment: the others keep their look
-    expect(classes.filter((c) => !c.startsWith('forced-colors:data-[state=checked]:'))).toEqual([]);
+    expect(
+      classes.filter((className) => !className.startsWith('forced-colors:data-[state=checked]:')),
+    ).toEqual([]);
   });
 });

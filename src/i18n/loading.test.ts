@@ -30,9 +30,14 @@ let ru: ReturnType<typeof file>;
 let uk: ReturnType<typeof file>;
 let mod: Mod;
 
-const screen = () => [mod.i18n.t('common.save'), document.documentElement.lang];
+function screen() {
+  return [mod.i18n.t('common.save'), document.documentElement.lang];
+}
+
 // Дать `import()` и его продолжениям дойти до конца.
-const settle = () => vi.dynamicImportSettled();
+function settle() {
+  return vi.dynamicImportSettled();
+}
 
 beforeEach(async () => {
   window.history.replaceState({}, '', '/');
@@ -122,7 +127,9 @@ describe('загрузка перевода', () => {
     vi.useFakeTimers();
     let done = false;
 
-    void mod.setLanguage('ru', mod.STARTUP_LIMIT_MS).then(() => (done = true));
+    void mod.setLanguage('ru', mod.STARTUP_LIMIT_MS).then(() => {
+      done = true;
+    });
     await vi.advanceTimersByTimeAsync(2999);
     expect(done).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
@@ -139,7 +146,9 @@ describe('загрузка перевода', () => {
     await vi.advanceTimersByTimeAsync(3000);
     let done = false;
 
-    void mod.setLanguage('ru', mod.STARTUP_LIMIT_MS).then(() => (done = true));
+    void mod.setLanguage('ru', mod.STARTUP_LIMIT_MS).then(() => {
+      done = true;
+    });
     await vi.advanceTimersByTimeAsync(0);
     expect(done).toBe(true);
     expect(log).toHaveBeenCalledTimes(2);
@@ -165,7 +174,9 @@ describe('загрузка перевода', () => {
     vi.useFakeTimers();
     let done = false;
 
-    void mod.setLanguage('ru').then(() => (done = true));
+    void mod.setLanguage('ru').then(() => {
+      done = true;
+    });
     await vi.advanceTimersByTimeAsync(60_000);
     expect(done).toBe(false);
   });

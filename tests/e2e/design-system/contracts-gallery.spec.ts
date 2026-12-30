@@ -62,7 +62,7 @@ for (const theme of THEMES) {
     }) => {
       await openGallery(page, theme);
       const selectors = [...Object.keys(NEW), 'Input', 'Select', 'ListItem', 'Color'].map(
-        (c) => `[data-gallery-item^="${c} / "]`,
+        (component) => `[data-gallery-item^="${component} / "]`,
       );
       let builder = new AxeBuilder({ page });
 
@@ -72,12 +72,12 @@ for (const theme of THEMES) {
 
       const results = await builder.analyze();
       const blocking = results.violations.filter(
-        (v) => v.impact === 'serious' || v.impact === 'critical',
+        (violation) => violation.impact === 'serious' || violation.impact === 'critical',
       );
 
       expect(blocking.length, describeViolations(blocking)).toBe(0);
       const contrast = [...results.passes, ...results.violations].find(
-        (r) => r.id === 'color-contrast',
+        (violation) => violation.id === 'color-contrast',
       );
 
       expect(contrast?.nodes.length ?? 0).toBeGreaterThan(30);
@@ -90,17 +90,17 @@ for (const theme of THEMES) {
       await itemsOf(page, 'Tag')
         .first()
         .evaluate((el) => {
-          const p = document.createElement('p');
+          const element = document.createElement('p');
 
-          p.textContent = 'low contrast';
-          p.style.cssText = 'color:#999;background:#aaa';
-          el.append(p);
+          element.textContent = 'low contrast';
+          element.style.cssText = 'color:#999;background:#aaa';
+          el.append(element);
         });
       const results = await new AxeBuilder({ page })
         .include('[data-gallery-item^="Tag / "]')
         .analyze();
 
-      expect(results.violations.map((v) => v.id)).toContain('color-contrast');
+      expect(results.violations.map((violation) => violation.id)).toContain('color-contrast');
     });
 
     test('Notice по ux.md §6: значок по тону (warning, warning, info, без значка); role у полосы: alert у danger, status у остальных', async ({
@@ -114,7 +114,7 @@ for (const theme of THEMES) {
       };
 
       const icons = Object.fromEntries(
-        await Promise.all(TONES.map(async (t) => [t, await svg(t)])),
+        await Promise.all(TONES.map(async (tone) => [tone, await svg(tone)])),
       );
 
       expect(icons.danger).not.toBeNull();
@@ -146,17 +146,21 @@ test('NFR-16: каждый новый компонент выглядит по-�
     await openGallery(page, theme);
     const out: Record<string, string> = {};
 
-    for (const c of Object.keys(NEW)) {
-      out[c] = await itemsOf(page, c)
+    for (const component of Object.keys(NEW)) {
+      out[component] = await itemsOf(page, component)
         .first()
         .evaluate((el) => {
           const inner = el.querySelector('figcaption + *') ?? el;
-          const s = getComputedStyle(inner);
-          const t = getComputedStyle(inner.querySelector('*') ?? inner);
+          const style = getComputedStyle(inner);
+          const innerStyle = getComputedStyle(inner.querySelector('*') ?? inner);
 
-          return [s.backgroundColor, s.borderTopColor, s.color, t.backgroundColor, t.color].join(
-            '|',
-          );
+          return [
+            style.backgroundColor,
+            style.borderTopColor,
+            style.color,
+            innerStyle.backgroundColor,
+            innerStyle.color,
+          ].join('|');
         });
     }
 
@@ -166,8 +170,8 @@ test('NFR-16: каждый новый компонент выглядит по-�
   const dark = await look('dark');
   const light = await look('light');
 
-  for (const c of Object.keys(NEW)) {
-    expect(dark[c], c).not.toBe(light[c]);
+  for (const component of Object.keys(NEW)) {
+    expect(dark[component], component).not.toBe(light[component]);
   }
 });
 

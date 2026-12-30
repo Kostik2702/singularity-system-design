@@ -13,25 +13,27 @@ import { emptyContractsFile } from '@/model/contracts';
 import { serializeContracts, serializeSchema } from '@/storage/serialization';
 import { createEditorStore } from './store';
 
-export function clock(start = 1_000_000) {
-  let t = start;
+export function createClock(start = 1_000_000) {
+  let time = start;
 
   return {
-    now: () => t,
+    now: () => time,
     set: (value: number) => {
-      t = value;
+      time = value;
 
-      return t;
+      return time;
     },
     advance: (ms: number) => {
-      t += ms;
+      time += ms;
 
-      return t;
+      return time;
     },
   };
 }
 
-const node = (id: string, type: string): SchemaNode => ({ id, type, name: id });
+function node(id: string, type: string): SchemaNode {
+  return { id, type, name: id };
+}
 
 /** The ends of an edge of the fixture and the number of contracts its index promises. */
 interface FixtureEdgeEnds {
@@ -50,7 +52,9 @@ function edge(id: string, type: string, { from, to, count }: FixtureEdgeEnds): S
   return built;
 }
 
-export const field = (id: string, name = id) => ({ id, name, type: 'string' });
+export function createField(id: string, name = id) {
+  return { id, name, type: 'string' };
+}
 
 /** A queue message of a fixture; `extra` is what else its record holds. */
 interface FixtureMessage {
@@ -64,8 +68,9 @@ export function msg({ id, name, direction, extra = {} }: FixtureMessage): Contra
   return { id, form: EDGE_TYPE.async, name, direction, ...extra } as Contract;
 }
 
-export const http = (id: string, extra: Record<string, unknown> = {}): Contract =>
-  ({ id, form: EDGE_TYPE.http, method: HTTP_METHOD.GET, path: '/x', ...extra }) as Contract;
+export function http(id: string, extra: Record<string, unknown> = {}): Contract {
+  return { id, form: EDGE_TYPE.http, method: HTTP_METHOD.GET, path: '/x', ...extra } as Contract;
+}
 
 /** The queue `orders` with three edges (`out`, `in`, `pay`), another queue `audit`, and plain edges. */
 export function contractsSchema(): SchemaFile {
@@ -98,7 +103,11 @@ export function contractsSchema(): SchemaFile {
   });
 }
 
-const shared = { title: 'Created', description: 'd', payload: [field('p1'), field('p2')] };
+const shared = {
+  title: 'Created',
+  description: 'd',
+  payload: [createField('p1'), createField('p2')],
+};
 
 /** The contracts of `contractsSchema()`, with an index that matches. A fresh object on every call. */
 export function contractsDoc(): ContractsFile {
@@ -140,7 +149,7 @@ export function contractsDoc(): ContractsFile {
 
 /** The store with the contracts of `doc` loaded (phase `ready`) and nothing unsaved. */
 export function readyStore(doc: ContractsFile = contractsDoc(), schema = contractsSchema()) {
-  const fakeClock = clock();
+  const fakeClock = createClock();
   const store = createEditorStore(schema, { now: fakeClock.now });
   const token = store.getState().beginContractsLoad();
 

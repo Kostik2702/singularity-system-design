@@ -14,13 +14,17 @@ test.use({ locale: 'en-US', deviceScaleFactor: SCALE });
 
 type Theme = 'dark' | 'light';
 const THEMES: readonly Theme[] = ['dark', 'light'];
-const message = (id: string) => ({
-  id,
-  form: 'async',
-  name: 'Made',
-  channel: 'made',
-  direction: 'forward',
-});
+
+function message(id: string) {
+  return {
+    id,
+    form: 'async',
+    name: 'Made',
+    channel: 'made',
+    direction: 'forward',
+  };
+}
+
 const WORLD: World = {
   nodes: [
     { id: 'a', type: 'client', name: 'Web', x: 60, y: 60 },
@@ -105,24 +109,24 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
   const found = await root.evaluate((el) =>
     [...el.querySelectorAll('*')].flatMap((line) => {
       const own = getComputedStyle(line);
-      const px = (v: string) => parseFloat(v);
-      const r = line.getBoundingClientRect();
+      const px = (value: string) => parseFloat(value);
+      const rect = line.getBoundingClientRect();
       const heads = (['::before', '::after'] as const).flatMap((which) => {
-        const s = getComputedStyle(line, which);
+        const style = getComputedStyle(line, which);
 
-        if (s.content !== '""' || s.position !== 'absolute') {
+        if (style.content !== '""' || style.position !== 'absolute') {
           return [];
         }
 
         // `border-box`: рамки, из которых нарисован наконечник, уже входят в размер
-        if (s.boxSizing !== 'border-box') {
-          throw new Error(`box-sizing: ${s.boxSizing}`);
+        if (style.boxSizing !== 'border-box') {
+          throw new Error(`box-sizing: ${style.boxSizing}`);
         }
 
-        const [width, height] = [px(s.width), px(s.height)];
-        const x = r.x + px(own.borderLeftWidth) + px(s.left);
+        const [width, height] = [px(style.width), px(style.height)];
+        const x = rect.x + px(own.borderLeftWidth) + px(style.left);
 
-        return [{ x, y: r.y + px(own.borderTopWidth) + px(s.top), width, height }];
+        return [{ x, y: rect.y + px(own.borderTopWidth) + px(style.top), width, height }];
       });
 
       if (heads.length === 0 || own.borderTopStyle === 'none') {
@@ -131,9 +135,9 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
 
       return [
         {
-          x: r.x,
-          y: r.y,
-          width: r.width,
+          x: rect.x,
+          y: rect.y,
+          width: rect.width,
           thick: px(own.borderTopWidth),
           dashed: own.borderTopStyle === 'dashed',
           heads,
@@ -155,7 +159,7 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
     result.push(
       await page.evaluate(
         async ([base64, line, clip, scale]) => {
-          const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+          const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
           const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
           const canvas = new OffscreenCanvas(image.width, image.height);
           const context = canvas.getContext('2d')!;
@@ -165,18 +169,18 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
 
           type Rgb = [number, number, number];
           const point = (x: number, y: number): Rgb => {
-            const k =
+            const index =
               (Math.floor((y - clip.y) * scale) * width + Math.floor((x - clip.x) * scale)) * 4;
 
-            return [data[k]!, data[k + 1]!, data[k + 2]!];
+            return [data[index]!, data[index + 1]!, data[index + 2]!];
           };
 
-          const text = (c: Rgb) => `rgb(${c.join(', ')})`;
+          const text = (color: Rgb) => `rgb(${color.join(', ')})`;
           const range = (from: number, to: number) => {
             const all: number[] = [];
 
-            for (let v = from + 0.5 / scale; v < to; v += 1 / scale) {
-              all.push(v);
+            for (let coordinate = from + 0.5 / scale; coordinate < to; coordinate += 1 / scale) {
+              all.push(coordinate);
             }
 
             return all;
@@ -185,13 +189,13 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
           const common = (all: Rgb[]): Rgb => {
             const count = new Map<string, { n: number; c: Rgb }>();
 
-            for (const c of all) {
-              const was = count.get(text(c));
+            for (const color of all) {
+              const was = count.get(text(color));
 
-              count.set(text(c), { n: (was?.n ?? 0) + 1, c });
+              count.set(text(color), { n: (was?.n ?? 0) + 1, c: color });
             }
 
-            return [...count.values()].sort((a, b) => b.n - a.n)[0]!.c;
+            return [...count.values()].sort((left, right) => right.n - left.n)[0]!.c;
           };
 
           // фон: самый частый цвет вокруг линии вдали от наконечников
@@ -199,19 +203,23 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
           const background = common(
             middle.flatMap((x) => range(line.y + 2, line.y + 5).map((y) => point(x, y))),
           );
-          const far = (a: Rgb, b: Rgb) =>
-            Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+          const far = (left: Rgb, right: Rgb) =>
+            Math.abs(left[0] - right[0]) +
+            Math.abs(left[1] - right[1]) +
+            Math.abs(left[2] - right[2]);
           const strip = middle.map((x) => point(x, line.y + line.thick / 2));
-          const ink = common(strip.filter((c) => far(c, background) > 60));
-          const inked = (c: Rgb) => far(c, ink) < far(c, background);
-          const heads = line.heads.map((h) => {
+          const ink = common(strip.filter((color) => far(color, background) > 60));
+          const inked = (color: Rgb) => far(color, ink) < far(color, background);
+          const heads = line.heads.map((head) => {
             const end =
-              h.x + h.width / 2 > line.x + line.width / 2 ? ('right' as const) : ('left' as const);
+              head.x + head.width / 2 > line.x + line.width / 2
+                ? ('right' as const)
+                : ('left' as const);
             // `part` от основания (0) к острию (1)
             const at = (part: number) =>
-              end === 'right' ? h.x + h.width * part : h.x + h.width * (1 - part);
+              end === 'right' ? head.x + head.width * part : head.x + head.width * (1 - part);
             const column = (part: number) => {
-              const ys = range(h.y, h.y + h.height);
+              const ys = range(head.y, head.y + head.height);
 
               return ys.filter((y) => inked(point(at(part), y))).length / ys.length;
             };
@@ -219,8 +227,8 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
             const colors = new Set<string>();
 
             for (const part of [0.15, 0.3, 0.45, 0.6]) {
-              const half = (h.height / 2) * (1 - part) - 1;
-              const mid = h.y + h.height / 2;
+              const half = (head.height / 2) * (1 - part) - 1;
+              const mid = head.y + head.height / 2;
 
               for (const y of range(mid - half, mid + half)) {
                 colors.add(text(point(at(part), y)));
@@ -250,8 +258,8 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
   return result;
 }
 
-const colorOf = (page: Page, name: string): Promise<string> =>
-  page.evaluate((name) => {
+function colorOf(page: Page, name: string): Promise<string> {
+  return page.evaluate((name) => {
     const i = document.createElement('i');
 
     i.style.cssText = `forced-color-adjust:none;background-color:${name}`;
@@ -262,6 +270,7 @@ const colorOf = (page: Page, name: string): Promise<string> =>
 
     return got;
   }, name);
+}
 
 /** Стрелки `root` - ровно `want` (концы с наконечниками и вид линии), каждый наконечник - треугольник цвета линии. */
 async function expectArrows(
@@ -273,7 +282,10 @@ async function expectArrows(
   const got = await arrows(page, root);
 
   expect(
-    got.map((a) => ({ ends: a.heads.map((h) => h.end).sort(), dashed: a.dashed })),
+    got.map((arrow) => ({
+      ends: arrow.heads.map((head) => head.end).sort(),
+      dashed: arrow.dashed,
+    })),
     `${name}: стрелки`,
   ).toEqual(want);
   // режим действует в самом снимке: фон системный
@@ -311,10 +323,9 @@ for (const theme of THEMES) {
     // отправитель слева, получатель справа
     const cards = tid(page, 'contracts-sides').locator('[data-end]');
 
-    expect(await cards.evaluateAll((all) => all.map((e) => e.getAttribute('data-end')))).toEqual([
-      'a',
-      'b',
-    ]);
+    expect(
+      await cards.evaluateAll((all) => all.map((element) => element.getAttribute('data-end'))),
+    ).toEqual(['a', 'b']);
     await expectArrows(page, tid(page, 'contracts-sides'), 'шапка', [RIGHT]);
     await expectArrows(page, row, 'строка', [RIGHT, LEFT]);
     // в эмуляции цвет текста кнопки и окна один, в палитре пользователя они бывают разные
@@ -322,7 +333,7 @@ for (const theme of THEMES) {
     const link = await colorOf(page, 'LinkText');
     const inRow = await expectArrows(page, row, 'строка другого цвета', [RIGHT, LEFT]);
 
-    expect(inRow.map((a) => a.line[0])).toEqual([link, link]);
+    expect(inRow.map((arrow) => arrow.line[0])).toEqual([link, link]);
     await row.click();
     await expect(tid(page, 'contract-detail')).toBeVisible();
     await page.mouse.move(0, 0);

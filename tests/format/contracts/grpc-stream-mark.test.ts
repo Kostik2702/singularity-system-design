@@ -6,7 +6,7 @@ import { describeContract, readContract } from '@/model/contracts/forms';
 it.each(['server-streaming', 'bidi-streaming'])(
   'D-1 %s without response name and statuses keeps the server stream mark',
   (call) => {
-    const r = readContract({
+    const result = readContract({
       id: 'c',
       form: 'grpc',
       service: 'feed.v1.Feed',
@@ -14,10 +14,12 @@ it.each(['server-streaming', 'bidi-streaming'])(
       call,
     });
 
-    expect(r.isKnown).toBe(true);
-    const d = describeContract(r, 'grpc');
-    const serverStream = d.flow!.arrows.some((a) => a.dir === 'backward' && a.isStream);
+    expect(result.isKnown).toBe(true);
+    const description = describeContract(result, 'grpc');
+    const serverStream = description.flow!.arrows.some(
+      (arrow) => arrow.dir === 'backward' && arrow.isStream,
+    );
 
-    expect(serverStream, JSON.stringify(d)).toBe(true);
+    expect(serverStream, JSON.stringify(description)).toBe(true);
   },
 );

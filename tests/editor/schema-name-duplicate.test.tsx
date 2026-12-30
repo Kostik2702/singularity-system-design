@@ -43,7 +43,9 @@ beforeAll(() => {
   window.history.replaceState({}, '', '/');
   initI18n('ru');
 });
-afterAll(() => void vi.unstubAllGlobals());
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 afterEach(() => {
   cleanup();
   mouse.cancel();
@@ -51,10 +53,21 @@ afterEach(() => {
 
 const WARNING = 'Схема с таким названием уже есть.';
 
-const field = () => screen.getByRole<HTMLInputElement>('textbox');
-const described = () => field().getAttribute('aria-describedby');
-const rows = () => screen.getAllByTestId('schema-item');
-const rowNames = () => rows().map((r) => r.querySelector('[title]')?.getAttribute('title'));
+function field() {
+  return screen.getByRole<HTMLInputElement>('textbox');
+}
+
+function described() {
+  return field().getAttribute('aria-describedby');
+}
+
+function rows() {
+  return screen.getAllByTestId('schema-item');
+}
+
+function rowNames() {
+  return rows().map((row) => row.querySelector('[title]')?.getAttribute('title'));
+}
 
 /**
  * Everything that happens to the warning from now on: each time a node with its words gets into the document (a
@@ -66,16 +79,16 @@ function watch() {
   const removed: Node[] = [];
   const has = (node: Node) => node.textContent?.includes(WARNING) === true;
   const take = (records: MutationRecord[]) => {
-    for (const r of records) {
-      if (r.type === 'attributes') {
-        describedChanges.push(r.oldValue);
-      } else if (r.type === 'characterData') {
-        if (has(r.target)) {
-          inserted.push(r.target);
+    for (const record of records) {
+      if (record.type === 'attributes') {
+        describedChanges.push(record.oldValue);
+      } else if (record.type === 'characterData') {
+        if (has(record.target)) {
+          inserted.push(record.target);
         }
       } else {
-        inserted.push(...[...r.addedNodes].filter(has));
-        removed.push(...[...r.removedNodes].filter(has));
+        inserted.push(...[...record.addedNodes].filter(has));
+        removed.push(...[...record.removedNodes].filter(has));
       }
     }
   };
@@ -100,12 +113,17 @@ function watch() {
 
 // The list alone: the test answers the write and changes the list itself.
 
-const entry = (id: string, name: string): ProjectSchemaEntry => ({
-  id,
-  file: `schemas/${id}.json`,
-  name,
-});
-const listOf = (...names: string[]) => names.map((n, i) => entry(`sch_${i}`, n));
+function entry(id: string, name: string): ProjectSchemaEntry {
+  return {
+    id,
+    file: `schemas/${id}.json`,
+    name,
+  };
+}
+
+function listOf(...names: string[]) {
+  return names.map((name, i) => entry(`sch_${i}`, name));
+}
 
 function mount(names: string[]) {
   const answers: ((ok: boolean) => void)[] = [];
@@ -127,21 +145,24 @@ function mount(names: string[]) {
   };
 }
 
-const typeAndEnter = async (text: string) => {
+async function typeAndEnter(text: string) {
   await userEvent.clear(field());
   await userEvent.keyboard(`${text}{Enter}`);
-};
+}
 
-const openCreation = () => userEvent.click(screen.getByTestId('create-schema'));
+function openCreation() {
+  return userEvent.click(screen.getByTestId('create-schema'));
+}
+
 /** The precondition of every observation during a write: without it the oracle holds without the fix too. */
-const writing = (count: number) => {
+function writing(count: number) {
   expect(field().disabled).toBe(true);
   expect(rows()).toHaveLength(count);
-};
+}
 
 describe('S-1 the new schema is already in the list, the field says nothing about a repeat', () => {
   it('Enter with spaces around the name, the answer of the write is late', async () => {
-    const w = mount(['Alpha', 'Beta']);
+    const world = mount(['Alpha', 'Beta']);
 
     await openCreation();
     await userEvent.clear(field());
@@ -149,11 +170,11 @@ describe('S-1 the new schema is already in the list, the field says nothing abou
     const seen = watch();
 
     await userEvent.keyboard('{Enter}');
-    w.list(listOf('Alpha', 'Beta', 'Платежи'));
+    world.list(listOf('Alpha', 'Beta', 'Платежи'));
     writing(3);
     expect(screen.queryByText(WARNING)).toBeNull();
     expect(described()).toBeNull();
-    await w.answer(true);
+    await world.answer(true);
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(rows()).toHaveLength(3);
     expect(seen().inserted).toEqual([]);
@@ -163,7 +184,7 @@ describe('S-1 the new schema is already in the list, the field says nothing abou
 
 describe('S-2 a real repeat stays through the whole write and is not announced again', () => {
   it('« alpha » beside «Alpha»', async () => {
-    const w = mount(['Alpha']);
+    const world = mount(['Alpha']);
 
     await openCreation();
     await userEvent.clear(field());
@@ -177,22 +198,22 @@ describe('S-2 a real repeat stays through the whole write and is not announced a
     const seen = watch();
 
     await userEvent.keyboard('{Enter}');
-    w.list(listOf('Alpha', 'alpha'));
+    world.list(listOf('Alpha', 'alpha'));
     writing(2);
     expect(screen.getByRole('status')).toBe(words);
     expect(words.textContent).toBe(WARNING);
     expect(described()).toBe(id);
     expect(seen()).toEqual({ inserted: [], removed: [], describedChanges: [] });
-    await w.answer(true);
+    await world.answer(true);
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(w.props.onCreate).toHaveBeenCalledTimes(1);
-    expect(w.props.onCreate).toHaveBeenCalledWith('alpha');
+    expect(world.props.onCreate).toHaveBeenCalledTimes(1);
+    expect(world.props.onCreate).toHaveBeenCalledWith('alpha');
   });
 });
 
 describe('S-3 the old namesake left the list during the write', () => {
   it('the words stay until the write answers', async () => {
-    const w = mount(['Alpha', 'Beta']);
+    const world = mount(['Alpha', 'Beta']);
 
     await openCreation();
     await userEvent.clear(field());
@@ -200,7 +221,7 @@ describe('S-3 the old namesake left the list during the write', () => {
     const words = screen.getByRole('status');
 
     await userEvent.keyboard('{Enter}');
-    w.list([entry('sch_1', 'Beta')]);
+    world.list([entry('sch_1', 'Beta')]);
     writing(1);
     expect(screen.getByRole('status')).toBe(words);
     expect(words.textContent).toBe(WARNING);
@@ -214,13 +235,13 @@ describe('S-4 after a refusal the warning answers the list of now', () => {
     ['Платежи', ['Alpha', 'Платежи'], true],
     ['Alpha', ['Beta'], false],
   ])('%s, the list became %j: words %s', async (name, list, words) => {
-    const w = mount(['Alpha']);
+    const world = mount(['Alpha']);
 
     await openCreation();
     await typeAndEnter(name);
-    w.list(listOf(...list));
+    world.list(listOf(...list));
     expect(field().disabled).toBe(true);
-    await w.answer(false);
+    await world.answer(false);
     expect(field().disabled).toBe(false);
     expect(field().value).toBe(name);
     expect(screen.queryByText(WARNING) !== null).toBe(words);
@@ -233,12 +254,12 @@ describe('S-5 the second sending remembers its own moment', () => {
     ['Alpha', ['Alpha'], 'Платежи', false],
     ['Платежи', ['Alpha', 'Платежи'], 'Платежи', true],
   ])('first %s, then the list %j and %s: words %s', async (first, list, second, words) => {
-    const w = mount(['Alpha']);
+    const world = mount(['Alpha']);
 
     await openCreation();
     await typeAndEnter(first);
-    w.list(listOf(...list));
-    await w.answer(false);
+    world.list(listOf(...list));
+    await world.answer(false);
     await waitFor(() => expect(document.activeElement).toBe(field()));
 
     if (second !== first) {
@@ -253,8 +274,8 @@ describe('S-5 the second sending remembers its own moment', () => {
     const seen = watch();
 
     await userEvent.keyboard('{Enter}');
-    expect(w.props.onCreate).toHaveBeenCalledTimes(2);
-    w.list(listOf(...list, second));
+    expect(world.props.onCreate).toHaveBeenCalledTimes(2);
+    world.list(listOf(...list, second));
     writing(list.length + 1);
     expect(screen.queryByRole('status')).toBe(shown);
     expect(screen.queryByText(WARNING) !== null).toBe(words);
@@ -265,13 +286,13 @@ describe('S-5 the second sending remembers its own moment', () => {
 
 describe('S-6 a renaming warns as before', () => {
   const rename = async (to: string) => {
-    const w = mount(['Alpha', 'Beta']);
+    const world = mount(['Alpha', 'Beta']);
 
     await userEvent.click(within(rows()[0]!).getByRole('button', { name: 'Переименовать' }));
     await userEvent.clear(field());
     await userEvent.keyboard(to);
 
-    return w;
+    return world;
   };
 
   it.each([
@@ -280,23 +301,23 @@ describe('S-6 a renaming warns as before', () => {
     ['Gamma', false, false],
     ['beta', true, false],
   ])('%s: words %s, the write answers %s', async (to, words, ok) => {
-    const w = await rename(to);
+    const world = await rename(to);
 
     expect(screen.queryByText(WARNING) !== null).toBe(words);
     const seen = watch();
 
     await userEvent.keyboard('{Enter}');
-    w.list(listOf(to, 'Beta'));
+    world.list(listOf(to, 'Beta'));
     writing(1); // the row under renaming is the field itself
     expect(screen.queryByText(WARNING) !== null).toBe(words);
     expect(described() !== null).toBe(words);
     expect(seen()).toEqual({ inserted: [], removed: [], describedChanges: [] });
 
     if (!ok) {
-      w.list(listOf('Alpha', 'Beta'));
+      world.list(listOf('Alpha', 'Beta'));
     }
 
-    await w.answer(ok);
+    await world.answer(ok);
 
     if (ok) {
       expect(screen.queryByRole('textbox')).toBeNull();
@@ -307,10 +328,10 @@ describe('S-6 a renaming warns as before', () => {
   });
 
   it('G-4: a namesake of another window arrives during the write of a renaming: no new words', async () => {
-    const w = await rename('Gamma');
+    const world = await rename('Gamma');
 
     await userEvent.keyboard('{Enter}');
-    w.list(listOf('Gamma', 'Beta', 'Gamma'));
+    world.list(listOf('Gamma', 'Beta', 'Gamma'));
     writing(2);
     expect(screen.queryByText(WARNING)).toBeNull();
     expect(described()).toBeNull();
@@ -320,12 +341,20 @@ describe('S-6 a renaming warns as before', () => {
 // The application itself: the real session, which holds a creation while a button of the mouse is down (SSD-876).
 
 const DIR = `${DEFAULT_PROJECTS_ROOT}/p`;
-const settle = () => act(() => calm());
-const shownFields = () => screen.queryAllByTestId('schema-name-editor').length;
-const active = () =>
-  rows()
-    .filter((r) => r.dataset.active === 'true')
-    .map((r) => r.querySelector('[title]')!.getAttribute('title'));
+
+function settle() {
+  return act(() => calm());
+}
+
+function shownFields() {
+  return screen.queryAllByTestId('schema-name-editor').length;
+}
+
+function active() {
+  return rows()
+    .filter((row) => row.dataset.active === 'true')
+    .map((row) => row.querySelector('[title]')!.getAttribute('title'));
+}
 
 async function opened() {
   const disk = new TempDisk();
@@ -349,8 +378,8 @@ async function opened() {
   return { disk };
 }
 
-const moveNodeOfX = () =>
-  act(async () => {
+function moveNodeOfX() {
+  return act(async () => {
     const result = probe.store!.getState().dispatch({
       type: 'moveNodes',
       moves: [{ id: 'n_1', x: 96, y: 96 }],
@@ -358,6 +387,7 @@ const moveNodeOfX = () =>
 
     expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
   });
+}
 
 describe('S-1 the real session: the new schema is listed while the release of the button is waited for', () => {
   it('Схема 3: a press outside the field, the drag lasts over 1 s', async () => {

@@ -63,7 +63,7 @@ function elsewhere(testId: string): Element {
   return el;
 }
 
-function withTarget<E extends Event>(event: E, target: Element): E {
+function withTarget<Dispatched extends Event>(event: Dispatched, target: Element): Dispatched {
   Object.defineProperty(event, 'target', { value: target });
 
   return event;
@@ -95,7 +95,9 @@ function endDrag(event: MouseEvent | TouchEvent, from: string | null, onHandle =
   act(() => onConnectEnd?.(event, state));
 }
 
-const newEdges = (store: EditorStore) => store.getState().schema.edges.slice(1);
+function newEdges(store: EditorStore) {
+  return store.getState().schema.edges.slice(1);
+}
 
 describe('Canvas end of a connection drag finds the node by the point of the release', () => {
   it('joins the nodes for a touch that began on the source and ended over another node', () => {

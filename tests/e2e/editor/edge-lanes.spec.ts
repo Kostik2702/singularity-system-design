@@ -11,7 +11,7 @@ import {
   place,
   selectNode,
   setType,
-  snapshot,
+  takeSnapshot,
   tid,
 } from './support';
 
@@ -19,32 +19,37 @@ const GRID = 12;
 
 type Pt = { x: number; y: number };
 
-const lineOf = (page: Page, id: string): Locator =>
-  page.locator(`[data-testid=canvas-edge][data-edge-id="${id}"] .react-flow__edge-path`).first();
+function lineOf(page: Page, id: string): Locator {
+  return page
+    .locator(`[data-testid=canvas-edge][data-edge-id="${id}"] .react-flow__edge-path`)
+    .first();
+}
 
 async function dOf(page: Page, id: string): Promise<string> {
   return (await lineOf(page, id).getAttribute('d')) ?? '';
 }
 
-/** Точки линии в координатах листа: `n` точек с равным шагом по длине. */
-async function samples(page: Page, id: string, n: number): Promise<Pt[]> {
+/** Точки линии в координатах листа: `pointCount` точек с равным шагом по длине. */
+async function samples(page: Page, id: string, pointCount: number): Promise<Pt[]> {
   return lineOf(page, id).evaluate((el, count) => {
-    const p = el as unknown as SVGPathElement;
-    const total = p.getTotalLength();
+    const path = el as unknown as SVGPathElement;
+    const total = path.getTotalLength();
 
     return Array.from({ length: count }, (_, i) => {
-      const q = p.getPointAtLength((total * i) / (count - 1));
+      const point = path.getPointAtLength((total * i) / (count - 1));
 
-      return { x: q.x, y: q.y };
+      return { x: point.x, y: point.y };
     });
-  }, n);
+  }, pointCount);
 }
 
-/** Медиана расстояний от точек середины линии `a` (без 20 % у концов) до линии `b`. */
-async function gap(page: Page, a: string, b: string): Promise<number> {
-  const pa = (await samples(page, a, 41)).slice(8, 33);
-  const pb = await samples(page, b, 801);
-  const ds = pa.map((p) => Math.min(...pb.map((q) => Math.hypot(p.x - q.x, p.y - q.y))));
+/** Медиана расстояний от точек середины линии `left` (без 20 % у концов) до линии `right`. */
+async function measureGap(page: Page, left: string, right: string): Promise<number> {
+  const pa = (await samples(page, left, 41)).slice(8, 33);
+  const pb = await samples(page, right, 801);
+  const ds = pa.map((point) =>
+    Math.min(...pb.map((spot) => Math.hypot(point.x - spot.x, point.y - spot.y))),
+  );
 
   ds.sort((x, y) => x - y);
 
@@ -52,7 +57,7 @@ async function gap(page: Page, a: string, b: string): Promise<number> {
 }
 
 async function newEdge(page: Page, before: string[]): Promise<string> {
-  const now = (await snapshot(page)).edges.map((e) => e.id);
+  const now = (await takeSnapshot(page)).edges.map((edge) => edge.id);
   const added = now.filter((id) => !before.includes(id));
 
   expect(added, 'ровно одна новая связь').toHaveLength(1);
@@ -61,7 +66,7 @@ async function newEdge(page: Page, before: string[]): Promise<string> {
 }
 
 async function ids(page: Page): Promise<string[]> {
-  return (await snapshot(page)).edges.map((e) => e.id);
+  return (await takeSnapshot(page)).edges.map((edge) => edge.id);
 }
 
 async function selectEdge(page: Page, node: Locator, id: string): Promise<void> {
@@ -74,8 +79,15 @@ async function selectEdge(page: Page, node: Locator, id: string): Promise<void> 
 }
 
 type Box = { x: number; y: number; width: number; height: number };
-const overlap = (a: Box, b: Box): boolean =>
-  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+function isOverlapping(left: Box, right: Box): boolean {
+  return (
+    left.x < right.x + right.width &&
+    right.x < left.x + left.width &&
+    left.y < right.y + right.height &&
+    right.y < left.y + left.height
+  );
+}
 
 async function expectLabelsApart(page: Page, list: string[]): Promise<Box[]> {
   const boxes: Box[] = [];
@@ -86,15 +98,16 @@ async function expectLabelsApart(page: Page, list: string[]): Promise<Box[]> {
   }
 
   for (let i = 0; i < boxes.length; i++) {
-    for (let j = i + 1; j < boxes.length; j++) {
-      expect(overlap(boxes[i]!, boxes[j]!), `подписи ${list[i]} и ${list[j]} не пересекаются`).toBe(
-        false,
-      );
+    for (let index = i + 1; index < boxes.length; index++) {
+      expect(
+        isOverlapping(boxes[i]!, boxes[index]!),
+        `подписи ${list[i]} и ${list[index]} не пересекаются`,
+      ).toBe(false);
     }
   }
 
   // контроль предиката: подпись пересекает саму себя
-  expect(overlap(boxes[0]!, boxes[0]!)).toBe(true);
+  expect(isOverlapping(boxes[0]!, boxes[0]!)).toBe(true);
 
   return boxes;
 }
@@ -110,17 +123,17 @@ async function expectLanes(page: Page, list: string[]): Promise<Record<string, s
   const gaps: number[] = [];
 
   for (let i = 0; i < list.length; i++) {
-    for (let j = i + 1; j < list.length; j++) {
-      gaps.push(await gap(page, list[i]!, list[j]!));
+    for (let index = i + 1; index < list.length; index++) {
+      gaps.push(await measureGap(page, list[i]!, list[index]!));
     }
   }
 
-  gaps.sort((a, b) => a - b);
+  gaps.sort((left, right) => left - right);
   expect(gaps[0]!, 'соседние полосы на шаг сетки').toBeCloseTo(GRID, 0);
 
   // полосы стоят ровно на шагах сетки: 12, 24, ...
-  for (const g of gaps) {
-    expect(Math.abs(g / GRID - Math.round(g / GRID))).toBeLessThan(0.05);
+  for (const gap of gaps) {
+    expect(Math.abs(gap / GRID - Math.round(gap / GRID))).toBeLessThan(0.05);
   }
 
   return ds;
@@ -128,10 +141,10 @@ async function expectLanes(page: Page, list: string[]): Promise<Record<string, s
 
 async function twoNodes(page: Page) {
   await openEmptySheet(page, 'Chat', '/?storage=session');
-  const a = await place(page, 'client', 300, 300, 'Alpha');
-  const b = await place(page, 'service', 750, 300, 'Beta');
+  const first = await place(page, 'client', 300, 300, 'Alpha');
+  const second = await place(page, 'service', 750, 300, 'Beta');
 
-  return { a, b };
+  return { a: first, b: second };
 }
 
 test.use({ locale: 'ru-RU' });
@@ -151,11 +164,11 @@ test('L1: одиночная связь — линия как до SSD-355 (пр
   await page.mouse.move(bb.x + bb.width / 2, bb.y + 130, { steps: 8 });
   await page.mouse.up();
   await blank(page);
-  const z = await dOf(page, e1!);
+  const zuluPath = await dOf(page, e1!);
 
   // эталоны сняты на BASE 0678884 (до SSD-355) тем же сценарием
   expect(straight).toBe('M394 296L654 296');
-  expect(z).toBe('M394 296L 519,296Q 524,296 524,301L 524,399Q 524,404 529,404L654 404');
+  expect(zuluPath).toBe('M394 296L 519,296Q 524,296 524,301L 524,399Q 524,404 529,404L654 404');
 });
 
 test('L2: пара из двух связей разных типов: полосы, подписи, удаление, undo/redo, излом', async ({
@@ -203,10 +216,13 @@ test('L2: пара из двух связей разных типов: поло�
   // излом на второй: она идёт своим путём, первая становится одиночной
   await blank(page);
   const mid = (await samples(page, e2, 41))[14]!;
-  const at = await lineOf(page, e2).evaluate((el, p) => {
-    const m = (el as unknown as SVGPathElement).getScreenCTM()!;
+  const at = await lineOf(page, e2).evaluate((el, point) => {
+    const matrix = (el as unknown as SVGPathElement).getScreenCTM()!;
 
-    return { x: p.x * m.a + p.y * m.c + m.e, y: p.x * m.b + p.y * m.d + m.f };
+    return {
+      x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+      y: point.x * matrix.b + point.y * matrix.d + matrix.f,
+    };
   }, mid);
 
   await page.mouse.dblclick(at.x, at.y);
@@ -259,7 +275,7 @@ test('L3: три связи пары — два типа и встречная; 
   expect(svg).toHaveLength(1);
   expect(png).toHaveLength(1);
   const text = asText(svg[0]!);
-  const inSvg = [...text.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]!);
+  const inSvg = [...text.matchAll(/ d="([^"]+)"/g)].map((match) => match[1]!);
 
   for (const id of [e1, e2, e3]) {
     expect(inSvg, `линия ${id} в SVG`).toContain(zds[id]);

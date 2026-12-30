@@ -4,9 +4,17 @@ import { expect, test, type Page } from '@playwright/test';
 import { tid } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './support/world';
 
-const filter = (page: Page) => page.getByRole('searchbox', { name: 'Filter' });
-const row = (page: Page, id: string) => page.locator(`[data-row-key="e_web_auth/${id}"]`);
-const rows = (page: Page) => tid(page, 'contract-row');
+function filter(page: Page) {
+  return page.getByRole('searchbox', { name: 'Filter' });
+}
+
+function row(page: Page, id: string) {
+  return page.locator(`[data-row-key="e_web_auth/${id}"]`);
+}
+
+function rows(page: Page) {
+  return tid(page, 'contract-row');
+}
 
 /** Связь с контрактами `titles` (id - само название), открыт их список. */
 async function openList(page: Page, titles: string[], text = ''): Promise<void> {
@@ -24,29 +32,29 @@ async function openList(page: Page, titles: string[], text = ''): Promise<void> 
   }
 }
 
-const expectRows = async (page: Page, ids: string[]) => {
+async function expectRows(page: Page, ids: string[]) {
   await expect(rows(page)).toHaveCount(ids.length);
   const got = await rows(page).evaluateAll((els) =>
     els.map((el) => (el as HTMLElement).dataset['contractId']),
   );
 
   expect(got).toEqual(ids);
-};
+}
 
 /** Нажатие в поле фильтра: фокус остаётся в нём. */
-const pressInFilter = async (page: Page, key: string) => {
+async function pressInFilter(page: Page, key: string) {
   await page.keyboard.press(key);
   await expect(filter(page)).toBeFocused();
-};
+}
 
 /** Одно нажатие и `repeats` автоповторов (повторный down без up браузер получает с `repeat`). */
-const hold = async (page: Page, key: string, repeats: number) => {
+async function hold(page: Page, key: string, repeats: number) {
   for (let i = 0; i <= repeats; i++) {
     await page.keyboard.down(key);
   }
 
   await page.keyboard.up(key);
-};
+}
 
 for (const [how, clear] of [
   ['Backspace', 'one by one'],

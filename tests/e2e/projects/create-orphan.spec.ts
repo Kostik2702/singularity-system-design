@@ -22,12 +22,13 @@ async function storedPaths(page: Page): Promise<string[]> {
       return [];
     }
 
-    return (JSON.parse(raw) as { nodes: { path: string }[] }).nodes.map((n) => n.path).sort();
+    return (JSON.parse(raw) as { nodes: { path: string }[] }).nodes.map((node) => node.path).sort();
   }, SNAPSHOT_KEY);
 }
 
-const underProjects = (paths: string[]): string[] =>
-  paths.filter((p) => p.startsWith('/projects/'));
+function underProjects(paths: string[]): string[] {
+  return paths.filter((path) => path.startsWith('/projects/'));
+}
 
 test('O1: сбой записи → нет папки-сироты → повтор даёт то же имя', async ({ page }) => {
   await page.addInitScript(
@@ -71,7 +72,7 @@ test('O1: сбой записи → нет папки-сироты → повт�
 
   // контроль присутствия: тот же запрос находит созданный проект
   expect(after).toContain('/projects/chat-app/project.json');
-  expect(after.filter((p) => p.startsWith('/projects/chat-app-2'))).toEqual([]);
+  expect(after.filter((path) => path.startsWith('/projects/chat-app-2'))).toEqual([]);
 
   // состояние после перезагрузки
   await page.reload();
@@ -79,6 +80,8 @@ test('O1: сбой записи → нет папки-сироты → повт�
 
   expect(reloaded).toContain('/projects/chat-app/project.json');
   expect(
-    reloaded.filter((p) => !p.startsWith('/projects/chat-app/') && p !== '/projects/chat-app'),
+    reloaded.filter(
+      (path) => !path.startsWith('/projects/chat-app/') && path !== '/projects/chat-app',
+    ),
   ).toEqual([]);
 });

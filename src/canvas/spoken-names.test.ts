@@ -22,18 +22,19 @@ beforeAll(() => {
 
 afterEach(cleanup);
 
-const edge = (name: string | undefined): SchemaEdge =>
-  ({
+function edge(name: string | undefined): SchemaEdge {
+  return {
     id: 'e',
     type: 'http',
     ...(name === undefined ? {} : { name }),
     from: { node: 'a' },
     to: { node: 'b' },
-  }) as SchemaEdge;
+  } as SchemaEdge;
+}
 
 describe('spokenNames', () => {
   it('asks t for the node and the edge with the names it was given', () => {
-    const t = vi.fn((key: string, o?: object) => `${key}|${JSON.stringify(o)}`);
+    const t = vi.fn((key: string, options?: object) => `${key}|${JSON.stringify(options)}`);
     const spoken = spokenNames(t as never);
 
     expect(spoken.node('Chat')).toBe('editor.canvas.node|{"name":"Chat"}');

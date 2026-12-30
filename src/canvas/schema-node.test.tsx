@@ -58,7 +58,8 @@ describe('SchemaNode: a long name', () => {
 });
 
 describe('SchemaNode: high contrast', () => {
-  const forced = (el: Element) => [...el.classList].filter((c) => c.startsWith('forced-colors:'));
+  const forced = (el: Element) =>
+    [...el.classList].filter((className) => className.startsWith('forced-colors:'));
 
   const node = (id: string) =>
     screen.getAllByTestId('canvas-node').find((el) => el.getAttribute('data-node-id') === id)!;

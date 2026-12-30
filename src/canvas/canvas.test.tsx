@@ -38,21 +38,24 @@ function mount(
   return mountSheet(store, props, <input aria-label="outside" />);
 }
 
-const edgeEl = (id: string) =>
-  screen
+function edgeEl(id: string) {
+  return screen
     .getAllByTestId('canvas-edge')
     .find((el) => el.getAttribute('data-edge-id') === id) as HTMLElement;
+}
 
 /** The name of an edge: it is in the layer of names, not inside the element of the edge. */
-const labelEl = (id: string) =>
-  screen
+function labelEl(id: string) {
+  return screen
     .getAllByTestId('canvas-edge-label')
     .find((el) => el.getAttribute('data-edge-id') === id) as HTMLElement;
+}
 
-const nodeEl = (id: string) =>
-  screen
+function nodeEl(id: string) {
+  return screen
     .getAllByTestId('canvas-node')
     .find((el) => el.getAttribute('data-node-id') === id) as HTMLElement;
+}
 
 /** jsdom has no DragEvent, so the pointer coordinates are put on the event by hand. */
 function drop(target: HTMLElement, value: string, clientX = 10, clientY = 10) {
@@ -166,7 +169,7 @@ describe('Canvas test contract', () => {
       for (const id of ['n_ui', 'n_note']) {
         expect(classes(id)).toContain('border-accent');
         expect(classes(id)).toContain('shadow-[0_0_0_1px_var(--color-accent)]');
-        expect(classes(id).some((c) => c.startsWith('outline'))).toBe(false);
+        expect(classes(id).some((className) => className.startsWith('outline'))).toBe(false);
       }
 
       expect(classes('n_ext')).not.toContain('border-accent');
@@ -294,7 +297,7 @@ describe('Canvas edges', () => {
     const look = (id: string) => {
       const el = screen
         .getAllByTestId('canvas-edge')
-        .find((e) => e.getAttribute('data-edge-id') === id) as Element;
+        .find((element) => element.getAttribute('data-edge-id') === id) as Element;
       const path = el.querySelector('.react-flow__edge-path') as SVGPathElement;
 
       return {
@@ -352,12 +355,12 @@ describe('Canvas edges', () => {
 
     it('is drawn as a line that goes out of the node and back, not as a point or a stub', () => {
       mount(createEditorStore(loopSchema()));
-      const d = pathOf('e_loop').getAttribute('d') ?? '';
-      const numbers = (d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+      const pathData = pathOf('e_loop').getAttribute('d') ?? '';
+      const numbers = (pathData.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
       const xs = numbers.filter((_, i) => i % 2 === 0);
       const ys = numbers.filter((_, i) => i % 2 === 1);
 
-      expect(d.startsWith('M')).toBe(true);
+      expect(pathData.startsWith('M')).toBe(true);
       expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(NODE_WIDTH / 2);
       expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(NODE_HEIGHT / 2);
       expect(pathOf('e_loop').getAttribute('marker-end')).not.toBeNull();
@@ -405,7 +408,7 @@ describe('Canvas edges', () => {
     mount();
     const sides = (id: string) =>
       [...nodeEl(id).parentElement!.querySelectorAll('.react-flow__handle')]
-        .map((h) => h.getAttribute('data-handlepos'))
+        .map((element) => element.getAttribute('data-handlepos'))
         .sort();
 
     expect(sides('n_ui')).toEqual(['bottom', 'left', 'right', 'top']);
@@ -587,7 +590,7 @@ describe('Canvas names of edges', () => {
     const at = (id: string) => {
       const [x = NaN, y = NaN] = [
         ...labelEl(id).style.transform.matchAll(/translate\(([-\d.]+)px, ([-\d.]+)px\)/g),
-      ].flatMap((m) => [Number(m[1]), Number(m[2])]);
+      ].flatMap((match) => [Number(match[1]), Number(match[2])]);
 
       return { x, y };
     };
@@ -1023,7 +1026,7 @@ describe('Canvas delete', () => {
       act(() => store.getState().select({ nodes: ['n_ui', 'n_note'], edges: [] }));
       await userEvent.keyboard(key);
       await waitFor(() => expect(screen.getAllByTestId('canvas-node')).toHaveLength(2));
-      expect(store.getState().schema.nodes.map((n) => n.id)).toEqual(['n_ext', 'n_odd']);
+      expect(store.getState().schema.nodes.map((node) => node.id)).toEqual(['n_ext', 'n_odd']);
 
       // one history entry: a single undo brings both back
       act(() => store.getState().undo());
@@ -1080,7 +1083,7 @@ describe('Canvas delete', () => {
     await userEvent.keyboard('{Delete}');
     await waitFor(() => expect(screen.getAllByTestId('canvas-node')).toHaveLength(3));
     expect(commands).toEqual(['edges', 'nodes']);
-    expect(store.getState().schema.edges.map((e) => e.id)).toEqual(['e_1']);
+    expect(store.getState().schema.edges.map((edge) => edge.id)).toEqual(['e_1']);
     // the editor has no command for both: two undo steps
     act(() => store.getState().undo());
     expect(store.getState().schema.nodes).toHaveLength(4);
@@ -1270,7 +1273,7 @@ describe('Canvas palette drop', () => {
 
     drop(screen.getByTestId('canvas'), 'queue', 501, 453);
     const { nodes, layout } = store.getState().schema;
-    const added = nodes.find((n) => n.type === 'queue');
+    const added = nodes.find((node) => node.type === 'queue');
 
     expect(added?.name).toBe('Queue');
     expect(layout.nodes[added?.id ?? '']).toEqual({ x: 408, y: 420 });
@@ -1493,13 +1496,13 @@ describe('Canvas without connection points', () => {
   it('shows the connection points by default', () => {
     mount();
     expect(handleEls().length).toBeGreaterThan(0);
-    expect(handleEls().filter((h) => h.style.visibility === 'hidden')).toEqual([]);
+    expect(handleEls().filter((element) => element.style.visibility === 'hidden')).toEqual([]);
   });
 
   it('keeps every connection point out of sight with handles={false}', () => {
     mount(createEditorStore(sampleSchema()), { shouldShowHandles: false });
     expect(handleEls().length).toBeGreaterThan(0);
-    expect(handleEls().filter((h) => h.style.visibility !== 'hidden')).toEqual([]);
+    expect(handleEls().filter((element) => element.style.visibility !== 'hidden')).toEqual([]);
   });
 
   it('keeps the nodes and the lines of the edges, which end at the points that are out of sight', () => {

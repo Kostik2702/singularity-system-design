@@ -14,20 +14,20 @@ import { ContractDocSchema } from './doc-schema';
 
 // A small deterministic generator (mulberry32): the same seed gives the same documents on every run.
 function rng(seed: number) {
-  let a = seed >>> 0;
+  let state = seed >>> 0;
   const next = () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = state;
 
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 
-  const int = (n: number) => Math.floor(next() * n);
-  const pick = <T>(xs: readonly T[]): T => xs[int(xs.length)]!;
-  const chance = (p: number) => next() < p;
+  const int = (limit: number) => Math.floor(next() * limit);
+  const pick = <Item>(xs: readonly Item[]): Item => xs[int(xs.length)]!;
+  const chance = (probability: number) => next() < probability;
 
   return { next, int, pick, chance };
 }
@@ -38,11 +38,12 @@ type Json = Record<string, unknown>;
 const WORDS = ['id', 'login', 'order', 'пользователь', 'a.b', 'items[].sku', '', ' x ', 'ключ'];
 const TEXTS = ['', 'text', '{"a": 1}', 'не JSON', 'line\nbreak ', '[1, 2'];
 
-function gen(r: Rng) {
+function gen(random: Rng) {
   let counter = 0;
-  const id = (p: string) => `${p}_${(counter++).toString(36)}`;
-  const text = () => r.pick(TEXTS);
-  const opt = <T>(make: () => T): T | undefined => (r.chance(0.7) ? make() : undefined);
+  const id = (prefix: string) => `${prefix}_${(counter++).toString(36)}`;
+  const text = () => random.pick(TEXTS);
+  const opt = <Value>(make: () => Value): Value | undefined =>
+    random.chance(0.7) ? make() : undefined;
   const put = (obj: Json, key: string, value: unknown) => {
     if (value !== undefined) {
       obj[key] = value;
@@ -56,67 +57,67 @@ function gen(r: Rng) {
       put(
         {
           id: id('p'),
-          name: r.pick(WORDS),
-          type: r.pick(['string', 'integer', 'any', 'future-type']),
+          name: random.pick(WORDS),
+          type: random.pick(['string', 'integer', 'any', 'future-type']),
         },
         'required',
-        opt(() => r.chance(0.5)),
+        opt(() => random.chance(0.5)),
       ),
       'description',
       opt(text),
     );
-  const fields = () => opt(() => Array.from({ length: r.int(4) }, field));
+  const fields = () => opt(() => Array.from({ length: random.int(4) }, field));
   const code = (): Json =>
     put(
       put(
         { id: id('p') },
         'code',
-        opt(() => r.pick(['404', 'not_found', '4401', ''])),
+        opt(() => random.pick(['404', 'not_found', '4401', ''])),
       ),
       'description',
       opt(text),
     );
-  const codes = () => opt(() => Array.from({ length: r.int(3) }, code));
-  const dir = () => r.pick(['forward', 'backward'] as const);
+  const codes = () => opt(() => Array.from({ length: random.int(3) }, code));
+  const dir = () => random.pick(['forward', 'backward'] as const);
   const base = (form: string): Json => {
-    const c: Json = { id: id('c'), form };
+    const contract: Json = { id: id('c'), form };
 
-    put(c, 'title', opt(text));
-    put(c, 'description', opt(text));
+    put(contract, 'title', opt(text));
+    put(contract, 'description', opt(text));
     put(
-      c,
+      contract,
       'responsibility',
       opt(() => put(put({}, 'from', opt(text)), 'to', opt(text))),
     );
 
-    return c;
+    return contract;
   };
 
   const makers: Record<string, () => Json> = {
     http: () => {
-      const c = {
+      const contract = {
         ...base('http'),
-        method: r.pick(HTTP_METHODS),
-        path: r.pick(['/a', 'b', '', '/o/{id}']),
+        method: random.pick(HTTP_METHODS),
+        path: random.pick(['/a', 'b', '', '/o/{id}']),
       };
 
-      put(c, 'pathParams', fields());
-      put(c, 'query', fields());
-      put(c, 'headers', fields());
-      put(c, 'contentType', opt(text));
-      put(c, 'body', fields());
-      put(c, 'example', opt(text));
+      put(contract, 'pathParams', fields());
+      put(contract, 'query', fields());
+      put(contract, 'headers', fields());
+      put(contract, 'contentType', opt(text));
+      put(contract, 'body', fields());
+      put(contract, 'example', opt(text));
       put(
-        c,
+        contract,
         'responses',
         opt(() =>
-          Array.from({ length: r.int(5) }, () => {
+          Array.from({ length: random.int(5) }, () => {
             const res: Json = { id: id('p') };
 
             put(
               res,
               'status',
-              opt(() => r.pick([100, 200, 204, 302, 400, 404, 500, 99, 200.5])),
+              opt(() => random.pick([100, 200, 204, 302, 400, 404, 500, 99, 200.5])),
             );
             put(res, 'description', opt(text));
             put(res, 'headers', fields());
@@ -128,58 +129,62 @@ function gen(r: Rng) {
         ),
       );
 
-      return c;
+      return contract;
     },
     grpc: () => {
-      const c = {
+      const contract = {
         ...base('grpc'),
-        service: r.pick(['', 'Auth', 'a.v1.Auth']),
-        method: r.pick(['', 'Login']),
-        call: r.pick(GRPC_CALLS),
+        service: random.pick(['', 'Auth', 'a.v1.Auth']),
+        method: random.pick(['', 'Login']),
+        call: random.pick(GRPC_CALLS),
       };
 
-      put(c, 'metadata', fields());
-      const part = (): Json => {
-        const p: Json = {};
+      put(contract, 'metadata', fields());
+      const createPart = (): Json => {
+        const part: Json = {};
 
-        put(p, 'message', opt(text));
-        put(p, 'fields', fields());
-        put(p, 'example', opt(text));
+        put(part, 'message', opt(text));
+        put(part, 'fields', fields());
+        put(part, 'example', opt(text));
 
-        return p;
+        return part;
       };
 
-      put(c, 'request', opt(part));
-      put(c, 'response', opt(part));
+      put(contract, 'request', opt(createPart));
+      put(contract, 'response', opt(createPart));
       put(
-        c,
+        contract,
         'errors',
         opt(() =>
-          Array.from({ length: r.int(3) }, () =>
-            put({ id: id('p'), status: r.pick(GRPC_STATUSES) }, 'description', opt(text)),
+          Array.from({ length: random.int(3) }, () =>
+            put({ id: id('p'), status: random.pick(GRPC_STATUSES) }, 'description', opt(text)),
           ),
         ),
       );
 
-      return c;
+      return contract;
     },
     websocket: () => {
-      const c = {
+      const contract = {
         ...base('websocket'),
         message: put(
-          put({ name: r.pick(['', 'chat.send']), direction: dir() }, 'fields', fields()),
+          put({ name: random.pick(['', 'chat.send']), direction: dir() }, 'fields', fields()),
           'example',
           opt(text),
         ),
       };
 
-      put(c, 'path', opt(text));
+      put(contract, 'path', opt(text));
       put(
-        c,
+        contract,
         'replies',
         opt(() =>
-          Array.from({ length: r.int(3) }, () => {
-            const reply: Json = { id: id('p'), name: r.pick(['ack', 'event']), direction: dir() };
+          Array.from({ length: random.int(3) }, () => {
+            const reply: Json = {
+              id: id('p'),
+              name: random.pick(['ack', 'event']),
+              direction: dir(),
+            };
 
             put(reply, 'when', opt(text));
             put(reply, 'fields', fields());
@@ -189,63 +194,67 @@ function gen(r: Rng) {
           }),
         ),
       );
-      put(c, 'errors', codes());
+      put(contract, 'errors', codes());
 
-      return c;
+      return contract;
     },
     async: () => {
-      const c = { ...base('async'), name: r.pick(['', 'OrderCreated']), direction: dir() };
-
-      put(c, 'channel', opt(text));
-      put(c, 'headers', fields());
-      put(c, 'payload', fields());
-      put(c, 'example', opt(text));
-      put(c, 'errors', codes());
-
-      return c;
-    },
-    data: () => {
-      const c = {
-        ...base('data'),
-        operation: r.pick(DATA_OPERATIONS),
-        object: r.pick(['', 'orders']),
+      const contract = {
+        ...base('async'),
+        name: random.pick(['', 'OrderCreated']),
+        direction: dir(),
       };
 
-      put(c, 'condition', fields());
-      put(c, 'conditionText', opt(text));
-      put(c, 'data', fields());
-      put(c, 'result', fields());
-      put(c, 'example', opt(text));
-      put(c, 'errors', codes());
-      put(c, 'consistency', opt(text));
+      put(contract, 'channel', opt(text));
+      put(contract, 'headers', fields());
+      put(contract, 'payload', fields());
+      put(contract, 'example', opt(text));
+      put(contract, 'errors', codes());
 
-      return c;
+      return contract;
+    },
+    data: () => {
+      const contract = {
+        ...base('data'),
+        operation: random.pick(DATA_OPERATIONS),
+        object: random.pick(['', 'orders']),
+      };
+
+      put(contract, 'condition', fields());
+      put(contract, 'conditionText', opt(text));
+      put(contract, 'data', fields());
+      put(contract, 'result', fields());
+      put(contract, 'example', opt(text));
+      put(contract, 'errors', codes());
+      put(contract, 'consistency', opt(text));
+
+      return contract;
     },
     generic: () => {
-      const c = { ...base('generic'), operation: r.pick(['', 'Upload']) };
+      const contract = { ...base('generic'), operation: random.pick(['', 'Upload']) };
 
-      put(c, 'input', fields());
-      put(c, 'output', fields());
-      put(c, 'inputExample', opt(text));
-      put(c, 'outputExample', opt(text));
-      put(c, 'errors', codes());
+      put(contract, 'input', fields());
+      put(contract, 'output', fields());
+      put(contract, 'inputExample', opt(text));
+      put(contract, 'outputExample', opt(text));
+      put(contract, 'errors', codes());
 
-      return c;
+      return contract;
     },
   };
-  const contract = () => makers[r.pick(CONTRACT_FORM_KEYS)]!();
+  const createContract = () => makers[random.pick(CONTRACT_FORM_KEYS)]!();
   // Breaks one contract in a way that the full schema must notice but the envelope must not.
-  const damage = (c: Json): Json => {
-    const keys = Object.keys(c).filter((k) => k !== 'form');
-    const copy = { ...c };
+  const damage = (contract: Json): Json => {
+    const keys = Object.keys(contract).filter((keyName) => keyName !== 'form');
+    const copy = { ...contract };
 
-    switch (r.int(4)) {
+    switch (random.int(4)) {
       case 0:
-        delete copy[r.pick(keys)];
+        delete copy[random.pick(keys)];
 
         return copy;
       case 1:
-        copy[r.pick(keys)] = r.pick([7, null, [], {}, true]);
+        copy[random.pick(keys)] = random.pick([7, null, [], {}, true]);
 
         return copy;
       case 2:
@@ -260,34 +269,34 @@ function gen(r: Rng) {
   const doc = (damaged: boolean): Json => {
     const edges: Record<string, unknown[]> = {};
     // 1 to 4 edges, never none; most edges hold a few contracts, some up to 20
-    const edgeCount = 1 + r.int(4);
+    const edgeCount = 1 + random.int(4);
 
-    for (let e = 0; e < edgeCount; e++) {
-      const size = r.chance(0.3) ? 6 + r.int(15) : 1 + r.int(5);
+    for (let index = 0; index < edgeCount; index++) {
+      const size = random.chance(0.3) ? 6 + random.int(15) : 1 + random.int(5);
 
       edges[id('e')] = Array.from({ length: size }, () => {
-        const c = contract();
+        const contract = createContract();
 
-        return damaged && r.chance(0.4) ? damage(c) : c;
+        return damaged && random.chance(0.4) ? damage(contract) : contract;
       });
     }
 
     const out: Json = { formatVersion: 1, schemaId: id('sch'), edges };
 
-    if (r.chance(0.3)) {
+    if (random.chance(0.3)) {
       out.futureKey = { a: [1] };
     }
 
     return out;
   };
 
-  return { doc, contract };
+  return { doc, contract: createContract };
 }
 
 describe('ContractDocSchema and ContractsFileSchema', () => {
-  const r = rng(460);
-  const g = gen(r);
-  const docs = Array.from({ length: 400 }, (_, i) => g.doc(i % 2 === 1));
+  const random = rng(460);
+  const generated = gen(random);
+  const docs = Array.from({ length: 400 }, (_, i) => generated.doc(i % 2 === 1));
 
   it('whatever passes the full schema passes the envelope (property over 400 random documents)', () => {
     let full = 0;
@@ -334,37 +343,41 @@ describe('ContractDocSchema and ContractsFileSchema', () => {
 
   it('the sample is not hollow: few empty documents, edges of up to 20 contracts, mostly more than 5 somewhere', () => {
     const sizes = docs
-      .flatMap((d) => Object.values(d.edges as Record<string, unknown[]>))
-      .map((l) => l.length);
-    const empty = docs.filter((d) =>
-      Object.values(d.edges as Record<string, unknown[]>).every((l) => l.length === 0),
+      .flatMap((doc) => Object.values(doc.edges as Record<string, unknown[]>))
+      .map((list) => list.length);
+    const empty = docs.filter((doc) =>
+      Object.values(doc.edges as Record<string, unknown[]>).every((list) => list.length === 0),
     );
-    const full = docs.filter((d) => ContractDocSchema.safeParse(d).success);
+    const full = docs.filter((doc) => ContractDocSchema.safeParse(doc).success);
 
     expect(full.length).toBeGreaterThanOrEqual(100);
-    expect(empty.filter((d) => full.includes(d)).length).toBeLessThanOrEqual(full.length * 0.1);
+    expect(empty.filter((item) => full.includes(item)).length).toBeLessThanOrEqual(
+      full.length * 0.1,
+    );
     expect(Math.max(...sizes)).toBe(20);
-    expect(sizes.filter((n) => n > 5).length).toBeGreaterThanOrEqual(50);
+    expect(sizes.filter((size) => size > 5).length).toBeGreaterThanOrEqual(50);
   });
 
   it('every key of every form and of every part is written at least once by a clean contract', () => {
     type PartName = keyof typeof CONTRACT_PART_KEYS;
     const seenForm = new Map<string, Set<string>>();
     const seenPart = new Map<PartName, Set<string>>();
-    const mark = <K>(m: Map<K, Set<string>>, k: K, o: Json) => {
-      const set = m.get(k) ?? new Set<string>();
+    const mark = <Key>(seen: Map<Key, Set<string>>, keyName: Key, value: Json) => {
+      const set = seen.get(keyName) ?? new Set<string>();
 
-      for (const key of Object.keys(o)) {
+      for (const key of Object.keys(value)) {
         set.add(key);
       }
 
-      m.set(k, set);
+      seen.set(keyName, set);
     };
 
-    const arr = (v: unknown): Json[] => (Array.isArray(v) ? (v as Json[]) : []);
-    const one = (v: unknown): Json[] =>
-      v && typeof v === 'object' && !Array.isArray(v) ? [v as Json] : [];
-    const fieldsIn = (v: unknown) => arr(v).forEach((f) => mark(seenPart, 'field', f));
+    const arr = (diagonals: unknown): Json[] =>
+      Array.isArray(diagonals) ? (diagonals as Json[]) : [];
+    const one = (value: unknown): Json[] =>
+      value && typeof value === 'object' && !Array.isArray(value) ? [value as Json] : [];
+    const fieldsIn = (value: unknown) =>
+      arr(value).forEach((field) => mark(seenPart, 'field', field));
     const FIELD_BLOCKS = [
       'pathParams',
       'query',
@@ -386,38 +399,38 @@ describe('ContractDocSchema and ContractsFileSchema', () => {
             continue;
           }
 
-          const c = raw as Json;
+          const contract = raw as Json;
 
-          mark(seenForm, c.form as string, c);
-          one(c.responsibility).forEach((o) => mark(seenPart, 'responsibility', o));
-          FIELD_BLOCKS.forEach((k) => fieldsIn(c[k]));
+          mark(seenForm, contract.form as string, contract);
+          one(contract.responsibility).forEach((value) => mark(seenPart, 'responsibility', value));
+          FIELD_BLOCKS.forEach((fieldBlock) => fieldsIn(contract[fieldBlock]));
 
-          if (c.form === 'http') {
-            for (const res of arr(c.responses)) {
+          if (contract.form === 'http') {
+            for (const res of arr(contract.responses)) {
               mark(seenPart, 'httpResponse', res);
               fieldsIn(res.headers);
               fieldsIn(res.body);
             }
           }
 
-          if (c.form === 'grpc') {
-            for (const part of [...one(c.request), ...one(c.response)]) {
+          if (contract.form === 'grpc') {
+            for (const part of [...one(contract.request), ...one(contract.response)]) {
               mark(seenPart, 'grpcPart', part);
               fieldsIn(part.fields);
             }
 
-            arr(c.errors).forEach((e) => mark(seenPart, 'grpcError', e));
+            arr(contract.errors).forEach((grpcError) => mark(seenPart, 'grpcError', grpcError));
           } else {
-            arr(c.errors).forEach((e) => mark(seenPart, 'code', e));
+            arr(contract.errors).forEach((grpcError) => mark(seenPart, 'code', grpcError));
           }
 
-          if (c.form === 'websocket') {
-            one(c.message).forEach((m) => {
-              mark(seenPart, 'wsMessage', m);
-              fieldsIn(m.fields);
+          if (contract.form === 'websocket') {
+            one(contract.message).forEach((message) => {
+              mark(seenPart, 'wsMessage', message);
+              fieldsIn(message.fields);
             });
 
-            for (const reply of arr(c.replies)) {
+            for (const reply of arr(contract.replies)) {
               mark(seenPart, 'wsReply', reply);
               fieldsIn(reply.fields);
             }

@@ -24,39 +24,42 @@ async function setup() {
   return { storage, project: p2, schema };
 }
 
-const badSchema = (id: string, role: 'node' | 'edge', schemaId: string) =>
-  JSON.stringify(
-    {
-      formatVersion: 1,
-      id: schemaId,
-      kind: 'architecture',
-      name: 'Bad',
-      nodes:
-        role === 'node'
-          ? [
-              { id, type: 'service', name: 'A' },
-              { id: 'n_b', type: 'service', name: 'B' },
-            ]
-          : [
-              { id: 'n_a', type: 'service', name: 'A' },
-              { id: 'n_b', type: 'service', name: 'B' },
-            ],
-      edges: [
-        {
-          id: role === 'edge' ? id : 'e_1',
-          type: 'http',
-          from: { node: role === 'node' ? id : 'n_a' },
-          to: { node: 'n_b' },
-        },
-      ],
-      layout: { nodes: {}, edges: {} },
-    },
-    null,
-    2,
-  ) + '\n';
+function badSchema(id: string, role: 'node' | 'edge', schemaId: string) {
+  return (
+    JSON.stringify(
+      {
+        formatVersion: 1,
+        id: schemaId,
+        kind: 'architecture',
+        name: 'Bad',
+        nodes:
+          role === 'node'
+            ? [
+                { id, type: 'service', name: 'A' },
+                { id: 'n_b', type: 'service', name: 'B' },
+              ]
+            : [
+                { id: 'n_a', type: 'service', name: 'A' },
+                { id: 'n_b', type: 'service', name: 'B' },
+              ],
+        edges: [
+          {
+            id: role === 'edge' ? id : 'e_1',
+            type: 'http',
+            from: { node: role === 'node' ? id : 'n_a' },
+            to: { node: 'n_b' },
+          },
+        ],
+        layout: { nodes: {}, edges: {} },
+      },
+      null,
+      2,
+    ) + '\n'
+  );
+}
 
 describe('SSD-190: файл с зарезервированным id отклоняется и остаётся байт в байт прежним', () => {
-  for (const id of RESERVED.filter((r) => r !== '__proto__')) {
+  for (const id of RESERVED.filter((reserved) => reserved !== '__proto__')) {
     for (const role of ['node', 'edge'] as const) {
       it(`id ${role === 'node' ? 'узла' : 'связи'} "${id}": loadSchema даёт corrupt с reserved_id, переименование отказывает, файл схемы и project.json не изменены`, async () => {
         const { storage, project, schema } = await setup();
@@ -68,25 +71,28 @@ describe('SSD-190: файл с зарезервированным id откло�
         const manifestPath = storage.join(project.dir, 'project.json');
         const manifestBefore = await storage.readText(manifestPath);
         const filesBefore = (await storage.list(storage.join(project.dir, 'schemas'))).map(
-          (e) => e.name,
+          (listedEntry) => listedEntry.name,
         );
 
-        const r = await loadSchema(storage, project, schema.id);
+        const sheet = await loadSchema(storage, project, schema.id);
 
-        expect(r.ok).toBe(false);
+        expect(sheet.ok).toBe(false);
 
-        if (r.ok) {
+        if (sheet.ok) {
           return;
         }
 
-        expect(r.error.code).toBe('corrupt');
+        expect(sheet.error.code).toBe('corrupt');
         const fe = (
-          r.error as { formatErrors?: { code: string; message: string; path?: string }[] }
+          sheet.error as { formatErrors?: { code: string; message: string; path?: string }[] }
         ).formatErrors!;
 
-        expect(fe.some((e) => e.code === 'reserved_id' && e.message.includes(`"${id}"`))).toBe(
-          true,
-        );
+        expect(
+          fe.some(
+            (listedEntry) =>
+              listedEntry.code === 'reserved_id' && listedEntry.message.includes(`"${id}"`),
+          ),
+        ).toBe(true);
 
         const rn = await renameSchema(
           { adapter: storage, project },
@@ -96,7 +102,9 @@ describe('SSD-190: файл с зарезервированным id откло�
         expect(rn.ok).toBe(false);
         expect(await storage.readText(path)).toBe(bad);
         expect(await storage.readText(manifestPath)).toBe(manifestBefore);
-        const files = (await storage.list(storage.join(project.dir, 'schemas'))).map((e) => e.name);
+        const files = (await storage.list(storage.join(project.dir, 'schemas'))).map(
+          (listedEntry) => listedEntry.name,
+        );
 
         expect(files).toEqual(filesBefore);
         expect(files.length).toBe(1);
@@ -133,12 +141,12 @@ describe('SSD-190: файл с зарезервированным id откло�
     const path = storage.join(project.dir, project.manifest.schemas[0]!.file);
 
     await storage.writeText(path, badSchema('n_ok', 'node', 'constructor'));
-    const r = await loadSchema(storage, project, schema.id);
+    const sheet = await loadSchema(storage, project, schema.id);
 
-    expect(r.ok).toBe(false);
+    expect(sheet.ok).toBe(false);
   });
 
-  for (const id of RESERVED.filter((r) => r !== '__proto__')) {
+  for (const id of RESERVED.filter((reserved) => reserved !== '__proto__')) {
     it(`project.json с id схемы "${id}": openProject и listProjects сообщают corrupt, файл не изменён`, async () => {
       const { storage, project } = await setup();
       const manifestPath = storage.join(project.dir, 'project.json');
@@ -148,18 +156,18 @@ describe('SSD-190: файл с зарезервированным id откло�
       const text = JSON.stringify(doc, null, 2) + '\n';
 
       await storage.writeText(manifestPath, text);
-      const o = await openProject(storage, project.dir);
+      const reopened = await openProject(storage, project.dir);
 
-      expect(o.ok).toBe(false);
+      expect(reopened.ok).toBe(false);
 
-      if (!o.ok) {
-        expect(o.error.code).toBe('corrupt');
+      if (!reopened.ok) {
+        expect(reopened.error.code).toBe('corrupt');
       }
 
-      const l = unwrap(await listProjects(storage, ROOT));
+      const list = unwrap(await listProjects(storage, ROOT));
 
-      expect(l.length).toBe(1);
-      expect('error' in l[0]!).toBe(true);
+      expect(list.length).toBe(1);
+      expect('error' in list[0]!).toBe(true);
       expect(await storage.readText(manifestPath)).toBe(text);
     });
   }
@@ -171,11 +179,11 @@ describe('SSD-190: файл с зарезервированным id откло�
 
     doc.id = 'constructor';
     await storage.writeText(manifestPath, JSON.stringify(doc, null, 2) + '\n');
-    const o = await openProject(storage, project.dir);
+    const reopened = await openProject(storage, project.dir);
 
     // Резервируются id узлов, связей и схем проекта; собственный id проекта ключом нигде не служит.
-    expect(o.ok).toBe(true);
-    const next = unwrap(o);
+    expect(reopened.ok).toBe(true);
+    const next = unwrap(reopened);
     const s2 = unwrap(await createSchema({ adapter: storage, project: next }, 'S2'));
 
     expect(s2.schema.id.startsWith('sch_')).toBe(true);

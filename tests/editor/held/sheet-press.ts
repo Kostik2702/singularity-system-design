@@ -5,7 +5,7 @@ const BITS = { left: 1, right: 2, middle: 4 } as const;
 
 type Button = keyof typeof BITS;
 
-export function mouse() {
+export function mountMouse() {
   document.body.innerHTML = `<button id="header"></button><aside><button id="list"></button></aside>
     <div class="react-flow"><div id="pane"></div><div class="react-flow__node"><i id="node"></i></div></div>
     <div data-keeps-schema><button id="inspector"></button></div>
@@ -49,8 +49,10 @@ export function mouse() {
       await later();
     },
     /** The release never reaches the page. */
-    lose: () => void (buttons = 0),
+    lose: () => {
+      buttons = 0;
+    },
   };
 }
 
-export type Mouse = ReturnType<typeof mouse>;
+export type Mouse = ReturnType<typeof mountMouse>;

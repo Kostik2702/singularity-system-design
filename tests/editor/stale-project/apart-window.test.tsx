@@ -8,11 +8,11 @@ import {
   REMOVED,
   TEXT,
   TITLE,
-  W,
-  X,
+  SCHEMA_W,
+  SCHEMA_X,
   XC,
-  Y,
-  Z,
+  SCHEMA_Y,
+  SCHEMA_Z,
   active,
   alerts,
   answer,
@@ -68,14 +68,14 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
     {
       what: 'moves a node and waits',
       autosave: true,
-      file: X.file,
+      file: SCHEMA_X.file,
       open: 'Заказы',
       act: async () => move(),
     },
     {
       what: 'moves a node and saves',
       autosave: false,
-      file: X.file,
+      file: SCHEMA_X.file,
       open: 'Заказы',
       act: async ({ user }) => {
         const x = move();
@@ -88,7 +88,7 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
     {
       what: 'edits a contract only',
       autosave: true,
-      file: X.file,
+      file: SCHEMA_X.file,
       open: 'Заказы',
       act: async () => {
         retitle('изменён');
@@ -107,7 +107,7 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
     {
       what: 'moves a node and goes to Y at once',
       autosave: true,
-      file: X.file,
+      file: SCHEMA_X.file,
       open: 'Оплата',
       act: async ({ user }) => {
         const x = move();
@@ -120,7 +120,7 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
     {
       what: 'moves a node, goes to Y and answers «Сохранить»',
       autosave: false,
-      file: X.file,
+      file: SCHEMA_X.file,
       open: 'Оплата',
       act: async ({ user }) => {
         const x = move();
@@ -134,7 +134,7 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
     {
       what: 'moves a node and makes a schema at once',
       autosave: true,
-      file: X.file,
+      file: SCHEMA_X.file,
       open: 'Новая',
       act: async ({ user }) => {
         const x = move();
@@ -149,7 +149,7 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
     {
       what: 'moves a node and picks Z, taken away as well',
       autosave: true,
-      file: X.file,
+      file: SCHEMA_X.file,
       open: 'Заказы',
       act: async ({ user }) => {
         const x = move();
@@ -172,7 +172,7 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
 
     const both = row.what.includes('Z, taken');
 
-    await takeOut(room.w, X, ...(both ? [Z] : []));
+    await takeOut(room.w, SCHEMA_X, ...(both ? [SCHEMA_Z] : []));
     const other = row.taken ? await layW(room.w) : null;
     const x = await row.act(room);
     const shown = await comes();
@@ -191,8 +191,8 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
     }
 
     if (other !== null) {
-      expect(await room.w.get(X.file)).toBe(other);
-      await recorded(room.w, W.file, { ...X, id: W.id });
+      expect(await room.w.get(SCHEMA_X.file)).toBe(other);
+      await recorded(room.w, SCHEMA_W.file, { ...SCHEMA_X, id: SCHEMA_W.id });
     }
 
     if (!contracts) {
@@ -213,9 +213,9 @@ describe('S-2: the text in three languages, the name letter for letter', () => {
     ['en', '<b>Orders</b> {{name}}'],
     ['uk', 'Замовлення $t(common.delete)'],
   ])('%s: %s', async (language, name) => {
-    const { w } = await enter({ language, seeds: [{ ...X, name }, Y] });
+    const { w } = await enter({ language, seeds: [{ ...SCHEMA_X, name }, SCHEMA_Y] });
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     move();
     const shown = await comes();
 
@@ -224,7 +224,7 @@ describe('S-2: the text in three languages, the name letter for letter', () => {
     expect(
       within(shown)
         .getAllByRole('button')
-        .map((b) => b.textContent)
+        .map((element) => element.textContent)
         .sort(),
     ).toEqual([DELETE[language], KEEP[language]].sort());
   });
@@ -241,11 +241,11 @@ describe('S-3: nothing was saved separately: no window and no bar', () => {
     const { w, user, seen } = await enter();
 
     if (what === 'file') {
-      await w.remove(X.file);
+      await w.remove(SCHEMA_X.file);
     }
 
     if (what === 'entry') {
-      await w.edit((all) => all.filter((e) => e.id !== X.id));
+      await w.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
     }
 
     if (what === 'manifest') {
@@ -253,7 +253,7 @@ describe('S-3: nothing was saved separately: no window and no bar', () => {
     }
 
     if (what === 'back') {
-      const taken = await takeOut(w, X);
+      const taken = await takeOut(w, SCHEMA_X);
 
       await learn(user);
       await barComes();
@@ -262,7 +262,7 @@ describe('S-3: nothing was saved separately: no window and no bar', () => {
 
     const x = move();
 
-    await placed(w, X.file, x);
+    await placed(w, SCHEMA_X.file, x);
     await is('saved');
     await settle();
     await recorded(w);
@@ -270,7 +270,7 @@ describe('S-3: nothing was saved separately: no window and no bar', () => {
     expect(seen.windows).toEqual([]);
     expect(bars()).toEqual([]);
     // the control: the same screen shows the window when X is really away
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     move();
     await comes();
   });
@@ -280,14 +280,14 @@ describe('S-4: the save passed not at once: one window, and only after it', () =
   it.each([
     [1, 'project.json'],
     [3, 'project.json'],
-    [1, X.file],
+    [1, SCHEMA_X.file],
     [1, XC],
   ])('%s time(s) %s is refused', async (times, file) => {
     const { w, tap, user, seen } = await enter({ autosave: false });
 
     await toContracts();
     await ready();
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     tap.break('writeText', file);
     const x = move();
 
@@ -304,7 +304,7 @@ describe('S-4: the save passed not at once: one window, and only after it', () =
     tap.mend();
     await ctrlS(user);
     await comes();
-    expect(await placeOf(w, X.file)).toBe(x);
+    expect(await placeOf(w, SCHEMA_X.file)).toBe(x);
     expect(await titleOf(w)).toBe('цел');
     await recorded(w);
     await keep(user);
@@ -318,19 +318,19 @@ describe('S-4: the save passed not at once: one window, and only after it', () =
 
 it('S-5: X was put back outside between the refusal and the repeat: no window, no bar', async () => {
   const { w, tap, user, seen } = await enter({ autosave: false });
-  const taken = await takeOut(w, X);
+  const taken = await takeOut(w, SCHEMA_X);
 
   failTimes(tap, 'writeText', 'project.json', 1);
   const x = move();
 
   await save(user);
   await is('error');
-  expect(await placeOf(w, X.file)).toBe(x);
+  expect(await placeOf(w, SCHEMA_X.file)).toBe(x);
   await putBack(w, taken);
   await save(user);
   await is('saved');
   await settle();
-  expect(await placeOf(w, X.file)).toBe(x);
+  expect(await placeOf(w, SCHEMA_X.file)).toBe(x);
   await recorded(w);
   expect(seen.windows).toEqual([]);
   expect(bars()).toEqual([]);
@@ -340,15 +340,15 @@ describe('S-6: several returns: the windows come one by one', () => {
   it('X came back twice while the focus was in a field: one window', async () => {
     const { w, user, seen } = await enter();
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     move();
     await user.click(screen.getByTestId('create-schema'));
     await placedBack(w);
     await settle();
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     const x = move();
 
-    await placed(w, X.file, x);
+    await placed(w, SCHEMA_X.file, x);
     await is('saved');
     await settle();
     expect(seen.windows).toEqual([]);
@@ -363,7 +363,7 @@ describe('S-6: several returns: the windows come one by one', () => {
     const { w, user, seen } = await enter();
 
     for (const count of [1, 2]) {
-      await takeOut(w, X);
+      await takeOut(w, SCHEMA_X);
       move();
       await comes();
       await keep(user);
@@ -375,15 +375,15 @@ describe('S-6: several returns: the windows come one by one', () => {
   it('X came back on the way to Y, Y came back as well: «Заказы», then «Оплата»', async () => {
     const { w, user, seen } = await enter();
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     move();
     await select(user, 'Оплата');
     down();
     await is('saved');
-    await takeOut(w, Y);
+    await takeOut(w, SCHEMA_Y);
     const y = move();
 
-    await placed(w, Y.file, y);
+    await placed(w, SCHEMA_Y.file, y);
     await is('saved');
     await settle();
     expect(seen.windows).toEqual([]);
@@ -402,12 +402,12 @@ describe('S-6: several returns: the windows come one by one', () => {
   it('more edits of X are written under the open window: still one', async () => {
     const { w, user, seen } = await enter();
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     move();
     await comes();
     const x = move();
 
-    await placed(w, X.file, x);
+    await placed(w, SCHEMA_X.file, x);
     await is('saved');
     await settle();
     expect(apart()).not.toBeNull();
@@ -421,7 +421,7 @@ describe('S-7: something happened to X while its window waited', () => {
   it('X was renamed: the window says the new name', async () => {
     const { w, user, seen } = await enter();
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     move();
     await openName(user, 'Заказы');
     await placedBack(w);
@@ -437,7 +437,7 @@ describe('S-7: something happened to X while its window waited', () => {
   it('X was deleted: no window, X is nowhere', async () => {
     const { w, user, seen } = await enter();
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     move();
     await user.click(within(item('Заказы')).getByRole('button', { name: DELETE.ru }));
     await placedBack(w);
@@ -445,18 +445,18 @@ describe('S-7: something happened to X while its window waited', () => {
     await waitFor(() => expect(listed()).toEqual(['Оплата', 'Доставка']));
     await settle();
     expect(seen.windows).toEqual([]);
-    expect(await w.has(X.file)).toBe(false);
-    expect((await w.entries()).map((e) => e.id)).toEqual([Y.id, Z.id]);
+    expect(await w.has(SCHEMA_X.file)).toBe(false);
+    expect((await w.entries()).map((entry) => entry.id)).toEqual([SCHEMA_Y.id, SCHEMA_Z.id]);
   });
 
   it('X was taken away again: the bar and no window; one window after the next edit', async () => {
     const { w, user, seen } = await enter();
 
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     move();
     await openName(user, 'Доставка');
     await placedBack(w);
-    await takeOut(w, X);
+    await takeOut(w, SCHEMA_X);
     await user.clear(nameField());
     await user.type(nameField(), 'Склады{Enter}');
     await barComes();
@@ -472,10 +472,14 @@ describe('S-7: something happened to X while its window waited', () => {
 });
 
 /** X lies on the disk again, written by this window, and nothing is unsaved. */
-async function placedBack(w: Room['w']) {
-  await waitFor(async () => expect((await w.entries()).some((e) => e.id === X.id)).toBe(true), {
-    timeout: 8000,
-  });
+async function placedBack(world: Room['w']) {
+  await waitFor(
+    async () =>
+      expect((await world.entries()).some((entry) => entry.id === SCHEMA_X.id)).toBe(true),
+    {
+      timeout: 8000,
+    },
+  );
   await is('saved');
   await act(async () => undefined);
 }

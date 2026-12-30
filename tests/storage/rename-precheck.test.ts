@@ -33,17 +33,21 @@ let goodManifest: string;
 let textA: string;
 let textB: string;
 
-const handMade = (value: unknown): string => `${JSON.stringify(value, null, 7)}\r\n\r\n`;
+function handMade(value: unknown): string {
+  return `${JSON.stringify(value, null, 7)}\r\n\r\n`;
+}
 
 beforeEach(async () => {
   backend = await createDiskBackend();
   const inner = backend.adapter;
   const made = unwrap(await createProject(inner, { root: backend.root, name: 'Chat' }, CLOCK_1));
-  const a = unwrap(await createSchema({ adapter: inner, project: made }, 'Alpha', CLOCK_1));
-  const b = unwrap(await createSchema({ adapter: inner, project: a.project }, 'Beta', CLOCK_1));
+  const first = unwrap(await createSchema({ adapter: inner, project: made }, 'Alpha', CLOCK_1));
+  const second = unwrap(
+    await createSchema({ adapter: inner, project: first.project }, 'Beta', CLOCK_1),
+  );
 
-  idA = a.schema.id;
-  idB = b.schema.id;
+  idA = first.schema.id;
+  idB = second.schema.id;
   manifest = path.join(made.dir, 'project.json');
   fileA = path.join(made.dir, 'schemas/alpha.json');
   fileB = path.join(made.dir, 'schemas/beta.json');
@@ -82,10 +86,10 @@ interface Mark {
 async function marks(): Promise<Record<string, Mark>> {
   const out: Record<string, Mark> = {};
   const walk = async (at: string): Promise<void> => {
-    const { ino, mtimeNs, ...stat } = await fs.lstat(at, { bigint: true }).then((s) => ({
-      ino: s.ino,
-      mtimeNs: s.mtimeNs,
-      dir: s.isDirectory(),
+    const { ino, mtimeNs, ...stat } = await fs.lstat(at, { bigint: true }).then((stats) => ({
+      ino: stats.ino,
+      mtimeNs: stats.mtimeNs,
+      dir: stats.isDirectory(),
     }));
 
     if (stat.dir) {
@@ -100,7 +104,7 @@ async function marks(): Promise<Record<string, Mark>> {
       return;
     }
 
-    const bytes = await fs.readFile(at, 'latin1').catch((e: { code: string }) => e.code);
+    const bytes = await fs.readFile(at, 'latin1').catch((error: { code: string }) => error.code);
 
     out[path.relative(project.dir, at)] = { ino, mtimeNs, bytes };
   };
@@ -117,12 +121,21 @@ async function age(): Promise<void> {
   }
 }
 
-const mutations = () => storage.log.filter(({ op }) => MUTATIONS.includes(op));
-const rename = (id: string, name: string, clock = CLOCK_2) =>
-  renameSchema({ adapter: storage, project }, { schemaId: id, name }, clock);
-const entriesOnDisk = async () =>
-  json(await fs.readFile(manifest, 'utf8'))['schemas'] as Record<string, unknown>[];
-const nameInFile = async (file: string) => json(await fs.readFile(file, 'utf8'))['name'];
+function mutations() {
+  return storage.log.filter(({ op }) => MUTATIONS.includes(op));
+}
+
+function rename(id: string, name: string, clock = CLOCK_2) {
+  return renameSchema({ adapter: storage, project }, { schemaId: id, name }, clock);
+}
+
+async function entriesOnDisk() {
+  return json(await fs.readFile(manifest, 'utf8'))['schemas'] as Record<string, unknown>[];
+}
+
+async function nameInFile(file: string) {
+  return json(await fs.readFile(file, 'utf8'))['name'];
+}
 
 type Reason = 'corrupt' | 'newer_version' | 'io';
 const BREAKAGES: { name: string; reason: Reason; apply: () => Promise<void> }[] = [
@@ -193,7 +206,7 @@ describe.each(BREAKAGES)('renameSchema, project.json is $name', ({ reason, apply
     unwrap(await rename(idA, 'Renamed'));
 
     expect(await nameInFile(fileA)).toBe('Renamed');
-    expect((await entriesOnDisk()).map((e) => [e['id'], e['name']])).toEqual([
+    expect((await entriesOnDisk()).map((entry) => [entry['id'], entry['name']])).toEqual([
       [idA, 'Renamed'],
       [idB, 'Beta'],
     ]);
@@ -310,7 +323,7 @@ describe('renameSchema, project.json is readable or absent', () => {
 
     const entries = await entriesOnDisk();
 
-    expect(entries.map((e) => e['name'])).toEqual(['Renamed', 'Beta', 'Theirs']);
+    expect(entries.map((entry) => entry['name'])).toEqual(['Renamed', 'Beta', 'Theirs']);
     expect(entries[2]).toEqual(theirs);
   });
 
@@ -320,7 +333,7 @@ describe('renameSchema, project.json is readable or absent', () => {
     unwrap(await rename(idA, 'Renamed'));
 
     expect(await nameInFile(fileA)).toBe('Renamed');
-    expect((await entriesOnDisk()).map((e) => e['name'])).toEqual(['Renamed', 'Beta']);
+    expect((await entriesOnDisk()).map((entry) => entry['name'])).toEqual(['Renamed', 'Beta']);
     expect(json(await fs.readFile(manifest, 'utf8'))['xProject']).toEqual({ keep: true });
   });
 
@@ -351,7 +364,7 @@ describe('renameSchema, project.json is readable or absent', () => {
 
     expect(mutations().map((call) => call.path)).toEqual([fileA, manifest, fileA, manifest]);
     expect(await nameInFile(fileA)).toBe('Two');
-    expect((await entriesOnDisk()).map((e) => e['name'])).toEqual(['Two', 'Beta']);
+    expect((await entriesOnDisk()).map((entry) => entry['name'])).toEqual(['Two', 'Beta']);
   });
 });
 

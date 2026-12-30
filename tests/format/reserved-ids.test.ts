@@ -20,7 +20,7 @@ const HOLDERS = [
 const RESERVED = ['__proto__', 'constructor', 'prototype'] as const;
 // Собственные имена Object.prototype в этой среде (список берётся из среды как инструмент; оракул поверх него написан руками).
 const PROTO_KEYS = Object.getOwnPropertyNames(Object.prototype).filter(
-  (k) => !(RESERVED as readonly string[]).includes(k),
+  (name) => !(RESERVED as readonly string[]).includes(name),
 );
 const LOOKALIKES = [
   'Constructor',
@@ -39,22 +39,22 @@ const LOOKALIKES = [
   'сonstructor', // первая буква кириллическая
 ];
 
-const schemaText = (o: {
+function schemaText(options: {
   nodes?: string[];
   edges?: string[];
   layoutNodes?: Record<string, unknown>;
   layoutEdges?: Record<string, unknown>;
   extraNode?: Record<string, unknown>;
-}): string => {
-  const nodes = (o.nodes ?? ['n_a', 'n_b']).map((id) => ({
+}): string {
+  const nodes = (options.nodes ?? ['n_a', 'n_b']).map((id) => ({
     id,
     type: 'service',
     name: id,
-    ...(o.extraNode ?? {}),
+    ...(options.extraNode ?? {}),
   }));
   const first = nodes[0]?.id ?? 'n_a';
   const last = nodes[nodes.length - 1]?.id ?? 'n_b';
-  const edges = (o.edges ?? ['e_1']).map((id) => ({
+  const edges = (options.edges ?? ['e_1']).map((id) => ({
     id,
     type: 'http',
     from: { node: first },
@@ -68,46 +68,53 @@ const schemaText = (o: {
     name: 'T',
     nodes,
     edges,
-    layout: { nodes: o.layoutNodes ?? {}, edges: o.layoutEdges ?? {} },
+    layout: { nodes: options.layoutNodes ?? {}, edges: options.layoutEdges ?? {} },
   });
-};
+}
 
 // Собственный ключ (в том числе "__proto__") без обращения к сеттеру прототипа
-const own = (key: string, value: unknown): Record<string, unknown> => {
-  const o: Record<string, unknown> = {};
+function own(key: string, value: unknown): Record<string, unknown> {
+  const record: Record<string, unknown> = {};
 
-  Object.defineProperty(o, key, { value, enumerable: true, writable: true, configurable: true });
+  Object.defineProperty(record, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
 
-  return o;
-};
+  return record;
+}
 
 describe('SSD-190: зарезервированные id отклоняются, остальные — обычные', () => {
   for (const id of RESERVED) {
     it(`id узла "${id}": reserved_id с этим id в сообщении, путь nodes[1].id`, () => {
-      const r = parseSchemaFile(schemaText({ nodes: ['n_a', id], edges: ['e_1'] }));
+      const result = parseSchemaFile(schemaText({ nodes: ['n_a', id], edges: ['e_1'] }));
 
-      expect(r.ok).toBe(false);
+      expect(result.ok).toBe(false);
 
-      if (r.ok) {
+      if (result.ok) {
         return;
       }
 
-      const hit = r.errors.filter((e) => e.code === 'reserved_id');
+      const hit = result.errors.filter((error) => error.code === 'reserved_id');
 
       expect(hit.length).toBeGreaterThanOrEqual(1);
       expect(hit[0]!.path).toBe('nodes[1].id');
       expect(hit[0]!.message).toContain(`"${id}"`);
     });
     it(`id связи "${id}": reserved_id, путь edges[1].id`, () => {
-      const r = parseSchemaFile(schemaText({ edges: ['e_0', id] }));
+      const result = parseSchemaFile(schemaText({ edges: ['e_0', id] }));
 
-      expect(r.ok).toBe(false);
+      expect(result.ok).toBe(false);
 
-      if (r.ok) {
+      if (result.ok) {
         return;
       }
 
-      expect(r.errors.some((e) => e.code === 'reserved_id' && e.path === 'edges[1].id')).toBe(true);
+      expect(
+        result.errors.some((error) => error.code === 'reserved_id' && error.path === 'edges[1].id'),
+      ).toBe(true);
     });
     it(`id схемы в проекте "${id}": reserved_id, путь schemas[1].id`, () => {
       const text = JSON.stringify({
@@ -126,57 +133,59 @@ describe('SSD-190: зарезервированные id отклоняются,
           { id, file: 'schemas/b.schema.json', name: 'B', updatedAt: '2026-01-01T00:00:00.000Z' },
         ],
       });
-      const r = parseProjectFile(text);
+      const result = parseProjectFile(text);
 
-      expect(r.ok).toBe(false);
+      expect(result.ok).toBe(false);
 
-      if (r.ok) {
+      if (result.ok) {
         return;
       }
 
-      expect(r.errors.some((e) => e.code === 'reserved_id' && e.path === 'schemas[1].id')).toBe(
-        true,
-      );
+      expect(
+        result.errors.some(
+          (error) => error.code === 'reserved_id' && error.path === 'schemas[1].id',
+        ),
+      ).toBe(true);
     });
     it(`конец связи на отсутствующий узел "${id}": dangling_edge, а не исключение`, () => {
-      const t = JSON.parse(schemaText({})) as { edges: { from: { node: string } }[] };
+      const parsed = JSON.parse(schemaText({})) as { edges: { from: { node: string } }[] };
 
-      t.edges[0]!.from.node = id;
-      const r = parseSchemaFile(JSON.stringify(t));
+      parsed.edges[0]!.from.node = id;
+      const result = parseSchemaFile(JSON.stringify(parsed));
 
-      expect(r.ok).toBe(false);
+      expect(result.ok).toBe(false);
 
-      if (r.ok) {
+      if (result.ok) {
         return;
       }
 
-      expect(r.errors.map((e) => e.code)).toContain('dangling_edge');
+      expect(result.errors.map((error) => error.code)).toContain('dangling_edge');
     });
     it(`узел "${id}" дважды: сообщены и reserved_id, и duplicate_id`, () => {
-      const r = parseSchemaFile(schemaText({ nodes: [id, id, 'n_z'], edges: [] }));
+      const result = parseSchemaFile(schemaText({ nodes: [id, id, 'n_z'], edges: [] }));
 
-      expect(r.ok).toBe(false);
+      expect(result.ok).toBe(false);
 
-      if (r.ok) {
+      if (result.ok) {
         return;
       }
 
-      const codes = r.errors.map((e) => e.code);
+      const codes = result.errors.map((error) => error.code);
 
       expect(codes).toContain('reserved_id');
       expect(codes).toContain('duplicate_id');
     });
     it(`id "${id}" у узла и у связи сразу: файл отклонён`, () => {
-      const r = parseSchemaFile(schemaText({ nodes: ['n_a', id], edges: [id] }));
+      const result = parseSchemaFile(schemaText({ nodes: ['n_a', id], edges: [id] }));
 
-      expect(r.ok).toBe(false);
+      expect(result.ok).toBe(false);
     });
   }
 
   it('контроль: обычный id тем же построителем принимается (отклоняет не построитель)', () => {
-    const r = parseSchemaFile(schemaText({ nodes: ['n_a', 'n_z'], edges: ['e_1'] }));
+    const result = parseSchemaFile(schemaText({ nodes: ['n_a', 'n_z'], edges: ['e_1'] }));
 
-    expect(r.ok).toBe(true);
+    expect(result.ok).toBe(true);
   });
 
   for (const role of ['node', 'edge'] as const) {
@@ -194,19 +203,19 @@ describe('SSD-190: зарезервированные id отклоняются,
           Object.getOwnPropertyNames(Object.prototype).join(),
           Object.getOwnPropertyNames(Object.prototype.hasOwnProperty).join(),
         ];
-        const r = parseSchemaFile(text);
+        const result = parseSchemaFile(text);
 
-        expect(r.ok).toBe(true);
+        expect(result.ok).toBe(true);
 
-        if (!r.ok) {
+        if (!result.ok) {
           return;
         }
 
-        const map = role === 'node' ? r.data.layout.nodes : r.data.layout.edges;
+        const map = role === 'node' ? result.data.layout.nodes : result.data.layout.edges;
 
         expect(Object.hasOwn(map, id)).toBe(true);
-        expect(r.warnings).toEqual([]);
-        const out = serializeSchema(r.data);
+        expect(result.warnings).toEqual([]);
+        const out = serializeSchema(result.data);
         const again = parseSchemaFile(out);
 
         expect(again.ok).toBe(true);
@@ -215,7 +224,7 @@ describe('SSD-190: зарезервированные id отклоняются,
           return;
         }
 
-        expect(again.data).toEqual(r.data);
+        expect(again.data).toEqual(result.data);
         expect(serializeSchema(again.data)).toBe(out);
         const obj = JSON.parse(out) as { layout: { nodes: object; edges: object } };
 
@@ -236,24 +245,24 @@ describe('SSD-190: ключи раскладки без элемента', () =>
         layoutNodes: own(id, { x: 1, y: 2 }),
         layoutEdges: own(id, { waypoints: [] }),
       });
-      const r = parseSchemaFile(text);
+      const result = parseSchemaFile(text);
 
-      expect(r.ok).toBe(true);
+      expect(result.ok).toBe(true);
 
-      if (!r.ok) {
+      if (!result.ok) {
         return;
       }
 
-      const paths = r.warnings.map((w) => `${w.code}:${w.path}`).sort();
+      const paths = result.warnings.map((issue) => `${issue.code}:${issue.path}`).sort();
 
       expect(paths).toEqual([
         `orphan_layout:layout.edges.${id}`,
         `orphan_layout:layout.nodes.${id}`,
       ]);
-      expect(Object.hasOwn(r.data.layout.nodes, id)).toBe(false);
-      expect(Object.hasOwn(r.data.layout.edges, id)).toBe(false);
-      expect(Object.keys(r.data.layout.nodes)).toEqual([]);
-      const out = serializeSchema(r.data);
+      expect(Object.hasOwn(result.data.layout.nodes, id)).toBe(false);
+      expect(Object.hasOwn(result.data.layout.edges, id)).toBe(false);
+      expect(Object.keys(result.data.layout.nodes)).toEqual([]);
+      const out = serializeSchema(result.data);
 
       expect(JSON.parse(out).layout).toEqual({ nodes: {}, edges: {} });
     });
@@ -261,31 +270,31 @@ describe('SSD-190: ключи раскладки без элемента', () =>
 
   it('ключ раскладки "__proto__" без элемента сообщается (reserved_key), а не теряется молча', () => {
     const text = `{"formatVersion":1,"id":"s","kind":"architecture","name":"T","nodes":[],"edges":[],"layout":{"nodes":{"__proto__":{"x":1,"y":2}},"edges":{}}}`;
-    const r = parseSchemaFile(text);
+    const result = parseSchemaFile(text);
 
-    expect(r.ok).toBe(false);
+    expect(result.ok).toBe(false);
 
-    if (r.ok) {
+    if (result.ok) {
       return;
     }
 
-    expect(r.errors.map((e) => e.code)).toContain('reserved_key');
+    expect(result.errors.map((error) => error.code)).toContain('reserved_key');
   });
   it('запись раскладки настоящего узла "n_a" рядом с осиротевшей "constructor" сохраняется', () => {
-    const r = parseSchemaFile(
+    const result = parseSchemaFile(
       schemaText({
         layoutNodes: { ...own('constructor', { x: 1, y: 1 }), n_a: { x: 5, y: 6 } },
       }),
     );
 
-    expect(r.ok).toBe(true);
+    expect(result.ok).toBe(true);
 
-    if (!r.ok) {
+    if (!result.ok) {
       return;
     }
 
-    expect(r.data.layout.nodes).toEqual({ n_a: { x: 5, y: 6 } });
-    expect(r.warnings.length).toBe(1);
+    expect(result.data.layout.nodes).toEqual({ n_a: { x: 5, y: 6 } });
+    expect(result.warnings.length).toBe(1);
   });
 });
 
@@ -309,17 +318,17 @@ describe('SSD-190: незнакомые поля и ключи props с имен
       },
     } as Doc;
 
-    NAMES.forEach((k, i) => {
-      Object.defineProperty(doc, k, {
+    NAMES.forEach((name, i) => {
+      Object.defineProperty(doc, name, {
         value: `root-${i}`,
         enumerable: true,
         writable: true,
         configurable: true,
       });
 
-      for (const holder of HOLDERS.map((h) => sub(doc, h))) {
-        Object.defineProperty(holder, k, {
-          value: { deep: [i, k] },
+      for (const holder of HOLDERS.map((holderPath) => sub(doc, holderPath))) {
+        Object.defineProperty(holder, name, {
+          value: { deep: [i, name] },
           enumerable: true,
           writable: true,
           configurable: true,
@@ -327,24 +336,24 @@ describe('SSD-190: незнакомые поля и ключи props с имен
       }
     });
     const text = JSON.stringify(doc);
-    const r = parseSchemaFile(text);
+    const result = parseSchemaFile(text);
 
-    expect(r.ok).toBe(true);
+    expect(result.ok).toBe(true);
 
-    if (!r.ok) {
+    if (!result.ok) {
       return;
     }
 
-    const out = serializeSchema(r.data);
+    const out = serializeSchema(result.data);
     const parsedOut = JSON.parse(out) as Doc;
 
-    for (const [i, k] of NAMES.entries()) {
-      expect(Object.hasOwn(parsedOut, k)).toBe(true);
-      expect(parsedOut[k]).toBe(`root-${i}`);
+    for (const [i, key] of NAMES.entries()) {
+      expect(Object.hasOwn(parsedOut, key)).toBe(true);
+      expect(parsedOut[key]).toBe(`root-${i}`);
 
-      for (const h of HOLDERS.map((p) => sub(parsedOut, p))) {
-        expect(Object.hasOwn(h, k)).toBe(true);
-        expect(h[k]).toEqual({ deep: [i, k] });
+      for (const contractsDoc of HOLDERS.map((holderPath) => sub(parsedOut, holderPath))) {
+        expect(Object.hasOwn(contractsDoc, key)).toBe(true);
+        expect(contractsDoc[key]).toEqual({ deep: [i, key] });
       }
     }
 
@@ -377,15 +386,15 @@ describe('SSD-190: незнакомые поля и ключи props с имен
       edges: [{ id: 'e_1', type: 'http', from: { node: 'n_a' }, to: { node: 'n_b' }, props }],
       layout: { nodes: {}, edges: {} },
     });
-    const r = parseSchemaFile(text);
+    const result = parseSchemaFile(text);
 
-    expect(r.ok).toBe(true);
+    expect(result.ok).toBe(true);
 
-    if (!r.ok) {
+    if (!result.ok) {
       return;
     }
 
-    const out = JSON.parse(serializeSchema(r.data)) as Doc;
+    const out = JSON.parse(serializeSchema(result.data)) as Doc;
 
     expect(at(out, 'nodes.0.props')).toEqual(props);
     expect(Object.hasOwn(sub(out, 'nodes.0.props'), 'constructor')).toBe(true);
@@ -393,12 +402,12 @@ describe('SSD-190: незнакомые поля и ключи props с имен
   });
 
   it('reserved_key: "__proto__" как имя незнакомого поля по-прежнему отклоняется явно (решение SSD-188 не менялось)', () => {
-    const r = modelParseSchema(
+    const result = modelParseSchema(
       JSON.parse(
         `{"formatVersion":1,"id":"s","kind":"architecture","name":"T","nodes":[{"id":"n","type":"service","name":"N","__proto__":{"x":1}}],"edges":[],"layout":{"nodes":{},"edges":{}}}`,
       ),
     );
 
-    expect(r.ok).toBe(false);
+    expect(result.ok).toBe(false);
   });
 });

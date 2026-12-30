@@ -20,13 +20,16 @@ describe('Tag', () => {
     expect(tag.className).toContain('text-muted');
   });
 
-  it.each(tones.filter((t) => t !== 'neutral'))('тон %s красит текст токеном тона', (tone) => {
-    render(<Tag tone={tone}>x</Tag>);
-    const tag = screen.getByText('x');
+  it.each(tones.filter((tone) => tone !== 'neutral'))(
+    'тон %s красит текст токеном тона',
+    (tone) => {
+      render(<Tag tone={tone}>x</Tag>);
+      const tag = screen.getByText('x');
 
-    expect(tag.className).toMatch(new RegExp(`text-${tone}(-text)?(\\s|$)`));
-    expect(tag.className).toContain(`border-${tone}/45`);
-  });
+      expect(tag.className).toMatch(new RegExp(`text-${tone}(-text)?(\\s|$)`));
+      expect(tag.className).toContain(`border-${tone}/45`);
+    },
+  );
 
   it('не интерактивна, лишние атрибуты и класс доходят до span', () => {
     render(
@@ -84,13 +87,13 @@ const EXPECTED: Record<'light' | 'dark', Record<TagTone, Record<string, number>>
 };
 
 function mixOver(fg: string, bg: string, alpha: number): string {
-  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const f = rgb(fg);
-  const b = rgb(bg);
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const foreground = rgb(fg);
+  const background = rgb(bg);
 
-  return `#${f
-    .map((v, i) =>
-      Math.round(v * alpha + (b[i] as number) * (1 - alpha))
+  return `#${foreground
+    .map((channel, i) =>
+      Math.round(channel * alpha + (background[i] as number) * (1 - alpha))
         .toString(16)
         .padStart(2, '0'),
     )
@@ -111,7 +114,7 @@ describe('Tag: контраст текста тона на поверхност�
           const textClass = [
             ...screen.getByText('x').className.matchAll(/(?:^|\s)text-([a-z-]+)(?=\s|$)/g),
           ]
-            .map((m) => m[1])
+            .map((match) => match[1])
             .find((name) => name !== 'mono');
           const fg = tokens[`--color-${textClass}`];
           const bg =

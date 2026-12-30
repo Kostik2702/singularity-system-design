@@ -7,7 +7,7 @@ const tokensCss = readFileSync('src/ui/tokens/tokens.css', 'utf8');
 const LIGHT_BLOCK = "[data-theme='light']";
 
 function colorNames(css: string): string[] {
-  return [...css.matchAll(/^\s*--color-([a-z][a-z0-9-]*)\s*:/gm)].map((m) => m[1] ?? '');
+  return [...css.matchAll(/^\s*--color-([a-z][a-z0-9-]*)\s*:/gm)].map((match) => match[1] ?? '');
 }
 
 describe('образцы цветовых токенов', () => {

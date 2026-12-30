@@ -17,15 +17,15 @@ const RUNS = 400;
 const STEPS = 45;
 
 function mulberry32(seed: number): () => number {
-  let a = seed;
+  let state = seed;
 
   return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
 
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -63,7 +63,7 @@ interface Closed {
 
 async function run(seed: number): Promise<void> {
   const rand = mulberry32(seed);
-  const pick = (n: number) => Math.floor(rand() * n);
+  const pick = (total: number) => Math.floor(rand() * total);
   const trace: string[] = [];
   const say = (what: string) => `seed ${seed}: ${what}\n${trace.join(' | ')}`;
   const disk = new TempDisk();
@@ -102,7 +102,7 @@ async function run(seed: number): Promise<void> {
 
   /** Everything that was started and must end. */
   const pending = new Map<string, number>();
-  const track = <T>(what: string, promise: Promise<T>): Promise<T> => {
+  const track = <Value>(what: string, promise: Promise<Value>): Promise<Value> => {
     pending.set(what, (pending.get(what) ?? 0) + 1);
     const done = () => {
       const left = pending.get(what)! - 1;
@@ -167,7 +167,7 @@ async function run(seed: number): Promise<void> {
       return;
     }
 
-    const entry = schemas.find((e) => e.id === schemaId);
+    const entry = schemas.find((listedEntry) => listedEntry.id === schemaId);
 
     if (persistence.hasUnsavedChanges() || entry === undefined) {
       return;
@@ -177,7 +177,7 @@ async function run(seed: number): Promise<void> {
     const state = store.getState();
 
     expect(await files.nodes(entry.file), say('nodes')).toEqual(
-      state.schema.nodes.map((n) => n.name),
+      state.schema.nodes.map((node) => node.name),
     );
     expect(await files.from(entry.file), say('direction')).toBe(state.schema.edges[0]?.from.node);
 

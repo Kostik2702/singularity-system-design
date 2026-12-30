@@ -197,14 +197,17 @@ async function setup({
   };
 }
 
-const stems = (project: Project) =>
-  project.manifest.schemas.map((entry) => {
+function stems(project: Project) {
+  return project.manifest.schemas.map((entry) => {
     const base = entry.file.split('/').pop() ?? '';
 
     return base.slice(0, base.lastIndexOf('.'));
   });
+}
 
-const listed = () => screen.getAllByTestId('export-result-file').map((el) => el.textContent);
+function listed() {
+  return screen.getAllByTestId('export-result-file').map((el) => el.textContent);
+}
 
 const PICKED = '/elsewhere/out';
 
@@ -275,7 +278,7 @@ describe('ExportDialog', () => {
     }
 
     expect(listed()).toEqual(names);
-    expect((await storage.list(dir)).map((e) => e.name).sort()).toEqual([...names].sort());
+    expect((await storage.list(dir)).map((entry) => entry.name).sort()).toEqual([...names].sort());
 
     const read = (name: string) => storage.readText(`${dir}/${name}`);
 
@@ -305,10 +308,12 @@ describe('ExportDialog', () => {
       expect(recorder.calls.map((call) => call.job.schema.id)).toEqual(wantedIds);
       // the editor's copy with its unsaved node, not the file on disk
       expect(recorder.calls[0]?.job.schema).toEqual(schema);
-      expect(recorder.calls[0]?.job.schema.nodes.map((n) => n.id)).toContain('n_new');
+      expect(recorder.calls[0]?.job.schema.nodes.map((node) => node.id)).toContain('n_new');
 
       if (scope === 'wholeProject') {
-        expect(recorder.calls[1]?.job.schema.nodes.map((n) => n.name)).toEqual(['Storage on disk']);
+        expect(recorder.calls[1]?.job.schema.nodes.map((node) => node.name)).toEqual([
+          'Storage on disk',
+        ]);
       }
 
       // each file holds exactly the answer given for its own schema
@@ -515,7 +520,10 @@ describe('ExportDialog', () => {
   it('blocks the buttons while the export runs and leaves the dialog open', async () => {
     let finish: (bytes: Uint8Array) => void = () => undefined;
     const renderer: SheetRenderer = {
-      png: () => new Promise((resolve) => (finish = resolve)),
+      png: () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
       svg: async () => '',
     };
     const { user, onClose } = await setup({ renderer });
@@ -1032,7 +1040,10 @@ describe('ExportDialog and another project in the folder (SSD-904)', () => {
       const foreign = await real(manifestOf(project));
 
       vi.spyOn(storage, 'readText').mockImplementationOnce(
-        () => new Promise((resolve) => (answer = () => resolve(foreign))),
+        () =>
+          new Promise((resolve) => {
+            answer = () => resolve(foreign);
+          }),
       );
     });
     await reopen(() => storage.writeText(manifestOf(project), own));

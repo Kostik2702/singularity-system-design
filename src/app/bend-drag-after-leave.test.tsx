@@ -45,8 +45,9 @@ const FIRST = { x: 100, y: 100 };
 const SECOND = { x: 130, y: 70 };
 const LATE_POINT = { x: 200, y: 40 };
 
-const schemaWrites = (storage: ScriptedStorage) =>
-  storage.log.filter((call) => call.op === 'writeText' && call.path.includes('/schemas/'));
+function schemaWrites(storage: ScriptedStorage) {
+  return storage.log.filter((call) => call.op === 'writeText' && call.path.includes('/schemas/'));
+}
 
 async function setup() {
   const storage = new ScriptedStorage(new MemoryStorage());
@@ -64,7 +65,7 @@ async function setup() {
 
   const schema = { ...sampleSchema(), id: made.value.schema.id, name: 'Alpha' };
 
-  schema.layout.edges['e_1'] = { waypoints: BENDS.map((p) => ({ ...p })) };
+  schema.layout.edges['e_1'] = { waypoints: BENDS.map((bend) => ({ ...bend })) };
   const saved = await saveSchema({ adapter: storage, project: made.value.project }, schema);
 
   if (!saved.ok) {
@@ -106,44 +107,60 @@ async function setup() {
     onBack,
     left,
     /** Resolves when the writes and the operations of the screen are done: nothing is left that could still land. */
-    settled: () => act(async () => void (await work.current?.flush())),
+    settled: () =>
+      act(async () => {
+        await work.current?.flush();
+      }),
     bendsOnDisk: async () =>
       (JSON.parse(await storage.readText(file)) as typeof schema).layout.edges['e_1']?.waypoints,
   };
 }
 
-const handle = () => screen.getAllByTestId('canvas-waypoint')[0] as unknown as SVGGElement;
+function handle() {
+  return screen.getAllByTestId('canvas-waypoint')[0] as unknown as SVGGElement;
+}
+
 /** The first bend as the screen draws it: the document, read from the page. */
-const bendOnScreen = (): Point => {
+function bendOnScreen(): Point {
   const match = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(handle().getAttribute('transform') ?? '');
 
   return { x: Number(match?.[1]), y: Number(match?.[2]) };
-};
+}
 
-const client = (p: Point) => {
+function client(point: Point) {
   const [x = 0, y = 0, zoom = 1] = (
     document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
   )
     .split(',')
     .map(Number);
 
-  return { clientX: p.x * zoom + x, clientY: p.y * zoom + y };
-};
+  return { clientX: point.x * zoom + x, clientY: point.y * zoom + y };
+}
 
-const press = () =>
-  fireEvent.pointerDown(handle(), { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
-const move = (...points: Point[]) => {
-  for (const p of points) {
-    fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, ...client(p) });
+function press() {
+  return fireEvent.pointerDown(handle(), {
+    pointerId: 1,
+    button: 0,
+    buttons: 1,
+    ...client(BENDS[0]!),
+  });
+}
+
+function move(...points: Point[]) {
+  for (const point of points) {
+    fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, ...client(point) });
   }
-};
+}
 
-const selectEdge = () => fireEvent.click(screen.getByTestId('canvas-edge'));
-const closeRequest = (guard: ReturnType<typeof createCloseGuard>) => {
+function selectEdge() {
+  return fireEvent.click(screen.getByTestId('canvas-edge'));
+}
+
+function closeRequest(guard: ReturnType<typeof createCloseGuard>) {
   const event = { preventDefault: vi.fn() };
 
   return { event, done: guard.onCloseRequest(event) };
-};
+}
 
 /** A drag that is under way: pressed, and two moves made. */
 async function dragging() {

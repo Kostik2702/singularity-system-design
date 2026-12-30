@@ -4,83 +4,106 @@
 // file at the new path is of another schema or of a newer format.
 import { describe, expect, it } from 'vitest';
 import { contractsFileOf } from '@/storage/projects';
-import { Q, X, Z, contractsOf, markOf, memoryWorld, schemaOf, text } from './support';
+import {
+  SCHEMA_Q,
+  SCHEMA_X,
+  SCHEMA_Z,
+  contractsOf,
+  markOf,
+  memoryWorld,
+  schemaOf,
+  toJsonText,
+} from './support';
 import type { RawEntry, Window, World } from './support';
 
 type Snap = Record<string, string>;
-const keysIn = (content: string | undefined): { id?: string; schemaId?: string; name?: string } => {
+
+function keysIn(content: string | undefined): { id?: string; schemaId?: string; name?: string } {
   try {
     return JSON.parse(content ?? '') as never;
   } catch {
     return {};
   }
-};
+}
 
-const entriesIn = (snap: Snap): RawEntry[] =>
-  (JSON.parse(snap['project.json']!) as { schemas: RawEntry[] }).schemas;
+function entriesIn(snap: Snap): RawEntry[] {
+  return (JSON.parse(snap['project.json']!) as { schemas: RawEntry[] }).schemas;
+}
 
 const OPS = ['save', 'rename', 'contracts', 'start over'] as const;
 
 type OpName = (typeof OPS)[number];
 
-const run = (one: Window, op: OpName) => {
+function run(one: Window, op: OpName) {
   if (op === 'save') {
-    return one.save(X.id, 'edit');
+    return one.save(SCHEMA_X.id, 'edit');
   }
 
   if (op === 'rename') {
-    return one.rename(X.id, 'New');
+    return one.rename(SCHEMA_X.id, 'New');
   }
 
   if (op === 'contracts') {
-    return one.contracts(X.id, '/edit');
+    return one.contracts(SCHEMA_X.id, '/edit');
   }
 
-  return one.startOver(X.id);
-};
+  return one.startOver(SCHEMA_X.id);
+}
 
 /** What the operation writes into the contracts file. */
 const SENT: Partial<Record<OpName, string>> = {
-  contracts: text(contractsOf(X.id, '/edit')),
-  'start over': text({ formatVersion: 1, schemaId: X.id, edges: {} }),
+  contracts: toJsonText(contractsOf(SCHEMA_X.id, '/edit')),
+  'start over': toJsonText({ formatVersion: 1, schemaId: SCHEMA_X.id, edges: {} }),
 };
 
-const pairOf = (file: string) => [file, contractsFileOf(file)];
-const point = (w: World, id: string, file: string) =>
-  w.edit((all) => all.map((e) => (e.id === id ? { ...e, file } : e)));
-const drop = async (w: World, file: string) => ((await w.has(file)) ? w.remove(file) : undefined);
-const mineIn = async (w: World) => (await w.entries()).find((e) => e.id === X.id);
+function pairOf(file: string) {
+  return [file, contractsFileOf(file)];
+}
 
-/** Every act leaves a project.json that is read, where no two entries share a file. `n` makes its names its own. */
-const ACTS: Record<string, (w: World, n: number) => Promise<unknown>> = {
-  'moves the files of X and corrects its path': async (w, n) => {
-    const mine = await mineIn(w);
+function point(world: World, id: string, file: string) {
+  return world.edit((all) => all.map((entry) => (entry.id === id ? { ...entry, file } : entry)));
+}
+
+async function drop(world: World, file: string) {
+  return (await world.has(file)) ? world.remove(file) : undefined;
+}
+
+async function mineIn(world: World) {
+  return (await world.entries()).find((entry) => entry.id === SCHEMA_X.id);
+}
+
+/** Every act leaves a project.json that is read, where no two entries share a file. `index` makes its names its own. */
+const ACTS: Record<string, (world: World, index: number) => Promise<unknown>> = {
+  'moves the files of X and corrects its path': async (world, index) => {
+    const mine = await mineIn(world);
 
     if (mine === undefined) {
       return;
     }
 
-    const to = pairOf(`schemas/moved${n}.json`);
+    const to = pairOf(`schemas/moved${index}.json`);
 
     for (const [i, from] of pairOf(mine.file).entries()) {
-      if (await w.has(from)) {
-        await w.move(from, to[i]!);
+      if (await world.has(from)) {
+        await world.move(from, to[i]!);
       }
     }
 
-    await point(w, X.id, to[0]!);
+    await point(world, SCHEMA_X.id, to[0]!);
   },
-  'corrects the path of X, no file is there': (w, n) => point(w, X.id, `schemas/none${n}.json`),
-  'corrects the path of X, not JSON is there': async (w, n) => {
-    for (const f of pairOf(`schemas/bad${n}.json`)) {
-      await w.put(f, '{oops');
+  'corrects the path of X, no file is there': (world, index) =>
+    point(world, SCHEMA_X.id, `schemas/none${index}.json`),
+  'corrects the path of X, not JSON is there': async (world, index) => {
+    for (const file of pairOf(`schemas/bad${index}.json`)) {
+      await world.put(file, '{oops');
     }
 
-    await point(w, X.id, `schemas/bad${n}.json`);
+    await point(world, SCHEMA_X.id, `schemas/bad${index}.json`);
   },
-  'corrects the path of X out of schemas/': (w, n) => point(w, X.id, `../out${n}.json`),
-  'moves X, another schema gets its path': async (w, n) => {
-    const mine = await mineIn(w);
+  'corrects the path of X out of schemas/': (world, index) =>
+    point(world, SCHEMA_X.id, `../out${index}.json`),
+  'moves X, another schema gets its path': async (world, index) => {
+    const mine = await mineIn(world);
 
     if (mine === undefined) {
       return;
@@ -88,125 +111,142 @@ const ACTS: Record<string, (w: World, n: number) => Promise<unknown>> = {
 
     const was = pairOf(mine.file);
 
-    await ACTS['moves the files of X and corrects its path']!(w, n);
-    await w.put(was[0]!, text(schemaOf(Q.id, 'q')));
-    await w.put(was[1]!, text(contractsOf(Q.id)));
-    await w.edit((all) => [
-      ...all.filter((e) => e.id !== Q.id),
-      { id: Q.id, file: was[0]!, name: 'q' },
+    await ACTS['moves the files of X and corrects its path']!(world, index);
+    await world.put(was[0]!, toJsonText(schemaOf(SCHEMA_Q.id, 'q')));
+    await world.put(was[1]!, toJsonText(contractsOf(SCHEMA_Q.id)));
+    await world.edit((all) => [
+      ...all.filter((entry) => entry.id !== SCHEMA_Q.id),
+      { id: SCHEMA_Q.id, file: was[0]!, name: 'q' },
     ]);
   },
-  'swaps X and Z': async (w) => {
-    const mine = await mineIn(w);
-    const other = (await w.entries()).find((e) => e.id === Z.id)!;
+  'swaps X and Z': async (world) => {
+    const mine = await mineIn(world);
+    const other = (await world.entries()).find((entry) => entry.id === SCHEMA_Z.id)!;
 
     if (mine === undefined) {
       return;
     }
 
-    const [a, b] = [pairOf(mine.file), pairOf(other.file)];
+    const [mineFiles, otherFiles] = [pairOf(mine.file), pairOf(other.file)];
 
     for (const i of [0, 1]) {
       const [one, two] = [
-        (await w.has(a[i]!)) ? await w.get(a[i]!) : null,
-        (await w.has(b[i]!)) ? await w.get(b[i]!) : null,
+        (await world.has(mineFiles[i]!)) ? await world.get(mineFiles[i]!) : null,
+        (await world.has(otherFiles[i]!)) ? await world.get(otherFiles[i]!) : null,
       ];
 
       if (two === null) {
-        await drop(w, a[i]!);
+        await drop(world, mineFiles[i]!);
       } else {
-        await w.put(a[i]!, two);
+        await world.put(mineFiles[i]!, two);
       }
 
       if (one === null) {
-        await drop(w, b[i]!);
+        await drop(world, otherFiles[i]!);
       } else {
-        await w.put(b[i]!, one);
+        await world.put(otherFiles[i]!, one);
       }
     }
 
-    await w.edit((all) =>
-      all.map((e) => {
-        if (e.id === X.id) {
-          return { ...e, file: other.file };
+    await world.edit((all) =>
+      all.map((entry) => {
+        if (entry.id === SCHEMA_X.id) {
+          return { ...entry, file: other.file };
         }
 
-        if (e.id === Z.id) {
-          return { ...e, file: mine.file };
+        if (entry.id === SCHEMA_Z.id) {
+          return { ...entry, file: mine.file };
         }
 
-        return e;
+        return entry;
       }),
     );
   },
-  'drops the entry of X': (w) => w.edit((all) => all.filter((e) => e.id !== X.id)),
-  'drops the entry and the files of X': async (w) => {
-    const mine = await mineIn(w);
+  'drops the entry of X': (world) =>
+    world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id)),
+  'drops the entry and the files of X': async (world) => {
+    const mine = await mineIn(world);
 
     if (mine === undefined) {
       return;
     }
 
-    for (const f of pairOf(mine.file)) {
-      await drop(w, f);
+    for (const file of pairOf(mine.file)) {
+      await drop(world, file);
     }
 
-    await w.edit((all) => all.filter((e) => e.id !== X.id));
+    await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
   },
-  'drops the entry of X, a file of another without an entry is there': async (w) => {
-    const mine = await mineIn(w);
+  'drops the entry of X, a file of another without an entry is there': async (world) => {
+    const mine = await mineIn(world);
 
     if (mine === undefined) {
       return;
     }
 
-    await w.put(mine.file, text(schemaOf('sch_third', 'third')));
-    await w.edit((all) => all.filter((e) => e.id !== X.id));
+    await world.put(mine.file, toJsonText(schemaOf('sch_third', 'third')));
+    await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
   },
-  'corrects the path of X, a file of another without an entry is there': async (w, n) => {
-    await w.put(`schemas/alien${n}.json`, text(schemaOf(`sch_alien${n}`, 'alien')));
-    await w.put(`schemas/alien${n}.contracts.json`, text(contractsOf(`sch_alien${n}`)));
-    await point(w, X.id, `schemas/alien${n}.json`);
+  'corrects the path of X, a file of another without an entry is there': async (world, index) => {
+    await world.put(
+      `schemas/alien${index}.json`,
+      toJsonText(schemaOf(`sch_alien${index}`, 'alien')),
+    );
+    await world.put(
+      `schemas/alien${index}.contracts.json`,
+      toJsonText(contractsOf(`sch_alien${index}`)),
+    );
+    await point(world, SCHEMA_X.id, `schemas/alien${index}.json`);
   },
-  'corrects the path of X, X of a newer format is there': async (w, n) => {
-    await w.put(`schemas/next${n}.json`, text({ ...schemaOf(X.id, 'x'), formatVersion: 2 }));
-    await point(w, X.id, `schemas/next${n}.json`);
+  'corrects the path of X, X of a newer format is there': async (world, index) => {
+    await world.put(
+      `schemas/next${index}.json`,
+      toJsonText({ ...schemaOf(SCHEMA_X.id, 'x'), formatVersion: 2 }),
+    );
+    await point(world, SCHEMA_X.id, `schemas/next${index}.json`);
   },
-  'swaps the entries of X and Z, the files stay': async (w) => {
-    const mine = await mineIn(w);
-    const other = (await w.entries()).find((e) => e.id === Z.id)!;
+  'swaps the entries of X and Z, the files stay': async (world) => {
+    const mine = await mineIn(world);
+    const other = (await world.entries()).find((entry) => entry.id === SCHEMA_Z.id)!;
 
     if (mine === undefined) {
       return;
     }
 
-    await w.edit((all) =>
-      all.map((e) => {
-        if (e.id === X.id) {
-          return { ...e, file: other.file };
+    await world.edit((all) =>
+      all.map((entry) => {
+        if (entry.id === SCHEMA_X.id) {
+          return { ...entry, file: other.file };
         }
 
-        if (e.id === Z.id) {
-          return { ...e, file: mine.file };
+        if (entry.id === SCHEMA_Z.id) {
+          return { ...entry, file: mine.file };
         }
 
-        return e;
+        return entry;
       }),
     );
   },
-  'returns the entry of X with its first file': async (w) => {
-    if ((await w.entries()).some((e) => e.id !== X.id && e.file === X.file)) {
+  'returns the entry of X with its first file': async (world) => {
+    if (
+      (await world.entries()).some(
+        (entry) => entry.id !== SCHEMA_X.id && entry.file === SCHEMA_X.file,
+      )
+    ) {
       return;
     }
 
-    if (keysIn((await w.has(X.file)) ? await w.get(X.file) : '').id !== X.id) {
-      await w.put(X.file, text(schemaOf(X.id, 'x')));
-      await w.put(contractsFileOf(X.file), text(contractsOf(X.id)));
+    if (
+      keysIn((await world.has(SCHEMA_X.file)) ? await world.get(SCHEMA_X.file) : '').id !==
+      SCHEMA_X.id
+    ) {
+      await world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_X.id, 'x')));
+      await world.put(contractsFileOf(SCHEMA_X.file), toJsonText(contractsOf(SCHEMA_X.id)));
     }
 
-    await w.edit((all) => [
-      { id: X.id, file: X.file, name: 'x' },
-      ...all.filter((e) => e.id !== X.id),
+    await world.edit((all) => [
+      { id: SCHEMA_X.id, file: SCHEMA_X.file, name: 'x' },
+      ...all.filter((entry) => entry.id !== SCHEMA_X.id),
     ]);
   },
 };
@@ -221,14 +261,14 @@ interface Step {
 
 /** One run; what is wrong, and what came out. */
 async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
-  const w = await memoryWorld([X, Z]);
-  const one = await w.open();
+  const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
+  const one = await world.open();
 
   // X is deleted and another program has its file: a save goes to x-2.json
   if (gone) {
-    await w.edit((all) => all.filter((e) => e.id !== X.id));
-    await w.put(X.file, text(schemaOf('sch_third', 'third')));
-    await w.remove(contractsFileOf(X.file));
+    await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
+    await world.put(SCHEMA_X.file, toJsonText(schemaOf('sch_third', 'third')));
+    await world.remove(contractsFileOf(SCHEMA_X.file));
   }
 
   const seen: Snap[] = [];
@@ -245,11 +285,11 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
           return;
         }
 
-        racing.add(last.slice(w.dir.length + 1));
+        racing.add(last.slice(world.dir.length + 1));
       }
 
-      await ACTS[act]!(w, i + 1);
-      seen.push(await w.snap());
+      await ACTS[act]!(world, i + 1);
+      seen.push(await world.snap());
     };
 
     if (when === 'before the write') {
@@ -259,16 +299,19 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
     }
   }
 
-  const r = (await run(one, op)) as {
+  const result = (await run(one, op)) as {
     ok: boolean;
     error?: { code: string; path: string };
     isWritten?: boolean;
     isLost?: boolean;
   };
-  const log = one.st.log.map((c) => ({ op: c.op, path: c.path.slice(w.dir.length + 1) }));
-  const after = await w.snap();
+  const log = one.st.log.map((call) => ({
+    op: call.op,
+    path: call.path.slice(world.dir.length + 1),
+  }));
+  const after = await world.snap();
   const wrong: string[] = [];
-  const reads = log.filter((c) => c.op === 'readText' && c.path === 'project.json').length;
+  const reads = log.filter((call) => call.op === 'readText' && call.path === 'project.json').length;
 
   if (reads > 4) {
     wrong.push(`project.json read ${reads} times`);
@@ -278,70 +321,78 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
 
   if (then !== undefined) {
     // the live schemas other than X: entries and files as the other program left them
-    const theirs = entriesIn(then).filter((e) => e.id !== X.id);
-    const now = entriesIn(after).filter((e) => e.id !== X.id);
+    const theirs = entriesIn(then).filter((entry) => entry.id !== SCHEMA_X.id);
+    const now = entriesIn(after).filter((entry) => entry.id !== SCHEMA_X.id);
 
     if (JSON.stringify(now) !== JSON.stringify(theirs)) {
       wrong.push('the entry of another changed');
     }
 
     // SSD-829: a file of X under the entry of another stays that of X, so its rollback is no loss of the other
-    const ofXThen = (f: string) => {
-      const { id, schemaId } = keysIn(then[f]);
+    const ofXThen = (file: string) => {
+      const { id, schemaId } = keysIn(then[file]);
 
-      return (id ?? schemaId) === X.id;
+      return (id ?? schemaId) === SCHEMA_X.id;
     };
 
-    for (const e of theirs) {
-      for (const f of pairOf(e.file)) {
-        if (!racing.has(f) && !ofXThen(f) && then[f] !== undefined && after[f] !== then[f]) {
-          wrong.push(`${f} of ${e.id} is ${after[f] === undefined ? 'gone' : 'overwritten'}`);
+    for (const entry of theirs) {
+      for (const file of pairOf(entry.file)) {
+        if (
+          !racing.has(file) &&
+          !ofXThen(file) &&
+          then[file] !== undefined &&
+          after[file] !== then[file]
+        ) {
+          wrong.push(
+            `${file} of ${entry.id} is ${after[file] === undefined ? 'gone' : 'overwritten'}`,
+          );
         }
       }
     }
   }
 
   // SSD-829: whatever the entries say, a schema file that names another owner, or a newer format, is not touched
-  for (const [f, content] of Object.entries(then ?? {})) {
-    if (f === 'project.json' || f.includes('.contracts.') || racing.has(f)) {
+  for (const [key, content] of Object.entries(then ?? {})) {
+    if (key === 'project.json' || key.includes('.contracts.') || racing.has(key)) {
       continue;
     }
 
     const inside = keysIn(content) as { id?: string; formatVersion?: number };
 
-    if (inside.id === undefined || (inside.id === X.id && inside.formatVersion === 1)) {
+    if (inside.id === undefined || (inside.id === SCHEMA_X.id && inside.formatVersion === 1)) {
       continue;
     }
 
-    if (after[f] !== content) {
-      wrong.push(`${f} with ${inside.id} inside is not whole`);
+    if (after[key] !== content) {
+      wrong.push(`${key} with ${inside.id} inside is not whole`);
     }
   }
 
-  const files = entriesIn(after).map((e) => e.file);
+  const files = entriesIn(after).map((entry) => entry.file);
 
   if (new Set(files).size !== files.length) {
     wrong.push('two entries of one file');
   }
 
-  const mine = entriesIn(after).find((e) => e.id === X.id);
-  const beside = op === 'contracts' && r.ok && r.isLost === true;
+  const mine = entriesIn(after).find((entry) => entry.id === SCHEMA_X.id);
+  const beside = op === 'contracts' && result.ok && result.isLost === true;
   // the program came in between the last look and the write: nothing is read after it, the answer cannot know
   const unseen =
-    racing.has(contractsFileOf(X.file)) && steps[seen.length - 1]?.when === 'before the write';
+    racing.has(contractsFileOf(SCHEMA_X.file)) &&
+    steps[seen.length - 1]?.when === 'before the write';
 
   if (beside && !unseen && mine !== undefined) {
     wrong.push('lost, but the entry is there');
   }
 
-  if (r.ok) {
+  if (result.ok) {
     // SSD-798, G-26: only the contracts, only with `isLost`, and only while x.json is not there
     if (beside) {
-      if (!unseen && after[X.file] !== undefined) {
+      if (!unseen && after[SCHEMA_X.file] !== undefined) {
         wrong.push('lost, but the schema file is there');
       }
 
-      if (!(after[contractsFileOf(X.file)] ?? '').includes('/edit')) {
+      if (!(after[contractsFileOf(SCHEMA_X.file)] ?? '').includes('/edit')) {
         wrong.push('lost, and the contracts are not there');
       }
 
@@ -370,14 +421,14 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
         wrong.push('ok, but the contracts are not empty');
       }
 
-      if (one.fileOf(X.id) !== mine.file) {
+      if (one.fileOf(SCHEMA_X.id) !== mine.file) {
         wrong.push('the window has another path');
       }
     }
   } else {
-    const path = r.error!.path;
+    const path = result.error!.path;
 
-    if (!path.startsWith(w.dir)) {
+    if (!path.startsWith(world.dir)) {
       wrong.push(`the refusal names ${path}`);
     }
 
@@ -386,54 +437,64 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
     }
   }
 
-  const schemasNow = entriesIn(after).filter((e) => e.id !== X.id);
-  const heldByOther = (f: string) => schemasNow.some((e) => pairOf(e.file).includes(f));
+  const schemasNow = entriesIn(after).filter((entry) => entry.id !== SCHEMA_X.id);
+  const heldByOther = (file: string) =>
+    schemasNow.some((entry) => pairOf(entry.file).includes(file));
   const ofX = (content: string | undefined) =>
-    content !== undefined && (keysIn(content).id ?? keysIn(content).schemaId) === X.id;
+    content !== undefined && (keysIn(content).id ?? keysIn(content).schemaId) === SCHEMA_X.id;
   const wrote = new Set(
     log
-      .filter((c) => /^write/.test(c.op) && c.path !== 'project.json' && !c.path.includes('.bak.'))
-      .map((c) => c.path),
+      .filter(
+        (call) =>
+          /^write/.test(call.op) && call.path !== 'project.json' && !call.path.includes('.bak.'),
+      )
+      .map((call) => call.path),
   );
   const lastC = log.findLast(
-    (c) => c.op === 'writeText' && c.path.endsWith('.contracts.json'),
+    (call) => call.op === 'writeText' && call.path.endsWith('.contracts.json'),
   )?.path;
 
-  if (r.ok) {
+  if (result.ok) {
     // a file this operation wrote and left behind
-    for (const f of wrote) {
-      if (ofX(after[f]) && !pairOf(mine?.file ?? (beside ? X.file : '')).includes(f)) {
-        wrong.push(`${f} is left behind`);
+    for (const file of wrote) {
+      if (ofX(after[file]) && !pairOf(mine?.file ?? (beside ? SCHEMA_X.file : '')).includes(file)) {
+        wrong.push(`${file} is left behind`);
       }
     }
   } else {
     // a refusal keeps every file of X, but for the one at a path that is another's now
-    for (const [f, content] of Object.entries(then ?? {})) {
-      if (f !== 'project.json' && ofX(content) && !ofX(after[f]) && !heldByOther(f)) {
-        wrong.push(`refused, but ${f} of X is ${after[f] === undefined ? 'gone' : 'another'}`);
+    for (const [key, content] of Object.entries(then ?? {})) {
+      if (key !== 'project.json' && ofX(content) && !ofX(after[key]) && !heldByOther(key)) {
+        wrong.push(`refused, but ${key} of X is ${after[key] === undefined ? 'gone' : 'another'}`);
       }
     }
 
-    if (r.isWritten !== undefined && reads > 2) {
+    if (result.isWritten !== undefined && reads > 2) {
       // SSD-864: the contracts file project.json names for X now (without an entry, the one written last) has the text
       const name = mine?.file ?? lastC?.replace('.contracts.json', '.json') ?? '';
       const there = name.startsWith('schemas/') && after[contractsFileOf(name)] === SENT[op];
 
-      if (r.isWritten !== there) {
-        wrong.push(`written ${r.isWritten} after a repeat, the text is there: ${there}`);
+      if (result.isWritten !== there) {
+        wrong.push(`written ${result.isWritten} after a repeat, the text is there: ${there}`);
       }
     }
 
-    if (r.isWritten !== undefined && reads <= 2) {
-      const there = [...wrote].some((f) => ofX(after[f]));
+    if (result.isWritten !== undefined && reads <= 2) {
+      const there = [...wrote].some((file) => ofX(after[file]));
 
-      if (r.isWritten !== there) {
-        wrong.push(`written ${r.isWritten}, but the file is there: ${there}`);
+      if (result.isWritten !== there) {
+        wrong.push(`written ${result.isWritten}, but the file is there: ${there}`);
       }
     }
   }
 
-  return { wrong, seen: seen.length, ok: r.ok, reads, written: r.ok ? undefined : r.isWritten };
+  return {
+    wrong,
+    seen: seen.length,
+    ok: result.ok,
+    reads,
+    written: result.ok ? undefined : result.isWritten,
+  };
 }
 
 const STEPS: Step[] = WHEN.flatMap((when) => Object.keys(ACTS).map((act) => ({ when, act })));
@@ -453,25 +514,25 @@ describe('one change in the middle of an operation, then a second one in the mid
     for (const first of STEPS) {
       for (const second of [undefined, ...STEPS]) {
         const steps = second === undefined ? [first] : [first, second];
-        const t = await trial(op, gone, steps);
+        const outcome = await trial(op, gone, steps);
 
         tally.runs += 1;
-        tally[t.ok ? 'ok' : 'refused'] += 1;
+        tally[outcome.ok ? 'ok' : 'refused'] += 1;
 
-        if (t.reads > 2) {
+        if (outcome.reads > 2) {
           tally.repeated += 1;
         }
 
-        if (t.seen === 2) {
+        if (outcome.seen === 2) {
           tally.both += 1;
         }
 
-        if (t.reads > 2 && t.written !== undefined) {
-          answers[t.written ? 'written' : 'not written'] += 1;
+        if (outcome.reads > 2 && outcome.written !== undefined) {
+          answers[outcome.written ? 'written' : 'not written'] += 1;
         }
 
-        for (const why of t.wrong) {
-          bad.push(`${steps.map((s) => `${s.when}: ${s.act}`).join(' | ')} => ${why}`);
+        for (const why of outcome.wrong) {
+          bad.push(`${steps.map((step) => `${step.when}: ${step.act}`).join(' | ')} => ${why}`);
         }
       }
     }
@@ -479,13 +540,13 @@ describe('one change in the middle of an operation, then a second one in the mid
     expect(bad).toEqual([]);
 
     // the runs did get to what they are for
-    for (const [what, n] of Object.entries(tally)) {
-      expect(n, what).toBeGreaterThanOrEqual(15);
+    for (const [what, count] of Object.entries(tally)) {
+      expect(count, what).toBeGreaterThanOrEqual(15);
     }
 
     if (op === 'contracts' || op === 'start over') {
-      for (const [what, n] of Object.entries(answers)) {
-        expect(n, what).toBeGreaterThanOrEqual(10);
+      for (const [what, count] of Object.entries(answers)) {
+        expect(count, what).toBeGreaterThanOrEqual(10);
       }
     }
   });

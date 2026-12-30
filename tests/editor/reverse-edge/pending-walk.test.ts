@@ -11,10 +11,18 @@ import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage, type HeldCall } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 
-const NOW = () => new Date(2020, 0, 2, 12);
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
+
 // a task of its own, without the least delay of a timer
-const tick = () => new Promise<void>((r) => setImmediate(r));
-const isC = (p: string) => p.endsWith('.contracts.json');
+function tick() {
+  return new Promise<void>((resolve) => setImmediate(resolve));
+}
+
+function isC(path: string) {
+  return path.endsWith('.contracts.json');
+}
 
 // far above any real load of the lazy chunk, and under the limit of the test: a wait that never ends says so
 const WAIT_LIMIT_MS = 15_000;
@@ -36,16 +44,16 @@ async function within(event: Promise<void>, what: string) {
 }
 
 function rng(seed: number) {
-  let s = seed >>> 0;
+  let state = seed >>> 0;
 
   return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = state;
 
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -67,9 +75,9 @@ const seen = {
 async function walk(seed: number) {
   const rand = rng(seed);
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }));
+  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
   const first = unwrap(
-    await createSchema({ adapter: storage, project: created }, 'Alpha', { now: NOW }),
+    await createSchema({ adapter: storage, project: created }, 'Alpha', { now }),
   );
   const schema = blankSchema({
     id: first.schema.id,
@@ -85,7 +93,7 @@ async function walk(seed: number) {
     },
   });
   const project = unwrap(
-    await saveSchema({ adapter: storage, project: first.project }, schema, { now: NOW }),
+    await saveSchema({ adapter: storage, project: first.project }, schema, { now }),
   );
   const good = serializeContracts({
     formatVersion: 1,
@@ -121,15 +129,15 @@ async function walk(seed: number) {
   let names = 0;
   const trace: string[] = [];
   const check = () => {
-    const s = st();
+    const state = st();
     const where = `seed ${seed}: ${trace.join(' ')}`;
 
     if (pending) {
-      expect(s.contracts.kind, where).not.toBe('ready');
+      expect(state.contracts.kind, where).not.toBe('ready');
     }
 
-    if (s.contracts.kind !== 'ready') {
-      for (const scope of [s.undoScope, s.redoScope]) {
+    if (state.contracts.kind !== 'ready') {
+      for (const scope of [state.undoScope, state.redoScope]) {
         if (scope !== null) {
           expect(scope.kind, where).toBe('schema');
         }
@@ -177,11 +185,11 @@ async function walk(seed: number) {
           return;
         }
 
-        const s = st();
+        const state = st();
 
         if (
-          s.contracts.kind === 'ready' &&
-          (s.undoScope?.kind === 'contracts' || s.redoScope?.kind === 'contracts')
+          state.contracts.kind === 'ready' &&
+          (state.undoScope?.kind === 'contracts' || state.redoScope?.kind === 'contracts')
         ) {
           seen.leavesWithSteps += 1;
         }
@@ -189,7 +197,7 @@ async function walk(seed: number) {
         inView = false;
         contracts.leave();
 
-        if (s.contracts.kind === 'ready' && st().contracts.kind === 'unloaded') {
+        if (state.contracts.kind === 'ready' && st().contracts.kind === 'unloaded') {
           seen.released += 1;
         }
       },
@@ -216,18 +224,24 @@ async function walk(seed: number) {
     [
       'remove',
       () => {
-        const p = st().contracts;
-        const c =
-          p.kind === 'ready' ? (p.doc.edges['e1']?.[0] as { id: string } | undefined) : undefined;
+        const phase = st().contracts;
+        const contractsFile =
+          phase.kind === 'ready'
+            ? (phase.doc.edges['e1']?.[0] as { id: string } | undefined)
+            : undefined;
 
-        if (inView && c) {
-          st().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: c.id });
+        if (inView && contractsFile) {
+          st().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: contractsFile.id });
         }
       },
     ],
     [
       'name',
-      () => st().dispatch({ type: 'updateNode', id: 'a', patch: { name: `n${(names += 1)}` } }),
+      () => {
+        names += 1;
+
+        return st().dispatch({ type: 'updateNode', id: 'a', patch: { name: `n${names}` } });
+      },
     ],
     [
       'del',
@@ -327,8 +341,8 @@ async function walk(seed: number) {
         waitOver = new Promise((over) => {
           void contracts
             .withContracts(step)
-            .then((r) => {
-              if (r === null) {
+            .then((renderer) => {
+              if (renderer === null) {
                 seen.nulls += 1;
               }
             })
@@ -388,9 +402,9 @@ it('session of a project, 400 random walks: no step of the contracts is in the h
   }
 
   // the walks did meet every situation the claim is about
-  for (const [k, v] of Object.entries(seen)) {
-    if (k !== 'nulls') {
-      expect(v, k).toBeGreaterThan(0);
+  for (const [key, value] of Object.entries(seen)) {
+    if (key !== 'nulls') {
+      expect(value, key).toBeGreaterThan(0);
     }
   }
 }, 60_000);

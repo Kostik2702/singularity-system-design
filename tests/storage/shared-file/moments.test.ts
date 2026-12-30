@@ -4,15 +4,15 @@
 // what an earlier read said, and no sheet may be lost. The moments where that is not kept are typed by hand: the change
 // comes between the last look and the write itself, the window every write of project.json has (SSD-789, SSD-799).
 import { afterEach, describe, expect, it } from 'vitest';
-import { contractsOf, ok, text } from '@tests/storage/stale-project/support';
+import { contractsOf, ok, toJsonText } from '@tests/storage/stale-project/support';
 import type { Op, Seed, Window, World } from '@tests/storage/stale-project/support';
 import {
   KINDS,
   PLACE,
   SHARED,
-  X,
-  Y,
-  Z,
+  SCHEMA_X,
+  SCHEMA_Y,
+  SCHEMA_Z,
   broken,
   bytesAt,
   changedOf,
@@ -25,76 +25,89 @@ import {
   openedBefore,
   put,
   putContracts,
-  seed,
+  createSeed,
   setEntries,
   sheet,
 } from './support';
 
 afterEach(cleanup);
 type Act = (one: Window) => Promise<{ ok: boolean }>;
-const secondRead = (one: Window, run: () => Promise<void>) =>
+
+function secondRead(one: Window, run: () => Promise<void>) {
   one.st.before('readText', 'project.json', 2, run);
+}
+
 const TWO = 'schemas/x-2.json';
 
 describe('S-14 the owner changes between the two reads of one save of Y', () => {
   it.each<[string, Seed, Seed, string, string[]]>([
-    ['Y, then X', Y, X, TWO, [X.id, Z.id, Y.id]],
-    ['X, then Y', X, Y, SHARED, [Z.id, Y.id]],
+    ['Y, then X', SCHEMA_Y, SCHEMA_X, TWO, [SCHEMA_X.id, SCHEMA_Z.id, SCHEMA_Y.id]],
+    ['X, then Y', SCHEMA_X, SCHEMA_Y, SHARED, [SCHEMA_Z.id, SCHEMA_Y.id]],
   ])('%s', async (_l, first, then, file, left) => {
-    const w = await broken();
-    const one = await w.open();
+    const world = await broken();
+    const one = await world.open();
 
-    await put(w, first);
-    secondRead(one, () => put(w, then));
-    ok(await one.save(Y.id, 'edit'));
-    expect(await ids(w)).toEqual(left);
-    expect(await w.fileOf(Y.id)).toBe(file);
-    expect(await w.markIn(Y.id)).toBe('edit');
+    await put(world, first);
+    secondRead(one, () => put(world, then));
+    ok(await one.save(SCHEMA_Y.id, 'edit'));
+    expect(await ids(world)).toEqual(left);
+    expect(await world.fileOf(SCHEMA_Y.id)).toBe(file);
+    expect(await world.markIn(SCHEMA_Y.id)).toBe('edit');
 
-    if (then === X) {
-      expect(await w.get(SHARED)).toBe(sheet(X));
+    if (then === SCHEMA_X) {
+      expect(await world.get(SHARED)).toBe(sheet(SCHEMA_X));
     } else {
-      expect(await w.has(TWO)).toBe(false);
+      expect(await world.has(TWO)).toBe(false);
     }
 
-    await onePathEach(w);
-    await w.healthy();
+    await onePathEach(world);
+    await world.healthy();
   });
 });
 
 describe('S-15 the owner is there at the first read and gone at the second', () => {
   it.each<[string, Act, boolean, string[]]>([
-    ['save Z', (one) => one.save(Z.id, 'edit'), true, [Z.file]],
-    ['rename Z', (one) => one.rename(Z.id, 'New'), false, []],
+    ['save Z', (one) => one.save(SCHEMA_Z.id, 'edit'), true, [SCHEMA_Z.file]],
+    ['rename Z', (one) => one.rename(SCHEMA_Z.id, 'New'), false, []],
     ['create N', (one) => one.create('N'), false, ['schemas/n.json']],
   ])('%s', async (_l, act, marked, files) => {
-    const w = await broken();
-    const one = await w.open();
-    const before = await w.snap();
+    const world = await broken();
+    const one = await world.open();
+    const before = await world.snap();
 
-    secondRead(one, () => put(w, null));
+    secondRead(one, () => put(world, null));
     const answer = await act(one);
 
     expect(answer).toMatchObject({ ok: false, error: { code: 'manifest_unreadable' } });
     expect('isSchemaWritten' in (answer as unknown as { error: object }).error).toBe(marked);
-    expect(changedOf(before, await w.snap())).toEqual([...files, SHARED].sort());
+    expect(changedOf(before, await world.snap())).toEqual([...files, SHARED].sort());
 
     if (marked) {
-      expect(await w.get(Z.file)).toContain('"edit"');
+      expect(await world.get(SCHEMA_Z.file)).toContain('"edit"');
     }
 
-    await put(w, Y);
+    await put(world, SCHEMA_Y);
     ok((await act(one)) as never);
-    await onePathEach(w);
-    expect((await ids(w)).slice(0, 2)).toEqual([Z.id, Y.id]);
-    await w.healthy();
+    await onePathEach(world);
+    expect((await ids(world)).slice(0, 2)).toEqual([SCHEMA_Z.id, SCHEMA_Y.id]);
+    await world.healthy();
   });
 });
 
 describe('S-16 a window from before the damage holds the schema that is left out', () => {
   it.each<[string, Seed, Seed, string[]]>([
-    ['Y is in the file, X in the window', Y, X, [Z.id, Y.id, X.id]],
-    ['X is in the file, Y in the window', X, Y, [X.id, Z.id, Y.id]],
+    [
+      'Y is in the file, X in the window',
+      SCHEMA_Y,
+      SCHEMA_X,
+      [SCHEMA_Z.id, SCHEMA_Y.id, SCHEMA_X.id],
+    ],
+    [
+      'X is in the file, Y in the window',
+      SCHEMA_X,
+      SCHEMA_Y,
+      [SCHEMA_X.id, SCHEMA_Z.id, SCHEMA_Y.id],
+    ],
   ])('%s: its edits are saved as a schema of their own', async (_l, inside, held, left) => {
     const { w, one } = await openedBefore(held, inside);
     const answer = await one.save(held.id, 'edit');
@@ -108,21 +121,21 @@ describe('S-16 a window from before the damage holds the schema that is left out
   });
 
   it.each<[string, Act, object]>([
-    ['rename X', (one) => one.rename(X.id, 'New'), { code: 'schema_not_found' }],
+    ['rename X', (one) => one.rename(SCHEMA_X.id, 'New'), { code: 'schema_not_found' }],
     [
       'write contracts of X',
-      (one) => one.contracts(X.id, '/n'),
+      (one) => one.contracts(SCHEMA_X.id, '/n'),
       { code: 'contracts_path_conflict', isSchemaLost: true },
     ],
     [
       'start over X',
-      (one) => one.startOver(X.id),
+      (one) => one.startOver(SCHEMA_X.id),
       { code: 'contracts_path_conflict', isSchemaLost: true },
     ],
   ])('%s: refused, every file whole', async (_l, act, error) => {
-    const { w, one } = await openedBefore(X, Y);
+    const { w, one } = await openedBefore(SCHEMA_X, SCHEMA_Y);
 
-    await putContracts(w, Y);
+    await putContracts(w, SCHEMA_Y);
     const before = await w.snap();
 
     expect(await act(one)).toMatchObject({ ok: false, error });
@@ -131,28 +144,28 @@ describe('S-16 a window from before the damage holds the schema that is left out
   });
 
   it('delete X: its entry goes, the files of Y stay', async () => {
-    const { w, one } = await openedBefore(X, Y);
+    const { w, one } = await openedBefore(SCHEMA_X, SCHEMA_Y);
 
-    await putContracts(w, Y);
+    await putContracts(w, SCHEMA_Y);
     const before = await w.snap();
 
-    ok(await one.drop(X.id));
-    expect(await ids(w)).toEqual([Z.id, Y.id]);
+    ok(await one.drop(SCHEMA_X.id));
+    expect(await ids(w)).toEqual([SCHEMA_Z.id, SCHEMA_Y.id]);
     expect(changedOf(before, await w.snap())).toEqual(['project.json']);
     await w.healthy();
   });
 });
 
 it('S-27 the entry of X comes while the project is open: a save of Z puts project.json right', async () => {
-  const w = await broken({ entries: [Z, Y] });
-  const one = await w.open();
-  const y = await bytesAt(w, SHARED);
+  const world = await broken({ entries: [SCHEMA_Z, SCHEMA_Y] });
+  const one = await world.open();
+  const y = await bytesAt(world, SHARED);
 
-  await setEntries(w, [Z, Y, X]);
-  ok(await one.save(Z.id, 'edit'));
-  expect(await ids(w)).toEqual([Z.id, Y.id]);
-  expect(await bytesAt(w, SHARED)).toBe(y);
-  expect(await w.markIn(Z.id)).toBe('edit');
+  await setEntries(world, [SCHEMA_Z, SCHEMA_Y, SCHEMA_X]);
+  ok(await one.save(SCHEMA_Z.id, 'edit'));
+  expect(await ids(world)).toEqual([SCHEMA_Z.id, SCHEMA_Y.id]);
+  expect(await bytesAt(world, SHARED)).toBe(y);
+  expect(await world.markIn(SCHEMA_Z.id)).toBe('edit');
 });
 
 describe('S-19 another project in the folder, with a shared file of its own', () => {
@@ -160,45 +173,51 @@ describe('S-19 another project in the folder, with a shared file of its own', ()
     ['with an owner', true],
     ['gone', false],
   ])('the shared file is %s: project_mismatch, no sheet is read', async (_l, there) => {
-    const w = await broken();
+    const world = await broken();
 
-    await putContracts(w, Y);
-    const one = await w.open();
+    await putContracts(world, SCHEMA_Y);
+    const one = await world.open();
 
-    await w.put(
+    await world.put(
       'project.json',
-      text({ ...(await w.raw()), id: 'prj_2', schemas: [entryOf(X), entryOf(Y)] }),
+      toJsonText({
+        ...(await world.raw()),
+        id: 'prj_2',
+        schemas: [entryOf(SCHEMA_X), entryOf(SCHEMA_Y)],
+      }),
     );
 
     if (!there) {
-      await put(w, null);
+      await put(world, null);
     }
 
-    const before = await w.snap();
+    const before = await world.snap();
 
     one.st.log = [];
     const acts: Act[] = [
-      (it) => it.save(Y.id, 'edit'),
+      (it) => it.save(SCHEMA_Y.id, 'edit'),
       (it) => it.create('N'),
-      (it) => it.contracts(Y.id, '/n'),
-      (it) => it.startOver(Y.id),
-      (it) => it.drop(Y.id),
+      (it) => it.contracts(SCHEMA_Y.id, '/n'),
+      (it) => it.startOver(SCHEMA_Y.id),
+      (it) => it.drop(SCHEMA_Y.id),
     ];
 
     for (const act of acts) {
       expect(await act(one)).toMatchObject({ ok: false, error: { code: 'project_mismatch' } });
     }
 
-    expect(one.st.log.filter((c) => c.path.includes('/schemas'))).toEqual([]);
+    expect(one.st.log.filter((call) => call.path.includes('/schemas'))).toEqual([]);
     // a rename reads its own sheet first, as in a sound project
-    expect(await one.rename(Y.id, 'New')).toMatchObject({ error: { code: 'project_mismatch' } });
-    expect(await w.snap()).toEqual(before);
+    expect(await one.rename(SCHEMA_Y.id, 'New')).toMatchObject({
+      error: { code: 'project_mismatch' },
+    });
+    expect(await world.snap()).toEqual(before);
   });
 });
 
 // ---- the sweep
 
-const W = seed('sch_w', 'W');
+const SCHEMA_W = createSeed('sch_w', 'W');
 const OPS: Op[] = [
   'readText',
   'readBytes',
@@ -210,19 +229,19 @@ const OPS: Op[] = [
   'remove',
 ];
 
-/** Runs `act` with `change` made right before the `n`th call (0: never); gives the calls. */
-async function pass(w: World, act: Act, change: (w: World) => Promise<void>, n: number) {
-  const one = await w.open();
+/** Runs `act` with `change` made right before the `count`th call (0: never); gives the calls. */
+async function pass(world: World, act: Act, change: (at: World) => Promise<void>, count: number) {
+  const one = await world.open();
   const calls: string[] = [];
 
   for (const op of OPS) {
-    const own = one.st[op].bind(one.st) as (...a: unknown[]) => Promise<unknown>;
+    const own = one.st[op].bind(one.st) as (...args: unknown[]) => Promise<unknown>;
 
     (one.st as unknown as Record<string, unknown>)[op] = async (...args: unknown[]) => {
-      calls.push(`${op} ${String(args[0]).slice(w.dir.length + 1)}`);
+      calls.push(`${op} ${String(args[0]).slice(world.dir.length + 1)}`);
 
-      if (calls.length === n) {
-        await change(w);
+      if (calls.length === count) {
+        await change(world);
       }
 
       return own(...args);
@@ -239,17 +258,17 @@ const JSON_WRITE = 'writeText project.json';
 
 /** `destroyed`: the calls right before which a sheet of X put into the shared file is lost. */
 const SWEEPS: Record<string, { act: Act; destroyed: string[] }> = {
-  'save Y': { act: (one) => one.save(Y.id, 'edit'), destroyed: [`writeText ${SHARED}`] },
-  'save Z': { act: (one) => one.save(Z.id, 'edit'), destroyed: [] },
-  'rename Y': { act: (one) => one.rename(Y.id, 'New'), destroyed: [`writeText ${SHARED}`] },
-  'rename Z': { act: (one) => one.rename(Z.id, 'New'), destroyed: [] },
-  'write contracts of Y': { act: (one) => one.contracts(Y.id, '/n'), destroyed: [] },
-  'start over Y': { act: (one) => one.startOver(Y.id), destroyed: [] },
+  'save Y': { act: (one) => one.save(SCHEMA_Y.id, 'edit'), destroyed: [`writeText ${SHARED}`] },
+  'save Z': { act: (one) => one.save(SCHEMA_Z.id, 'edit'), destroyed: [] },
+  'rename Y': { act: (one) => one.rename(SCHEMA_Y.id, 'New'), destroyed: [`writeText ${SHARED}`] },
+  'rename Z': { act: (one) => one.rename(SCHEMA_Z.id, 'New'), destroyed: [] },
+  'write contracts of Y': { act: (one) => one.contracts(SCHEMA_Y.id, '/n'), destroyed: [] },
+  'start over Y': { act: (one) => one.startOver(SCHEMA_Y.id), destroyed: [] },
   'create N': { act: (one) => one.create('N'), destroyed: [] },
-  'delete Z': { act: (one) => one.drop(Z.id), destroyed: [] },
+  'delete Z': { act: (one) => one.drop(SCHEMA_Z.id), destroyed: [] },
   // the risk the ticket names: X comes after the last look at the shared file and before the removal of it
   'delete Y': {
-    act: (one) => one.drop(Y.id),
+    act: (one) => one.drop(SCHEMA_Y.id),
     destroyed: [
       'writeText project.json',
       `readBytes ${SHARED}`,
@@ -258,45 +277,50 @@ const SWEEPS: Record<string, { act: Act; destroyed: string[] }> = {
     ],
   },
 };
-const numbered = (calls: string[]): string[] => calls.map((c, i) => `${i + 1} ${c}`);
+
+function numbered(calls: string[]): string[] {
+  return calls.map((call, i) => `${i + 1} ${call}`);
+}
 
 describe.each(KINDS)('[%s] before every call', (kind) => {
   it.each(Object.keys(SWEEPS))('%s: the shared file becomes that of X', async (label) => {
     const { act, destroyed } = SWEEPS[label]!;
-    const world = async () => {
-      const w = await broken({ kind });
+    const createWorld = async () => {
+      const world = await broken({ kind });
 
-      await putContracts(w, Y);
+      await putContracts(world, SCHEMA_Y);
 
-      return w;
+      return world;
     };
 
-    const { calls: all } = await pass(await world(), act, async () => {}, 0);
+    const { calls: all } = await pass(await createWorld(), act, async () => {}, 0);
     const [lost, out]: [string[], string[]] = [[], []];
 
-    for (let n = 1; n <= all.length; n += 1) {
-      const w = await world();
-      const was = await w.get('project.json');
-      const { calls } = await pass(w, act, (at) => put(at, X), n);
-      const at = calls[n - 1]!;
-      const files = Object.values(await w.snap());
+    for (let index = 1; index <= all.length; index += 1) {
+      const world = await createWorld();
+      const was = await world.get('project.json');
+      const { calls } = await pass(world, act, (at) => put(at, SCHEMA_X), index);
+      const at = calls[index - 1]!;
+      const files = Object.values(await world.snap());
 
-      if (!files.includes(latin(sheet(X)))) {
+      if (!files.includes(latin(sheet(SCHEMA_X)))) {
         lost.push(at);
       }
 
-      if (!(await w.entries()).some((e) => e.id === X.id && e.file === SHARED)) {
-        out.push(`${n} ${at}`);
+      if (
+        !(await world.entries()).some((entry) => entry.id === SCHEMA_X.id && entry.file === SHARED)
+      ) {
+        out.push(`${index} ${at}`);
       }
 
       // refused: project.json is as it was; written: never with two entries of one file
-      if ((await w.get('project.json')) !== was) {
-        await onePathEach(w);
+      if ((await world.get('project.json')) !== was) {
+        await onePathEach(world);
       }
 
       // whatever the moment, the contracts of Y are somewhere, unless Y was deleted or they were written anew
       if (label !== 'delete Y' && !label.startsWith('write')) {
-        expect(files, at).toContain(latin(text(contractsOf(Y.id))));
+        expect(files, at).toContain(latin(toJsonText(contractsOf(SCHEMA_Y.id))));
       }
     }
 
@@ -313,28 +337,28 @@ describe.each(KINDS)('[%s] before every call', (kind) => {
 
   it.each(Object.keys(SWEEPS))('%s: project.json gets another entry, W', async (label) => {
     const { act } = SWEEPS[label]!;
-    const change = async (w: World) => {
-      const now = await w.entries();
+    const change = async (world: World) => {
+      const now = await world.entries();
 
-      await w.put(W.file, sheet(W));
-      await w.edit(() => [...now, entryOf(W)] as never);
+      await world.put(SCHEMA_W.file, sheet(SCHEMA_W));
+      await world.edit(() => [...now, entryOf(SCHEMA_W)] as never);
     };
 
     const { calls: all } = await pass(await broken({ kind }), act, async () => {}, 0);
     const out: string[] = [];
 
-    for (let n = 1; n <= all.length; n += 1) {
-      const w = await broken({ kind });
-      const { calls, answer } = await pass(w, act, change, n);
+    for (let index = 1; index <= all.length; index += 1) {
+      const world = await broken({ kind });
+      const { calls, answer } = await pass(world, act, change, index);
 
-      expect(answer.ok, calls[n - 1]).toBe(true);
+      expect(answer.ok, calls[index - 1]).toBe(true);
 
-      if (!(await ids(w)).includes(W.id)) {
-        out.push(`${n} ${calls[n - 1]}`);
+      if (!(await ids(world)).includes(SCHEMA_W.id)) {
+        out.push(`${index} ${calls[index - 1]}`);
       }
 
-      expect(await w.get(W.file)).toBe(sheet(W));
-      await w.healthy();
+      expect(await world.get(SCHEMA_W.file)).toBe(sheet(SCHEMA_W));
+      await world.healthy();
     }
 
     // between the last read of project.json and its write there is one look at the shared file and nothing else
@@ -345,17 +369,17 @@ describe.each(KINDS)('[%s] before every call', (kind) => {
 
   it('nothing on the disk goes while project.json is not written: every write of it fails', async () => {
     for (const label of Object.keys(SWEEPS)) {
-      const w = await broken({ kind });
+      const world = await broken({ kind });
 
-      await putContracts(w, Y);
-      const manifest = await w.get('project.json');
-      const one = await w.open();
+      await putContracts(world, SCHEMA_Y);
+      const manifest = await world.get('project.json');
+      const one = await world.open();
 
       one.st.break('writeText', 'project.json');
       expect((await SWEEPS[label]!.act(one)).ok, label).toBe(false);
-      expect(await w.get('project.json'), label).toBe(manifest);
-      expect(JSON.parse(await w.get(SHARED)), label).toMatchObject({ id: Y.id });
-      expect(await w.has(PLACE), label).toBe(true);
+      expect(await world.get('project.json'), label).toBe(manifest);
+      expect(JSON.parse(await world.get(SHARED)), label).toMatchObject({ id: SCHEMA_Y.id });
+      expect(await world.has(PLACE), label).toBe(true);
     }
   });
 });

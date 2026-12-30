@@ -34,16 +34,16 @@ async function timeTo(
   target: Target,
   trigger: () => Promise<void>,
 ): Promise<{ ms: number; busy: number; longest: number }> {
-  await page.evaluate((t) => {
-    const w = window as unknown as { __nfrDone?: Promise<number> };
+  await page.evaluate((expected) => {
+    const testWindow = window as unknown as { __nfrDone?: Promise<number> };
     const ok = () =>
-      t.all.every(([sel, n]) => {
-        const k = document.querySelectorAll(sel).length;
+      expected.all.every(([sel, count]) => {
+        const found = document.querySelectorAll(sel).length;
 
-        return n === null ? k > 0 : k === n;
-      }) && (t.none ?? []).every((sel) => document.querySelector(sel) === null);
+        return count === null ? found > 0 : found === count;
+      }) && (expected.none ?? []).every((sel) => document.querySelector(sel) === null);
 
-    w.__nfrDone = new Promise<number>((resolve) => {
+    testWindow.__nfrDone = new Promise<number>((resolve) => {
       const start = () => {
         const t0 = performance.now();
         const tick = () => {
@@ -125,8 +125,10 @@ async function backToSchema(page: Page): Promise<void> {
   await expect(edges(page)).toHaveCount(EDGES, { timeout: 30_000 });
 }
 
-const readsOfC = (placed: Placed, log: { op: string; path: string }[]): number =>
-  log.filter((e) => e.op === 'readText' && e.path === placed.contractsPath).length;
+function readsOfC(placed: Placed, log: { op: string; path: string }[]): number {
+  return log.filter((entry) => entry.op === 'readText' && entry.path === placed.contractsPath)
+    .length;
+}
 
 /** Правка контракта, удерживающая документ (§5.3: «без чтения» предваряется правкой); после записи — к схеме. */
 async function holdDocument(page: Page): Promise<void> {
@@ -160,9 +162,9 @@ test.beforeEach(async ({ page }) => {
   MACHINE = await calibrateClean(page, CDP, { label: 'NFR-04' });
 });
 
-function print(name: string, n: number, warm: number[], values: number[]): number[] {
+function print(name: string, seriesNumber: number, warm: number[], values: number[]): number[] {
   console.log(
-    `NFR-04 ${name} series=${n} warm=${JSON.stringify(warm)} values=${JSON.stringify(values)}`,
+    `NFR-04 ${name} series=${seriesNumber} warm=${JSON.stringify(warm)} values=${JSON.stringify(values)}`,
   );
 
   return values;
@@ -191,7 +193,9 @@ const CHAIN_VIEW: Target = {
   none: ['[data-testid=contracts-placeholder]', '[data-testid=contracts-empty]'],
 };
 
-const entry = (page: Page) => tid(page, 'contracts-entry').click();
+function clickEntry(page: Page) {
+  return tid(page, 'contracts-entry').click();
+}
 
 /** Цепочка показана: ровно пять строк и никакого «пусто». */
 async function chainReady(page: Page): Promise<void> {
@@ -207,7 +211,7 @@ async function chainReady(page: Page): Promise<void> {
  */
 async function checkChainRows(page: Page): Promise<void> {
   await selectChain(page);
-  await entry(page);
+  await clickEntry(page);
   await chainReady(page);
   await backToSchema(page);
 }
@@ -215,21 +219,21 @@ async function checkChainRows(page: Page): Promise<void> {
 test('NFR-04 вход с чтением файла C (первый за сессию схемы или после отпускания) ≤ 400 мс на PERF500-C50', async ({
   page,
 }) => {
-  const series = async (n: number) => {
+  const series = async (seriesNumber: number) => {
     const { warm, values } = await runSeries(async () => {
       await selectEdge(page, EDGE.node, EDGE.edge);
       await takeLog(page);
-      const s = await timeTo(page, CDP, VIEW, () => entry(page));
+      const timing = await timeTo(page, CDP, VIEW, () => clickEntry(page));
 
       await viewReady(page, EDGE.rows);
       expect(readsOfC(PLACED, await takeLog(page)), 'вход читает файл C').toBeGreaterThan(0);
       // без правок возврат отпускает C: следующий вход снова с чтением
       await backToSchema(page);
 
-      return s.ms;
+      return timing.ms;
     });
 
-    return print('read', n, warm, values);
+    return print('read', seriesNumber, warm, values);
   };
 
   await verdict({
@@ -249,23 +253,23 @@ test('NFR-04 вход без чтения файла (документ удер�
 }) => {
   await holdDocument(page);
   const longest: number[] = [];
-  const series = async (n: number) => {
+  const series = async (seriesNumber: number) => {
     const { warm, values } = await runSeries(async () => {
       await selectEdge(page, EDGE.node, EDGE.edge);
       await takeLog(page);
-      const s = await timeTo(page, CDP, VIEW, () => entry(page));
+      const timing = await timeTo(page, CDP, VIEW, () => clickEntry(page));
 
       await viewReady(page, EDGE.rows);
       expect(readsOfC(PLACED, await takeLog(page)), 'вход без чтения C').toBe(0);
-      longest.push(Math.round(s.longest));
+      longest.push(Math.round(timing.longest));
       await backToSchema(page);
 
-      return s.ms;
+      return timing.ms;
     });
 
     console.log(`NFR-04 no-read longest=${JSON.stringify(longest.splice(0))}`);
 
-    return print('no-read', n, warm, values);
+    return print('no-read', seriesNumber, warm, values);
   };
 
   await verdict({
@@ -282,13 +286,13 @@ test('NFR-04 вход без чтения файла (документ удер�
 
 test('NFR-04 деталь контракта ≤ 100 мс на PERF500-C50', async ({ page }) => {
   await selectEdge(page, EDGE.node, EDGE.edge);
-  await entry(page);
+  await clickEntry(page);
   await viewReady(page, EDGE.rows);
-  const series = async (n: number) => {
-    const { warm, values } = await runSeries(async (k) => {
-      const s = await timeTo(page, CDP, DETAIL, () =>
+  const series = async (seriesNumber: number) => {
+    const { warm, values } = await runSeries(async (index) => {
+      const timing = await timeTo(page, CDP, DETAIL, () =>
         rows(page)
-          .nth(k % EDGE.rows)
+          .nth(index % EDGE.rows)
           .locator('[data-row-key]')
           .click(),
       );
@@ -297,10 +301,10 @@ test('NFR-04 деталь контракта ≤ 100 мс на PERF500-C50', asy
       await page.getByRole('button', { name: 'Back to list' }).click();
       await expect(rows(page)).toHaveCount(EDGE.rows);
 
-      return s.ms;
+      return timing.ms;
     });
 
-    return print('detail', n, warm, values);
+    return print('detail', seriesNumber, warm, values);
   };
 
   await verdict({
@@ -317,25 +321,25 @@ test('NFR-04 деталь контракта ≤ 100 мс на PERF500-C50', asy
 
 test('NFR-04 деталь → список ≤ 100 мс на PERF500-C50', async ({ page }) => {
   await selectEdge(page, EDGE.node, EDGE.edge);
-  await entry(page);
+  await clickEntry(page);
   await viewReady(page, EDGE.rows);
-  const series = async (n: number) => {
-    const { warm, values } = await runSeries(async (k) => {
+  const series = async (seriesNumber: number) => {
+    const { warm, values } = await runSeries(async (index) => {
       await rows(page)
-        .nth(k % EDGE.rows)
+        .nth(index % EDGE.rows)
         .locator('[data-row-key]')
         .click();
       await expect(tid(page, 'contract-detail')).toBeVisible();
-      const s = await timeTo(page, CDP, LIST, () =>
+      const timing = await timeTo(page, CDP, LIST, () =>
         page.getByRole('button', { name: 'Back to list' }).click(),
       );
 
       await expect(rows(page)).toHaveCount(EDGE.rows);
 
-      return s.ms;
+      return timing.ms;
     });
 
-    return print('back-to-list', n, warm, values);
+    return print('back-to-list', seriesNumber, warm, values);
   };
 
   await verdict({
@@ -355,20 +359,20 @@ test('NFR-04 вход в цепочку через очередь ≤ 200 мс �
 }) => {
   await holdDocument(page);
   await checkChainRows(page);
-  const series = async (n: number) => {
+  const series = async (seriesNumber: number) => {
     const { warm, values } = await runSeries(async () => {
       await selectChain(page);
       await takeLog(page);
-      const s = await timeTo(page, CDP, CHAIN_VIEW, () => entry(page));
+      const timing = await timeTo(page, CDP, CHAIN_VIEW, () => clickEntry(page));
 
       await chainReady(page);
       expect(readsOfC(PLACED, await takeLog(page)), 'вход в цепочку без чтения C').toBe(0);
       await backToSchema(page);
 
-      return s.ms;
+      return timing.ms;
     });
 
-    return print('chain', n, warm, values);
+    return print('chain', seriesNumber, warm, values);
   };
 
   await verdict({
@@ -387,21 +391,21 @@ test('NFR-04 вход в цепочку через очередь с чтени�
   page,
 }) => {
   await checkChainRows(page);
-  const series = async (n: number) => {
+  const series = async (seriesNumber: number) => {
     const { warm, values } = await runSeries(async () => {
       await selectChain(page);
       await takeLog(page);
-      const s = await timeTo(page, CDP, CHAIN_VIEW, () => entry(page));
+      const timing = await timeTo(page, CDP, CHAIN_VIEW, () => clickEntry(page));
 
       await chainReady(page);
       expect(readsOfC(PLACED, await takeLog(page)), 'вход в цепочку читает C').toBeGreaterThan(0);
       // без правок возврат отпускает C: следующий вход снова с чтением
       await backToSchema(page);
 
-      return s.ms;
+      return timing.ms;
     });
 
-    return print('chain-read', n, warm, values);
+    return print('chain-read', seriesNumber, warm, values);
   };
 
   await verdict({

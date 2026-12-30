@@ -41,17 +41,19 @@ const probes: ReactNode = (
   </>
 );
 
-const reset = () => {
+function reset() {
   seen.handles = [];
   seen.sender = [];
   seen.layer = [];
-};
+}
 
-const provider = (handles: boolean, send: WaypointCommandSender, layer: number) => (
-  <SheetContextProvider shouldShowHandles={handles} sendWaypoints={send} labelLayer={layer}>
-    {probes}
-  </SheetContextProvider>
-);
+function provider(handles: boolean, send: WaypointCommandSender, layer: number) {
+  return (
+    <SheetContextProvider shouldShowHandles={handles} sendWaypoints={send} labelLayer={layer}>
+      {probes}
+    </SheetContextProvider>
+  );
+}
 
 describe('SheetContextProvider', () => {
   it('has the defaults outside of a sheet', () => {

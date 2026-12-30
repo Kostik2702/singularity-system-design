@@ -25,16 +25,23 @@ import { AUTH_WORLD, enterContracts, fileText, http, openWorld, selectEdge } fro
 test.use({ locale: 'en-US' });
 
 type Raw = Record<string, unknown>;
+
 /** `p:A` - часть с id `p` и именем (или описанием) A. */
-const list = (spec: string, make: (id: string, mark: string, i: number) => Raw): Raw[] =>
-  spec.split(' ').map((s, i) => {
-    const [id, mark] = s.split(':') as [string, string];
+function list(spec: string, make: (id: string, mark: string, i: number) => Raw): Raw[] {
+  return spec.split(' ').map((part, i) => {
+    const [id, mark] = part.split(':') as [string, string];
 
     return make(id, mark, i);
   });
-const fields = (spec: string) => list(spec, (id, name) => ({ id, name, type: 'string' }));
-const answers = (spec: string) =>
-  list(spec, (id, description, i) => ({ id, status: 200 + i, description }));
+}
+
+function fields(spec: string) {
+  return list(spec, (id, name) => ({ id, name, type: 'string' }));
+}
+
+function answers(spec: string) {
+  return list(spec, (id, description, i) => ({ id, status: 200 + i, description }));
+}
 
 async function openContracts(page: Page, contracts: Raw[]): Promise<{ cPath: string }> {
   const world = await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: contracts } });
@@ -46,12 +53,14 @@ async function openContracts(page: Page, contracts: Raw[]): Promise<{ cPath: str
   return world;
 }
 
-const openFirst = async (page: Page) => {
+async function openFirst(page: Page) {
   await rows(page).first().locator('[data-row-key]').click();
   await expect(tid(page, 'contract-detail')).toBeVisible();
-};
+}
 
-const edit = (page: Page) => page.getByRole('button', { name: 'Edit', exact: true }).click();
+function edit(page: Page) {
+  return page.getByRole('button', { name: 'Edit', exact: true }).click();
+}
 
 const KINDS = {
   поля: {
@@ -65,8 +74,9 @@ const KINDS = {
     label: 'Description',
   },
 } as const;
-const values = (items: Locator, label: string) =>
-  items.evaluateAll(
+
+function values(items: Locator, label: string) {
+  return items.evaluateAll(
     (els, name) =>
       els.map(
         (el) =>
@@ -75,9 +85,11 @@ const values = (items: Locator, label: string) =>
       ),
     label,
   );
-const expectOrder = async (items: Locator, label: string, marks: string) => {
+}
+
+async function expectOrder(items: Locator, label: string, marks: string) {
   await expect.poll(async () => (await values(items, label)).join('')).toBe(marks);
-};
+}
 
 for (const [kind, { extra, items, label }] of Object.entries(KINDS)) {
   for (const spec of ['p:A p:B p:C', 'p:A q:B r:C']) {
@@ -122,7 +134,7 @@ for (const [was, becomes, focused] of [
     await openFirst(page);
     await edit(page);
     const items = KINDS['поля'].items(page);
-    const start = was.split(' ').map((s) => s.split(':')[1]!);
+    const start = was.split(' ').map((part) => part.split(':')[1]!);
 
     await items.nth(start.indexOf('B')).getByRole('button', { name: 'Move up' }).focus();
     await page.keyboard.press('Enter');
@@ -150,9 +162,9 @@ test('S-20 чтение: переход к следующему контракт
 }) => {
   const noise: string[] = [];
 
-  page.on('console', (m) => {
-    if (m.type() === 'error') {
-      noise.push(m.text());
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      noise.push(message.text());
     }
   });
   await openContracts(page, [
@@ -162,7 +174,7 @@ test('S-20 чтение: переход к следующему контракт
   await openFirst(page);
   const names = async () =>
     (await tid(page, 'contract-detail').locator('tbody tr').allInnerTexts()).map(
-      (t) => /n[A-Z]/.exec(t)?.[0],
+      (row) => /n[A-Z]/.exec(row)?.[0],
     );
 
   await expect.poll(names).toEqual(['nA', 'nB', 'nD']);
@@ -170,7 +182,7 @@ test('S-20 чтение: переход к следующему контракт
   await expect.poll(names).toEqual(['nE', 'nF']);
   await page.getByRole('button', { name: 'Previous contract' }).click();
   await expect.poll(names).toEqual(['nA', 'nB', 'nD']);
-  expect(noise.filter((t) => t.includes('key'))).toEqual([]);
+  expect(noise.filter((message) => message.includes('key'))).toEqual([]);
 });
 
 test.describe('S-19 файл с повторами меняется только там, где была правка', () => {
@@ -191,9 +203,13 @@ test.describe('S-19 файл с повторами меняется только
     await openFirst(page);
     await edit(page);
     await box(editor(page), 'Title').fill('First1');
-    await diskText(page, cPath, (t) => t !== null && t.includes('First1'));
+    await diskText(page, cPath, (content) => content !== null && content.includes('First1'));
     await box(editor(page), 'Title').fill('First');
-    const text = await diskText(page, cPath, (t) => t !== null && !t.includes('First1'));
+    const text = await diskText(
+      page,
+      cPath,
+      (content) => content !== null && !content.includes('First1'),
+    );
 
     await saved(page);
     await reopenChat(page);
@@ -242,20 +258,26 @@ test.describe('S-19 файл с повторами меняется только
     const { cPath, text } = await inAppForm(page);
 
     await box(second(page), 'Description').fill('changed');
-    const after = await diskText(page, cPath, (t) => t !== null && t.includes('changed'));
+    const after = await diskText(
+      page,
+      cPath,
+      (content) => content !== null && content.includes('changed'),
+    );
 
     await saved(page);
     const was = text.split('\n');
     const now = after!.split('\n');
 
     expect(now).toHaveLength(was.length);
-    const other = now.flatMap((l, i) => (l === was[i] ? [] : [[was[i]!.trim(), l.trim()]]));
+    const other = now.flatMap((line, i) =>
+      line === was[i] ? [] : [[was[i]!.trim(), line.trim()]],
+    );
 
     expect(other).toEqual([['"description": "two"', '"description": "changed"']]);
     expect(idsOf(after!)).toEqual(idsOf(text));
     await blurField(page);
     await page.keyboard.press(UNDO);
-    expect(await diskText(page, cPath, (t) => t === text)).toBe(text);
+    expect(await diskText(page, cPath, (content) => content === text)).toBe(text);
   });
 
   test('удаление второго ответа переживает закрытие и открытие проекта', async ({ page }) => {
@@ -264,7 +286,7 @@ test.describe('S-19 файл с повторами меняется только
     await second(page)
       .getByRole('button', { name: /^Delete response/ })
       .click();
-    await diskText(page, cPath, (t) => t !== null && !t.includes('"two"'));
+    await diskText(page, cPath, (content) => content !== null && !content.includes('"two"'));
     await saved(page);
     await tid(page, 'btn-back').first().click();
     await reopenChat(page);
@@ -277,7 +299,9 @@ test.describe('S-19 файл с повторами меняется только
     expect(await values(KINDS['карточки'].items(page), 'Description')).toEqual(['one', 'three']);
     const file = JSON.parse((await fileText(page, cPath))!) as { edges: Record<string, Raw[]> };
     const [first, ...rest] = contracts;
-    const kept = (first!['responses'] as Raw[]).filter((r) => r['description'] !== 'two');
+    const kept = (first!['responses'] as Raw[]).filter(
+      (response) => response['description'] !== 'two',
+    );
 
     expect(file.edges['e_web_auth']).toEqual([{ ...first, responses: kept }, ...rest]);
   });

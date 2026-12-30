@@ -8,15 +8,19 @@ import { mergeDiskEntries, writeManifest } from './manifest';
 
 const PATH = '/p/project.json';
 const entry = { id: 'sch_a', file: 'schemas/a.json', name: 'A' };
-const root = (more: object): ProjectFile => ({
-  formatVersion: 1,
-  id: 'prj_1',
-  name: 'Chat',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  schemas: [entry],
-  ...more,
-});
+
+function root(more: object): ProjectFile {
+  return {
+    formatVersion: 1,
+    id: 'prj_1',
+    name: 'Chat',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    schemas: [entry],
+    ...more,
+  };
+}
+
 const NOW = '2026-02-02T00:00:00.000Z';
 const mine = root({ updatedAt: NOW, team: 'old', gone: 1 });
 const theirs = root({
@@ -115,8 +119,8 @@ describe('SSD-877: the name of an entry whose file is taken, when the folder can
     }
 
     return result.value.manifest.schemas
-      .filter((e) => mine.some((own) => own.id === e.id))
-      .map((e) => e.file);
+      .filter((listedEntry) => mine.some((own) => own.id === listedEntry.id))
+      .map((listedEntry) => listedEntry.file);
   }
 
   const at = (file: string, own: string) => ({ id: own, file, name: 'X' });
@@ -197,8 +201,8 @@ describe('SSD-877: an entry gone from project.json whose file is named by its ow
     const onDisk = JSON.parse(await storage.inner.readText(PATH)) as ProjectFile;
 
     return {
-      written: onDisk.schemas.map((e) => e.file),
-      kept: result.value.manifest.schemas.map((e) => e.file),
+      written: onDisk.schemas.map((listedEntry) => listedEntry.file),
+      kept: result.value.manifest.schemas.map((listedEntry) => listedEntry.file),
     };
   }
 

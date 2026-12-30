@@ -28,7 +28,7 @@ function source() {
       }),
   );
 
-  return { load, read: (n: number) => reads[n]! };
+  return { load, read: (index: number) => reads[index]! };
 }
 
 /** A screen with the button of a window, a neighbour of it, and a question that may come over everything. */
@@ -60,16 +60,34 @@ function Screen({ load, asked = false }: { load(): Promise<Code>; asked?: boolea
   );
 }
 
-const opener = () => screen.getByRole('button', { name: 'Open', hidden: true });
-const windowOf = () => screen.queryByRole('dialog', { name: 'Export' });
-const layer = () => screen.queryByTestId('window-pending');
-const refusal = () => screen.queryByTestId('window-failed');
-const retry = () => screen.getByRole('button', { name: 'Try again' });
-const focusOnRetry = () => waitFor(() => expect(document.activeElement).toBe(retry()));
+function opener() {
+  return screen.getByRole('button', { name: 'Open', hidden: true });
+}
+
+function windowOf() {
+  return screen.queryByRole('dialog', { name: 'Export' });
+}
+
+function layer() {
+  return screen.queryByTestId('window-pending');
+}
+
+function refusal() {
+  return screen.queryByTestId('window-failed');
+}
+
+function retry() {
+  return screen.getByRole('button', { name: 'Try again' });
+}
+
+function focusOnRetry() {
+  return waitFor(() => expect(document.activeElement).toBe(retry()));
+}
 
 /** The keydown as the page gets it: false when somebody took it. */
-const press = (key: string, more: KeyboardEventInit = {}) =>
-  fireEvent.keyDown(document.activeElement ?? document.body, { key, ...more });
+function press(key: string, more: KeyboardEventInit = {}) {
+  return fireEvent.keyDown(document.activeElement ?? document.body, { key, ...more });
+}
 
 async function refused(src = source()) {
   render(<Screen load={src.load} />);
@@ -231,7 +249,7 @@ describe('the code did not come', () => {
     expect(
       within(small)
         .getAllByRole('button')
-        .map((b) => b.textContent),
+        .map((element) => element.textContent),
     ).toEqual(['Close', 'Try again']);
     expect(layer()).toBeNull();
   });

@@ -64,13 +64,15 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const NOW = () => new Date(2020, 0, 2, 12);
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
 
 async function open() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }));
+  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
   const first = unwrap(
-    await createSchema({ adapter: storage, project: created }, 'Alpha', { now: NOW }),
+    await createSchema({ adapter: storage, project: created }, 'Alpha', { now }),
   );
   const schema = blankSchema({
     id: first.schema.id,
@@ -90,7 +92,7 @@ async function open() {
     },
   });
   const project = unwrap(
-    await saveSchema({ adapter: storage, project: first.project }, schema, { now: NOW }),
+    await saveSchema({ adapter: storage, project: first.project }, schema, { now }),
   );
   const file: ContractsFile = {
     formatVersion: 1,
@@ -115,14 +117,33 @@ async function open() {
   return { storage, cPath };
 }
 
-const isC = (path: string) => path.endsWith('.contracts.json');
-const reverseButton = () => screen.getByTestId('inspector-reverse');
-const sheetUp = () => document.querySelector('.react-flow') !== null;
-const nameOfA = () => probe.store!.getState().schema.nodes.find((n) => n.id === 'a')!.name;
-const fromOfE1 = () => probe.store!.getState().schema.edges.find((e) => e.id === 'e1')!.from.node;
-const pressUndo = () => fireEvent.keyDown(document, { key: 'z', code: 'KeyZ', ctrlKey: true });
-const pressRedo = () =>
-  fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
+function isC(path: string) {
+  return path.endsWith('.contracts.json');
+}
+
+function reverseButton() {
+  return screen.getByTestId('inspector-reverse');
+}
+
+function sheetUp() {
+  return document.querySelector('.react-flow') !== null;
+}
+
+function nameOfA() {
+  return probe.store!.getState().schema.nodes.find((node) => node.id === 'a')!.name;
+}
+
+function fromOfE1() {
+  return probe.store!.getState().schema.edges.find((edge) => edge.id === 'e1')!.from.node;
+}
+
+function pressUndo() {
+  return fireEvent.keyDown(document, { key: 'z', code: 'KeyZ', ctrlKey: true });
+}
+
+function pressRedo() {
+  return fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
+}
 
 /** A step of the schema in the history, then "Reverse" on e1 with the read of the contracts parked. */
 async function reverseWithReadParked() {
@@ -166,7 +187,9 @@ async function reverseThroughView(id: string) {
   await waitFor(() => expect(document.querySelector('.react-flow')).not.toBeNull());
 }
 
-const status = () => screen.getByTestId('frame-status').textContent;
+function status() {
+  return screen.getByTestId('frame-status').textContent;
+}
 
 describe('SessionView: undo and redo of the reversal of an edge (FR-85)', () => {
   it('the undo says "back to" the arrow it returned, the redo "now" the arrow it made', async () => {
@@ -233,7 +256,7 @@ describe('SessionView: the history stays still while a reversal waits for the co
     await waitFor(() => expect(reverseButton().getAttribute('aria-busy')).toBeNull());
     expect(reverseButton().getAttribute('aria-disabled')).toBeNull();
     expect(fromOfE1()).toBe('b');
-    expect(storage.log.filter((c) => c.op === 'readText' && isC(c.path))).toHaveLength(1);
+    expect(storage.log.filter((call) => call.op === 'readText' && isC(call.path))).toHaveLength(1);
     // one reversal on top of the step of the schema
     fireEvent.click(screen.getByTestId('btn-undo'));
     expect(fromOfE1()).toBe('a');
@@ -261,6 +284,8 @@ describe('SessionView: the history stays still while a reversal waits for the co
     fireEvent.click(reverseButton());
     expect(reverseButton().getAttribute('aria-busy')).toBeNull();
     expect(fromOfE1()).toBe('b');
-    expect(storage.log.slice(reads).filter((c) => c.op === 'readText' && isC(c.path))).toEqual([]);
+    expect(
+      storage.log.slice(reads).filter((call) => call.op === 'readText' && isC(call.path)),
+    ).toEqual([]);
   });
 });

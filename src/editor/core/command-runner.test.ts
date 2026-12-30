@@ -10,7 +10,7 @@ const command: EditorCommand = { type: 'renameSchema', name: 'Renamed' };
 
 describe('createCommandRunner', () => {
   it('calls dispatch with the command alone when there are no options', () => {
-    const dispatch = vi.fn<(c: EditorCommand) => DispatchResult>(() => ({ ok: true }));
+    const dispatch = vi.fn<(command: EditorCommand) => DispatchResult>(() => ({ ok: true }));
 
     createCommandRunner(dispatch, vi.fn())(command);
     expect(dispatch).toHaveBeenCalledOnce();

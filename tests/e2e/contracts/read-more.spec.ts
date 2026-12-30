@@ -13,9 +13,17 @@ import {
 
 test.use({ locale: 'en-US' });
 
-const rows = (page: Page) => tid(page, 'contract-row');
-const rowTarget = (page: Page, i: number) => rows(page).nth(i).locator('[data-row-key]');
-const view = (page: Page) => tid(page, 'contracts-view');
+function rows(page: Page) {
+  return tid(page, 'contract-row');
+}
+
+function rowTarget(page: Page, i: number) {
+  return rows(page).nth(i).locator('[data-row-key]');
+}
+
+function view(page: Page) {
+  return tid(page, 'contracts-view');
+}
 
 async function openAuth(page: Page): Promise<void> {
   await openWorld(page, AUTH_WORLD);
@@ -77,8 +85,8 @@ test.describe('строки списка по формам и счётчик', (
       await enterContracts(page);
       await expect(rows(page)).toHaveCount(1);
 
-      for (const t of texts) {
-        await expect(rows(page).first()).toContainText(t);
+      for (const text of texts) {
+        await expect(rows(page).first()).toContainText(text);
       }
 
       // негатив: текст чужой формы в строке отсутствует
@@ -96,11 +104,13 @@ test.describe('строки списка по формам и счётчик', (
     ['uk-UA', 11, '11 контрактів'],
   ];
 
-  for (const [locale, n, text] of COUNTS) {
-    test(`S-02.7 склонение счётчика: ${locale} n=${n} → «${text}»`, async ({ browser }) => {
+  for (const [locale, count, text] of COUNTS) {
+    test(`S-02.7 склонение счётчика: ${locale} n=${count} → «${text}»`, async ({ browser }) => {
       const ctx = await browser.newContext({ locale });
       const page = await ctx.newPage();
-      const list = Array.from({ length: n }, (_, i) => http(`c${i + 1}`, { path: `/p${i + 1}` }));
+      const list = Array.from({ length: count }, (_, i) =>
+        http(`c${i + 1}`, { path: `/p${i + 1}` }),
+      );
 
       await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: list } });
       await selectEdge(page, 'Web App', 'Auth Service');

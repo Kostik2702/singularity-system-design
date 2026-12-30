@@ -2,41 +2,44 @@
 // SSD-798, S-22 and NFR-1 (tester): nothing is changed from outside, and every action of the screen makes the calls it
 // made before the ticket. The lists were taken by this very file on 4abd8e7, before the first edit of the ticket.
 import { describe, expect, it } from 'vitest';
-import { X, Z } from '@tests/storage/stale-project/support';
+import { SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
 import { edited, until } from './stage';
 import type { Stage } from './stage';
 
-const pressed = async (s: Stage, act: () => unknown) => {
+async function pressed(stage: Stage, act: () => unknown) {
   await act();
-  await s.save();
-  expect(s.status()).toBe('saved');
-};
+  await stage.save();
+  expect(stage.status()).toBe('saved');
+}
 
-const ACTIONS: Record<string, (s: Stage) => Promise<unknown>> = {
-  'edits the sheet of X': (s) => pressed(s, () => s.move(40)),
-  'edits a field of a contract': (s) => pressed(s, () => s.retitle('next')),
-  'adds a contract': (s) =>
-    pressed(s, () =>
-      s.dispatch({
+const ACTIONS: Record<string, (stage: Stage) => Promise<unknown>> = {
+  'edits the sheet of X': (stage) => pressed(stage, () => stage.move(40)),
+  'edits a field of a contract': (stage) => pressed(stage, () => stage.retitle('next')),
+  'adds a contract': (stage) =>
+    pressed(stage, () =>
+      stage.dispatch({
         type: 'addContract',
         edgeId: 'e_1',
         contract: { id: 'c_2', form: 'http', method: 'GET', path: '/n' },
       }),
     ),
-  'reverses the edge': (s) => pressed(s, () => s.reverse()),
-  'undoes a saved reversal': async (s) => {
-    await pressed(s, () => s.reverse());
-    s.st.log = [];
-    await pressed(s, () => s.editor().undo());
+  'reverses the edge': (stage) => pressed(stage, () => stage.reverse()),
+  'undoes a saved reversal': async (stage) => {
+    await pressed(stage, () => stage.reverse());
+    stage.st.log = [];
+    await pressed(stage, () => stage.editor().undo());
   },
-  'creates a schema': async (s) => expect(await s.session.create('new')).toEqual({ ok: true }),
-  'renames Z': async (s) => expect(await s.session.rename(Z.id, 'New')).toEqual({ ok: true }),
-  'deletes Z': async (s) => expect(await s.session.remove(Z.id)).toEqual({ ok: true }),
-  'opens Z and its contracts': async (s) => {
-    s.session.select(Z.id);
-    await until(() => expect(s.open().schemaId).toBe(Z.id));
-    await s.open().contracts.enter();
-    expect(s.editor().contracts.kind).toBe('ready');
+  'creates a schema': async (stage) =>
+    expect(await stage.session.create('new')).toEqual({ ok: true }),
+  'renames Z': async (stage) =>
+    expect(await stage.session.rename(SCHEMA_Z.id, 'New')).toEqual({ ok: true }),
+  'deletes Z': async (stage) =>
+    expect(await stage.session.remove(SCHEMA_Z.id)).toEqual({ ok: true }),
+  'opens Z and its contracts': async (stage) => {
+    stage.session.select(SCHEMA_Z.id);
+    await until(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
+    await stage.open().contracts.enter();
+    expect(stage.editor().contracts.kind).toBe('ready');
   },
 };
 
@@ -118,15 +121,15 @@ const REFERENCE: Record<string, string[]> = {
   'opens Z and its contracts': ['readText schemas/z.json', 'readText schemas/z.contracts.json'],
 };
 
-const run = async (name: string): Promise<string[]> => {
-  const s = await edited();
+async function run(name: string): Promise<string[]> {
+  const stage = await edited();
 
-  await ACTIONS[name]!(s);
-  await until(() => expect(s.session.getSnapshot().isBusy).toBe(false));
-  expect((await s.w.places()).map(([id]) => id)).toContain(X.id);
+  await ACTIONS[name]!(stage);
+  await until(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
+  expect((await stage.w.places()).map(([id]) => id)).toContain(SCHEMA_X.id);
 
-  return s.calls();
-};
+  return stage.calls();
+}
 
 describe('S-22 nothing is gone: the journal of the storage is what it was', () => {
   it('has a list for every action', () => {

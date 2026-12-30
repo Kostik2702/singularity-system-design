@@ -5,16 +5,27 @@ import type { EditorNotice } from '@/common/types/features/editor/screen-notices
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { deferred } from '@/features/app-context/test-support';
 import type { World } from '@tests/storage/stale-project/support';
-import { A, B, D, broken, contracts, shop, whole } from '@tests/storage/foreign-file/support';
+import {
+  SCHEMA_A,
+  SCHEMA_B,
+  SCHEMA_D,
+  broken,
+  contracts,
+  shop,
+  whole,
+} from '@tests/storage/foreign-file/support';
 
 const PATH = '/work/proj/schemas/a.json';
-const until = (check: () => void) => vi.waitFor(check, { timeout: 6000, interval: 5 });
 
-async function start(prepare?: (w: World) => Promise<unknown>) {
-  const w = await shop();
+function until(check: () => void) {
+  return vi.waitFor(check, { timeout: 6000, interval: 5 });
+}
 
-  await prepare?.(w);
-  const { st, project } = await w.open();
+async function start(prepare?: (world: World) => Promise<unknown>) {
+  const world = await shop();
+
+  await prepare?.(world);
+  const { st, project } = await world.open();
   const session = createProjectSession({
     storage: st,
     initial: project,
@@ -25,10 +36,10 @@ async function start(prepare?: (w: World) => Promise<unknown>) {
   session.start();
   const openId = () => session.getSnapshot().session?.schemaId ?? null;
 
-  await until(() => expect(openId()).toBe(A.id));
+  await until(() => expect(openId()).toBe(SCHEMA_A.id));
 
   return {
-    w,
+    w: world,
     st,
     session,
     openId,
@@ -37,161 +48,189 @@ async function start(prepare?: (w: World) => Promise<unknown>) {
       session.select(id);
       await until(() => expect(openId()).toBe(id));
     },
-    list: () => session.getSnapshot().project.manifest.schemas.map((e) => e.id),
+    list: () => session.getSnapshot().project.manifest.schemas.map((entry) => entry.id),
     remove: (id: string) => session.remove(id),
   };
 }
 
-const kept = (file = 'b.json', owner = 'Оплата'): EditorNotice => ({
-  kind: 'deletedFileKept',
-  name: 'Заказы',
-  ownerId: B.id,
-  owner,
-  path: PATH,
-  file,
-});
+function kept(file = 'b.json', owner = 'Оплата'): EditorNotice {
+  return {
+    kind: 'deletedFileKept',
+    name: 'Заказы',
+    ownerId: SCHEMA_B.id,
+    owner,
+    path: PATH,
+    file,
+  };
+}
 
-type Prep = (w: World) => Promise<unknown>;
-const copyB: Prep = async (w) => w.put(A.file, await w.get(B.file));
-const swap: Prep = (w) => w.swap(A.file, B.file);
-const without =
-  (id: string): Prep =>
-  (w) =>
-    w.edit((e) => e.filter((x) => x.id !== id));
+type Prep = (world: World) => Promise<unknown>;
+
+async function copyB(world: World): Promise<unknown> {
+  return world.put(SCHEMA_A.file, await world.get(SCHEMA_B.file));
+}
+
+function swap(world: World): Promise<unknown> {
+  return world.swap(SCHEMA_A.file, SCHEMA_B.file);
+}
+
+function without(id: string): Prep {
+  return (world) => world.edit((entries) => entries.filter((x) => x.id !== id));
+}
 
 describe('S-4: after A is deleted the message is about the file that was left', () => {
   it.each<[string, Prep, string, string | null]>([
-    ['a is a copy of b', copyB, A.id, B.id],
-    ['a is a broken B', (w) => w.put(A.file, broken(B.id, B.name)), D.id, D.id],
-    ['a and b swapped, A open', swap, A.id, null],
-    ['b.json moved over a.json', (w) => w.move(B.file, A.file), A.id, null],
-    ['a and b swapped, D open', swap, D.id, D.id],
+    ['a is a copy of b', copyB, SCHEMA_A.id, SCHEMA_B.id],
+    [
+      'a is a broken B',
+      (world) => world.put(SCHEMA_A.file, broken(SCHEMA_B.id, SCHEMA_B.name)),
+      SCHEMA_D.id,
+      SCHEMA_D.id,
+    ],
+    ['a and b swapped, A open', swap, SCHEMA_A.id, null],
+    [
+      'b.json moved over a.json',
+      (world) => world.move(SCHEMA_B.file, SCHEMA_A.file),
+      SCHEMA_A.id,
+      null,
+    ],
+    ['a and b swapped, D open', swap, SCHEMA_D.id, SCHEMA_D.id],
     [
       'a is a copy of b, the record of B removed',
-      async (w) => {
-        await copyB(w);
-        await without(B.id)(w);
+      async (world) => {
+        await copyB(world);
+        await without(SCHEMA_B.id)(world);
       },
-      D.id,
-      D.id,
+      SCHEMA_D.id,
+      SCHEMA_D.id,
     ],
   ])('%s', async (_name, prepare, open, after) => {
-    const s = await start();
+    const stage = await start();
 
-    if (open !== A.id) {
-      await s.choose(open);
+    if (open !== SCHEMA_A.id) {
+      await stage.choose(open);
     }
 
-    await prepare(s.w);
-    const left = await s.w.get(A.file);
+    await prepare(stage.w);
+    const left = await stage.w.get(SCHEMA_A.file);
 
-    expect(await s.remove(A.id)).toEqual({ ok: true });
-    expect(s.notice()).toEqual(kept());
-    expect(s.openId()).toBe(after);
-    expect(await s.w.get(A.file)).toBe(left);
-    expect(s.list()).not.toContain(A.id);
+    expect(await stage.remove(SCHEMA_A.id)).toEqual({ ok: true });
+    expect(stage.notice()).toEqual(kept());
+    expect(stage.openId()).toBe(after);
+    expect(await stage.w.get(SCHEMA_A.file)).toBe(left);
+    expect(stage.list()).not.toContain(SCHEMA_A.id);
   });
 });
 
 describe('S-5: no message', () => {
   it.each<[string, Prep, string | null]>([
     ['files in place', async () => undefined, null],
-    ['a whole outsider', (w) => w.put(A.file, whole('sch_z', 'Чужая')), null],
-    ['contracts of B at the place of a.json', (w) => w.put(A.file, contracts(B.id)), 'kept'],
+    ['a whole outsider', (world) => world.put(SCHEMA_A.file, whole('sch_z', 'Чужая')), null],
+    [
+      'contracts of B at the place of a.json',
+      (world) => world.put(SCHEMA_A.file, contracts(SCHEMA_B.id)),
+      'kept',
+    ],
     [
       'contracts of B beside a.json',
-      (w) => w.put('schemas/a.contracts.json', contracts(B.id)),
+      (world) => world.put('schemas/a.contracts.json', contracts(SCHEMA_B.id)),
       null,
     ],
     [
       'another window deleted A and gave a.json to B',
-      async (w) => {
-        await w.put(A.file, whole(B.id, B.name));
-        await w.edit((e) =>
-          e.filter((x) => x.id !== A.id).map((x) => (x.id === B.id ? { ...x, file: A.file } : x)),
+      async (world) => {
+        await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, SCHEMA_B.name));
+        await world.edit((entries) =>
+          entries
+            .filter((x) => x.id !== SCHEMA_A.id)
+            .map((x) => (x.id === SCHEMA_B.id ? { ...x, file: SCHEMA_A.file } : x)),
         );
       },
       'kept',
     ],
     [
       'B record and b.json removed outside',
-      async (w) => {
-        await w.put(A.file, whole(B.id, B.name));
-        await without(B.id)(w);
-        await w.remove(B.file);
+      async (world) => {
+        await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, SCHEMA_B.name));
+        await without(SCHEMA_B.id)(world);
+        await world.remove(SCHEMA_B.file);
       },
       'kept',
     ],
   ])('%s', async (_name, prepare, left) => {
-    const s = await start();
+    const stage = await start();
 
-    await s.choose(D.id);
-    await prepare(s.w);
-    const content = (await s.w.has(A.file)) ? await s.w.get(A.file) : null;
+    await stage.choose(SCHEMA_D.id);
+    await prepare(stage.w);
+    const content = (await stage.w.has(SCHEMA_A.file)) ? await stage.w.get(SCHEMA_A.file) : null;
 
-    expect(await s.remove(A.id)).toEqual({ ok: true });
-    expect(s.notice()).toBeNull();
-    expect(s.list()).not.toContain(A.id);
+    expect(await stage.remove(SCHEMA_A.id)).toEqual({ ok: true });
+    expect(stage.notice()).toBeNull();
+    expect(stage.list()).not.toContain(SCHEMA_A.id);
 
     if (left === null) {
-      expect(await s.w.has(A.file)).toBe(false);
+      expect(await stage.w.has(SCHEMA_A.file)).toBe(false);
     } else {
-      expect(await s.w.get(A.file)).toBe(content);
+      expect(await stage.w.get(SCHEMA_A.file)).toBe(content);
     }
   });
   it('the removal of a.json fails', async () => {
-    const s = await start();
+    const stage = await start();
 
-    await s.choose(D.id);
-    s.st.break('remove', A.file);
-    await s.remove(A.id);
-    expect(s.notice()).toBeNull();
-    expect(await s.w.has(A.file)).toBe(true);
+    await stage.choose(SCHEMA_D.id);
+    stage.st.break('remove', SCHEMA_A.file);
+    await stage.remove(SCHEMA_A.id);
+    expect(stage.notice()).toBeNull();
+    expect(await stage.w.has(SCHEMA_A.file)).toBe(true);
   });
 });
 
 describe('S-6: the owner deleted right after', () => {
   it('B confirmed while A was being deleted: no message is left', async () => {
-    const s = await start();
+    const stage = await start();
 
-    await s.choose(D.id);
-    await swap(s.w);
+    await stage.choose(SCHEMA_D.id);
+    await swap(stage.w);
     const gate = deferred();
 
-    s.st.before('writeText', 'project.json', 1, () => gate.promise);
-    const first = s.remove(A.id);
-    const second = s.remove(B.id);
+    stage.st.before('writeText', 'project.json', 1, () => gate.promise);
+    const first = stage.remove(SCHEMA_A.id);
+    const second = stage.remove(SCHEMA_B.id);
 
     gate.release();
     await Promise.all([first, second]);
-    expect(s.list()).toEqual([D.id]);
-    expect(s.notice()).toBeNull();
+    expect(stage.list()).toEqual([SCHEMA_D.id]);
+    expect(stage.notice()).toBeNull();
   });
 });
 
 describe('S-8: the name to give back and the title of the owner', () => {
   it('different folders: the path of project.json', async () => {
-    const s = await start(async (w) => {
-      await w.inner.mkdir(w.path('schemas/sub'));
-      await w.move(B.file, 'schemas/sub/b.json');
-      await w.edit((e) => e.map((x) => (x.id === B.id ? { ...x, file: 'schemas/sub/b.json' } : x)));
+    const stage = await start(async (world) => {
+      await world.inner.mkdir(world.path('schemas/sub'));
+      await world.move(SCHEMA_B.file, 'schemas/sub/b.json');
+      await world.edit((entries) =>
+        entries.map((x) => (x.id === SCHEMA_B.id ? { ...x, file: 'schemas/sub/b.json' } : x)),
+      );
     });
 
-    await s.choose(D.id);
-    await s.w.swap(A.file, 'schemas/sub/b.json');
-    await s.remove(A.id);
-    expect(s.notice()).toEqual(kept('schemas/sub/b.json'));
+    await stage.choose(SCHEMA_D.id);
+    await stage.w.swap(SCHEMA_A.file, 'schemas/sub/b.json');
+    await stage.remove(SCHEMA_A.id);
+    expect(stage.notice()).toEqual(kept('schemas/sub/b.json'));
   });
   it.each([
     ['blank in project.json after the opening', '   ', 'b'],
     ['renamed in project.json after the opening', 'Новое', 'Новое'],
   ])('%s', async (_name, name, shown) => {
-    const s = await start();
+    const stage = await start();
 
-    await s.choose(D.id);
-    await swap(s.w);
-    await s.w.edit((e) => e.map((x) => (x.id === B.id ? { ...x, name } : x)));
-    await s.remove(A.id);
-    expect(s.notice()).toEqual(kept('b.json', shown));
+    await stage.choose(SCHEMA_D.id);
+    await swap(stage.w);
+    await stage.w.edit((entries) =>
+      entries.map((x) => (x.id === SCHEMA_B.id ? { ...x, name } : x)),
+    );
+    await stage.remove(SCHEMA_A.id);
+    expect(stage.notice()).toEqual(kept('b.json', shown));
   });
 });

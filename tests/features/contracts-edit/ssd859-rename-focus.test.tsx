@@ -7,7 +7,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import { edge, mount, newStore, node, rowButton } from '@/features/contracts/test-support';
+import {
+  createEdge,
+  mount,
+  newStore,
+  createNode,
+  rowButton,
+} from '@/features/contracts/test-support';
 
 afterEach(cleanup);
 
@@ -19,20 +25,28 @@ const QUESTION = 'Rename the message on 2 connections?';
 
 type EditorState = ReturnType<EditorStore['getState']>;
 
-const message = (id: string, extra: Record<string, unknown> = {}): Contract =>
-  ({
+function message(id: string, extra: Record<string, unknown> = {}): Contract {
+  return {
     id,
     form: 'async',
     name: 'OrderCreated',
     channel: 'orders',
     direction: 'forward',
     ...extra,
-  }) as Contract;
-const doc = (store: EditorStore): ContractsFile =>
-  (store.getState().contracts as { doc: ContractsFile }).doc;
-const values = (store: EditorStore, key: 'name' | 'channel') =>
-  ['e1', 'e2'].map((id) => (doc(store).edges[id]![0] as unknown as Record<string, unknown>)[key]);
-const steps = (store: EditorStore): number => {
+  } as Contract;
+}
+
+function doc(store: EditorStore): ContractsFile {
+  return (store.getState().contracts as { doc: ContractsFile }).doc;
+}
+
+function values(store: EditorStore, key: 'name' | 'channel') {
+  return ['e1', 'e2'].map(
+    (id) => (doc(store).edges[id]![0] as unknown as Record<string, unknown>)[key],
+  );
+}
+
+function steps(store: EditorStore): number {
   let count = 0;
 
   while (store.getState().canUndo) {
@@ -41,14 +55,29 @@ const steps = (store: EditorStore): number => {
   }
 
   return count;
-};
+}
 
-const field = (label: Label) => screen.getByLabelText(label) as HTMLInputElement;
-const question = () => screen.queryByText(QUESTION);
-const button = (name: string) => screen.getByRole('button', { name });
-const status = () => screen.getByRole('status').textContent;
-const ctrlS = (label: Label = NAME) =>
-  act(() => void fireEvent.keyDown(field(label), { key: 's', code: 'KeyS', ctrlKey: true }));
+function field(label: Label) {
+  return screen.getByLabelText(label) as HTMLInputElement;
+}
+
+function question() {
+  return screen.queryByText(QUESTION);
+}
+
+function button(name: string) {
+  return screen.getByRole('button', { name });
+}
+
+function status() {
+  return screen.getByRole('status').textContent;
+}
+
+function ctrlS(label: Label = NAME) {
+  act(() => {
+    fireEvent.keyDown(field(label), { key: 's', code: 'KeyS', ctrlKey: true });
+  });
+}
 
 function expectEditing() {
   expect(screen.getByTestId('contracts-view').dataset['level']).toBe('detail');
@@ -74,15 +103,15 @@ async function open(
   const user = userEvent.setup();
   const store = newStore(
     [
-      node('s1', 'service', 'Order Service'),
-      node('q', 'queue', 'Orders Queue'),
-      node('s2', 'service', 'Billing'),
-      node('s3', 'service', 'Audit'),
+      createNode('s1', 'service', 'Order Service'),
+      createNode('q', 'queue', 'Orders Queue'),
+      createNode('s2', 'service', 'Billing'),
+      createNode('s3', 'service', 'Audit'),
     ],
     [
-      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
-      edge({ id: 'e3', type: 'async', from: 'q', to: 's3' }),
+      createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      createEdge({ id: 'e3', type: 'async', from: 'q', to: 's3' }),
     ],
     { e1: [message('m1', own)], e2: copies === 2 ? [message('m2', own)] : [], e3: third },
   );
@@ -394,8 +423,13 @@ describe('S-12 значение сменилось не из поля, вопр�
   }
 });
 
-const undo = (store: EditorStore) => act(() => store.getState().undo());
-const redo = (store: EditorStore) => act(() => store.getState().redo());
+function undo(store: EditorStore) {
+  act(() => store.getState().undo());
+}
+
+function redo(store: EditorStore) {
+  act(() => store.getState().redo());
+}
 
 /** Имя уже меняли на «…A» (`undone` - и отменили), открыт вопрос о следующем «X», фокус на кнопке вопроса. */
 async function askAgain(on: 'Rename' | 'Revert', undone = false) {
@@ -436,16 +470,15 @@ describe('AC-7 вопрос закрыла смена значения, фоку
         } else if (what === 'повтор') {
           redo(store);
         } else {
-          act(
-            () =>
-              void store.getState().dispatch({
-                type: 'joinQueueMessage',
-                edgeId: 'e2',
-                contractId: 'm2',
-                path: ['name'],
-                value,
-              }),
-          );
+          act(() => {
+            store.getState().dispatch({
+              type: 'joinQueueMessage',
+              edgeId: 'e2',
+              contractId: 'm2',
+              path: ['name'],
+              value,
+            });
+          });
         }
 
         expect(question()).toBeNull();
@@ -476,7 +509,9 @@ describe('AC-7 вопрос закрыла смена значения, фоку
     const { store } = await askAgain('Rename');
 
     // только нажатие: фокус, который переводит сам щелчок, скрыл бы возврат в поле
-    act(() => void fireEvent.pointerDown(document.body));
+    act(() => {
+      fireEvent.pointerDown(document.body);
+    });
     expect(question()).toBeNull();
     expect(document.activeElement).not.toBe(field(NAME));
     undo(store);
@@ -500,10 +535,9 @@ describe('AC-7 вопрос закрыла смена значения, фоку
   it('сообщение исчезло вместе с вопросом: показан список, фокус не потерян', async () => {
     const { user, store } = await open();
 
-    act(
-      () =>
-        void store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'm1' }),
-    );
+    act(() => {
+      store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'm1' });
+    });
     undo(store);
     await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -521,7 +555,9 @@ describe('AC-8 клавиша составного ввода (IME) вопрос
     ['isComposing', { isComposing: true }],
     ['keyCode 229 после ввода, как в WebKit', { keyCode: 229 }],
   ] as const) {
-    const press = (key: string) => void fireEvent.keyDown(field(NAME), { key, ...ime });
+    const press = (key: string) => {
+      fireEvent.keyDown(field(NAME), { key, ...ime });
+    };
 
     it(`${title}: две связи, вопроса нет`, async () => {
       const { user, store } = await open();

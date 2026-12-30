@@ -16,7 +16,7 @@ type Place = 'node' | 'title' | 'operation' | 'example' | 'description' | 'field
 
 /** The spec of one schema with `text` in one place. */
 function spec(place: Place, text: string): string {
-  const at = (p: Place, other: string) => (place === p ? text : other);
+  const at = (candidate: Place, other: string) => (place === candidate ? text : other);
   const schema = blankSchema({
     nodes: [
       { id: 'a', type: 'service', name: at('node', 'A') },
@@ -38,7 +38,9 @@ function spec(place: Place, text: string): string {
   return exportSchemaMarkdown(schema, LABELS, { doc, renderer });
 }
 
-const lines = (text: string) => text.split('\n');
+function lines(text: string) {
+  return text.split('\n');
+}
 
 describe('S-7: the text is the same byte for byte', () => {
   it('a contract title with a line break is one space', () => {
@@ -63,31 +65,43 @@ describe('S-7: the text is the same byte for byte', () => {
 
 // the expressions of 42eb96c
 const SPECIAL = /[\\`*_[\]<|]/g;
-const oldFlat = (t: string) => t.replace(/\s*[\r\n\u2028\u2029]+\s*/g, ' ').trim();
-const oldInline = (t: string) =>
-  oldFlat(t)
+
+function oldFlat(text: string) {
+  return text.replace(/\s*[\r\n\u2028\u2029]+\s*/g, ' ').trim();
+}
+
+function oldInline(text: string) {
+  return oldFlat(text)
     .replace(SPECIAL, '\\$&')
     .replace(/^[#>+\-=~]/, '\\$&')
     .replace(/^(\d+)([.)])/, '$1\\$2');
-const oldCodeSpan = (t: string) => {
-  const flat = oldFlat(t);
+}
+
+function oldCodeSpan(text: string) {
+  const flat = oldFlat(text);
 
   if (flat === '') {
     return '';
   }
 
-  const fence = '`'.repeat(Math.max(0, ...(flat.match(/`+/g) ?? []).map((r) => r.length)) + 1);
+  const fence = '`'.repeat(
+    Math.max(0, ...(flat.match(/`+/g) ?? []).map((backticks) => backticks.length)) + 1,
+  );
   const pad = flat.startsWith('`') || flat.endsWith('`') ? ' ' : '';
 
   return `${fence}${pad}${flat}${pad}${fence}`;
-};
+}
 
-const oldCodeBody = (t: string) =>
-  t
+function oldCodeBody(text: string) {
+  return text
     .replace(/\r\n|[\r\u2028\u2029]/g, '\n')
     .replace(/^(?:[ \t]*\n)+/, '')
     .replace(/\s+$/, '');
-const oldNodeName = (t: string) => oldFlat(t).replace(SPECIAL, '\\$&').replace(/^#/, '\\#');
+}
+
+function oldNodeName(text: string) {
+  return oldFlat(text).replace(SPECIAL, '\\$&').replace(/^#/, '\\#');
+}
 
 const SEED = 809_2026;
 const ALPHABET = [
@@ -121,10 +135,10 @@ const ALPHABET = [
 
 function randomTexts(count: number): string[] {
   let state = SEED;
-  const next = (n: number) => {
+  const next = (total: number) => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
 
-    return Math.floor((state / 2 ** 32) * n);
+    return Math.floor((state / 2 ** 32) * total);
   };
 
   const out = Array.from({ length: count }, () =>
@@ -150,34 +164,34 @@ describe('S-7: random texts against the patterns of 42eb96c', () => {
   const texts = randomTexts(2000);
 
   it('the sample holds what it is meant to hold', () => {
-    for (const c of ['\u0085', '\ufeff', '\u200b', '\u2028']) {
-      expect(texts.some((t) => t.includes(c))).toBe(true);
+    for (const character of ['\u0085', '\ufeff', '\u200b', '\u2028']) {
+      expect(texts.some((text) => text.includes(character))).toBe(true);
     }
 
-    expect(texts.some((t) => /\r(?!\n)/.test(t))).toBe(true);
-    expect(texts.some((t) => / `|` /.test(t))).toBe(true);
-    expect(texts.some((t) => t !== '' && t.trim() === '')).toBe(true);
+    expect(texts.some((text) => /\r(?!\n)/.test(text))).toBe(true);
+    expect(texts.some((text) => / `|` /.test(text))).toBe(true);
+    expect(texts.some((text) => text !== '' && text.trim() === '')).toBe(true);
   });
 
   it('inline, codeSpan and the body of a code block', () => {
-    for (const t of texts) {
-      const where = `seed ${SEED}: ${JSON.stringify(t)}`;
+    for (const text of texts) {
+      const where = `seed ${SEED}: ${JSON.stringify(text)}`;
 
-      expect(inline(t), where).toBe(oldInline(t));
-      expect(codeSpan(t), where).toBe(oldCodeSpan(t));
-      expect(codeBlock(t)?.[1] ?? '', where).toBe(oldCodeBody(t));
+      expect(inline(text), where).toBe(oldInline(text));
+      expect(codeSpan(text), where).toBe(oldCodeSpan(text));
+      expect(codeBlock(text)?.[1] ?? '', where).toBe(oldCodeBody(text));
     }
   });
 
   it('the node name of the schema spec', () => {
-    for (const t of texts) {
-      const line = `- **${oldNodeName(t) || 'n'}** (service)`;
+    for (const text of texts) {
+      const line = `- **${oldNodeName(text) || 'n'}** (service)`;
       const out = exportSchemaMarkdown(
-        blankSchema({ nodes: [{ id: 'n', type: 'service', name: t }] }),
+        blankSchema({ nodes: [{ id: 'n', type: 'service', name: text }] }),
         LABELS,
       );
 
-      expect(out, `seed ${SEED}: ${JSON.stringify(t)}`).toContain(`## Nodes\n${line}\n`);
+      expect(out, `seed ${SEED}: ${JSON.stringify(text)}`).toContain(`## Nodes\n${line}\n`);
     }
   });
 });

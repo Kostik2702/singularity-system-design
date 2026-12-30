@@ -13,21 +13,27 @@ import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 
-const NOW = () => new Date(2020, 0, 2, 12);
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
 
 /** Lets every promise that can settle without outside help settle (a macrotask after the microtasks). */
-export const settleAll = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+export function settleAll() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
 
-export const http = (id: string, extra: Record<string, unknown> = {}): Contract =>
-  ({ id, form: 'http', method: 'GET', path: '/x', ...extra }) as Contract;
+export function http(id: string, extra: Record<string, unknown> = {}): Contract {
+  return { id, form: 'http', method: 'GET', path: '/x', ...extra } as Contract;
+}
 
 /** The contracts of Alpha: e1 one contract, e2 two (the index e1 = 1, e2 = 2 promises 3). */
-export const docOf = (schemaId: string, edges?: Record<string, Contract[]>): ContractsFile =>
-  ({
+export function docOf(schemaId: string, edges?: Record<string, Contract[]>): ContractsFile {
+  return {
     formatVersion: 1,
     schemaId,
     edges: edges ?? { e1: [http('c1')], e2: [http('c2'), http('c3')] },
-  }) as ContractsFile;
+  } as ContractsFile;
+}
 
 export interface WorldOptions {
   autosave?: boolean;
@@ -45,24 +51,25 @@ export interface WorldOptions {
   conflict?: boolean;
 }
 
-const counted = (count: number | undefined) =>
-  count === undefined || count === 0 ? {} : { contractCount: count };
+function counted(count: number | undefined) {
+  return count === undefined || count === 0 ? {} : { contractCount: count };
+}
 
-export async function world(options: WorldOptions = {}) {
+export async function createWorld(options: WorldOptions = {}) {
   const { index = { e1: 1, e2: 2 }, conflict = false } = options;
   let autosave = options.autosave ?? false;
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
-    await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }),
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
   );
-  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
+  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now }));
 
   project = first.project;
   const alphaId = first.schema.id;
   let betaId = '';
 
   if (options.beta || conflict) {
-    const next = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now: NOW }));
+    const next = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now }));
 
     project = next.project;
     betaId = next.schema.id;
@@ -87,7 +94,7 @@ export async function world(options: WorldOptions = {}) {
     },
   });
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: NOW }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
   const sRel = project.manifest.schemas[0]!.file;
   const cRel = contractsFileOf(sRel);
   const sPath = storage.join(project.dir, sRel);
@@ -95,12 +102,12 @@ export async function world(options: WorldOptions = {}) {
 
   if (conflict) {
     // Beta's schema file is moved onto the C path of Alpha (by hand or by an agent, К-01)
-    const betaEntry = project.manifest.schemas.find((e) => e.id === betaId)!;
+    const betaEntry = project.manifest.schemas.find((entry) => entry.id === betaId)!;
     const betaText = await storage.readText(storage.join(project.dir, betaEntry.file));
 
     await storage.writeText(cPath, betaText);
-    const schemas = project.manifest.schemas.map((e) =>
-      e.id === betaId ? { ...e, file: cRel } : e,
+    const schemas = project.manifest.schemas.map((entry) =>
+      entry.id === betaId ? { ...entry, file: cRel } : entry,
     );
 
     project = { ...project, manifest: { ...project.manifest, schemas } };
@@ -124,10 +131,13 @@ export async function world(options: WorldOptions = {}) {
 
   const given = givenC();
 
-  const c = typeof given === 'function' ? given({ alpha: alphaId, beta: betaId }) : given;
+  const contracts = typeof given === 'function' ? given({ alpha: alphaId, beta: betaId }) : given;
 
-  if (c !== null) {
-    await storage.writeText(cPath, typeof c === 'string' ? c : serializeContracts(c));
+  if (contracts !== null) {
+    await storage.writeText(
+      cPath,
+      typeof contracts === 'string' ? contracts : serializeContracts(contracts),
+    );
   }
 
   const onLeave = vi.fn();
@@ -149,7 +159,7 @@ export async function world(options: WorldOptions = {}) {
       .filter(
         (call) => (op === undefined || call.op === op) && (match === undefined || match(call.path)),
       );
-  const isC = (p: string) => p === cPath;
+  const isC = (path: string) => path === cPath;
 
   return {
     storage,
@@ -169,10 +179,10 @@ export async function world(options: WorldOptions = {}) {
     calls,
     writesOfC: () => calls('writeText', isC),
     readsOfC: () => calls('readText', isC),
-    writesOfS: () => calls('writeText', (p) => p === sPath),
+    writesOfS: () => calls('writeText', (path) => path === sPath),
     /** Names in schemas/ (straight from the inner storage, not logged). */
     names: async () =>
-      (await storage.inner.list(storage.join(project.dir, 'schemas'))).map((e) => e.name),
+      (await storage.inner.list(storage.join(project.dir, 'schemas'))).map((entry) => entry.name),
     onDisk: (path = cPath) => storage.inner.readText(path),
     /** A file changed outside the app: not through the session and not in the log. */
     putOutside: (text: string, path = cPath) => storage.inner.writeText(path, text),
@@ -180,25 +190,30 @@ export async function world(options: WorldOptions = {}) {
     indexSum: () =>
       open()
         .store.getState()
-        .schema.edges.reduce((sum, e) => sum + (e.contractCount ?? 0), 0),
+        .schema.edges.reduce((sum, edge) => sum + (edge.contractCount ?? 0), 0),
   };
 }
 
-export type World = Awaited<ReturnType<typeof world>>;
+export type World = Awaited<ReturnType<typeof createWorld>>;
 
-export const editTitle = (w: World, value: string, edgeId = 'e1', contractId = 'c1') =>
-  w
+export function editTitle(world: World, value: string, edgeId = 'e1', contractId = 'c1') {
+  return world
     .open()
     .store.getState()
     .dispatch({ type: 'setContractValue', edgeId, contractId, path: ['title'], value });
+}
 
-export const addContract = (w: World, edgeId: string, contract: Contract) =>
-  w.open().store.getState().dispatch({ type: 'addContract', edgeId, contract });
+export function addContract(world: World, edgeId: string, contract: Contract) {
+  return world.open().store.getState().dispatch({ type: 'addContract', edgeId, contract });
+}
 
-export const moveNode = (w: World, x = 5) =>
-  w
+export function moveNode(world: World, x = 5) {
+  return world
     .open()
     .store.getState()
     .dispatch({ type: 'moveNodes', moves: [{ id: 'a', x, y: 5 }] });
+}
 
-export const parse = (text: string) => JSON.parse(text) as Record<string, unknown>;
+export function parse(text: string) {
+  return JSON.parse(text) as Record<string, unknown>;
+}

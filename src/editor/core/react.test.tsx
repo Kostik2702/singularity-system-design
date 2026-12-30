@@ -9,8 +9,8 @@ afterEach(cleanup);
 const schema = blankSchema;
 
 function Name() {
-  const name = useEditor((s) => s.schema.name);
-  const dirty = useEditor((s) => s.isDirty);
+  const name = useEditor((state) => state.schema.name);
+  const dirty = useEditor((state) => state.isDirty);
 
   return <p data-testid="out">{`${name}|${dirty ? 'dirty' : 'clean'}`}</p>;
 }
@@ -44,7 +44,7 @@ describe('useEditor', () => {
 
     function Probe() {
       renders++;
-      const name = useEditor((s) => s.schema.name);
+      const name = useEditor((state) => state.schema.name);
 
       return <p>{name}</p>;
     }

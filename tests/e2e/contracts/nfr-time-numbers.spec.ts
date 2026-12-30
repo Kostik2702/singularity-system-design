@@ -17,8 +17,9 @@ const CASES: { kind: Kind; name: string; chars: number; reads: number }[] = [
   { kind: 'digits', name: 'a number of 200 thousand digits', chars: 200_000, reads: 40 },
 ];
 
-const median = (values: readonly number[]): number =>
-  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
+function median(values: readonly number[]): number {
+  return [...values].sort((left, right) => left - right)[Math.floor(values.length / 2)]!;
+}
 
 for (const { kind, name, chars, reads } of CASES) {
   test(`S-16 ${name}: twice the file, at most ${LIMIT} times the time`, async ({ page }) => {
@@ -36,14 +37,14 @@ for (const { kind, name, chars, reads } of CASES) {
           const contract = (i: number) =>
             `{"id":"c${i}","form":"http","title":"Contract ${i}","description":"${'text \\"q\\" '.repeat(20)}",` +
             `"method":"GET","path":"/a/${i}","responses":[{"id":"r","status":200}],"future":{"a":[1,2.5,3]}}`;
-          const make = (k: number): string => {
+          const make = (scale: number): string => {
             switch (what) {
               case 'escapes':
-                return soap(`"${'\\n\\"'.repeat(2_097_152 * k)}"`);
+                return soap(`"${'\\n\\"'.repeat(2_097_152 * scale)}"`);
               case 'contracts': {
                 const list: string[] = [];
 
-                for (let i = 0, size = 0; size < 12_000_000 * k; i++) {
+                for (let i = 0, size = 0; size < 12_000_000 * scale; i++) {
                   list.push(contract(i));
                   size += list[i]!.length + 1;
                 }
@@ -53,12 +54,12 @@ for (const { kind, name, chars, reads } of CASES) {
 
               case 'numbers':
                 return soap(
-                  `[${Array<string>(100_000 * k)
+                  `[${Array<string>(100_000 * scale)
                     .fill('12345678901234567890')
                     .join(',')}]`,
                 );
               default:
-                return soap(`1.${'0'.repeat(200_000 * k - 2)}1`);
+                return soap(`1.${'0'.repeat(200_000 * scale - 2)}1`);
             }
           };
 
@@ -67,22 +68,22 @@ for (const { kind, name, chars, reads } of CASES) {
           let ok = true;
 
           for (let i = 0; i <= 5; i++) {
-            for (const j of [0, 1] as const) {
+            for (const textIndex of [0, 1] as const) {
               const t0 = performance.now();
 
-              for (let r = 0; r < count; r++) {
-                ok = parseContractsFile(texts[j]!).ok && ok;
+              for (let repeat = 0; repeat < count; repeat++) {
+                ok = parseContractsFile(texts[textIndex]!).ok && ok;
               }
 
               if (i > 0) {
-                times[j].push(performance.now() - t0);
+                times[textIndex].push(performance.now() - t0);
               }
 
               await new Promise((resolve) => setTimeout(resolve, 0));
             }
           }
 
-          return { ok, sizes: texts.map((t) => t.length), times };
+          return { ok, sizes: texts.map((text) => text.length), times };
         },
         [MODULE, kind, reads] as const,
       );

@@ -32,7 +32,7 @@ async function expectProjectsIn(page: Page, lang: Lang): Promise<void> {
   await expect(page.locator('h1')).toHaveText(TEXT[lang].projectsTitle);
   await expect(tid(page, 'create-project')).toContainText(TEXT[lang].newProject);
 
-  for (const other of LANGS.filter((l) => l !== lang)) {
+  for (const other of LANGS.filter((language) => language !== lang)) {
     await expect(page.locator('h1')).not.toHaveText(TEXT[other].projectsTitle);
     await expect(tid(page, 'create-project')).not.toContainText(TEXT[other].newProject);
   }

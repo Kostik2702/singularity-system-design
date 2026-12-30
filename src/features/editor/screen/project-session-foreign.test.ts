@@ -4,7 +4,9 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';
 import { createProjectSession } from './project-session';
 
-const settleAll = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+function settleAll() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
 
 async function halfSaved(folderId: string | null) {
   const storage = new MemoryStorage();

@@ -75,8 +75,8 @@ describe('ContractsFileSchema', () => {
     expect(parsed.ok).toBe(false);
 
     if (!parsed.ok) {
-      expect(parsed.errors.map((e) => e.path)).toContain(path);
-      expect(parsed.errors.every((e) => e.code === 'invalid_shape')).toBe(true);
+      expect(parsed.errors.map((issue) => issue.path)).toContain(path);
+      expect(parsed.errors.every((issue) => issue.code === 'invalid_shape')).toBe(true);
     }
   });
 
@@ -134,8 +134,8 @@ describe('the reserved key "__proto__" in the contracts file', () => {
     );
 
     expect(inContracts.ok || inSchema.ok).toBe(false);
-    const pick = (r: ParseResult<unknown>) =>
-      r.ok ? [] : r.errors.filter((e) => e.code === 'reserved_key');
+    const pick = (result: ParseResult<unknown>) =>
+      result.ok ? [] : result.errors.filter((issue) => issue.code === 'reserved_key');
 
     expect(pick(inContracts)).toStrictEqual(pick(inSchema));
     expect(pick(inContracts)).toHaveLength(1);
@@ -198,7 +198,7 @@ describe('contractCount', () => {
     expect(contractCount(edge({ contractCount: 3500 }))).toBe(3500);
   });
 
-  it.each([0, -1, 1.5, '3', null, true, {}, [], NaN, Infinity, 2 ** 60].map((v) => [v]))(
+  it.each([0, -1, 1.5, '3', null, true, {}, [], NaN, Infinity, 2 ** 60].map((value) => [value]))(
     'is 0 for %j (not an integer ≥ 1)',
     (value) => {
       expect(contractCount(edge({ contractCount: value }))).toBe(0);
@@ -231,16 +231,16 @@ describe('contractCount of an edge read from a schema file (Gherkin of CT-01)', 
     },
   });
   const countOf = (value: unknown) => {
-    const r = parseSchemaFile(schemaWith(value));
+    const result = parseSchemaFile(schemaWith(value));
 
-    if (!r.ok) {
+    if (!result.ok) {
       throw new Error('the schema must open');
     }
 
-    return contractCount(r.data.edges[0]!);
+    return contractCount(result.data.edges[0]!);
   };
 
-  it.each([0, -1, 1.5, '3'].map((v) => [v]))(
+  it.each([0, -1, 1.5, '3'].map((value) => [value]))(
     'contractCount %j: the schema opens, the count is 0',
     (value) => {
       expect(countOf(value)).toBe(0);

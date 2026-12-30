@@ -6,17 +6,17 @@ import { stubSheetDom } from '@/canvas/fixtures-dom';
 import { theirTree, treeOf, lay } from '@tests/storage/foreign-project/support';
 import {
   MANIFEST,
-  Q,
-  V,
-  X,
-  Y,
-  Z,
+  SCHEMA_Q,
+  SCHEMA_V,
+  SCHEMA_X,
+  SCHEMA_Y,
+  SCHEMA_Z,
   contractsAt,
   idsOnDisk,
   occupy,
   take,
 } from '@tests/storage/stale-project/gone';
-import { schemaOf, text } from '@tests/storage/stale-project/support';
+import { schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Seed, World } from '@tests/storage/stale-project/support';
 import {
   REMOVED,
@@ -43,22 +43,32 @@ import {
 import type { Lang, Room } from './gone-room';
 
 beforeAll(() => stubSheetDom());
-afterAll(() => void vi.unstubAllGlobals());
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 afterEach(shut);
 
-const [x, y, z, v] = [X.name, Y.name, Z.name, V.name];
-const XYZ = [X, Y, Z];
-const XC = contractsAt(X);
+const [x, y, zName, vName] = [SCHEMA_X.name, SCHEMA_Y.name, SCHEMA_Z.name, SCHEMA_V.name];
+const XYZ = [SCHEMA_X, SCHEMA_Y, SCHEMA_Z];
+const XC = contractsAt(SCHEMA_X);
 const OPEN: Record<Lang, string> = {
   ru: 'Не удалось открыть схему «Оплата».',
   en: 'Could not open the diagram “Оплата”.',
   uk: 'Не вдалося відкрити схему «Оплата».',
 };
 const ADVICE = /Проверьте, что|проверьте, что|Восстановите/;
-const FOLDER = (w: World) =>
-  `Не удалось начать заново: проверьте, что папка доступна для записи. Файл: ${w.path(XC)}. Файл контрактов не изменён.`;
-const told = () => waitFor(() => expect(alerts()).toHaveLength(1));
-const answered = () => waitFor(() => expect(refusal()).not.toBeNull());
+
+function folderRefusal(world: World) {
+  return `Не удалось начать заново: проверьте, что папка доступна для записи. Файл: ${world.path(XC)}. Файл контрактов не изменён.`;
+}
+
+function told() {
+  return waitFor(() => expect(alerts()).toHaveLength(1));
+}
+
+function answered() {
+  return waitFor(() => expect(refusal()).not.toBeNull());
+}
 
 describe('S-20 the reason of a refusal for a schema taken out of the project', () => {
   /** X open with an edit not saved yet. */
@@ -68,15 +78,15 @@ describe('S-20 the reason of a refusal for a schema taken out of the project', (
     return { ...room, x: move() };
   };
 
-  const whole = async (w: World, before: Record<string, string>, at: number) => {
-    expect(await w.snap()).toEqual(before);
+  const whole = async (world: World, before: Record<string, string>, at: number) => {
+    expect(await world.snap()).toEqual(before);
     expect(placeHere()).toBe(at);
   };
 
   it.each(['ru', 'en', 'uk'] as Lang[])('Y is pressed, X without edits: %s', async (language) => {
     const { w, user } = await enter({ seeds: XYZ, language });
 
-    await take(w, Y);
+    await take(w, SCHEMA_Y);
     const before = await w.snap();
 
     await user.click(opener(y));
@@ -84,18 +94,18 @@ describe('S-20 the reason of a refusal for a schema taken out of the project', (
     expect(alerts()).toEqual([`${OPEN[language]} ${REMOVED[language]}`]);
     expect(await w.snap()).toEqual(before);
     expect(active()).toBe(x);
-    expect(listed()).toEqual([x, z]);
+    expect(listed()).toEqual([x, zName]);
     // the message is of this action: it goes with the next one, the schema does not come back
-    await user.click(opener(z));
-    await waitFor(() => expect(active()).toBe(z));
+    await user.click(opener(zName));
+    await waitFor(() => expect(active()).toBe(zName));
     expect(alerts()).toEqual([]);
-    expect(listed()).toEqual([x, z]);
+    expect(listed()).toEqual([x, zName]);
   });
 
   it('Y is pressed, another schema is at its path', async () => {
     const { w, user } = await enter({ seeds: XYZ });
 
-    await occupy(w, Y);
+    await occupy(w, SCHEMA_Y);
     const before = await w.snap();
 
     await user.click(opener(y));
@@ -103,12 +113,12 @@ describe('S-20 the reason of a refusal for a schema taken out of the project', (
     expect(alerts()).toEqual([`${OPEN.ru} ${REMOVED.ru}`]);
     expect(await w.snap()).toEqual(before);
     expect(active()).toBe(x);
-    expect(listed()).toEqual([x, z]);
+    expect(listed()).toEqual([x, zName]);
   });
 
   it.each([
-    ['Y', Y, [x, z]],
-    ['X, the open one', X, [x, y, z]],
+    ['Y', SCHEMA_Y, [x, zName]],
+    ['X, the open one', SCHEMA_X, [x, y, zName]],
   ] as const)('%s is renamed', async (_label, gone, left) => {
     const { w, user, x: at } = await dirty();
 
@@ -126,8 +136,8 @@ describe('S-20 the reason of a refusal for a schema taken out of the project', (
   });
 
   it.each([
-    ['X was taken out', (w: World) => take(w, X)],
-    ['only x.json was erased', (w: World) => w.remove(X.file)],
+    ['X was taken out', (world: World) => take(world, SCHEMA_X)],
+    ['only x.json was erased', (world: World) => world.remove(SCHEMA_X.file)],
   ])('«Начать заново»: %s', async (_label, does) => {
     const { w, user } = await enter({
       seeds: XYZ,
@@ -148,38 +158,48 @@ describe('S-20 the reason of a refusal for a schema taken out of the project', (
     expect(blocked()).toBe(true);
     await whole(w, before, at);
     await user.click(screen.getAllByRole('button', { name: 'К схеме' })[0]!);
-    await waitFor(() => expect(listed()).toEqual([x, y, z]));
+    await waitFor(() => expect(listed()).toEqual([x, y, zName]));
     expect(active()).toBe(x);
   });
 });
 
 describe('S-21 every other refusal keeps its words', () => {
-  const file = (w: World, one: Seed) => w.path(one.file);
-  const READ = (path: string) =>
+  const file = (world: World, one: Seed) => world.path(one.file);
+  const readRefusal = (path: string) =>
     `Проверьте, что файл на месте и доступен для чтения. Файл: ${path}`;
 
-  type Row = [string, (w: World) => Promise<unknown>, 'opens' | 'renames', (w: World) => string];
+  type Row = [
+    string,
+    (world: World) => Promise<unknown>,
+    'opens' | 'renames',
+    (world: World) => string,
+  ];
   const ROWS: Row[] = [
     [
       'y.json is damaged',
-      (w) => w.put(Y.file, 'not json'),
+      (world) => world.put(SCHEMA_Y.file, 'not json'),
       'opens',
-      (w) =>
-        `${OPEN.ru} Файл повреждён. Восстановите его из копии или удалите. Путь: ${file(w, Y)}`,
+      (world) =>
+        `${OPEN.ru} Файл повреждён. Восстановите его из копии или удалите. Путь: ${file(world, SCHEMA_Y)}`,
     ],
-    ['y.json is erased', (w) => w.remove(Y.file), 'opens', (w) => `${OPEN.ru} ${READ(file(w, Y))}`],
     [
       'y.json is erased',
-      (w) => w.remove(Y.file),
+      (world) => world.remove(SCHEMA_Y.file),
+      'opens',
+      (world) => `${OPEN.ru} ${readRefusal(file(world, SCHEMA_Y))}`,
+    ],
+    [
+      'y.json is erased',
+      (world) => world.remove(SCHEMA_Y.file),
       'renames',
-      (w) =>
-        `Не удалось переименовать схему. Проверьте, что папка доступна для записи, и попробуйте ещё раз. Файл: ${file(w, Y)}`,
+      (world) =>
+        `Не удалось переименовать схему. Проверьте, что папка доступна для записи, и попробуйте ещё раз. Файл: ${file(world, SCHEMA_Y)}`,
     ],
     [
       'y.json is erased, project.json is damaged',
-      async (w) => (await w.remove(Y.file), await w.put(MANIFEST, '<<<<<<<')),
+      async (world) => (await world.remove(SCHEMA_Y.file), await world.put(MANIFEST, '<<<<<<<')),
       'opens',
-      (w) => `${OPEN.ru} ${READ(file(w, Y))}`,
+      (world) => `${OPEN.ru} ${readRefusal(file(world, SCHEMA_Y))}`,
     ],
   ];
 
@@ -200,14 +220,14 @@ describe('S-21 every other refusal keeps its words', () => {
       expect(alerts()).toEqual([message(w)]);
       expect(body()).not.toContain(REMOVED.ru);
       await user.keyboard('{Escape}');
-      await waitFor(() => expect(listed()).toEqual([x, y, z]));
+      await waitFor(() => expect(listed()).toEqual([x, y, zName]));
       expect(active()).toBe(x);
     },
   );
 
   /** The view of X is blocked: its contracts file is not there. */
   const missing = async (): Promise<Room> => {
-    const room = await enter({ seeds: XYZ, prepare: (w) => w.remove(XC) });
+    const room = await enter({ seeds: XYZ, prepare: (world) => world.remove(XC) });
 
     await toContracts(room.user);
     expect(blocked()).toBe(true);
@@ -218,8 +238,8 @@ describe('S-21 every other refusal keeps its words', () => {
   it('«Начать заново»: Q took the path of the contracts', async () => {
     const { w, user } = await missing();
 
-    await occupy(w, { ...X, file: XC }, { ...Q, name: 'Q', id: 'sch_q' });
-    await w.edit((all) => [{ id: X.id, name: X.name, file: X.file }, ...all]);
+    await occupy(w, { ...SCHEMA_X, file: XC }, { ...SCHEMA_Q, name: 'Q', id: 'sch_q' });
+    await w.edit((all) => [{ id: SCHEMA_X.id, name: SCHEMA_X.name, file: SCHEMA_X.file }, ...all]);
     await startOver(user);
     await answered();
     expect(refusal()).toBe(
@@ -230,13 +250,13 @@ describe('S-21 every other refusal keeps its words', () => {
   it('«Начать заново»: x.json was replaced by the file of another schema', async () => {
     const { w, user } = await missing();
 
-    await w.put(X.file, text(schemaOf('sch_t', 'Третья')));
+    await w.put(SCHEMA_X.file, toJsonText(schemaOf('sch_t', 'Третья')));
     const before = await w.snap();
 
     await startOver(user);
     await answered();
     expect(refusal()).toBe(
-      `Файл ${w.path(X.file)} записан для другой схемы. Похоже, файлы схем переставили вручную.`,
+      `Файл ${w.path(SCHEMA_X.file)} записан для другой схемы. Похоже, файлы схем переставили вручную.`,
     );
     expect(await w.snap()).toEqual(before);
   });
@@ -246,7 +266,7 @@ describe('S-21 every other refusal keeps its words', () => {
     tap.break('writeText', XC);
     await startOver(user);
     await answered();
-    expect(refusal()).toBe(FOLDER(w));
+    expect(refusal()).toBe(folderRefusal(w));
     // the reason does not stay from the last time
     tap.mend();
     await startOver(user);
@@ -256,33 +276,40 @@ describe('S-21 every other refusal keeps its words', () => {
 
   it('S-36 the reason of «Начать заново» changes with the cause and goes with it', async () => {
     const { w, user } = await missing();
-    const sheet = await w.get(X.file);
+    const sheet = await w.get(SCHEMA_X.file);
     const entries = await w.entries();
 
-    await w.put(XC, text(schemaOf('sch_q', 'Q')));
+    await w.put(XC, toJsonText(schemaOf('sch_q', 'Q')));
     await w.edit((all) => [...all, { id: 'sch_q', name: 'Q', file: XC }]);
     await startOver(user);
     await answered();
     expect(refusal()).toContain(`Путь ${w.path(XC)} занят файлом схемы «Q».`);
-    await take(w, X);
+    await take(w, SCHEMA_X);
     await startOver(user);
     await waitFor(() => expect(refusal()).toBe(REMOVED.ru));
-    await w.put(X.file, sheet);
+    await w.put(SCHEMA_X.file, sheet);
     await w.remove(XC);
     await w.edit(() => entries);
     await startOver(user);
     await waitFor(() => expect(blocked()).toBe(false));
     expect(alerts()).toEqual([]);
     expect(body()).not.toContain(REMOVED.ru);
-    expect(JSON.parse(await w.get(XC))).toMatchObject({ schemaId: X.id, edges: {} });
+    expect(JSON.parse(await w.get(XC))).toMatchObject({ schemaId: SCHEMA_X.id, edges: {} });
   });
 });
 
 describe('S-22 after the open schema is deleted the nearest one that is left opens', () => {
   const ROWS: [string, Seed[], Seed, Seed[], string, string[]][] = [
-    ['Y before', XYZ, X, [Y], z, [z]],
-    ['Z before', XYZ, Y, [Z], x, [x]],
-    ['X and Z before', [V, X, Y, Z], Y, [X, Z], v, [v]],
+    ['Y before', XYZ, SCHEMA_X, [SCHEMA_Y], zName, [zName]],
+    ['Z before', XYZ, SCHEMA_Y, [SCHEMA_Z], x, [x]],
+    [
+      'X and Z before',
+      [SCHEMA_V, SCHEMA_X, SCHEMA_Y, SCHEMA_Z],
+      SCHEMA_Y,
+      [SCHEMA_X, SCHEMA_Z],
+      vName,
+      [vName],
+    ],
   ];
 
   it.each(ROWS)(
@@ -300,8 +327,12 @@ describe('S-22 after the open schema is deleted the nearest one that is left ope
       await waitFor(() => expect(active()).toBe(next));
       expect(listed()).toEqual(left);
       quiet();
-      expect((await w.names()).filter((n) => !n.includes('.contracts.'))).toEqual(
-        left.map((name) => [X, Y, Z, V].find((s) => s.name === name)!.file.replace('schemas/', '')),
+      expect((await w.names()).filter((name) => !name.includes('.contracts.'))).toEqual(
+        left.map((name) =>
+          [SCHEMA_X, SCHEMA_Y, SCHEMA_Z, SCHEMA_V]
+            .find((seed) => seed.name === name)!
+            .file.replace('schemas/', ''),
+        ),
       );
     },
   );
@@ -309,17 +340,17 @@ describe('S-22 after the open schema is deleted the nearest one that is left ope
   it('Y is taken out between the write of the deletion and the reading of Y', async () => {
     const { w, tap, user } = await enter({ seeds: XYZ, autosave: false });
 
-    tap.before('readText', Y.file, 1, () => take(w, Y));
+    tap.before('readText', SCHEMA_Y.file, 1, () => take(w, SCHEMA_Y));
     await drop(user, x);
-    await waitFor(() => expect(active()).toBe(z));
-    expect(listed()).toEqual([z]);
+    await waitFor(() => expect(active()).toBe(zName));
+    expect(listed()).toEqual([zName]);
     quiet();
   });
 
   it('Y and Z are taken out: the empty project with the button that makes a schema', async () => {
     const { w, user } = await enter({ seeds: XYZ, autosave: false });
 
-    await take(w, Y, Z);
+    await take(w, SCHEMA_Y, SCHEMA_Z);
     await drop(user, x);
     await waitFor(() => expect(listed()).toEqual([]));
     await waitFor(() => expect(screen.queryByTestId('title-block')).toBeNull());
@@ -330,24 +361,24 @@ describe('S-22 after the open schema is deleted the nearest one that is left ope
   it('y.json is damaged: the reason is told, nothing else is opened', async () => {
     const { w, user } = await enter({ seeds: XYZ, autosave: false });
 
-    await w.put(Y.file, 'not json');
+    await w.put(SCHEMA_Y.file, 'not json');
     await drop(user, x);
     await told();
     expect(alerts()[0]).toBe(
-      `${OPEN.ru} Файл повреждён. Восстановите его из копии или удалите. Путь: ${w.path(Y.file)}`,
+      `${OPEN.ru} Файл повреждён. Восстановите его из копии или удалите. Путь: ${w.path(SCHEMA_Y.file)}`,
     );
-    expect(listed()).toEqual([y, z]);
+    expect(listed()).toEqual([y, zName]);
     expect(active()).toBeNull();
   });
 });
 
 describe('S-23 the folder holds another project: nobody is lost', () => {
   const MISMATCH = 'В этой папке теперь другой проект';
-  const swap = async (w: World) => {
-    await w.inner.remove(w.dir);
-    await lay(w.inner, w.dir, theirTree());
+  const swap = async (world: World) => {
+    await world.inner.remove(world.dir);
+    await lay(world.inner, world.dir, theirTree());
 
-    return treeOf(w.inner, w.dir);
+    return treeOf(world.inner, world.dir);
   };
 
   const ACTS: Record<string, (room: Room) => Promise<unknown>> = {
@@ -370,7 +401,7 @@ describe('S-23 the folder holds another project: nobody is lost', () => {
     await waitFor(() => expect(alerts().join()).toContain(MISMATCH));
     expect(body()).not.toContain(REMOVED.ru);
     await room.user.keyboard('{Escape}');
-    await waitFor(() => expect(listed()).toEqual([x, y, z]));
+    await waitFor(() => expect(listed()).toEqual([x, y, zName]));
     expect(active()).toBe(x);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await treeOf(room.w.inner, room.w.dir)).toEqual(theirs);
@@ -387,25 +418,25 @@ describe('S-23 the folder holds another project: nobody is lost', () => {
     expect(body()).not.toContain(REMOVED.ru);
     expect(await treeOf(w.inner, w.dir)).toEqual(theirs);
     await user.click(screen.getAllByRole('button', { name: 'К схеме' })[0]!);
-    await waitFor(() => expect(listed()).toEqual([x, y, z]));
+    await waitFor(() => expect(listed()).toEqual([x, y, zName]));
   });
 });
 
 it('the control: the same advice is found where a refusal does give it', async () => {
   const { w, user } = await enter({ seeds: XYZ });
 
-  await w.remove(Y.file);
+  await w.remove(SCHEMA_Y.file);
   await user.click(opener(y));
   await told();
   expect(alerts()[0]).toMatch(ADVICE);
   expect(within(document.body).queryByText(REMOVED.ru)).toBeNull();
-  expect(await idsOnDisk(w)).toEqual([X.id, Y.id, Z.id]);
+  expect(await idsOnDisk(w)).toEqual([SCHEMA_X.id, SCHEMA_Y.id, SCHEMA_Z.id]);
   expect(`${OPEN.ru} ${REMOVED.ru}`).not.toMatch(ADVICE);
 });
 
 it.each([
-  ['the sheet', X.file],
-  ['the contracts', contractsAt(X)],
+  ['the sheet', SCHEMA_X.file],
+  ['the contracts', contractsAt(SCHEMA_X)],
 ])(
   '«Начать заново», %s cannot be read: nobody is sent to check the folder is writable',
   async (_l, file) => {

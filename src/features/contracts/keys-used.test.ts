@@ -6,24 +6,29 @@ import ru from '@/i18n/locales/contracts/ru.json';
 import uk from '@/i18n/locales/contracts/uk.json';
 
 function flatten(obj: object, prefix = ''): string[] {
-  return Object.entries(obj).flatMap(([k, v]) =>
-    v !== null && typeof v === 'object' ? flatten(v, `${prefix}${k}.`) : [`${prefix}${k}`],
+  return Object.entries(obj).flatMap(([key, value]) =>
+    value !== null && typeof value === 'object'
+      ? flatten(value, `${prefix}${key}.`)
+      : [`${prefix}${key}`],
   );
 }
 
-const has = (keys: Set<string>, key: string) =>
-  keys.has(key) || ['_one', '_other', '_few', '_many'].some((s) => keys.has(key + s));
+function has(keys: Set<string>, key: string) {
+  return (
+    keys.has(key) || ['_one', '_other', '_few', '_many'].some((suffix) => keys.has(key + suffix))
+  );
+}
 
 const sources = readdirSync(__dirname, { recursive: true, encoding: 'utf8' })
-  .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f) && f !== 'test-support.tsx')
-  .map((f) => readFileSync(join(__dirname, f), 'utf8'));
+  .filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file) && file !== 'test-support.tsx')
+  .map((file) => readFileSync(join(__dirname, file), 'utf8'));
 // t('ключ'), t("ключ") и ключи, переданные пропсами частей (titleKey, deleteKey, addKey)
 const used = new Set(
   sources.flatMap((text) =>
     [
       ...text.matchAll(/\bt\(\s*'([A-Za-z][\w.]*)'(?!\s*,\s*\{\s*ns:)/g),
       ...text.matchAll(/(?:titleKey|deleteKey|addKey)="([\w.]+)"/g),
-    ].map((m) => m[1]!),
+    ].map((match) => match[1]!),
   ),
 );
 
@@ -41,7 +46,7 @@ describe('ключи, которые вид контрактов читает л
     it(`${lang}: каждый ключ существует`, () => {
       const keys = new Set(flatten(bundle));
 
-      expect([...used].filter((k) => !has(keys, k))).toEqual([]);
+      expect([...used].filter((key) => !has(keys, key))).toEqual([]);
     });
   }
 });

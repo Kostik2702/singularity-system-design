@@ -28,7 +28,9 @@ const FILES: ConstantFiles = new Map([
 
 const IMPORT = `import { COLOR } from './colors';\n`;
 
-const resolveColors = async (source: string) => (source === './colors' ? COLORS : undefined);
+async function resolveColors(source: string) {
+  return source === './colors' ? COLORS : undefined;
+}
 
 /** The module after the plugin, without its import line; null when the plugin leaves the module alone. */
 async function inlined(body: string, importLine = IMPORT) {

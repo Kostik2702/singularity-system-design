@@ -18,7 +18,11 @@ import { enterContracts, selectEdge } from './support/world';
 const DIR = '/home/user/Documents/singularity-system-design/shop';
 const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
 const MANIFEST = `${DIR}/project.json`;
-const at = (name: string) => `${DIR}/schemas/${name}`;
+
+function at(name: string) {
+  return `${DIR}/schemas/${name}`;
+}
+
 const SHEET = at('billing.json');
 const PLACE = at('billing.contracts.json');
 const COPY = /^billing\.contracts\.\d{8}T\d{6}Z(-\d+)?\.bak\.json$/;
@@ -26,10 +30,10 @@ const COPY = /^billing\.contracts\.\d{8}T\d{6}Z(-\d+)?\.bak\.json$/;
 const LANGS = ['ru', 'en', 'uk'] as const;
 
 type Lang = (typeof LANGS)[number];
-const T = {
+const texts = {
   ru: {
-    aside: (p: string) =>
-      `На месте файла контрактов лежал другой файл. Он сохранён рядом как ${p}; записаны контракты из приложения.`,
+    aside: (path: string) =>
+      `На месте файла контрактов лежал другой файл. Он сохранён рядом как ${path}; записаны контракты из приложения.`,
     dismiss: 'Закрыть',
     add: 'Добавить контракт',
     path: 'Путь',
@@ -40,8 +44,8 @@ const T = {
     confirm: 'Удалить',
   },
   en: {
-    aside: (p: string) =>
-      `Another file was in place of the contracts file. It has been kept next to it as ${p}; the contracts from the app were saved.`,
+    aside: (path: string) =>
+      `Another file was in place of the contracts file. It has been kept next to it as ${path}; the contracts from the app were saved.`,
     dismiss: 'Dismiss',
     add: 'Add contract',
     path: 'Path',
@@ -52,8 +56,8 @@ const T = {
     confirm: 'Delete',
   },
   uk: {
-    aside: (p: string) =>
-      `На місці файлу контрактів лежав інший файл. Його збережено поруч як ${p}; записано контракти із застосунку.`,
+    aside: (path: string) =>
+      `На місці файлу контрактів лежав інший файл. Його збережено поруч як ${path}; записано контракти із застосунку.`,
     dismiss: 'Закрити',
     add: 'Додати контракт',
     path: 'Шлях',
@@ -70,8 +74,9 @@ type Row = [id: string, name: string, file: string];
 const ORDERS: Row = ['sch_o', 'Orders', 'schemas/orders.json'];
 const OF_F: Row = ['sch_f', 'Billing', 'schemas/billing.json'];
 const OF_M: Row = ['sch_m', 'Billing', 'schemas/billing.json'];
-const manifest = (rows: Row[]) =>
-  JSON.stringify({
+
+function manifest(rows: Row[]) {
+  return JSON.stringify({
     formatVersion: 1,
     id: 'prj_shop',
     name: 'Shop',
@@ -79,8 +84,10 @@ const manifest = (rows: Row[]) =>
     updatedAt: '2026-06-02T00:00:00.000Z',
     schemas: rows.map(([id, name, file]) => ({ id, name, file })),
   });
-const sheet = (id: string, name: string, count = 0) =>
-  JSON.stringify({
+}
+
+function sheet(id: string, name: string, count = 0) {
+  return JSON.stringify({
     formatVersion: 1,
     id,
     kind: 'architecture',
@@ -103,15 +110,24 @@ const sheet = (id: string, name: string, count = 0) =>
       edges: { e_1: { waypoints: [] } },
     },
   });
-const contracts = (schemaId: string) =>
-  JSON.stringify({
+}
+
+function contracts(schemaId: string) {
+  return JSON.stringify({
     formatVersion: 1,
     'x-team': 'payments',
     schemaId,
     edges: {
-      e_1: ['a', 'b', 'c'].map((n) => ({ id: n, form: 'http', method: 'GET', path: `/${n}` })),
+      e_1: ['a', 'b', 'c'].map((name) => ({
+        id: name,
+        form: 'http',
+        method: 'GET',
+        path: `/${name}`,
+      })),
     },
   });
+}
+
 const FILE_F = contracts('sch_f');
 const orders = { [at('orders.json')]: sheet('sch_o', 'Orders') };
 /** What git tracks on each branch; the contracts are in no commit. */
@@ -137,10 +153,15 @@ test.beforeAll(async () => {
   built = await buildPage();
 });
 
-const files = async (page: Page): Promise<Files> =>
-  Object.fromEntries(Object.entries(await diskFiles(page)).filter(([p]) => p.startsWith(DIR)));
-const copies = async (page: Page) =>
-  Object.keys(await files(page)).filter((p) => p.endsWith('.bak.json'));
+async function files(page: Page): Promise<Files> {
+  return Object.fromEntries(
+    Object.entries(await diskFiles(page)).filter(([key]) => key.startsWith(DIR)),
+  );
+}
+
+async function copies(page: Page) {
+  return Object.keys(await files(page)).filter((key) => key.endsWith('.bak.json'));
+}
 
 async function checkout(page: Page, branch: keyof typeof BRANCH): Promise<void> {
   const tracked: Files = BRANCH[branch];
@@ -162,10 +183,10 @@ async function start(page: Page, disk: Files, language: Lang = 'ru'): Promise<vo
   await fakeTauri(page);
   await page.addInitScript(
     (all) => {
-      const w = window as unknown as Fake;
+      const testWindow = window as unknown as Fake;
 
       for (const [path, text] of Object.entries(all)) {
-        w.__FAKE_TAURI__.put(path, text);
+        testWindow.__FAKE_TAURI__.put(path, text);
       }
     },
     { ...disk, [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language, autosave: true }) },
@@ -190,11 +211,13 @@ async function leave(page: Page): Promise<void> {
   await expect(tid(page, 'project-row').filter({ hasText: 'Shop' })).toHaveCount(1);
 }
 
-const view = (page: Page) => tid(page, 'contracts-view');
+function view(page: Page) {
+  return tid(page, 'contracts-view');
+}
 
 async function addContract(page: Page, lang: Lang, path: string): Promise<void> {
-  await view(page).getByRole('button', { name: T[lang].add, exact: true }).first().click();
-  await page.getByRole('textbox', { name: T[lang].path, exact: true }).fill(path);
+  await view(page).getByRole('button', { name: texts[lang].add, exact: true }).first().click();
+  await page.getByRole('textbox', { name: texts[lang].path, exact: true }).fill(path);
   await expect
     .poll(async () => (await files(page))[PLACE] ?? '', { timeout: 10_000 })
     .toContain(path);
@@ -203,10 +226,10 @@ async function addContract(page: Page, lang: Lang, path: string): Promise<void> 
 
 async function drop(page: Page, lang: Lang, name: string): Promise<void> {
   await schemaItem(page, name).hover();
-  await schemaItem(page, name).getByRole('button', { name: T[lang].drop }).click();
+  await schemaItem(page, name).getByRole('button', { name: texts[lang].drop }).click();
   await page
     .getByRole('dialog')
-    .getByRole('button', { name: T[lang].confirm, exact: true })
+    .getByRole('button', { name: texts[lang].confirm, exact: true })
     .click();
   await expect(schemaItem(page, name)).toHaveCount(0);
 }
@@ -219,10 +242,11 @@ async function create(page: Page, name: string): Promise<void> {
   await expectState(page, 'saved');
 }
 
-const fileOf = async (page: Page, name: string) =>
-  (
+async function fileOf(page: Page, name: string) {
+  return (
     JSON.parse((await files(page))[MANIFEST]!) as { schemas: { name: string; file: string }[] }
-  ).schemas.find((s) => s.name === name)?.file;
+  ).schemas.find((schema) => schema.name === name)?.file;
+}
 
 test('S-1 ветку переключили, проект открыли и вернулись: контракты на месте и видны', async ({
   page,
@@ -265,7 +289,7 @@ for (const lang of LANGS) {
     await openSchema(page, 'Billing', 'Web sch_m');
     await selectEdge(page, 'Web sch_m', 'Ledger');
     await enterContracts(page);
-    await expect(view(page)).toContainText(T[lang].empty);
+    await expect(view(page)).toContainText(texts[lang].empty);
     await expect(alerts(page)).toHaveCount(0);
     expect(await copies(page)).toEqual([]);
 
@@ -274,7 +298,7 @@ for (const lang of LANGS) {
 
     expect(more).toEqual([]);
     expect(copy!.slice(`${DIR}/schemas/`.length)).toMatch(COPY);
-    const strip = page.getByText(T[lang].aside(copy!), { exact: true });
+    const strip = page.getByText(texts[lang].aside(copy!), { exact: true });
 
     await expect(strip).toBeVisible();
     const now = await files(page);
@@ -285,16 +309,19 @@ for (const lang of LANGS) {
       edges: { e_1: [{ path: '/mine' }] },
     });
 
-    await page.getByRole('button', { name: T[lang].dismiss, exact: true }).first().click();
+    await page.getByRole('button', { name: texts[lang].dismiss, exact: true }).first().click();
     await expect(strip).toHaveCount(0);
-    await page.getByRole('textbox', { name: T[lang].path, exact: true }).fill('/mine/again');
+    await page.getByRole('textbox', { name: texts[lang].path, exact: true }).fill('/mine/again');
     await expect
       .poll(async () => (await files(page))[PLACE], { timeout: 10_000 })
       .toContain('/mine/again');
     await expectState(page, 'saved', 10_000);
     await expect(page.getByText(copy!)).toHaveCount(0);
-    await view(page).getByRole('button', { name: T[lang].toList, exact: true }).click();
-    await view(page).getByRole('button', { name: T[lang].toSchema, exact: true }).first().click();
+    await view(page).getByRole('button', { name: texts[lang].toList, exact: true }).click();
+    await view(page)
+      .getByRole('button', { name: texts[lang].toSchema, exact: true })
+      .first()
+      .click();
     await expect(tid(page, 'canvas-node').filter({ hasText: 'Web sch_m' })).toBeVisible();
     await expect(page.getByText(copy!)).toHaveCount(0);
     expect(await copies(page)).toEqual([copy]);
@@ -325,9 +352,12 @@ for (const lang of LANGS) {
     await openSchema(page, 'Billing', `Web ${id}`);
     await selectEdge(page, `Web ${id}`, 'Ledger');
     await enterContracts(page);
-    await expect(view(page)).toContainText(T[lang].empty);
+    await expect(view(page)).toContainText(texts[lang].empty);
     await expect(tid(page, 'contract-row')).toHaveCount(0);
-    await view(page).getByRole('button', { name: T[lang].toSchema, exact: true }).first().click();
+    await view(page)
+      .getByRole('button', { name: texts[lang].toSchema, exact: true })
+      .first()
+      .click();
 
     // its own contracts go with it, the others stay
     await putOnDisk(page, at('billing-2.contracts.json'), contracts(id));
@@ -347,8 +377,8 @@ test('S-18 вид контрактов открыли и вернулись к �
   await openSchema(page, 'Billing', 'Web sch_m');
   await selectEdge(page, 'Web sch_m', 'Ledger');
   await enterContracts(page);
-  await expect(view(page)).toContainText(T.ru.empty);
-  await view(page).getByRole('button', { name: T.ru.toSchema, exact: true }).first().click();
+  await expect(view(page)).toContainText(texts.ru.empty);
+  await view(page).getByRole('button', { name: texts.ru.toSchema, exact: true }).first().click();
   await tid(page, 'canvas-node').filter({ hasText: 'Web sch_m' }).click();
   await page.keyboard.press('ArrowRight');
   await expect

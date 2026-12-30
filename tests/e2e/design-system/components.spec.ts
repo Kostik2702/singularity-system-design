@@ -64,10 +64,10 @@ test('С1: все данные галереи принадлежат тольк�
 test('тема действительно применяется: фон тёмной темы темнее светлой', async ({ page }) => {
   const luminance = async () =>
     page.locator('main').evaluate((node) => {
-      const m = getComputedStyle(node).backgroundColor.match(/[\d.]+/g) ?? [];
-      const [r = 0, g = 0, b = 0] = m.map(Number);
+      const match = getComputedStyle(node).backgroundColor.match(/[\d.]+/g) ?? [];
+      const [red = 0, green = 0, blue = 0] = match.map(Number);
 
-      return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      return (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
     });
 
   await openGallery(page, 'dark');

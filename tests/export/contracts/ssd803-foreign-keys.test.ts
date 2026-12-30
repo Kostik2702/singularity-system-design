@@ -25,13 +25,19 @@ const LABELS: MarkdownLabels = {
   schemas: 'Схемы',
   fields: {},
 };
-const node = (id: string, type: string, name: string) => ({ id, type, name });
-const edge = (id: string, type: string, from: string, to: string) => ({
-  id,
-  type,
-  from: { node: from },
-  to: { node: to },
-});
+
+function node(id: string, type: string, name: string) {
+  return { id, type, name };
+}
+
+function createEdge(id: string, type: string, from: string, to: string) {
+  return {
+    id,
+    type,
+    from: { node: from },
+    to: { node: to },
+  };
+}
 
 /** svc -e1- api (no queue), svc -q1-> queue -q2-> bill. */
 const PARTS: Pick<SchemaFile, 'nodes' | 'edges' | 'layout'> = {
@@ -42,9 +48,9 @@ const PARTS: Pick<SchemaFile, 'nodes' | 'edges' | 'layout'> = {
     node('bill', 'service', 'Billing'),
   ],
   edges: [
-    edge('e1', 'http', 'svc', 'api'),
-    edge('q1', 'async', 'svc', 'q'),
-    edge('q2', 'async', 'q', 'bill'),
+    createEdge('e1', 'http', 'svc', 'api'),
+    createEdge('q1', 'async', 'svc', 'q'),
+    createEdge('q2', 'async', 'q', 'bill'),
   ],
   layout: {
     nodes: {
@@ -67,7 +73,9 @@ function spec(edges: Record<string, Raw[]>): string {
   });
 }
 
-const one = (contract: Raw): string => spec({ e1: [contract] });
+function one(contract: Raw): string {
+  return spec({ e1: [contract] });
+}
 
 /** The rows of the errors table of the text (every such table in turn), without the header. */
 function errorRows(text: string, head = 'Код'): string[] {
@@ -79,7 +87,7 @@ function errorRows(text: string, head = 'Код'): string[] {
     }
 
     const rest = lines.slice(i + 2);
-    const end = rest.findIndex((l) => !l.startsWith('|'));
+    const end = rest.findIndex((textLine) => !textLine.startsWith('|'));
 
     return rest.slice(0, end < 0 ? undefined : end);
   });
@@ -118,16 +126,18 @@ describe('SSD-803 AC-1: the export of the whole project, the contract in a schem
       const schema: SchemaFile = {
         ...added.schema,
         ...PARTS,
-        edges: PARTS.edges.map((e) => (e.id === 'e1' ? { ...e, contractCount: 1 } : e)),
+        edges: PARTS.edges.map((edge) => (edge.id === 'e1' ? { ...edge, contractCount: 1 } : edge)),
       };
 
       project = unwrap(await saveSchema({ adapter: storage, project: added.project }, schema));
       schemas.push(schema);
     }
 
-    const paths = project.manifest.schemas.map((e) => `${project.dir}/${contractsFileOf(e.file)}`);
-    const texts = schemas.map((s) =>
-      JSON.stringify({ formatVersion: 1, schemaId: s.id, edges: { e1: [contract] } }),
+    const paths = project.manifest.schemas.map(
+      (entry) => `${project.dir}/${contractsFileOf(entry.file)}`,
+    );
+    const texts = schemas.map((schema) =>
+      JSON.stringify({ formatVersion: 1, schemaId: schema.id, edges: { e1: [contract] } }),
     );
 
     for (const [i, path] of paths.entries()) {
@@ -246,13 +256,13 @@ describe('SSD-803: the message of a queue', () => {
   const CONFLICT = 'то же имя и канал, другое содержимое';
   const ROW_DLQ: Raw = { id: 'e1', description: 'в DLQ' };
   const FOREIGN: Raw = { ...ROW_DLQ, status: 404 };
-  const read = (a: Raw, b: Raw) => {
-    const text = spec({ q1: [message('m1', a)], q2: [message('m2', b)] });
+  const read = (left: Raw, right: Raw) => {
+    const text = spec({ q1: [message('m1', left)], q2: [message('m2', right)] });
 
     return {
       text,
-      anchors: [...text.matchAll(/^#### <a id="([^"]+)">/gm)].map((m) => m[1]),
-      links: [...text.matchAll(/\]\(#([^)]+)\)/g)].map((m) => m[1]),
+      anchors: [...text.matchAll(/^#### <a id="([^"]+)">/gm)].map((match) => match[1]),
+      links: [...text.matchAll(/\]\(#([^)]+)\)/g)].map((match) => match[1]),
     };
   };
 
@@ -262,17 +272,17 @@ describe('SSD-803: the message of a queue', () => {
     expect(anchors).toHaveLength(1);
     expect(text).not.toContain(CONFLICT);
     expect(errorRows(text)).toEqual(['|  | в DLQ |']);
-    expect(links.filter((l) => l === anchors[0])).toHaveLength(2);
+    expect(links.filter((link) => link === anchors[0])).toHaveLength(2);
   });
 
   it.each(VALUES.map((value) => [value]))(
     'S-14: a foreign status %j in one copy only stays a difference of the copies',
     (status) => {
-      for (const [a, b] of [
+      for (const [first, second] of [
         [{ ...ROW_DLQ, status }, ROW_DLQ],
         [ROW_DLQ, { ...ROW_DLQ, status }],
       ] as const) {
-        const { text, anchors } = read(a, b);
+        const { text, anchors } = read(first, second);
 
         expect(new Set(anchors).size).toBe(2);
         expect(text).toContain(CONFLICT);

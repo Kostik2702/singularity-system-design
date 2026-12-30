@@ -17,7 +17,13 @@ import { ContractsScreen } from '@/features/contracts/contracts-screen';
 import { flushContractDrafts } from '@/features/contracts/draft-flush';
 import { buildDetailModel, buildListModel } from '@/features/contracts/rows';
 import { createContractsSliceSnapshot } from '@/features/contracts/slice';
-import { edge, frame, newStore, node, rowButton } from '@/features/contracts/test-support';
+import {
+  createEdge,
+  frame,
+  newStore,
+  createNode,
+  rowButton,
+} from '@/features/contracts/test-support';
 import { initI18n } from '@/i18n';
 import { duplicateContract, moveContract, removeContract } from '@/model/contracts';
 
@@ -27,33 +33,48 @@ type Chain = Extract<ContractSelection, { kind: 'chain' }>;
 
 const CHAIN: Chain = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] };
 const NODES = [
-  node('s1', 'service', 'Orders'),
-  node('q', 'queue', 'Q'),
-  node('s2', 'service', 'Billing'),
+  createNode('s1', 'service', 'Orders'),
+  createNode('q', 'queue', 'Q'),
+  createNode('s2', 'service', 'Billing'),
 ];
 const EDGES = [
-  edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
-  edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+  createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+  createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
 ];
 
 /** Forward на e1 - «публикует», на e2 - «читает». */
-const msg = (id: string, name: string, mark: string, extra: Raw = {}): Raw => ({
-  id,
-  form: 'async',
-  name,
-  channel: 'orders',
-  direction: 'forward',
-  payload: [{ id: 'p', name: `<${mark}>`, type: 'string' }],
-  ...extra,
-});
-const F1 = (id: string, extra: Raw = {}) => msg(id, 'F1', 'id1', extra);
-const F2 = (id: string, extra: Raw = {}) => msg(id, 'F2', 'id2', extra);
+function msg(id: string, name: string, mark: string, extra: Raw = {}): Raw {
+  return {
+    id,
+    form: 'async',
+    name,
+    channel: 'orders',
+    direction: 'forward',
+    payload: [{ id: 'p', name: `<${mark}>`, type: 'string' }],
+    ...extra,
+  };
+}
+
+function createFirstMessage(id: string, extra: Raw = {}) {
+  return msg(id, 'F1', 'id1', extra);
+}
+
+function createSecondMessage(id: string, extra: Raw = {}) {
+  return msg(id, 'F2', 'id2', extra);
+}
+
 const BACK = { direction: 'backward' };
-const HTTP = (id: string): Raw => ({ id, form: 'http', method: 'GET', path: '/a' });
+
+function createHttpContract(id: string): Raw {
+  return { id, form: 'http', method: 'GET', path: '/a' };
+}
 
 const KEY_WARNING = /same key|unique "key"/;
 let errors: { mock: { calls: unknown[][] } };
-const keyWarnings = () => errors.mock.calls.filter((c) => KEY_WARNING.test(String(c[0])));
+
+function keyWarnings() {
+  return errors.mock.calls.filter((call) => KEY_WARNING.test(String(call[0])));
+}
 
 beforeEach(() => {
   initI18n('en');
@@ -86,8 +107,13 @@ function Live({ store, first }: { store: EditorStore; first: ContractSelection }
   );
 }
 
-const storeOf = (lists: Lists) => newStore(NODES, EDGES, lists as Record<string, Contract[]>);
-const on = (edgeId: string): ContractSelection => ({ kind: 'edge', edgeId });
+function storeOf(lists: Lists) {
+  return newStore(NODES, EDGES, lists as Record<string, Contract[]>);
+}
+
+function on(edgeId: string): ContractSelection {
+  return { kind: 'edge', edgeId };
+}
 
 function show(lists: Lists, first: ContractSelection = CHAIN) {
   const store = storeOf(lists);
@@ -99,29 +125,56 @@ function show(lists: Lists, first: ContractSelection = CHAIN) {
 
 type User = ReturnType<typeof userEvent.setup>;
 
-const rowsNow = () => screen.findAllByTestId('contract-row');
-const openRow = async (user: User, place: number) =>
-  user.click(rowButton((await rowsNow())[place]!));
-const nameOf = (row: HTMLElement) => rowButton(row).getAttribute('aria-label')!;
-const detail = () => screen.getByTestId('contract-detail');
-const marksIn = (el: HTMLElement) => el.textContent!.match(/<[^<>]+>/g) ?? [];
-const press = (user: User, name: string | RegExp) =>
-  user.click(screen.getByRole('button', { name }));
+function rowsNow() {
+  return screen.findAllByTestId('contract-row');
+}
+
+async function openRow(user: User, place: number) {
+  return user.click(rowButton((await rowsNow())[place]!));
+}
+
+function nameOf(row: HTMLElement) {
+  return rowButton(row).getAttribute('aria-label')!;
+}
+
+function detail() {
+  return screen.getByTestId('contract-detail');
+}
+
+function marksIn(el: HTMLElement) {
+  return el.textContent!.match(/<[^<>]+>/g) ?? [];
+}
+
+function press(user: User, name: string | RegExp) {
+  return user.click(screen.getByRole('button', { name }));
+}
+
 const GO = {
   e1: 'Open on connection Orders — Q',
   e2: 'Open on connection Q — Billing',
 } as const;
-const trail = () => screen.getByRole('navigation', { name: 'trail' }).textContent;
 
-const modelOf = (lists: Lists, selection: ContractSelection = on('e1')): ContractListModel =>
-  buildListModel(createContractsSliceSnapshot(storeOf(lists), selection)())!;
+function trail() {
+  return screen.getByRole('navigation', { name: 'trail' }).textContent;
+}
+
+function modelOf(lists: Lists, selection: ContractSelection = on('e1')): ContractListModel {
+  return buildListModel(createContractsSliceSnapshot(storeOf(lists), selection)())!;
+}
+
 /** Группы списка: место каждой записи в файле. */
-const groupsOf = (m: ContractListModel) =>
-  Object.fromEntries(m.groups.map((g) => [g.key, g.rows.map((r) => r.index)]));
+function groupsOf(model: ContractListModel) {
+  return Object.fromEntries(
+    model.groups.map((group) => [group.key, group.rows.map((row) => row.index)]),
+  );
+}
 
 describe('S-1…S-3: строка цепочки - своя запись', () => {
   it('S-1 две строки со своими именами, «повтор идентификатора» только у второй', async () => {
-    const { user } = show({ e1: [F1('x'), F2('x')], e2: [F1('r1'), F2('r2')] });
+    const { user } = show({
+      e1: [createFirstMessage('x'), createSecondMessage('x')],
+      e2: [createFirstMessage('r1'), createSecondMessage('r2')],
+    });
     const rows = await rowsNow();
 
     expect(rows).toHaveLength(2);
@@ -132,15 +185,18 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
       expect(rows[i]!.textContent).toMatch(/reads\s*$/);
     }
 
-    expect(rows.map((r) => /duplicate id/.test(nameOf(r)))).toEqual([false, true]);
-    expect(rows.map((r) => /Message repeats/.test(nameOf(r)))).toEqual([false, false]);
+    expect(rows.map((row) => /duplicate id/.test(nameOf(row)))).toEqual([false, true]);
+    expect(rows.map((row) => /Message repeats/.test(nameOf(row)))).toEqual([false, false]);
     await openRow(user, 1);
     expect(marksIn(detail())).toEqual(['<id2>']);
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('F2 @ orders');
   });
 
   it('S-1 у повтора с названием заголовок - название, подпись стрелки прежняя', async () => {
-    show({ e1: [F1('x'), F2('x', { title: 'Second' })], e2: [F1('r1'), F2('r2')] });
+    show({
+      e1: [createFirstMessage('x'), createSecondMessage('x', { title: 'Second' })],
+      e2: [createFirstMessage('r1'), createSecondMessage('r2')],
+    });
     const second = (await rowsNow())[1]!;
 
     expect(nameOf(second).startsWith('Second')).toBe(true);
@@ -156,7 +212,10 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
   ])('S-2 e1 [%s, %s], e2 [%s, %s]: переход на %s', async (a1, a2, b1, b2, to) => {
     // содержимое копий разное, чтобы отличить запись одной связи от записи другой
     const reader = (id: string, name: string) => msg(id, name, `${name}-e2`);
-    const { user } = show({ e1: [F1(a1), F2(a2)], e2: [reader(b1, 'F1'), reader(b2, 'F2')] });
+    const { user } = show({
+      e1: [createFirstMessage(a1), createSecondMessage(a2)],
+      e2: [reader(b1, 'F1'), reader(b2, 'F2')],
+    });
 
     await openRow(user, 1);
     await press(user, GO[to]);
@@ -166,11 +225,11 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
   });
 
   it.each<[string, Raw, string]>([
-    ['контракт HTTP GET /a', HTTP('x'), '1 of 2'],
+    ['контракт HTTP GET /a', createHttpContract('x'), '1 of 2'],
     ['незнакомая форма soap', { id: 'x', form: 'soap', name: 'F1', channel: 'orders' }, '1 of 2'],
     ['Async F9 с испорченным списком полей', msg('x', 'F9', '', { payload: 'bad' }), '2 of 2'],
   ])('S-3 первой стоит %s', async (_name, first, position) => {
-    const { user } = show({ e1: [first, F1('x')], e2: [F1('r1')] });
+    const { user } = show({ e1: [first, createFirstMessage('x')], e2: [createFirstMessage('r1')] });
     const rows = await rowsNow();
 
     expect(rows).toHaveLength(1);
@@ -187,16 +246,36 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
 
 describe('S-4, S-5: роль - у самой записи', () => {
   it.each<[string, Raw[], Record<string, number[]>]>([
-    ['F1 публикует, F2 читает', [F1('x'), F2('x', BACK)], { publishes: [0], reads: [1] }],
-    ['F2 читает, F1 публикует', [F2('x', BACK), F1('x')], { publishes: [1], reads: [0] }],
-    ['HTTP, F1', [HTTP('x'), F1('x')], { publishes: [1], other: [0] }],
-    ['F1, HTTP', [F1('x'), HTTP('x')], { publishes: [0], other: [1] }],
     [
-      'F1, неизвестное направление',
-      [F1('x'), F2('x', { direction: 'sideways' })],
+      'F1 публикует, F2 читает',
+      [createFirstMessage('x'), createSecondMessage('x', BACK)],
+      { publishes: [0], reads: [1] },
+    ],
+    [
+      'F2 читает, F1 публикует',
+      [createSecondMessage('x', BACK), createFirstMessage('x')],
+      { publishes: [1], reads: [0] },
+    ],
+    [
+      'HTTP, F1',
+      [createHttpContract('x'), createFirstMessage('x')],
+      { publishes: [1], other: [0] },
+    ],
+    [
+      'F1, HTTP',
+      [createFirstMessage('x'), createHttpContract('x')],
       { publishes: [0], other: [1] },
     ],
-    ['испорченный, без повторов', [F1('x', { payload: 'bad' })], { publishes: [0] }],
+    [
+      'F1, неизвестное направление',
+      [createFirstMessage('x'), createSecondMessage('x', { direction: 'sideways' })],
+      { publishes: [0], other: [1] },
+    ],
+    [
+      'испорченный, без повторов',
+      [createFirstMessage('x', { payload: 'bad' })],
+      { publishes: [0] },
+    ],
   ])('%s', (_name, records, groups) => {
     expect(groupsOf(modelOf({ e1: records }))).toEqual(groups);
   });
@@ -204,28 +283,45 @@ describe('S-4, S-5: роль - у самой записи', () => {
 
 describe('S-6, S-7, S-11: «Сообщение повторяется»', () => {
   it.each<[string, Raw[], number[]]>([
-    ['F1 (x), F2 (x)', [F1('x'), F2('x')], []],
-    ['F1 (x), F1 (y)', [F1('x'), F1('y')], [0, 1]],
-    ['F1 (x), F1 (x)', [F1('x'), F1('x')], [0, 1]],
-    ['F1 (x), F2 (x), F2 (y)', [F1('x'), F2('x'), F2('y')], [1, 2]],
-    ['разные каналы', [F1('x'), F1('x', { channel: 'refunds' })], []],
-    ['разные направления', [F1('x'), F1('x', BACK)], []],
-    ['без имени', [F1('x', { name: '' }), F1('x', { name: ' ' })], []],
+    ['F1 (x), F2 (x)', [createFirstMessage('x'), createSecondMessage('x')], []],
+    ['F1 (x), F1 (y)', [createFirstMessage('x'), createFirstMessage('y')], [0, 1]],
+    ['F1 (x), F1 (x)', [createFirstMessage('x'), createFirstMessage('x')], [0, 1]],
+    [
+      'F1 (x), F2 (x), F2 (y)',
+      [createFirstMessage('x'), createSecondMessage('x'), createSecondMessage('y')],
+      [1, 2],
+    ],
+    [
+      'разные каналы',
+      [createFirstMessage('x'), createFirstMessage('x', { channel: 'refunds' })],
+      [],
+    ],
+    ['разные направления', [createFirstMessage('x'), createFirstMessage('x', BACK)], []],
+    [
+      'без имени',
+      [createFirstMessage('x', { name: '' }), createFirstMessage('x', { name: ' ' })],
+      [],
+    ],
   ])('S-6 %s', async (_name, records, marked) => {
     const model = modelOf({ e1: records });
 
-    expect(model.rows.filter((r) => r.isDuplicateMessage).map((r) => r.index)).toEqual(marked);
+    expect(model.rows.filter((row) => row.isDuplicateMessage).map((row) => row.index)).toEqual(
+      marked,
+    );
     show({ e1: records }, on('e1'));
-    const shown = (await rowsNow()).map((r) => /Message repeats/.test(nameOf(r)));
+    const shown = (await rowsNow()).map((element) => /Message repeats/.test(nameOf(element)));
 
-    expect(shown).toEqual(model.rows.map((r) => marked.includes(r.index)));
+    expect(shown).toEqual(model.rows.map((row) => marked.includes(row.index)));
   });
 
   it.each([
     [1, 0],
     [3, 1],
   ])('S-7 форма записи %i: отметок над полями %i', async (place, count) => {
-    const { user } = show({ e1: [F1('x'), F2('x'), F2('y')] }, on('e1'));
+    const { user } = show(
+      { e1: [createFirstMessage('x'), createSecondMessage('x'), createSecondMessage('y')] },
+      on('e1'),
+    );
 
     await openRow(user, place - 1);
     await press(user, 'Edit');
@@ -235,7 +331,10 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
 
   // содержимое у «F2 (y)» своё: иначе это одно сообщение очереди, и имя сменилось бы у обеих записей
   it('S-7 отметка в форме уходит, когда имя стало другим, и возвращается после отмены', async () => {
-    const { store, user } = show({ e1: [F1('x'), F2('x'), msg('y', 'F2', 'id3')] }, on('e1'));
+    const { store, user } = show(
+      { e1: [createFirstMessage('x'), createSecondMessage('x'), msg('y', 'F2', 'id3')] },
+      on('e1'),
+    );
 
     await openRow(user, 2);
     await press(user, 'Edit');
@@ -254,7 +353,10 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
   });
 
   it('S-11 повторены и id, и сообщение: одна строка, от первой записи', async () => {
-    const { user } = show({ e1: [F1('x'), msg('x', 'F1', 'id2')], e2: [F1('r1')] });
+    const { user } = show({
+      e1: [createFirstMessage('x'), msg('x', 'F1', 'id2')],
+      e2: [createFirstMessage('r1')],
+    });
     const rows = await rowsNow();
 
     expect(rows).toHaveLength(1);
@@ -267,13 +369,16 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
 
 describe('S-8, S-9: листание, фокус, одинаковый id на разных связях', () => {
   const inactive = (name: string) => {
-    const b = screen.getByRole<HTMLButtonElement>('button', { name });
+    const button = screen.getByRole<HTMLButtonElement>('button', { name });
 
-    return b.disabled || b.getAttribute('aria-disabled') === 'true';
+    return button.disabled || button.getAttribute('aria-disabled') === 'true';
   };
 
   it('S-8 «‹ ›» ходят между повторами, фокус возвращается на вторую строку', async () => {
-    const { user } = show({ e1: [F1('x'), F2('x')], e2: [F1('x'), F2('x')] });
+    const { user } = show({
+      e1: [createFirstMessage('x'), createSecondMessage('x')],
+      e2: [createFirstMessage('x'), createSecondMessage('x')],
+    });
 
     await openRow(user, 1);
     expect(screen.getByText('2 of 2')).toBeTruthy();
@@ -292,7 +397,7 @@ describe('S-8, S-9: листание, фокус, одинаковый id на �
   });
 
   it('S-8 контроль: повтор ключа такое предупреждение React даёт', () => {
-    render(<ul>{['k', 'k'].map((k) => [<li key={k} />]).flat()}</ul>);
+    render(<ul>{['k', 'k'].map((keyName) => [<li key={keyName} />]).flat()}</ul>);
     expect(keyWarnings().length).toBeGreaterThan(0);
     vi.mocked(console.error).mockClear();
   });
@@ -300,7 +405,7 @@ describe('S-8, S-9: листание, фокус, одинаковый id на �
   it.each(['e1', 'e2'] as const)(
     'S-9 один id на e1 и e2 - не повтор, переход на %s',
     async (to) => {
-      const { user } = show({ e1: [F1('x')], e2: [msg('x', 'F1', 'F1-e2')] });
+      const { user } = show({ e1: [createFirstMessage('x')], e2: [msg('x', 'F1', 'F1-e2')] });
       const rows = await rowsNow();
 
       expect(rows).toHaveLength(1);
@@ -320,9 +425,9 @@ describe('S-10: без повторов модель прежняя', () => {
       msg(`${edgeId}-${i}`, `M${i % 190}`, `u${i}`, i % 3 === 0 ? BACK : {}),
     );
   const mix = [
-    F1('a'),
-    HTTP('b'),
-    F2('c', { payload: 'bad' }),
+    createFirstMessage('a'),
+    createHttpContract('b'),
+    createSecondMessage('c', { payload: 'bad' }),
     null,
     { form: 'async', name: 'F3', channel: 'orders', direction: 'forward' },
   ];
@@ -336,13 +441,13 @@ describe('S-10: без повторов модель прежняя', () => {
     mix: { sum: '69984b07a9f8364e5ee05e37b5739ffdeb92ed740964f5104a5ba7b529463a32', reads: 259 },
   };
   const text = (value: unknown) =>
-    JSON.stringify(value, (_k, v: unknown) => (v === undefined ? '(undefined)' : v));
+    JSON.stringify(value, (_k, item: unknown) => (item === undefined ? '(undefined)' : item));
 
   it.each<['many' | 'mix', Lists]>([
     ['many', { e1: many('e1'), e2: many('e2') }],
-    ['mix', { e1: mix, e2: [F1('r1'), F2('r2')] }],
+    ['mix', { e1: mix, e2: [createFirstMessage('r1'), createSecondMessage('r2')] }],
   ])('%s', (key, lists) => {
-    const models = (l: Lists) => [modelOf(l), modelOf(l, CHAIN)];
+    const models = (otherLists: Lists) => [modelOf(otherLists), modelOf(otherLists, CHAIN)];
 
     expect(
       createHash('sha256')
@@ -362,7 +467,9 @@ describe('S-10: без повторов модель прежняя', () => {
             },
           });
     const doc = {
-      edges: Object.fromEntries(Object.entries(lists).map(([e, l]) => [e, l.map(watch)])),
+      edges: Object.fromEntries(
+        Object.entries(lists).map(([edgeId, list]) => [edgeId, list.map(watch)]),
+      ),
     };
     const fake = fakeStore(() => doc as unknown as ContractsFile);
 
@@ -375,11 +482,11 @@ describe('S-10: без повторов модель прежняя', () => {
   });
 
   it('смесь: ключи, группы и роли посчитаны руками', () => {
-    const m = modelOf({ e1: mix, e2: [F1('r1'), F2('r2')] });
+    const model = modelOf({ e1: mix, e2: [createFirstMessage('r1'), createSecondMessage('r2')] });
 
-    expect(groupsOf(m)).toEqual({ publishes: [0, 2], other: [1, 3, 4] });
-    expect(m.rows.map((r) => r.key)).toEqual(['e1/a', 'e1/c', 'e1/b', 'e1#3', 'e1#4']);
-    expect(m.rows.some((r) => r.hasDuplicateId || r.isDuplicateMessage)).toBe(false);
+    expect(groupsOf(model)).toEqual({ publishes: [0, 2], other: [1, 3, 4] });
+    expect(model.rows.map((row) => row.key)).toEqual(['e1/a', 'e1/c', 'e1/b', 'e1#3', 'e1#4']);
+    expect(model.rows.some((row) => row.hasDuplicateId || row.isDuplicateMessage)).toBe(false);
   });
 });
 
@@ -399,10 +506,16 @@ function fakeStore(doc: () => ContractsFile, edges = EDGES, nodes = NODES): Edit
 }
 
 describe('рядом: правка соседних строк, пока повтор на экране', () => {
-  const A = () => msg('a', 'A0', 'idA');
+  const messageA = () => msg('a', 'A0', 'idA');
 
   it('удалена первая запись с этим id: повтор стал первым, цепочка открывает его', async () => {
-    const { user } = show({ e1: [F1('x'), F2('x')], e2: [F1('r1'), F2('r2')] }, on('e1'));
+    const { user } = show(
+      {
+        e1: [createFirstMessage('x'), createSecondMessage('x')],
+        e2: [createFirstMessage('r1'), createSecondMessage('r2')],
+      },
+      on('e1'),
+    );
 
     await openRow(user, 0);
     await press(user, /^Delete/);
@@ -418,7 +531,10 @@ describe('рядом: правка соседних строк, пока пов�
     ['список связи', on('e1')],
     ['цепочка', CHAIN],
   ])('%s: строка выше вернулась отменой при открытой детали повтора', async (_name, view) => {
-    const lists = { e1: [A(), F1('x'), F2('x')], e2: [F1('r1'), F2('r2')] };
+    const lists = {
+      e1: [messageA(), createFirstMessage('x'), createSecondMessage('x')],
+      e2: [createFirstMessage('r1'), createSecondMessage('r2')],
+    };
     const store = storeOf(lists);
     const user = userEvent.setup();
     const first = render(<Live store={store} first={on('e1')} />);
@@ -435,7 +551,7 @@ describe('рядом: правка соседних строк, пока пов�
     expect(screen.queryByTestId('contract-detail')).toBeNull();
     const rows = await rowsNow();
 
-    expect(rows.map((r) => nameOf(r).split(',')[0])).toEqual(
+    expect(rows.map((row) => nameOf(row).split(',')[0])).toEqual(
       view.kind === 'chain'
         ? ['F1 @ orders', 'F2 @ orders']
         : ['A0 @ orders', 'F1 @ orders', 'New contract'],
@@ -445,7 +561,10 @@ describe('рядом: правка соседних строк, пока пов�
   });
 
   it('дублирование и перенос строки над повтором: цепочка ведёт к той же записи', async () => {
-    const lists = { e1: [A(), F1('x'), F2('x')], e2: [F1('r1'), F2('r2')] };
+    const lists = {
+      e1: [messageA(), createFirstMessage('x'), createSecondMessage('x')],
+      e2: [createFirstMessage('r1'), createSecondMessage('r2')],
+    };
     const store = storeOf(lists);
     const user = userEvent.setup();
     const list = render(<Live store={store} first={on('e1')} />);
@@ -465,14 +584,14 @@ describe('рядом: правка соседних строк, пока пов�
 
 // ---- случайная сверка: модель ниже написана по FR-1…FR-3, G-1…G-11 и не берёт ничего из кода вида ----
 
-const G_NODES = [...NODES, node('s3', 'service', 'Stock'), node('q2', 'queue', 'Q2')];
+const G_NODES = [...NODES, createNode('s3', 'service', 'Stock'), createNode('q2', 'queue', 'Q2')];
 /** Конец очереди q: e1, e3, e5 - «Куда», e2, e4 - «Откуда»; у e6 очереди с обоих концов. */
 const G_EDGES = [
   ...EDGES,
-  edge({ id: 'e3', type: 'async', from: 's3', to: 'q' }),
-  edge({ id: 'e4', type: 'async', from: 'q', to: 's3' }),
-  edge({ id: 'e5', type: 'http', from: 's1', to: 'q' }),
-  edge({ id: 'e6', type: 'async', from: 'q', to: 'q2' }),
+  createEdge({ id: 'e3', type: 'async', from: 's3', to: 'q' }),
+  createEdge({ id: 'e4', type: 'async', from: 'q', to: 's3' }),
+  createEdge({ id: 'e5', type: 'http', from: 's1', to: 'q' }),
+  createEdge({ id: 'e6', type: 'async', from: 'q', to: 'q2' }),
 ];
 const TOWARD: Record<string, string> = {
   e1: 'forward',
@@ -483,31 +602,31 @@ const TOWARD: Record<string, string> = {
 };
 
 function randomOf(seed: number) {
-  let s = seed >>> 0;
+  let state = seed >>> 0;
   const next = () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let x = Math.imul(s ^ (s >>> 15), 1 | s);
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
 
-    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
 
-    return ((x ^ (x >>> 14)) >>> 0) / 2 ** 32;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
   };
 
-  return <T,>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
+  return <Item,>(list: readonly Item[]): Item => list[Math.floor(next() * list.length)]!;
 }
 
 type Pick = ReturnType<typeof randomOf>;
 const SIZES = [0, 1, 2, 3, 4, 5, 6, 7];
 
 function randomLists(pick: Pick): Lists {
-  let n = 0;
+  let count = 0;
   const record = (): unknown => {
     const id = pick(['x', 'x', 'y', 'z', 'constructor', '__proto__']);
-    const mark = `u${n++}`;
+    const mark = `u${count++}`;
     const base = msg(id, pick(['F1', 'F1', 'F1', 'F2', 'F2', ' F1 ', '  ']), mark, {
       direction: pick(['forward', 'forward', 'backward']),
       channel: pick(['orders', 'orders', 'orders', 'orders', 'refunds', undefined]),
-      ...pick<Raw>([{}, {}, {}, { title: `T${n}` }, { title: ' ' }]),
+      ...pick<Raw>([{}, {}, {}, { title: `T${count}` }, { title: ' ' }]),
     });
 
     if (base['channel'] === undefined) {
@@ -520,7 +639,7 @@ function randomLists(pick: Pick): Lists {
 
     return pick<() => unknown>([
       ...Array.from({ length: 8 }, () => () => base),
-      () => HTTP(id),
+      () => createHttpContract(id),
       () => ({ ...base, form: 'soap' }),
       () => ({ ...base, payload: `<${mark}>` }),
       () => ({ ...base, direction: 'sideways' }),
@@ -532,7 +651,7 @@ function randomLists(pick: Pick): Lists {
   };
 
   return Object.fromEntries(
-    G_EDGES.map((e) => {
+    G_EDGES.map((gEdge) => {
       const list: unknown[] = [];
 
       for (let i = pick(SIZES); i > 0; i--) {
@@ -540,7 +659,7 @@ function randomLists(pick: Pick): Lists {
         list.push(list.length > 0 && pick([0, 0, 0, 0, 0, 1]) === 1 ? pick(list) : record());
       }
 
-      return [e.id, list];
+      return [gEdge.id, list];
     }),
   );
 }
@@ -552,33 +671,47 @@ interface Want {
   repeat: boolean;
   marked: boolean;
 }
-const objectOf = (raw: unknown): Raw =>
-  typeof raw === 'object' && raw !== null ? (raw as Raw) : {};
-const idAt = (raw: unknown): string | null => {
+
+function objectOf(raw: unknown): Raw {
+  return typeof raw === 'object' && raw !== null ? (raw as Raw) : {};
+}
+
+function idAt(raw: unknown): string | null {
   const id = objectOf(raw)['id'];
 
   return typeof id === 'string' && id !== '' ? id : null;
-};
+}
 
-const isRepeat = (list: readonly unknown[], i: number) =>
-  idAt(list[i]) !== null && list.slice(0, i).some((raw) => idAt(raw) === idAt(list[i]));
-const keyAt = (edgeId: string, list: readonly unknown[], i: number) =>
-  idAt(list[i]) === null || isRepeat(list, i) ? `${edgeId}#${i}` : `${edgeId}/${idAt(list[i])}`;
-const isMessage = (raw: unknown) => objectOf(raw)['form'] === 'async' && idAt(raw) !== null;
-const keyOfMessage = (raw: unknown) => {
-  const r = objectOf(raw);
+function isRepeat(list: readonly unknown[], i: number) {
+  return idAt(list[i]) !== null && list.slice(0, i).some((raw) => idAt(raw) === idAt(list[i]));
+}
 
-  return JSON.stringify([r['name'], r['channel'] ?? '']);
-};
+function keyAt(edgeId: string, list: readonly unknown[], i: number) {
+  return idAt(list[i]) === null || isRepeat(list, i)
+    ? `${edgeId}#${i}`
+    : `${edgeId}/${idAt(list[i])}`;
+}
 
-const named = (raw: unknown) => String(objectOf(raw)['name']).trim() !== '';
+function isMessage(raw: unknown) {
+  return objectOf(raw)['form'] === 'async' && idAt(raw) !== null;
+}
+
+function keyOfMessage(raw: unknown) {
+  const response = objectOf(raw);
+
+  return JSON.stringify([response['name'], response['channel'] ?? '']);
+}
+
+function named(raw: unknown) {
+  return String(objectOf(raw)['name']).trim() !== '';
+}
 
 function wantRow(edgeId: string, list: readonly unknown[], i: number): Want {
   const raw = objectOf(list[i]);
   const known = isMessage(raw) && ['forward', 'backward'].includes(String(raw['direction']));
   const toward = TOWARD[edgeId];
-  const twin = (other: unknown, j: number) =>
-    j !== i &&
+  const twin = (other: unknown, otherIndex: number) =>
+    otherIndex !== i &&
     isMessage(other) &&
     keyOfMessage(other) === keyOfMessage(raw) &&
     objectOf(other)['direction'] === raw['direction'];
@@ -600,13 +733,15 @@ function wantRow(edgeId: string, list: readonly unknown[], i: number): Want {
   };
 }
 
-const got = (r: ContractListModel['rows'][number]): Want => ({
-  key: r.key,
-  index: r.index,
-  role: r.role,
-  repeat: r.hasDuplicateId,
-  marked: r.isDuplicateMessage,
-});
+function got(row: ContractListModel['rows'][number]): Want {
+  return {
+    key: row.key,
+    index: row.index,
+    role: row.role,
+    repeat: row.hasDuplicateId,
+    marked: row.isDuplicateMessage,
+  };
+}
 
 function wantGroups(edgeId: string, list: readonly unknown[]) {
   const all = list.map((_, i) => wantRow(edgeId, list, i));
@@ -615,7 +750,7 @@ function wantGroups(edgeId: string, list: readonly unknown[]) {
       ? [['all', all]]
       : ['publishes', 'reads', 'other'].map((key) => [
           key,
-          all.filter((w) => (w.role ?? 'other') === key),
+          all.filter((wanted) => (wanted.role ?? 'other') === key),
         ]);
 
   return TOWARD[edgeId] === undefined ? groups : groups.filter(([, rows]) => rows.length > 0);
@@ -628,7 +763,7 @@ interface Pair {
   read: { edgeId: string; index: number };
 }
 
-function wantChain(lists: Lists, [a, b]: readonly [string, string]): Pair[] {
+function wantChain(lists: Lists, [first, second]: readonly [string, string]): Pair[] {
   const find = (edgeId: string, role: string, key: string) =>
     lists[edgeId]!.findIndex(
       (raw, i) =>
@@ -637,8 +772,8 @@ function wantChain(lists: Lists, [a, b]: readonly [string, string]): Pair[] {
   const pairs: Pair[] = [];
 
   for (const [from, to] of [
-    [a, b],
-    [b, a],
+    [first, second],
+    [second, first],
   ] as const) {
     for (const [i, raw] of lists[from]!.entries()) {
       const key = keyOfMessage(raw);
@@ -647,9 +782,9 @@ function wantChain(lists: Lists, [a, b]: readonly [string, string]): Pair[] {
         continue;
       }
 
-      const j = find(to, 'reads', key);
+      const readIndex = find(to, 'reads', key);
 
-      if (j < 0) {
+      if (readIndex < 0) {
         continue;
       }
 
@@ -659,7 +794,7 @@ function wantChain(lists: Lists, [a, b]: readonly [string, string]): Pair[] {
         name,
         channel,
         pub: { edgeId: from, index: i },
-        read: { edgeId: to, index: j },
+        read: { edgeId: to, index: readIndex },
       });
     }
   }
@@ -678,12 +813,15 @@ function wantChain(lists: Lists, [a, b]: readonly [string, string]): Pair[] {
   };
 
   return pairs
-    .map((p, i) => ({ p, i }))
+    .map((pair, i) => ({ p: pair, i }))
     .sort((x, y) => cmp(x.p.name, y.p.name) || cmp(x.p.channel, y.p.channel) || x.i - y.i)
-    .map(({ p }) => p);
+    .map(({ p: view }) => view);
 }
 
-const labelOf = (p: Pair) => (p.channel === '' ? p.name.trim() : `${p.name.trim()} @ ${p.channel}`);
+function labelOf(pair: Pair) {
+  return pair.channel === '' ? pair.name.trim() : `${pair.name.trim()} @ ${pair.channel}`;
+}
+
 const PAIRS = [
   ['e1', 'e2'],
   ['e2', 'e1'],
@@ -700,25 +838,25 @@ describe('случайная сверка с требованиями', () => {
       const model = buildListModel(slice)!;
       const want = wantGroups(id, lists[id]!);
 
-      expect(model.groups.map((g) => [g.key, g.rows.map(got)])).toEqual(want);
-      const keys = model.rows.map((r) => r.key);
+      expect(model.groups.map((group) => [group.key, group.rows.map(got)])).toEqual(want);
+      const keys = model.rows.map((row) => row.key);
 
       expect(new Set(keys).size).toBe(keys.length);
 
-      for (const w of want.flatMap(([, rows]) => rows)) {
-        const one = buildDetailModel(slice, w.key)!;
+      for (const wanted of want.flatMap(([, rows]) => rows)) {
+        const one = buildDetailModel(slice, wanted.key)!;
 
-        expect([one.keys, got(one.row!)]).toEqual([keys, w]);
+        expect([one.keys, got(one.row!)]).toEqual([keys, wanted]);
         expect(one.row!.read.isKnown ? '' : one.row!.read.raw).toEqual(
-          one.row!.read.isKnown ? '' : lists[id]![w.index],
+          one.row!.read.isKnown ? '' : lists[id]![wanted.index],
         );
         met.rows++;
 
-        if (w.repeat) {
+        if (wanted.repeat) {
           met.repeats++;
         }
 
-        if (w.marked) {
+        if (wanted.marked) {
           met.marked++;
         }
       }
@@ -728,7 +866,9 @@ describe('случайная сверка с требованиями', () => {
       const model = buildListModel(snapshot({ kind: 'chain', queueId: 'q', edges: [...edges] }))!;
       const want = wantChain(lists, edges);
 
-      expect(model.rows.map((r) => ({ ...got(r), edgeId: r.edgeId, peer: r.peer }))).toEqual(
+      expect(
+        model.rows.map((row) => ({ ...got(row), edgeId: row.edgeId, peer: row.peer })),
+      ).toEqual(
         want.map(({ pub, read }) => {
           const readers = lists[read.edgeId]!;
 
@@ -744,26 +884,26 @@ describe('случайная сверка с требованиями', () => {
         }),
       );
 
-      for (const [i, r] of model.rows.entries()) {
-        const raw = objectOf(lists[r.edgeId]![r.index]);
+      for (const [i, row] of model.rows.entries()) {
+        const raw = objectOf(lists[row.edgeId]![row.index]);
         const title = String(raw['title'] ?? '').trim();
 
         // испорченная запись без повтора показана формой, как до SSD-820
-        if (r.hasDuplicateId || r.read.isKnown) {
-          expect(r.steps[0]!.label).toBe(labelOf(want[i]!));
-          expect(r.description.title).toBe(title === '' ? labelOf(want[i]!) : title);
+        if (row.hasDuplicateId || row.read.isKnown) {
+          expect(row.steps[0]!.label).toBe(labelOf(want[i]!));
+          expect(row.description.title).toBe(title === '' ? labelOf(want[i]!) : title);
         }
 
-        if (r.hasDuplicateId) {
+        if (row.hasDuplicateId) {
           met.chainRepeats++;
         }
 
-        if (r.peer!.index !== undefined) {
+        if (row.peer!.index !== undefined) {
           met.peerRepeats++;
         }
       }
 
-      expect(new Set(model.rows.map((r) => r.key)).size).toBe(model.rows.length);
+      expect(new Set(model.rows.map((row) => row.key)).size).toBe(model.rows.length);
     }
   }
 
@@ -792,7 +932,9 @@ describe('случайная сверка с требованиями', () => {
 
       const start = doc;
       const listsNow = () =>
-        Object.fromEntries(G_EDGES.map((e) => [e.id, (doc.edges[e.id] ?? []) as unknown[]]));
+        Object.fromEntries(
+          G_EDGES.map((gEdge) => [gEdge.id, (doc.edges[gEdge.id] ?? []) as unknown[]]),
+        );
 
       compare(listsNow(), snapshot);
       const graph = { nodes: G_NODES, edges: G_EDGES };
@@ -806,11 +948,12 @@ describe('случайная сверка с требованиями', () => {
           continue;
         }
 
-        const run = pick<(d: ContractsFile) => void>([
-          (d) => removeContract(d, graph, { edgeId, contractId }),
-          (d) => moveContract(d, graph, { edgeId, contractId, to: pick(list.map((_, i) => i)) }),
-          (d) =>
-            duplicateContract(d, graph, {
+        const run = pick<(draft: ContractsFile) => void>([
+          (draft) => removeContract(draft, graph, { edgeId, contractId }),
+          (draft) =>
+            moveContract(draft, graph, { edgeId, contractId, to: pick(list.map((_, i) => i)) }),
+          (draft) =>
+            duplicateContract(draft, graph, {
               edgeId,
               contractId,
               newId: `n${round}-${step}`,
@@ -819,7 +962,7 @@ describe('случайная сверка с требованиями', () => {
             }),
         ]);
 
-        doc = produce(doc, (d) => run(d as unknown as ContractsFile));
+        doc = produce(doc, (draft) => run(draft as unknown as ContractsFile));
         compare(listsNow(), snapshot);
       }
 

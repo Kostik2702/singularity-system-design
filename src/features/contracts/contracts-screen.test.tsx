@@ -14,19 +14,25 @@ afterEach(() => {
 
 const [nodes, edges] = webApi();
 const sel = { kind: 'edge', edgeId: 'e1' } as const;
-const two = (): Record<string, Contract[]> => ({
-  e1: [
-    http('c1', {
-      title: 'Token',
-      responses: [
-        { id: 'r1', status: 200 },
-        { id: 'r2', status: 401 },
-      ],
-    }),
-    http('c2', { title: 'Refresh' }),
-  ],
-});
-const status = () => within(screen.getByRole('status'));
+
+function two(): Record<string, Contract[]> {
+  return {
+    e1: [
+      http('c1', {
+        title: 'Token',
+        responses: [
+          { id: 'r1', status: 200 },
+          { id: 'r2', status: 401 },
+        ],
+      }),
+      http('c2', { title: 'Refresh' }),
+    ],
+  };
+}
+
+function status() {
+  return within(screen.getByRole('status'));
+}
 
 describe('вид контрактов: уровни, Esc, фокус, объявления', () => {
   it('список: счётчик, строки с доступным именем, первая строка в фокусе, одно объявление', async () => {
@@ -35,7 +41,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     expect(await screen.findByText('2 contracts')).toBeTruthy();
     const rows = screen.getAllByTestId('contract-row');
 
-    expect(rows.map((r) => r.dataset['contractId'])).toEqual(['c1', 'c2']);
+    expect(rows.map((row) => row.dataset['contractId'])).toEqual(['c1', 'c2']);
     expect(rowButton(rows[0]!).getAttribute('aria-label')).toBe(
       'Token, POST /oauth/token, 200, 401, responses 200, errors 401',
     );

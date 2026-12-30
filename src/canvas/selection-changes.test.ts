@@ -4,13 +4,18 @@ import type { Point } from '@/common/types/canvas/point';
 import type { EditorSelection } from '@/common/types/editor/editor-selection';
 import { applySelectionChanges, handleEdgeChanges } from './selection-changes';
 
-const select = (id: string, selected: boolean): NodeChange => ({ id, type: 'select', selected });
-const position = (id: string, at: Point, dragging: boolean): NodeChange => ({
-  id,
-  type: 'position',
-  position: at,
-  dragging,
-});
+function select(id: string, selected: boolean): NodeChange {
+  return { id, type: 'select', selected };
+}
+
+function position(id: string, at: Point, dragging: boolean): NodeChange {
+  return {
+    id,
+    type: 'position',
+    position: at,
+    dragging,
+  };
+}
 
 describe('applySelectionChanges', () => {
   it('adds and removes ids, keeping the order of what stays', () => {
@@ -51,11 +56,13 @@ describe('applySelectionChanges: edges', () => {
   });
 });
 
-const edgeSelect = (id: string, selected: boolean): EdgeChange => ({
-  id,
-  type: 'select',
-  selected,
-});
+function edgeSelect(id: string, selected: boolean): EdgeChange {
+  return {
+    id,
+    type: 'select',
+    selected,
+  };
+}
 
 function edgeChangeDeps(initial: EditorSelection) {
   let selection = initial;

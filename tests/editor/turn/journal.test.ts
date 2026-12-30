@@ -7,19 +7,23 @@ import { calm, four } from './support';
 
 const RUNS = Number(process.env.RUNS ?? 40);
 
-beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => undefined));
-afterEach(() => void vi.restoreAllMocks());
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function dice(seed: number) {
-  let a = seed;
+  let state = seed;
 
   return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
 
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
 
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -28,15 +32,15 @@ it(`${RUNS} runs, one action at a time`, { timeout: 600_000 }, async () => {
 
   for (let seed = 1; seed <= RUNS; seed += 1) {
     const rand = dice(seed);
-    const pick = (n: number) => Math.floor(rand() * n);
-    const w = await four({ autosave: rand() < 0.6 });
+    const pick = (count: number) => Math.floor(rand() * count);
+    const world = await four({ autosave: rand() < 0.6 });
     const out: string[] = [];
     /** Ids are made at random: a name in their place, so that two runs may be compared. */
     const ids = new Map<string, string>();
     const plain = (text: string) =>
       [...ids].reduce((all, [id, name]) => all.replaceAll(id, name), text);
 
-    w.disk.before = (op, path, stage) => {
+    world.disk.before = (op, path, stage) => {
       if (stage === 'call' && op !== 'exists' && rand() < 0.05) {
         out.push(`refuse ${op} ${path}`);
 
@@ -44,44 +48,44 @@ it(`${RUNS} runs, one action at a time`, { timeout: 600_000 }, async () => {
       }
     };
 
-    for (let step = 0; step < 14 && w.onLeave.mock.calls.length === 0; step += 1) {
-      const rows = w.now().project.manifest.schemas.map((e) => e.id);
+    for (let step = 0; step < 14 && world.onLeave.mock.calls.length === 0; step += 1) {
+      const rows = world.now().project.manifest.schemas.map((entry) => entry.id);
       const id = rows[pick(rows.length)];
-      const at = w.disk.log.length;
+      const at = world.disk.log.length;
       const act = pick(11);
       let what: string;
 
-      if (w.now().leaveQuestion !== null) {
+      if (world.now().leaveQuestion !== null) {
         const answer = (['save', 'discard', 'cancel'] as const)[pick(3)]!;
 
         what = `answer ${answer}`;
-        w.session.answerLeave(answer);
+        world.session.answerLeave(answer);
       } else if (act < 3 && id) {
         what = 'select';
-        w.session.select(id);
+        world.session.select(id);
 
         if (rand() < 0.4) {
           what = 'double click';
-          w.session.select(id);
+          world.session.select(id);
         }
       } else if (act < 5 && id) {
         what = 'rename';
-        void w.session.rename(id, `N${step}`);
+        void world.session.rename(id, `N${step}`);
       } else if (act === 5 && id) {
-        what = id === w.open() ? 'remove the open one' : 'remove another';
-        void w.session.remove(id);
+        what = id === world.open() ? 'remove the open one' : 'remove another';
+        void world.session.remove(id);
       } else if (act === 6) {
         what = 'create';
-        void w.session.create(`Z${step}`);
-      } else if (act < 9 && w.now().session !== null) {
+        void world.session.create(`Z${step}`);
+      } else if (act < 9 && world.now().session !== null) {
         what = 'edit';
-        w.edit(`M${step}`);
-      } else if (act === 9 && w.now().session !== null) {
+        world.edit(`M${step}`);
+      } else if (act === 9 && world.now().session !== null) {
         what = 'save';
-        void w.session.unsavedWork.save();
+        void world.session.unsavedWork.save();
       } else if (act === 10 && rand() < 0.4) {
         what = 'leave';
-        w.session.leave();
+        world.session.leave();
       } else {
         continue;
       }
@@ -89,19 +93,19 @@ it(`${RUNS} runs, one action at a time`, { timeout: 600_000 }, async () => {
       await calm();
       kinds.set(what, (kinds.get(what) ?? 0) + 1);
 
-      for (const e of w.now().project.manifest.schemas) {
-        ids.set(e.id, `<${step}:${e.name}>`);
+      for (const entry of world.now().project.manifest.schemas) {
+        ids.set(entry.id, `<${step}:${entry.name}>`);
       }
 
-      const now = w.now();
+      const now = world.now();
 
       out.push(
-        `${what}: ${w.disk.log
+        `${what}: ${world.disk.log
           .slice(at)
-          .map((c) => `${c.op} ${c.path}`)
+          .map((call) => `${call.op} ${call.path}`)
           .join(
             '; ',
-          )} => open ${w.nameOf(w.open() ?? '')}, notice ${now.notice?.kind ?? '-'}, question ${now.leaveQuestion !== null}, left ${w.onLeave.mock.calls.length}, busy ${now.isBusy}`,
+          )} => open ${world.nameOf(world.open() ?? '')}, notice ${now.notice?.kind ?? '-'}, question ${now.leaveQuestion !== null}, left ${world.onLeave.mock.calls.length}, busy ${now.isBusy}`,
       );
     }
 
@@ -109,8 +113,8 @@ it(`${RUNS} runs, one action at a time`, { timeout: 600_000 }, async () => {
       appendFileSync(process.env.OUT, `# ${seed}\n${plain(out.join('\n'))}\n`);
     }
 
-    expect(w.now().isBusy).toBe(false);
-    w.session.dispose();
+    expect(world.now().isBusy).toBe(false);
+    world.session.dispose();
   }
 
   for (const what of [

@@ -40,8 +40,14 @@ import {
 } from '@tests/fixtures/contracts/two-files';
 import { fileText, http, openWorld, selectEdge } from './support/world';
 
-const base = (p: string) => p.split('/').pop()!;
-const mdOf = async (page: Page): Promise<Written[]> => writtenFiles(page, '.md');
+function base(path: string) {
+  return path.split('/').pop()!;
+}
+
+async function mdOf(page: Page): Promise<Written[]> {
+  return writtenFiles(page, '.md');
+}
+
 const CHARGE = http('c_charge', { title: 'Charge card', method: 'POST', path: '/charge' });
 
 test.describe('ru', () => {
@@ -124,22 +130,22 @@ test.describe('ru', () => {
   });
 });
 
-for (const k of [
+for (const key of [
   { lng: 'uk', locale: 'uk-UA', section: 'Контракти' },
   { lng: 'en', locale: 'en-US', section: 'Contracts' },
 ] as const) {
-  test.describe(k.lng, () => {
-    test.use({ locale: k.locale });
-    test(`S-17.7 ${k.lng}: раздел «${k.section}», «POST» и «401» не переведены (перенос SSD-564: не en по умолчанию)`, async ({
+  test.describe(key.lng, () => {
+    test.use({ locale: key.locale });
+    test(`S-17.7 ${key.lng}: раздел «${key.section}», «POST» и «401» не переведены (перенос SSD-564: не en по умолчанию)`, async ({
       page,
     }) => {
       await openWorld(page, tokenWorld());
-      const out = await exportVia(page, 'currentDiagram', 'markdown', k.lng);
+      const out = await exportVia(page, 'currentDiagram', 'markdown', key.lng);
 
       expect(out.error).toBeNull();
       const text = asText((await mdOf(page))[0]!);
 
-      expect(text).toMatch(new RegExp(`^#+ ${k.section}$`, 'm'));
+      expect(text).toMatch(new RegExp(`^#+ ${key.section}$`, 'm'));
       expect(text).toContain('POST /oauth/token');
       expect(text).toMatch(/\b401\b/);
       expect(text).not.toMatch(/^#+ Контракты$/m);
@@ -250,7 +256,7 @@ test.describe('en', () => {
       setup: async (page) => {
         const { cPath } = await openWorld(page, tokenWorld());
 
-        await page.route('**/src/storage/projects/contracts.ts*', (r) => r.abort());
+        await page.route('**/src/storage/projects/contracts.ts*', (route) => route.abort());
 
         return cPath;
       },
@@ -269,11 +275,11 @@ test.describe('en', () => {
     },
   ];
 
-  for (const k of blocked) {
-    test(`S-17.11 ${k.state}: ошибка экспорта с путём C, спеки нет, C не тронут`, async ({
+  for (const key of blocked) {
+    test(`S-17.11 ${key.state}: ошибка экспорта с путём C, спеки нет, C не тронут`, async ({
       page,
     }) => {
-      const cPath = await k.setup(page);
+      const cPath = await key.setup(page);
       const held = await fileText(page, cPath);
 
       await startLog(page);
@@ -287,7 +293,7 @@ test.describe('en', () => {
       expect(writesTo(await takeLog(page), cPath)).toEqual([]);
       expect(await fileText(page, cPath)).toBe(held);
 
-      if (k.state.startsWith('путь')) {
+      if (key.state.startsWith('путь')) {
         // S-16.17: схема при этом сохраняется
         await startLog(page);
         await moveAndSaveSchema(page, sPathOf(cPath));
@@ -299,8 +305,8 @@ test.describe('en', () => {
 
   /** Проект «Chat»: Overview (TOKEN) и копия Payments со своим C; `withC=false` — те же схемы без файлов C. */
   async function twoSchemas(page: Page, withC: boolean, paymentsC?: string): Promise<string> {
-    const w = withC ? tokenWorld() : { ...tokenWorld(), contracts: null };
-    const { cPath } = await openWorld(page, w);
+    const world = withC ? tokenWorld() : { ...tokenWorld(), contracts: null };
+    const { cPath } = await openWorld(page, world);
 
     await moveAndSaveSchema(page, sPathOf(cPath));
     await addPayments(page, 'schemas/payments.json', true);
@@ -349,23 +355,23 @@ test.describe('en', () => {
 
     expect(out.error).toBeNull();
     const md = await mdOf(page);
-    const byName = (n: string) => md.find((f) => base(f.path) === n);
+    const byName = (name: string) => md.find((written) => base(written.path) === name);
     const index = byName('index.md');
 
     expect(index).toBeDefined();
-    const others = md.filter((f) => base(f.path) !== 'index.md').map(asText);
+    const others = md.filter((written) => base(written.path) !== 'index.md').map(asText);
 
     expect(others).toHaveLength(2);
-    const overview = others.find((t) => t.includes('Issue token'))!;
-    const payments = others.find((t) => t.includes('Charge card'))!;
+    const overview = others.find((text) => text.includes('Issue token'))!;
+    const payments = others.find((text) => text.includes('Charge card'))!;
 
     expect(overview).toBeDefined();
     expect(payments).toBeDefined();
     expect(overview).not.toContain('Charge card');
     expect(payments).not.toContain('Issue token');
 
-    for (const t of [overview, payments]) {
-      expect(t).toMatch(/^#+ Contracts$/m);
+    for (const text of [overview, payments]) {
+      expect(text).toMatch(/^#+ Contracts$/m);
     }
 
     const plain = await freshPage(browser);
@@ -375,12 +381,12 @@ test.describe('en', () => {
 
     expect(plainOut.error).toBeNull();
     const plainMd = await mdOf(plain);
-    const plainIndex = plainMd.find((f) => base(f.path) === 'index.md');
+    const plainIndex = plainMd.find((written) => base(written.path) === 'index.md');
 
     expect(plainIndex).toBeDefined();
     expect(
       plainMd
-        .filter((f) => base(f.path) !== 'index.md')
+        .filter((written) => base(written.path) !== 'index.md')
         .map(asText)
         .join('\n'),
     ).not.toContain('Contracts');
@@ -403,20 +409,20 @@ test.describe('en', () => {
   });
 
   /** PNG и SVG открытой схемы: без ошибки, по одному файлу. */
-  const shots = async (p: Page) => {
-    const r: Record<string, number[]> = {};
+  const shots = async (page: Page) => {
+    const result: Record<string, number[]> = {};
 
-    for (const f of ['svg', 'png'] as const) {
-      const out = await exportVia(p, 'currentDiagram', f);
+    for (const format of ['svg', 'png'] as const) {
+      const out = await exportVia(page, 'currentDiagram', format);
 
       expect(out.error).toBeNull();
-      const files = await writtenFiles(p, `.${f}`);
+      const files = await writtenFiles(page, `.${format}`);
 
       expect(files).toHaveLength(1);
-      r[f] = files[0]!.bytes;
+      result[format] = files[0]!.bytes;
     }
 
-    return r;
+    return result;
   };
 
   test('S-17.10 / S-17.14 PNG и SVG: с повреждённым C — те же байты, что с контрактами, без ошибки', async ({

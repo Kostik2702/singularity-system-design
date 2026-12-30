@@ -92,12 +92,15 @@ vi.mock('@/features/editor/screen/lazy-session-contracts', async (importOriginal
 
   return {
     ...original,
-    createLazySessionContracts: (o: never) => {
-      const parts = original.createLazySessionContracts(o);
+    createLazySessionContracts: (options: never) => {
+      const parts = original.createLazySessionContracts(options);
       const real = parts.contracts.withContracts;
 
-      parts.contracts.withContracts = ((run: never) =>
-        (loader.last = loader.override ? loader.override(run) : real(run))) as never;
+      parts.contracts.withContracts = ((run: never) => {
+        loader.last = loader.override ? loader.override(run) : real(run);
+
+        return loader.last;
+      }) as never;
 
       return parts;
     },
@@ -136,13 +139,15 @@ afterEach(() => {
   errors.mockRestore();
 });
 
-const NOW = () => new Date(2020, 0, 2, 12);
+function now() {
+  return new Date(2020, 0, 2, 12);
+}
 
 async function open(cText?: string) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }));
+  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
   const first = unwrap(
-    await createSchema({ adapter: storage, project: created }, 'Alpha', { now: NOW }),
+    await createSchema({ adapter: storage, project: created }, 'Alpha', { now }),
   );
   const schema = blankSchema({
     id: first.schema.id,
@@ -162,11 +167,9 @@ async function open(cText?: string) {
     },
   });
   const p1 = unwrap(
-    await saveSchema({ adapter: storage, project: first.project }, schema, { now: NOW }),
+    await saveSchema({ adapter: storage, project: first.project }, schema, { now }),
   );
-  const second = unwrap(
-    await createSchema({ adapter: storage, project: p1 }, 'Beta', { now: NOW }),
-  );
+  const second = unwrap(await createSchema({ adapter: storage, project: p1 }, 'Beta', { now }));
   const project = unwrap(
     await saveSchema(
       { adapter: storage, project: second.project },
@@ -183,7 +186,7 @@ async function open(cText?: string) {
           edges: { e1: { waypoints: [] } },
         },
       }),
-      { now: NOW },
+      { now },
     ),
   );
   const file: ContractsFile = {
@@ -212,16 +215,31 @@ async function open(cText?: string) {
   return { storage, cPath, sPath };
 }
 
-const isC = (path: string) => path.endsWith('.contracts.json');
-const button = (id: 'btn-undo' | 'btn-redo') => screen.getByTestId(id) as HTMLButtonElement;
-const undo = () => button('btn-undo');
-const redo = () => button('btn-redo');
+function isC(path: string) {
+  return path.endsWith('.contracts.json');
+}
+
+function button(id: 'btn-undo' | 'btn-redo') {
+  return screen.getByTestId(id) as HTMLButtonElement;
+}
+
+function undo() {
+  return button('btn-undo');
+}
+
+function redo() {
+  return button('btn-redo');
+}
+
 /** Dimmed: the attribute, and the classes of Button that answer to it (their computed look is in the e2e specs). */
-const dimmed = (el: HTMLButtonElement) =>
-  el.getAttribute('aria-disabled') === 'true' &&
-  ['aria-disabled:cursor-not-allowed', 'aria-disabled:opacity-50'].every((c) =>
-    el.classList.contains(c),
+function dimmed(el: HTMLButtonElement) {
+  return (
+    el.getAttribute('aria-disabled') === 'true' &&
+    ['aria-disabled:cursor-not-allowed', 'aria-disabled:opacity-50'].every((className) =>
+      el.classList.contains(className),
+    )
   );
+}
 
 /**
  * What the button is for the user: on, held (a step that has to wait), off (no step) or hint (FR-84). The markup of
@@ -251,29 +269,66 @@ function stateOf(el: HTMLButtonElement): 'held' | 'off' | 'hint' | 'on' | 'broke
   return step ? 'held' : 'off';
 }
 
-const states = () => [stateOf(undo()), stateOf(redo())];
+function states() {
+  return [stateOf(undo()), stateOf(redo())];
+}
+
 const HINT = 'Следующий шаг отмены — на схеме. Вернитесь к схеме, чтобы отменить его';
-const sheetUp = () => document.querySelector('.react-flow') !== null;
-const state = () => probe.store!.getState();
-const nameOfA = () => state().schema.nodes.find((n) => n.id === 'a')!.name;
-const names = () =>
-  state()
+
+function sheetUp() {
+  return document.querySelector('.react-flow') !== null;
+}
+
+function state() {
+  return probe.store!.getState();
+}
+
+function nameOfA() {
+  return state().schema.nodes.find((node) => node.id === 'a')!.name;
+}
+
+function names() {
+  return state()
     .schema.nodes.slice(0, 2)
-    .map((n) => n.name);
-const fromOfE1 = () => state().schema.edges.find((e) => e.id === 'e1')!.from.node;
-const setName = (name: string) =>
-  act(() => void state().dispatch({ type: 'updateNode', id: 'a', patch: { name } }));
-const removeC1 = () =>
-  act(() => void state().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c1' }));
-const pressUndo = () => fireEvent.keyDown(document, { key: 'z', code: 'KeyZ', ctrlKey: true });
-const pressRedo = () =>
-  fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
-const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 30))));
+    .map((node) => node.name);
+}
+
+function fromOfE1() {
+  return state().schema.edges.find((edge) => edge.id === 'e1')!.from.node;
+}
+
+function setName(name: string) {
+  act(() => {
+    state().dispatch({ type: 'updateNode', id: 'a', patch: { name } });
+  });
+}
+
+function removeC1() {
+  act(() => {
+    state().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c1' });
+  });
+}
+
+function pressUndo() {
+  return fireEvent.keyDown(document, { key: 'z', code: 'KeyZ', ctrlKey: true });
+}
+
+function pressRedo() {
+  return fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
+}
+
+function settle() {
+  return act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+}
 
 /** The wait of that reversal is over: what must not happen after it is looked at only then. */
 async function waitOver(wait: Promise<unknown>) {
   let over = false;
-  const done = () => void (over = true);
+  const done = () => {
+    over = true;
+  };
 
   void wait.then(done, done);
   await waitFor(() => expect(over, 'the wait of the reversal is over').toBe(true));
@@ -282,7 +337,9 @@ async function waitOver(wait: Promise<unknown>) {
 /** Two renames (of two nodes: renames of one node in a row are one step), then one undo: a step each way. */
 function stepEachWay() {
   setName('Y');
-  act(() => void state().dispatch({ type: 'updateNode', id: 'b', patch: { name: 'W' } }));
+  act(() => {
+    state().dispatch({ type: 'updateNode', id: 'b', patch: { name: 'W' } });
+  });
   pressUndo();
   expect(names()).toEqual(['Y', 'B']);
   expect(states()).toEqual(['on', 'on']);
@@ -310,21 +367,22 @@ async function enterContracts() {
   await waitFor(() => expect(sheetUp()).toBe(false));
 }
 
-const back = () =>
-  waitFor(() => {
+function back() {
+  return waitFor(() => {
     if (!sheetUp()) {
       fireEvent.keyDown(document, { key: 'Escape' });
     }
 
     expect(sheetUp()).toBe(true);
   });
+}
 
 /** Every state the button is seen in from now on, and every change of its `aria-disabled` and `disabled`. */
-function record(el: HTMLButtonElement) {
+function startRecording(el: HTMLButtonElement) {
   const seen: string[] = [];
   const changed: string[] = [];
   const take = (list: MutationRecord[]) => {
-    changed.push(...list.map((m) => m.attributeName!));
+    changed.push(...list.map((record) => record.attributeName!));
 
     if (list.length > 0) {
       seen.push(stateOf(el));
@@ -467,7 +525,7 @@ describe('S-5, S-7: the start of the wait', () => {
     const held = await reverseParked(world);
 
     expect(states()).toEqual(['off', 'off']);
-    const log = record(undo());
+    const log = startRecording(undo());
 
     setName('Z');
     expect(states()).toEqual(['held', 'off']);
@@ -486,7 +544,7 @@ describe('S-5, S-7: the start of the wait', () => {
       const el = button(id);
 
       act(() => el.focus());
-      const log = record(el);
+      const log = startRecording(el);
 
       act(() => probe.hold!(true));
       expect(document.activeElement).toBe(el);
@@ -513,7 +571,7 @@ describe('S-8: any outcome gives the buttons back to the history', () => {
 
   it.each(cases)('%s: undo is on, redo is %s', async (outcome, redoAfter, message) => {
     const thrown: unknown[] = [];
-    const onThrown = (e: unknown) => thrown.push(e);
+    const onThrown = (error: unknown) => thrown.push(error);
 
     process.on('unhandledRejection', onThrown);
 
@@ -555,7 +613,7 @@ describe('S-8: any outcome gives the buttons back to the history', () => {
       // the exception that is due is an event; that there is nothing else is looked at after the pause
       await waitFor(() => expect(thrown).toHaveLength(due.length));
       await settle();
-      expect(thrown.map((e) => (e as Error).message)).toEqual(due);
+      expect(thrown.map((error) => (error as Error).message)).toEqual(due);
     } finally {
       process.off('unhandledRejection', onThrown);
     }
@@ -582,7 +640,7 @@ describe('S-10: another schema does not inherit the wait', () => {
     expect(states()).toEqual(['off', 'off']);
     setName('BZ');
     expect(states()).toEqual(['on', 'off']);
-    const log = record(undo());
+    const log = startRecording(undo());
 
     await settle();
     log.stop();
@@ -615,9 +673,10 @@ describe('S-11: nothing to wait for', () => {
 
     expect(state().contracts.kind).toBe(phase);
     expect(states()).toEqual(['on', 'off']);
-    const reads = () => world.storage.log.filter((c) => c.op === 'readText' && isC(c.path)).length;
+    const reads = () =>
+      world.storage.log.filter((call) => call.op === 'readText' && isC(call.path)).length;
     const before = reads();
-    const log = record(undo());
+    const log = startRecording(undo());
 
     pressReverse();
     await settle();
@@ -631,7 +690,7 @@ describe('S-11: nothing to wait for', () => {
     const world = await open();
 
     setName('Z');
-    const log = record(undo());
+    const log = startRecording(undo());
     const held = await reverseParked(world);
 
     await act(async () => held.release());
@@ -639,7 +698,7 @@ describe('S-11: nothing to wait for', () => {
     await waitFor(() => expect(undo().getAttribute('aria-disabled')).toBeNull());
     await settle();
     log.stop();
-    expect(log.changed.filter((a) => a === 'aria-disabled')).toHaveLength(2);
+    expect(log.changed.filter((attribute) => attribute === 'aria-disabled')).toHaveLength(2);
     expect(log.seen).toEqual(['held', 'on']);
   });
 
@@ -651,9 +710,9 @@ describe('S-11: nothing to wait for', () => {
       [undo(), redo()].map((el) => {
         const own = el
           .getAttributeNames()
-          .filter((n) => n !== 'type' && n !== 'class' && !n.startsWith('data-'))
+          .filter((name) => name !== 'type' && name !== 'class' && !name.startsWith('data-'))
           .sort()
-          .map((n) => `${n}=${el.getAttribute(n)}`);
+          .map((name) => `${name}=${el.getAttribute(name)}`);
 
         return [...own, ...(dimmed(el) ? ['dimmed'] : [])];
       });

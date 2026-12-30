@@ -52,19 +52,19 @@ async function fakeWithDisk(page: Page, settings: Record<string, unknown> = {}):
 
   await page.addInitScript(
     ([key, start]) => {
-      const w = window as unknown as Restarted;
+      const testWindow = window as unknown as Restarted;
       const kept = sessionStorage.getItem(key);
       const files = kept === null ? start : (JSON.parse(kept) as Files);
 
       for (const [path, text] of Object.entries(files)) {
-        w.__FAKE_TAURI__.put(path, text);
+        testWindow.__FAKE_TAURI__.put(path, text);
       }
 
       const listening = new Set<unknown>();
-      const { invoke } = w.__TAURI_INTERNALS__;
+      const { invoke } = testWindow.__TAURI_INTERNALS__;
 
-      w.__CLOSE_LISTENERS__ = listening;
-      w.__TAURI_INTERNALS__.invoke = async (cmd, args, init) => {
+      testWindow.__CLOSE_LISTENERS__ = listening;
+      testWindow.__TAURI_INTERNALS__.invoke = async (cmd, args, init) => {
         const answer = await invoke(cmd, args, init);
         const { event, eventId } = (args ?? {}) as { event?: string; eventId?: unknown };
 
@@ -83,11 +83,12 @@ async function fakeWithDisk(page: Page, settings: Record<string, unknown> = {}):
   );
 }
 
-const keepDisk = (page: Page, files: Files) =>
-  page.evaluate(([key, text]) => sessionStorage.setItem(key!, text!), [
+function keepDisk(page: Page, files: Files) {
+  return page.evaluate(([key, text]) => sessionStorage.setItem(key!, text!), [
     KEPT,
     JSON.stringify(files),
   ] as const);
+}
 
 /** The page goes away as it is, and a new one starts on `files`; without them, on what the disk holds now. */
 async function restart(page: Page, files?: Files): Promise<void> {
@@ -96,11 +97,17 @@ async function restart(page: Page, files?: Files): Promise<void> {
   await expect(tid(page, 'project-row').first()).toBeVisible();
 }
 
-const destroyed = (page: Page) =>
-  page.evaluate(() => (window as unknown as Restarted).__FAKE_TAURI__.destroyed);
-const closeListeners = (page: Page) =>
-  page.evaluate(() => (window as unknown as Restarted).__CLOSE_LISTENERS__.size);
-const question = (page: Page) => tid(page, 'close-guard-dialog');
+function destroyed(page: Page) {
+  return page.evaluate(() => (window as unknown as Restarted).__FAKE_TAURI__.destroyed);
+}
+
+function closeListeners(page: Page) {
+  return page.evaluate(() => (window as unknown as Restarted).__CLOSE_LISTENERS__.size);
+}
+
+function question(page: Page) {
+  return tid(page, 'close-guard-dialog');
+}
 
 const KEY = 'ssd.open-project.v1';
 /** The texts of the message, word for word as approved (SSD-852, G-1). */
@@ -127,8 +134,13 @@ const TEXTS = {
 
 type Language = keyof typeof TEXTS;
 
-const dialog = (page: Page) => page.getByRole('dialog');
-const record = (page: Page) => page.evaluate((key) => sessionStorage.getItem(key), KEY);
+function dialog(page: Page) {
+  return page.getByRole('dialog');
+}
+
+function record(page: Page) {
+  return page.evaluate((key) => sessionStorage.getItem(key), KEY);
+}
 
 async function answer(page: Page, name: string): Promise<void> {
   await expect(dialog(page), 'the message of the fall').toHaveCount(1);
@@ -314,9 +326,11 @@ test.describe('S-13 a project whose writing was cut off by the fall opens', () =
     test(name, async ({ page }) => {
       await openApp(page, { autosave: false });
       const files = await diskFiles(page);
-      const [path, text] = Object.entries(files).find(([, t]) => /"nodes": ?\[/.test(t))!;
+      const [path, text] = Object.entries(files).find(([, content]) =>
+        /"nodes": ?\[/.test(content),
+      )!;
       const { id } = JSON.parse(text) as { id: string };
-      const onDisk = (w: World) => schemaText(w).replace('sch_placeholder', id);
+      const onDisk = (world: World) => schemaText(world).replace('sch_placeholder', id);
       const contracts = path.replace(/\.json$/, '.contracts.json');
       const cut = path.replace(/([^/]+)$/, '.$1.1a2bg3cg4.tmp');
       const left: Files = {
@@ -339,7 +353,9 @@ test.describe('S-13 a project whose writing was cut off by the fall opens', () =
       await expect(alerts(page)).toHaveCount(0);
 
       await expect
-        .poll(async () => Object.keys(await diskFiles(page)).filter((p) => p.endsWith('.tmp')))
+        .poll(async () =>
+          Object.keys(await diskFiles(page)).filter((filePath) => filePath.endsWith('.tmp')),
+        )
         .toEqual([]);
       const now = await diskFiles(page);
 
@@ -384,7 +400,7 @@ test.describe('S-15 the process of the page really ends', () => {
     await new Promise((closed) => server.close(closed));
   });
 
-  async function evaluate<T>(cdp: CDPSession, expression: string): Promise<T> {
+  async function evaluate<Value>(cdp: CDPSession, expression: string): Promise<Value> {
     const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', {
       expression,
       returnByValue: true,
@@ -395,7 +411,7 @@ test.describe('S-15 the process of the page really ends', () => {
       throw new Error(`${expression}: ${exceptionDetails.text}`);
     }
 
-    return result.value as T;
+    return result.value as Value;
   }
 
   for (const language of ['ru', 'en', 'uk'] as const) {
@@ -414,7 +430,9 @@ test.describe('S-15 the process of the page really ends', () => {
       await cdp.send('Inspector.enable');
       let falls = 0;
 
-      cdp.on('Inspector.targetCrashed', () => (falls += 1));
+      cdp.on('Inspector.targetCrashed', () => {
+        falls += 1;
+      });
       void cdp.send('Page.crash').catch(() => {});
       await expect.poll(() => falls).toBe(1);
       await cdp.send('Page.reload');
@@ -460,7 +478,9 @@ test.describe('S-15 the process of the page really ends', () => {
     await cdp.send('Inspector.enable');
     let falls = 0;
 
-    cdp.on('Inspector.targetCrashed', () => (falls += 1));
+    cdp.on('Inspector.targetCrashed', () => {
+      falls += 1;
+    });
 
     for (const time of [1, 2]) {
       await evaluate(cdp, `window.__SAME_PAGE__ = true`);
@@ -507,34 +527,41 @@ test.describe('S-15 the process of the page really ends', () => {
 const ROOT_DIR = '/home/user/Documents';
 const HANG = 'test.hang-project-read';
 const FAIL_START = 'test.fail-start';
-const row = (page: Page, name: string) => tid(page, 'project-row').filter({ hasText: name });
-const invoke = (page: Page, cmd: string, args: unknown) =>
-  page.evaluate(
-    ([c, a]) => (window as unknown as Restarted).__TAURI_INTERNALS__.invoke(c as string, a),
+
+function row(page: Page, name: string) {
+  return tid(page, 'project-row').filter({ hasText: name });
+}
+
+function invoke(page: Page, cmd: string, args: unknown) {
+  return page.evaluate(
+    ([command, payload]) =>
+      (window as unknown as Restarted).__TAURI_INTERNALS__.invoke(command as string, payload),
     [cmd, args] as const,
   );
-const projectDir = async (page: Page, name: string) => {
-  const path = Object.keys(await diskFiles(page)).find((p) =>
-    p.endsWith(`/${name.toLowerCase()}/project.json`),
+}
+
+async function projectDir(page: Page, name: string) {
+  const path = Object.keys(await diskFiles(page)).find((filePath) =>
+    filePath.endsWith(`/${name.toLowerCase()}/project.json`),
   )!;
 
   expect(path, 'the project is on the disk').toContain(ROOT_DIR);
 
   return path.slice(0, -'/project.json'.length);
-};
+}
 
-const errorsOf = (page: Page) => {
+function errorsOf(page: Page) {
   const seen: string[] = [];
 
-  page.on('pageerror', (e) => seen.push(e.message));
-  page.on('console', (m) => {
-    if (m.type() === 'error') {
-      seen.push(m.text());
+  page.on('pageerror', (error) => seen.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      seen.push(message.text());
     }
   });
 
   return seen;
-};
+}
 
 /** A second project next to the first one; the page ends on its editor. */
 async function addProject(page: Page, name: string): Promise<void> {
@@ -608,10 +635,10 @@ test.describe('SSD-852 S-3 the message is shown once, however it is answered', (
 async function faults(page: Page): Promise<void> {
   await page.addInitScript(
     ([hang, fail]) => {
-      const w = window as unknown as Restarted;
-      const { invoke } = w.__TAURI_INTERNALS__;
+      const testWindow = window as unknown as Restarted;
+      const { invoke } = testWindow.__TAURI_INTERNALS__;
 
-      w.__TAURI_INTERNALS__.invoke = (cmd, args, init) => {
+      testWindow.__TAURI_INTERNALS__.invoke = (cmd, args, init) => {
         const path = (args as { path?: unknown } | undefined)?.path;
 
         if (typeof path === 'string') {
@@ -648,18 +675,23 @@ async function faults(page: Page): Promise<void> {
   );
 }
 
-const flag = (page: Page, key: string, on: boolean) =>
-  page.evaluate(
-    ([k, v]) =>
-      v ? sessionStorage.setItem(k as string, '1') : sessionStorage.removeItem(k as string),
+function flag(page: Page, key: string, on: boolean) {
+  return page.evaluate(
+    ([storageKey, value]) =>
+      value
+        ? sessionStorage.setItem(storageKey as string, '1')
+        : sessionStorage.removeItem(storageKey as string),
     [key, on] as const,
   );
-const hung = (page: Page) =>
-  expect
+}
+
+function hung(page: Page) {
+  return expect
     .poll(() =>
       page.evaluate(() => (window as unknown as { __HUNG__?: boolean }).__HUNG__ ?? false),
     )
     .toBe(true);
+}
 
 test('SSD-852 S-4 a project that brings the page down does not lock the app', async ({ page }) => {
   await serveBuilt(page, built);
@@ -841,7 +873,7 @@ test.describe('SSD-852 S-8 a refusing sessionStorage does not get in the way', (
       // only the record of the app: the disk of this test is kept in the same storage
       await page.addInitScript(
         ([name, key]) => {
-          const own = Storage.prototype[name as 'getItem'] as (...a: string[]) => unknown;
+          const own = Storage.prototype[name as 'getItem'] as (...args: string[]) => unknown;
 
           (Storage.prototype as unknown as Record<string, unknown>)[name!] = function (
             this: Storage,
@@ -948,31 +980,31 @@ const FAIL_LIST = 'test.fail-list';
 async function gates(page: Page): Promise<void> {
   await page.addInitScript(
     ([hold, fail, root]) => {
-      const w = window as unknown as Restarted & Gates;
+      const testWindow = window as unknown as Restarted & Gates;
 
-      w.__LIST__ = {
+      testWindow.__LIST__ = {
         hold: sessionStorage.getItem(hold) !== null,
         fail: sessionStorage.getItem(fail) !== null,
         waiting: [],
       };
-      w.__WRITES__ = { refuse: false, waiting: [] };
-      const { invoke } = w.__TAURI_INTERNALS__;
+      testWindow.__WRITES__ = { refuse: false, waiting: [] };
+      const { invoke } = testWindow.__TAURI_INTERNALS__;
 
-      w.__TAURI_INTERNALS__.invoke = async (cmd, args, init) => {
+      testWindow.__TAURI_INTERNALS__.invoke = async (cmd, args, init) => {
         const path = (args as { path?: unknown } | undefined)?.path;
 
         if (cmd === 'plugin:fs|read_dir' && typeof path === 'string' && path.startsWith(root)) {
-          if (w.__LIST__.hold) {
-            await new Promise<void>((go) => w.__LIST__.waiting.push(go));
+          if (testWindow.__LIST__.hold) {
+            await new Promise<void>((go) => testWindow.__LIST__.waiting.push(go));
           }
 
-          if (w.__LIST__.fail) {
+          if (testWindow.__LIST__.fail) {
             throw new Error(`Permission denied (os error 13): ${path}`);
           }
         }
 
-        if (cmd === 'write_file_atomic' && w.__WRITES__.refuse) {
-          await new Promise<void>((go) => w.__WRITES__.waiting.push(go));
+        if (cmd === 'write_file_atomic' && testWindow.__WRITES__.refuse) {
+          await new Promise<void>((go) => testWindow.__WRITES__.waiting.push(go));
 
           throw new Error('Permission denied (os error 13)');
         }
@@ -983,7 +1015,7 @@ async function gates(page: Page): Promise<void> {
       const own = Element.prototype.setAttribute;
 
       Element.prototype.setAttribute = function (name, value) {
-        if (w.__BREAK_SHEET__ && name === 'data-testid' && value === 'canvas-node') {
+        if (testWindow.__BREAK_SHEET__ && name === 'data-testid' && value === 'canvas-node') {
           throw new Error('the sheet broke');
         }
 
@@ -994,25 +1026,30 @@ async function gates(page: Page): Promise<void> {
   );
 }
 
-const holdList = (page: Page) =>
-  page.evaluate(() => {
+function holdList(page: Page) {
+  return page.evaluate(() => {
     (window as unknown as Gates).__LIST__.hold = true;
   });
-const listWaits = (page: Page) =>
-  expect
+}
+
+function listWaits(page: Page) {
+  return expect
     .poll(() => page.evaluate(() => (window as unknown as Gates).__LIST__.waiting.length))
     .toBeGreaterThan(0);
-const releaseList = (page: Page) =>
-  page.evaluate(() => {
+}
+
+function releaseList(page: Page) {
+  return page.evaluate(() => {
     const list = (window as unknown as Gates).__LIST__;
 
     list.hold = false;
     list.waiting.splice(0).forEach((go) => go());
   });
+}
 
 /** What has the focus, after everything that was going to move it has run. */
-const focusOf = (page: Page) =>
-  page.evaluate(async () => {
+function focusOf(page: Page) {
+  return page.evaluate(async () => {
     for (let i = 0; i < 3; i += 1) {
       await new Promise((next) => requestAnimationFrame(next));
       await new Promise((next) => setTimeout(next, 0));
@@ -1026,7 +1063,11 @@ const focusOf = (page: Page) =>
       text: el?.textContent ?? '',
     };
   });
-const inWindow = (text: string) => ({ inWindow: true, id: 'button', text });
+}
+
+function inWindow(text: string) {
+  return { inWindow: true, id: 'button', text };
+}
 
 async function expectFirstRow(page: Page, name: string): Promise<void> {
   expect(await focusOf(page)).toMatchObject({ inWindow: false, id: 'project-row' });
@@ -1130,7 +1171,7 @@ test.describe('SSD-852 AC-8 the message keeps the focus, then the first row has 
     await openApp(page);
     const files = Object.entries(await diskFiles(page));
 
-    await keepDisk(page, Object.fromEntries(files.filter(([p]) => !p.startsWith(ROOT_DIR))));
+    await keepDisk(page, Object.fromEntries(files.filter(([path]) => !path.startsWith(ROOT_DIR))));
     await page.reload();
     await expect(tid(page, 'projects-empty')).toBeVisible();
     await expect(dialog(page)).toHaveCount(1);
@@ -1169,10 +1210,10 @@ test.describe('SSD-852 AC-8 the window "Changes were not saved" above the list',
     await reopen(page);
     await expectState(page, 'saved');
     await page.evaluate(() => {
-      const w = window as unknown as Gates;
+      const testWindow = window as unknown as Gates;
 
-      w.__WRITES__.refuse = true;
-      w.__BREAK_SHEET__ = true;
+      testWindow.__WRITES__.refuse = true;
+      testWindow.__BREAK_SHEET__ = true;
     });
     await page.locator('[data-testid=palette-item][data-node-type=service]').press('Enter');
     await expect(alerts(page)).toHaveCount(1);

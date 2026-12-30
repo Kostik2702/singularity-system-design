@@ -19,7 +19,7 @@ import {
   editTitle,
   http as httpOf,
   settleAll,
-  world,
+  createWorld,
 } from '@tests/editor/session-contracts/support';
 
 type Raw = Record<string, unknown>;
@@ -33,26 +33,36 @@ const MINIMAL: Record<FormName, Raw> = {
   data: { operation: 'read', object: 'orders' },
   generic: { operation: 'Upload' },
 };
-const rawOf = (form: string, extra: Raw = {}): Raw => ({
-  id: 'c1',
-  form,
-  ...structuredClone(MINIMAL[form as FormName] ?? {}),
-  ...structuredClone(extra),
-});
-const storeOf = (raw: Raw) =>
-  readyStore({
+
+function rawOf(form: string, extra: Raw = {}): Raw {
+  return {
+    id: 'c1',
+    form,
+    ...structuredClone(MINIMAL[form as FormName] ?? {}),
+    ...structuredClone(extra),
+  };
+}
+
+function storeOf(raw: Raw) {
+  return readyStore({
     ...emptyContractsFile('sch_1'),
     edges: { web: [structuredClone(raw) as unknown as Contract] },
   }).store;
+}
 
-const contractOf = (store: EditorStore, edgeId = 'web') =>
-  readyDoc(store).edges[edgeId]![0] as unknown as Raw;
+function contractOf(store: EditorStore, edgeId = 'web') {
+  return readyDoc(store).edges[edgeId]![0] as unknown as Raw;
+}
 
 const at = { edgeId: 'web', contractId: 'c1' };
-const add = (path: ContractPath, part: unknown, where = at) =>
-  ({ type: 'addContractPart', ...where, path, part }) as EditorCommand;
-const set = (path: ContractPath, value: unknown, where = at) =>
-  ({ type: 'setContractValue', ...where, path, value }) as EditorCommand;
+
+function add(path: ContractPath, part: unknown, where = at) {
+  return { type: 'addContractPart', ...where, path, part } as EditorCommand;
+}
+
+function set(path: ContractPath, value: unknown, where = at) {
+  return { type: 'setContractValue', ...where, path, value } as EditorCommand;
+}
 
 /** `ok` or the code of the refusal. */
 function answer(store: EditorStore, command: EditorCommand): string {
@@ -264,29 +274,29 @@ describe('S-3 the history, the mark of unsaved changes and the file', () => {
     ['a field without a name', { id: 'n1' }],
     ['no object', null],
   ])('%s: Redo stays, nothing is unsaved, nothing is written', async (_name, part) => {
-    const w = await world({
+    const world = await createWorld({
       index: { e1: 1 },
       c: ({ alpha }) => docOf(alpha, { e1: [httpOf('c1', { title: 'A' })] }),
     });
-    const { store } = w.open();
+    const { store } = world.open();
 
-    await w.open().contracts.enter();
-    expect(editTitle(w, 'B')).toEqual({ ok: true });
+    await world.open().contracts.enter();
+    expect(editTitle(world, 'B')).toEqual({ ok: true });
     store.getState().undo();
     expect(store.getState()).toMatchObject({ canRedo: true, isDirty: false });
-    const disk = await w.onDisk();
+    const disk = await world.onDisk();
     const state = store.getState();
 
     expect(answer(store, add(['query'], part, where))).toBe('invalid_path');
     expect(store.getState()).toBe(state);
-    await w.open().persistence.save();
-    expect(w.writesOfC()).toEqual([]);
-    expect(await w.onDisk()).toEqual(disk);
+    await world.open().persistence.save();
+    expect(world.writesOfC()).toEqual([]);
+    expect(await world.onDisk()).toEqual(disk);
     // the control: the step is redone, and the same save writes the file then
     store.getState().redo();
     expect(contractOf(store, 'e1')['title']).toBe('B');
-    await w.open().persistence.save();
-    expect(w.writesOfC()).toHaveLength(1);
+    await world.open().persistence.save();
+    expect(world.writesOfC()).toHaveLength(1);
   });
 });
 
@@ -349,21 +359,21 @@ describe('S-7 a key no form names outlives the writing', () => {
       },
     ],
   ])('%s', async (list, part) => {
-    const w = await world({
+    const world = await createWorld({
       index: { e1: 1 },
       c: ({ alpha }) => docOf(alpha, { e1: [httpOf('c1')] }),
     });
 
-    await w.open().contracts.enter();
+    await world.open().contracts.enter();
     const where = { edgeId: 'e1', contractId: 'c1' };
 
-    expect(answer(w.open().store, add([list], part, where))).toBe('ok');
-    await w.open().persistence.save();
-    expect(w.writesOfC()).toHaveLength(1);
+    expect(answer(world.open().store, add([list], part, where))).toBe('ok');
+    await world.open().persistence.save();
+    expect(world.writesOfC()).toHaveLength(1);
 
     const again = createProjectSession({
-      storage: w.storage,
-      initial: unwrap(await openProject(w.storage, w.project.dir)),
+      storage: world.storage,
+      initial: unwrap(await openProject(world.storage, world.project.dir)),
       isAutosaveOn: () => false,
       onLeave: () => undefined,
     });
@@ -372,7 +382,7 @@ describe('S-7 a key no form names outlives the writing', () => {
     await settleAll();
     const opened = again.getSnapshot().session!;
 
-    expect(opened.store).not.toBe(w.open().store);
+    expect(opened.store).not.toBe(world.open().store);
     await opened.contracts.enter();
     expect(contractOf(opened.store, 'e1')[list]).toEqual([part]);
     expect(readContract(contractOf(opened.store, 'e1')).isKnown).toBe(true);
@@ -440,7 +450,7 @@ describe('S-11 a message of a queue', () => {
     });
     const copies = () =>
       queueGroupOf(contractsSchema(), readyDoc(store), { edgeId: 'out', contractId: 'a' })
-        ?.copies.map((c) => c.contractId)
+        ?.copies.map((copy) => copy.contractId)
         .toSorted();
     const where = { edgeId: 'out', contractId: 'a' };
 
