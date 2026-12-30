@@ -95,7 +95,7 @@ test.describe('a creation failure leaves work in the previous schema alone', () 
       await plus(page);
 
       if (work === 'edge') {
-        await link(page, 'точка');
+        await link(page, 'handle');
       }
 
       if (work === 'name') {
@@ -139,7 +139,7 @@ test.describe('after work in the previous schema a type lands in that same schem
       await plus(page);
 
       if (work === 'edge') {
-        await link(page, 'точка');
+        await link(page, 'handle');
       } else {
         await typeInName(page);
       }
@@ -183,7 +183,7 @@ test.describe('one undo step in its own schema', () => {
   test('an edge was drawn', async ({ page }) => {
     await start(page);
     await plus(page);
-    await link(page, 'точка');
+    await link(page, 'handle');
     await ended(page, DIAGRAM_ONE);
     await expect(edges(page)).toHaveCount(1);
     await page.keyboard.press('ControlOrMeta+z');

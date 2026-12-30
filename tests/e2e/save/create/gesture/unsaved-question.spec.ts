@@ -275,7 +275,7 @@ test.describe('a question for other reasons also waits for the release', () => {
 test.describe('the previous schema is not left, and there is no question', () => {
   const WORK: Record<string, [(page: Page) => Promise<void>, (page: Page) => Promise<void>]> = {
     'an edge was drawn': [
-      (page) => link(page, 'точка'),
+      (page) => link(page, 'handle'),
       (page) => expect(edges(page)).toHaveCount(1),
     ],
     'a name was typed': [

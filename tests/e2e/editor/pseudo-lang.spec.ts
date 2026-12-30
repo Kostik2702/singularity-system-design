@@ -81,25 +81,25 @@ async function walkProjectScreens(page: Page, screen: Screen): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?lang=qps');
   await expect(byTestId(page, 'create-project')).toBeVisible();
-  await screen('проекты, пусто');
+  await screen('projects, empty');
   // Control: the walk sees text at all, there are translated strings on the screen
   await expect(page.getByText(/⟦/).first()).toBeVisible();
   await byTestId(page, 'create-project').click();
   await expect(page.getByRole('dialog')).toBeVisible();
-  await screen('проекты, окно создания');
+  await screen('projects, create dialog');
   await page.getByRole('dialog').locator('input').fill('PseudoProject');
   await page.keyboard.press('Enter');
   // A new project opens by itself; the list is reached by the last button of the screen without diagrams
   await expect(byTestId(page, 'create-first-schema')).toBeVisible();
-  await screen('проект без схем');
+  await screen('project without schemas');
   await byTestId(page, 'editor-no-sheet').getByRole('button').last().click();
   await expect(byTestId(page, 'project-row')).toHaveCount(1);
-  await screen('проекты, список');
+  await screen('projects, list');
   await byTestId(page, 'project-row').click();
   await expect(byTestId(page, 'create-first-schema')).toBeVisible();
   await byTestId(page, 'create-first-schema').click();
   await expect(byTestId(page, 'title-block')).toBeVisible();
-  await screen('редактор, пустой лист');
+  await screen('editor, empty sheet');
 }
 
 async function walkEditorScreens(page: Page, screen: Screen): Promise<void> {
@@ -107,19 +107,19 @@ async function walkEditorScreens(page: Page, screen: Screen): Promise<void> {
   const second = await place(page, { type: 'service', name: 'Beta', x: 500, y: 200 });
 
   await place(page, { type: 'note', name: 'Note text', x: 300, y: 500 });
-  await screen('редактор, узлы, ничего не выделено');
+  await screen('editor, nodes, nothing selected');
   await first.click();
-  await screen('редактор, выделен узел');
+  await screen('editor, node selected');
   await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(byTestId(page, 'edge-count')).toBeVisible();
   await selectEdgeVia(page, first, 'Beta');
-  await screen('редактор, выделена связь');
+  await screen('editor, edge selected');
   await blank(page);
   await first.click();
   await byTestId(page, 'inspector-delete').click();
   await expect(nodes(page)).toHaveCount(2);
   await byTestId(page, 'create-schema').click();
-  await screen('редактор, переименование схемы');
+  await screen('editor, schema rename');
   await page.keyboard.press('Escape');
 }
 

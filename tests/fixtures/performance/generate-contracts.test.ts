@@ -283,7 +283,7 @@ describe('generator of S+C pairs', () => {
       }
 
       sizes.push(
-        `${name}: S ${firstFixture.schemaBytes} B, C ${firstFixture.contractsBytes} B (одной строкой ${firstFixture.compactBytes} B), контрактов ${firstFixture.contractTotal}, sha S ${firstFixture.schemaSha.slice(0, 12)} C ${firstFixture.contractsSha?.slice(0, 12) ?? '-'}`,
+        `${name}: S ${firstFixture.schemaBytes} B, C ${firstFixture.contractsBytes} B (in one line ${firstFixture.compactBytes} B), contracts ${firstFixture.contractTotal}, sha S ${firstFixture.schemaSha.slice(0, 12)} C ${firstFixture.contractsSha?.slice(0, 12) ?? '-'}`,
       );
     },
   );

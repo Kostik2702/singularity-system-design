@@ -352,8 +352,8 @@ async function expectEdges(page: Page, selected?: EdgeId): Promise<void> {
       return;
     }
 
-    got[`${id}, наконечники`] = heads;
-    wanted[`${id}, наконечники`] = Array.from({ length: TIPS[id] * 2 }, () => want(id));
+    got[`${id}, arrowheads`] = heads;
+    wanted[`${id}, arrowheads`] = Array.from({ length: TIPS[id] * 2 }, () => want(id));
   });
 
   expect(got, 'lines and arrowheads in the screenshot').toEqual(wanted);

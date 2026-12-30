@@ -22,8 +22,7 @@ import { useSessionCommands } from '@/features/editor/screen/use-session-command
 type Edges = Record<string, ContractsFile['edges'][string]>;
 
 /**
- * `e1` `a` -> `b` with a contract, `e2` `a` -> `b` with no contracts, `e3` a loop on `a`, `e4` `b` -> `a` of the same
- * type as `e1`.
+ * `e1` `a` -> `b` with a contract, `e2` `a` -> `b` with no contracts, `e3` a loop on `a`.
  */
 export const EDGES: SchemaEdge[] = [
   { id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' }, contractCount: 1 },

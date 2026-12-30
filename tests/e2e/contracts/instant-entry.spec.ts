@@ -192,13 +192,13 @@ test('re-entry into the e_oq and e_qb chain, the document held by an edit', asyn
 });
 
 /** No page reload, so the loaded code stays. */
-async function otherSchema(page: Page, where: 'схема' | 'проект'): Promise<string> {
+async function otherSchema(page: Page, where: 'schema' | 'project'): Promise<string> {
   const world: World = {
     ...AUTH_WORLD,
     contracts: { [EDGE]: [AUTH_WORLD.contracts![EDGE]![0]!] },
   };
 
-  if (where === 'схема') {
+  if (where === 'schema') {
     await byTestId(page, 'create-schema').click();
     await expect(byTestId(page, 'schema-name-editor')).toBeVisible();
     await page.keyboard.press('Enter');
@@ -251,7 +251,7 @@ async function otherSchema(page: Page, where: 'схема' | 'проект'): Pr
     [schemaText(world), JSON.stringify(world.contracts)] as const,
   );
 
-  if (where === 'схема') {
+  if (where === 'schema') {
     await byTestId(page, 'schema-item').first().click();
     await expect(byTestId(page, 'canvas-node')).toHaveCount(3);
     await byTestId(page, 'schema-item').nth(1).click();
@@ -265,8 +265,8 @@ async function otherSchema(page: Page, where: 'схема' | 'проект'): Pr
   return contractsFilePath;
 }
 
-for (const where of ['схема', 'проект'] as const) {
-  test(`the code is loaded once per window: ${where === 'схема' ? 'another schema' : 'another project'}`, async ({
+for (const where of ['schema', 'project'] as const) {
+  test(`the code is loaded once per window: ${where === 'schema' ? 'another schema' : 'another project'}`, async ({
     page,
   }) => {
     await openAuth(page);

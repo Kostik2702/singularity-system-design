@@ -389,22 +389,22 @@ test('typing in the last of 50 fields does not make the screen jump', async ({ p
 
 // Texts on which the copy (a pseudo-element) and the field could wrap differently.
 const HARD: [string, string][] = [
-  ['хвостовые переносы', 'one\n\n\n'],
-  ['перенос в начале', '\none'],
-  ['табуляции', `a\tb\t\tc\t${'word\t'.repeat(30)}`],
-  ['пробелы на краю строки', `${'word '.repeat(30)}${' '.repeat(120)}`],
-  ['длинное слово', 'W'.repeat(300)],
-  ['кириллица', 'Широкая электрификация южных губерний '.repeat(8)],
-  ['слово кириллицей без пробелов', 'Щ'.repeat(150)],
-  ['иероглифы', '漢字仮名交じり文'.repeat(20)],
-  ['эмодзи и склейки', '👩‍👩‍👧‍👦🇺🇦é́ '.repeat(25)],
-  ['неразрывные пробелы', 'слово\u00a0слово\u00a0'.repeat(20)],
-  ['мягкие переносы и дефисы', 'пере\u00adнос-слова/путь?a=b&c '.repeat(12)],
-  ['нулевая ширина', 'abc\u200bdef\u2060ghi'.repeat(30)],
-  ['разделители строк Юникода', 'one\u2028two\u2029three\u0085four'],
-  ['одиночный \\r и \\r\\n', 'one\rtwo\r\nthree'],
-  ['справа налево', 'שלום עולם '.repeat(30)],
-  ['кавычки и косые', "\"\\a \\'attr(x)\\' ".repeat(20)],
+  ['trailing line breaks', 'one\n\n\n'],
+  ['a leading line break', '\none'],
+  ['tabs', `a\tb\t\tc\t${'word\t'.repeat(30)}`],
+  ['spaces at the line edge', `${'word '.repeat(30)}${' '.repeat(120)}`],
+  ['a long word', 'W'.repeat(300)],
+  ['cyrillic', 'Широкая электрификация южных губерний '.repeat(8)],
+  ['a cyrillic word without spaces', 'Щ'.repeat(150)],
+  ['ideographs', '漢字仮名交じり文'.repeat(20)],
+  ['emoji and joined glyphs', '👩‍👩‍👧‍👦🇺🇦é́ '.repeat(25)],
+  ['non-breaking spaces', 'слово\u00a0слово\u00a0'.repeat(20)],
+  ['soft hyphens and hyphens', 'пере\u00adнос-слова/путь?a=b&c '.repeat(12)],
+  ['zero width', 'abc\u200bdef\u2060ghi'.repeat(30)],
+  ['Unicode line separators', 'one\u2028two\u2029three\u0085four'],
+  ['a lone \\r and \\r\\n', 'one\rtwo\r\nthree'],
+  ['right to left', 'שלום עולם '.repeat(30)],
+  ['quotes and backslashes', "\"\\a \\'attr(x)\\' ".repeat(20)],
 ];
 
 function isMisfit(fit: Fit): boolean {

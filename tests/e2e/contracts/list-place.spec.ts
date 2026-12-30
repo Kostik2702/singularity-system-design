@@ -639,12 +639,12 @@ for (const [name, want, shrink] of [
   [
     'window shorter, its border crosses the row',
     (seen: Seen, height: number) => seen.to - height - 4,
-    'по строке',
+    'across-row',
   ],
   [
     'window shorter, the old spot is beyond the border',
     (seen: Seen, height: number) => seen.to - height - 4,
-    'за краем',
+    'past-border',
   ],
 ] as const) {
   test(`${name}`, async ({ page }) => {
@@ -655,7 +655,7 @@ for (const [name, want, shrink] of [
     await onDetail(page);
 
     if (shrink !== null) {
-      const edge = shrink === 'по строке' ? (box.top + box.bottom) / 2 : box.top - 40;
+      const edge = shrink === 'across-row' ? (box.top + box.bottom) / 2 : box.top - 40;
 
       await page.setViewportSize({
         width: VIEW.width,
@@ -672,7 +672,7 @@ for (const [name, want, shrink] of [
       expect(after.to).toBeLessThan(before.to - 20);
     }
 
-    if (shrink === 'за краем') {
+    if (shrink === 'past-border') {
       expectWhole(after, after.focus);
       near(after.focus.bottom, after.to, 'the bottom of the row');
     } else {

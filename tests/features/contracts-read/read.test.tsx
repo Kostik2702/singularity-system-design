@@ -133,7 +133,6 @@ const UNCHANGED = 'Схема работает как прежде; файл к�
 const CORRUPT = '{ not json';
 
 interface BlockCase {
-  row: string;
   arrange: () => Promise<World>;
   title: string;
   text: (world: World) => string[];
@@ -142,7 +141,6 @@ interface BlockCase {
 
 const CASES: Record<string, BlockCase> = {
   missing: {
-    row: 'С-07',
     arrange: () => createWorld({ contracts: null, index: { e1: 4, e2: 1 } }),
     title: 'Файл контрактов не найден',
     text: (world) => [
@@ -153,7 +151,6 @@ const CASES: Record<string, BlockCase> = {
     buttons: ['Повторить', 'Начать заново', 'К схеме'],
   },
   corrupt: {
-    row: 'С-08',
     arrange: () => createWorld({ contracts: CORRUPT }),
     title: 'Файл контрактов повреждён',
     text: (world) => [
@@ -163,7 +160,6 @@ const CASES: Record<string, BlockCase> = {
     buttons: ['Повторить', 'Начать заново', 'К схеме'],
   },
   foreign: {
-    row: 'С-13',
     arrange: () => createWorld({ hasBeta: true, contracts: ({ beta }) => docOf(beta) }),
     title: 'Файл контрактов принадлежит другой схеме',
     text: (world) => [
@@ -173,7 +169,6 @@ const CASES: Record<string, BlockCase> = {
     buttons: ['Начать заново', 'К схеме'],
   },
   newer_version: {
-    row: 'С-09',
     arrange: () =>
       createWorld({
         contracts: ({ alpha }) => JSON.stringify({ formatVersion: 2, schemaId: alpha, edges: {} }),
@@ -187,7 +182,6 @@ const CASES: Record<string, BlockCase> = {
     buttons: ['К схеме'],
   },
   io: {
-    row: 'С-17',
     arrange: async () => {
       const world = await createWorld();
 
@@ -206,7 +200,6 @@ const CASES: Record<string, BlockCase> = {
     buttons: ['Повторить', 'К схеме'],
   },
   conflict: {
-    row: 'С-20',
     arrange: () => createWorld({ hasConflict: true }),
     title: 'Путь файла контрактов занят другой схемой',
     text: (world) => [
@@ -244,8 +237,6 @@ describe('blocked panels of the six reasons through a real session', () => {
       expect(text.includes(UNCHANGED)).toBe(code !== 'newer_version');
       expect(buttonNames(panel).sort()).toEqual([...testCase.buttons].sort());
       expect(screen.queryByRole('alert')).toBeNull();
-      // The case names start with their row in the requirements table of notices
-      expect(testCase.row).toMatch(/^С-\d\d$/);
     },
   );
 

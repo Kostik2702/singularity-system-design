@@ -352,7 +352,7 @@ async function scrimDrop(page: Page, theme: 'light' | 'dark'): Promise<number> {
 
   test.info().annotations.push({
     type: 'luma',
-    description: `${theme}: без окна ${without.toFixed(2)}, с окном ${withDialog.toFixed(2)}, падение ${((1 - withDialog / without) * 100).toFixed(2)}%`,
+    description: `${theme}: without the dialog ${without.toFixed(2)}, with it ${withDialog.toFixed(2)}, drop ${((1 - withDialog / without) * 100).toFixed(2)}%`,
   });
 
   return 1 - withDialog / without;

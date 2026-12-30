@@ -3,7 +3,7 @@ import { COMPONENTS, THEMES, itemsOf, openGallery } from './support';
 
 // Pixels are compared only on macOS: the references were taken on darwin and Linux draws fonts differently.
 const PIXEL_SKIP_REASON =
-  'сравнение пикселей с эталоном только на macOS (darwin): эталоны сняты на darwin, на других платформах рендеринг отличается; содержимое галереи проверено соседним тестом';
+  'pixels are compared on macOS only: baselines were taken there; a neighbouring test checks the gallery content';
 const SCREENSHOT_OPTIONS = { fullPage: true, animations: 'disabled', caret: 'hide' } as const;
 
 for (const theme of THEMES) {

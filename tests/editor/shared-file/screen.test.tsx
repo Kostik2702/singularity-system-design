@@ -163,9 +163,10 @@ function bars(): string[] {
     });
 }
 
+/** The close button of a bar; not of one on the sheet kept hidden under the contracts. */
 function closerOf(part: string, language: Language = 'ru'): HTMLElement {
   const bar = [...document.querySelectorAll<HTMLElement>('[role=status],[role=alert]')].find(
-    (one) => one.textContent!.includes(part),
+    (one) => one.textContent!.includes(part) && !one.closest('[hidden]'),
   )!;
 
   return within(bar).getByRole('button', { name: CLOSE[language] });

@@ -97,11 +97,11 @@ export async function expectWhole(what: Locator): Promise<void> {
     const out: string[] = [];
     const check = (name: string, top: number, bottom: number) => {
       if (box.top < top - 1 || box.bottom > bottom + 1) {
-        out.push(`${name}: ${box.top}..${box.bottom} вне ${top}..${bottom}`);
+        out.push(`${name}: ${box.top}..${box.bottom} outside ${top}..${bottom}`);
       }
     };
 
-    check('окно', 0, window.innerHeight);
+    check('window', 0, window.innerHeight);
 
     for (let up = element.parentElement; up !== null; up = up.parentElement) {
       if (/auto|scroll/.test(getComputedStyle(up).overflowY)) {

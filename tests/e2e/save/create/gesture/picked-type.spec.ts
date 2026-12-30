@@ -154,9 +154,9 @@ test.describe('a drag that ends off the sheet', () => {
 for (const [speed, delay] of SPEEDS) {
   test.describe(`an edge started right after "+" stays in the previous schema, ${speed}`, () => {
     for (const [name, to, stop] of [
-      ['the Beta handle', 'точка', 0],
-      ['the body of the Beta node', 'тело', 0],
-      ['the Beta handle, a 1,5 s pause midway', 'точка', 1500],
+      ['the Beta handle', 'handle', 0],
+      ['the body of the Beta node', 'body', 0],
+      ['the Beta handle, a 1,5 s pause midway', 'handle', 1500],
     ] as const) {
       test(name, async ({ page }) => {
         await start(page);
@@ -186,7 +186,7 @@ test.describe('an edge that fails', () => {
   test('an empty spot of the sheet', async ({ page }) => {
     await start(page);
     await plus(page);
-    await link(page, 'пусто');
+    await link(page, 'empty');
     await ended(page, DIAGRAM_THREE);
     await expect(page.getByRole('alert')).toHaveCount(0);
     expect(await typesOn(page)).toEqual([]);
@@ -195,13 +195,13 @@ test.describe('an edge that fails', () => {
 
   test('the edge already exists: the duplicate message is shown', async ({ page }) => {
     await start(page);
-    await link(page, 'точка');
+    await link(page, 'handle');
     await expect(edges(page)).toHaveCount(1);
     await expectState(page, 'saved');
     const textX = (await disk(page)).texts[DIAGRAM_ONE];
 
     await plus(page);
-    await link(page, 'точка');
+    await link(page, 'handle');
     await ended(page, DIAGRAM_THREE);
     await expect(page.getByText(/already/i).first()).toBeVisible();
     expect(await typesOn(page)).toEqual([]);

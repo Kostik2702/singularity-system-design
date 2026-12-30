@@ -94,7 +94,7 @@ async function actWhileCreating(page: Page, act: string): Promise<Point | null> 
   }
 
   if (act === 'link') {
-    await link(page, 'точка');
+    await link(page, 'handle');
   }
 
   if (act === 'name') {

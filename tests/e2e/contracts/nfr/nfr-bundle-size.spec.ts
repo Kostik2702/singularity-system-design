@@ -136,7 +136,9 @@ test('gzip of index and the largest translation file ≤ 328.57 KB (check:size t
   });
   const total = after.gzipKb + Math.max(...packs);
 
-  console.log(`NFR-07 index ${after.gzipKb} + перевод ${Math.max(...packs)} = ${total.toFixed(2)}`);
+  console.log(
+    `NFR-07 index ${after.gzipKb} + translation ${Math.max(...packs)} = ${total.toFixed(2)}`,
+  );
   expect(total, 'gzip of index and translation, KB').toBeLessThanOrEqual(INDEX_LIMIT_KB);
 });
 

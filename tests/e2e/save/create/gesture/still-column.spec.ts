@@ -144,7 +144,7 @@ test.describe('without a started gesture everything is as before', () => {
 
   test('an edge drawn without "+": one edge in X', async ({ page }) => {
     await start(page);
-    await link(page, 'точка');
+    await link(page, 'handle');
     await expect(edges(page)).toHaveCount(1);
     await expect.poll(async () => (await disk(page)).sheets[DIAGRAM_ONE]!.edges).toHaveLength(1);
     expect((await disk(page)).names).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);

@@ -237,7 +237,7 @@ export async function drop(page: Page, type: NodeType, ms = 0): Promise<Point> {
   return to;
 }
 
-export async function link(page: Page, to: 'точка' | 'тело' | 'пусто', stopMs = 0): Promise<void> {
+export async function link(page: Page, to: 'handle' | 'body' | 'empty', stopMs = 0): Promise<void> {
   const from = await centre(
     page,
     nodeByName(page, 'Alpha').locator('.react-flow__handle-right').first(),
@@ -245,11 +245,11 @@ export async function link(page: Page, to: 'точка' | 'тело' | 'пуст
   const beta = nodeByName(page, 'Beta');
 
   const dropPoint = async () => {
-    if (to === 'точка') {
+    if (to === 'handle') {
       return centre(page, beta.locator('.react-flow__handle-left').first());
     }
 
-    if (to === 'тело') {
+    if (to === 'body') {
       return centre(page, beta);
     }
 

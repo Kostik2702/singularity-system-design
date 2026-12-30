@@ -176,7 +176,7 @@ async function ring(page: Page, element: Locator, at: number): Promise<Side[]> {
         const isPast = i >= width || row >= height;
 
         if (isBefore || isPast) {
-          return 'за краем снимка';
+          return 'beyond the screenshot edge';
         }
 
         const index = (row * width + i) * 4;

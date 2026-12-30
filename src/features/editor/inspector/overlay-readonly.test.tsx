@@ -136,19 +136,19 @@ describe('Inspector: fields under a modal window', () => {
     expect(onUpdateNode.mock.calls.at(-1)).toEqual(last);
   });
 
-  it.each([
-    ['inspector-name', 'узел: название'],
-    ['inspector-description', 'узел: описание (textarea)'],
-  ])('a dialog opened while a field is focused (%s): the field loses focus', async (testId) => {
-    renderInspector({ nodes: ['n1'], edges: [] });
-    const field = screen.getByTestId(testId) as HTMLInputElement;
+  it.each(['inspector-name', 'inspector-description'])(
+    'a dialog opened while a field is focused (%s): the field loses focus',
+    async (testId) => {
+      renderInspector({ nodes: ['n1'], edges: [] });
+      const field = screen.getByTestId(testId) as HTMLInputElement;
 
-    await userEvent.click(field);
-    expect(document.activeElement).toBe(field);
-    openDialog();
-    await waitFor(() => expect(document.activeElement).not.toBe(field));
-    expect(field.readOnly).toBe(true);
-  });
+      await userEvent.click(field);
+      expect(document.activeElement).toBe(field);
+      openDialog();
+      await waitFor(() => expect(document.activeElement).not.toBe(field));
+      expect(field.readOnly).toBe(true);
+    },
+  );
 
   it('opening the dialog commits the input exactly once and drops the draft like a plain blur', async () => {
     const { onUpdateNode } = renderInspector({ nodes: ['n1'], edges: [] });

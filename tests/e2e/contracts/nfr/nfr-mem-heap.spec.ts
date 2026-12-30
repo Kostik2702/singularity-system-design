@@ -370,7 +370,7 @@ test('on PERF500-C contracts view heap − schema view heap before entry ≤ 1.5
   const contracts = view.min - small.min;
 
   console.log(
-    `NFR-03б контракты PERF500-C min=${megabytes(view.min)} all=${list(view.all)} PERF500-C1 min=${megabytes(small.min)} all=${list(small.all)} diff=${megabytes(contracts)} limit=${megabytes(limit)}`,
+    `NFR-03б contracts PERF500-C min=${megabytes(view.min)} all=${list(view.all)} PERF500-C1 min=${megabytes(small.min)} all=${list(small.all)} diff=${megabytes(contracts)} limit=${megabytes(limit)}`,
   );
   expect(contracts, 'contracts view heap PERF500-C − PERF500-C1, bytes').toBeLessThanOrEqual(limit);
 });

@@ -5,7 +5,7 @@ import { edges, openEmptySheet, replaceEmptySheet, byTestId } from '@tests/e2e/e
 // the
 // baseline on macOS only, where the baselines were taken (as for the design system gallery).
 const PIXEL_SKIP_REASON =
-  'сравнение пикселей с эталоном только на macOS (darwin): эталоны сняты на darwin, на других платформах рендеринг отличается';
+  'pixels are compared on macOS only: the baselines were taken there, other platforms render differently';
 
 test.use({ locale: 'en-US' });
 
