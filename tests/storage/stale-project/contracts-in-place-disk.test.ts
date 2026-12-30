@@ -94,7 +94,7 @@ describe('F5 on a real disk', () => {
     const anew = new Tap(new NodeFsAdapter());
     const project = ok(await openProject(anew, w.dir));
 
-    expect(ok(await loadContracts(anew, project, X.id))).toMatchObject({
+    expect(ok(await loadContracts({ adapter: anew, project }, X.id))).toMatchObject({
       kind: 'ours',
       doc: { edges: { e_1: [{ path: '/edit' }] } },
     });

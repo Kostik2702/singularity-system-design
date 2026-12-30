@@ -13,7 +13,8 @@ import type {
   StartOverRun,
 } from '@/common/types/storage/contracts-write';
 import type { MovedFileRefusal } from '@/common/types/storage/manifest';
-import type { Project, ProjectError } from '@/common/types/storage/project';
+import type { ProjectError } from '@/common/types/storage/project';
+import type { ProjectInStorage } from '@/common/types/storage/project-place';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { emptyContractsFile, hasOrphans } from '@/model';
 import { parseContractsFile, serializeContracts } from '@/storage/serialization';
@@ -29,8 +30,7 @@ import { attempt } from './result';
  * See docs/code/storage.md
  */
 export function setAsideContracts(
-  adapter: StorageAdapter,
-  project: Project,
+  { adapter, project }: ProjectInStorage,
   schemaId: string,
   options?: SetAsideOptions,
 ): Promise<SetAsideResult> {

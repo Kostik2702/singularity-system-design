@@ -22,7 +22,7 @@ const holdSchemaFile = (storage: ScriptedStorage) =>
 
 async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = true } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, '/p', 'Chat', { now: NOW });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -32,7 +32,7 @@ async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = 
   const ids: string[] = [];
 
   for (const name of schemas) {
-    const next = await createSchema(storage, project, name, { now: NOW });
+    const next = await createSchema({ adapter: storage, project }, name, { now: NOW });
 
     if (!next.ok) {
       throw new Error('setup');
@@ -195,7 +195,7 @@ describe('state and subscription', () => {
   it('a schema that cannot be read: a load notice, not loading, nothing open', async () => {
     const { storage, session } = await setup({ started: false });
 
-    storage.failOn('readText', (path) => path.includes('/schemas/'));
+    storage.failOn('readText', { match: (path) => path.includes('/schemas/') });
 
     session.start();
     await settleAll();
@@ -243,7 +243,7 @@ describe('select', () => {
     const first = opened(session);
 
     edit(session, 'Edited');
-    storage.failOn('writeText', () => true, Infinity);
+    storage.failOn('writeText', { match: () => true, times: Infinity });
 
     session.select(ids[1]!);
     session.answerLeave('save');
@@ -259,7 +259,7 @@ describe('select', () => {
     const { storage, session, ids } = await setup();
     const first = opened(session);
 
-    storage.failOn('readText', (path) => path.includes('/schemas/'));
+    storage.failOn('readText', { match: (path) => path.includes('/schemas/') });
 
     session.select(ids[1]!);
     await settleAll();
@@ -1011,7 +1011,7 @@ describe('create, rename, remove', () => {
     const first = opened(session);
 
     expect(session.unsavedWork.operationError()).toBeNull();
-    storage.failOn('writeText', () => true, Infinity);
+    storage.failOn('writeText', { match: () => true, times: Infinity });
 
     session.create('Gamma');
     await settleAll();
@@ -1124,7 +1124,7 @@ describe('create, rename, remove', () => {
     const { storage, session, ids } = await setup();
     const first = opened(session);
 
-    storage.failOn('writeText', () => true, Infinity);
+    storage.failOn('writeText', { match: () => true, times: Infinity });
     session.remove(ids[0]!);
     await settleAll();
 
@@ -1155,7 +1155,7 @@ describe('the result of create, rename and remove', () => {
   it('create that fails: resolves the error, and the notice and the close-guard error stay', async () => {
     const { storage, session } = await setup();
 
-    storage.failOn('writeText', () => true, Infinity);
+    storage.failOn('writeText', { match: () => true, times: Infinity });
 
     const result = await session.create('Gamma');
 
@@ -1192,7 +1192,7 @@ describe('the result of create, rename and remove', () => {
   it('remove that fails: resolves the error, the schema is still listed', async () => {
     const { storage, session, ids } = await setup();
 
-    storage.failOn('writeText', () => true, Infinity);
+    storage.failOn('writeText', { match: () => true, times: Infinity });
 
     const result = await session.remove(ids[1]!);
 
@@ -1204,7 +1204,7 @@ describe('the result of create, rename and remove', () => {
   it('a failure is followed by a success on the same session: the retry resolves ok and clears the notice', async () => {
     const { storage, session } = await setup();
 
-    storage.failOn('writeText', () => true, 1);
+    storage.failOn('writeText', { match: () => true, times: 1 });
     expect((await session.create('Gamma')).ok).toBe(false);
     expect(state(session).project.manifest.schemas).toHaveLength(2);
 
@@ -1288,7 +1288,10 @@ describe('the result of create, rename and remove', () => {
       const pending = session.create('Gamma');
 
       await settleAll();
-      storage.failOn('writeText', (path) => path.endsWith('/project.json'), Infinity);
+      storage.failOn('writeText', {
+        match: (path) => path.endsWith('/project.json'),
+        times: Infinity,
+      });
 
       session.answerLeave('discard');
       const result = await pending;
@@ -1302,7 +1305,7 @@ describe('the result of create, rename and remove', () => {
       const { storage, session } = await setup({ autosave: true });
 
       edit(session, 'Edited');
-      storage.failOn('writeText', () => true, Infinity);
+      storage.failOn('writeText', { match: () => true, times: Infinity });
       let done = false;
       const pending = session.create('Gamma').then((result) => {
         done = true;
@@ -1358,7 +1361,7 @@ describe('leave', () => {
     const { storage, session, onLeave } = await setup();
 
     edit(session, 'Edited');
-    storage.failOn('writeText', () => true, Infinity);
+    storage.failOn('writeText', { match: () => true, times: Infinity });
 
     session.leave();
     session.answerLeave('save');
@@ -1445,7 +1448,7 @@ describe('dispose', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     edit(session, 'Edited');
-    storage.failOn('writeText', () => true, Infinity);
+    storage.failOn('writeText', { match: () => true, times: Infinity });
 
     session.dispose();
     await requestClose().result;
@@ -1601,7 +1604,7 @@ describe('unsavedWork', () => {
     edit(session, 'Edited');
     expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
 
-    storage.failOn('writeText', () => true, Infinity);
+    storage.failOn('writeText', { match: () => true, times: Infinity });
     await session.unsavedWork.save();
     expect(session.unsavedWork.lastError()).not.toBeNull();
     expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
@@ -1762,7 +1765,7 @@ describe('the freeze after the way out is decided', () => {
       const { storage, session, onLeave } = await setup();
 
       edit(session, 'Edited');
-      storage.failOn('writeText', () => true, Infinity);
+      storage.failOn('writeText', { match: () => true, times: Infinity });
       session.leave();
       session.answerLeave('save');
       await settleAll();
@@ -1970,7 +1973,7 @@ describe('the question before the open schema is left', () => {
       const first = opened(session);
 
       edit(session, 'Edited');
-      storage.failOn('writeText', () => true, Infinity);
+      storage.failOn('writeText', { match: () => true, times: Infinity });
 
       ways[way].start(session, ids);
       await settleAll();
@@ -1987,7 +1990,7 @@ describe('the question before the open schema is left', () => {
       const { session, ids, storage } = ctx;
 
       edit(session, 'Edited');
-      storage.failOn('writeText', () => true, Infinity);
+      storage.failOn('writeText', { match: () => true, times: Infinity });
       ways[way].start(session, ids);
       await settleAll();
 
@@ -2003,7 +2006,7 @@ describe('the question before the open schema is left', () => {
       const { session, ids, storage } = ctx;
 
       edit(session, 'Edited');
-      storage.failOn('writeText', () => true, Infinity);
+      storage.failOn('writeText', { match: () => true, times: Infinity });
       ways[way].start(session, ids);
       await settleAll();
 
@@ -2019,7 +2022,7 @@ describe('the question before the open schema is left', () => {
       const { session, ids, storage, requestClose } = ctx;
 
       edit(session, 'Edited');
-      storage.failOn('writeText', () => true, 2); // the write of the autosave and the retry of the leave
+      storage.failOn('writeText', { match: () => true, times: 2 }); // the write of the autosave and the retry of the leave
       ways[way].start(session, ids);
       await settleAll();
       expect(state(session).leaveQuestion).not.toBeNull();
@@ -2043,7 +2046,7 @@ describe('the question before the open schema is left', () => {
     const { session, storage, onLeave } = await setup({ autosave: true });
 
     edit(session, 'Edited');
-    storage.failOn('writeText', () => true, 2); // the write of the autosave and the retry of the leave
+    storage.failOn('writeText', { match: () => true, times: 2 }); // the write of the autosave and the retry of the leave
     session.leave();
     await settleAll();
     expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
@@ -2115,7 +2118,7 @@ describe('the question before the open schema is left', () => {
 
       session.leave(); // the quiet save runs, held
       await file.reached;
-      storage.failOn('writeText', () => true, Infinity);
+      storage.failOn('writeText', { match: () => true, times: Infinity });
       const close = requestClose();
 
       file.release(); // ... the held write goes through, the autosave retry fails: the save fails
@@ -2409,7 +2412,7 @@ describe('a way out and a save under way (SSD-801)', () => {
   it('after "Don\'t save" nothing is written while the other schema opens; a failed opening lifts that', async () => {
     const { session, storage, ids, nodesOnDisk } = await setup({ autosave: true });
 
-    storage.failOn('writeText', (path) => path.includes('/schemas/'), Infinity);
+    storage.failOn('writeText', { match: (path) => path.includes('/schemas/'), times: Infinity });
     addNode(session, 'mine');
     session.select(ids[1]!);
     await settleAll();
@@ -2962,7 +2965,10 @@ describe('the unsaved notice once nothing is unsaved', () => {
     const { storage, session } = await setup();
 
     edit(session, 'Edited');
-    storage.failOn('writeText', (path) => path.endsWith('/project.json'), Infinity);
+    storage.failOn('writeText', {
+      match: (path) => path.endsWith('/project.json'),
+      times: Infinity,
+    });
     session.leave();
     session.answerLeave('save');
     await settleAll();

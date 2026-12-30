@@ -337,7 +337,9 @@ async function play(row: Row): Promise<string[]> {
   }
 
   if (row.loaded && !there) {
-    if (ok(await loadContracts(again.st, again.project, X.id)).kind !== 'ours') {
+    if (
+      ok(await loadContracts({ adapter: again.st, project: again.project }, X.id)).kind !== 'ours'
+    ) {
       wrong.push('the contracts do not open');
     }
   }

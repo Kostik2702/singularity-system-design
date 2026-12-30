@@ -28,7 +28,7 @@ const afterWrite = (one: Window, act: () => Promise<unknown>, pass = 1) =>
 const readAnew = async (w: World): Promise<unknown> => {
   const tap = new Tap(w.inner);
   const project = ok(await openProject(tap, w.dir));
-  const loaded = ok(await loadContracts(tap, project, X.id));
+  const loaded = ok(await loadContracts({ adapter: tap, project }, X.id));
 
   return loaded.kind === 'ours'
     ? ((loaded.doc.edges.e_1 as { path: string }[] | undefined)?.[0]?.path ?? null)

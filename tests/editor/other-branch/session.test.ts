@@ -55,7 +55,7 @@ describe('S-8, S-9: a failure of the copy or of the file after it', () => {
   it('S-8 the copy is not written: F is whole, a common error, the edit stays; then one copy', async () => {
     const w = await overF();
 
-    w.storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
+    w.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
     add(w);
     await save(w);
     expect(status(w)).toBe('error');
@@ -80,7 +80,7 @@ describe('S-8, S-9: a failure of the copy or of the file after it', () => {
   ])('S-9 the copy is there, the file is not written; before the repeat %s', async (_l, now, n) => {
     const w = await overF();
 
-    w.storage.failOn('writeText', w.cPath);
+    w.storage.failOn('writeText', { match: w.cPath });
     add(w);
     await save(w);
     expect(status(w)).toBe('error');
@@ -114,12 +114,14 @@ it('S-11 the contracts and the copy are written, project.json is not: the repeat
   const manifest = w.storage.join(w.project.dir, 'project.json');
   let written = false;
 
-  w.storage.failOn('writeText', (path) => {
-    if (path === w.cPath) {
-      written = true;
-    }
+  w.storage.failOn('writeText', {
+    match: (path) => {
+      if (path === w.cPath) {
+        written = true;
+      }
 
-    return written && path === manifest;
+      return written && path === manifest;
+    },
   });
   add(w);
   await save(w);

@@ -17,7 +17,7 @@ afterEach(() => vi.useRealTimers());
 /** "Main" (open), "Alpha", "Beta", "Gamma". */
 async function setup({ autosave = true } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, '/p', 'Chat');
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -26,7 +26,7 @@ async function setup({ autosave = true } = {}) {
   let project: Project = created.value;
 
   for (const name of ['Main', 'Alpha', 'Beta', 'Gamma']) {
-    const next = await createSchema(storage, project, name);
+    const next = await createSchema({ adapter: storage, project }, name);
 
     if (!next.ok) {
       throw new Error('setup');
@@ -53,7 +53,11 @@ async function setup({ autosave = true } = {}) {
   const holdList = () => storage.hold('writeText', (path) => path.endsWith('/project.json'));
   const holdSheet = () => storage.hold('writeText', (path) => path.includes('/schemas/'));
   const failSheet = () =>
-    storage.failOn('writeText', (path) => path.includes('/schemas/'), 1, new Error('full'));
+    storage.failOn('writeText', {
+      match: (path) => path.includes('/schemas/'),
+      times: 1,
+      error: new Error('full'),
+    });
 
   return {
     storage,
@@ -380,7 +384,10 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
     const renamed = s.session.rename(s.beta, 'Beta2');
 
     then?.(s);
-    s.storage.failOn('writeText', (path) => path.endsWith('/main.json'), Infinity);
+    s.storage.failOn('writeText', {
+      match: (path) => path.endsWith('/main.json'),
+      times: Infinity,
+    });
     sheet.fail(new Error('full'));
     await settle();
     expect(state(s.session).leaveQuestion).not.toBeNull();
@@ -543,7 +550,10 @@ describe('something begun after "to the projects" (FR-10)', () => {
     const list = s.holdList();
 
     void s.session.rename(s.beta, 'Beta2');
-    s.storage.failOn('writeText', (path) => path.endsWith('/main.json'), Infinity);
+    s.storage.failOn('writeText', {
+      match: (path) => path.endsWith('/main.json'),
+      times: Infinity,
+    });
     sheet.fail(new Error('full'));
     await settle();
     expect(state(s.session).leaveQuestion).not.toBeNull();

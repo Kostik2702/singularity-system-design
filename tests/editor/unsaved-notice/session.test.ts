@@ -46,7 +46,7 @@ async function refused(options: WorldOptions = { beta: true }, path?: (w: World)
   moveNode(w, 40);
   const target = path?.(w) ?? w.sPath;
 
-  w.storage.failOn('writeText', (p) => p === target, Infinity);
+  w.storage.failOn('writeText', { match: (p) => p === target, times: Infinity });
   await leaveAndSave(w);
   expect(notice(w)).toEqual(UNSAVED);
   expect(w.onLeave).not.toHaveBeenCalled();
@@ -112,7 +112,7 @@ describe('S-1: written or undone, the notice goes by itself', () => {
     await settleAll();
     expect(w.open().schemaId).toBe(w.betaId);
     w.open().store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
-    w.storage.failOn('writeText', (p) => p.includes('/schemas/'), Infinity);
+    w.storage.failOn('writeText', { match: (p) => p.includes('/schemas/'), times: Infinity });
     await leaveAndSave(w);
     expect(notice(w)).toEqual(UNSAVED);
     w.storage.clearFailures();
@@ -166,7 +166,7 @@ describe('S-4: not everything is written, the notice stays', () => {
     editTitle(w, 'New title');
     const path = pathOf(w);
 
-    w.storage.failOn('writeText', (p) => p === path, Infinity);
+    w.storage.failOn('writeText', { match: (p) => p === path, times: Infinity });
     await leaveAndSave(w);
     expect(notice(w)).toEqual(UNSAVED);
 
@@ -287,7 +287,7 @@ describe('S-7: a save that passes leaves another notice', () => {
       'create',
       'create',
       (w) => {
-        w.storage.failOn('writeText', (p) => p.includes('/schemas/'));
+        w.storage.failOn('writeText', { match: (p) => p.includes('/schemas/') });
 
         return w.session.create('Gamma');
       },
@@ -296,7 +296,7 @@ describe('S-7: a save that passes leaves another notice', () => {
       'rename of Y',
       'rename',
       (w) => {
-        w.storage.failOn('writeText', (p) => p === manifestOf(w));
+        w.storage.failOn('writeText', { match: (p) => p === manifestOf(w) });
 
         return w.session.rename(w.betaId, 'Gamma');
       },
@@ -305,7 +305,7 @@ describe('S-7: a save that passes leaves another notice', () => {
       'delete of Y',
       'delete',
       (w) => {
-        w.storage.failOn('writeText', (p) => p === manifestOf(w));
+        w.storage.failOn('writeText', { match: (p) => p === manifestOf(w) });
 
         return w.session.remove(w.betaId);
       },
@@ -314,7 +314,7 @@ describe('S-7: a save that passes leaves another notice', () => {
       'open of Y',
       'load',
       async (w) => {
-        w.storage.failOn('readText', (p) => p.includes('/schemas/'));
+        w.storage.failOn('readText', { match: (p) => p.includes('/schemas/') });
         w.session.select(w.betaId);
         await settleAll();
       },
@@ -347,8 +347,8 @@ describe('S-7: a save that passes leaves another notice', () => {
     await w.open().contracts.enter();
     addContract(w, 'e1', http('new_1'));
     // nothing lands at the way out, neither the copy nor a file: the copy is made by the next save
-    w.storage.failOn('writeText', () => true, Infinity);
-    w.storage.failOn('writeBytes', () => true, Infinity);
+    w.storage.failOn('writeText', { match: () => true, times: Infinity });
+    w.storage.failOn('writeBytes', { match: () => true, times: Infinity });
     await leaveAndSave(w);
     expect(notice(w)).toEqual(UNSAVED);
     expect((await w.names()).filter((n) => n.endsWith('.bak.json'))).toEqual([]);

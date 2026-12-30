@@ -421,7 +421,7 @@ async function run(seed: number): Promise<void> {
 
   for (const entry of project.manifest.schemas) {
     ok(await loadSchema(disk, project, entry.id));
-    ok(await loadContracts(disk, project, entry.id));
+    ok(await loadContracts({ adapter: disk, project }, entry.id));
   }
 }
 

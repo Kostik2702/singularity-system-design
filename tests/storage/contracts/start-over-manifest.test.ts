@@ -57,8 +57,10 @@ async function world() {
 
   temps.push(root);
   const storage = new NodeFsAdapter();
-  let project: Project = unwrap(await createProject(storage, `${root}/p`, 'Chat', { now: NOW }));
-  const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+  let project: Project = unwrap(
+    await createProject(storage, { root: `${root}/p`, name: 'Chat' }, { now: NOW }),
+  );
+  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
 
   project = first.project;
   const schema: SchemaFile = blankSchema({
@@ -72,7 +74,7 @@ async function world() {
     layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 } }, edges: { e1: { waypoints: [] } } },
   });
 
-  project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: NOW }));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
   const manifest = storage.join(project.dir, 'project.json');
 

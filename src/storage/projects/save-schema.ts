@@ -1,5 +1,4 @@
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type { MovedFileRefusal } from '@/common/types/storage/manifest';
 import type {
   Project,
@@ -9,6 +8,7 @@ import type {
   SaveSchemaOptions,
   WriteSigns,
 } from '@/common/types/storage/project';
+import type { ProjectInStorage } from '@/common/types/storage/project-place';
 import type { AimedRun, DiskAnswer, SaveRun, SchemaSave } from '@/common/types/storage/save-schema';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
@@ -25,8 +25,7 @@ import { isSchemaPath, locate } from './schema-path';
  * See docs/code/storage.md
  */
 export async function saveSchema(
-  adapter: StorageAdapter,
-  project: Project,
+  { adapter, project }: ProjectInStorage,
   schema: SchemaFile,
   options?: SaveSchemaOptions,
 ): Promise<ProjectResult<Project>> {

@@ -52,7 +52,7 @@ async function world(
   const b = await createBackend(kind, wrap);
 
   worlds.push(b);
-  const p = ok(await createProject(b.adapter, b.root, 'Proj', at(T0)));
+  const p = ok(await createProject(b.adapter, { root: b.root, name: 'Proj' }, at(T0)));
 
   return { b, a: b.adapter, dir: p.dir, schemas: b.adapter.join(p.dir, 'schemas') };
 }
@@ -76,7 +76,7 @@ async function projectWith(
   let p = ok(await openProject(w.a, w.dir));
 
   for (let i = 0; i < files.length; i++) {
-    p = ok(await createSchema(w.a, p, `S${i}`, at(T0))).project;
+    p = ok(await createSchema({ adapter: w.a, project: p }, `S${i}`, at(T0))).project;
   }
 
   const m = await manifest(w);
@@ -124,7 +124,7 @@ for (const kind of ['memory', 'disk'] as const) {
         [liveId, deadId],
         [deadId, liveId],
       ] as const) {
-        const refused = await loadContracts(w.a, p, own);
+        const refused = await loadContracts({ adapter: w.a, project: p }, own);
 
         expect(refused.ok).toBe(false);
         expect(!refused.ok && refused.error).toMatchObject({
@@ -134,11 +134,13 @@ for (const kind of ['memory', 'disk'] as const) {
         });
       }
 
-      const after = ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+      const after = ok(
+        await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[0]!.id, at(T1)),
+      );
 
       // openProject keeps this file (condition c); deleteSchema should not be less careful than the cleanup
       expect((await names(w)).includes('foo.contracts.json')).toBe(true);
-      expect(ok(await loadContracts(w.a, after, liveId)).kind).toBe('ours');
+      expect(ok(await loadContracts({ adapter: w.a, project: after }, liveId)).kind).toBe('ours');
     });
   });
 }
@@ -148,7 +150,7 @@ describe('witness K7.5', () => {
     const w = await world('memory');
     let p = await projectWith(w, ['schemas/orders']);
 
-    p = ok(await createSchema(w.a, p, 'Orders', at(T1))).project;
+    p = ok(await createSchema({ adapter: w.a, project: p }, 'Orders', at(T1))).project;
     expect(p.manifest.schemas[1]!.file).not.toBe('schemas/orders.json');
   });
 });
@@ -168,11 +170,11 @@ describe('K6.8 Unicode normalisation on the real disk', () => {
     const c = path.join(w.schemas, `${nfd}.contracts.json`);
 
     await fs.writeFile(c, cText(id));
-    const before = ok(await loadContracts(w.a, p, id));
+    const before = ok(await loadContracts({ adapter: w.a, project: p }, id));
 
     expect(before.kind).toBe(folds ? 'ours' : 'absent');
     ok(await openProject(w.a, w.dir));
-    const after = ok(await loadContracts(w.a, p, id));
+    const after = ok(await loadContracts({ adapter: w.a, project: p }, id));
 
     expect(after.kind).toBe(before.kind);
     expect(await fs.readFile(c, 'utf8')).toBe(cText(id));

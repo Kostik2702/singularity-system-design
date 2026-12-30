@@ -37,7 +37,7 @@ function sendSchema(context: SessionContext, write: PendingSchemaWrite, current:
   write.isSilent = context.lost.savingId === schema.id;
   write.given = current;
 
-  return saveSchema(context.storage, current, named, options);
+  return saveSchema({ adapter: context.storage, project: current }, named, options);
 }
 
 function answerWriter(

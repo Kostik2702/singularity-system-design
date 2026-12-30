@@ -1,11 +1,12 @@
-import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type { MovedFileRefusal } from '@/common/types/storage/manifest';
 import type { ClockOptions, Project, ProjectResult } from '@/common/types/storage/project';
+import type { ProjectInStorage } from '@/common/types/storage/project-place';
 import type {
   RenameChecked,
   RenameFound,
   RenameRun,
   RenamedSheet,
+  SchemaNaming,
   SchemaRename,
 } from '@/common/types/storage/rename-schema';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
@@ -30,10 +31,8 @@ import { isSchemaPath, locate } from './schema-path';
  * bytes back, but only while it still holds this schema. See docs/code/storage.md
  */
 export function renameSchema(
-  adapter: StorageAdapter,
-  project: Project,
-  schemaId: string,
-  name: string,
+  { adapter, project }: ProjectInStorage,
+  { schemaId, name }: SchemaNaming,
   options?: ClockOptions,
 ): Promise<ProjectResult<Project>> {
   const rename: SchemaRename = { adapter, project, schemaId, name, options };

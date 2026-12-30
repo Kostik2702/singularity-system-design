@@ -38,7 +38,7 @@ export async function readContractsOf(
   schema: SchemaFile,
   path: string,
 ): Promise<ProjectResult<ContractsFile | null>> {
-  const loaded = await loadContracts(storage, project, schema.id);
+  const loaded = await loadContracts({ adapter: storage, project }, schema.id);
 
   if (!loaded.ok) {
     return loaded;

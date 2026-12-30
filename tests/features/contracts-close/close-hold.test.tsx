@@ -158,8 +158,8 @@ const message = (id: string, name: string, extra: Record<string, unknown>) => ({
 /** A -e2-> Q -e3-> C. peer === 'OrderCreated' -> a group of two (same name and body). */
 async function setup(autosave: boolean, peer: string) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  let project = unwrap(await createProject(storage, '/p', 'Chat'));
-  const added = unwrap(await createSchema(storage, project, 'Alpha'));
+  let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
+  const added = unwrap(await createSchema({ adapter: storage, project }, 'Alpha'));
 
   project = added.project;
   const schema = blankSchema({
@@ -192,7 +192,7 @@ async function setup(autosave: boolean, peer: string) {
     },
   });
 
-  project = unwrap(await saveSchema(storage, project, schema));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
 
   await storage.writeText(
@@ -393,7 +393,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     const rig = await typedWithQuestion();
 
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    rig.storage.failOn('writeText', () => true, 1);
+    rig.storage.failOn('writeText', { match: () => true, times: 1 });
     const close = requestClose();
 
     await screen.findByTestId('close-guard-dialog');

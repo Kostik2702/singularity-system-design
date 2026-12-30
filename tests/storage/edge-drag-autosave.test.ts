@@ -85,12 +85,12 @@ async function setup(name: 'memory' | 'disk'): Promise<World> {
 
   opened.push(b);
   const root = gate.join(b.root, 'projects');
-  let project = unwrap(await createProject(gate, root, 'Chat', CLOCK_1));
-  const created = unwrap(await createSchema(gate, project, 'Sheet', CLOCK_1));
+  let project = unwrap(await createProject(gate, { root, name: 'Chat' }, CLOCK_1));
+  const created = unwrap(await createSchema({ adapter: gate, project }, 'Sheet', CLOCK_1));
   // файл с изломами и незнакомыми полями записи layout.edges кладём на место схемы проекта
   const seeded: SchemaFile = { ...mustParseSchema(FIXTURE), id: created.schema.id };
 
-  project = unwrap(await saveSchema(gate, created.project, seeded, CLOCK_1));
+  project = unwrap(await saveSchema({ adapter: gate, project: created.project }, seeded, CLOCK_1));
   const schemaPath = gate.join(project.dir, project.manifest.schemas[0]!.file);
   const loaded = unwrap(await loadSchema(gate, project, seeded.id));
 
@@ -100,7 +100,7 @@ async function setup(name: 'memory' | 'disk'): Promise<World> {
     store,
     // как в use-editor-session: отказ репозитория становится ошибкой записи
     saveSchema: async (schema) => {
-      const result = await saveSchema(gate, project, schema, CLOCK_1);
+      const result = await saveSchema({ adapter: gate, project }, schema, CLOCK_1);
 
       if (!result.ok) {
         throw new ProjectOpError(result.error);
@@ -379,8 +379,8 @@ describe.each(['memory', 'disk'] as const)(
       });
 
       w.gate.holding = true;
-      const first = saveSchema(w.gate, w.project, at(P(1)), CLOCK_1);
-      const second = saveSchema(w.gate, w.project, at(P(2)), CLOCK_1);
+      const first = saveSchema({ adapter: w.gate, project: w.project }, at(P(1)), CLOCK_1);
+      const second = saveSchema({ adapter: w.gate, project: w.project }, at(P(2)), CLOCK_1);
 
       await until(() => w.gate.attempts.length === 1, 'first write reached the storage');
       await tick(0);

@@ -116,11 +116,11 @@ interface Options {
 
 export async function stand(options: Options = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  let project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
+  let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }));
   const ids = { alpha: '', beta: '', gamma: '' };
 
   for (const name of ['Alpha', 'Beta', 'Gamma']) {
-    const made = unwrap(await createSchema(storage, project, name, { now: NOW }));
+    const made = unwrap(await createSchema({ adapter: storage, project }, name, { now: NOW }));
 
     ids[name.toLowerCase() as keyof typeof ids] = made.schema.id;
 
@@ -152,7 +152,9 @@ export async function stand(options: Options = {}) {
       },
     });
 
-    project = unwrap(await saveSchema(storage, made.project, schema, { now: NOW }));
+    project = unwrap(
+      await saveSchema({ adapter: storage, project: made.project }, schema, { now: NOW }),
+    );
   }
 
   const at = (file: string) => storage.join(project.dir, file);

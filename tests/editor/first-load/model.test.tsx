@@ -111,11 +111,21 @@ async function run(seed: number): Promise<void> {
   const size = 1 + pick(3);
 
   if (size === 1) {
-    ok(await deleteSchema(disk.inner, ok(await openProject(disk.inner, DIR)), Y.id));
+    ok(
+      await deleteSchema(
+        { adapter: disk.inner, project: ok(await openProject(disk.inner, DIR)) },
+        Y.id,
+      ),
+    );
   }
 
   if (size === 3) {
-    ok(await createSchema(disk.inner, ok(await openProject(disk.inner, DIR)), 'W'));
+    ok(
+      await createSchema(
+        { adapter: disk.inner, project: ok(await openProject(disk.inner, DIR)) },
+        'W',
+      ),
+    );
   }
 
   const files = folder(disk.inner, DIR);

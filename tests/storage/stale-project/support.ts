@@ -305,22 +305,30 @@ export class Window {
     return r;
   }
   async save(id: string, mark: string) {
-    const r = await saveSchema(this.st, this.project, schemaOf(id, this.name(id), mark), at);
+    const r = await saveSchema(
+      { adapter: this.st, project: this.project },
+      schemaOf(id, this.name(id), mark),
+      at,
+    );
 
     return this.keep(r, (done) => (done as unknown as { value: Project }).value);
   }
   async rename(id: string, name: string) {
-    const r = await renameSchema(this.st, this.project, id, name, at);
+    const r = await renameSchema(
+      { adapter: this.st, project: this.project },
+      { schemaId: id, name },
+      at,
+    );
 
     return this.keep(r, (done) => (done as unknown as { value: Project }).value);
   }
   async drop(id: string) {
-    const r = await deleteSchema(this.st, this.project, id, at);
+    const r = await deleteSchema({ adapter: this.st, project: this.project }, id, at);
 
     return this.keep(r, (done) => (done as unknown as { value: Project }).value);
   }
   async create(name: string) {
-    const r = await createSchema(this.st, this.project, name, at);
+    const r = await createSchema({ adapter: this.st, project: this.project }, name, at);
 
     return this.keep(
       r,
@@ -332,7 +340,11 @@ export class Window {
     return { kind: 'ours', file: contractsFileOf(this.fileOf(id)!) };
   }
   async contracts(id: string, path: string, base = this.ours(id)) {
-    const r = await saveContracts(this.st, this.project, id, contractsOf(id, path), base, at);
+    const r = await saveContracts(
+      { adapter: this.st, project: this.project },
+      { schemaId: id, doc: contractsOf(id, path), base },
+      at,
+    );
 
     return this.keep(
       r,
@@ -341,7 +353,7 @@ export class Window {
   }
   /** `file`: the contracts file the user was told about (G-51). */
   async startOver(id: string, file?: string) {
-    const r = await setAsideContracts(this.st, this.project, id, {
+    const r = await setAsideContracts({ adapter: this.st, project: this.project }, id, {
       ...at,
       ...(file === undefined ? {} : { file }),
     });
@@ -355,7 +367,7 @@ export class Window {
     return loadSchema(this.st, this.project, id);
   }
   loadContracts(id: string) {
-    return loadContracts(this.st, this.project, id);
+    return loadContracts({ adapter: this.st, project: this.project }, id);
   }
 }
 

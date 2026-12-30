@@ -12,7 +12,11 @@ afterEach(cleanup);
 
 async function seededProject(): Promise<Project> {
   const clock = { now: () => new Date('2026-03-05T12:00:00Z') };
-  const created = await createProject(new MemoryStorage(), '/projects', 'Row', clock);
+  const created = await createProject(
+    new MemoryStorage(),
+    { root: '/projects', name: 'Row' },
+    clock,
+  );
 
   if (!created.ok) {
     throw new Error('seed failed');

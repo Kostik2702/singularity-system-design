@@ -440,7 +440,7 @@ export type Screen = Awaited<ReturnType<typeof openScreen>>;
 /** X and its contracts as they are read out of the project that was opened. */
 export async function readBack(disk: TempDisk, project: Project) {
   const schema = ok(await loadSchema(disk, project, X.id));
-  const loaded = ok(await loadContracts(disk, project, X.id));
+  const loaded = ok(await loadContracts({ adapter: disk, project }, X.id));
 
   return {
     nodes: schema.nodes.map((n) => n.name),

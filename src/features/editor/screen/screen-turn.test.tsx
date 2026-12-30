@@ -44,13 +44,13 @@ afterEach(cleanup);
 describe('"to the projects", then "Export" (SSD-949, FR-10)', () => {
   it('the way out is off, and the next one goes', async () => {
     const storage = new ScriptedStorage(new MemoryStorage());
-    const created = await createProject(storage, '/p', 'Chat');
+    const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
     if (!created.ok) {
       throw new Error('setup');
     }
 
-    const next = await createSchema(storage, created.value, 'Alpha');
+    const next = await createSchema({ adapter: storage, project: created.value }, 'Alpha');
 
     if (!next.ok) {
       throw new Error('setup');
@@ -96,13 +96,13 @@ describe('"to the projects", then "Export" (SSD-949, FR-10)', () => {
 describe('"Export" pressed while the code of the contracts view comes (SSD-949, FR-11)', () => {
   it('is one window over the view, and once closed it does not come back', async () => {
     const storage = new ScriptedStorage(new MemoryStorage());
-    const created = await createProject(storage, '/p', 'Chat');
+    const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
     if (!created.ok) {
       throw new Error('setup');
     }
 
-    const first = await createSchema(storage, created.value, 'Alpha');
+    const first = await createSchema({ adapter: storage, project: created.value }, 'Alpha');
 
     if (!first.ok) {
       throw new Error('setup');
@@ -118,7 +118,7 @@ describe('"Export" pressed while the code of the contracts view comes (SSD-949, 
       edges: [{ id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } }],
       layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 } }, edges: {} },
     });
-    const saved = await saveSchema(storage, first.value.project, schema);
+    const saved = await saveSchema({ adapter: storage, project: first.value.project }, schema);
 
     if (!saved.ok) {
       throw new Error('setup');

@@ -114,7 +114,12 @@ function deleteListed(context: SessionContext, removal: SchemaRemoval) {
   const { storage, queue } = context;
 
   return queue.change(
-    (current) => deleteSchema(storage, current, removal.id, keptOptions(current, removal)),
+    (current) =>
+      deleteSchema(
+        { adapter: storage, project: current },
+        removal.id,
+        keptOptions(current, removal),
+      ),
     (value) => value,
   );
 }

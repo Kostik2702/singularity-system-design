@@ -117,8 +117,10 @@ const NOW = () => new Date(2020, 0, 2, 12);
 
 async function open(strict = false, cText?: string) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
-  const first = unwrap(await createSchema(storage, created, 'Alpha', { now: NOW }));
+  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }));
+  const first = unwrap(
+    await createSchema({ adapter: storage, project: created }, 'Alpha', { now: NOW }),
+  );
   const schema = blankSchema({
     id: first.schema.id,
     name: 'Alpha',
@@ -136,12 +138,15 @@ async function open(strict = false, cText?: string) {
       edges: { e1: { waypoints: [] }, e4: { waypoints: [] } },
     },
   });
-  const p1 = unwrap(await saveSchema(storage, first.project, schema, { now: NOW }));
-  const second = unwrap(await createSchema(storage, p1, 'Beta', { now: NOW }));
+  const p1 = unwrap(
+    await saveSchema({ adapter: storage, project: first.project }, schema, { now: NOW }),
+  );
+  const second = unwrap(
+    await createSchema({ adapter: storage, project: p1 }, 'Beta', { now: NOW }),
+  );
   const project = unwrap(
     await saveSchema(
-      storage,
-      second.project,
+      { adapter: storage, project: second.project },
       blankSchema({
         id: second.schema.id,
         name: 'Beta',

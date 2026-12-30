@@ -589,14 +589,14 @@ describe('the whole app, autosave off', () => {
   const C = { x: 168, y: 84 };
 
   async function addProject(root: string, name: string, schemas: string[]) {
-    let project = unwrap(await createProject(storage, root, name));
+    let project = unwrap(await createProject(storage, { root, name }));
 
     for (const title of schemas) {
-      const made = unwrap(await createSchema(storage, project, title));
+      const made = unwrap(await createSchema({ adapter: storage, project }, title));
       const schema = { ...sampleSchema(), id: made.schema.id, name: title };
 
       schema.layout.edges['e_1'] = { waypoints: BENDS.map((p) => ({ ...p })) };
-      project = unwrap(await saveSchema(storage, made.project, schema));
+      project = unwrap(await saveSchema({ adapter: storage, project: made.project }, schema));
     }
 
     const bends = async (index = 0): Promise<Point[]> => {
@@ -1022,8 +1022,8 @@ describe('the whole app, autosave off', () => {
 
   it('the text of a contract typed on the frozen screen does not reach the document or the disk', async () => {
     const root = await configure();
-    let project = unwrap(await createProject(storage, root, 'Alpha'));
-    const added = unwrap(await createSchema(storage, project, 'Main'));
+    let project = unwrap(await createProject(storage, { root, name: 'Alpha' }));
+    const added = unwrap(await createSchema({ adapter: storage, project }, 'Main'));
     const schema = blankSchema({
       id: added.schema.id,
       name: 'Main',
@@ -1040,7 +1040,7 @@ describe('the whole app, autosave off', () => {
       },
     });
 
-    project = unwrap(await saveSchema(storage, added.project, schema));
+    project = unwrap(await saveSchema({ adapter: storage, project: added.project }, schema));
     const file = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
     const text = serializeContracts({
       formatVersion: 1,

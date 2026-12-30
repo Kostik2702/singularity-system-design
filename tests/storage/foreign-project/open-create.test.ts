@@ -47,12 +47,12 @@ describe.each(KINDS)('S-8 another project comes while the project is created: %s
     const chat = inner.join(root, 'chat');
 
     st.before('readText', `chat/${MANIFEST}`, 1, () => lay(inner, chat, tree));
-    expect(await createProject(st, root, 'Chat', at)).toStrictEqual({
+    expect(await createProject(st, { root, name: 'Chat' }, at)).toStrictEqual({
       ok: false,
       error: { code: 'project_mismatch', path: inner.join(chat, MANIFEST) },
     });
     expect(await treeOf(inner, chat)).toEqual(tree);
-    const again = ok(await createProject(st, root, 'Chat', at));
+    const again = ok(await createProject(st, { root, name: 'Chat' }, at));
 
     expect(again.dir).toBe(inner.join(root, 'chat-2'));
     expect(await treeOf(inner, chat)).toEqual(tree);
@@ -78,7 +78,7 @@ it.each<[string, string, string]>([
     }
 
     st.before('readText', `chat/${MANIFEST}`, 1, () => lay(inner, chat, tree));
-    expect(await createProject(st, root, 'Chat', at)).toMatchObject({
+    expect(await createProject(st, { root, name: 'Chat' }, at)).toMatchObject({
       ok: false,
       error: { code: 'manifest_unreadable', reason },
     });
@@ -91,7 +91,7 @@ it('control: a creation that fails by itself still takes its empty folder away',
   const st = new Tap(inner);
 
   st.break('writeText', MANIFEST);
-  expect(await createProject(st, root, 'Chat', at)).toMatchObject({ ok: false });
+  expect(await createProject(st, { root, name: 'Chat' }, at)).toMatchObject({ ok: false });
   expect(await inner.list(root)).toEqual([]);
 });
 

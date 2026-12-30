@@ -37,10 +37,10 @@ const REMOVED = /was removed from the project outside this window/;
 
 async function stage(autosave = false) {
   const storage = new MemoryStorage();
-  let project = unwrap(await createProject(storage, '/p', 'Chat'));
+  let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
 
   for (const name of ['X', 'Z']) {
-    project = unwrap(await createSchema(storage, project, name)).project;
+    project = unwrap(await createSchema({ adapter: storage, project }, name)).project;
   }
 
   const MANIFEST = `${project.dir}/project.json`;

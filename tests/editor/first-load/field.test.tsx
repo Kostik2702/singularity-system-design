@@ -113,7 +113,12 @@ async function opened({ strict = false, only = false } = {}) {
   await putProject(disk.inner, DIR);
 
   if (!only) {
-    ok(await createSchema(disk.inner, ok(await openProject(disk.inner, DIR)), 'W'));
+    ok(
+      await createSchema(
+        { adapter: disk.inner, project: ok(await openProject(disk.inner, DIR)) },
+        'W',
+      ),
+    );
   }
 
   const reads = [disk.late('/x.json'), ...(strict ? [disk.late('/x.json')] : [])];

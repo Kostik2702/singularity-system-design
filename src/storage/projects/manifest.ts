@@ -1,5 +1,4 @@
 import type { ProjectSchemaEntry, ProjectFile } from '@/common/types/model/schema/project-file';
-import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
   ManifestChange,
   ManifestMerge,
@@ -29,12 +28,11 @@ export { manifestPath, readManifestOnDisk, readProject } from './manifest-read';
 
 /** `writeChangedManifest` of a copy that has nothing to tell of but the entry it deletes. */
 export function writeManifest(
-  adapter: StorageAdapter,
-  dir: string,
+  place: ProjectPlace,
   manifest: ProjectFile,
   removedId?: string,
 ): Promise<ProjectResult<Project>> {
-  return writeChangedManifest({ adapter, dir }, manifest, { removedId });
+  return writeChangedManifest(place, manifest, { removedId });
 }
 
 /**

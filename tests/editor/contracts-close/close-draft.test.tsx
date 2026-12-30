@@ -148,8 +148,8 @@ const message = (id: string, name: string, extra: Record<string, unknown>) => ({
 /** A -e2-> Q -e3-> C. peer === 'OrderCreated' -> a group of two (same name and body). */
 async function setup(autosave: boolean, peer: string) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  let project = unwrap(await createProject(storage, '/p', 'Chat'));
-  const added = unwrap(await createSchema(storage, project, 'Alpha'));
+  let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
+  const added = unwrap(await createSchema({ adapter: storage, project }, 'Alpha'));
 
   project = added.project;
   const schema = blankSchema({
@@ -182,7 +182,7 @@ async function setup(autosave: boolean, peer: string) {
     },
   });
 
-  project = unwrap(await saveSchema(storage, project, schema));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
 
   await storage.writeText(
@@ -473,7 +473,7 @@ describe('SSD-568 return: a second close request after the first one kept the wi
 
     await rig.enter();
     await rig.typeX();
-    rig.storage.failOn('writeText', (p) => p === rig.cPath, 1);
+    rig.storage.failOn('writeText', { match: (p) => p === rig.cPath, times: 1 });
     const first = requestClose();
 
     await screen.findByTestId('close-guard-dialog');

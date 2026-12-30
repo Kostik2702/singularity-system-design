@@ -31,7 +31,7 @@ async function projectWith(
   listed: readonly string[],
   onDisk: readonly string[],
 ) {
-  const created = unwrap(await createProject(storage, ROOT, 'Chat App', at(T0)));
+  const created = unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0)));
   const schemas: ProjectSchemaEntry[] = listed.map((file, i) => ({
     id: `sch_${i}`,
     file,
@@ -129,7 +129,7 @@ describe.each(FOLDED_PAIRS)('paths compare as APFS folds them: %s and %s', (wide
       const c = contractsFileOf(deleted);
 
       await storage.writeText(`${SCHEMAS}/${c}`, 'contracts of the live schema');
-      unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
+      unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
       expect(await storage.readText(`${SCHEMAS}/${c}`)).toBe('contracts of the live schema');
     },
   );
@@ -139,7 +139,7 @@ describe.each(FOLDED_PAIRS)('paths compare as APFS folds them: %s and %s', (wide
     const project = await projectWith(storage, [`schemas/${wide}.json`, 'schemas/b.json'], []);
 
     await storage.writeText(`${SCHEMAS}/${wide}.contracts.json`, 'x');
-    unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
     expect(await names(storage)).toEqual([]);
   });
 
@@ -153,7 +153,7 @@ describe.each(FOLDED_PAIRS)('paths compare as APFS folds them: %s and %s', (wide
     async (_, listed, onDisk) => {
       const storage = new MemoryStorage();
       const project = await projectWith(storage, listed, onDisk);
-      const made = unwrap(await createSchema(storage, project, plain, at(T0)));
+      const made = unwrap(await createSchema({ adapter: storage, project }, plain, at(T0)));
 
       expect(made.project.manifest.schemas.at(-1)!.file).toBe(`schemas/${plain}-2.json`);
     },
@@ -186,7 +186,7 @@ describe.each(ALIASES)('one name on APFS: %s and %s', (entryForm, fileForm) => {
       `${SCHEMAS}/${fileForm}.contracts.json`,
       'contracts of the live schema',
     );
-    unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
     expect(await storage.readText(`${SCHEMAS}/${fileForm}.contracts.json`)).toBe(
       'contracts of the live schema',
     );
@@ -203,7 +203,7 @@ describe.each(['stra\u1e9ee', 'stra\u00dfe'])(
         [`schemas/${existing}.json`],
         [`${existing}.json`],
       );
-      const made = unwrap(await createSchema(storage, project, 'strasse', at(T0)));
+      const made = unwrap(await createSchema({ adapter: storage, project }, 'strasse', at(T0)));
 
       expect(made.project.manifest.schemas.at(-1)!.file).toBe('schemas/strasse-2.json');
       expect(await storage.readText(`${SCHEMAS}/${existing}.json`)).toBe(
@@ -217,9 +217,9 @@ describe.each(['stra\u1e9ee', 'stra\u00dfe'])(
 describe('createSchema and the contracts files', () => {
   it('writes the schema file only: no contracts file is created (FR-96)', async () => {
     const storage = new MemoryStorage();
-    const project = unwrap(await createProject(storage, ROOT, 'Chat App', at(T0)));
+    const project = unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0)));
 
-    unwrap(await createSchema(storage, project, 'Orders', at(T0)));
+    unwrap(await createSchema({ adapter: storage, project }, 'Orders', at(T0)));
     expect(await names(storage)).toEqual(['orders.json']);
   });
 
@@ -231,7 +231,7 @@ describe('createSchema and the contracts files', () => {
   ] as const)('does not give a name taken by %s', async (_n, listed, onDisk) => {
     const storage = new MemoryStorage();
     const project = await projectWith(storage, listed, onDisk);
-    const made = unwrap(await createSchema(storage, project, 'Foo', at(T0)));
+    const made = unwrap(await createSchema({ adapter: storage, project }, 'Foo', at(T0)));
 
     expect(made.project.manifest.schemas.at(-1)!.file).toBe('schemas/foo-2.json');
     expect(await storage.exists(`${SCHEMAS}/foo.json`)).toBe(false);
@@ -241,7 +241,7 @@ describe('createSchema and the contracts files', () => {
   it('skips every taken number: foo, foo-2 are both the owners of a contracts file', async () => {
     const storage = new MemoryStorage();
     const project = await projectWith(storage, [], ['foo.contracts.json', 'foo-2.contracts.json']);
-    const made = unwrap(await createSchema(storage, project, 'Foo', at(T0)));
+    const made = unwrap(await createSchema({ adapter: storage, project }, 'Foo', at(T0)));
 
     expect(made.project.manifest.schemas.at(-1)!.file).toBe('schemas/foo-3.json');
   });
@@ -256,7 +256,7 @@ describe('createSchema and the contracts files', () => {
     async (listed, title, expected) => {
       const storage = new MemoryStorage();
       const project = await projectWith(storage, [listed], []);
-      const made = unwrap(await createSchema(storage, project, title, at(T0)));
+      const made = unwrap(await createSchema({ adapter: storage, project }, title, at(T0)));
 
       expect(made.project.manifest.schemas.at(-1)!.file).toBe(expected);
       const files = made.project.manifest.schemas.map((e) => contractsFileOf(e.file.toLowerCase()));
@@ -268,7 +268,7 @@ describe('createSchema and the contracts files', () => {
   it('the pair schemas/a and schemas/a.json (one contracts file) holds a, a-2 free is a-2', async () => {
     const storage = new MemoryStorage();
     const project = await projectWith(storage, ['schemas/a'], ['a']);
-    const made = unwrap(await createSchema(storage, project, 'A', at(T0)));
+    const made = unwrap(await createSchema({ adapter: storage, project }, 'A', at(T0)));
 
     expect(made.project.manifest.schemas.at(-1)!.file).toBe('schemas/a-2.json');
   });
@@ -276,7 +276,7 @@ describe('createSchema and the contracts files', () => {
   it('a name that nobody holds is still the plain one; copies .bak.json do not hold a name', async () => {
     const storage = new MemoryStorage();
     const project = await projectWith(storage, [], ['bar.contracts.20261218T102030Z.bak.json']);
-    const made = unwrap(await createSchema(storage, project, 'Bar', at(T0)));
+    const made = unwrap(await createSchema({ adapter: storage, project }, 'Bar', at(T0)));
 
     expect(made.project.manifest.schemas.at(-1)!.file).toBe('schemas/bar.json');
   });
@@ -302,7 +302,7 @@ describe('deleteSchema and the contracts file', () => {
 
   it('removes the entry, the schema file and the contracts file, in this order', async () => {
     const { storage, project } = await setup();
-    const result = unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
+    const result = unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
 
     expect(result.manifest.schemas.map((entry) => entry.id)).toEqual(['sch_1']);
     expect(await names(storage)).toEqual(['other.json']);
@@ -316,15 +316,15 @@ describe('deleteSchema and the contracts file', () => {
   it('is fine without a contracts file', async () => {
     const { storage, project } = await setup(['orders.json']);
 
-    unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
     expect(await names(storage)).toEqual(['other.json']);
   });
 
   it('a failed removal of the contracts file does not fail the deletion; the next open leaves it (SSD-804)', async () => {
     const { storage, project } = await setup();
 
-    storage.failOn('remove', (path) => path.endsWith('orders.contracts.json'));
-    const result = unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
+    storage.failOn('remove', { match: (path) => path.endsWith('orders.contracts.json') });
+    const result = unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
 
     expect(result.manifest.schemas.map((entry) => entry.id)).toEqual(['sch_1']);
     expect(await names(storage)).toEqual(['orders.contracts.json', 'other.json']);
@@ -337,16 +337,18 @@ describe('deleteSchema and the contracts file', () => {
   it('a failed removal of the schema file does not keep the contracts file', async () => {
     const { storage, project } = await setup();
 
-    storage.failOn('remove', (path) => path.endsWith('orders.json'));
-    unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
+    storage.failOn('remove', { match: (path) => path.endsWith('orders.json') });
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
     expect(await names(storage)).toEqual(['orders.json', 'other.json']);
   });
 
   it('writes project.json first: when it fails nothing is removed', async () => {
     const { storage, project } = await setup();
 
-    storage.failOn('writeText', `${DIR}/project.json`);
-    expect(await deleteSchema(storage, project, 'sch_0', at(T0))).toMatchObject({ ok: false });
+    storage.failOn('writeText', { match: `${DIR}/project.json` });
+    expect(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0))).toMatchObject({
+      ok: false,
+    });
     expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json', 'other.json']);
   });
 
@@ -360,7 +362,7 @@ describe('deleteSchema and the contracts file', () => {
 
     // the contracts of the deleted schema itself: the name alone keeps them
     await storage.writeText(`${SCHEMAS}/orders.contracts.json`, contractsText('sch_0'));
-    unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
     expect(await names(storage)).toEqual(['orders.contracts.json']);
   });
 
@@ -374,7 +376,7 @@ describe('deleteSchema and the contracts file', () => {
 
     // the contracts of the deleted schema itself: the name alone keeps them
     await storage.writeText(`${SCHEMAS}/orders.contracts.json`, contractsText('sch_0'));
-    unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
     expect(await names(storage)).toEqual(['orders.contracts.json']);
   });
 });
@@ -395,7 +397,7 @@ describe('deleteSchema keeps a contracts file that a schema still in the project
     const c = contractsFileOf(deleted).slice('schemas/'.length);
 
     await storage.writeText(`${SCHEMAS}/${c}`, 'contracts of the live schema');
-    unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
     expect(await storage.readText(`${SCHEMAS}/${c}`)).toBe('contracts of the live schema');
   });
 
@@ -404,7 +406,7 @@ describe('deleteSchema keeps a contracts file that a schema still in the project
     const project = await projectWith(storage, ['schemas/a.json', 'schemas/b.json'], []);
 
     await storage.writeText(`${SCHEMAS}/a.contracts.json`, 'x');
-    unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
     expect(await names(storage)).toEqual([]);
   });
 });
@@ -434,7 +436,7 @@ describe('deleteSchema looks inside the contracts file before it removes it (FR-
   it('the contracts of a live schema under the name of the deleted one stay, read once', async () => {
     const { storage, project } = await setup(contractsText('sch_0'));
 
-    unwrap(await deleteSchema(storage, project, 'sch_1', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_1', at(T0)));
     expect(storage.log.filter((c) => c.path === C).map((c) => c.op)).toEqual(['readBytes']);
     expect(
       storage.log.filter((c) => c.path === `${DIR}/project.json` && c.op === 'readText'),
@@ -450,7 +452,7 @@ describe('deleteSchema looks inside the contracts file before it removes it (FR-
       manifest: { ...project.manifest, schemas: project.manifest.schemas.slice(1) },
     };
 
-    unwrap(await deleteSchema(storage, stale, 'sch_1', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project: stale }, 'sch_1', at(T0)));
     expect(await storage.readText(C)).toBe(contractsText('sch_0'));
   });
 
@@ -462,7 +464,7 @@ describe('deleteSchema looks inside the contracts file before it removes it (FR-
     const renamed = { ...project, manifest: { ...project.manifest, schemas } };
 
     await storage.writeText(`${DIR}/project.json`, serializeProject(renamed.manifest));
-    unwrap(await deleteSchema(storage, renamed, 'sch_1', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project: renamed }, 'sch_1', at(T0)));
     expect(await storage.readText(C)).toBe(contractsText('sch_\uFFFD'));
   });
 
@@ -479,7 +481,7 @@ describe('deleteSchema looks inside the contracts file before it removes it (FR-
   ])('a file %s goes with the schema', async (_label, content) => {
     const { storage, project } = await setup(content);
 
-    unwrap(await deleteSchema(storage, project, 'sch_1', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_1', at(T0)));
     expect(await names(storage)).toEqual(['a.json']);
   });
 
@@ -492,7 +494,7 @@ describe('deleteSchema looks inside the contracts file before it removes it (FR-
     ['of a gone schema with the deleted id as `id`', '{"id":"sch_1","schemaId":"sch_gone"}'],
   ])('a file %s stays byte for byte, no copy (FR-4, SSD-804)', async (_label, content) => {
     const { storage, project } = await setup(content);
-    const deleted = unwrap(await deleteSchema(storage, project, 'sch_1', at(T0)));
+    const deleted = unwrap(await deleteSchema({ adapter: storage, project }, 'sch_1', at(T0)));
 
     expect(deleted.manifest.schemas.map((e) => e.id)).toEqual(['sch_0']);
     expect(await names(storage)).toEqual(['a.json', 'b.contracts.json']);
@@ -504,8 +506,8 @@ describe('deleteSchema looks inside the contracts file before it removes it (FR-
     async (id) => {
       const { storage, project } = await setup(contractsText(id));
 
-      storage.failOn('readBytes', C);
-      const deleted = unwrap(await deleteSchema(storage, project, 'sch_1', at(T0)));
+      storage.failOn('readBytes', { match: C });
+      const deleted = unwrap(await deleteSchema({ adapter: storage, project }, 'sch_1', at(T0)));
 
       expect(deleted.manifest.schemas.map((e) => e.id)).toEqual(['sch_0']);
       expect(await names(storage)).toEqual(['a.json', 'b.contracts.json']);
@@ -520,7 +522,7 @@ describe('deleteSchema looks inside the contracts file before it removes it (FR-
     await storage.remove(C);
     await storage.mkdir(C);
     await storage.writeText(`${C}/keep.txt`, 'keep');
-    unwrap(await deleteSchema(storage, project, 'sch_1', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_1', at(T0)));
     unwrap(await openProject(storage, DIR));
     expect(await storage.readText(`${C}/keep.txt`)).toBe('keep');
   });
@@ -537,7 +539,13 @@ describe('renameSchema and the contracts file', () => {
     );
     await storage.writeText(`${SCHEMAS}/orders.contracts.json`, 'text of orders.contracts.json');
     storage.log.length = 0;
-    const renamed = unwrap(await renameSchema(storage, project, 'sch_0', 'Invoices', at(T0)));
+    const renamed = unwrap(
+      await renameSchema(
+        { adapter: storage, project },
+        { schemaId: 'sch_0', name: 'Invoices' },
+        at(T0),
+      ),
+    );
 
     expect(renamed.manifest.schemas[0]).toMatchObject({
       file: 'schemas/orders.json',

@@ -109,7 +109,7 @@ describe('ProjectsScreen: список', () => {
   it('пока список читается: «Loading projects…», блока папки ещё нет; после загрузки он есть, пояснение про смену папки видно', async () => {
     const storage = new MemoryStorage();
 
-    await createProject(storage, ROOT, 'Alpha');
+    await createProject(storage, { root: ROOT, name: 'Alpha' });
     setup({ storage });
     expect(screen.getByText('Loading projects…')).toBeTruthy();
     expect(screen.queryByTestId('projects-root')).toBeNull();
@@ -124,7 +124,7 @@ describe('ProjectsScreen: список', () => {
   it('фокус после загрузки на первой открываемой строке (сломанная выше не берётся), не на body', async () => {
     const storage = new MemoryStorage();
 
-    await createProject(storage, ROOT, 'Alpha');
+    await createProject(storage, { root: ROOT, name: 'Alpha' });
     await storage.mkdir(storage.join(ROOT, 'broken'));
     await storage.writeText(storage.join(ROOT, 'broken', 'project.json'), '{ not json');
     setup({ storage });
@@ -138,8 +138,8 @@ describe('ProjectsScreen: список', () => {
     const storage = new MemoryStorage();
     const at = (iso: string) => ({ now: () => new Date(iso) });
 
-    await createProject(storage, ROOT, 'Old', at('2026-01-01T00:00:00Z'));
-    await createProject(storage, ROOT, 'Fresh', at('2026-02-01T00:00:00Z'));
+    await createProject(storage, { root: ROOT, name: 'Old' }, at('2026-01-01T00:00:00Z'));
+    await createProject(storage, { root: ROOT, name: 'Fresh' }, at('2026-02-01T00:00:00Z'));
     setup({ storage });
     await waitFor(() => expect(rows()).toHaveLength(2));
     expect(rows().map((r) => r.textContent)).toEqual([
@@ -150,27 +150,27 @@ describe('ProjectsScreen: список', () => {
 
   async function seedCounts(storage: MemoryStorage) {
     const clock = { now: () => new Date('2026-03-05T12:00:00Z') };
-    const none = await createProject(storage, ROOT, 'Zero', clock);
-    const one = await createProject(storage, ROOT, 'One', clock);
-    const two = await createProject(storage, ROOT, 'Two', clock);
+    const none = await createProject(storage, { root: ROOT, name: 'Zero' }, clock);
+    const one = await createProject(storage, { root: ROOT, name: 'One' }, clock);
+    const two = await createProject(storage, { root: ROOT, name: 'Two' }, clock);
 
     if (!none.ok || !one.ok || !two.ok) {
       throw new Error('seed failed');
     }
 
-    const one1 = await createSchema(storage, one.value, 'S1', clock);
+    const one1 = await createSchema({ adapter: storage, project: one.value }, 'S1', clock);
 
     if (!one1.ok) {
       throw new Error('seed failed');
     }
 
-    const two1 = await createSchema(storage, two.value, 'S1', clock);
+    const two1 = await createSchema({ adapter: storage, project: two.value }, 'S1', clock);
 
     if (!two1.ok) {
       throw new Error('seed failed');
     }
 
-    const two2 = await createSchema(storage, two1.value.project, 'S2', clock);
+    const two2 = await createSchema({ adapter: storage, project: two1.value.project }, 'S2', clock);
 
     if (!two2.ok) {
       throw new Error('seed failed');
@@ -303,7 +303,7 @@ describe('ProjectsScreen: создание', () => {
   it('повтор имени (без учёта регистра и краевых пробелов): предупреждение, «Create» активна, создание удаётся; для уникального имени и имени сломанного проекта предупреждения нет', async () => {
     const storage = new MemoryStorage();
 
-    await createProject(storage, ROOT, 'Shop');
+    await createProject(storage, { root: ROOT, name: 'Shop' });
     await storage.mkdir(storage.join(ROOT, 'broken'));
     await storage.writeText(storage.join(ROOT, 'broken', 'project.json'), '{ not json');
     const { onOpen } = setup({ storage });
@@ -357,7 +357,7 @@ describe('ProjectsScreen: открытие', () => {
   it('щелчок и Enter по строке вызывают onOpen с этим проектом', async () => {
     const storage = new MemoryStorage();
 
-    await createProject(storage, ROOT, 'Alpha');
+    await createProject(storage, { root: ROOT, name: 'Alpha' });
     const { onOpen } = setup({ storage });
     const row = (await screen.findAllByTestId('project-row'))[0]!;
 
@@ -377,7 +377,7 @@ describe('ProjectsScreen: повреждённый проект', () => {
   async function withBroken() {
     const storage = new MemoryStorage();
 
-    await createProject(storage, ROOT, 'Good');
+    await createProject(storage, { root: ROOT, name: 'Good' });
     await storage.mkdir(storage.join(ROOT, 'broken'));
     await storage.writeText(storage.join(ROOT, 'broken', 'project.json'), '{ not json');
 
@@ -439,7 +439,7 @@ describe('ProjectsScreen: повреждённый проект', () => {
   it('проект новее версии формата: своя пометка, не «повреждён», не открывается; целый сосед открывается', async () => {
     const storage = new MemoryStorage();
 
-    await createProject(storage, ROOT, 'Good');
+    await createProject(storage, { root: ROOT, name: 'Good' });
     await storage.mkdir(storage.join(ROOT, 'future'));
     await storage.writeText(storage.join(ROOT, 'future', 'project.json'), '{ "formatVersion": 2 }');
     const { onOpen } = setup({ storage });
@@ -467,8 +467,8 @@ describe('ProjectsScreen: папка проектов', () => {
   it('показывает путь; выбор новой папки перечитывает список из неё', async () => {
     const storage = new MemoryStorage();
 
-    await createProject(storage, ROOT, 'Old one');
-    await createProject(storage, '/other', 'New one');
+    await createProject(storage, { root: ROOT, name: 'Old one' });
+    await createProject(storage, { root: '/other', name: 'New one' });
     setup({ storage, pick: '/other' });
     await screen.findByText(/Old one/);
     expect(screen.getByTestId('projects-root').textContent).toBe(ROOT);
@@ -481,7 +481,7 @@ describe('ProjectsScreen: папка проектов', () => {
   it('отмена выбора (null) ничего не меняет', async () => {
     const storage = new MemoryStorage();
 
-    await createProject(storage, ROOT, 'Old one');
+    await createProject(storage, { root: ROOT, name: 'Old one' });
     const { updateSettingsSpy } = setup({ storage, pick: null });
 
     await screen.findByText(/Old one/);
@@ -495,7 +495,7 @@ describe('ProjectsScreen: папка проектов', () => {
   it('выбор той же папки не сохраняет настройку', async () => {
     const storage = new MemoryStorage();
 
-    await createProject(storage, ROOT, 'Old one');
+    await createProject(storage, { root: ROOT, name: 'Old one' });
     const { updateSettingsSpy } = setup({ storage, pick: ROOT });
 
     await screen.findByText(/Old one/);
@@ -532,7 +532,7 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     const storage = new MemoryStorage();
 
     for (const name of ['Shop', 'Shop', 'Blog']) {
-      await createProject(storage, ROOT, name);
+      await createProject(storage, { root: ROOT, name });
     }
 
     setup({ storage });
@@ -554,7 +554,7 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     const storage = new MemoryStorage();
 
     for (const name of ['Shop', 'shop', ' SHOP ']) {
-      await createProject(storage, ROOT, name);
+      await createProject(storage, { root: ROOT, name });
     }
 
     setup({ storage });
@@ -569,7 +569,7 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     const storage = new MemoryStorage();
 
     for (const name of ['Solo', 'Solo']) {
-      await createProject(storage, ROOT, name);
+      await createProject(storage, { root: ROOT, name });
     }
 
     setup({ storage });
@@ -595,7 +595,7 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     const long = 'x'.repeat(70);
 
     for (const name of [long, long]) {
-      await createProject(storage, ROOT, name);
+      await createProject(storage, { root: ROOT, name });
     }
 
     setup({ storage });
@@ -622,7 +622,7 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     const storage = new MemoryStorage();
 
     for (const name of ['Shop', 'Shop']) {
-      await createProject(storage, ROOT, name);
+      await createProject(storage, { root: ROOT, name });
     }
 
     setup({ storage });
@@ -639,7 +639,7 @@ describe('ProjectsScreen: одноимённые проекты', () => {
   it('пробел на стыке частей имени папки сохраняется (white-space: pre у обеих частей)', async () => {
     const storage = new MemoryStorage();
 
-    await createProject(storage, ROOT, 'Shop');
+    await createProject(storage, { root: ROOT, name: 'Shop' });
     const manifest = await storage.readText(storage.join(ROOT, 'shop', 'project.json'));
     const seam = storage.join(ROOT, 'project backup01');
 

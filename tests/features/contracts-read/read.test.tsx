@@ -194,7 +194,7 @@ const CASES: Record<string, BlockCase> = {
     arrange: async () => {
       const w = await world();
 
-      w.storage.failOn('readText', (p) => p === w.cPath, Infinity);
+      w.storage.failOn('readText', { match: (p) => p === w.cPath, times: Infinity });
 
       return w;
     },

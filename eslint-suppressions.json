@@ -3159,26 +3159,11 @@
       "count": 1
     }
   },
-  "src/storage/migrations/index.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/storage/projects/contracts-lazy.test.ts": {
     "local/no-ticket-in-comment": {
       "count": 1
     },
     "local/type-parameter-name": {
-      "count": 1
-    }
-  },
-  "src/storage/projects/contracts-save.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/storage/projects/contracts-set-aside.ts": {
-    "max-params": {
       "count": 1
     }
   },
@@ -3229,9 +3214,6 @@
     "local/max-test-expects": {
       "count": 1
     },
-    "local/named-argument": {
-      "count": 1
-    },
     "local/no-await-in-condition": {
       "count": 2
     },
@@ -3245,32 +3227,12 @@
       "count": 2
     }
   },
-  "src/storage/projects/contracts.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/storage/projects/create-orphan.test.ts": {
     "id-length": {
       "count": 5
     },
     "local/function-declaration": {
       "count": 3
-    }
-  },
-  "src/storage/projects/create-project.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/storage/projects/create-schema.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/storage/projects/delete-schema.ts": {
-    "max-params": {
-      "count": 1
     }
   },
   "src/storage/projects/foreign-project.test.ts": {
@@ -3335,11 +3297,6 @@
       "count": 1
     }
   },
-  "src/storage/projects/manifest-merge.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/storage/projects/manifest-unreadable.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
@@ -3367,11 +3324,6 @@
     "local/no-ticket-in-comment": {
       "count": 2
     },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/storage/projects/manifest.ts": {
     "max-params": {
       "count": 1
     }
@@ -3419,9 +3371,6 @@
     "local/max-test-lines": {
       "count": 1
     },
-    "local/named-argument": {
-      "count": 2
-    },
     "local/no-await-in-condition": {
       "count": 2
     },
@@ -3436,16 +3385,6 @@
     },
     "max-params": {
       "count": 4
-    }
-  },
-  "src/storage/projects/rename-schema.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/storage/projects/save-schema.ts": {
-    "max-params": {
-      "count": 1
     }
   },
   "src/storage/projects/shared-file.test.ts": {
@@ -3576,9 +3515,6 @@
   "src/storage/testing/scripted-storage.test.ts": {
     "local/function-declaration": {
       "count": 1
-    },
-    "local/named-argument": {
-      "count": 3
     }
   },
   "src/storage/testing/scripted-storage.ts": {
@@ -3586,9 +3522,6 @@
       "count": 3
     },
     "local/function-declaration": {
-      "count": 1
-    },
-    "max-params": {
       "count": 1
     }
   },
@@ -13022,9 +12955,6 @@
     "local/function-declaration": {
       "count": 3
     },
-    "local/named-argument": {
-      "count": 1
-    },
     "local/no-ticket-in-comment": {
       "count": 1
     }
@@ -13404,7 +13334,7 @@
       "count": 1
     },
     "local/named-argument": {
-      "count": 5
+      "count": 4
     },
     "local/no-russian-comment": {
       "count": 4

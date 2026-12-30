@@ -76,16 +76,20 @@ const isManifest = (path: string) => path.endsWith('/project.json');
 
 /** Every write of a schema file from now on refuses. */
 const failSchemaWrites = (storage: TestStorage) =>
-  storage.failOn('writeText', isSchemaFile, Infinity, new Error('disk full'));
+  storage.failOn('writeText', {
+    match: isSchemaFile,
+    times: Infinity,
+    error: new Error('disk full'),
+  });
 
 /** Every read of `project.json` from now on refuses. */
 const failManifestReads = (storage: TestStorage) =>
-  storage.failOn('readText', isManifest, Infinity, new Error('disk gone'));
+  storage.failOn('readText', { match: isManifest, times: Infinity, error: new Error('disk gone') });
 
 const OLD_DATE = () => new Date(2020, 0, 2, 12);
 
 async function makeProject(storage: TestStorage, names: string[]): Promise<Project> {
-  const created = await createProject(storage, '/p', 'Chat', { now: OLD_DATE });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: OLD_DATE });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -94,7 +98,7 @@ async function makeProject(storage: TestStorage, names: string[]): Promise<Proje
   let project = created.value;
 
   for (const name of names) {
-    const next = await createSchema(storage, project, name, { now: OLD_DATE });
+    const next = await createSchema({ adapter: storage, project }, name, { now: OLD_DATE });
 
     if (!next.ok) {
       throw new Error('setup');
@@ -217,7 +221,9 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   it('lists the schemas of the disk, not those of the snapshot it was given', async () => {
     const storage = newStorage();
     const stale = await makeProject(storage, []);
-    const current = await createSchema(storage, stale, 'Alpha', { now: OLD_DATE });
+    const current = await createSchema({ adapter: storage, project: stale }, 'Alpha', {
+      now: OLD_DATE,
+    });
 
     if (!current.ok) {
       throw new Error('setup');
@@ -234,7 +240,9 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   it('shows loading, without the invitation to create a schema, until the read ends', async () => {
     const storage = newStorage();
     const stale = await makeProject(storage, []);
-    const current = await createSchema(storage, stale, 'Alpha', { now: OLD_DATE });
+    const current = await createSchema({ adapter: storage, project: stale }, 'Alpha', {
+      now: OLD_DATE,
+    });
 
     if (!current.ok) {
       throw new Error('setup');
@@ -385,7 +393,11 @@ describe('EditorScreen: the frame without a sheet (UX-07)', () => {
     const storage = newStorage();
     const project = await makeProject(storage, ['Alpha']);
 
-    storage.failOn('readText', isSchemaFile, Infinity, new Error('disk gone'));
+    storage.failOn('readText', {
+      match: isSchemaFile,
+      times: Infinity,
+      error: new Error('disk gone'),
+    });
     render(
       <Host
         storage={storage}
@@ -1046,19 +1058,21 @@ describe('EditorScreen: the date in the stamp', () => {
 
   it('saving schema A leaves the date of schema B alone', async () => {
     const storage = newStorage();
-    const created = await createProject(storage, '/p', 'Chat', { now: OLD_DATE });
+    const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: OLD_DATE });
 
     if (!created.ok) {
       throw new Error('setup');
     }
 
-    const a = await createSchema(storage, created.value, 'Alpha', { now: OLD_DATE });
+    const a = await createSchema({ adapter: storage, project: created.value }, 'Alpha', {
+      now: OLD_DATE,
+    });
 
     if (!a.ok) {
       throw new Error('setup');
     }
 
-    const b = await createSchema(storage, a.value.project, 'Beta', {
+    const b = await createSchema({ adapter: storage, project: a.value.project }, 'Beta', {
       now: () => new Date(2021, 2, 5, 12),
     });
 
@@ -1086,13 +1100,15 @@ describe('EditorScreen: the date in the stamp', () => {
 
   it('a project written before the field existed shows the date of the project', async () => {
     const storage = newStorage();
-    const created = await createProject(storage, '/p', 'Chat', { now: OLD_DATE });
+    const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: OLD_DATE });
 
     if (!created.ok) {
       throw new Error('setup');
     }
 
-    const a = await createSchema(storage, created.value, 'Alpha', { now: OLD_DATE });
+    const a = await createSchema({ adapter: storage, project: created.value }, 'Alpha', {
+      now: OLD_DATE,
+    });
 
     if (!a.ok) {
       throw new Error('setup');

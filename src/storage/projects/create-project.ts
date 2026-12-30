@@ -1,4 +1,5 @@
 import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { NewProject } from '@/common/types/storage/create-project';
 import type { ClockOptions, Project, ProjectResult } from '@/common/types/storage/project';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { ID_PREFIX, PROJECT_FORMAT_VERSION, newId } from '@/model';
@@ -9,8 +10,7 @@ import { SCHEMAS_DIR } from './schema-path';
 
 export async function createProject(
   adapter: StorageAdapter,
-  root: string,
-  name: string,
+  { root, name }: NewProject,
   options?: ClockOptions,
 ): Promise<ProjectResult<Project>> {
   const title = cleanName(name);
@@ -54,14 +54,17 @@ export async function createProject(
 
   const now = timestamp(options);
   // project.json goes last: until it exists the folder is not a project and `listProjects` skips it.
-  const written = await writeManifest(adapter, dir, {
-    formatVersion: PROJECT_FORMAT_VERSION,
-    id: newId(ID_PREFIX.project),
-    name: title,
-    createdAt: now,
-    updatedAt: now,
-    schemas: [],
-  });
+  const written = await writeManifest(
+    { adapter, dir },
+    {
+      formatVersion: PROJECT_FORMAT_VERSION,
+      id: newId(ID_PREFIX.project),
+      name: title,
+      createdAt: now,
+      updatedAt: now,
+      schemas: [],
+    },
+  );
   // refused for a `project.json` that was found there: the folder is another writer's, nothing of it is removed
   const found: string[] = [PROJECT_ERROR.projectMismatch, PROJECT_ERROR.manifestUnreadable];
 

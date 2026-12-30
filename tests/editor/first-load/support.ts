@@ -124,7 +124,7 @@ export async function readingX({
 
   if (schemas === 'XYW') {
     const project = ok(await openProject(disk.inner, DIR));
-    const made = ok(await createSchema(disk.inner, project, 'W'));
+    const made = ok(await createSchema({ adapter: disk.inner, project }, 'W'));
 
     Object.assign(w, made.project.manifest.schemas.at(-1));
   }
@@ -142,7 +142,12 @@ export async function readingX({
   };
 
   for (const gone of goneSchemas()) {
-    ok(await deleteSchema(disk.inner, ok(await openProject(disk.inner, DIR)), gone.id));
+    ok(
+      await deleteSchema(
+        { adapter: disk.inner, project: ok(await openProject(disk.inner, DIR)) },
+        gone.id,
+      ),
+    );
   }
 
   await prepare?.(disk);

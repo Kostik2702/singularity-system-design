@@ -22,7 +22,7 @@ function deferred() {
 
 async function setup() {
   const storage = new MemoryStorage();
-  const created = await createProject(storage, '/p', 'Chat', { now: NOW });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW });
 
   if (!created.ok) {
     throw new Error('setup');

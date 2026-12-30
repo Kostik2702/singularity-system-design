@@ -12,11 +12,11 @@ const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 /** `Orders`, `Payments` and `Stock`; the files of the first two swapped before `open` is opened. */
 async function swapped(open: 'Orders' | 'Stock') {
   const storage = new MemoryStorage();
-  let project = unwrap(await createProject(storage, '/p', 'Shop'));
+  let project = unwrap(await createProject(storage, { root: '/p', name: 'Shop' }));
   const ids: Record<string, string> = {};
 
   for (const name of ['Orders', 'Payments', 'Stock']) {
-    const made = unwrap(await createSchema(storage, project, name));
+    const made = unwrap(await createSchema({ adapter: storage, project }, name));
 
     project = made.project;
     ids[name] = made.schema.id;

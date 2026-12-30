@@ -104,9 +104,9 @@ async function world(kind: 'memory' | 'disk'): Promise<W> {
   worlds.push(b);
   const inner = b.adapter;
   const st = new ScriptedStorage(inner);
-  let p = ok(await createProject(st, b.root, 'Proj', at(T0)));
+  let p = ok(await createProject(st, { root: b.root, name: 'Proj' }, at(T0)));
 
-  p = ok(await createSchema(st, p, 'A', at(T0))).project;
+  p = ok(await createSchema({ adapter: st, project: p }, 'A', at(T0))).project;
   const id = p.manifest.schemas[0]!.id;
   const schemasDir = inner.join(p.dir, 'schemas');
   const file = p.manifest.schemas[0]!.file;
@@ -158,7 +158,7 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       const w = await world(kind);
 
       await w.put(w.cPath, bytes);
-      const r = ok(await setAsideContracts(w.st, w.p, w.id, at(T1)));
+      const r = ok(await setAsideContracts({ adapter: w.st, project: w.p }, w.id, at(T1)));
 
       expect(r.aside).toBe(w.inner.join(w.schemasDir, bakName(w)));
       const copy = await w.raw(r.aside!);
@@ -174,9 +174,9 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       const w = await world(kind);
 
       await w.put(w.cPath, CP1251);
-      w.st.failOn('writeBytes', (p) => p.endsWith('.bak.json'));
-      w.st.failOn('writeText', (p) => p.endsWith('.bak.json'));
-      const r = await setAsideContracts(w.st, w.p, w.id, at(T1));
+      w.st.failOn('writeBytes', { match: (p) => p.endsWith('.bak.json') });
+      w.st.failOn('writeText', { match: (p) => p.endsWith('.bak.json') });
+      const r = await setAsideContracts({ adapter: w.st, project: w.p }, w.id, at(T1));
 
       expect(r.ok).toBe(false);
       expect(await w.raw(w.cPath)).toEqual(CP1251);
@@ -187,9 +187,9 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       const w = await world(kind);
 
       await w.put(w.cPath, BINARY);
-      w.st.failOn('readBytes', (p) => p === w.cPath);
-      w.st.failOn('readText', (p) => p === w.cPath);
-      const r = await setAsideContracts(w.st, w.p, w.id, at(T1));
+      w.st.failOn('readBytes', { match: (p) => p === w.cPath });
+      w.st.failOn('readText', { match: (p) => p === w.cPath });
+      const r = await setAsideContracts({ adapter: w.st, project: w.p }, w.id, at(T1));
 
       expect(r.ok).toBe(false);
       expect(await w.raw(w.cPath)).toEqual(BINARY);
@@ -200,9 +200,11 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       const w = await world(kind);
 
       await w.put(w.cPath, CP1251);
-      const first = ok(await setAsideContracts(w.st, w.p, w.id, at(T1)));
+      const first = ok(await setAsideContracts({ adapter: w.st, project: w.p }, w.id, at(T1)));
       const emptyC = await w.raw(w.cPath);
-      const second = ok(await setAsideContracts(w.st, first.project, w.id, at(T1)));
+      const second = ok(
+        await setAsideContracts({ adapter: w.st, project: first.project }, w.id, at(T1)),
+      );
 
       expect(second.aside).toBe(w.inner.join(w.schemasDir, bakName(w, '-2')));
       expect(await w.raw(first.aside!)).toEqual(CP1251);
@@ -218,7 +220,13 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
         const w = await world(kind);
 
         await w.put(w.cPath, bytes);
-        const r = ok(await saveContracts(w.st, w.p, w.id, doc(w.id), { kind: 'absent' }, at(T1)));
+        const r = ok(
+          await saveContracts(
+            { adapter: w.st, project: w.p },
+            { schemaId: w.id, doc: doc(w.id), base: { kind: 'absent' } },
+            at(T1),
+          ),
+        );
 
         expect(r.aside).toBe(w.inner.join(w.schemasDir, bakName(w)));
         expect(hex(await w.raw(r.aside!))).toBe(hex(bytes));
@@ -240,7 +248,13 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       ];
 
       await w.put(w.cPath, bytes);
-      const r = ok(await saveContracts(w.st, w.p, w.id, doc(w.id), { kind: 'absent' }, at(T1)));
+      const r = ok(
+        await saveContracts(
+          { adapter: w.st, project: w.p },
+          { schemaId: w.id, doc: doc(w.id), base: { kind: 'absent' } },
+          at(T1),
+        ),
+      );
 
       expect(hex(await w.raw(r.aside!))).toBe(hex(bytes));
     });
@@ -249,9 +263,13 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       const w = await world(kind);
 
       await w.put(w.cPath, BOM_BROKEN);
-      w.st.failOn('writeBytes', (p) => p.endsWith('.bak.json'));
-      w.st.failOn('writeText', (p) => p.endsWith('.bak.json'));
-      const r = await saveContracts(w.st, w.p, w.id, doc(w.id), { kind: 'absent' }, at(T1));
+      w.st.failOn('writeBytes', { match: (p) => p.endsWith('.bak.json') });
+      w.st.failOn('writeText', { match: (p) => p.endsWith('.bak.json') });
+      const r = await saveContracts(
+        { adapter: w.st, project: w.p },
+        { schemaId: w.id, doc: doc(w.id), base: { kind: 'absent' } },
+        at(T1),
+      );
 
       expect(r.ok).toBe(false);
       expect(await w.raw(w.cPath)).toEqual(BOM_BROKEN);
@@ -261,16 +279,20 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
     it('B8 leftover of the same owner with a BOM: the copy holds the BOM (SSD-804), C replaced', async () => {
       const w = await world(kind);
       // a second schema B, deleted: its id is the owner of a leftover file put on A's place
-      let p = ok(await createSchema(w.st, w.p, 'B', at(T0))).project;
+      let p = ok(await createSchema({ adapter: w.st, project: w.p }, 'B', at(T0))).project;
       const ownerId = p.manifest.schemas[1]!.id;
 
-      p = ok(await deleteSchema(w.st, p, ownerId, at(T0)));
+      p = ok(await deleteSchema({ adapter: w.st, project: p }, ownerId, at(T0)));
       const text = JSON.stringify({ formatVersion: 1, schemaId: ownerId, edges: {} });
       const bytes = [0xef, 0xbb, 0xbf, ...new TextEncoder().encode(text)];
 
       await w.put(w.cPath, bytes);
       const r = ok(
-        await saveContracts(w.st, p, w.id, doc(w.id), { kind: 'leftover', ownerId }, at(T1)),
+        await saveContracts(
+          { adapter: w.st, project: p },
+          { schemaId: w.id, doc: doc(w.id), base: { kind: 'leftover', ownerId } },
+          at(T1),
+        ),
       );
 
       expect(await w.baks()).toHaveLength(1);
@@ -290,10 +312,14 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       ];
 
       await w.put(w.cPath, bytes);
-      const r = await saveContracts(w.st, w.p, w.id, doc(w.id), { kind: 'absent' }, at(T1));
+      const r = await saveContracts(
+        { adapter: w.st, project: w.p },
+        { schemaId: w.id, doc: doc(w.id), base: { kind: 'absent' } },
+        at(T1),
+      );
 
       expect(r.ok ? 'ok' : (r.error as { code: string }).code).toBe('newer_version');
-      const s = await setAsideContracts(w.st, w.p, w.id, at(T1));
+      const s = await setAsideContracts({ adapter: w.st, project: w.p }, w.id, at(T1));
 
       expect(s.ok ? 'ok' : (s.error as { code: string }).code).toBe('newer_version');
       expect(await w.raw(w.cPath)).toEqual(bytes);
@@ -332,7 +358,7 @@ describe('R1-1 order: the copy is written before C is touched (disk)', () => {
     }) as unknown as StorageAdapter;
 
     await w.put(w.cPath, CP1251);
-    ok(await setAsideContracts(rec, w.p, w.id, at(T1)));
+    ok(await setAsideContracts({ adapter: rec, project: w.p }, w.id, at(T1)));
     const touches = ops.filter((o) => / (BAK|C)$/.test(o));
 
     expect(touches[0]).toMatch(/ BAK$/);

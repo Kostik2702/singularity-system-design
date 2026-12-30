@@ -30,8 +30,8 @@ import { createSessionContracts } from '@/features/editor/screen/session-contrac
 describe('С-17: a throwing read (TH1, moved from SSD-524)', () => {
   it('С-17 TH1: a throwing loadContracts ends blocked io with the C path; retry then loads', async () => {
     const storage = new MemoryStorage();
-    let project = unwrap(await createProject(storage, '/p', 'P'));
-    const made = unwrap(await createSchema(storage, project, 'Alpha'));
+    let project = unwrap(await createProject(storage, { root: '/p', name: 'P' }));
+    const made = unwrap(await createSchema({ adapter: storage, project }, 'Alpha'));
 
     project = made.project;
     const queue = createProjectWriteQueue({ storage, initial: project, onProject: () => {} });

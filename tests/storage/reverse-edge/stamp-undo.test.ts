@@ -155,7 +155,7 @@ describe('S-1: a reversal undone after the last stamp failed goes off the disk i
     const schema = ok(await loadSchema(w.a, again, w.id));
 
     expect(schema.edges.find((e) => e.id === 'in')!.from.node).toBe('orders');
-    const contracts = await loadContracts(w.a, again, w.id);
+    const contracts = await loadContracts({ adapter: w.a, project: again }, w.id);
 
     expect(JSON.stringify(contracts)).toContain('"direction":"forward"');
     expect(JSON.stringify(contracts)).not.toContain('"direction":"backward"');
@@ -398,8 +398,7 @@ describe('S-5: "the schema file is written" says what is on disk', () => {
 
     await arrange(w);
     const result = await saveSchema(
-      w.a,
-      project,
+      { adapter: w.a, project },
       { ...schema, name: 'Edited' },
       at('2026-02-01T00:00:00.000Z'),
     );
@@ -425,8 +424,7 @@ describe('S-5: "the schema file is written" says what is on disk', () => {
     const schema = ok(await loadSchema(w.a, project, w.id));
     const before = await bytes(w);
     const result = await saveSchema(
-      w.a,
-      project,
+      { adapter: w.a, project },
       { ...schema, id: 'sch_none' },
       at('2026-02-01T00:00:00.000Z'),
     );

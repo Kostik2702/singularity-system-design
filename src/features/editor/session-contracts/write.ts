@@ -35,10 +35,14 @@ export async function writeContractsPart(
     : context.base;
   const seen: SeenWriteFailure = {};
   const result = await queueContractsWrite(context, seen, (current) =>
-    saveContracts(storage, current, schemaId, doc, from, {
-      reuseAside: context.pendingAside?.path,
-      ...watchOptionsOf(context),
-    }),
+    saveContracts(
+      { adapter: storage, project: current },
+      { schemaId, doc, base: from },
+      {
+        reuseAside: context.pendingAside?.path,
+        ...watchOptionsOf(context),
+      },
+    ),
   );
 
   if (!result.ok) {

@@ -56,20 +56,24 @@ function expectedClean(base: SchemaFile): SchemaFile {
 
 async function setup(prepare: (base: SchemaFile) => SchemaFile, autosave = false) {
   const storage = new MemoryStorage();
-  const created = await createProject(storage, '/p', 'Chat', { now: NOW });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW });
 
   if (!created.ok) {
     throw new Error('setup');
   }
 
-  const made = await createSchema(storage, created.value, 'Alpha', { now: NOW });
+  const made = await createSchema({ adapter: storage, project: created.value }, 'Alpha', {
+    now: NOW,
+  });
 
   if (!made.ok) {
     throw new Error('setup');
   }
 
   const prepared = prepare(made.value.schema);
-  const saved = await saveSchema(storage, made.value.project, prepared, { now: NOW });
+  const saved = await saveSchema({ adapter: storage, project: made.value.project }, prepared, {
+    now: NOW,
+  });
 
   if (!saved.ok) {
     throw new Error('setup');

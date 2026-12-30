@@ -37,7 +37,7 @@ async function write(onDisk: ProjectFile | null) {
     await storage.writeText(PATH, JSON.stringify(onDisk));
   }
 
-  const result = await writeManifest(storage, '/p', mine);
+  const result = await writeManifest({ adapter: storage, dir: '/p' }, mine);
 
   if (!result.ok) {
     throw new Error(result.error.code);
@@ -76,7 +76,7 @@ describe('the root of project.json', () => {
     const text = JSON.stringify(other);
 
     await storage.writeText(PATH, text);
-    expect(await writeManifest(storage, '/p', mine)).toStrictEqual({
+    expect(await writeManifest({ adapter: storage, dir: '/p' }, mine)).toStrictEqual({
       ok: false,
       error: { code: 'project_mismatch', path: PATH },
     });
@@ -105,10 +105,10 @@ describe('SSD-877: the name of an entry whose file is taken, when the folder can
     }
 
     if (listFails) {
-      storage.failOn('list', () => true, Infinity);
+      storage.failOn('list', { match: () => true, times: Infinity });
     }
 
-    const result = await writeManifest(storage, '/p', root({ schemas: mine }));
+    const result = await writeManifest({ adapter: storage, dir: '/p' }, root({ schemas: mine }));
 
     if (!result.ok) {
       throw new Error(result.error.code);
@@ -183,12 +183,12 @@ describe('SSD-877: an entry gone from project.json whose file is named by its ow
     await storage.writeText(`/p/${file}`, text);
 
     if (readFails) {
-      storage.failOn('readBytes', `/p/${file}`, Infinity);
+      storage.failOn('readBytes', { match: `/p/${file}`, times: Infinity });
     }
 
     const mine = root({ schemas: [{ id: 'sch_x', file, name: 'X' }] });
 
-    const result = await writeManifest(storage, '/p', mine);
+    const result = await writeManifest({ adapter: storage, dir: '/p' }, mine);
 
     if (!result.ok) {
       throw new Error(result.error.code);

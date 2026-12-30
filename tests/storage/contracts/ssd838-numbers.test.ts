@@ -75,11 +75,11 @@ const expectNoMark = (text: string) => {
 
 async function openWorld(textOf: ((schemaId: string) => string) | null) {
   const storage = new MemoryStorage();
-  let project = unwrap(await createProject(storage, '/p', 'Chat'));
-  const made = unwrap(await createSchema(storage, project, 'Alpha'));
+  let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
+  const made = unwrap(await createSchema({ adapter: storage, project }, 'Alpha'));
 
   project = made.project;
-  const beta = unwrap(await createSchema(storage, project, 'Beta'));
+  const beta = unwrap(await createSchema({ adapter: storage, project }, 'Beta'));
 
   project = beta.project;
   const id = made.schema.id;
@@ -108,7 +108,7 @@ async function openWorld(textOf: ((schemaId: string) => string) | null) {
     },
   });
 
-  project = unwrap(await saveSchema(storage, project, schema));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema));
   const entry = project.manifest.schemas.find((e) => e.id === id)!;
   const cPath = storage.join(project.dir, contractsFileOf(entry.file));
   const text = textOf === null ? null : textOf(id);

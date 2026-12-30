@@ -18,8 +18,8 @@ const RESERVED = ['constructor', 'prototype', '__proto__'];
 
 async function setup() {
   const storage = new MemoryStorage();
-  const project = unwrap(await createProject(storage, ROOT, 'Chat'));
-  const { project: p2, schema } = unwrap(await createSchema(storage, project, 'S1'));
+  const project = unwrap(await createProject(storage, { root: ROOT, name: 'Chat' }));
+  const { project: p2, schema } = unwrap(await createSchema({ adapter: storage, project }, 'S1'));
 
   return { storage, project: p2, schema };
 }
@@ -88,7 +88,10 @@ describe('SSD-190: файл с зарезервированным id откло�
           true,
         );
 
-        const rn = await renameSchema(storage, project, schema.id, 'Renamed');
+        const rn = await renameSchema(
+          { adapter: storage, project },
+          { schemaId: schema.id, name: 'Renamed' },
+        );
 
         expect(rn.ok).toBe(false);
         expect(await storage.readText(path)).toBe(bad);
@@ -118,7 +121,7 @@ describe('SSD-190: файл с зарезервированным id откло�
       const loaded = unwrap(await loadSchema(storage, project, schema.id));
 
       expect(loaded.nodes[0]!.id).toBe(id);
-      unwrap(await saveSchema(storage, project, loaded));
+      unwrap(await saveSchema({ adapter: storage, project }, loaded));
       const again = unwrap(await loadSchema(storage, project, schema.id));
 
       expect(again).toEqual(loaded);
@@ -173,7 +176,7 @@ describe('SSD-190: файл с зарезервированным id откло�
     // Резервируются id узлов, связей и схем проекта; собственный id проекта ключом нигде не служит.
     expect(o.ok).toBe(true);
     const next = unwrap(o);
-    const s2 = unwrap(await createSchema(storage, next, 'S2'));
+    const s2 = unwrap(await createSchema({ adapter: storage, project: next }, 'S2'));
 
     expect(s2.schema.id.startsWith('sch_')).toBe(true);
   });

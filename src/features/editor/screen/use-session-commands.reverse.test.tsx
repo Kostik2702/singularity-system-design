@@ -109,8 +109,10 @@ async function world(
   options: { c?: string | null | ((schemaId: string) => string | null); edges?: SchemaEdge[] } = {},
 ) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
-  const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+  let project: Project = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }),
+  );
+  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
 
   project = first.project;
   const schemaId = first.schema.id;
@@ -129,7 +131,7 @@ async function world(
     },
   });
 
-  project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: NOW }));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
   const file = (edgesOfC: Edges): string =>
     serializeContracts({ formatVersion: 1, schemaId, edges: edgesOfC } as ContractsFile);
@@ -954,7 +956,9 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     options: Parameters<typeof world>[0] & { noChunk?: boolean; autosave?: boolean } = {},
   ) {
     const w = await world(options);
-    const second = unwrap(await createSchema(w.storage, w.project, 'Beta', { now: NOW }));
+    const second = unwrap(
+      await createSchema({ adapter: w.storage, project: w.project }, 'Beta', { now: NOW }),
+    );
     const beta = second.schema.id;
     const onLeave = vi.fn();
     const session = createProjectSession({
@@ -1176,7 +1180,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
 
     await t.reverse();
     await t.release();
-    t.storage.failOn('writeText', (path) => !isC(path));
+    t.storage.failOn('writeText', { match: (path) => !isC(path) });
     await act(async () => {
       document.dispatchEvent(new Event('pointerdown'));
       const renamed = t.session.rename(t.schemaId, 'Renamed');

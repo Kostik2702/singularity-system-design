@@ -194,7 +194,7 @@ describe('С-04 / С-05 end to end: the parts are independent', () => {
     await w.open().contracts.enter();
     editTitle(w, 'C1');
     moveNode(w, 11);
-    w.storage.failOn('writeText', (p) => p === w.cPath);
+    w.storage.failOn('writeText', { match: (p) => p === w.cPath });
     await w.open().persistence.save();
     const p = w.open().persistence;
 
@@ -218,7 +218,7 @@ describe('С-04 / С-05 end to end: the parts are independent', () => {
     await w.open().contracts.enter();
     editTitle(w, 'C2');
     moveNode(w, 12);
-    w.storage.failOn('writeText', (p) => p === w.sPath);
+    w.storage.failOn('writeText', { match: (p) => p === w.sPath });
     await w.open().persistence.save();
     const p = w.open().persistence;
 

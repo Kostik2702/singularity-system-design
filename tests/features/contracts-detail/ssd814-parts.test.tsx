@@ -534,15 +534,20 @@ it('SSD-814 S-2: деталь и экспорт не меняют контрак
     autosave: false,
   });
   await storage.mkdir(DEFAULT_PROJECTS_ROOT);
-  const created = unwrap(await createProject(storage, DEFAULT_PROJECTS_ROOT, 'Shop'));
-  const added = unwrap(await createSchema(storage, created, 'Вход'));
+  const created = unwrap(
+    await createProject(storage, { root: DEFAULT_PROJECTS_ROOT, name: 'Shop' }),
+  );
+  const added = unwrap(await createSchema({ adapter: storage, project: created }, 'Вход'));
   const project = unwrap(
-    await saveSchema(storage, added.project, {
-      ...added.schema,
-      nodes: [node('n1', 'client', 'Web App'), node('n2', 'service', 'Auth Service')],
-      edges: [{ ...edge('e1', 'http', 'n1', 'n2'), contractCount: 1 }],
-      layout: { nodes: { n1: { x: 0, y: 0 }, n2: { x: 200, y: 0 } }, edges: {} },
-    }),
+    await saveSchema(
+      { adapter: storage, project: added.project },
+      {
+        ...added.schema,
+        nodes: [node('n1', 'client', 'Web App'), node('n2', 'service', 'Auth Service')],
+        edges: [{ ...edge('e1', 'http', 'n1', 'n2'), contractCount: 1 }],
+        layout: { nodes: { n1: { x: 0, y: 0 }, n2: { x: 200, y: 0 } }, edges: {} },
+      },
+    ),
   );
   const file = `${project.dir}/${contractsFileOf(project.manifest.schemas[0]!.file)}`;
   const contract: Raw = { ...HTTP, description: 'старое', responses: MIXED };

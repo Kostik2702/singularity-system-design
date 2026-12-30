@@ -1,15 +1,14 @@
-import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
   ContractsBase,
   ContractsSaveResult,
+  ContractsToSave,
   ContractsWriteOptions,
   MoveTrail,
   UnrecordedWritePlace,
 } from '@/common/types/storage/contracts';
 import type { ContractsSaveRun, ContractsSaving } from '@/common/types/storage/contracts-write';
 import type { MovedFileRefusal } from '@/common/types/storage/manifest';
-import type { Project } from '@/common/types/storage/project';
+import type { ProjectInStorage } from '@/common/types/storage/project-place';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
 import { placeOf, placeWithDiskEntries } from './contracts-place';
@@ -23,11 +22,8 @@ import { notWritten, writeContracts } from './contracts-write';
  * copy. See docs/code/storage.md
  */
 export function saveContracts(
-  adapter: StorageAdapter,
-  project: Project,
-  schemaId: string,
-  doc: ContractsFile,
-  base: ContractsBase,
+  { adapter, project }: ProjectInStorage,
+  { schemaId, doc, base }: ContractsToSave,
   options?: ContractsWriteOptions,
 ): Promise<ContractsSaveResult> {
   const saving: ContractsSaving = {

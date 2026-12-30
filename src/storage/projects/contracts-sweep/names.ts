@@ -4,7 +4,8 @@ export const SCHEMA_EXTENSION = '.json';
 export const CONTRACTS_SUFFIX = '.contracts.json';
 const ASIDE_EXTENSION = '.bak.json';
 // What follows `<stem>.` in the name of a copy: the stamp as `compactStamp` writes it, the `-n` of a clash (one number,
-// n >= 2 without a leading zero, as `asideName` builds it) and the extension. Matched on `pathKey` of the name, which is lower case.
+// n >= 2 without a leading zero, as `asideName` builds it) and the extension.
+// Matched on `pathKey` of the name, which is lower case.
 const ASIDE_TAIL = new RegExp(
   `^\\d{8}t\\d{6}z(-(?:[2-9]|[1-9]\\d+))?${ASIDE_EXTENSION.replace(/\./g, '\\.')}$`,
 );

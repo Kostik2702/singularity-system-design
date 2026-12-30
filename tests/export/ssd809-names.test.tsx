@@ -386,7 +386,7 @@ async function windowOn(
 ): Promise<Made> {
   await initI18n('ru');
   const storage = new MemoryStorage();
-  const created = await createProject(storage, '/projects', 'Chat');
+  const created = await createProject(storage, { root: '/projects', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('createProject');
@@ -396,7 +396,7 @@ async function windowOn(
   const schemas: SchemaFile[] = [];
 
   for (const [i, title] of titles.entries()) {
-    const added = await createSchema(storage, project, title);
+    const added = await createSchema({ adapter: storage, project }, title);
 
     if (!added.ok) {
       throw new Error('createSchema');
@@ -415,7 +415,7 @@ async function windowOn(
         : [],
       layout: { nodes: { n: { x: 0, y: 0 }, m: { x: 300, y: 0 } }, edges: {} },
     };
-    const saved = await saveSchema(storage, project, schema);
+    const saved = await saveSchema({ adapter: storage, project }, schema);
 
     if (!saved.ok) {
       throw new Error('saveSchema');

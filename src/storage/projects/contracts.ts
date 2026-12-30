@@ -1,6 +1,11 @@
 import type { StorageAdapter } from '@/common/types/storage/adapter';
-import type { ContractsLoad, OwnContractsLoad } from '@/common/types/storage/contracts';
-import type { Project, ProjectResult } from '@/common/types/storage/project';
+import type {
+  ContractsLoad,
+  ContractsLoadOptions,
+  OwnContractsLoad,
+} from '@/common/types/storage/contracts';
+import type { ProjectResult } from '@/common/types/storage/project';
+import type { ProjectInStorage } from '@/common/types/storage/project-place';
 import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { parseContractsFile } from '@/storage/serialization';
@@ -19,10 +24,9 @@ export { setAsideContracts } from './contracts-set-aside';
  * See docs/code/storage.md
  */
 export async function loadContracts(
-  adapter: StorageAdapter,
-  project: Project,
+  { adapter, project }: ProjectInStorage,
   schemaId: string,
-  shouldIncludeText?: true,
+  options?: ContractsLoadOptions,
 ): Promise<ProjectResult<ContractsLoad>> {
   // taken before the first await: a write queued after this call is not this read's business
   const pending = writesInProgress(adapter, project.dir);
@@ -54,7 +58,7 @@ export async function loadContracts(
   if (doc.schemaId === schemaId) {
     const ours: OwnContractsLoad = { kind: CONTRACTS_OWNERSHIP.ours, doc };
 
-    if (shouldIncludeText) {
+    if (options?.shouldIncludeText) {
       ours.text = text.value;
     }
 

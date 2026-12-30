@@ -556,7 +556,11 @@ describe('SchemaList: фокус после удаления', () => {
 describe('SchemaList: клик, на котором поле потеряло фокус, не теряется (SSD-382)', () => {
   async function wired() {
     const storage = new ScriptedStorage(new MemoryStorage());
-    const created = await createProject(storage, '/p', 'Chat', { now: () => new Date(2020, 0, 2) });
+    const created = await createProject(
+      storage,
+      { root: '/p', name: 'Chat' },
+      { now: () => new Date(2020, 0, 2) },
+    );
 
     if (!created.ok) {
       throw new Error('setup');
@@ -565,7 +569,7 @@ describe('SchemaList: клик, на котором поле потеряло ф
     let project: Project = created.value;
 
     for (const name of ['Alpha', 'Beta']) {
-      const next = await createSchema(storage, project, name);
+      const next = await createSchema({ adapter: storage, project }, name);
 
       if (!next.ok) {
         throw new Error('setup');
@@ -686,7 +690,7 @@ describe('SchemaList: клик, на котором поле потеряло ф
     const user = userEvent.setup();
 
     await user.click(screen.getByTestId('create-schema'));
-    storage.failOn('writeText', (path) => path.includes('/schemas/'), 1);
+    storage.failOn('writeText', { match: (path) => path.includes('/schemas/'), times: 1 });
     const target = screen.getByRole('button', { name: 'К проектам' });
 
     await press(user, target);

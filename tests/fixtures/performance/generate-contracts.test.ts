@@ -84,13 +84,17 @@ function mainOf(c: AnyContract): { list: List; example: string } {
 /** Подкладывает пару в свежий проект хранилища продукта и читает её кодом продукта. */
 async function loadThroughProduct(name: FixtureName) {
   const storage = new MemoryStorage();
-  const created = await createProject(storage, '/projects', 'Big', NOW);
+  const created = await createProject(storage, { root: '/projects', name: 'Big' }, NOW);
 
   if (!created.ok) {
     throw new Error(JSON.stringify(created.error));
   }
 
-  const withSchema = await createSchema(storage, created.value, 'Overview', NOW);
+  const withSchema = await createSchema(
+    { adapter: storage, project: created.value },
+    'Overview',
+    NOW,
+  );
 
   if (!withSchema.ok) {
     throw new Error(JSON.stringify(withSchema.error));
@@ -114,7 +118,7 @@ async function loadThroughProduct(name: FixtureName) {
   }
 
   const schema = await loadSchema(storage, project.value, id);
-  const contracts = await loadContracts(storage, project.value, id);
+  const contracts = await loadContracts({ adapter: storage, project: project.value }, id);
 
   return { pair, id, schema, contracts };
 }

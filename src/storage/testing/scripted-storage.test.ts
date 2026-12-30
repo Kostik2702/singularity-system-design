@@ -104,7 +104,7 @@ describe('ScriptedStorage.failOn', () => {
   it('counts only the calls of its operation', async () => {
     const { storage } = await setup();
 
-    storage.failOn('writeText', undefined, 2);
+    storage.failOn('writeText', { times: 2 });
 
     expect(await storage.readText('/d/a.txt')).toBe('old');
     expect(await codeOf(storage.writeText('/d/a.txt', '1'))).toBe('io');
@@ -116,8 +116,8 @@ describe('ScriptedStorage.failOn', () => {
   it('a string matches by prefix, a function by its answer; other paths are not affected', async () => {
     const { storage } = await setup();
 
-    storage.failOn('writeText', '/d/a', Infinity);
-    storage.failOn('remove', (path) => path.endsWith('.bin'), Infinity);
+    storage.failOn('writeText', { match: '/d/a', times: Infinity });
+    storage.failOn('remove', { match: (path) => path.endsWith('.bin'), times: Infinity });
     await storage.writeText('/d/c.bin', 'x');
 
     expect(await codeOf(storage.writeText('/d/a.txt', 'x'))).toBe('io');
@@ -129,7 +129,7 @@ describe('ScriptedStorage.failOn', () => {
   it('Infinity fails until clearFailures()', async () => {
     const { storage } = await setup();
 
-    storage.failOn('readText', undefined, Infinity);
+    storage.failOn('readText', { times: Infinity });
 
     for (let i = 0; i < 3; i++) {
       expect(await codeOf(storage.readText('/d/a.txt'))).toBe('io');
@@ -143,7 +143,7 @@ describe('ScriptedStorage.failOn', () => {
     const { storage } = await setup();
     const error = new Error('disk gone');
 
-    storage.failOn('list', undefined, 1, error);
+    storage.failOn('list', { times: 1, error });
 
     await expect(storage.list('/d')).rejects.toBe(error);
     expect(storage.log).toEqual([{ op: 'list', path: '/d' }]);

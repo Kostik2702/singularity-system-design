@@ -1,5 +1,4 @@
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
   NewSchemaFile,
   SchemaCreation,
@@ -12,6 +11,7 @@ import type {
   ProjectResult,
   ProjectSuccess,
 } from '@/common/types/storage/project';
+import type { ProjectInStorage } from '@/common/types/storage/project-place';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { ID_PREFIX, emptySchema, newId } from '@/model';
 import { freeSchemaStem, removeIfOwnedBy, SCHEMA_EXTENSION } from './contracts-sweep';
@@ -35,8 +35,7 @@ const NEW_SCHEMA_KIND = 'architecture';
  * never a dangling entry. See docs/code/storage.md
  */
 export function createSchema(
-  adapter: StorageAdapter,
-  project: Project,
+  { adapter, project }: ProjectInStorage,
   name: string,
   options?: ClockOptions,
 ): Promise<ProjectResult<CreatedSchema>> {

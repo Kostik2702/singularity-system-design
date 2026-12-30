@@ -11,9 +11,9 @@ vi.mock('@/storage/migrations', async (importOriginal) => {
     ...original,
     SCHEMA_FORMAT_VERSION: 2,
     migrateToCurrent: (...args: Parameters<typeof original.migrateToCurrent>) => {
-      targets.push(args[3]);
+      targets.push(args[2].target);
 
-      return original.migrateToCurrent(args[0], args[1], args[2], args[3]);
+      return original.migrateToCurrent(args[0], args[1], args[2]);
     },
   };
 });

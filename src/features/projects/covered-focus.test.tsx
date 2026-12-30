@@ -17,7 +17,7 @@ afterEach(cleanup);
 it('takes no focus while a window is above it, and takes it once the window is gone', async () => {
   const storage = new MemoryStorage();
 
-  await createProject(storage, ROOT, 'Alpha');
+  await createProject(storage, { root: ROOT, name: 'Alpha' });
   const value = fakeAppContext({ storage, projectsRoot: ROOT });
   const view = (covered: boolean) => (
     <AppContextProvider value={value}>

@@ -143,7 +143,9 @@ class World {
     return ok(await openProject(this.st, this.dir));
   }
   async drop(id: string, project?: Project): Promise<Project> {
-    return ok(await deleteSchema(this.st, project ?? (await this.inMemory()), id, at));
+    return ok(
+      await deleteSchema({ adapter: this.st, project: project ?? (await this.inMemory()) }, id, at),
+    );
   }
   clearLog(): void {
     this.st.log.length = 0;
@@ -187,7 +189,7 @@ async function world(
     await inner.mkdir(root);
   }
 
-  const { dir } = ok(await createProject(inner, root, 'Proj', at));
+  const { dir } = ok(await createProject(inner, { root, name: 'Proj' }, at));
   const w = new World(new Watched(inner), dir);
 
   await w.writeEntries(entries);
@@ -292,13 +294,19 @@ describe.each(KINDS)('[%s] the open leaves the contracts files alone', (kind) =>
   it('S-12 a new schema does not take the name of a file that stayed', async () => {
     const w = await world(kind, [], { 'orders.contracts.json': 'not json' });
     const opened = await w.open();
-    const made = ok(await createSchema(w.st, opened, 'Orders', at));
+    const made = ok(await createSchema({ adapter: w.st, project: opened }, 'Orders', at));
     const id = made.schema.id;
 
     expect(made.project.manifest.schemas[0]!.file).toBe('schemas/orders-2.json');
     const doc = { formatVersion: 1, schemaId: id, edges: {} } as never;
 
-    ok(await saveContracts(w.st, made.project, id, doc, { kind: 'absent' }, at));
+    ok(
+      await saveContracts(
+        { adapter: w.st, project: made.project },
+        { schemaId: id, doc, base: { kind: 'absent' } },
+        at,
+      ),
+    );
     expect(await w.names()).toEqual([
       'orders-2.contracts.json',
       'orders-2.json',
@@ -310,7 +318,7 @@ describe.each(KINDS)('[%s] the open leaves the contracts files alone', (kind) =>
   it('S-16 the folder cannot be listed: the project opens, nothing is touched', async () => {
     const w = await world(kind, [A], { 'gone.contracts.json': ORPHAN });
 
-    w.st.failOn('list', (path) => path.endsWith('/schemas'), Infinity);
+    w.st.failOn('list', { match: (path) => path.endsWith('/schemas'), times: Infinity });
     await w.open();
     expect(w.calls().filter((c) => /^(readBytes|remove)/.test(c) || /contracts/.test(c))).toEqual(
       [],
@@ -497,7 +505,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
     async (id) => {
       const w = await world(kind, [A, B], { 'b.contracts.json': cText(id) });
 
-      w.st.failOn('readBytes', w.path('b.contracts.json'));
+      w.st.failOn('readBytes', { match: w.path('b.contracts.json') });
       await w.drop('sch_b');
       expect(await w.ids()).toEqual(['sch_a']);
       await w.expectGone('b.json');
@@ -509,7 +517,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
   it('S-15 the removal fails: the schema is deleted, its contracts stay, after the open too', async () => {
     const w = await world(kind, [A, B], { 'b.contracts.json': cText('sch_b') });
 
-    w.st.failOn('remove', w.path('b.contracts.json'));
+    w.st.failOn('remove', { match: w.path('b.contracts.json') });
     await w.drop('sch_b');
     await w.open();
     expect(await w.names()).toEqual(['a.json', 'b.contracts.json']);

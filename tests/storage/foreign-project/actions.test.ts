@@ -133,7 +133,12 @@ describe('S-3 the refusals that need no disk stay first', () => {
     [
       'writes the document of Z under X',
       'schema_mismatch',
-      (one) => saveContracts(one.st, one.project, X.id, contractsOf(Z.id), { kind: 'absent' }, at),
+      (one) =>
+        saveContracts(
+          { adapter: one.st, project: one.project },
+          { schemaId: X.id, doc: contractsOf(Z.id), base: { kind: 'absent' } },
+          at,
+        ),
     ],
   ];
 

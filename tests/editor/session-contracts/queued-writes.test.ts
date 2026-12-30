@@ -61,7 +61,7 @@ describe('a write asked for before the previous one ended', () => {
     const { alpha, part, onAside } = await enterPart({ index: {}, c: null });
 
     await alpha.putOutside(serializeContracts(oneContract(alpha, 'outside')));
-    alpha.storage.failOn('writeText', alpha.cPath);
+    alpha.storage.failOn('writeText', { match: alpha.cPath });
 
     const failed = part.write(oneContract(alpha, 'first'));
     const passed = part.write(oneContract(alpha, 'second'));

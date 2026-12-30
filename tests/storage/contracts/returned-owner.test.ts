@@ -183,7 +183,7 @@ async function world(kind: Kind): Promise<World> {
     await inner.mkdir(root);
   }
 
-  const { dir } = ok(await createProject(inner, root, 'Proj', T0));
+  const { dir } = ok(await createProject(inner, { root, name: 'Proj' }, T0));
   const w = new World(new Scripted(inner), dir);
 
   await w.entries([B]);
@@ -197,7 +197,7 @@ interface Read {
   w: World;
   /** The first write of the contracts of B with the base that the read gave. */
   save(
-    options?: Parameters<typeof saveContracts>[5],
+    options?: Parameters<typeof saveContracts>[2],
     doc?: unknown,
   ): ReturnType<typeof saveContracts>;
 }
@@ -205,7 +205,7 @@ interface Read {
 /** `bytes` lie at the place of the contracts of B and were read as a remnant; the log starts after that. */
 async function read(w: World, bytes: string | Uint8Array = REMNANT): Promise<Read> {
   await w.put(C, bytes);
-  const base = ok(await loadContracts(w.st, w.project, 'sch_b'));
+  const base = ok(await loadContracts({ adapter: w.st, project: w.project }, 'sch_b'));
 
   if (base.kind !== 'leftover') {
     throw new Error(`the read gave ${base.kind}, not a remnant`);
@@ -216,7 +216,11 @@ async function read(w: World, bytes: string | Uint8Array = REMNANT): Promise<Rea
   return {
     w,
     save: (options = T1, doc = OURS) =>
-      saveContracts(w.st, w.project, 'sch_b', doc as ContractsFile, base, options),
+      saveContracts(
+        { adapter: w.st, project: w.project },
+        { schemaId: 'sch_b', doc: doc as ContractsFile, base },
+        options,
+      ),
   };
 }
 
@@ -448,7 +452,7 @@ describe('S-14, S-15: the repeat after the contracts file itself was not written
     const r = await remnantRead('memory');
 
     await bringBack(r.w);
-    r.w.st.failOn('writeText', r.w.path(C));
+    r.w.st.failOn('writeText', { match: r.w.path(C) });
     expect(await r.save()).toMatchObject({ ok: false, isWritten: false, aside: r.w.path(COPY) });
     expect(await r.w.raw(C)).toBe(raw(REMNANT));
     expect(await r.w.raw(COPY)).toBe(raw(REMNANT));
@@ -507,14 +511,18 @@ describe('S-16: the refusals of before come first, no copy and no write', () => 
     [
       'project.json cannot be read',
       'manifest_unreadable',
-      (w) => w.st.failOn('readText', w.manifest),
+      (w) => w.st.failOn('readText', { match: w.manifest }),
     ],
     [
       'the remnant is of a newer version now',
       'newer_version',
       (w) => w.put(C, '{"formatVersion":2,"schemaId":"sch_a","edges":{}}'),
     ],
-    ['the contracts file cannot be read', 'io', (w) => w.st.failOn('readBytes', w.path(C))],
+    [
+      'the contracts file cannot be read',
+      'io',
+      (w) => w.st.failOn('readBytes', { match: w.path(C) }),
+    ],
     [
       'the document is of another schema',
       'schema_mismatch',
@@ -593,16 +601,13 @@ describe('S-20: no more calls to the disk than promised', () => {
 
     await bringBack(w);
     await w.put(C, cText('sch_b'));
-    const base = ok(await loadContracts(w.st, w.project, 'sch_b'));
+    const base = ok(await loadContracts({ adapter: w.st, project: w.project }, 'sch_b'));
 
     expect(base.kind).toBe('ours');
     w.st.log.length = 0;
     const saved = await saveContracts(
-      w.st,
-      w.project,
-      'sch_b',
-      OURS as ContractsFile,
-      { kind: 'ours' },
+      { adapter: w.st, project: w.project },
+      { schemaId: 'sch_b', doc: OURS as ContractsFile, base: { kind: 'ours' } },
       T1,
     );
 

@@ -46,7 +46,7 @@ const LATE = new Set([
 
 export async function screenWorld(wait: () => number, names = ['Alpha', 'Beta', 'Gamma']) {
   const inner = new MemoryStorage();
-  const created = await createProject(inner, '/p', 'Chat');
+  const created = await createProject(inner, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -55,7 +55,7 @@ export async function screenWorld(wait: () => number, names = ['Alpha', 'Beta', 
   let project: Project = created.value;
 
   for (const name of names) {
-    const next = await createSchema(inner, project, name);
+    const next = await createSchema({ adapter: inner, project }, name);
 
     if (!next.ok) {
       throw new Error('setup');

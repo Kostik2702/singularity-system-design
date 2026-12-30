@@ -133,7 +133,11 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
 
     await w.put(XC, JSON.stringify(same));
     const before = await w.snap();
-    const r = await saveContracts(one.st, one.project, X.id, same, UNTOUCHED, at);
+    const r = await saveContracts(
+      { adapter: one.st, project: one.project },
+      { schemaId: X.id, doc: same, base: UNTOUCHED },
+      at,
+    );
 
     expect(r).toMatchObject({ ok: true, value: { aside: null } });
     expect(r).not.toHaveProperty('isLost');
@@ -145,7 +149,11 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
 
     await dropEntry(w);
     await w.remove(X.file);
-    const r = await saveContracts(one.st, one.project, X.id, same, UNTOUCHED, at);
+    const r = await saveContracts(
+      { adapter: one.st, project: one.project },
+      { schemaId: X.id, doc: same, base: UNTOUCHED },
+      at,
+    );
 
     expect(r).toMatchObject({ ok: true, isLost: true });
     expect(writes(one, w)).toEqual([]);
@@ -154,7 +162,11 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
     const { w, one } = await setup();
 
     await dropEntry(w);
-    const r = await saveContracts(one.st, one.project, X.id, same, UNTOUCHED, at);
+    const r = await saveContracts(
+      { adapter: one.st, project: one.project },
+      { schemaId: X.id, doc: same, base: UNTOUCHED },
+      at,
+    );
 
     expect(r).toMatchObject({ ok: true, restored: [X.id], value: { aside: null } });
     expect(await w.fileOf(X.id)).toBe(X.file);
@@ -168,7 +180,11 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
     const theirs = text(contractsOf(X.id, '/theirs'));
 
     await w.put(XC, theirs);
-    const r = await saveContracts(one.st, one.project, X.id, same, base, at);
+    const r = await saveContracts(
+      { adapter: one.st, project: one.project },
+      { schemaId: X.id, doc: same, base },
+      at,
+    );
 
     expect(r.ok).toBe(true);
     expect(JSON.parse(await w.get(XC))).toEqual(same);
@@ -182,7 +198,11 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
 
     await w.put(XC, there);
     const before = await w.snap();
-    const r = await saveContracts(one.st, one.project, X.id, same, UNTOUCHED, at);
+    const r = await saveContracts(
+      { adapter: one.st, project: one.project },
+      { schemaId: X.id, doc: same, base: UNTOUCHED },
+      at,
+    );
 
     expect(r).toMatchObject({ ok: false, error: { code }, isWritten: false });
     expect(await w.snap()).toEqual(before);

@@ -67,8 +67,8 @@ async function world(name = 'Orders'): Promise<World> {
 
   roots.push(root);
   const a = new Hooked();
-  const p0 = ok(await createProject(a, root, 'Proj', at(T0)));
-  const created = ok(await createSchema(a, p0, name, at(T0)));
+  const p0 = ok(await createProject(a, { root, name: 'Proj' }, at(T0)));
+  const created = ok(await createSchema({ adapter: a, project: p0 }, name, at(T0)));
   const project = ok(await openProject(a, p0.dir));
   const entry = project.manifest.schemas.find((e) => e.id === created.schema.id)!;
   const sFile = entry.file;
@@ -100,18 +100,19 @@ const readOr = (f: string) => fs.readFile(f, 'utf8').catch(() => 'MISSING');
 const listing = async (w: World) => (await fs.readdir(path.join(w.dir, 'schemas'))).sort();
 
 const writeOurs = (w: World, project = w.project) =>
-  saveContracts(w.a, project, w.schemaId, emptyContractsFile(w.schemaId), { kind: 'ours' }, at(T0));
+  saveContracts(
+    { adapter: w.a, project },
+    { schemaId: w.schemaId, doc: emptyContractsFile(w.schemaId), base: { kind: 'ours' } },
+    at(T0),
+  );
 const writeAbsent = (w: World, project = w.project) =>
   saveContracts(
-    w.a,
-    project,
-    w.schemaId,
-    emptyContractsFile(w.schemaId),
-    { kind: 'absent' },
+    { adapter: w.a, project },
+    { schemaId: w.schemaId, doc: emptyContractsFile(w.schemaId), base: { kind: 'absent' } },
     at(T0),
   );
 const aside = (w: World, project = w.project) =>
-  setAsideContracts(w.a, project, w.schemaId, at(T0));
+  setAsideContracts({ adapter: w.a, project }, w.schemaId, at(T0));
 
 type Run = (w: World) => Promise<{ ok: boolean }>;
 const RUNS: [string, Run][] = [
@@ -256,7 +257,11 @@ describe('Q1-Q3 the write queue', () => {
     };
 
     const doc1 = { ...emptyContractsFile(w.schemaId) };
-    const p1 = saveContracts(w.a, w.project, w.schemaId, doc1, { kind: 'absent' }, at(T0));
+    const p1 = saveContracts(
+      { adapter: w.a, project: w.project },
+      { schemaId: w.schemaId, doc: doc1, base: { kind: 'absent' } },
+      at(T0),
+    );
     const p2 = writeOurs(w); // queued with the same stale project
     const [r1, r2] = await Promise.all([p1, p2]);
 
@@ -278,9 +283,9 @@ describe('Q1-Q3 the write queue', () => {
 
     await addOnDisk(w, 'sch_ext', w.cFile);
     w.a.writes.length = 0;
-    const s = saveSchema(w.a, w.project, schema, at(T0));
+    const s = saveSchema({ adapter: w.a, project: w.project }, schema, at(T0));
     const c = writeOurs(w);
-    const s2 = saveSchema(w.a, w.project, schema, at(T0));
+    const s2 = saveSchema({ adapter: w.a, project: w.project }, schema, at(T0));
     const [rs, rc, rs2] = await Promise.all([s, c, s2]);
 
     expect(rs.ok).toBe(true);
@@ -309,7 +314,7 @@ describe('Q1-Q3 the write queue', () => {
       }
     };
 
-    const s = saveSchema(w.a, w.project, schema, at(T0));
+    const s = saveSchema({ adapter: w.a, project: w.project }, schema, at(T0));
     const c = writeAbsent(w);
     const [rs, rc] = await Promise.all([s, c]);
 
@@ -368,7 +373,7 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
   // SSD-789 (G-10, G-40, 25.12.2026) replaced the decision of SSD-678 "memory wins": `file` is the one on disk.
   it('X3 an entry that memory already has is edited on disk to point at C of another schema: the write is refused, the edit stays', async () => {
     const w = await world();
-    const two = ok(await createSchema(w.a, w.project, 'Second', at(T0)));
+    const two = ok(await createSchema({ adapter: w.a, project: w.project }, 'Second', at(T0)));
     const p = two.project;
     const m = JSON.parse(await fs.readFile(w.mAbs, 'utf8'));
 

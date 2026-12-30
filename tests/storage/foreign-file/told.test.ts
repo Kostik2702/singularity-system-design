@@ -48,7 +48,7 @@ async function refused(prepare: (w: World) => Promise<unknown>, act: 'open' | 'r
   const result =
     act === 'open'
       ? await loadSchema(st, project, A.id)
-      : await renameSchema(st, project, A.id, 'Новое имя', at);
+      : await renameSchema({ adapter: st, project }, { schemaId: A.id, name: 'Новое имя' }, at);
 
   expect(await w.snap(), 'the folder is as it was').toEqual(before);
 
@@ -291,7 +291,7 @@ describe('S-5: nothing to say, and the handler of a kept file stays silent', () 
     await prepare(w);
     const onKept = vi.fn();
 
-    ok(await deleteSchema(st, project, A.id, { ...at, onKept }));
+    ok(await deleteSchema({ adapter: st, project }, A.id, { ...at, onKept }));
     expect(onKept).not.toHaveBeenCalled();
     expect((await w.entries()).map((e) => e.id)).not.toContain(A.id);
 
@@ -308,7 +308,7 @@ describe('S-5: nothing to say, and the handler of a kept file stays silent', () 
     st.break('remove', A.file);
     const onKept = vi.fn();
 
-    ok(await deleteSchema(st, project, A.id, { ...at, onKept }));
+    ok(await deleteSchema({ adapter: st, project }, A.id, { ...at, onKept }));
     expect(onKept).not.toHaveBeenCalled();
     expect(await w.get(A.file)).toBe(text(schemaOf(A.id, A.name)));
   });
@@ -340,7 +340,7 @@ describe('S-5: nothing to say, and the handler of a kept file stays silent', () 
     expect(project.manifest.schemas.map((e) => e.id)).toContain(B.id);
     const onKept = vi.fn();
 
-    ok(await deleteSchema(tap, project, A.id, { ...at, onKept }));
+    ok(await deleteSchema({ adapter: tap, project }, A.id, { ...at, onKept }));
     expect(onKept).not.toHaveBeenCalled();
     expect(await w.get(A.file)).toBe(whole(B.id, B.name));
   });
@@ -355,7 +355,7 @@ describe('S-4 (storage half): what the handler is told', () => {
     await w.edit((e) => e.filter((x) => x.id !== B.id));
     const onKept = vi.fn();
 
-    ok(await deleteSchema(st, project, A.id, { ...at, onKept }));
+    ok(await deleteSchema({ adapter: st, project }, A.id, { ...at, onKept }));
     expect(onKept.mock.calls).toEqual([
       [{ ownerId: B.id, owner: 'Оплата', path: PATH, file: 'b.json' }],
     ]);
@@ -411,7 +411,7 @@ describe('S-7: a refusal costs only reads, a success one read', () => {
 
     await w.put(A.file, await w.get(B.file));
     st.log = [];
-    ok(await deleteSchema(st, project, A.id, { ...at, onKept: () => undefined }));
+    ok(await deleteSchema({ adapter: st, project }, A.id, { ...at, onKept: () => undefined }));
     expect(journal(st)).toEqual([
       'readText project.json',
       'writeText project.json',

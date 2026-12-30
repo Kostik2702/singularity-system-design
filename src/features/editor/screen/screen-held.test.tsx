@@ -28,7 +28,7 @@ afterEach(cleanup);
 /** Schemas Xray (open) and Alpha. */
 async function project() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, '/p', 'Chat');
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -37,7 +37,7 @@ async function project() {
   let value: Project = created.value;
 
   for (const name of ['Xray', 'Alpha']) {
-    const next = await createSchema(storage, value, name);
+    const next = await createSchema({ adapter: storage, project: value }, name);
 
     if (!next.ok) {
       throw new Error('setup');
@@ -307,7 +307,11 @@ describe('the second "+" during a creation (SSD-905)', () => {
   });
 
   const failing = async (world: World) => {
-    world.storage.failOn('writeText', (path) => path.includes('/schemas/'), 1, new Error('full'));
+    world.storage.failOn('writeText', {
+      match: (path) => path.includes('/schemas/'),
+      times: 1,
+      error: new Error('full'),
+    });
     const read = world.storage.hold('readText', (path) => path.endsWith('/project.json'));
 
     await plus(world);

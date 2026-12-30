@@ -42,7 +42,7 @@ describe('SSD-832: write - the copy of a file that appeared is told only to the 
     await p.w.putOutside(serializeContracts(docOf(p.w.alphaId)));
 
     if (stampFails) {
-      p.w.storage.failOn('writeText', (path) => path.endsWith('project.json'));
+      p.w.storage.failOn('writeText', { match: (path) => path.endsWith('project.json') });
     }
 
     const held = p.w.storage.hold('writeText', (path) => path === p.w.cPath);

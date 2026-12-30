@@ -15,7 +15,7 @@ const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve
 it('focuses the first row once "Settings", opened with the focus nowhere, is closed', async () => {
   const storage = new ScriptedStorage(new MemoryStorage());
 
-  await createProject(storage, DEFAULT_PROJECTS_ROOT, 'Alpha');
+  await createProject(storage, { root: DEFAULT_PROJECTS_ROOT, name: 'Alpha' });
   const held = storage.hold('list', DEFAULT_PROJECTS_ROOT);
   const platform = makePlatform(storage);
 

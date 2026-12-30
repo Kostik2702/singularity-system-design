@@ -21,8 +21,10 @@ afterEach(() => {
 
 async function setup() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, ROOT, 'Chat App', at(T0)));
-  const { project, schema } = unwrap(await createSchema(storage, created, 'Orders', at(T0)));
+  const created = unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0)));
+  const { project, schema } = unwrap(
+    await createSchema({ adapter: storage, project: created }, 'Orders', at(T0)),
+  );
 
   storage.log.length = 0;
 
@@ -56,7 +58,13 @@ describe('saveContracts in slices', () => {
     (globalThis as { scheduler?: unknown }).scheduler = { yield: yielded };
     const doc = docOf(schema.id, 5);
 
-    unwrap(await saveContracts(storage, project, schema.id, doc, { kind: 'ours' }, at(T0)));
+    unwrap(
+      await saveContracts(
+        { adapter: storage, project },
+        { schemaId: schema.id, doc, base: { kind: 'ours' } },
+        at(T0),
+      ),
+    );
 
     expect(yielded).toHaveBeenCalledTimes(5);
     expect(await storage.readText(cPath)).toBe(serializeContracts(doc));
@@ -76,9 +84,16 @@ describe('saveContracts in slices', () => {
       return write(path, text);
     });
 
-    const saving = saveContracts(storage, project, schema.id, docOf(schema.id, 3), {
-      kind: 'ours',
-    });
+    const saving = saveContracts(
+      { adapter: storage, project },
+      {
+        schemaId: schema.id,
+        doc: docOf(schema.id, 3),
+        base: {
+          kind: 'ours',
+        },
+      },
+    );
 
     setTimeout(() => order.push('page task'), 0);
     unwrap(await saving);
@@ -93,8 +108,14 @@ describe('saveContracts in slices', () => {
     const second = docOf(schema.id, 2);
 
     const saves = [
-      saveContracts(storage, project, schema.id, first, { kind: 'ours' }),
-      saveContracts(storage, project, schema.id, second, { kind: 'ours' }),
+      saveContracts(
+        { adapter: storage, project },
+        { schemaId: schema.id, doc: first, base: { kind: 'ours' } },
+      ),
+      saveContracts(
+        { adapter: storage, project },
+        { schemaId: schema.id, doc: second, base: { kind: 'ours' } },
+      ),
     ];
 
     for (const result of await Promise.all(saves)) {
@@ -119,7 +140,10 @@ describe('saveContracts in slices', () => {
       },
     });
 
-    const result = await saveContracts(storage, project, schema.id, doc, { kind: 'ours' });
+    const result = await saveContracts(
+      { adapter: storage, project },
+      { schemaId: schema.id, doc, base: { kind: 'ours' } },
+    );
 
     expect(result).toMatchObject({ ok: false, error: { code: 'io', path: cPath } });
     expect(storage.log.filter((c) => c.op === 'writeText')).toEqual([]);

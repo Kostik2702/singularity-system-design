@@ -52,7 +52,7 @@ async function world(kind: 'memory' | 'disk'): Promise<World> {
   const b = await createBackend(kind);
 
   worlds.push(b);
-  const p = ok(await createProject(b.adapter, b.root, 'Proj', at(T0)));
+  const p = ok(await createProject(b.adapter, { root: b.root, name: 'Proj' }, at(T0)));
 
   return { a: b.adapter, dir: p.dir, schemas: b.adapter.join(p.dir, 'schemas') };
 }
@@ -61,7 +61,7 @@ async function projectWith(w: World, files: string[]): Promise<Project> {
   let p = ok(await openProject(w.a, w.dir));
 
   for (let i = 0; i < files.length; i++) {
-    p = ok(await createSchema(w.a, p, `S${i}`, at(T0))).project;
+    p = ok(await createSchema({ adapter: w.a, project: p }, `S${i}`, at(T0))).project;
   }
 
   const mPath = w.a.join(w.dir, 'project.json');
@@ -126,9 +126,9 @@ describe.each(FOLDS)('R2-C the open, %s', (_label, x, y) => {
       const c = path.join(w.schemas, `a${onDisk}.contracts.json`);
 
       await fs.writeFile(c, cText(id));
-      const before = ok(await loadContracts(w.a, p, id)).kind;
+      const before = ok(await loadContracts({ adapter: w.a, project: p }, id)).kind;
       const reopened = ok(await openProject(w.a, w.dir));
-      const after = ok(await loadContracts(w.a, reopened, id)).kind;
+      const after = ok(await loadContracts({ adapter: w.a, project: reopened }, id)).kind;
 
       expect({ before, after }).toEqual(
         folds ? { before: 'ours', after: 'ours' } : { before: 'absent', after: 'absent' },
@@ -158,7 +158,7 @@ describe.each(FOLDS)('R2-D deleteSchema, %s', (_label, x, y) => {
       const file = w.a.join(w.schemas, `b${gone}.contracts.json`);
 
       await expectNameKeepsAtDelete(w.a, p, p.manifest.schemas[0]!.id, file);
-      ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+      ok(await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[0]!.id, at(T1)));
       expect(await names(w)).toContain(`b${gone}.contracts.json`);
     });
   }
@@ -171,7 +171,7 @@ describe('R2-D control: a name that does not fold is removed with its schema', (
 
     await put(w, 'bq.contracts.json', cText(p.manifest.schemas[0]!.id));
     await put(w, 'bz.contracts.json', cText(p.manifest.schemas[1]!.id));
-    ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+    ok(await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[0]!.id, at(T1)));
     const left = await names(w);
 
     expect({
@@ -196,7 +196,7 @@ describe.each(ASCII_FOLDS)('R2-N createSchema, %s', (_label, entryStem, title) =
   it(`[memory] entry "schemas/${entryStem}.json": a new schema "${title}" gets neither ${title}.json nor its C`, async () => {
     const w = await world('memory');
     const p = await projectWith(w, [`schemas/${entryStem}.json`]);
-    const made = ok(await createSchema(w.a, p, title, at(T1))).project;
+    const made = ok(await createSchema({ adapter: w.a, project: p }, title, at(T1))).project;
 
     expect(made.manifest.schemas[1]!.file).not.toBe(`schemas/${title}.json`);
   });
@@ -205,7 +205,7 @@ describe.each(ASCII_FOLDS)('R2-N createSchema, %s', (_label, entryStem, title) =
     const p = await projectWith(w, [`schemas/${entryStem}.json`]);
     const first = path.join(w.schemas, `${entryStem}.json`);
     const textBefore = await fs.readFile(first, 'utf8');
-    const made = ok(await createSchema(w.a, p, title, at(T1))).project;
+    const made = ok(await createSchema({ adapter: w.a, project: p }, title, at(T1))).project;
     const textAfter = await fs.readFile(first, 'utf8');
 
     expect({
@@ -224,10 +224,10 @@ describe('R2-O observation (safe side of (H)): dotless i folds in the key, not o
     await put(w, 'di.contracts.json', cText(di));
     await put(w, 'dz.contracts.json', cText(dz));
     await expectNameKeepsAtDelete(w.a, p, di, w.a.join(w.schemas, 'di.contracts.json'));
-    const next = ok(await deleteSchema(w.a, p, di, at(T1)));
+    const next = ok(await deleteSchema({ adapter: w.a, project: p }, di, at(T1)));
 
     // control: a name that folds onto nothing goes with its schema
-    ok(await deleteSchema(w.a, next, dz, at(T1)));
+    ok(await deleteSchema({ adapter: w.a, project: next }, dz, at(T1)));
     expect((await names(w)).filter((n) => n.includes('.contracts.'))).toEqual([
       'di.contracts.json',
     ]);
@@ -244,7 +244,7 @@ describe.each([
     const p = await projectWith(w, []);
 
     await put(w, `e${x}.json`, '{}');
-    const made = ok(await createSchema(w.a, p, `e${y}`, at(T1))).project;
+    const made = ok(await createSchema({ adapter: w.a, project: p }, `e${y}`, at(T1))).project;
 
     expect(made.manifest.schemas[0]!.file).not.toBe(`schemas/e${y}.json`);
   });
@@ -260,7 +260,7 @@ describe.each([
   it(`[memory] placeOf: entry "schemas/g${x}.contracts.json" is a schema file; C of "schemas/g${y}.json" is refused`, async () => {
     const w = await world('memory');
     const p = await projectWith(w, [`schemas/g${x}.contracts.json`, `schemas/g${y}.json`]);
-    const r = await loadContracts(w.a, p, p.manifest.schemas[1]!.id);
+    const r = await loadContracts({ adapter: w.a, project: p }, p.manifest.schemas[1]!.id);
 
     expect(r.ok ? 'ok' : (r.error as { code: string }).code).toBe('contracts_path_conflict');
   });

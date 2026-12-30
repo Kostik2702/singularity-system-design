@@ -12,7 +12,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 /** Schemas Xray (open) and Alpha; a sheet with a node, and a control beside it. */
 async function setup({ autosave = true } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, '/p', 'Chat');
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -21,7 +21,7 @@ async function setup({ autosave = true } = {}) {
   let project: Project = created.value;
 
   for (const name of ['Xray', 'Alpha']) {
-    const next = await createSchema(storage, project, name);
+    const next = await createSchema({ adapter: storage, project }, name);
 
     if (!next.ok) {
       throw new Error('setup');

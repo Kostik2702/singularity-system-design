@@ -1,5 +1,5 @@
 import type { ProjectSchemaEntry, ProjectFile } from '@/common/types/model/schema/project-file';
-import type { ManifestChange, ManifestMerge } from '@/common/types/storage/manifest';
+import type { EntryChange, ManifestChange, ManifestMerge } from '@/common/types/storage/manifest';
 import type {
   EntryMerge,
   MergedCopies,
@@ -19,8 +19,7 @@ import { ok } from './result';
 export function mergeDiskEntries(
   manifest: ProjectFile,
   disk: ProjectFile | null,
-  removedId?: string,
-  own?: ManifestChange['own'],
+  { removedId, own }: EntryChange = {},
 ): ProjectFile {
   if (disk === null) {
     return manifest;
@@ -64,7 +63,7 @@ export async function merge(
     return own.moved(copy.file, theirs.file);
   }
 
-  const merged = mergeDiskEntries(manifest, disk, removedId, own);
+  const merged = mergeDiskEntries(manifest, disk, change);
   const all = merged.schemas;
   const fromDisk = all.slice(0, others.length);
   const run: EntryMerge = {

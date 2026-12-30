@@ -75,7 +75,7 @@ export function CreateProjectDialog({
     let result: Awaited<ReturnType<typeof createProject>>;
 
     try {
-      result = await createProject(storage, projectsRoot, name);
+      result = await createProject(storage, { root: projectsRoot, name });
     } finally {
       inFlight.current = false;
       setCreating(false);

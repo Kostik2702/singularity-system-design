@@ -141,13 +141,14 @@ export async function world(o: WorldOptions = {}) {
 
   roots.push(root);
   const a = new Switched();
-  const p0 = ok(await createProject(a, root, 'Proj', at(T0)));
-  const created = ok(await createSchema(a, p0, 'Orders', at(T0)));
+  const p0 = ok(await createProject(a, { root, name: 'Proj' }, at(T0)));
+  const created = ok(await createSchema({ adapter: a, project: p0 }, 'Orders', at(T0)));
   const id = created.schema.id;
   let otherId: string | null = null;
 
   if (o.other) {
-    otherId = ok(await createSchema(a, created.project, 'Other', at(T0))).schema.id;
+    otherId = ok(await createSchema({ adapter: a, project: created.project }, 'Other', at(T0)))
+      .schema.id;
   }
 
   let thirdId: string | null = null;
@@ -155,18 +156,24 @@ export async function world(o: WorldOptions = {}) {
   if (o.third) {
     const now = ok(await openProject(a, p0.dir));
 
-    thirdId = ok(await createSchema(a, now, 'Third', at(T0))).schema.id;
+    thirdId = ok(await createSchema({ adapter: a, project: now }, 'Third', at(T0))).schema.id;
   }
 
   let project: Project = ok(await openProject(a, p0.dir));
   const schema = (o.schema ?? ((s) => s))(baseSchema(id));
 
-  project = ok(await saveSchema(a, project, schema, at(T0)));
+  project = ok(await saveSchema({ adapter: a, project }, schema, at(T0)));
 
   if (o.doc !== null) {
     const doc = (o.doc ?? ((d) => d))(baseDoc(id));
 
-    project = ok(await saveContracts(a, project, id, doc, { kind: 'absent' }, at(T0))).project;
+    project = ok(
+      await saveContracts(
+        { adapter: a, project },
+        { schemaId: id, doc, base: { kind: 'absent' } },
+        at(T0),
+      ),
+    ).project;
   }
 
   const entry = project.manifest.schemas.find((e) => e.id === id)!;

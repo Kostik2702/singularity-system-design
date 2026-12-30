@@ -66,9 +66,9 @@ async function setup(name: 'memory' | 'disk'): Promise<Setup> {
   }
 
   const root = b.adapter.join(b.root, 'projects');
-  const created = unwrap(await createProject(b.adapter, root, 'Chat', CLOCK_1));
-  const a = unwrap(await createSchema(b.adapter, created, 'Alpha', CLOCK_1));
-  const c = unwrap(await createSchema(b.adapter, a.project, 'Beta', CLOCK_2));
+  const created = unwrap(await createProject(b.adapter, { root, name: 'Chat' }, CLOCK_1));
+  const a = unwrap(await createSchema({ adapter: b.adapter, project: created }, 'Alpha', CLOCK_1));
+  const c = unwrap(await createSchema({ adapter: b.adapter, project: a.project }, 'Beta', CLOCK_2));
 
   return {
     b,
@@ -106,7 +106,9 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       const s = await setup(name);
 
       expect(await datesOnDisk(s)).toEqual([ISO_1, ISO_2]);
-      const third = unwrap(await createSchema(s.b.adapter, s.project, 'Gamma', CLOCK_3));
+      const third = unwrap(
+        await createSchema({ adapter: s.b.adapter, project: s.project }, 'Gamma', CLOCK_3),
+      );
 
       expect(third.project.manifest.schemas.map((e) => e.updatedAt)).toEqual([ISO_1, ISO_2, ISO_3]);
       const onDisk = await readEntries({ b: s.b, project: third.project });
@@ -128,8 +130,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       const model = unwrap(await loadSchema(s.b.adapter, s.project, s.idA));
       const saved = unwrap(
         await saveSchema(
-          s.b.adapter,
-          s.project,
+          { adapter: s.b.adapter, project: s.project },
           { ...model, nodes: [{ id: 'n_ui', type: 'client', name: 'UI' }] },
           CLOCK_3,
         ),
@@ -146,13 +147,25 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       const s = await setup(name);
       const model = unwrap(await loadSchema(s.b.adapter, s.project, s.idB));
 
-      unwrap(await saveSchema(s.b.adapter, s.project, { ...model, name: 'Beta 2' }, CLOCK_3));
+      unwrap(
+        await saveSchema(
+          { adapter: s.b.adapter, project: s.project },
+          { ...model, name: 'Beta 2' },
+          CLOCK_3,
+        ),
+      );
       expect(await datesOnDisk(s)).toEqual([ISO_1, ISO_3]);
     });
 
     it('renameSchema(A): у A дата = updatedAt проекта = новое время, у B прежний литерал', async () => {
       const s = await setup(name);
-      const renamed = unwrap(await renameSchema(s.b.adapter, s.project, s.idA, 'Alpha 2', CLOCK_4));
+      const renamed = unwrap(
+        await renameSchema(
+          { adapter: s.b.adapter, project: s.project },
+          { schemaId: s.idA, name: 'Alpha 2' },
+          CLOCK_4,
+        ),
+      );
 
       expect(renamed.manifest.schemas.map((e) => e.updatedAt)).toEqual([ISO_4, ISO_2]);
       const manifest = await readManifest({ b: s.b, project: renamed });
@@ -165,9 +178,17 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
     it('последовательность: save(A) при ISO_3, затем rename(B) при ISO_4 — даты независимы', async () => {
       const s = await setup(name);
       const model = unwrap(await loadSchema(s.b.adapter, s.project, s.idA));
-      const afterSave = unwrap(await saveSchema(s.b.adapter, s.project, model, CLOCK_3));
+      const afterSave = unwrap(
+        await saveSchema({ adapter: s.b.adapter, project: s.project }, model, CLOCK_3),
+      );
 
-      unwrap(await renameSchema(s.b.adapter, afterSave, s.idB, 'Beta 2', CLOCK_4));
+      unwrap(
+        await renameSchema(
+          { adapter: s.b.adapter, project: afterSave },
+          { schemaId: s.idB, name: 'Beta 2' },
+          CLOCK_4,
+        ),
+      );
       expect(await datesOnDisk(s)).toEqual([ISO_3, ISO_4]);
       expect((await readManifest(s))['updatedAt']).toBe(ISO_4);
     });
@@ -177,12 +198,18 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
     it('deleteSchema не меняет даты остальных схем', async () => {
       const s = await setup(name);
       const model = unwrap(await loadSchema(s.b.adapter, s.project, s.idA));
-      const p1 = unwrap(await saveSchema(s.b.adapter, s.project, model, CLOCK_3));
-      const third = unwrap(await createSchema(s.b.adapter, p1, 'Gamma', CLOCK_4));
+      const p1 = unwrap(
+        await saveSchema({ adapter: s.b.adapter, project: s.project }, model, CLOCK_3),
+      );
+      const third = unwrap(
+        await createSchema({ adapter: s.b.adapter, project: p1 }, 'Gamma', CLOCK_4),
+      );
 
       expect(await datesOnDisk({ b: s.b, project: third.project })).toEqual([ISO_3, ISO_2, ISO_4]);
 
-      const after = unwrap(await deleteSchema(s.b.adapter, third.project, s.idB, CLOCK_5));
+      const after = unwrap(
+        await deleteSchema({ adapter: s.b.adapter, project: third.project }, s.idB, CLOCK_5),
+      );
 
       expect(after.manifest.schemas.map((e) => e.updatedAt)).toEqual([ISO_3, ISO_4]);
       expect(await datesOnDisk({ b: s.b, project: after })).toEqual([ISO_3, ISO_4]);
@@ -242,7 +269,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       const s = await legacy();
       const model = unwrap(await loadSchema(s.b.adapter, s.project, s.idA));
 
-      unwrap(await saveSchema(s.b.adapter, s.project, model, CLOCK_3));
+      unwrap(await saveSchema({ adapter: s.b.adapter, project: s.project }, model, CLOCK_3));
       const entries = await readEntries(s);
 
       expect(entries).toEqual([
@@ -256,7 +283,13 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
     it('после renameSchema(B) поле есть только у B', async () => {
       const s = await legacy();
 
-      unwrap(await renameSchema(s.b.adapter, s.project, s.idB, 'Beta 2', CLOCK_4));
+      unwrap(
+        await renameSchema(
+          { adapter: s.b.adapter, project: s.project },
+          { schemaId: s.idB, name: 'Beta 2' },
+          CLOCK_4,
+        ),
+      );
       expect(await readEntries(s)).toEqual([
         { id: s.idA, file: s.fileA, name: 'Alpha' },
         { id: s.idB, file: s.fileB, name: 'Beta 2', updatedAt: ISO_4 },
@@ -266,7 +299,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
     it('deleteSchema в таком проекте не добавляет поле оставшейся схеме', async () => {
       const s = await legacy();
 
-      unwrap(await deleteSchema(s.b.adapter, s.project, s.idB, CLOCK_5));
+      unwrap(await deleteSchema({ adapter: s.b.adapter, project: s.project }, s.idB, CLOCK_5));
       expect(await readEntries(s)).toEqual([{ id: s.idA, file: s.fileA, name: 'Alpha' }]);
     });
   });
@@ -291,9 +324,17 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       );
       const reopened = unwrap(await openProject(s.b.adapter, s.project.dir));
       const model = unwrap(await loadSchema(s.b.adapter, reopened, s.idA));
-      const saved = unwrap(await saveSchema(s.b.adapter, reopened, model, CLOCK_3));
+      const saved = unwrap(
+        await saveSchema({ adapter: s.b.adapter, project: reopened }, model, CLOCK_3),
+      );
 
-      unwrap(await renameSchema(s.b.adapter, saved, s.idB, 'Beta 2', CLOCK_4));
+      unwrap(
+        await renameSchema(
+          { adapter: s.b.adapter, project: saved },
+          { schemaId: s.idB, name: 'Beta 2' },
+          CLOCK_4,
+        ),
+      );
 
       const entries = await readEntries(s);
 
@@ -325,9 +366,17 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
     it('ни после создания, сохранения, ни после переименования нет ключа updatedAt', async () => {
       const s = await setup(name);
       const model = unwrap(await loadSchema(s.b.adapter, s.project, s.idA));
-      const saved = unwrap(await saveSchema(s.b.adapter, s.project, model, CLOCK_3));
+      const saved = unwrap(
+        await saveSchema({ adapter: s.b.adapter, project: s.project }, model, CLOCK_3),
+      );
 
-      unwrap(await renameSchema(s.b.adapter, saved, s.idA, 'Alpha 2', CLOCK_4));
+      unwrap(
+        await renameSchema(
+          { adapter: s.b.adapter, project: saved },
+          { schemaId: s.idA, name: 'Alpha 2' },
+          CLOCK_4,
+        ),
+      );
 
       for (const file of [s.fileA, s.fileB]) {
         const text = await s.b.readRaw(s.b.adapter.join(s.project.dir, file));
@@ -346,14 +395,16 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
         nodes: [{ id: 'n_ui', type: 'client', name: 'Chat UI' }],
         layout: { nodes: { n_ui: { x: 72, y: 268 } }, edges: {} },
       };
-      const p1 = unwrap(await saveSchema(s.b.adapter, s.project, model, CLOCK_3));
+      const p1 = unwrap(
+        await saveSchema({ adapter: s.b.adapter, project: s.project }, model, CLOCK_3),
+      );
       const path = s.b.adapter.join(s.project.dir, s.fileA);
       const first = await s.b.readRaw(path);
 
       expect(json(first)['nodes']).toEqual([{ id: 'n_ui', type: 'client', name: 'Chat UI' }]);
       expect(await datesOnDisk(s)).toEqual([ISO_3, ISO_2]);
 
-      unwrap(await saveSchema(s.b.adapter, p1, model, CLOCK_5));
+      unwrap(await saveSchema({ adapter: s.b.adapter, project: p1 }, model, CLOCK_5));
       expect(await s.b.readRaw(path)).toBe(first);
       // Дата при этом сдвинулась: различие часов реально дошло до продукта.
       expect(await datesOnDisk(s)).toEqual([ISO_5, ISO_2]);
@@ -371,7 +422,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       };
 
       failWriteAt(s.faulty, 2);
-      const result = await saveSchema(s.faulty, s.project, model, CLOCK_3);
+      const result = await saveSchema({ adapter: s.faulty, project: s.project }, model, CLOCK_3);
 
       expect(result.ok).toBe(false);
       expect(!result.ok && result.error.code).toBe('io');
@@ -384,7 +435,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       expect(json(fileText)['nodes']).toEqual([{ id: 'n_ui', type: 'client', name: 'Chat UI' }]);
 
       // Контроль: тот же вызов без отказа дату ставит.
-      unwrap(await saveSchema(s.faulty, s.project, model, CLOCK_4));
+      unwrap(await saveSchema({ adapter: s.faulty, project: s.project }, model, CLOCK_4));
       expect(await datesOnDisk(s)).toEqual([ISO_4, ISO_2]);
     });
 
@@ -395,7 +446,11 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       const fileBefore = await s.b.readRaw(filePath);
 
       failWriteAt(s.faulty, 2);
-      const result = await renameSchema(s.faulty, s.project, s.idA, 'Alpha 2', CLOCK_4);
+      const result = await renameSchema(
+        { adapter: s.faulty, project: s.project },
+        { schemaId: s.idA, name: 'Alpha 2' },
+        CLOCK_4,
+      );
 
       expect(result.ok).toBe(false);
       expect(!result.ok && result.error.code).toBe('io');
@@ -406,7 +461,13 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       expect(await datesOnDisk(s)).toEqual([ISO_1, ISO_2]);
       expect((await readEntries(s)).map((e) => e['name'])).toEqual(['Alpha', 'Beta']);
 
-      unwrap(await renameSchema(s.faulty, s.project, s.idA, 'Alpha 2', CLOCK_4));
+      unwrap(
+        await renameSchema(
+          { adapter: s.faulty, project: s.project },
+          { schemaId: s.idA, name: 'Alpha 2' },
+          CLOCK_4,
+        ),
+      );
       expect(await datesOnDisk(s)).toEqual([ISO_4, ISO_2]);
     });
   });

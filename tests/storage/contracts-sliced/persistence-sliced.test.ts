@@ -30,13 +30,19 @@ const docOf = (schemaId: string, tag: string, n = 6): ContractsFile => ({
 
 async function setup() {
   const storage = new MemoryStorage();
-  const made = await createProject(storage, '/projects', 'P', { now: () => new Date(0) });
+  const made = await createProject(
+    storage,
+    { root: '/projects', name: 'P' },
+    { now: () => new Date(0) },
+  );
 
   if (!made.ok) {
     throw new Error('project');
   }
 
-  const s = await createSchema(storage, made.value, 'S', { now: () => new Date(0) });
+  const s = await createSchema({ adapter: storage, project: made.value }, 'S', {
+    now: () => new Date(0),
+  });
 
   if (!s.ok) {
     throw new Error('schema');
@@ -89,7 +95,10 @@ async function setup() {
     store,
     saveSchema: () => Promise.resolve(),
     saveContracts: async (doc) => {
-      const r = await saveContracts(storage, project, schema.id, doc, { kind: 'absent' });
+      const r = await saveContracts(
+        { adapter: storage, project },
+        { schemaId: schema.id, doc, base: { kind: 'absent' } },
+      );
 
       if (!r.ok) {
         throw new Error(r.error.code);

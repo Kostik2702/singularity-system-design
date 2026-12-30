@@ -43,9 +43,9 @@ for (const [entryStem, cStem] of [
 
       worlds.push(b);
       const a = b.adapter;
-      let p: Project = ok(await createProject(a, b.root, 'Proj', at(T0)));
+      let p: Project = ok(await createProject(a, { root: b.root, name: 'Proj' }, at(T0)));
 
-      p = ok(await createSchema(a, p, 'S0', at(T0))).project;
+      p = ok(await createSchema({ adapter: a, project: p }, 'S0', at(T0))).project;
       const pj = a.join(p.dir, 'project.json');
       const m = JSON.parse(await a.readText(pj));
       const text = await a.readText(a.join(p.dir, m.schemas[0].file));
@@ -65,10 +65,10 @@ for (const [entryStem, cStem] of [
       const c = path.join(p.dir, 'schemas', `${cStem}.contracts.json`);
 
       await fs.writeFile(c, cText(id));
-      expect(ok(await loadContracts(a, p, id)).kind).toBe(kind);
+      expect(ok(await loadContracts({ adapter: a, project: p }, id)).kind).toBe(kind);
       const reopened = ok(await openProject(a, p.dir));
 
-      expect(ok(await loadContracts(a, reopened, id)).kind).toBe(kind);
+      expect(ok(await loadContracts({ adapter: a, project: reopened }, id)).kind).toBe(kind);
       expect(await fs.readFile(c, 'utf8')).toBe(cText(id));
     });
   });

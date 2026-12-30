@@ -45,7 +45,7 @@ function closablePlatform(storage: ScriptedStorage) {
 async function renderBusyApp() {
   const storage = new ScriptedStorage(new MemoryStorage());
 
-  await createProject(storage, DEFAULT_PROJECTS_ROOT, 'Alpha');
+  await createProject(storage, { root: DEFAULT_PROJECTS_ROOT, name: 'Alpha' });
   const list = storage.hold('list', DEFAULT_PROJECTS_ROOT);
 
   storage.hold('writeText', SETTINGS_DIR);

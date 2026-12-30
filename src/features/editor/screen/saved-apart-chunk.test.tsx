@@ -38,10 +38,10 @@ afterEach(cleanup);
 /** X with a link that has contracts, and Z; autosave off; X open. */
 async function stage() {
   const storage = new MemoryStorage();
-  let project = unwrap(await createProject(storage, '/p', 'Chat'));
+  let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
 
   for (const name of ['X', 'Z']) {
-    project = unwrap(await createSchema(storage, project, name)).project;
+    project = unwrap(await createSchema({ adapter: storage, project }, name)).project;
   }
 
   const MANIFEST = `${project.dir}/project.json`;

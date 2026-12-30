@@ -36,8 +36,8 @@ function track<T>(promise: Promise<T>): { promise: Promise<T>; isSettled: () => 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 async function setup(storage: ScriptedStorage, name = 'Chat') {
-  const created = unwrap(await createProject(storage, '/projects', name, NOW));
-  const first = unwrap(await createSchema(storage, created, 'Sheet', NOW));
+  const created = unwrap(await createProject(storage, { root: '/projects', name }, NOW));
+  const first = unwrap(await createSchema({ adapter: storage, project: created }, 'Sheet', NOW));
 
   return { project: first.project, schema: first.schema };
 }
@@ -50,7 +50,7 @@ describe('the write queue of a project', () => {
     const { project, schema } = await setup(storage);
     const gate = storage.hold('writeText', `${project.dir}/schemas/`);
 
-    const saving = saveSchema(storage, project, renamed(schema, 'Written'), NOW);
+    const saving = saveSchema({ adapter: storage, project }, renamed(schema, 'Written'), NOW);
 
     await gate.reached;
     const opening = track(openProject(storage, project.dir));
@@ -73,10 +73,10 @@ describe('the write queue of a project', () => {
     const { project, schema } = await setup(storage);
     const gate = storage.hold('writeText', `${project.dir}/schemas/`);
 
-    const first = saveSchema(storage, project, renamed(schema, 'First'), NOW);
+    const first = saveSchema({ adapter: storage, project }, renamed(schema, 'First'), NOW);
 
     await gate.reached;
-    const second = saveSchema(storage, project, renamed(schema, 'Second'), NOW);
+    const second = saveSchema({ adapter: storage, project }, renamed(schema, 'Second'), NOW);
 
     gate.release();
     unwrap(await first);
@@ -93,11 +93,15 @@ describe('the write queue of a project', () => {
     const { project, schema } = await setup(storage);
     const gate = storage.hold('writeText', `${project.dir}/schemas/`);
 
-    const saving = saveSchema(storage, project, renamed(schema, 'Saved'), NOW);
+    const saving = saveSchema({ adapter: storage, project }, renamed(schema, 'Saved'), NOW);
 
     await gate.reached;
-    const creating = createSchema(storage, project, 'Second sheet', NOW);
-    const renaming = renameSchema(storage, project, schema.id, 'Renamed', NOW);
+    const creating = createSchema({ adapter: storage, project }, 'Second sheet', NOW);
+    const renaming = renameSchema(
+      { adapter: storage, project },
+      { schemaId: schema.id, name: 'Renamed' },
+      NOW,
+    );
     const reading = openProject(storage, project.dir);
 
     gate.release();
@@ -113,10 +117,10 @@ describe('the write queue of a project', () => {
     const { project, schema } = await setup(storage);
     const gate = storage.hold('writeText', `${project.dir}/schemas/`);
 
-    const saving = saveSchema(storage, project, renamed(schema, 'Saved'), NOW);
+    const saving = saveSchema({ adapter: storage, project }, renamed(schema, 'Saved'), NOW);
 
     await gate.reached;
-    const deleting = deleteSchema(storage, project, schema.id, NOW);
+    const deleting = deleteSchema({ adapter: storage, project }, schema.id, NOW);
     const reading = openProject(storage, project.dir);
 
     gate.release();
@@ -131,12 +135,16 @@ describe('the write queue of a project', () => {
     const b = await setup(storage, 'Beta');
     const gate = storage.hold('writeText', `${a.project.dir}/schemas/`);
 
-    const hungWrite = track(saveSchema(storage, a.project, renamed(a.schema, 'Hung'), NOW));
+    const hungWrite = track(
+      saveSchema({ adapter: storage, project: a.project }, renamed(a.schema, 'Hung'), NOW),
+    );
 
     await gate.reached;
     const hungRead = track(openProject(storage, a.project.dir));
 
-    unwrap(await saveSchema(storage, b.project, renamed(b.schema, 'Free'), NOW));
+    unwrap(
+      await saveSchema({ adapter: storage, project: b.project }, renamed(b.schema, 'Free'), NOW),
+    );
     expect(unwrap(await loadSchema(storage, b.project, b.schema.id)).name).toBe('Free');
     expect(unwrap(await openProject(storage, b.project.dir)).manifest.schemas[0]?.name).toBe(
       'Free',
@@ -154,13 +162,13 @@ describe('the write queue of a project', () => {
     const { project, schema } = await setup(storage);
     const gate = storage.hold('writeText', `${project.dir}/schemas/`);
 
-    const holder = saveSchema(storage, project, renamed(schema, 'Held'), NOW);
+    const holder = saveSchema({ adapter: storage, project }, renamed(schema, 'Held'), NOW);
 
     await gate.reached;
     // queued behind the held write; its schema file write is the next one in the folder and fails
-    storage.failOn('writeText', `${project.dir}/schemas/`);
-    const failing = saveSchema(storage, project, renamed(schema, 'Failing'), NOW);
-    const next = saveSchema(storage, project, renamed(schema, 'Next'), NOW);
+    storage.failOn('writeText', { match: `${project.dir}/schemas/` });
+    const failing = saveSchema({ adapter: storage, project }, renamed(schema, 'Failing'), NOW);
+    const next = saveSchema({ adapter: storage, project }, renamed(schema, 'Next'), NOW);
 
     gate.release();
 
@@ -186,8 +194,8 @@ describe('the write queue of a project', () => {
       },
     };
 
-    const broken = saveSchema(storage, project, renamed(schema, 'Broken'), throwing);
-    const after = saveSchema(storage, project, renamed(schema, 'After'), NOW);
+    const broken = saveSchema({ adapter: storage, project }, renamed(schema, 'Broken'), throwing);
+    const after = saveSchema({ adapter: storage, project }, renamed(schema, 'After'), NOW);
 
     await expect(broken).rejects.toThrow('clock failed');
     unwrap(await after);
@@ -200,7 +208,7 @@ describe('the write queue of a project', () => {
     const gate = storage.hold('writeText', `${project.dir}/schemas/`);
 
     const reading = loadSchema(storage, project, schema.id);
-    const later = saveSchema(storage, project, renamed(schema, 'Later'), NOW);
+    const later = saveSchema({ adapter: storage, project }, renamed(schema, 'Later'), NOW);
 
     await gate.reached; // the later write is held now
     const read = unwrap(await reading); // and the read still came back
@@ -217,7 +225,7 @@ describe('the write queue of a project', () => {
     const b = await setup(two);
     const gate = one.hold('writeText', `${a.project.dir}/schemas/`);
 
-    const hung = saveSchema(one, a.project, renamed(a.schema, 'Hung'), NOW);
+    const hung = saveSchema({ adapter: one, project: a.project }, renamed(a.schema, 'Hung'), NOW);
 
     await gate.reached;
     expect(a.project.dir).toBe(b.project.dir);
@@ -232,7 +240,7 @@ describe('the write queue of a project', () => {
     const { project, schema } = await setup(storage);
     const gate = storage.hold('writeText', `${project.dir}/schemas/`);
 
-    const saving = saveSchema(storage, project, renamed(schema, 'Written'), NOW);
+    const saving = saveSchema({ adapter: storage, project }, renamed(schema, 'Written'), NOW);
 
     await gate.reached;
     const aliased: Project = { ...project, dir: `${project.dir}//` };
@@ -256,7 +264,7 @@ describe('the write queue of a project', () => {
     });
     // a caller with a queue of its own: it decided to write, and calls `saveSchema` a moment later
     const outside = later.then(() =>
-      saveSchema(storage, a.project, renamed(a.schema, 'Late'), NOW),
+      saveSchema({ adapter: storage, project: a.project }, renamed(a.schema, 'Late'), NOW),
     );
 
     trackProjectWrite(storage, a.project.dir, outside);
@@ -280,7 +288,7 @@ describe('the write queue of a project', () => {
     failed.catch(() => undefined);
 
     expect(unwrap(await loadSchema(storage, project, schema.id)).name).toBe('Sheet');
-    unwrap(await saveSchema(storage, project, renamed(schema, 'After'), NOW));
+    unwrap(await saveSchema({ adapter: storage, project }, renamed(schema, 'After'), NOW));
     expect(unwrap(await loadSchema(storage, project, schema.id)).name).toBe('After');
   });
 });

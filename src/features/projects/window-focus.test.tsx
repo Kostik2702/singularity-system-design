@@ -24,7 +24,7 @@ async function slowList(names: string[], strict = false) {
   await storage.mkdir(ROOT);
 
   for (const name of names) {
-    await createProject(storage, ROOT, name);
+    await createProject(storage, { root: ROOT, name });
   }
 
   const held = storage.hold('list', ROOT);
@@ -168,7 +168,7 @@ describe('SSD-907: focus and the windows above a list being read', () => {
     const storage = new ScriptedStorage(new MemoryStorage());
 
     await storage.mkdir('/empty');
-    await createProject(storage, ROOT, 'Alpha');
+    await createProject(storage, { root: ROOT, name: 'Alpha' });
     const view = (root: string) => (
       <AppContextProvider value={fakeAppContext({ storage, projectsRoot: root })}>
         <ProjectsScreen onOpen={vi.fn()} />

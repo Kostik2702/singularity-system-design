@@ -176,9 +176,9 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 /** A project on disk with the schemas Alpha (the text of the case) and Beta, numbers in project.json too. */
 async function openWorld(textOf: (id: string) => string = (id) => pretty(docOf(id))) {
   const storage = new MemoryStorage();
-  let project = unwrap(await createProject(storage, '/p', 'Chat'));
-  const alpha = unwrap(await createSchema(storage, project, 'Alpha'));
-  const beta = unwrap(await createSchema(storage, alpha.project, 'Beta'));
+  let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
+  const alpha = unwrap(await createSchema({ adapter: storage, project }, 'Alpha'));
+  const beta = unwrap(await createSchema({ adapter: storage, project: alpha.project }, 'Beta'));
 
   project = beta.project;
   const [a, b] = project.manifest.schemas.map(entryOf) as [Entry, Entry];
@@ -391,9 +391,9 @@ describe('S-3: a rename of the schema keeps its numbers', () => {
 
 it('S-4: edits of a schema removed in another window are saved with its numbers', async () => {
   const w = await openWorld();
-  let other = unwrap(await deleteSchema(w.storage, await w.open(), w.a.id));
+  let other = unwrap(await deleteSchema({ adapter: w.storage, project: await w.open() }, w.a.id));
 
-  other = unwrap(await createSchema(w.storage, other, 'Alpha')).project;
+  other = unwrap(await createSchema({ adapter: w.storage, project: other }, 'Alpha')).project;
   const taken = other.manifest.schemas.at(-1)!;
 
   expect(taken.file).toBe(w.a.file); // the new schema has the same file
@@ -421,7 +421,7 @@ describe('S-5: project.json keeps the numbers at every write', () => {
   ][] = [
     [
       'a schema is created',
-      (w, p) => createSchema(w.storage, p, 'Gamma'),
+      (w, p) => createSchema({ adapter: w.storage, project: p }, 'Gamma'),
       (w, list) => [w.a, w.b, { ...list[2]!, updatedAt: AT }],
     ],
     [
@@ -433,19 +433,27 @@ describe('S-5: project.json keeps the numbers at every write', () => {
           throw new Error('not read');
         }
 
-        return saveSchema(w.storage, p, read.data);
+        return saveSchema({ adapter: w.storage, project: p }, read.data);
       },
       (w) => [w.a, w.b],
     ],
     [
       'Alpha is renamed',
-      (w, p) => renameSchema(w.storage, p, w.a.id, 'A2'),
+      (w, p) => renameSchema({ adapter: w.storage, project: p }, { schemaId: w.a.id, name: 'A2' }),
       (w) => [{ ...w.a, name: 'A2' }, w.b],
     ],
-    ['Alpha is removed', (w, p) => deleteSchema(w.storage, p, w.a.id), (w) => [w.b]],
+    [
+      'Alpha is removed',
+      (w, p) => deleteSchema({ adapter: w.storage, project: p }, w.a.id),
+      (w) => [w.b],
+    ],
     [
       'contracts of Alpha are saved',
-      (w, p) => saveContracts(w.storage, p, w.a.id, contracts(w.a.id), { kind: 'absent' } as never),
+      (w, p) =>
+        saveContracts(
+          { adapter: w.storage, project: p },
+          { schemaId: w.a.id, doc: contracts(w.a.id), base: { kind: 'absent' } as never },
+        ),
       (w) => [w.a, w.b],
     ],
     [
@@ -453,7 +461,7 @@ describe('S-5: project.json keeps the numbers at every write', () => {
       async (w, p) => {
         await w.storage.writeText(w.storage.join(w.dir, contractsFileOf(w.a.file)), '{bad');
 
-        return setAsideContracts(w.storage, p, w.a.id);
+        return setAsideContracts({ adapter: w.storage, project: p }, w.a.id);
       },
       (w) => [w.a, w.b],
     ],

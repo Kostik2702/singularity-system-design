@@ -43,13 +43,13 @@ afterEach(cleanup);
 
 async function open(onRender: () => void = () => {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, '/p', 'Chat');
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');
   }
 
-  const next = await createSchema(storage, created.value, 'Alpha');
+  const next = await createSchema({ adapter: storage, project: created.value }, 'Alpha');
 
   if (!next.ok) {
     throw new Error('setup');
@@ -141,7 +141,11 @@ describe('the palette while a schema is created (SSD-878)', () => {
   it('a failed creation adds it nowhere', async () => {
     const world = await open();
 
-    world.storage.failOn('writeText', (path) => path.includes('/schemas/'), 1, new Error('full'));
+    world.storage.failOn('writeText', {
+      match: (path) => path.includes('/schemas/'),
+      times: 1,
+      error: new Error('full'),
+    });
     const write = world.storage.hold('readText', (path) => path.endsWith('/project.json'));
 
     await world.user.click(screen.getByTestId('create-schema'));

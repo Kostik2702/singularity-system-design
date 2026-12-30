@@ -16,7 +16,7 @@ const OUTSIDE = '/elsewhere/out';
 
 async function makeProject() {
   const storage = new MemoryStorage();
-  const created = await createProject(storage, '/projects', 'Chat');
+  const created = await createProject(storage, { root: '/projects', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('createProject');

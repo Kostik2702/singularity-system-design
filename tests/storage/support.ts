@@ -120,8 +120,8 @@ export function failWriteAt(storage: ScriptedStorage, k: number): void {
   let seen = 0;
   const kth = () => (seen += 1) === k;
 
-  storage.failOn('writeText', kth);
-  storage.failOn('writeBytes', kth);
+  storage.failOn('writeText', { match: kth });
+  storage.failOn('writeBytes', { match: kth });
 }
 
 /**
@@ -149,7 +149,7 @@ export class SchemaWriteGate extends ScriptedStorage {
   /** Ближайшая запись наблюдаемого файла падает сразу, без обращения к внутреннему хранилищу. */
   failNext(): void {
     this.failing += 1;
-    this.failOn('writeText', (path) => path === this.watched);
+    this.failOn('writeText', { match: (path) => path === this.watched });
   }
 
   /** Отпускает самую раннюю удержанную запись; `fail` — она падает, а не пишется. */

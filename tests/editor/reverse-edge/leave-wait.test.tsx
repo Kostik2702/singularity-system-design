@@ -602,7 +602,7 @@ describe('S-19: an operation after which Alpha is still open does not drop the r
     const t = await stand();
     const held = await t.wait();
 
-    t.storage.failOn('writeText', (p) => p === t.paths.manifest);
+    t.storage.failOn('writeText', { match: (p) => p === t.paths.manifest });
     expect(await t.session.remove(t.ids.alpha)).toMatchObject({ ok: false });
     await calm();
     await t.release(held);
@@ -721,7 +721,7 @@ describe('S-22: the save after the wait fails', () => {
     const held = await t.wait();
 
     await t.go('open Beta');
-    t.storage.failOn('writeText', (p) => p === t.paths[what], Infinity);
+    t.storage.failOn('writeText', { match: (p) => p === t.paths[what], times: Infinity });
     await t.release(held);
     expect(t.openId()).toBe(t.ids.alpha);
     expect(t.questions).toHaveLength(1);
@@ -792,7 +792,7 @@ describe('S-31: the rename failed while the pointer was still down', () => {
     const t = await stand();
     const held = await t.wait();
 
-    t.storage.failOn('writeText', (p) => p === t.paths.manifest || p === t.paths.schema);
+    t.storage.failOn('writeText', { match: (p) => p === t.paths.manifest || p === t.paths.schema });
     document.dispatchEvent(new Event('pointerdown'));
     let result: unknown = null;
 

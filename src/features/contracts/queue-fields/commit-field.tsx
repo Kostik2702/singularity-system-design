@@ -1,8 +1,7 @@
-import type { ContractEditContext } from '@/common/types/features/contracts/edit-context';
 import type { TextFieldProps } from '@/common/types/features/contracts/edit-fields';
 import { Input } from '@/ui/components/input';
 import { Notice } from '@/ui/components/notice';
-import { pathKey, str } from '@/features/contracts/edit-support';
+import { pathKey } from '@/features/contracts/edit-support';
 import { focusMarkOf } from '@/features/contracts/field-shared';
 import { FieldWarnings } from './field-warnings';
 import { RenameQuestion } from './rename-question';
@@ -38,7 +37,7 @@ export function CommitField({
         </span>
       ) : null}
       {isAsking ? <RenameQuestion field={field} renameRef={renameRef} /> : null}
-      {hasNameConflict(ctx) ? (
+      {ctx.queue?.hasConflict ? (
         <Notice view="inline" tone="warning">
           {ctx.t('queue.conflict')}
         </Notice>
@@ -46,8 +45,4 @@ export function CommitField({
       <FieldWarnings path={path} />
     </div>
   );
-}
-
-function hasNameConflict({ queue, raw }: ContractEditContext): boolean {
-  return queue?.hasConflict === true && str(raw['name']).trim() !== '';
 }

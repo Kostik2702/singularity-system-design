@@ -76,8 +76,10 @@ const NOW = () => new Date(2020, 0, 2, 12);
 /** Alpha with one http edge e1 (a -> b) that promises one contract; `c` is the text at the contracts path. */
 async function open(c?: string) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
-  const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+  let project: Project = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }),
+  );
+  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
 
   project = first.project;
   const schemaId = first.schema.id;
@@ -95,7 +97,7 @@ async function open(c?: string) {
     },
   });
 
-  project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: NOW }));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
 
   await storage.writeText(

@@ -26,7 +26,10 @@ describe('S-5 the first of two opens is late, and the project is written already
     await calm();
     expect(parked.reached()).toBe(true);
     const write = disk.hold('writeText', `/${file}`, 'temp');
-    const renaming = watch(renameSchema(disk, project, X.id, 'Renamed'), 'the renaming');
+    const renaming = watch(
+      renameSchema({ adapter: disk, project }, { schemaId: X.id, name: 'Renamed' }),
+      'the renaming',
+    );
 
     await calm();
     parked.release();
@@ -119,7 +122,7 @@ describe('S-10 a cleanup that is refused stops neither the open nor the next sav
       layout: { ...schema.layout, nodes: { ...schema.layout.nodes, n_N: { x: 9, y: 9 } } },
     };
 
-    ok(await watch(saveSchema(disk, project, edited), 'the save').end());
+    ok(await watch(saveSchema({ adapter: disk, project }, edited), 'the save').end());
     expect(await files.nodes()).toContain('N');
     expect(await files.temps()).toEqual([stays]);
   });

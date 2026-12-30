@@ -51,11 +51,11 @@ async function setup(name: 'memory' | 'disk') {
 
   opened.push(b);
   const root = gate.join(b.root, 'projects');
-  let project = unwrap(await createProject(gate, root, 'P', CLOCK_1));
-  const created = unwrap(await createSchema(gate, project, 'S', CLOCK_1));
+  let project = unwrap(await createProject(gate, { root, name: 'P' }, CLOCK_1));
+  const created = unwrap(await createSchema({ adapter: gate, project }, 'S', CLOCK_1));
   const seeded = { ...mustParseSchema(FIXTURE), id: created.schema.id };
 
-  project = unwrap(await saveSchema(gate, created.project, seeded, CLOCK_1));
+  project = unwrap(await saveSchema({ adapter: gate, project: created.project }, seeded, CLOCK_1));
   const schemaPath = gate.join(project.dir, project.manifest.schemas[0]!.file);
   const loaded = unwrap(await loadSchema(gate, project, seeded.id));
   const clock = { t: 1_000_000 };
@@ -63,7 +63,7 @@ async function setup(name: 'memory' | 'disk') {
   const persistence = createPersistence({
     store,
     saveSchema: async (schema) => {
-      const r = await saveSchema(gate, project, schema, CLOCK_1);
+      const r = await saveSchema({ adapter: gate, project }, schema, CLOCK_1);
 
       if (!r.ok) {
         throw new Error(`save failed: ${r.error.code}`);
@@ -158,7 +158,7 @@ describe.each(['memory', 'disk'] as const)(
     it('отказ записи project.json посреди жеста: изломы в памяти целы, статус error, схема на диске новая, следующий шаг восстанавливает', async () => {
       const w = await setup(backend);
 
-      w.gate.failOn('writeText', (p) => p.endsWith('project.json'));
+      w.gate.failOn('writeText', { match: (p) => p.endsWith('project.json') });
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => w.persistence.status === 'error', 'error');

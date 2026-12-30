@@ -46,13 +46,13 @@ describe('"to the projects" is called off by what the list begins', () => {
     ['"+"', () => screen.getByTestId('create-schema')],
   ])('%s', async (_, button) => {
     const storage = new ScriptedStorage(new MemoryStorage());
-    const created = await createProject(storage, '/p', 'Chat');
+    const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
     if (!created.ok) {
       throw new Error('setup');
     }
 
-    const next = await createSchema(storage, created.value, 'Main');
+    const next = await createSchema({ adapter: storage, project: created.value }, 'Main');
 
     if (!next.ok) {
       throw new Error('setup');

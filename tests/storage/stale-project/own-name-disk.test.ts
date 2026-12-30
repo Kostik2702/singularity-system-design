@@ -34,7 +34,7 @@ async function anew(dir: string) {
 
   return {
     schema: ok(await loadSchema(tap, project, X.id)),
-    contracts: ok(await loadContracts(tap, project, X.id)),
+    contracts: ok(await loadContracts({ adapter: tap, project }, X.id)),
   };
 }
 

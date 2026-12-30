@@ -64,8 +64,10 @@ async function world(
 ) {
   const { inner, root } = await rootOf(kind);
   const storage = new ScriptedStorage(inner);
-  let project: Project = unwrap(await createProject(storage, `${root}/p`, 'Chat', { now: NOW }));
-  const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+  let project: Project = unwrap(
+    await createProject(storage, { root: `${root}/p`, name: 'Chat' }, { now: NOW }),
+  );
+  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
 
   project = first.project;
   const alphaId = first.schema.id;
@@ -88,7 +90,7 @@ async function world(
     },
   });
 
-  project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: NOW }));
   const cRel = contractsFileOf(project.manifest.schemas[0]!.file);
   const cPath = storage.join(dir, cRel);
   const manifest = storage.join(dir, 'project.json');
@@ -112,9 +114,8 @@ async function world(
   const failStamp = (times = 1, error?: Error) => {
     let afterC = false;
 
-    storage.failOn(
-      'writeText',
-      (path) => {
+    storage.failOn('writeText', {
+      match: (path) => {
         if (path === cPath) {
           afterC = true;
 
@@ -131,7 +132,7 @@ async function world(
       },
       times,
       error,
-    );
+    });
   };
 
   const openSession = async (from: Project = project) => {
@@ -177,7 +178,10 @@ for (const kind of ['memory', 'disk'] as const) {
 
       w.failStamp();
       const ours = docOf(w.alphaId, { e1: [http('n1')] });
-      const result = await saveContracts(w.storage, w.project, w.alphaId, ours, { kind: 'absent' });
+      const result = await saveContracts(
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc: ours, base: { kind: 'absent' } },
+      );
       const baks = await w.baks();
 
       expect(baks).toHaveLength(1);
@@ -192,9 +196,16 @@ for (const kind of ['memory', 'disk'] as const) {
 
       await w.storage.writeText(w.cPath, serializeContracts(docOf(w.alphaId)));
       w.failStamp();
-      const result = await saveContracts(w.storage, w.project, w.alphaId, docOf(w.alphaId, {}), {
-        kind: 'ours',
-      });
+      const result = await saveContracts(
+        { adapter: w.storage, project: w.project },
+        {
+          schemaId: w.alphaId,
+          doc: docOf(w.alphaId, {}),
+          base: {
+            kind: 'ours',
+          },
+        },
+      );
 
       expect(result).toMatchObject({ ok: false, isWritten: true, aside: null });
       expect(await w.baks()).toEqual([]);
@@ -205,10 +216,17 @@ for (const kind of ['memory', 'disk'] as const) {
       const appeared = serializeContracts(docOf(w.alphaId, { e2: [http('z')] }));
 
       await w.storage.writeText(w.cPath, appeared);
-      w.storage.failOn('writeText', (p) => p === w.cPath);
-      const result = await saveContracts(w.storage, w.project, w.alphaId, docOf(w.alphaId, {}), {
-        kind: 'absent',
-      });
+      w.storage.failOn('writeText', { match: (p) => p === w.cPath });
+      const result = await saveContracts(
+        { adapter: w.storage, project: w.project },
+        {
+          schemaId: w.alphaId,
+          doc: docOf(w.alphaId, {}),
+          base: {
+            kind: 'absent',
+          },
+        },
+      );
       const baks = await w.baks();
 
       expect(result).toMatchObject({ ok: false, isWritten: false, aside: baks[0] });
@@ -219,7 +237,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const w = await world(kind, 'not json');
 
       w.failStamp();
-      const result = await setAsideContracts(w.storage, w.project, w.alphaId);
+      const result = await setAsideContracts({ adapter: w.storage, project: w.project }, w.alphaId);
       const baks = await w.baks();
 
       expect(baks).toHaveLength(1);
@@ -236,7 +254,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const w = await world(kind, null);
 
       w.failStamp();
-      const result = await setAsideContracts(w.storage, w.project, w.alphaId);
+      const result = await setAsideContracts({ adapter: w.storage, project: w.project }, w.alphaId);
 
       expect(result).toMatchObject({ ok: false, isWritten: true, aside: null });
       expect(await w.baks()).toEqual([]);
@@ -246,8 +264,8 @@ for (const kind of ['memory', 'disk'] as const) {
     it('ST7 setAsideContracts, C itself failed after the copy: written=false, aside named, C as it was', async () => {
       const w = await world(kind, 'not json');
 
-      w.storage.failOn('writeText', (p) => p === w.cPath);
-      const result = await setAsideContracts(w.storage, w.project, w.alphaId);
+      w.storage.failOn('writeText', { match: (p) => p === w.cPath });
+      const result = await setAsideContracts({ adapter: w.storage, project: w.project }, w.alphaId);
       const baks = await w.baks();
 
       expect(result).toMatchObject({ ok: false, isWritten: false, aside: baks[0] });
@@ -257,15 +275,26 @@ for (const kind of ['memory', 'disk'] as const) {
     it('ST8 without a failure the result has only ok and value (the success form unchanged), and project.json is stamped', async () => {
       const w = await world(kind, 'not json');
       const before = await w.raw(w.manifest);
-      const started = await setAsideContracts(w.storage, w.project, w.alphaId, {
-        now: () => new Date(2021, 5, 6, 7),
-      });
+      const started = await setAsideContracts(
+        { adapter: w.storage, project: w.project },
+        w.alphaId,
+        {
+          now: () => new Date(2021, 5, 6, 7),
+        },
+      );
 
       expect(Object.keys(started).sort()).toEqual(['ok', 'value']);
       expect(await w.raw(w.manifest)).not.toBe(before);
-      const saved = await saveContracts(w.storage, w.project, w.alphaId, docOf(w.alphaId, {}), {
-        kind: 'ours',
-      });
+      const saved = await saveContracts(
+        { adapter: w.storage, project: w.project },
+        {
+          schemaId: w.alphaId,
+          doc: docOf(w.alphaId, {}),
+          base: {
+            kind: 'ours',
+          },
+        },
+      );
 
       expect(Object.keys(saved).sort()).toEqual(['ok', 'value']);
     });
@@ -357,7 +386,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
       await w.storage.inner.writeText(w.cPath, appeared);
       addContract(s.open, 'n1');
-      w.storage.failOn('writeBytes', (p) => BAK.test(p));
+      w.storage.failOn('writeBytes', { match: (p) => BAK.test(p) });
       await s.open().persistence.save();
       expect(s.open().persistence.lastError).toBeInstanceOf(ProjectOpError);
       expect(await w.raw(w.cPath)).toBe(appeared);
@@ -449,7 +478,7 @@ for (const kind of ['memory', 'disk'] as const) {
       await s.open().contracts.enter();
       const before = s.phase();
 
-      w.storage.failOn('writeText', (p) => p === w.cPath);
+      w.storage.failOn('writeText', { match: (p) => p === w.cPath });
       expect(await s.open().contracts.startOver()).toBeNull();
       expect(s.phase()).toBe(before);
       expect(await w.raw(w.cPath)).toBe('not json');

@@ -12,11 +12,11 @@ const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 /** A project with `names` in the folders of `schemas/`, the first one open; autosave off. */
 async function stage(...names: string[]) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  let project = unwrap(await createProject(storage, '/p', 'Chat'));
+  let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
   const ids: Record<string, string> = {};
 
   for (const name of names) {
-    const made = unwrap(await createSchema(storage, project, name));
+    const made = unwrap(await createSchema({ adapter: storage, project }, name));
 
     project = made.project;
     ids[name] = made.schema.id;
@@ -145,7 +145,7 @@ describe('the open schema comes back with a write of its sheet (G-25, G-30)', ()
     const s = await stage('X', 'Y');
 
     await s.drop('X');
-    s.storage.failOn('writeText', s.MANIFEST, 2);
+    s.storage.failOn('writeText', { match: s.MANIFEST, times: 2 });
     s.edit();
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -163,7 +163,7 @@ describe('the open schema comes back with a write of its sheet (G-25, G-30)', ()
     const s = await stage('X', 'Y');
 
     await s.drop('X');
-    s.storage.failOn('writeText', s.MANIFEST);
+    s.storage.failOn('writeText', { match: s.MANIFEST });
     s.edit();
     await s.save();
     await s.session.rename(s.ids['Y']!, 'Why');
@@ -175,7 +175,7 @@ describe('the open schema comes back with a write of its sheet (G-25, G-30)', ()
     const manifest = await s.storage.inner.readText(s.MANIFEST);
 
     await s.drop('X');
-    s.storage.failOn('writeText', s.MANIFEST);
+    s.storage.failOn('writeText', { match: s.MANIFEST });
     s.edit();
     await s.save();
     await s.storage.inner.writeText(s.MANIFEST, manifest);
@@ -273,7 +273,7 @@ describe('"Start over" tells why it was refused (FR-13, FR-25)', () => {
   it('a failed write is not told: the panel keeps its own words', async () => {
     const s = await blocked();
 
-    s.storage.failOn('writeText', (path) => path.endsWith('.contracts.json'));
+    s.storage.failOn('writeText', { match: (path) => path.endsWith('.contracts.json') });
     expect(await s.startOver()).toBeNull();
     expect(s.told).toEqual([]);
   });

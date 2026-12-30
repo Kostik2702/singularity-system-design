@@ -135,8 +135,8 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     const w = await world({ c: CORRUPT });
 
     await w.open().contracts.enter();
-    w.storage.failOn('writeText', (p) => p.endsWith('.bak.json'));
-    w.storage.failOn('writeBytes', (p) => p.endsWith('.bak.json'));
+    w.storage.failOn('writeText', { match: (p) => p.endsWith('.bak.json') });
+    w.storage.failOn('writeBytes', { match: (p) => p.endsWith('.bak.json') });
     const result = await w.open().contracts.startOver();
 
     expect(result).toBeNull();
@@ -236,7 +236,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
   it('С-17: the read fails (io): blocked io with the path, nothing written; retry reads again', async () => {
     const w = await world();
 
-    w.storage.failOn('readText', (p) => p === w.cPath);
+    w.storage.failOn('readText', { match: (p) => p === w.cPath });
     await w.open().contracts.enter();
     expect(w.phase()).toEqual({ kind: 'blocked', block: { code: 'io', path: w.cPath } });
     expect(w.calls('writeText', (p) => p.includes('.contracts.'))).toEqual([]);

@@ -149,7 +149,7 @@ describe('a project whose entries share a schema file (SSD-796)', () => {
   it('a shared file that cannot be read is io, not damage, and the next try reads anew', async () => {
     const storage = await setup();
 
-    storage.failOn('readBytes', SHARED);
+    storage.failOn('readBytes', { match: SHARED });
     expect(await openProject(storage, DIR)).toMatchObject({
       ok: false,
       error: { code: 'io', path: SHARED },
@@ -157,8 +157,8 @@ describe('a project whose entries share a schema file (SSD-796)', () => {
     expect((await openProject(storage, DIR)).ok).toBe(true);
     const project = unwrap(await openProject(storage, DIR));
 
-    storage.failOn('readBytes', SHARED);
-    expect(await createSchema(storage, project, 'New')).toMatchObject({
+    storage.failOn('readBytes', { match: SHARED });
+    expect(await createSchema({ adapter: storage, project }, 'New')).toMatchObject({
       ok: false,
       error: { code: 'manifest_unreadable', reason: 'io', path: MANIFEST },
     });
@@ -189,7 +189,7 @@ describe('a project whose entries share a schema file (SSD-796)', () => {
     await storage.writeText(MANIFEST, manifestText([X, Y], { id: 'prj_2' }));
     await storage.remove(SHARED);
     storage.log.length = 0;
-    expect(await createSchema(storage, project, 'New')).toMatchObject({
+    expect(await createSchema({ adapter: storage, project }, 'New')).toMatchObject({
       ok: false,
       error: { code: 'project_mismatch' },
     });
@@ -203,7 +203,9 @@ describe('a project whose entries share a schema file (SSD-796)', () => {
     await storage.writeText(MANIFEST, text);
     const project = unwrap(await openProject(storage, DIR));
 
-    unwrap(await renameSchema(storage, project, 'sch_z', 'Shipping'));
+    unwrap(
+      await renameSchema({ adapter: storage, project }, { schemaId: 'sch_z', name: 'Shipping' }),
+    );
     const written = await storage.readText(MANIFEST);
 
     expect(written).not.toContain('sch_x');
@@ -225,12 +227,14 @@ describe('a project whose entries share a schema file (SSD-796)', () => {
       storage.log.length = 0;
 
       if (op === 'rename') {
-        unwrap(await renameSchema(storage, project, 'sch_y', 'Pay'));
+        unwrap(
+          await renameSchema({ adapter: storage, project }, { schemaId: 'sch_y', name: 'Pay' }),
+        );
       } else if (op === 'create') {
-        unwrap(await createSchema(storage, project, 'New'));
+        unwrap(await createSchema({ adapter: storage, project }, 'New'));
       } else {
         unwrap(
-          await saveSchema(storage, project, {
+          await saveSchema({ adapter: storage, project }, {
             ...schema,
             nodes: [],
             edges: [],
@@ -245,7 +249,7 @@ describe('a project whose entries share a schema file (SSD-796)', () => {
 
   it('a new project is not affected', async () => {
     const storage = new MemoryStorage();
-    const created = unwrap(await createProject(storage, ROOT, 'Shop'));
+    const created = unwrap(await createProject(storage, { root: ROOT, name: 'Shop' }));
 
     expect(await openProject(storage, created.dir)).not.toHaveProperty('shared');
   });

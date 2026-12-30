@@ -82,7 +82,7 @@ function recordingRenderer() {
 }
 
 async function makeProject(storage: MemoryStorage, name: string) {
-  const created = await createProject(storage, ROOT, name);
+  const created = await createProject(storage, { root: ROOT, name });
 
   if (!created.ok) {
     throw new Error('createProject');
@@ -92,7 +92,7 @@ async function makeProject(storage: MemoryStorage, name: string) {
   const schemas: SchemaFile[] = [];
 
   for (const title of ['Overview', 'Storage']) {
-    const added = await createSchema(storage, project, title);
+    const added = await createSchema({ adapter: storage, project }, title);
 
     if (!added.ok) {
       throw new Error('createSchema');
@@ -105,7 +105,7 @@ async function makeProject(storage: MemoryStorage, name: string) {
       nodes: [{ id: 'n_disk', type: 'service', name: `${title} on disk` }],
       layout: { nodes: { n_disk: { x: 0, y: 0 } }, edges: {} },
     };
-    const saved = await saveSchema(storage, project, onDisk);
+    const saved = await saveSchema({ adapter: storage, project }, onDisk);
 
     if (!saved.ok) {
       throw new Error('saveSchema');

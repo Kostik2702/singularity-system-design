@@ -39,18 +39,24 @@ describe('the storage of contracts is loaded on the first call', () => {
     const { createProject, createSchema, deleteSchema, openProject, renameSchema, saveSchema } =
       await import('./index');
     const storage = new MemoryStorage();
-    const created = unwrap(await createProject(storage, ROOT, 'Chat', at));
-    const made = unwrap(await createSchema(storage, created, 'A', at));
+    const created = unwrap(await createProject(storage, { root: ROOT, name: 'Chat' }, at));
+    const made = unwrap(await createSchema({ adapter: storage, project: created }, 'A', at));
 
     await storage.writeText(
       `${created.dir}/schemas/gone.contracts.json`,
       '{"schemaId":"sch_gone"}',
     );
-    unwrap(await saveSchema(storage, made.project, made.schema, at));
-    unwrap(await renameSchema(storage, made.project, made.schema.id, 'B', at));
+    unwrap(await saveSchema({ adapter: storage, project: made.project }, made.schema, at));
+    unwrap(
+      await renameSchema(
+        { adapter: storage, project: made.project },
+        { schemaId: made.schema.id, name: 'B' },
+        at,
+      ),
+    );
     const opened = unwrap(await openProject(storage, created.dir));
 
-    unwrap(await deleteSchema(storage, opened, made.schema.id, at));
+    unwrap(await deleteSchema({ adapter: storage, project: opened }, made.schema.id, at));
 
     expect((await storage.list(`${created.dir}/schemas`)).map((entry) => entry.name)).toEqual([
       'gone.contracts.json',
@@ -62,19 +68,27 @@ describe('the storage of contracts is loaded on the first call', () => {
     const { createProject, createSchema, loadContracts, saveContracts, setAsideContracts } =
       await import('./index');
     const storage = new MemoryStorage();
-    const created = unwrap(await createProject(storage, ROOT, 'Chat', at));
-    const made = unwrap(await createSchema(storage, created, 'A', at));
+    const created = unwrap(await createProject(storage, { root: ROOT, name: 'Chat' }, at));
+    const made = unwrap(await createSchema({ adapter: storage, project: created }, 'A', at));
     const id = made.schema.id;
 
     expect(evaluated.count).toBe(0);
 
-    expect(unwrap(await loadContracts(storage, made.project, id))).toEqual({ kind: 'absent' });
+    expect(unwrap(await loadContracts({ adapter: storage, project: made.project }, id))).toEqual({
+      kind: 'absent',
+    });
     expect(evaluated.count).toBe(1);
 
     const doc = { formatVersion: 1, schemaId: id, edges: {} } as never;
 
-    unwrap(await saveContracts(storage, made.project, id, doc, { kind: 'absent' }, at));
-    unwrap(await setAsideContracts(storage, made.project, id, at));
+    unwrap(
+      await saveContracts(
+        { adapter: storage, project: made.project },
+        { schemaId: id, doc, base: { kind: 'absent' } },
+        at,
+      ),
+    );
+    unwrap(await setAsideContracts({ adapter: storage, project: made.project }, id, at));
     expect(evaluated.count).toBe(1);
   });
 });
@@ -84,12 +98,12 @@ describe('the loaded code is called at once', () => {
     const { createProject, createSchema, loadContracts, saveContracts, setAsideContracts } =
       await import('./index');
     const storage = new MemoryStorage();
-    const created = unwrap(await createProject(storage, ROOT, 'Chat', at));
-    const made = unwrap(await createSchema(storage, created, 'A', at));
+    const created = unwrap(await createProject(storage, { root: ROOT, name: 'Chat' }, at));
+    const made = unwrap(await createSchema({ adapter: storage, project: created }, 'A', at));
     const id = made.schema.id;
     const doc = { formatVersion: 1, schemaId: id, edges: {} } as never;
 
-    unwrap(await loadContracts(storage, made.project, id));
+    unwrap(await loadContracts({ adapter: storage, project: made.project }, id));
     const { adapter, taken } = watched(storage);
     // no `await` between the call and the check: an `import()` of any kind would leave `taken` empty
     const reached = async <T>(call: () => Promise<T>): Promise<T> => {
@@ -101,11 +115,17 @@ describe('the loaded code is called at once', () => {
       return pending;
     };
 
-    unwrap(await reached(() => loadContracts(adapter, made.project, id)));
+    unwrap(await reached(() => loadContracts({ adapter, project: made.project }, id)));
     unwrap(
-      await reached(() => saveContracts(adapter, made.project, id, doc, { kind: 'absent' }, at)),
+      await reached(() =>
+        saveContracts(
+          { adapter, project: made.project },
+          { schemaId: id, doc, base: { kind: 'absent' } },
+          at,
+        ),
+      ),
     );
-    unwrap(await reached(() => setAsideContracts(adapter, made.project, id, at)));
+    unwrap(await reached(() => setAsideContracts({ adapter, project: made.project }, id, at)));
   });
 
   it('a failed load of the code is not remembered: the next call loads it again', async () => {
@@ -125,11 +145,15 @@ describe('the loaded code is called at once', () => {
     const { createProject, createSchema, loadContracts } = await import('./index');
     const fresh = await import('@/storage/adapters/memory/memory-storage');
     const storage = new fresh.MemoryStorage();
-    const created = unwrap(await createProject(storage, ROOT, 'Chat', at));
-    const made = unwrap(await createSchema(storage, created, 'A', at));
+    const created = unwrap(await createProject(storage, { root: ROOT, name: 'Chat' }, at));
+    const made = unwrap(await createSchema({ adapter: storage, project: created }, 'A', at));
 
-    await expect(loadContracts(storage, made.project, made.schema.id)).rejects.toThrow();
-    expect(unwrap(await loadContracts(storage, made.project, made.schema.id))).toEqual({
+    await expect(
+      loadContracts({ adapter: storage, project: made.project }, made.schema.id),
+    ).rejects.toThrow();
+    expect(
+      unwrap(await loadContracts({ adapter: storage, project: made.project }, made.schema.id)),
+    ).toEqual({
       kind: 'absent',
     });
     expect(attempts).toBe(2);

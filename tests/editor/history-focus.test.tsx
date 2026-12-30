@@ -72,8 +72,8 @@ const redoKey = () => key({ key: 'Z', code: 'KeyZ', shiftKey: true });
 
 async function open(autosave: boolean) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, '/p', 'Chat'));
-  const made = unwrap(await createSchema(storage, created, 'Alpha'));
+  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
+  const made = unwrap(await createSchema({ adapter: storage, project: created }, 'Alpha'));
   const schema = blankSchema({
     id: made.schema.id,
     name: 'Alpha',
@@ -81,7 +81,7 @@ async function open(autosave: boolean) {
     edges: [],
     layout: { nodes: { a: { x: 0, y: 0 } }, edges: {} },
   });
-  const project = unwrap(await saveSchema(storage, made.project, schema));
+  const project = unwrap(await saveSchema({ adapter: storage, project: made.project }, schema));
   const work: { current: UnsavedWork | null } = { current: null };
   const guard = createCloseGuard({ getWork: () => work.current, isAutosaveOn: () => autosave });
   const context = fakeAppContext({

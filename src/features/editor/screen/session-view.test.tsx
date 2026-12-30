@@ -107,13 +107,13 @@ afterEach(cleanup);
 
 async function setup() {
   const storage = new MemoryStorage();
-  const created = await createProject(storage, '/p', 'Chat');
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');
   }
 
-  const withSchema = await createSchema(storage, created.value, 'Overview');
+  const withSchema = await createSchema({ adapter: storage, project: created.value }, 'Overview');
 
   if (!withSchema.ok) {
     throw new Error('setup');

@@ -19,17 +19,19 @@ const PERF500 = { schema: PERF500_PAIR.schema, contracts: PERF500_PAIR.contracts
 
 async function perf500World() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
-  const alpha = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+  let project: Project = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }),
+  );
+  const alpha = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
 
   project = alpha.project;
-  const beta = unwrap(await createSchema(storage, project, 'Beta', { now: NOW }));
+  const beta = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now: NOW }));
 
   project = beta.project;
   const alphaId = alpha.schema.id;
   const sheet = { ...(JSON.parse(PERF500.schema) as SchemaFile), id: alphaId, name: 'Alpha' };
 
-  project = unwrap(await saveSchema(storage, project, sheet, { now: NOW }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, sheet, { now: NOW }));
   const entry = project.manifest.schemas.find((e) => e.id === alphaId)!;
   const sPath = storage.join(project.dir, entry.file);
   const cPath = storage.join(project.dir, contractsFileOf(entry.file));

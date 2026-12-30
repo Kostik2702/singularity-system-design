@@ -74,7 +74,11 @@ async function rename(
     await act(w, st);
     lay = await w.snap();
   });
-  const result = await renameSchema(st, project, who.id, 'New', at);
+  const result = await renameSchema(
+    { adapter: st, project },
+    { schemaId: who.id, name: 'New' },
+    at,
+  );
 
   expect(fired()).toBe(true);
 
@@ -178,7 +182,11 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
       await w.edit((all) => [...all, { id: 'sch_y', file: X.file, name: 'y' }]);
       lay = await w.snap();
     });
-    const result = await renameSchema(st, project, X.id, 'New', at);
+    const result = await renameSchema(
+      { adapter: st, project },
+      { schemaId: X.id, name: 'New' },
+      at,
+    );
 
     expect(lay[X.file]).toBeDefined();
     expect(await w.snap()).toEqual(lay);
@@ -212,7 +220,9 @@ describe('S-9 the calls of a rename (NFR-1)', () => {
       await drop(w, X);
     }
 
-    expect((await renameSchema(st, project, X.id, 'New', at)).ok).toBe(true);
+    expect(
+      (await renameSchema({ adapter: st, project }, { schemaId: X.id, name: 'New' }, at)).ok,
+    ).toBe(true);
 
     return st.log.map((c) => `${c.op} ${c.path.slice(w.dir.length + 1)}`);
   };

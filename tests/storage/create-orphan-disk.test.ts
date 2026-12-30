@@ -24,10 +24,10 @@ describe('SSD-406 disk', () => {
     const storage = new ScriptedStorage(backend.adapter);
     const root = path.join(backend.root, 'projects');
 
-    storage.failOn('writeText', (p) => p.endsWith('/project.json'));
-    expect((await createProject(storage, root, 'Chat App', at(T0))).ok).toBe(false);
+    storage.failOn('writeText', { match: (p) => p.endsWith('/project.json') });
+    expect((await createProject(storage, { root, name: 'Chat App' }, at(T0))).ok).toBe(false);
     expect(await fs.readdir(root)).toEqual([]);
-    const retry = unwrap(await createProject(storage, root, 'Chat App', at(T0)));
+    const retry = unwrap(await createProject(storage, { root, name: 'Chat App' }, at(T0)));
 
     expect(retry.dir).toBe(path.join(root, 'chat-app'));
     expect((await fs.readdir(retry.dir)).sort()).toEqual(['project.json', 'schemas']);
@@ -41,8 +41,8 @@ describe('SSD-406 disk', () => {
     const dir = path.join(root, 'chat-app');
     const parked = storage.hold('exists', dir);
 
-    storage.failOn('writeText', (p) => p.endsWith('/project.json'), Infinity);
-    const creating = createProject(storage, root, 'Chat App', at(T0));
+    storage.failOn('writeText', { match: (p) => p.endsWith('/project.json'), times: Infinity });
+    const creating = createProject(storage, { root, name: 'Chat App' }, at(T0));
 
     await parked.reached;
     await fs.mkdir(path.join(dir, 'schemas'), { recursive: true });

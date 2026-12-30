@@ -292,7 +292,7 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
 
         await lay(inner, chat, tree);
       });
-      const answer = await createProject(st, root, 'Chat', at);
+      const answer = await createProject(st, { root, name: 'Chat' }, at);
       const now = n === 0 ? {} : await treeOf(inner, chat);
 
       return { calls: calls.map((c) => c.replace(root, '')), answer, tree, now };

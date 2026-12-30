@@ -60,7 +60,7 @@ export async function expectNameKeepsAtDelete(
   ];
   const own = GONE_CONTRACTS.replace('"sch_gone"', JSON.stringify(schemaId));
 
-  await withTwin(adapter, file, own, () => deleteSchema(adapter, project, schemaId));
+  await withTwin(adapter, file, own, () => deleteSchema({ adapter, project }, schemaId));
   await adapter.writeText(manifest, manifestText);
 
   if (!(await adapter.exists(schemaFile))) {

@@ -270,7 +270,7 @@ describe('S-3: a write that failed after the copy: the path and the owner are of
 
     await w.putOutside(first);
     add(w);
-    w.storage.failOn('writeText', w.cPath);
+    w.storage.failOn('writeText', { match: w.cPath });
     await save(w);
     expect(notice(w)).toBeNull();
     w.storage.clearFailures();
@@ -339,7 +339,7 @@ describe('S-3: a write that failed after the copy: the path and the owner are of
     await enter(w);
     await w.putOutside(whole(w.betaId));
     add(w);
-    w.storage.failOn('writeText', manifestPath(w));
+    w.storage.failOn('writeText', { match: manifestPath(w) });
     await save(w);
     const path = await only(w);
 
@@ -507,7 +507,7 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
       await part.contracts.enter();
       const there = await w.onDisk();
 
-      w.storage.failOn('writeText', w.cPath);
+      w.storage.failOn('writeText', { match: w.cPath });
       await expect(part.write(docOf(w.alphaId, { e1: [http('n1')] }))).rejects.toThrow();
       w.storage.clearFailures();
       expect(onAside).not.toHaveBeenCalled();

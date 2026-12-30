@@ -20,7 +20,7 @@ const NOW = () => new Date(2020, 0, 2, 12);
 
 async function setup(autosave = false) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, '/p', 'Chat', { now: NOW });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -30,7 +30,7 @@ async function setup(autosave = false) {
   const ids: string[] = [];
 
   for (const name of ['Alpha', 'Beta']) {
-    const next = await createSchema(storage, project, name, { now: NOW });
+    const next = await createSchema({ adapter: storage, project }, name, { now: NOW });
 
     if (!next.ok) {
       throw new Error('setup');

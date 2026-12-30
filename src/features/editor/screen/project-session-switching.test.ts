@@ -24,7 +24,7 @@ afterEach(async () => {
 
 async function setup(names = ['Alpha', 'Beta']) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, '/p', 'Chat');
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -33,7 +33,7 @@ async function setup(names = ['Alpha', 'Beta']) {
   let project: Project = created.value;
 
   for (const name of names) {
-    const next = await createSchema(storage, project, name);
+    const next = await createSchema({ adapter: storage, project }, name);
 
     if (!next.ok) {
       throw new Error('setup');
@@ -66,7 +66,11 @@ async function setup(names = ['Alpha', 'Beta']) {
   const read = () => storage.hold('readText', (path) => path.includes('/schemas/'));
   const write = () => storage.hold('writeText', (path) => path.endsWith('/project.json'));
   const failWrite = () =>
-    storage.failOn('writeText', (path) => path.endsWith('/project.json'), 1, new Error('full'));
+    storage.failOn('writeText', {
+      match: (path) => path.endsWith('/project.json'),
+      times: 1,
+      error: new Error('full'),
+    });
 
   return {
     storage,
@@ -118,7 +122,11 @@ describe('another schema is on its way (SSD-924)', () => {
   it('a failed creation drops the choice: missed (G-4, G-31)', async () => {
     const { storage, session, first, alpha } = await setup();
 
-    storage.failOn('writeText', (path) => path.includes('/schemas/'), 1, new Error('full'));
+    storage.failOn('writeText', {
+      match: (path) => path.includes('/schemas/'),
+      times: 1,
+      error: new Error('full'),
+    });
     const held = storage.hold('readText', (path) => path.endsWith('/project.json'));
 
     void session.create('Gamma');
@@ -133,7 +141,11 @@ describe('another schema is on its way (SSD-924)', () => {
   it('a schema that cannot be read: missed (G-4)', async () => {
     const { storage, session, first, alpha } = await setup();
 
-    storage.failOn('readText', (path) => path.includes('/schemas/'), 1, new Error('broken'));
+    storage.failOn('readText', {
+      match: (path) => path.includes('/schemas/'),
+      times: 1,
+      error: new Error('broken'),
+    });
     session.select(alpha);
     await settle();
     expect(openId(session)).toBe(first);
@@ -289,7 +301,7 @@ describe('the chosen schema is deleted before the answer is given (SSD-949, G-26
       void s.session.remove(s[name]);
     }
 
-    s.storage.failOn('writeText', sheet, Infinity);
+    s.storage.failOn('writeText', { match: sheet, times: Infinity });
     held.fail(new Error('full'));
     await settle();
     expect(state(s.session).leaveQuestion).not.toBeNull();
@@ -448,7 +460,7 @@ describe('the same schema chosen again after its way out was called off (SSD-949
     const name = s.write();
 
     void s.session.rename(s.w, 'W2');
-    s.storage.failOn('writeText', sheet, Infinity);
+    s.storage.failOn('writeText', { match: sheet, times: Infinity });
     held.fail(new Error('full'));
     await settle();
     expect(state(s.session).leaveQuestion).not.toBeNull();
@@ -595,7 +607,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
     const name = s.write();
 
     void s.session.rename(s.w, 'W2');
-    s.storage.failOn('writeText', sheet, Infinity);
+    s.storage.failOn('writeText', { match: sheet, times: Infinity });
     held.fail(new Error('full'));
     await settle();
     expect(state(s.session).isSwitching).toBe(true);
@@ -758,7 +770,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
     const name = s.write();
 
     void s.session.rename(s.w, 'W2');
-    s.storage.failOn('writeText', sheet, Infinity);
+    s.storage.failOn('writeText', { match: sheet, times: Infinity });
     held.fail(new Error('full'));
     await settle();
     s.session.answerLeave('cancel');

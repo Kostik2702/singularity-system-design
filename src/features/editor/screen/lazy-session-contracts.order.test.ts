@@ -21,11 +21,13 @@ const http = (id: string) => ({ id, form: 'http', method: 'GET', path: '/x' });
 
 async function world(options: { c?: ContractsFile | string } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
-  const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+  let project: Project = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }),
+  );
+  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
 
   project = first.project;
-  const second = unwrap(await createSchema(storage, project, 'Beta', { now: NOW }));
+  const second = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now: NOW }));
 
   project = second.project;
   const alphaId = first.schema.id;
@@ -43,7 +45,7 @@ async function world(options: { c?: ContractsFile | string } = {}) {
     },
   });
 
-  project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: NOW }));
   const entry = project.manifest.schemas[0]!;
   const cPath = storage.join(project.dir, contractsFileOf(entry.file));
   const sPath = storage.join(project.dir, entry.file);

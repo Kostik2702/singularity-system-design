@@ -64,7 +64,7 @@ async function world(kind: 'memory' | 'disk'): Promise<World> {
   const b = await createBackend(kind);
 
   worlds.push(b);
-  const p = ok(await createProject(b.adapter, b.root, 'Proj', at(T0)));
+  const p = ok(await createProject(b.adapter, { root: b.root, name: 'Proj' }, at(T0)));
 
   return { a: b.adapter, dir: p.dir, schemas: b.adapter.join(p.dir, 'schemas') };
 }
@@ -74,7 +74,7 @@ async function projectWith(w: World, files: string[]): Promise<Project> {
   let p = ok(await openProject(w.a, w.dir));
 
   for (let i = 0; i < files.length; i++) {
-    p = ok(await createSchema(w.a, p, `S${i}`, at(T0))).project;
+    p = ok(await createSchema({ adapter: w.a, project: p }, `S${i}`, at(T0))).project;
   }
 
   const mPath = w.a.join(w.dir, 'project.json');
@@ -109,17 +109,19 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
       const file = w.a.join(w.schemas, 'foo.contracts.json');
 
       await expectNameKeepsAtDelete(w.a, p, p.manifest.schemas[0]!.id, file);
-      const after = ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+      const after = ok(
+        await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[0]!.id, at(T1)),
+      );
 
       expect(await names(w)).toEqual(['foo.contracts.json', 'foo.json']);
-      expect(ok(await loadContracts(w.a, after, live)).kind).toBe('ours');
+      expect(ok(await loadContracts({ adapter: w.a, project: after }, live)).kind).toBe('ours');
     });
     it(`[${kind}] R-A1n control: delete "schemas/foo.json" with no other holder removes its C`, async () => {
       const w = await world(kind);
       const p = await projectWith(w, ['schemas/foo.json', 'schemas/bar.json']);
 
       await put(w, 'foo.contracts.json', cText(p.manifest.schemas[0]!.id));
-      ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+      ok(await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[0]!.id, at(T1)));
       expect(await names(w)).toEqual(['bar.json']);
     });
   }
@@ -132,7 +134,7 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
     const file = w.a.join(w.schemas, 'foo.contracts.json');
 
     await expectNameKeepsAtDelete(w.a, p, p.manifest.schemas[0]!.id, file);
-    ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+    ok(await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[0]!.id, at(T1)));
     expect((await names(w)).includes('foo.contracts.json')).toBe(true);
   });
   it('[memory] R-A3 Unicode: live NFC "schemas/café.json", delete NFD "schemas/café" -> NFD C stays', async () => {
@@ -143,7 +145,7 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
     const file = w.a.join(w.schemas, `${NFD}.contracts.json`);
 
     await expectNameKeepsAtDelete(w.a, p, p.manifest.schemas[0]!.id, file);
-    ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+    ok(await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[0]!.id, at(T1)));
     expect((await names(w)).includes(`${NFD}.contracts.json`)).toBe(true);
   });
 });
@@ -162,9 +164,13 @@ describe('R-E the open leaves C under any spelling of the name (E)', () => {
       const id = p.manifest.schemas[0]!.id;
 
       await put(w, `${NFD}.contracts.json`, cText(id));
-      expect(ok(await loadContracts(w.a, p, id)).kind).toBe(folds ? 'ours' : 'absent');
+      expect(ok(await loadContracts({ adapter: w.a, project: p }, id)).kind).toBe(
+        folds ? 'ours' : 'absent',
+      );
       ok(await openProject(w.a, w.dir));
-      expect(ok(await loadContracts(w.a, p, id)).kind).toBe(folds ? 'ours' : 'absent');
+      expect(ok(await loadContracts({ adapter: w.a, project: p }, id)).kind).toBe(
+        folds ? 'ours' : 'absent',
+      );
       expect(await w.a.readText(w.a.join(w.schemas, `${NFD}.contracts.json`))).toBe(cText(id));
       await expectNameKeepsAtOpen(w.a, w.dir, w.a.join(w.schemas, `${NFD}.contracts.json`));
     });
@@ -210,7 +216,7 @@ describe('R-D createSchema never takes a name whose C a live entry holds (D)', (
       const w = await world('memory');
       let p = await projectWith(w, [held]);
 
-      p = ok(await createSchema(w.a, p, 'Orders', at(T1))).project;
+      p = ok(await createSchema({ adapter: w.a, project: p }, 'Orders', at(T1))).project;
       expect(p.manifest.schemas[1]!.file).toBe('schemas/orders-2.json');
     });
   }
@@ -219,7 +225,7 @@ describe('R-D createSchema never takes a name whose C a live entry holds (D)', (
     const w = await world('memory');
     let p = await projectWith(w, ['schemas/billing.json']);
 
-    p = ok(await createSchema(w.a, p, 'Orders', at(T1))).project;
+    p = ok(await createSchema({ adapter: w.a, project: p }, 'Orders', at(T1))).project;
     expect(p.manifest.schemas[1]!.file).toBe('schemas/orders.json');
   });
 });
@@ -229,10 +235,10 @@ async function scripted() {
   const st = new ScriptedStorage(inner);
 
   await inner.mkdir('/w');
-  let p = ok(await createProject(st, '/w', 'P', at(T0)));
+  let p = ok(await createProject(st, { root: '/w', name: 'P' }, at(T0)));
 
-  p = ok(await createSchema(st, p, 'A', at(T0))).project;
-  p = ok(await createSchema(st, p, 'B', at(T0))).project;
+  p = ok(await createSchema({ adapter: st, project: p }, 'A', at(T0))).project;
+  p = ok(await createSchema({ adapter: st, project: p }, 'B', at(T0))).project;
   const [a, b] = p.manifest.schemas.map((s) => s.id) as [string, string];
 
   return { inner, st, p, a, b, cA: '/w/p/schemas/a.contracts.json', pj: '/w/p/project.json' };
@@ -247,7 +253,13 @@ describe('R-B saveContracts refuses a document of another schema (B)', () => {
       const pjBefore = await inner.readText(pj);
 
       st.log.length = 0;
-      const e = errOf(await saveContracts(st, p, a, docOf(b), base, at(T1)));
+      const e = errOf(
+        await saveContracts(
+          { adapter: st, project: p },
+          { schemaId: a, doc: docOf(b), base },
+          at(T1),
+        ),
+      );
 
       expect(e.code).toBe('schema_mismatch');
       expect(st.log).toEqual([]);
@@ -259,7 +271,13 @@ describe('R-B saveContracts refuses a document of another schema (B)', () => {
   it('R-B1n control: matching ids write', async () => {
     const { inner, st, p, a, cA } = await scripted();
 
-    ok(await saveContracts(st, p, a, docOf(a), { kind: 'ours' }, at(T1)));
+    ok(
+      await saveContracts(
+        { adapter: st, project: p },
+        { schemaId: a, doc: docOf(a), base: { kind: 'ours' } },
+        at(T1),
+      ),
+    );
     expect(JSON.parse(await inner.readText(cA)).schemaId).toBe(a);
   });
 });
@@ -278,7 +296,13 @@ describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(
       await inner.writeText(cA, newer);
       const pjBefore = await inner.readText(pj);
       const listBefore = (await inner.list('/w/p/schemas')).map((e) => e.name).sort();
-      const e = errOf(await saveContracts(st, p, a, docOf(a), base, at(T1)));
+      const e = errOf(
+        await saveContracts(
+          { adapter: st, project: p },
+          { schemaId: a, doc: docOf(a), base },
+          at(T1),
+        ),
+      );
 
       expect(e.code).toBe('newer_version');
       expect(await inner.readText(cA)).toBe(newer);
@@ -292,7 +316,11 @@ describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(
     const newer = `{"formatVersion":2,"schemaId":${JSON.stringify(a)},"edges":[]}`;
 
     await inner.writeText(cA, newer);
-    const r = await saveContracts(st, p, a, docOf(a), { kind: 'absent' }, at(T1));
+    const r = await saveContracts(
+      { adapter: st, project: p },
+      { schemaId: a, doc: docOf(a), base: { kind: 'absent' } },
+      at(T1),
+    );
 
     expect(r.ok).toBe(false);
     expect(await inner.readText(cA)).toBe(newer);
@@ -305,7 +333,13 @@ describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(
     const own = cText(a, 1);
 
     await inner.writeText(cA, own);
-    const r = ok(await saveContracts(st, p, a, docOf(a), { kind: 'absent' }, at(T1)));
+    const r = ok(
+      await saveContracts(
+        { adapter: st, project: p },
+        { schemaId: a, doc: docOf(a), base: { kind: 'absent' } },
+        at(T1),
+      ),
+    );
 
     expect(r.aside).toBe(`/w/p/schemas/a.contracts.${STAMP}.bak.json`);
     expect(await inner.readText(r.aside!)).toBe(own);
@@ -317,7 +351,11 @@ describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(
 
     await inner.writeText(cA, other);
     const r = ok(
-      await saveContracts(st, p, a, docOf(a), { kind: 'leftover', ownerId: 'gone' }, at(T1)),
+      await saveContracts(
+        { adapter: st, project: p },
+        { schemaId: a, doc: docOf(a), base: { kind: 'leftover', ownerId: 'gone' } },
+        at(T1),
+      ),
     );
 
     expect(await inner.readText(r.aside!)).toBe(other);
@@ -333,10 +371,10 @@ describe('R-S long s (catalog 6): APFS folds U+017F to s, the key NFC+toLowerCas
     const c = path.join(w.schemas, 's.contracts.json');
 
     await fs.writeFile(c, cText(id));
-    const before = ok(await loadContracts(w.a, p, id)).kind;
+    const before = ok(await loadContracts({ adapter: w.a, project: p }, id)).kind;
 
     ok(await openProject(w.a, w.dir));
-    const after = ok(await loadContracts(w.a, p, id)).kind;
+    const after = ok(await loadContracts({ adapter: w.a, project: p }, id)).kind;
 
     expect({ before, after }).toEqual(
       folds ? { before: 'ours', after: 'ours' } : { before: 'absent', after: 'absent' },

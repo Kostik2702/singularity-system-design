@@ -8,13 +8,13 @@ const settleAll = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 async function halfSaved(folderId: string | null) {
   const storage = new MemoryStorage();
-  const created = await createProject(storage, '/p', 'Chat');
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');
   }
 
-  const made = await createSchema(storage, created.value, 'Alpha');
+  const made = await createSchema({ adapter: storage, project: created.value }, 'Alpha');
 
   if (!made.ok) {
     throw new Error('setup');

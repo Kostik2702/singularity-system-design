@@ -51,11 +51,13 @@ async function world(kind: Backend) {
   }
 
   const storage = new ScriptedStorage(inner);
-  let project: Project = unwrap(await createProject(storage, `${root}/p`, 'Chat', { now: at(0) }));
-  const alpha = unwrap(await createSchema(storage, project, 'Alpha', { now: at(0) }));
+  let project: Project = unwrap(
+    await createProject(storage, { root: `${root}/p`, name: 'Chat' }, { now: at(0) }),
+  );
+  const alpha = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: at(0) }));
 
   project = alpha.project;
-  const beta = unwrap(await createSchema(storage, project, 'Beta', { now: at(0) }));
+  const beta = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now: at(0) }));
 
   project = beta.project;
   const alphaFile = project.manifest.schemas.find((s) => s.id === alpha.schema.id)!.file;
@@ -85,15 +87,16 @@ async function world(kind: Backend) {
   const callsOn = (path: string) => storage.log.filter((call) => call.path === path);
   const save = (reuseAside: string | null, min = 5) =>
     saveContracts(
-      storage,
-      project,
-      alpha.schema.id,
-      docOf(alpha.schema.id, { e1: [http('n1')] }),
-      { kind: 'absent' },
+      { adapter: storage, project },
+      {
+        schemaId: alpha.schema.id,
+        doc: docOf(alpha.schema.id, { e1: [http('n1')] }),
+        base: { kind: 'absent' },
+      },
       { now: at(min), reuseAside },
     );
   const setAside = (reuseAside: string | null, min = 5) =>
-    setAsideContracts(storage, project, alpha.schema.id, { now: at(min), reuseAside });
+    setAsideContracts({ adapter: storage, project }, alpha.schema.id, { now: at(min), reuseAside });
 
   return {
     storage,
@@ -291,7 +294,7 @@ describe('C1 the name rule of reuse and of the sweep agree on the names freeAsid
   it('C1 a real copy made by a failed write is kept on the repeat and reserved for the sweep', async () => {
     const w = await world('memory');
 
-    w.storage.failOn('writeText', (p) => p === w.cPath, 1);
+    w.storage.failOn('writeText', { match: (p) => p === w.cPath, times: 1 });
     const failed = await w.save(null, 1);
     const made = (failed as { aside: string | null }).aside!;
 

@@ -23,13 +23,13 @@ it('reads of project.json per write of C', async () => {
 
   try {
     const a = new Counting();
-    const p0 = await createProject(a, root, 'P');
+    const p0 = await createProject(a, { root, name: 'P' });
 
     if (!p0.ok) {
       throw new Error('create');
     }
 
-    const s = await createSchema(a, p0.value, 'Orders');
+    const s = await createSchema({ adapter: a, project: p0.value }, 'Orders');
 
     if (!s.ok) {
       throw new Error('schema');
@@ -46,11 +46,8 @@ it('reads of project.json per write of C', async () => {
     for (const kind of ['absent', 'ours'] as const) {
       a.reads = [];
       const r = await saveContracts(
-        a,
-        p.value,
-        s.value.schema.id,
-        emptyContractsFile(s.value.schema.id),
-        { kind },
+        { adapter: a, project: p.value },
+        { schemaId: s.value.schema.id, doc: emptyContractsFile(s.value.schema.id), base: { kind } },
       );
 
       expect(r.ok).toBe(true);

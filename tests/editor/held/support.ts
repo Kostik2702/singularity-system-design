@@ -23,7 +23,12 @@ export async function world({ autosave = true }: { autosave?: boolean } = {}) {
   const disk = new TempDisk();
 
   await putProject(disk.inner, DIR);
-  const made = ok(await createSchema(disk.inner, ok(await openProject(disk.inner, DIR)), 'Beta'));
+  const made = ok(
+    await createSchema(
+      { adapter: disk.inner, project: ok(await openProject(disk.inner, DIR)) },
+      'Beta',
+    ),
+  );
   const b = made.project.manifest.schemas.at(-1)!;
   const settings = { autosave };
   const onLeave = vi.fn();

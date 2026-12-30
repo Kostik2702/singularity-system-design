@@ -331,7 +331,7 @@ describe('S-26: the read ends under "wait or close" and a write goes on', () => 
     await t.release(held);
     await write.reached;
     expect(t.windowAsked).toEqual(['slow']);
-    t.storage.failOn('writeText', (p) => p === t.paths.contracts, Infinity);
+    t.storage.failOn('writeText', { match: (p) => p === t.paths.contracts, times: Infinity });
     write.fail();
     await calm();
     expect(t.windowAsked).toEqual(['slow', 'unsaved']);

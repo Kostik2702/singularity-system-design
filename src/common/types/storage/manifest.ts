@@ -34,6 +34,9 @@ export interface ManifestChange {
   onTaken?: (disk: ProjectFile) => Promise<ProjectResult<string>>;
 }
 
+/** The entries `mergeDiskEntries` does not take as they come: the deleted one and that of the operation. */
+export type EntryChange = Pick<ManifestChange, 'removedId' | 'own'>;
+
 /** `ManifestChange.own`: a `moved` comes with `hasSeenEntry`, or neither is there. */
 export type ManifestOwnEntry = ManifestOwnEntryFields &
   (ManifestOwnEntryUnwatched | ManifestOwnEntryWatched);

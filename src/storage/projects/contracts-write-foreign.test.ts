@@ -70,11 +70,22 @@ async function editJson(
 async function savedIntoSwappedFolder() {
   const storage = new Meddled();
   const made = unwrap(
-    await createSchema(storage, unwrap(await createProject(storage, '/p', 'Chat')), 'Orders'),
+    await createSchema(
+      {
+        adapter: storage,
+        project: unwrap(await createProject(storage, { root: '/p', name: 'Chat' })),
+      },
+      'Orders',
+    ),
   );
   const id = made.schema.id;
   const doc: ContractsFile = { formatVersion: 1, schemaId: id, edges: {} };
-  const first = unwrap(await saveContracts(storage, made.project, id, doc, { kind: 'absent' }));
+  const first = unwrap(
+    await saveContracts(
+      { adapter: storage, project: made.project },
+      { schemaId: id, doc, base: { kind: 'absent' } },
+    ),
+  );
   const written = `${DIR}/schemas/orders.contracts.json`;
 
   // the first reading finds the place, the second stamps the entry, the third starts the repeat
@@ -97,7 +108,10 @@ async function savedIntoSwappedFolder() {
 
   return {
     storage,
-    result: await saveContracts(storage, first.project, id, doc, { kind: 'ours' }),
+    result: await saveContracts(
+      { adapter: storage, project: first.project },
+      { schemaId: id, doc, base: { kind: 'ours' } },
+    ),
   };
 }
 

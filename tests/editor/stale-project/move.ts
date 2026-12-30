@@ -89,7 +89,7 @@ export async function reopened(s: Stage) {
   const { st, project } = await s.w.open();
   const { loadContracts, loadSchema } = await import('@/storage/projects');
   const schema = await loadSchema(st, project, X.id);
-  const contracts = await loadContracts(st, project, X.id);
+  const contracts = await loadContracts({ adapter: st, project }, X.id);
 
   return { project, schema, contracts };
 }

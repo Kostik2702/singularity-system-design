@@ -52,7 +52,7 @@ async function runCreation(
 ): Promise<SchemaOperationResult> {
   const { storage, queue, operations } = context;
   const result = await queue.change(
-    (current) => createSchema(storage, current, name),
+    (current) => createSchema({ adapter: storage, project: current }, name),
     (value) => value.project,
   );
 

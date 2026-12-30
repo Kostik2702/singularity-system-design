@@ -29,13 +29,19 @@ const docOf = (schemaId: string, name: string, edgeCount = 5): ContractsFile => 
 
 async function setup() {
   const storage = new MemoryStorage();
-  const created = await createProject(storage, '/projects', 'P', { now: () => new Date(0) });
+  const created = await createProject(
+    storage,
+    { root: '/projects', name: 'P' },
+    { now: () => new Date(0) },
+  );
 
   if (!created.ok) {
     throw new Error('project');
   }
 
-  const made = await createSchema(storage, created.value, 'S', { now: () => new Date(0) });
+  const made = await createSchema({ adapter: storage, project: created.value }, 'S', {
+    now: () => new Date(0),
+  });
 
   if (!made.ok) {
     throw new Error('schema');
@@ -90,7 +96,10 @@ async function setup() {
     saveSchema: () => Promise.resolve(),
     saveContracts: async (doc) => {
       markedAtWriteStart.push(marked.length);
-      const result = await saveContracts(storage, project, schema.id, doc, { kind: 'absent' });
+      const result = await saveContracts(
+        { adapter: storage, project },
+        { schemaId: schema.id, doc, base: { kind: 'absent' } },
+      );
 
       if (!result.ok) {
         throw new Error(result.error.code);

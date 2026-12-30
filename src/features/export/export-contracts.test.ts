@@ -42,7 +42,7 @@ const edge: SchemaEdge = {
 
 /** A project of the named schemas, each with one edge that promises one contract; no contracts files yet. */
 async function makeProject(storage: MemoryStorage, names: string[]) {
-  const created = await createProject(storage, ROOT, 'Shop');
+  const created = await createProject(storage, { root: ROOT, name: 'Shop' });
 
   if (!created.ok) {
     throw new Error('createProject');
@@ -52,7 +52,7 @@ async function makeProject(storage: MemoryStorage, names: string[]) {
   const schemas: SchemaFile[] = [];
 
   for (const name of names) {
-    const added = await createSchema(storage, project, name);
+    const added = await createSchema({ adapter: storage, project }, name);
 
     if (!added.ok) {
       throw new Error('createSchema');
@@ -68,7 +68,7 @@ async function makeProject(storage: MemoryStorage, names: string[]) {
       edges: [edge],
       layout: { nodes: { n_a: { x: 0, y: 0 }, n_b: { x: 200, y: 0 } }, edges: {} },
     };
-    const saved = await saveSchema(storage, project, onDisk);
+    const saved = await saveSchema({ adapter: storage, project }, onDisk);
 
     if (!saved.ok) {
       throw new Error('saveSchema');
@@ -394,7 +394,7 @@ describe('the whole project, one schema at a time (3.6)', () => {
     };
 
     delete bare.edges[0]!.contractCount;
-    const saved = await saveSchema(storage, made.project, bare);
+    const saved = await saveSchema({ adapter: storage, project: made.project }, bare);
 
     if (!saved.ok) {
       throw new Error('saveSchema');

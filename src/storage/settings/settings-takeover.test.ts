@@ -12,7 +12,7 @@ async function loadedBlind() {
 
   await storage.mkdir('/cfg');
   await storage.writeText(PATH, '{"formatVersion":1,"theme":"neon"}');
-  storage.failOn('readText', PATH);
+  storage.failOn('readText', { match: PATH });
   const { settings } = await loadSettings(storage, PATH);
 
   return { storage, settings };
@@ -28,7 +28,7 @@ describe('saveSettings after a failed read', () => {
   it('a theme changed and changed back stays, the unusable value of the file does not return', async () => {
     const { storage, settings } = await loadedBlind();
 
-    storage.failOn('writeText', PATH);
+    storage.failOn('writeText', { match: PATH });
     await expect(saveSettings(storage, PATH, { ...settings, theme: 'light' })).rejects.toThrow();
     await saveSettings(storage, PATH, { ...settings, theme: 'dark' });
 

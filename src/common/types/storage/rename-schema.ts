@@ -5,6 +5,11 @@ import type { FormatResult } from './format-error';
 import type { MovedFileRefusal } from './manifest';
 import type { ClockOptions, Project, ProjectResult } from './project';
 
+export interface SchemaNaming {
+  schemaId: string;
+  name: string;
+}
+
 export interface SchemaRename {
   readonly adapter: StorageAdapter;
   readonly project: Project;

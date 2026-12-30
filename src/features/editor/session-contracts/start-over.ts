@@ -41,7 +41,7 @@ export async function startContractsOver(
   try {
     const seen: SeenWriteFailure = {};
     const result = await queueContractsWrite(context, seen, (current) =>
-      setAsideContracts(storage, current, schemaId, {
+      setAsideContracts({ adapter: storage, project: current }, schemaId, {
         reuseAside: context.pendingAside?.path,
         file: context.told,
         ...watchOptionsOf(context),

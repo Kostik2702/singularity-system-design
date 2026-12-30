@@ -24,7 +24,7 @@ afterEach(cleanup);
 
 async function open() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, '/p', 'Chat');
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -33,7 +33,7 @@ async function open() {
   let project: Project = created.value;
 
   for (const name of ['Alpha', 'Beta']) {
-    const next = await createSchema(storage, project, name);
+    const next = await createSchema({ adapter: storage, project }, name);
 
     if (!next.ok) {
       throw new Error('setup');

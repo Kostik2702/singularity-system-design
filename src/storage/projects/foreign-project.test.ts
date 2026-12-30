@@ -69,15 +69,18 @@ async function tree(storage: StorageAdapter, dir = DIR): Promise<Record<string, 
 
 /** A project "Chat" with the schemas named, each with contracts. */
 async function chat(storage: StorageAdapter, names: string[]) {
-  let project: Project = unwrap(await createProject(storage, '/p', 'Chat'));
+  let project: Project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
   const ids: string[] = [];
 
   for (const name of names) {
-    const made = unwrap(await createSchema(storage, project, name));
+    const made = unwrap(await createSchema({ adapter: storage, project }, name));
     const id = made.schema.id;
 
     ids.push(id);
-    const saved = await saveContracts(storage, made.project, id, docOf(id), { kind: 'absent' });
+    const saved = await saveContracts(
+      { adapter: storage, project: made.project },
+      { schemaId: id, doc: docOf(id), base: { kind: 'absent' } },
+    );
 
     if (!saved.ok) {
       throw new Error(saved.error.code);
@@ -120,16 +123,22 @@ async function setup() {
 type Ctx = Awaited<ReturnType<typeof setup>>;
 
 const writers: Record<string, (c: Ctx) => Promise<{ ok: boolean }>> = {
-  'save X': async (c) => saveSchema(c.storage, c.project, unwrap(await loadedBefore(c, c.x))),
+  'save X': async (c) =>
+    saveSchema({ adapter: c.storage, project: c.project }, unwrap(await loadedBefore(c, c.x))),
   'save Z, its file gone': async (c) =>
-    saveSchema(c.storage, c.project, unwrap(await loadedBefore(c, c.z))),
-  create: (c) => createSchema(c.storage, c.project, 'W'),
-  'rename X': (c) => renameSchema(c.storage, c.project, c.x, 'New'),
-  'rename Z, its file gone': (c) => renameSchema(c.storage, c.project, c.z, 'New'),
-  'delete X': (c) => deleteSchema(c.storage, c.project, c.x),
+    saveSchema({ adapter: c.storage, project: c.project }, unwrap(await loadedBefore(c, c.z))),
+  create: (c) => createSchema({ adapter: c.storage, project: c.project }, 'W'),
+  'rename X': (c) =>
+    renameSchema({ adapter: c.storage, project: c.project }, { schemaId: c.x, name: 'New' }),
+  'rename Z, its file gone': (c) =>
+    renameSchema({ adapter: c.storage, project: c.project }, { schemaId: c.z, name: 'New' }),
+  'delete X': (c) => deleteSchema({ adapter: c.storage, project: c.project }, c.x),
   'write contracts of X': (c) =>
-    saveContracts(c.storage, c.project, c.x, docOf(c.x), { kind: 'ours' }),
-  'start over X': (c) => setAsideContracts(c.storage, c.project, c.x),
+    saveContracts(
+      { adapter: c.storage, project: c.project },
+      { schemaId: c.x, doc: docOf(c.x), base: { kind: 'ours' } },
+    ),
+  'start over X': (c) => setAsideContracts({ adapter: c.storage, project: c.project }, c.x),
 };
 
 /** The schemas the window holds, read before the swap, by id. */
@@ -197,7 +206,7 @@ describe('another project in the folder (SSD-799)', () => {
     const manifest = { ...c.project.manifest, name: 'Renamed', schemas: [] };
 
     await c.storage.writeText(MANIFEST, JSON.stringify(manifest));
-    expect((await createSchema(c.storage, c.project, 'W')).ok).toBe(true);
+    expect((await createSchema({ adapter: c.storage, project: c.project }, 'W')).ok).toBe(true);
   });
 
   it.each([
@@ -213,7 +222,7 @@ describe('another project in the folder (SSD-799)', () => {
       await c.storage.writeText(MANIFEST, text);
     }
 
-    const result = await saveSchema(c.storage, c.project, schema);
+    const result = await saveSchema({ adapter: c.storage, project: c.project }, schema);
 
     expect(result.ok ? 'ok' : result.error.code).toBe(answer);
   });
@@ -275,7 +284,7 @@ describe('a project that appears in the folder being created (SSD-799)', () => {
 
     storage.trigger = { op: 'mkdir', path: SCHEMAS };
     storage.after = () => storage.writeText(MANIFEST, text);
-    const result = await createProject(storage, '/p', 'Chat');
+    const result = await createProject(storage, { root: '/p', name: 'Chat' });
 
     expect(result.ok ? null : result.error.code).toBe(code);
     expect(await tree(storage)).toStrictEqual({ [MANIFEST]: text, [SCHEMAS]: '' });

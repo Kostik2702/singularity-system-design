@@ -25,7 +25,12 @@ export async function four({ autosave = true }: { autosave?: boolean } = {}) {
   await putProject(disk.inner, DIR);
 
   for (const name of ['W', 'V']) {
-    ok(await createSchema(disk.inner, ok(await openProject(disk.inner, DIR)), name));
+    ok(
+      await createSchema(
+        { adapter: disk.inner, project: ok(await openProject(disk.inner, DIR)) },
+        name,
+      ),
+    );
   }
 
   const initial = ok(await openProject(disk, DIR));

@@ -50,13 +50,13 @@ const schemaWrites = (storage: ScriptedStorage) =>
 
 async function setup() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, '/p', 'Chat');
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');
   }
 
-  const made = await createSchema(storage, created.value, 'Alpha');
+  const made = await createSchema({ adapter: storage, project: created.value }, 'Alpha');
 
   if (!made.ok) {
     throw new Error('setup');
@@ -65,7 +65,7 @@ async function setup() {
   const schema = { ...sampleSchema(), id: made.value.schema.id, name: 'Alpha' };
 
   schema.layout.edges['e_1'] = { waypoints: BENDS.map((p) => ({ ...p })) };
-  const saved = await saveSchema(storage, made.value.project, schema);
+  const saved = await saveSchema({ adapter: storage, project: made.value.project }, schema);
 
   if (!saved.ok) {
     throw new Error('setup');
@@ -280,7 +280,10 @@ describe('a bend drag move that comes after the screen is decided to be left (au
   it('a save that fails keeps the screen: no hand-over, and the drag goes on', async () => {
     const rig = await dragging();
 
-    rig.storage.failOn('writeText', (path) => path.includes('/schemas/'), Infinity);
+    rig.storage.failOn('writeText', {
+      match: (path) => path.includes('/schemas/'),
+      times: Infinity,
+    });
     await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
     await userEvent.click(await screen.findByTestId('leave-save'));
     await screen.findAllByRole('alert');

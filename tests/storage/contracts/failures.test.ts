@@ -103,8 +103,8 @@ async function world(kind: 'memory' | 'disk'): Promise<World> {
 
   backends.push(b);
   const st = b.adapter as ScriptedStorage;
-  let p = ok(await createProject(st, b.root, 'Proj', at(T0)));
-  const made = ok(await createSchema(st, p, 'A', at(T0)));
+  let p = ok(await createProject(st, { root: b.root, name: 'Proj' }, at(T0)));
+  const made = ok(await createSchema({ adapter: st, project: p }, 'A', at(T0)));
 
   p = made.project;
   const schemas = st.join(p.dir, 'schemas');
@@ -134,12 +134,16 @@ for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] С-01 a failed write of S keeps the schema before it, index included`, () => {
     it('С-01: S with contractCount 1; the next write (count 2) fails and leaves a temp file; open removes the temp, S is the old one', async () => {
       const w = await world(kind);
-      const p = ok(await saveSchema(w.st, w.p, withEdge(w.schemaA, 1), at(T0)));
+      const p = ok(
+        await saveSchema({ adapter: w.st, project: w.p }, withEdge(w.schemaA, 1), at(T0)),
+      );
       const sPath = w.st.join(w.schemas, 'a.json');
       const before = await readRaw(w, sPath);
 
-      w.st.failOn('writeText', sPath);
-      expect(err(await saveSchema(w.st, p, withEdge(w.schemaA, 2), at(T1))).code).toBeTruthy();
+      w.st.failOn('writeText', { match: sPath });
+      expect(
+        err(await saveSchema({ adapter: w.st, project: p }, withEdge(w.schemaA, 2), at(T1))).code,
+      ).toBeTruthy();
       const temp = '.a.json.k3x9.tmp';
 
       expect(isTempFileName(temp)).toBe(true);
@@ -158,13 +162,24 @@ for (const kind of ['memory', 'disk'] as const) {
     it('С-02: C written once; the next write fails and leaves ".a.contracts.json.<nonce>.tmp"; open removes it, C is the old one', async () => {
       const w = await world(kind);
 
-      ok(await saveContracts(w.st, w.p, w.idA, doc(w.idA, '/v1'), { kind: 'absent' }, at(T0)));
+      ok(
+        await saveContracts(
+          { adapter: w.st, project: w.p },
+          { schemaId: w.idA, doc: doc(w.idA, '/v1'), base: { kind: 'absent' } },
+          at(T0),
+        ),
+      );
       const before = await readRaw(w, w.cA);
 
-      w.st.failOn('writeText', w.cA);
+      w.st.failOn('writeText', { match: w.cA });
       expect(
-        err(await saveContracts(w.st, w.p, w.idA, doc(w.idA, '/v2'), { kind: 'ours' }, at(T1)))
-          .code,
+        err(
+          await saveContracts(
+            { adapter: w.st, project: w.p },
+            { schemaId: w.idA, doc: doc(w.idA, '/v2'), base: { kind: 'ours' } },
+            at(T1),
+          ),
+        ).code,
       ).toBeTruthy();
       const temp = '.a.contracts.json.0p7q.tmp';
 
@@ -175,7 +190,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
       expect(await namesIn(w)).toEqual(['a.contracts.json', 'a.json']);
       expect(await readRaw(w, w.cA)).toBe(before);
-      const load = ok(await loadContracts(w.st, reopened, w.idA));
+      const load = ok(await loadContracts({ adapter: w.st, project: reopened }, w.idA));
 
       expect(load.kind).toBe('ours');
       expect(JSON.stringify(load)).toContain('"/v1"');
@@ -186,27 +201,28 @@ for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] С-03 a failed C after a written S of one cycle`, () => {
     it('С-03 (Gherkin): S is new after reopen, C is the last good one; the index may disagree with C until loaded', async () => {
       const w = await world(kind);
-      let p = ok(await saveSchema(w.st, w.p, withEdge(w.schemaA, 1), at(T0)));
+      let p = ok(await saveSchema({ adapter: w.st, project: w.p }, withEdge(w.schemaA, 1), at(T0)));
 
       p = ok(
-        await saveContracts(w.st, p, w.idA, doc(w.idA, '/v1'), { kind: 'absent' }, at(T0)),
+        await saveContracts(
+          { adapter: w.st, project: p },
+          { schemaId: w.idA, doc: doc(w.idA, '/v1'), base: { kind: 'absent' } },
+          at(T0),
+        ),
       ).project;
       const goodC = await readRaw(w, w.cA);
 
       // the cycle: S with two contracts on e_1, then C with two
-      p = ok(await saveSchema(w.st, p, withEdge(w.schemaA, 2), at(T1)));
-      w.st.failOn('writeText', w.cA);
+      p = ok(await saveSchema({ adapter: w.st, project: p }, withEdge(w.schemaA, 2), at(T1)));
+      w.st.failOn('writeText', { match: w.cA });
       const two = doc(w.idA, '/v1') as unknown as { edges: Record<string, unknown[]> };
 
       two.edges['e_1']!.push({ id: 'c_2', form: 'http', method: 'POST', path: '/v2' });
       expect(
         err(
           await saveContracts(
-            w.st,
-            p,
-            w.idA,
-            two as unknown as ContractsFile,
-            { kind: 'ours' },
+            { adapter: w.st, project: p },
+            { schemaId: w.idA, doc: two as unknown as ContractsFile, base: { kind: 'ours' } },
             at(T1),
           ),
         ).code,
@@ -216,7 +232,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
       expect((s.edges[0] as { contractCount?: number }).contractCount).toBe(2);
       expect(await readRaw(w, w.cA)).toBe(goodC);
-      const load = ok(await loadContracts(w.st, reopened, w.idA));
+      const load = ok(await loadContracts({ adapter: w.st, project: reopened }, w.idA));
 
       if (load.kind !== 'ours') {
         throw new Error(load.kind);
@@ -230,13 +246,21 @@ for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] С-06 no C, empty index`, () => {
     it('С-06: loadContracts is absent and writes nothing; the first write creates the file without a copy', async () => {
       const w = await world(kind);
-      const p = ok(await saveSchema(w.st, w.p, withEdge(w.schemaA), at(T0)));
+      const p = ok(await saveSchema({ adapter: w.st, project: w.p }, withEdge(w.schemaA), at(T0)));
       const mark = w.st.log.length;
 
-      expect(ok(await loadContracts(w.st, p, w.idA))).toEqual({ kind: 'absent' });
+      expect(ok(await loadContracts({ adapter: w.st, project: p }, w.idA))).toEqual({
+        kind: 'absent',
+      });
       expect(callsOn(w, w.cA, mark).map((c) => c.op)).toEqual(['readText']);
       expect(await namesIn(w)).toEqual(['a.json']);
-      const r = ok(await saveContracts(w.st, p, w.idA, doc(w.idA), { kind: 'absent' }, at(T1)));
+      const r = ok(
+        await saveContracts(
+          { adapter: w.st, project: p },
+          { schemaId: w.idA, doc: doc(w.idA), base: { kind: 'absent' } },
+          at(T1),
+        ),
+      );
 
       expect(r.aside).toBeNull();
       expect(await namesIn(w)).toEqual(['a.contracts.json', 'a.json']);
@@ -268,13 +292,13 @@ for (const kind of ['memory', 'disk'] as const) {
 
         await putRaw(w, w.cA, bad);
         const mark = w.st.log.length;
-        const e = err(await loadContracts(w.st, w.p, w.idA));
+        const e = err(await loadContracts({ adapter: w.st, project: w.p }, w.idA));
 
         expect(e.code).toBe('corrupt');
         expect(key(e.path ?? '')).toBe(key(w.cA));
         expect(callsOn(w, w.cA, mark).every((c) => c.op === 'readText')).toBe(true);
         expect(await readRaw(w, w.cA)).toBe(bad);
-        const r = ok(await setAsideContracts(w.st, w.p, w.idA, at(T1)));
+        const r = ok(await setAsideContracts({ adapter: w.st, project: w.p }, w.idA, at(T1)));
         const copy = w.st.join(w.schemas, `a.contracts.${STAMP}.bak.json`);
 
         expect(r.aside).toBe(copy);
@@ -291,10 +315,12 @@ for (const kind of ['memory', 'disk'] as const) {
       await putRaw(w, w.cA, '{broken');
       const pj = await readRaw(w, w.st.join(w.dir, 'project.json'));
 
-      w.st.failOn('writeText', (path) => path.endsWith('.bak.json'));
+      w.st.failOn('writeText', { match: (path) => path.endsWith('.bak.json') });
       // the copy is written as bytes since SSD-577 (R1-1); either write of the copy fails
-      w.st.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
-      expect(err(await setAsideContracts(w.st, w.p, w.idA, at(T1))).code).toBeTruthy();
+      w.st.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
+      expect(
+        err(await setAsideContracts({ adapter: w.st, project: w.p }, w.idA, at(T1))).code,
+      ).toBeTruthy();
       expect(await readRaw(w, w.cA)).toBe('{broken');
       expect(await namesIn(w)).toEqual(['a.contracts.json', 'a.json']);
       expect(await readRaw(w, w.st.join(w.dir, 'project.json'))).toBe(pj);
@@ -309,18 +335,28 @@ for (const kind of ['memory', 'disk'] as const) {
       await putRaw(w, w.cA, newer);
       const mark = w.st.log.length;
 
-      expect(err(await loadContracts(w.st, w.p, w.idA)).code).toBe('newer_version');
+      expect(err(await loadContracts({ adapter: w.st, project: w.p }, w.idA)).code).toBe(
+        'newer_version',
+      );
 
       for (const base of [
         { kind: 'absent' },
         { kind: 'leftover', ownerId: 'sch_gone' },
       ] as ContractsBase[]) {
-        expect(err(await saveContracts(w.st, w.p, w.idA, doc(w.idA), base, at(T1))).code).toBe(
-          'newer_version',
-        );
+        expect(
+          err(
+            await saveContracts(
+              { adapter: w.st, project: w.p },
+              { schemaId: w.idA, doc: doc(w.idA), base },
+              at(T1),
+            ),
+          ).code,
+        ).toBe('newer_version');
       }
 
-      expect(err(await setAsideContracts(w.st, w.p, w.idA, at(T1))).code).toBe('newer_version');
+      expect(
+        err(await setAsideContracts({ adapter: w.st, project: w.p }, w.idA, at(T1))).code,
+      ).toBe('newer_version');
       expect(callsOn(w, w.cA, mark).filter((c) => !/^read/.test(c.op))).toEqual([]);
       expect(await readRaw(w, w.cA)).toBe(newer);
       expect(await namesIn(w)).toEqual(['a.contracts.json', 'a.json']);
@@ -330,14 +366,16 @@ for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] С-10 orphans of C`, () => {
     it('С-10: storage reads the orphan record as it is; dropped in memory, it leaves the disk with the first write of C', async () => {
       const w = await world(kind);
-      const p = ok(await saveSchema(w.st, w.p, withEdge(w.schemaA, 1), at(T0)));
+      const p = ok(
+        await saveSchema({ adapter: w.st, project: w.p }, withEdge(w.schemaA, 1), at(T0)),
+      );
       const withOrphan = cText(w.idA).replace(
         '\n  }\n}\n',
         ',\n    "e_gone": [\n      {\n        "id": "c_9",\n        "form": "generic"\n      }\n    ]\n  }\n}\n',
       );
 
       await putRaw(w, w.cA, withOrphan);
-      const load = ok(await loadContracts(w.st, p, w.idA));
+      const load = ok(await loadContracts({ adapter: w.st, project: p }, w.idA));
 
       if (load.kind !== 'ours') {
         throw new Error(load.kind);
@@ -346,7 +384,13 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(Object.keys(load.doc.edges).sort()).toEqual(['e_1', 'e_gone']);
       const kept = dropOrphans(load.doc, new Set(['e_1']));
 
-      ok(await saveContracts(w.st, p, w.idA, kept, { kind: 'ours' }, at(T1)));
+      ok(
+        await saveContracts(
+          { adapter: w.st, project: p },
+          { schemaId: w.idA, doc: kept, base: { kind: 'ours' } },
+          at(T1),
+        ),
+      );
       // hand oracle: the file is the same text without the orphan record
       expect(await readRaw(w, w.cA)).toBe(cText(w.idA));
     });
@@ -359,18 +403,19 @@ for (const kind of ['memory', 'disk'] as const) {
       await putRaw(w, w.cA, cText('sch_gone'));
       const mark = w.st.log.length;
 
-      expect(ok(await loadContracts(w.st, w.p, w.idA))).toEqual({
+      expect(ok(await loadContracts({ adapter: w.st, project: w.p }, w.idA))).toEqual({
         kind: 'leftover',
         ownerId: 'sch_gone',
       });
       expect(callsOn(w, w.cA, mark).map((c) => c.op)).toEqual(['readText']);
       const r = ok(
         await saveContracts(
-          w.st,
-          w.p,
-          w.idA,
-          doc(w.idA, '/mine'),
-          { kind: 'leftover', ownerId: 'sch_gone' },
+          { adapter: w.st, project: w.p },
+          {
+            schemaId: w.idA,
+            doc: doc(w.idA, '/mine'),
+            base: { kind: 'leftover', ownerId: 'sch_gone' },
+          },
           at(T1),
         ),
       );
@@ -386,7 +431,7 @@ for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] С-13 C of another live schema`, () => {
     it('С-13: foreign with the owner id, nothing written; Start over copies it aside and writes an own empty C', async () => {
       const w = await world(kind);
-      const madeB = ok(await createSchema(w.st, w.p, 'B', at(T0)));
+      const madeB = ok(await createSchema({ adapter: w.st, project: w.p }, 'B', at(T0)));
       const p = madeB.project;
       const foreign = cText(madeB.schema.id, '/of-b');
 
@@ -394,13 +439,13 @@ for (const kind of ['memory', 'disk'] as const) {
       const bFile = await readRaw(w, w.st.join(w.schemas, 'b.json'));
       const mark = w.st.log.length;
 
-      expect(ok(await loadContracts(w.st, p, w.idA))).toEqual({
+      expect(ok(await loadContracts({ adapter: w.st, project: p }, w.idA))).toEqual({
         kind: 'foreign',
         ownerId: madeB.schema.id,
       });
       expect(callsOn(w, w.cA, mark).map((c) => c.op)).toEqual(['readText']);
       expect(await readRaw(w, w.cA)).toBe(foreign);
-      const r = ok(await setAsideContracts(w.st, p, w.idA, at(T1)));
+      const r = ok(await setAsideContracts({ adapter: w.st, project: p }, w.idA, at(T1)));
 
       expect(r.aside).toBe(w.st.join(w.schemas, `a.contracts.${STAMP}.bak.json`));
       expect(await readRaw(w, r.aside!)).toBe(foreign);
@@ -414,22 +459,25 @@ for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] С-14 C that a deletion left stays at open`, () => {
     it('С-14: deletion whose C removal failed keeps the delete; the next open leaves C and the live C', async () => {
       const w = await world(kind);
-      const madeB = ok(await createSchema(w.st, w.p, 'B', at(T0)));
+      const madeB = ok(await createSchema({ adapter: w.st, project: w.p }, 'B', at(T0)));
       let p = madeB.project;
 
-      p = ok(await saveContracts(w.st, p, w.idA, doc(w.idA), { kind: 'absent' }, at(T0))).project;
       p = ok(
         await saveContracts(
-          w.st,
-          p,
-          madeB.schema.id,
-          doc(madeB.schema.id),
-          { kind: 'absent' },
+          { adapter: w.st, project: p },
+          { schemaId: w.idA, doc: doc(w.idA), base: { kind: 'absent' } },
           at(T0),
         ),
       ).project;
-      w.st.failOn('remove', (path) => path.endsWith('.contracts.json'));
-      ok(await deleteSchema(w.st, p, w.idA, at(T1)));
+      p = ok(
+        await saveContracts(
+          { adapter: w.st, project: p },
+          { schemaId: madeB.schema.id, doc: doc(madeB.schema.id), base: { kind: 'absent' } },
+          at(T0),
+        ),
+      ).project;
+      w.st.failOn('remove', { match: (path) => path.endsWith('.contracts.json') });
+      ok(await deleteSchema({ adapter: w.st, project: p }, w.idA, at(T1)));
       expect(await namesIn(w)).toEqual(['a.contracts.json', 'b.contracts.json', 'b.json']);
       ok(await openProject(w.st, w.dir));
       expect(await namesIn(w)).toEqual(['a.contracts.json', 'b.contracts.json', 'b.json']);
@@ -438,7 +486,13 @@ for (const kind of ['memory', 'disk'] as const) {
     it('С-14: deleted by 0.1.0 (entry and S gone, C left) -> C stays byte for byte', async () => {
       const w = await world(kind);
 
-      ok(await saveContracts(w.st, w.p, w.idA, doc(w.idA), { kind: 'absent' }, at(T0)));
+      ok(
+        await saveContracts(
+          { adapter: w.st, project: w.p },
+          { schemaId: w.idA, doc: doc(w.idA), base: { kind: 'absent' } },
+          at(T0),
+        ),
+      );
       const pjPath = w.st.join(w.dir, 'project.json');
       const m = JSON.parse(await readRaw(w, pjPath));
 
@@ -459,7 +513,7 @@ for (const kind of ['memory', 'disk'] as const) {
       let p = w.p;
 
       for (let i = 1; i < files.length; i++) {
-        p = ok(await createSchema(w.st, p, `S${i}`, at(T0))).project;
+        p = ok(await createSchema({ adapter: w.st, project: p }, `S${i}`, at(T0))).project;
       }
 
       const pjPath = w.st.join(w.dir, 'project.json');
@@ -484,9 +538,15 @@ for (const kind of ['memory', 'disk'] as const) {
       const pj = await readRaw(w, w.st.join(w.dir, 'project.json'));
       const mark = w.st.log.length;
       const results = [
-        err(await loadContracts(w.st, p, id)),
-        err(await saveContracts(w.st, p, id, doc(id), { kind: 'absent' }, at(T1))),
-        err(await setAsideContracts(w.st, p, id, at(T1))),
+        err(await loadContracts({ adapter: w.st, project: p }, id)),
+        err(
+          await saveContracts(
+            { adapter: w.st, project: p },
+            { schemaId: id, doc: doc(id), base: { kind: 'absent' } },
+            at(T1),
+          ),
+        ),
+        err(await setAsideContracts({ adapter: w.st, project: p }, id, at(T1))),
       ];
 
       for (const e of results) {
@@ -546,13 +606,17 @@ for (const kind of ['memory', 'disk'] as const) {
     const appeared = (w: World) => cText(w.idA, '/from-git');
 
     async function writeOver(w: World, base: ContractsBase) {
-      return saveContracts(w.st, w.p, w.idA, doc(w.idA, '/from-app'), base, at(T1));
+      return saveContracts(
+        { adapter: w.st, project: w.p },
+        { schemaId: w.idA, doc: doc(w.idA, '/from-app'), base },
+        at(T1),
+      );
     }
 
     it('С-21 absent: copy with the bytes that appeared, then C; aside is the copy', async () => {
       const w = await world(kind);
 
-      expect(ok(await loadContracts(w.st, w.p, w.idA)).kind).toBe('absent');
+      expect(ok(await loadContracts({ adapter: w.st, project: w.p }, w.idA)).kind).toBe('absent');
       await putRaw(w, w.cA, appeared(w));
       const r = ok(await writeOver(w, { kind: 'absent' }));
 
@@ -564,7 +628,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const w = await world(kind);
 
       await putRaw(w, w.cA, cText('sch_gone'));
-      expect(ok(await loadContracts(w.st, w.p, w.idA))).toEqual({
+      expect(ok(await loadContracts({ adapter: w.st, project: w.p }, w.idA))).toEqual({
         kind: 'leftover',
         ownerId: 'sch_gone',
       });
@@ -579,11 +643,13 @@ for (const kind of ['memory', 'disk'] as const) {
     });
     it('С-21 missing + Start over: the index promised contracts, C was absent, then appeared -> copy, then the empty C', async () => {
       const w = await world(kind);
-      const p = ok(await saveSchema(w.st, w.p, withEdge(w.schemaA, 3), at(T0)));
+      const p = ok(
+        await saveSchema({ adapter: w.st, project: w.p }, withEdge(w.schemaA, 3), at(T0)),
+      );
 
-      expect(ok(await loadContracts(w.st, p, w.idA)).kind).toBe('absent');
+      expect(ok(await loadContracts({ adapter: w.st, project: p }, w.idA)).kind).toBe('absent');
       await putRaw(w, w.cA, appeared(w));
-      const r = ok(await setAsideContracts(w.st, p, w.idA, at(T1)));
+      const r = ok(await setAsideContracts({ adapter: w.st, project: p }, w.idA, at(T1)));
 
       expect(r.aside).toBe(w.st.join(w.schemas, copyName));
       expect(await readRaw(w, r.aside!)).toBe(appeared(w));
@@ -594,7 +660,10 @@ for (const kind of ['memory', 'disk'] as const) {
     const failing: [string, (w: World) => Promise<unknown>][] = [
       ['absent', (w) => writeOver(w, { kind: 'absent' })],
       ['leftover', (w) => writeOver(w, { kind: 'leftover', ownerId: 'sch_gone' })],
-      ['missing + Start over', (w) => setAsideContracts(w.st, w.p, w.idA, at(T1))],
+      [
+        'missing + Start over',
+        (w) => setAsideContracts({ adapter: w.st, project: w.p }, w.idA, at(T1)),
+      ],
     ];
 
     for (const [label, act] of failing) {
@@ -605,9 +674,9 @@ for (const kind of ['memory', 'disk'] as const) {
         await putRaw(w, w.cA, there);
         const pj = await readRaw(w, w.st.join(w.dir, 'project.json'));
 
-        w.st.failOn('writeText', (path) => path.endsWith('.bak.json'));
+        w.st.failOn('writeText', { match: (path) => path.endsWith('.bak.json') });
         // the copy is written as bytes since SSD-577 (R1-1); either write of the copy fails
-        w.st.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
+        w.st.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
         const r = (await act(w)) as { ok: boolean };
 
         expect(r.ok).toBe(false);

@@ -5,13 +5,13 @@ import { createProject, createSchema, loadSchema, renameSchema } from './project
 /** A schema with one node; `nodes` and `edges` are ids of `layout` entries added to it, as raw JSON keys. */
 async function setup(nodes: string[], edges: string[] = []) {
   const storage = new MemoryStorage();
-  const created = await createProject(storage, '/p', 'Chat');
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');
   }
 
-  const made = await createSchema(storage, created.value, 'Alpha');
+  const made = await createSchema({ adapter: storage, project: created.value }, 'Alpha');
 
   if (!made.ok) {
     throw new Error('setup');
@@ -70,7 +70,10 @@ describe('loadSchema tells how many entries of `layout` it left out (SSD-186)', 
     expect(await loadSchema(storage, project, id)).toMatchObject({ orphanLayout: 1 });
     expect(await storage.readText(path)).toBe(before);
 
-    const renamed = await renameSchema(storage, project, id, 'Beta');
+    const renamed = await renameSchema(
+      { adapter: storage, project },
+      { schemaId: id, name: 'Beta' },
+    );
 
     if (!renamed.ok) {
       throw new Error('rename');

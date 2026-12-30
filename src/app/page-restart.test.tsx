@@ -58,7 +58,7 @@ afterEach(() => {
 
 async function app() {
   const storage = new MemoryStorage();
-  const created = await createProject(storage, ROOT, 'Alpha');
+  const created = await createProject(storage, { root: ROOT, name: 'Alpha' });
 
   if (!created.ok) {
     throw new Error('seed failed');

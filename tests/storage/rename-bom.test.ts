@@ -92,8 +92,12 @@ describe('renameSchema on a real disk', () => {
 
   beforeEach(async () => {
     backend = await createDiskBackend();
-    const made = unwrap(await createProject(backend.adapter, backend.root, 'Chat', CLOCK_1));
-    const created = unwrap(await createSchema(backend.adapter, made, 'Alpha', CLOCK_1));
+    const made = unwrap(
+      await createProject(backend.adapter, { root: backend.root, name: 'Chat' }, CLOCK_1),
+    );
+    const created = unwrap(
+      await createSchema({ adapter: backend.adapter, project: made }, 'Alpha', CLOCK_1),
+    );
 
     id = created.schema.id;
     manifest = path.join(made.dir, 'project.json');
@@ -107,7 +111,8 @@ describe('renameSchema on a real disk', () => {
     await backend.cleanup();
   });
 
-  const rename = (name: string) => renameSchema(storage, project, id, name, CLOCK_2);
+  const rename = (name: string) =>
+    renameSchema({ adapter: storage, project }, { schemaId: id, name }, CLOCK_2);
   const opsOn = (at: string) => storage.log.filter((call) => call.path === at).map(({ op }) => op);
   const writesOn = (at: string) => opsOn(at).filter((op) => op.startsWith('write'));
   const readsOn = (at: string) => opsOn(at).filter((op) => op.startsWith('read'));
@@ -121,7 +126,7 @@ describe('renameSchema on a real disk', () => {
     {
       refusal: 'the write of project.json fails',
       run: () => {
-        storage.failOn('writeText', manifest);
+        storage.failOn('writeText', { match: manifest });
 
         return rename('Renamed');
       },
@@ -175,8 +180,8 @@ describe('renameSchema on a real disk', () => {
 
   it('the rollback of a file with a BOM fails too: the original error, a whole document, the queue goes on', async () => {
     await fs.writeFile(file, Buffer.concat([BOM, plain(id)]));
-    storage.failOn('writeText', manifest);
-    storage.failOn('writeBytes', file, 1, new Error('rollback refused'));
+    storage.failOn('writeText', { match: manifest });
+    storage.failOn('writeBytes', { match: file, times: 1, error: new Error('rollback refused') });
 
     await expect(rename('Renamed')).resolves.toEqual({
       ok: false,
@@ -293,8 +298,12 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
 
   beforeEach(async () => {
     stand = await create();
-    const made = unwrap(await createProject(stand.adapter, stand.root, 'Chat', CLOCK_1));
-    const created = unwrap(await createSchema(stand.adapter, made, 'Alpha', CLOCK_1));
+    const made = unwrap(
+      await createProject(stand.adapter, { root: stand.root, name: 'Chat' }, CLOCK_1),
+    );
+    const created = unwrap(
+      await createSchema({ adapter: stand.adapter, project: made }, 'Alpha', CLOCK_1),
+    );
 
     project = created.project;
     id = created.schema.id;
@@ -305,7 +314,8 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
 
   afterEach(() => stand.cleanup());
 
-  const rename = (name: string) => renameSchema(storage, project, id, name, CLOCK_2);
+  const rename = (name: string) =>
+    renameSchema({ adapter: storage, project }, { schemaId: id, name }, CLOCK_2);
   const namesInManifest = async () =>
     unwrap(await openProject(stand.adapter, project.dir)).manifest.schemas.map(({ name }) => name);
   const docOnDisk = async () => json(await stand.adapter.readText(file));
@@ -379,7 +389,7 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
       Buffer.from(await stand.adapter.readBytes(file)).equals(original);
 
     it('is put back byte for byte', async () => {
-      storage.failOn('writeText', manifest);
+      storage.failOn('writeText', { match: manifest });
 
       expect(await rename('Renamed')).toMatchObject({ ok: false, error: { code: 'io' } });
 
@@ -392,7 +402,7 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
     });
 
     it('two renames at once, the first is rolled back: the second starts from the old bytes and wins', async () => {
-      storage.failOn('writeText', manifest);
+      storage.failOn('writeText', { match: manifest });
       let restored: Promise<boolean> | undefined;
       // третье чтение файла — начало второго переименования: к нему откат первого уже закончен (второе — перед откатом)
       let reads = 0;
@@ -404,8 +414,8 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
         return false;
       };
 
-      storage.failOn('readText', onThirdRead);
-      storage.failOn('readBytes', onThirdRead);
+      storage.failOn('readText', { match: onThirdRead });
+      storage.failOn('readBytes', { match: onThirdRead });
 
       const [first, second] = await Promise.all([rename('One'), rename('Two')]);
 
@@ -426,7 +436,7 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
     it('two renames at once, the second is rolled back: the file keeps what the first wrote', async () => {
       let writes = 0;
 
-      storage.failOn('writeText', (at) => at === manifest && ++writes === 2);
+      storage.failOn('writeText', { match: (at) => at === manifest && ++writes === 2 });
 
       const [first, second] = await Promise.all([rename('One'), rename('Two')]);
 

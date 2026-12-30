@@ -120,7 +120,10 @@ export function readRaw(text: string, format: RawFormat): RawReadResult {
 
   const { root, version } = envelope;
   const tree = format.isOwnNumber === null ? markedTree(body, root) : root;
-  const migrated = migrateToCurrent(tree, version, format.migrations, format.target);
+  const migrated = migrateToCurrent(tree, version, {
+    table: format.migrations,
+    target: format.target,
+  });
 
   if (!migrated.ok) {
     return migrationFailure(migrated);

@@ -13,19 +13,22 @@ const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 /** A project with X (open, contracts loaded and on disk) and Z. */
 async function stage() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const empty = unwrap(await createProject(storage, '/p', 'Chat'));
-  const x = unwrap(await createSchema(storage, empty, 'X'));
-  const z = unwrap(await createSchema(storage, x.project, 'Z'));
+  const empty = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
+  const x = unwrap(await createSchema({ adapter: storage, project: empty }, 'X'));
+  const z = unwrap(await createSchema({ adapter: storage, project: x.project }, 'Z'));
   const id = x.schema.id;
   const schema = contractsSchema();
   const project = unwrap(
-    await saveSchema(storage, z.project, {
-      ...schema,
-      id,
-      name: 'X',
-      // the fixture of the store names a node and an edge alike, which a file must not
-      edges: schema.edges.map((e) => (e.id === 'pay' ? { ...e, id: 'paid' } : e)),
-    }),
+    await saveSchema(
+      { adapter: storage, project: z.project },
+      {
+        ...schema,
+        id,
+        name: 'X',
+        // the fixture of the store names a node and an edge alike, which a file must not
+        edges: schema.edges.map((e) => (e.id === 'pay' ? { ...e, id: 'paid' } : e)),
+      },
+    ),
   );
   const dir = project.dir;
   const MANIFEST = `${dir}/project.json`;
@@ -207,7 +210,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
 
     await s.drop();
     await s.storage.inner.remove(s.XC);
-    s.storage.failOn('writeText', (path) => path === s.XC, Infinity);
+    s.storage.failOn('writeText', { match: (path) => path === s.XC, times: Infinity });
     await act(s);
     expect(s.open()).toBe(before);
     expect(before.persistence.status).toBe('error');
@@ -221,7 +224,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
 
     await s.drop();
     await s.storage.inner.remove(s.XC);
-    s.storage.failOn('writeText', (path) => path === s.XC, 1);
+    s.storage.failOn('writeText', { match: (path) => path === s.XC, times: 1 });
     const from = s.storage.log.length;
 
     await s.session.create('New');
@@ -295,7 +298,7 @@ describe('the write of the contracts after another action is a cycle of the writ
         reverse(s);
       }
 
-      s.storage.failOn('writeText', (path) => path === s.XC, Infinity);
+      s.storage.failOn('writeText', { match: (path) => path === s.XC, times: Infinity });
       s.held.fail();
       await s.acting;
       expect(s.open().store.getState().hasHalfSavedLink).toBe(false);
@@ -307,7 +310,7 @@ describe('the write of the contracts after another action is a cycle of the writ
     const s = await parked();
 
     s.open().contracts.leave();
-    s.storage.failOn('writeText', (path) => path === s.XC, Infinity);
+    s.storage.failOn('writeText', { match: (path) => path === s.XC, times: Infinity });
     s.held.fail();
     await s.acting;
     expect(s.open().store.getState().contracts.kind).toBe('ready');
@@ -446,7 +449,7 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
     await next.reached;
     const path = file === 'sheet' ? s.X : s.XC;
 
-    s.storage.failOn('writeText', (written) => written === path, Infinity);
+    s.storage.failOn('writeText', { match: (written) => written === path, times: Infinity });
     void s.save();
     next.release();
     await idle(s);
@@ -472,7 +475,7 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
       const before = s.open();
 
       s.retitle();
-      s.storage.failOn('writeText', (path) => path === s.XC, Infinity);
+      s.storage.failOn('writeText', { match: (path) => path === s.XC, times: Infinity });
       await s.save();
       expect(before.persistence.status).toBe('error');
 
@@ -495,7 +498,7 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
     await next.reached;
     expect(s.session.addLater!({ type: 'service' })).toBe(true);
     s.retitle();
-    s.storage.failOn('writeText', (path) => path === s.XC, Infinity);
+    s.storage.failOn('writeText', { match: (path) => path === s.XC, times: Infinity });
     void s.save();
     next.release();
     await idle(s);

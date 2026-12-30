@@ -52,15 +52,17 @@ export async function world(options: WorldOptions = {}) {
   const { index = { e1: 1, e2: 2 }, conflict = false } = options;
   let autosave = options.autosave ?? false;
   const storage = new ScriptedStorage(new MemoryStorage());
-  let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
-  const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+  let project: Project = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }),
+  );
+  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
 
   project = first.project;
   const alphaId = first.schema.id;
   let betaId = '';
 
   if (options.beta || conflict) {
-    const next = unwrap(await createSchema(storage, project, 'Beta', { now: NOW }));
+    const next = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now: NOW }));
 
     project = next.project;
     betaId = next.schema.id;
@@ -85,7 +87,7 @@ export async function world(options: WorldOptions = {}) {
     },
   });
 
-  project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: NOW }));
   const sRel = project.manifest.schemas[0]!.file;
   const cRel = contractsFileOf(sRel);
   const sPath = storage.join(project.dir, sRel);

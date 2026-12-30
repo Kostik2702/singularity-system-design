@@ -15,11 +15,11 @@ import { projectErrorText } from './project-error-text';
 
 async function stage() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  let project = unwrap(await createProject(storage, '/p', 'Shop'));
+  let project = unwrap(await createProject(storage, { root: '/p', name: 'Shop' }));
   const ids: string[] = [];
 
   for (const name of ['Orders', 'Payments']) {
-    const made = unwrap(await createSchema(storage, project, name));
+    const made = unwrap(await createSchema({ adapter: storage, project }, name));
 
     project = made.project;
     ids.push(made.schema.id);
@@ -160,7 +160,10 @@ describe('the file of a schema holds something else (SSD-790)', () => {
 
     await s.put('orders.json', lying);
 
-    const result = await renameSchema(s.storage, s.project, s.a, 'New');
+    const result = await renameSchema(
+      { adapter: s.storage, project: s.project },
+      { schemaId: s.a, name: 'New' },
+    );
 
     if (result.ok) {
       throw new Error('renamed');
@@ -175,7 +178,11 @@ describe('a file of a deleted schema that was kept (SSD-790)', () => {
   const remove = async (s: Stage) => {
     const kept: KeptFile[] = [];
 
-    unwrap(await deleteSchema(s.storage, s.project, s.a, { onKept: (file) => kept.push(file) }));
+    unwrap(
+      await deleteSchema({ adapter: s.storage, project: s.project }, s.a, {
+        onKept: (file) => kept.push(file),
+      }),
+    );
 
     return kept;
   };

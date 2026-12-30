@@ -138,7 +138,11 @@ it.each(CASES.map((c) => [c.label, c] as const))(
       }
 
       const passed = structuredClone(memory);
-      const result = await writeManifest(new NodeFsAdapter(), dir, memory as never, removedId);
+      const result = await writeManifest(
+        { adapter: new NodeFsAdapter(), dir },
+        memory as never,
+        removedId,
+      );
 
       expect(result.ok).toBe(true);
 
@@ -200,7 +204,10 @@ it.each(REFUSED.map((c) => [c.label, c] as const))(
         await fs.chmod(file, 0o000);
       }
 
-      const result = await writeManifest(new NodeFsAdapter(), dir, base([A, B]) as never);
+      const result = await writeManifest(
+        { adapter: new NodeFsAdapter(), dir },
+        base([A, B]) as never,
+      );
 
       await fs.chmod(file, 0o644);
       expect(result).toEqual({

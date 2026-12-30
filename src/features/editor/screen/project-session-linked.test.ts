@@ -21,7 +21,7 @@ const opened = (session: ProjectSession) => {
 
 async function setup({ autosave = false } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, '/p', 'Chat', { now: NOW });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -31,7 +31,7 @@ async function setup({ autosave = false } = {}) {
   const ids: string[] = [];
 
   for (const name of ['Alpha', 'Beta']) {
-    const next = await createSchema(storage, project, name, { now: NOW });
+    const next = await createSchema({ adapter: storage, project }, name, { now: NOW });
 
     if (!next.ok) {
       throw new Error('setup');
@@ -178,7 +178,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       editHalfSaved(session);
       ways[way].start(session, ids);
       await settleAll();
-      storage.failOn('writeText', () => true, Infinity);
+      storage.failOn('writeText', { match: () => true, times: Infinity });
 
       session.answerLeave('save');
       await settleAll();
@@ -204,7 +204,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       }
 
       await settleAll();
-      storage.failOn('writeText', () => true, 1);
+      storage.failOn('writeText', { match: () => true, times: 1 });
 
       session.answerLeave('save');
       await settleAll();
@@ -236,7 +236,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       const first = opened(session);
 
       editHalfSaved(session);
-      storage.failOn('writeText', () => true, Infinity);
+      storage.failOn('writeText', { match: () => true, times: Infinity });
 
       ways[way].start(session, ids);
       await settleAll();
@@ -291,7 +291,7 @@ describe.each(wayNames)('%s without the flag', (way) => {
     const { session, ids, storage } = ctx;
 
     editPlain(session);
-    storage.failOn('writeText', () => true, Infinity);
+    storage.failOn('writeText', { match: () => true, times: Infinity });
     ways[way].start(session, ids);
     await settleAll();
 

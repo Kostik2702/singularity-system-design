@@ -318,7 +318,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
 
   it('a whole project: two schemas with contracts load them once in all, the one without none', async () => {
     const storage = new MemoryStorage();
-    const created = await createProject(storage, '/projects', 'Shop');
+    const created = await createProject(storage, { root: '/projects', name: 'Shop' });
 
     if (!created.ok) {
       throw new Error('createProject');
@@ -332,7 +332,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
       ['Bare', [{ ...contractEdge, contractCount: undefined }]], // an edge with no contract: foreign ones would show on it
       ['Gamma', [contractEdge]],
     ] as const) {
-      const added = await createSchema(storage, project, name);
+      const added = await createSchema({ adapter: storage, project }, name);
 
       if (!added.ok) {
         throw new Error('createSchema');
@@ -347,7 +347,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
         edges: [...edges],
         layout: { nodes: { n_a: { x: 0, y: 0 }, n_b: { x: 200, y: 0 } }, edges: {} },
       };
-      const saved = await saveSchema(storage, added.value.project, onDisk);
+      const saved = await saveSchema({ adapter: storage, project: added.value.project }, onDisk);
 
       if (!saved.ok) {
         throw new Error('saveSchema');
@@ -519,7 +519,7 @@ describe('the language of the export (SSD-964)', () => {
     'every %s sheet of the project is asked for in it',
     async (format) => {
       const storage = new MemoryStorage();
-      const created = await createProject(storage, '/projects', 'Chat');
+      const created = await createProject(storage, { root: '/projects', name: 'Chat' });
 
       if (!created.ok) {
         throw new Error('createProject');
@@ -529,7 +529,7 @@ describe('the language of the export (SSD-964)', () => {
       let schema: SchemaFile | undefined;
 
       for (const name of ['One', 'Two']) {
-        const added = await createSchema(storage, project, name);
+        const added = await createSchema({ adapter: storage, project }, name);
 
         if (!added.ok) {
           throw new Error('createSchema');

@@ -50,8 +50,8 @@ const message = (id: string, name: string, extra: Record<string, unknown> = {}) 
 /** A -e2-> Q -e3-> C; `peer`: the name of the message of e3 (the same name and body make a group of two). */
 async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
   const storage = new MemoryStorage();
-  let project = unwrap(await createProject(storage, '/p', 'Chat'));
-  const added = unwrap(await createSchema(storage, project, 'Alpha'));
+  let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
+  const added = unwrap(await createSchema({ adapter: storage, project }, 'Alpha'));
 
   project = added.project;
   const schema = blankSchema({
@@ -72,7 +72,7 @@ async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
     },
   });
 
-  project = unwrap(await saveSchema(storage, project, schema));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
 
   await storage.writeText(

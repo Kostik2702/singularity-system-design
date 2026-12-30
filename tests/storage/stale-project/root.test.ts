@@ -239,12 +239,12 @@ describe('S-5 the file of another project does not become the one that is open',
     const path = '/work/chat/project.json';
 
     st.before('readText', 'chat/project.json', 1, () => w.inner.writeText(path, file(other, BOTH)));
-    expect(await createProject(st, '/work', 'Chat', at)).toStrictEqual({
+    expect(await createProject(st, { root: '/work', name: 'Chat' }, at)).toStrictEqual({
       ok: false,
       error: { code: 'project_mismatch', path },
     });
     expect(await w.inner.readText(path)).toBe(file(other, BOTH));
-    const project = ok(await createProject(st, '/work', 'Chat', at));
+    const project = ok(await createProject(st, { root: '/work', name: 'Chat' }, at));
     const { id } = project.manifest;
 
     expect(id).not.toBe('prj_2');
@@ -475,7 +475,7 @@ describe('S-13 the calls to the storage are those of a root nobody changed', () 
     const w = await memoryWorld();
     const st = new Tap(w.inner);
 
-    ok(await createProject(st, '/work', 'Chat', at));
+    ok(await createProject(st, { root: '/work', name: 'Chat' }, at));
     expect(st.log.map((c) => `${c.op} ${c.path}`)).toEqual([
       'mkdir /work',
       'list /work',

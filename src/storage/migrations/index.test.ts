@@ -23,7 +23,10 @@ describe('migrateToCurrent', () => {
     expect(Object.keys(CONTRACTS_MIGRATIONS)).toEqual([]);
     expect(CONTRACTS_MIGRATIONS).not.toBe(SCHEMA_MIGRATIONS);
     expect(
-      migrateToCurrent({ formatVersion: 2 }, 2, CONTRACTS_MIGRATIONS, CONTRACTS_FORMAT_VERSION),
+      migrateToCurrent({ formatVersion: 2 }, 2, {
+        table: CONTRACTS_MIGRATIONS,
+        target: CONTRACTS_FORMAT_VERSION,
+      }),
     ).toMatchObject({
       ok: false,
       code: 'newer_version',
@@ -33,13 +36,18 @@ describe('migrateToCurrent', () => {
   it('the current version passes through unchanged and needs no step', () => {
     const raw = { formatVersion: 1, a: 1 };
 
-    expect(migrateToCurrent(raw, 1, {}, SCHEMA_FORMAT_VERSION)).toEqual({ ok: true, data: raw });
+    expect(migrateToCurrent(raw, 1, { table: {}, target: SCHEMA_FORMAT_VERSION })).toEqual({
+      ok: true,
+      data: raw,
+    });
   });
 
   it('applies an artificial step 0 -> 1 and stamps the version', () => {
     const table: MigrationTable = { 0: (raw) => ({ ...raw, added: true, formatVersion: 'junk' }) };
 
-    expect(migrateToCurrent({ formatVersion: 0 }, 0, table, SCHEMA_FORMAT_VERSION)).toEqual({
+    expect(
+      migrateToCurrent({ formatVersion: 0 }, 0, { table, target: SCHEMA_FORMAT_VERSION }),
+    ).toEqual({
       ok: true,
       data: { formatVersion: 1, added: true },
     });
@@ -53,7 +61,7 @@ describe('migrateToCurrent', () => {
       2: (raw) => (calls.push(2), { ...raw, trail: `${String(raw.trail)}c` }),
     };
 
-    expect(migrateToCurrent({ formatVersion: 0 }, 0, table, 3)).toEqual({
+    expect(migrateToCurrent({ formatVersion: 0 }, 0, { table, target: 3 })).toEqual({
       ok: true,
       data: { formatVersion: 3, trail: 'abc' },
     });
@@ -70,15 +78,18 @@ describe('migrateToCurrent', () => {
       },
     };
 
-    migrateToCurrent(raw, 0, table, SCHEMA_FORMAT_VERSION);
+    migrateToCurrent(raw, 0, { table, target: SCHEMA_FORMAT_VERSION });
     expect(raw).toEqual({ formatVersion: 0, name: 'x' });
   });
 
   it('a missing step is an error', () => {
-    const result = migrateToCurrent({ formatVersion: 0 }, 0, {}, SCHEMA_FORMAT_VERSION);
+    const result = migrateToCurrent({ formatVersion: 0 }, 0, {
+      table: {},
+      target: SCHEMA_FORMAT_VERSION,
+    });
 
     expect(result).toMatchObject({ ok: false, code: 'missing_step' });
-    expect(migrateToCurrent({}, 1, { 1: (r) => r }, 3)).toMatchObject({
+    expect(migrateToCurrent({}, 1, { table: { 1: (r) => r }, target: 3 })).toMatchObject({
       ok: false,
       code: 'missing_step',
     });
@@ -87,7 +98,7 @@ describe('migrateToCurrent', () => {
   it('a step is looked up as an own key only', () => {
     const table = Object.create({ 0: (r: Record<string, unknown>) => r }) as MigrationTable;
 
-    expect(migrateToCurrent({}, 0, table, SCHEMA_FORMAT_VERSION)).toMatchObject({
+    expect(migrateToCurrent({}, 0, { table, target: SCHEMA_FORMAT_VERSION })).toMatchObject({
       ok: false,
       code: 'missing_step',
     });
@@ -97,7 +108,7 @@ describe('migrateToCurrent', () => {
     let called = false;
     const table: MigrationTable = { 1: (r) => ((called = true), r) };
 
-    expect(migrateToCurrent({}, 2, table, SCHEMA_FORMAT_VERSION)).toMatchObject({
+    expect(migrateToCurrent({}, 2, { table, target: SCHEMA_FORMAT_VERSION })).toMatchObject({
       ok: false,
       code: 'newer_version',
     });
@@ -118,7 +129,7 @@ describe('migrateToCurrent step isolation', () => {
         return r;
       },
     };
-    const result = migrateToCurrent(raw, 0, table, SCHEMA_FORMAT_VERSION);
+    const result = migrateToCurrent(raw, 0, { table, target: SCHEMA_FORMAT_VERSION });
 
     expect(raw).toEqual({
       formatVersion: 0,

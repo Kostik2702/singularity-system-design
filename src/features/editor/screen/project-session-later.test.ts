@@ -29,7 +29,7 @@ afterEach(async () => {
 
 async function setup({ autosave = true } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, '/p', 'Chat');
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -38,7 +38,7 @@ async function setup({ autosave = true } = {}) {
   let project: Project = created.value;
 
   for (const name of ['Alpha', 'Beta']) {
-    const next = await createSchema(storage, project, name);
+    const next = await createSchema({ adapter: storage, project }, name);
 
     if (!next.ok) {
       throw new Error('setup');
@@ -224,7 +224,11 @@ describe('a type of the palette chosen during a creation (SSD-878)', () => {
   it('a renaming begun by a press hands it to the open schema, also when it fails', async () => {
     const { storage, session, first } = await setup();
 
-    storage.failOn('writeText', (path) => path.endsWith('/project.json'), 1, new Error('full'));
+    storage.failOn('writeText', {
+      match: (path) => path.endsWith('/project.json'),
+      times: 1,
+      error: new Error('full'),
+    });
     press();
     void session.rename(first.schemaId, 'Gamma');
     expect(session.addLater!({ type: 'queue' })).toBe(true);
@@ -244,12 +248,11 @@ describe('a type of the palette chosen during a creation (SSD-878)', () => {
       const { storage, session, first } = await setup();
 
       if (failures > 0) {
-        storage.failOn(
-          'writeText',
-          (path) => path.endsWith('/project.json'),
-          failures,
-          new Error('full'),
-        );
+        storage.failOn('writeText', {
+          match: (path) => path.endsWith('/project.json'),
+          times: failures,
+          error: new Error('full'),
+        });
       }
 
       press();
@@ -310,7 +313,11 @@ describe('a type of the palette chosen during a creation (SSD-878)', () => {
     const { storage, session, first } = await setup({ autosave: false });
 
     edit(session);
-    storage.failOn('writeText', (path) => path.includes('/schemas/'), 1, new Error('full'));
+    storage.failOn('writeText', {
+      match: (path) => path.includes('/schemas/'),
+      times: 1,
+      error: new Error('full'),
+    });
     press();
     void session.create('Gamma');
 
@@ -326,7 +333,11 @@ describe('a type of the palette chosen during a creation (SSD-878)', () => {
   it('is forgotten when the creation fails; the next one hands nothing over', async () => {
     const { storage, session, first } = await setup();
 
-    storage.failOn('writeText', (path) => path.includes('/schemas/'), 1, new Error('full'));
+    storage.failOn('writeText', {
+      match: (path) => path.includes('/schemas/'),
+      times: 1,
+      error: new Error('full'),
+    });
     press();
     void session.create('Gamma');
     session.addLater!({ type: 'queue' });
@@ -399,7 +410,11 @@ describe('a type of the palette chosen during a creation (SSD-878)', () => {
     const { storage, session } = await setup();
 
     edit(session);
-    storage.failOn('writeText', (path) => path.includes('/schemas/'), Infinity, new Error('full'));
+    storage.failOn('writeText', {
+      match: (path) => path.includes('/schemas/'),
+      times: Infinity,
+      error: new Error('full'),
+    });
     press();
     void session.create('Gamma');
     await vi.advanceTimersByTimeAsync(100);

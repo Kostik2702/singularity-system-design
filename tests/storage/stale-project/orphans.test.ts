@@ -27,11 +27,15 @@ async function write(
 ) {
   const one = await w.open();
   const told: [string, boolean][] = [];
-  const r = await saveContracts(one.st, one.project, X.id, MINE, base, {
-    ...at,
-    known,
-    onFile: (content, dropped) => told.push([content, dropped]),
-  });
+  const r = await saveContracts(
+    { adapter: one.st, project: one.project },
+    { schemaId: X.id, doc: MINE, base },
+    {
+      ...at,
+      known,
+      onFile: (content, dropped) => told.push([content, dropped]),
+    },
+  );
   const calls = one.st.log.map((c) => `${c.op} ${c.path.slice(w.dir.length + 1)}`);
   const snap = await w.snap();
 
@@ -106,7 +110,11 @@ it.each<[string, object, number]>([
   await w.edit((all) => all.filter((e) => e.id !== X.id));
   await w.remove(X.file);
   one.st.log = [];
-  const r = await saveContracts(one.st, one.project, X.id, MINE, OURS, { ...at, known: KNOWN });
+  const r = await saveContracts(
+    { adapter: one.st, project: one.project },
+    { schemaId: X.id, doc: MINE, base: OURS },
+    { ...at, known: KNOWN },
+  );
 
   expect(r).toMatchObject({ ok: true, isLost: true });
   // the look that tells the contracts lie there without their sheet (G-26), and the one before the write (G-15)

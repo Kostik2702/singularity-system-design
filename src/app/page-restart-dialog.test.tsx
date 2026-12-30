@@ -69,7 +69,7 @@ describe('the app after a crashed page', () => {
       },
     );
     const storage = new MemoryStorage();
-    const created = await createProject(storage, ROOT, 'Alpha');
+    const created = await createProject(storage, { root: ROOT, name: 'Alpha' });
 
     if (!created.ok) {
       throw new Error('seed failed');

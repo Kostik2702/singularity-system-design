@@ -20,8 +20,12 @@ afterEach(() => {
 
 async function setup() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, '/projects', 'Chat App', at(T0)));
-  const { project, schema } = unwrap(await createSchema(storage, created, 'Orders', at(T0)));
+  const created = unwrap(
+    await createProject(storage, { root: '/projects', name: 'Chat App' }, at(T0)),
+  );
+  const { project, schema } = unwrap(
+    await createSchema({ adapter: storage, project: created }, 'Orders', at(T0)),
+  );
 
   return { storage, project, schema, cPath: '/projects/chat-app/schemas/orders.contracts.json' };
 }
@@ -48,7 +52,11 @@ describe('T517-S saveContracts in slices', () => {
     const { storage, project, schema, cPath } = await setup();
     const first = docOf(schema.id, 'v0', 4);
     const saved = unwrap(
-      await saveContracts(storage, project, schema.id, first, { kind: 'absent' }, at(T0)),
+      await saveContracts(
+        { adapter: storage, project },
+        { schemaId: schema.id, doc: first, base: { kind: 'absent' } },
+        at(T0),
+      ),
     );
     const before = await storage.readText(cPath);
 
@@ -62,12 +70,13 @@ describe('T517-S saveContracts in slices', () => {
       yield: () => (++n === 3 ? Promise.reject(new Error('page gone')) : Promise.resolve()),
     };
     const result = await saveContracts(
-      storage,
-      saved.project,
-      schema.id,
-      docOf(schema.id, 'v1', 6),
+      { adapter: storage, project: saved.project },
       {
-        kind: 'ours',
+        schemaId: schema.id,
+        doc: docOf(schema.id, 'v1', 6),
+        base: {
+          kind: 'ours',
+        },
       },
     );
 
@@ -81,7 +90,11 @@ describe('T517-S saveContracts in slices', () => {
     const { storage, project, schema, cPath } = await setup();
     const first = docOf(schema.id, 'v0', 4);
     const saved = unwrap(
-      await saveContracts(storage, project, schema.id, first, { kind: 'absent' }, at(T0)),
+      await saveContracts(
+        { adapter: storage, project },
+        { schemaId: schema.id, doc: first, base: { kind: 'absent' } },
+        at(T0),
+      ),
     );
 
     everyEntryFillsASlice();
@@ -90,7 +103,12 @@ describe('T517-S saveContracts in slices', () => {
     (globalThis as { scheduler?: unknown }).scheduler = { yield: () => (n++, Promise.resolve()) };
     const next = docOf(schema.id, 'v1', 6);
 
-    unwrap(await saveContracts(storage, saved.project, schema.id, next, { kind: 'ours' }));
+    unwrap(
+      await saveContracts(
+        { adapter: storage, project: saved.project },
+        { schemaId: schema.id, doc: next, base: { kind: 'ours' } },
+      ),
+    );
     expect(n).toBe(6);
     expect(await storage.readText(cPath)).toBe(serializeContracts(next));
   });
@@ -109,9 +127,16 @@ describe('T517-S saveContracts in slices', () => {
 
       return write(path, text);
     });
-    const saving = saveContracts(storage, project, schema.id, docOf(schema.id, 'v', 3), {
-      kind: 'absent',
-    });
+    const saving = saveContracts(
+      { adapter: storage, project },
+      {
+        schemaId: schema.id,
+        doc: docOf(schema.id, 'v', 3),
+        base: {
+          kind: 'absent',
+        },
+      },
+    );
 
     order.push('sync after call');
     setTimeout(() => order.push('page task'), 0);

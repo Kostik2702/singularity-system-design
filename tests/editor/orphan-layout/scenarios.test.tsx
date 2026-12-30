@@ -113,11 +113,11 @@ async function open(
   { language = 'ru', autosave = false, before }: Options = {},
 ) {
   const inner = new MemoryStorage();
-  let project = ok(await createProject(inner, '/projects', 'Shop'));
+  let project = ok(await createProject(inner, { root: '/projects', name: 'Shop' }));
   const paths: Record<string, string> = {};
 
   for (const [name, extra] of Object.entries(schemas)) {
-    const made = ok(await createSchema(inner, project, name));
+    const made = ok(await createSchema({ adapter: inner, project }, name));
 
     project = made.project;
     const entry = project.manifest.schemas.at(-1)!;

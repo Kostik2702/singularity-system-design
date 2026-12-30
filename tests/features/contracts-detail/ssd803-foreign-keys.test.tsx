@@ -74,31 +74,34 @@ async function seed(...contracts: Raw[][]) {
     autosave: false,
   });
   await storage.mkdir(DEFAULT_PROJECTS_ROOT);
-  let project = unwrap(await createProject(storage, DEFAULT_PROJECTS_ROOT, 'Shop'));
+  let project = unwrap(await createProject(storage, { root: DEFAULT_PROJECTS_ROOT, name: 'Shop' }));
   const files: { path: string; text: string }[] = [];
 
   for (const [i, name] of ['Заказы', 'Склад'].entries()) {
     const list = contracts[i] ?? [];
-    const added = unwrap(await createSchema(storage, project, name));
+    const added = unwrap(await createSchema({ adapter: storage, project }, name));
 
     project = unwrap(
-      await saveSchema(storage, added.project, {
-        ...added.schema,
-        nodes: [
-          { id: 'a', type: 'service', name: 'A' },
-          { id: 'b', type: 'service', name: 'B' },
-        ],
-        edges: [
-          {
-            id: 'e1',
-            type: 'http',
-            from: { node: 'a' },
-            to: { node: 'b' },
-            ...(list.length === 0 ? {} : { contractCount: list.length }),
-          },
-        ],
-        layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 200, y: 0 } }, edges: {} },
-      }),
+      await saveSchema(
+        { adapter: storage, project: added.project },
+        {
+          ...added.schema,
+          nodes: [
+            { id: 'a', type: 'service', name: 'A' },
+            { id: 'b', type: 'service', name: 'B' },
+          ],
+          edges: [
+            {
+              id: 'e1',
+              type: 'http',
+              from: { node: 'a' },
+              to: { node: 'b' },
+              ...(list.length === 0 ? {} : { contractCount: list.length }),
+            },
+          ],
+          layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 200, y: 0 } }, edges: {} },
+        },
+      ),
     );
 
     if (list.length === 0) {

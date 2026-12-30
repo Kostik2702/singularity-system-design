@@ -72,7 +72,7 @@ describe('G-44: `onlyGone`', () => {
       project,
       before,
       run: (p: Project = project) =>
-        saveSchema(st, p, mine, { ...at, shouldWriteOnlyMissing: onlyGone }),
+        saveSchema({ adapter: st, project: p }, mine, { ...at, shouldWriteOnlyMissing: onlyGone }),
     };
   };
 

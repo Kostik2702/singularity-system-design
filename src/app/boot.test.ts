@@ -15,7 +15,7 @@ import { boot } from './boot';
 function refusing(refused: readonly string[]) {
   const storage = new ScriptedStorage(new MemoryStorage());
 
-  storage.failOn('mkdir', (dir) => refused.includes(dir), Infinity);
+  storage.failOn('mkdir', { match: (dir) => refused.includes(dir), times: Infinity });
 
   return storage;
 }

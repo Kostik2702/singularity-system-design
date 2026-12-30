@@ -110,13 +110,17 @@ interface Options {
 /** A, B, Q (a queue), C; e1 http A→B with one contract, e2 and e3 async A→Q and Q→C, e4 http B→C, e5 http A→C. */
 async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
-  const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+  let project: Project = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }),
+  );
+  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
 
   project = first.project;
 
   if (schemas > 1) {
-    project = unwrap(await createSchema(storage, project, 'Beta', { now: NOW })).project;
+    project = unwrap(
+      await createSchema({ adapter: storage, project }, 'Beta', { now: NOW }),
+    ).project;
   }
 
   const alphaId = first.schema.id;
@@ -151,7 +155,7 @@ async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
     },
   });
 
-  project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: NOW }));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
   const given: ContractsFile | string | null =
     c === undefined
@@ -578,12 +582,11 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
 
     await enterContracts();
     act(() => editTitle(w.store()));
-    w.storage.failOn(
-      'writeText',
-      (p) => p.endsWith('.contracts.json'),
-      Infinity,
-      new Error('disk full'),
-    );
+    w.storage.failOn('writeText', {
+      match: (p) => p.endsWith('.contracts.json'),
+      times: Infinity,
+      error: new Error('disk full'),
+    });
     fireEvent.click(screen.getByTestId('btn-save'));
     const alert = await screen.findByText(/Could not save the diagram's contracts\./);
 
@@ -604,12 +607,11 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
         .getState()
         .dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 5, y: 5 }] }),
     );
-    w.storage.failOn(
-      'writeText',
-      (p) => p.includes('/schemas/') && !p.includes('.contracts.'),
-      Infinity,
-      new Error('disk full'),
-    );
+    w.storage.failOn('writeText', {
+      match: (p) => p.includes('/schemas/') && !p.includes('.contracts.'),
+      times: Infinity,
+      error: new Error('disk full'),
+    });
     fireEvent.click(screen.getByTestId('btn-save'));
     expect((await screen.findByText(/Could not save the diagram\./)).textContent).toBeTruthy();
     expect(screen.queryByText(/Could not save the diagram's contracts\./)).toBeNull();

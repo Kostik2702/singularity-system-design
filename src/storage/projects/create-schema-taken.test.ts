@@ -37,9 +37,9 @@ class TakenByAnother extends MemoryStorage {
 describe('createSchema: another window takes the name between the two reads', () => {
   it('moves to a name that no entry of the other window holds, its file absent or not', async () => {
     const storage = new TakenByAnother();
-    const project = unwrap(await createProject(storage, '/p', 'Chat'));
+    const project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
 
-    const made = unwrap(await createSchema(storage, project, 'Orders'));
+    const made = unwrap(await createSchema({ adapter: storage, project }, 'Orders'));
 
     const mine = made.project.manifest.schemas.find((entry) => entry.id === made.schema.id);
 

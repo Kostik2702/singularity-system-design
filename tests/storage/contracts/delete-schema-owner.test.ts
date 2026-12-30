@@ -177,7 +177,9 @@ class World {
   }
   /** Deletes the schema and checks that it is gone from `project.json`. */
   async drop(id = 'sch_a', project?: Project): Promise<Project> {
-    const done = ok(await deleteSchema(this.st, project ?? (await this.inMemory()), id, at));
+    const done = ok(
+      await deleteSchema({ adapter: this.st, project: project ?? (await this.inMemory()) }, id, at),
+    );
 
     expect((await this.entries()).map(([entry]) => entry)).not.toContain(id);
     expect(done.manifest.schemas.map((e) => e.id)).not.toContain(id);
@@ -215,7 +217,7 @@ async function world(kind: Kind, entries: readonly Entry[], files: Files): Promi
     await inner.mkdir(root);
   }
 
-  const { dir } = ok(await createProject(inner, root, 'Proj', at));
+  const { dir } = ok(await createProject(inner, { root, name: 'Proj' }, at));
   const w = new World(new Watched(inner), dir);
 
   await w.writeEntries(entries);
@@ -266,8 +268,8 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
     const files = { ...OWN_B, [AJ]: S('sch_a'), [AC]: contracts };
     const w = await world(kind, [A, B], files);
 
-    w.st.failOn('readBytes', w.path(AJ), Infinity);
-    w.st.failOn('readText', w.path(AJ), Infinity);
+    w.st.failOn('readBytes', { match: w.path(AJ), times: Infinity });
+    w.st.failOn('readText', { match: w.path(AJ), times: Infinity });
     await w.drop();
     const left = kept ? files : pick(files, [AJ, ...Object.keys(OWN_B)]);
 
@@ -319,7 +321,7 @@ describe('the pair under the name of the deleted schema', () => {
     const w = await world('memory', [A, B, D], files);
 
     for (const name of unread) {
-      w.st.failOn('readBytes', w.path(name), Infinity);
+      w.st.failOn('readBytes', { match: w.path(name), times: Infinity });
     }
 
     await w.drop();
@@ -595,7 +597,7 @@ describe('S-11 a path a live schema holds is neither read nor removed', () => {
 
 describe('project.json, failures and repeats', () => {
   it.each<[string, string, (w: World) => Promise<void>]>([
-    ['the write fails', 'io', async (w) => w.st.failOn('writeText', w.manifest)],
+    ['the write fails', 'io', async (w) => w.st.failOn('writeText', { match: w.manifest })],
     ['not JSON', 'manifest_unreadable', (w) => w.st.inner.writeText(w.manifest, NOT_JSON)],
     [
       'formatVersion 2',
@@ -606,7 +608,11 @@ describe('project.json, failures and repeats', () => {
         await w.st.inner.writeText(w.manifest, m);
       },
     ],
-    ['the read fails', 'manifest_unreadable', async (w) => w.st.failOn('readText', w.manifest)],
+    [
+      'the read fails',
+      'manifest_unreadable',
+      async (w) => w.st.failOn('readText', { match: w.manifest }),
+    ],
   ])('S-12 %s: the answer is %s, no file of the pair is touched', async (_label, code, spoil) => {
     const w = await world('memory', [A, B], SWAPPED);
     const project = await w.inMemory();
@@ -614,7 +620,7 @@ describe('project.json, failures and repeats', () => {
     await spoil(w);
     const before = await w.st.inner.readText(w.manifest);
 
-    expect(await deleteSchema(w.st, project, 'sch_a', at)).toMatchObject({
+    expect(await deleteSchema({ adapter: w.st, project }, 'sch_a', at)).toMatchObject({
       ok: false,
       error: { code },
     });
@@ -627,8 +633,8 @@ describe('project.json, failures and repeats', () => {
     const w = await world('memory', [A, B], SWAPPED);
     const project = await w.inMemory();
 
-    w.st.failOn('writeText', w.manifest);
-    expect((await deleteSchema(w.st, project, 'sch_a', at)).ok).toBe(false);
+    w.st.failOn('writeText', { match: w.manifest });
+    expect((await deleteSchema({ adapter: w.st, project }, 'sch_a', at)).ok).toBe(false);
     await w.drop('sch_a', project);
     await w.expectOnly(pick(SWAPPED, [AJ, 'b.json', 'b.contracts.json']));
   });
@@ -642,7 +648,7 @@ describe('project.json, failures and repeats', () => {
     const w = await world('memory', [A, B], files);
 
     for (const name of now) {
-      w.st.failOn('remove', w.path(name), Infinity);
+      w.st.failOn('remove', { match: w.path(name), times: Infinity });
     }
 
     await w.drop();
@@ -667,7 +673,7 @@ describe('project.json, failures and repeats', () => {
     const left = pick(files, [...kept, 'b.json', 'b.contracts.json']);
 
     await w.expectOnly(left);
-    const made = ok(await createSchema(w.st, project, 'A', at));
+    const made = ok(await createSchema({ adapter: w.st, project }, 'A', at));
 
     expect(made.project.manifest.schemas.at(-1)!.file).toBe('schemas/a-2.json');
     const text = await w.st.inner.readText(w.path('a-2.json'));
@@ -700,7 +706,7 @@ describe('project.json, failures and repeats', () => {
     await w.drop('sch_a', old);
     expect(await w.entries()).toEqual([B]);
     await w.expectOnly(left);
-    expect(await deleteSchema(w.st, project, 'sch_a', at)).toMatchObject({
+    expect(await deleteSchema({ adapter: w.st, project }, 'sch_a', at)).toMatchObject({
       ok: false,
       error: { code: 'schema_not_found' },
     });
@@ -725,8 +731,8 @@ describe('project.json, failures and repeats', () => {
     const w = await world('memory', [A, B, D], { ...SWAPPED, 'd.json': S('sch_d') });
     const project = await w.inMemory();
     const both = [
-      deleteSchema(w.st, project, 'sch_a', at),
-      deleteSchema(w.st, project, 'sch_d', at),
+      deleteSchema({ adapter: w.st, project }, 'sch_a', at),
+      deleteSchema({ adapter: w.st, project }, 'sch_d', at),
     ];
 
     for (const done of await Promise.all(both)) {
@@ -740,8 +746,8 @@ describe('project.json, failures and repeats', () => {
   it('a deletion right behind a save of the same schema leaves none of its files', async () => {
     const w = await world('memory', [A, B], { ...OWN_B, [AJ]: S('sch_a'), [AC]: C('sch_a') });
     const project = await w.inMemory();
-    const save = saveSchema(w.st, project, schemaDoc('sch_a') as never, at);
-    const drop = deleteSchema(w.st, project, 'sch_a', at);
+    const save = saveSchema({ adapter: w.st, project }, schemaDoc('sch_a') as never, at);
+    const drop = deleteSchema({ adapter: w.st, project }, 'sch_a', at);
 
     ok(await save);
     ok(await drop);
@@ -763,7 +769,7 @@ describe('S-18, S-19 the journal of one deletion', () => {
       const w = await world('memory', [A, B], { ...OWN_B, [AJ]: schema, [AC]: contracts });
       const project = await w.inMemory();
 
-      ok(await deleteSchema(w.st, project, 'sch_a', at));
+      ok(await deleteSchema({ adapter: w.st, project }, 'sch_a', at));
       const calls = w.calls();
       const written = calls.indexOf('writeText project.json');
       const reads = PAIR.map((file) => calls.findIndex((c) => /^read/.test(c) && c.endsWith(file)));
@@ -811,10 +817,10 @@ describe('S-18, S-19 the journal of one deletion', () => {
     const project = await w.inMemory();
 
     for (const name of unread) {
-      w.st.failOn('readBytes', w.path(name), Infinity);
+      w.st.failOn('readBytes', { match: w.path(name), times: Infinity });
     }
 
-    ok(await deleteSchema(w.st, project, 'sch_a', at));
+    ok(await deleteSchema({ adapter: w.st, project }, 'sch_a', at));
     expect(w.readsOf('project.json')).toBe(1);
     // "not more than": the exact number is what these states give
     expect(w.readsOf(`schemas/${AJ}`)).toBe(schemaReads);
@@ -843,7 +849,7 @@ it('S-2 the live schema comes back from the file that was left', async () => {
   const project = await w.open();
 
   expect(ok(await loadSchema(w.st, project, 'sch_b'))).toEqual(schemaDoc('sch_b'));
-  expect(ok(await loadContracts(w.st, project, 'sch_b'))).toEqual({
+  expect(ok(await loadContracts({ adapter: w.st, project }, 'sch_b'))).toEqual({
     kind: 'ours',
     doc: contractsDoc('sch_b'),
   });

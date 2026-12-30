@@ -94,7 +94,7 @@ async function world(): Promise<World> {
 
   roots.push(root);
   const a = new Counting();
-  const p = ok(await createProject(a, root, 'Proj', at(T0)));
+  const p = ok(await createProject(a, { root, name: 'Proj' }, at(T0)));
 
   return { a, dir: p.dir, schemas: path.join(p.dir, 'schemas') };
 }
@@ -107,7 +107,7 @@ async function projectWith(w: World, files: string[], write: string[] = files): 
   let p = ok(await openProject(w.a, w.dir));
 
   for (let i = 0; i < files.length; i++) {
-    p = ok(await createSchema(w.a, p, `S${i}`, at(T0))).project;
+    p = ok(await createSchema({ adapter: w.a, project: p }, `S${i}`, at(T0))).project;
   }
 
   const mPath = path.join(w.dir, 'project.json');
@@ -181,7 +181,9 @@ describe.runIf(FOLDS)('Greek aliases on APFS', () => {
 
         await fs.writeFile(path.join(w.schemas, `a${entry}.contracts.json`), own);
         const sBefore = await fs.readFile(path.join(w.schemas, `a${entry}.json`), 'utf8');
-        const deleted = ok(await deleteSchema(w.a, p, p.manifest.schemas[1]!.id, at(T0)));
+        const deleted = ok(
+          await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[1]!.id, at(T0)),
+        );
 
         expect(deleted.manifest.schemas.map((s) => s.file)).toEqual([`schemas/a${entry}.json`]);
         expect(await readOrMissing(path.join(w.schemas, `a${entry}.json`))).toBe(sBefore);
@@ -251,7 +253,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     await fs.writeFile(path.join(w.schemas, 'a.contracts.json'), own);
     const sBefore = await fs.readFile(path.join(w.schemas, 'a.json'), 'utf8');
 
-    ok(await deleteSchema(w.a, p, p.manifest.schemas[1]!.id, at(T0)));
+    ok(await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[1]!.id, at(T0)));
     expect(await readOrMissing(path.join(w.schemas, 'a.json'))).toBe(sBefore);
     expect(await readOrMissing(path.join(w.schemas, 'a.contracts.json'))).toBe(own);
   });
@@ -266,7 +268,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
 
       await fs.writeFile(path.join(w.schemas, live), own);
       await fs.link(path.join(w.schemas, live), path.join(w.schemas, 'b.contracts.json'));
-      ok(await deleteSchema(w.a, p, p.manifest.schemas[1]!.id, at(T0)));
+      ok(await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[1]!.id, at(T0)));
       expect(await listing(w)).toEqual([...new Set(['a.json', live, 'b.contracts.json'])].sort());
       expect(await readOrMissing(path.join(w.schemas, 'b.contracts.json'))).toBe(own);
     },
@@ -278,7 +280,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
 
     await fs.writeFile(path.join(w.schemas, 'a.contracts.json'), cText('a'));
     await fs.writeFile(path.join(w.schemas, 'b.contracts.json'), cText(p.manifest.schemas[1]!.id));
-    ok(await deleteSchema(w.a, p, p.manifest.schemas[1]!.id, at(T0)));
+    ok(await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[1]!.id, at(T0)));
     expect(await listing(w)).toEqual(['a.contracts.json', 'a.json']);
     expect(await readOrMissing(path.join(w.schemas, 'a.contracts.json'))).toBe(cText('a'));
   });
@@ -308,7 +310,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     w.a.asked.length = 0;
     ok(await openProject(w.a, w.dir));
     expect(w.a.asked).toEqual([]);
-    ok(await deleteSchema(w.a, p, p.manifest.schemas[2]!.id, at(T0)));
+    ok(await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[2]!.id, at(T0)));
     expect(await listing(w)).toEqual(['a.json', 'b.json', ...others]);
     const live = ['a.json', 'a.contracts.json', 'b.json', 'b.contracts.json'].map((n) =>
       path.join(w.schemas, n),

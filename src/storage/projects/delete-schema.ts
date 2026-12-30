@@ -1,5 +1,5 @@
-import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type { DeleteSchemaOptions, Project, ProjectResult } from '@/common/types/storage/project';
+import type { ProjectInStorage } from '@/common/types/storage/project-place';
 import { nameToRestore, isNamedByOwnId, ownerTitle, removeFilesOfDeleted } from './contracts-sweep';
 import { timestamp, touched, writeChangedManifest } from './manifest';
 import { locate } from './schema-path';
@@ -10,8 +10,7 @@ import { enqueueWrite } from './write-queue';
  * ids inside the files, not their names, say whose they are. See docs/code/storage.md
  */
 export function deleteSchema(
-  adapter: StorageAdapter,
-  project: Project,
+  { adapter, project }: ProjectInStorage,
   schemaId: string,
   options?: DeleteSchemaOptions,
 ): Promise<ProjectResult<Project>> {

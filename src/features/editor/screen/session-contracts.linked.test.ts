@@ -26,15 +26,17 @@ const DOC = (schemaId: string): ContractsFile =>
 
 async function world(options: { second?: boolean; c?: string | null } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
-  const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+  let project: Project = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }),
+  );
+  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
 
   project = first.project;
   const alphaId = first.schema.id;
   let betaId = '';
 
   if (options.second) {
-    const next = unwrap(await createSchema(storage, project, 'Beta', { now: NOW }));
+    const next = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now: NOW }));
 
     project = next.project;
     betaId = next.schema.id;
@@ -54,7 +56,7 @@ async function world(options: { second?: boolean; c?: string | null } = {}) {
     },
   });
 
-  project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: NOW }));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
   const given = options.c === undefined ? serializeContracts(DOC(alphaId)) : options.c;
 

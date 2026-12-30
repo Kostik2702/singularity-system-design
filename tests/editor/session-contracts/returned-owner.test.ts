@@ -92,7 +92,8 @@ async function onlyCopy(w: World, content = REMNANT): Promise<string> {
 }
 
 /** The write of the copy fails once. */
-const failCopy = (w: World) => w.storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
+const failCopy = (w: World) =>
+  w.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
 
 describe('S-8: the message with the path of the copy is shown once', () => {
   it.each(['autosave', 'Save'])('%s', async (by) => {
@@ -264,7 +265,7 @@ describe('S-14: the repeat after the contracts file was not written', () => {
   ])('%s', async (_name, now) => {
     const w = await returned();
 
-    w.storage.failOn('writeText', w.cPath);
+    w.storage.failOn('writeText', { match: w.cPath });
     add(w);
     await w.open().persistence.save();
     expect(status(w)).toBe('error');
@@ -298,12 +299,14 @@ describe('S-17: the copy and the contracts are written, project.json is not', ()
     let contractsWritten = false;
 
     // the stamp after the write of the contracts, not the one of the schema before it
-    w.storage.failOn('writeText', (path) => {
-      if (path === w.cPath) {
-        contractsWritten = true;
-      }
+    w.storage.failOn('writeText', {
+      match: (path) => {
+        if (path === w.cPath) {
+          contractsWritten = true;
+        }
 
-      return contractsWritten && path === w.manifestPath;
+        return contractsWritten && path === w.manifestPath;
+      },
     });
     add(w);
     await w.open().persistence.save();

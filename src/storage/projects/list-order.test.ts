@@ -38,19 +38,28 @@ describe('SSD-361: listProjects order (UX-08)', () => {
   it('A-2: a project saved later rises above one created later, even when its folder name sorts last', async () => {
     const storage = new MemoryStorage();
     // folder order alone would give [b-created, z-saved]; the date order must give the opposite
-    const z = unwrap(await createProject(storage, ROOT, 'z-saved', at('2026-03-01T00:00:00.000Z')));
+    const z = unwrap(
+      await createProject(storage, { root: ROOT, name: 'z-saved' }, at('2026-03-01T00:00:00.000Z')),
+    );
 
-    unwrap(await createProject(storage, ROOT, 'b-created', at('2026-03-02T00:00:00.000Z')));
+    unwrap(
+      await createProject(
+        storage,
+        { root: ROOT, name: 'b-created' },
+        at('2026-03-02T00:00:00.000Z'),
+      ),
+    );
     let listing = unwrap(await listProjects(storage, ROOT));
 
     expect(listing.map((e) => e.dir)).toEqual(['/projects/b-created', '/projects/z-saved']);
 
-    const made = unwrap(await createSchema(storage, z, 'S', at('2026-03-02T00:00:00.000Z')));
+    const made = unwrap(
+      await createSchema({ adapter: storage, project: z }, 'S', at('2026-03-02T00:00:00.000Z')),
+    );
 
     unwrap(
       await saveSchema(
-        storage,
-        made.project,
+        { adapter: storage, project: made.project },
         { ...made.schema, nodes: [] } as SchemaFile,
         at('2026-03-03T00:00:00.000Z'),
       ),
@@ -63,8 +72,12 @@ describe('SSD-361: listProjects order (UX-08)', () => {
     const storage = new MemoryStorage();
 
     // 10:00+05:00 is 05:00Z, earlier than 06:00Z, although its text sorts higher
-    unwrap(await createProject(storage, ROOT, 'offset', at('2026-01-01T00:00:00.000Z')));
-    unwrap(await createProject(storage, ROOT, 'zulu', at('2026-01-01T00:00:00.000Z')));
+    unwrap(
+      await createProject(storage, { root: ROOT, name: 'offset' }, at('2026-01-01T00:00:00.000Z')),
+    );
+    unwrap(
+      await createProject(storage, { root: ROOT, name: 'zulu' }, at('2026-01-01T00:00:00.000Z')),
+    );
     const write = async (dir: string, updatedAt: string) => {
       const path = `${ROOT}/${dir}/project.json`;
       const manifest = JSON.parse(await storage.readText(path)) as Record<string, unknown>;
@@ -82,8 +95,12 @@ describe('SSD-361: listProjects order (UX-08)', () => {
   it('A-4: broken and newer-version projects are listed (not hidden), after every readable one, by folder name', async () => {
     const storage = new MemoryStorage();
 
-    unwrap(await createProject(storage, ROOT, 'old', at('2020-01-01T00:00:00.000Z')));
-    unwrap(await createProject(storage, ROOT, 'new', at('2026-06-01T00:00:00.000Z')));
+    unwrap(
+      await createProject(storage, { root: ROOT, name: 'old' }, at('2020-01-01T00:00:00.000Z')),
+    );
+    unwrap(
+      await createProject(storage, { root: ROOT, name: 'new' }, at('2026-06-01T00:00:00.000Z')),
+    );
     await storage.mkdir('/projects/a-newer');
     await storage.writeText('/projects/a-newer/project.json', '{ "formatVersion": 99 }');
     await storage.mkdir('/projects/0-broken');
@@ -101,8 +118,12 @@ describe('SSD-361: listProjects order (UX-08)', () => {
   it('A-5: listing writes nothing: the whole tree (incl. updatedAt) is byte-equal before and after, twice', async () => {
     const storage = new MemoryStorage();
 
-    unwrap(await createProject(storage, ROOT, 'one', at('2026-01-01T00:00:00.000Z')));
-    unwrap(await createProject(storage, ROOT, 'two', at('2026-01-02T00:00:00.000Z')));
+    unwrap(
+      await createProject(storage, { root: ROOT, name: 'one' }, at('2026-01-01T00:00:00.000Z')),
+    );
+    unwrap(
+      await createProject(storage, { root: ROOT, name: 'two' }, at('2026-01-02T00:00:00.000Z')),
+    );
     await storage.mkdir('/projects/broken');
     await storage.writeText('/projects/broken/project.json', '{ nope');
     const before = await snapshot(storage, ROOT);
@@ -119,10 +140,14 @@ describe('SSD-361: listProjects order (UX-08)', () => {
   it('A-5 control: the snapshot does change when a project is written (the check is not blind)', async () => {
     const storage = new MemoryStorage();
 
-    unwrap(await createProject(storage, ROOT, 'one', at('2026-01-01T00:00:00.000Z')));
+    unwrap(
+      await createProject(storage, { root: ROOT, name: 'one' }, at('2026-01-01T00:00:00.000Z')),
+    );
     const before = await snapshot(storage, ROOT);
 
-    unwrap(await createProject(storage, ROOT, 'two', at('2026-01-02T00:00:00.000Z')));
+    unwrap(
+      await createProject(storage, { root: ROOT, name: 'two' }, at('2026-01-02T00:00:00.000Z')),
+    );
     expect(await snapshot(storage, ROOT)).not.toEqual(before);
   });
 });

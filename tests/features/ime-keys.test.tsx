@@ -77,7 +77,9 @@ async function openProject(): Promise<Opened> {
     attempts: () =>
       storage.log.filter(({ op, path }) => op === 'writeText' && manifest(path)).length,
     refuse: (on) =>
-      on ? storage.failOn('writeText', manifest, Infinity) : storage.clearFailures(),
+      on
+        ? storage.failOn('writeText', { match: manifest, times: Infinity })
+        : storage.clearFailures(),
   };
 }
 

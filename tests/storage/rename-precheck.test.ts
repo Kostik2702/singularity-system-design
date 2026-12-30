@@ -38,9 +38,9 @@ const handMade = (value: unknown): string => `${JSON.stringify(value, null, 7)}\
 beforeEach(async () => {
   backend = await createDiskBackend();
   const inner = backend.adapter;
-  const made = unwrap(await createProject(inner, backend.root, 'Chat', CLOCK_1));
-  const a = unwrap(await createSchema(inner, made, 'Alpha', CLOCK_1));
-  const b = unwrap(await createSchema(inner, a.project, 'Beta', CLOCK_1));
+  const made = unwrap(await createProject(inner, { root: backend.root, name: 'Chat' }, CLOCK_1));
+  const a = unwrap(await createSchema({ adapter: inner, project: made }, 'Alpha', CLOCK_1));
+  const b = unwrap(await createSchema({ adapter: inner, project: a.project }, 'Beta', CLOCK_1));
 
   idA = a.schema.id;
   idB = b.schema.id;
@@ -119,7 +119,7 @@ async function age(): Promise<void> {
 
 const mutations = () => storage.log.filter(({ op }) => MUTATIONS.includes(op));
 const rename = (id: string, name: string, clock = CLOCK_2) =>
-  renameSchema(storage, project, id, name, clock);
+  renameSchema({ adapter: storage, project }, { schemaId: id, name }, clock);
 const entriesOnDisk = async () =>
   json(await fs.readFile(manifest, 'utf8'))['schemas'] as Record<string, unknown>[];
 const nameInFile = async (file: string) => json(await fs.readFile(file, 'utf8'))['name'];
@@ -230,7 +230,7 @@ describe.each(BREAKAGES)('renameSchema, project.json is $name', ({ reason, apply
 
     await parked.reached;
     await apply();
-    storage.failOn('writeBytes', fileA); // откат пишет байты, а не текст (SSD-762)
+    storage.failOn('writeBytes', { match: fileA }); // откат пишет байты, а не текст (SSD-762)
     parked.release();
 
     await expect(renaming).resolves.toEqual({
@@ -325,7 +325,7 @@ describe('renameSchema, project.json is readable or absent', () => {
   });
 
   it('a failed write of project.json: io, both files byte for byte', async () => {
-    storage.failOn('writeText', manifest);
+    storage.failOn('writeText', { match: manifest });
 
     const result = await rename(idA, 'Renamed');
 

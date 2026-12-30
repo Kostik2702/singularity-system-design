@@ -29,7 +29,7 @@ async function rename(
       context,
       async () => {
         const result = await queue.change(
-          (current) => renameSchema(storage, current, id, name),
+          (current) => renameSchema({ adapter: storage, project: current }, { schemaId: id, name }),
           (value) => value,
         );
 

@@ -261,7 +261,7 @@ describe('S-3: names that are one file for the disk', () => {
 async function windowOn(picked: string | null = null) {
   await initI18n('ru');
   const storage = new MemoryStorage();
-  const created = await createProject(storage, '/projects', 'Chat');
+  const created = await createProject(storage, { root: '/projects', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('createProject');
@@ -271,7 +271,7 @@ async function windowOn(picked: string | null = null) {
   const schemas: SchemaFile[] = [];
 
   for (const title of ['Index', 'Orders']) {
-    const added = await createSchema(storage, project, title);
+    const added = await createSchema({ adapter: storage, project }, title);
 
     if (!added.ok) {
       throw new Error('createSchema');
@@ -283,7 +283,7 @@ async function windowOn(picked: string | null = null) {
       nodes: [{ id: 'n', type: 'service', name: `${title} node` }],
       layout: { nodes: { n: { x: 0, y: 0 } }, edges: {} },
     };
-    const saved = await saveSchema(storage, project, schema);
+    const saved = await saveSchema({ adapter: storage, project }, schema);
 
     if (!saved.ok) {
       throw new Error('saveSchema');

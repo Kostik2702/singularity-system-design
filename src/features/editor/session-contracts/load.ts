@@ -14,7 +14,7 @@ import { contractsBlockOf } from '@/features/editor/screen/errors';
 import { fileOf, noteFileText, oursAt, pathOf } from './on-disk';
 
 /** With it the `ours` answer of `loadContracts` carries the text of the file. */
-const IS_TEXT_WANTED = true;
+const TEXT_WANTED = { shouldIncludeText: true } as const;
 
 /** `null` when the document is there. */
 export function joinOrBeginLoad(context: SessionContractsContext): Promise<void> | null {
@@ -39,7 +39,7 @@ export async function readForExport(
   }
 
   const project = queue.project();
-  const result = await loadContracts(storage, project, schemaId);
+  const result = await loadContracts({ adapter: storage, project }, schemaId);
 
   if (!result.ok) {
     return result;
@@ -89,7 +89,7 @@ async function readIntoStore(context: SessionContractsContext, token: number): P
   let result: ProjectResult<ContractsLoad>;
 
   try {
-    result = await loadContracts(storage, project, schemaId, IS_TEXT_WANTED);
+    result = await loadContracts({ adapter: storage, project }, schemaId, TEXT_WANTED);
   } catch {
     // a phase left in `loading` could not be retried
     result = { ok: false, error: { code: PROJECT_ERROR.io, path: pathOf(context, project) } };

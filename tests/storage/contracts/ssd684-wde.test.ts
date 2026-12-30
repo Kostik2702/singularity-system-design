@@ -44,7 +44,7 @@ it('W1 of the entry of the operation only the named fields come from memory', ()
   ]);
   const same = untouched(mem);
   const own = { id: 'sch_a', sets: ['name' as const] };
-  const r = mergeDiskEntries(mem as never, m([onDisk, B]) as never, undefined, own);
+  const r = mergeDiskEntries(mem as never, m([onDisk, B]) as never, { own });
 
   expect(r.schemas).toEqual([{ ...onDisk, name: 'Mine' }, B]);
   same();
@@ -59,10 +59,12 @@ it('W2 removedId is not brought back; the order is that of the disk, what the di
   ]);
   const mem = m([lost, A]);
   const same = untouched(mem);
-  const r = mergeDiskEntries(mem as never, disk as never, 'sch_b');
+  const r = mergeDiskEntries(mem as never, disk as never, { removedId: 'sch_b' });
 
   expect(r.schemas.map((s) => s.id)).toEqual(['sch_z', 'sch_a', 'sch_c', 'sch_l']);
-  expect(mergeDiskEntries(mem as never, m([A]) as never, 'sch_l').schemas).toEqual([A]);
+  expect(mergeDiskEntries(mem as never, m([A]) as never, { removedId: 'sch_l' }).schemas).toEqual([
+    A,
+  ]);
   same();
 });
 it('W3 nothing added: the same content; no disk file: the manifest of memory', () => {

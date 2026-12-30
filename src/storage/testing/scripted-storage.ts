@@ -1,4 +1,5 @@
 import type { StorageAdapter, StorageEntry } from '@/common/types/storage/adapter';
+import type { FailureScript, PathMatch } from '@/common/types/storage/scripted-storage';
 import { STORAGE_OP } from '@/common/constants/storage/storage-op';
 import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
 import { StorageError } from '@/storage/errors';
@@ -13,9 +14,6 @@ export type StorageOp =
   | typeof STORAGE_OP.mkdir
   | typeof STORAGE_OP.remove
   | typeof STORAGE_OP.removeEmptyDir;
-
-/** A string matches every path that starts with it; a function decides by itself. */
-export type PathMatch = string | ((path: string) => boolean);
 
 export interface HeldCall {
   /** Settles when a call has reached the hold: it is parked and has not touched the inner storage yet. */
@@ -63,11 +61,11 @@ export class ScriptedStorage<
   constructor(readonly inner: Adapter) {}
 
   /**
-   * The next `times` calls of `op` on a path accepted by `isMatch` (every path by default) reject with an `io`
+   * The next `times` calls of `op` on a path accepted by `match` (every path by default) reject with an `io`
    * `StorageError`, or with `error`. `Infinity` keeps failing until `clearFailures()`.
    */
-  failOn(op: StorageOp, isMatch: PathMatch = () => true, times = 1, error?: Error): void {
-    this.failures.push({ op, isMatch: matcherOf(isMatch), times, error });
+  failOn(op: StorageOp, { match = () => true, times = 1, error }: FailureScript = {}): void {
+    this.failures.push({ op, isMatch: matcherOf(match), times, error });
   }
 
   clearFailures(): void {

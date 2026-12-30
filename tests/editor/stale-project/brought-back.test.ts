@@ -55,7 +55,10 @@ describe.each([false, true])('S-39 the entry of X is brought back, autosave %s',
     const { st, project } = await s.w.open();
     const { loadContracts } = await import('@/storage/projects');
 
-    expect(await loadContracts(st, project, X.id)).toMatchObject({ ok: true, value: { doc } });
+    expect(await loadContracts({ adapter: st, project }, X.id)).toMatchObject({
+      ok: true,
+      value: { doc },
+    });
   });
 });
 

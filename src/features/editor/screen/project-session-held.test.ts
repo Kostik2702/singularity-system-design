@@ -12,7 +12,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 /** Schemas Xray (open), Alpha, Beta. */
 async function setup({ autosave = true } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, '/p', 'Chat');
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -21,7 +21,7 @@ async function setup({ autosave = true } = {}) {
   let project: Project = created.value;
 
   for (const name of ['Xray', 'Alpha', 'Beta']) {
-    const next = await createSchema(storage, project, name);
+    const next = await createSchema({ adapter: storage, project }, name);
 
     if (!next.ok) {
       throw new Error('setup');
@@ -226,7 +226,11 @@ describe('what is confirmed during a creation runs after it (SSD-905)', () => {
   it('a failed creation: they still run, its message stays, the way out does not', async () => {
     const { storage, session, onLeave, a } = await setup();
 
-    storage.failOn('writeText', (path) => path.includes('/schemas/'), 1, new Error('full'));
+    storage.failOn('writeText', {
+      match: (path) => path.includes('/schemas/'),
+      times: 1,
+      error: new Error('full'),
+    });
     const read = storage.hold('readText', (path) => path.endsWith('/project.json'));
     const creating = session.create('Zulu');
     const renaming = session.rename(a, 'New');
@@ -251,7 +255,11 @@ describe('what is confirmed during a creation runs after it (SSD-905)', () => {
 
     session.leave();
     await write.reached;
-    storage.failOn('writeText', (path) => path.endsWith('/project.json'), 1, new Error('full'));
+    storage.failOn('writeText', {
+      match: (path) => path.endsWith('/project.json'),
+      times: 1,
+      error: new Error('full'),
+    });
     write.release();
     await creating;
 

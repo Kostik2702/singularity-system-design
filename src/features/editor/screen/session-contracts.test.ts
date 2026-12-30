@@ -61,15 +61,17 @@ const counted = (count: number | undefined) =>
 async function world(options: Options = {}) {
   const { autosave = false, index = { e1: 1, e2: 2 }, second = false, conflict = false } = options;
   const storage = new ScriptedStorage(new MemoryStorage());
-  let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
-  const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+  let project: Project = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: NOW }),
+  );
+  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: NOW }));
 
   project = first.project;
   const alphaId = first.schema.id;
   let betaId = '';
 
   if (second || conflict) {
-    const next = unwrap(await createSchema(storage, project, 'Beta', { now: NOW }));
+    const next = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now: NOW }));
 
     project = next.project;
     betaId = next.schema.id;
@@ -94,7 +96,7 @@ async function world(options: Options = {}) {
     },
   });
 
-  project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: NOW }));
 
   if (conflict) {
     const entries = project.manifest.schemas.map((entry) =>
@@ -643,7 +645,7 @@ describe('the reasons of a block (3.2.9, К-17)', () => {
   it('io: a failed read', async () => {
     const w = await world();
 
-    w.storage.failOn('readText', (path) => path.endsWith('.contracts.json'));
+    w.storage.failOn('readText', { match: (path) => path.endsWith('.contracts.json') });
     await w.open().contracts.enter();
     expect(w.phase()).toEqual({ kind: 'blocked', block: { code: 'io', path: w.cPath } });
     expectNoWrite(w);
@@ -789,7 +791,7 @@ describe('startOver', () => {
     await contracts.enter();
     const before = w.phase();
 
-    w.storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
+    w.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
     expect(await contracts.startOver()).toBeNull();
     expect(w.phase()).toBe(before);
     expect(await w.onDisk()).toBe('not json');
@@ -836,7 +838,7 @@ describe('startOver', () => {
     const { contracts, persistence, store } = w.open();
 
     await contracts.enter();
-    w.storage.failOn('writeText', (path) => path.endsWith('/project.json'));
+    w.storage.failOn('writeText', { match: (path) => path.endsWith('/project.json') });
     const started = await contracts.startOver();
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
 
@@ -860,7 +862,7 @@ describe('startOver', () => {
 
     await contracts.enter();
     await w.storage.writeText(w.cPath, serializeContracts(DOC(w.alphaId)));
-    w.storage.failOn('writeText', (path) => path.endsWith('/project.json'));
+    w.storage.failOn('writeText', { match: (path) => path.endsWith('/project.json') });
     const started = await contracts.startOver();
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
     const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
@@ -877,7 +879,7 @@ describe('startOver', () => {
     await contracts.enter();
     const before = w.phase();
 
-    w.storage.failOn('writeText', w.cPath);
+    w.storage.failOn('writeText', { match: w.cPath });
     expect(await contracts.startOver()).toBeNull();
     expect(w.phase()).toBe(before);
     expect(await w.onDisk()).toBe('not json');
@@ -890,7 +892,7 @@ describe('startOver', () => {
     const { contracts } = w.open();
 
     await contracts.enter();
-    w.storage.failOn('writeText', w.cPath, 2);
+    w.storage.failOn('writeText', { match: w.cPath, times: 2 });
     expect(await contracts.startOver()).toBeNull();
     expect(await contracts.startOver()).toBeNull();
     expect(w.session.getSnapshot().notice).toBeNull();
@@ -911,7 +913,7 @@ describe('startOver', () => {
     const { contracts } = w.open();
 
     await contracts.enter();
-    w.storage.failOn('writeText', w.cPath);
+    w.storage.failOn('writeText', { match: w.cPath });
     expect(await contracts.startOver()).toBeNull();
     await w.storage.writeText(w.cPath, 'not json either');
     const started = await contracts.startOver();
@@ -1123,7 +1125,7 @@ describe('the first write of the contracts (С-21)', () => {
 
     await w.storage.writeText(w.cPath, planted);
     store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
-    w.storage.failOn('writeText', w.cPath);
+    w.storage.failOn('writeText', { match: w.cPath });
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
     expect(persistence.lastError).toMatchObject({ hasWrittenContracts: false });
@@ -1149,7 +1151,7 @@ describe('the first write of the contracts (С-21)', () => {
 
     await w.storage.writeText(w.cPath, planted);
     store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
-    w.storage.failOn('writeText', w.cPath, 2);
+    w.storage.failOn('writeText', { match: w.cPath, times: 2 });
     await persistence.save();
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
@@ -1176,7 +1178,7 @@ describe('the first write of the contracts (С-21)', () => {
     await contracts.enter();
     await w.storage.writeText(w.cPath, serializeContracts(DOC(w.alphaId, { e3: [http('z')] })));
     store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
-    w.storage.failOn('writeText', w.cPath);
+    w.storage.failOn('writeText', { match: w.cPath });
     await persistence.save();
     const changed = serializeContracts(DOC(w.alphaId, { e3: [http('y')] }));
 
@@ -1208,7 +1210,7 @@ describe('the first write of the contracts (С-21)', () => {
 
     await w.storage.writeText(w.cPath, planted);
     store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
-    w.storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
+    w.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
     expect(await w.onDisk()).toBe(planted);
@@ -1378,7 +1380,9 @@ describe('readForExport', () => {
 describe('the fixture', () => {
   it('control: the file the tests plant is a document of this schema for `loadContracts`', async () => {
     const w = await world();
-    const loaded = unwrap(await loadContracts(w.storage, w.project, w.alphaId));
+    const loaded = unwrap(
+      await loadContracts({ adapter: w.storage, project: w.project }, w.alphaId),
+    );
 
     expect(loaded.kind).toBe('ours');
   });
@@ -1572,7 +1576,7 @@ describe('after a refusal the file is read before every write until one passes (
     afterWrites(w, 1, async () => {
       await dropEntry(w, manifest);
       await w.storage.inner.remove(w.cPath);
-      w.storage.failOn('writeText', w.cPath);
+      w.storage.failOn('writeText', { match: w.cPath });
     });
     editTitle(w, 'New');
     await persistence.save();
@@ -1593,7 +1597,7 @@ describe('after a refusal the file is read before every write until one passes (
     const { w, manifest } = await entered();
     const { persistence } = w.open();
 
-    w.storage.failOn(op, op === 'writeText' ? w.cPath : manifest);
+    w.storage.failOn(op, { match: op === 'writeText' ? w.cPath : manifest });
     editTitle(w, 'New');
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
@@ -1661,7 +1665,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
       entry.id === w.alphaId ? { ...entry, file: 'schemas/moved.json' } : entry,
     );
     await inner.writeText(manifestOf(w), JSON.stringify(raw));
-    w.storage.failOn('writeText', schemaFile(w, 'moved.contracts.json'));
+    w.storage.failOn('writeText', { match: schemaFile(w, 'moved.contracts.json') });
   };
 
   const addContract = (w: World, id: string) =>
@@ -1683,7 +1687,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
 
       afterWrite(w, async () => {
         restore = await takeAway(w);
-        w.storage.failOn('writeText', w.cPath);
+        w.storage.failOn('writeText', { match: w.cPath });
       });
 
       if (operation === 'a write') {
@@ -1729,7 +1733,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
       expect(copies).toHaveLength(1);
 
       if (next !== 'passes') {
-        w.storage.failOn('writeText', manifestOf(w));
+        w.storage.failOn('writeText', { match: manifestOf(w) });
       }
 
       await persistence.save();
@@ -1792,7 +1796,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
     afterWrite(w, async () => {
       restore = await takeAway(w);
       await w.storage.inner.writeText(w.cPath, 'not json');
-      w.storage.failOn('writeText', w.cPath);
+      w.storage.failOn('writeText', { match: w.cPath });
     });
     await persistence.save();
     expect(persistence.lastError).toMatchObject({ hasWrittenContracts: false });
@@ -1830,7 +1834,7 @@ describe('startOver: a refused read is told, a refused write is left to the pane
     await contracts.enter();
     const path = pathOf(w);
 
-    w.storage.failOn('readBytes', path);
+    w.storage.failOn('readBytes', { match: path });
     const refused = vi.fn();
 
     expect(await contracts.startOver(refused)).toBeNull();
@@ -1844,7 +1848,7 @@ describe('startOver: a refused read is told, a refused write is left to the pane
     const { contracts } = w.open();
 
     await contracts.enter();
-    w.storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
+    w.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
     const refused = vi.fn();
 
     expect(await contracts.startOver(refused)).toBeNull();
@@ -1888,7 +1892,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
     const status = () => w.open().persistence.status;
     /** The press whose write of `project.json` is refused. */
     const refused = async () => {
-      w.storage.failOn('writeText', path.manifest);
+      w.storage.failOn('writeText', { match: path.manifest });
       await press();
       expect(status()).toBe('error');
     };
@@ -2095,7 +2099,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
     const s = await lost(true);
 
     await s.bring(['contracts']);
-    s.w.storage.failOn('writeText', s.path.contracts);
+    s.w.storage.failOn('writeText', { match: s.path.contracts });
     await s.press();
     expect(s.status()).toBe('error');
     await s.press();
@@ -2163,7 +2167,7 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
   it('a copy that fails keeps the file; the repeat makes it', async () => {
     const { w, there, copies, save } = await entered();
 
-    w.storage.failOn('writeBytes', (p) => p.endsWith('.bak.json'));
+    w.storage.failOn('writeBytes', { match: (p) => p.endsWith('.bak.json') });
     await save('one');
     expect(await w.storage.inner.readText(w.cPath)).toBe(there);
     expect(w.open().persistence.status).toBe('error');
@@ -2175,7 +2179,7 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
   it('a write that fails after the copy tells it, with its reason, when the repeat lands', async () => {
     const { w, copies, save } = await entered();
 
-    w.storage.failOn('writeText', (p) => p === w.cPath);
+    w.storage.failOn('writeText', { match: (p) => p === w.cPath });
     await save('one');
     expect(w.session.getSnapshot().notice).toBeNull();
     await w.open().persistence.save();
@@ -2268,7 +2272,7 @@ describe('whose the copied file was (SSD-968)', () => {
     await contracts.enter();
     await w.storage.writeText(w.cPath, serializeContracts(DOC(w.betaId)));
     addContract(w, 'n1');
-    w.storage.failOn('writeText', w.cPath);
+    w.storage.failOn('writeText', { match: w.cPath });
     await persistence.save();
     expect(w.session.getSnapshot().notice).toBeNull();
     w.storage.clearFailures();

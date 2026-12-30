@@ -9,6 +9,12 @@ export type Migration = (raw: RawFile) => RawFile;
 /** Key N holds the step that turns a file of version N into a file of version N+1. */
 export type MigrationTable = Readonly<Record<number, Migration>>;
 
+/** The steps of one kind of file and the version they are to reach. */
+export interface MigrationPlan {
+  table: MigrationTable;
+  target: number;
+}
+
 export type MigrateResult = MigrateSuccess | MigrateFailure;
 
 export interface MigrateSuccess {

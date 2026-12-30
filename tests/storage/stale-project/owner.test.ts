@@ -576,7 +576,10 @@ describe.each(KINDS)('[%s]', (kind) => {
     const w = await world(kind);
     const one = await w.open();
     const { saveContracts } = await import('@/storage/projects');
-    const r = await saveContracts(one.st, one.project, X.id, contractsOf(Z.id), one.ours(X.id));
+    const r = await saveContracts(
+      { adapter: one.st, project: one.project },
+      { schemaId: X.id, doc: contractsOf(Z.id), base: one.ours(X.id) },
+    );
 
     expect(r).toMatchObject({ ok: false, error: { code: 'schema_mismatch' }, ...NOTHING });
     expect(one.st.log).toEqual([]);

@@ -9,19 +9,19 @@ beforeAll(() => initI18n('en'));
 
 /** A project of two schemas; the contracts file of the second, which is not open, cannot be read. */
 async function makeProject(storage: MemoryStorage) {
-  const created = await createProject(storage, '/projects', 'Shop');
+  const created = await createProject(storage, { root: '/projects', name: 'Shop' });
 
   if (!created.ok) {
     throw new Error('createProject');
   }
 
-  const first = await createSchema(storage, created.value, 'Orders');
+  const first = await createSchema({ adapter: storage, project: created.value }, 'Orders');
 
   if (!first.ok) {
     throw new Error('createSchema');
   }
 
-  const second = await createSchema(storage, first.value.project, 'Billing');
+  const second = await createSchema({ adapter: storage, project: first.value.project }, 'Billing');
 
   if (!second.ok) {
     throw new Error('createSchema');

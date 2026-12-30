@@ -38,10 +38,21 @@ export interface ContractsSeen {
   hasDropped: boolean;
 }
 
+/** What `saveContracts` writes: the document of the schema, over what `base` says lay there. */
+export interface ContractsToSave {
+  schemaId: string;
+  doc: ContractsFile;
+  base: ContractsBase;
+}
+
+export interface ContractsLoadOptions {
+  shouldIncludeText?: true;
+}
+
 export type ContractsLoad =
   OwnContractsLoad | AbsentContracts | LeftoverContracts | ForeignContractsLoad;
 
-/** `text`: that of the file, given only when `loadContracts` is asked for it. */
+/** `text`: that of the file, given only with `shouldIncludeText`. */
 export interface OwnContractsLoad {
   kind: typeof CONTRACTS_OWNERSHIP.ours;
   doc: ContractsFile;

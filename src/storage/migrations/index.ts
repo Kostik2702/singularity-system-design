@@ -1,4 +1,9 @@
-import type { MigrationTable, RawFile, MigrateResult } from '@/common/types/storage/migrations';
+import type {
+  MigrationTable,
+  MigrationPlan,
+  RawFile,
+  MigrateResult,
+} from '@/common/types/storage/migrations';
 import { MIGRATION_ERROR } from '@/common/constants/storage/migration-error';
 import { CONTRACTS_FORMAT_VERSION, PROJECT_FORMAT_VERSION, SCHEMA_FORMAT_VERSION } from '@/model';
 
@@ -20,8 +25,7 @@ export const CONTRACTS_MIGRATIONS: MigrationTable = {};
 export function migrateToCurrent(
   raw: RawFile,
   version: number,
-  table: MigrationTable,
-  target: number,
+  { table, target }: MigrationPlan,
 ): MigrateResult {
   if (version > target) {
     return {

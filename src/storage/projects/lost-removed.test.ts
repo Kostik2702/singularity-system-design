@@ -15,10 +15,10 @@ import {
 /** A project with the schemas X, Y and Z, all as the window holds them. */
 async function stage() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const empty = unwrap(await createProject(storage, '/p', 'Chat'));
-  const x = unwrap(await createSchema(storage, empty, 'X'));
-  const y = unwrap(await createSchema(storage, x.project, 'Y'));
-  const z = unwrap(await createSchema(storage, y.project, 'Z'));
+  const empty = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
+  const x = unwrap(await createSchema({ adapter: storage, project: empty }, 'X'));
+  const y = unwrap(await createSchema({ adapter: storage, project: x.project }, 'Y'));
+  const z = unwrap(await createSchema({ adapter: storage, project: y.project }, 'Z'));
   const project = z.project;
   const dir = project.dir;
   const manifest = `${dir}/project.json`;
@@ -54,7 +54,7 @@ describe('a write names the schemas of the copy that are lost (SSD-835, FR-9)', 
 
     await s.drop(s.ids.y, 'y');
     await s.drop(s.ids.z);
-    const saved = await saveSchema(s.storage, s.project, s.x.schema);
+    const saved = await saveSchema({ adapter: s.storage, project: s.project }, s.x.schema);
 
     expect(saved).toMatchObject({ ok: true, gone: [s.ids.y], restored: [s.ids.z] });
     expect(saved).not.toHaveProperty('isLost');
@@ -63,8 +63,15 @@ describe('a write names the schemas of the copy that are lost (SSD-835, FR-9)', 
   it('nothing lost: the answer says nothing', async () => {
     const s = await stage();
 
-    expect(await saveSchema(s.storage, s.project, s.x.schema)).not.toHaveProperty('gone');
-    expect(await renameSchema(s.storage, s.project, s.ids.y, 'Yy')).not.toHaveProperty('gone');
+    expect(
+      await saveSchema({ adapter: s.storage, project: s.project }, s.x.schema),
+    ).not.toHaveProperty('gone');
+    expect(
+      await renameSchema(
+        { adapter: s.storage, project: s.project },
+        { schemaId: s.ids.y, name: 'Yy' },
+      ),
+    ).not.toHaveProperty('gone');
   });
 
   it('a failed project.json write names the saved schema too; the retry does not (G-30)', async () => {
@@ -72,12 +79,12 @@ describe('a write names the schemas of the copy that are lost (SSD-835, FR-9)', 
 
     await s.drop(s.ids.x, 'x');
     await s.drop(s.ids.y, 'y');
-    s.storage.failOn('writeText', s.manifest);
-    const first = await saveSchema(s.storage, s.project, s.x.schema);
+    s.storage.failOn('writeText', { match: s.manifest });
+    const first = await saveSchema({ adapter: s.storage, project: s.project }, s.x.schema);
 
     expect(first).toMatchObject({ ok: false, error: { isSchemaWritten: true } });
     expect(first.ok ? [] : first.error.gone).toEqual([s.ids.y, s.ids.x]);
-    const retry = await saveSchema(s.storage, s.project, s.x.schema);
+    const retry = await saveSchema({ adapter: s.storage, project: s.project }, s.x.schema);
 
     expect(retry).toMatchObject({ ok: true, restored: [s.ids.x], gone: [s.ids.y] });
     expect(retry).not.toHaveProperty('isLost');
@@ -87,8 +94,8 @@ describe('a write names the schemas of the copy that are lost (SSD-835, FR-9)', 
     const s = await stage();
 
     await s.storage.inner.remove(s.file('x'));
-    s.storage.failOn('writeText', s.manifest);
-    const saved = await saveSchema(s.storage, s.project, s.x.schema);
+    s.storage.failOn('writeText', { match: s.manifest });
+    const saved = await saveSchema({ adapter: s.storage, project: s.project }, s.x.schema);
 
     expect(saved.ok ? null : saved.error).not.toHaveProperty('gone');
   });
@@ -127,7 +134,10 @@ describe('a refusal for a lost schema says so (FR-13)', () => {
 
     await s.drop(s.ids.y, 'y');
     const before = await s.storage.inner.readText(s.manifest);
-    const renamed = await renameSchema(s.storage, s.project, s.ids.y, 'New');
+    const renamed = await renameSchema(
+      { adapter: s.storage, project: s.project },
+      { schemaId: s.ids.y, name: 'New' },
+    );
 
     expect(renamed).toMatchObject({ ok: false, error: { isRemoved: true, gone: [s.ids.y] } });
     expect(await s.storage.inner.readText(s.manifest)).toBe(before);
@@ -137,12 +147,12 @@ describe('a refusal for a lost schema says so (FR-13)', () => {
     const s = await stage();
 
     await s.storage.inner.remove(s.file('x'));
-    const erased = await setAsideContracts(s.storage, s.project, s.ids.x);
+    const erased = await setAsideContracts({ adapter: s.storage, project: s.project }, s.ids.x);
 
     expect(erased).toMatchObject({ ok: false, error: { isSchemaLost: true } });
     expect(erased.ok ? null : erased.error).not.toHaveProperty('gone');
     await s.drop(s.ids.x);
-    const removed = await setAsideContracts(s.storage, s.project, s.ids.x);
+    const removed = await setAsideContracts({ adapter: s.storage, project: s.project }, s.ids.x);
 
     expect(removed).toMatchObject({ ok: false, error: { isSchemaLost: true, gone: [s.ids.x] } });
     expect(await s.storage.inner.exists(`${s.project.dir}/schemas/x.contracts.json`)).toBe(false);
@@ -161,7 +171,7 @@ describe('two records of one file made outside (SSD-796)', () => {
     const s = await stage();
 
     await point(s);
-    const saved = await saveSchema(s.storage, s.project, s.z.schema);
+    const saved = await saveSchema({ adapter: s.storage, project: s.project }, s.z.schema);
 
     expect(saved).toMatchObject({ ok: true, restored: [s.ids.y] });
     expect(saved).not.toHaveProperty('gone');
@@ -172,10 +182,10 @@ describe('two records of one file made outside (SSD-796)', () => {
 
     await point(s);
     await s.storage.inner.remove(s.file('y'));
-    const other = await saveSchema(s.storage, s.project, s.z.schema);
+    const other = await saveSchema({ adapter: s.storage, project: s.project }, s.z.schema);
 
     expect(other).toMatchObject({ ok: true, gone: [s.ids.y] });
-    const own = await saveSchema(s.storage, unwrap(other), s.y.schema);
+    const own = await saveSchema({ adapter: s.storage, project: unwrap(other) }, s.y.schema);
 
     expect(own).toMatchObject({ ok: true, isLost: true });
   });
@@ -183,7 +193,9 @@ describe('two records of one file made outside (SSD-796)', () => {
 
 describe('the unedited save of a schema held as removed writes only what is missing (SSD-835, G-53)', () => {
   const save = (s: Awaited<ReturnType<typeof stage>>) =>
-    saveSchema(s.storage, s.project, s.x.schema, { shouldWriteOnlyMissing: true });
+    saveSchema({ adapter: s.storage, project: s.project }, s.x.schema, {
+      shouldWriteOnlyMissing: true,
+    });
 
   it('its own file without an entry: the entry alone', async () => {
     const s = await stage();
@@ -203,7 +215,7 @@ describe('the unedited save of a schema held as removed writes only what is miss
     const s = await stage();
 
     await s.drop(s.ids.x);
-    s.storage.failOn('writeText', s.manifest);
+    s.storage.failOn('writeText', { match: s.manifest });
     const saved = await save(s);
 
     expect(saved).toMatchObject({ ok: false });
@@ -233,7 +245,10 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
   async function renameAround(s: Stage, path: string, nth: number, change: () => Promise<void>) {
     let reads = 0;
     const held = s.storage.hold('readBytes', (p) => p === path && ++reads === nth);
-    const renamed = renameSchema(s.storage, s.project, s.ids.x, 'New');
+    const renamed = renameSchema(
+      { adapter: s.storage, project: s.project },
+      { schemaId: s.ids.x, name: 'New' },
+    );
     const at = await Promise.race([
       held.reached.then(() => 'reached'),
       renamed.then(() => 'the rename ended before that read'),
@@ -336,9 +351,12 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
     await s.drop(s.ids.x);
     let reads = 0;
 
-    s.storage.failOn('readBytes', (p) => p === s.file('x') && ++reads === 3);
+    s.storage.failOn('readBytes', { match: (p) => p === s.file('x') && ++reads === 3 });
     const from = s.storage.log.length;
-    const renamed = await renameSchema(s.storage, s.project, s.ids.x, 'New');
+    const renamed = await renameSchema(
+      { adapter: s.storage, project: s.project },
+      { schemaId: s.ids.x, name: 'New' },
+    );
 
     expect(renamed).toMatchObject({ ok: false, error: { code: 'io' } });
     expect(renamed.ok ? null : renamed.error).not.toHaveProperty('isRemoved');
@@ -380,7 +398,14 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
 
     const from = s.storage.log.length;
 
-    expect((await renameSchema(s.storage, s.project, s.ids.x, 'New')).ok).toBe(true);
+    expect(
+      (
+        await renameSchema(
+          { adapter: s.storage, project: s.project },
+          { schemaId: s.ids.x, name: 'New' },
+        )
+      ).ok,
+    ).toBe(true);
     const made = s.storage.log.slice(from);
     const write = made.findIndex((c) => c.op === 'writeText' && c.path === s.file('x'));
     const before = made.slice(0, write);

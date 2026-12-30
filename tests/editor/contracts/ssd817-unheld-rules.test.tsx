@@ -49,19 +49,18 @@ describe('FR-10: the contracts view shows neither the diagram list nor the palet
   });
   const ON_SHEET = { diagramList: 1, diagramRows: 2, newDiagram: 1, paletteItems: true };
   const GONE = { diagramList: 0, diagramRows: 0, newDiagram: 0, paletteItems: false };
+  const AT_NOW = { now: NOW };
 
   it('both are on the sheet, both are gone in the contracts view, both come back with the sheet', async () => {
     initI18n('en');
     const storage = new MemoryStorage();
+    const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, AT_NOW));
     const first = unwrap(
-      await createSchema(
-        storage,
-        unwrap(await createProject(storage, '/p', 'Chat', { now: NOW })),
-        'Alpha',
-        { now: NOW },
-      ),
+      await createSchema({ adapter: storage, project: created }, 'Alpha', AT_NOW),
     );
-    const second = unwrap(await createSchema(storage, first.project, 'Beta', { now: NOW }));
+    const second = unwrap(
+      await createSchema({ adapter: storage, project: first.project }, 'Beta', { now: NOW }),
+    );
     const [nodes, edges] = webApi();
     const schema = blankSchema({
       id: first.schema.id,
@@ -73,7 +72,9 @@ describe('FR-10: the contracts view shows neither the diagram list nor the palet
         edges: { e1: { waypoints: [] } },
       },
     });
-    const project = unwrap(await saveSchema(storage, second.project, schema, { now: NOW }));
+    const project = unwrap(
+      await saveSchema({ adapter: storage, project: second.project }, schema, { now: NOW }),
+    );
 
     render(
       <AppContextProvider value={fakeAppContext({ storage })}>

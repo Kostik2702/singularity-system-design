@@ -50,12 +50,12 @@ beforeAll(() => initI18n('ru'));
  */
 async function exported(edges: Edges): Promise<string[]> {
   const storage = new MemoryStorage();
-  let project = unwrap(await createProject(storage, '/p', 'Shop'));
+  let project = unwrap(await createProject(storage, { root: '/p', name: 'Shop' }));
   const schemas: SchemaFile[] = [];
   const texts: string[] = [];
 
   for (const name of ['Orders', 'Store']) {
-    const added = unwrap(await createSchema(storage, project, name));
+    const added = unwrap(await createSchema({ adapter: storage, project }, name));
     const schema: SchemaFile = {
       ...added.schema,
       nodes: NODES,
@@ -66,7 +66,7 @@ async function exported(edges: Edges): Promise<string[]> {
       },
     };
 
-    project = unwrap(await saveSchema(storage, added.project, schema));
+    project = unwrap(await saveSchema({ adapter: storage, project: added.project }, schema));
     schemas.push(schema);
     texts.push(JSON.stringify({ formatVersion: 1, schemaId: schema.id, edges }));
   }

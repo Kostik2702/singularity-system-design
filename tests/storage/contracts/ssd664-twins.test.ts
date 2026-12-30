@@ -80,7 +80,7 @@ async function world(kind: 'memory' | 'disk'): Promise<World> {
   const b = await createBackend(kind, (s) => (st = new ScriptedStorage(s)));
 
   worlds.push(b);
-  const p = ok(await createProject(b.adapter, b.root, 'Proj', at(T0)));
+  const p = ok(await createProject(b.adapter, { root: b.root, name: 'Proj' }, at(T0)));
 
   return { b, a: b.adapter, st, dir: p.dir, schemas: b.adapter.join(p.dir, 'schemas') };
 }
@@ -92,7 +92,7 @@ async function projectWith(w: World, files: string[]): Promise<Project> {
   let p = ok(await openProject(w.a, w.dir));
 
   for (let i = 0; i < files.length; i++) {
-    p = ok(await createSchema(w.a, p, `S${i}`, at(T0))).project;
+    p = ok(await createSchema({ adapter: w.a, project: p }, `S${i}`, at(T0))).project;
   }
 
   const m = JSON.parse(await w.a.readText(pjPath(w)));
@@ -125,11 +125,23 @@ const io = (w: World) => w.st.log.map((e) => `${e.op} ${e.path}`);
 /** Every operation on C for one id: all must be refused. */
 async function allOps(w: World, p: Project, id: string) {
   return [
-    await loadContracts(w.a, p, id),
-    await saveContracts(w.a, p, id, docOf(id), { kind: 'ours' }, at(T1)),
-    await saveContracts(w.a, p, id, docOf(id), { kind: 'absent' }, at(T1)),
-    await saveContracts(w.a, p, id, docOf(id), { kind: 'leftover', ownerId: 'sch_gone' }, at(T1)),
-    await setAsideContracts(w.a, p, id, at(T1)),
+    await loadContracts({ adapter: w.a, project: p }, id),
+    await saveContracts(
+      { adapter: w.a, project: p },
+      { schemaId: id, doc: docOf(id), base: { kind: 'ours' } },
+      at(T1),
+    ),
+    await saveContracts(
+      { adapter: w.a, project: p },
+      { schemaId: id, doc: docOf(id), base: { kind: 'absent' } },
+      at(T1),
+    ),
+    await saveContracts(
+      { adapter: w.a, project: p },
+      { schemaId: id, doc: docOf(id), base: { kind: 'leftover', ownerId: 'sch_gone' } },
+      at(T1),
+    ),
+    await setAsideContracts({ adapter: w.a, project: p }, id, at(T1)),
   ];
 }
 
@@ -192,28 +204,29 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
           const cPath = w.a.join(w.dir, ...cOf(live.file).split('/'));
 
           await w.a.writeText(cPath, cText(live.id, 'live'));
-          expect(err(await loadContracts(w.a, p, live.id)).clash).toBe('contracts');
-          expect(err(await loadContracts(w.a, p, dead.id)).clash).toBe('contracts');
+          expect(err(await loadContracts({ adapter: w.a, project: p }, live.id)).clash).toBe(
+            'contracts',
+          );
+          expect(err(await loadContracts({ adapter: w.a, project: p }, dead.id)).clash).toBe(
+            'contracts',
+          );
           await expectNameKeepsAtDelete(w.a, p, dead.id, cPath);
-          const after = ok(await deleteSchema(w.a, p, dead.id, at(T1)));
+          const after = ok(await deleteSchema({ adapter: w.a, project: p }, dead.id, at(T1)));
 
           expect(after.manifest.schemas.map((e) => e.id)).toEqual([live.id]);
           expect(await w.a.readText(cPath)).toBe(cText(live.id, 'live'));
-          const read = ok(await loadContracts(w.a, after, live.id));
+          const read = ok(await loadContracts({ adapter: w.a, project: after }, live.id));
 
           expect(read.kind).toBe('ours');
           const saved = ok(
             await saveContracts(
-              w.a,
-              after,
-              live.id,
-              docOf(live.id, 'new'),
-              { kind: 'ours' },
+              { adapter: w.a, project: after },
+              { schemaId: live.id, doc: docOf(live.id, 'new'), base: { kind: 'ours' } },
               at(T1),
             ),
           );
           const reopened = ok(await openProject(w.a, w.dir));
-          const again = ok(await loadContracts(w.a, reopened, live.id));
+          const again = ok(await loadContracts({ adapter: w.a, project: reopened }, live.id));
 
           expect(again.kind).toBe('ours');
           expect(again.kind === 'ours' && again.doc.edges).toEqual({
@@ -238,7 +251,7 @@ for (const kind of ['memory', 'disk'] as const) {
       w.st.log.length = 0;
 
       for (const id of ids) {
-        const e = err(await loadContracts(w.a, p, id));
+        const e = err(await loadContracts({ adapter: w.a, project: p }, id));
 
         expect(e.code).toBe('contracts_path_conflict');
         expect(e.clash).toBe('contracts');
@@ -256,9 +269,15 @@ for (const kind of ['memory', 'disk'] as const) {
       const [ea, eb] = p.manifest.schemas;
 
       await w.a.writeText(w.a.join(w.schemas, 'a.contracts.json'), cText(ea!.id));
-      expect(ok(await loadContracts(w.a, p, ea!.id)).kind).toBe('ours');
-      expect(ok(await loadContracts(w.a, p, eb!.id)).kind).toBe('absent');
-      ok(await saveContracts(w.a, p, eb!.id, docOf(eb!.id), { kind: 'absent' }, at(T1)));
+      expect(ok(await loadContracts({ adapter: w.a, project: p }, ea!.id)).kind).toBe('ours');
+      expect(ok(await loadContracts({ adapter: w.a, project: p }, eb!.id)).kind).toBe('absent');
+      ok(
+        await saveContracts(
+          { adapter: w.a, project: p },
+          { schemaId: eb!.id, doc: docOf(eb!.id), base: { kind: 'absent' } },
+          at(T1),
+        ),
+      );
       expect((await w.a.list(w.schemas)).map((e) => e.name).sort()).toEqual([
         'a.contracts.json',
         'a.json',
@@ -273,8 +292,8 @@ for (const kind of ['memory', 'disk'] as const) {
       const id = p.manifest.schemas[0]!.id;
 
       await w.a.writeText(w.a.join(w.schemas, 'a.contracts.json'), cText(id));
-      expect(ok(await loadContracts(w.a, p, id)).kind).toBe('ours');
-      ok(await setAsideContracts(w.a, p, id, at(T1)));
+      expect(ok(await loadContracts({ adapter: w.a, project: p }, id)).kind).toBe('ours');
+      ok(await setAsideContracts({ adapter: w.a, project: p }, id, at(T1)));
     });
 
     it('N3 schemas/a.json + schemas/sub/a: different folders, different C, no conflict', async () => {
@@ -282,7 +301,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const p = await projectWith(w, ['schemas/a.json', 'schemas/sub/a']);
 
       for (const e of p.manifest.schemas) {
-        expect(ok(await loadContracts(w.a, p, e.id)).kind).toBe('absent');
+        expect(ok(await loadContracts({ adapter: w.a, project: p }, e.id)).kind).toBe('absent');
       }
     });
 
@@ -290,7 +309,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const w = await world(kind);
       const p = await projectWith(w, ['schemas/x.json', 'schemas/x.contracts.json']);
       const [ex, ez] = p.manifest.schemas;
-      const e = err(await loadContracts(w.a, p, ex!.id));
+      const e = err(await loadContracts({ adapter: w.a, project: p }, ex!.id));
 
       expect(e).toEqual({
         code: 'contracts_path_conflict',
@@ -306,7 +325,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const [ex, ey, ez] = p.manifest.schemas;
 
       for (const id of [ex!.id, ey!.id]) {
-        const e = err(await loadContracts(w.a, p, id));
+        const e = err(await loadContracts({ adapter: w.a, project: p }, id));
 
         expect(e.ownerId).toBe(ez!.id);
         expect(e).not.toHaveProperty('clash');
@@ -326,10 +345,16 @@ for (const kind of ['memory', 'disk'] as const) {
       for (let i = 0; i < 3; i++) {
         seen.add(
           JSON.stringify(
-            err(await saveContracts(w.a, p, id, docOf(id), { kind: 'absent' }, at(T1))),
+            err(
+              await saveContracts(
+                { adapter: w.a, project: p },
+                { schemaId: id, doc: docOf(id), base: { kind: 'absent' } },
+                at(T1),
+              ),
+            ),
           ),
         );
-        seen.add(JSON.stringify(err(await loadContracts(w.a, p, id))));
+        seen.add(JSON.stringify(err(await loadContracts({ adapter: w.a, project: p }, id))));
       }
 
       expect(seen.size).toBe(1);

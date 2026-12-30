@@ -205,7 +205,7 @@ describe('navigation', () => {
 
   it('opens and closes the settings dialog after returning from the editor to the list', async () => {
     const storage = new MemoryStorage();
-    const created = await createProject(storage, DEFAULT_ROOT, 'Beta');
+    const created = await createProject(storage, { root: DEFAULT_ROOT, name: 'Beta' });
 
     expect(created.ok).toBe(true);
     render(<App platform={loader(makePlatform(storage))} />);
@@ -405,13 +405,13 @@ describe('closing the window with unsaved work', () => {
   /** Opens the editor of a project with one schema and adds a node, so there is something unsaved. */
   async function openDirty(autosave: boolean) {
     const storage = await seed({ autosave });
-    const created = await createProject(storage, ROOT, 'Alpha');
+    const created = await createProject(storage, { root: ROOT, name: 'Alpha' });
 
     if (!created.ok) {
       throw new Error('setup');
     }
 
-    const made = await createSchema(storage, created.value, 'Main');
+    const made = await createSchema({ adapter: storage, project: created.value }, 'Main');
 
     if (!made.ok) {
       throw new Error('setup');
@@ -534,13 +534,13 @@ describe('closing the window with unsaved work', () => {
 
     it('warns on beforeunload only while changes are unsaved, and stops after unmount', async () => {
       const storage = await seed({ autosave: false });
-      const created = await createProject(storage, ROOT, 'Alpha');
+      const created = await createProject(storage, { root: ROOT, name: 'Alpha' });
 
       if (!created.ok) {
         throw new Error('setup');
       }
 
-      const made = await createSchema(storage, created.value, 'Main');
+      const made = await createSchema({ adapter: storage, project: created.value }, 'Main');
 
       if (!made.ok) {
         throw new Error('setup');
@@ -757,13 +757,13 @@ describe('closing the window during a rename of a schema', () => {
 
   it('waits for the write of project.json, and the rename on disk is whole', async () => {
     const storage = await seed({ autosave: false });
-    const created = await createProject(storage, ROOT, 'Alpha');
+    const created = await createProject(storage, { root: ROOT, name: 'Alpha' });
 
     if (!created.ok) {
       throw new Error('setup');
     }
 
-    const made = await createSchema(storage, created.value, 'Main');
+    const made = await createSchema({ adapter: storage, project: created.value }, 'Main');
 
     if (!made.ok) {
       throw new Error('setup');
@@ -865,13 +865,13 @@ describe('closing the window around the end of an editor screen', () => {
 
   async function openEditor(settings: Partial<Settings>) {
     const storage = await seed(settings);
-    const created = await createProject(storage, ROOT, 'Alpha');
+    const created = await createProject(storage, { root: ROOT, name: 'Alpha' });
 
     if (!created.ok) {
       throw new Error('setup');
     }
 
-    const made = await createSchema(storage, created.value, 'Main');
+    const made = await createSchema({ adapter: storage, project: created.value }, 'Main');
 
     if (!made.ok) {
       throw new Error('setup');
@@ -1118,7 +1118,7 @@ describe('retry after the editor screen failed', () => {
   /** Autosave is off, so what is on the disk is only what the test saved on purpose. */
   async function openProjectOf(schemaNames: string[]) {
     const storage = await seed({ autosave: false });
-    const created = await createProject(storage, ROOT, 'Alpha');
+    const created = await createProject(storage, { root: ROOT, name: 'Alpha' });
 
     if (!created.ok) {
       throw new Error('setup');
@@ -1127,7 +1127,7 @@ describe('retry after the editor screen failed', () => {
     let project = created.value;
 
     for (const name of schemaNames) {
-      const made = await createSchema(storage, project, name);
+      const made = await createSchema({ adapter: storage, project }, name);
 
       if (!made.ok) {
         throw new Error('setup');

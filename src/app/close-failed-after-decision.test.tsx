@@ -121,13 +121,13 @@ function Harness({
 
 async function setup() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, '/p', 'Chat');
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');
   }
 
-  const made = await createSchema(storage, created.value, 'Alpha');
+  const made = await createSchema({ adapter: storage, project: created.value }, 'Alpha');
 
   if (!made.ok) {
     throw new Error('setup');
@@ -136,7 +136,7 @@ async function setup() {
   const schema = { ...sampleSchema(), id: made.value.schema.id, name: 'Alpha' };
 
   schema.layout.edges['e_1'] = { waypoints: BENDS.map((p) => ({ ...p })) };
-  const saved = await saveSchema(storage, made.value.project, schema);
+  const saved = await saveSchema({ adapter: storage, project: made.value.project }, schema);
 
   if (!saved.ok) {
     throw new Error('setup');

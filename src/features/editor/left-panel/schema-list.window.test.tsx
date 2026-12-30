@@ -18,7 +18,7 @@ beforeAll(async () => {
   await initI18n('en');
   // the pointer is watched from the first session on
   const storage = new MemoryStorage();
-  const created = await createProject(storage, '/p', 'Chat');
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
   if (!created.ok) {
     throw new Error('setup');

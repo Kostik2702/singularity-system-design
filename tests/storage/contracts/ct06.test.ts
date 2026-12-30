@@ -68,7 +68,7 @@ async function world(
   const b = await createBackend(kind, wrap);
 
   worlds.push(b);
-  const p = ok(await createProject(b.adapter, b.root, 'Proj', at(T0)));
+  const p = ok(await createProject(b.adapter, { root: b.root, name: 'Proj' }, at(T0)));
 
   return { b, a: b.adapter, dir: p.dir, schemas: b.adapter.join(p.dir, 'schemas') };
 }
@@ -92,7 +92,7 @@ async function projectWith(
   let p = ok(await openProject(w.a, w.dir));
 
   for (let i = 0; i < files.length; i++) {
-    p = ok(await createSchema(w.a, p, `S${i}`, at(T0))).project;
+    p = ok(await createSchema({ adapter: w.a, project: p }, `S${i}`, at(T0))).project;
   }
 
   const m = await manifest(w);
@@ -252,7 +252,7 @@ for (const kind of ['memory', 'disk'] as const) {
       await put(w, 'a.contracts.json', cText(p.manifest.schemas[0]!.id));
       await put(w, 'b.contracts.json', cText(p.manifest.schemas[1]!.id));
       await put(w, `a.contracts.${STAMP}.bak.json`, 'copy');
-      ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+      ok(await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[0]!.id, at(T1)));
       expect(await names(w)).toEqual([
         `a.contracts.${STAMP}.bak.json`,
         'b.contracts.json',
@@ -265,7 +265,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const file = w.a.join(w.schemas, 'a.contracts.json');
 
       await expectNameKeepsAtDelete(w.a, p, p.manifest.schemas[0]!.id, file);
-      ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+      ok(await deleteSchema({ adapter: w.a, project: p }, p.manifest.schemas[0]!.id, at(T1)));
       expect(await names(w)).toEqual(['a.contracts.json']);
     });
   });
@@ -277,14 +277,14 @@ describe('K8.2 deleteSchema: a failed C removal does not fail the delete; C stay
     const st = new ScriptedStorage(inner);
 
     await inner.mkdir('/w');
-    let p = ok(await createProject(st, '/w', 'P', at(T0)));
+    let p = ok(await createProject(st, { root: '/w', name: 'P' }, at(T0)));
 
-    p = ok(await createSchema(st, p, 'A', at(T0))).project;
+    p = ok(await createSchema({ adapter: st, project: p }, 'A', at(T0))).project;
     const id = p.manifest.schemas[0]!.id;
 
     await inner.writeText('/w/p/schemas/a.contracts.json', cText(id));
-    st.failOn('remove', (target: string) => target.endsWith('.contracts.json'));
-    const r = await deleteSchema(st, p, id, at(T1));
+    st.failOn('remove', { match: (target: string) => target.endsWith('.contracts.json') });
+    const r = await deleteSchema({ adapter: st, project: p }, id, at(T1));
 
     expect(r.ok).toBe(true);
     expect((await inner.list('/w/p/schemas')).map((e) => e.name)).toEqual(['a.contracts.json']);
@@ -304,8 +304,8 @@ describe('K7 createSchema does not hand out a name taken by a C or an entry', ()
 
     await put(w, 'orders.contracts.json', cText('sch_x'));
     await put(w, 'Billing.Contracts.JSON', cText('sch_y'));
-    p = ok(await createSchema(w.a, p, 'Orders', at(T1))).project;
-    p = ok(await createSchema(w.a, p, 'Billing', at(T1))).project;
+    p = ok(await createSchema({ adapter: w.a, project: p }, 'Orders', at(T1))).project;
+    p = ok(await createSchema({ adapter: w.a, project: p }, 'Billing', at(T1))).project;
     expect(p.manifest.schemas.map((e) => e.file)).toEqual([
       'schemas/orders-2.json',
       'schemas/billing-2.json',
@@ -315,16 +315,16 @@ describe('K7 createSchema does not hand out a name taken by a C or an entry', ()
     const w = await world('memory');
     let p = await projectWith(w, ['schemas/orders.contracts.json']);
 
-    p = ok(await createSchema(w.a, p, 'Orders', at(T1))).project;
+    p = ok(await createSchema({ adapter: w.a, project: p }, 'Orders', at(T1))).project;
     expect(p.manifest.schemas[1]!.file).toBe('schemas/orders-2.json');
   });
   it('K7.4 / K10.1 creating and saving a schema writes no contracts file (FR-96, В-2)', async () => {
     const w = await world('memory');
     let p = await projectWith(w, []);
-    const c = ok(await createSchema(w.a, p, 'Orders', at(T1)));
+    const c = ok(await createSchema({ adapter: w.a, project: p }, 'Orders', at(T1)));
 
     p = c.project;
-    ok(await saveSchema(w.a, p, c.schema, at(T1)));
+    ok(await saveSchema({ adapter: w.a, project: p }, c.schema, at(T1)));
     expect(await names(w)).toEqual(['orders.json']);
   });
 });
@@ -346,15 +346,21 @@ describe('K3 loadContracts outcomes and file untouched', () => {
   it('K3.1–K3.4 ours / absent / leftover / foreign', async () => {
     const { w, p, idA, idB, cA } = await one();
 
-    expect(ok(await loadContracts(w.a, p, idA))).toEqual({ kind: 'absent' });
+    expect(ok(await loadContracts({ adapter: w.a, project: p }, idA))).toEqual({ kind: 'absent' });
     await w.a.writeText(cA, cText(idA));
-    const o = ok(await loadContracts(w.a, p, idA));
+    const o = ok(await loadContracts({ adapter: w.a, project: p }, idA));
 
     expect(o.kind).toBe('ours');
     await w.a.writeText(cA, cText('sch_gone'));
-    expect(ok(await loadContracts(w.a, p, idA))).toEqual({ kind: 'leftover', ownerId: 'sch_gone' });
+    expect(ok(await loadContracts({ adapter: w.a, project: p }, idA))).toEqual({
+      kind: 'leftover',
+      ownerId: 'sch_gone',
+    });
     await w.a.writeText(cA, cText(idB));
-    expect(ok(await loadContracts(w.a, p, idA))).toEqual({ kind: 'foreign', ownerId: idB });
+    expect(ok(await loadContracts({ adapter: w.a, project: p }, idA))).toEqual({
+      kind: 'foreign',
+      ownerId: idB,
+    });
   });
   const corrupt: Array<[string, string]> = [
     ['not json', '{не json'],
@@ -375,7 +381,7 @@ describe('K3 loadContracts outcomes and file untouched', () => {
       const t = text.replace(/"X"/g, JSON.stringify(idA));
 
       await w.a.writeText(cA, t);
-      const e = err(await loadContracts(w.a, p, idA));
+      const e = err(await loadContracts({ adapter: w.a, project: p }, idA));
 
       expect(e.code).toBe('corrupt');
       expect(e.path).toBe(cA);
@@ -387,19 +393,19 @@ describe('K3 loadContracts outcomes and file untouched', () => {
     const { w, p, idA, cA } = await one();
 
     await w.a.writeText(cA, `{"formatVersion":2,"schemaId":${JSON.stringify(idA)},"edges":{}}`);
-    expect(err(await loadContracts(w.a, p, idA)).code).toBe('newer_version');
+    expect(err(await loadContracts({ adapter: w.a, project: p }, idA)).code).toBe('newer_version');
     await w.a.writeText(cA, `{"formatVersion":1,"schemaId":${JSON.stringify(idA)},"edges":{}}`);
-    expect(ok(await loadContracts(w.a, p, idA)).kind).toBe('ours');
+    expect(ok(await loadContracts({ adapter: w.a, project: p }, idA)).kind).toBe('ours');
   });
   it('K3.8 conflict (case variant entry) -> contracts_path_conflict with ownerName, no read at all', async () => {
     const inner = new MemoryStorage();
     const st = new ScriptedStorage(inner);
 
     await inner.mkdir('/w');
-    let p = ok(await createProject(st, '/w', 'P', at(T0)));
+    let p = ok(await createProject(st, { root: '/w', name: 'P' }, at(T0)));
 
-    p = ok(await createSchema(st, p, 'A', at(T0))).project;
-    ok(await createSchema(st, p, 'Holder', at(T0)));
+    p = ok(await createSchema({ adapter: st, project: p }, 'A', at(T0))).project;
+    ok(await createSchema({ adapter: st, project: p }, 'Holder', at(T0)));
     const m = JSON.parse(await inner.readText('/w/p/project.json'));
 
     m.schemas[1].file = 'schemas/A.Contracts.JSON';
@@ -408,18 +414,19 @@ describe('K3 loadContracts outcomes and file untouched', () => {
     p = ok(await openProject(st, '/w/p'));
     st.log.length = 0;
     const id = p.manifest.schemas[0]!.id;
-    const e1 = err(await loadContracts(st, p, id));
+    const e1 = err(await loadContracts({ adapter: st, project: p }, id));
     const e2 = err(
       await saveContracts(
-        st,
-        p,
-        id,
-        { formatVersion: 1, schemaId: id, edges: {} },
-        { kind: 'absent' },
+        { adapter: st, project: p },
+        {
+          schemaId: id,
+          doc: { formatVersion: 1, schemaId: id, edges: {} },
+          base: { kind: 'absent' },
+        },
         at(T1),
       ),
     );
-    const e3 = err(await setAsideContracts(st, p, id, at(T1)));
+    const e3 = err(await setAsideContracts({ adapter: st, project: p }, id, at(T1)));
 
     for (const e of [e1, e2, e3]) {
       expect(e.code).toBe('contracts_path_conflict');
@@ -439,10 +446,10 @@ describe('K4 saveContracts base and copy (С-21)', () => {
     const st = new ScriptedStorage(inner);
 
     await inner.mkdir('/w');
-    let p = ok(await createProject(st, '/w', 'P', at(T0)));
+    let p = ok(await createProject(st, { root: '/w', name: 'P' }, at(T0)));
 
-    p = ok(await createSchema(st, p, 'A', at(T0))).project;
-    p = ok(await createSchema(st, p, 'B', at(T0))).project;
+    p = ok(await createSchema({ adapter: st, project: p }, 'A', at(T0))).project;
+    p = ok(await createSchema({ adapter: st, project: p }, 'B', at(T0))).project;
 
     return {
       inner,
@@ -465,7 +472,13 @@ describe('K4 saveContracts base and copy (С-21)', () => {
     const old = cText(idA, '-appeared');
 
     await inner.writeText(cA, old);
-    const r = ok(await saveContracts(st, p, idA, doc(idA), { kind: 'absent' }, at(T1)));
+    const r = ok(
+      await saveContracts(
+        { adapter: st, project: p },
+        { schemaId: idA, doc: doc(idA), base: { kind: 'absent' } },
+        at(T1),
+      ),
+    );
     const copy = `/w/p/schemas/a.contracts.${STAMP}.bak.json`;
 
     expect(r.aside).toBe(copy);
@@ -479,7 +492,13 @@ describe('K4 saveContracts base and copy (С-21)', () => {
   });
   it('absent base and still absent -> no copy, aside null', async () => {
     const { inner, st, p, idA } = await one();
-    const r = ok(await saveContracts(st, p, idA, doc(idA), { kind: 'absent' }, at(T1)));
+    const r = ok(
+      await saveContracts(
+        { adapter: st, project: p },
+        { schemaId: idA, doc: doc(idA), base: { kind: 'absent' } },
+        at(T1),
+      ),
+    );
 
     expect(r.aside).toBeNull();
     expect((await inner.list('/w/p/schemas')).map((e) => e.name).sort()).toEqual([
@@ -493,14 +512,22 @@ describe('K4 saveContracts base and copy (С-21)', () => {
 
     await inner.writeText(cA, cText('sch_gone'));
     const r1 = ok(
-      await saveContracts(st, p, idA, doc(idA), { kind: 'leftover', ownerId: 'sch_gone' }, at(T1)),
+      await saveContracts(
+        { adapter: st, project: p },
+        { schemaId: idA, doc: doc(idA), base: { kind: 'leftover', ownerId: 'sch_gone' } },
+        at(T1),
+      ),
     );
 
     expect(r1.aside).toBe(`/w/p/schemas/a.contracts.${STAMP}.bak.json`);
     expect(await inner.readText(r1.aside!)).toBe(cText('sch_gone'));
     await inner.writeText(cA, cText(idB));
     const r2 = ok(
-      await saveContracts(st, p, idA, doc(idA), { kind: 'leftover', ownerId: 'sch_gone' }, at(T1)),
+      await saveContracts(
+        { adapter: st, project: p },
+        { schemaId: idA, doc: doc(idA), base: { kind: 'leftover', ownerId: 'sch_gone' } },
+        at(T1),
+      ),
     );
 
     expect(r2.aside).toBe(`/w/p/schemas/a.contracts.${STAMP}-2.bak.json`);
@@ -511,7 +538,13 @@ describe('K4 saveContracts base and copy (С-21)', () => {
     const { inner, st, p, idA, cA } = await one();
 
     await inner.writeText(cA, '{не json');
-    const r = ok(await saveContracts(st, p, idA, doc(idA), { kind: 'absent' }, at(T1)));
+    const r = ok(
+      await saveContracts(
+        { adapter: st, project: p },
+        { schemaId: idA, doc: doc(idA), base: { kind: 'absent' } },
+        at(T1),
+      ),
+    );
 
     expect(await inner.readText(r.aside!)).toBe('{не json');
   });
@@ -521,10 +554,14 @@ describe('K4 saveContracts base and copy (С-21)', () => {
     await inner.writeText(cA, cText(idA, '-x'));
     const pj = await inner.readText('/w/p/project.json');
 
-    st.failOn('writeText', (target: string) => target.endsWith('.bak.json'));
+    st.failOn('writeText', { match: (target: string) => target.endsWith('.bak.json') });
     // the copy is written as bytes since SSD-577 (R1-1); either write of the copy fails
-    st.failOn('writeBytes', (target: string) => target.endsWith('.bak.json'));
-    const r = await saveContracts(st, p, idA, doc(idA), { kind: 'absent' }, at(T1));
+    st.failOn('writeBytes', { match: (target: string) => target.endsWith('.bak.json') });
+    const r = await saveContracts(
+      { adapter: st, project: p },
+      { schemaId: idA, doc: doc(idA), base: { kind: 'absent' } },
+      at(T1),
+    );
 
     expect(r.ok).toBe(false);
     expect(await inner.readText(cA)).toBe(cText(idA, '-x'));
@@ -539,8 +576,12 @@ describe('K4 saveContracts base and copy (С-21)', () => {
     const { inner, st, p, idA } = await one();
     const pj = await inner.readText('/w/p/project.json');
 
-    st.failOn('writeText', (target: string) => target.endsWith('a.contracts.json'));
-    const r = await saveContracts(st, p, idA, doc(idA), { kind: 'ours' }, at(T1));
+    st.failOn('writeText', { match: (target: string) => target.endsWith('a.contracts.json') });
+    const r = await saveContracts(
+      { adapter: st, project: p },
+      { schemaId: idA, doc: doc(idA), base: { kind: 'ours' } },
+      at(T1),
+    );
 
     expect(r.ok).toBe(false);
     expect(await inner.readText('/w/p/project.json')).toBe(pj);
@@ -550,7 +591,13 @@ describe('K4 saveContracts base and copy (С-21)', () => {
 
     await inner.writeText(`/w/p/schemas/A.CONTRACTS.${STAMP}.BAK.JSON`, 'x');
     await inner.writeText(cA, cText(idA));
-    const r = ok(await saveContracts(st, p, idA, doc(idA), { kind: 'absent' }, at(T1)));
+    const r = ok(
+      await saveContracts(
+        { adapter: st, project: p },
+        { schemaId: idA, doc: doc(idA), base: { kind: 'absent' } },
+        at(T1),
+      ),
+    );
 
     expect(r.aside).toBe(`/w/p/schemas/a.contracts.${STAMP}-2.bak.json`);
   });
@@ -562,7 +609,11 @@ describe('K4 saveContracts base and copy (С-21)', () => {
     await inner.writeText(cA, newer);
     const pj = await inner.readText('/w/p/project.json');
     const listed = (await inner.list('/w/p/schemas')).map((e) => e.name).sort();
-    const r = await saveContracts(st, p, idA, doc(idA), { kind: 'absent' }, at(T1));
+    const r = await saveContracts(
+      { adapter: st, project: p },
+      { schemaId: idA, doc: doc(idA), base: { kind: 'absent' } },
+      at(T1),
+    );
 
     expect(err(r).code).toBe('newer_version');
     expect(await inner.readText(cA)).toBe(newer);
@@ -577,9 +628,9 @@ describe('K5 setAsideContracts', () => {
     const st = new ScriptedStorage(inner);
 
     await inner.mkdir('/w');
-    let p = ok(await createProject(st, '/w', 'P', at(T0)));
+    let p = ok(await createProject(st, { root: '/w', name: 'P' }, at(T0)));
 
-    p = ok(await createSchema(st, p, 'A', at(T0))).project;
+    p = ok(await createSchema({ adapter: st, project: p }, 'A', at(T0))).project;
 
     return { inner, st, p, id: p.manifest.schemas[0]!.id, cA: '/w/p/schemas/a.contracts.json' };
   }
@@ -591,7 +642,7 @@ describe('K5 setAsideContracts', () => {
 
     for (let i = 0; i < 3; i++) {
       await inner.writeText(cA, `{broken ${i}`);
-      const r = ok(await setAsideContracts(st, p, id, at(T1)));
+      const r = ok(await setAsideContracts({ adapter: st, project: p }, id, at(T1)));
 
       asides.push(r.aside!);
       expect(await inner.readText(r.aside!)).toBe(`{broken ${i}`);
@@ -612,17 +663,17 @@ describe('K5 setAsideContracts', () => {
     const before = (await inner.list('/w/p/schemas')).map((e) => e.name).sort();
     const pj = await inner.readText('/w/p/project.json');
 
-    st.failOn('writeText', (t: string) => t.endsWith('.bak.json'));
+    st.failOn('writeText', { match: (t: string) => t.endsWith('.bak.json') });
     // the copy is written as bytes since SSD-577 (R1-1); either write of the copy fails
-    st.failOn('writeBytes', (t: string) => t.endsWith('.bak.json'));
-    expect((await setAsideContracts(st, p, id, at(T1))).ok).toBe(false);
+    st.failOn('writeBytes', { match: (t: string) => t.endsWith('.bak.json') });
+    expect((await setAsideContracts({ adapter: st, project: p }, id, at(T1))).ok).toBe(false);
     expect(await inner.readText(cA)).toBe('{broken');
     expect(await inner.readText('/w/p/project.json')).toBe(pj);
     expect((await inner.list('/w/p/schemas')).map((e) => e.name).sort()).toEqual(before);
   });
   it('K5.4 no C -> aside null, empty C written', async () => {
     const { inner, st, p, id, cA } = await one();
-    const r = ok(await setAsideContracts(st, p, id, at(T1)));
+    const r = ok(await setAsideContracts({ adapter: st, project: p }, id, at(T1)));
 
     expect(r.aside).toBeNull();
     expect(JSON.parse(await inner.readText(cA))).toEqual({
@@ -636,7 +687,9 @@ describe('K5 setAsideContracts', () => {
     const newer = `{"formatVersion":3,"schemaId":${JSON.stringify(id)},"edges":{}}`;
 
     await inner.writeText(cA, newer);
-    expect(err(await setAsideContracts(st, p, id, at(T1))).code).toBe('newer_version');
+    expect(err(await setAsideContracts({ adapter: st, project: p }, id, at(T1))).code).toBe(
+      'newer_version',
+    );
     expect(await inner.readText(cA)).toBe(newer);
     expect((await inner.list('/w/p/schemas')).map((e) => e.name).sort()).toEqual([
       'a.contracts.json',

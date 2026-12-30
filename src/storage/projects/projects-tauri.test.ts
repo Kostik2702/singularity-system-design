@@ -22,8 +22,10 @@ const SCHEMA_LEFTOVERS = ['.a.json.k1b.tmp', '.b.json.k2.tmp'];
 async function setup(): Promise<{ storage: StorageAdapter; project: Project; schemaFile: string }> {
   fake.reset();
   const storage = createTauriStorage();
-  const created = unwrap(await createProject(storage, ROOT, 'Chat App'));
-  const { project, schema } = unwrap(await createSchema(storage, created, 'Main'));
+  const created = unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }));
+  const { project, schema } = unwrap(
+    await createSchema({ adapter: storage, project: created }, 'Main'),
+  );
   const dir = project.dir;
   const schemasDir = storage.join(dir, 'schemas');
 
@@ -188,14 +190,14 @@ describe('createSchema with the Tauri adapter: the project folder is gone', () =
 
   it('returns not_found after the folder was deleted, and creates nothing', async () => {
     const storage = createTauriStorage();
-    const project = unwrap(await createProject(storage, ROOT, 'Chat App'));
+    const project = unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }));
 
     await storage.remove(project.dir);
     expect(removedPaths()).toContain(project.dir);
     fsModule.mkdir.mockClear();
     ipc.invoke.mockClear();
 
-    const result = await createSchema(storage, project, 'Second');
+    const result = await createSchema({ adapter: storage, project }, 'Second');
 
     expect(result).toEqual({
       ok: false,
@@ -210,12 +212,12 @@ describe('createSchema with the Tauri adapter: the project folder is gone', () =
 
   it('returns not_found after the folder was renamed, and leaves the renamed folder as it was', async () => {
     const storage = createTauriStorage();
-    const project = unwrap(await createProject(storage, ROOT, 'Chat App'));
+    const project = unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }));
 
     await fsModule.rename(project.dir, `${project.dir}-old`);
     const renamed = [fake.names(`${project.dir}-old`), fake.names(`${project.dir}-old/schemas`)];
 
-    const result = await createSchema(storage, project, 'Second');
+    const result = await createSchema({ adapter: storage, project }, 'Second');
 
     expect(result.ok ? 'ok' : result.error.code).toBe('not_found');
     expect(await storage.exists(project.dir)).toBe(false);
@@ -227,9 +229,11 @@ describe('createSchema with the Tauri adapter: the project folder is gone', () =
 
   it('works as before in a live project', async () => {
     const storage = createTauriStorage();
-    const project = unwrap(await createProject(storage, ROOT, 'Chat App'));
+    const project = unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }));
 
-    const { project: next, schema } = unwrap(await createSchema(storage, project, 'Second'));
+    const { project: next, schema } = unwrap(
+      await createSchema({ adapter: storage, project }, 'Second'),
+    );
 
     expect(next.manifest.schemas.map((s) => s.id)).toEqual([schema.id]);
     expect(fake.names(`${project.dir}/schemas`)).toEqual(['second.json']);
@@ -237,11 +241,11 @@ describe('createSchema with the Tauri adapter: the project folder is gone', () =
 
   it('works when project.json exists but schemas/ does not', async () => {
     const storage = createTauriStorage();
-    const project = unwrap(await createProject(storage, ROOT, 'Chat App'));
+    const project = unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }));
 
     await storage.remove(`${project.dir}/schemas`);
 
-    const { schema } = unwrap(await createSchema(storage, project, 'Second'));
+    const { schema } = unwrap(await createSchema({ adapter: storage, project }, 'Second'));
 
     expect(schema.name).toBe('Second');
     expect(fake.names(`${project.dir}/schemas`)).toEqual(['second.json']);

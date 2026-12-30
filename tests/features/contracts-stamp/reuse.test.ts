@@ -61,8 +61,10 @@ async function rootOf(kind: Backend): Promise<{ inner: StorageAdapter; root: str
 async function world(kind: Backend, c: ContractsFile | string | null) {
   const { inner, root } = await rootOf(kind);
   const storage = new ScriptedStorage(inner);
-  let project: Project = unwrap(await createProject(storage, `${root}/p`, 'Chat', { now: at(0) }));
-  const first = unwrap(await createSchema(storage, project, 'Alpha', { now: at(0) }));
+  let project: Project = unwrap(
+    await createProject(storage, { root: `${root}/p`, name: 'Chat' }, { now: at(0) }),
+  );
+  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now: at(0) }));
 
   project = first.project;
   const alphaId = first.schema.id;
@@ -77,7 +79,7 @@ async function world(kind: Backend, c: ContractsFile | string | null) {
     layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 } }, edges: { e1: { waypoints: [] } } },
   });
 
-  project = unwrap(await saveSchema(storage, project, schema, { now: at(0) }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: at(0) }));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
   const schemasDir = storage.join(project.dir, 'schemas');
 
@@ -92,7 +94,7 @@ async function world(kind: Backend, c: ContractsFile | string | null) {
       .filter((n) => BAK.test(n))
       .sort()
       .map((n) => storage.join(schemasDir, n));
-  const failC = (times = 1) => storage.failOn('writeText', (p) => p === cPath, times);
+  const failC = (times = 1) => storage.failOn('writeText', { match: (p) => p === cPath, times });
   const openSession = async () => {
     const session = createProjectSession({
       storage,
@@ -136,11 +138,8 @@ for (const kind of ['memory', 'disk'] as const) {
       w.failC();
       const doc = docOf(w.alphaId, { e1: [http('n1')] });
       const a1 = await saveContracts(
-        w.storage,
-        w.project,
-        w.alphaId,
-        doc,
-        { kind: 'absent' },
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
         { now: at(1) },
       );
 
@@ -152,11 +151,8 @@ for (const kind of ['memory', 'disk'] as const) {
 
       expect(aside).toBe(copies[0]);
       const a2 = await saveContracts(
-        w.storage,
-        w.project,
-        w.alphaId,
-        doc,
-        { kind: 'absent' },
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
         {
           now: at(2),
           reuseAside: aside,
@@ -180,11 +176,8 @@ for (const kind of ['memory', 'disk'] as const) {
       for (const min of [1, 2]) {
         w.failC();
         const r = await saveContracts(
-          w.storage,
-          w.project,
-          w.alphaId,
-          doc,
-          { kind: 'absent' },
+          { adapter: w.storage, project: w.project },
+          { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
           {
             now: at(min),
             reuseAside: reuse,
@@ -196,11 +189,8 @@ for (const kind of ['memory', 'disk'] as const) {
       }
 
       const r3 = await saveContracts(
-        w.storage,
-        w.project,
-        w.alphaId,
-        doc,
-        { kind: 'absent' },
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
         {
           now: at(3),
           reuseAside: reuse,
@@ -222,22 +212,16 @@ for (const kind of ['memory', 'disk'] as const) {
       w.failC();
       const doc = docOf(w.alphaId, { e1: [http('n1')] });
       const a1 = await saveContracts(
-        w.storage,
-        w.project,
-        w.alphaId,
-        doc,
-        { kind: 'absent' },
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
         { now: at(1) },
       );
       const first = (a1 as { aside: string }).aside;
 
       await w.storage.inner.writeText(w.cPath, v2);
       const a2 = await saveContracts(
-        w.storage,
-        w.project,
-        w.alphaId,
-        doc,
-        { kind: 'absent' },
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
         {
           now: at(1),
           reuseAside: first,
@@ -264,22 +248,16 @@ for (const kind of ['memory', 'disk'] as const) {
       w.failC();
       const doc = docOf(w.alphaId, { e1: [http('n1')] });
       const a1 = await saveContracts(
-        w.storage,
-        w.project,
-        w.alphaId,
-        doc,
-        { kind: 'absent' },
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
         { now: at(1) },
       );
       const first = (a1 as { aside: string }).aside;
 
       await w.storage.inner.writeText(w.cPath, `${v1} `);
       const a2 = await saveContracts(
-        w.storage,
-        w.project,
-        w.alphaId,
-        doc,
-        { kind: 'absent' },
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
         {
           now: at(2),
           reuseAside: first,
@@ -299,11 +277,8 @@ for (const kind of ['memory', 'disk'] as const) {
       w.failC();
       const doc = docOf(w.alphaId, { e1: [http('n1')] });
       const a1 = await saveContracts(
-        w.storage,
-        w.project,
-        w.alphaId,
-        doc,
-        { kind: 'absent' },
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
         { now: at(1) },
       );
       const first = (a1 as { aside: string }).aside;
@@ -311,11 +286,8 @@ for (const kind of ['memory', 'disk'] as const) {
       await w.storage.inner.remove(first);
       expect(await w.baks()).toEqual([]);
       const a2 = await saveContracts(
-        w.storage,
-        w.project,
-        w.alphaId,
-        doc,
-        { kind: 'absent' },
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
         {
           now: at(2),
           reuseAside: first,
@@ -339,22 +311,16 @@ for (const kind of ['memory', 'disk'] as const) {
       const doc = docOf(w.alphaId, { e1: [http('n1')] });
       // the same clock: the new copy has to take the -2 name, not the damaged one's
       const a1 = await saveContracts(
-        w.storage,
-        w.project,
-        w.alphaId,
-        doc,
-        { kind: 'absent' },
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
         { now: at(1) },
       );
       const first = (a1 as { aside: string }).aside;
 
       await w.storage.inner.writeText(first, 'damaged');
       const a2 = await saveContracts(
-        w.storage,
-        w.project,
-        w.alphaId,
-        doc,
-        { kind: 'absent' },
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
         {
           now: at(1),
           reuseAside: first,
@@ -376,22 +342,16 @@ for (const kind of ['memory', 'disk'] as const) {
       w.failC();
       const doc = docOf(w.alphaId, { e1: [http('n1')] });
       const a1 = await saveContracts(
-        w.storage,
-        w.project,
-        w.alphaId,
-        doc,
-        { kind: 'absent' },
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
         { now: at(1) },
       );
       const first = (a1 as { aside: string }).aside;
 
-      w.storage.failOn('readBytes', (p) => p === first);
+      w.storage.failOn('readBytes', { match: (p) => p === first });
       const a2 = await saveContracts(
-        w.storage,
-        w.project,
-        w.alphaId,
-        doc,
-        { kind: 'absent' },
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
         {
           now: at(1),
           reuseAside: first,
@@ -413,7 +373,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
       for (const min of [1, 2]) {
         w.failC();
-        const r = await setAsideContracts(w.storage, w.project, w.alphaId, {
+        const r = await setAsideContracts({ adapter: w.storage, project: w.project }, w.alphaId, {
           now: at(min),
           reuseAside: reuse,
         });
@@ -423,7 +383,7 @@ for (const kind of ['memory', 'disk'] as const) {
         expect(await w.raw(w.cPath)).toBe('not json');
       }
 
-      const r3 = await setAsideContracts(w.storage, w.project, w.alphaId, {
+      const r3 = await setAsideContracts({ adapter: w.storage, project: w.project }, w.alphaId, {
         now: at(3),
         reuseAside: reuse,
       });
@@ -442,13 +402,14 @@ for (const kind of ['memory', 'disk'] as const) {
       w.failC();
       const doc = docOf(w.alphaId, { e1: [http('n1')] });
 
-      await saveContracts(w.storage, w.project, w.alphaId, doc, { kind: 'absent' }, { now: at(1) });
+      await saveContracts(
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
+        { now: at(1) },
+      );
       const a2 = await saveContracts(
-        w.storage,
-        w.project,
-        w.alphaId,
-        doc,
-        { kind: 'absent' },
+        { adapter: w.storage, project: w.project },
+        { schemaId: w.alphaId, doc, base: { kind: 'absent' } },
         { now: at(2) },
       );
 
