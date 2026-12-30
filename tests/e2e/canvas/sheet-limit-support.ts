@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
-// SSD-198: помощники сквозных тестов границы листа (±8000, крайнее место сетки ±7992).
+// Helpers of the sheet limit tests (±8000, last grid place ±7992).
 import { expect, type Locator, type Page } from '@playwright/test';
-import { canvasOf, byTestId } from '@tests/e2e/editor/support';
+import { bendHandles, byTestId, canvasOf, pressUndo, rectOf } from '@tests/e2e/editor/support';
 import { openSeeded, seedProjects, writtenFiles, asText } from '@tests/e2e/export/support';
 import { viewOf } from '@tests/e2e/contracts/support/world';
 
@@ -25,7 +25,13 @@ type Layout = { nodes: Record<string, Point>; edges: Record<string, { waypoints:
 
 const FILE = 'schemas/limit.json';
 
-/** Текст файла схемы; отступы нарочно не такие, как пишет приложение: перезапись видна по байтам. */
+function fileEdge({ id, from, to, name }: SheetEdge) {
+  const edge = { id, type: 'http', from: { node: from }, to: { node: to } };
+
+  return name === undefined ? edge : { ...edge, name };
+}
+
+/** The text of a schema file; indented unlike the application writes it, so a rewrite shows in the bytes. */
 export function sheetText({ nodes, edges = [] }: Sheet): string {
   return JSON.stringify(
     {
@@ -38,13 +44,7 @@ export function sheetText({ nodes, edges = [] }: Sheet): string {
         type: node.type ?? 'service',
         name: `Node ${node.id}`,
       })),
-      edges: edges.map((edge) => ({
-        id: edge.id,
-        type: 'http',
-        from: { node: edge.from },
-        to: { node: edge.to },
-        ...(edge.name === undefined ? {} : { name: edge.name }),
-      })),
+      edges: edges.map(fileEdge),
       layout: {
         nodes: Object.fromEntries(nodes.map(({ id, x, y }) => [id, { x, y }])),
         edges: Object.fromEntries(edges.map((edge) => [edge.id, { waypoints: edge.bends ?? [] }])),
@@ -55,7 +55,7 @@ export function sheetText({ nodes, edges = [] }: Sheet): string {
   );
 }
 
-/** Открывает лист из файла в масштабе 100 %. */
+/** Opens a sheet from a file at 100 % zoom. */
 export async function openSheet(page: Page, sheet: Sheet): Promise<void> {
   await seedProjects(page, [
     {
@@ -77,7 +77,9 @@ export async function fileOf(page: Page): Promise<string> {
 }
 
 export async function save(page: Page): Promise<Layout> {
-  if (await byTestId(page, 'btn-save').isEnabled()) {
+  const isDirty = await byTestId(page, 'btn-save').isEnabled();
+
+  if (isDirty) {
     await byTestId(page, 'btn-save').click();
   }
 
@@ -86,7 +88,7 @@ export async function save(page: Page): Promise<Layout> {
   return (JSON.parse(await fileOf(page)) as { layout: Layout }).layout;
 }
 
-/** Точка листа -> точка экрана. */
+/** A sheet point as a screen point. */
 export async function toScreen(page: Page, point: Point): Promise<Point> {
   const canvasBox = (await canvasOf(page).boundingBox())!;
   const view = await viewOf(page);
@@ -97,7 +99,7 @@ export async function toScreen(page: Page, point: Point): Promise<Point> {
   };
 }
 
-/** Прокручивает лист мышью так, чтобы точка листа `point` стала на `at` от левого верхнего угла листа. */
+/** Scrolls the sheet by mouse so that the sheet point `point` lands at `at` from the top left corner of the sheet. */
 export async function panTo(page: Page, point: Point, at: Point): Promise<void> {
   const canvasBox = (await canvasOf(page).boundingBox())!;
 
@@ -107,7 +109,7 @@ export async function panTo(page: Page, point: Point, at: Point): Promise<void> 
     const dy = canvasBox.y + at.y - now.y;
 
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
-      // d3-zoom гасит щелчок, пока не сработает его таймер после прокрутки: дать странице кадр
+      // d3-zoom swallows a click until its timer after a scroll fires: give the page a frame
       await page.mouse.move(canvasBox.x + canvasBox.width / 2, canvasBox.y + 12, { steps: 3 });
       await page.evaluate(
         () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0))),
@@ -152,26 +154,26 @@ export function nodeElement(page: Page, id: string): Locator {
   return page.locator(`.react-flow__node[data-id="${id}"]`);
 }
 
-/** Место узла на листе: то, что нарисовано. */
+/** The place of a node on the sheet: what is drawn. */
 export async function nodeAt(page: Page, id: string): Promise<Point> {
   return pointOf(
     await nodeElement(page, id).evaluate((element) => (element as HTMLElement).style.transform),
   );
 }
 
-export function bendElements(page: Page): Locator {
-  return byTestId(page, 'canvas-waypoint');
-}
-
 export async function bendsAt(page: Page): Promise<Point[]> {
   return (
-    await bendElements(page).evaluateAll((elements) =>
+    await bendHandles(page).evaluateAll((elements) =>
       elements.map((element) => element.getAttribute('transform') ?? ''),
     )
   ).map(pointOf);
 }
 
-export function expectNode(page: Page, id: string, at: Point, label = id) {
+export function expectNode(
+  page: Page,
+  id: string,
+  { at, label = id }: { at: Point; label?: string },
+) {
   return expect.poll(() => nodeAt(page, id), { message: label }).toEqual(at);
 }
 
@@ -180,14 +182,14 @@ export function expectBends(page: Page, at: Point[], label = 'изломы') {
 }
 
 export async function centre(locator: Locator): Promise<Point> {
-  const bounds = (await locator.boundingBox())!;
+  const bounds = await rectOf(locator);
 
   return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 }
 
 /**
- * Нажимает на объект и начинает его тянуть. React Flow отсчитывает сдвиг узла от указателя после первого
- * движения, а не от нажатия, поэтому оно маленькое; возвращает точку, от которой считать сдвиг.
+ * Presses on an object and starts dragging it. React Flow counts a node shift from the pointer after the first move,
+ * not from the press, so that move is small; returns the point to count the shift from.
  */
 export async function grab(page: Page, locator: Locator): Promise<Point> {
   const point = await centre(locator);
@@ -200,8 +202,8 @@ export async function grab(page: Page, locator: Locator): Promise<Point> {
 }
 
 /**
- * Ставит указатель в точку, где React Flow не прокручивает лист сам (дальше 40 px от краёв), и ждёт,
- * пока вид перестанет меняться: после этого место под указателем не зависит от скорости машины.
+ * Puts the pointer where React Flow does not scroll by itself (over 40 px off the edges) and waits until the view
+ * stops changing: after that the place under the pointer does not depend on the speed of the machine.
  */
 export async function moveAndSettle(page: Page, point: Point): Promise<void> {
   const canvasBox = (await canvasOf(page).boundingBox())!;
@@ -233,7 +235,7 @@ export async function moveAndSettle(page: Page, point: Point): Promise<void> {
     .toBe(true);
 }
 
-/** Выделяет связь щелчком по видимому месту её линии, не занятому ручкой или подписью. */
+/** Selects a link by a click on a visible place of its line that no handle or label covers. */
 export async function pickEdge(page: Page, id: string): Promise<void> {
   const edge = page.locator(`[data-testid=canvas-edge][data-edge-id="${id}"]`);
   const at = await edge
@@ -266,28 +268,24 @@ export async function pickEdge(page: Page, id: string): Promise<void> {
   await expect(edge).toHaveAttribute('data-selected', 'true');
 }
 
-export function undo(page: Page) {
-  return page.keyboard.press('ControlOrMeta+z');
-}
-
 export function redo(page: Page) {
   return page.keyboard.press('ControlOrMeta+Shift+z');
 }
 
-/** Правок нет: отменять нечего, статус «Сохранено». */
+/** No edits: nothing to undo and the status is "Saved". */
 export async function expectUntouched(page: Page): Promise<void> {
   await expect(byTestId(page, 'btn-undo')).toBeDisabled();
   await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
 }
 
-/** Правка сделана, и она одна: одна отмена, и отменять больше нечего. */
+/** An edit is made, and only one: one undo and nothing more to undo. */
 export async function undoOnly(page: Page): Promise<void> {
   await expect(byTestId(page, 'btn-undo')).toBeEnabled();
-  await undo(page);
+  await pressUndo(page);
   await expect(byTestId(page, 'btn-undo'), 'шаг отмены был один').toBeDisabled();
 }
 
-/** Выделяет все узлы, фокус на узле `id`: стрелки двигают их вместе. */
+/** Selects all nodes with the focus on node `id`: the arrow keys move them together. */
 export async function selectAll(page: Page, id: string, count: number): Promise<void> {
   await nodeElement(page, id).click();
   await page.keyboard.press('ControlOrMeta+a');

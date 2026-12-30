@@ -1,8 +1,4 @@
-// SSD-899: браузер отказался разобрать промежуточную картинку - экспорт PNG кончается неудачей, а не ждёт вечно.
-// Сценарии S-1…S-6, S-8, S-10 тикета (S-7 - юнит-тест export-image.test.ts, S-9 - замер при приёмке).
-// Ответы браузера подставные: в странице заменены `HTMLImageElement.prototype.decode`, установка `src`
-// и `requestAnimationFrame`. Хешей здесь нет: экспорт сравнивается с самим собой и с рисунком, который
-// страница делает из SVG-экспорта той же схемы.
+// See docs/code/testing.md, "tests/e2e/export: PNG the browser refuses".
 import { expect, test, type Page } from '@playwright/test';
 import {
   asText,
@@ -17,6 +13,8 @@ import {
   writtenFiles,
   type SeedProject,
   type SeedSchema,
+  base64,
+  entries,
 } from './support';
 
 test.use({ locale: 'ru-RU' });
@@ -27,9 +25,15 @@ const DENSITY = 2;
 function schema(
   file: string,
   name: string,
-  nodes: Parameters<typeof schemaText>[0]['nodes'] = [],
-  edit: (doc: ReturnType<typeof JSON.parse>) => void = () => {},
-  edges: Parameters<typeof schemaText>[0]['edges'] = [],
+  {
+    nodes = [],
+    edit = () => {},
+    edges = [],
+  }: {
+    nodes?: Parameters<typeof schemaText>[0]['nodes'];
+    edit?: (doc: ReturnType<typeof JSON.parse>) => void;
+    edges?: Parameters<typeof schemaText>[0]['edges'];
+  } = {},
 ): SeedSchema {
   const doc = JSON.parse(schemaText({ id: `sch_${file}01`, name, nodes, edges }));
 
@@ -49,9 +53,9 @@ const PROJECTS: SeedProject[] = [
     id: 'prj_three01',
     name: 'Three',
     schemas: [
-      schema('alpha', 'Первая', [{ id: 'a1', type: 'service', name: 'Alpha Node' }]),
-      schema('bravo', 'Вторая', [{ id: 'b1', type: 'service', name: 'Bravo Node' }]),
-      schema('gamma', 'Третья', [{ id: 'c1', type: 'service', name: 'Gamma Node' }]),
+      schema('alpha', 'Первая', { nodes: [{ id: 'a1', type: 'service', name: 'Alpha Node' }] }),
+      schema('bravo', 'Вторая', { nodes: [{ id: 'b1', type: 'service', name: 'Bravo Node' }] }),
+      schema('gamma', 'Третья', { nodes: [{ id: 'c1', type: 'service', name: 'Gamma Node' }] }),
     ],
   },
   {
@@ -59,11 +63,9 @@ const PROJECTS: SeedProject[] = [
     id: 'prj_sheets1',
     name: 'Sheets',
     schemas: [
-      schema('plain', 'Обычная', [{ id: 'n1', type: 'service', name: 'Plain Node' }]),
-      schema(
-        'cyr',
-        'Кириллица',
-        [
+      schema('plain', 'Обычная', { nodes: [{ id: 'n1', type: 'service', name: 'Plain Node' }] }),
+      schema('cyr', 'Кириллица', {
+        nodes: [
           {
             id: 'n1',
             type: 'service',
@@ -73,35 +75,41 @@ const PROJECTS: SeedProject[] = [
           { id: 'n2', type: 'service', name: 'База данных заказов' },
           { id: 'n3', type: 'note', name: 'Заметка на полях: съешь ещё этих мягких булок' },
         ],
-        (doc) => {
+        edit: (doc) => {
           doc.edges[0].name = 'передаёт заявки';
         },
-        [{ id: 'e1', type: 'http', from: 'n1', to: 'n2' }],
-      ),
-      schema('empty', 'Пустая'),
-      schema('wide', 'Широкая', pair, (doc) => {
-        doc.layout.nodes.p2 = { x: 9072, y: 96 };
+        edges: [{ id: 'e1', type: 'http', from: 'n1', to: 'n2' }],
       }),
-      schema('high', 'Высокая', pair, (doc) => {
-        doc.layout.nodes.p2 = { x: 72, y: 9072 };
+      schema('empty', 'Пустая'),
+      schema('wide', 'Широкая', {
+        nodes: pair,
+        edit: (doc) => {
+          doc.layout.nodes.p2 = { x: 9072, y: 96 };
+        },
+      }),
+      schema('high', 'Высокая', {
+        nodes: pair,
+        edit: (doc) => {
+          doc.layout.nodes.p2 = { x: 72, y: 9072 };
+        },
       }),
     ],
   },
 ];
 
 interface Probe {
-  /** Номера картинок листа (с нуля), в разборе или загрузке которых браузер откажет. */
+  /** Numbers (from zero) of the sheet pictures whose decode or load the browser refuses. */
   refuseDecode: number[];
   refuseLoad: number[];
-  /** Разбор отвечает только после `release()`. */
+  /** The decode answers only after `release()`. */
   hold: boolean;
   release: (() => void) | null;
-  /** Кадров больше нет с нажатия «Экспорт». */
+  /** No more frames from the press of "Export". */
   stopFrames: boolean;
   framesStopped: boolean;
   loads: number;
   decodes: number;
-  /** Сколько листов вне экрана было в документе при каждом разборе: контроль к «листа нет». */
+  /** How many off-screen sheets the document held at each decode: the control for "no sheet". */
   sheets: number[];
   log: string[];
   decodedAt: number;
@@ -193,7 +201,7 @@ test.beforeEach(async ({ page }) => {
   }, FRESH);
 });
 
-/** Новые ответы браузера; счётчики начинаются с нуля. */
+/** New browser answers; the counters start from zero. */
 function answer(page: Page, change: Partial<Omit<Probe, 'release'>> = {}) {
   return page.evaluate((next) => Object.assign((window as unknown as Probed).probe899, next), {
     ...FRESH,
@@ -215,19 +223,6 @@ function probed(page: Page) {
       sinceDecode: performance.now() - decodedAt,
     };
   });
-}
-
-/** Все записи хранилища (файлы и папки) внутри `folder`, включая её саму. */
-function entries(page: Page, folder: string) {
-  return page.evaluate((dir) => {
-    const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
-      nodes: { path: string; kind: string; data?: string }[];
-    };
-
-    return snap.nodes
-      .filter((node) => node.path === dir || node.path.startsWith(`${dir}/`))
-      .sort((left, right) => left.path.localeCompare(right.path));
-  }, folder);
 }
 
 type ScopeName = 'Текущая схема' | 'Весь проект';
@@ -256,6 +251,12 @@ async function expectReady(page: Page) {
   await expect(byTestId(page, 'export-error')).toHaveCount(0);
 }
 
+type Step = 'refuseDecode' | 'refuseLoad';
+
+function picturesOf(refusal: Partial<Record<Step, readonly number[]>>, step: Step): number[] {
+  return [...(refusal[step] ?? [])];
+}
+
 for (const [step, which, scope, file, refusal, decodes] of [
   ['разбор', 'единственной', 'Текущая схема', 'alpha.png', { refuseDecode: [0] }, 1],
   ['загрузка', 'единственной', 'Текущая схема', 'alpha.png', { refuseLoad: [0] }, 0],
@@ -270,8 +271,8 @@ for (const [step, which, scope, file, refusal, decodes] of [
     const folder = await folderOf(page);
 
     await answer(page, {
-      refuseDecode: [...('refuseDecode' in refusal ? refusal.refuseDecode : [])],
-      refuseLoad: [...('refuseLoad' in refusal ? refusal.refuseLoad : [])],
+      refuseDecode: picturesOf(refusal, 'refuseDecode'),
+      refuseLoad: picturesOf(refusal, 'refuseLoad'),
     });
     await press(page, scope);
     await expectFailure(page, `${folder}/${file}`);
@@ -279,7 +280,7 @@ for (const [step, which, scope, file, refusal, decodes] of [
     expect(await entries(page, folder)).toEqual([]);
     expect(await writtenFiles(page, '.png')).toEqual([]);
 
-    // контроль: тот же запрос находит папку и файлы, когда отказа нет
+    // control: the same query finds the folder and the files when nothing is refused
     await answer(page);
     await byTestId(page, 'export-run').click();
     await expectReady(page);
@@ -357,8 +358,8 @@ async function setTheme(page: Page, name: 'Тёмная' | 'Светлая') {
   await expect(byTestId(page, 'settings-dialog')).toHaveCount(0);
 }
 
-/** Рисует SVG-экспорт на холсте заданного размера и отдаёт байты PNG: образец, который не идёт через код экспорта. */
-function drawSvg(page: Page, svg: string, width: number, height: number) {
+/** Draws the SVG export on a canvas of the given size and returns PNG bytes: a sample that skips the export code. */
+function drawSvg(page: Page, svg: string, { width, height }: { width: number; height: number }) {
   return page.evaluate(
     async ([text, canvasWidth, canvasHeight]) => {
       const picture = new Image();
@@ -383,11 +384,9 @@ function drawSvg(page: Page, svg: string, width: number, height: number) {
   );
 }
 
-function base64(bytes: number[]) {
-  return Buffer.from(bytes).toString('base64');
-}
-
-/** Экспорт открытой схемы в SVG и PNG: размер листа из SVG, байты PNG, образец из SVG на холсте `sides(лист)`. */
+/**
+ * Exports the open schema to SVG and PNG: sheet size from the SVG, PNG bytes, a sample from the SVG on `sides(sheet)`.
+ */
 async function pictureAndSample(
   page: Page,
   file: string,
@@ -402,7 +401,8 @@ async function pictureAndSample(
   await runExport(page, 'Текущая схема', 'png');
   const png = (await writtenFiles(page, `/${file}.png`))[0]!.bytes;
   const { width, height } = await inspectPng(page, png);
-  const sample = await drawSvg(page, svg, ...expected);
+  const [canvasWidth, canvasHeight] = expected;
+  const sample = await drawSvg(page, svg, { width: canvasWidth, height: canvasHeight });
 
   return { sheet, expected, size: [width, height], png: base64(png), sample };
 }
@@ -473,7 +473,7 @@ for (const [format, extension] of [
     await runExport(page, 'Текущая схема', format);
     expect(await writtenFiles(page, extension)).toEqual(usual);
 
-    // контроль: отказ был включён, PNG той же схемы не выходит
+    // control: the refusal was on, the PNG of the same schema does not come out
     await openExportDialog(page);
     await press(page, 'Текущая схема');
     await expectFailure(page, `${await folderOf(page)}/cyr.png`);
@@ -481,7 +481,7 @@ for (const [format, extension] of [
 }
 
 test('S-8: разбор отвечает через 40 секунд - экспорт ждёт и пишет файл', async ({ page }) => {
-  // часы страницы переводятся вперёд: предел, поставленный на разбор, сработал бы
+  // the page clock is moved forward: a limit set on the decode would fire
   await page.clock.install();
   await openSeeded(page, 'Three', 'Первая');
   await openExportDialog(page);

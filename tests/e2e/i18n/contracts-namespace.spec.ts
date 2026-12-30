@@ -1,5 +1,5 @@
-// SSD-466 CT-T1 (S-18.1 base, FR-115): the `contracts` namespace is loaded on demand, one request per language,
-// and follows the language switch. Expected strings come from the locale files read from disk, not from the loader.
+// The `contracts` namespace is loaded on demand, one request per language, and follows the language switch.
+// Expected strings come from the locale files read from disk, not from the loader.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 

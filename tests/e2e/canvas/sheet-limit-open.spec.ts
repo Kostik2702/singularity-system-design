@@ -1,6 +1,5 @@
 /// <reference lib="dom" />
-// SSD-198, S-10: старый файл с узлами и изломом за границей листа открывается как есть, и автосохранение
-// его не переписывает.
+// An old file with nodes and a bend beyond the sheet limit opens as it is, and autosave does not rewrite it.
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import {
@@ -25,7 +24,7 @@ const old: Sheet = {
   edges: [{ id: 'e1', from: 'A', to: 'C', bends: [{ x: 15001, y: 300 }] }],
 };
 
-/** Ждёт в странице дольше задержки автосохранения. */
+/** Waits in the page longer than the autosave delay. */
 async function longerThanAutosave(page: Page) {
   const from = await page.evaluate(() => performance.now());
 
@@ -46,8 +45,8 @@ test('S-10 места прежние, «Сохранено», файл байт 
   await openSheet(page, old);
   await expect(byTestId(page, 'autosave-switch')).toHaveAttribute('aria-checked', 'true');
   await longerThanAutosave(page);
-  await expectNode(page, 'A', { x: 20000, y: 0 });
-  await expectNode(page, 'B', { x: -9001, y: 12345 });
+  await expectNode(page, 'A', { at: { x: 20000, y: 0 } });
+  await expectNode(page, 'B', { at: { x: -9001, y: 12345 } });
   await expectUntouched(page);
   expect(await fileOf(page)).toBe(sheetText(old));
   await byTestId(page, 'btn-back').click();

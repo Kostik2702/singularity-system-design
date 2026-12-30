@@ -1,8 +1,6 @@
 /// <reference lib="dom" />
-// SSD-904 (tester): the folder of the open project holds another project, and the window "Export" must not offer a
-// folder inside it, nor write there. S-1...S-6 of the ticket and the doubts of the lead (L1...L6). The built application
-// with a fake Tauri; the texts are those of FR-4, typed by hand.
-import { expect, test, type Page } from '@playwright/test';
+// See docs/code/testing.md, "tests/e2e/export: folder of another project".
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
 import { diskFiles, expectFakeComplete } from '@tests/e2e/platform/support';
 import {
@@ -69,7 +67,13 @@ async function closeExport(page: Page) {
 async function checked(page: Page, reads: number) {
   const giveUpAt = Date.now() + 1_000;
 
-  while ((await readProbe(page)).reads < reads && Date.now() < giveUpAt) {
+  while (Date.now() < giveUpAt) {
+    const probe = await readProbe(page);
+
+    if (probe.reads >= reads) {
+      break;
+    }
+
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
   }
 
@@ -131,20 +135,52 @@ for (const language of ['ru', 'uk', 'en'] as const) {
 }
 
 const S2 = [
-  { format: 'markdown', whole: false, seeded: true, how: 'мышью' },
-  { format: 'png', whole: false, seeded: false, how: 'пробелом' },
-  { format: 'svg', whole: false, seeded: false, how: 'удержанным Enter' },
-  { format: 'markdown', whole: true, seeded: false, how: 'Enter' },
+  { format: 'markdown', isWholeProject: false, isSeeded: true, how: 'мышью' },
+  { format: 'png', isWholeProject: false, isSeeded: false, how: 'пробелом' },
+  { format: 'svg', isWholeProject: false, isSeeded: false, how: 'удержанным Enter' },
+  { format: 'markdown', isWholeProject: true, isSeeded: false, how: 'Enter' },
 ] as const;
 
+async function pressRun(page: Page, how: string, outcome: Locator): Promise<void> {
+  const run = byTestId(page, 'export-run');
+
+  if (how === 'мышью') {
+    await run.click();
+
+    return;
+  }
+
+  await run.focus();
+
+  if (how === 'пробелом') {
+    await page.keyboard.press('Space');
+  } else if (how === 'Enter') {
+    await page.keyboard.press('Enter');
+  } else {
+    await page.keyboard.down('Enter');
+    await expect(outcome).toBeVisible({ timeout: 20_000 });
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+  }
+}
+
+async function expectNothingWritten(
+  page: Page,
+  { before, isSeeded }: { before: Files; isSeeded: boolean },
+): Promise<void> {
+  expect(await diskFiles(page)).toEqual(before);
+  expect(await onDisk(page, EXPORT)).toBe(isSeeded);
+}
+
 for (const row of S2) {
-  test(`S-2 ${row.format}${row.whole ? ', весь проект' : ''}: проект подменили под открытым окном, нажали ${row.how}`, async ({
+  test(`S-2 ${row.format}${row.isWholeProject ? ', весь проект' : ''}: проект подменили под открытым окном, нажали ${row.how}`, async ({
     page,
   }) => {
     await start(page);
 
-    if (row.seeded) {
-      // in the view "Contracts", which holds those of X: its Markdown needs nothing from the folder (G-10)
+    if (row.isSeeded) {
+      // in the view "Contracts", which holds those of X: its Markdown needs nothing from the folder
       await clickEdge(page, 'e_1');
       await enterContracts(page);
       await expect(byTestId(page, 'contracts-view')).toContainText('/mine');
@@ -155,44 +191,27 @@ for (const row of S2) {
     await checked(page, 1);
     await byTestId(page, `export-format-${row.format}`).click();
 
-    if (row.whole) {
+    if (row.isWholeProject) {
       await byTestId(page, 'export-scope').getByText('Весь проект', { exact: true }).click();
     }
 
     const outcome = byTestId(page, 'export-foreign-warning').or(byTestId(page, 'export-result'));
 
-    await swap(page, { ...NEW, ...(row.seeded ? theirs(['x.md', 'x.png', 'x.svg']) : {}) });
+    const strangers = row.isSeeded ? theirs(['x.md', 'x.png', 'x.svg']) : {};
+
+    await swap(page, { ...NEW, ...strangers });
     const before = await diskFiles(page);
-    const run = byTestId(page, 'export-run');
 
-    if (row.how === 'мышью') {
-      await run.click();
-    } else {
-      await run.focus();
-
-      if (row.how === 'пробелом') {
-        await page.keyboard.press('Space');
-      } else if (row.how === 'Enter') {
-        await page.keyboard.press('Enter');
-      } else {
-        await page.keyboard.down('Enter');
-        await expect(outcome).toBeVisible({ timeout: 20_000 });
-        await page.keyboard.down('Enter');
-        await page.keyboard.down('Enter');
-        await page.keyboard.up('Enter');
-      }
-    }
+    await pressRun(page, row.how, outcome);
 
     await expect(outcome.or(byTestId(page, 'export-error'))).toBeVisible({ timeout: 20_000 });
-    expect(await diskFiles(page)).toEqual(before);
-    expect(await onDisk(page, EXPORT)).toBe(row.seeded);
+    await expectNothingWritten(page, { before, isSeeded: row.isSeeded });
     await withheld(page);
     await expect(byTestId(page, 'export-choose-folder')).toBeFocused();
     await expect(byTestId(page, 'export-error')).toHaveCount(0);
     await expect(byTestId(page, 'export-result')).toHaveCount(0);
     expect((await readProbe(page)).picks).toBe(0);
-    expect(await diskFiles(page)).toEqual(before);
-    expect(await onDisk(page, EXPORT)).toBe(row.seeded);
+    await expectNothingWritten(page, { before, isSeeded: row.isSeeded });
     expect((await readProbe(page)).writes.filter((write) => write.startsWith(DIR))).toEqual([]);
   });
 }
@@ -255,7 +274,7 @@ for (const { folder, warns } of S4) {
     }
 
     await offered(page, folder);
-    // SVG: it needs no contracts file from the folder (G-10)
+    // SVG: it needs no contracts file from the folder
     await byTestId(page, 'export-format-svg').click();
     await byTestId(page, 'export-run').click();
     await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 30_000 });

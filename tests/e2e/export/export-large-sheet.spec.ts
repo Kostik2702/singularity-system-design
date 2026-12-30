@@ -1,6 +1,5 @@
 /// <reference lib="dom" />
-// SSD-198, S-11, S-12 и G-16: PNG схемы, где всё в пределах ±8000, не ужимается и не обрезан. Плотность
-// меряется по самим пикселям: узел шириной 184 и расстояние между узлами, а не размер файла.
+// The PNG of a schema within ±8000 is neither shrunk nor cut: density is measured on the pixels, not on the file size.
 import { expect, test, type Page } from '@playwright/test';
 import { sheetText, type Sheet } from '@tests/e2e/canvas/sheet-limit-support';
 import {
@@ -20,15 +19,15 @@ const LONG = 'Очень длинная подпись связи, она зан
 interface Seen {
   width: number;
   height: number;
-  /** Рамки узлов: сплошные прямоугольники цвета узла, px картинки. */
+  /** Node frames: solid rectangles of the node colour, picture px. */
   nodes: { left: number; top: number; width: number; height: number }[];
-  /** Крайние точки всего нарисованного, кроме точек сетки. */
+  /** The outermost points of everything drawn, grid dots aside. */
   ink: { left: number; right: number; top: number; bottom: number };
-  /** Длина нижней стороны рамки штампа. */
+  /** The length of the bottom side of the title block frame. */
   stamp: number;
 }
 
-/** Узлы ищутся по цвету их заливки: он взят из страницы, а подписи и штамп залиты цветом листа. */
+/** Nodes are found by their fill colour taken from the page: the labels and the title block use the sheet colour. */
 async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
   return page.evaluate(
     async ({ bytes, fill }) => {
@@ -54,28 +53,59 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
           Math.abs(px[i + 1]! - channels[1]!) +
           Math.abs(px[i + 2]! - channels[2]!) <=
         margin;
-      // фон - самый частый цвет
-      const counts = new Map<number, number>();
+      // the background is the most frequent colour
+      const mostFrequent = () => {
+        const counts = new Map<number, number>();
 
-      for (let i = 0; i < px.length; i += 4) {
-        const color = (px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!;
+        for (let i = 0; i < px.length; i += 4) {
+          const color = (px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!;
 
-        counts.set(color, (counts.get(color) ?? 0) + 1);
-      }
-
-      let background = 0;
-      let most = 0;
-
-      for (const [color, count] of counts) {
-        if (count > most) {
-          [background, most] = [color, count];
+          counts.set(color, (counts.get(color) ?? 0) + 1);
         }
-      }
 
+        let background = 0;
+        let most = 0;
+
+        for (const [color, count] of counts) {
+          if (count > most) {
+            [background, most] = [color, count];
+          }
+        }
+
+        return background;
+      };
+
+      const background = mostFrequent();
       const back = [background >> 16, (background >> 8) & 255, background & 255];
       const ink = { left: width, right: -1, top: height, bottom: -1 };
       const nodes: { left: number; top: number; width: number; height: number }[] = [];
       let stamp = { length: 0, y: 0 };
+
+      // a run that continues a rectangle of the lines above widens it, another one starts a new node
+      const addRun = (left: number, { x, y, run }: { x: number; y: number; run: number }) => {
+        const known = nodes.find(
+          (node) => Math.abs(node.left - left) <= 12 && y - (node.top + node.height) <= 60,
+        );
+
+        if (!known) {
+          nodes.push({ left, top: y, width: run, height: 1 });
+
+          return;
+        }
+
+        const right = Math.max(known.left + known.width, x);
+
+        known.left = Math.min(known.left, left);
+        known.width = right - known.left;
+        known.height = y - known.top + 1;
+      };
+
+      const addInk = (x: number, y: number) => {
+        ink.left = Math.min(ink.left, x);
+        ink.right = Math.max(ink.right, x);
+        ink.top = Math.min(ink.top, y);
+        ink.bottom = Math.max(ink.bottom, y);
+      };
 
       for (let y = 0; y < height; y++) {
         let run = 0;
@@ -85,13 +115,10 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
         for (let x = 0; x <= width; x++) {
           const i = (y * width + x) * 4;
 
-          // точки сетки бледнее линий и текста
+          // grid dots are paler than lines and text
           if (x < width && !near(i, back, 90)) {
             line++;
-            ink.left = Math.min(ink.left, x);
-            ink.right = Math.max(ink.right, x);
-            ink.top = Math.min(ink.top, y);
-            ink.bottom = Math.max(ink.bottom, y);
+            addInk(x, y);
           } else {
             line = 0;
           }
@@ -104,32 +131,19 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
           }
 
           if (run >= 100) {
-            const left = x - run;
-            const known = nodes.find(
-              (node) => Math.abs(node.left - left) <= 12 && y - (node.top + node.height) <= 60,
-            );
-
-            if (known) {
-              const right = Math.max(known.left + known.width, x);
-
-              known.left = Math.min(known.left, left);
-              known.width = right - known.left;
-              known.height = y - known.top + 1;
-            } else {
-              nodes.push({ left, top: y, width: run, height: 1 });
-            }
+            addRun(x - run, { x, y, run });
           }
 
           run = 0;
         }
 
-        // самая нижняя строка с длинной линией - нижняя сторона рамки штампа
+        // the lowest row with a long line is the bottom side of the title block frame
         if (longest >= 200) {
           stamp = { length: longest, y };
         }
       }
 
-      // клетки штампа залиты цветом узла: они у нижней стороны рамки, узлы выше штампа
+      // title block cells have the node fill: they sit at the bottom side of the frame, nodes are above the block
       const cell = (node: { top: number; height: number }) =>
         stamp.y - (node.top + node.height) < 20;
 
@@ -145,6 +159,18 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
   );
 }
 
+async function nodeFill(page: Page, sheet: Sheet): Promise<string> {
+  // a sheet without nodes has no fill to look for: a colour nothing is painted with
+  if (sheet.nodes.length === 0) {
+    return 'rgb(1, 2, 3)';
+  }
+
+  return page
+    .getByTestId('canvas-node')
+    .first()
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
+}
+
 async function picture(page: Page, sheet: Sheet): Promise<{ seen: Seen; bytes: number[] }> {
   await seedProjects(page, [
     {
@@ -157,13 +183,7 @@ async function picture(page: Page, sheet: Sheet): Promise<{ seen: Seen; bytes: n
     },
   ]);
   await openSeeded(page, 'Large', 'Limit');
-  const fill =
-    sheet.nodes.length === 0
-      ? 'rgb(1, 2, 3)'
-      : await page
-          .getByTestId('canvas-node')
-          .first()
-          .evaluate((element) => getComputedStyle(element).backgroundColor);
+  const fill = await nodeFill(page, sheet);
 
   await runExport(page, 'Текущая схема', 'png');
   const files = await writtenFiles(page, '.png');
@@ -175,7 +195,7 @@ async function picture(page: Page, sheet: Sheet): Promise<{ seen: Seen; bytes: n
   return { seen: await look(page, bytes, fill), bytes };
 }
 
-/** Рамка узла в 1 точку листа снаружи заливки с каждой стороны. */
+/** A node frame of 1 sheet point outside the fill on every side. */
 const BORDER = 2;
 
 const CASES: {
@@ -298,7 +318,7 @@ test.describe('S-11 PNG самой большой схемы не ужимает
         );
       }
 
-      // у краёв картинки чисто: ничего не упёрлось в край. В G-16 поля нет: подпись стоит вплотную
+      // the picture edges are clean: nothing hit an edge. With `least` of 1 there is no margin: a label stands flush
       if (testCase.least === 1) {
         expect(seen.ink.left).toBeGreaterThan(0);
         expect(seen.ink.right).toBeLessThan(seen.width - 1);
@@ -329,7 +349,7 @@ test.describe('S-11 PNG самой большой схемы не ужимает
 });
 
 test.describe('S-12 лист не больше 8192 рисуется в прежней рамке, с запасом', () => {
-  // ширина: (размах узлов) x 1,25 + 96, не меньше 352; плотность 2
+  // width: (span of the nodes) x 1.25 + 96, at least 352; density 2
   for (const [name, sheet, width] of [
     [
       'обычная',

@@ -1,7 +1,4 @@
-// SSD-354 (UX-14): PNG-экспорт повторяет текущую тему приложения — светлая тема даёт светлый лист,
-// тёмная — тёмный; сетка остаётся, лист со штампом. Ожидаемые цвета записаны руками по tokens.css
-// (светлая: --color-canvas #eef0f3, --color-grid #c3c9d2; тёмная: #1a1d22, #343a44), а не взяты у кода.
-// SSD-358: точки сетки в PNG — цвета --color-grid темы (±2 по каналу), как на экране, а не чёрные.
+// See docs/code/testing.md, "tests/e2e/export: theme of the PNG".
 import { expect, test, type Page } from '@playwright/test';
 import {
   openSeeded,
@@ -51,20 +48,20 @@ interface Analysis {
   width: number;
   height: number;
   corner: Rgb;
-  /** Остальные три угла: правый верхний, левый нижний, правый нижний. */
+  /** The other three corners: top right, bottom left, bottom right. */
   otherCorners: Rgb[];
   darkShare: number;
-  /** Пиксели в левом верхнем углу (там узлов нет), заметно отличные от цвета листа: точки сетки. */
+  /** Pixels of the top left corner (no nodes there) clearly unlike the sheet colour: grid dots. */
   gridInk: number;
-  /** Самый далёкий от цвета листа пиксель в том же углу: центр точки сетки, её цвет. */
+  /** The pixel of that corner farthest from the sheet colour: the centre of a grid dot, its colour. */
   gridDot: Rgb;
-  /** Пиксели правого нижнего угла (полоса штампа), заметно отличные от цвета листа. */
+  /** Pixels of the bottom right corner (the title block band) clearly unlike the sheet colour. */
   stampInk: number;
-  /** Пиксели в полосе штампа слева от штампа (поле листа): контроль, штампа там нет. */
+  /** Pixels of the band left of the title block (the sheet margin): the control, there is no block there. */
   controlInk: number;
 }
 
-/** Декодирует PNG в странице и считает числа, по которым проверяется тема. */
+/** Decodes the PNG in the page and counts the numbers the theme is checked by. */
 async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analysis> {
   return page.evaluate(
     async ([data, cssVariables]) => {
@@ -92,8 +89,8 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
         }
       }
 
-      // Штамп: нижние 112 css-px листа (28 * 4) при pixelRatio 2 = 224 px, правая треть.
-      const inkIn = (x0: number, y0: number, x1: number, y1: number) => {
+      // The title block: the bottom 112 css px of the sheet (28 * 4), at pixelRatio 2 that is 224 px, the right third.
+      const inkIn = ({ x0, y0, x1, y1 }: { x0: number; y0: number; x1: number; y1: number }) => {
         let count = 0;
 
         for (let y = y0; y < y1; y += 1) {
@@ -144,10 +141,10 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
           return [px[i]!, px[i + 1]!, px[i + 2]!] as Rgb;
         }),
         darkShare: dark / (width * height),
-        gridInk: inkIn(0, 0, 100, 100),
+        gridInk: inkIn({ x0: 0, y0: 0, x1: 100, y1: 100 }),
         gridDot: gridDot as Rgb,
-        stampInk: inkIn(x0, height - band, width, height),
-        controlInk: inkIn(0, height - 20, 20, height),
+        stampInk: inkIn({ x0, y0: height - band, x1: width, y1: height }),
+        controlInk: inkIn({ x0: 0, y0: height - 20, x1: 20, y1: height }),
       };
     },
     [bytes, canvas] as const,
@@ -202,6 +199,30 @@ function expectRgb(actual: Rgb, expected: Rgb, what: string): void {
   }
 }
 
+function expectCorners(png: Analysis, canvas: Rgb): void {
+  expectRgb(png.corner, canvas, 'левый верхний пиксель');
+  png.otherCorners.forEach((color, index) => expectRgb(color, canvas, `угол ${index + 2}`));
+}
+
+function expectGridDots(png: Analysis, mode: Mode): void {
+  // the grid is there: a corner without nodes has dots, and their colour is --color-grid of the theme, as on screen
+  expect(png.gridInk, 'точки сетки в левом верхнем углу').toBeGreaterThan(0);
+  expectRgb(png.gridDot, GRID[mode], 'цвет точки сетки');
+}
+
+async function expectLiveGridUntouched(page: Page): Promise<void> {
+  const dots = await page.evaluate(() =>
+    [...document.querySelectorAll<SVGElement>('.react-flow pattern circle')].map(
+      (element) => element.getAttribute('style') ?? '',
+    ),
+  );
+
+  expect(dots.length, 'контроль: кружок сетки в живом холсте найден').toBeGreaterThan(0);
+  dots.forEach((dot) =>
+    expect(dot, 'инлайн-стиль кружка после экспорта').not.toMatch(/fill|stroke/),
+  );
+}
+
 test.describe('PNG-экспорт повторяет тему приложения', () => {
   for (const mode of ['light', 'dark'] as const) {
     test(`${mode}: угол картинки — цвет листа темы, сетка и штамп на месте`, async ({ page }) => {
@@ -211,11 +232,8 @@ test.describe('PNG-экспорт повторяет тему приложени
       const other: Mode = mode === 'light' ? 'dark' : 'light';
       const png = await analyse(page, await exportPng(page), CANVAS[mode]);
 
-      expectRgb(png.corner, CANVAS[mode], 'левый верхний пиксель');
-      png.otherCorners.forEach((color, index) =>
-        expectRgb(color, CANVAS[mode], `угол ${index + 2}`),
-      );
-      // контроль: ожидание отличается от цвета листа другой темы, значит проверка различает темы
+      expectCorners(png, CANVAS[mode]);
+      // control: the expectation differs from the sheet colour of the other theme, so the check tells the themes apart
       expect(Math.abs(CANVAS[mode][0] - CANVAS[other][0])).toBeGreaterThan(60);
       expect(await liveCanvas(page), 'живая переменная темы совпадает с ожиданием').toBe(
         mode === 'light' ? '#eef0f3' : '#1a1d22',
@@ -227,26 +245,16 @@ test.describe('PNG-экспорт повторяет тему приложени
         expect(png.darkShare, 'контроль: в тёмной теме тёмных много').toBeGreaterThan(0.5);
       }
 
-      // Сетка есть: в углу без узлов есть точки, и их цвет — --color-grid темы, как на экране (SSD-358).
-      expect(png.gridInk, 'точки сетки в левом верхнем углу').toBeGreaterThan(0);
-      expectRgb(png.gridDot, GRID[mode], 'цвет точки сетки');
-      // контроль: ожидание отличается от чёрного и от сетки другой темы, значит проверка их различает
+      expectGridDots(png, mode);
+      // control: the expectation differs from black and from the grid of the other theme, so the check tells them apart
       expect(Math.max(...GRID[mode]), 'сетка не чёрная').toBeGreaterThan(40);
       expect(Math.abs(GRID[mode][0] - GRID[other][0])).toBeGreaterThan(60);
       expect(await liveGrid(page), 'живая переменная сетки совпадает с ожиданием').toBe(
         mode === 'light' ? '#c3c9d2' : '#343a44',
       );
-      // захват идёт по листу вне экрана: живой холст он не трогает, инлайн-заливки там нет; контроль — кружки найдены
-      const dots = await page.evaluate(() =>
-        [...document.querySelectorAll<SVGElement>('.react-flow pattern circle')].map(
-          (element) => element.getAttribute('style') ?? '',
-        ),
-      );
-
-      expect(dots.length, 'контроль: кружок сетки в живом холсте найден').toBeGreaterThan(0);
-      dots.forEach((dot) =>
-        expect(dot, 'инлайн-стиль кружка после экспорта').not.toMatch(/fill|stroke/),
-      );
+      // the capture works on an off-screen sheet and leaves the live canvas with no inline fill; control: circles are
+      // found
+      await expectLiveGridUntouched(page);
       expect(png.stampInk, 'штамп в правом нижнем углу').toBeGreaterThan(0);
       expect(png.controlInk, 'контроль: в левом нижнем углу листа пусто').toBe(0);
     });
@@ -258,14 +266,14 @@ test.describe('PNG-экспорт повторяет тему приложени
     const first = await analyse(page, await exportPng(page), CANVAS.light);
 
     await setTheme(page, 'dark');
-    // второй экспорт добавляет второй файл в то же хранилище; берём последний по порядку записи
+    // the second export adds a second file to the same storage; the last one by writing order is taken
     await runExport(page, 'Текущая схема', 'png');
     const files = await writtenFiles(page, '.png');
     const second = await analyse(page, files[files.length - 1]!.bytes, CANVAS.dark);
 
     expectRgb(first.corner, CANVAS.light, 'первый экспорт, светлая тема');
     expectRgb(second.corner, CANVAS.dark, 'второй экспорт, тёмная тема');
-    // точки второго экспорта — сетка тёмной темы, а не залипшая заливка первого захвата
+    // the dots of the second export are the dark grid, not the fill stuck from the first capture
     expectRgb(first.gridDot, GRID.light, 'первый экспорт, точка сетки');
     expectRgb(second.gridDot, GRID.dark, 'второй экспорт, точка сетки');
   });

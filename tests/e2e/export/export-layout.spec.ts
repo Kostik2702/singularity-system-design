@@ -1,6 +1,4 @@
-// SSD-121, §5 «Экспорт», сквозные: вёрстка окна экспорта — ширина панели и строка «папка + кнопка выбора».
-// Кейсы: 1) панель 600 px при окне 1440×900; 2) путь и кнопка в одной строке, кнопка справа;
-// 3) длинный путь не выталкивает кнопку из строки и из панели; 4) при окне 500 px панель не шире окна.
+// See docs/code/testing.md, "tests/e2e/export: layout of the export window".
 import { expect, test } from '@playwright/test';
 import {
   boxOf,
@@ -14,7 +12,7 @@ import {
 
 test.use({ locale: 'ru-RU' });
 
-// Папка проекта задаёт путь экспорта по умолчанию: «<папка проекта>/export».
+// The project folder sets the default export path: "<project folder>/export".
 const LONG_FOLDER = `${'very-long-project-folder-segment-'.repeat(6)}end`;
 
 const PROJECTS: SeedProject[] = [
@@ -58,7 +56,8 @@ test.describe('Окно экспорта: вёрстка', () => {
     const panel = await boxOf(byTestId(page, 'export-panel'));
 
     expect(panel.width).toBeCloseTo(600, 0);
-    // контроль: маркер стоит на панели, а не на её части — внутри панели лежат и окно с содержимым, и строка папки
+    // control: the marker is on the panel and not on a part of it, so both the window content and the folder row are
+    // inside
     await expect(
       byTestId(page, 'export-panel').getByTestId('export-destination-row'),
     ).toBeVisible();
@@ -73,13 +72,13 @@ test.describe('Окно экспорта: вёрстка', () => {
     const button = await boxOf(byTestId(page, 'export-choose-folder'));
 
     expect(folder.height, 'контроль: путь короткий, в одну строку').toBeLessThan(row.height + 1);
-    // по вертикали рамки пути и кнопки пересекаются: кнопка не ушла под путь
+    // the frames of the path and the button overlap vertically: the button did not drop below the path
     expect(button.y).toBeLessThan(folder.y + folder.height);
     expect(folder.y).toBeLessThan(button.y + button.height);
-    // по горизонтали кнопка целиком правее пути
+    // horizontally the button is wholly right of the path
     expect(button.x).toBeGreaterThanOrEqual(folder.x + folder.width - 0.5);
 
-    // обе рамки лежат внутри строки
+    // both frames lie inside the row
     for (const box of [folder, button]) {
       expect(box.y).toBeGreaterThanOrEqual(row.y - 0.5);
       expect(box.y + box.height).toBeLessThanOrEqual(row.y + row.height + 0.5);
@@ -98,7 +97,7 @@ test.describe('Окно экспорта: вёрстка', () => {
     const row = await boxOf(byTestId(page, 'export-destination-row'));
     const folder = await boxOf(folderElement);
     const button = await boxOf(byTestId(page, 'export-choose-folder'));
-    // контроль: путь действительно длинный — переносится на несколько строк
+    // control: the path is really long and wraps onto several lines
     const lineHeight = await folderElement.evaluate((element) =>
       parseFloat(getComputedStyle(element).lineHeight),
     );
@@ -106,15 +105,15 @@ test.describe('Окно экспорта: вёрстка', () => {
     expect(folder.height, 'контроль: путь занял больше одной строки').toBeGreaterThan(
       lineHeight * 1.5,
     );
-    // кнопка в той же строке: рамки по вертикали пересекаются, по горизонтали кнопка правее пути
+    // the button is in the same row: the frames overlap vertically, horizontally the button is right of the path
     expect(button.y).toBeLessThan(folder.y + folder.height);
     expect(folder.y).toBeLessThan(button.y + button.height);
     expect(button.x).toBeGreaterThanOrEqual(folder.x + folder.width - 0.5);
-    // и целиком внутри строки и панели
+    // and wholly inside the row and the panel
     expect(button.x + button.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
     expect(button.x + button.width).toBeLessThanOrEqual(panel.x + panel.width + 0.5);
     expect(folder.x + folder.width).toBeLessThanOrEqual(panel.x + panel.width + 0.5);
-    // нет горизонтальной прокрутки панели
+    // no horizontal scroll of the panel
     const overflow = await byTestId(page, 'export-panel').evaluate((element) => ({
       scroll: element.scrollWidth,
       client: element.clientWidth,
@@ -132,7 +131,7 @@ test.describe('Окно экспорта: вёрстка', () => {
     expect(panel.width).toBeLessThanOrEqual(500);
     expect(panel.x).toBeGreaterThanOrEqual(-0.5);
     expect(panel.x + panel.width).toBeLessThanOrEqual(500.5);
-    // контроль: окно уже 600 px, то есть ограничение сработало
+    // control: the window is narrower than 600 px, so the limit did take effect
     expect(panel.width).toBeLessThan(600);
   });
 });

@@ -1,8 +1,5 @@
 /// <reference lib="dom" />
-// SSD-964: вся выгрузка на одном языке, том, что был в окне в миг нажатия «Экспортировать». Сценарии S-1…S-5
-// тикета и две смены подряд. Рукой сменить язык посреди выгрузки нельзя, поэтому его меняет вызов `setLanguage`
-// в странице, а миг держит задержанный файл, задержанное чтение хранилища или появление листа, не время.
-// Подписи сверяются со всеми строками файлов переводов на диске. Кейсы X20-X26: tests/export/TEST-CASES.md.
+// See docs/code/testing.md, "tests/e2e/export: one language per export".
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
@@ -29,7 +26,7 @@ test.use({ locale: 'en-US' });
 type Scope = 'currentDiagram' | 'wholeProject';
 type Tree = { [key: string]: string | Tree };
 
-/** Ключ -> строка обоих файлов языка: основного и контрактов. */
+/** Key to string of both locale files: the main one and the contracts one. */
 function strings(language: Language): Map<string, string> {
   const out = new Map<string, string>();
   const walk = (node: string | Tree, key: string): void => {
@@ -51,7 +48,7 @@ function strings(language: Language): Map<string, string> {
   return out;
 }
 
-/** Куски строк языка вокруг подстановок, в которых есть кириллица: названия в проекте теста английские. */
+/** The Cyrillic parts of a language's strings around placeholders: the names in the test project are English. */
 function pieces(language: 'ru' | 'uk'): string[] {
   return [
     ...new Set(
@@ -64,7 +61,7 @@ function pieces(language: 'ru' | 'uk'): string[] {
 
 const FOREIGN = [...pieces('uk'), ...pieces('ru')];
 
-/** Украинские и русские строки переводов, найденные в тексте файла. */
+/** The Ukrainian and Russian translation strings found in the text of a file. */
 function foreignIn(text: string): string[] {
   return FOREIGN.filter((piece) => text.includes(piece));
 }
@@ -93,12 +90,19 @@ const CONTRACTS = [
   'formMismatch',
 ].map((key) => `export.${key}`);
 
-/** Подписи языка, которых в файле нет; `contracts` - есть ли у схемы раздел контрактов. */
-function missing(text: string, language: Language, contracts: boolean): string[] {
-  return [
-    ...MARKDOWN.map((key) => mainText(language, key)),
-    ...(contracts ? CONTRACTS.map((key) => contractsText(language, key)) : []),
-  ].filter((label) => !text.includes(label));
+/** The labels of the language that the file lacks; `hasContracts`: whether the schema has a contracts section. */
+function missing(
+  text: string,
+  language: Language,
+  { hasContracts }: { hasContracts: boolean },
+): string[] {
+  const labels = MARKDOWN.map((key) => mainText(language, key));
+
+  if (hasContracts) {
+    labels.push(...CONTRACTS.map((key) => contractsText(language, key)));
+  }
+
+  return labels.filter((label) => !text.includes(label));
 }
 
 const EDGE = 'e1';
@@ -160,7 +164,7 @@ function contractsOf(index: number): string {
   });
 }
 
-/** Проект из трёх схем, открыта первая; `withContracts` - у каких схем есть контракты. */
+/** A project of three schemas, the first one open; `withContracts`: which schemas have contracts. */
 async function open(page: Page, withContracts: number[] = []): Promise<void> {
   const schemas = [1, 2, 3].map((index) => schema(index, withContracts.includes(index) ? 2 : 0));
 
@@ -179,7 +183,7 @@ function put(page: Page, path: string, text: string): Promise<void> {
   ] as const);
 }
 
-/** Меняет язык интерфейса так, как это делают «Настройки». */
+/** Changes the interface language the way Settings does. */
 async function speak(page: Page, language: Language): Promise<void> {
   await page.evaluate(async (next) => {
     const i18n = (await import(/* @vite-ignore */ '/src/i18n/index.ts' as string)) as {
@@ -193,7 +197,7 @@ async function speak(page: Page, language: Language): Promise<void> {
 
 type Held = Window & { __held?: { asked: number; release: () => void } };
 
-/** Чтение файла `path` из хранилища стоит до `release()`. */
+/** The read of `path` from the storage waits until `release()`. */
 async function holdRead(page: Page, path: string) {
   await page.evaluate(async (held) => {
     const url = '/src/storage/adapters/memory/memory-storage.ts';
@@ -229,12 +233,10 @@ function asText(file: Buffer): string {
   return file.toString('utf8');
 }
 
-/** Открывает окно на языке `language`, выбирает область и формат. */
+/** Opens the window in `language` and picks the scope and the format. */
 async function prepare(
   page: Page,
-  scope: Scope,
-  format: Format,
-  language: Language,
+  { scope, format, language }: { scope: Scope; format: Format; language: Language },
 ): Promise<void> {
   await byTestId(page, 'btn-export').click();
   await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
@@ -254,7 +256,7 @@ function outcome(page: Page): Promise<void> {
   });
 }
 
-/** Файлы хранилища с окончанием `suffix`: путь и base64. Массив чисел (`writtenFiles`) для трёх SVG идёт секунды. */
+/** The storage files ending in `suffix`: path and base64. A byte array (`writtenFiles`) takes seconds for three SVG. */
 function stored(page: Page, suffix: string): Promise<[string, string][]> {
   return page.evaluate((end) => {
     const snapshot = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
@@ -267,7 +269,7 @@ function stored(page: Page, suffix: string): Promise<[string, string][]> {
   }, suffix);
 }
 
-/** Ждёт конца удачной выгрузки, закрывает окно и возвращает записанные файлы: имя -> содержимое. */
+/** Waits for the export to succeed, closes the window and returns the written files: name to content. */
 async function exported(page: Page, format: Format) {
   await outcome(page);
   await expect(byTestId(page, 'export-error')).toHaveCount(0);
@@ -280,13 +282,13 @@ async function exported(page: Page, format: Format) {
   );
 }
 
-/** Контроль: та же выгрузка, начатая на украинском, вся украинская, и поиск чужих строк их видит. */
+/** Control: the same export started in Ukrainian is all Ukrainian, and the search for foreign strings sees them. */
 async function ukrainianControl(page: Page, scope: Scope, name: string): Promise<void> {
-  await prepare(page, scope, 'markdown', 'uk');
+  await prepare(page, { scope, format: 'markdown', language: 'uk' });
   await press(page);
   const text = asText((await exported(page, 'markdown')).get(name)!);
 
-  expect(missing(text, 'uk', true)).toEqual([]);
+  expect(missing(text, 'uk', { hasContracts: true })).toEqual([]);
   expect(foreignIn(text).length).toBeGreaterThan(CONTRACTS.length);
 }
 
@@ -305,7 +307,7 @@ test('X20 (S-1): язык сменился, пока ждали файл под�
     await route.continue();
   });
   await open(page, [1]);
-  await prepare(page, 'currentDiagram', 'markdown', 'en');
+  await prepare(page, { scope: 'currentDiagram', format: 'markdown', language: 'en' });
   await press(page);
   await expect.poll(() => asked).toBeGreaterThan(0);
   await speak(page, 'uk');
@@ -313,7 +315,7 @@ test('X20 (S-1): язык сменился, пока ждали файл под�
   const text = asText((await exported(page, 'markdown')).get('s1.md')!);
 
   expect(foreignIn(text)).toEqual([]);
-  expect(missing(text, 'en', true)).toEqual([]);
+  expect(missing(text, 'en', { hasContracts: true })).toEqual([]);
   await ukrainianControl(page, 'currentDiagram', 's1.md');
 });
 
@@ -323,7 +325,7 @@ test('X21 (S-2): язык сменился посреди выгрузки пр�
   await open(page, [3]);
   const second = await holdRead(page, '/projects/shop/schemas/s2.json');
 
-  await prepare(page, 'wholeProject', 'markdown', 'en');
+  await prepare(page, { scope: 'wholeProject', format: 'markdown', language: 'en' });
   await press(page);
   await second.asked();
   await speak(page, 'uk');
@@ -337,16 +339,17 @@ test('X21 (S-2): язык сменился посреди выгрузки пр�
   }
 
   for (const index of [1, 2, 3]) {
-    expect(missing(asText(files.get(`s${index}.md`)!), 'en', index === 3), `s${index}.md`).toEqual(
-      [],
-    );
+    expect(
+      missing(asText(files.get(`s${index}.md`)!), 'en', { hasContracts: index === 3 }),
+      `s${index}.md`,
+    ).toEqual([]);
   }
 
   expect(asText(files.get('index.md')!)).toContain(mainText('en', 'export.markdown.schemas'));
   await ukrainianControl(page, 'wholeProject', 's3.md');
 });
 
-/** Меняет язык в миг, когда в странице появился лист выгрузки с номером из `plan`. */
+/** Changes the language at the moment the page shows the export sheet with a number from `plan`. */
 function speakAtSheets(page: Page, plan: Record<number, Language>): Promise<void> {
   return page.evaluate(async (at) => {
     const i18n = (await import(/* @vite-ignore */ '/src/i18n/index.ts' as string)) as {
@@ -382,18 +385,18 @@ for (const [id, format, plan, last] of [
   }) => {
     await open(page);
 
-    // файлы языков уже в странице: смена случается в тот же миг, что и появление листа
+    // the locale files are already in the page: the switch happens at the same moment the sheet appears
     for (const language of ['ru', 'uk', 'en'] as const) {
       await speak(page, language);
     }
 
-    await prepare(page, 'wholeProject', format, 'en');
+    await prepare(page, { scope: 'wholeProject', format, language: 'en' });
     await press(page);
     const before = await exported(page, format);
 
     expect(before.size).toBe(3);
     await speakAtSheets(page, plan);
-    await prepare(page, 'wholeProject', format, 'en');
+    await prepare(page, { scope: 'wholeProject', format, language: 'en' });
     await press(page);
     const after = await exported(page, format);
 
@@ -411,12 +414,12 @@ for (const [id, format, plan, last] of [
 
     expect(changed.map(([name]) => name)).toEqual([]);
     expect(after.size).toBe(3);
-    // лист на экране и его штамп - на языке интерфейса
+    // the sheet on screen and its title block are in the interface language
     const stamp = await stampText(byTestId(page, 'title-block'));
 
     expect(stamp).toContain(mainText(last, 'editor.titleBlock.project'));
-    // контроль: выгрузка, начатая на новом языке, другая
-    await prepare(page, 'wholeProject', format, last);
+    // control: an export started in the new language is different
+    await prepare(page, { scope: 'wholeProject', format, language: last });
     await press(page);
     const own = await exported(page, format);
 
@@ -444,7 +447,7 @@ test('X24 (S-4): украинский файл контрактов не при�
   await open(page, [1]);
   const read = await holdRead(page, contractsPath(1));
 
-  await prepare(page, 'currentDiagram', 'markdown', 'en');
+  await prepare(page, { scope: 'currentDiagram', format: 'markdown', language: 'en' });
   await press(page);
   await read.asked();
   await speak(page, 'uk');
@@ -452,9 +455,9 @@ test('X24 (S-4): украинский файл контрактов не при�
   const text = asText((await exported(page, 'markdown')).get('s1.md')!);
 
   expect(foreignIn(text)).toEqual([]);
-  expect(missing(text, 'en', true)).toEqual([]);
-  // контроль: файл правда отказывает, украинская выгрузка без него не выходит
-  await prepare(page, 'currentDiagram', 'markdown', 'uk');
+  expect(missing(text, 'en', { hasContracts: true })).toEqual([]);
+  // control: the file does refuse, a Ukrainian export does not come out without it
+  await prepare(page, { scope: 'currentDiagram', format: 'markdown', language: 'uk' });
   await press(page);
   await outcome(page);
   await expect(byTestId(page, 'export-error')).toContainText(
@@ -470,7 +473,7 @@ test('X25 (S-5): контракты не прочитались после см�
   await put(page, contractsPath(2), '{"formatVersion": 1, "edges": [oops');
   const read = await holdRead(page, contractsPath(2));
 
-  await prepare(page, 'wholeProject', 'markdown', 'en');
+  await prepare(page, { scope: 'wholeProject', format: 'markdown', language: 'en' });
   await press(page);
   await read.asked();
   await speak(page, 'uk');
@@ -490,13 +493,13 @@ test('X26: язык сменился при открытом окне до на�
   page,
 }) => {
   await open(page, [1]);
-  await prepare(page, 'currentDiagram', 'markdown', 'en');
+  await prepare(page, { scope: 'currentDiagram', format: 'markdown', language: 'en' });
   await speak(page, 'uk');
   await settle(page);
   await press(page);
   const text = asText((await exported(page, 'markdown')).get('s1.md')!);
 
-  expect(missing(text, 'uk', true)).toEqual([]);
+  expect(missing(text, 'uk', { hasContracts: true })).toEqual([]);
 
   for (const key of MARKDOWN) {
     expect(text).not.toContain(`## ${mainText('en', key)}`);

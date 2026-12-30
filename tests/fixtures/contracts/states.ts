@@ -1,5 +1,5 @@
-// SSD-479 CT-T6: помощники состояний файла контрактов и экспорта для export-*/compat-* (веб-сборка, ?storage=session).
-// Повторяют приёмы faults-states.spec.ts (журнал ручки, вторая схема в project.json); ожидания — в самих тестах.
+// Helpers of contracts file states and export for the export and compatibility tests (web build, ?storage=session).
+// They repeat the techniques of faults-states.spec.ts; the expectations are in the tests.
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
@@ -43,7 +43,9 @@ export function put(page: Page, path: string, text: string) {
 export async function setAutosave(page: Page, { isOn }: { isOn: boolean }): Promise<void> {
   const autosaveSwitch = page.locator('[data-testid=autosave-switch]:visible').first();
 
-  if ((await autosaveSwitch.getAttribute('aria-checked')) !== String(isOn)) {
+  const checked = await autosaveSwitch.getAttribute('aria-checked');
+
+  if (checked !== String(isOn)) {
     await autosaveSwitch.click();
   }
 
@@ -56,7 +58,7 @@ export async function schemaIdOf(page: Page, contractsPath: string): Promise<str
   return (JSON.parse(content!) as { id: string }).id;
 }
 
-/** Мир, где по индексу схемы у связи 2 контракта, а файла C нет. */
+/** A world where the index of link 2 in the schema promises contracts and file C is absent. */
 export function promised(): World {
   return {
     ...tokenWorld(),
@@ -72,7 +74,7 @@ export async function enterAuth(page: Page): Promise<void> {
   await enterContracts(page);
 }
 
-/** Любая запись приложения переносит «диск» хранилища в снимок; правка листа — шаг схемы. */
+/** Any write of the application moves the storage "disk" into the snapshot; a sheet edit is a schema step. */
 export async function moveAndSaveSchema(page: Page, schemaPath: string): Promise<void> {
   const schemaBefore = await fileText(page, schemaPath);
 
@@ -95,7 +97,7 @@ export async function addPayments(
   { isClone = false }: { isClone?: boolean } = {},
 ): Promise<void> {
   await page.evaluate(
-    ([relativePath, copy]) => {
+    ([relativePath, isClone]) => {
       const KEY = 'ssd.web-storage.v1';
       const snap = JSON.parse(window.sessionStorage.getItem(KEY)!) as {
         nodes: { path: string; kind: string; data?: string }[];
@@ -121,16 +123,13 @@ export async function addPayments(
         (schemaNode) => schemaNode.path === `${dir}/${String(first['file'])}`,
       )!;
       const schema = JSON.parse(decode(firstNode.data!)) as Record<string, unknown>;
-      const body = copy
-        ? { ...schema, id: 'sch_payments', name: 'Payments' }
-        : {
-            ...schema,
-            id: 'sch_payments',
-            name: 'Payments',
-            edges: [],
-            nodes: [],
-            layout: { nodes: {}, edges: {} },
-          };
+      const renamed = { ...schema, id: 'sch_payments', name: 'Payments' };
+      let body: Record<string, unknown> = renamed;
+
+      if (!isClone) {
+        body = { ...renamed, edges: [], nodes: [], layout: { nodes: {}, edges: {} } };
+      }
+
       const path = `${dir}/${relativePath!}`;
       const node = snap.nodes.find((schemaNode) => schemaNode.path === path);
 
@@ -168,7 +167,7 @@ export interface ExportOutcome {
   names: string[];
 }
 
-/** Окно экспорта из текущего вида: область, формат, запуск; ждёт результат или ошибку, закрывает окно. */
+/** The export window from the current view: scope, format, run; waits for the result or the error and closes it. */
 export async function exportVia(
   page: Page,
   scope: 'currentDiagram' | 'wholeProject',
@@ -186,10 +185,8 @@ export async function exportVia(
   await expect(byTestId(page, 'export-result').or(byTestId(page, 'export-error'))).toBeVisible({
     timeout: 30_000,
   });
-  const error =
-    (await byTestId(page, 'export-error').count()) > 0
-      ? await byTestId(page, 'export-error').innerText()
-      : null;
+  const errorCount = await byTestId(page, 'export-error').count();
+  const error = errorCount > 0 ? await byTestId(page, 'export-error').innerText() : null;
   const success = await byTestId(page, 'export-success').count();
   const names = await byTestId(page, 'export-result-file').allTextContents();
 

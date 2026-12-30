@@ -1,5 +1,4 @@
-// SSD-478 CT-T5: S-01.6 — вид листа после возврата из контрактов совпадает с прежним до 1 px (x, y, масштаб),
-// выделение — связь выборки, и между показом листа и финальным видом нет промежуточного кадра с вписыванием (fitView).
+// See docs/code/testing.md, "tests/e2e/canvas: view of the sheet after contracts".
 import { expect, test, type Page } from '@playwright/test';
 import { canvasOf, byTestId } from '@tests/e2e/editor/support';
 import {
@@ -12,10 +11,18 @@ import {
 
 test.use({ locale: 'en-US' });
 
+type View = Awaited<ReturnType<typeof viewOf>>;
+
 async function zoomTo(page: Page, atLeast: number): Promise<void> {
   const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
 
-  for (let i = 0; i < 10 && (await viewOf(page)).zoom < atLeast; i++) {
+  for (let i = 0; i < 10; i++) {
+    const { zoom } = await viewOf(page);
+
+    if (zoom >= atLeast) {
+      break;
+    }
+
     await zoomIn.click();
   }
 }
@@ -23,12 +30,60 @@ async function zoomTo(page: Page, atLeast: number): Promise<void> {
 async function pan(page: Page, dx: number, dy: number): Promise<void> {
   const canvasBox = (await canvasOf(page).boundingBox())!;
   const x = canvasBox.x + canvasBox.width - 120;
-  const y = canvasBox.y + canvasBox.height - 80; // пустое место листа
+  const y = canvasBox.y + canvasBox.height - 80; // an empty place of the sheet
 
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + dx, y + dy, { steps: 8 });
   await page.mouse.up();
+}
+
+async function watchViewports(page: Page): Promise<void> {
+  // the observer of the viewport transform lives on the document and survives the sheet being created anew
+  await page.evaluate(() => {
+    const testWindow = window as unknown as { __viewports: string[] };
+
+    testWindow.__viewports = [];
+    const seen = () => {
+      const element = document.querySelector('.react-flow__viewport') as HTMLElement | null;
+
+      if (element) {
+        const transform = element.style.transform;
+
+        if (testWindow.__viewports[testWindow.__viewports.length - 1] !== transform) {
+          testWindow.__viewports.push(transform);
+        }
+      }
+    };
+
+    new MutationObserver(seen).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['style'],
+    });
+  });
+}
+
+function expectSameView(after: View, before: View): void {
+  expect(Math.abs(after.x - before.x), 'x').toBeLessThanOrEqual(1);
+  expect(Math.abs(after.y - before.y), 'y').toBeLessThanOrEqual(1);
+  expect(Math.abs(after.zoom - before.zoom), 'масштаб').toBeLessThan(0.005);
+}
+
+function expectFramesAt(seen: string[], before: View): void {
+  // every frame of the sheet already has the former view: there is no fitView in between
+  for (const transform of seen) {
+    const match = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(
+      transform,
+    )!;
+
+    expect(Math.abs(Number(match[1]) - before.x), `кадр ${transform}: x`).toBeLessThanOrEqual(1);
+    expect(Math.abs(Number(match[2]) - before.y), `кадр ${transform}: y`).toBeLessThanOrEqual(1);
+    expect(Math.abs(Number(match[3]) - before.zoom), `кадр ${transform}: масштаб`).toBeLessThan(
+      0.005,
+    );
+  }
 }
 
 test.describe('вид листа после возврата', () => {
@@ -48,58 +103,22 @@ test.describe('вид листа после возврата', () => {
     await enterContracts(page);
     await expect(page.locator('.react-flow')).toHaveCount(0);
 
-    // наблюдатель за transform области просмотра живёт на документе и переживёт пересоздание листа
-    await page.evaluate(() => {
-      const testWindow = window as unknown as { __viewports: string[] };
-
-      testWindow.__viewports = [];
-      const seen = () => {
-        const element = document.querySelector('.react-flow__viewport') as HTMLElement | null;
-
-        if (element) {
-          const transform = element.style.transform;
-
-          if (testWindow.__viewports[testWindow.__viewports.length - 1] !== transform) {
-            testWindow.__viewports.push(transform);
-          }
-        }
-      };
-
-      new MutationObserver(seen).observe(document.body, {
-        subtree: true,
-        childList: true,
-        attributes: true,
-        attributeFilter: ['style'],
-      });
-    });
+    await watchViewports(page);
     await page.getByRole('button', { name: 'Back to schema' }).click();
     await expect(canvasOf(page)).toBeVisible();
     await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
     const after = await viewOf(page);
 
-    expect(Math.abs(after.x - before.x), 'x').toBeLessThanOrEqual(1);
-    expect(Math.abs(after.y - before.y), 'y').toBeLessThanOrEqual(1);
-    expect(Math.abs(after.zoom - before.zoom), 'масштаб').toBeLessThan(0.005);
+    expectSameView(after, before);
     const seen = await page.evaluate(
       () => (window as unknown as { __viewports: string[] }).__viewports,
     );
 
     expect(seen.length, 'контроль: наблюдатель увидел появление листа').toBeGreaterThan(0);
 
-    // каждый кадр листа уже в прежнем виде: промежуточного fitView нет
-    for (const transform of seen) {
-      const match = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(
-        transform,
-      )!;
+    expectFramesAt(seen, before);
 
-      expect(Math.abs(Number(match[1]) - before.x), `кадр ${transform}: x`).toBeLessThanOrEqual(1);
-      expect(Math.abs(Number(match[2]) - before.y), `кадр ${transform}: y`).toBeLessThanOrEqual(1);
-      expect(Math.abs(Number(match[3]) - before.zoom), `кадр ${transform}: масштаб`).toBeLessThan(
-        0.005,
-      );
-    }
-
-    // выделение и панель
+    // the selection and the panel
     await expect(page.locator('[data-testid=canvas-edge][data-selected=true]')).toHaveCount(1);
     await expect(page.locator('[data-testid=canvas-edge][data-selected=true]')).toHaveAttribute(
       'data-edge-id',

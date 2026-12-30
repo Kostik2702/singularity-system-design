@@ -1,9 +1,8 @@
 /// <reference lib="dom" />
-// SSD-198, S-8 и S-9: новый узел и новый излом, когда на виду часть листа за границей (±8000, место ±7992).
+// A new node and a new bend while a part of the sheet beyond the limit (±8000, last place ±7992) is in view.
 import { expect, test, type Page } from '@playwright/test';
-import { canvasOf, nodes, byTestId } from '@tests/e2e/editor/support';
+import { canvasOf, nodes, byTestId, bendHandles, isOverlapping } from '@tests/e2e/editor/support';
 import {
-  bendElements,
   bendsAt,
   expectBends,
   openSheet,
@@ -58,7 +57,7 @@ test.describe('S-8 новый узел, когда лист прокручен �
         expect(Math.abs(spot.y), `y ${spot.y}`).toBeLessThanOrEqual(7992);
       }
 
-      // первый стоит на самой границе по каждой оси, по которой вид за ней
+      // the first node stands on the limit of every axis the view is beyond
       if (view.x !== 0) {
         expect(Math.abs(places[0]!.x)).toBe(7992);
       }
@@ -105,36 +104,43 @@ test.describe('S-8 новый узел у границы: не в чужой т�
       await openSheet(page, { nodes: [{ id: 'A', x: 0, y: 0 }] });
       const canvasBox = (await canvasOf(page).boundingBox())!;
       const box = (await byTestId(page, 'title-block').boundingBox())!;
-      const left = side === 'левая';
+      const isLeft = side === 'левая';
 
-      // граница проходит так, что узел, прижатый к ней после выбора места, лёг бы под штамп
+      // the limit runs so that a node pressed to it after the place is chosen would lie under the title block
       await panTo(
         page,
-        left ? { x: -7992, y: 0 } : { x: 0, y: -7992 },
-        left ? { x: canvasBox.width - 250, y: 100 } : { x: 300, y: canvasBox.height - 90 },
+        isLeft ? { x: -7992, y: 0 } : { x: 0, y: -7992 },
+        isLeft ? { x: canvasBox.width - 250, y: 100 } : { x: 300, y: canvasBox.height - 90 },
       );
       await item(page).dragTo(canvasOf(page), {
-        targetPosition: left
+        targetPosition: isLeft
           ? { x: canvasBox.width - 420, y: canvasBox.height - 60 }
           : { x: canvasBox.width - 150, y: canvasBox.height - 200 },
       });
       await expect(nodes(page)).toHaveCount(2);
       const bounds = (await nodes(page).last().boundingBox())!;
-      const over =
-        bounds.x < box.x + box.width &&
-        box.x < bounds.x + bounds.width &&
-        bounds.y < box.y + box.height &&
-        box.y < bounds.y + bounds.height;
+      const isCovering = isOverlapping(bounds, box);
 
-      expect(over, 'узел под штампом').toBe(false);
+      expect(isCovering, 'узел под штампом').toBe(false);
     });
   }
 });
 
-// Точка первой строки - на отвесном начале линии (x = 15000 + 92): при равных сдвигах линия выходит вниз.
+// The point of the first row is on the vertical start of the line (x = 15000 + 92): with equal shifts it leaves
+// downwards.
 test.describe('S-9 новый излом на линии за границей', () => {
   const line = (page: Page) =>
     page.locator('.react-flow__edge-path').first().getAttribute('d') as Promise<string>;
+
+  async function expectBendOnLine(page: Page, at: Point): Promise<void> {
+    const [spot] = await bendsAt(page);
+
+    expect(spot!.y, 'излом на линии').toBe(32);
+    expect(Math.abs(spot!.x - at.x)).toBeLessThanOrEqual(6);
+    const xs = (await line(page)).match(/-?[\d.]+/g)!.map(Number);
+
+    expect(xs.filter((_, i) => i % 2 === 1).every((y) => y === 32)).toBe(true);
+  }
 
   for (const [firstPoint, secondPoint, at, bend] of [
     [
@@ -163,23 +169,17 @@ test.describe('S-9 новый излом на линии за границей',
       });
       await panTo(page, firstPoint, { x: 60, y: 60 });
       await pickEdge(page, 'e1');
-      await expect(bendElements(page)).toHaveCount(0);
+      await expect(bendHandles(page)).toHaveCount(0);
       const before = await line(page);
       const spot = await toScreen(page, at);
 
       await page.mouse.dblclick(spot.x, spot.y);
-      await expect(bendElements(page)).toHaveCount(1);
+      await expect(bendHandles(page)).toHaveCount(1);
 
-      if (bend !== null) {
-        await expectBends(page, [bend]);
+      if (bend === null) {
+        await expectBendOnLine(page, at);
       } else {
-        const [spot] = await bendsAt(page);
-
-        expect(spot!.y, 'излом на линии').toBe(32);
-        expect(Math.abs(spot!.x - at.x)).toBeLessThanOrEqual(6);
-        const xs = (await line(page)).match(/-?[\d.]+/g)!.map(Number);
-
-        expect(xs.filter((_, i) => i % 2 === 1).every((y) => y === 32)).toBe(true);
+        await expectBends(page, [bend]);
       }
 
       const saved = await save(page);
@@ -188,7 +188,7 @@ test.describe('S-9 новый излом на линии за границей',
       expect(saved.nodes.A).toEqual(firstPoint);
       expect(saved.nodes.B).toEqual(secondPoint);
       await undoOnly(page);
-      await expect(bendElements(page)).toHaveCount(0);
+      await expect(bendHandles(page)).toHaveCount(0);
       expect(await line(page), 'линия прежняя').toBe(before);
       await expect(byTestId(page, 'btn-redo')).toBeEnabled();
     });

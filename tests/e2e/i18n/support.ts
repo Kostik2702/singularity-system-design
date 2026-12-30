@@ -1,5 +1,5 @@
-// SSD-900 (тестер): помощники сценариев смены языка: задержанный или отказавший файл перевода, журнал кадров,
-// выбор языка в «Настройках». Ожидаемые строки читаются из файлов переводов на диске, а не из загрузчика.
+// Helpers of the language switch scenarios: a held or refused locale file, a frame log, the choice in Settings.
+// Expected strings are read from the locale files on disk, not from the loader.
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { EDGE_LABEL, NODE_LABEL, byTestId } from '@tests/e2e/editor/support';
@@ -26,12 +26,16 @@ const contracts = Object.fromEntries(
 ) as Record<Language, Tree>;
 
 function at(tree: Tree, key: string): string {
-  return key
-    .split('.')
-    .reduce<string | Tree>((node, part) => (node as Tree)[part]!, tree) as string;
+  let node: string | Tree = tree;
+
+  for (const part of key.split('.')) {
+    node = (node as Tree)[part]!;
+  }
+
+  return node as string;
 }
 
-/** Строка основного перевода и перевода контрактов, как она записана в файле языка. */
+/** A string of the main or the contracts translation as the locale file has it. */
 export function mainText(language: Language, key: string): string {
   return at(main[language], key);
 }
@@ -40,14 +44,14 @@ export function contractsText(language: Language, key: string): string {
   return at(contracts[language], key);
 }
 
-/** Не перевод: названия типов английские во всех языках, а название схемы - данные человека. */
+/** Not translation: type names are English in every language, and a schema name is the person's data. */
 const NOT_TEXT = new Set<string>([
   ...Object.values(NODE_LABEL),
   ...Object.values(EDGE_LABEL),
   'Diagram 1',
 ]);
 
-/** Каждая строка без подстановок -> языки, в файлах которых она есть. */
+/** Every string without placeholders, mapped to the languages whose files have it. */
 function dictionary(): Record<string, Language[]> {
   const found = new Map<string, Set<Language>>();
   const walk = (language: Language, node: string | Tree): void => {
@@ -70,12 +74,12 @@ function dictionary(): Record<string, Language[]> {
 }
 
 export interface Gate {
-  /** Сколько раз файл запрошен. */
+  /** How many times the file was asked for. */
   reads(): number;
   release(): void;
   set(mode: 'hold' | 'abort' | 'pass'): void;
 }
-/** Файл перевода стоит до `release()`; `abort` - отказывает, `pass` - приходит сразу. */
+/** The locale file waits until `release()`; `abort` refuses it, `pass` lets it through at once. */
 export async function gate(
   page: Page,
   kind: 'main' | 'contracts',
@@ -114,12 +118,12 @@ export async function gate(
 
 export interface Frame {
   language: string;
-  /** Языки текстов экрана, которых нет в языке `lang`: «текст» и его языки. */
+  /** Languages of screen texts that are absent from language `lang`: the text and its languages. */
   foreign: string[];
-  /** Сколько текстов экрана узнано по файлам переводов. */
+  /** How many screen texts were recognised by the locale files. */
   known: number;
   said: string | null;
-  /** Первый вход в «Контракты»: от нажатия до первого кадра с видом, и на странице нет ни одного текста. */
+  /** The first entry into "Contracts": from the press to the first frame with the view, with no text on the page. */
   blank: boolean;
 }
 interface Watch {
@@ -130,8 +134,8 @@ interface Watch {
 type Watched = Window & { __watch?: Watch };
 
 /**
- * Журнал: каждый кадр (только при изменении), каждая запись `<html lang>` и каждый переход фокуса. В кадре
- * любой текст и `aria-label` экрана сверяется с файлами всех языков.
+ * The log: every frame (only on change), every write of `<html lang>` and every focus move. In a frame each text and
+ * `aria-label` of the screen is checked against the files of all languages.
  */
 export async function watch(page: Page): Promise<void> {
   await page.evaluate((dict) => {
@@ -211,10 +215,8 @@ export function watched(page: Page): Promise<Watch> {
 }
 
 /**
- * Кадры, где виден язык кроме `<html lang>`; пустой журнал - ошибка, а не «таких нет».
- * `firstEntry` - вид «Контракты» впервые открывают под журналом: пока грузится его код (`React.lazy`), на
- * странице может не быть ни одного текста (SSD-980). Только такие кадры (`blank`) не проверяются на число
- * узнанных текстов.
+ * Frames showing a language other than `<html lang>`; an empty log is an error, not "none". `firstEntry`: the view is
+ * first opened under the log, and while its code loads a frame may hold no text: only those are not counted.
  */
 export async function mixedFrames(
   page: Page,
@@ -229,7 +231,7 @@ export async function mixedFrames(
   return frames.filter((frame) => frame.foreign.length > 0);
 }
 
-/** Десять отрисованных кадров: смена, которая могла случиться, уже случилась бы. */
+/** Ten painted frames: a change that could happen would have happened. */
 export function settle(page: Page): Promise<void> {
   return page.evaluate(async () => {
     for (let i = 0; i < 10; i++) {
@@ -246,7 +248,7 @@ export function said(page: Page): Locator {
   return byTestId(page, 'contracts-announcement');
 }
 
-/** Кнопка возврата вида: первая в нём. */
+/** The back button of the view: the first one in it. */
 export function backButton(page: Page): Locator {
   return view(page).locator('[data-focus=back]').first();
 }
@@ -281,7 +283,7 @@ export async function expectLanguage(page: Page, language: Language): Promise<vo
   await expect(htmlLanguage(page)).toHaveAttribute('lang', language);
 }
 
-/** Записи консоли о файле языка и необработанные отказы. */
+/** Console records about a locale file and unhandled refusals. */
 export function complaints(
   page: Page,
   language: Language,
@@ -298,7 +300,7 @@ export function complaints(
   return out;
 }
 
-/** Сырые ключи перевода контрактов на экране: текст или `aria-label`, равный ключу, а не строке. */
+/** Raw contracts translation keys on screen: a text or `aria-label` equal to the key instead of the string. */
 export async function rawKeys(page: Page): Promise<string[]> {
   const keys: string[] = [];
   const walk = (node: string | Tree, path: string[]): void => {

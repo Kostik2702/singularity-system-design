@@ -181,3 +181,74 @@ an action, and every run goes once more with contracts of an edge that no sheet 
 contracts: that of an unedited X that is gone, when it finds the sheet of X on the disk. Each case that a rule lets
 through is counted by `note('let: …')`. A failure is cut down to the shortest run. `ACC_RUNS` and `ACC_SEED` ask for more
 runs, `ACC_ONLY` for some runs by number, `ACC_COUNTS` prints the counters.
+
+## tests/e2e/canvas: forced colors
+
+The sheet, the bars over it and the sheet picture in the high contrast mode (`forced-colors: active`). The expected
+colour is taken from a sample painted with the same system colour inside the same container (`Highlight` is
+translucent and differs inside the sheet), not from a number. Each colour is compared twice: as computed and by the
+points of a screenshot. Chromium emulates the mode; the look outside the mode is not held by this set.
+
+## tests/e2e/canvas: sheet limit
+
+The yellow bar with the number of nodes and bends beyond the sheet limit of 8000: opening, edits that change the
+number, its cross and the neighbouring bars. Texts and numbers are counted by hand.
+
+## tests/e2e/canvas: view of the sheet after contracts
+
+After going back from the contracts view the sheet view matches the former one within 1 px (x, y, zoom), the
+sampled link stays selected, and no frame with a fitted view shows between the sheet and the final view.
+
+## tests/e2e/export: links with bends
+
+A link whose bends lie far from the nodes is wholly visible in the real PNG and SVG of the export window; without
+bends, or with bends inside the node frame, the picture frame is unchanged. The oracle is counted by hand from the
+layout: sheet width W = span_x*1.25 + 96, height above the title block H = span_y*1.25 + 96 (at least 352 by 192),
+where span is the node span or twice the reach of the farthest bend from the centre of the node frame. The canvas
+fits the nodes at zoom 1 in the middle, so a sheet point (x, y) lies at (W/2 + x - cx, H/2 + y - cy). A node is
+184 by 64 and a PNG has pixel ratio 2. Cases: W1 bend above (row y=-600, x 240..424), W2 below (y=700), W3 left
+(column x=-600), W4 right (x=800), W5 bends inside the node frame (926 by 192), W6 no bends (926 by 192, no ink
+where the far segment would be: the detector control).
+
+## tests/e2e/export: ellipsis of a cut name
+
+A node name cut in the exported picture ends with an ellipsis on its second line, as on the sheet. Checked twice:
+the SVG carries the line clamp rule and embedded fonts and, drawn in a page, has no capital tops at the right of the
+second line; the PNG shows the same. The first line is the control.
+
+## tests/e2e/export: layout of the export window
+
+The panel is 600 px wide in a 1440 by 900 window; the folder path and the choose button share a row, the button on
+the right; a long path does not push the button out of the row or the panel; at a 500 px window the panel is not
+wider than the window.
+
+## tests/e2e/export: theme of the PNG
+
+The PNG follows the current application theme: a light theme gives a light sheet, a dark one a dark sheet, with the
+grid dots in the grid colour of the theme and the title block. Expected colours are written by hand from tokens.css
+(light: --color-canvas #eef0f3, --color-grid #c3c9d2; dark: #1a1d22, #343a44), grid dots within 2 per channel.
+
+## tests/e2e/export: export window
+
+The export window in the web build with `?storage=session`: projects are put into the snapshot before loading and
+the written files are read back from it. Case numbers X2 and X8-X19 are those of tests/export/TEST-CASES.md.
+
+## tests/e2e/export: folder of another project
+
+The folder of the open project holds another project: the window "Export" must not offer a folder inside it, nor
+write there. The built application with a fake Tauri; the texts are typed by hand.
+
+## tests/e2e/export: one language per export
+
+A whole export is in the language the window had at the press of "Export", including two switches in a row. A person
+cannot switch during an export, so `setLanguage` is called in the page, and the moment is held by a delayed file, a
+delayed storage read or the appearance of the sheet, not by time. Labels are compared with every string of the
+locale files on disk. Cases X20-X26: tests/export/TEST-CASES.md.
+
+## tests/e2e/export: PNG the browser refuses
+
+The browser refuses to decode or load the intermediate picture: the PNG export ends with a failure instead of
+waiting for ever. The answers are faked: `HTMLImageElement.prototype.decode`, the `src` setter and
+`requestAnimationFrame` are replaced in the page. No hashes here: an export is compared with itself and with a
+drawing the page makes from the SVG export of the same schema. The limit on the decode time has unit tests in
+src/export/image/export-image.test.ts.

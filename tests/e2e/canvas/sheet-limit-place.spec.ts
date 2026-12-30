@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
-// SSD-198, S-8: место нового узла у границы листа со всех сторон, в углах, в трёх масштабах и много раз подряд.
+// The place of a new node at the sheet limit: every side, the corners, three zooms and many times in a row.
 import { expect, test, type Page } from '@playwright/test';
-import { canvasOf, nodes, byTestId } from '@tests/e2e/editor/support';
+import { canvasOf, nodes, byTestId, isOverlapping } from '@tests/e2e/editor/support';
 import { openSheet, panTo, save, type Point } from './sheet-limit-support';
 
 test.use({ locale: 'en-US' });
@@ -17,7 +17,7 @@ function item(page: Page, kind: Kind = 'service') {
 type How = 'щелчок' | 'Enter' | 'бросок';
 const HOW: How[] = ['щелчок', 'Enter', 'бросок'];
 
-/** Где граница: -1 слева или сверху, 1 справа или снизу, 0 - по этой оси её на виду нет. */
+/** Where the limit is: -1 left or top, 1 right or bottom, 0 means it is not in view on this axis. */
 const SIDES: [string, -1 | 0 | 1, -1 | 0 | 1][] = [
   ['слева', -1, 0],
   ['сверху', 0, -1],
@@ -29,7 +29,11 @@ const SIDES: [string, -1 | 0 | 1, -1 | 0 | 1][] = [
   ['справа снизу', 1, 1],
 ];
 
-async function add(page: Page, how: How, at: Point, kind: Kind = 'service'): Promise<void> {
+async function add(
+  page: Page,
+  how: How,
+  { at, kind = 'service' }: { at: Point; kind?: Kind },
+): Promise<void> {
   const before = await nodes(page).count();
 
   if (how === 'щелчок') {
@@ -47,16 +51,25 @@ async function zoomTo(page: Page, target: 50 | 100 | 200): Promise<void> {
   const level = async () =>
     Number(((await byTestId(page, 'zoom-level').textContent()) ?? '').replace(/\D/g, ''));
   const name = target < 100 ? 'Zoom out' : 'Zoom in';
-  const there = async () => (target < 100 ? (await level()) <= target : (await level()) >= target);
+  const isZoomReached = async () =>
+    target < 100 ? (await level()) <= target : (await level()) >= target;
 
-  for (let i = 0; i < 12 && !(await there()); i++) {
+  for (let i = 0; i < 12; i++) {
+    const isThere = await isZoomReached();
+
+    if (isThere) {
+      break;
+    }
+
     await page.getByRole('button', { name, exact: true }).click();
   }
 
-  expect(await there(), `масштаб ${target}`).toBe(true);
+  const isReached = await isZoomReached();
+
+  expect(isReached, `масштаб ${target}`).toBe(true);
 }
 
-/** Последний узел целиком на виду, и штамп его не закрывает. */
+/** The last node is wholly in view and the title block does not cover it. */
 async function expectInSight(page: Page, label: string): Promise<void> {
   const canvasBox = (await canvasOf(page).boundingBox())!;
   const box = (await byTestId(page, 'title-block').boundingBox())!;
@@ -70,16 +83,12 @@ async function expectInSight(page: Page, label: string): Promise<void> {
   expect(bounds.y + bounds.height, `${label}: снизу`).toBeLessThanOrEqual(
     canvasBox.y + canvasBox.height + 0.5,
   );
-  const over =
-    bounds.x < box.x + box.width &&
-    box.x < bounds.x + bounds.width &&
-    bounds.y < box.y + box.height &&
-    box.y < bounds.y + bounds.height;
+  const isCovering = isOverlapping(bounds, box);
 
-  expect(over, `${label}: под штампом`).toBe(false);
+  expect(isCovering, `${label}: под штампом`).toBe(false);
 }
 
-/** Места узлов, кроме исходного: внутри границы и все разные. */
+/** The places of the nodes but the initial one: inside the limit and all different. */
 async function placesOf(page: Page, count: number): Promise<Point[]> {
   const all = Object.entries((await save(page)).nodes);
   const places = all.filter(([id]) => id !== 'A').map(([, place]) => place);
@@ -96,7 +105,7 @@ async function placesOf(page: Page, count: number): Promise<Point[]> {
   return places;
 }
 
-/** Исходный узел далеко от всех видов: он не мешает и даёт листу содержимое. */
+/** The initial node is far from every view: it is in nobody's way and gives the sheet its content. */
 function start(page: Page) {
   return openSheet(page, { nodes: [{ id: 'A', x: 3000, y: 3000 }] });
 }
@@ -110,7 +119,7 @@ for (const zoom of [50, 100, 200] as const) {
       await zoomTo(page, zoom);
       const canvasBox = (await canvasOf(page).boundingBox())!;
       const box = (await byTestId(page, 'title-block').boundingBox())!;
-      // крайнее место - на трети вида: за границей видно пустое, внутри есть место для узла
+      // the last place is at a third of the view: empty space shows beyond the limit, inside there is room for a node
       const third = {
         x: Math.round(canvasBox.width * 0.35),
         y: Math.round(canvasBox.height * 0.35),
@@ -125,13 +134,13 @@ for (const zoom of [50, 100, 200] as const) {
         },
       };
 
-      await add(page, 'щелчок', third);
+      await add(page, 'щелчок', { at: third });
       await expectInSight(page, 'щелчок');
-      await add(page, 'Enter', third);
+      await add(page, 'Enter', { at: third });
       await expectInSight(page, 'Enter');
 
       for (const [name, at] of Object.entries(targets)) {
-        await add(page, 'бросок', at);
+        await add(page, 'бросок', { at });
         await expectInSight(page, `бросок ${name}`);
       }
 
@@ -150,8 +159,8 @@ for (const [side, stepX, stepY] of SIDES) {
       const middle = { x: Math.round(canvasBox.width / 2), y: Math.round(canvasBox.height / 2) };
 
       await panTo(page, { x: stepX * 12000, y: stepY * 12000 }, middle);
-      await add(page, how, middle);
-      await add(page, how, middle);
+      await add(page, how, { at: middle });
+      await add(page, how, { at: middle });
       const places = await placesOf(page, 2);
       const [first, second] = await nodes(page).evaluateAll((elements) =>
         elements.slice(-2).map((element) => {
@@ -160,13 +169,9 @@ for (const [side, stepX, stepY] of SIDES) {
           return { x, y, width, height };
         }),
       );
-      const over =
-        first!.x < second!.x + second!.width &&
-        second!.x < first!.x + first!.width &&
-        first!.y < second!.y + second!.height &&
-        second!.y < first!.y + first!.height;
+      const isCovering = isOverlapping(first!, second!);
 
-      expect(over, 'место внутрь листа есть: второй не поверх первого').toBe(false);
+      expect(isCovering, 'место внутрь листа есть: второй не поверх первого').toBe(false);
       const outermost = (axis: 'x' | 'y') =>
         Math.max(...places.map((point) => Math.abs(point[axis])));
 
@@ -206,7 +211,7 @@ for (const how of HOW) {
       await panTo(page, point, middle);
 
       for (let i = 0; i < 60; i++) {
-        await add(page, how, middle);
+        await add(page, how, { at: middle });
       }
 
       await placesOf(page, 60);
@@ -214,8 +219,8 @@ for (const how of HOW) {
   }
 }
 
-// Указатель у края вида или вид почти занят: сдвиги указателя долго не меняют места. Пока на виду есть место
-// сетки, каждый узел целиком на виду, мимо штампа и не точно на другом. `from` - левый верхний угол вида.
+// The pointer at the view edge or a nearly full view: shifts keep the place for long. While a grid place is in view,
+// every node is wholly in view, off the title block and not exactly on another. `from` is the top left of the view.
 type Spot = 'справа снизу' | 'справа сверху' | 'слева снизу' | 'над штампом';
 const WIDE = { width: 1440, height: 900 };
 const SMALL = { width: 1024, height: 640 };
@@ -252,7 +257,7 @@ for (const [name, from, zoom, size, how, spot, count, kind] of [
     }[spot];
 
     for (let i = 1; i <= count; i++) {
-      await add(page, how, at, kind);
+      await add(page, how, { at, kind });
       await expectInSight(page, `узел ${i}`);
     }
 

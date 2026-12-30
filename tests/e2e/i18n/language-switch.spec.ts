@@ -1,5 +1,5 @@
-// SSD-900: смена языка одним шагом и с файлом контрактов. Сценарии S-1, S-2, S-4, S-5, S-7, S-8 тикета; S-3 и S-6 -
-// src/i18n/namespaces-switch.test.ts. Ожидания - из FR-1…FR-5; строки - из файлов переводов на диске.
+// A language switches in one step, together with the contracts file. The loading rules alone are in
+// src/i18n/namespaces-switch.test.ts. Strings come from the locale files on disk.
 import { expect, test, type Page } from '@playwright/test';
 import { placeOf } from '@tests/e2e/contracts/support/page-still';
 import {
@@ -42,6 +42,40 @@ const PLACES = [
   { place: 'схема после ухода из вида', was: 'en', locale: 'en-US', heard: null },
 ] as const;
 
+/** Puts the view announcement into the state the language switch will find it in. */
+async function leaveAt(page: Page, place: string, heard: string | null): Promise<void> {
+  if (place === 'деталь контракта') {
+    await page.locator('[data-row-key="e_web_auth/c1"]').click();
+  }
+
+  if (heard === null) {
+    await backButton(page).click();
+    await expect(byTestId(page, 'contracts-entry')).toBeVisible();
+    await expect(said(page)).toHaveCount(0);
+  } else {
+    await expect(said(page)).toHaveText(heard);
+  }
+}
+
+async function expectStillSaid(page: Page, heard: string | null): Promise<void> {
+  if (heard !== null) {
+    await expect(said(page)).toHaveText(heard);
+  }
+}
+
+function expectFramesSaid(
+  frames: Awaited<ReturnType<typeof watched>>['frames'],
+  heard: string | null,
+): void {
+  for (const frame of frames) {
+    if (heard === null) {
+      expect(frame.said).toBeNull();
+    } else {
+      expect(frame.said ?? '').toBe(frame.language === 'uk' ? '' : heard);
+    }
+  }
+}
+
 for (const { place, was, locale, heard } of PLACES) {
   test.describe(`S-1 ${place}, ${was}`, () => {
     test.use({ locale });
@@ -51,17 +85,7 @@ for (const { place, was, locale, heard } of PLACES) {
       await openSheet(page);
       await enterContracts(page);
 
-      if (place === 'деталь контракта') {
-        await page.locator('[data-row-key="e_web_auth/c1"]').click();
-      }
-
-      if (heard === null) {
-        await backButton(page).click();
-        await expect(byTestId(page, 'contracts-entry')).toBeVisible();
-        await expect(said(page)).toHaveCount(0);
-      } else {
-        await expect(said(page)).toHaveText(heard);
-      }
+      await leaveAt(page, place, heard);
 
       await openSettings(page, was);
       await watch(page);
@@ -70,10 +94,7 @@ for (const { place, was, locale, heard } of PLACES) {
       await settle(page);
       await expectLanguage(page, was);
 
-      if (heard !== null) {
-        await expect(said(page)).toHaveText(heard);
-      }
-
+      await expectStillSaid(page, heard);
       expect((await watched(page)).languages).toEqual([]);
 
       uk.release();
@@ -84,13 +105,7 @@ for (const { place, was, locale, heard } of PLACES) {
 
       expect(languages).toEqual(['uk']);
 
-      for (const frame of frames) {
-        if (heard === null) {
-          expect(frame.said).toBeNull();
-        } else {
-          expect(frame.said ?? '').toBe(frame.language === 'uk' ? '' : heard);
-        }
-      }
+      expectFramesSaid(frames, heard);
 
       await expect(settingsButton(page, 'uk')).toHaveCount(1);
 
@@ -103,6 +118,30 @@ for (const { place, was, locale, heard } of PLACES) {
       expect(uk.reads()).toBe(1);
     });
   });
+}
+
+/** Scrolls the view and returns by how much. */
+function scrollAway(page: Page): Promise<number> {
+  return view(page).evaluate((from) => {
+    let area: Element = from;
+
+    while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) {
+      area = area.parentElement!;
+    }
+
+    // not to the end: the height of the translation differs
+    area.scrollTop = Math.min(300, (area.scrollHeight - area.clientHeight) / 2);
+
+    return Math.round(area.scrollTop);
+  });
+}
+
+/** In frames of the new language the announcement is only cleared: there are empty ones and no filled one. */
+function expectOnlyCleared(frames: Awaited<ReturnType<typeof watched>>['frames']): void {
+  const translated = frames.filter((frame) => frame.language === 'uk');
+
+  expect(translated.map((frame) => frame.said ?? '')).toContain('');
+  expect(translated.filter((frame) => (frame.said ?? '') !== '')).toEqual([]);
 }
 
 test.describe('экран на английском', () => {
@@ -121,7 +160,7 @@ test.describe('экран на английском', () => {
     await expect(backButton(page)).toContainText(contractsText('en', 'backToSchema'));
     expect([base.reads(), uk.reads()]).toEqual([1, 0]);
     base.release();
-    await expect.poll(uk.reads).toBe(1); // основной файл пришёл: спрошен следующий
+    await expect.poll(uk.reads).toBe(1); // the main file came: the next one is asked for
     await settle(page);
     await expectLanguage(page, 'en');
     await expect(settingsButton(page, 'en')).toHaveCount(1);
@@ -156,7 +195,7 @@ test.describe('экран на английском', () => {
     expect(asked).toEqual([]);
     await enterContracts(page);
     await expect(backButton(page)).toContainText(contractsText('ru', 'backToSchema'));
-    expect(asked.sort()).toEqual(['en', 'ru']); // и контроль: тот же поиск находит запросы
+    expect(asked.sort()).toEqual(['en', 'ru']); // and the control: the same search finds the requests
   });
 
   test('S-7 файл контрактов молчит, а настройка уже записана', async ({ page }) => {
@@ -222,18 +261,7 @@ test.describe('экран на английском', () => {
         await expect(said(page)).toHaveText('Contract opened: T5');
       }
 
-      const scrollTo = await view(page).evaluate((from) => {
-        let area: Element = from;
-
-        while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) {
-          area = area.parentElement!;
-        }
-
-        // не до упора: высота перевода другая
-        area.scrollTop = Math.min(300, (area.scrollHeight - area.clientHeight) / 2);
-
-        return Math.round(area.scrollTop);
-      });
+      const scrollTo = await scrollAway(page);
 
       expect(scrollTo).toBeGreaterThan(50);
       await openSettings(page, 'en');
@@ -247,13 +275,8 @@ test.describe('экран на английском', () => {
 
       const { frames, focused } = await watched(page);
 
-      expect(
-        frames.filter((frame) => frame.language === 'uk').map((frame) => frame.said ?? ''),
-      ).toContain('');
-      expect(
-        frames.filter((frame) => frame.language === 'uk' && (frame.said ?? '') !== ''),
-      ).toEqual([]);
-      expect(focused.length).toBeGreaterThan(0); // контроль: переходы фокуса записываются
+      expectOnlyCleared(frames);
+      expect(focused.length).toBeGreaterThan(0); // control: focus moves are recorded
       expect(focused.filter((place) => place.startsWith('view'))).toEqual([]);
       await expect(languageBox(page)).toBeFocused();
       expect((await placeOf(view(page))).area.top).toBe(before);
@@ -261,19 +284,27 @@ test.describe('экран на английском', () => {
   }
 });
 
+/** Switches the language to Ukrainian while its contracts file is refused. */
+async function switchRefused(page: Page) {
+  const heard = complaints(page, 'uk');
+  const uk = await gate(page, 'contracts', 'uk');
+
+  uk.set('abort');
+  await openSheet(page);
+  await enterContracts(page);
+  await openSettings(page, 'ru');
+  await pick(page, 'uk');
+  await expectLanguage(page, 'uk');
+
+  return { heard, uk };
+}
+
 test.describe('экран на русском', () => {
   test.use({ locale: 'ru-RU' });
 
   test('S-5 файл контрактов не загрузился при смене языка', async ({ page }) => {
-    const heard = complaints(page, 'uk');
-    const uk = await gate(page, 'contracts', 'uk');
+    const { heard, uk } = await switchRefused(page);
 
-    uk.set('abort');
-    await openSheet(page);
-    await enterContracts(page);
-    await openSettings(page, 'ru');
-    await pick(page, 'uk');
-    await expectLanguage(page, 'uk');
     await expect(
       page.getByRole('dialog', { name: mainText('uk', 'settings.title') }),
     ).toBeVisible();
@@ -292,6 +323,18 @@ test.describe('экран на русском', () => {
     await expect(page.locator('[data-row-key]')).toHaveCount(2);
     await settle(page);
     expect(heard.unhandled).toEqual([]);
+  });
+
+  test('S-5 после отказа следующая смена языка берёт файл контрактов', async ({ page }) => {
+    const { heard, uk } = await switchRefused(page);
+
+    await settle(page);
+
+    await closeSettings(page);
+    await backButton(page).click();
+    await expect(byTestId(page, 'contracts-entry')).toBeVisible();
+    await enterContracts(page);
+    await settle(page);
 
     uk.set('pass');
     await openSettings(page, 'uk');

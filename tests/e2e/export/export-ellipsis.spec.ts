@@ -1,7 +1,4 @@
-// SSD-393 (UX-06): у обрезанного имени узла в картинке экспорта есть «…» во второй строке, как на листе.
-// Проверка двойная: (1) SVG вставляется в страницу, и у каждой обрезанной подписи вычисленный display = -webkit-box
-// (без него «…» не рисуется); (2) PNG — правый край второй строки имени из «W» не несёт чернил в верхней половине строки
-// (там должен стоять «…», у которого чернила только у базовой линии), контроль — первая строка и короткое имя.
+// See docs/code/testing.md, "tests/e2e/export: ellipsis of a cut name".
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
@@ -57,6 +54,63 @@ async function setTheme(page: Page, theme: 'dark' | 'light'): Promise<void> {
   await expect(byTestId(page, 'settings-dialog')).toHaveCount(0);
 }
 
+/** Ink at the right edge of the label, in the SVG drawn twice as large or in the written PNG. */
+async function measureEllipsis(page: Page, source: { svg?: string; png?: number[] }) {
+  return page.evaluate(async ({ svg, png }) => {
+    const element = document.createElement('canvas');
+    const context = element.getContext('2d')!;
+
+    if (png) {
+      const bmp = await createImageBitmap(new Blob([Uint8Array.from(png)], { type: 'image/png' }));
+
+      element.width = bmp.width;
+      element.height = bmp.height;
+      context.drawImage(bmp, 0, 0);
+    } else {
+      const image = new Image();
+
+      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg!)}`;
+      await image.decode();
+      element.width = image.naturalWidth * 2;
+      element.height = image.naturalHeight * 2;
+      context.scale(2, 2);
+      context.drawImage(image, 0, 0);
+    }
+
+    const width = element.width;
+    const px = context.getImageData(0, 0, width, element.height).data;
+    const at = (x: number, y: number) => (y * width + x) * 4;
+    const ref = at(650, 181); // the fill of the node right of the label
+    const countPixels = (area: { left: number; top: number; right: number; bottom: number }) => {
+      let count = 0;
+
+      for (let y = area.top; y < area.bottom; y += 1) {
+        for (let x = area.left; x < area.right; x += 1) {
+          const i = at(x, y);
+          const distance =
+            Math.abs(px[i]! - px[ref]!) +
+            Math.abs(px[i + 1]! - px[ref + 1]!) +
+            Math.abs(px[i + 2]! - px[ref + 2]!);
+
+          if (distance > 90) {
+            count += 1;
+          }
+        }
+      }
+
+      return count;
+    };
+
+    // the label of node n1: line 1 is y 130..166, line 2 is y 172..208 (picture px, pixelRatio 2); right edge x
+    // 596..640
+    return {
+      line1Top: countPixels({ left: 596, top: 134, right: 640, bottom: 156 }),
+      line2Top: countPixels({ left: 608, top: 176, right: 640, bottom: 190 }),
+      line2Base: countPixels({ left: 608, top: 192, right: 640, bottom: 202 }),
+    };
+  }, source);
+}
+
 test.beforeEach(async ({ page }) => {
   await seedProjects(page, PROJECTS);
 });
@@ -77,51 +131,10 @@ for (const mode of ['dark', 'light'] as const) {
     }
 
     expect(svg, 'правило в <style> картинки').toContain('-webkit-line-clamp');
-    // шрифты встроены, как раньше (fontEmbedCSS теперь собираем сами): без @font-face картинка рисует запасной шрифт
+    // fonts are embedded (fontEmbedCSS is built by the application): without @font-face the picture draws a fallback
+    // font
     expect(svg, 'шрифты встроены в SVG').toMatch(/@font-face[^}]*IBM Plex Sans/);
-    const measured = await page.evaluate(async (source) => {
-      const image = new Image();
-
-      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`;
-      await image.decode();
-      const element = document.createElement('canvas');
-
-      element.width = image.naturalWidth * 2;
-      element.height = image.naturalHeight * 2;
-      const context = element.getContext('2d')!;
-
-      context.scale(2, 2);
-      context.drawImage(image, 0, 0);
-      const width = element.width;
-      const px = context.getImageData(0, 0, width, element.height).data;
-      const at = (x: number, y: number) => (y * width + x) * 4;
-      const ref = at(650, 181);
-      const countPixels = (x0: number, y0: number, x1: number, y1: number) => {
-        let count = 0;
-
-        for (let y = y0; y < y1; y += 1) {
-          for (let x = x0; x < x1; x += 1) {
-            const i = at(x, y);
-            const distance =
-              Math.abs(px[i]! - px[ref]!) +
-              Math.abs(px[i + 1]! - px[ref + 1]!) +
-              Math.abs(px[i + 2]! - px[ref + 2]!);
-
-            if (distance > 90) {
-              count += 1;
-            }
-          }
-        }
-
-        return count;
-      };
-
-      return {
-        line1Top: countPixels(596, 134, 640, 156),
-        line2Top: countPixels(608, 176, 640, 190),
-        line2Base: countPixels(608, 192, 640, 202),
-      };
-    }, svg);
+    const measured = await measureEllipsis(page, { svg });
 
     console.log('SVGINK', mode, JSON.stringify(measured));
     expect(
@@ -148,50 +161,7 @@ for (const mode of ['dark', 'light'] as const) {
       writeFileSync(`${OUT}/export-${mode}.png`, Buffer.from(bytes));
     }
 
-    const measured = await page.evaluate(async (data) => {
-      const bmp = await createImageBitmap(new Blob([Uint8Array.from(data)], { type: 'image/png' }));
-      const element = document.createElement('canvas');
-
-      element.width = bmp.width;
-      element.height = bmp.height;
-      const context = element.getContext('2d')!;
-
-      context.drawImage(bmp, 0, 0);
-
-      return ink(context.getImageData(0, 0, bmp.width, bmp.height), bmp.width);
-
-      function ink(image: ImageData, width: number) {
-        const px = image.data;
-        const at = (x: number, y: number) => (y * width + x) * 4;
-        const ref = at(650, 181); // заливка узла справа от подписи
-        const countPixels = (x0: number, y0: number, x1: number, y1: number) => {
-          let count = 0;
-
-          for (let y = y0; y < y1; y += 1) {
-            for (let x = x0; x < x1; x += 1) {
-              const i = at(x, y);
-              const distance =
-                Math.abs(px[i]! - px[ref]!) +
-                Math.abs(px[i + 1]! - px[ref + 1]!) +
-                Math.abs(px[i + 2]! - px[ref + 2]!);
-
-              if (distance > 90) {
-                count += 1;
-              }
-            }
-          }
-
-          return count;
-        };
-
-        // подпись узла n1: строка 1 — y 130..166, строка 2 — y 172..208 (px картинки, pixelRatio 2); правый край x 596..640
-        return {
-          line1Top: countPixels(596, 134, 640, 156),
-          line2Top: countPixels(608, 176, 640, 190),
-          line2Base: countPixels(608, 192, 640, 202),
-        };
-      }
-    }, bytes);
+    const measured = await measureEllipsis(page, { png: bytes });
 
     console.log('INK', mode, JSON.stringify(measured));
     expect(

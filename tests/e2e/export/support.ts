@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
-// SSD-47: общие помощники сквозных тестов экспорта. Проект кладётся в хранилище веб-сборки
-// (`?storage=session`) снимком в sessionStorage до загрузки страницы; записанные экспортом файлы
-// читаются оттуда же. Формат снимка: {version:1, nodes:[{path,kind:'dir'}|{path,kind:'file',data:base64}]}.
+// Shared helpers of the export tests. A project is put into the storage of the web build (`?storage=session`) before
+// the page loads and written files are read back. {version:1, nodes:[{path,kind:'dir'|'file',data:base64}]}
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,9 +21,9 @@ const STAMP_DATE = '2026-12-07T08:30:00.000Z';
 
 export interface SeedSchema {
   id: string;
-  file: string; // относительно папки проекта, например «schemas/overview.json»
+  file: string; // relative to the project folder, for example "schemas/overview.json"
   name: string;
-  text: string; // содержимое файла схемы
+  text: string; // the content of the schema file
 }
 
 export interface SeedProject {
@@ -66,7 +65,7 @@ export function schemaText({ id, name, nodes = [], edges = [] }: SchemaTextParts
   });
 }
 
-/** Кладёт проекты в снимок хранилища до загрузки страницы; повторная загрузка снимок не затирает. */
+/** Puts projects into the storage snapshot before the page loads; a reload does not overwrite the snapshot. */
 export async function seedProjects(page: Page, projects: SeedProject[]): Promise<void> {
   const files: Record<string, string> = {};
 
@@ -128,7 +127,7 @@ export async function seedProjects(page: Page, projects: SeedProject[]): Promise
   );
 }
 
-/** Открывает проект с экрана проектов и схему из списка схем; ждёт лист с этой схемой. */
+/** Opens a project from the projects screen and a schema from the list; waits for the sheet with that schema. */
 export async function openSeeded(page: Page, projectName: string, schemaName: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?storage=session');
@@ -147,11 +146,11 @@ export async function openSeeded(page: Page, projectName: string, schemaName: st
 export type Scope = 'Текущая схема' | 'Весь проект';
 export type Format = 'markdown' | 'png' | 'svg';
 
-/** Окно экспорта: выбрать область и формат, запустить; возвращает имена файлов из результата. */
+/** The export window: pick scope and format, run; returns the file names of the result. */
 export async function runExport(page: Page, scope: Scope, format: Format): Promise<string[]> {
   await byTestId(page, 'btn-export').click();
   await expect(byTestId(page, 'export-dialog')).toBeVisible();
-  // окно дочитывает настройки и папку; до этого его кнопки могут быть перерисованы под рукой
+  // the window still reads settings and the folder; until then its buttons may be redrawn under the hand
   await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
   await byTestId(page, 'export-scope').getByText(scope, { exact: true }).click();
   await byTestId(page, `export-format-${format}`).click();
@@ -171,7 +170,7 @@ export interface Written {
   bytes: number[];
 }
 
-/** Файлы снимка хранилища (только файлы) с путём, оканчивающимся на `suffix`; байты — числами. */
+/** The files of the storage snapshot (files only) whose path ends in `suffix`; bytes as numbers. */
 export async function writtenFiles(page: Page, suffix: string): Promise<Written[]> {
   return page.evaluate(
     ([key, extension]) => {
@@ -201,7 +200,7 @@ export function asText(written: Written): string {
   return new TextDecoder().decode(Uint8Array.from(written.bytes));
 }
 
-/** Разбирает текст как XML в странице; возвращает корень и весь видимый текст. */
+/** Parses a text as XML in the page; returns the root and all visible text. */
 export async function parseXml(
   page: Page,
   text: string,
@@ -234,7 +233,7 @@ export async function parseXml(
   }, text);
 }
 
-/** Декодирует PNG в странице: размеры, число разных цветов, число пикселей, не равных самому частому цвету. */
+/** Decodes a PNG in the page: size, number of colours, number of pixels unlike the most frequent colour. */
 export async function inspectPng(
   page: Page,
   bytes: number[],
@@ -277,7 +276,7 @@ export async function stampText(stamp: Locator): Promise<string> {
   return ((await stamp.textContent()) ?? '').replace(/\s+/g, ' ').trim();
 }
 
-/** Открывает окно экспорта на открытой схеме и ждёт, пока оно дочитает папку. */
+/** Opens the export window on the open schema and waits until it has read the folder. */
 export async function openExportDialog(page: Page): Promise<void> {
   await byTestId(page, 'btn-export').click();
   await expect(byTestId(page, 'export-dialog')).toBeVisible();
@@ -291,7 +290,7 @@ export interface Box {
   height: number;
 }
 
-/** Рамка элемента на странице; падает, если элемента нет или он не нарисован. */
+/** The box of an element on the page; fails when the element is absent or not drawn. */
 export async function boxOf(locator: Locator): Promise<Box> {
   const box = await locator.boundingBox();
 
@@ -300,4 +299,20 @@ export async function boxOf(locator: Locator): Promise<Box> {
   }
 
   return box;
+}
+
+export function entries(page: Page, folder: string) {
+  return page.evaluate((dir) => {
+    const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1') ?? '') as {
+      nodes: { path: string; kind: string; data?: string }[];
+    };
+
+    return snap.nodes
+      .filter((node) => node.path === dir || node.path.startsWith(`${dir}/`))
+      .sort((left, right) => left.path.localeCompare(right.path));
+  }, folder);
+}
+
+export function base64(bytes: number[]): string {
+  return Buffer.from(bytes).toString('base64');
 }

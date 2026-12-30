@@ -1,5 +1,5 @@
-// SSD-900 (тестер): что рядом со сменой языка: уход из вида и другая схема во время ожидания, возврат к прежнему языку,
-// «Отменить» в объявлении, набор в поле, повторный отказ, выгрузка. Ожидания - из FR-1…FR-5 и G-5, G-9, G-11, G-14.
+// What goes on around a language switch: leaving the view, another schema while waiting, going back, "Undo" in the
+// announcement, typing, a repeated refusal, export.
 import { expect, test, type Page } from '@playwright/test';
 import { exportVia } from '@tests/fixtures/contracts/states';
 import {
@@ -111,7 +111,7 @@ test('«Отменить» на экране: язык убирает объяв
   await settle(page);
   const { frames, focused } = await watched(page);
 
-  expect(frames[0]!.said).toBe('Contract deletedUndo'); // контроль: срок объявления ещё не вышел
+  expect(frames[0]!.said).toBe('Contract deletedUndo'); // control: the announcement has not timed out yet
   expect(frames.filter((frame) => frame.language === 'uk' && (frame.said ?? '') !== '')).toEqual(
     [],
   );
@@ -189,6 +189,12 @@ test('выгрузка, пока смена языка ждёт файл: вес
   await expectLanguage(page, 'uk');
 });
 
+async function expectEmptyPlace(page: Page): Promise<void> {
+  await expect(byTestId(page, 'contracts-pending')).toBeVisible();
+  await expect(byTestId(page, 'contracts-pending')).toBeEmpty();
+  await expect(view(page)).toHaveCount(0);
+}
+
 test.describe('экран на русском', () => {
   test.use({ locale: 'ru-RU' });
 
@@ -202,17 +208,15 @@ test.describe('экран на русском', () => {
     await openWorld(page, AUTH_WORLD);
     await selectEdge(page, 'Web App', 'Auth Service');
     await byTestId(page, 'contracts-entry').click();
-    // не «одна»: в режиме разработки StrictMode входит в вид дважды и пишет причину два раза
+    // not "one": in development StrictMode enters the view twice and writes the reason twice
     await expect.poll(() => heard.told.length).toBeGreaterThan(0);
     await settle(page);
     expect(await rawKeys(page)).toEqual([]);
-    await expect(byTestId(page, 'contracts-pending')).toBeVisible();
-    await expect(byTestId(page, 'contracts-pending')).toBeEmpty();
-    await expect(view(page)).toHaveCount(0);
+    await expectEmptyPlace(page);
     expect(files.map((file) => file.reads())).toEqual([1, 1]);
     expect(heard.unhandled).toEqual([]);
 
-    // кнопки вида нет вместе со строками; выход - «К проектам» в шапке, как и до SSD-900
+    // the view button is gone with its strings; the way out is "To projects" in the header
     await page.getByRole('button', { name: mainText('ru', 'common.backToProjects') }).click();
     await expect(byTestId(page, 'project-row').first()).toBeVisible();
     files.forEach((file) => file.set('pass'));

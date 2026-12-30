@@ -1,5 +1,5 @@
-// SSD-896: браузер не смог отдать картинку (`toDataURL` вернул не PNG). Сценарии S-1…S-5 тикета.
-// Ответ браузера подставной: в странице заменён `HTMLCanvasElement.prototype.toDataURL`.
+// The browser failed to give the picture (`toDataURL` returned no PNG). The answer is faked: the page replaces
+// `HTMLCanvasElement.prototype.toDataURL`.
 import { expect, test, type Page } from '@playwright/test';
 import {
   asText,
@@ -13,11 +13,13 @@ import {
   byTestId,
   writtenFiles,
   type SeedProject,
+  base64,
+  entries,
 } from './support';
 
 test.use({ locale: 'ru-RU' });
 
-function one(id: string, file: string, name: string, node: string) {
+function one({ id, file, name, node }: { id: string; file: string; name: string; node: string }) {
   return {
     id,
     file: `schemas/${file}.json`,
@@ -26,7 +28,7 @@ function one(id: string, file: string, name: string, node: string) {
   };
 }
 
-/** Два узла на расстоянии 9000 точек: лист заведомо шире 8192. */
+/** Two nodes 9000 points apart: the sheet is surely wider than 8192. */
 function wideText(): string {
   const doc = JSON.parse(
     schemaText({
@@ -50,9 +52,9 @@ const PROJECTS: SeedProject[] = [
     id: 'prj_three01',
     name: 'Three',
     schemas: [
-      one('sch_alpha01', 'alpha', 'Первая', 'Alpha Node'),
-      one('sch_bravo01', 'bravo', 'Вторая', 'Bravo Node'),
-      one('sch_gamma01', 'gamma', 'Третья', 'Gamma Node'),
+      one({ id: 'sch_alpha01', file: 'alpha', name: 'Первая', node: 'Alpha Node' }),
+      one({ id: 'sch_bravo01', file: 'bravo', name: 'Вторая', node: 'Bravo Node' }),
+      one({ id: 'sch_gamma01', file: 'gamma', name: 'Третья', node: 'Gamma Node' }),
     ],
   },
   {
@@ -60,7 +62,7 @@ const PROJECTS: SeedProject[] = [
     id: 'prj_sizes01',
     name: 'Sizes',
     schemas: [
-      one('sch_plain01', 'plain', 'Обычная', 'Plain Node'),
+      one({ id: 'sch_plain01', file: 'plain', name: 'Обычная', node: 'Plain Node' }),
       {
         id: 'sch_empty01',
         file: 'schemas/empty.json',
@@ -73,9 +75,9 @@ const PROJECTS: SeedProject[] = [
 ];
 
 interface Probe {
-  /** Подставные ответы по номеру вызова (null — настоящий ответ браузера). */
+  /** Fake answers by call number (null is the real answer of the browser). */
   script: (string | null)[];
-  /** Ответ на вызовы сверх `script`. */
+  /** The answer to calls beyond `script`. */
   rest: string | null;
   answers: string[];
 }
@@ -117,19 +119,6 @@ function answers(page: Page) {
   return page.evaluate(() => (window as unknown as { probe: Probe }).probe.answers);
 }
 
-/** Все записи хранилища (файлы и папки) внутри `folder`, включая её саму. */
-function entries(page: Page, folder: string) {
-  return page.evaluate((dir) => {
-    const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
-      nodes: { path: string; kind: string; data?: string }[];
-    };
-
-    return snap.nodes
-      .filter((node) => node.path === dir || node.path.startsWith(`${dir}/`))
-      .sort((left, right) => left.path.localeCompare(right.path));
-  }, folder);
-}
-
 async function start(page: Page, scope: 'Текущая схема' | 'Весь проект', format: string) {
   await byTestId(page, 'export-scope').getByText(scope, { exact: true }).click();
   await byTestId(page, `export-format-${format}`).click();
@@ -144,10 +133,6 @@ async function expectFailure(page: Page, path: string) {
   await expect(byTestId(page, 'export-error')).toHaveText(`Не удалось выполнить экспорт. ${path}`);
 }
 
-function b64(bytes: number[]) {
-  return Buffer.from(bytes).toString('base64');
-}
-
 const WEBP = [
   ...Buffer.from(
     'RIFF\x1a\0\0\0WEBPVP8L\x0d\0\0\0\x2f\0\0\0\x10\x07\x10\x11\x11\x88\x88\xfe\x07\0',
@@ -158,11 +143,14 @@ const WEBP = [
 const BAD: [string, string][] = [
   ['data:,', 'data:,'],
   ['PNG без данных', 'data:image/png;base64,'],
-  ['WebP', `data:image/webp;base64,${b64(WEBP)}`],
-  ['семь байт подписи', `data:image/png;base64,${b64([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a])}`],
+  ['WebP', `data:image/webp;base64,${base64(WEBP)}`],
+  [
+    'семь байт подписи',
+    `data:image/png;base64,${base64([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a])}`,
+  ],
   [
     '89 50 4E 47 и текст',
-    `data:image/png;base64,${b64([0x89, 0x50, 0x4e, 0x47, ...Buffer.from(' and some text')])}`,
+    `data:image/png;base64,${base64([0x89, 0x50, 0x4e, 0x47, ...Buffer.from(' and some text')])}`,
   ],
 ];
 
@@ -210,7 +198,7 @@ test('S-2: третья картинка проекта не вышла — не
   expect(await entries(page, folder)).toEqual([]);
   expect(await writtenFiles(page, '.png')).toEqual([]);
 
-  // контроль: тот же запрос находит папку и файлы после удачного экспорта
+  // control: the same query finds the folder and the files after a successful export
   await respond(page, null);
   await start(page, 'Весь проект', 'png');
   const after = await entries(page, folder);
@@ -220,20 +208,20 @@ test('S-2: третья картинка проекта не вышла — не
   );
 });
 
-for (const [schema, file, wide] of [
+for (const [schema, file, isWide] of [
   ['Обычная', 'plain', false],
   ['Пустая', 'empty', false],
   ['Широкая', 'wide', true],
 ] as const) {
   test(`S-3: ${schema} — файл байт в байт равен ответу браузера`, async ({ page }) => {
     await openSeeded(page, 'Sizes', schema);
-    // ширина листа берётся из SVG: он холст не использует
+    // the sheet width is taken from the SVG, which uses no canvas
     await runExport(page, 'Текущая схема', 'svg');
     const svg = await writtenFiles(page, `/${file}.svg`);
     const sheet = Number((await parseXml(page, asText(svg[0]!))).width);
 
     expect(sheet).toBeGreaterThan(0);
-    expect(sheet > 8192).toBe(wide);
+    expect(sheet > 8192).toBe(isWide);
 
     await respond(page, null);
     await runExport(page, 'Текущая схема', 'png');
@@ -243,11 +231,11 @@ for (const [schema, file, wide] of [
     const png = await writtenFiles(page, `/${file}.png`);
 
     expect(png).toHaveLength(1);
-    expect(b64(png[0]!.bytes)).toBe(got[0]!.slice('data:image/png;base64,'.length));
+    expect(base64(png[0]!.bytes)).toBe(got[0]!.slice('data:image/png;base64,'.length));
     const info = await inspectPng(page, png[0]!.bytes);
 
     expect(info.signature).toBe(true);
-    expect(info.width).toBe(wide ? 16384 : sheet * 2);
+    expect(info.width).toBe(isWide ? 16384 : sheet * 2);
   });
 }
 
