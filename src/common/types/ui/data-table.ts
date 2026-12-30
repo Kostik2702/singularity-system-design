@@ -7,7 +7,7 @@ export interface DataTableColumn {
   isHeaderHidden?: boolean;
   /** A CSS width such as `120px`; without it the column shares the rest. */
   width?: string;
-  isMono?: boolean;
+  isMonospace?: boolean;
   isMuted?: boolean;
 }
 

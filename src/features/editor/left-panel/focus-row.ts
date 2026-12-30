@@ -8,11 +8,11 @@ export function neighbours(rows: readonly ProjectSchemaEntry[], id: string): str
 }
 
 /**
- * Call while `el` is in the document. The returned check says, for a timer, whether the screen (the
+ * Call while `element` is in the document. The returned check says, for a timer, whether the screen (the
  * application root) still stands.
  */
-export function screenOf(el: Element): () => boolean {
-  let root = el;
+export function screenOf(element: Element): () => boolean {
+  let root = element;
 
   while (root.parentElement && root.parentElement !== document.body) {
     root = root.parentElement;
@@ -30,7 +30,9 @@ export function isFocusFree(): boolean {
 /** Searches the whole document; with none of `ids` on the screen, "+" takes the focus. */
 export function focusRow(ids: readonly string[]) {
   const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]')];
-  const row = ids.map((id) => rows.find((el) => el.dataset.schemaId === id)).find(Boolean);
+  const row = ids
+    .map((id) => rows.find((element) => element.dataset.schemaId === id))
+    .find(Boolean);
   const target =
     row?.querySelector<HTMLElement>('button') ??
     document.querySelector<HTMLElement>('[data-testid="create-schema"]');

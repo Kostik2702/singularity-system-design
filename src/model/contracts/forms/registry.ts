@@ -1,6 +1,6 @@
 import type { Contract, ContractFormKey } from '@/common/types/model/contracts/contract';
 import type {
-  ContractFormDef,
+  ContractFormDefinition,
   ContractFormTable,
 } from '@/common/types/model/contracts/contract-form';
 import { asyncForm } from './async';
@@ -21,8 +21,8 @@ export const CONTRACT_FORMS: ContractFormTable = {
 };
 
 /** A union cannot index the table itself. */
-export function formDefOf(contract: Contract): ContractFormDef<Contract> {
-  return CONTRACT_FORMS[contract.form] as ContractFormDef<Contract>;
+export function formDefinitionOf(contract: Contract): ContractFormDefinition<Contract> {
+  return CONTRACT_FORMS[contract.form] as ContractFormDefinition<Contract>;
 }
 
 export function isFormKey(form: string): form is ContractFormKey {

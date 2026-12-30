@@ -8,7 +8,7 @@ import type {
 import { IconButton } from '@/ui/components/icon-button';
 import { CONTROL_SIZE_PX } from '@/ui/components/icon-button/size';
 import { Icon } from '@/ui/components/icon';
-import { cx } from '@/ui/components/styles';
+import { joinClassNames } from '@/ui/components/styles';
 
 const DISMISS_PX = CONTROL_SIZE_PX.xs;
 
@@ -70,7 +70,7 @@ function barNotice(
   tone: NoticeTone,
   iconName: IconName | null,
 ) {
-  const t = barTone[tone];
+  const toneClasses = barTone[tone];
   const hasFailed = tone === 'danger';
   const iconClass = hasFailed ? 'forced-colors:hidden' : undefined;
   const dismissName = dismissLabel ?? '';
@@ -78,8 +78,8 @@ function barNotice(
   return (
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
-      className={cx(
-        `flex items-center gap-2 border-b ${t.border} bg-panel px-3 py-1.5 text-body [overflow-wrap:anywhere] ${t.text}`,
+      className={joinClassNames(
+        `flex items-center gap-2 border-b ${toneClasses.border} bg-panel px-3 py-1.5 text-body [overflow-wrap:anywhere] ${toneClasses.text}`,
         actions ? 'flex-wrap' : undefined,
         hasFailed ? 'forced-colors:border-l-6' : undefined,
         className,
@@ -91,7 +91,9 @@ function barNotice(
       {hasFailed ? (
         <Icon name="info" size="xs" className="hidden rotate-180 forced-colors:block" />
       ) : null}
-      <span className={cx('min-w-0 flex-1', actions ? 'basis-50' : undefined)}>{children}</span>
+      <span className={joinClassNames('min-w-0 flex-1', actions ? 'basis-50' : undefined)}>
+        {children}
+      </span>
       {actions}
       {onDismiss ? (
         <IconButton icon="close" size={DISMISS_PX} aria-label={dismissName} onClick={onDismiss} />
@@ -109,7 +111,7 @@ function inlineNotice(
 
   return (
     <div
-      className={cx(
+      className={joinClassNames(
         `flex items-start gap-2 rounded-md border px-2.5 py-2 text-caption ${inlineTone[tone]}`,
         className,
       )}
@@ -127,12 +129,14 @@ function panelNotice(
 ) {
   return (
     <div
-      className={cx(
+      className={joinClassNames(
         `flex items-start gap-2.5 rounded-lg border p-3.5 ${panelTone[tone].box}`,
         className,
       )}
     >
-      {iconName ? <Icon name={iconName} className={cx('mt-0.5', panelTone[tone].icon)} /> : null}
+      {iconName ? (
+        <Icon name={iconName} className={joinClassNames('mt-0.5', panelTone[tone].icon)} />
+      ) : null}
       <div className="flex min-w-0 flex-col gap-2">
         {title ? <div className="text-body font-semibold text-text">{title}</div> : null}
         <div className="text-caption text-muted [overflow-wrap:anywhere]">{children}</div>

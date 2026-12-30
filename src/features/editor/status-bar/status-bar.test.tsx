@@ -304,7 +304,7 @@ describe('StatusBar: вид контрактов (ux.md 1.1)', () => {
         isAutosaveOn
         onToggleAutosave={vi.fn()}
         summary={summary}
-        escHint="Esc — назад к схеме"
+        escapeHint="Esc — назад к схеме"
         announcement={announcement}
       />,
     );

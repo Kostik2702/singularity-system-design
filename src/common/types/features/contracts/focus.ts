@@ -7,18 +7,18 @@ export type FocusTarget = (
   ContractFocusReturn;
 
 export interface ContractRowFocusTarget {
-  k: typeof FOCUS_TARGET.row;
+  kind: typeof FOCUS_TARGET.row;
   key: string;
 }
 
 export interface ContractRowPlaceFocusTarget {
-  k: typeof FOCUS_TARGET.rowAt;
+  kind: typeof FOCUS_TARGET.rowAt;
   at: number;
   key: string;
 }
 
 export interface ContractViewFocusTarget {
-  k:
+  kind:
     | typeof FOCUS_TARGET.first
     | typeof FOCUS_TARGET.detail
     | typeof FOCUS_TARGET.panel

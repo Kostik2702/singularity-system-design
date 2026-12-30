@@ -67,10 +67,10 @@ export function useBlurOnOverlayOpen<Target extends HTMLElement>(): RefObject<Ta
   const isUnderOverlay = useIsOverlayOpen();
 
   useEffect(() => {
-    const el = ref.current;
+    const element = ref.current;
 
-    if (isUnderOverlay && el && document.activeElement === el) {
-      el.blur();
+    if (isUnderOverlay && element && document.activeElement === element) {
+      element.blur();
     }
   }, [isUnderOverlay]);
 

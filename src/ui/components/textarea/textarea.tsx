@@ -1,6 +1,6 @@
 import { useId, type ReactElement } from 'react';
 import type { TextareaProps } from '@/common/types/ui/textarea';
-import { cx, fieldClass } from '@/ui/components/styles';
+import { joinClassNames, fieldClass } from '@/ui/components/styles';
 
 /**
  * A hidden copy of the text gives the height, as old WebKit has no `field-sizing`.
@@ -31,7 +31,7 @@ export function Textarea({
       rows={shouldAutoGrow ? 1 : FIXED_ROWS}
       {...rest}
       id={textareaId}
-      className={cx(
+      className={joinClassNames(
         'min-h-control-md',
         fieldClass,
         shouldAutoGrow ? growField : 'resize-y py-1',

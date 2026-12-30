@@ -15,12 +15,12 @@ function isSameValue(left: unknown, right: unknown): boolean {
 function overlay(settings: Settings, note: SettingsLoadNote): Settings {
   const out: Settings = { ...settings };
 
-  for (const [key, { raw, subst }] of Object.entries(note.held)) {
+  for (const [key, { raw, substitute }] of Object.entries(note.held)) {
     if (note.owned.has(key)) {
       continue;
     }
 
-    if (isSameValue(out[key], subst)) {
+    if (isSameValue(out[key], substitute)) {
       out[key] = raw;
     } else {
       note.owned.add(key);

@@ -2,11 +2,11 @@ import { useCallback, useRef, useState } from 'react';
 import type { ReversalGate } from '@/common/types/features/editor/session-commands';
 
 export function useReversalGate(): ReversalGate {
-  const held = useRef(false);
+  const isHeldRef = useRef(false);
   const [isPending, setPending] = useState(false);
-  const isHeld = useCallback(() => held.current, []);
+  const isHeld = useCallback(() => isHeldRef.current, []);
   const hold = useCallback((isNextHeld: boolean) => {
-    held.current = isNextHeld;
+    isHeldRef.current = isNextHeld;
     setPending(isNextHeld);
   }, []);
 

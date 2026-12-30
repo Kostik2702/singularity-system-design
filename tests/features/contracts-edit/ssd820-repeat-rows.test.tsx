@@ -437,8 +437,8 @@ describe('S-10: без повторов модель прежняя', () => {
    * They change only with a deliberate change of the models or of their field names.
    */
   const GOLD = {
-    many: { sum: 'eedd3258c2767fec03f3e10e243f6c28963a79b9ae2bd768b8ad0d416c8198ab', reads: 22764 },
-    mix: { sum: '69984b07a9f8364e5ee05e37b5739ffdeb92ed740964f5104a5ba7b529463a32', reads: 259 },
+    many: { sum: '22a214d52d39470ba0a8d0243937dc4956b5caae0c1a8451e659fb9a9d5dc2ad', reads: 22764 },
+    mix: { sum: '04ff108d92f06b8e6d8dce073b7233745466d43af4131276dfffeb3896013db5', reads: 259 },
   };
   const text = (value: unknown) =>
     JSON.stringify(value, (_k, item: unknown) => (item === undefined ? '(undefined)' : item));

@@ -37,13 +37,13 @@ export const EditCommandsContext = createContext<ContractEditCommandsContext | n
 export const EditDataContext = createContext<ContractEditDataStore | null>(null);
 
 export function useEditCommands(): ContractEditCommandsContext {
-  const ctx = useContext(EditCommandsContext);
+  const context = useContext(EditCommandsContext);
 
-  if (ctx === null) {
+  if (context === null) {
     throw new Error('Поля правки живут внутри EditCommandsContext');
   }
 
-  return ctx;
+  return context;
 }
 
 function useDataStore(): ContractEditDataStore {
@@ -72,14 +72,14 @@ export function useEditSelect<Selected>(select: (data: ContractEditData) => Sele
   const last = useRef<ContractEditSliceCache<Selected> | null>(null);
   const snapshot = (): Selected => {
     const data = store.get();
-    const prev = last.current;
+    const previous = last.current;
 
-    if (prev !== null && prev.data === data && prev.select === select) {
-      return prev.value;
+    if (previous !== null && previous.data === data && previous.select === select) {
+      return previous.value;
     }
 
     const next = select(data);
-    const value = prev !== null && isSameValue(prev.value, next) ? prev.value : next;
+    const value = previous !== null && isSameValue(previous.value, next) ? previous.value : next;
 
     last.current = { data, select, value };
 

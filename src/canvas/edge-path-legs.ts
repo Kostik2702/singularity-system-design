@@ -112,11 +112,11 @@ function withoutRepeats(raw: readonly Point[]): Point[] {
   return distinct;
 }
 
-function isStraightThrough(prev: Point, point: Point, next: Point): boolean {
+function isStraightThrough(previous: Point, point: Point, next: Point): boolean {
   const isUpright =
-    prev.x === point.x && point.x === next.x && (point.y - prev.y) * (next.y - point.y) > 0;
+    previous.x === point.x && point.x === next.x && (point.y - previous.y) * (next.y - point.y) > 0;
   const isLevel =
-    prev.y === point.y && point.y === next.y && (point.x - prev.x) * (next.x - point.x) > 0;
+    previous.y === point.y && point.y === next.y && (point.x - previous.x) * (next.x - point.x) > 0;
 
   return isUpright || isLevel;
 }
@@ -136,9 +136,12 @@ export function middle(points: readonly Point[]): Pick<OrthogonalPath, 'labelX' 
     const length = legLength(start, end);
 
     if (rest <= length && length > 0) {
-      const t = rest / length;
+      const ratio = rest / length;
 
-      return { labelX: start.x + (end.x - start.x) * t, labelY: start.y + (end.y - start.y) * t };
+      return {
+        labelX: start.x + (end.x - start.x) * ratio,
+        labelY: start.y + (end.y - start.y) * ratio,
+      };
     }
 
     rest -= length;

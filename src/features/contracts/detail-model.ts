@@ -3,7 +3,7 @@ import type {
   DetailSection,
   StepCaption,
   StepCaptions,
-  AnyContractErrorEntry,
+  ContractErrorEntryWithStatus,
   DetailBuilders,
   FieldNameParts,
   StepCaptionBuilders,
@@ -13,8 +13,8 @@ import type { Translate } from '@/common/types/features/contracts/translate';
 import type {
   Contract,
   ContractField,
-  WsMessage,
-  WsReply,
+  WebSocketMessage,
+  WebSocketReply,
   MessageDirection,
 } from '@/common/types/model/contracts/contract';
 import type { ContractWarning, ContractOfForm } from '@/common/types/model/contracts/contract-form';
@@ -46,17 +46,21 @@ function example(caption: string, text: string | undefined): DetailItem[] {
 }
 
 function text(label: string, value: string | undefined): DetailItem[] {
-  return hasText(value) ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, isMono: false }] : [];
+  return hasText(value)
+    ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, isMonospace: false }]
+    : [];
 }
 
-function monoText(label: string, value: string | undefined): DetailItem[] {
-  return hasText(value) ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, isMono: true }] : [];
+function monospaceText(label: string, value: string | undefined): DetailItem[] {
+  return hasText(value)
+    ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, isMonospace: true }]
+    : [];
 }
 
 /** An address in a tag: it has no spaces to break at, so a long one breaks inside the tag. */
 function address(label: string, value: string | undefined): DetailItem[] {
   return hasText(value)
-    ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, isMono: true, shouldWrap: true }]
+    ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, isMonospace: true, shouldWrap: true }]
     : [];
 }
 
@@ -71,7 +75,7 @@ function codes(
   >,
 ): DetailItem[] {
   const key = contract.form === EDGE_TYPE.grpc ? 'status' : 'code';
-  const list: readonly AnyContractErrorEntry[] | undefined = contract.errors;
+  const list: readonly ContractErrorEntryWithStatus[] | undefined = contract.errors;
   const shown = (list ?? []).filter((error) => isFilledError(error, key));
 
   if (shown.length === 0) {
@@ -109,7 +113,7 @@ const BUILDERS: DetailBuilders = {
 
     return [
       ...section('request', 'section.request', [
-        ...monoText('form.contentType', contract.contentType),
+        ...monospaceText('form.contentType', contract.contentType),
         ...fields('block.pathParams', contract.pathParams),
         ...fields('block.query', contract.query),
         ...fields('block.headers', contract.headers),
@@ -127,20 +131,20 @@ const BUILDERS: DetailBuilders = {
   grpc: (contract) => [
     ...section('request', 'section.request', [
       ...address('form.service', contract.service),
-      ...monoText('form.message', contract.request?.message),
+      ...monospaceText('form.message', contract.request?.message),
       ...fields('block.metadata', contract.metadata),
       ...fields('block.fields', contract.request?.fields),
       ...example('example.request', contract.request?.example),
     ]),
     ...section('result', 'section.result', [
-      ...monoText('form.message', contract.response?.message),
+      ...monospaceText('form.message', contract.response?.message),
       ...fields('block.fields', contract.response?.fields),
       ...example('example.response', contract.response?.example),
     ]),
     ...section('errors', 'section.errors', codes(contract)),
   ],
   websocket: (contract) => {
-    const message = (key: string, sent: WsMessage, when?: string): DetailItem => ({
+    const message = (key: string, sent: WebSocketMessage, when?: string): DetailItem => ({
       kind: DETAIL_ITEM_KIND.outcome,
       key,
       code: sent.name,
@@ -209,7 +213,7 @@ function plain(text: string): StepCaption | null {
 const NONE: StepCaptions = { request: null, forward: null, backward: null };
 
 function replyCaption(
-  replies: readonly WsReply[] | undefined,
+  replies: readonly WebSocketReply[] | undefined,
   direction: MessageDirection,
 ): StepCaption | null {
   const notes = (replies ?? [])

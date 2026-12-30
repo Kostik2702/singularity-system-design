@@ -5,7 +5,7 @@ import {
   AreaField,
   ExampleField,
   FieldBlock,
-  SegField,
+  SegmentedField,
   TextField,
   rawOptions,
 } from '@/features/contracts/edit-fields';
@@ -17,12 +17,12 @@ export function DataForm({ common }: ContractEditorSlots) {
 
   return (
     <>
-      <SegField
+      <SegmentedField
         path={['operation']}
         label={t('form.operation')}
         options={rawOptions(DATA_OPERATIONS)}
       />
-      <TextField path={['object']} label={t('form.object')} isMono />
+      <TextField path={['object']} label={t('form.object')} isMonospace />
       {common}
       <FormSection title={t('section.operation')}>
         <FieldBlock path={['condition']} label={t('block.condition')} />

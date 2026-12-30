@@ -82,7 +82,7 @@ export function queueMarks(
 
 /** Without `roleOf` the head names the node only: the role of a contract that was not read is unknown. */
 export function responsibility(
-  ctx: MarkdownPartsContext,
+  context: MarkdownPartsContext,
   contract: ContractCommonParts,
   roleOf?: (end: EdgeEndKey) => string,
 ): MarkdownBlocks {
@@ -96,7 +96,7 @@ export function responsibility(
     }
 
     const role = roleOf === undefined ? '' : mark(roleOf(end));
-    const head = `${ctx.labels.responsibility}: ${ctx.endNames[end]}${role}`;
+    const head = `${context.labels.responsibility}: ${context.endNames[end]}${role}`;
 
     append(out, text(head, value));
   }

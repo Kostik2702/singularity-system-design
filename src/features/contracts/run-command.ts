@@ -120,7 +120,7 @@ export function announceJoined(
   { store, t, announce, setJoined }: EditActionsContext,
   id: string,
 ): void {
-  setJoined({ id, rev: store.getState().contractsRev });
+  setJoined({ id, revision: store.getState().contractsRevision });
   announce(t('queue.joined'));
 }
 
@@ -130,9 +130,10 @@ export function undoAction(
   { store, t, isHistoryHeldNow }: EditActionsContext,
   restores?: AnnouncementAction['restores'],
 ): AnnouncementAction {
-  const { contractsRev, schemaRev } = store.getState();
+  const { contractsRevision, schemaRevision } = store.getState();
   const isStillValid = () =>
-    store.getState().contractsRev === contractsRev && store.getState().schemaRev === schemaRev;
+    store.getState().contractsRevision === contractsRevision &&
+    store.getState().schemaRevision === schemaRevision;
 
   const action: AnnouncementAction = {
     label: t('undo'),

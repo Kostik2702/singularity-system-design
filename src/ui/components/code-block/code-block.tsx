@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CopyFeedback, CodeBlockProps } from '@/common/types/ui/code-block';
 import { COPY_FEEDBACK } from '@/common/constants/ui/copy-feedback';
 import { Tag } from '@/ui/components/tag';
-import { cx } from '@/ui/components/styles';
+import { joinClassNames } from '@/ui/components/styles';
 import { CopyButton } from './copy-button';
 
 const FEEDBACK_MS = 2000;
@@ -49,14 +49,14 @@ export function CodeBlock({
 }: CodeBlockProps) {
   const [feedback, setFeedback] = useState<CopyFeedback>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const alive = useRef(true);
+  const isMounted = useRef(true);
 
   // an unmount stops the timer and ignores a write that settles late
   useEffect(() => {
-    alive.current = true;
+    isMounted.current = true;
 
     return () => {
-      alive.current = false;
+      isMounted.current = false;
       clearTimeout(timer.current);
     };
   }, []);
@@ -75,7 +75,7 @@ export function CodeBlock({
     }
 
     void copyToClipboard(code).then((ok) => {
-      if (!alive.current) {
+      if (!isMounted.current) {
         return;
       }
 
@@ -90,7 +90,9 @@ export function CodeBlock({
   const message = feedbackText(feedback, copiedLabel, copyFailedLabel);
 
   return (
-    <figure className={cx('m-0 overflow-hidden rounded-md border border-border', className)}>
+    <figure
+      className={joinClassNames('m-0 overflow-hidden rounded-md border border-border', className)}
+    >
       <figcaption className="flex items-center gap-2 border-b border-border bg-field py-1 pr-1.5 pl-2.5 text-caption text-muted">
         <span className="min-w-0">{caption}</span>
         {label ? <Tag>{label}</Tag> : null}

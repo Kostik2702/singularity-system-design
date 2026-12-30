@@ -1,6 +1,6 @@
 import * as RadixRadioGroup from '@radix-ui/react-radio-group';
 import type { RadioCardProps } from '@/common/types/ui/radio-card';
-import { cx } from '@/ui/components/styles';
+import { joinClassNames } from '@/ui/components/styles';
 import { RadioCardItem } from './radio-card-item';
 
 export function RadioCard<Value extends string = string>({
@@ -22,7 +22,7 @@ export function RadioCard<Value extends string = string>({
     <RadixRadioGroup.Root
       {...rest}
       onValueChange={handleValueChange}
-      className={cx(
+      className={joinClassNames(
         'flex flex-col gap-2 data-preview-hover:*:border-edge data-preview-focus:*:outline-2',
         className,
       )}

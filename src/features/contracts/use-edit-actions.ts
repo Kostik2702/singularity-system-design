@@ -37,10 +37,10 @@ export function useEditActions({
   announce,
   isHistoryHeld,
 }: EditActionsSources): ContractEditActions {
-  // `rev` is the document revision right after joining: below it the join is undone, so is the notice.
+  // `revision` is the document revision right after joining: below it the join is undone, so is the notice.
   const [joined, setJoined] = useState<JoinedContract | null>(null);
 
-  if (joined !== null && store.getState().contractsRev < joined.rev) {
+  if (joined !== null && store.getState().contractsRevision < joined.revision) {
     setJoined(null);
   }
 

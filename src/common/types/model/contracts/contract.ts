@@ -68,7 +68,7 @@ export interface GrpcPart {
   example?: string;
 }
 
-export interface WsMessage {
+export interface WebSocketMessage {
   name: string;
   direction: MessageDirection;
   fields?: ContractField[];
@@ -111,12 +111,12 @@ export interface GrpcErrorEntry {
 export interface WebSocketContract extends ContractCommon {
   form: typeof EDGE_TYPE.websocket;
   path?: string;
-  message: WsMessage;
-  replies?: WsReply[];
+  message: WebSocketMessage;
+  replies?: WebSocketReply[];
   errors?: ContractErrorEntry[];
 }
 
-export interface WsReply extends WsMessage {
+export interface WebSocketReply extends WebSocketMessage {
   id: string;
   when?: string;
 }

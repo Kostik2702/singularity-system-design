@@ -7,15 +7,15 @@ const SRGB_OFFSET = 0.055;
 const SRGB_DIVISOR = 1.055;
 const SRGB_EXPONENT = 2.4;
 /** The weights of R, G and B in the relative luminance L. */
-const R_WEIGHT = 0.2126;
-const G_WEIGHT = 0.7152;
-const B_WEIGHT = 0.0722;
+const RED_WEIGHT = 0.2126;
+const GREEN_WEIGHT = 0.7152;
+const BLUE_WEIGHT = 0.0722;
 /** The term added to both L1 and L2 of the contrast ratio. */
 const RATIO_OFFSET = 0.05;
 
 const HEX_RADIX = 16;
-const R_SHIFT_BITS = 16;
-const G_SHIFT_BITS = 8;
+const RED_SHIFT_BITS = 16;
+const GREEN_SHIFT_BITS = 8;
 
 function channel(value: number): number {
   const share = value / EIGHT_BIT_MAX;
@@ -37,8 +37,8 @@ export function parseHex(hex: string): [number, number, number] {
   const packed = parseInt(match[1], HEX_RADIX);
 
   return [
-    (packed >> R_SHIFT_BITS) & EIGHT_BIT_MAX,
-    (packed >> G_SHIFT_BITS) & EIGHT_BIT_MAX,
+    (packed >> RED_SHIFT_BITS) & EIGHT_BIT_MAX,
+    (packed >> GREEN_SHIFT_BITS) & EIGHT_BIT_MAX,
     packed & EIGHT_BIT_MAX,
   ];
 }
@@ -46,12 +46,15 @@ export function parseHex(hex: string): [number, number, number] {
 export function relativeLuminance(hex: string): number {
   const [red, green, blue] = parseHex(hex);
 
-  return R_WEIGHT * channel(red) + G_WEIGHT * channel(green) + B_WEIGHT * channel(blue);
+  return RED_WEIGHT * channel(red) + GREEN_WEIGHT * channel(green) + BLUE_WEIGHT * channel(blue);
 }
 
 export function contrastRatio(first: string, second: string): number {
-  const la = relativeLuminance(first);
-  const lb = relativeLuminance(second);
+  const firstLuminance = relativeLuminance(first);
+  const secondLuminance = relativeLuminance(second);
 
-  return (Math.max(la, lb) + RATIO_OFFSET) / (Math.min(la, lb) + RATIO_OFFSET);
+  return (
+    (Math.max(firstLuminance, secondLuminance) + RATIO_OFFSET) /
+    (Math.min(firstLuminance, secondLuminance) + RATIO_OFFSET)
+  );
 }

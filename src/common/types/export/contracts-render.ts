@@ -48,7 +48,7 @@ export interface EdgeSectionSource {
 
 export interface EdgeRecords {
   readonly edge: SchemaEdge;
-  readonly ctx: MarkdownPartsContext;
+  readonly context: MarkdownPartsContext;
   readonly blocks: MarkdownBlocks;
   /** The message lines that go into one list. */
   list: string[];

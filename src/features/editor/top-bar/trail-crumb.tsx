@@ -5,7 +5,7 @@ export function TrailCrumb({ item, isCurrent }: TrailCrumbProps) {
   if (item.onActivate === undefined) {
     return (
       <span
-        className={`min-w-0 truncate font-semibold${item.isMono ? ' font-mono' : ''}`}
+        className={`min-w-0 truncate font-semibold${item.isMonospace ? ' font-mono' : ''}`}
         title={item.label}
         aria-current={isCurrent ? 'page' : undefined}
       >

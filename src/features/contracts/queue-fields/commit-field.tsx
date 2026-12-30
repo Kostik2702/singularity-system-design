@@ -14,10 +14,10 @@ import { handleFieldBlur, handleFieldKeyDown, useCommitField } from './use-commi
 export function CommitField({
   path,
   label,
-  isMono,
-}: Pick<TextFieldProps, 'path' | 'label' | 'isMono'>) {
+  isMonospace,
+}: Pick<TextFieldProps, 'path' | 'label' | 'isMonospace'>) {
   const { field, boxRef, inputRef, renameRef } = useCommitField(path);
-  const { ctx, draft, isAsking, groupSize } = field;
+  const { context, draft, isAsking, groupSize } = field;
 
   return (
     <div ref={boxRef} data-commit={pathKey(path)} className="flex flex-col gap-1">
@@ -25,21 +25,21 @@ export function CommitField({
         ref={inputRef}
         label={label}
         value={draft}
-        className={isMono ? 'font-mono' : undefined}
-        {...focusMarkOf(pathKey(path) === ctx.firstKey)}
+        className={isMonospace ? 'font-mono' : undefined}
+        {...focusMarkOf(pathKey(path) === context.firstKey)}
         onChange={(event) => field.setDraft(event.target.value)}
         onKeyDown={(event) => handleFieldKeyDown(field, event)}
         onBlur={() => handleFieldBlur(field)}
       />
       {groupSize > 1 && !isAsking ? (
         <span className="text-caption text-muted">
-          {ctx.t('queue.groupHint', { count: groupSize })}
+          {context.t('queue.groupHint', { count: groupSize })}
         </span>
       ) : null}
       {isAsking ? <RenameQuestion field={field} renameRef={renameRef} /> : null}
-      {ctx.queue?.hasConflict ? (
+      {context.queue?.hasConflict ? (
         <Notice view="inline" tone="warning">
-          {ctx.t('queue.conflict')}
+          {context.t('queue.conflict')}
         </Notice>
       ) : null}
       <FieldWarnings path={path} />

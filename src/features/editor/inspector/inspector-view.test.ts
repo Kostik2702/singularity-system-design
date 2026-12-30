@@ -294,7 +294,7 @@ describe('inspectorView: the entry to the contracts (FR-01, FR-03, FR-75)', () =
     expect(inspectorView(graph, edges('qb', 'aq')).entry).toEqual({
       kind: 'chain',
       selection: { kind: 'chain', queueId: 'q', edges: ['aq', 'qb'] },
-      names: { a: 'Orders', b: 'Billing', queue: 'Kafka' },
+      names: { first: 'Orders', second: 'Billing', queue: 'Kafka' },
     });
   });
 
@@ -328,7 +328,7 @@ describe('inspectorView: the entry to the contracts (FR-01, FR-03, FR-75)', () =
     const after = inspectorView(renamedEnd, edges('qb', 'aq'), before);
 
     expect(after.entry).not.toBe(before.entry);
-    expect(after.entry).toMatchObject({ names: { a: 'Orders 2' } });
+    expect(after.entry).toMatchObject({ names: { first: 'Orders 2' } });
   });
 
   it('the count of the index changes: a new entry', () => {

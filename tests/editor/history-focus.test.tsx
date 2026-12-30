@@ -209,7 +209,7 @@ describe('S-2: a press without a step does nothing', () => {
         schema: state().schema,
         unsaved: [state().isDirty, saveState()],
         steps: [state().canUndo, state().canRedo],
-        rev: state().schemaRev,
+        rev: state().schemaRevision,
         said: screen.getByTestId('frame-status').textContent,
         alerts: screen.queryAllByRole('alert').length,
         writes: writes(),

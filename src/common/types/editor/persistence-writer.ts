@@ -118,7 +118,7 @@ export interface WriterContext extends Readonly<WriterOptions> {
   isSheetOwed: boolean;
   isWritingContracts: boolean;
   /** The revision of the contracts that had nothing unsaved when the record of the schema came back. */
-  untouchedRev: number | null;
+  untouchedRevision: number | null;
   /** `holdContracts`, until a write of the contracts passes. */
   isHeld: boolean;
   /** The last write of the schema asked for the contracts to go beside it (`markContractsUnsaved`). */
@@ -130,7 +130,7 @@ export interface WriterContext extends Readonly<WriterOptions> {
 export interface SchemaWrite {
   snapshot: SchemaFile;
   epoch: number;
-  rev: number;
+  revision: number;
   mark: ReadonlySet<number> | undefined;
   /** Nothing is edited since `demand`. */
   shouldWriteOnlyMissing: boolean;
@@ -151,7 +151,7 @@ export interface RefusedSchemaWrite {
 /** Captured before the write starts. */
 export interface ContractsWrite {
   doc: ContractsFile;
-  rev: number;
+  revision: number;
   epoch: number;
   mark: ReadonlySet<number> | undefined;
   /** Nothing is edited since `demand`. */

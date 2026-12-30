@@ -22,8 +22,8 @@ function partsStore(phase: PersistableState['contracts']['kind'] = 'ready') {
     hasUnsavedSchema: false,
     hasUnsavedContracts: false,
     schemaEpoch: 0,
-    schemaRev: 0,
-    contractsRev: 0,
+    schemaRevision: 0,
+    contractsRevision: 0,
     hasUnsavedLink: false,
     hasHalfSavedLink: false,
     markSaved: (part) => {
@@ -69,18 +69,18 @@ function partsStore(phase: PersistableState['contracts']['kind'] = 'ready') {
     marked,
     set,
     get: () => state,
-    editSchema: (name = `v${state.schemaRev + 1}`) =>
+    editSchema: (name = `v${state.schemaRevision + 1}`) =>
       set({
         schema: { ...state.schema, name },
         hasUnsavedSchema: true,
-        schemaRev: state.schemaRev + 1,
+        schemaRevision: state.schemaRevision + 1,
       }),
     sweepSchema: () => set({ schema: { ...state.schema } }),
     editContracts: () =>
       set({
         contracts: { kind: 'ready', doc: { ...createDoc() } },
         hasUnsavedContracts: true,
-        contractsRev: state.contractsRev + 1,
+        contractsRevision: state.contractsRevision + 1,
       }),
     sweepContracts: () => set({ contracts: { kind: 'ready', doc: { ...createDoc() } } }),
     setPhase: (kind: 'unloaded' | 'loading' | 'blocked') => set({ contracts: { kind } }),
@@ -436,7 +436,7 @@ describe('an edit during the write of a part (diskStale)', () => {
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
     // the history position is back at the saved one: clean, with an older revision
-    set({ hasUnsavedContracts: false, contractsRev: 0 });
+    set({ hasUnsavedContracts: false, contractsRevision: 0 });
     fn.finish();
     await tick(0);
     expect(p.hasUnsavedChanges()).toBe(true);
@@ -469,7 +469,7 @@ describe('an edit during the write of a part (diskStale)', () => {
     set({
       schema: blankSchema({ name: 'loaded' }),
       hasUnsavedSchema: false,
-      schemaRev: 0,
+      schemaRevision: 0,
       schemaEpoch: 1,
     });
     fn.finish();
@@ -485,7 +485,7 @@ describe('a document that is not ready is never written', () => {
     async (kind) => {
       const { set, fn, p } = setup(true, kind);
 
-      set({ hasUnsavedContracts: true, contractsRev: 1 });
+      set({ hasUnsavedContracts: true, contractsRevision: 1 });
       await tick(10 * AUTOSAVE_DELAY_MS);
       await p.save();
       await p.flush();
@@ -558,7 +558,7 @@ describe('contractsSettled', () => {
 
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
-    set({ hasUnsavedContracts: false, contractsRev: 0 });
+    set({ hasUnsavedContracts: false, contractsRevision: 0 });
     expect(p.hasSettledContracts()).toBe(false);
     fn.finish();
     await tick(0);

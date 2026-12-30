@@ -505,10 +505,10 @@ describe('D / FL: describeContract', () => {
       'http',
     );
 
-    expect(description.flow!.request.dir).toBe('forward');
+    expect(description.flow!.request.direction).toBe('forward');
     expect(description.flow!.request.label).toBe('POST /oauth/token');
     expect(description.flow!.arrows).toHaveLength(1);
-    expect(description.flow!.arrows[0]!.dir).toBe('backward');
+    expect(description.flow!.arrows[0]!.direction).toBe('backward');
     expect(description.flow!.arrows[0]!.tags).toEqual([
       { text: '200', tone: 'success' },
       { text: '400', tone: 'danger' },
@@ -581,7 +581,7 @@ describe('D / FL: describeContract', () => {
 
     for (const raw of raws) {
       const flow = describeContract(known(raw), (raw as unknown as { form: string }).form).flow!;
-      const dirs = flow.arrows.map((arrow) => arrow.dir);
+      const dirs = flow.arrows.map((arrow) => arrow.direction);
 
       expect(new Set(dirs).size, (raw as unknown as { form: string }).form).toBe(dirs.length);
       expect(flow.arrows.length + 1).toBeLessThanOrEqual(3);
@@ -603,7 +603,7 @@ describe('D / FL: describeContract', () => {
 
       expect(description.flow!.arrows).toEqual([]);
       expect(description.flow!.request.isDashed).toBe(true);
-      expect(description.flow!.request.dir).toBe(direction);
+      expect(description.flow!.request.direction).toBe(direction);
       expect(description.outcomes).toEqual({ ok: [], errors: [] });
       expect(description.signature).toContain('OrderCreated');
       expect(description.signature).toContain('orders');

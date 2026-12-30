@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { EXPORT_STAGE } from '@/common/constants/features/export-stage';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
-import { CONTRACTS_NS } from '@/i18n';
+import { CONTRACTS_NAMESPACE } from '@/i18n';
 import { errorReason, failedPathText, ProjectOpError } from '@/features/app-context';
 import { ExportError } from './export-files';
 
@@ -12,7 +12,7 @@ export function exportFailureText(t: TFunction, cause: unknown): string {
 
   if (cause.contracts !== undefined) {
     const blocked = t('exportBlocked', {
-      ns: CONTRACTS_NS,
+      ns: CONTRACTS_NAMESPACE,
       schema: cause.contracts.schemaName,
       path: cause.path,
     });

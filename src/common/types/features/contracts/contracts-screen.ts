@@ -54,7 +54,7 @@ export interface ContractEditBar {
 /** A part of the top bar path after the project: a button with `onActivate`, else text. */
 export interface TrailItem {
   label: string;
-  isMono?: boolean;
+  isMonospace?: boolean;
   onActivate?: () => void;
 }
 
@@ -121,7 +121,7 @@ export interface ActionRowProps {
   edit: ContractEditBar | undefined;
   position: ListPosition | null;
   onBack: () => void;
-  onPrev: () => void;
+  onPrevious: () => void;
   onNext: () => void;
 }
 
@@ -248,7 +248,7 @@ export interface ContractRowInGroup {
 export interface PositionStepsProps {
   position: ListPosition | null;
   t: Translate;
-  onPrev: () => void;
+  onPrevious: () => void;
   onNext: () => void;
 }
 

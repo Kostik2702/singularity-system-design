@@ -18,7 +18,7 @@ export interface SequenceStep {
   caption?: ReactNode;
   isDashed?: boolean;
   /** Read by screen readers before the label, e.g. `A → B:`. */
-  srLabel?: string;
+  screenReaderLabel?: string;
 }
 
 export interface SequenceProps {

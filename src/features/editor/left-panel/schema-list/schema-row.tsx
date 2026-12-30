@@ -3,7 +3,7 @@ import { useTranslation } from '@/i18n';
 import { Icon } from '@/ui/components/icon';
 import { IconButton } from '@/ui/components/icon-button';
 import { ListItem } from '@/ui/components/list-item';
-import { cx } from '@/ui/components/styles';
+import { joinClassNames } from '@/ui/components/styles';
 
 export const ACTION_SIZE_PX = 24;
 
@@ -34,7 +34,7 @@ export function SchemaRow(props: SchemaRowProps) {
       data-testid="schema-item"
       data-schema-id={schema.id}
       data-active={isActive ? 'true' : 'false'}
-      className={cx('group relative', isHidden && 'hidden')}
+      className={joinClassNames('group relative', isHidden && 'hidden')}
       ref={watchRemoval}
     >
       <ListItem
@@ -50,7 +50,7 @@ export function SchemaRow(props: SchemaRowProps) {
           {schema.name}
         </span>
       </ListItem>
-      <div className={cx(actionsClass, isActive ? 'opacity-100' : actionsHidden)}>
+      <div className={joinClassNames(actionsClass, isActive ? 'opacity-100' : actionsHidden)}>
         <IconButton
           icon="edit"
           size={ACTION_SIZE_PX}

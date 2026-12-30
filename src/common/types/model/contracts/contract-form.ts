@@ -42,21 +42,21 @@ export interface ContractFlow {
 
 export interface ContractFlowRequest {
   label: string;
-  dir: MessageDirection;
+  direction: MessageDirection;
   isDashed: boolean;
   isStream: boolean;
 }
 
 export interface ContractFlowArrow {
-  dir: MessageDirection;
+  direction: MessageDirection;
   isStream: boolean;
   tags: readonly ContractFlowTag[];
 }
 
-export interface ContractFormDef<FormContract extends Contract> {
+export interface ContractFormDefinition<FormContract extends Contract> {
   key: FormContract['form'];
   schema: zod.ZodMiniType<FormContract>;
-  create(ctx: ContractCreateContext): FormContract;
+  create(context: ContractCreateContext): FormContract;
   signature(contract: FormContract): string;
   outcomes(contract: FormContract): ContractOutcomes;
   flow(contract: FormContract): ContractFlow; // the table of steps of a schema: docs/contracts/ux.md
@@ -77,5 +77,5 @@ export interface ContractOutcomes {
 export type ContractOfForm<Key extends ContractFormKey> = Extract<Contract, Record<'form', Key>>;
 
 export type ContractFormTable = {
-  readonly [K in ContractFormKey]: ContractFormDef<ContractOfForm<K>>;
+  readonly [Form in ContractFormKey]: ContractFormDefinition<ContractOfForm<Form>>;
 };

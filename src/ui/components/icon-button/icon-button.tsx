@@ -1,7 +1,7 @@
 import type { IconButtonProps } from '@/common/types/ui/icon-button';
 import { buttonBaseClass, buttonVariantClass } from '@/ui/components/button/button';
 import { Icon } from '@/ui/components/icon';
-import { cx } from '@/ui/components/styles';
+import { joinClassNames } from '@/ui/components/styles';
 import { CONTROL_SIZE_PX } from './size';
 
 const sizeClass = {
@@ -22,7 +22,7 @@ export function IconButton({
     <button
       type={type}
       {...rest}
-      className={cx(
+      className={joinClassNames(
         buttonBaseClass(radius),
         sizeClass[size],
         buttonVariantClass[variant],

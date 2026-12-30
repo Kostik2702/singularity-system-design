@@ -61,8 +61,8 @@ async function setup() {
     hasUnsavedSchema: false,
     hasUnsavedContracts: true,
     schemaEpoch: 0,
-    schemaRev: 0,
-    contractsRev: 1,
+    schemaRevision: 0,
+    contractsRevision: 1,
     hasUnsavedLink: false,
     hasHalfSavedLink: false,
     markSaved: (part) => {
@@ -91,7 +91,7 @@ async function setup() {
     set({
       contracts: { kind: 'ready', doc: docOf(schema.id, name) },
       hasUnsavedContracts: true,
-      contractsRev: state.contractsRev + 1,
+      contractsRevision: state.contractsRevision + 1,
     });
   const persistence = createPersistence({
     store,

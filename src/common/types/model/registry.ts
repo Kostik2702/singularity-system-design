@@ -17,13 +17,13 @@ export type NodeIconName = (typeof ICON_NAMES)[number];
 
 export type ColorTokenName = (typeof COLOR_TOKEN_NAMES)[number];
 
-export interface FieldDef {
+export interface FieldDefinition {
   readonly key: string;
   readonly labelKey: string;
   readonly kind: typeof FIELD_KIND.text;
 }
 
-export interface NodeTypeDef {
+export interface NodeTypeDefinition {
   readonly key: string;
   /** English, not translated. */
   readonly label: string;
@@ -33,15 +33,15 @@ export interface NodeTypeDef {
   readonly isSemantic: boolean;
   /** False only for a note: no edge may start or end at it. */
   readonly canTakeEdges: boolean;
-  readonly fields: readonly FieldDef[];
+  readonly fields: readonly FieldDefinition[];
 }
 
-export interface EdgeTypeDef {
+export interface EdgeTypeDefinition {
   readonly key: string;
   readonly label: string;
   readonly line: ValueOf<typeof EDGE_LINE>;
   readonly arrows: ValueOf<typeof EDGE_ARROWS>;
-  readonly fields: readonly FieldDef[];
+  readonly fields: readonly FieldDefinition[];
 }
 
 /** What a node type of the registry says about itself where it differs from most: all three are true by default. */
@@ -55,4 +55,4 @@ export interface NodeTypeTraits extends NodeTypeOptions {
   colorToken: ColorTokenName;
 }
 
-export type EdgeTypeLook = Partial<Pick<EdgeTypeDef, 'line' | 'arrows'>>;
+export type EdgeTypeLook = Partial<Pick<EdgeTypeDefinition, 'line' | 'arrows'>>;

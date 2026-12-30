@@ -13,11 +13,11 @@ import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 import { isComposingKey } from '@/ui/components/input';
 import { hasHeldDrafts, registerDraftFlusher } from '@/features/contracts/draft-flush';
 import { useEdit } from '@/features/contracts/edit-context';
-import { getAt, str } from '@/features/contracts/edit-support';
+import { getAt, textOf } from '@/features/contracts/edit-support';
 
 export function useCommitField(path: ContractPath) {
-  const ctx = useEdit();
-  const current = str(getAt(ctx.raw, path));
+  const context = useEdit();
+  const current = textOf(getAt(context.raw, path));
   const [draft, setDraft] = useState(current);
   const [seen, setSeen] = useState(current);
   const [isAsking, setAsking] = useState(false);
@@ -29,17 +29,17 @@ export function useCommitField(path: ContractPath) {
     setAsking(false);
   }
 
-  const groupSize = ctx.queue?.groupSize ?? 1;
+  const groupSize = context.queue?.groupSize ?? 1;
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const renameRef = useRef<HTMLButtonElement>(null);
-  const byKeyboardRef = useRef(false);
+  const isByKeyboardRef = useRef(false);
   // React reports no blur when a focused question button unmounts, so this stays `true`.
-  const inQuestionRef = useRef(false);
+  const isInQuestionRef = useRef(false);
   // After an answer focus returns to the field: Revert selects the value, Rename puts the caret last.
   const refocusRef = useRef<CommitRefocus | null>(null);
   const field: CommitFieldContext = {
-    ctx,
+    context,
     path,
     current,
     draft,
@@ -48,19 +48,27 @@ export function useCommitField(path: ContractPath) {
     setDraft,
     setAsking,
     inputRef,
-    byKeyboardRef,
-    inQuestionRef,
+    isByKeyboardRef,
+    isInQuestionRef,
     refocusRef,
   };
 
   // Runs after every render: the field already holds the value that stays in it.
   useEffect(() => returnFocus(field));
   useEffect(() => {
-    if (isAsking && byKeyboardRef.current) {
+    if (isAsking && isByKeyboardRef.current) {
       renameRef.current?.focus();
     }
   }, [isAsking]);
-  useFlushOnLeave({ path, draft, current, groupSize, isAsking, fix: ctx.fixMessage, setAsking });
+  useFlushOnLeave({
+    path,
+    draft,
+    current,
+    groupSize,
+    isAsking,
+    fix: context.fixMessage,
+    setAsking,
+  });
   // A click or focus outside the question means Revert and still lands where it was aimed.
   // `watchOutside` ignores the window close question.
   useEffect(() => {
@@ -69,7 +77,7 @@ export function useCommitField(path: ContractPath) {
     }
 
     return watchOutside(boxRef, () => {
-      inQuestionRef.current = false; // the click itself places the focus
+      isInQuestionRef.current = false; // the click itself places the focus
       setDraft(current);
       setAsking(false);
     });
@@ -78,13 +86,18 @@ export function useCommitField(path: ContractPath) {
   return { field, boxRef, inputRef, renameRef };
 }
 
-function returnFocus({ isAsking, inputRef, inQuestionRef, refocusRef }: CommitFieldContext): void {
+function returnFocus({
+  isAsking,
+  inputRef,
+  isInQuestionRef,
+  refocusRef,
+}: CommitFieldContext): void {
   // A value change removed the question while its button had focus: focus the field, as after an answer.
   const how =
-    refocusRef.current ?? (!isAsking && inQuestionRef.current ? COMMIT_REFOCUS.end : null);
+    refocusRef.current ?? (!isAsking && isInQuestionRef.current ? COMMIT_REFOCUS.end : null);
 
   if (!isAsking) {
-    inQuestionRef.current = false;
+    isInQuestionRef.current = false;
   }
 
   const input = inputRef.current;
@@ -172,7 +185,7 @@ export function applyDraft(field: CommitFieldContext): void {
   field.refocusRef.current = COMMIT_REFOCUS.end;
 
   if (field.draft !== field.current) {
-    field.ctx.fixMessage(field.path, field.draft);
+    field.context.fixMessage(field.path, field.draft);
   }
 }
 
@@ -184,7 +197,7 @@ function commitDraft(field: CommitFieldContext): void {
   if (field.groupSize > 1) {
     field.setAsking(true);
   } else {
-    field.ctx.fixMessage(field.path, field.draft);
+    field.context.fixMessage(field.path, field.draft);
   }
 }
 
@@ -203,7 +216,8 @@ export function handleFieldKeyDown(
     return;
   }
 
-  field.byKeyboardRef.current = event.key === KEYBOARD_KEY.tab || event.key === KEYBOARD_KEY.enter;
+  field.isByKeyboardRef.current =
+    event.key === KEYBOARD_KEY.tab || event.key === KEYBOARD_KEY.enter;
 
   if (event.key === KEYBOARD_KEY.enter) {
     handleEnterKey(field, event);

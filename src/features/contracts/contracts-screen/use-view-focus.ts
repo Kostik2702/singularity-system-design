@@ -18,14 +18,14 @@ import { useLostFocus } from '@/features/contracts/status-line';
 
 function initialFocus(phase: ContractsPhaseKind): FocusTarget {
   if (phase === CONTRACTS_PHASE.ready) {
-    return { k: FOCUS_TARGET.first };
+    return { kind: FOCUS_TARGET.first };
   }
 
   if (phase === CONTRACTS_PHASE.blocked) {
-    return { k: FOCUS_TARGET.panel };
+    return { kind: FOCUS_TARGET.panel };
   }
 
-  return { k: FOCUS_TARGET.back };
+  return { kind: FOCUS_TARGET.back };
 }
 
 export function useViewFocus(phase: ContractsPhaseKind): ContractsViewFocus {
@@ -94,11 +94,11 @@ export function usePhaseFocus(
     }
 
     if (phase === CONTRACTS_PHASE.ready) {
-      focusTarget(rootRef.current, { k: FOCUS_TARGET.first });
+      focusTarget(rootRef.current, { kind: FOCUS_TARGET.first });
     } else if (phase === CONTRACTS_PHASE.blocked) {
       const wanted = retryFrom === null ? FOCUS_TARGET.panel : FOCUS_TARGET.retry;
 
-      focusTarget(rootRef.current, { k: wanted });
+      focusTarget(rootRef.current, { kind: wanted });
     }
   });
 
@@ -133,7 +133,7 @@ export function useAnnouncementFocus({
 }: ContractsScreenContext): (lost: AnnouncementAction) => void {
   return useLostFocus((lost) => {
     if (view.level === CONTRACTS_LEVEL.detail) {
-      return focusTarget(focus.rootRef.current, { k: FOCUS_TARGET.detail });
+      return focusTarget(focus.rootRef.current, { kind: FOCUS_TARGET.detail });
     }
 
     focusTarget(focus.rootRef.current, backTarget(visible?.rows ?? [], lost.restores));

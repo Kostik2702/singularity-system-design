@@ -778,8 +778,8 @@ describe('undo to the saved state', () => {
       hasUnsavedSchema: false,
       hasUnsavedContracts: false,
       schemaEpoch: 0,
-      schemaRev: 0,
-      contractsRev: 0,
+      schemaRevision: 0,
+      contractsRevision: 0,
       hasUnsavedLink: false,
       hasHalfSavedLink: false,
       markSaved: () => {},
@@ -811,10 +811,10 @@ describe('undo to the saved state', () => {
       saveContracts: noContracts,
       isAutosaveOn: () => true,
     });
-    set({ schema: { ...state.schema, name: 'v1' }, schemaRev: 1, hasUnsavedSchema: true });
+    set({ schema: { ...state.schema, name: 'v1' }, schemaRevision: 1, hasUnsavedSchema: true });
     await tick(600);
     // the same reference, the next revision: the quiet period starts over at 600 ms
-    set({ schemaRev: 2 });
+    set({ schemaRevision: 2 });
     await tick(399);
     expect(stub.save).not.toHaveBeenCalled();
     await tick(600); // 999 ms after the revision: still quiet

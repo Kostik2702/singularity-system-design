@@ -80,7 +80,7 @@ export function ContractsFrame({
             isAutosaveOn={isAutosaveOn}
             onToggleAutosave={onToggleAutosave}
             summary={summary}
-            escHint={t(
+            escapeHint={t(
               parts.level === CONTRACTS_LEVEL.detail
                 ? 'contracts.escHint.detail'
                 : 'contracts.escHint.list',

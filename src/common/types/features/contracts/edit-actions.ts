@@ -34,7 +34,7 @@ export interface ContractEditActions {
 
 export interface JoinedContract {
   id: string;
-  rev: number;
+  revision: number;
 }
 
 export type EditAnnounce = (text: string, action?: AnnouncementAction) => void;

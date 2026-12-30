@@ -55,8 +55,8 @@ function pos(store: EditorStore) {
   const state = store.getState();
 
   return [
-    state.schemaRev,
-    state.contractsRev,
+    state.schemaRevision,
+    state.contractsRevision,
     state.canUndo,
     state.canRedo,
     state.hasUnsavedSchema,

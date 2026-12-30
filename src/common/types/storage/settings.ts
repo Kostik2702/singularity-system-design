@@ -48,7 +48,7 @@ export type ScalarSettingsKey = Exclude<ValueSettingsKey, 'exportFolders'>;
  * See docs/code/core-types.md.
  */
 export interface SettingsLoadNote {
-  /** Known key -> value found in the file (`raw`) and the stand-in used in memory (`subst`). */
+  /** Known key -> value found in the file (`raw`) and the stand-in used in memory (`substitute`). */
   held: Record<string, HeldSettingsValue>;
   /** `exportFolders` entries that were not strings; they stay in the file until the user sets that folder. */
   badFolders: Record<string, unknown>;
@@ -59,7 +59,7 @@ export interface SettingsLoadNote {
 
 export interface HeldSettingsValue {
   raw: unknown;
-  subst: unknown;
+  substitute: unknown;
 }
 
 export interface SettingsReadState {

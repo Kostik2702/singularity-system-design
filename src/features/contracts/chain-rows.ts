@@ -28,13 +28,13 @@ export function chainRow(
   lanes: readonly EdgeEndInfo[],
 ): ContractListRow | null {
   const [first, second] = slice.edges;
-  const pubEdge = slice.edges.find((edge) => edge.id === item.publisher.edgeId);
+  const publisherEdge = slice.edges.find((edge) => edge.id === item.publisher.edgeId);
 
-  if (first === undefined || second === undefined || pubEdge === undefined) {
+  if (first === undefined || second === undefined || publisherEdge === undefined) {
     return null;
   }
 
-  const reads = readEdge(pubEdge);
+  const reads = readEdge(publisherEdge);
   const index = publisherPlace(reads, item.publisher);
   const read = reads[index];
 
@@ -42,18 +42,18 @@ export function chainRow(
     return null;
   }
 
-  const { description, label } = publisherText(read, pubEdge.type, item);
-  const steps = chainSteps(label, pubEdge.id === first.id);
+  const { description, label } = publisherText(read, publisherEdge.type, item);
+  const steps = chainSteps(label, publisherEdge.id === first.id);
 
   return {
-    key: rowKeyOf(pubEdge.id, read, index),
+    key: rowKeyOf(publisherEdge.id, read, index),
     contractId: item.publisher.contractId,
     index,
-    edgeId: pubEdge.id,
+    edgeId: publisherEdge.id,
     read,
     description,
     hasDuplicateId: isDuplicateIdRead(read),
-    isDuplicateMessage: duplicatesOf(pubEdge).has(index),
+    isDuplicateMessage: duplicatesOf(publisherEdge).has(index),
     lanes,
     steps,
     role: QUEUE_ROLE.publishes,

@@ -36,11 +36,11 @@ export function routeGrid(input: RouteGridInput, attempt: RouteAttempt): RouteGr
   };
   const { lines: xs, off: offX } = gridAxis(acrossX, hasLanes, isBodiesOnly);
   const { lines: ys, off: offY } = gridAxis(acrossY, hasLanes, isBodiesOnly);
-  const ny = ys.length;
-  const total = xs.length * ny;
+  const rowCount = ys.length;
+  const total = xs.length * rowCount;
   const xIndex = new Map(xs.map((x, i) => [x, i]));
   const yIndex = new Map(ys.map((y, i) => [y, i]));
-  const vertex = (point: Point) => xIndex.get(point.x)! * ny + yIndex.get(point.y)!;
+  const vertex = (point: Point) => xIndex.get(point.x)! * rowCount + yIndex.get(point.y)!;
   const start = vertex(source);
   const goal = vertex(target);
 
@@ -48,15 +48,15 @@ export function routeGrid(input: RouteGridInput, attempt: RouteAttempt): RouteGr
     return null;
   }
 
-  const lines: RouteGridLines = { xs, ys, ny };
+  const lines: RouteGridLines = { xs, ys, rowCount };
   const stops = bends.map(vertex);
   const aims = [...stops, goal];
-  const step = [ny, 1, -ny, -1] as const;
+  const step = [rowCount, 1, -rowCount, -1] as const;
 
   return {
     xs,
     ys,
-    ny,
+    rowCount,
     offX,
     offY,
     total,
@@ -75,15 +75,15 @@ export function routeGrid(input: RouteGridInput, attempt: RouteAttempt): RouteGr
   };
 }
 
-export function pointAt({ xs, ys, ny }: RouteGridLines, vertex: number): Point {
-  return { x: xs[Math.floor(vertex / ny)]!, y: ys[vertex % ny]! };
+export function pointAt({ xs, ys, rowCount }: RouteGridLines, vertex: number): Point {
+  return { x: xs[Math.floor(vertex / rowCount)]!, y: ys[vertex % rowCount]! };
 }
 
 /** The length of the shortest right-angled way between two vertices. */
-export function apart({ xs, ys, ny }: RouteGridLines, from: number, to: number): number {
+export function apart({ xs, ys, rowCount }: RouteGridLines, from: number, to: number): number {
   return (
-    Math.abs(xs[Math.floor(from / ny)]! - xs[Math.floor(to / ny)]!) +
-    Math.abs(ys[from % ny]! - ys[to % ny]!)
+    Math.abs(xs[Math.floor(from / rowCount)]! - xs[Math.floor(to / rowCount)]!) +
+    Math.abs(ys[from % rowCount]! - ys[to % rowCount]!)
   );
 }
 
@@ -156,20 +156,20 @@ function openMoves(
   step: RouteGrid['step'],
   walls: readonly SheetRect[] | null,
 ): Uint8Array {
-  const { xs, ny } = grid;
-  const nx = xs.length;
-  const total = nx * ny;
+  const { xs, rowCount } = grid;
+  const columnCount = xs.length;
+  const total = columnCount * rowCount;
   const open = new Uint8Array(total * DIRECTION_COUNT);
 
   for (let vertex = 0; vertex < total; vertex++) {
-    const ix = Math.floor(vertex / ny);
-    const iy = vertex % ny;
+    const column = Math.floor(vertex / rowCount);
+    const row = vertex % rowCount;
 
     for (let heading = 0; heading < DIRECTION_COUNT; heading++) {
-      const jx = ix + DX[heading]!;
-      const jy = iy + DY[heading]!;
+      const nextColumn = column + DX[heading]!;
+      const nextRow = row + DY[heading]!;
 
-      if (isOffLines(jx, nx) || isOffLines(jy, ny)) {
+      if (isOffLines(nextColumn, columnCount) || isOffLines(nextRow, rowCount)) {
         continue;
       }
 

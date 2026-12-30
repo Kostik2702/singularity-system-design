@@ -25,7 +25,7 @@ describe('путь WebSocket и сервис gRPC в чтении (SSD-816)', ()
       kind: 'text',
       label: 'form.wsPath',
       text: '/ws/chat',
-      isMono: true,
+      isMonospace: true,
       shouldWrap: true,
     });
   });
@@ -44,7 +44,7 @@ describe('путь WebSocket и сервис gRPC в чтении (SSD-816)', ()
             kind: 'text',
             label: 'form.service',
             text: 'auth.AuthService',
-            isMono: true,
+            isMonospace: true,
             shouldWrap: true,
           },
         ],

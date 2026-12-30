@@ -1,15 +1,15 @@
 import type { AreaFieldProps } from '@/common/types/features/contracts/edit-fields';
 import { useEditCommands, useEditSelect } from '@/features/contracts/edit-context';
-import { getAt, pathKey, str } from '@/features/contracts/edit-support';
+import { getAt, pathKey, textOf } from '@/features/contracts/edit-support';
 import { warningsAt } from '@/features/contracts/field-shared';
 import { AreaFieldView } from './area-field-view';
 
-export function AreaField({ path, label, isMono, rows }: AreaFieldProps) {
+export function AreaField({ path, label, isMonospace, rows }: AreaFieldProps) {
   const key = pathKey(path);
   const commands = useEditCommands();
   const view = useEditSelect((data) => ({
     isDeferred: data.queue !== null,
-    value: str(getAt(data.raw, path)),
+    value: textOf(getAt(data.raw, path)),
     isFirst: key === data.firstKey,
     warnings: warningsAt(data.warnings, path),
   }));
@@ -18,7 +18,7 @@ export function AreaField({ path, label, isMono, rows }: AreaFieldProps) {
     <AreaFieldView
       path={path}
       label={label}
-      isMono={isMono}
+      isMonospace={isMonospace}
       rows={rows}
       commands={commands}
       {...view}

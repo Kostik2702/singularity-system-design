@@ -176,14 +176,14 @@ describe('contract commands: one history entry with the parts they change (crite
   it.each(CASES)('$name', ({ command, doc, schema, scope }) => {
     const { store } = readyStore(doc ?? contractsDoc());
     const before = written(store);
-    const revs = [store.getState().schemaRev, store.getState().contractsRev];
+    const revs = [store.getState().schemaRevision, store.getState().contractsRevision];
 
     run(store, command);
     const after = written(store);
     const state = store.getState();
 
-    expect(state.contractsRev).not.toBe(revs[1]);
-    expect(state.schemaRev !== revs[0]).toBe(schema);
+    expect(state.contractsRevision).not.toBe(revs[1]);
+    expect(state.schemaRevision !== revs[0]).toBe(schema);
     expect(after.contracts).not.toBe(before.contracts);
     expect(after.schema !== before.schema).toBe(schema);
     expect(state.hasUnsavedContracts).toBe(true);
@@ -335,7 +335,7 @@ describe('isDirtyPart by part (criterion 2)', () => {
 
     run(store, { type: 'addContract', edgeId: 'web', contract: http('h3') });
     run(store, { type: 'renameSchema', name: 'R' });
-    const revs = [store.getState().schemaRev, store.getState().contractsRev];
+    const revs = [store.getState().schemaRevision, store.getState().contractsRevision];
 
     store.getState().markSaved('schema');
     expect(store.getState()).toMatchObject({ hasUnsavedSchema: false, hasUnsavedContracts: true });
@@ -345,7 +345,7 @@ describe('isDirtyPart by part (criterion 2)', () => {
       hasUnsavedContracts: false,
       isDirty: false,
     });
-    expect([store.getState().schemaRev, store.getState().contractsRev]).toEqual(revs);
+    expect([store.getState().schemaRevision, store.getState().contractsRevision]).toEqual(revs);
   });
 
   it('markSaved without a part is the schema (the callers that know no contracts)', () => {
@@ -482,7 +482,7 @@ describe('typing into a field (criterion 4)', () => {
     run(store, setValue('web', 'h1', ['description'], 'B'));
     run(store, setValue('web', 'h2', ['description'], 'C'));
     run(store, setValue('out', 'a', ['title'], 'D'));
-    const rev = store.getState().contractsRev;
+    const rev = store.getState().contractsRevision;
     let undone = 0;
 
     while (store.getState().canUndo) {
@@ -491,7 +491,7 @@ describe('typing into a field (criterion 4)', () => {
     }
 
     expect(undone).toBe(4);
-    expect(store.getState().contractsRev).not.toBe(rev);
+    expect(store.getState().contractsRevision).not.toBe(rev);
     expect(written(store)).toEqual(written(readyStore().store));
   });
 
@@ -793,7 +793,10 @@ describe('the settle of a load changes nothing in the history (criterion 6; С-1
     store.getState().settleContractsLoad(token, { kind: 'doc', doc });
     const after = store.getState();
 
-    expect([after.schemaRev, after.contractsRev]).toEqual([state.schemaRev, state.contractsRev]);
+    expect([after.schemaRevision, after.contractsRevision]).toEqual([
+      state.schemaRevision,
+      state.contractsRevision,
+    ]);
     expect([
       after.canUndo,
       after.canRedo,
@@ -818,9 +821,9 @@ describe('the settle of a load changes nothing in the history (criterion 6; С-1
     store.getState().settleContractsLoad(token, { kind: 'doc', doc });
     const after = store.getState();
 
-    expect([after.schemaRev, after.contractsRev, after.canUndo, after.canRedo]).toEqual([
-      state.schemaRev,
-      state.contractsRev,
+    expect([after.schemaRevision, after.contractsRevision, after.canUndo, after.canRedo]).toEqual([
+      state.schemaRevision,
+      state.contractsRevision,
       true,
       false,
     ]);
@@ -954,8 +957,8 @@ describe('releaseContracts (criterion 7)', () => {
     const after = store.getState();
 
     expect(after.schema.edges.find((edge) => edge.id === 'web')?.contractCount).toBe(2);
-    expect([after.schemaRev, after.canUndo, after.isDirty]).toEqual([
-      state.schemaRev,
+    expect([after.schemaRevision, after.canUndo, after.isDirty]).toEqual([
+      state.schemaRevision,
       false,
       false,
     ]);
@@ -1000,12 +1003,12 @@ describe('the schema commands leave the contracts alone (criterion 8; С-11)', (
     (_type, command) => {
       const { store } = readyStore();
       const before = store.getState().contracts;
-      const rev = store.getState().contractsRev;
+      const rev = store.getState().contractsRevision;
 
       run(store, command);
       expect(store.getState().contracts).toBe(before);
       expect(readyDoc(store)).toBe((before as { doc: ContractsFile }).doc);
-      expect(store.getState().contractsRev).toBe(rev);
+      expect(store.getState().contractsRevision).toBe(rev);
       expect(store.getState().hasUnsavedContracts).toBe(false);
       expect(store.getState().undoScope).toEqual({ kind: 'schema' });
       store.getState().undo();
@@ -1087,8 +1090,8 @@ describe('the index after an undo or a redo while the document is held (С-18)',
     store.getState().undo();
     const after = store.getState();
 
-    expect(after.schemaRev).not.toBe(before.schemaRev);
-    expect(after.contractsRev).toBe(before.contractsRev);
+    expect(after.schemaRevision).not.toBe(before.schemaRevision);
+    expect(after.contractsRevision).toBe(before.contractsRevision);
     expect([after.canUndo, after.canRedo]).toEqual([false, true]);
     expect([after.hasUnsavedSchema, after.hasUnsavedContracts]).toEqual([true, false]);
     expect(after.redoScope).toEqual({ kind: 'schema' });
@@ -1190,8 +1193,8 @@ describe('the store is what persistence reads (7.6)', () => {
     const edited = persistable.getState();
 
     expect(edited).toMatchObject({ hasUnsavedSchema: false, hasUnsavedContracts: true });
-    expect(edited.contractsRev).not.toBe(state.contractsRev);
-    expect(edited.schemaRev).toBe(state.schemaRev);
+    expect(edited.contractsRevision).not.toBe(state.contractsRevision);
+    expect(edited.schemaRevision).toBe(state.schemaRevision);
     edited.markSaved('contracts');
     expect(persistable.getState().hasUnsavedContracts).toBe(false);
   });
@@ -1201,7 +1204,7 @@ describe('the store is what persistence reads (7.6)', () => {
     const before = store.getState();
 
     store.setState({ schema: { ...before.schema } });
-    expect(store.getState().schemaRev).toBe(before.schemaRev);
+    expect(store.getState().schemaRevision).toBe(before.schemaRevision);
     expect(store.getState().hasUnsavedSchema).toBe(false);
   });
 });

@@ -42,19 +42,19 @@ function prepareContractsWrite(context: WriterContext): ContractsWrite | null {
   }
 
   const doc = before.contracts.doc;
-  const rev = before.contractsRev;
+  const revision = before.contractsRevision;
   const epoch = before.schemaEpoch;
   const mark = before.linkedMark?.();
   const isUneditedSinceDemand = isUnedited(context, before);
   const shouldKeep = isUneditedSinceDemand && context.demanded?.isSheetKept === true;
 
   if (context.isHeld && !before.hasUnsavedContracts) {
-    context.untouchedRev = rev;
+    context.untouchedRevision = revision;
   }
 
-  const isUntouched = context.untouchedRev === rev;
+  const isUntouched = context.untouchedRevision === revision;
 
-  return { doc, rev, epoch, mark, isUneditedSinceDemand, shouldKeep, isUntouched };
+  return { doc, revision, epoch, mark, isUneditedSinceDemand, shouldKeep, isUntouched };
 }
 
 async function callSaveContracts(context: WriterContext, write: ContractsWrite): Promise<unknown> {
@@ -108,7 +108,7 @@ function noteContractsSuccess(
   answer: unknown,
   write: ContractsWrite,
 ): void {
-  context.untouchedRev = null;
+  context.untouchedRevision = null;
   context.isHeld = false;
   const after = context.store.getState();
 
@@ -121,7 +121,7 @@ function noteContractsSuccess(
   // the document left `ready` during the write: nothing of it is unsaved any more
   const isLoaded = after.contracts.kind === CONTRACTS_PHASE.ready;
 
-  context.hasStaleContracts = isLoaded && after.contractsRev !== write.rev;
+  context.hasStaleContracts = isLoaded && after.contractsRevision !== write.revision;
 
   if (isLoaded) {
     markContractsAfterSuccess(after, write);
@@ -132,8 +132,11 @@ function noteContractsSuccess(
   }
 }
 
-function markContractsAfterSuccess(after: PersistableState, { rev, mark }: ContractsWrite): void {
-  if (after.contractsRev === rev) {
+function markContractsAfterSuccess(
+  after: PersistableState,
+  { revision, mark }: ContractsWrite,
+): void {
+  if (after.contractsRevision === revision) {
     after.markSaved(DOC_PART.contracts);
   } else if (mark !== undefined) {
     after.markLinkedWritten?.(DOC_PART.contracts, mark);
@@ -157,7 +160,7 @@ export function markContractsUnsaved(
   context.hasBroughtContracts = true;
 
   if (!isContractsUnsaved(context)) {
-    context.untouchedRev = state.contractsRev;
+    context.untouchedRevision = state.contractsRevision;
   }
 
   // held ones are unsaved already, and `hasRecordFailed` would make them read as edited after an undo

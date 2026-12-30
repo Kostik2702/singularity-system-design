@@ -18,7 +18,7 @@ const loaded = new WeakMap<() => Promise<unknown>, unknown>();
 /** A window other than the layer and the window of the refusal, which holds `retry`, is open. */
 function isOtherWindow(layer: Element | null, retry: Element | null) {
   return [...document.querySelectorAll('[role="dialog"]')].some(
-    (el) => el !== layer && !el.contains(retry),
+    (element) => element !== layer && !element.contains(retry),
   );
 }
 

@@ -6,11 +6,11 @@ import { Tag } from '@/ui/components/tag';
 
 export function ChainEntry({ entry, blocked, onOpen }: ChainEntryProps) {
   const { t } = useTranslation();
-  const { a, b, queue } = entry.names;
+  const { first, second, queue } = entry.names;
   const isBlocked = blocked !== null;
   const chainLabel = isBlocked
-    ? t('contracts.entryChainBlocked', { a, b, queue })
-    : t('contracts.entryChain', { a, b, queue });
+    ? t('contracts.entryChainBlocked', { a: first, b: second, queue })
+    : t('contracts.entryChain', { a: first, b: second, queue });
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -25,7 +25,7 @@ export function ChainEntry({ entry, blocked, onOpen }: ChainEntryProps) {
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="font-medium">{t('contracts.entryLabel')}</span>{' '}
           <span aria-hidden="true" className="truncate text-caption text-muted">
-            {t('contracts.selectionChain', { a, b, queue })}
+            {t('contracts.selectionChain', { a: first, b: second, queue })}
           </span>
         </span>
         {isBlocked && (

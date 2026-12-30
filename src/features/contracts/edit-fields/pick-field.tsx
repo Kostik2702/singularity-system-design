@@ -1,6 +1,6 @@
 import type { PickFieldProps } from '@/common/types/features/contracts/edit-fields';
 import { useEditCommands, useEditSelect } from '@/features/contracts/edit-context';
-import { getAt, pathKey, str } from '@/features/contracts/edit-support';
+import { getAt, pathKey, textOf } from '@/features/contracts/edit-support';
 import { warningsAt } from '@/features/contracts/field-shared';
 import { PickFieldView } from './pick-field-view';
 
@@ -8,7 +8,7 @@ export function PickField({ path, label, options, isLabelHidden }: PickFieldProp
   const key = pathKey(path);
   const commands = useEditCommands();
   const view = useEditSelect((data) => ({
-    value: str(getAt(data.raw, path)),
+    value: textOf(getAt(data.raw, path)),
     isFirst: key === data.firstKey,
     warnings: warningsAt(data.warnings, path),
   }));

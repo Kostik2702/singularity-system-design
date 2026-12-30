@@ -188,24 +188,24 @@ function toPath(points: readonly Point[], radius: number): string {
       continue;
     }
 
-    const prev = points[i - 1];
+    const previous = points[i - 1];
     const next = points[i + 1];
 
-    if (prev === undefined || next === undefined || !(radius > 0)) {
+    if (previous === undefined || next === undefined || !(radius > 0)) {
       path += ` L ${point.x} ${point.y}`;
       continue;
     }
 
-    const isRightAngle = (prev.x === point.x) !== (point.x === next.x);
+    const isRightAngle = (previous.x === point.x) !== (point.x === next.x);
 
     if (!isRightAngle) {
       path += ` L ${point.x} ${point.y}`;
       continue;
     }
 
-    const size = Math.min(legLength(prev, point) / 2, legLength(point, next) / 2, radius);
-    const inX = Math.sign(point.x - prev.x);
-    const inY = Math.sign(point.y - prev.y);
+    const size = Math.min(legLength(previous, point) / 2, legLength(point, next) / 2, radius);
+    const inX = Math.sign(point.x - previous.x);
+    const inY = Math.sign(point.y - previous.y);
     const outX = Math.sign(next.x - point.x);
     const outY = Math.sign(next.y - point.y);
 

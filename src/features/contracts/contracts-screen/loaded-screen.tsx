@@ -13,7 +13,7 @@ import {
 } from '@/features/contracts/slice';
 import { useAnnouncer } from '@/features/contracts/use-announcer';
 import { useEditActions } from '@/features/contracts/use-edit-actions';
-import { useT } from '@/features/contracts/use-t';
+import { useTranslate } from '@/features/contracts/use-t';
 import { bodyOf } from './screen-body';
 import { contentOf } from './screen-content';
 import { screenContextOf } from './screen-context';
@@ -26,7 +26,7 @@ import { useAnnouncementFocus, useViewFocus } from './use-view-focus';
 
 export function LoadedScreen(props: ContractsScreenFullProps): ReactNode {
   const { store, selection, onExit, schemaNameOf, renderFrame, isHistoryHeld } = props;
-  const t = useT();
+  const t = useTranslate();
   const slice = useContractsSlice(store, selection);
   const phase = usePhaseKind(store);
   const block = useBlock(store);

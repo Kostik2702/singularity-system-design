@@ -1,8 +1,8 @@
-import type { NodeTypeDef } from '@/common/types/model/registry';
+import type { NodeTypeDefinition } from '@/common/types/model/registry';
 import type { SelectOption } from '@/common/types/ui/select';
 
 export function typeOptions(
-  definitions: readonly Pick<NodeTypeDef, 'key' | 'label'>[],
+  definitions: readonly Pick<NodeTypeDefinition, 'key' | 'label'>[],
   current: string,
 ): SelectOption[] {
   const options = definitions.map((definition) => ({

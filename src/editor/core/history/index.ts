@@ -26,7 +26,7 @@ export function createHistory(options: HistoryOptions): History {
     markLinkedWritten: (part, mark, isRecordFailed) =>
       markLinkedWritten(state, { part, mark, isRecordFailed }),
     reset: () => resetHistory(state),
-    rev: (part) => state.current[part],
+    revision: (part) => state.current[part],
     isDirtyPart: (part) => isDirtyPart(state, part),
     steps: (part) => countSteps(state, part),
     hasLinkedStep: (part) => hasDifferentSteps(state.applied, state.savedApplied[part]),

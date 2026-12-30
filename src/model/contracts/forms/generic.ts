@@ -1,6 +1,6 @@
 import * as zod from 'zod/mini';
 import type { GenericContract } from '@/common/types/model/contracts/contract';
-import type { ContractFormDef } from '@/common/types/model/contracts/contract-form';
+import type { ContractFormDefinition } from '@/common/types/model/contracts/contract-form';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
 import { CONTRACT_FLOW_TONE } from '@/common/constants/model/contract-flow-tone';
@@ -26,10 +26,10 @@ export const GenericContractSchema = zod.looseObject({
   errors: zod.optional(zod.array(CodeItemSchema)),
 });
 
-export const genericForm: ContractFormDef<GenericContract> = {
+export const genericForm: ContractFormDefinition<GenericContract> = {
   key: EDGE_TYPE.generic,
   schema: GenericContractSchema,
-  create: (ctx) => ({ id: ctx.newId(), form: EDGE_TYPE.generic, operation: '' }),
+  create: (context) => ({ id: context.newId(), form: EDGE_TYPE.generic, operation: '' }),
   signature: (contract) => contract.operation.trim(),
   outcomes: (contract) => ({
     ok: fieldNames(contract.output),
@@ -38,13 +38,13 @@ export const genericForm: ContractFormDef<GenericContract> = {
   flow: (contract) => ({
     request: {
       label: contract.operation.trim(),
-      dir: MESSAGE_DIRECTION.forward,
+      direction: MESSAGE_DIRECTION.forward,
       isDashed: false,
       isStream: false,
     },
     arrows: mergeArrows([
       {
-        dir: MESSAGE_DIRECTION.backward,
+        direction: MESSAGE_DIRECTION.backward,
         isStream: false,
         tags: [
           ...firstFieldName(contract.output).map((name) => tag(name, CONTRACT_FLOW_TONE.success)),

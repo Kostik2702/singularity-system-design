@@ -8,6 +8,14 @@ const HOOK_QUESTION = 'use(Is|Has|Can|Should)[A-Z]';
 const YES_NO = `/^(${QUESTION}|${HOOK_QUESTION}|(${ACTION_VERBS.join('|')})($|[A-Z]))/`;
 const RETURNS_BOOLEAN = 'returnType.typeAnnotation.type="TSBooleanKeyword"';
 
+/** A ref that holds a yes or a no: by its first value or by its written type, alone or in a union. */
+const YES_NO_REF = 'CallExpression.init[callee.name="useRef"]';
+const BOOLEAN_REF = [
+  '[arguments.0.raw=/^(true|false)$/]',
+  '[typeArguments.params.0.type="TSBooleanKeyword"]',
+  '[typeArguments.params.0.types.0.type="TSBooleanKeyword"]',
+].map((condition) => `${YES_NO_REF}${condition}`);
+
 /** Every node that has parameters and no body. */
 const SIGNATURES =
   ':matches(TSFunctionType, TSConstructorType, TSMethodSignature, TSCallSignatureDeclaration, TSConstructSignatureDeclaration, TSEmptyBodyFunctionExpression, TSDeclareFunction)';
@@ -20,6 +28,12 @@ const CHECKS = {
       `FunctionDeclaration[${RETURNS_BOOLEAN}]:not([id.name=${YES_NO}])`,
       `:matches(MethodDefinition, TSAbstractMethodDefinition, Property[method=true], Property[kind="get"])[computed=false][value.${RETURNS_BOOLEAN}]:not([key.name=${YES_NO}])`,
     ].join(', '),
+  },
+  'yes-no-ref': {
+    message: 'The name of a yes/no ref asks a question: is, has, can or should.',
+    selector: BOOLEAN_REF.map(
+      (ref) => `VariableDeclarator:not([id.name=/^${QUESTION}/]) > ${ref}`,
+    ).join(', '),
   },
   'type-parameter-name': {
     message: 'A type parameter is named with a whole word.',

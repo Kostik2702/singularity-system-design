@@ -28,7 +28,7 @@ const INITIAL = TARGETS.map((target) => ({ target, keys: new Set(Reflect.ownKeys
 
 /** One string per target: its own keys, sorted. */
 export function globalsSnapshot(): string[] {
-  return TARGETS.map((t) => Reflect.ownKeys(t).map(String).sort().join(','));
+  return TARGETS.map((target) => Reflect.ownKeys(target).map(String).sort().join(','));
 }
 
 /** Removes every key a red run added, so one failure does not infect the next test. */

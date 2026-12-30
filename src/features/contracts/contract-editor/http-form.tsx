@@ -18,13 +18,13 @@ export function HttpForm({ common }: ContractEditorSlots) {
   return (
     <>
       <PickField path={['method']} label={t('form.method')} options={rawOptions(HTTP_METHODS)} />
-      <TextField path={['path']} label={t('form.path')} isMono />
+      <TextField path={['path']} label={t('form.path')} isMonospace />
       {common}
       <FormSection title={t('section.request')}>
         <TextField
           path={['contentType']}
           label={t('form.contentType')}
-          isMono
+          isMonospace
           placeholder="application/json"
         />
         <FieldBlock path={['pathParams']} label={t('block.pathParams')} />
@@ -43,7 +43,7 @@ export function HttpForm({ common }: ContractEditorSlots) {
         >
           {(at) => (
             <>
-              <TextField path={at('status')} label={t('field.code')} isMono isNumeric />
+              <TextField path={at('status')} label={t('field.code')} isMonospace isNumeric />
               <TextField path={at('description')} label={t('field.description')} />
               <FieldBlock path={at('headers')} label={t('block.headers')} />
               <FieldBlock path={at('body')} label={t('block.responseBody')} />

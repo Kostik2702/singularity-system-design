@@ -9,7 +9,7 @@ export function GenericForm({ common }: ContractEditorSlots) {
 
   return (
     <>
-      <TextField path={['operation']} label={t('form.operationName')} isMono />
+      <TextField path={['operation']} label={t('form.operationName')} isMonospace />
       {common}
       <FormSection title={t('section.input')}>
         <FieldBlock path={['input']} label={t('block.input')} />

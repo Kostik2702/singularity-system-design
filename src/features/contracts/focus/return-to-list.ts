@@ -28,7 +28,7 @@ function rowNowOf(
   [key, , order]: ContractListPlace,
   { rows, shown, target }: ReturnedRows,
 ): HTMLElement | undefined {
-  if (target.k === FOCUS_TARGET.rowAt) {
+  if (target.kind === FOCUS_TARGET.rowAt) {
     if (key === target.key) {
       return undefined;
     }
@@ -149,7 +149,7 @@ export function returnToList(
   // The row just left may stay partly visible: it stays where it was.
   // A row that took the place of a removed one has to be whole.
   const isPartEnough =
-    target.k !== FOCUS_TARGET.rowAt &&
+    target.kind !== FOCUS_TARGET.rowAt &&
     places?.left !== undefined &&
     focused?.dataset['rowKey'] === places.left;
 

@@ -60,12 +60,12 @@ async function setup() {
     hasUnsavedSchema: false,
     hasUnsavedContracts: true,
     schemaEpoch: 0,
-    schemaRev: 0,
-    contractsRev: 1,
+    schemaRevision: 0,
+    contractsRevision: 1,
     hasUnsavedLink: false,
     hasHalfSavedLink: false,
     markSaved: (part) => {
-      marked.push({ part, rev: state.contractsRev });
+      marked.push({ part, rev: state.contractsRevision });
 
       if (part === 'contracts') {
         set({ hasUnsavedContracts: false });
@@ -90,7 +90,7 @@ async function setup() {
     set({
       contracts: { kind: 'ready', doc: docOf(schema.id, tag) },
       hasUnsavedContracts: true,
-      contractsRev: state.contractsRev + 1,
+      contractsRevision: state.contractsRevision + 1,
     });
   const written: string[] = [];
   const persistence = createPersistence({
@@ -116,7 +116,7 @@ async function setup() {
   persistence.subscribe(() =>
     seen.push({
       status: persistence.status,
-      rev: state.contractsRev,
+      rev: state.contractsRevision,
       dirty: state.hasUnsavedContracts,
     }),
   );

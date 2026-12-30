@@ -30,7 +30,7 @@ function actionRowOf(screen: ContractsScreenContext): ReactNode {
       edit={editBarOf(screen)}
       position={row === undefined ? null : { index: openIndexOf(view) + 1, total }}
       onBack={() => goBack(screen)}
-      onPrev={() => stepBy(screen, -1)}
+      onPrevious={() => stepBy(screen, -1)}
       onNext={() => stepBy(screen, 1)}
     />
   );

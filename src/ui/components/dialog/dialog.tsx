@@ -28,8 +28,8 @@ const scrollBodyClass = '-m-1 min-h-20 shrink! scroll-p-1 overflow-y-auto p-1';
  * `aria-controls` only while the list is open, so it is looked up at the moment the item is
  * focused.
  */
-function selectTriggerOf(el: Element | null): Element | null {
-  const listboxId = el?.closest('[role="listbox"]')?.id;
+function selectTriggerOf(element: Element | null): Element | null {
+  const listboxId = element?.closest('[role="listbox"]')?.id;
 
   if (!listboxId) {
     return null;
@@ -37,7 +37,7 @@ function selectTriggerOf(el: Element | null): Element | null {
 
   return (
     [...document.querySelectorAll('[aria-controls]')].find(
-      (t) => t.getAttribute('aria-controls') === listboxId,
+      (trigger) => trigger.getAttribute('aria-controls') === listboxId,
     ) ?? null
   );
 }

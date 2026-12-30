@@ -25,8 +25,8 @@ import {
   GrpcPartSchema,
   HttpResponseSchema,
   ResponsibilitySchema,
-  WsMessageSchema,
-  WsReplySchema,
+  WebSocketMessageSchema,
+  WebSocketReplySchema,
 } from './forms/parts';
 import { WebSocketContractSchema } from './forms/websocket';
 
@@ -73,8 +73,8 @@ describe('CONTRACT_PART_KEYS', () => {
     httpResponse: HttpResponseSchema,
     grpcPart: GrpcPartSchema,
     grpcError: GrpcErrorSchema,
-    wsMessage: WsMessageSchema,
-    wsReply: WsReplySchema,
+    wsMessage: WebSocketMessageSchema,
+    wsReply: WebSocketReplySchema,
     responsibility: ResponsibilitySchema,
   } as const;
 

@@ -1,4 +1,4 @@
-import type { FieldDef } from '@/common/types/model/registry';
+import type { FieldDefinition } from '@/common/types/model/registry';
 import type { SchemaNode } from '@/common/types/model/schema/schema';
 
 export interface InspectorTextFieldProps {
@@ -18,7 +18,7 @@ export interface InspectorAreaFieldProps extends Pick<
 }
 
 export interface InspectorTypeFieldsProps {
-  fields: readonly Pick<FieldDef, 'key' | 'labelKey'>[];
+  fields: readonly Pick<FieldDefinition, 'key' | 'labelKey'>[];
   props: SchemaNode['props'];
   onChange(props: Record<string, unknown>): void;
 }

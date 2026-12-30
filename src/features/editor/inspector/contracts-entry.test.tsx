@@ -21,7 +21,7 @@ function edge(count: number): InspectorEntry {
 const chain: InspectorEntry = {
   kind: 'chain',
   selection: { kind: 'chain', queueId: 'q', edges: ['e2', 'e3'] },
-  names: { a: 'Orders', b: 'Billing', queue: 'Kafka' },
+  names: { first: 'Orders', second: 'Billing', queue: 'Kafka' },
 };
 
 function count() {

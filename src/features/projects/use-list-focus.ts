@@ -12,21 +12,21 @@ export function useListFocus(
   isWindowOpen: boolean,
 ): RefObject<HTMLElement | null> {
   const mainRef = useRef<HTMLElement>(null);
-  const focused = useRef(false);
+  const isFocusPlaced = useRef(false);
 
   useEffect(() => {
     if (isWindowOpen) {
-      focused.current = false;
+      isFocusPlaced.current = false;
 
       return;
     }
 
-    if (status === LOAD_STATUS.loading || focused.current) {
+    if (status === LOAD_STATUS.loading || isFocusPlaced.current) {
       return;
     }
 
     const place = () => {
-      focused.current = true;
+      isFocusPlaced.current = true;
       focusFirst(mainRef.current);
     };
 

@@ -1,12 +1,12 @@
 import type { TextFieldProps } from '@/common/types/features/contracts/edit-fields';
 import { useEditCommands, useEditSelect } from '@/features/contracts/edit-context';
-import { getAt, pathKey, str } from '@/features/contracts/edit-support';
+import { getAt, pathKey, textOf } from '@/features/contracts/edit-support';
 import { warningsAt } from '@/features/contracts/field-shared';
 import { TextFieldView } from './text-field-view';
 
 function inputText(raw: unknown, isNumeric: boolean | undefined): string {
   if (!isNumeric) {
-    return str(raw);
+    return textOf(raw);
   }
 
   return typeof raw === 'number' ? String(raw) : '';
@@ -15,7 +15,7 @@ function inputText(raw: unknown, isNumeric: boolean | undefined): string {
 export function TextField({
   path,
   label,
-  isMono,
+  isMonospace,
   isLabelHidden,
   isNumeric,
   placeholder,
@@ -37,7 +37,7 @@ export function TextField({
     <TextFieldView
       path={path}
       label={label}
-      isMono={isMono}
+      isMonospace={isMonospace}
       isLabelHidden={isLabelHidden}
       isNumeric={isNumeric}
       placeholder={placeholder}

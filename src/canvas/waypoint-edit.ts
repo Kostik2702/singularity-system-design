@@ -34,16 +34,16 @@ const ARROWS: Record<string, readonly [number, number]> = {
  * `isLargeStep` is `WAYPOINT_LARGE_STEP`; `null` for a key that is not an arrow.
  */
 export function nudgedWaypoint(point: Point, key: string, isLargeStep: boolean): Point | null {
-  const dir = ARROWS[key];
+  const direction = ARROWS[key];
 
-  if (dir === undefined) {
+  if (direction === undefined) {
     return null;
   }
 
   const step = isLargeStep ? WAYPOINT_LARGE_STEP : SNAP_STEP;
   const to = {
-    x: dir[0] === 0 ? point.x : snapToGrid(point.x + dir[0] * step),
-    y: dir[1] === 0 ? point.y : snapToGrid(point.y + dir[1] * step),
+    x: direction[0] === 0 ? point.x : snapToGrid(point.x + direction[0] * step),
+    y: direction[1] === 0 ? point.y : snapToGrid(point.y + direction[1] * step),
   };
 
   return limitedMoves([{ from: point, to }])[0]!;

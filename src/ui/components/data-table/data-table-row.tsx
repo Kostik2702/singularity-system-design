@@ -4,7 +4,7 @@ import type {
   DataTableRow,
   DataTableRowViewProps,
 } from '@/common/types/ui/data-table';
-import { cx } from '@/ui/components/styles';
+import { joinClassNames } from '@/ui/components/styles';
 
 /** 10px is `px-2.5`; each level of nesting adds 16px, four steps of the grid. */
 const BASE_STEPS = 2.5;
@@ -20,7 +20,9 @@ function isSameHeading(left: DataTableColumn, right: DataTableColumn): boolean {
 
 function isSameLook(left: DataTableColumn, right: DataTableColumn): boolean {
   return (
-    left.width === right.width && left.isMono === right.isMono && left.isMuted === right.isMuted
+    left.width === right.width &&
+    left.isMonospace === right.isMonospace &&
+    left.isMuted === right.isMuted
   );
 }
 
@@ -71,9 +73,9 @@ export const DataTableRowView = memo(
                   }
                 : undefined
             }
-            className={cx(
+            className={joinClassNames(
               'px-2.5 py-1.5 align-top',
-              column.isMono && 'font-mono text-mono',
+              column.isMonospace && 'font-mono text-mono',
               column.isMuted && 'text-muted',
             )}
           >

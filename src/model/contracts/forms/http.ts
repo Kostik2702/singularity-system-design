@@ -6,7 +6,7 @@ import type {
 } from '@/common/types/model/contracts/contract';
 import type { PartWithStep } from '@/common/types/model/contracts/contract-path';
 import type {
-  ContractFormDef,
+  ContractFormDefinition,
   ContractWarning,
   ContractFlowTag,
   ContractFlowTone,
@@ -100,10 +100,15 @@ function signature(contract: HttpContract): string {
   return nonBlank([contract.method.trim(), contract.path.trim()]).join(' ');
 }
 
-export const httpForm: ContractFormDef<HttpContract> = {
+export const httpForm: ContractFormDefinition<HttpContract> = {
   key: EDGE_TYPE.http,
   schema: HttpContractSchema,
-  create: (ctx) => ({ id: ctx.newId(), form: EDGE_TYPE.http, method: HTTP_METHOD.GET, path: '' }),
+  create: (context) => ({
+    id: context.newId(),
+    form: EDGE_TYPE.http,
+    method: HTTP_METHOD.GET,
+    path: '',
+  }),
   signature,
   outcomes(contract) {
     const responses = coded(contract);
@@ -123,11 +128,11 @@ export const httpForm: ContractFormDef<HttpContract> = {
     return {
       request: {
         label: signature(contract),
-        dir: MESSAGE_DIRECTION.forward,
+        direction: MESSAGE_DIRECTION.forward,
         isDashed: false,
         isStream: false,
       },
-      arrows: mergeArrows([{ dir: MESSAGE_DIRECTION.backward, isStream: false, tags }]),
+      arrows: mergeArrows([{ direction: MESSAGE_DIRECTION.backward, isStream: false, tags }]),
     };
   },
   missing: (contract) =>
@@ -166,21 +171,21 @@ function pathWarnings(contract: HttpContract): ContractWarning[] {
   }
 
   // `{id}` in the path that the path parameters do not describe
-  const declared = new Set((contract.pathParams ?? []).map((param) => param.name.trim()));
+  const declared = new Set((contract.pathParams ?? []).map((parameter) => parameter.name.trim()));
   const seen = new Set<string>();
 
   for (const match of contract.path.matchAll(/\{[^{}]+\}/g)) {
-    const param = match[0].slice(1, -1).trim();
+    const parameterName = match[0].slice(1, -1).trim();
 
-    if (param === '' || declared.has(param) || seen.has(param)) {
+    if (parameterName === '' || declared.has(parameterName) || seen.has(parameterName)) {
       continue;
     }
 
-    seen.add(param);
+    seen.add(parameterName);
     warnings.push({
       code: CONTRACT_WARNING.pathParamUndeclared,
       path: ['path'],
-      params: { name: param },
+      params: { name: parameterName },
     });
   }
 

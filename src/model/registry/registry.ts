@@ -1,10 +1,10 @@
 import type {
-  EdgeTypeDef,
+  EdgeTypeDefinition,
   EdgeTypeKey,
   EdgeTypeLook,
-  FieldDef,
+  FieldDefinition,
   NodeIconName,
-  NodeTypeDef,
+  NodeTypeDefinition,
   NodeTypeKey,
   NodeTypeTraits,
 } from '@/common/types/model/registry';
@@ -15,13 +15,13 @@ import { NODE_TYPE } from '@/common/constants/model/node-type';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { EDGE_TYPE_KEYS, NODE_TYPE_KEYS } from './types';
 
-const TECH_FIELD: FieldDef = Object.freeze({
+const TECH_FIELD: FieldDefinition = Object.freeze({
   key: 'tech',
   labelKey: 'registry.field.tech',
   kind: FIELD_KIND.text,
 });
 
-function node(key: NodeTypeKey, label: string, traits: NodeTypeTraits): NodeTypeDef {
+function node(key: NodeTypeKey, label: string, traits: NodeTypeTraits): NodeTypeDefinition {
   return Object.freeze({
     key,
     label,
@@ -33,13 +33,13 @@ function node(key: NodeTypeKey, label: string, traits: NodeTypeTraits): NodeType
   });
 }
 
-function edge(key: EdgeTypeKey, label: string, look: EdgeTypeLook = {}): EdgeTypeDef {
+function edge(key: EdgeTypeKey, label: string, look: EdgeTypeLook = {}): EdgeTypeDefinition {
   const { line = EDGE_LINE.solid, arrows = EDGE_ARROWS.end } = look;
 
   return Object.freeze({ key, label, line, arrows, fields: Object.freeze([]) });
 }
 
-const NODE_DEFS: Readonly<Record<NodeTypeKey, NodeTypeDef>> = Object.freeze({
+const NODE_DEFINITIONS: Readonly<Record<NodeTypeKey, NodeTypeDefinition>> = Object.freeze({
   client: node(NODE_TYPE.client, 'Client', { colorToken: 'node-client' }),
   service: node(NODE_TYPE.service, 'Service', { colorToken: 'node-service' }),
   database: node(NODE_TYPE.database, 'Database', { colorToken: 'node-database' }),
@@ -55,7 +55,7 @@ const NODE_DEFS: Readonly<Record<NodeTypeKey, NodeTypeDef>> = Object.freeze({
   }),
 });
 
-const EDGE_DEFS: Readonly<Record<EdgeTypeKey, EdgeTypeDef>> = Object.freeze({
+const EDGE_DEFINITIONS: Readonly<Record<EdgeTypeKey, EdgeTypeDefinition>> = Object.freeze({
   http: edge(EDGE_TYPE.http, 'HTTP'),
   websocket: edge(EDGE_TYPE.websocket, 'WebSocket', { arrows: EDGE_ARROWS.both }),
   grpc: edge(EDGE_TYPE.grpc, 'gRPC'),
@@ -65,31 +65,31 @@ const EDGE_DEFS: Readonly<Record<EdgeTypeKey, EdgeTypeDef>> = Object.freeze({
 });
 
 /** In the order of the palette. */
-export const NODE_TYPES: readonly NodeTypeDef[] = Object.freeze(
-  NODE_TYPE_KEYS.map((key) => NODE_DEFS[key]),
+export const NODE_TYPES: readonly NodeTypeDefinition[] = Object.freeze(
+  NODE_TYPE_KEYS.map((key) => NODE_DEFINITIONS[key]),
 );
 
 /** In the order of the list. */
-export const EDGE_TYPES: readonly EdgeTypeDef[] = Object.freeze(
-  EDGE_TYPE_KEYS.map((key) => EDGE_DEFS[key]),
+export const EDGE_TYPES: readonly EdgeTypeDefinition[] = Object.freeze(
+  EDGE_TYPE_KEYS.map((key) => EDGE_DEFINITIONS[key]),
 );
 
 // Own keys, not `key in obj`: "constructor", "toString" and "__proto__" are unknown types.
 export function isNodeTypeKey(key: string): key is NodeTypeKey {
-  return Object.hasOwn(NODE_DEFS, key);
+  return Object.hasOwn(NODE_DEFINITIONS, key);
 }
 
 export function isEdgeTypeKey(key: string): key is EdgeTypeKey {
-  return Object.hasOwn(EDGE_DEFS, key);
+  return Object.hasOwn(EDGE_DEFINITIONS, key);
 }
 
 /** An unknown key gives the generic description, not an error. */
-export function getNodeType(key: string): NodeTypeDef {
+export function getNodeType(key: string): NodeTypeDefinition {
   if (isNodeTypeKey(key)) {
-    return NODE_DEFS[key];
+    return NODE_DEFINITIONS[key];
   }
 
-  const { icon, colorToken } = NODE_DEFS.external;
+  const { icon, colorToken } = NODE_DEFINITIONS.external;
 
   return Object.freeze({
     key,
@@ -107,12 +107,12 @@ export function edgeArrow(key: string): '↔' | '→' {
 }
 
 /** An unknown key gives the look of `generic` with the key as its label. */
-export function getEdgeType(key: string): EdgeTypeDef {
+export function getEdgeType(key: string): EdgeTypeDefinition {
   if (isEdgeTypeKey(key)) {
-    return EDGE_DEFS[key];
+    return EDGE_DEFINITIONS[key];
   }
 
-  const { line, arrows } = EDGE_DEFS.generic;
+  const { line, arrows } = EDGE_DEFINITIONS.generic;
 
   return Object.freeze({ key, label: key, line, arrows, fields: Object.freeze([]) });
 }

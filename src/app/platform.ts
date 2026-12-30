@@ -125,11 +125,11 @@ async function loadTauriPlatform(): Promise<Platform> {
     pickDirectory: () => pickDirectory(),
     onCloseRequested: async (handler, onCloseFailed) => {
       const { getCurrentWindow } = await import('@tauri-apps/api/window');
-      const win = getCurrentWindow();
+      const appWindow = getCurrentWindow();
 
       // The API closes the window after the handler with no catch: a refused `destroy` would leave the
       // window open and nobody told. So the close is done here, and the API is told it was handled.
-      return win.onCloseRequested(async (request) => {
+      return appWindow.onCloseRequested(async (request) => {
         await handler(request);
 
         if (request.isPreventDefault()) {
@@ -140,7 +140,7 @@ async function loadTauriPlatform(): Promise<Platform> {
         unrefused += 1;
 
         try {
-          await win.destroy();
+          await appWindow.destroy();
         } catch (error) {
           console.error('The window could not be closed', error);
           // Counted down first: `onCloseFailed` may itself throw.

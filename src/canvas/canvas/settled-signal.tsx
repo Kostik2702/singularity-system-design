@@ -13,17 +13,17 @@ export function SettledSignal({ isEmpty, onSettled }: SettledSignalProps) {
   const [x, y, zoom] = useViewportStore((state) => state.transform);
   const isInitialized = useNodesInitialized();
   const latest = useLatest(onSettled);
-  const said = useRef(false);
+  const isSaid = useRef(false);
   // an empty sheet has no fit to wait for
   const isReady = isEmpty || isInitialized;
 
   useEffect(() => {
-    if (!isReady || said.current) {
+    if (!isReady || isSaid.current) {
       return;
     }
 
     const timer = setTimeout(() => {
-      said.current = true;
+      isSaid.current = true;
       latest.current();
     }, SETTLED_QUIET_MS);
 

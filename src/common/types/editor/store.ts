@@ -139,8 +139,8 @@ export interface EditorState {
    * The history stamp of the part: a change takes a new one, an undo returns the earlier one. Edits
    * outside the history (index reconciliation, orphans) do not change it.
    */
-  schemaRev: number;
-  contractsRev: number;
+  schemaRevision: number;
+  contractsRevision: number;
   /** Grows by one on every `replaceSchema` and only there: unequal reads mean the schema was replaced between them. */
   schemaEpoch: number;
   dispatch: (command: EditorCommand, options?: DispatchOptions) => DispatchResult;

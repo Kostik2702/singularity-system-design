@@ -52,7 +52,7 @@ function validateKnownKeys(
     known[key] = DEFAULT_SETTINGS[key];
 
     if (isPresent) {
-      note.held[key] = { raw: record[key], subst: DEFAULT_SETTINGS[key] };
+      note.held[key] = { raw: record[key], substitute: DEFAULT_SETTINGS[key] };
       warnInvalid(key);
     }
   }
@@ -85,7 +85,7 @@ function splitExportFolders(
   note: SettingsLoadNote,
 ): Record<string, unknown> | undefined {
   if (!isKeyedObject(value)) {
-    note.held['exportFolders'] = { raw: value, subst: undefined };
+    note.held['exportFolders'] = { raw: value, substitute: undefined };
 
     return undefined;
   }

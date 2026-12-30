@@ -9,12 +9,17 @@ function lineClass(isDashed: boolean, hasBothHeads: boolean): string {
 }
 
 export function Link({ edge, label }: SidesLinkProps) {
-  const def = getEdgeType(edge.type);
+  const edgeType = getEdgeType(edge.type);
 
   return (
     <div aria-hidden="true" className="flex min-w-16 flex-1 flex-col items-center gap-1 px-1">
       <span className="max-w-full truncate text-caption text-muted">{label}</span>
-      <span className={lineClass(def.line === EDGE_LINE.dashed, def.arrows === EDGE_ARROWS.both)} />
+      <span
+        className={lineClass(
+          edgeType.line === EDGE_LINE.dashed,
+          edgeType.arrows === EDGE_ARROWS.both,
+        )}
+      />
     </div>
   );
 }

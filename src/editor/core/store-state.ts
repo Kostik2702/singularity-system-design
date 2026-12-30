@@ -54,8 +54,8 @@ export function positionsOf(history: History) {
     hasHalfSavedLink: history.hasHalfSavedLink(),
     undoScope: history.peekUndo(),
     redoScope: history.peekRedo(),
-    schemaRev: history.rev(DOC_PART.schema),
-    contractsRev: history.rev(DOC_PART.contracts),
+    schemaRevision: history.revision(DOC_PART.schema),
+    contractsRevision: history.revision(DOC_PART.contracts),
   };
 }
 

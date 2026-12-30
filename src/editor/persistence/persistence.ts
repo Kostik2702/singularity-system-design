@@ -19,8 +19,8 @@ export const AUTOSAVE_DELAY_MS = 1000;
 export function createPersistence(options: PersistenceOptions): Persistence {
   const context = createPersistenceContext(options);
 
-  context.unsubscribe = context.store.subscribe((state, prev) =>
-    handleStoreChange(context, state, prev),
+  context.unsubscribe = context.store.subscribe((state, previous) =>
+    handleStoreChange(context, state, previous),
   );
   context.scheduler.begin();
   refreshStatus(context);
@@ -87,29 +87,32 @@ function contractsDoc(state: PersistableState): ContractsFile | null {
   return state.contracts.kind === CONTRACTS_PHASE.ready ? state.contracts.doc : null;
 }
 
-function isSchemaChanged(state: PersistableState, prev: PersistableState): boolean {
-  return state.schema !== prev.schema || state.schemaRev !== prev.schemaRev;
+function isSchemaChanged(state: PersistableState, previous: PersistableState): boolean {
+  return state.schema !== previous.schema || state.schemaRevision !== previous.schemaRevision;
 }
 
-function isContractsChanged(state: PersistableState, prev: PersistableState): boolean {
-  return contractsDoc(state) !== contractsDoc(prev) || state.contractsRev !== prev.contractsRev;
+function isContractsChanged(state: PersistableState, previous: PersistableState): boolean {
+  return (
+    contractsDoc(state) !== contractsDoc(previous) ||
+    state.contractsRevision !== previous.contractsRevision
+  );
 }
 
-function isDocumentChanged(state: PersistableState, prev: PersistableState): boolean {
-  return isSchemaChanged(state, prev) || isContractsChanged(state, prev);
+function isDocumentChanged(state: PersistableState, previous: PersistableState): boolean {
+  return isSchemaChanged(state, previous) || isContractsChanged(state, previous);
 }
 
 function handleStoreChange(
   context: PersistenceContext,
   state: PersistableState,
-  prev: PersistableState,
+  previous: PersistableState,
 ): void {
   if (context.scheduler.isDisposed) {
     return;
   }
 
   // the only change of the epoch is a replaced schema
-  if (state.schemaEpoch !== prev.schemaEpoch) {
+  if (state.schemaEpoch !== previous.schemaEpoch) {
     context.writer.forgetStale(DOC_PART.schema);
   }
 
@@ -120,7 +123,7 @@ function handleStoreChange(
 
   // a new reference with the same revision (a reconciliation, a sweep) restarts the quiet period
   // too, but writes nothing: the timer writes only what `writer.hasUnsavedChanges` reports
-  if (isDocumentChanged(state, prev)) {
+  if (isDocumentChanged(state, previous)) {
     context.scheduler.schemaChanged();
   }
 

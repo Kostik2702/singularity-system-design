@@ -11,7 +11,7 @@ export function CodesView({ item, t }: DetailCodesViewProps) {
     <DataTable
       label={t('field.code')}
       columns={[
-        { key: 'code', header: t('field.code'), isMono: true, width: '160px' },
+        { key: 'code', header: t('field.code'), isMonospace: true, width: '160px' },
         { key: 'description', header: t('field.description'), isMuted: true },
       ]}
       rows={item.rows.map((row, i) => ({

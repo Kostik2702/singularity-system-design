@@ -7,7 +7,7 @@ import { WarningNotices, focusMarkOf, memoByValue } from '@/features/contracts/f
 export const TextFieldView = memoByValue(function TextFieldView({
   path,
   label,
-  isMono,
+  isMonospace,
   isLabelHidden,
   isNumeric,
   isDeferred,
@@ -40,7 +40,7 @@ export const TextFieldView = memoByValue(function TextFieldView({
         isLabelHidden={isLabelHidden}
         value={field.value}
         placeholder={placeholder}
-        className={isMono ? 'font-mono' : undefined}
+        className={isMonospace ? 'font-mono' : undefined}
         inputMode={isNumeric ? 'numeric' : undefined}
         {...focusMarkOf(isFirst)}
         onChange={handleChange}

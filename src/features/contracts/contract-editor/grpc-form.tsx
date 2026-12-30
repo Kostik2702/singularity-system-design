@@ -17,18 +17,18 @@ export function GrpcForm({ common }: ContractEditorSlots) {
 
   return (
     <>
-      <TextField path={['service']} label={t('form.service')} isMono />
-      <TextField path={['method']} label={t('form.rpcMethod')} isMono />
+      <TextField path={['service']} label={t('form.service')} isMonospace />
+      <TextField path={['method']} label={t('form.rpcMethod')} isMonospace />
       <PickField path={['call']} label={t('form.callKind')} options={rawOptions(GRPC_CALLS)} />
       {common}
       <FormSection title={t('section.request')}>
         <FieldBlock path={['metadata']} label={t('block.metadata')} />
-        <TextField path={['request', 'message']} label={t('form.message')} isMono />
+        <TextField path={['request', 'message']} label={t('form.message')} isMonospace />
         <FieldBlock path={['request', 'fields']} label={t('block.fields')} />
         <ExampleField path={['request', 'example']} label={t('example.request')} />
       </FormSection>
       <FormSection title={t('section.result')}>
-        <TextField path={['response', 'message']} label={t('form.message')} isMono />
+        <TextField path={['response', 'message']} label={t('form.message')} isMonospace />
         <FieldBlock path={['response', 'fields']} label={t('block.fields')} />
         <ExampleField path={['response', 'example']} label={t('example.response')} />
       </FormSection>

@@ -1,7 +1,7 @@
 import type { ContractRead } from '@/common/types/model/contracts/contract-read';
 import type { ContractDescription } from '@/common/types/model/contracts/description';
 import { formOfEdgeType } from './common';
-import { formDefOf } from './forms/registry';
+import { formDefinitionOf } from './forms/registry';
 
 function isJson(text: string): boolean {
   try {
@@ -71,22 +71,22 @@ export function describeContract(read: ContractRead, edgeType: string): Contract
   }
 
   const contract = read.contract;
-  const def = formDefOf(contract);
-  const signature = def.signature(contract);
-  const missing = def.missing(contract);
+  const formDefinition = formDefinitionOf(contract);
+  const signature = formDefinition.signature(contract);
+  const missing = formDefinition.missing(contract);
 
   return {
     title: nonBlankString(contract.title) ?? nonBlankString(signature),
     signature,
-    outcomes: def.outcomes(contract),
-    flow: def.flow(contract),
+    outcomes: formDefinition.outcomes(contract),
+    flow: formDefinition.flow(contract),
     flags: {
       isIncomplete: missing.length > 0,
       hasFormMismatch: contract.form !== formOfEdgeType(edgeType),
-      hasBrokenExample: def.examples(contract).some((text) => !isJsonCached(text)),
+      hasBrokenExample: formDefinition.examples(contract).some((text) => !isJsonCached(text)),
       isUnknownForm: false,
     },
     missing,
-    warnings: def.warnings(contract),
+    warnings: formDefinition.warnings(contract),
   };
 }

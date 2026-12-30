@@ -1,15 +1,17 @@
-import type { SegFieldProps } from '@/common/types/features/contracts/edit-fields';
+import type { SegmentedFieldProps } from '@/common/types/features/contracts/edit-fields';
 import { useEditCommands, useEditSelect } from '@/features/contracts/edit-context';
-import { getAt, pathKey, str } from '@/features/contracts/edit-support';
-import { SegFieldView } from './seg-field-view';
+import { getAt, pathKey, textOf } from '@/features/contracts/edit-support';
+import { SegmentedFieldView } from './seg-field-view';
 
-export function SegField({ path, label, options }: SegFieldProps) {
+export function SegmentedField({ path, label, options }: SegmentedFieldProps) {
   const key = pathKey(path);
   const commands = useEditCommands();
   const view = useEditSelect((data) => ({
-    value: str(getAt(data.raw, path)),
+    value: textOf(getAt(data.raw, path)),
     isFirst: key === data.firstKey,
   }));
 
-  return <SegFieldView path={path} label={label} options={options} commands={commands} {...view} />;
+  return (
+    <SegmentedFieldView path={path} label={label} options={options} commands={commands} {...view} />
+  );
 }

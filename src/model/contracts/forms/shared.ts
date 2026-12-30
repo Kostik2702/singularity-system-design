@@ -56,18 +56,18 @@ export function fieldNames(block: readonly ContractField[] | undefined): string[
 
 /** The sort is stable, so equal codes stay in the order they were added. */
 export function compareCodes(left: string, right: string): number {
-  const na = /^\d+/.exec(left);
-  const nb = /^\d+/.exec(right);
+  const leftNumber = /^\d+/.exec(left);
+  const rightNumber = /^\d+/.exec(right);
 
-  if (na && nb) {
-    const diff = Number(na[0]) - Number(nb[0]);
+  if (leftNumber && rightNumber) {
+    const difference = Number(leftNumber[0]) - Number(rightNumber[0]);
 
-    if (diff !== 0) {
-      return diff;
+    if (difference !== 0) {
+      return difference;
     }
-  } else if (na) {
+  } else if (leftNumber) {
     return -1;
-  } else if (nb) {
+  } else if (rightNumber) {
     return 1;
   }
 
@@ -94,21 +94,21 @@ export function tag(text: string, tone: ContractFlowTone): ContractFlowTag {
 /** The direction of the request comes first. A stream arrow stays even without tags. */
 export function mergeArrows(
   parts: readonly ContractFlowArrow[],
-  requestDir: MessageDirection = MESSAGE_DIRECTION.forward,
+  requestDirection: MessageDirection = MESSAGE_DIRECTION.forward,
 ): ContractFlowArrow[] {
   const out: ContractFlowArrow[] = [];
-  const dirs: MessageDirection[] =
-    requestDir === MESSAGE_DIRECTION.forward
+  const directions: MessageDirection[] =
+    requestDirection === MESSAGE_DIRECTION.forward
       ? [MESSAGE_DIRECTION.forward, MESSAGE_DIRECTION.backward]
       : [MESSAGE_DIRECTION.backward, MESSAGE_DIRECTION.forward];
 
-  for (const dir of dirs) {
-    const same = parts.filter((arrow) => arrow.dir === dir);
+  for (const direction of directions) {
+    const same = parts.filter((arrow) => arrow.direction === direction);
     const tags = same.flatMap((arrow) => arrow.tags);
     const isStream = same.some((arrow) => arrow.isStream);
 
     if (tags.length > 0 || isStream) {
-      out.push({ dir, isStream, tags });
+      out.push({ direction, isStream, tags });
     }
   }
 

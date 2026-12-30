@@ -108,7 +108,7 @@ function chainNames(
     return nameOf(edge === undefined ? '' : otherEndOf(edge, queueId));
   }
 
-  return { a: farName(first), b: farName(second), queue: nameOf(queueId) };
+  return { first: farName(first), second: farName(second), queue: nameOf(queueId) };
 }
 
 function entryOf(
@@ -167,7 +167,11 @@ function isSameChain(previous: InspectorEntry, next: InspectorChainEntry): boole
 }
 
 function isSameNames(previous: InspectorChainNames, next: InspectorChainNames): boolean {
-  return previous.a === next.a && previous.b === next.b && previous.queue === next.queue;
+  return (
+    previous.first === next.first &&
+    previous.second === next.second &&
+    previous.queue === next.queue
+  );
 }
 
 function keepSelection(

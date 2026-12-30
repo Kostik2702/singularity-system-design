@@ -1,7 +1,7 @@
 import type { MarkdownLabels, ContractsExport } from '@/common/types/export/export-markdown';
 import type { ProjectFile, ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 import type { SchemaEdge, SchemaFile, SchemaNode } from '@/common/types/model/schema/schema';
-import type { FieldDef } from '@/common/types/model/registry';
+import type { FieldDefinition } from '@/common/types/model/registry';
 import { unmarkExactNumbers } from '@/model/contracts/light';
 import { edgeArrow, getEdgeType, getNodeType } from '@/model/registry';
 
@@ -40,9 +40,9 @@ function stringifyValue(value: unknown): string {
 }
 
 /** Registry fields first (captioned), then unknown keys as `key: value`, in file order. */
-function propSentences(
+function propertySentences(
   props: Readonly<Record<string, unknown>> | undefined,
-  fields: readonly Pick<FieldDef, 'key'>[],
+  fields: readonly Pick<FieldDefinition, 'key'>[],
   labels: MarkdownLabels,
 ): string[] {
   if (!props) {
@@ -92,9 +92,9 @@ function noteLine(node: SchemaNode, labels: MarkdownLabels): string {
 }
 
 function describedLine(head: string, node: SchemaNode, labels: MarkdownLabels): string {
-  const def = getNodeType(node.type);
+  const nodeType = getNodeType(node.type);
   const description = inline(node.description ?? '');
-  const props = propSentences(node.props, def.fields, labels);
+  const props = propertySentences(node.props, nodeType.fields, labels);
 
   if (description) {
     return `${head} — ${[sentence(description), ...props].join(' ')}`;
@@ -112,13 +112,13 @@ function edgeLine(
   names: ReadonlyMap<string, string>,
   labels: MarkdownLabels,
 ): string {
-  const def = getEdgeType(edge.type);
+  const edgeType = getEdgeType(edge.type);
   const nodeName = (id: string): string => names.get(id) ?? inline(id);
   const arrow = edgeArrow(edge.type);
   const name = inline(edge.name ?? '');
   const description = inline(edge.description ?? '');
-  const props = propSentences(edge.props, def.fields, labels);
-  const head = `- ${nodeName(edge.from.node)} ${arrow} ${nodeName(edge.to.node)}, ${inline(def.label)}`;
+  const props = propertySentences(edge.props, edgeType.fields, labels);
+  const head = `- ${nodeName(edge.from.node)} ${arrow} ${nodeName(edge.to.node)}, ${inline(edgeType.label)}`;
   const first = name ? `${head}: ${sentence(name)}` : `${head}.`;
 
   const sentences = description ? [first, sentence(description)] : [first];

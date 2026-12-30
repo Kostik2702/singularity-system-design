@@ -1,5 +1,5 @@
 import type { DataTableProps } from '@/common/types/ui/data-table';
-import { cx, focusRing } from '@/ui/components/styles';
+import { joinClassNames, focusRing } from '@/ui/components/styles';
 import { DataTableRowView } from './data-table-row';
 
 /** The scrolling wrapper takes the focus, so that the keyboard can scroll it. */
@@ -10,7 +10,7 @@ export function DataTable({ label, columns, rows, className }: DataTableProps) {
       role="region"
       aria-label={label}
       tabIndex={0}
-      className={cx(
+      className={joinClassNames(
         `relative overflow-x-auto rounded-md border border-border ${focusRing}`,
         className,
       )}

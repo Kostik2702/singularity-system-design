@@ -32,27 +32,29 @@ export function chainMessages(
 
   const found: SortableChainItem[] = [];
 
-  for (const pub of slot.values()) {
-    if (pub.copy.role !== QUEUE_ROLE.publishes) {
+  for (const publisher of slot.values()) {
+    if (publisher.copy.role !== QUEUE_ROLE.publishes) {
       continue;
     }
 
-    const otherEdge = pub.copy.edgeId === firstId ? secondId : firstId;
-    const reader = slot.get(JSON.stringify([otherEdge, QUEUE_ROLE.reads, pub.channel, pub.name]));
+    const otherEdge = publisher.copy.edgeId === firstId ? secondId : firstId;
+    const reader = slot.get(
+      JSON.stringify([otherEdge, QUEUE_ROLE.reads, publisher.channel, publisher.name]),
+    );
 
-    if (reader === undefined || pub.copy.edgeId === otherEdge) {
+    if (reader === undefined || publisher.copy.edgeId === otherEdge) {
       continue;
     }
 
     found.push({
       item: {
-        key: { queueId: chain.queueId, channel: pub.channel, name: pub.name },
-        publisher: pub.copy,
+        key: { queueId: chain.queueId, channel: publisher.channel, name: publisher.name },
+        publisher: publisher.copy,
         reader: reader.copy,
       },
-      name: pub.name,
-      channel: pub.channel,
-      isPublisherOnFirst: pub.copy.edgeId === firstId,
+      name: publisher.name,
+      channel: publisher.channel,
+      isPublisherOnFirst: publisher.copy.edgeId === firstId,
     });
   }
 

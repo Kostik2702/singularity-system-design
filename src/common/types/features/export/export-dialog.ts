@@ -72,7 +72,7 @@ export interface ExportWindow {
 
 export interface ExportClick extends ExportWindow {
   labels: MarkdownLabels;
-  focusChoose: RefObject<boolean>;
+  shouldFocusChoose: RefObject<boolean>;
 }
 
 export interface ExportActions {

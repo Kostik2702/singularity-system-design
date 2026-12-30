@@ -37,11 +37,11 @@ export function edgeSection(source: EdgeSectionSource, edge: SchemaEdge): Markdo
     return [];
   }
 
-  const ctx: MarkdownPartsContext = {
+  const context: MarkdownPartsContext = {
     labels,
     endNames: { from: nameOf(names, edge.from.node), to: nameOf(names, edge.to.node) },
   };
-  const records: EdgeRecords = { edge, ctx, blocks: [edgeHeading(names, edge)], list: [] };
+  const records: EdgeRecords = { edge, context, blocks: [edgeHeading(names, edge)], list: [] };
 
   // Each record is read on its own: `readEdgeContracts` hides the content of a repeated id.
   raws.forEach((raw) => addRecord(records, raw, members.get(raw)));
@@ -51,10 +51,10 @@ export function edgeSection(source: EdgeSectionSource, edge: SchemaEdge): Markdo
 }
 
 function edgeHeading(names: ReadonlyMap<string, string>, edge: SchemaEdge): string[] {
-  const def = getEdgeType(edge.type);
+  const edgeType = getEdgeType(edge.type);
   const arrow = edgeArrow(edge.type);
   const name = inline(edge.name ?? '');
-  const head = `${nameOf(names, edge.from.node)} ${arrow} ${nameOf(names, edge.to.node)}, ${inline(def.label)}`;
+  const head = `${nameOf(names, edge.from.node)} ${arrow} ${nameOf(names, edge.to.node)}, ${inline(edgeType.label)}`;
 
   return [`### ${name ? `${head}: ${sentence(name)}` : `${head}.`}`];
 }
@@ -65,22 +65,22 @@ function addRecord(
   raw: unknown,
   member: MarkdownQueueMember | undefined,
 ): void {
-  const { edge, ctx } = records;
+  const { edge, context } = records;
   const read = readContract(raw);
 
   if (member === undefined) {
     flushMessages(records);
-    append(records.blocks, contract(read, edge, ctx));
+    append(records.blocks, contract(read, edge, context));
 
     return;
   }
 
   records.list.push(messageLine(records, read, member));
   // A message that was not read is here only with a known id and direction, so its role is known.
-  const own = responsibility(ctx, commonParts(read), (end) =>
+  const own = responsibility(context, commonParts(read), (end) =>
     (end === EDGE_END.from) === (edge.from.node === member.copy.participantId)
-      ? queueRoleLabel(ctx.labels, member.copy.role)
-      : ctx.labels.queueEnd,
+      ? queueRoleLabel(context.labels, member.copy.role)
+      : context.labels.queueEnd,
   );
 
   if (own.length > 0) {
@@ -97,8 +97,12 @@ function flushMessages(records: EdgeRecords): void {
   records.list = [];
 }
 
-function contract(read: ContractRead, edge: SchemaEdge, ctx: MarkdownPartsContext): MarkdownBlocks {
-  const { labels } = ctx;
+function contract(
+  read: ContractRead,
+  edge: SchemaEdge,
+  context: MarkdownPartsContext,
+): MarkdownBlocks {
+  const { labels } = context;
   const description = describeContract(read, edge.type);
   const form = read.isKnown ? read.contract.form : '';
   const heading = `#### ${inline(description.title ?? labels.untitled)}${marks(labels, description, form)}`;
@@ -109,7 +113,7 @@ function contract(read: ContractRead, edge: SchemaEdge, ctx: MarkdownPartsContex
     return [
       [heading],
       ...text(labels.description, parts.description),
-      ...responsibility(ctx, parts),
+      ...responsibility(context, parts),
     ];
   }
 
@@ -118,10 +122,10 @@ function contract(read: ContractRead, edge: SchemaEdge, ctx: MarkdownPartsContex
   return [
     [heading],
     ...signatureBlocks(labels, description),
-    ...partyBlocks(ctx, contractData, description),
+    ...partyBlocks(context, contractData, description),
     ...text(labels.description, contractData.description),
-    ...responsibility(ctx, contractData, (end) => endRole(labels, contractData, end)),
-    ...formParts(ctx, contractData),
+    ...responsibility(context, contractData, (end) => endRole(labels, contractData, end)),
+    ...formParts(context, contractData),
   ];
 }
 
@@ -135,22 +139,22 @@ function signatureBlocks(
 }
 
 function partyBlocks(
-  ctx: MarkdownPartsContext,
+  context: MarkdownPartsContext,
   contractData: Contract,
   description: ContractDescription,
 ): MarkdownBlocks {
-  const { labels } = ctx;
+  const { labels } = context;
   // Only gRPC has stream marks: the request goes from `from`, the stream of responses comes back from `to`.
   const side = (end: EdgeEndKey): string => {
     const isStreaming =
       end === EDGE_END.from
         ? description.flow?.request.isStream
         : description.flow?.arrows.some(
-            (arrow) => arrow.dir === MESSAGE_DIRECTION.backward && arrow.isStream,
+            (arrow) => arrow.direction === MESSAGE_DIRECTION.backward && arrow.isStream,
           );
     const stream = end === EDGE_END.from ? labels.streamRequests : labels.streamResponses;
 
-    return `- ${ctx.endNames[end]} (${endRole(labels, contractData, end)}${isStreaming ? `, ${stream}` : ''})`;
+    return `- ${context.endNames[end]} (${endRole(labels, contractData, end)}${isStreaming ? `, ${stream}` : ''})`;
   };
 
   return [caption(labels.parties), [side(EDGE_END.from), side(EDGE_END.to)]];
@@ -176,11 +180,11 @@ function endRole(labels: ContractsMarkdownLabels, contractData: Contract, end: E
 
 /** The role and a link to the description in the queue subsection. */
 function messageLine(
-  { edge, ctx }: EdgeRecords,
+  { edge, context }: EdgeRecords,
   read: ContractRead,
   member: MarkdownQueueMember,
 ): string {
-  const { labels } = ctx;
+  const { labels } = context;
   const description = describeContract(read, edge.type);
   const shown = shownMessage(labels, read);
   const role = queueRoleLabel(labels, member.copy.role);

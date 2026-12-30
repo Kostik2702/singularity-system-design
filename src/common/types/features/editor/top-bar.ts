@@ -18,7 +18,7 @@ export interface TopBarSchemaProps {
   onExport(): void;
 }
 
-export type TopBarSchemaAbsent = { [K in keyof TopBarSchemaProps]?: undefined };
+export type TopBarSchemaAbsent = { [Key in keyof TopBarSchemaProps]?: undefined };
 
 export type TopBarProps = TopBarProjectProps & (TopBarSchemaProps | TopBarSchemaAbsent);
 

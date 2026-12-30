@@ -141,7 +141,7 @@ describe('Inspector: три состояния выделения', () => {
         entry: {
           kind: 'chain',
           selection: { kind: 'chain', queueId: 'q', edges: ['e_in', 'e_out'] },
-          names: { a: 'A', b: 'B', queue: 'Q' },
+          names: { first: 'A', second: 'B', queue: 'Q' },
         },
       },
     );
@@ -528,7 +528,7 @@ describe('Inspector: вход в контракты для нескольких 
   const chain = {
     kind: 'chain',
     selection: { kind: 'chain', queueId: 'q', edges: ['e_in', 'e_out'] },
-    names: { a: 'Chat UI', b: 'Messages DB', queue: 'Очередь' },
+    names: { first: 'Chat UI', second: 'Messages DB', queue: 'Очередь' },
   } as const;
 
   it('цепочка: кнопка стоит перед удалением и открывает цепочку', async () => {

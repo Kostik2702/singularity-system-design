@@ -2,7 +2,7 @@ import * as RadixSelect from '@radix-ui/react-select';
 import { useId } from 'react';
 import type { SelectProps } from '@/common/types/ui/select';
 import { Icon } from '@/ui/components/icon';
-import { cx, labelledRowClass } from '@/ui/components/styles';
+import { joinClassNames, labelledRowClass } from '@/ui/components/styles';
 
 /** The other attributes, `ref` and `className` go to the trigger button. */
 export function Select({
@@ -29,7 +29,7 @@ export function Select({
     <div
       className={
         labelPlacement === 'start' && !isLabelHidden
-          ? cx(labelledRowClass, 'items-center')
+          ? joinClassNames(labelledRowClass, 'items-center')
           : 'flex flex-col gap-1'
       }
     >
@@ -47,7 +47,7 @@ export function Select({
         <RadixSelect.Trigger
           {...rest}
           id={triggerId}
-          className={cx(
+          className={joinClassNames(
             `inline-flex h-control-md ${triggerWidth === 'fixed' ? 'w-55 max-w-full' : ''} cursor-pointer items-center justify-between gap-2 rounded-md border border-control bg-field px-2 text-body text-text outline-accent outline-offset-1 data-placeholder:text-faint enabled:hover:border-edge focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50 data-preview-hover:border-edge data-preview-focus:outline-2`,
             className,
           )}

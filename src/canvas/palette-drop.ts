@@ -217,10 +217,8 @@ export function handleDrop(event: DragEventLike, deps: DropDeps): void {
     clear: clearCorner(key, cornerAt),
   });
   const id = deps.newId();
-  const isAdded = createCommandRunner(
-    deps.dispatch,
-    deps.onRejected,
-  )(newNodeCommand(id, key, corner));
+  const runCommand = createCommandRunner(deps.dispatch, deps.onRejected);
+  const isAdded = runCommand(newNodeCommand(id, key, corner));
 
   if (isAdded) {
     deps.select({ nodes: [id], edges: [] });

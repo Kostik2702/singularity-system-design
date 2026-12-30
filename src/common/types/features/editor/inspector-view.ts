@@ -18,8 +18,8 @@ export interface InspectorChainEntry extends ChainContractEntry {
 }
 
 export interface InspectorChainNames {
-  a: string;
-  b: string;
+  first: string;
+  second: string;
   queue: string;
 }
 

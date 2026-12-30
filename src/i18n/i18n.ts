@@ -14,7 +14,7 @@ import { changeSettled, contractsWait } from './namespaces';
 const FALLBACK = LANGUAGE.en satisfies Language;
 const PSEUDO = 'qps';
 const PSEUDO_PROCESSOR = 'pseudo';
-const NS = I18N_NAMESPACE.translation;
+const NAMESPACE = I18N_NAMESPACE.translation;
 
 /** How long startup waits for a translation file before it shows the screen without it. */
 export const STARTUP_LIMIT_MS = 3000;
@@ -29,7 +29,7 @@ declare module 'i18next' {
 }
 
 // en is bundled as the fallback. Loaded languages are added here to survive a repeated `init`.
-const resources: Record<string, Record<string, object>> = { [FALLBACK]: { [NS]: en } };
+const resources: Record<string, Record<string, object>> = { [FALLBACK]: { [NAMESPACE]: en } };
 
 // the bundler cuts chunks by the literal paths in `import()`
 const LOADERS: Record<Exclude<Language, typeof FALLBACK>, () => Promise<TranslationModule>> = {
@@ -86,31 +86,31 @@ let hasAttachedPlugins = false;
 
 // The only writer of `<html lang>`: a screen reader picks its voice by it.
 // The event comes both at `init` and at every language change.
-function syncHtmlLang(lng: string): void {
+function syncHtmlLanguage(language: string): void {
   if (typeof document === 'undefined') {
     return;
   }
 
-  document.documentElement.lang = isLanguage(lng) ? lng : FALLBACK;
+  document.documentElement.lang = isLanguage(language) ? language : FALLBACK;
 }
 
 /**
  * `null` means the system language. Synchronous, so a language whose strings are not loaded yet is
  * not switched on and the screen stays in en: `setLanguage` loads it.
  */
-export function initI18n(lang: Language | null): typeof i18next {
+export function initI18n(language: Language | null): typeof i18next {
   if (!hasAttachedPlugins) {
     i18next.use(initReactI18next).use(pseudoProcessor);
-    i18next.on('languageChanged', syncHtmlLang);
+    i18next.on('languageChanged', syncHtmlLanguage);
     hasAttachedPlugins = true;
   }
 
   choice += 1;
-  const wanted = lang ?? detectLanguage();
+  const wanted = language ?? detectLanguage();
 
   void i18next.init({
     resources,
-    lng: resources[wanted]?.[NS] ? wanted : FALLBACK,
+    lng: resources[wanted]?.[NAMESPACE] ? wanted : FALLBACK,
     fallbackLng: FALLBACK,
     supportedLngs: [...LANGUAGES],
     initAsync: false,
@@ -122,25 +122,25 @@ export function initI18n(lang: Language | null): typeof i18next {
   return i18next;
 }
 
-function load(lang: keyof typeof LOADERS): Promise<void> {
-  let pending = loading.get(lang);
+function load(language: keyof typeof LOADERS): Promise<void> {
+  let pending = loading.get(language);
 
   if (pending === undefined) {
-    pending = LOADERS[lang]()
+    pending = LOADERS[language]()
       .then((module) => {
-        i18next.addResourceBundle(lang, NS, module.default);
+        i18next.addResourceBundle(language, NAMESPACE, module.default);
       })
-      .finally(() => loading.delete(lang));
-    loading.set(lang, pending);
+      .finally(() => loading.delete(language));
+    loading.set(language, pending);
   }
 
   return pending;
 }
 
-function within(pending: Promise<void>, lang: Language, limitMs: number): Promise<void> {
+function within(pending: Promise<void>, language: Language, limitMs: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      expired.add(lang);
+      expired.add(language);
       reject(new Error(`no answer in ${limitMs} ms`));
     }, limitMs);
 
@@ -152,7 +152,7 @@ function within(pending: Promise<void>, lang: Language, limitMs: number): Promis
  * The only way to change the language. Never rejects: without the main file the old language stays.
  * `limitMs` is for startup only: a late file changes nothing, but the next choice of it is instant.
  */
-export function setLanguage(lang: Language, limitMs?: number): Promise<unknown> {
+export function setLanguage(language: Language, limitMs?: number): Promise<unknown> {
   const mine = ++choice;
   // asked at the change, not at the choice: the contracts view may have opened while the file loaded
   const change = (): Promise<unknown> | undefined => {
@@ -160,31 +160,31 @@ export function setLanguage(lang: Language, limitMs?: number): Promise<unknown> 
       return undefined;
     }
 
-    const waiting = contractsWait(lang);
+    const waiting = contractsWait(language);
 
     if (waiting === null) {
-      return changeSettled(lang);
+      return changeSettled(language);
     }
 
-    return waiting.then(() => (mine === choice ? changeSettled(lang) : undefined));
+    return waiting.then(() => (mine === choice ? changeSettled(language) : undefined));
   };
 
-  if (lang === FALLBACK || i18next.hasResourceBundle(lang, NS)) {
+  if (language === FALLBACK || i18next.hasResourceBundle(language, NAMESPACE)) {
     return Promise.resolve(change());
   }
 
   const refused = (reason: unknown): void => {
-    console.error(`Translation "${lang}" is not loaded`, reason);
+    console.error(`Translation "${language}" is not loaded`, reason);
   };
 
-  if (limitMs !== undefined && expired.has(lang)) {
+  if (limitMs !== undefined && expired.has(language)) {
     refused(new Error('no answer earlier'));
 
     return Promise.resolve();
   }
 
-  const pending = load(lang);
-  const awaited = limitMs === undefined ? pending : within(pending, lang, limitMs);
+  const pending = load(language);
+  const awaited = limitMs === undefined ? pending : within(pending, language, limitMs);
 
   return awaited.then(change, refused);
 }

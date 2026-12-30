@@ -6,7 +6,7 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { useEditor } from '@/editor';
-import { CONTRACTS_NS, useTranslation } from '@/i18n';
+import { CONTRACTS_NAMESPACE, useTranslation } from '@/i18n';
 import { chainMessages, contractCount, queueEndOf } from '@/model/contracts';
 
 function countedIn(
@@ -34,7 +34,7 @@ function countedIn(
  * nothing to count.
  */
 export function useSummary(selection: ContractSelection, isReady: boolean) {
-  const { t } = useTranslation(CONTRACTS_NS, { useSuspense: false });
+  const { t } = useTranslation(CONTRACTS_NAMESPACE, { useSuspense: false });
   const schema = useEditor((state) => state.schema);
   const phase = useEditor((state) => state.contracts);
 

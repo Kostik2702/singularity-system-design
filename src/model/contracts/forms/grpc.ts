@@ -1,7 +1,7 @@
 import * as zod from 'zod/mini';
 import type { GrpcContract } from '@/common/types/model/contracts/contract';
 import type {
-  ContractFormDef,
+  ContractFormDefinition,
   ContractWarning,
 } from '@/common/types/model/contracts/contract-form';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
@@ -58,11 +58,11 @@ function responseName(contract: GrpcContract): string[] {
   return nonBlank([contract.response?.message?.trim()]);
 }
 
-export const grpcForm: ContractFormDef<GrpcContract> = {
+export const grpcForm: ContractFormDefinition<GrpcContract> = {
   key: EDGE_TYPE.grpc,
   schema: GrpcContractSchema,
-  create: (ctx) => ({
-    id: ctx.newId(),
+  create: (context) => ({
+    id: context.newId(),
     form: EDGE_TYPE.grpc,
     service: '',
     method: '',
@@ -77,13 +77,13 @@ export const grpcForm: ContractFormDef<GrpcContract> = {
     return {
       request: {
         label,
-        dir: MESSAGE_DIRECTION.forward,
+        direction: MESSAGE_DIRECTION.forward,
         isDashed: false,
         isStream: isClientStreaming(contract),
       },
       arrows: mergeArrows([
         {
-          dir: MESSAGE_DIRECTION.backward,
+          direction: MESSAGE_DIRECTION.backward,
           isStream: isServerStreaming(contract),
           tags: [
             ...responseName(contract).map((name) => tag(name, CONTRACT_FLOW_TONE.success)),

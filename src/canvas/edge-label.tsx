@@ -22,14 +22,14 @@ export function EdgeLabel({
   const box = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    const el = box.current;
+    const element = box.current;
 
-    if (el === null || onSize === undefined) {
+    if (element === null || onSize === undefined) {
       return;
     }
 
     // the layout size, which the zoom of the sheet does not change
-    const measure = () => onSize(el.offsetWidth, el.offsetHeight);
+    const measure = () => onSize(element.offsetWidth, element.offsetHeight);
 
     measure();
 
@@ -39,7 +39,7 @@ export function EdgeLabel({
 
     const observer = new ResizeObserver(measure);
 
-    observer.observe(el);
+    observer.observe(element);
 
     return () => observer.disconnect();
   }, [text, onSize, shouldWatch]);

@@ -110,12 +110,12 @@ function compareListings(left: ProjectListing, right: ProjectListing): number {
     return isLeftBroken ? 1 : -1;
   }
 
-  const aMs = updatedAtMs(left);
-  const bMs = updatedAtMs(right);
+  const leftMs = updatedAtMs(left);
+  const rightMs = updatedAtMs(right);
 
-  if (aMs === bMs) {
+  if (leftMs === rightMs) {
     return byFolderName(left.dir, right.dir);
   }
 
-  return aMs < bMs ? 1 : -1;
+  return leftMs < rightMs ? 1 : -1;
 }

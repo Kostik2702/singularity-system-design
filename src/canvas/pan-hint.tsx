@@ -10,24 +10,24 @@ export const PAN_HINT_MS = 4000;
  */
 export function usePanHint() {
   const [isVisible, setVisible] = useState(false);
-  const spent = useRef(false);
+  const isSpent = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
   // React Flow calls this for every step of a pan and of a zoom; a drag with the mouse is `mousemove`
   const onMove = useCallback((event: ViewportMoveEvent) => {
-    if (spent.current || event?.type !== 'mousemove') {
+    if (isSpent.current || event?.type !== 'mousemove') {
       return;
     }
 
-    spent.current = true;
+    isSpent.current = true;
     setVisible(true);
     timer.current = setTimeout(() => setVisible(false), PAN_HINT_MS);
   }, []);
 
   const onBoxSelect = useCallback(() => {
-    spent.current = true;
+    isSpent.current = true;
     clearTimeout(timer.current);
     setVisible(false);
   }, []);

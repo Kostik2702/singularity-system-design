@@ -11,7 +11,14 @@ const lanes: SequenceLane[] = [
   { key: 'c', head: <b>DB</b> },
 ];
 const steps: SequenceStep[] = [
-  { key: '1', from: 0, to: 1, label: 'POST /x', caption: 'body', srLabel: 'Client → Server:' },
+  {
+    key: '1',
+    from: 0,
+    to: 1,
+    label: 'POST /x',
+    caption: 'body',
+    screenReaderLabel: 'Client → Server:',
+  },
   { key: '2', from: 2, to: 0, label: '200', isDashed: true },
 ];
 

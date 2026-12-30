@@ -1,7 +1,7 @@
 import type {
   ContractErrorEntry,
   EdgeEndKey,
-  WsMessage,
+  WebSocketMessage,
 } from '@/common/types/model/contracts/contract';
 import type { ContractsMarkdownLabels } from './contracts-labels';
 
@@ -18,8 +18,8 @@ export interface MarkdownErrorRow extends Pick<ContractErrorEntry, 'code' | 'des
 }
 
 /** `when` is a key of a reply only. */
-export interface WsMessageBlock {
+export interface WebSocketMessageBlock {
   heading: string;
-  message: WsMessage;
+  message: WebSocketMessage;
   when?: string;
 }

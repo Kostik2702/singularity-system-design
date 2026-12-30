@@ -97,39 +97,39 @@ describe('history by parts: stamps', () => {
 
   it('rev: a step takes a new stamp of the parts it changes, an undo returns the earlier one', () => {
     const history = setup();
-    const [s0, c0] = [history.rev('schema'), history.rev('contracts')];
+    const [s0, c0] = [history.revision('schema'), history.revision('contracts')];
 
     history.record({ patches: onlyContracts(1), merge: null, time: 0, scope: edges('e1') });
-    expect(history.rev('contracts')).not.toBe(c0);
-    expect(history.rev('schema')).toBe(s0);
-    const c1 = history.rev('contracts');
+    expect(history.revision('contracts')).not.toBe(c0);
+    expect(history.revision('schema')).toBe(s0);
+    const c1 = history.revision('contracts');
 
     history.record({ patches: both(2), merge: null, time: 0, scope: edges('e1') });
-    expect(history.rev('schema')).not.toBe(s0);
-    expect(history.rev('contracts')).not.toBe(c1);
+    expect(history.revision('schema')).not.toBe(s0);
+    expect(history.revision('contracts')).not.toBe(c1);
     history.undo();
-    expect([history.rev('schema'), history.rev('contracts')]).toEqual([s0, c1]);
+    expect([history.revision('schema'), history.revision('contracts')]).toEqual([s0, c1]);
     history.redo();
     history.undo();
     history.undo();
-    expect([history.rev('schema'), history.rev('contracts')]).toEqual([s0, c0]);
+    expect([history.revision('schema'), history.revision('contracts')]).toEqual([s0, c0]);
   });
 
   it('markSaved does not change rev: it is the stamp, not the saved flag', () => {
     const history = setup();
 
     history.record({ patches: onlyContracts(1), merge: null, time: 0, scope: edges('e1') });
-    const rev = history.rev('contracts');
+    const rev = history.revision('contracts');
 
     history.markSaved('contracts');
-    expect(history.rev('contracts')).toBe(rev);
+    expect(history.revision('contracts')).toBe(rev);
   });
 
   it('reset: all entries gone, both parts clean, every stamp new', () => {
     const history = setup();
 
     history.record({ patches: both(1), merge: null, time: 0, scope: edges('e1') });
-    const before = [history.rev('schema'), history.rev('contracts')];
+    const before = [history.revision('schema'), history.revision('contracts')];
 
     history.reset();
     expect([
@@ -139,8 +139,8 @@ describe('history by parts: stamps', () => {
       history.steps('schema'),
       history.steps('contracts'),
     ]).toEqual([false, false, false, 0, 0]);
-    expect(history.rev('schema')).not.toBe(before[0]);
-    expect(history.rev('contracts')).not.toBe(before[1]);
+    expect(history.revision('schema')).not.toBe(before[0]);
+    expect(history.revision('contracts')).not.toBe(before[1]);
   });
 
   it('a saved state cut off by a new change after an undo cannot come back: the part stays dirty', () => {

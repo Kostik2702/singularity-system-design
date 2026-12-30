@@ -963,7 +963,7 @@ describe('S-10 край списка: aria-disabled, фокус на той же
     act(() => find().focus());
     await user.keyboard('{Enter}');
     expect(document.activeElement).toBe(find());
-    const rev = store.getState().contractsRev;
+    const rev = store.getState().contractsRevision;
 
     expect(find().getAttribute('aria-disabled')).toBe('true');
     expect((find() as HTMLButtonElement).disabled).toBe(false);
@@ -974,7 +974,7 @@ describe('S-10 край списка: aria-disabled, фокус на той же
       () => user.click(find()),
     ]) {
       await press();
-      expect(store.getState().contractsRev).toBe(rev);
+      expect(store.getState().contractsRevision).toBe(rev);
       expect(document.activeElement).toBe(find());
     }
 
@@ -1150,7 +1150,7 @@ describe('S-12 шаг не выполнен: объявления нет', () =>
     const watch = new MutationObserver((list) => changes.push(...list));
 
     watch.observe(line(), { childList: true, subtree: true, characterData: true });
-    const { contractsRev, schemaRev } = store.getState();
+    const { contractsRevision: contractsRev, schemaRevision: schemaRev } = store.getState();
 
     fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true });
     fireEvent.click(screen.getByTestId('btn-undo'));
@@ -1158,7 +1158,10 @@ describe('S-12 шаг не выполнен: объявления нет', () =>
     await act(() => Promise.resolve());
     expect(changes).toEqual([]);
     expect(line().innerHTML).toBe(said);
-    expect(store.getState()).toMatchObject({ contractsRev, schemaRev });
+    expect(store.getState()).toMatchObject({
+      contractsRevision: contractsRev,
+      schemaRevision: schemaRev,
+    });
   });
 });
 

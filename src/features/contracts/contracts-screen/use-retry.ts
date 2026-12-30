@@ -103,11 +103,11 @@ export async function startOver({
 
   if (done === null) {
     retry.setStartFailed(true);
-    requestFocus({ k: FOCUS_TARGET.startOver });
+    requestFocus({ kind: FOCUS_TARGET.startOver });
 
     return;
   }
 
   announce(t('announce.startedOver'));
-  requestFocus({ k: FOCUS_TARGET.first });
+  requestFocus({ kind: FOCUS_TARGET.first });
 }

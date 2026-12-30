@@ -1,13 +1,13 @@
 import type { TFunction } from 'i18next';
 import type { ContractsMarkdownLabels } from '@/common/types/export/contracts-labels';
-import { CONTRACTS_NS, i18n } from '@/i18n';
+import { CONTRACTS_NAMESPACE, i18n } from '@/i18n';
 
 /**
  * Without `language` the labels are in that of the interface. The strings live under `export.*` of
  * the `contracts` namespace, which the caller has loaded (`ensureContractsNamespace`).
  */
 export function contractsMarkdownLabels(language?: string): ContractsMarkdownLabels {
-  const t = i18n.getFixedT(language ?? null, CONTRACTS_NS);
+  const t = i18n.getFixedT(language ?? null, CONTRACTS_NAMESPACE);
 
   return {
     section: t('export.section'),
@@ -24,7 +24,7 @@ export function contractsMarkdownLabels(language?: string): ContractsMarkdownLab
   };
 }
 
-function formLabels(t: TFunction<typeof CONTRACTS_NS>): ContractsMarkdownLabels['forms'] {
+function formLabels(t: TFunction<typeof CONTRACTS_NAMESPACE>): ContractsMarkdownLabels['forms'] {
   return {
     http: t('export.forms.http'),
     websocket: t('export.forms.websocket'),
@@ -35,7 +35,7 @@ function formLabels(t: TFunction<typeof CONTRACTS_NS>): ContractsMarkdownLabels[
   };
 }
 
-function sideLabels(t: TFunction<typeof CONTRACTS_NS>) {
+function sideLabels(t: TFunction<typeof CONTRACTS_NAMESPACE>) {
   return {
     signature: t('export.signature'),
     parties: t('export.parties'),
@@ -59,7 +59,7 @@ function sideLabels(t: TFunction<typeof CONTRACTS_NS>) {
   } satisfies Partial<ContractsMarkdownLabels>;
 }
 
-function columnLabels(t: TFunction<typeof CONTRACTS_NS>) {
+function columnLabels(t: TFunction<typeof CONTRACTS_NAMESPACE>) {
   return {
     fieldName: t('export.fieldName'),
     fieldType: t('export.fieldType'),
@@ -72,7 +72,7 @@ function columnLabels(t: TFunction<typeof CONTRACTS_NS>) {
   } satisfies Partial<ContractsMarkdownLabels>;
 }
 
-function partLabels(t: TFunction<typeof CONTRACTS_NS>) {
+function partLabels(t: TFunction<typeof CONTRACTS_NAMESPACE>) {
   return {
     example: t('export.example'),
     pathParams: t('export.pathParams'),

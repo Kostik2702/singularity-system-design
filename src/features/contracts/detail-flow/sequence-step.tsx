@@ -19,7 +19,7 @@ export function sequenceStep(
     from: step.from,
     to: step.to,
     isDashed: step.isDashed,
-    srLabel: t('flowA11y', { from: from.name, to: to.name }),
+    screenReaderLabel: t('flowA11y', { from: from.name, to: to.name }),
     caption: stepCaption(step, captions, t),
     label:
       step.tags.length > 0 ? (

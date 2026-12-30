@@ -70,7 +70,7 @@ function editActions(
 
 // "3 of 7" with the steps to the neighbours. A function, not a component: the row is drawn on each key press
 // in a field, and the number of components drawn then is held to a budget.
-function positionStepsOf({ position, t, onPrev, onNext }: PositionStepsProps): ReactNode {
+function positionStepsOf({ position, t, onPrevious, onNext }: PositionStepsProps): ReactNode {
   if (position === null) {
     return null;
   }
@@ -81,7 +81,7 @@ function positionStepsOf({ position, t, onPrev, onNext }: PositionStepsProps): R
         icon="chevron-left"
         aria-label={t('prev')}
         disabled={position.index <= 1}
-        onClick={onPrev}
+        onClick={onPrevious}
       />
       <span className="text-caption text-muted">
         {t('position', { index: position.index, total: position.total })}
@@ -97,7 +97,7 @@ function positionStepsOf({ position, t, onPrev, onNext }: PositionStepsProps): R
 }
 
 export function ActionRow(props: ActionRowProps) {
-  const { level, t, readOnly, edit, position, onBack, onPrev, onNext } = props;
+  const { level, t, readOnly, edit, position, onBack, onPrevious, onNext } = props;
   const actions = editActions(level, edit, t);
 
   return (
@@ -109,7 +109,7 @@ export function ActionRow(props: ActionRowProps) {
         <Icon name="arrow-left" size="sm" />
         {t(level === CONTRACTS_LEVEL.detail ? 'backToList' : 'backToSchema')}
       </Button>
-      {positionStepsOf({ position, t, onPrev, onNext })}
+      {positionStepsOf({ position, t, onPrevious, onNext })}
       <div className="flex-1" />
       {readOnly ? <span className="text-caption text-muted">{t('chainEditHint')}</span> : null}
       {readOnly ? <Tag>{t('readOnly')}</Tag> : null}

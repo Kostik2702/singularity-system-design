@@ -5,11 +5,11 @@ import { TypeTile } from '@/ui/components/type-tile';
 import { isSameValue } from '@/features/contracts/same-value';
 
 export const Lane = memo(function Lane({ end, role, t }: LaneProps) {
-  const def = getNodeType(end.type);
+  const nodeType = getNodeType(end.type);
 
   return (
     <>
-      <TypeTile colorToken={def.colorToken} icon={def.icon} size="sm" />
+      <TypeTile colorToken={nodeType.colorToken} icon={nodeType.icon} size="sm" />
       <span className="max-w-full truncate text-body font-semibold text-text">{end.name}</span>
       <span className="text-caption text-faint">{t(`role.${role}`)}</span>
     </>

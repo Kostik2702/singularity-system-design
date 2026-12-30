@@ -1,6 +1,6 @@
 import * as zod from 'zod/mini';
 import type { AsyncContract } from '@/common/types/model/contracts/contract';
-import type { ContractFormDef } from '@/common/types/model/contracts/contract-form';
+import type { ContractFormDefinition } from '@/common/types/model/contracts/contract-form';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
 import {
@@ -30,11 +30,11 @@ function signature(contract: AsyncContract): string {
   return channel === '' ? name : `${name} @ ${channel}`.trim();
 }
 
-export const asyncForm: ContractFormDef<AsyncContract> = {
+export const asyncForm: ContractFormDefinition<AsyncContract> = {
   key: EDGE_TYPE.async,
   schema: AsyncContractSchema,
-  create: (ctx) => ({
-    id: ctx.newId(),
+  create: (context) => ({
+    id: context.newId(),
     form: EDGE_TYPE.async,
     name: '',
     direction: MESSAGE_DIRECTION.forward,
@@ -45,7 +45,7 @@ export const asyncForm: ContractFormDef<AsyncContract> = {
   flow: (contract) => ({
     request: {
       label: signature(contract),
-      dir: contract.direction,
+      direction: contract.direction,
       isDashed: true,
       isStream: false,
     },

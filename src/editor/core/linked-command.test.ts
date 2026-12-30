@@ -99,15 +99,18 @@ describe('a reversal with records in the contracts (one step of both parts)', ()
 
   it('moves schemaRev and contractsRev together, and back with the undo', () => {
     const { store } = readyStore();
-    const { schemaRev, contractsRev } = store.getState();
+    const { schemaRevision: schemaRev, contractsRevision: contractsRev } = store.getState();
 
     run(store, reverse('in'));
     const moved = store.getState();
 
-    expect(moved.schemaRev).not.toBe(schemaRev);
-    expect(moved.contractsRev).not.toBe(contractsRev);
+    expect(moved.schemaRevision).not.toBe(schemaRev);
+    expect(moved.contractsRevision).not.toBe(contractsRev);
     store.getState().undo();
-    expect(store.getState()).toMatchObject({ schemaRev, contractsRev });
+    expect(store.getState()).toMatchObject({
+      schemaRevision: schemaRev,
+      contractsRevision: contractsRev,
+    });
   });
 
   it('publishes once', () => {
@@ -184,7 +187,7 @@ describe('a reversal of an edge with no records in the contracts (a step of the 
   it('is a step of the schema alone: scope schema, contracts untouched, no linked sign', () => {
     const { store } = readyStore();
     const doc = store.getState().contracts;
-    const { contractsRev } = store.getState();
+    const { contractsRevision: contractsRev } = store.getState();
 
     run(store, reverse('plain'));
     expect(edgeOf(store, 'plain').from.node).toBe('billing');
@@ -194,7 +197,7 @@ describe('a reversal of an edge with no records in the contracts (a step of the 
       hasUnsavedContracts: false,
       hasUnsavedLink: false,
       hasHalfSavedLink: false,
-      contractsRev,
+      contractsRevision: contractsRev,
     });
     expect(store.getState().contracts).toBe(doc);
     store.getState().undo();
@@ -257,8 +260,8 @@ describe('the phase of the contracts decides: the index is not believed', () => 
         expect(after).toMatchObject({
           canUndo: true,
           isDirty: true,
-          schemaRev: before.schemaRev,
-          contractsRev: before.contractsRev,
+          schemaRevision: before.schemaRevision,
+          contractsRevision: before.contractsRevision,
           undoScope: { kind: 'schema' },
         });
         store.getState().undo();

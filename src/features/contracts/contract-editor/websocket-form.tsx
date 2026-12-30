@@ -23,8 +23,8 @@ export function WebSocketForm({ common }: ContractEditorSlots) {
 
   return (
     <>
-      <TextField path={['path']} label={t('form.wsPath')} isMono />
-      <TextField path={['message', 'name']} label={t('form.firstMessage')} isMono />
+      <TextField path={['path']} label={t('form.wsPath')} isMonospace />
+      <TextField path={['message', 'name']} label={t('form.firstMessage')} isMonospace />
       <DirectionField path={['message', 'direction']} />
       {common}
       <FormSection title={t('section.messages')}>
@@ -39,7 +39,7 @@ export function WebSocketForm({ common }: ContractEditorSlots) {
         >
           {(at) => (
             <>
-              <TextField path={at('name')} label={t('form.messageName')} isMono />
+              <TextField path={at('name')} label={t('form.messageName')} isMonospace />
               <DirectionField path={at('direction')} />
               <TextField path={at('when')} label={t('form.when')} />
               <FieldBlock path={at('fields')} label={t('block.fields')} />

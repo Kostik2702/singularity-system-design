@@ -37,18 +37,18 @@ function prepareSchemaWrite(context: WriterContext, options?: SchemaWriteOptions
   const before = context.store.getState();
   const snapshot = before.schema;
   // a write started for the old schema must not make the loaded one look unsaved
-  const { schemaEpoch: epoch, schemaRev: rev } = before;
+  const { schemaEpoch: epoch, schemaRevision: revision } = before;
   const mark = before.linkedMark?.();
 
   // nothing is edited any more: what is owed only adds what the disk lacks, as after `demand`
   if (context.isSheetOwed && hasNoEdits(before) && !isUnedited(context, before)) {
-    context.demanded = { schema: rev, contracts: before.contractsRev };
+    context.demanded = { schema: revision, contracts: before.contractsRevision };
   }
 
   const shouldWriteOnlyMissing = isUnedited(context, before);
   const isAddOnly = shouldWriteOnlyMissing || isRepeatOfOwed(context, before, options);
 
-  return { snapshot, epoch, rev, mark, shouldWriteOnlyMissing, isAddOnly };
+  return { snapshot, epoch, revision, mark, shouldWriteOnlyMissing, isAddOnly };
 }
 
 function hasNoEdits(state: PersistableState): boolean {
@@ -125,7 +125,7 @@ function noteSchemaSuccess(context: WriterContext, answer: unknown, write: Schem
   const after = context.store.getState();
   const isSameEpoch = after.schemaEpoch === write.epoch;
 
-  context.hasStaleSchema = isSameEpoch && after.schemaRev !== write.rev;
+  context.hasStaleSchema = isSameEpoch && after.schemaRevision !== write.revision;
 
   if (isSameEpoch) {
     markSchemaAfterSuccess(after, write);
@@ -153,8 +153,8 @@ function noteDemandAfterSuccess(
   }
 }
 
-function markSchemaAfterSuccess(after: PersistableState, { rev, mark }: SchemaWrite): void {
-  if (after.schemaRev === rev) {
+function markSchemaAfterSuccess(after: PersistableState, { revision, mark }: SchemaWrite): void {
+  if (after.schemaRevision === revision) {
     after.markSaved(DOC_PART.schema);
   } else if (mark !== undefined) {
     after.markLinkedWritten?.(DOC_PART.schema, mark);

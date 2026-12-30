@@ -119,10 +119,9 @@ export function handleConnect(connection: ConnectionLike, deps: ConnectDeps): vo
     return;
   }
 
-  createCommandRunner(
-    deps.dispatch,
-    deps.onRejected,
-  )({
+  const runCommand = createCommandRunner(deps.dispatch, deps.onRejected);
+
+  runCommand({
     type: SCHEMA_COMMAND.addEdge,
     args: {
       id: deps.newId(),

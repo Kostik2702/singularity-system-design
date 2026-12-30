@@ -15,7 +15,7 @@ export function CodeCards({ path }: Pick<FieldViewProps, 'path'>) {
     >
       {(at) => (
         <>
-          <TextField path={at('code')} label={t('field.code')} isMono />
+          <TextField path={at('code')} label={t('field.code')} isMonospace />
           <TextField path={at('description')} label={t('field.description')} />
         </>
       )}

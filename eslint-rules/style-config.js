@@ -4,12 +4,14 @@ import awaitInCondition from './await-in-condition.js';
 import commentRules from './comment-rules.js';
 import importRules, { PARENT_PATH } from './import-rules.js';
 import innerAssign from './inner-assign.js';
+import letterMeaning from './letter-meaning.js';
 import maxTernaryLines from './max-ternary-lines.js';
 import namedArgument from './named-argument.js';
 import nestedTernary from './nested-ternary.js';
 import oneComponent from './one-component.js';
 import selectorRules from './selector-rules.js';
 import testSizeRules from './test-size-rules.js';
+import wholeWords from './whole-words.js';
 
 export const STYLE_RULES = {
   ...selectorRules,
@@ -22,6 +24,8 @@ export const STYLE_RULES = {
   'no-inner-assign': innerAssign,
   'max-ternary-lines': maxTernaryLines,
   'one-component': oneComponent,
+  'whole-words': wholeWords,
+  'letter-meaning': letterMeaning,
 };
 
 const MAX_PARAMETERS = 3;
@@ -116,6 +120,7 @@ const EVERY_FILE = {
     'max-params': ['error', MAX_PARAMETERS],
     'local/named-argument': ['error', { foreign: FOREIGN_CALLS }],
     'local/yes-no-function': 'error',
+    'local/yes-no-ref': 'error',
     'id-length': ['error', { min: 2, exceptions: ['i', 'x', 'y', 't', '_'], properties: 'never' }],
     'local/type-parameter-name': 'error',
     '@typescript-eslint/no-magic-numbers': [
@@ -175,11 +180,36 @@ function typedFiles(root) {
   };
 }
 
+/** What the names of the product code are held to; the tests get the same under a task of their own. */
+function productNames(root, testFiles) {
+  const ignores = [...testFiles, ...MORE_TEST_SUPPORT, '**/*.{test,spec}.*'];
+  const scripts = ['scripts/**/*.{ts,mts,js,mjs}', 'eslint-rules/**/*.{ts,js}'];
+
+  return [
+    {
+      files: ['src/**/*.{ts,tsx}', ...scripts],
+      ignores,
+      rules: { 'local/whole-words': 'error' },
+    },
+    // the types of `src/**` come from the block of typed files above
+    { files: ['src/**/*.{ts,tsx}'], ignores, rules: { 'local/letter-meaning': 'error' } },
+    {
+      files: scripts,
+      ignores,
+      languageOptions: {
+        parserOptions: { project: './tsconfig.node.json', tsconfigRootDir: path.resolve(root) },
+      },
+      rules: { 'local/letter-meaning': 'error' },
+    },
+  ];
+}
+
 /** `testFiles` are tests and their support: they keep literal numbers and have no line limit. */
 export function styleConfig({ root, testFiles }) {
   return [
     EVERY_FILE,
     typedFiles(root),
+    ...productNames(root, testFiles),
     { files: ['**/*.{tsx,jsx}'], rules: { 'local/one-component': 'error' } },
     {
       files: ['**/*.{test,spec}.*'],

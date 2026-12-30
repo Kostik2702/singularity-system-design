@@ -2,7 +2,7 @@ import type {
   MarkdownBlocks,
   MarkdownPartsContext,
   MarkdownErrorRow,
-  WsMessageBlock,
+  WebSocketMessageBlock,
 } from '@/common/types/export/contracts-parts';
 import type {
   AsyncContract,
@@ -45,14 +45,14 @@ function code(heading: string, value: string | undefined): MarkdownBlocks {
 }
 
 function table(
-  ctx: MarkdownPartsContext,
+  context: MarkdownPartsContext,
   fields: readonly ContractField[] | undefined,
 ): MarkdownBlocks {
   if (fields === undefined || fields.length === 0) {
     return [];
   }
 
-  const labels = ctx.labels;
+  const labels = context.labels;
 
   return [
     [
@@ -67,11 +67,13 @@ function table(
 }
 
 function fields(
-  ctx: MarkdownPartsContext,
+  context: MarkdownPartsContext,
   heading: string,
   block: readonly ContractField[] | undefined,
 ): MarkdownBlocks {
-  return block === undefined || block.length === 0 ? [] : [caption(heading), ...table(ctx, block)];
+  return block === undefined || block.length === 0
+    ? []
+    : [caption(heading), ...table(context, block)];
 }
 
 function example(heading: string, value: string | undefined): MarkdownBlocks {
@@ -82,7 +84,7 @@ function example(heading: string, value: string | undefined): MarkdownBlocks {
 
 /** `key` is the one key of the form that marks an error; the other one is unknown to the form and never read. */
 function errors(
-  ctx: MarkdownPartsContext,
+  context: MarkdownPartsContext,
   items: readonly MarkdownErrorRow[] | undefined,
   key: 'code' | 'status',
 ): MarkdownBlocks {
@@ -92,7 +94,7 @@ function errors(
     return [];
   }
 
-  const labels = ctx.labels;
+  const labels = context.labels;
 
   return [
     caption(labels.errors),
@@ -105,14 +107,14 @@ function errors(
 }
 
 function codeItems(
-  ctx: MarkdownPartsContext,
+  context: MarkdownPartsContext,
   items: readonly ContractErrorEntry[] | undefined,
 ): MarkdownBlocks {
-  return errors(ctx, items, 'code');
+  return errors(context, items, 'code');
 }
 
-function http(ctx: MarkdownPartsContext, contract: HttpContract): MarkdownBlocks {
-  const labels = ctx.labels;
+function http(context: MarkdownPartsContext, contract: HttpContract): MarkdownBlocks {
+  const labels = context.labels;
   const response = (httpResponse: HttpResponse): MarkdownBlocks => {
     const status = httpResponse.status === undefined ? '' : ` ${httpResponse.status}`;
     const description =
@@ -121,8 +123,8 @@ function http(ctx: MarkdownPartsContext, contract: HttpContract): MarkdownBlocks
     return [
       caption(`${labels.response}${status}`),
       ...description,
-      ...fields(ctx, labels.headers, httpResponse.headers),
-      ...fields(ctx, labels.responseBody, httpResponse.body),
+      ...fields(context, labels.headers, httpResponse.headers),
+      ...fields(context, labels.responseBody, httpResponse.body),
       ...example(labels.example, httpResponse.example),
     ];
   };
@@ -132,11 +134,11 @@ function http(ctx: MarkdownPartsContext, contract: HttpContract): MarkdownBlocks
     list.length === 0 ? [] : [caption(heading), ...list.flatMap(response)];
 
   return [
-    ...fields(ctx, labels.pathParams, contract.pathParams),
-    ...fields(ctx, labels.query, contract.query),
-    ...fields(ctx, labels.headers, contract.headers),
+    ...fields(context, labels.pathParams, contract.pathParams),
+    ...fields(context, labels.query, contract.query),
+    ...fields(context, labels.headers, contract.headers),
     ...code(labels.contentType, contract.contentType),
-    ...fields(ctx, labels.body, contract.body),
+    ...fields(context, labels.body, contract.body),
     ...example(labels.example, contract.example),
     ...part(
       labels.responses,
@@ -147,7 +149,7 @@ function http(ctx: MarkdownPartsContext, contract: HttpContract): MarkdownBlocks
 }
 
 function grpcPart(
-  ctx: MarkdownPartsContext,
+  context: MarkdownPartsContext,
   heading: string,
   part: GrpcPart | undefined,
 ): MarkdownBlocks {
@@ -157,7 +159,7 @@ function grpcPart(
 
   const message =
     part.message === undefined || isBlank(part.message) ? [] : [[codeSpan(part.message)]];
-  const body = [...message, ...table(ctx, part.fields), ...exampleOnly(part.example)];
+  const body = [...message, ...table(context, part.fields), ...exampleOnly(part.example)];
 
   return body.length === 0 ? [] : [caption(heading), ...body];
 }
@@ -168,107 +170,107 @@ function exampleOnly(value: string | undefined): MarkdownBlocks {
   return block === null ? [] : [block];
 }
 
-function grpc(ctx: MarkdownPartsContext, contract: GrpcContract): MarkdownBlocks {
-  const labels = ctx.labels;
+function grpc(context: MarkdownPartsContext, contract: GrpcContract): MarkdownBlocks {
+  const labels = context.labels;
 
   return [
-    ...fields(ctx, labels.metadata, contract.metadata),
-    ...grpcPart(ctx, labels.request, contract.request),
-    ...grpcPart(ctx, labels.response, contract.response),
-    ...errors(ctx, contract.errors, 'status'),
+    ...fields(context, labels.metadata, contract.metadata),
+    ...grpcPart(context, labels.request, contract.request),
+    ...grpcPart(context, labels.response, contract.response),
+    ...errors(context, contract.errors, 'status'),
   ];
 }
 
-function direction(ctx: MarkdownPartsContext, dir: MessageDirection): string {
-  return dir === MESSAGE_DIRECTION.forward
-    ? `${ctx.endNames.from} → ${ctx.endNames.to}`
-    : `${ctx.endNames.to} → ${ctx.endNames.from}`;
+function direction(context: MarkdownPartsContext, messageDirection: MessageDirection): string {
+  return messageDirection === MESSAGE_DIRECTION.forward
+    ? `${context.endNames.from} → ${context.endNames.to}`
+    : `${context.endNames.to} → ${context.endNames.from}`;
 }
 
 /** `when` is a key of a reply only: the caller passes it, the first message has none. */
-function wsMessage(
-  ctx: MarkdownPartsContext,
-  { heading, message, when }: WsMessageBlock,
+function webSocketMessage(
+  context: MarkdownPartsContext,
+  { heading, message, when }: WebSocketMessageBlock,
 ): MarkdownBlocks {
   const name = codeSpan(message.name);
   const head =
     name === ''
-      ? direction(ctx, message.direction)
-      : `${name} — ${direction(ctx, message.direction)}`;
+      ? direction(context, message.direction)
+      : `${name} — ${direction(context, message.direction)}`;
 
   return [
     caption(heading),
     [head],
-    ...text(ctx.labels.when, when),
-    ...table(ctx, message.fields),
+    ...text(context.labels.when, when),
+    ...table(context, message.fields),
     ...exampleOnly(message.example),
   ];
 }
 
-function websocket(ctx: MarkdownPartsContext, contract: WebSocketContract): MarkdownBlocks {
-  const labels = ctx.labels;
+function websocket(context: MarkdownPartsContext, contract: WebSocketContract): MarkdownBlocks {
+  const labels = context.labels;
 
   return [
     ...code(labels.path, contract.path),
-    ...wsMessage(ctx, { heading: labels.message, message: contract.message }),
+    ...webSocketMessage(context, { heading: labels.message, message: contract.message }),
     ...(contract.replies ?? []).flatMap((reply) =>
-      wsMessage(ctx, { heading: labels.reply, message: reply, when: reply.when }),
+      webSocketMessage(context, { heading: labels.reply, message: reply, when: reply.when }),
     ),
-    ...codeItems(ctx, contract.errors),
+    ...codeItems(context, contract.errors),
   ];
 }
 
-function asyncForm(ctx: MarkdownPartsContext, contract: AsyncContract): MarkdownBlocks {
-  const labels = ctx.labels;
+function asyncForm(context: MarkdownPartsContext, contract: AsyncContract): MarkdownBlocks {
+  const labels = context.labels;
 
   return [
-    ...fields(ctx, labels.headers, contract.headers),
-    ...fields(ctx, labels.payload, contract.payload),
+    ...fields(context, labels.headers, contract.headers),
+    ...fields(context, labels.payload, contract.payload),
     ...example(labels.example, contract.example),
-    ...codeItems(ctx, contract.errors),
+    ...codeItems(context, contract.errors),
   ];
 }
 
-function data(ctx: MarkdownPartsContext, contract: DataContract): MarkdownBlocks {
-  const labels = ctx.labels;
+function data(context: MarkdownPartsContext, contract: DataContract): MarkdownBlocks {
+  const labels = context.labels;
 
   return [
-    ...fields(ctx, labels.condition, contract.condition),
+    ...fields(context, labels.condition, contract.condition),
     ...text(labels.conditionText, contract.conditionText),
-    ...fields(ctx, labels.dataIn, contract.data),
-    ...fields(ctx, labels.result, contract.result),
+    ...fields(context, labels.dataIn, contract.data),
+    ...fields(context, labels.result, contract.result),
     ...example(labels.example, contract.example),
-    ...codeItems(ctx, contract.errors),
+    ...codeItems(context, contract.errors),
     ...text(labels.consistency, contract.consistency),
   ];
 }
 
-function generic(ctx: MarkdownPartsContext, contract: GenericContract): MarkdownBlocks {
-  const labels = ctx.labels;
+function generic(context: MarkdownPartsContext, contract: GenericContract): MarkdownBlocks {
+  const labels = context.labels;
 
   return [
-    ...fields(ctx, labels.input, contract.input),
+    ...fields(context, labels.input, contract.input),
     ...example(labels.inputExample, contract.inputExample),
-    ...fields(ctx, labels.output, contract.output),
+    ...fields(context, labels.output, contract.output),
     ...example(labels.outputExample, contract.outputExample),
-    ...codeItems(ctx, contract.errors),
+    ...codeItems(context, contract.errors),
   ];
 }
 
 /** In the order of the form; empty parts are skipped. */
-export function formParts(ctx: MarkdownPartsContext, contract: Contract): MarkdownBlocks {
+export function formParts(context: MarkdownPartsContext, contract: Contract): MarkdownBlocks {
   switch (contract.form) {
     case EDGE_TYPE.http:
-      return http(ctx, contract);
+      return http(context, contract);
     case EDGE_TYPE.grpc:
-      return grpc(ctx, contract);
+      return grpc(context, contract);
     case EDGE_TYPE.websocket:
-      return websocket(ctx, contract);
+      return websocket(context, contract);
     case EDGE_TYPE.async:
-      return asyncForm(ctx, contract);
+      return asyncForm(context, contract);
     case EDGE_TYPE.data:
-      return data(ctx, contract);
+      return data(context, contract);
     case EDGE_TYPE.generic:
-      return generic(ctx, contract);
+      return generic(context, contract);
   }
 }

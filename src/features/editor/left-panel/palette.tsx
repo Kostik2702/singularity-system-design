@@ -28,20 +28,20 @@ export function Palette({ onAdd }: PaletteProps) {
       <h2 className="text-caption font-semibold text-muted">{t('editor.left.nodes')}</h2>
       <p className="text-caption text-faint">{t('editor.left.dragHint')}</p>
       <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-1.5">
-        {NODE_TYPES.map((def) => (
+        {NODE_TYPES.map((nodeType) => (
           <button
-            key={def.key}
+            key={nodeType.key}
             type="button"
             draggable
             data-testid="palette-item"
-            data-node-type={def.key}
-            onDragStart={(event) => onDragStart(event, def.key)}
-            onKeyDown={(event) => onKeyDown(event, def.key)}
-            onClick={() => onAdd(def.key)}
+            data-node-type={nodeType.key}
+            onDragStart={(event) => onDragStart(event, nodeType.key)}
+            onKeyDown={(event) => onKeyDown(event, nodeType.key)}
+            onClick={() => onAdd(nodeType.key)}
             className="flex h-9.5 cursor-grab items-center gap-2 rounded-md border border-border bg-field px-1.5 text-left text-body text-text outline-accent outline-offset-1 hover:border-edge focus-visible:outline-2 active:cursor-grabbing"
           >
-            <TypeTile colorToken={def.colorToken} icon={def.icon} size="xs" />
-            <span className="truncate">{def.label}</span>
+            <TypeTile colorToken={nodeType.colorToken} icon={nodeType.icon} size="xs" />
+            <span className="truncate">{nodeType.label}</span>
           </button>
         ))}
       </div>

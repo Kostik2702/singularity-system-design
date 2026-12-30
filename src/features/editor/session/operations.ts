@@ -211,7 +211,10 @@ export function watchEdits(context: SessionContext): () => boolean {
   return () => {
     const now = store?.getState();
 
-    return now?.schemaRev !== before?.schemaRev || now?.contractsRev !== before?.contractsRev;
+    return (
+      now?.schemaRevision !== before?.schemaRevision ||
+      now?.contractsRevision !== before?.contractsRevision
+    );
   };
 }
 

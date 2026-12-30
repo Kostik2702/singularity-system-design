@@ -4,7 +4,7 @@ import { returnToList } from './return-to-list';
 
 const VIEW_HEIGHT_PX = 600;
 const frames: FrameRequestCallback[] = [];
-const target: FocusTarget = { k: 'row', key: 'a' };
+const target: FocusTarget = { kind: 'row', key: 'a' };
 
 beforeEach(() => {
   frames.length = 0;

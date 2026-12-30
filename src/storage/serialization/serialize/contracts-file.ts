@@ -19,7 +19,7 @@ const fields = arrayOf(record(CONTRACT_PART_KEYS.field));
 const codes = arrayOf(record(CONTRACT_PART_KEYS.code));
 const responsibility = record(CONTRACT_PART_KEYS.responsibility);
 const grpcPart = record(CONTRACT_PART_KEYS.grpcPart, { fields });
-const wsMessage = record(CONTRACT_PART_KEYS.wsMessage, { fields });
+const webSocketMessage = record(CONTRACT_PART_KEYS.wsMessage, { fields });
 
 const formEmitters: Readonly<Record<ContractFormKey, JsonEmitter>> = {
   http: record(CONTRACT_FORM_WRITE_KEYS.http, {
@@ -39,7 +39,7 @@ const formEmitters: Readonly<Record<ContractFormKey, JsonEmitter>> = {
   }),
   websocket: record(CONTRACT_FORM_WRITE_KEYS.websocket, {
     responsibility,
-    message: wsMessage,
+    message: webSocketMessage,
     replies: arrayOf(record(CONTRACT_PART_KEYS.wsReply, { fields })),
     errors: codes,
   }),

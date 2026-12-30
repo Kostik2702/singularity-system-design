@@ -5,7 +5,7 @@ import type {
   ButtonProps,
   ButtonSizeClasses,
 } from '@/common/types/ui/button';
-import { cx, focusRing } from '@/ui/components/styles';
+import { joinClassNames, focusRing } from '@/ui/components/styles';
 
 /** A button under `aria-disabled` keeps the focus and looks like a `disabled` one: no hover colours either. */
 export const buttonVariantClass: Record<ButtonVariant, string> = {
@@ -42,7 +42,7 @@ export function Button({
     <button
       type={type}
       {...rest}
-      className={cx(
+      className={joinClassNames(
         buttonBaseClass(radius, buttonSize[size].text),
         buttonSize[size].box,
         buttonVariantClass[variant],

@@ -16,8 +16,8 @@ export interface PersistableState {
    * Revisions of the parts: the writer calls a part saved when its revision is the same before and
    * after the write, not when its reference is (an edit outside the history changes the reference only).
    */
-  schemaRev: number;
-  contractsRev: number;
+  schemaRevision: number;
+  contractsRevision: number;
   /**
    * A linked step (a reversal) lies between the saved and the current state of a part: the writer goes
    * contracts first and writes the schema only after the contracts were written.
@@ -48,5 +48,7 @@ export interface UnwrittenContractsPhase {
 
 export interface PersistableStore {
   getState: () => PersistableState;
-  subscribe: (listener: (state: PersistableState, prev: PersistableState) => void) => () => void;
+  subscribe: (
+    listener: (state: PersistableState, previous: PersistableState) => void,
+  ) => () => void;
 }

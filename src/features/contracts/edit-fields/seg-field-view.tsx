@@ -1,15 +1,15 @@
-import type { SegFieldViewProps } from '@/common/types/features/contracts/edit-fields';
+import type { SegmentedFieldViewProps } from '@/common/types/features/contracts/edit-fields';
 import { SegmentedControl } from '@/ui/components/segmented';
 import { focusMarkOf, memoByValue } from '@/features/contracts/field-shared';
 
-export const SegFieldView = memoByValue(function SegFieldView({
+export const SegmentedFieldView = memoByValue(function SegmentedFieldView({
   path,
   label,
   options,
   value,
   isFirst,
   commands,
-}: SegFieldViewProps) {
+}: SegmentedFieldViewProps) {
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-1">
       <span aria-hidden="true" className="text-caption text-muted">

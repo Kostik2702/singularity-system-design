@@ -51,30 +51,30 @@ function splitDeclarations(text: string): string[] {
   let quote = '';
 
   for (let i = 0; i < text.length; i += 1) {
-    let ch = text.charAt(i);
+    let char = text.charAt(i);
 
-    if (ch === '&') {
+    if (char === '&') {
       const entity = entityAt(text, i);
 
       if (entity !== undefined) {
         i += entity.length - 1;
-        ch = charOfEntity(entity);
+        char = charOfEntity(entity);
       }
     }
 
     if (quote !== '') {
-      if (ch === '\\') {
+      if (char === '\\') {
         i += 1;
-      } else if (ch === quote) {
+      } else if (char === quote) {
         quote = '';
       }
-    } else if (isQuoteMark(ch)) {
-      quote = ch;
-    } else if (ch === ';' && depth === 0) {
+    } else if (isQuoteMark(char)) {
+      quote = char;
+    } else if (char === ';' && depth === 0) {
       parts.push(text.slice(start, i));
       start = i + 1;
     } else {
-      depth = depthAfter(ch, depth);
+      depth = depthAfter(char, depth);
     }
   }
 
@@ -93,16 +93,16 @@ function charOfEntity(entity: string): string {
   return QUOTE_ENTITIES[entity] ?? '';
 }
 
-function isQuoteMark(ch: string): boolean {
-  return ch === '"' || ch === "'";
+function isQuoteMark(char: string): boolean {
+  return char === '"' || char === "'";
 }
 
-function depthAfter(ch: string, depth: number): number {
-  if (ch === '(') {
+function depthAfter(char: string, depth: number): number {
+  if (char === '(') {
     return depth + 1;
   }
 
-  return ch === ')' ? Math.max(0, depth - 1) : depth;
+  return char === ')' ? Math.max(0, depth - 1) : depth;
 }
 
 /**

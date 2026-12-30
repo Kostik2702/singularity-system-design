@@ -370,8 +370,8 @@ async function run(
     const {
       hasUnsavedSchema: schemaDirty,
       hasUnsavedContracts: contractsDirty,
-      schemaRev,
-      contractsRev,
+      schemaRevision: schemaRev,
+      contractsRevision: contractsRev,
     } = stage.editor();
     const idle = stage.open().persistence.underWay() === null;
 
@@ -389,7 +389,8 @@ async function run(
 
   /** Nothing is edited since that save was asked for. */
   const unedited = () =>
-    bare?.schema === stage.editor().schemaRev && bare.contracts === stage.editor().contractsRev;
+    bare?.schema === stage.editor().schemaRevision &&
+    bare.contracts === stage.editor().contractsRevision;
   /** A save wrote the sheet; a rename only puts the name into the one that lies there. */
   const wroteSheet = (sheetFile: string) => (event: Event) =>
     event.who === 'window' &&
@@ -835,7 +836,7 @@ async function run(
         w.path(contractsFileOf(windowFile())),
       ];
       const lies = (await st.files()).get(windowContractsFile);
-      const same = bare !== null && bare.contracts === stage.editor().contractsRev;
+      const same = bare !== null && bare.contracts === stage.editor().contractsRevision;
 
       if (
         doc !== null &&
@@ -937,7 +938,7 @@ async function run(
       const there = files.get(windowContractsPath);
 
       if (json<Doc>(there)?.schemaId === SCHEMA_X.id) {
-        if (bare.contracts === stage.editor().contractsRev && foundSheet(sheetFile)) {
+        if (bare.contracts === stage.editor().contractsRevision && foundSheet(sheetFile)) {
           if (flat(json(there)) === flat(doc)) {
             return null;
           }

@@ -175,7 +175,7 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
 
     expect(canon(d1)).not.toBe(canon(d0));
     expect(s1.canUndo).toBe(true);
-    expect(s1.contractsRev).not.toBe(s0.contractsRev);
+    expect(s1.contractsRevision).not.toBe(s0.contractsRevision);
     expect(s1.hasUnsavedContracts).toBe(true);
     // scope = exactly the edges whose records changed
     expect(s1.undoScope?.kind).toBe('contracts');
@@ -184,7 +184,7 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
     );
 
     if (count) {
-      expect(s1.schemaRev).not.toBe(s0.schemaRev);
+      expect(s1.schemaRevision).not.toBe(s0.schemaRevision);
       expect(s1.hasUnsavedSchema).toBe(true);
 
       for (const edge of s1.schema.edges) {
@@ -192,7 +192,7 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
       }
     } else {
       expect(s1.schema).toBe(s0.schema);
-      expect(s1.schemaRev).toBe(s0.schemaRev);
+      expect(s1.schemaRevision).toBe(s0.schemaRevision);
       expect(s1.hasUnsavedSchema).toBe(false);
     }
 
@@ -205,8 +205,8 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
     expect(s2.canUndo).toBe(false);
     expect(s2.hasUnsavedSchema).toBe(false);
     expect(s2.hasUnsavedContracts).toBe(false);
-    expect(s2.schemaRev).toBe(s0.schemaRev);
-    expect(s2.contractsRev).toBe(s0.contractsRev);
+    expect(s2.schemaRevision).toBe(s0.schemaRevision);
+    expect(s2.contractsRevision).toBe(s0.contractsRevision);
     store.getState().redo();
     expect(canon(docOf(store))).toBe(canon(d1));
     expect(store.getState().schema).toEqual(s1.schema);
@@ -240,10 +240,10 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
 
       expect(s1.contracts).toBe(s0.contracts);
       expect(s1.schema).toBe(s0.schema);
-      expect([s1.canUndo, s1.schemaRev, s1.contractsRev, s1.isDirty]).toEqual([
+      expect([s1.canUndo, s1.schemaRevision, s1.contractsRevision, s1.isDirty]).toEqual([
         false,
-        s0.schemaRev,
-        s0.contractsRev,
+        s0.schemaRevision,
+        s0.contractsRevision,
         false,
       ]);
     },
@@ -334,13 +334,13 @@ describe('K2 criterion 2: isDirtyPart by part', () => {
     expect(s1.schema).not.toBe(s0.schema);
     expect(countOf(s1.schema, 'web')).toBe(2);
     expect([
-      s1.schemaRev,
-      s1.contractsRev,
+      s1.schemaRevision,
+      s1.contractsRevision,
       s1.canUndo,
       s1.canRedo,
       s1.hasUnsavedSchema,
       s1.hasUnsavedContracts,
-    ]).toEqual([s0.schemaRev, s0.contractsRev, true, false, true, false]);
+    ]).toEqual([s0.schemaRevision, s0.contractsRevision, true, false, true, false]);
     // undo of the earlier schema step does not bring the wrong index back
     store.getState().undo();
     expect(store.getState().schema.name).toBe('Overview');
@@ -609,13 +609,20 @@ describe('K6 criterion 6: settle drops orphans, reconciles, keeps revs/undo/dirt
 
     expect(Object.keys(doc.edges).sort()).toEqual(['fresh', 'in', 'out', 'pay', 'plain', 'web']);
     expect([
-      s1.schemaRev,
-      s1.contractsRev,
+      s1.schemaRevision,
+      s1.contractsRevision,
       s1.canUndo,
       s1.canRedo,
       s1.hasUnsavedSchema,
       s1.hasUnsavedContracts,
-    ]).toEqual([s0.schemaRev, s0.contractsRev, s0.canUndo, s0.canRedo, s0.hasUnsavedSchema, false]);
+    ]).toEqual([
+      s0.schemaRevision,
+      s0.contractsRevision,
+      s0.canUndo,
+      s0.canRedo,
+      s0.hasUnsavedSchema,
+      false,
+    ]);
     // undo the removal: the edge comes back with its index, the contracts doc is the same object
     store.getState().undo();
     expect(countOf(store.getState().schema, 'plain')).toBe(1);
@@ -716,7 +723,7 @@ describe('K8 criterion 8: schema commands never touch the contracts document', (
 
       ok(store, cmd);
       expect(docOf(store)).toBe(doc);
-      expect(store.getState().contractsRev).toBe(s0.contractsRev);
+      expect(store.getState().contractsRevision).toBe(s0.contractsRevision);
       expect(store.getState().hasUnsavedContracts).toBe(false);
       store.getState().undo();
       expect(store.getState().schema).toEqual(s0.schema);

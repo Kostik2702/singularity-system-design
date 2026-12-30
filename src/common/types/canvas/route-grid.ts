@@ -25,11 +25,11 @@ export interface RouteGridAxis {
   off: number[];
 }
 
-/** The lines of a route grid; a vertex `v` of it is the crossing of `xs[v / ny]` and `ys[v % ny]`. */
+/** The lines of a route grid; a vertex `v` of it is the crossing of `xs[v / rowCount]` and `ys[v % rowCount]`. */
 export interface RouteGridLines {
   xs: number[];
   ys: number[];
-  ny: number;
+  rowCount: number;
 }
 
 export interface RouteGrid extends RouteGridLines {

@@ -10,8 +10,8 @@ export function AsyncAddress({ isQueued }: AsyncAddressProps) {
   if (isQueued) {
     return (
       <>
-        <CommitField path={['channel']} label={t('form.channel')} isMono />
-        <CommitField path={['name']} label={t('form.messageName')} isMono />
+        <CommitField path={['channel']} label={t('form.channel')} isMonospace />
+        <CommitField path={['name']} label={t('form.messageName')} isMonospace />
         <RoleField />
       </>
     );
@@ -19,8 +19,8 @@ export function AsyncAddress({ isQueued }: AsyncAddressProps) {
 
   return (
     <>
-      <TextField path={['channel']} label={t('form.channel')} isMono />
-      <TextField path={['name']} label={t('form.messageName')} isMono />
+      <TextField path={['channel']} label={t('form.channel')} isMonospace />
+      <TextField path={['name']} label={t('form.messageName')} isMonospace />
       <DirectionField path={['direction']} />
     </>
   );

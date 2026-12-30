@@ -11,7 +11,7 @@ import type { ContractEditCommands, ContractEditContext } from './edit-context';
 export type CommitRefocus = ValueOf<typeof COMMIT_REFOCUS>;
 
 export interface CommitFieldContext {
-  readonly ctx: ContractEditContext;
+  readonly context: ContractEditContext;
   readonly path: ContractPath;
   /** The value in the model. */
   readonly current: string;
@@ -23,8 +23,8 @@ export interface CommitFieldContext {
   readonly setAsking: Dispatch<SetStateAction<boolean>>;
   readonly inputRef: RefObject<HTMLInputElement | null>;
   /** The last press came from the keyboard (Tab, Enter). */
-  readonly byKeyboardRef: RefObject<boolean>;
-  readonly inQuestionRef: RefObject<boolean>;
+  readonly isByKeyboardRef: RefObject<boolean>;
+  readonly isInQuestionRef: RefObject<boolean>;
   readonly refocusRef: RefObject<CommitRefocus | null>;
 }
 

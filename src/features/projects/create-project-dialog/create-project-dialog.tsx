@@ -43,7 +43,7 @@ export function CreateProjectDialog({
   const [isNameMissing, setNameMissing] = useState(false);
   const [isCreating, setCreating] = useState(false);
   // A ref, not only state: two triggers in one tick both see the same stale `isCreating`.
-  const inFlight = useRef(false);
+  const isInFlight = useRef(false);
   const errorId = useId();
   const duplicateId = useId();
 
@@ -66,18 +66,18 @@ export function CreateProjectDialog({
       return;
     }
 
-    if (inFlight.current) {
+    if (isInFlight.current) {
       return;
     }
 
-    inFlight.current = true;
+    isInFlight.current = true;
     setCreating(true);
     let result: Awaited<ReturnType<typeof createProject>>;
 
     try {
       result = await createProject(storage, { root: projectsRoot, name });
     } finally {
-      inFlight.current = false;
+      isInFlight.current = false;
       setCreating(false);
     }
 

@@ -1,6 +1,6 @@
 import * as zod from 'zod/mini';
 import type { DataContract } from '@/common/types/model/contracts/contract';
-import type { ContractFormDef } from '@/common/types/model/contracts/contract-form';
+import type { ContractFormDefinition } from '@/common/types/model/contracts/contract-form';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { DATA_OPERATION } from '@/common/constants/model/data-operation';
 import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
@@ -34,11 +34,11 @@ function signature(contract: DataContract): string {
   return nonBlank([contract.operation.trim(), contract.object.trim()]).join(' ');
 }
 
-export const dataForm: ContractFormDef<DataContract> = {
+export const dataForm: ContractFormDefinition<DataContract> = {
   key: EDGE_TYPE.data,
   schema: DataContractSchema,
-  create: (ctx) => ({
-    id: ctx.newId(),
+  create: (context) => ({
+    id: context.newId(),
     form: EDGE_TYPE.data,
     operation: DATA_OPERATION.read,
     object: '',
@@ -51,13 +51,13 @@ export const dataForm: ContractFormDef<DataContract> = {
   flow: (contract) => ({
     request: {
       label: signature(contract),
-      dir: MESSAGE_DIRECTION.forward,
+      direction: MESSAGE_DIRECTION.forward,
       isDashed: false,
       isStream: false,
     },
     arrows: mergeArrows([
       {
-        dir: MESSAGE_DIRECTION.backward,
+        direction: MESSAGE_DIRECTION.backward,
         isStream: false,
         tags: [
           ...firstFieldName(contract.result).map((name) => tag(name, CONTRACT_FLOW_TONE.success)),

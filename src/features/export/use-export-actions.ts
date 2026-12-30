@@ -19,15 +19,15 @@ export function useExportActions(source: ExportWindow): ExportActions {
   const { t } = useTranslation();
   const { isBusy } = source.state;
   const chooseButton = useRef<HTMLButtonElement>(null);
-  const focusChoose = useRef(false);
+  const shouldFocusChoose = useRef(false);
 
   // the button can take the focus only once it is enabled again
   useEffect(() => {
-    if (isBusy || !focusChoose.current) {
+    if (isBusy || !shouldFocusChoose.current) {
       return;
     }
 
-    focusChoose.current = false;
+    shouldFocusChoose.current = false;
     chooseButton.current?.focus();
   }, [isBusy]);
 
@@ -41,7 +41,7 @@ export function useExportActions(source: ExportWindow): ExportActions {
     }),
     [t],
   );
-  const click: ExportClick = { ...source, labels, focusChoose };
+  const click: ExportClick = { ...source, labels, shouldFocusChoose };
 
   return {
     chooseButton,
@@ -86,7 +86,7 @@ async function chooseFolder({ props, app, state, destination }: ExportClick): Pr
 }
 
 async function startExport(click: ExportClick): Promise<void> {
-  const { props, app, state, destination, labels, language, focusChoose } = click;
+  const { props, app, state, destination, labels, language, shouldFocusChoose } = click;
   const { project, schema, renderer = lazySheetRenderer, readContracts } = props;
   const { storage } = app;
   const { scope, format, setBusy, setFiles, setError } = state;
@@ -101,7 +101,7 @@ async function startExport(click: ExportClick): Promise<void> {
       const isForeign = await holdsForeignProject();
 
       if (isForeign) {
-        focusChoose.current = true;
+        shouldFocusChoose.current = true;
         setForeign(true);
 
         return;

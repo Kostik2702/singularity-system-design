@@ -41,6 +41,25 @@ run(
 );
 
 run(
+  'yes-no-ref',
+  [
+    'const isMounted = useRef(false);',
+    'const shouldSkipRef = useRef(true);',
+    'const hasRun = useRef<boolean | null>(null);',
+    'const timer = useRef(0);',
+    'const box = useRef<HTMLDivElement>(null);',
+    'const flags = useRef<boolean[]>([]);',
+    'const held = useState(false);',
+  ],
+  [
+    'const alive = useRef(true);',
+    'const spent = useRef(false);',
+    'const answer = useRef<boolean | null>(null);',
+    'const island = useRef<boolean>();',
+  ],
+);
+
+run(
   'type-parameter-name',
   ['function first<Value>(list: Value[]) {}', 'type Box<Content> = { content: Content };'],
   ['function first<T>(list: T[]) {}', 'type Box<T> = { content: T };'],

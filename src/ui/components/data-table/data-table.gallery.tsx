@@ -4,8 +4,8 @@ import { Icon } from '@/ui/components/icon';
 import { DataTable } from './data-table';
 
 const columns: DataTableColumn[] = [
-  { key: 'name', header: 'Field', isMono: true },
-  { key: 'type', header: 'Type', isMono: true, isMuted: true, width: '120px' },
+  { key: 'name', header: 'Field', isMonospace: true },
+  { key: 'type', header: 'Type', isMonospace: true, isMuted: true, width: '120px' },
   { key: 'required', header: 'Req.', width: '64px' },
   { key: 'description', header: 'Description', isMuted: true },
 ];

@@ -98,10 +98,10 @@ export function formatPath(path: readonly PropertyKey[]): string {
 }
 
 export function structuralErrors(error: zod.core.$ZodError): ModelIssue<ModelErrorCode>[] {
-  return error.issues.map((i) => ({
+  return error.issues.map((issue) => ({
     code: MODEL_ERROR.invalidShape,
-    path: formatPath(i.path),
-    message: i.message,
+    path: formatPath(issue.path),
+    message: issue.message,
   }));
 }
 

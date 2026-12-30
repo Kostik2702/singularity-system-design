@@ -32,7 +32,7 @@ export interface DetailTextItem {
   kind: typeof DETAIL_ITEM_KIND.text;
   label: string;
   text: string;
-  isMono?: boolean;
+  isMonospace?: boolean;
   shouldWrap?: boolean;
 }
 
@@ -79,16 +79,16 @@ export interface StepCaptions {
 }
 
 /** gRPC has `status` where the others have `code`. */
-export interface AnyContractErrorEntry extends ContractErrorEntry {
+export interface ContractErrorEntryWithStatus extends ContractErrorEntry {
   status?: string;
 }
 
 export type DetailBuilders = {
-  [K in ContractFormKey]: (contract: ContractOfForm<K>) => DetailSection[];
+  [Form in ContractFormKey]: (contract: ContractOfForm<Form>) => DetailSection[];
 };
 
 export type StepCaptionBuilders = {
-  [K in ContractFormKey]: (contract: ContractOfForm<K>) => StepCaptions;
+  [Form in ContractFormKey]: (contract: ContractOfForm<Form>) => StepCaptions;
 };
 
 export interface FieldNameParts {

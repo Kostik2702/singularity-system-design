@@ -2113,10 +2113,10 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     );
     expect(document.activeElement).toBe(up());
     expect((up() as HTMLButtonElement).disabled).toBe(false);
-    const rev = store.getState().contractsRev;
+    const rev = store.getState().contractsRevision;
 
     await user.click(up());
-    expect(store.getState().contractsRev).toBe(rev);
+    expect(store.getState().contractsRevision).toBe(rev);
     expect(document.activeElement).toBe(up());
   });
 });

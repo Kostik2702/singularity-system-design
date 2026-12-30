@@ -1,5 +1,5 @@
 import type { TagTone, TagProps } from '@/common/types/ui/tag';
-import { cx } from '@/ui/components/styles';
+import { joinClassNames } from '@/ui/components/styles';
 
 const toneClass: Record<TagTone, string> = {
   neutral: 'border-border text-muted',
@@ -14,7 +14,7 @@ export function Tag({ tone = 'neutral', shouldWrap = false, className, ...rest }
     <span
       {...rest}
       data-tone={tone}
-      className={cx(
+      className={joinClassNames(
         'inline-flex items-center rounded-sm border px-1.5 font-mono text-mono font-medium',
         // a wrapped tag has 16px lines, so that on one line it is 18px high, as a plain one
         shouldWrap

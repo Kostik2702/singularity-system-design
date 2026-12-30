@@ -90,7 +90,7 @@ function removeRecord(
     return null;
   }
 
-  return { k: FOCUS_TARGET.rowAt, at, key: row.key };
+  return { kind: FOCUS_TARGET.rowAt, at, key: row.key };
 }
 
 export function removeRow(screen: ContractsScreenContext, row: ContractListRow): void {

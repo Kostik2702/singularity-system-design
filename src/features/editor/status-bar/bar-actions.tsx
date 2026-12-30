@@ -9,7 +9,7 @@ export function BarActions(props: StatusBarContent) {
   const { t } = useTranslation();
 
   if (props.summary !== undefined) {
-    return <span data-testid="esc-hint">{props.escHint}</span>;
+    return <span data-testid="esc-hint">{props.escapeHint}</span>;
   }
 
   return (

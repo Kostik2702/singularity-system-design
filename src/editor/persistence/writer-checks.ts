@@ -16,9 +16,14 @@ export function hasSign(answer: unknown, sign: SaveSign): boolean {
 
 export function isUnedited(
   context: WriterContext,
-  { schemaRev, contractsRev }: Pick<PersistableState, 'schemaRev' | 'contractsRev'>,
+  {
+    schemaRevision,
+    contractsRevision,
+  }: Pick<PersistableState, 'schemaRevision' | 'contractsRevision'>,
 ): boolean {
-  return context.demanded?.schema === schemaRev && context.demanded.contracts === contractsRev;
+  return (
+    context.demanded?.schema === schemaRevision && context.demanded.contracts === contractsRevision
+  );
 }
 
 export function isSchemaUnsaved(context: WriterContext): boolean {

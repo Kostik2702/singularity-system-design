@@ -56,7 +56,7 @@ function createWriterContext({ store, saveSchema, saveContracts }: WriterOptions
     demanded: null,
     isSheetOwed: false,
     isWritingContracts: false,
-    untouchedRev: null,
+    untouchedRevision: null,
     isHeld: false,
     hasBroughtContracts: false,
     inFlight: null,
@@ -89,9 +89,9 @@ function tellFailure(context: WriterContext): SaveFailure | null {
 }
 
 function demandSave(context: WriterContext): void {
-  const { schemaRev, contractsRev } = context.store.getState();
+  const { schemaRevision, contractsRevision } = context.store.getState();
 
-  context.demanded = { schema: schemaRev, contracts: contractsRev };
+  context.demanded = { schema: schemaRevision, contracts: contractsRevision };
   context.hasStaleSchema = true;
 }
 
@@ -109,7 +109,7 @@ function forgetStale(context: WriterContext, part?: DocPart): void {
 
   if (part !== DOC_PART.schema) {
     context.hasStaleContracts = false;
-    context.untouchedRev = null;
+    context.untouchedRevision = null;
     context.isHeld = false;
   }
 }

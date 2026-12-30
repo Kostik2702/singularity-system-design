@@ -32,8 +32,8 @@ export function backTarget(
   );
 
   return restored === undefined
-    ? { k: FOCUS_TARGET.first }
-    : { k: FOCUS_TARGET.row, key: restored.key };
+    ? { kind: FOCUS_TARGET.first }
+    : { kind: FOCUS_TARGET.row, key: restored.key };
 }
 
 function queryOne(root: HTMLElement, selector: string): HTMLElement | null {
@@ -48,26 +48,26 @@ export function findTarget(root: HTMLElement, target: FocusTarget): HTMLElement 
   const rows = rowsOf(root);
 
   // A filtered out row sends focus to the filter: on another row Delete would remove the wrong one.
-  if (target.k === FOCUS_TARGET.row) {
+  if (target.kind === FOCUS_TARGET.row) {
     const wanted = rows.find((row) => row.dataset['rowKey'] === target.key);
 
     return wanted ?? queryOne(root, FILTER_FIELD);
   }
 
-  if (target.k === FOCUS_TARGET.rowAt) {
+  if (target.kind === FOCUS_TARGET.rowAt) {
     return rows[target.at] ?? rows.at(-1) ?? emptyListTarget(root);
   }
 
-  if (target.k === FOCUS_TARGET.first) {
+  if (target.kind === FOCUS_TARGET.first) {
     return queryOne(root, '[data-row-key]') ?? emptyListTarget(root);
   }
 
   // A contract of an unknown form has no edit mode and no field: the heading takes the focus.
-  if (target.k === FOCUS_TARGET.field) {
+  if (target.kind === FOCUS_TARGET.field) {
     return queryOne(root, '[data-focus="field"]') ?? queryOne(root, '[data-focus="detail"]');
   }
 
-  return queryOne(root, `[data-focus="${target.k}"]`);
+  return queryOne(root, `[data-focus="${target.kind}"]`);
 }
 
 /** Counted over all rows, so that it holds when the filter has hidden this row itself. */

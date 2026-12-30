@@ -61,7 +61,9 @@ describe('describeContract: a row of the table of FR-12', () => {
       );
 
       expect(description.signature).toBe(`feed.v1.Feed.Watch · ${call}`);
-      expect(description.flow!.arrows).toEqual([{ dir: 'backward', isStream: true, tags: [] }]);
+      expect(description.flow!.arrows).toEqual([
+        { direction: 'backward', isStream: true, tags: [] },
+      ]);
     },
   );
 
@@ -77,7 +79,7 @@ describe('describeContract: a row of the table of FR-12', () => {
     );
 
     expect(description.signature).toBe('chat.send');
-    expect(description.flow!.request.dir).toBe('backward');
+    expect(description.flow!.request.direction).toBe('backward');
     expect(description.outcomes.ok).toEqual(['ack']);
   });
 

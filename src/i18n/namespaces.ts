@@ -4,7 +4,7 @@ import { LANGUAGE } from '@/common/constants/shared/language';
 import { isLanguage } from './languages';
 
 /** Not in the initial bundle: each language is a chunk of its own. */
-export const CONTRACTS_NS = 'contracts';
+export const CONTRACTS_NAMESPACE = 'contracts';
 
 const FALLBACK: Language = LANGUAGE.en;
 
@@ -21,22 +21,22 @@ let isFollowingLanguage = false;
 let isSettled = false;
 
 /** `true` when this call added the bundle. */
-function load(lng: Language): Promise<boolean> {
-  if (i18next.hasResourceBundle(lng, CONTRACTS_NS)) {
+function load(language: Language): Promise<boolean> {
+  if (i18next.hasResourceBundle(language, CONTRACTS_NAMESPACE)) {
     return Promise.resolve(false);
   }
 
-  let pending = loading.get(lng);
+  let pending = loading.get(language);
 
   if (pending === undefined) {
-    pending = LOADERS[lng]()
+    pending = LOADERS[language]()
       .then((module) => {
-        i18next.addResourceBundle(lng, CONTRACTS_NS, module.default, true, true);
+        i18next.addResourceBundle(language, CONTRACTS_NAMESPACE, module.default, true, true);
 
         return true;
       })
-      .finally(() => loading.delete(lng));
-    loading.set(lng, pending);
+      .finally(() => loading.delete(language));
+    loading.set(language, pending);
   }
 
   return pending;
@@ -46,31 +46,31 @@ function currentLanguage(): Language {
   return isLanguage(i18next.language) ? i18next.language : FALLBACK;
 }
 
-function refused(lng: Language, reason: unknown): void {
-  console.error(`Contracts translation "${lng}" is not loaded`, reason);
+function refused(language: Language, reason: unknown): void {
+  console.error(`Contracts translation "${language}" is not loaded`, reason);
 }
 
 /**
  * `null` when there is nothing to wait for: nobody has asked for the contract strings, or they are
  * loaded. The promise never rejects: a refusal is one record in the console.
  */
-export function contractsWait(lng: Language): Promise<void> | null {
-  if (!isFollowingLanguage || i18next.hasResourceBundle(lng, CONTRACTS_NS)) {
+export function contractsWait(language: Language): Promise<void> | null {
+  if (!isFollowingLanguage || i18next.hasResourceBundle(language, CONTRACTS_NAMESPACE)) {
     return null;
   }
 
-  return load(lng).then(
+  return load(language).then(
     () => undefined,
-    (reason: unknown) => refused(lng, reason),
+    (reason: unknown) => refused(language, reason),
   );
 }
 
 /** Only for a language whose strings `contractsWait` has already awaited. */
-export function changeSettled(lng: Language): ReturnType<typeof i18next.changeLanguage> {
+export function changeSettled(language: Language): ReturnType<typeof i18next.changeLanguage> {
   isSettled = true;
 
   try {
-    return i18next.changeLanguage(lng);
+    return i18next.changeLanguage(language);
   } finally {
     isSettled = false;
   }
@@ -82,20 +82,20 @@ function followLanguage(): void {
   }
 
   isFollowingLanguage = true;
-  i18next.on('languageChanged', (lng: string) => {
-    if (isSettled || !isLanguage(lng)) {
+  i18next.on('languageChanged', (language: string) => {
+    if (isSettled || !isLanguage(language)) {
       return;
     }
 
-    void load(lng).then(
+    void load(language).then(
       (isAdded) => {
         // A loaded bundle does not redraw the screen, a change to the same language does.
         // Only for an added bundle: otherwise that change would call this handler again.
-        if (isAdded && i18next.language === lng) {
-          void i18next.changeLanguage(lng);
+        if (isAdded && i18next.language === language) {
+          void i18next.changeLanguage(language);
         }
       },
-      (reason: unknown) => refused(lng, reason),
+      (reason: unknown) => refused(language, reason),
     );
   });
 }
@@ -106,9 +106,10 @@ function followLanguage(): void {
  */
 export async function ensureContractsNamespace(language?: string): Promise<void> {
   followLanguage();
-  const lng = language !== undefined && isLanguage(language) ? language : currentLanguage();
+  const wantedLanguage =
+    language !== undefined && isLanguage(language) ? language : currentLanguage();
 
-  for (const result of await Promise.allSettled([load(FALLBACK), load(lng)])) {
+  for (const result of await Promise.allSettled([load(FALLBACK), load(wantedLanguage)])) {
     if (result.status === 'rejected') {
       throw result.reason;
     }

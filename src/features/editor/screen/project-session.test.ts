@@ -2718,7 +2718,7 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
       edgeId: 'e1',
       contract: { id: 'c1', form: 'http', method: 'GET', path: '/x' } as never,
     });
-    const schemaRev = first.store.getState().schemaRev;
+    const schemaRev = first.store.getState().schemaRevision;
     const file = holdSchemaFile(storage);
     const creating = session.create('Gamma');
 
@@ -2732,7 +2732,7 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
       value: 'Renamed',
     });
     // the name of a contract is in the contracts document only
-    expect(first.store.getState().schemaRev).toBe(schemaRev);
+    expect(first.store.getState().schemaRevision).toBe(schemaRev);
     file.release();
 
     expect(await creating).toEqual({ ok: true });

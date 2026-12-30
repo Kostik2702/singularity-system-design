@@ -29,14 +29,14 @@ export function flowSteps(flow: ContractFlow | null): ContractRowStep[] {
     return [];
   }
 
-  const at = (dir: ValueOf<typeof MESSAGE_DIRECTION>) =>
-    dir === MESSAGE_DIRECTION.forward ? ([0, 1] as const) : ([1, 0] as const);
-  const [rf, rt] = at(flow.request.dir);
+  const at = (direction: ValueOf<typeof MESSAGE_DIRECTION>) =>
+    direction === MESSAGE_DIRECTION.forward ? ([0, 1] as const) : ([1, 0] as const);
+  const [requestFrom, requestTo] = at(flow.request.direction);
   const steps: ContractRowStep[] = [
     {
       key: FLOW_STEP_KEY.request,
-      from: rf,
-      to: rt,
+      from: requestFrom,
+      to: requestTo,
       label: flow.request.label,
       isDashed: flow.request.isDashed,
       isStream: flow.request.isStream,
@@ -46,7 +46,7 @@ export function flowSteps(flow: ContractFlow | null): ContractRowStep[] {
   ];
 
   flow.arrows.forEach((arrow, i) => {
-    const [from, to] = at(arrow.dir);
+    const [from, to] = at(arrow.direction);
 
     steps.push({
       key: `outcome-${i}`,

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { SequenceLane, SequenceProps } from '@/common/types/ui/sequence';
-import { cx } from '@/ui/components/styles';
+import { joinClassNames } from '@/ui/components/styles';
 
 const GRID_CLASS = 'grid [grid-template-columns:var(--cols)]';
 
@@ -21,7 +21,10 @@ const lineLeft =
 function fullLanes(lanes: SequenceLane[]) {
   return (
     <>
-      <div aria-hidden="true" className={cx(GRID_CLASS, 'pointer-events-none absolute inset-0')}>
+      <div
+        aria-hidden="true"
+        className={joinClassNames(GRID_CLASS, 'pointer-events-none absolute inset-0')}
+      >
         {lanes.map((lane, index) => (
           <i
             key={lane.key}
@@ -30,7 +33,7 @@ function fullLanes(lanes: SequenceLane[]) {
           />
         ))}
       </div>
-      <div className={cx(GRID_CLASS, 'relative mb-1.5')}>
+      <div className={joinClassNames(GRID_CLASS, 'relative mb-1.5')}>
         {lanes.map((lane, index) => (
           <div
             key={lane.key}
@@ -56,28 +59,34 @@ export function Sequence({ lanes, steps, mode = 'full', label, className }: Sequ
   } as CSSProperties;
 
   return (
-    <div data-mode={mode} style={style} className={cx('relative', className)}>
+    <div data-mode={mode} style={style} className={joinClassNames('relative', className)}>
       {isFull ? fullLanes(lanes) : null}
       <ol
         aria-label={label}
-        className={cx(GRID_CLASS, 'relative m-0 list-none p-0', isFull ? 'gap-y-2.5' : 'gap-y-0.5')}
+        className={joinClassNames(
+          GRID_CLASS,
+          'relative m-0 list-none p-0',
+          isFull ? 'gap-y-2.5' : 'gap-y-0.5',
+        )}
       >
         {steps.map((step, row) => {
-          const lo = Math.min(step.from, step.to);
-          const hi = Math.max(step.from, step.to);
+          const low = Math.min(step.from, step.to);
+          const high = Math.max(step.from, step.to);
           const isRightToLeft = step.from > step.to;
 
           return (
             <li
               key={step.key}
               data-step={step.key}
-              style={{ gridColumn: `${2 * lo + 1} / ${2 * hi + 2}`, gridRow: row + 1 }}
-              className={cx(
+              style={{ gridColumn: `${2 * low + 1} / ${2 * high + 2}`, gridRow: row + 1 }}
+              className={joinClassNames(
                 'flex flex-col items-center px-[calc(var(--lw)/2)]',
                 isFull ? 'gap-0.75' : 'gap-0',
               )}
             >
-              {step.srLabel ? <span className="sr-only">{step.srLabel} </span> : null}
+              {step.screenReaderLabel ? (
+                <span className="sr-only">{step.screenReaderLabel} </span>
+              ) : null}
               <span
                 title={isFull ? undefined : step.title || undefined}
                 className={
@@ -90,7 +99,7 @@ export function Sequence({ lanes, steps, mode = 'full', label, className }: Sequ
               </span>
               <span
                 aria-hidden="true"
-                className={cx(
+                className={joinClassNames(
                   lineBase,
                   isRightToLeft ? lineLeft : lineRight,
                   step.isDashed && 'border-dashed',

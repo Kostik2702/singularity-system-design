@@ -7,7 +7,7 @@ import { WarningNotices, focusMarkOf, memoByValue } from '@/features/contracts/f
 export const AreaFieldView = memoByValue(function AreaFieldView({
   path,
   label,
-  isMono,
+  isMonospace,
   rows,
   isDeferred,
   value,
@@ -22,7 +22,7 @@ export const AreaFieldView = memoByValue(function AreaFieldView({
       <Textarea
         label={label}
         value={field.value}
-        className={isMono ? 'font-mono' : undefined}
+        className={isMonospace ? 'font-mono' : undefined}
         {...rowsAttribute(rows)}
         {...focusMarkOf(isFirst)}
         onChange={(event) => field.onChange(event.target.value)}

@@ -131,7 +131,9 @@ function movesOf(schema: SchemaFile, settled: ReadonlyMap<string, Point>): NodeM
 }
 
 function sendMoves(moves: NodeMove[], isKeyPress: boolean, deps: CommandDeps): void {
-  createCommandRunner(deps.dispatch, deps.onRejected)(
+  const runCommand = createCommandRunner(deps.dispatch, deps.onRejected);
+
+  runCommand(
     { type: SCHEMA_COMMAND.moveNodes, moves },
     isKeyPress ? { isFromKeyboard: true } : undefined,
   );

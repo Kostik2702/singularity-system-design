@@ -16,8 +16,8 @@ function fakeStore(initial: SchemaFile) {
     hasUnsavedSchema: false,
     hasUnsavedContracts: false,
     schemaEpoch: 0,
-    schemaRev: 0,
-    contractsRev: 0,
+    schemaRevision: 0,
+    contractsRevision: 0,
     hasUnsavedLink: false,
     hasHalfSavedLink: false,
     markSaved: () => set({ hasUnsavedSchema: false }),
@@ -26,9 +26,9 @@ function fakeStore(initial: SchemaFile) {
   // the schema is immutable: another reference is another revision
   const set = (patch: Partial<PersistableState>) => {
     const prev = state;
-    const schemaRev = patch.schema === undefined ? prev.schemaRev : prev.schemaRev + 1;
+    const schemaRev = patch.schema === undefined ? prev.schemaRevision : prev.schemaRevision + 1;
 
-    state = { ...state, schemaRev, ...patch };
+    state = { ...state, schemaRevision: schemaRev, ...patch };
 
     for (const listener of [...listeners]) {
       listener(state, prev);

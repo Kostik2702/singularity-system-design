@@ -6,7 +6,7 @@ import { DataTable } from './data-table';
 afterEach(cleanup);
 
 const columns: DataTableColumn[] = [
-  { key: 'a', header: 'Field', isMono: true },
+  { key: 'a', header: 'Field', isMonospace: true },
   { key: 'b', header: 'Type', isMuted: true, width: '120px' },
   { key: 'c', header: 'Actions', isHeaderHidden: true },
   { key: 'd', header: 'Description' },

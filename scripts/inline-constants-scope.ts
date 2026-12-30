@@ -22,7 +22,7 @@ function statementNames(node: ESTree.Node): string[] {
     case 'BlockStatement':
       return node.body.flatMap(declaredNames);
     case 'StaticBlock':
-      return [...node.body.flatMap(declaredNames), ...node.body.flatMap(varNames)];
+      return [...node.body.flatMap(declaredNames), ...node.body.flatMap(variableNames)];
     case 'SwitchStatement':
       return node.cases.flatMap((branch) => branch.consequent.flatMap(declaredNames));
     case 'ForStatement':
@@ -40,7 +40,7 @@ function statementNames(node: ESTree.Node): string[] {
 function functionNames(node: ESTree.Function | ESTree.ArrowFunctionExpression): string[] {
   const own = node.id ? [node.id.name] : [];
   const params = node.params.flatMap(patternNames);
-  const hoisted = node.body ? varNames(node.body) : [];
+  const hoisted = node.body ? variableNames(node.body) : [];
 
   return [...own, ...params, ...hoisted];
 }
@@ -67,7 +67,7 @@ function isFunction(node: ESTree.Node): boolean {
 }
 
 /** A `var` belongs to the whole function, however deep in it it is written. */
-function varNames(node: ESTree.Node): string[] {
+function variableNames(node: ESTree.Node): string[] {
   if (isFunction(node)) {
     return [];
   }
@@ -76,7 +76,7 @@ function varNames(node: ESTree.Node): string[] {
     return declaredNames(node);
   }
 
-  return childrenOf(node).flatMap(varNames);
+  return childrenOf(node).flatMap(variableNames);
 }
 
 export function patternNames(pattern: ESTree.Node): string[] {

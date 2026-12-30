@@ -1,6 +1,6 @@
 import * as RadixRadioGroup from '@radix-ui/react-radio-group';
 import type { SegmentedControlProps } from '@/common/types/ui/segmented';
-import { cx, focusRing } from '@/ui/components/styles';
+import { joinClassNames, focusRing } from '@/ui/components/styles';
 
 // Windows high contrast removes the fill that shows the choice: without `forced-color-adjust: none`
 // the text gets a window-coloured backplate. `!` beats hover; a disabled choice has a border, no
@@ -28,7 +28,7 @@ export function SegmentedControl<Value extends string = string>({
     <RadixRadioGroup.Root
       {...rest}
       onValueChange={handleValueChange}
-      className={cx(
+      className={joinClassNames(
         'inline-flex gap-0.5 rounded-md border border-control bg-field p-0.5 data-preview-hover:border-edge data-preview-focus:outline-2 data-preview-focus:outline-offset-1 data-preview-focus:outline-accent',
         className,
       )}

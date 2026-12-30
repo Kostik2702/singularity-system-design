@@ -31,7 +31,7 @@ const steps: SequenceStep[] = [
     to: 1,
     label: 'POST /login',
     caption: 'username, password',
-    srLabel: 'Web client → Auth service:',
+    screenReaderLabel: 'Web client → Auth service:',
   },
   {
     key: '2',
@@ -43,7 +43,7 @@ const steps: SequenceStep[] = [
         <span className="font-sans text-muted">LoginReply</span>
       </>
     ),
-    srLabel: 'Auth service → Web client:',
+    screenReaderLabel: 'Auth service → Web client:',
   },
   {
     key: '3',
@@ -56,7 +56,7 @@ const steps: SequenceStep[] = [
         <span className="font-sans text-muted">Wrong password</span>
       </>
     ),
-    srLabel: 'Auth service → Web client:',
+    screenReaderLabel: 'Auth service → Web client:',
   },
 ];
 

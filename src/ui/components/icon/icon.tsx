@@ -1,5 +1,5 @@
 import type { IconName, IconProps } from '@/common/types/ui/icon';
-import { cx } from '@/ui/components/styles';
+import { joinClassNames } from '@/ui/components/styles';
 
 /** A 16x16 grid, line 1.5, round caps; an icon is a list of paths. */
 const paths = {
@@ -89,7 +89,7 @@ export function Icon({ name, size = 'sm', className, ...rest }: IconProps) {
       role={isLabelled ? 'img' : undefined}
       data-icon={name}
       {...rest}
-      className={cx(sizeClass[size], 'shrink-0', className)}
+      className={joinClassNames(sizeClass[size], 'shrink-0', className)}
     >
       {paths[name].map((outline) => (
         <path

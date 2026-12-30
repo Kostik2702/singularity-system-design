@@ -10,11 +10,11 @@ import type {
   WebSocketContract,
 } from '@/common/types/model/contracts/contract';
 import type {
-  ContractFormDef,
+  ContractFormDefinition,
   ContractCreateContext,
 } from '@/common/types/model/contracts/contract-form';
 import { CONTRACT_FORM_KEYS } from '@/model/contracts/keys';
-import { CONTRACT_FORMS, formDefOf } from './registry';
+import { CONTRACT_FORMS, formDefinitionOf } from './registry';
 
 function field(id: string, name: string, extra: Partial<ContractField> = {}): ContractField {
   return {
@@ -61,7 +61,7 @@ describe('CONTRACT_FORMS', () => {
   it.each(CONTRACT_FORM_KEYS)(
     '%s: create gives a contract its own schema accepts (FR-28)',
     (form) => {
-      const def = CONTRACT_FORMS[form] as ContractFormDef<Contract>;
+      const def = CONTRACT_FORMS[form] as ContractFormDefinition<Contract>;
       const created = def.create(ctx(form));
 
       expect(created.form).toBe(form);
@@ -77,7 +77,7 @@ describe('CONTRACT_FORMS', () => {
 
   it('create: the defaults of FR-28', () => {
     const make = <Kind extends Contract>(form: Kind['form']) =>
-      (CONTRACT_FORMS[form] as unknown as ContractFormDef<Kind>).create(ctx(form));
+      (CONTRACT_FORMS[form] as unknown as ContractFormDefinition<Kind>).create(ctx(form));
 
     expect(make<HttpContract>('http')).toMatchObject({ method: 'GET', path: '' });
     expect(make<GrpcContract>('grpc')).toMatchObject({ call: 'unary', service: '', method: '' });
@@ -92,7 +92,7 @@ describe('CONTRACT_FORMS', () => {
 
   it('create: a new contract of a form is incomplete exactly in the required parts of FR-15', () => {
     const missing = (form: Contract['form']) => {
-      const def = CONTRACT_FORMS[form] as ContractFormDef<Contract>;
+      const def = CONTRACT_FORMS[form] as ContractFormDefinition<Contract>;
 
       return def.missing(def.create(ctx(form)));
     };
@@ -113,9 +113,9 @@ describe('CONTRACT_FORMS', () => {
 
   it('formDefOf finds the definition of a contract by its form', () => {
     for (const form of CONTRACT_FORM_KEYS) {
-      const created = (CONTRACT_FORMS[form] as ContractFormDef<Contract>).create(ctx(form));
+      const created = (CONTRACT_FORMS[form] as ContractFormDefinition<Contract>).create(ctx(form));
 
-      expect(formDefOf(created).key).toBe(form);
+      expect(formDefinitionOf(created).key).toBe(form);
     }
   });
 });
@@ -151,10 +151,15 @@ describe('http', () => {
     const contract = http({ responses: [res('r3', 401), res('r1', 200), res('r2', 400)] });
 
     expect(form.flow(contract)).toEqual({
-      request: { label: 'POST /oauth/token', dir: 'forward', isDashed: false, isStream: false },
+      request: {
+        label: 'POST /oauth/token',
+        direction: 'forward',
+        isDashed: false,
+        isStream: false,
+      },
       arrows: [
         {
-          dir: 'backward',
+          direction: 'backward',
           isStream: false,
           tags: [
             { text: '200', tone: 'success' },
@@ -346,10 +351,15 @@ describe('grpc', () => {
     });
 
     expect(form.flow(contract)).toEqual({
-      request: { label: 'Login(LoginRequest)', dir: 'forward', isDashed: false, isStream: false },
+      request: {
+        label: 'Login(LoginRequest)',
+        direction: 'forward',
+        isDashed: false,
+        isStream: false,
+      },
       arrows: [
         {
-          dir: 'backward',
+          direction: 'backward',
           isStream: false,
           tags: [
             { text: 'LoginReply', tone: 'success' },
@@ -397,7 +407,7 @@ describe('grpc', () => {
     (call, dir) => {
       const flow = form.flow(grpc({ call }));
 
-      expect(flow.arrows).toEqual([{ dir, isStream: true, tags: [] }]);
+      expect(flow.arrows).toEqual([{ direction: dir, isStream: true, tags: [] }]);
     },
   );
 
@@ -495,11 +505,11 @@ describe('websocket', () => {
     });
 
     expect(form.flow(contract)).toEqual({
-      request: { label: 'chat.send', dir: 'forward', isDashed: false, isStream: false },
+      request: { label: 'chat.send', direction: 'forward', isDashed: false, isStream: false },
       arrows: [
-        { dir: 'forward', isStream: false, tags: [{ text: 'ping', tone: 'success' }] },
+        { direction: 'forward', isStream: false, tags: [{ text: 'ping', tone: 'success' }] },
         {
-          dir: 'backward',
+          direction: 'backward',
           isStream: false,
           tags: [
             { text: 'ack', tone: 'success' },
@@ -519,10 +529,10 @@ describe('websocket', () => {
     const errors = [{ id: 'e1', code: 'x' }];
     const fwd = form.flow(ws({ message: { name: 'm', direction: 'forward' }, replies, errors }));
 
-    expect(fwd.arrows.map((arrow) => arrow.dir)).toEqual(['forward', 'backward']);
+    expect(fwd.arrows.map((arrow) => arrow.direction)).toEqual(['forward', 'backward']);
     const back = form.flow(ws({ message: { name: 'm', direction: 'backward' }, replies, errors }));
 
-    expect(back.arrows.map((arrow) => arrow.dir)).toEqual(['backward', 'forward']);
+    expect(back.arrows.map((arrow) => arrow.direction)).toEqual(['backward', 'forward']);
     expect(back.arrows[0]!.tags.map((tag) => tag.text)).toEqual(['b']);
     expect(back.arrows[1]!.tags.map((tag) => tag.text)).toEqual(['a', 'x']);
   });
@@ -538,10 +548,10 @@ describe('websocket', () => {
     });
     const flow = form.flow(contract);
 
-    expect(flow.request.dir).toBe('backward');
-    expect(flow.arrows.map((arrow) => arrow.dir).sort()).toEqual(['backward', 'forward']);
+    expect(flow.request.direction).toBe('backward');
+    expect(flow.arrows.map((arrow) => arrow.direction).sort()).toEqual(['backward', 'forward']);
     expect(
-      flow.arrows.find((arrow) => arrow.dir === 'forward')!.tags.map((tag) => tag.text),
+      flow.arrows.find((arrow) => arrow.direction === 'forward')!.tags.map((tag) => tag.text),
     ).toEqual(['a', 'x']);
     expect(1 + flow.arrows.length).toBeLessThanOrEqual(3);
   });
@@ -612,11 +622,11 @@ describe('async', () => {
   it('flow: one dashed request by the direction of the message', () => {
     expect(form.flow(msg()).request).toEqual({
       label: 'OrderCreated @ orders',
-      dir: 'forward',
+      direction: 'forward',
       isDashed: true,
       isStream: false,
     });
-    expect(form.flow(msg({ direction: 'backward' })).request.dir).toBe('backward');
+    expect(form.flow(msg({ direction: 'backward' })).request.direction).toBe('backward');
   });
 
   it('missing: the name; warnings: field names in headers and payload; examples: the example', () => {
@@ -666,10 +676,10 @@ describe('data', () => {
       errors: ['not_found', 'unique_violation'],
     });
     expect(form.flow(contract)).toEqual({
-      request: { label: 'read orders', dir: 'forward', isDashed: false, isStream: false },
+      request: { label: 'read orders', direction: 'forward', isDashed: false, isStream: false },
       arrows: [
         {
-          dir: 'backward',
+          direction: 'backward',
           isStream: false,
           tags: [
             { text: 'id', tone: 'success' },
@@ -724,10 +734,10 @@ describe('generic', () => {
     expect(form.signature(contract)).toBe('UploadStatement');
     expect(form.outcomes(contract)).toEqual({ ok: ['receiptId'], errors: ['E_AUTH'] });
     expect(form.flow(contract)).toEqual({
-      request: { label: 'UploadStatement', dir: 'forward', isDashed: false, isStream: false },
+      request: { label: 'UploadStatement', direction: 'forward', isDashed: false, isStream: false },
       arrows: [
         {
-          dir: 'backward',
+          direction: 'backward',
           isStream: false,
           tags: [
             { text: 'receiptId', tone: 'success' },
@@ -766,7 +776,7 @@ describe('what every form promises about flow (ux.md 2.2)', () => {
   it.each(CONTRACT_FORM_KEYS)(
     '%s: at most one arrow per direction and three with the request',
     (form) => {
-      const def = CONTRACT_FORMS[form] as ContractFormDef<Contract>;
+      const def = CONTRACT_FORMS[form] as ContractFormDefinition<Contract>;
       const rich: Record<string, Contract> = {
         http: http({ responses: [res('r', 200), res('s', 404)] }),
         grpc: {
@@ -813,7 +823,7 @@ describe('what every form promises about flow (ux.md 2.2)', () => {
         },
       };
       const { arrows } = def.flow(rich[form]!);
-      const dirs = arrows.map((arrow) => arrow.dir);
+      const dirs = arrows.map((arrow) => arrow.direction);
 
       expect(new Set(dirs).size).toBe(dirs.length);
       expect(1 + arrows.length).toBeLessThanOrEqual(3);
@@ -828,7 +838,7 @@ describe('what every form promises about flow (ux.md 2.2)', () => {
 describe('warnings of parts with a repeated id (SSD-802)', () => {
   const twin = (left: string, right: string) => [field('p', left), field('p', right)];
   const paths = (contract: Contract) =>
-    (CONTRACT_FORMS[contract.form] as ContractFormDef<Contract>)
+    (CONTRACT_FORMS[contract.form] as ContractFormDefinition<Contract>)
       .warnings(contract)
       .map((warning) => [warning.code, warning.path]);
   const first = { id: 'p' };

@@ -11,6 +11,7 @@ const eslint = new ESLint({ cwd: root });
 const CODE = 'src/app/App/App.tsx';
 const TEST = 'src/app/close-twice.test.tsx';
 const SCRIPT = 'scripts/check-index-size.mjs';
+const RULE = 'eslint-rules/declared-names.js';
 
 const TYPED = 'declare const value: unknown;\n';
 const UNION = "declare const side: 'left' | 'right';\n";
@@ -45,6 +46,13 @@ const PROBES: Probe[] = [
   ],
   ['id-length', CODE, ['const r = 1;', 'const x = { r: 1 };']],
   ['local/type-parameter-name', CODE, ['function f<T>(a: T) {}', 'function f<Value>(a: Value) {}']],
+  ['local/yes-no-ref', CODE, ['const alive = useRef(true);', 'const isAlive = useRef(true);']],
+  ['local/whole-words', CODE, ['const prev = 1;', 'const previous = 1;']],
+  ['local/whole-words', SCRIPT, ['const outIdx = 1;', 'const outIndex = 1;']],
+  ['local/whole-words', RULE, ['function f(ctx) {}', 'function f(context) {}']],
+  ['local/letter-meaning', CODE, ["const i = 'first';", 'const i = 1;']],
+  ['local/letter-meaning', SCRIPT, ["const t = 'tone';", 'const t = () => 1;']],
+  ['local/letter-meaning', RULE, ["const x = 'left';", 'const x = 1;']],
   ['@typescript-eslint/no-magic-numbers', CODE, ['setTimeout(save, 10);', 'const DELAY_MS = 10;']],
   ['@typescript-eslint/no-magic-numbers', SCRIPT, ['send(10);', 'send(2);']],
   ['no-multi-assign', CODE, ['let a; let b; a = b = 1;', 'let a; a = 1;']],
@@ -166,6 +174,10 @@ describe('the style checks of the config', { timeout: 60_000 }, () => {
     ['max-lines', TEST, '\n'.repeat(301)],
     ['max-lines', 'src/common/types/app/platform.ts', '\n'.repeat(301)],
     ['local/max-test-lines', CODE, `it('a', () => {\n${'f();\n'.repeat(41)}});`],
+    // the names of the tests are held under a task of their own
+    ['local/whole-words', TEST, 'const prev = 1;'],
+    ['local/whole-words', 'src/storage/adapters/contract.ts', 'const ctx = 1;'],
+    ['local/letter-meaning', TEST, "const i = 'first';"],
   ])('leaves %s off in %s', async (rule, file, code) => {
     expect(await reportsOf(rule, file, code)).toBe(0);
   });

@@ -9,7 +9,7 @@ import { Notice } from '@/ui/components/notice';
 import { PATH_SENTINEL, withPath } from './with-path';
 
 /** Project error texts live in the main namespace, not in `contracts`. */
-function mainT(t: Translate): TFunction {
+function mainTranslate(t: Translate): TFunction {
   return ((key: string, options?: Record<string, unknown>) =>
     t(key, { ...options, ns: I18N_NAMESPACE.translation })) as unknown as TFunction;
 }
@@ -24,7 +24,7 @@ function refusalText(refusal: ProjectError, t: Translate): string {
 
   const phase = refusal.isReading ? PROJECT_ERROR_PHASE.read : PROJECT_ERROR_PHASE.write;
 
-  return projectErrorText(mainT(t), shown, phase);
+  return projectErrorText(mainTranslate(t), shown, phase);
 }
 
 export function StartFailure({ refusal, path, t }: StartFailureProps) {

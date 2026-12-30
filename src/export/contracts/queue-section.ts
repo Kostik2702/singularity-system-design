@@ -92,12 +92,12 @@ function messageParts(
 
   const contract = read.contract;
   const edge = schema.edges.find((candidate) => candidate.id === group.sample.edgeId);
-  const ctx: MarkdownPartsContext = {
+  const context: MarkdownPartsContext = {
     labels,
     endNames: edge
       ? { from: nameOf(names, edge.from.node), to: nameOf(names, edge.to.node) }
       : { from: '', to: '' },
   };
 
-  return [...text(labels.description, contract.description), ...formParts(ctx, contract)];
+  return [...text(labels.description, contract.description), ...formParts(context, contract)];
 }

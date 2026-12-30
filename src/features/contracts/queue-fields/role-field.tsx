@@ -7,15 +7,15 @@ import { useEdit } from '@/features/contracts/edit-context';
 
 /** A role is stored as the message direction, so it belongs to this connection only. */
 export function RoleField() {
-  const ctx = useEdit();
-  const { t, queue } = ctx;
+  const context = useEdit();
+  const { t, queue } = context;
 
   if (queue === null) {
     return null;
   }
 
   const direction =
-    ctx.raw['direction'] === MESSAGE_DIRECTION.backward
+    context.raw['direction'] === MESSAGE_DIRECTION.backward
       ? MESSAGE_DIRECTION.backward
       : MESSAGE_DIRECTION.forward;
   const label = t('form.role', { node: queue.participant });
@@ -32,7 +32,7 @@ export function RoleField() {
           { value: QUEUE_ROLE.reads, label: t('role.reads') },
         ]}
         value={queueRole(direction, queue.end)}
-        onValueChange={(role) => ctx.set(['direction'], directionFor(role, queue.end))}
+        onValueChange={(role) => context.set(['direction'], directionFor(role, queue.end))}
       />
     </div>
   );

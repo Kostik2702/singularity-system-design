@@ -1,7 +1,7 @@
 import type { FieldRowData, FieldViewProps } from '@/common/types/features/contracts/edit-fields';
 import type { ContractPath } from '@/common/types/model/contracts/contract-path';
 import { useEditCommands, useEditSelect } from '@/features/contracts/edit-context';
-import { pathKey, str } from '@/features/contracts/edit-support';
+import { pathKey, textOf } from '@/features/contracts/edit-support';
 import { NO_WARNINGS } from '@/features/contracts/field-shared';
 import { partRows } from '@/features/contracts/part-cards';
 import { FieldBlockView } from './field-block-view';
@@ -13,10 +13,10 @@ export function FieldBlock({ path, label }: Pick<FieldViewProps, 'path' | 'label
     fields: partRows(data.raw, path).map(({ part: field, at, key }): FieldRowData => ({
       at,
       key,
-      name: str(field['name']),
-      type: str(field['type']),
+      name: textOf(field['name']),
+      type: textOf(field['type']),
       required: field['required'] === true,
-      description: str(field['description']),
+      description: textOf(field['description']),
     })),
     isDeferred: data.queue !== null,
     warnings:

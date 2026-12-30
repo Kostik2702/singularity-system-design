@@ -41,9 +41,9 @@ const report = build.stdout;
 
 const html = readFileSync(join(root, 'dist', 'index.html'), 'utf8');
 const tag = html.match(/<script\b[^>]*\btype="module"[^>]*>/);
-const src = tag?.[0].match(/\bsrc="([^"]+)"/)?.[1];
+const scriptPath = tag?.[0].match(/\bsrc="([^"]+)"/)?.[1];
 
-if (!src) {
+if (!scriptPath) {
   fail(2, 'в dist/index.html нет <script type="module" src=...>');
 }
 
@@ -66,18 +66,18 @@ function sizeOf(file) {
   };
 }
 
-const index = sizeOf(src.replace(/^\.?\//, ''));
+const index = sizeOf(scriptPath.replace(/^\.?\//, ''));
 const manifest = JSON.parse(readFileSync(join(root, 'dist', '.vite', 'manifest.json'), 'utf8'));
 // by the manifest: by name a pack looks the same as `ru` and `uk` of `locales/contracts`
-const packs = PACKS.map((lang) => {
-  const source = `src/i18n/locales/${lang}.json`;
+const packs = PACKS.map((language) => {
+  const source = `src/i18n/locales/${language}.json`;
   const file = manifest[source]?.file;
 
   if (!file) {
     fail(2, `в сборке нет отдельного файла перевода ${source}`);
   }
 
-  return { lang, ...sizeOf(file) };
+  return { language, ...sizeOf(file) };
 });
 let pack = packs[0];
 
@@ -91,12 +91,12 @@ const totalKb = index.gzipKb + pack.gzipKb;
 const margin = LIMIT_GZIP_KB - totalKb;
 
 console.log(
-  `index ${index.file}: raw ${index.rawKb.toFixed(2)} КБ, gzip ${index.gzipKb.toFixed(2)} КБ; перевод ${pack.lang} ${pack.file}: gzip ${pack.gzipKb.toFixed(2)} КБ; сумма ${totalKb.toFixed(2)} КБ, порог ${LIMIT_GZIP_KB.toFixed(2)} КБ, запас ${margin.toFixed(2)} КБ`,
+  `index ${index.file}: raw ${index.rawKb.toFixed(2)} КБ, gzip ${index.gzipKb.toFixed(2)} КБ; перевод ${pack.language} ${pack.file}: gzip ${pack.gzipKb.toFixed(2)} КБ; сумма ${totalKb.toFixed(2)} КБ, порог ${LIMIT_GZIP_KB.toFixed(2)} КБ, запас ${margin.toFixed(2)} КБ`,
 );
 
 if (totalKb > LIMIT_GZIP_KB) {
   fail(
     1,
-    `index с переводом ${pack.lang}: gzip ${totalKb.toFixed(2)} КБ выше порога NFR-07 ${LIMIT_GZIP_KB.toFixed(2)} КБ`,
+    `index с переводом ${pack.language}: gzip ${totalKb.toFixed(2)} КБ выше порога NFR-07 ${LIMIT_GZIP_KB.toFixed(2)} КБ`,
   );
 }

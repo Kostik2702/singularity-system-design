@@ -35,7 +35,7 @@ function useDeletedNotice(
       rootRef.current.scrollTop = 0;
     }
 
-    focusTarget(rootRef.current, { k: FOCUS_TARGET.first });
+    focusTarget(rootRef.current, { kind: FOCUS_TARGET.first });
   });
 
   useEffect(() => {
@@ -102,7 +102,7 @@ function useBlockedAgainNotice({
 }: BlockedAgainInput): void {
   const handledBlockRef = useRef<ContractsBlock | null>(null);
   const focusRetry = useEffectEvent(() => {
-    focusTarget(rootRef.current, { k: FOCUS_TARGET.retry });
+    focusTarget(rootRef.current, { kind: FOCUS_TARGET.retry });
   });
 
   useEffect(() => {

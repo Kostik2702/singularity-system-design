@@ -15,7 +15,7 @@ export interface SheetBar {
 export interface ContractsBar {
   /** Stands in place of the sheet counts; null while there is nothing to count. */
   summary: string | null;
-  escHint: string;
+  escapeHint: string;
 }
 
 export interface StatusBarBase {
@@ -34,6 +34,6 @@ export type SheetStatusBar = SheetBar & ContractsBarAbsent;
 
 export type ContractsStatusBar = ContractsBar & SheetBarAbsent;
 
-export type ContractsBarAbsent = { [K in keyof ContractsBar]?: undefined };
+export type ContractsBarAbsent = { [Key in keyof ContractsBar]?: undefined };
 
-export type SheetBarAbsent = { [K in keyof SheetBar]?: undefined };
+export type SheetBarAbsent = { [Key in keyof SheetBar]?: undefined };

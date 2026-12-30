@@ -1,5 +1,5 @@
 import type { ListItemProps } from '@/common/types/ui/list-item';
-import { cx, focusRing } from '@/ui/components/styles';
+import { joinClassNames, focusRing } from '@/ui/components/styles';
 
 const sizeClass = { md: 'h-control-md', auto: 'min-h-control-md py-2' } as const;
 
@@ -27,7 +27,7 @@ export function ListItem({
       type={type}
       aria-current={selected ? 'true' : undefined}
       {...rest}
-      className={cx(
+      className={joinClassNames(
         `flex ${sizeClass[size]} w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-body disabled:cursor-not-allowed disabled:opacity-50 ${selected ? `${selectedClass} ${forcedSelected}` : normalClass} ${focusRing}`,
         className,
       )}

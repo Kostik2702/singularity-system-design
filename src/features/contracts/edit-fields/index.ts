@@ -9,5 +9,5 @@ export { rawOptions } from '@/features/contracts/field-shared';
 export { newPartId } from './new-part-id';
 export { PartCards } from '@/features/contracts/part-cards';
 export { PickField } from './pick-field';
-export { SegField } from './seg-field';
+export { SegmentedField } from './seg-field';
 export { TextField } from './text-field';

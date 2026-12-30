@@ -125,7 +125,7 @@ function stateAfter(search: GridSearch, state: number, turnedTo: number): number
 
 function pushMove(search: GridSearch, item: number, nextState: number): void {
   const { grid, queue } = search;
-  const { xs, ys, ny, total, beyond } = grid;
+  const { xs, ys, rowCount, total, beyond } = grid;
   const state = queue.state[item]!;
   const heading = state % DIRECTION_COUNT;
   // every turn changes the heading
@@ -133,14 +133,17 @@ function pushMove(search: GridSearch, item: number, nextState: number): void {
   const vertex = Math.floor(state / DIRECTION_COUNT) % total;
   const next = Math.floor(nextState / DIRECTION_COUNT) % total;
   const reached = Math.floor(nextState / DIRECTION_COUNT / total);
-  const hx = xs[Math.floor(vertex / ny)]!;
-  const hy = ys[vertex % ny]!;
+  const headX = xs[Math.floor(vertex / rowCount)]!;
+  const headY = ys[vertex % rowCount]!;
   const further =
-    queue.length[item]! + Math.abs(xs[Math.floor(next / ny)]! - hx) + Math.abs(ys[next % ny]! - hy);
+    queue.length[item]! +
+    Math.abs(xs[Math.floor(next / rowCount)]! - headX) +
+    Math.abs(ys[next % rowCount]! - headY);
   let turnOff = 0;
 
   if (isTurn) {
-    turnOff = heading % 2 === 0 ? grid.offX[Math.floor(vertex / ny)]! : grid.offY[vertex % ny]!;
+    turnOff =
+      heading % 2 === 0 ? grid.offX[Math.floor(vertex / rowCount)]! : grid.offY[vertex % rowCount]!;
   }
 
   const id = queue.add(nextState, state);
@@ -150,6 +153,6 @@ function pushMove(search: GridSearch, item: number, nextState: number): void {
   queue.corners[id] = queue.corners[item]! + (isTurn ? 1 : 0);
   queue.off[id] = queue.off[item]! + turnOff;
   queue.late[id] =
-    queue.late[item]! + (isTurn ? beyond - DX[heading]! * hx - DY[heading]! * hy : 0);
+    queue.late[item]! + (isTurn ? beyond - DX[heading]! * headX - DY[heading]! * headY : 0);
   queue.push(id);
 }

@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { InputProps } from '@/common/types/ui/input';
-import { cx, fieldClass } from '@/ui/components/styles';
+import { joinClassNames, fieldClass } from '@/ui/components/styles';
 
 export function Input({ label, isLabelHidden = false, id, className, ...rest }: InputProps) {
   const autoId = useId();
@@ -11,7 +11,11 @@ export function Input({ label, isLabelHidden = false, id, className, ...rest }: 
       <label htmlFor={inputId} className={isLabelHidden ? 'sr-only' : 'text-caption text-muted'}>
         {label}
       </label>
-      <input {...rest} id={inputId} className={cx('h-control-md', fieldClass, className)} />
+      <input
+        {...rest}
+        id={inputId}
+        className={joinClassNames('h-control-md', fieldClass, className)}
+      />
     </div>
   );
 }

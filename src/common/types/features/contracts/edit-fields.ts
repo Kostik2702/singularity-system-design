@@ -63,7 +63,7 @@ export interface DraftInputProps extends Omit<InputProps, 'value' | 'onChange' |
 }
 
 export interface TextFieldViewProps extends FieldViewProps {
-  isMono: boolean | undefined;
+  isMonospace: boolean | undefined;
   isLabelHidden: boolean | undefined;
   isNumeric: boolean | undefined;
   isDeferred: boolean;
@@ -73,7 +73,7 @@ export interface TextFieldViewProps extends FieldViewProps {
 export interface TextFieldProps {
   path: ContractPath;
   label: string;
-  isMono?: boolean;
+  isMonospace?: boolean;
   isLabelHidden?: boolean;
   isNumeric?: boolean;
   /** A sample in an empty field; it never becomes the value. */
@@ -81,7 +81,7 @@ export interface TextFieldProps {
 }
 
 export interface AreaFieldViewProps extends FieldViewProps {
-  isMono: boolean | undefined;
+  isMonospace: boolean | undefined;
   rows: number | undefined;
   isDeferred: boolean;
 }
@@ -89,7 +89,7 @@ export interface AreaFieldViewProps extends FieldViewProps {
 export interface AreaFieldProps {
   path: ContractPath;
   label: string;
-  isMono?: boolean;
+  isMonospace?: boolean;
   rows?: number;
 }
 
@@ -105,11 +105,11 @@ export interface PickFieldProps {
   isLabelHidden?: boolean;
 }
 
-export interface SegFieldViewProps extends Omit<FieldViewProps, 'warnings'> {
+export interface SegmentedFieldViewProps extends Omit<FieldViewProps, 'warnings'> {
   options: SelectOptions;
 }
 
-export interface SegFieldProps {
+export interface SegmentedFieldProps {
   path: ContractPath;
   label: string;
   options: SelectOptions;

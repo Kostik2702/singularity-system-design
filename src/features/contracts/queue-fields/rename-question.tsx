@@ -4,15 +4,15 @@ import { Notice } from '@/ui/components/notice';
 import { applyDraft, handleQuestionKeyDown, revertDraftAndSelect } from './use-commit-field';
 
 export function RenameQuestion({ field, renameRef }: RenameQuestionProps) {
-  const { ctx, groupSize, inQuestionRef } = field;
-  const { t } = ctx;
+  const { context, groupSize, isInQuestionRef } = field;
+  const { t } = context;
 
   function handleFocus() {
-    inQuestionRef.current = true;
+    isInQuestionRef.current = true;
   }
 
   function handleBlur() {
-    inQuestionRef.current = false;
+    isInQuestionRef.current = false;
   }
 
   return (

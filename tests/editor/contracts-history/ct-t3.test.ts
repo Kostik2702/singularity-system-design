@@ -209,8 +209,8 @@ describe('H2 ticket scenario: undo back to the saved state makes the contracts p
     expect(s2.isDirty).toBe(false);
     expect(s2.hasUnsavedSchema).toBe(false);
     expect(s2.schema).toBe(s0.schema);
-    expect(s2.schemaRev).toBe(s0.schemaRev);
-    expect(s2.contractsRev).toBe(s0.contractsRev);
+    expect(s2.schemaRevision).toBe(s0.schemaRevision);
+    expect(s2.contractsRevision).toBe(s0.contractsRevision);
   });
 
   it('H2.2 negative: saved AFTER the edit, then undo -> the part is dirty (the disk holds the edit)', () => {
@@ -229,14 +229,14 @@ describe('H3 С-11 / S-15.1 / S-15.2: removing an edge with contracts and undoin
   it('H3.1 the contracts document is not touched by the removal; undo brings the edge back with its index', () => {
     const { store } = loaded();
     const text0 = docText(store);
-    const c0 = store.getState().contractsRev;
+    const c0 = store.getState().contractsRevision;
 
     ok(store, { type: 'removeEdges', ids: ['e_auth'] });
     let state = store.getState();
 
     expect(state.schema.edges.map((edge) => edge.id)).toEqual(['e_bill']);
     expect(docText(store)).toBe(text0);
-    expect(state.contractsRev).toBe(c0);
+    expect(state.contractsRevision).toBe(c0);
     expect(state.hasUnsavedContracts).toBe(false);
     expect(state.undoScope).toEqual({ kind: 'schema' });
     store.getState().undo();

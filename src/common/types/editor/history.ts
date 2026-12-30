@@ -83,7 +83,7 @@ export interface History {
   /** Forgets all entries; the current state of both parts is the saved one. */
   reset(): void;
   /** The current stamp of the part: unequal reads mean the part changed in between (an undo returns an older one). */
-  rev(part: DocPart): number;
+  revision(part: DocPart): number;
   isDirtyPart(part: DocPart): boolean;
   /** Entries (undo + redo) that touch the part. */
   steps(part: DocPart): number;

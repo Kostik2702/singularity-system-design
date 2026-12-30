@@ -12,6 +12,6 @@ export const fieldClass =
 /** A 160px caption and the field; the caller adds the vertical alignment (`items-*`). */
 export const labelledRowClass = 'grid grid-cols-[--spacing(40)_minmax(0,1fr)] gap-x-4';
 
-export function cx(...classes: (string | false | null | undefined)[]): string {
+export function joinClassNames(...classes: (string | false | null | undefined)[]): string {
   return classes.filter(Boolean).join(' ');
 }

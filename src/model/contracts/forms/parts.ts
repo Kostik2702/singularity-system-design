@@ -56,14 +56,14 @@ export const GrpcErrorSchema = zod.looseObject({
   description: OptionalText,
 });
 
-export const WsMessageSchema = zod.looseObject({
+export const WebSocketMessageSchema = zod.looseObject({
   name: zod.string(),
   direction: DirectionSchema,
   fields: OptionalFields,
   example: OptionalText,
 });
 
-export const WsReplySchema = zod.looseObject({
+export const WebSocketReplySchema = zod.looseObject({
   id: Id,
   name: zod.string(),
   direction: DirectionSchema,
