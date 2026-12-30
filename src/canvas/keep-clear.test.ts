@@ -14,7 +14,14 @@ function heightOf(typeKey: string) {
   return typeKey === 'note' ? NOTE_HEIGHT : NODE_HEIGHT;
 }
 
-function expectClear(corner: Point, typeKey: string, view = VIEW, stamp: SheetRect | null = STAMP) {
+function isApart(corner: Point, typeKey: string, stamp: SheetRect): boolean {
+  const isBeside = corner.x + NODE_WIDTH <= stamp.left || corner.x >= stamp.right;
+  const isAboveOrBelow = corner.y + heightOf(typeKey) <= stamp.top || corner.y >= stamp.bottom;
+
+  return isBeside || isAboveOrBelow;
+}
+
+function expectClear(corner: Point, typeKey: string, { view = VIEW, stamp = STAMP } = {}) {
   const bottom = corner.y + heightOf(typeKey);
   const right = corner.x + NODE_WIDTH;
 
@@ -25,15 +32,9 @@ function expectClear(corner: Point, typeKey: string, view = VIEW, stamp: SheetRe
   expect(right).toBeLessThanOrEqual(view.right - SNAP_STEP);
   expect(bottom).toBeLessThanOrEqual(view.bottom - SNAP_STEP);
 
-  if (stamp) {
-    const apart =
-      right <= stamp.left ||
-      corner.x >= stamp.right ||
-      bottom <= stamp.top ||
-      corner.y >= stamp.bottom;
+  const apart = isApart(corner, typeKey, stamp);
 
-    expect(apart, `${JSON.stringify(corner)} is clear of the stamp`).toBe(true);
-  }
+  expect(apart, `${JSON.stringify(corner)} is clear of the stamp`).toBe(true);
 }
 
 describe('keepClear', () => {
@@ -125,7 +126,7 @@ describe('keepClear', () => {
       { x: -1000, y: -500 },
       { x: -450, y: 80 },
     ]) {
-      expectClear(keepClear(point, 'note', { view, stamp }), 'note', view, stamp);
+      expectClear(keepClear(point, 'note', { view, stamp }), 'note', { view, stamp });
     }
   });
 

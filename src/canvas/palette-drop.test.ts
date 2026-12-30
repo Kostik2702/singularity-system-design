@@ -54,6 +54,10 @@ function dropDeps(overrides: Partial<Parameters<typeof handleDrop>[1]> = {}) {
   return { deps, commands, onRejected, toFlowPosition, select };
 }
 
+function addedPosition(command: EditorCommand | undefined): Point | undefined {
+  return command?.type === 'addNode' ? command.args.position : undefined;
+}
+
 describe('handleDrop', () => {
   it('creates the node at the canvas coordinates of the drop, not at the screen coordinates', () => {
     const context = dropDeps({
@@ -110,8 +114,7 @@ describe('handleDrop', () => {
       const context = dropDeps({ toFlowPosition: () => at });
 
       handleDrop(dragEvent(key).event, context.deps);
-      const command = context.commands[0];
-      const position = command?.type === 'addNode' ? command.args.position : undefined;
+      const position = addedPosition(context.commands[0]);
 
       expect(position).toBeDefined();
       const height = key === 'note' ? NOTE_HEIGHT : NODE_HEIGHT;
@@ -453,11 +456,7 @@ describe('the limit of the sheet', () => {
 
       for (const [i, other] of places.entries()) {
         for (const place of places.slice(i + 1)) {
-          const over =
-            other.x < place.x + NODE_WIDTH &&
-            place.x < other.x + NODE_WIDTH &&
-            other.y < place.y + NODE_HEIGHT &&
-            place.y < other.y + NODE_HEIGHT;
+          const over = isOverlapping(boxOf(other, NODE_HEIGHT), boxOf(place, NODE_HEIGHT));
 
           expect(over, `drop ${i} and a later drop`).toBe(false);
         }
@@ -502,17 +501,11 @@ describe('drops at the limit of the sheet, with the stamp over the view', () => 
       return placedNodes(schema).map((node) => node.position);
     };
 
-    const seen = (spot: Point) =>
-      spot.x >= view.left &&
-      spot.x + NODE_WIDTH <= view.right &&
-      spot.y >= view.top &&
-      spot.y + NODE_HEIGHT <= view.bottom &&
-      !(
-        spot.x < stamp.right &&
-        spot.x + NODE_WIDTH > stamp.left &&
-        spot.y < stamp.bottom &&
-        spot.y + NODE_HEIGHT > stamp.top
-      );
+    const seen = (spot: Point) => {
+      const box = boxOf(spot, NODE_HEIGHT);
+
+      return isInside(box, view) && !isOverlapping(box, stamp);
+    };
 
     return { drop, seen };
   };
@@ -521,28 +514,40 @@ describe('drops at the limit of the sheet, with the stamp over the view', () => 
 
   it.each([
     // the limit in sight, the drop beyond it next to the stamp
-    ['left', -8662, 0, { x: -8162, y: 792 }],
-    ['top', 0, -8754, { x: 770, y: -8102 }],
-    ['right', 7500, 0, { x: 8350, y: 800 }],
-    ['bottom', 0, 7300, { x: 770, y: 8100 }],
-  ])('beyond the %s limit: inside the sheet, in sight and off the stamp', (_, left, top, at) => {
-    const env = setup(left, top, at);
-    const places = env.drop(3);
+    ['left', { left: -8662, top: 0, at: { x: -8162, y: 792 } }],
+    ['top', { left: 0, top: -8754, at: { x: 770, y: -8102 } }],
+    ['right', { left: 7500, top: 0, at: { x: 8350, y: 800 } }],
+    ['bottom', { left: 0, top: 7300, at: { x: 770, y: 8100 } }],
+  ])(
+    'beyond the %s limit: inside the sheet, in sight and off the stamp',
+    (_, { left, top, at }) => {
+      const env = setup(left, top, at);
+      const places = env.drop(3);
 
-    expect(new Set(places.map((place) => `${place.x},${place.y}`)).size).toBe(3);
+      expect(new Set(places.map((place) => `${place.x},${place.y}`)).size).toBe(3);
 
-    for (const place of places) {
-      expect(inSheet(place), JSON.stringify(place)).toBe(true);
-      expect(env.seen(place), JSON.stringify(place)).toBe(true);
-    }
-  });
+      for (const place of places) {
+        expect(inSheet(place), JSON.stringify(place)).toBe(true);
+        expect(env.seen(place), JSON.stringify(place)).toBe(true);
+      }
+    },
+  );
 
   it.each([
-    ['inside the sheet', 0, 0, { x: 450, y: 420 }, 10],
-    ['beyond the top left', -14000, -14000, { x: -13500, y: -13500 }, 0],
-    ['beyond the bottom right', 12000, 12000, { x: 12500, y: 12500 }, 0],
-    ['with the corner of the sheet in sight', -8250, -8200, { x: -8100, y: -8100 }, 10],
-  ])('sixty at one point %s: sixty places inside the sheet', (_, left, top, at, inSight) => {
+    ['inside the sheet', { left: 0, top: 0, at: { x: 450, y: 420 }, inSight: 10 }],
+    [
+      'beyond the top left',
+      { left: -14000, top: -14000, at: { x: -13500, y: -13500 }, inSight: 0 },
+    ],
+    [
+      'beyond the bottom right',
+      { left: 12000, top: 12000, at: { x: 12500, y: 12500 }, inSight: 0 },
+    ],
+    [
+      'with the corner of the sheet in sight',
+      { left: -8250, top: -8200, at: { x: -8100, y: -8100 }, inSight: 10 },
+    ],
+  ])('sixty at one point %s: sixty places inside the sheet', (_, { left, top, at, inSight }) => {
     const env = setup(left, top, at);
     const places = env.drop(60);
 
@@ -558,13 +563,31 @@ describe('drops at the limit of the sheet, with the stamp over the view', () => 
   });
 });
 
+interface DropSeries {
+  times: number;
+  typeKey: string;
+  cornerAt: (center: Point, typeKey: string) => Point;
+}
+
+/** A node of the default width with its corner at `spot`. */
+function boxOf(spot: Point, height: number): SheetRect {
+  return { left: spot.x, top: spot.y, right: spot.x + NODE_WIDTH, bottom: spot.y + height };
+}
+
+function isInside(box: SheetRect, view: SheetRect): boolean {
+  const isAcross = box.left >= view.left && box.right <= view.right;
+
+  return isAcross && box.top >= view.top && box.bottom <= view.bottom;
+}
+
+function isOverlapping(box: SheetRect, other: SheetRect): boolean {
+  const isAcross = box.left < other.right && box.right > other.left;
+
+  return isAcross && box.top < other.bottom && box.bottom > other.top;
+}
+
 /** Palette drops of one type at one point, each seeing the nodes of the ones before; the corners they took. */
-function dropsAt(
-  times: number,
-  point: Point,
-  typeKey: string,
-  cornerAt: (center: Point, typeKey: string) => Point,
-): Point[] {
+function dropsAt(point: Point, { times, typeKey, cornerAt }: DropSeries): Point[] {
   const schema = blankSchema();
   const places: Point[] = [];
   const context = dropDeps({
@@ -592,6 +615,20 @@ function dropsAt(
   return places;
 }
 
+interface ViewPlacement {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  zoom: number;
+}
+
+interface Scene {
+  view: SheetRect;
+  stamp: SheetRect;
+  tall: number;
+}
+
 describe('drop after drop at one point of the view', () => {
   // the size of the view is in px of the sheet; the stamp has its size on the screen
   const sizes = [
@@ -614,7 +651,7 @@ describe('drop after drop at one point of the view', () => {
     ),
   );
 
-  const createScene = (left: number, top: number, width: number, height: number, zoom: number) => {
+  const createScene = ({ left, top, width, height, zoom }: ViewPlacement) => {
     const view: SheetRect = { left, top, right: left + width, bottom: top + height };
     const stamp: SheetRect = {
       left: view.right - 336 / zoom,
@@ -628,56 +665,56 @@ describe('drop after drop at one point of the view', () => {
     return { view, stamp, cornerAt };
   };
 
+  /** Nine points over the view, next to its edges, and the middle of the stamp. */
+  function dropPoints(view: SheetRect, stamp: SheetRect, inset: number): Point[] {
+    const xs = [view.left + inset, (view.left + view.right) / 2, view.right - inset];
+    const ys = [view.top + inset, (view.top + view.bottom) / 2, view.bottom - inset];
+    const overStamp = { x: (stamp.left + stamp.right) / 2, y: (stamp.top + stamp.bottom) / 2 };
+
+    return [...xs.flatMap((x) => ys.map((y) => ({ x, y }))), overStamp];
+  }
+
+  /** What is wrong with the places of 45 drops at `point`: out of the view or of the limit, on the stamp, not apart. */
+  function misplaced(point: Point, places: Point[], scene: Scene): string[] {
+    const wrong: string[] = [];
+
+    for (const [i, spot] of places.entries()) {
+      const box = boxOf(spot, scene.tall);
+      const isBeyond = Math.abs(spot.x) > 7992 || Math.abs(spot.y) > 7992;
+
+      if (!isInside(box, scene.view) || isOverlapping(box, scene.stamp) || isBeyond) {
+        wrong.push(`point ${point.x},${point.y} drop ${i + 1}: ${spot.x},${spot.y}`);
+      }
+    }
+
+    const apart = new Set(places.map((place) => `${place.x},${place.y}`)).size;
+
+    if (apart !== 45) {
+      wrong.push(`point ${point.x},${point.y}: ${apart} places of 45`);
+    }
+
+    return wrong;
+  }
+
   it.each(cases)(
     '45 drops of a $type, $size at $where: in view, off the stamp, inside the limit, apart',
     ({ width, height, zoom, origin, type }) => {
       const at = origin(width, height);
-      const { view, stamp, cornerAt } = createScene(at.x, at.y, width, height, zoom);
-      const tall = type === 'note' ? NOTE_HEIGHT : NODE_HEIGHT;
-      const inset = 5 / zoom;
-      const xs = [view.left + inset, (view.left + view.right) / 2, view.right - inset];
-      const ys = [view.top + inset, (view.top + view.bottom) / 2, view.bottom - inset];
-      const points = [
-        ...xs.flatMap((x) => ys.map((y) => ({ x, y }))),
-        { x: (stamp.left + stamp.right) / 2, y: (stamp.top + stamp.bottom) / 2 },
-      ];
-      const wrong: string[] = [];
+      const placement = { left: at.x, top: at.y, width, height, zoom };
+      const { view, stamp, cornerAt } = createScene(placement);
+      const scene = { view, stamp, tall: type === 'note' ? NOTE_HEIGHT : NODE_HEIGHT };
 
-      for (const point of points) {
-        const places = dropsAt(45, point, type, cornerAt);
-
-        for (const [i, spot] of places.entries()) {
-          const inView =
-            spot.x >= view.left &&
-            spot.x + NODE_WIDTH <= view.right &&
-            spot.y >= view.top &&
-            spot.y + tall <= view.bottom;
-          const onStamp =
-            spot.x < stamp.right &&
-            spot.x + NODE_WIDTH > stamp.left &&
-            spot.y < stamp.bottom &&
-            spot.y + tall > stamp.top;
-          const beyond = Math.abs(spot.x) > 7992 || Math.abs(spot.y) > 7992;
-
-          if (!inView || onStamp || beyond) {
-            wrong.push(`point ${point.x},${point.y} drop ${i + 1}: ${spot.x},${spot.y}`);
-          }
-        }
-
-        const apart = new Set(places.map((place) => `${place.x},${place.y}`)).size;
-
-        if (apart !== 45) {
-          wrong.push(`point ${point.x},${point.y}: ${apart} places of 45`);
-        }
-      }
+      const wrong = dropPoints(view, stamp, 5 / zoom).flatMap((point) =>
+        misplaced(point, dropsAt(point, { times: 45, typeKey: type, cornerAt }), scene),
+      );
 
       expect(wrong.slice(0, 5)).toEqual([]);
     },
   );
 
   it('400 drops take 400 different places', () => {
-    const { cornerAt } = createScene(0, 0, 900, 828, 1);
-    const places = dropsAt(400, { x: 895, y: 823 }, 'service', cornerAt);
+    const { cornerAt } = createScene({ left: 0, top: 0, width: 900, height: 828, zoom: 1 });
+    const places = dropsAt({ x: 895, y: 823 }, { times: 400, typeKey: 'service', cornerAt });
 
     expect(new Set(places.map((place) => `${place.x},${place.y}`)).size).toBe(400);
   });

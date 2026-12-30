@@ -11,6 +11,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Point } from '@/common/types/canvas/point';
 import type { CanvasApi } from '@/common/types/canvas/canvas-api';
 import type { EditorStore } from '@/common/types/editor/store';
 import { createEditorStore, EditorProvider } from '@/editor';
@@ -38,6 +39,10 @@ function mount(
   return mountSheet(store, props, <input aria-label="outside" />);
 }
 
+function mountWith(props: ComponentProps<typeof Canvas>) {
+  return mount(createEditorStore(sampleSchema()), props);
+}
+
 function edgeElement(id: string) {
   return screen
     .getAllByTestId('canvas-edge')
@@ -58,11 +63,17 @@ function nodeElement(id: string) {
 }
 
 /** jsdom has no DragEvent, so the pointer coordinates are put on the event by hand. */
-function drop(target: HTMLElement, value: string, clientX = 10, clientY = 10) {
+function drop(target: HTMLElement, value: string, { x: clientX, y: clientY } = { x: 10, y: 10 }) {
   const event = createEvent.drop(target, { dataTransfer: dropData(value) });
 
   Object.defineProperties(event, { clientX: { value: clientX }, clientY: { value: clientY } });
   fireEvent(target, event);
+}
+
+function firstNodeCorner(store: EditorStore): Point | undefined {
+  const { nodes, layout } = store.getState().schema;
+
+  return layout.nodes[nodes[0]?.id ?? ''];
 }
 
 function dropData(value: string) {
@@ -89,7 +100,7 @@ describe('forced colours', () => {
   });
 
   it('the sheet of a picture keeps the colours of the theme', () => {
-    mount(undefined, { shouldShowHandles: false });
+    mountWith({ shouldShowHandles: false });
     expect(screen.getByTestId('canvas').className).not.toContain('forced-colors');
   });
 });
@@ -740,12 +751,7 @@ describe('Canvas selection', () => {
 describe('Canvas drag', () => {
   // d3-drag reads event.view and listens on it for the rest of the gesture; jsdom refuses to
   // build a MouseEvent whose `view` comes from the test realm, so the property is set afterwards
-  function mouse(
-    target: Element,
-    type: 'mouseDown' | 'mouseMove' | 'mouseUp',
-    x: number,
-    y: number,
-  ) {
+  function mouse(target: Element, type: 'mouseDown' | 'mouseMove' | 'mouseUp', { x, y }: Point) {
     const event = createEvent[type](target, { clientX: x, clientY: y, button: 0 });
 
     Object.defineProperty(event, 'view', { value: window });
@@ -753,9 +759,9 @@ describe('Canvas drag', () => {
   }
 
   // the pointer stays over the dragged node, events bubble up to the window d3-drag listens on
-  const press = (element: Element, x: number, y: number) => mouse(element, 'mouseDown', x, y);
-  const move = (element: Element, x: number, y: number) => mouse(element, 'mouseMove', x, y);
-  const release = (element: Element, x: number, y: number) => mouse(element, 'mouseUp', x, y);
+  const press = (element: Element, x: number, y: number) => mouse(element, 'mouseDown', { x, y });
+  const move = (element: Element, x: number, y: number) => mouse(element, 'mouseMove', { x, y });
+  const release = (element: Element, x: number, y: number) => mouse(element, 'mouseUp', { x, y });
 
   /**
    * React Flow fits the view on the first update of the nodes after they were initialised (jsdom
@@ -795,9 +801,7 @@ describe('Canvas drag', () => {
     move(wrapper, 430, 320);
     move(wrapper, 470, 360);
     move(wrapper, 500, 400);
-    // the node follows the pointer on the canvas ...
     expect(wrapper.style.transform).not.toBe('translate(0px)');
-    // ... while the editor has seen nothing
     expect(changes.value).toBe(0);
     expect(store.getState().schema.layout.nodes['n_ui']).toEqual({ x: 0, y: 0 });
 
@@ -832,7 +836,6 @@ describe('Canvas drag', () => {
     expect(changes.value).toBe(1);
     expect(nodes['n_ui']).not.toEqual({ x: 0, y: 0 });
     expect(nodes['n_ext']).not.toEqual({ x: 240, y: 0 });
-    // the node that was not selected stays
     expect(nodes['n_note']).toEqual({ x: 0, y: 120 });
     act(() => store.getState().undo());
     expect(store.getState().schema.layout.nodes['n_ui']).toEqual({ x: 0, y: 0 });
@@ -1275,7 +1278,7 @@ describe('Canvas palette drop', () => {
   it('creates a node of the dropped type, named after its label, at the drop point on the grid', () => {
     const store = mount();
 
-    drop(screen.getByTestId('canvas'), 'queue', 501, 453);
+    drop(screen.getByTestId('canvas'), 'queue', { x: 501, y: 453 });
     const { nodes, layout } = store.getState().schema;
     const added = nodes.find((node) => node.type === 'queue');
 
@@ -1302,9 +1305,8 @@ describe('Canvas palette drop', () => {
         }),
       );
 
-      drop(screen.getByTestId('canvas'), type, x, y);
-      const { nodes, layout } = store.getState().schema;
-      const corner = layout.nodes[nodes[0]?.id ?? ''];
+      drop(screen.getByTestId('canvas'), type, { x, y });
+      const corner = firstNodeCorner(store);
       const height = type === 'note' ? NOTE_HEIGHT : NODE_HEIGHT;
 
       expect(corner).toBeDefined();
@@ -1325,7 +1327,7 @@ describe('Canvas palette drop', () => {
       }),
     );
 
-    drop(screen.getByTestId('canvas'), 'service', 0, 0);
+    drop(screen.getByTestId('canvas'), 'service', { x: 0, y: 0 });
     const { nodes, layout } = store.getState().schema;
 
     expect(layout.nodes[nodes[0]?.id ?? '']).toEqual({ x: SNAP_STEP, y: SNAP_STEP });
@@ -1346,7 +1348,7 @@ describe('Canvas palette drop', () => {
       { keepClearOf: { current: stamp } },
     );
 
-    drop(screen.getByTestId('canvas'), 'gateway', 950, 780);
+    drop(screen.getByTestId('canvas'), 'gateway', { x: 950, y: 780 });
     const { nodes, layout } = store.getState().schema;
 
     // the corner the pointer alone gives is (864, 744), clamped to (804, 720): under the stamp, so
@@ -1369,10 +1371,10 @@ describe('Canvas palette drop', () => {
       { keepClearOf: { current: stamp } },
     );
 
-    drop(screen.getByTestId('canvas'), 'gateway', 500, 400);
+    drop(screen.getByTestId('canvas'), 'gateway', { x: 500, y: 400 });
     measure.mockClear();
     // the place is taken now: the search asks about many places
-    drop(screen.getByTestId('canvas'), 'gateway', 500, 400);
+    drop(screen.getByTestId('canvas'), 'gateway', { x: 500, y: 400 });
     expect(store.getState().schema.nodes).toHaveLength(2);
     expect(measure).toHaveBeenCalledOnce();
   });
@@ -1387,10 +1389,10 @@ describe('Canvas palette drop', () => {
 
   it('reports a rejected command and keeps showing the editor state', () => {
     const onCommandRejected = vi.fn();
-    const store = mount(undefined, { onCommandRejected });
+    const store = mountWith({ onCommandRejected });
 
     // a drop whose pointer position is not a number cannot become a node
-    drop(screen.getByTestId('canvas'), 'queue', Number.NaN, 10);
+    drop(screen.getByTestId('canvas'), 'queue', { x: Number.NaN, y: 10 });
     expect(onCommandRejected).toHaveBeenCalledOnce();
     expect(onCommandRejected.mock.calls[0]?.[0]).toMatchObject({ code: 'invalid_position' });
     expect(store.getState().schema.nodes).toHaveLength(4);
@@ -1570,7 +1572,7 @@ describe('Canvas view on open', () => {
     const store = mount(createEditorStore(emptySchema()));
     const before = viewportTransform();
 
-    drop(screen.getByTestId('canvas'), 'client', 101, 53);
+    drop(screen.getByTestId('canvas'), 'client', { x: 101, y: 53 });
     const { nodes, layout } = store.getState().schema;
 
     expect(nodes).toHaveLength(1);

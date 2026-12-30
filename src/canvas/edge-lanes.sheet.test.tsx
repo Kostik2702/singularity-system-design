@@ -39,6 +39,16 @@ afterEach(cleanup);
 
 type Spec = Pick<SchemaEdge, 'id' | 'type'> & { from: string; to: string; name?: string };
 
+function edgeOf({ id, type, name, from, to }: Spec): SchemaEdge {
+  const edge: SchemaEdge = { id, type, from: { node: from }, to: { node: to } };
+
+  if (name !== undefined) {
+    edge.name = name;
+  }
+
+  return edge;
+}
+
 /** Nodes `a` at the origin and `b` at (240, dy), and the edges between them as given. */
 function pair(specs: Spec[], dy = 120, bends: Record<string, { x: number; y: number }[]> = {}) {
   return blankSchema({
@@ -46,13 +56,7 @@ function pair(specs: Spec[], dy = 120, bends: Record<string, { x: number; y: num
       { id: 'a', type: 'service', name: 'A' },
       { id: 'b', type: 'service', name: 'B' },
     ],
-    edges: specs.map((spec) => ({
-      id: spec.id,
-      type: spec.type,
-      ...(spec.name === undefined ? {} : { name: spec.name }),
-      from: { node: spec.from },
-      to: { node: spec.to },
-    })),
+    edges: specs.map(edgeOf),
     layout: {
       nodes: { a: { x: 0, y: 0 }, b: { x: 240, y: dy } },
       edges: Object.fromEntries(
@@ -88,7 +92,7 @@ function mount(schema: SchemaFile) {
   return mountSheet(createEditorStore(schema));
 }
 
-/** The line of `a`→`b` with `b` at (240, 120) when it is the only edge there: the path at BASE 0678884, byte for byte. */
+/** The line `a`→`b` had with `b` at (240, 120) before lanes, byte for byte: alone on the sheet it keeps it. */
 const ALONE = 'M190 32L 207,32Q 212,32 212,37L 212,147Q 212,152 217,152L234 152';
 
 const NAME_HEIGHT = 28;
@@ -241,7 +245,7 @@ describe('the edges of one pair of nodes are drawn side by side (SSD-355)', () =
   });
 });
 
-/** The box of a name as it is measured, `labelAt` being its middle: a name is 240 px wide at most, as the long ones are. */
+/** The box of a name as measured, `labelAt` in its middle, at the full width of 240 px a long name takes. */
 function boxOf(id: string) {
   const element = screen
     .getAllByTestId('canvas-edge-label')
@@ -258,11 +262,8 @@ function expectNamesApart(ids: string[]) {
   for (let i = 0; i < boxes.length; i++) {
     for (let index = i + 1; index < boxes.length; index++) {
       const [point, other] = [boxes[i]!, boxes[index]!];
-      const crossing =
-        point.left < other.right &&
-        other.left < point.right &&
-        point.top < other.bottom &&
-        other.top < point.bottom;
+      const isAcross = point.left < other.right && other.left < point.right;
+      const crossing = isAcross && point.top < other.bottom && other.top < point.bottom;
 
       expect(
         crossing,

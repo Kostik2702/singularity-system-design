@@ -5,11 +5,8 @@ import type { EditorStore } from '@/common/types/editor/store';
 import { initI18n } from '@/i18n';
 import { mountSheet } from './fixtures-dom';
 
-// The handlers of the sheet read the schema through a ref, so that they keep their identity while
-// the schema changes. These tests change the schema AFTER the sheet is drawn and only then call the
-// handlers React Flow was given, to prove each of them sees the schema of the event, not of the
-// opening. jsdom cannot make React Flow raise a connection or a delete, so ReactFlow is a stub
-// that keeps its props; everything else of `@xyflow/react` stays real.
+// The handlers read the schema through a ref to keep their identity: each test changes the schema after the
+// sheet is drawn, then calls them. jsdom cannot raise a connection or a delete, so ReactFlow is a stub.
 const flow = vi.hoisted(() => ({ props: null as unknown }));
 
 vi.mock('@xyflow/react', async (importOriginal) => {

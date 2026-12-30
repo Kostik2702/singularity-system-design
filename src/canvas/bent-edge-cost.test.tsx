@@ -74,10 +74,28 @@ function pad(index: number) {
   return String(index).padStart(3, '0');
 }
 
+interface BendPlace {
+  isHorizontal: boolean;
+  ratio: number;
+  swing: number;
+}
+
+/** A bend `ratio` of the way between the facing sides of two neighbour nodes, `swing` off the straight line. */
+function bendBetween(from: Point, to: Point, { isHorizontal, ratio, swing }: BendPlace): Point {
+  if (isHorizontal) {
+    const x = Math.round(from.x + NODE_WIDTH + (to.x - from.x - NODE_WIDTH) * ratio);
+
+    return { x, y: from.y + NODE_HEIGHT / 2 + swing };
+  }
+
+  const y = Math.round(from.y + NODE_HEIGHT + (to.y - from.y - NODE_HEIGHT) * ratio);
+
+  return { x: from.x + NODE_WIDTH / 2 + swing, y };
+}
+
 /**
- * The sheet of tests/fixtures/performance/big-500-700-bends: 500 nodes in a 25 x 20 grid, 700 edges
- * between neighbours, every second one with 2 to 4 bends zig-zagging 24 px off the straight way
- * between the handles, so that the bends make a line the router has to look for (350 of them).
+ * The sheet of tests/fixtures/performance/big-500-700-bends: 500 nodes, 700 edges between neighbours, every
+ * second one with 2 to 4 bends zig-zagging off the straight way, so that the router has to look for 350 lines.
  */
 function bigBentSchema(): SchemaFile {
   const schema = blankSchema({ id: 'sch_big500b', name: 'Big 500/700 with bends' });
@@ -113,23 +131,13 @@ function bigBentSchema(): SchemaFile {
       const count = 2 + ((position / 2) % 3);
       const from = corner(fromIndex);
       const to = corner(toIndex);
-      const horizontal = toIndex === fromIndex + 1;
+      const isHorizontal = toIndex === fromIndex + 1;
 
       for (let step = 1; step <= count; step++) {
         const ratio = step / (count + 1);
         const swing = step % 2 === 1 ? -SWING : SWING;
 
-        waypoints.push(
-          horizontal
-            ? {
-                x: Math.round(from.x + NODE_WIDTH + (to.x - from.x - NODE_WIDTH) * ratio),
-                y: from.y + NODE_HEIGHT / 2 + swing,
-              }
-            : {
-                x: from.x + NODE_WIDTH / 2 + swing,
-                y: Math.round(from.y + NODE_HEIGHT + (to.y - from.y - NODE_HEIGHT) * ratio),
-              },
-        );
+        waypoints.push(bendBetween(from, to, { isHorizontal, ratio, swing }));
       }
     }
 
@@ -163,7 +171,7 @@ function lineOf(id: string) {
     .getAttribute('d');
 }
 
-/** Where the line of an edge starts and ends, from the corners the nodes are at (the layout, unless `corners` says otherwise). */
+/** The ends of the line of an edge, from the corners of its nodes: the layout, unless `corners` says otherwise. */
 function anchorsOf(schema: SchemaFile, id: string, corners: ReadonlyMap<string, Point>) {
   const edge = schema.edges.find((schemaEdge) => schemaEdge.id === id)!;
   const from = corners.get(edge.from.node) ?? layoutPosition(schema, edge.from.node);
@@ -174,11 +182,8 @@ function anchorsOf(schema: SchemaFile, id: string, corners: ReadonlyMap<string, 
 }
 
 /**
- * The corners of the line the sheet drew through bends before there was a search, worked out here from
- * the rules of the plain line alone (and not by `plainPath`, so that the code under test is not its own
- * oracle): the first leg leaves the handle along its side, the last arrives along the side of the target
- * handle, a leg between two bends turns first at a right angle to the one before it; repeated points and
- * points on a straight run in one direction are dropped, a point where the line turns back stays.
+ * The corners of the plain line through bends, worked out from its rules and not by `plainPath`, which is
+ * under test: legs follow the handle sides, turn at right angles and lose straight-run points.
  */
 function oldRoute(source: PathAnchor, target: PathAnchor, bends: readonly Point[]): Point[] {
   const stops: Point[] = [source, ...bends, target];
@@ -530,12 +535,7 @@ describe('An edit that leaves a line where it is, on a big sheet', () => {
 
 describe('A node dragged on a big sheet', () => {
   // d3-drag reads event.view and listens on it for the rest of the gesture (see canvas.test.tsx)
-  function mouse(
-    target: Element,
-    type: 'mouseDown' | 'mouseMove' | 'mouseUp',
-    x: number,
-    y: number,
-  ) {
+  function mouse(target: Element, type: 'mouseDown' | 'mouseMove' | 'mouseUp', { x, y }: Point) {
     const event = createEvent[type](target, { clientX: x, clientY: y, button: 0 });
 
     Object.defineProperty(event, 'view', { value: window });
@@ -577,14 +577,14 @@ describe('A node dragged on a big sheet', () => {
       const before = calls();
       let followed = 0;
 
-      mouse(wrapper, 'mouseDown', 400, 300);
+      mouse(wrapper, 'mouseDown', { x: 400, y: 300 });
 
       for (const [x, y] of [
         [430, 320],
         [470, 360],
         [500, 400],
       ] as const) {
-        mouse(wrapper, 'mouseMove', x, y);
+        mouse(wrapper, 'mouseMove', { x, y });
 
         // the first move only starts the drag; the node has not left its place yet
         if (cornerOf(wrapper).x === layoutPosition(schema, id).x) {
@@ -602,7 +602,7 @@ describe('A node dragged on a big sheet', () => {
       expect(followed).toBeGreaterThanOrEqual(2);
       expect(calls() - before).toBe(0);
 
-      mouse(wrapper, 'mouseUp', 500, 400);
+      mouse(wrapper, 'mouseUp', { x: 500, y: 400 });
       expect(store.getState().schema.layout.nodes[id]).not.toEqual(layoutPosition(schema, id));
       expect(calls() - before).toBe(bentEdges.length);
       expect(bentEdges.map(lineOf)).toEqual(freshLines(store, bentEdges));
@@ -614,7 +614,7 @@ describe('A node dragged on a big sheet', () => {
     // the lines of n_001 without bends are e_001 and e_481
     const seen: { node: string; was: string }[] = [];
 
-    mouse(wrapper, 'mouseDown', 400, 300);
+    mouse(wrapper, 'mouseDown', { x: 400, y: 300 });
     let was = wrapper.style.transform;
 
     probe.onSmooth = () => seen.push({ node: wrapper.style.transform, was });
@@ -623,12 +623,12 @@ describe('A node dragged on a big sheet', () => {
       [430, 320],
       [470, 360],
     ] as const) {
-      mouse(wrapper, 'mouseMove', x, y);
+      mouse(wrapper, 'mouseMove', { x, y });
       was = wrapper.style.transform;
     }
 
     probe.onSmooth = null;
-    mouse(wrapper, 'mouseUp', 470, 360);
+    mouse(wrapper, 'mouseUp', { x: 470, y: 360 });
     // each line is drawn before the commit that moves the node, not in a render after it
     expect(seen.length).toBeGreaterThanOrEqual(2);
 

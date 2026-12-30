@@ -8,13 +8,12 @@ import { smoothStepCorners } from './xyflow-adapter';
 
 type In = Parameters<typeof laneAssignments>[0][number];
 
-function createEdge(id: string, source: string, target: string, bent = false): In {
-  return {
-    id,
-    source,
-    target,
-    data: bent ? { waypoints: [{ x: 1, y: 1 }] } : {},
-  };
+function createEdge(id: string, source: string, target: string): In {
+  return { id, source, target, data: {} };
+}
+
+function createBentEdge(id: string, source: string, target: string): In {
+  return { id, source, target, data: { waypoints: [{ x: 1, y: 1 }] } };
 }
 
 describe('laneAssignments: which edges share a pair of nodes (SSD-355)', () => {
@@ -51,12 +50,12 @@ describe('laneAssignments: which edges share a pair of nodes (SSD-355)', () => {
   });
 
   it('leaves an edge with bends alone and does not count it: one automatic edge left is a single edge', () => {
-    expect(
-      laneAssignments([createEdge('e1', 'a', 'b'), createEdge('e2', 'a', 'b', true)]).size,
-    ).toBe(0);
+    expect(laneAssignments([createEdge('e1', 'a', 'b'), createBentEdge('e2', 'a', 'b')]).size).toBe(
+      0,
+    );
     const three = laneAssignments([
       createEdge('e1', 'a', 'b'),
-      createEdge('e2', 'b', 'a', true),
+      createBentEdge('e2', 'b', 'a'),
       createEdge('e3', 'b', 'a'),
     ]);
 
@@ -126,35 +125,40 @@ function groupLines(place: Point, count: number, reversedAt: number[] = []) {
   });
 }
 
+type Leg = readonly [Point, Point];
+
+function legsOf(points: readonly Point[]): Leg[] {
+  return points.slice(1).map((point, i) => [points[i]!, point] as const);
+}
+
 /** Whether two legs lie on one line and share a stretch. */
-function hasSharedStretch(points: readonly Point[], other: readonly Point[]): boolean {
-  for (let i = 1; i < points.length; i++) {
-    for (let index = 1; index < other.length; index++) {
-      const [first, second, third, fourth] = [
-        points[i - 1]!,
-        points[i]!,
-        other[index - 1]!,
-        other[index]!,
-      ];
-      const row = first.y === second.y && third.y === fourth.y && first.y === third.y;
-      const isColumn = first.x === second.x && third.x === fourth.x && first.x === third.x;
-      const along = row ? 'x' : 'y';
+function isSharedStretch([first, second]: Leg, [third, fourth]: Leg): boolean {
+  const isRow = first.y === second.y && third.y === fourth.y && first.y === third.y;
+  const isColumn = first.x === second.x && third.x === fourth.x && first.x === third.x;
 
-      if (!row && !isColumn) {
-        continue;
-      }
-
-      const shared =
-        Math.min(Math.max(first[along], second[along]), Math.max(third[along], fourth[along])) -
-        Math.max(Math.min(first[along], second[along]), Math.min(third[along], fourth[along]));
-
-      if (shared > 0) {
-        return true;
-      }
-    }
+  if (!isRow && !isColumn) {
+    return false;
   }
 
-  return false;
+  const along = isRow ? 'x' : 'y';
+  const shared =
+    Math.min(Math.max(first[along], second[along]), Math.max(third[along], fourth[along])) -
+    Math.max(Math.min(first[along], second[along]), Math.min(third[along], fourth[along]));
+
+  return shared > 0;
+}
+
+function hasSharedStretch(points: readonly Point[], other: readonly Point[]): boolean {
+  return legsOf(points).some((leg) =>
+    legsOf(other).some((otherLeg) => isSharedStretch(leg, otherLeg)),
+  );
+}
+
+/** Every unordered pair of the indices below `count`. */
+function indexPairs(count: number): [number, number][] {
+  return Array.from({ length: count }, (_, i) => i).flatMap((i) =>
+    Array.from({ length: count - i - 1 }, (_, offset): [number, number] => [i, i + 1 + offset]),
+  );
 }
 
 describe('lanePath: the edges of one pair run side by side, a grid step apart (SSD-355)', () => {
@@ -165,13 +169,11 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
         for (const reversedAt of [[], [1], [0, 2]]) {
           const lines = groupLines(place, count, reversedAt);
 
-          for (let i = 0; i < count; i++) {
-            for (let index = i + 1; index < count; index++) {
-              expect(
-                hasSharedStretch(lines[i]!.drawn!.points, lines[index]!.drawn!.points),
-                `${count} lines ${reversedAt}: ${i} and ${index}`,
-              ).toBe(false);
-            }
+          for (const [i, index] of indexPairs(count)) {
+            expect(
+              hasSharedStretch(lines[i]!.drawn!.points, lines[index]!.drawn!.points),
+              `${count} lines ${reversedAt}: ${i} and ${index}`,
+            ).toBe(false);
           }
         }
       }
@@ -215,13 +217,20 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
     expect(hasSharedStretch(forward!.drawn!.points, back!.drawn!.points)).toBe(false);
   });
 
+  function expectLegsOutside(points: readonly Point[], corner: Point, place: Point): void {
+    for (const [i, [point, other]] of legsOf(points).entries()) {
+      const isAcross =
+        Math.max(point.x, other.x) > corner.x && Math.min(point.x, other.x) < corner.x + NODE_WIDTH;
+      const isDown =
+        Math.max(point.y, other.y) > corner.y &&
+        Math.min(point.y, other.y) < corner.y + NODE_HEIGHT;
+      const through = isAcross && isDown;
+
+      expect(through, `${JSON.stringify(place)} leg ${i + 1}`).toBe(false);
+    }
+  }
+
   it('keeps out of the nodes, leaves the source outwards and enters the target from outside, on every place', () => {
-    const rect = (point: Point) => ({
-      left: point.x,
-      top: point.y,
-      right: point.x + NODE_WIDTH,
-      bottom: point.y + NODE_HEIGHT,
-    });
     const heading = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] } as const;
 
     for (const place of PLACES) {
@@ -241,17 +250,8 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
           0 - into[1],
         ]);
 
-        for (const node of [rect(POINT_A), rect(place)]) {
-          for (let i = 1; i < points.length; i++) {
-            const [point, other] = [points[i - 1]!, points[i]!];
-            const through =
-              Math.max(point.x, other.x) > node.left &&
-              Math.min(point.x, other.x) < node.right &&
-              Math.max(point.y, other.y) > node.top &&
-              Math.min(point.y, other.y) < node.bottom;
-
-            expect(through, `${JSON.stringify(place)} leg ${i}`).toBe(false);
-          }
+        for (const corner of [POINT_A, place]) {
+          expectLegsOutside(points, corner, place);
         }
       }
     }
@@ -288,11 +288,13 @@ describe('lanePath: the names of the lines of one pair do not cover each other (
     top: y - LANE_LABEL_PITCH / 2,
     bottom: y + LANE_LABEL_PITCH / 2,
   });
-  const overlap = (point: ReturnType<typeof box>, other: ReturnType<typeof box>) =>
-    point.left < other.right &&
-    other.left < point.right &&
-    point.top < other.bottom &&
-    other.top < point.bottom;
+
+  function isOverlap(point: ReturnType<typeof box>, other: ReturnType<typeof box>): boolean {
+    const isAcross = point.left < other.right && other.left < point.right;
+    const isDown = point.top < other.bottom && other.top < point.bottom;
+
+    return isAcross && isDown;
+  }
 
   it.each(PLACES.map((place) => [JSON.stringify(place), place] as const))(
     'to %s: for two to five lines, both ways and one way, no two names overlap',
@@ -303,13 +305,11 @@ describe('lanePath: the names of the lines of one pair do not cover each other (
             box(drawn!.labelX, drawn!.labelY),
           );
 
-          for (let i = 0; i < count; i++) {
-            for (let index = i + 1; index < count; index++) {
-              expect(
-                overlap(boxes[i]!, boxes[index]!),
-                `${count} ${reversedAt}: ${i} and ${index}`,
-              ).toBe(false);
-            }
+          for (const [i, index] of indexPairs(count)) {
+            expect(
+              isOverlap(boxes[i]!, boxes[index]!),
+              `${count} ${reversedAt}: ${i} and ${index}`,
+            ).toBe(false);
           }
         }
       }
@@ -325,17 +325,21 @@ describe('lanePath: the names of the lines of one pair do not cover each other (
 
 describe('lanePath: the names are put apart by their measured heights (SSD-355)', () => {
   const boxAt = (y: number, height: number) => ({ top: y - height / 2, bottom: y + height / 2 });
-  const labelYs = (place: Point, heights: number[] | undefined) =>
-    heights === undefined || heights.length === 0
-      ? groupLines(place, 3).map(({ drawn }) => drawn!.labelY)
-      : Array.from({ length: heights.length }, (_, index) => {
-          const { source, target } = anchors(POINT_A, place);
 
-          return lanePath({ source, target }, lane(index, heights.length), {
-            cornerRadius: EDGE_CORNER_RADIUS,
-            heights,
-          }).labelY;
-        });
+  function labelYs(place: Point, heights?: number[]): number[] {
+    if (heights === undefined || heights.length === 0) {
+      return groupLines(place, 3).map(({ drawn }) => drawn!.labelY);
+    }
+
+    return Array.from({ length: heights.length }, (_, index) => {
+      const { source, target } = anchors(POINT_A, place);
+
+      return lanePath({ source, target }, lane(index, heights.length), {
+        cornerRadius: EDGE_CORNER_RADIUS,
+        heights,
+      }).labelY;
+    });
+  }
 
   it.each(PLACES.map((place) => [JSON.stringify(place), place] as const))(
     'to %s: names of 1, 2 and 3 lines, in every order, do not overlap',
@@ -349,13 +353,11 @@ describe('lanePath: the names are put apart by their measured heights (SSD-355)'
         const ys = labelYs(place, heights);
         const boxes = ys.map((y, i) => boxAt(y, heights[i]!));
 
-        for (let i = 0; i < 3; i++) {
-          for (let index = i + 1; index < 3; index++) {
-            const apart =
-              boxes[i]!.bottom <= boxes[index]!.top || boxes[index]!.bottom <= boxes[i]!.top;
+        for (const [i, index] of indexPairs(3)) {
+          const apart =
+            boxes[i]!.bottom <= boxes[index]!.top || boxes[index]!.bottom <= boxes[i]!.top;
 
-            expect(apart, `${heights} ${i}/${index}`).toBe(true);
-          }
+          expect(apart, `${heights} ${i}/${index}`).toBe(true);
         }
       }
     },
@@ -363,7 +365,7 @@ describe('lanePath: the names are put apart by their measured heights (SSD-355)'
 
   it('puts the names the old step apart when they are of one line, measured or not', () => {
     for (const place of PLACES) {
-      const unmeasured = labelYs(place, undefined);
+      const unmeasured = labelYs(place);
 
       expect(labelYs(place, [27, 27, 27])).toEqual(unmeasured);
       expect(labelYs(place, [0, 0, 0])).toEqual(unmeasured);
@@ -375,9 +377,7 @@ describe('lanePath: the names are put apart by their measured heights (SSD-355)'
     const place = PLACES[1]!;
     const middle = (ys: number[]) => (Math.min(...ys) + Math.max(...ys)) / 2;
 
-    expect(
-      Math.abs(middle(labelYs(place, [60, 60, 60])) - middle(labelYs(place, undefined))),
-    ).toBeLessThan(2);
+    expect(Math.abs(middle(labelYs(place, [60, 60, 60])) - middle(labelYs(place)))).toBeLessThan(2);
   });
 });
 
@@ -449,7 +449,7 @@ describe('laneWatch: readers hear of the lanes, not of every change of the edges
     expect(told).toBe(1);
     source.set([
       createEdge('e1', 'a', 'b'),
-      createEdge('e2', 'a', 'b', true),
+      createBentEdge('e2', 'a', 'b'),
       createEdge('e3', 'c', 'd'),
     ]);
     expect(told).toBe(2);

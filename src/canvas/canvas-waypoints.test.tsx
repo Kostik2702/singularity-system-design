@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Point } from '@/common/types/canvas/point';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { createEditorStore } from '@/editor';
@@ -859,7 +860,7 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
     return seen;
   }
 
-  const move = (element: Element, point: { x: number; y: number }, buttons = 1, button = -1) =>
+  const move = (element: Element, point: Point, { buttons = 1, button = -1 } = {}) =>
     fireEvent.pointerMove(element, { pointerId: 1, button, buttons, ...client(point) });
 
   /** `false` when the menu of the event was refused (`defaultPrevented`). */
@@ -952,7 +953,7 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
   ])('goes on only while the left button is down: a move with %s', (_, buttons, goesOn) => {
     const { store, handle } = start();
 
-    move(handle, { x: 240, y: 240 }, buttons);
+    move(handle, { x: 240, y: 240 }, { buttons });
     expect(bends(store)?.[0]).toEqual(goesOn ? { x: 240, y: 240 } : { x: 120, y: 120 });
     move(handle, { x: 360, y: 360 });
     expect(bends(store)?.[0]).toEqual(goesOn ? { x: 360, y: 360 } : { x: 120, y: 120 });
@@ -979,9 +980,9 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
         buttons = 3;
       }
 
-      move(handle, point, buttons);
-      move(handle, point, 3, 2);
-      move(handle, point, 1, 2);
+      move(handle, point, { buttons });
+      move(handle, point, { buttons: 3, button: 2 });
+      move(handle, point, { buttons: 1, button: 2 });
     }
 
     expect(sent).toHaveBeenCalledTimes(10);
@@ -1002,8 +1003,8 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
     const here = { x: 100, y: 100 };
 
     fireEvent.pointerDown(handle, { pointerId: 1, button: 0, buttons: 1, ...client(here) });
-    move(handle, here, 3, 2);
-    move(handle, here, 1, 2);
+    move(handle, here, { buttons: 3, button: 2 });
+    move(handle, here, { buttons: 1, button: 2 });
     fireEvent.pointerUp(handle, { pointerId: 1 });
     expect(bends(store)?.[0]).toEqual(here);
     expect(store.getState().canUndo).toBe(false);
@@ -1035,9 +1036,9 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
     const { handle } = start();
     const pans = pansAsked();
 
-    move(handle, { x: 120, y: 120 }, 3, 2);
-    move(handle, { x: 120, y: 120 }, 2, 0);
-    move(handle, { x: 240, y: 240 }, 2);
+    move(handle, { x: 120, y: 120 }, { buttons: 3, button: 2 });
+    move(handle, { x: 120, y: 120 }, { buttons: 2, button: 0 });
+    move(handle, { x: 240, y: 240 }, { buttons: 2 });
     expect(menuAllowed(handle)).toBe(false);
     fireEvent.mouseDown(handle, { button: 1, buttons: 6 });
     expect(pans).toEqual([]);
@@ -1053,7 +1054,7 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
   it('gives the buttons back at the next first press when the release was never heard', () => {
     const { handle } = start();
 
-    move(handle, { x: 120, y: 120 }, 2, 0);
+    move(handle, { x: 120, y: 120 }, { buttons: 2, button: 0 });
     fireEvent.pointerDown(edgeElement(), { pointerId: 1, button: 2, buttons: 2 });
     expect(menuAllowed(handle)).toBe(true);
   });
@@ -1061,7 +1062,7 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
   it('holds the buttons of a handle that is gone only as long as one of them is down', async () => {
     const { store, handle } = start();
 
-    move(handle, { x: 120, y: 120 }, 3, 2);
+    move(handle, { x: 120, y: 120 }, { buttons: 3, button: 2 });
     select(store, []);
     expect(menuAllowed(renderer())).toBe(false);
     fireEvent.pointerUp(renderer(), { pointerId: 1, button: 2, buttons: 0 });
@@ -1080,7 +1081,7 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
     const { handle } = start();
     const sheet = screen.getByTestId('canvas');
 
-    move(handle, { x: 120, y: 120 }, 3, 2);
+    move(handle, { x: 120, y: 120 }, { buttons: 3, button: 2 });
     expect(menuAllowed(sheet)).toBe(false);
     cleanup();
     expect(menuAllowed(sheet)).toBe(true);
@@ -1247,12 +1248,17 @@ describe('Canvas bend handles: the bends changed by someone else in the middle o
   });
 });
 
+interface Press {
+  pointerType: string;
+  button?: number;
+}
+
 describe('Canvas bend handles: another pointer is pressed', () => {
   const pane = () => document.querySelector('.react-flow__pane') as HTMLElement;
   const menuAllowed = () => fireEvent.contextMenu(pane(), { button: 2 });
   const move = (element: Element, point: { x: number; y: number }, pointerId = 1) =>
     fireEvent.pointerMove(element, { pointerId, button: -1, buttons: 1, ...client(point) });
-  const press = (element: Element, pointerId: number, pointerType: string, button = 0) =>
+  const press = (element: Element, pointerId: number, { pointerType, button = 0 }: Press) =>
     fireEvent.pointerDown(element, {
       pointerId,
       pointerType,
@@ -1291,7 +1297,7 @@ describe('Canvas bend handles: another pointer is pressed', () => {
 
       fireEvent.pointerUp(handle, { pointerId: 7, button: 0, buttons: 2 });
       expect(menuAllowed()).toBe(false);
-      press(pane(), 8, pointerType, 2);
+      press(pane(), 8, { pointerType, button: 2 });
       expect(menuAllowed()).toBe(true);
     },
   );
@@ -1301,7 +1307,7 @@ describe('Canvas bend handles: another pointer is pressed', () => {
     (pointerType) => {
       const { store, handle } = start();
 
-      press(pane(), 8, pointerType, 2);
+      press(pane(), 8, { pointerType, button: 2 });
       expect(menuAllowed()).toBe(true);
       move(handle, { x: 360, y: 240 }, 7);
       expect(bends(store)).toEqual([{ x: 120, y: 120 }, BENDS[1]]);
@@ -1314,7 +1320,7 @@ describe('Canvas bend handles: another pointer is pressed', () => {
   it('goes on, and keeps the menu off, when a finger comes down on the sheet', () => {
     const { store, handle } = start();
 
-    press(pane(), 8, 'touch');
+    press(pane(), 8, { pointerType: 'touch' });
     expect(menuAllowed()).toBe(false);
     move(handle, { x: 360, y: 240 }, 7);
     expect(bends(store)?.[0]).toEqual({ x: 360, y: 240 });
@@ -1331,7 +1337,7 @@ describe('Canvas bend handles: another pointer is pressed', () => {
       dragWithoutEnd(first, { x: 504, y: -60 });
       const plain = linePath().getAttribute('d');
 
-      press(handleAt(1), 8, pointerType);
+      press(handleAt(1), 8, { pointerType });
       expect(linePath().getAttribute('d')).not.toBe(plain);
       fireEvent.pointerUp(handleAt(1), { pointerId: 8 });
       move(first, { x: 400, y: 400 });
@@ -1388,7 +1394,7 @@ describe('bends and the limit of the sheet', () => {
   });
 });
 
-// SSD-910: the number of the sheet limit is held while this says so
+// The count of nodes beyond the sheet limit waits while the canvas says a drag is on.
 describe('Canvas bend handles: a drag that is on is told', () => {
   const start = () => {
     const store = mount();

@@ -199,28 +199,6 @@
   "src/canvas/bent-edge-cost.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 19
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/canvas/canvas-connection-end.test.tsx": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 1
-    }
-  },
-  "src/canvas/canvas-fresh-schema.test.tsx": {
-    "local/max-comment-lines": {
-      "count": 1
     }
   },
   "src/canvas/canvas-viewport.test.tsx": {
@@ -231,26 +209,11 @@
   "src/canvas/canvas-waypoints.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 17
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "src/canvas/canvas.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "src/canvas/delete-keys.test.ts": {
@@ -266,126 +229,26 @@
   "src/canvas/edge-lanes.sheet.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
     }
   },
   "src/canvas/edge-lanes.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 59
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 2
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 5
-    },
-    "max-depth": {
-      "count": 3
-    },
-    "max-params": {
-      "count": 1
+      "count": 54
     }
   },
   "src/canvas/edge-path.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 35
-    },
-    "complexity": {
-      "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 3
-    },
-    "local/max-condition-parts": {
-      "count": 8
-    },
-    "local/max-test-lines": {
-      "count": 2
-    },
-    "local/no-reduce": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 9
-    },
-    "max-depth": {
-      "count": 19
-    },
-    "max-params": {
-      "count": 8
-    }
-  },
-  "src/canvas/edge-style.test.ts": {
-    "local/no-condition-in-spread": {
-      "count": 1
-    }
-  },
-  "src/canvas/flow-edges.test.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 2
-    },
-    "local/no-reduce": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
-    }
-  },
-  "src/canvas/keep-clear.test.ts": {
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/canvas/node-moves.test.ts": {
-    "local/named-argument": {
-      "count": 41
+      "count": 33
     }
   },
   "src/canvas/palette-drop.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "complexity": {
-      "count": 2
-    },
-    "local/max-condition-parts": {
-      "count": 4
-    },
-    "max-params": {
-      "count": 4
     }
   },
   "src/canvas/schema-node.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    }
-  },
-  "src/canvas/selection-changes.test.ts": {
-    "local/named-argument": {
-      "count": 11
     }
   },
   "src/canvas/sheet-bounds.test.ts": {

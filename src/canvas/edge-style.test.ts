@@ -9,16 +9,16 @@ beforeAll(() => {
 });
 
 function createEdge(name: string | undefined, type = 'http'): SchemaEdge {
-  return {
-    id: 'e',
-    type,
-    ...(name === undefined ? {} : { name }),
-    from: { node: 'a' },
-    to: { node: 'b' },
-  } as SchemaEdge;
+  const edge = { id: 'e', type, from: { node: 'a' }, to: { node: 'b' } } as SchemaEdge;
+
+  if (name !== undefined) {
+    edge.name = name;
+  }
+
+  return edge;
 }
 
-/** The rule as it stood before the move (BASE flow-edges.ts `edgeLabel`), written out as the oracle. */
+/** The rule `edgeLabel` had while it lived in flow-edges.ts, written out as the oracle. */
 function baseLabel(edge: SchemaEdge): string {
   const name = edge.name?.trim();
 

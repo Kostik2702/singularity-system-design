@@ -6,10 +6,8 @@ import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { initI18n } from '@/i18n';
 import { mountSheet } from './fixtures-dom';
 
-// The end of a connection drag finds the node by the point where the pointer was let go. jsdom
-// cannot make React Flow raise a connection, so ReactFlow is a stub that keeps its props (as in
-// canvas-fresh-schema.test.tsx) and `elementsFromPoint`, which jsdom lacks, is a stub too: it
-// answers what the browser would list at the point.
+// jsdom cannot make React Flow raise a connection and has no `elementsFromPoint`: ReactFlow is a stub
+// that keeps its props, and `elementsFromPoint` answers what the browser would list at the point.
 const flow = vi.hoisted(() => ({ props: null as unknown }));
 
 vi.mock('@xyflow/react', async (importOriginal) => {
@@ -85,11 +83,11 @@ function touchEnd(target: Element, x = 300, y = 20): TouchEvent {
   return withTarget(event, target) as unknown as TouchEvent;
 }
 
-function endDrag(event: MouseEvent | TouchEvent, from: string | null, onHandle = false) {
+function endDrag(event: MouseEvent | TouchEvent, from: string | null, { isOnHandle = false } = {}) {
   const onConnectEnd = (flow.props as ReactFlowProps).onConnectEnd;
   const state = {
     fromNode: from === null ? null : { id: from },
-    toHandle: onHandle ? { id: 'left' } : null,
+    toHandle: isOnHandle ? { id: 'left' } : null,
   } as unknown as EndState;
 
   act(() => onConnectEnd?.(event, state));
@@ -182,7 +180,7 @@ describe('Canvas end of a connection drag finds the node by the point of the rel
     const store = mountSheet();
 
     listed = [inNode('n_ext')];
-    endDrag(mouseEnd(inNode('n_ext')), 'n_ui', true);
+    endDrag(mouseEnd(inNode('n_ext')), 'n_ui', { isOnHandle: true });
     expect(newEdges(store)).toHaveLength(0);
   });
 });

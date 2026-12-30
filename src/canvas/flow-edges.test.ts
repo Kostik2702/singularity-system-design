@@ -46,26 +46,30 @@ function only(edge: Record<string, unknown>, selected = false) {
 
 describe('toFlowEdges: the line of every type', () => {
   // written out by hand from the spec (docs/concept-and-poc-plan.md section 7), not read from the registry
-  it.each([
-    ['http', 'HTTP', 'solid', 'end'],
-    ['websocket', 'WebSocket', 'solid', 'both'],
-    ['grpc', 'gRPC', 'solid', 'end'],
-    ['async', 'Async', 'dashed', 'end'],
-    ['data', 'Data', 'solid', 'end'],
-    ['generic', 'Generic', 'solid', 'end'],
-  ])('%s: label %s, %s line, arrow at %s', (type, label, line, arrows) => {
-    const flow = only({ type });
+  const TYPES = [
+    { type: 'http', label: 'HTTP', line: 'solid', arrows: 'end' },
+    { type: 'websocket', label: 'WebSocket', line: 'solid', arrows: 'both' },
+    { type: 'grpc', label: 'gRPC', line: 'solid', arrows: 'end' },
+    { type: 'async', label: 'Async', line: 'dashed', arrows: 'end' },
+    { type: 'data', label: 'Data', line: 'solid', arrows: 'end' },
+    { type: 'generic', label: 'Generic', line: 'solid', arrows: 'end' },
+  ];
 
-    expect(flow.data?.label).toBe(label);
-    expect(flow.style?.strokeDasharray).toBe(line === 'dashed' ? EDGE_DASH : undefined);
-    expect(flow.markerEnd).toMatchObject({ type: 'arrowclosed' });
+  for (const { type, label, line, arrows } of TYPES) {
+    it(`${type}: label ${label}, ${line} line, arrow at ${arrows}`, () => {
+      const flow = only({ type });
 
-    if (arrows === 'both') {
-      expect(flow.markerStart).toMatchObject({ type: 'arrowclosed' });
-    } else {
-      expect(flow.markerStart).toBeUndefined();
-    }
-  });
+      expect(flow.data?.label).toBe(label);
+      expect(flow.style?.strokeDasharray).toBe(line === 'dashed' ? EDGE_DASH : undefined);
+      expect(flow.markerEnd).toMatchObject({ type: 'arrowclosed' });
+
+      if (arrows === 'both') {
+        expect(flow.markerStart).toMatchObject({ type: 'arrowclosed' });
+      } else {
+        expect(flow.markerStart).toBeUndefined();
+      }
+    });
+  }
 
   it('draws an unknown type as a solid line with an arrow at the end, labelled with its key', () => {
     const flow = only({ type: 'carrier-pigeon' });
@@ -172,13 +176,17 @@ describe('toFlowEdges: test contract and selection', () => {
     schema.edges.push({ id: 'e_2', type: 'http', from: { node: 'n_ext' }, to: { node: 'n_ui' } });
     const [plain, picked] = toFlowEdges(schema, new Set(['e_2', 'ghost']));
 
-    expect([plain?.selected, picked?.selected]).toEqual([false, true]);
-    expect(picked?.domAttributes).toMatchObject({ 'data-selected': 'true' });
-    expect(picked?.style?.stroke).toBe('var(--color-accent)');
-    expect(picked?.style?.strokeWidth).toBe(EDGE_STROKE_SELECTED);
-    expect(picked?.markerEnd).toMatchObject({ color: 'var(--color-accent)' });
-    expect(plain?.style?.stroke).toBe('var(--color-edge)');
-    expect(plain?.style?.stroke).not.toBe(picked?.style?.stroke);
+    if (plain === undefined || picked === undefined) {
+      throw new Error('no edge');
+    }
+
+    expect([plain.selected, picked.selected]).toEqual([false, true]);
+    expect(picked.domAttributes).toMatchObject({ 'data-selected': 'true' });
+    expect(picked.style?.stroke).toBe('var(--color-accent)');
+    expect(picked.style?.strokeWidth).toBe(EDGE_STROKE_SELECTED);
+    expect(picked.markerEnd).toMatchObject({ color: 'var(--color-accent)' });
+    expect(plain.style?.stroke).toBe('var(--color-edge)');
+    expect(plain.style?.stroke).not.toBe(picked.style?.stroke);
   });
 
   describe('the layer of names', () => {
@@ -234,8 +242,6 @@ describe('toFlowEdges: test contract and selection', () => {
     expect(toFlowEdges(schema, none)).toEqual([]);
   });
 
-  // Changed on purpose (SSD-171): the list used to ignore the waypoints of the layout; now it reads
-  // them into the data of the edge, but it still never changes the schema.
   it('reads the waypoints of the layout into the edge, and does not change the schema', () => {
     const schema = sampleSchema();
 
@@ -324,33 +330,44 @@ describe('nearestSides', () => {
   const at = (x: number, y: number) => ({ x, y });
 
   it.each([
-    ['target to the right', at(0, 0), at(240, 0), Position.Right, Position.Left],
-    ['target to the left', at(240, 0), at(0, 0), Position.Left, Position.Right],
-    ['target below', at(0, 0), at(0, 120), Position.Bottom, Position.Top],
-    ['target above', at(0, 120), at(0, 0), Position.Top, Position.Bottom],
+    [
+      'target to the right',
+      { from: at(0, 0), to: at(240, 0), source: Position.Right, target: Position.Left },
+    ],
+    [
+      'target to the left',
+      { from: at(240, 0), to: at(0, 0), source: Position.Left, target: Position.Right },
+    ],
+    [
+      'target below',
+      { from: at(0, 0), to: at(0, 120), source: Position.Bottom, target: Position.Top },
+    ],
+    [
+      'target above',
+      { from: at(0, 120), to: at(0, 0), source: Position.Top, target: Position.Bottom },
+    ],
     [
       'the gap is the same on both axes: side by side',
-      at(0, 0),
-      at(240, 120),
-      Position.Right,
-      Position.Left,
+      { from: at(0, 0), to: at(240, 120), source: Position.Right, target: Position.Left },
     ],
-    ['nodes overlap horizontally: stacked', at(0, 0), at(150, 100), Position.Bottom, Position.Top],
+    [
+      'nodes overlap horizontally: stacked',
+      { from: at(0, 0), to: at(150, 100), source: Position.Bottom, target: Position.Top },
+    ],
     [
       'more apart vertically',
-      at(0, 0),
-      at(NODE_WIDTH + 12, NODE_HEIGHT + 96),
-      Position.Bottom,
-      Position.Top,
+      {
+        from: at(0, 0),
+        to: at(NODE_WIDTH + 12, NODE_HEIGHT + 96),
+        source: Position.Bottom,
+        target: Position.Top,
+      },
     ],
     [
       'the same place (an edge the editor never creates)',
-      at(0, 0),
-      at(0, 0),
-      Position.Bottom,
-      Position.Top,
+      { from: at(0, 0), to: at(0, 0), source: Position.Bottom, target: Position.Top },
     ],
-  ])('%s', (_what, from, to, source, target) => {
+  ])('%s', (_what, { from, to, source, target }) => {
     expect(nearestSides(from, to)).toEqual({ source, target });
   });
 
@@ -368,14 +385,14 @@ describe('nearestSides', () => {
 });
 
 describe('an edge from a node to itself', () => {
-  const loop = (edge: Record<string, unknown> = {}, selected = false) => {
+  const loop = (edge: Record<string, unknown> = {}, selectedIds: string[] = []) => {
     const schema = schemaWithEdge({
       type: 'async',
       from: { node: 'n_ui' },
       to: { node: 'n_ui' },
       ...edge,
     });
-    const [flow] = toFlowEdges(schema, new Set(selected ? ['e_x'] : []));
+    const [flow] = toFlowEdges(schema, new Set(selectedIds));
 
     if (flow === undefined) {
       throw new Error('no edge');
@@ -405,8 +422,8 @@ describe('an edge from a node to itself', () => {
     expect(flow.ariaLabel).toBe('Edge Retry from Chat UI to Chat UI');
     expect(flow.style?.strokeDasharray).toBe(EDGE_DASH);
     expect(flow.markerEnd).toMatchObject({ type: 'arrowclosed' });
-    expect(loop({}, true).style?.stroke).toBe('var(--color-accent)');
-    expect(loop({}, true).domAttributes).toMatchObject({ 'data-selected': 'true' });
+    expect(loop({}, ['e_x']).style?.stroke).toBe('var(--color-accent)');
+    expect(loop({}, ['e_x']).domAttributes).toMatchObject({ 'data-selected': 'true' });
   });
 
   it('does not change the kind of an edge between two different nodes', () => {
@@ -418,16 +435,21 @@ describe('selfLoopGeometry', () => {
   // the right side and the top side of a node at the origin: where the connection points are
   const start = { x: NODE_WIDTH, y: NODE_HEIGHT / 2 };
   const end = { x: NODE_WIDTH / 2, y: 0 };
-  const corners = (path: string) =>
-    (path.match(/-?\d+(\.\d+)?/g) ?? []).map(Number).reduce<number[][]>((pairs, coordinate, i) => {
+
+  function corners(path: string): number[][] {
+    const numbers = (path.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+    const pairs: number[][] = [];
+
+    for (const [i, coordinate] of numbers.entries()) {
       if (i % 2 === 0) {
         pairs.push([coordinate]);
       } else {
         pairs[pairs.length - 1]?.push(coordinate);
       }
+    }
 
-      return pairs;
-    }, []);
+    return pairs;
+  }
 
   it('starts at the right side and ends at the top side', () => {
     const { path } = selfLoopGeometry(start, end);
