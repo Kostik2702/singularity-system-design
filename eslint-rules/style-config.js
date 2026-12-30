@@ -2,6 +2,7 @@
 import path from 'node:path';
 import awaitInCondition from './await-in-condition.js';
 import blankAroundBlockCall from './blank-around-block-call.js';
+import blankAroundDeclaration from './blank-around-declaration.js';
 import commentRules from './comment-rules.js';
 import importRules, { PARENT_PATH } from './import-rules.js';
 import innerAssign from './inner-assign.js';
@@ -33,6 +34,7 @@ export const STYLE_RULES = {
   'letter-number': letterNumber,
   'yes-no-value': yesNoValue,
   'blank-around-block-call': blankAroundBlockCall,
+  'blank-around-declaration': blankAroundDeclaration,
   'test-text': testText,
 };
 
@@ -262,6 +264,11 @@ function wholeNames(root) {
 export function styleConfig({ root, testFiles }) {
   return [
     EVERY_FILE,
+    {
+      files: EVERY_FILE.files,
+      ignores: ['tests/window/**'],
+      rules: { 'local/blank-around-declaration': 'error' },
+    },
     typedFiles(root),
     ...wholeNames(root),
     { files: ['**/*.{tsx,jsx}'], rules: { 'local/one-component': 'error' } },

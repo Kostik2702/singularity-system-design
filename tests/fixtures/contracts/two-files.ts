@@ -6,6 +6,7 @@ import { fileText, type World } from '@tests/e2e/contracts/support/world';
 import { createHttpEntry } from '@/model/fixtures-contracts';
 
 export type UnknownRecord = Record<string, unknown> & { id: string };
+
 export interface ContractsFile {
   formatVersion?: number;
   schemaId?: string;
@@ -183,6 +184,7 @@ export const LYING_BAR = {
   uk: (path: string) =>
     `У файлі контрактів були контракти зв’язків, яких немає у відкритій схемі. Попередній файл збережено поруч як ${path}; записано контракти із застосунку.`,
 } as const;
+
 /** One copy with the text `was`, and the bar with its full path; no red bar. */
 export async function keptBeside(
   page: Page,

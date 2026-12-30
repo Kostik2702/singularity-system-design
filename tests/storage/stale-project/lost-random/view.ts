@@ -24,6 +24,7 @@ export interface Said {
   isRepeated?: true;
   error?: { code: string; isSchemaLost?: true; isSchemaWritten?: true; hasSchemaMoved?: true };
 }
+
 export type Counts = Record<string, number>;
 
 export function isBackup(path: string) {

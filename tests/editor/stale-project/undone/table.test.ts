@@ -33,6 +33,7 @@ interface Row {
   isAutosaveOn: boolean;
   loss: (typeof LOSSES)[number];
 }
+
 const rows = LOSSES.flatMap((loss) =>
   EDITS.flatMap((edit) =>
     [false, true].flatMap((isAutosaveOn) =>

@@ -38,6 +38,7 @@ type Node = {
   description?: string;
   props?: RawRecord;
 } & RawRecord;
+
 export interface Doc {
   formatVersion: number;
   id: string;

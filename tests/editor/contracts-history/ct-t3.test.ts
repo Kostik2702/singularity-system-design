@@ -404,12 +404,14 @@ describe(`eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
 // Gaps around the merge window, in a run long enough to evict history entries.
 
 type Snap = Record<string, string | undefined>;
+
 interface ModelEntry {
   key: string | null;
   time: number;
   before: Snap;
   after: Snap;
 }
+
 const KEYS = [
   'e_auth/c_tok/description',
   'e_auth/c_tok/title',

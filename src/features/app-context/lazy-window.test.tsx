@@ -13,6 +13,7 @@ afterEach(cleanup);
 interface Code {
   body: string;
 }
+
 const CODE: Code = { body: 'The window itself' };
 
 /** A code that comes, or does not, when the test says so. One function for all the reads, as an `import()`. */

@@ -72,6 +72,7 @@ function sheetCount(page: Page) {
 interface Doc {
   edges: Record<string, Record<string, unknown>[]>;
 }
+
 interface Sheet {
   edges: { id: string; contractCount?: number }[];
 }

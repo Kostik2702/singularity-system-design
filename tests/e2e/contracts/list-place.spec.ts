@@ -50,6 +50,7 @@ interface Box {
   top: number;
   bottom: number;
 }
+
 interface Seen {
   scroll: number;
   scrollable: number;

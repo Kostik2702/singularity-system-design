@@ -3,6 +3,7 @@ import { BIG, MARK_KEY } from './documents';
 import type { Spelled, Kit } from './random-values';
 
 export type Fault = 'syntax' | 'key' | 'newer' | 'shape' | 'reference' | 'id' | null;
+
 export interface Sample extends Spelled {
   /** What the reader must say: `outcome` of the file, the warnings of an opened one sorted. */
   outcome: string[];

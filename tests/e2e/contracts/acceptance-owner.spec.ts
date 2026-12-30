@@ -13,6 +13,7 @@ test.use({ locale: 'ru-RU' });
 test.describe.configure({ timeout: 180_000 });
 
 type UnknownRecord = Record<string, unknown> & { id: string };
+
 interface ContractsFile {
   edges: Record<string, UnknownRecord[]>;
 }

@@ -48,6 +48,7 @@ interface Seen {
   x: number;
   y: number;
 }
+
 let errors: string[] = [];
 
 test.beforeEach(async ({ page }) => {

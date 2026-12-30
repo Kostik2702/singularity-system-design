@@ -432,6 +432,7 @@ export interface Seed {
   hasContracts?: boolean;
   more?: Record<string, unknown>;
 }
+
 export const SCHEMA_X: Seed = { id: 'sch_x', name: 'x', file: 'schemas/x.json' };
 export const SCHEMA_Z: Seed = { id: 'sch_z', name: 'z', file: 'schemas/z.json' };
 export const SCHEMA_A: Seed = { id: 'sch_a', name: 'a', file: 'schemas/a.json' };
@@ -519,6 +520,7 @@ export function part(snap: Record<string, string>, names: readonly string[]) {
 }
 
 export const OF_Y = ['schemas/x.json', 'schemas/x.contracts.json'] as const;
+
 export function without(snap: Record<string, string>, ...names: string[]) {
   return Object.fromEntries(Object.entries(snap).filter(([key]) => !names.includes(key)));
 }

@@ -10,6 +10,7 @@ import { editContractTitle } from './test-support';
 // Contracts that did not go beside the returned record of the schema stay unsaved until a write of them.
 
 type Store = ReturnType<typeof readyStore>['store'];
+
 /** One answer of a save: resolves with `ok`, or rejects with an error that carries `fail`. */
 interface Step {
   ok?: object;

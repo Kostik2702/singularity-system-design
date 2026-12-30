@@ -93,6 +93,7 @@ async function openChain(page: Page, theme: ThemeChoice): Promise<Locator> {
 }
 
 type End = 'left' | 'right';
+
 interface Head {
   end: End;
   /** Painted share of a column near the base, in the middle and near the tip, if the tip points to `end` */
@@ -100,6 +101,7 @@ interface Head {
   /** Points inside the triangle, without its antialiased edge */
   colors: string[];
 }
+
 interface Arrow {
   isDashed: boolean;
   /** Painted points of the line, away from the heads */
@@ -117,6 +119,7 @@ interface FoundLine {
   isDashed: boolean;
   heads: { x: number; y: number; width: number; height: number }[];
 }
+
 interface Shot {
   /** A PNG of the area of one line, in base64 */
   base64: string;

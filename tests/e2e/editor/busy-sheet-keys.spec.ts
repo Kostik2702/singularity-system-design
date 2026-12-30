@@ -174,6 +174,7 @@ interface Row {
   /** Waits for the operation to end and comes back to the sheet of the first diagram. */
   back(page: Page): Promise<void>;
 }
+
 const stays = expectIdle;
 
 function returnsTo(name: string) {

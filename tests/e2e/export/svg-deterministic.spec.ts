@@ -21,6 +21,7 @@ interface Node {
   type: string;
   name: string;
 }
+
 interface Edge {
   id: string;
   type: string;

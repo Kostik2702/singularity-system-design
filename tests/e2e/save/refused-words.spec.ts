@@ -71,6 +71,7 @@ interface Paths {
   schemaPath: string;
   contractsPath: string;
 }
+
 interface Start {
   language: Language;
   autosave: boolean;

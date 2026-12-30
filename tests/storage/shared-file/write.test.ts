@@ -38,6 +38,7 @@ interface Answer {
   ok: boolean;
   error?: { code: string };
 }
+
 type Act = (one: Window) => Promise<Answer>;
 
 /** The shared file and `project.json` as the application opens them now: no word of a file with several entries. */

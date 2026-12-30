@@ -45,6 +45,7 @@ export type Outside = (typeof OUTSIDE)[number];
 const HANDS = ['sheet', 'field', 'reverse', 'undo', 'save'] as const;
 
 export type Hand = (typeof HANDS)[number];
+
 export interface Step {
   kind: Kind;
   between?: Outside;

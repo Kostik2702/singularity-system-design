@@ -27,6 +27,7 @@ interface Ids {
   alpha: string;
   beta: string;
 }
+
 const COPY = /\.contracts\.\d{8}T\d{6}Z(-\d+)?\.bak\.json$/;
 
 function manifestPath(world: World) {

@@ -25,6 +25,7 @@ interface TestWindow {
   closer: string;
   dialog: string;
 }
+
 const WINS: TestWindow[] = [
   { title: 'settings', opener: 'btn-settings', closer: 'settings-done', dialog: 'settings-done' },
   { title: 'export', opener: 'btn-export', closer: 'export-cancel', dialog: 'export-dialog' },

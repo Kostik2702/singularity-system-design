@@ -31,6 +31,7 @@ interface TestWindow {
   open: (page: Page) => Promise<void>;
   close: (page: Page) => Promise<void>;
 }
+
 const WINDOWS: TestWindow[] = [
   { name: 'the settings dialog', open: (page) => openSettings(page), close: closeSettings },
   {

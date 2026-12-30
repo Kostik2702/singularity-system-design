@@ -3,6 +3,7 @@ import type { ProjectSession } from '@/common/types/features/editor/session/proj
 import { useReversalGate, useSessionCommands } from '@/features/editor/screen/use-session-commands';
 
 export type Commands = ReturnType<typeof useSessionCommands>;
+
 export interface SheetProps {
   model: ProjectSession;
   /** The commands of the open sheet as they are after every draw. */

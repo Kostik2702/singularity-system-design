@@ -35,6 +35,7 @@ interface Cargo {
   /** What the source allows: 1 copy, 2 link, 16 move. */
   dragOperationsMask: number;
 }
+
 interface Seen {
   type: string;
   isRefused: boolean;

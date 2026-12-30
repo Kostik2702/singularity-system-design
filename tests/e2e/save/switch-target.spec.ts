@@ -151,6 +151,7 @@ interface WatchedSheet {
   only: { files: string[]; gone: string[] };
   has: Holds;
 }
+
 type Holds = (...types: string[]) => () => Promise<boolean>;
 
 async function watchedSheet(page: Page, open: string): Promise<WatchedSheet> {

@@ -6,6 +6,7 @@ import { type FailureMarks, WriteFailure } from './fixtures-failure';
 import { editContractTitle } from './test-support';
 
 type Store = ReturnType<typeof readyStore>['store'];
+
 /** One answer of a save: resolves with `ok`, or rejects with an error that carries `fail`. */
 interface Step {
   ok?: object;

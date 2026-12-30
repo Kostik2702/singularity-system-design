@@ -81,6 +81,7 @@ interface Case {
   title: string;
   open(page: Page, name: string): Promise<void>;
 }
+
 const DELETE: Case = {
   title: 'Delete diagram',
   open: async (page, name) => {

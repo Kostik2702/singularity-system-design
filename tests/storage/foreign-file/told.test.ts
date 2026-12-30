@@ -88,6 +88,7 @@ type Row = [
   keyof typeof import('./texts').APPROVED,
   string?,
 ];
+
 const FOREIGN_FILE_ROWS: Row[] = [
   ['whole B', inSchemaA(whole(SCHEMA_B.id, 'в файле')), 'schemaFileForeign', 'Оплата'],
   ['broken B', inSchemaA(broken(SCHEMA_B.id, 'в файле')), 'schemaFileForeign', 'Оплата'],

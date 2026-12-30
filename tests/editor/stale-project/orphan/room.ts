@@ -21,6 +21,7 @@ export async function sweepRooms(): Promise<void> {
 }
 
 export type Edges = Record<string, object[]>;
+
 export function createCall(id: string, title = id): object {
   return {
     id,
@@ -34,6 +35,7 @@ export function createCall(id: string, title = id): object {
 
 /** `e1` is an edge of the open sheet, `e2` is not. */
 export const BOTH: Edges = { e1: [createCall('c1')], e2: [createCall('c2')] };
+
 export function fileOf(edges: Edges, schemaId = SCHEMA_X.id, extra: object = {}): string {
   return toJsonText({ formatVersion: 1, schemaId, edges, ...extra });
 }

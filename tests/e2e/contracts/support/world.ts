@@ -19,6 +19,7 @@ export interface WorldNode {
   x?: number;
   y?: number;
 }
+
 export interface WorldEdge {
   id: string;
   type: string;
@@ -27,6 +28,7 @@ export interface WorldEdge {
   /** The count in the schema index; by default the number of `contracts[id]` */
   count?: number;
 }
+
 export interface World {
   nodes: WorldNode[];
   edges: WorldEdge[];

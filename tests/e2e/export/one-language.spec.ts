@@ -19,6 +19,7 @@ import {
 test.use({ locale: 'en-US' });
 
 type Scope = 'currentDiagram' | 'wholeProject';
+
 interface Tree {
   [key: string]: string | Tree;
 }

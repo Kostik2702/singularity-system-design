@@ -27,10 +27,12 @@ import {
 
 type Pack = 'ru' | 'uk';
 type Answer = 'serve' | 'hold' | 'refuse';
+
 interface Shown {
   text: string;
   language: string;
 }
+
 type Recorded = Window & { __SHOWN__: Shown[] };
 
 const PACKS: Pack[] = ['ru', 'uk'];

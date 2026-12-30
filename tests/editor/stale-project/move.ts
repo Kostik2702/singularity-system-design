@@ -155,6 +155,7 @@ export const discardBy = {
     await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
   },
 };
+
 /** Leaves for the projects without a question. */
 export async function leaveQuietly(stage: Stage): Promise<void> {
   stage.session.leave();
@@ -208,6 +209,7 @@ interface Contents {
   };
   layout: { nodes: { n_1: { x: number } } };
 }
+
 /** The JSON of a file of the project; that it is there is asked first. */
 export async function jsonAt(stage: Stage, file: string): Promise<Contents> {
   expect(await stage.world.has(file), `${file} is there`).toBe(true);

@@ -25,6 +25,7 @@ export const APPROVED = {
 } as const;
 
 export const LANGUAGES: readonly Language[] = ['ru', 'en', 'uk'];
+
 export function say(
   key: keyof typeof APPROVED,
   language: Language,

@@ -29,6 +29,7 @@ interface World {
   dir: string;
   schemas: string;
 }
+
 const worlds: Backend[] = [];
 
 afterEach(async () => {

@@ -11,6 +11,7 @@ export interface SheetNode extends Point {
   id: string;
   type?: string;
 }
+
 export interface SheetEdge {
   id: string;
   from: string;
@@ -18,10 +19,12 @@ export interface SheetEdge {
   name?: string;
   bends?: Point[];
 }
+
 export interface Sheet {
   nodes: SheetNode[];
   edges?: SheetEdge[];
 }
+
 interface Layout {
   nodes: Record<string, Point>;
   edges: Record<string, { waypoints: Point[] }>;

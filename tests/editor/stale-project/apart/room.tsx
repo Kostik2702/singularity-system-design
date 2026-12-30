@@ -81,6 +81,7 @@ export const DELETE: Record<Language, string> = {
   en: 'Delete diagram',
   uk: 'Видалити схему',
 };
+
 export function barText(name: string) {
   return `Схему «${name}» убрали из проекта вне этого окна. Она открыта только здесь и исчезнет, если уйти без сохранения.`;
 }
@@ -241,6 +242,7 @@ export async function enter(options: Options = {}) {
 }
 
 export type Room = Awaited<ReturnType<typeof enter>>;
+
 export function shut(): void {
   stop();
   cleanup();
@@ -272,6 +274,7 @@ export async function takeOut(world: World, ...gone: Seed[]) {
 }
 
 export type Taken = Awaited<ReturnType<typeof takeOut>>;
+
 /** Brings back: what was taken lies there again, first in the list; `change` makes other sheets of them. */
 export async function putBack(
   world: World,
@@ -290,6 +293,7 @@ export async function putBack(
 
 /** Another schema with an entry of its own, laid where X was. */
 export const SCHEMA_W: RawEntry = { id: 'sch_w', file: SCHEMA_X.file, name: 'Склад' };
+
 export async function laySchemaW(world: World): Promise<string> {
   const content = toJsonText(schemaOf(SCHEMA_W.id, SCHEMA_W.name, 'of W'));
 

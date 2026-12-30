@@ -212,6 +212,7 @@ interface Answer {
   error?: { code: string; path?: string };
   isWritten?: boolean;
 }
+
 export type Act = (one: Window) => Promise<Answer>;
 /** The ten actions on an open window. */
 export const ACTS: Record<string, Act> = {
@@ -226,6 +227,7 @@ export const ACTS: Record<string, Act> = {
   'writes the contracts of Z': (one) => one.contracts(SCHEMA_Z.id, '/edit'),
   'starts the contracts of X over': (one) => one.startOver(SCHEMA_X.id),
 };
+
 export function ofContracts(label: string) {
   return label.includes('contracts');
 }

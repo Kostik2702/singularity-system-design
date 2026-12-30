@@ -45,6 +45,7 @@ interface Window {
   open: (page: Page) => Promise<void>;
   dialog: string;
 }
+
 const WINDOWS: Window[] = [
   { name: 'export dialog', open: openExportDialog, dialog: 'export-dialog' },
   {

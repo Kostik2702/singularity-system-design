@@ -245,6 +245,7 @@ interface Places {
   beta: Point;
   bend: Point | null;
 }
+
 type Grip = Awaited<ReturnType<typeof grab>>;
 
 async function placesBefore(page: Page, what: Thing): Promise<Places> {
@@ -598,6 +599,7 @@ interface Answering {
   grip: Grip;
   text: string;
 }
+
 interface Leaving {
   reply: string;
   text: string;

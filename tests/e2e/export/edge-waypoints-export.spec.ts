@@ -157,6 +157,7 @@ interface Run {
   line: number;
   cover: number;
 }
+
 interface Scan {
   width: number;
   height: number;

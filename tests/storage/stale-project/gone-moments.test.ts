@@ -23,6 +23,7 @@ interface Kept {
   manifest: string;
   sheet: string;
 }
+
 /** The folder with respect to Y; every state is laid from the whole one. */
 const STATES: Record<string, (world: World) => Promise<void>> = {
   whole: async () => undefined,

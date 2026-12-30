@@ -275,6 +275,7 @@ interface Answer {
   aside?: string | null;
   isLost?: boolean;
 }
+
 interface Op {
   table: Table;
   act: (one: Window) => Promise<Answer>;

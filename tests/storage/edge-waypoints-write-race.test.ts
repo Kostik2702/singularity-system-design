@@ -15,6 +15,7 @@ interface Point extends Record<string, unknown> {
   x: number;
   y: number;
 }
+
 const FIXTURE = readFixture('good', 'edge-waypoints.schema.json');
 const EDGE = 'e_1';
 

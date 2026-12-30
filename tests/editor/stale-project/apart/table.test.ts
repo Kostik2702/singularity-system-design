@@ -37,6 +37,7 @@ interface Row {
   isLoaded: boolean;
   how: 'button' | 'Ctrl+S';
 }
+
 const DAMAGED = '<<<<<<< HEAD\n{"id": "sch_x"\n=======\n';
 /** More calls than any save makes. A circle in memory never lets a timer run, so it has to be broken from inside. */
 const MOST = 400;

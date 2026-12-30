@@ -81,6 +81,7 @@ interface Case {
   middle?: (scene: Scene) => () => Promise<void>;
   before?: (scene: Scene) => Promise<void>;
 }
+
 const CASES: Record<string, Case> = {
   ...Object.fromEntries(Object.entries(ACTS).map(([label, act]) => [label, { act }])),
   'writes the contracts of X, copying what lies there': {

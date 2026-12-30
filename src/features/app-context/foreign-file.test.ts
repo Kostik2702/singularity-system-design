@@ -45,6 +45,7 @@ interface Entry {
   file: string;
   name: string;
 }
+
 type Stage = Awaited<ReturnType<typeof createStage>>;
 
 /** A whole JSON with its own id whose edge points nowhere. */

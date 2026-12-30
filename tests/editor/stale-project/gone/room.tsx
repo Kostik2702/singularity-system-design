@@ -61,6 +61,7 @@ export interface Options {
   language?: Language;
   prepare?: (at: World) => Promise<unknown>;
 }
+
 interface SettingsOfRun {
   kind: Options['kind'];
   autosave: boolean;
@@ -119,6 +120,7 @@ export async function enter(options: Options = {}) {
 }
 
 export type Room = Awaited<ReturnType<typeof enter>>;
+
 export async function shut(): Promise<void> {
   cleanup();
   // A row that held the focus answers its removal two timer turns later (schema-list.tsx): not after the DOM is gone

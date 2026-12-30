@@ -114,6 +114,7 @@ interface Probe {
   log: string[];
   decodedAt: number;
 }
+
 interface Probed {
   probe899: Probe;
 }

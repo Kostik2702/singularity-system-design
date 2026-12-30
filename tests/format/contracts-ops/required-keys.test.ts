@@ -27,6 +27,7 @@ interface ZodSchema {
   _zod: { def: Record<string, unknown> };
   safeParse: (value: unknown) => { success: boolean };
 }
+
 type Step = string | number | { id: string };
 const SCHEMAS: Record<string, ZodSchema> = {
   http: HttpContractSchema as unknown as ZodSchema,

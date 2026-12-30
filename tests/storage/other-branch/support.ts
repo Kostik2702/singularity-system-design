@@ -49,6 +49,7 @@ export function theirs(schemaId: string, tag = 'feature'): Uint8Array {
 }
 
 export const FILE_F = theirs(SCHEMA_F.id);
+
 export function pathsOf(doc: { edges: Record<string, unknown> }): string[] {
   return Object.values(doc.edges).flatMap((list) =>
     (list as { path: string }[]).map((contract) => contract.path),

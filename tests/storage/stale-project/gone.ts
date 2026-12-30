@@ -15,6 +15,7 @@ export const SCHEMA_V: Seed = { id: 'sch_v', name: 'Возвраты', file: 'sc
 /** Another schema, not of the window. */
 export const SCHEMA_Q: Seed = { id: 'sch_q', name: 'Чужая', file: 'schemas/y.json' };
 export const MANIFEST = 'project.json';
+
 export function contractsAt(one: Seed): string {
   return one.file.replace(/\.json$/, '.contracts.json');
 }

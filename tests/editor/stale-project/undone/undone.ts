@@ -17,6 +17,7 @@ export { SCHEMA_D, MANIFEST, SCHEMA_X, CONTRACTS_PATH_X, SCHEMA_Z, mine, redo, t
 export type { Stage };
 
 export type Options = NonNullable<Parameters<typeof edited>[0]>;
+
 /** X, Z and D; the contracts of X are loaded, read "loaded" and were saved by this window. */
 export function three(options: Options = {}): Promise<Stage> {
   options.seeds ??= [SCHEMA_X, SCHEMA_Z, SCHEMA_D];
@@ -29,6 +30,7 @@ export const ACTIONS: Record<string, (stage: Stage) => Promise<unknown>> = {
   'renames Z': (stage) => stage.session.rename(SCHEMA_Z.id, 'New'),
   'deletes D': (stage) => stage.session.remove(SCHEMA_D.id),
 };
+
 /** The record and the contracts are gone, a contract is edited, X is renamed: the record is back. */
 export async function returned(options: Options = {}): Promise<Stage> {
   const stage = await three(options);
@@ -120,6 +122,7 @@ export const LIES: Record<string, (own: string) => string | null> = {
   'contracts of X without one contract': () =>
     toJsonText({ ...contractsOf(SCHEMA_X.id), edges: {} }),
 };
+
 export async function lay(stage: Stage, content: string | null): Promise<void> {
   if (content === null) {
     const isThere = await stage.world.has(CONTRACTS_PATH_X);

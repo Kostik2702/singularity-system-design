@@ -13,11 +13,13 @@ test.use({ locale: 'en-US', deviceScaleFactor: SCALE });
 const SYSTEM = ['ButtonText', 'Canvas', 'Highlight', 'HighlightText', 'GrayText'] as const;
 
 type System = (typeof SYSTEM)[number];
+
 interface Paint {
   frame: System;
   track: System;
   thumb: System;
 }
+
 const ON: Paint = { frame: 'Highlight', track: 'Highlight', thumb: 'HighlightText' };
 const OFF: Paint = { frame: 'ButtonText', track: 'Canvas', thumb: 'ButtonText' };
 const DISABLED: Paint = { frame: 'GrayText', track: 'Canvas', thumb: 'GrayText' };

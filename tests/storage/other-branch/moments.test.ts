@@ -35,6 +35,7 @@ interface Case {
   lost: string[];
   place?: string;
 }
+
 const COPYING = ['list schemas', `writeBytes ${COPY}`, `writeText ${PLACE}`];
 
 function write(one: Window, base: ContractsBase) {

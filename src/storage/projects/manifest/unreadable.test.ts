@@ -49,6 +49,7 @@ async function setup(): Promise<Fixture> {
 const MUTATIONS: StorageOp[] = ['writeText', 'writeBytes', 'mkdir', 'remove', 'removeEmptyDir'];
 
 type Reason = 'corrupt' | 'newer_version' | 'io';
+
 interface Breakage {
   name: string;
   reason: Reason;

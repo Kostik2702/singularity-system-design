@@ -26,6 +26,7 @@ import { createHttpEntry } from '@/model/fixtures-contracts';
 import { canon, createDoc as initialDoc, buildSchema as initialSchema } from './support';
 
 type Part = 'schema' | 'contracts';
+
 interface ModelEntry {
   before: { schema: SchemaFile; doc: ContractsFile | null };
   after: { schema: SchemaFile; doc: ContractsFile | null };
@@ -97,6 +98,7 @@ interface Parts {
   schema: SchemaFile;
   doc: ContractsFile | null;
 }
+
 type Phase = 'unloaded' | 'loading' | 'ready' | 'blocked';
 
 interface Stats {

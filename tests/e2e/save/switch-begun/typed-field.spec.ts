@@ -53,6 +53,7 @@ interface Survived {
   same: () => Promise<boolean>;
   frames: Frames;
 }
+
 interface Confirmed {
   name: string;
   total: number;

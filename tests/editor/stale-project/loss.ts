@@ -18,6 +18,7 @@ export type { Stage };
 /** `files`: both files of X are erased, its entry stays; `whole`: the entry goes too. */
 export type Loss = 'files' | 'whole';
 export const LOSSES: Loss[] = ['files', 'whole'];
+
 export async function lose(stage: Stage, loss: Loss): Promise<void> {
   if (loss === 'whole') {
     return takeOut(stage);
@@ -124,6 +125,7 @@ export async function comesBack(stage: Stage, contracts: string | null = 'theirs
 /** The return of X was refused by the disk: the edit «t1» stands, or was undone at the moment given. */
 export type When =
   'the contracts are written' | 'the sheet is written' | 'after the refusal' | null;
+
 export async function refused(stage: Stage, loss: Loss, when: When): Promise<void> {
   stage.retitle('t1');
   refuseSheet(stage);

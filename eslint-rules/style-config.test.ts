@@ -61,6 +61,13 @@ const BLOCK_CALL_PROBES: Probe[] = BLOCK_CALL_PAIRS.flatMap((pair): Probe[] =>
   EVERY_KIND.map((file): Probe => ['local/blank-around-block-call', file, pair]),
 );
 
+/** A declaration glued to its neighbour, then the same code apart. */
+const DECLARATION_PROBES: Probe[] = EVERY_KIND.map((file): Probe => [
+  'local/blank-around-declaration',
+  file,
+  ['one();\nexport function f() {}', 'one();\n\nexport function f() {}'],
+]);
+
 /** A comment that starts with a small letter, then one that the rule takes. */
 const CAPITAL_PAIRS: [string, string][] = [
   ['// why', '// Why'],
@@ -235,6 +242,7 @@ const PROBES: Probe[] = [
     ["save();\nimport a from '@/a';\nsave(a);", "import a from '@/a';\nsave(a);"],
   ],
   ...BLOCK_CALL_PROBES,
+  ...DECLARATION_PROBES,
   ...CAPITAL_PROBES,
 ];
 
@@ -290,6 +298,15 @@ describe('the style checks of the config', { timeout: TYPED_LINT_TIMEOUT }, () =
     const config = await eslint.calculateConfigForFile(path.join(root, file));
 
     expect(config?.rules?.['local/max-helper-lines']?.[0]).toBe(severity);
+  });
+
+  it.each([
+    ['tests/window/page-crash.mjs', undefined],
+    ['tests/e2e/platform/support.ts', 2],
+  ])('gives the blank lines around declarations in %s the severity %s', async (file, severity) => {
+    const config = await eslint.calculateConfigForFile(path.join(root, file));
+
+    expect(config?.rules?.['local/blank-around-declaration']?.[0]).toBe(severity);
   });
 
   // Read from the config: the probe holds for a file that is not there yet

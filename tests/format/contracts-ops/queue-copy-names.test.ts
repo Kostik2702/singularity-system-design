@@ -89,6 +89,7 @@ interface CopyOf {
   contractId?: string;
   edgeId?: string;
 }
+
 interface CopyExtra {
   titleSuffix?: string;
   queueNameSuffix?: string;

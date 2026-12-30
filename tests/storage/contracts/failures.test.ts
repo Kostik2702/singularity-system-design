@@ -116,6 +116,7 @@ interface World {
   schemaA: SchemaFile;
   contractsPathA: string;
 }
+
 const backends: Backend[] = [];
 
 afterEach(async () => {

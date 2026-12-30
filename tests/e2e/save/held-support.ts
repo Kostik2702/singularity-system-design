@@ -18,6 +18,7 @@ interface Held {
   names: string[];
   read(): string;
 }
+
 interface HeldPage {
   __HELD__: Held;
 }
@@ -310,6 +311,7 @@ export function focusAt(page: Page) {
 export const OTHER_DIAGRAM_ONE = 'Diagram 1';
 export const DIAGRAM_X = 'Diagram 2';
 export const FLOW_THREE = 'Flow 3';
+
 export async function openSecond(page: Page, total = 2): Promise<void> {
   await start(page, { total });
   await choose(page, DIAGRAM_X);
@@ -372,6 +374,7 @@ interface Frame {
   window: string;
   top: number;
 }
+
 export async function watch(page: Page): Promise<() => Promise<Frame[]>> {
   await page.evaluate(() => {
     const seen = new Set<string>();

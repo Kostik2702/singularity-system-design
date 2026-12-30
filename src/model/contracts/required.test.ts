@@ -38,6 +38,7 @@ const SCHEMAS: Record<ContractFormKey, zod.ZodMiniType> = {
 };
 
 type Step = string | { id: string };
+
 interface UnknownObject {
   path: Step[];
   shape: Record<string, zod.ZodMiniType>;

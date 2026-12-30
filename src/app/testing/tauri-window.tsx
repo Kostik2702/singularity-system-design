@@ -6,6 +6,7 @@ import { initI18n } from '@/i18n';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { sheet } from './failing-canvas';
+
 export interface Command {
   accept(): void;
   refuse(error?: unknown): void;

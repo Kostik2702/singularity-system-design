@@ -84,6 +84,7 @@ export type Fake = Window & {
   __FAKE_TAURI__: { destroyed: number; put(path: string, text: string): void };
   __TAURI_INTERNALS__: { invoke(command: string, args: unknown): Promise<unknown> };
 };
+
 export function destroyed(page: Page) {
   return page.evaluate(() => (window as unknown as Fake).__FAKE_TAURI__.destroyed);
 }

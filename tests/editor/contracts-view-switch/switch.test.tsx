@@ -23,6 +23,7 @@ interface Viewport {
   y: number;
   zoom: number;
 }
+
 // What `Canvas` was given each time it was drawn, and the viewport the sheet reports at the moment of the entry.
 const probe: {
   store: EditorStore | null;

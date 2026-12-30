@@ -82,6 +82,7 @@ export interface Gate {
   release(): void;
   set(mode: 'hold' | 'abort' | 'pass'): void;
 }
+
 /** The locale file waits until `release()`; `abort` refuses it, `pass` lets it through at once. */
 export async function gate(
   page: Page,
@@ -129,11 +130,13 @@ export interface Frame {
   /** The first entry into "Contracts": from the press to the first frame with the view, with no text on the page. */
   isBlank: boolean;
 }
+
 interface Watch {
   frames: Frame[];
   languages: string[];
   focused: string[];
 }
+
 type Watched = Window & { __watch?: Watch };
 
 /**

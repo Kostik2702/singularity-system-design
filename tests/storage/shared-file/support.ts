@@ -26,6 +26,7 @@ export const SCHEMA_Z: Seed = {
   hasContracts: false,
 };
 export const SCHEMA_Y: Seed = { id: 'sch_y', name: 'Оплата', file: SHARED, hasContracts: false };
+
 /** One more schema with an id and a file of its own. */
 export function createSeed(id: string, name: string, file = `schemas/${id}.json`): Seed {
   return {
@@ -56,6 +57,7 @@ export interface Shop {
   /** What lies in the shared file: the sheet of a schema, or a text; `null`: no file. */
   inside?: Pick<Seed, 'id'> | string | null;
 }
+
 export async function put(
   world: World,
   inside: Shop['inside'],

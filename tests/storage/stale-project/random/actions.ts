@@ -35,6 +35,7 @@ export const ROOT = 'change the root';
 
 export type WindowKind = (typeof MORE_WINDOW_ACTIONS)[number];
 export type Kind = WindowKind | (typeof OUTSIDE)[number] | (typeof INSIDE)[number] | typeof ROOT;
+
 /**
  * Everything random of an action is drawn before the run, so a run without some of its actions is still the same run.
  */
@@ -51,6 +52,7 @@ export interface Action {
    */
   mid?: { act: Action; when: 'before' | 'after' };
 }
+
 const NAMES = ['x', 'x', 'x', 'y'];
 
 export function draw(random: () => number, kinds: readonly Kind[], windows: number): Action {
@@ -76,10 +78,12 @@ export interface Stats {
   /** Operations that ended well in a window whose root was not the one on the disk. */
   staleRoots: number;
 }
+
 /** The root the other program left last, kept by the test itself: without `updatedAt` and the entries. */
 export interface Theirs {
   root: Record<string, unknown>;
 }
+
 const UNKNOWN = ['team', 'gone', 'constructor', 'Name', '\u00e9'];
 const VALUES = [null, 0, '', 'text', [1], { deep: 1 }, false];
 
