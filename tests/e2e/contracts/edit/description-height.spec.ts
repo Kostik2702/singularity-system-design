@@ -517,7 +517,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`border, hover and focus match the name field, ${theme} theme`, async ({ page }, info) => {
     await openEdit(page, bodyOf([lines(3), 'x']), WIDE);
     await page.getByRole('button', { name: 'Back to list' }).click();
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await setTheme(page, theme);
     await byTestId(page, 'contracts-entry').click();
     await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();

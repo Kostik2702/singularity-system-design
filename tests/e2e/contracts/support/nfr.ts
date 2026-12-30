@@ -428,6 +428,6 @@ export async function putPair(
 }
 
 export async function backToFullSheet(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await page.getByRole('button', { name: 'Back to diagram' }).click();
   await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });
 }

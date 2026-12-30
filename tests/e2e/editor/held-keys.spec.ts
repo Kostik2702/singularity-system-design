@@ -106,7 +106,7 @@ test.describe('the delete question opens once', () => {
         await schemaItem(page, FIRST_SCHEMA).click();
         await selectEdge(page, 'Web App', 'Auth Service');
         await enterContracts(page);
-        await button(page, 'Back to schema').first().click();
+        await button(page, 'Back to diagram').first().click();
         await expect(byTestId(page, 'contracts-entry')).toBeFocused();
         await schemaItem(page, 'X').click();
         await expect(schemaItem(page, 'X')).toHaveAttribute('data-active', 'true');
@@ -260,11 +260,11 @@ test.describe('the screen changed under a held Enter', () => {
     await expect(level(page)).toHaveAttribute('data-level', 'detail');
   });
 
-  test('"Back to schema": the sheet is open, the contracts did not reopen', async ({ page }) => {
+  test('"Back to diagram": the sheet is open, the contracts did not reopen', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await selectEdge(page, 'Web App', 'Auth Service');
     await enterContracts(page);
-    await button(page, 'Back to schema').first().focus();
+    await button(page, 'Back to diagram').first().focus();
     await page.keyboard.down('Enter');
     await expect(entry(page)).toBeFocused();
     await press(page, 'Enter', 5);

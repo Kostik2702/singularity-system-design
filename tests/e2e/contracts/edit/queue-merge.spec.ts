@@ -264,14 +264,14 @@ test.describe('the draft is not lost', () => {
     await expect(byTestId(page, 'contract-detail')).toContainText('Order created L');
   });
 
-  test('"Back to schema" while typing: text in the file', async ({ page }) => {
+  test('"Back to diagram" while typing: text in the file', async ({ page }) => {
     const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
 
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' S');
     await page.getByRole('button', { name: 'Back to list' }).click();
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
     const contractsFile = await contractsOnDisk(
       page,

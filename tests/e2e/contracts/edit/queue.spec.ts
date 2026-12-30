@@ -83,7 +83,7 @@ test.describe('roles and participants', () => {
     await page.getByRole('button', { name: 'Add', exact: true }).click(); // "New message" is preselected.
     await expect(editor(page).getByRole('radio', { name: 'Publishes' })).toBeChecked();
     await page.getByRole('button', { name: 'Back to list' }).click();
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await clickEdge(page, 'e_qb');
     await enterContracts(page);
     await page.getByRole('button', { name: 'Add message' }).click();
@@ -311,7 +311,7 @@ test.describe('shared message content', () => {
     expect(
       (contractsFile.edges.e_oq![0]!.payload as UnknownRecord[]).map((field) => field.name),
     ).toEqual(['orderId']);
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await clickEdge(page, 'e_oq');
     await enterContracts(page);
     await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
@@ -320,7 +320,7 @@ test.describe('shared message content', () => {
       contractsPath,
       (contractsFile) => (contractsFile.edges.e_oq?.length ?? 0) === 0,
     );
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await clickEdge(page, 'e_qb');
     await enterContracts(page);
     await page.getByRole('button', { name: 'Add message' }).click();
@@ -368,7 +368,7 @@ test.describe('group rename', () => {
     expect(await fileText(page, contractsPath), 'nothing is written').toBeNull();
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page).first()).toContainText('OrderCreated');
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await clickEdge(page, 'e_oq');
     await enterContracts(page);
     await expect(rows(page).first()).toContainText('OrderCreated');
@@ -391,7 +391,7 @@ test.describe('role change and duplicate', () => {
     await editor(page).getByRole('radio', { name: 'Publishes' }).click();
     await page.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'Back to list' }).click();
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await clickEdge(page, 'e_oq');
     await clickEdge(page, 'e_qb', 'Shift');
     await byTestId(page, 'contracts-entry').click();

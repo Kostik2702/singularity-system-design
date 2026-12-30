@@ -33,7 +33,7 @@ const TEXTS: Record<Language, Record<string, string>> = {
     discard: "Don't save",
     exportFailed: 'Export failed.',
     startOver: 'Start over',
-    toSchema: 'Back to schema',
+    toSchema: 'Back to diagram',
     whole: 'Whole project',
     current: 'Current diagram',
   },

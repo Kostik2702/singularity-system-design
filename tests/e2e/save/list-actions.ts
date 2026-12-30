@@ -18,6 +18,6 @@ export function queueEdge(page: Page) {
 
 export async function backToSheet(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Back to list' }).click();
-  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await page.getByRole('button', { name: 'Back to diagram' }).click();
   await expect(queueEdge(page)).toBeVisible();
 }

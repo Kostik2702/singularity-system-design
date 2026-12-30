@@ -79,7 +79,7 @@ async function returned(page: Page) {
   await nameField(page).press('Tab');
   await expectState(page, 'dirty');
   await page.getByRole('button', { name: 'Back to list' }).click();
-  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await page.getByRole('button', { name: 'Back to diagram' }).click();
   await renameSchema(page, 'Renamed');
   await expect
     .poll(async () => (await fileText(page, manifest)) ?? '')

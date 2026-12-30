@@ -19,7 +19,7 @@ import { byTestId, reverseButton, visibleUndoButton } from '@tests/e2e/editor/su
 
 test.use({ locale: 'en-US' });
 
-const UNDO_ELSEWHERE = 'The next undo step is on the schema. Go back to the schema to undo it';
+const UNDO_ELSEWHERE = 'The next undo step is on the diagram. Go back to the diagram to undo it';
 const UNDONE = 'Undone: edge reversal, back to Web App → Auth Service';
 const REDONE = 'Redone: edge reversal, now Auth Service → Web App';
 
@@ -151,7 +151,7 @@ test.describe('edge reversal', () => {
     await expect(visibleUndoButton(page)).toHaveAccessibleDescription(UNDO_ELSEWHERE);
     await page.keyboard.press('ControlOrMeta+z');
     await visibleUndoButton(page).click({ force: true });
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await expect(byTestId(page, 'canvas')).toBeVisible();
     await expect(edgeElement(page, 'e_web_auth')).toHaveAttribute(
       'aria-label',

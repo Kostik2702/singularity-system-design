@@ -104,7 +104,7 @@ test.describe('the sheet view after returning', () => {
     await expect(page.locator('.react-flow')).toHaveCount(0);
 
     await watchViewports(page);
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await expect(canvasOf(page)).toBeVisible();
     await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
     const after = await viewOf(page);

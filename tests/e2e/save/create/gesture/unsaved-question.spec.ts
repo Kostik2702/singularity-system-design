@@ -143,7 +143,7 @@ for (const [speed, delay] of SPEEDS) {
       await pause(page, 600);
       await expect(byTestId(page, 'contract-row')).toHaveCount(1);
       await setDelay(page, 0);
-      await page.getByRole('button', { name: 'Back to schema' }).click();
+      await page.getByRole('button', { name: 'Back to diagram' }).click();
       await ended(page, DIAGRAM_ONE);
       await expect(nodes(page)).toHaveCount(2);
       expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);

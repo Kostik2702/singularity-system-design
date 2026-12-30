@@ -44,7 +44,7 @@ const texts: Record<
     bar: (file, kept, names) =>
       `In project.json, several diagrams pointed to the file ${file}. “${kept}” was kept: it is the one in the file. Removed from the list: ${names}. The diagram file was not changed; project.json will be corrected on the next save.`,
     close: 'Dismiss',
-    toSchema: 'Back to schema',
+    toSchema: 'Back to diagram',
     toList: 'Back to list',
     count: '2 diagrams',
   },

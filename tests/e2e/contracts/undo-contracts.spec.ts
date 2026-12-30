@@ -21,7 +21,7 @@ import { enterContracts, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
 
-const UNDO_ELSEWHERE = 'The next undo step is on the schema. Go back to the schema to undo it';
+const UNDO_ELSEWHERE = 'The next undo step is on the diagram. Go back to the diagram to undo it';
 
 function token(contractsFile: ContractsFile): UnknownRecord | undefined {
   return contractsFile.edges.e_web_auth?.find((contract) => contract.id === 'c_token');
@@ -179,7 +179,7 @@ test('undo of a step outside the selection is unavailable in the contracts view:
   await blurField(page);
   await page.keyboard.press(UNDO);
   await visibleUndoButton(page).click({ force: true });
-  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await page.getByRole('button', { name: 'Back to diagram' }).click();
   await expect(byTestId(page, 'canvas')).toBeVisible();
   expect((await takeSnapshot(page)).nodes.find((node) => node.id === 'n_web')).toEqual(moved);
   // Control: the step exists and is undone in the schema view, the node returns
@@ -199,7 +199,7 @@ test('undoing a contract delete in the schema view: the Contracts count is back 
   await enterContracts(page);
   await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
   await expect(rows(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await page.getByRole('button', { name: 'Back to diagram' }).click();
   await expect(byTestId(page, 'contracts-entry')).not.toHaveText(/Contracts\s*1$/);
   await visibleUndoButton(page).click();
   await expect(byTestId(page, 'contracts-entry')).toHaveText(/Contracts\s*1$/);
@@ -229,7 +229,7 @@ test('a step of another edge is not undone from this selection', async ({ page }
   await expect(visibleUndoButton(page)).toBeEnabled();
   await expect(visibleUndoButton(page)).not.toHaveAttribute('aria-disabled', 'true');
   await page.getByRole('button', { name: 'Back to list' }).click();
-  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await page.getByRole('button', { name: 'Back to diagram' }).click();
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(visibleUndoButton(page)).toHaveAttribute('aria-disabled', 'true');
@@ -250,7 +250,7 @@ test('navigation writes no history: entry, detail, edit on/off, list, schema', a
   await expect(editor(page)).toHaveCount(0);
   await expect(visibleUndoButton(page)).toBeDisabled();
   await page.getByRole('button', { name: 'Back to list' }).click();
-  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await page.getByRole('button', { name: 'Back to diagram' }).click();
   await expect(byTestId(page, 'canvas')).toBeVisible();
   await expect(visibleUndoButton(page)).toBeDisabled();
   await expect(byTestId(page, 'btn-redo')).toBeDisabled();

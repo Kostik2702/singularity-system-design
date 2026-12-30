@@ -150,7 +150,7 @@ test.describe('entry from the panel', () => {
     await enterContracts(page);
     await page.getByRole('button', { name: 'Add contract' }).click();
     await page.getByRole('button', { name: 'Back to list' }).click();
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await expect(canvasOf(page)).toBeVisible();
     await expect(byTestId(page, 'contracts-entry')).toHaveAccessibleName('Contracts (1)');
   });
@@ -214,7 +214,7 @@ test.describe('a chain through a queue', () => {
     await clickEdge(page, 'e_qb', 'Shift');
     await chainEntry(page).click();
     await expectNoSheet(page);
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await expect(canvasOf(page)).toBeVisible();
     const selected = page.locator('[data-testid=canvas-edge][data-selected=true]');
 

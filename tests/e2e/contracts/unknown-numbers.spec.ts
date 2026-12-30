@@ -80,7 +80,7 @@ function backToList(page: Page) {
 }
 
 function backToSchema(page: Page) {
-  return page.getByRole('button', { name: 'Back to schema' }).first().click();
+  return page.getByRole('button', { name: 'Back to diagram' }).first().click();
 }
 
 function article(page: Page) {
@@ -345,7 +345,7 @@ test('a version of 20 digits is a newer version: no "Start over", the bytes stay
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start over' })).toHaveCount(0);
   // Control: the same query finds the other button of the panel and the one of the bar
-  await expect(page.getByRole('button', { name: 'Back to schema' })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Back to diagram' })).toHaveCount(2);
   await backToSchema(page);
   await moveAndSaveSchema(page, schemaPathOf(contractsPath));
   expect(await fileText(page, contractsPath)).toBe(newer);

@@ -647,7 +647,7 @@ describe('the focus after the close button', () => {
     expect(document.activeElement).toBe(rowButton(SCHEMA_Z.name));
   });
 
-  it('the contracts, the list: "Back to schema"; one contract: "Back to list"', async () => {
+  it('the contracts, the list: "Back to diagram"; one contract: "Back to list"', async () => {
     const { user } = await open(TWO, {
       prepare: async (world) => {
         await twoOwners(world);

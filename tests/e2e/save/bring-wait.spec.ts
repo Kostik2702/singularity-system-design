@@ -38,7 +38,7 @@ async function lost(page: Page): Promise<{ contractsPath: string; errors: string
   await page.keyboard.press('ControlOrMeta+s');
   await expectState(page, 'saved');
   await page.getByRole('button', { name: 'Back to list' }).click();
-  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await page.getByRole('button', { name: 'Back to diagram' }).click();
   // While the views change both are on the page, each with its own status line
   await expect(byTestId(page, 'save-status')).toHaveCount(1);
   await expect(schemaItem(page, DIAGRAM_TWO)).toBeVisible();

@@ -118,7 +118,7 @@ async function editContract(page: Page): Promise<void> {
   await name.press('Tab');
   await expectState(page, 'dirty');
   await page.getByRole('button', { name: 'Back to list' }).click();
-  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await page.getByRole('button', { name: 'Back to diagram' }).click();
   // While the views change both are on the page, each with its own status line
   await expect(byTestId(page, 'save-status')).toHaveCount(1);
 }

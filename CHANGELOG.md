@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- In the English interface, contracts, the undo step and file messages now say “diagram” too; they used to say “schema”.
+
 ## [0.1.1] - 2026-12-29
 
 Second release. **Alpha:** expect rough edges; data formats and features may still change. The main change is contracts on connections.

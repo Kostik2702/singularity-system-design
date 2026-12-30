@@ -25,7 +25,7 @@ describe('the contracts file is refused', () => {
 
     for (const times of [1, 2]) {
       mount(store, { kind: 'edge', edgeId: 'e1' }, { language: 'uk' });
-      expect(await screen.findByRole('button', { name: /back to schema/i })).toBeTruthy();
+      expect(await screen.findByRole('button', { name: /back to diagram/i })).toBeTruthy();
       // `mount` re-runs `init`, so on the second entry the listener of the language reports the same read too
       const told = logged.mock.calls.filter(([message]) => String(message).includes('"uk"'));
 

@@ -125,7 +125,7 @@ async function placeList50(page: Page): Promise<Placed> {
   return placed;
 }
 
-test('no sheet elements in the contracts view (PERF500-C), the sheet returns after "Back to schema"', async ({
+test('no sheet elements in the contracts view (PERF500-C), the sheet returns after "Back to diagram"', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -141,7 +141,7 @@ test('no sheet elements in the contracts view (PERF500-C), the sheet returns aft
 
   console.log(`NFR-02 sheet elements: schema=${before} contracts=${inView}`);
   expect(inView, 'sheet elements in the contracts view').toBe(0);
-  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await page.getByRole('button', { name: 'Back to diagram' }).click();
   await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });
   expect(await sheetCount(page)).toBeGreaterThan(1000);
 });

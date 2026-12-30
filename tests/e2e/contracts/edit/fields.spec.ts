@@ -741,7 +741,7 @@ test.describe('nested fields, call kind, queue-to-queue, cache key', () => {
     expect(nested2).toBe(nested);
     // The export writes nested names with dots.
     await page.getByRole('button', { name: 'Back to list' }).click();
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     const out = await exportVia(page, 'currentDiagram', { format: 'markdown' });
 
     expect(out.error).toBeNull();

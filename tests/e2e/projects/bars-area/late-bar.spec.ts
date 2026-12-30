@@ -57,7 +57,7 @@ async function confirmStartOver(page: Page): Promise<void> {
 async function startOver(page: Page): Promise<void> {
   await toContracts(page);
   await confirmStartOver(page);
-  await page.getByRole('button', { name: 'Back to schema', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Back to diagram', exact: true }).first().click();
   await expect(node(page, 0)).toBeVisible();
 }
 

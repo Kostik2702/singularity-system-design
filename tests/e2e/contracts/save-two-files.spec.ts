@@ -83,7 +83,7 @@ test('an autosaved contract edit survives a restart: "GET /me" is on the edge', 
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText(/GET\s*\/me/);
   // The neighbouring edge did not get the contract
-  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await page.getByRole('button', { name: 'Back to diagram' }).click();
   await selectEdge(page, 'Auth Service', 'Billing');
   await expect(byTestId(page, 'contracts-entry')).not.toHaveText(/Contracts\s*[1-9]/);
 });
@@ -114,7 +114,7 @@ test('explicit Ctrl+S in the detail: "Unsaved" → "Saved", edit mode and focus 
   await expect(behavior(page)).toHaveValue('Новое');
 });
 
-test('"Back to list" and "Back to schema" do not ask about unsaved edits; "Unsaved" is shown', async ({
+test('"Back to list" and "Back to diagram" do not ask about unsaved edits; "Unsaved" is shown', async ({
   page,
 }) => {
   await tokenDetail(page, { isAutosaveOn: false });
@@ -123,7 +123,7 @@ test('"Back to list" and "Back to schema" do not ask about unsaved edits; "Unsav
   await page.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Back to list' }).click();
   await expect(rows(page)).toHaveCount(1);
-  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await page.getByRole('button', { name: 'Back to diagram' }).click();
   await expect(byTestId(page, 'canvas')).toBeVisible();
   await expect(leaveDialog(page)).toHaveCount(0);
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');

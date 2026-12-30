@@ -146,12 +146,12 @@ describe.each([
   [
     'en',
     {
-      title: 'Two schemas share one contracts file',
-      text: `This schema's contracts must be in ${PATH}, but that is also the contracts file of the schema “Billing” (orders.json). Two schemas cannot share one contracts file, so the contracts of both are closed. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again.`,
+      title: 'Two diagrams share one contracts file',
+      text: `This diagram's contracts must be in ${PATH}, but that is also the contracts file of the diagram “Billing” (orders.json). Two diagrams cannot share one contracts file, so the contracts of both are closed. Rename the file of one of the diagrams by hand — the file and its entry in project.json — and open the project again.`,
     },
     {
-      title: 'The contracts file path is taken by another schema',
-      text: `This schema's contracts must be in ${PATH}, but that is the file of the schema “Billing”. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again.`,
+      title: 'The contracts file path is taken by another diagram',
+      text: `This diagram's contracts must be in ${PATH}, but that is the file of the diagram “Billing”. Rename the file of one of the diagrams by hand — the file and its entry in project.json — and open the project again.`,
     },
   ],
   [
@@ -322,7 +322,7 @@ describe('the panel of a file of another schema', () => {
   it('names the owner and says what to do', async () => {
     await setLanguage('en');
     expect(foreign('Orders')).toContain(
-      `${PATH} was written for the schema “Orders”. The schema files seem to have been swapped by hand. Put the files back in place, for example from git, and open the contracts again.`,
+      `${PATH} was written for the diagram “Orders”. The diagram files seem to have been swapped by hand. Put the files back in place, for example from git, and open the contracts again.`,
     );
   });
 
@@ -330,7 +330,7 @@ describe('the panel of a file of another schema', () => {
     await setLanguage('en');
     const text = foreign(name);
 
-    expect(text).toContain(`${PATH} was written for another schema.`);
+    expect(text).toContain(`${PATH} was written for another diagram.`);
     expect(text).not.toContain('sch_a');
     expect(text).not.toContain('“');
   });

@@ -29,7 +29,7 @@ import { enterContracts, fileText, openWorld, selectEdge, type World } from './s
 test.use({ locale: 'en-US' });
 
 function backToSchema(page: Page) {
-  return page.getByRole('button', { name: 'Back to schema' }).click();
+  return page.getByRole('button', { name: 'Back to diagram' }).click();
 }
 
 const FIVE: UnknownRecord[] = [

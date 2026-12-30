@@ -40,7 +40,7 @@ const TEXTS = {
     buttons: ['Cancel', "Don't save", 'Save'],
     edit: 'Edit',
     toList: 'Back to list',
-    toSchema: 'Back to schema',
+    toSchema: 'Back to diagram',
   },
 };
 

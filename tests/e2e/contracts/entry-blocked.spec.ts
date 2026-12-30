@@ -31,7 +31,7 @@ const BAD: [string, string, string][] = [
 ];
 
 function back(page: Page) {
-  return page.getByRole('button', { name: /^(Back to schema|До схеми|К схеме)$/ }).first();
+  return page.getByRole('button', { name: /^(Back to diagram|До схеми|К схеме)$/ }).first();
 }
 
 /** The lock appears at the first read, so one edge is entered with a replaced file before returning to the sheet. */

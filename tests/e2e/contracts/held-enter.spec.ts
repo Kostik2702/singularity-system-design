@@ -454,9 +454,9 @@ for (const ids of [['A', 'B'], []]) {
   });
 }
 
-test('"Back to schema": the view does not reopen, a new press opens it', async ({ page }) => {
+test('"Back to diagram": the view does not reopen, a new press opens it', async ({ page }) => {
   await openList(page, ['A', 'B']);
-  await buttonNamed(page, 'Back to schema').first().focus();
+  await buttonNamed(page, 'Back to diagram').first().focus();
   await page.keyboard.down('Enter');
   await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   await repeats(page, 'Enter', 5);
@@ -527,12 +527,12 @@ test('after leaving the view the document has as many key listeners as before en
 
   await enterContracts(page);
   await expect(row(page, 'A')).toBeFocused();
-  await buttonNamed(page, 'Back to schema').first().click();
+  await buttonNamed(page, 'Back to diagram').first().click();
   await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   expect(await listeners()).toBe(before);
   await enterContracts(page);
   await expect(row(page, 'A')).toBeFocused();
-  await buttonNamed(page, 'Back to schema').first().focus();
+  await buttonNamed(page, 'Back to diagram').first().focus();
   await page.keyboard.down('Enter');
   await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   // The key is still held, but the project screen holds the rule with its own listener: there is no extra one

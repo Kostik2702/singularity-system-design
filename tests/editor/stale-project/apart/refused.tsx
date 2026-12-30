@@ -6,7 +6,7 @@ import { toJsonText } from '@tests/storage/stale-project/support';
 import type { Room } from './room';
 import { store, ready, retitle, CONTRACTS_PATH_X, SCHEMA_X } from './room';
 
-const BACK: Record<Language, string> = { ru: 'К схеме', en: 'Back to schema', uk: 'До схеми' };
+const BACK: Record<Language, string> = { ru: 'К схеме', en: 'Back to diagram', uk: 'До схеми' };
 
 /** The title of the contract is edited in the contracts view, and the person is back at the sheet. */
 export async function editEntryTitle({ user }: Room, title: string, language: Language = 'ru') {

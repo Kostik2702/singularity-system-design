@@ -129,7 +129,7 @@ test('focus and Tab, the warning goes away once the descriptions match', async (
   await saved(page);
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: 'Back to list', exact: true }).click();
-  await page.getByRole('button', { name: 'Back to schema', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Back to diagram', exact: true }).first().click();
   await openChain(page);
   await expect(warning(page)).toHaveCount(0);
   await expect(openers(page)).toHaveCount(2);

@@ -1,5 +1,5 @@
 {
-  "backToSchema": "Back to schema",
+  "backToSchema": "Back to diagram",
   "backToList": "Back to list",
   "position": "{{index}} of {{total}}",
   "prev": "Previous contract",
@@ -160,13 +160,13 @@
     "stillBlocked": "The contracts file still could not be read",
     "startedOver": "Contracts started over"
   },
-  "loading": "Loading the schema's contracts…",
+  "loading": "Loading the diagram's contracts…",
   "blocked": {
-    "unchanged": "The schema works as before; the contracts file has not been changed.",
+    "unchanged": "The diagram works as before; the contracts file has not been changed.",
     "missing": {
       "title": "Contracts file not found",
-      "text_one": "The schema says its connections have {{count}} contract, but {{path}} does not exist. It may have been moved, deleted or not downloaded yet (sync, git).",
-      "text_other": "The schema says its connections have {{count}} contracts, but {{path}} does not exist. It may have been moved, deleted or not downloaded yet (sync, git)."
+      "text_one": "The diagram says its connections have {{count}} contract, but {{path}} does not exist. It may have been moved, deleted or not downloaded yet (sync, git).",
+      "text_other": "The diagram says its connections have {{count}} contracts, but {{path}} does not exist. It may have been moved, deleted or not downloaded yet (sync, git)."
     },
     "corrupt": {
       "title": "Contracts file is damaged",
@@ -179,23 +179,23 @@
       "shapeRoot": "the file does not look like a contracts file"
     },
     "foreign": {
-      "title": "Contracts file belongs to another schema",
-      "text": "{{path}} was written for the schema “{{owner}}”. The schema files seem to have been swapped by hand. Put the files back in place, for example from git, and open the contracts again.",
-      "textNoOwner": "{{path}} was written for another schema. The schema files seem to have been swapped by hand. Put the files back in place, for example from git, and open the contracts again."
+      "title": "Contracts file belongs to another diagram",
+      "text": "{{path}} was written for the diagram “{{owner}}”. The diagram files seem to have been swapped by hand. Put the files back in place, for example from git, and open the contracts again.",
+      "textNoOwner": "{{path}} was written for another diagram. The diagram files seem to have been swapped by hand. Put the files back in place, for example from git, and open the contracts again."
     },
     "newer_version": {
       "title": "Contracts were saved by a newer version of the app",
-      "text": "Update the app to open this schema's contracts. {{path}} will not be changed; you can edit the schema as usual."
+      "text": "Update the app to open this diagram's contracts. {{path}} will not be changed; you can edit the diagram as usual."
     },
     "io": {
       "title": "Could not read the contracts",
       "text": "Check that the file is in place and readable: {{path}}."
     },
     "conflict": {
-      "title": "The contracts file path is taken by another schema",
-      "text": "This schema's contracts must be in {{path}}, but that is the file of the schema “{{owner}}”. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again.",
-      "titleContracts": "Two schemas share one contracts file",
-      "textContracts": "This schema's contracts must be in {{path}}, but that is also the contracts file of the schema “{{owner}}” ({{file}}). Two schemas cannot share one contracts file, so the contracts of both are closed. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again."
+      "title": "The contracts file path is taken by another diagram",
+      "text": "This diagram's contracts must be in {{path}}, but that is the file of the diagram “{{owner}}”. Rename the file of one of the diagrams by hand — the file and its entry in project.json — and open the project again.",
+      "titleContracts": "Two diagrams share one contracts file",
+      "textContracts": "This diagram's contracts must be in {{path}}, but that is also the contracts file of the diagram “{{owner}}” ({{file}}). Two diagrams cannot share one contracts file, so the contracts of both are closed. Rename the file of one of the diagrams by hand — the file and its entry in project.json — and open the project again."
     },
     "retry": "Try again",
     "retrying": "Reading…",
@@ -335,5 +335,5 @@
     "output": "Output",
     "outputExample": "Output example"
   },
-  "exportBlocked": "The contracts of “{{schema}}” could not be read: {{path}}. Open this schema's contracts to see why."
+  "exportBlocked": "The contracts of “{{schema}}” could not be read: {{path}}. Open this diagram's contracts to see why."
 }

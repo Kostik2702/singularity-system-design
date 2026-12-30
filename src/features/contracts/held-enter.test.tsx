@@ -189,7 +189,7 @@ describe('across the border of the view', () => {
     const { view } = await openList(['A']);
 
     await focusRow(rows()[0]!);
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Back to schema' }), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Back to diagram' }), { key: 'Enter' });
     view.unmount();
     const button = outside();
 
@@ -237,7 +237,7 @@ describe('across the border of the view', () => {
     );
 
     mount(store, { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] });
-    const back = await screen.findByRole('button', { name: 'Back to schema' });
+    const back = await screen.findByRole('button', { name: 'Back to diagram' });
 
     expect(repeatOn(back)).toBe(false);
   });

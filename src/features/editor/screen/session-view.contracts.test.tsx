@@ -430,7 +430,7 @@ describe('SessionView: undo and redo in the contracts view', () => {
     const undo = screen.getByTestId('btn-undo');
 
     expect(undo.getAttribute('aria-disabled')).toBe('true');
-    expect(undo.getAttribute('aria-description')).toContain('The next undo step is on the schema');
+    expect(undo.getAttribute('aria-description')).toContain('The next undo step is on the diagram');
     expect((undo as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(undo);
     fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true });

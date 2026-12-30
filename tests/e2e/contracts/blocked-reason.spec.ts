@@ -132,7 +132,7 @@ test.describe('the arrow', () => {
       await enterContracts(page);
       await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
       await expect(rows(page)).toHaveCount(0);
-      await page.getByRole('button', { name: 'Back to schema' }).click();
+      await page.getByRole('button', { name: 'Back to diagram' }).click();
       await byTestId(page, 'btn-undo').click();
       const live = page.locator('[aria-live], [role=status]');
 

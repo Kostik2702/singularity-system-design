@@ -422,10 +422,10 @@ test('opening PERF500-C ≤ +15 % of opening PERF500', async ({ page }) => {
   );
 });
 
-test('"Back to schema" → sheet ready ≤ 110 % of opening the same PERF500-C schema', async ({
+test('"Back to diagram" → sheet ready ≤ 110 % of opening the same PERF500-C schema', async ({
   page,
 }) => {
-  const verdict = { name: 'NFR-05 back', limit: RATIO.nfr05, what: '"Back to schema" / opening' };
+  const verdict = { name: 'NFR-05 back', limit: RATIO.nfr05, what: '"Back to diagram" / opening' };
 
   await ratioVerdict(page, verdict, async () => {
     const base: number[] = [];

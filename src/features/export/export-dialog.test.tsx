@@ -541,7 +541,7 @@ describe('ExportDialog and the contracts', () => {
     const alert = await screen.findByRole('alert');
 
     expect(alert.textContent).toBe(
-      `Export failed. The contracts of “Overview” could not be read: ${path}. Open this schema's contracts to see why.`,
+      `Export failed. The contracts of “Overview” could not be read: ${path}. Open this diagram's contracts to see why.`,
     );
     expect(await storage.exists(dir)).toBe(false);
     expect(screen.queryByTestId('export-success')).toBeNull();

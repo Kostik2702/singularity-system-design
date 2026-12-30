@@ -222,7 +222,7 @@ describe('contracts view: levels, Esc, focus, announcements', () => {
 });
 
 describe('contracts view: loading and blocking', () => {
-  it('loading: the path, "Back to schema" and the sides header at once, the placeholder after 150 ms at the earliest, no list', async () => {
+  it('loading: the path, "Back to diagram" and the sides header at once, the placeholder after 150 ms at the earliest, no list', async () => {
     vi.useFakeTimers();
     const view = mount(newStore([...nodes], [...edges], 'loading'), selection);
 
@@ -233,7 +233,7 @@ describe('contracts view: loading and blocking', () => {
     expect(screen.getByRole('navigation', { name: 'trail' }).textContent).toBe(
       'Orders / Web App → API · HTTP',
     );
-    expect(screen.getByRole('button', { name: 'Back to schema' })).toBe(document.activeElement);
+    expect(screen.getByRole('button', { name: 'Back to diagram' })).toBe(document.activeElement);
     expect(screen.getByTestId('contracts-sides').textContent).toContain('Web App');
     expect(screen.getByTestId('contracts-sides').textContent).toContain('API');
     expect(screen.queryByTestId('contracts-placeholder')).toBeNull();
@@ -307,7 +307,7 @@ describe('contracts view: loading and blocking', () => {
       expect(screen.queryByRole('button', { name: 'Start over' }) !== null).toBe(
         actions.canStartOver,
       );
-      expect(screen.getAllByRole('button', { name: 'Back to schema' }).length).toBeGreaterThan(0);
+      expect(screen.getAllByRole('button', { name: 'Back to diagram' }).length).toBeGreaterThan(0);
 
       // An effect sets the focus after the commit, while findBy returns on the DOM mutation before that.
       await waitFor(() => {
@@ -321,10 +321,10 @@ describe('contracts view: loading and blocking', () => {
     },
   );
 
-  const UNCHANGED = 'The schema works as before; the contracts file has not been changed.';
+  const UNCHANGED = 'The diagram works as before; the contracts file has not been changed.';
 
   it.each(Object.keys(blocks))(
-    'blocked/%s: the "schema works as before" line, except for newer_version',
+    'blocked/%s: the "diagram works as before" line, except for newer_version',
     async (code) => {
       mount(newStore([...nodes], [...edges], blocks[code]!), selection);
       const text = (await screen.findByTestId('contracts-block-text')).textContent ?? '';
@@ -463,12 +463,12 @@ describe('contracts view: loading and blocking', () => {
     [
       'a taken path',
       { code: 'contracts_path_conflict', ownerName: 'Q' },
-      'The path schemas/a.contracts.json is taken by the file of the schema “Q”.',
+      'The path schemas/a.contracts.json is taken by the file of the diagram “Q”.',
     ],
     [
       'another schema in the file',
       { code: 'schema_mismatch' },
-      'The file schemas/a.contracts.json was written for another schema.',
+      'The file schemas/a.contracts.json was written for another diagram.',
     ],
   ] as const)(
     '"Start over" refused for %s says why, not "check the folder"',

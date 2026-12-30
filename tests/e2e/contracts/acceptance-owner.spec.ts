@@ -758,7 +758,7 @@ async function selectedEdgeIds(selected: Locator): Promise<(string | null)[]> {
   return ids.sort();
 }
 
-test('chain: "Back to schema": both edges of the chain are selected and only them', async ({
+test('chain: "Back to diagram": both edges of the chain are selected and only them', async ({
   page,
 }) => {
   const entry = await openChain(page);

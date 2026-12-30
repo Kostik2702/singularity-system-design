@@ -45,7 +45,7 @@ export async function selectEdge(page: Page, node: string, edge: string): Promis
 
 /** Back to the sheet of PERF500: all 500 nodes and 700 edges are on screen again. */
 export async function backToSchema(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await page.getByRole('button', { name: 'Back to diagram' }).click();
   await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });
   await expect(edges(page)).toHaveCount(700, { timeout: 30_000 });
 }

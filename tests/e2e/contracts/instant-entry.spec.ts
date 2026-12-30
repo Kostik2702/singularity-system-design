@@ -27,7 +27,7 @@ function getEntry(page: Page) {
 }
 
 function back(page: Page) {
-  return page.getByRole('button', { name: 'Back to schema', exact: true }).first();
+  return page.getByRole('button', { name: 'Back to diagram', exact: true }).first();
 }
 
 function status(page: Page) {

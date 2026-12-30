@@ -69,7 +69,7 @@ test('a __proto__ key in edges: "Contracts file is damaged", prototype not pollu
   await expect(rows(page)).toHaveCount(0);
   expect(await prototypeClean(page)).toEqual(before);
   expect(before).toEqual({ own: before.own, proto: true, leaked: [], ctor: true });
-  await page.getByRole('button', { name: 'Back to schema' }).first().click();
+  await page.getByRole('button', { name: 'Back to diagram' }).first().click();
   await startLog(page);
   await moveAndSaveSchema(page, schemaPathOf(contractsPath));
   expect(writesTo(await takeLog(page), contractsPath)).toEqual([]);

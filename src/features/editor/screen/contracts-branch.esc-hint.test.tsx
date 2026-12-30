@@ -72,8 +72,8 @@ async function hintFor(next: ContractsFrameParts['level'], trail: number): Promi
 }
 
 describe('the Esc hint of the status bar follows the level of the view', () => {
-  it('list: back to schema', async () => {
-    expect(await hintFor('list', 2)).toBe('Esc — back to schema');
+  it('list: back to diagram', async () => {
+    expect(await hintFor('list', 2)).toBe('Esc — back to diagram');
   });
 
   it('detail: back to list', async () => {
@@ -82,6 +82,6 @@ describe('the Esc hint of the status bar follows the level of the view', () => {
 
   it('the trail length does not decide: a short trail at detail and a long one at list', async () => {
     expect(await hintFor('detail', 1)).toBe('Esc — back to list');
-    expect(await hintFor('list', 3)).toBe('Esc — back to schema');
+    expect(await hintFor('list', 3)).toBe('Esc — back to diagram');
   });
 });

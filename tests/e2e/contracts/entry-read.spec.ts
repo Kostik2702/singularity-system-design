@@ -45,7 +45,7 @@ async function untilContractsRead(page: Page): Promise<void> {
 }
 
 test.describe('first read', () => {
-  test('the first entry reads the file: placeholder, "Back to schema" available, then a list of 2', async ({
+  test('the first entry reads the file: placeholder, "Back to diagram" available, then a list of 2', async ({
     page,
   }) => {
     await openWorld(page, AUTH_WORLD);
@@ -54,12 +54,12 @@ test.describe('first read', () => {
     await byTestId(page, 'contracts-entry').click();
     await expect(byTestId(page, 'contracts-placeholder')).toBeVisible();
     await expect(byTestId(page, 'contract-row')).toHaveCount(0); // The list is not there yet.
-    await expect(page.getByRole('button', { name: 'Back to schema' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Back to diagram' })).toBeEnabled();
     await expect(byTestId(page, 'contract-row')).toHaveCount(2, { timeout: 10_000 });
     await expect(byTestId(page, 'contracts-placeholder')).toHaveCount(0);
   });
 
-  test('"Back to schema" during reading: schema view with the same selection, the list does not open by itself', async ({
+  test('"Back to diagram" during reading: schema view with the same selection, the list does not open by itself', async ({
     page,
   }) => {
     await openWorld(page, AUTH_WORLD);
@@ -67,7 +67,7 @@ test.describe('first read', () => {
     await slow(page, 1500);
     await byTestId(page, 'contracts-entry').click();
     await expect(byTestId(page, 'contracts-placeholder')).toBeVisible();
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await expect(byTestId(page, 'canvas-node').first()).toBeVisible();
     await expect(contractsView(page)).toHaveCount(0);
     await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
@@ -94,7 +94,7 @@ test.describe('first read', () => {
     await expect(byTestId(page, 'contracts-entry')).toHaveAccessibleName('Contracts (3)');
     await enterContracts(page);
     await expect(byTestId(page, 'contract-row')).toHaveCount(2);
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await expect(byTestId(page, 'canvas-node').first()).toBeVisible();
     await expect(byTestId(page, 'contracts-entry')).toHaveAccessibleName('Contracts (2)');
     await expect(page.getByText(/unsaved|not saved/i)).toHaveCount(0);
@@ -108,7 +108,7 @@ test.describe('first read', () => {
     await slow(page, 1500);
     await byTestId(page, 'contracts-entry').click();
     await expect(byTestId(page, 'contracts-placeholder')).toBeVisible();
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await untilContractsRead(page);
     await expect(contractsView(page)).toHaveCount(0);
     await expect(byTestId(page, 'canvas-node').first()).toBeVisible();

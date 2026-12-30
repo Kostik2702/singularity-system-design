@@ -165,7 +165,7 @@ test.describe('a word wider than a bar wraps', () => {
     await wrapped(page, bars(page), 'the contracts');
     // From the contract to the list, then to the sheet
     await page.locator('[data-focus="back"]').first().click();
-    await page.getByRole('button', { name: 'Back to schema', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Back to diagram', exact: true }).first().click();
     await expect(node(page, 0)).toBeVisible();
     await wrapped(page, bars(page), 'the sheet');
     expect(await whole(cross(bars(page)))).toBe(true);

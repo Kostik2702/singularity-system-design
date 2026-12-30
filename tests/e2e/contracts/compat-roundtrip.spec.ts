@@ -144,7 +144,7 @@ test.describe('0.1.0 round trip', () => {
     await enterContracts(page);
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).toContainText('Issue token');
-    await page.getByRole('button', { name: 'Back to schema' }).first().click();
+    await page.getByRole('button', { name: 'Back to diagram' }).first().click();
     await startLog(page);
     await moveAndSaveSchema(page, schemaPath);
     const log = await takeLog(page);

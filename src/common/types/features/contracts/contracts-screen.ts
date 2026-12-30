@@ -74,7 +74,7 @@ export interface ContractsScreenProps {
   store: EditorStore;
   selection: ContractSelection;
   onSelectionChange(next: ContractSelection): void;
-  /** "Back to schema", and Esc from the list. */
+  /** "Back to diagram", and Esc from the list. */
   onExit(): void;
   /** Passed from the editor: the contracts feature does not import features/editor. */
   onRetry(): void;

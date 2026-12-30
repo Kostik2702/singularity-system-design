@@ -53,7 +53,7 @@ const texts = {
     add: 'Add contract',
     path: 'Path',
     empty: 'No contracts yet',
-    toSchema: 'Back to schema',
+    toSchema: 'Back to diagram',
     toList: 'Back to list',
     drop: 'Delete diagram',
     confirm: 'Delete',

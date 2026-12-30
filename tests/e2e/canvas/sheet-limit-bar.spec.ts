@@ -471,7 +471,7 @@ test.describe('en', () => {
     await expectCount(page, 2);
     await close(page);
     await expectCount(page, 0);
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await expect(byTestId(page, 'canvas')).toBeVisible();
     await expectCount(page, 0);
     await page.keyboard.press('ControlOrMeta+a');

@@ -41,7 +41,7 @@ const BACKUP = /\.contracts\.\d{8}T\d{6}Z\.bak\.json$/;
 
 /** The button is both in the panel and in the header of the view; take the first */
 function back(page: Page) {
-  return buttonNamed(page, 'Back to schema').first();
+  return buttonNamed(page, 'Back to diagram').first();
 }
 
 /** A sound contracts file of this schema: two contracts on Web App → Auth Service */
@@ -198,7 +198,7 @@ test.describe('other states: neither autosave nor "Save" changes the contracts f
     {
       state: 'belongs to another schema',
       raw: () => JSON.stringify({ formatVersion: 1, schemaId: 'sch_payments', edges: {} }),
-      title: 'Contracts file belongs to another schema',
+      title: 'Contracts file belongs to another diagram',
       retry: 0,
       startOver: 1,
       owner: 'Payments',
@@ -281,7 +281,7 @@ test.describe('other states: neither autosave nor "Save" changes the contracts f
   });
 });
 
-test('the contracts file path is taken by schema "Payments": only "Back to schema"; schema saves, "Payments" file unchanged', async ({
+test('the contracts file path is taken by schema "Payments": only "Back to diagram"; schema saves, "Payments" file unchanged', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, tokenWorld());
@@ -295,7 +295,7 @@ test('the contracts file path is taken by schema "Payments": only "Back to schem
   await reopenChat(page);
   await enterAuth(page);
   await expect(
-    page.getByRole('heading', { name: 'The contracts file path is taken by another schema' }),
+    page.getByRole('heading', { name: 'The contracts file path is taken by another diagram' }),
   ).toBeVisible();
   await expect(contractsBlockText(page)).toContainText(contractsPath);
   await expect(contractsBlockText(page)).toContainText('Payments');
@@ -318,7 +318,7 @@ test("a schema's own valid contracts file does not count as a taken path: a plai
   );
   await enterAuth(page);
   await expect(rows(page)).toHaveCount(2);
-  await expect(page.getByRole('heading', { name: /taken by another schema/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /taken by another diagram/ })).toHaveCount(0);
 });
 
 const WITHOUT_CONTRACTS: World = { ...tokenWorld(), contracts: null };
@@ -635,7 +635,7 @@ test('foreign: dialog without name, bar names the copy, announcement without nam
   await put(page, contractsPath, raw);
   await enterAuth(page);
   await expect(
-    page.getByRole('heading', { name: 'Contracts file belongs to another schema' }),
+    page.getByRole('heading', { name: 'Contracts file belongs to another diagram' }),
   ).toBeVisible();
   await buttonNamed(page, 'Start over').click();
   const dialog = page.getByRole('dialog');
@@ -649,7 +649,7 @@ test('foreign: dialog without name, bar names the copy, announcement without nam
   expect(backups).toHaveLength(1);
   expect(await fileText(page, backups[0]!)).toBe(raw);
   await expect(barOf(page)).toContainText(
-    `Contracts started over. The previous file held the contracts of another schema, “Payments”; it has been kept next to it as ${backups[0]!}. To give them back to “Payments”, rename the copy to payments.contracts.json, unless that file already exists.`,
+    `Contracts started over. The previous file held the contracts of another diagram, “Payments”; it has been kept next to it as ${backups[0]!}. To give them back to “Payments”, rename the copy to payments.contracts.json, unless that file already exists.`,
   );
   await expect(announcement(page)).toHaveText('Contracts started over');
 });

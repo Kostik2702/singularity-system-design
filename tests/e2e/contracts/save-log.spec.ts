@@ -83,7 +83,7 @@ async function settle(
   );
   await page.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Back to list' }).click();
-  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await page.getByRole('button', { name: 'Back to diagram' }).click();
   const schemaBefore = await fileText(page, schemaPathOf(contractsPath));
 
   await dragNode(page, nodeByName(page, 'Billing'), { dx: 60, dy: 0 });

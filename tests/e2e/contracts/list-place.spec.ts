@@ -231,7 +231,7 @@ function onDetail(page: Page) {
 }
 
 function onList(page: Page) {
-  return expect(buttonNamed(page, 'Back to schema')).toBeVisible();
+  return expect(buttonNamed(page, 'Back to diagram')).toBeVisible();
 }
 
 async function openRow(page: Page, id: string) {

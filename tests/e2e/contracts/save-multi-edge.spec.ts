@@ -97,7 +97,7 @@ async function allVisibleAfterReload(page: Page): Promise<void> {
       await expect(rows(page).nth(i)).toContainText(title);
     }
 
-    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await page.getByRole('button', { name: 'Back to diagram' }).click();
     await expect(byTestId(page, 'canvas')).toBeVisible();
   }
 
