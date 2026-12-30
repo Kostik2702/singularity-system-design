@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseProjectFile, parseSchemaFile } from './parse';
 
-// Example copied from docs/concept-and-poc-plan.md §6.
+// the example of docs/concept-and-poc-plan.md
 function specExample() {
   return {
     formatVersion: 1,
@@ -447,7 +447,7 @@ describe('reserved key "__proto__"', () => {
 
   const reserved = (path: string) => [['reserved_key', path]];
 
-  it.each([
+  const RESERVED_KEYS = [
     ['schema root', '{"formatVersion":1,', `{${protoMember},"formatVersion":1,`, '__proto__'],
     ['node', '{"id":"n_ui",', `{${protoMember},"id":"n_ui",`, 'nodes[0].__proto__'],
     ['edge', '{"id":"e_ws",', `{${protoMember},"id":"e_ws",`, 'edges[0].__proto__'],
@@ -474,9 +474,13 @@ describe('reserved key "__proto__"', () => {
       '"tech":{"deep":[{"__proto__":1}]}',
       'nodes[1].props.tech.deep[0].__proto__',
     ],
-  ])('rejects the key in %s with its path', (_name, anchor, replacement, path) => {
-    expect(schemaIssues(inject(schemaText(), anchor, replacement))).toEqual(reserved(path));
-  });
+  ] as const;
+
+  for (const [name, anchor, replacement, path] of RESERVED_KEYS) {
+    it(`rejects the key in ${name} with its path`, () => {
+      expect(schemaIssues(inject(schemaText(), anchor, replacement))).toEqual(reserved(path));
+    });
+  }
 
   it('rejects the key in edge props', () => {
     const text = inject(
@@ -619,7 +623,7 @@ describe('contractCount, the index of the contracts of an edge', () => {
   });
 });
 
-// SSD-201: only a schema file says in which section a reserved word stands.
+// only a schema file says in which section a reserved word stands
 describe('the reserved word of a schema file', () => {
   const found = (input: unknown) => {
     const result = parseSchemaFile(input);

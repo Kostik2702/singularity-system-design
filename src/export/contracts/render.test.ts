@@ -12,14 +12,18 @@ function createNode(id: string, type: string, name: string): SchemaNode {
   return { id, type, name };
 }
 
-function createEdge(id: string, type: string, from: string, to: string, name?: string): SchemaEdge {
-  return {
-    id,
-    type,
-    from: { node: from },
-    to: { node: to },
-    ...(name === undefined ? {} : { name }),
-  };
+function createEdge(
+  id: string,
+  type: string,
+  { from, to, name }: { from: string; to: string; name?: string },
+): SchemaEdge {
+  const plain: SchemaEdge = { id, type, from: { node: from }, to: { node: to } };
+
+  if (name === undefined) {
+    return plain;
+  }
+
+  return { ...plain, name };
 }
 
 const NODES = [
@@ -61,7 +65,7 @@ function run(
   );
 }
 
-const LOGIN = createEdge('e_login', 'http', 'n_web', 'n_auth', 'Вход');
+const LOGIN = createEdge('e_login', 'http', { from: 'n_web', to: 'n_auth', name: 'Вход' });
 const TOKEN = {
   id: 'c1',
   form: 'http',
@@ -109,7 +113,7 @@ describe('createContractsMarkdown', () => {
   });
 
   it('FR-52: the side that sends a gRPC stream is named with its role', () => {
-    const grpc = createEdge('e_g', 'grpc', 'n_web', 'n_auth');
+    const grpc = createEdge('e_g', 'grpc', { from: 'n_web', to: 'n_auth' });
     const sides = (call: string) =>
       run([grpc], { e_g: [{ id: 'g', form: 'grpc', service: 'S', method: 'M', call }] })
         .split('\n')
@@ -130,7 +134,7 @@ describe('createContractsMarkdown', () => {
     });
 
     expect(http.split('конец')).toHaveLength(3);
-    const queued = run([createEdge('e_pub', 'async', 'n_order', 'n_q')], {
+    const queued = run([createEdge('e_pub', 'async', { from: 'n_order', to: 'n_q' })], {
       e_pub: [
         { id: 'm', form: 'async', name: 'OrderPaid', direction: 'forward', description: long },
       ],
@@ -190,7 +194,7 @@ describe('createContractsMarkdown', () => {
   });
 
   it('S-17.8: marks for another form and for an empty required part', () => {
-    const grpcEdge = createEdge('e_g', 'grpc', 'n_web', 'n_auth');
+    const grpcEdge = createEdge('e_g', 'grpc', { from: 'n_web', to: 'n_auth' });
     const out = run([grpcEdge], {
       e_g: [
         { id: 'c1', form: 'http', method: 'GET', path: '/a' },
@@ -224,7 +228,7 @@ describe('createContractsMarkdown', () => {
   });
 
   it('S-17.5: sub-sections follow the order of the edges of the schema, not of the records', () => {
-    const second = createEdge('e_2', 'http', 'n_auth', 'n_web');
+    const second = createEdge('e_2', 'http', { from: 'n_auth', to: 'n_web' });
     const body = (id: string) => [{ id, form: 'http', method: 'GET', path: `/${id}` }];
     const out = run([LOGIN, second], { e_2: body('b'), e_login: body('a') });
 
@@ -233,13 +237,14 @@ describe('createContractsMarkdown', () => {
     );
   });
 
-  it('the six forms render every filled part and no empty heading', () => {
-    const out = run(
+  /** The forms no other test of this block draws, each with its parts filled. */
+  function renderRestForms() {
+    return run(
       [
-        createEdge('e_ws', 'websocket', 'n_web', 'n_auth'),
-        createEdge('e_db', 'database', 'n_web', 'n_auth'),
-        createEdge('e_gen', 'custom', 'n_web', 'n_auth'),
-        createEdge('e_rpc', 'grpc', 'n_web', 'n_auth'),
+        createEdge('e_ws', 'websocket', { from: 'n_web', to: 'n_auth' }),
+        createEdge('e_db', 'database', { from: 'n_web', to: 'n_auth' }),
+        createEdge('e_gen', 'custom', { from: 'n_web', to: 'n_auth' }),
+        createEdge('e_rpc', 'grpc', { from: 'n_web', to: 'n_auth' }),
       ],
       {
         e_ws: [
@@ -280,6 +285,10 @@ describe('createContractsMarkdown', () => {
         ],
       },
     );
+  }
+
+  it('the six forms render every filled part and no empty heading', () => {
+    const out = renderRestForms();
 
     expect(out).toContain('`ping` — Web App → Auth Service');
     expect(out).toContain('`pong` — Auth Service → Web App');
@@ -312,11 +321,11 @@ describe('queues (FR-106)', () => {
   const reader = (id: string, extra: Record<string, unknown> = {}) =>
     publisher(id, { direction: 'forward', ...extra });
   const EDGES = [
-    createEdge('e_o', 'async', 'n_order', 'n_q'),
-    createEdge('e_i', 'async', 'n_inv', 'n_q'),
-    createEdge('e_b', 'async', 'n_q', 'n_bill'),
-    createEdge('e_a', 'async', 'n_q', 'n_ana'),
-    createEdge('e_u', 'async', 'n_q', 'n_aud'),
+    createEdge('e_o', 'async', { from: 'n_order', to: 'n_q' }),
+    createEdge('e_i', 'async', { from: 'n_inv', to: 'n_q' }),
+    createEdge('e_b', 'async', { from: 'n_q', to: 'n_bill' }),
+    createEdge('e_a', 'async', { from: 'n_q', to: 'n_ana' }),
+    createEdge('e_u', 'async', { from: 'n_q', to: 'n_aud' }),
   ];
   const DOC = {
     e_o: [publisher('a')],
@@ -373,7 +382,7 @@ describe('queues (FR-106)', () => {
 
   it('queue sub-sections follow the order of the nodes of the schema', () => {
     const q2 = createNode('n_q2', 'queue', 'Alpha Queue');
-    const e2 = createEdge('e_q2', 'async', 'n_order', 'n_q2');
+    const e2 = createEdge('e_q2', 'async', { from: 'n_order', to: 'n_q2' });
     const out = run([...EDGES, e2], { ...DOC, e_q2: [publisher('z', { name: 'Other' })] }, [q2]);
 
     expect(out.indexOf('### Очередь Orders Queue')).toBeLessThan(
@@ -383,7 +392,7 @@ describe('queues (FR-106)', () => {
 
   it('a hostile node id stays inside the anchor attribute', () => {
     const queue = createNode('q"><x', 'queue', 'Weird');
-    const edge = createEdge('e_w', 'async', 'n_order', 'q"><x');
+    const edge = createEdge('e_w', 'async', { from: 'n_order', to: 'q"><x' });
     const out = run([edge], { e_w: [publisher('a')] }, [queue]);
 
     expect(out).not.toContain('"><x');
@@ -396,7 +405,7 @@ describe('queues (FR-106)', () => {
   it('SSD-533: the anchor of a group does not move when other groups of the queue merge, split or appear', () => {
     const other = (id: string, name: string, extra: Record<string, unknown> = {}) =>
       publisher(id, { name, ...extra });
-    const allEdges = [...EDGES, createEdge('e_x', 'async', 'n_order', 'n_q')];
+    const allEdges = [...EDGES, createEdge('e_x', 'async', { from: 'n_order', to: 'n_q' })];
     const before = run(allEdges, { e_o: [publisher('a')], e_x: [other('x1', 'Zzz')] });
 
     expect(anchors(before)).toEqual(['msg-n_q-a', 'msg-n_q-x1']);
@@ -423,7 +432,7 @@ describe('queues (FR-106)', () => {
 
   it('SSD-533: anchors are unique in the document and every link leads to the anchor of its group', () => {
     const q2 = createNode('n_q2', 'queue', 'Alpha Queue');
-    const e2 = createEdge('e_q2', 'async', 'n_order', 'n_q2');
+    const e2 = createEdge('e_q2', 'async', { from: 'n_order', to: 'n_q2' });
     const out = run(
       [...EDGES, e2],
       {
@@ -464,7 +473,10 @@ describe('queues (FR-106)', () => {
     const firstQueue = createNode('a-b', 'queue', 'QA');
     const secondQueue = createNode('a', 'queue', 'QB');
     const out = run(
-      [createEdge('e_1', 'async', 'n_order', 'a-b'), createEdge('e_2', 'async', 'n_order', 'a')],
+      [
+        createEdge('e_1', 'async', { from: 'n_order', to: 'a-b' }),
+        createEdge('e_2', 'async', { from: 'n_order', to: 'a' }),
+      ],
       { e_1: [publisher('c', { name: 'One' })], e_2: [publisher('b-c', { name: 'Two' })] },
       [firstQueue, secondQueue],
     );
@@ -494,7 +506,7 @@ describe('queues (FR-106)', () => {
 });
 
 describe('SSD-718: a contract id that repeats on one edge', () => {
-  const OUT = createEdge('e_o', 'async', 'n_order', 'n_q');
+  const OUT = createEdge('e_o', 'async', { from: 'n_order', to: 'n_q' });
   const message = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
     id,
     form: 'async',
@@ -625,7 +637,7 @@ describe('error keys of the form (SSD-803)', () => {
 });
 
 describe('a contract the app cannot read (SSD-806)', () => {
-  const LINK = createEdge('e_login', 'http', 'n_web', 'n_auth');
+  const LINK = createEdge('e_login', 'http', { from: 'n_web', to: 'n_auth' });
   const RESPONSE = { from: 'Не хранит пароль', to: 'Ограничивает попытки' };
   const contractsBlocks = (out: string) => out.slice(out.indexOf('####'));
   const one = (raw: unknown) => contractsBlocks(run([LINK], { e_login: [raw] }));
@@ -677,8 +689,8 @@ describe('a contract the app cannot read (SSD-806)', () => {
     }
   });
 
-  const PUBLISH_EDGE = createEdge('e_pub', 'async', 'n_order', 'n_q');
-  const SUBSCRIBE_EDGE = createEdge('e_sub', 'async', 'n_q', 'n_bill');
+  const PUBLISH_EDGE = createEdge('e_pub', 'async', { from: 'n_order', to: 'n_q' });
+  const SUBSCRIBE_EDGE = createEdge('e_sub', 'async', { from: 'n_q', to: 'n_bill' });
   const message = (extra: Record<string, unknown>) => ({
     id: 'm1',
     form: 'async',
@@ -764,7 +776,7 @@ describe('SSD-815: the side «to» of a Data contract is a storage', () => {
   };
 
   it('in the list of the sides and in the responsibility', () => {
-    const out = run([createEdge('e', 'data', 'n_web', 'n_auth')], { e: [DATA] });
+    const out = run([createEdge('e', 'data', { from: 'n_web', to: 'n_auth' })], { e: [DATA] });
 
     expect(out).toContain('- Auth Service (хранилище)');
     expect(out).toContain('Auth Service (хранилище)**');
@@ -772,7 +784,7 @@ describe('SSD-815: the side «to» of a Data contract is a storage', () => {
   });
 
   it('the form decides, not the type of the edge', () => {
-    const out = run([createEdge('e', 'data', 'n_web', 'n_auth')], { e: [TOKEN] });
+    const out = run([createEdge('e', 'data', { from: 'n_web', to: 'n_auth' })], { e: [TOKEN] });
 
     expect(out).toContain('- Auth Service (поставщик)');
     expect(out).not.toContain('хранилище');

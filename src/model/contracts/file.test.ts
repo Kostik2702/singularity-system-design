@@ -12,6 +12,16 @@ import {
   parseContractsFile,
 } from './file';
 
+function countedEdge(count: unknown) {
+  const edge = { id: 'e_1', type: 'http', from: { node: 'n_a' }, to: { node: 'n_b' } };
+
+  if (count === undefined) {
+    return edge;
+  }
+
+  return { ...edge, contractCount: count };
+}
+
 // The example of architecture.md 3.2.3.
 const EXAMPLE = {
   formatVersion: 1,
@@ -216,15 +226,7 @@ describe('contractCount of an edge read from a schema file (Gherkin of CT-01)', 
       { id: 'n_a', type: 'service', name: 'A' },
       { id: 'n_b', type: 'service', name: 'B' },
     ],
-    edges: [
-      {
-        id: 'e_1',
-        type: 'http',
-        from: { node: 'n_a' },
-        to: { node: 'n_b' },
-        ...(value === undefined ? {} : { contractCount: value }),
-      },
-    ],
+    edges: [countedEdge(value)],
     layout: {
       nodes: { n_a: { x: 0, y: 0 }, n_b: { x: 1, y: 1 } },
       edges: { e_1: { waypoints: [] } },

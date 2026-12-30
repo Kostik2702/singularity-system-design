@@ -7,6 +7,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+function ignore() {}
+
 describe('WaypointGhosts keys', () => {
   it('keeps every ghost when two legs double back over each other and share a middle', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -24,8 +26,8 @@ describe('WaypointGhosts keys', () => {
           points={points}
           waypoints={[]}
           label={null}
-          onAdd={() => {}}
-          onDoubleClick={() => {}}
+          onAdd={ignore}
+          onDoubleClick={ignore}
         />
       </svg>,
     );
@@ -49,8 +51,8 @@ describe('WaypointGhosts keys', () => {
           points={points}
           waypoints={[]}
           label={null}
-          onAdd={() => {}}
-          onDoubleClick={() => {}}
+          onAdd={ignore}
+          onDoubleClick={ignore}
         />
       </svg>
     );

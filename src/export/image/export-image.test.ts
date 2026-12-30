@@ -87,7 +87,7 @@ const context = {
   },
 };
 
-/** The PNG the canvas answers carries the drawn picture after the signature, so the options the library got show up in the result. */
+/** The PNG carries the drawn picture after the signature, so the options the library got show in the result. */
 function echoPng(): void {
   echoSvg();
   toDataUrl.mockImplementation(() => {
@@ -252,7 +252,7 @@ describe('exportElementToPng', () => {
     expect((error as Error).cause).toBe(original);
   });
 
-  // SSD-896: a browser that could not draw the canvas answers `data:,` instead of throwing.
+  // a browser that could not draw the canvas answers `data:,` instead of throwing
   it.each([
     ['an empty answer', 'data:,'],
     ['a PNG header without data', 'data:image/png;base64,'],
@@ -278,7 +278,7 @@ describe('exportElementToPng', () => {
   });
 });
 
-// SSD-899: the library had no rejection branch on `decode`, and the export never ended.
+// without a rejection branch on `decode` the export would never end
 describe('the answers of the browser about the picture', () => {
   const settledFlag = (promise: Promise<unknown>): (() => boolean) => {
     let settled = false;
@@ -356,7 +356,7 @@ describe('the answers of the browser about the picture', () => {
   });
 });
 
-// SSD-354 (UX-14): the picture follows the theme; the values are those of tokens.css written by hand.
+// the values are those of tokens.css written by hand
 describe('the picture follows the theme', () => {
   const LIGHT = '#eef0f3';
   const DARK = '#1a1d22';
@@ -411,7 +411,7 @@ describe('the picture follows the theme', () => {
   });
 });
 
-// SSD-393: the name of a node is clamped to two lines with an ellipsis on the sheet; the picture has to show it too.
+// a node name is clamped to two lines with an ellipsis on the sheet, and the picture has to show it too
 describe('the ellipsis of a clamped text in the picture', () => {
   it('PNG: the fonts the library finds stay, and the rule that restores -webkit-box follows them', async () => {
     await exportElementToPng(element);
@@ -513,8 +513,8 @@ describe('exportElementToSvg', () => {
   });
 });
 
-// SSD-358: the grid dots sit in an SVG <pattern> and are painted by a stylesheet rule only; html-to-image
-// does not carry that rule into the picture, so the paint has to be inline while it captures.
+// the grid dots sit in an SVG <pattern> painted by a stylesheet rule only; html-to-image does not carry the rule,
+// so the paint has to be inline while it captures
 describe('the paint of shapes inside an SVG pattern', () => {
   const DOT_COLOR = 'rgb(195, 201, 210)';
   let style: HTMLStyleElement;

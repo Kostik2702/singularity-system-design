@@ -220,7 +220,7 @@ describe('read cache by record (NFR-06)', () => {
       i === 120 ? { ...record, path: '/edited' } : record,
     );
     const after = readEdgeContracts(doc(edited), 'e_1');
-    const changed = after.flatMap((result, i) => (result !== before[i] ? [i] : []));
+    const changed = after.flatMap((result, i) => (result === before[i] ? [] : [i]));
 
     expect(changed).toEqual([120]);
   });

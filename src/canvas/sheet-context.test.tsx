@@ -1,5 +1,5 @@
 import { act, cleanup, render } from '@testing-library/react';
-import { useContext, type ReactNode } from 'react';
+import { useContext, type ReactNode, type Context } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WaypointCommandSender } from '@/common/types/canvas/sheet-context';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
@@ -14,30 +14,35 @@ afterEach(cleanup);
 
 const seen = { handles: [] as boolean[], sender: [] as unknown[], layer: [] as number[] };
 
-function HandlesProbe() {
-  seen.handles.push(useContext(HandlesContext));
+interface ProbeProps<Value> {
+  context: Context<Value>;
+  record: (value: Value) => void;
+}
+
+function Probe<Value>({ context, record }: ProbeProps<Value>) {
+  record(useContext(context));
 
   return null;
 }
 
-function SenderProbe() {
-  seen.sender.push(useContext(WaypointCommandContext));
-
-  return null;
+function recordHandles(value: boolean) {
+  seen.handles.push(value);
 }
 
-function LayerProbe() {
-  seen.layer.push(useContext(LabelLayerContext));
+function recordSender(value: unknown) {
+  seen.sender.push(value);
+}
 
-  return null;
+function recordLayer(value: number) {
+  seen.layer.push(value);
 }
 
 // one element, kept across renders, so that only a context can draw a probe again
 const probes: ReactNode = (
   <>
-    <HandlesProbe />
-    <SenderProbe />
-    <LayerProbe />
+    <Probe context={HandlesContext} record={recordHandles} />
+    <Probe context={WaypointCommandContext} record={recordSender} />
+    <Probe context={LabelLayerContext} record={recordLayer} />
   </>
 );
 
@@ -47,7 +52,15 @@ function reset() {
   seen.layer = [];
 }
 
-function provider(handles: boolean, send: WaypointCommandSender, layer: number) {
+function provider({
+  handles,
+  send,
+  layer,
+}: {
+  handles: boolean;
+  send: WaypointCommandSender;
+  layer: number;
+}) {
   return (
     <SheetContextProvider shouldShowHandles={handles} sendWaypoints={send} labelLayer={layer}>
       {probes}
@@ -66,7 +79,7 @@ describe('SheetContextProvider', () => {
     reset();
     const send = vi.fn();
 
-    render(provider(false, send, 2000));
+    render(provider({ handles: false, send, layer: 2000 }));
     expect(seen.handles).toEqual([false]);
     expect(seen.sender).toEqual([send]);
     expect(seen.layer).toEqual([2000]);
@@ -78,25 +91,25 @@ describe('SheetContextProvider', () => {
 
   it('draws again only the readers of the context that changed', () => {
     const send = vi.fn();
-    const view = render(provider(true, send, 0));
+    const view = render(provider({ handles: true, send, layer: 0 }));
 
     reset();
 
-    act(() => view.rerender(provider(true, send, 1000)));
+    act(() => view.rerender(provider({ handles: true, send, layer: 1000 })));
     expect(seen).toEqual({ handles: [], sender: [], layer: [1000] });
 
     reset();
-    act(() => view.rerender(provider(false, send, 1000)));
+    act(() => view.rerender(provider({ handles: false, send, layer: 1000 })));
     expect(seen).toEqual({ handles: [false], sender: [], layer: [] });
 
     reset();
     const other = vi.fn();
 
-    act(() => view.rerender(provider(false, other, 1000)));
+    act(() => view.rerender(provider({ handles: false, send: other, layer: 1000 })));
     expect(seen).toEqual({ handles: [], sender: [other], layer: [] });
 
     reset();
-    act(() => view.rerender(provider(false, other, 1000)));
+    act(() => view.rerender(provider({ handles: false, send: other, layer: 1000 })));
     expect(seen).toEqual({ handles: [], sender: [], layer: [] });
   });
 });

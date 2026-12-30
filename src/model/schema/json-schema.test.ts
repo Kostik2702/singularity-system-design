@@ -5,6 +5,16 @@ import projectOnDisk from '../../../schema/project.schema.json?raw';
 import schemaOnDisk from '../../../schema/schema.schema.json?raw';
 import { renderJsonSchemas } from './json-schema';
 
+function countedEdge(count: unknown) {
+  const edge = { id: 'e_1', type: 'http', from: { node: 'n_a' }, to: { node: 'n_b' } };
+
+  if (count === undefined) {
+    return edge;
+  }
+
+  return { ...edge, contractCount: count };
+}
+
 describe('generated JSON Schema files', () => {
   it('schema/ matches the generator output (run `npm run gen:schema` after changing the Zod schemas)', () => {
     const generated = renderJsonSchemas();
@@ -136,15 +146,7 @@ describe('schema.schema.json and the index of contracts', () => {
       { id: 'n_a', type: 'service', name: 'A' },
       { id: 'n_b', type: 'service', name: 'B' },
     ],
-    edges: [
-      {
-        id: 'e_1',
-        type: 'http',
-        from: { node: 'n_a' },
-        to: { node: 'n_b' },
-        ...(value === undefined ? {} : { contractCount: value }),
-      },
-    ],
+    edges: [countedEdge(value)],
     layout: {
       nodes: { n_a: { x: 0, y: 0 }, n_b: { x: 1, y: 1 } },
       edges: { e_1: { waypoints: [] } },

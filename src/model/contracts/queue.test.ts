@@ -20,7 +20,11 @@ function node(id: string, type: string): SchemaNode {
   return { id, type, name: id };
 }
 
-function createEdge(id: string, type: string, from: string, to: string): SchemaEdge {
+function createEdge(
+  id: string,
+  type: string,
+  { from, to }: { from: string; to: string },
+): SchemaEdge {
   return {
     id,
     type,
@@ -29,7 +33,7 @@ function createEdge(id: string, type: string, from: string, to: string): SchemaE
   };
 }
 
-/** Orders is a queue; `out` publishes to it, `in` reads from it, `pay` publishes to it, `elsewhere` is on another queue. */
+/** Orders is a queue: `out` and `pay` publish to it, `in` reads from it, `elsewhere` is on another queue. */
 const graph: SchemaGraph = {
   nodes: [
     node('order', 'service'),
@@ -39,16 +43,20 @@ const graph: SchemaGraph = {
     node('audit', 'queue'),
   ],
   edges: [
-    createEdge('out', 'async', 'order', 'orders'),
-    createEdge('in', 'async', 'orders', 'billing'),
-    createEdge('pay', 'http', 'pay', 'orders'),
-    createEdge('elsewhere', 'async', 'order', 'audit'),
-    createEdge('qq', 'async', 'orders', 'audit'),
-    createEdge('plain', 'async', 'order', 'billing'),
+    createEdge('out', 'async', { from: 'order', to: 'orders' }),
+    createEdge('in', 'async', { from: 'orders', to: 'billing' }),
+    createEdge('pay', 'http', { from: 'pay', to: 'orders' }),
+    createEdge('elsewhere', 'async', { from: 'order', to: 'audit' }),
+    createEdge('qq', 'async', { from: 'orders', to: 'audit' }),
+    createEdge('plain', 'async', { from: 'order', to: 'billing' }),
   ],
 };
 
-function message(id: string, name: string, direction: string, extra: Record<string, unknown> = {}) {
+function message(
+  id: string,
+  name: string,
+  { direction, extra = {} }: { direction: string; extra?: Record<string, unknown> },
+) {
   return {
     id,
     form: 'async',
@@ -77,7 +85,9 @@ describe('queueEndOf, queueRole, directionFor', () => {
   it('no queue end, two queue ends and a node that is not in the schema give null', () => {
     expect(queueEndOf(graph, byId('plain'))).toBeNull();
     expect(queueEndOf(graph, byId('qq'))).toBeNull();
-    expect(queueEndOf(graph, createEdge('x', 'async', 'ghost', 'phantom'))).toBeNull();
+    expect(
+      queueEndOf(graph, createEdge('x', 'async', { from: 'ghost', to: 'phantom' })),
+    ).toBeNull();
   });
 
   it('the role comes from the direction against the queue end (FR-68)', () => {
@@ -105,8 +115,18 @@ describe('queueMessages', () => {
 
   it('the same message on two edges of the queue is one group of two copies with roles and participants', () => {
     const doc = docOf({
-      out: [message('c1', 'OrderCreated', 'forward', { channel: 'orders', ...created })],
-      in: [message('c2', 'OrderCreated', 'forward', { channel: 'orders', ...created })],
+      out: [
+        message('c1', 'OrderCreated', {
+          direction: 'forward',
+          extra: { channel: 'orders', ...created },
+        }),
+      ],
+      in: [
+        message('c2', 'OrderCreated', {
+          direction: 'forward',
+          extra: { channel: 'orders', ...created },
+        }),
+      ],
     });
     const groups = queueMessages(graph, doc, 'orders');
 
@@ -126,17 +146,26 @@ describe('queueMessages', () => {
   it('own keys do not count towards equality; the order of keys does not either', () => {
     const doc = docOf({
       out: [
-        message('c1', 'M', 'forward', { responsibility: { from: 'x' }, ...created }),
-        message('c3', 'N', 'forward', {
-          payload: [{ id: 'p', name: 'a', type: 'string' }],
-          title: 't',
+        message('c1', 'M', {
+          direction: 'forward',
+          extra: { responsibility: { from: 'x' }, ...created },
+        }),
+        message('c3', 'N', {
+          direction: 'forward',
+          extra: {
+            payload: [{ id: 'p', name: 'a', type: 'string' }],
+            title: 't',
+          },
         }),
       ],
       in: [
         { ...created, direction: 'forward', name: 'M', form: 'async', id: 'c2' },
-        message('c4', 'N', 'forward', {
-          title: 't',
-          payload: [{ type: 'string', name: 'a', id: 'p' }],
+        message('c4', 'N', {
+          direction: 'forward',
+          extra: {
+            title: 't',
+            payload: [{ type: 'string', name: 'a', id: 'p' }],
+          },
         }),
       ],
     });
@@ -152,9 +181,9 @@ describe('queueMessages', () => {
 
   it('the same key with another content: two groups, both marked as a conflict (FR-71)', () => {
     const doc = docOf({
-      out: [message('c1', 'M', 'forward', { description: 'one' })],
-      in: [message('c2', 'M', 'forward', { description: 'two' })],
-      pay: [message('c3', 'M', 'forward', { description: 'two' })],
+      out: [message('c1', 'M', { direction: 'forward', extra: { description: 'one' } })],
+      in: [message('c2', 'M', { direction: 'forward', extra: { description: 'two' } })],
+      pay: [message('c3', 'M', { direction: 'forward', extra: { description: 'two' } })],
     });
     const groups = queueMessages(graph, doc, 'orders');
 
@@ -168,8 +197,11 @@ describe('queueMessages', () => {
 
   it('another channel or another name is another message', () => {
     const doc = docOf({
-      out: [message('c1', 'M', 'forward', { channel: 'a' }), message('c3', 'M', 'forward')],
-      in: [message('c2', 'M', 'forward', { channel: 'b' })],
+      out: [
+        message('c1', 'M', { direction: 'forward', extra: { channel: 'a' } }),
+        message('c3', 'M', { direction: 'forward' }),
+      ],
+      in: [message('c2', 'M', { direction: 'forward', extra: { channel: 'b' } })],
     });
     const groups = queueMessages(graph, doc, 'orders');
 
@@ -180,19 +212,19 @@ describe('queueMessages', () => {
   it('only the edges of this queue, only Async messages with an id and a direction', () => {
     const doc = docOf({
       out: [
-        message('c1', 'M', 'forward'),
+        message('c1', 'M', { direction: 'forward' }),
         { id: 'h1', form: 'http', method: 'GET', path: '/', name: 'M', direction: 'forward' },
-        message('', 'noid', 'forward'),
+        message('', 'noid', { direction: 'forward' }),
         { form: 'async', name: 'noid', direction: 'forward' },
-        message('c9', 'baddir', 'sideways'),
+        message('c9', 'baddir', { direction: 'sideways' }),
         'junk',
         null,
         [],
       ],
-      elsewhere: [message('c5', 'M', 'forward')],
-      qq: [message('c6', 'M', 'forward')],
-      plain: [message('c7', 'M', 'forward')],
-      ghost: [message('c8', 'M', 'forward')],
+      elsewhere: [message('c5', 'M', { direction: 'forward' })],
+      qq: [message('c6', 'M', { direction: 'forward' })],
+      plain: [message('c7', 'M', { direction: 'forward' })],
+      ghost: [message('c8', 'M', { direction: 'forward' })],
     });
     const groups = queueMessages(graph, doc, 'orders');
 
@@ -206,8 +238,8 @@ describe('queueMessages', () => {
 
   it('the type of the edge does not matter: a message stays a member after Async → HTTP (А-03)', () => {
     const doc = docOf({
-      pay: [message('c1', 'M', 'forward')],
-      in: [message('c2', 'M', 'forward')],
+      pay: [message('c1', 'M', { direction: 'forward' })],
+      in: [message('c2', 'M', { direction: 'forward' })],
     });
 
     expect(queueMessages(graph, doc, 'orders')[0]!.copies.map((copy) => copy.contractId)).toEqual([
@@ -219,12 +251,12 @@ describe('queueMessages', () => {
   it('sorts by name, then channel, by code points; a tie keeps the order of the edges', () => {
     const doc = docOf({
       out: [
-        message('a', 'b', 'forward'),
-        message('b', 'a', 'forward', { channel: 'z' }),
-        message('c', 'a', 'forward', { channel: 'y' }),
-        message('d', '\u{1F600}', 'forward'),
-        message('e', '�', 'forward'),
-        message('f', 'B', 'forward'),
+        message('a', 'b', { direction: 'forward' }),
+        message('b', 'a', { direction: 'forward', extra: { channel: 'z' } }),
+        message('c', 'a', { direction: 'forward', extra: { channel: 'y' } }),
+        message('d', '\u{1F600}', { direction: 'forward' }),
+        message('e', '�', { direction: 'forward' }),
+        message('f', 'B', { direction: 'forward' }),
       ],
     });
 
@@ -248,8 +280,8 @@ describe('queueMessages', () => {
       queueMessages(
         graph,
         docOf({
-          out: [message('c1', 'M', 'forward', left)],
-          in: [message('c2', 'M', 'forward', right)],
+          out: [message('c1', 'M', { direction: 'forward', extra: left })],
+          in: [message('c2', 'M', { direction: 'forward', extra: right })],
         }),
         'orders',
       );
@@ -270,8 +302,8 @@ describe('queueMessages', () => {
 
     it('usageCount and queueGroupOf see both copies', () => {
       const doc = docOf({
-        out: [message('c1', 'M', 'forward', { payload: [field('p_a')] })],
-        in: [message('c2', 'M', 'forward', { payload: [field('q_a')] })],
+        out: [message('c1', 'M', { direction: 'forward', extra: { payload: [field('p_a')] } })],
+        in: [message('c2', 'M', { direction: 'forward', extra: { payload: [field('q_a')] } })],
       });
 
       expect(usageCount(graph, doc, { edgeId: 'out', contractId: 'c1' })).toBe(2);
@@ -349,8 +381,11 @@ describe('queueMessages', () => {
 
       for (let i = 0; i < 3500; i++) {
         edges[i % 2 === 0 ? 'out' : 'in']!.push(
-          message(`c${i}`, `M${i % 5}`, 'forward', {
-            payload: [field(`p${i}_1`), field(`p${i}_2`, { name: 'x' })],
+          message(`c${i}`, `M${i % 5}`, {
+            direction: 'forward',
+            extra: {
+              payload: [field(`p${i}_1`), field(`p${i}_2`, { name: 'x' })],
+            },
           }),
         );
       }
@@ -410,9 +445,19 @@ describe('queueMessages', () => {
 
     it('a blank name next to a named message of the same channel and content: they do not join', () => {
       const doc = docOf({
-        out: [message('n1', 'M', 'forward', { channel: 'c', description: 'same' })],
+        out: [
+          message('n1', 'M', {
+            direction: 'forward',
+            extra: { channel: 'c', description: 'same' },
+          }),
+        ],
         in: [blank('m2', { name: '' })],
-        pay: [message('n3', 'M', 'forward', { channel: 'c', description: 'same' })],
+        pay: [
+          message('n3', 'M', {
+            direction: 'forward',
+            extra: { channel: 'c', description: 'same' },
+          }),
+        ],
       });
 
       expect(
@@ -426,7 +471,7 @@ describe('queueMessages', () => {
 
     it('the name is given: the copies with the same key and content form a group; an empty channel with a name groups as before', () => {
       const same = (id: string, extra: Record<string, unknown>) =>
-        message(id, 'Named', 'forward', { description: 'same', ...extra });
+        message(id, 'Named', { direction: 'forward', extra: { description: 'same', ...extra } });
       const named = docOf({
         out: [same('m1', { channel: 'c' }), same('m3', {})],
         in: [same('m2', { channel: 'c' }), same('m4', {})],
@@ -450,7 +495,7 @@ describe('queueMessages', () => {
   });
 
   it('nothing for a node that is not a queue, a missing queue or an empty document', () => {
-    const doc = docOf({ out: [message('c1', 'M', 'forward')] });
+    const doc = docOf({ out: [message('c1', 'M', { direction: 'forward' })] });
 
     expect(queueMessages(graph, doc, 'order')).toEqual([]);
     expect(queueMessages(graph, doc, 'gone')).toEqual([]);
@@ -471,10 +516,13 @@ describe('queueMessages', () => {
 
 describe('queueGroupOf and usageCount (FR-70)', () => {
   const doc = docOf({
-    out: [message('c1', 'M', 'forward', { d: 1 }), message('c9', 'solo', 'forward')],
-    in: [message('c2', 'M', 'forward', { d: 1 })],
-    pay: [message('c3', 'M', 'forward', { d: 2 })],
-    plain: [message('c4', 'M', 'forward')],
+    out: [
+      message('c1', 'M', { direction: 'forward', extra: { d: 1 } }),
+      message('c9', 'solo', { direction: 'forward' }),
+    ],
+    in: [message('c2', 'M', { direction: 'forward', extra: { d: 1 } })],
+    pay: [message('c3', 'M', { direction: 'forward', extra: { d: 2 } })],
+    plain: [message('c4', 'M', { direction: 'forward' })],
   });
 
   it('the size of the group of the copy, not of the key', () => {
@@ -504,14 +552,14 @@ describe('duplicateMessageIds (FR-61)', () => {
   it('names, channels and directions that are the same on one edge: both messages are marked', () => {
     const doc = docOf({
       out: [
-        message('a', 'M', 'forward', { channel: 'c' }),
-        message('b', 'M', 'forward', { channel: 'c' }),
-        message('c', 'M', 'backward', { channel: 'c' }),
-        message('d', 'M', 'forward', { channel: 'other' }),
-        message('e', 'M', 'forward'),
-        message('f', 'M', 'forward'),
+        message('a', 'M', { direction: 'forward', extra: { channel: 'c' } }),
+        message('b', 'M', { direction: 'forward', extra: { channel: 'c' } }),
+        message('c', 'M', { direction: 'backward', extra: { channel: 'c' } }),
+        message('d', 'M', { direction: 'forward', extra: { channel: 'other' } }),
+        message('e', 'M', { direction: 'forward' }),
+        message('f', 'M', { direction: 'forward' }),
       ],
-      in: [message('g', 'M', 'forward', { channel: 'c' })],
+      in: [message('g', 'M', { direction: 'forward', extra: { channel: 'c' } })],
     });
 
     expect([...duplicateMessageIds(doc, 'out')].sort()).toEqual([0, 1, 4, 5]);
@@ -521,13 +569,13 @@ describe('duplicateMessageIds (FR-61)', () => {
   it('works on an edge without a queue; unnamed, non-Async and damaged entries are not counted', () => {
     const doc = docOf({
       plain: [
-        message('a', '', 'forward'),
-        message('b', '', 'forward'),
+        message('a', '', { direction: 'forward' }),
+        message('b', '', { direction: 'forward' }),
         { id: 'h', form: 'http', method: 'GET', path: '/' },
         { id: 'h2', form: 'http', method: 'GET', path: '/' },
         'junk',
-        message('x', 'N', 'forward'),
-        message('y', 'N', 'forward'),
+        message('x', 'N', { direction: 'forward' }),
+        message('y', 'N', { direction: 'forward' }),
       ],
     });
 
@@ -538,9 +586,9 @@ describe('duplicateMessageIds (FR-61)', () => {
   it('a blank name is not a name: spaces do not count as a repeat either', () => {
     const doc = docOf({
       plain: [
-        message('a', '  ', 'forward'),
-        message('b', '  ', 'forward'),
-        message('c', '\t', 'forward'),
+        message('a', '  ', { direction: 'forward' }),
+        message('b', '  ', { direction: 'forward' }),
+        message('c', '\t', { direction: 'forward' }),
       ],
     });
 
@@ -550,9 +598,9 @@ describe('duplicateMessageIds (FR-61)', () => {
   it('answers by place: a repeated id alone marks nothing, and marks no namesake of its owner (SSD-820)', () => {
     const doc = docOf({
       plain: [
-        message('x', 'A', 'forward'),
-        message('x', 'B', 'forward'),
-        message('y', 'B', 'forward'),
+        message('x', 'A', { direction: 'forward' }),
+        message('x', 'B', { direction: 'forward' }),
+        message('y', 'B', { direction: 'forward' }),
       ],
     });
 
@@ -564,12 +612,12 @@ describe('a contract id that repeats on an edge (SSD-802)', () => {
   const doc = docOf({
     out: [
       null,
-      message('c1', 'Paid', 'forward'),
-      message('c1', 'Order', 'forward'),
+      message('c1', 'Paid', { direction: 'forward' }),
+      message('c1', 'Order', { direction: 'forward' }),
       { id: 'c2', form: 'http' },
-      message('c2', 'Order', 'forward'),
+      message('c2', 'Order', { direction: 'forward' }),
     ],
-    in: [message('c3', 'Order', 'forward')],
+    in: [message('c3', 'Order', { direction: 'forward' })],
   });
 
   it('only a repeat has its place in the list of the edge, whatever the earlier record is', () => {
@@ -596,7 +644,7 @@ describe('a contract id that repeats on an edge (SSD-802)', () => {
 });
 
 describe('usageCount counts connections, not records (FR-70, SSD-815)', () => {
-  const paid = (id: string, direction = 'forward') => message(id, 'Paid', direction);
+  const paid = (id: string, direction = 'forward') => message(id, 'Paid', { direction });
 
   it.each([
     ['one connection, both roles', { out: [paid('a'), paid('b', 'backward')] }, 1],

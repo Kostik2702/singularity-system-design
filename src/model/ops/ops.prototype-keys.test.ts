@@ -1,7 +1,4 @@
-// Every op of the model with an id that is a key of Object.prototype behaves exactly like the same op with an
-// ordinary id (differential oracle), on an Immer draft and on a plain object, and no builtin gains a key.
-// The reserved ids (__proto__, constructor, prototype) are refused instead (SSD-190).
-// Expected values: hand-written per case, plus the ordinary-id run as a second implementation.
+// See docs/code/testing.md, "model/ops".
 import { produce } from 'immer';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SchemaFile } from '@/common/types/model/schema/schema';

@@ -88,18 +88,22 @@ describe('the name of one exported schema is the one the project export gives it
   const three = ['schemas/index.json', 'schemas/orders.json', 'schemas/a/orders.json'];
 
   // `sch_<i>` is the i-th file of the list
-  it.each([
+  const SCHEMAS_OF_LIST = [
     [three, 0, 'markdown', 'index-2.md'],
     [three, 2, 'markdown', 'orders-2.md'],
     [three, 0, 'png', 'index.png'],
     [three, 2, 'svg', 'orders-2.svg'],
     [['schemas/index.json', 'schemas/index-2.json'], 0, 'markdown', 'index-3.md'],
     [['schemas/a/x.json', 'schemas/b/x.json', 'schemas/x-2.json'], 1, 'markdown', 'x-3.md'],
-  ] as const)('%j, schema %i, %s: %s', async (files, at, format, name) => {
-    expect(await namesFor(format, [...files], `sch_${at}`)).toEqual([`/out/${name}`]);
-  });
+  ] as const;
 
-  it.each([
+  for (const [files, at, format, name] of SCHEMAS_OF_LIST) {
+    it(`${JSON.stringify(files)}, schema ${at}, ${format}: ${name}`, async () => {
+      expect(await namesFor(format, [...files], `sch_${at}`)).toEqual([`/out/${name}`]);
+    });
+  }
+
+  const SCHEMAS_OUTSIDE_LIST = [
     [['schemas/orders.json'], 'index', 'markdown', 'index-2.md'],
     [['schemas/index.json', 'schemas/orders.json'], 'index', 'markdown', 'index-3.md'],
     [['schemas/index.json', 'schemas/orders.json'], 'index', 'png', 'index-2.png'],
@@ -107,9 +111,13 @@ describe('the name of one exported schema is the one the project export gives it
     [['schemas/index.json', 'schemas/orders.json'], 'orders', 'svg', 'orders-2.svg'],
     [['schemas/index.json'], 'index-2', 'markdown', 'index-2-2.md'],
     [['schemas/a/Orders.json'], 'orders', 'png', 'orders-2.png'],
-  ] as const)('%j, a schema outside it with the id %s, %s: %s', async (files, id, format, name) => {
-    expect(await namesFor(format, [...files], id)).toEqual([`/out/${name}`]);
-  });
+  ] as const;
+
+  for (const [files, id, format, name] of SCHEMAS_OUTSIDE_LIST) {
+    it(`${JSON.stringify(files)}, a schema outside it with the id ${id}, ${format}: ${name}`, async () => {
+      expect(await namesFor(format, [...files], id)).toEqual([`/out/${name}`]);
+    });
+  }
 
   it('a text that fails to build is a render error with that name, nothing written', async () => {
     const { storage, schemas, request } = await wholeProject('markdown', ['schemas/index.json']);
@@ -229,8 +237,8 @@ describe('the names of a whole-project export (SSD-809)', () => {
   });
 });
 
-// NFR-08: every `import()` is a task boundary; the export of a schema without contracts crosses none. The factory
-// of a mock runs when the module is evaluated for the first time, so a counter of 0 means nothing was imported.
+// every `import()` is a task boundary, and the export of a schema without contracts crosses none; a mock factory runs
+// at the first evaluation of its module, so a counter of 0 means nothing was imported
 const contractEdge: SchemaEdge = {
   id: 'e1',
   type: 'http',
@@ -252,7 +260,9 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
   /** A fresh registry with the counting mocks; returns the `runExport` that uses them. */
   async function freshRunExport() {
     vi.resetModules();
-    loads.renderer = loads.labels = loads.namespace = 0;
+    loads.renderer = 0;
+    loads.labels = 0;
+    loads.namespace = 0;
     vi.doMock('@/export/contracts', async (original) => {
       loads.renderer += 1;
 
@@ -320,7 +330,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
     expect(loads).toEqual({ renderer: 1, labels: 1, namespace: 1 });
   });
 
-  it('a whole project: two schemas with contracts load them once in all, the one without none', async () => {
+  async function projectWithBareSchema() {
     const storage = new MemoryStorage();
     const created = await createProject(storage, { root: '/projects', name: 'Shop' });
 
@@ -333,7 +343,8 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
 
     for (const [name, edges] of [
       ['Alpha', [contractEdge]],
-      ['Bare', [{ ...contractEdge, contractCount: undefined }]], // an edge with no contract: foreign ones would show on it
+      // an edge with no contract: foreign ones would show on it
+      ['Bare', [{ ...contractEdge, contractCount: undefined }]],
       ['Gamma', [contractEdge]],
     ] as const) {
       const added = await createSchema({ adapter: storage, project }, name);
@@ -372,6 +383,12 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
 
       await storage.putFile(`${project.dir}/${contractsFileOf(files[i]!)}`, JSON.stringify(doc));
     }
+
+    return { storage, project, schemas, files };
+  }
+
+  it('a whole project: two schemas with contracts load them once in all, the one without none', async () => {
+    const { storage, project, schemas, files } = await projectWithBareSchema();
 
     const run = await freshRunExport();
     const common = {
@@ -501,12 +518,13 @@ describe('the language of the export (SSD-964)', () => {
     return storage.readText(written[0]!);
   }
 
-  it.each([
+  const switches = [
     ['en', 'uk', '## Contracts', '## Контракти'],
     ['uk', 'en', '## Контракти', '## Contracts'],
-  ] as const)(
-    'the contracts of an export started in %s stay in it after a switch to %s',
-    async (language, then, expected, other) => {
+  ] as const;
+
+  for (const [language, then, expected, other] of switches) {
+    it(`the contracts of an export started in ${language} stay in it after a switch to ${then}`, async () => {
       // imported first: after a `resetModules` above its first import would run `initI18n` mid-export
       await import('./contracts-labels');
       initI18n(language);
@@ -516,8 +534,8 @@ describe('the language of the export (SSD-964)', () => {
 
       expect(text).toContain(expected);
       expect(text).not.toContain(other);
-    },
-  );
+    });
+  }
 
   it.each(['png', 'svg'] as const)(
     'every %s sheet of the project is asked for in it',

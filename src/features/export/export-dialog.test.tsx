@@ -28,7 +28,7 @@ vi.mock('@/i18n', async (original) => {
   };
 });
 
-// The module that draws pictures: how often the app asked for it, and whether it fails to come (SSD-851).
+// The module that draws pictures is loaded on demand: how often it was asked for, and whether it fails to come.
 const sheetModule = vi.hoisted(() => ({ loads: 0, fail: false }));
 
 vi.mock('./sheet-image', () => {
@@ -213,9 +213,11 @@ const PICKED = '/elsewhere/out';
 
 async function openAgain(
   storage: MemoryStorage,
-  project: Project,
-  current: SchemaFile,
-  pick: string | null = null,
+  {
+    project,
+    current,
+    pick = null,
+  }: { project: Project; current: SchemaFile; pick?: string | null },
 ) {
   // A new run of the app: the settings are read from the file again, the dialog is mounted anew.
   cleanup();
@@ -256,11 +258,10 @@ describe('ExportDialog', () => {
     ['wholeProject', 'svg'],
   ] as const;
 
-  it.each(matrix)('%s as %s writes the expected files into the folder', async (scope, format) => {
+  async function exportWith(scope: (typeof matrix)[number][0], format: (typeof matrix)[number][1]) {
     const recorder = recordingRenderer();
-    const { storage, project, schema, user, dir } = await setup({ renderer: recorder.renderer });
-    const [first, second] = stems(project) as [string, string];
-    const extension = { markdown: 'md', png: 'png', svg: 'svg' }[format];
+    const exported = await setup({ renderer: recorder.renderer });
+    const { user } = exported;
 
     if (scope === 'wholeProject') {
       await user.click(screen.getByRole('radio', { name: 'Whole project' }));
@@ -270,64 +271,107 @@ describe('ExportDialog', () => {
     await user.click(screen.getByTestId('export-run'));
     await screen.findByTestId('export-result');
 
-    const names =
-      scope === 'currentDiagram'
-        ? [`${first}.${extension}`]
-        : [`${first}.${extension}`, `${second}.${extension}`];
+    const [first, second] = stems(exported.project) as [string, string];
+    const read = (name: string) => exported.storage.readText(`${exported.dir}/${name}`);
 
-    if (format === 'markdown' && scope === 'wholeProject') {
+    return { ...exported, scope, recorder, first, second, read };
+  }
+
+  type Exported = Awaited<ReturnType<typeof exportWith>>;
+
+  function expectedNames(
+    { first, second }: Exported,
+    scope: string,
+    format: (typeof matrix)[number][1],
+  ) {
+    const extension = { markdown: 'md', png: 'png', svg: 'svg' }[format];
+
+    if (scope === 'currentDiagram') {
+      return [`${first}.${extension}`];
+    }
+
+    const names = [`${first}.${extension}`, `${second}.${extension}`];
+
+    if (format === 'markdown') {
       names.push('index.md');
     }
+
+    return names;
+  }
+
+  async function expectMarkdownTexts({ first, second, read, recorder }: Exported, scope: string) {
+    const text = await read(`${first}.md`);
+
+    expect(text).toContain('# Overview');
+    // the editor's copy, not the file on disk
+    expect(text).toContain('Unsaved node');
+    expect(text).not.toContain('Overview on disk');
+
+    if (scope === 'wholeProject') {
+      const other = await read(`${second}.md`);
+      const index = await read('index.md');
+
+      expect(other).toContain('Storage on disk');
+      expect(index).toContain(`${first}.md`);
+      expect(index).toContain(`${second}.md`);
+    }
+
+    expect(recorder.calls).toEqual([]);
+  }
+
+  /** The renderer of the selected format was asked once per schema, in project order, with the right schemas. */
+  function expectDrawnSchemas(
+    { recorder, schema, scope }: Exported,
+    format: string,
+    wantedIds: string[],
+  ) {
+    expect(recorder.calls.map((call) => call.format)).toEqual(wantedIds.map(() => format));
+    expect(recorder.calls.map((call) => call.job.schema.id)).toEqual(wantedIds);
+    // the editor's copy with its unsaved node, not the file on disk
+    expect(recorder.calls[0]?.job.schema).toEqual(schema);
+    expect(recorder.calls[0]?.job.schema.nodes.map((node) => node.id)).toContain('n_new');
+
+    if (scope === 'wholeProject') {
+      expect(recorder.calls[1]?.job.schema.nodes.map((node) => node.name)).toEqual([
+        'Storage on disk',
+      ]);
+    }
+  }
+
+  /** Each file holds exactly the answer given for its own schema. */
+  async function expectDrawings(
+    { recorder, first, second, read }: Exported,
+    format: string,
+    wantedIds: string[],
+  ) {
+    for (const [position, id] of wantedIds.entries()) {
+      const stem = position === 0 ? first : second;
+      const drawn = recorder.answers.get(id);
+      const written = await read(`${stem}.${format}`);
+
+      expect(drawn).toMatch(/^(PNG|SVG)-DRAWING-\d$/);
+      expect(written).toBe(drawn);
+    }
+
+    expect(new Set(recorder.answers.values()).size).toBe(wantedIds.length);
+  }
+
+  it.each(matrix)('%s as %s writes the expected files into the folder', async (scope, format) => {
+    const exported = await exportWith(scope, format);
+    const { storage, project, dir } = exported;
+    const names = expectedNames(exported, scope, format);
 
     expect(listed()).toEqual(names);
     expect((await storage.list(dir)).map((entry) => entry.name).sort()).toEqual([...names].sort());
 
-    const read = (name: string) => storage.readText(`${dir}/${name}`);
-
     if (format === 'markdown') {
-      const text = await read(`${first}.md`);
-
-      expect(text).toContain('# Overview');
-      // the editor's copy, not the file on disk
-      expect(text).toContain('Unsaved node');
-      expect(text).not.toContain('Overview on disk');
-
-      if (scope === 'wholeProject') {
-        expect(await read(`${second}.md`)).toContain('Storage on disk');
-        const index = await read('index.md');
-
-        expect(index).toContain(`${first}.md`);
-        expect(index).toContain(`${second}.md`);
-      }
-
-      expect(recorder.calls).toEqual([]);
+      await expectMarkdownTexts(exported, scope);
     } else {
       const ids = project.manifest.schemas.map((entry) => entry.id);
       const wantedIds = scope === 'currentDiagram' ? ids.slice(0, 1) : ids;
 
-      // the selected format's renderer, once per schema, in project order
-      expect(recorder.calls.map((call) => call.format)).toEqual(wantedIds.map(() => format));
-      expect(recorder.calls.map((call) => call.job.schema.id)).toEqual(wantedIds);
-      // the editor's copy with its unsaved node, not the file on disk
-      expect(recorder.calls[0]?.job.schema).toEqual(schema);
-      expect(recorder.calls[0]?.job.schema.nodes.map((node) => node.id)).toContain('n_new');
-
-      if (scope === 'wholeProject') {
-        expect(recorder.calls[1]?.job.schema.nodes.map((node) => node.name)).toEqual([
-          'Storage on disk',
-        ]);
-      }
-
-      // each file holds exactly the answer given for its own schema
-      for (const [position, id] of wantedIds.entries()) {
-        const stem = position === 0 ? first : second;
-        const drawn = recorder.answers.get(id);
-
-        expect(drawn).toMatch(/^(PNG|SVG)-DRAWING-\d$/);
-        expect(await read(`${stem}.${extension}`)).toBe(drawn);
-      }
-
-      expect(new Set(recorder.answers.values()).size).toBe(wantedIds.length);
+      expectDrawnSchemas(exported, format, wantedIds);
+      await expectDrawings(exported, format, wantedIds);
     }
 
     expect(screen.queryByTestId('export-error')).toBeNull();
@@ -352,6 +396,14 @@ describe('ExportDialog', () => {
     expect(jobs[0]?.stamp.modified).toBe(project.manifest.schemas[0]?.updatedAt);
   });
 
+  function expectChoicesKept() {
+    expect(screen.getByTestId('export-format-svg').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('radio', { name: 'Whole project' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect((screen.getByTestId('export-run') as HTMLButtonElement).disabled).toBe(false);
+  }
+
   it('shows the error of a failed write, stays open and keeps the choices', async () => {
     const { storage, user, onClose } = await setup();
 
@@ -364,18 +416,14 @@ describe('ExportDialog', () => {
 
     expect(alert).toBe(screen.getByTestId('export-error'));
     expect(alert.textContent).toContain('Export failed.');
-    // UX-10: one phrase, then the next step, the path last (spec, Appendix A: errors.writeFailed)
+    // one phrase, then the next step, the path last
     expect(alert.textContent).toContain('Check that the folder is writable and try again.');
     expect(alert.textContent).toMatch(/ File: \/projects\/\S+$/);
     expect(alert.textContent).not.toMatch(/Could not.*Could not/);
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByTestId('export-dialog')).toBeTruthy();
     expect(screen.queryByTestId('export-result')).toBeNull();
-    expect(screen.getByTestId('export-format-svg').getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByRole('radio', { name: 'Whole project' }).getAttribute('aria-checked')).toBe(
-      'true',
-    );
-    expect((screen.getByTestId('export-run') as HTMLButtonElement).disabled).toBe(false);
+    expectChoicesKept();
 
     // the retry works and clears the error
     await user.click(screen.getByTestId('export-run'));
@@ -396,7 +444,7 @@ describe('ExportDialog', () => {
 
     spy.mockRestore();
     expect(alert.textContent).toContain('Export failed.');
-    // UX-10: the read wording names the next step and puts the path last (Appendix A: errors.readFailed)
+    // the read wording names the next step and puts the path last
     expect(alert.textContent).toContain('Check that the file is in place and readable.');
     expect(alert.textContent).toMatch(/ File: \/projects\/\S+$/);
     expect(alert.textContent).not.toContain('writable');
@@ -559,7 +607,7 @@ describe('ExportDialog', () => {
         }),
       );
 
-      await openAgain(storage, project, current);
+      await openAgain(storage, { project, current });
       expect(screen.getByTestId('export-folder').textContent).toBe(PICKED);
       await userEvent.click(screen.getByTestId('export-run'));
       await screen.findByTestId('export-result');
@@ -576,13 +624,17 @@ describe('ExportDialog', () => {
 
       const other = await makeProject(storage, 'Other');
 
-      await openAgain(storage, other.project, other.current);
+      await openAgain(storage, { project: other.project, current: other.current });
       expect(screen.getByTestId('export-folder').textContent).toBe(`${other.project.dir}/export`);
 
-      await openAgain(storage, project, current);
+      await openAgain(storage, { project, current });
       expect(screen.getByTestId('export-folder').textContent).toBe(PICKED);
 
-      await openAgain(storage, other.project, other.current, '/second/out');
+      await openAgain(storage, {
+        project: other.project,
+        current: other.current,
+        pick: '/second/out',
+      });
       await userEvent.click(screen.getByTestId('export-choose-folder'));
       await waitFor(() =>
         expect(screen.getByTestId('export-folder').textContent).toBe('/second/out'),
@@ -762,8 +814,7 @@ describe('ExportDialog when a part of the app does not load (SSD-566)', () => {
   });
 });
 
-// SSD-724 (T566-D3/D4): the first branch of contractsOrFail - the read itself throws (its chunk did not come) and the
-// strings chunk fails too. Oracle: canvas SSD-721 section 2 ("the same refusal wraps ensureContractsNamespace").
+// the read itself throws (its chunk did not come) and the strings chunk fails too: the refusal stays the same
 describe('the read of the contracts throws: with and without the strings chunk', () => {
   const throwing = async (): Promise<never> => {
     throw new Error('storage chunk');

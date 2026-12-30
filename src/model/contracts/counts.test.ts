@@ -113,16 +113,21 @@ describe('syncContractCounts', () => {
 
   describe('the listed edges only (NFR-06)', () => {
     const EDGES = 500;
+
+    function bigEdge(i: number) {
+      const edge = { id: `e_${i}`, type: 'http', from: { node: 'a' }, to: { node: 'b' } };
+
+      if (i % 3 === 0) {
+        return edge;
+      }
+
+      return { ...edge, contractCount: (i % 4) + 1 };
+    }
+
     const big = (): { schema: SchemaFile; doc: ContractsFile } => {
       const schema = abcSchema();
 
-      schema.edges = Array.from({ length: EDGES }, (_, i) => ({
-        id: `e_${i}`,
-        type: 'http',
-        from: { node: 'a' },
-        to: { node: 'b' },
-        ...(i % 3 === 0 ? {} : { contractCount: (i % 4) + 1 }),
-      })) as SchemaFile['edges'];
+      schema.edges = Array.from({ length: EDGES }, (_, i) => bigEdge(i)) as SchemaFile['edges'];
       const edges: Record<string, unknown[]> = {};
 
       for (const edge of schema.edges) {

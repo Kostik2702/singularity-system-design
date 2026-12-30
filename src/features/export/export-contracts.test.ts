@@ -87,7 +87,11 @@ function contractsPath(project: Project, index: number) {
   return `${project.dir}/${contractsFileOf(project.manifest.schemas[index]!.file)}`;
 }
 
-function putContracts(storage: MemoryStorage, project: Project, index: number, value: unknown) {
+function putContracts(
+  storage: MemoryStorage,
+  project: Project,
+  { index, value }: { index: number; value: unknown },
+) {
   return storage.putFile(contractsPath(project, index), JSON.stringify(value));
 }
 
@@ -212,8 +216,14 @@ describe('the whole project, one schema at a time (3.6)', () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta', 'Gamma']);
 
-    await putContracts(storage, made.project, 0, doc(made.schemas[0]!.id, 'Alpha contract'));
-    await putContracts(storage, made.project, 2, doc(made.schemas[2]!.id, 'Gamma contract'));
+    await putContracts(storage, made.project, {
+      index: 0,
+      value: doc(made.schemas[0]!.id, 'Alpha contract'),
+    });
+    await putContracts(storage, made.project, {
+      index: 2,
+      value: doc(made.schemas[2]!.id, 'Gamma contract'),
+    });
     const current = vi.fn(async () => ({
       ok: true as const,
       value: doc(made.schemas[1]!.id, 'Beta open'),
@@ -249,7 +259,10 @@ describe('the whole project, one schema at a time (3.6)', () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta']);
 
-    await putContracts(storage, made.project, 1, doc(made.schemas[1]!.id, 'Beta contract'));
+    await putContracts(storage, made.project, {
+      index: 1,
+      value: doc(made.schemas[1]!.id, 'Beta contract'),
+    });
     const withContracts = await run(storage, made, {
       readContracts: async () => ({ ok: true, value: doc(made.schemas[0]!.id, 'Alpha contract') }),
     });
@@ -280,8 +293,11 @@ describe('the whole project, one schema at a time (3.6)', () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta', 'Gamma']);
 
-    await putContracts(storage, made.project, 0, doc(made.schemas[0]!.id, 'Alpha contract'));
-    await putContracts(storage, made.project, 2, '{ not json');
+    await putContracts(storage, made.project, {
+      index: 0,
+      value: doc(made.schemas[0]!.id, 'Alpha contract'),
+    });
+    await putContracts(storage, made.project, { index: 2, value: '{ not json' });
     storage.startLog();
     const error = await failureOf(
       run(storage, made, {
@@ -309,8 +325,14 @@ describe('the whole project, one schema at a time (3.6)', () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta', 'Gamma']);
 
-    await putContracts(storage, made.project, 0, doc(made.schemas[0]!.id, 'Alpha contract'));
-    await putContracts(storage, made.project, 1, doc(made.schemas[1]!.id, 'Beta contract'));
+    await putContracts(storage, made.project, {
+      index: 0,
+      value: doc(made.schemas[0]!.id, 'Alpha contract'),
+    });
+    await putContracts(storage, made.project, {
+      index: 1,
+      value: doc(made.schemas[1]!.id, 'Beta contract'),
+    });
     const path = `${made.project.dir}/${made.project.manifest.schemas[2]!.file}`;
     const read = storage.readText.bind(storage);
 
@@ -329,12 +351,15 @@ describe('the whole project, one schema at a time (3.6)', () => {
     const reasons: Record<string, (storage: MemoryStorage, made: Made) => Promise<void> | void> = {
       missing: () => undefined,
       newer_version: (storage, made) =>
-        putContracts(storage, made.project, 1, {
-          ...doc(made.schemas[1]!.id, 'x'),
-          formatVersion: 99,
+        putContracts(storage, made.project, {
+          index: 1,
+          value: {
+            ...doc(made.schemas[1]!.id, 'x'),
+            formatVersion: 99,
+          },
         }),
       foreign: (storage, made) =>
-        putContracts(storage, made.project, 1, doc(made.schemas[0]!.id, 'x')),
+        putContracts(storage, made.project, { index: 1, value: doc(made.schemas[0]!.id, 'x') }),
       io: (storage, made) => {
         const path = contractsPath(made.project, 1);
         const read = storage.readText.bind(storage);
@@ -422,7 +447,10 @@ describe('the whole project, one schema at a time (3.6)', () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta']);
 
-    await putContracts(storage, made.project, 1, doc(made.schemas[1]!.id, 'Old title'));
+    await putContracts(storage, made.project, {
+      index: 1,
+      value: doc(made.schemas[1]!.id, 'Old title'),
+    });
     let release = () => {};
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -432,7 +460,10 @@ describe('the whole project, one schema at a time (3.6)', () => {
       storage,
       made.project.dir,
       gate.then(() =>
-        putContracts(storage, made.project, 1, doc(made.schemas[1]!.id, 'New title')),
+        putContracts(storage, made.project, {
+          index: 1,
+          value: doc(made.schemas[1]!.id, 'New title'),
+        }),
       ),
     );
     storage.startLog();

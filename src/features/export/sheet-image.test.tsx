@@ -102,9 +102,8 @@ describe('the sheet drawn for the picture', () => {
   });
 });
 
-// SSD-354 (UX-14): the picture follows the theme of the app. The sheet is drawn inside the document
-// (so it inherits data-theme of <html>), its color is the canvas token, and the export is called
-// without a color of its own, so the library layer reads --color-canvas.
+// the sheet is drawn inside the document, so it inherits data-theme of <html>; the export is called without a color
+// of its own, so the library reads --color-canvas
 describe('the sheet follows the theme of the app', () => {
   it('is drawn inside the document body, paints with the canvas token, and passes no color of its own', async () => {
     await domSheetRenderer.png({ schema: sampleSchema(), stamp });

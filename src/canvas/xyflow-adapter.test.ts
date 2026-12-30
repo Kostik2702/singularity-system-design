@@ -82,7 +82,11 @@ const FORMS: Form[] = [
 ];
 
 describe('smoothStepCorners: the corners of the line React Flow draws without bends', () => {
-  it.each(FORMS)('%s', (_name, source, target, corners) => {
+  const rows = FORMS.map(
+    ([name, source, target, corners]) => [name, { source, target, corners }] as const,
+  );
+
+  it.each(rows)('%s', (_name, { source, target, corners }) => {
     expect(smoothStepCorners(source, target)).toEqual(corners.map(([x, y]) => ({ x, y })));
   });
 

@@ -43,3 +43,15 @@ The real right click, real text rectangles and the built page are in
 `tests/e2e/platform/system-menu.spec.ts`. The unit suite holds the rule on elements that need no layout, the
 listener next to what may get in its way, and where `main.tsx` installs it. jsdom has no layout:
 `elementFromPoint` and the rectangles of a range are set by hand.
+
+## model/ops
+
+`src/model/ops/ops.prototype-keys.test.ts`: every operation of the model with an id that is a key of
+`Object.prototype` behaves exactly like the same operation with an ordinary id, on an Immer draft and on a plain
+object, and no builtin gains a key. The reserved ids (`__proto__`, `constructor`, `prototype`) are refused instead.
+The expected values are written by hand for each case; the run with an ordinary id is a second implementation.
+
+## model/schema
+
+`src/model/schema/drop-note-edges.registry.test.ts` holds the registry contract of `dropNoteEdges`: the decision
+table, a single count, and `takesEdges` taken from the registry. The expectations are written by hand.

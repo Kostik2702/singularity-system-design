@@ -16,6 +16,8 @@ import type {
 import { CONTRACT_FORM_KEYS } from '@/model/contracts/keys';
 import { CONTRACT_FORMS, formDefinitionOf } from './registry';
 
+const NO_STATUS = undefined;
+
 function field(id: string, name: string, extra: Partial<ContractField> = {}): ContractField {
   return {
     id,
@@ -67,7 +69,7 @@ describe('CONTRACT_FORMS', () => {
       expect(created.form).toBe(form);
       expect(created.id).toMatch(/^c_\d+$/);
       expect(definition.schema.safeParse(created).success).toBe(true);
-      // a new contract is empty, not broken: no warning, and the required parts are what FR-15 lists
+      // a new contract is empty, not broken: no warning, and only the required parts are listed
       expect(definition.warnings(created)).toEqual([]);
       expect(definition.examples(created)).toEqual([]);
       expect(definition.flow(created).arrows).toEqual([]);
@@ -151,7 +153,7 @@ describe('http', () => {
   it('outcomes: a response without a code is not an outcome; codes that repeat stay as added', () => {
     const contract = http({
       responses: [
-        response('r1', undefined),
+        response('r1', NO_STATUS),
         response('r2', 500),
         response('r3', 500),
         response('r4', 200),
@@ -223,7 +225,7 @@ describe('http', () => {
 
   it('flow: no arrow without codes', () => {
     expect(form.flow(http()).arrows).toEqual([]);
-    expect(form.flow(http({ responses: [response('r', undefined)] })).arrows).toEqual([]);
+    expect(form.flow(http({ responses: [response('r', NO_STATUS)] })).arrows).toEqual([]);
   });
 
   it('missing: method and path, blank counts as empty (FR-15, FR-35)', () => {
@@ -811,57 +813,61 @@ describe('generic', () => {
   });
 });
 
+/** One contract of every form with every part that can draw an arrow. */
+function richContracts(): Record<string, Contract> {
+  return {
+    http: http({ responses: [response('r', 200), response('s', 404)] }),
+    grpc: {
+      id: 'g',
+      form: 'grpc',
+      service: 's',
+      method: 'm',
+      call: 'bidi-streaming',
+      response: { message: 'R' },
+      errors: [{ id: 'e', status: 'ABORTED' }],
+    },
+    websocket: {
+      id: 'w',
+      form: 'websocket',
+      message: { name: 'm', direction: 'forward' },
+      replies: [
+        { id: 'a', name: 'a', direction: 'backward' },
+        { id: 'b', name: 'b', direction: 'forward' },
+        { id: 'c', name: 'c', direction: 'backward' },
+      ],
+      errors: [{ id: 'e', code: '1' }],
+    },
+    async: {
+      id: 'a',
+      form: 'async',
+      name: 'n',
+      direction: 'forward',
+      errors: [{ id: 'e', code: '1' }],
+    },
+    data: {
+      id: 'd',
+      form: 'data',
+      operation: 'read',
+      object: 'o',
+      result: [field('r', 'x')],
+      errors: [{ id: 'e', code: 'y' }],
+    },
+    generic: {
+      id: 'x',
+      form: 'generic',
+      operation: 'op',
+      output: [field('o', 'x')],
+      errors: [{ id: 'e', code: 'y' }],
+    },
+  };
+}
+
 describe('what every form promises about flow (ux.md 2.2)', () => {
   it.each(CONTRACT_FORM_KEYS)(
     '%s: at most one arrow per direction and three with the request',
     (form) => {
       const definition = CONTRACT_FORMS[form] as ContractFormDefinition<Contract>;
-      const rich: Record<string, Contract> = {
-        http: http({ responses: [response('r', 200), response('s', 404)] }),
-        grpc: {
-          id: 'g',
-          form: 'grpc',
-          service: 's',
-          method: 'm',
-          call: 'bidi-streaming',
-          response: { message: 'R' },
-          errors: [{ id: 'e', status: 'ABORTED' }],
-        },
-        websocket: {
-          id: 'w',
-          form: 'websocket',
-          message: { name: 'm', direction: 'forward' },
-          replies: [
-            { id: 'a', name: 'a', direction: 'backward' },
-            { id: 'b', name: 'b', direction: 'forward' },
-            { id: 'c', name: 'c', direction: 'backward' },
-          ],
-          errors: [{ id: 'e', code: '1' }],
-        },
-        async: {
-          id: 'a',
-          form: 'async',
-          name: 'n',
-          direction: 'forward',
-          errors: [{ id: 'e', code: '1' }],
-        },
-        data: {
-          id: 'd',
-          form: 'data',
-          operation: 'read',
-          object: 'o',
-          result: [field('r', 'x')],
-          errors: [{ id: 'e', code: 'y' }],
-        },
-        generic: {
-          id: 'x',
-          form: 'generic',
-          operation: 'op',
-          output: [field('o', 'x')],
-          errors: [{ id: 'e', code: 'y' }],
-        },
-      };
-      const { arrows } = definition.flow(rich[form]!);
+      const { arrows } = definition.flow(richContracts()[form]!);
       const dirs = arrows.map((arrow) => arrow.direction);
 
       expect(new Set(dirs).size).toBe(dirs.length);

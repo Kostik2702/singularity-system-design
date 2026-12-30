@@ -556,7 +556,6 @@ describe('updateEdge', () => {
 });
 
 describe('reverseEdge', () => {
-  /** e1 a→b with ports, a name, an index and unknown keys; e2 b→c with three bends; e3 a→c without an entry in the layout. */
   const withDetail = (): SchemaFile => {
     const schema = base();
     const [e1, e2] = schema.edges as [SchemaEdge, SchemaEdge];
@@ -1145,7 +1144,7 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
 
   const points = [{ x: 7, y: 8 }];
 
-  // "constructor" and "prototype" are reserved ids (SSD-190): see ops.prototype-keys.test.ts.
+  // the other reserved ids are refused, see ops.prototype-keys.test.ts
   for (const id of ['toString']) {
     describe(`id "${id}"`, () => {
       it('addNode writes an own layout entry', () => {

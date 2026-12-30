@@ -7,14 +7,18 @@ function node(id: string, type: string): SchemaNode {
   return { id, type, name: id };
 }
 
-function edge(id: string, type: string, from: string, to: string, count?: number): SchemaEdge {
-  return {
-    id,
-    type,
-    from: { node: from },
-    to: { node: to },
-    ...(count === undefined ? {} : { contractCount: count }),
-  };
+function edge(
+  id: string,
+  type: string,
+  { from, to, count }: { from: string; to: string; count?: number },
+): SchemaEdge {
+  const plain: SchemaEdge = { id, type, from: { node: from }, to: { node: to } };
+
+  if (count === undefined) {
+    return plain;
+  }
+
+  return { ...plain, contractCount: count };
 }
 
 /** Order and Billing (services), Orders and Audit (queues), a note, a database. */
@@ -28,18 +32,18 @@ const graph: SchemaGraph = {
     node('db', 'database'),
   ],
   edges: [
-    edge('pub', 'async', 'order', 'orders', 3),
-    edge('http', 'http', 'order', 'billing'),
-    edge('read', 'async', 'orders', 'billing', 1),
-    edge('pub2', 'async', 'order', 'orders'),
-    edge('other', 'async', 'order', 'audit'),
-    edge('loop', 'async', 'order', 'order'),
-    edge('qq', 'async', 'orders', 'audit'),
-    edge('gen', 'generic', 'order', 'db', 2),
-    edge('unknown', 'mystery', 'billing', 'db'),
-    edge('qloop', 'async', 'orders', 'orders'),
-    edge('audit-out', 'async', 'audit', 'billing'),
-    edge('db-pub', 'async', 'db', 'orders'),
+    edge('pub', 'async', { from: 'order', to: 'orders', count: 3 }),
+    edge('http', 'http', { from: 'order', to: 'billing' }),
+    edge('read', 'async', { from: 'orders', to: 'billing', count: 1 }),
+    edge('pub2', 'async', { from: 'order', to: 'orders' }),
+    edge('other', 'async', { from: 'order', to: 'audit' }),
+    edge('loop', 'async', { from: 'order', to: 'order' }),
+    edge('qq', 'async', { from: 'orders', to: 'audit' }),
+    edge('gen', 'generic', { from: 'order', to: 'db', count: 2 }),
+    edge('unknown', 'mystery', { from: 'billing', to: 'db' }),
+    edge('qloop', 'async', { from: 'orders', to: 'orders' }),
+    edge('audit-out', 'async', { from: 'audit', to: 'billing' }),
+    edge('db-pub', 'async', { from: 'db', to: 'orders' }),
   ],
 };
 

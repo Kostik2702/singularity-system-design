@@ -25,8 +25,7 @@ const LABELS: MarkdownLabels = {
 function createNode(
   id: string,
   type: string,
-  name: string,
-  extra: Partial<SchemaNode> = {},
+  { name, extra = {} }: { name: string; extra?: Partial<SchemaNode> },
 ): SchemaNode {
   return { id, type, name, ...extra };
 }
@@ -34,9 +33,7 @@ function createNode(
 function createEdge(
   id: string,
   type: string,
-  from: string,
-  to: string,
-  extra: Partial<SchemaEdge> = {},
+  { from, to, extra = {} }: { from: string; to: string; extra?: Partial<SchemaEdge> },
 ): SchemaEdge {
   return { id, type, from: { node: from }, to: { node: to }, ...extra };
 }
@@ -48,28 +45,51 @@ function buildSchema(name: string, nodes: SchemaNode[], edges: SchemaEdge[] = []
 const CHAT = buildSchema(
   'Обзор системы',
   [
-    createNode('n_ui', 'client', 'Chat UI', { props: { tech: 'React' } }),
-    createNode('n_gw', 'gateway', 'API Gateway'),
-    createNode('n_srv', 'service', 'Chat Server', {
-      description: 'Держит соединения с клиентами',
-      props: { tech: 'Go' },
+    createNode('n_ui', 'client', { name: 'Chat UI', extra: { props: { tech: 'React' } } }),
+    createNode('n_gw', 'gateway', { name: 'API Gateway' }),
+    createNode('n_srv', 'service', {
+      name: 'Chat Server',
+      extra: {
+        description: 'Держит соединения с клиентами',
+        props: { tech: 'Go' },
+      },
     }),
-    createNode('n_db', 'database', 'Messages DB', { props: { tech: 'PostgreSQL' } }),
-    createNode('n_cache', 'cache', 'Session Cache', { description: 'Хранит сессии.' }),
-    createNode('n_q', 'queue', 'Push Queue', { props: { tech: 'Kafka' } }),
-    createNode('n_push', 'external', 'Push Provider', { description: 'Доставляет уведомления' }),
-    createNode('n_note', 'note', 'Вопрос', { description: 'Нужен ли офлайн-режим' }),
+    createNode('n_db', 'database', {
+      name: 'Messages DB',
+      extra: { props: { tech: 'PostgreSQL' } },
+    }),
+    createNode('n_cache', 'cache', {
+      name: 'Session Cache',
+      extra: { description: 'Хранит сессии.' },
+    }),
+    createNode('n_q', 'queue', { name: 'Push Queue', extra: { props: { tech: 'Kafka' } } }),
+    createNode('n_push', 'external', {
+      name: 'Push Provider',
+      extra: { description: 'Доставляет уведомления' },
+    }),
+    createNode('n_note', 'note', {
+      name: 'Вопрос',
+      extra: { description: 'Нужен ли офлайн-режим' },
+    }),
   ],
   [
-    createEdge('e_ws', 'websocket', 'n_ui', 'n_srv', { name: 'Обмен сообщениями' }),
-    createEdge('e_http', 'http', 'n_ui', 'n_gw', {
-      name: 'Авторизация',
-      description: 'Токен в заголовке',
+    createEdge('e_ws', 'websocket', {
+      from: 'n_ui',
+      to: 'n_srv',
+      extra: { name: 'Обмен сообщениями' },
     }),
-    createEdge('e_grpc', 'grpc', 'n_gw', 'n_srv', { name: 'Маршрутизация' }),
-    createEdge('e_db', 'data', 'n_srv', 'n_db'),
-    createEdge('e_q', 'async', 'n_srv', 'n_q', { name: 'Уведомления' }),
-    createEdge('e_push', 'async', 'n_q', 'n_push', { name: 'Отправка' }),
+    createEdge('e_http', 'http', {
+      from: 'n_ui',
+      to: 'n_gw',
+      extra: {
+        name: 'Авторизация',
+        description: 'Токен в заголовке',
+      },
+    }),
+    createEdge('e_grpc', 'grpc', { from: 'n_gw', to: 'n_srv', extra: { name: 'Маршрутизация' } }),
+    createEdge('e_db', 'data', { from: 'n_srv', to: 'n_db' }),
+    createEdge('e_q', 'async', { from: 'n_srv', to: 'n_q', extra: { name: 'Уведомления' } }),
+    createEdge('e_push', 'async', { from: 'n_q', to: 'n_push', extra: { name: 'Отправка' } }),
   ],
 );
 
@@ -129,8 +149,8 @@ describe('exportSchemaMarkdown', () => {
 
   it('puts a schema of notes only into the notes section', () => {
     const schema = buildSchema('Заметки', [
-      createNode('a', 'note', 'Первая'),
-      createNode('b', 'note', 'Вторая', { description: 'Текст' }),
+      createNode('a', 'note', { name: 'Первая' }),
+      createNode('b', 'note', { name: 'Вторая', extra: { description: 'Текст' } }),
     ]);
 
     expect(exportSchemaMarkdown(schema, LABELS)).toBe(
@@ -141,8 +161,11 @@ describe('exportSchemaMarkdown', () => {
   it('marks a two-way edge with a double arrow and a one-way edge with a single arrow', () => {
     const schema = buildSchema(
       'S',
-      [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
-      [createEdge('e1', 'websocket', 'a', 'b'), createEdge('e2', 'http', 'a', 'b')],
+      [createNode('a', 'client', { name: 'A' }), createNode('b', 'service', { name: 'B' })],
+      [
+        createEdge('e1', 'websocket', { from: 'a', to: 'b' }),
+        createEdge('e2', 'http', { from: 'a', to: 'b' }),
+      ],
     );
 
     expect(exportSchemaMarkdown(schema, LABELS)).toBe(
@@ -153,14 +176,21 @@ describe('exportSchemaMarkdown', () => {
   it('describes an edge from a node to itself with that one node at both ends, in file order', () => {
     const schema = buildSchema(
       'S',
-      [createNode('a', 'service', 'Chat Server'), createNode('b', 'database', 'DB')],
       [
-        createEdge('e1', 'http', 'a', 'b'),
-        createEdge('e2', 'async', 'a', 'a', {
-          name: 'Повтор отправки',
-          description: 'Раз в минуту',
+        createNode('a', 'service', { name: 'Chat Server' }),
+        createNode('b', 'database', { name: 'DB' }),
+      ],
+      [
+        createEdge('e1', 'http', { from: 'a', to: 'b' }),
+        createEdge('e2', 'async', {
+          from: 'a',
+          to: 'a',
+          extra: {
+            name: 'Повтор отправки',
+            description: 'Раз в минуту',
+          },
         }),
-        createEdge('e3', 'websocket', 'b', 'b'),
+        createEdge('e3', 'websocket', { from: 'b', to: 'b' }),
       ],
     );
 
@@ -175,8 +205,8 @@ describe('exportSchemaMarkdown', () => {
   it('prints an unknown node type and an unknown edge type by their keys', () => {
     const schema = buildSchema(
       'S',
-      [createNode('a', 'mainframe', 'A'), createNode('b', 'service', 'B')],
-      [createEdge('e1', 'carrier-pigeon', 'a', 'b', { name: 'Письмо' })],
+      [createNode('a', 'mainframe', { name: 'A' }), createNode('b', 'service', { name: 'B' })],
+      [createEdge('e1', 'carrier-pigeon', { from: 'a', to: 'b', extra: { name: 'Письмо' } })],
     );
 
     expect(exportSchemaMarkdown(schema, LABELS)).toBe(
@@ -188,11 +218,20 @@ describe('exportSchemaMarkdown', () => {
     const schema = buildSchema(
       '#1 *Title*',
       [
-        createNode('a', 'service', 'a_b [x] `c` <d> e|f \\g', {
-          description: '# not *a* heading_',
+        createNode('a', 'service', {
+          name: 'a_b [x] `c` <d> e|f \\g',
+          extra: {
+            description: '# not *a* heading_',
+          },
         }),
       ],
-      [createEdge('e1', 'http', 'a', 'a', { name: '*bold*', description: '[link](u)' })],
+      [
+        createEdge('e1', 'http', {
+          from: 'a',
+          to: 'a',
+          extra: { name: '*bold*', description: '[link](u)' },
+        }),
+      ],
     );
 
     expect(exportSchemaMarkdown(schema, LABELS)).toBe(
@@ -211,8 +250,11 @@ describe('exportSchemaMarkdown', () => {
 
   it('turns line breaks in names into spaces and keeps a multi-line description in one list item', () => {
     const schema = buildSchema('Two\nlines', [
-      createNode('a', 'service', 'Chat\r\nServer', {
-        description: 'Первая строка.\n\nВторая\nстрока',
+      createNode('a', 'service', {
+        name: 'Chat\r\nServer',
+        extra: {
+          description: 'Первая строка.\n\nВторая\nстрока',
+        },
       }),
     ]);
 
@@ -223,16 +265,19 @@ describe('exportSchemaMarkdown', () => {
 
   it('keeps unknown props as "key: value" after the registry fields and skips empty values', () => {
     const schema = buildSchema('S', [
-      createNode('a', 'service', 'A', {
-        props: {
-          owner: 'team_x',
-          tech: 'Go',
-          empty: '',
-          blank: '  ',
-          none: null,
-          n: 3,
-          flag: false,
-          list: [],
+      createNode('a', 'service', {
+        name: 'A',
+        extra: {
+          props: {
+            owner: 'team_x',
+            tech: 'Go',
+            empty: '',
+            blank: '  ',
+            none: null,
+            n: 3,
+            flag: false,
+            list: [],
+          },
         },
       }),
     ]);
@@ -246,10 +291,10 @@ describe('exportSchemaMarkdown', () => {
     const schema = buildSchema(
       'S',
       [
-        createNode('a', 'mainframe', 'A', { props: { tech: 'COBOL' } }),
-        createNode('b', 'service', 'B'),
+        createNode('a', 'mainframe', { name: 'A', extra: { props: { tech: 'COBOL' } } }),
+        createNode('b', 'service', { name: 'B' }),
       ],
-      [createEdge('e1', 'http', 'a', 'b', { props: { timeout: '5s' } })],
+      [createEdge('e1', 'http', { from: 'a', to: 'b', extra: { props: { timeout: '5s' } } })],
     );
 
     expect(exportSchemaMarkdown(schema, LABELS)).toBe(
@@ -258,7 +303,9 @@ describe('exportSchemaMarkdown', () => {
   });
 
   it('falls back to the field key when labels have no caption for it', () => {
-    const schema = buildSchema('S', [createNode('a', 'service', 'A', { props: { tech: 'Go' } })]);
+    const schema = buildSchema('S', [
+      createNode('a', 'service', { name: 'A', extra: { props: { tech: 'Go' } } }),
+    ]);
 
     expect(exportSchemaMarkdown(schema, { ...LABELS, fields: {} })).toBe(
       '# S\n\n## Узлы\n- **A** (service). tech: Go.\n',
@@ -268,8 +315,8 @@ describe('exportSchemaMarkdown', () => {
   it('does not fail on an edge to a missing node and prints its id', () => {
     const schema = buildSchema(
       'S',
-      [createNode('a', 'service', 'A')],
-      [createEdge('e1', 'http', 'a', 'n_gone')],
+      [createNode('a', 'service', { name: 'A' })],
+      [createEdge('e1', 'http', { from: 'a', to: 'n_gone' })],
     );
 
     expect(exportSchemaMarkdown(schema, LABELS)).toBe(
@@ -280,8 +327,11 @@ describe('exportSchemaMarkdown', () => {
   it('does not fail on a node without a name and prints its id', () => {
     const schema = buildSchema(
       '',
-      [createNode('n_1', 'service', ''), createNode('n_2', 'note', '  ', { description: 'x' })],
-      [createEdge('e1', 'async', 'n_1', 'n_1')],
+      [
+        createNode('n_1', 'service', { name: '' }),
+        createNode('n_2', 'note', { name: '  ', extra: { description: 'x' } }),
+      ],
+      [createEdge('e1', 'async', { from: 'n_1', to: 'n_1' })],
     );
 
     expect(exportSchemaMarkdown(schema, LABELS)).toBe(
@@ -291,7 +341,10 @@ describe('exportSchemaMarkdown', () => {
 
   it('does not treat names like constructor or toString specially', () => {
     const schema = buildSchema('S', [
-      createNode('a', 'constructor', 'toString', { props: { constructor: 'c', tech: 'T' } }),
+      createNode('a', 'constructor', {
+        name: 'toString',
+        extra: { props: { constructor: 'c', tech: 'T' } },
+      }),
     ]);
 
     expect(exportSchemaMarkdown(schema, { ...LABELS, fields: {} })).toBe(
@@ -427,11 +480,11 @@ describe('exportSchemaMarkdown: contracts (FR-102, FR-110)', () => {
     const noted = buildSchema(
       'Обзор',
       [
-        createNode('n_a', 'service', 'A'),
-        createNode('n_b', 'service', 'B'),
-        createNode('n_n', 'note', 'Заметка'),
+        createNode('n_a', 'service', { name: 'A' }),
+        createNode('n_b', 'service', { name: 'B' }),
+        createNode('n_n', 'note', { name: 'Заметка' }),
       ],
-      [createEdge('e_1', 'http', 'n_a', 'n_b')],
+      [createEdge('e_1', 'http', { from: 'n_a', to: 'n_b' })],
     );
     const out = exportSchemaMarkdown(noted, LABELS, {
       doc: withContracts({ e_1: [{ id: 'c1', form: 'http', method: 'GET', path: '/ping' }] }),
@@ -504,8 +557,11 @@ describe('SSD-844: numbers the app cannot keep', () => {
   const exportLine = (props: string): string =>
     exportSchemaMarkdown(
       buildSchema('S', [
-        createNode('n', 'service', 'N', {
-          props: JSON.parse(markExactNumbers(props)) as Record<string, unknown>,
+        createNode('n', 'service', {
+          name: 'N',
+          extra: {
+            props: JSON.parse(markExactNumbers(props)) as Record<string, unknown>,
+          },
         }),
       ]),
       LABELS,

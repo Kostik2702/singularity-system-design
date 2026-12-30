@@ -8,6 +8,8 @@ import { mountSheet, stubSheetDom } from './fixtures-dom';
 import * as spokenModule from './spoken-names';
 import { currentLanguage, spokenEdge, spokenNames } from './spoken-names';
 
+const NO_NAME = undefined;
+
 // Counts how often the sheet makes the spoken names; the module's own calls are not seen, the importers' are.
 vi.mock('./spoken-names', async (importOriginal) => {
   const original = await importOriginal<typeof import('./spoken-names')>();
@@ -23,13 +25,13 @@ beforeAll(() => {
 afterEach(cleanup);
 
 function edge(name: string | undefined): SchemaEdge {
-  return {
-    id: 'e',
-    type: 'http',
-    ...(name === undefined ? {} : { name }),
-    from: { node: 'a' },
-    to: { node: 'b' },
-  } as SchemaEdge;
+  const unnamed = { id: 'e', type: 'http', from: { node: 'a' }, to: { node: 'b' } } as SchemaEdge;
+
+  if (name === undefined) {
+    return unnamed;
+  }
+
+  return { ...unnamed, name };
 }
 
 describe('spokenNames', () => {
@@ -41,7 +43,7 @@ describe('spokenNames', () => {
     expect(spoken.edge('Orders', 'A', 'B')).toBe(
       'editor.canvas.edge|{"name":"Orders","source":"A","target":"B"}',
     );
-    expect(spoken.edge(undefined, 'A', 'B')).toBe(
+    expect(spoken.edge(NO_NAME, 'A', 'B')).toBe(
       'editor.canvas.edgeUnnamed|{"source":"A","target":"B"}',
     );
   });

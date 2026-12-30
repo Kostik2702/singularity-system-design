@@ -1,4 +1,4 @@
-// Registry contract of dropNoteEdges (from the SSD-272 acceptance): decision table, single count, takesEdges from the registry. Expectations by hand.
+// See docs/code/testing.md, "model/schema".
 import { describe, expect, it, vi } from 'vitest';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { blankSchema } from '@/model/fixtures';

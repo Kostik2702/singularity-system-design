@@ -219,26 +219,30 @@ describe('describeContract: flags', () => {
 });
 
 describe('describeContract: a contract that cannot be read (FR-95)', () => {
-  it.each([
+  const UNKNOWN_FORMS = [
     ['an unknown form', { id: 'c', form: 'graphql', title: 'Заказы', x: 1 }, 'graphql', 'Заказы'],
     ['a damaged one', http({ method: 3, title: 'Сломан' }), 'http', 'Сломан'],
     ['one without a name', { id: 'c', form: 'graphql' }, 'graphql', null],
-  ])('%s: no flow, flagged, no opinion about the rest', (_name, raw, signature, title) => {
-    const description = describeRaw(raw);
+  ];
 
-    expect(description.flow).toBeNull();
-    expect(description.title).toBe(title);
-    expect(description.signature).toBe(signature);
-    expect(description.flags).toEqual({
-      isIncomplete: false,
-      hasFormMismatch: false,
-      hasBrokenExample: false,
-      isUnknownForm: true,
+  for (const [name, raw, signature, title] of UNKNOWN_FORMS) {
+    it(`${name}: no flow, flagged, no opinion about the rest`, () => {
+      const description = describeRaw(raw);
+
+      expect(description.flow).toBeNull();
+      expect(description.title).toBe(title);
+      expect(description.signature).toBe(signature);
+      expect(description.flags).toEqual({
+        isIncomplete: false,
+        hasFormMismatch: false,
+        hasBrokenExample: false,
+        isUnknownForm: true,
+      });
+      expect(description.outcomes).toEqual({ ok: [], errors: [] });
+      expect(description.missing).toEqual([]);
+      expect(description.warnings).toEqual([]);
     });
-    expect(description.outcomes).toEqual({ ok: [], errors: [] });
-    expect(description.missing).toEqual([]);
-    expect(description.warnings).toEqual([]);
-  });
+  }
 
   it('a duplicate id is read-only as well', () => {
     const description = describeContract(

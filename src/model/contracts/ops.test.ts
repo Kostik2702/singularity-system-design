@@ -22,13 +22,19 @@ import {
 } from './ops';
 import { queueMessages, queueRole, queueEndOf } from './queue';
 
+const NO_NAME = undefined;
+
 enablePatches();
 
 function node(id: string, type: string): SchemaNode {
   return { id, type, name: id };
 }
 
-function createEdge(id: string, type: string, from: string, to: string): SchemaEdge {
+function createEdge(
+  id: string,
+  type: string,
+  { from, to }: { from: string; to: string },
+): SchemaEdge {
   return {
     id,
     type,
@@ -59,12 +65,12 @@ const graph: SchemaGraph = deepFreeze({
     node('audit', 'queue'),
   ],
   edges: [
-    createEdge('out', 'async', 'order', 'orders'),
-    createEdge('in', 'async', 'orders', 'billing'),
-    createEdge('pay', 'http', 'pay', 'orders'),
-    createEdge('elsewhere', 'async', 'order', 'audit'),
-    createEdge('plain', 'async', 'order', 'billing'),
-    createEdge('web', 'http', 'order', 'billing'),
+    createEdge('out', 'async', { from: 'order', to: 'orders' }),
+    createEdge('in', 'async', { from: 'orders', to: 'billing' }),
+    createEdge('pay', 'http', { from: 'pay', to: 'orders' }),
+    createEdge('elsewhere', 'async', { from: 'order', to: 'audit' }),
+    createEdge('plain', 'async', { from: 'order', to: 'billing' }),
+    createEdge('web', 'http', { from: 'order', to: 'billing' }),
   ],
 });
 
@@ -78,8 +84,7 @@ function field(id: string, name = id) {
 function messageContract(
   id: string,
   name: string,
-  direction: string,
-  extra: Record<string, unknown> = {},
+  { direction, extra = {} }: { direction: string; extra?: Record<string, unknown> },
 ) {
   return {
     id,
@@ -104,7 +109,7 @@ function docOf(edges: Record<string, unknown[]>): ContractsFile {
   return deepFreeze({ ...emptyContractsFile('sch_1'), edges });
 }
 
-/** The text the writer would produce for the edges: `edges` by id in code units, as the serializer writes them (3.2.3). */
+/** the edges by id in code units, the order in which the serializer writes them */
 function fileText(doc: ContractsFile): string {
   return JSON.stringify({
     ...doc,
@@ -115,10 +120,8 @@ function fileText(doc: ContractsFile): string {
 }
 
 /**
- * Runs the recipe and checks the reverse patches against the source byte for byte and the forward patches against
- * the result. Byte for byte means `JSON.stringify` of the document; the one exception is the key of an edge that goes
- * with its last contract: Immer puts it back at the end of `edges`, whose order the writer does not keep, so there the
- * text is compared in the order of the file.
+ * The patches must restore the source and give the result byte for byte; Immer puts the key of a removed edge back
+ * at the end of `edges`, whose order the writer does not keep, so there the text is compared in file order.
  */
 function run(doc: ContractsFile, op: Op) {
   const [next, patches, inverse] = produceWithPatches(doc, op);
@@ -316,7 +319,7 @@ describe('setContractValue', () => {
 
   it('a required key that takes no text cannot be cleared: invalid_path, nothing is written', () => {
     const doc3 = docOf({
-      out: [messageContract('a', 'M', 'forward')],
+      out: [messageContract('a', 'M', { direction: 'forward' })],
       web: [{ id: 'w', form: 'websocket', message: { name: 'ping', direction: 'forward' } }],
     });
 
@@ -392,8 +395,10 @@ describe('setContractValue', () => {
     expect((list(byIndex, 'web')[0]!['body'] as { description: string }[])[0]!.description).toBe(
       'x',
     );
+    const isRequired = true;
+
     const deep = run(doc, (draft) =>
-      set(['responses', { id: 'r1' }, 'headers', { id: 'h1' }, 'required'], true, draft),
+      set(['responses', { id: 'r1' }, 'headers', { id: 'h1' }, 'required'], isRequired, draft),
     );
 
     expect(JSON.stringify(deep)).toContain('"required":true');
@@ -499,7 +504,10 @@ describe('removeContract', () => {
   });
 
   it('the last contract takes the key of the edge with it', () => {
-    const doc = docOf({ web: [http('a')], plain: [messageContract('m', 'M', 'forward')] });
+    const doc = docOf({
+      web: [http('a')],
+      plain: [messageContract('m', 'M', { direction: 'forward' })],
+    });
     const [next, , inverse] = produceWithPatches(doc, (draft) =>
       removeContract(draft, graph, { edgeId: 'web', contractId: 'a' }),
     );
@@ -562,8 +570,18 @@ describe('duplicateContract (FR-126, FR-127)', () => {
 
   it('a message of a queue gets a new name; the copy is a message of its own (FR-127)', () => {
     const doc = docOf({
-      out: [messageContract('a', 'OrderCreated', 'forward', { title: 'T', channel: 'c' })],
-      in: [messageContract('b', 'OrderCreated', 'forward', { title: 'T', channel: 'c' })],
+      out: [
+        messageContract('a', 'OrderCreated', {
+          direction: 'forward',
+          extra: { title: 'T', channel: 'c' },
+        }),
+      ],
+      in: [
+        messageContract('b', 'OrderCreated', {
+          direction: 'forward',
+          extra: { title: 'T', channel: 'c' },
+        }),
+      ],
     });
     const next = run(doc, (draft) => dup('out', 'a', draft));
 
@@ -582,7 +600,9 @@ describe('duplicateContract (FR-126, FR-127)', () => {
   });
 
   it('each further copy of a queue message gets the next free name: <name>Copy, <name>Copy2, <name>Copy3', () => {
-    let doc = docOf({ out: [messageContract('a', 'Order', 'forward', { channel: 'c' })] });
+    let doc = docOf({
+      out: [messageContract('a', 'Order', { direction: 'forward', extra: { channel: 'c' } })],
+    });
 
     for (const newId of ['d1', 'd2', 'd3']) {
       doc = deepFreeze(
@@ -611,12 +631,12 @@ describe('duplicateContract (FR-126, FR-127)', () => {
 
   it('a name is taken by any record of the queue with the same channel: other edges, any direction, a repeat of an id', () => {
     const doc = docOf({
-      out: [messageContract('a', 'Order', 'forward')],
+      out: [messageContract('a', 'Order', { direction: 'forward' })],
       in: [
-        messageContract('x', 'OrderCopy', 'backward', { channel: '' }),
-        messageContract('x', 'OrderCopy2', 'forward'),
+        messageContract('x', 'OrderCopy', { direction: 'backward', extra: { channel: '' } }),
+        messageContract('x', 'OrderCopy2', { direction: 'forward' }),
       ],
-      pay: [messageContract('y', 'OrderCopy3', 'forward')],
+      pay: [messageContract('y', 'OrderCopy3', { direction: 'forward' })],
     });
     const next = run(doc, (draft) => dup('out', 'a', draft));
 
@@ -626,13 +646,15 @@ describe('duplicateContract (FR-126, FR-127)', () => {
 
   it('a name in another channel or another queue, or differing in case or spaces, is free', () => {
     const doc = docOf({
-      out: [messageContract('a', 'Order', 'forward', { channel: 'c' })],
+      out: [messageContract('a', 'Order', { direction: 'forward', extra: { channel: 'c' } })],
       in: [
-        messageContract('x', 'OrderCopy', 'forward', { channel: 'other' }),
-        messageContract('y', 'ordercopy', 'forward', { channel: 'c' }),
-        messageContract('z', 'OrderCopy ', 'forward', { channel: 'c' }),
+        messageContract('x', 'OrderCopy', { direction: 'forward', extra: { channel: 'other' } }),
+        messageContract('y', 'ordercopy', { direction: 'forward', extra: { channel: 'c' } }),
+        messageContract('z', 'OrderCopy ', { direction: 'forward', extra: { channel: 'c' } }),
       ],
-      elsewhere: [messageContract('w', 'OrderCopy', 'forward', { channel: 'c' })],
+      elsewhere: [
+        messageContract('w', 'OrderCopy', { direction: 'forward', extra: { channel: 'c' } }),
+      ],
     });
 
     expect(
@@ -647,7 +669,7 @@ describe('duplicateContract (FR-126, FR-127)', () => {
     const noName = docOf({
       out: [
         { id: 'a', form: 'async', direction: 'forward' },
-        messageContract('b', '  ', 'forward'),
+        messageContract('b', '  ', { direction: 'forward' }),
       ],
     });
     const next = run(noName, (draft) => dup('out', 'a', draft));
@@ -656,7 +678,7 @@ describe('duplicateContract (FR-126, FR-127)', () => {
     const blank = run(noName, (draft) => dup('out', 'b', draft));
 
     expect(list(blank, 'out')[2]!['name']).toBe('  ');
-    const plain = docOf({ plain: [messageContract('a', 'M', 'forward')] });
+    const plain = docOf({ plain: [messageContract('a', 'M', { direction: 'forward' })] });
 
     expect(
       list(
@@ -801,51 +823,82 @@ describe('parts: addContractPart, removeContractPart, moveContractPart (FR-33, F
     expect(same).toBe(doc);
   });
 
+  const refusedPartSteps = () =>
+    [
+      [
+        'duplicate_id',
+        (draft: Draft<ContractsFile>) =>
+          addContractPart(draft, graph, { ...at(['body']), part: field('f2') }),
+      ],
+      [
+        'invalid_id',
+        (draft: Draft<ContractsFile>) =>
+          addContractPart(draft, graph, { ...at(['body']), part: { id: '' } }),
+      ],
+      [
+        'invalid_path',
+        (draft: Draft<ContractsFile>) =>
+          addContractPart(draft, graph, { ...at([]), part: field('x') }),
+      ],
+      [
+        'invalid_path',
+        (draft: Draft<ContractsFile>) =>
+          addContractPart(draft, graph, { ...at(['method']), part: field('x') }),
+      ],
+      [
+        'invalid_path',
+        (draft: Draft<ContractsFile>) =>
+          addContractPart(draft, graph, { ...at(['body', 0]), part: field('x') }),
+      ],
+      [
+        'invalid_path',
+        (draft: Draft<ContractsFile>) =>
+          addContractPart(draft, graph, { ...at([0]), part: field('x') }),
+      ],
+      [
+        'part_not_found',
+        (draft: Draft<ContractsFile>) =>
+          addContractPart(draft, graph, {
+            ...at(['responses', { id: 'zz' }, 'body']),
+            part: field('x'),
+          }),
+      ],
+      [
+        'part_not_found',
+        (draft: Draft<ContractsFile>) =>
+          removeContractPart(draft, graph, { ...at(['body']), partId: 'zz' }),
+      ],
+      [
+        'part_not_found',
+        (draft: Draft<ContractsFile>) =>
+          removeContractPart(draft, graph, { ...at(['query']), partId: 'f1' }),
+      ],
+      [
+        'part_not_found',
+        (draft: Draft<ContractsFile>) =>
+          moveContractPart(draft, graph, { ...at(['body']), partId: 'zz', to: 0 }),
+      ],
+      [
+        'invalid_position',
+        (draft: Draft<ContractsFile>) =>
+          moveContractPart(draft, graph, { ...at(['body']), partId: 'f1', to: 3 }),
+      ],
+      [
+        'contract_not_found',
+        (draft: Draft<ContractsFile>) =>
+          addContractPart(draft, graph, {
+            edgeId: 'web',
+            contractId: 'zz',
+            path: ['body'],
+            part: field('x'),
+          }),
+      ],
+    ] as const;
+
   it('rejects: a taken or bad id, a path that is no list, a part or a place that is not there', () => {
-    expectRejected(doc, 'duplicate_id', (draft) =>
-      addContractPart(draft, graph, { ...at(['body']), part: field('f2') }),
-    );
-    expectRejected(doc, 'invalid_id', (draft) =>
-      addContractPart(draft, graph, { ...at(['body']), part: { id: '' } }),
-    );
-    expectRejected(doc, 'invalid_path', (draft) =>
-      addContractPart(draft, graph, { ...at([]), part: field('x') }),
-    );
-    expectRejected(doc, 'invalid_path', (draft) =>
-      addContractPart(draft, graph, { ...at(['method']), part: field('x') }),
-    );
-    expectRejected(doc, 'invalid_path', (draft) =>
-      addContractPart(draft, graph, { ...at(['body', 0]), part: field('x') }),
-    );
-    expectRejected(doc, 'invalid_path', (draft) =>
-      addContractPart(draft, graph, { ...at([0]), part: field('x') }),
-    );
-    expectRejected(doc, 'part_not_found', (draft) =>
-      addContractPart(draft, graph, {
-        ...at(['responses', { id: 'zz' }, 'body']),
-        part: field('x'),
-      }),
-    );
-    expectRejected(doc, 'part_not_found', (draft) =>
-      removeContractPart(draft, graph, { ...at(['body']), partId: 'zz' }),
-    );
-    expectRejected(doc, 'part_not_found', (draft) =>
-      removeContractPart(draft, graph, { ...at(['query']), partId: 'f1' }),
-    );
-    expectRejected(doc, 'part_not_found', (draft) =>
-      moveContractPart(draft, graph, { ...at(['body']), partId: 'zz', to: 0 }),
-    );
-    expectRejected(doc, 'invalid_position', (draft) =>
-      moveContractPart(draft, graph, { ...at(['body']), partId: 'f1', to: 3 }),
-    );
-    expectRejected(doc, 'contract_not_found', (draft) =>
-      addContractPart(draft, graph, {
-        edgeId: 'web',
-        contractId: 'zz',
-        path: ['body'],
-        part: field('x'),
-      }),
-    );
+    for (const [code, recipe] of refusedPartSteps()) {
+      expectRejected(doc, code, recipe);
+    }
   });
 });
 
@@ -853,30 +906,55 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
   const shared = { title: 'Created', description: 'd', payload: [field('p1'), field('p2')] };
   const copies = () =>
     docOf({
-      out: [messageContract('a', 'OrderCreated', 'forward', { channel: 'orders', ...shared })],
-      in: [
-        messageContract('b', 'OrderCreated', 'forward', {
-          channel: 'orders',
-          responsibility: { to: 'billing' },
-          ...shared,
+      out: [
+        messageContract('a', 'OrderCreated', {
+          direction: 'forward',
+          extra: { channel: 'orders', ...shared },
         }),
       ],
-      pay: [messageContract('c', 'OrderCreated', 'forward', { channel: 'orders', ...shared })],
+      in: [
+        messageContract('b', 'OrderCreated', {
+          direction: 'forward',
+          extra: {
+            channel: 'orders',
+            responsibility: { to: 'billing' },
+            ...shared,
+          },
+        }),
+      ],
+      pay: [
+        messageContract('c', 'OrderCreated', {
+          direction: 'forward',
+          extra: { channel: 'orders', ...shared },
+        }),
+      ],
       elsewhere: [
-        messageContract('x', 'OrderCreated', 'forward', { channel: 'orders', ...shared }),
+        messageContract('x', 'OrderCreated', {
+          direction: 'forward',
+          extra: { channel: 'orders', ...shared },
+        }),
       ],
     });
-  const set = (
-    path: (string | number | { id: string })[],
-    value: unknown,
+  const setCopy = (
+    {
+      path,
+      value,
+      edgeId = 'out',
+      contractId = 'a',
+    }: {
+      path: (string | number | { id: string })[];
+      value: unknown;
+      edgeId?: string;
+      contractId?: string;
+    },
     contractsDoc: Doc,
-    edgeId = 'out',
-    contractId = 'a',
   ) => setContractValue(contractsDoc, graph, { edgeId, contractId, path, value });
   const field0 = (doc: ContractsFile, edgeId: string, key: string) => list(doc, edgeId)[0]![key];
 
   it('the description edited on one edge arrives on the others of the queue, not on another queue (Gherkin)', () => {
-    const next = run(copies(), (draft) => set(['description'], 'new text', draft));
+    const next = run(copies(), (draft) =>
+      setCopy({ path: ['description'], value: 'new text' }, draft),
+    );
 
     for (const copyEdgeId of ['out', 'in', 'pay']) {
       expect(field0(next, copyEdgeId, 'description')).toBe('new text');
@@ -887,21 +965,33 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
   });
 
   it('a deleted key, a part of a block and a block are written to the group', () => {
-    const cleared = run(copies(), (draft) => set(['description'], '', draft, 'in', 'b'));
+    const cleared = run(copies(), (draft) =>
+      setCopy({ path: ['description'], value: '', edgeId: 'in', contractId: 'b' }, draft),
+    );
 
     for (const copyEdgeId of ['out', 'in', 'pay']) {
       expect(Object.keys(list(cleared, copyEdgeId)[0]!)).not.toContain('description');
     }
 
     const part = run(copies(), (draft) =>
-      set(['payload', { id: 'p2' }, 'name'], 'renamed', draft, 'pay', 'c'),
+      setCopy(
+        {
+          path: ['payload', { id: 'p2' }, 'name'],
+          value: 'renamed',
+          edgeId: 'pay',
+          contractId: 'c',
+        },
+        draft,
+      ),
     );
 
     for (const copyEdgeId of ['out', 'in', 'pay']) {
       expect(JSON.stringify(field0(part, copyEdgeId, 'payload'))).toContain('renamed');
     }
 
-    const created = run(copies(), (draft) => set(['headers'], [field('h')], draft));
+    const created = run(copies(), (draft) =>
+      setCopy({ path: ['headers'], value: [field('h')] }, draft),
+    );
 
     for (const copyEdgeId of ['out', 'in', 'pay']) {
       expect(field0(created, copyEdgeId, 'headers')).toEqual([field('h')]);
@@ -953,20 +1043,22 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
   });
 
   it('a rename changes the name and the channel on every edge of the queue (FR-74)', () => {
-    const renamed = run(copies(), (draft) => set(['name'], 'OrderPlaced', draft, 'in', 'b'));
+    const renamed = run(copies(), (draft) =>
+      setCopy({ path: ['name'], value: 'OrderPlaced', edgeId: 'in', contractId: 'b' }, draft),
+    );
 
     for (const copyEdgeId of ['out', 'in', 'pay']) {
       expect(field0(renamed, copyEdgeId, 'name')).toBe('OrderPlaced');
     }
 
     expect(field0(renamed, 'elsewhere', 'name')).toBe('OrderCreated');
-    const channel = run(copies(), (draft) => set(['channel'], 'sales', draft));
+    const channel = run(copies(), (draft) => setCopy({ path: ['channel'], value: 'sales' }, draft));
 
     for (const copyEdgeId of ['out', 'in', 'pay']) {
       expect(field0(channel, copyEdgeId, 'channel')).toBe('sales');
     }
 
-    const noChannel = run(copies(), (draft) => set(['channel'], '', draft));
+    const noChannel = run(copies(), (draft) => setCopy({ path: ['channel'], value: '' }, draft));
 
     for (const copyEdgeId of ['out', 'in', 'pay']) {
       expect(Object.keys(list(noChannel, copyEdgeId)[0]!)).not.toContain('channel');
@@ -978,11 +1070,15 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
   });
 
   it("what is the participant's own stays on the edge: direction, responsibility, form, title is not own", () => {
-    const next = run(copies(), (draft) => set(['direction'], 'backward', draft));
+    const next = run(copies(), (draft) =>
+      setCopy({ path: ['direction'], value: 'backward' }, draft),
+    );
 
     expect(field0(next, 'out', 'direction')).toBe('backward');
     expect(field0(next, 'in', 'direction')).toBe('forward');
-    const edited = run(copies(), (draft) => set(['responsibility', 'from'], 'sender', draft));
+    const edited = run(copies(), (draft) =>
+      setCopy({ path: ['responsibility', 'from'], value: 'sender' }, draft),
+    );
 
     expect(field0(edited, 'in', 'responsibility')).toEqual({ to: 'billing' });
     expect(field0(edited, 'out', 'responsibility')).toEqual({ from: 'sender' });
@@ -995,11 +1091,16 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
       edges: {
         ...doc.edges,
         pay: [
-          messageContract('c', 'OrderCreated', 'forward', { channel: 'orders', title: 'Other' }),
+          messageContract('c', 'OrderCreated', {
+            direction: 'forward',
+            extra: { channel: 'orders', title: 'Other' },
+          }),
         ],
       },
     };
-    const next = run(deepFreeze(diverged), (draft) => set(['description'], 'new text', draft));
+    const next = run(deepFreeze(diverged), (draft) =>
+      setCopy({ path: ['description'], value: 'new text' }, draft),
+    );
 
     expect(field0(next, 'pay', 'description')).toBeUndefined();
     expect(field0(next, 'in', 'description')).toBe('new text');
@@ -1007,10 +1108,12 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
 
   it('a message of an edge without a queue and a contract of another form are single', () => {
     const doc = docOf({
-      plain: [messageContract('a', 'M', 'forward', { description: 'x' })],
-      out: [messageContract('b', 'M', 'forward', { description: 'x' })],
+      plain: [messageContract('a', 'M', { direction: 'forward', extra: { description: 'x' } })],
+      out: [messageContract('b', 'M', { direction: 'forward', extra: { description: 'x' } })],
     });
-    const next = run(doc, (draft) => set(['description'], 'y', draft, 'plain', 'a'));
+    const next = run(doc, (draft) =>
+      setCopy({ path: ['description'], value: 'y', edgeId: 'plain', contractId: 'a' }, draft),
+    );
 
     expect(field0(next, 'out', 'description')).toBe('x');
   });
@@ -1022,7 +1125,7 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
     // Same key and content up to the block, so the group has three copies but the path is valid on each;
     // a path that breaks on every copy must reject without a write
     expectRejected(deepFreeze(odd), 'part_not_found', (draft) =>
-      set(['payload', { id: 'zz' }, 'name'], 'v', draft),
+      setCopy({ path: ['payload', { id: 'zz' }, 'name'], value: 'v' }, draft),
     );
     expectRejected(deepFreeze(odd), 'invalid_position', (draft) =>
       moveContractPart(draft, graph, {
@@ -1058,46 +1161,65 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
   const copies = () =>
     docOf({
       out: [
-        messageContract('a', 'M', 'forward', {
-          channel: 'c',
-          title: 'T',
-          payload: parts('a'),
-          headers: parts('ha'),
+        messageContract('a', 'M', {
+          direction: 'forward',
+          extra: {
+            channel: 'c',
+            title: 'T',
+            payload: parts('a'),
+            headers: parts('ha'),
+          },
         }),
       ],
       in: [
-        messageContract('b', 'M', 'forward', {
-          channel: 'c',
-          title: 'T',
-          payload: parts('b'),
-          headers: parts('hb'),
+        messageContract('b', 'M', {
+          direction: 'forward',
+          extra: {
+            channel: 'c',
+            title: 'T',
+            payload: parts('b'),
+            headers: parts('hb'),
+          },
         }),
       ],
       pay: [
-        messageContract('c', 'M', 'forward', {
-          channel: 'c',
-          title: 'T',
-          payload: parts('c'),
-          headers: parts('hc'),
+        messageContract('c', 'M', {
+          direction: 'forward',
+          extra: {
+            channel: 'c',
+            title: 'T',
+            payload: parts('c'),
+            headers: parts('hc'),
+          },
         }),
       ],
       elsewhere: [
-        messageContract('x', 'M', 'forward', {
-          channel: 'c',
-          title: 'T',
-          payload: parts('x'),
-          headers: parts('hx'),
+        messageContract('x', 'M', {
+          direction: 'forward',
+          extra: {
+            channel: 'c',
+            title: 'T',
+            payload: parts('x'),
+            headers: parts('hx'),
+          },
         }),
       ],
     });
-  const set = (
-    path: (string | number | { id: string })[],
-    value: unknown,
+  const setPart = (
+    {
+      path,
+      value,
+      edgeId = 'out',
+      contractId = 'a',
+    }: {
+      path: (string | number | { id: string })[];
+      value: unknown;
+      edgeId?: string;
+      contractId?: string;
+    },
     contractsDoc: Doc,
-    edgeId = 'out',
-    contractId = 'a',
   ) => setContractValue(contractsDoc, graph, { edgeId, contractId, path, value });
-  const at = (doc: ContractsFile, edgeId: string, key: string, i: number) =>
+  const partAt = (doc: ContractsFile, edgeId: string, { key, i }: { key: string; i: number }) =>
     (list(doc, edgeId)[0]![key] as Record<string, unknown>[])[i]!;
   const getGroup = (doc: ContractsFile) => queueMessages(graph, doc, 'orders');
 
@@ -1114,18 +1236,21 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
       ['pay', 'c', 'c'],
     ] as const) {
       const next = run(copies(), (draft) =>
-        set(['payload', { id: `${tag}2` }, 'name'], 'sum', draft, edgeId, contractId),
+        setPart(
+          { path: ['payload', { id: `${tag}2` }, 'name'], value: 'sum', edgeId, contractId },
+          draft,
+        ),
       );
 
       for (const copyEdgeId of ['out', 'in', 'pay']) {
-        expect(at(next, copyEdgeId, 'payload', 1)['name']).toBe('sum');
-        expect(at(next, copyEdgeId, 'payload', 0)['name']).toBe('id');
+        expect(partAt(next, copyEdgeId, { key: 'payload', i: 1 })['name']).toBe('sum');
+        expect(partAt(next, copyEdgeId, { key: 'payload', i: 0 })['name']).toBe('id');
       }
 
-      expect(at(next, 'elsewhere', 'payload', 1)['name']).toBe('total');
+      expect(partAt(next, 'elsewhere', { key: 'payload', i: 1 })['name']).toBe('total');
       // every copy keeps its own ids
-      expect(at(next, 'in', 'payload', 1)['id']).toBe('b2');
-      expect(at(next, 'out', 'payload', 1)['id']).toBe('a2');
+      expect(partAt(next, 'in', { key: 'payload', i: 1 })['id']).toBe('b2');
+      expect(partAt(next, 'out', { key: 'payload', i: 1 })['id']).toBe('a2');
       expect(getGroup(next).map((group) => [group.copies.length, group.hasConflict])).toEqual([
         [3, false],
       ]);
@@ -1134,20 +1259,40 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
 
   it('a key of a part is created in every copy, and removed from every copy', () => {
     const described = run(copies(), (draft) =>
-      set(['payload', { id: 'b3' }, 'description'], 'when', draft, 'in', 'b'),
+      setPart(
+        {
+          path: ['payload', { id: 'b3' }, 'description'],
+          value: 'when',
+          edgeId: 'in',
+          contractId: 'b',
+        },
+        draft,
+      ),
     );
 
     for (const copyEdgeId of ['out', 'in', 'pay']) {
-      expect(at(described, copyEdgeId, 'payload', 2)['description']).toBe('when');
+      expect(partAt(described, copyEdgeId, { key: 'payload', i: 2 })['description']).toBe('when');
     }
 
-    expect(Object.keys(at(described, 'elsewhere', 'payload', 2))).not.toContain('description');
+    expect(Object.keys(partAt(described, 'elsewhere', { key: 'payload', i: 2 }))).not.toContain(
+      'description',
+    );
     const cleared = run(described, (draft) =>
-      set(['payload', { id: 'c3' }, 'description'], '', draft, 'pay', 'c'),
+      setPart(
+        {
+          path: ['payload', { id: 'c3' }, 'description'],
+          value: '',
+          edgeId: 'pay',
+          contractId: 'c',
+        },
+        draft,
+      ),
     );
 
     for (const copyEdgeId of ['out', 'in', 'pay']) {
-      expect(Object.keys(at(cleared, copyEdgeId, 'payload', 2))).not.toContain('description');
+      expect(Object.keys(partAt(cleared, copyEdgeId, { key: 'payload', i: 2 }))).not.toContain(
+        'description',
+      );
     }
 
     expect(getGroup(cleared)).toHaveLength(1);
@@ -1165,10 +1310,10 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
 
     for (const copyEdgeId of ['out', 'in', 'pay']) {
       expect(list(next, copyEdgeId)[0]!['payload']).toHaveLength(2);
-      expect(at(next, copyEdgeId, 'payload', 1)['name']).toBe('at');
+      expect(partAt(next, copyEdgeId, { key: 'payload', i: 1 })['name']).toBe('at');
     }
 
-    expect(at(next, 'in', 'payload', 1)['id']).toBe('b3');
+    expect(partAt(next, 'in', { key: 'payload', i: 1 })['id']).toBe('b3');
     expect(list(next, 'elsewhere')[0]!['payload']).toHaveLength(3);
     expect(getGroup(next).map((group) => [group.copies.length, group.hasConflict])).toEqual([
       [3, false],
@@ -1211,7 +1356,7 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
     );
 
     for (const copyEdgeId of ['out', 'in', 'pay']) {
-      expect(at(next, copyEdgeId, 'payload', 3)['id']).toBe('new');
+      expect(partAt(next, copyEdgeId, { key: 'payload', i: 3 })['id']).toBe('new');
     }
 
     expect(list(next, 'elsewhere')[0]!['payload']).toHaveLength(3);
@@ -1223,11 +1368,19 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
       { id: `${tag}r`, status: 200, headers: [{ id: `${tag}h`, name: 'h', type: 'string' }] },
     ];
     const doc = docOf({
-      out: [messageContract('a', 'M', 'forward', { replies: nested('a') })],
-      in: [messageContract('b', 'M', 'forward', { replies: nested('b') })],
+      out: [messageContract('a', 'M', { direction: 'forward', extra: { replies: nested('a') } })],
+      in: [messageContract('b', 'M', { direction: 'forward', extra: { replies: nested('b') } })],
     });
     const next = run(doc, (draft) =>
-      set(['replies', { id: 'br' }, 'headers', { id: 'bh' }, 'name'], 'X-Id', draft, 'in', 'b'),
+      setPart(
+        {
+          path: ['replies', { id: 'br' }, 'headers', { id: 'bh' }, 'name'],
+          value: 'X-Id',
+          edgeId: 'in',
+          contractId: 'b',
+        },
+        draft,
+      ),
     );
     const got = (edgeId: string) =>
       (
@@ -1258,7 +1411,10 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
   it('an id that is not in the edited copy is part_not_found, whatever the other copies have; nothing is written', () => {
     // 'a2' is the id of the OTHER copy: only the copy that is edited counts
     expectRejected(deepFreeze(copies()), 'part_not_found', (draft) =>
-      set(['payload', { id: 'a2' }, 'name'], 'v', draft, 'in', 'b'),
+      setPart(
+        { path: ['payload', { id: 'a2' }, 'name'], value: 'v', edgeId: 'in', contractId: 'b' },
+        draft,
+      ),
     );
     expectRejected(deepFreeze(copies()), 'part_not_found', (draft) =>
       removeContractPart(draft, graph, {
@@ -1278,7 +1434,10 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
       }),
     );
     expectRejected(deepFreeze(copies()), 'part_not_found', (draft) =>
-      set(['nothing', { id: 'a2' }, 'name'], 'v', draft, 'in', 'b'),
+      setPart(
+        { path: ['nothing', { id: 'a2' }, 'name'], value: 'v', edgeId: 'in', contractId: 'b' },
+        draft,
+      ),
     );
   });
 
@@ -1293,7 +1452,10 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
       }),
     );
     expectRejected(deepFreeze(copies()), 'invalid_path', (draft) =>
-      set(['title', { id: 'x' }, 'name'], 'v', draft, 'in', 'b'),
+      setPart(
+        { path: ['title', { id: 'x' }, 'name'], value: 'v', edgeId: 'in', contractId: 'b' },
+        draft,
+      ),
     );
     expectRejected(deepFreeze(copies()), 'duplicate_id', (draft) =>
       addContractPart(draft, graph, {
@@ -1313,11 +1475,14 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
       edges: {
         ...doc.edges,
         pay: [
-          messageContract('c', 'M', 'forward', {
-            channel: 'c',
-            title: 'T',
-            payload: parts('c').map((part, i) => (i === 1 ? { ...part, required: false } : part)),
-            headers: parts('hc'),
+          messageContract('c', 'M', {
+            direction: 'forward',
+            extra: {
+              channel: 'c',
+              title: 'T',
+              payload: parts('c').map((part, i) => (i === 1 ? { ...part, required: false } : part)),
+              headers: parts('hc'),
+            },
           }),
         ],
       },
@@ -1327,29 +1492,33 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
       [2, true],
       [1, true],
     ]);
-    const next = run(diverged, (draft) => set(['payload', { id: 'a1' }, 'name'], 'k', draft));
+    const next = run(diverged, (draft) =>
+      setPart({ path: ['payload', { id: 'a1' }, 'name'], value: 'k' }, draft),
+    );
 
-    expect(at(next, 'in', 'payload', 0)['name']).toBe('k');
-    expect(at(next, 'pay', 'payload', 0)['name']).toBe('id');
+    expect(partAt(next, 'in', { key: 'payload', i: 0 })['name']).toBe('k');
+    expect(partAt(next, 'pay', { key: 'payload', i: 0 })['name']).toBe('id');
   });
 
   it('a message without a name stays alone, with equal data and other part ids', () => {
     const doc = docOf({
-      out: [messageContract('a', '', 'forward', { payload: parts('a') })],
-      in: [messageContract('b', '', 'forward', { payload: parts('b') })],
+      out: [messageContract('a', '', { direction: 'forward', extra: { payload: parts('a') } })],
+      in: [messageContract('b', '', { direction: 'forward', extra: { payload: parts('b') } })],
     });
 
     expect(getGroup(doc).map((group) => group.copies.length)).toEqual([1, 1]);
-    const next = run(doc, (draft) => set(['payload', { id: 'a1' }, 'name'], 'k', draft));
+    const next = run(doc, (draft) =>
+      setPart({ path: ['payload', { id: 'a1' }, 'name'], value: 'k' }, draft),
+    );
 
-    expect(at(next, 'out', 'payload', 0)['name']).toBe('k');
-    expect(at(next, 'in', 'payload', 0)['name']).toBe('id');
+    expect(partAt(next, 'out', { key: 'payload', i: 0 })['name']).toBe('k');
+    expect(partAt(next, 'in', { key: 'payload', i: 0 })['name']).toBe('id');
   });
 
   it('one step of history: the reverse patches restore every copy byte for byte', () => {
     // `run` checks the undo byte for byte; here also: one produce gives one set of patches for the whole group
     const [, patches] = produceWithPatches(copies(), (draft) =>
-      set(['payload', { id: 'a2' }, 'name'], 's', draft),
+      setPart({ path: ['payload', { id: 'a2' }, 'name'], value: 's' }, draft),
     );
 
     expect(new Set(patches.map((patch) => patch.path[1]))).toEqual(new Set(['out', 'in', 'pay']));
@@ -1357,62 +1526,92 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
 });
 
 describe('a message of a queue without a name is edited on its own (owner decision)', () => {
-  const set = (
-    path: (string | number | { id: string })[],
-    value: unknown,
+  const setNameless = (
+    {
+      path,
+      value,
+      edgeId = 'out',
+      contractId = 'a',
+    }: {
+      path: (string | number | { id: string })[];
+      value: unknown;
+      edgeId?: string;
+      contractId?: string;
+    },
     contractsDoc: Doc,
-    edgeId: string,
-    contractId: string,
   ) => setContractValue(contractsDoc, graph, { edgeId, contractId, path, value });
-  const message = (id: string, name: string | undefined, extra: Record<string, unknown> = {}) => ({
-    id,
-    form: 'async',
-    ...(name === undefined ? {} : { name }),
-    direction: 'forward',
-    channel: 'c',
-    description: 'same',
-    ...extra,
-  });
+  const message = (id: string, name: string | undefined, extra: Record<string, unknown> = {}) => {
+    const unnamed = { id, form: 'async', direction: 'forward', channel: 'c', description: 'same' };
+
+    if (name === undefined) {
+      return { ...unnamed, ...extra };
+    }
+
+    return { ...unnamed, name, ...extra };
+  };
+
   const descriptions = (doc: ContractsFile) =>
     ['out', 'in', 'pay'].map((edgeId) => list(doc, edgeId)[0]!['description']);
+
+  const threeMessages = (name: string | undefined) => {
+    return docOf({
+      out: [message('a', name, { payload: [field('p1')] })],
+      in: [message('b', name, { payload: [field('p1')] })],
+      pay: [message('c', name, { payload: [field('p1')] })],
+    });
+  };
+
+  const addSecondPart = (doc: ContractsFile) => {
+    return run(doc, (draft) =>
+      addContractPart(draft, graph, {
+        edgeId: 'pay',
+        contractId: 'c',
+        path: ['payload'],
+        part: field('p2'),
+      }),
+    );
+  };
+
+  const removeFirstPart = (doc: ContractsFile) => {
+    return run(doc, (draft) =>
+      removeContractPart(draft, graph, {
+        edgeId: 'out',
+        contractId: 'a',
+        path: ['payload'],
+        partId: 'p1',
+      }),
+    );
+  };
 
   it.each([[''], ['   '], [undefined]])(
     'name %j: an edit of the content, of a block or of a part does not reach the others',
     (name) => {
-      const doc = docOf({
-        out: [message('a', name, { payload: [field('p1')] })],
-        in: [message('b', name, { payload: [field('p1')] })],
-        pay: [message('c', name, { payload: [field('p1')] })],
-      });
+      const doc = threeMessages(name);
 
       expect(
-        descriptions(run(doc, (draft) => set(['description'], 'new', draft, 'out', 'a'))),
+        descriptions(
+          run(doc, (draft) =>
+            setNameless(
+              { path: ['description'], value: 'new', edgeId: 'out', contractId: 'a' },
+              draft,
+            ),
+          ),
+        ),
       ).toEqual(['new', 'same', 'same']);
       const part = run(doc, (draft) =>
-        set(['payload', { id: 'p1' }, 'name'], 'x', draft, 'in', 'b'),
+        setNameless(
+          { path: ['payload', { id: 'p1' }, 'name'], value: 'x', edgeId: 'in', contractId: 'b' },
+          draft,
+        ),
       );
 
       expect(JSON.stringify(list(part, 'out')[0])).not.toContain('"x"');
       expect(JSON.stringify(list(part, 'in')[0])).toContain('"x"');
-      const added = run(doc, (draft) =>
-        addContractPart(draft, graph, {
-          edgeId: 'pay',
-          contractId: 'c',
-          path: ['payload'],
-          part: field('p2'),
-        }),
-      );
+      const added = addSecondPart(doc);
 
       expect(list(added, 'out')[0]!['payload']).toHaveLength(1);
       expect(list(added, 'pay')[0]!['payload']).toHaveLength(2);
-      const removed = run(doc, (draft) =>
-        removeContractPart(draft, graph, {
-          edgeId: 'out',
-          contractId: 'a',
-          path: ['payload'],
-          partId: 'p1',
-        }),
-      );
+      const removed = removeFirstPart(doc);
 
       expect(list(removed, 'in')[0]!['payload']).toHaveLength(1);
       // and the message is still in the slice of its edge: a group of one copy
@@ -1424,20 +1623,31 @@ describe('a message of a queue without a name is edited on its own (owner decisi
 
   it('giving the name applies to this copy only; the group appears when the names meet', () => {
     const doc = docOf({ out: [message('a', '')], in: [message('b', '')], pay: [message('c', '')] });
-    const first = run(doc, (draft) => set(['name'], 'Order', draft, 'out', 'a'));
+    const first = run(doc, (draft) =>
+      setNameless({ path: ['name'], value: 'Order', edgeId: 'out', contractId: 'a' }, draft),
+    );
 
     expect(['out', 'in', 'pay'].map((edgeId) => list(first, edgeId)[0]!['name'])).toEqual([
       'Order',
       '',
       '',
     ]);
-    const second = run(first, (draft) => set(['name'], 'Order', draft, 'in', 'b'));
+    const second = run(first, (draft) =>
+      setNameless({ path: ['name'], value: 'Order', edgeId: 'in', contractId: 'b' }, draft),
+    );
 
     expect(queueMessages(graph, second, 'orders').map((group) => group.copies.length)).toEqual([
       1, 2,
     ]);
     expect(
-      descriptions(run(second, (draft) => set(['description'], 'new', draft, 'out', 'a'))),
+      descriptions(
+        run(second, (draft) =>
+          setNameless(
+            { path: ['description'], value: 'new', edgeId: 'out', contractId: 'a' },
+            draft,
+          ),
+        ),
+      ),
     ).toEqual(['new', 'new', 'same']);
   });
 
@@ -1447,14 +1657,18 @@ describe('a message of a queue without a name is edited on its own (owner decisi
       in: [message('b', 'Order')],
       pay: [message('c', '')],
     });
-    const next = run(doc, (draft) => set(['name'], 'Placed', draft, 'out', 'a'));
+    const next = run(doc, (draft) =>
+      setNameless({ path: ['name'], value: 'Placed', edgeId: 'out', contractId: 'a' }, draft),
+    );
 
     expect(['out', 'in', 'pay'].map((edgeId) => list(next, edgeId)[0]!['name'])).toEqual([
       'Placed',
       'Placed',
       '',
     ]);
-    const channel = run(doc, (draft) => set(['channel'], 'sales', draft, 'out', 'a'));
+    const channel = run(doc, (draft) =>
+      setNameless({ path: ['channel'], value: 'sales', edgeId: 'out', contractId: 'a' }, draft),
+    );
 
     expect(['out', 'in', 'pay'].map((edgeId) => list(channel, edgeId)[0]!['channel'])).toEqual([
       'sales',
@@ -1465,7 +1679,9 @@ describe('a message of a queue without a name is edited on its own (owner decisi
 
   it('clearing the name of a group is written to the group (FR-74); the copies are then apart, each one a group of one', () => {
     const doc = docOf({ out: [message('a', 'Order')], in: [message('b', 'Order')] });
-    const next = run(doc, (draft) => set(['name'], '', draft, 'out', 'a'));
+    const next = run(doc, (draft) =>
+      setNameless({ path: ['name'], value: '', edgeId: 'out', contractId: 'a' }, draft),
+    );
 
     expect(list(next, 'out')[0]!['name']).toBe('');
     expect(list(next, 'in')[0]!['name']).toBe('');
@@ -1479,7 +1695,9 @@ describe('a message of a queue without a name is edited on its own (owner decisi
       out: [message('a', 'Order', { channel: '' })],
       in: [message('b', 'Order', { channel: '' })],
     });
-    const next = run(doc, (draft) => set(['description'], 'new', draft, 'out', 'a'));
+    const next = run(doc, (draft) =>
+      setNameless({ path: ['description'], value: 'new', edgeId: 'out', contractId: 'a' }, draft),
+    );
 
     expect(list(next, 'in')[0]!['description']).toBe('new');
   });
@@ -1488,7 +1706,7 @@ describe('a message of a queue without a name is edited on its own (owner decisi
     const doc = docOf({
       out: [message('a', 'Order', { title: 'T', payload: [field('p1')] })],
       in: [message('b', '', { description: undefined })],
-      pay: [message('c', undefined, { description: 'filled' })],
+      pay: [message('c', NO_NAME, { description: 'filled' })],
     });
 
     for (const [edgeId, contractId] of [
@@ -1505,7 +1723,7 @@ describe('a message of a queue without a name is edited on its own (owner decisi
   });
 
   it('FR-72: a message without a name cannot be attached to; nothing is written', () => {
-    const doc = docOf({ out: [message('a', '  ')], in: [message('b', undefined)] });
+    const doc = docOf({ out: [message('a', '  ')], in: [message('b', NO_NAME)] });
 
     for (const source of [
       { edgeId: 'out', contractId: 'a' },
@@ -1525,14 +1743,18 @@ describe('a message of a queue without a name is edited on its own (owner decisi
     });
 
     expect(queueMessages(graph, doc, 'orders').every((group) => group.hasConflict)).toBe(true);
-    const renamed = run(doc, (draft) => set(['name'], 'Placed', draft, 'out', 'a'));
+    const renamed = run(doc, (draft) =>
+      setNameless({ path: ['name'], value: 'Placed', edgeId: 'out', contractId: 'a' }, draft),
+    );
 
     expect(['out', 'in', 'pay'].map((edgeId) => list(renamed, edgeId)[0]!['name'])).toEqual([
       'Placed',
       'Placed',
       'Order',
     ]);
-    const channel = run(doc, (draft) => set(['channel'], 'sales', draft, 'pay', 'c'));
+    const channel = run(doc, (draft) =>
+      setNameless({ path: ['channel'], value: 'sales', edgeId: 'pay', contractId: 'c' }, draft),
+    );
 
     expect(['out', 'in', 'pay'].map((edgeId) => list(channel, edgeId)[0]!['channel'])).toEqual([
       'c',
@@ -1540,7 +1762,9 @@ describe('a message of a queue without a name is edited on its own (owner decisi
       'sales',
     ]);
     // an edit of the content stays inside the group too
-    const edited = run(doc, (draft) => set(['description'], 'new', draft, 'out', 'a'));
+    const edited = run(doc, (draft) =>
+      setNameless({ path: ['description'], value: 'new', edgeId: 'out', contractId: 'a' }, draft),
+    );
 
     expect(descriptions(edited)).toEqual(['new', 'new', 'two']);
   });
@@ -1548,13 +1772,19 @@ describe('a message of a queue without a name is edited on its own (owner decisi
 
 describe('joinQueueMessage (FR-71)', () => {
   const content = { title: 'T', payload: [field('p1')] };
-  const existing = messageContract('a', 'M', 'forward', { channel: 'c', ...content });
+  const existing = messageContract('a', 'M', {
+    direction: 'forward',
+    extra: { channel: 'c', ...content },
+  });
 
   it('a message with nothing of its own takes the content of the existing one', () => {
     const doc = docOf({
       out: [existing],
       in: [
-        messageContract('b', 'M', 'backward', { channel: 'c', responsibility: { to: 'billing' } }),
+        messageContract('b', 'M', {
+          direction: 'backward',
+          extra: { channel: 'c', responsibility: { to: 'billing' } },
+        }),
       ],
     });
     const next = run(doc, (draft) =>
@@ -1562,7 +1792,10 @@ describe('joinQueueMessage (FR-71)', () => {
     );
 
     expect(list(next, 'in')[0]).toEqual({
-      ...messageContract('b', 'M', 'backward', { channel: 'c', responsibility: { to: 'billing' } }),
+      ...messageContract('b', 'M', {
+        direction: 'backward',
+        extra: { channel: 'c', responsibility: { to: 'billing' } },
+      }),
       ...content,
     });
     expect(list(next, 'out')[0]).toEqual(existing);
@@ -1573,11 +1806,14 @@ describe('joinQueueMessage (FR-71)', () => {
     const doc = docOf({
       out: [existing],
       in: [
-        messageContract('b', 'M', 'backward', {
-          channel: 'c',
-          description: '',
-          payload: [],
-          example: ' ',
+        messageContract('b', 'M', {
+          direction: 'backward',
+          extra: {
+            channel: 'c',
+            description: '',
+            payload: [],
+            example: ' ',
+          },
         }),
       ],
     });
@@ -1586,7 +1822,7 @@ describe('joinQueueMessage (FR-71)', () => {
     );
 
     expect(list(next, 'in')[0]).toEqual({
-      ...messageContract('b', 'M', 'backward', { channel: 'c' }),
+      ...messageContract('b', 'M', { direction: 'backward', extra: { channel: 'c' } }),
       ...content,
     });
   });
@@ -1594,7 +1830,12 @@ describe('joinQueueMessage (FR-71)', () => {
   it('a message with content of its own is left alone: nothing is overwritten', () => {
     const doc = docOf({
       out: [existing],
-      in: [messageContract('b', 'M', 'backward', { channel: 'c', description: 'mine' })],
+      in: [
+        messageContract('b', 'M', {
+          direction: 'backward',
+          extra: { channel: 'c', description: 'mine' },
+        }),
+      ],
     });
     const [next, patches] = produceWithPatches(doc, (draft) =>
       joinQueueMessage(draft, graph, { edgeId: 'in', contractId: 'b' }),
@@ -1603,6 +1844,57 @@ describe('joinQueueMessage (FR-71)', () => {
     expect(patches).toEqual([]);
     expect(next).toBe(doc);
   });
+
+  /** A document and the message of it that has nothing to join: edge and contract. */
+  const unmatched = () =>
+    [
+      [
+        docOf({
+          out: [existing],
+          in: [messageContract('b', 'M', { direction: 'backward', extra: { channel: 'other' } })],
+        }),
+        'in',
+        'b',
+      ],
+      [
+        docOf({
+          out: [existing],
+          in: [messageContract('b', 'N', { direction: 'backward', extra: { channel: 'c' } })],
+        }),
+        'in',
+        'b',
+      ],
+      [
+        docOf({
+          out: [messageContract('a', 'M', { direction: 'forward' })],
+          in: [messageContract('b', 'M', { direction: 'backward' })],
+        }),
+        'in',
+        'b',
+      ],
+      [
+        docOf({
+          elsewhere: [existing],
+          in: [messageContract('b', 'M', { direction: 'backward', extra: { channel: 'c' } })],
+        }),
+        'in',
+        'b',
+      ],
+      [
+        docOf({
+          plain: [
+            messageContract('a', 'M', {
+              direction: 'forward',
+              extra: { channel: 'c', ...content },
+            }),
+            messageContract('b', 'M', { direction: 'forward', extra: { channel: 'c' } }),
+          ],
+        }),
+        'plain',
+        'b',
+      ],
+      [docOf({ out: [existing, http('h')] }), 'out', 'h'],
+    ] as const;
 
   it('nothing happens without a match: another channel or name, a blank match, another queue, no queue, another form', () => {
     const noop = (doc: ContractsFile, edgeId: string, contractId: string) => {
@@ -1614,54 +1906,23 @@ describe('joinQueueMessage (FR-71)', () => {
       expect(next).toBe(doc);
     };
 
-    noop(
-      docOf({ out: [existing], in: [messageContract('b', 'M', 'backward', { channel: 'other' })] }),
-      'in',
-      'b',
-    );
-    noop(
-      docOf({ out: [existing], in: [messageContract('b', 'N', 'backward', { channel: 'c' })] }),
-      'in',
-      'b',
-    );
-    noop(
-      docOf({
-        out: [messageContract('a', 'M', 'forward')],
-        in: [messageContract('b', 'M', 'backward')],
-      }),
-      'in',
-      'b',
-    );
-    noop(
-      docOf({
-        elsewhere: [existing],
-        in: [messageContract('b', 'M', 'backward', { channel: 'c' })],
-      }),
-      'in',
-      'b',
-    );
-    noop(
-      docOf({
-        plain: [
-          messageContract('a', 'M', 'forward', { channel: 'c', ...content }),
-          messageContract('b', 'M', 'forward', { channel: 'c' }),
-        ],
-      }),
-      'plain',
-      'b',
-    );
-    noop(docOf({ out: [existing, http('h')] }), 'out', 'h');
+    for (const [doc, edgeId, contractId] of unmatched()) {
+      noop(doc, edgeId, contractId);
+    }
   });
 
   const rename = (contractsDoc: Doc, edgeId: string, contractId: string) =>
     joinQueueMessage(contractsDoc, graph, { edgeId, contractId, path: ['name'], value: 'M' });
   const empty = (id: string, name: string, direction = 'forward') =>
-    messageContract(id, name, direction, { channel: 'c' });
+    messageContract(id, name, { direction, extra: { channel: 'c' } });
 
   it('with a path the message is renamed and every copy of the renamed group takes the content', () => {
     const doc = docOf({
       out: [
-        messageContract('b', 'New', 'forward', { channel: 'c', responsibility: { from: 'order' } }),
+        messageContract('b', 'New', {
+          direction: 'forward',
+          extra: { channel: 'c', responsibility: { from: 'order' } },
+        }),
       ],
       in: [empty('c', 'New', 'backward')],
       pay: [existing],
@@ -1669,7 +1930,10 @@ describe('joinQueueMessage (FR-71)', () => {
     const next = run(doc, (draft) => rename(draft, 'out', 'b'));
 
     expect(list(next, 'out')[0]).toEqual({
-      ...messageContract('b', 'M', 'forward', { channel: 'c', responsibility: { from: 'order' } }),
+      ...messageContract('b', 'M', {
+        direction: 'forward',
+        extra: { channel: 'c', responsibility: { from: 'order' } },
+      }),
       ...content,
     });
     expect(list(next, 'in')[0]).toEqual({ ...empty('c', 'M', 'backward'), ...content });
@@ -1696,7 +1960,7 @@ describe('joinQueueMessage (FR-71)', () => {
   });
 
   it('a copy that is a repeat of an id is found by its place', () => {
-    const other = messageContract('x', 'Other', 'forward', { channel: 'c' });
+    const other = messageContract('x', 'Other', { direction: 'forward', extra: { channel: 'c' } });
     const doc = docOf({
       out: [empty('b', 'New')],
       in: [other, empty('x', 'New')],
@@ -1708,7 +1972,10 @@ describe('joinQueueMessage (FR-71)', () => {
   });
 
   it('the source may be a repeat of the id of the message on the same edge', () => {
-    const source = messageContract('b', 'M', 'forward', { channel: 'c', ...content });
+    const source = messageContract('b', 'M', {
+      direction: 'forward',
+      extra: { channel: 'c', ...content },
+    });
     const doc = docOf({ out: [empty('b', 'New'), source] });
     const next = run(doc, (draft) => rename(draft, 'out', 'b'));
 
@@ -1716,7 +1983,10 @@ describe('joinQueueMessage (FR-71)', () => {
   });
 
   it('with a path and nothing to join only the name changes', () => {
-    const own = messageContract('b', 'New', 'forward', { channel: 'c', description: 'mine' });
+    const own = messageContract('b', 'New', {
+      direction: 'forward',
+      extra: { channel: 'c', description: 'mine' },
+    });
     const next = run(docOf({ out: [own], pay: [existing] }), (draft) => rename(draft, 'out', 'b'));
 
     expect(list(next, 'out')).toEqual([{ ...own, name: 'M' }]);
@@ -1737,13 +2007,21 @@ describe('joinQueueMessage (FR-71)', () => {
 
 describe('attachQueueMessage (FR-72)', () => {
   const content = { title: 'T', payload: [field('p1')], example: 'e' };
-  const source = messageContract('a', 'M', 'forward', {
-    channel: 'c',
-    responsibility: { from: 'x' },
-    ...content,
+  const source = messageContract('a', 'M', {
+    direction: 'forward',
+    extra: {
+      channel: 'c',
+      responsibility: { from: 'x' },
+      ...content,
+    },
   });
-  const createDoc = () => docOf({ out: [source], pay: [messageContract('z', 'Z', 'forward')] });
-  const attach = (edgeId: string, role: 'publishes' | 'reads', contractsDoc: Doc, newId = 'n') =>
+  const createDoc = () =>
+    docOf({ out: [source], pay: [messageContract('z', 'Z', { direction: 'forward' })] });
+  const attach = (
+    edgeId: string,
+    role: 'publishes' | 'reads',
+    { contractsDoc, newId = 'n' }: { contractsDoc: Doc; newId?: string },
+  ) =>
     attachQueueMessage(contractsDoc, graph, {
       edgeId,
       newId,
@@ -1752,7 +2030,7 @@ describe('attachQueueMessage (FR-72)', () => {
     });
 
   it('a new message with the content of the chosen one; the direction comes from the role and the arrow', () => {
-    const reads = run(createDoc(), (draft) => attach('in', 'reads', draft));
+    const reads = run(createDoc(), (draft) => attach('in', 'reads', { contractsDoc: draft }));
 
     expect(list(reads, 'in')[0]).toEqual({
       id: 'n',
@@ -1762,10 +2040,14 @@ describe('attachQueueMessage (FR-72)', () => {
       direction: 'forward',
       ...content,
     });
-    const publishes = run(createDoc(), (draft) => attach('in', 'publishes', draft));
+    const publishes = run(createDoc(), (draft) =>
+      attach('in', 'publishes', { contractsDoc: draft }),
+    );
 
     expect(list(publishes, 'in')[0]!['direction']).toBe('backward');
-    const toQueue = run(createDoc(), (draft) => attach('pay', 'publishes', draft));
+    const toQueue = run(createDoc(), (draft) =>
+      attach('pay', 'publishes', { contractsDoc: draft }),
+    );
 
     expect(list(toQueue, 'pay')!.map((contract) => contract['id'])).toEqual(['z', 'n']);
     expect(list(toQueue, 'pay')[1]!['direction']).toBe('forward');
@@ -1775,58 +2057,88 @@ describe('attachQueueMessage (FR-72)', () => {
   });
 
   it('a message without a channel stays without one; the content is a copy, not shared', () => {
-    const d1 = docOf({ out: [messageContract('a', 'M', 'forward', content)] });
-    const next = run(d1, (draft) => attach('in', 'reads', draft));
+    const d1 = docOf({
+      out: [messageContract('a', 'M', { direction: 'forward', extra: content })],
+    });
+    const next = run(d1, (draft) => attach('in', 'reads', { contractsDoc: draft }));
 
     expect(Object.keys(list(next, 'in')[0]!)).not.toContain('channel');
     expect(list(next, 'in')[0]!['payload']).not.toBe(list(next, 'out')[0]!['payload']);
   });
 
+  const refusedAttachSteps = () =>
+    [
+      [
+        'not_found',
+        (draft: Draft<ContractsFile>) => attach('plain', 'reads', { contractsDoc: draft }),
+      ],
+      [
+        'not_found',
+        (draft: Draft<ContractsFile>) => attach('ghost', 'reads', { contractsDoc: draft }),
+      ],
+      [
+        'contract_not_found',
+        (draft: Draft<ContractsFile>) =>
+          attachQueueMessage(draft, graph, {
+            edgeId: 'elsewhere',
+            newId: 'n',
+            source: { edgeId: 'out', contractId: 'a' },
+            role: 'reads',
+          }),
+      ],
+      [
+        'contract_not_found',
+        (draft: Draft<ContractsFile>) =>
+          attachQueueMessage(draft, graph, {
+            edgeId: 'in',
+            newId: 'n',
+            source: { edgeId: 'out', contractId: 'zz' },
+            role: 'reads',
+          }),
+      ],
+      [
+        'contract_not_found',
+        (draft: Draft<ContractsFile>) =>
+          attachQueueMessage(draft, graph, {
+            edgeId: 'in',
+            newId: 'n',
+            source: { edgeId: 'plain', contractId: 'a' },
+            role: 'reads',
+          }),
+      ],
+      [
+        'duplicate_id',
+        (draft: Draft<ContractsFile>) =>
+          attach('pay', 'reads', { contractsDoc: draft, newId: 'z' }),
+      ],
+      [
+        'invalid_id',
+        (draft: Draft<ContractsFile>) => attach('in', 'reads', { contractsDoc: draft, newId: '' }),
+      ],
+      [
+        'not_found',
+        (draft: Draft<ContractsFile>) =>
+          attachQueueMessage(draft, graph, {
+            edgeId: 'in',
+            newId: 'n',
+            source: { edgeId: 'ghost', contractId: 'a' },
+            role: 'reads',
+          }),
+      ],
+    ] as const;
+
   it('rejects: an edge without exactly one queue end, a message of another queue, a taken id, what is not there', () => {
-    expectRejected(createDoc(), 'not_found', (draft) => attach('plain', 'reads', draft));
-    expectRejected(createDoc(), 'not_found', (draft) => attach('ghost', 'reads', draft));
-    expectRejected(createDoc(), 'contract_not_found', (draft) =>
-      attachQueueMessage(draft, graph, {
-        edgeId: 'elsewhere',
-        newId: 'n',
-        source: { edgeId: 'out', contractId: 'a' },
-        role: 'reads',
-      }),
-    );
-    expectRejected(createDoc(), 'contract_not_found', (draft) =>
-      attachQueueMessage(draft, graph, {
-        edgeId: 'in',
-        newId: 'n',
-        source: { edgeId: 'out', contractId: 'zz' },
-        role: 'reads',
-      }),
-    );
-    expectRejected(createDoc(), 'contract_not_found', (draft) =>
-      attachQueueMessage(draft, graph, {
-        edgeId: 'in',
-        newId: 'n',
-        source: { edgeId: 'plain', contractId: 'a' },
-        role: 'reads',
-      }),
-    );
-    expectRejected(createDoc(), 'duplicate_id', (draft) => attach('pay', 'reads', draft, 'z'));
-    expectRejected(createDoc(), 'invalid_id', (draft) => attach('in', 'reads', draft, ''));
-    expectRejected(createDoc(), 'not_found', (draft) =>
-      attachQueueMessage(draft, graph, {
-        edgeId: 'in',
-        newId: 'n',
-        source: { edgeId: 'ghost', contractId: 'a' },
-        role: 'reads',
-      }),
-    );
+    for (const [code, recipe] of refusedAttachSteps()) {
+      expectRejected(createDoc(), code, recipe);
+    }
   });
 });
 
 describe('the schema is read only', () => {
   it('no operation writes to the graph (it is frozen above; a write would throw)', () => {
     const doc = docOf({
-      out: [messageContract('a', 'M', 'forward', { title: 't' })],
-      in: [messageContract('b', 'M', 'forward', { title: 't' })],
+      out: [messageContract('a', 'M', { direction: 'forward', extra: { title: 't' } })],
+      in: [messageContract('b', 'M', { direction: 'forward', extra: { title: 't' } })],
     });
 
     run(doc, (draft) =>
@@ -1885,11 +2197,14 @@ describe('reverseEdgeContracts', () => {
       call: 'unary',
       request: { message: 'Req', fields: [field('x')] },
     },
-    async: messageContract('c', 'orders.created', 'forward', {
-      responsibility: responsibilityEnds,
-      futureKey: 1,
-      channel: 'ch',
-      payload: [field('p')],
+    async: messageContract('c', 'orders.created', {
+      direction: 'forward',
+      extra: {
+        responsibility: responsibilityEnds,
+        futureKey: 1,
+        channel: 'ch',
+        payload: [field('p')],
+      },
     }),
     data: {
       id: 'c',
@@ -1979,7 +2294,7 @@ describe('reverseEdgeContracts', () => {
     ['forward', 'backward'],
     ['backward', 'forward'],
   ])('an Async message %s becomes %s', (before, after) => {
-    const next = run(docOf({ web: [messageContract('c', 'M', before)] }), (draft) =>
+    const next = run(docOf({ web: [messageContract('c', 'M', { direction: before })] }), (draft) =>
       reverse(draft),
     );
 
@@ -2027,7 +2342,7 @@ describe('reverseEdgeContracts', () => {
     const mixed = Object.values(SIX).map((contract, i) => ({ ...contract, id: `c${i}` }));
     const other = [
       http('o', { responsibility: responsibilityEnds }),
-      messageContract('m', 'M', 'forward'),
+      messageContract('m', 'M', { direction: 'forward' }),
     ];
     const doc = deepFreeze({
       ...emptyContractsFile('sch_1'),
@@ -2061,7 +2376,7 @@ describe('reverseEdgeContracts', () => {
     // an id that is a key of Object.prototype is not an entry of the document
     const schemaGraph: SchemaGraph = {
       ...graph,
-      edges: [...graph.edges, createEdge('toString', 'http', 'order', 'billing')],
+      edges: [...graph.edges, createEdge('toString', 'http', { from: 'order', to: 'billing' })],
     };
 
     expect(
@@ -2075,18 +2390,24 @@ describe('reverseEdgeContracts', () => {
     const copies = () =>
       docOf({
         out: [
-          messageContract('a', 'M', 'forward', {
-            responsibility: { from: 'order' },
-            payload: [field('p')],
+          messageContract('a', 'M', {
+            direction: 'forward',
+            extra: {
+              responsibility: { from: 'order' },
+              payload: [field('p')],
+            },
           }),
         ],
         in: [
-          messageContract('b', 'M', 'forward', {
-            responsibility: { to: 'billing' },
-            payload: [field('p')],
+          messageContract('b', 'M', {
+            direction: 'forward',
+            extra: {
+              responsibility: { to: 'billing' },
+              payload: [field('p')],
+            },
           }),
         ],
-        elsewhere: [messageContract('c', 'M', 'backward')],
+        elsewhere: [messageContract('c', 'M', { direction: 'backward' })],
       });
     /** The schema after the step: the edge `swapped` has its ends turned. */
     const after = (swapped: string): SchemaGraph => ({
@@ -2138,7 +2459,10 @@ describe('reverseEdgeContracts', () => {
   describe('refusals leave the draft untouched', () => {
     const known = [
       http('a', { responsibility: responsibilityEnds }),
-      messageContract('b', 'M', 'forward', { responsibility: responsibilityEnds }),
+      messageContract('b', 'M', {
+        direction: 'forward',
+        extra: { responsibility: responsibilityEnds },
+      }),
       SIX['websocket']!,
     ];
 
@@ -2207,7 +2531,10 @@ describe('reverseEdgeContracts', () => {
   describe('a contract of a known form that does not read', () => {
     it('is not refused: the keys that are there turn, a value that is not a direction stays, the rest is not written', () => {
       const damaged = [
-        messageContract('a', 'M', 'sideways', { responsibility: responsibilityEnds }),
+        messageContract('a', 'M', {
+          direction: 'sideways',
+          extra: { responsibility: responsibilityEnds },
+        }),
         {
           id: 'b',
           form: 'websocket',
@@ -2231,7 +2558,7 @@ describe('reverseEdgeContracts', () => {
   describe('an entry without a string form refuses the whole step (Q2)', () => {
     const good = [
       http('a', { responsibility: responsibilityEnds }),
-      messageContract('b', 'M', 'forward'),
+      messageContract('b', 'M', { direction: 'forward' }),
     ];
 
     it.each([
@@ -2320,8 +2647,18 @@ describe('an id that repeats inside one list (SSD-802)', () => {
     const part = (id: string, name: string) => ({ id, name, type: 'string' });
     const payload = (left: string, right: string) => [part(left, 'one'), part(right, 'two')];
     const doc = docOf({
-      out: [messageContract('m1', 'Order', 'forward', { payload: payload('x', 'y') })],
-      in: [messageContract('m2', 'Order', 'forward', { payload: payload('p', 'p') })],
+      out: [
+        messageContract('m1', 'Order', {
+          direction: 'forward',
+          extra: { payload: payload('x', 'y') },
+        }),
+      ],
+      in: [
+        messageContract('m2', 'Order', {
+          direction: 'forward',
+          extra: { payload: payload('p', 'p') },
+        }),
+      ],
     });
     let next: ContractsFile | undefined;
 
@@ -2356,7 +2693,7 @@ describe('an id that repeats inside one list (SSD-802)', () => {
   };
 
   const message = (id: string, name: string, example: string) =>
-    messageContract(id, name, 'forward', { example });
+    messageContract(id, name, { direction: 'forward', extra: { example } });
 
   it('the first record of a repeated contract id is not written into the group of the repeat', () => {
     const edges = {

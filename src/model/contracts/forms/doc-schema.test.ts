@@ -293,6 +293,111 @@ function generate(random: RandomSource) {
   return { doc, contract: createContract };
 }
 
+type PartName = keyof typeof CONTRACT_PART_KEYS;
+
+interface SeenKeys {
+  form: Map<string, Set<string>>;
+  part: Map<PartName, Set<string>>;
+}
+
+const FIELD_BLOCKS = [
+  'pathParams',
+  'query',
+  'headers',
+  'body',
+  'metadata',
+  'condition',
+  'data',
+  'result',
+  'input',
+  'output',
+  'payload',
+];
+
+function contractsOf(docs: Json[]) {
+  return docs.flatMap((doc) =>
+    Object.values(doc.edges as Record<string, unknown[]>)
+      .flat()
+      .map((raw) => ({ doc, raw })),
+  );
+}
+
+/** Whether the full schema takes the contract on its own, in the envelope of its document. */
+function isCleanIn(doc: object, raw: unknown): boolean {
+  return ContractDocSchema.safeParse({ ...doc, edges: { e: [raw] } }).success;
+}
+
+function mark<Key>(seen: Map<Key, Set<string>>, keyName: Key, value: Json) {
+  const set = seen.get(keyName) ?? new Set<string>();
+
+  for (const key of Object.keys(value)) {
+    set.add(key);
+  }
+
+  seen.set(keyName, set);
+}
+
+function listOf(value: unknown): Json[] {
+  return Array.isArray(value) ? (value as Json[]) : [];
+}
+
+function oneOf(value: unknown): Json[] {
+  return value && typeof value === 'object' && !Array.isArray(value) ? [value as Json] : [];
+}
+
+function markFields(seen: SeenKeys, value: unknown) {
+  listOf(value).forEach((field) => mark(seen.part, 'field', field));
+}
+
+function markResponses(seen: SeenKeys, contract: Json) {
+  for (const result of listOf(contract.responses)) {
+    mark(seen.part, 'httpResponse', result);
+    markFields(seen, result.headers);
+    markFields(seen, result.body);
+  }
+}
+
+function markGrpcParts(seen: SeenKeys, contract: Json) {
+  for (const part of [...oneOf(contract.request), ...oneOf(contract.response)]) {
+    mark(seen.part, 'grpcPart', part);
+    markFields(seen, part.fields);
+  }
+}
+
+function markWebSocketParts(seen: SeenKeys, contract: Json) {
+  oneOf(contract.message).forEach((message) => {
+    mark(seen.part, 'wsMessage', message);
+    markFields(seen, message.fields);
+  });
+
+  for (const reply of listOf(contract.replies)) {
+    mark(seen.part, 'wsReply', reply);
+    markFields(seen, reply.fields);
+  }
+}
+
+/** Notes the keys of a contract and of every part it has. */
+function markContract(seen: SeenKeys, contract: Json) {
+  const errorPart: PartName = contract.form === 'grpc' ? 'grpcError' : 'code';
+
+  mark(seen.form, contract.form as string, contract);
+  oneOf(contract.responsibility).forEach((value) => mark(seen.part, 'responsibility', value));
+  FIELD_BLOCKS.forEach((fieldBlock) => markFields(seen, contract[fieldBlock]));
+  listOf(contract.errors).forEach((error) => mark(seen.part, errorPart, error));
+
+  if (contract.form === 'http') {
+    markResponses(seen, contract);
+  }
+
+  if (contract.form === 'grpc') {
+    markGrpcParts(seen, contract);
+  }
+
+  if (contract.form === 'websocket') {
+    markWebSocketParts(seen, contract);
+  }
+}
+
 describe('ContractDocSchema and ContractsFileSchema', () => {
   const random = seededRandom(460);
   const generated = generate(random);
@@ -325,16 +430,12 @@ describe('ContractDocSchema and ContractsFileSchema', () => {
   it('the generated sample covers all six forms and every contract of a clean document reads as known', () => {
     const forms = new Set<string>();
 
-    for (const doc of docs) {
-      for (const list of Object.values(doc.edges as Record<string, unknown[]>)) {
-        for (const raw of list) {
-          const read = readContract(raw);
+    for (const { doc, raw } of contractsOf(docs)) {
+      const read = readContract(raw);
 
-          if (ContractDocSchema.safeParse({ ...doc, edges: { e: [raw] } }).success) {
-            expect(read.isKnown, JSON.stringify(raw)).toBe(true);
-            forms.add((raw as Json).form as string);
-          }
-        }
+      if (isCleanIn(doc, raw)) {
+        expect(read.isKnown, JSON.stringify(raw)).toBe(true);
+        forms.add((raw as Json).form as string);
       }
     }
 
@@ -359,94 +460,22 @@ describe('ContractDocSchema and ContractsFileSchema', () => {
   });
 
   it('every key of every form and of every part is written at least once by a clean contract', () => {
-    type PartName = keyof typeof CONTRACT_PART_KEYS;
-    const seenForm = new Map<string, Set<string>>();
-    const seenPart = new Map<PartName, Set<string>>();
-    const mark = <Key>(seen: Map<Key, Set<string>>, keyName: Key, value: Json) => {
-      const set = seen.get(keyName) ?? new Set<string>();
+    const seen: SeenKeys = { form: new Map(), part: new Map() };
 
-      for (const key of Object.keys(value)) {
-        set.add(key);
-      }
-
-      seen.set(keyName, set);
-    };
-
-    const listOf = (diagonals: unknown): Json[] =>
-      Array.isArray(diagonals) ? (diagonals as Json[]) : [];
-    const one = (value: unknown): Json[] =>
-      value && typeof value === 'object' && !Array.isArray(value) ? [value as Json] : [];
-    const fieldsIn = (value: unknown) =>
-      listOf(value).forEach((field) => mark(seenPart, 'field', field));
-    const FIELD_BLOCKS = [
-      'pathParams',
-      'query',
-      'headers',
-      'body',
-      'metadata',
-      'condition',
-      'data',
-      'result',
-      'input',
-      'output',
-      'payload',
-    ];
-
-    for (const doc of docs) {
-      for (const list of Object.values(doc.edges as Record<string, unknown[]>)) {
-        for (const raw of list) {
-          if (!ContractDocSchema.safeParse({ ...doc, edges: { e: [raw] } }).success) {
-            continue;
-          }
-
-          const contract = raw as Json;
-
-          mark(seenForm, contract.form as string, contract);
-          one(contract.responsibility).forEach((value) => mark(seenPart, 'responsibility', value));
-          FIELD_BLOCKS.forEach((fieldBlock) => fieldsIn(contract[fieldBlock]));
-
-          if (contract.form === 'http') {
-            for (const result of listOf(contract.responses)) {
-              mark(seenPart, 'httpResponse', result);
-              fieldsIn(result.headers);
-              fieldsIn(result.body);
-            }
-          }
-
-          if (contract.form === 'grpc') {
-            for (const part of [...one(contract.request), ...one(contract.response)]) {
-              mark(seenPart, 'grpcPart', part);
-              fieldsIn(part.fields);
-            }
-
-            listOf(contract.errors).forEach((grpcError) => mark(seenPart, 'grpcError', grpcError));
-          } else {
-            listOf(contract.errors).forEach((grpcError) => mark(seenPart, 'code', grpcError));
-          }
-
-          if (contract.form === 'websocket') {
-            one(contract.message).forEach((message) => {
-              mark(seenPart, 'wsMessage', message);
-              fieldsIn(message.fields);
-            });
-
-            for (const reply of listOf(contract.replies)) {
-              mark(seenPart, 'wsReply', reply);
-              fieldsIn(reply.fields);
-            }
-          }
-        }
+    for (const { doc, raw } of contractsOf(docs)) {
+      if (isCleanIn(doc, raw)) {
+        markContract(seen, raw as Json);
       }
     }
 
     for (const form of CONTRACT_FORM_KEYS) {
-      expect([...(seenForm.get(form) ?? [])].sort(), form).toEqual(
+      expect([...(seen.form.get(form) ?? [])].sort(), form).toEqual(
         expect.arrayContaining([...CONTRACT_FORM_WRITE_KEYS[form]]),
       );
     }
 
     for (const part of Object.keys(CONTRACT_PART_KEYS) as PartName[]) {
-      expect([...(seenPart.get(part) ?? [])].sort(), part).toEqual(
+      expect([...(seen.part.get(part) ?? [])].sort(), part).toEqual(
         expect.arrayContaining([...CONTRACT_PART_KEYS[part]]),
       );
     }

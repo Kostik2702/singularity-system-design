@@ -3,7 +3,10 @@ import { abcSchema, blankSchema } from '@/model/fixtures';
 import { SHEET_LAST, SHEET_LIMIT, SNAP_STEP } from './metrics';
 import { clampPoint, countBeyondLimit, limitedMoves } from './sheet-limit';
 
-function move(fromX: number, fromY: number, targetX: number, targetY: number) {
+function move(
+  { x: fromX, y: fromY }: { x: number; y: number },
+  { x: targetX, y: targetY }: { x: number; y: number },
+) {
   return {
     from: { x: fromX, y: fromY },
     to: { x: targetX, y: targetY },
@@ -25,27 +28,47 @@ describe('the limit of the sheet', () => {
 
 describe('limitedMoves', () => {
   it.each([
-    ['a move inside is as asked', move(0, 0, 7992, -7992), { x: 7992, y: -7992 }],
-    ['a move past it stops at the last place', move(7800, 0, 10800, -9000), { x: 7992, y: -7992 }],
+    [
+      'a move inside is as asked',
+      move({ x: 0, y: 0 }, { x: 7992, y: -7992 }),
+      { x: 7992, y: -7992 },
+    ],
+    [
+      'a move past it stops at the last place',
+      move({ x: 7800, y: 0 }, { x: 10800, y: -9000 }),
+      { x: 7992, y: -7992 },
+    ],
     [
       '8000 is not beyond: an axis that does not move stays',
-      move(8000, 0, 8000, 12),
+      move({ x: 8000, y: 0 }, { x: 8000, y: 12 }),
       {
         x: 8000,
         y: 12,
       },
     ],
-    ['8000 pushed outward goes to the last place', move(8000, 0, 8016, 0), { x: 7992, y: 0 }],
-    ['8000 pushed inward goes where it is asked', move(8000, 0, 7980, 0), { x: 7980, y: 0 }],
+    [
+      '8000 pushed outward goes to the last place',
+      move({ x: 8000, y: 0 }, { x: 8016, y: 0 }),
+      { x: 7992, y: 0 },
+    ],
+    [
+      '8000 pushed inward goes where it is asked',
+      move({ x: 8000, y: 0 }, { x: 7980, y: 0 }),
+      { x: 7980, y: 0 },
+    ],
     [
       'beyond on an axis it was not moved along',
-      move(20004, 120, 20004, 132),
+      move({ x: 20004, y: 120 }, { x: 20004, y: 132 }),
       {
         x: 7992,
         y: 132,
       },
     ],
-    ['beyond and put back where it was', move(-8004, 0, -8004, 0), { x: -7992, y: 0 }],
+    [
+      'beyond and put back where it was',
+      move({ x: -8004, y: 0 }, { x: -8004, y: 0 }),
+      { x: -7992, y: 0 },
+    ],
   ])('%s', (_name, one, expected) => {
     expect(limitedMoves([one])).toEqual([expected]);
   });
@@ -53,23 +76,33 @@ describe('limitedMoves', () => {
   it('stops a group as one, each axis on its own', () => {
     expect(
       limitedMoves([
-        move(7800, 0, 10800, 600),
-        move(7500, 120, 10500, 720),
-        move(7200, 240, 10200, 840),
+        move({ x: 7800, y: 0 }, { x: 10800, y: 600 }),
+        move({ x: 7500, y: 120 }, { x: 10500, y: 720 }),
+        move({ x: 7200, y: 240 }, { x: 10200, y: 840 }),
       ]),
     ).toEqual([
       { x: 7992, y: 600 },
       { x: 7692, y: 720 },
       { x: 7392, y: 840 },
     ]);
-    expect(limitedMoves([move(-7800, 0, -9000, 0), move(0, 0, -1200, 0)])).toEqual([
+    expect(
+      limitedMoves([
+        move({ x: -7800, y: 0 }, { x: -9000, y: 0 }),
+        move({ x: 0, y: 0 }, { x: -1200, y: 0 }),
+      ]),
+    ).toEqual([
       { x: -7992, y: 0 },
       { x: -192, y: 0 },
     ]);
   });
 
   it('is not held by a node that stood beyond, which goes to the limit itself', () => {
-    expect(limitedMoves([move(20004, 0, 20016, 0), move(600, 0, 612, 0)])).toEqual([
+    expect(
+      limitedMoves([
+        move({ x: 20004, y: 0 }, { x: 20016, y: 0 }),
+        move({ x: 600, y: 0 }, { x: 612, y: 0 }),
+      ]),
+    ).toEqual([
       { x: 7992, y: 0 },
       { x: 612, y: 0 },
     ]);
@@ -77,7 +110,11 @@ describe('limitedMoves', () => {
 
   it('keeps the distances of a group that a move brings inside', () => {
     expect(
-      limitedMoves([move(9000, 0, 7800, 0), move(8400, 0, 7200, 0), move(600, 120, -600, 120)]),
+      limitedMoves([
+        move({ x: 9000, y: 0 }, { x: 7800, y: 0 }),
+        move({ x: 8400, y: 0 }, { x: 7200, y: 0 }),
+        move({ x: 600, y: 120 }, { x: -600, y: 120 }),
+      ]),
     ).toEqual([
       { x: 7800, y: 0 },
       { x: 7200, y: 0 },

@@ -14,6 +14,9 @@ import {
   withoutWaypoint,
 } from './waypoint-edit';
 
+const SMALL_STEP = false;
+const LARGE_STEP = true;
+
 const SOURCE = at(184, 32, 'right');
 const TARGET = at(240, 32, 'left');
 
@@ -64,20 +67,20 @@ describe('nudgedWaypoint', () => {
 
   it('moves a bend that is off the grid forward by something, and leaves the other axis alone', () => {
     for (const x of [97, 101, 105, 107, 110]) {
-      const moved = nudgedWaypoint({ x, y: 75 }, 'ArrowRight', false);
+      const moved = nudgedWaypoint({ x, y: 75 }, 'ArrowRight', SMALL_STEP);
 
       expect(moved?.y).toBe(75);
       expect(moved?.x).toBeGreaterThan(x);
       expect((moved?.x ?? 1) % SNAP_STEP).toBe(0);
-      const back = nudgedWaypoint({ x, y: 75 }, 'ArrowLeft', false);
+      const back = nudgedWaypoint({ x, y: 75 }, 'ArrowLeft', SMALL_STEP);
 
       expect(back?.x).toBeLessThan(x);
     }
   });
 
   it('is null for a key that is not an arrow', () => {
-    expect(nudgedWaypoint({ x: 0, y: 0 }, 'a', false)).toBeNull();
-    expect(nudgedWaypoint({ x: 0, y: 0 }, 'Delete', true)).toBeNull();
+    expect(nudgedWaypoint({ x: 0, y: 0 }, 'a', SMALL_STEP)).toBeNull();
+    expect(nudgedWaypoint({ x: 0, y: 0 }, 'Delete', LARGE_STEP)).toBeNull();
   });
 });
 
@@ -159,24 +162,107 @@ function drawnCorners(source: PathAnchor, target: PathAnchor) {
     const point = { x: numbers[i]!, y: numbers[i + 1]! };
     const last = all[all.length - 1];
 
-    if (!last || last.x !== point.x || last.y !== point.y) {
+    const isRepeated = last !== undefined && last.x === point.x && last.y === point.y;
+
+    if (!isRepeated) {
       all.push(point);
     }
   }
 
-  return all.filter((point, i) => {
-    const previous = all[i - 1];
-    const next = all[i + 1];
+  return all.filter((point, i) => isCorner(all[i - 1], point, all[i + 1]));
+}
 
-    return (
-      !previous ||
-      !next ||
-      !(
-        (previous.x === point.x && point.x === next.x) ||
-        (previous.y === point.y && point.y === next.y)
-      )
-    );
+/** Whether the line turns at `point`; the two ends count as corners. */
+function isCorner(previous: Point | undefined, point: Point, next: Point | undefined): boolean {
+  if (previous === undefined || next === undefined) {
+    return true;
+  }
+
+  const isOnUpright = previous.x === point.x && point.x === next.x;
+  const isOnLevel = previous.y === point.y && point.y === next.y;
+
+  return !isOnUpright && !isOnLevel;
+}
+
+function isBetween(value: number, first: number, second: number): boolean {
+  return value >= Math.min(first, second) && value <= Math.max(first, second);
+}
+
+function isOnLeg(point: Point, start: Point, end: Point): boolean {
+  const isOnUpright = start.x === end.x && point.x === end.x && isBetween(point.y, start.y, end.y);
+  const isOnLevel = start.y === end.y && point.y === end.y && isBetween(point.x, start.x, end.x);
+
+  return isOnUpright || isOnLevel;
+}
+
+function isOnLine(line: readonly Point[], point: Point): boolean {
+  return line.some((corner, index) => {
+    const previous = line[index - 1];
+
+    return previous !== undefined && isOnLeg(point, previous, corner);
   });
+}
+
+/** A click a few pixels beside each leg, as a real one is, at three places along it. */
+function legClicks(line: readonly Point[]) {
+  return line.slice(1).flatMap((end, index) => {
+    const start = line[index]!;
+
+    return [0.15, 0.5, 0.85].map((ratio) => ({
+      label: `leg ${index + 1} t ${ratio}`,
+      click: {
+        x: start.x + (end.x - start.x) * ratio + 3,
+        y: start.y + (end.y - start.y) * ratio + 3,
+      },
+    }));
+  });
+}
+
+/** A click on each leg long enough to be clicked. */
+function longLegClicks(line: readonly Point[]) {
+  return line.slice(1).flatMap((end, index) => {
+    const start = line[index]!;
+
+    if (Math.abs(start.x - end.x) + Math.abs(start.y - end.y) < 2) {
+      return [];
+    }
+
+    const click = { x: start.x + (end.x - start.x) * 0.4, y: start.y + (end.y - start.y) * 0.4 };
+
+    return [{ leg: index + 1, click }];
+  });
+}
+
+/** Every pair of handle sides, with the target on two sides of the source, each with three sets of bends. */
+function shapeCases() {
+  const sides = ['top', 'right', 'bottom', 'left'] as const;
+  const corners = [
+    { x: 480, y: 300 },
+    { x: -480, y: -300 },
+  ];
+  const bendSets = [
+    [{ x: 720, y: -240 }],
+    [
+      { x: 240, y: -360 },
+      { x: -360, y: 120 },
+    ],
+    [
+      { x: 600, y: 600 },
+      { x: 240, y: 120 },
+    ],
+  ];
+  const sidePairs = sides.flatMap((from) => sides.map((to) => ({ from, to })));
+
+  return corners.flatMap((corner) =>
+    sidePairs.flatMap(({ from, to }) =>
+      bendSets.map((bends) => ({
+        name: `${from}->${to} ${corner.x},${corner.y}`,
+        source: handleAnchor({ x: 0, y: 0 }, from as never),
+        target: handleAnchor(corner, to as never),
+        bends,
+      })),
+    ),
+  );
 }
 
 describe('insertedWaypoints on an edge without bends', () => {
@@ -191,51 +277,23 @@ describe('insertedWaypoints on an edge without bends', () => {
     ['L, right then down', at(358, 200, 'right'), at(606, 524, 'top')],
   ];
 
-  it.each(forms)(
+  const formRows = forms.map(([name, source, target]) => [name, { source, target }] as const);
+
+  it.each(formRows)(
     '%s: a double click on any leg keeps the line and puts the bend on it',
-    (_, source, target) => {
+    (_, { source, target }) => {
       const drawn = drawnCorners(source, target);
 
       expect(drawn.length).toBeGreaterThan(1);
 
-      for (let i = 1; i < drawn.length; i++) {
-        const start = drawn[i - 1]!;
-        const end = drawn[i]!;
+      for (const { click, label } of legClicks(drawn)) {
+        const next = insertedWaypoints({ source, target }, [], click);
 
-        for (const ratio of [0.15, 0.5, 0.85]) {
-          // a click a few pixels beside the leg, as a real one is
-          const click = {
-            x: start.x + (end.x - start.x) * ratio + 3,
-            y: start.y + (end.y - start.y) * ratio + 3,
-          };
-          const next = insertedWaypoints({ source, target }, [], click);
+        expect(next, label).not.toBeNull();
+        expect(orthogonalPath({ source, target }, next ?? []).points, label).toEqual(drawn);
 
-          expect(next, `leg ${i} t ${ratio}`).not.toBeNull();
-          expect(
-            orthogonalPath({ source, target }, next ?? []).points,
-            `leg ${i} t ${ratio}`,
-          ).toEqual(drawn);
-
-          // every new point is on a leg of the drawn line
-          for (const point of next ?? []) {
-            expect(
-              drawn.some((corner, index) => {
-                const previous = drawn[index - 1];
-
-                return (
-                  previous !== undefined &&
-                  ((corner.x === previous.x &&
-                    point.x === corner.x &&
-                    point.y >= Math.min(corner.y, previous.y) &&
-                    point.y <= Math.max(corner.y, previous.y)) ||
-                    (corner.y === previous.y &&
-                      point.y === corner.y &&
-                      point.x >= Math.min(corner.x, previous.x) &&
-                      point.x <= Math.max(corner.x, previous.x)))
-                );
-              }),
-            ).toBe(true);
-          }
+        for (const point of next ?? []) {
+          expect(isOnLine(drawn, point)).toBe(true);
         }
       }
     },
@@ -302,29 +360,21 @@ describe('insertedWaypoints on an edge with bends: a double click does not chang
     ],
   ];
 
-  it.each(scenarios)('%s', (_name, source, target, bends) => {
+  const scenarioRows = scenarios.map(
+    ([name, source, target, bends]) => [name, { source, target, bends }] as const,
+  );
+
+  it.each(scenarioRows)('%s', (_name, { source, target, bends }) => {
     const before = orthogonalPath({ source, target }, bends).points;
 
     expect(before.length).toBeGreaterThan(2);
 
-    for (let i = 1; i < before.length; i++) {
-      const start = before[i - 1]!;
-      const end = before[i]!;
+    for (const { click, label } of legClicks(before)) {
+      const next = insertedWaypoints({ source, target }, bends, click);
 
-      for (const ratio of [0.15, 0.5, 0.85]) {
-        const click = {
-          x: start.x + (end.x - start.x) * ratio + 3,
-          y: start.y + (end.y - start.y) * ratio + 3,
-        };
-        const next = insertedWaypoints({ source, target }, bends, click);
-
-        expect(isOrderKept(next ?? [], bends), `leg ${i} t ${ratio}`).toBe(true);
-        expect(next!.length, `leg ${i} t ${ratio}`).toBeGreaterThan(bends.length);
-        expect(
-          orthogonalPath({ source, target }, next ?? []).points,
-          `leg ${i} t ${ratio}`,
-        ).toEqual(before);
-      }
+      expect(isOrderKept(next ?? [], bends), label).toBe(true);
+      expect(next!.length, label).toBeGreaterThan(bends.length);
+      expect(orthogonalPath({ source, target }, next ?? []).points, label).toEqual(before);
     }
   });
 
@@ -370,55 +420,18 @@ describe('insertedWaypoints on an edge with bends: a double click does not chang
   it('keeps the shape for a click on any leg, whatever the sides, the nodes and the bends', () => {
     const changed: string[] = [];
     let clicks = 0;
-    const sides = ['top', 'right', 'bottom', 'left'] as const;
 
-    for (const corner of [
-      { x: 480, y: 300 },
-      { x: -480, y: -300 },
-    ]) {
-      for (const sourceSide of sides) {
-        for (const targetSide of sides) {
-          const source = handleAnchor({ x: 0, y: 0 }, sourceSide as never);
-          const target = handleAnchor(corner, targetSide as never);
+    for (const { name, source, target, bends } of shapeCases()) {
+      const before = orthogonalPath({ source, target }, bends).points;
 
-          for (const bends of [
-            [{ x: 720, y: -240 }],
-            [
-              { x: 240, y: -360 },
-              { x: -360, y: 120 },
-            ],
-            [
-              { x: 600, y: 600 },
-              { x: 240, y: 120 },
-            ],
-          ]) {
-            const before = orthogonalPath({ source, target }, bends).points;
+      for (const { click, leg } of longLegClicks(before)) {
+        const next = insertedWaypoints({ source, target }, bends, click) ?? [];
+        const after = orthogonalPath({ source, target }, next).points;
 
-            for (let i = 1; i < before.length; i++) {
-              const start = before[i - 1]!;
-              const end = before[i]!;
+        clicks++;
 
-              if (Math.abs(start.x - end.x) + Math.abs(start.y - end.y) < 2) {
-                continue;
-              }
-
-              const click = {
-                x: start.x + (end.x - start.x) * 0.4,
-                y: start.y + (end.y - start.y) * 0.4,
-              };
-
-              clicks++;
-              const next = insertedWaypoints({ source, target }, bends, click) ?? [];
-
-              if (
-                !isOrderKept(next, bends) ||
-                JSON.stringify(orthogonalPath({ source, target }, next).points) !==
-                  JSON.stringify(before)
-              ) {
-                changed.push(`${sourceSide}->${targetSide} ${corner.x},${corner.y} leg ${i}`);
-              }
-            }
-          }
+        if (!isOrderKept(next, bends) || JSON.stringify(after) !== JSON.stringify(before)) {
+          changed.push(`${name} leg ${leg}`);
         }
       }
     }
@@ -442,17 +455,24 @@ function isOrderKept(list: readonly Point[], bends: readonly Point[]): boolean {
 }
 
 describe('bends and the limit of the sheet', () => {
-  it.each([
-    [7980, 'ArrowRight', false, 7992],
-    [7992, 'ArrowRight', true, 7992],
-    [8000, 'ArrowRight', false, 7992],
-    [-7968, 'ArrowLeft', true, -7992],
-  ])('a key takes a bend at x = %i no further than the limit (%s)', (x, key, large, expected) => {
-    expect(nudgedWaypoint({ x, y: 0 }, key, large)).toEqual({ x: expected, y: 0 });
-  });
+  const limitRows = [
+    { x: 7980, key: 'ArrowRight', large: SMALL_STEP, expected: 7992 },
+    { x: 7992, key: 'ArrowRight', large: LARGE_STEP, expected: 7992 },
+    { x: 8000, key: 'ArrowRight', large: SMALL_STEP, expected: 7992 },
+    { x: -7968, key: 'ArrowLeft', large: LARGE_STEP, expected: -7992 },
+  ];
+
+  for (const { x, key, large, expected } of limitRows) {
+    it(`a key takes a bend at x = ${x} no further than the limit (${key})`, () => {
+      expect(nudgedWaypoint({ x, y: 0 }, key, large)).toEqual({ x: expected, y: 0 });
+    });
+  }
 
   it('a key across brings a bend from beyond to the limit', () => {
-    expect(nudgedWaypoint({ x: 15000, y: 300 }, 'ArrowDown', false)).toEqual({ x: 7992, y: 312 });
+    expect(nudgedWaypoint({ x: 15000, y: 300 }, 'ArrowDown', SMALL_STEP)).toEqual({
+      x: 7992,
+      y: 312,
+    });
   });
 
   it('a new bend on a line beyond the limit is one bend at the limit, with the corners in it', () => {
