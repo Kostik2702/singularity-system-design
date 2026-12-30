@@ -274,7 +274,7 @@ async function expectArrows(page: Page, root: Locator, { name, want }: Expected)
   expect(
     got.map((arrow) => ({
       ends: arrow.heads.map((head) => head.end).sort(),
-      dashed: arrow.isDashed,
+      isDashed: arrow.isDashed,
     })),
     `${name}: стрелки`,
   ).toEqual(want);
