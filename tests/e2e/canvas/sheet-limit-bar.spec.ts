@@ -125,7 +125,10 @@ for (const [language, locale, discard] of [
       await page.keyboard.press('Enter');
       await expect(page.getByRole('alert')).toHaveCount(1);
       await expectCount(page, 3, language);
+      const field = page.getByTestId('schema-name-editor').getByRole('textbox');
+
       // The field of the new schema name is closed while writing is still refused
+      await expect(field).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('schema-name-editor')).toHaveCount(0);
       await mendStorage(page);

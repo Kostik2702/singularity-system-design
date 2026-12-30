@@ -160,7 +160,7 @@ test.describe('what was confirmed during another operation', () => {
         return;
       }
 
-      await expect(diagramNameField(page)).toBeEnabled();
+      await expect(diagramNameField(page)).toBeFocused();
       await release(page);
       await expect(page.locator('main [inert]')).toHaveCount(0);
       await pause(page, 700);

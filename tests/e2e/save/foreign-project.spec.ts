@@ -116,6 +116,9 @@ for (const [language, action] of [
 
     // A refused rename leaves the field open with what was typed; the name behind it is the former one
     if (action === 'renames a schema') {
+      const field = byTestId(page, 'schema-name-editor').getByRole('textbox');
+
+      await expect(field).toBeFocused();
       await page.keyboard.press('Escape');
     }
 

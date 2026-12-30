@@ -295,11 +295,15 @@ for (const language of LANGUAGES) {
 
       await item.hover();
       await item.getByRole('button', { name: say.renameButton, exact: true }).click();
-      await byTestId(page, 'schema-list').getByRole('textbox').fill('Платежи');
+      const field = byTestId(page, 'schema-list').getByRole('textbox');
+
+      await field.fill('Платежи');
       await page.keyboard.press('Enter');
       await expect(alertOf(page)).toHaveText([
         `${say.rename} ${say.reserved(say.sections.edges, 'constructor', PATH)}`,
       ]);
+      // The field takes the focus back a tick after the refusal
+      await expect(field).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(schemaItem(page, PAY)).toHaveCount(1);
       await expect(schemaItem(page, 'Платежи')).toHaveCount(0);
