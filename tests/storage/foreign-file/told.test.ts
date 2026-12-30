@@ -431,7 +431,7 @@ describe('nothing to say, and the handler of a kept file stays silent', () => {
   });
 });
 
-describe('(storage half): what the handler is told', () => {
+describe('what the handler is told (storage half)', () => {
   it('a is a copy of B, the record of B removed, b.json whole: the deletion brings B back and says so', async () => {
     const world = await shop();
     const { storage, project } = await world.open();

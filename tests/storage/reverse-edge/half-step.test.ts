@@ -220,7 +220,7 @@ describe('symmetric half flag on the real disk', () => {
     expect(await direction(world)).toEqual({ from: 'orders', dir: 'forward', agree: true });
   });
 
-  it('(no false flag): reverse → Save → undo → Save, both good: flag false at every checkpoint, disk agrees each time', async () => {
+  it('no false flag: reverse → Save → undo → Save, both good: flag false at every checkpoint, disk agrees each time', async () => {
     const world = await createWorld();
     const seen: unknown[] = [];
 
@@ -340,7 +340,7 @@ describe('on the real disk through the session', () => {
     });
   });
 
-  it('(negative): the contracts FILE write fails (nothing on disk) → undo leaves everything clean, no flag, disk untouched', async () => {
+  it('the contracts FILE write fails (nothing on disk) → undo leaves everything clean, no flag, disk untouched', async () => {
     const world = await createWorld();
     const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
     const contractsBefore = await fs.readFile(world.contractsAbsolutePath, 'utf8');

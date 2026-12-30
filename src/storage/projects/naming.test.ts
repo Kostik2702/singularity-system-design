@@ -15,7 +15,7 @@ describe('slugify', () => {
     ["м'ясо", 'myaso'],
     ['м’ясо', 'myaso'],
     ['café', 'caf'],
-  ])('%s -> %s', (name, expected) => {
+  ])('"%s" -> "%s"', (name, expected) => {
     expect(slugify(name, 'project')).toBe(expected);
   });
 

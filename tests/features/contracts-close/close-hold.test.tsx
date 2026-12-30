@@ -541,7 +541,7 @@ describe('no question / group of one', () => {
   });
 });
 
-describe('exploratory: keyboard, overlay, repeated close, autosave on', () => {
+describe('keyboard, overlay, repeated close, autosave on', () => {
   it("a click on the question's overlay never reverts the typed text while the window stays", async () => {
     const rig = await typedWithQuestion();
     const close = requestClose();

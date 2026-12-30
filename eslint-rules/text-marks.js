@@ -49,6 +49,13 @@ const BRACKETED_CODE = new RegExp(
   'u',
 );
 
+/** A title that opens with a bracket or a dash: the mark of a test plan in the place of a word. */
+const OPENING_MARK = /^\s*(?:\(|-\s)/u;
+
+export function hasOpeningMark(text) {
+  return OPENING_MARK.test(text);
+}
+
 export function hasRussian(text) {
   return RUSSIAN.test(text.replaceAll(QUOTED, ''));
 }

@@ -167,7 +167,7 @@ test.describe('opening a schema with edges at a note', () => {
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
-  test('(control): a file without edges at a note opens with all its edges and no message', async ({
+  test('a file without edges at a note opens with all its edges and no message (control)', async ({
     page,
   }) => {
     const written = await openWithFile(

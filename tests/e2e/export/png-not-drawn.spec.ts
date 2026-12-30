@@ -216,7 +216,7 @@ for (const [schema, file, isWide] of [
   ['Пустая', 'empty', false],
   ['Широкая', 'wide', true],
 ] as const) {
-  test(`${schema}: the file equals the browser's answer byte for byte`, async ({ page }) => {
+  test(`"${schema}": the file equals the browser's answer byte for byte`, async ({ page }) => {
     await openSeeded(page, 'Sizes', schema);
     // The sheet width is taken from the SVG, which uses no canvas
     await runExport(page, 'Текущая схема', 'svg');

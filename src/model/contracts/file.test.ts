@@ -200,7 +200,7 @@ describe('contractCount', () => {
   });
 
   it.each([0, -1, 1.5, '3', null, true, {}, [], NaN, Infinity, 2 ** 60].map((value) => [value]))(
-    'is 0 for %j (not an integer ≥ 1)',
+    'is 0 for %o (not an integer ≥ 1)',
     (value) => {
       expect(contractCount(edge({ contractCount: value }))).toBe(0);
     },

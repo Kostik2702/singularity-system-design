@@ -413,7 +413,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(reuse!)).toBe('not json');
     });
 
-    it('regression: without reuseAside every conflicting write copies as before (two copies of the same bytes)', async () => {
+    it('without reuseAside every conflicting write copies as before (two copies of the same bytes)', async () => {
       const world = await createWorld(kind, null);
       const originalText = appearedText(world.alphaId);
 

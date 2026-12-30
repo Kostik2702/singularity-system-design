@@ -157,7 +157,7 @@ function expectAfterQuestion(how: string) {
 }
 
 describe('the deletion did not happen', () => {
-  it.each(['Отмена', 'Esc', 'refused'])('%s', async (how) => {
+  it.each(['Отмена', 'Esc', 'refused'])('"%s"', async (how) => {
     const { world, tap, user, seen } = await enter();
 
     await takeOut(world, SCHEMA_X);

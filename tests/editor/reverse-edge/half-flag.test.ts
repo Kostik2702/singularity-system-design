@@ -81,7 +81,7 @@ describe('symmetric linkedHalfSaved', () => {
     });
   });
 
-  it('(no false flag): reverse → save → undo → save, both ok: false at every checkpoint', async () => {
+  it('no false flag: reverse → save → undo → save, both ok: false at every checkpoint', async () => {
     const stage = setup();
     const seen: boolean[] = [];
 
@@ -97,7 +97,7 @@ describe('symmetric linkedHalfSaved', () => {
     expect(stage.store.getState().isDirty).toBe(false);
   });
 
-  it('(no false flag): undo/redo series with a good Save after each step stays false', async () => {
+  it('no false flag: undo/redo series with a good Save after each step stays false', async () => {
     const stage = setup();
     const seen: boolean[] = [];
 
@@ -116,7 +116,7 @@ describe('symmetric linkedHalfSaved', () => {
     expect(seen).toEqual([false, false, false, false, false, false]);
   });
 
-  it('(no false flag): reversing an edge without contracts is a schema step: either write fails, flag false', async () => {
+  it('no false flag: reversing an edge without contracts is a schema step: either write fails, flag false', async () => {
     const stage = setup();
 
     stage.reverse('plain');
@@ -157,7 +157,7 @@ describe('symmetric linkedHalfSaved', () => {
     }
   });
 
-  it('(sets of equal size, different elements): contracts {r2}, schema {r1} → true; good Save → false', async () => {
+  it('sets of equal size, different elements: contracts {r2}, schema {r1} → true; good Save → false', async () => {
     const stage = setup();
 
     stage.reverse('in');
@@ -175,7 +175,7 @@ describe('symmetric linkedHalfSaved', () => {
     });
   });
 
-  it('(two edges): halves on both edges; one good Save clears, the flag is not held by one edge', async () => {
+  it('two edges: halves on both edges; one good Save clears, the flag is not held by one edge', async () => {
     const stage = setup();
 
     stage.reverse('in');
@@ -190,7 +190,7 @@ describe('symmetric linkedHalfSaved', () => {
     expect(stage.half()).toBe(false);
   });
 
-  it('(both directions by the marks): only the schema marked → true; only contracts marked → true; both → false', () => {
+  it('both directions by the marks: only the schema marked → true; only contracts marked → true; both → false', () => {
     for (const first of ['schema', 'contracts'] as const) {
       const stage = setup();
 

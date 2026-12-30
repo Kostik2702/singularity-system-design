@@ -170,7 +170,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await listNames(world)).toEqual(['stray.contracts.json', 'stray.json']);
     });
 
-    it('case: entry "schemas/Foo.json" keeps "foo.contracts.json"; "QUX.JSON" without entry keeps "qux.contracts.json"', async () => {
+    it('entry "schemas/Foo.json" keeps "foo.contracts.json"; "QUX.JSON" without entry keeps "qux.contracts.json"', async () => {
       const world = await createWorld(kind);
 
       await createProjectWithFiles(world, ['schemas/Foo.json'], [false]);

@@ -340,7 +340,7 @@ describe.each(['disk', 'memory'] as const)('copy byte for byte, %s', (kind) => {
       expect(await world.raw(world.contractsPath)).not.toEqual(bytes);
     });
 
-    it('regression: a newer-version file with a BOM is refused, no copy, the file the same', async () => {
+    it('a newer-version file with a BOM is refused, no copy, the file the same', async () => {
       const world = await createWorld(kind);
       const bytes = [
         0xef,

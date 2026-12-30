@@ -87,11 +87,13 @@ const BASES: Record<string, RawRecord> = {
 };
 const GRPC: RawRecord = { id: 'c', form: 'grpc', service: 'S', method: 'M', call: 'unary' };
 const VALUES: unknown[] = [404, '404', null, { a: 1 }, [{ a: 1 }, 'NOT_FOUND'], true];
-const MATRIX = Object.keys(BASES).flatMap((form) => VALUES.map((value) => ({ form, value })));
+const MATRIX = Object.keys(BASES).flatMap((form) =>
+  VALUES.map((value) => ({ form, value, label: JSON.stringify(value) })),
+);
 const ROW: RawRecord = { id: 'e1', description: 'нет' };
 
 describe('a foreign status of any value leaves the export of a schema as it is', () => {
-  it.each(MATRIX)('$form, status $value', ({ form, value }) => {
+  it.each(MATRIX)('$form, status $label', ({ form, value }) => {
     const text = one({ ...BASES[form], errors: [{ ...ROW, status: value }] });
 
     expect(errorRows(text)).toEqual(['|  | нет |']);
@@ -152,7 +154,7 @@ describe('the export of the whole project, the contract in a schema that is not 
     return Promise.all(written.map((path) => storage.readText(path)));
   }
 
-  it.each(MATRIX)('$form, status $value', async ({ form, value }) => {
+  it.each(MATRIX)('$form, status $label', async ({ form, value }) => {
     const out = await exportProject({ ...BASES[form], errors: [{ ...ROW, status: value }] });
 
     expect(errorRows(out[0]!)).toEqual(['|  | нет |']);

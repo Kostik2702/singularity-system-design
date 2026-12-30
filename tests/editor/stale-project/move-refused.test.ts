@@ -658,9 +658,12 @@ describe('contracts nobody changed here, and their file beside the record that c
       'of the live Z',
       { files: [], there: () => SCHEMA_Z_THERE, outcome: 'schema_mismatch', what: 'kept' },
     ],
-    ['equal', { files: [SCHEMA_X.file], there: (now) => now, outcome: 'saved', what: 'kept' }],
     [
-      'changed outside',
+      'equal, the schema file gone too',
+      { files: [SCHEMA_X.file], there: (now) => now, outcome: 'saved', what: 'kept' },
+    ],
+    [
+      'changed outside, the schema file gone too',
       { files: [SCHEMA_X.file], there: () => mine('theirs'), outcome: 'saved', what: 'copied' },
     ],
   ])('%s', async (_label, { files, there, outcome, what }) => {

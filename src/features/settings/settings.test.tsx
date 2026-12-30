@@ -114,7 +114,7 @@ describe('SettingsDialog', () => {
     ['English', 'en'],
     ['Русский', 'ru'],
     ['Українська', 'uk'],
-  ])('choosing %s saves language %s', async (name, code) => {
+  ])('choosing "%s" saves language %s', async (name, code) => {
     // Start from a different language so the choice is always a change.
     const { saved } = setup({ settings: { language: code === 'en' ? 'ru' : 'en' } });
 

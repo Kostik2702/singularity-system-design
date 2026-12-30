@@ -84,7 +84,7 @@ test.describe('after creation the node is selected', () => {
     await expect(nodes(page).last()).toHaveAttribute('data-node-type', 'queue');
   });
 
-  test('- a drag from the palette adds exactly one node (no extra click-add)', async ({ page }) => {
+  test('a drag from the palette adds exactly one node (no extra click-add)', async ({ page }) => {
     await openEmptySheet(page);
     await dropNode(page, 'service', { x: 400, y: 300 });
     await expect(nodes(page)).toHaveCount(1);
@@ -102,9 +102,7 @@ test.describe('after creation the node is selected', () => {
     await expect(byTestId(page, 'inspector')).toContainText('Nothing selected');
   });
 
-  test('- a rejected/neutral state: before any drop nothing is selected (control)', async ({
-    page,
-  }) => {
+  test('before any drop nothing is selected (control)', async ({ page }) => {
     await openEmptySheet(page);
     await expect(selected(page)).toHaveCount(0);
     await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
@@ -191,7 +189,7 @@ test.describe('target highlight while a connection is dragged', () => {
     await expect(edges(page)).toHaveCount(1);
   });
 
-  test('- no drag: no node carries the attribute even when hovered', async ({ page }) => {
+  test('no drag: no node carries the attribute even when hovered', async ({ page }) => {
     await openEmptySheet(page);
     const first = await place(page, { type: 'client', name: 'Alpha', x: 100, y: 100 });
 
@@ -243,7 +241,7 @@ test.describe('a dropped node does not cover another', () => {
     }
   });
 
-  test('- dragging an existing node onto another is not restricted', async ({ page }) => {
+  test('dragging an existing node onto another is not restricted', async ({ page }) => {
     await openEmptySheet(page);
     const first = await dropNode(page, 'service', { x: 200, y: 200 });
     const second = await dropNode(page, 'cache', { x: 600, y: 200 });

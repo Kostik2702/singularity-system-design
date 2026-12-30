@@ -311,7 +311,7 @@ describe('the owner is found wherever its entry is and whenever it came', () => 
     expect(await world.ids()).toHaveLength(200);
   });
 
-  it.each(['схема-А', 'sch a', 'toString'])('the id of the owner is %s', async (id) => {
+  it.each(['схема-А', 'sch a', 'toString'])('the id of the owner is "%s"', async (id) => {
     const { world, save } = await remnantRead('memory', contractsText(id));
 
     await world.entries([SCHEMA_B, [id, 'schemas/a2.json']]);

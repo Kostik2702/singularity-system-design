@@ -140,7 +140,7 @@ describe('a write of the contracts counts the entries another writer added to pr
   });
 
   it.each(['{не json', '', '{"formatVersion":1,"id":"prj_1","name":"P"}'])(
-    'a project.json on disk on disk that cannot be read as a manifest (%j): the write is refused before the contracts file, nothing is written',
+    'a project.json on disk that cannot be read as a manifest (%j): the write is refused before the contracts file, nothing is written',
     async (garbage) => {
       const { storage, project, schema, contractsPath } = await setup();
 

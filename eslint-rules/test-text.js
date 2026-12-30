@@ -7,6 +7,7 @@ import {
   hasInnerCode,
   hasLeadingCode,
   hasNumber,
+  hasOpeningMark,
   hasRussian,
 } from './text-marks.js';
 
@@ -104,6 +105,10 @@ function faultOf(text, isTitle) {
     return 'number';
   }
 
+  if (isTitle && hasOpeningMark(text)) {
+    return 'opening';
+  }
+
   return null;
 }
 
@@ -116,6 +121,8 @@ export default {
       guillemets: 'Quote a label or a piece of data in "…", not in «…».',
       number:
         'No number of a task or a case and no letter for a file in a title or a message: use words.',
+      opening:
+        'Start a title with a word, not with a bracket or a dash: say a condition in words; marks of a test plan are not needed.',
     },
   },
   create(context) {

@@ -236,7 +236,7 @@ describe('after a refusal the warning answers the list of now', () => {
     ['Платежи', ['Alpha'], false],
     ['Платежи', ['Alpha', 'Платежи'], true],
     ['Alpha', ['Beta'], false],
-  ])('%s, the list became %j: words %s', async (name, list, hasWords) => {
+  ])('"%s", the list became %j: words %s', async (name, list, hasWords) => {
     const world = mount(['Alpha']);
 
     await openCreation();
@@ -256,7 +256,7 @@ describe('the second sending remembers its own moment', () => {
     { first: 'Alpha', list: ['Alpha'], second: 'Платежи', hasWords: false },
     { first: 'Платежи', list: ['Alpha', 'Платежи'], second: 'Платежи', hasWords: true },
   ]) {
-    it(`first ${first}, then the list ${JSON.stringify(list)} and ${second}: words ${hasWords}`, async () => {
+    it(`first "${first}", then the list ${JSON.stringify(list)} and "${second}": words ${hasWords}`, async () => {
       const world = mount(['Alpha']);
 
       await openCreation();

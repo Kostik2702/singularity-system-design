@@ -580,7 +580,7 @@ describe('contractCount, the index of the contracts of an edge', () => {
   });
 
   it.each([0, -1, 1.5, '3', null, true, [], {}, 2 ** 60, -0].map((value) => [value]))(
-    'reads %j as an absent index, without an error or a warning, and without the key',
+    'reads %o as an absent index, without an error or a warning, and without the key',
     (value) => {
       const result = parseSchemaFile(withCount(value));
 

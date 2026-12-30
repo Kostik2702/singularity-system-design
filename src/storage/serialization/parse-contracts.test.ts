@@ -57,7 +57,7 @@ describe('parseContractsFile', () => {
       '{"formatVersion":1,"schemaId":"s","edges":{"e":{}}}',
       'invalid_shape',
     ],
-  ])('%s is refused with %s', (_name, text, code) => {
+  ])('%s is refused with "%s"', (_name, text, code) => {
     expect(errorsOf(text)[0]!.code).toBe(code);
   });
 

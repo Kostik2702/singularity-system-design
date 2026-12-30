@@ -307,7 +307,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     },
   );
 
-  it('regression: deleteSchema of an ordinary entry removes both its files and leaves the other entry whole', async () => {
+  it('deleteSchema of an ordinary entry removes both its files and leaves the other entry whole', async () => {
     const world = await createWorld();
     const project = await projectWith(world, ['a.json', 'b.json']);
 

@@ -191,9 +191,7 @@ test.describe('Shift+click and multiple selection', () => {
     process.platform === 'darwin' ? ['Shift', 'Meta'] : ['Shift', 'Control', 'Meta'];
 
   for (const key of MULTI_KEYS) {
-    test(`(${key}): click A, ${key}+click B selects both; ${key}+click A leaves B`, async ({
-      page,
-    }) => {
+    test(`click A, ${key}+click B selects both; ${key}+click A leaves B`, async ({ page }) => {
       const { first, second, third } = await threeNodes(page);
 
       await selectNode(page, first);
@@ -225,7 +223,7 @@ test.describe('Shift+click and multiple selection', () => {
     await expect(first).toHaveAttribute('data-selected', 'true');
   });
 
-  test('risk: Shift+press on a node and drag makes a selection box (as on BASE), the node stays', async ({
+  test('Shift+press on a node and drag makes a selection box (as on BASE), the node stays', async ({
     page,
   }) => {
     const { first, second } = await threeNodes(page);
@@ -251,7 +249,7 @@ test.describe('Shift+click and multiple selection', () => {
 
 test.describe('Cmd/Ctrl+A', () => {
   for (const modifier of ['Control', 'Meta']) {
-    test(`(${modifier}+A): all nodes and edges are selected, interface text is not`, async ({
+    test(`${modifier}+A: all nodes and edges are selected, interface text is not`, async ({
       page,
     }) => {
       await threeNodes(page);
@@ -263,7 +261,7 @@ test.describe('Cmd/Ctrl+A', () => {
     });
   }
 
-  test('(ControlOrMeta, ru layout: key="ф", code=KeyA)', async ({ page }) => {
+  test('Ctrl+A in the ru layout (key="ф", code=KeyA) selects all nodes', async ({ page }) => {
     await threeNodes(page);
 
     await page.evaluate(() => {
@@ -340,7 +338,9 @@ test.describe('keyboard zoom', () => {
     expect(await pageZoom(page)).toEqual(pageZoomBefore);
   });
 
-  test('(layout): code=Equal/Minus/Digit0 with a Cyrillic or other key', async ({ page }) => {
+  test('the zoom keys go by code=Equal/Minus/Digit0, whatever the layout types', async ({
+    page,
+  }) => {
     await threeNodes(page);
     const fire = (key: string, code: string) =>
       page.evaluate(
@@ -520,7 +520,7 @@ test.describe('keyboard zoom', () => {
 });
 
 test.describe('select all on a large sheet', () => {
-  test('risk: Ctrl/Cmd+A on 500 nodes and 700 edges: the inspector says "Выбрано N", the time is logged', async ({
+  test('Ctrl/Cmd+A on 500 nodes and 700 edges: the inspector says "Выбрано N", the time is logged', async ({
     page,
   }) => {
     test.setTimeout(120_000);

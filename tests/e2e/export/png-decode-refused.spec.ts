@@ -269,7 +269,7 @@ for (const [step, which, scope, file, refusal, decodes] of [
   ['decoding', 'second', 'Весь проект', 'bravo.png', { refuseDecode: [1] }, 2],
   ['loading', 'second', 'Весь проект', 'bravo.png', { refuseLoad: [1] }, 1],
 ] as const) {
-  test(`${step} of the ${which} picture fails, ${scope}: a failure with the path ${file}, nothing written`, async ({
+  test(`${step} of the ${which} picture fails, "${scope}": a failure with the path ${file}, nothing written`, async ({
     page,
   }) => {
     await openSeeded(page, 'Three', 'Первая');
@@ -423,7 +423,7 @@ for (const [name, file] of [
   ['Кириллица', 'cyr'],
   ['Пустая', 'empty'],
 ] as const) {
-  test(`${name}: the picture is twice the sheet size and equals the drawing from SVG in both themes`, async ({
+  test(`"${name}": the picture is twice the sheet size and equals the drawing from SVG in both themes`, async ({
     page,
   }) => {
     await openSeeded(page, 'Sheets', name);
@@ -450,7 +450,7 @@ for (const [name, file, long] of [
   ['Широкая', 'wide', 0],
   ['Высокая', 'high', 1],
 ] as const) {
-  test(`${name}: the long side is 16384, the fraction of the other is dropped`, async ({
+  test(`"${name}": the long side is 16384, the fraction of the other is dropped`, async ({
     page,
   }) => {
     await openSeeded(page, 'Sheets', name);
@@ -531,7 +531,7 @@ for (const [scope, count] of [
   ['Текущая схема', 1],
   ['Весь проект', 3],
 ] as const) {
-  test(`${scope}: with no animation frames the files are the same as with them`, async ({
+  test(`"${scope}": with no animation frames the files are the same as with them`, async ({
     page,
   }) => {
     await openSeeded(page, 'Three', 'Первая');

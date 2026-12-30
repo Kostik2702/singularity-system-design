@@ -121,7 +121,7 @@ describe('assertContractValue', () => {
     [['responsibility'], ['from']],
     [['responsibility'], 'billing'],
     [['responsibility'], null],
-  ] satisfies [ContractPath, unknown][])('refuses %j = %j (invalid_path)', (path, value) => {
+  ] satisfies [ContractPath, unknown][])('refuses %j = %o (invalid_path)', (path, value) => {
     expect(refused(path, value)).toBe('invalid_path');
   });
 

@@ -279,13 +279,13 @@ describe('a value that is not JSON inside an object, at depth 1 and 3, by the th
 
 describe('the same value right in a key', () => {
   it.each<[string, () => unknown, string]>([
-    ['a function', () => () => 1, 'x-note'],
-    ['a symbol', () => Symbol('s'), 'x-note'],
-    ['a bigint', () => 1n, 'x-note'],
-    ['NaN', () => Number.NaN, 'x-note'],
-    ['a function', () => () => 1, 'title'],
-    ['a Date', () => new Date(0), 'description'],
-  ])('%s in %s', (_, make, key) => {
+    ['a function in the key "x-note"', () => () => 1, 'x-note'],
+    ['a symbol in the key "x-note"', () => Symbol('s'), 'x-note'],
+    ['a bigint in the key "x-note"', () => 1n, 'x-note'],
+    ['NaN in the key "x-note"', () => Number.NaN, 'x-note'],
+    ['a function in the key "title"', () => () => 1, 'title'],
+    ['a Date in the key "description"', () => new Date(0), 'description'],
+  ])('%s', (_, make, key) => {
     expect(refused(storeWith(), set([key], make())).message).toContain(`"${key}"`);
   });
 });

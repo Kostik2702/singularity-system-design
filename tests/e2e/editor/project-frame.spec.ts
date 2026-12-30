@@ -72,7 +72,7 @@ async function tabTo(page: Page, testid: string): Promise<void> {
 }
 
 test.describe('project screen frame', () => {
-  test('(+): an empty project has a header with the project name, "Settings" opens the settings', async ({
+  test('an empty project has a header with the project name, "Settings" opens the settings', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -84,7 +84,7 @@ test.describe('project screen frame', () => {
     await expect(settingsDialog(page)).toBeVisible();
   });
 
-  test('(−): an empty project has no Undo/Redo/Save/Export; control: with a schema they are there', async ({
+  test('an empty project has no Undo/Redo/Save/Export; control: with a schema they are there', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -283,7 +283,7 @@ test.describe('project screen frame', () => {
     });
   }
 
-  test('(+): Tab to "Settings" shows the tooltip as before', async ({ page }) => {
+  test('Tab to "Settings" shows the tooltip as before', async ({ page }) => {
     await gotoProjects(page);
     await createProject(page, 'Frame-TabTip');
     await openSheet(page);
@@ -297,9 +297,7 @@ test.describe('project screen frame', () => {
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 700)));
   }
 
-  test('(400 ms window, −): Enter on btn-back after the window goes to the list', async ({
-    page,
-  }) => {
+  test('Enter on btn-back after the 400 ms window goes to the list', async ({ page }) => {
     await gotoProjects(page);
     await createProject(page, 'Frame-Late');
     await expect
@@ -310,7 +308,7 @@ test.describe('project screen frame', () => {
     await expect(byTestId(page, 'create-project')).toBeVisible();
   });
 
-  test('(400 ms window, −): a click on btn-back right after opening goes to the list', async ({
+  test('a click on btn-back right after opening, inside the 400 ms window, goes to the list', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -319,9 +317,7 @@ test.describe('project screen frame', () => {
     await expect(byTestId(page, 'create-project')).toBeVisible();
   });
 
-  test('(400 ms window, −): Space on btn-back after the window goes to the list', async ({
-    page,
-  }) => {
+  test('Space on btn-back after the 400 ms window goes to the list', async ({ page }) => {
     await gotoProjects(page);
     await createProject(page, 'Frame-Space');
     await expect

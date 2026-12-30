@@ -300,7 +300,7 @@ describe('useEditorShortcuts', () => {
     ['0', { key: '0', code: 'Digit0', ctrlKey: true }, 'zoomReset'],
     ['Shift+1', { key: '!', code: 'Digit1', shiftKey: true }, 'zoomFit'],
   ] as const)(
-    '%s calls its handler once and cancels the page’s own action',
+    '"%s" calls its handler once and cancels the page’s own action',
     (_name, init, action) => {
       const handlers = createHandlers();
 

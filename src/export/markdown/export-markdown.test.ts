@@ -575,7 +575,7 @@ describe('numbers the app cannot keep', () => {
     ['{"v":{"a":[1e400,{"b":-0}]}}', 'v: {"a":\\[1e400,{"b":-0}\\]}.'],
     ['{"v":"{\\"\\\\u0000n\\": \\"1e400\\"}"}', 'v: {"\\\\u0000n": "1e400"}.'],
     ['{"tech":1e400}', 'Технология: 1e400.'],
-  ])('%s is written as %s', (props, expected) => {
+  ])('%s is written as "%s"', (props, expected) => {
     expect(exportLine(props)).toBe(`- **N** (service). ${expected}`);
   });
 });

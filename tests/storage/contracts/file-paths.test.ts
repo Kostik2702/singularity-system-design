@@ -380,7 +380,7 @@ describe('[disk APFS] openProject', () => {
     expect(await fs.readFile(contractsPath, 'utf8')).toBe(contractsText('sch_gone'));
   });
 
-  it('condition: schema file "café.json" on disk in NFD (no entry), contracts named NFC → kept', async () => {
+  it('schema file "café.json" on disk in NFD (no entry), contracts named NFC → kept', async () => {
     const world = await createWorld('disk');
 
     await projectWith(world, ['schemas/keep.json']);
@@ -390,7 +390,7 @@ describe('[disk APFS] openProject', () => {
     expect(await has(world, `${NFC}.contracts.json`)).toBe(true);
   });
 
-  it('condition by entry: entry at "schemas/café.json" (NFD), the contracts file is NFC "café.contracts.json" of another id → kept', async () => {
+  it('entry at "schemas/café.json" (NFD), the contracts file is NFC "café.contracts.json" of another id → kept', async () => {
     const world = await createWorld('disk');
 
     await projectWith(world, [`schemas/${NFD}.json`]);

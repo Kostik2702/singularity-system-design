@@ -373,7 +373,7 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('export: an edge with bends outside the nodes', () => {
   for (const testCase of CASES) {
-    test(`${testCase.id}: ${testCase.name}, frame ${testCase.width}×${testCase.height}${testCase.segment ? ', the far segment is whole in PNG and SVG' : ''}`, async ({
+    test(`"${testCase.name}", frame ${testCase.width}×${testCase.height}${testCase.segment ? ', the far segment is whole in PNG and SVG' : ''}`, async ({
       page,
     }) => {
       await openSeeded(page, 'Bends', testCase.name);

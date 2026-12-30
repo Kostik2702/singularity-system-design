@@ -214,7 +214,7 @@ describe('the text in three languages, the name letter for letter', () => {
     ['ru', 'Заказы'],
     ['en', '<b>Orders</b> {{name}}'],
     ['uk', 'Замовлення $t(common.delete)'],
-  ])('%s: %s', async (language, name) => {
+  ])('%s: "%s"', async (language, name) => {
     const { world } = await enter({ language, seeds: [{ ...SCHEMA_X, name }, SCHEMA_Y] });
 
     await takeOut(world, SCHEMA_X);

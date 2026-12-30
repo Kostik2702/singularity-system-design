@@ -226,7 +226,7 @@ describe('side roles in the export', () => {
     ['ru', 'инициатор', 'хранилище'],
     ['uk', 'ініціатор', 'сховище'],
     ['en', 'initiator', 'storage'],
-  ])('%s: %s and %s', async (language, from, to) => {
+  ])('%s: "%s" and "%s"', async (language, from, to) => {
     const text = await markdown(
       pair('data', [FORMS['data']!], { left: 'Orders', right: 'Users DB' }),
       language,
@@ -247,7 +247,7 @@ describe('side roles in the export', () => {
     ['websocket', 'websocket', 'принимает соединение'],
     ['data', 'http', 'поставщик'],
     ['http', 'data', 'хранилище'],
-  ])('edge %s, form %s: B, %s', async (kind, form, role) => {
+  ])('edge %s, form %s: B, "%s"', async (kind, form, role) => {
     const text = await markdown(pair(kind, [FORMS[form]!]));
 
     expect(text).toContain(`\n- B (${role})`);

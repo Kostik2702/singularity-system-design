@@ -15,6 +15,10 @@ function numbered(code: string) {
   return { code, errors: [{ messageId: 'number' }] };
 }
 
+function opening(code: string) {
+  return { code, errors: [{ messageId: 'opening' }] };
+}
+
 /** Real words of the shape of a code: each one opens a title. */
 const WORDS = [
   'HTTP/2 is kept',
@@ -73,6 +77,13 @@ ruleTester.run('test-text', testText as Rule.RuleModule, {
     // The code at the start is a fault of a title only
     'new Error("B: is missing");',
     'it(row.name, f);',
+    'it("[disk] a write fails", f);',
+    `it('"+" creates a schema', f);`,
+    'it("-1 is refused", f);',
+    'it("→, ↓ move the bend", f);',
+    // A bracket or a dash at the start is a fault of a title only
+    'new Error("(root) is missing");',
+    'expect(a, "- a line").toBe(1);',
   ],
   invalid: [
     ...CODES.map((title) => numbered(`it('${title}', f);`)),
@@ -97,5 +108,10 @@ ruleTester.run('test-text', testText as Rule.RuleModule, {
     numbered('expect(a, "kept (SSD-1)").toBe(1);'),
     numbered('expect(a, "C is not read").toBe(1);'),
     numbered('throw new Error("no write of S");'),
+    opening('it("(+) a bend", f);'),
+    opening('it("(−): Esc", f);'),
+    opening('test("(rename): a write", f);'),
+    opening('describe("- a state", f);'),
+    opening('it(`(${key}): click`, f);'),
   ],
 });

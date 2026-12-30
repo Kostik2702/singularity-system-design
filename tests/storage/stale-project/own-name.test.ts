@@ -177,7 +177,7 @@ describe('any stem and any id', () => {
       `schemas/${'a'.repeat(47)}-sch-4y7vj81i.json`,
     ],
     ['schemas/sub/x.json', 'Б/../ЖЖ', 'schemas/x-b-zhzh.json'],
-  ])('%s, %s', async (file, id, name) => {
+  ])('%s, "%s"', async (file, id, name) => {
     const { names } = await lostNames([{ id, name: 'x', file }]);
 
     expect(names).toEqual([name]);

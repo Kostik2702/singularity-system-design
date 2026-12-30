@@ -56,7 +56,7 @@ describe('"Don\'t save" → both parts on disk are the old ones', () => {
     expect(await direction(world)).toEqual({ from: 'orders', dir: 'forward', agree: true });
   });
 
-  it('(autosave on): the quiet write on leave fails on the contracts → the question (no flag), "Don\'t save" leaves the old pair', async () => {
+  it('autosave on: the quiet write on leave fails on the contracts → the question (no flag), "Don\'t save" leaves the old pair', async () => {
     const world = await createWorld({ autosave: true, isEntered: true });
     const bytesBefore = await bytes(world);
 
@@ -73,7 +73,7 @@ describe('"Don\'t save" → both parts on disk are the old ones', () => {
   });
 
   for (const damage of ['corrupt', 'io'] as const) {
-    it(`(${damage} project.json): neither file of the linked step reaches the disk; "Don't save" leaves both old`, async () => {
+    it(`${damage} project.json: neither file of the linked step reaches the disk; "Don't save" leaves both old`, async () => {
       const world = await createWorld();
       const bytesBefore = await bytes(world);
 

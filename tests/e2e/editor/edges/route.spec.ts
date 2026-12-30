@@ -410,7 +410,7 @@ async function expectClickOnLegKeepsShape(page: Page, { first, legs, i, log }: L
 }
 
 test.describe('edge route after bends', () => {
-  test('(+) a bend above the target on the right: the line enters the left side from outside, not through nodes', async ({
+  test('a bend above the target on the right: the line enters the left side from outside, not through nodes', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -444,7 +444,7 @@ test.describe('edge route after bends', () => {
     );
   });
 
-  test('(+) a bend 200 px off the vertical: a way round with no dead end, entering from above outside', async ({
+  test('a bend 200 px off the vertical: a way round with no dead end, entering from above outside', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -483,7 +483,7 @@ test.describe('edge route after bends', () => {
     );
   });
 
-  test('(−) a double click on each segment of the detour, short ones at the node included, keeps the shape', async ({
+  test('a double click on each segment of the detour, short ones at the node included, keeps the shape', async ({
     page,
   }) => {
     await openWith(page, { nodeA: { x: 100, y: 200 }, nodeB: { x: 100, y: 500 } }, [
@@ -506,7 +506,7 @@ test.describe('edge route after bends', () => {
     expect(added - 1, log.join(' | ')).toBe(legs.length - 1);
   });
 
-  test('(−) a bend dragged inside the target node: the line stays orthogonal and enters from outside', async ({
+  test('a bend dragged inside the target node: the line stays orthogonal and enters from outside', async ({
     page,
   }) => {
     await openWith(page, { nodeA: { x: 100, y: 200 }, nodeB: { x: 600, y: 200 } }, [
@@ -540,7 +540,7 @@ test.describe('edge route after bends', () => {
     expect(await entersFromOutside(page, bounds), pathData).toBe('ok');
   });
 
-  test('(+) two bends 12 px from the target: the line stays right-angled and clear of nodes', async ({
+  test('two bends 12 px from the target: the line stays right-angled and clear of nodes', async ({
     page,
   }) => {
     await openWith(page, { nodeA: { x: 100, y: 200 }, nodeB: { x: 600, y: 200 } }, [
@@ -567,7 +567,7 @@ test.describe('edge route after bends', () => {
     expect(onLine({ x: 588, y: 144 }) && onLine({ x: 588, y: 300 }), `d=${pathData}`).toBe(true);
   });
 
-  test('(+) opposite edges with bends: both enter from outside, not through nodes', async ({
+  test('opposite edges with bends: both enter from outside, not through nodes', async ({
     page,
   }) => {
     await openWith(page, { nodeA: { x: 100, y: 200 }, nodeB: { x: 600, y: 380 } }, [
@@ -665,7 +665,7 @@ test.describe('the line during a drag', () => {
   const OVER_TARGET = [{ id: 'e_1', from: 'n_a', to: 'n_b', waypoints: [{ x: 880, y: 140 }] }];
   const NODE_A_AND_NODE_B = { nodeA: { x: 100, y: 200 }, nodeB: { x: 800, y: 200 } };
 
-  test('(+) handle: a press keeps the line, moves draw it the old way, release goes round; one undo', async ({
+  test('handle: a press keeps the line, moves draw it the old way, release goes round; one undo', async ({
     page,
   }) => {
     await openWith(page, NODE_A_AND_NODE_B, OVER_TARGET);
@@ -708,7 +708,7 @@ test.describe('the line during a drag', () => {
     expect(await pathDataOf(page)).toBe(up);
   });
 
-  test('(+) source node: moves draw the old way, release goes round; Esc in mid-drag of a handle goes round', async ({
+  test('source node: moves draw the old way, release goes round; Esc in mid-drag of a handle goes round', async ({
     page,
   }) => {
     await openWith(page, NODE_A_AND_NODE_B, OVER_TARGET);
@@ -760,7 +760,7 @@ test.describe('the line during a drag', () => {
     await page.mouse.up();
   });
 
-  test('(−) arrows move a node: the line goes round at each step, not the old way', async ({
+  test('arrows move a node: the line goes round at each step, not the old way', async ({
     page,
   }) => {
     await openWith(page, NODE_A_AND_NODE_B, OVER_TARGET);

@@ -249,9 +249,7 @@ test.describe('ghost bends', () => {
     await expect(edges(page)).toHaveCount(1);
   });
 
-  test('(delay): a double click on a ghost makes exactly one bend; one Ctrl+Z', async ({
-    page,
-  }) => {
+  test('a double click on a ghost makes exactly one bend; one Ctrl+Z', async ({ page }) => {
     await twoNodes(page);
     await selectEdge(page);
     const tokensBefore = await tokens(page);
@@ -275,7 +273,7 @@ test.describe('ghost bends', () => {
     expect(await tokens(page)).toEqual(tokensBefore);
   });
 
-  test('(delay): two single clicks > 250 ms apart at one point', async ({ page }) => {
+  test('two single clicks > 250 ms apart at one point', async ({ page }) => {
     await twoNodes(page);
     await selectEdge(page);
     const spot = await firstLegGhostSpot(page);
@@ -347,9 +345,7 @@ test.describe('ghost bends', () => {
     await expect(ghosts(page).first()).toHaveAttribute('aria-label', 'Add bend');
   });
 
-  test('(risk): a handle next to a ghost is dragged, the selection is not lost', async ({
-    page,
-  }) => {
+  test('a handle next to a ghost is dragged, the selection is not lost', async ({ page }) => {
     await twoNodes(page);
     const point = await onLine(page, 0.35);
 

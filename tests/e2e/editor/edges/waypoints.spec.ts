@@ -180,7 +180,7 @@ function expectSnappedDown(from: Point, to: Point): void {
 test.use({ locale: 'en-US' });
 
 test.describe('bend handles', () => {
-  test('(+/−): only a selected edge has handles; clearing the selection removes them; no bends, no handles', async ({
+  test('only a selected edge has handles; clearing the selection removes them; no bends, no handles', async ({
     page,
   }) => {
     const { first } = await openLinkedSheet(page);
@@ -275,7 +275,7 @@ test.describe('bend handles', () => {
     expect(await bendOf(bendHandles(page).first())).toEqual(end);
   });
 
-  test('(−): a double click on a handle removes the bend, adds no new one; edge and nodes stay', async ({
+  test('a double click on a handle removes the bend, adds no new one; edge and nodes stay', async ({
     page,
   }) => {
     await openEmptySheet(page);

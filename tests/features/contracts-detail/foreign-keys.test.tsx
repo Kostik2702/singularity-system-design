@@ -169,9 +169,11 @@ function errorCells(detail: HTMLElement): string[][] {
 }
 
 describe('the detail does not show a foreign status', () => {
-  const cases = Object.keys(BASES).flatMap((form) => VALUES.map((value) => ({ form, value })));
+  const cases = Object.keys(BASES).flatMap((form) =>
+    VALUES.map((value) => ({ form, value, label: JSON.stringify(value) })),
+  );
 
-  it.each(cases)('$form, status $value', async ({ form, value }) => {
+  it.each(cases)('$form, status $label', async ({ form, value }) => {
     const row = { id: 'e1', status: value, description: 'нет' };
     const { storage } = await seed([{ ...BASES[form], errors: [row] }]);
     const detail = await openDetail(storage);
