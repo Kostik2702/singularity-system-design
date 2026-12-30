@@ -13,3 +13,14 @@ export function flattenTranslations(source: object, prefix = ''): Record<string,
 
   return out;
 }
+
+/** Keys of the texts that say "schema" to a person; the name of a `{{…}}` placeholder is not shown. */
+export function keysSayingSchema(texts: Record<string, unknown>): string[] {
+  return Object.keys(texts).filter((key) =>
+    /schema/i.test(String(texts[key]).replace(/\{\{[^}]*\}\}/g, '')),
+  );
+}
+
+export function hasSchemaPlaceholder(texts: Record<string, unknown>): boolean {
+  return Object.values(texts).some((text) => String(text).includes('{{schema}}'));
+}

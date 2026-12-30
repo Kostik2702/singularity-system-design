@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { RU_LABELS } from '@/export/contracts/labels.fixture';
-import { flattenTranslations } from '@/i18n/locales/test-support';
+import {
+  flattenTranslations,
+  hasSchemaPlaceholder,
+  keysSayingSchema,
+} from '@/i18n/locales/test-support';
 import en from './en.json';
 import ru from './ru.json';
 import uk from './uk.json';
@@ -78,6 +82,15 @@ describe('contracts namespace: language parity', () => {
 
     // Control: the search for substitutions does find them
     expect(seen).toBeGreaterThan(100);
+  });
+
+  it('en: no text says "schema" outside a placeholder', () => {
+    const offendingKeys = keysSayingSchema(flat.en);
+
+    // Without texts or a placeholder to skip, an empty list would prove nothing
+    expect(Object.keys(flat.en).length, 'no texts found').toBeGreaterThan(0);
+    expect(hasSchemaPlaceholder(flat.en), 'no "{{schema}}" placeholder').toBe(true);
+    expect(offendingKeys).toEqual([]);
   });
 
   it('there are no empty values', () => {

@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import en from './locales/en.json';
 import ru from './locales/ru.json';
 import uk from './locales/uk.json';
-import { flattenTranslations } from './locales/test-support';
+import {
+  flattenTranslations,
+  hasSchemaPlaceholder,
+  keysSayingSchema,
+} from './locales/test-support';
 
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 // Exactly these plural forms are required: en has one and other, ru and uk have one, few and many.
@@ -42,6 +46,15 @@ describe('locales', () => {
 
       expect(bases(language)).toEqual(expect.arrayContaining(['count.nodes', 'count.edges']));
     }
+  });
+
+  it('en: no text says "schema" outside a placeholder', () => {
+    const offendingKeys = keysSayingSchema(flat.en);
+
+    // Without texts or a placeholder to skip, an empty list would prove nothing
+    expect(Object.keys(flat.en).length, 'no texts found').toBeGreaterThan(0);
+    expect(hasSchemaPlaceholder(flat.en), 'no "{{schema}}" placeholder').toBe(true);
+    expect(offendingKeys).toEqual([]);
   });
 
   it('have one set of keys (plural forms are compared by the base key)', () => {
