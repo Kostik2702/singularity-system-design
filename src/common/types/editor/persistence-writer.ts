@@ -103,7 +103,7 @@ export interface WriterContext extends Readonly<WriterOptions> {
   /** The error of the sheet, refused in this cycle, or before and unsaved ever since. */
   sheetFailure: Error | null;
   /** The last answer of `failure`: it is read as a snapshot, so a new object only for a new content. */
-  told: SaveFailure | null;
+  reportedFailure: SaveFailure | null;
   hasStaleSchema: boolean;
   hasStaleContracts: boolean;
   /**

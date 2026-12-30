@@ -127,7 +127,8 @@ async function decide(context: CloseGuardContext, request: CloseRequest): Promis
   const asked = context.getWork();
 
   // Before anything that may move the focus. Let go again unless the window is going: "Cancel" keeps the
-  // text in the field, and the discard of a group > 1 draft is the window going away with it.
+  // text in the field, and the draft of a queue message shared by several connections is
+  // discarded by the window going away with it.
   asked?.holdDrafts?.();
 
   try {

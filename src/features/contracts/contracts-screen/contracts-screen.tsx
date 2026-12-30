@@ -1,14 +1,14 @@
 import type { ReactElement } from 'react';
 import type { ContractsScreenFullProps } from '@/common/types/features/contracts/contracts-screen';
 import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
-import { useHeldEnterGuard } from '@/features/contracts/held-enter';
+import { useHeldKeyGuard } from '@/features/app-context';
 import { LoadedScreen } from './loaded-screen';
 import { useIsNamespaceReady } from './use-namespace';
 
 export function ContractsScreen(props: ContractsScreenFullProps): ReactElement {
   const isReady = useIsNamespaceReady();
 
-  useHeldEnterGuard();
+  useHeldKeyGuard();
 
   // No text: `contracts.loading` is in the namespace that is not loaded yet,
   // and the place stays empty for the first `PLACEHOLDER_DELAY_MS` anyway.

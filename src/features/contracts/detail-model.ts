@@ -238,13 +238,13 @@ const CAPTIONS: StepCaptionBuilders = {
 };
 
 export function stepCaptions(contract: Contract): StepCaptions {
-  const build = CAPTIONS[contract.form] as (c: Contract) => StepCaptions;
+  const build = CAPTIONS[contract.form] as (contract: Contract) => StepCaptions;
 
   return build(contract);
 }
 
 export function detailSections(contract: Contract): DetailSection[] {
-  const build = BUILDERS[contract.form] as (c: Contract) => DetailSection[];
+  const build = BUILDERS[contract.form] as (contract: Contract) => DetailSection[];
 
   return build(contract);
 }

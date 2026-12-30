@@ -418,6 +418,9 @@
   "src/canvas/delete.test.ts": {
     "id-length": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     }
   },
   "src/canvas/edge-label.test.tsx": {
@@ -601,6 +604,9 @@
     "local/max-condition-parts": {
       "count": 4
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "max-params": {
       "count": 4
     }
@@ -735,6 +741,11 @@
       "count": 1
     }
   },
+  "src/editor/core/command-runner.test.ts": {
+    "local/type-signature-parameter-name": {
+      "count": 1
+    }
+  },
   "src/editor/core/commands.test.ts": {
     "id-length": {
       "count": 10
@@ -771,6 +782,9 @@
       "count": 3
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     },
     "max-params": {
@@ -926,6 +940,9 @@
     "local/function-declaration": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "no-return-assign": {
       "count": 1
     }
@@ -993,6 +1010,9 @@
     },
     "local/type-parameter-name": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     }
   },
   "src/editor/persistence/persistence-race.test.ts": {
@@ -1030,6 +1050,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "no-return-assign": {
       "count": 1
     }
@@ -1045,6 +1068,9 @@
       "count": 4
     },
     "local/max-test-lines": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     }
   },
@@ -1163,6 +1189,9 @@
     },
     "local/function-declaration": {
       "count": 4
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     }
   },
   "src/features/app-context/held-keys.test.tsx": {
@@ -1551,6 +1580,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 4
     }
   },
   "src/features/contracts/same-value.test.ts": {
@@ -1580,6 +1612,9 @@
     },
     "local/function-declaration": {
       "count": 6
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "src/features/contracts/use-edit-actions.test.tsx": {
@@ -1814,6 +1849,11 @@
       "count": 1
     }
   },
+  "src/features/editor/screen/contracts-branch.esc-hint.test.tsx": {
+    "local/type-signature-parameter-name": {
+      "count": 1
+    }
+  },
   "src/features/editor/screen/contracts-branch.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -1930,6 +1970,9 @@
     },
     "local/function-declaration": {
       "count": 4
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "src/features/editor/screen/project-session-held.test.ts": {
@@ -1997,6 +2040,9 @@
     },
     "local/max-ternary-lines": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "src/features/editor/screen/project-session-removed.test.ts": {
@@ -2026,6 +2072,9 @@
     "local/no-void-arrow": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "no-return-assign": {
       "count": 3
     }
@@ -2042,6 +2091,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     }
   },
   "src/features/editor/screen/project-session.test.ts": {
@@ -2179,6 +2231,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 4
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     },
     "max-params": {
       "count": 1
@@ -2783,6 +2838,9 @@
     "local/type-parameter-name": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 3
     }
@@ -2813,6 +2871,9 @@
       "count": 1
     },
     "local/type-parameter-name": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     },
     "max-params": {
@@ -2909,6 +2970,9 @@
   "src/model/ops/ops.note-edges.test.ts": {
     "id-length": {
       "count": 28
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "src/model/ops/ops.prototype-keys.test.ts": {
@@ -2926,6 +2990,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     }
   },
   "src/model/ops/ops.test.ts": {
@@ -2939,6 +3006,9 @@
       "count": 2
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     }
   },
@@ -3134,6 +3204,9 @@
     "local/no-ticket-in-comment": {
       "count": 2
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 2
     }
@@ -3160,6 +3233,9 @@
       "count": 1
     },
     "local/no-ticket-in-comment": {
+      "count": 2
+    },
+    "local/type-signature-parameter-name": {
       "count": 2
     }
   },
@@ -3203,6 +3279,9 @@
     },
     "local/function-declaration": {
       "count": 7
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     },
     "max-params": {
       "count": 1
@@ -3569,6 +3648,9 @@
     },
     "local/no-russian-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "src/ui/components/sequence/sequence.test.tsx": {
@@ -3678,6 +3760,9 @@
       "count": 29
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     },
     "max-params": {
@@ -3967,6 +4052,9 @@
     "local/no-ticket-in-comment": {
       "count": 8
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 1
     }
@@ -3989,6 +4077,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     }
   },
   "tests/e2e/contracts/edit-queue-merge-explore.spec.ts": {
@@ -4006,6 +4097,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/e2e/contracts/edit-queue-merge.spec.ts": {
@@ -4026,6 +4120,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/e2e/contracts/edit-queue.spec.ts": {
@@ -4046,6 +4143,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     },
     "max-params": {
       "count": 1
@@ -4085,6 +4185,9 @@
       "count": 4
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     }
   },
@@ -4185,6 +4288,9 @@
       "count": 2
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     }
   },
@@ -4609,6 +4715,9 @@
     "local/no-ticket-in-comment": {
       "count": 6
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "max-params": {
       "count": 3
     }
@@ -4940,6 +5049,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/e2e/contracts/ssd820-repeat-rows.spec.ts": {
@@ -5107,6 +5219,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 1
     }
@@ -5178,6 +5293,9 @@
     },
     "local/type-parameter-name": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 3
     }
   },
   "tests/e2e/contracts/support/page-still.ts": {
@@ -5393,6 +5511,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/e2e/design-system/input-frame.spec.ts": {
@@ -5413,6 +5534,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/e2e/design-system/keyboard.spec.ts": {
@@ -5467,6 +5591,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/e2e/design-system/snapshots.spec.ts": {
@@ -5514,6 +5641,9 @@
       "count": 12
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     },
     "max-params": {
@@ -6155,6 +6285,9 @@
     "local/no-ticket-in-comment": {
       "count": 3
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 2
     }
@@ -6677,6 +6810,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 3
+    },
+    "local/type-signature-parameter-name": {
+      "count": 3
     }
   },
   "tests/e2e/export/one-language.spec.ts": {
@@ -6732,6 +6868,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     },
     "max-params": {
       "count": 2
@@ -6972,6 +7111,9 @@
     "local/type-parameter-name": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "no-return-assign": {
       "count": 2
     }
@@ -7043,6 +7185,9 @@
     },
     "local/type-parameter-name": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     }
   },
   "tests/e2e/projects/axe.spec.ts": {
@@ -7080,6 +7225,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     },
     "no-negated-condition": {
       "count": 1
@@ -7223,6 +7371,9 @@
     "local/no-ticket-in-comment": {
       "count": 6
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 1
     },
@@ -7306,6 +7457,9 @@
       "count": 2
     },
     "local/no-ticket-in-comment": {
+      "count": 2
+    },
+    "local/type-signature-parameter-name": {
       "count": 2
     }
   },
@@ -7477,6 +7631,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     }
   },
   "tests/e2e/save/create-held.spec.ts": {
@@ -7615,6 +7772,9 @@
     },
     "local/type-parameter-name": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     },
     "max-params": {
       "count": 1
@@ -7852,6 +8012,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 1
     },
@@ -8071,6 +8234,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "no-multi-assign": {
       "count": 1
     }
@@ -8086,6 +8252,9 @@
       "count": 4
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     }
   },
@@ -8524,6 +8693,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "max-params": {
       "count": 2
     }
@@ -8610,6 +8782,9 @@
     "local/no-void-arrow": {
       "count": 13
     },
+    "local/type-signature-parameter-name": {
+      "count": 11
+    },
     "max-params": {
       "count": 5
     },
@@ -8641,6 +8816,9 @@
     },
     "local/type-parameter-name": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     },
     "max-depth": {
       "count": 1
@@ -8904,6 +9082,9 @@
     "local/no-void-arrow": {
       "count": 3
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 1
     }
@@ -8920,6 +9101,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     },
     "max-params": {
       "count": 1
@@ -8963,6 +9147,9 @@
     "local/no-ticket-in-comment": {
       "count": 2
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 1
     }
@@ -8979,6 +9166,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     },
     "no-return-assign": {
       "count": 1
@@ -9055,6 +9245,9 @@
     "local/no-void-arrow": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "max-params": {
       "count": 1
     }
@@ -9074,6 +9267,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/editor/held/sheet-press.ts": {
@@ -9176,6 +9372,9 @@
       "count": 1
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     }
   },
@@ -9347,6 +9546,9 @@
     },
     "local/type-parameter-name": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     },
     "no-return-assign": {
       "count": 1
@@ -9561,6 +9763,9 @@
     "local/no-void-arrow": {
       "count": 3
     },
+    "local/type-signature-parameter-name": {
+      "count": 3
+    },
     "max-params": {
       "count": 1
     },
@@ -9605,6 +9810,9 @@
       "count": 1
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     },
     "no-return-assign": {
@@ -9721,6 +9929,9 @@
     "local/no-ticket-in-comment": {
       "count": 3
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 2
     }
@@ -9810,6 +10021,9 @@
       "count": 2
     },
     "local/no-void-arrow": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     },
     "max-params": {
@@ -9956,6 +10170,9 @@
     "local/no-ticket-in-comment": {
       "count": 3
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 1
     },
@@ -9983,6 +10200,9 @@
       "count": 1
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     }
   },
@@ -10097,6 +10317,9 @@
     "local/no-void-arrow": {
       "count": 5
     },
+    "local/type-signature-parameter-name": {
+      "count": 5
+    },
     "max-params": {
       "count": 2
     },
@@ -10119,6 +10342,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     }
   },
   "tests/editor/stale-project/brought-cycle.test.ts": {
@@ -10172,6 +10398,9 @@
     "local/no-void-arrow": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 4
+    },
     "max-params": {
       "count": 2
     }
@@ -10184,6 +10413,9 @@
       "count": 5
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     }
   },
@@ -10201,6 +10433,9 @@
       "count": 5
     },
     "local/no-ticket-in-comment": {
+      "count": 2
+    },
+    "local/type-signature-parameter-name": {
       "count": 2
     },
     "max-params": {
@@ -10242,6 +10477,9 @@
     },
     "local/no-void-arrow": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 3
     },
     "max-params": {
       "count": 1
@@ -10309,6 +10547,9 @@
     "local/no-void-arrow": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "max-params": {
       "count": 2
     }
@@ -10330,6 +10571,9 @@
       "count": 2
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     }
   },
@@ -10356,6 +10600,9 @@
       "count": 1
     },
     "local/type-parameter-name": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     }
   },
@@ -10503,6 +10750,9 @@
     "local/no-ticket-in-comment": {
       "count": 2
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "max-params": {
       "count": 1
     },
@@ -10525,6 +10775,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 11
     },
     "max-params": {
       "count": 4
@@ -10582,6 +10835,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 5
     }
   },
   "tests/editor/stale-project/ordinary-journal.test.ts": {
@@ -10595,6 +10851,9 @@
       "count": 2
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     }
   },
@@ -10610,6 +10869,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     },
     "max-params": {
       "count": 2
@@ -10654,6 +10916,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "max-params": {
       "count": 2
     }
@@ -10667,6 +10932,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 4
     },
     "max-params": {
       "count": 2
@@ -10728,6 +10996,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 2
     }
@@ -10747,6 +11018,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 3
     }
   },
   "tests/editor/stale-project/session.test.ts": {
@@ -10777,6 +11051,9 @@
     "local/no-void-arrow": {
       "count": 2
     },
+    "local/type-signature-parameter-name": {
+      "count": 8
+    },
     "max-params": {
       "count": 3
     },
@@ -10802,6 +11079,9 @@
     },
     "local/no-void-arrow": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/editor/stale-project/undone-loss-more.test.ts": {
@@ -10818,6 +11098,9 @@
       "count": 1
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     }
   },
@@ -10836,6 +11119,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     },
     "max-params": {
       "count": 2
@@ -10856,6 +11142,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 3
     },
     "max-params": {
       "count": 1
@@ -10893,6 +11182,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/editor/stale-project/whole.ts": {
@@ -10928,6 +11220,9 @@
     "local/no-void-arrow": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 4
+    },
     "no-negated-condition": {
       "count": 2
     }
@@ -10949,6 +11244,9 @@
       "count": 1
     },
     "local/no-void-arrow": {
+      "count": 2
+    },
+    "local/type-signature-parameter-name": {
       "count": 2
     },
     "max-params": {
@@ -11021,6 +11319,9 @@
     },
     "local/type-parameter-name": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     },
     "no-return-assign": {
       "count": 1
@@ -11103,6 +11404,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 7
+    },
     "no-return-assign": {
       "count": 2
     }
@@ -11134,6 +11438,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 3
+    },
     "no-negated-condition": {
       "count": 1
     }
@@ -11158,6 +11465,9 @@
       "count": 1
     },
     "local/no-void-arrow": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     },
     "no-return-assign": {
@@ -11344,6 +11654,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     },
     "max-params": {
       "count": 5
@@ -11609,6 +11922,9 @@
     "local/type-parameter-name": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-depth": {
       "count": 1
     },
@@ -11669,6 +11985,9 @@
     "local/no-void-arrow": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 1
     }
@@ -11708,6 +12027,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     }
   },
   "tests/features/contracts-stamp/reuse.test.ts": {
@@ -11728,6 +12050,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/features/contracts-stamp/stamp.test.ts": {
@@ -11747,6 +12072,9 @@
       "count": 1
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     }
   },
@@ -11823,6 +12151,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 6
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     },
     "max-params": {
       "count": 2
@@ -11916,6 +12247,9 @@
     "local/type-parameter-name": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "max-params": {
       "count": 2
     }
@@ -11977,6 +12311,9 @@
     "local/type-parameter-name": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 3
+    },
     "max-depth": {
       "count": 8
     },
@@ -12001,6 +12338,9 @@
       "count": 1
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     },
     "max-params": {
@@ -12036,6 +12376,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/format/contracts-ops/ssd802-repeat-ids.test.ts": {
@@ -12060,6 +12403,9 @@
     "local/no-ticket-in-comment": {
       "count": 2
     },
+    "local/type-signature-parameter-name": {
+      "count": 3
+    },
     "max-params": {
       "count": 9
     }
@@ -12082,6 +12428,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     },
     "max-params": {
       "count": 4
@@ -12187,6 +12536,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/format/contracts/support.ts": {
@@ -12211,6 +12563,9 @@
       "count": 8
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     },
     "no-return-assign": {
@@ -12400,6 +12755,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/format/support.ts": {
@@ -12476,6 +12834,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 3
     },
     "no-return-assign": {
       "count": 1
@@ -12616,6 +12977,9 @@
     },
     "local/type-parameter-name": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/storage/contracts/ct06.test.ts": {
@@ -12635,6 +12999,9 @@
       "count": 4
     },
     "local/type-parameter-name": {
+      "count": 1
+    },
+    "local/type-signature-parameter-name": {
       "count": 1
     }
   },
@@ -12666,6 +13033,9 @@
     "local/type-parameter-name": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "max-params": {
       "count": 3
     }
@@ -12687,6 +13057,9 @@
       "count": 4
     },
     "local/type-parameter-name": {
+      "count": 2
+    },
+    "local/type-signature-parameter-name": {
       "count": 2
     },
     "max-params": {
@@ -12748,6 +13121,9 @@
     },
     "local/type-parameter-name": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/storage/contracts/returned-owner.test.ts": {
@@ -12774,6 +13150,9 @@
     },
     "local/type-parameter-name": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     },
     "max-params": {
       "count": 3
@@ -12846,6 +13225,9 @@
     },
     "local/type-parameter-name": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 3
     },
     "max-params": {
       "count": 1
@@ -13063,6 +13445,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 4
+    },
     "max-params": {
       "count": 3
     }
@@ -13079,6 +13464,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     }
   },
   "tests/storage/foreign-project/open-create.test.ts": {
@@ -13093,6 +13481,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 3
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     }
   },
   "tests/storage/foreign-project/support.ts": {
@@ -13136,6 +13527,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 4
+    },
+    "local/type-signature-parameter-name": {
+      "count": 3
     }
   },
   "tests/storage/node-fs-adapter.ts": {
@@ -13193,6 +13587,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     }
   },
   "tests/storage/other-branch/open.test.ts": {
@@ -13235,6 +13632,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 3
     }
   },
   "tests/storage/project-atomicity.test.ts": {
@@ -13438,6 +13838,9 @@
     },
     "local/no-void-arrow": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 5
     }
   },
   "tests/storage/reverse-edge/leave-wait.test.ts": {
@@ -13466,6 +13869,9 @@
       "count": 7
     },
     "local/no-void-arrow": {
+      "count": 3
+    },
+    "local/type-signature-parameter-name": {
       "count": 3
     },
     "max-params": {
@@ -13574,6 +13980,9 @@
     "local/no-ticket-in-comment": {
       "count": 2
     },
+    "local/type-signature-parameter-name": {
+      "count": 9
+    },
     "max-params": {
       "count": 3
     }
@@ -13602,6 +14011,9 @@
     },
     "local/type-parameter-name": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 9
     },
     "no-return-assign": {
       "count": 2
@@ -13650,6 +14062,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     }
   },
   "tests/storage/shared-file/moments.test.ts": {
@@ -13671,6 +14086,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "max-params": {
       "count": 4
     }
@@ -13687,6 +14105,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 3
     },
     "max-params": {
       "count": 3
@@ -13712,6 +14133,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 5
     },
     "max-params": {
       "count": 3
@@ -13750,6 +14174,9 @@
     },
     "local/type-parameter-name": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 3
     },
     "max-params": {
       "count": 9
@@ -13791,6 +14218,9 @@
     "local/no-ticket-in-comment": {
       "count": 2
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 1
     }
@@ -13831,6 +14261,9 @@
     "local/no-void-arrow": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 4
+    },
     "max-params": {
       "count": 4
     },
@@ -13853,6 +14286,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 5
     },
     "max-params": {
       "count": 2
@@ -13877,6 +14313,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "max-params": {
       "count": 1
     }
@@ -13899,6 +14338,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 4
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     }
   },
   "tests/storage/stale-project/gone.ts": {
@@ -14001,6 +14443,9 @@
     "local/no-void-arrow": {
       "count": 2
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "max-params": {
       "count": 2
     }
@@ -14049,6 +14494,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 4
+    },
+    "local/type-signature-parameter-name": {
+      "count": 7
     },
     "max-params": {
       "count": 6
@@ -14104,6 +14552,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 2
+    },
     "max-depth": {
       "count": 2
     },
@@ -14126,6 +14577,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 6
+    },
+    "local/type-signature-parameter-name": {
+      "count": 4
     },
     "max-params": {
       "count": 6
@@ -14191,6 +14645,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 1
     }
@@ -14210,6 +14667,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     },
     "max-params": {
       "count": 3
@@ -14251,6 +14711,9 @@
     "local/no-ticket-in-comment": {
       "count": 1
     },
+    "local/type-signature-parameter-name": {
+      "count": 8
+    },
     "max-params": {
       "count": 3
     }
@@ -14276,6 +14739,9 @@
     },
     "local/type-parameter-name": {
       "count": 3
+    },
+    "local/type-signature-parameter-name": {
+      "count": 1
     },
     "max-params": {
       "count": 1
@@ -14309,6 +14775,9 @@
     "local/no-ticket-in-comment": {
       "count": 8
     },
+    "local/type-signature-parameter-name": {
+      "count": 1
+    },
     "max-params": {
       "count": 1
     },
@@ -14340,6 +14809,9 @@
     },
     "local/no-ticket-in-comment": {
       "count": 5
+    },
+    "local/type-signature-parameter-name": {
+      "count": 2
     },
     "max-depth": {
       "count": 1
@@ -14391,6 +14863,9 @@
     },
     "local/no-void-arrow": {
       "count": 2
+    },
+    "local/type-signature-parameter-name": {
+      "count": 5
     },
     "max-depth": {
       "count": 1

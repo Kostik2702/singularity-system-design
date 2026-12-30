@@ -8,6 +8,11 @@ const HOOK_QUESTION = 'use(Is|Has|Can|Should)[A-Z]';
 const YES_NO = `/^(${QUESTION}|${HOOK_QUESTION}|(${ACTION_VERBS.join('|')})($|[A-Z]))/`;
 const RETURNS_BOOLEAN = 'returnType.typeAnnotation.type="TSBooleanKeyword"';
 
+/** Every node that has parameters and no body. */
+const SIGNATURES =
+  ':matches(TSFunctionType, TSConstructorType, TSMethodSignature, TSCallSignatureDeclaration, TSConstructSignatureDeclaration, TSEmptyBodyFunctionExpression, TSDeclareFunction)';
+const LETTER = '/^[^ixyt_]$/';
+
 const CHECKS = {
   'yes-no-function': {
     message: 'The name of a yes/no function asks a question: is, has, can or should.',
@@ -19,6 +24,14 @@ const CHECKS = {
   'type-parameter-name': {
     message: 'A type parameter is named with a whole word.',
     selector: 'TSTypeParameter[name.name=/^.$/]',
+  },
+  'type-signature-parameter-name': {
+    // `id-length` does not look into a signature without a body
+    message: 'A parameter of a type is named with a whole word.',
+    selector: [
+      `${SIGNATURES} > Identifier.params[name=${LETTER}]`,
+      `${SIGNATURES} > RestElement.params[argument.name=${LETTER}]`,
+    ].join(', '),
   },
   'no-void-arrow': {
     message: 'No `() => void act()`: use braces or a named function.',

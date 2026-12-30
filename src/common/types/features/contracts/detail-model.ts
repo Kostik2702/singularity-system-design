@@ -83,10 +83,12 @@ export interface AnyContractErrorEntry extends ContractErrorEntry {
   status?: string;
 }
 
-export type DetailBuilders = { [K in ContractFormKey]: (c: ContractOfForm<K>) => DetailSection[] };
+export type DetailBuilders = {
+  [K in ContractFormKey]: (contract: ContractOfForm<K>) => DetailSection[];
+};
 
 export type StepCaptionBuilders = {
-  [K in ContractFormKey]: (c: ContractOfForm<K>) => StepCaptions;
+  [K in ContractFormKey]: (contract: ContractOfForm<K>) => StepCaptions;
 };
 
 export interface FieldNameParts {

@@ -57,16 +57,16 @@ export interface ContractFormDef<FormContract extends Contract> {
   key: FormContract['form'];
   schema: zod.ZodMiniType<FormContract>;
   create(ctx: ContractCreateContext): FormContract;
-  signature(c: FormContract): string;
-  outcomes(c: FormContract): ContractOutcomes;
-  flow(c: FormContract): ContractFlow; // the table of steps of a schema: docs/contracts/ux.md
-  missing(c: FormContract): readonly MissingContractPart[];
+  signature(contract: FormContract): string;
+  outcomes(contract: FormContract): ContractOutcomes;
+  flow(contract: FormContract): ContractFlow; // the table of steps of a schema: docs/contracts/ux.md
+  missing(contract: FormContract): readonly MissingContractPart[];
   /**
    * `duplicate_message` and `queue_conflict` are warnings of the edge, not of one contract: this method
    * never raises them.
    */
-  warnings(c: FormContract): readonly ContractWarning[];
-  examples(c: FormContract): readonly string[]; // the texts checked for `hasBrokenExample`
+  warnings(contract: FormContract): readonly ContractWarning[];
+  examples(contract: FormContract): readonly string[]; // the texts checked for `hasBrokenExample`
 }
 
 export interface ContractOutcomes {

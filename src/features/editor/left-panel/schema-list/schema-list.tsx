@@ -5,8 +5,8 @@ import { IconButton } from '@/ui/components/icon-button';
 import { DeleteSchemaDialog } from '@/features/editor/left-panel/delete-dialog';
 import { neighbours } from '@/features/editor/left-panel/focus-row';
 import { NameEditor } from './name-editor';
-import { NewSchemaEditor } from './new-schema-editor';
 import { passFocusOn, useChosenRow } from './row-focus';
+import { suggestedName } from './schema-names';
 import { ACTION_SIZE_PX, SchemaRow } from './schema-row';
 import { useHeldRows } from './use-held-rows';
 import { useListActions } from './use-list-actions';
@@ -29,6 +29,10 @@ export function SchemaList(props: SchemaListProps) {
   const actions = useListActions({ held, creation, section, onDelete });
   const { rows } = held;
   const names = rows.map((schema) => schema.name);
+
+  function nameNumbered(number: number) {
+    return t('editor.left.newDiagramName', { n: number });
+  }
 
   function drawRow(schema: ProjectSchemaEntry, at: number) {
     if (schema.id === held.renaming?.entry.id) {
@@ -58,6 +62,21 @@ export function SchemaList(props: SchemaListProps) {
     );
   }
 
+  function drawNewRow() {
+    if (!creation.isCreating) {
+      return null;
+    }
+
+    return (
+      <NameEditor
+        key={creation.round}
+        initial={suggestedName(names, nameNumbered)}
+        otherNames={names}
+        {...creation.fieldActions}
+      />
+    );
+  }
+
   return (
     <section ref={section} className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
@@ -72,9 +91,7 @@ export function SchemaList(props: SchemaListProps) {
       </div>
       <div data-testid="schema-list" className="flex flex-col gap-1.5">
         {rows.map(drawRow)}
-        {creation.isCreating ? (
-          <NewSchemaEditor key={creation.round} names={names} {...creation.fieldActions} />
-        ) : null}
+        {drawNewRow()}
       </div>
       <DeleteSchemaDialog
         schemas={rows}

@@ -1,4 +1,4 @@
 export const START_OVER_COPY = {
-  copy: 'copy',
+  withCopy: 'withCopy',
   plain: 'plain',
 } as const;

@@ -50,7 +50,7 @@ function createWriterContext({ store, saveSchema, saveContracts }: WriterOptions
     saveContracts,
     lastError: null,
     sheetFailure: null,
-    told: null,
+    reportedFailure: null,
     hasStaleSchema: false,
     hasStaleContracts: false,
     demanded: null,
@@ -67,7 +67,7 @@ function tellFailure(context: WriterContext): SaveFailure | null {
   const { lastError, sheetFailure } = context;
 
   if (lastError === null) {
-    context.told = null;
+    context.reportedFailure = null;
 
     return null;
   }
@@ -78,11 +78,14 @@ function tellFailure(context: WriterContext): SaveFailure | null {
   const error = isForeign ? lastError : (sheetFailure ?? lastError);
   const isContractsOnly = sheetFailure === null;
 
-  if (context.told?.error !== error || context.told.isContractsOnly !== isContractsOnly) {
-    context.told = { error, isContractsOnly };
+  if (
+    context.reportedFailure?.error !== error ||
+    context.reportedFailure.isContractsOnly !== isContractsOnly
+  ) {
+    context.reportedFailure = { error, isContractsOnly };
   }
 
-  return context.told;
+  return context.reportedFailure;
 }
 
 function demandSave(context: WriterContext): void {

@@ -46,6 +46,27 @@ run(
 );
 
 run(
+  'type-signature-parameter-name',
+  [
+    'type Run = (contract: Contract) => void;',
+    'type Move = (x: number, y: number, i: number, t: Translate, _: unknown) => void;',
+    'type Log = (...args: string[]) => void;',
+    'function read(c: Contract) {}',
+    'const read = (c: Contract) => c;',
+  ],
+  [
+    'type Run = (c: Contract) => void;',
+    'interface Builder { build(c: Contract): void }',
+    'abstract class Box { abstract build(c: Contract): void; }',
+    'declare function build(c: Contract): void;',
+    'type Make = new (n: number) => Box;',
+    'interface Call { (c: Contract): void }',
+    'interface Make { new (n: number): Box }',
+    'type Log = (...p: string[]) => void;',
+  ],
+);
+
+run(
   'no-void-arrow',
   ['const run = items.map(() => { void save(); });', 'void save();'],
   ['button.onclick = () => void save();'],

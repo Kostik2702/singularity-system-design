@@ -28,7 +28,7 @@ export function StartOverDialog({
       }
       title={t('startOver.title')}
       description={t(
-        kind === START_OVER_COPY.copy ? 'startOver.textBackup' : 'startOver.textMissing',
+        kind === START_OVER_COPY.withCopy ? 'startOver.textBackup' : 'startOver.textMissing',
         { schema: schemaName },
       )}
       actions={

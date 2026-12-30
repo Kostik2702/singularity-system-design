@@ -45,7 +45,7 @@ export interface ContractListProps {
   t: Translate;
   onOpen: (row: ContractListRow) => void;
   onOpenEdge: (edgeId: string) => void;
-  /** Never of a chain: row actions, "Add" in the empty state, the filter, Delete on a row. */
+  /** Row actions, "Add" in the empty state, the filter and Delete on a row. A chain never gets it. */
   edit?: ContractListEditing;
 }
 

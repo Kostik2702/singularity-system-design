@@ -208,7 +208,7 @@
 
 **Контракты.** Предоставляет разделы 7.1 и 7.2 целиком (`ContractsFile`, `ContractsFileSchema`, `CONTRACTS_FILE_KEYS`, `parseContractsFile`, `contractCount`, `CONTRACT_FORMS`, `readContract`, `describeContract`, `ContractDescription.flow`). На него опираются CT-05 (выборка и операции), CT-06 (сериализация по кортежам), CT-08 (экспорт), CT-10 (строка и деталь), CT-13 (тип `ContractsFile`). Опирается на `zod`, `nanoid`, `SchemaEdge`.
 
-**ФТ/НФТ.** Реализует: FR-01 (индекс), FR-12, FR-15, FR-16, FR-28 (умолчания), FR-29, FR-34, FR-35, FR-36, FR-37, FR-39, FR-43…FR-67 (формы), FR-91 (`formMismatch`), FR-95, FR-96 (формат), FR-124. НФТ: NFR-10, NFR-11 (индекс), NFR-19 (кортежи ключей). Проверяет CT-T1.
+**ФТ/НФТ.** Реализует: FR-01 (индекс), FR-12, FR-15, FR-16, FR-28 (умолчания), FR-29, FR-34, FR-35, FR-36, FR-37, FR-39, FR-43…FR-67 (формы), FR-91 (`hasFormMismatch`), FR-95, FR-96 (формат), FR-124. НФТ: NFR-10, NFR-11 (индекс), NFR-19 (кортежи ключей). Проверяет CT-T1.
 
 **Критерии приёмки.**
 
@@ -217,7 +217,7 @@
 3. `contractCount` — последний элемент `EDGE_KEYS`; файл схемы без индекса разбирается в объект, глубоко равный разбору до правки; значения `0`, `-1`, `1.5`, `"3"` читаются как отсутствующие, схема открывается без ошибки.
 4. Всё, что проходит `ContractDocSchema`, проходит `ContractsFileSchema` (свойство на не менее чем 200 случайных документах всех форм).
 5. `readContract` даёт ожидаемый исход для каждой формы, для незнакомой формы и для повреждённого контракта; незнакомый и повреждённый контракт возвращается тем же объектом (байт в байт при записи, FR-95).
-6. `describeContract` на каждую строку таблицы FR-12 даёт подпись и исходы; отметки `incomplete`, `formMismatch`, `hasBrokenExample`, `unknownForm` выставляются по FR-15, FR-16, FR-91.
+6. `describeContract` на каждую строку таблицы FR-12 даёт подпись и исходы; отметки `isIncomplete`, `hasFormMismatch`, `hasBrokenExample`, `isUnknownForm` выставляются по FR-15, FR-16, FR-91.
 7. `flow` каждой формы совпадает с таблицей «Шаги схемы» `ux.md` §2.2: стрелки слиты по направлению (не больше одной на направление, вместе с запросом не больше трёх), тона тегов `success`/`neutral`/`danger`, теги по возрастанию кода, у Async нет исходов, gRPC-поток помечен.
 8. `npm run gen:schema && git diff --exit-code -- schema` проходит; `schema/contracts.schema.json` существует; `schema.schema.json` изменился только описанием `contractCount`.
 9. `npm run lint:deps` — 0 нарушений; `src/model/contracts/index.ts` не импортирует `forms/**` (проверка графа импортов в юнит-тесте или `depcruise`).
@@ -273,7 +273,7 @@
 **Как делать.**
 
 1. `src/canvas/canvas-api.tsx` — `getViewport()` через экземпляр React Flow; `src/canvas/index.ts` — экспорт типа `Viewport` (7.5).
-2. `src/canvas/canvas.tsx` и `src/canvas/sheet-controller.ts` — проп `initialViewport`: при нём `fitView` не выполняется (сейчас `fitView={fitOnOpen}`, `canvas.tsx:188`, `sheet-controller.ts:83`), вид ставится до первого кадра.
+2. `src/canvas/canvas.tsx` и `src/canvas/sheet-controller.ts` — проп `initialViewport`: при нём `fitView` не выполняется (сейчас `fitView={shouldFitOnOpen}`, `canvas.tsx:188`, `sheet-controller.ts:83`), вид ставится до первого кадра.
 3. `src/canvas/edge-lanes.ts:34-36` — кэш полос очищается в очистке эффекта монтирования листа; для юнит-теста — функция размера кэша.
 4. Сохранить сквозные контракты тестов: пути `vi.mock` и экспорты `FlowEdge`, `SelfLoopEdge`, `EdgeLabel` (`docs/refactoring/plan.md`, раздел 0).
 
@@ -708,7 +708,7 @@
 
 1. `src/editor/core/commands.ts` — `ContractCommand` и `EditorCommand = SchemaCommand | ContractCommand` (7.4); команда контрактов — рецепт Immer над C (операции CT-05) плюс `syncContractCounts` над черновиком схемы для связей области; при фазе не `ready` — `ModelError('contracts_unavailable')`. Слияние ввода — ключ `['contract', edgeId, contractId, путь]` в окне `MERGE_WINDOW_MS` (`store.ts:23`), по образцу `mergePolicy` (`commands.ts:115-141`).
 2. `src/editor/core/history.ts` — `PartPatches`, `HistoryScope`, `DocPart`, штампы по частям, `markSaved(part)`, `isDirtyPart(part)`, `steps(part)`, `peekUndo`/`peekRedo`; слияние записей объединяет части и области (`history.ts:78-111`); запись истории сейчас — `history.ts:54-61`.
-3. `src/editor/core/store.ts` — поля 7.4 (`contracts`, `hasUnsavedSchema`, `hasUnsavedContracts`, `undoScope`, `redoScope`, `schemaRev`, `contractsRev`), `beginContractsLoad`, `cancelContractsLoad`, `settleContractsLoad` (сироты по `knownEdgeIds`, сверка индекса без шага и без смены ревизий; `absent` при сумме индекса > 0 — `blocked: missing`, С-07; чужой жетон — пропуск, С-22), `releaseContracts` (отказ при `steps('contracts') > 0` или грязной части — инвариант в сторе, Р-14), `markSaved(part)`, `scopeOf`, `scopeIn`. `knownEdgeIds` пополняется только при смене ссылки на массив связей.
+3. `src/editor/core/store.ts` — поля 7.4 (`contracts`, `hasUnsavedSchema`, `hasUnsavedContracts`, `undoScope`, `redoScope`, `schemaRev`, `contractsRev`), `beginContractsLoad`, `cancelContractsLoad`, `settleContractsLoad` (сироты по `knownEdgeIds`, сверка индекса без шага и без смены ревизий; `absent` при сумме индекса > 0 — `blocked: missing`, С-07; чужой жетон — пропуск, С-22), `releaseContracts` (отказ при `steps('contracts') > 0` или грязной части — инвариант в сторе, Р-14), `markSaved(part)`, `scopeOf`, `isInScope`. `knownEdgeIds` пополняется только при смене ссылки на массив связей.
 4. Исчерпывающий разбор команд — `switch` с `never` (Р-04); область шага — из путей патчей C `['edges', edgeId, …]`.
 5. `src/editor/index.ts` — одна строка реэкспорта, если нужна.
 
@@ -717,15 +717,15 @@
 - `src/editor/core/**`
 - `src/editor/index.ts`
 
-**Контракты.** Предоставляет 7.4 (команды, `History`, `EditorState`, `ContractsPhase`, `ContractsBlock`, `scopeOf`, `scopeIn`); потребители — CT-14 (фазы, отпускание), CT-10 и CT-11 (срез, команды), CT-09 (`undoScope`, сочетания). Поля `schemaRev`, `contractsRev`, `markSaved(part)` структурно совместимы с `PersistableState` CT-13 (7.6). Опирается на CT-05.
+**Контракты.** Предоставляет 7.4 (команды, `History`, `EditorState`, `ContractsPhase`, `ContractsBlock`, `scopeOf`, `isInScope`); потребители — CT-14 (фазы, отпускание), CT-10 и CT-11 (срез, команды), CT-09 (`undoScope`, сочетания). Поля `schemaRev`, `contractsRev`, `markSaved(part)` структурно совместимы с `PersistableState` CT-13 (7.6). Опирается на CT-05.
 
-**ФТ/НФТ.** Реализует FR-27 (снимок говорит, что контракта нет), FR-31 (слияние), FR-83, FR-84 (`scopeIn`), FR-86 (данные для уровня), FR-87, FR-88, FR-89, FR-90 (`knownEdgeIds`), FR-130 и FR-131 (фазы), FR-134 (отпускание), FR-137 (отмена загрузки). НФТ: NFR-06 (команда пишет только C), NFR-17, NFR-22б. Строки: С-07, С-10, С-11, С-18, С-22 (стор). Проверяет CT-T3 (`tests/editor/contracts-history/**`).
+**ФТ/НФТ.** Реализует FR-27 (снимок говорит, что контракта нет), FR-31 (слияние), FR-83, FR-84 (`isInScope`), FR-86 (данные для уровня), FR-87, FR-88, FR-89, FR-90 (`knownEdgeIds`), FR-130 и FR-131 (фазы), FR-134 (отпускание), FR-137 (отмена загрузки). НФТ: NFR-06 (команда пишет только C), NFR-17, NFR-22б. Строки: С-07, С-10, С-11, С-18, С-22 (стор). Проверяет CT-T3 (`tests/editor/contracts-history/**`).
 
 **Критерии приёмки.**
 
 1. Каждая команда контрактов — ровно одна запись истории с частью `contracts`, а при смене числа контрактов (добавление, удаление, дублирование, выбор существующего сообщения) — ещё и `schema`; юнит-тест на каждую команду.
 2. `isDirtyPart` по частям: правка контракта не делает грязной схему и наоборот; отмена к сохранённому состоянию части делает её чистой.
-3. Область шага — множество связей из путей патчей C, в том числе связи, которым раздана правка общего сообщения; `scopeIn` для выборки связи и цепочки — по таблице юнит-теста; команды схемы дают `{ kind: 'schema' }`.
+3. Область шага — множество связей из путей патчей C, в том числе связи, которым раздана правка общего сообщения; `isInScope` для выборки связи и цепочки — по таблице юнит-теста; команды схемы дают `{ kind: 'schema' }`.
 4. Ввод в одно поле в пределах `MERGE_WINDOW_MS` — одна запись; ввод в другое поле — новая.
 5. Фазы: `beginContractsLoad` из `unloaded` и `blocked`; `cancelContractsLoad` переводит `loading → unloaded` и увеличивает жетон; `settleContractsLoad` с чужим жетоном или вне `loading` ничего не меняет (С-22); `absent` при сумме индекса > 0 даёт `blocked: missing` с `expected` (С-07).
 6. `settleContractsLoad` выбрасывает записи вне `knownEdgeIds` и сверяет индекс, не меняя `schemaRev`, `contractsRev`, `canUndo` и признаков «Не сохранено» (С-10, С-18).
@@ -1143,7 +1143,7 @@
 
 **Как делать.**
 
-1. `tests/editor/contracts-history/**` — стор с командами контрактов и схемы: одна запись на команду, области, `scopeIn`, слияние ввода, фазы и жетон (С-22 на сторе), правило отпускания, удаление связи и отмена (С-11).
+1. `tests/editor/contracts-history/**` — стор с командами контрактов и схемы: одна запись на команду, области, `isInScope`, слияние ввода, фазы и жетон (С-22 на сторе), правило отпускания, удаление связи и отмена (С-11).
 2. `tests/editor/persistence-parts/**` — сохранение на поддельном сторе и `ScriptedStorage`: порядок S → C, отказ одной части (С-04, С-05), ревизии (К-08), `hasSettledContracts`.
 3. `tests/export/contracts/**` — эталонные спеки руками по FR-102…FR-110 и `ux.md`; побайтное сравнение; без контрактов — байты 0.1.0.
 4. `tests/storage/contracts-sliced/**` — только если создан CT-15: побайтное равенство и уступки.
@@ -1214,7 +1214,7 @@
 - `src/features/editor/**`
 - `src/i18n/locales/{en,ru,uk}.json`
 
-**Контракты.** Опирается на 7.5 (CT-02), 7.6 (`SessionContracts` CT-14, `ContractsScreenProps` и `ContractsFrameParts` CT-10 — только `import type` и `import()`, правило 3.7 п. 5), 7.4 (`undoScope`, `scopeIn`, CT-07), `contractEntry` (CT-05). Предоставляет рамку и `ExportHost` в виде контрактов для CT-12.
+**Контракты.** Опирается на 7.5 (CT-02), 7.6 (`SessionContracts` CT-14, `ContractsScreenProps` и `ContractsFrameParts` CT-10 — только `import type` и `import()`, правило 3.7 п. 5), 7.4 (`undoScope`, `isInScope`, CT-07), `contractEntry` (CT-05). Предоставляет рамку и `ExportHost` в виде контрактов для CT-12.
 
 **ФТ/НФТ.** Реализует FR-01…FR-06, FR-08…FR-10, FR-75 (вход в цепочку), FR-82, FR-84 и FR-85 (кнопки, сочетания, сообщение), FR-87, FR-92 (диалог, Should), FR-97…FR-101 (рамка), FR-112 (рамка с `ExportHost`), FR-118 и FR-119 (возврат фокуса), FR-123, FR-124, FR-125, FR-136 (сообщение). НФТ: NFR-02, NFR-03, NFR-05, NFR-07, NFR-14. Строки С-04 и С-15 в интерфейсе. Проверяют CT-T5 (вход, возврат) и CT-T6 (сохранение, уход, отмена).
 
@@ -1222,7 +1222,7 @@
 
 1. В виде контрактов в DOM нет `.react-flow` и потомков (юнит-тест `session-view`); после возврата лист смонтирован с прежним видом (вызов `Canvas` с `initialViewport`) и выделением выборки.
 2. Кнопка входа показывает число из индекса до первой загрузки (журнал хранилища пуст по `*.contracts.json`), для двух связей Async через одну очередь — кнопка цепочки, для неподходящего выделения — подсказка FR-04; при `blocked` — пилюля «!».
-3. В виде контрактов «Отменить» и Ctrl+Z неактивны, если `scopeIn` ложно, с подсказкой; активны для шага выборки; в виде схемы отмена шага контрактов показывает сообщение FR-85.
+3. В виде контрактов «Отменить» и Ctrl+Z неактивны, если `isInScope` ложно, с подсказкой; активны для шага выборки; в виде схемы отмена шага контрактов показывает сообщение FR-85.
 4. Уход к проектам, смена схемы и закрытие окна с несохранёнными контрактами задают тот же вопрос, что для схемы; «Не сохранять» отбрасывает обе части; при автосохранении — тихая запись обеих (С-15) — юнит-тесты `session-view` и `leave-dialog`.
 5. Ошибка записи C показывается в обоих видах, пользователь остаётся в виде; разовое сообщение о копии C показывается один раз.
 6. `npm run lint:deps` — 0 нарушений (`features/editor` берёт фичу контрактов только `import()` и `import type`); `npm run build:web` — начальный бандл вырос не больше чем на 10 КБ gzip против `poc` до эпика (в отчёте оба числа).
@@ -1802,7 +1802,7 @@
 | FR-75…FR-78           | CT-05 (`contractEntry`, `chainMessages`), CT-09 (вход в цепочку)                 | CT-T2, CT-T5               |
 | FR-79…FR-81           | CT-10                                                                            | CT-T4, CT-T5               |
 | FR-82                 | CT-05 (`selectionEdges`), CT-09                                                  | CT-T5                      |
-| FR-83, FR-84          | CT-07 (история, `scopeIn`), CT-09 (кнопки, сочетания)                            | CT-T3, CT-T6               |
+| FR-83, FR-84          | CT-07 (история, `isInScope`), CT-09 (кнопки, сочетания)                          | CT-T3, CT-T6               |
 | FR-85                 | CT-09                                                                            | CT-T6                      |
 | FR-86                 | CT-07, CT-10, CT-11                                                              | CT-T5, CT-T6               |
 | FR-87, FR-88          | CT-07, CT-09                                                                     | CT-T3, CT-T6               |

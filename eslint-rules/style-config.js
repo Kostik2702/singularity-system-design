@@ -150,6 +150,7 @@ const EVERY_FILE = {
     'no-negated-condition': 'error',
     'local/no-reduce': 'error',
     'local/no-error-assign': 'error',
+    'local/type-signature-parameter-name': 'error',
     'no-restricted-imports': [
       'error',
       { patterns: [{ regex: PARENT_PATH, message: 'Start the path at the root: `@/…`.' }] },

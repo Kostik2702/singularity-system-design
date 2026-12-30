@@ -16,8 +16,8 @@ const galleries = Object.values(modules)
   .sort((left, right) => left.title.localeCompare(right.title));
 
 const themeOptions = [
-  { value: 'dark', label: 'dark' },
-  { value: 'light', label: 'light' },
+  { value: THEME_MODE.dark, label: 'dark' },
+  { value: THEME_MODE.light, label: 'light' },
 ];
 
 function currentTheme(): ResolvedTheme {

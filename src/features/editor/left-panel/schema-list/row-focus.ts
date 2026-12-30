@@ -1,18 +1,14 @@
 import { useEffect, useRef } from 'react';
+import { afterTwoTicks } from '@/features/app-context';
 import { focusRow, isFocusFree, screenOf } from '@/features/editor/left-panel/focus-row';
 
 const ROW_SELECTOR = '[data-schema-id]';
 
-/**
- * The row `id` has left the list with the focus: a neighbour takes it. Two tasks later, because the
- * window of a question gives the focus back only after the first one.
- */
+/** The row `id` has left the list with the focus: a neighbour takes it. */
 export function passFocusOn(element: Element, id: string, ids: readonly string[]) {
   const isScreenAlive = screenOf(element);
 
-  setTimeout(() => {
-    setTimeout(() => focusInsteadOf(isScreenAlive, id, ids), 0);
-  }, 0);
+  afterTwoTicks(() => focusInsteadOf(isScreenAlive, id, ids));
 }
 
 function focusInsteadOf(isScreenAlive: () => boolean, id: string, ids: readonly string[]) {

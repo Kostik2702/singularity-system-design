@@ -47,7 +47,3 @@ export interface NewSchema {
   close(): void;
   isRowHidden(id: string): boolean;
 }
-
-export interface NewSchemaEditorProps extends NewSchemaFieldActions {
-  names: readonly string[];
-}

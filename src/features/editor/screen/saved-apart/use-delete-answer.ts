@@ -1,7 +1,7 @@
 import { useRef, type RefObject } from 'react';
 import type { DeleteAnswerInput } from '@/common/types/features/editor/saved-apart';
 import { focusRow, neighbours, screenOf } from '@/features/editor/left-panel';
-import { afterTwoTicks } from './after-two-ticks';
+import { afterTwoTicks } from '@/features/app-context';
 
 /** Runs after the question gave the focus back, and not once the screen is gone. */
 function focusLater(isAlive: () => boolean, focus: () => void) {

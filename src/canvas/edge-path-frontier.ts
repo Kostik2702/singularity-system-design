@@ -43,7 +43,7 @@ export class Frontier {
 
   private grow(): void {
     const more = <Numbers extends Float64Array | Int32Array>(array: Numbers): Numbers => {
-      const grown = new (array.constructor as new (n: number) => Numbers)(array.length * 2);
+      const grown = new (array.constructor as new (length: number) => Numbers)(array.length * 2);
 
       grown.set(array);
 

@@ -7,9 +7,8 @@ export function readUiFile(relative: string): string {
   return readFileSync(new URL(relative, import.meta.url), 'utf8');
 }
 
-const tokensCss = readUiFile('./tokens.css');
-
 /** The tokens are read from the same tokens.css that goes into the build. */
+const tokensCss = readUiFile('./tokens.css');
 
 function declarations(block: string): TokenMap {
   const withoutComments = block.replace(/\/\*[\s\S]*?\*\//g, '');
