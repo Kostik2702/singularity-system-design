@@ -135,18 +135,18 @@ async function start(
     }
 
     new MutationObserver(() => {
-      const there = [...document.querySelectorAll('[role=dialog] h2')].some(
+      const isThere = [...document.querySelectorAll('[role=dialog] h2')].some(
         (element) => element.textContent === 'Diagram saved separately',
       );
-      const last = document.documentElement.dataset.apart === '1';
+      const isLast = document.documentElement.dataset.apart === '1';
 
-      if (there === last) {
+      if (isThere === isLast) {
         return;
       }
 
-      document.documentElement.dataset.apart = there ? '1' : '';
+      document.documentElement.dataset.apart = isThere ? '1' : '';
 
-      if (there) {
+      if (isThere) {
         marks.shown.push(performance.now() - marks.input);
       }
     }).observe(document, { childList: true, subtree: true });

@@ -32,11 +32,11 @@ function source() {
 }
 
 /** A screen with the button of a window, a neighbour of it, and a question that may come over everything. */
-function Screen({ load, asked = false }: { load(): Promise<Code>; asked?: boolean }) {
+function Screen({ load, isAsked = false }: { load(): Promise<Code>; isAsked?: boolean }) {
   const [open, setOpen] = useState(false);
 
-  function handleOpenChange(next: boolean) {
-    if (!next) {
+  function handleOpenChange(isNextOpen: boolean) {
+    if (!isNextOpen) {
       setOpen(false);
     }
   }
@@ -57,7 +57,7 @@ function Screen({ load, asked = false }: { load(): Promise<Code>; asked?: boolea
           </Dialog>
         )}
       </LazyWindow>
-      <Dialog open={asked} title="Unsaved changes" actions={<Button>Answer</Button>} />
+      <Dialog open={isAsked} title="Unsaved changes" actions={<Button>Answer</Button>} />
     </>
   );
 }
@@ -209,7 +209,7 @@ describe('another window is open when the answer comes', () => {
       const view = render(<Screen load={loader.load} />);
 
       await userEvent.click(opener());
-      view.rerender(<Screen load={loader.load} asked />);
+      view.rerender(<Screen load={loader.load} isAsked />);
 
       await loader.read(0)[answer]();
       expect(screen.getAllByRole('dialog').map((element) => element.textContent)).toEqual([
@@ -226,7 +226,7 @@ describe('another window is open when the answer comes', () => {
     const view = render(<Screen load={loader.load} />);
 
     await userEvent.click(opener());
-    view.rerender(<Screen load={loader.load} asked />);
+    view.rerender(<Screen load={loader.load} isAsked />);
     const page = vi.fn();
 
     window.addEventListener('keydown', page);
@@ -309,7 +309,7 @@ describe('the code did not come', () => {
       await loader.read(0).fail();
       await focusOnRetry();
       await userEvent.click(retry());
-      view.rerender(<Screen load={loader.load} asked />);
+      view.rerender(<Screen load={loader.load} isAsked />);
 
       await loader.read(1)[answer]();
       expect(screen.getAllByRole('dialog')).toHaveLength(1);

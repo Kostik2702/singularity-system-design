@@ -439,14 +439,14 @@ describe('S-10 the root is changed in the middle of the action: the last one is 
     const [, act, entries] = byLabel(label);
 
     await world.put('project.json', file(FOREIGN, BOTH));
-    let mid = false;
+    let isMidway = false;
 
     one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
-      mid = one.storage.log.some((call) => call.op === 'writeText');
+      isMidway = one.storage.log.some((call) => call.op === 'writeText');
       await world.put('project.json', file(last, BOTH));
     });
     expect(await act(one)).toMatchObject({ ok: true });
-    expect(mid).toBe(true);
+    expect(isMidway).toBe(true);
     expect(await settled(world)).toBe(file(now(last), entries));
     expect(rootOf(one)).toStrictEqual(inWindow(now(last)));
   });

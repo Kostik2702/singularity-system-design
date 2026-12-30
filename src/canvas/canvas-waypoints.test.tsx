@@ -950,13 +950,13 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
     ['nothing', 0, false],
     ['the secondary only', 2, false],
     ['the secondary and the middle', 6, false],
-  ])('goes on only while the left button is down: a move with %s', (_, buttons, goesOn) => {
+  ])('goes on only while the left button is down: a move with %s', (_, buttons, shouldGoOn) => {
     const { store, handle } = start();
 
     move(handle, { x: 240, y: 240 }, { buttons });
-    expect(bends(store)?.[0]).toEqual(goesOn ? { x: 240, y: 240 } : { x: 120, y: 120 });
+    expect(bends(store)?.[0]).toEqual(shouldGoOn ? { x: 240, y: 240 } : { x: 120, y: 120 });
     move(handle, { x: 360, y: 360 });
-    expect(bends(store)?.[0]).toEqual(goesOn ? { x: 360, y: 360 } : { x: 120, y: 120 });
+    expect(bends(store)?.[0]).toEqual(shouldGoOn ? { x: 360, y: 360 } : { x: 120, y: 120 });
   });
 
   it('sends one command per move of the pointer, and none for a button that goes down or up in place', () => {

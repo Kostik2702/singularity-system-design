@@ -52,7 +52,7 @@ afterEach(() => {
 interface Host {
   user: User;
   model: { isBusy: boolean };
-  hold: { on: boolean };
+  hold: { isOn: boolean };
   redraw(): void;
 }
 
@@ -62,8 +62,8 @@ async function open(
   {
     selection = E1,
     language = 'en',
-    strict = false,
-  }: { selection?: ContractSelection; language?: 'en' | 'ru'; strict?: boolean } = {},
+    isStrict = false,
+  }: { selection?: ContractSelection; language?: 'en' | 'ru'; isStrict?: boolean } = {},
 ): Promise<Host> {
   initI18n(language);
   const model = {
@@ -72,7 +72,7 @@ async function open(
     leave: vi.fn(),
     project: { manifest: { name: 'P', schemas: [] } },
   };
-  const hold = { on: false };
+  const hold = { isOn: false };
   const make = () => {
     const props = {
       model,
@@ -87,7 +87,7 @@ async function open(
       selection,
       onSelectionChange: vi.fn(),
       onExit: vi.fn(),
-      isReversalHeld: () => hold.on,
+      isReversalHeld: () => hold.isOn,
     } as unknown as ContractsBranchProps;
     const tree = (
       <AppContextProvider value={fakeAppContext()}>
@@ -97,7 +97,7 @@ async function open(
       </AppContextProvider>
     );
 
-    return strict ? <StrictMode>{tree}</StrictMode> : tree;
+    return isStrict ? <StrictMode>{tree}</StrictMode> : tree;
   };
 
   const view = render(make());
@@ -406,7 +406,7 @@ describe('S-4 опоздавшее нажатие чужого не отменя
     [
       'история удержана',
       (_, host) => {
-        host.hold.on = true;
+        host.hold.isOn = true;
       },
       'Web App',
     ],
@@ -443,7 +443,7 @@ describe('S-4 опоздавшее нажатие чужого не отменя
     [
       'история удержана',
       (_, host) => {
-        host.hold.on = true;
+        host.hold.isOn = true;
       },
       'Shop',
     ],
@@ -1179,7 +1179,7 @@ describe('S-12 шаг не выполнен: объявления нет', () =>
       'история удержана',
       (store, host) => {
         rename(store, { id: 'A' }, 'A2');
-        host.hold.on = true;
+        host.hold.isOn = true;
       },
     ],
     [
@@ -1362,18 +1362,18 @@ describe('S-15 фокус не отнимается и не теряется', (
 
 describe('S-16 вход объявлен позже действия и не затирает его', () => {
   /** a click in the same commit, before the deferred effect of the entry */
-  const early = (click: boolean) => {
-    let done = false;
+  const early = (isClick: boolean) => {
+    let isDone = false;
 
     return function Early() {
       useLayoutEffect(() => {
         const del = document.querySelector<HTMLElement>('[aria-label="Delete contract"]');
 
-        if (!click || done || del === null) {
+        if (!isClick || isDone || del === null) {
           return;
         }
 
-        done = true;
+        isDone = true;
         del.click();
       });
 
@@ -1384,10 +1384,10 @@ describe('S-16 вход объявлен позже действия и не з�
   it.each([
     [true, 'Contract deletedUndo'],
     [false, 'List opened: 1 contract'],
-  ])('удаляет до эффекта: %s -> %s', async (click, text) => {
+  ])('удаляет до эффекта: %s -> %s', async (isClick, text) => {
     initI18n('en');
     const store = titled('A');
-    const Early = early(click);
+    const Early = early(isClick);
 
     render(
       <ContractsScreen
@@ -1408,9 +1408,9 @@ describe('S-16 вход объявлен позже действия и не з�
     );
     await waitFor(() => expect(screen.queryByTestId('contracts-view')).not.toBeNull());
     await waitFor(() => expect(line().textContent).toBe(text));
-    expect(ids(store)).toEqual(click ? [] : ['A']);
+    expect(ids(store)).toEqual(isClick ? [] : ['A']);
 
-    if (!click) {
+    if (!isClick) {
       return;
     }
 
@@ -1433,9 +1433,9 @@ function loadResult(hasDoc: boolean): Parameters<State['settleContractsLoad']>[1
 }
 
 describe('объявление о входе не пропадает', () => {
-  it.each([false, true])('деталь, список, деталь подряд (StrictMode: %s)', async (strict) => {
+  it.each([false, true])('деталь, список, деталь подряд (StrictMode: %s)', async (isStrict) => {
     const store = titled('A', 'B');
-    const { user } = await open(store, { strict });
+    const { user } = await open(store, { isStrict });
 
     expect(line().textContent).toBe('List opened: 2 contracts');
 

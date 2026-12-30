@@ -136,8 +136,8 @@ export class Calls {
             throw new StorageError('io', `broken ${entry}`, { path: file });
           }
 
-          const erases = /^(writeText|remove) .*\.contracts\.json$/.test(entry);
-          const lay = erases ? await inner.readBytes(file).catch(() => null) : null;
+          const isErasing = /^(writeText|remove) .*\.contracts\.json$/.test(entry);
+          const lay = isErasing ? await inner.readBytes(file).catch(() => null) : null;
           const done: unknown = await method.call(target, file, ...rest);
 
           if (lay !== null) {
@@ -193,14 +193,14 @@ export async function createRoom(options: RoomOptions = {}) {
   const calls = new Calls();
   /** Every message shown, in order; the same one that stays is one. */
   const shown: { kind: string; path?: string; hasDropped?: boolean }[] = [];
-  let auto = autosave;
+  let isAutosaveOn = autosave;
   /** A window over the folder: opened again, it is a new session of the schema. */
   const start = async () => {
     const { project } = await world.open();
     const session = createProjectSession({
       storage: calls.wrap(disk, world.dir),
       initial: project,
-      isAutosaveOn: () => auto,
+      isAutosaveOn: () => isAutosaveOn,
       onLeave: () => {},
     });
     let last: unknown = null;
@@ -243,8 +243,8 @@ export async function createRoom(options: RoomOptions = {}) {
     editor,
     dispatch,
     settled,
-    autosave: (on: boolean) => {
-      auto = on;
+    autosave: (isOn: boolean) => {
+      isAutosaveOn = isOn;
     },
     async restart() {
       session.dispose();

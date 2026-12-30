@@ -263,10 +263,10 @@ function expectNamesApart(ids: string[]) {
     for (let index = i + 1; index < boxes.length; index++) {
       const [point, other] = [boxes[i]!, boxes[index]!];
       const isAcross = point.left < other.right && other.left < point.right;
-      const crossing = isAcross && point.top < other.bottom && other.top < point.bottom;
+      const isCrossing = isAcross && point.top < other.bottom && other.top < point.bottom;
 
       expect(
-        crossing,
+        isCrossing,
         `${point.id} (${point.top}..${point.bottom}) and ${other.id} (${other.top}..${other.bottom})`,
       ).toBe(false);
     }

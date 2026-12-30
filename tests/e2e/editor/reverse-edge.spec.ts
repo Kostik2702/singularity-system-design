@@ -181,14 +181,16 @@ test.describe('SSD-734: разворот связи', () => {
     await expect(reverseButton(page)).toHaveAttribute('aria-disabled', 'true');
     await expect(reverseButton(page)).toHaveAccessibleDescription(hint);
     await expect(byTestId(page, 'inspector-reverse-loop')).toHaveText(hint);
-    let reached = false;
+    let isReached = false;
 
-    for (let i = 0; i < 60 && !reached; i += 1) {
+    for (let i = 0; i < 60 && !isReached; i += 1) {
       await page.keyboard.press('Tab');
-      reached = await reverseButton(page).evaluate((element) => element === document.activeElement);
+      isReached = await reverseButton(page).evaluate(
+        (element) => element === document.activeElement,
+      );
     }
 
-    expect(reached, 'Tab дошёл до кнопки').toBe(true);
+    expect(isReached, 'Tab дошёл до кнопки').toBe(true);
     const before = await byTestId(page, 'canvas-edge').evaluateAll((elements) =>
       elements.map((element) => element.getAttribute('aria-label')),
     );

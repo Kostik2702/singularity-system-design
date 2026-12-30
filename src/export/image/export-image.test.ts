@@ -281,15 +281,15 @@ describe('exportElementToPng', () => {
 // without a rejection branch on `decode` the export would never end
 describe('the answers of the browser about the picture', () => {
   const settledFlag = (promise: Promise<unknown>): (() => boolean) => {
-    let settled = false;
+    let isSettled = false;
 
     void promise
       .finally(() => {
-        settled = true;
+        isSettled = true;
       })
       .catch(() => {});
 
-    return () => settled;
+    return () => isSettled;
   };
 
   it('a refusal to decode is an export error with the cause, and nothing is drawn', async () => {

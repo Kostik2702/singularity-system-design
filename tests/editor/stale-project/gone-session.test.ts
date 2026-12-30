@@ -91,32 +91,32 @@ async function placeIn(world: World, relativePath: string) {
 }
 
 describe.each(KINDS)('SSD-796 and a loss: the entry of Y names x.json: %s', (kind) => {
-  /** Y opened, then its entry put to the file of X; `there`: its own file stays. */
-  const point = async (seat: Seat, there: boolean) => {
+  /** Y opened, then its entry put to the file of X; `isThere`: its own file stays. */
+  const point = async (seat: Seat, isThere: boolean) => {
     await seat.world.edit((all) =>
       all.map((listedEntry) =>
         listedEntry.id === SCHEMA_Y.id ? { ...listedEntry, file: SCHEMA_X.file } : listedEntry,
       ),
     );
 
-    if (!there) {
+    if (!isThere) {
       await seat.world.remove(SCHEMA_Y.file);
     }
 
     return seat.world.get(SCHEMA_X.file);
   };
 
-  it.each([true, false])('Y is closed (y.json there: %s)', async (there) => {
+  it.each([true, false])('Y is closed (y.json there: %s)', async (isThere) => {
     const seat = await sit(kind);
-    const textX = await point(seat, there);
+    const textX = await point(seat, isThere);
 
     expect(await seat.session.rename(SCHEMA_Z.id, 'Новая')).toEqual({ ok: true });
     expect([...seat.list()].sort()).toEqual(
-      (there ? [SCHEMA_X.id, SCHEMA_Y.id, SCHEMA_Z.id] : [SCHEMA_X.id, SCHEMA_Z.id]).sort(),
+      (isThere ? [SCHEMA_X.id, SCHEMA_Y.id, SCHEMA_Z.id] : [SCHEMA_X.id, SCHEMA_Z.id]).sort(),
     );
     expect(seat.snap().notice).toBeNull();
 
-    if (there) {
+    if (isThere) {
       await seat.select(SCHEMA_Y.id);
       expect(seat.open()).toBe(SCHEMA_Y.id);
     }
@@ -124,25 +124,25 @@ describe.each(KINDS)('SSD-796 and a loss: the entry of Y names x.json: %s', (kin
     expect(await seat.world.get(SCHEMA_X.file)).toBe(textX);
     await seat.world.healthy();
   });
-  it.each([true, false])('Y is open without edits (y.json there: %s)', async (there) => {
+  it.each([true, false])('Y is open without edits (y.json there: %s)', async (isThere) => {
     const seat = await sit(kind);
 
     await seat.select(SCHEMA_Y.id);
-    const textX = await point(seat, there);
+    const textX = await point(seat, isThere);
 
     expect(await seat.session.rename(SCHEMA_Z.id, 'Новая')).toEqual({ ok: true });
     expect(seat.open()).toBe(SCHEMA_Y.id);
     expect(seat.list()).toContain(SCHEMA_Y.id);
     await seat.select(SCHEMA_X.id);
-    expect(seat.list().includes(SCHEMA_Y.id)).toBe(there);
+    expect(seat.list().includes(SCHEMA_Y.id)).toBe(isThere);
     expect(await seat.world.get(SCHEMA_X.file)).toBe(textX);
     await seat.world.healthy();
   });
-  it.each([true, false])('Y is open with edits (y.json there: %s)', async (there) => {
+  it.each([true, false])('Y is open with edits (y.json there: %s)', async (isThere) => {
     const seat = await sit(kind);
 
     await seat.select(SCHEMA_Y.id);
-    const textX = await point(seat, there);
+    const textX = await point(seat, isThere);
     const place = await seat.edit();
 
     expect(seat.snap().session!.persistence.status).toBe('saved');
@@ -177,7 +177,7 @@ interface Harm {
 
 interface Step {
   listed: string[];
-  wrote: boolean;
+  hasWritten: boolean;
 }
 
 /** A schema that was taken comes back as it was, unless its id or its file is taken. */
@@ -307,13 +307,13 @@ async function insideStep({ seat, one, steps }: Walk): Promise<boolean> {
   return false;
 }
 
-async function expectListFollows(walk: WalkMet, { listed, wrote }: Step): Promise<void> {
+async function expectListFollows(walk: WalkMet, { listed, hasWritten }: Step): Promise<void> {
   const { seat, steps, met } = walk;
   const why = steps.join(' | ');
   const disk = await idsOnDisk(seat.world);
   const open = seat.open();
 
-  if (wrote) {
+  if (hasWritten) {
     const away = open !== null && !disk.includes(open) ? [open] : [];
 
     met.left += listed.filter((id) => !seat.list().includes(id)).length;
@@ -361,10 +361,10 @@ describe('a walk of two programs: after every write the list is that of project.
       }
 
       const listed = seat.list();
-      const wrote = await insideStep(walk);
+      const hasWritten = await insideStep(walk);
 
       await until(() => expect(seat.snap().isBusy).toBe(false));
-      await expectListFollows(walk, { listed, wrote });
+      await expectListFollows(walk, { listed, hasWritten });
     }
   });
 });

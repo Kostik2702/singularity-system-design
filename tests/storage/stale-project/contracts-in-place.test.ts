@@ -68,7 +68,7 @@ async function start() {
 
 describe('S-29 the contracts are erased right after the write: the save puts them there again', () => {
   interface DropCase {
-    goneBefore: boolean;
+    isGoneBefore: boolean;
     act: (world: World) => Promise<unknown>;
     more: string[];
   }
@@ -77,7 +77,7 @@ describe('S-29 the contracts are erased right after the write: the save puts the
     [
       'the entry is dropped and the contracts are erased',
       {
-        goneBefore: false,
+        isGoneBefore: false,
         act: async (world) => {
           await dropX(world);
           await world.remove(CONTRACTS_PATH_X);
@@ -88,7 +88,7 @@ describe('S-29 the contracts are erased right after the write: the save puts the
     [
       'the entry is dropped and the contracts are renamed to a copy',
       {
-        goneBefore: false,
+        isGoneBefore: false,
         act: async (world) => {
           await dropX(world);
           await world.move(CONTRACTS_PATH_X, BACKUP);
@@ -98,12 +98,12 @@ describe('S-29 the contracts are erased right after the write: the save puts the
     ],
     [
       'the entry was gone before, the contracts are erased',
-      { goneBefore: true, act: (world) => world.remove(CONTRACTS_PATH_X), more: [] },
+      { isGoneBefore: true, act: (world) => world.remove(CONTRACTS_PATH_X), more: [] },
     ],
-  ])('%s', async (_label, { goneBefore, act, more }) => {
+  ])('%s', async (_label, { isGoneBefore, act, more }) => {
     const { world, one, first } = await start();
 
-    if (goneBefore) {
+    if (isGoneBefore) {
       await dropX(world);
     }
 
@@ -473,7 +473,7 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
 
   it.each(rows.flatMap((row) => ACTS.map((act) => [row[0], act[0], { row, act }] as const)))(
     '%s: %s',
-    async (_label, _action, { row: [, inRepeat, code, written], act: [, act, mark] }) => {
+    async (_label, _action, { row: [, inRepeat, code, isWritten], act: [, act, mark] }) => {
       const { world, one, first } = await start();
 
       afterWrite(one, async () => {
@@ -485,13 +485,13 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
       // `isRepeated`: another program had a hand in it, so the session trusts nothing it knew
       expect(result).toMatchObject({
         ok: false,
-        isWritten: written,
+        isWritten,
         isRepeated: true,
         error: { code },
       });
-      const there = await isMarked(world, mark);
+      const isThere = await isMarked(world, mark);
 
-      expect(there).toBe(written);
+      expect(isThere).toBe(isWritten);
 
       // no half of it is told lost: x.json is of X, or the path is another's
       if (code !== 'contracts_path_conflict') {
@@ -597,7 +597,7 @@ describe('a refusal of the first pass is no refusal of a repeat', () => {
   interface FailedWriteCase {
     arrange: (world: World, one: Window) => Promise<unknown>;
     code: string;
-    written: boolean;
+    isWritten: boolean;
   }
 
   it.each<[string, FailedWriteCase]>([
@@ -606,7 +606,7 @@ describe('a refusal of the first pass is no refusal of a repeat', () => {
       {
         arrange: async (_, one) => one.storage.break('writeText', CONTRACTS_PATH_X),
         code: 'io',
-        written: false,
+        isWritten: false,
       },
     ],
     [
@@ -614,7 +614,7 @@ describe('a refusal of the first pass is no refusal of a repeat', () => {
       {
         arrange: async (world) => world.put('project.json', '{oops'),
         code: 'manifest_unreadable',
-        written: false,
+        isWritten: false,
       },
     ],
     [
@@ -622,7 +622,7 @@ describe('a refusal of the first pass is no refusal of a repeat', () => {
       {
         arrange: async (_, one) => one.storage.break('writeText', 'project.json'),
         code: 'io',
-        written: true,
+        isWritten: true,
       },
     ],
     [
@@ -630,10 +630,10 @@ describe('a refusal of the first pass is no refusal of a repeat', () => {
       {
         arrange: (world) => world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_Z.id, 'z'))),
         code: 'schema_mismatch',
-        written: false,
+        isWritten: false,
       },
     ],
-  ])('%s', async (_label, { arrange, code, written }) => {
+  ])('%s', async (_label, { arrange, code, isWritten }) => {
     for (const act of [
       (one: Window) => one.contracts(SCHEMA_X.id, '/edit'),
       (one: Window) => one.startOver(SCHEMA_X.id, CONTRACTS_PATH_X),
@@ -643,7 +643,7 @@ describe('a refusal of the first pass is no refusal of a repeat', () => {
       await arrange(world, one);
       const result = await act(one);
 
-      expect(result).toMatchObject({ ok: false, isWritten: written, error: { code } });
+      expect(result).toMatchObject({ ok: false, isWritten, error: { code } });
       expect(result).not.toHaveProperty('isRepeated');
     }
   });

@@ -41,7 +41,7 @@ function run(store: EditorStore, command: EditorCommand) {
 interface ScopeCase {
   scope: HistoryScope | null;
   ids: string[];
-  expected: boolean;
+  isExpected: boolean;
 }
 
 interface ContractAddress {
@@ -95,7 +95,7 @@ interface Case {
   command: EditorCommand;
   doc?: ContractsFile;
   /** Does the number of contracts of an edge change, so that the index of the schema is a part of the step? */
-  schema: boolean;
+  isSchemaStep: boolean;
   scope: string[];
 }
 
@@ -103,19 +103,19 @@ const CASES: Case[] = [
   {
     name: 'addContract',
     command: { type: 'addContract', edgeId: 'web', contract: http('h3', { title: 'New' }) },
-    schema: true,
+    isSchemaStep: true,
     scope: ['web'],
   },
   {
     name: 'setContractValue',
     command: setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'Renamed'),
-    schema: false,
+    isSchemaStep: false,
     scope: ['web'],
   },
   {
     name: 'removeContract',
     command: { type: 'removeContract', edgeId: 'web', contractId: 'h1' },
-    schema: true,
+    isSchemaStep: true,
     scope: ['web'],
   },
   {
@@ -128,13 +128,13 @@ const CASES: Case[] = [
       titleSuffix: '(copy)',
       queueNameSuffix: 'Copy',
     },
-    schema: true,
+    isSchemaStep: true,
     scope: ['web'],
   },
   {
     name: 'moveContract',
     command: { type: 'moveContract', edgeId: 'web', contractId: 'h1', to: 1 },
-    schema: false,
+    isSchemaStep: false,
     scope: ['web'],
   },
   {
@@ -146,7 +146,7 @@ const CASES: Case[] = [
       path: ['payload'],
       part: createField('p3'),
     },
-    schema: false,
+    isSchemaStep: false,
     scope: ['out', 'in'],
   },
   {
@@ -158,7 +158,7 @@ const CASES: Case[] = [
       path: ['payload'],
       partId: 'p1',
     },
-    schema: false,
+    isSchemaStep: false,
     scope: ['in', 'out'],
   },
   {
@@ -171,14 +171,14 @@ const CASES: Case[] = [
       partId: 'p2',
       to: 0,
     },
-    schema: false,
+    isSchemaStep: false,
     scope: ['out', 'in'],
   },
   {
     name: 'joinQueueMessage',
     doc: joinable(),
     command: { type: 'joinQueueMessage', edgeId: 'in', contractId: 'b' },
-    schema: false,
+    isSchemaStep: false,
     scope: ['in'],
   },
   {
@@ -190,13 +190,13 @@ const CASES: Case[] = [
       source: { edgeId: 'out', contractId: 'a' },
       role: 'publishes',
     },
-    schema: true,
+    isSchemaStep: true,
     scope: ['pay'],
   },
 ];
 
 describe('contract commands: one history entry with the parts they change (criterion 1)', () => {
-  it.each(CASES)('$name', ({ command, doc, schema, scope }) => {
+  it.each(CASES)('$name', ({ command, doc, isSchemaStep, scope }) => {
     const { store } = readyStore(doc ?? contractsDoc());
     const before = written(store);
     const revs = [store.getState().schemaRevision, store.getState().contractsRevision];
@@ -206,11 +206,11 @@ describe('contract commands: one history entry with the parts they change (crite
     const state = store.getState();
 
     expect(state.contractsRevision).not.toBe(revs[1]);
-    expect(state.schemaRevision !== revs[0]).toBe(schema);
+    expect(state.schemaRevision !== revs[0]).toBe(isSchemaStep);
     expect(after.contracts).not.toBe(before.contracts);
-    expect(after.schema !== before.schema).toBe(schema);
+    expect(after.schema !== before.schema).toBe(isSchemaStep);
     expect(state.hasUnsavedContracts).toBe(true);
-    expect(state.hasUnsavedSchema).toBe(schema);
+    expect(state.hasUnsavedSchema).toBe(isSchemaStep);
     expect(state.isDirty).toBe(true);
     expect(state.undoScope?.kind).toBe('contracts');
     expect([...scopeEdges(state.undoScope)].sort()).toEqual([...scope].sort());
@@ -389,29 +389,29 @@ describe('the scope of a step (criterion 3)', () => {
   const SCHEMA: HistoryScope = { kind: 'schema' };
 
   it.each<[string, ScopeCase]>([
-    ['no step', { scope: null, ids: ['e1'], expected: false }],
-    ['a schema step, any edges', { scope: SCHEMA, ids: ['e1'], expected: false }],
-    ['a schema step, no edges', { scope: SCHEMA, ids: [], expected: false }],
+    ['no step', { scope: null, ids: ['e1'], isExpected: false }],
+    ['a schema step, any edges', { scope: SCHEMA, ids: ['e1'], isExpected: false }],
+    ['a schema step, no edges', { scope: SCHEMA, ids: [], isExpected: false }],
     [
       'an edge of the selection is in the scope',
-      { scope: contracts('e1'), ids: ['e1'], expected: true },
+      { scope: contracts('e1'), ids: ['e1'], isExpected: true },
     ],
-    ['another edge', { scope: contracts('e1'), ids: ['e2'], expected: false }],
+    ['another edge', { scope: contracts('e1'), ids: ['e2'], isExpected: false }],
     [
       'the scope has several edges, one of them is selected',
-      { scope: contracts('e1', 'e2'), ids: ['e2'], expected: true },
+      { scope: contracts('e1', 'e2'), ids: ['e2'], isExpected: true },
     ],
     [
       'a chain: any of its two edges',
-      { scope: contracts('e2'), ids: ['e1', 'e2'], expected: true },
+      { scope: contracts('e2'), ids: ['e1', 'e2'], isExpected: true },
     ],
     [
       'a chain: none of its two edges',
-      { scope: contracts('e3'), ids: ['e1', 'e2'], expected: false },
+      { scope: contracts('e3'), ids: ['e1', 'e2'], isExpected: false },
     ],
-    ['nothing selected', { scope: contracts('e1'), ids: [], expected: false }],
-  ])('scopeIn: %s', (_name, { scope, ids, expected }) => {
-    expect(isInScope(scope, ids)).toBe(expected);
+    ['nothing selected', { scope: contracts('e1'), ids: [], isExpected: false }],
+  ])('scopeIn: %s', (_name, { scope, ids, isExpected }) => {
+    expect(isInScope(scope, ids)).toBe(isExpected);
   });
 
   it('scopeOf: a schema command is the schema, whatever the patches', () => {

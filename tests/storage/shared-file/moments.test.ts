@@ -194,7 +194,7 @@ describe('S-19 another project in the folder, with a shared file of its own', ()
   it.each([
     ['with an owner', true],
     ['gone', false],
-  ])('the shared file is %s: project_mismatch, no sheet is read', async (_, there) => {
+  ])('the shared file is %s: project_mismatch, no sheet is read', async (_, isThere) => {
     const world = await broken();
 
     await putContracts(world, SCHEMA_Y);
@@ -209,7 +209,7 @@ describe('S-19 another project in the folder, with a shared file of its own', ()
       }),
     );
 
-    if (!there) {
+    if (!isThere) {
       await put(world, null);
     }
 

@@ -185,14 +185,14 @@ for (const screen of screens) {
     await expect(dialogs(page)).toHaveCount(0);
     await expect(button).toBeFocused();
     // the second window is there in the same frame as the click: no layer and no waiting
-    const sameFrame = await button.evaluate(async (element, id) => {
+    const isSameFrame = await button.evaluate(async (element, id) => {
       (element as HTMLElement).click();
       await Promise.resolve();
 
       return document.querySelector(`[data-testid=${id}]`) !== null;
     }, `${screen.window}-dialog`);
 
-    expect(sameFrame).toBe(true);
+    expect(isSameFrame).toBe(true);
     await expect(testWindow).toBeVisible();
     expect(file.count).toBe(1);
   });

@@ -8,7 +8,7 @@ import { createContractsMarkdown } from '@/export/contracts';
 import { RU_LABELS } from '@/export/contracts/labels.fixture';
 
 interface Spec {
-  queues: { id: string; edgeId: string; contractIds: string[]; noEntry?: boolean }[];
+  queues: { id: string; edgeId: string; contractIds: string[]; hasNoEntry?: boolean }[];
 }
 
 function render(spec: Spec) {
@@ -24,7 +24,7 @@ function render(spec: Spec) {
   }));
   const names: string[] = [];
   const entries = spec.queues
-    .filter((queue) => queue.noEntry !== true)
+    .filter((queue) => queue.hasNoEntry !== true)
     .map((queue, queueIndex) => {
       const list = queue.contractIds.map((contractId, i) => {
         const name = `Msg${queueIndex}x${i}`; // no '_' : a heading escapes it
@@ -143,8 +143,8 @@ describe('SSD-546: prototype-like ids in the contracts export', () => {
     expectConsistent(
       {
         queues: [
-          { id: 'q1', edgeId: 'constructor', contractIds: [], noEntry: true },
-          { id: 'q2', edgeId: 'toString', contractIds: [], noEntry: true },
+          { id: 'q1', edgeId: 'constructor', contractIds: [], hasNoEntry: true },
+          { id: 'q2', edgeId: 'toString', contractIds: [], hasNoEntry: true },
           { id: 'q3', edgeId: 'e3', contractIds: ['a'] },
         ],
       },

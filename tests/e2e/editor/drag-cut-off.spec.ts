@@ -406,7 +406,7 @@ const STARTS: [string, Button[], boolean][] = [
   ['the secondary, then the left', ['right', 'left'], false],
 ];
 
-for (const [name, buttons, pans] of STARTS) {
+for (const [name, buttons, shouldPan] of STARTS) {
   test(`S-8 no drag begins with ${name}`, async ({ page }) => {
     await openEmptySheet(page);
     await sheetWithBend(page);
@@ -430,7 +430,7 @@ for (const [name, buttons, pans] of STARTS) {
     }
 
     expect(await line()).toBe(before);
-    expect(sheetShift(sheet, await sheetAt(page))).toEqual(pans ? [96, 48] : [0, 0]);
+    expect(sheetShift(sheet, await sheetAt(page))).toEqual(shouldPan ? [96, 48] : [0, 0]);
     await pressUndo(page);
     // the only step left is the bend itself: one undo takes it out of the line
     await expect.poll(line).not.toBe(before);

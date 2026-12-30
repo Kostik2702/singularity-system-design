@@ -218,7 +218,7 @@ test.describe('Редактор: операции на листе', () => {
     await expect(edges(page)).toHaveCount(1);
 
     const types: EdgeType[] = ['http', 'async', 'websocket', 'grpc', 'data', 'generic'];
-    const looks = new Map<EdgeType, { dash: string; start: boolean; end: boolean }>();
+    const looks = new Map<EdgeType, { dash: string; hasStart: boolean; hasEnd: boolean }>();
 
     for (const type of types) {
       await selectEdgeVia(page, first, 'Beta');
@@ -231,8 +231,8 @@ test.describe('Редактор: операции на листе', () => {
         .first()
         .evaluate((element) => ({
           dash: getComputedStyle(element).strokeDasharray,
-          start: !!element.getAttribute('marker-start'),
-          end: !!element.getAttribute('marker-end'),
+          hasStart: !!element.getAttribute('marker-start'),
+          hasEnd: !!element.getAttribute('marker-end'),
         }));
 
       looks.set(type, look);
@@ -248,10 +248,10 @@ test.describe('Редактор: операции на листе', () => {
 
     // every type has an arrow at the end; at the start (two-way) at least one type has one, but not all
     for (const type of types) {
-      expect(looks.get(type)!.end, `${type} marker-end`).toBe(true);
+      expect(looks.get(type)!.hasEnd, `${type} marker-end`).toBe(true);
     }
 
-    const both = types.filter((typeName) => looks.get(typeName)!.start);
+    const both = types.filter((typeName) => looks.get(typeName)!.hasStart);
 
     expect(both.length).toBeGreaterThan(0);
     expect(both.length).toBeLessThan(types.length);

@@ -382,7 +382,7 @@ describe('S-4: the export stands over X, the queue goes on', () => {
 });
 
 describe('S-5: Y cannot be read, the name of W is being written', () => {
-  it.each([false, true])('V chosen after Y: %s', async (third) => {
+  it.each([false, true])('V chosen after Y: %s', async (isThirdChosen) => {
     const world = await four();
     const read = world.stop('readText', world.fileOf[world.y]!);
 
@@ -392,13 +392,13 @@ describe('S-5: Y cannot be read, the name of W is being written', () => {
 
     void world.session.rename(world.w, 'W2');
 
-    if (third) {
+    if (isThirdChosen) {
       world.session.select(world.v);
     }
 
     read.fail();
     await arrive(name, 'the name of W');
-    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: third });
+    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: isThirdChosen });
     expect(world.now().notice).toMatchObject({ kind: 'load', name: 'Y' });
     const from = world.seen.length;
 
@@ -407,10 +407,14 @@ describe('S-5: Y cannot be read, the name of W is being written', () => {
     const early = world.seen.slice(from).filter((state) => state.session?.schemaId === world.x);
 
     expect(new Set(early.map((state) => state.isSwitching))).toEqual(
-      new Set(third ? [true] : [false]),
+      new Set(isThirdChosen ? [true] : [false]),
     );
-    expect(world.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: !third });
-    expect(world.open()).toBe(third ? world.v : world.x);
+    expect(world.now()).toMatchObject({
+      isBusy: false,
+      isSwitching: false,
+      isMissed: !isThirdChosen,
+    });
+    expect(world.open()).toBe(isThirdChosen ? world.v : world.x);
     expect((await world.onDisk()).join()).toBe('X,Y,W2,V');
   });
 });
@@ -867,14 +871,14 @@ describe('"To the projects" while X is written by the answer "Save" (SSD-959)', 
 describe('the window of the app is closed while Y is read (SSD-959)', () => {
   it('Y opens, nothing hangs', async () => {
     const { world, read } = await readingY();
-    let flushed = false;
+    let isFlushed = false;
 
     void world.session.unsavedWork.flush().then(() => {
-      flushed = true;
+      isFlushed = true;
     });
     read.release();
     await calm();
-    expect(flushed).toBe(true);
+    expect(isFlushed).toBe(true);
     expect(world.open()).toBe(world.y);
     expect(world.now()).toMatchObject({ isBusy: false, isSwitching: false, leaveQuestion: null });
   });

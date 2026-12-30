@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 function quiet(id: string | null) {
-  return { open: id, loading: false, notice: null };
+  return { open: id, isLoading: false, notice: null };
 }
 
 type App = Awaited<ReturnType<typeof open>>;
@@ -153,7 +153,7 @@ describe('S-5 X has been read while Y is being read', () => {
     for (const read of order(app.heldX, heldY)) {
       if (read === null) {
         await calm();
-        expect(app.now()).toEqual({ open: null, loading: true, notice: null });
+        expect(app.now()).toEqual({ open: null, isLoading: true, notice: null });
       } else {
         read.release();
       }
@@ -163,7 +163,7 @@ describe('S-5 X has been read while Y is being read', () => {
 
     expect(app.openings).toEqual([CONTRACTS_PATH_Y.id]);
     expect(app.now()).toEqual(quiet(CONTRACTS_PATH_Y.id));
-    expect(app.states.filter((seen) => seen.open === null && !seen.loading)).toEqual([]);
+    expect(app.states.filter((seen) => seen.open === null && !seen.isLoading)).toEqual([]);
   });
 });
 
@@ -230,13 +230,13 @@ describe('S-6 the action of the user failed, X opens after it', () => {
 
     await arrive(held, what);
     await app.xEnds();
-    expect(app.now()).toEqual({ open: null, loading: true, notice: null });
+    expect(app.now()).toEqual({ open: null, isLoading: true, notice: null });
 
     held.fail();
     await calm();
 
     expect(app.openings).toEqual([CONTRACTS_PATH_X.id]);
-    expect(app.now()).toEqual({ open: CONTRACTS_PATH_X.id, loading: false, notice });
+    expect(app.now()).toEqual({ open: CONTRACTS_PATH_X.id, isLoading: false, notice });
     // the reason of the refusal goes with it
     expect(app.session.getSnapshot().notice).toMatchObject({ error: { code: 'io' } });
     expect(app.disk.readsOf('/x.json')).toBe(1);
@@ -260,7 +260,7 @@ describe('S-7 X has been read during a rename', () => {
 
     await app.xEnds();
     expect(app.openings).toEqual([]);
-    expect(app.now()).toEqual({ open: null, loading: true, notice: null });
+    expect(app.now()).toEqual({ open: null, isLoading: true, notice: null });
 
     write.release();
     expect(await renaming).toEqual({ ok: true });
@@ -307,7 +307,7 @@ it('S-10 X was clicked twice while it is being read', async () => {
   app.session.select(CONTRACTS_PATH_X.id);
   app.session.select(CONTRACTS_PATH_X.id);
   await calm();
-  expect(app.now()).toEqual({ open: null, loading: true, notice: null });
+  expect(app.now()).toEqual({ open: null, isLoading: true, notice: null });
   await app.xEnds();
   expect(app.now()).toEqual(quiet(CONTRACTS_PATH_X.id));
   app.addServiceNode();
@@ -344,7 +344,7 @@ it('S-12 X could not be read, the user clicked it', async () => {
   const app = await open();
 
   await app.xFails();
-  expect(app.now()).toEqual({ open: null, loading: false, notice: 'load X' });
+  expect(app.now()).toEqual({ open: null, isLoading: false, notice: 'load X' });
   await app.choose(CONTRACTS_PATH_X.id);
 
   expect(app.now()).toEqual(quiet(CONTRACTS_PATH_X.id));
@@ -393,14 +393,14 @@ describe('S-13 X was deleted while it is being read', () => {
     if (write !== null) {
       await arrive(write, 'project.json');
       await app.xEnds();
-      expect(app.now()).toEqual({ open: null, loading: true, notice: null });
+      expect(app.now()).toEqual({ open: null, isLoading: true, notice: null });
       write.release();
     }
 
     if (neighbour !== null) {
       await calm();
       expect(neighbour.reached(), 'Y is being read').toBe(true);
-      expect(app.now()).toEqual({ open: null, loading: true, notice: null });
+      expect(app.now()).toEqual({ open: null, isLoading: true, notice: null });
 
       if (name === 'X and an unreadable Y') {
         neighbour.fail();
@@ -461,7 +461,7 @@ describe('S-14 X could not be read', () => {
         app.session.select(CONTRACTS_PATH_Y.id);
         await arrive(heldY, 'the read of Y');
         await app.xFails();
-        expect(app.now()).toEqual({ open: null, loading: true, notice: null });
+        expect(app.now()).toEqual({ open: null, isLoading: true, notice: null });
         heldY.fail();
         await calm();
       },
@@ -482,7 +482,7 @@ describe('S-14 X could not be read', () => {
 
         await arrive(write, 'project.json');
         await app.xFails();
-        expect(app.now()).toEqual({ open: null, loading: true, notice: null });
+        expect(app.now()).toEqual({ open: null, isLoading: true, notice: null });
         write.release();
         expect(await renaming).toEqual({ ok: true });
         await calm();
@@ -495,7 +495,7 @@ describe('S-14 X could not be read', () => {
     const app = await open();
 
     await go(app);
-    expect(app.now()).toEqual({ open: opened, loading: false, notice });
+    expect(app.now()).toEqual({ open: opened, isLoading: false, notice });
     const about = (name: string | null) => name === 'load X' || name === 'load New';
     const shown = app.states.map((seen) => seen.notice).filter(about);
 
@@ -549,12 +549,12 @@ describe('S-16 the user does nothing', () => {
 
     await app.xEnds();
 
-    expect(app.now()).toEqual({ open: CONTRACTS_PATH_X.id, loading: false, notice });
+    expect(app.now()).toEqual({ open: CONTRACTS_PATH_X.id, isLoading: false, notice });
     expect(app.openings).toEqual([CONTRACTS_PATH_X.id]);
     expect(app.unsaved()).toBe(false);
     // the late read costs one read of the file of X and nothing else
     expect(app.disk.log).toEqual([{ op: 'readText', path: `${DIR}/${CONTRACTS_PATH_X.file}` }]);
-    expect(app.states.filter((seen) => seen.open === null && !seen.loading)).toEqual([]);
+    expect(app.states.filter((seen) => seen.open === null && !seen.isLoading)).toEqual([]);
   });
 });
 
@@ -563,12 +563,12 @@ it('S-17 Y failed, and X that opened then has lost edges at a note (G-15)', asyn
 
   app.disk.failOn('readText', '/y.json', 1);
   await app.choose(CONTRACTS_PATH_Y.id);
-  expect(app.now()).toEqual({ open: null, loading: true, notice: 'load Y' });
+  expect(app.now()).toEqual({ open: null, isLoading: true, notice: 'load Y' });
   await app.xEnds();
   // both are told: the bar of the opening does not replace the refusal
   expect(app.now()).toEqual({
     open: CONTRACTS_PATH_X.id,
-    loading: false,
+    isLoading: false,
     notice: 'dropped 2 + load Y',
   });
 });
@@ -588,13 +588,13 @@ describe('S-18 leaving does not wait for the read of X', () => {
 
   it('the window is closed', async () => {
     const app = await open();
-    let ended = false;
+    let isEnded = false;
 
     void app.session.unsavedWork.flush().then(() => {
-      ended = true;
+      isEnded = true;
     });
     await calm();
-    expect(ended).toBe(true);
+    expect(isEnded).toBe(true);
     expect(app.session.unsavedWork.hasUnsavedChanges()).toBe(false);
     await app.xEnds();
     expect(app.disk.writes()).toBe(0);

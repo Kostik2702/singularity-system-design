@@ -288,11 +288,11 @@ describe('P1 controls (positive)', () => {
 describe('Q1-Q3 the write queue', () => {
   it('Q1 T added between two queued writes of C: the first passes, the second refuses, C keeps the first', async () => {
     const world = await createWorld();
-    let fired = false;
+    let hasFired = false;
 
     world.adapter.after = async (filePath) => {
-      if (!fired && path.resolve(filePath) === path.resolve(world.contractsAbsolutePath)) {
-        fired = true;
+      if (!hasFired && path.resolve(filePath) === path.resolve(world.contractsAbsolutePath)) {
+        hasFired = true;
         // the outside writer steps in right after write 1 of C
         await addOnDisk(world, { id: 'sch_ext', file: world.contractsFile });
       }
@@ -307,7 +307,7 @@ describe('Q1-Q3 the write queue', () => {
     const p2 = writeOurs(world); // queued with the same stale project
     const [r1, r2] = await Promise.all([p1, p2]);
 
-    expect(fired).toBe(true);
+    expect(hasFired).toBe(true);
     expect(r1.ok).toBe(true);
     expect(r2.ok).toBe(false);
     expect((r2 as { error: unknown }).error).toMatchObject({
@@ -362,14 +362,14 @@ describe('Q1-Q3 the write queue', () => {
   it('Q3 the T entry arrives during a queued saveSchema (stamp merges it), the next C write of the stale project refuses', async () => {
     const world = await createWorld();
     const schema = ok(await loadSchema(world.adapter, world.project, world.schemaId));
-    let fired = false;
+    let hasFired = false;
 
     world.adapter.after = async (filePath) => {
       if (
-        !fired &&
+        !hasFired &&
         path.resolve(filePath) === path.resolve(path.join(world.dir, world.schemaFile))
       ) {
-        fired = true;
+        hasFired = true;
         await addOnDisk(world, { id: 'sch_ext', file: world.contractsFile });
       }
     };
@@ -382,7 +382,7 @@ describe('Q1-Q3 the write queue', () => {
     const absent = writeAbsent(world);
     const [schemaResult, contractsResult] = await Promise.all([schemaFile, absent]);
 
-    expect(fired).toBe(true);
+    expect(hasFired).toBe(true);
     expect(schemaResult.ok).toBe(true);
     expect(contractsResult.ok).toBe(false);
     expect(await readOr(world.contractsAbsolutePath)).toBe('MISSING');

@@ -57,9 +57,9 @@ interface Options {
   contracts?:
     ContractsFile | string | null | ((ids: { alpha: string; beta: string }) => ContractsFile);
   /** The owner of the contracts file (an id the project does not know) — a leftover. */
-  second?: boolean;
+  hasSecond?: boolean;
   /** `project.json` lists Beta with the file of the contracts of Alpha, so the path is already taken. */
-  conflict?: boolean;
+  hasConflict?: boolean;
 }
 
 /** The index of an edge: a count of 0 is no key. */
@@ -113,7 +113,12 @@ async function writeGivenContracts(planted: GivenContracts) {
 }
 
 async function createWorld(options: Options = {}) {
-  const { autosave = false, index = { e1: 1, e2: 2 }, second = false, conflict = false } = options;
+  const {
+    autosave = false,
+    index = { e1: 1, e2: 2 },
+    hasSecond = false,
+    hasConflict = false,
+  } = options;
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
     await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
@@ -124,7 +129,7 @@ async function createWorld(options: Options = {}) {
   const alphaId = first.schema.id;
   let betaId = '';
 
-  if (second || conflict) {
+  if (hasSecond || hasConflict) {
     const next = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now }));
 
     project = next.project;
@@ -152,7 +157,7 @@ async function createWorld(options: Options = {}) {
 
   project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
 
-  if (conflict) {
+  if (hasConflict) {
     project = await listBetaOnFileOfAlpha({ storage, project, betaId });
   }
 
@@ -300,7 +305,7 @@ describe('enter and leave', () => {
   });
 
   it('the result of a session that went away is dropped (С-16)', async () => {
-    const world = await createWorld({ second: true });
+    const world = await createWorld({ hasSecond: true });
     const held = world.storage.hold('readText', (path) => path.endsWith('.contracts.json'));
     const old = world.open();
     const entering = old.contracts.enter();
@@ -541,7 +546,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
   });
 
   it('a session that went away while the release was armed: what settles in its store is not released (С-16)', async () => {
-    const world = await createWorld({ second: true });
+    const world = await createWorld({ hasSecond: true });
     const { contracts, persistence, store } = world.open();
 
     await contracts.enter();
@@ -601,24 +606,24 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     const { world, contracts, store, held, saving } = await writing();
 
     contracts.leave();
-    let entered = false;
+    let hasEntered = false;
 
     // subscribed AFTER the arming listener: that one has queued its microtask when this one enters
     store.subscribe((state, previous) => {
-      if (!entered && previous.hasUnsavedContracts && !state.hasUnsavedContracts) {
-        entered = true;
+      if (!hasEntered && previous.hasUnsavedContracts && !state.hasUnsavedContracts) {
+        hasEntered = true;
         void contracts.enter();
       }
     });
     held.release();
     await saving;
     await settleAll();
-    expect(entered).toBe(true);
+    expect(hasEntered).toBe(true);
     expect(world.phase().kind).toBe('ready');
   });
 
   it('a session that went away while armed: the next notification of its store removes the subscription', async () => {
-    const world = await createWorld({ second: true });
+    const world = await createWorld({ hasSecond: true });
     const { contracts, persistence, store } = world.open();
 
     await contracts.enter();
@@ -648,7 +653,7 @@ describe('the reasons of a block (3.2.9, К-17)', () => {
     expect(world.calls('writeText', '.contracts.json')).toEqual([]);
 
   it('conflict: the path is the file of another schema; its id is the owner', async () => {
-    const world = await createWorld({ conflict: true, contracts: null });
+    const world = await createWorld({ hasConflict: true, contracts: null });
 
     await world.open().contracts.enter();
     expect(world.phase()).toEqual({
@@ -703,7 +708,7 @@ describe('the reasons of a block (3.2.9, К-17)', () => {
   });
 
   it('foreign: the file of another live schema', async () => {
-    const world = await createWorld({ second: true, contracts: ({ beta }) => docOf(beta) });
+    const world = await createWorld({ hasSecond: true, contracts: ({ beta }) => docOf(beta) });
 
     await world.open().contracts.enter();
     expect(world.phase()).toEqual({
@@ -771,7 +776,7 @@ describe('startOver', () => {
   });
 
   it('a file of another schema: the same message with the path of the copy (С-21)', async () => {
-    const world = await createWorld({ second: true, contracts: ({ beta }) => docOf(beta) });
+    const world = await createWorld({ hasSecond: true, contracts: ({ beta }) => docOf(beta) });
     const { contracts } = world.open();
 
     await contracts.enter();
@@ -803,7 +808,7 @@ describe('startOver', () => {
   });
 
   it('the file the block told about is another by now: refused, nothing written (SSD-829)', async () => {
-    const world = await createWorld({ second: true, contracts: 'not json' });
+    const world = await createWorld({ hasSecond: true, contracts: 'not json' });
     const { contracts } = world.open();
 
     await contracts.enter();
@@ -858,7 +863,7 @@ describe('startOver', () => {
     expect(await contracts.startOver()).toBeNull();
     await contracts.enter();
     expect(await contracts.startOver()).toBeNull();
-    const taken = await createWorld({ conflict: true, contracts: null });
+    const taken = await createWorld({ hasConflict: true, contracts: null });
 
     await taken.open().contracts.enter();
     expect(await taken.open().contracts.startOver()).toBeNull();
@@ -1433,14 +1438,14 @@ describe('readForExport', () => {
       code: 'newer_version',
       path: newer.contractsPath,
     });
-    const taken = await createWorld({ conflict: true, contracts: null });
+    const taken = await createWorld({ hasConflict: true, contracts: null });
     const conflict = await taken.open().contracts.readForExport();
 
     expect(!conflict.ok && conflict.error).toMatchObject({
       code: 'contracts_path_conflict',
       path: taken.contractsPath,
     });
-    const foreign = await createWorld({ second: true, contracts: ({ beta }) => docOf(beta) });
+    const foreign = await createWorld({ hasSecond: true, contracts: ({ beta }) => docOf(beta) });
     const other = await foreign.open().contracts.readForExport();
 
     expect(!other.ok && other.error).toMatchObject({
@@ -1464,7 +1469,7 @@ describe('the fixture', () => {
 
 describe('the base `ours` remembers its file (SSD-789)', () => {
   it('the path of the schema was corrected onto the contracts of another schema: the write is refused', async () => {
-    const world = await createWorld({ second: true });
+    const world = await createWorld({ hasSecond: true });
     const { contracts, persistence } = world.open();
 
     await contracts.enter();
@@ -1493,7 +1498,7 @@ describe('the base `ours` remembers its file (SSD-789)', () => {
 
 describe('after a refusal the file is read before every write until one passes (G-39)', () => {
   const entered = async () => {
-    const world = await createWorld({ second: true });
+    const world = await createWorld({ hasSecond: true });
 
     await world.open().contracts.enter();
     const theirs = serializeContracts(docOf(world.betaId));
@@ -1613,10 +1618,10 @@ describe('after a refusal the file is read before every write until one passes (
     ['a schema that is not in the project', false],
   ])(
     'project.json not read on the repeat, the file of %s at the path: not lost',
-    async (_title, live) => {
+    async (_title, isLive) => {
       const { world, manifest } = await entered();
       const { persistence } = world.open();
-      const other = serializeContracts(docOf(live ? world.betaId : 'sch_gone'));
+      const other = serializeContracts(docOf(isLive ? world.betaId : 'sch_gone'));
 
       afterWrites(world, 1, async () => {
         await dropEntry(world, manifest);
@@ -1643,7 +1648,7 @@ describe('after a refusal the file is read before every write until one passes (
 
       expect(texts).toContain(other);
 
-      if (live) {
+      if (isLive) {
         expect(await world.onDisk()).toBe(other);
       }
     },
@@ -1706,13 +1711,13 @@ describe('after a repeat that was refused (SSD-864)', () => {
   /** Runs `act` right after the next write of the contracts of Alpha. */
   const afterWrite = (world: World, act: () => Promise<void>) => {
     const real = world.storage.writeText.bind(world.storage);
-    let armed = true;
+    let isArmed = true;
 
     world.storage.writeText = async (path, text) => {
       await real(path, text);
 
-      if (path === world.contractsPath && armed) {
-        armed = false;
+      if (path === world.contractsPath && isArmed) {
+        isArmed = false;
         await act();
       }
     };
@@ -1764,7 +1769,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
       ['schema_mismatch', 'of another live schema'],
       ['newer_version', 'of a newer version'],
     ])('%s: the next write does not overwrite a file %s put at the path', async (code) => {
-      const options: Options = { second: true };
+      const options: Options = { hasSecond: true };
 
       if (operation === '"Start over"') {
         options.contracts = 'x';
@@ -1957,8 +1962,8 @@ interface BringOptions {
 
 describe('the save of a removed schema with nothing edited only adds what the disk lacks (SSD-835, G-53)', () => {
   /** Alpha is taken out of the project, record and files; the window learns of it. */
-  async function lost(loaded: boolean) {
-    const world = await createWorld({ second: true, contracts: ({ alpha }) => docOf(alpha) });
+  async function lost(isLoaded: boolean) {
+    const world = await createWorld({ hasSecond: true, contracts: ({ alpha }) => docOf(alpha) });
     const { dir } = world.session.getSnapshot().project;
     const disk = world.storage.inner;
     const path = {
@@ -1970,7 +1975,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
     const sheet = await disk.readText(path.sheet);
     const contracts = await disk.readText(path.contracts);
 
-    if (loaded) {
+    if (isLoaded) {
       await world.open().contracts.enter();
       expect(world.phase().kind).toBe('ready');
     }
@@ -2020,8 +2025,8 @@ describe('the save of a removed schema with nothing edited only adds what the di
 
   it.each([true, false])(
     'refused half way, then all of it came back: nothing changes (contracts loaded: %s)',
-    async (loaded) => {
-      const stage = await lost(loaded);
+    async (isLoaded) => {
+      const stage = await lost(isLoaded);
 
       await stage.refused();
       await stage.bring(['sheet', 'contracts'], { isRecordBack: true });
@@ -2364,7 +2369,7 @@ describe('whose the copied file was (SSD-968)', () => {
   ] as [string, (world: Awaited<ReturnType<typeof createWorld>>) => string, unknown][])(
     'a write over a file %s',
     async (_, there, other) => {
-      const world = await createWorld({ second: true, contracts: null, index: noIndex });
+      const world = await createWorld({ hasSecond: true, contracts: null, index: noIndex });
       const { contracts, persistence } = world.open();
 
       await contracts.enter();
@@ -2385,7 +2390,7 @@ describe('whose the copied file was (SSD-968)', () => {
   );
 
   it('the write failed after the copy: the owner waits with the path, the file gone by then', async () => {
-    const world = await createWorld({ second: true, contracts: null, index: noIndex });
+    const world = await createWorld({ hasSecond: true, contracts: null, index: noIndex });
     const { contracts, persistence } = world.open();
 
     await contracts.enter();
@@ -2421,7 +2426,7 @@ describe('whose the copied file was (SSD-968)', () => {
       { contractsFile: 'not json', appears: null, kind: 'contractsStartedOver' },
     ],
   ] as const)('"Start over" on %s', async (_, { contractsFile, appears, kind }) => {
-    const world = await createWorld({ second: true, contracts: contractsFile });
+    const world = await createWorld({ hasSecond: true, contracts: contractsFile });
     const { contracts } = world.open();
 
     await contracts.enter();

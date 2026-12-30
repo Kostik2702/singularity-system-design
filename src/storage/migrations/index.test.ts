@@ -107,10 +107,10 @@ describe('migrateToCurrent', () => {
   });
 
   it('a version above the target is newer_version and no step runs', () => {
-    let called = false;
+    let isCalled = false;
     const table: MigrationTable = {
       1: (file) => {
-        called = true;
+        isCalled = true;
 
         return file;
       },
@@ -120,7 +120,7 @@ describe('migrateToCurrent', () => {
       ok: false,
       code: 'newer_version',
     });
-    expect(called).toBe(false);
+    expect(isCalled).toBe(false);
   });
 });
 

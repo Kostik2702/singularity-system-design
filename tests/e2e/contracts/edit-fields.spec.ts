@@ -90,8 +90,8 @@ test.describe('история и примеры', () => {
     ['[1, 2, 3]', 'массив', false],
   ];
 
-  for (const [text, label, warn] of EXAMPLES) {
-    test(`S-04.5 пример «${label}» сохраняется байт в байт, предупреждение ${warn ? 'показано' : 'не показано'}`, async ({
+  for (const [text, label, shouldWarn] of EXAMPLES) {
+    test(`S-04.5 пример «${label}» сохраняется байт в байт, предупреждение ${shouldWarn ? 'показано' : 'не показано'}`, async ({
       page,
     }) => {
       const { contractsPath, edge } = await openNew(page, 'http');
@@ -99,7 +99,7 @@ test.describe('история и примеры', () => {
       await box(editor(page), 'Request body example').fill(text);
       const notJson = editor(page).getByText(/Example is not JSON/);
 
-      await expect(notJson).toHaveCount(warn ? 1 : 0);
+      await expect(notJson).toHaveCount(shouldWarn ? 1 : 0);
       await contractsOnDisk(
         page,
         contractsPath,

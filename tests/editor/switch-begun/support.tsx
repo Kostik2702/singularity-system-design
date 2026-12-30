@@ -66,7 +66,7 @@ export async function screenWorld(wait: () => number, names = ['Alpha', 'Beta', 
 
   const log: string[] = [];
   let failing: RegExp | null = null;
-  let late = false;
+  let isLate = false;
   const storage = new Proxy(inner, {
     get(target, op: string) {
       const real = (target as never as Record<string, unknown>)[op];
@@ -83,7 +83,7 @@ export async function screenWorld(wait: () => number, names = ['Alpha', 'Beta', 
         const call = `${op} ${String(args[0])}`;
 
         log.push(call);
-        const ms = late ? wait() : 0;
+        const ms = isLate ? wait() : 0;
 
         if (ms > 0) {
           await new Promise((done) => setTimeout(done, ms));
@@ -114,7 +114,7 @@ export async function screenWorld(wait: () => number, names = ['Alpha', 'Beta', 
     });
 
   await pass(50);
-  late = true;
+  isLate = true;
   log.length = 0;
   const user = userEvent.setup({
     delay: null,

@@ -227,21 +227,21 @@ it('S-4 the name differs in case only, in a storage that tells names apart: not 
 describe('S-5 the file named is there and cannot be read', () => {
   interface UnreadableCase {
     act: (one: Window) => Promise<unknown>;
-    written: boolean;
+    isWritten: boolean;
     sent: string;
   }
 
   it.each<[string, UnreadableCase]>([
-    ['a save', { act: edit, written: true, sent: EDIT }],
-    ['"Start over"', { act: (one) => one.startOver(SCHEMA_X.id), written: false, sent: EMPTY }],
-  ])('%s', async (_what, { act, written, sent }) => {
+    ['a save', { act: edit, isWritten: true, sent: EDIT }],
+    ['"Start over"', { act: (one) => one.startOver(SCHEMA_X.id), isWritten: false, sent: EMPTY }],
+  ])('%s', async (_what, { act, isWritten, sent }) => {
     const { world, one } = await started();
 
     during(one, STAMP, async () => {
       await movePair(world, SCHEMA_X.file, MOVED);
       one.storage.break('readBytes', MOVED_CONTRACTS);
     });
-    expect(await act(one)).toMatchObject({ ok: false, isWritten: written, isRepeated: true });
+    expect(await act(one)).toMatchObject({ ok: false, isWritten, isRepeated: true });
     expect(await world.get(MOVED_CONTRACTS)).toBe(sent);
   });
 });
@@ -532,7 +532,7 @@ describe('S-18 every place of a change and every failure: the answer is what the
   };
   const names = Object.keys(ACTS);
 
-  async function trial(over: boolean, acts: [number, string][], failures: number[]) {
+  async function trial(isOver: boolean, acts: [number, string][], failures: number[]) {
     const inner = new MemoryStorage();
 
     await inner.mkdir('/work');
@@ -553,7 +553,7 @@ describe('S-18 every place of a change and every failure: the answer is what the
       ) as never,
       failures,
     );
-    const result = (await (over ? one.startOver(SCHEMA_X.id) : edit(one))) as {
+    const result = (await (isOver ? one.startOver(SCHEMA_X.id) : edit(one))) as {
       ok: boolean;
       isWritten?: boolean;
       isRepeated?: true;
@@ -563,7 +563,7 @@ describe('S-18 every place of a change and every failure: the answer is what the
       files: await meddler.files(),
       dir: world.dir,
       schemaId: SCHEMA_X.id,
-      isUnreadable: !over,
+      isUnreadable: !isOver,
     });
 
     return { result, is, calls: meddler.events.filter((event) => event.who === 'window').length };
@@ -613,11 +613,11 @@ describe('S-18 every place of a change and every failure: the answer is what the
     ['"Start over"', true],
   ])(
     '%s',
-    async (_what, over) => {
+    async (_what, isOver) => {
       const bad: string[] = [];
       const seen = { true: 0, false: 0, unknown: 0 };
       const judge = async (acts: [number, string][], failures: number[]) => {
-        const { result, is, calls: length } = await trial(over, acts, failures);
+        const { result, is, calls: length } = await trial(isOver, acts, failures);
 
         if (result.ok || result.isRepeated !== true) {
           return length;

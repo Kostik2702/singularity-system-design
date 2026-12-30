@@ -44,27 +44,27 @@ function isGreekFoldedOnTempVolume(): boolean {
       const probePath = path.join(dir, `a${letter}`);
 
       writeFileSync(probePath, 'x');
-      let same: boolean;
+      let isSame: boolean;
 
       try {
         const one = statSync(probePath);
         const two = statSync(path.join(dir, `a${folded}`));
 
-        same = one.ino === two.ino && one.dev === two.dev;
+        isSame = one.ino === two.ino && one.dev === two.dev;
       } catch {
-        same = false;
+        isSame = false;
       }
 
       rmSync(probePath);
 
-      return same;
+      return isSame;
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
-const FOLDS = isGreekFoldedOnTempVolume();
+const IS_GREEK_FOLDED = isGreekFoldedOnTempVolume();
 
 /** The Node adapter with fileId, counting every path asked. */
 class Counting extends NodeFsAdapter {
@@ -158,10 +158,10 @@ it('precondition: the probe tells what the temp volume does with each Greek pair
     folded.push(await mustFold(world.schemas, `a${letter}`, `a${otherSpelling}`));
   }
 
-  expect(FOLDS).toBe(folded.every(Boolean));
+  expect(IS_GREEK_FOLDED).toBe(folded.every(Boolean));
 });
 
-describe.runIf(FOLDS)('Greek aliases on APFS', () => {
+describe.runIf(IS_GREEK_FOLDED)('Greek aliases on APFS', () => {
   describe.each(GREEK)('%s', (_label, letter, folded) => {
     for (const [entry, other] of [
       [letter, folded],

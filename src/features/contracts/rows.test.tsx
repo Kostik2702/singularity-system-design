@@ -99,11 +99,11 @@ type Tone = 'success' | 'danger';
  */
 const EXPECTED: Record<
   string,
-  { label: string; dashed: boolean; outcomes: { text: string; tone: Tone }[] | null }
+  { label: string; isDashed: boolean; outcomes: { text: string; tone: Tone }[] | null }
 > = {
   http: {
     label: 'POST /oauth/token',
-    dashed: false,
+    isDashed: false,
     outcomes: [
       { text: '200', tone: 'success' },
       { text: '401', tone: 'danger' },
@@ -111,7 +111,7 @@ const EXPECTED: Record<
   },
   grpc: {
     label: 'Login(LoginRequest)',
-    dashed: false,
+    isDashed: false,
     outcomes: [
       { text: 'LoginReply', tone: 'success' },
       { text: 'UNAUTHENTICATED', tone: 'danger' },
@@ -119,12 +119,12 @@ const EXPECTED: Record<
   },
   websocket: {
     label: 'subscribe',
-    dashed: false,
+    isDashed: false,
     outcomes: [{ text: 'subscribed', tone: 'success' }],
   },
-  async: { label: 'OrderCreated @ orders', dashed: true, outcomes: null },
-  data: { label: 'read orders', dashed: false, outcomes: [{ text: 'id', tone: 'success' }] },
-  generic: { label: 'Sync', dashed: false, outcomes: [{ text: 'E_TIMEOUT', tone: 'danger' }] },
+  async: { label: 'OrderCreated @ orders', isDashed: true, outcomes: null },
+  data: { label: 'read orders', isDashed: false, outcomes: [{ text: 'id', tone: 'success' }] },
+  generic: { label: 'Sync', isDashed: false, outcomes: [{ text: 'E_TIMEOUT', tone: 'danger' }] },
 };
 
 describe('строка списка: подпись, стрелки и теги - литералы из ux.md для каждой из шести форм', () => {
@@ -134,7 +134,7 @@ describe('строка списка: подпись, стрелки и теги 
     const [row] = model.rows;
 
     expect(row!.steps[0]!.label).toBe(want.label);
-    expect(row!.steps[0]!.isDashed).toBe(want.dashed);
+    expect(row!.steps[0]!.isDashed).toBe(want.isDashed);
     expect(row!.steps[0]!.from).toBe(0);
 
     if (want.outcomes === null) {

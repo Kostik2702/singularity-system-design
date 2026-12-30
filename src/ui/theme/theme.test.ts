@@ -4,13 +4,13 @@ import { applyTheme } from './theme';
 type Listener = () => void;
 
 /** matchMedia with a controlled value: setLight() changes the OS setting and dispatches change. */
-function mockSystem(initialLight: boolean) {
-  let light = initialLight;
+function mockSystem(isInitiallyLight: boolean) {
+  let isLight = isInitiallyLight;
   const listeners = new Set<Listener>();
 
   vi.stubGlobal('matchMedia', (query: string) => ({
     get matches() {
-      return query.includes('light') ? light : !light;
+      return query.includes('light') ? isLight : !isLight;
     },
     media: query,
     addEventListener: (_type: string, listener: Listener) => listeners.add(listener),
@@ -18,8 +18,8 @@ function mockSystem(initialLight: boolean) {
   }));
 
   return {
-    setLight(value: boolean) {
-      light = value;
+    setLight(isNowLight: boolean) {
+      isLight = isNowLight;
       listeners.forEach((listener) => listener());
     },
     listenerCount: () => listeners.size,

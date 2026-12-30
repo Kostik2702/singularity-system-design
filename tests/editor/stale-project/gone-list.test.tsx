@@ -273,13 +273,13 @@ describe('S-17 a schema that is on the disk, or cannot be judged, stays in the l
     ['project.json was erased', ({ world }) => world.remove(MANIFEST), true],
   ];
 
-  it.each(ROWS)('%s', async (_label, does, passes) => {
+  it.each(ROWS)('%s', async (_label, does, shouldPass) => {
     const room = await enter({ seeds: [SCHEMA_X, SCHEMA_Y, SCHEMA_Z] });
 
     await does(room);
     await rename(room.user, nameZ, 'Новая');
 
-    if (passes) {
+    if (shouldPass) {
       await waitFor(() => expect(listed()).toHaveLength(3));
       await waitFor(() => expect(listed()).toContain('Новая'));
       expect([...listed()].sort()).toEqual([nameX, nameY, 'Новая'].sort());

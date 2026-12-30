@@ -295,7 +295,7 @@ describe('renameSchema, project.json is readable or absent', () => {
   it.each([
     ['before the call', false],
     ['between the check and the write', true],
-  ])('an entry another writer added %s stays in project.json', async (_when, late) => {
+  ])('an entry another writer added %s stays in project.json', async (_when, isLate) => {
     const theirs = { id: 'sch_theirs', file: 'schemas/theirs.json', name: 'Theirs', xForeign: 1 };
     const good = json(goodManifest);
     const withTheirs = handMade({
@@ -304,7 +304,7 @@ describe('renameSchema, project.json is readable or absent', () => {
     });
     const parked = storage.hold('writeText', fileA);
 
-    if (!late) {
+    if (!isLate) {
       await fs.writeFile(manifest, withTheirs);
     }
 
@@ -312,7 +312,7 @@ describe('renameSchema, project.json is readable or absent', () => {
 
     await parked.reached;
 
-    if (late) {
+    if (isLate) {
       await fs.writeFile(manifest, withTheirs);
     }
 

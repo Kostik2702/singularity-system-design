@@ -286,12 +286,12 @@ async function setup({ autosave, peer }: SetupOptions) {
 }
 
 function requestClose() {
-  let prevented = false;
+  let isPrevented = false;
   const event: CloseEvent = {
     preventDefault: () => {
-      prevented = true;
+      isPrevented = true;
     },
-    isPreventDefault: () => prevented,
+    isPreventDefault: () => isPrevented,
   };
   const settled = act(async () => {
     await tauri.listener!(event);
@@ -299,7 +299,7 @@ function requestClose() {
 
   pendingCloses.push(settled);
 
-  return { settled, prevented: () => prevented };
+  return { settled, prevented: () => isPrevented };
 }
 
 const RENAME_QUESTION = /Rename the message on 2 connections/;
@@ -438,15 +438,15 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
 
     await screen.findByTestId('close-guard-dialog');
     // not inside act(): a nested act() scope would leak into the next tests
-    let secondPrevented = false;
+    let isSecondPrevented = false;
 
     await tauri.listener!({
       preventDefault: () => {
-        secondPrevented = true;
+        isSecondPrevented = true;
       },
-      isPreventDefault: () => secondPrevented,
+      isPreventDefault: () => isSecondPrevented,
     });
-    expect(secondPrevented).toBe(true);
+    expect(isSecondPrevented).toBe(true);
     expect(screen.getAllByTestId('close-guard-dialog')).toHaveLength(1);
     await rig.user.click(screen.getByTestId('close-guard-cancel'));
     await first.settled;

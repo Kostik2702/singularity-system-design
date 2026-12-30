@@ -439,10 +439,10 @@ async function detachedFlowNodes(cdp: CDPSession): Promise<{ count: number; samp
       continue;
     }
 
-    const detached =
+    const isDetached =
       name.startsWith('Detached ') || (detachedAt >= 0 && snap.nodes[i + detachedAt] === 2);
 
-    if (!detached) {
+    if (!isDetached) {
       continue;
     }
 

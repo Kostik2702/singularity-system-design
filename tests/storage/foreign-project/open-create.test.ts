@@ -272,19 +272,19 @@ describe.each(KINDS)('S-14 the tidying at the opening: %s', (kind) => {
 
     await scene.world.put(orphan, content);
     const storage = new Tap(scene.inner);
-    let reached = false;
+    let isReached = false;
 
     storage.before({ op: 'list', ends: '/schemas', nth: 1 }, async () => {
       if (what === 'swapped') {
         await scene.swap();
       }
 
-      reached = true;
+      isReached = true;
     });
     const before = await scene.now();
 
     await openProject(storage, scene.dir);
-    expect(reached).toBe(true);
+    expect(isReached).toBe(true);
 
     // the contracts of a schema that is in no project stay in either folder, and nobody asks for them
     if (what === 'swapped') {

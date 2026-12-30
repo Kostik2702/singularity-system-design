@@ -87,11 +87,11 @@ describe('allowsSystemMenu: fields', () => {
       false,
     ],
     ['plain element', '<p>x</p>', false],
-  ])('%s', (_name, html, allowed) => {
+  ])('%s', (_name, html, isAllowed) => {
     const box = put(html);
     const on = box.querySelector('input, textarea, b') ?? box.firstElementChild!;
 
-    expect(canShowSystemMenu(on, 5, 5)).toBe(allowed);
+    expect(canShowSystemMenu(on, 5, 5)).toBe(isAllowed);
   });
 
   it('asks the field at the moment of the click: read-only under a window opened later, and back', () => {
@@ -119,10 +119,10 @@ describe('allowsSystemMenu: fields', () => {
 describe('allowsSystemMenu: selected text that cannot be selected by hand', () => {
   // WebKit (the app on a Mac and Linux) knows only the prefixed property, so one of the two is enough
   it.each([
-    ['neither property', { plain: 'auto', prefixed: 'auto', allowed: true }],
-    ['the plain property only', { plain: 'none', prefixed: '', allowed: false }],
-    ['the prefixed property only', { plain: undefined, prefixed: 'none', allowed: false }],
-  ])('%s', (_name, { plain, prefixed, allowed }) => {
+    ['neither property', { plain: 'auto', prefixed: 'auto', isAllowed: true }],
+    ['the plain property only', { plain: 'none', prefixed: '', isAllowed: false }],
+    ['the prefixed property only', { plain: undefined, prefixed: 'none', isAllowed: false }],
+  ])('%s', (_name, { plain, prefixed, isAllowed }) => {
     const text = put('<p>words</p>').firstElementChild!;
 
     document.getSelection()!.selectAllChildren(text);
@@ -132,7 +132,7 @@ describe('allowsSystemMenu: selected text that cannot be selected by hand', () =
       userSelect: plain,
       getPropertyValue: (name: string) => (name === '-webkit-user-select' ? prefixed : ''),
     } as unknown as CSSStyleDeclaration);
-    expect(canShowSystemMenu(text, 5, 5)).toBe(allowed);
+    expect(canShowSystemMenu(text, 5, 5)).toBe(isAllowed);
   });
 });
 
@@ -195,17 +195,17 @@ describe('S-8 the ban depends neither on the screen nor on other handlers', () =
 });
 
 describe('S-9 main.tsx installs the listener in the built app only', () => {
-  const seen: { atRender: boolean | null } = { atRender: null };
+  const seen: { isRefusedAtRender: boolean | null } = { isRefusedAtRender: null };
 
   beforeEach(() => {
     vi.resetModules();
-    seen.atRender = null;
+    seen.isRefusedAtRender = null;
     put('<div id="root"></div>');
     vi.doMock('./App', () => ({ App: () => null }));
     vi.doMock('react-dom/client', () => ({
       createRoot: () => ({
         render: () => {
-          seen.atRender = isMenuRefused(document.body);
+          seen.isRefusedAtRender = isMenuRefused(document.body);
         },
       }),
     }));
@@ -230,7 +230,7 @@ describe('S-9 main.tsx installs the listener in the built app only', () => {
 
     await import('./main');
     // already in force when the page is first drawn, and still after it
-    expect(seen.atRender).toBe(installed);
+    expect(seen.isRefusedAtRender).toBe(installed);
     expect(isMenuRefused(document.body)).toBe(installed);
     expect(added).toHaveLength(installed ? 1 : 0);
   });

@@ -501,14 +501,14 @@ it('S-16 the reversal is undone between the writes and x.json is written no more
   await saving;
   const question = await stage.leave();
   const pair = await pairAt(stage, SCHEMA_X.file);
-  const apart =
+  const isApart =
     pair !== null &&
     JSON.stringify(pair) !== JSON.stringify(FORWARD) &&
     JSON.stringify(pair) !== JSON.stringify(REVERSED);
 
-  expect(question.hasHalfSavedLink ?? false).toBe(apart);
+  expect(question.hasHalfSavedLink ?? false).toBe(isApart);
   // the case is the one it is meant to be: the undone contracts beside the turned schema
-  expect(apart).toBe(true);
+  expect(isApart).toBe(true);
   stage.storage.mend();
   stage.session.answerLeave('save');
   await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));

@@ -354,10 +354,10 @@ describe('the way out goes last (FR-4)', () => {
     const seen: boolean[] = [];
 
     stage.session.subscribe(() => {
-      const now = state(stage.session).isSwitching === true;
+      const isSwitchingNow = state(stage.session).isSwitching === true;
 
-      if (now !== (seen.at(-1) ?? false)) {
-        seen.push(now);
+      if (isSwitchingNow !== (seen.at(-1) ?? false)) {
+        seen.push(isSwitchingNow);
       }
     });
     const held = stage.holdRead();

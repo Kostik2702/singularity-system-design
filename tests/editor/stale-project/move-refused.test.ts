@@ -283,13 +283,13 @@ async function startRemoval(
   }
 
   const gate = park(stage, at[0], { nth: 1, op: at[1] });
-  let parked = false;
+  let isParked = false;
 
   void gate.reached.then(() => {
-    parked = true;
+    isParked = true;
   });
   await vi.advanceTimersByTimeAsync(1100);
-  expect(parked).toBe(true);
+  expect(isParked).toBe(true);
   const removing = stage.session.remove(SCHEMA_X.id);
 
   gate.go();
@@ -379,13 +379,13 @@ async function expectClosedAfterWrite(
 ) {
   const { guard, close } = guardOf(stage, { isAutosaveOn });
   const closing = close();
-  let closed = false;
+  let isClosed = false;
 
   void closing.done.then(() => {
-    closed = true;
+    isClosed = true;
   });
   await new Promise((resolve) => setTimeout(resolve, 30));
-  expect(closed).toBe(false);
+  expect(isClosed).toBe(false);
 
   // the question may come at once or after the write; the answer is the same
   if (guard.getState().open) {
@@ -398,7 +398,7 @@ async function expectClosedAfterWrite(
       guard.answer('discard');
     }
 
-    expect(closed).toBe(true);
+    expect(isClosed).toBe(true);
   });
   expect(closing.stopped()).toBe(false);
 }
@@ -546,15 +546,15 @@ describe('S-24 the contracts of X stayed: no half after any refusal (G-26)', () 
     }
 
     // the contracts are turned and there is no schema beside them
-    const half = what === 'x.json';
+    const isHalf = what === 'x.json';
 
-    if (half) {
+    if (isHalf) {
       expect((await jsonAt(stage, CONTRACTS_PATH_X)).edges.e_1[0]!.responsibility).toEqual({
         to: 'A',
       });
     }
 
-    expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(half);
+    expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(isHalf);
     await cancelQuestion(stage);
     stage.storage.mend();
     await stage.save();
@@ -884,7 +884,7 @@ describe('S-45 the path of X was given to Y and back, a file of another beside i
   it.each<[string, string, boolean]>([
     ['a schema that is not in the project', toJsonText(contractsOf('sch_gone', '/gone')), true],
     ['the live Z', toJsonText(contractsOf(SCHEMA_Z.id, '/z')), false],
-  ])('%s', async (_label, there, passes) => {
+  ])('%s', async (_label, there, shouldPass) => {
     const stage = await edited();
 
     // x.json is still of X, only the entry is of Y
@@ -905,7 +905,7 @@ describe('S-45 the path of X was given to Y and back, a file of another beside i
     await stage.save();
     const copies = await stage.copies();
 
-    if (passes) {
+    if (shouldPass) {
       expectSaved(stage);
       expect(await stage.titleOnDisk()).toBe('work');
       expect(await Promise.all(copies.map((copy) => stage.world.get(`schemas/${copy}`)))).toEqual([

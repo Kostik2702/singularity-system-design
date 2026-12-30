@@ -27,7 +27,7 @@ function twoNodes(): SchemaFile {
   });
 }
 
-function setup(busy = false) {
+function setup(isBusy = false) {
   const store = createEditorStore(twoNodes());
   const report = vi.fn<(notice: EditorNotice | null) => void>();
   const session = { store, persistence: { save: vi.fn() } } as unknown as Session;
@@ -38,7 +38,7 @@ function setup(busy = false) {
     () =>
       useSessionCommands({
         session,
-        isBusy: busy,
+        isBusy,
         report,
         canvas: { screenToSheet: (point) => point },
         sheetRef: { current: null },

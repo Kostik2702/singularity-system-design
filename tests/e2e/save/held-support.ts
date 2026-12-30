@@ -358,7 +358,7 @@ export async function plusEnter(page: Page): Promise<void> {
 
 interface Frame {
   value: string | null;
-  focused: boolean;
+  isFocused: boolean;
   open: string;
   window: string;
   top: number;
@@ -391,7 +391,7 @@ export async function watch(page: Page): Promise<() => Promise<Frame[]>> {
       seen.add(
         JSON.stringify({
           value: input?.value ?? null,
-          focused: input !== null && document.activeElement === input,
+          isFocused: input !== null && document.activeElement === input,
           open:
             document
               .querySelector<HTMLElement>('[data-testid=schema-item][data-active=true]')

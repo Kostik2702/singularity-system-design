@@ -7,7 +7,7 @@ import { createPersistence } from './persistence';
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-function createStage(gone: boolean) {
+function createStage(isGone: boolean) {
   const store = createEditorStore(emptySchema({ id: 's', name: 'A', kind: 'architecture' }));
   const saveSchema = vi.fn<(...args: unknown[]) => Promise<unknown>>(() => Promise.resolve());
   const persistence = createPersistence({
@@ -15,7 +15,7 @@ function createStage(gone: boolean) {
     saveSchema,
     saveContracts: () => Promise.resolve(),
     isAutosaveOn: () => false,
-    isGone: () => gone,
+    isGone: () => isGone,
   });
 
   return { store, saveSchema, persistence };

@@ -961,7 +961,7 @@ describe('SSD-877: deleting a schema whose file is named by its own id', () => {
   it.each([
     ['without project.json', true],
     ['with project.json', false],
-  ])('%s: the files of another stay, its own go', async (_title, noManifest) => {
+  ])('%s: the files of another stay, its own go', async (_title, hasNoManifest) => {
     const world = await createWorld();
     const byId = (id: string, suffix: string) => `${SCHEMAS}/x-${id.replace('_', '-')}${suffix}`;
 
@@ -982,7 +982,7 @@ describe('SSD-877: deleting a schema whose file is named by its own id', () => {
 
       await world.storage.inner.writeText(MANIFEST, JSON.stringify(project.manifest));
 
-      if (noManifest) {
+      if (hasNoManifest) {
         await world.storage.inner.remove(MANIFEST);
       }
 

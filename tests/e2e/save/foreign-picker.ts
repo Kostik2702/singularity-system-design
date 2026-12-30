@@ -8,7 +8,7 @@ export interface Probe {
   picks: number;
   reads: number;
   writes: string[];
-  holdNext: boolean;
+  shouldHoldNext: boolean;
   release: (() => void) | null;
 }
 interface Internals {
@@ -30,7 +30,7 @@ export async function installProbe(page: Page, manifest = ''): Promise<void> {
       picks: 0,
       reads: 0,
       writes: [],
-      holdNext: false,
+      shouldHoldNext: false,
       release: null,
     };
 
@@ -59,11 +59,11 @@ export async function installProbe(page: Page, manifest = ''): Promise<void> {
 
       probe.reads += 1;
 
-      if (!probe.holdNext) {
+      if (!probe.shouldHoldNext) {
         return answer;
       }
 
-      probe.holdNext = false;
+      probe.shouldHoldNext = false;
 
       return new Promise<void>((go) => {
         probe.release = go;
@@ -94,7 +94,7 @@ export function readProbe(page: Page) {
 
 export function holdNextRead(page: Page) {
   return page.evaluate(() => {
-    (window as unknown as ProbeWindow).__PROBE__!.holdNext = true;
+    (window as unknown as ProbeWindow).__PROBE__!.shouldHoldNext = true;
   });
 }
 

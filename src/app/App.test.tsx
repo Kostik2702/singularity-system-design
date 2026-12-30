@@ -111,9 +111,9 @@ describe('App startup', () => {
 
   it('shows a message and a retry that works when the storage is unavailable', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    let fail = true;
+    let shouldFail = true;
     const platform: PlatformLoader = async () => {
-      if (fail) {
+      if (shouldFail) {
         throw new Error('disk gone');
       }
 
@@ -122,7 +122,7 @@ describe('App startup', () => {
 
     render(<App platform={platform} />);
     expect((await screen.findByRole('alert')).textContent).toContain('Something went wrong');
-    fail = false;
+    shouldFail = false;
     await userEvent.click(screen.getByText('Try again'));
     expect(await screen.findByRole('heading', { name: 'Projects' })).toBeTruthy();
     vi.restoreAllMocks();
@@ -581,12 +581,12 @@ describe('closing the window waits for the settings write', () => {
     await waitFor(() => expect(handler).not.toBeNull());
     const close = () => {
       const request = { preventDefault: vi.fn() };
-      let settled = false;
+      let isSettled = false;
       const done = handler!(request).then(() => {
-        settled = true;
+        isSettled = true;
       });
 
-      return { request, done, settled: () => settled };
+      return { request, done, settled: () => isSettled };
     };
 
     /** The next write of the settings file starts, reports it, and ends when `release()` is called. */
@@ -844,14 +844,14 @@ describe('closing the window during a rename of a schema', () => {
     await started;
 
     const request = { preventDefault: vi.fn() };
-    let settled = false;
+    let isSettled = false;
     const done = handler(request).then(() => {
-      settled = true;
+      isSettled = true;
     });
 
     await drainInAct();
 
-    expect(settled).toBe(false);
+    expect(isSettled).toBe(false);
     expect(request.preventDefault).not.toHaveBeenCalled();
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
 
@@ -917,12 +917,12 @@ describe('closing the window around the end of an editor screen', () => {
     await waitFor(() => expect(handler).not.toBeNull());
     const close = () => {
       const request = { preventDefault: vi.fn() };
-      let settled = false;
+      let isSettled = false;
       const done = handler!(request).then(() => {
-        settled = true;
+        isSettled = true;
       });
 
-      return { request, done, settled: () => settled };
+      return { request, done, settled: () => isSettled };
     };
 
     const drain = drainInAct;

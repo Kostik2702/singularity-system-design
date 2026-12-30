@@ -266,7 +266,7 @@ function generate(random: RandomSource) {
     }
   };
 
-  const doc = (damaged: boolean): Json => {
+  const doc = (isDamaged: boolean): Json => {
     const edges: Record<string, unknown[]> = {};
     // 1 to 4 edges, never none; most edges hold a few contracts, some up to 20
     const edgeCount = 1 + random.nextInteger(4);
@@ -277,7 +277,7 @@ function generate(random: RandomSource) {
       edges[id('e')] = Array.from({ length: size }, () => {
         const contract = createContract();
 
-        return damaged && random.chance(0.4) ? damage(contract) : contract;
+        return isDamaged && random.chance(0.4) ? damage(contract) : contract;
       });
     }
 
@@ -408,15 +408,15 @@ describe('ContractDocSchema and ContractsFileSchema', () => {
     let envelopeOnly = 0;
 
     for (const doc of docs) {
-      const byDoc = ContractDocSchema.safeParse(doc).success;
-      const byFile = ContractsFileSchema.safeParse(doc).success;
+      const isAcceptedByDoc = ContractDocSchema.safeParse(doc).success;
+      const isAcceptedByFile = ContractsFileSchema.safeParse(doc).success;
 
-      if (byDoc) {
+      if (isAcceptedByDoc) {
         full++;
-        expect(byFile, JSON.stringify(doc)).toBe(true);
+        expect(isAcceptedByFile, JSON.stringify(doc)).toBe(true);
         // the envelope hands the document on without losing a key
         expect(ContractsFileSchema.parse(doc)).toStrictEqual(doc);
-      } else if (byFile) {
+      } else if (isAcceptedByFile) {
         envelopeOnly++;
       }
     }

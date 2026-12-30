@@ -991,13 +991,13 @@ function expectGroupsKept(
     const homes = new Set(
       before.copies.map((copy) => where.get(`${copy.edgeId}/${copy.contractId}`)),
     );
-    const named = isNamed(
+    const hasName = isNamed(
       queueMembers(graph, next, before.key.queueId).find(
         (member) => member.copy.contractId === before.copies[0]!.contractId,
       )!.name,
     );
 
-    expect(homes.size).toBe(named ? 1 : before.copies.length);
+    expect(homes.size).toBe(hasName ? 1 : before.copies.length);
   }
 }
 

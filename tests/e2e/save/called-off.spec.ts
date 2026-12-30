@@ -110,18 +110,18 @@ async function refuseXAlways(page: Page) {
 
 async function refusedDeletion(
   page: Page,
-  options: { choose?: boolean; early?: boolean; removeX?: boolean } = {},
+  options: { shouldChoose?: boolean; isEarly?: boolean; shouldRemoveX?: boolean } = {},
 ): Promise<void> {
   await start(page, { total: 4 });
   await hold(page, '^write');
   await confirmTrash(page, FLOW_FOUR);
   await waitParked(page);
 
-  if (options.choose !== false) {
+  if (options.shouldChoose !== false) {
     await choose(page, DIAGRAM_TWO);
   }
 
-  if (options.early) {
+  if (options.isEarly) {
     await pressExport(page);
     await pause(page, 300);
     await expect(dialogs(page), 'Y ещё в пути, окна нет').toHaveCount(0);
@@ -129,7 +129,7 @@ async function refusedDeletion(
 
   await confirmName(page);
 
-  if (options.removeX) {
+  if (options.shouldRemoveX) {
     await confirmTrash(page, DIAGRAM_ONE);
   }
 
@@ -228,14 +228,14 @@ test('S-5: Y не прочиталась', async ({ page }) => {
   await expect(alert(page)).toContainText(DIAGRAM_TWO);
 });
 
-for (const [name, again, removeX] of [
+for (const [name, isAgain, shouldRemoveX] of [
   ['после отказа снова выбрали Y', true, false],
   ['после отказа удаление X ждёт очереди', false, true],
 ] as const) {
   test(`S-2: ${name}`, async ({ page }) => {
-    await refusedDeletion(page, { choose: again, removeX });
+    await refusedDeletion(page, { shouldChoose: isAgain, shouldRemoveX });
 
-    if (again) {
+    if (isAgain) {
       await choose(page, DIAGRAM_TWO);
     }
 
@@ -248,7 +248,7 @@ for (const [name, again, removeX] of [
     expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
     await release(page);
     await expect(exportWindow(page)).toBeVisible({ timeout: 10_000 });
-    await settled(page, removeX ? DONE.filter((title) => title !== DIAGRAM_ONE) : DONE);
+    await settled(page, shouldRemoveX ? DONE.filter((title) => title !== DIAGRAM_ONE) : DONE);
     await pause(page, 500);
     expect(await windows()).toBe(1);
     const during = (await frames()).filter((frame) => frame.window !== '');
@@ -295,7 +295,7 @@ test('S-2: удаление X ждёт, «К проектам», затем «Э
 });
 
 test('S-3: «Экспорт» нажат до отказа, потом ещё раз', async ({ page }) => {
-  await refusedDeletion(page, { early: true });
+  await refusedDeletion(page, { isEarly: true });
   await pause(page, 400);
   await expect(dialogs(page), 'нажатое до отказа отменено').toHaveCount(0);
   await opensOverX(page);

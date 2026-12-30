@@ -350,36 +350,39 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
     [3, 'Y without a record', false],
     [3, 'Y with a BOM', false],
     [3, 'Y of a newer format', false],
-  ] as const)('before read %i of x.json lies %s: refused, X removed', async (nth, what, entry) => {
-    const stage = await createStage();
+  ] as const)(
+    'before read %i of x.json lies %s: refused, X removed',
+    async (nth, what, hasEntry) => {
+      const stage = await createStage();
 
-    await stage.drop(stage.ids.idX);
-    let text = await sheetOfY(stage);
+      await stage.drop(stage.ids.idX);
+      let text = await sheetOfY(stage);
 
-    if (what === 'Y with a BOM') {
-      text = `\uFEFF${text}`;
-    }
-
-    if (what === 'Y of a newer format') {
-      text = JSON.stringify({ ...JSON.parse(text), formatVersion: 999 });
-    }
-
-    const result = await renameAround(stage, { path: stage.file('x'), nth }, async () => {
-      await stage.storage.inner.writeText(stage.file('x'), text);
-
-      if (entry) {
-        await stage.edit((raw) => {
-          raw.schemas.find((schema) => schema.id === stage.ids.idY)!.file = 'schemas/x.json';
-        });
+      if (what === 'Y with a BOM') {
+        text = `\uFEFF${text}`;
       }
-    });
 
-    expect(result.result).toMatchObject({
-      ok: false,
-      error: { code: 'schema_not_found', isRemoved: true, gone: [stage.ids.idX] },
-    });
-    await untouched(stage, result);
-  });
+      if (what === 'Y of a newer format') {
+        text = JSON.stringify({ ...JSON.parse(text), formatVersion: 999 });
+      }
+
+      const result = await renameAround(stage, { path: stage.file('x'), nth }, async () => {
+        await stage.storage.inner.writeText(stage.file('x'), text);
+
+        if (hasEntry) {
+          await stage.edit((raw) => {
+            raw.schemas.find((schema) => schema.id === stage.ids.idY)!.file = 'schemas/x.json';
+          });
+        }
+      });
+
+      expect(result.result).toMatchObject({
+        ok: false,
+        error: { code: 'schema_not_found', isRemoved: true, gone: [stage.ids.idX] },
+      });
+      await untouched(stage, result);
+    },
+  );
 
   it('the file is erased before the last read: not created, X removed', async () => {
     const stage = await createStage();
@@ -462,10 +465,10 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
   it.each([
     ['its entry is there', 1, false],
     ['its entry is gone', 3, true],
-  ])('%s: x.json is read %i times before it is written (NFR-1)', async (_, reads, dropped) => {
+  ])('%s: x.json is read %i times before it is written (NFR-1)', async (_, reads, isDropped) => {
     const stage = await createStage();
 
-    if (dropped) {
+    if (isDropped) {
       await stage.drop(stage.ids.idX);
     }
 

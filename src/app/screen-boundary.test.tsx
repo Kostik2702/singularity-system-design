@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initI18n, setLanguage } from '@/i18n';
 import { ErrorPanel, ScreenBoundary } from './screen-boundary';
 
-let broken = true;
+let isBroken = true;
 
 function Screen() {
-  if (broken) {
+  if (isBroken) {
     throw new Error('boom');
   }
 
@@ -20,7 +20,7 @@ function ignoreRetry() {}
 
 beforeEach(() => {
   initI18n('en');
-  broken = true;
+  isBroken = true;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => {
@@ -61,7 +61,7 @@ describe('ScreenBoundary', () => {
         <Screen />
       </ScreenBoundary>,
     );
-    broken = false;
+    isBroken = false;
     await userEvent.click(screen.getByText('Try again'));
     expect(screen.getByText('screen ok')).toBeTruthy();
   });

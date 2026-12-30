@@ -30,7 +30,7 @@ function message(id: string): Contract {
   } as Contract;
 }
 
-function queueStore(twoCopies: boolean) {
+function queueStore(hasTwoCopies: boolean) {
   return newStore(
     [
       createNode('s1', 'service', 'Order Service'),
@@ -41,7 +41,7 @@ function queueStore(twoCopies: boolean) {
       createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
       createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
     ],
-    { e1: [message('m1')], e2: twoCopies ? [message('m2')] : [] },
+    { e1: [message('m1')], e2: hasTwoCopies ? [message('m2')] : [] },
   );
 }
 

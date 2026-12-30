@@ -82,11 +82,11 @@ async function expectOnlyXDeleted(world: Entered['world'], twin: string) {
 }
 
 /** Y stays open with its own unsaved move, in the view it was in. */
-function expectOpenY(y: number | null, contracts: boolean) {
+function expectOpenY(y: number | null, hasContracts: boolean) {
   expect(store().schema.id).toBe(SCHEMA_Y.id);
   expect(store().schema.layout.nodes['n_1']!.x).toBe(y);
   expect(store().hasUnsavedSchema).toBe(true);
-  expect(screen.queryAllByRole('button', { name: 'К схеме' }).length > 0).toBe(contracts);
+  expect(screen.queryAllByRole('button', { name: 'К схеме' }).length > 0).toBe(hasContracts);
 }
 
 describe('S-28: «Удалить схему» asks and deletes X itself, not its namesake', () => {
@@ -95,7 +95,7 @@ describe('S-28: «Удалить схему» asks and deletes X itself, not its
     ['the contracts of X', 'X', true],
     ['the sheet of Y', 'Y', false],
     ['the contracts of Y', 'Y', true],
-  ])('%s', async (_, open, contracts) => {
+  ])('%s', async (_, open, hasContracts) => {
     const { world, user, seen } = await enter({
       autosave: false,
       seeds: [SCHEMA_X, TWIN, SCHEMA_Y, SCHEMA_Z],
@@ -107,7 +107,7 @@ describe('S-28: «Удалить схему» asks and deletes X itself, not its
     down();
     await leaveOrSave(user, open);
 
-    if (contracts) {
+    if (hasContracts) {
       await toContracts();
     }
 
@@ -125,7 +125,7 @@ describe('S-28: «Удалить схему» asks and deletes X itself, not its
     await expectOnlyXDeleted(world, twin);
 
     if (open === 'Y') {
-      expectOpenY(y, contracts);
+      expectOpenY(y, hasContracts);
     } else {
       expect(store().schema.id).not.toBe(SCHEMA_X.id);
       expect(screen.queryByTestId('title-block')).not.toBeNull();
@@ -188,7 +188,7 @@ describe('S-29: the deletion did not happen', () => {
 
 /** The contracts of X as they were before it is taken: none, not opened, opened and left, or edited. */
 async function enterAsWas(was: string) {
-  const schemaX = was === 'none' ? { ...SCHEMA_X, contracts: false } : SCHEMA_X;
+  const schemaX = was === 'none' ? { ...SCHEMA_X, hasContracts: false } : SCHEMA_X;
   const entered = await enter({ seeds: [schemaX, SCHEMA_Y, SCHEMA_Z] });
 
   if (was !== 'edited' && was !== 'opened and left') {

@@ -211,22 +211,22 @@ test.describe('FR-11: переименование нажатием мимо п�
     }) => {
       await start(page, { autosave });
       const old = whose === 'X' ? DIAGRAM_ONE : DIAGRAM_TWO;
-      const refused = write.startsWith('отказ');
-      const early = write.endsWith('до');
+      const isRefused = write.startsWith('отказ');
+      const isEarly = write.endsWith('до');
       const renamed = whose === 'X' ? [NEW_NAME, DIAGRAM_TWO] : [DIAGRAM_ONE, NEW_NAME];
 
       await rename(page, old, NEW_NAME);
-      await setDelay(page, early ? 0 : SLOW);
+      await setDelay(page, isEarly ? 0 : SLOW);
 
-      if (refused) {
+      if (isRefused) {
         await failNextWrite(page);
       }
 
       const at = await gesture(page, how, async () => {
-        await expectWhileHeld(page, { isRefused: refused, isEarly: early, renamed });
+        await expectWhileHeld(page, { isRefused, isEarly, renamed });
       });
 
-      if (refused) {
+      if (isRefused) {
         await expectRenameRefused(page);
       }
 
@@ -239,13 +239,13 @@ test.describe('FR-11: переименование нажатием мимо п�
 
       await expectAdded(page, { types, links, at });
 
-      if (refused) {
+      if (isRefused) {
         await field(page).press('Escape');
       }
 
       await expect(field(page)).toHaveCount(0);
 
-      const list = refused ? [DIAGRAM_ONE, DIAGRAM_TWO] : renamed;
+      const list = isRefused ? [DIAGRAM_ONE, DIAGRAM_TWO] : renamed;
 
       expect(await namesOnDisk(page)).toEqual(list);
       const open = list[0]!;
@@ -476,18 +476,18 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
 
   const LONG = 'A very long name of a diagram that does not fit into the field at all';
 
-  for (const chosen of [false, true]) {
+  for (const isChosen of [false, true]) {
     for (const [what, name] of [
       ['короткое', 'Zed'],
       ['длинное', LONG],
       ['повтор, предупреждение', DIAGRAM_TWO],
     ] as const) {
-      test(`создание: ${what}${chosen ? ', прежде выбрали схему из прокрученного списка' : ''}`, async ({
+      test(`создание: ${what}${isChosen ? ', прежде выбрали схему из прокрученного списка' : ''}`, async ({
         page,
       }) => {
         await start(page, { total: 28 });
 
-        if (chosen) {
+        if (isChosen) {
           await roll(page, 300);
           await schemaItem(page, 'Flow 12').click();
           await expect.poll(() => openName(page)).toBe('Flow 12');
@@ -518,14 +518,14 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
   }
 
   for (const by of ['Enter', 'нажатие на тип'] as const) {
-    for (const chosen of [false, true]) {
-      test(`переименование, ${by}${chosen ? ', прежде выбрали схему из прокрученного списка' : ''}`, async ({
+    for (const isChosen of [false, true]) {
+      test(`переименование, ${by}${isChosen ? ', прежде выбрали схему из прокрученного списка' : ''}`, async ({
         page,
       }) => {
         await start(page, { total: 28 });
         await roll(page, 300);
 
-        if (chosen) {
+        if (isChosen) {
           await schemaItem(page, 'Flow 12').click();
           await expect.poll(() => openName(page)).toBe('Flow 12');
         }
@@ -542,7 +542,7 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
           const was = await scroll(page);
 
           await gesture(page, 'двойной', () => pause(page, 60));
-          await expect.poll(() => typesOn(page)).toHaveLength((chosen ? 0 : 2) + 2);
+          await expect.poll(() => typesOn(page)).toHaveLength((isChosen ? 0 : 2) + 2);
           expect(await scroll(page)).toBe(was);
         }
 
@@ -696,19 +696,19 @@ test.describe('FR-7: вопрос есть, когда X закрывают и �
         expect(await asked(), 'под нажатой кнопкой вопроса нет').toBe(0);
         await page.mouse.up();
         // «Save» and turning autosave on write X themselves: nothing to lose if the write went through
-        const saves = where === 'Сохранить' || where === 'автосохранение';
-        const question = !saves || write === 'отказала';
+        const isSaving = where === 'Сохранить' || where === 'автосохранение';
+        const hasQuestion = !isSaving || write === 'отказала';
 
-        if (question) {
+        if (hasQuestion) {
           await answerQuestion(page, { was, asked, write, mend });
         }
 
         await setDelay(page, 0);
         await ended(page, DIAGRAM_THREE);
         await pause(page, 300);
-        expect(await asked()).toBe(question ? 1 : 0);
+        expect(await asked()).toBe(hasQuestion ? 1 : 0);
 
-        const isMoveDropped = question && write === 'отказала';
+        const isMoveDropped = hasQuestion && write === 'отказала';
 
         await expectMoveKept(page, { was, isDropped: isMoveDropped });
         expect(await typesOn(page)).toEqual(where === 'палитра' ? ['queue'] : []);

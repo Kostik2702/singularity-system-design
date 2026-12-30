@@ -203,7 +203,7 @@ async function expectFieldSurvived(page: Page, { open, same, frames }: Survived)
   await pause(page, 300);
   expect(await same()).toBe(true);
   expect(await caret(page)).toEqual(['abc', 1, 1, true]);
-  expect(new Set((await frames()).map((frame) => `${frame.value} ${frame.focused}`))).toEqual(
+  expect(new Set((await frames()).map((frame) => `${frame.value} ${frame.isFocused}`))).toEqual(
     new Set(['abc true']),
   );
 }
@@ -557,7 +557,7 @@ test.describe('S-5: «Экспорт», нажатый во время смен�
     ],
   ];
 
-  for (const [name, shown, begin, fault] of ROWS) {
+  for (const [name, isShown, begin, fault] of ROWS) {
     test(name, async ({ page }) => {
       await twoSheets(page);
 
@@ -579,7 +579,7 @@ test.describe('S-5: «Экспорт», нажатый во время смен�
       expect(await windows(), 'до конца смены окна нет').toBe(0);
       await release(page);
 
-      if (shown) {
+      if (isShown) {
         await expectExportOfSecond(page, windows, frames);
       } else {
         await expectRefusalForgotten(page, windows);
@@ -890,11 +890,11 @@ test.describe('S-13: после выбора схемы фокус на её с�
   ];
 
   async function scrollToRow(page: Page, shown: 'whole' | 'half'): Promise<number> {
-    await row(page, FAR).evaluate((element, half) => {
+    await row(page, FAR).evaluate((element, isHalf) => {
       const box = document.querySelector('aside')!;
       const gap = () => element.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
 
-      box.scrollTop += half ? gap() - element.getBoundingClientRect().height / 2 : gap() + 60;
+      box.scrollTop += isHalf ? gap() - element.getBoundingClientRect().height / 2 : gap() + 60;
     }, shown === 'half');
     const top = await column(page).evaluate((element) => element.scrollTop);
 

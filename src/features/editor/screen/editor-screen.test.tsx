@@ -21,7 +21,7 @@ function ignore() {}
 
 // jsdom has no layout engine for React Flow; the stub draws one button per node and selects on click,
 // which is all the screen needs from the sheet.
-const probe: { props: CanvasProps; crashWhenNodes?: boolean } = { props: {} };
+const probe: { props: CanvasProps; shouldCrashOnNodes?: boolean } = { props: {} };
 /** What the screen registered through the app context; the calls in order. */
 const registry: { work: UnsavedWork | null; calls: (UnsavedWork | null)[] } = {
   work: null,
@@ -38,7 +38,7 @@ vi.mock('@/canvas', async (importOriginal) => {
     const schema = useEditor((state) => state.schema);
     const select = useEditor((state) => state.select);
 
-    if (probe.crashWhenNodes && schema.nodes.length > 0) {
+    if (probe.shouldCrashOnNodes && schema.nodes.length > 0) {
       throw new Error('canvas crashed');
     }
 
@@ -710,13 +710,16 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
   };
 
   /** Same contract as `ScreenBoundary` (`features` may not import `app`): an error panel with a way back. */
-  class Boundary extends Component<{ children: ReactNode; onBack(): void }, { failed: boolean }> {
-    override state = { failed: false };
+  class Boundary extends Component<
+    { children: ReactNode; onBack(): void },
+    { hasFailed: boolean }
+  > {
+    override state = { hasFailed: false };
     static getDerivedStateFromError() {
-      return { failed: true };
+      return { hasFailed: true };
     }
     override render() {
-      if (!this.state.failed) {
+      if (!this.state.hasFailed) {
         return this.props.children;
       }
 
@@ -784,7 +787,7 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
     );
     await screen.findByTestId('title-block');
     storage.log.length = 0;
-    probe.crashWhenNodes = true;
+    probe.shouldCrashOnNodes = true;
 
     try {
       await addNode(userEvent.setup());
@@ -794,7 +797,7 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
       await waitFor(() => expect(schemaWrites(storage)).toHaveLength(1));
       expect(await nodesInFile(storage, project)).toBe(1);
     } finally {
-      probe.crashWhenNodes = false;
+      probe.shouldCrashOnNodes = false;
       errors.mockRestore();
     }
   });

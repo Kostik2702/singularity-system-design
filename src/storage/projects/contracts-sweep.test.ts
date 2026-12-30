@@ -66,14 +66,14 @@ class IdentifiedStorage implements StorageAdapter {
     private readonly aliases: Readonly<Record<string, string>>,
     { isThrowing = false }: IdentifiedOptions = {},
   ) {
-    this.throwing = isThrowing;
+    this.isThrowing = isThrowing;
   }
 
-  private readonly throwing: boolean;
+  private readonly isThrowing: boolean;
   fileId(path: string): Promise<string | null> {
     this.calls.push(path);
 
-    if (this.throwing) {
+    if (this.isThrowing) {
       return Promise.reject(new Error('no id'));
     }
 

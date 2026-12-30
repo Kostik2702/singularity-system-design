@@ -44,11 +44,11 @@ vi.mock('@/canvas', async (importOriginal) => {
   return {
     ...original,
     Canvas: (props: CanvasProps) => {
-      const [fallen, setFallen] = useState(false);
+      const [hasFallen, setFallen] = useState(false);
 
       probe.fall = () => setFallen(true);
 
-      if (fallen) {
+      if (hasFallen) {
         throw new Error('the sheet fell');
       }
 
@@ -239,18 +239,18 @@ it('the window asked to close meanwhile waits for the contracts and closes witho
   await fall();
   await retry();
   const request = { preventDefault: vi.fn() };
-  let closed = false;
+  let isClosed = false;
   let closing: Promise<void> | null = null;
 
   await act(async () => {
     closing = close()(request).then(() => {
-      closed = true;
+      isClosed = true;
     });
     schema.release();
     await arrive(contracts, 'x.contracts.json');
     await calm();
   });
-  expect(closed).toBe(false);
+  expect(isClosed).toBe(false);
   await act(async () => {
     contracts.release();
     await closing;

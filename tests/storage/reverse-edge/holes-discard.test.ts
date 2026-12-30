@@ -117,11 +117,11 @@ describe('C: Д1–Д3 + "Don\'t save" -> both parts on disk are the old ones', 
     const contractsBefore = (await bytes(world)).contracts;
 
     move(world);
-    let reversed = false;
+    let isReversed = false;
 
     world.adapter.afterWrite = (path) => {
-      if (path === world.schemaAbsolutePath && !reversed) {
-        reversed = true;
+      if (path === world.schemaAbsolutePath && !isReversed) {
+        isReversed = true;
         reverse(world);
         // the next cycle (C first) fails on C: what this cycle left on disk stays observable
         world.adapter.failWrite = (failedPath) => failedPath === world.contractsAbsolutePath;
@@ -130,7 +130,7 @@ describe('C: Д1–Д3 + "Don\'t save" -> both parts on disk are the old ones', 
 
     await world.open().persistence.save();
     world.adapter.afterWrite = null;
-    expect(reversed).toBe(true);
+    expect(isReversed).toBe(true);
     expect(relativePaths(world, world.adapter.writes)).toEqual(['S', 'project.json', 'FAIL C']);
     expect(world.open().store.getState().isDirty).toBe(true);
     const s1 = (await bytes(world)).schemaText;
@@ -147,11 +147,11 @@ describe('C: Д1–Д3 + "Don\'t save" -> both parts on disk are the old ones', 
     const world = await createWorld();
 
     move(world);
-    let reversed = false;
+    let isReversed = false;
 
     world.adapter.afterWrite = (path) => {
-      if (path === world.schemaAbsolutePath && !reversed) {
-        reversed = true;
+      if (path === world.schemaAbsolutePath && !isReversed) {
+        isReversed = true;
         reverse(world);
       }
     };

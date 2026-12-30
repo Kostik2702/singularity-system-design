@@ -20,19 +20,19 @@ const census = vi.hoisted(() => {
   const walk = (first: Fiber | null, { isFresh }: WalkStart): void => {
     for (let fiber = first; fiber !== null; fiber = fiber.sibling) {
       const old = fiber.alternate;
-      const mounted = isFresh || old === null;
+      const isMounted = isFresh || old === null;
 
-      if (typeof fiber.type === 'function' && (mounted || (fiber.flags & 1) !== 0)) {
+      if (typeof fiber.type === 'function' && (isMounted || (fiber.flags & 1) !== 0)) {
         const name = (fiber.type as { name: string }).name;
 
         state.counts.set(name, (state.counts.get(name) ?? 0) + 1);
       }
 
-      if (!mounted && fiber.child === old!.child) {
+      if (!isMounted && fiber.child === old!.child) {
         continue;
       }
 
-      walk(fiber.child, { isFresh: mounted });
+      walk(fiber.child, { isFresh: isMounted });
     }
   };
 
@@ -905,16 +905,16 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
 
     await user.type(field, 'typed');
     press(lines('Payload')[1]!, /^Delete/);
-    const own = key === 'responsibility';
+    const isOwn = key === 'responsibility';
     const read = (edgeId: string) => {
       const contract = on(store, edgeId)[0]!;
 
-      return own ? (contract[key] as Raw | undefined)?.['to'] : contract[key];
+      return isOwn ? (contract[key] as Raw | undefined)?.['to'] : contract[key];
     };
 
     expect(field.value).toBe('typed');
     expect(read('e2')).toBe('typed');
-    expect(read('e1')).toBe(own ? undefined : 'typed');
+    expect(read('e1')).toBe(isOwn ? undefined : 'typed');
 
     for (const edgeId of ['e1', 'e2']) {
       expect(marks(partsOf(on(store, edgeId)[0], 'payload'))).toBe('A');

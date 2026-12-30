@@ -12,11 +12,11 @@ async function settledScrollTop(pre: Locator): Promise<number> {
   await expect
     .poll(async () => {
       const current = await pre.evaluate((element) => element.scrollTop);
-      const same = current === previous;
+      const isSame = current === previous;
 
       previous = current;
 
-      return same;
+      return isSame;
     })
     .toBe(true);
 

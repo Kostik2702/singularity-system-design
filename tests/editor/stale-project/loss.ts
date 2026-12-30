@@ -46,14 +46,14 @@ export function redo(stage: Stage) {
 
 /** Right before the `nth` look at project.json from now on; `fired` says that it came to it. */
 export function atLook(stage: Stage, act: () => unknown, nth = 1): { fired: () => boolean } {
-  let fired = false;
+  let hasFired = false;
 
   stage.storage.before({ op: 'readText', ends: MANIFEST, nth }, async () => {
-    fired = true;
+    hasFired = true;
     await act();
   });
 
-  return { fired: () => fired };
+  return { fired: () => hasFired };
 }
 
 /** After the `nth` reading of the file, whoever reads or writes next. After the first one: right before the second. */

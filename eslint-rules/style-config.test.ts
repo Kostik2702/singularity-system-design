@@ -58,6 +58,17 @@ const PROBES: Probe[] = [
     CODE,
     ['interface Row { dirty?: boolean }', 'interface Row { disabled?: boolean; isDirty: boolean }'],
   ],
+  ...[
+    'const isDone = true;',
+    'interface Press { shiftKey?: boolean }',
+    'interface Flags { __ran?: boolean }',
+  ].flatMap((passes): Probe[] =>
+    [TEST, 'tests/format/support.ts'].map((file): Probe => [
+      '@typescript-eslint/naming-convention',
+      file,
+      ['const done = true;', passes],
+    ]),
+  ),
   [
     'local/yes-no-function',
     CODE,

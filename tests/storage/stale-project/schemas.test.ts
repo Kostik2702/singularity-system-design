@@ -939,7 +939,7 @@ describe('S-43 the previous name is taken: the next one is looked for in schemas
     ],
   ])('%s', async (_label, { previous, arrange, wanted }) => {
     const world = await memoryWorld([
-      { id: SCHEMA_X.id, name: 'Orders', file: previous, contracts: false },
+      { id: SCHEMA_X.id, name: 'Orders', file: previous, hasContracts: false },
       SCHEMA_Z,
     ]);
     const one = await world.open();

@@ -135,13 +135,13 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
       const second = 'B'.repeat(512 * 1024);
 
       await adapter.writeText(file, first);
-      let done = false;
+      let isDone = false;
       const writer = (async () => {
         for (let i = 0; i < 20; i += 1) {
           await adapter.writeText(file, i % 2 === 0 ? second : first);
         }
 
-        done = true;
+        isDone = true;
       })();
 
       const versionOf = (text: string) => {
@@ -159,7 +159,7 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
       const seen = new Set<string>();
       let reads = 0;
 
-      while (!done) {
+      while (!isDone) {
         const text = await adapter.readText(file);
 
         reads += 1;
@@ -259,12 +259,12 @@ function armOneFailure(backend: Backend): StorageAdapter {
     return backend.adapter;
   }
 
-  let armed = true;
+  let isArmed = true;
 
   return new NodeFsAdapter({
     onBeforeRename: () => {
-      if (armed) {
-        armed = false;
+      if (isArmed) {
+        isArmed = false;
 
         throw new Error('disk full');
       }

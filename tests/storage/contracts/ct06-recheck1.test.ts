@@ -209,17 +209,17 @@ describe('R-E the open leaves C under any spelling of the name (E)', () => {
   for (const kind of ['memory', 'disk'] as const) {
     it(`[${kind}] R-E1 entry NFC, C written with an NFD name: ours before and after open (absent where the names differ), never removed`, async () => {
       const world = await createWorld(kind);
-      const folds = await foldsNames(world.adapter, world.schemas, CAFE);
+      const isFolding = await foldsNames(world.adapter, world.schemas, CAFE);
       const project = await projectWith(world, [`schemas/${NFC}.json`]);
       const id = project.manifest.schemas[0]!.id;
 
       await put(world, `${NFD}.contracts.json`, contractsText(id));
       expect(ok(await loadContracts({ adapter: world.adapter, project }, id)).kind).toBe(
-        folds ? 'ours' : 'absent',
+        isFolding ? 'ours' : 'absent',
       );
       ok(await openProject(world.adapter, world.dir));
       expect(ok(await loadContracts({ adapter: world.adapter, project }, id)).kind).toBe(
-        folds ? 'ours' : 'absent',
+        isFolding ? 'ours' : 'absent',
       );
       expect(
         await world.adapter.readText(world.adapter.join(world.schemas, `${NFD}.contracts.json`)),
@@ -451,7 +451,7 @@ describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(
 describe('R-S long s (catalog 6): APFS folds U+017F to s, the key NFC+toLowerCase does not', () => {
   it('[disk] probe: entry "schemas/ſ.json", C stored as "s.contracts.json" is read as ours (absent where the disk tells the names apart); open must keep it', async () => {
     const world = await createWorld('disk');
-    const folds = await foldsNames(world.adapter, world.schemas, LONG_ESS);
+    const isFolding = await foldsNames(world.adapter, world.schemas, LONG_ESS);
     const project = await projectWith(world, ['schemas/ſ.json']);
     const id = project.manifest.schemas[0]!.id;
     const contractsPath = path.join(world.schemas, 's.contracts.json');
@@ -463,7 +463,7 @@ describe('R-S long s (catalog 6): APFS folds U+017F to s, the key NFC+toLowerCas
     const after = ok(await loadContracts({ adapter: world.adapter, project }, id)).kind;
 
     expect({ before, after }).toEqual(
-      folds ? { before: 'ours', after: 'ours' } : { before: 'absent', after: 'absent' },
+      isFolding ? { before: 'ours', after: 'ours' } : { before: 'absent', after: 'absent' },
     );
     expect(await fs.readFile(contractsPath, 'utf8')).toBe(contractsText(id));
   });

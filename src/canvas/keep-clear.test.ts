@@ -32,9 +32,9 @@ function expectClear(corner: Point, typeKey: string, { view = VIEW, stamp = STAM
   expect(right).toBeLessThanOrEqual(view.right - SNAP_STEP);
   expect(bottom).toBeLessThanOrEqual(view.bottom - SNAP_STEP);
 
-  const apart = isApart(corner, typeKey, stamp);
+  const isStampApart = isApart(corner, typeKey, stamp);
 
-  expect(apart, `${JSON.stringify(corner)} is clear of the stamp`).toBe(true);
+  expect(isStampApart, `${JSON.stringify(corner)} is clear of the stamp`).toBe(true);
 }
 
 describe('keepClear', () => {

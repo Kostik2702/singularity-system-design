@@ -104,16 +104,18 @@ async function openSettings(page: Page): Promise<void> {
 }
 
 test.describe('S-1: вопрос об удалении открыт один раз', () => {
-  for (const [visited, key] of [
+  for (const [isVisited, key] of [
     [false, 'Enter'],
     [true, 'Enter'],
     [false, ' '],
   ] as const) {
-    test(`${visited ? 'после контрактов' : 'без контрактов'}, ${nameOf(key)}`, async ({ page }) => {
+    test(`${isVisited ? 'после контрактов' : 'без контрактов'}, ${nameOf(key)}`, async ({
+      page,
+    }) => {
       await openWorld(page, AUTH_WORLD);
       await createSchema(page, 'X');
 
-      if (visited) {
+      if (isVisited) {
         await schemaItem(page, FIRST_SCHEMA).click();
         await selectEdge(page, 'Web App', 'Auth Service');
         await enterContracts(page);

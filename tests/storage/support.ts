@@ -129,7 +129,7 @@ export function failWriteAt(storage: ScriptedStorage, index: number): void {
 
 /**
  * A ScriptedStorage that counts writes of the watched file, for autosave tests. A write of that file can be held
- * (`holding`, `releaseNext`) or failed (`failNext`); other files go as they are.
+ * (`isHolding`, `releaseNext`) or failed (`failNext`); other files go as they are.
  */
 export class SchemaWriteGate extends ScriptedStorage {
   /** Attempts to write the watched file, with the text passed in. */
@@ -138,7 +138,7 @@ export class SchemaWriteGate extends ScriptedStorage {
   done: { path: string; text: string }[] = [];
   maxActive = 0;
   /** While true, every next write of the watched file waits for `releaseNext`. */
-  holding = false;
+  isHolding = false;
   private active = 0;
   private watched = '';
   private failing = 0;
@@ -155,14 +155,14 @@ export class SchemaWriteGate extends ScriptedStorage {
   }
 
   /** Lets the oldest held write go; with `fail` it fails instead of writing. */
-  releaseNext(fail = false): void {
+  releaseNext(shouldFail = false): void {
     const next = this.waiting.shift();
 
     if (next === undefined) {
       throw new Error('no held write to release');
     }
 
-    if (fail) {
+    if (shouldFail) {
       next.fail();
     } else {
       next.release();
@@ -189,7 +189,7 @@ export class SchemaWriteGate extends ScriptedStorage {
         // a failure set by failNext comes before the hold, so no hold is prepared for it
         if (this.failing > 0) {
           this.failing -= 1;
-        } else if (this.holding) {
+        } else if (this.isHolding) {
           this.waiting.push(this.hold('writeText', (filePath) => filePath === this.watched));
         }
       }

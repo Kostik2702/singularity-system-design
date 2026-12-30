@@ -44,8 +44,10 @@ describe.each(KINDS)('%s', (kind) => {
   ];
 
   it.each(
-    holdings.map(([name, content, stays, sheet]) => [name, { content, stays, sheet }] as const),
-  )('S-12 the place holds %s', async (_, { content, stays, sheet }) => {
+    holdings.map(
+      ([name, content, isStaying, sheet]) => [name, { content, isStaying, sheet }] as const,
+    ),
+  )('S-12 the place holds %s', async (_, { content, isStaying, sheet }) => {
     const world = await shop(kind, [SCHEMA_M, SCHEMA_O]);
 
     await putBytes(world, PLACE, content);
@@ -58,7 +60,7 @@ describe.each(KINDS)('%s', (kind) => {
 
     delete expected[SHEET];
 
-    if (!stays) {
+    if (!isStaying) {
       delete expected[PLACE];
     }
 
@@ -116,9 +118,9 @@ describe('every pair of `schemaId` and `id` in the contracts file', () => {
     );
     ok(await (await world.open()).drop(SCHEMA_M.id));
     // a `schemaId` of another schema, or an `id` of a live one, keeps the file; the rest is told by the file name
-    const stays = schemaId === 'F' || schemaId === 'O' || id === 'O';
+    const isStaying = schemaId === 'F' || schemaId === 'O' || id === 'O';
 
-    expect(await world.has(PLACE)).toBe(stays);
+    expect(await world.has(PLACE)).toBe(isStaying);
     expect(await world.has(SHEET)).toBe(false);
   });
 
@@ -130,15 +132,15 @@ describe('every pair of `schemaId` and `id` in the contracts file', () => {
 
   it.each(
     owners.map(
-      ([name, inSheet, inPlace, sheetStays, stays]) =>
-        [name, { inSheet, inPlace, sheetStays, stays }] as const,
+      ([name, inSheet, inPlace, isSheetStaying, isStaying]) =>
+        [name, { inSheet, inPlace, isSheetStaying, isStaying }] as const,
     ),
-  )('the schema file is %s', async (_, { inSheet, inPlace, sheetStays, stays }) => {
+  )('the schema file is %s', async (_, { inSheet, inPlace, isSheetStaying, isStaying }) => {
     const world = await shop('memory', [SCHEMA_M, SCHEMA_O]);
 
     await world.put(SHEET, toJsonText(schemaOf(inSheet, 'x')));
     await world.put(PLACE, toJsonText(contractsOf(inPlace)));
     ok(await (await world.open()).drop(SCHEMA_M.id));
-    expect([await world.has(SHEET), await world.has(PLACE)]).toEqual([sheetStays, stays]);
+    expect([await world.has(SHEET), await world.has(PLACE)]).toEqual([isSheetStaying, isStaying]);
   });
 });

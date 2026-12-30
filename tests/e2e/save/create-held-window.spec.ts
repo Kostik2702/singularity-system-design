@@ -281,7 +281,7 @@ for (const kind of ['новой схемы', 'переименования']) {
     }) => {
       await open(page, { isAutosaveOn: false });
       await getPaletteItem(page, 'queue').click();
-      const held = when.startsWith('кнопка');
+      const isHeld = when.startsWith('кнопка');
 
       if (kind === 'новой схемы') {
         await pressPlus(page);
@@ -289,7 +289,7 @@ for (const kind of ['новой схемы', 'переименования']) {
         await pencil(page, DIAGRAM_ONE);
       }
 
-      if (held) {
+      if (isHeld) {
         await expect(field(page)).toBeFocused();
         await page.keyboard.type('Новое');
         // the click that opened the field is long over
@@ -304,7 +304,7 @@ for (const kind of ['новой схемы', 'переименования']) {
       await expect(guard(page)).toHaveCount(1);
       await pause(page, 400);
 
-      if (held) {
+      if (isHeld) {
         await page.mouse.up();
       }
 
@@ -316,7 +316,7 @@ for (const kind of ['новой схемы', 'переименования']) {
       await expect(field(page)).toBeFocused();
 
       const valueLeft = () => {
-        if (held) {
+        if (isHeld) {
           return 'Новое';
         }
 

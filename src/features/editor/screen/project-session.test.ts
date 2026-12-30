@@ -102,12 +102,12 @@ async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = 
 
   /** What the close guard of the window does first: waits for `flush` of the registered work. */
   const requestClose = (target: ProjectSession = session) => {
-    let done = false;
+    let isDone = false;
     const result = target.unsavedWork.flush().then(() => {
-      done = true;
+      isDone = true;
     });
 
-    return { result, settled: () => done };
+    return { result, settled: () => isDone };
   };
 
   return { storage, session, ids, onLeave, onDisk, nodesOnDisk, requestClose };
@@ -791,11 +791,11 @@ describe('a write started by a pressed pointer', () => {
 
   it('an operation that throws: busy ends, the postponed way out is dropped, the close does not hang', async () => {
     const { session, ids, requestClose } = await setup();
-    let thrown = false;
+    let hasThrown = false;
 
     session.subscribe(() => {
-      if (!thrown && state(session).session?.schemaId !== ids[0]) {
-        thrown = true;
+      if (!hasThrown && state(session).session?.schemaId !== ids[0]) {
+        hasThrown = true;
 
         throw new Error('listener broke');
       }
@@ -816,11 +816,11 @@ describe('a write started by a pressed pointer', () => {
 
   it('a slot filled during an operation that throws is dropped', async () => {
     const { storage, session, ids } = await setup();
-    let thrown = false;
+    let hasThrown = false;
 
     session.subscribe(() => {
-      if (!thrown && state(session).session?.schemaId !== ids[0]) {
-        thrown = true;
+      if (!hasThrown && state(session).session?.schemaId !== ids[0]) {
+        hasThrown = true;
 
         throw new Error('listener broke');
       }
@@ -1325,16 +1325,16 @@ describe('the result of create, rename and remove', () => {
 
       edit(session, 'Edited');
       storage.failOn('writeText', { match: () => true, times: Infinity });
-      let done = false;
+      let isDone = false;
       const pending = session.create('Gamma').then((result) => {
-        done = true;
+        isDone = true;
 
         return result;
       });
 
       await settleAll();
       expect(state(session).leaveQuestion).not.toBeNull();
-      expect(done).toBe(false);
+      expect(isDone).toBe(false);
 
       session.answerLeave('cancel');
 
@@ -2460,14 +2460,14 @@ describe('a way out and a save under way (SSD-801)', () => {
 describe('dispose: a project opened in the same task waits for the whole final save (SSD-805)', () => {
   /** `openProject` called now, and whether it has settled. */
   const reopen = (storage: ScriptedStorage, dir: string) => {
-    let done = false;
+    let isDone = false;
     const result = openProject(storage, dir).then((value) => {
-      done = true;
+      isDone = true;
 
       return value;
     });
 
-    return { result, settled: () => done };
+    return { result, settled: () => isDone };
   };
 
   it.each(['lands', 'fails'] as const)(
@@ -2512,9 +2512,9 @@ describe('dispose: a project opened in the same task waits for the whole final s
       }
 
       await expect(open.result).resolves.toMatchObject({ ok: true });
-      const written = await storage.exists(storage.join(dir, 'schemas', 'alpha.contracts.json'));
+      const isWritten = await storage.exists(storage.join(dir, 'schemas', 'alpha.contracts.json'));
 
-      expect(written).toBe(outcome === 'lands');
+      expect(isWritten).toBe(outcome === 'lands');
       expect(error).toHaveBeenCalledTimes(outcome === 'lands' ? 0 : 1);
     },
   );

@@ -116,14 +116,14 @@ export async function typesIn(page: Page, name: string) {
 }
 
 /**
- * A project of `total` diagrams: X with Alpha and Beta (`edge` links them, `contract` adds a contract), the rest empty.
+ * A project of `total` diagrams: X with Alpha and Beta (`hasEdge` links, `hasContract` adds one), the rest empty.
  */
 export async function start(
   page: Page,
   options: {
     autosave?: boolean;
-    edge?: boolean;
-    contract?: boolean;
+    hasEdge?: boolean;
+    hasContract?: boolean;
     total?: number;
     viewport?: { width: number; height: number };
   } = {},
@@ -137,7 +137,7 @@ export async function start(
         { id: 'n_a', type: 'client', name: 'Alpha', x: 120, y: 120 },
         { id: 'n_b', type: 'database', name: 'Beta', x: 600, y: 420 },
       ],
-      edges: options.edge || options.contract ? [edge] : [],
+      edges: options.hasEdge || options.hasContract ? [edge] : [],
     } as never,
     options.viewport ? { viewport: options.viewport } : {},
   );
@@ -193,7 +193,7 @@ export async function start(
       at.data = btoa(JSON.stringify(manifest));
       sessionStorage.setItem(key, JSON.stringify(snap));
     },
-    [options.total ?? 2, options.contract ? http('c_1') : null] as const,
+    [options.total ?? 2, options.hasContract ? http('c_1') : null] as const,
   );
   await reloadAndReopen(page);
   await expect(byTestId(page, 'schema-item')).toHaveCount(options.total ?? 2);
@@ -349,9 +349,9 @@ export async function watchPress(
 ): Promise<() => Promise<{ tops: number[]; open: string[]; questions: number; frames: number }>> {
   await page.evaluate((selector) => {
     const seen = { tops: new Set<number>(), open: new Set<string>(), questions: 0, frames: 0 };
-    let on = false;
+    let isOn = false;
     const look = () => {
-      if (!on) {
+      if (!isOn) {
         return;
       }
 
@@ -373,7 +373,7 @@ export async function watchPress(
     window.addEventListener(
       'pointerdown',
       () => {
-        on = true;
+        isOn = true;
         look();
       },
       {
@@ -387,7 +387,7 @@ export async function watchPress(
         end,
         () => {
           look();
-          on = false;
+          isOn = false;
         },
         true,
       );
@@ -423,16 +423,16 @@ export async function countDialogs(page: Page): Promise<() => Promise<number>> {
     const testWindow = window as unknown as { __DIALOGS__: number };
 
     testWindow.__DIALOGS__ = 0;
-    let there = false;
+    let isThere = false;
 
     new MutationObserver(() => {
-      const now = document.querySelector('[role=dialog]') !== null;
+      const isDialogThere = document.querySelector('[role=dialog]') !== null;
 
-      if (now && !there) {
+      if (isDialogThere && !isThere) {
         testWindow.__DIALOGS__ += 1;
       }
 
-      there = now;
+      isThere = isDialogThere;
     }).observe(document, { childList: true, subtree: true });
   });
 

@@ -162,14 +162,14 @@ describe('SettingsDialog', () => {
   it.each([
     [false, true],
     [true, false],
-  ])('toggling autosave from %s saves autosave %s', async (start, next) => {
-    const { saved } = setup({ settings: { autosave: start } });
+  ])('toggling autosave from %s saves autosave %s', async (isStartOn, isNextOn) => {
+    const { saved } = setup({ settings: { autosave: isStartOn } });
     const toggle = screen.getByRole('switch', { name: 'Autosave' });
 
-    expect(toggle.getAttribute('aria-checked')).toBe(String(start));
+    expect(toggle.getAttribute('aria-checked')).toBe(String(isStartOn));
     await userEvent.click(toggle);
-    expect(saved).toEqual([{ autosave: next }]);
-    expect(toggle.getAttribute('aria-checked')).toBe(String(next));
+    expect(saved).toEqual([{ autosave: isNextOn }]);
+    expect(toggle.getAttribute('aria-checked')).toBe(String(isNextOn));
   });
 
   it('saves the chosen folder and shows it', async () => {

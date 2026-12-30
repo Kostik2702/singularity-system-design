@@ -79,9 +79,9 @@ describe('S-9 the leftovers go at the first open, what is not ours stays', () =>
       expect(
         Object.keys(before).filter((key) => LEFT.some((suffix) => key.endsWith(suffix))),
       ).toHaveLength(4);
-      const busy = going !== 'nothing is written';
+      const isBusy = going !== 'nothing is written';
 
-      if (busy) {
+      if (isBusy) {
         screen.addNode('N');
       }
 
@@ -89,7 +89,7 @@ describe('S-9 the leftovers go at the first open, what is not ours stays', () =>
       const open = screen.closeAndOpen();
 
       await calm();
-      expect(held.reached()).toBe(busy);
+      expect(held.reached()).toBe(isBusy);
       held.release();
       ok(await open.end());
 
@@ -110,7 +110,7 @@ describe('S-9 the leftovers go at the first open, what is not ours stays', () =>
         expect(await inner.exists(`${at}/.dirnamed.k4.tmp`)).toBe(true);
       }
 
-      expect((await screen.files.nodes()).includes('N')).toBe(busy);
+      expect((await screen.files.nodes()).includes('N')).toBe(isBusy);
     },
   );
 });

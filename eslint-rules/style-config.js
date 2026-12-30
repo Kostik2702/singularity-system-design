@@ -80,6 +80,16 @@ const FOREIGN_NAMES = [
   'recursive',
   // the result of a call, as in `Response.ok`
   'ok',
+  // options of `addEventListener` and fields of a keyboard event, which the fakes of tests repeat
+  'capture',
+  'repeat',
+  'shiftKey',
+  // the option of the Playwright locators
+  'exact',
+  // the answer of `MediaQueryList`
+  'matches',
+  // the result of `safeParse` of zod
+  'success',
 ];
 
 const PREFIXES = ['is', 'has', 'can', 'should', 'IS_', 'HAS_', 'CAN_', 'SHOULD_'];
@@ -108,6 +118,11 @@ const NAMING = [
     ...YES_NO_NAME,
   },
 ];
+
+// a `__name` is a flag a test hangs on the window of the page: it must not look like a name of the app
+const NOT_FOREIGN_IN_TESTS = { ...NOT_FOREIGN, regex: `^(__.*|${FOREIGN_NAMES.join('|')})$` };
+
+const TEST_NAMING = NAMING.map((option) => ({ ...option, filter: NOT_FOREIGN_IN_TESTS }));
 
 /** The loops of the line geometry read indexes computed on the line above. */
 const HOT_LOOP_FILES = [
@@ -215,6 +230,11 @@ function wholeNames(root) {
       files: ['tests/**/*.tsx'],
       languageOptions: typesFrom(root, { project: './tsconfig.tests-dom.json' }),
       rules: typedNames,
+    },
+    // the product code gets the same check from the block of typed files above
+    {
+      files: ['src/**/*.test.{ts,tsx}', 'tests/**/*.{ts,tsx}'],
+      rules: { '@typescript-eslint/naming-convention': ['error', ...TEST_NAMING] },
     },
   ];
 }

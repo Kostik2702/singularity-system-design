@@ -29,10 +29,10 @@ async function names(storage: StorageAdapter, dir: string): Promise<string[]> {
 
 /** mkdir of `<dir>/schemas` creates `<dir>` (the recursive part) and then fails: a partial mkdir. */
 class PartialMkdir extends MemoryStorage {
-  armed = true;
+  isArmed = true;
   override async mkdir(dir: string): Promise<void> {
-    if (this.armed && dir.endsWith('/schemas')) {
-      this.armed = false;
+    if (this.isArmed && dir.endsWith('/schemas')) {
+      this.isArmed = false;
       await super.mkdir(dir.slice(0, -'/schemas'.length));
 
       throw new StorageError('io', `Injected partial mkdir: ${dir}`, { path: dir });
@@ -44,12 +44,12 @@ class PartialMkdir extends MemoryStorage {
 
 /** mkdir of `<dir>/schemas` does its work and then reports a failure (e.g. a flush error after the create). */
 class LateFailMkdir extends MemoryStorage {
-  armed = true;
+  isArmed = true;
   override async mkdir(dir: string): Promise<void> {
     await super.mkdir(dir);
 
-    if (this.armed && dir.endsWith('/schemas')) {
-      this.armed = false;
+    if (this.isArmed && dir.endsWith('/schemas')) {
+      this.isArmed = false;
 
       throw new StorageError('io', `Injected late mkdir failure: ${dir}`, { path: dir });
     }
@@ -58,18 +58,18 @@ class LateFailMkdir extends MemoryStorage {
 
 /**
  * Another process creates `<root>/chat-app` (empty) right after this call has listed the root: the folder is not
- * ours, whatever the code does next. With `lateMkdirFailure`, the mkdir of `schemas/` also fails after it did its work.
+ * ours, whatever the code does next. With `hasLateMkdirFailure`, `mkdir` of `schemas/` also fails after its work.
  */
 class FolderAppearsAfterListing extends ScriptedStorage<MemoryStorage> {
-  private armed = true;
-  constructor(private readonly lateMkdirFailure = false) {
+  private isArmed = true;
+  constructor(private readonly hasLateMkdirFailure = false) {
     super(new MemoryStorage());
   }
   override async list(dir: string): ReturnType<StorageAdapter['list']> {
     const entries = await super.list(dir);
 
-    if (this.armed && dir === ROOT) {
-      this.armed = false;
+    if (this.isArmed && dir === ROOT) {
+      this.isArmed = false;
       await this.inner.mkdir(DIR);
     }
 
@@ -78,7 +78,7 @@ class FolderAppearsAfterListing extends ScriptedStorage<MemoryStorage> {
   override async mkdir(dir: string): Promise<void> {
     await super.mkdir(dir);
 
-    if (this.lateMkdirFailure && dir.endsWith('/schemas')) {
+    if (this.hasLateMkdirFailure && dir.endsWith('/schemas')) {
       throw new StorageError('io', `Injected late mkdir failure: ${dir}`, { path: dir });
     }
   }

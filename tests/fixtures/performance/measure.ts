@@ -240,11 +240,11 @@ export async function stopLongTasks(
   page: Page,
   pending: 'drop' | 'keep' = 'drop',
 ): Promise<number[]> {
-  return page.evaluate((keep) => {
+  return page.evaluate((shouldKeep) => {
     const testWindow = window as unknown as { __long: number[]; __observer?: PerformanceObserver };
     const late = testWindow.__observer?.takeRecords() ?? [];
 
-    if (keep) {
+    if (shouldKeep) {
       for (const entry of late) {
         testWindow.__long.push(entry.duration);
       }

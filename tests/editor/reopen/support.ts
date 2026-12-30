@@ -79,7 +79,7 @@ export class TempDisk implements StorageAdapter {
 
   /** The next call of `op` on the path waits at the stage. */
   hold(op: Op, match: Match | string, stage: Stage = 'call'): Held {
-    let hit = false;
+    let hasHit = false;
     let release = () => {};
     let reject: (error: Error) => void = () => {};
     const gate = new Promise<void>((resolve, no) => {
@@ -93,13 +93,13 @@ export class TempDisk implements StorageAdapter {
       match: typeof match === 'string' ? (path) => path.endsWith(match) : match,
       stage,
       hit: () => {
-        hit = true;
+        hasHit = true;
       },
       gate,
     });
 
     return {
-      reached: () => hit,
+      reached: () => hasHit,
       release,
       fail: () => reject(new StorageError('io', 'refused by the test')),
     };
@@ -264,19 +264,19 @@ async function until(done: () => boolean): Promise<void> {
 
 /** A promise that is watched; `end` fails the test by an assertion, not by a timeout, when it never settles. */
 export function watch<Value>(promise: Promise<Value>, what: string, disk?: TempDisk) {
-  let settled = false;
+  let isSettled = false;
   const mark = () => {
-    settled = true;
+    isSettled = true;
     disk?.events.push(what);
   };
 
   promise.then(mark, mark);
 
   return {
-    settled: () => settled,
+    settled: () => isSettled,
     end: async (): Promise<Value> => {
-      await until(() => settled);
-      expect(settled, `${what}: has ended`).toBe(true);
+      await until(() => isSettled);
+      expect(isSettled, `${what}: has ended`).toBe(true);
 
       return promise;
     },
@@ -386,7 +386,7 @@ export interface ScreenOptions {
   disk?: TempDisk;
   dir?: string;
   /** The contracts view of X is entered, so C can be edited. */
-  enter?: boolean;
+  shouldEnter?: boolean;
 }
 
 /** The screen of P without React: X is open. */
@@ -394,7 +394,7 @@ export async function openScreen({
   autosave,
   disk = new TempDisk(),
   dir = DIR,
-  enter = true,
+  shouldEnter = true,
 }: ScreenOptions) {
   const hasProject = await disk.inner.exists(disk.inner.join(dir, 'project.json'));
 
@@ -418,7 +418,7 @@ export async function openScreen({
 
   expect(open().schemaId).toBe(project.manifest.schemas[0]!.id);
 
-  if (enter) {
+  if (shouldEnter) {
     await open().contracts.enter();
     expect(open().store.getState().contracts.kind).toBe('ready');
   }

@@ -168,8 +168,8 @@ interface Row {
   title: string;
   what: What;
   key: string;
-  second?: boolean;
-  dirty?: boolean;
+  hasSecond?: boolean;
+  isDirty?: boolean;
   act(page: Page): Promise<void>;
   /** Waits for the operation to end and comes back to the sheet of the first diagram. */
   back(page: Page): Promise<void>;
@@ -200,7 +200,7 @@ const ROWS: Row[] = [
     title: 'удалена другая схема',
     what: 'edge',
     key: 'Backspace',
-    second: true,
+    hasSecond: true,
     act: (page) => removeSchema(page, 'Second'),
     back: stays,
   },
@@ -219,7 +219,7 @@ const ROWS: Row[] = [
     title: 'открыта другая схема, возврат к первой',
     what: 'node',
     key: 'Delete',
-    second: true,
+    hasSecond: true,
     act: (page) => schemaItem(page, 'Second').click(),
     back: returnsTo(FIRST),
   },
@@ -227,7 +227,7 @@ const ROWS: Row[] = [
     title: 'уход к проектам при автосохранении, проект открыт снова',
     what: 'edge',
     key: 'Delete',
-    dirty: true,
+    isDirty: true,
     act: (page) => page.getByRole('button', { name: /Back to projects/ }).click(),
     back: async (page) => {
       await expect(byTestId(page, 'project-row')).toHaveCount(1, { timeout: LONG });
@@ -240,7 +240,7 @@ const ROWS: Row[] = [
     title: 'новое имя схемы, до конца записи щелчок по другой схеме, возврат',
     what: 'node',
     key: 'Delete',
-    second: true,
+    hasSecond: true,
     act: async (page) => {
       await rename(page);
       await expectBusy(page);
@@ -261,13 +261,13 @@ test.describe('SSD-837 S-1: Delete и Backspace на занятом листе �
       await openWorld(page, WORLD);
       await setAutosave(page, { isOn: true });
 
-      if (row.second) {
+      if (row.hasSecond) {
         await createSchema(page, 'Second');
         await openSchema(page, FIRST);
         await expect(nodes(page)).toHaveCount(3);
       }
 
-      if (row.dirty) {
+      if (row.isDirty) {
         await nodeByName(page, 'Charlie').click();
         await setDelay(page, DELAY);
         await page.keyboard.press('ArrowRight');
@@ -410,13 +410,13 @@ test.describe('SSD-837 S-6: сочетания и кнопка истории н
       const before = await sheetState(page);
 
       expect(before).toMatchObject({ undo: true, redo: true, selected: 1 });
-      const button = what.startsWith('Enter');
+      const isOnButton = what.startsWith('Enter');
       const go = async () => {
-        if (button) {
+        if (isOnButton) {
           await byTestId(page, 'btn-undo').focus();
         }
 
-        await page.keyboard.press(button ? 'Enter' : what);
+        await page.keyboard.press(isOnButton ? 'Enter' : what);
       };
 
       await startRename(page);

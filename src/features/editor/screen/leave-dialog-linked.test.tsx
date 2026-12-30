@@ -99,14 +99,17 @@ describe('LeaveDialog with half of a linked step on disk', () => {
 });
 
 describe('LeaveDialog without the flag', () => {
-  it.each([undefined, false])('flag %s: three buttons, no explanation', async (flag) => {
-    await setup({ name: 'Alpha', error: null, hasHalfSavedLink: flag });
-    expect(
-      within(screen.getByTestId('leave-dialog'))
-        .getAllByRole('button')
-        .map((element) => element.textContent),
-    ).toEqual(['Отмена', 'Не сохранять', 'Сохранить']);
-    expect(screen.queryByTestId('leave-dialog-linked')).toBeNull();
-    expect(i18n.language).toBe('ru');
-  });
+  it.each([undefined, false])(
+    'flag %s: three buttons, no explanation',
+    async (hasHalfSavedLink) => {
+      await setup({ name: 'Alpha', error: null, hasHalfSavedLink });
+      expect(
+        within(screen.getByTestId('leave-dialog'))
+          .getAllByRole('button')
+          .map((element) => element.textContent),
+      ).toEqual(['Отмена', 'Не сохранять', 'Сохранить']);
+      expect(screen.queryByTestId('leave-dialog-linked')).toBeNull();
+      expect(i18n.language).toBe('ru');
+    },
+  );
 });

@@ -14,8 +14,8 @@ import {
   withoutWaypoint,
 } from './waypoint-edit';
 
-const SMALL_STEP = false;
-const LARGE_STEP = true;
+const SMALL = { isLarge: false };
+const LARGE = { isLarge: true };
 
 const SOURCE = at(184, 32, 'right');
 const TARGET = at(240, 32, 'left');
@@ -57,8 +57,8 @@ describe('nudgedWaypoint', () => {
     ['ArrowUp', false, { x: 0, y: -12 }],
     ['ArrowRight', true, { x: WAYPOINT_LARGE_STEP, y: 0 }],
     ['ArrowUp', true, { x: 0, y: -WAYPOINT_LARGE_STEP }],
-  ])('%s (large: %s) moves a bend on the grid by one step', (key, large, expected) => {
-    expect(nudgedWaypoint({ x: 0, y: 0 }, key, large)).toEqual(expected);
+  ])('%s (large: %s) moves a bend on the grid by one step', (key, isLarge, expected) => {
+    expect(nudgedWaypoint({ x: 0, y: 0 }, key, isLarge)).toEqual(expected);
   });
 
   it('is a multiple of the grid step, and four of them', () => {
@@ -67,20 +67,20 @@ describe('nudgedWaypoint', () => {
 
   it('moves a bend that is off the grid forward by something, and leaves the other axis alone', () => {
     for (const x of [97, 101, 105, 107, 110]) {
-      const moved = nudgedWaypoint({ x, y: 75 }, 'ArrowRight', SMALL_STEP);
+      const moved = nudgedWaypoint({ x, y: 75 }, 'ArrowRight', SMALL.isLarge);
 
       expect(moved?.y).toBe(75);
       expect(moved?.x).toBeGreaterThan(x);
       expect((moved?.x ?? 1) % SNAP_STEP).toBe(0);
-      const back = nudgedWaypoint({ x, y: 75 }, 'ArrowLeft', SMALL_STEP);
+      const back = nudgedWaypoint({ x, y: 75 }, 'ArrowLeft', SMALL.isLarge);
 
       expect(back?.x).toBeLessThan(x);
     }
   });
 
   it('is null for a key that is not an arrow', () => {
-    expect(nudgedWaypoint({ x: 0, y: 0 }, 'a', SMALL_STEP)).toBeNull();
-    expect(nudgedWaypoint({ x: 0, y: 0 }, 'Delete', LARGE_STEP)).toBeNull();
+    expect(nudgedWaypoint({ x: 0, y: 0 }, 'a', SMALL.isLarge)).toBeNull();
+    expect(nudgedWaypoint({ x: 0, y: 0 }, 'Delete', LARGE.isLarge)).toBeNull();
   });
 });
 
@@ -456,20 +456,20 @@ function isOrderKept(list: readonly Point[], bends: readonly Point[]): boolean {
 
 describe('bends and the limit of the sheet', () => {
   const limitRows = [
-    { x: 7980, key: 'ArrowRight', large: SMALL_STEP, expected: 7992 },
-    { x: 7992, key: 'ArrowRight', large: LARGE_STEP, expected: 7992 },
-    { x: 8000, key: 'ArrowRight', large: SMALL_STEP, expected: 7992 },
-    { x: -7968, key: 'ArrowLeft', large: LARGE_STEP, expected: -7992 },
+    { x: 7980, key: 'ArrowRight', isLarge: false, expected: 7992 },
+    { x: 7992, key: 'ArrowRight', isLarge: true, expected: 7992 },
+    { x: 8000, key: 'ArrowRight', isLarge: false, expected: 7992 },
+    { x: -7968, key: 'ArrowLeft', isLarge: true, expected: -7992 },
   ];
 
-  for (const { x, key, large, expected } of limitRows) {
+  for (const { x, key, isLarge, expected } of limitRows) {
     it(`a key takes a bend at x = ${x} no further than the limit (${key})`, () => {
-      expect(nudgedWaypoint({ x, y: 0 }, key, large)).toEqual({ x: expected, y: 0 });
+      expect(nudgedWaypoint({ x, y: 0 }, key, isLarge)).toEqual({ x: expected, y: 0 });
     });
   }
 
   it('a key across brings a bend from beyond to the limit', () => {
-    expect(nudgedWaypoint({ x: 15000, y: 300 }, 'ArrowDown', SMALL_STEP)).toEqual({
+    expect(nudgedWaypoint({ x: 15000, y: 300 }, 'ArrowDown', SMALL.isLarge)).toEqual({
       x: 7992,
       y: 312,
     });

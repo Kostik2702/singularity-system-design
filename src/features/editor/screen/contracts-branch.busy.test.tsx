@@ -136,25 +136,25 @@ describe('the contracts view while a reversal waits for the contracts (SSD-753)'
     const store = storeWithContract();
 
     store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c1' });
-    let held = true;
+    let isHeld = true;
 
-    renderBranch(store, { isReversalHeld: () => held });
+    renderBranch(store, { isReversalHeld: () => isHeld });
 
     act(() => {
       probe.keys.undo!();
       probe.bar.onUndo!();
     });
     expect(contractsIn(store)).toBe(0);
-    held = false;
+    isHeld = false;
     act(() => probe.keys.undo!());
     expect(contractsIn(store)).toBe(1);
-    held = true;
+    isHeld = true;
     act(() => {
       probe.keys.redo!();
       probe.bar.onRedo!();
     });
     expect(contractsIn(store)).toBe(1);
-    held = false;
+    isHeld = false;
     act(() => probe.bar.onRedo!());
     expect(contractsIn(store)).toBe(0);
   });
@@ -164,7 +164,7 @@ describe('the contracts view while a reversal waits for the contracts (SSD-753)'
     vi.doUnmock('@/features/contracts');
     const { ContractsScreen } = await import('@/features/contracts');
     const store = storeWithContract();
-    let held = true;
+    let isHeld = true;
 
     render(
       <ContractsScreen
@@ -174,7 +174,7 @@ describe('the contracts view while a reversal waits for the contracts (SSD-753)'
         onExit={vi.fn()}
         onRetry={vi.fn()}
         onStartOver={vi.fn()}
-        isHistoryHeld={() => held}
+        isHistoryHeld={() => isHeld}
         renderFrame={(parts) => (
           <>
             {parts.content}
@@ -188,7 +188,7 @@ describe('the contracts view while a reversal waits for the contracts (SSD-753)'
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     expect(contractsIn(store)).toBe(0);
     // the action is gone with its click: a new deletion, with nothing to wait for
-    held = false;
+    isHeld = false;
     act(() => store.getState().undo());
     fireEvent.click(screen.getByRole('button', { name: 'Delete contract' }));
     expect(contractsIn(store)).toBe(0);

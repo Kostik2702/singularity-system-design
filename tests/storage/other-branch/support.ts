@@ -16,9 +16,9 @@ export type Kind = (typeof KINDS)[number];
 export const SHEET = 'schemas/billing.json';
 export const PLACE = 'schemas/billing.contracts.json';
 /** Billing of the branch feature; it is not in the project of the branch main. */
-export const SCHEMA_F: Seed = { id: 'sch_f', name: 'Billing', file: SHEET, contracts: false };
+export const SCHEMA_F: Seed = { id: 'sch_f', name: 'Billing', file: SHEET, hasContracts: false };
 /** Billing of the branch main: the same file name, another id. */
-export const SCHEMA_M: Seed = { id: 'sch_m', name: 'Billing', file: SHEET, contracts: false };
+export const SCHEMA_M: Seed = { id: 'sch_m', name: 'Billing', file: SHEET, hasContracts: false };
 /** A schema both branches have. */
 export const SCHEMA_O: Seed = { id: 'sch_o', name: 'Orders', file: 'schemas/orders.json' };
 

@@ -281,19 +281,19 @@ async function entersFromOutside(page: Page, box: Box, id?: string): Promise<str
   const samples = await readSamples(page, id);
   const end = samples[samples.length - 1]!;
   const before = samples[samples.length - 6]!; // about 10 px before the end
-  const inside = strictlyIn(before, box, 0);
+  const isInside = strictlyIn(before, box, 0);
   const dx = end.x - before.x,
     dy = end.y - before.y;
   // inwards means towards the node centre
   const centerX = box.x + box.width / 2,
     centerY = box.y + box.height / 2;
-  const towards = dx * (centerX - end.x) + dy * (centerY - end.y) > 0;
+  const isTowards = dx * (centerX - end.x) + dy * (centerY - end.y) > 0;
 
-  if (inside) {
+  if (isInside) {
     return 'inside';
   }
 
-  if (towards) {
+  if (isTowards) {
     return 'ok';
   }
 
@@ -375,7 +375,7 @@ async function expectClickOnLegKeepsShape(page: Page, { first, legs, i, log }: L
       x: start.x + (end.x - start.x) * fraction,
       y: start.y + (end.y - start.y) * fraction,
     });
-    const onEdge = await page.evaluate(({ x, y }) => {
+    const isOnEdge = await page.evaluate(({ x, y }) => {
       const element = document.elementFromPoint(x, y);
 
       return (
@@ -384,7 +384,7 @@ async function expectClickOnLegKeepsShape(page: Page, { first, legs, i, log }: L
       );
     }, point);
 
-    if (!onEdge) {
+    if (!isOnEdge) {
       continue;
     }
 

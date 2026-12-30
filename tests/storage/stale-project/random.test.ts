@@ -166,9 +166,9 @@ interface Did {
   mark: string;
   name: string;
   /** Another program was there in the middle: `before` is what it left. */
-  mid?: boolean;
+  isMidway?: boolean;
   // the contracts were written beside a schema file that is gone
-  lost?: boolean;
+  isLost?: boolean;
 }
 
 interface Change {
@@ -453,7 +453,7 @@ function wrongTarget(
     return mine === undefined ? null : 'deleted, but the entry is there';
   }
 
-  if (kind === 'contracts' && did.lost) {
+  if (kind === 'contracts' && did.isLost) {
     return wrongLostContracts(change, mine?.file ?? one.fileOf(target!)!);
   }
 
@@ -500,7 +500,7 @@ function broken(change: Change, one: Window, bases: Map<string, ContractsBase>):
     return wrongSuccess(change, one, bases);
   }
 
-  if (did.mid) {
+  if (did.isMidway) {
     return wrongRefusalInTheMiddle(change);
   }
 
@@ -825,8 +825,8 @@ async function windowStep(run: Run, call: Call, i: number): Promise<string | nul
     ok: result.ok,
     mark,
     name: action.name,
-    mid: seen.isMet,
-    lost: result.ok && result.isLost === true,
+    isMidway: seen.isMet,
+    isLost: result.ok && result.isLost === true,
   };
   const wrong = broken({ before: seen.before, after, did }, one, known);
 
@@ -996,7 +996,7 @@ async function exchange(outer: Outer, one: string, two: string): Promise<void> {
   await put(outer, two, outer.snap[one]);
 }
 
-function swapWhole({ areContractsKept }: { areContractsKept: boolean }): OuterChange {
+function swapWhole({ hasKeptContracts }: { hasKeptContracts: boolean }): OuterChange {
   return async (outer) => {
     const { action, snap, entries, listedEntry } = outer;
     const whole = entries.filter((entry) => keysIn(snap[entry.file]).id === entry.id);
@@ -1008,7 +1008,7 @@ function swapWhole({ areContractsKept }: { areContractsKept: boolean }): OuterCh
 
     await exchange(outer, listedEntry.file, entry.file);
 
-    if (!areContractsKept) {
+    if (!hasKeptContracts) {
       await exchange(outer, contractsFileOf(listedEntry.file), contractsFileOf(entry.file));
     }
 
@@ -1019,7 +1019,7 @@ function swapWhole({ areContractsKept }: { areContractsKept: boolean }): OuterCh
   };
 }
 
-function dropEntry({ areFilesDropped }: { areFilesDropped: boolean }): OuterChange {
+function dropEntry({ hasDroppedFiles }: { hasDroppedFiles: boolean }): OuterChange {
   return onEntry(async (outer, listedEntry) => {
     const { run, snap } = outer;
     const files = filesOf(snap, listedEntry);
@@ -1027,7 +1027,7 @@ function dropEntry({ areFilesDropped }: { areFilesDropped: boolean }): OuterChan
     run.removed.push({ entry: listedEntry, files });
     await run.world.edit((all) => all.filter((entry) => entry.id !== listedEntry.id));
 
-    if (areFilesDropped) {
+    if (hasDroppedFiles) {
       for (const key of Object.keys(files)) {
         await drop(outer, key);
       }
@@ -1043,7 +1043,7 @@ async function putBack(outer: Outer, files: Snap): Promise<void> {
   }
 }
 
-function returnEntry({ areFilesReturned }: { areFilesReturned: boolean }): OuterChange {
+function returnEntry({ hasReturnedFiles }: { hasReturnedFiles: boolean }): OuterChange {
   return async (outer) => {
     const { run, action, snap, entries } = outer;
     const back = run.removed[action.which % Math.max(run.removed.length, 1)];
@@ -1061,7 +1061,7 @@ function returnEntry({ areFilesReturned }: { areFilesReturned: boolean }): Outer
       return false;
     }
 
-    if (areFilesReturned) {
+    if (hasReturnedFiles) {
       await putBack(outer, files);
     }
 
@@ -1147,12 +1147,12 @@ async function putRight(outer: Outer): Promise<boolean> {
 const CHANGES: Record<Exclude<Kind, WindowKind>, OuterChange> = {
   [ROOT]: changeRoot,
   move: onEntry(move),
-  swap: swapWhole({ areContractsKept: false }),
-  'swap, contracts stay': swapWhole({ areContractsKept: true }),
-  'drop the entry': dropEntry({ areFilesDropped: false }),
-  'drop the entry and the files': dropEntry({ areFilesDropped: true }),
-  'return the entry': returnEntry({ areFilesReturned: false }),
-  'return the entry and the files': returnEntry({ areFilesReturned: true }),
+  swap: swapWhole({ hasKeptContracts: false }),
+  'swap, contracts stay': swapWhole({ hasKeptContracts: true }),
+  'drop the entry': dropEntry({ hasDroppedFiles: false }),
+  'drop the entry and the files': dropEntry({ hasDroppedFiles: true }),
+  'return the entry': returnEntry({ hasReturnedFiles: false }),
+  'return the entry and the files': returnEntry({ hasReturnedFiles: true }),
   reorder,
   'drop the file': onEntry((outer, entry) => drop(outer, entry.file)),
   'swap the schema files': swapAny({ isOfEntries: false }),

@@ -34,7 +34,7 @@ interface Row {
   record: (typeof RECORDS)[number];
   refused: (typeof REFUSED)[number];
   edit: (typeof EDITS)[number];
-  loaded: boolean;
+  isLoaded: boolean;
   how: 'button' | 'Ctrl+S';
 }
 const DAMAGED = '<<<<<<< HEAD\n{"id": "sch_x"\n=======\n';
@@ -168,7 +168,7 @@ async function loseX(row: Row) {
   const stage = await createStage(SETTINGS);
   const { world } = stage;
 
-  if (row.loaded) {
+  if (row.isLoaded) {
     await stage.open().contracts.enter();
   }
 
@@ -318,7 +318,7 @@ type Place = ReturnType<typeof placeOf>;
 function isLaidLost({ before, after }: Disk, row: Row, copies: string[]): boolean {
   const isUntouched = after[CONTRACTS_PATH_X] === before[CONTRACTS_PATH_X];
 
-  if (!row.loaded) {
+  if (!row.isLoaded) {
     return !isUntouched;
   }
 
@@ -427,12 +427,12 @@ function judgeWritten(pressed: Pressed, place: Place): Judged {
 
   const isForeign =
     row.contracts === 'contracts of a newer version' || row.contracts === 'contracts of Z';
-  const isRefusal = row.loaded && isThere && isForeign;
+  const isRefusal = row.isLoaded && isThere && isForeign;
   const isSame = row.contracts === 'the same contracts';
-  const isWriteBarred = !row.loaded || isRefusal || isSame;
+  const isWriteBarred = !row.isLoaded || isRefusal || isSame;
 
   wrong.push(...wrongBeside(pressed, { file, isWriteBarred }));
-  const isOtherThere = row.loaded && isThere;
+  const isOtherThere = row.isLoaded && isThere;
   const isReplaced = isOtherThere && !isRefusal && !isSame;
 
   wrong.push(...wrongCopies(pressed, place, isReplaced));
@@ -459,13 +459,13 @@ function wrongContracts(
   const wrong: string[] = [];
   const isKeptThere = isThere && (isLying || isRefusal);
 
-  if (row.loaded && !isKeptThere) {
+  if (row.isLoaded && !isKeptThere) {
     if (flat(parsed(after[beside])) !== flat(parsed(own.contracts))) {
       wrong.push('the contracts are not of the window');
     }
   }
 
-  if (!row.loaded && !isThere && after[beside] !== undefined) {
+  if (!row.isLoaded && !isThere && after[beside] !== undefined) {
     wrong.push('contracts from nowhere');
   }
 
@@ -505,7 +505,7 @@ async function wrongOpenedAgain({ stage, row, after }: Pressed, { file, isThere 
     wrong.push('X opens as another');
   }
 
-  if (row.loaded && !isThere) {
+  if (row.isLoaded && !isThere) {
     const target = { adapter: again.storage, project: again.project };
     const loaded = ok(await loadContracts(target, SCHEMA_X.id));
 
@@ -572,21 +572,21 @@ async function play(row: Row): Promise<string[]> {
 }
 
 /** The sheet and the entry were written by then: X taken away or damaged after that is another loss. */
-function isPlayed({ sheet, refused, edit, loaded }: Omit<Row, 'how'>): boolean {
+function isPlayed({ sheet, refused, edit, isLoaded }: Omit<Row, 'how'>): boolean {
   const isLaterLoss = sheet.startsWith('no') || sheet.startsWith('a ');
 
   if (refused === 'the contracts' && isLaterLoss) {
     return false;
   }
 
-  return loaded || (refused !== 'the contracts' && edit !== 'the contracts, undone');
+  return isLoaded || (refused !== 'the contracts' && edit !== 'the contracts, undone');
 }
 
 function rowsOf(refused: Row['refused'], edit: Row['edit']): Row[] {
   const cases = SHEETS.flatMap((sheet) =>
     CONTRACTS.flatMap((contracts) =>
       RECORDS.flatMap((record) =>
-        [true, false].map((loaded) => ({ sheet, contracts, record, refused, edit, loaded })),
+        [true, false].map((isLoaded) => ({ sheet, contracts, record, refused, edit, isLoaded })),
       ),
     ),
   );
@@ -598,9 +598,13 @@ function rowsOf(refused: Row['refused'], edit: Row['edit']): Row[] {
 }
 
 function nameOf(row: Row) {
-  return [row.sheet, row.contracts, row.record, row.loaded ? 'loaded' : 'not loaded', row.how].join(
-    ', ',
-  );
+  return [
+    row.sheet,
+    row.contracts,
+    row.record,
+    row.isLoaded ? 'loaded' : 'not loaded',
+    row.how,
+  ].join(', ');
 }
 
 describe('what lies at the place of X when nothing is edited', () => {

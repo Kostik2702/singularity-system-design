@@ -46,13 +46,13 @@ export async function filesOfY(stage: Stage) {
 export async function mishap(
   options: {
     autosave?: boolean;
-    loaded?: boolean;
+    isLoaded?: boolean;
     lying?: Record<string, string>;
     trouble?: 'once' | 'forever' | 'none';
   } = {},
 ) {
-  const { loaded = true, autosave = false, lying = {}, trouble = 'once' } = options;
-  const stage = loaded ? await edited({ autosave }) : await createStage({ autosave });
+  const { isLoaded = true, autosave = false, lying = {}, trouble = 'once' } = options;
+  const stage = isLoaded ? await edited({ autosave }) : await createStage({ autosave });
 
   await namesake(stage.world);
 
@@ -97,9 +97,9 @@ export async function expectWholeOnDisk(stage: Stage, file = SCHEMA_X.file): Pro
 
   expect(contracts).toEqual(doc);
   // the arrow and the responsible end look one way
-  const forward = sheet.edges[0]!.from.node === 'n_1';
+  const isForward = sheet.edges[0]!.from.node === 'n_1';
 
-  expect(contracts.edges.e_1[0]!.responsibility).toEqual(forward ? { from: 'A' } : { to: 'A' });
+  expect(contracts.edges.e_1[0]!.responsibility).toEqual(isForward ? { from: 'A' } : { to: 'A' });
   expect(await stage.copies()).toEqual([]);
 }
 

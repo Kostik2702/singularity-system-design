@@ -324,7 +324,7 @@ describe('S-2…S-6: кто получает описание', () => {
     ],
   ];
 
-  for (const [what, own, others, warned] of NO_JOIN) {
+  for (const [what, own, others, isWarned] of NO_JOIN) {
     it(`S-6: ${what} - меняется только имя, один шаг`, async () => {
       const store = storeOf({ e1: [message('a', 'New', { extra: own })], ...others });
       const user = await openEdit(store);
@@ -333,7 +333,7 @@ describe('S-2…S-6: кто получает описание', () => {
       await retype(user, 'Message name', 'M');
       expect(docOf(store).edges).toEqual({ e1: [message('a', 'M', { extra: own })], ...others });
       expect(screen.queryAllByText(JOINED)).toHaveLength(0);
-      expect(screen.queryAllByText(CONFLICT)).toHaveLength(warned ? 2 : 0);
+      expect(screen.queryAllByText(CONFLICT)).toHaveLength(isWarned ? 2 : 0);
       undo(store);
       expect(bytes(store)).toBe(before);
       expect(store.getState().canUndo).toBe(false);

@@ -61,7 +61,7 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
     arrange: (world: World, one: Window) => unknown;
     act: (one: Window) => Promise<Said>;
     code: string;
-    more: { schemaWritten?: boolean };
+    more: { isSchemaWritten?: boolean };
   }
 
   type Row = [string, LostNamedCase];
@@ -77,7 +77,7 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
         },
         act: save,
         code: 'io',
-        more: { schemaWritten: false },
+        more: { isSchemaWritten: false },
       },
     ],
     [
@@ -89,7 +89,7 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
         },
         act: save,
         code: 'io',
-        more: { schemaWritten: true },
+        more: { isSchemaWritten: true },
       },
     ],
     [
@@ -156,9 +156,9 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
     } else {
       expect(result).toMatchObject({ ok: false, error: { code, isSchemaLost: true } });
 
-      if (more.schemaWritten !== undefined) {
+      if (more.isSchemaWritten !== undefined) {
         expect((result.error as { isSchemaWritten?: true }).isSchemaWritten ?? false).toBe(
-          more.schemaWritten,
+          more.isSchemaWritten,
         );
       }
 

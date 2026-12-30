@@ -697,8 +697,8 @@ interface Want {
   key: string;
   index: number;
   role: string | null;
-  repeat: boolean;
-  marked: boolean;
+  isRepeated: boolean;
+  isMarked: boolean;
 }
 
 function objectOf(raw: unknown): Raw {
@@ -737,7 +737,7 @@ function named(raw: unknown) {
 
 function wantRow(edgeId: string, list: readonly unknown[], i: number): Want {
   const raw = objectOf(list[i]);
-  const known = isMessage(raw) && ['forward', 'backward'].includes(String(raw['direction']));
+  const isKnown = isMessage(raw) && ['forward', 'backward'].includes(String(raw['direction']));
   const toward = TOWARD[edgeId];
   const twin = (other: unknown, otherIndex: number) => {
     if (otherIndex === i || !isMessage(other)) {
@@ -750,7 +750,7 @@ function wantRow(edgeId: string, list: readonly unknown[], i: number): Want {
   };
 
   const roleOf = () => {
-    if (!known || toward === undefined) {
+    if (!isKnown || toward === undefined) {
       return null;
     }
 
@@ -761,8 +761,8 @@ function wantRow(edgeId: string, list: readonly unknown[], i: number): Want {
     key: keyAt(edgeId, list, i),
     index: i,
     role: roleOf(),
-    repeat: isRepeat(list, i),
-    marked: isMessage(raw) && named(raw) && list.some(twin),
+    isRepeated: isRepeat(list, i),
+    isMarked: isMessage(raw) && named(raw) && list.some(twin),
   };
 }
 
@@ -771,8 +771,8 @@ function got(row: ContractListModel['rows'][number]): Want {
     key: row.key,
     index: row.index,
     role: row.role,
-    repeat: row.hasDuplicateId,
-    marked: row.isDuplicateMessage,
+    isRepeated: row.hasDuplicateId,
+    isMarked: row.isDuplicateMessage,
   };
 }
 
@@ -1025,11 +1025,11 @@ describe('случайная сверка с требованиями', () => {
         );
         met.rows++;
 
-        if (wanted.repeat) {
+        if (wanted.isRepeated) {
           met.repeats++;
         }
 
-        if (wanted.marked) {
+        if (wanted.isMarked) {
           met.marked++;
         }
       }

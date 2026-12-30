@@ -224,7 +224,7 @@ describe('S-24 any one call fails: "saved" only over the whole pair, the next sa
       const from = meddler.events.length;
 
       await stage.save();
-      const failed = meddler.events.slice(from).some((event) => event.failed);
+      const hasFailed = meddler.events.slice(from).some((event) => event.hasFailed);
 
       meddler.arm([], []);
 
@@ -239,7 +239,7 @@ describe('S-24 any one call fails: "saved" only over the whole pair, the next sa
       await expectSavedWhole(stage);
       await expectOpensAnew(stage);
 
-      if (!failed) {
+      if (!hasFailed) {
         break;
       }
     }
@@ -426,7 +426,7 @@ describe('a schema without contracts (SSD-855)', () => {
   it.each([
     ['the view was opened', true],
     ['the view was not opened', false],
-  ])('%s: the sheet is put back, no contracts file is made', async (_label, enter) => {
+  ])('%s: the sheet is put back, no contracts file is made', async (_label, isViewOpened) => {
     const stage = await createStage();
     const bare = JSON.parse(await stage.world.get(SCHEMA_X.file)) as {
       edges: { contractCount?: number }[];
@@ -443,7 +443,7 @@ describe('a schema without contracts (SSD-855)', () => {
     stage.session.select(SCHEMA_X.id);
     await until(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
 
-    if (enter) {
+    if (isViewOpened) {
       await stage.open().contracts.enter();
       expect(docOf(stage)?.edges).toEqual({});
     }

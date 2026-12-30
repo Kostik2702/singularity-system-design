@@ -102,11 +102,11 @@ interface Probe {
   refuseDecode: number[];
   refuseLoad: number[];
   /** The decode answers only after `release()`. */
-  hold: boolean;
+  shouldHold: boolean;
   release: (() => void) | null;
   /** No more frames from the press of "Export". */
-  stopFrames: boolean;
-  framesStopped: boolean;
+  shouldStopFrames: boolean;
+  isFramesStopped: boolean;
   loads: number;
   decodes: number;
   /** How many off-screen sheets the document held at each decode: the control for "no sheet". */
@@ -121,9 +121,9 @@ interface Probed {
 const FRESH: Omit<Probe, 'release'> = {
   refuseDecode: [],
   refuseLoad: [],
-  hold: false,
-  stopFrames: false,
-  framesStopped: false,
+  shouldHold: false,
+  shouldStopFrames: false,
+  isFramesStopped: false,
   loads: 0,
   decodes: 0,
   sheets: [],
@@ -150,7 +150,7 @@ test.beforeEach(async ({ page }) => {
         throw new DOMException('The source image cannot be decoded.', 'EncodingError');
       }
 
-      if (probe.hold) {
+      if (probe.shouldHold) {
         await new Promise<void>((resolve) => {
           probe.release = resolve;
         });
@@ -166,14 +166,14 @@ test.beforeEach(async ({ page }) => {
     Object.defineProperty(proto, 'src', {
       ...sourceProperty,
       set(this: HTMLImageElement, url: string) {
-        const ofSheet = url.startsWith('data:image/svg+xml');
-        const broken = ofSheet && probe.refuseLoad.includes(probe.loads);
+        const isOfSheet = url.startsWith('data:image/svg+xml');
+        const isBroken = isOfSheet && probe.refuseLoad.includes(probe.loads);
 
-        if (ofSheet) {
+        if (isOfSheet) {
           probe.loads += 1;
         }
 
-        sourceProperty.set!.call(this, broken ? 'data:image/svg+xml,<svg' : url);
+        sourceProperty.set!.call(this, isBroken ? 'data:image/svg+xml,<svg' : url);
       },
     });
 
@@ -188,14 +188,14 @@ test.beforeEach(async ({ page }) => {
     const realFrame = window.requestAnimationFrame;
 
     window.requestAnimationFrame = (callback) =>
-      probe.framesStopped ? 0 : realFrame.call(window, callback);
+      probe.isFramesStopped ? 0 : realFrame.call(window, callback);
     document.addEventListener(
       'click',
       (event) => {
         const run = (event.target as Element).closest('[data-testid=export-run]');
 
-        if (run && probe.stopFrames) {
-          probe.framesStopped = true;
+        if (run && probe.shouldStopFrames) {
+          probe.isFramesStopped = true;
         }
       },
       { capture: true },
@@ -213,15 +213,16 @@ function answer(page: Page, change: Partial<Omit<Probe, 'release'>> = {}) {
 
 function probed(page: Page) {
   return page.evaluate(() => {
-    const { decodes, loads, sheets, log, framesStopped, decodedAt } = (window as unknown as Probed)
-      .probe899;
+    const { decodes, loads, sheets, log, isFramesStopped, decodedAt } = (
+      window as unknown as Probed
+    ).probe899;
 
     return {
       decodes,
       loads,
       sheets,
       log,
-      framesStopped,
+      isFramesStopped,
       sinceDecode: performance.now() - decodedAt,
     };
   });
@@ -320,7 +321,7 @@ for (const [way, close] of [
   });
 }
 
-for (const [where, reopen] of [
+for (const [where, shouldReopen] of [
   ['в том же окне', false],
   ['закрыв и снова открыв окно', true],
 ] as const) {
@@ -338,7 +339,7 @@ for (const [where, reopen] of [
     await press(page, 'Текущая схема');
     await expectFailure(page, `${folder}/alpha.png`);
 
-    if (reopen) {
+    if (shouldReopen) {
       await byTestId(page, 'export-cancel').click();
       await expect(byTestId(page, 'export-dialog')).toHaveCount(0);
       await openExportDialog(page);
@@ -487,7 +488,7 @@ test('S-8: разбор отвечает через 40 секунд - экспо
   await page.clock.install();
   await openSeeded(page, 'Three', 'Первая');
   await openExportDialog(page);
-  await answer(page, { hold: true });
+  await answer(page, { shouldHold: true });
   await press(page, 'Текущая схема');
   await expect.poll(async () => (await probed(page)).decodes).toBe(1);
 
@@ -524,12 +525,12 @@ for (const [scope, count] of [
     expect(usual).toHaveLength(count);
 
     await openExportDialog(page);
-    await answer(page, { stopFrames: true });
+    await answer(page, { shouldStopFrames: true });
     await press(page, scope);
     await expectReady(page);
     const after = await probed(page);
 
-    expect(after.framesStopped, 'контроль: кадры остановлены').toBe(true);
+    expect(after.isFramesStopped, 'контроль: кадры остановлены').toBe(true);
     expect(after.decodes, 'каждая картинка нарисована заново').toBe(count);
     expect(after.sinceDecode, 'AC-4: не позже 5 с после разбора').toBeLessThan(5_000);
     await expect(byTestId(page, 'export-sheet')).toHaveCount(0);

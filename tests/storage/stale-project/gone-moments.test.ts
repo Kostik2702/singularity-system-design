@@ -105,8 +105,8 @@ const PAIRS = Object.keys(STATES).flatMap((from) =>
 );
 
 /** Only Y may be named, and only where it can be gone. */
-function namedOf(gone: string[], mayBe: boolean): string[] {
-  return gone.includes(SCHEMA_Y.id) && mayBe ? [SCHEMA_Y.id] : [];
+function namedOf(gone: string[], canName: boolean): string[] {
+  return gone.includes(SCHEMA_Y.id) && canName ? [SCHEMA_Y.id] : [];
 }
 
 function isSheetKept(act: string, to: string): boolean {
@@ -148,14 +148,14 @@ describe.each(KINDS)('%s', (kind) => {
       const total = (await pass(kind, act, { from, to, count: 0 })).calls;
 
       expect(total).toBeGreaterThanOrEqual(1);
-      const mayBe = [from, to].includes('without Y');
+      const canName = [from, to].includes('without Y');
       let told = 0;
 
       for (let index = 1; index <= total; index += 1) {
         const { world, one, answer, kept } = await pass(kind, act, { from, to, count: index });
         const gone = goneIn(answer);
 
-        expect(gone, `before call ${index}`).toEqual(namedOf(gone, mayBe));
+        expect(gone, `before call ${index}`).toEqual(namedOf(gone, canName));
         told += gone.length;
 
         // the file another program left is not touched by an operation on another schema
@@ -170,12 +170,12 @@ describe.each(KINDS)('%s', (kind) => {
           continue;
         }
 
-        const lost = await isLostY(world);
+        const isLost = await isLostY(world);
         const next = (await one.rename(SCHEMA_Z.id, `Снова ${index}`)) as { ok: boolean };
 
         expect(next.ok).toBe(true);
         expect(goneIn(next), `after the change before call ${index}`).toEqual(
-          lost ? [SCHEMA_Y.id] : [],
+          isLost ? [SCHEMA_Y.id] : [],
         );
       }
 

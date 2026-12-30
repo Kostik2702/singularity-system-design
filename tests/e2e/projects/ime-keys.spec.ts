@@ -11,7 +11,7 @@ interface Seen {
   isComposing: boolean;
   keyCode: number;
   repeat: boolean;
-  field: boolean;
+  isField: boolean;
 }
 
 async function listen(page: Page): Promise<void> {
@@ -22,7 +22,13 @@ async function listen(page: Page): Promise<void> {
     document.addEventListener(
       'keydown',
       ({ key, isComposing, keyCode, repeat, target }) =>
-        seen.push({ key, isComposing, keyCode, repeat, field: target instanceof HTMLInputElement }),
+        seen.push({
+          key,
+          isComposing,
+          keyCode,
+          repeat,
+          isField: target instanceof HTMLInputElement,
+        }),
       true,
     );
   });
@@ -79,7 +85,7 @@ test('S-7 окно «Создать проект»: Enter ввода проек�
   await expect(field).toHaveValue('にほん');
   await press(cdp, 13);
   expect(await seen(page)).toEqual([
-    { key: 'Enter', isComposing: true, keyCode: 13, repeat: false, field: true },
+    { key: 'Enter', isComposing: true, keyCode: 13, repeat: false, isField: true },
   ]);
   await expectFieldKept(field, 'にほん');
 
@@ -87,7 +93,7 @@ test('S-7 окно «Создать проект»: Enter ввода проек�
   await cdp.send('Input.insertText', { text: '日本' });
   await press(cdp, 229);
   expect(await seen(page)).toEqual([
-    { key: 'Enter', isComposing: false, keyCode: 229, repeat: false, field: true },
+    { key: 'Enter', isComposing: false, keyCode: 229, repeat: false, isField: true },
   ]);
   await expectFieldKept(field, '日本');
 
@@ -112,7 +118,7 @@ test('S-8 щелчок мимо посреди составного ввода �
   await expect(field).toHaveValue('にほん');
   await press(cdp, 13);
   expect(await seen(page)).toEqual([
-    { key: 'Enter', isComposing: true, keyCode: 13, repeat: false, field: true },
+    { key: 'Enter', isComposing: true, keyCode: 13, repeat: false, isField: true },
   ]);
   await expectFieldKept(field, 'にほん');
   await expect(schemas(page)).toHaveCount(1);
@@ -141,8 +147,8 @@ async function hold(page: Page): Promise<void> {
 async function expectHeld(page: Page): Promise<void> {
   const keys = await seen(page);
 
-  expect(keys[0]).toMatchObject({ repeat: false, field: false });
-  expect(keys.filter((key) => key.repeat && key.field).length).toBeGreaterThan(1);
+  expect(keys[0]).toMatchObject({ repeat: false, isField: false });
+  expect(keys.filter((key) => key.repeat && key.isField).length).toBeGreaterThan(1);
 }
 
 test('FR-4 Enter зажат на «Создать проект»: окно открыто, ошибки пустого названия нет', async ({

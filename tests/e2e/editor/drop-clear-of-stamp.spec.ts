@@ -35,12 +35,12 @@ async function numberAt(page: Page, id: string) {
  * always a level (the way down from 100 gives 48, not 50). A disabled button is never clicked.
  */
 async function zoomTo(page: Page, target: number) {
-  const out = target < 100;
-  const button = page.getByRole('button', { name: out ? 'Zoom out' : 'Zoom in', exact: true });
+  const isOut = target < 100;
+  const button = page.getByRole('button', { name: isOut ? 'Zoom out' : 'Zoom in', exact: true });
   const reached = async () => {
     const level = await numberAt(page, 'zoom-level');
 
-    return out ? level <= target : level >= target;
+    return isOut ? level <= target : level >= target;
   };
 
   for (let i = 0; i < 20; i++) {

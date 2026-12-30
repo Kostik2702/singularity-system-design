@@ -168,7 +168,7 @@ test.describe('экран на английском', () => {
     await expectLanguage(page, 'uk');
     await expect(backButton(page)).toContainText(contractsText('uk', 'backToSchema'));
     await settle(page);
-    expect(await mixedFrames(page, { firstEntry: true })).toEqual([]);
+    expect(await mixedFrames(page, { isFirstEntry: true })).toEqual([]);
     expect((await watched(page)).languages).toEqual(['uk']);
   });
 

@@ -412,10 +412,10 @@ describe('S-3: a rename of the schema keeps its numbers', () => {
     ['not open, another one is', undefined, true],
     ['open and not changed', undefined, false],
     ['not open, the file has a BOM and CRLF', crlf, true],
-  ])('%s', async (_name, textOf, closed) => {
+  ])('%s', async (_name, textOf, isClosed) => {
     const world = await openWorld(textOf);
 
-    if (closed) {
+    if (isClosed) {
       await world.reopen(world.secondEntry.id);
     }
 
@@ -1505,19 +1505,19 @@ function schemaSample(kit: Kit, fault: Fault): Sample {
   const warnings: string[] = [];
 
   const NODE = ['id', 'type', 'name', 'description', 'props'];
-  const ownProps = (broken: boolean): [string, Spelled][] =>
-    broken ? [['props', same('1e400')]] : props(3);
+  const ownProps = (isBroken: boolean): [string, Spelled][] =>
+    isBroken ? [['props', same('1e400')]] : props(3);
   const countIf = (isListed: boolean, count: [string, Spelled]): [string, Spelled][] =>
     isListed ? [count] : [];
   const nodes = ids.map((id) => {
-    const broken = fault === 'shape' && id === faulty;
+    const isBroken = fault === 'shape' && id === faulty;
 
     return object(kit, 2, {
       known: [
         ['id', string(id)],
         ['type', string('service')],
         ['name', string('Имя 1e400')],
-        ...ownProps(broken),
+        ...ownProps(isBroken),
       ],
       unknown: foreignKeys(kit, 2, { own: NODE }),
     });
@@ -1699,10 +1699,10 @@ const FAULTS: Fault[] = ['syntax', 'key', 'newer', 'shape', 'reference'];
 /** `count` files of one kind; every third one is broken. */
 function* samples(
   build: (kit: Kit, fault: Fault) => Sample,
-  dangerous: boolean,
+  canBeDangerous: boolean,
   count = FILES,
 ): Generator<Sample & { fault: Fault; dangerous: number }> {
-  const random = createRandom(SEED + (dangerous ? 0 : 1));
+  const random = createRandom(SEED + (canBeDangerous ? 0 : 1));
 
   for (let i = 0; i < count; i++) {
     const kit: Kit = {
@@ -1711,7 +1711,7 @@ function* samples(
       foreign: () => {
         let text = randomNumber(random);
 
-        while (!dangerous && isDangerous(text)) {
+        while (!canBeDangerous && isDangerous(text)) {
           text = randomNumber(random);
         }
 
@@ -1742,21 +1742,27 @@ describe('S-18: random files against the reference of the test', () => {
   it.each([
     [
       'a schema file with dangerous numbers',
-      { build: schemaSample, dangerous: true, kind: schemaKind },
+      { build: schemaSample, canBeDangerous: true, kind: schemaKind },
     ],
-    ['a schema file without them', { build: schemaSample, dangerous: false, kind: schemaKind }],
+    [
+      'a schema file without them',
+      { build: schemaSample, canBeDangerous: false, kind: schemaKind },
+    ],
     [
       'project.json with dangerous numbers',
-      { build: projectSample, dangerous: true, kind: projectKind },
+      { build: projectSample, canBeDangerous: true, kind: projectKind },
     ],
-    ['project.json without them', { build: projectSample, dangerous: false, kind: projectKind }],
+    [
+      'project.json without them',
+      { build: projectSample, canBeDangerous: false, kind: projectKind },
+    ],
   ] as const)(
     '%s',
-    (_name, { build, dangerous, kind }) => {
+    (_name, { build, canBeDangerous, kind }) => {
       const { parse, write } = kind;
       const seen = { opened: 0, refused: 0, dangerous: 0 };
 
-      for (const sample of samples(build, dangerous)) {
+      for (const sample of samples(build, canBeDangerous)) {
         const result = parse(sample.text);
 
         expect(outcome(result).sort(), sample.text).toEqual(sample.outcome);
@@ -1790,7 +1796,7 @@ describe('S-18: random files against the reference of the test', () => {
       expect(seen.opened).toBeGreaterThan(FILES * 0.6);
       expect(seen.refused).toBeGreaterThan(FILES * 0.3);
 
-      if (dangerous) {
+      if (canBeDangerous) {
         expect(seen.dangerous).toBeGreaterThan(FILES * 0.4);
       } else {
         expect(seen.dangerous).toBe(0);

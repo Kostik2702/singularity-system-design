@@ -81,9 +81,9 @@ interface Way {
   to: string;
   /** The refused names and deletions at the moment of the choice. */
   refused: number;
-  queued: boolean;
+  isQueued: boolean;
   /** Nothing confirmed was left before it: it runs, and what is confirmed now comes after it. */
-  started?: boolean;
+  isStarted?: boolean;
 }
 
 type World = Awaited<ReturnType<typeof four>>;
@@ -93,7 +93,7 @@ type Running = 'open' | 'delete' | 'rename' | 'create';
 interface Owed {
   of: string;
   name: string;
-  contract: boolean;
+  hasContract: boolean;
 }
 
 interface Sim {
@@ -147,8 +147,8 @@ function say(sim: Sim, what: string) {
   return `seed ${sim.seed}: ${what}\n${sim.trace.join(' | ')}`;
 }
 
-function check(sim: Sim, holds: boolean, what: string) {
-  if (!holds) {
+function check(sim: Sim, isHolding: boolean, what: string) {
+  if (!isHolding) {
     sim.problems.push(say(sim, what));
   }
 }
@@ -179,7 +179,7 @@ interface SignReasons {
 }
 
 function checkSignStands(sim: Sim, { isChosen, isRemoval }: SignReasons) {
-  const sign = sim.world.now().isSwitching ?? false;
+  const isSwitching = sim.world.now().isSwitching ?? false;
 
   sim.met.signOn += 1;
 
@@ -193,7 +193,7 @@ function checkSignStands(sim: Sim, { isChosen, isRemoval }: SignReasons) {
 
   const told = isChosen ? `${nameOf(sim, sim.way!.to)} is chosen` : 'the open one is to be deleted';
 
-  check(sim, sign, `${told}, no sign`);
+  check(sim, isSwitching, `${told}, no sign`);
 }
 
 function isAnotherChosen(sim: Sim, open: string | undefined) {
@@ -235,7 +235,7 @@ function startChosen(sim: Sim) {
     return;
   }
 
-  sim.way.started = true;
+  sim.way.isStarted = true;
   sim.startedTo = sim.way.to;
 }
 
@@ -258,7 +258,7 @@ function noteGone(sim: Sim, to: string) {
     `the way out to ${nameOf(sim, to)}, chosen before a refusal, goes after it`,
   );
 
-  if (way.queued && !way.started && sim.startedTo !== to) {
+  if (way.isQueued && !way.isStarted && sim.startedTo !== to) {
     check(sim, owedFirst(sim) <= 1, `the way out to ${nameOf(sim, to)} does not go last`);
   }
 
@@ -641,11 +641,11 @@ function pickRow(sim: Sim, again: string | undefined) {
 }
 
 /** The row of a schema that is gone by now is passed over, and the choice before it stands. */
-function keepChoice(sim: Sim, id: string, busy: boolean) {
+function keepChoice(sim: Sim, id: string, isBusy: boolean) {
   if (sim.model.has(id)) {
-    const started = sim.way?.to === id && sim.way.started;
+    const isStarted = sim.way?.to === id && sim.way.isStarted;
 
-    sim.way = { to: id, refused: sim.refused, queued: busy, started };
+    sim.way = { to: id, refused: sim.refused, isQueued: isBusy, isStarted };
   }
 }
 
@@ -656,23 +656,23 @@ function choose(sim: Sim, again?: string) {
     return;
   }
 
-  const busy = isBusyOrWaiting(sim);
+  const isBusy = isBusyOrWaiting(sim);
 
-  if (!busy && sim.world.now().session?.schemaId === id) {
+  if (!isBusy && sim.world.now().session?.schemaId === id) {
     return;
   }
 
   sim.trace.push(`choose ${nameOf(sim, id)}`);
 
-  if (busy) {
+  if (isBusy) {
     noteChosenWhileBusy(sim, id);
   }
 
-  keepChoice(sim, id, busy);
+  keepChoice(sim, id, isBusy);
   // chosen anew: from now on it is its own way, also when it is the open one
   sim.isCalledOff = false;
 
-  if (!busy) {
+  if (!isBusy) {
     sim.startedTo = id;
   }
 
@@ -772,7 +772,7 @@ async function addContract(sim: Sim, open: OpenSheet) {
   }
 
   sim.met.contractsEdited += 1;
-  sim.owed.push({ of: id, name: `C${count}`, contract: true });
+  sim.owed.push({ of: id, name: `C${count}`, hasContract: true });
   sim.trace.push(`contract C${count} in ${nameOf(sim, id)}`);
 }
 
@@ -789,15 +789,15 @@ function edit(sim: Sim): Promise<void> {
   sim.count += 1;
   sim.isGiven = false;
   const id = open.schemaId;
-  const both = (id === sim.world.x || id === sim.world.y) && sim.random() < 0.5;
+  const isBoth = (id === sim.world.x || id === sim.world.y) && sim.random() < 0.5;
 
-  if (both) {
+  if (isBoth) {
     return addContract(sim, open);
   }
 
   sim.world.edit(`M${sim.count}`);
   sim.met.edited += 1;
-  sim.owed.push({ of: id, name: `M${sim.count}`, contract: false });
+  sim.owed.push({ of: id, name: `M${sim.count}`, hasContract: false });
   sim.trace.push(`edit M${sim.count} in ${nameOf(sim, id)}`);
 
   return Promise.resolve();
@@ -816,14 +816,14 @@ async function expectFilesListed(sim: Sim, when: string) {
   }
 }
 
-async function expectChangeKept(sim: Sim, when: string, { of, name: what, contract }: Owed) {
+async function expectChangeKept(sim: Sim, when: string, { of, name: what, hasContract }: Owed) {
   const open = sim.hasLeft ? null : sim.world.now().session;
   const file = sim.fileOf.get(of)!;
   const text = await sim.world.disk.inner
-    .readText(`/projects/p/${contract ? contractsFileOf(file) : file}`)
+    .readText(`/projects/p/${hasContract ? contractsFileOf(file) : file}`)
     .catch(() => '');
   const state = open?.schemaId === of ? open.store.getState() : null;
-  const shown = JSON.stringify(contract ? state?.contracts : state?.schema) ?? '';
+  const shown = JSON.stringify(hasContract ? state?.contracts : state?.schema) ?? '';
 
   expect(
     text.includes(`"${what}"`) || shown.includes(`"${what}"`),
@@ -871,13 +871,13 @@ async function lookAround(sim: Sim) {
 
 function pressLeave(sim: Sim) {
   sim.trace.push('leave');
-  const busy = isBusyOrWaiting(sim);
+  const isBusy = isBusyOrWaiting(sim);
 
-  if (busy && sim.way !== null) {
+  if (isBusy && sim.way !== null) {
     sim.met.chosenTwice += 1;
   }
 
-  sim.way = { to: 'projects', refused: sim.refused, queued: busy };
+  sim.way = { to: 'projects', refused: sim.refused, isQueued: isBusy };
   sim.running ??= 'open';
   sim.world.session.leave();
 }
@@ -900,14 +900,14 @@ function noteCreated(sim: Sim, made: string) {
 }
 
 function pressCreate(sim: Sim) {
-  const busy = isBusyOrWaiting(sim);
+  const isBusy = isBusyOrWaiting(sim);
 
   sim.count += 1;
   const label = `create ${sim.count}`;
 
   sim.trace.push(label);
 
-  if (busy) {
+  if (isBusy) {
     sim.met.createdInTheQueue += 1;
   } else if (sim.world.now().leaveQuestion === null) {
     sim.running = 'create';
@@ -917,7 +917,7 @@ function pressCreate(sim: Sim) {
   void sim.world.session.create(`Z${sim.count}`).then((result) => {
     sim.trace.push(`${label}: ${result.ok}`);
 
-    if (busy) {
+    if (isBusy) {
       check(sim, !result.ok && result.error === null, 'a creation runs in the queue');
     } else if (!result.ok && result.error !== null) {
       sim.refused += 1;

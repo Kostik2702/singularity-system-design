@@ -291,16 +291,19 @@ describe('S-13, S-15 a deletion of X leaves the files of others', () => {
   interface DeletionCase {
     file: string;
     contracts: string;
-    erased: boolean;
+    isErased: boolean;
   }
 
   it.each<[string, DeletionCase]>([
-    ['S-13 under the name of its id', { file: OWN, contracts: OWN_CONTRACTS_PATH, erased: false }],
+    [
+      'S-13 under the name of its id',
+      { file: OWN, contracts: OWN_CONTRACTS_PATH, isErased: false },
+    ],
     [
       'S-15 under x-2.json, project.json is erased',
-      { file: TWO, contracts: TWO_CONTRACTS_PATH, erased: true },
+      { file: TWO, contracts: TWO_CONTRACTS_PATH, isErased: true },
     ],
-  ])('%s', async (_label, { file, contracts, erased }) => {
+  ])('%s', async (_label, { file, contracts, isErased }) => {
     const world = await memoryWorld();
     const one = await world.open();
 
@@ -311,7 +314,7 @@ describe('S-13, S-15 a deletion of X leaves the files of others', () => {
     ok(await one.rename(SCHEMA_Z.id, 'New'));
     expect(one.fileOf(SCHEMA_X.id)).toBe(OWN);
 
-    if (erased) {
+    if (isErased) {
       await world.remove('project.json');
     }
 
@@ -391,13 +394,13 @@ describe('every run of a save answers for itself (G-18)', () => {
     ],
     ['x.json is erased, no file under the new name', (world) => world.remove(SCHEMA_X.file), false],
     ['x.json is there, no file under the new name', async () => {}, false],
-  ])('%s', async (_label, arrange, there) => {
+  ])('%s', async (_label, arrange, isThere) => {
     const world = await memoryWorld();
     const one = await world.open();
 
     await arrange(world);
     one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
-      if (there) {
+      if (isThere) {
         await world.put(NEW, toJsonText(schemaOf(SCHEMA_X.id, 'x')));
       }
 
@@ -409,7 +412,7 @@ describe('every run of a save answers for itself (G-18)', () => {
     expect(result).not.toHaveProperty('isLost');
 
     // the file of the second run was there: the first run's word is not repeated
-    if (there) {
+    if (isThere) {
       expect(result).not.toHaveProperty('restored');
     } else {
       expect(result).toMatchObject({ restored: [SCHEMA_X.id] });
@@ -456,15 +459,15 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
   type Row = [keyof typeof SHEETS, keyof typeof DOCS, boolean, (typeof ACTS)[number]];
   const mine = (kind: string) => kind === 'own' || kind === 'none';
   // a save without project.json goes to the file the window names, whoever lies there: a named limit
-  const isBeyondLimit = ([sheet, , erased, act]: Row) =>
-    erased && act.endsWith('save') && !mine(sheet);
+  const isBeyondLimit = ([sheet, , isErased, act]: Row) =>
+    isErased && act.endsWith('save') && !mine(sheet);
   const everyRow = (Object.keys(SHEETS) as Row[0][]).flatMap((sheet) =>
     (Object.keys(DOCS) as Row[1][]).flatMap((doc) => rowsOf(sheet, doc)),
   );
   const rows: Row[] = everyRow.filter((row) => !isBeyondLimit(row));
 
   function rowsOf(sheet: Row[0], doc: Row[1]): Row[] {
-    return [false, true].flatMap((erased) => ACTS.map((act): Row => [sheet, doc, erased, act]));
+    return [false, true].flatMap((isErased) => ACTS.map((act): Row => [sheet, doc, isErased, act]));
   }
 
   /** X lost its place to Y and is called by its id in the window, whatever lies there. */
@@ -486,7 +489,7 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
   };
 
   /** The files of the row lie under the name of X, and the window has done its act. */
-  async function acted([sheet, doc, erased, act]: Row) {
+  async function acted([sheet, doc, isErased, act]: Row) {
     const lying: Record<string, string> = {};
 
     if (SHEETS[sheet] !== null) {
@@ -500,7 +503,7 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
     const { world, one } = await named(lying);
     const yours = part(await world.snap(), [SCHEMA_X.file, CONTRACTS_PATH_X]);
 
-    if (erased) {
+    if (isErased) {
       await world.remove('project.json');
     }
 
@@ -602,7 +605,7 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
 
       expect(`${stem}${last}`.length).toBeLessThanOrEqual(60);
 
-      for (const [there, thereDoc, kept] of [
+      for (const [there, thereDoc, isKept] of [
         [THIRD, THIRD_CONTRACTS, true],
         [MARKS, MARKS, true],
         [toJsonText(schemaOf(id, 'x', 'own')), toJsonText(contractsOf(id)), false],
@@ -623,16 +626,16 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
 
         await world.remove('project.json');
         ok(await lone.drop(id));
-        expect([await world.has(file), await world.has(doc)]).toEqual([kept, kept]);
+        expect([await world.has(file), await world.has(doc)]).toEqual([isKept, isKept]);
         await world.put('project.json', projectJson);
         await world.put(file, there);
         await world.put(doc, thereDoc);
 
         // the file is read: only an own one brings the entry back
         ok(await one.rename(SCHEMA_Z.id, 'Newest'));
-        expect(await world.fileOf(id)).toBe(kept ? undefined : file);
+        expect(await world.fileOf(id)).toBe(isKept ? undefined : file);
 
-        if (kept) {
+        if (isKept) {
           expect(one.fileOf(id)).not.toBe(file);
         }
 
@@ -761,11 +764,11 @@ describe('every name made from the id is known for one', () => {
 
 describe('a schema that lawfully lives under the name of its id', () => {
   const OWN_SEED: Seed = { id: SCHEMA_X.id, name: 'x', file: OWN };
-  const run = async (seed: Seed, act: (one: Window) => Promise<unknown>, erased = false) => {
+  const run = async (seed: Seed, act: (one: Window) => Promise<unknown>, isErased = false) => {
     const world = await memoryWorld([seed, SCHEMA_Z]);
     const one = await world.open();
 
-    if (erased) {
+    if (isErased) {
       await world.remove('project.json');
     }
 
@@ -787,15 +790,15 @@ describe('a schema that lawfully lives under the name of its id', () => {
     ['save of the contracts', (one) => one.contracts(SCHEMA_X.id, '/new')],
     ['rename of Z', (one) => one.rename(SCHEMA_Z.id, 'New')],
   ])('%s: the calls and the disk are those of x.json', async (_, act) => {
-    for (const erased of [false, true]) {
-      expect((await run(OWN_SEED, act, erased)).seen).toEqual(
-        (await run(SCHEMA_X, act, erased)).seen,
+    for (const isErased of [false, true]) {
+      expect((await run(OWN_SEED, act, isErased)).seen).toEqual(
+        (await run(SCHEMA_X, act, isErased)).seen,
       );
     }
   });
 
-  it.each([false, true])('project.json erased: %s, both its files go', async (erased) => {
-    const { world } = await run(OWN_SEED, (one) => one.drop(SCHEMA_X.id), erased);
+  it.each([false, true])('project.json erased: %s, both its files go', async (isErased) => {
+    const { world } = await run(OWN_SEED, (one) => one.drop(SCHEMA_X.id), isErased);
 
     expect(await world.names()).toEqual(['z.contracts.json', 'z.json']);
   });
@@ -810,14 +813,14 @@ describe.each<[string, Seed]>([
   it.each<[string, string, boolean]>([
     ['merge marks', MARKS, false],
     ['a file that is not read', toJsonText(schemaOf(seed.id, 'x')), true],
-  ])('%s: the entry comes back', async (_, content, broken) => {
+  ])('%s: the entry comes back', async (_, content, isBroken) => {
     const world = await memoryWorld([seed, SCHEMA_Z]);
     const one = await world.open();
 
     await world.edit((all) => all.filter((listedEntry) => listedEntry.id !== seed.id));
     await world.put(seed.file, content);
 
-    if (broken) {
+    if (isBroken) {
       once(one, 'readBytes', seed.file);
     }
 
@@ -828,14 +831,14 @@ describe.each<[string, Seed]>([
 
   it.each([false, true])(
     'project.json erased: %s, a deletion removes the damaged files',
-    async (erased) => {
+    async (isErased) => {
       const world = await memoryWorld([seed, SCHEMA_Z]);
       const one = await world.open();
 
       await world.put(seed.file, MARKS);
       await world.put(doc, MARKS);
 
-      if (erased) {
+      if (isErased) {
         await world.remove('project.json');
       }
 

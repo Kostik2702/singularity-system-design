@@ -1095,7 +1095,7 @@ function plainLine(source: PathAnchor, target: PathAnchor, bends: readonly Point
   const across = (side: Side) => side === 'left' || side === 'right';
   const stops = [source, ...bends, target];
   const raw: Point[] = [{ x: source.x, y: source.y }];
-  let horizontal = across(source.side);
+  let isHorizontal = across(source.side);
 
   for (let i = 1; i < stops.length; i++) {
     const previous = stops[i - 1]!;
@@ -1111,17 +1111,17 @@ function plainLine(source: PathAnchor, target: PathAnchor, bends: readonly Point
           return across(source.side);
         }
 
-        return !horizontal;
+        return !isHorizontal;
       };
 
-      const first = firstTurn();
+      const isHorizontalFirst = firstTurn();
 
-      raw.push(first ? { x: end.x, y: previous.y } : { x: previous.x, y: end.y });
-      horizontal = !first;
+      raw.push(isHorizontalFirst ? { x: end.x, y: previous.y } : { x: previous.x, y: end.y });
+      isHorizontal = !isHorizontalFirst;
     } else if (previous.x !== end.x) {
-      horizontal = true;
+      isHorizontal = true;
     } else if (previous.y !== end.y) {
-      horizontal = false;
+      isHorizontal = false;
     }
 
     raw.push({ x: end.x, y: end.y });

@@ -102,7 +102,7 @@ describe('П6: удаление узла из примера из §6', () => {
 `;
 
     expect(serializeSchema(after)).toBe(expected);
-    expect(ajvText('schema', expected).valid).toBe(true);
+    expect(ajvText('schema', expected).isValid).toBe(true);
   });
 });
 
@@ -181,7 +181,7 @@ describe('П6: узел с несколькими связями (chat-full)', (
     expect(after.edges).toEqual([]);
     expect(after.layout.nodes).toEqual({});
     expect(after.layout.edges).toEqual({});
-    expect(ajvText('schema', serializeSchema(after)).valid).toBe(true);
+    expect(ajvText('schema', serializeSchema(after)).isValid).toBe(true);
   });
 
   it('путь связи в раскладке (waypoints) исчезает вместе со связью', () => {
@@ -199,7 +199,7 @@ describe('П6: узел с несколькими связями (chat-full)', (
     const text = serializeSchema(after);
 
     expect(serializeSchema(mustParseSchema(text))).toBe(text);
-    expect(ajvText('schema', text).valid).toBe(true);
+    expect(ajvText('schema', text).isValid).toBe(true);
   });
 
   it('порядок оставшихся узлов и связей не меняется, незнакомые поля уцелели', () => {
@@ -394,7 +394,7 @@ describe('Операции: коды ошибок публичного конт�
     expectConsistent(after);
     const text = serializeSchema(after);
 
-    expect(ajvText('schema', text).valid).toBe(true);
+    expect(ajvText('schema', text).isValid).toBe(true);
     expect(serializeSchema(mustParseSchema(text))).toBe(text);
     expect(selfLoopEdgeIds(text)).toEqual(['e_new']);
   });
@@ -510,7 +510,7 @@ describe('Операции: коды ошибок публичного конт�
     });
     const text = serializeSchema(after);
 
-    expect(ajvText('schema', text).valid).toBe(true);
+    expect(ajvText('schema', text).isValid).toBe(true);
     expect(serializeSchema(mustParseSchema(text))).toBe(text);
     expect(after.layout.nodes.n_new).toEqual({ x: 640, y: 120 });
   });

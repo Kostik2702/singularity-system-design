@@ -402,12 +402,15 @@ describe('grpc', () => {
     ['server-streaming', false, true],
     ['client-streaming', true, false],
     ['bidi-streaming', true, true],
-  ])('flow: %s marks the stream on the side that sends it (FR-52)', (call, onRequest, onReply) => {
-    const flow = form.flow(grpc({ call, response: { message: 'R' } }));
+  ])(
+    'flow: %s marks the stream on the side that sends it (FR-52)',
+    (call, isOnRequest, isOnReply) => {
+      const flow = form.flow(grpc({ call, response: { message: 'R' } }));
 
-    expect(flow.request.isStream).toBe(onRequest);
-    expect(flow.arrows[0]!.isStream).toBe(onReply);
-  });
+      expect(flow.request.isStream).toBe(isOnRequest);
+      expect(flow.arrows[0]!.isStream).toBe(isOnReply);
+    },
+  );
 
   it.each([
     ['server-streaming', 'AuthService.Login · server-streaming'],

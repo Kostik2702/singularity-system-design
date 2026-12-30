@@ -72,14 +72,14 @@ interface Overlay {
 
 async function setOverlay(page: Page, { attributes, isOn }: Overlay) {
   await page.evaluate(
-    ({ attributes, on }) => {
+    ({ attributes, isOn }) => {
       const host = document.getElementById('acc-host')!;
       const root = document.getElementById('root')!;
 
       for (const attribute of attributes.host) {
         const [key, value] = attribute.split('=') as [string, string];
 
-        if (on) {
+        if (isOn) {
           host.setAttribute(key, value);
         } else {
           host.removeAttribute(key);
@@ -88,13 +88,13 @@ async function setOverlay(page: Page, { attributes, isOn }: Overlay) {
 
       const [rootKey, rootValue] = attributes.root.split('=') as [string, string];
 
-      if (on) {
+      if (isOn) {
         root.setAttribute(rootKey, rootValue);
       } else {
         root.removeAttribute(rootKey);
       }
     },
-    { attributes, on: isOn },
+    { attributes, isOn },
   );
 }
 

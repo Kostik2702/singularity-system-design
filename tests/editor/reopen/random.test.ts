@@ -54,7 +54,7 @@ afterEach(() => {
 interface Closed {
   current: Session | null;
   closing: Promise<{ ok: boolean }> | null;
-  done: boolean;
+  isDone: boolean;
   result: { ok: boolean } | null;
 }
 
@@ -92,22 +92,22 @@ async function run(seed: number): Promise<void> {
   const files = folder(disk.inner, DIR);
 
   const parked: (() => void)[] = [];
-  let chaos = true;
+  let isChaotic = true;
 
   disk.before = async (op, path, stage) => {
-    if (!chaos) {
+    if (!isChaotic) {
       return;
     }
 
     const dice = random();
-    const writes = op === 'writeText' || op === 'writeBytes';
+    const isWrite = op === 'writeText' || op === 'writeBytes';
 
-    if (dice < (writes ? 0.35 : 0.12)) {
+    if (dice < (isWrite ? 0.35 : 0.12)) {
       trace.push(`park ${op} ${path.slice(DIR.length)} ${stage}`);
       await new Promise<void>((resolve) => parked.push(resolve));
     }
 
-    if (random() < (writes ? 0.07 : 0.015)) {
+    if (random() < (isWrite ? 0.07 : 0.015)) {
       trace.push(`refuse ${op} ${path.slice(DIR.length)} ${stage}`);
 
       throw new StorageError('io', `refused: ${path}`, { path });
@@ -163,7 +163,7 @@ async function run(seed: number): Promise<void> {
       return;
     }
 
-    expect(closed.done, say('the open ended before the final save')).toBe(true);
+    expect(closed.isDone, say('the open ended before the final save')).toBe(true);
 
     if (!result.ok) {
       return;
@@ -220,7 +220,7 @@ async function run(seed: number): Promise<void> {
   const openNow = () => {
     const closed = last;
 
-    if (closed?.closing && !closed.done) {
+    if (closed?.closing && !closed.isDone) {
       met.underWay += 1;
     }
 
@@ -244,9 +244,9 @@ async function run(seed: number): Promise<void> {
 
   const fall = () => {
     const session = live!;
-    const { session: current, isBusy: busy } = session.getSnapshot();
+    const { session: current, isBusy } = session.getSnapshot();
 
-    if (busy) {
+    if (isBusy) {
       met.inOperation += 1;
     }
 
@@ -257,11 +257,11 @@ async function run(seed: number): Promise<void> {
     session.dispose();
     // `close` is idempotent: the same final save that `dispose` began
     const closing = current === null ? null : current.persistence.close();
-    const closed: Closed = { current, closing, done: closing === null, result: null };
+    const closed: Closed = { current, closing, isDone: closing === null, result: null };
 
     if (closing !== null) {
       void track('the final save', closing).then((result) => {
-        closed.done = true;
+        closed.isDone = true;
         closed.result = result;
       });
     }
@@ -372,22 +372,16 @@ async function run(seed: number): Promise<void> {
     }
 
     const session: ReturnType<typeof createProjectSession> = live;
-    const {
-      session: current,
-      project,
-      isBusy: busy,
-      isLoading,
-      leaveQuestion,
-    } = session.getSnapshot();
+    const { session: current, project, isBusy, isLoading, leaveQuestion } = session.getSnapshot();
     // the sheet is inert while an operation runs (`isBusy`), so nothing is edited then
     const dispatch = (command: unknown) =>
-      busy ? undefined : current?.store.getState().dispatch(command as EditorCommand);
+      isBusy ? undefined : current?.store.getState().dispatch(command as EditorCommand);
     const some = project.manifest.schemas[pick(Math.max(1, project.manifest.schemas.length))];
 
     count += 1;
     const what = pick(16);
 
-    trace.push(`act ${what}${busy ? ' busy' : ''}`);
+    trace.push(`act ${what}${isBusy ? ' busy' : ''}`);
 
     if (leaveQuestion !== null && random() < 0.7) {
       session.answerLeave((['save', 'discard', 'cancel'] as const)[pick(3)]!);
@@ -429,7 +423,7 @@ async function run(seed: number): Promise<void> {
     fall();
   }
 
-  chaos = false;
+  isChaotic = false;
   await drain(pending, parked, letGo);
 
   expect([...pending.keys()], say('something never ended')).toEqual([]);

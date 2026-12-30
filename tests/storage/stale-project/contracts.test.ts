@@ -87,22 +87,22 @@ it.each<[string, (one: Window) => Promise<{ ok: boolean }>]>([
   expect(await world.has(SCHEMA_A.file)).toBe(false);
   expect(await world.has('schemas/a.contracts.json')).toBe(false);
   const again = ok(await (await world.open()).loadContracts(SCHEMA_A.id));
-  const over = label === 'starts them over';
+  const isOver = label === 'starts them over';
 
   expect(again).toMatchObject({
     kind: 'ours',
-    doc: over ? { schemaId: SCHEMA_A.id } : contractsOf(SCHEMA_A.id, '/edit'),
+    doc: isOver ? { schemaId: SCHEMA_A.id } : contractsOf(SCHEMA_A.id, '/edit'),
   });
 
-  if (over) {
+  if (isOver) {
     expect((again as { doc: { edges: object } }).doc.edges).toEqual({});
   }
 
   const backups = await copies(world);
 
-  expect(backups).toHaveLength(over ? 1 : 0);
+  expect(backups).toHaveLength(isOver ? 1 : 0);
 
-  if (over) {
+  if (isOver) {
     expect(backups[0]).toMatch(/^moved\.contracts\.\d{8}T\d{6}Z\.bak\.json$/);
     expect(await world.get(`schemas/${backups[0]}`)).toBe(previous);
   }
@@ -117,20 +117,20 @@ describe('S-34 a name next to the contracts of another is taken', () => {
 
   interface ForeignMateCase {
     arrange: (world: World) => Promise<void>;
-    own: boolean;
+    isOwn: boolean;
   }
 
   it.each<[string, string, ForeignMateCase]>([
     [
       'another schemaId in x-2.contracts.json',
       'x-3',
-      { arrange: mate(two, toJsonText(contractsOf('sch_q'))), own: false },
+      { arrange: mate(two, toJsonText(contractsOf('sch_q'))), isOwn: false },
     ],
-    ['x-2.contracts.json is not JSON', 'x-3', { arrange: mate(two, NOT_JSON), own: false }],
+    ['x-2.contracts.json is not JSON', 'x-3', { arrange: mate(two, NOT_JSON), isOwn: false }],
     [
       'the schemaId of X in x-2.contracts.json',
       'x-2',
-      { arrange: mate(two, toJsonText(contractsOf(SCHEMA_X.id))), own: true },
+      { arrange: mate(two, toJsonText(contractsOf(SCHEMA_X.id))), isOwn: true },
     ],
     [
       'only a copy next to the name',
@@ -140,7 +140,7 @@ describe('S-34 a name next to the contracts of another is taken', () => {
           'schemas/x-2.contracts.20261225T100000Z.bak.json',
           toJsonText(contractsOf('sch_q')),
         ),
-        own: false,
+        isOwn: false,
       },
     ],
     [
@@ -152,10 +152,10 @@ describe('S-34 a name next to the contracts of another is taken', () => {
           await world.remove(SCHEMA_X.file);
           await world.put(CONTRACTS_PATH_X, toJsonText(contractsOf('sch_q')));
         },
-        own: false,
+        isOwn: false,
       },
     ],
-  ])('%s: %s', async (_label, name, { arrange, own }) => {
+  ])('%s: %s', async (_label, name, { arrange, isOwn }) => {
     const world = await memoryWorld();
     const one = await world.open();
     const base = one.ours(SCHEMA_X.id);
@@ -175,7 +175,7 @@ describe('S-34 a name next to the contracts of another is taken', () => {
 
     const rewritten = ['project.json'];
 
-    if (own) {
+    if (isOwn) {
       rewritten.push(two);
     }
 
@@ -353,12 +353,12 @@ it.each<[string, string]>([
 );
 
 it('Р-24: after the refusal a plain save of X lets the contracts through, under the new name too', async () => {
-  for (const taken of [false, true]) {
+  for (const isTaken of [false, true]) {
     const world = await memoryWorld();
     const one = await world.open();
     const base = one.ours(SCHEMA_X.id);
 
-    if (taken) {
+    if (isTaken) {
       await namesake(world);
     } else {
       ok(await (await world.open()).drop(SCHEMA_X.id));
@@ -369,14 +369,14 @@ it('Р-24: after the refusal a plain save of X lets the contracts through, under
     expect((await one.contracts(SCHEMA_X.id, '/edit', base)).ok).toBe(false);
     ok(await one.save(SCHEMA_X.id, 'edit'));
     ok(await one.contracts(SCHEMA_X.id, '/edit', base));
-    const name = taken ? 'x-2' : 'x';
+    const name = isTaken ? 'x-2' : 'x';
 
     expect(await world.fileOf(SCHEMA_X.id)).toBe(`schemas/${name}.json`);
     expect(JSON.parse(await world.get(`schemas/${name}.contracts.json`)).schemaId).toBe(
       SCHEMA_X.id,
     );
 
-    if (taken) {
+    if (isTaken) {
       expect(part(await world.snap(), OF_Y)).toEqual(part(before, OF_Y));
     }
   }

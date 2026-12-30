@@ -639,18 +639,18 @@ describe('save, flush, saveAll and close cover both parts', () => {
 
     editSchema();
     editContracts();
-    let flushed = false;
+    let isFlushed = false;
 
     void persistence.flush().then(() => {
-      flushed = true;
+      isFlushed = true;
     });
     await tick(0);
     mocks.finish();
     await tick(0);
-    expect(flushed).toBe(false);
+    expect(isFlushed).toBe(false);
     mocks.finish();
     await tick(0);
-    expect(flushed).toBe(true);
+    expect(isFlushed).toBe(true);
     expect(mocks.log).toEqual(['schema', 'contracts']);
   });
 

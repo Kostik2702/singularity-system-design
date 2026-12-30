@@ -73,25 +73,25 @@ describe('G-26 the entry and x.json are gone', () => {
   interface LostPathCase {
     there: string | null;
     code: string;
-    lost: true | undefined;
+    isLost: true | undefined;
   }
 
   it.each<[string, LostPathCase]>([
-    ['nothing', { there: null, code: 'schema_not_found', lost: true }],
+    ['nothing', { there: null, code: 'schema_not_found', isLost: true }],
     [
       'the contracts of Z',
-      { there: toJsonText(contractsOf(SCHEMA_Z.id)), code: 'schema_not_found', lost: true },
+      { there: toJsonText(contractsOf(SCHEMA_Z.id)), code: 'schema_not_found', isLost: true },
     ],
     [
       'contracts of a gone schema',
-      { there: toJsonText(contractsOf('sch_gone')), code: 'schema_not_found', lost: true },
+      { there: toJsonText(contractsOf('sch_gone')), code: 'schema_not_found', isLost: true },
     ],
-    ['not JSON', { there: '<<<<<<< HEAD', code: 'schema_not_found', lost: true }],
+    ['not JSON', { there: '<<<<<<< HEAD', code: 'schema_not_found', isLost: true }],
     [
       'the contracts of X of a newer version',
-      { there: NEWER, code: 'newer_version', lost: undefined },
+      { there: NEWER, code: 'newer_version', isLost: undefined },
     ],
-  ])('%s lies there: refused, the disk is as it was', async (_label, { there, code, lost }) => {
+  ])('%s lies there: refused, the disk is as it was', async (_label, { there, code, isLost }) => {
     const { world, one } = await setup();
 
     await dropEntry(world);
@@ -107,7 +107,7 @@ describe('G-26 the entry and x.json are gone', () => {
     const result = await one.contracts(SCHEMA_X.id, '/edit');
 
     expect(result).toMatchObject({ ok: false, error: { code }, isWritten: false, aside: null });
-    expect((result as { error: { isSchemaLost?: true } }).error.isSchemaLost).toBe(lost);
+    expect((result as { error: { isSchemaLost?: true } }).error.isSchemaLost).toBe(isLost);
     expect(await world.snap()).toEqual(before);
   });
 

@@ -136,7 +136,7 @@ async function failedAtLastStamp(
   edit: (world: World) => void = reverse,
   options: WorldOptions = {},
 ) {
-  const world = await createWorld({ other: true, ...options });
+  const world = await createWorld({ hasOtherSchema: true, ...options });
   const disk = diskOf(world);
 
   edit(world);
@@ -571,7 +571,7 @@ describe('S-7: the repeat after the undo fails once more', () => {
     ['C-stamp', HALF, false],
     ['S', HALF, false],
     ['S-stamp', STRAIGHT, true],
-  ])('at %s', async (point, pair, offered) => {
+  ])('at %s', async (point, pair, isOffered) => {
     const { world, disk } = await failedAtLastStamp();
 
     editor(world).undo();
@@ -581,7 +581,7 @@ describe('S-7: the repeat after the undo fails once more', () => {
     expect(status(world)).toBe('error');
     world.session.leave();
     expect(leaveQuestionOf(world)).not.toBeNull();
-    expect(leaveQuestionOf(world)!.hasHalfSavedLink !== true).toBe(offered);
+    expect(leaveQuestionOf(world)!.hasHalfSavedLink !== true).toBe(isOffered);
 
     disk.failing.clear();
     world.session.answerLeave('save');
@@ -759,7 +759,7 @@ async function expectEditableAfterCancel(world: World, way: Way) {
 
 describe('S-11: the awaited save fails at the last stamp', () => {
   it.each(WAYS)('one question with its reason and with "Don\'t save": %s', async (way) => {
-    const world = await createWorld({ other: true });
+    const world = await createWorld({ hasOtherSchema: true });
     const questions = countQuestions(world);
     const disk = diskOf(world);
     const held = disk.hold('C');
@@ -794,7 +794,7 @@ describe('S-11: the awaited save fails at the last stamp', () => {
 
 describe('S-15: "Don\'t save" while the save made under the question is held, and it fails at the last stamp', () => {
   it.each(WAYS)('the way out is taken after it: %s', async (way) => {
-    const world = await createWorld({ other: true });
+    const world = await createWorld({ hasOtherSchema: true });
     const disk = diskOf(world);
 
     reverse(world);
@@ -893,10 +893,10 @@ describe('the window closes after the last stamp failed and the reversal was und
       // `isBusy` lasts one write: every change is taken from the subscription, a poll can come too late
       const busy: boolean[] = [];
       const unwatch = closing.guard.subscribe(() => {
-        const now = closing.guard.getState().isBusy;
+        const isBusyNow = closing.guard.getState().isBusy;
 
-        if (busy.at(-1) !== now) {
-          busy.push(now);
+        if (busy.at(-1) !== isBusyNow) {
+          busy.push(isBusyNow);
         }
       });
 

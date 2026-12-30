@@ -22,13 +22,13 @@ const contracts = ajv.compile(readJson('contracts.schema.json'));
 const schema = ajv.compile(readJson('schema.schema.json'));
 
 export interface Verdict {
-  valid: boolean;
+  isValid: boolean;
   messages: string[];
 }
 
 function run(validate: typeof contracts, value: unknown): Verdict {
   return {
-    valid: validate(value) as boolean,
+    isValid: validate(value) as boolean,
     messages: (validate.errors ?? []).map(
       (error) => `${error.instancePath || '/'} ${error.message ?? ''}`,
     ),

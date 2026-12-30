@@ -120,7 +120,7 @@ function now() {
   return new Date(2020, 0, 2, 12);
 }
 
-async function open(strict = false, contractsText?: string) {
+async function open(isStrict = false, contractsText?: string) {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
   const first = unwrap(
@@ -184,7 +184,7 @@ async function open(strict = false, contractsText?: string) {
       <EditorScreen dir={project.dir} onBack={onBack} />
     </AppContextProvider>
   );
-  const { unmount } = render(strict ? <StrictMode>{app}</StrictMode> : app);
+  const { unmount } = render(isStrict ? <StrictMode>{app}</StrictMode> : app);
 
   await screen.findByTestId('title-block');
   const contractsPath = storage.join(
@@ -307,13 +307,13 @@ function text() {
 
 /** The wait of that reversal is over: what must not happen after it is looked at only then. */
 async function waitOver(wait: Promise<unknown>) {
-  let over = false;
+  let isOver = false;
   const done = () => {
-    over = true;
+    isOver = true;
   };
 
   void wait.then(done, done);
-  await waitFor(() => expect(over, 'the wait of the reversal is over').toBe(true));
+  await waitFor(() => expect(isOver, 'the wait of the reversal is over').toBe(true));
 }
 
 function reads(storage: ScriptedStorage) {
@@ -349,8 +349,8 @@ function expectOneReversalInHistory() {
 describe('SessionView: back on the schema while the contracts are read', () => {
   it.each([false, true])(
     'strict=%s: any edge busy, history still, one reversal after',
-    async (strict) => {
-      const { storage, contractsPath, held } = await reverseWithReadParked({ isStrict: strict });
+    async (isStrict) => {
+      const { storage, contractsPath, held } = await reverseWithReadParked({ isStrict });
       const contracts = await storage.inner.readText(contractsPath);
 
       await enterContracts();
@@ -498,7 +498,7 @@ describe('SessionView: the read gives no result or throws', () => {
   });
   it.each([false, true])(
     'an exception, round trip=%s: the button is free and the next reversal goes through',
-    async (trip) => {
+    async (isRoundTrip) => {
       const seen: unknown[] = [];
       const on = (error: unknown) => seen.push(error);
 
@@ -507,7 +507,7 @@ describe('SessionView: the read gives no result or throws', () => {
       try {
         const done = await parked();
 
-        if (trip) {
+        if (isRoundTrip) {
           fireEvent.click(screen.getByTestId('contracts-entry'));
           await waitFor(() => expect(sheetUp()).toBe(false));
           await back();
@@ -566,11 +566,11 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     [false, 'both pressed before a redraw'],
     [true, 'in the schema view'],
     [false, 'after a round trip'],
-  ])('strict=%s, %s: a switch waits for the reversal', async (strict, how) => {
+  ])('strict=%s, %s: a switch waits for the reversal', async (isStrict, how) => {
     const { storage, contractsPath, held } =
       how === 'both pressed before a redraw'
         ? await pressedAtOnce()
-        : await reverseWithReadParked({ isStrict: strict });
+        : await reverseWithReadParked({ isStrict });
     const schemaPath = contractsPath.replace('.contracts.json', '.json');
     const old = probe.store!;
 
@@ -604,9 +604,9 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     await expectBetaFreeOfTheWait();
   });
   // the list of schemas is not drawn in the contracts view: the way out there is the one to the projects
-  it.each([false, true])('strict=%s: from the contracts view to the projects', async (strict) => {
+  it.each([false, true])('strict=%s: from the contracts view to the projects', async (isStrict) => {
     const { storage, contractsPath, held, onBack } = await reverseWithReadParked({
-      isStrict: strict,
+      isStrict,
     });
 
     await enterContracts();

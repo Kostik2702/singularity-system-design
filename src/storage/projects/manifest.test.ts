@@ -101,7 +101,7 @@ describe('SSD-877: the name of an entry whose file is taken, when the folder can
   async function namesOf(
     mine: ProjectFile['schemas'],
     theirs: ProjectFile['schemas'],
-    { isListFailing: listFails = true }: NameOptions = {},
+    { isListFailing = true }: NameOptions = {},
   ): Promise<string[]> {
     const storage = new ScriptedStorage(new MemoryStorage());
 
@@ -112,7 +112,7 @@ describe('SSD-877: the name of an entry whose file is taken, when the folder can
       await storage.writeText(`/p/${other.file}`, JSON.stringify({ id: other.id }));
     }
 
-    if (listFails) {
+    if (isListFailing) {
       storage.failOn('list', { match: () => true, times: Infinity });
     }
 
@@ -197,7 +197,7 @@ describe('SSD-877: an entry gone from project.json whose file is named by its ow
   async function mergedOf(
     file: string,
     text: string,
-    { isReadFailing: readFails = false }: MergeOptions = {},
+    { isReadFailing = false }: MergeOptions = {},
   ) {
     const storage = new ScriptedStorage(new MemoryStorage());
 
@@ -205,7 +205,7 @@ describe('SSD-877: an entry gone from project.json whose file is named by its ow
     await storage.writeText(PATH, JSON.stringify(root({ schemas: [] })));
     await storage.writeText(`/p/${file}`, text);
 
-    if (readFails) {
+    if (isReadFailing) {
       storage.failOn('readBytes', { match: `/p/${file}`, times: Infinity });
     }
 
@@ -260,10 +260,10 @@ describe('SSD-877: an entry gone from project.json whose file is named by its ow
   it.each([
     ['does not say whose it is', MARKERS, false],
     ['cannot be read', OWN, true],
-  ])('an ordinary name that %s: brought back, as before', async (_, text, readFails) => {
+  ])('an ordinary name that %s: brought back, as before', async (_, text, isReadFailing) => {
     const file = 'schemas/x.json';
 
-    expect(await mergedOf(file, text, { isReadFailing: readFails })).toEqual({
+    expect(await mergedOf(file, text, { isReadFailing })).toEqual({
       written: [file],
       kept: [file],
     });

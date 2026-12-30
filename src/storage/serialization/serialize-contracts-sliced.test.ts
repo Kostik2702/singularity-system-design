@@ -164,19 +164,19 @@ describe('serializeContractsSliced: the slices', () => {
     stepClock(10);
     const doc = docWith(entries(3));
     let release = (): void => {};
-    let first = true;
+    let isFirst = true;
     let reached = (): void => {};
     const atFirstYield = new Promise<void>((resolve) => {
       reached = resolve;
     });
-    let settled = false;
+    let isSettled = false;
     const done = serializeContractsSliced(doc, {
       yieldToMain: () => {
-        if (!first) {
+        if (!isFirst) {
           return Promise.resolve();
         }
 
-        first = false;
+        isFirst = false;
         reached();
 
         return new Promise<void>((resolve) => {
@@ -184,14 +184,14 @@ describe('serializeContractsSliced: the slices', () => {
         });
       },
     }).then((text) => {
-      settled = true;
+      isSettled = true;
 
       return text;
     });
 
     await atFirstYield;
     await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(settled).toBe(false);
+    expect(isSettled).toBe(false);
     release();
     expect(await done).toBe(serializeContracts(doc));
   });

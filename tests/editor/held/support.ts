@@ -81,22 +81,22 @@ export async function createWorld({ autosave = true }: { autosave?: boolean } = 
           } as EditorCommand),
       ).toMatchObject({ ok: true }),
     close: () => {
-      let stopped = false;
-      let done = false;
+      let isStopped = false;
+      let isDone = false;
 
       void guard
         .onCloseRequest({
           preventDefault: () => {
-            stopped = true;
+            isStopped = true;
 
-            return stopped;
+            return isStopped;
           },
         } as never)
         .then(() => {
-          done = true;
+          isDone = true;
         });
 
-      return { done: () => done, stopped: () => stopped };
+      return { done: () => isDone, stopped: () => isStopped };
     },
   };
 }

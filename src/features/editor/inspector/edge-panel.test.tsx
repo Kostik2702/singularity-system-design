@@ -21,7 +21,7 @@ const edge: SchemaEdge = {
   to: { node: 'n2' },
 };
 
-function mount(bends: boolean) {
+function mount(hasBends: boolean) {
   render(
     <EdgePanel
       schema={{
@@ -30,7 +30,7 @@ function mount(bends: boolean) {
           { id: 'n2', type: 'service', name: 'B' },
         ],
         edges: [edge],
-        hasBends: bends,
+        hasBends,
       }}
       edge={edge}
       onUpdateEdge={vi.fn()}
@@ -126,11 +126,11 @@ describe('EdgePanel: the button "Reverse"', () => {
   const draw = (
     extra: Partial<Parameters<typeof EdgePanel>[0]> = {},
     shown: SchemaEdge = edge,
-    bends = true,
+    hasBends = true,
   ) =>
     render(
       <EdgePanel
-        schema={{ nodes, edges: [shown], hasBends: bends }}
+        schema={{ nodes, edges: [shown], hasBends }}
         edge={shown}
         onUpdateEdge={vi.fn()}
         onDelete={vi.fn()}
@@ -195,7 +195,7 @@ describe('EdgePanel: the button "Reverse"', () => {
 
   it('while a reversal waits for the contracts (any edge): aria-busy and aria-disabled, no new text, clicks and keys do nothing; free again after', async () => {
     const onReverseEdge = vi.fn(() => undefined);
-    const panel = (reversePending: boolean) => (
+    const panel = (isReversePending: boolean) => (
       <EdgePanel
         schema={{ nodes, edges: [edge], hasBends: true }}
         edge={edge}
@@ -203,7 +203,7 @@ describe('EdgePanel: the button "Reverse"', () => {
         onDelete={vi.fn()}
         onSelect={vi.fn()}
         onReverseEdge={onReverseEdge}
-        isReversePending={reversePending}
+        isReversePending={isReversePending}
       />
     );
     const { rerender } = render(panel(true));

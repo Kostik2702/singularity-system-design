@@ -119,7 +119,7 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
   });
 
   it('L4 select another schema with the flag: discard ignored, the schema stays; Save -> switches, agreed', async () => {
-    const world = await createWorld({ other: true });
+    const world = await createWorld({ hasOtherSchema: true });
 
     await makeHalf(world);
     world.session.select(world.otherId!);
@@ -346,13 +346,13 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     const contractsBefore = await fs.readFile(world.contractsAbsolutePath, 'utf8');
 
     reverse(world);
-    let once = false;
+    let hasFailed = false;
 
     world.adapter.failWrite = (path) => {
-      if (path === world.contractsAbsolutePath && !once) {
-        once = true;
+      if (path === world.contractsAbsolutePath && !hasFailed) {
+        hasFailed = true;
 
-        return once;
+        return hasFailed;
       }
 
       return false;
@@ -381,17 +381,17 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     reverse(world);
     failStampOnce(world);
     // the undo comes the moment the half flag appears (F1 recorded), before any retry can run
-    let undone = false;
+    let isUndone = false;
     const unsub = world.open().store.subscribe((state) => {
-      if (state.hasHalfSavedLink && !undone) {
-        undone = true;
+      if (state.hasHalfSavedLink && !isUndone) {
+        isUndone = true;
         world.adapter.failWrite = null;
         world.adapter.afterWrite = null;
         state.undo();
       }
     });
 
-    await vi.waitFor(() => expect(undone).toBe(true), {
+    await vi.waitFor(() => expect(isUndone).toBe(true), {
       timeout: AUTOSAVE_DELAY_MS * 6,
       interval: 20,
     });
@@ -438,13 +438,13 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     stateOf().undo();
     stateOf().redo();
     stateOf().undo();
-    let once = false;
+    let hasFailed = false;
 
     world.adapter.failWrite = (path) => {
-      if (path === world.contractsAbsolutePath && !once) {
-        once = true;
+      if (path === world.contractsAbsolutePath && !hasFailed) {
+        hasFailed = true;
 
-        return once;
+        return hasFailed;
       }
 
       return false;

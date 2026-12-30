@@ -249,14 +249,14 @@ function dimmed(element: HTMLButtonElement) {
 function stateOf(element: HTMLButtonElement): 'held' | 'off' | 'hint' | 'on' | 'broken' {
   const said = element.getAttribute('aria-description');
   const { canUndo, canRedo } = probe.store!.getState();
-  const step = element.dataset['testid'] === 'btn-undo' ? canUndo : canRedo;
+  const canStep = element.dataset['testid'] === 'btn-undo' ? canUndo : canRedo;
 
   if (element.hasAttribute('disabled')) {
     return 'broken';
   }
 
   if (!element.hasAttribute('aria-disabled')) {
-    return said === null && step ? 'on' : 'broken';
+    return said === null && canStep ? 'on' : 'broken';
   }
 
   if (!dimmed(element)) {
@@ -267,7 +267,7 @@ function stateOf(element: HTMLButtonElement): 'held' | 'off' | 'hint' | 'on' | '
     return 'hint';
   }
 
-  return step ? 'held' : 'off';
+  return canStep ? 'held' : 'off';
 }
 
 function states() {
@@ -326,13 +326,13 @@ function settle() {
 
 /** The wait of that reversal is over: what must not happen after it is looked at only then. */
 async function waitOver(wait: Promise<unknown>) {
-  let over = false;
+  let isOver = false;
   const done = () => {
-    over = true;
+    isOver = true;
   };
 
   void wait.then(done, done);
-  await waitFor(() => expect(over, 'the wait of the reversal is over').toBe(true));
+  await waitFor(() => expect(isOver, 'the wait of the reversal is over').toBe(true));
 }
 
 /** Two renames (of two nodes: renames of one node in a row are one step), then one undo: a step each way. */

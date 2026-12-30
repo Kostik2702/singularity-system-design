@@ -10,9 +10,9 @@ const schema = blankSchema;
 
 function Name() {
   const name = useEditor((state) => state.schema.name);
-  const dirty = useEditor((state) => state.isDirty);
+  const isDirty = useEditor((state) => state.isDirty);
 
-  return <p data-testid="out">{`${name}|${dirty ? 'dirty' : 'clean'}`}</p>;
+  return <p data-testid="out">{`${name}|${isDirty ? 'dirty' : 'clean'}`}</p>;
 }
 
 describe('useEditor', () => {

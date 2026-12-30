@@ -237,7 +237,7 @@ export async function parseXml(
 export async function inspectPng(
   page: Page,
   bytes: number[],
-): Promise<{ width: number; height: number; colours: number; ink: number; signature: boolean }> {
+): Promise<{ width: number; height: number; colours: number; ink: number; hasSignature: boolean }> {
   return page.evaluate(async (data) => {
     const buffer = Uint8Array.from(data);
     const hasPngSignature = [137, 80, 78, 71, 13, 10, 26, 10].every(
@@ -267,7 +267,7 @@ export async function inspectPng(
       height: bmp.height,
       colours: counts.size,
       ink: bmp.width * bmp.height - most,
-      signature: hasPngSignature,
+      hasSignature: hasPngSignature,
     };
   }, bytes);
 }

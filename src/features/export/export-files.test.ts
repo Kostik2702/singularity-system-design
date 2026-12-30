@@ -433,10 +433,10 @@ describe('a chunk of the contracts export that does not load (SSD-566)', () => {
 
   it('is an ExportError of kind load, writes nothing, and the next export loads again', async () => {
     vi.resetModules();
-    let failing = true;
+    let isFailing = true;
 
     vi.doMock('./contracts-labels', async (original) => {
-      if (failing) {
+      if (isFailing) {
         throw new Error('chunk failed');
       }
 
@@ -473,7 +473,7 @@ describe('a chunk of the contracts export that does not load (SSD-566)', () => {
     expect((failure as InstanceType<typeof ExportError>).kind).toBe('load');
     expect(await storage.exists('/out')).toBe(false);
 
-    failing = false;
+    isFailing = false;
     const written = await run(request);
 
     expect(written).toHaveLength(1);

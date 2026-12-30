@@ -243,15 +243,15 @@ test.describe('S-11 отмена и повтор слышны диктору и 
     page.evaluate(() => (window as unknown as { heard: string[] }).heard);
   const barHeight = async (page: Page) =>
     (await status(page).locator('xpath=ancestor::footer').boundingBox())!.height;
-  const check = async (page: Page, link: string, step: (redo: boolean) => Promise<void>) => {
+  const check = async (page: Page, link: string, step: (isRedo: boolean) => Promise<void>) => {
     const height = await barHeight(page);
 
     await listen(page);
     const texts: string[] = [];
 
-    for (const redo of [false, false, true, true]) {
-      await step(redo);
-      texts.push(`${redo ? 'Redone' : 'Undone'}: contracts edit ${link}`);
+    for (const isRedo of [false, false, true, true]) {
+      await step(isRedo);
+      texts.push(`${isRedo ? 'Redone' : 'Undone'}: contracts edit ${link}`);
       await expect.poll(() => heard(page)).toEqual(texts);
       const said = status(page).getByTestId('contracts-announcement');
 
@@ -276,11 +276,11 @@ test.describe('S-11 отмена и повтор слышны диктору и 
       }
 
       await row(page, 'A').focus();
-      await check(page, 'Web App → Auth Service', async (redo) => {
+      await check(page, 'Web App → Auth Service', async (isRedo) => {
         if (how === 'кнопки') {
-          await page.locator(`[data-testid=btn-${redo ? 'redo' : 'undo'}]:visible`).click();
+          await page.locator(`[data-testid=btn-${isRedo ? 'redo' : 'undo'}]:visible`).click();
         } else {
-          await page.keyboard.press(redo ? REDO : UNDO);
+          await page.keyboard.press(isRedo ? REDO : UNDO);
         }
       });
     });
@@ -306,8 +306,8 @@ test.describe('S-11 отмена и повтор слышны диктору и 
     await clickEdge(page, 'e_qb', 'Shift');
     await enterContracts(page);
     await expect(rows(page)).toHaveCount(2);
-    await check(page, 'Orders Queue → Billing', async (redo) => {
-      await page.locator(`[data-testid=btn-${redo ? 'redo' : 'undo'}]:visible`).click();
+    await check(page, 'Orders Queue → Billing', async (isRedo) => {
+      await page.locator(`[data-testid=btn-${isRedo ? 'redo' : 'undo'}]:visible`).click();
     });
   });
 });

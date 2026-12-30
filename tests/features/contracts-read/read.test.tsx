@@ -190,7 +190,7 @@ const CASES: Record<string, BlockCase> = {
   },
   foreign: {
     row: 'С-13',
-    arrange: () => createWorld({ beta: true, contracts: ({ beta }) => docOf(beta) }),
+    arrange: () => createWorld({ hasBeta: true, contracts: ({ beta }) => docOf(beta) }),
     title: 'Файл контрактов принадлежит другой схеме',
     text: (world) => [
       world.contractsRelativePath,
@@ -233,7 +233,7 @@ const CASES: Record<string, BlockCase> = {
   },
   conflict: {
     row: 'С-20',
-    arrange: () => createWorld({ conflict: true }),
+    arrange: () => createWorld({ hasConflict: true }),
     title: 'Путь файла контрактов занят другой схемой',
     text: (world) => [
       `Контракты этой схемы должны лежать в`,

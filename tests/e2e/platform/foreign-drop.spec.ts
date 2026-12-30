@@ -36,7 +36,7 @@ interface Cargo {
 }
 interface Seen {
   type: string;
-  refused: boolean;
+  isRefused: boolean;
   effect: string;
 }
 
@@ -135,7 +135,7 @@ function drags(page: Page): Promise<Seen[]> {
       .splice(0)
       .map(({ event, effect }) => ({
         type: event.type,
-        refused: event.defaultPrevented,
+        isRefused: event.defaultPrevented,
         effect,
       })),
   );
@@ -248,8 +248,8 @@ async function expectNothing(page: Page, at: Point, dragged: Throw): Promise<voi
   expect(await throwAt(page, at, dragged), 'tabs opened').toBe(0);
   const seen = await drags(page);
 
-  expect(seen[0]).toEqual({ type: 'dragover', refused: true, effect: 'none' });
-  expect(seen.filter((drag) => !drag.refused)).toEqual([]);
+  expect(seen[0]).toEqual({ type: 'dragover', isRefused: true, effect: 'none' });
+  expect(seen.filter((drag) => !drag.isRefused)).toEqual([]);
   expect(await look(page)).toEqual(before);
 }
 
@@ -337,7 +337,7 @@ async function expectFieldTakes(page: Page, cargo: Cargo): Promise<void> {
   const seen = await drags(page);
 
   expect(seen.map((drag) => drag.type)).toContain('dragover');
-  expect(seen.filter((drag) => drag.refused)).toEqual([]);
+  expect(seen.filter((drag) => drag.isRefused)).toEqual([]);
   await expect(specimen).toHaveValue(cargo.items[0]!.data);
   await field.evaluate((element) => element.remove());
 }
@@ -361,7 +361,7 @@ test('S-2 a palette node carried over the panel lands on the sheet where it was 
   await lift(page, 'service', goal);
   const over = await drags(page);
 
-  expect(over.at(-1)).toEqual({ type: 'dragover', refused: true, effect: 'copy' });
+  expect(over.at(-1)).toEqual({ type: 'dragover', isRefused: true, effect: 'copy' });
   await page.mouse.up();
   await expect(nodes(page)).toHaveCount(1);
   const node = nodes(page).first();
@@ -472,7 +472,7 @@ test.describe('S-5 a dropped link opens nothing and is not inserted', () => {
       const seen = await drags(page);
 
       expect(seen.length, 'the link was really dragged').toBeGreaterThan(0);
-      expect(seen.filter((drag) => !drag.refused || drag.effect !== 'none')).toEqual([]);
+      expect(seen.filter((drag) => !drag.isRefused || drag.effect !== 'none')).toEqual([]);
       expect(await look(page)).toEqual(before);
     }
   });
@@ -489,7 +489,7 @@ test.describe('S-6 a text dropped into an editable field is inserted', () => {
     const seen = await drags(page);
 
     expect(seen.at(-1)).toMatchObject({ type: 'drop' });
-    expect(seen.filter((drag) => drag.refused)).toEqual([]);
+    expect(seen.filter((drag) => drag.isRefused)).toEqual([]);
     await expect(field).toHaveValue(data);
     await field.blur();
     await expect(field).toHaveValue(data);
@@ -559,7 +559,7 @@ test.describe('S-9 a node let go past the sheet is not added', () => {
       await page.mouse.up();
       const seen = await drags(page);
 
-      expect(seen.at(-1)).toEqual({ type: 'dragover', refused: true, effect: 'none' });
+      expect(seen.at(-1)).toEqual({ type: 'dragover', isRefused: true, effect: 'none' });
       expect(await look(page)).toEqual(before);
       await expect(nodes(page)).toHaveCount(1);
       await expectSheetTakes(page);
@@ -710,7 +710,7 @@ test('S-12 a word dragged from field to field inside the app moves', async ({ pa
   await expect(name).toHaveValue('two');
   const seen = await drags(page);
 
-  expect(seen.at(-1)).toMatchObject({ type: 'drop', refused: false });
+  expect(seen.at(-1)).toMatchObject({ type: 'drop', isRefused: false });
   await description.blur();
   await selectNode(page, await dropNode(page, 'queue', { x: 600, y: 450 }));
   await selectNode(page, nodeByName(page, 'two'));
@@ -834,7 +834,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
       })
       .toBeGreaterThan(0);
     expect(
-      early.filter((drag) => drag.refused),
+      early.filter((drag) => drag.isRefused),
       'nobody refuses it yet',
     ).toEqual([]);
     expect(held, 'the code of the page is held').toBeGreaterThan(0);
@@ -845,7 +845,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
     );
 
     expect(opened).toBe(0);
-    expect((await drags(page))[0]).toEqual({ type: 'dragover', refused: true, effect: 'none' });
+    expect((await drags(page))[0]).toEqual({ type: 'dragover', isRefused: true, effect: 'none' });
     await expect(byTestId(page, 'create-project')).toBeVisible();
   });
 });

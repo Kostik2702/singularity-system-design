@@ -118,8 +118,8 @@ describe('S-2: Y has taken the place of X, the edit is undone', () => {
   it.each([
     ['before the look at project.json', true],
     ['right before the write of x.contracts.json', false],
-  ])('%s: X lies beside it', async (_, early) => {
-    const run = async (undone: boolean) => {
+  ])('%s: X lies beside it', async (_, isEarly) => {
+    const run = async (isUndone: boolean) => {
       const stage = await createRoom();
 
       stage.retitle('t1');
@@ -128,12 +128,12 @@ describe('S-2: Y has taken the place of X, the edit is undone', () => {
         await namesake(stage.world);
         put = await stage.world.snap();
 
-        if (undone) {
+        if (isUndone) {
           undo(stage);
         }
       };
 
-      if (early) {
+      if (isEarly) {
         atLook(stage, come);
       } else {
         stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, come);
@@ -152,7 +152,7 @@ describe('S-2: Y has taken the place of X, the edit is undone', () => {
 
     expect(now[SCHEMA_X.file]).toBe(put[SCHEMA_X.file]);
 
-    if (early) {
+    if (isEarly) {
       expect(now[CONTRACTS_PATH_X]).toBe(put[CONTRACTS_PATH_X]);
     } else {
       expect(now[CONTRACTS_PATH_X], 'the limit Р-23').toBeUndefined();
@@ -339,14 +339,14 @@ describe('S-7: X is gone and nothing was written: it does not come back by itsel
     [true, 'files', false],
     [true, 'whole', true],
     [false, 'whole', true],
-  ] as const)('autosave %s, %s gone, edited and undone: %s', async (autosave, loss, touched) => {
+  ] as const)('autosave %s, %s gone, edited and undone: %s', async (autosave, loss, isTouched) => {
     vi.useFakeTimers();
     const stage = await createRoom({ autosave });
 
     await lose(stage, loss);
     const before = await stage.world.snap();
 
-    if (touched) {
+    if (isTouched) {
       stage.retitle('t1');
       await vi.advanceTimersByTimeAsync(100);
       undo(stage);

@@ -27,11 +27,11 @@ export function mountMouse() {
   return {
     held: () => buttons !== 0,
     async down(place: Place, button: Button = 'left') {
-      const first = buttons === 0;
+      const isFirst = buttons === 0;
 
       at = place;
       buttons |= BITS[button];
-      send(first ? 'pointerdown' : 'pointermove');
+      send(isFirst ? 'pointerdown' : 'pointermove');
       send('mousedown');
       // the task of the press is over: a key comes later
       await later();

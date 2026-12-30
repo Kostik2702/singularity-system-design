@@ -123,15 +123,15 @@ describe('загрузка перевода', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     vi.useFakeTimers();
-    let done = false;
+    let isDone = false;
 
     void i18nModule.setLanguage('ru', i18nModule.STARTUP_LIMIT_MS).then(() => {
-      done = true;
+      isDone = true;
     });
     await vi.advanceTimersByTimeAsync(2999);
-    expect(done).toBe(false);
+    expect(isDone).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
-    expect(done).toBe(true);
+    expect(isDone).toBe(true);
     expect(screen()).toEqual(['Save', 'en']);
     expect(log).toHaveBeenCalledTimes(1);
   });
@@ -142,13 +142,13 @@ describe('загрузка перевода', () => {
     vi.useFakeTimers();
     void i18nModule.setLanguage('ru', i18nModule.STARTUP_LIMIT_MS);
     await vi.advanceTimersByTimeAsync(3000);
-    let done = false;
+    let isDone = false;
 
     void i18nModule.setLanguage('ru', i18nModule.STARTUP_LIMIT_MS).then(() => {
-      done = true;
+      isDone = true;
     });
     await vi.advanceTimersByTimeAsync(0);
-    expect(done).toBe(true);
+    expect(isDone).toBe(true);
     expect(log).toHaveBeenCalledTimes(2);
   });
 
@@ -172,13 +172,13 @@ describe('загрузка перевода', () => {
 
   it('без предела ждёт дольше 3 с', async () => {
     vi.useFakeTimers();
-    let done = false;
+    let isDone = false;
 
     void i18nModule.setLanguage('ru').then(() => {
-      done = true;
+      isDone = true;
     });
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(done).toBe(false);
+    expect(isDone).toBe(false);
   });
 
   it('initI18n не называет язык, строк которого нет', () => {

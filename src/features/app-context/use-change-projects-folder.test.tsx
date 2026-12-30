@@ -39,13 +39,13 @@ function setup(pick: string | null, result: SaveSettingsResult = { ok: true }) {
 describe('useChangeProjectsFolder', () => {
   it('saves the picked folder as projectsRoot', async () => {
     const { result, updateSettings } = setup('/other');
-    let failed = true;
+    let hasFailed = true;
 
     await act(async () => {
-      failed = await result.current.change();
+      hasFailed = await result.current.change();
     });
     expect(updateSettings).toHaveBeenCalledExactlyOnceWith({ projectsRoot: '/other' });
-    expect(failed).toBe(false);
+    expect(hasFailed).toBe(false);
     expect(result.current.hasFailed).toBe(false);
   });
 

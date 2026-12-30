@@ -50,7 +50,7 @@ async function editManifest(world: World, change: (schemas: Entry[]) => Entry[])
 /** B is open with no contracts on its edges; A has its new name in project.json, not in the memory of the window. */
 async function setup(contracts: string | null = null) {
   const world = await createWorld({
-    beta: true,
+    hasBeta: true,
     index: {},
     contracts: contracts === null ? null : () => contracts,
   });
@@ -154,20 +154,20 @@ describe('S-1: the strip names the schema whose contracts went to the copy', () 
     'A is back in project.json over contracts that lay there',
     'whole contracts of A appear and project.json is gone',
   ])('%s', async (state) => {
-    const late = state.startsWith('A is back');
+    const isLate = state.startsWith('A is back');
     const world = await setup();
     // the returned schema is one the window has never listed; its file is schemas/a.json
-    const owner = late ? 'sch_a' : world.betaId;
-    const name = late ? 'a.contracts.json' : fileOfSchemaA(world);
+    const owner = isLate ? 'sch_a' : world.betaId;
+    const name = isLate ? 'a.contracts.json' : fileOfSchemaA(world);
     const text = state.startsWith('broken') ? broken(owner) : whole(owner);
 
-    if (late) {
+    if (isLate) {
       await world.putOutside(text);
     }
 
     await enter(world);
 
-    if (late) {
+    if (isLate) {
       await world.putOutside(
         serializeSchema(blankSchema({ id: owner, name: 'Заказы', nodes: [], edges: [] })),
         at(world, 'a.json'),
@@ -180,9 +180,9 @@ describe('S-1: the strip names the schema whose contracts went to the copy', () 
       await world.putOutside(text);
     }
 
-    const noManifest = state.endsWith('is gone');
+    const hasNoManifest = state.endsWith('is gone');
 
-    if (noManifest) {
+    if (hasNoManifest) {
       await world.storage.inner.remove(manifestPath(world));
     }
 
@@ -198,7 +198,7 @@ describe('S-1: the strip names the schema whose contracts went to the copy', () 
     expect(await world.onDisk(pathA)).toBe('A keeps this');
     // without project.json the list is the one in the memory of the window, where A still has its first name
     await says(world, 'editor.screen.alerts.contractsAsideOwner', {
-      owner: noManifest ? 'Beta' : 'Заказы',
+      owner: hasNoManifest ? 'Beta' : 'Заказы',
       path,
       file: name,
     });
@@ -519,7 +519,7 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
   it.each(rows)('%s', async (_, { first, panel, then, key }) => {
     // the panel "not found" needs an edge that promises contracts
     const world = await createWorld({
-      beta: true,
+      hasBeta: true,
       index: panel === 'missing' ? { e1: 1 } : {},
       contracts: null,
     });
@@ -601,7 +601,7 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
   async function enteredPart() {
     const stray = (id: string) => serializeContracts(docOf(id, { gone: [http('x')] }));
     const world = await createWorld({
-      beta: true,
+      hasBeta: true,
       index: { e1: 1 },
       contracts: ({ alpha }) => stray(alpha),
     });

@@ -110,13 +110,13 @@ async function setup() {
     isAutosaveOn: () => false,
   });
   // every status the UI would see, with the revision and the disk text at that moment
-  const seen: { status: string; revision: number; dirty: boolean }[] = [];
+  const seen: { status: string; revision: number; isDirty: boolean }[] = [];
 
   persistence.subscribe(() =>
     seen.push({
       status: persistence.status,
       revision: state.contractsRevision,
-      dirty: state.hasUnsavedContracts,
+      isDirty: state.hasUnsavedContracts,
     }),
   );
 
@@ -168,7 +168,7 @@ describe('T517-P edit during a sliced write', () => {
       expect(
         seen
           .filter((seenState) => seenState.status === 'saved')
-          .every((seenState) => !seenState.dirty),
+          .every((seenState) => !seenState.isDirty),
       ).toBe(true);
       expect(written).toHaveLength(2);
       expect(await storage.readText(contractsPath)).toBe(serializeContracts(docOf(schemaId, 'v1')));

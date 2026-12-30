@@ -83,9 +83,9 @@ describe('writer', () => {
   });
 
   it('clears the error after a later successful write', async () => {
-    let fail = true;
+    let shouldFail = true;
     const { store, writer, afterWrite } = setup(() =>
-      fail ? Promise.reject(new Error('x')) : Promise.resolve(),
+      shouldFail ? Promise.reject(new Error('x')) : Promise.resolve(),
     );
 
     rename(store, 'v1');
@@ -93,7 +93,7 @@ describe('writer', () => {
     await writer.inFlight;
     expect(writer.lastError).not.toBeNull();
 
-    fail = false;
+    shouldFail = false;
     writer.start(afterWrite);
     await writer.inFlight;
     expect(writer.lastError).toBeNull();
@@ -210,9 +210,9 @@ function stampFailed() {
 
 describe('writer: the schema file is written and the save rejects (SSD-828)', () => {
   it('the part stays unsaved through an undo, and the next cycle writes it', async () => {
-    let fail = true;
+    let shouldFail = true;
     const { store, writer, saveSpy, afterWrite } = setup(() =>
-      fail ? Promise.reject(stampFailed()) : Promise.resolve(),
+      shouldFail ? Promise.reject(stampFailed()) : Promise.resolve(),
     );
 
     rename(store, 'v1');
@@ -224,7 +224,7 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
     expect(store.getState().hasUnsavedSchema).toBe(true);
     expect(writer.hasUnsavedChanges).toBe(true);
 
-    fail = false;
+    shouldFail = false;
     writer.start(afterWrite);
     await expect(writer.inFlight).resolves.toBe(true);
     expect(saveSpy.mock.calls.at(-1)?.[0].name).toBe('v0');
@@ -314,9 +314,9 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
   });
 
   it('project.json names another file: the part stays unsaved through an undo', async () => {
-    let fail = true;
+    let shouldFail = true;
     const { store, writer, saveSpy, afterWrite } = setup(() =>
-      fail ? Promise.reject(fileMoved()) : Promise.resolve(),
+      shouldFail ? Promise.reject(fileMoved()) : Promise.resolve(),
     );
 
     rename(store, 'v1');
@@ -327,7 +327,7 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
     expect(writer.hasUnsavedChanges).toBe(true);
     expect(writer.isDiskStale).toBe(true);
 
-    fail = false;
+    shouldFail = false;
     writer.start(afterWrite);
     await expect(writer.inFlight).resolves.toBe(true);
     expect(saveSpy.mock.calls.at(-1)?.[0].name).toBe('v0');

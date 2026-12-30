@@ -23,9 +23,9 @@ vi.mock('@/canvas', async (importOriginal) => {
   function Canvas() {
     const select = useEditor((state) => state.select);
     const from = useEditor((state) => state.schema.edges[0]!.from.node);
-    const [broken, setBroken] = useState(false);
+    const [isBroken, setBroken] = useState(false);
 
-    if (broken) {
+    if (isBroken) {
       throw new Error('the sheet is broken');
     }
 

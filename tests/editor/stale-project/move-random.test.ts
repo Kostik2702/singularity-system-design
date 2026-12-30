@@ -217,7 +217,7 @@ interface Doc {
 
 interface Setting {
   autosave: boolean;
-  lying: boolean;
+  isLying: boolean;
 }
 
 interface Scene {
@@ -228,15 +228,15 @@ interface Scene {
 
 interface Change {
   owner: string | undefined;
-  newer: boolean;
+  isNewer: boolean;
   isContractsPath: boolean;
-  settled: boolean;
+  isSettled: boolean;
   files: Map<string, string>;
 }
 
 interface Judging {
   kind: Kind | undefined;
-  settled: boolean;
+  isSettled: boolean;
   files: Map<string, string>;
 }
 
@@ -278,13 +278,13 @@ interface Turn {
   label: string;
   from: number;
   doc: ReturnType<typeof docOf>;
-  settled: boolean;
+  isSettled: boolean;
   session: ReturnType<Stage['open']>;
-  pressed: boolean;
+  isPressed: boolean;
   /** The way out was taken. */
-  ended: boolean;
+  isEnded: boolean;
   /** X was deleted by the user. */
-  gone: boolean;
+  isGone: boolean;
   /** The run ends with this step. */
   isOver?: boolean;
 }
@@ -311,7 +311,7 @@ interface Begun {
 
 async function run(
   steps: readonly Step[],
-  { autosave, lying }: Setting,
+  { autosave, isLying }: Setting,
   counts: Counts,
 ): Promise<string | null> {
   const note = (key: string) => {
@@ -326,7 +326,7 @@ async function run(
     autosave,
     seeds: [SCHEMA_X, SCHEMA_Z, SCHEMA_D],
     wrap: (tap, world) => {
-      if (lying) {
+      if (isLying) {
         void world
           .get(CONTRACTS_PATH_X)
           .then((contracts) => world.put(CONTRACTS_PATH_X, withLying(contracts, 'load')));
@@ -341,7 +341,7 @@ async function run(
   const { world: room } = stage;
   const manifest = room.path('project.json');
   const ofSchemaZ = await room.get(OF_SCHEMA_Z[1]);
-  const mark = (content: string, tag: string) => (lying ? withLying(content, tag) : content);
+  const mark = (content: string, tag: string) => (isLying ? withLying(content, tag) : content);
   const first = {
     schemaText: await room.get(SCHEMA_X.file),
     contracts: mark(await room.get(CONTRACTS_PATH_X), 'first'),
@@ -463,14 +463,14 @@ async function run(
   };
 
   /** The other program put another x.json there, and the window has not saved its sheet over it since. */
-  let theirSheet = false;
+  let hasTheirSheet = false;
   /**
    * The events of the renames of X: a refused one leaves its file written and is told by a notice, not by the status.
    */
   const renames = new Set<Event>();
   let title = 0;
   /** "Don't save" was answered while the contracts were unsaved: X may stay on the disk without them. */
-  let gaveUp: boolean;
+  let hasGivenUp: boolean;
   /** The sheets that the disk may get with autosave off: those it had, and those the user asked to save. */
   const asked = new Set<string>();
   const sheetOf = (of: Sheet) => `${of.edges[0]!.from.node} ${of.layout.nodes.n_1.x}`;
@@ -487,13 +487,13 @@ async function run(
   const starts: number[] = [];
   const saveAsked = () => {
     const {
-      hasUnsavedSchema: schemaDirty,
-      hasUnsavedContracts: contractsDirty,
+      hasUnsavedSchema: isSchemaDirty,
+      hasUnsavedContracts: isContractsDirty,
       schemaRevision,
       contractsRevision,
     } = stage.editor();
     const isIdle = stage.open().persistence.underWay() === null;
-    const isUntouched = isIdle && !schemaDirty && !contractsDirty;
+    const isUntouched = isIdle && !isSchemaDirty && !isContractsDirty;
 
     if (isUntouched && isLostBarShown(stage.session.getSnapshot(), autosave)) {
       bare = { from: meddler.events.length, schema: schemaRevision, contracts: contractsRevision };
@@ -508,7 +508,7 @@ async function run(
     bare.contracts === stage.editor().contractsRevision;
   /** A save wrote the sheet; a rename only puts the name into the one that lies there. */
   const wroteSheet = (sheetFile: string) => (event: Event) => {
-    const isWindowWrite = event.who === 'window' && event.op === 'writeText' && !event.failed;
+    const isWindowWrite = event.who === 'window' && event.op === 'writeText' && !event.hasFailed;
 
     return isWindowWrite && event.path === sheetFile && !renames.has(event);
   };
@@ -530,7 +530,7 @@ async function run(
   const isOwnEcho = (sheetFile: string, own: Event[], { event, i }: Echo): boolean => {
     const mineAt = own.slice(0, i).findLastIndex(wroteSheet(sheetFile));
     const isRefused = () =>
-      own.slice(mineAt, i).some((other) => other.path === manifest && other.failed);
+      own.slice(mineAt, i).some((other) => other.path === manifest && other.hasFailed);
 
     const mine = own[mineAt];
 
@@ -571,7 +571,7 @@ async function run(
    * When a save began and whether the sheet was edited by then: with autosave off, a silent pass that brings X back
    * takes an edit made inside it along, one that begins over an edited sheet must not.
    */
-  const passes: { at: number; dirty: boolean }[] = [];
+  const passes: { at: number; isDirty: boolean }[] = [];
   let followed: unknown = null;
   const follow = () => {
     const { persistence, store } = stage.open();
@@ -583,7 +583,7 @@ async function run(
     followed = persistence;
     persistence.subscribe(() => {
       if (persistence.status === 'saving') {
-        passes.push({ at: meddler.now(), dirty: store.getState().hasUnsavedSchema });
+        passes.push({ at: meddler.now(), isDirty: store.getState().hasUnsavedSchema });
       }
     });
   };
@@ -591,7 +591,7 @@ async function run(
   const isLookBetween = (other: Event, after: number, before: number) => {
     const isBetween = other.at > after && other.at < before;
 
-    return other.who === 'window' && !other.failed && isBetween;
+    return other.who === 'window' && !other.hasFailed && isBetween;
   };
 
   const showsLoss = (other: Event, path: string) => {
@@ -604,7 +604,7 @@ async function run(
   const bringsBack = (event: Event) => {
     const pass = passes.findLast((earlier) => earlier.at < event.at);
 
-    if (pass === undefined || pass.dirty) {
+    if (pass === undefined || pass.isDirty) {
       return false;
     }
 
@@ -613,8 +613,8 @@ async function run(
     return looks.some((other) => showsLoss(other, event.path));
   };
 
-  /** The user in the middle of an action; `saves` while one that asks for a save runs. */
-  let saves = false;
+  /** The user in the middle of an action; `isSaving` while one that asks for a save runs. */
+  let isSaving = false;
   const hand = (what: Hand) => {
     if (stage.session.getSnapshot().session === null || stage.open().schemaId !== SCHEMA_X.id) {
       return;
@@ -642,12 +642,12 @@ async function run(
       return;
     }
 
-    saves = true;
+    isSaving = true;
     void saveAsked();
   };
 
   const isChange = (event: Event) =>
-    event.who === 'outside' || (/^(write|remove)/.test(event.op) && !event.failed);
+    event.who === 'outside' || (/^(write|remove)/.test(event.op) && !event.hasFailed);
   const changes = (path: string): Event | undefined =>
     meddler.events.findLast((event) => event.path === path && isChange(event));
   const hasX = (content: string | null) =>
@@ -657,12 +657,12 @@ async function run(
    * until this window writes X anew or puts the entry back. The sheet on the disk is still judged.
    */
   let givenUpAt = 0;
-  let lacked: boolean;
+  let isLacking: boolean;
   /** The window read project.json without X and put X there; what went after that reading it could not see. */
   const isManifestCall = (event: Event, op: string) => {
     const isOwnManifest = event.who === 'window' && event.path === manifest;
 
-    return isOwnManifest && event.op === op && !event.failed;
+    return isOwnManifest && event.op === op && !event.hasFailed;
   };
 
   const returns = () =>
@@ -711,7 +711,7 @@ async function run(
   let judged = 0;
   /** The write takes an edge the sheet lacks out of a contracts file of X. */
   const dropsLying = (event: Event) => {
-    const isWrite = event.who === 'window' && event.op === 'writeText' && !event.failed;
+    const isWrite = event.who === 'window' && event.op === 'writeText' && !event.hasFailed;
 
     if (!isWrite || !event.path.endsWith('.contracts.json')) {
       return false;
@@ -783,7 +783,7 @@ async function run(
       return null;
     }
 
-    const isSilent = !autosave && !saves && kind !== 'rename X';
+    const isSilent = !autosave && !isSaving && kind !== 'rename X';
 
     if (isSilent && !asked.has(sheetOf(sheetNow))) {
       if (!bringsBack(event)) {
@@ -813,7 +813,7 @@ async function run(
     const sheet = there === undefined ? first.schemaText : there.after;
 
     // a file that cannot be read is taken for one that is there
-    if (sheet === null && there?.who === 'window' && !there.failed) {
+    if (sheet === null && there?.who === 'window' && !there.hasFailed) {
       return 'X is in project.json without x.json';
     }
 
@@ -841,12 +841,15 @@ async function run(
     return { put, looks };
   };
 
-  const judgeChange = (event: Event, { owner, newer, isContractsPath, settled, files }: Change) => {
-    if (owner === SCHEMA_Z.id || newer) {
-      return `${newer ? 'a newer file' : 'the file of Z'} was changed`;
+  const judgeChange = (
+    event: Event,
+    { owner, isNewer, isContractsPath, isSettled, files }: Change,
+  ) => {
+    if (owner === SCHEMA_Z.id || isNewer) {
+      return `${isNewer ? 'a newer file' : 'the file of Z'} was changed`;
     }
 
-    if (owner === SCHEMA_X.id && !settled) {
+    if (owner === SCHEMA_X.id && !isSettled) {
       // the edited contracts of X replace the ones of X
       return null;
     }
@@ -872,14 +875,14 @@ async function run(
   const ownerOf = (content: string | null, isContractsPath: boolean) =>
     isContractsPath ? json<Doc>(content)?.schemaId : json<Sheet>(content)?.id;
 
-  const judgeForeign = (event: Event, { kind, settled, files }: Judging): string | null => {
+  const judgeForeign = (event: Event, { kind, isSettled, files }: Judging): string | null => {
     if (event.path.endsWith('.bak.json')) {
       return 'a copy was changed';
     }
 
     const isContractsPath = event.path.endsWith('.contracts.json');
     const owner = ownerOf(event.before, isContractsPath);
-    const newer = json<{ formatVersion: number }>(event.before)?.formatVersion === 99;
+    const isNewer = json<{ formatVersion: number }>(event.before)?.formatVersion === 99;
 
     // the user deleted X here: its files go, and so does one of no schema that the deletion knows
     if (kind === 'delete X' && event.op === 'remove') {
@@ -893,7 +896,7 @@ async function run(
     if (!isLooked) {
       const isUnseen = isContractsPath && looks.length === 0;
 
-      if (settled && isUnseen) {
+      if (isSettled && isUnseen) {
         return 'contracts nobody changed were written unseen';
       }
 
@@ -903,11 +906,11 @@ async function run(
       return null;
     }
 
-    return judgeChange(event, { owner, newer, isContractsPath, settled, files });
+    return judgeChange(event, { owner, isNewer, isContractsPath, isSettled, files });
   };
 
   const judgeEvent = (event: Event, index: number, judging: Judging): string | null => {
-    const isDone = event.who === 'window' && !event.failed && /^(write|remove)/.test(event.op);
+    const isDone = event.who === 'window' && !event.hasFailed && /^(write|remove)/.test(event.op);
 
     if (!isDone) {
       return null;
@@ -943,7 +946,7 @@ async function run(
     const prior = meddler.events.findLast(
       (other) => other.who === 'window' && other.op !== 'list' && other.at < event.at,
     );
-    const isUnread = prior?.op === 'readBytes' && prior.failed;
+    const isUnread = prior?.op === 'readBytes' && prior.hasFailed;
 
     if (!isUnread || !twins.some((other) => other.path === prior.path)) {
       return 'two copies of the same bytes';
@@ -967,7 +970,7 @@ async function run(
     // a second copy is let through only when the last thing the window did before writing it, folder listing aside,
     // was a refused read of an earlier copy of the same bytes: it could not know them
     const made = meddler.events.filter((event) => {
-      const isWritten = event.who === 'window' && event.op === 'writeBytes' && !event.failed;
+      const isWritten = event.who === 'window' && event.op === 'writeBytes' && !event.hasFailed;
       const isForeignCopy = event.path.endsWith('.bak.json') && foreign.has(event.after!);
 
       return isWritten && isForeignCopy && files.has(event.path);
@@ -991,7 +994,7 @@ async function run(
   /** What one action did to files that are not its own, and how much it did. */
   const judgeEvents = async (
     from: number,
-    settled: boolean,
+    isSettled: boolean,
     kind?: Kind,
   ): Promise<string | null> => {
     const lost = await judgeLying();
@@ -1010,7 +1013,7 @@ async function run(
     const files = await meddler.files();
 
     for (const [i, event] of events.entries()) {
-      const wrong = judgeEvent(event, from + i, { kind, settled, files });
+      const wrong = judgeEvent(event, from + i, { kind, isSettled, files });
 
       if (wrong !== null) {
         return wrong;
@@ -1062,7 +1065,7 @@ async function run(
 
   const judgeGivenUp = async (outside: number): Promise<string | null> => {
     const ofX = meddler.events.findLast((event) => {
-      const isWritten = event.who === 'window' && event.op === 'writeText' && !event.failed;
+      const isWritten = event.who === 'window' && event.op === 'writeText' && !event.hasFailed;
 
       return isWritten && isWriteOfX(event);
     });
@@ -1156,7 +1159,7 @@ async function run(
     { path, outside, isCameBack }: Written,
   ): string | null => {
     const isBlind = meddler.events.some(
-      (event) => event.failed && event.path === path && event.at > outside,
+      (event) => event.hasFailed && event.path === path && event.at > outside,
     );
 
     if (flat(json(lies)) !== flat(doc) && !isBlind) {
@@ -1196,7 +1199,7 @@ async function run(
 
   const judgeOthers = ({ doc, put }: Beside, { path, back }: Others): string | null => {
     const ours = meddler.events.filter(
-      (event) => event.who === 'window' && event.path === path && !event.failed,
+      (event) => event.who === 'window' && event.path === path && !event.hasFailed,
     );
     const wrote = lastWrite(ours);
 
@@ -1281,10 +1284,10 @@ async function run(
       (event) => event.path === path && event.op !== 'exists' && event.at < back,
     );
 
-    return look !== undefined && (look.who === 'outside' || look.failed);
+    return look !== undefined && (look.who === 'outside' || look.hasFailed);
   };
 
-  const isOwnSheet = (sheetFile: string) => !theirSheet && changes(sheetFile)?.who === 'window';
+  const isOwnSheet = (sheetFile: string) => !hasTheirSheet && changes(sheetFile)?.who === 'window';
 
   const judgeEntry = async (
     doc: ReturnType<typeof docOf>,
@@ -1320,12 +1323,12 @@ async function run(
    * The loaded pair was a half already: another program turned one file. Both ends change sides together all the same,
    * so a half of a reversal of this window looks like a whole pair.
    */
-  let halfLoaded = false;
+  let isHalfLoaded = false;
   const isHalf = (sheet: Sheet, doc: Doc) =>
     (sheet.edges[0]!.from.node !== 'n_1') !== (doc.edges.e_1?.[0]?.responsibility.from !== 'A');
   /** Another program has had the last word on one of the two files. */
   const isTheirs = (sheetFile: string, contractsPath: string) => {
-    const isSheetTheirs = theirSheet || changes(sheetFile)?.who === 'outside';
+    const isSheetTheirs = hasTheirSheet || changes(sheetFile)?.who === 'outside';
 
     return isSheetTheirs || changes(contractsPath)?.who === 'outside';
   };
@@ -1349,7 +1352,7 @@ async function run(
       return null;
     }
 
-    if (halfLoaded && isHalf(sheet, doc)) {
+    if (isHalfLoaded && isHalf(sheet, doc)) {
       note('let: the pair was a half when it was loaded');
 
       return null;
@@ -1357,7 +1360,7 @@ async function run(
 
     note('left with a whole pair');
 
-    return isHalf(sheet, doc) === halfLoaded
+    return isHalf(sheet, doc) === isHalfLoaded
       ? null
       : 'left, and a half of the reversal is on the disk';
   };
@@ -1381,25 +1384,25 @@ async function run(
     );
 
     if (taken?.who !== 'outside') {
-      lacked = false;
+      isLacking = false;
 
       return;
     }
 
-    lacked = !(await room.entries()).some((listedEntry) => listedEntry.id === SCHEMA_X.id);
+    isLacking = !(await room.entries()).some((listedEntry) => listedEntry.id === SCHEMA_X.id);
   };
 
   const giveAnswer = async (step: Step) => {
     if (step.answer === 'discard') {
       if (!stage.open().persistence.hasSettledContracts()) {
-        gaveUp = true;
+        hasGivenUp = true;
       }
 
       await noteDiscard();
     }
 
     if (step.answer === 'save') {
-      saves = true;
+      isSaving = true;
     }
 
     stage.session.answerLeave(step.answer);
@@ -1454,12 +1457,12 @@ async function run(
   };
 
   const judgeCameBack = async (turn: Turn, { entry, at }: CameBack): Promise<string | null> => {
-    const { label, doc, pressed } = turn;
+    const { label, doc, isPressed } = turn;
     const there = json(await room.get(contractsFileOf(entry.file)).catch(() => null));
     const sheetFile = room.path(entry.file);
     // refused before, that save goes on here: over the sheet of X what lies there stays
     const isLaidByOther = changes(room.path(contractsFileOf(entry.file)))?.who === 'outside';
-    const isStays = pressed && isLaidByOther && foundSheet(sheetFile, { isStillNeeded: true });
+    const isStays = isPressed && isLaidByOther && foundSheet(sheetFile, { isStillNeeded: true });
 
     if (isStays) {
       note('created, what lay there stays');
@@ -1482,18 +1485,18 @@ async function run(
   };
 
   const judgeCreated = async (turn: Turn): Promise<string | null> => {
-    const { from, settled, doc } = turn;
+    const { from, isSettled, doc } = turn;
     // K-8: X is not on the screen any more, so what came back with this action has its contracts
     const entry = (await room.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id);
     const at = last(returns())?.at ?? 0;
 
-    if (gaveUp) {
+    if (hasGivenUp) {
       note('created, the contracts were given up');
 
       return null;
     }
 
-    const isWhole = settled && doc !== null;
+    const isWhole = isSettled && doc !== null;
 
     if (entry && isWhole && isSeenBack(at, from)) {
       return judgeCameBack(turn, { entry, at });
@@ -1522,19 +1525,19 @@ async function run(
       return null;
     }
 
-    turn.ended = true;
+    turn.isEnded = true;
     note('created, and it opened');
 
     return judgeCreated(turn);
   };
 
   const readAgain = async (turn: Turn): Promise<string | null> => {
-    const { from, settled, step } = turn;
+    const { from, isSettled, step } = turn;
 
     if (stage.open().schemaId !== SCHEMA_X.id) {
       turn.isOver = true;
 
-      return judgeEvents(from, settled, step.kind);
+      return judgeEvents(from, isSettled, step.kind);
     }
 
     await stage.open().contracts.enter();
@@ -1542,12 +1545,15 @@ async function run(
     if (docOf(stage) === null) {
       turn.isOver = true;
 
-      return judgeEvents(from, settled, step.kind);
+      return judgeEvents(from, isSettled, step.kind);
     }
 
     // the window has now what the disk had
-    theirSheet = true;
-    halfLoaded = isHalf(stage.editor().schema as unknown as Sheet, docOf(stage) as unknown as Doc);
+    hasTheirSheet = true;
+    isHalfLoaded = isHalf(
+      stage.editor().schema as unknown as Sheet,
+      docOf(stage) as unknown as Doc,
+    );
 
     return null;
   };
@@ -1566,7 +1572,7 @@ async function run(
       return null;
     }
 
-    if (lacked) {
+    if (isLacking) {
       givenUpAt = meddler.now();
     }
 
@@ -1596,7 +1602,7 @@ async function run(
       return `${label}: ${how}`;
     }
 
-    turn.ended = how === 'out';
+    turn.isEnded = how === 'out';
 
     return null;
   };
@@ -1630,7 +1636,7 @@ async function run(
       return `${label}: the window does not close`;
     }
 
-    turn.ended = !closing.stopped();
+    turn.isEnded = !closing.stopped();
 
     return null;
   };
@@ -1655,7 +1661,7 @@ async function run(
   const deleteX = async (turn: Turn) => {
     const wrong = await ending(turn.label, stage.session.remove(SCHEMA_X.id));
 
-    turn.gone = wrong === null && stage.open() !== turn.session;
+    turn.isGone = wrong === null && stage.open() !== turn.session;
 
     return wrong;
   };
@@ -1705,23 +1711,23 @@ async function run(
     const hands = step.hands ?? [];
     const isSettledBefore = stage.open().persistence.hasSettledContracts();
     const isEditingContracts = ['field', 'reverse', 'undo', 'redo'].includes(step.kind);
-    const settled =
+    const isSettled =
       isSettledBefore &&
       !isEditingContracts &&
       hands.every(({ act: what }) => what === 'sheet' || what === 'save');
 
-    gaveUp = false;
-    lacked = false;
+    hasGivenUp = false;
+    isLacking = false;
     const isClosingSaved = step.kind === 'close' && step.answer === 'save';
 
-    saves = step.kind === 'save' || isClosingSaved;
+    isSaving = step.kind === 'save' || isClosingSaved;
 
     if (!stage.editor().hasUnsavedSchema) {
       asked.add(inWindow());
     }
 
     const session = stage.open();
-    const pressed = bare !== null && unedited();
+    const isPressed = bare !== null && unedited();
 
     meddler.arm(
       [
@@ -1731,10 +1737,21 @@ async function run(
       step.failures,
     );
 
-    return { step, i, label, from, doc, settled, session, pressed, ended: false, gone: false };
+    return {
+      step,
+      i,
+      label,
+      from,
+      doc,
+      isSettled,
+      session,
+      isPressed,
+      isEnded: false,
+      isGone: false,
+    };
   };
 
-  const judgeRemoved = async ({ label, from, settled, step }: Turn): Promise<string | null> => {
+  const judgeRemoved = async ({ label, from, isSettled, step }: Turn): Promise<string | null> => {
     const isOutside = meddler.events.slice(from).some((event) => event.who === 'outside');
 
     const fileBefore = isOutside ? undefined : await room.fileOf(SCHEMA_X.id);
@@ -1753,7 +1770,7 @@ async function run(
 
     note('X removed here');
 
-    return judgeEvents(from, settled, step.kind);
+    return judgeEvents(from, isSettled, step.kind);
   };
 
   const markByEvents = (file: string, { from, step }: Turn) => {
@@ -1763,9 +1780,9 @@ async function run(
       }
 
       if (event.who === 'outside') {
-        theirSheet = true;
-      } else if (event.op === 'writeText' && !event.failed && step.kind !== 'rename X') {
-        theirSheet = false;
+        hasTheirSheet = true;
+      } else if (event.op === 'writeText' && !event.hasFailed && step.kind !== 'rename X') {
+        hasTheirSheet = false;
       }
     }
   };
@@ -1778,21 +1795,21 @@ async function run(
     }
 
     const isOver = meddler.events.slice(from).some((event) => {
-      const isWrite = event.who === 'window' && event.op === 'writeText' && !event.failed;
+      const isWrite = event.who === 'window' && event.op === 'writeText' && !event.hasFailed;
 
       return isWrite && event.path === file;
     });
 
     if (!isOver || step.kind === 'rename X') {
-      theirSheet = true;
+      hasTheirSheet = true;
     }
   };
 
   const judgeStatus = async ({ label }: Turn): Promise<string | null> => {
     note(stage.status());
-    const { hasUnsavedContracts: contractsDirty } = stage.editor();
+    const { hasUnsavedContracts: isContractsDirty } = stage.editor();
 
-    const isUneditedDoc = docOf(stage) !== null && !contractsDirty;
+    const isUneditedDoc = docOf(stage) !== null && !isContractsDirty;
 
     if (isUneditedDoc && !stage.open().persistence.hasSettledContracts()) {
       note('unedited contracts wait');
@@ -1814,9 +1831,9 @@ async function run(
   };
 
   const judgeAfter = async (turn: Turn): Promise<string | null> => {
-    const { step, label, from, settled } = turn;
+    const { step, label, from, isSettled } = turn;
 
-    if (!turn.ended) {
+    if (!turn.isEnded) {
       await rest();
     }
 
@@ -1830,13 +1847,13 @@ async function run(
 
     markByEvents(file, turn);
     markReplaced(file, turn);
-    const wrong = await judgeEvents(from, settled, step.kind);
+    const wrong = await judgeEvents(from, isSettled, step.kind);
 
     if (wrong !== null) {
       return `${label}: ${wrong}`;
     }
 
-    if (!turn.ended) {
+    if (!turn.isEnded) {
       return judgeStatus(turn);
     }
 
@@ -1880,7 +1897,7 @@ async function run(
   };
 
   const judgeEnd = async (): Promise<string | null> => {
-    theirSheet = false;
+    hasTheirSheet = false;
     const entry = (await room.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id);
 
     if (entry === undefined) {
@@ -1939,7 +1956,7 @@ async function run(
       return stopped;
     }
 
-    if (turn.gone) {
+    if (turn.isGone) {
       return judgeRemoved(turn);
     }
 
@@ -1962,12 +1979,12 @@ function withoutBetween(best: Step[], { step, i }: Cut): Step[][] {
 }
 
 /** The same failure with as few steps and as little done to them as can be. */
-async function shorten(steps: Step[], autosave: boolean, lying: boolean) {
+async function shorten(steps: Step[], autosave: boolean, isLying: boolean) {
   let best = steps;
-  let why = (await run(best, { autosave, lying }, {}))!;
+  let why = (await run(best, { autosave, isLying }, {}))!;
 
-  for (let changed = true; changed;) {
-    changed = false;
+  for (let isChanged = true; isChanged;) {
+    isChanged = false;
     const tries: Step[][] = best.flatMap((step, i) => [
       best.filter((_, index) => index !== i),
       ...step.mid.map((_, index) =>
@@ -1984,13 +2001,13 @@ async function shorten(steps: Step[], autosave: boolean, lying: boolean) {
     ]);
 
     for (const shorter of tries) {
-      const again = await run(shorter, { autosave, lying }, {});
+      const again = await run(shorter, { autosave, isLying }, {});
 
       if (again === null) {
         continue;
       }
 
-      [best, why, changed] = [shorter, again, true];
+      [best, why, isChanged] = [shorter, again, true];
       break;
     }
   }
@@ -2027,7 +2044,7 @@ const UNSEEN = 'limit: a lying edge, not seen';
 const UNSEEN_AT_MOST = 16;
 
 /** Every run of the seed, in the order of the generators; the failed ones, shortened. */
-async function playAll({ meanwhile, lying }: Plan, counts: Counts) {
+async function playAll({ isMeanwhile, isLying }: Plan, counts: Counts) {
   const random = mulberry32(SEED);
   const randomHands = mulberry32(SEED + 1);
   const randomScenes = mulberry32(SEED + 2);
@@ -2038,7 +2055,7 @@ async function playAll({ meanwhile, lying }: Plan, counts: Counts) {
     const steps = Array.from({ length: 9 }, () => draw(random));
     const autosave = random() < 0.4;
 
-    if (meanwhile) {
+    if (isMeanwhile) {
       for (const step of steps) {
         step.hands = drawHands(randomHands);
       }
@@ -2053,21 +2070,21 @@ async function playAll({ meanwhile, lying }: Plan, counts: Counts) {
       continue;
     }
 
-    const why = await run(steps, { autosave, lying }, counts);
+    const why = await run(steps, { autosave, isLying }, counts);
 
     if (why === null) {
       continue;
     }
 
-    failed.push(`run ${i}: ${await shorten(steps, autosave, lying)}`);
+    failed.push(`run ${i}: ${await shorten(steps, autosave, isLying)}`);
   }
 
   return failed;
 }
 
 interface Plan {
-  meanwhile: boolean;
-  lying: boolean;
+  isMeanwhile: boolean;
+  isLying: boolean;
 }
 
 it.each([
@@ -2077,9 +2094,9 @@ it.each([
   [true, true],
 ])(
   `${RUNS} random runs keep every rule, the user acts meanwhile: %s, contracts of an edge the sheet lacks: %s`,
-  async (meanwhile, lying) => {
+  async (isMeanwhile, isLying) => {
     const counts: Counts = {};
-    const failed = await playAll({ meanwhile, lying }, counts);
+    const failed = await playAll({ isMeanwhile, isLying }, counts);
 
     expect(failed).toEqual([]);
 
@@ -2098,7 +2115,7 @@ it.each([
       expect(counts[key] ?? 0, key).toBeLessThanOrEqual(Math.ceil((most * RUNS) / 400));
     }
 
-    for (const [key, least, rare] of lying ? [...REACHED, ...REACHED_LYING] : REACHED) {
+    for (const [key, least, rare] of isLying ? [...REACHED, ...REACHED_LYING] : REACHED) {
       expect(counts[key] ?? 0, key).toBeGreaterThanOrEqual(
         rare ? least : Math.floor((least * RUNS) / 400),
       );

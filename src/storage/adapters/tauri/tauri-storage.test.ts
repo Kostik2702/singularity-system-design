@@ -426,16 +426,16 @@ describe('tauri storage: a long text (NFR-21b)', () => {
 
   /** True when a timer of the page ran while `write` was pending: the main thread was given back in between. */
   async function threadGivenBack(write: () => Promise<void>): Promise<boolean> {
-    let done = false;
-    let ran = false;
+    let isDone = false;
+    let hasRun = false;
 
     setTimeout(() => {
-      ran = !done;
+      hasRun = !isDone;
     }, 0);
     await write();
-    done = true;
+    isDone = true;
 
-    return ran;
+    return hasRun;
   }
 
   it('gives the main thread back while a long text is encoded, never for a short one', async () => {

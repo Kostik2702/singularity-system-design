@@ -91,7 +91,7 @@ interface Options {
   autosave?: boolean;
   /** The contracts file of Alpha as text; null: there is none. */
   contracts?: string | null | ((ids: Record<'alpha' | 'beta', string>) => string);
-  twin?: boolean;
+  hasTwin?: boolean;
 }
 
 export async function stand(options: Options = {}) {
@@ -111,7 +111,7 @@ export async function stand(options: Options = {}) {
         return [{ ...E1, contractCount: undefined }];
       }
 
-      if (options.twin) {
+      if (options.hasTwin) {
         return [E1, TWIN];
       }
 

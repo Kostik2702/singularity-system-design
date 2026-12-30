@@ -210,16 +210,16 @@ describe('S-6: the sheet while the name of Y is being written', () => {
   it.each([
     ['an empty place', false],
     ['a link let go on Beta', true],
-  ] as const)('held %s: after the release live %s', async (_, edits) => {
+  ] as const)('held %s: after the release live %s', async (_, shouldEdit) => {
     const world = await createWorld();
 
-    await mouse.down(edits ? 'node' : 'pane');
+    await mouse.down(shouldEdit ? 'node' : 'pane');
     const end = await writing(world);
 
     expect(sheet(world)).toEqual(['X', true, true]);
-    await mouse.up({ drop: edits ? () => world.addNode('linked') : undefined });
+    await mouse.up({ drop: shouldEdit ? () => world.addNode('linked') : undefined });
     await calm();
-    expect(sheet(world)).toEqual(['X', true, edits]);
+    expect(sheet(world)).toEqual(['X', true, shouldEdit]);
     await end();
   });
   it.each(['header', 'list', 'inspector', 'window'] as const)(
@@ -242,7 +242,7 @@ describe('S-8: autosave off, X is changed, a creation with a node in hand', () =
     ['save', true, ['earlier']],
     ['discard', true, []],
     ['cancel', false, []],
-  ] as const)('the question is answered "%s"', async (answer, made, written) => {
+  ] as const)('the question is answered "%s"', async (answer, isMade, written) => {
     const world = await createWorld({ autosave: false });
     const before = await inFile(world);
 
@@ -256,15 +256,15 @@ describe('S-8: autosave off, X is changed, a creation with a node in hand', () =
     await calm();
     expect(live(world)).toBe(true);
     // the new schema is on the disk before the release
-    expect((await world.onDisk()).includes('Zulu')).toBe(made);
+    expect((await world.onDisk()).includes('Zulu')).toBe(isMade);
     await mouse.up({ drop: () => world.addNode('moved') });
     await calm();
     expect(sheet(world)).toEqual(['X', false, false]);
     expect(world.now().leaveQuestion).toBeNull();
     expect(onSheet(world)).toEqual(expect.arrayContaining(['earlier', 'moved']));
     expect(world.session.unsavedWork.hasUnsavedChanges()).toBe(true);
-    expect(world.names().includes('Zulu')).toBe(made);
-    expect((await world.onDisk()).includes('Zulu')).toBe(made);
+    expect(world.names().includes('Zulu')).toBe(isMade);
+    expect((await world.onDisk()).includes('Zulu')).toBe(isMade);
     expect(await inFile(world)).toEqual([...before, ...written]);
   });
 });
@@ -277,10 +277,10 @@ describe('S-9: the disk is called the same with and without a button', () => {
   ];
 
   it.each(acts)('%s', async (_, act) => {
-    const log = async (held: boolean) => {
+    const log = async (isHeld: boolean) => {
       const world = await createWorld();
 
-      if (held) {
+      if (isHeld) {
         await mouse.down('pane');
       }
 
@@ -288,7 +288,7 @@ describe('S-9: the disk is called the same with and without a button', () => {
 
       await calm();
 
-      if (held) {
+      if (isHeld) {
         await mouse.up();
       }
 
@@ -380,14 +380,14 @@ describe('beside the scenarios', () => {
 });
 
 describe('a node removed by a key while a creation is being written (FR-7 of SSD-822)', () => {
-  it.each([true, false])('a button held on the sheet: %s', async (held) => {
+  it.each([true, false])('a button held on the sheet: %s', async (isHeld) => {
     const world = await createWorld();
 
     world.addNode('kept');
     await calm();
     await world.session.unsavedWork.flush();
 
-    if (held) {
+    if (isHeld) {
       await mouse.down('pane');
     }
 
@@ -401,16 +401,16 @@ describe('a node removed by a key while a creation is being written (FR-7 of SSD
       .session!.store.getState()
       .dispatch({ type: 'removeNodes', ids: ['n_kept'] });
     // a sheet closed for the keys takes nothing; a held one is live, and X with a change stays
-    expect(onSheet(world).includes('kept')).toBe(!held);
+    expect(onSheet(world).includes('kept')).toBe(!isHeld);
     gate.release();
     await calm();
 
-    if (held) {
+    if (isHeld) {
       await mouse.up();
     }
 
     await calm();
-    expect(world.open()).toBe(held ? 'X' : 'Zulu');
-    expect((await inFile(world)).includes('kept')).toBe(!held);
+    expect(world.open()).toBe(isHeld ? 'X' : 'Zulu');
+    expect((await inFile(world)).includes('kept')).toBe(!isHeld);
   });
 });

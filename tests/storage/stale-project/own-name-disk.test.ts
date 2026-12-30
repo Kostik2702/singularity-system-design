@@ -50,7 +50,7 @@ async function anew(dir: string) {
 
 it.each([false, true])(
   'Y has x.json, the folder is not read: X is saved under its own name (a third lies there: %s)',
-  async (third) => {
+  async (hasThird) => {
     const { world, at, listed } = await createWorld();
     const one = await world.open();
 
@@ -60,7 +60,7 @@ it.each([false, true])(
       toJsonText(contractsOf('sch_third')),
     ];
 
-    if (third) {
+    if (hasThird) {
       await fs.writeFile(at('schemas/x-sch-x.json'), there[0]!);
       await fs.writeFile(at('schemas/x-sch-x.contracts.json'), there[1]!);
     }
@@ -76,12 +76,12 @@ it.each([false, true])(
     expect(one.fileOf(SCHEMA_X.id)).toBe('schemas/x-sch-x.json');
     ok(await one.save(SCHEMA_X.id, 'edit'));
     ok(await one.contracts(SCHEMA_X.id, '/edit'));
-    const stem = third ? 'x-sch-x-2' : 'x-sch-x';
+    const stem = hasThird ? 'x-sch-x-2' : 'x-sch-x';
 
     expect(await world.fileOf(SCHEMA_X.id)).toBe(`schemas/${stem}.json`);
     const names = ['x', 'x-sch-x', 'z'];
 
-    if (third) {
+    if (hasThird) {
       names.push('x-sch-x-2');
     }
 
@@ -91,7 +91,7 @@ it.each([false, true])(
     expect((await fs.readFile(at(SCHEMA_X.file))).equals(yours[0]!)).toBe(true);
     expect((await fs.readFile(at('schemas/x.contracts.json'))).equals(yours[1]!)).toBe(true);
 
-    if (third) {
+    if (hasThird) {
       expect(await fs.readFile(at('schemas/x-sch-x.json'), 'utf8')).toBe(there[0]);
       expect(await fs.readFile(at('schemas/x-sch-x.contracts.json'), 'utf8')).toBe(there[1]);
     }

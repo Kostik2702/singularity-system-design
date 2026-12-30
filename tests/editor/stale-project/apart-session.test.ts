@@ -62,7 +62,7 @@ describe('G-44: `onlyGone`', () => {
   const theirs = toJsonText(schemaOf(SCHEMA_X.id, SCHEMA_X.name, 'of the disk'));
   const call = async (
     prepare: (world: World) => Promise<unknown>,
-    { onlyGone }: { onlyGone: boolean } = { onlyGone: true },
+    { isOnlyGone }: { isOnlyGone: boolean } = { isOnlyGone: true },
   ) => {
     const world = await memoryWorld();
     const { storage, project } = await world.open();
@@ -78,7 +78,7 @@ describe('G-44: `onlyGone`', () => {
       run: (otherProject: Project = project) =>
         saveSchema({ adapter: storage, project: otherProject }, mine, {
           ...at,
-          shouldWriteOnlyMissing: onlyGone,
+          shouldWriteOnlyMissing: isOnlyGone,
         }),
     };
   };
@@ -93,7 +93,7 @@ describe('G-44: `onlyGone`', () => {
     expect(await stage.world.snap()).toEqual(stage.before);
     // the control: without the option the same call writes
     const otherStage = await call((world) => world.put(SCHEMA_X.file, theirs), {
-      onlyGone: false,
+      isOnlyGone: false,
     });
 
     expect((await otherStage.run()).ok).toBe(true);

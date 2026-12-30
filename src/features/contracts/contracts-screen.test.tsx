@@ -274,13 +274,13 @@ describe('вид контрактов: загрузка и блокировка'
     conflict: { code: 'conflict', path: 'schemas/a.contracts.json', ownerId: 'sch_2' },
   };
   /** The set of buttons as docs/contracts/ux.md lists it, independent of the table in the code. */
-  const SCREEN_ACTIONS: Record<string, { retry: boolean; startOver: boolean }> = {
-    missing: { retry: true, startOver: true },
-    corrupt: { retry: true, startOver: true },
-    foreign: { retry: false, startOver: true },
-    newer_version: { retry: false, startOver: false },
-    io: { retry: true, startOver: false },
-    conflict: { retry: false, startOver: false },
+  const SCREEN_ACTIONS: Record<string, { canRetry: boolean; canStartOver: boolean }> = {
+    missing: { canRetry: true, canStartOver: true },
+    corrupt: { canRetry: true, canStartOver: true },
+    foreign: { canRetry: false, canStartOver: true },
+    newer_version: { canRetry: false, canStartOver: false },
+    io: { canRetry: true, canStartOver: false },
+    conflict: { canRetry: false, canStartOver: false },
   };
 
   it.each(Object.entries(blocks))(
@@ -293,8 +293,10 @@ describe('вид контрактов: загрузка и блокировка'
       expect(screen.getByTestId('contracts-view').dataset['phase']).toBe('blocked');
       const actions = SCREEN_ACTIONS[block.code]!;
 
-      expect(screen.queryByRole('button', { name: 'Try again' }) !== null).toBe(actions.retry);
-      expect(screen.queryByRole('button', { name: 'Start over' }) !== null).toBe(actions.startOver);
+      expect(screen.queryByRole('button', { name: 'Try again' }) !== null).toBe(actions.canRetry);
+      expect(screen.queryByRole('button', { name: 'Start over' }) !== null).toBe(
+        actions.canStartOver,
+      );
       expect(screen.getAllByRole('button', { name: 'Back to schema' }).length).toBeGreaterThan(0);
       // An effect sets the focus after the commit, while findBy returns on the DOM mutation before that.
       await waitFor(() => {

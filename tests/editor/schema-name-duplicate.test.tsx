@@ -232,7 +232,7 @@ describe('S-4 after a refusal the warning answers the list of now', () => {
     ['Платежи', ['Alpha'], false],
     ['Платежи', ['Alpha', 'Платежи'], true],
     ['Alpha', ['Beta'], false],
-  ])('%s, the list became %j: words %s', async (name, list, words) => {
+  ])('%s, the list became %j: words %s', async (name, list, hasWords) => {
     const world = mount(['Alpha']);
 
     await openCreation();
@@ -242,17 +242,17 @@ describe('S-4 after a refusal the warning answers the list of now', () => {
     await world.answer(false);
     expect(field().disabled).toBe(false);
     expect(field().value).toBe(name);
-    expect(screen.queryByText(WARNING) !== null).toBe(words);
-    expect(described() !== null).toBe(words);
+    expect(screen.queryByText(WARNING) !== null).toBe(hasWords);
+    expect(described() !== null).toBe(hasWords);
   });
 });
 
 describe('S-5 the second sending remembers its own moment', () => {
-  for (const { first, list, second, words } of [
-    { first: 'Alpha', list: ['Alpha'], second: 'Платежи', words: false },
-    { first: 'Платежи', list: ['Alpha', 'Платежи'], second: 'Платежи', words: true },
+  for (const { first, list, second, hasWords } of [
+    { first: 'Alpha', list: ['Alpha'], second: 'Платежи', hasWords: false },
+    { first: 'Платежи', list: ['Alpha', 'Платежи'], second: 'Платежи', hasWords: true },
   ]) {
-    it(`first ${first}, then the list ${JSON.stringify(list)} and ${second}: words ${words}`, async () => {
+    it(`first ${first}, then the list ${JSON.stringify(list)} and ${second}: words ${hasWords}`, async () => {
       const world = mount(['Alpha']);
 
       await openCreation();
@@ -268,7 +268,7 @@ describe('S-5 the second sending remembers its own moment', () => {
 
       const shown = screen.queryByRole('status');
 
-      expect(shown !== null).toBe(words);
+      expect(shown !== null).toBe(hasWords);
       const id = described();
       const seen = watch();
 
@@ -277,7 +277,7 @@ describe('S-5 the second sending remembers its own moment', () => {
       world.list(listOf(...list, second));
       writing(list.length + 1);
       expect(screen.queryByRole('status')).toBe(shown);
-      expect(screen.queryByText(WARNING) !== null).toBe(words);
+      expect(screen.queryByText(WARNING) !== null).toBe(hasWords);
       expect(described()).toBe(id);
       expect(seen()).toEqual({ inserted: [], removed: [], describedChanges: [] });
     });
@@ -300,17 +300,17 @@ describe('S-6 a renaming warns as before', () => {
     ['beta', true, true],
     ['Gamma', false, false],
     ['beta', true, false],
-  ])('%s: words %s, the write answers %s', async (to, words, ok) => {
+  ])('%s: words %s, the write answers %s', async (to, hasWords, ok) => {
     const world = await rename(to);
 
-    expect(screen.queryByText(WARNING) !== null).toBe(words);
+    expect(screen.queryByText(WARNING) !== null).toBe(hasWords);
     const seen = watch();
 
     await userEvent.keyboard('{Enter}');
     world.list(listOf(to, 'Beta'));
     writing(1); // the row under renaming is the field itself
-    expect(screen.queryByText(WARNING) !== null).toBe(words);
-    expect(described() !== null).toBe(words);
+    expect(screen.queryByText(WARNING) !== null).toBe(hasWords);
+    expect(described() !== null).toBe(hasWords);
     expect(seen()).toEqual({ inserted: [], removed: [], describedChanges: [] });
 
     if (!ok) {
@@ -323,7 +323,7 @@ describe('S-6 a renaming warns as before', () => {
       expect(screen.queryByRole('textbox')).toBeNull();
     } else {
       expect(field().disabled).toBe(false);
-      expect(screen.queryByText(WARNING) !== null).toBe(words);
+      expect(screen.queryByText(WARNING) !== null).toBe(hasWords);
     }
   });
 
@@ -425,7 +425,7 @@ describe('S-1 the real session: the new schema is listed while the release of th
     ['the drag ends after the write answers', false],
   ])(
     'Enter, then a node of the previous schema is dragged while the file is written: %s',
-    async (_, early) => {
+    async (_, isEarly) => {
       const { disk } = await opened();
 
       await userEvent.clear(field());
@@ -446,7 +446,7 @@ describe('S-1 the real session: the new schema is listed while the release of th
       writing(2);
       expect(screen.queryByText(WARNING)).toBeNull();
 
-      if (early) {
+      if (isEarly) {
         await act(async () => mouse.release());
       }
 
@@ -455,7 +455,7 @@ describe('S-1 the real session: the new schema is listed while the release of th
         await calm();
       });
 
-      if (!early) {
+      if (!isEarly) {
         await act(async () => mouse.release());
       }
 

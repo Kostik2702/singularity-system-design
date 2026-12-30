@@ -46,9 +46,9 @@ export interface WorldOptions {
     | null
     | ((ids: { alpha: string; beta: string }) => ContractsFile | string);
   /** A second schema Beta. */
-  beta?: boolean;
+  hasBeta?: boolean;
   /** project.json lists Beta with the contracts file of Alpha as its schema file. */
-  conflict?: boolean;
+  hasConflict?: boolean;
 }
 
 function counted(count: number | undefined) {
@@ -57,7 +57,7 @@ function counted(count: number | undefined) {
 
 /** What lies at the C path of Alpha before the session starts. */
 function contractsBefore(options: WorldOptions, ids: { alpha: string; beta: string }) {
-  const { contracts: given, conflict = false } = options;
+  const { contracts: given, hasConflict = false } = options;
 
   if (typeof given === 'function') {
     return given(ids);
@@ -67,7 +67,7 @@ function contractsBefore(options: WorldOptions, ids: { alpha: string; beta: stri
     return given;
   }
 
-  return conflict ? null : docOf(ids.alpha);
+  return hasConflict ? null : docOf(ids.alpha);
 }
 
 function contractCountSum({ edges }: SchemaFile): number {
@@ -81,7 +81,7 @@ function contractCountSum({ edges }: SchemaFile): number {
 }
 
 export async function createWorld(options: WorldOptions = {}) {
-  const { index = { e1: 1, e2: 2 }, conflict = false } = options;
+  const { index = { e1: 1, e2: 2 }, hasConflict = false } = options;
   let autosave = options.autosave ?? false;
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
@@ -93,7 +93,7 @@ export async function createWorld(options: WorldOptions = {}) {
   const alphaId = first.schema.id;
   let betaId = '';
 
-  if (options.beta || conflict) {
+  if (options.hasBeta || hasConflict) {
     const next = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now }));
 
     project = next.project;
@@ -125,7 +125,7 @@ export async function createWorld(options: WorldOptions = {}) {
   const schemaPath = storage.join(project.dir, schemaRelativePath);
   const contractsPath = storage.join(project.dir, contractsRelativePath);
 
-  if (conflict) {
+  if (hasConflict) {
     // Beta's schema file is moved onto the contracts path of Alpha, as a hand or an agent could do it
     const betaEntry = project.manifest.schemas.find((entry) => entry.id === betaId)!;
     const betaText = await storage.readText(storage.join(project.dir, betaEntry.file));
@@ -183,8 +183,8 @@ export async function createWorld(options: WorldOptions = {}) {
     contractsRelativePath,
     open,
     onLeave,
-    setAutosave: (on: boolean) => {
-      autosave = on;
+    setAutosave: (isOn: boolean) => {
+      autosave = isOn;
     },
     phase: () => open().store.getState().contracts,
     calls,

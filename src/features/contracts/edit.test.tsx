@@ -2037,17 +2037,17 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
   it('действие до объявления о входе: вход молчит, «Отменить» на месте (FR-5, G-22)', async () => {
     const store = three();
     // A click from a layout effect lands in the same commit, before the entry effect, however fast the machine is.
-    let clicked = false;
+    let isClicked = false;
 
     function ClickOnFirstShow() {
       useLayoutEffect(() => {
         const button = document.querySelector<HTMLElement>('[aria-label="Delete contract"]');
 
-        if (clicked || button === null) {
+        if (isClicked || button === null) {
           return;
         }
 
-        clicked = true;
+        isClicked = true;
         button.click();
       });
 

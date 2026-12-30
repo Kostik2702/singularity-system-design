@@ -23,8 +23,8 @@ const CRASH_KEY = 'ssd.open-project.v1';
 
 type Files = Record<string, string>;
 type Stand = Window & {
-  __LIST__: { hold: boolean; refuse: boolean; waiting: (() => void)[] };
-  __WRITES__: { refuse: boolean; waiting: (() => void)[] };
+  __LIST__: { shouldHold: boolean; shouldRefuse: boolean; waiting: (() => void)[] };
+  __WRITES__: { shouldRefuse: boolean; waiting: (() => void)[] };
   __BREAK_SHEET__?: boolean;
   __FOCUS__: string[];
   __FAKE_TAURI__: { put(path: string, text: string): void };
@@ -62,12 +62,12 @@ const TWO: Files = { ...project(ROOT, 'Older', 1), ...project(ROOT, 'Newer', 2) 
 interface Start {
   files?: Files;
   /** The first reading of the list waits; `true` unless said otherwise. */
-  hold?: boolean;
+  shouldHold?: boolean;
   /** The project that was open when the page fell. */
   crashed?: string;
 }
 
-async function prepare(page: Page, { files = {}, hold = true, crashed }: Start = {}) {
+async function prepare(page: Page, { files = {}, shouldHold = true, crashed }: Start = {}) {
   await serveBuilt(page, built);
   await fakeTauri(page);
   await page.addInitScript(
@@ -78,8 +78,8 @@ async function prepare(page: Page, { files = {}, hold = true, crashed }: Start =
         sessionStorage.setItem(crashKey, fallen);
       }
 
-      testWindow.__LIST__ = { hold: held, refuse: false, waiting: [] };
-      testWindow.__WRITES__ = { refuse: false, waiting: [] };
+      testWindow.__LIST__ = { shouldHold: held, shouldRefuse: false, waiting: [] };
+      testWindow.__WRITES__ = { shouldRefuse: false, waiting: [] };
       const { invoke } = testWindow.__TAURI_INTERNALS__;
 
       for (const path of [root, other]) {
@@ -106,15 +106,15 @@ async function prepare(page: Page, { files = {}, hold = true, crashed }: Start =
         const path = pathOf(args, init);
         const isListedFolder = path === root || path === other;
 
-        if (command === 'plugin:fs|read_dir' && isListedFolder && testWindow.__LIST__.hold) {
+        if (command === 'plugin:fs|read_dir' && isListedFolder && testWindow.__LIST__.shouldHold) {
           await new Promise<void>((go) => testWindow.__LIST__.waiting.push(go));
         }
 
-        if (testWindow.__LIST__.refuse && path.startsWith(root)) {
+        if (testWindow.__LIST__.shouldRefuse && path.startsWith(root)) {
           throw new Error(`Permission denied (os error 13): ${path}`);
         }
 
-        if (command === 'write_file_atomic' && testWindow.__WRITES__.refuse) {
+        if (command === 'write_file_atomic' && testWindow.__WRITES__.shouldRefuse) {
           await new Promise<void>((go) => testWindow.__WRITES__.waiting.push(go));
 
           throw new Error('Permission denied (os error 13)');
@@ -153,7 +153,7 @@ async function prepare(page: Page, { files = {}, hold = true, crashed }: Start =
         [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language: 'en', projectsRoot: ROOT }),
         ...files,
       },
-      held: hold,
+      held: shouldHold,
       root: ROOT,
       other: OTHER,
       fallen: crashed,
@@ -181,18 +181,18 @@ async function slowStart(page: Page, start: Start = {}, url = APP_URL): Promise<
 
 function holdList(page: Page) {
   return page.evaluate(() => {
-    (window as unknown as Stand).__LIST__.hold = true;
+    (window as unknown as Stand).__LIST__.shouldHold = true;
   });
 }
 
-function releaseList(page: Page, refuse = false) {
-  return page.evaluate((no) => {
+function releaseList(page: Page, shouldRefuse = false) {
+  return page.evaluate((shouldRefuse) => {
     const list = (window as unknown as Stand).__LIST__;
 
-    list.hold = false;
-    list.refuse = no;
+    list.shouldHold = false;
+    list.shouldRefuse = shouldRefuse;
     list.waiting.splice(0).forEach((go) => go());
-  }, refuse);
+  }, shouldRefuse);
 }
 
 /** Everything that was going to move the focus has run. */
@@ -518,13 +518,13 @@ test.describe('S-6 a window with nowhere to return the focus to: the list has it
   }
 
   test('the question about closing: a project is still being written', async ({ page }) => {
-    await prepare(page, { hold: false });
+    await prepare(page, { shouldHold: false });
     await openEmptySheet(page, { project: 'Chat', url: APP_URL });
     // the sheet breaks with a node unsaved and the last write hangs: the only way to the list with a write running
     await page.evaluate(() => {
       const testWindow = window as unknown as Stand;
 
-      testWindow.__WRITES__.refuse = true;
+      testWindow.__WRITES__.shouldRefuse = true;
       testWindow.__BREAK_SHEET__ = true;
     });
     await page.locator('[data-testid=palette-item][data-node-type=service]').press('Enter');
@@ -594,7 +594,7 @@ test.describe('S-8 the ordinary entry', () => {
   }
 
   test('back from a project', async ({ page }) => {
-    await prepare(page, { files: TWO, hold: false });
+    await prepare(page, { files: TWO, shouldHold: false });
     await page.goto(APP_URL);
     await rows(page).first().click();
     await expect(byTestId(page, 'btn-back')).toContainText('Newer');
@@ -609,7 +609,7 @@ test.describe('S-8 the ordinary entry', () => {
 });
 
 test('S-10 the button that opened the window is gone with the empty list', async ({ page }) => {
-  await prepare(page, { files: project(OTHER, 'Zed', 1), hold: false });
+  await prepare(page, { files: project(OTHER, 'Zed', 1), shouldHold: false });
   await page.goto(APP_URL);
   await expect(byTestId(page, 'create-project-empty')).toBeVisible();
   await holdList(page);
@@ -675,7 +675,7 @@ test.describe('one window for both buttons', () => {
       () => page.keyboard.press('Enter'),
       async () => {
         await page.evaluate(() => {
-          (window as unknown as Stand).__LIST__.refuse = true;
+          (window as unknown as Stand).__LIST__.shouldRefuse = true;
         });
         await page.keyboard.type('New');
         await page.keyboard.press('Enter');

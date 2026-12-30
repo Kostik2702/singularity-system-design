@@ -126,7 +126,7 @@ export interface Frame {
   known: number;
   said: string | null;
   /** The first entry into "Contracts": from the press to the first frame with the view, with no text on the page. */
-  blank: boolean;
+  isBlank: boolean;
 }
 interface Watch {
   frames: Frame[];
@@ -186,7 +186,7 @@ export async function watch(page: Page): Promise<void> {
         foreign: known.filter((text) => !(dict[text] as string[]).includes(root.lang)),
         known: known.length,
         said: document.querySelector('[data-testid=contracts-announcement]')?.textContent ?? null,
-        blank: entry === 'loading' && all.every((text) => !text),
+        isBlank: entry === 'loading' && all.every((text) => !text),
       };
       const text = JSON.stringify(now);
 
@@ -217,15 +217,15 @@ export function watched(page: Page): Promise<Watch> {
 }
 
 /**
- * Frames showing a language other than `<html lang>`; an empty log is an error, not "none". `firstEntry`: the view is
+ * Frames showing a language other than `<html lang>`; an empty log is an error, not "none". `isFirstEntry`: the view is
  * first opened under the log, and while its code loads a frame may hold no text: only those are not counted.
  */
 export async function mixedFrames(
   page: Page,
-  { firstEntry = false }: { firstEntry?: boolean } = {},
+  { isFirstEntry = false }: { isFirstEntry?: boolean } = {},
 ): Promise<Frame[]> {
   const { frames } = await watched(page);
-  const judged = firstEntry ? frames.filter((frame) => !frame.blank) : frames;
+  const judged = isFirstEntry ? frames.filter((frame) => !frame.isBlank) : frames;
 
   expect(judged.length).toBeGreaterThan(0);
   expect(Math.min(...judged.map((frame) => frame.known))).toBeGreaterThan(5);

@@ -223,13 +223,13 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       expect(state(session).leaveQuestion?.hasHalfSavedLink).toBe(true);
       expect(ways[way].taken(context, session, ids)).toBe(false);
       // `create` keeps waiting for the answer to the second question
-      let settled = false;
+      let isSettled = false;
 
       void result?.then(() => {
-        settled = true;
+        isSettled = true;
       });
       await settleAll();
-      expect(settled).toBe(false);
+      expect(isSettled).toBe(false);
 
       session.answerLeave('save');
       await settleAll();

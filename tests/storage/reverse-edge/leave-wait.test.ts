@@ -202,7 +202,7 @@ describe('S-10: a way out waits for the whole save under way and asks nothing', 
       { point: 'S-stamp', meanwhile: nothing, way: 'leave', pair: REVERSED, marks: {} },
     ],
   ])('%s', async (_title, { point, meanwhile, way, pair, marks }) => {
-    const world = await createWorld({ other: true });
+    const world = await createWorld({ hasOtherSchema: true });
     const questions = countQuestions(world);
     const { held } = await heldSave(world, point);
 
@@ -235,7 +235,7 @@ describe('S-11: the awaited save fails: one question with its reason', () => {
   );
 
   it.each(rows)('it fails at %s, the way out: %s', async (point, way) => {
-    const world = await createWorld({ other: true });
+    const world = await createWorld({ hasOtherSchema: true });
     const questions = countQuestions(world);
     const { disk, held } = await heldSave(world, 'C');
 
@@ -342,7 +342,7 @@ describe('S-15: "Don\'t save" after Ctrl+S under the open question', () => {
   );
 
   it.each(rows)('%s', async (_title, { point, when, pair, way }) => {
-    const world = await createWorld({ other: true });
+    const world = await createWorld({ hasOtherSchema: true });
     const disk = askedOver(world, way);
     const held = disk.hold('C');
 
@@ -532,7 +532,7 @@ async function expectAutosaveOnNextEdit(world: World) {
 describe('S-18: the changes given up are not written while the next schema opens', () => {
   /** Autosave on; the save failed at C, the question is open, one more edit came in under it. */
   async function givenUp(way: Way) {
-    const world = await createWorld({ autosave: true, other: true });
+    const world = await createWorld({ autosave: true, hasOtherSchema: true });
 
     fakeClock();
     const disk = diskOf(world);
@@ -752,7 +752,7 @@ describe('S-20: a second way out while the first one waits: the latest one count
     { pair: 'select + leave', opened: null },
     { pair: 'create + leave', opened: null },
   ] as const)('$pair', async ({ pair, opened }) => {
-    const world = await createWorld({ other: true, third: true });
+    const world = await createWorld({ hasOtherSchema: true, hasThirdSchema: true });
     const questions = countQuestions(world);
     const { held } = await heldSave(world, 'C');
     const { timesRead, newAtLeave } = watchWayOuts(world);
@@ -876,7 +876,7 @@ describe('S-22: the window closes while a way out waits for a save that fails', 
   );
 
   it.each(rows)('%s, the answer: %s', async (way, answer) => {
-    const world = await createWorld({ other: true });
+    const world = await createWorld({ hasOtherSchema: true });
     const { disk, held } = await heldSave(world, 'S');
 
     go(world, way);
@@ -911,7 +911,7 @@ describe('S-23: "Cancel" and "Save" while a save runs under the question', () =>
   );
 
   it.each(rows)('%s, the answer: %s', async (way, answer) => {
-    const world = await createWorld({ other: true });
+    const world = await createWorld({ hasOtherSchema: true });
     const disk = askedOver(world, way);
     const held = disk.hold('C');
 
@@ -965,19 +965,19 @@ describe('S-24: no save under way: the question opens in the same call and touch
     ['reversed, the last save failed at C', failedAt('C'), true],
     ['reversed, the last save failed at S', failedAt('S'), false],
   ];
-  const rows = states.flatMap(([state, prepare, offered]) =>
+  const rows = states.flatMap(([state, prepare, isOffered]) =>
     WAYS.map((way) => {
       // `[Function anonymous]` is how `%o` named the preparation, so the names of the tests stay
-      const title = `${state} ([Function anonymous], "Don't save": ${offered}): ${way}`;
+      const title = `${state} ([Function anonymous], "Don't save": ${isOffered}): ${way}`;
 
-      return [title, { prepare, offered, way }] as const;
+      return [title, { prepare, isOffered, way }] as const;
     }),
   );
 
-  it.each(rows)('%s', async (_title, { prepare, offered, way }) => {
+  it.each(rows)('%s', async (_title, { prepare, isOffered, way }) => {
     const ops: string[] = [];
     const world = await createWorld({
-      other: true,
+      hasOtherSchema: true,
       wrap: (switched) =>
         new Proxy(switched, {
           get: (target, key) => {
@@ -1004,7 +1004,7 @@ describe('S-24: no save under way: the question opens in the same call and touch
     // no wait of any kind before this line
     const question: Record<string, unknown> = { name: 'Orders', error: null };
 
-    if (!offered) {
+    if (!isOffered) {
       question.hasHalfSavedLink = true;
     }
 
@@ -1018,7 +1018,7 @@ describe('S-24: no save under way: the question opens in the same call and touch
 
 describe('S-26: the open question changes by itself when the save under it ends', () => {
   it.each(WAYS)('%s', async (way) => {
-    const world = await createWorld({ other: true });
+    const world = await createWorld({ hasOtherSchema: true });
     const questions = countQuestions(world);
     const disk = askedOver(world, way);
 
@@ -1063,7 +1063,7 @@ describe('a save under the question that goes through whole', () => {
   it.each(rows)(
     'the question stays, with three buttons and no reason; %s, %s',
     async (answer, way) => {
-      const world = await createWorld({ other: true });
+      const world = await createWorld({ hasOtherSchema: true });
       const disk = askedOver(world, way);
 
       save(world);
@@ -1122,7 +1122,7 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
   }
 
   it.each(WAYS)('%s: asked again because of half, twice, then "Cancel"', async (way) => {
-    const world = await createWorld({ other: true });
+    const world = await createWorld({ hasOtherSchema: true });
 
     fakeClock();
     const disk = askedOver(world, way);
@@ -1268,7 +1268,7 @@ describe('Delete while a way out is under way', () => {
   ] as const)(
     'takes nothing during the wait, and works again after the refusal: %s',
     async (_what, command) => {
-      const world = await createWorld({ other: true });
+      const world = await createWorld({ hasOtherSchema: true });
       const { disk, held } = await heldSave(world, 'C');
       const ids = () => {
         const { nodes, edges } = editor(world).schema;
@@ -1306,7 +1306,7 @@ describe('Delete while a way out is under way', () => {
   });
 
   it('neither a second way out nor a refused creation lets Delete in while the way out waits', async () => {
-    const world = await createWorld({ other: true });
+    const world = await createWorld({ hasOtherSchema: true });
     const questions = countQuestions(world);
     const { held } = await heldSave(world, 'C');
 
@@ -1326,7 +1326,7 @@ describe('Delete while a way out is under way', () => {
   });
 
   it('works on the schema that opened, and on the one that stayed when the other did not open', async () => {
-    const world = await createWorld({ other: true, third: true });
+    const world = await createWorld({ hasOtherSchema: true, hasThirdSchema: true });
 
     world.adapter.failRead = (path) =>
       path.includes('/schemas/') &&

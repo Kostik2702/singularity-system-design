@@ -6,7 +6,7 @@ import { axeScan, expectTheme, rows, byTestId, type Theme } from './support';
 const SNAPSHOT_KEY = 'ssd.web-storage.v1';
 const URL = '/?storage=session';
 
-type Seed = Record<string, string | { dir: true }>;
+type Seed = Record<string, string | { isDirectory: true }>;
 
 async function seedStorage(page: Page, entries: Seed): Promise<void> {
   await page.addInitScript(
@@ -180,7 +180,7 @@ test.describe('UX-10 критерий 4: папка проектов недос�
 
     await expect(change).toBeVisible();
     // "side by side" means the alert and the button share the nearest block, the footer
-    const sameBlock = await alert.evaluate((element) => {
+    const isSameBlock = await alert.evaluate((element) => {
       const changeButton = [...document.querySelectorAll('button')].find(
         (button) => button.textContent?.trim() === 'Изменить папку',
       );
@@ -189,7 +189,7 @@ test.describe('UX-10 критерий 4: папка проектов недос�
       return block !== null && changeButton !== undefined && block.contains(changeButton);
     });
 
-    expect(sameBlock).toBe(true);
+    expect(isSameBlock).toBe(true);
     await expect(byTestId(page, 'create-project')).toBeEnabled();
   });
 
@@ -216,7 +216,7 @@ test.describe('UX-10 критерий 4: папка проектов недос�
 const BROKEN: Seed = {
   '/projects/a-corrupt/project.json': '{ "formatVersion": ',
   '/projects/b-newer/project.json': JSON.stringify({ formatVersion: 99 }),
-  '/projects/c-io/project.json': { dir: true }, // reading a "file" that is a folder is an io error
+  '/projects/c-io/project.json': { isDirectory: true }, // reading a "file" that is a folder is an io error
   '/projects/d-ok/project.json': manifest('Исправный'),
 };
 

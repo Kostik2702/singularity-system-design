@@ -133,13 +133,13 @@ async function typeName(state: Run, element: HTMLInputElement) {
 async function pressEnter(state: Run, field: Field) {
   state.said.push('Enter');
   const { text } = field;
-  const wasIdle = state.isIdle;
+  const isIdleBefore = state.isIdle;
 
   await state.world.user.keyboard('{Enter}');
   state.isIdle = false;
   await drain(state);
 
-  if (wasIdle) {
+  if (isIdleBefore) {
     expect(
       await state.world.names(),
       `Enter with nothing running writes: ${tell(state)}`,

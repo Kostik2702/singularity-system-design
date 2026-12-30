@@ -231,9 +231,9 @@ describe('addNodeCommand', () => {
           expect(corner.y).toBeGreaterThanOrEqual(env.view.top);
           expect(corner.x + NODE_WIDTH).toBeLessThanOrEqual(env.view.right);
           expect(corner.y + height).toBeLessThanOrEqual(env.view.bottom);
-          const onStamp = isOnStamp(corner, { height, stamp: env.stamp });
+          const isPlacedOnStamp = isOnStamp(corner, { height, stamp: env.stamp });
 
-          expect(onStamp).toBe(false);
+          expect(isPlacedOnStamp).toBe(false);
         }
       },
     );
@@ -285,9 +285,12 @@ describe('addNodeCommand', () => {
         expect(corner.y).toBeGreaterThanOrEqual(env.view.top);
         expect(corner.x + NODE_WIDTH).toBeLessThanOrEqual(env.view.right);
         expect(corner.y + nodeHeight('service')).toBeLessThanOrEqual(env.view.bottom);
-        const onStamp = isOnStamp(corner, { height: nodeHeight('service'), stamp: env.stamp });
+        const isPlacedOnStamp = isOnStamp(corner, {
+          height: nodeHeight('service'),
+          stamp: env.stamp,
+        });
 
-        expect(onStamp).toBe(false);
+        expect(isPlacedOnStamp).toBe(false);
       }
     });
 
@@ -419,9 +422,9 @@ describe('sixty Enter in a row at the limit of the sheet, with the stamp', () =>
     for (const place of places.slice(0, seen)) {
       expect(place.x >= view.left && place.x + NODE_WIDTH <= view.right).toBe(true);
       expect(place.y >= view.top && place.y + height <= view.bottom).toBe(true);
-      const onStamp = isOnStamp(place, { height, stamp });
+      const isPlacedOnStamp = isOnStamp(place, { height, stamp });
 
-      expect(onStamp).toBe(false);
+      expect(isPlacedOnStamp).toBe(false);
     }
   });
 });

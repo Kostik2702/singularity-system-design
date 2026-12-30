@@ -273,7 +273,7 @@ interface Sequence {
   diskText: string;
   token: number | null;
   staleToken: number | null;
-  everEdited: boolean;
+  hasBeenEdited: boolean;
   // the model of the history: every state a reader of the history can reach, and where we stand
   reachable: HistoryState[];
   at: number;
@@ -347,7 +347,7 @@ function contractStep(sequence: Sequence, note: string) {
   } else if (after[0] !== before[0] || after[1] !== before[1]) {
     record(sequence);
     coverage.contractSteps += 1;
-    sequence.everEdited = true;
+    sequence.hasBeenEdited = true;
   }
 }
 
@@ -510,19 +510,19 @@ function releaseStep(sequence: Sequence, note: string) {
   const { store, coverage, reachable, diskText } = sequence;
   const state = store.getState();
   const phase = state.contracts;
-  const released = state.releaseContracts();
+  const isReleased = state.releaseContracts();
   const now = store.getState();
   const current = contractsTextOf(sequence);
-  const needed =
+  const isNeeded =
     phase.kind === 'ready' &&
     (reachable.some((sent) => sent.contracts !== current) || current !== diskText);
 
   expect(
-    released,
+    isReleased,
     `${note}: released exactly when no state of the history needs the document`,
-  ).toBe(!needed);
+  ).toBe(!isNeeded);
 
-  if (!released) {
+  if (!isReleased) {
     coverage.releaseFalse += 1;
     expect(now.contracts, `${note}: the document stays`).toBe(phase);
 
@@ -531,7 +531,7 @@ function releaseStep(sequence: Sequence, note: string) {
 
   coverage.releaseTrue += 1;
 
-  if (sequence.everEdited) {
+  if (sequence.hasBeenEdited) {
     coverage.releaseTrueAfterContractEdit += 1;
   }
 
@@ -631,7 +631,7 @@ function runSequence(seed: number, coverage: Coverage) {
     diskText: serializeContracts(contractsDoc()),
     token: null,
     staleToken: null,
-    everEdited: false,
+    hasBeenEdited: false,
     reachable: [],
     at: 0,
   };

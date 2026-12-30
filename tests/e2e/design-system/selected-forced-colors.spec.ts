@@ -599,9 +599,9 @@ for (const theme of THEMES) {
     });
 
     for (const state of ['без мыши и фокуса', 'под мышью', 'в фокусе', 'не выбрана'] as const) {
-      const chosen = state !== 'не выбрана';
+      const isChosen = state !== 'не выбрана';
 
-      test(`S-2 карточка формата, ${state}: ${chosen ? 'рамка 2 px и точка Highlight' : 'рамка 1 px, точки нет'}`, async ({
+      test(`S-2 карточка формата, ${state}: ${isChosen ? 'рамка 2 px и точка Highlight' : 'рамка 1 px, точки нет'}`, async ({
         page,
       }) => {
         await openExport(page, theme);
@@ -611,7 +611,7 @@ for (const theme of THEMES) {
         const others = byTestId(page, 'export-dialog').locator(
           '[role=radio][aria-checked=false][data-testid^=export-format]',
         );
-        const target = chosen ? selected : others.first();
+        const target = isChosen ? selected : others.first();
 
         await away(page);
 
@@ -623,7 +623,7 @@ for (const theme of THEMES) {
           await tabTo(page, target);
         }
 
-        if (chosen) {
+        if (isChosen) {
           const fill = await sys(target, 'Highlight');
 
           await expect.poll(async () => (await styleOf(target)).border).toBe(fill);

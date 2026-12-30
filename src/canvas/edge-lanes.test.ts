@@ -104,24 +104,24 @@ const PLACES: Point[] = [
   { x: 240, y: 300 },
 ];
 
-function lane(index: number, count: number, reversed = false): EdgeLane {
+function lane(index: number, count: number, isReversed = false): EdgeLane {
   return {
     index,
     count,
-    isReversed: reversed,
+    isReversed,
   };
 }
 
 /** The lines of a group, each as its own edge draws it: the edges that run b→a are drawn from b. */
 function groupLines(place: Point, count: number, reversedAt: number[] = []) {
   return Array.from({ length: count }, (_, index) => {
-    const reversed = reversedAt.includes(index);
-    const { source, target } = reversed ? anchors(place, POINT_A) : anchors(POINT_A, place);
-    const drawn = lanePath({ source, target }, lane(index, count, reversed), {
+    const isReversed = reversedAt.includes(index);
+    const { source, target } = isReversed ? anchors(place, POINT_A) : anchors(POINT_A, place);
+    const drawn = lanePath({ source, target }, lane(index, count, isReversed), {
       cornerRadius: EDGE_CORNER_RADIUS,
     });
 
-    return { isReversed: reversed, drawn, source, target };
+    return { isReversed, drawn, source, target };
   });
 }
 
@@ -224,9 +224,9 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
       const isDown =
         Math.max(point.y, other.y) > corner.y &&
         Math.min(point.y, other.y) < corner.y + NODE_HEIGHT;
-      const through = isAcross && isDown;
+      const isThrough = isAcross && isDown;
 
-      expect(through, `${JSON.stringify(place)} leg ${i + 1}`).toBe(false);
+      expect(isThrough, `${JSON.stringify(place)} leg ${i + 1}`).toBe(false);
     }
   }
 
@@ -354,10 +354,10 @@ describe('lanePath: the names are put apart by their measured heights (SSD-355)'
         const boxes = ys.map((y, i) => boxAt(y, heights[i]!));
 
         for (const [i, index] of indexPairs(3)) {
-          const apart =
+          const isApartVertically =
             boxes[i]!.bottom <= boxes[index]!.top || boxes[index]!.bottom <= boxes[i]!.top;
 
-          expect(apart, `${heights} ${i}/${index}`).toBe(true);
+          expect(isApartVertically, `${heights} ${i}/${index}`).toBe(true);
         }
       }
     },

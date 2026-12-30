@@ -33,7 +33,7 @@ export class LateDisk extends TempDisk {
   private readonly kept: { ends: string; hit: () => void; gate: Promise<void> }[] = [];
 
   late(ends: string): Held {
-    let hit = false;
+    let hasHit = false;
     let release = () => {};
     let reject: (error: Error) => void = () => {};
     const gate = new Promise<void>((resolve, no) => {
@@ -45,12 +45,12 @@ export class LateDisk extends TempDisk {
     this.kept.push({
       ends,
       hit: () => {
-        hit = true;
+        hasHit = true;
       },
       gate,
     });
 
-    return { reached: () => hit, release, fail: () => reject(refused()) };
+    return { reached: () => hasHit, release, fail: () => reject(refused()) };
   }
 
   override async readText(path: string): Promise<string> {
@@ -77,7 +77,7 @@ export class LateDisk extends TempDisk {
 /** What the user sees of a state: the open schema, "Opening the diagram…" and the notice. */
 export interface Seen {
   open: string | null;
-  loading: boolean;
+  isLoading: boolean;
   notice: string | null;
 }
 
@@ -113,7 +113,7 @@ export interface WorldOptions {
   prepare?: (disk: LateDisk) => Promise<void>;
   /** Called instead of nothing when the user has left. */
   onLeave?: () => void;
-  start?: boolean;
+  shouldStart?: boolean;
 }
 
 /** The schemas of the project that this world does without. */
@@ -153,7 +153,7 @@ export async function readingX({
   schemas = 'XY',
   prepare,
   onLeave: left,
-  start = true,
+  shouldStart = true,
 }: WorldOptions = {}) {
   const disk = new LateDisk();
 
@@ -179,7 +179,7 @@ export async function readingX({
 
   const now = (): Seen => ({
     open: session.getSnapshot().session?.schemaId ?? null,
-    loading: session.getSnapshot().isLoading,
+    isLoading: session.getSnapshot().isLoading,
     notice: noticeOf(session),
   });
   /** Every state from the start on, one per notification. */
@@ -204,10 +204,10 @@ export async function readingX({
   disk.log.length = 0;
   const heldX = disk.late('/x.json');
 
-  if (start && initial.manifest.schemas.length > 0) {
+  if (shouldStart && initial.manifest.schemas.length > 0) {
     session.start();
     await arrive(heldX, 'the first read of X');
-    expect(now()).toEqual({ open: null, loading: true, notice: null });
+    expect(now()).toEqual({ open: null, isLoading: true, notice: null });
   }
 
   const files = folder(disk.inner, DIR);
@@ -260,11 +260,11 @@ export type World = Awaited<ReturnType<typeof readingX>>;
 
 /** Over the whole run the wait for the first schema ends once and never comes back. */
 export function expectOneWait(states: Seen[]): void {
-  const ended = states.findIndex((seen) => !seen.loading);
+  const ended = states.findIndex((seen) => !seen.isLoading);
 
   if (ended >= 0) {
     expect(
-      states.slice(ended).filter((seen) => seen.loading),
+      states.slice(ended).filter((seen) => seen.isLoading),
       'the wait came back',
     ).toEqual([]);
   }

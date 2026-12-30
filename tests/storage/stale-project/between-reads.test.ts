@@ -33,10 +33,10 @@ interface Moment {
  * `file`.
  */
 function during(one: Window, { when, file }: Moment, act: () => Promise<unknown>): () => boolean {
-  let fired = false;
+  let hasFired = false;
   const run = async (): Promise<void> => {
     await act();
-    fired = true;
+    hasFired = true;
   };
 
   if (when === 'before the write') {
@@ -45,7 +45,7 @@ function during(one: Window, { when, file }: Moment, act: () => Promise<unknown>
     one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, run);
   }
 
-  return () => fired;
+  return () => hasFired;
 }
 
 /** Window 2 deletes X and makes Y, which takes x.json; Y has contracts. Everything through the application. */

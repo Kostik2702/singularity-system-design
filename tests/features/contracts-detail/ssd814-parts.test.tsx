@@ -336,10 +336,13 @@ describe('SSD-814 S-6: экспорт говорит, кто шлёт поток
   const languages: Language[] = ['ru', 'en', 'uk'];
 
   const cases = languages.flatMap((language) =>
-    calls.map(([call, requests, responses]) => [language, call, { requests, responses }] as const),
+    calls.map(
+      ([call, hasRequests, hasResponses]) =>
+        [language, call, { hasRequests, hasResponses }] as const,
+    ),
   );
 
-  it.each(cases)('%s, %s', async (language, call, { requests, responses }) => {
+  it.each(cases)('%s, %s', async (language, call, { hasRequests, hasResponses }) => {
     initI18n(language);
     await ensureContractsNamespace();
     const world = WORDS[language];
@@ -348,8 +351,8 @@ describe('SSD-814 S-6: экспорт говорит, кто шлёт поток
     );
 
     expect(lines).toEqual([
-      `- API Gateway (${world.from}${requests ? `, ${world.requests}` : ''})`,
-      `- Auth Service (${world.to}${responses ? `, ${world.responses}` : ''})`,
+      `- API Gateway (${world.from}${hasRequests ? `, ${world.requests}` : ''})`,
+      `- Auth Service (${world.to}${hasResponses ? `, ${world.responses}` : ''})`,
     ]);
   });
 });

@@ -266,7 +266,7 @@ describe('SSD-835: отказ чтения в «Начать заново»', ()
   it.each([
     [true, 'the file is in place and readable'],
     [false, 'check that the folder is writable'],
-  ])('reading=%s', async (reading, words) => {
+  ])('reading=%s', async (isReading, words) => {
     await setLanguage('en');
     const t = ((key: string, options?: Record<string, unknown>) =>
       i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as Translate;
@@ -278,7 +278,7 @@ describe('SSD-835: отказ чтения в «Начать заново»', ()
         ownerName={undefined}
         isTrying={false}
         hasStartFailed
-        startRefusal={reading ? { code: 'io', path: 'schemas/a.json', isReading: reading } : null}
+        startRefusal={isReading ? { code: 'io', path: 'schemas/a.json', isReading } : null}
         t={t}
         onRetry={vi.fn()}
         onStartOver={vi.fn()}
@@ -288,7 +288,7 @@ describe('SSD-835: отказ чтения в «Начать заново»', ()
 
     expect(container.textContent).toContain(words);
 
-    if (reading) {
+    if (isReading) {
       expect(container.textContent).not.toContain('writable');
     }
   });

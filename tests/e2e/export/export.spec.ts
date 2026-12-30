@@ -258,7 +258,7 @@ test.describe('Экспорт: PNG', () => {
   test('X11–X12: настоящий PNG, не пустой, размеры согласованы с SVG листа', async ({ page }) => {
     const { chat, viewWidth, viewHeight } = await chatPictures(page);
 
-    expect(chat.signature, 'сигнатура PNG').toBe(true);
+    expect(chat.hasSignature, 'сигнатура PNG').toBe(true);
     expect(chat.width).toBeGreaterThan(200);
     expect(chat.height).toBeGreaterThan(200);
     expect(chat.colours, 'не однотонный').toBeGreaterThan(2);
@@ -443,7 +443,7 @@ async function expectEmptySvg(page: Page, text: string): Promise<void> {
 async function expectEmptyPng(page: Page, bytes: number[]): Promise<void> {
   const png = await inspectPng(page, bytes);
 
-  expect(png.signature).toBe(true);
+  expect(png.hasSignature).toBe(true);
   expect(png.width).toBeGreaterThan(0);
   expect(png.colours).toBeGreaterThan(1);
 }

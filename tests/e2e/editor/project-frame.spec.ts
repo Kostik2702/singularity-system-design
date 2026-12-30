@@ -156,14 +156,14 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expect(byTestId(page, 'create-project')).toBeVisible();
   });
 
-  for (const withSchema of [false, true]) {
-    test(`PF5 (кр. 5): Enter на строке проекта (${withSchema ? 'со схемой' : 'пустой'}) — фокус на кнопке проекта`, async ({
+  for (const hasSchema of [false, true]) {
+    test(`PF5 (кр. 5): Enter на строке проекта (${hasSchema ? 'со схемой' : 'пустой'}) — фокус на кнопке проекта`, async ({
       page,
     }) => {
       await gotoProjects(page);
       await createProject(page, 'Frame-Focus');
 
-      if (withSchema) {
+      if (hasSchema) {
         await openSheet(page);
       }
 

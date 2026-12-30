@@ -617,12 +617,12 @@ describe('S-20: no more calls to the disk than promised', () => {
 
   it.each(
     remnants.map(
-      ([name, back, file, folder, copy]) => [name, { back, file, folder, copy }] as const,
+      ([name, isBack, file, folder, copy]) => [name, { isBack, file, folder, copy }] as const,
     ),
-  )('%s', async (_name, { back, file, folder, copy }) => {
+  )('%s', async (_name, { isBack, file, folder, copy }) => {
     const { world, save } = await remnantRead('memory');
 
-    if (back) {
+    if (isBack) {
       await bringBack(world);
     }
 

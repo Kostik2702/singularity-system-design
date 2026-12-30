@@ -36,7 +36,7 @@ interface Opened {
   /** failed tries count as well */
   attempts(): number;
   /** `true` makes writing fail, `false` lets it pass again */
-  refuse(on: boolean): void;
+  refuse(isOn: boolean): void;
 }
 
 function ignoreOpen() {
@@ -91,8 +91,8 @@ async function openProject(): Promise<Opened> {
     },
     attempts: () =>
       storage.log.filter(({ op, path }) => op === 'writeText' && manifest(path)).length,
-    refuse: (on) =>
-      on
+    refuse: (isOn) =>
+      isOn
         ? storage.failOn('writeText', { match: manifest, times: Infinity })
         : storage.clearFailures(),
   };
@@ -101,12 +101,12 @@ async function openProject(): Promise<Opened> {
 async function openSchema(button: 'New diagram' | 'Rename'): Promise<Opened> {
   const done: string[] = [];
   let attempts = 0;
-  let refused = false;
+  let isRefused = false;
   const run = async (command: string) => {
     attempts++;
     await Promise.resolve();
 
-    if (refused) {
+    if (isRefused) {
       return false;
     }
 
@@ -161,8 +161,8 @@ async function openSchema(button: 'New diagram' | 'Rename'): Promise<Opened> {
       return done;
     },
     attempts: () => attempts,
-    refuse: (on) => {
-      refused = on;
+    refuse: (isOn) => {
+      isRefused = isOn;
     },
   };
 }
@@ -207,11 +207,11 @@ describe('SSD-863 клавиши составного ввода', () => {
       const { input, done } = await open();
 
       type(input, '日本');
-      const kept = enter(input, ime);
+      const isKept = enter(input, ime);
 
       expect(await done()).toEqual([]);
       expectOpen(input, '日本');
-      expect(kept).toBe(true);
+      expect(isKept).toBe(true);
     },
   );
 
@@ -236,11 +236,11 @@ describe('SSD-863 клавиши составного ввода', () => {
       const { input, done } = await RENAME_SCHEMA[1]();
 
       type(input, 'Заказы 日本');
-      const kept = escape(input, ime);
+      const isKept = escape(input, ime);
 
       expect(await done()).toEqual([]);
       expectOpen(input, 'Заказы 日本');
-      expect(kept).toBe(true);
+      expect(isKept).toBe(true);
     },
   );
 

@@ -579,19 +579,19 @@ function settleOp(run: Run, isForced: boolean) {
 }
 
 function releaseOp(run: Run) {
-  const expectTrue = run.phase !== 'ready' || !needsDoc(run);
+  const isTrueExpected = run.phase !== 'ready' || !needsDoc(run);
 
-  const releaseResult = run.store.getState().releaseContracts();
+  const isReleased = run.store.getState().releaseContracts();
 
   run.stats.release += 1;
 
-  if (!releaseResult) {
+  if (!isReleased) {
     run.stats.releaseFalse += 1;
   }
 
-  expect(releaseResult, run.trace.join(' ')).toBe(expectTrue);
+  expect(isReleased, run.trace.join(' ')).toBe(isTrueExpected);
 
-  if (run.phase === 'ready' && expectTrue) {
+  if (run.phase === 'ready' && isTrueExpected) {
     run.schema = reconcile(run.schema, run.doc!);
     run.phase = 'unloaded';
     run.doc = null;

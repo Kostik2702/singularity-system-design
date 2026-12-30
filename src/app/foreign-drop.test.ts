@@ -52,7 +52,7 @@ function put(html: string): HTMLElement {
 }
 
 interface Answer {
-  refused: boolean;
+  isRefused: boolean;
   effect: string | undefined;
 }
 
@@ -62,13 +62,13 @@ function send(on: Element, type: string, types: readonly string[] | null): Answe
   const event = new Event(type, { bubbles: true, cancelable: true });
 
   Object.defineProperty(event, 'dataTransfer', { value: data });
-  const refused = !on.dispatchEvent(event);
+  const isRefused = !on.dispatchEvent(event);
 
-  return { refused, effect: data?.dropEffect };
+  return { isRefused, effect: data?.dropEffect };
 }
 
 function refusals(on: Element, types: readonly string[] | null): boolean[] {
-  return DRAG_EVENTS.map((type) => send(on, type, types).refused);
+  return DRAG_EVENTS.map((type) => send(on, type, types).isRefused);
 }
 
 const REFUSED = [true, true];
@@ -148,12 +148,12 @@ describe('S-8 what is dropped and where decides', () => {
     const place = box.querySelector('p')!;
 
     for (const types of [['Files'], ['text/uri-list', 'text/plain'], TEXT, []]) {
-      expect(send(place, 'dragover', types)).toEqual({ refused: true, effect: 'none' });
+      expect(send(place, 'dragover', types)).toEqual({ isRefused: true, effect: 'none' });
     }
 
     const field = box.querySelector('input')!;
 
-    expect(send(field, 'dragover', TEXT)).toEqual({ refused: false, effect: 'move' });
+    expect(send(field, 'dragover', TEXT)).toEqual({ isRefused: false, effect: 'move' });
   });
 
   it('the field is asked at the moment of the event: read-only under a window opened later, and back', () => {
@@ -179,7 +179,7 @@ describe('S-8 what is dropped and where decides', () => {
     const on = sheet.querySelector('b')!;
 
     expect(send(on, 'dragover', ['application/x-ssd-node-type'])).toEqual({
-      refused: true,
+      isRefused: true,
       effect: 'copy',
     });
     expect(seen, 'the guard has already spoken').toEqual(['none']);
@@ -228,10 +228,10 @@ describe('S-8 what is dropped and where decides', () => {
 
       const box = put(html);
       const on = box.querySelector('[data-on]')!;
-      const allowed = canShowSystemMenu(on, 5, 5);
+      const isAllowed = canShowSystemMenu(on, 5, 5);
 
-      answers[allowed ? 'allowed' : 'refused'] += 1;
-      expect(refusals(on, TEXT), html).toEqual(allowed ? LET_THROUGH : REFUSED);
+      answers[isAllowed ? 'allowed' : 'refused'] += 1;
+      expect(refusals(on, TEXT), html).toEqual(isAllowed ? LET_THROUGH : REFUSED);
       box.remove();
     }
 

@@ -186,10 +186,10 @@ function contractsPathOf(file: string) {
 for (const [label, fileA, fileB, kinds] of PAIRS) {
   for (const kind of kinds) {
     describe(`[${kind}] ${label}`, () => {
-      for (const reversed of [false, true]) {
-        it(`both entries refused before any read or write${reversed ? ' (C6 order reversed)' : ''}`, async () => {
+      for (const isReversed of [false, true]) {
+        it(`both entries refused before any read or write${isReversed ? ' (C6 order reversed)' : ''}`, async () => {
           const world = await createWorld(kind);
-          const files = reversed ? [fileB, fileA] : [fileA, fileB];
+          const files = isReversed ? [fileB, fileA] : [fileA, fileB];
           const project = await projectWith(world, files);
           const [entryA, edgeBox] = project.manifest.schemas as [
             { id: string; name: string; file: string },

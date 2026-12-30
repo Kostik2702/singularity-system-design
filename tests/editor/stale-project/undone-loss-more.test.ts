@@ -300,11 +300,11 @@ describe('X is lost twice', () => {
 
 describe('Y takes the place while the refusal stands', () => {
   it.each(
-    LOSSES.flatMap((loss) => ([true, false] as const).map((undone) => [loss, undone] as const)),
-  )('%s gone, undone: %s: X lies beside, Y is untouched', async (loss, undone) => {
+    LOSSES.flatMap((loss) => ([true, false] as const).map((isUndone) => [loss, isUndone] as const)),
+  )('%s gone, undone: %s: X lies beside, Y is untouched', async (loss, isUndone) => {
     const stage = await createRoom();
 
-    await refused(stage, loss, undone ? 'the contracts are written' : null);
+    await refused(stage, loss, isUndone ? 'the contracts are written' : null);
     await stage.dropEntry();
     await stage.world.put(SCHEMA_X.file, toJsonText(schemaOf('sch_y', 'y')));
     await stage.world.put(CONTRACTS_PATH_X, toJsonText(contractsOf('sch_y')));
@@ -313,7 +313,7 @@ describe('Y takes the place while the refusal stands', () => {
 
     stage.storage.mend();
     await stage.save();
-    await whole(stage, { file: 'schemas/x-2.json', title: undone ? 'loaded' : 't1' });
+    await whole(stage, { file: 'schemas/x-2.json', title: isUndone ? 'loaded' : 't1' });
     expect(part(await stage.world.snap(), [SCHEMA_X.file, CONTRACTS_PATH_X])).toEqual(before);
     expect(await stage.world.fileOf('sch_y')).toBe(SCHEMA_X.file);
     expect(await stage.copies()).toEqual([]);
@@ -330,15 +330,15 @@ describe('another action while the refusal stands', () => {
   it.each(
     Object.keys(ACTIONS).flatMap((what) =>
       LOSSES.flatMap((loss) =>
-        ([true, false] as const).map((mended) => [what, loss, mended] as const),
+        ([true, false] as const).map((isMended) => [what, loss, isMended] as const),
       ),
     ),
-  )('%s; %s gone, the disk is well by then: %s', async (what, loss, mended) => {
+  )('%s; %s gone, the disk is well by then: %s', async (what, loss, isMended) => {
     const stage = await createRoom();
 
     await refused(stage, loss, 'the contracts are written');
 
-    if (mended) {
+    if (isMended) {
       stage.storage.mend();
     }
 
@@ -364,10 +364,10 @@ describe('the files of X came back without its entry, and a rename of Z brings t
   it.each([
     ['the sheet of the save was written before the loss', true],
     ['the return was refused', false],
-  ])('%s, the edit is undone: the sheet that came back stays', async (_, written) => {
+  ])('%s, the edit is undone: the sheet that came back stays', async (_, isWritten) => {
     const stage = await createRoom();
 
-    if (written) {
+    if (isWritten) {
       stage.move(50);
       stage.retitle('t1');
       atLook(

@@ -136,14 +136,14 @@ describe('SSD-583: черновик описания сообщения очер
     await openDetail(user);
     await user.type(behavior(), 'B');
     // removed past the interface: there every click first takes focus away from the field
-    let removed = false;
+    let isRemoved = false;
 
     act(() => {
-      removed = store
+      isRemoved = store
         .getState()
         .dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'm1' }).ok;
     });
-    expect(removed, 'контроль: контракт удалён командой').toBe(true);
+    expect(isRemoved, 'контроль: контракт удалён командой').toBe(true);
     expect(list(store, 'e1')).toEqual([]);
     // what the user sees: the announcement about the failed edit is not visible
     expect(screen.getByRole('status').textContent).toBe('Contract deleted');

@@ -38,9 +38,9 @@ describe('WaypointGhosts keys', () => {
       'translate(60 0)',
       'translate(60 0)',
     ]);
-    const duplicateKey = error.mock.calls.some((call) => String(call[0]).includes('same key'));
+    const hasDuplicateKey = error.mock.calls.some((call) => String(call[0]).includes('same key'));
 
-    expect(duplicateKey).toBe(false);
+    expect(hasDuplicateKey).toBe(false);
   });
 
   it('keeps the DOM node of the same ghost when the parent renders again with new props', () => {

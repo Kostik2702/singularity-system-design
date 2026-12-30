@@ -39,7 +39,7 @@ describe('П5: хорошие эталоны проходят оба спосо�
     const verdict = ajvText(kindOf(name), readFixture('good', name));
 
     expect(verdict.messages).toEqual([]);
-    expect(verdict.valid).toBe(true);
+    expect(verdict.isValid).toBe(true);
   });
 
   it.each(GOOD)('%s: у хорошего эталона нет предупреждений', (name) => {
@@ -56,7 +56,7 @@ describe('П5: хорошие эталоны проходят оба спосо�
         ? serializeSchema(mustParseSchema(text))
         : serializeProject(mustParseProject(text));
 
-    expect(ajvText(kind, written).valid).toBe(true);
+    expect(ajvText(kind, written).isValid).toBe(true);
   });
 });
 
@@ -78,7 +78,7 @@ describe('П5: заведомо плохие файлы, выразимые в J
     const verdict = ajvText(kindOf(name), readFixture('bad', name));
 
     expect(verdict.stage).toBe('schema');
-    expect(verdict.valid).toBe(false);
+    expect(verdict.isValid).toBe(false);
     expect(verdict.messages.length).toBeGreaterThan(0);
   });
 });
@@ -96,7 +96,7 @@ describe('П5: дефекты, которые JSON Schema выразить не 
       const text = readFixture('bad', name);
 
       expect(text).toContain('"__proto__"');
-      expect(ajvText(kindOf(name), text).valid).toBe(true);
+      expect(ajvText(kindOf(name), text).isValid).toBe(true);
       const result = appParse(kindOf(name), text);
 
       expect(result.ok).toBe(false);
@@ -109,7 +109,7 @@ describe('П5: дефекты, которые JSON Schema выразить не 
     const verdict = ajvText(kindOf(name), readFixture('bad', name));
 
     expect(verdict.stage).toBe('schema');
-    expect(verdict.valid).toBe(true);
+    expect(verdict.isValid).toBe(true);
   });
 });
 
@@ -119,7 +119,7 @@ describe('П5: битый JSON', () => {
 
     expect(appParse(kindOf(name), text).ok).toBe(false);
     expect(ajvText(kindOf(name), text).stage).toBe('json');
-    expect(ajvText(kindOf(name), text).valid).toBe(false);
+    expect(ajvText(kindOf(name), text).isValid).toBe(false);
   });
 });
 
@@ -137,25 +137,25 @@ describe('П5: проверка самой проверки (контрольн�
     JSON.parse(readFixture('good', 'chat-overview.schema.json')) as Record<string, unknown>;
 
   it('Ajv различает хорошее и плохое на одной и той же схеме', () => {
-    expect(ajvValue('schema', good()).valid).toBe(true);
+    expect(ajvValue('schema', good()).isValid).toBe(true);
     const broken = good();
 
     delete broken.nodes;
-    expect(ajvValue('schema', broken).valid).toBe(false);
+    expect(ajvValue('schema', broken).isValid).toBe(false);
   });
 
   it('Ajv замечает неверную версию, но не замечает повтор id (контроль невыразимости)', () => {
-    expect(ajvValue('schema', { ...good(), formatVersion: 2 }).valid).toBe(false);
+    expect(ajvValue('schema', { ...good(), formatVersion: 2 }).isValid).toBe(false);
     const dup = good();
 
     (dup.nodes as { id: string }[])[1]!.id = 'n_ui';
-    expect(ajvValue('schema', dup).valid).toBe(true);
+    expect(ajvValue('schema', dup).isValid).toBe(true);
   });
 
   it('Ajv и приложение согласны и на файле схемы, поданном как project.json', () => {
     const text = readFixture('good', 'chat-overview.schema.json');
 
-    expect(ajvText('project', text).valid).toBe(false);
+    expect(ajvText('project', text).isValid).toBe(false);
     expect(appParse('project', text).ok).toBe(false);
   });
 });
@@ -173,7 +173,7 @@ describe('SSD-89, §6 п.9: связь узла с самим собой доп�
     const verdict = ajvText('schema', text);
 
     expect(verdict.messages).toEqual([]);
-    expect(verdict.valid).toBe(true);
+    expect(verdict.isValid).toBe(true);
     const schema = mustParseSchema(text);
     const loop = schema.edges.find((edge) => edge.id === 'e_retry')!;
 
@@ -189,7 +189,7 @@ describe('SSD-89, §6 п.9: связь узла с самим собой доп�
 
     expect(written).toBe(text);
     expect(selfLoopEdgeIds(written)).toEqual(['e_retry']);
-    expect(ajvText('schema', written).valid).toBe(true);
+    expect(ajvText('schema', written).isValid).toBe(true);
   });
 
   it('оба конца по-прежнему должны указывать на узлы схемы: петля на несуществующий узел отвергается', () => {
@@ -202,7 +202,7 @@ describe('SSD-89, §6 п.9: связь узла с самим собой доп�
     const text = JSON.stringify(doc);
 
     expect(appParse('schema', text).ok).toBe(false);
-    expect(ajvText('schema', text).valid).toBe(true); // JSON Schema cannot express references between fields
+    expect(ajvText('schema', text).isValid).toBe(true); // JSON Schema cannot express references between fields
   });
 
   it('среди заведомо плохих файлов нет файла со связью узла с самим собой', () => {

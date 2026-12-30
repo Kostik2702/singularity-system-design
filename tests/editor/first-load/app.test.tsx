@@ -92,7 +92,7 @@ async function remove(name: string) {
 }
 
 /** The project is open on the screen, X is being read (twice in StrictMode). */
-async function openedProject(strict = false) {
+async function openedProject(isStrict = false) {
   const disk = new LateDisk();
 
   await disk.inner.mkdir(SETTINGS_DIR);
@@ -104,13 +104,13 @@ async function openedProject(strict = false) {
   await putProject(disk.inner, DIR);
   const reads = [disk.late('/x.json')];
 
-  if (strict) {
+  if (isStrict) {
     reads.push(disk.late('/x.json'));
   }
 
   const app = <App platform={async () => makePlatform(disk)} />;
 
-  render(strict ? <StrictMode>{app}</StrictMode> : app);
+  render(isStrict ? <StrictMode>{app}</StrictMode> : app);
   await click(await screen.findByTestId('project-row'));
   await settle();
   expect(reads.map((held) => held.reached())).toEqual(reads.map(() => true));
@@ -132,8 +132,8 @@ describe('S-3 the user sees the schema they chose, not the first one', () => {
     ['X has been read', false, 'release'],
     ['X could not be read', false, 'fail'],
     ['X has been read twice, StrictMode', true, 'release'],
-  ] as const)('%s', async (_what, strict, how) => {
-    const { files, end } = await openedProject(strict);
+  ] as const)('%s', async (_what, isStrict, how) => {
+    const { files, end } = await openedProject(isStrict);
 
     await choose(CONTRACTS_PATH_Y.name);
     act(() => {

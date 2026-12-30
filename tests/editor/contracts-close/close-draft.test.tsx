@@ -264,12 +264,12 @@ async function setup({ isAutosaveOn, peer }: Setup) {
 }
 
 function requestClose() {
-  let prevented = false;
+  let isPrevented = false;
   const event: CloseEvent = {
     preventDefault: () => {
-      prevented = true;
+      isPrevented = true;
     },
-    isPreventDefault: () => prevented,
+    isPreventDefault: () => isPrevented,
   };
   const settled = act(async () => {
     await tauri.listener!(event);
@@ -277,7 +277,7 @@ function requestClose() {
 
   pendingCloses.push(settled);
 
-  return { settled, prevented: () => prevented };
+  return { settled, prevented: () => isPrevented };
 }
 
 describe('SSD-568: Tauri close request with a typed queue message name (real guard)', () => {

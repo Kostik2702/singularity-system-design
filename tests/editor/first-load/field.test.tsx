@@ -356,47 +356,50 @@ describe('S-2 the field is closed by an action', () => {
     ['blur, after the read', () => click(screen.getByRole('heading', { name: 'Diagrams' })), true],
     // here the rename is over before the read ends, so the row guards a path that never depended on the wait
     ['Enter, before the read ends', enter, false],
-  ])('X itself is renamed while it waits (%s), edited and saved', async (_how, commit, read) => {
-    const world = await opened();
+  ])(
+    'X itself is renamed while it waits (%s), edited and saved',
+    async (_how, commit, shouldFinishRead) => {
+      const world = await opened();
 
-    await click(rowButton('X', 'editor.left.rename'));
-    await userEvent.clear(field());
-    await keys('Payment');
+      await click(rowButton('X', 'editor.left.rename'));
+      await userEvent.clear(field());
+      await keys('Payment');
 
-    if (read) {
-      await world.end();
-      expectHeld(world.sheets);
-    }
+      if (shouldFinishRead) {
+        await world.end();
+        expectHeld(world.sheets);
+      }
 
-    await commit();
-    await settle();
+      await commit();
+      await settle();
 
-    if (!read) {
-      await world.end();
-    }
+      if (!shouldFinishRead) {
+        await world.end();
+      }
 
-    await untilOpen('Payment');
-    expect(world.sheets).toEqual(['Payment']);
-    expect(screen.getByTestId('title-block').textContent).toContain('Payment');
-    act(() => {
-      const done = probe.store!.getState().dispatch({
-        type: 'addNode',
-        args: { id: 'n_N', type: 'service', name: 'N', position: { x: 900, y: 0 } },
-      } as EditorCommand);
+      await untilOpen('Payment');
+      expect(world.sheets).toEqual(['Payment']);
+      expect(screen.getByTestId('title-block').textContent).toContain('Payment');
+      act(() => {
+        const done = probe.store!.getState().dispatch({
+          type: 'addNode',
+          args: { id: 'n_N', type: 'service', name: 'N', position: { x: 900, y: 0 } },
+        } as EditorCommand);
 
-      expect(done).toMatchObject({ ok: true });
-    });
-    await click(back());
-    await screen.findByTestId('project-row');
-    await settle();
-    const [first] = await world.manifest();
+        expect(done).toMatchObject({ ok: true });
+      });
+      await click(back());
+      await screen.findByTestId('project-row');
+      await settle();
+      const [first] = await world.manifest();
 
-    expect(first!.name).toBe('Payment');
-    expect(await world.files.nodes(first!.file)).toContain('N');
-    expect(JSON.parse(await world.disk.inner.readText(`${DIR}/${first!.file}`)).name).toBe(
-      'Payment',
-    );
-  });
+      expect(first!.name).toBe('Payment');
+      expect(await world.files.nodes(first!.file)).toContain('N');
+      expect(JSON.parse(await world.disk.inner.readText(`${DIR}/${first!.file}`)).name).toBe(
+        'Payment',
+      );
+    },
+  );
 
   it.each([
     ['X', 'Y'],
@@ -625,27 +628,27 @@ describe('S-6 leaving waits neither for the field nor for the read', () => {
     await userEvent.clear(field());
     await keys('Payment');
     const request = { preventDefault: vi.fn() };
-    let done = false;
+    let isDone = false;
 
     await act(async () => {
       void world.closing.handler!(request).then(() => {
-        done = true;
+        isDone = true;
       });
       await calm();
     });
-    expect(done).toBe(true);
+    expect(isDone).toBe(true);
     expect(request.preventDefault).not.toHaveBeenCalled();
   });
 
   it.each([
     ['X had been read before the leave', true],
     ['X was still being read at the leave', false],
-  ])('left with a field and opened again at once (%s)', async (_what, readFirst) => {
+  ])('left with a field and opened again at once (%s)', async (_what, isReadFirst) => {
     const world = await opened();
 
     await click(rowButton('Y', 'editor.left.rename'));
 
-    if (readFirst) {
+    if (isReadFirst) {
       await world.end();
     }
 
@@ -654,7 +657,7 @@ describe('S-6 leaving waits neither for the field nor for the read', () => {
     await screen.findByTestId('title-block');
     await untilOpen('X');
 
-    if (!readFirst) {
+    if (!isReadFirst) {
       await world.end();
     }
 

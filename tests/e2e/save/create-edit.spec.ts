@@ -377,15 +377,15 @@ for (const name of Object.keys(GESTURES)) {
   });
 }
 
-for (const refused of [false, true]) {
-  test(`S-10 (${refused ? 'создание отказано' : 'X осталась открытой'}): следующее создание начинается заново`, async ({
+for (const isRefused of [false, true]) {
+  test(`S-10 (${isRefused ? 'создание отказано' : 'X осталась открытой'}): следующее создание начинается заново`, async ({
     page,
   }) => {
     const { file } = await start(page, { isAutosaveOn: true });
     const { zoom } = await viewOf(page);
     const at = await centre(page, 'node');
 
-    if (refused) {
+    if (isRefused) {
       await failNextWrite(page);
     }
 
@@ -398,7 +398,7 @@ for (const refused of [false, true]) {
     await expectState(page, 'saved');
     expect(await shownX(page)).toBe('Diagram 1');
 
-    if (refused) {
+    if (isRefused) {
       await expect(items(page)).toHaveCount(1);
       await expect(page.getByRole('alert')).toHaveCount(1);
       await expect(field(page)).toHaveValue('Diagram 2');
@@ -409,7 +409,7 @@ for (const refused of [false, true]) {
     }
 
     await page.keyboard.press('Enter');
-    const all = refused ? ['Diagram 1', 'Diagram 2'] : ['Diagram 1', 'Diagram 2', 'Diagram 3'];
+    const all = isRefused ? ['Diagram 1', 'Diagram 2'] : ['Diagram 1', 'Diagram 2', 'Diagram 3'];
 
     await expect.poll(() => shownX(page)).toBe(all.at(-1));
     expect(await names(page)).toEqual(all);

@@ -250,12 +250,12 @@ describe('orderedByKey', () => {
 
   it('starts the task of an idle key in the same turn', () => {
     const ordered = orderedByKey();
-    let started = false;
+    let isStarted = false;
 
     void ordered('k', async () => {
-      started = true;
+      isStarted = true;
     });
-    expect(started).toBe(true);
+    expect(isStarted).toBe(true);
   });
 
   it('a failed task rejects its caller and does not stop the next one', async () => {

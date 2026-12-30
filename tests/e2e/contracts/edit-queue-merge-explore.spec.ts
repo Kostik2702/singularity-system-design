@@ -68,7 +68,7 @@ test.describe('исследование', () => {
     await retype(page, behavior(page), 'Order');
     await page.keyboard.press('Tab');
     await expect(announcement(page)).toContainText(MERGED);
-    const inEditor = await page.evaluate(() => {
+    const isInEditor = await page.evaluate(() => {
       const active = document.activeElement;
       const editorElement = document.querySelector('[data-testid="contract-editor"]');
 
@@ -79,7 +79,7 @@ test.describe('исследование', () => {
       return editorElement.contains(active);
     });
 
-    expect(inEditor).toBe(true);
+    expect(isInEditor).toBe(true);
   });
 
   test('X3 пример сообщения: совпадение на время набора не переписывает пример на in', async ({

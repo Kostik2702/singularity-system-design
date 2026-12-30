@@ -222,7 +222,7 @@ async function runPath(
   const { autosave = false, walk } = PATHS[name]!;
   const world = await createWorld({
     autosave,
-    other: true,
+    hasOtherSchema: true,
     wrap: (switched) => logged(switched, ops, (op, path) => added.more?.(op, path) ?? null),
   });
 

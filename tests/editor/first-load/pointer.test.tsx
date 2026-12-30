@@ -18,7 +18,7 @@ it('S-8 X has been read and the rename written, the button is still down', async
   expect((await world.files.manifest()).schemas[0]!.name).toBe('New');
   await world.xEnds();
   expect(world.openings).toEqual([]);
-  expect(world.now()).toEqual({ open: null, loading: true, notice: null });
+  expect(world.now()).toEqual({ open: null, isLoading: true, notice: null });
 
   press('pointerup');
   world.session.select(CONTRACTS_PATH_Y.id);
@@ -26,6 +26,6 @@ it('S-8 X has been read and the rename written, the button is still down', async
   await calm();
 
   expect(world.openings).toEqual([CONTRACTS_PATH_Y.id]);
-  expect(world.now()).toEqual({ open: CONTRACTS_PATH_Y.id, loading: false, notice: null });
+  expect(world.now()).toEqual({ open: CONTRACTS_PATH_Y.id, isLoading: false, notice: null });
   expectOneWait(world.states);
 });

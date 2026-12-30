@@ -46,13 +46,13 @@ describe('every call of the disk fails in turn, then another one at the repeat',
 
         await act(room);
         const reached: number[] = [];
-        let unread = false;
+        let isUnread = false;
 
         for (const failAt of [first, second]) {
           const from = room.calls.log.length;
 
           room.calls.fails = (entry, at) => {
-            unread ||= at - from === failAt && entry === `readBytes ${BACKUP}`;
+            isUnread ||= at - from === failAt && entry === `readBytes ${BACKUP}`;
 
             return at - from === failAt;
           };
@@ -63,16 +63,16 @@ describe('every call of the disk fails in turn, then another one at the repeat',
 
           expect(await room.lost(), label).toEqual([]);
           // the bar is there when the contracts are, and not before
-          const landed = !(await room.disk())!.includes('"c2"');
+          const hasLanded = !(await room.disk())!.includes('"c2"');
 
-          expect(room.bars().length, label).toBe(landed ? 1 : 0);
+          expect(room.bars().length, label).toBe(hasLanded ? 1 : 0);
         }
 
         room.calls.fails = null;
         await room.save();
         expect(room.status()).toBe('saved');
 
-        if (unread) {
+        if (isUnread) {
           // the copy made before could not be looked at: another one is made, nothing is lost
           expect(await room.copies()).toEqual([OLD, OLD]);
           expect(room.bars()).toHaveLength(1);
@@ -220,10 +220,12 @@ describe('the schema is gone and comes back, the contracts with e2', () => {
       expect(await room.lost()).toEqual([]);
       expect(await room.titles()).toEqual({ e1: ['mine'] });
       // e2 is in one copy for every time it lay on the disk when the window wrote
-      const lay = isBroughtBack || !gone.includes('contracts');
+      const hasCopy = isBroughtBack || !gone.includes('contracts');
 
-      expect(await room.copies()).toEqual(Array(Number(isEditedBefore) + Number(lay)).fill(OLD));
-      expect(room.bars()).toHaveLength(Number(isEditedBefore) + Number(lay));
+      expect(await room.copies()).toEqual(
+        Array(Number(isEditedBefore) + Number(hasCopy)).fill(OLD),
+      );
+      expect(room.bars()).toHaveLength(Number(isEditedBefore) + Number(hasCopy));
       expect(room.bars().every((bar) => bar.hasDropped)).toBe(true);
     },
   );
@@ -259,21 +261,21 @@ describe('an edge of this session beside the lying one', () => {
     ['the write with the edge deleted fails and is repeated', true],
   ])(
     'deleted, written, brought back by "Undo": its contracts are whole; %s',
-    async (_what, broken) => {
+    async (_what, isBroken) => {
       const room = await createRoom({ sheet: ['e1', 'e3'], file: LAY });
 
       await room.enter();
       room.remove('e3');
       room.title('mine');
 
-      if (broken) {
+      if (isBroken) {
         room.calls.failNext('writeText', CONTRACTS_PATH_X);
       }
 
       await room.save();
-      expect(room.status()).toBe(broken ? 'error' : 'saved');
+      expect(room.status()).toBe(isBroken ? 'error' : 'saved');
 
-      if (broken) {
+      if (isBroken) {
         await room.save();
       }
 
@@ -283,13 +285,13 @@ describe('an edge of this session beside the lying one', () => {
       room.editor().undo();
       expect(room.editor().schema.edges.map((edge) => edge.id)).toEqual(['e1', 'e3']);
 
-      if (broken) {
+      if (isBroken) {
         room.calls.failNext('writeText', CONTRACTS_PATH_X);
       }
 
       await room.save();
 
-      if (broken) {
+      if (isBroken) {
         await room.save();
       }
 

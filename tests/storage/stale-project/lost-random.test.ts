@@ -271,7 +271,7 @@ function viewOf(judged: Judged): View {
   const manifest = world.path('project.json');
   const mine = events.filter((event) => event.who === 'window');
   const theirs = events.filter((event) => event.who === 'outside');
-  const wrote = mine.filter((event) => event.op.startsWith('write') && !event.failed);
+  const wrote = mine.filter((event) => event.op.startsWith('write') && !event.hasFailed);
   const start = events[0]?.at ?? 0;
   const isOfContracts = kind === 'contracts' || kind === 'start over';
   const contracts = wrote.filter((event) => isContractsPath(event.path) && !isBackup(event.path));
@@ -313,7 +313,7 @@ function wrongCount({ tries, stamps, mine, isOfContracts }: View): string | null
 }
 
 function isLooked(view: View, path: string, span: Span): boolean {
-  return reads(view, path, span).some((read) => !read.failed);
+  return reads(view, path, span).some((read) => !read.hasFailed);
 }
 
 function spanOfTry({ tries, start }: View, nth: number, at: number): Span {
@@ -360,22 +360,22 @@ function wrongOverwrite(view: View, event: Event, owner: string | undefined): st
 }
 
 /** The look a write of contracts gave the file first, and what is wrong when it had to and did not. */
-function lookBefore(view: View, event: Event): { looked: boolean; wrong: string | null } {
+function lookBefore(view: View, event: Event): { hasLooked: boolean; wrong: string | null } {
   const { tries, isDoubted } = view;
   const nth = tries.findIndex((attempt) => attempt.at === event.at);
   const isLookDue = nth > 0 || isDoubted;
-  const looked = isLooked(view, event.path, spanOfTry(view, nth, event.at));
+  const hasLooked = isLooked(view, event.path, spanOfTry(view, nth, event.at));
   const wrong =
-    isLookDue && !looked ? `write ${nth + 1} of ${event.path} without a look at it` : null;
+    isLookDue && !hasLooked ? `write ${nth + 1} of ${event.path} without a look at it` : null;
 
-  return { looked, wrong };
+  return { hasLooked, wrong };
 }
 
 /** It was put there after the last look: nothing sees it. */
 function isRaced(view: View, event: Event): boolean {
   const { start, theirs } = view;
   const before = reads(view, event.path, { from: start - 1, to: event.at });
-  const seen = last(before.filter((read) => !read.failed));
+  const seen = last(before.filter((read) => !read.hasFailed));
   const changed =
     last(theirs.filter((read) => read.path === event.path && read.at < event.at))?.at ?? 0;
 
@@ -391,10 +391,10 @@ function wrongChange(view: View, event: Event): string | null {
   const owner = isContractsPath(event.path) ? schemaId : id;
 
   if (isContractsPath(event.path) && event.op === 'writeText') {
-    const { looked, wrong } = lookBefore(view, event);
+    const { hasLooked, wrong } = lookBefore(view, event);
 
     // the first write of a window that knows its file does not look: a named limit
-    if (wrong !== null || !looked) {
+    if (wrong !== null || !hasLooked) {
       return wrong;
     }
   }
@@ -407,7 +407,7 @@ function wrongChange(view: View, event: Event): string | null {
 }
 
 function isChangeOfFile({ manifest }: View, event: Event): boolean {
-  if (!['writeText', 'writeBytes', 'remove'].includes(event.op) || event.failed) {
+  if (!['writeText', 'writeBytes', 'remove'].includes(event.op) || event.hasFailed) {
     return false;
   }
 
@@ -477,7 +477,7 @@ interface Looks {
 function looksOf(view: View): Looks {
   const { stamps, mine, manifest } = view;
   const isRead = (event: Event) => event.op === 'readText' && event.path === manifest;
-  const lastRead = last(mine.filter((event) => isRead(event) && !event.failed));
+  const lastRead = last(mine.filter((event) => isRead(event) && !event.hasFailed));
 
   return { stamp: stamps[0], lastRead, isFilled: isSheetPut(view) };
 }
@@ -508,7 +508,7 @@ function wrongLostWrite(view: View, lastRead: Event | undefined): string | null 
 
   // another file may lie there by the next look: that one is copied, as everywhere
   const looks = reads(view, w2.path, { from: lastRead.at, to: w2.at });
-  const seen = looks.filter((event) => !event.failed);
+  const seen = looks.filter((event) => !event.hasFailed);
 
   if (!seen.some((event) => keysIn(event.before).schemaId === SCHEMA_X.id)) {
     return 'lost, and the contracts of X were not seen at the path';
@@ -537,21 +537,21 @@ interface Under {
   path: string;
   w2: Event;
   check: Event | undefined;
-  wasListed: boolean;
+  isListedBefore: boolean;
 }
 
-function wrongUnder(view: View, { path, w2, check, wasListed }: Under): string | null {
+function wrongUnder(view: View, { path, w2, check, isListedBefore }: Under): string | null {
   const there = view.files.get(path) ?? null;
 
   if (!isTouchedAfter(view, w2.path, w2.at)) {
     return path !== w2.path || there !== w2.after ? 'accepted, the contracts are not there' : null;
   }
 
-  if (wasListed) {
+  if (isListedBefore) {
     note(view, 'limit: the entry was whole');
   } else if (check === undefined) {
     return 'the entry came back without a look at the contracts';
-  } else if (check.failed) {
+  } else if (check.hasFailed) {
     note(view, 'the check could not be read');
   } else if (isTouchedAfter(view, path, check.at)) {
     note(view, 'limit: after the check');
@@ -566,8 +566,8 @@ function wrongContractsThere(view: View, { entry, had, stamp, lastRead }: Accept
   const path = view.world.path(contractsFileOf(entry.file));
   const w2 = last(view.contracts)!;
   const check = last(reads(view, path, { from: lastRead.at, to: stamp.at }));
-  const wasListed = had.has(SCHEMA_X.id);
-  const wrong = wrongUnder(view, { path, w2, check, wasListed });
+  const isListedBefore = had.has(SCHEMA_X.id);
+  const wrong = wrongUnder(view, { path, w2, check, isListedBefore });
 
   if (wrong !== null) {
     return wrong;
@@ -577,11 +577,11 @@ function wrongContractsThere(view: View, { entry, had, stamp, lastRead }: Accept
     note(view, 'saved by the repeat');
   }
 
-  if (!wasListed && check === undefined) {
+  if (!isListedBefore && check === undefined) {
     return 'no check of the contracts';
   }
 
-  return wasListed && check !== undefined ? 'a check though the entry was there' : null;
+  return isListedBefore && check !== undefined ? 'a check though the entry was there' : null;
 }
 
 function wrongRestored(view: View, back: string[]): string | null {
@@ -708,9 +708,9 @@ function wrongRefusedContracts(view: View): string | null {
   }
 
   const isSaidRepeated = otherSaid.isRepeated === true;
-  const didRepeat = tries.length === 2 || isRepeated(mine, manifest);
+  const hasRepeated = tries.length === 2 || isRepeated(mine, manifest);
 
-  return isSaidRepeated === didRepeat ? null : `repeated is ${otherSaid.isRepeated}`;
+  return isSaidRepeated === hasRepeated ? null : `repeated is ${otherSaid.isRepeated}`;
 }
 
 // a repeat answers for itself: one that stopped before it wrote says that the file has moved instead
@@ -768,7 +768,7 @@ function wrongAnswer(view: View, looks: Looks): string | null {
 function isQuietWrite({ kind, isOfContracts, theirs, mine }: View): boolean {
   const isWrite = kind === 'save' || isOfContracts;
 
-  return isWrite && theirs.length === 0 && mine.every((event) => !event.failed);
+  return isWrite && theirs.length === 0 && mine.every((event) => !event.hasFailed);
 }
 
 /** The schema was lost, by the first reads of the operation. */
@@ -787,11 +787,13 @@ function isLostByReads({ mine, manifest, isOfContracts }: View): boolean {
 function wrongLost(view: View): string | null {
   const { otherSaid } = view;
   const isLost = isLostByReads(view);
-  const said = otherSaid.ok ? otherSaid.isLost === true : otherSaid.error!.isSchemaLost === true;
+  const isSaidLost = otherSaid.ok
+    ? otherSaid.isLost === true
+    : otherSaid.error!.isSchemaLost === true;
   const isSilent = !otherSaid.ok && ['io', 'newer_version'].includes(otherSaid.error!.code);
 
-  if (said !== isLost && !(isLost && isSilent)) {
-    return `lost is ${said}, the disk says ${isLost}`;
+  if (isSaidLost !== isLost && !(isLost && isSilent)) {
+    return `lost is ${isSaidLost}, the disk says ${isLost}`;
   }
 
   if (isLost) {
@@ -1023,10 +1025,10 @@ async function firstFailing(tries: Step[][]): Promise<{ steps: Step[]; why: stri
 async function shorten(steps: Step[]): Promise<{ steps: Step[]; why: string }> {
   let best = { steps, why: (await run(steps, {}))! };
 
-  for (let changed = true; changed;) {
+  for (let isChanged = true; isChanged;) {
     const next = await firstFailing(shorterThan(best.steps));
 
-    changed = next !== null;
+    isChanged = next !== null;
     best = next ?? best;
   }
 

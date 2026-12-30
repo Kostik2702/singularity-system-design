@@ -34,10 +34,10 @@ test.beforeEach(({ page }) => {
 interface Extra {
   orphans: number;
   noteEdges?: number;
-  beyond?: boolean;
+  isBeyond?: boolean;
 }
 
-function sheet({ orphans, noteEdges = 0, beyond }: Extra): string {
+function sheet({ orphans, noteEdges = 0, isBeyond }: Extra): string {
   const list = (count: number) => Array.from({ length: count }, (_, i) => i);
   const edges = [
     { id: 'e_1', type: 'http', from: { node: 'n_1' }, to: { node: 'n_2' } },
@@ -61,7 +61,7 @@ function sheet({ orphans, noteEdges = 0, beyond }: Extra): string {
     layout: {
       nodes: {
         n_1: { x: 40, y: 80 },
-        n_2: { x: beyond ? 9000 : 360, y: 80 },
+        n_2: { x: isBeyond ? 9000 : 360, y: 80 },
         n_note: { x: 40, y: 240 },
         ...Object.fromEntries(list(orphans).map((i) => [`gone${i}`, { x: 1, y: 1 }])),
       },
@@ -420,7 +420,7 @@ test.describe('the place of the bars', () => {
   }, info) => {
     test.slow();
     await catchStorageMaps(page);
-    await prepare(page, { orphans: 3, noteEdges: 2, beyond: true });
+    await prepare(page, { orphans: 3, noteEdges: 2, isBeyond: true });
     await addSharedAndSecond(page);
     await page.setViewportSize({ width: 960, height: 600 });
     await enter(page);

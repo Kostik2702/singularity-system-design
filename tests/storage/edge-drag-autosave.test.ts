@@ -165,7 +165,7 @@ function withoutDraggedBends(text: string): unknown {
 }
 
 async function holdFirstWrite(world: World) {
-  world.gate.holding = true;
+  world.gate.isHolding = true;
 
   world.drag(pointsAt(1));
   await tick(AUTOSAVE_DELAY_MS);
@@ -338,7 +338,7 @@ describe.each(['memory', 'disk'] as const)(
     it('жест окончен, пока пишется первая запись: на диск уходит итог, а не «сохранено» для старого', async () => {
       const world = await setup(backend);
 
-      world.gate.holding = true;
+      world.gate.isHolding = true;
       world.drag(pointsAt(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'write 1 reached the storage');
@@ -371,25 +371,25 @@ describe.each(['memory', 'disk'] as const)(
     it('save() посреди жеста при идущей записи не открывает вторую: ждёт и пишет итог один раз', async () => {
       const world = await setup(backend);
 
-      world.gate.holding = true;
+      world.gate.isHolding = true;
       world.drag(pointsAt(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'write 1 reached the storage');
       world.drag(pointsAt(2));
 
-      let finished = false;
+      let isFinished = false;
       const saving = world.persistence.save().then(() => {
-        finished = true;
+        isFinished = true;
       });
 
       await tick(0);
       expect(world.gate.attempts).toHaveLength(1);
-      expect(finished).toBe(false);
+      expect(isFinished).toBe(false);
 
       world.gate.releaseNext();
       await until(() => world.gate.attempts.length === 2, 'write 2 reached the storage');
       expect(bendsIn(world.gate.attempts[1]!)).toEqual(pointsAt(2));
-      expect(finished).toBe(false);
+      expect(isFinished).toBe(false);
       world.gate.releaseNext();
       await saving;
       expect(world.persistence.status).toBe('saved');
@@ -403,7 +403,7 @@ describe.each(['memory', 'disk'] as const)(
     it('окно закрывают посреди перетаскивания: close() доводит запись до итога жеста', async () => {
       const world = await setup(backend);
 
-      world.gate.holding = true;
+      world.gate.isHolding = true;
       world.drag(pointsAt(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'write 1 reached the storage');
@@ -435,7 +435,7 @@ describe.each(['memory', 'disk'] as const)(
         },
       });
 
-      world.gate.holding = true;
+      world.gate.isHolding = true;
       const first = saveSchema(
         { adapter: world.gate, project: world.project },
         at(pointsAt(1)),
@@ -539,7 +539,7 @@ describe.each(['memory', 'disk'] as const)(
       const world = await setup(backend);
       const original = await world.raw();
 
-      world.gate.holding = true;
+      world.gate.isHolding = true;
       world.drag(pointsAt(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'write 1 reached the storage');

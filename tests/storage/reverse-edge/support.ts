@@ -134,9 +134,9 @@ export interface WorldOptions {
   /** Enter the contracts view (phase `ready`) before the test; else the phase stays `unloaded`. */
   isEntered?: boolean;
   /** A second schema in the project (for the switch of schema). */
-  other?: boolean;
+  hasOtherSchema?: boolean;
   /** One more schema, `Third` (a second way out while the first one waits). */
-  third?: boolean;
+  hasThirdSchema?: boolean;
   /** The storage the session gets instead of the adapter itself (a log of every operation, say). */
   wrap?: (switched: Switched) => StorageAdapter;
   schema?: (stage: SchemaFile) => SchemaFile;
@@ -235,8 +235,8 @@ export async function createWorld(options: WorldOptions = {}) {
   const p0 = ok(await createProject(adapter, { root, name: 'Proj' }, at(T0)));
   const created = ok(await createSchema({ adapter, project: p0 }, 'Orders', at(T0)));
   const id = created.schema.id;
-  const otherId = options.other ? await addOther(adapter, created.project) : null;
-  const thirdId = options.third ? await addThird(adapter, p0.dir) : null;
+  const otherId = options.hasOtherSchema ? await addOther(adapter, created.project) : null;
+  const thirdId = options.hasThirdSchema ? await addThird(adapter, p0.dir) : null;
 
   let project: Project = ok(await openProject(adapter, p0.dir));
   const schema = (options.schema ?? ((stage) => stage))(baseSchema(id));
@@ -321,18 +321,18 @@ export function reverse(world: World, id = 'in') {
 
 /** Fails the first write of project.json that follows the write of the C file (the stamp of C). */
 export function failStampOnce(world: World) {
-  let armed = false;
-  let done = false;
+  let isArmed = false;
+  let isDone = false;
 
   world.adapter.afterWrite = (filePath) => {
-    if (filePath === world.contractsAbsolutePath && !done) {
-      armed = true;
+    if (filePath === world.contractsAbsolutePath && !isDone) {
+      isArmed = true;
     }
   };
 
   world.adapter.failWrite = (filePath) => {
-    if (filePath === world.manifestAbsolutePath && armed && !done) {
-      done = true;
+    if (filePath === world.manifestAbsolutePath && isArmed && !isDone) {
+      isDone = true;
 
       return true;
     }
@@ -516,13 +516,13 @@ export function countQuestions(world: World) {
   const seen = { asked: 0 };
 
   world.session.subscribe(() => {
-    const now = leaveQuestionOf(world) !== null;
+    const isAskedNow = leaveQuestionOf(world) !== null;
 
-    if (now && !open) {
+    if (isAskedNow && !open) {
       seen.asked += 1;
     }
 
-    open = now;
+    open = isAskedNow;
   });
 
   return seen;

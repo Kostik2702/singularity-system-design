@@ -53,10 +53,10 @@ function deferred() {
   return { promise, resolve };
 }
 
-function setup(options: { load?: boolean; autosave?: boolean } = {}) {
+function setup(options: { shouldLoad?: boolean; autosave?: boolean } = {}) {
   const store: EditorStore = createEditorStore(schema());
 
-  if (options.load !== false) {
+  if (options.shouldLoad !== false) {
     const ticket = store.getState().beginContractsLoad();
 
     store.getState().settleContractsLoad(ticket, { kind: 'doc', doc: createDoc() });
@@ -164,7 +164,7 @@ describe('PP1 which part a command writes and in which order', () => {
   });
 
   it('PP1.4 a document outside ready is never written: unloaded contracts, a schema edit writes the schema only', async () => {
-    const stage = setup({ load: false });
+    const stage = setup({ shouldLoad: false });
 
     stage.ok(move);
     await stage.persistence.save();

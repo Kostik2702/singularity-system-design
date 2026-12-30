@@ -97,11 +97,11 @@ for (const theme of THEMES) {
       await expect(page.getByRole('dialog', { name: TEXT[language].settings })).toBeVisible();
       const { results, blocking } = await axeScan(page);
       // the scanner must see the window itself, so its "Done" button has to be among the checked nodes
-      const scanned = [...results.passes, ...results.violations].some((violation) =>
+      const isScanned = [...results.passes, ...results.violations].some((violation) =>
         violation.nodes.some((node) => JSON.stringify(node.target).includes('settings-done')),
       );
 
-      expect(scanned, 'окно настроек не попало в область сканирования').toBe(true);
+      expect(isScanned, 'окно настроек не попало в область сканирования').toBe(true);
       expect(blocking.length, describeViolations(blocking)).toBe(0);
     });
   }

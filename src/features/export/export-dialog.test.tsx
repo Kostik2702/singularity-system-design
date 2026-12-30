@@ -151,7 +151,7 @@ interface Options {
   pick?: string | null;
   /** `null`: the dialog is given none and uses its own. */
   renderer?: SheetRenderer | null;
-  empty?: boolean;
+  isEmpty?: boolean;
   /** Which project of a shared storage; the default makes a new storage and a new project. */
   name?: string;
   readContracts?: ComponentProps<typeof ExportDialog>['readContracts'];
@@ -160,7 +160,7 @@ interface Options {
 async function setup({
   pick = null,
   renderer = fakeRenderer,
-  empty = false,
+  isEmpty = false,
   name = 'Chat',
   readContracts,
 }: Options = {}) {
@@ -168,7 +168,7 @@ async function setup({
 
   await storage.mkdir('/cfg');
   const { project, current } = await makeProject(storage, name);
-  const schema: SchemaFile = empty
+  const schema: SchemaFile = isEmpty
     ? { ...current, nodes: [], edges: [], layout: { nodes: {}, edges: {} } }
     : current;
   const onClose = vi.fn();
@@ -506,7 +506,7 @@ describe('ExportDialog', () => {
   it.each(['markdown', 'png', 'svg'] as const)('exports an empty diagram as %s', async (format) => {
     const recorder = recordingRenderer();
     const { storage, user, dir, project } = await setup({
-      empty: true,
+      isEmpty: true,
       renderer: recorder.renderer,
     });
 

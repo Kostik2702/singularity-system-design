@@ -6,12 +6,14 @@ import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
  * Half of a linked step is on disk, so the flag stays until a write works.
  * `flush` writes only with autosave on, like the real one.
  */
-function makeWork(options: { halfSaved?: boolean; failWrites?: boolean; autosave?: boolean } = {}) {
-  let dirty = true;
-  let halfSaved = options.halfSaved ?? true;
+function makeWork(
+  options: { isHalfSaved?: boolean; shouldFailWrites?: boolean; autosave?: boolean } = {},
+) {
+  let isDirty = true;
+  let isHalfSaved = options.isHalfSaved ?? true;
   let error: Error | null = null;
   const write = async () => {
-    if (!dirty) {
+    if (!isDirty) {
       return;
     }
 
@@ -22,12 +24,12 @@ function makeWork(options: { halfSaved?: boolean; failWrites?: boolean; autosave
     }
 
     error = null;
-    dirty = false;
-    halfSaved = false;
+    isDirty = false;
+    isHalfSaved = false;
   };
 
   const work = {
-    fail: options.failWrites ?? false,
+    fail: options.shouldFailWrites ?? false,
     gate: null as Promise<void> | null,
     flush: vi.fn(async () => {
       await work.gate;
@@ -37,9 +39,9 @@ function makeWork(options: { halfSaved?: boolean; failWrites?: boolean; autosave
       }
     }),
     save: vi.fn(write),
-    hasUnsavedChanges: () => dirty,
+    hasUnsavedChanges: () => isDirty,
     lastError: () => error,
-    hasHalfSavedLink: () => halfSaved,
+    hasHalfSavedLink: () => isHalfSaved,
     freeze: vi.fn(),
     unfreeze: vi.fn(),
   };
@@ -102,7 +104,7 @@ describe('close guard with half of a linked step on disk', () => {
   });
 
   it('"save" that fails: the same question again with the error and the flag, also while it writes', async () => {
-    const work = makeWork({ failWrites: true });
+    const work = makeWork({ shouldFailWrites: true });
     let release = () => {};
 
     work.save.mockImplementation(async () => {
@@ -137,7 +139,7 @@ describe('close guard with half of a linked step on disk', () => {
   });
 
   it('a failed write shows its error inside the question that keeps the flag', async () => {
-    const work = makeWork({ failWrites: true });
+    const work = makeWork({ shouldFailWrites: true });
     const { guard, done } = setup(work);
 
     await tick();
@@ -152,7 +154,7 @@ describe('close guard with half of a linked step on disk', () => {
   });
 
   it('autosave on: writes quietly first, and when the schema refused asks with the flag', async () => {
-    const work = makeWork({ failWrites: true, autosave: true });
+    const work = makeWork({ shouldFailWrites: true, autosave: true });
     const { guard, done } = setup(work, { isAutosaveOn: true });
 
     await tick();
@@ -197,7 +199,7 @@ describe('close guard with half of a linked step on disk', () => {
 
 describe('close guard without the flag', () => {
   it('asks the usual question: no field in the state, "discard" closes', async () => {
-    const work = makeWork({ halfSaved: false });
+    const work = makeWork({ isHalfSaved: false });
     const { guard, done } = setup(work);
 
     await tick();

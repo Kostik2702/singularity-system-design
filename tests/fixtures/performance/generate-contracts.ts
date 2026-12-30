@@ -331,12 +331,12 @@ function withId(text: string, schemaId: string): string {
   return text.replace(line, `  "id": ${JSON.stringify(schemaId)},\n`);
 }
 
-function isInEdges(line: string, wasInEdges: boolean): boolean {
+function isInEdges(line: string, isWithinEdgesBefore: boolean): boolean {
   if (line === '  "edges": [') {
     return true;
   }
 
-  return wasInEdges && !line.startsWith('  ]');
+  return isWithinEdgesBefore && !line.startsWith('  ]');
 }
 
 function withInlineCount(line: string, counts: Readonly<Record<string, number>>): string | null {
@@ -366,20 +366,20 @@ function appendCount(out: string[], count: number | undefined): void {
 function withIndex(text: string, counts: Readonly<Record<string, number>>): string {
   const lines = text.split('\n');
   const out: string[] = [];
-  let inEdges = false;
+  let isWithinEdges = false;
   let open: string | null = null;
 
   for (const line of lines) {
-    inEdges = isInEdges(line, inEdges);
+    isWithinEdges = isInEdges(line, isWithinEdges);
 
-    const counted = inEdges ? withInlineCount(line, counts) : null;
+    const counted = isWithinEdges ? withInlineCount(line, counts) : null;
 
     if (counted !== null) {
       out.push(counted);
       continue;
     }
 
-    const head = inEdges ? /^ {6}"id": "(e_\d+)",$/.exec(line) : null;
+    const head = isWithinEdges ? /^ {6}"id": "(e_\d+)",$/.exec(line) : null;
 
     if (head !== null) {
       open = head[1]!;

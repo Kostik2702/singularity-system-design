@@ -750,18 +750,18 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
     let accepted = 0;
 
     for (const [, form, path, value] of cases) {
-      const zod = zodSays(form, path, value);
-      const table = tableSays(path, value, form);
+      const isAcceptedByZod = zodSays(form, path, value);
+      const isAcceptedByTable = tableSays(path, value, form);
 
       compared += 1;
 
-      if (zod) {
+      if (isAcceptedByZod) {
         accepted += 1;
       }
 
-      if (zod !== table) {
+      if (isAcceptedByZod !== isAcceptedByTable) {
         differ.push(
-          `${form} ${JSON.stringify(path)} <- ${JSON.stringify(value) ?? String(value)}: zod ${zod}, table ${table}`,
+          `${form} ${JSON.stringify(path)} <- ${JSON.stringify(value) ?? String(value)}: zod ${isAcceptedByZod}, table ${isAcceptedByTable}`,
         );
       }
     }
@@ -1121,13 +1121,13 @@ describe('the store refuses a path the model would break the form with (SSD-766)
   it.each(ORPHANED)(
     'answers not_found to %s of a contract whose edge is not in the schema',
     (_name, command) => {
-      for (const [removed, expected] of [
+      for (const [isRemoved, expected] of [
         [true, 'not_found'],
         [false, 'invalid_path'],
       ] as const) {
         const { store } = readyStore(doc());
 
-        if (removed) {
+        if (isRemoved) {
           expect(store.getState().dispatch({ type: 'removeEdges', ids: [at.edgeId] })).toEqual({
             ok: true,
           });
@@ -1432,7 +1432,7 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
           without,
           ...VALUES.map((value) => ({ ...BASE[form], [key]: value })),
         ]) {
-          const known = readContract(structuredClone(contract)).isKnown;
+          const isKnown = readContract(structuredClone(contract)).isKnown;
           const error = refusal(add(contract));
 
           if (error === null) {
@@ -1441,10 +1441,12 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
             refused += 1;
           }
 
-          const agrees = isSameVerdict(error, { isKnown: known, key });
+          const isAgreed = isSameVerdict(error, { isKnown, key });
 
-          if (!agrees) {
-            differ.push(`${key} <- ${JSON.stringify(contract)}: known ${known}, ${error?.message}`);
+          if (!isAgreed) {
+            differ.push(
+              `${key} <- ${JSON.stringify(contract)}: known ${isKnown}, ${error?.message}`,
+            );
           }
         }
       }

@@ -101,7 +101,7 @@ interface Head {
   colors: string[];
 }
 interface Arrow {
-  dashed: boolean;
+  isDashed: boolean;
   /** painted points of the line, away from the heads */
   line: string[];
   background: string;
@@ -248,7 +248,7 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
           });
 
           return {
-            dashed: line.dashed,
+            isDashed: line.dashed,
             // some points of a dashed line are background and antialiased ends of dashes
             line: line.dashed ? [text(ink)] : [...new Set(strip.map(text))],
             background: text(background),
@@ -265,7 +265,7 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
 
 interface Expected {
   name: string;
-  want: { ends: End[]; dashed: boolean }[];
+  want: { ends: End[]; isDashed: boolean }[];
 }
 
 async function expectArrows(page: Page, root: Locator, { name, want }: Expected): Promise<Arrow[]> {
@@ -274,7 +274,7 @@ async function expectArrows(page: Page, root: Locator, { name, want }: Expected)
   expect(
     got.map((arrow) => ({
       ends: arrow.heads.map((head) => head.end).sort(),
-      dashed: arrow.dashed,
+      dashed: arrow.isDashed,
     })),
     `${name}: стрелки`,
   ).toEqual(want);
@@ -302,10 +302,10 @@ async function expectArrows(page: Page, root: Locator, { name, want }: Expected)
   return got;
 }
 
-const RIGHT = { ends: ['right' as const], dashed: false };
-const LEFT = { ends: ['left' as const], dashed: false };
-const DASHED_RIGHT = { ...RIGHT, dashed: true };
-const DASHED_LEFT = { ...LEFT, dashed: true };
+const RIGHT = { ends: ['right' as const], isDashed: false };
+const LEFT = { ends: ['left' as const], isDashed: false };
+const DASHED_RIGHT = { ...RIGHT, isDashed: true };
+const DASHED_LEFT = { ...LEFT, isDashed: true };
 
 for (const theme of THEMES) {
   test(`S-1, S-3 HTTP: шапка, строка и контракт, палитра ${theme}`, async ({ page }) => {
@@ -356,7 +356,7 @@ for (const theme of THEMES) {
     await enterContracts(page);
     await expectArrows(page, byTestId(page, 'contracts-sides'), {
       name: 'шапка',
-      want: [{ ends: ['left', 'right'], dashed: false }],
+      want: [{ ends: ['left', 'right'], isDashed: false }],
     });
   });
 

@@ -310,7 +310,7 @@ describe.each(KINDS)('[%s]', (kind) => {
 
   it.each([true, false])(
     'S-46 the schema files of X and Z are swapped, project.json is there: %s',
-    async (there) => {
+    async (isThere) => {
       for (const [label, act] of CONTRACTS) {
         const world = await createWorld(kind);
         const one = await world.open();
@@ -318,7 +318,7 @@ describe.each(KINDS)('[%s]', (kind) => {
         expect(ok(await one.loadContracts(SCHEMA_X.id)).kind).toBe('ours');
         await world.swap(SCHEMA_X.file, SCHEMA_Z.file);
 
-        if (!there) {
+        if (!isThere) {
           await world.remove('project.json');
         }
 
@@ -348,18 +348,18 @@ describe.each(KINDS)('[%s]', (kind) => {
 
   it.each(
     OPS.flatMap(([title, act, more]) =>
-      [false, true].map((renamed) => [title, renamed, { act, more }] as const),
+      [false, true].map((isRenamed) => [title, isRenamed, { act, more }] as const),
     ),
   )(
     'S-49 the entries of A and B are swapped, the files are not: window 1 %s (the third renamed before: %s)',
-    async (_, renamed, { act, more }) => {
+    async (_, isRenamed, { act, more }) => {
       const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B, SCHEMA_D]);
       const one = await world.open();
       const base = one.ours(SCHEMA_A.id);
 
       await swapEntries(world);
 
-      if (renamed) {
+      if (isRenamed) {
         ok(await one.rename(SCHEMA_D.id, 'New'));
         // the copy of the window has the path of the disk by now: a check "only when the paths differ" would pass
         expect(one.fileOf(SCHEMA_A.id)).toBe(SCHEMA_B.file);
@@ -381,8 +381,8 @@ describe.each(KINDS)('[%s]', (kind) => {
   interface SwappedEntryCase {
     schema: string;
     contracts: string;
-    stays: boolean;
-    contractsStay: boolean;
+    isStaying: boolean;
+    isContractsStaying: boolean;
   }
 
   it.each<[string, SwappedEntryCase]>([
@@ -391,21 +391,26 @@ describe.each(KINDS)('[%s]', (kind) => {
       {
         schema: toJsonText(schemaOf('sch_y', 'x')),
         contracts: toJsonText(contractsOf('sch_y')),
-        stays: true,
-        contractsStay: true,
+        isStaying: true,
+        isContractsStaying: true,
       },
     ],
     [
       'JSON without `id`, contracts without `schemaId`',
-      { schema: '{"nodes":[]}', contracts: '{"edges":{}}', stays: true, contractsStay: true },
+      {
+        schema: '{"nodes":[]}',
+        contracts: '{"edges":{}}',
+        isStaying: true,
+        isContractsStaying: true,
+      },
     ],
     [
       'schema X, the contracts of X',
       {
         schema: toJsonText(schemaOf(SCHEMA_X.id, 'x')),
         contracts: toJsonText(contractsOf(SCHEMA_X.id)),
-        stays: false,
-        contractsStay: false,
+        isStaying: false,
+        isContractsStaying: false,
       },
     ],
     [
@@ -413,8 +418,8 @@ describe.each(KINDS)('[%s]', (kind) => {
       {
         schema: toJsonText(schemaOf('sch_y', 'x')),
         contracts: toJsonText(contractsOf(SCHEMA_X.id)),
-        stays: true,
-        contractsStay: false,
+        isStaying: true,
+        isContractsStaying: false,
       },
     ],
     // the rest of the pairs and of the owners
@@ -423,21 +428,21 @@ describe.each(KINDS)('[%s]', (kind) => {
       {
         schema: toJsonText(schemaOf(SCHEMA_X.id, 'x')),
         contracts: toJsonText(contractsOf('sch_y')),
-        stays: false,
-        contractsStay: true,
+        isStaying: false,
+        isContractsStaying: true,
       },
     ],
     [
       'not JSON, not JSON',
-      { schema: '{oops', contracts: '{oops', stays: true, contractsStay: true },
+      { schema: '{oops', contracts: '{oops', isStaying: true, isContractsStaying: true },
     ],
     [
       'not JSON, the contracts of X',
       {
         schema: '{oops',
         contracts: toJsonText(contractsOf(SCHEMA_X.id)),
-        stays: true,
-        contractsStay: false,
+        isStaying: true,
+        isContractsStaying: false,
       },
     ],
     [
@@ -445,8 +450,8 @@ describe.each(KINDS)('[%s]', (kind) => {
       {
         schema: toJsonText(schemaOf(SCHEMA_X.id, 'x')),
         contracts: '{oops',
-        stays: false,
-        contractsStay: true,
+        isStaying: false,
+        isContractsStaying: true,
       },
     ],
     [
@@ -454,8 +459,8 @@ describe.each(KINDS)('[%s]', (kind) => {
       {
         schema: toJsonText(schemaOf('SCH_X', 'x')),
         contracts: toJsonText(contractsOf('SCH_X')),
-        stays: true,
-        contractsStay: true,
+        isStaying: true,
+        isContractsStaying: true,
       },
     ],
     [
@@ -463,8 +468,8 @@ describe.each(KINDS)('[%s]', (kind) => {
       {
         schema: toJsonText(schemaOf('sch_\uFFFD', 'x')),
         contracts: toJsonText(contractsOf('sch_\uFFFD')),
-        stays: true,
-        contractsStay: true,
+        isStaying: true,
+        isContractsStaying: true,
       },
     ],
     [
@@ -472,8 +477,8 @@ describe.each(KINDS)('[%s]', (kind) => {
       {
         schema: '{"schemaId":"sch_x"}',
         contracts: '{"id":"sch_x"}',
-        stays: true,
-        contractsStay: true,
+        isStaying: true,
+        isContractsStaying: true,
       },
     ],
     [
@@ -481,8 +486,8 @@ describe.each(KINDS)('[%s]', (kind) => {
       {
         schema: newerX,
         contracts: toJsonText({ ...contractsOf(SCHEMA_X.id), formatVersion: 2 }),
-        stays: false,
-        contractsStay: false,
+        isStaying: false,
+        isContractsStaying: false,
       },
     ],
     [
@@ -490,13 +495,13 @@ describe.each(KINDS)('[%s]', (kind) => {
       {
         schema: toJsonText(schemaOf(SCHEMA_Z.id, 'z')),
         contracts: toJsonText(contractsOf(SCHEMA_Z.id)),
-        stays: true,
-        contractsStay: true,
+        isStaying: true,
+        isContractsStaying: true,
       },
     ],
   ])(
     'S-56 the entry of X is gone, x.json is %s',
-    async (_, { schema, contracts, stays, contractsStay }) => {
+    async (_, { schema, contracts, isStaying, isContractsStaying }) => {
       const world = await createWorld(kind);
       const one = await world.open();
 
@@ -509,11 +514,11 @@ describe.each(KINDS)('[%s]', (kind) => {
       expect((await world.places()).map(([id]) => id)).toEqual([SCHEMA_Z.id]);
       const gone: string[] = [];
 
-      if (!stays) {
+      if (!isStaying) {
         gone.push(SCHEMA_X.file);
       }
 
-      if (!contractsStay) {
+      if (!isContractsStaying) {
         gone.push(CONTRACTS_PATH_X);
       }
 
@@ -605,7 +610,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       ['{oops', toJsonText(contractsOf(SCHEMA_Z.id)), true, true],
     ];
 
-    for (const [schema, contracts, stays, contractsStay] of rows) {
+    for (const [schema, contracts, isStaying, isContractsStaying] of rows) {
       const world = await createWorld(kind);
       const one = await world.open();
 
@@ -614,8 +619,8 @@ describe.each(KINDS)('[%s]', (kind) => {
       await arrange(world);
       ok(await one.drop(SCHEMA_X.id));
       expect([await world.has(SCHEMA_X.file), await world.has(CONTRACTS_PATH_X)], schema).toEqual([
-        stays,
-        contractsStay,
+        isStaying,
+        isContractsStaying,
       ]);
     }
   });

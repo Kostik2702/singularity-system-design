@@ -42,9 +42,9 @@ export async function buildPage(): Promise<string> {
       return out;
     }
 
-    const busy = result.stderr.includes('Found another Vite build process');
+    const isBusy = result.stderr.includes('Found another Vite build process');
 
-    if (!busy || Date.now() > giveUpAt) {
+    if (!isBusy || Date.now() > giveUpAt) {
       throw new Error(`vite build: ${result.status}\n${result.stderr}`);
     }
 
@@ -96,13 +96,13 @@ type FakeWindow = Window & { __FAKE_TAURI__: FakeTauriHandle };
  */
 export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Promise<void> {
   await page.addInitScript((fakeOptions: FakeTauriOptions) => {
-    type Entry = { dir: true } | { dir: false; bytes: Uint8Array };
+    type Entry = { isDirectory: true } | { isDirectory: false; bytes: Uint8Array };
     type Args = Record<string, unknown>;
-    const disk = new Map<string, Entry>([['/', { dir: true }]]);
+    const disk = new Map<string, Entry>([['/', { isDirectory: true }]]);
     const callbacks = new Map<number, (data: unknown) => void>();
     const listeners = new Map<number, { event: string; handler: number }>();
     const heldWrites: (() => void)[] = [];
-    let holding = false;
+    let isHolding = false;
     let lastId = 0;
 
     const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/';
@@ -112,7 +112,7 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
       }
 
       makeDir(parentOf(path));
-      disk.set(path, { dir: true });
+      disk.set(path, { isDirectory: true });
     };
 
     const need = (path: string): Entry => {
@@ -132,18 +132,18 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
       files: () =>
         Object.fromEntries(
           [...disk].flatMap(([path, entry]) =>
-            entry.dir ? [] : [[path, new TextDecoder().decode(entry.bytes)] as const],
+            entry.isDirectory ? [] : [[path, new TextDecoder().decode(entry.bytes)] as const],
           ),
         ),
       put: (path, text) => {
         makeDir(parentOf(path));
-        disk.set(path, { dir: false, bytes: new TextEncoder().encode(text) });
+        disk.set(path, { isDirectory: false, bytes: new TextEncoder().encode(text) });
       },
       holdWrites: () => {
-        holding = true;
+        isHolding = true;
       },
       releaseWrites: () => {
-        holding = false;
+        isHolding = false;
         heldWrites.splice(0).forEach((go) => go());
       },
       requestClose: () => {
@@ -177,10 +177,10 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
         const entry = need(path as string);
 
         return {
-          isFile: !entry.dir,
-          isDirectory: entry.dir,
+          isFile: !entry.isDirectory,
+          isDirectory: entry.isDirectory,
           isSymlink: false,
-          size: entry.dir ? 0 : entry.bytes.length,
+          size: entry.isDirectory ? 0 : entry.bytes.length,
           mtime: null,
           atime: null,
           birthtime: null,
@@ -190,7 +190,7 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
         };
       },
       'plugin:fs|read_dir': ({ path }) => {
-        if (!need(path as string).dir) {
+        if (!need(path as string).isDirectory) {
           throw new Error(`Not a directory: ${String(path)}`);
         }
 
@@ -198,8 +198,8 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
           .filter(([filePath]) => filePath !== '/' && parentOf(filePath) === path)
           .map(([filePath, entry]) => ({
             name: filePath.slice(filePath.lastIndexOf('/') + 1),
-            isDirectory: entry.dir,
-            isFile: !entry.dir,
+            isDirectory: entry.isDirectory,
+            isFile: !entry.isDirectory,
             isSymlink: false,
           }));
       },
@@ -207,17 +207,17 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
       'plugin:fs|read_file': ({ path }) => readBytes(path as string),
       'plugin:fs|mkdir': ({ path }) => makeDir(path as string),
       write_file_atomic: async (bytes, headers) => {
-        if (holding) {
+        if (isHolding) {
           await new Promise<void>((go) => heldWrites.push(go));
         }
 
         const path = decodeURIComponent(headers['path']!);
 
-        if (!need(parentOf(path)).dir) {
+        if (!need(parentOf(path)).isDirectory) {
           throw new Error(`Not a directory: ${path}`);
         }
 
-        disk.set(path, { dir: false, bytes: (bytes as unknown as Uint8Array).slice() });
+        disk.set(path, { isDirectory: false, bytes: (bytes as unknown as Uint8Array).slice() });
       },
       remove_entry: ({ path }) => {
         need(path as string);
@@ -244,7 +244,7 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
     function readBytes(path: string): ArrayBuffer {
       const entry = need(path);
 
-      if (entry.dir) {
+      if (entry.isDirectory) {
         throw new Error(`Is a directory (os error 21): ${path}`);
       }
 

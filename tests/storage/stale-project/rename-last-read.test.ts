@@ -136,18 +136,18 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
     expect(writes(storage)).toEqual([]);
   });
 
-  for (const { nth, what, code, lost } of [
-    { nth: 1, what: 'Y without an entry', code: 'schema_not_found', lost: true },
-    { nth: 2, what: 'Y without an entry', code: 'schema_not_found', lost: true },
-    { nth: 2, what: 'Y with a BOM', code: 'schema_not_found', lost: true },
-    { nth: 2, what: 'Y of a newer version', code: 'schema_not_found', lost: true },
-    { nth: 2, what: 'nothing', code: 'not_found', lost: true },
-    { nth: 2, what: 'a sheet without an id', code: 'corrupt', lost: false },
-    { nth: 2, what: 'a text that is no JSON', code: 'corrupt', lost: false },
-    { nth: 2, what: 'an empty file', code: 'corrupt', lost: false },
-    { nth: 2, what: 'X of a newer version', code: 'newer_version', lost: false },
+  for (const { nth, what, code, isLost } of [
+    { nth: 1, what: 'Y without an entry', code: 'schema_not_found', isLost: true },
+    { nth: 2, what: 'Y without an entry', code: 'schema_not_found', isLost: true },
+    { nth: 2, what: 'Y with a BOM', code: 'schema_not_found', isLost: true },
+    { nth: 2, what: 'Y of a newer version', code: 'schema_not_found', isLost: true },
+    { nth: 2, what: 'nothing', code: 'not_found', isLost: true },
+    { nth: 2, what: 'a sheet without an id', code: 'corrupt', isLost: false },
+    { nth: 2, what: 'a text that is no JSON', code: 'corrupt', isLost: false },
+    { nth: 2, what: 'an empty file', code: 'corrupt', isLost: false },
+    { nth: 2, what: 'X of a newer version', code: 'newer_version', isLost: false },
   ]) {
-    it(`after the reading ${nth} lies ${what}: ${code}, X is lost: ${lost}`, async () => {
+    it(`after the reading ${nth} lies ${what}: ${code}, X is lost: ${isLost}`, async () => {
       const { result, lay, now, storage } = await rename(kind, {
         nth,
         act: async (world) => {
@@ -166,7 +166,7 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
 
       expect(error).toMatchObject({ code });
 
-      if (lost) {
+      if (isLost) {
         expect(error).toMatchObject({ isRemoved: true, gone: [SCHEMA_X.id] });
       } else {
         expect(error).not.toHaveProperty('isRemoved');
@@ -253,11 +253,11 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
 });
 
 describe('S-9 the calls of a rename (NFR-1)', () => {
-  const calls = async (lost: boolean) => {
+  const calls = async (isLost: boolean) => {
     const world = await shop('memory', [SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
     const { storage, project } = await world.open();
 
-    if (lost) {
+    if (isLost) {
       await drop(world, SCHEMA_X);
     }
 

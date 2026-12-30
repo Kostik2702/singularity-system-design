@@ -58,10 +58,10 @@ async function setup(names = ['Alpha', 'Beta']) {
   const seen: boolean[] = [];
 
   session.subscribe(() => {
-    const now = session.getSnapshot().isSwitching === true;
+    const isSwitchingNow = session.getSnapshot().isSwitching === true;
 
-    if (now !== (seen.at(-1) ?? false)) {
-      seen.push(now);
+    if (isSwitchingNow !== (seen.at(-1) ?? false)) {
+      seen.push(isSwitchingNow);
     }
   });
   const read = () => storage.hold('readText', (path) => path.includes('/schemas/'));
@@ -222,10 +222,10 @@ describe('another schema is on its way (SSD-924)', () => {
 });
 
 describe('a button pressed in the header while the schema changes (SSD-924, G-27)', () => {
-  const button = (inHeader: boolean) => {
+  const button = (isInHeader: boolean) => {
     const slot = document.createElement('div');
 
-    if (inHeader) {
+    if (isInHeader) {
       slot.setAttribute('data-top-bar', '');
     }
 
@@ -776,18 +776,18 @@ describe('the sign goes when the choice is called off, not at the end of the que
 
       stage.read.fail(new Error('broken'));
       await settle();
-      const still = then === 'V chosen';
+      const isStill = then === 'V chosen';
 
       expect(state(stage.session)).toMatchObject({
         isBusy: true,
-        isSwitching: still,
-        isMissed: !still,
+        isSwitching: isStill,
+        isMissed: !isStill,
       });
       expect(openId(stage.session)).toBe(stage.idX);
       name.release();
       await settle();
-      expect(openId(stage.session)).toBe(still ? stage.idV : stage.idX);
-      expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: !still });
+      expect(openId(stage.session)).toBe(isStill ? stage.idV : stage.idX);
+      expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: !isStill });
     },
   );
 

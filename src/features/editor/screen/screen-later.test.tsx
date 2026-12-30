@@ -438,10 +438,10 @@ describe('what the sheet promises to a type of the palette (SSD-947)', () => {
     async (what) => {
       const world = await open();
       const write = await startWork(world, what);
-      const takes = what === 'creates a schema';
+      const shouldTake = what === 'creates a schema';
 
       expect(drag('dragover', screen.getByTestId('canvas'))).toEqual(
-        takes ? { taken: true, effect: 'copy' } : { taken: false, effect: 'none' },
+        shouldTake ? { taken: true, effect: 'copy' } : { taken: false, effect: 'none' },
       );
       drag('drop', screen.getByTestId('canvas'));
       await act(async () => write?.release());
@@ -460,7 +460,7 @@ describe('what the sheet promises to a type of the palette (SSD-947)', () => {
         await waitFor(() => expect(activeRow()).toContain('Bills'));
       }
 
-      await waitFor(() => nodesAre(takes ? '1' : '0'));
+      await waitFor(() => nodesAre(shouldTake ? '1' : '0'));
     },
   );
 

@@ -129,7 +129,7 @@ describe.each(FOLDS)('R2-C the open, %s', (_label, letter, folded) => {
     });
     it(`[disk] entry "schemas/a${entry}.json", C "a${onDisk}.contracts.json": ours before and after open (absent where the disk tells the names apart), never removed`, async () => {
       const world = await createWorld('disk');
-      const folds = await foldsNames(world.adapter, world.schemas, [
+      const isFolding = await foldsNames(world.adapter, world.schemas, [
         `a${entry}.contracts.json`,
         `a${onDisk}.contracts.json`,
       ]);
@@ -143,7 +143,7 @@ describe.each(FOLDS)('R2-C the open, %s', (_label, letter, folded) => {
       const after = ok(await loadContracts({ adapter: world.adapter, project: reopened }, id)).kind;
 
       expect({ before, after }).toEqual(
-        folds ? { before: 'ours', after: 'ours' } : { before: 'absent', after: 'absent' },
+        isFolding ? { before: 'ours', after: 'ours' } : { before: 'absent', after: 'absent' },
       );
       expect(await fs.readFile(contractsPath, 'utf8')).toBe(contractsText(id));
       await expectNameKeepsAtOpen(world.adapter, world.dir, contractsPath);

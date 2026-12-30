@@ -9,7 +9,7 @@ export interface Event {
   who: 'window' | 'outside';
   op: Op | 'touch';
   path: string;
-  failed: boolean;
+  hasFailed: boolean;
   /** The text before the call; null when there was no file. */
   before: string | null;
   /** The text after it. */
@@ -39,7 +39,7 @@ function fileNamedAfter(mine: readonly Event[], wrote: Event, { dir, schemaId }:
       event.at > wrote.at && event.op === 'readText' && event.path === `${dir}/project.json`,
   );
 
-  if (look === undefined || look.failed || look.after === null) {
+  if (look === undefined || look.hasFailed || look.after === null) {
     return undefined;
   }
 
@@ -56,7 +56,7 @@ export function writtenBy(question: WriteQuestion): { path: string; is: boolean 
   const { events, dir } = question;
   const mine = events.filter((event) => event.who === 'window');
   const wrote = mine.findLast(
-    (event) => event.op === 'writeText' && isContractsWrite(event) && !event.failed,
+    (event) => event.op === 'writeText' && isContractsWrite(event) && !event.hasFailed,
   );
 
   if (wrote === undefined) {
@@ -85,17 +85,17 @@ function judgedAt(
     (event) => event.at > wrote.at && event.op === 'readBytes' && event.path === path,
   );
 
-  if (check?.failed && check === mine[mine.length - 1]) {
+  if (check?.hasFailed && check === mine[mine.length - 1]) {
     return { path, is: isUnreadable };
   }
 
   // a name that is not the one written must have been looked at: without a look the disk is what counts
   const since = check?.at ?? (path === wrote.path ? wrote.at : Infinity);
-  const later = events.some(
+  const isLater = events.some(
     (event) => event.who === 'outside' && event.path === path && event.at > since,
   );
 
-  return { path, is: later ? undefined : files.get(path) === wrote.after };
+  return { path, is: isLater ? undefined : files.get(path) === wrote.after };
 }
 
 export class Meddler implements StorageAdapter {
@@ -154,7 +154,7 @@ export class Meddler implements StorageAdapter {
           who: 'outside',
           op: 'touch',
           path,
-          failed: false,
+          hasFailed: false,
           before: was,
           after: is,
         });
@@ -177,11 +177,11 @@ export class Meddler implements StorageAdapter {
     this.clock += 1;
     const at = this.clock;
     const before = await this.text(path);
-    const note = ({ failed, after }: Pick<Event, 'failed' | 'after'>) =>
-      this.events.push({ at, who: 'window', op, path, failed, before, after });
+    const note = ({ hasFailed, after }: Pick<Event, 'hasFailed' | 'after'>) =>
+      this.events.push({ at, who: 'window', op, path, hasFailed, before, after });
 
     if (this.failures.has(index)) {
-      note({ failed: true, after: before });
+      note({ hasFailed: true, after: before });
 
       throw new StorageError('io', `broken ${op}: ${path}`, { path });
     }
@@ -189,11 +189,11 @@ export class Meddler implements StorageAdapter {
     try {
       const result = await call();
 
-      note({ failed: false, after: await this.text(path) });
+      note({ hasFailed: false, after: await this.text(path) });
 
       return result;
     } catch (error) {
-      note({ failed: false, after: await this.text(path) });
+      note({ hasFailed: false, after: await this.text(path) });
 
       throw error;
     }

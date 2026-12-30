@@ -89,14 +89,14 @@ describe('ProjectRow: broken project', () => {
 describe('ProjectRow: a long name', () => {
   const LONG = 'A project name long enough that the row has to cut it with an ellipsis';
 
-  async function rowOf(repeated: boolean) {
+  async function rowOf(isRepeated: boolean) {
     const { dir, manifest } = await seededProject();
     const named = { ...manifest, name: LONG };
 
     render(
       <ProjectRow
         listing={{ dir, manifest: named }}
-        repeated={repeated ? new Set([nameKey(LONG)]) : new Set()}
+        repeated={isRepeated ? new Set([nameKey(LONG)]) : new Set()}
         onOpen={vi.fn()}
       />,
     );

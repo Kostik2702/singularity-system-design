@@ -59,7 +59,7 @@ function createManualWorld(page: Page): Promise<void> {
 }
 
 async function buildWorld(page: Page, { isAutosaveOn }: { isAutosaveOn: boolean }): Promise<void> {
-  await start(page, { autosave: isAutosaveOn, edge: false, total: 3 });
+  await start(page, { autosave: isAutosaveOn, hasEdge: false, total: 3 });
   await slow(page, 10);
 }
 
@@ -219,12 +219,12 @@ test.describe('S-1: связь, отпущенная до конца запис�
 });
 
 test.describe('S-2: создание не уносит начатое вместе с X', () => {
-  for (const [what, late] of [
+  for (const [what, isLate] of [
     ['link', false],
     ['link', true],
     ['node', true],
   ] as const) {
-    test(`${what}, отпускают ${late ? 'через 1 с после записи' : 'пока Zulu пишется'}`, async ({
+    test(`${what}, отпускают ${isLate ? 'через 1 с после записи' : 'пока Zulu пишется'}`, async ({
       page,
     }) => {
       await createWorld(page);
@@ -236,7 +236,7 @@ test.describe('S-2: создание не уносит начатое вмест
       await waitParked(page);
       await on();
 
-      if (late) {
+      if (isLate) {
         await release(page, 10);
         await expect.poll(() => onDisk(page)).toContain(ZULU);
 
@@ -252,7 +252,7 @@ test.describe('S-2: создание не уносит начатое вмест
       await expect(closed(page)).toHaveCount(0);
       await page.mouse.up();
 
-      if (!late) {
+      if (!isLate) {
         await release(page);
       }
 

@@ -16,10 +16,10 @@ it.each(['server-streaming', 'bidi-streaming'])(
 
     expect(result.isKnown).toBe(true);
     const description = describeContract(result, 'grpc');
-    const serverStream = description.flow!.arrows.some(
+    const isServerStream = description.flow!.arrows.some(
       (arrow) => arrow.direction === 'backward' && arrow.isStream,
     );
 
-    expect(serverStream, JSON.stringify(description)).toBe(true);
+    expect(isServerStream, JSON.stringify(description)).toBe(true);
   },
 );

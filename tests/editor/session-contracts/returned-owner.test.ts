@@ -25,7 +25,7 @@ function until(check: () => void | Promise<void>) {
 }
 
 /** Alpha with the remnant in the place of its contracts, entered (empty view), then the owner comes back. */
-async function returned(options: { autosave?: boolean; beta?: boolean } = {}) {
+async function returned(options: { autosave?: boolean; hasBeta?: boolean } = {}) {
   const world = await createWorld({ ...options, index: {}, contracts: REMNANT });
 
   await world.open().contracts.enter();
@@ -172,7 +172,7 @@ describe('S-8: the message with the path of the copy is shown once', () => {
 
 describe('S-9: the switch to another schema does not lose the message', () => {
   it('the first edit is not saved yet, the user goes to a third schema', async () => {
-    const world = await returned({ autosave: true, beta: true });
+    const world = await returned({ autosave: true, hasBeta: true });
 
     add(world);
     expect(await copies(world)).toEqual([]);
@@ -322,21 +322,21 @@ describe('S-14: the repeat after the contracts file was not written', () => {
 describe('S-17: the copy and the contracts are written, project.json is not', () => {
   it('the message is there at once, the repeat makes no second copy', async () => {
     const world = await returned();
-    let contractsWritten = false;
+    let isContractsWritten = false;
 
     // the stamp after the write of the contracts, not the one of the schema before it
     world.storage.failOn('writeText', {
       match: (path) => {
         if (path === world.contractsPath) {
-          contractsWritten = true;
+          isContractsWritten = true;
         }
 
-        return contractsWritten && path === world.manifestPath;
+        return isContractsWritten && path === world.manifestPath;
       },
     });
     add(world);
     await world.open().persistence.save();
-    expect(contractsWritten).toBe(true);
+    expect(isContractsWritten).toBe(true);
     expect(status(world)).toBe('error');
     const path = await onlyCopy(world);
 

@@ -314,7 +314,7 @@ for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] (A/E) NFC entry, NFD-named C`, () => {
     it('RA3c control: café.json alone (NFC entry, NFD-named C) — deletion removes its C (a file of another name stays, after an open too)', async () => {
       const world = await createWorld(kind);
-      const folds = await foldsNames(world.adapter, world.schemas, CAFE);
+      const isFolding = await foldsNames(world.adapter, world.schemas, CAFE);
       const project = await projectWith(world, [`schemas/${NFC}.json`]);
       const text = contractsText(project.manifest.schemas[0]!.id);
 
@@ -333,7 +333,7 @@ for (const kind of ['memory', 'disk'] as const) {
         ]),
       );
 
-      expect(left).toEqual(folds ? [] : [[`${NFD}.contracts.json`, text]]);
+      expect(left).toEqual(isFolding ? [] : [[`${NFD}.contracts.json`, text]]);
       ok(await openProject(world.adapter, world.dir));
       expect(await names(world)).toEqual(left.map(([fileName]) => fileName));
     });

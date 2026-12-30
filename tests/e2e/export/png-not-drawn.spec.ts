@@ -234,7 +234,7 @@ for (const [schema, file, isWide] of [
     expect(base64(png[0]!.bytes)).toBe(got[0]!.slice('data:image/png;base64,'.length));
     const info = await inspectPng(page, png[0]!.bytes);
 
-    expect(info.signature).toBe(true);
+    expect(info.hasSignature).toBe(true);
     expect(info.width).toBe(isWide ? 16384 : sheet * 2);
   });
 }
@@ -257,7 +257,7 @@ test('S-4: после неудачи экспорт повторяется в т
   const files = await writtenFiles(page, '.png');
 
   expect(files.map((written) => written.path)).toEqual([`${folder}/alpha.png`]);
-  expect((await inspectPng(page, files[0]!.bytes)).signature).toBe(true);
+  expect((await inspectPng(page, files[0]!.bytes)).hasSignature).toBe(true);
 });
 
 for (const [format, extension] of [

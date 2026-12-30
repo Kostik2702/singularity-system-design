@@ -293,7 +293,7 @@ for (const ms of [0, 120]) {
       page,
     }) => {
       test.setTimeout(60_000);
-      await start(page, { total: 4, contract: true });
+      await start(page, { total: 4, hasContract: true });
       await setDelay(page, ms);
       await go(page);
       await expect(page.locator('main [inert]')).toHaveCount(0);

@@ -133,20 +133,20 @@ describe('loadPlatform', () => {
     );
     const unlisten = await platform.onCloseRequested!(handler, vi.fn());
     const request = windowRequest();
-    let settled = false;
+    let isSettled = false;
     const answer = probe.windowHandler!(request).then(() => {
-      settled = true;
+      isSettled = true;
     });
 
     expect(handler.mock.calls).toHaveLength(1);
     expect(handler.mock.calls[0]![0]).toBe(request);
     // The window decides by the moment the handler settles, so the platform must not settle earlier.
     await Promise.resolve();
-    expect(settled).toBe(false);
+    expect(isSettled).toBe(false);
     expect(request.prevented).toBe(1);
     finish();
     await answer;
-    expect(settled).toBe(true);
+    expect(isSettled).toBe(true);
     expect(unlisten).toBe(probe.unlisten);
     // the handler kept the window: nothing closes it
     expect(probe.destroy).not.toHaveBeenCalled();
@@ -400,16 +400,16 @@ describe('loadPlatform', () => {
 
     try {
       window.__SSD_TEST__!.setDelay(300);
-      let done = false;
+      let isDone = false;
       const pending = samePlatform.storage.writeText('/g.txt', 'x').then(() => {
-        done = true;
+        isDone = true;
       });
 
       await vi.advanceTimersByTimeAsync(299);
-      expect(done).toBe(false);
+      expect(isDone).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
       await pending;
-      expect(done).toBe(true);
+      expect(isDone).toBe(true);
     } finally {
       vi.useRealTimers();
     }

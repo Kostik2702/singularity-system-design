@@ -62,10 +62,10 @@ for (const [entryStem, contractsStem] of [
       const id = project.manifest.schemas[0]!.id;
       const schemas = adapter.join(project.dir, 'schemas');
       const names = [`${entryStem}.contracts.json`, `${contractsStem}.contracts.json`] as const;
-      const folds = await foldsNames(adapter, schemas, names);
+      const isFolding = await foldsNames(adapter, schemas, names);
 
-      expect(folds).toBe(await mustFold(schemas, ...names));
-      const kind = folds ? 'ours' : 'absent';
+      expect(isFolding).toBe(await mustFold(schemas, ...names));
+      const kind = isFolding ? 'ours' : 'absent';
       const contractsPath = path.join(project.dir, 'schemas', `${contractsStem}.contracts.json`);
 
       await fs.writeFile(contractsPath, contractsText(id));

@@ -508,15 +508,21 @@ describe('SchemaList: удаление', () => {
 });
 
 /** The list as the screen holds it: a confirmed delete takes the row away. */
-function Stateful({ initial, result = true }: { initial: ProjectSchemaEntry[]; result?: boolean }) {
+function Stateful({
+  initial,
+  isDeleted = true,
+}: {
+  initial: ProjectSchemaEntry[];
+  isDeleted?: boolean;
+}) {
   const [schemas, setSchemas] = useState(initial);
 
   async function handleDelete(id: string) {
-    if (result) {
+    if (isDeleted) {
       setSchemas((all) => all.filter((entry) => entry.id !== id));
     }
 
-    return result;
+    return isDeleted;
   }
 
   return (
@@ -564,7 +570,7 @@ describe('SchemaList: фокус после удаления', () => {
   });
 
   it('удаление не удалось: фокус не уходит на соседнюю строку', async () => {
-    render(<Stateful initial={SCHEMAS} result={false} />);
+    render(<Stateful initial={SCHEMAS} isDeleted={false} />);
     await deleteWithKeyboard(1);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.getAllByTestId('schema-item')).toHaveLength(3);

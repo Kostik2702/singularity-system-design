@@ -25,14 +25,14 @@ function untold() {
 }
 
 /** Both parts unsaved (or the contracts alone), nothing is ever marked as saved. */
-function storeOf(schemaDirty: boolean): PersistableStore {
+function storeOf(isSchemaDirty: boolean): PersistableStore {
   const state: PersistableState = {
     schema: blankSchema({ name: 'X' }),
     contracts: { kind: 'ready', doc: emptyContractsFile('s') },
-    hasUnsavedSchema: schemaDirty,
+    hasUnsavedSchema: isSchemaDirty,
     hasUnsavedContracts: true,
     schemaEpoch: 0,
-    schemaRevision: schemaDirty ? 1 : 0,
+    schemaRevision: isSchemaDirty ? 1 : 0,
     contractsRevision: 1,
     hasUnsavedLink: false,
     hasHalfSavedLink: false,

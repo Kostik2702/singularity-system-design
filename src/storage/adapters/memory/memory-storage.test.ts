@@ -133,19 +133,19 @@ describe('MemoryStorage delay', () => {
   it('an operation takes effect only after the delay has passed in timer time', async () => {
     vi.useFakeTimers();
     const storage = new MemoryStorage({ delayMs: 1000 });
-    let done = false;
+    let isDone = false;
     const pending = storage.writeText('/f.txt', 'x').then(() => {
-      done = true;
+      isDone = true;
     });
 
     await vi.advanceTimersByTimeAsync(999);
-    expect(done).toBe(false);
+    expect(isDone).toBe(false);
     storage.setDelay(0);
     expect(await storage.exists('/f.txt')).toBe(false);
 
     await vi.advanceTimersByTimeAsync(1);
     await pending;
-    expect(done).toBe(true);
+    expect(isDone).toBe(true);
     expect(await storage.exists('/f.txt')).toBe(true);
   });
 
@@ -178,7 +178,7 @@ describe('MemoryStorage delay', () => {
 
 class FakeStore {
   readonly items = new Map<string, string>();
-  throwOnSet = false;
+  shouldThrowOnSet = false;
   reads = 0;
   writes = 0;
   getItem(key: string): string | null {
@@ -187,7 +187,7 @@ class FakeStore {
     return this.items.get(key) ?? null;
   }
   setItem(key: string, value: string): void {
-    if (this.throwOnSet) {
+    if (this.shouldThrowOnSet) {
       throw new DOMException('full', 'QuotaExceededError');
     }
 
@@ -459,7 +459,7 @@ describe('MemoryStorage snapshot cost and limits', () => {
 
       await storage.writeText('/a.txt', 'a');
       await storage.writeText('/z.txt', 'zzzzzz');
-      store.throwOnSet = true;
+      store.shouldThrowOnSet = true;
       const stringify = vi.spyOn(JSON, 'stringify');
 
       return { store, storage, stringify };
@@ -498,7 +498,7 @@ describe('MemoryStorage snapshot cost and limits', () => {
       const { store, storage, stringify } = await openRefusing();
 
       await expect(storage.writeText('/b.txt', 'bb')).rejects.toMatchObject({ code: 'io' });
-      store.throwOnSet = false;
+      store.shouldThrowOnSet = false;
       // the store has room again, but the state is still as large as when it refused: not tried
       await expect(storage.writeText('/b.txt', 'bb')).rejects.toMatchObject({ code: 'io' });
       expect(stringify).toHaveBeenCalledTimes(1);
@@ -585,10 +585,10 @@ const refusals: [
       // the pad exists while `setItem` throws and its removal is the relief.
       trip: async (store, storage) => {
         await storage.writeText('/pad.txt', 'p'.repeat(600));
-        store.throwOnSet = true;
+        store.shouldThrowOnSet = true;
       },
       heal: async (store, storage) => {
-        store.throwOnSet = false;
+        store.shouldThrowOnSet = false;
         await storage.remove('/pad.txt');
       },
     },
@@ -741,7 +741,7 @@ describe('MemoryStorage: an operation whose snapshot is not written is taken bac
       await mutate(storage);
     }
 
-    expect(store.throwOnSet).toBe(false);
+    expect(store.shouldThrowOnSet).toBe(false);
     expect(await dump(withSnapshot(store))).toEqual(await dump(storage));
   });
 
@@ -895,16 +895,16 @@ describe('MemoryStorage: a long text (NFR-21b)', () => {
 
   /** True when a timer of the page ran while `write` was pending: the main thread was given back in between. */
   async function threadGivenBack(write: () => Promise<void>): Promise<boolean> {
-    let done = false;
-    let ran = false;
+    let isDone = false;
+    let hasRun = false;
 
     setTimeout(() => {
-      ran = !done;
+      hasRun = !isDone;
     }, 0);
     await write();
-    done = true;
+    isDone = true;
 
-    return ran;
+    return hasRun;
   }
 
   it('gives the main thread back while a long text is encoded, never for a short one', async () => {

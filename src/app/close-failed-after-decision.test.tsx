@@ -200,12 +200,12 @@ function move(...points: Point[]) {
 }
 
 function requestClose() {
-  let prevented = false;
+  let isPrevented = false;
   const event: CloseEvent = {
     preventDefault: () => {
-      prevented = true;
+      isPrevented = true;
     },
-    isPreventDefault: () => prevented,
+    isPreventDefault: () => isPrevented,
   };
   const settled = act(async () => {
     await tauri.listener!(event).catch((error: unknown) => ({ error }));

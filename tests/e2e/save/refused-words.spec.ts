@@ -309,9 +309,9 @@ for (const way of WAYS) {
         ...LONG,
         size: { width: 960, height: 600 },
       });
-      const half = what === 'разворот записан наполовину';
+      const isHalf = what === 'разворот записан наполовину';
 
-      if (half) {
+      if (isHalf) {
         await clickEdge(page, 'e_1');
         await byTestId(page, 'inspector-reverse').click();
         await expectState(page, 'dirty');
@@ -325,7 +325,7 @@ for (const way of WAYS) {
 
       const dialog = await go(page, way);
 
-      if (half) {
+      if (isHalf) {
         await byTestId(page, `${ID[way]}-save`).click();
       } else {
         await page.keyboard.press('ControlOrMeta+s');
@@ -333,9 +333,9 @@ for (const way of WAYS) {
 
       const alert = dialog.getByRole('alert');
 
-      await expect(alert).toContainText(half ? schemaPath : manifest);
+      await expect(alert).toContainText(isHalf ? schemaPath : manifest);
       await expect(dialog.getByRole('button')).toHaveText(
-        half ? ['Отмена', 'Сохранить'] : TEXTS.ru.buttons,
+        isHalf ? ['Отмена', 'Сохранить'] : TEXTS.ru.buttons,
       );
       const box = (await dialog.boundingBox())!;
 

@@ -24,8 +24,8 @@ const probe: {
   store: EditorStore | null;
   viewports: (CanvasProps['initialViewport'] | undefined)[];
   /** `.react-flow` is in the document and a hidden ancestor is on it, seen at some moment. */
-  sawHeldSheet: boolean;
-} = { store: null, viewports: [], sawHeldSheet: false };
+  hasSeenHeldSheet: boolean;
+} = { store: null, viewports: [], hasSeenHeldSheet: false };
 
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();
@@ -87,7 +87,7 @@ beforeAll(() => initI18n('en'));
 beforeEach(() => {
   probe.store = null;
   probe.viewports = [];
-  probe.sawHeldSheet = false;
+  probe.hasSeenHeldSheet = false;
 });
 afterEach(cleanup);
 

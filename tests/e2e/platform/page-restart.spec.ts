@@ -980,8 +980,8 @@ test('SSD-852 S-4 the fall comes before the project file itself is read', async 
 
 // While a window is above the list, the list does not take the focus; with the window gone the first row has it.
 type Gates = Window & {
-  __LIST__: { hold: boolean; fail: boolean; waiting: (() => void)[] };
-  __WRITES__: { refuse: boolean; waiting: (() => void)[] };
+  __LIST__: { shouldHold: boolean; shouldFail: boolean; waiting: (() => void)[] };
+  __WRITES__: { shouldRefuse: boolean; waiting: (() => void)[] };
   __BREAK_SHEET__?: boolean;
 };
 const HOLD_LIST = 'test.hold-list';
@@ -997,27 +997,27 @@ async function gates(page: Page): Promise<void> {
       const testWindow = window as unknown as Restarted & Gates;
 
       testWindow.__LIST__ = {
-        hold: sessionStorage.getItem(hold) !== null,
-        fail: sessionStorage.getItem(fail) !== null,
+        shouldHold: sessionStorage.getItem(hold) !== null,
+        shouldFail: sessionStorage.getItem(fail) !== null,
         waiting: [],
       };
-      testWindow.__WRITES__ = { refuse: false, waiting: [] };
+      testWindow.__WRITES__ = { shouldRefuse: false, waiting: [] };
       const { invoke } = testWindow.__TAURI_INTERNALS__;
 
       testWindow.__TAURI_INTERNALS__.invoke = async (command, args, init) => {
         const path = (args as { path?: unknown } | undefined)?.path;
 
         if (command === 'plugin:fs|read_dir' && typeof path === 'string' && path.startsWith(root)) {
-          if (testWindow.__LIST__.hold) {
+          if (testWindow.__LIST__.shouldHold) {
             await new Promise<void>((go) => testWindow.__LIST__.waiting.push(go));
           }
 
-          if (testWindow.__LIST__.fail) {
+          if (testWindow.__LIST__.shouldFail) {
             throw new Error(`Permission denied (os error 13): ${path}`);
           }
         }
 
-        if (command === 'write_file_atomic' && testWindow.__WRITES__.refuse) {
+        if (command === 'write_file_atomic' && testWindow.__WRITES__.shouldRefuse) {
           await new Promise<void>((go) => testWindow.__WRITES__.waiting.push(go));
 
           throw new Error('Permission denied (os error 13)');
@@ -1042,7 +1042,7 @@ async function gates(page: Page): Promise<void> {
 
 function holdList(page: Page) {
   return page.evaluate(() => {
-    (window as unknown as Gates).__LIST__.hold = true;
+    (window as unknown as Gates).__LIST__.shouldHold = true;
   });
 }
 
@@ -1056,7 +1056,7 @@ function releaseList(page: Page) {
   return page.evaluate(() => {
     const list = (window as unknown as Gates).__LIST__;
 
-    list.hold = false;
+    list.shouldHold = false;
     list.waiting.splice(0).forEach((go) => go());
   });
 }
@@ -1226,7 +1226,7 @@ test.describe('SSD-852 AC-8 the window "Changes were not saved" above the list',
     await page.evaluate(() => {
       const testWindow = window as unknown as Gates;
 
-      testWindow.__WRITES__.refuse = true;
+      testWindow.__WRITES__.shouldRefuse = true;
       testWindow.__BREAK_SHEET__ = true;
     });
     await page.locator('[data-testid=palette-item][data-node-type=service]').press('Enter');

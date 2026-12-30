@@ -291,8 +291,8 @@ describe('S-2 both commands answer as the strict schema of the form reads', () =
       const count = { ok: 0, refused: 0 };
 
       for (const part of variants(least, keys)) {
-        const reads = readContract(withList(raw, path, [part])).isKnown;
-        const expected = reads ? 'ok' : 'invalid_path';
+        const isReadable = readContract(withList(raw, path, [part])).isKnown;
+        const expected = isReadable ? 'ok' : 'invalid_path';
         const byPart = storeOf(raw);
         const byValue = storeOf(raw);
         const what = JSON.stringify(part);
@@ -301,7 +301,7 @@ describe('S-2 both commands answer as the strict schema of the form reads', () =
         expect(answer(byValue, set(path, [part])), `set ${what}`).toBe(expected);
         expect(contractOf(byPart), what).toEqual(contractOf(byValue));
         expect(readContract(contractOf(byPart)).isKnown, what).toBe(true);
-        count[reads ? 'ok' : 'refused'] += 1;
+        count[isReadable ? 'ok' : 'refused'] += 1;
       }
 
       // the control: the set holds parts of both kinds
@@ -484,12 +484,12 @@ describe('S-10 only errors depend on the form', () => {
   it.each<[string, boolean]>([
     ['http', true],
     ['x-future', false],
-  ])('errors of %s take an id alone', (form, known) => {
+  ])('errors of %s take an id alone', (form, isKnown) => {
     const store = storeOf(rawOf(form));
 
     expect(answer(store, add(['errors'], { id: 'n1' }))).toBe('ok');
     expect(contractOf(store)['errors']).toEqual([{ id: 'n1' }]);
-    expect(readContract(contractOf(store)).isKnown).toBe(known);
+    expect(readContract(contractOf(store)).isKnown).toBe(isKnown);
   });
 });
 

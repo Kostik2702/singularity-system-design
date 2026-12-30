@@ -190,7 +190,7 @@ describe('K6.8 Unicode normalisation on the real disk', () => {
 
   it('entry "schemas/café.json" (NFC); C stored with an NFD name is the same file for the reader (absent where the disk tells the names apart) and must survive open', async () => {
     const world = await createWorld('disk');
-    const folds = await foldsNames(world.adapter, world.schemas, pair);
+    const isFolding = await foldsNames(world.adapter, world.schemas, pair);
     const project = await projectWith(world, [`schemas/${nfc}.json`]);
     const id = project.manifest.schemas[0]!.id;
     const contractsPath = path.join(world.schemas, `${nfd}.contracts.json`);
@@ -198,7 +198,7 @@ describe('K6.8 Unicode normalisation on the real disk', () => {
     await fs.writeFile(contractsPath, contractsText(id));
     const before = ok(await loadContracts({ adapter: world.adapter, project }, id));
 
-    expect(before.kind).toBe(folds ? 'ours' : 'absent');
+    expect(before.kind).toBe(isFolding ? 'ours' : 'absent');
     ok(await openProject(world.adapter, world.dir));
     const after = ok(await loadContracts({ adapter: world.adapter, project }, id));
 

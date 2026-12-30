@@ -236,7 +236,7 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
     path: ContractPath;
     value: unknown;
     expected: unknown;
-    known: boolean;
+    isKnown: boolean;
   }
 
   const REMOVED_KEY_CASES: RemovedKeyCase[] = [
@@ -246,7 +246,7 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
       path: ['responsibility', 'to'],
       value: 'billing',
       expected: { to: 'billing' },
-      known: true,
+      isKnown: true,
     },
     {
       form: 'grpc',
@@ -254,7 +254,7 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
       path: ['request', 'message'],
       value: 'Req',
       expected: { message: 'Req' },
-      known: true,
+      isKnown: true,
     },
     {
       form: 'grpc',
@@ -262,7 +262,7 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
       path: ['response', 'fields'],
       value: fields,
       expected: { fields },
-      known: true,
+      isKnown: true,
     },
     {
       form: 'websocket',
@@ -270,17 +270,17 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
       path: ['message', 'name'],
       value: 'Ping',
       expected: { name: 'Ping' },
-      known: false,
+      isKnown: false,
     },
   ];
 
-  for (const { form, key, path, value, expected, known } of REMOVED_KEY_CASES) {
+  for (const { form, key, path, value, expected, isKnown } of REMOVED_KEY_CASES) {
     it(`S-7 ${form}: a missing ${key} is created by ${JSON.stringify(path)}`, () => {
       const store = storeWith(form, {}, [key]);
 
       expect(answer(store, set(path, value))).toBe('ok');
       expect(contractOf(store)[key]).toEqual(expected);
-      expect(reads(store)).toBe(known);
+      expect(reads(store)).toBe(isKnown);
     });
   }
 

@@ -108,11 +108,11 @@ async function walk(seed: number) {
   );
 
   await storage.writeText(contractsPath, good);
-  const auto = random() < 0.5;
+  const isAutosaveOn = random() < 0.5;
   const ctl = createProjectSession({
     storage,
     initial: project,
-    isAutosaveOn: () => auto,
+    isAutosaveOn: () => isAutosaveOn,
     onLeave: () => undefined,
   });
 
@@ -124,10 +124,10 @@ async function walk(seed: number) {
 
   const { store, contracts, persistence } = ctl.getSnapshot().session!;
   const stateOf = () => store.getState();
-  let pending = false;
+  let isPending = false;
   // resolves when the latest wait of a reversal is over
   let waitOver: Promise<void> = Promise.resolve();
-  let inView = false;
+  let isInView = false;
   let held: HeldCall | null = null;
   let names = 0;
   const trace: string[] = [];
@@ -135,7 +135,7 @@ async function walk(seed: number) {
     const state = stateOf();
     const where = `seed ${seed}: ${trace.join(' ')}`;
 
-    if (pending) {
+    if (isPending) {
       expect(state.contracts.kind, where).not.toBe('ready');
     }
 
@@ -177,14 +177,14 @@ async function walk(seed: number) {
     [
       'enter',
       () => {
-        inView = true;
+        isInView = true;
         void contracts.enter().catch(() => undefined);
       },
     ],
     [
       'leave',
       () => {
-        if (!inView) {
+        if (!isInView) {
           return;
         }
 
@@ -197,7 +197,7 @@ async function walk(seed: number) {
           seen.leavesWithSteps += 1;
         }
 
-        inView = false;
+        isInView = false;
         contracts.leave();
 
         if (state.contracts.kind === 'ready' && stateOf().contracts.kind === 'unloaded') {
@@ -208,7 +208,7 @@ async function walk(seed: number) {
     [
       'retry',
       () => {
-        if (inView) {
+        if (isInView) {
           void contracts.retry().catch(() => undefined);
         }
       },
@@ -233,7 +233,7 @@ async function walk(seed: number) {
             ? (phase.doc.edges['e1']?.[0] as { id: string } | undefined)
             : undefined;
 
-        if (inView && contractsFile) {
+        if (isInView && contractsFile) {
           stateOf().dispatch({
             type: 'removeContract',
             edgeId: 'e1',
@@ -253,7 +253,7 @@ async function walk(seed: number) {
     [
       'del',
       () => {
-        if (!inView && random() < 0.3) {
+        if (!isInView && random() < 0.3) {
           stateOf().dispatch({ type: 'removeEdges', ids: ['e1'] });
         }
       },
@@ -261,7 +261,7 @@ async function walk(seed: number) {
     [
       'undo',
       () => {
-        if (!pending && stateOf().canUndo) {
+        if (!isPending && stateOf().canUndo) {
           stateOf().undo();
 
           if (stateOf().redoScope?.kind !== 'schema') {
@@ -273,7 +273,7 @@ async function walk(seed: number) {
     [
       'redo',
       () => {
-        if (!pending && stateOf().canRedo) {
+        if (!isPending && stateOf().canRedo) {
           stateOf().redo();
         }
       },
@@ -318,7 +318,7 @@ async function walk(seed: number) {
     [
       'reverse',
       () => {
-        if (inView || pending) {
+        if (isInView || isPending) {
           return;
         }
 
@@ -338,7 +338,7 @@ async function walk(seed: number) {
           return void step(stateOf().contracts);
         }
 
-        pending = true;
+        isPending = true;
         seen.waits += 1;
 
         if (stateOf().canUndo || stateOf().canRedo) {
@@ -348,13 +348,13 @@ async function walk(seed: number) {
         waitOver = new Promise((over) => {
           void contracts
             .withContracts(step)
-            .then((renderer) => {
-              if (renderer === null) {
+            .then((isApplied) => {
+              if (isApplied === null) {
                 seen.nulls += 1;
               }
             })
             .finally(() => {
-              pending = false;
+              isPending = false;
               over();
             });
         });
@@ -383,7 +383,7 @@ async function walk(seed: number) {
     await tick();
     check();
 
-    if (random() < 0.1 && !pending) {
+    if (random() < 0.1 && !isPending) {
       drain();
     }
   }
@@ -396,7 +396,7 @@ async function walk(seed: number) {
     await tick();
   }
 
-  expect(pending, `seed ${seed}: the wait ended`).toBe(false);
+  expect(isPending, `seed ${seed}: the wait ended`).toBe(false);
   check();
   drain();
   storage.clearFailures();

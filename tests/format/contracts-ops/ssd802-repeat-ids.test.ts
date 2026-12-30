@@ -707,9 +707,9 @@ describe('SSD-802 S-14: запись с другим составом - друг
 function changed(before: ContractsFile, after: ContractsFile): string[] {
   return Object.keys(before.edges).flatMap((edgeId) =>
     before.edges[edgeId]!.flatMap((contract, i) => {
-      const same = JSON.stringify(contract) === JSON.stringify(after.edges[edgeId]![i]);
+      const isSame = JSON.stringify(contract) === JSON.stringify(after.edges[edgeId]![i]);
 
-      return same ? [] : [`${edgeId}[${i}]`];
+      return isSame ? [] : [`${edgeId}[${i}]`];
     }),
   );
 }

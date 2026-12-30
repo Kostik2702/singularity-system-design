@@ -19,21 +19,21 @@ export type { Kind } from '@tests/storage/other-branch/support';
 
 export const SHARED = 'schemas/x.json';
 export const PLACE = 'schemas/x.contracts.json';
-export const SCHEMA_X: Seed = { id: 'sch_x', name: 'Заказы', file: SHARED, contracts: false };
+export const SCHEMA_X: Seed = { id: 'sch_x', name: 'Заказы', file: SHARED, hasContracts: false };
 export const SCHEMA_Z: Seed = {
   id: 'sch_z',
   name: 'Доставка',
   file: 'schemas/z.json',
-  contracts: false,
+  hasContracts: false,
 };
-export const SCHEMA_Y: Seed = { id: 'sch_y', name: 'Оплата', file: SHARED, contracts: false };
+export const SCHEMA_Y: Seed = { id: 'sch_y', name: 'Оплата', file: SHARED, hasContracts: false };
 /** One more schema with an id and a file of its own. */
 export function createSeed(id: string, name: string, file = `schemas/${id}.json`): Seed {
   return {
     id,
     name,
     file,
-    contracts: false,
+    hasContracts: false,
   };
 }
 

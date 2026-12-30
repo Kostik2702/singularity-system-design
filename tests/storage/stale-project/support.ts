@@ -415,7 +415,7 @@ export interface Seed {
   name: string;
   file: string;
   /** Without contracts when false. */
-  contracts?: boolean;
+  hasContracts?: boolean;
   more?: Record<string, unknown>;
 }
 export const SCHEMA_X: Seed = { id: 'sch_x', name: 'x', file: 'schemas/x.json' };
@@ -450,7 +450,7 @@ export async function makeWorld(
     await inner.mkdir(world.path(seed.file.split('/').slice(0, -1).join('/')));
     await world.put(seed.file, toJsonText(schemaOf(seed.id, seed.name)));
 
-    if (seed.contracts !== false) {
+    if (seed.hasContracts !== false) {
       await world.put(contractsFileOf(seed.file), toJsonText(contractsOf(seed.id)));
     }
   }

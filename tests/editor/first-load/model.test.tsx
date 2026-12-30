@@ -923,9 +923,9 @@ function expectAllEnded(model: Model) {
 
   expect(problems[0], problems[0]).toBeUndefined();
   expect(
-    { pending: pending.size, busy: isBusy, loading: isLoading, parked: parked.length },
+    { pending: pending.size, isBusy, isLoading, parked: parked.length },
     say(model, 'something never ended'),
-  ).toEqual({ pending: 0, busy: false, loading: false, parked: 0 });
+  ).toEqual({ pending: 0, isBusy: false, isLoading: false, parked: 0 });
 }
 
 function expectDeletedGone(model: Model) {

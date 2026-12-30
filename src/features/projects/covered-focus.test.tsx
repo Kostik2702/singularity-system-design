@@ -19,9 +19,9 @@ it('takes no focus while a window is above it, and takes it once the window is g
 
   await createProject(storage, { root: ROOT, name: 'Alpha' });
   const value = fakeAppContext({ storage, projectsRoot: ROOT });
-  const view = (covered: boolean) => (
+  const view = (isCovered: boolean) => (
     <AppContextProvider value={value}>
-      <ProjectsScreen onOpen={vi.fn()} isCovered={covered} />
+      <ProjectsScreen onOpen={vi.fn()} isCovered={isCovered} />
     </AppContextProvider>
   );
   const { rerender } = render(view(true));

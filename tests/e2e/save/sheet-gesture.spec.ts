@@ -78,7 +78,7 @@ function createManualWorld(page: Page, what: Thing = 'node'): Promise<void> {
 }
 
 async function buildWorld(page: Page, { isAutosaveOn, what }: World): Promise<void> {
-  await start(page, { autosave: isAutosaveOn, edge: what !== 'link', total: 3 });
+  await start(page, { autosave: isAutosaveOn, hasEdge: what !== 'link', total: 3 });
 
   if (what === 'bend') {
     await page.evaluate(() => {
@@ -569,10 +569,10 @@ test.describe('S-5: ожидание кончается отпусканием, 
       }
     });
     const gesture = await held(page);
-    const lose = (on: boolean) =>
-      page.evaluate((value) => {
-        (window as unknown as { __LOSE__?: boolean }).__LOSE__ = value;
-      }, on);
+    const lose = (shouldLose: boolean) =>
+      page.evaluate((shouldLose) => {
+        (window as unknown as { __LOSE__?: boolean }).__LOSE__ = shouldLose;
+      }, shouldLose);
 
     await choose(page, DIAGRAM_TWO);
     await lose(true);
@@ -922,7 +922,7 @@ test.describe('начатое клавишей во время ожидания:
     await quiet(page);
   });
   test('«⇄ Развернуть»: связь и её контракт развёрнуты на диске, потом Y', async ({ page }) => {
-    await start(page, { contract: true, total: 3 });
+    await start(page, { hasContract: true, total: 3 });
     await selectEdge(page, 'Alpha', 'Beta');
     const asked = await countDialogs(page);
     const ends = async () =>

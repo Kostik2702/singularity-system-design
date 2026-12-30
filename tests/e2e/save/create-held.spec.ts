@@ -104,10 +104,10 @@ function always(frames: { open: string }[], open: string) {
 
 /** The field was on screen and focused in every frame, over the same diagram. */
 function expectFieldHeld(
-  frames: { value: string | null; focused: boolean; open: string }[],
+  frames: { value: string | null; isFocused: boolean; open: string }[],
   open: string,
 ) {
-  expect(frames.filter((frame) => frame.value === null || !frame.focused)).toEqual([]);
+  expect(frames.filter((frame) => frame.value === null || !frame.isFocused)).toEqual([]);
   always(frames, open);
 }
 
@@ -188,7 +188,7 @@ for (const row of [
   test(`S-1: ${row.screen}, ${row.disk}, начато ${row.by}: поле и буквы на месте`, async ({
     page,
   }) => {
-    const reading = row.screen === 'A ещё читается';
+    const isReading = row.screen === 'A ещё читается';
 
     await openScreen(page, row.screen);
 
@@ -198,7 +198,7 @@ for (const row of [
 
     if (row.disk === 'без задержки') {
       await slow(page, 0);
-    } else if (!reading) {
+    } else if (!isReading) {
       await hold(page);
     }
 
@@ -212,7 +212,7 @@ for (const row of [
     await expectFieldOf(page, row.who);
     const seen = await watch(page);
 
-    if (row.disk === 'медленно' && !reading) {
+    if (row.disk === 'медленно' && !isReading) {
       await waitParked(page);
       expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X]);
       await release(page);
@@ -224,7 +224,7 @@ for (const row of [
     expectFieldHeld(frames, before);
     expect(new Set(frames.map((frame) => frame.top)).size).toBe(1);
 
-    if (reading) {
+    if (isReading) {
       expect(await calls(page)).toContainEqual(expect.stringMatching(first));
     }
 
@@ -235,7 +235,7 @@ for (const row of [
 
     await expectWrittenOnce(page, { list, file });
 
-    if (reading) {
+    if (isReading) {
       await release(page);
     }
 
@@ -259,7 +259,7 @@ test('S-1: длинный список прокручен: колонка под
   const frames = await seen();
 
   expect(frames).toEqual([
-    { value: 'Нов', focused: true, open: DIAGRAM_ONE, window: '', top: frames[0]!.top },
+    { value: 'Нов', isFocused: true, open: DIAGRAM_ONE, window: '', top: frames[0]!.top },
   ]);
   expect(frames[0]!.top).toBeGreaterThan(50);
 });
@@ -308,9 +308,9 @@ for (const speed of ['без задержки', 'медленно']) {
     },
   ] as const) {
     test(`S-2: ${row.screen}, корзина у ${row.who}, ${row.say}, ${speed}`, async ({ page }) => {
-      const reading = row.screen === 'A ещё читается';
+      const isReading = row.screen === 'A ещё читается';
 
-      if (reading) {
+      if (isReading) {
         await openWhileRead(page);
       } else {
         await (row.screen === 'открыта X' ? openSecond : openBroken)(page);
@@ -318,7 +318,7 @@ for (const speed of ['без задержки', 'медленно']) {
 
       const before = await openOrNone(page);
 
-      if (!reading) {
+      if (!isReading) {
         await (speed === 'медленно' ? hold(page) : slow(page, 0));
       }
 
@@ -327,7 +327,7 @@ for (const speed of ['без задержки', 'медленно']) {
       await expectQuestionAbout(page, row.who);
       const seen = await watch(page);
 
-      if (speed === 'медленно' && !reading) {
+      if (speed === 'медленно' && !isReading) {
         await waitParked(page);
         await release(page);
       }
@@ -344,7 +344,7 @@ for (const speed of ['без задержки', 'медленно']) {
       await expect(dialogs(page)).toHaveCount(0);
       await settled(page, [...row.list]);
 
-      if (reading) {
+      if (isReading) {
         await release(page);
       }
 
@@ -692,7 +692,7 @@ test('S-4: удалили B и печатают имя A дольше удале
   await pause(page, 400);
   await page.keyboard.press('Backspace');
   await page.keyboard.type('вое имя', { delay: 60 });
-  expect((await seen()).filter((frame) => frame.value === null || !frame.focused)).toEqual([]);
+  expect((await seen()).filter((frame) => frame.value === null || !frame.isFocused)).toEqual([]);
   await page.keyboard.press('Enter');
   await settled(page, ['Новое имя', DIAGRAM_X, Z4]);
   expect(await namesEver(page)).not.toContain('Нов');
@@ -998,9 +998,9 @@ async function expectSavedByKey(page: Page): Promise<void> {
 for (const [name, row] of Object.entries(S6)) {
   test(`S-6: X не сохранена, ${name}`, async ({ page }) => {
     await start(page, { autosave: false });
-    const writing = name.includes('Ctrl+S');
+    const isWriting = name.includes('Ctrl+S');
 
-    if (writing) {
+    if (isWriting) {
       await beginWrite(page);
     }
 
@@ -1024,14 +1024,14 @@ for (const [name, row] of Object.entries(S6)) {
 
     expect(await openName(page)).toBe(DIAGRAM_ONE);
     // a Ctrl+S save runs while there is something to write, so it takes the later edit even without «+»
-    const taken = writing && !name.includes('откажет');
+    const isTaken = isWriting && !name.includes('откажет');
 
     const stateAfter = () => {
-      if (taken) {
+      if (isTaken) {
         return 'saved';
       }
 
-      if (writing) {
+      if (isWriting) {
         return 'error';
       }
 
@@ -1041,7 +1041,7 @@ for (const [name, row] of Object.entries(S6)) {
     const state = stateAfter();
 
     await expect(status(page)).toHaveAttribute('data-state', state);
-    expect(await typesIn(page, DIAGRAM_ONE)).toEqual(taken ? [...TWO, 'queue'] : TWO);
+    expect(await typesIn(page, DIAGRAM_ONE)).toEqual(isTaken ? [...TWO, 'queue'] : TWO);
     await expectSavedByKey(page);
   });
 }
@@ -1205,7 +1205,7 @@ function oneField(page: Page) {
 const S13: Record<
   string,
   {
-    refused?: true;
+    isRefused?: true;
     act(page: Page): Promise<unknown>;
     then(page: Page): Promise<unknown>;
     open?: string;
@@ -1250,7 +1250,7 @@ const S13: Record<
     open: OTHER_DIAGRAM_ONE,
   },
   'создание откажет, «+»': {
-    refused: true,
+    isRefused: true,
     act: (page) => pressPlus(page),
     then: async (page) => {
       await expect(bar(page)).toHaveCount(1);
@@ -1260,7 +1260,7 @@ const S13: Record<
     },
   },
   'создание откажет, карандаш у A, «+»': {
-    refused: true,
+    isRefused: true,
     act: async (page) => (await pencil(page, OTHER_DIAGRAM_ONE), await pressPlus(page)),
     then: async (page) => {
       await expect(bar(page)).toHaveCount(1);
@@ -1275,7 +1275,7 @@ for (const [name, row] of Object.entries(S13)) {
   test(`S-13: ${name}: действует последнее, лишней схемы нет`, async ({ page }) => {
     await openSecond(page);
 
-    if (row.refused) {
+    if (row.isRefused) {
       await failNextWrite(page);
     }
 
@@ -1283,11 +1283,11 @@ for (const [name, row] of Object.entries(S13)) {
     await plusEnter(page);
     await row.act(page);
     await release(page);
-    const list = row.refused
+    const list = row.isRefused
       ? [OTHER_DIAGRAM_ONE, DIAGRAM_X]
       : [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE];
 
-    if (!row.refused) {
+    if (!row.isRefused) {
       await settled(page, list);
     }
 
@@ -1366,8 +1366,8 @@ const S10: Record<
     added: string[];
     into?: 'Z';
     begun: 'field' | 'window' | 'next' | '';
-    drag?: true;
-    renamed?: true;
+    isDragged?: true;
+    isRenamed?: true;
   }
 > = {
   'Queue, поле имени A': {
@@ -1399,7 +1399,7 @@ const S10: Record<
     },
     added: ['queue'],
     begun: 'window',
-    drag: true,
+    isDragged: true,
   },
   'Queue, окно экспорта': {
     act: async (page) => {
@@ -1414,13 +1414,13 @@ const S10: Record<
     act: async (page) => (await queue(page), await enterName(page, DIAGRAM_TWO)),
     added: ['queue'],
     begun: '',
-    renamed: true,
+    isRenamed: true,
   },
   'поле имени A, набрали «Нов», Queue': {
     act: async (page) => (await rename(page, { from: DIAGRAM_TWO, to: 'Нов' }), await queue(page)),
     added: ['queue'],
     begun: '',
-    renamed: true,
+    isRenamed: true,
   },
   'второй «+», Queue': {
     act: async (page) => (await pressPlus(page), await queue(page)),
@@ -1474,7 +1474,7 @@ for (const [name, row] of Object.entries(S10)) {
     await start(page);
     await hold(page);
 
-    if (row.drag) {
+    if (row.isDragged) {
       await plusOpen(page);
     } else {
       await plusEnter(page);
@@ -1485,7 +1485,7 @@ for (const [name, row] of Object.entries(S10)) {
     await waitParked(page);
     expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
     await release(page);
-    const list = [DIAGRAM_ONE, row.renamed ? 'Нов' : DIAGRAM_TWO, DIAGRAM_THREE];
+    const list = [DIAGRAM_ONE, row.isRenamed ? 'Нов' : DIAGRAM_TWO, DIAGRAM_THREE];
 
     await settled(page, list);
     const mine = [...TWO, ...row.added].sort();
@@ -1505,7 +1505,7 @@ for (const [name, row] of Object.entries(S10)) {
     await expect(dialogs(page)).toHaveCount(0);
     await expect(field(page)).toHaveCount(0);
 
-    if (row.drag) {
+    if (row.isDragged) {
       await under(page, 'queue', at as Point);
     } else {
       await expectPutMidSheet(page);

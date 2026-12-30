@@ -88,9 +88,9 @@ interface Start {
   setting?: Language;
   answers?: Partial<Record<Pack, Answer>>;
   /** The storage is refused, so the app cannot start. */
-  broken?: boolean;
+  isBroken?: boolean;
   /** The page before this one fell with a project open. */
-  fell?: boolean;
+  hasFallen?: boolean;
   query?: string;
 }
 
@@ -148,7 +148,7 @@ async function start(page: Page, options: Start = {}): Promise<App> {
     });
   }
 
-  await fakeTauri(page, options.broken ? { settings: 'fail' } : {});
+  await fakeTauri(page, options.isBroken ? { settings: 'fail' } : {});
   const files: Record<string, string> = {
     [`${PROJECT_DIR}/project.json`]: JSON.stringify({
       formatVersion: 1,
@@ -237,7 +237,7 @@ async function start(page: Page, options: Start = {}): Promise<App> {
         attributes: true,
       });
     },
-    [files, options.fell ? PROJECT_DIR : ''] as const,
+    [files, options.hasFallen ? PROJECT_DIR : ''] as const,
   );
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${APP_URL}${options.query ?? ''}`);
@@ -663,7 +663,7 @@ test.describe('the messages of the start are in the language of the system', () 
     test.describe(locale, () => {
       test.use({ locale });
       test('the app has not started', async ({ page }) => {
-        await start(page, { broken: true });
+        await start(page, { isBroken: true });
         await expect(page.getByRole('alert')).toContainText(FAILED[language]);
         await expect(page.locator('html')).toHaveAttribute('lang', language);
 
@@ -672,7 +672,7 @@ test.describe('the messages of the start are in the language of the system', () 
         }
       });
       test('the page before has fallen (SSD-852)', async ({ page }) => {
-        await start(page, { fell: true });
+        await start(page, { hasFallen: true });
         await expect(page.getByRole('dialog', { name: FELL[language], exact: true })).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('lang', language);
 

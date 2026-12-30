@@ -64,7 +64,7 @@ async function leaveAndSave(world: World) {
 }
 
 /** An edit of the sheet, the way out with "save", the write of `path` refused until `clearFailures`. */
-async function refused(options: WorldOptions = { beta: true }, path?: (world: World) => string) {
+async function refused(options: WorldOptions = { hasBeta: true }, path?: (world: World) => string) {
   const world = await createWorld(options);
 
   moveNode(world, 40);
@@ -130,7 +130,7 @@ describe('S-1: written or undone, the notice goes by itself', () => {
   });
 
   it('Y opened after X, a save', async () => {
-    const world = await createWorld({ beta: true });
+    const world = await createWorld({ hasBeta: true });
 
     world.session.select(world.betaId);
     await settleAll();
@@ -190,7 +190,7 @@ describe('S-4: not everything is written, the notice stays', () => {
   ];
 
   it.each(rows)('%s', async (_label, pathOf, action) => {
-    const world = await createWorld({ beta: true });
+    const world = await createWorld({ hasBeta: true });
 
     await world.open().contracts.enter();
     moveNode(world, 40);
@@ -353,7 +353,7 @@ describe('S-7: a save that passes leaves another notice', () => {
   ];
 
   it.each(failures)('%s failed', async (_label, kind, fail) => {
-    const world = await createWorld({ beta: true });
+    const world = await createWorld({ hasBeta: true });
 
     await fail(world);
     await settleAll();
@@ -458,7 +458,7 @@ describe('S-8: the storage is touched as before the change', () => {
 // writes tells the screen once (the new date of the record in project.json), an edit tells it nothing.
 describe('the screen is told nothing more', () => {
   it('no notice: an edit tells nothing, a save tells once', async () => {
-    const world = await createWorld({ beta: true });
+    const world = await createWorld({ hasBeta: true });
     const listener = vi.fn();
 
     world.session.subscribe(listener);

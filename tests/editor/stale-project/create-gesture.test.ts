@@ -275,14 +275,14 @@ it('S-5 a type chosen while X is written before the creation goes to Z', async (
   const stage = await createWorld({ autosave: true });
 
   shift(stage);
-  let kept = false;
+  let isKept = false;
 
   stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, () => {
-    kept = choose(stage);
+    isKept = choose(stage);
   });
   void stage.session.create('new');
   await pass(50);
-  expect(kept).toBe(true);
+  expect(isKept).toBe(true);
   expect([openName(stage), types(stage)]).toEqual(['new', ['queue']]);
   expect((await onDisk(stage)).place).toEqual(P1);
   expect(await typesIn(stage, SCHEMA_X.file)).toEqual(OF_X);
@@ -328,11 +328,11 @@ it.each([
   act(stage);
   mouse.release();
   await pass(10);
-  const stays = _ === 'an edit of the sheet';
+  const shouldStay = _ === 'an edit of the sheet';
 
-  expect(asked()).toBe(stays ? 0 : 1);
+  expect(asked()).toBe(shouldStay ? 0 : 1);
 
-  if (!stays) {
+  if (!shouldStay) {
     return stage.session.answerLeave('cancel');
   }
 
@@ -547,10 +547,10 @@ describe('S-26, S-30 the journal of the storage', () => {
     'a type dragged after "+", %s: X is written only for its own edit, Z once more for the node',
     async (name) => {
       const stage = await createWorld({ autosave: true });
-      const other = name !== 'X is saved';
+      const isOther = name !== 'X is saved';
       const textX = await stage.world.get(SCHEMA_X.file);
 
-      if (other) {
+      if (isOther) {
         shift(stage);
       }
 
@@ -563,14 +563,14 @@ describe('S-26, S-30 the journal of the storage', () => {
       expect(choose(stage)).toBe(true);
       send('dragend');
       await pass(3000);
-      const before = other ? sheetWriteLog(SCHEMA_X.file) : [];
+      const before = isOther ? sheetWriteLog(SCHEMA_X.file) : [];
 
       expect(stage.calls()).toEqual([...before, ...CREATE, ...sheetWriteLog(NEW)]);
       expect(await typesIn(stage, NEW)).toEqual(['queue']);
       expect(await typesIn(stage, SCHEMA_X.file)).toEqual(OF_X);
-      expect((await onDisk(stage)).place).toEqual(other ? P1 : P0);
+      expect((await onDisk(stage)).place).toEqual(isOther ? P1 : P0);
 
-      if (!other) {
+      if (!isOther) {
         expect(await stage.world.get(SCHEMA_X.file)).toBe(textX);
       }
 
@@ -694,30 +694,33 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
 });
 
 describe('FR-11 the window is closed right after a renaming by a press outside', () => {
-  it.each([true, false])('autosave %s: the node is written, or it is asked about', async (auto) => {
-    const stage = await createWorld({ autosave: auto });
-    const { guard, close } = guardOf(stage, { isAutosaveOn: auto });
+  it.each([true, false])(
+    'autosave %s: the node is written, or it is asked about',
+    async (isAutosaveOn) => {
+      const stage = await createWorld({ autosave: isAutosaveOn });
+      const { guard, close } = guardOf(stage, { isAutosaveOn });
 
-    mouse.press();
-    void stage.session.rename(SCHEMA_X.id, 'renamed');
-    await pass(100);
-    expect(choose(stage), 'the write is over, the button is still down').toBe(true);
-    const closing = close();
-
-    mouse.release();
-    await pass(100);
-
-    if (!auto) {
-      expect(guard.getState().open).toBe(true);
-      expect(types(stage)).toEqual([...OF_X, 'queue']);
-      guard.answer('save');
+      mouse.press();
+      void stage.session.rename(SCHEMA_X.id, 'renamed');
       await pass(100);
-    }
+      expect(choose(stage), 'the write is over, the button is still down').toBe(true);
+      const closing = close();
 
-    await closing.done;
-    expect(closing.stopped()).toBe(false);
-    expect(await typesIn(stage, SCHEMA_X.file)).toEqual([...OF_X, 'queue']);
-  });
+      mouse.release();
+      await pass(100);
+
+      if (!isAutosaveOn) {
+        expect(guard.getState().open).toBe(true);
+        expect(types(stage)).toEqual([...OF_X, 'queue']);
+        guard.answer('save');
+        await pass(100);
+      }
+
+      await closing.done;
+      expect(closing.stopped()).toBe(false);
+      expect(await typesIn(stage, SCHEMA_X.file)).toEqual([...OF_X, 'queue']);
+    },
+  );
 });
 
 describe('FR-7 no autosave, the press that began the creation went to "Save"', () => {
@@ -733,14 +736,14 @@ describe('FR-7 no autosave, the press that began the creation went to "Save"', (
 
     shift(stage);
     const asked = questions(stage);
-    let first = true;
+    let isFirst = true;
 
     stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, async () => {
-      if (!first) {
+      if (!isFirst) {
         return;
       }
 
-      first = false;
+      isFirst = false;
       await new Promise((resolve) => setTimeout(resolve, ms));
 
       if (refused) {

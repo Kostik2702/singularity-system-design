@@ -230,7 +230,9 @@ const REFUSALS: Record<string, (stage: Stage) => void> = {
 describe('S-2 the return is refused: X stays open', () => {
   it.each(
     WAYS.flatMap((way) =>
-      AUTOSAVE.flatMap((auto) => Object.keys(REFUSALS).map((what) => [way, auto, what] as const)),
+      AUTOSAVE.flatMap((isAutosaveOn) =>
+        Object.keys(REFUSALS).map((what) => [way, isAutosaveOn, what] as const),
+      ),
     ),
   )('%s, autosave %s, %s', async (way, autosave, what) => {
     const stage = await lost(autosave);
@@ -280,16 +282,19 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
 
   it.each(
     REFUSED_OUTS.map(
-      ([autosave, what, out, always]) =>
-        [`autosave ${autosave}, before the refusal: ${what}`, { autosave, out, always }] as const,
+      ([autosave, what, out, isRefusedForGood]) =>
+        [
+          `autosave ${autosave}, before the refusal: ${what}`,
+          { autosave, out, isRefusedForGood },
+        ] as const,
     ),
-  )('%s', async (_name, { autosave, out, always }) => {
+  )('%s', async (_name, { autosave, out, isRefusedForGood }) => {
     const stage = await lost(autosave);
     const { write, old } = await standing(stage, 'create');
 
     out(stage);
 
-    if (always) {
+    if (isRefusedForGood) {
       stage.storage.break('writeText', CONTRACTS_PATH_X);
     }
 
@@ -346,7 +351,7 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
     stage.session.answerLeave('discard');
   };
 
-  it.each(WAYS.flatMap((way) => AUTOSAVE.map((auto) => [way, auto] as const)))(
+  it.each(WAYS.flatMap((way) => AUTOSAVE.map((isAutosaveOn) => [way, isAutosaveOn] as const)))(
     'an edit refused, %s, autosave %s',
     async (way, autosave) => {
       const stage = await createRoom({ autosave });
@@ -363,7 +368,7 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
       expect(await stage.titleOnDisk()).toBe('loaded');
     },
   );
-  it.each(WAYS.flatMap((way) => AUTOSAVE.map((auto) => [way, auto] as const)))(
+  it.each(WAYS.flatMap((way) => AUTOSAVE.map((isAutosaveOn) => [way, isAutosaveOn] as const)))(
     'the return refused in the middle of %s, the same way again, autosave %s',
     async (way, autosave) => {
       const stage = await lost(autosave);
@@ -393,25 +398,28 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
   it.each<[Way, boolean]>([
     ['create', false],
     ['select', true],
-  ])('%s, another project lies in the folder: to the projects, autosave %s', async (way, auto) => {
-    const stage = await lost(auto);
-    const old = stage.open();
-    const other = async () => {
-      const raw = JSON.parse(await stage.world.get(MANIFEST)) as object;
+  ])(
+    '%s, another project lies in the folder: to the projects, autosave %s',
+    async (way, isAutosaveOn) => {
+      const stage = await lost(isAutosaveOn);
+      const old = stage.open();
+      const other = async () => {
+        const raw = JSON.parse(await stage.world.get(MANIFEST)) as object;
 
-      await stage.world.put(MANIFEST, JSON.stringify({ ...raw, id: 'p_other', name: 'Other' }));
-    };
+        await stage.world.put(MANIFEST, JSON.stringify({ ...raw, id: 'p_other', name: 'Other' }));
+      };
 
-    go(stage, way, () => {
-      stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, other);
-      void stage.save();
-    });
-    await idle(stage);
-    kept(stage, old);
-    stage.session.leave();
-    await answered(stage);
-    await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
-  });
+      go(stage, way, () => {
+        stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, other);
+        void stage.save();
+      });
+      await idle(stage);
+      kept(stage, old);
+      stage.session.leave();
+      await answered(stage);
+      await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+    },
+  );
 });
 
 it.each(AUTOSAVE)(
@@ -524,17 +532,17 @@ describe('S-7 the return hangs and the window is closed', () => {
       const { write } = await standing(stage, way);
       const { guard, close } = guardOf(stage);
       const closing = close();
-      let closed = false;
+      let isClosed = false;
 
       void closing.done.then(() => {
-        closed = true;
+        isClosed = true;
       });
       await nap(5200);
       expect(guard.getState()).toMatchObject({ open: true, kind: 'slow' });
-      expect(closed).toBe(false);
+      expect(isClosed).toBe(false);
       guard.answer(answer);
       await nap();
-      expect(closed).toBe(answer === 'discard');
+      expect(isClosed).toBe(answer === 'discard');
       write.pass();
       await closing.done;
       expect(closing.stopped()).toBe(false);

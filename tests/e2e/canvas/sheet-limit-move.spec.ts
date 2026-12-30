@@ -141,7 +141,7 @@ test.describe('S-1 мышью дальше границы не уведёшь', 
 });
 
 test.describe('S-2 клавиши у границы', () => {
-  for (const [kind, from, key, to, step] of [
+  for (const [kind, from, key, to, hasStep] of [
     ['узел', 7980, 'ArrowRight', 7992, true],
     ['узел', 7992, 'ArrowRight', 7992, false],
     ['узел', 7968, 'Shift+ArrowRight', 7992, true],
@@ -151,7 +151,7 @@ test.describe('S-2 клавиши у границы', () => {
     ['излом', 7992, 'Shift+ArrowRight', 7992, false],
     ['излом', -7968, 'Shift+ArrowLeft', -7992, true],
   ] as ['узел' | 'излом', number, string, number, boolean][]) {
-    test(`${kind} на ${from}, ${key}: ${to}, ${step ? 'один шаг' : 'без шага'}`, async ({
+    test(`${kind} на ${from}, ${key}: ${to}, ${hasStep ? 'один шаг' : 'без шага'}`, async ({
       page,
     }) => {
       const start = { x: from, y: 0 };
@@ -174,7 +174,7 @@ test.describe('S-2 клавиши у границы', () => {
       await page.keyboard.press(key);
       await stands(to);
 
-      if (step) {
+      if (hasStep) {
         await undoOnly(page);
         await stands(from);
 

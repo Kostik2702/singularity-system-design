@@ -328,14 +328,14 @@ describe('S-8 a document without contracts', () => {
 });
 
 describe('S-9 an edge is reversed, nothing is saved, and the record comes back', () => {
-  it.each([true, false])('undone: %s', async (back) => {
+  it.each([true, false])('undone: %s', async (isUndone) => {
     const stage = await three();
 
     await takeOut(stage, [CONTRACTS_PATH_X]);
     stage.reverse();
     await ACTIONS['renames X']!(stage);
 
-    if (back) {
+    if (isUndone) {
       undo(stage);
     }
 
@@ -348,12 +348,12 @@ describe('S-9 an edge is reversed, nothing is saved, and the record comes back',
     await stage.save();
     expect(stage.status()).toBe('saved');
     expect(allWrites(stage, from)).toEqual(
-      (back
+      (isUndone
         ? [CONTRACTS_PATH_X, MANIFEST]
         : [CONTRACTS_PATH_X, MANIFEST, SCHEMA_X.file, MANIFEST]
       ).map((file) => `writeText ${file}`),
     );
-    expect(await pairAt(stage, SCHEMA_X.file)).toEqual(back ? FORWARD : REVERSED);
+    expect(await pairAt(stage, SCHEMA_X.file)).toEqual(isUndone ? FORWARD : REVERSED);
   });
   it('undone, refused, and X goes again: still no half of a reversal, "Don’t save" lets out', async () => {
     const stage = await three();
@@ -444,15 +444,15 @@ describe('S-10 a way out instead of the save', () => {
   it('the window is closed at once with the autosave on: no question, the contracts are there', async () => {
     const stage = await undone({ autosave: true });
     const { guard, close } = guardOf(stage, { isAutosaveOn: true });
-    let asked = false;
+    let isAsked = false;
 
     guard.subscribe(() => {
-      asked ||= guard.getState().open;
+      isAsked ||= guard.getState().open;
     });
     const closing = close();
 
     await closing.done;
-    expect(asked).toBe(false);
+    expect(isAsked).toBe(false);
     expect(closing.stopped()).toBe(false);
     expect(await stage.titleOnDisk()).toBe('loaded');
   });
@@ -532,32 +532,35 @@ describe('S-12 no schema was lost', () => {
 });
 
 describe('the mark ends with the write, and moves with X', () => {
-  it.each([false, true])('X got the new place x-2.json, other contracts there: %s', async (lie) => {
-    const stage = await three();
-    const sheet = await stage.world.get(SCHEMA_X.file);
-    const { idY } = await namesake(stage.world);
-    const ofY = await stage.world.get(CONTRACTS_PATH_X);
+  it.each([false, true])(
+    'X got the new place x-2.json, other contracts there: %s',
+    async (isLying) => {
+      const stage = await three();
+      const sheet = await stage.world.get(SCHEMA_X.file);
+      const { idY } = await namesake(stage.world);
+      const ofY = await stage.world.get(CONTRACTS_PATH_X);
 
-    stage.retitle('t1');
-    await ACTIONS['deletes D']!(stage);
-    await stage.world.put('schemas/x-2.json', sheet);
-    const contractsPath = contractsFileOf('schemas/x-2.json');
+      stage.retitle('t1');
+      await ACTIONS['deletes D']!(stage);
+      await stage.world.put('schemas/x-2.json', sheet);
+      const contractsPath = contractsFileOf('schemas/x-2.json');
 
-    if (lie) {
-      await stage.world.put(contractsPath, mine('theirs'));
-    }
+      if (isLying) {
+        await stage.world.put(contractsPath, mine('theirs'));
+      }
 
-    expect(await ACTIONS['renames X']!(stage)).toEqual({ ok: true });
-    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe('schemas/x-2.json');
-    undo(stage);
-    expect(stage.status()).toBe('dirty');
-    await stage.save();
-    expect(stage.status()).toBe('saved');
-    expect(await stage.titleOnDisk(contractsPath)).toBe('loaded');
-    expect(await copied(stage)).toEqual(lie ? [mine('theirs')] : []);
-    expect(await stage.world.fileOf(idY)).toBe(SCHEMA_X.file);
-    expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(ofY);
-  });
+      expect(await ACTIONS['renames X']!(stage)).toEqual({ ok: true });
+      expect(await stage.world.fileOf(SCHEMA_X.id)).toBe('schemas/x-2.json');
+      undo(stage);
+      expect(stage.status()).toBe('dirty');
+      await stage.save();
+      expect(stage.status()).toBe('saved');
+      expect(await stage.titleOnDisk(contractsPath)).toBe('loaded');
+      expect(await copied(stage)).toEqual(isLying ? [mine('theirs')] : []);
+      expect(await stage.world.fileOf(idY)).toBe(SCHEMA_X.file);
+      expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(ofY);
+    },
+  );
 
   it('another schema is put into the window while the contracts are written: nothing of X is left unsaved', async () => {
     const stage = await undone();

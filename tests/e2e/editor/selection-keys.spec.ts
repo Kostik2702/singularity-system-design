@@ -84,14 +84,14 @@ async function threeNodes(page: Page) {
 }
 
 /** In the empty top right part of the sheet. */
-async function dragBlank(page: Page, shift = false) {
+async function dragBlank(page: Page, isShiftHeld = false) {
   const canvasBox = (await canvasOf(page).boundingBox())!;
   const x = canvasBox.x + canvasBox.width - 300;
   const y = canvasBox.y + 120;
 
   await page.mouse.move(x, y);
 
-  if (shift) {
+  if (isShiftHeld) {
     await page.keyboard.down('Shift');
   }
 
@@ -99,7 +99,7 @@ async function dragBlank(page: Page, shift = false) {
   await page.mouse.move(x - 120, y + 60, { steps: 8 });
   await page.mouse.up();
 
-  if (shift) {
+  if (isShiftHeld) {
     await page.keyboard.up('Shift');
   }
 }
@@ -367,7 +367,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
 
     await name.click();
     // Control that preventDefault comes from our handler: the event is cancelable.
-    const prevented = await page.evaluate(() => {
+    const isPrevented = await page.evaluate(() => {
       const event = new KeyboardEvent('keydown', {
         key: '=',
         code: 'Equal',
@@ -381,7 +381,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
       return event.defaultPrevented;
     });
 
-    expect(prevented).toBe(true);
+    expect(isPrevented).toBe(true);
 
     for (const keyName of ['ControlOrMeta+=', 'ControlOrMeta+-', 'ControlOrMeta+0']) {
       await page.keyboard.press(keyName);

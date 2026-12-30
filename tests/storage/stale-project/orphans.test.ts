@@ -42,7 +42,7 @@ async function write(
     {
       ...at,
       known,
-      onFile: (content, dropped) => told.push([content, dropped]),
+      onFile: (content, isDropped) => told.push([content, isDropped]),
     },
   );
   const calls = one.storage.log.map(

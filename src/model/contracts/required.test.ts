@@ -140,19 +140,19 @@ describe('the required keys equal the Zod schemas of the forms', () => {
             continue;
           }
 
-          const expected = !isOptional(value);
+          const isExpected = !isOptional(value);
 
-          if (expected) {
+          if (isExpected) {
             required += 1;
           }
 
           const where = `${form} ${JSON.stringify(path)} ${key}`;
 
-          expect(isRequiredKey(form, path, key), where).toBe(expected);
+          expect(isRequiredKey(form, path, key), where).toBe(isExpected);
 
           // required: a text when the type takes '' (the empty value), otherwise something that cannot be cleared
           const requirement = () => {
-            if (!expected) {
+            if (!isExpected) {
               return null;
             }
 

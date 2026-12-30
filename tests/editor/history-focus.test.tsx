@@ -301,9 +301,9 @@ const HINT = 'Следующий шаг на схеме';
 
 interface Reasons {
   isUndo: boolean;
-  step: boolean;
-  waits: boolean;
-  hint: boolean;
+  hasStep: boolean;
+  isWaiting: boolean;
+  hasHint: boolean;
 }
 
 interface Presses {
@@ -311,8 +311,8 @@ interface Presses {
   onOther: () => void;
 }
 
-function hintProps({ isUndo, hint }: Reasons) {
-  if (!hint) {
+function hintProps({ isUndo, hasHint }: Reasons) {
+  if (!hasHint) {
     return {};
   }
 
@@ -324,14 +324,14 @@ function hintProps({ isUndo, hint }: Reasons) {
 }
 
 function topBarProps(reasons: Reasons, { onStep, onOther }: Presses): TopBarProps {
-  const { isUndo, step, waits } = reasons;
+  const { isUndo, hasStep, isWaiting } = reasons;
 
   return {
     projectName: 'Chat',
     schemaName: 'Alpha',
-    canUndo: isUndo ? step : true,
-    canRedo: isUndo ? true : step,
-    isHistoryHeld: waits,
+    canUndo: isUndo ? hasStep : true,
+    canRedo: isUndo ? true : hasStep,
+    isHistoryHeld: isWaiting,
     ...hintProps(reasons),
     onUndo: isUndo ? onStep : onOther,
     onRedo: isUndo ? onOther : onStep,
@@ -345,11 +345,11 @@ function topBarProps(reasons: Reasons, { onStep, onOther }: Presses): TopBarProp
 describe('S-5: the reasons to be off do not cancel each other', () => {
   // step, waits, hint -> aria-disabled, aria-description, steps made by a click
   const ROWS = [
-    { step: true, waits: false, hint: false, aria: null, said: null, made: 1 },
-    { step: false, waits: false, hint: false, aria: 'true', said: null, made: 0 },
-    { step: false, waits: true, hint: false, aria: 'true', said: null, made: 0 },
-    { step: true, waits: true, hint: false, aria: 'true', said: null, made: 0 },
-    { step: false, waits: false, hint: true, aria: 'true', said: HINT, made: 0 },
+    { hasStep: true, isWaiting: false, hasHint: false, aria: null, said: null, made: 1 },
+    { hasStep: false, isWaiting: false, hasHint: false, aria: 'true', said: null, made: 0 },
+    { hasStep: false, isWaiting: true, hasHint: false, aria: 'true', said: null, made: 0 },
+    { hasStep: true, isWaiting: true, hasHint: false, aria: 'true', said: null, made: 0 },
+    { hasStep: false, isWaiting: false, hasHint: true, aria: 'true', said: HINT, made: 0 },
   ] as const;
   const NAMES = {
     'btn-undo': ['Отменить', 'Control+Z'],
@@ -357,13 +357,13 @@ describe('S-5: the reasons to be off do not cancel each other', () => {
   };
 
   describe.each(IDS)('%s', (id) => {
-    for (const { step, waits, hint, aria, said, made } of ROWS) {
-      it(`step ${step}, waits ${waits}, hint ${hint}`, async () => {
+    for (const { hasStep, isWaiting, hasHint, aria, said, made } of ROWS) {
+      it(`step ${hasStep}, waits ${isWaiting}, hint ${hasHint}`, async () => {
         const isUndo = id === 'btn-undo';
         const onStep = vi.fn();
         const onOther = vi.fn();
 
-        const props = topBarProps({ isUndo, step, waits, hint }, { onStep, onOther });
+        const props = topBarProps({ isUndo, hasStep, isWaiting, hasHint }, { onStep, onOther });
 
         render(<TopBar {...props} />);
         const element = button(id);

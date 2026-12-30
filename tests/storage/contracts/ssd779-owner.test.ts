@@ -459,13 +459,13 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
     ['sch_b', 'sch_gone', false],
     ['sch_a', 'sch_b', true],
     ['sch_gone', 'sch_b', true],
-  ])('S-6 top level %s, an earlier nested %s', async (top, nested, kept) => {
+  ])('S-6 top level %s, an earlier nested %s', async (top, nested, isKept) => {
     const text = `{"edges":{"e_1":[{"id":"c_1","example":{"schemaId":"${nested}"}}]},"schemaId":"${top}"}`;
     const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], { 'b.contracts.json': text });
 
     await world.drop('sch_b');
 
-    if (kept) {
+    if (isKept) {
       await world.expectWhole('b.contracts.json', text);
     } else {
       await world.expectGone('b.contracts.json');
@@ -626,9 +626,9 @@ describe.each(KINDS)('[%s] many schemas, many files, long files', (kind) => {
   });
 
   // the other two storages of this file have no `fileId` to ask
-  const withIds = kind === 'disk' || kind === 'memory, an id for every file';
+  const hasIds = kind === 'disk' || kind === 'memory, an id for every file';
 
-  it.each(withIds ? WHERE : [])(
+  it.each(hasIds ? WHERE : [])(
     'one file with the contracts file of the %s of four schemas: the deletion leaves it',
     async (_label, i) => {
       const live = `${MANY[i]![0].slice('sch_'.length)}.contracts.json`;
@@ -741,7 +741,7 @@ describe.each(KINDS)('[%s] many schemas, many files, long files', (kind) => {
   it('a long id that differs in its last sign only is another id: deleteSchema', async () => {
     const id = `sch_${'x'.repeat(2000)}`;
 
-    for (const [inFile, kept] of [
+    for (const [inFile, isKept] of [
       [`${id}1`, false],
       [`${id}2`, true],
     ] as const) {
@@ -750,7 +750,7 @@ describe.each(KINDS)('[%s] many schemas, many files, long files', (kind) => {
       });
 
       await world.drop(`${id}1`);
-      const keptFiles = kept ? ['b.contracts.json'] : [];
+      const keptFiles = isKept ? ['b.contracts.json'] : [];
 
       expect(await world.names()).toEqual(['a.json', ...keptFiles]);
     }

@@ -59,7 +59,7 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
   interface Row {
     what: string;
     autosave: boolean;
-    taken?: boolean;
+    isTaken?: boolean;
     file: string;
     open: string;
     act(room: Room): Promise<number | null>;
@@ -99,7 +99,7 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
     {
       what: 'moves a node and waits, another schema lies at the path',
       autosave: true,
-      taken: true,
+      isTaken: true,
       file: 'schemas/x-2.json',
       open: 'Заказы',
       act: async () => move(),
@@ -163,9 +163,9 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
 
   it.each(ROWS)('$what (autosave $autosave)', async (row) => {
     const room = await enter({ autosave: row.autosave });
-    const contracts = row.what.startsWith('edits a contract');
+    const isContractEdit = row.what.startsWith('edits a contract');
 
-    if (contracts) {
+    if (isContractEdit) {
       await toContracts();
       await ready();
     }
@@ -174,7 +174,7 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
     const gone = isBoth ? [SCHEMA_X, SCHEMA_Z] : [SCHEMA_X];
 
     await takeOut(room.world, ...gone);
-    const other = row.taken ? await laySchemaW(room.world) : null;
+    const other = row.isTaken ? await laySchemaW(room.world) : null;
     const x = await row.act(room);
     const shown = await comes();
 
@@ -187,7 +187,7 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
       expect(await placeOf(room.world, row.file)).toBe(x);
     }
 
-    if (contracts) {
+    if (isContractEdit) {
       expect(await titleOf(room.world)).toBe('изменён');
     }
 
@@ -196,7 +196,7 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
       await recorded(room.world, SCHEMA_W.file, { ...SCHEMA_X, id: SCHEMA_W.id });
     }
 
-    if (!contracts) {
+    if (!isContractEdit) {
       expect(active()).toBe(row.open);
     }
 

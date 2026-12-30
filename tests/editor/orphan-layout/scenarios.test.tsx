@@ -573,9 +573,9 @@ it.each(['a node is moved and saved', 'X is renamed, no edits'])(
 
     await active('X');
     expect(records()).toHaveLength(1);
-    const moved = how.startsWith('a node');
+    const isMoved = how.startsWith('a node');
 
-    if (moved) {
+    if (isMoved) {
       move();
       await stage.user.keyboard('{Control>}s{/Control}');
       await waitFor(() => expect(status()).toBe('saved'));
@@ -583,7 +583,7 @@ it.each(['a node is moved and saved', 'X is renamed, no edits'])(
       await rename(stage, 'X', 'X2');
     }
 
-    const name = moved ? 'X' : 'X2';
+    const name = isMoved ? 'X' : 'X2';
     const files = await stage.inner.list(stage.paths['X']!.replace(/\/[^/]+$/, ''));
     let found = '';
 
@@ -598,7 +598,7 @@ it.each(['a node is moved and saved', 'X is renamed, no edits'])(
     }
 
     expect((JSON.parse(found) as { layout: unknown }).layout).toEqual({
-      nodes: { n_1: moved ? { x: 40, y: 80 } : { x: 0, y: 0 }, n_2: { x: 400, y: 0 } },
+      nodes: { n_1: isMoved ? { x: 40, y: 80 } : { x: 0, y: 0 }, n_2: { x: 400, y: 0 } },
       edges: {},
     });
     await pick(stage, 'Y');

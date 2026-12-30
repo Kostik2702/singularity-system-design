@@ -327,11 +327,11 @@ async function scrimDrop(page: Page, theme: 'light' | 'dark'): Promise<number> {
   await expect
     .poll(async () => {
       const next = await page.screenshot({ animations: 'disabled' });
-      const same = next.equals(shot);
+      const isSame = next.equals(shot);
 
       shot = next;
 
-      return same;
+      return isSame;
     })
     .toBe(true);
   const withDialog = await meanLuma(page, shot, box);

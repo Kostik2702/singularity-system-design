@@ -110,10 +110,10 @@ describe('SSD-852', () => {
 
     vi.spyOn(console, 'error').mockImplementation(() => {});
     window.sessionStorage.setItem(KEY, `${ROOT}/Alpha`);
-    let fail = true;
+    let shouldFail = true;
 
     load(async () => {
-      if (fail) {
+      if (shouldFail) {
         throw new Error('no settings');
       }
 
@@ -122,7 +122,7 @@ describe('SSD-852', () => {
     await screen.findByRole('alert');
     expect(stored()).toBe(`${ROOT}/Alpha`);
     expect(message()).toBeNull();
-    fail = false;
+    shouldFail = false;
     await userEvent.click(screen.getByRole('button'));
     expect(await screen.findByRole('dialog', { name: TITLE })).toBeTruthy();
     expect(screen.getAllByRole('dialog')).toHaveLength(1);

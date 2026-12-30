@@ -33,14 +33,14 @@ function fakeWriter() {
   return { writer, finish, starts: () => vi.mocked(writer.start).mock.calls.length };
 }
 
-function setup(dirty = true, autosave = true) {
-  const flags = { dirty, autosave };
+function setup(isDirty = true, autosave = true) {
+  const flags = { isDirty, autosave };
   const world = fakeWriter();
   const onChange = vi.fn();
   const scheduler = createScheduler({
     writer: world.writer,
     delayMs: DELAY,
-    isDirty: () => flags.dirty,
+    isDirty: () => flags.isDirty,
     isAutosaveOn: () => flags.autosave,
     onChange,
   });
@@ -139,7 +139,7 @@ describe('scheduler timer', () => {
     vi.advanceTimersByTime(DELAY);
     clean.scheduler.schemaChanged();
     vi.advanceTimersByTime(DELAY);
-    clean.flags.dirty = false;
+    clean.flags.isDirty = false;
     clean.finish(true);
     expect(clean.starts()).toBe(1);
   });
@@ -162,9 +162,9 @@ describe('scheduler timer', () => {
 
     scheduler.schemaChanged();
     vi.advanceTimersByTime(DELAY);
-    flags.dirty = false;
+    flags.isDirty = false;
     scheduler.schemaChanged();
-    flags.dirty = true;
+    flags.isDirty = true;
     vi.advanceTimersByTime(DELAY);
     finish(true);
     expect(starts()).toBe(2);
@@ -181,7 +181,7 @@ describe('scheduler settle and detach', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(starts()).toBe(2);
-    flags.dirty = false;
+    flags.isDirty = false;
     finish(true);
     await done;
     expect(starts()).toBe(2);

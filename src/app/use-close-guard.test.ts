@@ -199,9 +199,9 @@ describe('useCloseGuard in the desktop window', () => {
       });
       await first.reached;
 
-      let closed = false;
+      let isClosed = false;
       const closing = registered.handler!(closeRequest()).then(() => {
-        closed = true;
+        isClosed = true;
       });
 
       // Queued after the request started waiting.
@@ -211,13 +211,13 @@ describe('useCloseGuard in the desktop window', () => {
       first.release();
       await second.reached;
       await act(async () => {});
-      expect(closed).toBe(false);
+      expect(isClosed).toBe(false);
 
       second.release();
       await act(async () => {
         await closing;
       });
-      expect(closed).toBe(true);
+      expect(isClosed).toBe(true);
     });
 
     it('waits for the final write of a screen that has gone, also one that goes while it waits', async () => {
@@ -233,9 +233,9 @@ describe('useCloseGuard in the desktop window', () => {
       );
       act(() => result.current.registry.setUnsavedWork(null));
 
-      let closed = false;
+      let isClosed = false;
       const closing = registered.handler!(closeRequest()).then(() => {
-        closed = true;
+        isClosed = true;
       });
 
       act(() =>
@@ -244,13 +244,13 @@ describe('useCloseGuard in the desktop window', () => {
       act(() => result.current.registry.setUnsavedWork(null));
       firstFinal.open();
       await act(async () => {});
-      expect(closed).toBe(false);
+      expect(isClosed).toBe(false);
 
       secondFinal.open();
       await act(async () => {
         await closing;
       });
-      expect(closed).toBe(true);
+      expect(isClosed).toBe(true);
     });
   });
 });

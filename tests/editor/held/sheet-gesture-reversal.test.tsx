@@ -34,21 +34,26 @@ describe('a reversal started during the wait', () => {
   const WAYS: To[] = ['open Beta', 'to the projects'];
   const broken = (ids: { alpha: string }) => contractsText(ids.alpha, { form: 'from the future' });
   const rest = (rig: Stand) => {
-    const { isBusy: busy, isUnlocked: unlocked } = rig.session.getSnapshot();
+    const { isBusy, isUnlocked } = rig.session.getSnapshot();
 
-    expect([busy, unlocked === true]).toEqual([false, false]);
+    expect([isBusy, isUnlocked === true]).toEqual([false, false]);
   };
 
   /** The button is held, the way out chosen, "Reverse" pressed, and its read stands. */
   const begun = async (
-    options: { autosave?: boolean; refused?: boolean; to?: To; earlier?: 'save' | 'discard' } = {},
+    options: {
+      autosave?: boolean;
+      isRefused?: boolean;
+      to?: To;
+      earlier?: 'save' | 'discard';
+    } = {},
   ) => {
     const to = options.to ?? 'open Beta';
     const settings: Parameters<typeof stand>[0] = {
       autosave: options.earlier === undefined && (options.autosave ?? true),
     };
 
-    if (options.refused) {
+    if (options.isRefused) {
       settings.contracts = broken;
     }
 
@@ -152,7 +157,7 @@ describe('a reversal started during the wait', () => {
   it.each(both([true, false]))(
     'refused, autosave %s: X stays with the reason, the read ends %s the release',
     async (autosave, ends) => {
-      const gesture = await begun({ autosave, refused: true });
+      const gesture = await begun({ autosave, isRefused: true });
 
       await finish(gesture, ends);
       expect([gesture.taken(), gesture.rig.openId()]).toEqual([false, gesture.rig.ids.alpha]);
@@ -167,7 +172,7 @@ describe('a reversal started during the wait', () => {
     },
   );
   it('refused, and the way out is chosen again before the release: it goes', async () => {
-    const gesture = await begun({ refused: true });
+    const gesture = await begun({ isRefused: true });
 
     await gesture.rig.release(gesture.read);
     expect(gesture.rig.notice()).not.toBeNull();
@@ -188,7 +193,7 @@ describe('a reversal started during the wait', () => {
     rest(gesture.rig);
   });
   it.each(ENDS)('"Save", refused %s the release: X stays with everything', async (ends) => {
-    const gesture = await begun({ earlier: 'save', refused: true });
+    const gesture = await begun({ earlier: 'save', isRefused: true });
 
     await finish(gesture, ends);
     expect([gesture.taken(), gesture.rig.openId(), gesture.rig.nameOfSchemaA()]).toEqual([
@@ -208,8 +213,8 @@ describe('a reversal started during the wait', () => {
   // "Do not save" gives up all that was done to X, an unfinished reversal too: it is not waited for
   it.each(both([false, true]))(
     '"Do not save", refused %s, the read ends %s the release: Y at once, X as it was',
-    async (refused, ends) => {
-      const gesture = await begun({ earlier: 'discard', refused });
+    async (isRefused, ends) => {
+      const gesture = await begun({ earlier: 'discard', isRefused });
 
       if (ends === 'before') {
         await gesture.rig.release(gesture.read);
@@ -218,7 +223,7 @@ describe('a reversal started during the wait', () => {
       // a refusal is told over X, and goes with it
       expect([gesture.taken(), gesture.rig.notice() !== null]).toEqual([
         false,
-        refused && ends === 'before',
+        isRefused && ends === 'before',
       ]);
       await mouse.up();
       await turns();

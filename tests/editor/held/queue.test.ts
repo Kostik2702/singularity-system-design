@@ -229,12 +229,12 @@ describe('G-32 the creation is over, the queue is not', () => {
 
 describe('G-4 what keeps X and what does not', () => {
   it('let go in the very step in which the creation ends: Z opens; a moment later: X stays', async () => {
-    for (const late of [false, true]) {
+    for (const isLate of [false, true]) {
       const world = await createWorld();
       const { created, gate } = await creating(world);
       const release = world.session.holdOpen!();
 
-      if (!late) {
+      if (!isLate) {
         release();
       }
 
@@ -242,7 +242,7 @@ describe('G-4 what keeps X and what does not', () => {
       await created;
       release();
       await calm();
-      expect(world.open()).toBe(late ? 'X' : 'Zulu');
+      expect(world.open()).toBe(isLate ? 'X' : 'Zulu');
     }
   });
 

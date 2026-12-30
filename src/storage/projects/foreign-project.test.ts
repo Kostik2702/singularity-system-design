@@ -173,10 +173,10 @@ async function swapped() {
   return context;
 }
 
-function refused(contracts: boolean) {
+function refused(hasContracts: boolean) {
   const refusal = { ok: false, error: { code: 'project_mismatch', path: MANIFEST } };
 
-  if (contracts) {
+  if (hasContracts) {
     return { ...refusal, isWritten: false, aside: null };
   }
 

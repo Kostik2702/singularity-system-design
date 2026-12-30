@@ -64,17 +64,17 @@ export async function onDisk(stage: Stage) {
 
 /** How many times the question of the way out came up from now on. */
 export function questions(stage: Stage): () => number {
-  let shown = stage.question() !== null;
+  let isAsked = stage.question() !== null;
   let count = 0;
 
   stage.session.subscribe(() => {
-    const now = stage.question() !== null;
+    const isAskedNow = stage.question() !== null;
 
-    if (now && !shown) {
+    if (isAskedNow && !isAsked) {
       count += 1;
     }
 
-    shown = now;
+    isAsked = isAskedNow;
   });
 
   return () => count;

@@ -124,7 +124,7 @@ describe.each(['memory', 'disk'] as const)(
       const world = await setup(backend);
       const original = await world.raw();
 
-      world.gate.holding = true;
+      world.gate.isHolding = true;
       world.drag(pointsAt(1), 'g1');
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'w1');
@@ -138,7 +138,7 @@ describe.each(['memory', 'disk'] as const)(
       await until(() => world.persistence.status === 'saved', 'saved');
       expect(bends(await world.raw())).toEqual(pointsAt(3));
       expect(world.gate.maxActive).toBe(1);
-      world.gate.holding = false;
+      world.gate.isHolding = false;
       world.store.getState().undo();
       expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(2));
       expect(world.store.getState().canUndo).toBe(true);
@@ -154,7 +154,7 @@ describe.each(['memory', 'disk'] as const)(
       const world = await setup(backend);
       const original = await world.raw();
 
-      world.gate.holding = true;
+      world.gate.isHolding = true;
       world.drag(pointsAt(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'w1');
@@ -218,7 +218,7 @@ describe.each(['memory', 'disk'] as const)(
     it('падает повторная запись (вторая), пока в памяти уже третий шаг: правка цела, следующий шаг пишет итог', async () => {
       const world = await setup(backend);
 
-      world.gate.holding = true;
+      world.gate.isHolding = true;
       world.drag(pointsAt(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'w1');
@@ -245,7 +245,7 @@ describe.each(['memory', 'disk'] as const)(
     it('чтение проекта во время записи ждёт её и видит итог, а не старое', async () => {
       const world = await setup(backend);
 
-      world.gate.holding = true;
+      world.gate.isHolding = true;
       world.drag(pointsAt(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'w1');

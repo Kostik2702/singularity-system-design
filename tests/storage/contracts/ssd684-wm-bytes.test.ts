@@ -171,7 +171,7 @@ interface Refused {
   label: string;
   disk: string; // the project.json on disk before the write
   reason: 'corrupt' | 'newer_version' | 'io';
-  unreadable?: true; // the file is made unreadable (mode 000) for the write
+  isUnreadable?: true; // the file is made unreadable (mode 000) for the write
 }
 
 // There but not read as a manifest: the write is refused and project.json stays byte for byte. Overwriting it from
@@ -196,7 +196,7 @@ const REFUSED: Refused[] = [
     label: 'disk unreadable (mode 000)',
     disk: text([SHEET_PATH_A, SHEET_PATH_C]),
     reason: 'io',
-    unreadable: true,
+    isUnreadable: true,
   },
 ];
 
@@ -206,14 +206,14 @@ it('the newer-format row really carries another formatVersion (control of the fi
 
 it.each(REFUSED.map((testCase) => [testCase.label, testCase] as const))(
   'writeManifest refuses: %s',
-  async (_label, { disk, reason, unreadable }) => {
+  async (_label, { disk, reason, isUnreadable }) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd684wm-'));
     const file = path.join(dir, 'project.json');
 
     try {
       await fs.writeFile(file, disk);
 
-      if (unreadable) {
+      if (isUnreadable) {
         await fs.chmod(file, 0o000);
       }
 

@@ -186,7 +186,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
   });
 
   it('С-13: C of another live schema: blocked foreign naming its owner; start over copies it, then writes our empty C', async () => {
-    const world = await createWorld({ beta: true, contracts: ({ beta }) => docOf(beta) });
+    const world = await createWorld({ hasBeta: true, contracts: ({ beta }) => docOf(beta) });
     const before = await world.onDisk();
 
     await world.open().contracts.enter();
@@ -201,7 +201,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
   });
 
   it('С-15: unsaved C, autosave off: switching asks; "Don\'t save" drops both parts and leaves C on disk as it was', async () => {
-    const world = await createWorld({ beta: true });
+    const world = await createWorld({ hasBeta: true });
     const before = await world.onDisk();
 
     await world.open().contracts.enter();
@@ -219,7 +219,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
   });
 
   it('С-15: unsaved C, autosave on: switching writes C quietly, no question', async () => {
-    const world = await createWorld({ beta: true, autosave: true });
+    const world = await createWorld({ hasBeta: true, autosave: true });
 
     await world.open().contracts.enter();
     editTitle(world, 'Edited');
@@ -234,7 +234,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
   });
 
   it('С-16: the read of C is held and the user opens another schema: the late result reaches nothing', async () => {
-    const world = await createWorld({ beta: true });
+    const world = await createWorld({ hasBeta: true });
     const held = world.storage.hold('readText', (path) => path === world.contractsPath);
     const alpha = world.open();
     const entering = alpha.contracts.enter();
@@ -281,7 +281,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
   });
 
   it('С-20: the C path is the file of Beta: blocked conflict naming Beta, the file is never read as C nor written', async () => {
-    const world = await createWorld({ conflict: true });
+    const world = await createWorld({ hasConflict: true });
     const before = await world.onDisk();
 
     await world.open().contracts.enter();

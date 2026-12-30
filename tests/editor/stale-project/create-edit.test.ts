@@ -148,9 +148,9 @@ describe('S-7 the node is dropped under the open question', () => {
     ['discard', 'new', { name: 'Of sch_x', place: P0 }, true],
   ] as const;
 
-  it.each(ANSWERS.map(([answer, open, file, made]) => [answer, { open, file, made }] as const))(
+  it.each(ANSWERS.map(([answer, open, file, isMade]) => [answer, { open, file, isMade }] as const))(
     '%s',
-    async (answer, { open, file, made }) => {
+    async (answer, { open, file, isMade }) => {
       const stage = await edited();
       const opened = stage.open();
       const asked = questions(stage);
@@ -161,14 +161,14 @@ describe('S-7 the node is dropped under the open question', () => {
       expect(stage.question()).not.toBeNull();
       shift(stage);
       stage.session.answerLeave(answer);
-      expect((await done).ok).toBe(made);
+      expect((await done).ok).toBe(isMade);
       await idle(stage);
 
       expect(openName(stage)).toBe(open);
       expect(asked()).toBe(1);
       expect(stage.question()).toBeNull();
       expect(await onDisk(stage)).toEqual(file);
-      expect((await listed(stage)).filter((name) => name === 'new')).toHaveLength(made ? 1 : 0);
+      expect((await listed(stage)).filter((name) => name === 'new')).toHaveLength(isMade ? 1 : 0);
 
       if (answer === 'cancel') {
         expect(stage.open()).toBe(opened);

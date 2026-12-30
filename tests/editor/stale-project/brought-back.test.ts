@@ -70,23 +70,23 @@ describe('the file beside it by the rules of G-28', () => {
   it.each(names)(
     'the user %s: an equal file is not written, a changed one is copied',
     async (name) => {
-      for (const changed of [false, true]) {
+      for (const isChanged of [false, true]) {
         const stage = await edited();
 
         await stage.dropEntry();
 
-        if (changed) {
+        if (isChanged) {
           await stage.world.put(CONTRACTS_PATH_X, mine('theirs'));
         }
 
         const before = await stage.world.get(CONTRACTS_PATH_X);
 
         await ACTS[name]!(stage);
-        expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(changed ? 1 : 0);
+        expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(isChanged ? 1 : 0);
         const copies = await stage.copies();
 
         expect(await Promise.all(copies.map((copy) => stage.world.get(`schemas/${copy}`)))).toEqual(
-          changed ? [before] : [],
+          isChanged ? [before] : [],
         );
         expect(await stage.titleOnDisk()).toBe('loaded');
       }

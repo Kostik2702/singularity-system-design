@@ -194,12 +194,12 @@ async function expectExportOfLast(page: Page, windows: Count, frames: Frames): P
 }
 
 test.describe('S-5: «Экспорт» ждёт последней выбранной схемы', () => {
-  for (const refused of [false, true]) {
-    test(refused ? 'запись имени W отказала' : 'всё удалось', async ({ page }) => {
+  for (const isRefused of [false, true]) {
+    test(isRefused ? 'запись имени W отказала' : 'всё удалось', async ({ page }) => {
       await start(page, { total: 4 });
       await queueBehindHeldSwitch(page);
 
-      if (refused) {
+      if (isRefused) {
         await failManifest(page);
       }
 
@@ -211,7 +211,7 @@ test.describe('S-5: «Экспорт» ждёт последней выбран�
       expect(await windows(), 'до конца очереди окна нет').toBe(0);
       await release(page);
 
-      if (refused) {
+      if (isRefused) {
         await expectRenameRefused(page, windows);
       } else {
         await expectExportOfLast(page, windows, frames);
@@ -418,11 +418,11 @@ test.describe('S-10: начатое после «К проектам» отме�
     await waitParked(page);
   };
 
-  for (const refused of [false, true]) {
-    test(`запись X${refused ? ' отказала' : ''}, карандаш W и «abc»`, async ({ page }) => {
+  for (const isRefused of [false, true]) {
+    test(`запись X${isRefused ? ' отказала' : ''}, карандаш W и «abc»`, async ({ page }) => {
       await leaving(page);
 
-      if (refused) {
+      if (isRefused) {
         await refuseXAlways(page);
       }
 
@@ -431,9 +431,9 @@ test.describe('S-10: начатое после «К проектам» отме�
       await expect(dialogs(page)).toHaveCount(0);
       await expect(field(page)).toHaveValue('abc');
       await expect(field(page)).toBeFocused();
-      expect(await moved(page)).toBe(!refused);
+      expect(await moved(page)).toBe(!isRefused);
 
-      if (refused) {
+      if (isRefused) {
         await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', /error|dirty/);
       }
     });
@@ -463,7 +463,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     expect(await exported(page)).toContain('Alpha');
   });
   test('запись X, вид «Контракты», «Экспорт»', async ({ page }) => {
-    await start(page, { total: 4, contract: true });
+    await start(page, { total: 4, hasContract: true });
     await clickEdge(page, 'e_1');
     await byTestId(page, 'contracts-entry').click();
     await expect(byTestId(page, 'contracts-view')).toBeVisible();
@@ -688,7 +688,7 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
 
   for (const then of ['ничего', 'закрыли, Escape на лист', 'закрыли, «Экспорт» в «Контрактах»']) {
     test(then, async ({ page }) => {
-      await start(page, { contract: true });
+      await start(page, { hasContract: true });
       const come = await gate(page, VIEW);
 
       await clickEdge(page, 'e_1');
@@ -726,7 +726,7 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
 
   for (const first of ['вид', 'окно']) {
     test(`медленно идут и вид, и окно; первым пришло: ${first}`, async ({ page }) => {
-      await start(page, { contract: true });
+      await start(page, { hasContract: true });
       const view = await gate(page, VIEW);
       const code = await gate(page, WINDOW);
 

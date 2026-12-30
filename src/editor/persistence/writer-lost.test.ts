@@ -37,8 +37,8 @@ function undo(store: Store) {
 function setup(schema: Step[] = [], contracts: Step[] = []) {
   const { store } = readyStore();
   const log: string[] = [];
-  const answer = (part: string, steps: Step[], untouched?: boolean) => {
-    log.push(untouched ? `${part} untouched` : part);
+  const answer = (part: string, steps: Step[], isUntouched?: boolean) => {
+    log.push(isUntouched ? `${part} untouched` : part);
     const step = steps.shift() ?? {};
 
     step.during?.();
@@ -53,8 +53,8 @@ function setup(schema: Step[] = [], contracts: Step[] = []) {
   const writer = createWriter({
     store,
     saveSchema: vi.fn(async () => answer('schema', schema)),
-    saveContracts: vi.fn(async (_doc, untouched?: true) =>
-      answer('contracts', contracts, untouched),
+    saveContracts: vi.fn(async (_doc, isUntouched?: true) =>
+      answer('contracts', contracts, isUntouched),
     ),
   });
   const cycle = async () => {
@@ -251,7 +251,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
   function session({
     contracts = [],
     isAutosaveOn: autosave = false,
-    isParked: parked = false,
+    isParked = false,
     schema = [],
   }: SessionOptions = {}) {
     const { store } = readyStore();
@@ -267,15 +267,15 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
           throw new WriteFailure('schema', step.fail);
         }
       },
-      saveContracts: (_doc, untouched) => {
-        log.push(untouched ? 'contracts untouched' : 'contracts');
+      saveContracts: (_doc, isUntouched) => {
+        log.push(isUntouched ? 'contracts untouched' : 'contracts');
         const step = contracts.shift() ?? {};
 
         step.during?.();
         const answer = (fail: object | undefined) =>
           fail ? Promise.reject(new WriteFailure('contracts', fail)) : Promise.resolve();
 
-        if (!parked || log.length > 1) {
+        if (!isParked || log.length > 1) {
           return answer(step.fail).then(() => step.ok);
         }
 
@@ -361,9 +361,9 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
     const bringing = stage.persistence.bringContracts();
 
     await stage.started();
-    let left = false;
+    let hasLeft = false;
     const leaving = stage.persistence.saveAll().then((ok) => {
-      left = true;
+      hasLeft = true;
 
       return ok;
     });
@@ -371,7 +371,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
     expect(stage.persistence.underWay()).not.toBeNull();
     expect(stage.persistence.status).toBe('saving');
     await Promise.resolve();
-    expect(left).toBe(false);
+    expect(hasLeft).toBe(false);
     stage.finish();
     await expect(leaving).resolves.toBe(true);
     await bringing;
@@ -461,12 +461,12 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
       return step.ok;
     };
 
-    const contractsWrite = (untouched?: boolean, keep?: boolean) => {
-      if (keep) {
+    const contractsWrite = (isUntouched?: boolean, shouldKeep?: boolean) => {
+      if (shouldKeep) {
         return 'contracts keep';
       }
 
-      if (untouched) {
+      if (isUntouched) {
         return 'contracts untouched';
       }
 
@@ -475,10 +475,10 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
 
     const persistence = createPersistence({
       store,
-      saveSchema: async (_schema, onlyGone) =>
-        answer(onlyGone ? 'schema onlyGone' : 'schema', schema),
-      saveContracts: async (_doc, untouched, keep) =>
-        answer(contractsWrite(untouched, keep), contracts),
+      saveSchema: async (_schema, isOnlyGone) =>
+        answer(isOnlyGone ? 'schema onlyGone' : 'schema', schema),
+      saveContracts: async (_doc, isUntouched, shouldKeep) =>
+        answer(contractsWrite(isUntouched, shouldKeep), contracts),
       isAutosaveOn: () => false,
     });
     const save = async () => {
@@ -526,15 +526,15 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
   it.each([
     ['while the sheet is written', true],
     ['after the refusal (G-11)', false],
-  ])('refused return, undone %s: the error stands, the repeat adds only', async (_, during) => {
+  ])('refused return, undone %s: the error stands, the repeat adds only', async (_, isDuring) => {
     const steps: Step[] = [];
     const stage = told(steps, [LOST]);
 
-    steps.push({ ...REFUSED, during: during ? () => undo(stage.store) : undefined }, RETURNED);
+    steps.push({ ...REFUSED, during: isDuring ? () => undo(stage.store) : undefined }, RETURNED);
     editContracts(stage.store);
     expect(await stage.save()).toEqual(['contracts', 'schema']);
 
-    if (!during) {
+    if (!isDuring) {
       undo(stage.store);
     }
 
@@ -580,11 +580,11 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     ['standing', false, 'contracts'],
   ])(
     'the sheet of the cycle is written, the edit of the contracts %s (S-12)',
-    async (_, off, then) => {
+    async (_, isOff, then) => {
       const steps: Step[] = [];
       const stage = told([{}, RETURNED], steps);
 
-      steps.push({ ...LOST, during: off ? () => undo(stage.store) : undefined });
+      steps.push({ ...LOST, during: isOff ? () => undo(stage.store) : undefined });
       editSheet(stage.store);
       editContracts(stage.store);
       expect(await stage.save()).toEqual(['schema', 'contracts']);

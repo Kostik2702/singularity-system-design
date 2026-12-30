@@ -84,21 +84,21 @@ function set(
 }
 
 /** Each of the 10 commands; `count` — whether it changes the number of contracts (criterion 1). */
-const COMMANDS: { name: string; command: ContractCommand; count: boolean }[] = [
+const COMMANDS: { name: string; command: ContractCommand; isCounted: boolean }[] = [
   {
     name: 'addContract',
     command: { type: 'addContract', edgeId: 'web', contract: http('h3') as never },
-    count: true,
+    isCounted: true,
   },
   {
     name: 'setContractValue',
     command: set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/z'),
-    count: false,
+    isCounted: false,
   },
   {
     name: 'removeContract',
     command: { type: 'removeContract', edgeId: 'web', contractId: 'h1' },
-    count: true,
+    isCounted: true,
   },
   {
     name: 'duplicateContract',
@@ -110,12 +110,12 @@ const COMMANDS: { name: string; command: ContractCommand; count: boolean }[] = [
       titleSuffix: '(copy)',
       queueNameSuffix: 'Copy',
     },
-    count: true,
+    isCounted: true,
   },
   {
     name: 'moveContract',
     command: { type: 'moveContract', edgeId: 'web', contractId: 'h2', to: 0 },
-    count: false,
+    isCounted: false,
   },
   {
     name: 'addContractPart',
@@ -126,7 +126,7 @@ const COMMANDS: { name: string; command: ContractCommand; count: boolean }[] = [
       path: ['payload'],
       part: createField('f5'),
     },
-    count: false,
+    isCounted: false,
   },
   {
     name: 'removeContractPart',
@@ -137,7 +137,7 @@ const COMMANDS: { name: string; command: ContractCommand; count: boolean }[] = [
       path: ['payload'],
       partId: 'f0',
     },
-    count: false,
+    isCounted: false,
   },
   {
     name: 'moveContractPart',
@@ -149,12 +149,12 @@ const COMMANDS: { name: string; command: ContractCommand; count: boolean }[] = [
       partId: 'f9',
       to: 0,
     },
-    count: false,
+    isCounted: false,
   },
   {
     name: 'joinQueueMessage',
     command: { type: 'joinQueueMessage', edgeId: 'pay', contractId: 'c' },
-    count: false,
+    isCounted: false,
   },
   {
     name: 'attachQueueMessage',
@@ -165,7 +165,7 @@ const COMMANDS: { name: string; command: ContractCommand; count: boolean }[] = [
       source: { edgeId: 'out', contractId: 'a' },
       role: 'publishes',
     },
-    count: true,
+    isCounted: true,
   },
 ];
 
@@ -212,7 +212,7 @@ function expectUndone(store: EditorStore, schemaBefore: State, d0: Doc) {
 }
 
 describe('K1 criterion 1: each contract command is exactly one history entry', () => {
-  it.each(COMMANDS)('K1 $name', ({ command, count }) => {
+  it.each(COMMANDS)('K1 $name', ({ command, isCounted }) => {
     const { store } = loaded();
     const schemaBefore = store.getState();
     const d0 = docOf(store);
@@ -224,7 +224,7 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
 
     expectStepRecorded(schemaBefore, s1, { d0, d1 });
 
-    if (count) {
+    if (isCounted) {
       expectCountWritten(schemaBefore, s1, d1);
     } else {
       expectSchemaUntouched(schemaBefore, s1);
@@ -415,8 +415,8 @@ describe('K3 criterion 3: scope of a step', () => {
       [{ kind: 'contracts', edges: [] }, ['e1'], false],
     ];
 
-    for (const [scope, ids, want] of rows) {
-      expect([scope, ids, isInScope(scope, ids)]).toEqual([scope, ids, want]);
+    for (const [scope, ids, isWanted] of rows) {
+      expect([scope, ids, isInScope(scope, ids)]).toEqual([scope, ids, isWanted]);
     }
   });
 

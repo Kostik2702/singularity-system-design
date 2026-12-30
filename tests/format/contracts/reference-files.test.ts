@@ -32,7 +32,7 @@ describe('reference contracts files (hand-written from architecture 3.2.3)', () 
     const contracts = ajvContracts(JSON.parse(readText(FIX, name)));
 
     expect(contracts.messages).toEqual([]);
-    expect(contracts.valid).toBe(true);
+    expect(contracts.isValid).toBe(true);
   });
 
   it.each(ALL)(
@@ -52,7 +52,7 @@ describe('reference contracts files (hand-written from architecture 3.2.3)', () 
     };
     const contracts = ajvContracts(value);
 
-    expect(contracts.valid).toBe(false);
+    expect(contracts.isValid).toBe(false);
     expect(contracts.messages.every((message) => message.startsWith('/edges/e_1/0'))).toBe(true);
     value.edges.e_1 = value.edges.e_1!.slice(1);
     expect(ajvContracts(value).messages).toEqual([]);
@@ -96,7 +96,7 @@ describe('negative cases: both validators reject what JSON Schema can express', 
     expect(parseContractsFile(mut(good())).ok).toBe(false);
   });
   it.each(BOTH)('%s: Ajv rejects', (_, mut) => {
-    expect(ajvContracts(mut(good())).valid).toBe(false);
+    expect(ajvContracts(mut(good())).isValid).toBe(false);
   });
 
   it('a key named __proto__ is refused by the app (reserved_key) at the root, in edges and deep; JSON Schema cannot say it', () => {
@@ -112,7 +112,7 @@ describe('negative cases: both validators reject what JSON Schema can express', 
 
       expect(result.ok).toBe(false);
       expect(!result.ok && result.errors.some((issue) => issue.code === 'reserved_key')).toBe(true);
-      expect(ajvContracts(value).valid).toBe(true); // app-only rejection, as for schema/project files
+      expect(ajvContracts(value).isValid).toBe(true); // app-only rejection, as for schema/project files
     }
 
     // control: the same shapes without __proto__ are accepted by both
@@ -121,7 +121,7 @@ describe('negative cases: both validators reject what JSON Schema can express', 
     ) as unknown;
 
     expect(parseContractsFile(clean).ok).toBe(true);
-    expect(ajvContracts(clean).valid).toBe(true);
+    expect(ajvContracts(clean).isValid).toBe(true);
   });
 
   it('the unknown file keeps `constructor` as an ordinary edge id and the unknown top key', () => {

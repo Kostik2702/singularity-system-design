@@ -23,7 +23,7 @@ function contractsCalls(world: World) {
 
 describe('NFR-23: contracts are not touched without need', () => {
   it('NFR-23: a session without entry or export never touches *.contracts.json (edits, saves, switches, leave)', async () => {
-    const world = await createWorld({ beta: true, autosave: true });
+    const world = await createWorld({ hasBeta: true, autosave: true });
 
     moveNode(world, 7);
     await world.open().persistence.save();
@@ -261,7 +261,7 @@ describe('С-04 / С-05 end to end: the parts are independent', () => {
 
 describe('US-16 at the session level', () => {
   it('US-16: edit, back to the schema with autosave, a new session of the project reads the edit from disk', async () => {
-    const world = await createWorld({ autosave: true, beta: true });
+    const world = await createWorld({ autosave: true, hasBeta: true });
 
     await world.open().contracts.enter();
     editTitle(world, 'Persisted');

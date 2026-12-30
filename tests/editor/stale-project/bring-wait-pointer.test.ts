@@ -37,7 +37,7 @@ afterEach(async () => {
 });
 
 /** X is lost, Y is chosen and its reading stands until `read`; the write of the contracts of X stands until `write`. */
-async function choosing(saved: boolean) {
+async function choosing(isSaved: boolean) {
   const stage = await createRoom();
 
   await lose(stage, 'whole');
@@ -72,7 +72,7 @@ async function choosing(saved: boolean) {
   stage.session.select(fixtureY.id);
   await read.reached;
 
-  if (saved) {
+  if (isSaved) {
     void stage.save();
     await write.reached;
   }
@@ -202,7 +202,7 @@ describe('a button down in the header while X is written', () => {
 
 describe('a creation, a button down in the header while the contracts of X are written', () => {
   /** X is lost and saved while N is written; `write` holds its contracts, `sheet` the file of N. */
-  async function startCreating(saved = true) {
+  async function startCreating(isSaved = true) {
     const stage = await createRoom();
 
     await lose(stage, 'whole');
@@ -210,22 +210,22 @@ describe('a creation, a button down in the header while the contracts of X are w
     const openSession = stage.open();
     const sheet = park(stage, 'schemas/n.json');
     const write = park(stage, CONTRACTS_PATH_X);
-    let ended = false;
+    let isEnded = false;
     const done = stage.session.create('N').then((result) => {
-      ended = true;
+      isEnded = true;
 
       return result;
     });
 
     await sheet.reached;
 
-    if (saved) {
+    if (isSaved) {
       void openSession.persistence.save();
     }
 
     sheet.go();
 
-    if (saved) {
+    if (isSaved) {
       await write.reached;
     }
 
@@ -236,7 +236,7 @@ describe('a creation, a button down in the header while the contracts of X are w
         .project.manifest.schemas.find((entry) => entry.id === openId(stage))?.name;
     const expectX = () => expect(stage.open()).toBe(openSession);
 
-    return { stage, openSession, write, done, name, expectX, ended: () => ended };
+    return { stage, openSession, write, done, name, expectX, ended: () => isEnded };
   }
 
   type Creating = Awaited<ReturnType<typeof startCreating>>;
@@ -382,15 +382,15 @@ describe('a creation, a button down in the header while the contracts of X are w
     const creating = await startCreating();
 
     press();
-    let closed = false;
+    let isClosed = false;
     const closing = creating.stage.session.unsavedWork.flush().then(() => {
-      closed = true;
+      isClosed = true;
 
-      return closed;
+      return isClosed;
     });
 
     await nap(200);
-    expect(closed).toBe(false);
+    expect(isClosed).toBe(false);
     creating.write.go();
     const from = Date.now();
 

@@ -572,11 +572,11 @@ function wrongSaidAfterRepeat(ended: Ended): string[] {
     (call) => call.op === 'writeText' && call.path.endsWith('.contracts.json'),
   )?.path;
   const name = mine?.file ?? lastContractsPath?.replace('.contracts.json', '.json') ?? '';
-  const there = name.startsWith('schemas/') && after[contractsFileOf(name)] === SENT[op];
+  const isThere = name.startsWith('schemas/') && after[contractsFileOf(name)] === SENT[op];
 
-  return result.isWritten === there
+  return result.isWritten === isThere
     ? []
-    : [`written ${result.isWritten} after a repeat, the text is there: ${there}`];
+    : [`written ${result.isWritten} after a repeat, the text is there: ${isThere}`];
 }
 
 function wrongSaidWritten(ended: Ended): string[] {
@@ -590,11 +590,11 @@ function wrongSaidWritten(ended: Ended): string[] {
     return wrongSaidAfterRepeat(ended);
   }
 
-  const there = [...writtenFiles(ended)].some((file) => isOfX(after[file]));
+  const isThere = [...writtenFiles(ended)].some((file) => isOfX(after[file]));
 
-  return result.isWritten === there
+  return result.isWritten === isThere
     ? []
-    : [`written ${result.isWritten}, but the file is there: ${there}`];
+    : [`written ${result.isWritten}, but the file is there: ${isThere}`];
 }
 
 function wrongAnswer(ended: Ended): string[] {

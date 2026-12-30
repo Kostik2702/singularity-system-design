@@ -23,13 +23,13 @@ vi.mock('./frame-alerts', () => ({ FrameAlerts: () => null }));
 vi.mock('./shortcuts', () => ({ useEditorShortcuts: () => undefined }));
 
 // The lazy screen rejects for the same reason; its error is the boundary's, not what this test is about.
-class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  override state = { failed: false };
+class Boundary extends Component<{ children: ReactNode }, { hasFailed: boolean }> {
+  override state = { hasFailed: false };
   static getDerivedStateFromError() {
-    return { failed: true };
+    return { hasFailed: true };
   }
   override render() {
-    return this.state.failed ? null : this.props.children;
+    return this.state.hasFailed ? null : this.props.children;
   }
 }
 

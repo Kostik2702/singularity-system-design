@@ -149,20 +149,20 @@ describe('S-8, S-9: a failure of the copy or of the file after it', () => {
 it('S-11 the contracts and the copy are written, project.json is not: the repeat makes no copy', async () => {
   const world = await overFileF();
   const manifest = world.storage.join(world.project.dir, 'project.json');
-  let written = false;
+  let isWritten = false;
 
   world.storage.failOn('writeText', {
     match: (path) => {
       if (path === world.contractsPath) {
-        written = true;
+        isWritten = true;
       }
 
-      return written && path === manifest;
+      return isWritten && path === manifest;
     },
   });
   add(world);
   await save(world);
-  expect(written).toBe(true);
+  expect(isWritten).toBe(true);
   expect(status(world)).toBe('error');
   expect(await copies(world)).toEqual([FILE_F]);
   expect(await idsOnDisk(world)).toEqual(['new_1']);
@@ -266,9 +266,9 @@ describe('S-18 what writes no contracts does not touch the file of F', () => {
 
     expect(changes).toEqual([]);
     // the control: what was to be written has been
-    const wrote = world.calls().some((call) => call.op === 'writeText');
+    const hasWritten = world.calls().some((call) => call.op === 'writeText');
 
-    expect(wrote).toBe(!/left|export/.test(label));
+    expect(hasWritten).toBe(!/left|export/.test(label));
   });
 });
 

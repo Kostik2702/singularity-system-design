@@ -449,14 +449,14 @@ async function windowOn(
     }
 
     project = added.value.project;
-    const withContracts = i === 1 && options.contracts !== undefined;
+    const hasContracts = i === 1 && options.contracts !== undefined;
     const schema: SchemaFile = {
       ...added.value.schema,
       nodes: [
         { id: 'n', type: 'service', name: `${title} node` },
         { id: 'm', type: 'service', name: 'Peer' },
       ],
-      edges: withContracts
+      edges: hasContracts
         ? [{ id: 'e', type: 'custom', from: { node: 'n' }, to: { node: 'm' } }]
         : [],
       layout: { nodes: { n: { x: 0, y: 0 }, m: { x: 300, y: 0 } }, edges: {} },
@@ -470,7 +470,7 @@ async function windowOn(
     project = saved.value;
     schemas.push(schema);
 
-    if (withContracts) {
+    if (hasContracts) {
       const isReadable = options.contracts === 'ok';
 
       await writeContracts(storage, { project, schema, isReadable });

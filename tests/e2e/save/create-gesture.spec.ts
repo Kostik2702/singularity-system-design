@@ -201,19 +201,19 @@ test.describe('S-2: палитра не уезжает под нажатой к�
 });
 
 test.describe('S-3: название стёрли и взялись за тип', () => {
-  for (const [enter, how] of [
+  for (const [hasPressedEnter, how] of [
     [false, 'щёлкнули'],
     [true, 'щёлкнули'],
     [true, 'перетащили'],
   ] as const) {
-    test(`${enter ? 'Enter нажали, под полем ошибка' : 'Enter не нажимали'}, ${how}`, async ({
+    test(`${hasPressedEnter ? 'Enter нажали, под полем ошибка' : 'Enter не нажимали'}, ${how}`, async ({
       page,
     }) => {
       await start(page);
       await plus(page);
       await field(page).fill('');
 
-      if (enter) {
+      if (hasPressedEnter) {
         await page.keyboard.press('Enter');
         await expect(field(page)).toHaveAttribute('aria-invalid', 'true');
       }
@@ -582,7 +582,7 @@ test.describe('S-12: набранное в поле справа остаётс�
 for (const [speed, delay] of SPEEDS) {
   test.describe(`S-13: кнопки и списки справа действуют в прежней схеме, ${speed}`, () => {
     const begin = async (page: Page, what: 'node' | 'edge') => {
-      await start(page, { contract: true });
+      await start(page, { hasContract: true });
 
       if (what === 'node') {
         await selectAlpha(page);
@@ -1233,13 +1233,13 @@ test.describe('S-25: на закрытом экране прежняя схем�
 });
 
 test.describe('S-26: узел записан один раз и в один файл', () => {
-  for (const edited of [false, true]) {
-    test(edited ? 'Alpha сдвинут прямо перед «+»' : 'X сохранена', async ({ page }) => {
+  for (const isEdited of [false, true]) {
+    test(isEdited ? 'Alpha сдвинут прямо перед «+»' : 'X сохранена', async ({ page }) => {
       await start(page);
       const textX = (await disk(page)).texts[DIAGRAM_ONE];
       const was = await placeOf(page, DIAGRAM_ONE, 'n_a');
 
-      if (edited) {
+      if (isEdited) {
         await shiftAlpha(page);
         await pause(page, 500);
         expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).toEqual(was);
@@ -1251,7 +1251,7 @@ test.describe('S-26: узел записан один раз и в один фа
       await nodesOfSheet(page, ['queue']);
       await expectState(page, 'saved');
 
-      if (edited) {
+      if (isEdited) {
         expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).not.toEqual(was);
       } else {
         expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(textX);

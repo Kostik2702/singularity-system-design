@@ -957,14 +957,14 @@ test.describe('SSD-382 запись кончается между нажатие
       testWindow.__up = false;
       testWindow.__early = false;
       new MutationObserver(() => {
-        const opened = [
+        const isOpened = [
           ...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]'),
         ].some(
           (element) =>
             element.dataset['active'] === 'true' && (element.textContent ?? '').trim() === 'Новая',
         );
 
-        if (opened && !testWindow.__up) {
+        if (isOpened && !testWindow.__up) {
           testWindow.__early = true;
         }
       }).observe(document.body, { subtree: true, childList: true, attributes: true });

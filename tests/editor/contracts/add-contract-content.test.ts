@@ -433,17 +433,17 @@ function changedContracts(form: keyof typeof FULL) {
 /** Adds the contract: is it taken, and does the answer agree with what readContract says of it. */
 function addAndCompare({ path, contract }: ReturnType<typeof changedContracts>[number]) {
   // a value that is not JSON is refused also where the form does not judge it
-  const known = readContract(structuredClone(contract)).isKnown && isWholeJson(contract);
+  const isKnown = readContract(structuredClone(contract)).isKnown && isWholeJson(contract);
   const result = storeWith().getState().dispatch(add(contract));
 
   if (result.ok) {
-    return { isWritten: true, known, isAgreed: known };
+    return { isWritten: true, isKnown, isAgreed: isKnown };
   }
 
   const error = result.error as ModelError;
   const isNamedRefusal = error.code === 'invalid_path' && error.message.includes(`"${path[0]}"`);
 
-  return { isWritten: false, known, isAgreed: !known && isNamedRefusal };
+  return { isWritten: false, isKnown, isAgreed: !isKnown && isNamedRefusal };
 }
 
 describe('S-6 the answer equals what readContract reads (FR-2), nested parts too', () => {
@@ -453,7 +453,7 @@ describe('S-6 the answer equals what readContract reads (FR-2), nested parts too
     let refused = 0;
 
     for (const change of changedContracts(form)) {
-      const { isWritten, known, isAgreed } = addAndCompare(change);
+      const { isWritten, isKnown, isAgreed } = addAndCompare(change);
 
       if (isWritten) {
         written += 1;
@@ -462,7 +462,9 @@ describe('S-6 the answer equals what readContract reads (FR-2), nested parts too
       }
 
       if (!isAgreed) {
-        differ.push(`${change.path.join('.')}: known ${known} ${JSON.stringify(change.contract)}`);
+        differ.push(
+          `${change.path.join('.')}: known ${isKnown} ${JSON.stringify(change.contract)}`,
+        );
       }
     }
 

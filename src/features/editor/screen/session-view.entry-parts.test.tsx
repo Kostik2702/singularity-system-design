@@ -138,10 +138,10 @@ describe('SessionView: a failed part of the code is not "loaded" (SSD-875, S-4)'
 });
 
 describe('SessionView: two presses in a row are one entry (SSD-875, S-5)', () => {
-  it.each([false, true])('code loaded: %s', async (loaded) => {
+  it.each([false, true])('code loaded: %s', async (isLoaded) => {
     const { contracts } = await setup();
 
-    if (loaded) {
+    if (isLoaded) {
       enter();
       await waitFor(() => expect(view()).not.toBeNull());
       fireEvent.click(screen.getByTestId('contracts-view'));

@@ -58,12 +58,12 @@ async function setup(autosave = false) {
    * tells whether it is done.
    */
   const requestClose = () => {
-    let done = false;
+    let isDone = false;
     const result = hook.result.current.unsavedWork.flush().then(() => {
-      done = true;
+      isDone = true;
     });
 
-    return { result, settled: () => done };
+    return { result, settled: () => isDone };
   };
 
   /** The project as the disk holds it: the manifest and the schema files it lists. */
@@ -312,15 +312,15 @@ describe('a new session of the same project while the closed one is still writin
 
     hook.unmount();
     await file.reached; // the final write is on its way, the file still holds the older text
-    let settled = false;
+    let isSettled = false;
     const loading = loadSchema(storage, project, ids[0]!).then((result) => {
-      settled = true;
+      isSettled = true;
 
       return result;
     });
 
     await drainInAct();
-    expect(settled).toBe(false);
+    expect(isSettled).toBe(false);
 
     await act(async () => {
       file.release();

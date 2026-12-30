@@ -129,20 +129,23 @@ describe.each(KINDS)('S-14 every write names the lost schemas: %s', (kind) => {
 /** What another program did to Y, whose own schema is on the disk or cannot be judged. */
 const KEPT: Record<
   string,
-  { does: (world: World, one: Window) => Promise<unknown>; back?: boolean }
+  { does: (world: World, one: Window) => Promise<unknown>; isBroughtBack?: boolean }
 > = {
   'only the file was erased': { does: (world) => world.remove(SCHEMA_Y.file) },
-  'only the entry was removed': { does: (world) => dropEntry(world, SCHEMA_Y), back: true },
+  'only the entry was removed': {
+    does: (world) => dropEntry(world, SCHEMA_Y),
+    isBroughtBack: true,
+  },
   'the entry was removed, the file is damaged': {
     does: async (world) => (
       await dropEntry(world, SCHEMA_Y),
       await world.put(SCHEMA_Y.file, '<<<<<<< HEAD\n{"id"')
     ),
-    back: true,
+    isBroughtBack: true,
   },
   'the entry was removed, the file is empty (not synchronised yet)': {
     does: async (world) => (await dropEntry(world, SCHEMA_Y), await world.put(SCHEMA_Y.file, '')),
-    back: true,
+    isBroughtBack: true,
   },
   'the entry was removed, the file is of a newer version': {
     does: async (world) => {
@@ -152,7 +155,7 @@ const KEPT: Record<
         toJsonText({ ...schemaOf(SCHEMA_Y.id, SCHEMA_Y.name), formatVersion: 99 }),
       );
     },
-    back: true,
+    isBroughtBack: true,
   },
   'the entry was removed, the file has a BOM and CRLF': {
     does: async (world) => {
@@ -162,7 +165,7 @@ const KEPT: Record<
         `\uFEFF${toJsonText(schemaOf(SCHEMA_Y.id, SCHEMA_Y.name)).replaceAll('\n', '\r\n')}`,
       );
     },
-    back: true,
+    isBroughtBack: true,
   },
   'the entry was removed, the file cannot be read': {
     does: async (world, one) => {
@@ -170,7 +173,7 @@ const KEPT: Record<
       one.storage.break('readBytes', SCHEMA_Y.file);
       one.storage.break('readText', SCHEMA_Y.file);
     },
-    back: true,
+    isBroughtBack: true,
   },
   'nothing at all': { does: async () => undefined },
 };
@@ -183,7 +186,7 @@ async function sheetOf(world: World): Promise<string | null> {
 
 describe.each(KINDS)('S-17 what is on the disk or cannot be judged is not lost: %s', (kind) => {
   it.each(Object.keys(KEPT))('%s', async (label) => {
-    const { does, back } = KEPT[label]!;
+    const { does, isBroughtBack } = KEPT[label]!;
     const world = await createWorld(kind);
     const one = await world.open();
 
@@ -198,7 +201,7 @@ describe.each(KINDS)('S-17 what is on the disk or cannot be judged is not lost: 
 
     expect(answer.ok).toBe(true);
     expect(goneIn(answer)).toBeUndefined();
-    expect(answer.restored).toEqual(back ? [SCHEMA_Y.id] : undefined);
+    expect(answer.restored).toEqual(isBroughtBack ? [SCHEMA_Y.id] : undefined);
     expect(await world.fileOf(SCHEMA_Y.id)).toBe(SCHEMA_Y.file);
     const sheet = await sheetOf(world);
 
@@ -359,7 +362,7 @@ describe.each(KINDS)('S-23 the folder holds another project: nobody is lost: %s'
 describe.each(KINDS)(
   'SSD-796 and a loss at once: the entry of Y names the file of X: %s',
   (kind) => {
-    const pointed = async (sheetOfY: boolean) => {
+    const pointed = async (isSheetOfY: boolean) => {
       const world = await createWorld(kind, [SCHEMA_X, SCHEMA_Y, SCHEMA_Z]);
       const one = await world.open();
 
@@ -367,7 +370,7 @@ describe.each(KINDS)(
         all.map((entry) => (entry.id === SCHEMA_Y.id ? { ...entry, file: SCHEMA_X.file } : entry)),
       );
 
-      if (!sheetOfY) {
+      if (!isSheetOfY) {
         await world.remove(SCHEMA_Y.file);
       }
 
@@ -402,8 +405,8 @@ describe.each(KINDS)(
     });
     it.each([true, false])(
       'Y open here is saved (y.json there: %s): both live on',
-      async (there) => {
-        const { world, one, textX } = await pointed(there);
+      async (isThere) => {
+        const { world, one, textX } = await pointed(isThere);
         const saved = said(await one.save(SCHEMA_Y.id, 'edit of Y'));
 
         expect(saved.ok).toBe(true);

@@ -456,9 +456,9 @@ describe('the limit of the sheet', () => {
 
       for (const [i, other] of places.entries()) {
         for (const place of places.slice(i + 1)) {
-          const over = isOverlapping(boxOf(other, NODE_HEIGHT), boxOf(place, NODE_HEIGHT));
+          const isOverlapped = isOverlapping(boxOf(other, NODE_HEIGHT), boxOf(place, NODE_HEIGHT));
 
-          expect(over, `drop ${i} and a later drop`).toBe(false);
+          expect(isOverlapped, `drop ${i} and a later drop`).toBe(false);
         }
       }
     },

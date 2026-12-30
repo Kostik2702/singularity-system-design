@@ -86,17 +86,17 @@ describe('enqueue', () => {
     const gate = deferred();
 
     void queue.enqueue(() => gate.promise);
-    let read = false;
+    let isRead = false;
     const reading = openProject(storage, initial.dir).then(() => {
-      read = true;
+      isRead = true;
     });
 
     await settleAll();
-    expect(read).toBe(false);
+    expect(isRead).toBe(false);
 
     gate.resolve();
     await reading;
-    expect(read).toBe(true);
+    expect(isRead).toBe(true);
   });
 
   it('a failed task does not hold a read of the project back for good', async () => {
@@ -197,18 +197,18 @@ describe('idle', () => {
     const later = deferred();
 
     void queue.enqueue(() => first.promise);
-    let idle = false;
+    let isIdle = false;
 
     void queue.idle().then(() => {
-      idle = true;
+      isIdle = true;
     });
     void queue.enqueue(() => later.promise);
 
     await settleAll();
-    expect(idle).toBe(false);
+    expect(isIdle).toBe(false);
     first.resolve();
     await settleAll();
-    expect(idle).toBe(true);
+    expect(isIdle).toBe(true);
     later.resolve();
   });
 

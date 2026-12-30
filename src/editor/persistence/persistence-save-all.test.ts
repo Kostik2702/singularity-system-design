@@ -116,16 +116,16 @@ describe('saveAll', () => {
   });
 
   it('after a failure the next call writes again and returns true', async () => {
-    let fail = true;
+    let shouldFail = true;
     const { persistence, written, edit } = setup({
       isAutosaveOn: false,
-      save: () => (fail ? Promise.reject(new Error('disk gone')) : Promise.resolve()),
+      save: () => (shouldFail ? Promise.reject(new Error('disk gone')) : Promise.resolve()),
     });
 
     edit('v1');
     expect(await persistence.saveAll()).toBe(false);
 
-    fail = false;
+    shouldFail = false;
     expect(await persistence.saveAll()).toBe(true);
     expect(written).toEqual(['v1', 'v1']);
     expect(persistence.lastError).toBeNull();

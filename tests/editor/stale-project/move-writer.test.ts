@@ -62,10 +62,10 @@ function setup(schema: Answer[], contracts: Answer[]) {
     store,
     isAutosaveOn: () => false,
     // a write that puts the sheet only where there is none is told from the ordinary one
-    saveSchema: async (_schema, onlyGone?: true) =>
-      answer(onlyGone ? 'schema, only if gone' : 'schema', schema, 'schema'),
-    saveContracts: async (_doc, untouched?: true) =>
-      answer(untouched ? 'contracts, untouched' : 'contracts', contracts),
+    saveSchema: async (_schema, isOnlyGone?: true) =>
+      answer(isOnlyGone ? 'schema, only if gone' : 'schema', schema, 'schema'),
+    saveContracts: async (_doc, isUntouched?: true) =>
+      answer(isUntouched ? 'contracts, untouched' : 'contracts', contracts),
   });
   const dispatch = (command: unknown) =>
     expect(store.getState().dispatch(command as never)).toMatchObject({ ok: true });
@@ -93,8 +93,8 @@ function setup(schema: Answer[], contracts: Answer[]) {
     seen: () => ({
       status: persistence.status,
       reason: persistence.lastError?.message ?? null,
-      contracts: !persistence.hasSettledContracts(),
-      half: store.getState().hasHalfSavedLink,
+      hasContracts: !persistence.hasSettledContracts(),
+      isHalf: store.getState().hasHalfSavedLink,
     }),
   };
 }
@@ -105,7 +105,7 @@ interface Row {
   contracts: Answer[];
   writes: string[];
   /** What is told after the save; `contracts`: they are unsaved; `half`: "Don't save" is closed. */
-  then: { reason: string; contracts: boolean; half: boolean };
+  then: { reason: string; hasContracts: boolean; isHalf: boolean };
   /** The next save, when nothing refuses: X that was gone answers that its record came back. */
   next: string[];
 }
@@ -115,7 +115,7 @@ const ROWS: Row[] = [
     schema: [{ fail: {} }],
     contracts: [{}],
     writes: ['contracts', 'schema'],
-    then: { reason: 'schema', contracts: false, half: true },
+    then: { reason: 'schema', hasContracts: false, isHalf: true },
     next: ['schema'],
   },
   {
@@ -123,7 +123,7 @@ const ROWS: Row[] = [
     schema: [{ fail: WRITTEN }],
     contracts: [{}],
     writes: ['contracts', 'schema'],
-    then: { reason: 'schema', contracts: false, half: false },
+    then: { reason: 'schema', hasContracts: false, isHalf: false },
     next: ['schema'],
   },
   {
@@ -131,7 +131,7 @@ const ROWS: Row[] = [
     schema: [{ fail: LOST }],
     contracts: [{ fail: LOST }],
     writes: ['contracts', 'schema'],
-    then: { reason: 'schema', contracts: true, half: false },
+    then: { reason: 'schema', hasContracts: true, isHalf: false },
     next: ['contracts', 'schema'],
   },
   {
@@ -139,7 +139,7 @@ const ROWS: Row[] = [
     schema: [{ fail: { ...WRITTEN, ...LOST } }, RETURNED],
     contracts: [{ fail: LOST }],
     writes: ['contracts', 'schema'],
-    then: { reason: 'schema', contracts: true, half: false },
+    then: { reason: 'schema', hasContracts: true, isHalf: false },
     next: ['schema', 'contracts'],
   },
   {
@@ -147,7 +147,7 @@ const ROWS: Row[] = [
     schema: [{ fail: { ...WRITTEN, ...LOST } }, RETURNED],
     contracts: [{ ok: LOST }],
     writes: ['contracts', 'schema'],
-    then: { reason: 'schema', contracts: true, half: false },
+    then: { reason: 'schema', hasContracts: true, isHalf: false },
     next: ['schema', 'contracts, untouched'],
   },
   {
@@ -155,7 +155,7 @@ const ROWS: Row[] = [
     schema: [{ fail: { ...WRITTEN, ...MOVED, ...LOST } }, RETURNED],
     contracts: [{ ok: LOST }],
     writes: ['contracts', 'schema'],
-    then: { reason: 'schema', contracts: false, half: true },
+    then: { reason: 'schema', hasContracts: false, isHalf: true },
     next: ['schema', 'contracts, untouched'],
   },
   {
@@ -163,7 +163,7 @@ const ROWS: Row[] = [
     schema: [{ fail: { ...WRITTEN, ...MOVED } }],
     contracts: [{}],
     writes: ['contracts', 'schema'],
-    then: { reason: 'schema', contracts: false, half: true },
+    then: { reason: 'schema', hasContracts: false, isHalf: true },
     next: ['schema'],
   },
   {
@@ -171,7 +171,7 @@ const ROWS: Row[] = [
     schema: [RETURNED],
     contracts: [{ fail: LOST }, { fail: {} }],
     writes: ['contracts', 'schema', 'contracts'],
-    then: { reason: 'contracts', contracts: true, half: false },
+    then: { reason: 'contracts', hasContracts: true, isHalf: false },
     next: ['contracts'],
   },
   {
@@ -179,7 +179,7 @@ const ROWS: Row[] = [
     schema: [{ fail: LOST }, RETURNED],
     contracts: [{ ok: LOST }],
     writes: ['contracts', 'schema'],
-    then: { reason: 'schema', contracts: false, half: true },
+    then: { reason: 'schema', hasContracts: false, isHalf: true },
     next: ['schema', 'contracts, untouched'],
   },
 ];
@@ -192,7 +192,12 @@ describe('the table of K-2: a reversal, and what the answers of the storage make
     expect(await stage.save()).toEqual(writes);
     expect(stage.seen()).toEqual({ status: 'error', ...then });
     expect(await stage.save()).toEqual(next);
-    expect(stage.seen()).toEqual({ status: 'saved', reason: null, contracts: false, half: false });
+    expect(stage.seen()).toEqual({
+      status: 'saved',
+      reason: null,
+      hasContracts: false,
+      isHalf: false,
+    });
     expect(await stage.save()).toEqual([]);
   });
 
@@ -204,8 +209,8 @@ describe('the table of K-2: a reversal, and what the answers of the storage make
     expect(stage.seen()).toEqual({
       status: 'error',
       reason: 'schema',
-      contracts: false,
-      half: false,
+      hasContracts: false,
+      isHalf: false,
     });
   });
 });
@@ -225,8 +230,8 @@ describe('the dangerous places of the plan', () => {
     expect(stage.seen()).toEqual({
       status: 'error',
       reason: 'schema',
-      contracts: false,
-      half: false,
+      hasContracts: false,
+      isHalf: false,
     });
     expect(stage.persistence.hasUnsavedChanges()).toBe(true);
     expect(await stage.save()).toEqual(['schema']);
@@ -270,8 +275,8 @@ describe('the dangerous places of the plan', () => {
     expect(stage.seen()).toEqual({
       status: 'error',
       reason: 'schema',
-      contracts: true,
-      half: false,
+      hasContracts: true,
+      isHalf: false,
     });
     expect(stage.store.getState().hasUnsavedLink).toBe(true);
     expect(stage.persistence.hasUnsavedChanges()).toBe(true);
@@ -287,7 +292,7 @@ describe('the dangerous places of the plan', () => {
     act.during = () => stage.store.getState().undo();
     stage.reverse();
     await stage.save();
-    expect(stage.seen()).toMatchObject({ status: 'error', contracts: true, half: false });
+    expect(stage.seen()).toMatchObject({ status: 'error', hasContracts: true, isHalf: false });
   });
 
   it('one pass a cycle, whoever began it', async () => {
@@ -295,7 +300,7 @@ describe('the dangerous places of the plan', () => {
 
     stage.retitle();
     expect(await stage.save()).toEqual(['contracts', 'schema', 'contracts']);
-    expect(stage.seen()).toMatchObject({ status: 'error', contracts: true });
+    expect(stage.seen()).toMatchObject({ status: 'error', hasContracts: true });
   });
 
   it('one pass a cycle also when the schema of it is written already', async () => {
@@ -304,10 +309,10 @@ describe('the dangerous places of the plan', () => {
     stage.move();
     stage.retitle();
     expect(await stage.save()).toEqual(['schema', 'contracts']);
-    expect(stage.seen()).toMatchObject({ status: 'error', contracts: true, half: false });
+    expect(stage.seen()).toMatchObject({ status: 'error', hasContracts: true, isHalf: false });
     // the sheet nobody edited since is looked for first, and never written over another one
     expect(await stage.save()).toEqual(['schema, only if gone', 'contracts']);
-    expect(stage.seen()).toMatchObject({ status: 'saved', contracts: false });
+    expect(stage.seen()).toMatchObject({ status: 'saved', hasContracts: false });
   });
 
   it('a refusal without the sign keeps the order: the schema of a reversal waits (FR-4)', async () => {
@@ -319,8 +324,8 @@ describe('the dangerous places of the plan', () => {
     expect(stage.seen()).toEqual({
       status: 'error',
       reason: 'contracts',
-      contracts: true,
-      half: true,
+      hasContracts: true,
+      isHalf: true,
     });
   });
 

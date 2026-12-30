@@ -156,12 +156,12 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
   });
 
   it('a file beside it that someone changed is copied; an equal one is not written (G-28)', async () => {
-    for (const changed of [true, false]) {
+    for (const isChanged of [true, false]) {
       const stage = await createStage();
 
       await stage.drop();
 
-      if (changed) {
+      if (isChanged) {
         const doc = { ...contractsDoc(), schemaId: stage.id, edges: {} };
 
         await stage.storage.inner.writeText(stage.CONTRACTS_PATH_X, serializeContracts(doc));
@@ -172,8 +172,8 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
       stage.rename();
       await stage.save();
       expect(stage.open().persistence.status).toBe('saved');
-      expect((await stage.copies()).length).toBe(changed ? 1 : 0);
-      expect(stage.calls('writeText', stage.CONTRACTS_PATH_X, from)).toBe(changed ? 1 : 0);
+      expect((await stage.copies()).length).toBe(isChanged ? 1 : 0);
+      expect(stage.calls('writeText', stage.CONTRACTS_PATH_X, from)).toBe(isChanged ? 1 : 0);
     }
   });
 
@@ -317,10 +317,10 @@ describe('the write of the contracts after another action is a cycle of the writ
   it.each(['a reversal', 'the undo of a saved reversal'])(
     '%s while the refused write runs is not half of one (FR-5)',
     async (what) => {
-      const undo = what !== 'a reversal';
-      const stage = await parked('rename', undo ? saveReversed : undefined);
+      const isUndo = what !== 'a reversal';
+      const stage = await parked('rename', isUndo ? saveReversed : undefined);
 
-      if (undo) {
+      if (isUndo) {
         stage.open().store.getState().undo();
       } else {
         reverse(stage);

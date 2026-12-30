@@ -127,11 +127,11 @@ it.each(Object.keys(STATES))('%s', async (name) => {
   let mark = leaving.mark();
 
   leaving.session.select(leaving.ids.beta);
-  const inTheCall = leaving.question() !== null;
+  const isInTheCall = leaving.question() !== null;
 
   await calm();
   const left = {
-    askedInTheCall: inTheCall,
+    askedInTheCall: isInTheCall,
     questions: leaving.questions.length,
     open: leaving.openId() === leaving.ids.beta ? 'Beta' : 'Alpha',
     calls: leaving.calls(mark),

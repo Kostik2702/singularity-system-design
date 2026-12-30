@@ -237,7 +237,7 @@ describe.each(Object.keys(SCHEMAS))('form %s: every key × "" / undefined', (for
           edges: { e: [structuredClone(contract)] },
         } as unknown as ContractsFile;
         const path = [...slot.parent, slot.key];
-        const never = slot.key === 'id' || (slot.parent.length === 0 && slot.key === 'form');
+        const isNever = slot.key === 'id' || (slot.parent.length === 0 && slot.key === 'form');
         const required = isRequest(slot.schema);
         const call = () =>
           produce(doc, (draft) =>
@@ -249,7 +249,7 @@ describe.each(Object.keys(SCHEMAS))('form %s: every key × "" / undefined', (for
             }),
           );
 
-        if (never || (required && !takesText(slot.schema))) {
+        if (isNever || (required && !takesText(slot.schema))) {
           expectRefused(doc, { path, value, call });
         } else {
           expectWritten(call(), slot, required);
@@ -339,9 +339,9 @@ describe('hand table from forms/*.ts vs Zod vs the coder constants', () => {
         out: [],
       })) {
         pop.slots += 2;
-        const never = slot.key === 'id' || (slot.parent.length === 0 && slot.key === 'form');
+        const isNever = slot.key === 'id' || (slot.parent.length === 0 && slot.key === 'form');
 
-        if (never || (isRequest(slot.schema) && !takesText(slot.schema))) {
+        if (isNever || (isRequest(slot.schema) && !takesText(slot.schema))) {
           pop.refused += 2;
         } else if (isRequest(slot.schema)) {
           pop.keptEmpty += 2;

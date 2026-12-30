@@ -70,14 +70,14 @@ export async function lookOf(target: Locator): Promise<Look> {
     const surfaceOf = () => {
       const layers: Rgba[] = [];
       let opacity = Number(getComputedStyle(node).opacity);
-      let solid = false;
+      let isSolid = false;
 
       for (let element = node.parentElement; element; element = element.parentElement) {
         const parentStyle = getComputedStyle(element);
 
         opacity *= Number(parentStyle.opacity);
 
-        if (solid) {
+        if (isSolid) {
           continue;
         }
 
@@ -88,10 +88,10 @@ export async function lookOf(target: Locator): Promise<Look> {
         const color = parse(parentStyle.backgroundColor);
 
         layers.push(color);
-        solid = color[3] === 1;
+        isSolid = color[3] === 1;
       }
 
-      if (!solid) {
+      if (!isSolid) {
         throw new Error('под элементом нет непрозрачного фона');
       }
 

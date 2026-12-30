@@ -33,20 +33,20 @@ export const SCHEMA_Y: Seed = {
   id: 'sch_y',
   name: 'Оплата',
   file: 'schemas/y.json',
-  contracts: false,
+  hasContracts: false,
 };
 export const SCHEMA_Z: Seed = {
   id: 'sch_z',
   name: 'Доставка',
   file: 'schemas/z.json',
-  contracts: false,
+  hasContracts: false,
 };
 /** Another schema of the same name as X. */
 export const TWIN: Seed = {
   id: 'sch_twin',
   name: 'Заказы',
   file: 'schemas/twin.json',
-  contracts: false,
+  hasContracts: false,
 };
 export const CONTRACTS_PATH_X = contractsFileOf(SCHEMA_X.file);
 
@@ -123,7 +123,7 @@ export function bars(): HTMLElement[] {
 function watch(): { seen: Seen; stop(): void } {
   const seen: Seen = { windows: [], most: 0, bar: '' };
   let there: HTMLElement[] = [];
-  let bar = false;
+  let isBarShown = false;
   const look = () => {
     const now = windowsNow();
 
@@ -136,9 +136,9 @@ function watch(): { seen: Seen; stop(): void } {
     there = now;
     seen.most = Math.max(seen.most, document.querySelectorAll('[role=dialog]').length);
 
-    if (bars().length > 0 !== bar) {
-      bar = !bar;
-      seen.bar += bar ? '+' : '-';
+    if (bars().length > 0 !== isBarShown) {
+      isBarShown = !isBarShown;
+      seen.bar += isBarShown ? '+' : '-';
     }
   };
 
@@ -175,7 +175,7 @@ export async function enter(options: Options = {}) {
 
   if (!options.world) {
     for (const one of seeds) {
-      if (one.contracts === false) {
+      if (one.hasContracts === false) {
         continue;
       }
 
@@ -305,18 +305,18 @@ export function failTimes(tap: Tap, { op, ends, times }: { op: Op; ends: string;
 /** The next call waits until `release`. */
 export function hold(tap: Tap, op: Op, ends: string) {
   let release = () => {};
-  let reached = false;
+  let isReached = false;
   const gate = new Promise<void>((done) => {
     release = done;
   });
 
   tap.before({ op, ends, nth: 1 }, () => {
-    reached = true;
+    isReached = true;
 
     return gate;
   });
 
-  return { release: () => act(async () => release()), reached: () => reached };
+  return { release: () => act(async () => release()), reached: () => isReached };
 }
 
 export function pause(ms: number) {

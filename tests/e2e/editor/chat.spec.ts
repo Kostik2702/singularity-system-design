@@ -160,10 +160,10 @@ test.describe('Редактор: сценарий «чат»', () => {
         await expect(row, `${chatNode.name} <-> ${other}`).toHaveCount(1);
         // the start of a link sees it as outgoing and the end as incoming; a two-way link reads so from both sides
         const direction = await row.getAttribute('data-direction');
-        const outgoing = edge.from === chatNode.name;
+        const isOutgoing = edge.from === chatNode.name;
 
         expect(
-          ['both', outgoing ? 'outgoing' : 'incoming'],
+          ['both', isOutgoing ? 'outgoing' : 'incoming'],
           `${chatNode.name} -> ${other}`,
         ).toContain(direction);
       }

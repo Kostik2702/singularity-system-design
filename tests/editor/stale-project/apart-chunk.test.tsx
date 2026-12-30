@@ -43,10 +43,10 @@ describe('S-33: the code of the window did not come', () => {
   it.each([
     ['opened and edited', false],
     ['not opened', true],
-  ])('contracts %s', async (contracts, phrase) => {
+  ])('contracts %s', async (contracts, hasPhrase) => {
     const { world, user, seen } = await enter();
 
-    if (!phrase) {
+    if (!hasPhrase) {
       await toContracts();
       await ready();
       retitle('правлен');
@@ -56,7 +56,7 @@ describe('S-33: the code of the window did not come', () => {
 
     await takeOut(world, SCHEMA_X);
 
-    if (!phrase) {
+    if (!hasPhrase) {
       await toContracts();
       retitle('ещё');
       await toSheet(user);
@@ -69,7 +69,7 @@ describe('S-33: the code of the window did not come', () => {
     await settle();
     expect(refused.times).toBeGreaterThan(0);
     expect(told()[0]!.querySelector('span')!.textContent).toBe(
-      TEXT.ru('Заказы') + (phrase ? ` ${PHRASE.ru}` : ''),
+      TEXT.ru('Заказы') + (hasPhrase ? ` ${PHRASE.ru}` : ''),
     );
     const buttons = within(told()[0]!).getAllByRole('button');
 
@@ -77,7 +77,7 @@ describe('S-33: the code of the window did not come', () => {
     expect(screen.getByTestId('title-block')).toBeDefined();
     expect(seen.windows).toEqual([]);
 
-    if (!phrase) {
+    if (!hasPhrase) {
       expect(await titleOf(world)).toBe('ещё');
     }
 

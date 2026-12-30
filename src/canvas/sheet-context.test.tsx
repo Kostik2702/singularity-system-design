@@ -25,8 +25,8 @@ function Probe<Value>({ context, record }: ProbeProps<Value>) {
   return null;
 }
 
-function recordHandles(value: boolean) {
-  seen.handles.push(value);
+function recordHandles(hasHandles: boolean) {
+  seen.handles.push(hasHandles);
 }
 
 function recordSender(value: unknown) {
@@ -53,16 +53,16 @@ function reset() {
 }
 
 function provider({
-  handles,
+  hasHandles,
   send,
   layer,
 }: {
-  handles: boolean;
+  hasHandles: boolean;
   send: WaypointCommandSender;
   layer: number;
 }) {
   return (
-    <SheetContextProvider shouldShowHandles={handles} sendWaypoints={send} labelLayer={layer}>
+    <SheetContextProvider shouldShowHandles={hasHandles} sendWaypoints={send} labelLayer={layer}>
       {probes}
     </SheetContextProvider>
   );
@@ -79,7 +79,7 @@ describe('SheetContextProvider', () => {
     reset();
     const send = vi.fn();
 
-    render(provider({ handles: false, send, layer: 2000 }));
+    render(provider({ hasHandles: false, send, layer: 2000 }));
     expect(seen.handles).toEqual([false]);
     expect(seen.sender).toEqual([send]);
     expect(seen.layer).toEqual([2000]);
@@ -91,25 +91,25 @@ describe('SheetContextProvider', () => {
 
   it('draws again only the readers of the context that changed', () => {
     const send = vi.fn();
-    const view = render(provider({ handles: true, send, layer: 0 }));
+    const view = render(provider({ hasHandles: true, send, layer: 0 }));
 
     reset();
 
-    act(() => view.rerender(provider({ handles: true, send, layer: 1000 })));
+    act(() => view.rerender(provider({ hasHandles: true, send, layer: 1000 })));
     expect(seen).toEqual({ handles: [], sender: [], layer: [1000] });
 
     reset();
-    act(() => view.rerender(provider({ handles: false, send, layer: 1000 })));
+    act(() => view.rerender(provider({ hasHandles: false, send, layer: 1000 })));
     expect(seen).toEqual({ handles: [false], sender: [], layer: [] });
 
     reset();
     const other = vi.fn();
 
-    act(() => view.rerender(provider({ handles: false, send: other, layer: 1000 })));
+    act(() => view.rerender(provider({ hasHandles: false, send: other, layer: 1000 })));
     expect(seen).toEqual({ handles: [], sender: [other], layer: [] });
 
     reset();
-    act(() => view.rerender(provider({ handles: false, send: other, layer: 1000 })));
+    act(() => view.rerender(provider({ hasHandles: false, send: other, layer: 1000 })));
     expect(seen).toEqual({ handles: [], sender: [], layer: [] });
   });
 });

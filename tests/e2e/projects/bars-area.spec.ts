@@ -39,10 +39,10 @@ interface World {
   nodeNames?: [string, string];
   /** The second node of this schema stands beyond the limit of the sheet: one more yellow bar. */
   beyond?: number;
-  damaged?: boolean;
+  isDamaged?: boolean;
   /** The first schema of the list cannot be read: no schema is open. */
-  unreadable?: boolean;
-  noContracts?: boolean;
+  isUnreadable?: boolean;
+  hasNoContracts?: boolean;
   language?: Language;
   /** The name of the schema file of the first schema, without the extension. */
   fileName?: string;
@@ -90,7 +90,7 @@ function diagramText(world: World, { i, name }: { i: number; name: string }): st
         type: 'http',
         from: { node: 'n_1' },
         to: { node: 'n_2' },
-        contractCount: i === 0 && world.noContracts ? 0 : 1,
+        contractCount: i === 0 && world.hasNoContracts ? 0 : 1,
       },
     ],
     layout: {
@@ -101,7 +101,7 @@ function diagramText(world: World, { i, name }: { i: number; name: string }): st
 }
 
 function contractsText(world: World, i: number): string {
-  if (i === 0 && world.damaged) {
+  if (i === 0 && world.isDamaged) {
     return '{"formatVersion": 1, "edges": [oops';
   }
 
@@ -121,25 +121,25 @@ function folderOf(world: World) {
   for (let i = 0; i < world.bars; i += 1) {
     const stem = i === 0 && world.fileName ? world.fileName : `f${i}`;
     const file = `schemas/${stem}.json`;
-    const long = i < (world.long ?? 0);
+    const isLong = i < (world.long ?? 0);
 
     const name = shownName(world, i);
 
     schemas.push(
-      { id: `a${i}`, name: long ? WIDE : `Gone ${i}`, file },
+      { id: `a${i}`, name: isLong ? WIDE : `Gone ${i}`, file },
       { id: `b${i}`, name, file },
     );
 
     files[`${dirOf(world)}/${file}`] = diagramText(world, { i, name });
 
-    if (i === 0 && world.noContracts) {
+    if (i === 0 && world.hasNoContracts) {
       continue;
     }
 
     files[`${dirOf(world)}/schemas/${stem}.contracts.json`] = contractsText(world, i);
   }
 
-  if (world.unreadable) {
+  if (world.isUnreadable) {
     schemas.unshift({ id: 'bad', name: 'Bad', file: 'schemas/bad.json' });
     files[`${dirOf(world)}/schemas/bad.json`] = '{';
   }
@@ -197,7 +197,7 @@ async function open(page: Page, world: World): Promise<Item[]> {
   await page.goto(APP_URL);
   await byTestId(page, 'project-row').click();
 
-  if (world.unreadable) {
+  if (world.isUnreadable) {
     await expect(page.getByRole('alert')).toHaveCount(1);
   } else {
     await expect(byTestId(page, 'canvas-node')).toHaveCount(2);
@@ -361,7 +361,7 @@ test.describe('S-1: eight bars scroll in their area, the page stands', () => {
       await open(page, {
         bars: 8,
         long: 2,
-        unreadable: where === 'no schema open',
+        isUnreadable: where === 'no schema open',
       });
 
       if (where === 'the contracts') {
@@ -438,13 +438,13 @@ for (const where of ['the sheet', 'the contracts']) {
     const names: [string, string] = [`A${WIDE}`.slice(0, 120), `B${WIDE}`.slice(0, 120)];
     // the contracts are as wide as the window and their red bars are lower: a long path of the file that is not
     // written and a full third of yellow bars leave them less than 112 px, unless the view keeps it for itself
-    const long = where === 'the contracts';
+    const isLong = where === 'the contracts';
 
     await open(page, {
       bars: 8,
       nodeNames: names,
-      fileName: long ? 'W'.repeat(236) : undefined,
-      folder: long ? WIDE : undefined,
+      fileName: isLong ? 'W'.repeat(236) : undefined,
+      folder: isLong ? WIDE : undefined,
     });
     await twoReds(page);
 
@@ -713,7 +713,7 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
       await expect(lost(page)).toHaveCount(1);
       expect(await atStart(lost(page))).toBe(true);
       expect(await whole(saveIt(page))).toBe(true);
-      const top = await lost(page).evaluate((element) => {
+      const isOnTop = await lost(page).evaluate((element) => {
         const text = document.createRange();
 
         text.selectNodeContents(element.querySelector('span')!);
@@ -724,7 +724,7 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
         );
       });
 
-      expect(top, 'the first line').toBe(true);
+      expect(isOnTop, 'the first line').toBe(true);
       expect(await focusKept(page), 'the focus').toBe(true);
       expect(await frame(page)).toMatchObject({
         ...STILL,
@@ -734,7 +734,7 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
   }
 
   test('S-6 the message about the copy of the contracts, the last of seven', async ({ page }) => {
-    await open(page, { bars: 6, damaged: true });
+    await open(page, { bars: 6, isDamaged: true });
     await toContracts(page);
     await page.setViewportSize(SMALL);
     const still = await frame(page);
@@ -752,7 +752,7 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
     await open(page, {
       bars: 4,
       beyond: 0,
-      damaged: true,
+      isDamaged: true,
       fileName: 'x'.repeat(120),
     });
     await startOver(page);
@@ -943,13 +943,13 @@ function linesHidden(bar: Locator): Promise<string[]> {
       const isAcross = line.left >= bounds.left && line.right <= bounds.left + box.clientWidth;
       const isDown = line.top >= bounds.top - 1 && line.bottom <= bounds.bottom + 1;
       const isInside = isAcross && isDown;
-      const seen = xs.every((x) => {
+      const isSeen = xs.every((x) => {
         const top = document.elementFromPoint(x, y);
 
         return top !== null && text.contains(top);
       });
 
-      if (!isInside || !seen) {
+      if (!isInside || !isSeen) {
         hidden.push(
           `line ${i} of ${count}: ${line.left}..${line.right} in ${bounds.left}..${bounds.right}`,
         );
@@ -995,7 +995,7 @@ test.describe('SSD-954: a word wider than a bar wraps', () => {
       test(`S-1 ${language}, a file name of ${fileName.length} letters: the path of the copy is seen whole`, async ({
         page,
       }) => {
-        await open(page, { bars: 1, damaged: true, fileName, language });
+        await open(page, { bars: 1, isDamaged: true, fileName, language });
         const all = bars(page, language);
 
         await cross(all, language).click();
@@ -1029,7 +1029,7 @@ test.describe('SSD-954: a word wider than a bar wraps', () => {
   test('S-2 the contracts file appeared on disk: the path and the words after it are seen whole', async ({
     page,
   }) => {
-    await open(page, { bars: 1, noContracts: true, fileName: LONG_FILE });
+    await open(page, { bars: 1, hasNoContracts: true, fileName: LONG_FILE });
     await cross(bars(page)).click();
     await expect(bars(page)).toHaveCount(0);
     await toContracts(page);
@@ -1085,11 +1085,11 @@ test.describe('SSD-954: a word wider than a bar wraps', () => {
     expect(await whole(saveIt(page))).toBe(true);
     const button = (await saveIt(page).boundingBox())!;
     const text = (await lost(page).locator('span').first().boundingBox())!;
-    const apart =
+    const isApart =
       button.x >= text.x + text.width ||
       button.y >= text.y + text.height ||
       button.y + button.height <= text.y;
 
-    expect(apart, 'the button does not lie on the text').toBe(true);
+    expect(isApart, 'the button does not lie on the text').toBe(true);
   });
 });

@@ -704,8 +704,8 @@ describe('the whole app, autosave off', () => {
     return platform.defaultProjectsRoot;
   }
 
-  async function start(strict = false) {
-    render(strict ? <StrictMode children={<App />} /> : <App />);
+  async function start(isStrict = false) {
+    render(isStrict ? <StrictMode children={<App />} /> : <App />);
     await screen.findAllByTestId('project-row');
     await vi.waitFor(() => expect(tauri.listeners.size).toBe(1));
   }

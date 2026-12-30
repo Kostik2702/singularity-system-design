@@ -44,7 +44,7 @@ async function lost(page: Page): Promise<{ contractsPath: string; errors: string
   page.on('pageerror', (error) => errors.push(error.message));
   await catchStorageMaps(page);
   await heldDisk(page);
-  await start(page, { autosave: false, contract: true });
+  await start(page, { autosave: false, hasContract: true });
   await clickEdge(page, 'e_1');
   await enterContracts(page);
   await page.locator('[data-row-key]').first().click();

@@ -132,28 +132,28 @@ describe('S-3: a save runs or autosave is switched while the reversal waits', ()
   describe.each(['saved, then the way out', 'the way out, then saved'])('%s', (order) => {
     async function saving() {
       const rig = await stand({ autosave: false });
-      const first = order === 'saved, then the way out';
+      const isSavedFirst = order === 'saved, then the way out';
 
-      if (!first) {
+      if (!isSavedFirst) {
         rig.rename('Z');
       }
 
       const held = await rig.wait();
 
-      if (first) {
+      if (isSavedFirst) {
         rig.rename('Z');
       }
 
       const write = holdWrite(rig, rig.paths.schema);
 
-      if (!first) {
+      if (!isSavedFirst) {
         await rig.go('to the projects');
       }
 
       rig.box.commands.save();
       await write.reached;
 
-      if (first) {
+      if (isSavedFirst) {
         await rig.go('to the projects');
       }
 
@@ -466,7 +466,7 @@ describe('S-8, S-25: a way out postponed behind another operation', () => {
     ['no chunk', true],
   ])(
     'Beta chosen, then refused untold (%s), then renamed: the reason is told',
-    async (what, gone) => {
+    async (what, isGone) => {
       const { rig, end } = await refusing(what, { isAutosaveOn: true });
       const write = rig.storage.hold('writeText');
 
@@ -474,7 +474,7 @@ describe('S-8, S-25: a way out postponed behind another operation', () => {
       await write.reached;
       await rig.go('open Beta');
 
-      if (gone) {
+      if (isGone) {
         rig.view.unmount();
       }
 
@@ -543,11 +543,11 @@ describe('S-17: the latest way out counts (SSD-949, G-6)', () => {
     expect(await rig.pair()).toEqual(REVERSED);
     expect(rig.reads(rig.paths.gamma)).toBe(then === 'open Gamma' ? 1 : 0);
     expect(rig.reads(rig.paths.beta)).toBe(first === 'open Beta' ? 1 : 0);
-    const left = first === 'to the projects' || then === 'to the projects';
+    const isLeaving = first === 'to the projects' || then === 'to the projects';
 
-    expect(rig.onLeave).toHaveBeenCalledTimes(left ? 1 : 0);
+    expect(rig.onLeave).toHaveBeenCalledTimes(isLeaving ? 1 : 0);
 
-    if (!left) {
+    if (!isLeaving) {
       expect(rig.openId()).toBe(then === 'open Gamma' ? rig.ids.gamma : rig.ids.beta);
     }
 
@@ -698,7 +698,7 @@ describe('S-20: the edge is gone by the end of the read', () => {
 
 describe('S-21: the reversed edge has a twin', () => {
   it.each(['open Beta', 'create'] as const)('%s: no bar over the other schema', async (way) => {
-    const rig = await stand({ twin: true });
+    const rig = await stand({ hasTwin: true });
     const held = await rig.wait();
 
     await rig.go(way);
@@ -709,7 +709,7 @@ describe('S-21: the reversed edge has a twin', () => {
     expect((await rig.schemaOnDisk()).edges.map((edge) => edge.from.node)).toEqual(['b', 'b']);
   });
   it('autosave off, "Cancel": the bar stays over Alpha', async () => {
-    const rig = await stand({ twin: true, autosave: false });
+    const rig = await stand({ hasTwin: true, autosave: false });
     const held = await rig.wait();
 
     await rig.go('open Beta');
@@ -719,7 +719,7 @@ describe('S-21: the reversed edge has a twin', () => {
     expect(rig.notice()?.kind).toBe('duplicateEdgeRetyped');
   });
   it('the bar about a copy of the contracts file, made by the save, stays over Beta', async () => {
-    const rig = await stand({ twin: true });
+    const rig = await stand({ hasTwin: true });
     const held = await rig.wait();
 
     await rig.go('open Beta');

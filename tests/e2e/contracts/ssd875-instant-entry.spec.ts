@@ -299,13 +299,13 @@ for (const [name, press] of [
   });
 }
 
-for (const loaded of [false, true]) {
-  test(`S-5 два нажатия подряд, код ${loaded ? 'загружен' : 'ещё не загружен'}: один вход`, async ({
+for (const isLoaded of [false, true]) {
+  test(`S-5 два нажатия подряд, код ${isLoaded ? 'загружен' : 'ещё не загружен'}: один вход`, async ({
     page,
   }) => {
     const { contractsPath } = await openAuth(page);
 
-    if (loaded) {
+    if (isLoaded) {
       await enterAndReturn(page);
     }
 

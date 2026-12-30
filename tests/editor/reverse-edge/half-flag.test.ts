@@ -44,13 +44,13 @@ function setup() {
     half,
     save,
     reverse,
-    failSchema: (on: boolean) => {
-      schemaFailure = on ? new Error('S fails') : null;
+    failSchema: (isOn: boolean) => {
+      schemaFailure = isOn ? new Error('S fails') : null;
 
       return schemaFailure;
     },
-    failContracts: (on: boolean) => {
-      contractsFailure = on ? new Error('C fails') : null;
+    failContracts: (isOn: boolean) => {
+      contractsFailure = isOn ? new Error('C fails') : null;
 
       return contractsFailure;
     },
@@ -137,12 +137,12 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
   });
 
   it('H5 (crit 3): replaceSchema clears a flag of either side', async () => {
-    for (const mirror of [false, true]) {
+    for (const isMirrored of [false, true]) {
       const stage = setup();
 
       stage.reverse('in');
 
-      if (mirror) {
+      if (isMirrored) {
         await stage.save();
         stage.store.getState().undo();
       }
@@ -153,7 +153,7 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
       const fresh: SchemaFile = { ...contractsSchema(), name: 'Other' };
 
       stage.store.getState().replaceSchema(fresh);
-      expect({ mirror, half: stage.half() }).toEqual({ mirror, half: false });
+      expect({ isMirrored, half: stage.half() }).toEqual({ isMirrored, half: false });
     }
   });
 

@@ -298,7 +298,7 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
     ['contracts of A', contractsOf('sch_a'), false],
     ['not JSON', NOT_JSON, false],
     ['contracts of B', contractsOf('sch_b'), true],
-  ])('S-10 the read of a.json fails, next to it %s', async (_label, contracts, kept) => {
+  ])('S-10 the read of a.json fails, next to it %s', async (_label, contracts, isKept) => {
     const files = {
       ...OWN_FILE_B,
       [SHEET_FILE_A]: sheetOf('sch_a'),
@@ -309,7 +309,7 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
     world.storage.failOn('readBytes', { match: world.path(SHEET_FILE_A), times: Infinity });
     world.storage.failOn('readText', { match: world.path(SHEET_FILE_A), times: Infinity });
     await world.drop();
-    const left = kept ? files : pick(files, [SHEET_FILE_A, ...Object.keys(OWN_FILE_B)]);
+    const left = isKept ? files : pick(files, [SHEET_FILE_A, ...Object.keys(OWN_FILE_B)]);
 
     await world.expectOnly(left);
     world.storage.clearFailures();
@@ -320,7 +320,7 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
   it.each<[string, Content, boolean]>([
     ['contracts of A', contractsOf('sch_a'), false],
     ['contracts of B', contractsOf('sch_b'), true],
-  ])('S-10 a folder in the place of a.json, next to it %s', async (_label, contracts, kept) => {
+  ])('S-10 a folder in the place of a.json, next to it %s', async (_label, contracts, isKept) => {
     const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], {
       ...OWN_FILE_B,
       [CONTRACTS_PATH_A]: contracts,
@@ -332,7 +332,7 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
     await world.storage.inner.writeText(inside, 'keep');
     await world.drop();
 
-    const ownFiles = kept ? [CONTRACTS_PATH_A] : [];
+    const ownFiles = isKept ? [CONTRACTS_PATH_A] : [];
 
     for (let i = 0; i < 2; i += 1) {
       expect(await world.names()).toEqual(
@@ -340,7 +340,7 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
       );
       expect(await world.storage.inner.readText(inside)).toBe('keep');
 
-      if (kept) {
+      if (isKept) {
         expect(await world.storage.inner.readText(world.path(CONTRACTS_PATH_A))).toBe(contracts);
       }
 
@@ -588,10 +588,10 @@ describe('S-7 a file without a live owner goes with the schema', () => {
 });
 
 describe('S-8 a live schema is every one project.json has after the deletion', () => {
-  const many = (first: boolean): Entry[] => {
+  const many = (isFirst: boolean): Entry[] => {
     const rest = Array.from({ length: 198 }, (_, i): Entry => [`sch_${i}`, `schemas/s${i}.json`]);
 
-    return first ? [SCHEMA_B, ...rest, SCHEMA_A] : [SCHEMA_A, ...rest, SCHEMA_B];
+    return isFirst ? [SCHEMA_B, ...rest, SCHEMA_A] : [SCHEMA_A, ...rest, SCHEMA_B];
   };
 
   const FILES_OF_SCHEMA_B = [SHEET_FILE_A, 'b.json', 'b.contracts.json'];

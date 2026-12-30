@@ -105,13 +105,13 @@ it.each<[string, string, boolean]>([
     toJsonText({ ...schemaOf(SCHEMA_X.id, 'x'), formatVersion: 99 }),
     false,
   ],
-])('S-7 x-2.json is %s, the trouble stays', async (_label, content, broken) => {
+])('S-7 x-2.json is %s, the trouble stays', async (_label, content, isBroken) => {
   const stage = await edited();
 
   await namesake(stage.world);
   await stage.world.put(TWO, content);
 
-  if (broken) {
+  if (isBroken) {
     stage.storage.break('readBytes', TWO);
   }
 
@@ -188,7 +188,7 @@ describe('S-17 the contracts were never loaded: the window speaks of X, not of Y
     ],
     ['an export with contracts', (stage) => stage.open().contracts.readForExport()],
   ])('%s', async (_label, act) => {
-    const { stage } = await mishap({ loaded: false });
+    const { stage } = await mishap({ isLoaded: false });
     const before = await stage.world.snap();
     const from = stage.storage.log.length;
     const said = JSON.stringify(await act(stage));

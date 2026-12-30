@@ -122,14 +122,14 @@ async function sheet(page: Page): Promise<string[]> {
   return line(page);
 }
 
-/** The mouse goes down on a bend and, unless `still`, takes it 60,36 further. Returns where the mouse is. */
-async function hold(page: Page, index: number, still = false): Promise<Point> {
+/** The mouse goes down on a bend and, unless `isStill`, takes it 60,36 further. Returns where the mouse is. */
+async function hold(page: Page, index: number, isStill = false): Promise<Point> {
   const point = await centre(page, index);
 
   await page.mouse.move(point.x, point.y);
   await page.mouse.down();
 
-  if (still) {
+  if (isStill) {
     return point;
   }
 
@@ -169,29 +169,30 @@ async function removePrevious(page: Page): Promise<void> {
 
 test.use({ locale: 'en-US' });
 
-const CHANGES: { name: string; index: number; still?: boolean; undone?: boolean; act: Act }[] = [
-  { name: 'the first is held, the second removed', index: 0, act: removeNext },
-  { name: 'the second is held, the first removed', index: 1, act: removePrevious },
-  { name: 'the held one is removed', index: 0, act: (page) => page.keyboard.press('Delete') },
-  {
-    name: 'the held one is moved by an arrow',
-    index: 0,
-    act: (page) => page.keyboard.press('ArrowRight'),
-  },
-  { name: 'undo', index: 0, act: pressUndo },
-  { name: 'undo before the first move', index: 0, still: true, act: pressUndo },
-  { name: 'redo before the first move', index: 0, still: true, undone: true, act: redo },
-];
+const CHANGES: { name: string; index: number; isStill?: boolean; isUndone?: boolean; act: Act }[] =
+  [
+    { name: 'the first is held, the second removed', index: 0, act: removeNext },
+    { name: 'the second is held, the first removed', index: 1, act: removePrevious },
+    { name: 'the held one is removed', index: 0, act: (page) => page.keyboard.press('Delete') },
+    {
+      name: 'the held one is moved by an arrow',
+      index: 0,
+      act: (page) => page.keyboard.press('ArrowRight'),
+    },
+    { name: 'undo', index: 0, act: pressUndo },
+    { name: 'undo before the first move', index: 0, isStill: true, act: pressUndo },
+    { name: 'redo before the first move', index: 0, isStill: true, isUndone: true, act: redo },
+  ];
 
-for (const { name, index, still, undone, act } of CHANGES) {
+for (const { name, index, isStill, isUndone, act } of CHANGES) {
   test(`S-1 the line stays as the change has left it: ${name}`, async ({ page }) => {
     await sheet(page);
 
-    if (undone) {
+    if (isUndone) {
       await changed(page, pressUndo);
     }
 
-    const at = await hold(page, index, still);
+    const at = await hold(page, index, isStill);
     const left = await changed(page, act);
 
     await twoMovesAndRelease(page, at);

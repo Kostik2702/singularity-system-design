@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 function quiet(id: string | null) {
-  return { open: id, loading: false, notice: null };
+  return { open: id, isLoading: false, notice: null };
 }
 
 describe('the first schema opens after an action that opened nothing', () => {
@@ -49,7 +49,7 @@ describe('the first schema opens after an action that opened nothing', () => {
       await app.xEnds();
     }
 
-    expect(app.now()).toEqual({ open: null, loading: true, notice: null });
+    expect(app.now()).toEqual({ open: null, isLoading: true, notice: null });
     write.release();
     expect(await removing).toEqual({ ok: true });
     await app.xEnds();
@@ -125,7 +125,7 @@ describe('FR-6 the wait ends in the very step in which a schema is opened, or no
     expect(app.now()).toEqual(quiet(opened));
     const wrong = app.states.filter(
       (seen) =>
-        seen.loading === (seen.open !== null) && (seen.open !== null || app.openings.length > 0),
+        seen.isLoading === (seen.open !== null) && (seen.open !== null || app.openings.length > 0),
     );
 
     expect(wrong).toEqual([]);
@@ -136,7 +136,7 @@ describe('FR-6 the wait ends in the very step in which a schema is opened, or no
 
     expect(await app.session.create('Z')).toEqual({ ok: true });
     expect(app.openings).toHaveLength(1);
-    expect(app.states.filter((seen) => seen.loading === (seen.open !== null))).toEqual([]);
+    expect(app.states.filter((seen) => seen.isLoading === (seen.open !== null))).toEqual([]);
   });
 });
 
@@ -151,7 +151,7 @@ describe('X is awaited and its read failed during an action', () => {
     void app.session.remove(CONTRACTS_PATH_X.id);
     await arrive(write, 'project.json');
     await app.xFails();
-    expect(app.now()).toEqual({ open: null, loading: true, notice: null });
+    expect(app.now()).toEqual({ open: null, isLoading: true, notice: null });
 
     if (end === 'done') {
       write.release();
@@ -160,7 +160,7 @@ describe('X is awaited and its read failed during an action', () => {
     }
 
     await calm();
-    expect(app.now()).toEqual({ open: opened, loading: false, notice });
+    expect(app.now()).toEqual({ open: opened, isLoading: false, notice });
     expect(app.states.some((seen) => seen.notice === 'load X')).toBe(false);
   });
 
@@ -173,7 +173,7 @@ describe('X is awaited and its read failed during an action', () => {
     await app.xFails();
     write.fail();
     await calm();
-    expect(app.now()).toEqual({ open: null, loading: false, notice: 'create' });
+    expect(app.now()).toEqual({ open: null, isLoading: false, notice: 'create' });
   });
 
   it('X was clicked during a rename: its failure is told, the next click reads it again', async () => {
@@ -186,7 +186,7 @@ describe('X is awaited and its read failed during an action', () => {
     app.session.select(CONTRACTS_PATH_X.id);
     write.release();
     await calm();
-    expect(app.now()).toEqual({ open: null, loading: false, notice: 'load X' });
+    expect(app.now()).toEqual({ open: null, isLoading: false, notice: 'load X' });
     expect(app.disk.readsOf('/x.json')).toBe(1);
     await app.choose(CONTRACTS_PATH_X.id);
     expect(app.now()).toEqual(quiet(CONTRACTS_PATH_X.id));
@@ -230,12 +230,12 @@ describe('SSD-382 a click that waits behind the running action', () => {
     write.release();
     await arrive(heldY, 'the read of Y');
     await calm();
-    expect(app.now()).toEqual({ open: null, loading: true, notice: null });
+    expect(app.now()).toEqual({ open: null, isLoading: true, notice: null });
     // Y fails after all: X is not lost
     heldY.fail();
     await calm();
     expect(app.openings).toEqual([CONTRACTS_PATH_X.id]);
-    expect(app.now()).toEqual({ open: CONTRACTS_PATH_X.id, loading: false, notice: 'load Y' });
+    expect(app.now()).toEqual({ open: CONTRACTS_PATH_X.id, isLoading: false, notice: 'load Y' });
   });
 });
 
@@ -260,7 +260,7 @@ describe('SSD-801 the question before leaving Y while X is still being read', ()
     await app.xEnds();
     held.fail();
     await calm();
-    expect(app.now()).toEqual({ open: CONTRACTS_PATH_Y.id, loading: false, notice: 'load W' });
+    expect(app.now()).toEqual({ open: CONTRACTS_PATH_Y.id, isLoading: false, notice: 'load W' });
     expect(app.names()).toContain('N');
     expect(await app.save()).toBe(true);
     expect(await app.files.nodes(CONTRACTS_PATH_Y.file)).toContain('N');
@@ -356,7 +356,7 @@ describe('SSD-805 the screen goes away while X is still being read', () => {
 
 describe('StrictMode: mounted, unmounted and mounted again in one task', () => {
   it.each(['first', 'second'] as const)('the %s read ends first, X is edited', async (order) => {
-    const app = await open({ start: false });
+    const app = await open({ shouldStart: false });
     const second = app.disk.late('/x.json');
 
     app.session.start();
@@ -401,9 +401,9 @@ describe('small projects', () => {
       ok: false,
       error: { code: 'io' },
     });
-    expect(app.now()).toEqual({ open: null, loading: true, notice: 'delete' });
+    expect(app.now()).toEqual({ open: null, isLoading: true, notice: 'delete' });
     await app.xEnds();
-    expect(app.now()).toEqual({ open: CONTRACTS_PATH_X.id, loading: false, notice: 'delete' });
+    expect(app.now()).toEqual({ open: CONTRACTS_PATH_X.id, isLoading: false, notice: 'delete' });
     app.addServiceNode();
     expect(await app.save()).toBe(true);
     expect(await app.files.nodes(CONTRACTS_PATH_X.file)).toContain('N');

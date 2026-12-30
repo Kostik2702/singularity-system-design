@@ -121,12 +121,17 @@ interface Start {
   language?: Language;
   theme?: Theme;
   entries?: readonly Entry[];
-  small?: boolean;
+  isSmall?: boolean;
 }
 
 async function start(
   page: Page,
-  { language = 'en', theme = 'light', entries = [SCHEMA_X, SCHEMA_Z, SCHEMA_Y], small }: Start = {},
+  {
+    language = 'en',
+    theme = 'light',
+    entries = [SCHEMA_X, SCHEMA_Z, SCHEMA_Y],
+    isSmall,
+  }: Start = {},
 ) {
   const files = folderOf(entries);
 
@@ -147,7 +152,7 @@ async function start(
       [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language, theme, autosave: false }),
     },
   );
-  await page.setViewportSize(small ? { width: 960, height: 600 } : { width: 1440, height: 900 });
+  await page.setViewportSize(isSmall ? { width: 960, height: 600 } : { width: 1440, height: 900 });
   await page.goto(APP_URL);
   await expect(byTestId(page, 'project-row')).toHaveCount(1);
 

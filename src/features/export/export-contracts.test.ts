@@ -467,17 +467,17 @@ describe('the whole project, one schema at a time (3.6)', () => {
       ),
     );
     storage.startLog();
-    let done = false;
+    let isDone = false;
     const exported = run(storage, made, {
       readContracts: async () => ({ ok: true, value: null }),
     }).then((files) => {
-      done = true;
+      isDone = true;
 
       return files;
     });
 
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(done).toBe(false);
+    expect(isDone).toBe(false);
     expect(storage.takeLog().filter((entry) => entry.path.includes('beta'))).toEqual([]);
     release();
     await exported;

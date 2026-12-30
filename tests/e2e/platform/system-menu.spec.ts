@@ -33,11 +33,11 @@ interface Point {
   y: number;
 }
 interface Menu {
-  refused: boolean;
+  isRefused: boolean;
   selected: string;
 }
 
-const MAC = process.platform === 'darwin';
+const IS_MAC = process.platform === 'darwin';
 const REFUSED = [true];
 const OPENS = [false];
 
@@ -67,12 +67,12 @@ function menus(page: Page): Promise<Menu[]> {
   return page.evaluate(() =>
     (window as unknown as { __MENUS__: { event: Event; selected: string }[] }).__MENUS__
       .splice(0)
-      .map(({ event, selected }) => ({ refused: event.defaultPrevented, selected })),
+      .map(({ event, selected }) => ({ isRefused: event.defaultPrevented, selected })),
   );
 }
 
 async function refusals(page: Page): Promise<boolean[]> {
-  return (await menus(page)).map((menu) => menu.refused);
+  return (await menus(page)).map((menu) => menu.isRefused);
 }
 
 function rightClick(page: Page, at: Point) {
@@ -361,7 +361,7 @@ test.describe('S-3 an editable field keeps the menu', () => {
     await page.evaluate(() => document.getSelection()!.selectAllChildren(document.body));
     await menus(page);
     // the event alone: a real press puts the caret into the field and drops the selection first
-    const refused = await field.evaluate((element) => {
+    const isRefused = await field.evaluate((element) => {
       const rect = element.getBoundingClientRect();
 
       return !element.dispatchEvent(
@@ -376,7 +376,7 @@ test.describe('S-3 an editable field keeps the menu', () => {
     const [seen] = await menus(page);
 
     expect(seen!.selected.length, 'the page is selected at that moment').toBeGreaterThan(20);
-    expect(refused).toBe(false);
+    expect(isRefused).toBe(false);
     await rightClick(page, await centre(field));
     expect(await refusals(page)).toEqual(OPENS);
     await expect(field).toHaveValue('Named');
@@ -433,7 +433,7 @@ test.describe('S-4 the menu opens on selected text', () => {
     expect(before).toContain(text);
     await menus(page);
     await rightClick(page, at);
-    expect(await menus(page)).toEqual([{ refused: false, selected: before }]);
+    expect(await menus(page)).toEqual([{ isRefused: false, selected: before }]);
     expect(await page.evaluate(() => String(document.getSelection()))).toBe(before);
   }
 
@@ -508,12 +508,12 @@ test.describe('S-4 the menu opens on selected text', () => {
       const block = await addBlock(page, testCase.html);
       const from = await textBox(block, testCase.from);
       const to = await textBox(block, testCase.to);
-      const backwards = testCase.name.includes('from the end');
+      const isBackwards = testCase.name.includes('from the end');
 
       await dragOver(
         page,
-        backwards ? { ...from, x: from.x + from.width - 2 } : from,
-        backwards ? { ...to, width: 2 } : to,
+        isBackwards ? { ...from, x: from.x + from.width - 2 } : from,
+        isBackwards ? { ...to, width: 2 } : to,
       );
       const word = middle(await textBox(block, testCase.click));
 
@@ -598,7 +598,7 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
     { isPressed = true }: { isPressed?: boolean } = {},
   ): Promise<void> {
     await menus(page);
-    const refused = await page.evaluate(({ x, y }) => {
+    const isRefused = await page.evaluate(({ x, y }) => {
       return !document.elementFromPoint(x, y)!.dispatchEvent(
         new MouseEvent('contextmenu', {
           bubbles: true,
@@ -611,7 +611,7 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
     const [seen] = await menus(page);
 
     expect(seen!.selected.trim(), 'something is selected').not.toBe('');
-    expect(refused).toBe(true);
+    expect(isRefused).toBe(true);
 
     // on a Mac a press on a text selects its word first, and the click is then on selected text
     if (!isPressed) {
@@ -771,7 +771,7 @@ test.describe('S-6 the menu called from the keyboard follows the same rules', ()
     for (const key of ['ContextMenu', 'Shift+F10']) {
       test(`${focus}: ${key}`, async ({ page }) => {
         // CI runs on Linux, where both keys give the event; there a missing event is a failure
-        test.skip(MAC && key === 'Shift+F10', 'Chromium on a Mac opens no menu by Shift+F10');
+        test.skip(IS_MAC && key === 'Shift+F10', 'Chromium on a Mac opens no menu by Shift+F10');
         await openDrawn(page);
         await prepare(page);
         await menus(page);
@@ -783,7 +783,7 @@ test.describe('S-6 the menu called from the keyboard follows the same rules', ()
           .toBe(1);
         const [menu] = await menus(page);
 
-        expect([menu!.refused]).toEqual(answer);
+        expect([menu!.isRefused]).toEqual(answer);
         expect(menu!.selected.trim()).toBe(selected);
       });
     }

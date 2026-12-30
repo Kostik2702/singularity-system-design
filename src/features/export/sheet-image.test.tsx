@@ -11,7 +11,7 @@ const captured: {
   hidden: boolean[];
   at: number;
   args: unknown[];
-  inBody: boolean;
+  isInBody: boolean;
   sheetClass: string;
   hasGrid: boolean;
   hasStamp: boolean;
@@ -30,7 +30,7 @@ vi.mock('@/export/image', () => ({
       at: Date.now(),
       args: rest,
       hostLanguage: sheet.parentElement?.getAttribute('lang') ?? null,
-      inBody: sheet.parentElement !== null && document.body.contains(sheet),
+      isInBody: sheet.parentElement !== null && document.body.contains(sheet),
       sheetClass: sheet.className,
       hasGrid: sheet.querySelector('[data-testid=rf__background]') !== null,
       hasStamp: sheet.querySelector('[data-testid=title-block]') !== null,
@@ -110,7 +110,7 @@ describe('the sheet follows the theme of the app', () => {
     expect(captured).toHaveLength(1);
     const shot = captured[0]!;
 
-    expect(shot.inBody).toBe(true);
+    expect(shot.isInBody).toBe(true);
     expect(shot.sheetClass.split(' ')).toContain('bg-canvas');
     expect(shot.args).toEqual([]);
   });
@@ -134,13 +134,13 @@ describe('settle', () => {
 
   it('returns at once when the sheet has said it is settled, and leaves no timer behind', async () => {
     vi.useFakeTimers();
-    let done = false;
+    let isDone = false;
 
     void settle(Promise.resolve()).then(() => {
-      done = true;
+      isDone = true;
     });
     await vi.advanceTimersByTimeAsync(0);
-    expect(done).toBe(true);
+    expect(isDone).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -150,29 +150,29 @@ describe('settle', () => {
     const settled = new Promise<void>((resolve) => {
       say = resolve;
     });
-    let done = false;
+    let isDone = false;
 
     void settle(settled).then(() => {
-      done = true;
+      isDone = true;
     });
     await vi.advanceTimersByTimeAsync(2800);
-    expect(done).toBe(false);
+    expect(isDone).toBe(false);
     say();
     await vi.advanceTimersByTimeAsync(0);
-    expect(done).toBe(true);
+    expect(isDone).toBe(true);
   });
 
   it('gives up at the timeout when the sheet never says it is settled', async () => {
     vi.useFakeTimers();
-    let done = false;
+    let isDone = false;
 
     void settle(new Promise<void>(() => {})).then(() => {
-      done = true;
+      isDone = true;
     });
     await vi.advanceTimersByTimeAsync(2800);
-    expect(done).toBe(false);
+    expect(isDone).toBe(false);
     await vi.advanceTimersByTimeAsync(400);
-    expect(done).toBe(true);
+    expect(isDone).toBe(true);
   });
 });
 

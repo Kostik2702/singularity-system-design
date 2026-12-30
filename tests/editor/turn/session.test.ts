@@ -770,16 +770,16 @@ describe('the window is closed in the middle of the queue', () => {
     await arrive(gate, 'the write of X');
     void world.session.rename(world.w, 'W2');
     void world.session.remove(world.v);
-    let closed = false;
+    let isClosed = false;
 
     void world.session.unsavedWork.flush().then(() => {
-      closed = true;
+      isClosed = true;
     });
     await calm();
-    expect(closed).toBe(false);
+    expect(isClosed).toBe(false);
     gate.release();
     await calm();
-    expect(closed).toBe(true);
+    expect(isClosed).toBe(true);
     expect(await world.onDisk()).toEqual(['X', 'Y', 'W2']);
     expect(await world.nodesOnDisk(world.x)).toContain('N');
     free(world);
@@ -794,15 +794,15 @@ describe('the window is closed in the middle of the queue', () => {
     await arrive(gate, 'the write of X');
     void world.session.rename(world.w, 'W2');
     world.session.leave();
-    let closed = false;
+    let isClosed = false;
 
     void world.session.unsavedWork.flush().then(() => {
-      closed = true;
+      isClosed = true;
     });
     world.disk.failOn('writeText', world.fileOf[world.x]!);
     gate.fail();
     await calm();
-    expect(closed).toBe(true);
+    expect(isClosed).toBe(true);
     expect(world.now().leaveQuestion).toBeNull();
     expect(world.onLeave).not.toHaveBeenCalled();
     expect([

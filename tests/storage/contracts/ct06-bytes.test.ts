@@ -66,11 +66,11 @@ describe('K1.2 serializeSchema with contractCount (FR-95)', () => {
       const at = lines.findIndex((line) => /^ {6}"contractCount": 2,?$/.test(line));
 
       expect(at, file).toBeGreaterThan(0);
-      const closes = !lines[at]!.endsWith(',');
+      const isClosing = !lines[at]!.endsWith(',');
 
       lines.splice(at, 1);
 
-      if (closes) {
+      if (isClosing) {
         lines[at - 1] = lines[at - 1]!.replace(/,$/, '');
       }
 

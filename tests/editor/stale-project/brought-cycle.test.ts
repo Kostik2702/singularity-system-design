@@ -331,15 +331,15 @@ describe('what begins while it runs waits for it, and ends', () => {
     const { stage, acting, go } = await running(outcome, { autosave });
 
     stage.move(40);
-    let ended = false;
+    let isEnded = false;
     const waiting = WAYS[way](stage).then(() => {
-      ended = true;
+      isEnded = true;
 
-      return ended;
+      return isEnded;
     });
 
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(ended).toBe(false);
+    expect(isEnded).toBe(false);
     expect(writesOf(stage, SCHEMA_X.file)).toBe(0);
     go();
     await Promise.all([waiting, acting]);
@@ -414,7 +414,7 @@ describe('what begins while it runs waits for it, and ends', () => {
 
   it.each([false, true])(
     'the save of the sheet runs first (refused: %s): it waits, then the contracts are there',
-    async (refused) => {
+    async (isRefused) => {
       const stage = await edited();
 
       stage.move(40);
@@ -425,7 +425,7 @@ describe('what begins while it runs waits for it, and ends', () => {
       await takeOut(stage, [CONTRACTS_PATH_X]);
       const renaming = stage.session.rename(SCHEMA_Z.id, 'New');
 
-      if (refused) {
+      if (isRefused) {
         stage.storage.break('writeText', SCHEMA_X.file);
       }
 
@@ -433,8 +433,8 @@ describe('what begins while it runs waits for it, and ends', () => {
       await Promise.all([saving, renaming]);
       expect(await hasX(stage)).toBe(true);
       expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(docOf(stage));
-      expect(stage.status() === 'saved').toBe(!refused);
-      expect((await stage.nodeOnDisk()).x === 40).toBe(!refused);
+      expect(stage.status() === 'saved').toBe(!isRefused);
+      expect((await stage.nodeOnDisk()).x === 40).toBe(!isRefused);
     },
   );
 });

@@ -301,8 +301,8 @@ describe('Dialog: длинное слово и высокое окно', () => {
     ['inline', true],
   ];
 
-  it.each(panels)('%s: панель переносит слово, которое не помещается', (_name, inline) => {
-    render(<Dialog isInline={inline} open title="T" />);
+  it.each(panels)('%s: панель переносит слово, которое не помещается', (_name, isInline) => {
+    render(<Dialog isInline={isInline} open title="T" />);
     const className = screen.getByRole('dialog').className.split(' ');
 
     expect(className).toContain('break-words');
@@ -311,8 +311,8 @@ describe('Dialog: длинное слово и высокое окно', () => {
     expect(className).not.toContain('wrap-anywhere');
   });
 
-  it.each(panels)('%s: панель не выше экрана и прокручивается целиком', (_name, inline) => {
-    render(<Dialog isInline={inline} open title="T" />);
+  it.each(panels)('%s: панель не выше экрана и прокручивается целиком', (_name, isInline) => {
+    render(<Dialog isInline={isInline} open title="T" />);
     const className = screen.getByRole('dialog').className.split(' ');
 
     expect(className).toContain('max-h-full');
@@ -331,9 +331,9 @@ describe('Dialog: прокручивается только тело', () => {
   } as const;
   const classes = (element: Element) => element.className.split(' ');
 
-  it.each([false, true])('без признака тело лежит прямо в панели (inline=%s)', (inline) => {
+  it.each([false, true])('без признака тело лежит прямо в панели (inline=%s)', (isInline) => {
     render(
-      <Dialog {...props} isInline={inline}>
+      <Dialog {...props} isInline={isInline}>
         <p>body</p>
       </Dialog>,
     );
@@ -344,9 +344,9 @@ describe('Dialog: прокручивается только тело', () => {
     expect(classes(panel)).not.toContain('scroll-p-1');
   });
 
-  it.each([false, true])('с признаком прокручивается обёртка тела (inline=%s)', (inline) => {
+  it.each([false, true])('с признаком прокручивается обёртка тела (inline=%s)', (isInline) => {
     render(
-      <Dialog {...props} isInline={inline} isBodyScrollable>
+      <Dialog {...props} isInline={isInline} isBodyScrollable>
         <p>body</p>
       </Dialog>,
     );

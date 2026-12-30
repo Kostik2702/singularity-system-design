@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 // a loadContracts that throws (a rejected write the read waited for): the phase must not stay in loading
 vi.mock('@/storage/projects', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/storage/projects')>();
-  let thrown = false;
+  let hasThrown = false;
 
   return {
     ...real,
     loadContracts: (...args: Parameters<typeof real.loadContracts>) => {
-      if (!thrown) {
-        thrown = true;
+      if (!hasThrown) {
+        hasThrown = true;
 
         return Promise.reject(new Error('boom'));
       }

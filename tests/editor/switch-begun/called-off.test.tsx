@@ -133,15 +133,15 @@ describe('S-4: the window over X, the queue goes on', () => {
     ['the name of W, and it is refused', 'X,Y,W,V'],
     ['the deletion of W', 'X,Y,V'],
   ])('%s', async (step, left) => {
-    const deletes = step.startsWith('the deletion');
-    const refused = step.endsWith('refused');
+    const isDeletion = step.startsWith('the deletion');
+    const isRefused = step.endsWith('refused');
     const world = await fourRows();
     const [idX, idY, third, last] = at.rows().map((element) => element.dataset.schemaId!);
 
     expect(at.open()).toBe(idX);
     await chooseOver(world, { idY: idY!, last: last! });
 
-    if (deletes) {
+    if (isDeletion) {
       await remove(world, third!);
     } else {
       await renameRow(world, third!);
@@ -151,7 +151,7 @@ describe('S-4: the window over X, the queue goes on', () => {
 
     const { told, names } = await expectRefusalTold(world);
 
-    if (refused) {
+    if (isRefused) {
       world.failNext(/writeText .*schemas/);
     }
 
@@ -166,7 +166,7 @@ describe('S-4: the window over X, the queue goes on', () => {
     expect(chosen()).toEqual(was);
     expect(at.open() ?? idX, 'X is open').toBe(idX);
 
-    if (refused) {
+    if (isRefused) {
       expect(at.alert()).not.toBe(told);
     } else {
       expect(at.alert()).toBe(told);

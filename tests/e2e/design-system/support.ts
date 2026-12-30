@@ -107,10 +107,10 @@ export async function focusLook(element: Locator): Promise<string> {
 export async function hasFocusIndicator(element: Locator): Promise<boolean> {
   return element.evaluate((node) => {
     const style = getComputedStyle(node);
-    const outline = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
-    const shadow = style.boxShadow !== 'none' && style.boxShadow !== '';
+    const hasOutline = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
+    const hasShadow = style.boxShadow !== 'none' && style.boxShadow !== '';
 
-    return outline || shadow;
+    return hasOutline || hasShadow;
   });
 }
 

@@ -1402,14 +1402,14 @@ describe('Canvas palette drop', () => {
   it('accepts a dragover of the palette type and ignores any other', () => {
     mount();
     const sheet = screen.getByTestId('canvas');
-    const accepted = fireEvent.dragOver(sheet, { dataTransfer: dropData('queue') });
-    const other = fireEvent.dragOver(sheet, {
+    const isAccepted = fireEvent.dragOver(sheet, { dataTransfer: dropData('queue') });
+    const isOtherAccepted = fireEvent.dragOver(sheet, {
       dataTransfer: { getData: () => '', types: ['text/plain'] },
     });
 
     // fireEvent returns false when the default was prevented
-    expect(accepted).toBe(false);
-    expect(other).toBe(true);
+    expect(isAccepted).toBe(false);
+    expect(isOtherAccepted).toBe(true);
   });
 });
 

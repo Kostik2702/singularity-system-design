@@ -228,23 +228,23 @@ describe('a way out waits for the gesture under way on the sheet (SSD-952)', () 
 
 describe('what is started by a key during the wait is waited for too (SSD-952)', () => {
   const reversal = () => {
-    let end!: (refused: boolean) => void;
+    let end!: (isRefused: boolean) => void;
     const done = new Promise<ReversalEnd>((resolve) => {
-      end = (refused) =>
+      end = (isRefused) =>
         resolve({
-          notice: refused ? { kind: 'unsaved' } : null,
-          isRefused: refused,
-          isUntold: refused,
+          notice: isRefused ? { kind: 'unsaved' } : null,
+          isRefused,
+          isUntold: isRefused,
         });
     });
 
     return { done, end };
   };
 
-  it.each([true, false])('a save under way, button held on the sheet: %s', async (held) => {
+  it.each([true, false])('a save under way, button held on the sheet: %s', async (isHeld) => {
     const { storage, session, secondId, edit, written, open } = await setup({ autosave: false });
 
-    if (held) {
+    if (isHeld) {
       press('node');
       session.select(secondId);
       await settle();
@@ -256,7 +256,7 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
     void session.unsavedWork.save();
     await write.reached;
 
-    if (held) {
+    if (isHeld) {
       await release();
     } else {
       session.select(secondId);
@@ -275,10 +275,10 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
   it.each(['select', 'save answer'])(
     'a reversal started meanwhile: %s waits for it',
     async (way) => {
-      const asks = way === 'save answer';
-      const { session, first, idX, secondId, edit, open } = await setup({ autosave: !asks });
+      const shouldAsk = way === 'save answer';
+      const { session, first, idX, secondId, edit, open } = await setup({ autosave: !shouldAsk });
 
-      if (asks) {
+      if (shouldAsk) {
         edit('earlier');
       }
 
@@ -286,7 +286,7 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
       session.select(secondId);
       await settle();
 
-      if (asks) {
+      if (shouldAsk) {
         session.answerLeave('save');
       }
 
@@ -308,10 +308,10 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
     ['save answer', 'before'],
     ['save answer', 'after'],
   ])('a reversal refused keeps X and says why: %s, %s the release', async (way, when) => {
-    const asks = way === 'save answer';
-    const { session, first, idX, secondId, edit, open } = await setup({ autosave: !asks });
+    const shouldAsk = way === 'save answer';
+    const { session, first, idX, secondId, edit, open } = await setup({ autosave: !shouldAsk });
 
-    if (asks) {
+    if (shouldAsk) {
       edit('earlier');
     }
 
@@ -319,7 +319,7 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
     session.select(secondId);
     await settle();
 
-    if (asks) {
+    if (shouldAsk) {
       session.answerLeave('save');
     }
 
@@ -465,7 +465,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
 
   it.each([true, false])(
     'a creation does not put the new schema under the button, edited: %s',
-    async (edited) => {
+    async (isEdited) => {
       const stage = await setup();
 
       vi.useFakeTimers();
@@ -480,7 +480,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
         expect(stage.open()).toBe(stage.idX);
         expect(stage.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: true });
 
-        if (edited) {
+        if (isEdited) {
           stage.edit('connected');
         }
 
@@ -491,9 +491,9 @@ describe('the sheet held by a button stays live under what keeps the schema open
         vi.useRealTimers();
       }
 
-      expect(stage.open() === stage.idX).toBe(edited);
+      expect(stage.open() === stage.idX).toBe(isEdited);
       await stage.session.unsavedWork.flush();
-      expect(await stage.written()).toEqual(edited ? ['connected'] : []);
+      expect(await stage.written()).toEqual(isEdited ? ['connected'] : []);
     },
   );
 

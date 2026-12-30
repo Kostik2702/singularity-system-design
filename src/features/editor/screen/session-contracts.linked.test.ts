@@ -31,7 +31,7 @@ function docOf(schemaId: string): ContractsFile {
   } as ContractsFile;
 }
 
-async function createWorld(options: { second?: boolean; contracts?: string | null } = {}) {
+async function createWorld(options: { hasSecond?: boolean; contracts?: string | null } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
     await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
@@ -42,7 +42,7 @@ async function createWorld(options: { second?: boolean; contracts?: string | nul
   const alphaId = first.schema.id;
   let betaId = '';
 
-  if (options.second) {
+  if (options.hasSecond) {
     const next = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now }));
 
     project = next.project;
@@ -374,7 +374,7 @@ describe('withContracts and the entry share one load; the leave cancels only the
 
 describe('withContracts: no result', () => {
   it('a session that went away while it read: run is not called, null; the old store is untouched', async () => {
-    const world = await createWorld({ second: true });
+    const world = await createWorld({ hasSecond: true });
     const held = world.storage.hold('readText', (path) => isContractsPath(path));
     const old = world.open();
     const run = vi.fn();
@@ -392,7 +392,7 @@ describe('withContracts: no result', () => {
   });
 
   it('a stale handle starts nothing: null and no read', async () => {
-    const world = await createWorld({ second: true });
+    const world = await createWorld({ hasSecond: true });
     const old = world.open();
 
     world.session.select(world.betaId);

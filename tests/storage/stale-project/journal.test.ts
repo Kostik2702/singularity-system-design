@@ -130,11 +130,11 @@ it.each<[string, number, JournalCase]>([
 ])(
   'a lost entry with its file in place: %s, %i more read(s) of it',
   async (label, more, { act, also }) => {
-    const run = async (lost: boolean): Promise<string[]> => {
+    const run = async (isLost: boolean): Promise<string[]> => {
       const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
       const one = await world.open();
 
-      if (lost) {
+      if (isLost) {
         await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
       }
 

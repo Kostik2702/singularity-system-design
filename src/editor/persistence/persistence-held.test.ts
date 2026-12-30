@@ -35,7 +35,7 @@ function setup({ doc = contractsDoc() as ContractsFile, autosave = false } = {})
   const log: string[] = [];
   const schema: Step[] = [];
   const contracts: Step[] = [];
-  let gone = false;
+  let isGone = false;
   const answer = (entry: string, steps: Step[]) => {
     log.push(entry);
     const step = steps.shift() ?? {};
@@ -49,12 +49,12 @@ function setup({ doc = contractsDoc() as ContractsFile, autosave = false } = {})
     return step.ok;
   };
 
-  const contractsWrite = (untouched?: boolean, keep?: boolean) => {
-    if (keep) {
+  const contractsWrite = (isUntouched?: boolean, shouldKeep?: boolean) => {
+    if (shouldKeep) {
       return 'contracts keep';
     }
 
-    if (untouched) {
+    if (isUntouched) {
       return 'contracts untouched';
     }
 
@@ -63,12 +63,12 @@ function setup({ doc = contractsDoc() as ContractsFile, autosave = false } = {})
 
   const persistence = createPersistence({
     store,
-    saveSchema: async (_schema, onlyGone) =>
-      answer(onlyGone ? 'schema onlyGone' : 'schema', schema),
-    saveContracts: async (_doc, untouched, keep) =>
-      answer(contractsWrite(untouched, keep), contracts),
+    saveSchema: async (_schema, isOnlyGone) =>
+      answer(isOnlyGone ? 'schema onlyGone' : 'schema', schema),
+    saveContracts: async (_doc, isUntouched, shouldKeep) =>
+      answer(contractsWrite(isUntouched, shouldKeep), contracts),
     isAutosaveOn: () => autosave,
-    isGone: () => gone,
+    isGone: () => isGone,
   });
   const save = async () => {
     log.length = 0;
@@ -85,9 +85,9 @@ function setup({ doc = contractsDoc() as ContractsFile, autosave = false } = {})
     contracts,
     save,
     setGone: () => {
-      gone = true;
+      isGone = true;
 
-      return gone;
+      return isGone;
     },
     state: () => store.getState(),
   };

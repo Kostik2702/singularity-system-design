@@ -110,13 +110,13 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
 
     for (const text of foreign) {
       const places = Object.keys(files).filter((name) => files[name] === bytes(text));
-      const live = text.includes('"sch_z"') || text.includes('"formatVersion": 99');
+      const isLive = text.includes('"sch_z"') || text.includes('"formatVersion": 99');
 
       if (places.length === 0) {
         return `lost: ${text}`;
       }
 
-      if (live && !places.includes(CONTRACTS_PATH_X)) {
+      if (isLive && !places.includes(CONTRACTS_PATH_X)) {
         return `moved away: ${text}`;
       }
     }

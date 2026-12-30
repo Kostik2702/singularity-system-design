@@ -14,14 +14,14 @@ vi.setConfig({ testTimeout: 60_000 });
 
 class Store {
   readonly items = new Map<string, string>();
-  throwOnSet = false;
+  shouldThrowOnSet = false;
   writes = 0;
   readonly thrown: unknown[] = [];
   getItem(key: string): string | null {
     return this.items.get(key) ?? null;
   }
   setItem(key: string, value: string): void {
-    if (this.throwOnSet) {
+    if (this.shouldThrowOnSet) {
       const error = new DOMException('full', 'QuotaExceededError');
 
       this.thrown.push(error);
@@ -225,7 +225,7 @@ describe('the remembered refusal', () => {
 
     await storage.writeText('/a.txt', 'aaaa');
     await storage.writeText('/z.txt', 'z'.repeat(300));
-    store.throwOnSet = true;
+    store.shouldThrowOnSet = true;
     const stringify = vi.spyOn(JSON, 'stringify');
 
     return { store, storage, stringify };
@@ -254,7 +254,7 @@ describe('the remembered refusal', () => {
     const { store, storage, stringify } = await refusing();
 
     await expectRefusedWithoutTrace(store, storage, () => storage.writeText('/bb.txt', 'x'));
-    store.throwOnSet = false;
+    store.shouldThrowOnSet = false;
     await expectWritten(store, storage, () => storage.writeText('/b.txt', 'x'));
     expect(stringify).toHaveBeenCalledTimes(2);
   });
@@ -263,7 +263,7 @@ describe('the remembered refusal', () => {
     const { store, storage, stringify } = await refusing();
 
     await expectRefusedWithoutTrace(store, storage, () => storage.writeText('/b.txt', 'bb'));
-    store.throwOnSet = false;
+    store.shouldThrowOnSet = false;
     await expectWritten(store, storage, () => storage.remove('/z.txt'));
     expect(stringify).toHaveBeenCalledTimes(2);
     await expectWritten(store, storage, () => storage.writeText('/b.txt', 'b'.repeat(2000)));
@@ -276,7 +276,7 @@ describe('the remembered refusal', () => {
     const { store, storage } = await refusing();
 
     await expectRefusedWithoutTrace(store, storage, () => storage.writeText('/b.txt', 'bb'));
-    store.throwOnSet = false;
+    store.shouldThrowOnSet = false;
     await expectWritten(store, storage, () => storage.writeText('/z.txt', 'z'));
     await expectWritten(store, storage, () => storage.writeText('/b.txt', 'b'.repeat(900)));
 
@@ -284,9 +284,9 @@ describe('the remembered refusal', () => {
     const old = open(store2);
 
     await old.writeText('/a.txt', 'a');
-    store2.throwOnSet = true;
+    store2.shouldThrowOnSet = true;
     await expectRefusedWithoutTrace(store2, old, () => old.writeText('/b.txt', 'bb'));
-    store2.throwOnSet = false;
+    store2.shouldThrowOnSet = false;
     const fresh = open(store2);
 
     await expectWritten(store2, fresh, () => fresh.writeText('/b.txt', 'bb'));
@@ -300,8 +300,8 @@ describe('the remembered refusal', () => {
     const steps = mixedOperations(storage);
     const outcomes: string[] = [];
 
-    for (const [throwing, step] of steps) {
-      store.throwOnSet = throwing;
+    for (const [isThrowing, step] of steps) {
+      store.shouldThrowOnSet = isThrowing;
       const memory = await dump(storage);
       const raw = store.items.get(KEY);
       const failure = await failureOf(step());

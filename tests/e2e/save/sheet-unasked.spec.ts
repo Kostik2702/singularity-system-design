@@ -67,8 +67,8 @@ function node(page: Page) {
   return byTestId(page, 'canvas-node').filter({ hasText: 'Order Service' });
 }
 
-for (const refused of [true, false]) {
-  test(`имя записывает нажатие на узел, узел отпущен, пока контракты пишутся (первая запись отказала: ${refused}): лист не сохранён без спроса`, async ({
+for (const isRefused of [true, false]) {
+  test(`имя записывает нажатие на узел, узел отпущен, пока контракты пишутся (первая запись отказала: ${isRefused}): лист не сохранён без спроса`, async ({
     page,
   }) => {
     const paths = await renaming(page);
@@ -77,7 +77,7 @@ for (const refused of [true, false]) {
     await typeName(page);
     await setDelay(page, 120);
 
-    if (refused) {
+    if (isRefused) {
       await page.evaluate(() =>
         (window.__SSD_TEST__ as unknown as { failNextWrite(path: string): void }).failNextWrite(
           '.contracts.json',

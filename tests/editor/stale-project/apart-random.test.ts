@@ -24,7 +24,7 @@ const SEEDS: Seed[] = ['x', 'y', 'z', 'v'].map((key) => ({
   id: `sch_${key}`,
   name: key,
   file: `schemas/${key}.json`,
-  contracts: false,
+  hasContracts: false,
 }));
 const KINDS = [
   'take',

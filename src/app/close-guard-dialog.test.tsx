@@ -230,15 +230,15 @@ describe('CloseGuardDialog', () => {
     ['close-guard-discard', { saved: 0, prevented: 0 }],
     ['close-guard-cancel', { saved: 0, prevented: 1 }],
   ] as const)('the button %s decides the fate of the window: %o', async (testId, expected) => {
-    let dirty = true;
+    let isDirty = true;
     let saves = 0;
     const work: UnsavedWork = {
-      hasUnsavedChanges: () => dirty,
+      hasUnsavedChanges: () => isDirty,
       lastError: () => null,
       flush: async () => {},
       save: async () => {
         saves += 1;
-        dirty = false;
+        isDirty = false;
       },
       freeze: () => {},
       unfreeze: () => {},
@@ -257,18 +257,18 @@ describe('CloseGuardDialog', () => {
   });
 
   it('while the write runs: the buttons are disabled, the save button says "Saving…", stray answers change nothing', async () => {
-    let dirty = true;
+    let isDirty = true;
     let release = () => {};
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
     const work: UnsavedWork = {
-      hasUnsavedChanges: () => dirty,
+      hasUnsavedChanges: () => isDirty,
       lastError: () => null,
       flush: async () => {},
       save: async () => {
         await gate;
-        dirty = false;
+        isDirty = false;
       },
       freeze: () => {},
       unfreeze: () => {},
@@ -322,16 +322,16 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
 
     render(<CloseGuardDialog guard={guard} />);
     const request = { preventDefault: vi.fn() };
-    let settled = false;
+    let isSettled = false;
 
     void guard.onCloseRequest(request).then(() => {
-      settled = true;
+      isSettled = true;
     });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS);
     });
 
-    return { guard, request, settled: () => settled };
+    return { guard, request, settled: () => isSettled };
   }
 
   describe.each(['en', 'ru', 'uk'] as const)('the "close anyway?" question in %s', (language) => {
@@ -507,11 +507,11 @@ describe('a bend drag that is not finished', () => {
     });
 
     function Bomb() {
-      const [exploded, setExploded] = useState(false);
+      const [isExploded, setExploded] = useState(false);
 
       control.crash = () => setExploded(true);
 
-      if (exploded) {
+      if (isExploded) {
         throw new Error('the screen crashed');
       }
 
@@ -519,7 +519,7 @@ describe('a bend drag that is not finished', () => {
     }
 
     function Root() {
-      const [shown, setShown] = useState(true);
+      const [isShown, setShown] = useState(true);
 
       control.reopen = () => setShown(true);
 
@@ -530,7 +530,7 @@ describe('a bend drag that is not finished', () => {
 
       function stayOnScreen() {}
 
-      if (!shown) {
+      if (!isShown) {
         return null;
       }
 

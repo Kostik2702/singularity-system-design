@@ -218,11 +218,11 @@ async function sample(page: Page, box: Locator, points: readonly Point[]): Promi
     // 1 is one layer, 1.25 is the solid colour of a paint with opacity 0.8
     const delta = color.map((channel, index) => channel - ground[index]!);
     const share = dot(delta, toLight) / length;
-    const hue = color.every(
+    const isSameHue = color.every(
       (channel, index) => Math.abs(ground[index]! + share * toLight[index]! - channel) <= 3,
     );
 
-    return hue && share > 1 && share < 1.27 ? 'Highlight' : color.join(',');
+    return isSameHue && share > 1 && share < 1.27 ? 'Highlight' : color.join(',');
   });
 }
 

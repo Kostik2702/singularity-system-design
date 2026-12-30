@@ -43,8 +43,8 @@ function setup(schema: Step[] = [], contracts: Step[] = []) {
 
   const writer = createWriter({
     store,
-    saveSchema: vi.fn(async (_schema, onlyMissing?: true) =>
-      answer(onlyMissing ? 'schema onlyMissing' : 'schema', schema),
+    saveSchema: vi.fn(async (_schema, isOnlyMissing?: true) =>
+      answer(isOnlyMissing ? 'schema onlyMissing' : 'schema', schema),
     ),
     saveContracts: vi.fn(async (_doc, isUntouched?: true, shouldKeep?: true) => {
       if (shouldKeep) {

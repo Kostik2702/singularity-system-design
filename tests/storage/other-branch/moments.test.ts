@@ -121,11 +121,11 @@ describe.each(KINDS)('%s', (kind) => {
     for (let index = 1; index <= total; index += 1) {
       const { world, calls } = await pass(kind, one, index);
       const files = Object.entries(await world.snap());
-      const kept = files.some(
+      const isKept = files.some(
         ([relativePath, bytes]) => /\.contracts\./.test(relativePath) && bytes === latin(AFTER),
       );
 
-      if (!kept) {
+      if (!isKept) {
         lost.push(calls[index - 1]!);
       }
       // what lay there before the change is what another program wrote over; the application never lost F on its own

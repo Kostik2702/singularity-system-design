@@ -773,10 +773,10 @@ describe.each(KINDS)('[%s]', (kind) => {
           await point(world, MOVED);
         };
 
-        const middle = when === 'in the middle of it';
+        const isMidway = when === 'in the middle of it';
         let then: Record<string, string> = {};
 
-        if (middle) {
+        if (isMidway) {
           one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
             await move();
             then = await world.snap();
@@ -797,7 +797,7 @@ describe.each(KINDS)('[%s]', (kind) => {
         // no copy of that file; the first pass of a start over had made one of the former contracts
         expect(await world.snap()).toEqual(then);
 
-        if (middle && what === 'started over') {
+        if (isMidway && what === 'started over') {
           expect(await world.inner.readText(result.aside!)).toBe(previous);
         } else {
           expect(result.aside).toBeNull();
@@ -813,7 +813,7 @@ describe.each(KINDS)('[%s]', (kind) => {
   ])(
     'S-55 the contracts path of X is the schema file of Q, the entry of X is gone, the window %s',
     async (_label, act) => {
-      const world = await createWorld(kind, [{ ...SCHEMA_X, contracts: false }, SCHEMA_Z]);
+      const world = await createWorld(kind, [{ ...SCHEMA_X, hasContracts: false }, SCHEMA_Z]);
       const one = await world.open();
       const ofSchemaQ: RawEntry = {
         id: SCHEMA_Q.id,
@@ -888,15 +888,15 @@ describe.each(['disk', 'memory', 'memory that does not tell case'] as const)(
       }
 
       const one = await world.open();
-      const caseless = await world.has('schemas/X.JSON');
+      const isCaseless = await world.has('schemas/X.JSON');
 
       if (kind !== 'disk') {
-        expect(caseless).toBe(kind !== 'memory');
+        expect(isCaseless).toBe(kind !== 'memory');
       }
 
       const fired = during(one, { when, file }, async () => {
         // where the disk tells the case, the other program renames the files
-        if (!caseless) {
+        if (!isCaseless) {
           await world.move(SCHEMA_X.file, 'schemas/X.json');
           await world.move(CONTRACTS_PATH_X, 'schemas/X.contracts.json');
         }
@@ -953,7 +953,7 @@ describe('G-53 the contracts file of a path given away, at the moment it is clea
           world.remove(CONTRACTS_PATH_X),
         ),
     ],
-  ])('%s: written %s', async (_label, written, spoil) => {
+  ])('%s: written %s', async (_label, isWritten, spoil) => {
     const world = await memoryWorld();
     const one = await world.open();
 
@@ -962,9 +962,9 @@ describe('G-53 the contracts file of a path given away, at the moment it is clea
     expect(await one.contracts(SCHEMA_X.id, '/edit')).toMatchObject({
       ok: false,
       error: { code: 'contracts_path_conflict' },
-      isWritten: written,
+      isWritten,
     });
-    expect(await world.has(CONTRACTS_PATH_X)).toBe(written);
+    expect(await world.has(CONTRACTS_PATH_X)).toBe(isWritten);
   });
 });
 
@@ -977,7 +977,7 @@ describe('G-54 the contracts path of X is of another schema and x.json is not th
     ]);
 
   it('a save of X takes a name whose contracts path is free, though Q has no file yet', async () => {
-    const world = await memoryWorld([{ ...SCHEMA_X, contracts: false }, SCHEMA_Z]);
+    const world = await memoryWorld([{ ...SCHEMA_X, hasContracts: false }, SCHEMA_Z]);
     const one = await world.open();
 
     await toSchemaQ(world);
@@ -992,7 +992,7 @@ describe('G-54 the contracts path of X is of another schema and x.json is not th
   });
 
   it('a save of Z: X stays in the list under a name where its contracts are its own', async () => {
-    const world = await memoryWorld([{ ...SCHEMA_X, contracts: false }, SCHEMA_Z]);
+    const world = await memoryWorld([{ ...SCHEMA_X, hasContracts: false }, SCHEMA_Z]);
     const one = await world.open();
 
     await toSchemaQ(world);

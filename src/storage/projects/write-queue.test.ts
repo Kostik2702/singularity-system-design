@@ -27,14 +27,14 @@ function track<Value>(promise: Promise<Value>): {
   promise: Promise<Value>;
   isSettled: () => boolean;
 } {
-  let settled = false;
+  let isSettled = false;
   const watched = promise.finally(() => {
-    settled = true;
+    isSettled = true;
   });
 
   watched.catch(() => undefined);
 
-  return { promise: watched, isSettled: () => settled };
+  return { promise: watched, isSettled: () => isSettled };
 }
 
 /** Lets everything ready to run in microtasks run, and the timers of the memory storage that are zero. */

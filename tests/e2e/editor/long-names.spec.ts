@@ -188,9 +188,9 @@ for (const [label, path, text] of [
     // the buttons on the right stay inside the window
     expect(settingsBox.x + settingsBox.width).toBeLessThanOrEqual(1280);
     // control: the cut is real, at least one of the names is wider than its box
-    const cut = await isAnyTitleCut(header);
+    const isCut = await isAnyTitleCut(header);
 
-    expect(cut, 'контроль: имя обрезано многоточием').toBe(true);
+    expect(isCut, 'контроль: имя обрезано многоточием').toBe(true);
     await page.screenshot({
       path: `${OUT}/header-${label === 'с пробелами' ? 'sp' : 'ns'}.png`,
       clip: { x: 0, y: 0, width: 1280, height: 120 },

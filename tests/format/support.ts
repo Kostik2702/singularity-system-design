@@ -114,7 +114,7 @@ const validators = {
 };
 
 export interface AjvVerdict {
-  valid: boolean;
+  isValid: boolean;
   /** Where the verdict was made: `json` = the text is not JSON, `schema` = JSON Schema validation. */
   stage: 'json' | 'schema';
   messages: string[];
@@ -122,12 +122,12 @@ export interface AjvVerdict {
 
 export function ajvValue(kind: FileKind, value: unknown): AjvVerdict {
   const validate = validators[kind];
-  const valid = validate(value);
+  const isValid = validate(value);
   const messages = (validate.errors ?? []).map(
     (error) => `${error.instancePath || '/'} ${error.message ?? ''}`,
   );
 
-  return { valid, stage: 'schema', messages };
+  return { isValid, stage: 'schema', messages };
 }
 
 export function ajvText(kind: FileKind, text: string): AjvVerdict {
@@ -136,7 +136,7 @@ export function ajvText(kind: FileKind, text: string): AjvVerdict {
   try {
     value = JSON.parse(text);
   } catch (error) {
-    return { valid: false, stage: 'json', messages: [String(error)] };
+    return { isValid: false, stage: 'json', messages: [String(error)] };
   }
 
   return ajvValue(kind, value);

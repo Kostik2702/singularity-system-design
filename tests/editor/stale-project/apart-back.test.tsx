@@ -66,10 +66,10 @@ function limit(tap: Tap) {
 }
 
 /** X is open and gone, nothing of it is edited, the bar stands. The contracts stay loaded after an edit undone. */
-async function stand(loaded: boolean): Promise<Room & { taken: Taken }> {
+async function stand(isLoaded: boolean): Promise<Room & { taken: Taken }> {
   const room = await enter({ autosave: false });
 
-  if (loaded) {
+  if (isLoaded) {
     await toContracts();
     await ready();
     retitle('отменено');
@@ -81,12 +81,12 @@ async function stand(loaded: boolean): Promise<Room & { taken: Taken }> {
   await learn(room.user);
   await barComes();
 
-  if (loaded) {
+  if (isLoaded) {
     await room.user.click(screen.getByTestId('btn-undo'));
     await is('saved');
   }
 
-  expect(store().contracts.kind === 'ready').toBe(loaded);
+  expect(store().contracts.kind === 'ready').toBe(isLoaded);
   expect(bars()).toHaveLength(1);
   limit(room.tap);
 
@@ -129,10 +129,10 @@ async function again({ world }: Room) {
 const WAYS = ['the button', 'Ctrl+S'];
 
 describe('S-38: X came back: what lies there stays to the byte', () => {
-  it.each([true, false].flatMap((loaded) => WAYS.map((how) => ({ loaded, how }))))(
-    'project.json was refused, then all of X came back, other; contracts loaded: $loaded; $how',
-    async ({ loaded, how }) => {
-      const room = await stand(loaded);
+  it.each([true, false].flatMap((isLoaded) => WAYS.map((how) => ({ isLoaded, how }))))(
+    'project.json was refused, then all of X came back, other; contracts loaded: $isLoaded; $how',
+    async ({ isLoaded, how }) => {
+      const room = await stand(isLoaded);
       const { world, tap, taken } = room;
 
       tap.break('writeText', 'project.json');
@@ -152,10 +152,10 @@ describe('S-38: X came back: what lies there stays to the byte', () => {
     },
   );
 
-  it.each([true, false].flatMap((loaded) => WAYS.map((how) => ({ loaded, how }))))(
-    'only the files came back, without the entry; contracts loaded: $loaded; $how',
-    async ({ loaded, how }) => {
-      const room = await stand(loaded);
+  it.each([true, false].flatMap((isLoaded) => WAYS.map((how) => ({ isLoaded, how }))))(
+    'only the files came back, without the entry; contracts loaded: $isLoaded; $how',
+    async ({ isLoaded, how }) => {
+      const room = await stand(isLoaded);
       const { world, taken } = room;
 
       for (const [file, content] of Object.entries(taken.files)) {

@@ -189,7 +189,7 @@ function oldRoute(source: PathAnchor, target: PathAnchor, bends: readonly Point[
   const stops: Point[] = [source, ...bends, target];
   const alongX = (side: PathAnchor['side']) => side === 'left' || side === 'right';
   const raw: Point[] = [{ x: source.x, y: source.y }];
-  let lastWasHorizontal = alongX(source.side);
+  let isLastHorizontal = alongX(source.side);
 
   for (let i = 1; i < stops.length; i++) {
     const start = stops[i - 1]!;
@@ -205,17 +205,17 @@ function oldRoute(source: PathAnchor, target: PathAnchor, bends: readonly Point[
           return alongX(source.side);
         }
 
-        return !lastWasHorizontal;
+        return !isLastHorizontal;
       };
 
-      const horizontalFirst = firstTurn();
+      const isHorizontalFirst = firstTurn();
 
-      raw.push(horizontalFirst ? { x: end.x, y: start.y } : { x: start.x, y: end.y });
-      lastWasHorizontal = !horizontalFirst;
+      raw.push(isHorizontalFirst ? { x: end.x, y: start.y } : { x: start.x, y: end.y });
+      isLastHorizontal = !isHorizontalFirst;
     } else if (start.y === end.y && start.x !== end.x) {
-      lastWasHorizontal = true;
+      isLastHorizontal = true;
     } else if (start.x === end.x && start.y !== end.y) {
-      lastWasHorizontal = false;
+      isLastHorizontal = false;
     }
 
     raw.push({ x: end.x, y: end.y });
@@ -233,16 +233,16 @@ function oldRoute(source: PathAnchor, target: PathAnchor, bends: readonly Point[
       return true;
     }
 
-    const straightX =
+    const isStraightX =
       previous.x === point.x &&
       point.x === next.x &&
       (point.y - previous.y) * (next.y - point.y) > 0;
-    const straightY =
+    const isStraightY =
       previous.y === point.y &&
       point.y === next.y &&
       (point.x - previous.x) * (next.x - point.x) > 0;
 
-    return !straightX && !straightY;
+    return !isStraightX && !isStraightY;
   });
 }
 

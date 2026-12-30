@@ -180,7 +180,7 @@ function savedPlain({ lie }: Row, title: string) {
 function dueUntouched(row: Row, title: string) {
   const { lie, loss } = row;
   const plain = savedPlain(row, title);
-  const newer = lie === 'a newer version';
+  const isNewer = lie === 'a newer version';
 
   if (lie === 'nothing') {
     return plain;
@@ -191,14 +191,14 @@ function dueUntouched(row: Row, title: string) {
     return { ...plain, writes: loss === 'twice' ? 1 : 0 };
   }
 
-  if (lie === 'contracts of Z' || newer) {
+  if (lie === 'contracts of Z' || isNewer) {
     return {
       ...plain,
       file: loss === 'twice' ? null : SCHEMA_X.file,
-      disk: newer ? 'theirs' : null,
+      disk: isNewer ? 'theirs' : null,
       lies: true,
       status: 'error',
-      error: newer ? 'newer_version' : 'schema_mismatch',
+      error: isNewer ? 'newer_version' : 'schema_mismatch',
       writes: 0,
     };
   }
@@ -210,7 +210,7 @@ function dueUntouched(row: Row, title: string) {
 function due(row: Row, title: string) {
   const { lie, edit, loss } = row;
   const plain = savedPlain(row, title);
-  const edited = edit === 'kept' || edit === 'undone and redone';
+  const isEdited = edit === 'kept' || edit === 'undone and redone';
 
   if (loss === 'twice, no sheet') {
     if (!OF_X.includes(lie)) {
@@ -218,7 +218,7 @@ function due(row: Row, title: string) {
     }
 
     // the edited contracts go first, are refused, and the sheet after them is not reached
-    if (lie === 'a newer version' && edited) {
+    if (lie === 'a newer version' && isEdited) {
       return {
         ...plain,
         file: null,
@@ -231,7 +231,7 @@ function due(row: Row, title: string) {
     }
   }
 
-  return edited ? plain : dueUntouched(row, title);
+  return isEdited ? plain : dueUntouched(row, title);
 }
 
 describe.each(LOSSES)('X is lost %s', (loss) => {

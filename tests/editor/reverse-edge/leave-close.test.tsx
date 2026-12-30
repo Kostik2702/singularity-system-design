@@ -24,7 +24,7 @@ interface ClosingSteps {
   hasEdit?: boolean;
 }
 
-/** The window is closed over the waiting reversal; `slow`: five seconds have gone and it asks. */
+/** The window is closed over the waiting reversal; `isSlow`: five seconds have gone and it asks. */
 async function closing(
   options: Parameters<typeof stand>[0],
   { isSlow = false, hasEdit = false }: ClosingSteps = {},
@@ -213,12 +213,12 @@ describe('S-12: the reversal is refused while the window waits', () => {
     ['under "wait or close"', 'cancel'],
     ['before 5 seconds', 'discard'],
   ] as const)('%s; "%s"', async (when, answer) => {
-    const slow = when !== 'before 5 seconds';
-    const { rig, held, close } = await closing(CORRUPT, { isSlow: slow });
+    const isSlow = when !== 'before 5 seconds';
+    const { rig, held, close } = await closing(CORRUPT, { isSlow });
 
     await rig.release(held);
     expect(rig.window()).toBe('operation');
-    expect(rig.windowAsked).toEqual(slow ? ['slow', 'operation'] : ['operation']);
+    expect(rig.windowAsked).toEqual(isSlow ? ['slow', 'operation'] : ['operation']);
     expectNotAFailedWrite(rig);
     await rig.answerWindow(answer);
     expect(await rig.files()).toEqual(rig.initial);

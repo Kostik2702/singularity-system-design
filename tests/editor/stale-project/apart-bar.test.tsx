@@ -356,10 +356,10 @@ describe('S-12: «Сохранить схему» brings X back with no window',
     { contracts: 'loaded', edit: true, autosave: false },
   ])('contracts $contracts, an edit $edit, autosave $autosave', async (row) => {
     const { world, user, seen } = await enter({ autosave: row.autosave });
-    const loaded = row.contracts === 'loaded';
+    const isLoaded = row.contracts === 'loaded';
     let x: number | null = null;
 
-    if (loaded) {
+    if (isLoaded) {
       await toContracts();
       await ready();
       retitle('загружен');
@@ -382,7 +382,7 @@ describe('S-12: «Сохранить схему» brings X back with no window',
     expect(await placeOf(world, SCHEMA_X.file)).toBe(x ?? store().schema.layout.nodes['n_1']!.x);
 
     const expectedTitle = () => {
-      if (!loaded) {
+      if (!isLoaded) {
         return null;
       }
 
@@ -478,13 +478,13 @@ describe('S-13: «Сохранить схему»: a refusal, a repeat, a double
 describe('S-38: «Сохранить схему» when X is on the disk again', () => {
   const toDiskContent = (content: string) =>
     content.replaceAll('Billing', 'С диска').replaceAll('/of/', '/disk/');
-  const stand = async (edit: boolean): Promise<Room & { taken: Taken; x: number | null }> => {
+  const stand = async (shouldEdit: boolean): Promise<Room & { taken: Taken; x: number | null }> => {
     const room = await enter({ autosave: false });
     const taken = await takeOut(room.world, SCHEMA_X);
 
     await learn(room.user);
     await barComes();
-    const x = edit ? move() : null;
+    const x = shouldEdit ? move() : null;
 
     await putBack(room.world, taken, toDiskContent);
 

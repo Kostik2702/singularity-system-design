@@ -138,8 +138,10 @@ describe('S-33 the contracts of Z are not written over by the next save either',
   ];
 
   it.each(
-    NEXT_STEPS.map(([label, then, entry, expected]) => [label, { then, entry, expected }] as const),
-  )('%s', async (_label, { then, entry, expected }) => {
+    NEXT_STEPS.map(
+      ([label, then, hasEntry, expected]) => [label, { then, hasEntry, expected }] as const,
+    ),
+  )('%s', async (_label, { then, hasEntry, expected }) => {
     const stage = await edited();
 
     stage.afterWrite(replace(stage, OF_SCHEMA_Z));
@@ -154,9 +156,9 @@ describe('S-33 the contracts of Z are not written over by the next save either',
       await expectStillRefused(stage);
       const file = await stage.world.fileOf(SCHEMA_X.id);
 
-      expect(file !== undefined).toBe(entry);
+      expect(file !== undefined).toBe(hasEntry);
 
-      if (entry) {
+      if (hasEntry) {
         expect((await stage.nodeOnDisk()).x).toBe(77);
       }
 

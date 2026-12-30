@@ -436,14 +436,14 @@ function redo(store: EditorStore) {
   act(() => store.getState().redo());
 }
 
-/** the name was already changed once (and undone, if `undone`), and the question about the next one is open */
-async function askAgain(on: 'Rename' | 'Revert', undone = false) {
+/** the name was already changed once (and undone, if `isUndone`), and the question about the next one is open */
+async function askAgain(on: 'Rename' | 'Revert', isUndone = false) {
   const { user, store } = await open();
 
   await ask(user, NAME, 'A');
   await user.keyboard('{Enter}');
 
-  if (undone) {
+  if (isUndone) {
     undo(store);
   }
 

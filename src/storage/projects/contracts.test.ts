@@ -586,20 +586,20 @@ describe('loadContracts', () => {
     const inner = storage.inner;
     const innerWrite = inner.writeText.bind(inner);
     const innerRead = inner.readText.bind(inner);
-    let writeDone = false;
-    let writeDoneAtRead: boolean | null = null;
+    let isWriteDone = false;
+    let isWriteDoneAtRead: boolean | null = null;
 
     inner.writeText = async (path, text) => {
       await innerWrite(path, text);
 
       if (path === contractsPath) {
-        writeDone = true;
+        isWriteDone = true;
       }
     };
 
     inner.readText = (path) => {
       if (path === contractsPath) {
-        writeDoneAtRead = writeDone;
+        isWriteDoneAtRead = isWriteDone;
       }
 
       return innerRead(path);
@@ -611,7 +611,7 @@ describe('loadContracts', () => {
     held.release();
     unwrap(await saving);
     expect(unwrap(await loading)).toEqual({ kind: 'ours', doc: next });
-    expect(writeDoneAtRead).toBe(true);
+    expect(isWriteDoneAtRead).toBe(true);
     expect(
       storage.log.filter((call) => call.op === 'readText' && call.path === contractsPath),
     ).toHaveLength(1);
@@ -2095,7 +2095,7 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
   it.each([
     ['is still there: the copy is reused and told', false, COPY],
     ['is gone again: the same copy all the same (SSD-804)', true, COPY],
-  ])('the repeat after a failed file, the owner %s', async (_, goneAgain, aside) => {
+  ])('the repeat after a failed file, the owner %s', async (_, isGoneAgain, aside) => {
     const { storage, schema, contractsPath, bytes, save } = await withRemnant();
 
     await editManifest(storage, (all) => [...all, GONE]);
@@ -2103,7 +2103,7 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
     expect(await save()).toMatchObject({ ok: false, isWritten: false, aside: COPY });
     expect(await storage.readBytes(contractsPath)).toEqual(bytes);
 
-    if (goneAgain) {
+    if (isGoneAgain) {
       await editManifest(storage, (all) => all.slice(0, -1));
     }
 
@@ -2667,7 +2667,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
       (prepared) => prepared.storage.failOn('remove', { match: prepared.contractsPath }),
       true,
     ],
-  ])('the path given away and the contracts file %s: written %#', async (_, also, written) => {
+  ])('the path given away and the contracts file %s: written %#', async (_, also, isWritten) => {
     const prepared = await prepare();
 
     takeOver(prepared, () => also(prepared));
@@ -2677,7 +2677,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     expect(result).toMatchObject({
       ok: false,
       error: { code: 'contracts_path_conflict' },
-      isWritten: written,
+      isWritten,
     });
   });
 
@@ -2926,7 +2926,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     it.each<[Operation, boolean]>([
       ['write', true],
       ['start over', false],
-    ])('%s, the file at the new name cannot be read: written %s', async (operation, written) => {
+    ])('%s, the file at the new name cannot be read: written %s', async (operation, isWritten) => {
       const prepared = await prepare();
 
       meddle(prepared, async () => {
@@ -2936,7 +2936,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
 
       const result = await run(prepared, operation);
 
-      expect(result).toMatchObject({ ok: false, isWritten: written, isRepeated: true });
+      expect(result).toMatchObject({ ok: false, isWritten, isRepeated: true });
     });
 
     it('a name outside schemas/: not written, nothing there is read', async () => {
@@ -2966,16 +2966,16 @@ describe('the contracts and a project.json that changes by the second read (SSD-
 
     it.each([false, true])(
       'nobody meddles, the write of project.json refused %s: the same five calls',
-      async (refused) => {
+      async (isRefused) => {
         const prepared = await prepare();
 
-        if (refused) {
+        if (isRefused) {
           prepared.storage.failOn('writeText', { match: MANIFEST });
         }
 
         const result = await run(prepared, 'write');
 
-        expect(result.ok).toBe(!refused);
+        expect(result.ok).toBe(!isRefused);
         expect(prepared.storage.log).toEqual(plain(prepared));
       },
     );
@@ -3172,7 +3172,7 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
         { schemaId: fixture.schema.id, doc, base },
         {
           known,
-          onFile: (text, dropped) => found.push([text, dropped]),
+          onFile: (text, isDropped) => found.push([text, isDropped]),
           ...at(T1),
           ...options,
         },
@@ -3309,7 +3309,7 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
     const value = unwrap(
       await setAsideContracts({ adapter: world.storage, project: world.project }, world.schema.id, {
         known,
-        onFile: (text, dropped) => found.push([text, dropped]),
+        onFile: (text, isDropped) => found.push([text, isDropped]),
         ...at(T1),
       }),
     );

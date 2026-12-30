@@ -173,14 +173,14 @@ test.describe('SSD-770: кнопки истории, пока разворот �
   }) => {
     await openWithSteps(page);
     await reverseSlowly(page, 4000);
-    let reached = false;
+    let isReached = false;
 
-    for (let i = 0; i < 80 && !reached; i += 1) {
+    for (let i = 0; i < 80 && !isReached; i += 1) {
       await page.keyboard.press('Tab');
-      reached = await focused(visibleUndoButton(page));
+      isReached = await focused(visibleUndoButton(page));
     }
 
-    expect(reached, 'Tab дошёл до «Отменить»').toBe(true);
+    expect(isReached, 'Tab дошёл до «Отменить»').toBe(true);
     await expectHeld(visibleUndoButton(page));
     // The focus must not leave the button while it waits or after.
     await visibleUndoButton(page).evaluate((element) => {

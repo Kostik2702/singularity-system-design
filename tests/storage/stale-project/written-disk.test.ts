@@ -35,18 +35,18 @@ it.each([
     ),
   );
   const result = await one.contracts(SCHEMA_X.id, '/edit');
-  const opens = await fs.readFile(path.join(world.dir, contractsFileOf(named)), 'utf8').then(
+  const canOpen = await fs.readFile(path.join(world.dir, contractsFileOf(named)), 'utf8').then(
     (there) => there === toJsonText(contractsOf(SCHEMA_X.id, '/edit')),
     () => false,
   );
 
   // macOS takes both forms for one name; a disk that does not is told apart in `written.test.ts` too
   if (process.platform === 'darwin') {
-    expect(opens).toBe(true);
+    expect(canOpen).toBe(true);
   }
 
   expect(await fs.readFile(path.join(world.dir, contractsFileOf(file)), 'utf8')).toBe(
     toJsonText(contractsOf(SCHEMA_X.id, '/edit')),
   );
-  expect(result).toMatchObject({ ok: false, isWritten: opens, isRepeated: true });
+  expect(result).toMatchObject({ ok: false, isWritten: canOpen, isRepeated: true });
 });

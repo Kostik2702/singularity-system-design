@@ -1017,7 +1017,7 @@ describe('SSD-744 acc: the refusals of the reversal', () => {
 describe('SSD-822: a way out waits for the reversal that waits for the contracts', () => {
   /** The session over the world with the real hook on its open sheet; the read of the contracts is held. */
   async function waiting(
-    options: Parameters<typeof createWorld>[0] & { noChunk?: boolean; autosave?: boolean } = {},
+    options: Parameters<typeof createWorld>[0] & { hasNoChunk?: boolean; autosave?: boolean } = {},
   ) {
     const world = await createWorld(options);
     const second = unwrap(
@@ -1037,7 +1037,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     const real = session.getSnapshot().session!;
     let lose: () => void = () => {};
 
-    if (options.noChunk) {
+    if (options.hasNoChunk) {
       const none = new Promise<null>((resolve) => {
         lose = () => resolve(null);
       });
@@ -1181,32 +1181,32 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
   });
 
   it('the window waits in flush, and a refusal no sheet could tell is told', async () => {
-    const rig = await waiting({ noChunk: true });
+    const rig = await waiting({ hasNoChunk: true });
 
     await rig.reverse();
     rig.hook.unmount();
-    let flushed = false;
+    let isFlushed = false;
 
     void rig.session.unsavedWork.flush().then(() => {
-      flushed = true;
+      isFlushed = true;
     });
     await act(settleAll);
-    expect(flushed).toBe(false);
+    expect(isFlushed).toBe(false);
     await rig.release();
-    expect(flushed).toBe(true);
+    expect(isFlushed).toBe(true);
     expect(rig.notice()).toMatchObject({ kind: 'rejected' });
   });
 
   it.each([
     [true, 'rejected'],
     [false, undefined],
-  ])('no sheet, a way out chosen: %s; the bar is %s', async (leaves, kind) => {
-    const rig = await waiting({ noChunk: true });
+  ])('no sheet, a way out chosen: %s; the bar is %s', async (isLeaving, kind) => {
+    const rig = await waiting({ hasNoChunk: true });
 
     await rig.reverse();
     rig.hook.unmount();
 
-    if (leaves) {
+    if (isLeaving) {
       await act(async () => rig.session.select(rig.beta));
     }
 
@@ -1230,7 +1230,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
   it.each(['refused first, chosen after', 'chosen first, refused after'])(
     'a way out postponed behind a rename: %s',
     async (order) => {
-      const after = order === 'refused first, chosen after';
+      const isChosenAfter = order === 'refused first, chosen after';
       const rig = await waiting({ contracts: '{' });
 
       await rig.reverse();
@@ -1242,13 +1242,13 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
         await write.reached;
       });
 
-      if (!after) {
+      if (!isChosenAfter) {
         await act(async () => rig.session.select(rig.beta));
       }
 
       await rig.release();
 
-      if (after) {
+      if (isChosenAfter) {
         await act(async () => rig.session.select(rig.beta));
       }
 
@@ -1257,8 +1257,8 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
         await renamed;
         await settleAll();
       });
-      expect(rig.openId()).toBe(after ? rig.beta : rig.schemaId);
-      expect(rig.notice()?.kind).toBe(after ? undefined : 'reverseBlocked');
+      expect(rig.openId()).toBe(isChosenAfter ? rig.beta : rig.schemaId);
+      expect(rig.notice()?.kind).toBe(isChosenAfter ? undefined : 'reverseBlocked');
     },
   );
 
@@ -1286,10 +1286,10 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     const rig = await waiting();
 
     await rig.reverse();
-    let flushed = false;
+    let isFlushed = false;
 
     void rig.session.unsavedWork.flush().then(() => {
-      flushed = true;
+      isFlushed = true;
     });
     await act(async () => {
       await rig.session.remove(rig.schemaId);
@@ -1298,7 +1298,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     rig.hook.unmount();
     await act(settleAll);
     expect(rig.openId()).toBe(rig.beta);
-    expect(flushed).toBe(true);
+    expect(isFlushed).toBe(true);
     await rig.release();
     expect(rig.notice()).toBeNull();
     expect(rig.session.unsavedWork.operationError()).toBeNull();
@@ -1362,13 +1362,13 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     await rig.reverse();
     await act(async () => rig.session.leave());
     rig.session.dispose();
-    let flushed = false;
+    let isFlushed = false;
 
     void rig.session.unsavedWork.flush().then(() => {
-      flushed = true;
+      isFlushed = true;
     });
     await act(settleAll);
-    expect(flushed).toBe(true);
+    expect(isFlushed).toBe(true);
     await rig.release();
     expect(rig.onLeave).not.toHaveBeenCalled();
     expect(rig.notice()).toBeNull();
