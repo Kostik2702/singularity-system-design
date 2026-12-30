@@ -47,6 +47,15 @@ function atStart(bar: Locator): Promise<boolean> {
   });
 }
 
+/** Waits until the area is scrolled to its very end, in the whole pixels of the browser. */
+async function waitForEnd(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const element = document.querySelector('[data-testid="warning-bars"]');
+
+    return element !== null && element.scrollHeight - element.clientHeight === element.scrollTop;
+  });
+}
+
 async function confirmStartOver(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Start over', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
@@ -136,12 +145,15 @@ test.describe('a bar that appears later is seen at once', () => {
     await expect(limit).toHaveCount(0);
     // It went by itself: the area has no empty place and the rest stay
     await expect(bars(page)).toHaveCount(5);
+    // Just after the bar has gone the scroll may still be a pixel short: an empty place would not show yet
+    await waitForEnd(page);
     const areaBox = (await area(page).boundingBox())!;
     const lastBox = (await bars(page).last().boundingBox())!;
     const past = lastBox.y + lastBox.height - (areaBox.y + areaBox.height);
 
-    expect(-past, 'an empty place under the last bar').toBeLessThan(0.5);
-    // The scroll stops at a whole pixel, the bars are not whole pixels high: up to one pixel of the last may be left
+    // The scroll stops at a whole pixel, the bars are not whole pixels high: the end may be half a pixel
+    // below the last bar, or leave up to one pixel of that bar past the edge
+    expect(-past, 'an empty place under the last bar').toBeLessThanOrEqual(0.5);
     expect(past, 'the last bar past the edge').toBeLessThanOrEqual(1);
     await page.keyboard.press('ControlOrMeta+z');
     await expect(limit).toHaveCount(1);
