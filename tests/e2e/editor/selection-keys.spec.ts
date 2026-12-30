@@ -1,7 +1,7 @@
 // Box selection and the hint, Shift+click, Cmd/Ctrl+A, zoom from the keyboard and its limits.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { settle } from '@tests/fixtures/performance/measure';
+import { nextTwoFrames } from '@tests/fixtures/performance/measure';
 import {
   blank,
   canvasOf,
@@ -132,7 +132,7 @@ test.describe('UX-04: рамка и плашка', () => {
     await expect(hint(page)).toBeVisible();
     await expect(hint(page)).toHaveCount(0, { timeout: 5000 });
     await dragBlank(page);
-    await settle(page);
+    await nextTwoFrames(page);
     await expect(hint(page)).toHaveCount(0);
   });
 
@@ -150,7 +150,7 @@ test.describe('UX-04: рамка и плашка', () => {
     await page.keyboard.down('Control');
     await page.mouse.wheel(0, -120);
     await page.keyboard.up('Control');
-    await settle(page);
+    await nextTwoFrames(page);
     expect(await viewportStyle(page), 'контроль: колесо сдвинуло/масштабировало').not.toBe(before);
     await expect(hint(page)).toHaveCount(0);
     // Control of the same query: a real pan by mouse shows the hint, so the wheel has not used it up.
@@ -182,7 +182,7 @@ test.describe('UX-04: рамка и плашка', () => {
     await expect(hint(page)).toHaveCount(0);
     expect(box.width).toBeGreaterThan(0);
     await dragBlank(page);
-    await settle(page);
+    await nextTwoFrames(page);
     await expect(hint(page)).toHaveCount(0);
   });
 });
@@ -480,7 +480,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     await expect(nodes(page)).toHaveCount(30, { timeout: 20_000 });
     await page.keyboard.press('Shift+1');
     await expect.poll(async () => (await nodes(page).last().boundingBox())!.y).toBeGreaterThan(0);
-    await settle(page);
+    await nextTwoFrames(page);
     const box = (await canvasOf(page).boundingBox())!;
 
     for (const locator of await nodes(page).all()) {
@@ -552,7 +552,7 @@ test.describe('UX-04: повтор', () => {
     await byTestId(page, 'btn-undo').click();
     await expect(nodes(page)).toHaveCount(0);
     await page.keyboard.press('Meta+y');
-    await settle(page);
+    await nextTwoFrames(page);
     await expect(nodes(page)).toHaveCount(0);
     await page.keyboard.press('Control+y');
     await expect(nodes(page)).toHaveCount(1);

@@ -2,24 +2,12 @@
 // See docs/code/testing.md, "tests/editor/held: random runs".
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { StorageError } from '@/storage/errors';
+import { seededRandom } from '@/model/fixtures-random';
 import { A, calm, createWorld, type World } from './support';
 import { mountMouse, type Mouse } from './sheet-press';
 
 const RUNS = 1500;
 const STEPS = 14;
-
-function mulberry32(seed: number): () => number {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** What a run draws from its seed and writes down to be read after a failure. */
 interface Dice {
@@ -30,7 +18,7 @@ interface Dice {
 }
 
 function createDice(seed: number): Dice {
-  const random = mulberry32(seed);
+  const random = seededRandom(seed);
   const trace: string[] = [];
 
   return {

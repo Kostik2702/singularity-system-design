@@ -3,6 +3,7 @@ import type { EditorStore } from '@/common/types/editor/store';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { blankSchema } from '@/model/fixtures';
 import { createEditorStore } from '@/editor/core/store';
+import { advanceTime } from '@/storage/testing/tasks';
 import { createPersistence } from './persistence';
 
 /**
@@ -54,10 +55,6 @@ function edit(store: EditorStore, name: string) {
   expect(store.getState().dispatch({ type: 'renameSchema', name })).toEqual({ ok: true });
 }
 
-function tick(ms: number) {
-  return vi.advanceTimersByTimeAsync(ms);
-}
-
 beforeEach(() => {
   vi.useFakeTimers();
 });
@@ -70,19 +67,19 @@ describe('a replaced schema against a running write', () => {
     const { store, stub, persistence } = setup();
 
     edit(store, 'v1');
-    await tick(1000); // write v1 started
+    await advanceTime(1000); // write v1 started
     expect(stub.names()).toEqual(['v1']);
     const closing = persistence.close();
 
     // the subscription is gone now: only the epoch in the store tells the writer about the replacement
     store.getState().replaceSchema({ ...base(), name: 'loaded' });
     stub.calls[0]!.resolve();
-    await tick(0);
+    await advanceTime(0);
     // the old write ended; a second write would be the loaded schema going through the closed session
     expect(stub.names()).toEqual(['v1']);
     const result = await closing;
 
-    await tick(10_000);
+    await advanceTime(10_000);
 
     expect(result).toEqual({ ok: true });
     expect(stub.names()).toEqual(['v1']);
@@ -94,12 +91,12 @@ describe('a replaced schema against a running write', () => {
     const { store, stub, persistence } = setup();
 
     edit(store, 'v1');
-    await tick(1000);
+    await advanceTime(1000);
     const closing = persistence.close();
 
     edit(store, 'v2');
     stub.calls[0]!.resolve();
-    await tick(0);
+    await advanceTime(0);
     expect(stub.names()).toEqual(['v1', 'v2']);
     stub.calls[1]!.resolve();
     expect(await closing).toEqual({ ok: true });
@@ -110,17 +107,17 @@ describe('a replaced schema against a running write', () => {
     const { store, stub, persistence } = setup();
 
     edit(store, 'v1');
-    await tick(1000);
+    await advanceTime(1000);
     store.getState().replaceSchema({ ...base(), name: 'loaded' });
     edit(store, 'loaded-edited');
     stub.calls[0]!.resolve();
-    await tick(0);
+    await advanceTime(0);
     expect(persistence.hasUnsavedChanges()).toBe(true);
     expect(persistence.status).toBe('dirty');
-    await tick(1000);
+    await advanceTime(1000);
     expect(stub.names()).toEqual(['v1', 'loaded-edited']);
     stub.calls[1]!.resolve();
-    await tick(10_000);
+    await advanceTime(10_000);
     expect(stub.names()).toEqual(['v1', 'loaded-edited']);
     expect(persistence.status).toBe('saved');
   });
@@ -129,15 +126,15 @@ describe('a replaced schema against a running write', () => {
     const { store, stub, persistence } = setup();
 
     edit(store, 'v1');
-    await tick(1000);
+    await advanceTime(1000);
     store.getState().undo(); // the store is clean again (v0), v1 goes to the disk
     stub.calls[0]!.resolve();
-    await tick(0);
+    await advanceTime(0);
     expect(persistence.status).toBe('dirty'); // the disk holds v1, the document is v0
     store.getState().replaceSchema({ ...base(), name: 'loaded' });
     expect(persistence.hasUnsavedChanges()).toBe(false);
     expect(persistence.status).toBe('saved');
-    await tick(10_000);
+    await advanceTime(10_000);
     expect(stub.names()).toEqual(['v1']);
   });
 });

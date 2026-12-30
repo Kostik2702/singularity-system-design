@@ -23,6 +23,8 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from '@/features/editor/screen/editor-screen';
+import { makeOldDate } from '@/storage/testing/clock';
+import { pressRedoKeys, pressUndoKeys, isSheetUp } from '@/features/editor/screen/test-support';
 
 // far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
 const WAIT_LIMIT_MS = 15_000;
@@ -90,15 +92,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
 async function open() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
+  const created = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
+  );
   const first = unwrap(
-    await createSchema({ adapter: storage, project: created }, 'Alpha', { now }),
+    await createSchema({ adapter: storage, project: created }, 'Alpha', { now: makeOldDate }),
   );
   const schema = blankSchema({
     id: first.schema.id,
@@ -118,7 +118,7 @@ async function open() {
     },
   });
   const project = unwrap(
-    await saveSchema({ adapter: storage, project: first.project }, schema, { now }),
+    await saveSchema({ adapter: storage, project: first.project }, schema, { now: makeOldDate }),
   );
   const file: ContractsFile = {
     formatVersion: 1,
@@ -146,24 +146,12 @@ function reverseButton() {
   return screen.getByTestId('inspector-reverse');
 }
 
-function sheetUp() {
-  return document.querySelector('.react-flow') !== null;
-}
-
 function nameOfSchemaA() {
   return probe.store!.getState().schema.nodes.find((node) => node.id === 'a')!.name;
 }
 
 function fromOfE1() {
   return probe.store!.getState().schema.edges.find((edge) => edge.id === 'e1')!.from.node;
-}
-
-function pressUndo() {
-  return fireEvent.keyDown(document, { key: 'z', code: 'KeyZ', ctrlKey: true });
-}
-
-function pressRedo() {
-  return fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
 }
 
 function text() {
@@ -194,11 +182,11 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
     await new Promise((resolve) => setTimeout(resolve, 100));
   });
   // the view cannot open before the chunk: the sheet that waits is never taken down
-  expect(sheetUp()).toBe(true);
+  expect(isSheetUp()).toBe(true);
   expect(screen.queryByTestId('contracts-pending')).toBeNull();
-  pressUndo();
+  pressUndoKeys();
   expect(nameOfSchemaA()).toBe('Z'); // before the redo: an undo that got through would be hidden by it
-  pressRedo();
+  pressRedoKeys();
   expect(nameOfSchemaA()).toBe('Z');
   await act(async () => go());
   await waitFor(() => {

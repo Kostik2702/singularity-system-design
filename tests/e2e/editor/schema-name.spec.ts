@@ -7,6 +7,7 @@ import {
   setAutosave,
   setDelay,
 } from '@tests/e2e/save/support';
+import { schemaItems } from '@tests/e2e/shared/locators';
 import { canvasOf, dropNode, nodes, openEmptySheet, byTestId } from './support';
 
 // The diagram name field. Texts are the ones of ru.json that the spec names, not read from the code. Reload is checked
@@ -18,12 +19,8 @@ const PROJECT = 'Имена';
 const FIRST = 'Схема 1';
 const DUPLICATE = 'Схема с таким названием уже есть.';
 
-function items(page: Page): Locator {
-  return byTestId(page, 'schema-item');
-}
-
 function item(page: Page, name: string): Locator {
-  return items(page).filter({ has: page.getByText(name, { exact: true }) });
+  return schemaItems(page).filter({ has: page.getByText(name, { exact: true }) });
 }
 
 function editor(page: Page): Locator {
@@ -147,11 +144,11 @@ async function start(page: Page): Promise<void> {
 }
 
 async function expectOnlyFirst(page: Page): Promise<void> {
-  await expect(items(page)).toHaveCount(1);
+  await expect(schemaItems(page)).toHaveCount(1);
   await expect(item(page, FIRST)).toHaveCount(1);
   await expect(byTestId(page, 'title-block')).toContainText(FIRST);
   await reloadProject(page);
-  await expect(items(page)).toHaveCount(1);
+  await expect(schemaItems(page)).toHaveCount(1);
   await expect(item(page, FIRST)).toHaveCount(1);
 }
 
@@ -181,7 +178,7 @@ async function openRename(page: Page, name: string): Promise<void> {
 async function reloadProject(page: Page): Promise<void> {
   await page.reload();
   await byTestId(page, 'project-row').filter({ hasText: PROJECT }).click();
-  await expect(items(page).first()).toBeVisible();
+  await expect(schemaItems(page).first()).toBeVisible();
 }
 
 /** The diagram row (its name and the tag), an element with data-testid, or body. */
@@ -224,9 +221,9 @@ test.describe('UX-09 поле имени схемы', () => {
     await blurByCanvas(page);
     await expect(item(page, 'Платежи')).toHaveAttribute('data-active', 'true');
     await expect(editor(page)).toHaveCount(0);
-    await expect(items(page)).toHaveCount(2);
+    await expect(schemaItems(page)).toHaveCount(2);
     await reloadProject(page);
-    await expect(items(page)).toHaveCount(2);
+    await expect(schemaItems(page)).toHaveCount(2);
     await expect(item(page, 'Платежи')).toHaveCount(1);
   });
 
@@ -295,10 +292,10 @@ test.describe('UX-09 поле имени схемы', () => {
       await blurByCanvas(page);
       await expect(item(page, 'Одна')).toHaveAttribute('data-active', 'true', { timeout: 10_000 });
       await expect(editor(page)).toHaveCount(0);
-      await expect(items(page)).toHaveCount(2);
+      await expect(schemaItems(page)).toHaveCount(2);
       await setDelay(page, 0);
       await reloadProject(page);
-      await expect(items(page)).toHaveCount(2);
+      await expect(schemaItems(page)).toHaveCount(2);
       await expect(item(page, 'Одна')).toHaveCount(1);
     });
   }
@@ -314,7 +311,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await expectCreateRefused(page, 'Сбой');
     await expect(field(page)).toBeEnabled();
     await expect(item(page, 'Сбой')).toHaveCount(0);
-    await expect(items(page)).toHaveCount(1);
+    await expect(schemaItems(page)).toHaveCount(1);
     // The focus came back into the field, so the same Enter repeats without a click.
     await expect(field(page)).toBeFocused();
     await page.keyboard.press('Enter');
@@ -322,7 +319,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await expect(editor(page)).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
     await reloadProject(page);
-    await expect(items(page)).toHaveCount(2);
+    await expect(schemaItems(page)).toHaveCount(2);
     await expect(item(page, 'Сбой')).toHaveCount(1);
   });
 
@@ -335,11 +332,11 @@ test.describe('UX-09 поле имени схемы', () => {
     await failNextWrite(page);
     await blurByCanvas(page);
     await expectCreateRefused(page, 'Сбой мимо');
-    await expect(items(page)).toHaveCount(1);
+    await expect(schemaItems(page)).toHaveCount(1);
     await field(page).click();
     await page.keyboard.press('Enter');
     await expect(item(page, 'Сбой мимо')).toHaveAttribute('data-active', 'true');
-    await expect(items(page)).toHaveCount(2);
+    await expect(schemaItems(page)).toHaveCount(2);
   });
 
   test('N5r (кр. 5, переименование): сбой записи — поле с текстом, ошибка, имя прежнее; повторный Enter переименовывает', async ({
@@ -438,8 +435,8 @@ test.describe('UX-09 поле имени схемы', () => {
     await expect(warning(page)).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(editor(page)).toHaveCount(0);
-    await expect(items(page)).toHaveCount(3);
-    await expect(items(page).filter({ hasText: /^схема 1$/i })).toHaveCount(2);
+    await expect(schemaItems(page)).toHaveCount(3);
+    await expect(schemaItems(page).filter({ hasText: /^схема 1$/i })).toHaveCount(2);
   });
 
   test('N10 (кр. 10): диалог удаления называет номер схемы в списке для одноимённых; «Отмена» ничего не удаляет', async ({
@@ -455,7 +452,7 @@ test.describe('UX-09 поле имени схемы', () => {
       [3, 'Дубль'],
       [1, FIRST],
     ] as const) {
-      const row = items(page).nth(index - 1);
+      const row = schemaItems(page).nth(index - 1);
 
       await row.hover();
       await row.getByRole('button', { name: 'Удалить схему' }).click();
@@ -466,7 +463,7 @@ test.describe('UX-09 поле имени схемы', () => {
       await expect(dialog).toHaveCount(0);
     }
 
-    await expect(items(page)).toHaveCount(3);
+    await expect(schemaItems(page)).toHaveCount(3);
   });
 
   test('N11a (кр. 11): удаление с клавиатуры — фокус на соседней строке (неактивная средняя, затем открытая последняя), затем на «+»; Enter по нему работает', async ({
@@ -477,7 +474,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await createByEnter(page, 'Вэ');
     // An inactive middle row: the next row gets the focus.
     await deleteByKeyboard(page, 'Бэ');
-    await expect(items(page)).toHaveCount(2);
+    await expect(schemaItems(page)).toHaveCount(2);
     await expect.poll(() => focused(page)).toBe('row:Вэ:BUTTON');
     // The open last row: the screen opens the previous diagram and is drawn anew, the focus goes to its row.
     await deleteByKeyboard(page, 'Вэ');
@@ -485,7 +482,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await expect.poll(() => focused(page)).toBe(`row:${FIRST}:BUTTON`);
     // The last diagram: the focus goes to «+», and Enter on it opens the field, so the focus is real.
     await deleteByKeyboard(page, FIRST);
-    await expect(items(page)).toHaveCount(0);
+    await expect(schemaItems(page)).toHaveCount(0);
     await expect.poll(() => focused(page)).toBe('tid:create-schema');
     await page.keyboard.press('Enter');
     await expect(field(page)).toHaveValue('Схема 1');
@@ -521,7 +518,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await expect(
       page.getByRole('alert').filter({ hasText: 'Не удалось удалить схему.' }),
     ).toBeVisible();
-    await expect(items(page)).toHaveCount(3);
+    await expect(schemaItems(page)).toHaveCount(3);
     await expect(item(page, 'Бэ')).toHaveCount(1);
     expect(await focused(page)).not.toBe('row:Вэ:BUTTON');
   });
@@ -544,7 +541,7 @@ test.describe('SSD-382 уход во время записи имени по blu
     await setDelay(page, 0);
     await page.reload();
     await projectRow(page).click();
-    await expect(items(page).first()).toBeVisible();
+    await expect(schemaItems(page).first()).toBeVisible();
   }
 
   for (const delay of [100, 300]) {
@@ -563,7 +560,7 @@ test.describe('SSD-382 уход во время записи имени по blu
       await expect(byTestId(page, 'title-block')).toContainText(FIRST);
       await expect(page.getByRole('alert')).toHaveCount(0);
       await reloadProject(page);
-      await expect(items(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
+      await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
     });
 
     test(`S2 (E2, создание): «+», ввод, «К проектам» — схема создана, затем экран проектов (задержка ${delay} мс)`, async ({
@@ -576,7 +573,7 @@ test.describe('SSD-382 уход во время записи имени по blu
       await back(page).click();
       await expectProjects(page);
       await reopenProject(page);
-      await expect(items(page)).toHaveText([FIRST, 'Уход']);
+      await expect(schemaItems(page)).toHaveText([FIRST, 'Уход']);
     });
 
     test(`S3 (переименование): новое имя, клик по другой схеме — имя записано, затем открыта та схема (задержка ${delay} мс)`, async ({
@@ -592,7 +589,7 @@ test.describe('SSD-382 уход во время записи имени по blu
       await expect(item(page, 'Бэ новое')).toHaveCount(1);
       await expect(editor(page)).toHaveCount(0);
       await reloadProject(page);
-      await expect(items(page)).toHaveText([FIRST, 'Бэ новое']);
+      await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ новое']);
     });
 
     test(`S4 (переименование): новое имя, «К проектам» — имя записано, затем экран проектов (задержка ${delay} мс)`, async ({
@@ -605,7 +602,7 @@ test.describe('SSD-382 уход во время записи имени по blu
       await back(page).click();
       await expectProjects(page);
       await reopenProject(page);
-      await expect(items(page)).toHaveText(['Уход переим']);
+      await expect(schemaItems(page)).toHaveText(['Уход переим']);
     });
   }
 
@@ -714,7 +711,7 @@ test.describe('SSD-382 уход во время записи имени по blu
       await expect(leaveDialog(page)).toHaveCount(0);
       await expectProjects(page);
       await reopenProject(page);
-      await expect(items(page)).toHaveText(['С правкой']);
+      await expect(schemaItems(page)).toHaveText(['С правкой']);
       await item(page, 'С правкой').click();
       await expect(byTestId(page, 'title-block')).toBeVisible();
       await expect(nodes(page)).toHaveCount(kept);
@@ -735,7 +732,7 @@ test.describe('SSD-382 уход во время записи имени по blu
     await item(page, 'Бэ').click();
     await expect(item(page, 'Бэ')).toHaveAttribute('data-active', 'true', { timeout: 10_000 });
     await expect(page.locator('[data-testid="schema-item"][data-active="true"]')).toHaveCount(1);
-    await expect(items(page)).toHaveText([FIRST, 'Бэ', 'Вэ', 'Гэ']);
+    await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ', 'Вэ', 'Гэ']);
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
@@ -767,7 +764,7 @@ test.describe('SSD-382 уход во время записи имени по blu
     await back(page).click();
     await expectProjects(page);
     await reopenProject(page);
-    await expect(items(page)).toHaveText([FIRST, 'Бэ', 'Вэ']);
+    await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ', 'Вэ']);
   });
 });
 
@@ -819,7 +816,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(item(page, 'Новая')).toHaveCount(1);
     await expect(editor(page)).toHaveCount(0);
     await reloadProject(page);
-    await expect(items(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
+    await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
   });
 
   test('D1b (E2, задержка 0, обычный клик): «+», ввод, «К проектам» — схема создана, затем экран проектов', async ({
@@ -834,7 +831,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(byTestId(page, 'title-block')).toHaveCount(0);
     await page.reload();
     await projectRow(page).click();
-    await expect(items(page)).toHaveText([FIRST, 'Уход']);
+    await expect(schemaItems(page)).toHaveText([FIRST, 'Уход']);
   });
 
   test('D1c (удержание до конца записи): клик по другой схеме — после отпускания открыта та схема', async ({
@@ -849,7 +846,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(item(page, FIRST)).toHaveAttribute('data-active', 'true');
     await expect(byTestId(page, 'title-block')).toContainText(FIRST);
     await reloadProject(page);
-    await expect(items(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
+    await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
   });
 
   test('D1e (удержание до конца записи): «К проектам» — после отпускания экран проектов', async ({
@@ -880,7 +877,7 @@ test.describe('SSD-382 запись кончается между нажатие
     });
     await expect(item(page, FIRST)).toHaveAttribute('data-active', 'true');
     await reloadProject(page);
-    await expect(items(page)).toHaveText([FIRST, 'Бэ новое']);
+    await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ новое']);
   });
 
   test('D2a− (сбой создания, задержка 0): «К проектам» — ухода нет, поле с текстом, ошибка видна', async ({
@@ -909,7 +906,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(failed(page)).toBeVisible();
     await expect(field(page)).toHaveValue('Сбой');
     await expect(item(page, 'Бэ')).toHaveAttribute('data-active', 'true');
-    await expect(items(page)).toHaveText([FIRST, 'Бэ']);
+    await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ']);
   });
 
   test('Q1a (задержка 0, обычный клик): «+», ввод, клик по открытой «Бэ» — создана «Новая», затем снова открыта «Бэ»', async ({
@@ -926,7 +923,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(item(page, 'Новая')).toHaveAttribute('data-active', 'false');
     await expect(byTestId(page, 'title-block')).toContainText('Бэ');
     await reloadProject(page);
-    await expect(items(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
+    await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
   });
 
   test('Q1b (удержание до конца записи): клик по открытой «Бэ» — после отпускания снова открыта «Бэ»', async ({

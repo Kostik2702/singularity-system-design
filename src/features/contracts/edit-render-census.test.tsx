@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createEdge, http, mount, newStore, createNode, rowButton } from './test-support';
+import { createNode } from '@/model/fixtures-graph';
+import { createEdge, http, mount, newStore, rowButton, createFields } from './test-support';
 
 /**
  * A fake devtools hook counts the components with work in each commit; it must exist before react-dom loads
@@ -82,15 +83,6 @@ afterEach(cleanup);
 const FIELDS = 50;
 const RESPONSES = 20;
 
-function fieldsOf(count: number) {
-  return Array.from({ length: count }, (_, i) => ({
-    id: `p_${i}`,
-    name: `field${i}`,
-    type: 'string',
-    description: `about ${i}`,
-  }));
-}
-
 async function openBig() {
   const user = userEvent.setup();
   const store = newStore(
@@ -100,7 +92,7 @@ async function openBig() {
       e1: [
         http('c_big', {
           title: 'big',
-          body: fieldsOf(FIELDS),
+          body: createFields(FIELDS),
           example: '{"a":1}',
           responses: Array.from({ length: RESPONSES }, (_, i) => ({
             id: `r_${i}`,

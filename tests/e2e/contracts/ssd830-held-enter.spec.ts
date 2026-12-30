@@ -3,18 +3,18 @@
 import { expect, test, type Page } from '@playwright/test';
 import { blockOf, editor, rows } from '@tests/fixtures/contracts/two-files';
 import { byTestId } from '@tests/e2e/editor/support';
-import { settle } from '@tests/fixtures/performance/measure';
+import { nextTwoFrames } from '@tests/fixtures/performance/measure';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { buttonNamed } from '@tests/e2e/shared/locators';
 import {
   AUTH_WORLD,
   clickEdge,
   enterContracts,
   fileText,
-  http,
   openWorld,
   QUEUE_WORLD,
   selectEdge,
 } from './support/world';
-import { button } from './support/faults';
 import { order } from './support/rows';
 
 test.use({ locale: 'en-US' });
@@ -46,7 +46,7 @@ function inRow(page: Page, id: string, name: string) {
 async function repeats(page: Page, key: string, count: number): Promise<void> {
   for (let i = 0; i < count; i++) {
     await page.keyboard.down(key);
-    await settle(page);
+    await nextTwoFrames(page);
   }
 }
 
@@ -54,7 +54,7 @@ async function repeats(page: Page, key: string, count: number): Promise<void> {
 async function hold(page: Page, key = 'Enter'): Promise<void> {
   await repeats(page, key, 6);
   await page.keyboard.up(key);
-  await settle(page);
+  await nextTwoFrames(page);
 }
 
 async function expectList(page: Page, ids: string[]): Promise<void> {
@@ -69,14 +69,14 @@ async function expectSteps(page: Page, count: number): Promise<void> {
   for (let i = 0; i < count; i++) {
     await expect(undo).toBeEnabled();
     await undo.click();
-    await settle(page);
+    await nextTwoFrames(page);
   }
 
   await expect(undo).toBeDisabled();
 }
 
 async function openSchema(page: Page, ids: string[], extra: Record<string, unknown> = {}) {
-  const contracts = ids.map((id) => http(id, { title: id, path: `/${id}`, ...extra }));
+  const contracts = ids.map((id) => createHttpEntry(id, { title: id, path: `/${id}`, ...extra }));
   const world = await openWorld(page, { ...AUTH_WORLD, contracts: { [EDGE]: contracts } });
 
   await selectEdge(page, 'Web App', 'Auth Service');
@@ -98,7 +98,7 @@ async function openDetail(page: Page, id: string): Promise<void> {
 async function openEdit(page: Page, extra: Record<string, unknown> = {}): Promise<void> {
   await openList(page, ['A'], extra);
   await openDetail(page, 'A');
-  await button(page, 'Edit').click();
+  await buttonNamed(page, 'Edit').click();
   await expect(editor(page)).toBeVisible();
 }
 
@@ -115,7 +115,7 @@ for (const [ids, at, key, left, next] of [
     await inRow(page, at, 'Delete contract').focus();
     await hold(page, key);
     await expectList(page, [...left]);
-    await expect(next === null ? button(page, 'Add contract') : row(page, next)).toBeFocused();
+    await expect(next === null ? buttonNamed(page, 'Add contract') : row(page, next)).toBeFocused();
     await expectSteps(page, 1);
   });
 }
@@ -125,7 +125,7 @@ test.describe('S-2 другая кнопка выполняет одно дей�
 
   test('«Удалить контракт» в детали: список, деталь соседа не открыта', async ({ page }) => {
     await openDetail(page, 'B');
-    await button(page, 'Delete contract').focus();
+    await buttonNamed(page, 'Delete contract').focus();
     await hold(page);
     await expectList(page, ['A', 'C']);
     await expect(row(page, 'C')).toBeFocused();
@@ -143,7 +143,7 @@ test.describe('S-2 другая кнопка выполняет одно дей�
 
   test('«Изменить»: правка включена один раз, фокус в «Путь»', async ({ page }) => {
     await openDetail(page, 'B');
-    await button(page, 'Edit').focus();
+    await buttonNamed(page, 'Edit').focus();
     await hold(page);
     await expect(editor(page)).toBeVisible();
     await expect(field(page, 'Path')).toBeFocused();
@@ -155,7 +155,7 @@ test.describe('S-2 другая кнопка выполняет одно дей�
     await hold(page);
     await expect(editor(page)).toBeVisible();
     await expect(field(page, 'Path')).toBeFocused();
-    await button(page, 'Back to list').click();
+    await buttonNamed(page, 'Back to list').click();
     await expect(rows(page)).toHaveCount(4);
     await expectSteps(page, 1);
     await expectList(page, ['A', 'B', 'C']);
@@ -163,7 +163,7 @@ test.describe('S-2 другая кнопка выполняет одно дей�
 
   test('«›»: показан следующий контракт, не через один', async ({ page }) => {
     await openDetail(page, 'A');
-    await button(page, 'Next contract').focus();
+    await buttonNamed(page, 'Next contract').focus();
     await hold(page);
     await expect(heading(page, 'B')).toBeFocused();
   });
@@ -221,7 +221,7 @@ test('S-4 «Ниже» поля тела запроса: три шага до к
   const block = blockOf(editor(page), 'Request body');
   const down = block
     .getByRole('row')
-    .filter({ has: button(page, 'Delete field A') })
+    .filter({ has: buttonNamed(page, 'Delete field A') })
     .getByRole('button', { name: 'Move down' });
 
   await down.focus();
@@ -262,7 +262,7 @@ test('S-5 подтверждение в окне «Добавить сообще
   await openWorld(page, QUEUE_WORLD);
   await clickEdge(page, 'e_iq');
   await enterContracts(page);
-  await button(page, 'Add message').click();
+  await buttonNamed(page, 'Add message').click();
   const dialog = page.getByRole('dialog');
 
   await dialog.getByRole('radio', { name: /New message/ }).click();
@@ -281,7 +281,7 @@ for (const first of ['нажатие', 'удержание'] as const) {
     await clickEdge(page, 'e_oq');
     await enterContracts(page);
     await row(page, 'm1', 'e_oq').click();
-    await button(page, 'Edit').click();
+    await buttonNamed(page, 'Edit').click();
     const name = field(page, 'Message name');
     const question = page.getByRole('group', { name: /^Rename the message/ });
 
@@ -298,7 +298,7 @@ for (const first of ['нажатие', 'удержание'] as const) {
     await page.keyboard.press('Enter');
     await expect(question).toHaveCount(0);
     await expect(name).toHaveValue('OrderPlaced');
-    await button(page, 'Back to list').click();
+    await buttonNamed(page, 'Back to list').click();
     await expect(row(page, 'm1', 'e_oq')).toContainText('OrderPlaced');
   });
 }
@@ -325,7 +325,7 @@ test.describe('SSD-859: вопрос «Переименовать?» и удер
     await clickEdge(page, 'e_oq');
     await enterContracts(page);
     await row(page, 'm1', 'e_oq').click();
-    await button(page, 'Edit').click();
+    await buttonNamed(page, 'Edit').click();
     await name(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type('X');
@@ -341,7 +341,7 @@ test.describe('SSD-859: вопрос «Переименовать?» и удер
     await expect(editor(page)).toBeVisible();
     await expect.poll(() => names(page)).toEqual(['OrderCreatedX', 'OrderCreatedX']);
     await page.keyboard.press('Enter');
-    await settle(page);
+    await nextTwoFrames(page);
     await expect(name(page)).toBeFocused();
     await expect(rename(page)).toHaveCount(0);
     await expectSteps(page, 1);
@@ -393,9 +393,9 @@ test('S-6 «Удалить ошибку» gRPC: список «Статус» з
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await openDetail(page, 'A');
-  await button(page, 'Edit').click();
+  await buttonNamed(page, 'Edit').click();
   await expect(combobox(page, 'Status')).toHaveCount(2);
-  await button(page, 'Delete error: Error 1').focus();
+  await buttonNamed(page, 'Delete error: Error 1').focus();
   await hold(page);
   await expect(page.getByRole('listbox')).toHaveCount(0);
   await expect(combobox(page, 'Status')).toHaveCount(1);
@@ -417,7 +417,7 @@ test('S-6 «Начать заново»: окно вопроса открыто,
   await page.evaluate((path) => window.__SSD_TEST__!.putFile(path, '{bad'), contractsPath);
   await enterContracts(page);
   await expect(byTestId(page, 'contracts-block-text')).toBeVisible();
-  await button(page, 'Start over').focus();
+  await buttonNamed(page, 'Start over').focus();
   await hold(page);
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await expect(byTestId(page, 'contracts-block-text')).toHaveCount(1);
@@ -431,12 +431,12 @@ for (const ids of [['A', 'B'], []]) {
     await openSchema(page, ids);
     await byTestId(page, 'contracts-entry').focus();
     await page.keyboard.down('Enter');
-    const first = ids.length > 0 ? row(page, 'A') : button(page, 'Add contract');
+    const first = ids.length > 0 ? row(page, 'A') : buttonNamed(page, 'Add contract');
 
     await expect(first).toBeFocused();
     await repeats(page, 'Enter', 5);
     await page.keyboard.up('Enter');
-    await settle(page);
+    await nextTwoFrames(page);
     await expectList(page, ids);
     await expect(first).toBeFocused();
     await expect(page.locator('[data-testid=btn-undo]:visible')).toBeDisabled();
@@ -445,12 +445,12 @@ for (const ids of [['A', 'B'], []]) {
 
 test('S-7 «К схеме»: вид не открыт снова, новое нажатие открывает', async ({ page }) => {
   await openList(page, ['A', 'B']);
-  await button(page, 'Back to schema').first().focus();
+  await buttonNamed(page, 'Back to schema').first().focus();
   await page.keyboard.down('Enter');
   await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   await repeats(page, 'Enter', 5);
   await page.keyboard.up('Enter');
-  await settle(page);
+  await nextTwoFrames(page);
   await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
   await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   await page.keyboard.press('Enter');
@@ -464,7 +464,7 @@ test('S-8 пробел: до отпускания ничего, после не�
   await expectList(page, ['A', 'B', 'C']);
   await page.keyboard.up(' ');
   await expect(rows(page)).toHaveCount(2);
-  await settle(page);
+  await nextTwoFrames(page);
   await expectList(page, ['A', 'C']);
   await expect(row(page, 'C')).toBeFocused();
 });
@@ -514,12 +514,12 @@ test('после ухода из вида слушателей клавиш на
 
   await enterContracts(page);
   await expect(row(page, 'A')).toBeFocused();
-  await button(page, 'Back to schema').first().click();
+  await buttonNamed(page, 'Back to schema').first().click();
   await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   expect(await listeners()).toBe(before);
   await enterContracts(page);
   await expect(row(page, 'A')).toBeFocused();
-  await button(page, 'Back to schema').first().focus();
+  await buttonNamed(page, 'Back to schema').first().focus();
   await page.keyboard.down('Enter');
   await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   // the key is still held, but the project screen holds the rule with its own listener: there is no extra one

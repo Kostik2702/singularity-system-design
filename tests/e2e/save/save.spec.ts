@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { blank, connect, dropNode, nodes, selectNode, setType } from '@tests/e2e/editor/support';
+import { alertOf } from '@tests/e2e/shared/locators';
 import {
   addSelectedNode,
-  alerts,
   autosaveSwitch,
   expectState,
   failNextWrite,
@@ -38,7 +38,7 @@ test.describe('Сохранение: состояния и кнопки', () => 
     await expectState(page, 'dirty');
     await saveButton(page).click();
     await expectState(page, 'saved');
-    await expect(alerts(page)).toHaveCount(0);
+    await expect(alertOf(page)).toHaveCount(0);
   });
 
   test('S2, П1/П2: ControlOrMeta+s сохраняет, в том числе из поля ввода панели свойств', async ({
@@ -204,18 +204,18 @@ test.describe('Сохранение: ошибка записи', () => {
   }) => {
     await startPersistent(page, { isAutosaveOn: false });
     await addSelectedNode(page, 'Precious');
-    await expect(alerts(page)).toHaveCount(0); // control: no message before the error
+    await expect(alertOf(page)).toHaveCount(0); // control: no message before the error
     await failNextWrite(page);
     await saveButton(page).click();
     await expectState(page, 'error');
-    await expect(alerts(page)).toHaveCount(1);
-    await expect(alerts(page)).toBeVisible();
+    await expect(alertOf(page)).toHaveCount(1);
+    await expect(alertOf(page)).toBeVisible();
     await expect(nodeByName(page, 'Precious')).toHaveCount(1);
     await expect(byTestId(page, 'inspector-name')).toHaveValue('Precious');
 
     await saveButton(page).click(); // the error happens once
     await expectState(page, 'saved');
-    await expect(alerts(page)).toHaveCount(0);
+    await expect(alertOf(page)).toHaveCount(0);
     await reloadAndReopen(page);
     await expect(nodeByName(page, 'Precious')).toHaveCount(1);
   });
@@ -227,12 +227,12 @@ test.describe('Сохранение: ошибка записи', () => {
     await failNextWrite(page);
     await addSelectedNode(page, 'First');
     await expectState(page, 'error');
-    await expect(alerts(page)).toBeVisible();
+    await expect(alertOf(page)).toBeVisible();
     await expect(nodeByName(page, 'First')).toHaveCount(1);
 
     await dropNode(page, 'cache', { x: 520, y: 300 });
     await expectState(page, 'saved');
-    await expect(alerts(page)).toHaveCount(0);
+    await expect(alertOf(page)).toHaveCount(0);
     await reloadAndReopen(page);
     await expect(nodes(page)).toHaveCount(2);
     await expect(nodeByName(page, 'First')).toHaveCount(1);

@@ -20,25 +20,9 @@ import { StorageError } from '@/storage/errors';
 import { createCloseGuard } from '@/app/close-guard';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
-
-export const T0 = '2026-01-01T00:00:00.000Z';
-export function at(iso: string) {
-  return { now: () => new Date(iso) };
-}
-
-export function ok<Value>(
-  result: { ok: true; value: Value } | { ok: false; error: unknown },
-): Value {
-  if (!result.ok) {
-    throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
-  }
-
-  return result.value;
-}
-
-export function settle() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
+import { FIRST_DAY, clockAt } from '@/storage/testing/clock';
+import { nextTask } from '@/storage/testing/tasks';
+import { unwrap } from '@/storage/testing/results';
 
 /** Bounded wait for a condition (no fixed sleep). */
 export function until(check: () => void | Promise<void>, timeout = 5000) {
@@ -152,13 +136,13 @@ export interface WorldOptions {
 }
 
 async function addOther(adapter: Switched, project: Project) {
-  return ok(await createSchema({ adapter, project }, 'Other', at(T0))).schema.id;
+  return unwrap(await createSchema({ adapter, project }, 'Other', clockAt(FIRST_DAY))).schema.id;
 }
 
 async function addThird(adapter: Switched, dir: string) {
-  const project = ok(await openProject(adapter, dir));
+  const project = unwrap(await openProject(adapter, dir));
 
-  return ok(await createSchema({ adapter, project }, 'Third', at(T0))).schema.id;
+  return unwrap(await createSchema({ adapter, project }, 'Third', clockAt(FIRST_DAY))).schema.id;
 }
 
 async function writeContracts(
@@ -168,8 +152,13 @@ async function writeContracts(
 ) {
   const doc = (change ?? ((contractsFile) => contractsFile))(baseDoc(id))!;
 
-  return ok(await saveContracts(target, { schemaId: id, doc, base: { kind: 'absent' } }, at(T0)))
-    .project;
+  return unwrap(
+    await saveContracts(
+      target,
+      { schemaId: id, doc, base: { kind: 'absent' } },
+      clockAt(FIRST_DAY),
+    ),
+  ).project;
 }
 
 function pathsOf(project: Project, id: string) {
@@ -232,16 +221,20 @@ export async function createWorld(options: WorldOptions = {}) {
 
   roots.push(root);
   const adapter = new Switched();
-  const emptyProject = ok(await createProject(adapter, { root, name: 'Proj' }, at(T0)));
-  const created = ok(await createSchema({ adapter, project: emptyProject }, 'Orders', at(T0)));
+  const emptyProject = unwrap(
+    await createProject(adapter, { root, name: 'Proj' }, clockAt(FIRST_DAY)),
+  );
+  const created = unwrap(
+    await createSchema({ adapter, project: emptyProject }, 'Orders', clockAt(FIRST_DAY)),
+  );
   const id = created.schema.id;
   const otherId = options.hasOtherSchema ? await addOther(adapter, created.project) : null;
   const thirdId = options.hasThirdSchema ? await addThird(adapter, emptyProject.dir) : null;
 
-  let project: Project = ok(await openProject(adapter, emptyProject.dir));
+  let project: Project = unwrap(await openProject(adapter, emptyProject.dir));
   const schema = (options.schema ?? ((stage) => stage))(baseSchema(id));
 
-  project = ok(await saveSchema({ adapter, project }, schema, at(T0)));
+  project = unwrap(await saveSchema({ adapter, project }, schema, clockAt(FIRST_DAY)));
 
   if (options.doc !== null) {
     project = await writeContracts({ adapter, project }, id, options.doc);
@@ -257,7 +250,7 @@ export async function createWorld(options: WorldOptions = {}) {
   const { session, settings, onLeave } = sessionOver(adapter, project, options);
 
   session.start();
-  await settle();
+  await nextTask();
   await until(() => expect(Boolean(session.getSnapshot().session)).toBe(true));
   const open = () => openSchemaOf(session);
 

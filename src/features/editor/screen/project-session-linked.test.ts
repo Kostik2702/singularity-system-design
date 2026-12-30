@@ -4,22 +4,13 @@ import type { Project } from '@/common/types/storage/project';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { makeOldDate } from '@/storage/testing/clock';
+import { nextTask } from '@/storage/testing/tasks';
 import { createProjectSession } from './project-session';
-
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
-function settleAll() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
-
-function state(session: ProjectSession) {
-  return session.getSnapshot();
-}
+import { sessionState } from './test-support';
 
 function opened(session: ProjectSession) {
-  const current = state(session).session;
+  const current = sessionState(session).session;
 
   if (current === null) {
     throw new Error('no open schema');
@@ -30,7 +21,7 @@ function opened(session: ProjectSession) {
 
 async function setup({ autosave = false } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -40,7 +31,7 @@ async function setup({ autosave = false } = {}) {
   const ids: string[] = [];
 
   for (const name of ['Alpha', 'Beta']) {
-    const next = await createSchema({ adapter: storage, project }, name, { now });
+    const next = await createSchema({ adapter: storage, project }, name, { now: makeOldDate });
 
     if (!next.ok) {
       throw new Error('setup');
@@ -59,7 +50,7 @@ async function setup({ autosave = false } = {}) {
   });
 
   session.start();
-  await settleAll();
+  await nextTask();
 
   return { storage, session, ids, onLeave };
 }
@@ -97,7 +88,7 @@ const ways = {
   create: {
     start: (session: ProjectSession) => session.create('Gamma'),
     taken: (_: unknown, session: ProjectSession) =>
-      state(session).project.manifest.schemas.length === 3,
+      sessionState(session).project.manifest.schemas.length === 3,
   },
 } as const;
 const wayNames = Object.keys(ways) as (keyof typeof ways)[];
@@ -112,9 +103,9 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       const before = writes(storage);
 
       ways[way].start(session, ids);
-      await settleAll();
+      await nextTask();
 
-      expect(state(session).leaveQuestion).toEqual({
+      expect(sessionState(session).leaveQuestion).toEqual({
         name: 'Alpha',
         error: null,
         hasHalfSavedLink: true,
@@ -131,14 +122,14 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
 
       editHalfSaved(session);
       ways[way].start(session, ids);
-      await settleAll();
-      const question = state(session).leaveQuestion;
+      await nextTask();
+      const question = sessionState(session).leaveQuestion;
       const before = writes(storage);
 
       session.answerLeave('discard');
-      await settleAll();
+      await nextTask();
 
-      expect(state(session).leaveQuestion).toBe(question);
+      expect(sessionState(session).leaveQuestion).toBe(question);
       expect(opened(session)).toBe(first);
       expect(ways[way].taken(context, session, ids)).toBe(false);
       expect(writes(storage)).toBe(before);
@@ -152,13 +143,17 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
 
       editHalfSaved(session);
       ways[way].start(session, ids);
-      await settleAll();
+      await nextTask();
       const before = writes(storage);
 
       session.answerLeave('cancel');
-      await settleAll();
+      await nextTask();
 
-      expect(state(session)).toMatchObject({ leaveQuestion: null, notice: null, isBusy: false });
+      expect(sessionState(session)).toMatchObject({
+        leaveQuestion: null,
+        notice: null,
+        isBusy: false,
+      });
       expect(opened(session)).toBe(first);
       expect(ways[way].taken(context, session, ids)).toBe(false);
       expect(writes(storage)).toBe(before);
@@ -172,12 +167,12 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
 
       editHalfSaved(session);
       ways[way].start(session, ids);
-      await settleAll();
+      await nextTask();
 
       session.answerLeave('save');
-      await settleAll();
+      await nextTask();
 
-      expect(state(session).leaveQuestion).toBeNull();
+      expect(sessionState(session).leaveQuestion).toBeNull();
       expect(ways[way].taken(context, session, ids)).toBe(true);
       expect(first.store.getState().hasHalfSavedLink).toBe(false);
     });
@@ -189,17 +184,17 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
 
       editHalfSaved(session);
       ways[way].start(session, ids);
-      await settleAll();
+      await nextTask();
       storage.failOn('writeText', { match: () => true, times: Infinity });
 
       session.answerLeave('save');
-      await settleAll();
+      await nextTask();
 
-      const question = state(session).leaveQuestion;
+      const question = sessionState(session).leaveQuestion;
 
       expect(question).toMatchObject({ name: 'Alpha', hasHalfSavedLink: true });
       expect(question?.error).toBeInstanceOf(Error);
-      expect(state(session)).toMatchObject({ isBusy: false, notice: null });
+      expect(sessionState(session)).toMatchObject({ isBusy: false, notice: null });
       expect(opened(session)).toBe(first);
       expect(ways[way].taken(context, session, ids)).toBe(false);
     });
@@ -215,12 +210,12 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
         ways[way].start(session, ids);
       }
 
-      await settleAll();
+      await nextTask();
       storage.failOn('writeText', { match: () => true, times: 1 });
 
       session.answerLeave('save');
-      await settleAll();
-      expect(state(session).leaveQuestion?.hasHalfSavedLink).toBe(true);
+      await nextTask();
+      expect(sessionState(session).leaveQuestion?.hasHalfSavedLink).toBe(true);
       expect(ways[way].taken(context, session, ids)).toBe(false);
       // `create` keeps waiting for the answer to the second question
       let isSettled = false;
@@ -228,13 +223,13 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       void result?.then(() => {
         isSettled = true;
       });
-      await settleAll();
+      await nextTask();
       expect(isSettled).toBe(false);
 
       session.answerLeave('save');
-      await settleAll();
+      await nextTask();
 
-      expect(state(session).leaveQuestion).toBeNull();
+      expect(sessionState(session).leaveQuestion).toBeNull();
       expect(ways[way].taken(context, session, ids)).toBe(true);
 
       if (result !== undefined) {
@@ -253,9 +248,9 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       storage.failOn('writeText', { match: () => true, times: Infinity });
 
       ways[way].start(session, ids);
-      await settleAll();
+      await nextTask();
 
-      const question = state(session).leaveQuestion;
+      const question = sessionState(session).leaveQuestion;
 
       expect(question).toMatchObject({ name: 'Alpha', hasHalfSavedLink: true });
       expect(question?.error).toBeInstanceOf(Error);
@@ -263,8 +258,8 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       expect(ways[way].taken(context, session, ids)).toBe(false);
 
       session.answerLeave('discard');
-      await settleAll();
-      expect(state(session).leaveQuestion).toBe(question);
+      await nextTask();
+      expect(sessionState(session).leaveQuestion).toBe(question);
       expect(ways[way].taken(context, session, ids)).toBe(false);
     });
 
@@ -275,9 +270,9 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       editHalfSaved(session);
 
       ways[way].start(session, ids);
-      await settleAll();
+      await nextTask();
 
-      expect(state(session).leaveQuestion).toBeNull();
+      expect(sessionState(session).leaveQuestion).toBeNull();
       expect(ways[way].taken(context, session, ids)).toBe(true);
     });
   });
@@ -290,13 +285,13 @@ describe.each(wayNames)('%s without the flag', (way) => {
 
     editPlain(session);
     ways[way].start(session, ids);
-    await settleAll();
+    await nextTask();
 
-    expect(state(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
+    expect(sessionState(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
     expect(session.unsavedWork.hasHalfSavedLink?.()).toBe(false);
 
     session.answerLeave('discard');
-    await settleAll();
+    await nextTask();
     expect(ways[way].taken(context, session, ids)).toBe(true);
   });
 
@@ -307,9 +302,9 @@ describe.each(wayNames)('%s without the flag', (way) => {
     editPlain(session);
     storage.failOn('writeText', { match: () => true, times: Infinity });
     ways[way].start(session, ids);
-    await settleAll();
+    await nextTask();
 
-    const question = state(session).leaveQuestion;
+    const question = sessionState(session).leaveQuestion;
 
     expect(question?.error).toBeInstanceOf(Error);
     expect(question).not.toHaveProperty('hasHalfSavedLink');

@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { ContractSelection, SchemaGraph } from '@/common/types/model/contracts/selection';
-import type { SchemaEdge, SchemaNode } from '@/common/types/model/schema/schema';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import { createNode } from '@/model/fixtures-graph';
+import { createMessage } from '@/model/fixtures-contracts';
 import { chainMessages } from './chain';
 import { emptyContractsFile } from './file';
-
-function node(id: string, type: string): SchemaNode {
-  return { id, type, name: id };
-}
 
 function edge(id: string, from: string, to: string): SchemaEdge {
   return {
@@ -21,11 +19,11 @@ function edge(id: string, from: string, to: string): SchemaEdge {
 /** Order service → Orders → Billing; `pay` is a third participant of the queue, `elsewhere` is another queue. */
 const graph: SchemaGraph = {
   nodes: [
-    node('order', 'service'),
-    node('billing', 'service'),
-    node('pay', 'service'),
-    node('orders', 'queue'),
-    node('audit', 'queue'),
+    createNode('order', 'service'),
+    createNode('billing', 'service'),
+    createNode('pay', 'service'),
+    createNode('orders', 'queue'),
+    createNode('audit', 'queue'),
   ],
   edges: [
     edge('out', 'order', 'orders'),
@@ -39,20 +37,6 @@ const chain: Extract<ContractSelection, { kind: 'chain' }> = {
   queueId: 'orders',
   edges: ['out', 'in'],
 };
-
-function message(
-  id: string,
-  name: string,
-  { direction, extra = {} }: { direction: string; extra?: Record<string, unknown> },
-) {
-  return {
-    id,
-    form: 'async',
-    name,
-    direction,
-    ...extra,
-  };
-}
 
 function docOf(edges: Record<string, unknown[]>): ContractsFile {
   return {
@@ -68,8 +52,8 @@ function ids(result: ReturnType<typeof chainMessages>) {
 describe('chainMessages (FR-77, FR-78, FR-81)', () => {
   it('a message that one edge publishes and the other reads, with the copies and participants', () => {
     const doc = docOf({
-      out: [message('p1', 'Created', { direction: 'forward', extra: { channel: 'orders' } })],
-      in: [message('r1', 'Created', { direction: 'forward', extra: { channel: 'orders' } })],
+      out: [createMessage('p1', 'Created', { direction: 'forward', extra: { channel: 'orders' } })],
+      in: [createMessage('r1', 'Created', { direction: 'forward', extra: { channel: 'orders' } })],
     });
 
     expect(chainMessages(graph, doc, chain)).toEqual({
@@ -86,8 +70,8 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
 
   it('the direction can go the other way: Billing publishes, Order Service reads', () => {
     const doc = docOf({
-      out: [message('r1', 'Paid', { direction: 'backward' })],
-      in: [message('p1', 'Paid', { direction: 'backward' })],
+      out: [createMessage('r1', 'Paid', { direction: 'backward' })],
+      in: [createMessage('p1', 'Paid', { direction: 'backward' })],
     });
     const result = chainMessages(graph, doc, chain);
 
@@ -98,24 +82,24 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
   it('leaves out: one edge only, both publish, both read, other edges of the queue, other queues', () => {
     const doc = docOf({
       out: [
-        message('a1', 'OnlyOut', { direction: 'forward' }),
-        message('b1', 'BothPublish', { direction: 'forward' }),
-        message('c1', 'BothRead', { direction: 'backward' }),
-        message('d1', 'ViaPay', { direction: 'forward' }),
-        message('e1', 'Elsewhere', { direction: 'forward' }),
-        message('f1', 'Other channel', { direction: 'forward', extra: { channel: 'x' } }),
+        createMessage('a1', 'OnlyOut', { direction: 'forward' }),
+        createMessage('b1', 'BothPublish', { direction: 'forward' }),
+        createMessage('c1', 'BothRead', { direction: 'backward' }),
+        createMessage('d1', 'ViaPay', { direction: 'forward' }),
+        createMessage('e1', 'Elsewhere', { direction: 'forward' }),
+        createMessage('f1', 'Other channel', { direction: 'forward', extra: { channel: 'x' } }),
       ],
       in: [
-        message('a2', 'OnlyIn', { direction: 'forward' }),
-        message('b2', 'BothPublish', { direction: 'backward' }),
-        message('c2', 'BothRead', { direction: 'forward' }),
-        message('f2', 'Other channel', { direction: 'forward', extra: { channel: 'y' } }),
+        createMessage('a2', 'OnlyIn', { direction: 'forward' }),
+        createMessage('b2', 'BothPublish', { direction: 'backward' }),
+        createMessage('c2', 'BothRead', { direction: 'forward' }),
+        createMessage('f2', 'Other channel', { direction: 'forward', extra: { channel: 'y' } }),
       ],
       pay: [
-        message('d2', 'ViaPay', { direction: 'forward' }),
-        message('d3', 'ViaPay', { direction: 'forward' }),
+        createMessage('d2', 'ViaPay', { direction: 'forward' }),
+        createMessage('d3', 'ViaPay', { direction: 'forward' }),
       ],
-      elsewhere: [message('e2', 'Elsewhere', { direction: 'forward' })],
+      elsewhere: [createMessage('e2', 'Elsewhere', { direction: 'forward' })],
     });
     const result = chainMessages(graph, doc, chain);
 
@@ -125,18 +109,18 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
   it('order: name, then channel by code points, not the order of the document (FR-78)', () => {
     const doc = docOf({
       out: [
-        message('p1', 'b', { direction: 'forward' }),
-        message('p2', 'a', { direction: 'forward', extra: { channel: 'z' } }),
-        message('p3', 'a', { direction: 'forward', extra: { channel: 'y' } }),
-        message('p4', '\u{1F600}', { direction: 'forward' }),
-        message('p5', '�', { direction: 'forward' }),
+        createMessage('p1', 'b', { direction: 'forward' }),
+        createMessage('p2', 'a', { direction: 'forward', extra: { channel: 'z' } }),
+        createMessage('p3', 'a', { direction: 'forward', extra: { channel: 'y' } }),
+        createMessage('p4', '\u{1F600}', { direction: 'forward' }),
+        createMessage('p5', '�', { direction: 'forward' }),
       ],
       in: [
-        message('r1', 'b', { direction: 'forward' }),
-        message('r2', 'a', { direction: 'forward', extra: { channel: 'z' } }),
-        message('r3', 'a', { direction: 'forward', extra: { channel: 'y' } }),
-        message('r4', '\u{1F600}', { direction: 'forward' }),
-        message('r5', '�', { direction: 'forward' }),
+        createMessage('r1', 'b', { direction: 'forward' }),
+        createMessage('r2', 'a', { direction: 'forward', extra: { channel: 'z' } }),
+        createMessage('r3', 'a', { direction: 'forward', extra: { channel: 'y' } }),
+        createMessage('r4', '\u{1F600}', { direction: 'forward' }),
+        createMessage('r5', '�', { direction: 'forward' }),
       ],
     });
 
@@ -152,12 +136,12 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
   it('a participant that publishes and reads one message through one edge gives two items, one per direction', () => {
     const doc = docOf({
       out: [
-        message('p1', 'Echo', { direction: 'forward' }),
-        message('r1', 'Echo', { direction: 'backward' }),
+        createMessage('p1', 'Echo', { direction: 'forward' }),
+        createMessage('r1', 'Echo', { direction: 'backward' }),
       ],
       in: [
-        message('p2', 'Echo', { direction: 'backward' }),
-        message('r2', 'Echo', { direction: 'forward' }),
+        createMessage('p2', 'Echo', { direction: 'backward' }),
+        createMessage('r2', 'Echo', { direction: 'forward' }),
       ],
     });
     const result = chainMessages(graph, doc, chain);
@@ -171,12 +155,12 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
   it('the same message repeated on one edge (FR-61) is one item', () => {
     const doc = docOf({
       out: [
-        message('p1', 'M', { direction: 'forward' }),
-        message('p2', 'M', { direction: 'forward' }),
+        createMessage('p1', 'M', { direction: 'forward' }),
+        createMessage('p2', 'M', { direction: 'forward' }),
       ],
       in: [
-        message('r1', 'M', { direction: 'forward' }),
-        message('r2', 'M', { direction: 'forward' }),
+        createMessage('r1', 'M', { direction: 'forward' }),
+        createMessage('r2', 'M', { direction: 'forward' }),
       ],
     });
 
@@ -186,14 +170,14 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
   it('conflicts: pairs with the same channel and name and another content (FR-81)', () => {
     const doc = docOf({
       out: [
-        message('p1', 'Same', { direction: 'forward', extra: { description: 'x' } }),
-        message('p2', 'Differs', { direction: 'forward', extra: { description: 'x' } }),
-        message('p3', 'Blank', { direction: 'forward' }),
+        createMessage('p1', 'Same', { direction: 'forward', extra: { description: 'x' } }),
+        createMessage('p2', 'Differs', { direction: 'forward', extra: { description: 'x' } }),
+        createMessage('p3', 'Blank', { direction: 'forward' }),
       ],
       in: [
-        message('r1', 'Same', { direction: 'forward', extra: { description: 'x' } }),
-        message('r2', 'Differs', { direction: 'forward', extra: { description: 'y' } }),
-        message('r3', 'Blank', { direction: 'forward', extra: { payload: [] } }),
+        createMessage('r1', 'Same', { direction: 'forward', extra: { description: 'x' } }),
+        createMessage('r2', 'Differs', { direction: 'forward', extra: { description: 'y' } }),
+        createMessage('r3', 'Blank', { direction: 'forward', extra: { payload: [] } }),
       ],
     });
     const result = chainMessages(graph, doc, chain);
@@ -211,23 +195,23 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
     });
     const doc = docOf({
       out: [
-        message('p1', 'SameData', {
+        createMessage('p1', 'SameData', {
           direction: 'forward',
           extra: { payload: [part('a1'), part('a2', { name: 'x' })] },
         }),
-        message('p2', 'Required', {
+        createMessage('p2', 'Required', {
           direction: 'forward',
           extra: { payload: [part('a3', { required: false })] },
         }),
-        message('p3', 'Empty', { direction: 'forward', extra: { payload: [part('a4')] } }),
+        createMessage('p3', 'Empty', { direction: 'forward', extra: { payload: [part('a4')] } }),
       ],
       in: [
-        message('r1', 'SameData', {
+        createMessage('r1', 'SameData', {
           direction: 'forward',
           extra: { payload: [part('b1'), part('b2', { name: 'x' })] },
         }),
-        message('r2', 'Required', { direction: 'forward', extra: { payload: [part('b3')] } }),
-        message('r3', 'Empty', {
+        createMessage('r2', 'Required', { direction: 'forward', extra: { payload: [part('b3')] } }),
+        createMessage('r3', 'Empty', {
           direction: 'forward',
           extra: { payload: [part('b4')], headers: [] },
         }),
@@ -249,12 +233,12 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
   it('messages without a name are not matched, so they make no item and no conflict', () => {
     const doc = docOf({
       out: [
-        message('p1', '', { direction: 'forward' }),
-        message('p2', '  ', { direction: 'forward', extra: { description: 'x' } }),
+        createMessage('p1', '', { direction: 'forward' }),
+        createMessage('p2', '  ', { direction: 'forward', extra: { description: 'x' } }),
       ],
       in: [
-        message('r1', '', { direction: 'forward' }),
-        message('r2', '  ', { direction: 'forward', extra: { description: 'y' } }),
+        createMessage('r1', '', { direction: 'forward' }),
+        createMessage('r2', '  ', { direction: 'forward', extra: { description: 'y' } }),
         { id: 'r3', form: 'async', direction: 'forward' },
       ],
     });
@@ -262,12 +246,12 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
     expect(chainMessages(graph, doc, chain)).toEqual({ items: [], conflicts: 0 });
     const named = docOf({
       out: [
-        message('p1', '', { direction: 'forward' }),
-        message('p2', 'M', { direction: 'forward' }),
+        createMessage('p1', '', { direction: 'forward' }),
+        createMessage('p2', 'M', { direction: 'forward' }),
       ],
       in: [
-        message('r1', '', { direction: 'forward' }),
-        message('r2', 'M', { direction: 'forward' }),
+        createMessage('r1', '', { direction: 'forward' }),
+        createMessage('r2', 'M', { direction: 'forward' }),
       ],
     });
 
@@ -276,8 +260,8 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
 
   it('the order of the two edges only changes ties, not the set; an empty document gives nothing', () => {
     const doc = docOf({
-      out: [message('p1', 'M', { direction: 'forward' })],
-      in: [message('r1', 'M', { direction: 'forward' })],
+      out: [createMessage('p1', 'M', { direction: 'forward' })],
+      in: [createMessage('r1', 'M', { direction: 'forward' })],
     });
     const reversed = chainMessages(graph, doc, { ...chain, edges: ['in', 'out'] });
 
@@ -290,8 +274,8 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
 
   it('edges that are not on the queue of the chain give nothing', () => {
     const doc = docOf({
-      out: [message('p1', 'M', { direction: 'forward' })],
-      in: [message('r1', 'M', { direction: 'forward' })],
+      out: [createMessage('p1', 'M', { direction: 'forward' })],
+      in: [createMessage('r1', 'M', { direction: 'forward' })],
     });
 
     expect(chainMessages(graph, doc, { ...chain, queueId: 'audit' })).toEqual({
@@ -315,7 +299,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
       extra.channel = channel;
     }
 
-    return message(id, name, { direction, extra });
+    return createMessage(id, name, { direction, extra });
   };
 
   // `forward` publishes on `out` and reads on `in`; `backward` is the other way.

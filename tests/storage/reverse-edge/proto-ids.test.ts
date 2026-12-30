@@ -8,7 +8,9 @@ import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { openProject } from '@/storage/projects';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
-import { bytes, flags, half, ok, settle, until, createWorld, type World } from './support';
+import { nextTask } from '@/storage/testing/tasks';
+import { unwrap } from '@/storage/testing/results';
+import { bytes, flags, half, until, createWorld, type World } from './support';
 
 const PLAIN = ['toString', 'valueOf', 'hasOwnProperty', '__defineGetter__'];
 const RESERVED = ['__proto__', 'constructor', 'prototype'];
@@ -100,7 +102,7 @@ function save(world: World) {
 
 async function reopen(world: World) {
   const adapter = new NodeFsAdapter();
-  const project = ok(await openProject(adapter, world.dir));
+  const project = unwrap(await openProject(adapter, world.dir));
   const session = createProjectSession({
     storage: adapter,
     initial: project,
@@ -109,7 +111,7 @@ async function reopen(world: World) {
   });
 
   session.start();
-  await settle();
+  await nextTask();
   await until(() => expect(session.getSnapshot().session?.schemaId).toBe(world.id));
   const open = session.getSnapshot().session!;
 
@@ -262,15 +264,15 @@ describe('№5: reserved ids are refused — a command with one changes nothing,
     const adapter = new NodeFsAdapter();
     const session = createProjectSession({
       storage: adapter,
-      initial: ok(await openProject(adapter, world.dir)),
+      initial: unwrap(await openProject(adapter, world.dir)),
       isAutosaveOn: () => false,
       onLeave: vi.fn(),
     });
 
     session.start();
-    await settle();
+    await nextTask();
     await until(() => expect(session.getSnapshot().isLoading).toBe(false));
-    await settle();
+    await nextTask();
 
     return session.getSnapshot();
   };

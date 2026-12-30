@@ -19,6 +19,7 @@ import {
   without,
 } from './support';
 import type { Seed, World } from './support';
+import { callsOfWindow } from './observe';
 
 const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
 const TWO = 'schemas/x-2.json';
@@ -42,10 +43,6 @@ async function giveToY(world: World, seed: Seed = SCHEMA_X, schemaId = SCHEMA_Y)
       listedEntry.id === seed.id ? { id: schemaId, file: seed.file, name: seed.name } : listedEntry,
     ),
   );
-}
-
-function calls(world: World, one: Window) {
-  return one.storage.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`);
 }
 
 function once(one: Window, op: 'list' | 'readBytes', ends: string) {
@@ -118,7 +115,7 @@ it('S-3 the name is found without a call to the disk', async () => {
   one.storage.break('list', 'schemas');
   ok(await one.rename(SCHEMA_Z.id, 'New'));
   expect(one.fileOf(SCHEMA_X.id)).toBe(OWN);
-  expect(calls(world, one)).toEqual([
+  expect(callsOfWindow(world, one)).toEqual([
     'readBytes schemas/z.json',
     'readText project.json',
     'writeText schemas/z.json',
@@ -783,7 +780,7 @@ describe('a schema that lawfully lives under the name of its id', () => {
       swap(content),
     ]);
 
-    return { world, seen: { calls: calls(world, one).map(swap), files } };
+    return { world, seen: { calls: callsOfWindow(world, one).map(swap), files } };
   };
 
   it.each<[string, (one: Window) => Promise<unknown>]>([

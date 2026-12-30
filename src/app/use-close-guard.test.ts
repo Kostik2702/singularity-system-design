@@ -1,7 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CloseRequestHandler, Platform } from '@/common/types/app/platform';
-import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 import { makePlatform, SETTINGS_DIR, SETTINGS_PATH } from '@/features/app-context/test-support';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { DEFAULT_SETTINGS } from '@/storage/settings';
@@ -9,30 +8,10 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { useCloseGuard } from './use-close-guard';
 import { useSettingsStore } from './use-settings-store';
 import { useUnsavedWorkRegistry } from './use-unsaved-work-registry';
+import { makeUnsavedWork, createGate } from './test-support';
 
 // Without it the guards of the earlier tests stay mounted and keep listening to `beforeunload`.
 afterEach(cleanup);
-
-function gate() {
-  let open = () => {};
-  const opened = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-
-  return { opened, open };
-}
-
-function makeWork(overrides: Partial<UnsavedWork> = {}): UnsavedWork {
-  return {
-    hasUnsavedChanges: () => false,
-    lastError: () => null,
-    flush: async () => {},
-    save: async () => {},
-    freeze: () => {},
-    unfreeze: () => {},
-    ...overrides,
-  };
-}
 
 /** A window close request; it closes unless `preventDefault()` was called. */
 function closeRequest() {
@@ -75,7 +54,7 @@ function tauriLike() {
 describe('useCloseGuard in the browser', () => {
   it('listens to beforeunload while mounted and stops on unmount', async () => {
     const { result, unmount } = await setup();
-    const dirty = makeWork({ hasUnsavedChanges: () => true });
+    const dirty = makeUnsavedWork({ hasUnsavedChanges: () => true });
 
     act(() => result.current.registry.setUnsavedWork(dirty));
 
@@ -94,7 +73,7 @@ describe('useCloseGuard in the browser', () => {
   it('does not warn when nothing is unsaved', async () => {
     const { result } = await setup();
 
-    act(() => result.current.registry.setUnsavedWork(makeWork()));
+    act(() => result.current.registry.setUnsavedWork(makeUnsavedWork()));
     const event = new Event('beforeunload', { cancelable: true });
 
     window.dispatchEvent(event);
@@ -107,7 +86,9 @@ describe('useCloseGuard in the browser', () => {
     const flush = vi.fn(async () => {});
 
     act(() =>
-      result.current.registry.setUnsavedWork(makeWork({ hasUnsavedChanges: () => true, flush })),
+      result.current.registry.setUnsavedWork(
+        makeUnsavedWork({ hasUnsavedChanges: () => true, flush }),
+      ),
     );
     window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
     expect(flush).toHaveBeenCalledTimes(1);
@@ -141,7 +122,9 @@ describe('useCloseGuard in the desktop window', () => {
     const { platformOf } = tauriLike();
     const { result } = await setup(platformOf);
 
-    act(() => result.current.registry.setUnsavedWork(makeWork({ hasUnsavedChanges: () => true })));
+    act(() =>
+      result.current.registry.setUnsavedWork(makeUnsavedWork({ hasUnsavedChanges: () => true })),
+    );
     const event = new Event('beforeunload', { cancelable: true });
 
     window.dispatchEvent(event);
@@ -179,7 +162,7 @@ describe('useCloseGuard in the desktop window', () => {
     await act(async () => {});
     const flush = vi.fn(async () => {});
 
-    act(() => result.current.registry.setUnsavedWork(makeWork({ flush })));
+    act(() => result.current.registry.setUnsavedWork(makeUnsavedWork({ flush })));
     await registered.handler!(closeRequest());
     // `flush` of the work of this moment is called; a work captured at the first render would be null.
     expect(flush).toHaveBeenCalledTimes(1);
@@ -225,11 +208,11 @@ describe('useCloseGuard in the desktop window', () => {
       const { result } = await setup(platformOf);
 
       await act(async () => {});
-      const firstFinal = gate();
-      const secondFinal = gate();
+      const firstFinal = createGate();
+      const secondFinal = createGate();
 
       act(() =>
-        result.current.registry.setUnsavedWork(makeWork({ flush: () => firstFinal.opened })),
+        result.current.registry.setUnsavedWork(makeUnsavedWork({ flush: () => firstFinal.opened })),
       );
       act(() => result.current.registry.setUnsavedWork(null));
 
@@ -239,7 +222,9 @@ describe('useCloseGuard in the desktop window', () => {
       });
 
       act(() =>
-        result.current.registry.setUnsavedWork(makeWork({ flush: () => secondFinal.opened })),
+        result.current.registry.setUnsavedWork(
+          makeUnsavedWork({ flush: () => secondFinal.opened }),
+        ),
       );
       act(() => result.current.registry.setUnsavedWork(null));
       firstFinal.open();

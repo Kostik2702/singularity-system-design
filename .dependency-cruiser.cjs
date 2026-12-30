@@ -45,14 +45,14 @@ function onlyForTests(name, testPath) {
   return {
     name,
     severity: 'error',
-    comment: `${testPath} is test data: only *.test.ts(x), src/canvas/fixtures*, */test-support.ts and the folder itself import it.`,
+    comment: `${testPath} is test data: only *.test.ts(x), src/canvas/fixtures*, */test-support.ts(x) and the folder itself import it.`,
     from: {
       path: '^src/',
       pathNot: [
         testPath,
         '\\.test\\.tsx?$',
         '^src/canvas/fixtures[^/]*$',
-        '(^|/)test-support\\.ts$',
+        '(^|/)test-support\\.tsx?$',
       ],
     },
     to: { path: testPath },
@@ -230,16 +230,16 @@ module.exports = {
     featureOnlyThroughIndex({
       name: 'feature-only-through-index',
       comment:
-        'A feature takes another one only through its index.ts. The exception use-change-projects-folder.ts imports app-context itself, so an export through index would be a cycle. For */test-support.ts see feature-only-through-index-tests.',
+        'A feature takes another one only through its index.ts. The exception use-change-projects-folder.ts imports app-context itself, so an export through index would be a cycle. For */test-support.ts(x) see feature-only-through-index-tests.',
       from: { path: '^src/features/([^/]+)/', pathNot: '\\.test\\.tsx?$' },
       allowed: [],
     }),
     featureOnlyThroughIndex({
       name: 'feature-only-through-index-tests',
       comment:
-        'The same rule for tests (*.test.ts(x)), which may also take */test-support.ts of another feature; use-change-projects-folder.ts is excepted here too.',
+        'The same rule for tests (*.test.ts(x)), which may also take */test-support.ts(x) of another feature; use-change-projects-folder.ts is excepted here too.',
       from: { path: '^src/features/([^/]+)/.*\\.test\\.tsx?$' },
-      allowed: ['(^|/)test-support\\.ts$'],
+      allowed: ['(^|/)test-support\\.tsx?$'],
     }),
     // no-circular lives in .dependency-cruiser.cycles.cjs: it needs a graph without src/common/types.
   ],

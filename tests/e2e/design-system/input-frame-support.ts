@@ -9,12 +9,14 @@ import {
   type World,
 } from '@tests/e2e/contracts/support/world';
 import { byTestId } from '@tests/e2e/editor/support';
-import { openGallery, type Theme } from './support';
-
-export type Rgb = [number, number, number];
+import type { ThemeChoice, RgbColor } from '@tests/e2e/shared/types';
+import { openGallery } from './support';
 
 /** Token values of src/ui/tokens/tokens.css before the frames were made stronger, copied by hand. */
-export const OLD: Record<Theme, Record<'border' | 'edge' | 'accent' | 'accentHover', Rgb>> = {
+export const OLD: Record<
+  ThemeChoice,
+  Record<'border' | 'edge' | 'accent' | 'accentHover', RgbColor>
+> = {
   dark: {
     border: [0x36, 0x3c, 0x46],
     edge: [0x8d, 0x96, 0xa5],
@@ -31,13 +33,13 @@ export const OLD: Record<Theme, Record<'border' | 'edge' | 'accent' | 'accentHov
 
 export interface Look {
   /** An inset 1 px shadow, else the border; null when there is neither. */
-  frame: Rgb | null;
+  frame: RgbColor | null;
   kind: 'border' | 'inset' | 'none';
-  own: Rgb;
+  own: RgbColor;
   /** Layers of the ancestors, put together up to the first opaque one. */
-  under: Rgb;
+  under: RgbColor;
   opacity: number;
-  color: Rgb;
+  color: RgbColor;
 }
 
 /** The four sides of the frame must be of one colour and 1 px wide. */
@@ -144,13 +146,13 @@ export async function lookOf(target: Locator): Promise<Look> {
   });
 }
 
-export function contrast(left: Rgb, right: Rgb): number {
-  const lum = (rgb: Rgb) => {
+export function contrast(left: RgbColor, right: RgbColor): number {
+  const lum = (rgb: RgbColor) => {
     const [red, green, blue] = rgb.map((channel) => {
       const x = channel / 255;
 
       return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-    }) as Rgb;
+    }) as RgbColor;
 
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
   };
@@ -187,7 +189,7 @@ const WORLD: World = {
 
 export type Place = 'sheet' | 'edge' | 'read' | 'edit' | 'settings' | 'export' | 'rename';
 
-export async function openPlace(page: Page, place: Place, theme: Theme): Promise<void> {
+export async function openPlace(page: Page, place: Place, theme: ThemeChoice): Promise<void> {
   await openWorld(page, WORLD, { schemaName: 'Overview' });
   await setTheme(page, theme);
 
@@ -227,7 +229,7 @@ export async function openPlace(page: Page, place: Place, theme: Theme): Promise
   await page.mouse.move(0, 0);
 }
 
-export async function openGalleryAt(page: Page, theme: Theme): Promise<void> {
+export async function openGalleryAt(page: Page, theme: ThemeChoice): Promise<void> {
   await openGallery(page, theme);
 }
 

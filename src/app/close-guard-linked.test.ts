@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
+import { nextTask } from '@/storage/testing/tasks';
 import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
 
 /**
@@ -49,10 +50,6 @@ function makeWork(
   return work satisfies UnsavedWork;
 }
 
-function tick() {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
-
 function setup(
   work: ReturnType<typeof makeWork>,
   { isAutosaveOn = false }: { isAutosaveOn?: boolean } = {},
@@ -71,7 +68,7 @@ describe('close guard with half of a linked step on disk', () => {
     const work = makeWork();
     const { guard, event, done } = setup(work);
 
-    await tick();
+    await nextTask();
     expect(guard.getState()).toEqual({
       open: true,
       isBusy: false,
@@ -80,7 +77,7 @@ describe('close guard with half of a linked step on disk', () => {
     });
 
     guard.answer('discard');
-    await tick();
+    await nextTask();
     expect(guard.getState().open).toBe(true);
     expect(work.freeze).not.toHaveBeenCalled();
 
@@ -95,7 +92,7 @@ describe('close guard with half of a linked step on disk', () => {
     const work = makeWork();
     const { guard, event, done } = setup(work);
 
-    await tick();
+    await nextTask();
     guard.answer('save');
     await done;
     expect(work.save).toHaveBeenCalledTimes(1);
@@ -114,9 +111,9 @@ describe('close guard with half of a linked step on disk', () => {
     });
     const { guard, event, done } = setup(work);
 
-    await tick();
+    await nextTask();
     guard.answer('save');
-    await tick();
+    await nextTask();
     expect(guard.getState()).toEqual({
       open: true,
       isBusy: true,
@@ -126,11 +123,11 @@ describe('close guard with half of a linked step on disk', () => {
 
     work.save.mockImplementation(async () => {});
     release();
-    await tick();
+    await nextTask();
     // the write did not clear the work: asked again, still with the flag
     expect(guard.getState()).toMatchObject({ open: true, isBusy: false, hasHalfSavedLink: true });
     guard.answer('discard');
-    await tick();
+    await nextTask();
     expect(work.freeze).not.toHaveBeenCalled();
 
     guard.answer('cancel');
@@ -142,9 +139,9 @@ describe('close guard with half of a linked step on disk', () => {
     const work = makeWork({ shouldFailWrites: true });
     const { guard, done } = setup(work);
 
-    await tick();
+    await nextTask();
     guard.answer('save');
-    await tick();
+    await nextTask();
     const state = guard.getState();
 
     expect(state.hasHalfSavedLink).toBe(true);
@@ -157,14 +154,14 @@ describe('close guard with half of a linked step on disk', () => {
     const work = makeWork({ shouldFailWrites: true, autosave: true });
     const { guard, done } = setup(work, { isAutosaveOn: true });
 
-    await tick();
+    await nextTask();
     expect(work.flush).toHaveBeenCalledTimes(1);
     const state = guard.getState();
 
     expect(state).toMatchObject({ open: true, hasHalfSavedLink: true });
     expect(state.error?.message).toBe('disk full');
     guard.answer('discard');
-    await tick();
+    await nextTask();
     expect(work.freeze).not.toHaveBeenCalled();
     guard.answer('cancel');
     await done;
@@ -202,7 +199,7 @@ describe('close guard without the flag', () => {
     const work = makeWork({ isHalfSaved: false });
     const { guard, done } = setup(work);
 
-    await tick();
+    await nextTask();
     expect(guard.getState()).toEqual({ open: true, isBusy: false, error: null });
 
     guard.answer('discard');
@@ -223,7 +220,7 @@ describe('close guard without the flag', () => {
     const guard = createCloseGuard({ getWork: () => plain, isAutosaveOn: () => false });
     const done = guard.onCloseRequest({ preventDefault: vi.fn() });
 
-    await tick();
+    await nextTask();
     expect(guard.getState()).toEqual({ open: true, isBusy: false, error: null });
     guard.answer('discard');
     await done;

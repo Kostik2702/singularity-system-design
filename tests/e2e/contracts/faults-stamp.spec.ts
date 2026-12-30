@@ -9,7 +9,8 @@ import {
   saved,
   tokenWorld,
 } from '@tests/fixtures/contracts/two-files';
-import { addOverAppearedFile, asideBar, button, diskPaths, startOver } from './support/faults';
+import { buttonNamed } from '@tests/e2e/shared/locators';
+import { addOverAppearedFile, asideBar, diskPaths, startOver } from './support/faults';
 import { enterContracts, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
@@ -85,7 +86,7 @@ async function startOverWithFailedStamp(page: Page): Promise<{ contractsPath: st
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('project.json'));
   await startOver(page);
-  await expect(button(page, 'Add contract')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toBeVisible();
 
   return { contractsPath };
 }
@@ -96,7 +97,7 @@ async function reopenAuthContracts(page: Page): Promise<void> {
   await expect(byTestId(page, 'title-block')).toBeVisible();
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  await expect(button(page, 'Add contract')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toBeVisible();
 }
 
 test('R1-2 A: «Start over» on a damaged C with a failed stamp — empty list by the disk, one copy; a reload opens the disk', async ({

@@ -17,6 +17,8 @@ import {
 } from '@tests/storage/stale-project/gone';
 import { schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Seed, World } from '@tests/storage/stale-project/support';
+import type { Language } from '@/common/types/i18n/languages';
+import { saveStatusState } from '@/features/app-context/test-support';
 import {
   REMOVED,
   active,
@@ -36,10 +38,9 @@ import {
   rename,
   shut,
   startOver,
-  state,
   toContracts,
 } from './gone-room';
-import type { Language, Room } from './gone-room';
+import type { Room } from './gone-room';
 
 beforeAll(() => stubSheetDom());
 afterAll(() => {
@@ -403,7 +404,7 @@ describe('S-23 the folder holds another project: nobody is lost', () => {
   const ACTS: Record<string, (room: Room) => Promise<unknown>> = {
     'edits X': async () => {
       move();
-      await waitFor(() => expect(state()).toBe('error'));
+      await waitFor(() => expect(saveStatusState()).toBe('error'));
     },
     'presses Y': ({ user }) => user.click(opener(nameY)),
     'renames Y': async ({ user }) => {

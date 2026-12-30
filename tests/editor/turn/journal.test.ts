@@ -3,7 +3,9 @@
 import { appendFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { StorageError } from '@/storage/errors';
+import { seededRandom } from '@/model/fixtures-random';
 import { calm, four } from './support';
+import type { Four } from './support';
 
 const RUNS = Number(process.env.RUNS ?? 40);
 
@@ -14,24 +16,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function dice(seed: number) {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-type World = Awaited<ReturnType<typeof four>>;
-
 interface Run {
   random: () => number;
-  world: World;
+  world: Four;
   out: string[];
   /** Ids are made at random: a name in their place, so that two runs may be compared. */
   ids: Map<string, string>;
@@ -58,7 +45,7 @@ function plain(run: Run, text: string) {
 }
 
 async function startRun(seed: number): Promise<Run> {
-  const random = dice(seed);
+  const random = seededRandom(seed);
   const world = await four({ autosave: random() < 0.6 });
   const out: string[] = [];
 

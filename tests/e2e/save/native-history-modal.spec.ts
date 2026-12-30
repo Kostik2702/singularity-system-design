@@ -2,7 +2,7 @@
 // inspector field behind the window and wrote that into the model.
 import { expect, test, type Page } from '@playwright/test';
 import { openExportDialog } from '@tests/e2e/export/support';
-import { blank } from '@tests/e2e/editor/support';
+import { blank, nameField } from '@tests/e2e/editor/support';
 import { closeSettings, openSettings } from '@tests/e2e/projects/support';
 import {
   addSelectedNode,
@@ -14,7 +14,6 @@ import {
   startPersistent,
   byTestId,
 } from './support';
-import { inspectorName } from './gesture-support';
 
 test.use({ locale: 'en-US' });
 test.beforeEach(({ page }) => {
@@ -58,7 +57,7 @@ const WINDOWS: TestWindow[] = [
 async function withNativeUndo(page: Page): Promise<void> {
   await startPersistent(page, { isAutosaveOn: false });
   await addSelectedNode(page, NAME);
-  await expect(inspectorName(page)).toBeFocused();
+  await expect(nameField(page)).toBeFocused();
 }
 
 /** Typed and undone natively in the field, so a native redo step would bring the name back. Returns the former name. */
@@ -66,7 +65,7 @@ async function withNativeRedo(page: Page): Promise<string> {
   await withNativeUndo(page);
   await page.keyboard.press(UNDO);
   await expect(nodeByName(page, NAME)).toHaveCount(0);
-  const before = await inspectorName(page).inputValue();
+  const before = await nameField(page).inputValue();
 
   expect(before).not.toBe(NAME);
   await expect(nodeByName(page, before)).toHaveCount(1);
@@ -80,9 +79,9 @@ for (const testWindow of WINDOWS) {
       await withNativeUndo(page);
       await testWindow.open(page);
       await page.keyboard.press(UNDO);
-      await expect(inspectorName(page)).toHaveValue(NAME);
+      await expect(nameField(page)).toHaveValue(NAME);
       await testWindow.close(page);
-      await expect(inspectorName(page)).toHaveValue(NAME);
+      await expect(nameField(page)).toHaveValue(NAME);
       await expect(nodeByName(page, NAME)).toHaveCount(1);
       // control: after the window the key reaches the sheet
       await blank(page);
@@ -96,9 +95,9 @@ for (const testWindow of WINDOWS) {
 
         await testWindow.open(page);
         await page.keyboard.press(key);
-        await expect(inspectorName(page)).toHaveValue(before);
+        await expect(nameField(page)).toHaveValue(before);
         await testWindow.close(page);
-        await expect(inspectorName(page)).toHaveValue(before);
+        await expect(nameField(page)).toHaveValue(before);
         await expect(nodeByName(page, before)).toHaveCount(1);
         await expect(nodeByName(page, NAME)).toHaveCount(0);
       });

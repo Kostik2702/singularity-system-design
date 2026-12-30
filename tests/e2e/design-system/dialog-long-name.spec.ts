@@ -17,6 +17,8 @@ import {
   setAutosave,
   byTestId,
 } from '@tests/e2e/save/support';
+import type { SchemaFilePaths } from '@tests/e2e/shared/types';
+import { anyDialog } from '@tests/e2e/shared/locators';
 import { openLive } from './support';
 
 // A word wider than a window wraps inside it. No widths of text are checked: the font is drawn differently on Linux.
@@ -36,20 +38,11 @@ const WORDS = 'Payment flow between shops and banks '.repeat(6).slice(0, 199);
 const OTHER = 'Delivery';
 const HEIGHT = 800;
 
-function dialog(page: Page): Locator {
-  return page.getByRole('dialog');
-}
-
 function answers(page: Page): Locator {
-  return dialog(page).getByRole('button');
+  return anyDialog(page).getByRole('button');
 }
 
-interface Paths {
-  contractsPath: string;
-  schemaPath: string;
-}
-
-async function openNamed(page: Page, name: string): Promise<Paths> {
+async function openNamed(page: Page, name: string): Promise<SchemaFilePaths> {
   const { contractsPath } = await openWorld(page, AUTH_WORLD, {
     schemaName: name,
     viewport: { width: 1280, height: HEIGHT },
@@ -59,7 +52,7 @@ async function openNamed(page: Page, name: string): Promise<Paths> {
 }
 
 /** The diagram, its entry and its contracts are removed from outside, as in ../save/saved-apart.spec.ts. */
-async function takeOut(page: Page, paths: Paths): Promise<void> {
+async function takeOut(page: Page, paths: SchemaFilePaths): Promise<void> {
   const manifest = paths.contractsPath.replace(/\/schemas\/.*$/, '/project.json');
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
   const schemas = raw.schemas.filter((schema) => !paths.schemaPath.endsWith(schema.file));
@@ -232,7 +225,7 @@ for (const [one, count] of [
 
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: HEIGHT });
-      const measured = await measure(dialog(page));
+      const measured = await measure(anyDialog(page));
 
       expect(measured.screen.width).toBe(width);
       expect(measured.text).toContain(LONG);
@@ -250,17 +243,17 @@ test('S-2 длинное слово в заголовке окна перено�
   await page.setViewportSize({ width: 390, height: HEIGHT });
   await openLive(page, 'dark');
   await page.getByRole('button', { name: 'Open dialog' }).click();
-  const title = dialog(page).getByRole('heading');
+  const title = anyDialog(page).getByRole('heading');
 
   await expect(title).toHaveText('Delete sheet');
-  const before = await measure(dialog(page));
+  const before = await measure(anyDialog(page));
 
   expectInside(before);
   // No window of the application takes a title this long from the user, so the word is put into a real title by hand.
   await title.evaluate((element, text) => {
     element.firstChild!.nodeValue = text;
   }, LONG);
-  const after = await measure(dialog(page));
+  const after = await measure(anyDialog(page));
 
   expectInside(after);
   expect(after.torn).toEqual([LONG]);
@@ -282,7 +275,7 @@ for (const one of [DELETE, APART]) {
 
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: HEIGHT });
-        const measured = await measure(dialog(page));
+        const measured = await measure(anyDialog(page));
 
         expect(measured.text).toContain(name);
         expect(measured.torn, 'разорванные слова').toEqual([]);
@@ -295,14 +288,14 @@ for (const one of [DELETE, APART]) {
 
 test.describe('S-5: название из 2000 букв, экран 1280 x 800', () => {
   const scroll = (page: Page) =>
-    dialog(page).evaluate((element) => ({
+    anyDialog(page).evaluate((element) => ({
       above: element.scrollTop,
       below: element.scrollHeight - element.clientHeight - element.scrollTop,
     }));
 
   test.beforeEach(async ({ page }) => {
     await openCase(page, DELETE, HUGE);
-    const measured = await measure(dialog(page));
+    const measured = await measure(anyDialog(page));
 
     expect(measured.screen).toEqual({ width: 1280, height: HEIGHT });
     expect(measured.outside, 'слова за краем окна').toEqual([]);
@@ -315,7 +308,7 @@ test.describe('S-5: название из 2000 букв, экран 1280 x 800',
   test('колесо доводит до кнопок, лист под окном стоит, «Cancel» закрывает', async ({ page }) => {
     const sheet = await viewOf(page);
 
-    await dialog(page).hover();
+    await anyDialog(page).hover();
     await page.mouse.wheel(0, 10_000);
     await expect.poll(async () => (await scroll(page)).below).toBeLessThanOrEqual(1);
     await expectAnswersSeen(page, 2);
@@ -326,14 +319,14 @@ test.describe('S-5: название из 2000 букв, экран 1280 x 800',
     await page.mouse.wheel(0, 10_000);
     await expect.poll(async () => (await scroll(page)).below).toBeLessThanOrEqual(1);
     expect(await viewOf(page)).toEqual(sheet);
-    await dialog(page).getByRole('button', { name: 'Cancel' }).click();
-    await expect(dialog(page)).toHaveCount(0);
+    await anyDialog(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(anyDialog(page)).toHaveCount(0);
     await expect(schemaItem(page, HUGE)).toHaveCount(1);
   });
 
   test('Tab доводит до обеих кнопок и обратно', async ({ page }) => {
-    const cancel = dialog(page).getByRole('button', { name: 'Cancel' });
-    const remove = dialog(page).getByRole('button', { name: 'Delete' });
+    const cancel = anyDialog(page).getByRole('button', { name: 'Cancel' });
+    const remove = anyDialog(page).getByRole('button', { name: 'Delete' });
 
     await expect(cancel).toBeFocused();
     await page.keyboard.press('Tab');
@@ -343,7 +336,7 @@ test.describe('S-5: название из 2000 букв, экран 1280 x 800',
     await expect(cancel).toBeFocused();
     await expect(cancel).toBeInViewport({ ratio: 1 });
     await page.keyboard.press('Enter');
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await expect(schemaItem(page, HUGE)).toHaveCount(1);
   });
 });

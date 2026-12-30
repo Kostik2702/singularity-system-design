@@ -2,6 +2,7 @@
 // output of the product code.
 // Run: npx tsx tests/fixtures/performance/generate-big-sheet.ts && npx prettier --write tests/fixtures/performance
 import { writeFileSync } from 'node:fs';
+import { padIndex } from '@/canvas/fixtures-format';
 
 const COLUMNS = 25;
 const ROWS = 20;
@@ -13,14 +14,10 @@ const STEP_Y = 172;
 const nodeTypes = ['service', 'client', 'database', 'cache', 'queue', 'gateway', 'external'];
 const edgeTypes = ['http', 'grpc', 'data', 'async', 'websocket', 'generic'];
 
-function pad(index: number): string {
-  return String(index).padStart(3, '0');
-}
-
 const nodes = Array.from({ length: NODES }, (_, i) => ({
-  id: `n_${pad(i)}`,
+  id: `n_${padIndex(i)}`,
   type: nodeTypes[i % nodeTypes.length],
-  name: `Node ${pad(i)}`,
+  name: `Node ${padIndex(i)}`,
 }));
 
 // links along the rows first, then along the columns, EDGES in all
@@ -38,14 +35,14 @@ for (let i = 0; i + COLUMNS < NODES && pairs.length < EDGES; i++) {
 
 function edgeAt([from, to]: (typeof pairs)[number], index: number) {
   const edge = {
-    id: `e_${pad(index)}`,
+    id: `e_${padIndex(index)}`,
     type: edgeTypes[index % edgeTypes.length],
-    from: { node: `n_${pad(from)}` },
-    to: { node: `n_${pad(to)}` },
+    from: { node: `n_${padIndex(from)}` },
+    to: { node: `n_${padIndex(to)}` },
   };
 
   if (index % 5 === 0) {
-    return { ...edge, name: `Link ${pad(index)}` };
+    return { ...edge, name: `Link ${padIndex(index)}` };
   }
 
   return edge;

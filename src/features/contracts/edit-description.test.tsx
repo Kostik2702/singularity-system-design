@@ -2,19 +2,15 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
-import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import { createEdge, http, mount, newStore, createNode, rowButton } from './test-support';
+import { createNode } from '@/model/fixtures-graph';
+import { createEdge, http, mount, newStore, rowButton, contractsDocOf } from './test-support';
 
 afterEach(cleanup);
 
-function docOf(store: EditorStore) {
-  return (store.getState().contracts as { doc: ContractsFile }).doc;
-}
-
 function stored(store: EditorStore) {
-  return (docOf(store).edges['e1']![0] as unknown as { body: { description?: string }[] }).body.map(
-    (field) => field.description,
-  );
+  return (
+    contractsDocOf(store).edges['e1']![0] as unknown as { body: { description?: string }[] }
+  ).body.map((field) => field.description);
 }
 
 async function openWith(description: string) {

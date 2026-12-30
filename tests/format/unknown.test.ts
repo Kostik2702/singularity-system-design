@@ -12,15 +12,8 @@ import {
 } from '@/model/registry';
 import { addNode, moveNodes, removeNodes, renameSchema, updateEdge, updateNode } from '@/model/ops';
 import { serializeProject, serializeSchema } from '@/storage/serialization';
-import {
-  appParse,
-  at,
-  mustParseProject,
-  mustParseSchema,
-  readFixture,
-  subtreeOf,
-  type Doc,
-} from './support';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { appParse, at, mustParseProject, mustParseSchema, readFixture, subtreeOf } from './support';
 
 const UNKNOWN_FIELDS = readFixture('good', 'unknown-fields.schema.json');
 
@@ -193,7 +186,7 @@ describe('П2: поле с именем из Object.prototype не теряет�
   const CASES = KEYS.flatMap((key) => LEVELS.map(([label, level]) => [key, label, level] as const));
 
   it.each(CASES)('поле %s на уровне «%s»', (key, _label, level) => {
-    const doc = JSON.parse(readFixture('good', 'chat-overview.schema.json')) as Doc;
+    const doc = JSON.parse(readFixture('good', 'chat-overview.schema.json')) as RawRecord;
     const holder = level === '' ? doc : subtreeOf(doc, level);
 
     Object.defineProperty(holder, key, {
@@ -211,11 +204,11 @@ describe('П2: поле с именем из Object.prototype не теряет�
     const target = level === '' ? out : at(out, level);
 
     expect(Object.hasOwn(target as object, key)).toBe(true);
-    expect((Object.getOwnPropertyDescriptor(target, key)?.value as Doc).v).toBe(1);
+    expect((Object.getOwnPropertyDescriptor(target, key)?.value as RawRecord).v).toBe(1);
   });
 
   it('имена узлов и связей из Object.prototype годятся как id', () => {
-    const doc = JSON.parse(readFixture('good', 'chat-overview.schema.json')) as Doc;
+    const doc = JSON.parse(readFixture('good', 'chat-overview.schema.json')) as RawRecord;
     const text = JSON.stringify(doc)
       .replaceAll('n_ui', 'hasOwnProperty')
       .replaceAll('n_srv', 'toString')
@@ -291,7 +284,7 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
   ];
 
   it.each(NESTED)('%s: ok=false, reserved_key с путём до ключа', (_level, where, path) => {
-    const doc = JSON.parse(SCHEMA_TEXT) as Doc;
+    const doc = JSON.parse(SCHEMA_TEXT) as RawRecord;
 
     Object.defineProperty(subtreeOf(doc, where), '__proto__', {
       value: { v: 1 },
@@ -318,7 +311,7 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
   it.each(['proto', 'prototype', '__proto', 'proto__', '__PROTO__'])(
     'соседнее имя %s не отклоняется и сохраняется',
     (key) => {
-      const doc = JSON.parse(SCHEMA_TEXT) as Doc;
+      const doc = JSON.parse(SCHEMA_TEXT) as RawRecord;
 
       doc[key] = { v: 1 };
       subtreeOf(doc, 'nodes.1.props')[key] = { v: 2 };

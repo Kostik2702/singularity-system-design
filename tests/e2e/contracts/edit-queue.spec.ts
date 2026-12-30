@@ -9,23 +9,20 @@ import {
   type UnknownRecord,
   type ContractsFile,
 } from '@tests/fixtures/contracts/two-files';
+import { createHttpEntry } from '@/model/fixtures-contracts';
 import {
   AUTH_WORLD,
   QUEUE_WORLD,
   clickEdge,
   enterContracts,
   fileText,
-  http,
   openWorld,
   selectEdge,
   type World,
 } from './support/world';
+import { contractsView } from './support/rows';
 
 test.use({ locale: 'en-US' });
-
-function view(page: Page) {
-  return byTestId(page, 'contracts-view');
-}
 
 interface QueueMessage {
   name: string;
@@ -115,8 +112,8 @@ test.describe('роли и участники', () => {
       },
       'e_oq',
     );
-    const publishes = view(page).locator('[data-group="publishes"]');
-    const reads = view(page).locator('[data-group="reads"]');
+    const publishes = contractsView(page).locator('[data-group="publishes"]');
+    const reads = contractsView(page).locator('[data-group="reads"]');
 
     await expect(publishes).toContainText('OrderCreated');
     await expect(publishes).not.toContainText('PaymentFailed');
@@ -126,10 +123,10 @@ test.describe('роли и участники', () => {
 
   test('S-12.3 другие участники очереди не видны', async ({ page }) => {
     await openEdge(page, SHARED, 'e_oq');
-    await expect(view(page)).toContainText('OrderCreated');
-    await expect(view(page)).not.toContainText('Inventory');
-    await expect(view(page)).not.toContainText('Billing');
-    await expect(view(page)).not.toContainText('StockReserved');
+    await expect(contractsView(page)).toContainText('OrderCreated');
+    await expect(contractsView(page)).not.toContainText('Inventory');
+    await expect(contractsView(page)).not.toContainText('Billing');
+    await expect(contractsView(page)).not.toContainText('StockReserved');
   });
 
   test('S-12.9 выбор из сообщений очереди: предложено StockReserved, участник Inventory не показан', async ({
@@ -373,7 +370,7 @@ test.describe('переименование группы (Н-2 B)', () => {
     await clickEdge(page, 'e_oq');
     await enterContracts(page);
     await expect(rows(page).first()).toContainText('OrderCreated');
-    await expect(view(page)).not.toContainText('OrderPlaced');
+    await expect(contractsView(page)).not.toContainText('OrderPlaced');
   });
 });
 
@@ -385,7 +382,7 @@ test.describe('S-13.8, S-21.2', () => {
     await clickEdge(page, 'e_oq');
     await clickEdge(page, 'e_qb', 'Shift');
     await byTestId(page, 'contracts-entry').click();
-    await expect(view(page)).toContainText('OrderCreated @ orders');
+    await expect(contractsView(page)).toContainText('OrderCreated @ orders');
     await rows(page).first().locator('[data-row-key]').click();
     await page.getByRole('button', { name: /Open on connection Orders Queue — Billing/ }).click();
     await page.getByRole('button', { name: 'Edit' }).click();
@@ -396,15 +393,15 @@ test.describe('S-13.8, S-21.2', () => {
     await clickEdge(page, 'e_oq');
     await clickEdge(page, 'e_qb', 'Shift');
     await byTestId(page, 'contracts-entry').click();
-    await expect(view(page)).not.toContainText('OrderCreated @ orders');
-    await expect(view(page)).toContainText('RefundIssued @ refunds');
+    await expect(contractsView(page)).not.toContainText('OrderCreated @ orders');
+    await expect(contractsView(page)).toContainText('RefundIssued @ refunds');
   });
 
   test('S-21.2 дубль без названия: у копии нет названия, заголовок «GET /me»', async ({ page }) => {
     const contractsPath = (
       await openWorld(page, {
         ...AUTH_WORLD,
-        contracts: { e_web_auth: [http('c2', { method: 'GET', path: '/me' })] },
+        contracts: { e_web_auth: [createHttpEntry('c2', { method: 'GET', path: '/me' })] },
       })
     ).contractsPath;
 

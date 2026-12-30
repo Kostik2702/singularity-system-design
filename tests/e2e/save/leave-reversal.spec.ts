@@ -3,8 +3,9 @@
 // the last of two leavings wins. Session and screen level: tests/editor/reverse-edge/leave-*.test.tsx.
 import { expect, test, type Page } from '@playwright/test';
 import { AUTH_WORLD, fileText, openWorld, selectEdge } from '@tests/e2e/contracts/support/world';
+import { diagramNameField, alertOf } from '@tests/e2e/shared/locators';
+import { reverseButton } from '@tests/e2e/editor/support';
 import {
-  alerts,
   createSchema,
   expectState,
   nodeByName,
@@ -15,15 +16,10 @@ import {
   setName,
   byTestId,
 } from './support';
-import { field } from './gesture-support';
 
 test.use({ locale: 'en-US' });
 
 const ALPHA = 'Diagram 1';
-
-function reverse(page: Page) {
-  return byTestId(page, 'inspector-reverse');
-}
 
 function inspector(page: Page) {
   return byTestId(page, 'inspector');
@@ -123,10 +119,10 @@ async function expectUntouched(page: Page, { sheet, before, schemaPath }: Untouc
   expect(await placesOf(page)).toEqual(sheet);
   await expect(getEdge(page)).toHaveAttribute('aria-label', FORWARD);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(alerts(page)).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
   expect(await docOf(page, schemaPath)).toEqual(before);
   // all of the above was checked while the read was still going
-  await expect(reverse(page)).toHaveAttribute('aria-busy', 'true');
+  await expect(reverseButton(page)).toHaveAttribute('aria-busy', 'true');
   await expect(schemaItem(page, ALPHA)).toHaveAttribute('data-active', 'true');
 }
 
@@ -143,7 +139,7 @@ async function expectLeftWithReversal(
   await expect(schemaItem(page, 'Gamma')).toHaveAttribute('data-active', 'true', {
     timeout: 20_000,
   });
-  await expect(alerts(page)).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
   const after = await docOf(page, schemaPath);
 
   expect({ ...after, updatedAt: null }).toEqual({
@@ -172,8 +168,8 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
   expect(spots.buttons.length).toBeGreaterThan(4);
 
   await setDelay(page, 8000);
-  await reverse(page).click();
-  await expect(reverse(page)).toHaveAttribute('aria-busy', 'true');
+  await reverseButton(page).click();
+  await expect(reverseButton(page)).toHaveAttribute('aria-busy', 'true');
   await schemaItem(page, 'Beta').click();
 
   await strikeSheetAndPanel(page, spots);
@@ -188,13 +184,13 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
 
 test('R1к: контроль, те же щелчки по доступной правой панели действуют', async ({ page }) => {
   await start(page);
-  await reverse(page).click();
+  await reverseButton(page).click();
   await expect(getEdge(page)).not.toHaveAttribute('aria-label', FORWARD);
 });
 
 async function watchReverse(page: Page): Promise<void> {
   // every click that reaches the button and every start of the reversal wait
-  await reverse(page).evaluate((element) => {
+  await reverseButton(page).evaluate((element) => {
     const seen = ((window as unknown as { __seen: string[] }).__seen = []) as string[];
 
     element.addEventListener('click', () => seen.push('click'), true);
@@ -214,8 +210,8 @@ for (const { id, how, delay } of [
 
     await watchReverse(page);
     await byTestId(page, 'create-schema').click();
-    await expect(field(page)).toBeFocused();
-    await field(page).fill('Delta');
+    await expect(diagramNameField(page)).toBeFocused();
+    await diagramNameField(page).fill('Delta');
     const spot = await middle(page, 'inspector-reverse');
 
     // the write is held while the checks after the release run, then the delay is lifted
@@ -226,9 +222,9 @@ for (const { id, how, delay } of [
     // wait for the release, however long the checks take on a slow machine
     await page.mouse.move(spot.x + 1, spot.y);
     // the same press started the creation, but the panel is open: what was begun acts in the former diagram
-    expect(await reverse(page).evaluate((element) => element.closest('[inert]') !== null)).toBe(
-      false,
-    );
+    expect(
+      await reverseButton(page).evaluate((element) => element.closest('[inert]') !== null),
+    ).toBe(false);
 
     if (delay === 0) {
       await expect(schemaItem(page, 'Delta')).toHaveCount(1);
@@ -243,7 +239,7 @@ for (const { id, how, delay } of [
 
     await expect(getEdge(page)).not.toHaveAttribute('aria-label', FORWARD, { timeout: 20_000 });
     await expect(schemaItem(page, 'Delta')).toHaveCount(1, { timeout: 20_000 });
-    await expect(field(page)).toHaveCount(0);
+    await expect(diagramNameField(page)).toHaveCount(0);
 
     await expect
       .poll(async () => ({ ...(await docOf(page, schemaPath)), updatedAt: null }), {

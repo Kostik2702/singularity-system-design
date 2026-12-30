@@ -1,7 +1,7 @@
 import type { EditorStore } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import type { SchemaEdge, SchemaFile, SchemaNode } from '@/common/types/model/schema/schema';
+import type { SchemaEdge, SchemaFile } from '@/common/types/model/schema/schema';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { HTTP_METHOD } from '@/common/constants/model/http-method';
 import { NODE_TYPE } from '@/common/constants/model/node-type';
@@ -11,6 +11,8 @@ import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import { blankSchema } from '@/model/fixtures';
 import { emptyContractsFile } from '@/model/contracts';
 import { serializeContracts, serializeSchema } from '@/storage/serialization';
+import { createNode } from '@/model/fixtures-graph';
+import { createField } from '@/model/fixtures-contracts';
 import { createEditorStore } from './store';
 
 export function createClock(start = 1_000_000) {
@@ -31,10 +33,6 @@ export function createClock(start = 1_000_000) {
   };
 }
 
-function node(id: string, type: string): SchemaNode {
-  return { id, type, name: id };
-}
-
 /** The ends of an edge of the fixture and the number of contracts its index promises. */
 interface FixtureEdgeEnds {
   from: string;
@@ -50,10 +48,6 @@ function edge(id: string, type: string, { from, to, count }: FixtureEdgeEnds): S
   }
 
   return built;
-}
-
-export function createField(id: string, name = id) {
-  return { id, name, type: 'string' };
 }
 
 /** A queue message of a fixture; `extra` is what else its record holds. */
@@ -76,11 +70,11 @@ export function http(id: string, extra: Record<string, unknown> = {}): Contract 
 export function contractsSchema(): SchemaFile {
   return blankSchema({
     nodes: [
-      node('order', NODE_TYPE.service),
-      node('billing', NODE_TYPE.service),
-      node('pay', NODE_TYPE.service),
-      node('orders', NODE_TYPE.queue),
-      node('audit', NODE_TYPE.queue),
+      createNode('order', NODE_TYPE.service),
+      createNode('billing', NODE_TYPE.service),
+      createNode('pay', NODE_TYPE.service),
+      createNode('orders', NODE_TYPE.queue),
+      createNode('audit', NODE_TYPE.queue),
     ],
     edges: [
       edge('out', EDGE_TYPE.async, { from: 'order', to: 'orders', count: 1 }),
@@ -181,3 +175,5 @@ export function readyDoc(store: EditorStore): ContractsFile {
 export function contractsOfEdge(store: EditorStore, edgeId: string): Record<string, unknown>[] {
   return (readyDoc(store).edges[edgeId] ?? []) as Record<string, unknown>[];
 }
+
+export type EditorSnapshot = ReturnType<EditorStore['getState']>;

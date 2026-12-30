@@ -6,14 +6,8 @@ import type { ModelOpErrorCode } from '@/common/types/model/operation-error';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { ModelError, addEdge, addNode, moveNodes, removeEdges, removeNodes } from '@/model/ops';
 import { parseSchemaFile, serializeSchema } from '@/storage/serialization';
-import {
-  ajvText,
-  mustParseSchema,
-  readFixture,
-  selfLoopEdgeIds,
-  subtreeOf,
-  type Doc,
-} from './support';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { ajvText, mustParseSchema, readFixture, selfLoopEdgeIds, subtreeOf } from './support';
 
 function fullText() {
   return readFixture('good', 'chat-full.schema.json');
@@ -283,8 +277,8 @@ describe('П6: отрицательные случаи и неизменност
 });
 
 describe('П6: раскладка не переживает свой элемент и при чтении файла', () => {
-  const orphaned = (patch: (editedDraft: Doc) => void): string => {
-    const doc = JSON.parse(readFixture('good', 'chat-overview.schema.json')) as Doc;
+  const orphaned = (patch: (editedDraft: RawRecord) => void): string => {
+    const doc = JSON.parse(readFixture('good', 'chat-overview.schema.json')) as RawRecord;
 
     patch(doc);
 

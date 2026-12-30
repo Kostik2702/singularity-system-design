@@ -3,7 +3,7 @@
 // what happens when that write is refused, and what the writer of the session does meanwhile.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
-import { CONTRACTS_PATH_X, edited, createStage, until } from './stage';
+import { CONTRACTS_PATH_X, edited, createStage, waitUntil, expectSaved } from './stage';
 import type { Stage } from './stage';
 import {
   FORWARD,
@@ -20,12 +20,6 @@ import {
 } from './move';
 
 afterEach(() => vi.useRealTimers());
-
-function saved(stage: Stage) {
-  expect(stage.error()).toBeUndefined();
-  expect(stage.status()).toBe('saved');
-  expect(stage.open().persistence.hasUnsavedChanges()).toBe(false);
-}
 
 const ACTS: Record<string, (stage: Stage) => Promise<unknown>> = {
   'renames X': (stage) => stage.session.rename(SCHEMA_X.id, 'New'),
@@ -48,7 +42,7 @@ describe.each([false, true])('S-39 the entry of X is brought back, autosave %s',
     expect(await ACTS[name]!(stage)).toEqual({ ok: true });
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(doc);
-    saved(stage);
+    expectSaved(stage);
     expect(stage.open().schemaId).toBe(
       name === 'creates a schema' ? await created(stage) : SCHEMA_X.id,
     );
@@ -147,7 +141,7 @@ describe('the contracts are refused (K-8)', () => {
       const from = stage.storage.log.length;
 
       await stage.save();
-      saved(stage);
+      expectSaved(stage);
       expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(docOf(stage));
       expect(writesOf(stage, SCHEMA_X.file, from)).toBe(0);
     },
@@ -166,7 +160,7 @@ describe('the contracts are refused (K-8)', () => {
     expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(2);
     expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(doc);
     expect(stage.open().schemaId).toBe(await created(stage));
-    saved(stage);
+    expectSaved(stage);
   });
 
   it('after "Don’t save" of the sheet: the new schema is made, X stays with both edits unsaved, then is saved', async () => {
@@ -178,7 +172,7 @@ describe('the contracts are refused (K-8)', () => {
     stage.move(40);
     const making = stage.session.create('New');
 
-    await until(() => expect(stage.question()).not.toBeNull());
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
     stage.session.answerLeave('discard');
     expect(await making).toEqual({ ok: true });
     expect(await created(stage)).toBeDefined();
@@ -189,7 +183,7 @@ describe('the contracts are refused (K-8)', () => {
     // and the hold of the answer is off: the next save writes both
     stage.storage.mend();
     await stage.save();
-    saved(stage);
+    expectSaved(stage);
     expect((await stage.nodeOnDisk()).x).toBe(40);
     expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(docOf(stage));
     expect(await stage.session.create('New 2')).toEqual({ ok: true });
@@ -205,7 +199,7 @@ describe('the contracts are refused (K-8)', () => {
     stage.move(40);
     const making = stage.session.create('New');
 
-    await until(() => expect(stage.question()).not.toBeNull());
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
     stage.session.answerLeave('discard');
     expect(await making).toEqual({ ok: true });
     expect(stage.open().schemaId).toBe(await created(stage));
@@ -240,7 +234,7 @@ describe('a save begins while they are written', () => {
       expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(1);
       gate.go();
       await Promise.all([renaming, saving]);
-      await until(() => expect(stage.status()).toBe('saved'));
+      await waitUntil(() => expect(stage.status()).toBe('saved'));
       expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(2);
       expect(await stage.titleOnDisk()).toBe('second');
       expect(await stage.copies()).toEqual([]);
@@ -273,7 +267,7 @@ describe('a save begins while they are written', () => {
     stage.storage.mend();
     await stage.world.put(CONTRACTS_PATH_X, mine('theirs'));
     await stage.save();
-    saved(stage);
+    expectSaved(stage);
     expect(await stage.titleOnDisk()).toBe('second');
     const copies = await stage.copies();
 
@@ -295,7 +289,7 @@ describe('a save begins while they are written', () => {
 
     gate.go();
     await Promise.all([saving, renaming]);
-    saved(stage);
+    expectSaved(stage);
     expect((await stage.nodeOnDisk()).x).toBe(40);
     expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(docOf(stage));
     expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(1);
@@ -335,7 +329,7 @@ describe('nothing to bring: not a call more', () => {
     await stage.session.rename(SCHEMA_Z.id, 'New');
     expect(stage.open().persistence.hasSettledContracts()).toBe(false);
     await stage.save();
-    saved(stage);
+    expectSaved(stage);
     expect(await stage.titleOnDisk()).toBe('unsaved');
   });
 });
@@ -356,7 +350,7 @@ describe('the view of the contracts is left while they are written', () => {
     expect(stage.status()).toBe('error');
     stage.storage.mend();
     await stage.save();
-    saved(stage);
+    expectSaved(stage);
     expect(await stage.titleOnDisk()).toBe('loaded');
   });
 
@@ -383,7 +377,7 @@ describe('the view of the contracts is left while they are written', () => {
     const from = stage.storage.log.length;
 
     await stage.save();
-    saved(stage);
+    expectSaved(stage);
     expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(doc);
     expect(writesOf(stage, SCHEMA_X.file, from)).toBe(0);
   });

@@ -1,6 +1,7 @@
 // A palette type, a link or a field worked on by the very press that began a creation; X is open, Z is new.
 // The rest needs the real mouse: tests/e2e/save/create-gesture.spec.ts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { advanceTime } from '@/storage/testing/tasks';
 import { OF_SCHEMA_Z, guardOf, takeOut } from './move';
 import { CONTRACTS_PATH_X, edited } from './stage';
 import {
@@ -20,10 +21,6 @@ import {
   unsaved,
 } from './create-edit';
 import type { Stage } from './create-edit';
-
-function pass(ms: number) {
-  return vi.advanceTimersByTimeAsync(ms);
-}
 
 function send(type: string) {
   return document.dispatchEvent(new Event(type, { bubbles: true }));
@@ -54,7 +51,7 @@ afterEach(async () => {
   dropped();
   mouse.move(0);
   mouse.release();
-  await pass(10);
+  await advanceTime(10);
   vi.useRealTimers();
 });
 
@@ -122,16 +119,16 @@ describe('S-9 the end of the drag got lost', () => {
     const done = stage.session.create('new');
 
     press.dragged();
-    await pass(3000);
+    await advanceTime(3000);
     expect(await stage.world.has(NEW), 'Z is on the disk already').toBe(true);
     expect([openName(stage), busy(stage)]).toEqual(['x', true]);
 
     mouse.move(0);
-    await pass(10);
+    await advanceTime(10);
     expect(await done).toEqual({ ok: true });
     expect([openName(stage), busy(stage), types(stage)]).toEqual(['new', false, []]);
     stage.session.leave();
-    await pass(10);
+    await advanceTime(10);
     expect(stage.onLeave).toHaveBeenCalledTimes(1);
   });
 
@@ -141,13 +138,13 @@ describe('S-9 the end of the drag got lost', () => {
 
     void stage.session.create('new');
     press.dragged();
-    await pass(50);
+    await advanceTime(50);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
     stage.session.leave();
-    await pass(2000);
+    await advanceTime(2000);
     expect([openName(stage), stage.onLeave.mock.calls.length]).toEqual(['x', 0]);
     mouse.move(0);
-    await pass(10);
+    await advanceTime(10);
     expect(stage.onLeave).toHaveBeenCalledTimes(1);
   });
 
@@ -157,12 +154,12 @@ describe('S-9 the end of the drag got lost', () => {
 
     void stage.session.create('new');
     press.dragged();
-    await pass(1500);
+    await advanceTime(1500);
     send('drop');
     expect(choose(stage)).toBe(true);
-    await pass(20);
+    await advanceTime(20);
     mouse.move(0);
-    await pass(10);
+    await advanceTime(10);
     expect([openName(stage), busy(stage), types(stage)]).toEqual(['new', false, ['queue']]);
   });
 
@@ -172,17 +169,17 @@ describe('S-9 the end of the drag got lost', () => {
 
     void stage.session.create('new');
     press.dragged();
-    await pass(50);
+    await advanceTime(50);
     const { guard, close } = guardOf(stage);
     const closing = close();
 
-    await pass(5500);
+    await advanceTime(5500);
     expect(guard.getState().open).toBe(true);
     guard.answer('wait');
-    await pass(3000);
+    await advanceTime(3000);
     expect(openName(stage)).toBe('x');
     mouse.move(0);
-    await pass(10);
+    await advanceTime(10);
     await closing.done;
     expect(closing.stopped()).toBe(false);
     expect([openName(stage), busy(stage)]).toEqual(['new', false]);
@@ -196,16 +193,16 @@ describe('S-9 the end of the drag got lost', () => {
 
       void stage.session.create('new');
       press.dragged();
-      await pass(50);
+      await advanceTime(50);
       mouse.move(0);
-      await pass(10);
+      await advanceTime(10);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       const done =
         next === 'create'
           ? stage.session.create('next')
           : stage.session.rename(stage.open().schemaId, 'next');
 
-      await pass(10);
+      await advanceTime(10);
       expect(await done).toEqual({ ok: true });
       expect([busy(stage), types(stage)]).toEqual([false, []]);
       expect((await listed(stage)).filter((title) => title === 'next')).toHaveLength(1);
@@ -221,9 +218,9 @@ describe('the press that is held while the creation or the renaming goes on', ()
     void stage.session.create('new');
     mouse.release();
     mouse.press();
-    await pass(900);
+    await advanceTime(900);
     expect(openName(stage)).toBe('x');
-    await pass(300);
+    await advanceTime(300);
     expect([openName(stage), busy(stage)]).toEqual(['new', false]);
   });
   it('a second press after the first is let go: Z does not open under it, however fast the disk is', async () => {
@@ -234,15 +231,15 @@ describe('the press that is held while the creation or the renaming goes on', ()
 
     vi.useFakeTimers();
     mouse.release();
-    await pass(10);
+    await advanceTime(10);
     mouse.press();
     mouse.move();
     go();
-    await pass(500);
+    await advanceTime(500);
     expect([openName(stage), busy(stage)]).toEqual(['x', true]);
     expect(choose(stage)).toBe(true);
     mouse.release();
-    await pass(10);
+    await advanceTime(10);
     expect([openName(stage), types(stage)]).toEqual(['new', ['queue']]);
   });
   it('the right button pressed beside the left one: Z waits for both', async () => {
@@ -252,12 +249,12 @@ describe('the press that is held while the creation or the renaming goes on', ()
     void stage.session.create('new');
     mouse.move();
     mouse.more(3);
-    await pass(2000);
+    await advanceTime(2000);
     mouse.less(2);
-    await pass(2000);
+    await advanceTime(2000);
     expect(openName(stage)).toBe('x');
     mouse.release();
-    await pass(10);
+    await advanceTime(10);
     expect(openName(stage)).toBe('new');
   });
   it('a renaming by a press outside: the drag is waited for, the type goes to X once', async () => {
@@ -266,12 +263,12 @@ describe('the press that is held while the creation or the renaming goes on', ()
 
     void stage.session.rename(SCHEMA_X.id, 'renamed');
     press.dragged();
-    await pass(4000);
+    await advanceTime(4000);
     expect(busy(stage)).toBe(true);
     send('drop');
     expect(choose(stage)).toBe(true);
     send('dragend');
-    await pass(10);
+    await advanceTime(10);
     expect(await listed(stage)).toContain('renamed');
     expect([busy(stage), types(stage)]).toEqual([false, [...OF_X, 'queue']]);
   });
@@ -287,7 +284,7 @@ it('S-5 a type chosen while X is written before the creation goes to Z', async (
     isKept = choose(stage);
   });
   void stage.session.create('new');
-  await pass(50);
+  await advanceTime(50);
   expect(isKept).toBe(true);
   expect([openName(stage), types(stage)]).toEqual(['new', ['queue']]);
   expect((await onDisk(stage)).place).toEqual(MOVED_PLACE);
@@ -304,16 +301,16 @@ it('S-15 autosave, every write of X is refused: asked once, at the release; "Sav
   const done = stage.session.create('new');
 
   press.dragged();
-  await pass(1200);
+  await advanceTime(1200);
   expect([asked(), openName(stage)]).toEqual([0, 'x']);
   send('drop');
   expect(choose(stage)).toBe(true);
   send('dragend');
-  await pass(10);
+  await advanceTime(10);
   expect(asked()).toBe(1);
   stage.storage.mend();
   stage.session.answerLeave('save');
-  await pass(50);
+  await advanceTime(50);
   expect(await done).toEqual({ ok: true });
   expect([openName(stage), types(stage), asked()]).toEqual(['new', ['queue'], 1]);
   expect((await onDisk(stage)).place).toEqual(MOVED_PLACE);
@@ -333,7 +330,7 @@ it.each([
   void stage.session.create('new');
   act(stage);
   mouse.release();
-  await pass(10);
+  await advanceTime(10);
   const shouldStay = _ === 'an edit of the sheet';
 
   expect(asked()).toBe(shouldStay ? 0 : 1);
@@ -344,7 +341,7 @@ it.each([
 
   expect([openName(stage), busy(stage), unsaved(stage)]).toEqual(['x', false, true]);
   expect(await listed(stage)).toContain('new');
-  await pass(5000);
+  await advanceTime(5000);
   expect(stage.status()).toBe('error');
 });
 
@@ -413,13 +410,13 @@ describe('S-17 Z did not open: the type is nowhere and does not come up at the n
 
     expect(choose(stage)).toBe(true);
     mouse.release();
-    await pass(10);
+    await advanceTime(10);
 
     if (row.reply) {
       stage.session.answerLeave(row.reply);
     }
 
-    await pass(50);
+    await advanceTime(50);
     expect((await done).ok).toBe(false);
     expect(stage.open()).toBe(opened);
     expect(types(stage)).toEqual(OF_X);
@@ -437,13 +434,13 @@ describe('S-17 Z did not open: the type is nowhere and does not come up at the n
     await row.mend(stage);
     await stage.world.put(MANIFEST, manifest);
     void stage.session.create('new');
-    await pass(10);
+    await advanceTime(10);
 
     if (stage.question()) {
       stage.session.answerLeave('discard');
     }
 
-    await pass(50);
+    await advanceTime(50);
     expect([openName(stage), types(stage)]).toEqual(['new', []]);
   });
 });
@@ -458,7 +455,7 @@ it('S-19 Z is made, X stays because its contracts are not written: the type is n
   void stage.session.create('new');
   expect(choose(stage)).toBe(true);
   mouse.release();
-  await pass(50);
+  await advanceTime(50);
   expect(stage.open()).toBe(opened);
   expect(types(stage)).toEqual(OF_X);
   expect(await listed(stage)).toContain('new');
@@ -467,13 +464,13 @@ it('S-19 Z is made, X stays because its contracts are not written: the type is n
 
   stage.storage.mend();
   void stage.session.create('next');
-  await pass(10);
+  await advanceTime(10);
 
   if (stage.question()) {
     stage.session.answerLeave('save');
   }
 
-  await pass(50);
+  await advanceTime(50);
   expect([openName(stage), types(stage)]).toEqual(['next', []]);
 });
 
@@ -552,7 +549,7 @@ describe('S-26, S-30 the journal of the storage', () => {
 
     vi.useFakeTimers();
     act(stage);
-    await pass(3000);
+    await advanceTime(3000);
     expect(stage.calls()).toEqual(calls);
     expect(types(stage)).toEqual(shown);
   });
@@ -571,11 +568,11 @@ describe('S-26, S-30 the journal of the storage', () => {
 
       void stage.session.create('new');
       press.dragged();
-      await pass(500);
+      await advanceTime(500);
       send('drop');
       expect(choose(stage)).toBe(true);
       send('dragend');
-      await pass(3000);
+      await advanceTime(3000);
       const before = isOther ? sheetWriteLog(SCHEMA_X.file) : [];
 
       expect(stage.calls()).toEqual([...before, ...CREATE, ...sheetWriteLog(NEW)]);
@@ -633,9 +630,9 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
     mouse.press();
     const done = stage.session.rename(SCHEMA_X.id, 'renamed');
 
-    await pass(ms);
+    await advanceTime(ms);
     mouse.release();
-    await pass(1500);
+    await advanceTime(1500);
     expect(await done).toEqual({ ok: true });
     expect(count()).toBeGreaterThan(1);
     expect(busy(stage)).toBe(false);
@@ -649,9 +646,9 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
 
     mouse.press();
     void stage.session.create('new');
-    await pass(5);
+    await advanceTime(5);
     mouse.release();
-    await pass(1500);
+    await advanceTime(1500);
     expect(count()).toBeGreaterThan(2);
     expect([openName(stage), busy(stage), types(stage)]).toEqual(['new', false, queues(count())]);
     expect(await typesIn(stage, SCHEMA_X.file)).toEqual(OF_X);
@@ -675,7 +672,7 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
 
       choose(stage);
       mouse.release();
-      await pass(100);
+      await advanceTime(100);
       stop();
       expect(accepted).toBeGreaterThan(0);
       expect(await done).toMatchObject({ ok: false });
@@ -698,7 +695,7 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
         void stage.session.create('new');
       }
 
-      await pass(200);
+      await advanceTime(200);
       expect(busy(stage)).toBe(false);
       expect(types(stage)).not.toContain('queue');
       expect(await typesIn(stage, SCHEMA_X.file)).toEqual(OF_X);
@@ -715,18 +712,18 @@ describe('FR-11 the window is closed right after a renaming by a press outside',
 
       mouse.press();
       void stage.session.rename(SCHEMA_X.id, 'renamed');
-      await pass(100);
+      await advanceTime(100);
       expect(choose(stage), 'the write is over, the button is still down').toBe(true);
       const closing = close();
 
       mouse.release();
-      await pass(100);
+      await advanceTime(100);
 
       if (!isAutosaveOn) {
         expect(guard.getState().open).toBe(true);
         expect(types(stage)).toEqual([...OF_X, 'queue']);
         guard.answer('save');
-        await pass(100);
+        await advanceTime(100);
       }
 
       await closing.done;
@@ -765,17 +762,17 @@ describe('FR-7 no autosave, the press that began the creation went to "Save"', (
     });
     mouse.press();
     void stage.session.create('new');
-    await pass(400);
+    await advanceTime(400);
     expect([asked(), openName(stage)]).toEqual([0, 'x']);
     mouse.release();
     void stage.open().persistence.save();
-    await pass(ms + 500);
+    await advanceTime(ms + 500);
     expect(asked()).toBe(questionsAsked);
 
     if (refused) {
       expect([openName(stage), unsaved(stage)]).toEqual(['x', true]);
       stage.session.answerLeave('discard');
-      await pass(100);
+      await advanceTime(100);
       expect((await onDisk(stage)).place).toEqual(START_PLACE);
     } else {
       expect((await onDisk(stage)).place).toEqual(MOVED_PLACE);

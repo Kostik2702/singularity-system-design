@@ -3,12 +3,13 @@
 // Flow 3 are empty. Real mouse and keys, the `dev` build with StrictMode.
 import { expect, test, type Page } from '@playwright/test';
 import { selectEdge, viewOf } from '@tests/e2e/contracts/support/world';
-import { edges } from '@tests/e2e/editor/support';
+import { edges, bendHandles } from '@tests/e2e/editor/support';
+import type { Point } from '@/common/types/canvas/point';
+import { anyDialog, alertOf } from '@tests/e2e/shared/locators';
 import {
   answer,
   centre,
   countDialogs,
-  dialogs,
   disk,
   emptySpot,
   openName,
@@ -19,10 +20,8 @@ import {
   usable,
   DIAGRAM_ONE,
   DIAGRAM_TWO,
-  type Point,
 } from './gesture-support';
 import {
-  alerts,
   calls,
   exportWindow,
   fileOf,
@@ -35,6 +34,7 @@ import {
   writesOf,
 } from './held-support';
 import { expectState, nodeByName, reloadAndReopen, schemaItem, byTestId } from './support';
+import { schemaRow } from './list-actions';
 
 test.use({ locale: 'en-US' });
 const FLOW_THREE = 'Flow 3';
@@ -51,14 +51,6 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => expect(errors).toEqual([]));
 
 type Thing = 'node' | 'two' | 'bend' | 'link';
-
-function bend(page: Page) {
-  return byTestId(page, 'canvas-waypoint');
-}
-
-function row(page: Page, name: string) {
-  return schemaItem(page, name).getByRole('button').first();
-}
 
 function shiftOf(left: Point, right: Point) {
   return { x: right.x - left.x, y: right.y - left.y };
@@ -121,7 +113,7 @@ async function buildWorld(page: Page, { isAutosaveOn, what }: World): Promise<vo
       });
 
     await page.mouse.click(at.x, at.y);
-    await expect(bend(page)).toHaveCount(1);
+    await expect(bendHandles(page)).toHaveCount(1);
   }
 
   if (what === 'two') {
@@ -142,7 +134,7 @@ function gripOf(page: Page, what: Thing) {
     return centre(page, port as never);
   }
 
-  return centre(page, (what === 'bend' ? bend(page) : nodeByName(page, 'Alpha')) as never);
+  return centre(page, (what === 'bend' ? bendHandles(page) : nodeByName(page, 'Alpha')) as never);
 }
 
 // The button stays down. `on` goes on to `SHIFT` from the point of the grab (a link goes to Beta).
@@ -174,7 +166,7 @@ async function grab(page: Page, what: Thing = 'node', first = 40) {
 
 // From the keyboard, because the mouse is busy.
 async function choose(page: Page, to: string): Promise<void> {
-  const at = to === PROJECTS ? byTestId(page, 'btn-back') : row(page, to);
+  const at = to === PROJECTS ? byTestId(page, 'btn-back') : schemaRow(page, to);
 
   // Enter on the project button does nothing during the first 400 ms of the screen.
   if (to === PROJECTS) {
@@ -235,8 +227,8 @@ async function writesX(page: Page) {
 }
 
 async function quiet(page: Page) {
-  await expect(dialogs(page)).toHaveCount(0);
-  await expect(alerts(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
 }
 
 interface Places {
@@ -257,7 +249,7 @@ async function placesBefore(page: Page, what: Thing): Promise<Places> {
 }
 
 async function expectStillDragged(page: Page, what: Thing, grip: Grip): Promise<void> {
-  const thing = what === 'bend' ? bend(page) : nodeByName(page, 'Alpha');
+  const thing = what === 'bend' ? bendHandles(page) : nodeByName(page, 'Alpha');
   const before = what === 'link' ? null : await centre(page, thing as never);
 
   await grip.on();
@@ -512,7 +504,7 @@ test.describe('S-5: ожидание кончается отпусканием, 
   });
   test('правую нажали над списком схем', async ({ page }) => {
     const gesture = await held(page);
-    const list = (await row(page, FLOW_THREE).boundingBox())!;
+    const list = (await schemaRow(page, FLOW_THREE).boundingBox())!;
 
     await page.mouse.move(list.x + 12, list.y + 60, { steps: 6 });
     await page.mouse.down({ button: 'right' });
@@ -813,7 +805,7 @@ test.describe('рядом со сценариями', () => {
       await createWorld(page);
       await nodeByName(page, 'Alpha').click();
       const other = place === 'кнопка шапки' ? 'btn-back' : 'inspector-name';
-      const at = place === 'строка списка' ? row(page, FLOW_THREE) : byTestId(page, other);
+      const at = place === 'строка списка' ? schemaRow(page, FLOW_THREE) : byTestId(page, other);
       const point = await centre(page, at as never);
 
       await page.mouse.move(point.x, point.y);

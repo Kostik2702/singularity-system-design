@@ -25,6 +25,7 @@ import {
   without,
 } from './support';
 import type { RawEntry, Seed, Window, World } from './support';
+import { dropSchemaXEntry } from './edits';
 
 // the fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
@@ -83,13 +84,8 @@ function added(before: Record<string, string>, after: Record<string, string>): s
   return Object.keys(after).filter((key) => !(key in before));
 }
 
-/** Another writer deleted X: its entry and, unless told, its files. */
-function dropEntryOfX(world: World): Promise<unknown> {
-  return world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
-}
-
 async function xGone(world: World): Promise<void> {
-  await dropEntryOfX(world);
+  await dropSchemaXEntry(world);
 
   for (const file of OF_Y) {
     await world.remove(file);
@@ -349,7 +345,7 @@ describe.each<Kind>(['memory', 'tauri adapter', 'disk'])(
       const world = await createWorld(kind);
       const one = await world.open();
 
-      await dropEntryOfX(world);
+      await dropSchemaXEntry(world);
       await world.put(
         SCHEMA_X.file,
         toJsonText({ ...schemaOf(SCHEMA_X.id, 'x'), formatVersion: 2 }),
@@ -689,7 +685,7 @@ describe('S-29 the entry is gone and the file cannot be read: io, no second copy
       {
         name: 'x.json',
         arrange: async (world, one) => {
-          await dropEntryOfX(world);
+          await dropSchemaXEntry(world);
           one.storage.break('readBytes', SCHEMA_X.file);
           one.storage.break('readText', SCHEMA_X.file);
         },
@@ -749,7 +745,7 @@ it.each<[string, string]>([
     const world = await memoryWorld();
     const one = await world.open();
 
-    await dropEntryOfX(world);
+    await dropSchemaXEntry(world);
     await world.put(SCHEMA_X.file, content);
     const before = await world.snap();
 

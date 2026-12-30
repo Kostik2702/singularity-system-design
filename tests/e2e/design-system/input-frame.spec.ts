@@ -2,6 +2,7 @@
 // recorded before the change. See docs/code/testing.md, "tests/e2e/design-system".
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
+import type { RgbColor } from '@tests/e2e/shared/types';
 import {
   CONTROLS,
   OLD,
@@ -12,7 +13,6 @@ import {
   openPlace,
   turnOff,
   type Place,
-  type Rgb,
 } from './input-frame-support';
 import { THEMES, item } from './support';
 
@@ -217,7 +217,7 @@ for (const theme of THEMES) {
     test('S-4 выбранный сегмент: фон и текст прежние', async ({ page }) => {
       await openPlace(page, 'settings', theme);
       const segment = byTestId(page, 'settings-theme').getByRole('radio', { checked: true });
-      const onAccent: Rgb = theme === 'dark' ? [0x0e, 0x16, 0x22] : [255, 255, 255];
+      const onAccent: RgbColor = theme === 'dark' ? [0x0e, 0x16, 0x22] : [255, 255, 255];
       const look = async () => {
         const { own, color } = await lookOf(segment);
 

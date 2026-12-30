@@ -12,6 +12,7 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
+import { holdManifestWrite } from './test-support';
 
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();
@@ -74,10 +75,6 @@ async function open() {
   return { ...world, ...view };
 }
 
-function holdManifest(storage: ScriptedStorage) {
-  return storage.hold('writeText', (path) => path.endsWith('/project.json'));
-}
-
 function rows() {
   return screen.getAllByTestId('schema-item').map((element) => element.textContent);
 }
@@ -103,7 +100,7 @@ type World = Awaited<ReturnType<typeof open>>;
 
 /** "+", Enter, with the write of `project.json` held: "Diagram 3" is being created. */
 async function creating({ storage, user }: World) {
-  const write = holdManifest(storage);
+  const write = holdManifestWrite(storage);
 
   await user.click(screen.getByTestId('create-schema'));
   await user.keyboard('{Enter}');
@@ -320,7 +317,7 @@ describe('the second "+" during a creation (SSD-905)', () => {
 
   it('the second click of a double one is not a second "+" (G-35)', async () => {
     const world = await open();
-    const write = holdManifest(world.storage);
+    const write = holdManifestWrite(world.storage);
 
     await world.user.dblClick(screen.getByTestId('create-schema'));
     await act(() => write.reached);

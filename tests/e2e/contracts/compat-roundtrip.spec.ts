@@ -31,7 +31,8 @@ import {
   tokenWorld,
   UNDO,
 } from '@tests/fixtures/contracts/two-files';
-import { enterContracts, fileText, http, openWorld, selectEdge, type World } from './support/world';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { enterContracts, fileText, openWorld, selectEdge, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 
@@ -43,7 +44,7 @@ function withId(text: string, id: string): string {
   return text.replace('"id": "sch_v010"', `"id": "${id}"`);
 }
 
-const GHOST = http('c_ghost', { title: 'Ghost call', method: 'DELETE', path: '/ghost' });
+const GHOST = createHttpEntry('c_ghost', { title: 'Ghost call', method: 'DELETE', path: '/ghost' });
 
 /** Written into the snapshot so that it survives a reload of the page. */
 async function seed(page: Page, path: string, text: string): Promise<void> {

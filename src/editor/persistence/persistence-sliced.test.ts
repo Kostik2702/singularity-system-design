@@ -7,6 +7,7 @@ import { blankSchema } from '@/model/fixtures';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, saveContracts } from '@/storage/projects';
 import { serializeContracts } from '@/storage/serialization';
+import { mockSlowClock } from '@/storage/testing/clock';
 import { createPersistence } from './persistence';
 
 // An edit made while the sliced write of the contracts waits (the page has the thread back) must not be marked saved;
@@ -126,20 +127,9 @@ async function setup() {
   };
 }
 
-/** Every read of the clock moves it by 10 ms: each entry of `edges` fills a slice. */
-function slowClock(): void {
-  let now = 0;
-
-  vi.spyOn(performance, 'now').mockImplementation(() => {
-    now += 10;
-
-    return now;
-  });
-}
-
 describe('a sliced write of the contracts and the revision of the part', () => {
   it('an edit while the page has the thread back: the first write does not mark the part, the repeated one does', async () => {
-    slowClock();
+    mockSlowClock();
     const {
       storage,
       contractsPath,
@@ -178,7 +168,7 @@ describe('a sliced write of the contracts and the revision of the part', () => {
   });
 
   it('no edit during the write: the part is marked saved (the guard does not fire on the normal path)', async () => {
-    slowClock();
+    mockSlowClock();
     const { storage, contractsPath, persistence, marked, schemaId } = await setup();
     let yields = 0;
 

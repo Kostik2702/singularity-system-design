@@ -3,7 +3,8 @@
 // fill under letters from screenshot pixels. See docs/code/testing.md, "tests/e2e/design-system".
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openEmptySheet, place, selectNode, byTestId } from '@tests/e2e/editor/support';
-import { THEMES, forceColors, item, openGallery, tabTo, type Theme } from './support';
+import type { ThemeChoice, ScreenRect, RgbColor } from '@tests/e2e/shared/types';
+import { THEMES, forceColors, item, openGallery, tabTo } from './support';
 
 const SCALE = 2;
 
@@ -46,19 +47,12 @@ function styleOf(element: Locator, pseudo?: string) {
   }, pseudo);
 }
 
-interface Rect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-async function boxOf(element: Locator): Promise<Rect> {
+async function boxOf(element: Locator): Promise<ScreenRect> {
   return (await element.boundingBox())!;
 }
 
 /** The letters themselves, which are smaller than the box of the element. */
-function textBox(element: Locator): Promise<Rect> {
+function textBox(element: Locator): Promise<ScreenRect> {
   return element.evaluate((node) => {
     const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
     let text = walker.nextNode();
@@ -76,16 +70,15 @@ function textBox(element: Locator): Promise<Rect> {
   });
 }
 
-type Rgb = [number, number, number];
 interface Shot {
-  main(rect: Rect): Promise<Rgb>;
+  main(rect: ScreenRect): Promise<RgbColor>;
   /** in page px */
-  at(x: number, y: number): Promise<Rgb>;
+  at(x: number, y: number): Promise<RgbColor>;
 }
 
 async function shoot(page: Page): Promise<Shot> {
   const png = (await page.screenshot({ animations: 'disabled', caret: 'hide' })).toString('base64');
-  const read = (rect: Rect) =>
+  const read = (rect: ScreenRect) =>
     page.evaluate(
       async ([data, box, scale]) => {
         const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
@@ -126,7 +119,7 @@ async function shoot(page: Page): Promise<Shot> {
   };
 }
 
-function near(left: Rgb, right: Rgb) {
+function near(left: RgbColor, right: RgbColor) {
   return left.every((channel, i) => Math.abs(channel - right[i]!) <= 8);
 }
 
@@ -134,7 +127,7 @@ function rgbOf(css: string) {
   return css
     .match(/\d+(\.\d+)?/g)!
     .slice(0, 3)
-    .map(Number) as Rgb;
+    .map(Number) as RgbColor;
 }
 
 /**
@@ -187,7 +180,7 @@ function wrapperOf(page: Page, node: Locator) {
   return page.locator('.react-flow__node').filter({ has: node });
 }
 
-async function openExport(page: Page, theme: Theme) {
+async function openExport(page: Page, theme: ThemeChoice) {
   await openEmptySheet(page);
   await forceColors(page, theme);
   await byTestId(page, 'btn-export').click();
@@ -210,7 +203,7 @@ function dotOf(control: Locator) {
   return circleOf(control).locator('span');
 }
 
-async function openRow(page: Page, theme: Theme) {
+async function openRow(page: Page, theme: ThemeChoice) {
   await openEmptySheet(page);
   await forceColors(page, theme);
   const wrap = byTestId(page, 'schema-item').and(page.locator('[data-active=true]'));
@@ -282,7 +275,7 @@ async function expectNode(page: Page, node: Locator, { isNote }: { isNote: boole
   expect((await styleOf(tile.locator('svg'))).color).toBe(ink);
 }
 
-async function openNode(page: Page, theme: Theme, type: 'service' | 'external' | 'note') {
+async function openNode(page: Page, theme: ThemeChoice, type: 'service' | 'external' | 'note') {
   await openEmptySheet(page);
   const node = await place(page, { type, name: 'Alpha', x: 400, y: 250 });
 
@@ -353,7 +346,7 @@ async function expectGrayOutlinedSegment(
   const shot = await shoot(page);
 
   expect(near(await shot.main(box), rgbOf(await sys(target, 'Canvas'))), 'заливки нет').toBe(true);
-  const edge: Rgb[] = [];
+  const edge: RgbColor[] = [];
 
   for (const offset of [0, 0.5, 1]) {
     edge.push(await shot.at(box.x + box.width / 2, box.y + offset));
@@ -381,7 +374,7 @@ async function placeLinkNodes(page: Page) {
 }
 
 // Pressing a connection point takes the focus off the node, so the focus frame is checked before this step.
-async function startLinkDrag(page: Page, { source, goal }: LinkEnds): Promise<Rect> {
+async function startLinkDrag(page: Page, { source, goal }: LinkEnds): Promise<ScreenRect> {
   await source.hover();
   const sourceBox = await boxOf(source.locator('.react-flow__handle-right'));
   const goalBox = await boxOf(goal);
@@ -409,18 +402,18 @@ async function expectTargetFrame(goal: Locator, fill: string): Promise<void> {
 }
 
 // The frame is painted with `Highlight` over the window colour.
-function paintOver(fill: string, windowColor: Rgb): Rgb {
+function paintOver(fill: string, windowColor: RgbColor): RgbColor {
   const alpha = Number(fill.match(/\d+(\.\d+)?/g)![3] ?? 1);
 
   return rgbOf(fill).map((channel, i) =>
     Math.round(channel * alpha + windowColor[i]! * (1 - alpha)),
-  ) as Rgb;
+  ) as RgbColor;
 }
 
 async function expectInnerFrame(
   shot: Shot,
-  goalBox: Rect,
-  { windowColor, lit }: { windowColor: Rgb; lit: Rgb },
+  goalBox: ScreenRect,
+  { windowColor, lit }: { windowColor: RgbColor; lit: RgbColor },
 ): Promise<void> {
   // a quarter of a side, away from the connection point
   const x = goalBox.x + goalBox.width / 4;
@@ -453,7 +446,7 @@ async function expectInnerFrame(
 async function expectHandleRings(
   shot: Shot,
   goal: Locator,
-  { windowColor, lineColor }: { windowColor: Rgb; lineColor: Rgb },
+  { windowColor, lineColor }: { windowColor: RgbColor; lineColor: RgbColor },
 ): Promise<void> {
   for (const side of ['top', 'right', 'bottom', 'left']) {
     const box = await boxOf(goal.locator(`.react-flow__handle-${side}`));
@@ -576,7 +569,7 @@ for (const theme of THEMES) {
       const shot = await shoot(page);
       const fill = await shot.main(box);
       const window = rgbOf(await sys(node, 'Canvas'));
-      const seen: Rgb[] = [];
+      const seen: RgbColor[] = [];
 
       for (let x = box.x + 16; x < box.x + box.width - 16; x += 1) {
         seen.push(await shot.at(x, box.y + 0.25));

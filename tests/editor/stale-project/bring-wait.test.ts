@@ -15,7 +15,7 @@ import {
 } from './loss';
 import type { Stage } from './loss';
 import { MANIFEST, cancelQuestion, docOf, guardOf } from './move';
-import { until } from './stage';
+import { waitUntil } from './stage';
 
 type Way = 'create' | 'select';
 const WAYS: Way[] = ['create', 'select'];
@@ -105,7 +105,7 @@ async function standing(
 }
 
 function idle(stage: Stage) {
-  return until(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
+  return waitUntil(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
 }
 
 function names(stage: Stage) {
@@ -191,7 +191,7 @@ describe('S-1 the way waits for the return and then ends', () => {
     expect(openIs(stage, old)).toBe('X');
     expect(stage.status()).toBe('saving');
     write.pass();
-    await until(() => expect(openIs(stage, old)).toBe(NEXT[way]));
+    await waitUntil(() => expect(openIs(stage, old)).toBe(NEXT[way]));
     await idle(stage);
     await onDisk(stage);
     expect(stage.question()).toBeNull();
@@ -264,7 +264,7 @@ describe('S-2 the return is refused: X stays open', () => {
 
 describe('S-3 a way out before or after the refusal does not let out silently', () => {
   const asked = async (stage: Stage, old: ReturnType<Stage['open']>) => {
-    await until(() => expect(stage.question()).not.toBeNull());
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
     kept(stage, old);
     expect(stage.onLeave).not.toHaveBeenCalled();
     await cancelQuestion(stage);
@@ -311,7 +311,7 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
     await nap();
     expect(guard.getState().open).toBe(false);
     write.fail();
-    await until(() => expect(guard.getState().open).toBe(true));
+    await waitUntil(() => expect(guard.getState().open).toBe(true));
     kept(stage, old);
     guard.answer('save');
     await closing.done;
@@ -327,7 +327,7 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
     await idle(stage);
     kept(stage, old);
     stage.session.leave();
-    await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+    await waitUntil(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
     expect(stage.question()).toBeNull();
     await onDisk(stage);
   });
@@ -346,7 +346,7 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
 
 describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
   const answered = async (stage: Stage) => {
-    await until(() => expect(stage.question()).not.toBeNull());
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
     expect(stage.question()!.hasHalfSavedLink ?? false).toBe(false);
     stage.session.answerLeave('discard');
   };
@@ -363,7 +363,7 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
       expect(stage.status()).toBe('error');
       go(stage, way);
       await answered(stage);
-      await until(() => expect(openIs(stage, old)).toBe(NEXT[way]));
+      await waitUntil(() => expect(openIs(stage, old)).toBe(NEXT[way]));
       await idle(stage);
       expect(await stage.titleOnDisk()).toBe('loaded');
     },
@@ -388,7 +388,7 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
       }
 
       await answered(stage);
-      await until(() => expect(openIs(stage, old)).not.toBe('X'));
+      await waitUntil(() => expect(openIs(stage, old)).not.toBe('X'));
       await idle(stage);
       expect(openIs(stage, old)).toBe(way === 'create' ? 'schemas/n-2.json' : fixtureY.file);
       expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
@@ -417,7 +417,7 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
       kept(stage, old);
       stage.session.leave();
       await answered(stage);
-      await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+      await waitUntil(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
     },
   );
 });
@@ -455,7 +455,7 @@ describe('S-6 the return and what is begun in the list during the creation', () 
     );
     expect(stage.status()).toBe('saving');
     write.pass();
-    await until(() => expect(stage.status()).toBe('saved'));
+    await waitUntil(() => expect(stage.status()).toBe('saved'));
     await idle(stage);
     expect(openIs(stage, old)).toBe('X');
     await onDisk(stage);
@@ -470,7 +470,7 @@ describe('S-6 the return and what is begun in the list during the creation', () 
     expect(await stage.world.fileOf(SCHEMA_D.id)).toBeUndefined();
     expect(stage.status()).toBe('saving');
     write.fail();
-    await until(() => expect(stage.status()).toBe('error'));
+    await waitUntil(() => expect(stage.status()).toBe('error'));
     await idle(stage);
     kept(stage, old);
     expect(names(stage)).toContain('N');
@@ -515,7 +515,7 @@ describe('S-6 the return and what is begun in the list during the creation', () 
 
     close();
     write.fail();
-    await until(() => expect(stage.status()).toBe('error'));
+    await waitUntil(() => expect(stage.status()).toBe('error'));
     await idle(stage);
     kept(stage, old);
     expect(names(stage)).toContain('N');
@@ -546,7 +546,7 @@ describe('S-7 the return hangs and the window is closed', () => {
       write.pass();
       await closing.done;
       expect(closing.stopped()).toBe(false);
-      await until(() => onDisk(stage));
+      await waitUntil(() => onDisk(stage));
     },
     15000,
   );
@@ -560,7 +560,7 @@ describe('S-8 the way during which nothing returned', () => {
     const old = stage.open();
 
     go(stage, way);
-    await until(() => expect(openIs(stage, old)).toBe(NEXT[way]));
+    await waitUntil(() => expect(openIs(stage, old)).toBe(NEXT[way]));
     expect(calls(stage)).toEqual(
       way === 'create' ? [`writeText ${SHEET_PATH_N}`, `writeText ${MANIFEST}`] : [],
     );
@@ -572,7 +572,7 @@ describe('S-8 the way during which nothing returned', () => {
     go(stage, 'select', () => {
       void stage.save();
     });
-    await until(() => expect(openIs(stage, old)).toBe(fixtureY.file));
+    await waitUntil(() => expect(openIs(stage, old)).toBe(fixtureY.file));
     expect(calls(stage)).toEqual([]);
   });
   it('the sheet is edited, autosave on: X is written before N', async () => {
@@ -581,7 +581,7 @@ describe('S-8 the way during which nothing returned', () => {
 
     stage.move(300);
     go(stage, 'create');
-    await until(() => expect(openIs(stage, old)).toBe(SHEET_PATH_N));
+    await waitUntil(() => expect(openIs(stage, old)).toBe(SHEET_PATH_N));
     expect(calls(stage)).toEqual([
       `writeText ${SCHEMA_X.file}`,
       `writeText ${MANIFEST}`,
@@ -603,9 +603,9 @@ describe('S-11 the return hangs and the next thing is chosen during the choice o
     write.pass();
 
     if (end === 'out') {
-      await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+      await waitUntil(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
     } else {
-      await until(() => expect(openIs(stage, old)).toBe(end));
+      await waitUntil(() => expect(openIs(stage, old)).toBe(end));
     }
 
     expect(stage.question()).toBeNull();
@@ -620,15 +620,15 @@ describe('S-11 the return hangs and the next thing is chosen during the choice o
 
     act(stage);
     write.fail();
-    await until(() => expect(stage.question()).not.toBeNull());
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
     kept2(stage, old);
     expect(stage.onLeave).not.toHaveBeenCalled();
     stage.session.answerLeave('save');
 
     if (end === 'out') {
-      await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+      await waitUntil(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
     } else {
-      await until(() => expect(openIs(stage, old)).toBe(end));
+      await waitUntil(() => expect(openIs(stage, old)).toBe(end));
     }
 
     await onDisk(stage);
@@ -665,7 +665,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
       stage.session.select(fixtureY.id);
     }
 
-    await until(() => expect(openIs(stage, old)).not.toBe('X'));
+    await waitUntil(() => expect(openIs(stage, old)).not.toBe('X'));
     await idle(stage);
     expect(stage.question()).toBeNull();
     await onDisk(stage);
@@ -692,7 +692,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
 
         expect(old.persistence.hasUnsavedChanges()).toBe(false);
         go(stage, way);
-        await until(() => expect(openIs(stage, old)).toBe(NEXT[way]));
+        await waitUntil(() => expect(openIs(stage, old)).toBe(NEXT[way]));
         expect(stage.question()).toBeNull();
         expect(await stage.titleOnDisk()).toBe(end === 'written' ? 't1' : 'loaded');
       }
@@ -778,7 +778,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     await nap();
     expect(openIs(stage, old)).toBe('X');
     write[end]();
-    await until(() => expect(old.persistence.status).toBe(end === 'pass' ? 'saved' : 'error'));
+    await waitUntil(() => expect(old.persistence.status).toBe(end === 'pass' ? 'saved' : 'error'));
     await idle(stage);
 
     if (end === 'pass') {
@@ -817,7 +817,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     });
     await nap();
     write[end]();
-    await until(() => expect(removed).toEqual({ ok: true }));
+    await waitUntil(() => expect(removed).toEqual({ ok: true }));
     await idle(stage);
     await nap();
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
@@ -863,7 +863,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     const { guard, close } = guardOf(stage);
     const closing = close();
 
-    await until(() => expect(guard.getState().open).toBe(true));
+    await waitUntil(() => expect(guard.getState().open).toBe(true));
     guard.answer('discard');
     await closing.done;
     expect(closing.stopped()).toBe(false);
@@ -880,7 +880,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
       void stage.save();
       closing = close();
     });
-    await until(() => expect(guard.getState().open).toBe(true));
+    await waitUntil(() => expect(guard.getState().open).toBe(true));
     kept(stage, old);
     guard.answer('cancel');
     await closing!.done;
@@ -899,7 +899,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
       );
       void stage.save();
     });
-    await until(() => expect(openIs(stage, old)).toBe(NEXT[way]));
+    await waitUntil(() => expect(openIs(stage, old)).toBe(NEXT[way]));
     await idle(stage);
     expect(await stage.titleOnDisk()).toBe('theirs');
     expect(stage.question()).toBeNull();

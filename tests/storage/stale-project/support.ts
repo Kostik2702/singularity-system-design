@@ -20,10 +20,9 @@ import {
   saveSchema,
   setAsideContracts,
 } from '@/storage/projects';
+import { FIRST_DAY, HOLIDAY } from '@/storage/testing/clock';
 
-export const T0 = '2026-01-01T00:00:00.000Z';
-export const T9 = '2026-12-25T10:00:00.000Z';
-export const at = { now: () => new Date(T9) };
+export const at = { now: () => new Date(HOLIDAY) };
 
 export function ok<Value>(
   result: { ok: true; value: Value } | { ok: false; error: unknown },
@@ -476,8 +475,8 @@ export async function makeWorld(
       formatVersion: 1,
       id: 'prj_1',
       name: 'Proj',
-      createdAt: T0,
-      updatedAt: T0,
+      createdAt: FIRST_DAY,
+      updatedAt: FIRST_DAY,
       schemas: seeds.map(({ id, file, name, more }) => ({ id, file, name, ...more })),
     }),
   );

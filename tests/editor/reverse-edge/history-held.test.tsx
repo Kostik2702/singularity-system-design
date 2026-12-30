@@ -24,6 +24,14 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from '@/features/editor/screen/editor-screen';
+import { makeOldDate } from '@/storage/testing/clock';
+import { isContractsPath } from '@/storage/testing/paths';
+import {
+  pressRedoKeys,
+  pressUndoKeys,
+  isSheetUp,
+  expectWaitOver,
+} from '@/features/editor/screen/test-support';
 
 // far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
 const WAIT_LIMIT_MS = 15_000;
@@ -137,15 +145,13 @@ afterEach(() => {
   errors.mockRestore();
 });
 
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
 async function open(contractsText?: string) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
+  const created = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
+  );
   const first = unwrap(
-    await createSchema({ adapter: storage, project: created }, 'Alpha', { now }),
+    await createSchema({ adapter: storage, project: created }, 'Alpha', { now: makeOldDate }),
   );
   const schema = blankSchema({
     id: first.schema.id,
@@ -165,10 +171,10 @@ async function open(contractsText?: string) {
     },
   });
   const savedProject = unwrap(
-    await saveSchema({ adapter: storage, project: first.project }, schema, { now }),
+    await saveSchema({ adapter: storage, project: first.project }, schema, { now: makeOldDate }),
   );
   const second = unwrap(
-    await createSchema({ adapter: storage, project: savedProject }, 'Beta', { now }),
+    await createSchema({ adapter: storage, project: savedProject }, 'Beta', { now: makeOldDate }),
   );
   const project = unwrap(
     await saveSchema(
@@ -186,7 +192,7 @@ async function open(contractsText?: string) {
           edges: { e1: { waypoints: [] } },
         },
       }),
-      { now },
+      { now: makeOldDate },
     ),
   );
   const file: ContractsFile = {
@@ -216,10 +222,6 @@ async function open(contractsText?: string) {
   const schemaPath = storage.join(project.dir, project.manifest.schemas[0]!.file);
 
   return { storage, contractsPath, schemaPath };
-}
-
-function isContractsPath(path: string) {
-  return path.endsWith('.contracts.json');
 }
 
 function button(id: 'btn-undo' | 'btn-redo') {
@@ -278,10 +280,6 @@ function states() {
 
 const HINT = 'Следующий шаг отмены — на схеме. Вернитесь к схеме, чтобы отменить его';
 
-function sheetUp() {
-  return document.querySelector('.react-flow') !== null;
-}
-
 function state() {
   return probe.store!.getState();
 }
@@ -312,29 +310,10 @@ function removeC1() {
   });
 }
 
-function pressUndo() {
-  return fireEvent.keyDown(document, { key: 'z', code: 'KeyZ', ctrlKey: true });
-}
-
-function pressRedo() {
-  return fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
-}
-
 function settle() {
   return act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
   });
-}
-
-/** The wait of that reversal is over: what must not happen after it is looked at only then. */
-async function waitOver(wait: Promise<unknown>) {
-  let isOver = false;
-  const done = () => {
-    isOver = true;
-  };
-
-  void wait.then(done, done);
-  await waitFor(() => expect(isOver, 'the wait of the reversal is over').toBe(true));
 }
 
 /** Two renames (of two nodes: renames of one node in a row are one step), then one undo: a step each way. */
@@ -343,7 +322,7 @@ function stepEachWay() {
   act(() => {
     state().dispatch({ type: 'updateNode', id: 'b', patch: { name: 'W' } });
   });
-  pressUndo();
+  pressUndoKeys();
   expect(names()).toEqual(['Y', 'B']);
   expect(states()).toEqual(['on', 'on']);
 }
@@ -367,16 +346,16 @@ async function enterContracts() {
   await waitFor(() =>
     expect(screen.queryByRole('heading', { level: 1, name: /^Контракты:/ })).not.toBeNull(),
   );
-  await waitFor(() => expect(sheetUp()).toBe(false));
+  await waitFor(() => expect(isSheetUp()).toBe(false));
 }
 
 function back() {
   return waitFor(() => {
-    if (!sheetUp()) {
+    if (!isSheetUp()) {
       fireEvent.keyDown(document, { key: 'Escape' });
     }
 
-    expect(sheetUp()).toBe(true);
+    expect(isSheetUp()).toBe(true);
   });
 }
 
@@ -472,7 +451,7 @@ describe('S-3, S-4, S-9: the contracts view', () => {
     const doc = state().contracts;
 
     fireEvent.click(undo());
-    pressUndo();
+    pressUndoKeys();
     expect(state().contracts).toBe(doc);
     act(() => probe.hold!(false));
     expect(states()).toEqual(['on', 'off']);
@@ -485,10 +464,10 @@ describe('S-3, S-4, S-9: the contracts view', () => {
     const undone = state().contracts;
 
     fireEvent.click(redo());
-    pressRedo();
+    pressRedoKeys();
     expect(state().contracts).toBe(undone);
     act(() => probe.hold!(false));
-    pressRedo();
+    pressRedoKeys();
     expect(states()).toEqual(['on', 'off']);
   });
 
@@ -638,7 +617,7 @@ describe('S-10: another schema does not inherit the wait', () => {
     expect(nameOfSchemaA()).toBe('Z');
     expect(states()).toEqual(['held', 'off']);
     await act(async () => held.release());
-    await waitOver(wait);
+    await expectWaitOver(wait);
     await waitFor(() => expect(nameOfSchemaA()).toBe('BA'));
     expect(states()).toEqual(['off', 'off']);
     setName('BZ');
@@ -743,7 +722,7 @@ describe('S-11: nothing to wait for', () => {
     expect(seen()).toEqual([hinted(UNDO), hinted(REDO)]);
     removeC1();
     expect(seen()).toEqual([UNDO, off(REDO)]);
-    pressUndo();
+    pressUndoKeys();
     expect(seen()).toEqual([hinted(UNDO), REDO]);
   });
 });

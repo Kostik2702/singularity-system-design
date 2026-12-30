@@ -16,9 +16,8 @@ import { fakeAppContext } from '@/features/app-context/test-support';
 import { initI18n } from '@/i18n';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';
+import { ignoreCall } from '@/features/editor/test-support';
 import { SessionView } from './session-view';
-
-function ignore() {}
 
 // What each part of the screen was last given, and how often it was drawn.
 const seen = {
@@ -175,7 +174,7 @@ async function setup() {
 
   render(
     <AppContextProvider value={appContext}>
-      <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={ignore} />
+      <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={ignoreCall} />
     </AppContextProvider>,
   );
 

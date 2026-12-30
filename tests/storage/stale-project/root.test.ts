@@ -6,19 +6,11 @@ import { createTauriStorage } from '@/storage/adapters/tauri';
 import { fake } from '@/storage/adapters/tauri/fake-plugin-fs';
 import { createProject, listProjects } from '@/storage/projects';
 import { createDiskBackend } from '@tests/storage/support';
-import {
-  T0,
-  T9,
-  Tap,
-  SCHEMA_X,
-  SCHEMA_Z,
-  at,
-  makeWorld,
-  memoryWorld,
-  ok,
-  toJsonText,
-} from './support';
+import { FIRST_DAY, FAR_FUTURE_DAY, HOLIDAY } from '@/storage/testing/clock';
+import { Tap, SCHEMA_X, SCHEMA_Z, at, makeWorld, memoryWorld, ok, toJsonText } from './support';
 import type { RawEntry, Window, World } from './support';
+import type { WindowAct } from './edits';
+import { callsOfWindow } from './observe';
 
 // the fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
@@ -79,20 +71,19 @@ function file(root: Root, schemas: readonly object[]): string {
 const ENTRY_X: RawEntry = { id: 'sch_x', file: 'schemas/x.json', name: 'x' };
 const ENTRY_Z: RawEntry = { id: 'sch_z', file: 'schemas/z.json', name: 'z' };
 const BOTH = [ENTRY_X, ENTRY_Z];
-const LATE = '2030-01-01T00:00:00.000Z';
 const MAY = '2025-05-05T00:00:00.000Z';
 
 const OPENED: Root = {
   name: 'Chat',
-  createdAt: T0,
-  updatedAt: T0,
+  createdAt: FIRST_DAY,
+  updatedAt: FIRST_DAY,
   more: { gone: 1, kind: 'text', team: 'old' },
 };
 /** The change of the root by another program: the unknown keys in the order the application writes them. */
 const FOREIGN: Root = {
   name: 'Chat 2',
   createdAt: MAY,
-  updatedAt: LATE,
+  updatedAt: FAR_FUTURE_DAY,
   more: { added: 'yes', big: BIG, kind: { deep: [1] }, team: 'new' },
 };
 
@@ -128,7 +119,7 @@ function rootOf(one: Window): object {
 }
 
 function now(root: Root): Root {
-  return { ...root, updatedAt: T9 };
+  return { ...root, updatedAt: HOLIDAY };
 }
 
 /** The project of the scenarios, open in one window; nothing is changed on the disk yet. */
@@ -156,10 +147,6 @@ function manifest(world: World) {
   return world.get('project.json');
 }
 
-function calls(world: World, one: Window): string[] {
-  return one.storage.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`);
-}
-
 function counts(list: string[]) {
   return [
     list.filter((call) => call === 'readText project.json').length,
@@ -168,15 +155,14 @@ function counts(list: string[]) {
 }
 
 const MADE = 'made by the action';
-const TOUCHED_ENTRY_X = { ...ENTRY_X, updatedAt: T9 };
+const TOUCHED_ENTRY_X = { ...ENTRY_X, updatedAt: HOLIDAY };
 
-type Act = (one: Window) => Promise<{ ok: boolean }>;
 /** The six actions of the ticket and the entries they leave. */
-const SIX: [string, Act, object[]][] = [
+const SIX: [string, WindowAct, object[]][] = [
   [
     'creates a schema',
     (one) => one.create('v'),
-    [...BOTH, { id: MADE, file: 'schemas/v.json', name: 'v', updatedAt: T9 }],
+    [...BOTH, { id: MADE, file: 'schemas/v.json', name: 'v', updatedAt: HOLIDAY }],
   ],
   ['saves X', (one) => one.save(SCHEMA_X.id, 'edit'), [TOUCHED_ENTRY_X, ENTRY_Z]],
   [
@@ -235,7 +221,7 @@ describe('S-1 the action keeps the root of the other program and puts its own da
     await world.remove(SCHEMA_X.file);
     await world.put('project.json', file(FOREIGN, [ENTRY_Z]));
     ok(await one.save(SCHEMA_Z.id, 'edit'));
-    expect(await manifest(world)).toBe(file(now(FOREIGN), [{ ...ENTRY_Z, updatedAt: T9 }]));
+    expect(await manifest(world)).toBe(file(now(FOREIGN), [{ ...ENTRY_Z, updatedAt: HOLIDAY }]));
     expect(rootOf(one)).toStrictEqual(inWindow(now(FOREIGN)));
     expect(one.project.manifest.schemas.map((entry) => entry.id)).toEqual([
       SCHEMA_Z.id,
@@ -310,7 +296,7 @@ describe('S-5 the file of another project does not become the one that is open',
     const { id } = project.manifest;
 
     expect(id).not.toBe('prj_2');
-    const mine: Root = { id, name: 'Chat', createdAt: T9, updatedAt: T9 };
+    const mine: Root = { id, name: 'Chat', createdAt: HOLIDAY, updatedAt: HOLIDAY };
 
     expect(await world.inner.readText('/work/chat-2/project.json')).toBe(file(mine, []));
     expect(project).toStrictEqual({
@@ -414,15 +400,15 @@ describe('S-8 the name and the date of creation are taken as they are', () => {
   });
 });
 
-it.each([LATE, 'не дата', ''])(
+it.each([FAR_FUTURE_DAY, 'не дата', ''])(
   'S-9 the date of the change is that of the action: "%s" on the disk',
   async (updatedAt) => {
     const { world, one } = await opened();
     const near: Root = {
       id: 'prj_n',
       name: 'Near',
-      createdAt: T0,
-      updatedAt: `2027${T0.slice(4)}`,
+      createdAt: FIRST_DAY,
+      updatedAt: `2027${FIRST_DAY.slice(4)}`,
     };
 
     await world.inner.mkdir('/work/near');
@@ -475,7 +461,7 @@ describe('S-10 the root is changed in the middle of the action: the last one is 
         await world.put('project.json', file(last, [{ ...ENTRY_X, file: MOVED }, ENTRY_Z]));
       });
       expect(await act(one)).toMatchObject({ ok: true });
-      expect(counts(calls(world, one))).toEqual([4, 1]);
+      expect(counts(callsOfWindow(world, one))).toEqual([4, 1]);
       expect(await manifest(world)).toBe(
         file(now(last), [{ ...entries[0], file: MOVED }, ENTRY_Z]),
       );
@@ -532,7 +518,7 @@ describe('S-13 the calls to the storage are those of a root nobody changed', () 
 
       await world.put('project.json', file(root, BOTH));
       expect(await act(one)).toMatchObject({ ok: true });
-      lists.push(calls(world, one));
+      lists.push(callsOfWindow(world, one));
     }
 
     expect(lists[1]).toEqual(lists[0]);
@@ -577,7 +563,7 @@ it('S-15 one write keeps the change of the root and that of the entries, the key
       entry,
       other,
       ENTRY_X,
-      { id: MADE, file: 'schemas/v.json', name: 'v', updatedAt: T9 },
+      { id: MADE, file: 'schemas/v.json', name: 'v', updatedAt: HOLIDAY },
     ]),
   );
   // the order by hand, not by the helper that also wrote the file

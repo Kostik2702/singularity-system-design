@@ -19,6 +19,8 @@ import {
   setAutosave,
   startPersistent,
   byTestId,
+  leaveDialog,
+  back,
 } from './support';
 
 // The notice about unsaved changes goes once nothing is unsaved. It is looked up under an open dialog too, where
@@ -34,14 +36,6 @@ function strip(page: Page) {
   return page.locator('[role="alert"]').filter({ hasText: 'Unsaved changes could not be saved' });
 }
 
-function dialog(page: Page) {
-  return byTestId(page, 'leave-dialog');
-}
-
-function back(page: Page) {
-  return page.getByRole('button', { name: /Back to projects/ });
-}
-
 async function refusedAtTheWayOut(page: Page, pathSuffix?: string): Promise<void> {
   if (pathSuffix === undefined) {
     await failNextWrite(page);
@@ -51,7 +45,7 @@ async function refusedAtTheWayOut(page: Page, pathSuffix?: string): Promise<void
 
   await back(page).click();
   await byTestId(page, 'leave-save').click();
-  await expect(dialog(page)).toHaveCount(0);
+  await expect(leaveDialog(page)).toHaveCount(0);
   await expect(strip(page)).toBeVisible();
   await expect(byTestId(page, 'project-row')).toHaveCount(0);
 }
@@ -106,13 +100,13 @@ test('S-3: Ctrl+S under the question of the next way out: the notice goes, the q
 }) => {
   await startRefused(page);
   await back(page).click();
-  await expect(dialog(page)).toBeVisible();
+  await expect(leaveDialog(page)).toBeVisible();
   await expect(strip(page)).toHaveCount(1);
   await page.keyboard.press('ControlOrMeta+s');
   await expect(strip(page)).toHaveCount(0);
-  await expect(dialog(page)).toBeVisible();
+  await expect(leaveDialog(page)).toBeVisible();
   await byTestId(page, 'leave-cancel').click();
-  await expect(dialog(page)).toHaveCount(0);
+  await expect(leaveDialog(page)).toHaveCount(0);
   await expect(byTestId(page, 'title-block')).toBeVisible();
   await expect(strip(page)).toHaveCount(0);
   await expectState(page, 'saved');

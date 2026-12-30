@@ -1,7 +1,7 @@
 // A button held on the sheet while a key confirms a name, a deletion of another schema or a creation, through the
 // session. X is open; Y and Beta are the other schemas, Zulu is created.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { A, CONTRACTS_PATH_X, calm, createWorld, type World } from './support';
+import { A, CONTRACTS_PATH_X, calm, createWorld, type World, nodeNamesOnSheet } from './support';
 import { mountMouse, type Mouse } from './sheet-press';
 
 let mouse: Mouse;
@@ -27,10 +27,6 @@ async function inFile(world: World) {
   return (
     (await world.files.json(CONTRACTS_PATH_X.file)) as { nodes: { name: string }[] }
   ).nodes.map((node) => node.name);
-}
-
-function onSheet(world: World) {
-  return Object.values(world.now().session!.store.getState().schema.nodes).map((node) => node.name);
 }
 
 /** The sheet takes the mouse: it is not shown as unavailable. */
@@ -261,7 +257,7 @@ describe('S-8: autosave off, X is changed, a creation with a node in hand', () =
     await calm();
     expect(sheet(world)).toEqual(['X', false, false]);
     expect(world.now().leaveQuestion).toBeNull();
-    expect(onSheet(world)).toEqual(expect.arrayContaining(['earlier', 'moved']));
+    expect(nodeNamesOnSheet(world)).toEqual(expect.arrayContaining(['earlier', 'moved']));
     expect(world.session.unsavedWork.hasUnsavedChanges()).toBe(true);
     expect(world.names().includes('Zulu')).toBe(isMade);
     expect((await world.onDisk()).includes('Zulu')).toBe(isMade);
@@ -401,7 +397,7 @@ describe('a node removed by a key while a creation is being written (FR-7 of SSD
       .session!.store.getState()
       .dispatch({ type: 'removeNodes', ids: ['n_kept'] });
     // a sheet closed for the keys takes nothing; a held one is live, and X with a change stays
-    expect(onSheet(world).includes('kept')).toBe(!isHeld);
+    expect(nodeNamesOnSheet(world).includes('kept')).toBe(!isHeld);
     gate.release();
     await calm();
 

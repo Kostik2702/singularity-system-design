@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import type { PathAnchor } from '@/common/types/canvas/edge-path';
 import type { EditorStore } from '@/common/types/editor/store';
 import { createEditorStore, EditorProvider } from '@/editor';
+import type { Point } from '@/common/types/canvas/point';
 import { Canvas } from './canvas';
 import { sampleSchema } from './fixtures';
 
@@ -84,4 +85,27 @@ export function withCapturedReactFlow<Module extends object>(
 /** A point on the border of a node, the end of a line of an edge. */
 export function at(x: number, y: number, side: PathAnchor['side']): PathAnchor {
   return { x, y, side };
+}
+
+export function toClientPoint(point: Point) {
+  const [x = 0, y = 0, zoom = 1] = (
+    document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
+  )
+    .split(',')
+    .map(Number);
+
+  return { clientX: point.x * zoom + x, clientY: point.y * zoom + y };
+}
+
+/** An element inside the body of the node, the way the browser lists what lies at a point. */
+export function appendInsideNode(id: string): Element {
+  const body = document.createElement('div');
+
+  body.dataset.nodeId = id;
+  const inner = document.createElement('span');
+
+  body.append(inner);
+  document.body.append(body);
+
+  return inner;
 }

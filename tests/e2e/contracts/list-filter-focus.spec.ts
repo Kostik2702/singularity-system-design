@@ -3,7 +3,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { rows } from '@tests/fixtures/contracts/two-files';
-import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './support/world';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { holdKey } from '@tests/e2e/shared/locators';
+import { AUTH_WORLD, enterContracts, openWorld, selectEdge } from './support/world';
 
 function filter(page: Page) {
   return page.getByRole('searchbox', { name: 'Filter' });
@@ -15,7 +17,7 @@ function row(page: Page, id: string) {
 
 /** the id of a contract is its title */
 async function openList(page: Page, titles: string[], text = ''): Promise<void> {
-  const contracts = titles.map((title, i) => http(title, { title, path: `/p${i}` }));
+  const contracts = titles.map((title, i) => createHttpEntry(title, { title, path: `/p${i}` }));
 
   await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: contracts } });
   await selectEdge(page, 'Web App', 'Auth Service');
@@ -42,15 +44,6 @@ async function expectRows(page: Page, ids: string[]) {
 async function pressInFilter(page: Page, key: string) {
   await page.keyboard.press(key);
   await expect(filter(page)).toBeFocused();
-}
-
-/** a second down without up reaches the browser as an auto-repeat */
-async function hold(page: Page, key: string, repeats: number) {
-  for (let i = 0; i <= repeats; i++) {
-    await page.keyboard.down(key);
-  }
-
-  await page.keyboard.up(key);
 }
 
 for (const [how, clear] of [
@@ -117,7 +110,7 @@ for (const key of ['Backspace', 'Delete']) {
   }) => {
     await openList(page, ['A', 'B', 'C', 'D']);
     await row(page, 'B').focus();
-    await hold(page, key, 5);
+    await holdKey(page, key, 5);
     await expectRows(page, ['A', 'C', 'D']);
     await expect(row(page, 'C')).toBeFocused();
     await expect(byTestId(page, 'contracts-announcement')).toHaveCount(1);
@@ -137,7 +130,7 @@ test('S-10 клавишу держат, пока фокус уходит с по
 }) => {
   await openList(page, ['Login', 'Logout', 'Users'], 'logi');
   await row(page, 'Login').focus();
-  await hold(page, 'Backspace', 10);
+  await holdKey(page, 'Backspace', 10);
   await expect(filter(page)).toBeFocused();
   // control: the repeats reached the field and erased its text
   await expect(filter(page)).toHaveValue('');

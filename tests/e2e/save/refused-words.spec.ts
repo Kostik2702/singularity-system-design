@@ -13,7 +13,8 @@ import {
   requestClose,
   serveBuilt,
 } from '@tests/e2e/platform/support';
-import { alerts, expectState, saveButton, schemaItem, byTestId } from './support';
+import { alertOf } from '@tests/e2e/shared/locators';
+import { expectState, saveButton, schemaItem, byTestId } from './support';
 import { destroyed } from './foreign-support';
 
 const ROOT = '/home/user/Documents/singularity-system-design';
@@ -245,7 +246,7 @@ for (const language of LANGUAGES) {
 
       await refuse(page, schemaPath, contractsPath);
       await nudge(page);
-      await expect(alerts(page)).toContainText(
+      await expect(alertOf(page)).toContainText(
         `${TEXTS[language].barSchema} ${TEXTS[language].reason}${schemaPath}`,
         {
           timeout: 10_000,
@@ -261,7 +262,7 @@ for (const language of LANGUAGES) {
       await refuse(page);
       await saveButton(page).click();
       await expectState(page, 'saved');
-      await expect(alerts(page)).toHaveCount(0);
+      await expect(alertOf(page)).toHaveCount(0);
       expect((await diskFiles(page))[contractsPath]).toContain('/changed');
       await expectFakeComplete(page);
     });

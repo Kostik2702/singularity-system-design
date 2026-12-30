@@ -11,7 +11,7 @@ import {
   calibrate,
   median,
   pooledMedian,
-  settle,
+  nextTwoFrames,
   simSlowdown,
   speedProbeParts,
   startLongTasks,
@@ -58,7 +58,7 @@ export async function measure(
   const startedAt = Date.now();
 
   await act();
-  await settle(page);
+  await nextTwoFrames(page);
   const ms = Date.now() - startedAt;
   const busy = (await busyMs(cdp)) - baseline;
   const longs = await stopLongTasks(page, 'keep');
@@ -146,15 +146,15 @@ async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
     await page.keyboard.type('w');
   }
 
-  await settle(page);
+  await nextTwoFrames(page);
   const busy: number[] = [];
 
   for (let i = 0; i < REFERENCE_PRESSES; i++) {
-    await settle(page);
+    await nextTwoFrames(page);
     const baseline = await busyMs(cdp);
 
     await page.keyboard.type('w');
-    await settle(page);
+    await nextTwoFrames(page);
     busy.push((await busyMs(cdp)) - baseline);
   }
 
@@ -421,4 +421,9 @@ export async function putPair(
   const openLog = await takeLog(page);
 
   return { pair, schemaId, schemaPath, contractsPath, openLog };
+}
+
+export async function backToFullSheet(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });
 }

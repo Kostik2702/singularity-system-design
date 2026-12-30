@@ -1,5 +1,7 @@
 // See docs/code/testing.md, "tests/e2e/export: theme of the PNG".
 import { expect, test, type Page } from '@playwright/test';
+import type { ThemeChoice, RgbColor } from '@tests/e2e/shared/types';
+import { themeAttribute } from '@tests/e2e/projects/support';
 import {
   openSeeded,
   runExport,
@@ -12,12 +14,12 @@ import {
 
 test.use({ locale: 'ru-RU' });
 
-type Rgb = [number, number, number];
-type Mode = 'dark' | 'light';
-
-const CANVAS: Record<Mode, Rgb> = { light: [0xee, 0xf0, 0xf3], dark: [0x1a, 0x1d, 0x22] };
-const GRID: Record<Mode, Rgb> = { light: [0xc3, 0xc9, 0xd2], dark: [0x34, 0x3a, 0x44] };
-const RADIO: Record<Mode | 'system', string> = {
+const CANVAS: Record<ThemeChoice, RgbColor> = {
+  light: [0xee, 0xf0, 0xf3],
+  dark: [0x1a, 0x1d, 0x22],
+};
+const GRID: Record<ThemeChoice, RgbColor> = { light: [0xc3, 0xc9, 0xd2], dark: [0x34, 0x3a, 0x44] };
+const RADIO: Record<ThemeChoice | 'system', string> = {
   dark: 'Тёмная',
   light: 'Светлая',
   system: 'Как в системе',
@@ -47,14 +49,14 @@ const PROJECTS: SeedProject[] = [
 interface Analysis {
   width: number;
   height: number;
-  corner: Rgb;
+  corner: RgbColor;
   /** The other three corners: top right, bottom left, bottom right. */
-  otherCorners: Rgb[];
+  otherCorners: RgbColor[];
   darkShare: number;
   /** Pixels of the top left corner (no nodes there) clearly unlike the sheet colour: grid dots. */
   gridInk: number;
   /** The pixel of that corner farthest from the sheet colour: the centre of a grid dot, its colour. */
-  gridDot: Rgb;
+  gridDot: RgbColor;
   /** Pixels of the bottom right corner (the title block band) clearly unlike the sheet colour. */
   stampInk: number;
   /** Pixels of the band left of the title block (the sheet margin): the control, there is no block there. */
@@ -62,7 +64,7 @@ interface Analysis {
 }
 
 /** Decodes the PNG in the page and counts the numbers the theme is checked by. */
-async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analysis> {
+async function analyse(page: Page, bytes: number[], canvas: RgbColor): Promise<Analysis> {
   return page.evaluate(
     async ([data, cssVariables]) => {
       const bmp = await createImageBitmap(new Blob([Uint8Array.from(data)], { type: 'image/png' }));
@@ -140,7 +142,7 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
       return {
         width,
         height,
-        corner: [px[0]!, px[1]!, px[2]!] as Rgb,
+        corner: [px[0]!, px[1]!, px[2]!] as RgbColor,
         otherCorners: [
           [width - 1, 0],
           [0, height - 1],
@@ -148,11 +150,11 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
         ].map(([x, y]) => {
           const i = (y! * width + x!) * 4;
 
-          return [px[i]!, px[i + 1]!, px[i + 2]!] as Rgb;
+          return [px[i]!, px[i + 1]!, px[i + 2]!] as RgbColor;
         }),
         darkShare: dark / (width * height),
         gridInk: inkIn({ left: 0, top: 0, right: 100, bottom: 100 }),
-        gridDot: gridDot as Rgb,
+        gridDot: gridDot as RgbColor,
         stampInk: inkIn({ left: stampLeft, top: height - band, right: width, bottom: height }),
         controlInk: inkIn({ left: 0, top: height - 20, right: 20, bottom: height }),
       };
@@ -161,7 +163,7 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
   );
 }
 
-async function setTheme(page: Page, theme: Mode | 'system'): Promise<void> {
+async function setTheme(page: Page, theme: ThemeChoice | 'system'): Promise<void> {
   await byTestId(page, 'btn-settings').click();
   await expect(byTestId(page, 'settings-dialog')).toBeVisible();
   await byTestId(page, 'settings-theme')
@@ -180,10 +182,6 @@ async function exportPng(page: Page): Promise<number[]> {
   return files[0]!.bytes;
 }
 
-function attribute(page: Page) {
-  return page.evaluate(() => document.documentElement.getAttribute('data-theme'));
-}
-
 function liveCanvas(page: Page) {
   return page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--color-canvas').trim(),
@@ -200,7 +198,7 @@ test.beforeEach(async ({ page }) => {
   await seedProjects(page, PROJECTS);
 });
 
-function expectRgb(actual: Rgb, expected: Rgb, what: string): void {
+function expectRgb(actual: RgbColor, expected: RgbColor, what: string): void {
   for (let i = 0; i < 3; i += 1) {
     expect(
       Math.abs(actual[i]! - expected[i]!),
@@ -209,12 +207,12 @@ function expectRgb(actual: Rgb, expected: Rgb, what: string): void {
   }
 }
 
-function expectCorners(png: Analysis, canvas: Rgb): void {
+function expectCorners(png: Analysis, canvas: RgbColor): void {
   expectRgb(png.corner, canvas, 'левый верхний пиксель');
   png.otherCorners.forEach((color, index) => expectRgb(color, canvas, `угол ${index + 2}`));
 }
 
-function expectGridDots(png: Analysis, mode: Mode): void {
+function expectGridDots(png: Analysis, mode: ThemeChoice): void {
   // the grid is there: a corner without nodes has dots, and their colour is --color-grid of the theme, as on screen
   expect(png.gridInk, 'точки сетки в левом верхнем углу').toBeGreaterThan(0);
   expectRgb(png.gridDot, GRID[mode], 'цвет точки сетки');
@@ -238,8 +236,8 @@ test.describe('PNG-экспорт повторяет тему приложени
     test(`${mode}: угол картинки — цвет листа темы, сетка и штамп на месте`, async ({ page }) => {
       await openSeeded(page, 'Theme', 'Лист');
       await setTheme(page, mode);
-      expect(await attribute(page), 'тема применена к документу').toBe(mode);
-      const other: Mode = mode === 'light' ? 'dark' : 'light';
+      expect(await themeAttribute(page), 'тема применена к документу').toBe(mode);
+      const other: ThemeChoice = mode === 'light' ? 'dark' : 'light';
       const png = await analyse(page, await exportPng(page), CANVAS[mode]);
 
       expectCorners(png, CANVAS[mode]);
@@ -295,7 +293,7 @@ test.describe('PNG-экспорт повторяет тему приложени
       await page.emulateMedia({ colorScheme: scheme });
       await openSeeded(page, 'Theme', 'Лист');
       await setTheme(page, 'system');
-      expect(await attribute(page), 'система разрешилась в тему').toBe(scheme);
+      expect(await themeAttribute(page), 'система разрешилась в тему').toBe(scheme);
       const png = await analyse(page, await exportPng(page), CANVAS[scheme]);
 
       expectRgb(png.corner, CANVAS[scheme], 'левый верхний пиксель');

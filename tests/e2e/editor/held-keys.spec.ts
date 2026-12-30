@@ -7,12 +7,14 @@ import {
   AUTH_WORLD,
   enterContracts,
   fileText,
-  http,
   openWorld,
   selectEdge,
 } from '@tests/e2e/contracts/support/world';
 import { createSchema, FIRST_SCHEMA, schemaItem, setAutosave } from '@tests/e2e/save/support';
-import { blank, nodes, openEmptySheet, byTestId } from './support';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { anyDialog } from '@tests/e2e/shared/locators';
+import { nextTwoFrames } from '@tests/fixtures/performance/measure';
+import { blank, nodes, openEmptySheet, byTestId, visibleUndoButton } from './support';
 
 test.use({ locale: 'en-US' });
 
@@ -26,10 +28,6 @@ function button(on: Page | Locator, name: string) {
   return on.getByRole('button', { name, exact: true });
 }
 
-function dialog(page: Page) {
-  return page.getByRole('dialog');
-}
-
 function trash(page: Page, name: string) {
   return button(schemaItem(page, name), 'Delete diagram');
 }
@@ -38,22 +36,10 @@ function listbox(page: Page) {
   return page.getByRole('listbox');
 }
 
-function undo(page: Page) {
-  return page.locator('[data-testid=btn-undo]:visible');
-}
-
-/** Two frames: focus has moved before the next repeat, as between the repeats of a real key. */
-function drawn(page: Page) {
-  return page.evaluate(
-    () =>
-      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
-  );
-}
-
 async function press(page: Page, key: Key, times: number): Promise<void> {
   for (let i = 0; i < times; i++) {
     await page.keyboard.down(key);
-    await drawn(page);
+    await nextTwoFrames(page);
   }
 }
 
@@ -67,7 +53,7 @@ async function hold(page: Page, key: Key, repeats: number): Promise<void> {
   });
   await press(page, key, repeats + 1);
   await page.keyboard.up(key);
-  await drawn(page);
+  await nextTwoFrames(page);
   const seen = await page.evaluate(
     () => (window as unknown as { __held: { repeats: number } }).__held.repeats,
   );
@@ -129,12 +115,12 @@ test.describe('S-1: вопрос об удалении открыт один р�
 
       await trash(page, FIRST_SCHEMA).focus();
       await hold(page, key, 11);
-      await expect(dialog(page)).toHaveCount(1);
-      await expect(button(dialog(page), 'Cancel')).toBeFocused();
+      await expect(anyDialog(page)).toHaveCount(1);
+      await expect(button(anyDialog(page), 'Cancel')).toBeFocused();
       expect(await shown()).toBe(1);
       await expect(byTestId(page, 'schema-item')).toHaveCount(2);
       await page.keyboard.press('Enter');
-      await expect(dialog(page)).toHaveCount(0);
+      await expect(anyDialog(page)).toHaveCount(0);
       await expect(trash(page, FIRST_SCHEMA)).toBeFocused();
       await expect(byTestId(page, 'schema-item')).toHaveCount(2);
     });
@@ -152,11 +138,11 @@ test.describe('S-2: ответ на вопрос один', () => {
       await createSchema(page, 'B');
       await createSchema(page, 'X');
       await trash(page, FIRST_SCHEMA).click();
-      await button(dialog(page), name).focus();
+      await button(anyDialog(page), name).focus();
       const shown = await countShown(page, '[role=dialog]');
 
       await hold(page, key, 11);
-      await expect(dialog(page)).toHaveCount(0);
+      await expect(anyDialog(page)).toHaveCount(0);
       expect(await shown()).toBe(0);
       await expect(schemaItem(page, 'X')).toHaveAttribute('data-active', 'true');
 
@@ -164,7 +150,7 @@ test.describe('S-2: ответ на вопрос один', () => {
         await expect(byTestId(page, 'schema-item')).toHaveCount(3);
         await expect(trash(page, FIRST_SCHEMA)).toBeFocused();
         await page.keyboard.press('Enter');
-        await expect(dialog(page)).toHaveCount(1);
+        await expect(anyDialog(page)).toHaveCount(1);
       } else {
         await expect(byTestId(page, 'schema-item')).toHaveCount(2);
         await expect(schemaItem(page, FIRST_SCHEMA)).toHaveCount(0);
@@ -205,13 +191,13 @@ test.describe('S-3: удержание на том же элементе пре�
     }
 
     await expect(nodes(page)).toHaveCount(3);
-    await undo(page).focus();
+    await visibleUndoButton(page).focus();
     await press(page, 'Enter', 2);
     await expect(nodes(page)).toHaveCount(1); // step by step: the press and one repeat make two steps
     await press(page, 'Enter', 6);
     await page.keyboard.up('Enter');
     await expect(nodes(page)).toHaveCount(0);
-    await expect(undo(page)).toBeFocused();
+    await expect(visibleUndoButton(page)).toBeFocused();
   });
 
   test('многострочное описание узла: шесть новых строк', async ({ page }) => {
@@ -266,7 +252,7 @@ test.describe('S-6: экран сменился под зажатым Enter', ()
     await expect(firstRow(page)).toBeFocused();
     await press(page, 'Enter', 5);
     await page.keyboard.up('Enter');
-    await drawn(page);
+    await nextTwoFrames(page);
     await expect(level(page)).toHaveAttribute('data-level', 'list');
     await expect(firstRow(page)).toBeFocused();
     await page.keyboard.press('Enter');
@@ -282,7 +268,7 @@ test.describe('S-6: экран сменился под зажатым Enter', ()
     await expect(entry(page)).toBeFocused();
     await press(page, 'Enter', 5);
     await page.keyboard.up('Enter');
-    await drawn(page);
+    await nextTwoFrames(page);
     await expect(level(page)).toHaveCount(0);
     await page.keyboard.press('Enter');
     await expect(firstRow(page)).toBeFocused();
@@ -298,10 +284,10 @@ test.describe('S-6: экран сменился под зажатым Enter', ()
     await expect(byTestId(page, 'project-row')).toBeFocused();
     await press(page, 'Enter', 5);
     await page.keyboard.up('Enter');
-    await drawn(page);
+    await nextTwoFrames(page);
     await expect(byTestId(page, 'create-project')).toBeVisible();
     await expect(byTestId(page, 'btn-back')).toHaveCount(0);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await expect(byTestId(page, 'project-row')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(byTestId(page, 'title-block')).toBeVisible();
@@ -389,7 +375,7 @@ test.describe('S-7: выключатель под зажатой клавише�
 
         await openWorld(page, {
           ...AUTH_WORLD,
-          contracts: { e_web_auth: [http('c1', { title: 'A', body })] },
+          contracts: { e_web_auth: [createHttpEntry('c1', { title: 'A', body })] },
         });
         await selectEdge(page, 'Web App', 'Auth Service');
         await enterContracts(page);
@@ -404,9 +390,9 @@ test.describe('S-7: выключатель под зажатой клавише�
         await hold(page, key, repeats);
         await expect(required).toBeChecked();
         await expect(required).toBeFocused();
-        await undo(page).click();
+        await visibleUndoButton(page).click();
         await expect(required).not.toBeChecked();
-        await expect(undo(page)).toBeDisabled();
+        await expect(visibleUndoButton(page)).toBeDisabled();
         await page.locator('[data-testid=btn-redo]:visible').click();
         await expect(required).toBeChecked();
         await required.focus();
@@ -427,8 +413,8 @@ test.describe('правило действует на каждом виде эк
     await expect(byTestId(page, 'settings-language')).toBeFocused();
     await press(page, 'Enter', 5);
     await page.keyboard.up('Enter');
-    await drawn(page);
-    await expect(dialog(page)).toHaveCount(1);
+    await nextTwoFrames(page);
+    await expect(anyDialog(page)).toHaveCount(1);
     expect(await shown()).toBe(0);
     await page.keyboard.press('Enter');
     await expect(listbox(page)).toHaveCount(1);
@@ -443,7 +429,7 @@ test.describe('правило действует на каждом виде эк
   test('в проекте нет схем', async ({ page }) => {
     await page.goto('/?storage=session');
     await byTestId(page, 'create-project').click();
-    await dialog(page).locator('input').fill('Bare');
+    await anyDialog(page).locator('input').fill('Bare');
     await page.keyboard.press('Enter');
     await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
     await heldSettings(page);

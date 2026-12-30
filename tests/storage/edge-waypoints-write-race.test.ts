@@ -8,6 +8,7 @@ import { serializeSchema } from '@/storage/serialization';
 import { createProject, createSchema, loadSchema, saveSchema } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
 import { mustParseSchema, readFixture } from '@tests/format/support';
+import { advanceTime } from '@/storage/testing/tasks';
 import { CLOCK_1, createBackend, SchemaWriteGate, type Backend } from './support';
 
 interface Point extends Record<string, unknown> {
@@ -34,10 +35,6 @@ afterEach(async () => {
   vi.useRealTimers();
   await Promise.all(opened.splice(0).map((backend) => backend.cleanup()));
 });
-
-function tick(ms: number) {
-  return vi.advanceTimersByTimeAsync(ms);
-}
 
 async function until(condition: () => boolean, what: string) {
   const end = Date.now() + 5000;
@@ -126,11 +123,11 @@ describe.each(['memory', 'disk'] as const)(
 
       world.gate.isHolding = true;
       world.drag(pointsAt(1), 'g1');
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'w1');
       world.drag(pointsAt(2), 'g1');
       world.drag(pointsAt(3), 'g2'); // a new gesture is a new history step
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       world.gate.releaseNext();
       await until(() => world.gate.attempts.length === 2, 'w2');
       expect(bends(world.gate.attempts[1]!)).toEqual(pointsAt(3));
@@ -145,7 +142,7 @@ describe.each(['memory', 'disk'] as const)(
       world.store.getState().undo();
       expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(0));
       expect(world.store.getState().canUndo).toBe(false);
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'saved', 'saved after undo');
       expect(await world.raw()).toBe(original);
     });
@@ -156,12 +153,12 @@ describe.each(['memory', 'disk'] as const)(
 
       world.gate.isHolding = true;
       world.drag(pointsAt(1));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'w1');
       world.store.getState().undo();
       expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(0));
       world.gate.releaseNext();
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 2, 'w2 (stale disk fix)');
       expect(bends(world.gate.attempts[1]!)).toEqual(pointsAt(0));
       world.gate.releaseNext();
@@ -175,13 +172,13 @@ describe.each(['memory', 'disk'] as const)(
 
       world.gate.failOn('writeText', { match: (path) => path.endsWith('project.json') });
       world.drag(pointsAt(1));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'error', 'error');
       expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(1));
       expect(world.persistence.hasUnsavedChanges()).toBe(true);
       expect(bends(await world.raw())).toEqual(pointsAt(1)); // the schema was written before the manifest write failed
       world.drag(pointsAt(2));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'saved', 'recovered');
       expect(bends(await world.raw())).toEqual(pointsAt(2));
       expect(await world.raw()).toBe(serializeSchema(world.store.getState().schema));
@@ -192,7 +189,7 @@ describe.each(['memory', 'disk'] as const)(
       const world = await setup(backend);
 
       world.drag(pointsAt(1));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'saved', 'saved');
       const before = world.store.getState().schema;
       const attempts = world.gate.attempts.length;
@@ -210,7 +207,7 @@ describe.each(['memory', 'disk'] as const)(
 
       expect(world.store.getState().schema).toBe(before);
       expect(world.store.getState().isDirty).toBe(false);
-      await tick(AUTOSAVE_DELAY_MS * 5);
+      await advanceTime(AUTOSAVE_DELAY_MS * 5);
       expect(world.gate.attempts).toHaveLength(attempts);
       expect(world.persistence.status).toBe('saved');
     });
@@ -220,10 +217,10 @@ describe.each(['memory', 'disk'] as const)(
 
       world.gate.isHolding = true;
       world.drag(pointsAt(1));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'w1');
       world.drag(pointsAt(2));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       world.gate.releaseNext();
       await until(() => world.gate.attempts.length === 2, 'w2');
       world.drag(pointsAt(3));
@@ -233,7 +230,7 @@ describe.each(['memory', 'disk'] as const)(
       expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(3));
       expect(world.persistence.hasUnsavedChanges()).toBe(true);
       world.drag(pointsAt(4));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 3, 'w3');
       expect(bends(world.gate.attempts[2]!)).toEqual(pointsAt(4));
       world.gate.releaseNext();
@@ -247,14 +244,14 @@ describe.each(['memory', 'disk'] as const)(
 
       world.gate.isHolding = true;
       world.drag(pointsAt(1));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'w1');
       let read: Point[] | null = null;
       const reading = loadSchema(world.gate, world.project, world.seeded.id).then((result) => {
         read = unwrap(result).layout.edges[EDGE]!.waypoints;
       });
 
-      await tick(0);
+      await advanceTime(0);
       await new Promise<void>((resolve) => setImmediate(resolve));
       expect(read).toBeNull();
       world.gate.releaseNext();

@@ -16,6 +16,8 @@ import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
+import { makeOldDate } from '@/storage/testing/clock';
+import { createHttpEntry } from '@/model/fixtures-contracts';
 import { EditorScreen } from './editor-screen';
 
 // The sheet of the test: the node and edge picks, and what `Canvas` was given each time it was drawn.
@@ -91,20 +93,6 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
-function http(id: string, extra: Record<string, unknown> = {}) {
-  return {
-    id,
-    form: 'http',
-    method: 'GET',
-    path: '/x',
-    ...extra,
-  };
-}
-
 interface Options {
   autosave?: boolean;
   /** What lies at the contracts path: a document, a raw text, or nothing. */
@@ -122,7 +110,7 @@ function defaultContracts(schemaId: string) {
     formatVersion: 1,
     schemaId,
     edges: {
-      e1: [http('c1')],
+      e1: [createHttpEntry('c1')],
       e6: [{ id: 'w1', form: 'websocket', message: { name: 'ping', direction: 'forward' } }],
     },
   } as ContractsFile;
@@ -132,14 +120,18 @@ function defaultContracts(schemaId: string) {
 async function open({ autosave = false, contracts, schemas = 1 }: Options = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
-    await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
   );
-  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now }));
+  const first = unwrap(
+    await createSchema({ adapter: storage, project }, 'Alpha', { now: makeOldDate }),
+  );
 
   project = first.project;
 
   if (schemas > 1) {
-    project = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now })).project;
+    project = unwrap(
+      await createSchema({ adapter: storage, project }, 'Beta', { now: makeOldDate }),
+    ).project;
   }
 
   const alphaId = first.schema.id;
@@ -174,7 +166,7 @@ async function open({ autosave = false, contracts, schemas = 1 }: Options = {}) 
     },
   });
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: makeOldDate }));
   const contractsPath = storage.join(
     project.dir,
     contractsFileOf(project.manifest.schemas[0]!.file),
@@ -677,7 +669,7 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
         .dispatch({
           type: 'addContract',
           edgeId: 'e4',
-          contract: http('n1') as never,
+          contract: createHttpEntry('n1') as never,
         }),
     );
     fireEvent.click(screen.getByTestId('btn-save'));

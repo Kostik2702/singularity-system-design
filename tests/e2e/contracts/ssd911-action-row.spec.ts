@@ -2,7 +2,8 @@
 // padding of 20 and the sheet border of 1.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
-import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './support/world';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { AUTH_WORLD, enterContracts, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
 
@@ -32,7 +33,9 @@ async function openList(page: Page, contracts: Record<string, unknown>[]) {
 }
 
 async function openRead(page: Page, body: unknown[] = fields(50)) {
-  await openList(page, [http('c1', { method: 'POST', path: '/one', title: 'One', body })]);
+  await openList(page, [
+    createHttpEntry('c1', { method: 'POST', path: '/one', title: 'One', body }),
+  ]);
   await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
 }
@@ -189,7 +192,7 @@ test('S-1 список из 200 контрактов: строка действ�
 }) => {
   await openList(
     page,
-    Array.from({ length: 200 }, (_, i) => http(`c${i}`, { path: `/p${i}` })),
+    Array.from({ length: 200 }, (_, i) => createHttpEntry(`c${i}`, { path: `/p${i}` })),
   );
 
   for (const at of [21, 200, 'end'] as const) {

@@ -8,7 +8,6 @@ import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import {
-  T0,
   Tap,
   SCHEMA_X,
   SCHEMA_Z,
@@ -20,11 +19,11 @@ import {
 } from '@tests/storage/stale-project/support';
 import type { Seed, Window, World } from '@tests/storage/stale-project/support';
 import { loadSchema, openProject } from '@/storage/projects';
+import type { FileTexts } from '@/storage/testing/file-texts';
+import { latin } from '@tests/storage/other-branch/support';
 
 export const KINDS = ['memory', 'disk'] as const;
 export type Kind = (typeof KINDS)[number];
-/** `path` -> bytes as latin-1; a folder is `path/` -> ''. */
-export type Tree = Record<string, string>;
 
 export const MANIFEST = 'project.json';
 export const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
@@ -56,8 +55,8 @@ export async function rootOf(kind: Kind): Promise<{ inner: StorageAdapter; root:
   return { inner: new NodeFsAdapter(), root };
 }
 
-export async function treeOf(inner: StorageAdapter, dir: string): Promise<Tree> {
-  const out: Tree = {};
+export async function treeOf(inner: StorageAdapter, dir: string): Promise<FileTexts> {
+  const out: FileTexts = {};
   const walk = async (at: string, prefix: string): Promise<void> => {
     for (const entry of await inner.list(at)) {
       const full = inner.join(at, entry.name);
@@ -76,7 +75,7 @@ export async function treeOf(inner: StorageAdapter, dir: string): Promise<Tree> 
   return out;
 }
 
-export async function lay(inner: StorageAdapter, dir: string, tree: Tree): Promise<void> {
+export async function lay(inner: StorageAdapter, dir: string, tree: FileTexts): Promise<void> {
   await inner.mkdir(dir);
 
   for (const [relativePath, bytes] of Object.entries(tree)) {
@@ -116,13 +115,9 @@ export function theirs(seeds: readonly Seed[], more: object = {}): string {
   });
 }
 
-function latin(value: string) {
-  return Buffer.from(value).toString('latin1');
-}
-
 /** The whole folder of the other project: its schemas, their contracts and a folder with nothing in it. */
-export function theirTree(seeds: readonly Seed[] = [SCHEMA_Y], more: object = {}): Tree {
-  const tree: Tree = { 'drafts/': '', 'schemas/': '', [MANIFEST]: latin(theirs(seeds, more)) };
+export function theirTree(seeds: readonly Seed[] = [SCHEMA_Y], more: object = {}): FileTexts {
+  const tree: FileTexts = { 'drafts/': '', 'schemas/': '', [MANIFEST]: latin(theirs(seeds, more)) };
 
   for (const seed of seeds) {
     tree[seed.file] = latin(toJsonText(schemaOf(seed.id, seed.name, 'theirs')));
@@ -143,19 +138,19 @@ export interface Scene {
   /** Where the folder of the window lies while the other one is in its place. */
   aside: string;
   /** What was put in its place. */
-  theirs: Tree;
+  theirs: FileTexts;
   /** The folder of the window goes aside, the other one takes its place. */
   swap(): Promise<void>;
   /** The other folder is renamed to `proj-new`, that of the window comes back. */
   back(): Promise<void>;
-  now(): Promise<Tree>;
+  now(): Promise<FileTexts>;
   /** The other project is as it was put: every byte, every folder; and it opens with its own things. */
   intact(): Promise<void>;
 }
 
 export async function createScene(
   kind: Kind = 'memory',
-  options: { tree?: Tree; seeds?: Seed[]; id?: string } = {},
+  options: { tree?: FileTexts; seeds?: Seed[]; id?: string } = {},
 ): Promise<Scene> {
   const { inner, root } = await rootOf(kind);
   const world = await makeWorld(inner, root, options.seeds ?? [SCHEMA_X, SCHEMA_Z]);
@@ -248,5 +243,3 @@ export function refusal(scene: Scene, label = ''): object {
 export function callsOf(scene: Scene) {
   return scene.one.storage.log.map((call) => `${call.op} ${call.path.slice(scene.dir.length + 1)}`);
 }
-
-export { T0 };

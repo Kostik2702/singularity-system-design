@@ -6,6 +6,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession, somethingBegun } from './project-session';
+import { sessionState } from './test-support';
 
 function settle() {
   return vi.advanceTimersByTimeAsync(0);
@@ -87,12 +88,8 @@ async function setup(names = ['Alpha', 'Beta']) {
   };
 }
 
-function state(session: ProjectSession) {
-  return session.getSnapshot();
-}
-
 function openId(session: ProjectSession) {
-  return state(session).session?.schemaId;
+  return sessionState(session).session?.schemaId;
 }
 
 describe('another schema is on its way (SSD-924)', () => {
@@ -101,12 +98,12 @@ describe('another schema is on its way (SSD-924)', () => {
     const held = read();
 
     session.select(alpha);
-    expect(state(session).isSwitching).toBe(true);
+    expect(sessionState(session).isSwitching).toBe(true);
     held.release();
     await settle();
     expect(openId(session)).toBe(alpha);
     expect(seen).toEqual([true, false]);
-    expect(state(session).isMissed).toBe(false);
+    expect(sessionState(session).isMissed).toBe(false);
   });
 
   it('a choice that waits for a creation keeps the sign, with no gap between the two (G-31)', async () => {
@@ -115,14 +112,14 @@ describe('another schema is on its way (SSD-924)', () => {
 
     void session.create('Gamma');
     await settle();
-    expect(state(session).isSwitching).toBeFalsy();
+    expect(sessionState(session).isSwitching).toBeFalsy();
     session.select(alpha);
-    expect(state(session)).toMatchObject({ isBusy: true, isSwitching: true });
+    expect(sessionState(session)).toMatchObject({ isBusy: true, isSwitching: true });
     held.release();
     await settle();
     expect(openId(session)).toBe(alpha);
     expect(seen).toEqual([true, false]);
-    expect(state(session).isMissed).toBe(false);
+    expect(sessionState(session).isMissed).toBe(false);
   });
 
   it('a failed creation drops the choice: missed (G-4, G-31)', async () => {
@@ -141,7 +138,7 @@ describe('another schema is on its way (SSD-924)', () => {
     held.release();
     await settle();
     expect(openId(session)).toBe(first);
-    expect(state(session)).toMatchObject({ isSwitching: false, isMissed: true });
+    expect(sessionState(session)).toMatchObject({ isSwitching: false, isMissed: true });
   });
 
   it('a schema that cannot be read: missed (G-4)', async () => {
@@ -155,7 +152,7 @@ describe('another schema is on its way (SSD-924)', () => {
     session.select(alpha);
     await settle();
     expect(openId(session)).toBe(first);
-    expect(state(session)).toMatchObject({ isSwitching: false, isMissed: true });
+    expect(sessionState(session)).toMatchObject({ isSwitching: false, isMissed: true });
   });
 
   it('the deletion of the open one, until the neighbour is open', async () => {
@@ -163,14 +160,14 @@ describe('another schema is on its way (SSD-924)', () => {
     const held = read();
 
     void session.remove(first);
-    expect(state(session).isSwitching).toBe(true);
+    expect(sessionState(session).isSwitching).toBe(true);
     await settle();
-    expect(state(session).isSwitching).toBe(true);
+    expect(sessionState(session).isSwitching).toBe(true);
     held.release();
     await settle();
     expect(openId(session)).toBe(alpha);
     expect(seen).toEqual([true, false]);
-    expect(state(session).isMissed).toBe(false);
+    expect(sessionState(session).isMissed).toBe(false);
   });
 
   it('a deletion that fails: missed (G-4)', async () => {
@@ -180,7 +177,7 @@ describe('another schema is on its way (SSD-924)', () => {
     void session.remove(first);
     await settle();
     expect(openId(session)).toBe(first);
-    expect(state(session)).toMatchObject({ isSwitching: false, isMissed: true });
+    expect(sessionState(session)).toMatchObject({ isSwitching: false, isMissed: true });
   });
 
   it('the deletion of another schema changes nothing', async () => {
@@ -198,12 +195,12 @@ describe('another schema is on its way (SSD-924)', () => {
     void session.create('Gamma');
     await settle();
     void session.remove(first);
-    expect(state(session).isSwitching).toBe(true);
+    expect(sessionState(session).isSwitching).toBe(true);
     held.release();
     await settle();
     expect(openId(session)).toBe(alpha);
     expect(seen).toEqual([true, false]);
-    expect(state(session).isMissed).toBe(false);
+    expect(sessionState(session).isMissed).toBe(false);
   });
 
   it('"To projects" chosen after it puts an end to it', async () => {
@@ -214,7 +211,7 @@ describe('another schema is on its way (SSD-924)', () => {
     await settle();
     session.select(alpha);
     session.leave();
-    expect(state(session).isSwitching).toBe(false);
+    expect(sessionState(session).isSwitching).toBe(false);
     held.release();
     await settle();
     expect(onLeave).toHaveBeenCalledOnce();
@@ -246,12 +243,12 @@ describe('a button pressed in the header while the schema changes (SSD-924, G-27
     held.release();
     await settle();
     expect(openId(session)).toBe(first);
-    expect(state(session).isSwitching).toBe(true);
+    expect(sessionState(session).isSwitching).toBe(true);
 
     mouse('mouseup', 0);
     await settle();
     expect(openId(session)).toBe(alpha);
-    expect(state(session).isSwitching).toBe(false);
+    expect(sessionState(session).isSwitching).toBe(false);
   });
 
   it('but no longer than a second', async () => {
@@ -296,7 +293,7 @@ describe('the chosen schema is deleted before the answer is given (SSD-949, G-26
   ] as const)('$answer after deleting $gone: passed over', async ({ answer, gone, open }) => {
     const stage = await setup(['Alpha', 'Beta', 'Gamma']);
 
-    state(stage.session)
+    sessionState(stage.session)
       .session!.store.getState()
       .dispatch({ type: 'renameSchema', name: 'Edited' });
     const sheet = (path: string) => path.includes('/schemas/');
@@ -312,13 +309,13 @@ describe('the chosen schema is deleted before the answer is given (SSD-949, G-26
     stage.storage.failOn('writeText', { match: sheet, times: Infinity });
     held.fail(new Error('full'));
     await settle();
-    expect(state(stage.session).leaveQuestion).not.toBeNull();
+    expect(sessionState(stage.session).leaveQuestion).not.toBeNull();
     stage.storage.clearFailures();
     stage.session.answerLeave(answer);
     await settle();
     expect(openId(stage.session)).toBe(stage[open]);
-    expect(state(stage.session).notice?.kind).not.toBe('load');
-    expect(state(stage.session)).toMatchObject({
+    expect(sessionState(stage.session).notice?.kind).not.toBe('load');
+    expect(sessionState(stage.session)).toMatchObject({
       isBusy: false,
       isSwitching: false,
       isMissed: false,
@@ -330,7 +327,7 @@ describe('a button pressed while a creation waits for the save of the open one (
   /** A creation whose end waits for a save of the open schema, with the button of the header pressed then. */
   async function pressed() {
     const stage = await setup();
-    const open = state(stage.session).session!;
+    const open = sessionState(stage.session).session!;
     let under: Promise<void> | null = null;
     /** A save of the open schema under way from now until the returned call. */
     const save = () => {
@@ -396,7 +393,7 @@ describe('the same schema chosen again after its way out was called off (SSD-949
   /** X is open, Y is to be chosen, V deleted, and W renamed twice. */
   async function four() {
     const stage = await setup(['X', 'Y', 'V', 'W']);
-    const fourthId = state(stage.session).project.manifest.schemas[3]!.id;
+    const fourthId = sessionState(stage.session).project.manifest.schemas[3]!.id;
 
     return { ...stage, idX: stage.first, idY: stage.alpha, idV: stage.beta, idW: fourthId };
   }
@@ -445,7 +442,7 @@ describe('the same schema chosen again after its way out was called off (SSD-949
     const stage = await four();
     let end: (value: ReversalEnd) => void = () => {};
 
-    state(stage.session).session!.trackReversal!(
+    sessionState(stage.session).session!.trackReversal!(
       new Promise((resolve) => {
         end = resolve;
       }),
@@ -467,10 +464,10 @@ describe('the same schema chosen again after its way out was called off (SSD-949
   async function asked(then?: (world: Awaited<ReturnType<typeof four>>) => void) {
     const stage = await four();
 
-    state(stage.session)
+    sessionState(stage.session)
       .session!.store.getState()
       .dispatch({ type: 'renameSchema', name: 'Edited' });
-    const file = state(stage.session).project.manifest.schemas[0]!.file;
+    const file = sessionState(stage.session).project.manifest.schemas[0]!.file;
     const sheet = (path: string) => path.endsWith(file);
     const held = stage.storage.hold('writeText', sheet);
 
@@ -483,7 +480,7 @@ describe('the same schema chosen again after its way out was called off (SSD-949
     stage.storage.failOn('writeText', { match: sheet, times: Infinity });
     held.fail(new Error('full'));
     await settle();
-    expect(state(stage.session).leaveQuestion).not.toBeNull();
+    expect(sessionState(stage.session).leaveQuestion).not.toBeNull();
 
     return { ...stage, name };
   }
@@ -517,7 +514,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
   /** X is open, Y to be chosen, V and W. The name of W stands in the queue behind what is done first. */
   async function four() {
     const stage = await setup(['X', 'Y', 'V', 'W']);
-    const fourthId = state(stage.session).project.manifest.schemas[3]!.id;
+    const fourthId = sessionState(stage.session).project.manifest.schemas[3]!.id;
 
     return { ...stage, idX: stage.first, idY: stage.alpha, idV: stage.beta, idW: fourthId };
   }
@@ -532,7 +529,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
 
     deletion.fail(new Error('full'));
     await settle();
-    expect(state(stage.session).isBusy).toBe(true);
+    expect(sessionState(stage.session).isBusy).toBe(true);
 
     return name;
   }
@@ -544,7 +541,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
       stage.session.select(stage.idY);
     });
 
-    expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: true });
+    expect(sessionState(stage.session)).toMatchObject({ isSwitching: false, isMissed: true });
     name.release();
     await settle();
     expect(openId(stage.session)).toBe(stage.idX);
@@ -557,7 +554,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
       void stage.session.remove(stage.idX);
     });
 
-    expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: true });
+    expect(sessionState(stage.session)).toMatchObject({ isSwitching: false, isMissed: true });
     name.release();
     await settle();
   });
@@ -580,11 +577,11 @@ describe('the sign goes when the choice is called off, not at the end of the que
         }
       });
 
-      expect(state(stage.session).isSwitching).toBe(true);
+      expect(sessionState(stage.session).isSwitching).toBe(true);
       name.release();
       await settle();
       expect(openId(stage.session)).toBe(stage.idY);
-      expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: false });
+      expect(sessionState(stage.session)).toMatchObject({ isSwitching: false, isMissed: false });
       expect(stage.seen).toEqual([true, false]);
     },
   );
@@ -598,7 +595,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
       void stage.session.remove(stage.idV);
       void stage.session.remove(stage.idX);
       stage.session.leave();
-      expect(state(stage.session).isSwitching).toBe(true);
+      expect(sessionState(stage.session).isSwitching).toBe(true);
       void stage.session.rename(stage.idW, 'W2');
       const name = stage.write();
 
@@ -609,20 +606,20 @@ describe('the sign goes when the choice is called off, not at the end of the que
       }
 
       await settle();
-      expect(state(stage.session)).toMatchObject({ isBusy: true, isSwitching: true });
+      expect(sessionState(stage.session)).toMatchObject({ isBusy: true, isSwitching: true });
       name.release();
       await settle();
-      expect(state(stage.session).isSwitching).toBe(false);
+      expect(sessionState(stage.session).isSwitching).toBe(false);
     },
   );
 
   it('"Cancel" of the question', async () => {
     const stage = await four();
 
-    state(stage.session)
+    sessionState(stage.session)
       .session!.store.getState()
       .dispatch({ type: 'renameSchema', name: 'Edited' });
-    const file = state(stage.session).project.manifest.schemas[0]!.file;
+    const file = sessionState(stage.session).project.manifest.schemas[0]!.file;
     const sheet = (path: string) => path.endsWith(file);
     const held = stage.storage.hold('writeText', sheet);
 
@@ -634,9 +631,9 @@ describe('the sign goes when the choice is called off, not at the end of the que
     stage.storage.failOn('writeText', { match: sheet, times: Infinity });
     held.fail(new Error('full'));
     await settle();
-    expect(state(stage.session).isSwitching).toBe(true);
+    expect(sessionState(stage.session).isSwitching).toBe(true);
     stage.session.answerLeave('cancel');
-    expect(state(stage.session)).toMatchObject({
+    expect(sessionState(stage.session)).toMatchObject({
       isBusy: true,
       isSwitching: false,
       isMissed: true,
@@ -650,7 +647,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
     const stage = await four();
     let end: (value: ReversalEnd) => void = () => {};
 
-    state(stage.session).session!.trackReversal!(
+    sessionState(stage.session).session!.trackReversal!(
       new Promise((resolve) => {
         end = resolve;
       }),
@@ -670,7 +667,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
 
     end({ notice: null, isRefused: true, isUntold: false });
     await settle();
-    expect(state(stage.session)).toMatchObject({
+    expect(sessionState(stage.session)).toMatchObject({
       isBusy: true,
       isSwitching: false,
       isMissed: true,
@@ -699,7 +696,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
 
     read.fail(new Error('broken'));
     await settle();
-    expect(state(stage.session)).toMatchObject({ isBusy: true, isSwitching });
+    expect(sessionState(stage.session)).toMatchObject({ isBusy: true, isSwitching });
     name.release();
     await settle();
     expect(openId(stage.session)).toBe(then === 'V chosen' ? stage.idV : stage.idX);
@@ -721,11 +718,11 @@ describe('the sign goes when the choice is called off, not at the end of the que
 
     stage.session.leave();
     somethingBegun();
-    expect(state(stage.session).isSwitching).toBe(true);
+    expect(sessionState(stage.session).isSwitching).toBe(true);
     stage.read.release();
     await settle();
     expect(openId(stage.session)).toBe(stage.idY);
-    expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: false });
+    expect(sessionState(stage.session)).toMatchObject({ isSwitching: false, isMissed: false });
     expect(stage.onLeave).not.toHaveBeenCalled();
   });
 
@@ -741,11 +738,11 @@ describe('the sign goes when the choice is called off, not at the end of the que
     stage.read.release();
     await settle();
     expect(openId(stage.session)).toBe(stage.idY);
-    expect(state(stage.session)).toMatchObject({ isSwitching: true, isMissed: false });
+    expect(sessionState(stage.session)).toMatchObject({ isSwitching: true, isMissed: false });
     name.release();
     await settle();
     expect(openId(stage.session)).toBe(stage.idV);
-    expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: false });
+    expect(sessionState(stage.session)).toMatchObject({ isSwitching: false, isMissed: false });
   });
 
   it('"To the projects" calls off the third one, not the one being read', async () => {
@@ -754,11 +751,11 @@ describe('the sign goes when the choice is called off, not at the end of the que
     stage.session.select(stage.idV);
     stage.session.leave();
     somethingBegun();
-    expect(state(stage.session).isSwitching).toBe(true);
+    expect(sessionState(stage.session).isSwitching).toBe(true);
     stage.read.release();
     await settle();
     expect(openId(stage.session)).toBe(stage.idY);
-    expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: false });
+    expect(sessionState(stage.session)).toMatchObject({ isSwitching: false, isMissed: false });
   });
 
   it.each(['nothing', 'V chosen'] as const)(
@@ -778,7 +775,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
       await settle();
       const isStill = then === 'V chosen';
 
-      expect(state(stage.session)).toMatchObject({
+      expect(sessionState(stage.session)).toMatchObject({
         isBusy: true,
         isSwitching: isStill,
         isMissed: !isStill,
@@ -787,24 +784,24 @@ describe('the sign goes when the choice is called off, not at the end of the que
       name.release();
       await settle();
       expect(openId(stage.session)).toBe(isStill ? stage.idV : stage.idX);
-      expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: !isStill });
+      expect(sessionState(stage.session)).toMatchObject({ isSwitching: false, isMissed: !isStill });
     },
   );
 
   it('"Cancel" after "To the projects", the write of X on the way to Y refused', async () => {
     const stage = await four();
 
-    state(stage.session)
+    sessionState(stage.session)
       .session!.store.getState()
       .dispatch({ type: 'renameSchema', name: 'Edited' });
-    const file = state(stage.session).project.manifest.schemas[0]!.file;
+    const file = sessionState(stage.session).project.manifest.schemas[0]!.file;
     const sheet = (path: string) => path.endsWith(file);
     const held = stage.storage.hold('writeText', sheet);
 
     stage.session.select(stage.idY);
     await settle();
     stage.session.leave();
-    expect(state(stage.session).isSwitching).toBe(true);
+    expect(sessionState(stage.session).isSwitching).toBe(true);
     const name = stage.write();
 
     void stage.session.rename(stage.idW, 'W2');
@@ -812,7 +809,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
     held.fail(new Error('full'));
     await settle();
     stage.session.answerLeave('cancel');
-    expect(state(stage.session)).toMatchObject({
+    expect(sessionState(stage.session)).toMatchObject({
       isBusy: true,
       isSwitching: false,
       isMissed: true,

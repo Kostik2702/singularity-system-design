@@ -3,14 +3,11 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import type { SchemaEdge, SchemaNode } from '@/common/types/model/schema/schema';
 import { emptyContractsFile } from '@/model/contracts';
 import { blankSchema } from '@/model/fixtures';
+import { createNode } from '@/model/fixtures-graph';
 import { RU_LABELS } from './labels.fixture';
 import { createContractsMarkdown } from './render';
 
 const renderer = createContractsMarkdown(RU_LABELS);
-
-function createNode(id: string, type: string, name: string): SchemaNode {
-  return { id, type, name };
-}
 
 function createEdge(
   id: string,

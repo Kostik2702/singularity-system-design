@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sampleSchema } from '@/canvas/fixtures';
-import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { stubSheetDom, toClientPoint } from '@/canvas/fixtures-dom';
 import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
@@ -11,6 +11,8 @@ import { initI18n } from '@/i18n';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, saveSchema } from '@/storage/projects';
 import { DEFAULT_SETTINGS } from '@/storage/settings';
+import type { Point } from '@/common/types/canvas/point';
+import { bendOnScreen, bendHandle } from '@/canvas/fixtures-bend';
 import { createCloseGuard } from './close-guard';
 import { CloseGuardDialog } from './close-guard-dialog';
 
@@ -26,11 +28,6 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 afterEach(cleanup);
-
-interface Point {
-  x: number;
-  y: number;
-}
 
 const BENDS = [
   { x: 192, y: 72 },
@@ -109,37 +106,17 @@ async function setup() {
   return { bendSavedOnClose };
 }
 
-function handle() {
-  return screen.getAllByTestId('canvas-waypoint')[0] as unknown as SVGGElement;
-}
-
-function bendOnScreen(): Point {
-  const match = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(handle().getAttribute('transform') ?? '');
-
-  return { x: Number(match?.[1]), y: Number(match?.[2]) };
-}
-
-function client(point: Point) {
-  const [x = 0, y = 0, zoom = 1] = (
-    document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
-  )
-    .split(',')
-    .map(Number);
-
-  return { clientX: point.x * zoom + x, clientY: point.y * zoom + y };
-}
-
 function press() {
-  return fireEvent.pointerDown(handle(), {
+  return fireEvent.pointerDown(bendHandle(), {
     pointerId: 1,
     button: 0,
     buttons: MAIN,
-    ...client(BENDS[0]!),
+    ...toClientPoint(BENDS[0]!),
   });
 }
 
 function move(to: Point, buttons = MAIN) {
-  return fireEvent.pointerMove(handle(), { pointerId: 1, buttons, ...client(to) });
+  return fireEvent.pointerMove(bendHandle(), { pointerId: 1, buttons, ...toClientPoint(to) });
 }
 
 describe('a bend drag with more than one mouse button held', () => {

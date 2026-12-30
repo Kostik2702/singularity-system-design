@@ -2,7 +2,8 @@ import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import { createEdge, http, mount, newStore, createNode } from './test-support';
+import { createNode } from '@/model/fixtures-graph';
+import { createEdge, http, mount, newStore } from './test-support';
 
 afterEach(cleanup);
 

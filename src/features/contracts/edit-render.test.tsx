@@ -5,7 +5,8 @@ import type { EditorStore } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
-import { createEdge, http, mount, newStore, createNode, rowButton } from './test-support';
+import { createNode } from '@/model/fixtures-graph';
+import { createEdge, http, mount, newStore, rowButton, createFields } from './test-support';
 
 /** Render counters of the heavy parts of the form: they show how much of the form a keystroke renders again. */
 const renders = vi.hoisted(() => ({
@@ -90,17 +91,8 @@ beforeEach(() => {
 const selection: ContractSelection = { kind: 'edge', edgeId: 'e1' };
 const ROWS = 30;
 
-function fieldsOf(count: number) {
-  return Array.from({ length: count }, (_, i) => ({
-    id: `p_${i}`,
-    name: `field${i}`,
-    type: 'string',
-    description: `about ${i}`,
-  }));
-}
-
 function bigContract(id: string, count: number): Contract {
-  return http(id, { title: id, body: fieldsOf(count), example: '{"a":1}' });
+  return http(id, { title: id, body: createFields(count), example: '{"a":1}' });
 }
 
 function list(store: EditorStore): Record<string, unknown>[] {

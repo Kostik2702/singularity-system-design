@@ -30,7 +30,7 @@ import {
   reopened,
 } from './move';
 import { takeOut } from './move';
-import { until } from './stage';
+import { waitUntil } from './stage';
 
 afterEach(() => vi.useRealTimers());
 
@@ -85,7 +85,7 @@ describe('S-1: «Отменить» while the contracts are written does not kee
         const told = savedAfter(stage);
 
         await stage.save();
-        await until(() => expect(stage.status()).toBe('saved'));
+        await waitUntil(() => expect(stage.status()).toBe('saved'));
         expect(hook.fired()).toBe(true);
 
         return { stage, told };
@@ -189,7 +189,7 @@ describe('S-5: X could not be put back, the edit is undone', () => {
       const { guard, close } = guardOf(stage, { isAutosaveOn: autosave });
       const closing = close();
 
-      await until(() => expect(guard.getState()).toMatchObject({ open: true, isBusy: false }));
+      await waitUntil(() => expect(guard.getState()).toMatchObject({ open: true, isBusy: false }));
       guard.answer('cancel');
       await closing.done;
       expect(closing.stopped()).toBe(true);
@@ -403,7 +403,7 @@ describe('S-8: a write of another order finds the loss', () => {
       );
 
       expect(await stage.session.rename(SCHEMA_Z.id, 'New')).toEqual({ ok: true });
-      await until(() => expect(stage.open().persistence.underWay()).toBeNull());
+      await waitUntil(() => expect(stage.open().persistence.underWay()).toBeNull());
       expect(hook.fired()).toBe(true);
       expect(await pairAt(stage, SCHEMA_X.file)).not.toBeNull();
       await whole(stage);

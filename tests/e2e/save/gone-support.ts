@@ -6,6 +6,7 @@ import {
   openWorld,
   QUEUE_WORLD,
 } from '@tests/e2e/contracts/support/world';
+import type { SchemaFilePaths } from '@tests/e2e/shared/types';
 import { byTestId, catchStorageMaps, expectState, isFileLive } from './support';
 
 const MESSAGE = {
@@ -20,12 +21,7 @@ function nameField(page: Page) {
   return page.getByRole('textbox', { name: 'Message name', exact: true }).first();
 }
 
-export interface Paths {
-  contractsPath: string;
-  schemaPath: string;
-}
-
-export async function takeOut(page: Page, paths: Paths, files: string[]): Promise<void> {
+export async function takeOut(page: Page, paths: SchemaFilePaths, files: string[]): Promise<void> {
   const manifest = paths.contractsPath.replace(/\/schemas\/.*$/, '/project.json');
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
 
@@ -55,7 +51,9 @@ export async function takeOut(page: Page, paths: Paths, files: string[]): Promis
   }
 }
 
-export async function openEdited(page: Page): Promise<{ paths: Paths; errors: string[] }> {
+export async function openEdited(
+  page: Page,
+): Promise<{ paths: SchemaFilePaths; errors: string[] }> {
   const errors: string[] = [];
 
   page.on('console', (message) =>

@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EditorSelection } from '@/common/types/editor/editor-selection';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { initI18n } from '@/i18n';
+import { ignoreCall } from '@/features/editor/test-support';
 import { Inspector } from './inspector';
 
 // Radix Select uses these, jsdom does not have them.
@@ -40,17 +41,15 @@ const schema: SchemaFile = {
 
 const readEdge: EditorSelection = { nodes: [], edges: ['e_read'] };
 
-function ignore() {}
-
 function inspector(selection: EditorSelection) {
   return (
     <Inspector
       schema={schema}
       selection={selection}
-      onUpdateNode={ignore}
-      onUpdateEdge={ignore}
-      onDelete={ignore}
-      onSelect={ignore}
+      onUpdateNode={ignoreCall}
+      onUpdateEdge={ignoreCall}
+      onDelete={ignoreCall}
+      onSelect={ignoreCall}
     />
   );
 }

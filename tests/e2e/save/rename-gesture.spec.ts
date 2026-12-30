@@ -3,6 +3,8 @@
 // rules for a held key. Creation with gestures as a whole: create-gesture.spec.ts.
 import { expect, test, type Page } from '@playwright/test';
 import { edges, nodes } from '@tests/e2e/editor/support';
+import type { Point } from '@/common/types/canvas/point';
+import { anyDialog, diagramNameField, alertOf } from '@tests/e2e/shared/locators';
 import {
   autosaveSwitch,
   expectState,
@@ -13,7 +15,6 @@ import {
   schemaItem,
   setDelay,
   byTestId,
-  alerts,
 } from './support';
 import {
   DIAGRAM_ONE,
@@ -25,11 +26,9 @@ import {
   centre,
   column,
   countDialogs,
-  dialogs,
   disk,
   emptySpot,
   ended,
-  field,
   getPaletteItem,
   openName,
   pause,
@@ -41,7 +40,6 @@ import {
   typesOn,
   under,
   usable,
-  type Point,
 } from './gesture-support';
 
 test.use({ locale: 'en-US' });
@@ -52,7 +50,7 @@ const NEW_NAME = 'Bills';
 async function rename(page: Page, from: string, to: string): Promise<void> {
   await schemaItem(page, from).hover();
   await schemaItem(page, from).getByRole('button', { name: 'Rename' }).click();
-  await field(page).fill(to);
+  await diagramNameField(page).fill(to);
 }
 
 type Gesture = 'щелчок' | 'двойной' | 'лист' | 'связь';
@@ -138,7 +136,7 @@ interface Held {
 async function expectWhileHeld(page: Page, { isRefused, isEarly, renamed }: Held): Promise<void> {
   // the button is still down: the write is over or going
   if (isRefused) {
-    await expect(alerts(page)).toHaveCount(isEarly ? 1 : 0);
+    await expect(alertOf(page)).toHaveCount(isEarly ? 1 : 0);
   } else if (isEarly) {
     await expect.poll(() => namesOnDisk(page)).toEqual(renamed);
   } else {
@@ -149,8 +147,8 @@ async function expectWhileHeld(page: Page, { isRefused, isEarly, renamed }: Held
 }
 
 async function expectRenameRefused(page: Page): Promise<void> {
-  await expect(alerts(page)).toHaveCount(1, { timeout: 10_000 });
-  await expect(field(page)).toHaveValue(NEW_NAME);
+  await expect(alertOf(page)).toHaveCount(1, { timeout: 10_000 });
+  await expect(diagramNameField(page)).toHaveValue(NEW_NAME);
   expect(await namesOnDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
 }
 
@@ -240,10 +238,10 @@ test.describe('FR-11: переименование нажатием мимо п�
       await expectAdded(page, { types, links, at });
 
       if (isRefused) {
-        await field(page).press('Escape');
+        await diagramNameField(page).press('Escape');
       }
 
-      await expect(field(page)).toHaveCount(0);
+      await expect(diagramNameField(page)).toHaveCount(0);
 
       const list = isRefused ? [DIAGRAM_ONE, DIAGRAM_TWO] : renamed;
 
@@ -271,7 +269,7 @@ test.describe('FR-11, FR-3: поле ушло без записи', () => {
       await start(page);
       await rename(page, DIAGRAM_ONE, typed ?? DIAGRAM_ONE);
       await gesture(page, 'двойной', () => pause(page, 100));
-      await expect(field(page)).toHaveCount(0);
+      await expect(diagramNameField(page)).toHaveCount(0);
       await expect.poll(() => typesIn(page, DIAGRAM_ONE)).toEqual([...OF_X, 'queue', 'queue']);
       expect((await disk(page)).names).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
     });
@@ -378,11 +376,11 @@ test.describe('FR-11, FR-10: сразу после жеста ушли', () => {
     await failNextWrite(page);
     await gesture(page, 'щелчок', () => pause(page, 60));
     await page.mouse.click(way.x, way.y);
-    await expect(alerts(page)).toHaveCount(1, { timeout: 10_000 });
+    await expect(alertOf(page)).toHaveCount(1, { timeout: 10_000 });
     await setDelay(page, 0);
     await expect.poll(() => typesIn(page, DIAGRAM_ONE)).toEqual([...OF_X, 'queue']);
     // the row of X is a field with the typed name, the project is open
-    await expect(field(page)).toHaveValue(NEW_NAME);
+    await expect(diagramNameField(page)).toHaveValue(NEW_NAME);
     await expect(byTestId(page, 'title-block')).toContainText(DIAGRAM_ONE);
   });
 });
@@ -431,7 +429,7 @@ test.describe('FR-8: тип неудавшегося создания не до�
       async (page) => {
         await schemaItem(page, DIAGRAM_TWO).hover();
         await schemaItem(page, DIAGRAM_TWO).getByRole('button', { name: 'Delete' }).click();
-        await dialogs(page).getByRole('button', { name: 'Delete' }).click();
+        await anyDialog(page).getByRole('button', { name: 'Delete' }).click();
       },
       [DIAGRAM_ONE],
     ],
@@ -451,8 +449,8 @@ test.describe('FR-8: тип неудавшегося создания не до�
       await failNextWrite(page);
       await plus(page);
       await getPaletteItem(page, 'queue').click();
-      await expect(alerts(page)).toHaveCount(1);
-      await field(page).press('Escape');
+      await expect(alertOf(page)).toHaveCount(1);
+      await diagramNameField(page).press('Escape');
       expect((await disk(page)).names).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
       await act(page);
       await expect.poll(async () => (await disk(page)).names).toEqual(list);
@@ -494,8 +492,8 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
         }
 
         await plus(page, 'Diagram 29');
-        await field(page).press('ControlOrMeta+a');
-        await field(page).pressSequentially(name);
+        await diagramNameField(page).press('ControlOrMeta+a');
+        await diagramNameField(page).pressSequentially(name);
         await getPaletteItem(page, 'queue').scrollIntoViewIfNeeded();
         const was = await scroll(page);
 
@@ -546,7 +544,7 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
           expect(await scroll(page)).toBe(was);
         }
 
-        await expect(field(page)).toHaveCount(0);
+        await expect(diagramNameField(page)).toHaveCount(0);
         await pause(page, 300);
 
         if (by === 'Enter') {
@@ -584,7 +582,7 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
     await roll(page, 200);
     await schemaItem(page, 'Flow 14').hover();
     await schemaItem(page, 'Flow 14').getByRole('button', { name: 'Delete' }).click();
-    await dialogs(page).getByRole('button', { name: 'Delete' }).click();
+    await anyDialog(page).getByRole('button', { name: 'Delete' }).click();
     await expect(byTestId(page, 'schema-item')).toHaveCount(27);
     await pause(page, 300);
     expect(await scroll(page)).toBe(200);

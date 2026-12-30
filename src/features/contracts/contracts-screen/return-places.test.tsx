@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
 import { initI18n } from '@/i18n';
 import {
@@ -9,9 +8,10 @@ import {
   frame,
   mount,
   newStore,
-  createNode,
   rowButton,
+  createOrderMessage,
 } from '@/features/contracts/test-support';
+import { createNode } from '@/model/fixtures-graph';
 import { ContractsScreen } from './contracts-screen';
 
 const VIEW_HEIGHT_PX = 600;
@@ -45,16 +45,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function message(id: string): Contract {
-  return {
-    id,
-    form: 'async',
-    name: 'OrderCreated',
-    channel: 'orders',
-    direction: 'forward',
-  } as Contract;
-}
-
 function queueStore() {
   return newStore(
     [createNode('s1', 'service'), createNode('q', 'queue'), createNode('s2', 'service')],
@@ -62,7 +52,7 @@ function queueStore() {
       createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
       createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
     ],
-    { e1: [message('m1')], e2: [message('m2')] },
+    { e1: [createOrderMessage('m1')], e2: [createOrderMessage('m2')] },
   );
 }
 

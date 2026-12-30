@@ -9,7 +9,6 @@ import {
   type World,
 } from '@tests/e2e/contracts/support/world';
 import {
-  alerts,
   createSchema,
   expectState,
   failNextWrite,
@@ -17,6 +16,7 @@ import {
   setAutosave,
   setDelay,
 } from '@tests/e2e/save/support';
+import { alertOf } from '@tests/e2e/shared/locators';
 import { canvasOf, edges, nodeByName, nodes, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
@@ -303,7 +303,7 @@ test.describe('SSD-837 S-2: операция не удалась, лист ве�
       await (op === 'удаление' ? removeSchema(page, FIRST) : rename(page));
       await pressBusy(page, 'Delete');
       await endBusy(page);
-      await expect(alerts(page).first()).toBeVisible();
+      await expect(alertOf(page).first()).toBeVisible();
       expect(await sheetState(page)).toEqual(before);
       // after a refusal the name field stays open and focused: Esc closes it and leaves the sheet selection alone
       const field = page.getByRole('textbox', { name: 'Diagram name' });

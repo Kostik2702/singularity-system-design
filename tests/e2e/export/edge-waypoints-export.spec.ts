@@ -1,5 +1,6 @@
 // See docs/code/testing.md, "tests/e2e/export: links with bends".
 import { expect, test, type Page } from '@playwright/test';
+import type { Point } from '@/common/types/canvas/point';
 import {
   asText,
   openSeeded,
@@ -11,10 +12,6 @@ import {
 
 test.use({ locale: 'ru-RU' });
 
-interface Point {
-  x: number;
-  y: number;
-}
 interface Case {
   id: string;
   name: string;

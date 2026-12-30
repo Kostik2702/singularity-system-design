@@ -4,24 +4,13 @@ import type { Project } from '@/common/types/storage/project';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, loadSchema, openProject } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { makeOldDate } from '@/storage/testing/clock';
+import { nextTask } from '@/storage/testing/tasks';
 import { ProjectOpError } from './errors';
 import { createProjectSession, somethingBegun } from './project-session';
+import { sessionState, holdManifestWrite } from './test-support';
 
 afterEach(() => vi.restoreAllMocks());
-
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
-/** Lets every promise that can settle without outside help settle. */
-function settleAll() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
-
-/** A write can be held: a rename or a creation is "schema file, then manifest"; a save is the same two writes. */
-function holdManifest(storage: ScriptedStorage) {
-  return storage.hold('writeText', (path) => path.endsWith('/project.json'));
-}
 
 function holdSchemaFile(storage: ScriptedStorage) {
   return storage.hold('writeText', (path) => path.includes('/schemas/'));
@@ -29,7 +18,7 @@ function holdSchemaFile(storage: ScriptedStorage) {
 
 async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = true } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -39,7 +28,7 @@ async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = 
   const ids: string[] = [];
 
   for (const name of schemas) {
-    const next = await createSchema({ adapter: storage, project }, name, { now });
+    const next = await createSchema({ adapter: storage, project }, name, { now: makeOldDate });
 
     if (!next.ok) {
       throw new Error('setup');
@@ -59,7 +48,7 @@ async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = 
 
   if (started) {
     session.start();
-    await settleAll();
+    await nextTask();
   }
 
   const onDisk = async () => {
@@ -113,12 +102,8 @@ async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = 
   return { storage, session, ids, onLeave, onDisk, nodesOnDisk, requestClose };
 }
 
-function state(session: ProjectSession) {
-  return session.getSnapshot();
-}
-
 function opened(session: ProjectSession) {
-  const current = state(session).session;
+  const current = sessionState(session).session;
 
   if (current === null) {
     throw new Error('no open schema');
@@ -135,7 +120,7 @@ describe('state and subscription', () => {
   it('before start: loading while the project has schemas, nothing open', async () => {
     const { session } = await setup({ started: false });
 
-    expect(state(session)).toMatchObject({
+    expect(sessionState(session)).toMatchObject({
       isLoading: true,
       session: null,
       isBusy: false,
@@ -146,7 +131,7 @@ describe('state and subscription', () => {
   it('start opens the first schema and ends loading', async () => {
     const { session, ids } = await setup();
 
-    expect(state(session).isLoading).toBe(false);
+    expect(sessionState(session).isLoading).toBe(false);
     expect(opened(session).schemaId).toBe(ids[0]);
   });
 
@@ -155,24 +140,24 @@ describe('state and subscription', () => {
     const listener = vi.fn();
 
     session.subscribe(listener);
-    expect(state(session).isLoading).toBe(false);
+    expect(sessionState(session).isLoading).toBe(false);
 
     session.start();
-    await settleAll();
+    await nextTask();
 
-    expect(state(session).session).toBeNull();
+    expect(sessionState(session).session).toBeNull();
     expect(listener).not.toHaveBeenCalled();
   });
 
   it('the snapshot keeps its identity until something changes, then it is a new object', async () => {
     const { session } = await setup();
-    const before = state(session);
+    const before = sessionState(session);
 
     expect(session.getSnapshot()).toBe(before);
 
     session.report({ kind: 'settings' });
 
-    const after = state(session);
+    const after = sessionState(session);
 
     expect(after).not.toBe(before);
     expect(after.notice).toEqual({ kind: 'settings' });
@@ -207,10 +192,10 @@ describe('state and subscription', () => {
     storage.failOn('readText', { match: (path) => path.includes('/schemas/') });
 
     session.start();
-    await settleAll();
+    await nextTask();
 
-    expect(state(session)).toMatchObject({ isLoading: false, session: null });
-    expect(state(session).notice).toMatchObject({ kind: 'load', name: 'Alpha' });
+    expect(sessionState(session)).toMatchObject({ isLoading: false, session: null });
+    expect(sessionState(session).notice).toMatchObject({ kind: 'load', name: 'Alpha' });
   });
 });
 
@@ -225,26 +210,30 @@ describe('select', () => {
 
     session.select(ids[1]!);
     session.answerLeave('save');
-    await settleAll();
+    await nextTask();
 
     const second = opened(session);
 
     expect(second.schemaId).toBe(ids[1]);
     expect(second.key).not.toBe(first.key);
     expect(dispose).toHaveBeenCalledTimes(1);
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
     // the rename went around the manifest: the entry keeps the name of `project.json`
     expect((await onDisk())[0]).toMatchObject({ id: ids[0], inFile: 'Alpha' });
   });
 
   it('the open schema again: nothing happens', async () => {
     const { session, ids } = await setup();
-    const before = state(session);
+    const before = sessionState(session);
 
     session.select(ids[0]!);
-    await settleAll();
+    await nextTask();
     expect(opened(session)).toBe(before.session);
-    expect(state(session)).toMatchObject({ isBusy: false, notice: null, project: before.project });
+    expect(sessionState(session)).toMatchObject({
+      isBusy: false,
+      notice: null,
+      project: before.project,
+    });
   });
 
   it('a save that fails keeps the schema open, with the unsaved notice', async () => {
@@ -256,12 +245,12 @@ describe('select', () => {
 
     session.select(ids[1]!);
     session.answerLeave('save');
-    await settleAll();
+    await nextTask();
 
     expect(opened(session)).toBe(first);
-    expect(state(session).leaveQuestion).toBeNull();
-    expect(state(session).notice).toEqual({ kind: 'unsaved' });
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).leaveQuestion).toBeNull();
+    expect(sessionState(session).notice).toEqual({ kind: 'unsaved' });
+    expect(sessionState(session).isBusy).toBe(false);
   });
 
   it('a switch that cannot read the other schema keeps the open one and reports the load', async () => {
@@ -271,10 +260,10 @@ describe('select', () => {
     storage.failOn('readText', { match: (path) => path.includes('/schemas/') });
 
     session.select(ids[1]!);
-    await settleAll();
+    await nextTask();
 
     expect(opened(session)).toBe(first);
-    expect(state(session).notice).toMatchObject({ kind: 'load', name: 'Beta' });
+    expect(sessionState(session).notice).toMatchObject({ kind: 'load', name: 'Beta' });
   });
 });
 
@@ -289,16 +278,16 @@ describe('the exclusive operation', () => {
     session.select(ids[1]!);
     session.answerLeave('save'); // saves the open schema first: held on the disk
     await file.reached;
-    expect(state(session)).toMatchObject({ isBusy: true, notice: null });
+    expect(sessionState(session)).toMatchObject({ isBusy: true, notice: null });
 
     session.leave();
     session.create('Gamma');
     session.rename(ids[1]!, 'Renamed');
     file.release();
-    await settleAll();
+    await nextTask();
 
-    expect(state(session).isBusy).toBe(false);
-    expect(state(session).project.manifest.schemas.map((entry) => entry.name)).toEqual([
+    expect(sessionState(session).isBusy).toBe(false);
+    expect(sessionState(session).project.manifest.schemas.map((entry) => entry.name)).toEqual([
       'Alpha',
       'Renamed',
     ]);
@@ -311,29 +300,29 @@ describe('the exclusive operation', () => {
 
     vi.spyOn(storage, 'readText').mockRejectedValueOnce(new Error('disk gone'));
     session.rename(ids[0]!, 'Gamma');
-    await settleAll();
-    expect(state(session).notice?.kind).toBe('rename');
+    await nextTask();
+    expect(sessionState(session).notice?.kind).toBe('rename');
 
     session.rename(ids[0]!, 'Delta');
-    await settleAll();
+    await nextTask();
 
-    expect(state(session).project.manifest.schemas[0]?.name).toBe('Delta');
+    expect(sessionState(session).project.manifest.schemas[0]?.name).toBe('Delta');
   });
 
   it('busy is set also when the notice was already empty: the second command meanwhile is ignored', async () => {
     const { storage, session, ids, onDisk } = await setup();
 
-    expect(state(session).notice).toBeNull();
+    expect(sessionState(session).notice).toBeNull();
     edit(session, 'Edited');
     const file = holdSchemaFile(storage);
 
     session.select(ids[1]!);
     session.answerLeave('save'); // saves the open schema first: held on the disk
     await file.reached;
-    expect(state(session).isBusy).toBe(true);
+    expect(sessionState(session).isBusy).toBe(true);
     session.create('Gamma');
     file.release();
-    await settleAll();
+    await nextTask();
     await session.unsavedWork.flush();
 
     expect(opened(session).schemaId).toBe(ids[1]);
@@ -345,7 +334,7 @@ describe('the exclusive operation', () => {
 
     session.create('Gamma');
     session.create('Gamma');
-    await settleAll();
+    await nextTask();
     await session.unsavedWork.flush();
 
     expect((await onDisk()).map((entry) => entry.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
@@ -372,7 +361,7 @@ describe('the exclusive operation', () => {
 // it runs and must not be lost.
 describe('a way out asked while a name is being written', () => {
   const names = (session: ProjectSession) =>
-    state(session).project.manifest.schemas.map((entry) => entry.name);
+    sessionState(session).project.manifest.schemas.map((entry) => entry.name);
 
   it('select after create: the schema is made first, then the other one is opened', async () => {
     const { storage, session, ids, onDisk } = await setup();
@@ -382,16 +371,16 @@ describe('a way out asked while a name is being written', () => {
     await file.reached;
 
     session.select(ids[1]!);
-    await settleAll();
+    await nextTask();
     expect(opened(session).schemaId).toBe(ids[0]);
 
     file.release();
     expect(await creating).toEqual({ ok: true });
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).schemaId).toBe(ids[1]);
     expect((await onDisk()).map((entry) => entry.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
   });
 
   it('select of the schema that is open while create runs: after the create it is opened again (Q1)', async () => {
@@ -404,11 +393,11 @@ describe('a way out asked while a name is being written', () => {
     session.select(ids[0]!); // the open one: the create is about to replace it
     file.release();
     expect(await creating).toEqual({ ok: true });
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).schemaId).toBe(ids[0]);
     expect((await onDisk()).map((entry) => entry.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
   });
 
   it('control: select of the open schema while a rename runs changes nothing, the session stays', async () => {
@@ -422,10 +411,10 @@ describe('a way out asked while a name is being written', () => {
     session.select(ids[0]!);
     file.release();
     await renaming;
-    await settleAll();
+    await nextTask();
 
     expect(opened(session)).toBe(first);
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
   });
 
   it('leave after create: onLeave comes once, only after the schema is made', async () => {
@@ -436,12 +425,12 @@ describe('a way out asked while a name is being written', () => {
     await file.reached;
 
     session.leave();
-    await settleAll();
+    await nextTask();
     expect(onLeave).not.toHaveBeenCalled();
 
     file.release();
     await creating;
-    await settleAll();
+    await nextTask();
 
     expect(onLeave).toHaveBeenCalledTimes(1);
     expect((await onDisk()).map((entry) => entry.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
@@ -459,7 +448,7 @@ describe('a way out asked while a name is being written', () => {
     session.leave();
     file.release();
     await creating;
-    await settleAll();
+    await nextTask();
 
     expect(names(session)).toEqual(['Alpha', 'Beta', 'Gamma']);
     expect(onLeave).toHaveBeenCalledTimes(1);
@@ -475,7 +464,7 @@ describe('a way out asked while a name is being written', () => {
     session.select(ids[1]!);
     file.release();
     expect(await renaming).toEqual({ ok: true });
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).schemaId).toBe(ids[1]);
     expect((await onDisk()).map((entry) => entry.entry)).toEqual(['Gamma', 'Beta']);
@@ -488,7 +477,7 @@ describe('a way out asked while a name is being written', () => {
     expect(onLeave).not.toHaveBeenCalled();
     again.release();
     await second;
-    await settleAll();
+    await nextTask();
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
@@ -504,14 +493,14 @@ describe('a way out asked while a name is being written', () => {
     file.fail();
     const result = await creating;
 
-    await settleAll();
+    await nextTask();
 
     expect(result.ok).toBe(false);
     expect(onLeave).not.toHaveBeenCalled();
     expect(opened(session).schemaId).toBe(ids[0]);
-    expect(state(session).notice?.kind).toBe('create');
+    expect(sessionState(session).notice?.kind).toBe('create');
     expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
     edit(session, 'Still editing');
     expect(opened(session).store.getState().schema.name).toBe('Still editing');
   });
@@ -526,10 +515,10 @@ describe('a way out asked while a name is being written', () => {
     session.select(ids[1]!);
     file.fail();
     await renaming;
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).schemaId).toBe(ids[0]);
-    expect(state(session).notice?.kind).toBe('rename');
+    expect(sessionState(session).notice?.kind).toBe('rename');
   });
 
   it('a create that is refused after "Save" could not save: no way out afterwards', async () => {
@@ -538,8 +527,8 @@ describe('a way out asked while a name is being written', () => {
     edit(session, 'Edited');
     const creating = session.create('Gamma');
 
-    await settleAll();
-    expect(state(session).leaveQuestion).not.toBeNull();
+    await nextTask();
+    expect(sessionState(session).leaveQuestion).not.toBeNull();
     const file = holdSchemaFile(storage);
 
     session.answerLeave('save');
@@ -548,10 +537,10 @@ describe('a way out asked while a name is being written', () => {
     session.select(ids[1]!);
     file.fail();
     await creating;
-    await settleAll();
+    await nextTask();
 
-    expect(state(session).notice?.kind).toBe('unsaved');
-    expect(state(session).leaveQuestion).toBeNull();
+    expect(sessionState(session).notice?.kind).toBe('unsaved');
+    expect(sessionState(session).leaveQuestion).toBeNull();
     expect(onLeave).not.toHaveBeenCalled();
     expect(opened(session).schemaId).toBe(ids[0]);
   });
@@ -569,12 +558,12 @@ describe('a way out asked while a name is being written', () => {
     session.select(ids[2]!);
     file.release();
     await creating;
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).schemaId).toBe(ids[2]);
     const readsOf = (id: string) => {
       const file =
-        state(session).project.manifest.schemas.find((entry) => entry.id === id)?.file ?? '';
+        sessionState(session).project.manifest.schemas.find((entry) => entry.id === id)?.file ?? '';
 
       return storage.log
         .slice(logged)
@@ -598,7 +587,7 @@ describe('a way out asked while a name is being written', () => {
     session.leave();
     file.release();
     await creating;
-    await settleAll();
+    await nextTask();
 
     expect(onLeave).toHaveBeenCalledTimes(1);
     expect(opened(session).schemaId).not.toBe(ids[1]);
@@ -615,12 +604,12 @@ describe('a way out asked while a name is being written', () => {
     session.select(ids[1]!);
     file.release();
     await renaming;
-    await settleAll();
+    await nextTask();
 
-    expect(state(session).leaveQuestion).toMatchObject({ error: null });
+    expect(sessionState(session).leaveQuestion).toMatchObject({ error: null });
     expect(opened(session).schemaId).toBe(ids[0]);
     session.answerLeave('save');
-    await settleAll();
+    await nextTask();
     expect(opened(session).schemaId).toBe(ids[1]);
     expect(onLeave).not.toHaveBeenCalled();
   });
@@ -636,7 +625,7 @@ describe('a way out asked while a name is being written', () => {
     session.unsavedWork.freeze();
     file.release();
     await creating;
-    await settleAll();
+    await nextTask();
 
     expect(onLeave).not.toHaveBeenCalled();
     expect(opened(session).schemaId).not.toBe(ids[1]);
@@ -644,7 +633,7 @@ describe('a way out asked while a name is being written', () => {
 
   it('during a remove the way out waits for its end, and the latest one counts (SSD-949, G-6)', async () => {
     const { storage, session, ids, onLeave } = await setup({ schemas: ['Alpha', 'Beta', 'Gamma'] });
-    const file = holdManifest(storage);
+    const file = holdManifestWrite(storage);
     const removing = session.remove(ids[2]!);
 
     await file.reached;
@@ -653,7 +642,7 @@ describe('a way out asked while a name is being written', () => {
     session.select(ids[1]!);
     file.release();
     await removing;
-    await settleAll();
+    await nextTask();
 
     expect(onLeave).not.toHaveBeenCalled();
     expect(opened(session).schemaId).toBe(ids[1]);
@@ -665,7 +654,7 @@ describe('a way out asked while a name is being written', () => {
 
     await session.create('Gamma');
     session.select(ids[1]!);
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).schemaId).toBe(ids[1]);
   });
@@ -688,9 +677,9 @@ describe('a write started by a pressed pointer', () => {
     press();
     const creating = session.create('Gamma');
 
-    await settleAll();
+    await nextTask();
     // the write is done, the pointer is still down: nothing changed on screen
-    expect(state(session)).toMatchObject({ isBusy: true });
+    expect(sessionState(session)).toMatchObject({ isBusy: true });
     expect(opened(session).schemaId).toBe(ids[0]);
 
     lift();
@@ -700,15 +689,15 @@ describe('a write started by a pressed pointer', () => {
       await Promise.resolve();
     }
 
-    expect(state(session)).toMatchObject({ isBusy: true });
+    expect(sessionState(session)).toMatchObject({ isBusy: true });
     expect(opened(session).schemaId).toBe(ids[0]); // the screen under the pointer is still the same
     session.select(ids[1]!);
     expect(await creating).toEqual({ ok: true });
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).schemaId).toBe(ids[1]);
     expect((await onDisk()).map((entry) => entry.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
   });
 
   it('leave: onLeave comes after the release and the write, not before', async () => {
@@ -717,16 +706,16 @@ describe('a write started by a pressed pointer', () => {
     press();
     const creating = session.create('Gamma');
 
-    await settleAll();
+    await nextTask();
     session.leave();
     expect(onLeave).not.toHaveBeenCalled();
 
     lift();
     await creating;
-    await settleAll();
+    await nextTask();
 
     expect(onLeave).toHaveBeenCalledTimes(1);
-    expect(state(session).project.manifest.schemas).toHaveLength(3);
+    expect(sessionState(session).project.manifest.schemas).toHaveLength(3);
   });
 
   it('rename waits for the release as well', async () => {
@@ -735,15 +724,15 @@ describe('a write started by a pressed pointer', () => {
     press();
     const renaming = session.rename(ids[1]!, 'Gamma');
 
-    await settleAll();
-    expect(state(session).isBusy).toBe(true);
+    await nextTask();
+    expect(sessionState(session).isBusy).toBe(true);
     session.select(ids[1]!);
     lift();
     await renaming;
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).schemaId).toBe(ids[1]);
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
   });
 
   it('a write that failed before the release: the click that comes after it is dropped, the error stays', async () => {
@@ -755,18 +744,18 @@ describe('a write started by a pressed pointer', () => {
 
     await file.reached;
     file.fail();
-    await settleAll();
-    expect(state(session).isBusy).toBe(true); // the failure is told when the pointer is up
+    await nextTask();
+    expect(sessionState(session).isBusy).toBe(true); // the failure is told when the pointer is up
 
     session.leave();
     session.select(ids[1]!);
     lift();
     expect((await creating).ok).toBe(false);
-    await settleAll();
+    await nextTask();
 
     expect(onLeave).not.toHaveBeenCalled();
     expect(opened(session).schemaId).toBe(ids[0]);
-    expect(state(session).notice?.kind).toBe('create');
+    expect(sessionState(session).notice?.kind).toBe('create');
     expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
   });
 
@@ -779,14 +768,14 @@ describe('a write started by a pressed pointer', () => {
     session.select(ids[1]!);
     file.fail();
     await failing;
-    await settleAll();
+    await nextTask();
 
     expect(await session.create('Gamma')).toEqual({ ok: true });
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).schemaId).not.toBe(ids[1]);
     expect(opened(session).schemaId).not.toBe(ids[0]);
-    expect(state(session).notice).toBeNull();
+    expect(sessionState(session).notice).toBeNull();
   });
 
   it('an operation that throws: busy ends, the postponed way out is dropped, the close does not hang', async () => {
@@ -794,7 +783,7 @@ describe('a write started by a pressed pointer', () => {
     let hasThrown = false;
 
     session.subscribe(() => {
-      if (!hasThrown && state(session).session?.schemaId !== ids[0]) {
+      if (!hasThrown && sessionState(session).session?.schemaId !== ids[0]) {
         hasThrown = true;
 
         throw new Error('listener broke');
@@ -803,11 +792,11 @@ describe('a write started by a pressed pointer', () => {
     const creating = session.create('Gamma');
 
     creating.catch(() => undefined);
-    await settleAll();
+    await nextTask();
     session.select(ids[1]!); // too late: the create has ended; this one is taken at once
     await expect(creating).rejects.toThrow('listener broke');
-    await settleAll();
-    expect(state(session).isBusy).toBe(false);
+    await nextTask();
+    expect(sessionState(session).isBusy).toBe(false);
 
     const again = await requestClose().result.then(() => 'closed');
 
@@ -819,7 +808,7 @@ describe('a write started by a pressed pointer', () => {
     let hasThrown = false;
 
     session.subscribe(() => {
-      if (!hasThrown && state(session).session?.schemaId !== ids[0]) {
+      if (!hasThrown && sessionState(session).session?.schemaId !== ids[0]) {
         hasThrown = true;
 
         throw new Error('listener broke');
@@ -833,9 +822,9 @@ describe('a write started by a pressed pointer', () => {
     session.select(ids[1]!);
     file.release();
     await expect(creating).rejects.toThrow('listener broke');
-    await settleAll();
+    await nextTask();
 
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
     expect(opened(session).schemaId).not.toBe(ids[1]);
   });
 
@@ -847,18 +836,18 @@ describe('a write started by a pressed pointer', () => {
     const creating = session.create('Gamma');
 
     await vi.advanceTimersByTimeAsync(900);
-    expect(state(session).isBusy).toBe(true);
+    expect(sessionState(session).isBusy).toBe(true);
 
     await vi.advanceTimersByTimeAsync(200);
     expect(await creating).toEqual({ ok: true });
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
 
     // a press that was never lifted does not hold the next write
     const next = session.rename(ids[1]!, 'Delta');
 
     await vi.advanceTimersByTimeAsync(0);
     expect(await next).toEqual({ ok: true });
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
   });
 
   it('pointercancel releases at once, not at the limit', async () => {
@@ -869,11 +858,11 @@ describe('a write started by a pressed pointer', () => {
     const creating = session.create('Gamma');
 
     await vi.advanceTimersByTimeAsync(100);
-    expect(state(session).isBusy).toBe(true);
+    expect(sessionState(session).isBusy).toBe(true);
 
     document.dispatchEvent(new Event('pointercancel'));
     await vi.advanceTimersByTimeAsync(0); // the limit (1000 ms) is far away: only the event can end it now
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
     expect(await creating).toEqual({ ok: true });
   });
 
@@ -887,23 +876,23 @@ describe('a write started by a pressed pointer', () => {
 
     await vi.advanceTimersByTimeAsync(0); // the old timer fires now
     await vi.advanceTimersByTimeAsync(50);
-    expect(state(session).isBusy).toBe(true);
+    expect(sessionState(session).isBusy).toBe(true);
     expect(opened(session).schemaId).toBe(ids[0]); // not replaced under the pressed button
 
     lift();
     await vi.advanceTimersByTimeAsync(0);
     expect(await creating).toEqual({ ok: true });
     expect(opened(session).schemaId).not.toBe(ids[0]);
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
   });
 
   it('no pointer down (Enter, Tab): nothing is waited for', async () => {
     const { session } = await setup();
     const creating = session.create('Gamma');
 
-    await settleAll();
+    await nextTask();
 
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
     expect(await creating).toEqual({ ok: true });
   });
 
@@ -911,18 +900,18 @@ describe('a write started by a pressed pointer', () => {
     const { session, ids } = await setup();
 
     press(); // e.g. a context menu took the release
-    await settleAll(); // the task of that press is over: a blur from now on is not caused by it
+    await nextTask(); // the task of that press is over: a blur from now on is not caused by it
 
     const creating = session.create('Gamma');
 
-    await settleAll();
-    expect(state(session).isBusy).toBe(false);
+    await nextTask();
+    expect(sessionState(session).isBusy).toBe(false);
     expect(await creating).toEqual({ ok: true });
 
     const renaming = session.rename(ids[1]!, 'Delta');
 
-    await settleAll();
-    expect(state(session).isBusy).toBe(false);
+    await nextTask();
+    expect(sessionState(session).isBusy).toBe(false);
     expect(await renaming).toEqual({ ok: true });
   });
 
@@ -934,16 +923,16 @@ describe('a write started by a pressed pointer', () => {
 
     const creating = session.create('Gamma');
 
-    await settleAll();
-    expect(state(session).isBusy).toBe(false);
+    await nextTask();
+    expect(sessionState(session).isBusy).toBe(false);
     expect(await creating).toEqual({ ok: true });
 
     press();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
     const renaming = session.rename(ids[1]!, 'Delta');
 
-    await settleAll();
-    expect(state(session).isBusy).toBe(false);
+    await nextTask();
+    expect(sessionState(session).isBusy).toBe(false);
     expect(await renaming).toEqual({ ok: true });
   });
 
@@ -969,18 +958,18 @@ describe('a write started by a pressed pointer', () => {
     // a rename: its own work is over at once, only the hold of the pointer keeps the operation going
     const renaming = session.rename(ids[1]!, 'Gamma');
 
-    await settleAll();
+    await nextTask();
     session.select(ids[1]!);
     const closing = requestClose();
 
-    await settleAll();
+    await nextTask();
     expect(closing.settled()).toBe(false); // the operation still holds the screen: the pointer is down
 
     lift();
     await renaming;
     await closing.result;
 
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
     expect(opened(session).schemaId).toBe(ids[1]);
     session.unsavedWork.freeze();
   });
@@ -999,7 +988,7 @@ describe('a write started by a pressed pointer', () => {
     await closing.result;
 
     // the flush ended after the postponed select was done, not while it was still running
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
     expect(opened(session).schemaId).toBe(ids[1]);
     expect(onLeave).not.toHaveBeenCalled();
     session.unsavedWork.freeze();
@@ -1011,9 +1000,9 @@ describe('create, rename, remove', () => {
     const { session, onDisk } = await setup();
 
     session.create('Gamma');
-    await settleAll();
+    await nextTask();
 
-    expect(state(session).project.manifest.schemas.map((entry) => entry.name)).toEqual([
+    expect(sessionState(session).project.manifest.schemas.map((entry) => entry.name)).toEqual([
       'Alpha',
       'Beta',
       'Gamma',
@@ -1030,10 +1019,10 @@ describe('create, rename, remove', () => {
     storage.failOn('writeText', { match: () => true, times: Infinity });
 
     session.create('Gamma');
-    await settleAll();
+    await nextTask();
 
     expect(opened(session)).toBe(first);
-    expect(state(session).notice?.kind).toBe('create');
+    expect(sessionState(session).notice?.kind).toBe('create');
     expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
   });
 
@@ -1042,7 +1031,7 @@ describe('create, rename, remove', () => {
     const first = opened(session);
 
     session.rename(ids[0]!, 'Gamma');
-    await settleAll();
+    await nextTask();
 
     expect(opened(session)).toBe(first);
     expect(await onDisk()).toEqual([
@@ -1056,14 +1045,14 @@ describe('create, rename, remove', () => {
 
     vi.spyOn(storage, 'readText').mockRejectedValue(new Error('disk gone'));
     session.rename(ids[0]!, 'Gamma');
-    await settleAll();
+    await nextTask();
     const first = session.unsavedWork.operationError();
 
-    expect(state(session).notice?.kind).toBe('rename');
+    expect(sessionState(session).notice?.kind).toBe('rename');
     expect(first).toBeInstanceOf(ProjectOpError);
 
     session.rename(ids[0]!, 'Delta');
-    await settleAll();
+    await nextTask();
     const second = session.unsavedWork.operationError();
 
     expect(second).toBeInstanceOf(ProjectOpError);
@@ -1074,19 +1063,21 @@ describe('create, rename, remove', () => {
     const { session, ids } = await setup();
 
     session.remove(ids[0]!);
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).schemaId).toBe(ids[1]);
-    expect(state(session).project.manifest.schemas.map((entry) => entry.id)).toEqual([ids[1]]);
+    expect(sessionState(session).project.manifest.schemas.map((entry) => entry.id)).toEqual([
+      ids[1],
+    ]);
   });
 
   it('remove of the last open schema opens the previous one', async () => {
     const { session, ids } = await setup();
 
     session.select(ids[1]!);
-    await settleAll();
+    await nextTask();
     session.remove(ids[1]!);
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).schemaId).toBe(ids[0]);
   });
@@ -1095,9 +1086,9 @@ describe('create, rename, remove', () => {
     const { session, ids } = await setup({ schemas: ['Alpha', 'Beta', 'Gamma'] });
 
     session.select(ids[1]!);
-    await settleAll();
+    await nextTask();
     session.remove(ids[1]!);
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).schemaId).toBe(ids[2]);
   });
@@ -1106,9 +1097,9 @@ describe('create, rename, remove', () => {
     const { session, ids } = await setup({ schemas: ['Alpha', 'Beta', 'Gamma'] });
 
     session.select(ids[2]!);
-    await settleAll();
+    await nextTask();
     session.remove(ids[2]!);
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).schemaId).toBe(ids[1]);
   });
@@ -1118,10 +1109,10 @@ describe('create, rename, remove', () => {
     const dispose = vi.spyOn(opened(session).persistence, 'dispose');
 
     session.remove(ids[0]!);
-    await settleAll();
+    await nextTask();
 
-    expect(state(session).session).toBeNull();
-    expect(state(session).project.manifest.schemas).toEqual([]);
+    expect(sessionState(session).session).toBeNull();
+    expect(sessionState(session).project.manifest.schemas).toEqual([]);
     expect(dispose).toHaveBeenCalledTimes(1);
   });
 
@@ -1130,10 +1121,12 @@ describe('create, rename, remove', () => {
     const first = opened(session);
 
     session.remove(ids[1]!);
-    await settleAll();
+    await nextTask();
 
     expect(opened(session)).toBe(first);
-    expect(state(session).project.manifest.schemas.map((entry) => entry.id)).toEqual([ids[0]]);
+    expect(sessionState(session).project.manifest.schemas.map((entry) => entry.id)).toEqual([
+      ids[0],
+    ]);
   });
 
   it('remove that fails: a delete notice, the schema is still listed and open', async () => {
@@ -1142,11 +1135,11 @@ describe('create, rename, remove', () => {
 
     storage.failOn('writeText', { match: () => true, times: Infinity });
     session.remove(ids[0]!);
-    await settleAll();
+    await nextTask();
 
     expect(opened(session)).toBe(first);
-    expect(state(session).notice?.kind).toBe('delete');
-    expect(state(session).project.manifest.schemas).toHaveLength(2);
+    expect(sessionState(session).notice?.kind).toBe('delete');
+    expect(sessionState(session).project.manifest.schemas).toHaveLength(2);
   });
 });
 
@@ -1155,19 +1148,19 @@ describe('the result of create, rename and remove', () => {
     const { session, ids } = await setup();
 
     expect(await session.create('Gamma')).toEqual({ ok: true });
-    expect(state(session).project.manifest.schemas.map((entry) => entry.name)).toEqual([
+    expect(sessionState(session).project.manifest.schemas.map((entry) => entry.name)).toEqual([
       'Alpha',
       'Beta',
       'Gamma',
     ]);
     expect(await session.rename(ids[0]!, 'Delta')).toEqual({ ok: true });
-    expect(state(session).project.manifest.schemas[0]?.name).toBe('Delta');
+    expect(sessionState(session).project.manifest.schemas[0]?.name).toBe('Delta');
     expect(await session.remove(ids[1]!)).toEqual({ ok: true });
-    expect(state(session).project.manifest.schemas.map((entry) => entry.name)).toEqual([
+    expect(sessionState(session).project.manifest.schemas.map((entry) => entry.name)).toEqual([
       'Delta',
       'Gamma',
     ]);
-    expect(state(session).notice).toBeNull();
+    expect(sessionState(session).notice).toBeNull();
     expect(session.unsavedWork.operationError()).toBeNull();
   });
 
@@ -1185,9 +1178,9 @@ describe('the result of create, rename and remove', () => {
     }
 
     expect(result.error).not.toBeNull();
-    expect(state(session).notice).toEqual({ kind: 'create', error: result.error });
+    expect(sessionState(session).notice).toEqual({ kind: 'create', error: result.error });
     expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
   });
 
   it('rename that fails: resolves the error, and the notice and the close-guard error stay', async () => {
@@ -1204,7 +1197,7 @@ describe('the result of create, rename and remove', () => {
     }
 
     expect(result.error).not.toBeNull();
-    expect(state(session).notice).toEqual({ kind: 'rename', error: result.error });
+    expect(sessionState(session).notice).toEqual({ kind: 'rename', error: result.error });
     expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
   });
 
@@ -1216,8 +1209,8 @@ describe('the result of create, rename and remove', () => {
     const result = await session.remove(ids[1]!);
 
     expect(result.ok).toBe(false);
-    expect(state(session).notice?.kind).toBe('delete');
-    expect(state(session).project.manifest.schemas).toHaveLength(2);
+    expect(sessionState(session).notice?.kind).toBe('delete');
+    expect(sessionState(session).project.manifest.schemas).toHaveLength(2);
   });
 
   it('a failure is followed by a success on the same session: the retry resolves ok and clears the notice', async () => {
@@ -1225,15 +1218,15 @@ describe('the result of create, rename and remove', () => {
 
     storage.failOn('writeText', { match: () => true, times: 1 });
     expect((await session.create('Gamma')).ok).toBe(false);
-    expect(state(session).project.manifest.schemas).toHaveLength(2);
+    expect(sessionState(session).project.manifest.schemas).toHaveLength(2);
 
     expect(await session.create('Gamma')).toEqual({ ok: true });
-    expect(state(session).project.manifest.schemas.map((entry) => entry.name)).toEqual([
+    expect(sessionState(session).project.manifest.schemas.map((entry) => entry.name)).toEqual([
       'Alpha',
       'Beta',
       'Gamma',
     ]);
-    expect(state(session).notice).toBeNull();
+    expect(sessionState(session).notice).toBeNull();
   });
 
   it('while another operation runs a creation is refused, a name and a deletion wait (SSD-949, G-5)', async () => {
@@ -1248,15 +1241,17 @@ describe('the result of create, rename and remove', () => {
     const renamed = session.rename(ids[1]!, 'Other');
     const removed = session.remove(ids[1]!);
 
-    await settleAll();
+    await nextTask();
     expect(storage.log.filter((call) => call.op === 'writeText').length).toBe(writesBefore);
 
     file.release();
     expect(await running).toEqual({ ok: true });
     expect(await renamed).toEqual({ ok: true });
     expect(await removed).toEqual({ ok: true });
-    expect(state(session).project.manifest.schemas.map((entry) => entry.name)).toEqual(['Gamma']);
-    expect(state(session).notice).toBeNull();
+    expect(sessionState(session).project.manifest.schemas.map((entry) => entry.name)).toEqual([
+      'Gamma',
+    ]);
+    expect(sessionState(session).notice).toBeNull();
   });
 
   it('create twice in one tick: the first is done, the second is not done and is not an error', async () => {
@@ -1265,7 +1260,7 @@ describe('the result of create, rename and remove', () => {
 
     expect(first).toEqual({ ok: true });
     expect(second).toEqual({ ok: false, error: null });
-    expect(state(session).project.manifest.schemas).toHaveLength(3);
+    expect(sessionState(session).project.manifest.schemas).toHaveLength(3);
   });
 
   describe('with the question before the open schema is left', () => {
@@ -1275,14 +1270,14 @@ describe('the result of create, rename and remove', () => {
       edit(session, 'Edited');
       const pending = session.create('Gamma');
 
-      await settleAll();
-      expect(state(session).leaveQuestion).not.toBeNull();
+      await nextTask();
+      expect(sessionState(session).leaveQuestion).not.toBeNull();
 
       session.answerLeave('cancel');
 
       expect(await pending).toEqual({ ok: false, error: null });
-      expect(state(session).project.manifest.schemas).toHaveLength(2);
-      expect(state(session).notice).toBeNull();
+      expect(sessionState(session).project.manifest.schemas).toHaveLength(2);
+      expect(sessionState(session).notice).toBeNull();
       expect(session.unsavedWork.operationError()).toBeNull();
     });
 
@@ -1292,12 +1287,12 @@ describe('the result of create, rename and remove', () => {
       edit(session, 'Edited');
       const pending = session.create('Gamma');
 
-      await settleAll();
+      await nextTask();
 
       session.answerLeave('save');
 
       expect(await pending).toEqual({ ok: true });
-      expect(state(session).project.manifest.schemas).toHaveLength(3);
+      expect(sessionState(session).project.manifest.schemas).toHaveLength(3);
     });
 
     it('create after "save": a failed write is resolved as the error of the create', async () => {
@@ -1306,7 +1301,7 @@ describe('the result of create, rename and remove', () => {
       edit(session, 'Edited');
       const pending = session.create('Gamma');
 
-      await settleAll();
+      await nextTask();
       storage.failOn('writeText', {
         match: (path) => path.endsWith('/project.json'),
         times: Infinity,
@@ -1316,7 +1311,7 @@ describe('the result of create, rename and remove', () => {
       const result = await pending;
 
       expect(result.ok).toBe(false);
-      expect(state(session).notice?.kind).toBe('create');
+      expect(sessionState(session).notice?.kind).toBe('create');
       expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
     });
 
@@ -1332,14 +1327,14 @@ describe('the result of create, rename and remove', () => {
         return result;
       });
 
-      await settleAll();
-      expect(state(session).leaveQuestion).not.toBeNull();
+      await nextTask();
+      expect(sessionState(session).leaveQuestion).not.toBeNull();
       expect(isDone).toBe(false);
 
       session.answerLeave('cancel');
 
       expect(await pending).toEqual({ ok: false, error: null });
-      expect(state(session).project.manifest.schemas).toHaveLength(2);
+      expect(sessionState(session).project.manifest.schemas).toHaveLength(2);
     });
   });
 });
@@ -1357,12 +1352,12 @@ describe('leave', () => {
 
     session.leave();
     session.answerLeave('save');
-    await settleAll();
+    await nextTask();
 
     expect(onLeave).toHaveBeenCalledTimes(1);
     expect(opened(session).persistence.hasUnsavedChanges()).toBe(false);
     expect((await onDisk()).length).toBe(2);
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
   });
 
   it('nothing unsaved: leaves without a write', async () => {
@@ -1371,7 +1366,7 @@ describe('leave', () => {
     const before = writes();
 
     session.leave();
-    await settleAll();
+    await nextTask();
     expect(onLeave).toHaveBeenCalledTimes(1);
     expect(writes()).toBe(before);
   });
@@ -1384,11 +1379,11 @@ describe('leave', () => {
 
     session.leave();
     session.answerLeave('save');
-    await settleAll();
+    await nextTask();
 
     expect(onLeave).not.toHaveBeenCalled();
-    expect(state(session).notice).toEqual({ kind: 'unsaved' });
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).notice).toEqual({ kind: 'unsaved' });
+    expect(sessionState(session).isBusy).toBe(false);
   });
 
   it('calls the onLeave given last by setCallbacks', async () => {
@@ -1397,7 +1392,7 @@ describe('leave', () => {
 
     session.setCallbacks({ isAutosaveOn: () => false, onLeave: later });
     session.leave();
-    await settleAll();
+    await nextTask();
     expect(later).toHaveBeenCalledTimes(1);
     expect(onLeave).not.toHaveBeenCalled();
   });
@@ -1431,7 +1426,7 @@ describe('dispose', () => {
     await file.reached;
     const close = requestClose();
 
-    await settleAll();
+    await nextTask();
     expect(close.settled()).toBe(false);
 
     file.release();
@@ -1445,7 +1440,7 @@ describe('dispose', () => {
     const { persistence } = opened(session);
 
     edit(session, 'One');
-    const manifest = holdManifest(storage);
+    const manifest = holdManifestWrite(storage);
 
     void persistence.save(); // the schema file is written, the manifest is held
     await manifest.reached;
@@ -1454,7 +1449,7 @@ describe('dispose', () => {
     session.dispose();
     const close = requestClose();
 
-    await settleAll();
+    await nextTask();
     expect(close.settled()).toBe(false);
 
     manifest.release();
@@ -1471,7 +1466,7 @@ describe('dispose', () => {
 
     session.dispose();
     await requestClose().result;
-    await settleAll();
+    await nextTask();
 
     expect(error).toHaveBeenCalledWith('The final save of the schema failed', expect.any(Error));
     expect(session.unsavedWork.lastError()).not.toBeNull();
@@ -1488,13 +1483,13 @@ describe('dispose', () => {
 describe('unsavedWork', () => {
   it('rename: the close waits for the manifest write, and the rename on disk is whole', async () => {
     const { storage, session, ids, requestClose, onDisk } = await setup();
-    const manifest = holdManifest(storage);
+    const manifest = holdManifestWrite(storage);
 
     session.rename(ids[0]!, 'Gamma');
     await manifest.reached; // the schema file is written, the manifest is not
     const close = requestClose();
 
-    await settleAll();
+    await nextTask();
     expect(close.settled()).toBe(false);
 
     manifest.release();
@@ -1509,13 +1504,13 @@ describe('unsavedWork', () => {
   it('create: a close that comes before the first write of the operation is queued still waits', async () => {
     const { storage, session, requestClose, onDisk } = await setup();
     // `create` first makes sure the open schema is saved: that wait is not a write in the queue yet
-    const manifest = holdManifest(storage);
+    const manifest = holdManifestWrite(storage);
 
     session.create('Gamma');
     const close = requestClose();
 
     await manifest.reached;
-    await settleAll();
+    await nextTask();
     expect(close.settled()).toBe(false);
 
     manifest.release();
@@ -1526,7 +1521,7 @@ describe('unsavedWork', () => {
   it('a close waits for the write of the open session that was queued while the operation ran', async () => {
     const { storage, session, requestClose } = await setup();
     const replaced = opened(session);
-    const manifest = holdManifest(storage);
+    const manifest = holdManifestWrite(storage);
 
     session.create('Gamma'); // the new schema file is written, the manifest is held
     await manifest.reached;
@@ -1538,7 +1533,7 @@ describe('unsavedWork', () => {
 
     manifest.release();
     await file.reached; // the creation is done, the edited session stays, its write is on the disk
-    await settleAll();
+    await nextTask();
     expect(opened(session)).toBe(replaced);
     expect(close.settled()).toBe(false);
 
@@ -1563,7 +1558,7 @@ describe('unsavedWork', () => {
     void replaced.persistence.save(); // queued after the close was asked, not awaited by the switch
     read.release();
     await file.reached;
-    await settleAll();
+    await nextTask();
     expect(opened(session)).toBe(replaced); // it is replaced only after that write
     expect(close.settled()).toBe(false);
 
@@ -1585,7 +1580,7 @@ describe('unsavedWork', () => {
     await file.reached;
     const close = requestClose();
 
-    await settleAll();
+    await nextTask();
     expect(close.settled()).toBe(false);
 
     file.release();
@@ -1604,14 +1599,14 @@ describe('unsavedWork', () => {
     await close.result;
 
     expect(close.settled()).toBe(true);
-    expect(state(session).notice?.kind).toBe('rename');
+    expect(sessionState(session).notice?.kind).toBe('rename');
   });
 
   it('nothing is running and nothing is unsaved: the wait is over at once', async () => {
     const { session, requestClose } = await setup();
     const close = requestClose();
 
-    await settleAll();
+    await nextTask();
     expect(close.settled()).toBe(true);
     expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
     expect(session.unsavedWork.lastError()).toBeNull();
@@ -1648,7 +1643,7 @@ describe('unsavedWork', () => {
     const work = session.unsavedWork;
 
     session.select(ids[1]!);
-    await settleAll();
+    await nextTask();
     expect(session.unsavedWork).toBe(work);
   });
 });
@@ -1721,7 +1716,7 @@ describe('the freeze after the way out is decided', () => {
     session.unsavedWork.freeze();
     session.unsavedWork.unfreeze();
     session.select(ids[1]!);
-    await settleAll();
+    await nextTask();
     edit(session, 'Second');
     expect(nameOf(session)).toBe('Second');
   });
@@ -1731,7 +1726,7 @@ describe('the freeze after the way out is decided', () => {
 
     session.unsavedWork.freeze();
     session.select(ids[1]!);
-    await settleAll();
+    await nextTask();
     const before = nameOf(session);
 
     edit(session, 'After');
@@ -1757,7 +1752,7 @@ describe('the freeze after the way out is decided', () => {
       onLeave.mockImplementation(() => edit(session, 'Late'));
       session.leave();
       session.answerLeave('save');
-      await settleAll();
+      await nextTask();
       expect(onLeave).toHaveBeenCalledTimes(1);
       expect(nameOf(session)).toBe('Saved');
       expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
@@ -1774,7 +1769,7 @@ describe('the freeze after the way out is decided', () => {
       await held.reached;
       addNode(session, 'during');
       held.release();
-      await settleAll();
+      await nextTask();
       expect(onLeave).toHaveBeenCalledTimes(1);
       expect(nodeIds(session)).toEqual(['first', 'during']);
       expect(await nodesOnDisk(ids[0]!)).toEqual(['first', 'during']);
@@ -1787,7 +1782,7 @@ describe('the freeze after the way out is decided', () => {
       storage.failOn('writeText', { match: () => true, times: Infinity });
       session.leave();
       session.answerLeave('save');
-      await settleAll();
+      await nextTask();
       expect(onLeave).not.toHaveBeenCalled();
       edit(session, 'Still editing');
       expect(nameOf(session)).toBe('Still editing');
@@ -1799,7 +1794,7 @@ describe('the freeze after the way out is decided', () => {
       session.select(ids[1]!);
       session.leave();
       somethingBegun();
-      await settleAll();
+      await nextTask();
       edit(session, 'After');
       expect(nameOf(session)).toBe('After');
     });
@@ -1825,7 +1820,7 @@ describe('the question before the open schema is left', () => {
     create: {
       start: (session: ProjectSession) => session.create('Gamma'),
       taken: (_: unknown, session: ProjectSession) =>
-        state(session).project.manifest.schemas.length === 3,
+        sessionState(session).project.manifest.schemas.length === 3,
     },
   } as const;
   const wayNames = Object.keys(ways) as (keyof typeof ways)[];
@@ -1840,10 +1835,10 @@ describe('the question before the open schema is left', () => {
       const before = writes(storage);
 
       ways[way].start(session, ids);
-      await settleAll();
+      await nextTask();
 
-      expect(state(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
-      expect(state(session)).toMatchObject({ isBusy: false, notice: null });
+      expect(sessionState(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
+      expect(sessionState(session)).toMatchObject({ isBusy: false, notice: null });
       expect(writes(storage)).toBe(before);
       expect(ways[way].taken(context, session, ids)).toBe(false);
       expect(opened(session)).toBe(first);
@@ -1862,9 +1857,9 @@ describe('the question before the open schema is left', () => {
       ways[way].start(session, ids);
 
       session.answerLeave('save');
-      await settleAll();
+      await nextTask();
 
-      expect(state(session).leaveQuestion).toBeNull();
+      expect(sessionState(session).leaveQuestion).toBeNull();
       expect(ways[way].taken(context, session, ids)).toBe(true);
       expect(await nodesOnDisk(ids[0]!)).toEqual(['n1']);
       expect((await onDisk())[0]).toMatchObject({ id: ids[0], inFile: 'Alpha' });
@@ -1887,13 +1882,13 @@ describe('the question before the open schema is left', () => {
       const schemaBefore = schemaWrites();
 
       session.answerLeave('discard');
-      await settleAll();
+      await nextTask();
       session.dispose();
       await requestClose().result;
-      await settleAll();
+      await nextTask();
 
       expect(ways[way].taken(context, session, ids)).toBe(true);
-      expect(state(session).leaveQuestion).toBeNull();
+      expect(sessionState(session).leaveQuestion).toBeNull();
       expect(schemaWrites()).toBe(schemaBefore);
       expect(await nodesOnDisk(ids[0]!)).toEqual([]);
 
@@ -1914,14 +1909,18 @@ describe('the question before the open schema is left', () => {
       ways[way].start(session, ids);
 
       session.answerLeave('cancel');
-      await settleAll();
+      await nextTask();
 
-      expect(state(session)).toMatchObject({ leaveQuestion: null, isBusy: false, notice: null });
+      expect(sessionState(session)).toMatchObject({
+        leaveQuestion: null,
+        isBusy: false,
+        notice: null,
+      });
       expect(opened(session)).toBe(first);
       expect(first.persistence.hasUnsavedChanges()).toBe(true);
       expect(writes(storage)).toBe(before);
       expect(onLeave).not.toHaveBeenCalled();
-      expect(state(session).project.manifest.schemas).toHaveLength(2);
+      expect(sessionState(session).project.manifest.schemas).toHaveLength(2);
     });
 
     it('a second request while the question is open does not open another', async () => {
@@ -1930,15 +1929,15 @@ describe('the question before the open schema is left', () => {
 
       edit(session, 'Edited');
       ways[way].start(session, ids);
-      const question = state(session).leaveQuestion;
+      const question = sessionState(session).leaveQuestion;
 
       ways[way].start(session, ids);
       session.leave();
-      expect(state(session).leaveQuestion).toBe(question);
+      expect(sessionState(session).leaveQuestion).toBe(question);
 
       session.answerLeave('discard');
       session.answerLeave('discard'); // the question is gone: ignored
-      await settleAll();
+      await nextTask();
       expect(onLeave.mock.calls.length).toBeLessThanOrEqual(1);
     });
   });
@@ -1949,9 +1948,9 @@ describe('the question before the open schema is left', () => {
       const { session, ids } = context;
 
       ways[way].start(session, ids);
-      expect(state(session).leaveQuestion).toBeNull();
-      await settleAll();
-      expect(state(session).leaveQuestion).toBeNull();
+      expect(sessionState(session).leaveQuestion).toBeNull();
+      await nextTask();
+      expect(sessionState(session).leaveQuestion).toBeNull();
       expect(ways[way].taken(context, session, ids)).toBe(true);
     });
 
@@ -1962,8 +1961,8 @@ describe('the question before the open schema is left', () => {
       edit(session, 'Edited');
       await opened(session).persistence.save();
       ways[way].start(session, ids);
-      await settleAll();
-      expect(state(session).leaveQuestion).toBeNull();
+      await nextTask();
+      expect(sessionState(session).leaveQuestion).toBeNull();
       expect(ways[way].taken(context, session, ids)).toBe(true);
     });
   });
@@ -1980,9 +1979,9 @@ describe('the question before the open schema is left', () => {
           args: { id: 'n1', type: 'cache', name: 'Kept', position: { x: 0, y: 0 } },
         });
       ways[way].start(session, ids);
-      await settleAll();
+      await nextTask();
 
-      expect(state(session).leaveQuestion).toBeNull();
+      expect(sessionState(session).leaveQuestion).toBeNull();
       expect(ways[way].taken(context, session, ids)).toBe(true);
       expect(await nodesOnDisk(ids[0]!)).toEqual(['n1']);
     });
@@ -1996,11 +1995,11 @@ describe('the question before the open schema is left', () => {
       storage.failOn('writeText', { match: () => true, times: Infinity });
 
       ways[way].start(session, ids);
-      await settleAll();
+      await nextTask();
 
-      expect(state(session).leaveQuestion?.name).toBe('Alpha');
-      expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
-      expect(state(session)).toMatchObject({ isBusy: false, notice: null });
+      expect(sessionState(session).leaveQuestion?.name).toBe('Alpha');
+      expect(sessionState(session).leaveQuestion?.error).toBeInstanceOf(Error);
+      expect(sessionState(session)).toMatchObject({ isBusy: false, notice: null });
       expect(opened(session)).toBe(first);
       expect(ways[way].taken(context, session, ids)).toBe(false);
     });
@@ -2012,12 +2011,16 @@ describe('the question before the open schema is left', () => {
       edit(session, 'Edited');
       storage.failOn('writeText', { match: () => true, times: Infinity });
       ways[way].start(session, ids);
-      await settleAll();
+      await nextTask();
 
       session.answerLeave('cancel');
-      await settleAll();
+      await nextTask();
 
-      expect(state(session)).toMatchObject({ leaveQuestion: null, notice: null, isBusy: false });
+      expect(sessionState(session)).toMatchObject({
+        leaveQuestion: null,
+        notice: null,
+        isBusy: false,
+      });
       expect(ways[way].taken(context, session, ids)).toBe(false);
     });
 
@@ -2028,12 +2031,12 @@ describe('the question before the open schema is left', () => {
       edit(session, 'Edited');
       storage.failOn('writeText', { match: () => true, times: Infinity });
       ways[way].start(session, ids);
-      await settleAll();
+      await nextTask();
 
       session.answerLeave('save');
-      await settleAll();
+      await nextTask();
 
-      expect(state(session).notice).toEqual({ kind: 'unsaved' });
+      expect(sessionState(session).notice).toEqual({ kind: 'unsaved' });
       expect(ways[way].taken(context, session, ids)).toBe(false);
     });
 
@@ -2045,15 +2048,15 @@ describe('the question before the open schema is left', () => {
       // the write of the autosave and the retry of the leave
       storage.failOn('writeText', { match: () => true, times: 2 });
       ways[way].start(session, ids);
-      await settleAll();
-      expect(state(session).leaveQuestion).not.toBeNull();
+      await nextTask();
+      expect(sessionState(session).leaveQuestion).not.toBeNull();
       const before = writes(storage);
 
       session.answerLeave('discard');
-      await settleAll();
+      await nextTask();
       session.dispose();
       await requestClose().result;
-      await settleAll();
+      await nextTask();
 
       expect(ways[way].taken(context, session, ids)).toBe(true);
 
@@ -2070,14 +2073,14 @@ describe('the question before the open schema is left', () => {
     // the write of the autosave and the retry of the leave
     storage.failOn('writeText', { match: () => true, times: 2 });
     session.leave();
-    await settleAll();
-    expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
+    await nextTask();
+    expect(sessionState(session).leaveQuestion?.error).toBeInstanceOf(Error);
 
     session.answerLeave('save');
-    await settleAll();
+    await nextTask();
 
     expect(onLeave).toHaveBeenCalledTimes(1);
-    expect(state(session).notice).toBeNull();
+    expect(sessionState(session).notice).toBeNull();
   });
 
   it('the question does not hold busy or the running operation: it is asked outside exclusive', async () => {
@@ -2085,7 +2088,7 @@ describe('the question before the open schema is left', () => {
 
     edit(session, 'Edited');
     session.leave();
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
     expect(onLeave).not.toHaveBeenCalled();
   });
 
@@ -2093,10 +2096,10 @@ describe('the question before the open schema is left', () => {
     const { session, ids } = await setup();
 
     session.rename(ids[0]!, 'Renamed');
-    await settleAll();
+    await nextTask();
     edit(session, 'Edited');
     session.leave();
-    expect(state(session).leaveQuestion?.name).toBe('Renamed');
+    expect(sessionState(session).leaveQuestion?.name).toBe('Renamed');
   });
 
   describe('the close of the window meets the question', () => {
@@ -2105,16 +2108,16 @@ describe('the question before the open schema is left', () => {
 
       edit(session, 'Edited');
       session.leave();
-      expect(state(session).leaveQuestion).not.toBeNull();
+      expect(sessionState(session).leaveQuestion).not.toBeNull();
 
       const close = requestClose();
 
       await close.result;
 
-      expect(state(session).leaveQuestion).toBeNull();
+      expect(sessionState(session).leaveQuestion).toBeNull();
       expect(onLeave).not.toHaveBeenCalled();
       expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
-      expect(state(session).isBusy).toBe(false);
+      expect(sessionState(session).isBusy).toBe(false);
     });
 
     it('a late answer to the closed question is ignored: no way taken, no write', async () => {
@@ -2126,7 +2129,7 @@ describe('the question before the open schema is left', () => {
       const before = writes(storage);
 
       session.answerLeave('save');
-      await settleAll();
+      await nextTask();
 
       expect(onLeave).not.toHaveBeenCalled();
       expect(writes(storage)).toBe(before);
@@ -2145,10 +2148,10 @@ describe('the question before the open schema is left', () => {
 
       file.release(); // ... the held write goes through, the autosave retry fails: the save fails
       await close.result;
-      await settleAll();
+      await nextTask();
 
-      expect(state(session).leaveQuestion).toBeNull();
-      expect(state(session).isBusy).toBe(false);
+      expect(sessionState(session).leaveQuestion).toBeNull();
+      expect(sessionState(session).isBusy).toBe(false);
       expect(onLeave.mock.calls.length).toBeLessThanOrEqual(1);
     });
 
@@ -2167,7 +2170,7 @@ describe('the question before the open schema is left', () => {
       await file.reached;
       const close = requestClose();
 
-      await settleAll();
+      await nextTask();
       expect(close.settled()).toBe(false);
 
       file.release();
@@ -2188,7 +2191,7 @@ describe('the question before the open schema is left', () => {
       const close = requestClose();
 
       await close.result;
-      await settleAll();
+      await nextTask();
 
       expect(onLeave).toHaveBeenCalledTimes(1);
       expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
@@ -2208,7 +2211,7 @@ describe('the question before the open schema is left', () => {
       expect(opened(session).store.getState().schema.name).toBe('Again');
 
       session.leave();
-      expect(state(session).leaveQuestion).not.toBeNull();
+      expect(sessionState(session).leaveQuestion).not.toBeNull();
       expect(onLeave).not.toHaveBeenCalled();
     });
   });
@@ -2311,12 +2314,12 @@ describe('a way out and a save under way (SSD-801)', () => {
     const held = holdSave(storage, session);
 
     session.leave();
-    await settleAll();
-    expect(state(session)).toMatchObject({ leaveQuestion: null, isBusy: true });
+    await nextTask();
+    expect(sessionState(session)).toMatchObject({ leaveQuestion: null, isBusy: true });
     expect(onLeave).not.toHaveBeenCalled();
     held.release();
-    await settleAll();
-    expect(state(session).leaveQuestion).toBeNull();
+    await nextTask();
+    expect(sessionState(session).leaveQuestion).toBeNull();
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
@@ -2337,7 +2340,7 @@ describe('a way out and a save under way (SSD-801)', () => {
       .dispatch({ type: 'removeNodes', ids: ['kept'] });
     expect(nodes()).toEqual(['kept']);
     held.fail();
-    await settleAll();
+    await nextTask();
     session.answerLeave('cancel');
     opened(session)
       .store.getState()
@@ -2353,9 +2356,9 @@ describe('a way out and a save under way (SSD-801)', () => {
 
     session.leave();
     held.fail();
-    await settleAll();
-    expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
-    expect(state(session).isBusy).toBe(false);
+    await nextTask();
+    expect(sessionState(session).leaveQuestion?.error).toBeInstanceOf(Error);
+    expect(sessionState(session).isBusy).toBe(false);
     expect(onLeave).not.toHaveBeenCalled();
   });
 
@@ -2371,11 +2374,11 @@ describe('a way out and a save under way (SSD-801)', () => {
     opened(session).store.getState().undo();
     autosave = false;
     session.leave();
-    await settleAll();
-    expect(state(session).leaveQuestion).toBeNull();
+    await nextTask();
+    expect(sessionState(session).leaveQuestion).toBeNull();
     held.release();
-    await settleAll();
-    expect(state(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
+    await nextTask();
+    expect(sessionState(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
     expect(
       storage.log.filter((call) => call.op === 'writeText' && call.path.includes('/schemas/')),
     ).toHaveLength(3);
@@ -2391,11 +2394,11 @@ describe('a way out and a save under way (SSD-801)', () => {
     const held = holdSave(storage, session);
 
     session.answerLeave('discard');
-    await settleAll();
+    await nextTask();
     expect(onLeave).not.toHaveBeenCalled();
-    expect(state(session)).toMatchObject({ leaveQuestion: null, isBusy: true });
+    expect(sessionState(session)).toMatchObject({ leaveQuestion: null, isBusy: true });
     held.release();
-    await settleAll();
+    await nextTask();
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
@@ -2409,10 +2412,13 @@ describe('a way out and a save under way (SSD-801)', () => {
     session.answerLeave('discard');
     half(session);
     held.fail();
-    await settleAll();
+    await nextTask();
     expect(onLeave).not.toHaveBeenCalled();
-    expect(state(session).leaveQuestion).toMatchObject({ name: 'Alpha', hasHalfSavedLink: true });
-    expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
+    expect(sessionState(session).leaveQuestion).toMatchObject({
+      name: 'Alpha',
+      hasHalfSavedLink: true,
+    });
+    expect(sessionState(session).leaveQuestion?.error).toBeInstanceOf(Error);
   });
 
   it('the open question follows the end of a save begun under it', async () => {
@@ -2424,12 +2430,12 @@ describe('a way out and a save under way (SSD-801)', () => {
 
     half(session);
     held.fail();
-    await settleAll();
-    expect(state(session).leaveQuestion?.hasHalfSavedLink).toBe(true);
-    expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
+    await nextTask();
+    expect(sessionState(session).leaveQuestion?.hasHalfSavedLink).toBe(true);
+    expect(sessionState(session).leaveQuestion?.error).toBeInstanceOf(Error);
     void opened(session).persistence.save();
-    await settleAll();
-    expect(state(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
+    await nextTask();
+    expect(sessionState(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
   });
 
   it('after "Don\'t save" nothing is written while the other schema opens; a failed opening lifts that', async () => {
@@ -2438,18 +2444,18 @@ describe('a way out and a save under way (SSD-801)', () => {
     storage.failOn('writeText', { match: (path) => path.includes('/schemas/'), times: Infinity });
     addNode(session, 'mine');
     session.select(ids[1]!);
-    await settleAll();
-    expect(state(session).leaveQuestion).not.toBeNull();
+    await nextTask();
+    expect(sessionState(session).leaveQuestion).not.toBeNull();
     storage.clearFailures();
     const read = storage.hold('readText', (path) => path.includes('/schemas/'));
 
     session.answerLeave('discard');
     await read.reached;
     void opened(session).persistence.save();
-    await settleAll();
+    await nextTask();
     expect(await nodesOnDisk(ids[0]!)).toEqual([]);
     read.fail();
-    await settleAll();
+    await nextTask();
     expect(opened(session).schemaId).toBe(ids[0]);
     expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
     await opened(session).persistence.save();
@@ -2475,7 +2481,7 @@ describe('dispose: a project opened in the same task waits for the whole final s
     async (outcome) => {
       const { session, storage } = await setup({ autosave: true });
       const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-      const dir = state(session).project.dir;
+      const dir = sessionState(session).project.dir;
 
       await opened(session).contracts.enter();
       const { dispatch } = opened(session).store.getState();
@@ -2502,7 +2508,7 @@ describe('dispose: a project opened in the same task waits for the whole final s
       await schema.reached;
       schema.release();
       await contracts.reached;
-      await settleAll();
+      await nextTask();
       expect(open.settled()).toBe(false);
 
       if (outcome === 'lands') {
@@ -2521,10 +2527,10 @@ describe('dispose: a project opened in the same task waits for the whole final s
 
   it('the repeat for an edit made while an earlier write ran is waited for', async () => {
     const { session, storage, ids, nodesOnDisk } = await setup({ autosave: true });
-    const dir = state(session).project.dir;
+    const dir = sessionState(session).project.dir;
 
     edit(session, 'One');
-    const manifest = holdManifest(storage);
+    const manifest = holdManifestWrite(storage);
 
     void opened(session).persistence.save();
     await manifest.reached;
@@ -2541,7 +2547,7 @@ describe('dispose: a project opened in the same task waits for the whole final s
 
     manifest.release();
     await repeat.reached;
-    await settleAll();
+    await nextTask();
     expect(open.settled()).toBe(false);
 
     repeat.release();
@@ -2562,7 +2568,7 @@ describe('the first schema is still being read (SSD-868)', () => {
     /** The read ends and everything that follows from it has run. */
     const readEnds = async () => {
       read.release();
-      await settleAll();
+      await nextTask();
     };
 
     return { ...world, read, readEnds };
@@ -2572,7 +2578,7 @@ describe('the first schema is still being read (SSD-868)', () => {
     const { session, ids, readEnds } = await loadingFirst();
 
     session.select(ids[1]!);
-    await settleAll();
+    await nextTask();
     const chosen = opened(session);
 
     expect(chosen.schemaId).toBe(ids[1]);
@@ -2580,8 +2586,8 @@ describe('the first schema is still being read (SSD-868)', () => {
 
     await readEnds();
 
-    expect(state(session).session).toBe(chosen);
-    expect(state(session).isLoading).toBe(false);
+    expect(sessionState(session).session).toBe(chosen);
+    expect(sessionState(session).isLoading).toBe(false);
     expect(chosen.store.getState().schema.name).toBe('Edited');
     chosen.store.getState().undo();
     expect(chosen.store.getState().schema.name).toBe('Beta');
@@ -2589,28 +2595,28 @@ describe('the first schema is still being read (SSD-868)', () => {
 
   it('waits for the running creation; when it fails the first one opens and the notice stays', async () => {
     const { storage, session, ids, readEnds } = await loadingFirst();
-    const manifest = holdManifest(storage);
+    const manifest = holdManifestWrite(storage);
     const creating = session.create('Gamma');
 
     await manifest.reached;
 
     await readEnds();
-    expect(state(session)).toMatchObject({ session: null, isLoading: true, isBusy: true });
+    expect(sessionState(session)).toMatchObject({ session: null, isLoading: true, isBusy: true });
 
     manifest.fail();
     await creating;
-    await settleAll();
-    expect(state(session).session?.schemaId).toBe(ids[0]);
-    expect(state(session).isLoading).toBe(false);
-    expect(state(session).notice).toMatchObject({ kind: 'create' });
+    await nextTask();
+    expect(sessionState(session).session?.schemaId).toBe(ids[0]);
+    expect(sessionState(session).isLoading).toBe(false);
+    expect(sessionState(session).notice).toMatchObject({ kind: 'create' });
   });
 
   it('a click on the first one starts no second read', async () => {
     const { storage, session, ids, readEnds } = await loadingFirst();
 
     session.select(ids[0]!);
-    await settleAll();
-    expect(state(session).session).toBeNull();
+    await nextTask();
+    expect(sessionState(session).session).toBeNull();
 
     await readEnds();
 
@@ -2622,26 +2628,26 @@ describe('the first schema is still being read (SSD-868)', () => {
     const { session, ids, readEnds } = await loadingFirst();
 
     await session.remove(ids[0]!);
-    expect(state(session).session?.schemaId).toBe(ids[1]);
+    expect(sessionState(session).session?.schemaId).toBe(ids[1]);
     const neighbour = opened(session);
 
     await readEnds();
 
-    expect(state(session).session).toBe(neighbour);
-    expect(state(session)).toMatchObject({ isLoading: false, notice: null });
+    expect(sessionState(session).session).toBe(neighbour);
+    expect(sessionState(session)).toMatchObject({ isLoading: false, notice: null });
   });
 
   it('its failed read is not reported over a schema opened meanwhile', async () => {
     const { session, ids, read } = await loadingFirst();
 
     session.select(ids[1]!);
-    await settleAll();
+    await nextTask();
 
     read.fail();
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).schemaId).toBe(ids[1]);
-    expect(state(session).notice).toBeNull();
+    expect(sessionState(session).notice).toBeNull();
   });
 });
 
@@ -2687,7 +2693,7 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
     const before = storage.log.length;
 
     expect(await session.create('Gamma')).toEqual({ ok: true });
-    await settleAll();
+    await nextTask();
 
     expect(opened(session).store.getState().schema.name).toBe('Gamma');
     const writes = storage.log.slice(before).filter((call) => call.op === 'writeText');
@@ -2746,12 +2752,12 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
     edit(session, 'Edited');
     const creating = session.create('Gamma');
 
-    expect(state(session).leaveQuestion).not.toBeNull();
+    expect(sessionState(session).leaveQuestion).not.toBeNull();
     session.answerLeave('discard');
 
     expect(await creating).toEqual({ ok: true });
     expect(opened(session).schemaId).not.toBe(ids[0]);
-    expect(state(session).leaveQuestion).toBeNull();
+    expect(sessionState(session).leaveQuestion).toBeNull();
   });
 
   it('a drag longer than the limit is waited for; what it moved in keeps the schema open', async () => {
@@ -2763,12 +2769,12 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
 
     move();
     await vi.advanceTimersByTimeAsync(5000);
-    expect(state(session).isBusy).toBe(true);
+    expect(sessionState(session).isBusy).toBe(true);
 
     addNode(session);
     lift();
     await vi.advanceTimersByTimeAsync(0);
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
     expect(await creating).toEqual({ ok: true });
     expect(opened(session).schemaId).toBe(ids[0]);
   });
@@ -2784,7 +2790,7 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
     pointerEvent('mousedown', 3);
     pointerEvent('mouseup', 1);
     await vi.advanceTimersByTimeAsync(5000);
-    expect(state(session).isBusy).toBe(true);
+    expect(sessionState(session).isBusy).toBe(true);
     expect(opened(session).schemaId).toBe(ids[0]);
 
     lift();
@@ -2812,11 +2818,11 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
 
     move();
     await vi.advanceTimersByTimeAsync(5000);
-    expect(state(session).isBusy).toBe(true);
+    expect(sessionState(session).isBusy).toBe(true);
 
     end();
     await vi.advanceTimersByTimeAsync(0);
-    expect(state(session).isBusy).toBe(false);
+    expect(sessionState(session).isBusy).toBe(false);
     expect(await renaming).toEqual({ ok: true });
   });
 });
@@ -2841,7 +2847,7 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
     world.storage.log.length = 0;
     const readEnds = async () => {
       read.release();
-      await settleAll();
+      await nextTask();
     };
 
     return { ...world, read, release, readEnds };
@@ -2851,12 +2857,12 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
     const { storage, session, ids, release, readEnds } = await held();
 
     await readEnds();
-    expect(state(session)).toMatchObject({ session: null, isLoading: true, isBusy: false });
+    expect(sessionState(session)).toMatchObject({ session: null, isLoading: true, isBusy: false });
 
     release();
-    await settleAll();
+    await nextTask();
     expect(opened(session).schemaId).toBe(ids[0]);
-    expect(state(session).isLoading).toBe(false);
+    expect(sessionState(session).isLoading).toBe(false);
     expect(storage.log.filter((call) => call.op === 'readText')).toEqual([]);
   });
 
@@ -2868,11 +2874,11 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
 
     release();
     release();
-    await settleAll();
-    expect(state(session).session).toBeNull();
+    await nextTask();
+    expect(sessionState(session).session).toBeNull();
 
     second();
-    await settleAll();
+    await nextTask();
     expect(opened(session).schemaId).toBe(ids[0]);
   });
 
@@ -2880,13 +2886,13 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
     const { storage, session, read, release } = await held();
 
     read.fail();
-    await settleAll();
-    expect(state(session)).toMatchObject({ session: null, isLoading: false });
-    expect(state(session).notice).toMatchObject({ kind: 'load', name: 'Alpha' });
+    await nextTask();
+    expect(sessionState(session)).toMatchObject({ session: null, isLoading: false });
+    expect(sessionState(session).notice).toMatchObject({ kind: 'load', name: 'Alpha' });
 
     release();
-    await settleAll();
-    expect(state(session).session).toBeNull();
+    await nextTask();
+    expect(sessionState(session).session).toBeNull();
     // the one read of the failed open asks whose the folder is
     const reads = storage.log.filter((call) => call.op === 'readText');
 
@@ -2897,16 +2903,16 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
     const { storage, session, onLeave, requestClose, release, readEnds } = await held();
     const closing = requestClose();
 
-    await settleAll();
+    await nextTask();
     expect(closing.settled()).toBe(true);
     session.leave();
-    await settleAll();
+    await nextTask();
     expect(onLeave).toHaveBeenCalledTimes(1);
 
     release();
     await readEnds();
 
-    expect(state(session).session).toBeNull();
+    expect(sessionState(session).session).toBeNull();
     expect(storage.log.filter((call) => call.op !== 'readText')).toEqual([]);
   });
 
@@ -2922,11 +2928,11 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
       await Promise.resolve();
     }
 
-    await settleAll();
-    expect(state(session).session).toBeNull();
+    await nextTask();
+    expect(sessionState(session).session).toBeNull();
 
     lift();
-    await settleAll();
+    await nextTask();
     expect(opened(session).schemaId).toBe(ids[0]);
   });
 
@@ -2939,11 +2945,11 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
     const second = session.holdFirst();
 
     lift();
-    await settleAll();
-    expect(state(session).session).toBeNull();
+    await nextTask();
+    expect(sessionState(session).session).toBeNull();
 
     second();
-    await settleAll();
+    await nextTask();
     expect(opened(session).schemaId).toBe(ids[0]);
   });
 });
@@ -2956,7 +2962,7 @@ describe('the unsaved notice once nothing is unsaved', () => {
 
     if (open === 1) {
       session.select(ids[1]!);
-      await settleAll();
+      await nextTask();
     }
 
     edit(session, 'Edited');
@@ -2964,8 +2970,8 @@ describe('the unsaved notice once nothing is unsaved', () => {
 
     session.leave();
     session.answerLeave('save');
-    await settleAll();
-    expect(state(session).notice).toEqual({ kind: 'unsaved' });
+    await nextTask();
+    expect(sessionState(session).notice).toEqual({ kind: 'unsaved' });
 
     return { ...context, repair: () => fail.mockRestore() };
   }
@@ -2977,9 +2983,9 @@ describe('the unsaved notice once nothing is unsaved', () => {
 
     await session.unsavedWork.save();
 
-    expect(state(session).notice).toBeNull();
+    expect(sessionState(session).notice).toBeNull();
     edit(session, 'Again');
-    expect(state(session).notice).toBeNull();
+    expect(sessionState(session).notice).toBeNull();
   });
 
   it('a save that is refused again leaves it', async () => {
@@ -2987,7 +2993,7 @@ describe('the unsaved notice once nothing is unsaved', () => {
 
     await session.unsavedWork.save();
 
-    expect(state(session).notice).toEqual({ kind: 'unsaved' });
+    expect(sessionState(session).notice).toEqual({ kind: 'unsaved' });
   });
 
   it('only the stamp of project.json refused: an undo leaves it, the changes are not written', async () => {
@@ -3000,12 +3006,12 @@ describe('the unsaved notice once nothing is unsaved', () => {
     });
     session.leave();
     session.answerLeave('save');
-    await settleAll();
+    await nextTask();
 
     opened(session).store.getState().undo();
 
     expect(opened(session).persistence.status).toBe('error');
-    expect(state(session).notice).toEqual({ kind: 'unsaved' });
+    expect(sessionState(session).notice).toEqual({ kind: 'unsaved' });
   });
 
   it('the edit undone down to what is written takes it down, with no write', async () => {
@@ -3014,7 +3020,7 @@ describe('the unsaved notice once nothing is unsaved', () => {
 
     opened(session).store.getState().undo();
 
-    expect(state(session).notice).toBeNull();
+    expect(sessionState(session).notice).toBeNull();
     expect(storage.log.length).toBe(before);
   });
 
@@ -3026,7 +3032,7 @@ describe('the unsaved notice once nothing is unsaved', () => {
 
     await opened(session).persistence.flush();
 
-    expect(state(session).notice).toBeNull();
+    expect(sessionState(session).notice).toBeNull();
   });
 
   it('the second schema opened is followed too', async () => {
@@ -3037,7 +3043,7 @@ describe('the unsaved notice once nothing is unsaved', () => {
 
     await opened(session).persistence.save();
 
-    expect(state(session).notice).toBeNull();
+    expect(sessionState(session).notice).toBeNull();
   });
 
   it('another notice that took its place stays', async () => {
@@ -3049,6 +3055,6 @@ describe('the unsaved notice once nothing is unsaved', () => {
     await session.unsavedWork.save();
 
     expect(opened(session).persistence.hasUnsavedChanges()).toBe(false);
-    expect(state(session).notice).toEqual({ kind: 'settings' });
+    expect(sessionState(session).notice).toEqual({ kind: 'settings' });
   });
 });

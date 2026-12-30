@@ -10,19 +10,16 @@ import {
 } from '@/model/contracts';
 import { CONTRACT_FORMS, readContract } from '@/model/contracts/forms';
 import { ModelError } from '@/model/ops';
+import type { ContractAddress } from '@/common/types/editor/contract-commands';
+import { createField } from '@/model/fixtures-contracts';
 import { assertContractValue, assertContractValueType, valueKindOf } from './contract-values';
-import { createField, http, messageContract, readyDoc, readyStore } from './test-support';
+import { http, messageContract, readyDoc, readyStore } from './test-support';
 
 const MISSING: unknown = undefined;
 
 interface Verdict {
   isKnown: boolean;
   key: string;
-}
-
-interface ContractAddress {
-  edgeId: string;
-  contractId: string;
 }
 
 interface WrongValue {

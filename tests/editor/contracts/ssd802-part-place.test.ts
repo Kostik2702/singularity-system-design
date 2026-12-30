@@ -8,10 +8,9 @@ import { messageContract, readyDoc, readyStore, written } from '@/editor/core/te
 import { emptyContractsFile, partAddresses, partStep } from '@/model/contracts';
 import { readContract } from '@/model/contracts/forms';
 import { ModelError } from '@/model/ops';
+import type { RawRecord } from '@/common/types/shared/raw-record';
 
-type Raw = Record<string, unknown>;
-
-function row(id: string, mark: string): Raw {
+function row(id: string, mark: string): RawRecord {
   return { id, name: mark, type: 'string', mark };
 }
 
@@ -24,12 +23,12 @@ function storeOf(edges: Record<string, unknown[]>) {
   });
 }
 
-function webStore(extra: Raw) {
+function webStore(extra: RawRecord) {
   return storeOf({ web: [{ id: 'h', form: 'http', method: 'GET', path: '/x', ...extra }] });
 }
 
 function query(store: EditorStore) {
-  return (readyDoc(store).edges['web']![0] as unknown as Raw)['query'] as Raw[];
+  return (readyDoc(store).edges['web']![0] as unknown as RawRecord)['query'] as RawRecord[];
 }
 
 function names(store: EditorStore) {
@@ -174,8 +173,8 @@ describe('SSD-802 S-6: место занял сосед', () => {
 
   interface ShiftCase {
     shift: EditorCommand;
-    shifted: Raw[];
-    end: Raw[];
+    shifted: RawRecord[];
+    end: RawRecord[];
   }
 
   it.each<[string, ShiftCase]>([
@@ -282,7 +281,9 @@ describe('SSD-802 S-21: места нет в списке', () => {
     send(store, { type: 'removeContractPart', ...address, path, partId: 1 });
 
     for (const edge of ['out', 'in']) {
-      expect((readyDoc(store).edges[edge]![0] as unknown as Raw)['payload']).toEqual([payload[0]]);
+      expect((readyDoc(store).edges[edge]![0] as unknown as RawRecord)['payload']).toEqual([
+        payload[0],
+      ]);
     }
 
     store.getState().undo();
@@ -429,7 +430,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
   interface AddCase {
     byId: ContractPath;
     byPlace: ContractPath;
-    part: Raw;
+    part: RawRecord;
     isAccepted: boolean;
   }
 

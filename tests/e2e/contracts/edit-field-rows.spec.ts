@@ -3,11 +3,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { editor } from '@tests/fixtures/contracts/two-files';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { createHttpEntry } from '@/model/fixtures-contracts';
 import {
   AUTH_WORLD,
   enterContracts,
   fileText,
-  http,
   openWorld,
   selectEdge,
   type World,
@@ -15,22 +16,21 @@ import {
 
 test.use({ locale: 'en-US' });
 
-type UnknownRecord = Record<string, unknown>;
 interface ContractsFile {
-  edges: Record<string, UnknownRecord[]>;
+  edges: Record<string, RawRecord[]>;
 }
 
 function field(id: string, name: string) {
   return { id, name, type: 'string' };
 }
 
-function worldOf(first: UnknownRecord[], second: UnknownRecord[]): World {
+function worldOf(first: RawRecord[], second: RawRecord[]): World {
   return {
     ...AUTH_WORLD,
     contracts: {
       e_web_auth: [
-        http('c1', { method: 'POST', path: '/one', title: 'One', body: first }),
-        http('c2', { method: 'POST', path: '/two', title: 'Two', body: second }),
+        createHttpEntry('c1', { method: 'POST', path: '/one', title: 'One', body: first }),
+        createHttpEntry('c2', { method: 'POST', path: '/two', title: 'Two', body: second }),
       ],
     },
   };
@@ -66,7 +66,7 @@ async function openEditor(page: Page, world: World, count: number) {
   return contractsPath;
 }
 
-async function readContracts(page: Page, contractsPath: string): Promise<UnknownRecord[][] | null> {
+async function readContracts(page: Page, contractsPath: string): Promise<RawRecord[][] | null> {
   const text = await fileText(page, contractsPath);
 
   if (text === null) {
@@ -74,7 +74,7 @@ async function readContracts(page: Page, contractsPath: string): Promise<Unknown
   }
 
   return (JSON.parse(text) as ContractsFile).edges['e_web_auth']!.map(
-    (edge) => (edge['body'] as UnknownRecord[]) ?? [],
+    (edge) => (edge['body'] as RawRecord[]) ?? [],
   );
 }
 

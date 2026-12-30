@@ -1,5 +1,6 @@
 // A link of a node to itself, see docs/concept-and-poc-plan.md and the cases in tests/e2e/editor/TEST-CASES.md.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { Point } from '@/common/types/canvas/point';
 import {
   EDGE_LABEL,
   blank,
@@ -19,7 +20,6 @@ import {
   rectOf,
   redoButton,
   undoButton,
-  type Point,
   type Side,
 } from './support';
 import { edgePath, onLine } from './waypoints-support';

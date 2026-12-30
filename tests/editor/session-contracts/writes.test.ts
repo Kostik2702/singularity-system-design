@@ -1,24 +1,13 @@
 // The session and contracts together: files untouched until asked, the phase kept while the contracts are not settled.
 import { describe, expect, it } from 'vitest';
 import type { PersistenceStatus } from '@/common/types/editor/persistence-status';
-import {
-  docOf,
-  editTitle,
-  http,
-  moveNode,
-  parse,
-  settleAll,
-  createWorld,
-  type World,
-} from './support';
-
-function isContractsFile(path: string) {
-  return path.endsWith('.contracts.json');
-}
+import { nextTask } from '@/storage/testing/tasks';
+import { isContractsPath } from '@/storage/testing/paths';
+import { docOf, editTitle, http, moveNode, parse, createWorld, type World } from './support';
 
 /** Every call of any kind on a contracts file. */
 function contractsCalls(world: World) {
-  return world.calls().filter((call) => isContractsFile(call.path));
+  return world.calls().filter((call) => isContractsPath(call.path));
 }
 
 describe('NFR-23: contracts are not touched without need', () => {
@@ -28,11 +17,11 @@ describe('NFR-23: contracts are not touched without need', () => {
     moveNode(world, 7);
     await world.open().persistence.save();
     world.session.select(world.betaId);
-    await settleAll();
-    await settleAll();
+    await nextTask();
+    await nextTask();
     world.session.select(world.alphaId);
-    await settleAll();
-    await settleAll();
+    await nextTask();
+    await nextTask();
     moveNode(world, 9);
     await world.open().persistence.save();
     expect(world.schemaWriteCalls().length).toBeGreaterThanOrEqual(2);
@@ -72,13 +61,13 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
     await held.reached;
     const entering = world.open().contracts.enter();
 
-    await settleAll();
+    await nextTask();
     // the read of the contracts queues behind the write of the schema that started earlier
     expect(world.contractsReads()).toEqual([]);
     held.release();
     await saving;
     await entering;
-    await settleAll();
+    await nextTask();
     await new Promise((resolve) => setTimeout(resolve, 50));
     stop();
     expect(world.phase().kind).toBe('ready');
@@ -105,7 +94,7 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
     await held.reached;
     const entering = world.open().contracts.enter();
 
-    await settleAll();
+    await nextTask();
     expect(world.contractsReads()).toEqual([]);
     held.release();
     await saving;
@@ -132,10 +121,10 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
     moveNode(world, 42);
     held.release();
     await saving;
-    await settleAll();
+    await nextTask();
     expect(world.schemaWriteCalls()).toHaveLength(2);
     moveNode(world, 43);
-    await settleAll();
+    await nextTask();
     stop();
     expect(seen).toContain('dirty');
   });
@@ -179,7 +168,7 @@ describe('T9.1: the contracts phase does not change while contractsSettled() is 
     expect(world.phase().kind).toBe('ready');
     held.release();
     await saving;
-    await settleAll();
+    await nextTask();
     // the write put "Kept" on disk while memory went back: still unsaved, and a save brings the disk back
     await world.open().persistence.save();
     const edges = parse(await world.onDisk())['edges'] as Record<string, { title?: string }[]>;
@@ -267,11 +256,11 @@ describe('US-16 at the session level', () => {
     editTitle(world, 'Persisted');
     world.open().contracts.leave();
     world.session.select(world.betaId);
-    await settleAll();
-    await settleAll();
+    await nextTask();
+    await nextTask();
     world.session.select(world.alphaId);
-    await settleAll();
-    await settleAll();
+    await nextTask();
+    await nextTask();
     await world.open().contracts.enter();
     const phase = world.phase();
 

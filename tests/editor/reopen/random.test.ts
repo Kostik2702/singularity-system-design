@@ -3,28 +3,16 @@
 // deleted, and a final save has landed before an open gives its result or has been told of.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
-import type { Session } from '@/common/types/features/editor/project-session';
+import type { Session, ProjectSession } from '@/common/types/features/editor/project-session';
 import type { Project, ProjectResult } from '@/common/types/storage/project';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { StorageError } from '@/storage/errors';
 import { contractsFileOf, loadContracts, loadSchema, openProject } from '@/storage/projects';
+import { seededRandom } from '@/model/fixtures-random';
 import { DIR, TempDisk, calm, folder, idsOf, ok, putProject } from './support';
 
 const RUNS = 400;
 const STEPS = 45;
-
-function mulberry32(seed: number): () => number {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** How often the runs met what they are for: a run that never met it would prove nothing. */
 const met = {
@@ -58,11 +46,10 @@ interface Closed {
   result: { ok: boolean } | null;
 }
 
-type LiveSession = ReturnType<typeof createProjectSession>;
-type Snapshot = ReturnType<LiveSession['getSnapshot']>;
+type Snapshot = ReturnType<ProjectSession['getSnapshot']>;
 
 interface Act {
-  session: LiveSession;
+  session: ProjectSession;
   current: Snapshot['session'];
   project: Snapshot['project'];
   some: Snapshot['project']['manifest']['schemas'][number] | undefined;
@@ -82,7 +69,7 @@ async function drain(pending: Map<string, number>, parked: (() => void)[], letGo
 }
 
 async function run(seed: number): Promise<void> {
-  const random = mulberry32(seed);
+  const random = seededRandom(seed);
   const pick = (total: number) => Math.floor(random() * total);
   const trace: string[] = [];
   const say = (what: string) => `seed ${seed}: ${what}\n${trace.join(' | ')}`;

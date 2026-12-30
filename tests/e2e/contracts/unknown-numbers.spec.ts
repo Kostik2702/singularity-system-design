@@ -22,11 +22,10 @@ import {
   schemaPathOf,
   UNDO,
 } from '@tests/fixtures/contracts/two-files';
+import type { RawRecord } from '@/common/types/shared/raw-record';
 import { enterContracts, fileText, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
-
-type Json = Record<string, unknown>;
 
 /** A number as it is spelled in the file; `pretty` takes its quotes off. */
 function normalize(text: string): string {
@@ -192,7 +191,7 @@ test('S-2: a number in the place of a known part: «unknown form», no «Edit»,
   page,
 }) => {
   const base = (id: string, form: string) => ({ id, form, title: `T-${id}` });
-  const damaged: Json[] = [
+  const damaged: RawRecord[] = [
     { ...base('ws', 'websocket'), message: normalize('1e400') },
     { ...base('rpc', 'grpc'), service: 'S', method: 'M', call: 'unary', request: normalize('-0') },
     { ...base('who', 'http'), responsibility: normalize('1e400'), method: 'GET', path: '/a' },

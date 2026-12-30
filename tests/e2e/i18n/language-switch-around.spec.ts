@@ -10,6 +10,7 @@ import {
 } from '@tests/e2e/contracts/support/world';
 import { byTestId } from '@tests/e2e/editor/support';
 import { asText, writtenFiles } from '@tests/e2e/export/support';
+import { contractsView, openAuth } from '@tests/e2e/contracts/support/rows';
 import {
   backButton,
   closeSettings,
@@ -25,18 +26,11 @@ import {
   said,
   settingsButton,
   settle,
-  view,
   watch,
   watched,
 } from './support';
 
 test.use({ locale: 'en-US' });
-
-async function openView(page: Page): Promise<void> {
-  await openWorld(page, AUTH_WORLD);
-  await selectEdge(page, 'Web App', 'Auth Service');
-  await enterContracts(page);
-}
 
 function title(page: Page) {
   return page.getByRole('textbox', { name: /^(Title|Назва)$/ });
@@ -47,7 +41,7 @@ test('ушли из вида и открыли другую схему, пока
 }) => {
   const uk = await gate(page, 'contracts', 'uk');
 
-  await openView(page);
+  await openAuth(page);
   await openSettings(page, 'en');
   await watch(page);
   await pick(page, 'uk');
@@ -78,7 +72,7 @@ test('uk, пока файл стоит, и сразу обратно en: фай�
 }) => {
   const uk = await gate(page, 'contracts', 'uk');
 
-  await openView(page);
+  await openAuth(page);
   await openSettings(page, 'en');
   await watch(page);
   await pick(page, 'uk');
@@ -100,7 +94,7 @@ test('uk, пока файл стоит, и сразу обратно en: фай�
 test('«Отменить» на экране: язык убирает объявление, Ctrl+Z возвращает контракт', async ({
   page,
 }) => {
-  await openView(page);
+  await openAuth(page);
   await page.locator('[data-row-key="e_web_auth/c1"]').click();
   await page.getByRole('button', { name: 'Delete contract', exact: true }).click();
   await expect(said(page)).toHaveText('Contract deletedUndo');
@@ -128,7 +122,7 @@ test('язык сменился, пока печатают в поле: набр
 }) => {
   const uk = await gate(page, 'contracts', 'uk');
 
-  await openView(page);
+  await openAuth(page);
   await page.locator('[data-row-key="e_web_auth/c1"]').click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await openSettings(page, 'en');
@@ -153,7 +147,7 @@ test('файл отказывает дважды: на каждый выбор �
   const uk = await gate(page, 'contracts', 'uk');
 
   uk.set('abort');
-  await openView(page);
+  await openAuth(page);
   await openSettings(page, 'en');
 
   for (const times of [1, 2]) {
@@ -171,7 +165,7 @@ test('файл отказывает дважды: на каждый выбор �
 test('выгрузка, пока смена языка ждёт файл: весь файл на языке экрана', async ({ page }) => {
   const uk = await gate(page, 'contracts', 'uk');
 
-  await openView(page);
+  await openAuth(page);
   await openSettings(page, 'en');
   await pick(page, 'uk');
   await closeSettings(page);
@@ -192,7 +186,7 @@ test('выгрузка, пока смена языка ждёт файл: вес
 async function expectEmptyPlace(page: Page): Promise<void> {
   await expect(byTestId(page, 'contracts-pending')).toBeVisible();
   await expect(byTestId(page, 'contracts-pending')).toBeEmpty();
-  await expect(view(page)).toHaveCount(0);
+  await expect(contractsView(page)).toHaveCount(0);
 }
 
 test.describe('экран на русском', () => {

@@ -21,12 +21,9 @@ import {
   openWorld,
   selectEdge,
 } from './support/world';
+import { contractsView } from './support/rows';
 
 test.use({ locale: 'en-US' });
-
-function view(page: Page) {
-  return byTestId(page, 'contracts-view');
-}
 
 async function openNew(page: Page, key: string) {
   const { contractsPath } = await openWorld(page, TYPES_WORLD);
@@ -408,7 +405,7 @@ test.describe('S-06 HTTP', () => {
     await page.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page)).toHaveCount(2);
-    await expect(view(page)).not.toContainText(/repeats/i);
+    await expect(contractsView(page)).not.toContainText(/repeats/i);
   });
 });
 
@@ -594,8 +591,8 @@ test.describe('S-09 Async без очереди', () => {
 
     expect(contractsFile.edges['e_pay']![0]!.name).toBe('RefundRequested');
     await page.getByRole('button', { name: 'Done' }).click();
-    await expect(view(page)).toContainText('Orders → Payments: RefundRequested');
-    await expect(view(page)).not.toContainText('Payments → Orders');
+    await expect(contractsView(page)).toContainText('Orders → Payments: RefundRequested');
+    await expect(contractsView(page)).not.toContainText('Payments → Orders');
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page).first()).toContainText('RefundRequested');
   });
@@ -851,12 +848,12 @@ test.describe('SSD-560 вложенные поля, вид вызова, оче�
     // Between two queues there is no role to choose.
     await expect(editor(page).getByRole('radio', { name: /^(Publishes|Reads)$/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Done' }).click();
-    await expect(view(page)).toContainText('OrderArchived');
-    await expect(view(page)).not.toContainText(/publishes|reads/i);
+    await expect(contractsView(page)).toContainText('OrderArchived');
+    await expect(contractsView(page)).not.toContainText(/publishes|reads/i);
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).toContainText('OrderArchived');
-    await expect(view(page)).not.toContainText(/publishes|reads/i);
+    await expect(contractsView(page)).not.toContainText(/publishes|reads/i);
   });
 
   test('S-10.2 шаблон ключа кэша: upsert, объект «session:{userId}» — строка «upsert session:{userId}»', async ({

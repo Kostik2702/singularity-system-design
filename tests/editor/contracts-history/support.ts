@@ -2,20 +2,8 @@
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { blankSchema } from '@/model/fixtures';
-
-export function createField(id: string, name = id) {
-  return { id, name, type: 'string' };
-}
-
-export function http(id: string, extra: Record<string, unknown> = {}) {
-  return {
-    id,
-    form: 'http',
-    method: 'GET',
-    path: '/x',
-    ...extra,
-  };
-}
+import type { EdgeEnds } from '@/model/fixtures-graph';
+import { createField, createHttpEntry } from '@/model/fixtures-contracts';
 
 export function message(id: string, name: string, extra: Record<string, unknown> = {}) {
   return {
@@ -27,14 +15,9 @@ export function message(id: string, name: string, extra: Record<string, unknown>
   };
 }
 
-interface Ends {
-  from: string;
-  to: string;
-}
-
 /** out: order→orders, in: orders→billing, pay: pay→orders (a queue `orders`), plain/web: order→billing. */
 export function buildSchema(counts: Record<string, number> = DEFAULT_COUNTS): SchemaFile {
-  const edge = (id: string, type: string, { from, to }: Ends) => {
+  const edge = (id: string, type: string, { from, to }: EdgeEnds) => {
     const bare = { id, type, from: { node: from }, to: { node: to } };
 
     if (counts[id]) {
@@ -89,7 +72,7 @@ export function createDoc(): ContractsFile {
       // same queue and name, no content of its own: a target to join
       pay: [message('c', 'OrderCreated', { channel: 'orders' })],
       plain: [message('p', 'Plain', { payload: [createField('f0'), createField('f9')] })],
-      web: [http('h1'), http('h2', { path: '/y' })],
+      web: [createHttpEntry('h1'), createHttpEntry('h2', { path: '/y' })],
     },
   } as unknown as ContractsFile;
 }

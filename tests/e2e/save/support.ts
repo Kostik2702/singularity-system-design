@@ -110,10 +110,6 @@ export function projectRow(page: Page): Locator {
   return byTestId(page, 'project-row').filter({ hasText: PROJECT });
 }
 
-export function alerts(page: Page): Locator {
-  return page.getByRole('alert');
-}
-
 export function schemaItem(page: Page, name: string): Locator {
   return byTestId(page, 'schema-item').filter({ hasText: name });
 }

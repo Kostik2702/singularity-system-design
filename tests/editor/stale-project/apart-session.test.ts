@@ -15,7 +15,7 @@ import {
   toJsonText,
 } from '@tests/storage/stale-project/support';
 import type { World } from '@tests/storage/stale-project/support';
-import { CONTRACTS_PATH_X, createStage, until } from './stage';
+import { CONTRACTS_PATH_X, createStage, waitUntil } from './stage';
 
 async function out(world: World) {
   const sheet = await world.get(SCHEMA_X.file);
@@ -42,8 +42,8 @@ describe('S-12: loaded contracts, no edit: «Сохранить схему» wri
     expect((await stage.session.rename(SCHEMA_Z.id, 'zed')).ok).toBe(true);
     expect(isLostBarShown(stage.session.getSnapshot(), { isAutosaveOn: autosave })).toBe(true);
     stage.session.saveLost();
-    await until(() => expect(stage.status()).toBe('saved'));
-    await until(async () => expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(true));
+    await waitUntil(() => expect(stage.status()).toBe('saved'));
+    await waitUntil(async () => expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(true));
     expect(JSON.parse(await stage.world.get(CONTRACTS_PATH_X))).toEqual(JSON.parse(contracts!));
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     const { returned, removed } = stage.session.getSnapshot();

@@ -13,6 +13,7 @@ import {
   createWorld,
   type World,
 } from './support';
+import { openState } from './open-state';
 
 const REFERENCE: Record<string, readonly string[]> = {
   'a node renamed, "Save"': [
@@ -124,16 +125,12 @@ function logged(
   });
 }
 
-function editor(world: World) {
-  return world.open().store.getState();
-}
-
 function rename(world: World) {
-  editor(world).dispatch({ type: 'updateNode', id: 'orders', patch: { name: 'Renamed' } });
+  openState(world).dispatch({ type: 'updateNode', id: 'orders', patch: { name: 'Renamed' } });
 }
 
 function editContract(world: World) {
-  editor(world).dispatch({
+  openState(world).dispatch({
     type: 'setContractValue',
     edgeId: 'in',
     contractId: 'b',
@@ -175,7 +172,7 @@ const PATHS: Record<string, { autosave?: boolean; walk: (world: World) => Promis
     walk: async (world) => {
       reverse(world);
       await pressSave(world);
-      editor(world).undo();
+      openState(world).undo();
       await pressSave(world);
     },
   },

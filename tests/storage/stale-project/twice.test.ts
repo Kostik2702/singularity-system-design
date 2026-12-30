@@ -3,6 +3,9 @@
 // run and judged on the files, without the application.
 import { describe, expect, it } from 'vitest';
 import { contractsFileOf } from '@/storage/projects';
+import type { FileTexts } from '@/storage/testing/file-texts';
+import type { StorageLogEntry } from '@tests/e2e/shared/types';
+import { WHEN, type When } from '@/storage/testing/write-moments';
 import {
   SCHEMA_Q,
   SCHEMA_X,
@@ -12,10 +15,9 @@ import {
   memoryWorld,
   schemaOf,
   toJsonText,
+  textAt,
 } from './support';
 import type { RawEntry, Window, World } from './support';
-
-type Snap = Record<string, string>;
 
 function keysIn(content: string | undefined): { id?: string; schemaId?: string; name?: string } {
   try {
@@ -25,7 +27,7 @@ function keysIn(content: string | undefined): { id?: string; schemaId?: string; 
   }
 }
 
-function entriesIn(snap: Snap): RawEntry[] {
+function entriesIn(snap: FileTexts): RawEntry[] {
   return (JSON.parse(snap['project.json']!) as { schemas: RawEntry[] }).schemas;
 }
 
@@ -71,12 +73,6 @@ async function drop(world: World, file: string) {
 
 async function mineIn(world: World) {
   return (await world.entries()).find((entry) => entry.id === SCHEMA_X.id);
-}
-
-async function textAt(world: World, file: string): Promise<string | null> {
-  const isThere = await world.has(file);
-
-  return isThere ? world.get(file) : null;
 }
 
 async function writeOrDrop(world: World, file: string, content: string | null): Promise<void> {
@@ -254,9 +250,6 @@ const ACTS: Record<string, (world: World, index: number) => Promise<unknown>> = 
   },
 };
 
-type When = 'before the write' | 'after the write';
-const WHEN: When[] = ['before the write', 'after the write'];
-
 interface Step {
   when: When;
   act: string;
@@ -273,7 +266,7 @@ interface Program {
   world: World;
   one: Window;
   /** The disk after each change of the other program. */
-  seen: Snap[];
+  seen: FileTexts[];
   /** Files the operation was about to write when the program came in: between the two nothing can be checked. */
   racing: Set<string>;
 }
@@ -315,20 +308,15 @@ interface Answer {
   isLost?: boolean;
 }
 
-interface Call {
-  op: string;
-  path: string;
-}
-
 /** A finished operation and what its files are judged by. */
 interface Ended extends Program {
   op: OpName;
   result: Answer;
-  log: Call[];
-  after: Snap;
+  log: StorageLogEntry[];
+  after: FileTexts;
   reads: number;
   /** The disk after the last change of the other program. */
-  then: Snap | undefined;
+  then: FileTexts | undefined;
   mine: RawEntry | undefined;
   /** Only the contracts were written, beside a schema file that is gone. */
   isBeside: boolean;
@@ -355,7 +343,7 @@ async function endOf(program: Program, { op, steps }: Trial): Promise<Ended> {
   return { ...program, op, result, log, after, reads, then, mine, isBeside, isUnseen };
 }
 
-function isFileOfX(snap: Snap, file: string): boolean {
+function isFileOfX(snap: FileTexts, file: string): boolean {
   const { id, schemaId } = keysIn(snap[file]);
 
   return (id ?? schemaId) === SCHEMA_X.id;
@@ -466,7 +454,7 @@ function hasEdit(schema: string | undefined): boolean {
 }
 
 /** What the accepted operation should have left under the entry of X. */
-function wrongResult(op: OpName, after: Snap, mine: RawEntry): string | null {
+function wrongResult(op: OpName, after: FileTexts, mine: RawEntry): string | null {
   const schema = after[mine.file];
   const doc = after[contractsFileOf(mine.file)] ?? '';
 
@@ -530,7 +518,7 @@ function wrongRefusal({ world, result, then, after }: Ended): string[] {
 /** The files this operation wrote, but for project.json and the copies. */
 function writtenFiles({ log }: Ended): Set<string> {
   const isOwnFile = (path: string) => path !== 'project.json' && !path.includes('.bak.');
-  const isOwnWrite = (call: Call) => /^write/.test(call.op) && isOwnFile(call.path);
+  const isOwnWrite = (call: StorageLogEntry) => /^write/.test(call.op) && isOwnFile(call.path);
 
   return new Set(log.filter(isOwnWrite).map((call) => call.path));
 }

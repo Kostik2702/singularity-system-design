@@ -6,20 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
-import {
-  createEdge,
-  mount,
-  newStore,
-  createNode,
-  rowButton,
-  webApi,
-} from '@/features/contracts/test-support';
+import { createEdge, mount, newStore, rowButton, webApi } from '@/features/contracts/test-support';
 import { EditorScreen } from '@/features/editor/screen/editor-screen';
 import { initI18n } from '@/i18n';
 import { blankSchema } from '@/model/fixtures';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, saveSchema } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
+import { createNode } from '@/model/fixtures-graph';
 
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();

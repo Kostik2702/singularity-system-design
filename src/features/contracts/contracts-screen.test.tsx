@@ -5,6 +5,7 @@ import type { ContractsBlock } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ProjectError } from '@/common/types/storage/project';
 import { ProjectOpError } from '@/features/app-context';
+import { withinStatus } from '@/features/app-context/test-support';
 import { http, mount, newStore, rowButton, webApi } from './test-support';
 
 afterEach(() => {
@@ -30,10 +31,6 @@ function two(): Record<string, Contract[]> {
   };
 }
 
-function status() {
-  return within(screen.getByRole('status'));
-}
-
 describe('вид контрактов: уровни, Esc, фокус, объявления', () => {
   it('список: счётчик, строки с доступным именем, первая строка в фокусе, одно объявление', async () => {
     const view = mount(newStore([...nodes], [...edges], two()), selection);
@@ -49,7 +46,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list');
     await screen.findByTestId('contracts-announcement');
     expect(screen.getAllByTestId('contracts-announcement')).toHaveLength(1);
-    expect(status().getByText('List opened: 2 contracts')).toBeTruthy();
+    expect(withinStatus().getByText('List opened: 2 contracts')).toBeTruthy();
     view.unmount();
   });
 
@@ -66,7 +63,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
         document.activeElement,
       ),
     );
-    expect(status().getByText('Contract opened: Refresh')).toBeTruthy();
+    expect(withinStatus().getByText('Contract opened: Refresh')).toBeTruthy();
     await user.keyboard('{Escape}');
     expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list');
     expect(view.onExit).not.toHaveBeenCalled();
@@ -166,7 +163,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     });
     await waitFor(() => expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list'));
     expect(screen.getAllByTestId('contracts-announcement')).toHaveLength(1);
-    expect(status().getByText('Contract deleted')).toBeTruthy();
+    expect(withinStatus().getByText('Contract deleted')).toBeTruthy();
   });
 
   it('пустая выборка: пояснение для типа связи и одна кнопка «Добавить контракт» с фокусом (FR-14)', async () => {

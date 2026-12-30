@@ -5,13 +5,10 @@ import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { unwrap } from '@/storage/testing/results';
+import { clockAt } from '@/storage/testing/clock';
 import { createProject, createSchema, listProjects, saveSchema } from './index';
 
 const ROOT = '/projects';
-
-function at(iso: string) {
-  return { now: () => new Date(iso) };
-}
 
 async function snapshot(
   adapter: StorageAdapter,
@@ -43,14 +40,18 @@ describe('SSD-361: listProjects order (UX-08)', () => {
     const storage = new MemoryStorage();
     // folder order alone would give [b-created, z-saved]; the date order must give the opposite
     const otherProject = unwrap(
-      await createProject(storage, { root: ROOT, name: 'z-saved' }, at('2026-03-01T00:00:00.000Z')),
+      await createProject(
+        storage,
+        { root: ROOT, name: 'z-saved' },
+        clockAt('2026-03-01T00:00:00.000Z'),
+      ),
     );
 
     unwrap(
       await createProject(
         storage,
         { root: ROOT, name: 'b-created' },
-        at('2026-03-02T00:00:00.000Z'),
+        clockAt('2026-03-02T00:00:00.000Z'),
       ),
     );
     let listing = unwrap(await listProjects(storage, ROOT));
@@ -61,7 +62,7 @@ describe('SSD-361: listProjects order (UX-08)', () => {
       await createSchema(
         { adapter: storage, project: otherProject },
         'S',
-        at('2026-03-02T00:00:00.000Z'),
+        clockAt('2026-03-02T00:00:00.000Z'),
       ),
     );
 
@@ -69,7 +70,7 @@ describe('SSD-361: listProjects order (UX-08)', () => {
       await saveSchema(
         { adapter: storage, project: made.project },
         { ...made.schema, nodes: [] } as SchemaFile,
-        at('2026-03-03T00:00:00.000Z'),
+        clockAt('2026-03-03T00:00:00.000Z'),
       ),
     );
     listing = unwrap(await listProjects(storage, ROOT));
@@ -81,10 +82,18 @@ describe('SSD-361: listProjects order (UX-08)', () => {
 
     // 10:00+05:00 is 05:00Z, earlier than 06:00Z, although its text sorts higher
     unwrap(
-      await createProject(storage, { root: ROOT, name: 'offset' }, at('2026-01-01T00:00:00.000Z')),
+      await createProject(
+        storage,
+        { root: ROOT, name: 'offset' },
+        clockAt('2026-01-01T00:00:00.000Z'),
+      ),
     );
     unwrap(
-      await createProject(storage, { root: ROOT, name: 'zulu' }, at('2026-01-01T00:00:00.000Z')),
+      await createProject(
+        storage,
+        { root: ROOT, name: 'zulu' },
+        clockAt('2026-01-01T00:00:00.000Z'),
+      ),
     );
     const write = async (dir: string, updatedAt: string) => {
       const path = `${ROOT}/${dir}/project.json`;
@@ -104,10 +113,18 @@ describe('SSD-361: listProjects order (UX-08)', () => {
     const storage = new MemoryStorage();
 
     unwrap(
-      await createProject(storage, { root: ROOT, name: 'old' }, at('2020-01-01T00:00:00.000Z')),
+      await createProject(
+        storage,
+        { root: ROOT, name: 'old' },
+        clockAt('2020-01-01T00:00:00.000Z'),
+      ),
     );
     unwrap(
-      await createProject(storage, { root: ROOT, name: 'new' }, at('2026-06-01T00:00:00.000Z')),
+      await createProject(
+        storage,
+        { root: ROOT, name: 'new' },
+        clockAt('2026-06-01T00:00:00.000Z'),
+      ),
     );
     await storage.mkdir('/projects/a-newer');
     await storage.writeText('/projects/a-newer/project.json', '{ "formatVersion": 99 }');
@@ -127,10 +144,18 @@ describe('SSD-361: listProjects order (UX-08)', () => {
     const storage = new MemoryStorage();
 
     unwrap(
-      await createProject(storage, { root: ROOT, name: 'one' }, at('2026-01-01T00:00:00.000Z')),
+      await createProject(
+        storage,
+        { root: ROOT, name: 'one' },
+        clockAt('2026-01-01T00:00:00.000Z'),
+      ),
     );
     unwrap(
-      await createProject(storage, { root: ROOT, name: 'two' }, at('2026-01-02T00:00:00.000Z')),
+      await createProject(
+        storage,
+        { root: ROOT, name: 'two' },
+        clockAt('2026-01-02T00:00:00.000Z'),
+      ),
     );
     await storage.mkdir('/projects/broken');
     await storage.writeText('/projects/broken/project.json', '{ nope');
@@ -149,12 +174,20 @@ describe('SSD-361: listProjects order (UX-08)', () => {
     const storage = new MemoryStorage();
 
     unwrap(
-      await createProject(storage, { root: ROOT, name: 'one' }, at('2026-01-01T00:00:00.000Z')),
+      await createProject(
+        storage,
+        { root: ROOT, name: 'one' },
+        clockAt('2026-01-01T00:00:00.000Z'),
+      ),
     );
     const before = await snapshot(storage, ROOT);
 
     unwrap(
-      await createProject(storage, { root: ROOT, name: 'two' }, at('2026-01-02T00:00:00.000Z')),
+      await createProject(
+        storage,
+        { root: ROOT, name: 'two' },
+        clockAt('2026-01-02T00:00:00.000Z'),
+      ),
     );
     expect(await snapshot(storage, ROOT)).not.toEqual(before);
   });

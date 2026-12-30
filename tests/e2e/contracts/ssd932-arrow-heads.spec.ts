@@ -4,11 +4,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { item, openGallery } from '@tests/e2e/design-system/support';
 import { byTestId } from '@tests/e2e/editor/support';
+import type { ThemeChoice } from '@tests/e2e/shared/types';
+import { createHttpEntry } from '@/model/fixtures-contracts';
 import {
   clickEdge,
   colorOf,
   enterContracts,
-  http,
   openWorld,
   setTheme,
   type World,
@@ -18,8 +19,7 @@ const SCALE = 4;
 
 test.use({ locale: 'en-US', deviceScaleFactor: SCALE });
 
-type Theme = 'dark' | 'light';
-const THEMES: readonly Theme[] = ['dark', 'light'];
+const THEMES: readonly ThemeChoice[] = ['dark', 'light'];
 
 function message(id: string) {
   return {
@@ -49,7 +49,7 @@ const WORLD: World = {
   ],
   contracts: {
     eh: [
-      http('c0', {
+      createHttpEntry('c0', {
         method: 'POST',
         title: 'Login',
         path: '/login',
@@ -61,13 +61,13 @@ const WORLD: World = {
   },
 };
 
-async function openSheet(page: Page, theme: Theme): Promise<void> {
+async function openSheet(page: Page, theme: ThemeChoice): Promise<void> {
   await openWorld(page, WORLD, { viewport: { width: 1440, height: 900 } });
   await setTheme(page, theme);
   await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
 }
 
-async function openHttp(page: Page, theme: Theme): Promise<Locator> {
+async function openHttp(page: Page, theme: ThemeChoice): Promise<Locator> {
   await openSheet(page, theme);
   await clickEdge(page, 'eh');
   await enterContracts(page);
@@ -79,7 +79,7 @@ async function openHttp(page: Page, theme: Theme): Promise<Locator> {
   return row;
 }
 
-async function openChain(page: Page, theme: Theme): Promise<Locator> {
+async function openChain(page: Page, theme: ThemeChoice): Promise<Locator> {
   await openSheet(page, theme);
   await clickEdge(page, 'e1');
   await clickEdge(page, 'e2', 'Shift');

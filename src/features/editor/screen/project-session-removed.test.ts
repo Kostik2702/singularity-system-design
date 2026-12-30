@@ -5,11 +5,8 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { nextTask } from '@/storage/testing/tasks';
 import { createProjectSession } from './project-session';
-
-function settle() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
 
 /** A project with `names` in the folders of `schemas/`, the first one open; autosave off. */
 async function createStage(...names: string[]) {
@@ -37,7 +34,7 @@ async function createStage(...names: string[]) {
   session.start();
 
   for (let i = 0; i < 50 && session.getSnapshot().isLoading; i += 1) {
-    await settle();
+    await nextTask();
   }
 
   const state = () => session.getSnapshot();
@@ -89,7 +86,7 @@ describe('lost schemas leave the list (SSD-835, FR-10)', () => {
     stage.session.select(stage.ids['Z']!);
 
     for (let i = 0; i < 50 && stage.open().schemaId !== stage.ids['Z']; i += 1) {
-      await settle();
+      await nextTask();
     }
 
     expect(stage.list()).toEqual(['Zed']);
@@ -120,7 +117,7 @@ describe('lost schemas leave the list (SSD-835, FR-10)', () => {
     stage.session.select(stage.ids['Y']!);
 
     for (let i = 0; i < 50 && stage.state().notice === null; i += 1) {
-      await settle();
+      await nextTask();
     }
 
     expect(stage.error()).toMatchObject({ isRemoved: true });

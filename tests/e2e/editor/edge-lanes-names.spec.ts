@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { asText, runExport, writtenFiles } from '@tests/e2e/export/support';
+import type { ScreenRect } from '@tests/e2e/shared/types';
 import {
   blank,
   connect,
@@ -18,13 +19,6 @@ import {
 } from './support';
 
 const SHOTS = process.env.LANES_SHOTS;
-
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
 
 async function shot(page: Page, name: string): Promise<void> {
   if (SHOTS) {
@@ -81,7 +75,7 @@ async function build(page: Page, specs: Spec[]): Promise<Built> {
 }
 
 /** The smallest gap between label boxes over all pairs, px: above 0 means they do not overlap. */
-function minGap(boxes: Box[]): number {
+function minGap(boxes: ScreenRect[]): number {
   let smallest = Infinity;
 
   for (let i = 0; i < boxes.length; i++) {
@@ -102,8 +96,8 @@ function minGap(boxes: Box[]): number {
   return smallest;
 }
 
-async function labelBoxes(page: Page, list: string[]): Promise<Box[]> {
-  const out: Box[] = [];
+async function labelBoxes(page: Page, list: string[]): Promise<ScreenRect[]> {
+  const out: ScreenRect[] = [];
 
   for (const id of list) {
     await expect(edgeLabel(page, id)).toBeVisible();
@@ -236,7 +230,7 @@ test('D1 экспорт SVG и PNG: длинные подписи пары не 
   // labels in the SVG are divs with transform: matrix(1, 0, 0, 1, x, y) and width and height in the style
   const pattern =
     /<div data-testid="canvas-edge-label" data-edge-id="([^"]+)"[^>]*?style="([^"]*)"/g;
-  const inSvg: Box[] = [];
+  const inSvg: ScreenRect[] = [];
 
   for (const match of text.matchAll(pattern)) {
     const styleText = match[2]!;

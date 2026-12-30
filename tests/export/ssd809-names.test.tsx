@@ -21,6 +21,8 @@ import { blankSchema } from '@/model/fixtures';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
+import { FIRST_DAY_SHORT } from '@/storage/testing/clock';
+import { listedExportFiles } from '@/features/export/test-support';
 
 const fault = vi.hoisted(() => ({ text: '', chunk: false }));
 
@@ -48,7 +50,6 @@ vi.mock('@/i18n', async (original) => {
   };
 });
 
-const DATE = '2026-01-01T00:00:00Z';
 const LABELS = { nodes: 'Nodes', edges: 'Edges', notes: 'Notes', schemas: 'Schemas', fields: {} };
 
 /** A picture that says which schema it was drawn from. */
@@ -91,13 +92,13 @@ async function createWorld(specs: Spec[], { isOnDisk = false } = {}) {
     formatVersion: 1,
     id: 'prj',
     name: 'P',
-    createdAt: DATE,
-    updatedAt: DATE,
+    createdAt: FIRST_DAY_SHORT,
+    updatedAt: FIRST_DAY_SHORT,
     schemas: specs.map((spec, i) => ({
       id: `sch_${i}`,
       file: spec.file,
       name: spec.name ?? `S${i}`,
-      updatedAt: DATE,
+      updatedAt: FIRST_DAY_SHORT,
     })),
   };
   const schemas: SchemaFile[] = specs.map((spec, i) => ({
@@ -502,10 +503,6 @@ async function windowOn(
   return { storage, dir: `${project.dir}/export`, user };
 }
 
-function listed() {
-  return screen.getAllByTestId('export-result-file').map((element) => element.textContent);
-}
-
 async function errorText() {
   return (await screen.findByTestId('export-error')).textContent;
 }
@@ -521,7 +518,7 @@ describe('the export window', () => {
     await user.click(runButton());
     await screen.findByTestId('export-success');
     // the window lists the names of the files, not full paths
-    expect(listed()).toEqual(['index-2.md', 'orders.md', 'index.md']);
+    expect(listedExportFiles()).toEqual(['index-2.md', 'orders.md', 'index.md']);
     expect((await storage.list(dir)).map((entry) => entry.name).sort()).toEqual([
       'index-2.md',
       'index.md',

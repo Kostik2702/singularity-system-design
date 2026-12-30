@@ -24,6 +24,15 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from '@/features/editor/screen/editor-screen';
+import { makeOldDate } from '@/storage/testing/clock';
+import { isContractsPath } from '@/storage/testing/paths';
+import {
+  pressRedoKeys,
+  pressUndoKeys,
+  isSheetUp,
+  enterContractsView,
+  expectWaitOver,
+} from '@/features/editor/screen/test-support';
 
 // far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
 const WAIT_LIMIT_MS = 15_000;
@@ -116,15 +125,13 @@ afterEach(() => {
   errors.mockRestore();
 });
 
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
 async function open(isStrict = false, contractsText?: string) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
+  const created = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
+  );
   const first = unwrap(
-    await createSchema({ adapter: storage, project: created }, 'Alpha', { now }),
+    await createSchema({ adapter: storage, project: created }, 'Alpha', { now: makeOldDate }),
   );
   const schema = blankSchema({
     id: first.schema.id,
@@ -144,10 +151,10 @@ async function open(isStrict = false, contractsText?: string) {
     },
   });
   const savedProject = unwrap(
-    await saveSchema({ adapter: storage, project: first.project }, schema, { now }),
+    await saveSchema({ adapter: storage, project: first.project }, schema, { now: makeOldDate }),
   );
   const second = unwrap(
-    await createSchema({ adapter: storage, project: savedProject }, 'Beta', { now }),
+    await createSchema({ adapter: storage, project: savedProject }, 'Beta', { now: makeOldDate }),
   );
   const project = unwrap(
     await saveSchema(
@@ -165,7 +172,7 @@ async function open(isStrict = false, contractsText?: string) {
           edges: { e1: { waypoints: [] } },
         },
       }),
-      { now },
+      { now: makeOldDate },
     ),
   );
   const file: ContractsFile = {
@@ -197,16 +204,8 @@ async function open(isStrict = false, contractsText?: string) {
   return { storage, contractsPath, unmount, onBack };
 }
 
-function isContractsPath(path: string) {
-  return path.endsWith('.contracts.json');
-}
-
 function reverseButton() {
   return screen.getByTestId('inspector-reverse');
-}
-
-function sheetUp() {
-  return document.querySelector('.react-flow') !== null;
 }
 
 function nameOfSchemaA() {
@@ -215,14 +214,6 @@ function nameOfSchemaA() {
 
 function fromOfE1() {
   return probe.store!.getState().schema.edges.find((edge) => edge.id === 'e1')!.from.node;
-}
-
-function pressUndo() {
-  return fireEvent.keyDown(document, { key: 'z', code: 'KeyZ', ctrlKey: true });
-}
-
-function pressRedo() {
-  return fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
 }
 
 interface ParkedOptions {
@@ -265,20 +256,14 @@ async function pressedAtOnce() {
   return { ...world, held };
 }
 
-async function enterContracts() {
-  fireEvent.click(screen.getByTestId('contracts-entry'));
-  await waitFor(() => expect(screen.queryByTestId('contracts-pending')).not.toBeNull());
-  await waitFor(() => expect(sheetUp()).toBe(false));
-}
-
 async function back() {
   // the key is heard only once the feature is mounted (first load of its chunk)
   await waitFor(() => {
-    if (!sheetUp()) {
+    if (!isSheetUp()) {
       fireEvent.keyDown(document, { key: 'Escape' });
     }
 
-    expect(sheetUp()).toBe(true);
+    expect(isSheetUp()).toBe(true);
   });
 }
 
@@ -307,17 +292,6 @@ function text() {
   return document.body.textContent ?? '';
 }
 
-/** The wait of that reversal is over: what must not happen after it is looked at only then. */
-async function waitOver(wait: Promise<unknown>) {
-  let isOver = false;
-  const done = () => {
-    isOver = true;
-  };
-
-  void wait.then(done, done);
-  await waitFor(() => expect(isOver, 'the wait of the reversal is over').toBe(true));
-}
-
 function reads(storage: ScriptedStorage) {
   return storage.log.filter((call) => call.op === 'readText' && isContractsPath(call.path)).length;
 }
@@ -330,20 +304,20 @@ function setName(name: string) {
 
 /** Everything the user has to move the history or start a second reversal. */
 function pushEverything() {
-  pressUndo();
-  pressRedo();
+  pressUndoKeys();
+  pressRedoKeys();
   pressY();
   fireEvent.click(screen.getByTestId('btn-undo'));
   fireEvent.click(screen.getByTestId('btn-redo'));
 }
 
 function expectOneReversalInHistory() {
-  pressUndo();
+  pressUndoKeys();
   expect(fromOfE1()).toBe('a');
   pressY();
   expect(fromOfE1()).toBe('b');
-  pressUndo();
-  pressUndo();
+  pressUndoKeys();
+  pressUndoKeys();
   expect(nameOfSchemaA()).toBe('A');
   expect(probe.store!.getState().canUndo).toBe(false);
 }
@@ -355,7 +329,7 @@ describe('SessionView: back on the schema while the contracts are read', () => {
       const { storage, contractsPath, held } = await reverseWithReadParked({ isStrict });
       const contracts = await storage.inner.readText(contractsPath);
 
-      await enterContracts();
+      await enterContractsView();
       pushEverything();
       await back();
       const schema = probe.store!.getState().schema;
@@ -371,7 +345,7 @@ describe('SessionView: back on the schema while the contracts are read', () => {
       expect(status()).toBe('');
       expect(await storage.inner.readText(contractsPath)).toBe(contracts);
       // round trip once more: still one gate
-      await enterContracts();
+      await enterContractsView();
       await back();
       expect(busy()).toEqual(BUSY);
       await act(async () => held.release());
@@ -387,16 +361,16 @@ describe('SessionView: back on the schema while the contracts are read', () => {
     const world = await open();
 
     setName('Z');
-    pressUndo();
+    pressUndoKeys();
     expect(probe.store!.getState().canRedo).toBe(true);
     const held = world.storage.hold('readText', isContractsPath);
 
     fireEvent.click(screen.getByTestId('pick-e1'));
     fireEvent.click(reverseButton());
     await held.reached;
-    await enterContracts();
+    await enterContractsView();
     await back();
-    pressRedo();
+    pressRedoKeys();
     pressY();
     fireEvent.click(screen.getByTestId('btn-redo'));
     expect(nameOfSchemaA()).toBe('A');
@@ -429,7 +403,7 @@ describe('SessionView: a refusal after the round trip frees the button and gives
         });
         const before = await storage.inner.readText(contractsPath);
 
-        await enterContracts();
+        await enterContractsView();
 
         if (where === 'schema') {
           await back();
@@ -448,7 +422,7 @@ describe('SessionView: a refusal after the round trip frees the button and gives
         expect(fromOfE1()).toBe('a');
         expect(await storage.inner.readText(contractsPath)).toBe(before);
         expect(probe.store!.getState().canRedo).toBe(false);
-        pressUndo();
+        pressUndoKeys();
         expect(nameOfSchemaA()).toBe('A');
         expect(probe.store!.getState().canUndo).toBe(false);
         expect(errors.mock.calls).toEqual([]);
@@ -492,7 +466,7 @@ describe('SessionView: the read gives no result or throws', () => {
     const done = await parked();
 
     fireEvent.click(screen.getByTestId('contracts-entry'));
-    await waitFor(() => expect(sheetUp()).toBe(false));
+    await waitFor(() => expect(isSheetUp()).toBe(false));
     await back();
     expect(busy()).toEqual(BUSY);
     await act(async () => done.resolve(null));
@@ -511,7 +485,7 @@ describe('SessionView: the read gives no result or throws', () => {
 
         if (isRoundTrip) {
           fireEvent.click(screen.getByTestId('contracts-entry'));
-          await waitFor(() => expect(sheetUp()).toBe(false));
+          await waitFor(() => expect(isSheetUp()).toBe(false));
           await back();
           expect(busy()).toEqual(BUSY);
         }
@@ -530,11 +504,11 @@ describe('SessionView: the read gives no result or throws', () => {
 
 async function expectBetaFreeOfTheWait() {
   // Beta has nothing of the wait
-  await waitFor(() => expect(sheetUp()).toBe(true));
+  await waitFor(() => expect(isSheetUp()).toBe(true));
   fireEvent.click(screen.getByTestId('pick-e1'));
   expect(busy()).toEqual(FREE);
   setName('BZ');
-  pressUndo();
+  pressUndoKeys();
   expect(nameOfSchemaA()).toBe('BA');
   expect(fromOfE1()).toBe('a');
   expect(text()).not.toMatch(/не применено|не развёрнута/);
@@ -544,7 +518,7 @@ async function expectBetaFreeOfTheWait() {
 }
 
 function expectContractsViewOnly() {
-  expect(sheetUp()).toBe(false);
+  expect(isSheetUp()).toBe(false);
   expect(screen.queryByText('Beta')).toBeNull();
 }
 
@@ -578,7 +552,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
 
     if (how !== 'both pressed before a redraw') {
       if (how !== 'in the schema view') {
-        await enterContracts();
+        await enterContractsView();
       }
 
       if (how === 'after a round trip') {
@@ -611,7 +585,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
       isStrict,
     });
 
-    await enterContracts();
+    await enterContractsView();
     expectContractsViewOnly();
     fireEvent.click(screen.getByRole('button', { name: /К проектам/ }));
     await settle();
@@ -649,12 +623,12 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     const wait = loader.last!;
 
     if (where === 'contracts') {
-      await enterContracts();
+      await enterContractsView();
     }
 
     unmount();
     held.release();
-    await waitOver(wait);
+    await expectWaitOver(wait);
     await settle();
     expect(errors.mock.calls).toEqual([]);
   });
@@ -678,7 +652,7 @@ describe('SessionView: the way out is stopped by a reversal without a result', (
 
     if (where === 'contracts') {
       fireEvent.click(screen.getByTestId('contracts-entry'));
-      await waitFor(() => expect(sheetUp()).toBe(false));
+      await waitFor(() => expect(isSheetUp()).toBe(false));
     }
 
     return { ...world, end: () => act(async () => resolve(null)) };
@@ -743,7 +717,7 @@ describe('SessionView: with nothing to wait for, undo and redo work in the contr
 
     fireEvent.click(screen.getByTestId('pick-e1'));
     fireEvent.click(screen.getByTestId('contracts-entry'));
-    await waitFor(() => expect(sheetUp()).toBe(false));
+    await waitFor(() => expect(isSheetUp()).toBe(false));
     const del = () => screen.findByRole('button', { name: 'Удалить контракт' });
 
     fireEvent.click(await del());
@@ -756,9 +730,9 @@ describe('SessionView: with nothing to wait for, undo and redo work in the contr
     expect(inStatus).toHaveLength(1);
     fireEvent.click(inStatus[0]!);
     expect(notice()).toBe(1);
-    pressRedo();
+    pressRedoKeys();
     expect(notice()).toBe(0);
-    pressUndo();
+    pressUndoKeys();
     expect(notice()).toBe(1);
     pressY();
     expect(notice()).toBe(0);

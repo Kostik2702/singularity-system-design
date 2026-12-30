@@ -12,6 +12,7 @@ import {
   type ContractsFile,
 } from '@tests/fixtures/contracts/two-files';
 import { setAutosave } from '@tests/fixtures/contracts/states';
+import { leaveDialog } from '@tests/e2e/save/support';
 import { enterContracts, fileText, openWorld, selectEdge } from './support/world';
 import { behavior } from './support/queue-merge';
 
@@ -54,10 +55,6 @@ async function reopenToken(page: Page): Promise<void> {
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await rows(page).first().locator('[data-row-key]').click();
-}
-
-function dialog(page: Page): Locator {
-  return byTestId(page, 'leave-dialog');
 }
 
 test('S-16.1 автосохранение правки контракта переживает перезапуск: у связи «GET /me»', async ({
@@ -128,12 +125,12 @@ test('S-16.3 «К списку» и «К схеме» с несохранённ�
   await expect(rows(page)).toHaveCount(1);
   await page.getByRole('button', { name: 'Back to schema' }).click();
   await expect(byTestId(page, 'canvas')).toBeVisible();
-  await expect(dialog(page)).toHaveCount(0);
+  await expect(leaveDialog(page)).toHaveCount(0);
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
   await expect(saveStatus(page)).toHaveText(/^Unsaved/);
   // control of the same query: leaving to the projects with the same edits does ask
   await page.getByRole('button', { name: /Back to projects/ }).click();
-  await expect(dialog(page)).toBeVisible();
+  await expect(leaveDialog(page)).toBeVisible();
 });
 
 test.describe('S-16.4 выход к проектам из детали с несохранёнными правками', () => {
@@ -145,8 +142,8 @@ test.describe('S-16.4 выход к проектам из детали с нес
     await behavior(page).fill('Новое');
     await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
     await visible(page, 'btn-back').click();
-    await expect(dialog(page)).toBeVisible();
-    await expect(dialog(page)).toContainText('Save changes?');
+    await expect(leaveDialog(page)).toBeVisible();
+    await expect(leaveDialog(page)).toContainText('Save changes?');
 
     return opened;
   }
@@ -183,7 +180,7 @@ test.describe('S-16.4 выход к проектам из детали с нес
     const { contractsPath, contractsBefore } = await leaveWithEdit(page);
 
     await byTestId(page, 'leave-cancel').click();
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(leaveDialog(page)).toHaveCount(0);
     await expect(editor(page)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
     await expect(behavior(page)).toHaveValue('Новое');
@@ -200,7 +197,7 @@ test('С-15 при автосохранении уход к проектам и�
   await behavior(page).fill('Новое');
   await visible(page, 'btn-back').click(); // at once, before the timer of autosave
   await expect(byTestId(page, 'project-row').filter({ hasText: 'Chat' })).toBeVisible();
-  await expect(dialog(page)).toHaveCount(0);
+  await expect(leaveDialog(page)).toHaveCount(0);
   await contractsOnDisk(
     page,
     contractsPath,

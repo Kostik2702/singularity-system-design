@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
-import { alerts, expectState, filesOf, PROJECT, reopen, byTestId, isFileLive } from './support';
+import { alertOf } from '@tests/e2e/shared/locators';
+import { expectState, filesOf, PROJECT, reopen, byTestId, isFileLive } from './support';
 import { openEdited, rename, takeOut } from './gone-support';
+import { queueEdge, backToSheet } from './list-actions';
 
 // The open schema is removed from the project from outside (git, a sync tool) while the person goes on editing.
 
@@ -10,16 +12,6 @@ test.use({ locale: 'en-US' });
 const REVERSED = 'Edge from Orders Queue to Order Service';
 const FORWARD = 'Edge from Order Service to Orders Queue';
 
-function edge(page: Page) {
-  return page.locator('[data-testid=canvas-edge][data-edge-id="e_oq"]');
-}
-
-async function toSheet(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Back to list' }).click();
-  await page.getByRole('button', { name: 'Back to schema' }).click();
-  await expect(edge(page)).toBeVisible();
-}
-
 async function moveNode(page: Page): Promise<void> {
   await byTestId(page, 'canvas-node').filter({ hasText: 'Order Service' }).click();
   await page.keyboard.press('ArrowRight');
@@ -27,7 +19,7 @@ async function moveNode(page: Page): Promise<void> {
 
 async function quiet(page: Page) {
   await expectState(page, 'saved', 10_000);
-  await expect(alerts(page)).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
@@ -35,7 +27,7 @@ async function readAgain(page: Page, name: string, label: string): Promise<void>
   await page.reload();
   await expect(byTestId(page, 'project-row').filter({ hasText: PROJECT })).toHaveCount(1);
   await reopen(page);
-  await expect(edge(page)).toHaveAttribute('aria-label', label);
+  await expect(queueEdge(page)).toHaveAttribute('aria-label', label);
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
   await expect(byTestId(page, 'contract-row')).toHaveCount(1);
@@ -72,7 +64,7 @@ for (const { act, from, direction, name, label } of [
     const { place } = await filesOf(page, paths);
 
     if (act !== 'правит поле контракта') {
-      await toSheet(page);
+      await backToSheet(page);
     }
 
     await takeOut(page, paths, [paths.schemaPath, paths.contractsPath]);
@@ -116,7 +108,7 @@ test('S-41: убрали запись и контракты, файл схемы
   const { paths, errors } = await openEdited(page);
   const { place } = await filesOf(page, paths);
 
-  await toSheet(page);
+  await backToSheet(page);
   await takeOut(page, paths, [paths.contractsPath]);
   expect(await isFileLive(page, paths.schemaPath)).toBe(true);
   await moveNode(page);

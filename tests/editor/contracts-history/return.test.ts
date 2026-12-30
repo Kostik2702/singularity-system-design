@@ -5,24 +5,16 @@ import { describe, expect, it } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { ContractCommand } from '@/common/types/editor/contract-commands';
+import type { ContractCommand, ContractAddress } from '@/common/types/editor/contract-commands';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import { setContractValue } from '@/model/contracts';
 import { readContract } from '@/model/contracts/read';
 import { createEditorStore } from '@/editor/core/store';
-import { DEFAULT_COUNTS, createDoc, createField, http, buildSchema } from './support';
+import { createField, createHttpEntry } from '@/model/fixtures-contracts';
+import { readyDoc } from '@/editor/core/test-support';
+import { DEFAULT_COUNTS, createDoc, buildSchema } from './support';
 
 type Step = string | number | { id: string };
-
-function docOf(store: EditorStore): ContractsFile {
-  const phase = store.getState().contracts;
-
-  if (phase.kind !== 'ready') {
-    throw new Error(`phase ${phase.kind}`);
-  }
-
-  return phase.doc;
-}
 
 function ok(store: EditorStore, command: EditorCommand) {
   const result = store.getState().dispatch(command);
@@ -32,13 +24,8 @@ function ok(store: EditorStore, command: EditorCommand) {
   }
 }
 
-interface ContractTarget {
-  edgeId: string;
-  contractId: string;
-}
-
 function set(
-  { edgeId, contractId }: ContractTarget,
+  { edgeId, contractId }: ContractAddress,
   path: Step[],
   value: unknown,
 ): ContractCommand {
@@ -326,7 +313,7 @@ describe('R1 return item 1: a value of the wrong type is refused without a trace
         expect(store.getState()).toBe(before); // no publish at all
         expect(positionOf(store)).toEqual(positionBefore);
         store.getState().undo();
-        expect((docOf(store).edges.plain![0] as Record<string, unknown>)['description']).toBe(
+        expect((readyDoc(store).edges.plain![0] as Record<string, unknown>)['description']).toBe(
           (SAMPLES[testCase.form]! as Record<string, unknown>)['description'],
         );
         expect(store.getState().canUndo).toBe(false);
@@ -420,13 +407,13 @@ describe('R2 return item 1: right values pass as before', () => {
     it(`${testCase.name}: one step, value lands, undo returns it`, () => {
       const store = loadedWith(sampleDoc(testCase.form));
       const id = SAMPLES[testCase.form]!['id'] as string;
-      const docBefore = docOf(store);
+      const docBefore = readyDoc(store);
       const result = store
         .getState()
         .dispatch(set({ edgeId: 'plain', contractId: id }, testCase.path, testCase.value));
 
       expect(result.ok).toBe(true);
-      let node: unknown = docOf(store).edges.plain![0];
+      let node: unknown = readyDoc(store).edges.plain![0];
 
       for (const step of testCase.path) {
         if (node === undefined) {
@@ -443,7 +430,7 @@ describe('R2 return item 1: right values pass as before', () => {
       expect(node).toEqual(testCase.expect);
       expect(store.getState().hasUnsavedContracts).toBe(true);
       store.getState().undo();
-      expect(docOf(store)).toEqual(docBefore);
+      expect(readyDoc(store)).toEqual(docBefore);
       expect(store.getState().canUndo).toBe(false);
     });
   }
@@ -482,7 +469,7 @@ function tryWrite(form: string, path: Step[], value: unknown) {
   const result = store.getState().dispatch(set({ edgeId: 'plain', contractId: id }, path, value));
 
   if (result.ok) {
-    const isKnownAfter = readContract(docOf(store).edges.plain![0]).isKnown;
+    const isKnownAfter = readContract(readyDoc(store).edges.plain![0]).isKnown;
 
     return { isAccepted: true, isLeak: !isKnownAfter, isFalseRefusal: false };
   }
@@ -579,7 +566,7 @@ describe('R4 return item 2: walk throws outside ready, and only for a step of th
 
     ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/z'));
     expect(() => store.getState().undo()).not.toThrow();
-    expect((docOf(store).edges.web![0] as { path: string }).path).toBe('/x');
+    expect((readyDoc(store).edges.web![0] as { path: string }).path).toBe('/x');
   });
 });
 
@@ -599,13 +586,13 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
   it('K7.6: stale 5, C holds 2 -> after undo in ready the index is 2; positions equal those of a store with a right index', () => {
     const stale = run(5);
     const right = run(2);
-    const doc = docOf(stale);
+    const doc = readyDoc(stale);
 
     stale.getState().undo();
     right.getState().undo();
-    expect(lengthOf(docOf(stale), 'web')).toBe(2);
+    expect(lengthOf(readyDoc(stale), 'web')).toBe(2);
     expect(countOf(stale.getState().schema, 'web')).toBe(2);
-    expect(docOf(stale)).toBe(doc);
+    expect(readyDoc(stale)).toBe(doc);
     expect(positionOf(stale)).toEqual(positionOf(right));
     expect(stale.getState().schema).toEqual(right.getState().schema);
     // redo removes it again, undo brings it back reconciled again
@@ -643,7 +630,11 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
     store.getState().undo();
     const disk = createDoc();
 
-    (disk.edges as Record<string, unknown[]>).fresh = [http('f1'), http('f2'), http('f3')];
+    (disk.edges as Record<string, unknown[]>).fresh = [
+      createHttpEntry('f1'),
+      createHttpEntry('f2'),
+      createHttpEntry('f3'),
+    ];
     const ticket = store.getState().beginContractsLoad();
 
     store.getState().settleContractsLoad(ticket, { kind: 'doc', doc: disk });
@@ -676,7 +667,7 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
     expect(countOf(store.getState().schema, 'web')).toBe(1);
     store.getState().undo();
     expect(countOf(store.getState().schema, 'web')).toBe(2);
-    expect(lengthOf(docOf(store), 'web')).toBe(2);
+    expect(lengthOf(readyDoc(store), 'web')).toBe(2);
     // the reconciled undo of the removal is not a record: the redo of it was cut by the new step
     expect([store.getState().canUndo, store.getState().canRedo]).toEqual([false, true]);
     expect(() => {
@@ -709,7 +700,7 @@ describe('E5 prototype keys at the store level (catalog 5)', () => {
       .dispatch(set({ edgeId: 'web', contractId: 'h1' }, ['toString'], 'x'));
 
     expect(result.ok).toBe(true);
-    expect(Object.hasOwn(docOf(store).edges.web![0] as object, 'toString')).toBe(true);
+    expect(Object.hasOwn(readyDoc(store).edges.web![0] as object, 'toString')).toBe(true);
   });
   it('settle drops orphan records keyed __proto__ / constructor from a parsed file; no pollution', () => {
     const disk = JSON.parse(
@@ -721,7 +712,7 @@ describe('E5 prototype keys at the store level (catalog 5)', () => {
 
     expect(Object.hasOwn(disk.edges, '__proto__')).toBe(true); // control: the specimen is present
     const store = loadedWith(disk);
-    const doc = docOf(store);
+    const doc = readyDoc(store);
 
     expect(Object.hasOwn(doc.edges, '__proto__')).toBe(false);
     expect(Object.hasOwn(doc.edges, 'constructor')).toBe(false);
@@ -771,7 +762,7 @@ describe("R2b '' on a key that takes no text goes to the model (clearing), not t
 
       if (testCase.ok) {
         const parent = testCase.path.slice(0, -1);
-        let node: unknown = docOf(store).edges.plain![0];
+        let node: unknown = readyDoc(store).edges.plain![0];
 
         for (const step of parent) {
           if (typeof step === 'object') {

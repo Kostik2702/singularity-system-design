@@ -1,13 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { seededRandom } from '@/model/fixtures-random';
+import { utf8Bytes } from '@/storage/testing/bytes';
 import { SLICED_ABOVE_CHARS, encodeTextSliced, orderedByKey, pathKey } from './encode-sliced';
-
-function reference(text: string): Uint8Array {
-  return new TextEncoder().encode(text);
-}
 
 /** Byte for byte; compared as numbers because jsdom's `Uint8Array` is not the realm of `TextEncoder`'s. */
 function expectSameBytes(actual: Uint8Array, text: string): void {
-  const expected = reference(text);
+  const expected = utf8Bytes(text);
 
   expect(actual.length).toBe(expected.length);
   let firstDifference = -1;
@@ -19,20 +17,6 @@ function expectSameBytes(actual: Uint8Array, text: string): void {
   }
 
   expect(firstDifference).toBe(-1);
-}
-
-/** mulberry32: the same strings on every run. */
-function random(seed: number): () => number {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 // 1, 2, 3 and 4 bytes, a pair, and the lone halves of a pair
@@ -74,7 +58,7 @@ describe('encodeTextSliced: the bytes', () => {
   });
 
   it('random strings of every kind of character, at pieces of 1 to 5 characters', async () => {
-    const next = random(615);
+    const next = seededRandom(615);
 
     for (let round = 0; round < 400; round++) {
       const text = randomText(next, Math.floor(next() * 40));
@@ -120,7 +104,7 @@ describe('encodeTextSliced: the bytes', () => {
   });
 
   it('a text over the real threshold of random characters', async () => {
-    const next = random(7);
+    const next = seededRandom(7);
     const text = randomText(next, SLICED_ABOVE_CHARS + 1000);
 
     expectSameBytes(await encodeTextSliced(text, { yieldToMain: noYield }), text);

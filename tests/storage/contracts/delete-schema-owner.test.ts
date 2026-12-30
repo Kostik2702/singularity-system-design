@@ -19,6 +19,9 @@ import {
 } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createDiskBackend } from '@tests/storage/support';
+import { FIRST_DAY } from '@/storage/testing/clock';
+import { unwrap } from '@/storage/testing/results';
+import type { ManifestPair } from './support';
 
 // the fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
@@ -32,16 +35,7 @@ vi.mock(
 );
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 
-const T0 = '2026-01-01T00:00:00.000Z';
-const at = { now: () => new Date(T0) };
-
-function ok<Value>(result: { ok: true; value: Value } | { ok: false; error: unknown }): Value {
-  if (!result.ok) {
-    throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
-  }
-
-  return result.value;
-}
+const at = { now: () => new Date(FIRST_DAY) };
 
 type Content = string | Uint8Array;
 
@@ -131,10 +125,9 @@ afterEach(async () => {
 type Kind = 'memory' | 'memory, an id for every file' | 'tauri adapter' | 'disk';
 const KINDS: Kind[] = ['memory', 'memory, an id for every file', 'tauri adapter', 'disk'];
 
-type Entry = readonly [id: string, file: string];
-const SCHEMA_A: Entry = ['sch_a', 'schemas/a.json'];
-const SCHEMA_B: Entry = ['sch_b', 'schemas/b.json'];
-const SCHEMA_D: Entry = ['sch_d', 'schemas/d.json'];
+const SCHEMA_A: ManifestPair = ['sch_a', 'schemas/a.json'];
+const SCHEMA_B: ManifestPair = ['sch_b', 'schemas/b.json'];
+const SCHEMA_D: ManifestPair = ['sch_d', 'schemas/d.json'];
 const SHEET_FILE_A = 'a.json';
 const CONTRACTS_PATH_A = 'a.contracts.json';
 
@@ -180,11 +173,11 @@ class World {
   async raw(): Promise<{ schemas: { id: string; file: string }[] }> {
     return JSON.parse(await this.storage.inner.readText(this.manifest));
   }
-  async entries(): Promise<Entry[]> {
+  async entries(): Promise<ManifestPair[]> {
     return (await this.raw()).schemas.map((schema) => [schema.id, schema.file] as const);
   }
   /** project.json written past the application, as another program would. */
-  async writeEntries(entries: readonly Entry[]): Promise<void> {
+  async writeEntries(entries: readonly ManifestPair[]): Promise<void> {
     const manifest = await this.raw();
 
     manifest.schemas = entries.map(([id, file]) => ({ id, file, name: `Schema ${id}` }));
@@ -195,11 +188,11 @@ class World {
     return { dir: this.dir, manifest: (await this.raw()) as never };
   }
   async open(): Promise<Project> {
-    return ok(await openProject(this.storage, this.dir));
+    return unwrap(await openProject(this.storage, this.dir));
   }
   /** Deletes the schema and checks that it is gone from `project.json`. */
   async drop(id = 'sch_a', project?: Project): Promise<Project> {
-    const done = ok(
+    const done = unwrap(
       await deleteSchema(
         { adapter: this.storage, project: project ?? (await this.inMemory()) },
         id,
@@ -227,7 +220,11 @@ class World {
 }
 
 /** A project with `entries` and exactly `files` in `schemas/`. */
-async function createWorld(kind: Kind, entries: readonly Entry[], files: Files): Promise<World> {
+async function createWorld(
+  kind: Kind,
+  entries: readonly ManifestPair[],
+  files: Files,
+): Promise<World> {
   let inner: StorageAdapter;
   let root = '/work';
 
@@ -245,7 +242,7 @@ async function createWorld(kind: Kind, entries: readonly Entry[], files: Files):
     await inner.mkdir(root);
   }
 
-  const { dir } = ok(await createProject(inner, { root, name: 'Proj' }, at));
+  const { dir } = unwrap(await createProject(inner, { root, name: 'Proj' }, at));
   const world = new World(new Watched(inner), dir);
 
   await world.writeEntries(entries);
@@ -588,8 +585,11 @@ describe('S-7 a file without a live owner goes with the schema', () => {
 });
 
 describe('S-8 a live schema is every one project.json has after the deletion', () => {
-  const many = (isFirst: boolean): Entry[] => {
-    const rest = Array.from({ length: 198 }, (_, i): Entry => [`sch_${i}`, `schemas/s${i}.json`]);
+  const many = (isFirst: boolean): ManifestPair[] => {
+    const rest = Array.from({ length: 198 }, (_, i): ManifestPair => [
+      `sch_${i}`,
+      `schemas/s${i}.json`,
+    ]);
 
     return isFirst ? [SCHEMA_B, ...rest, SCHEMA_A] : [SCHEMA_A, ...rest, SCHEMA_B];
   };
@@ -597,7 +597,13 @@ describe('S-8 a live schema is every one project.json has after the deletion', (
   const FILES_OF_SCHEMA_B = [SHEET_FILE_A, 'b.json', 'b.contracts.json'];
 
   // `entryB`: what project.json has for B afterwards; `left`: the files that stay
-  type Row = [string, Entry[], (world: World) => Promise<void>, Entry | null, string[]];
+  type Row = [
+    string,
+    ManifestPair[],
+    (world: World) => Promise<void>,
+    ManifestPair | null,
+    string[],
+  ];
   const states: Row[] = [
     [
       'only project.json on disk has B',
@@ -828,7 +834,7 @@ describe('project.json, failures and repeats', () => {
     const left = pick(files, [...kept, 'b.json', 'b.contracts.json']);
 
     await world.expectOnly(left);
-    const made = ok(await createSchema({ adapter: world.storage, project }, 'A', at));
+    const made = unwrap(await createSchema({ adapter: world.storage, project }, 'A', at));
 
     expect(made.project.manifest.schemas.at(-1)!.file).toBe('schemas/a-2.json');
     const text = await world.storage.inner.readText(world.path('a-2.json'));
@@ -894,7 +900,7 @@ describe('project.json, failures and repeats', () => {
     ];
 
     for (const done of await Promise.all(both)) {
-      ok(done);
+      unwrap(done);
     }
 
     expect((await world.entries()).map(([id]) => id)).toContain('sch_b');
@@ -911,8 +917,8 @@ describe('project.json, failures and repeats', () => {
     const save = saveSchema({ adapter: world.storage, project }, schemaDoc('sch_a') as never, at);
     const drop = deleteSchema({ adapter: world.storage, project }, 'sch_a', at);
 
-    ok(await save);
-    ok(await drop);
+    unwrap(await save);
+    unwrap(await drop);
     expect(await world.entries()).toEqual([SCHEMA_B]);
     await world.expectOnly(OWN_FILE_B);
   });
@@ -941,7 +947,7 @@ describe('S-18, S-19 the journal of one deletion', () => {
       });
       const project = await world.inMemory();
 
-      ok(await deleteSchema({ adapter: world.storage, project }, 'sch_a', at));
+      unwrap(await deleteSchema({ adapter: world.storage, project }, 'sch_a', at));
       const calls = world.calls();
       const written = calls.indexOf('writeText project.json');
       const reads = PAIR.map((file) =>
@@ -964,7 +970,7 @@ describe('S-18, S-19 the journal of one deletion', () => {
     },
   );
 
-  const stateReads: [string, Entry, Files, string[], number, number][] = [
+  const stateReads: [string, ManifestPair, Files, string[], number, number][] = [
     [
       'the files of A in place',
       SCHEMA_B,
@@ -1042,7 +1048,7 @@ describe('S-18, S-19 the journal of one deletion', () => {
       world.storage.failOn('readBytes', { match: world.path(name), times: Infinity });
     }
 
-    ok(await deleteSchema({ adapter: world.storage, project }, 'sch_a', at));
+    unwrap(await deleteSchema({ adapter: world.storage, project }, 'sch_a', at));
     expect(world.readsOf('project.json')).toBe(1);
     // "not more than": the exact number is what these states give
     expect(world.readsOf(`schemas/${SHEET_FILE_A}`)).toBe(schemaReads);
@@ -1070,8 +1076,8 @@ it('S-2 the live schema comes back from the file that was left', async () => {
   await world.put('b.json', left);
   const project = await world.open();
 
-  expect(ok(await loadSchema(world.storage, project, 'sch_b'))).toEqual(schemaDoc('sch_b'));
-  expect(ok(await loadContracts({ adapter: world.storage, project }, 'sch_b'))).toEqual({
+  expect(unwrap(await loadSchema(world.storage, project, 'sch_b'))).toEqual(schemaDoc('sch_b'));
+  expect(unwrap(await loadContracts({ adapter: world.storage, project }, 'sch_b'))).toEqual({
     kind: 'ours',
     doc: contractsDoc('sch_b'),
   });

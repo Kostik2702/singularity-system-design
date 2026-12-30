@@ -2,11 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';
+import { nextTask } from '@/storage/testing/tasks';
 import { createProjectSession } from './project-session';
-
-function settleAll() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
 
 async function halfSaved(folderId: string | null) {
   const storage = new MemoryStorage();
@@ -32,7 +29,7 @@ async function halfSaved(folderId: string | null) {
   });
 
   session.start();
-  await settleAll();
+  await nextTask();
   const { store, persistence } = session.getSnapshot().session!;
 
   store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
@@ -47,7 +44,7 @@ async function halfSaved(folderId: string | null) {
 
   await persistence.saveAll();
   void session.leave();
-  await settleAll();
+  await nextTask();
 
   return { session, onLeave };
 }
@@ -58,7 +55,7 @@ describe('half of a linked step and a save that failed (SSD-799)', () => {
 
     expect(session.getSnapshot().leaveQuestion).not.toHaveProperty('hasHalfSavedLink');
     session.answerLeave('discard');
-    await settleAll();
+    await nextTask();
     expect(onLeave).toHaveBeenCalledOnce();
   });
 
@@ -67,7 +64,7 @@ describe('half of a linked step and a save that failed (SSD-799)', () => {
 
     expect(session.getSnapshot().leaveQuestion).toHaveProperty('hasHalfSavedLink', true);
     session.answerLeave('discard');
-    await settleAll();
+    await nextTask();
     expect(onLeave).not.toHaveBeenCalled();
   });
 });

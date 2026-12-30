@@ -5,6 +5,7 @@ import { contractsDoc, http, readyStore } from '@/editor/core/test-support';
 import { AUTOSAVE_DELAY_MS, createPersistence } from './persistence';
 import { createWriter } from './writer';
 import { type FailureMarks, WriteFailure } from './fixtures-failure';
+import { editContractTitle } from './test-support';
 
 // Contracts that did not go beside the returned record of the schema stay unsaved until a write of them.
 
@@ -14,16 +15,6 @@ interface Step {
   ok?: object;
   fail?: FailureMarks;
   during?: () => void;
-}
-
-function editContracts(store: Store) {
-  return store.getState().dispatch({
-    type: 'setContractValue',
-    edgeId: 'web',
-    contractId: 'h1',
-    path: ['title'],
-    value: 'Edited',
-  });
 }
 
 function editSheet(store: Store) {
@@ -97,7 +88,7 @@ function setup({ doc = contractsDoc() as ContractsFile, autosave = false } = {})
 async function held(options?: Parameters<typeof setup>[0]) {
   const stage = setup(options);
 
-  editContracts(stage.store);
+  editContractTitle(stage.store);
   await stage.persistence.bringContracts();
   stage.state().undo();
 
@@ -133,7 +124,7 @@ describe('contracts that did not go beside the returned record', () => {
     expect(await stage.save()).toEqual(['contracts untouched']);
     expect(stage.persistence.status).toBe('saved');
     expect(await stage.save()).toEqual([]);
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     expect(await stage.save()).toEqual(['contracts']);
     stage.state().undo();
     expect(await stage.save()).toEqual(['contracts']);
@@ -142,7 +133,7 @@ describe('contracts that did not go beside the returned record', () => {
   it('with the edit standing they are written as edited, and the hold ends with that write', async () => {
     const stage = setup();
 
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     await stage.persistence.bringContracts();
     expect(await stage.save()).toEqual(['contracts']);
     expect(stage.persistence.status).toBe('saved');
@@ -153,7 +144,7 @@ describe('contracts that did not go beside the returned record', () => {
   it('an edit undone during their edited write: the old state is written back as edited', async () => {
     const stage = setup();
 
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     await stage.persistence.bringContracts();
     stage.contracts.push({ during: () => stage.state().undo() });
     expect(await stage.save()).toEqual(['contracts', 'contracts']);
@@ -195,7 +186,7 @@ describe('contracts that did not go beside the returned record', () => {
   it('the edit is refused, then undone: the repeat is unedited', async () => {
     const stage = setup();
 
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     await stage.persistence.bringContracts();
     stage.contracts.push({ fail: {} });
     expect(await stage.save()).toEqual(['contracts']);
@@ -234,7 +225,7 @@ describe('contracts that did not go beside the returned record', () => {
     const stage = setup();
 
     editSheet(stage.store);
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     await stage.persistence.bringContracts();
     stage.schema.push({ ok: { hasSchemaReturned: true } });
     stage.contracts.push({ fail: {} });
@@ -247,7 +238,7 @@ describe('contracts that did not go beside the returned record', () => {
     vi.useFakeTimers();
     const stage = setup({ autosave: true });
 
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     await stage.persistence.bringContracts();
     stage.state().undo();
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
@@ -282,7 +273,7 @@ describe('contracts that did not go beside the returned record', () => {
 
     await stage.persistence.bringContracts();
     expect(stage.log).toEqual(['contracts untouched']);
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     stage.state().undo();
     expect(stage.persistence.status).toBe('saved');
   });

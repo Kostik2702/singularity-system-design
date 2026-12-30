@@ -4,7 +4,6 @@ import { createHash } from 'node:crypto';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { produce } from 'immer';
-import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { ContractListModel } from '@/common/types/features/contracts/rows';
@@ -12,22 +11,22 @@ import type { ContractsSlice } from '@/common/types/features/contracts/slice';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
-import { ContractsScreen } from '@/features/contracts/contracts-screen';
 import { flushContractDrafts } from '@/features/contracts/draft-flush';
 import { buildDetailModel, buildListModel } from '@/features/contracts/rows';
 import { createContractsSliceSnapshot } from '@/features/contracts/slice';
 import {
   createEdge,
-  frame,
   newStore,
-  createNode,
   rowButton,
+  LiveContractsScreen,
 } from '@/features/contracts/test-support';
 import { initI18n } from '@/i18n';
 import { duplicateContract, moveContract, removeContract } from '@/model/contracts';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import type { TestUser } from '@/features/app-context/test-support';
+import type { RawEdgeLists } from '@/model/fixtures-contracts';
+import { createNode } from '@/model/fixtures-graph';
 
-type Raw = Record<string, unknown>;
-type Lists = Record<string, unknown[]>;
 type Chain = Extract<ContractSelection, { kind: 'chain' }>;
 
 const CHAIN: Chain = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] };
@@ -43,10 +42,10 @@ const EDGES = [
 
 interface MessageBody {
   mark: string;
-  extra?: Raw;
+  extra?: RawRecord;
 }
 
-function message(id: string, name: string, { mark, extra = {} }: MessageBody): Raw {
+function message(id: string, name: string, { mark, extra = {} }: MessageBody): RawRecord {
   return {
     id,
     form: 'async',
@@ -58,17 +57,17 @@ function message(id: string, name: string, { mark, extra = {} }: MessageBody): R
   };
 }
 
-function createFirstMessage(id: string, extra: Raw = {}) {
+function createFirstMessage(id: string, extra: RawRecord = {}) {
   return message(id, 'F1', { mark: 'id1', extra });
 }
 
-function createSecondMessage(id: string, extra: Raw = {}) {
+function createSecondMessage(id: string, extra: RawRecord = {}) {
   return message(id, 'F2', { mark: 'id2', extra });
 }
 
 const BACK = { direction: 'backward' };
 
-function createHttpContract(id: string): Raw {
+function createHttpContract(id: string): RawRecord {
   return { id, form: 'http', method: 'GET', path: '/a' };
 }
 
@@ -93,24 +92,7 @@ afterEach(() => {
   expect(keys).toEqual([]);
 });
 
-/** a screen that keeps its own selection, so "Open on connection" really opens the other one */
-function Live({ store, first }: { store: EditorStore; first: ContractSelection }) {
-  const [selection, setSelection] = useState(first);
-
-  return (
-    <ContractsScreen
-      store={store}
-      selection={selection}
-      renderFrame={frame}
-      onExit={vi.fn()}
-      onRetry={vi.fn()}
-      onStartOver={() => Promise.resolve({ copy: null })}
-      onSelectionChange={setSelection}
-    />
-  );
-}
-
-function storeOf(lists: Lists) {
+function storeOf(lists: RawEdgeLists) {
   return newStore(NODES, EDGES, lists as Record<string, Contract[]>);
 }
 
@@ -118,21 +100,19 @@ function on(edgeId: string): ContractSelection {
   return { kind: 'edge', edgeId };
 }
 
-function show(lists: Lists, first: ContractSelection = CHAIN) {
+function show(lists: RawEdgeLists, first: ContractSelection = CHAIN) {
   const store = storeOf(lists);
 
-  render(<Live store={store} first={first} />);
+  render(<LiveContractsScreen store={store} first={first} />);
 
   return { store, user: userEvent.setup() };
 }
-
-type User = ReturnType<typeof userEvent.setup>;
 
 function rowsNow() {
   return screen.findAllByTestId('contract-row');
 }
 
-async function openRow(user: User, place: number) {
+async function openRow(user: TestUser, place: number) {
   return user.click(rowButton((await rowsNow())[place]!));
 }
 
@@ -148,7 +128,7 @@ function marksIn(element: HTMLElement) {
   return element.textContent!.match(/<[^<>]+>/g) ?? [];
 }
 
-function press(user: User, name: string | RegExp) {
+function press(user: TestUser, name: string | RegExp) {
   return user.click(screen.getByRole('button', { name }));
 }
 
@@ -161,7 +141,7 @@ function trail() {
   return screen.getByRole('navigation', { name: 'trail' }).textContent;
 }
 
-function modelOf(lists: Lists, selection: ContractSelection = on('e1')): ContractListModel {
+function modelOf(lists: RawEdgeLists, selection: ContractSelection = on('e1')): ContractListModel {
   return buildListModel(createContractsSliceSnapshot(storeOf(lists), selection)())!;
 }
 
@@ -228,7 +208,7 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
     });
   }
 
-  it.each<[string, Raw, string]>([
+  it.each<[string, RawRecord, string]>([
     ['контракт HTTP GET /a', createHttpContract('x'), '1 of 2'],
     ['незнакомая форма soap', { id: 'x', form: 'soap', name: 'F1', channel: 'orders' }, '1 of 2'],
     [
@@ -253,7 +233,7 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
 });
 
 describe('S-4, S-5: роль - у самой записи', () => {
-  it.each<[string, Raw[], Record<string, number[]>]>([
+  it.each<[string, RawRecord[], Record<string, number[]>]>([
     [
       'F1 публикует, F2 читает',
       [createFirstMessage('x'), createSecondMessage('x', BACK)],
@@ -290,7 +270,7 @@ describe('S-4, S-5: роль - у самой записи', () => {
 });
 
 describe('S-6, S-7, S-11: «Сообщение повторяется»', () => {
-  it.each<[string, Raw[], number[]]>([
+  it.each<[string, RawRecord[], number[]]>([
     ['F1 (x), F2 (x)', [createFirstMessage('x'), createSecondMessage('x')], []],
     ['F1 (x), F1 (y)', [createFirstMessage('x'), createFirstMessage('y')], [0, 1]],
     ['F1 (x), F1 (x)', [createFirstMessage('x'), createFirstMessage('x')], [0, 1]],
@@ -474,11 +454,11 @@ describe('S-10: без повторов модель прежняя', () => {
   const text = (value: unknown) =>
     JSON.stringify(value, (_, item: unknown) => (item === undefined ? '(undefined)' : item));
 
-  it.each<['many' | 'mix', Lists]>([
+  it.each<['many' | 'mix', RawEdgeLists]>([
     ['many', { e1: many('e1'), e2: many('e2') }],
     ['mix', { e1: mix, e2: [createFirstMessage('r1'), createSecondMessage('r2')] }],
   ])('%s', (key, lists) => {
-    const models = (otherLists: Lists) => [modelOf(otherLists), modelOf(otherLists, CHAIN)];
+    const models = (otherLists: RawEdgeLists) => [modelOf(otherLists), modelOf(otherLists, CHAIN)];
 
     expect(
       createHash('sha256')
@@ -559,11 +539,11 @@ describe('рядом: правка соседних строк, пока пов�
     };
     const store = storeOf(lists);
     const user = userEvent.setup();
-    const first = render(<Live store={store} first={on('e1')} />);
+    const first = render(<LiveContractsScreen store={store} first={on('e1')} />);
 
     await user.click(within((await rowsNow())[0]!).getByRole('button', { name: /^Delete/ }));
     first.unmount();
-    render(<Live store={store} first={view} />);
+    render(<LiveContractsScreen store={store} first={view} />);
     await openRow(user, 1);
     expect(marksIn(detail())).toEqual(['<id2>']);
     act(() => {
@@ -589,14 +569,14 @@ describe('рядом: правка соседних строк, пока пов�
     };
     const store = storeOf(lists);
     const user = userEvent.setup();
-    const list = render(<Live store={store} first={on('e1')} />);
+    const list = render(<LiveContractsScreen store={store} first={on('e1')} />);
     const act1 = (name: string) => async () =>
       user.click(within((await rowsNow())[0]!).getByRole('button', { name }));
 
     await act1('Move down')();
     await act1('Duplicate')();
     list.unmount();
-    render(<Live store={store} first={CHAIN} />);
+    render(<LiveContractsScreen store={store} first={CHAIN} />);
     await openRow(user, (await rowsNow()).length - 1);
     expect(marksIn(detail())).toEqual(['<id2>']);
     await press(user, GO.e1);
@@ -644,7 +624,7 @@ function randomOf(seed: number) {
 type Pick = ReturnType<typeof randomOf>;
 const SIZES = [0, 1, 2, 3, 4, 5, 6, 7];
 
-function randomLists(pick: Pick): Lists {
+function randomLists(pick: Pick): RawEdgeLists {
   let count = 0;
   const record = (): unknown => {
     const id = pick(['x', 'x', 'y', 'z', 'constructor', '__proto__']);
@@ -654,7 +634,7 @@ function randomLists(pick: Pick): Lists {
       extra: {
         direction: pick(['forward', 'forward', 'backward']),
         channel: pick(['orders', 'orders', 'orders', 'orders', 'refunds', undefined]),
-        ...pick<Raw>([{}, {}, {}, { title: `T${count}` }, { title: ' ' }]),
+        ...pick<RawRecord>([{}, {}, {}, { title: `T${count}` }, { title: ' ' }]),
       },
     });
 
@@ -701,8 +681,8 @@ interface Want {
   isMarked: boolean;
 }
 
-function objectOf(raw: unknown): Raw {
-  return typeof raw === 'object' && raw !== null ? (raw as Raw) : {};
+function objectOf(raw: unknown): RawRecord {
+  return typeof raw === 'object' && raw !== null ? (raw as RawRecord) : {};
 }
 
 function idAt(raw: unknown): string | null {
@@ -792,7 +772,7 @@ function wantGroups(edgeId: string, list: readonly unknown[]) {
 }
 
 interface ChainCase {
-  lists: Lists;
+  lists: RawEdgeLists;
   want: Pair[];
 }
 
@@ -803,7 +783,7 @@ interface Pair {
   read: { edgeId: string; index: number };
 }
 
-function wantChain(lists: Lists, [first, second]: readonly [string, string]): Pair[] {
+function wantChain(lists: RawEdgeLists, [first, second]: readonly [string, string]): Pair[] {
   const find = (edgeId: string, role: string, key: string) =>
     lists[edgeId]!.findIndex(
       (raw, i) =>
@@ -950,7 +930,7 @@ function buttonsOf(want: Pair[]) {
 describe('случайная сверка с требованиями', () => {
   let met = { rows: 0, repeats: 0, chainRepeats: 0, peerRepeats: 0, marked: 0 };
 
-  function chainRow(lists: Lists, { publisher, read }: Pair) {
+  function chainRow(lists: RawEdgeLists, { publisher, read }: Pair) {
     const readers = lists[read.edgeId]!;
     const peer = { edgeId: read.edgeId, contractId: idAt(readers[read.index]) };
 
@@ -986,7 +966,10 @@ describe('случайная сверка с требованиями', () => {
     }
   }
 
-  function compareChains(lists: Lists, snapshot: (selection: ContractSelection) => ContractsSlice) {
+  function compareChains(
+    lists: RawEdgeLists,
+    snapshot: (selection: ContractSelection) => ContractsSlice,
+  ) {
     for (const edges of PAIRS) {
       const model = buildListModel(snapshot({ kind: 'chain', queueId: 'q', edges: [...edges] }))!;
       const want = wantChain(lists, edges);
@@ -1005,7 +988,10 @@ describe('случайная сверка с требованиями', () => {
     }
   }
 
-  function compare(lists: Lists, snapshot: (selection: ContractSelection) => ContractsSlice) {
+  function compare(
+    lists: RawEdgeLists,
+    snapshot: (selection: ContractSelection) => ContractsSlice,
+  ) {
     for (const { id } of QUEUE_EDGES) {
       const slice = snapshot(on(id));
       const model = buildListModel(slice)!;
@@ -1076,7 +1062,7 @@ describe('случайная сверка с требованиями', () => {
         /<u\d+>/.exec(JSON.stringify(lists[at.edgeId]![at.index]))![0];
 
       for (const { i, button, pair, at } of buttonsOf(want)) {
-        const view = render(<Live store={store} first={CHAIN} />);
+        const view = render(<LiveContractsScreen store={store} first={CHAIN} />);
 
         expect(await rowsNow()).toHaveLength(want.length);
         await openRow(user, i);

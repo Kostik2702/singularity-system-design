@@ -31,6 +31,9 @@ import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
+import { makeOldDate } from '@/storage/testing/clock';
+import { nextTask } from '@/storage/testing/tasks';
+import { isContractsPath } from '@/storage/testing/paths';
 import { EditorScreen } from './editor-screen';
 import { noticeText } from './errors';
 import { createProjectSession } from './project-session';
@@ -85,18 +88,6 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
-function settleAll() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
-
-function isContractsPath(path: string) {
-  return path.endsWith('.contracts.json');
-}
-
 type Edges = Record<string, ContractsFile['edges'][string]>;
 
 /** e1 a -> b with a contract, e2 a -> b with no contracts, e3 a loop on a, e4 b -> a of the same type as e1. */
@@ -122,9 +113,11 @@ async function createWorld(
 ) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
-    await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
   );
-  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now }));
+  const first = unwrap(
+    await createSchema({ adapter: storage, project }, 'Alpha', { now: makeOldDate }),
+  );
 
   project = first.project;
   const schemaId = first.schema.id;
@@ -143,7 +136,7 @@ async function createWorld(
     },
   });
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: makeOldDate }));
   const contractsPath = storage.join(
     project.dir,
     contractsFileOf(project.manifest.schemas[0]!.file),
@@ -182,7 +175,7 @@ async function openSession(world: Awaited<ReturnType<typeof createWorld>>) {
   });
 
   session.start();
-  await settleAll();
+  await nextTask();
   const open = () => session.getSnapshot().session!;
   const mark = world.storage.log.length;
 
@@ -1021,7 +1014,9 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
   ) {
     const world = await createWorld(options);
     const second = unwrap(
-      await createSchema({ adapter: world.storage, project: world.project }, 'Beta', { now }),
+      await createSchema({ adapter: world.storage, project: world.project }, 'Beta', {
+        now: makeOldDate,
+      }),
     );
     const beta = second.schema.id;
     const onLeave = vi.fn();
@@ -1033,7 +1028,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     });
 
     session.start();
-    await settleAll();
+    await nextTask();
     const real = session.getSnapshot().session!;
     let lose: () => void = () => {};
 
@@ -1069,8 +1064,8 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       act(async () => {
         held.release();
         lose();
-        await settleAll();
-        await settleAll();
+        await nextTask();
+        await nextTask();
       });
     const reads = () =>
       world.storage.log
@@ -1121,7 +1116,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       expect(rig.session.unsavedWork.hasUnsavedChanges()).toBe(true);
       await act(async () => {
         ways[name].go(rig);
-        await settleAll();
+        await nextTask();
       });
       expect(ways[name].taken(rig)).toBe(false);
       expect(rig.session.getSnapshot().leaveQuestion).toBeNull();
@@ -1152,7 +1147,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       expect(rig.session.unsavedWork.hasUnsavedChanges()).toBe(false);
       await act(async () => {
         ways[name].go(rig);
-        await settleAll();
+        await nextTask();
       });
       expect(ways[name].taken(rig)).toBe(true);
     },
@@ -1190,7 +1185,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     void rig.session.unsavedWork.flush().then(() => {
       isFlushed = true;
     });
-    await act(settleAll);
+    await act(nextTask);
     expect(isFlushed).toBe(false);
     await rig.release();
     expect(isFlushed).toBe(true);
@@ -1255,7 +1250,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       await act(async () => {
         write.release();
         await renamed;
-        await settleAll();
+        await nextTask();
       });
       expect(rig.openId()).toBe(isChosenAfter ? rig.beta : rig.schemaId);
       expect(rig.notice()?.kind).toBe(isChosenAfter ? undefined : 'reverseBlocked');
@@ -1272,11 +1267,11 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       document.dispatchEvent(new Event('pointerdown'));
       const renamed = rig.session.rename(rig.schemaId, 'Renamed');
 
-      await settleAll();
+      await nextTask();
       rig.session.select(rig.beta);
       document.dispatchEvent(new Event('pointerup'));
       await renamed;
-      await settleAll();
+      await nextTask();
     });
     expect(rig.openId()).toBe(rig.schemaId);
     expect(rig.notice()).toMatchObject({ kind: 'rename' });
@@ -1296,7 +1291,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     });
     // the screen takes the old sheet down with its session
     rig.hook.unmount();
-    await act(settleAll);
+    await act(nextTask);
     expect(rig.openId()).toBe(rig.beta);
     expect(isFlushed).toBe(true);
     await rig.release();
@@ -1367,7 +1362,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     void rig.session.unsavedWork.flush().then(() => {
       isFlushed = true;
     });
-    await act(settleAll);
+    await act(nextTask);
     expect(isFlushed).toBe(true);
     await rig.release();
     expect(rig.onLeave).not.toHaveBeenCalled();

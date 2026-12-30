@@ -10,6 +10,7 @@ import { updateEdge, updateNode } from '@/model/ops';
 import { Inspector } from './inspector';
 import { inspectorView } from './inspector-view';
 import { otherNodeProperties } from './other-properties';
+import { nodeSelection, edgeSelection } from './test-support';
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -91,14 +92,6 @@ function Harness({ selection }: { selection: EditorSelection }) {
   );
 }
 
-function selectNode(id: string): EditorSelection {
-  return { nodes: [id], edges: [] };
-}
-
-function edge(id: string): EditorSelection {
-  return { nodes: [], edges: [id] };
-}
-
 function block() {
   return screen.queryByRole('region', { name: 'Прочие свойства' });
 }
@@ -112,7 +105,7 @@ function pairs(element: HTMLElement) {
 
 describe('Inspector: прочие свойства узла', () => {
   it('показывает props вне полей типа и незнакомый ключ узла, в порядке файла; tech не попадает', () => {
-    render(<Harness selection={selectNode('n1')} />);
+    render(<Harness selection={nodeSelection('n1')} />);
     const element = block()!;
 
     expect(element).toBeTruthy();
@@ -126,7 +119,7 @@ describe('Inspector: прочие свойства узла', () => {
   });
 
   it('значения не строки показаны как JSON', () => {
-    render(<Harness selection={selectNode('n1')} />);
+    render(<Harness selection={nodeSelection('n1')} />);
     const pairList = pairs(block()!);
 
     expect(pairList[1]![1]).toBe(JSON.stringify({ tier: 1, tags: ['x'] }, null, 2));
@@ -135,7 +128,7 @@ describe('Inspector: прочие свойства узла', () => {
   });
 
   it('строка с разметкой показана дословно как текст', () => {
-    render(<Harness selection={selectNode('n4')} />);
+    render(<Harness selection={nodeSelection('n4')} />);
     const element = block()!;
 
     expect(pairs(element)[0]![1]).toBe('<b>bold</b>\nsecond line');
@@ -143,11 +136,11 @@ describe('Inspector: прочие свойства узла', () => {
   });
 
   it('без незнакомых данных блока нет', () => {
-    const { unmount } = render(<Harness selection={selectNode('n2')} />);
+    const { unmount } = render(<Harness selection={nodeSelection('n2')} />);
 
     expect(block()).toBeNull();
     unmount();
-    render(<Harness selection={selectNode('n3')} />);
+    render(<Harness selection={nodeSelection('n3')} />);
     expect(block()).toBeNull();
   });
 
@@ -164,7 +157,7 @@ describe('Inspector: прочие свойства узла', () => {
     render(
       <Inspector
         schema={base}
-        selection={selectNode('n1')}
+        selection={nodeSelection('n1')}
         onUpdateNode={handleUpdateNode}
         onUpdateEdge={vi.fn()}
         onDelete={vi.fn()}
@@ -177,7 +170,7 @@ describe('Inspector: прочие свойства узла', () => {
   });
 
   it('правка названия и поля типа оставляет блок прежним', async () => {
-    render(<Harness selection={selectNode('n1')} />);
+    render(<Harness selection={nodeSelection('n1')} />);
     const before = pairs(block()!);
 
     await userEvent.type(screen.getByTestId('inspector-name'), '!');
@@ -190,7 +183,7 @@ describe('Inspector: прочие свойства узла', () => {
 describe('Inspector: прочие свойства связи', () => {
   // The registry gives edge types no fields, so every prop of an edge is an other property.
   it('показывает props и незнакомый ключ связи; известные ключи связи не попадают', () => {
-    render(<Harness selection={edge('e1')} />);
+    render(<Harness selection={edgeSelection('e1')} />);
     const element = block()!;
 
     expect(pairs(element)).toEqual([
@@ -201,12 +194,12 @@ describe('Inspector: прочие свойства связи', () => {
   });
 
   it('без незнакомых данных блока нет', () => {
-    render(<Harness selection={edge('e2')} />);
+    render(<Harness selection={edgeSelection('e2')} />);
     expect(block()).toBeNull();
   });
 
   it('правка названия не теряет незнакомые данные', async () => {
-    render(<Harness selection={edge('e1')} />);
+    render(<Harness selection={edgeSelection('e1')} />);
     const before = pairs(block()!);
 
     await userEvent.type(screen.getByTestId('inspector-name'), '!');
@@ -216,7 +209,7 @@ describe('Inspector: прочие свойства связи', () => {
 
 describe('срез панели с незнакомыми ключами', () => {
   it('узел в срезе - тот же объект, а правка чужого узла не даёт новый срез', () => {
-    const selection = selectNode('n1');
+    const selection = nodeSelection('n1');
     const first = inspectorView(base, selection);
 
     expect(first.schema.nodes[0]).toBe(base.nodes[0]);

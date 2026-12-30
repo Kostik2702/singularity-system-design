@@ -7,21 +7,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Project } from '@/common/types/storage/project';
 import { createProject, createSchema, loadContracts, openProject } from '@/storage/projects';
 import { createBackend, type Backend } from '@tests/storage/support';
+import { FIRST_DAY, clockAt } from '@/storage/testing/clock';
+import { unwrap } from '@/storage/testing/results';
 import { foldsNames, mustFold } from './fs-folds';
-
-const T0 = '2026-01-01T00:00:00.000Z';
-
-function at(iso: string) {
-  return { now: () => new Date(iso) };
-}
-
-function ok<Value>(result: { ok: true; value: Value } | { ok: false; error: unknown }): Value {
-  if (!result.ok) {
-    throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
-  }
-
-  return result.value;
-}
 
 function contractsText(id: string) {
   return `{\n  "formatVersion": 1,\n  "schemaId": ${JSON.stringify(id)},\n  "edges": {}\n}\n`;
@@ -45,11 +33,11 @@ for (const [entryStem, contractsStem] of [
 
       worlds.push(backend);
       const adapter = backend.adapter;
-      let project: Project = ok(
-        await createProject(adapter, { root: backend.root, name: 'Proj' }, at(T0)),
+      let project: Project = unwrap(
+        await createProject(adapter, { root: backend.root, name: 'Proj' }, clockAt(FIRST_DAY)),
       );
 
-      project = ok(await createSchema({ adapter, project }, 'S0', at(T0))).project;
+      project = unwrap(await createSchema({ adapter, project }, 'S0', clockAt(FIRST_DAY))).project;
       const projectJson = adapter.join(project.dir, 'project.json');
       const manifest = JSON.parse(await adapter.readText(projectJson));
       const text = await adapter.readText(adapter.join(project.dir, manifest.schemas[0].file));
@@ -58,7 +46,7 @@ for (const [entryStem, contractsStem] of [
       manifest.schemas[0].file = `schemas/${entryStem}.json`;
       await adapter.writeText(adapter.join(project.dir, 'schemas', `${entryStem}.json`), text);
       await adapter.writeText(projectJson, `${JSON.stringify(manifest, null, 2)}\n`);
-      project = ok(await openProject(adapter, project.dir));
+      project = unwrap(await openProject(adapter, project.dir));
       const id = project.manifest.schemas[0]!.id;
       const schemas = adapter.join(project.dir, 'schemas');
       const names = [`${entryStem}.contracts.json`, `${contractsStem}.contracts.json`] as const;
@@ -69,10 +57,10 @@ for (const [entryStem, contractsStem] of [
       const contractsPath = path.join(project.dir, 'schemas', `${contractsStem}.contracts.json`);
 
       await fs.writeFile(contractsPath, contractsText(id));
-      expect(ok(await loadContracts({ adapter, project }, id)).kind).toBe(kind);
-      const reopened = ok(await openProject(adapter, project.dir));
+      expect(unwrap(await loadContracts({ adapter, project }, id)).kind).toBe(kind);
+      const reopened = unwrap(await openProject(adapter, project.dir));
 
-      expect(ok(await loadContracts({ adapter, project: reopened }, id)).kind).toBe(kind);
+      expect(unwrap(await loadContracts({ adapter, project: reopened }, id)).kind).toBe(kind);
       expect(await fs.readFile(contractsPath, 'utf8')).toBe(contractsText(id));
     });
   });

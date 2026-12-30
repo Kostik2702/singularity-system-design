@@ -8,7 +8,8 @@ import {
   saved,
   tokenWorld,
 } from '@tests/fixtures/contracts/two-files';
-import { addOverAppearedFile, asideBar, button, diskPaths, startOver } from './support/faults';
+import { buttonNamed } from '@tests/e2e/shared/locators';
+import { addOverAppearedFile, asideBar, diskPaths, startOver } from './support/faults';
 import { enterContracts, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
@@ -73,7 +74,7 @@ test('SSD-597 A: «Start over» fails at the empty C after the copy; the repeat 
 
   expect(backups).toHaveLength(1);
   await startOver(page);
-  await expect(button(page, 'Add contract')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
   expect((await contractsOnDisk(page, contractsPath, () => true)).edges).toEqual({});
   expect(await backupPaths(page)).toEqual(backups);

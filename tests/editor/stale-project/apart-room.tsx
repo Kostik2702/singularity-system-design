@@ -18,12 +18,19 @@ import type { CloseRequest, Platform } from '@/common/types/app/platform';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorProvider } from '@/editor';
-import { SETTINGS_DIR, SETTINGS_PATH, makePlatform } from '@/features/app-context/test-support';
+import {
+  SETTINGS_DIR,
+  SETTINGS_PATH,
+  makePlatform,
+  saveStatusState,
+} from '@/features/app-context/test-support';
 import { StorageError } from '@/storage/errors';
 import { contractsFileOf } from '@/storage/projects';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import { Tap, memoryWorld, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Op, RawEntry, Seed, World } from '@tests/storage/stale-project/support';
+import type { Language } from '@/common/types/i18n/languages';
+import { xOfFirstNode } from './observe';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
@@ -50,7 +57,6 @@ export const TWIN: Seed = {
 };
 export const CONTRACTS_PATH_X = contractsFileOf(SCHEMA_X.file);
 
-export type Language = 'ru' | 'en' | 'uk';
 export const TITLE: Record<Language, string> = {
   ru: 'Схема сохранена отдельно',
   en: 'Diagram saved separately',
@@ -435,12 +441,8 @@ export function alerts(): string[] {
     .map((one) => one.textContent!);
 }
 
-export function status() {
-  return screen.getByTestId('save-status').dataset['state'];
-}
-
 export function is(state: string) {
-  return waitFor(() => expect(status()).toBe(state), { timeout: 8000 });
+  return waitFor(() => expect(saveStatusState()).toBe(state), { timeout: 8000 });
 }
 
 export function store() {
@@ -463,14 +465,10 @@ export function move(): number {
   return place;
 }
 
-export async function placeOf(world: World, relativePath: string): Promise<number> {
-  return (
-    JSON.parse(await world.get(relativePath)) as { layout: { nodes: { n_1: { x: number } } } }
-  ).layout.nodes.n_1.x;
-}
-
 export function placed(world: World, relativePath: string, x: number) {
-  return waitFor(async () => expect(await placeOf(world, relativePath)).toBe(x), { timeout: 8000 });
+  return waitFor(async () => expect(await xOfFirstNode(world, relativePath)).toBe(x), {
+    timeout: 8000,
+  });
 }
 
 export function retitle(value: string) {

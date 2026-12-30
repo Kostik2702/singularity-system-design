@@ -13,6 +13,7 @@ import {
   waitQuiet,
   type FixtureName,
   type Placed,
+  backToFullSheet,
 } from './support/nfr';
 import { hot } from './support/measure';
 
@@ -47,11 +48,6 @@ async function enter(page: Page, placed: Placed, rows: number): Promise<void> {
   await hot(page, placed);
   await byTestId(page, 'contracts-entry').click();
   await expect(byTestId(page, 'contract-row')).toHaveCount(rows, { timeout: 30_000 });
-}
-
-async function back(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Back to schema' }).click();
-  await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });
 }
 
 /**
@@ -189,7 +185,7 @@ test('NFR-22а куча вида схемы до входа: PERF500-C − PERF5
 async function textAfterView(opened: Opened): Promise<{ difference: number; control: number }> {
   const view = async () => {
     await enter(opened.page, opened.placed, 5);
-    await back(opened.page);
+    await backToFullSheet(opened.page);
     await waitQuiet(opened.cdp);
   };
 
@@ -229,7 +225,7 @@ test('NFR-22б после входа без правок и возврата: PE
       await enter(opened.page, opened.placed, rows);
       // control: the view got to the list or to the empty state, not stayed on the placeholder
       await expect(byTestId(opened.page, 'contracts-empty')).toHaveCount(rows === 0 ? 1 : 0);
-      await back(opened.page);
+      await backToFullSheet(opened.page);
     });
     const log = await takeLog(opened.page);
     // after the series, so it does not touch the heap samples
@@ -282,7 +278,7 @@ test('NFR-22в после входа с правками: PERF500-C − PERF500 
   await opened.page.getByRole('textbox', { name: 'Behavior', exact: true }).fill('NFR-22в edited');
   await opened.page.getByRole('button', { name: 'Done' }).click();
   await opened.page.getByRole('button', { name: 'Back to list' }).click();
-  await back(opened.page);
+  await backToFullSheet(opened.page);
   const heap = await minHeap(opened.cdp, PART_SAMPLES);
 
   // the document is held: undo on the schema view reads no contracts file
@@ -312,7 +308,7 @@ test('NFR-03а на PERF500-C1 куча вида контрактов ≤ 70 % �
   );
   const view = await minHeap(opened.cdp, PART_SAMPLES, async (index) => {
     if (index > 0) {
-      await back(opened.page);
+      await backToFullSheet(opened.page);
     }
 
     await enter(opened.page, opened.placed, 5);
@@ -338,7 +334,7 @@ test('NFR-03б на PERF500-C куча вида контрактов − куч�
   );
   const view = await minHeap(opened.cdp, PART_SAMPLES, async (index) => {
     if (index > 0) {
-      await back(opened.page);
+      await backToFullSheet(opened.page);
     }
 
     await enter(opened.page, opened.placed, 5);
@@ -361,7 +357,7 @@ test('NFR-03б на PERF500-C куча вида контрактов − куч�
   );
   const small = await minHeap(one.cdp, PART_SAMPLES, async (index) => {
     if (index > 0) {
-      await back(one.page);
+      await backToFullSheet(one.page);
     }
 
     await enter(one.page, one.placed, 5);
@@ -391,7 +387,7 @@ test('NFR-03в 20 циклов «вход — выход» без правок �
 
   for (let cycle = 0; cycle < CYCLES; cycle++) {
     await enter(opened.page, opened.placed, 5);
-    await back(opened.page);
+    await backToFullSheet(opened.page);
     heap.push(await heapBytes(opened.cdp));
     dom.push(await domCounters(opened.cdp));
   }
@@ -463,7 +459,7 @@ test('NFR-03г 0 отсоединённых узлов react-flow__* в сним
   const opened = await open(browser, 'PERF500-C');
 
   await enter(opened.page, opened.placed, 5);
-  await back(opened.page);
+  await backToFullSheet(opened.page);
   await heapBytes(opened.cdp);
   const after = await detachedFlowNodes(opened.cdp);
 
@@ -518,7 +514,7 @@ async function cancelledRead(opened: Opened): Promise<number> {
     READ_DELAY,
   );
 
-  await back(opened.page);
+  await backToFullSheet(opened.page);
   expect(Date.now() - clicked, 'возврат к схеме раньше конца чтения, мс').toBeLessThan(READ_DELAY);
   await readEnded;
   await opened.page.evaluate(() => window.__SSD_TEST__!.setDelay(0));

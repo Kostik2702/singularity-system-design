@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { EditorStore } from '@/common/types/editor/store';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { initI18n } from '@/i18n';
-import { mountSheet } from './fixtures-dom';
+import { mountSheet, appendInsideNode } from './fixtures-dom';
 
 // jsdom cannot make React Flow raise a connection and has no `elementsFromPoint`: ReactFlow is a stub
 // that keeps its props, and `elementsFromPoint` answers what the browser would list at the point.
@@ -38,19 +38,6 @@ afterEach(() => {
   document.body.replaceChildren();
   Reflect.deleteProperty(document, 'elementsFromPoint');
 });
-
-/** An element inside the body of the node, the way the browser lists what lies at a point. */
-function inNode(id: string): Element {
-  const body = document.createElement('div');
-
-  body.dataset.nodeId = id;
-  const inner = document.createElement('span');
-
-  body.append(inner);
-  document.body.append(body);
-
-  return inner;
-}
 
 function elsewhere(testId: string): Element {
   const element = document.createElement('div');
@@ -101,8 +88,8 @@ describe('Canvas end of a connection drag finds the node by the point of the rel
   it('joins the nodes for a touch that began on the source and ended over another node', () => {
     const store = mountSheet();
 
-    listed = [inNode('n_ext')];
-    endDrag(touchEnd(inNode('n_ui')), 'n_ui');
+    listed = [appendInsideNode('n_ext')];
+    endDrag(touchEnd(appendInsideNode('n_ui')), 'n_ui');
     expect(newEdges(store)).toHaveLength(1);
     expect(newEdges(store)[0]).toMatchObject({
       type: 'generic',
@@ -115,7 +102,7 @@ describe('Canvas end of a connection drag finds the node by the point of the rel
     const store = mountSheet();
     const label = elsewhere('canvas-edge-label');
 
-    listed = [label, inNode('n_ext')];
+    listed = [label, appendInsideNode('n_ext')];
     endDrag(mouseEnd(label), 'n_ui');
     expect(newEdges(store)).toHaveLength(1);
     expect(newEdges(store)[0]).toMatchObject({ from: { node: 'n_ui' }, to: { node: 'n_ext' } });
@@ -124,12 +111,12 @@ describe('Canvas end of a connection drag finds the node by the point of the rel
   it('does the same for a mouse and for a touch', () => {
     const viaMouse = mountSheet();
 
-    listed = [inNode('n_ext')];
-    endDrag(mouseEnd(inNode('n_ui')), 'n_ui');
+    listed = [appendInsideNode('n_ext')];
+    endDrag(mouseEnd(appendInsideNode('n_ui')), 'n_ui');
     cleanup();
     const viaTouch = mountSheet();
 
-    endDrag(touchEnd(inNode('n_ui')), 'n_ui');
+    endDrag(touchEnd(appendInsideNode('n_ui')), 'n_ui');
     const strip = (edges: SchemaFile['edges']) =>
       edges.map(({ type, from, to }) => ({ type, from, to }));
 
@@ -139,15 +126,15 @@ describe('Canvas end of a connection drag finds the node by the point of the rel
 
   it('asks for the elements at the point of the release', () => {
     mountSheet();
-    endDrag(touchEnd(inNode('n_ui'), 111, 222), 'n_ui');
+    endDrag(touchEnd(appendInsideNode('n_ui'), 111, 222), 'n_ui');
     expect(document.elementsFromPoint).toHaveBeenCalledWith(111, 222);
   });
 
   it('takes the node that lies highest where two overlap', () => {
     const store = mountSheet();
 
-    listed = [inNode('n_odd'), inNode('n_ext')];
-    endDrag(mouseEnd(inNode('n_ui')), 'n_ui');
+    listed = [appendInsideNode('n_odd'), appendInsideNode('n_ext')];
+    endDrag(mouseEnd(appendInsideNode('n_ui')), 'n_ui');
     expect(newEdges(store)).toHaveLength(1);
     expect(newEdges(store)[0]).toMatchObject({ to: { node: 'n_odd' } });
   });
@@ -156,31 +143,31 @@ describe('Canvas end of a connection drag finds the node by the point of the rel
     const store = mountSheet();
 
     listed = [elsewhere('canvas')];
-    endDrag(mouseEnd(inNode('n_ext')), 'n_ui');
+    endDrag(mouseEnd(appendInsideNode('n_ext')), 'n_ui');
     expect(newEdges(store)).toHaveLength(0);
   });
 
   it('sends nothing over the body of the node the drag began at', () => {
     const store = mountSheet();
 
-    listed = [inNode('n_ui')];
-    endDrag(touchEnd(inNode('n_ext')), 'n_ui');
+    listed = [appendInsideNode('n_ui')];
+    endDrag(touchEnd(appendInsideNode('n_ext')), 'n_ui');
     expect(newEdges(store)).toHaveLength(0);
   });
 
   it('sends nothing over a note', () => {
     const store = mountSheet();
 
-    listed = [inNode('n_note')];
-    endDrag(mouseEnd(inNode('n_ext')), 'n_ui');
+    listed = [appendInsideNode('n_note')];
+    endDrag(mouseEnd(appendInsideNode('n_ext')), 'n_ui');
     expect(newEdges(store)).toHaveLength(0);
   });
 
   it('leaves a release on a connection point to onConnect: no second edge', () => {
     const store = mountSheet();
 
-    listed = [inNode('n_ext')];
-    endDrag(mouseEnd(inNode('n_ext')), 'n_ui', { isOnHandle: true });
+    listed = [appendInsideNode('n_ext')];
+    endDrag(mouseEnd(appendInsideNode('n_ext')), 'n_ui', { isOnHandle: true });
     expect(newEdges(store)).toHaveLength(0);
   });
 });

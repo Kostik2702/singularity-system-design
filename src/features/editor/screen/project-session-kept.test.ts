@@ -4,12 +4,9 @@ import { i18n, initI18n } from '@/i18n';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
+import { nextTask } from '@/storage/testing/tasks';
 import { noticeText } from './errors';
 import { createProjectSession } from './project-session';
-
-function settle() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
 
 /** `Orders`, `Payments` and `Stock`; the files of the first two swapped before `open` is opened. */
 async function swapped(open: 'Orders' | 'Stock') {
@@ -34,7 +31,7 @@ async function swapped(open: 'Orders' | 'Stock') {
   session.start();
   const wait = async () => {
     for (let i = 0; i < 50 && session.getSnapshot().isLoading; i += 1) {
-      await settle();
+      await nextTask();
     }
   };
 
@@ -44,7 +41,7 @@ async function swapped(open: 'Orders' | 'Stock') {
     session.select(ids[open]!);
 
     for (let i = 0; i < 50 && session.getSnapshot().session?.schemaId !== ids[open]; i += 1) {
-      await settle();
+      await nextTask();
     }
   }
 

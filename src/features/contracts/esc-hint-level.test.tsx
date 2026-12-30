@@ -2,11 +2,11 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ContractsFrameParts } from '@/common/types/features/contracts/contracts-screen';
-import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
 import { initI18n } from '@/i18n';
+import { createNode } from '@/model/fixtures-graph';
 import { ContractsScreen } from './contracts-screen';
-import { createEdge, frame, http, newStore, createNode, webApi } from './test-support';
+import { createEdge, frame, http, newStore, webApi, createOrderMessage } from './test-support';
 
 beforeAll(() => initI18n('en'));
 afterEach(cleanup);
@@ -39,16 +39,6 @@ function mountSpy(store: ReturnType<typeof newStore>, selection: ContractSelecti
   return () => seen[seen.length - 1]!;
 }
 
-function message(id: string): Contract {
-  return {
-    id,
-    form: 'async',
-    name: 'OrderCreated',
-    channel: 'orders',
-    direction: 'forward',
-  } as Contract;
-}
-
 describe('the level of the contracts view for the Esc hint (SSD-537)', () => {
   it('edge: list is "list", an opened contract is "detail", Esc returns to "list"', async () => {
     const user = userEvent.setup();
@@ -77,7 +67,7 @@ describe('the level of the contracts view for the Esc hint (SSD-537)', () => {
         createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
         createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
       ],
-      { e1: [message('m1')], e2: [message('m2')] },
+      { e1: [createOrderMessage('m1')], e2: [createOrderMessage('m2')] },
     );
     const last = mountSpy(store, chainSelection);
 

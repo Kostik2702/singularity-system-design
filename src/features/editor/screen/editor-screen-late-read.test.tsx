@@ -7,12 +7,11 @@ import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
+import { ignoreCall } from '@/features/editor/test-support';
 import { EditorScreen } from './editor-screen';
 
 beforeAll(() => initI18n('en'));
 afterEach(cleanup);
-
-function ignore() {}
 
 /** The screen leaves the first project while its `project.json` is still being read. */
 async function leaveBeforeRead() {
@@ -23,7 +22,7 @@ async function leaveBeforeRead() {
   const context = fakeAppContext({ storage });
   const screenOf = (dir: string) => (
     <AppContextProvider value={context}>
-      <EditorScreen dir={dir} onBack={ignore} />
+      <EditorScreen dir={dir} onBack={ignoreCall} />
     </AppContextProvider>
   );
   const view = render(screenOf(slow.dir));

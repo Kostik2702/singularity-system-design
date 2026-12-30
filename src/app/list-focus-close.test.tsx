@@ -6,6 +6,7 @@ import {
   DEFAULT_PROJECTS_ROOT,
   SETTINGS_DIR,
   makePlatform,
+  settleTimersInAct,
 } from '@/features/app-context/test-support';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject } from '@/storage/projects';
@@ -16,11 +17,6 @@ afterEach(() => {
   vi.useRealTimers();
   cleanup();
 });
-
-/** Lets the zero timers of the closing window and of the screen run. */
-function settle() {
-  return act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
-}
 
 /** A desktop platform whose close request is sent by the test. */
 function closablePlatform(storage: ScriptedStorage) {
@@ -56,7 +52,7 @@ async function renderBusyApp() {
   fireEvent.click(await screen.findByTestId('settings-autosave'));
   fireEvent.click(screen.getByTestId('settings-done'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  await settle();
+  await settleTimersInAct();
   // WebKit gives a clicked button no focus
   (document.activeElement as HTMLElement | null)?.blur();
 
@@ -75,7 +71,7 @@ it('focuses the first row once the question of closing, asked over the list, is 
   list.release();
   const row = await screen.findByTestId('project-row');
 
-  await settle();
+  await settleTimersInAct();
   expect(document.activeElement?.closest('[role="dialog"]')).toBe(wait.closest('[role="dialog"]'));
   fireEvent.click(wait);
 

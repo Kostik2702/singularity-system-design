@@ -3,11 +3,12 @@
 // off.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
+import type { ThemeChoice } from '@tests/e2e/shared/types';
+import { createHttpEntry } from '@/model/fixtures-contracts';
 import {
   clickEdge,
   colorOf,
   enterContracts,
-  http,
   openWorld,
   setTheme,
   type World,
@@ -42,7 +43,7 @@ const WORLD: World = {
   ],
   contracts: {
     eh: Array.from({ length: 12 }, (_, i) =>
-      http(`c${i}`, {
+      createHttpEntry(`c${i}`, {
         method: 'POST',
         title: `Call ${i}`,
         path: `/p${i}`,
@@ -57,8 +58,6 @@ const WORLD: World = {
   },
 };
 
-type Theme = 'dark' | 'light';
-
 interface SheetMode {
   isForced?: boolean;
 }
@@ -69,7 +68,7 @@ function rows(page: Page): Locator {
 
 async function openSheet(
   page: Page,
-  theme: Theme,
+  theme: ThemeChoice,
   { isForced = false }: SheetMode = {},
 ): Promise<void> {
   await openWorld(page, WORLD, { viewport: { width: 1440, height: 900 } });
@@ -82,7 +81,7 @@ async function openSheet(
 
 async function openList(
   page: Page,
-  theme: Theme,
+  theme: ThemeChoice,
   { isForced = false }: SheetMode = {},
 ): Promise<void> {
   await openSheet(page, theme, { isForced });

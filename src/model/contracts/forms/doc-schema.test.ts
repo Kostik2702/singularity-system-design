@@ -10,6 +10,7 @@ import {
   HTTP_METHODS,
 } from '@/model/contracts/keys';
 import { readContract } from '@/model/contracts/read';
+import type { RawRecord } from '@/common/types/shared/raw-record';
 import { ContractDocSchema } from './doc-schema';
 
 // A small deterministic generator (mulberry32): the same seed gives the same documents on every run.
@@ -33,7 +34,6 @@ function seededRandom(seed: number) {
 }
 
 type RandomSource = ReturnType<typeof seededRandom>;
-type Json = Record<string, unknown>;
 
 const WORDS = ['id', 'login', 'order', 'пользователь', 'a.b', 'items[].sku', '', ' x ', 'ключ'];
 const TEXTS = ['', 'text', '{"a": 1}', 'не JSON', 'line\nbreak ', '[1, 2'];
@@ -44,7 +44,7 @@ function generate(random: RandomSource) {
   const text = () => random.pick(TEXTS);
   const opt = <Value>(make: () => Value): Value | undefined =>
     random.chance(0.7) ? make() : undefined;
-  const put = (target: Json, key: string, value: unknown) => {
+  const put = (target: RawRecord, key: string, value: unknown) => {
     if (value !== undefined) {
       target[key] = value;
     }
@@ -52,7 +52,7 @@ function generate(random: RandomSource) {
     return target;
   };
 
-  const field = (): Json =>
+  const field = (): RawRecord =>
     put(
       put(
         {
@@ -67,7 +67,7 @@ function generate(random: RandomSource) {
       opt(text),
     );
   const fields = () => opt(() => Array.from({ length: random.nextInteger(4) }, field));
-  const code = (): Json =>
+  const code = (): RawRecord =>
     put(
       put(
         { id: id('p') },
@@ -79,8 +79,8 @@ function generate(random: RandomSource) {
     );
   const codes = () => opt(() => Array.from({ length: random.nextInteger(3) }, code));
   const dir = () => random.pick(['forward', 'backward'] as const);
-  const base = (form: string): Json => {
-    const contract: Json = { id: id('c'), form };
+  const base = (form: string): RawRecord => {
+    const contract: RawRecord = { id: id('c'), form };
 
     put(contract, 'title', opt(text));
     put(contract, 'description', opt(text));
@@ -93,7 +93,7 @@ function generate(random: RandomSource) {
     return contract;
   };
 
-  const makers: Record<string, () => Json> = {
+  const makers: Record<string, () => RawRecord> = {
     http: () => {
       const contract = {
         ...base('http'),
@@ -112,7 +112,7 @@ function generate(random: RandomSource) {
         'responses',
         opt(() =>
           Array.from({ length: random.nextInteger(5) }, () => {
-            const result: Json = { id: id('p') };
+            const result: RawRecord = { id: id('p') };
 
             put(
               result,
@@ -140,8 +140,8 @@ function generate(random: RandomSource) {
       };
 
       put(contract, 'metadata', fields());
-      const createPart = (): Json => {
-        const part: Json = {};
+      const createPart = (): RawRecord => {
+        const part: RawRecord = {};
 
         put(part, 'message', opt(text));
         put(part, 'fields', fields());
@@ -180,7 +180,7 @@ function generate(random: RandomSource) {
         'replies',
         opt(() =>
           Array.from({ length: random.nextInteger(3) }, () => {
-            const reply: Json = {
+            const reply: RawRecord = {
               id: id('p'),
               name: random.pick(['ack', 'event']),
               direction: dir(),
@@ -244,7 +244,7 @@ function generate(random: RandomSource) {
   };
   const createContract = () => makers[random.pick(CONTRACT_FORM_KEYS)]!();
   // Breaks one contract in a way that the full schema must notice but the envelope must not.
-  const damage = (contract: Json): Json => {
+  const damage = (contract: RawRecord): RawRecord => {
     const keys = Object.keys(contract).filter((keyName) => keyName !== 'form');
     const copy = { ...contract };
 
@@ -266,7 +266,7 @@ function generate(random: RandomSource) {
     }
   };
 
-  const doc = (isDamaged: boolean): Json => {
+  const doc = (isDamaged: boolean): RawRecord => {
     const edges: Record<string, unknown[]> = {};
     // 1 to 4 edges, never none; most edges hold a few contracts, some up to 20
     const edgeCount = 1 + random.nextInteger(4);
@@ -281,7 +281,7 @@ function generate(random: RandomSource) {
       });
     }
 
-    const out: Json = { formatVersion: 1, schemaId: id('sch'), edges };
+    const out: RawRecord = { formatVersion: 1, schemaId: id('sch'), edges };
 
     if (random.chance(0.3)) {
       out.futureKey = { a: [1] };
@@ -314,7 +314,7 @@ const FIELD_BLOCKS = [
   'payload',
 ];
 
-function contractsOf(docs: Json[]) {
+function contractsOf(docs: RawRecord[]) {
   return docs.flatMap((doc) =>
     Object.values(doc.edges as Record<string, unknown[]>)
       .flat()
@@ -327,7 +327,7 @@ function isCleanIn(doc: object, raw: unknown): boolean {
   return ContractDocSchema.safeParse({ ...doc, edges: { e: [raw] } }).success;
 }
 
-function mark<Key>(seen: Map<Key, Set<string>>, keyName: Key, value: Json) {
+function mark<Key>(seen: Map<Key, Set<string>>, keyName: Key, value: RawRecord) {
   const set = seen.get(keyName) ?? new Set<string>();
 
   for (const key of Object.keys(value)) {
@@ -337,19 +337,19 @@ function mark<Key>(seen: Map<Key, Set<string>>, keyName: Key, value: Json) {
   seen.set(keyName, set);
 }
 
-function listOf(value: unknown): Json[] {
-  return Array.isArray(value) ? (value as Json[]) : [];
+function listOf(value: unknown): RawRecord[] {
+  return Array.isArray(value) ? (value as RawRecord[]) : [];
 }
 
-function oneOf(value: unknown): Json[] {
-  return value && typeof value === 'object' && !Array.isArray(value) ? [value as Json] : [];
+function oneOf(value: unknown): RawRecord[] {
+  return value && typeof value === 'object' && !Array.isArray(value) ? [value as RawRecord] : [];
 }
 
 function markFields(seen: SeenKeys, value: unknown) {
   listOf(value).forEach((field) => mark(seen.part, 'field', field));
 }
 
-function markResponses(seen: SeenKeys, contract: Json) {
+function markResponses(seen: SeenKeys, contract: RawRecord) {
   for (const result of listOf(contract.responses)) {
     mark(seen.part, 'httpResponse', result);
     markFields(seen, result.headers);
@@ -357,14 +357,14 @@ function markResponses(seen: SeenKeys, contract: Json) {
   }
 }
 
-function markGrpcParts(seen: SeenKeys, contract: Json) {
+function markGrpcParts(seen: SeenKeys, contract: RawRecord) {
   for (const part of [...oneOf(contract.request), ...oneOf(contract.response)]) {
     mark(seen.part, 'grpcPart', part);
     markFields(seen, part.fields);
   }
 }
 
-function markWebSocketParts(seen: SeenKeys, contract: Json) {
+function markWebSocketParts(seen: SeenKeys, contract: RawRecord) {
   oneOf(contract.message).forEach((message) => {
     mark(seen.part, 'wsMessage', message);
     markFields(seen, message.fields);
@@ -377,7 +377,7 @@ function markWebSocketParts(seen: SeenKeys, contract: Json) {
 }
 
 /** Notes the keys of a contract and of every part it has. */
-function markContract(seen: SeenKeys, contract: Json) {
+function markContract(seen: SeenKeys, contract: RawRecord) {
   const errorPart: PartName = contract.form === 'grpc' ? 'grpcError' : 'code';
 
   mark(seen.form, contract.form as string, contract);
@@ -435,7 +435,7 @@ describe('ContractDocSchema and ContractsFileSchema', () => {
 
       if (isCleanIn(doc, raw)) {
         expect(read.isKnown, JSON.stringify(raw)).toBe(true);
-        forms.add((raw as Json).form as string);
+        forms.add((raw as RawRecord).form as string);
       }
     }
 
@@ -464,7 +464,7 @@ describe('ContractDocSchema and ContractsFileSchema', () => {
 
     for (const { doc, raw } of contractsOf(docs)) {
       if (isCleanIn(doc, raw)) {
-        markContract(seen, raw as Json);
+        markContract(seen, raw as RawRecord);
       }
     }
 

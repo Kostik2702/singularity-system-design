@@ -13,6 +13,7 @@ import {
   leaveDialog,
   projectRow,
 } from './support';
+import { queueEdge } from './list-actions';
 
 // While leaving waits for a save in progress the sheet is unavailable. Cases W1-W4: tests/e2e/save/TEST-CASES.md.
 
@@ -26,10 +27,6 @@ const SAVING = { timeout: 30_000 };
 
 function order(page: Page) {
   return byTestId(page, 'canvas-node').filter({ hasText: 'Order Service' });
-}
-
-function edge(page: Page) {
-  return page.locator('[data-testid=canvas-edge][data-edge-id="e_oq"]');
 }
 
 const REVERSED = 'Edge from Orders Queue to Order Service';
@@ -48,7 +45,7 @@ type Box = Awaited<ReturnType<Locator['boundingBox']>>;
 async function expectSheetStill(page: Page, box: Box): Promise<void> {
   await expect(order(page)).toHaveCount(1);
   expect(await order(page).boundingBox()).toEqual(box);
-  await expect(edge(page)).toHaveAttribute('aria-label', REVERSED);
+  await expect(queueEdge(page)).toHaveAttribute('aria-label', REVERSED);
   await expect(leaveDialog(page)).toHaveCount(0);
   await expect(projectRow(page)).toHaveCount(0);
 }
@@ -85,7 +82,7 @@ test('W1: S-13, пока уход ждёт, лист не меняется ни 
   expect(await filesOf(page, paths)).toEqual({ ...before, from: 'n_q', direction: 'backward' });
   await reopen(page);
   await expect(order(page)).toHaveCount(1);
-  await expect(edge(page)).toHaveAttribute('aria-label', REVERSED);
+  await expect(queueEdge(page)).toHaveAttribute('aria-label', REVERSED);
 });
 
 test('W1к: контроль, те же клавиши и мышь на доступном листе действуют', async ({ page }) => {
@@ -135,7 +132,7 @@ for (const { id, two, names } of [
       names,
     });
     await reopen(page);
-    await expect(edge(page)).toHaveAttribute('aria-label', REVERSED);
+    await expect(queueEdge(page)).toHaveAttribute('aria-label', REVERSED);
   });
 }
 
@@ -154,7 +151,7 @@ test('W4: «Не сохранять», пока под вопросом идёт
   await expect(status(page)).toHaveAttribute('data-state', 'saving');
   await expect(projectRow(page)).toHaveCount(0);
   await page.keyboard.press('Delete');
-  await expect(edge(page)).toHaveCount(1);
+  await expect(queueEdge(page)).toHaveCount(1);
   await expect(projectRow(page)).toHaveCount(1, SAVING);
   await setDelay(page, 0);
   expect(await filesOf(page, paths)).toMatchObject({ from: 'n_q', direction: 'backward' });

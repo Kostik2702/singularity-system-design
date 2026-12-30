@@ -5,7 +5,7 @@ import {
   calibrate,
   median,
   pooledMedian,
-  settle,
+  nextTwoFrames,
   simSlowdown,
   startLongTasks,
   stopLongTasks,
@@ -13,6 +13,7 @@ import {
   type Machine,
 } from '@tests/fixtures/performance/measure';
 import { visibleNodes, zoomOf } from '@tests/fixtures/performance/sheet';
+import { centreOfLocator } from '@tests/e2e/shared/geometry';
 import {
   dropNode,
   edges,
@@ -22,7 +23,6 @@ import {
   replaceEmptySheet,
   byTestId,
 } from './support';
-import { centreOf } from './waypoints-support';
 
 test.use({ locale: 'en-US' });
 
@@ -239,7 +239,7 @@ async function timed(page: Page, act: () => Promise<void>): Promise<number> {
   const startedAt = Date.now();
 
   await act();
-  await settle(page);
+  await nextTwoFrames(page);
 
   return Date.now() - startedAt;
 }
@@ -411,7 +411,7 @@ interface Sample {
 
 /** The moves of a held button: the caller has pressed it and releases it after. */
 async function measureMoves(page: Page, move: (step: number) => Promise<void>): Promise<Sample> {
-  await settle(page);
+  await nextTwoFrames(page);
   await startLongTasks(page);
   const busyBefore = await busyMs(CPU.cdp);
   const lat: number[] = [];
@@ -496,7 +496,7 @@ async function dragSeries(page: Page, seriesNumber: number, start: Places): Prom
 async function selectOnce(page: Page, run: number) {
   const index = MIDDLE[run]!;
   const target = nodes(page).nth(index);
-  const { x, y } = await centreOf(nodes(page).nth(index));
+  const { x, y } = await centreOfLocator(nodes(page).nth(index));
 
   await startLongTasks(page);
   const busyBefore = await busyMs(CPU.cdp);
@@ -669,7 +669,7 @@ async function dragHandle(
   }
 
   const before = await handle.getAttribute('transform');
-  const { x, y } = await centreOf(handle);
+  const { x, y } = await centreOfLocator(handle);
 
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -706,7 +706,7 @@ async function handleSeries(page: Page, seriesNumber: number, start: Handles): P
 async function typeName(page: Page, run: number, suffix: string): Promise<Sample> {
   const index = MIDDLE[run]!;
   const target = nodes(page).nth(index);
-  const { x, y } = await centreOf(nodes(page).nth(index));
+  const { x, y } = await centreOfLocator(nodes(page).nth(index));
   const text = `Renamed${run}${suffix}`;
 
   await page.mouse.click(x, y);
@@ -716,7 +716,7 @@ async function typeName(page: Page, run: number, suffix: string): Promise<Sample
   await field.click();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Delete');
-  await settle(page);
+  await nextTwoFrames(page);
   await startLongTasks(page);
   const busyBefore = await busyMs(CPU.cdp);
   const lat: number[] = [];
@@ -877,12 +877,12 @@ async function openSide(page: Page, file: URL, id?: string): Promise<Sheet & { b
  */
 async function dragSteps({ page, cpu, node, zoom }: Sheet): Promise<number[]> {
   const target = nodes(page).nth(node);
-  const { x, y } = await centreOf(nodes(page).nth(node));
+  const { x, y } = await centreOfLocator(nodes(page).nth(node));
   const before = (await target.boundingBox())!;
 
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await settle(page);
+  await nextTwoFrames(page);
   const steps: number[] = [];
   let still = 0;
   let shown = before;
@@ -891,7 +891,7 @@ async function dragSteps({ page, cpu, node, zoom }: Sheet): Promise<number[]> {
     const start = await busyMs(cpu.cdp);
 
     await page.mouse.move(x - step * STEP.x * zoom, y - step * STEP.y * zoom);
-    await settle(page);
+    await nextTwoFrames(page);
     steps.push((await busyMs(cpu.cdp)) - start);
     // Outside the measured time: a step on which the node stood still measures a still sheet.
     const next = (await target.boundingBox())!;
@@ -912,7 +912,7 @@ async function dragSteps({ page, cpu, node, zoom }: Sheet): Promise<number[]> {
   // The undo brings the diagram back, so the next sample of the side runs on the same sheet.
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => target.boundingBox(), 'узел вернулся на место').toEqual(before);
-  await settle(page);
+  await nextTwoFrames(page);
 
   return steps;
 }

@@ -21,21 +21,9 @@ import { ModelError } from '@/model/ops';
 import { applyCommand } from '@/editor/core/commands';
 import { MERGE_WINDOW_MS, createEditorStore } from '@/editor/core/store';
 import type { EditorStore } from '@/common/types/editor/store';
-import { canon, createDoc as initialDoc, http, buildSchema as initialSchema } from './support';
-
-function seededRandom(seed: number) {
-  let state = seed >>> 0;
-
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = state;
-
-    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { seededRandom } from '@/model/fixtures-random';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { canon, createDoc as initialDoc, buildSchema as initialSchema } from './support';
 
 type Part = 'schema' | 'contracts';
 interface ModelEntry {
@@ -161,7 +149,7 @@ function startRun(seed: number, stats: Stats): Run {
   const schema = initialSchema();
   const disk = initialDoc();
 
-  (disk.edges as Record<string, unknown[]>).ghost = [http('g')];
+  (disk.edges as Record<string, unknown[]>).ghost = [createHttpEntry('g')];
   const run: Run = {
     random,
     pick,
@@ -330,7 +318,7 @@ function pickContractCommand(run: Run): ContractCommand {
     {
       type: 'addContract',
       edgeId: pick(['web', 'plain']),
-      contract: http(`n${index}`) as never,
+      contract: createHttpEntry(`n${index}`) as never,
     },
     { type: 'removeContract', edgeId, contractId: cid },
     {

@@ -16,7 +16,7 @@ import {
 } from './loss';
 import type { Stage } from './loss';
 import { allWrites } from './move';
-import { until } from './stage';
+import { waitUntil } from './stage';
 
 function yOf(more: object = {}) {
   return toJsonText({ ...schemaOf('sch_y', 'y'), ...more });
@@ -106,8 +106,8 @@ describe('S-3: X is open, its entry is gone, x.json is changed while it is renam
     stage.session.saveLost();
     const file = content === null ? SCHEMA_X.file : 'schemas/x-2.json';
 
-    await until(async () => expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(file));
-    await until(() => expect(stage.status()).toBe('saved'));
+    await waitUntil(async () => expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(file));
+    await waitUntil(() => expect(stage.status()).toBe('saved'));
     await whole(stage, { file });
 
     if (content !== null) {
@@ -155,8 +155,10 @@ describe('S-4: not X alone is lost, or another schema is renamed', () => {
     expect(list(stage)).toEqual([SCHEMA_X.id]);
     expect(isBarShown(stage)).toBe(true);
     stage.session.saveLost();
-    await until(async () => expect(await stage.world.fileOf(SCHEMA_X.id)).toBe('schemas/x-2.json'));
-    await until(() => expect(stage.status()).toBe('saved'));
+    await waitUntil(async () =>
+      expect(await stage.world.fileOf(SCHEMA_X.id)).toBe('schemas/x-2.json'),
+    );
+    await waitUntil(() => expect(stage.status()).toBe('saved'));
     await whole(stage, { file: 'schemas/x-2.json' });
     expect(part(await stage.world.snap(), [SCHEMA_X.file, CONTRACTS_PATH_X])).toEqual(
       part(lay, [SCHEMA_X.file, CONTRACTS_PATH_X]),

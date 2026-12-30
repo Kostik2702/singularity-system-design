@@ -14,7 +14,7 @@ import {
   part,
   toJsonText,
 } from '@tests/storage/stale-project/support';
-import { CONTRACTS_PATH_X, until } from './stage';
+import { CONTRACTS_PATH_X, waitUntil } from './stage';
 import type { Stage } from './stage';
 
 export const FORWARD = { from: 'n_1', side: { from: 'A' } };
@@ -135,13 +135,13 @@ export const discardBy = {
   async leave(stage: Stage): Promise<void> {
     expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(false);
     stage.session.answerLeave('discard');
-    await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+    await waitUntil(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
   },
   async close(stage: Stage): Promise<void> {
     const { guard, close } = guardOf(stage);
     const closing = close();
 
-    await until(() => expect(guard.getState().open).toBe(true));
+    await waitUntil(() => expect(guard.getState().open).toBe(true));
     expect(guard.getState().hasHalfSavedLink ?? false).toBe(false);
     guard.answer('discard');
     await closing.done;
@@ -149,22 +149,22 @@ export const discardBy = {
   },
   async select(stage: Stage): Promise<void> {
     stage.session.select(SCHEMA_Z.id);
-    await until(() => expect(stage.question()).not.toBeNull());
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
     expect(stage.question()!.hasHalfSavedLink ?? false).toBe(false);
     stage.session.answerLeave('discard');
-    await until(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
+    await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
   },
 };
 /** Leaves for the projects without a question. */
 export async function leaveQuietly(stage: Stage): Promise<void> {
   stage.session.leave();
-  await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+  await waitUntil(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
   expect(stage.question()).toBeNull();
 }
 
 export async function cancelQuestion(stage: Stage): Promise<void> {
   stage.session.answerLeave('cancel');
-  await until(() => expect(stage.question()).toBeNull());
+  await waitUntil(() => expect(stage.question()).toBeNull());
 }
 
 /** Parks the next write of the file until `go`; `reached` settles when it has come to it. */

@@ -102,3 +102,13 @@ export async function createWorld({ autosave = true }: { autosave?: boolean } = 
 }
 
 export type World = Awaited<ReturnType<typeof createWorld>>;
+
+export function nodeNamesOnSheet(world: World) {
+  const { session } = world.now();
+
+  if (!session) {
+    throw new Error('no session on the sheet');
+  }
+
+  return Object.values(session.store.getState().schema.nodes).map((node) => node.name);
+}

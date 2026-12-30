@@ -5,27 +5,16 @@ import type { ContractsBlock } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
 import { emptyContractsFile } from '@/model';
+import { withinStatus } from '@/features/app-context/test-support';
+import { createNode } from '@/model/fixtures-graph';
 import { stepCaptions } from './detail-model';
 import { ContractsScreen } from './contracts-screen';
-import {
-  createEdge,
-  frame,
-  http,
-  mount,
-  newStore,
-  createNode,
-  rowButton,
-  webApi,
-} from './test-support';
+import { createEdge, frame, http, mount, newStore, rowButton, webApi } from './test-support';
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
-
-function status() {
-  return within(screen.getByRole('status'));
-}
 
 const chainSelection: ContractSelection = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] };
 
@@ -403,7 +392,7 @@ describe('загрузка и блокировка: «Повторить» и «
       expect(screen.getByTestId('contracts-view').dataset['phase']).toBe('blocked'),
     );
     await waitFor(() =>
-      expect(status().getByText('The contracts file still could not be read')).toBeTruthy(),
+      expect(withinStatus().getByText('The contracts file still could not be read')).toBeTruthy(),
     );
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })),
@@ -459,7 +448,7 @@ describe('загрузка и блокировка: «Повторить» и «
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start over' }),
     );
-    await waitFor(() => expect(status().getByText('Contracts started over')).toBeTruthy());
+    await waitFor(() => expect(withinStatus().getByText('Contracts started over')).toBeTruthy());
     expect(screen.queryByText(/Copy:/)).toBeNull();
     expect(screen.getAllByTestId('contracts-announcement')).toHaveLength(1);
     cleanup();
@@ -474,7 +463,7 @@ describe('загрузка и блокировка: «Повторить» и «
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start over' }),
     );
-    await waitFor(() => expect(status().getByText('Contracts started over')).toBeTruthy());
+    await waitFor(() => expect(withinStatus().getByText('Contracts started over')).toBeTruthy());
   });
 
   it.each([

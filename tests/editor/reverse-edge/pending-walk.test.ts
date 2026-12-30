@@ -10,18 +10,13 @@ import { contractsFileOf, createProject, createSchema, saveSchema } from '@/stor
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage, type HeldCall } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from '@/features/editor/screen/project-session';
-
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
+import { makeOldDate } from '@/storage/testing/clock';
+import { seededRandom } from '@/model/fixtures-random';
+import { isContractsPath } from '@/storage/testing/paths';
 
 // a task of its own, without the least delay of a timer
 function tick() {
   return new Promise<void>((resolve) => setImmediate(resolve));
-}
-
-function isContractsPath(path: string) {
-  return path.endsWith('.contracts.json');
 }
 
 // far above any real load of the lazy chunk, and under the limit of the test: a wait that never ends says so
@@ -43,20 +38,6 @@ async function within(event: Promise<void>, what: string) {
   }
 }
 
-function seededRandom(seed: number) {
-  let state = seed >>> 0;
-
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = state;
-
-    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const seen = {
   waits: 0,
   waitsWithHistory: 0,
@@ -75,9 +56,11 @@ const seen = {
 async function walk(seed: number) {
   const random = seededRandom(seed);
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
+  const created = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
+  );
   const first = unwrap(
-    await createSchema({ adapter: storage, project: created }, 'Alpha', { now }),
+    await createSchema({ adapter: storage, project: created }, 'Alpha', { now: makeOldDate }),
   );
   const schema = blankSchema({
     id: first.schema.id,
@@ -93,7 +76,7 @@ async function walk(seed: number) {
     },
   });
   const project = unwrap(
-    await saveSchema({ adapter: storage, project: first.project }, schema, { now }),
+    await saveSchema({ adapter: storage, project: first.project }, schema, { now: makeOldDate }),
   );
   const good = serializeContracts({
     formatVersion: 1,

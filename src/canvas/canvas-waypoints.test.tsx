@@ -9,7 +9,7 @@ import { initI18n, setLanguage } from '@/i18n';
 import { ModelError } from '@/model/ops';
 import { isBendDragged } from './bend-drag';
 import { sampleSchema } from './fixtures';
-import { SHEET_HEIGHT, SHEET_WIDTH, mountSheet, stubSheetDom } from './fixtures-dom';
+import { SHEET_HEIGHT, SHEET_WIDTH, mountSheet, stubSheetDom, toClientPoint } from './fixtures-dom';
 import { HANDLE_SIZE, SNAP_STEP, WAYPOINT_LARGE_STEP, snapToGrid } from './metrics';
 import { GHOST_CLICK_DELAY } from './waypoint-ghosts';
 
@@ -65,22 +65,16 @@ function linePath() {
   return edgeElement().querySelector('path.react-flow__edge-path') as SVGPathElement;
 }
 
-/** Where a point of the sheet is on the screen, whatever the view has been fitted to. */
-function client(point: { x: number; y: number }) {
-  const [x = 0, y = 0, zoom = 1] = (
-    document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
-  )
-    .split(',')
-    .map(Number);
-
-  return { clientX: point.x * zoom + x, clientY: point.y * zoom + y };
-}
-
 function dragTo(element: Element, ...points: { x: number; y: number }[]) {
-  fireEvent.pointerDown(element, { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
+  fireEvent.pointerDown(element, {
+    pointerId: 1,
+    button: 0,
+    buttons: 1,
+    ...toClientPoint(BENDS[0]!),
+  });
 
   for (const point of points) {
-    fireEvent.pointerMove(element, { pointerId: 1, buttons: 1, ...client(point) });
+    fireEvent.pointerMove(element, { pointerId: 1, buttons: 1, ...toClientPoint(point) });
   }
 
   fireEvent.pointerUp(element, { pointerId: 1 });
@@ -88,10 +82,15 @@ function dragTo(element: Element, ...points: { x: number; y: number }[]) {
 
 /** A drag that is not finished: the button goes down and the pointer moves, but no pointerup comes. */
 function dragWithoutEnd(element: Element, ...points: { x: number; y: number }[]) {
-  fireEvent.pointerDown(element, { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
+  fireEvent.pointerDown(element, {
+    pointerId: 1,
+    button: 0,
+    buttons: 1,
+    ...toClientPoint(BENDS[0]!),
+  });
 
   for (const point of points) {
-    fireEvent.pointerMove(element, { pointerId: 1, buttons: 1, ...client(point) });
+    fireEvent.pointerMove(element, { pointerId: 1, buttons: 1, ...toClientPoint(point) });
   }
 }
 
@@ -255,9 +254,9 @@ describe('Canvas bend handles: a drag', () => {
     const store = mount();
 
     select(store, ['e_1']);
-    fireEvent.pointerMove(handleAt(0), { pointerId: 1, ...client({ x: 100, y: 100 }) });
+    fireEvent.pointerMove(handleAt(0), { pointerId: 1, ...toClientPoint({ x: 100, y: 100 }) });
     dragTo(handleAt(0));
-    fireEvent.pointerMove(handleAt(0), { pointerId: 1, ...client({ x: 100, y: 100 }) });
+    fireEvent.pointerMove(handleAt(0), { pointerId: 1, ...toClientPoint({ x: 100, y: 100 }) });
     expect(bends(store)).toEqual(BENDS);
     expect(store.getState().canUndo).toBe(false);
   });
@@ -298,8 +297,16 @@ describe('Canvas bend handles: a drag that is cut off', () => {
 
     select(store, ['e_1']);
     dragWithoutEnd(handleAt(0), { x: 100, y: 100 });
-    fireEvent.pointerMove(handleAt(0), { pointerId: 1, buttons: 0, ...client({ x: 300, y: 300 }) });
-    fireEvent.pointerMove(handleAt(0), { pointerId: 1, buttons: 1, ...client({ x: 400, y: 400 }) });
+    fireEvent.pointerMove(handleAt(0), {
+      pointerId: 1,
+      buttons: 0,
+      ...toClientPoint({ x: 300, y: 300 }),
+    });
+    fireEvent.pointerMove(handleAt(0), {
+      pointerId: 1,
+      buttons: 1,
+      ...toClientPoint({ x: 400, y: 400 }),
+    });
     expect(bends(store)).toEqual([{ x: 96, y: 96 }, BENDS[1]]);
   });
 
@@ -309,7 +316,11 @@ describe('Canvas bend handles: a drag that is cut off', () => {
     select(store, ['e_1']);
     dragWithoutEnd(handleAt(0), { x: 100, y: 100 });
     fireEvent.lostPointerCapture(handleAt(0), { pointerId: 1 });
-    fireEvent.pointerMove(handleAt(0), { pointerId: 1, buttons: 1, ...client({ x: 400, y: 400 }) });
+    fireEvent.pointerMove(handleAt(0), {
+      pointerId: 1,
+      buttons: 1,
+      ...toClientPoint({ x: 400, y: 400 }),
+    });
     expect(bends(store)).toEqual([{ x: 96, y: 96 }, BENDS[1]]);
   });
 
@@ -378,7 +389,7 @@ describe('Canvas bend handles: a drag that is cut off', () => {
     const unsubscribe = store.subscribe(seen);
 
     cleanup();
-    fireEvent.pointerMove(dead, { pointerId: 1, buttons: 1, ...client({ x: 400, y: 400 }) });
+    fireEvent.pointerMove(dead, { pointerId: 1, buttons: 1, ...toClientPoint({ x: 400, y: 400 }) });
     fireEvent.pointerUp(dead, { pointerId: 1 });
     unsubscribe();
     expect(seen).not.toHaveBeenCalled();
@@ -393,7 +404,7 @@ describe('Canvas bend handles: adding and removing by the mouse', () => {
     const store = mount(sampleSchema());
 
     // the first leg runs from the right side of n_ui (184,32) to the right side of n_ext's left side (240,32)
-    fireEvent.doubleClick(linePath(), client({ x: 205, y: 32 }));
+    fireEvent.doubleClick(linePath(), toClientPoint({ x: 205, y: 32 }));
     expect(bends(store)).toEqual([{ x: 204, y: 32 }]);
     expect(store.getState().canUndo).toBe(true);
     act(() => store.getState().undo());
@@ -406,7 +417,7 @@ describe('Canvas bend handles: adding and removing by the mouse', () => {
     const before = linePath().getAttribute('d');
 
     // on the straight stretch between the two bends
-    fireEvent.doubleClick(linePath(), client({ x: 205, y: 75 }));
+    fireEvent.doubleClick(linePath(), toClientPoint({ x: 205, y: 75 }));
     expect(bends(store)).toEqual([BENDS[0], { x: 204, y: 72 }, BENDS[1]]);
     expect(linePath().getAttribute('d')).toBe(before);
   });
@@ -416,7 +427,7 @@ describe('Canvas bend handles: adding and removing by the mouse', () => {
 
     fireEvent.click(edgeElement());
     expect(handleElements()).toHaveLength(0);
-    fireEvent.doubleClick(linePath(), client({ x: 205, y: 32 }));
+    fireEvent.doubleClick(linePath(), toClientPoint({ x: 205, y: 32 }));
     expect(handleElements()).toHaveLength(1);
     expect(store.getState().selection.edges).toEqual(['e_1']);
   });
@@ -424,7 +435,7 @@ describe('Canvas bend handles: adding and removing by the mouse', () => {
   it('adds no bend with handles={false}', () => {
     const store = mount(sampleSchema(), { shouldShowHandles: false });
 
-    fireEvent.doubleClick(linePath(), client({ x: 205, y: 32 }));
+    fireEvent.doubleClick(linePath(), toClientPoint({ x: 205, y: 32 }));
     expect(bends(store)).toEqual([]);
   });
 
@@ -763,9 +774,9 @@ describe('Canvas bend ghosts', () => {
     const { x } = placeOf(ghost);
 
     // what the browser sends for a double click: two clicks, then the double click
-    fireEvent.click(ghost, { detail: 1, ...client({ x, y: 32 }) });
-    fireEvent.click(ghost, { detail: 2, ...client({ x, y: 32 }) });
-    fireEvent.doubleClick(ghost, { detail: 2, ...client({ x: x + 1, y: 32 }) });
+    fireEvent.click(ghost, { detail: 1, ...toClientPoint({ x, y: 32 }) });
+    fireEvent.click(ghost, { detail: 2, ...toClientPoint({ x, y: 32 }) });
+    fireEvent.doubleClick(ghost, { detail: 2, ...toClientPoint({ x: x + 1, y: 32 }) });
     expect(bends(store)).toEqual([{ x: snapToGrid(x + 1), y: 32 }]);
     await new Promise((resolve) => setTimeout(resolve, GHOST_CLICK_DELAY + 50));
     expect(bends(store)).toHaveLength(1);
@@ -822,7 +833,7 @@ describe('Canvas bend ghosts', () => {
     const store = mount(wideSchema());
     const before = linePath().getAttribute('d');
 
-    fireEvent.doubleClick(labelElement(), client({ x: 332, y: 32 }));
+    fireEvent.doubleClick(labelElement(), toClientPoint({ x: 332, y: 32 }));
     expect(bends(store)).toEqual([{ x: 336, y: 32 }]);
     // the library writes `M190 32L474 32`, `orthogonalPath` `M 190 32 L 474 32`: one line
     expect(linePath().getAttribute('d')?.replace(/\s/g, '')).toBe(before?.replace(/\s/g, ''));
@@ -833,7 +844,7 @@ describe('Canvas bend ghosts', () => {
   it('adds no bend by a double click on the name with handles={false}', () => {
     const store = mount(wideSchema(), { shouldShowHandles: false });
 
-    fireEvent.doubleClick(labelElement(), client({ x: 332, y: 32 }));
+    fireEvent.doubleClick(labelElement(), toClientPoint({ x: 332, y: 32 }));
     expect(bends(store)).toEqual([]);
   });
 });
@@ -861,7 +872,7 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
   }
 
   const move = (element: Element, point: Point, { buttons = 1, button = -1 } = {}) =>
-    fireEvent.pointerMove(element, { pointerId: 1, button, buttons, ...client(point) });
+    fireEvent.pointerMove(element, { pointerId: 1, button, buttons, ...toClientPoint(point) });
 
   /** `false` when the menu of the event was refused (`defaultPrevented`). */
   const menuAllowed = (element: Element) => fireEvent.contextMenu(element, { button: 2 });
@@ -1002,7 +1013,7 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
     const handle = handleAt(0);
     const here = { x: 100, y: 100 };
 
-    fireEvent.pointerDown(handle, { pointerId: 1, button: 0, buttons: 1, ...client(here) });
+    fireEvent.pointerDown(handle, { pointerId: 1, button: 0, buttons: 1, ...toClientPoint(here) });
     move(handle, here, { buttons: 3, button: 2 });
     move(handle, here, { buttons: 1, button: 2 });
     fireEvent.pointerUp(handle, { pointerId: 1 });
@@ -1096,7 +1107,7 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
       pointerType: 'touch',
       button: 0,
       buttons: 1,
-      ...client(BENDS[0]!),
+      ...toClientPoint(BENDS[0]!),
     });
     expect(menuAllowed(handleAt(0))).toBe(true);
   });
@@ -1104,7 +1115,12 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
 
 describe('Canvas bend handles: the bends changed by someone else in the middle of a drag', () => {
   const move = (element: Element, point: { x: number; y: number }) =>
-    fireEvent.pointerMove(element, { pointerId: 1, button: -1, buttons: 1, ...client(point) });
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      button: -1,
+      buttons: 1,
+      ...toClientPoint(point),
+    });
   const setBends = (store: EditorStore, waypoints: { x: number; y: number }[]) =>
     act(() => {
       store.getState().dispatch({ type: 'setEdgeWaypoints', id: 'e_1', waypoints });
@@ -1257,14 +1273,14 @@ describe('Canvas bend handles: another pointer is pressed', () => {
   const pane = () => document.querySelector('.react-flow__pane') as HTMLElement;
   const menuAllowed = () => fireEvent.contextMenu(pane(), { button: 2 });
   const move = (element: Element, point: { x: number; y: number }, pointerId = 1) =>
-    fireEvent.pointerMove(element, { pointerId, button: -1, buttons: 1, ...client(point) });
+    fireEvent.pointerMove(element, { pointerId, button: -1, buttons: 1, ...toClientPoint(point) });
   const press = (element: Element, pointerId: number, { pointerType, button = 0 }: Press) =>
     fireEvent.pointerDown(element, {
       pointerId,
       pointerType,
       button,
       buttons: 1,
-      ...client(BENDS[0]!),
+      ...toClientPoint(BENDS[0]!),
     });
 
   /** A pen holds the first bend with its side button down and has moved it to 120,120. */
@@ -1279,12 +1295,12 @@ describe('Canvas bend handles: another pointer is pressed', () => {
       pointerType: 'pen',
       button: 0,
       buttons: 3,
-      ...client(BENDS[0]!),
+      ...toClientPoint(BENDS[0]!),
     });
     fireEvent.pointerMove(handle, {
       pointerId: 7,
       buttons: 3,
-      ...client({ x: 120, y: 120 }),
+      ...toClientPoint({ x: 120, y: 120 }),
     });
 
     return { store, handle };
@@ -1379,10 +1395,10 @@ describe('bends and the limit of the sheet', () => {
       pointerId: 1,
       button: 0,
       buttons: 1,
-      ...client({ x: 192, y: 72 }),
+      ...toClientPoint({ x: 192, y: 72 }),
     });
     const to = (point: { x: number; y: number }) =>
-      fireEvent.pointerMove(element, { pointerId: 1, buttons: 1, ...client(point) });
+      fireEvent.pointerMove(element, { pointerId: 1, buttons: 1, ...toClientPoint(point) });
 
     to({ x: 10800, y: -9000 });
     expect(bends(store)).toEqual([{ x: 7992, y: -7992 }]);
@@ -1404,10 +1420,14 @@ describe('Canvas bend handles: a drag that is on is told', () => {
       pointerId: 1,
       button: 0,
       buttons: 1,
-      ...client(BENDS[0]!),
+      ...toClientPoint(BENDS[0]!),
     });
     expect(isBendDragged()).toBe(false);
-    fireEvent.pointerMove(handleAt(0), { pointerId: 1, buttons: 1, ...client({ x: 300, y: 300 }) });
+    fireEvent.pointerMove(handleAt(0), {
+      pointerId: 1,
+      buttons: 1,
+      ...toClientPoint({ x: 300, y: 300 }),
+    });
     expect(isBendDragged()).toBe(true);
 
     return store;

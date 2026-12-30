@@ -2,11 +2,10 @@
 // «Export» after the choice of a diagram was called off while the queue still runs; the check holds the disk itself
 // (held-support.ts). Session and screen level: tests/editor/switch-begun/called-off.
 import { expect, test, type Page } from '@playwright/test';
+import { anyDialog, diagramNameField, pressExport } from '@tests/e2e/shared/locators';
 import {
   answer,
   countDialogs,
-  dialogs,
-  field,
   pause,
   shiftAlpha,
   start,
@@ -14,7 +13,6 @@ import {
   DIAGRAM_TWO,
 } from './gesture-support';
 import {
-  answerDelete,
   choose,
   exportWindow,
   fileOf,
@@ -26,12 +24,13 @@ import {
   release,
   releaseTo,
   settled,
-  trash,
   waitParked,
   watch,
   writesOf,
 } from './held-support';
 import { byTestId } from './support';
+import { confirmDelete } from './list-actions';
+import { refuseDiagramOneAlways } from './faults';
 
 test.use({ locale: 'en-US' });
 const FLOW_THREE = 'Flow 3';
@@ -52,18 +51,9 @@ function alert(page: Page) {
   return page.locator('main [role=alert]');
 }
 
-function pressExport(page: Page) {
-  return byTestId(page, 'btn-export').click();
-}
-
-async function confirmTrash(page: Page, name: string) {
-  await trash(page, name);
-  await answerDelete(page, 'Delete');
-}
-
 async function confirmName(page: Page) {
   await pencil(page, FLOW_THREE);
-  await expect(field(page)).toBeFocused();
+  await expect(diagramNameField(page)).toBeFocused();
   await page.keyboard.type('W2');
   await page.keyboard.press('Enter');
 }
@@ -90,31 +80,13 @@ async function spoilY(page: Page) {
   }, file);
 }
 
-async function refuseXAlways(page: Page) {
-  const file = await fileOf(page, DIAGRAM_ONE);
-
-  await page.evaluate((end) => {
-    const testWindow = window as unknown as { __REFUSE__: ReturnType<typeof setInterval> };
-
-    window.__SSD_TEST__!.failNextWrite(end);
-    testWindow.__REFUSE__ = setInterval(() => window.__SSD_TEST__!.failNextWrite(end), 5);
-  }, file);
-
-  return () =>
-    page.evaluate(() =>
-      clearInterval(
-        (window as unknown as { __REFUSE__: ReturnType<typeof setInterval> }).__REFUSE__,
-      ),
-    );
-}
-
 async function refusedDeletion(
   page: Page,
   options: { shouldChoose?: boolean; isEarly?: boolean; shouldRemoveX?: boolean } = {},
 ): Promise<void> {
   await start(page, { total: 4 });
   await hold(page, '^write');
-  await confirmTrash(page, FLOW_FOUR);
+  await confirmDelete(page, FLOW_FOUR);
   await waitParked(page);
 
   if (options.shouldChoose !== false) {
@@ -124,19 +96,19 @@ async function refusedDeletion(
   if (options.isEarly) {
     await pressExport(page);
     await pause(page, 300);
-    await expect(dialogs(page), 'Y ещё в пути, окна нет').toHaveCount(0);
+    await expect(anyDialog(page), 'Y ещё в пути, окна нет').toHaveCount(0);
   }
 
   await confirmName(page);
 
   if (options.shouldRemoveX) {
-    await confirmTrash(page, DIAGRAM_ONE);
+    await confirmDelete(page, DIAGRAM_ONE);
   }
 
   await failManifest(page);
   await toName(page);
   await expect(alert(page)).toHaveCount(1);
-  await expect(dialogs(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
 }
 
 async function exported(page: Page): Promise<string> {
@@ -200,12 +172,12 @@ test('S-1: запись X отказала, на вопрос ответили �
   await choose(page, DIAGRAM_TWO);
   await waitParked(page);
   await confirmName(page);
-  const mend = await refuseXAlways(page);
+  const mend = await refuseDiagramOneAlways(page);
 
   await toName(page);
   await expect(byTestId(page, 'leave-cancel')).toBeVisible();
   await answer(page, 'cancel');
-  await expect(dialogs(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
   await mend();
   // calling off adds no message of its own: the one about X stays
   await expect(alert(page)).toHaveCount(1);
@@ -266,9 +238,9 @@ for (const [name, isAgain, shouldRemoveX] of [
 test('S-2: удаление X ждёт, «К проектам», затем «Экспорт»', async ({ page }) => {
   await start(page, { total: 4 });
   await hold(page, '^write');
-  await confirmTrash(page, FLOW_FOUR);
+  await confirmDelete(page, FLOW_FOUR);
   await waitParked(page);
-  await confirmTrash(page, DIAGRAM_ONE);
+  await confirmDelete(page, DIAGRAM_ONE);
   await byTestId(page, 'btn-back').click();
   const windows = await countDialogs(page);
   const frames = await watch(page);
@@ -297,7 +269,7 @@ test('S-2: удаление X ждёт, «К проектам», затем «Э
 test('S-3: «Экспорт» нажат до отказа, потом ещё раз', async ({ page }) => {
   await refusedDeletion(page, { isEarly: true });
   await pause(page, 400);
-  await expect(dialogs(page), 'нажатое до отказа отменено').toHaveCount(0);
+  await expect(anyDialog(page), 'нажатое до отказа отменено').toHaveCount(0);
   await opensOverX(page);
   await expect(alert(page)).toHaveCount(1);
 });

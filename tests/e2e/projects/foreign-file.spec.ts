@@ -2,7 +2,7 @@
 // ones.
 import { expect, test, type Page } from '@playwright/test';
 import { LANGUAGES, say } from '@tests/storage/foreign-file/texts';
-import type { Language } from '@tests/storage/foreign-file/texts';
+import type { Language } from '@/common/types/i18n/languages';
 import { rows, byTestId, schemaText } from './support';
 
 const SNAPSHOT_KEY = 'ssd.web-storage.v1';

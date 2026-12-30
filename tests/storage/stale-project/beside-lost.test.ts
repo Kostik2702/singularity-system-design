@@ -15,14 +15,11 @@ import {
   without,
 } from './support';
 import type { Window, World } from './support';
+import { dropSchemaXEntry } from './edits';
 
 const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
 const NEWER = toJsonText({ ...contractsOf(SCHEMA_X.id), formatVersion: 99 });
 const UNTOUCHED: ContractsBase = { kind: 'unsure', isUntouched: true };
-
-function dropEntry(world: World) {
-  return world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
-}
 
 async function setup() {
   const world = await memoryWorld();
@@ -54,7 +51,7 @@ describe('G-26 the entry and x.json are gone', () => {
   it('the contracts of X lie there: they are written alone, and the answer says so', async () => {
     const { world, one } = await setup();
 
-    await dropEntry(world);
+    await dropSchemaXEntry(world);
     await world.remove(SCHEMA_X.file);
     const before = await world.snap();
     const project = one.project;
@@ -94,7 +91,7 @@ describe('G-26 the entry and x.json are gone', () => {
   ])('%s lies there: refused, the disk is as it was', async (_label, { there, code, isLost }) => {
     const { world, one } = await setup();
 
-    await dropEntry(world);
+    await dropSchemaXEntry(world);
     await world.remove(SCHEMA_X.file);
 
     if (there === null) {
@@ -114,7 +111,7 @@ describe('G-26 the entry and x.json are gone', () => {
   it('the file cannot be read: refused as `io`, nothing is written', async () => {
     const { world, one } = await setup();
 
-    await dropEntry(world);
+    await dropSchemaXEntry(world);
     await world.remove(SCHEMA_X.file);
     one.storage.break('readBytes', CONTRACTS_PATH_X);
     one.storage.break('readText', CONTRACTS_PATH_X);
@@ -130,7 +127,7 @@ describe('G-26 the entry and x.json are gone', () => {
   it('"Start over" has no such exception', async () => {
     const { world, one } = await setup();
 
-    await dropEntry(world);
+    await dropSchemaXEntry(world);
     await world.remove(SCHEMA_X.file);
     const before = await world.snap();
 
@@ -150,7 +147,7 @@ describe('G-29 the entry is gone and x.json does not say whose it is', () => {
     for (const junk of ['<<<<<<< HEAD', '', '{"id":7}', toJsonText(schemaOf('sch_\uFFFD', 'x'))]) {
       const { world, one } = await setup();
 
-      await dropEntry(world);
+      await dropSchemaXEntry(world);
       await world.put(SCHEMA_X.file, junk);
       const before = await world.snap();
 
@@ -186,7 +183,7 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
   it('an equal file, X is gone with x.json: not a write, and the answer says that X is gone', async () => {
     const { world, one } = await setup();
 
-    await dropEntry(world);
+    await dropSchemaXEntry(world);
     await world.remove(SCHEMA_X.file);
     const result = await saveContracts(
       { adapter: one.storage, project: one.project },
@@ -200,7 +197,7 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
   it('an equal file, only the entry is gone: the entry comes back', async () => {
     const { world, one } = await setup();
 
-    await dropEntry(world);
+    await dropSchemaXEntry(world);
     const result = await saveContracts(
       { adapter: one.storage, project: one.project },
       { schemaId: SCHEMA_X.id, doc: same, base: UNTOUCHED },
@@ -255,7 +252,7 @@ describe('S-44 the former file of X itself is put where the written one lay (G-4
     const { world, one } = await setup();
 
     one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
-      await dropEntry(world);
+      await dropSchemaXEntry(world);
       await world.put(CONTRACTS_PATH_X, there);
     });
 
@@ -299,7 +296,7 @@ it.each<[string, string]>([
 
   await world.put(CONTRACTS_PATH_X, '{oops');
   one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
-    await dropEntry(world);
+    await dropSchemaXEntry(world);
     await world.put(CONTRACTS_PATH_X, back);
   });
   const result = await one.contracts(SCHEMA_X.id, '/edit', { kind: 'absent' });

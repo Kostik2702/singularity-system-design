@@ -11,24 +11,17 @@ import {
   schemaPathOf,
   tokenWorld,
 } from '@tests/fixtures/contracts/two-files';
-import { setAutosave } from '@tests/fixtures/contracts/states';
-import { enterContracts, openWorld, selectEdge, type World } from './support/world';
+import { setAutosave, promised } from '@tests/fixtures/contracts/states';
+import { buttonNamed, contractsBlockText } from '@tests/e2e/shared/locators';
+import { enterContracts, openWorld, selectEdge } from './support/world';
+import { bytesOf, backupPaths } from './support/faults-bytes';
 
 test.use({ locale: 'en-US' });
 
 const KEY = 'ssd.web-storage.v1';
-const BACKUP = /\.contracts\.\d{8}T\d{6}Z\.bak\.json$/;
 
 function ascii(content: string) {
   return [...content].map((character) => character.charCodeAt(0));
-}
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true });
-}
-
-function panel(page: Page) {
-  return byTestId(page, 'contracts-block-text');
 }
 
 // The Russian word for "hello" in cp1251, byte by byte from the code page.
@@ -46,46 +39,6 @@ const BOM_BROKEN = [0xef, 0xbb, 0xbf, ...ascii('{ broken')];
 const BINARY = [
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00, 0xc3, 0x28, 0x00, 0x80, 0xfe,
 ];
-
-/** Schema with a contract by its index and no C (C is placed as bytes afterwards). */
-function promised(): World {
-  return {
-    ...tokenWorld(),
-    edges: tokenWorld().edges.map((edge) =>
-      edge.id === 'e_web_auth' ? { ...edge, count: 2 } : edge,
-    ),
-    contracts: null,
-  };
-}
-
-/** Bytes of a storage file from the snapshot (null: no such file). */
-function bytesOf(page: Page, path: string): Promise<number[] | null> {
-  return page.evaluate(
-    ([key, filePath]) => {
-      const snap = JSON.parse(window.sessionStorage.getItem(key!) ?? '{"nodes":[]}') as {
-        nodes: { path: string; data?: string }[];
-      };
-      const item = snap.nodes.find((node) => node.path === filePath);
-
-      return item?.data === undefined
-        ? null
-        : [...atob(item.data)].map((character) => character.charCodeAt(0));
-    },
-    [KEY, path] as const,
-  );
-}
-
-async function backupPaths(page: Page): Promise<string[]> {
-  const all = await page.evaluate((key) => {
-    const snap = JSON.parse(window.sessionStorage.getItem(key) ?? '{"nodes":[]}') as {
-      nodes: { path: string; kind: string }[];
-    };
-
-    return snap.nodes.filter((node) => node.kind === 'file').map((node) => node.path);
-  }, KEY);
-
-  return all.filter((filePath) => BACKUP.test(filePath));
-}
 
 /** Opens the world, puts `bytes` on the place of C in the snapshot, reloads, opens the project and the contracts. */
 async function openWithBytes(page: Page, bytes: number[]): Promise<{ contractsPath: string }> {
@@ -126,7 +79,7 @@ for (const [name, bytes] of [
   }) => {
     const { contractsPath } = await openWithBytes(page, [...bytes]);
 
-    await button(page, 'Start over').click();
+    await buttonNamed(page, 'Start over').click();
     const dialog = page.getByRole('dialog');
 
     await expect(dialog).toContainText(
@@ -134,7 +87,7 @@ for (const [name, bytes] of [
     );
     await expect(dialog).not.toContainText(/\d{8}T\d{6}Z/);
     await dialog.getByRole('button', { name: 'Start over', exact: true }).click();
-    await expect(button(page, 'Add contract')).toBeVisible();
+    await expect(buttonNamed(page, 'Add contract')).toBeVisible();
     await expect(rows(page)).toHaveCount(0);
     const backups = await backupPaths(page);
 
@@ -152,9 +105,9 @@ test('R1-1 «Start over» with a failed copy: error shown, C byte for byte as be
   const { contractsPath } = await openWithBytes(page, CP1251);
 
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.bak.json'));
-  await button(page, 'Start over').click();
+  await buttonNamed(page, 'Start over').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
-  await expect(panel(page)).toContainText('Could not start over');
+  await expect(contractsBlockText(page)).toContainText('Could not start over');
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
   expect(await bytesOf(page, contractsPath)).toEqual(CP1251);
   expect(await backupPaths(page)).toEqual([]);
@@ -168,7 +121,7 @@ test('R1-1 С-21: a C with a BOM appeared after the read — the copy keeps the 
   await setAutosave(page, { isOn: true });
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  await expect(button(page, 'Add contract')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toBeVisible();
   const content = await diskText(page, schemaPathOf(contractsPath), (content) => content !== null);
   const appeared = JSON.stringify({
     formatVersion: 1,
@@ -181,7 +134,7 @@ test('R1-1 С-21: a C with a BOM appeared after the read — the copy keeps the 
     `\uFEFF${appeared}`,
   ] as const);
   // putFile goes past the snapshot, so the placed bytes are not readable here; TextEncoder gives EF BB BF for U+FEFF
-  await button(page, 'Add contract').click();
+  await buttonNamed(page, 'Add contract').click();
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
   await contractsOnDisk(
     page,

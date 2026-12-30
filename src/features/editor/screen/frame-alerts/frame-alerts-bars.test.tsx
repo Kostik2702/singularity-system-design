@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '@/i18n';
+import { buttonByName } from '@/features/app-context/test-support';
 import { LostSchemaBar, ProjectBars, WarningBar } from './index';
 
 beforeAll(() => initI18n('en'));
@@ -27,21 +28,17 @@ function Screen({ isBarShown }: { isBarShown: boolean }) {
   );
 }
 
-function button(name: string) {
-  return screen.getByRole('button', { name });
-}
-
 describe('a bar that goes away without its cross', () => {
   it('hands the focus inside it to the row of the open schema', () => {
     vi.useFakeTimers();
     const view = render(<Screen isBarShown />);
 
-    button('act').focus();
+    buttonByName('act').focus();
 
     view.rerender(<Screen isBarShown={false} />);
     vi.runAllTimers();
 
-    expect(document.activeElement).toBe(button('open row'));
+    expect(document.activeElement).toBe(buttonByName('open row'));
   });
 });
 

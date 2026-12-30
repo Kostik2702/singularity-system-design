@@ -11,6 +11,7 @@ import { serializeContracts } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
+import { makeOldDate } from '@/storage/testing/clock';
 import { EditorScreen } from './editor-screen';
 
 const probe: { store: EditorStore | null; hold: ((next: boolean) => void) | null } = {
@@ -76,15 +77,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
 async function open() {
   const storage = new MemoryStorage();
-  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
+  const created = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
+  );
   const first = unwrap(
-    await createSchema({ adapter: storage, project: created }, 'Alpha', { now }),
+    await createSchema({ adapter: storage, project: created }, 'Alpha', { now: makeOldDate }),
   );
   const schema = blankSchema({
     id: first.schema.id,
@@ -100,7 +99,7 @@ async function open() {
     },
   });
   const project = unwrap(
-    await saveSchema({ adapter: storage, project: first.project }, schema, { now }),
+    await saveSchema({ adapter: storage, project: first.project }, schema, { now: makeOldDate }),
   );
   const file = {
     formatVersion: 1,

@@ -2,8 +2,17 @@
 // What was begun is carried through: the type goes to the new Z, the link and the typed text stay in X. The other
 // cases: tests/editor/stale-project/create-gesture.test.tsx.
 import { expect, test, type Page } from '@playwright/test';
-import { edges, expectNodesApart, nodes, type NodeType } from '@tests/e2e/editor/support';
+import {
+  edges,
+  expectNodesApart,
+  nodes,
+  type NodeType,
+  nameField,
+} from '@tests/e2e/editor/support';
 import { clickEdge, viewOf } from '@tests/e2e/contracts/support/world';
+import type { Point } from '@/common/types/canvas/point';
+import { anyDialog, diagramNameField } from '@tests/e2e/shared/locators';
+import { centreOfBox } from '@tests/e2e/shared/geometry';
 import {
   expectState,
   failNextWrite,
@@ -23,12 +32,8 @@ import {
   SLOW,
   SPEEDS,
   getPaletteItem,
-  field,
-  inspectorName,
-  dialogs,
   column,
   pause,
-  middle,
   centre,
   emptySpot,
   openName,
@@ -52,7 +57,6 @@ import {
   countDialogs,
   refuseX,
   answer,
-  type Point,
 } from './gesture-support';
 
 test.use({ locale: 'en-US' });
@@ -95,7 +99,7 @@ test.describe('S-1: тип, перетащенный сразу после «+»
       await under(page, 'queue', at);
       await expect(nodes(page)).toHaveAttribute('data-selected', 'true');
       expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(textX);
-      await expect(dialogs(page)).toHaveCount(0);
+      await expect(anyDialog(page)).toHaveCount(0);
     });
   }
 
@@ -104,7 +108,7 @@ test.describe('S-1: тип, перетащенный сразу после «+»
     await plus(page);
     const stamp = (await byTestId(page, 'title-block').boundingBox())!;
 
-    await carry(page, 'queue', { to: middle(stamp) });
+    await carry(page, 'queue', { to: centreOfBox(stamp) });
     await page.mouse.up();
     await ended(page, DIAGRAM_THREE);
     await nodesOfSheet(page, ['queue']);
@@ -174,7 +178,7 @@ test.describe('S-2: палитра не уезжает под нажатой к�
       await plus(page, `Diagram ${total + 1}`);
 
       if (warning) {
-        await field(page).fill(typed);
+        await diagramNameField(page).fill(typed);
         await expect(column(page).getByText(warning)).toBeVisible();
       }
 
@@ -190,7 +194,7 @@ test.describe('S-2: палитра не уезжает под нажатой к�
 
       expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
       expect(open).toEqual([DIAGRAM_ONE]);
-      await expect(field(page)).toHaveCount(0);
+      await expect(diagramNameField(page)).toHaveCount(0);
       await expect(byTestId(page, 'schema-item')).toHaveCount(total + 1);
       await expect.poll(() => typesOn(page)).toEqual(['queue']);
       await under(page, 'queue', at);
@@ -211,11 +215,11 @@ test.describe('S-3: название стёрли и взялись за тип'
     }) => {
       await start(page);
       await plus(page);
-      await field(page).fill('');
+      await diagramNameField(page).fill('');
 
       if (hasPressedEnter) {
         await page.keyboard.press('Enter');
-        await expect(field(page)).toHaveAttribute('aria-invalid', 'true');
+        await expect(diagramNameField(page)).toHaveAttribute('aria-invalid', 'true');
       }
 
       const seen = await watchPress(page, 'queue');
@@ -303,7 +307,7 @@ for (const [speed, delay] of SPEEDS) {
           await under(page, 'service', at);
         } else {
           // the first one is in the middle of the sheet, up to the step aside from its neighbours
-          const sheet = middle((await byTestId(page, 'canvas').boundingBox())!);
+          const sheet = centreOfBox((await byTestId(page, 'canvas').boundingBox())!);
           const first = await centre(page, nodes(page).first());
 
           expect(Math.abs(first.x - sheet.x)).toBeLessThanOrEqual(2 * STEP);
@@ -517,7 +521,7 @@ async function typeUntilEnded(page: Page): Promise<string> {
   };
 
   for (let i = 0; i < 80; i++) {
-    const openFields = await field(page).count();
+    const openFields = await diagramNameField(page).count();
 
     if (openFields === 0) {
       break;
@@ -548,7 +552,7 @@ test.describe('S-12: набранное в поле справа остаётс�
       await plus(page);
       let text = 'abc';
 
-      await inspectorName(page).click();
+      await nameField(page).click();
       await page.keyboard.press('End');
 
       if (name.endsWith('700 мс')) {
@@ -562,12 +566,10 @@ test.describe('S-12: набранное в поле справа остаётс�
       }
 
       await ended(page, DIAGRAM_ONE);
-      await expect(inspectorName(page)).toHaveValue(`Alpha${text}`);
-      await expect(inspectorName(page)).toBeFocused();
+      await expect(nameField(page)).toHaveValue(`Alpha${text}`);
+      await expect(nameField(page)).toBeFocused();
       expect(
-        await inspectorName(page).evaluate(
-          (element) => (element as HTMLInputElement).selectionStart,
-        ),
+        await nameField(page).evaluate((element) => (element as HTMLInputElement).selectionStart),
       ).toBe(5 + text.length);
       await expect
         .poll(async () => (await disk(page)).sheets[DIAGRAM_ONE]!.nodes[0]!.name, {
@@ -815,7 +817,7 @@ test.describe('S-17: новая схема не открылась, узла н�
     expect(await typesOn(page)).toEqual(['client', 'database']);
     expect(await typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database']);
     expect((await disk(page)).names).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
-    await expect(field(page)).toHaveValue(DIAGRAM_THREE);
+    await expect(diagramNameField(page)).toHaveValue(DIAGRAM_THREE);
   };
 
   test('запись отказывает', async ({ page }) => {
@@ -825,7 +827,7 @@ test.describe('S-17: новая схема не открылась, узла н�
     await getPaletteItem(page, 'queue').click();
     await expect(page.getByRole('alert')).toHaveCount(1);
     await nowhere(page);
-    await field(page).press('Enter');
+    await diagramNameField(page).press('Enter');
     await ended(page, DIAGRAM_THREE);
     await pause(page, 400);
     expect(await typesOn(page)).toEqual([]);
@@ -844,7 +846,7 @@ test.describe('S-17: новая схема не открылась, узла н�
       }
 
       await answer(page, reply);
-      await expect(dialogs(page)).toHaveCount(0);
+      await expect(anyDialog(page)).toHaveCount(0);
 
       if (reply === 'save') {
         await expect(page.getByRole('alert')).not.toHaveCount(0);
@@ -854,7 +856,7 @@ test.describe('S-17: новая схема не открылась, узла н�
 
       await nowhere(page);
       await expect(status(page)).not.toHaveAttribute('data-state', 'saved');
-      await field(page).press('Enter');
+      await diagramNameField(page).press('Enter');
       await answer(page, 'discard');
       await ended(page, DIAGRAM_THREE);
       await pause(page, 400);
@@ -894,16 +896,16 @@ test.describe('S-18: отказ создания не трогает работ�
       }
 
       if (work === 'имя') {
-        await expect(inspectorName(page)).toHaveValue('Alphaabc');
-        await expect(inspectorName(page)).toBeFocused();
+        await expect(nameField(page)).toHaveValue('Alphaabc');
+        await expect(nameField(page)).toBeFocused();
       }
 
       if (work === 'сдвиг') {
         expect((await centre(page, nodeByName(page, 'Alpha'))).x).toBeGreaterThan(alpha.x + 50);
       }
 
-      await expect(field(page)).toHaveValue(DIAGRAM_THREE);
-      await expect(field(page)).not.toBeFocused();
+      await expect(diagramNameField(page)).toHaveValue(DIAGRAM_THREE);
+      await expect(diagramNameField(page)).not.toBeFocused();
       expect((await disk(page)).names).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
     });
   }
@@ -923,7 +925,7 @@ test.describe('S-20: после работы в прежней схеме тип
         await typeInName(page);
       }
 
-      await expect(field(page), 'создание ещё идёт').toHaveCount(1);
+      await expect(diagramNameField(page), 'создание ещё идёт').toHaveCount(1);
       const point = await centre(page, getPaletteItem(page, 'queue'));
 
       await page.mouse.click(point.x, point.y);
@@ -1076,7 +1078,7 @@ for (const [speed, delay] of SPEEDS) {
     const rename = async (page: Page, name: string) => {
       await schemaItem(page, DIAGRAM_ONE).hover();
       await schemaItem(page, DIAGRAM_ONE).getByRole('button', { name: 'Rename' }).click();
-      await field(page).fill(name);
+      await diagramNameField(page).fill(name);
     };
 
     const three = ['client', 'database', 'queue'];
@@ -1102,7 +1104,7 @@ for (const [speed, delay] of SPEEDS) {
 
         if (act === 'refused') {
           await expect(page.getByRole('alert')).toHaveCount(1, { timeout: 10_000 });
-          await expect(field(page)).toHaveValue('Bills');
+          await expect(diagramNameField(page)).toHaveValue('Bills');
           expect((await disk(page)).names).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
         } else {
           await ended(page, title, [title, DIAGRAM_TWO]);
@@ -1111,8 +1113,8 @@ for (const [speed, delay] of SPEEDS) {
         if (act === 'link') {
           await expect(edges(page)).toHaveCount(1);
         } else if (act === 'name') {
-          await expect(inspectorName(page)).toHaveValue('Alphaabc');
-          await expect(inspectorName(page)).toBeFocused();
+          await expect(nameField(page)).toHaveValue('Alphaabc');
+          await expect(nameField(page)).toBeFocused();
         } else {
           await expect.poll(() => typesOn(page)).toEqual(three);
         }
@@ -1171,7 +1173,7 @@ test.describe('S-25: на закрытом экране прежняя схем�
     'переименование по Enter': [
       async (page) => {
         await schemaItem(page, DIAGRAM_ONE).getByRole('button', { name: 'Rename' }).click();
-        await field(page).fill('Bills');
+        await diagramNameField(page).fill('Bills');
         await page.keyboard.press('Enter');
       },
       clickType,
@@ -1182,8 +1184,8 @@ test.describe('S-25: на закрытом экране прежняя схем�
     'удаление Y': [
       async (page) => {
         await schemaItem(page, DIAGRAM_TWO).getByRole('button', { name: 'Delete' }).click();
-        await dialogs(page).getByRole('button', { name: 'Delete' }).click();
-        await expect(dialogs(page)).toHaveCount(0);
+        await anyDialog(page).getByRole('button', { name: 'Delete' }).click();
+        await expect(anyDialog(page)).toHaveCount(0);
       },
       clickType,
       DIAGRAM_ONE,
@@ -1308,14 +1310,14 @@ test.describe('S-27: схема пропала с диска во время ж�
     await takeOut(page, DIAGRAM_ONE);
     // a write is what tells the window about the loss
     await schemaItem(page, DIAGRAM_TWO).getByRole('button', { name: 'Rename' }).click();
-    await field(page).fill('Payments');
+    await diagramNameField(page).fill('Payments');
     await page.keyboard.press('Enter');
     await expect(page.getByText(BAR)).toBeVisible();
     const top = (await byTestId(page, 'canvas').boundingBox())!.y;
 
     await byTestId(page, 'create-schema').click();
-    await expect(field(page)).toBeFocused();
-    const named = await field(page).inputValue();
+    await expect(diagramNameField(page)).toBeFocused();
+    const named = await diagramNameField(page).inputValue();
     const at = await drop(page, 'queue');
 
     await expect.poll(() => openName(page)).toBe(named);
@@ -1323,7 +1325,7 @@ test.describe('S-27: схема пропала с диска во время ж�
     await expect(page.getByText(BAR)).toHaveCount(0);
     expect((await byTestId(page, 'canvas').boundingBox())!.y, 'лист поднялся').toBeLessThan(top);
     await under(page, 'queue', at);
-    await expect(dialogs(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await expect.poll(() => typesIn(page, named)).toEqual(['queue']);
   });
   test('X с правками убрали снаружи: окно о ней приходит после создания', async ({ page }) => {
@@ -1418,10 +1420,10 @@ test('S-29: длинное название прокрутило само пол
 }) => {
   await start(page, { total: 28 });
   await plus(page, 'Diagram 29');
-  await field(page).pressSequentially(
+  await diagramNameField(page).pressSequentially(
     'A very long name of a diagram that does not fit into the field',
   );
-  const name = await field(page).inputValue();
+  const name = await diagramNameField(page).inputValue();
 
   await getPaletteItem(page, 'queue').scrollIntoViewIfNeeded();
   const scroll = () => column(page).evaluate((element) => element.scrollTop);
@@ -1460,13 +1462,13 @@ test.describe('FR-16: без жеста колонка не двигается',
         await plus(page, 'Diagram 29');
       } else {
         await schemaItem(page, 'Flow 5').getByRole('button', { name: 'Rename' }).click();
-        await field(page).fill('Bills');
+        await diagramNameField(page).fill('Bills');
       }
 
       const was = what === 'создание' ? null : await scroll();
 
       await page.keyboard.press('Enter');
-      await expect(field(page)).toHaveCount(0);
+      await expect(diagramNameField(page)).toHaveCount(0);
       await pause(page, 300);
 
       if (was === null) {

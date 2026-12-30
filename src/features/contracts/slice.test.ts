@@ -3,8 +3,9 @@ import type { EditorStore } from '@/common/types/editor/store';
 import type { ContractsSlice } from '@/common/types/features/contracts/slice';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import { emptyContractsFile } from '@/model';
+import { createNode } from '@/model/fixtures-graph';
 import { createContractsSliceSnapshot } from './slice';
-import { createEdge, newStore, createNode } from './test-support';
+import { createEdge, newStore } from './test-support';
 
 function message(id: string, direction = 'forward'): Contract {
   return { id, form: 'async', name: 'Paid', channel: 'billing', direction } as Contract;

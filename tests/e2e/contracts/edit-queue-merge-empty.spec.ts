@@ -1,7 +1,7 @@
 // An emptied queue message field is committed like any other, on leaving it or on Ctrl+S: it is empty in the model and
 // on disk, and one undo step brings the text back. The top-bar undo stays disabled until the draft is committed.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { byTestId } from '@tests/e2e/editor/support';
+import { undoButton } from '@tests/e2e/editor/support';
 import {
   editor,
   contractsOnDisk,
@@ -12,10 +12,6 @@ import { QUEUE_WORLD, type World } from './support/world';
 import { openFirst } from './support/queue-merge';
 
 test.use({ locale: 'en-US' });
-
-function undo(page: Page) {
-  return byTestId(page, 'btn-undo');
-}
 
 function message(extra: Record<string, unknown>) {
   return {
@@ -105,7 +101,7 @@ test.describe('пустой черновик вносится', () => {
         // first write, and after undo the same reader finds the start value.
         const contractsPath = await openMessage(page, kind.extra);
 
-        await expect(undo(page)).toBeDisabled();
+        await expect(undoButton(page)).toBeDisabled();
         const field = kind.field(page);
 
         await clear(page, field);
@@ -122,8 +118,8 @@ test.describe('пустой черновик вносится', () => {
         }
 
         await expect(field).toHaveValue('');
-        await expect(undo(page)).toBeEnabled();
-        await undo(page).click();
+        await expect(undoButton(page)).toBeEnabled();
+        await undoButton(page).click();
         await expect(field).toHaveValue(kind.start);
         await contractsOnDisk(
           page,
@@ -139,16 +135,16 @@ test.describe('Q1: «Undo» верхней панели во время набо
   for (const name of ['Message name', 'Channel']) {
     test(`Q1 ${name}: во время набора «Undo» недоступна; после Tab доступна`, async ({ page }) => {
       await openMessage(page, { description: 'Order created' });
-      await expect(undo(page)).toBeDisabled();
+      await expect(undoButton(page)).toBeDisabled();
       const field = editor(page).getByRole('textbox', { name, exact: true });
 
       await field.click();
       await page.keyboard.press('End');
       await page.keyboard.type('X');
       await expect(field).toHaveValue(/X$/);
-      await expect(undo(page)).toBeDisabled();
+      await expect(undoButton(page)).toBeDisabled();
       await page.keyboard.press('Tab');
-      await expect(undo(page)).toBeEnabled();
+      await expect(undoButton(page)).toBeEnabled();
     });
   }
 });

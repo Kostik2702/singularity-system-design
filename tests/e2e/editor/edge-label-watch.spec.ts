@@ -12,10 +12,7 @@ import {
   isOverlapping,
   type Box,
 } from './support';
-
-function ghosts(page: Page): Locator {
-  return byTestId(page, 'canvas-waypoint-ghost');
-}
+import { ghosts } from './waypoints-support';
 
 function labelOf(page: Page): Locator {
   return byTestId(page, 'canvas-edge-label').first();

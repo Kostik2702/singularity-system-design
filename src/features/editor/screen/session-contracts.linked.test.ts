@@ -7,21 +7,12 @@ import { serializeContracts } from '@/storage/serialization';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { makeOldDate } from '@/storage/testing/clock';
+import { nextTask } from '@/storage/testing/tasks';
+import { isContractsPath } from '@/storage/testing/paths';
 import { createProjectSession } from './project-session';
 
 afterEach(() => vi.restoreAllMocks());
-
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
-function settleAll() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
-
-function isContractsPath(path: string) {
-  return path.endsWith('.contracts.json');
-}
 
 function docOf(schemaId: string): ContractsFile {
   return {
@@ -34,16 +25,20 @@ function docOf(schemaId: string): ContractsFile {
 async function createWorld(options: { hasSecond?: boolean; contracts?: string | null } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
-    await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
   );
-  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now }));
+  const first = unwrap(
+    await createSchema({ adapter: storage, project }, 'Alpha', { now: makeOldDate }),
+  );
 
   project = first.project;
   const alphaId = first.schema.id;
   let betaId = '';
 
   if (options.hasSecond) {
-    const next = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now }));
+    const next = unwrap(
+      await createSchema({ adapter: storage, project }, 'Beta', { now: makeOldDate }),
+    );
 
     project = next.project;
     betaId = next.schema.id;
@@ -63,7 +58,7 @@ async function createWorld(options: { hasSecond?: boolean; contracts?: string | 
     },
   });
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: makeOldDate }));
   const contractsPath = storage.join(
     project.dir,
     contractsFileOf(project.manifest.schemas[0]!.file),
@@ -83,7 +78,7 @@ async function createWorld(options: { hasSecond?: boolean; contracts?: string | 
   });
 
   session.start();
-  await settleAll();
+  await nextTask();
   const open = () => session.getSnapshot().session!;
   const mark = storage.log.length;
 
@@ -246,7 +241,7 @@ describe('withContracts: what happens to the document after run', () => {
     expect(world.phase().kind).toBe('ready');
     held.release();
     await saving;
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('unloaded');
   });
 
@@ -255,7 +250,7 @@ describe('withContracts: what happens to the document after run', () => {
 
     held.release();
     await saving;
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('ready');
   });
 
@@ -266,7 +261,7 @@ describe('withContracts: what happens to the document after run', () => {
     await contracts.enter();
     held.release();
     await saving;
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('ready');
   });
 });
@@ -350,7 +345,7 @@ describe('withContracts and the entry share one load; the leave cancels only the
     expect(world.phase().kind).toBe('unloaded');
     held.release();
     await entering;
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('unloaded');
   });
 
@@ -382,7 +377,7 @@ describe('withContracts: no result', () => {
 
     await held.reached;
     world.session.select(world.betaId);
-    await settleAll();
+    await nextTask();
     expect(world.open().key).not.toBe(old.key);
     held.release();
     await expect(linked).resolves.toBeNull();
@@ -396,7 +391,7 @@ describe('withContracts: no result', () => {
     const old = world.open();
 
     world.session.select(world.betaId);
-    await settleAll();
+    await nextTask();
     const run = vi.fn();
 
     await expect(old.contracts.withContracts(run)).resolves.toBeNull();

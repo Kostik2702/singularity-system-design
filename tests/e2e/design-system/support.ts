@@ -2,9 +2,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import type { ThemeChoice } from '@tests/e2e/shared/types';
 
-export type Theme = 'dark' | 'light';
-export const THEMES: readonly Theme[] = ['dark', 'light'];
+export const THEMES: readonly ThemeChoice[] = ['dark', 'light'];
 
 /** Written by hand: a component missing from the gallery must fail the tests. */
 export const COMPONENTS = [
@@ -39,13 +39,13 @@ export function item(page: Page, label: string): Locator {
 }
 
 /** The theme is switched with the gallery's own button, as a user does it. */
-export async function openGallery(page: Page, theme: Theme): Promise<void> {
+export async function openGallery(page: Page, theme: ThemeChoice): Promise<void> {
   await page.goto('/?gallery');
   await expect(page.locator('[data-gallery-item]').first()).toBeVisible();
   const switcher = page.getByTestId('gallery-theme');
   // The gallery does not set data-theme by itself, and choosing the chosen value raises no event, so it goes there and
   // back.
-  const other: Theme = theme === 'dark' ? 'light' : 'dark';
+  const other: ThemeChoice = theme === 'dark' ? 'light' : 'dark';
 
   await switcher.getByRole('radio', { name: other }).click();
   await switcher.getByRole('radio', { name: theme }).click();
@@ -56,7 +56,7 @@ export async function openGallery(page: Page, theme: Theme): Promise<void> {
 
 const harnessUrl = `/@fs${fileURLToPath(new URL('./live-harness.js', import.meta.url))}`;
 
-export async function openLive(page: Page, theme: Theme): Promise<void> {
+export async function openLive(page: Page, theme: ThemeChoice): Promise<void> {
   await openGallery(page, theme);
   await page.evaluate(async (url) => {
     const importedModule = await import(/* @vite-ignore */ url);
@@ -176,7 +176,7 @@ export async function outlineVisible(element: Locator): Promise<boolean> {
 export const TABBABLE_SELECTOR =
   'button:not([disabled]):not([role="radio"]), input:not([disabled]), textarea:not([disabled]), [role="switch"]:not([disabled]), [role="combobox"]:not([disabled])';
 
-export async function forceColors(page: Page, theme: Theme): Promise<void> {
+export async function forceColors(page: Page, theme: ThemeChoice): Promise<void> {
   await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
   expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
 }

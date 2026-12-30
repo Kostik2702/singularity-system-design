@@ -9,12 +9,18 @@ import type { Platform } from '@/common/types/app/platform';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorProvider } from '@/editor';
-import { SETTINGS_DIR, SETTINGS_PATH, makePlatform } from '@/features/app-context/test-support';
+import {
+  SETTINGS_DIR,
+  SETTINGS_PATH,
+  makePlatform,
+  saveStatusState,
+} from '@/features/app-context/test-support';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';
 import { setLanguage } from '@/i18n';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import { Tap, ok } from '@tests/storage/stale-project/support';
+import type { Language } from '@/common/types/i18n/languages';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
@@ -42,7 +48,6 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-type Language = 'ru' | 'en' | 'uk';
 const CLOSE: Record<Language, string> = { ru: 'Закрыть', en: 'Dismiss', uk: 'Закрити' };
 
 /** What one schema file holds besides two nodes and an edge. */
@@ -262,10 +267,6 @@ function move() {
   });
 }
 
-function status() {
-  return screen.getByTestId('save-status').dataset['state'];
-}
-
 async function leave(stage: Stage) {
   await stage.user.click(screen.getByTestId('btn-back'));
   await screen.findAllByTestId('project-row');
@@ -378,7 +379,7 @@ describe('S-2 other actions do not wipe the bar', () => {
     stage.tap.break('writeBytes', '.json');
     move();
     await stage.user.keyboard('{Control>}s{/Control}');
-    await waitFor(() => expect(status()).toBe('error'));
+    await waitFor(() => expect(saveStatusState()).toBe('error'));
     stands();
     expect(red().join()).toContain('Не удалось сохранить');
   });
@@ -550,7 +551,7 @@ it.each([true, false])(
     const before = await stage.inner.readText(stage.paths['X']!);
 
     await close(stage, RECORDS);
-    expect(status()).toBe('saved');
+    expect(saveStatusState()).toBe('saved');
     const undo = screen.getByTestId('btn-undo');
 
     expect(
@@ -578,7 +579,7 @@ it.each(['a node is moved and saved', 'X is renamed, no edits'])(
     if (isMoved) {
       move();
       await stage.user.keyboard('{Control>}s{/Control}');
-      await waitFor(() => expect(status()).toBe('saved'));
+      await waitFor(() => expect(saveStatusState()).toBe('saved'));
     } else {
       await rename(stage, 'X', 'X2');
     }

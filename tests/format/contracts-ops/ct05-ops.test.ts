@@ -29,43 +29,16 @@ import {
   syncContractCounts,
   usageCount,
 } from '@/model/contracts';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import type { ContractAddress } from '@/common/types/editor/contract-commands';
+import { seededRandom } from '@/model/fixtures-random';
+import { createNode, createEdgeBetween } from '@/model/fixtures-graph';
+import { byCodeUnits } from '@tests/fixtures/compare';
 
 enablePatches();
 
-type Raw = Record<string, unknown>;
-
-function nodeOf(id: string, type: string) {
-  return { id, type, name: id };
-}
-
-interface Ends {
-  from: string;
-  to: string;
-}
-
-function edgeOf(id: string, { from, to }: Ends, type = 'async') {
-  return {
-    id,
-    type,
-    from: { node: from },
-    to: { node: to },
-  };
-}
-
 function graphOf(nodes: unknown[], edges: unknown[]) {
   return { nodes, edges } as unknown as SchemaGraph;
-}
-
-function byCodeUnits(left: string, right: string) {
-  if (left < right) {
-    return -1;
-  }
-
-  if (left > right) {
-    return 1;
-  }
-
-  return 0;
 }
 
 /** the canonical file text: edges by id in code-unit order, other keys keep their order */
@@ -144,12 +117,12 @@ function rejects(op: ContractsOperation, { doc, graph, args }: Call, code: strin
   expect(plain).toEqual(doc);
 }
 
-function file(edges: Record<string, unknown[]>, extra: Raw = {}): ContractsFile {
+function file(edges: Record<string, unknown[]>, extra: RawRecord = {}): ContractsFile {
   return { formatVersion: 1, schemaId: 's1', edges, ...extra } as ContractsFile;
 }
 
 function getList(doc: ContractsFile, edgeId: string) {
-  return doc.edges[edgeId] as Raw[];
+  return doc.edges[edgeId] as RawRecord[];
 }
 
 function byId(doc: ContractsFile, edgeId: string, id: string) {
@@ -159,26 +132,26 @@ function byId(doc: ContractsFile, edgeId: string, id: string) {
 describe('A contractEntry (FR-03, FR-04, FR-75, FR-76)', () => {
   const graph = graphOf(
     [
-      nodeOf('s1', 'service'),
-      nodeOf('s2', 'service'),
-      nodeOf('s3', 'service'),
-      nodeOf('q', 'queue'),
-      nodeOf('q2', 'queue'),
-      nodeOf('n', 'note'),
+      createNode('s1', 'service'),
+      createNode('s2', 'service'),
+      createNode('s3', 'service'),
+      createNode('q', 'queue'),
+      createNode('q2', 'queue'),
+      createNode('n', 'note'),
     ],
     [
-      { ...edgeOf('e1', { from: 's1', to: 'q' }), contractCount: 3 },
-      edgeOf('e2', { from: 'q', to: 's2' }),
-      edgeOf('e3', { from: 's2', to: 'q' }),
-      edgeOf('h1', { from: 's1', to: 'q' }, 'http'),
-      edgeOf('x1', { from: 's1', to: 's2' }),
-      edgeOf('x2', { from: 's2', to: 's3' }),
-      edgeOf('loop', { from: 's1', to: 's1' }),
-      edgeOf('qloop', { from: 'q', to: 'q' }),
-      edgeOf('qq', { from: 'q', to: 'q2' }),
-      edgeOf('s1q', { from: 's1', to: 'q' }),
-      edgeOf('back', { from: 'q', to: 's1' }),
-      edgeOf('unk', { from: 's1', to: 's2' }, 'mystery'),
+      { ...createEdgeBetween('e1', 'async', { from: 's1', to: 'q' }), contractCount: 3 },
+      createEdgeBetween('e2', 'async', { from: 'q', to: 's2' }),
+      createEdgeBetween('e3', 'async', { from: 's2', to: 'q' }),
+      createEdgeBetween('h1', 'http', { from: 's1', to: 'q' }),
+      createEdgeBetween('x1', 'async', { from: 's1', to: 's2' }),
+      createEdgeBetween('x2', 'async', { from: 's2', to: 's3' }),
+      createEdgeBetween('loop', 'async', { from: 's1', to: 's1' }),
+      createEdgeBetween('qloop', 'async', { from: 'q', to: 'q' }),
+      createEdgeBetween('qq', 'async', { from: 'q', to: 'q2' }),
+      createEdgeBetween('s1q', 'async', { from: 's1', to: 'q' }),
+      createEdgeBetween('back', 'async', { from: 'q', to: 's1' }),
+      createEdgeBetween('unk', 'mystery', { from: 's1', to: 's2' }),
     ],
   );
   const selection = (edges: string[], nodes: string[] = []) =>
@@ -281,20 +254,20 @@ describe('A contractEntry (FR-03, FR-04, FR-75, FR-76)', () => {
   });
 });
 
-type Edge = ReturnType<typeof edgeOf>;
+type Edge = ReturnType<typeof createEdgeBetween>;
 
 function everyEdgeBetweenFour() {
   const nodes = [
-    nodeOf('a', 'service'),
-    nodeOf('b', 'service'),
-    nodeOf('q1', 'queue'),
-    nodeOf('q2', 'queue'),
+    createNode('a', 'service'),
+    createNode('b', 'service'),
+    createNode('q1', 'queue'),
+    createNode('q2', 'queue'),
   ];
   const triples = nodes.flatMap((node) =>
     nodes.flatMap((target) => ['async', 'http'].map((edgeKind) => ({ node, target, edgeKind }))),
   );
   const edges = triples.map(({ node, target, edgeKind }, index) =>
-    edgeOf(`x${index}`, { from: node.id, to: target.id }, edgeKind),
+    createEdgeBetween(`x${index}`, edgeKind, { from: node.id, to: target.id }),
   );
 
   return { nodes, edges };
@@ -373,20 +346,20 @@ function comparePair(graph: SchemaGraph, [first, second]: [Edge, Edge]) {
 
 const queueGraph = graphOf(
   [
-    nodeOf('svc', 'service'),
-    nodeOf('bill', 'service'),
-    nodeOf('aud', 'service'),
-    nodeOf('Q', 'queue'),
-    nodeOf('Q2', 'queue'),
+    createNode('svc', 'service'),
+    createNode('bill', 'service'),
+    createNode('aud', 'service'),
+    createNode('Q', 'queue'),
+    createNode('Q2', 'queue'),
   ],
   [
-    edgeOf('e1', { from: 'svc', to: 'Q' }),
-    edgeOf('e2', { from: 'Q', to: 'bill' }),
-    edgeOf('e3', { from: 'aud', to: 'Q' }),
-    edgeOf('e4', { from: 'bill', to: 'Q' }),
-    edgeOf('o1', { from: 'svc', to: 'Q2' }),
-    edgeOf('h', { from: 'svc', to: 'bill' }, 'http'),
-    edgeOf('qq', { from: 'Q', to: 'Q2' }),
+    createEdgeBetween('e1', 'async', { from: 'svc', to: 'Q' }),
+    createEdgeBetween('e2', 'async', { from: 'Q', to: 'bill' }),
+    createEdgeBetween('e3', 'async', { from: 'aud', to: 'Q' }),
+    createEdgeBetween('e4', 'async', { from: 'bill', to: 'Q' }),
+    createEdgeBetween('o1', 'async', { from: 'svc', to: 'Q2' }),
+    createEdgeBetween('h', 'http', { from: 'svc', to: 'bill' }),
+    createEdgeBetween('qq', 'async', { from: 'Q', to: 'Q2' }),
   ],
 );
 
@@ -396,7 +369,7 @@ interface MessageHead {
   direction: string;
 }
 
-function messageContract({ id, name, direction }: MessageHead, extra: Raw = {}): Raw {
+function messageContract({ id, name, direction }: MessageHead, extra: RawRecord = {}): RawRecord {
   return {
     id,
     form: 'async',
@@ -475,7 +448,7 @@ function partIdsOfCopies(doc: ContractsFile) {
   ];
 
   return copies.map(([edgeId, id]) =>
-    (byId(doc, edgeId, id)['payload'] as Raw[]).map((part) => part['id']),
+    (byId(doc, edgeId, id)['payload'] as RawRecord[]).map((part) => part['id']),
   );
 }
 
@@ -623,7 +596,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
     );
 
     expect(byId(unknown.next, 'e3', 'm3')['x-unknown']).toEqual({ keep: [9] });
-    expect((byId(typed.next, 'e1', 'm1')['payload'] as Raw[])[0]!['type']).toBe('integer');
+    expect((byId(typed.next, 'e1', 'm1')['payload'] as RawRecord[])[0]!['type']).toBe('integer');
   });
 
   it('C5c: a part added to one copy appears in every copy of the group only', () => {
@@ -780,7 +753,7 @@ interface Titled {
   name: string;
 }
 
-function firstPublisher({ id, name }: Titled, channel = 'c', extra: Raw = {}) {
+function firstPublisher({ id, name }: Titled, channel = 'c', extra: RawRecord = {}) {
   return {
     id,
     form: 'async',
@@ -791,7 +764,7 @@ function firstPublisher({ id, name }: Titled, channel = 'c', extra: Raw = {}) {
   };
 }
 
-function secondPublisher({ id, name }: Titled, channel = 'c', extra: Raw = {}) {
+function secondPublisher({ id, name }: Titled, channel = 'c', extra: RawRecord = {}) {
   return {
     id,
     form: 'async',
@@ -802,7 +775,7 @@ function secondPublisher({ id, name }: Titled, channel = 'c', extra: Raw = {}) {
   };
 }
 
-function read2({ id, name }: Titled, channel = 'c', extra: Raw = {}) {
+function read2({ id, name }: Titled, channel = 'c', extra: RawRecord = {}) {
   return {
     id,
     form: 'async',
@@ -813,7 +786,7 @@ function read2({ id, name }: Titled, channel = 'c', extra: Raw = {}) {
   };
 }
 
-function read1({ id, name }: Titled, channel = 'c', extra: Raw = {}) {
+function read1({ id, name }: Titled, channel = 'c', extra: RawRecord = {}) {
   return {
     id,
     form: 'async',
@@ -855,11 +828,16 @@ function chainDoc(): ContractsFile {
 
 describe('D chainMessages (FR-77, FR-78, FR-81)', () => {
   const graph = graphOf(
-    [nodeOf('A', 'service'), nodeOf('B', 'service'), nodeOf('C', 'service'), nodeOf('Q', 'queue')],
     [
-      edgeOf('ab', { from: 'A', to: 'Q' }),
-      edgeOf('qb', { from: 'Q', to: 'B' }),
-      edgeOf('cq', { from: 'C', to: 'Q' }),
+      createNode('A', 'service'),
+      createNode('B', 'service'),
+      createNode('C', 'service'),
+      createNode('Q', 'queue'),
+    ],
+    [
+      createEdgeBetween('ab', 'async', { from: 'A', to: 'Q' }),
+      createEdgeBetween('qb', 'async', { from: 'Q', to: 'B' }),
+      createEdgeBetween('cq', 'async', { from: 'C', to: 'Q' }),
     ],
   );
 
@@ -893,17 +871,17 @@ describe('D chainMessages (FR-77, FR-78, FR-81)', () => {
 });
 
 const orderGraph = graphOf(
-  [nodeOf('s', 'service'), nodeOf('t', 'service'), nodeOf('Q', 'queue')],
+  [createNode('s', 'service'), createNode('t', 'service'), createNode('Q', 'queue')],
   [
-    edgeOf('e', { from: 's', to: 't' }, 'http'),
-    edgeOf('f', { from: 's', to: 't' }, 'async'),
-    edgeOf('pq', { from: 's', to: 'Q' }),
-    edgeOf('rq', { from: 'Q', to: 't' }),
-    edgeOf('ü-ключ', { from: 's', to: 't' }, 'generic'),
+    createEdgeBetween('e', 'http', { from: 's', to: 't' }),
+    createEdgeBetween('f', 'async', { from: 's', to: 't' }),
+    createEdgeBetween('pq', 'async', { from: 's', to: 'Q' }),
+    createEdgeBetween('rq', 'async', { from: 'Q', to: 't' }),
+    createEdgeBetween('ü-ключ', 'generic', { from: 's', to: 't' }),
   ],
 );
 
-function http(id: string, extra: Raw = {}): Raw {
+function http(id: string, extra: RawRecord = {}): RawRecord {
   return {
     id,
     form: 'http',
@@ -952,12 +930,12 @@ function opDoc(): ContractsFile {
   );
 }
 
-function idsOf(list: Raw[]) {
+function idsOf(list: RawRecord[]) {
   return list.map((item) => item['id']);
 }
 
 function responsesOf(doc: ContractsFile) {
-  return byId(doc, 'e', 'c1')['responses'] as Raw[];
+  return byId(doc, 'e', 'c1')['responses'] as RawRecord[];
 }
 
 function setIn(
@@ -1042,7 +1020,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
     });
     const soap = setIn(doc, 'c2', { path: ['op'], value: 'Pong' });
 
-    expect((byId(part, 'e', 'c1')['responses'] as Raw[])[1]!['description']).toBe('Not here');
+    expect((byId(part, 'e', 'c1')['responses'] as RawRecord[])[1]!['description']).toBe('Not here');
     expect(byId(soap, 'e', 'c2')).toEqual({ id: 'c2', form: 'soap', op: 'Pong' });
   });
 
@@ -1068,7 +1046,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
 
     rejects(setContractValue, { doc: opDoc(), graph: orderGraph, args }, code);
 
-    expect(({} as Raw)['polluted']).toBeUndefined();
+    expect(({} as RawRecord)['polluted']).toBeUndefined();
   });
   it('setContractValue "" on a required text key (http path) keeps the key with ""', () => {
     const doc = opDoc();
@@ -1351,40 +1329,26 @@ describe('F syncContractCounts, G dropOrphans', () => {
   });
 });
 
-function seededRandom(seed: number) {
-  let state = seed >>> 0;
-
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = state;
-
-    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const payGraph = graphOf(
   [
-    nodeOf('S1', 'service'),
-    nodeOf('S2', 'service'),
-    nodeOf('S3', 'service'),
-    nodeOf('Q1', 'queue'),
-    nodeOf('Q2', 'queue'),
-    nodeOf('X', 'mystery'),
+    createNode('S1', 'service'),
+    createNode('S2', 'service'),
+    createNode('S3', 'service'),
+    createNode('Q1', 'queue'),
+    createNode('Q2', 'queue'),
+    createNode('X', 'mystery'),
   ],
   [
-    edgeOf('a', { from: 'S1', to: 'Q1' }),
-    edgeOf('b', { from: 'Q1', to: 'S2' }),
-    edgeOf('c', { from: 'S3', to: 'Q1' }),
-    edgeOf('d', { from: 'S1', to: 'Q2' }),
-    edgeOf('e', { from: 'S1', to: 'S2' }, 'http'),
-    edgeOf('loop', { from: 'S2', to: 'S2' }),
-    edgeOf('qq', { from: 'Q1', to: 'Q2' }),
-    edgeOf('h', { from: 'X', to: 'Q1' }, 'http'),
-    edgeOf('Юникод-𝒜', { from: 'Q1', to: 'S3' }),
-    edgeOf('empty', { from: 'S1', to: 'S3' }),
+    createEdgeBetween('a', 'async', { from: 'S1', to: 'Q1' }),
+    createEdgeBetween('b', 'async', { from: 'Q1', to: 'S2' }),
+    createEdgeBetween('c', 'async', { from: 'S3', to: 'Q1' }),
+    createEdgeBetween('d', 'async', { from: 'S1', to: 'Q2' }),
+    createEdgeBetween('e', 'http', { from: 'S1', to: 'S2' }),
+    createEdgeBetween('loop', 'async', { from: 'S2', to: 'S2' }),
+    createEdgeBetween('qq', 'async', { from: 'Q1', to: 'Q2' }),
+    createEdgeBetween('h', 'http', { from: 'X', to: 'Q1' }),
+    createEdgeBetween('Юникод-𝒜', 'async', { from: 'Q1', to: 'S3' }),
+    createEdgeBetween('empty', 'async', { from: 'S1', to: 'S3' }),
   ],
 );
 const QUEUES = ['Q1', 'Q2'];
@@ -1417,13 +1381,8 @@ interface Target {
 interface Step {
   kind: string;
   op: ContractsOperation;
-  args: Raw;
+  args: RawRecord;
   target: Target;
-}
-
-interface CopyRef {
-  edgeId: string;
-  contractId: string;
 }
 
 type Group = ReturnType<typeof queueMessages>[number];
@@ -1463,8 +1422,8 @@ const KINDS = [
 ];
 const EDGE_IDS = payGraph.edges.map((edge) => edge.id).concat(['orphan']);
 
-function makeMessage({ random, pick, newId }: World): Raw {
-  const message: Raw = {
+function makeMessage({ random, pick, newId }: World): RawRecord {
+  const message: RawRecord = {
     id: newId(),
     form: 'async',
     name: pick(NAMES),
@@ -1491,7 +1450,7 @@ function makeMessage({ random, pick, newId }: World): Raw {
   return message;
 }
 
-function editorWith(world: World): Raw {
+function editorWith(world: World): RawRecord {
   if (world.random() < 0.7) {
     return makeMessage(world);
   }
@@ -1561,8 +1520,8 @@ function pickTarget(world: World): Target {
   };
 }
 
-function addArgs(world: World, { contractId, isPicked }: Target): Raw {
-  const args: Raw = { edgeId: world.pick(EDGE_IDS), contract: editorWith(world) };
+function addArgs(world: World, { contractId, isPicked }: Target): RawRecord {
+  const args: RawRecord = { edgeId: world.pick(EDGE_IDS), contract: editorWith(world) };
   const isPlaced = world.random() < 0.3 && isPicked;
 
   if (isPlaced) {
@@ -1584,7 +1543,7 @@ function valueFor({ random, pick }: World, path: unknown[]) {
   return pick(TEXTS);
 }
 
-function setArgs(world: World, { edgeId, contractId }: Target): Raw {
+function setArgs(world: World, { edgeId, contractId }: Target): RawRecord {
   const path = world.pick(PATHS);
 
   return { edgeId, contractId, path, value: valueFor(world, path) };
@@ -1592,7 +1551,7 @@ function setArgs(world: World, { edgeId, contractId }: Target): Raw {
 
 interface Builder {
   op: unknown;
-  args: (world: World, target: Target) => Raw;
+  args: (world: World, target: Target) => RawRecord;
 }
 
 const BUILDERS: Record<string, Builder> = {
@@ -1665,17 +1624,17 @@ function nextStep(world: World): Step {
   return { kind, op: builder.op as ContractsOperation, args: builder.args(world, target), target };
 }
 
-function isCopyOf(copy: CopyRef, { edgeId, contractId }: CopyRef): boolean {
+function isCopyOf(copy: ContractAddress, { edgeId, contractId }: ContractAddress): boolean {
   return copy.edgeId === edgeId && copy.contractId === contractId;
 }
 
-function groupHolding(doc: ContractsFile, target: CopyRef): Group | undefined {
+function groupHolding(doc: ContractsFile, target: ContractAddress): Group | undefined {
   const groups = QUEUES.flatMap((queue) => queueMessages(payGraph, doc, queue));
 
   return groups.find((group) => group.copies.some((copy) => isCopyOf(copy, target)));
 }
 
-function copySet(group: { copies: readonly CopyRef[] }): string[] {
+function copySet(group: { copies: readonly ContractAddress[] }): string[] {
   return group.copies.map((copy) => `${copy.edgeId}/${copy.contractId}`);
 }
 
@@ -1755,7 +1714,7 @@ function expectInScope(world: World, { step, result, before }: Played): void {
 }
 
 /** A message without the keys a copy keeps to itself, name and channel included in what is left. */
-function sharedContent(doc: ContractsFile, { edgeId, contractId }: CopyRef): string {
+function sharedContent(doc: ContractsFile, { edgeId, contractId }: ContractAddress): string {
   const raw = { ...getList(doc, edgeId).find((contract) => contract['id'] === contractId)! };
   const ownKeys = QUEUE_OWN_KEYS.filter((key) => key !== 'name' && key !== 'channel');
 
@@ -1783,7 +1742,7 @@ function isThroughQueue(edge: (typeof payGraph.edges)[number], queue: string): b
 function messageCount(doc: ContractsFile, queue: string): number {
   const contracts = payGraph.edges
     .filter((edge) => isThroughQueue(edge, queue))
-    .flatMap((edge) => (doc.edges[edge.id] ?? []) as Raw[]);
+    .flatMap((edge) => (doc.edges[edge.id] ?? []) as RawRecord[]);
 
   return contracts.filter(
     (contract) => contract['form'] === 'async' && contract['direction'] !== undefined,

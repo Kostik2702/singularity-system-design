@@ -14,6 +14,7 @@ import {
   without,
 } from './support';
 import type { Window, World } from './support';
+import { dropSchemaXEntry } from './edits';
 
 const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
 const TWO = 'schemas/x-2.json';
@@ -77,14 +78,10 @@ const COLUMNS = ['entry', 'lost', 'taken', 'absent', 'broken', 'shared'] as cons
 
 type Column = (typeof COLUMNS)[number];
 
-function lose(world: World) {
-  return world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
-}
-
 /** What project.json says. */
 const MANIFESTS: Record<Column | 'future', Record<string, Arrange>> = {
   entry: { 'the entry is there': async () => {} },
-  lost: { 'the entry is gone': lose },
+  lost: { 'the entry is gone': dropSchemaXEntry },
   taken: {
     'the path is of Q': (world) =>
       world.edit((all) =>
@@ -587,7 +584,7 @@ it.each<[string, string, string]>([
   const world = await memoryWorld();
   const one = await world.open();
 
-  await lose(world);
+  await dropSchemaXEntry(world);
   await world.remove(SCHEMA_X.file);
   await world.put(CONTRACTS_PATH_X, contracts);
   const before = await world.snap();

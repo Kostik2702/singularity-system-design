@@ -1,4 +1,5 @@
-import { act } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type {
   AppContextValue,
   SaveSettingsResult,
@@ -8,6 +9,7 @@ import type { Settings } from '@/common/types/storage/settings';
 import { PLATFORM_KIND } from '@/common/constants/features/platform-kind';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { DEFAULT_SETTINGS } from '@/storage/settings';
+import type { EditorStore } from '@/common/types/editor/store';
 
 export const FAKE_PROJECTS_ROOT = '/projects';
 
@@ -104,4 +106,36 @@ export async function drain() {
 /** `drain` for a test that renders: the updates it lets through are inside `act`. */
 export function drainInAct() {
   return act(drain);
+}
+
+export interface TestCloseEvent {
+  preventDefault(): void;
+  isPreventDefault(): boolean;
+}
+
+export type TestUser = ReturnType<typeof userEvent.setup>;
+
+export function buttonByName(name: string) {
+  return screen.getByRole('button', { name });
+}
+
+export function withinStatus() {
+  return within(screen.getByRole('status'));
+}
+
+export function saveStatusState() {
+  return screen.getByTestId('save-status').dataset['state'];
+}
+
+/** Lets the zero timers of the closing window and of the screen run. */
+export function settleTimersInAct() {
+  return act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+}
+
+export function undoInAct(store: EditorStore) {
+  act(() => store.getState().undo());
+}
+
+export function redoInAct(store: EditorStore) {
+  act(() => store.getState().redo());
 }

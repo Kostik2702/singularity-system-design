@@ -1,14 +1,11 @@
 // How long a creation or a renaming waits for the release of the button.
 // The clock is not real: 5 s is far over the limit of a press without a move (1 s).
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { advanceTime } from '@/storage/testing/tasks';
 import { guardOf } from './move';
 import { edited } from './stage';
 import { MOVED_PLACE, SCHEMA_X, busy, listed, mouse, openName, place, shift } from './create-edit';
 import type { Stage } from './create-edit';
-
-function pass(ms: number) {
-  return vi.advanceTimersByTimeAsync(ms);
-}
 
 /** A move of the last press of a test must not reach the next one. */
 afterEach(() => {
@@ -23,7 +20,7 @@ async function pressed(act: (stage: Stage) => Promise<unknown>) {
   mouse.press();
   const done = act(stage);
 
-  await pass(20);
+  await advanceTime(20);
   mouse.move();
 
   return { stage, done };
@@ -34,13 +31,13 @@ function create(stage: Stage) {
 }
 
 async function waits(stage: Stage) {
-  await pass(5000);
+  await advanceTime(5000);
   expect(busy(stage)).toBe(true);
   expect(openName(stage)).toBe('x');
 }
 
 async function ended(stage: Stage, done: Promise<unknown>) {
-  await pass(50);
+  await advanceTime(50);
   expect(busy(stage)).toBe(false);
   expect(await done).toEqual({ ok: true });
   expect(openName(stage)).toBe('new');
@@ -68,7 +65,7 @@ describe('S-3 the release is lost after a move', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     const renaming = stage.session.rename(SCHEMA_X.id, 'renamed');
 
-    await pass(0);
+    await advanceTime(0);
     expect(busy(stage)).toBe(false);
     expect(await renaming).toEqual({ ok: true });
   });
@@ -124,7 +121,7 @@ describe('several pointers: the release is told by the pointer of the latest pre
     await waits(stage);
     shift(stage);
     mouse.release();
-    await pass(50);
+    await advanceTime(50);
     expect(busy(stage)).toBe(false);
     expect(await done).toEqual({ ok: true });
     expect(openName(stage)).toBe('x');
@@ -137,7 +134,7 @@ describe('several pointers: the release is told by the pointer of the latest pre
     vi.useFakeTimers();
     pointer('pointerdown', 7, 1);
     pointer('pointerup', 7, 0);
-    await pass(20);
+    await advanceTime(20);
     pointer('pointerdown', 8, 1);
     const done = create(stage);
 
@@ -153,10 +150,10 @@ it('S-17 a renaming waits in the same way, the name is written once', async () =
     stage.session.rename(SCHEMA_X.id, 'renamed'),
   );
 
-  await pass(5000);
+  await advanceTime(5000);
   expect(busy(scene)).toBe(true);
   mouse.move(0);
-  await pass(50);
+  await advanceTime(50);
   expect(busy(scene)).toBe(false);
   expect(await done).toEqual({ ok: true });
   expect(await listed(scene)).toContain('renamed');
@@ -170,9 +167,9 @@ it('a press without a move is waited for no longer than 1 s', async () => {
   mouse.press();
   const done = create(stage);
 
-  await pass(950);
+  await advanceTime(950);
   expect(busy(stage)).toBe(true);
-  await pass(100);
+  await advanceTime(100);
   await ended(stage, done);
 });
 
@@ -181,15 +178,15 @@ it('the window is closed while a long drag is waited for: the question of the wi
   const { guard, close } = guardOf(stage);
   const closing = close();
 
-  await pass(4000);
+  await advanceTime(4000);
   expect(guard.getState().open).toBe(false);
-  await pass(1500);
+  await advanceTime(1500);
   expect(guard.getState().open).toBe(true);
   guard.answer('cancel');
-  await pass(50);
+  await advanceTime(50);
   shift(stage);
   mouse.release();
-  await pass(50);
+  await advanceTime(50);
   // the shift is not saved: now it is the usual question of the window
   expect(guard.getState()).toMatchObject({ open: true, error: null });
   guard.answer('cancel');

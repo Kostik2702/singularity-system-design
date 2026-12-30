@@ -11,7 +11,9 @@ import { openProject } from '@/storage/projects';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { runExport } from '@/features/export/export-files';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
-import { ok, reverse, settle, until, createWorld, type World } from './support';
+import { nextTask } from '@/storage/testing/tasks';
+import { unwrap } from '@/storage/testing/results';
+import { reverse, until, createWorld, type World } from './support';
 
 beforeAll(() => initI18n('en'));
 
@@ -60,7 +62,7 @@ const sheets: SheetRenderer = { png: async () => new Uint8Array([1]), svg: async
 /** A fresh session over the project as it lies on disk (a new adapter: nothing is shared with the first one). */
 async function reopen(world: World) {
   const adapter = new NodeFsAdapter();
-  const project = ok(await openProject(adapter, world.dir));
+  const project = unwrap(await openProject(adapter, world.dir));
   const session = createProjectSession({
     storage: adapter,
     initial: project,
@@ -69,7 +71,7 @@ async function reopen(world: World) {
   });
 
   session.start();
-  await settle();
+  await nextTask();
   await until(() => expect(session.getSnapshot().session?.schemaId).toBe(world.id));
 
   return { adapter, project, open: () => session.getSnapshot().session! };

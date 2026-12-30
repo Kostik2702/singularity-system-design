@@ -30,11 +30,11 @@ import {
   TempDisk,
   CONTRACTS_PATH_X,
   CONTRACTS_PATH_Y,
-  calm,
   folder,
   putProject,
   toJsonText,
 } from './reopen/support';
+import { settleScreen } from './settle';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
@@ -80,10 +80,6 @@ const EDGES = [
   ['e_2', 'async', 'n_api', 'n_jobs'],
   ['e_3', 'async', 'n_jobs', 'n_worker'],
 ] as const;
-
-function settle() {
-  return act(() => calm());
-}
 
 function manifestOf(disk: TempDisk) {
   return folder(disk.inner, DIR).manifest();
@@ -172,7 +168,7 @@ async function openApplication({ autosave = true, record = OLD, contracts }: Giv
     expect(item().dataset['active']).toBe('true');
     expect(probe.store!.getState().schema.id).toBe(CONTRACTS_PATH_X.id);
   });
-  await settle();
+  await settleScreen();
 
   return disk;
 }
@@ -184,7 +180,7 @@ async function typeName() {
 
   await userEvent.clear(field);
   await userEvent.type(field, `${NEW}{Enter}`);
-  await settle();
+  await settleScreen();
 }
 
 async function rename(disk: TempDisk) {
@@ -216,7 +212,7 @@ async function enter(edges: string[] = ['e_1']) {
   act(() => probe.store!.getState().select({ nodes: [], edges }));
   await userEvent.click(await screen.findByTestId('contracts-entry'));
   await screen.findByTestId('contracts-view');
-  await settle();
+  await settleScreen();
 }
 
 async function openContract() {
@@ -275,7 +271,7 @@ describe('S-3 the name in the file or in the field differs from the record', () 
     expect(field.value, 'the refused name stays in the field').toBe(NEW);
     fireEvent.keyDown(field, { key: 'Escape' });
     disk.mend();
-    await settle();
+    await settleScreen();
     expect(await recordName(disk)).toBe(OLD);
     expect(sheetSays(OLD)).toEqual({ bar: true, stamp: true });
     await enter();
@@ -303,7 +299,7 @@ describe('S-4 a rename does not become an edit of the sheet', () => {
     expect(written, 'the rename itself is seen by the count').toBeGreaterThan(0);
     await enter();
     await backToSheet(path()[1]!);
-    await settle();
+    await settleScreen();
     const state = () => {
       const { canUndo, isDirty } = probe.store!.getState();
 
@@ -407,7 +403,7 @@ describe('S-7 the name was changed in project.json from outside', () => {
         '/edited',
       ),
     );
-    await settle();
+    await settleScreen();
 
     expect(path()[1]).toBe(NEW);
     expect(nav().textContent).not.toContain(OLD);

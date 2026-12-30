@@ -1,8 +1,12 @@
 /// <reference lib="dom" />
 // The world and gestures of create-gesture.spec.ts and rename-gesture.spec.ts: X is open, Y is second, Z gets created.
 import { expect, type Page } from '@playwright/test';
-import { blank, nodes, type NodeType } from '@tests/e2e/editor/support';
-import { http, openWorld, viewOf } from '@tests/e2e/contracts/support/world';
+import { blank, nodes, type NodeType, nameField } from '@tests/e2e/editor/support';
+import { openWorld, viewOf } from '@tests/e2e/contracts/support/world';
+import type { Point } from '@/common/types/canvas/point';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { anyDialog, diagramNameField } from '@tests/e2e/shared/locators';
+import { centreOfBox } from '@tests/e2e/shared/geometry';
 import { expectState, nodeByName, reloadAndReopen, setAutosave, byTestId } from './support';
 
 export const DIAGRAM_ONE = 'Diagram 1';
@@ -15,10 +19,6 @@ export const SPEEDS = [
   ['быстро', 0],
   ['медленно', SLOW],
 ] as const;
-export interface Point {
-  x: number;
-  y: number;
-}
 export interface Sheet {
   nodes: { id: string; type: string; name: string }[];
   edges: { from: { node: string }; to: { node: string } }[];
@@ -29,18 +29,6 @@ export function getPaletteItem(page: Page, type: NodeType) {
   return page.locator(`[data-testid=palette-item][data-node-type=${type}]`);
 }
 
-export function field(page: Page) {
-  return page.getByRole('textbox', { name: 'Diagram name' });
-}
-
-export function inspectorName(page: Page) {
-  return byTestId(page, 'inspector-name');
-}
-
-export function dialogs(page: Page) {
-  return page.getByRole('dialog');
-}
-
 export function column(page: Page) {
   return page.locator('aside').first();
 }
@@ -49,15 +37,8 @@ export function pause(page: Page, ms: number) {
   return page.evaluate((wait) => new Promise((done) => setTimeout(done, wait)), ms);
 }
 
-export function middle(box: { x: number; y: number; width: number; height: number }): Point {
-  return {
-    x: box.x + box.width / 2,
-    y: box.y + box.height / 2,
-  };
-}
-
 export async function centre(page: Page, of: ReturnType<typeof getPaletteItem>): Promise<Point> {
-  return middle((await of.boundingBox())!);
+  return centreOfBox((await of.boundingBox())!);
 }
 
 /** An empty point of the sheet, away from the stamp and both nodes of X. */
@@ -193,7 +174,7 @@ export async function start(
       at.data = btoa(JSON.stringify(manifest));
       sessionStorage.setItem(key, JSON.stringify(snap));
     },
-    [options.total ?? 2, options.hasContract ? http('c_1') : null] as const,
+    [options.total ?? 2, options.hasContract ? createHttpEntry('c_1') : null] as const,
   );
   await reloadAndReopen(page);
   await expect(byTestId(page, 'schema-item')).toHaveCount(options.total ?? 2);
@@ -204,8 +185,8 @@ export async function start(
 
 export async function plus(page: Page, name = DIAGRAM_THREE): Promise<void> {
   await byTestId(page, 'create-schema').click();
-  await expect(field(page)).toBeFocused();
-  await expect(field(page)).toHaveValue(name);
+  await expect(diagramNameField(page)).toBeFocused();
+  await expect(diagramNameField(page)).toHaveValue(name);
 }
 
 export async function shiftAlpha(page: Page): Promise<void> {
@@ -287,14 +268,14 @@ export async function link(page: Page, to: 'точка' | 'тело' | 'пуст
 }
 
 export async function typeInName(page: Page, text = 'abc'): Promise<void> {
-  await inspectorName(page).click();
+  await nameField(page).click();
   await page.keyboard.press('End');
   await page.keyboard.type(text);
 }
 
 export async function selectAlpha(page: Page) {
   await nodeByName(page, 'Alpha').click();
-  await expect(inspectorName(page)).toHaveValue('Alpha');
+  await expect(nameField(page)).toHaveValue('Alpha');
 }
 
 export async function ended(
@@ -303,7 +284,7 @@ export async function ended(
   list = [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
 ): Promise<void> {
   await expect.poll(() => openName(page), { timeout: 10_000 }).toBe(name);
-  await expect(field(page)).toHaveCount(0);
+  await expect(diagramNameField(page)).toHaveCount(0);
   await expect.poll(async () => (await disk(page)).names, { timeout: 10_000 }).toEqual(list);
   await expect
     .poll(async () =>
@@ -323,13 +304,13 @@ export async function nodesOfSheet(
 }
 
 export async function usable(page: Page): Promise<void> {
-  await expect(dialogs(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
   await expect(page.locator('main [inert]')).toHaveCount(0);
   await blank(page);
   await byTestId(page, 'create-schema').click();
-  await expect(field(page)).toBeFocused();
+  await expect(diagramNameField(page)).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(field(page)).toHaveCount(0);
+  await expect(diagramNameField(page)).toHaveCount(0);
 }
 
 export async function under(page: Page, type: NodeType, at: Point): Promise<void> {

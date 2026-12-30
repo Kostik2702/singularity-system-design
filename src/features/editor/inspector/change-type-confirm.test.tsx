@@ -8,9 +8,8 @@ import { createEditorStore } from '@/editor';
 import { initI18n } from '@/i18n';
 import { blankSchema } from '@/model/fixtures';
 import { shortcutFor } from '@/features/editor/screen/shortcuts';
+import { ignoreCall } from '@/features/editor/test-support';
 import { Inspector } from './inspector';
-
-function ignore() {}
 
 // jsdom has none of these, and the Radix Select calls them
 beforeAll(() => {
@@ -60,9 +59,9 @@ function Harness({ store, id }: { store: EditorStore; id: string }) {
       schema={state.schema}
       selection={{ nodes: [id], edges: [] }}
       onUpdateNode={(nodeId, patch) => state.dispatch({ type: 'updateNode', id: nodeId, patch })}
-      onUpdateEdge={ignore}
-      onDelete={ignore}
-      onSelect={ignore}
+      onUpdateEdge={ignoreCall}
+      onDelete={ignoreCall}
+      onSelect={ignoreCall}
     />
   );
 }

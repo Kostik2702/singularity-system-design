@@ -4,6 +4,7 @@
 import { expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { contractsFileOf, saveContracts } from '@/storage/projects';
+import { latin } from '@tests/storage/other-branch/support';
 import { SCHEMA_X, SCHEMA_Z, at, contractsOf, memoryWorld, toJsonText } from './support';
 import type { World } from './support';
 
@@ -24,10 +25,6 @@ function lying(edges: object = { e_9: list('c_9') }, more: object = {}) {
 }
 
 const MINE = contractsOf(SCHEMA_X.id, '/mine');
-
-function latin(content: string) {
-  return Buffer.from(content, 'utf8').toString('latin1');
-}
 
 async function write(
   world: World,

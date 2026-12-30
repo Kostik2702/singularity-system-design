@@ -1,7 +1,14 @@
 // After an undo both files must be byte-equal to the state before. See docs/code/testing.md, "tests/e2e/contracts:
 // undo".
 import { expect, test, type Page } from '@playwright/test';
-import { nodeByName, selectNode, setName, setType, byTestId } from '@tests/e2e/editor/support';
+import {
+  nodeByName,
+  selectNode,
+  setName,
+  setType,
+  byTestId,
+  visibleUndoButton,
+} from '@tests/e2e/editor/support';
 import {
   PROFILE,
   TOKEN,
@@ -16,15 +23,8 @@ import {
   tokenWorld,
   type UnknownRecord,
 } from '@tests/fixtures/contracts/two-files';
-import {
-  enterContracts,
-  fileText,
-  http,
-  openWorld,
-  selectEdge,
-  visibleUndoButton,
-  type World,
-} from './support/world';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { enterContracts, fileText, openWorld, selectEdge, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 
@@ -35,9 +35,9 @@ function backToSchema(page: Page) {
 const FIVE: UnknownRecord[] = [
   TOKEN,
   PROFILE,
-  http('c_3', { title: 'Logout', method: 'POST', path: '/logout' }),
-  http('c_4', { title: 'Refresh', method: 'POST', path: '/oauth/refresh' }),
-  http('c_5', { title: 'Keys', method: 'GET', path: '/.well-known/jwks.json' }),
+  createHttpEntry('c_3', { title: 'Logout', method: 'POST', path: '/logout' }),
+  createHttpEntry('c_4', { title: 'Refresh', method: 'POST', path: '/oauth/refresh' }),
+  createHttpEntry('c_5', { title: 'Keys', method: 'GET', path: '/.well-known/jwks.json' }),
 ];
 
 /** The app itself rewrites both files first, or "before" would be the text of the test and not of the serializer. */

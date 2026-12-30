@@ -4,18 +4,18 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { blockOf, editor, REDO, rows, saved, UNDO } from '@tests/fixtures/contracts/two-files';
 import { byTestId } from '@tests/e2e/editor/support';
+import { createStringField, createHttpEntry } from '@/model/fixtures-contracts';
+import { buttonNamed } from '@tests/e2e/shared/locators';
 import {
   AUTH_WORLD,
   clickEdge,
   enterContracts,
-  http,
   openWorld,
   QUEUE_WORLD,
   selectEdge,
   setTheme,
 } from './support/world';
-import { button } from './support/faults';
-import { order, view } from './support/rows';
+import { order, contractsView } from './support/rows';
 
 test.use({ locale: 'en-US' });
 
@@ -32,12 +32,10 @@ function getField(page: Page, name: string) {
   return page.getByRole('textbox', { name, exact: true });
 }
 
-function field(name: string) {
-  return { id: `f_${name}`, name, type: 'string' };
-}
-
 async function openList(page: Page, extra: Record<string, unknown> = {}): Promise<void> {
-  const contracts = ['A', 'B', 'C'].map((id) => http(id, { title: id, path: `/${id}`, ...extra }));
+  const contracts = ['A', 'B', 'C'].map((id) =>
+    createHttpEntry(id, { title: id, path: `/${id}`, ...extra }),
+  );
 
   await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: contracts } });
   await selectEdge(page, 'Web App', 'Auth Service');
@@ -47,7 +45,7 @@ async function openList(page: Page, extra: Record<string, unknown> = {}): Promis
 
 async function openEdit(page: Page, id: string): Promise<void> {
   await row(page, id).click();
-  await button(page, 'Edit').click();
+  await buttonNamed(page, 'Edit').click();
   await expect(editor(page)).toBeVisible();
 }
 
@@ -79,7 +77,7 @@ for (const how of ['автосохранение', 'Ctrl+S'] as const) {
 test('S-5 удаление из детали: фокус на следующей строке, Delete удаляет её', async ({ page }) => {
   await openList(page);
   await row(page, 'B').click();
-  await button(page, 'Delete contract').focus();
+  await buttonNamed(page, 'Delete contract').focus();
   await page.keyboard.press('Enter');
   await expect(row(page, 'C')).toBeFocused();
   await page.keyboard.press('Delete');
@@ -90,11 +88,11 @@ test('S-7, S-8 «Изменить» -> «Путь», «Готово» -> заг�
   await openList(page);
   await row(page, 'A').click();
   await expect(page.getByRole('heading', { level: 2, name: 'A' })).toBeFocused();
-  await button(page, 'Edit').focus();
+  await buttonNamed(page, 'Edit').focus();
   await page.keyboard.press('Enter');
   await expect(getField(page, 'Path')).toBeFocused();
   await expect(page.getByRole('listbox')).toHaveCount(0);
-  await button(page, 'Done').click();
+  await buttonNamed(page, 'Done').click();
   await expect(page.getByRole('heading', { level: 2, name: 'A' })).toBeFocused();
 });
 
@@ -102,7 +100,7 @@ test('S-7 «Добавить сообщение» и ответ в окне: ф�
   await openWorld(page, QUEUE_WORLD);
   await clickEdge(page, 'e_iq');
   await enterContracts(page);
-  await button(page, 'Add message').click();
+  await buttonNamed(page, 'Add message').click();
   const dialog = page.getByRole('dialog');
 
   await dialog.getByRole('radio', { name: /New message/ }).click();
@@ -119,9 +117,9 @@ test('S-7 «Добавить сообщение» и ответ в окне: ф�
 test('S-9 удалено среднее поле тела: фокус в имени следующего, Esc оставляет в детали', async ({
   page,
 }) => {
-  await openList(page, { body: ['x', 'y', 'z'].map(field) });
+  await openList(page, { body: ['x', 'y', 'z'].map(createStringField) });
   await openEdit(page, 'A');
-  await button(page, 'Delete field y').focus();
+  await buttonNamed(page, 'Delete field y').focus();
 
   // a held Enter: the repeats do not delete the next field
   for (let i = 0; i < 5; i++) {
@@ -135,7 +133,7 @@ test('S-9 удалено среднее поле тела: фокус в име�
   await expect(names.nth(1)).toBeFocused();
   await expect(names.nth(1)).toHaveValue('z');
   await page.keyboard.press('Escape');
-  await expect(view(page)).toHaveAttribute('data-level', 'detail');
+  await expect(contractsView(page)).toHaveAttribute('data-level', 'detail');
 });
 
 test.describe('S-10 край списка: фокус на той же кнопке, второе нажатие без шага', () => {
@@ -161,14 +159,14 @@ test.describe('S-10 край списка: фокус на той же кноп�
   };
 
   test('поля блока, «Выше»', async ({ page }) => {
-    await openList(page, { body: ['x', 'y', 'z'].map(field) });
+    await openList(page, { body: ['x', 'y', 'z'].map(createStringField) });
     await openEdit(page, 'A');
     const block = blockOf(editor(page), 'Request body');
 
     await press(page, () =>
       block
         .getByRole('row')
-        .filter({ has: button(page, 'Delete field y') })
+        .filter({ has: buttonNamed(page, 'Delete field y') })
         .getByRole('button', { name: 'Move up' }),
     );
     await expect(block.getByRole('textbox', { name: 'Field' }).first()).toHaveValue('y');
@@ -217,7 +215,7 @@ test.describe('S-10 край списка: фокус на той же кноп�
         .getByRole('button', { name: 'Move down' }),
     );
     expect(await order(page)).toEqual(['A', 'C', 'B']);
-    await expect(view(page)).toHaveAttribute('data-level', 'list');
+    await expect(contractsView(page)).toHaveAttribute('data-level', 'list');
     await oneStep(page);
     expect(await order(page)).toEqual(['A', 'B', 'C']);
   });
@@ -291,15 +289,15 @@ test.describe('S-11 отмена и повтор слышны диктору и 
     await clickEdge(page, 'e_qb');
     await enterContracts(page);
     await rows(page).first().locator('[data-row-key]').click();
-    await button(page, 'Edit').click();
+    await buttonNamed(page, 'Edit').click();
 
     for (const name of [/^Orders Queue .*is responsible for$/, /^Billing .*is responsible for$/]) {
       await page.getByRole('textbox', { name }).fill('text');
     }
 
-    await button(page, 'Done').click();
+    await buttonNamed(page, 'Done').click();
     await page.keyboard.press('Escape');
-    await expect(view(page)).toHaveAttribute('data-level', 'list');
+    await expect(contractsView(page)).toHaveAttribute('data-level', 'list');
     await page.keyboard.press('Escape');
     await expect(byTestId(page, 'title-block')).toBeVisible();
     await clickEdge(page, 'e_oq');
@@ -349,12 +347,12 @@ for (const theme of ['light', 'dark'] as const) {
     page,
   }) => {
     await openList(page, {
-      body: ['x', 'y'].map(field),
+      body: ['x', 'y'].map(createStringField),
       responses: [{ id: 'r', status: 200, description: 'ok' }],
     });
     await setTheme(page, theme);
     // a closed window returns the focus to its button late: without the wait Delete would hit it, not the row
-    await expect(button(page, 'Settings')).toBeFocused();
+    await expect(buttonNamed(page, 'Settings')).toBeFocused();
     const scan = async () => {
       const result = await new AxeBuilder({ page }).analyze();
 

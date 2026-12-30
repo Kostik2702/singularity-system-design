@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { contractsFileOf } from '@/storage/projects';
 import { SCHEMA_X, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
-import { CONTRACTS_PATH_X, edited, createStage, until } from './stage';
+import { CONTRACTS_PATH_X, edited, createStage, waitUntil, expectSaved } from './stage';
 import type { Stage } from './stage';
 import {
   FORWARD,
@@ -43,12 +43,6 @@ async function written(stage: Stage, autosave: boolean) {
   } else {
     await stage.save();
   }
-}
-
-function expectSaved(stage: Stage) {
-  expect(stage.error()).toBeUndefined();
-  expect(stage.status()).toBe('saved');
-  expect(stage.open().persistence.hasUnsavedChanges()).toBe(false);
 }
 
 function addContract(stage: Stage) {
@@ -506,7 +500,7 @@ it('S-16 the reversal is undone between the writes and x.json is written no more
   expect(isApart).toBe(true);
   stage.storage.mend();
   stage.session.answerLeave('save');
-  await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+  await waitUntil(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
   expect(await pairAt(stage, SCHEMA_X.file)).toEqual(FORWARD);
 });
 

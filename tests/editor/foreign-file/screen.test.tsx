@@ -29,7 +29,7 @@ import {
   whole,
 } from '@tests/storage/foreign-file/support';
 import { say } from '@tests/storage/foreign-file/texts';
-import type { Language } from '@tests/storage/foreign-file/texts';
+import type { Language } from '@/common/types/i18n/languages';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });

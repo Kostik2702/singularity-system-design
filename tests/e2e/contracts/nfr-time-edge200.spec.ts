@@ -9,7 +9,7 @@ import {
   median,
   openCdp,
   putPair,
-  settle,
+  nextTwoFrames,
   startLongTasks,
   stopLongTasks,
   verdict,
@@ -86,18 +86,18 @@ async function typing(
     await page.keyboard.type('w');
   }
 
-  await settle(page);
+  await nextTwoFrames(page);
   const before = await field.inputValue();
   const busy: number[] = [];
 
   await startLongTasks(page);
 
   for (let i = 0; i < PRESSES; i++) {
-    await settle(page);
+    await nextTwoFrames(page);
     const baseline = await busyMs(CDP);
 
     await page.keyboard.type(tag[i % tag.length]!);
-    await settle(page);
+    await nextTwoFrames(page);
     busy.push((await busyMs(CDP)) - baseline);
   }
 
@@ -209,7 +209,7 @@ function markListScroller(page: Page): Promise<number> {
 async function scroll(page: Page, { steps, delta }: { steps: number; delta: number }) {
   for (let i = 0; i < steps; i++) {
     await page.mouse.wheel(0, delta);
-    await settle(page);
+    await nextTwoFrames(page);
   }
 }
 

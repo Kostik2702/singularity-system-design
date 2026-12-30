@@ -2,8 +2,10 @@
 // The press that takes the focus out of the field also starts an edit of the open X. The other cases are at session
 // level: tests/editor/stale-project/create-edit*.test.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { blank, canvasOf, nodes, replaceEmptySheet } from '@tests/e2e/editor/support';
+import { blank, canvasOf, nodes, replaceEmptySheet, bendHandles } from '@tests/e2e/editor/support';
 import { fileText, viewOf } from '@tests/e2e/contracts/support/world';
+import type { Point } from '@/common/types/canvas/point';
+import { diagramNameField, schemaItems } from '@tests/e2e/shared/locators';
 import {
   expectState,
   failNextWrite,
@@ -18,7 +20,6 @@ import {
   setDelay,
   byTestId,
 } from './support';
-import { field } from './gesture-support';
 
 test.use({ locale: 'en-US' });
 test.beforeEach(({ page }) => {
@@ -26,10 +27,6 @@ test.beforeEach(({ page }) => {
 });
 
 type Thing = 'node' | 'bend';
-interface Point {
-  x: number;
-  y: number;
-}
 const START_PLACE: Record<Thing, Point> = { node: { x: 120, y: 120 }, bend: { x: 384, y: 240 } };
 
 function by(point: Point, offset: number): Point {
@@ -51,20 +48,12 @@ const SHEET = JSON.stringify({
   },
 });
 
-function items(page: Page) {
-  return byTestId(page, 'schema-item');
-}
-
 function active(page: Page) {
   return page.locator('[data-testid=schema-item][data-active=true]');
 }
 
 async function names(page: Page) {
-  return (await items(page).allInnerTexts()).map((text) => text.trim());
-}
-
-function bend(page: Page) {
-  return byTestId(page, 'canvas-waypoint');
+  return (await schemaItems(page).allInnerTexts()).map((text) => text.trim());
 }
 
 async function start(
@@ -98,7 +87,9 @@ async function written(page: Page, file: string, what: Thing): Promise<Point> {
 }
 
 async function centre(page: Page, what: Thing): Promise<Point> {
-  const box = (await (what === 'node' ? nodeByName(page, 'Alpha') : bend(page)).boundingBox())!;
+  const box = (await (
+    what === 'node' ? nodeByName(page, 'Alpha') : bendHandles(page)
+  ).boundingBox())!;
 
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
@@ -131,7 +122,7 @@ async function expectMoved(page: Page, what: Thing, { from, offset }: Shift): Pr
 
 /** The bend shows only on a selected edge, so its line is clicked. */
 async function showBend(page: Page): Promise<void> {
-  const shown = await bend(page).count();
+  const shown = await bendHandles(page).count();
 
   if (shown > 0) {
     return;
@@ -149,12 +140,12 @@ async function showBend(page: Page): Promise<void> {
     });
 
   await page.mouse.click(at.x, at.y);
-  await expect(bend(page)).toHaveCount(1);
+  await expect(bendHandles(page)).toHaveCount(1);
 }
 
 async function plus(page: Page): Promise<void> {
   await byTestId(page, 'create-schema').click();
-  await expect(field(page)).toBeFocused();
+  await expect(diagramNameField(page)).toBeFocused();
 }
 
 interface Lead {
@@ -226,8 +217,8 @@ for (const [what, autosave] of [
     await lead(page, { from: at, to: by(at, 96 * zoom), ms: 300 });
     await page.mouse.up();
 
-    await expect(items(page)).toHaveCount(2);
-    await expect(field(page)).toHaveCount(0);
+    await expect(schemaItems(page)).toHaveCount(2);
+    await expect(diagramNameField(page)).toHaveCount(0);
     expect(await names(page)).toEqual(['Diagram 1', 'Diagram 2']);
     await expectMoved(page, what, { from: place, offset: 96 });
 
@@ -256,8 +247,8 @@ for (const [what, autosave] of [
     await expectMoved(page, what, { from: place, offset: 96 });
     expect(await written(page, file, what)).toEqual(by(START_PLACE[what], 96));
     expect(await names(page)).toEqual(['Diagram 1', 'Diagram 2']);
-    await items(page).nth(1).getByText('Diagram 2').click();
-    await expect(items(page).nth(1)).toHaveAttribute('data-active', 'true');
+    await schemaItems(page).nth(1).getByText('Diagram 2').click();
+    await expect(schemaItems(page).nth(1)).toHaveAttribute('data-active', 'true');
     await expect(nodes(page)).toHaveCount(0);
   });
 }
@@ -295,13 +286,13 @@ for (const [what, autosave, delay, how] of [
     }
 
     // the creation is over on disk while the button is still down
-    await expect(items(page)).toHaveCount(2, { timeout: 10_000 });
+    await expect(schemaItems(page)).toHaveCount(2, { timeout: 10_000 });
     await holds(500, () => shownX(page), 'Diagram 1');
     await expectMoved(page, what, { from: place, offset: 48 });
     await lead(page, { from: near, to: by(at, 96 * zoom), ms: 200 });
     await page.mouse.up();
 
-    await expect(field(page)).toHaveCount(0);
+    await expect(diagramNameField(page)).toHaveCount(0);
     await setDelay(page, 0);
     await expectMoved(page, what, { from: place, offset: 96 });
     await nodeByName(page, 'Beta').click();
@@ -370,7 +361,7 @@ for (const name of Object.keys(GESTURES)) {
     await GESTURES[name]!(page);
     await expect.poll(() => shownX(page)).toBe('Diagram 2');
     await expect(nodes(page)).toHaveCount(0);
-    await expect(field(page)).toHaveCount(0);
+    await expect(diagramNameField(page)).toHaveCount(0);
     expect(await names(page)).toEqual(['Diagram 1', 'Diagram 2']);
     await expectState(page, 'saved');
     expect(await fileText(page, file)).toBe(before);
@@ -399,13 +390,13 @@ for (const isRefused of [false, true]) {
     expect(await shownX(page)).toBe('Diagram 1');
 
     if (isRefused) {
-      await expect(items(page)).toHaveCount(1);
+      await expect(schemaItems(page)).toHaveCount(1);
       await expect(page.getByRole('alert')).toHaveCount(1);
-      await expect(field(page)).toHaveValue('Diagram 2');
-      await field(page).focus();
+      await expect(diagramNameField(page)).toHaveValue('Diagram 2');
+      await diagramNameField(page).focus();
     } else {
       await plus(page);
-      await expect(field(page)).toHaveValue('Diagram 3');
+      await expect(diagramNameField(page)).toHaveValue('Diagram 3');
     }
 
     await page.keyboard.press('Enter');
@@ -435,8 +426,8 @@ test('S-16 (мышь): вторая кнопка посреди перетаск
   await page.mouse.up({ button: 'right' });
   await holds(1300, () => shownX(page), 'Diagram 1');
   await page.mouse.up();
-  await expect(items(page)).toHaveCount(2);
-  await expect(field(page)).toHaveCount(0);
+  await expect(schemaItems(page)).toHaveCount(2);
+  await expect(diagramNameField(page)).toHaveCount(0);
   await expect.poll(() => written(page, file, 'node')).toEqual(by(START_PLACE.node, 48));
   expect(await shownX(page)).toBe('Diagram 1');
 });
@@ -453,7 +444,7 @@ for (const first of ['right', 'left'] as const) {
     await page.mouse.move(back.x + back.width / 2, back.y + back.height / 2);
     await page.mouse.down();
     await page.mouse.down({ button: 'right' });
-    await expect(items(page)).toHaveCount(2);
+    await expect(schemaItems(page)).toHaveCount(2);
     await holds(1500, () => shownX(page), 'Diagram 1');
     await page.mouse.up({ button: first });
     await holds(300, () => shownX(page), 'Diagram 1');
@@ -463,7 +454,7 @@ for (const first of ['right', 'left'] as const) {
       await expect(byTestId(page, 'project-row')).toHaveCount(1);
     } else {
       await expect.poll(() => shownX(page)).toBe('Diagram 2');
-      await expect(field(page)).toHaveCount(0);
+      await expect(diagramNameField(page)).toHaveCount(0);
     }
   });
 }

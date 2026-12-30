@@ -22,24 +22,12 @@ import {
 import { parseContractsFile } from '@/storage/serialization';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '@tests/storage/support';
+import { FIRST_DAY, LATER_DAY, clockAt } from '@/storage/testing/clock';
+import { unwrap } from '@/storage/testing/results';
 import { expectNameKeepsAtOpen } from './held-by-name';
 
-const T0 = '2026-01-01T00:00:00.000Z';
-const T1 = '2026-12-18T10:20:30.456Z';
 // hand-computed from T1 by 3.2.2: <YYYYMMDDTHHmmssZ>, UTC, no colons
 const STAMP = '20261218T102030Z';
-
-function at(iso: string) {
-  return { now: () => new Date(iso) };
-}
-
-function ok<Value>(result: { ok: true; value: Value } | { ok: false; error: unknown }): Value {
-  if (!result.ok) {
-    throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
-  }
-
-  return result.value;
-}
 
 function error<Value>(result: { ok: true; value: Value } | { ok: false; error: unknown }): {
   code: string;
@@ -67,18 +55,18 @@ function doc(schemaId: string, path = '/v1'): ContractsFile {
 }
 
 async function saveFirstCycle(world: World) {
-  const withSchema = ok(
+  const withSchema = unwrap(
     await saveSchema(
       { adapter: world.storage, project: world.project },
       withEdge(world.schemaA, 1),
-      at(T0),
+      clockAt(FIRST_DAY),
     ),
   );
-  const { project } = ok(
+  const { project } = unwrap(
     await saveContracts(
       { adapter: world.storage, project: withSchema },
       { schemaId: world.idA, doc: doc(world.idA, '/v1'), base: { kind: 'absent' } },
-      at(T0),
+      clockAt(FIRST_DAY),
     ),
   );
 
@@ -86,7 +74,7 @@ async function saveFirstCycle(world: World) {
 }
 
 async function loadOwnContracts(world: World, project: World['project']) {
-  const load = ok(await loadContracts({ adapter: world.storage, project }, world.idA));
+  const load = unwrap(await loadContracts({ adapter: world.storage, project }, world.idA));
 
   if (load.kind !== 'ours') {
     throw new Error(load.kind);
@@ -141,8 +129,10 @@ async function createWorld(kind: 'memory' | 'disk'): Promise<World> {
 
   backends.push(backend);
   const storage = backend.adapter as ScriptedStorage;
-  let project = ok(await createProject(storage, { root: backend.root, name: 'Proj' }, at(T0)));
-  const made = ok(await createSchema({ adapter: storage, project }, 'A', at(T0)));
+  let project = unwrap(
+    await createProject(storage, { root: backend.root, name: 'Proj' }, clockAt(FIRST_DAY)),
+  );
+  const made = unwrap(await createSchema({ adapter: storage, project }, 'A', clockAt(FIRST_DAY)));
 
   project = made.project;
   const schemas = storage.join(project.dir, 'schemas');
@@ -185,11 +175,11 @@ for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] С-01 a failed write of S keeps the schema before it, index included`, () => {
     it('С-01: S with contractCount 1; the next write (count 2) fails and leaves a temp file; open removes the temp, S is the old one', async () => {
       const world = await createWorld(kind);
-      const project = ok(
+      const project = unwrap(
         await saveSchema(
           { adapter: world.storage, project: world.project },
           withEdge(world.schemaA, 1),
-          at(T0),
+          clockAt(FIRST_DAY),
         ),
       );
       const schemaPath = world.storage.join(world.schemas, 'a.json');
@@ -198,18 +188,22 @@ for (const kind of ['memory', 'disk'] as const) {
       world.storage.failOn('writeText', { match: schemaPath });
       expect(
         error(
-          await saveSchema({ adapter: world.storage, project }, withEdge(world.schemaA, 2), at(T1)),
+          await saveSchema(
+            { adapter: world.storage, project },
+            withEdge(world.schemaA, 2),
+            clockAt(LATER_DAY),
+          ),
         ).code,
       ).toBeTruthy();
       const temp = '.a.json.k3x9.tmp';
 
       expect(isTempFileName(temp)).toBe(true);
       await putRaw(world, world.storage.join(world.schemas, temp), '{"half":');
-      const reopened = ok(await openProject(world.storage, world.dir));
+      const reopened = unwrap(await openProject(world.storage, world.dir));
 
       expect(await namesIn(world)).toEqual(['a.json']);
       expect(await readRaw(world, schemaPath)).toBe(before);
-      const schema = ok(await loadSchema(world.storage, reopened, world.idA));
+      const schema = unwrap(await loadSchema(world.storage, reopened, world.idA));
 
       expect((schema.edges[0] as { contractCount?: number }).contractCount).toBe(1);
     });
@@ -219,11 +213,11 @@ for (const kind of ['memory', 'disk'] as const) {
     it('С-02: C written once; the next write fails and leaves ".a.contracts.json.<nonce>.tmp"; open removes it, C is the old one', async () => {
       const world = await createWorld(kind);
 
-      ok(
+      unwrap(
         await saveContracts(
           { adapter: world.storage, project: world.project },
           { schemaId: world.idA, doc: doc(world.idA, '/v1'), base: { kind: 'absent' } },
-          at(T0),
+          clockAt(FIRST_DAY),
         ),
       );
       const before = await readRaw(world, world.contractsPathA);
@@ -234,7 +228,7 @@ for (const kind of ['memory', 'disk'] as const) {
           await saveContracts(
             { adapter: world.storage, project: world.project },
             { schemaId: world.idA, doc: doc(world.idA, '/v2'), base: { kind: 'ours' } },
-            at(T1),
+            clockAt(LATER_DAY),
           ),
         ).code,
       ).toBeTruthy();
@@ -243,11 +237,11 @@ for (const kind of ['memory', 'disk'] as const) {
       // the temp name of a C write fits the pattern 0.1.0 and this version clean up
       expect(isTempFileName(temp)).toBe(true);
       await putRaw(world, world.storage.join(world.schemas, temp), '{"formatVersion":1,"sch');
-      const reopened = ok(await openProject(world.storage, world.dir));
+      const reopened = unwrap(await openProject(world.storage, world.dir));
 
       expect(await namesIn(world)).toEqual(['a.contracts.json', 'a.json']);
       expect(await readRaw(world, world.contractsPathA)).toBe(before);
-      const load = ok(
+      const load = unwrap(
         await loadContracts({ adapter: world.storage, project: reopened }, world.idA),
       );
 
@@ -265,8 +259,12 @@ for (const kind of ['memory', 'disk'] as const) {
       const readGoodContracts = seeded.contracts;
 
       // the cycle: S with two contracts on e_1, then C with two
-      project = ok(
-        await saveSchema({ adapter: world.storage, project }, withEdge(world.schemaA, 2), at(T1)),
+      project = unwrap(
+        await saveSchema(
+          { adapter: world.storage, project },
+          withEdge(world.schemaA, 2),
+          clockAt(LATER_DAY),
+        ),
       );
       world.storage.failOn('writeText', { match: world.contractsPathA });
       const two = doc(world.idA, '/v1') as unknown as { edges: Record<string, unknown[]> };
@@ -277,12 +275,12 @@ for (const kind of ['memory', 'disk'] as const) {
           await saveContracts(
             { adapter: world.storage, project },
             { schemaId: world.idA, doc: two as unknown as ContractsFile, base: { kind: 'ours' } },
-            at(T1),
+            clockAt(LATER_DAY),
           ),
         ).code,
       ).toBeTruthy();
-      const reopened = ok(await openProject(world.storage, world.dir));
-      const schema = ok(await loadSchema(world.storage, reopened, world.idA));
+      const reopened = unwrap(await openProject(world.storage, world.dir));
+      const schema = unwrap(await loadSchema(world.storage, reopened, world.idA));
 
       expect((schema.edges[0] as { contractCount?: number }).contractCount).toBe(2);
       expect(await readRaw(world, world.contractsPathA)).toBe(readGoodContracts);
@@ -296,27 +294,27 @@ for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] С-06 no C, empty index`, () => {
     it('С-06: loadContracts is absent and writes nothing; the first write creates the file without a copy', async () => {
       const world = await createWorld(kind);
-      const project = ok(
+      const project = unwrap(
         await saveSchema(
           { adapter: world.storage, project: world.project },
           withEdge(world.schemaA),
-          at(T0),
+          clockAt(FIRST_DAY),
         ),
       );
       const mark = world.storage.log.length;
 
-      expect(ok(await loadContracts({ adapter: world.storage, project }, world.idA))).toEqual({
+      expect(unwrap(await loadContracts({ adapter: world.storage, project }, world.idA))).toEqual({
         kind: 'absent',
       });
       expect(callsOn(world, world.contractsPathA, mark).map((call) => call.op)).toEqual([
         'readText',
       ]);
       expect(await namesIn(world)).toEqual(['a.json']);
-      const written = ok(
+      const written = unwrap(
         await saveContracts(
           { adapter: world.storage, project },
           { schemaId: world.idA, doc: doc(world.idA), base: { kind: 'absent' } },
-          at(T1),
+          clockAt(LATER_DAY),
         ),
       );
 
@@ -363,11 +361,11 @@ for (const kind of ['memory', 'disk'] as const) {
           callsOn(world, world.contractsPathA, mark).every((call) => call.op === 'readText'),
         ).toBe(true);
         expect(await readRaw(world, world.contractsPathA)).toBe(bad);
-        const setAside = ok(
+        const setAside = unwrap(
           await setAsideContracts(
             { adapter: world.storage, project: world.project },
             world.idA,
-            at(T1),
+            clockAt(LATER_DAY),
           ),
         );
         const copy = world.storage.join(world.schemas, `a.contracts.${STAMP}.bak.json`);
@@ -398,7 +396,7 @@ for (const kind of ['memory', 'disk'] as const) {
           await setAsideContracts(
             { adapter: world.storage, project: world.project },
             world.idA,
-            at(T1),
+            clockAt(LATER_DAY),
           ),
         ).code,
       ).toBeTruthy();
@@ -430,7 +428,7 @@ for (const kind of ['memory', 'disk'] as const) {
             await saveContracts(
               { adapter: world.storage, project: world.project },
               { schemaId: world.idA, doc: doc(world.idA), base },
-              at(T1),
+              clockAt(LATER_DAY),
             ),
           ).code,
         ).toBe('newer_version');
@@ -441,7 +439,7 @@ for (const kind of ['memory', 'disk'] as const) {
           await setAsideContracts(
             { adapter: world.storage, project: world.project },
             world.idA,
-            at(T1),
+            clockAt(LATER_DAY),
           ),
         ).code,
       ).toBe('newer_version');
@@ -456,11 +454,11 @@ for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] С-10 orphans of C`, () => {
     it('С-10: storage reads the orphan record as it is; dropped in memory, it leaves the disk with the first write of C', async () => {
       const world = await createWorld(kind);
-      const project = ok(
+      const project = unwrap(
         await saveSchema(
           { adapter: world.storage, project: world.project },
           withEdge(world.schemaA, 1),
-          at(T0),
+          clockAt(FIRST_DAY),
         ),
       );
       const withOrphan = contractsText(world.idA).replace(
@@ -469,7 +467,7 @@ for (const kind of ['memory', 'disk'] as const) {
       );
 
       await putRaw(world, world.contractsPathA, withOrphan);
-      const load = ok(await loadContracts({ adapter: world.storage, project }, world.idA));
+      const load = unwrap(await loadContracts({ adapter: world.storage, project }, world.idA));
 
       if (load.kind !== 'ours') {
         throw new Error(load.kind);
@@ -478,11 +476,11 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(Object.keys(load.doc.edges).sort()).toEqual(['e_1', 'e_gone']);
       const kept = dropOrphans(load.doc, new Set(['e_1']));
 
-      ok(
+      unwrap(
         await saveContracts(
           { adapter: world.storage, project },
           { schemaId: world.idA, doc: kept, base: { kind: 'ours' } },
-          at(T1),
+          clockAt(LATER_DAY),
         ),
       );
       // the file is the same text without the orphan record, typed by hand
@@ -498,7 +496,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const mark = world.storage.log.length;
 
       expect(
-        ok(await loadContracts({ adapter: world.storage, project: world.project }, world.idA)),
+        unwrap(await loadContracts({ adapter: world.storage, project: world.project }, world.idA)),
       ).toEqual({
         kind: 'leftover',
         ownerId: 'sch_gone',
@@ -506,7 +504,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(callsOn(world, world.contractsPathA, mark).map((call) => call.op)).toEqual([
         'readText',
       ]);
-      const written = ok(
+      const written = unwrap(
         await saveContracts(
           { adapter: world.storage, project: world.project },
           {
@@ -514,7 +512,7 @@ for (const kind of ['memory', 'disk'] as const) {
             doc: doc(world.idA, '/mine'),
             base: { kind: 'leftover', ownerId: 'sch_gone' },
           },
-          at(T1),
+          clockAt(LATER_DAY),
         ),
       );
       const copy = `a.contracts.${STAMP}.bak.json`;
@@ -529,8 +527,12 @@ for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] С-13 C of another live schema`, () => {
     it('С-13: foreign with the owner id, nothing written; Start over copies it aside and writes an own empty C', async () => {
       const world = await createWorld(kind);
-      const madeSchemaB = ok(
-        await createSchema({ adapter: world.storage, project: world.project }, 'B', at(T0)),
+      const madeSchemaB = unwrap(
+        await createSchema(
+          { adapter: world.storage, project: world.project },
+          'B',
+          clockAt(FIRST_DAY),
+        ),
       );
       const project = madeSchemaB.project;
       const foreign = contractsText(madeSchemaB.schema.id, '/of-b');
@@ -539,7 +541,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const textOfSchemaB = await readRaw(world, world.storage.join(world.schemas, 'b.json'));
       const mark = world.storage.log.length;
 
-      expect(ok(await loadContracts({ adapter: world.storage, project }, world.idA))).toEqual({
+      expect(unwrap(await loadContracts({ adapter: world.storage, project }, world.idA))).toEqual({
         kind: 'foreign',
         ownerId: madeSchemaB.schema.id,
       });
@@ -547,8 +549,8 @@ for (const kind of ['memory', 'disk'] as const) {
         'readText',
       ]);
       expect(await readRaw(world, world.contractsPathA)).toBe(foreign);
-      const setAside = ok(
-        await setAsideContracts({ adapter: world.storage, project }, world.idA, at(T1)),
+      const setAside = unwrap(
+        await setAsideContracts({ adapter: world.storage, project }, world.idA, clockAt(LATER_DAY)),
       );
 
       expect(setAside.aside).toBe(
@@ -565,19 +567,23 @@ for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] С-14 C that a deletion left stays at open`, () => {
     it('С-14: deletion whose C removal failed keeps the delete; the next open leaves C and the live C', async () => {
       const world = await createWorld(kind);
-      const madeSchemaB = ok(
-        await createSchema({ adapter: world.storage, project: world.project }, 'B', at(T0)),
+      const madeSchemaB = unwrap(
+        await createSchema(
+          { adapter: world.storage, project: world.project },
+          'B',
+          clockAt(FIRST_DAY),
+        ),
       );
       let project = madeSchemaB.project;
 
-      project = ok(
+      project = unwrap(
         await saveContracts(
           { adapter: world.storage, project },
           { schemaId: world.idA, doc: doc(world.idA), base: { kind: 'absent' } },
-          at(T0),
+          clockAt(FIRST_DAY),
         ),
       ).project;
-      project = ok(
+      project = unwrap(
         await saveContracts(
           { adapter: world.storage, project },
           {
@@ -585,13 +591,15 @@ for (const kind of ['memory', 'disk'] as const) {
             doc: doc(madeSchemaB.schema.id),
             base: { kind: 'absent' },
           },
-          at(T0),
+          clockAt(FIRST_DAY),
         ),
       ).project;
       world.storage.failOn('remove', { match: (path) => path.endsWith('.contracts.json') });
-      ok(await deleteSchema({ adapter: world.storage, project }, world.idA, at(T1)));
+      unwrap(
+        await deleteSchema({ adapter: world.storage, project }, world.idA, clockAt(LATER_DAY)),
+      );
       expect(await namesIn(world)).toEqual(['a.contracts.json', 'b.contracts.json', 'b.json']);
-      ok(await openProject(world.storage, world.dir));
+      unwrap(await openProject(world.storage, world.dir));
       expect(await namesIn(world)).toEqual(['a.contracts.json', 'b.contracts.json', 'b.json']);
       await expectNameKeepsAtOpen(
         world.storage,
@@ -602,11 +610,11 @@ for (const kind of ['memory', 'disk'] as const) {
     it('С-14: deleted by 0.1.0 (entry and S gone, C left) -> C stays byte for byte', async () => {
       const world = await createWorld(kind);
 
-      ok(
+      unwrap(
         await saveContracts(
           { adapter: world.storage, project: world.project },
           { schemaId: world.idA, doc: doc(world.idA), base: { kind: 'absent' } },
-          at(T0),
+          clockAt(FIRST_DAY),
         ),
       );
       const projectJsonPath = world.storage.join(world.dir, 'project.json');
@@ -617,7 +625,7 @@ for (const kind of ['memory', 'disk'] as const) {
       await world.storage.inner.remove(world.storage.join(world.schemas, 'a.json'));
       const left = await readRaw(world, world.contractsPathA);
 
-      ok(await openProject(world.storage, world.dir));
+      unwrap(await openProject(world.storage, world.dir));
       expect(await namesIn(world)).toEqual(['a.contracts.json']);
       expect(await readRaw(world, world.contractsPathA)).toBe(left);
     });
@@ -629,8 +637,8 @@ for (const kind of ['memory', 'disk'] as const) {
       let project = world.project;
 
       for (let i = 1; i < files.length; i++) {
-        project = ok(
-          await createSchema({ adapter: world.storage, project }, `S${i}`, at(T0)),
+        project = unwrap(
+          await createSchema({ adapter: world.storage, project }, `S${i}`, clockAt(FIRST_DAY)),
         ).project;
       }
 
@@ -648,7 +656,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
       await putRaw(world, projectJsonPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
-      return ok(await openProject(world.storage, world.dir));
+      return unwrap(await openProject(world.storage, world.dir));
     }
 
     async function threeRefuse(
@@ -665,10 +673,10 @@ for (const kind of ['memory', 'disk'] as const) {
           await saveContracts(
             { adapter: world.storage, project },
             { schemaId: id, doc: doc(id), base: { kind: 'absent' } },
-            at(T1),
+            clockAt(LATER_DAY),
           ),
         ),
-        error(await setAsideContracts({ adapter: world.storage, project }, id, at(T1))),
+        error(await setAsideContracts({ adapter: world.storage, project }, id, clockAt(LATER_DAY))),
       ];
 
       for (const failure of results) {
@@ -687,7 +695,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const seeded = await manifestWith(world, ['schemas/a.json', 'schemas/a.contracts.json']);
       const before = await namesIn(world);
       const mark = world.storage.log.length;
-      const project = ok(await openProject(world.storage, world.dir));
+      const project = unwrap(await openProject(world.storage, world.dir));
 
       expect(await namesIn(world)).toEqual(before);
       expect(before).toEqual(['a.contracts.json', 'a.json']);
@@ -696,8 +704,8 @@ for (const kind of ['memory', 'disk'] as const) {
       ).toEqual([]);
       const idHolder = project.manifest.schemas[1]!.id;
 
-      ok(await loadSchema(world.storage, project, world.idA));
-      ok(await loadSchema(world.storage, project, idHolder));
+      unwrap(await loadSchema(world.storage, project, world.idA));
+      unwrap(await loadSchema(world.storage, project, idHolder));
       expect(seeded.manifest.schemas[1]!.name).toBe('S1');
       await threeRefuse(world, project, { id: world.idA, held: world.contractsPathA, owner: 'S1' });
       await expectNameKeepsAtOpen(world.storage, world.dir, world.contractsPathA);
@@ -706,10 +714,10 @@ for (const kind of ['memory', 'disk'] as const) {
       const world = await createWorld(kind);
 
       await manifestWith(world, ['schemas/foo.contracts.json']);
-      const project = ok(await openProject(world.storage, world.dir));
+      const project = unwrap(await openProject(world.storage, world.dir));
 
       expect(await namesIn(world)).toEqual(['foo.contracts.json']);
-      ok(await loadSchema(world.storage, project, world.idA));
+      unwrap(await loadSchema(world.storage, project, world.idA));
       await expectNameKeepsAtOpen(
         world.storage,
         world.dir,
@@ -719,7 +727,7 @@ for (const kind of ['memory', 'disk'] as const) {
     it('С-20 variant 2b: plus an entry "schemas/foo" whose C path is that file: the three functions of foo refuse', async () => {
       const world = await createWorld(kind);
       const seeded = await manifestWith(world, ['schemas/foo.contracts.json', 'schemas/foo']);
-      const project = ok(await openProject(world.storage, world.dir));
+      const project = unwrap(await openProject(world.storage, world.dir));
 
       expect(await namesIn(world)).toEqual(['foo', 'foo.contracts.json']);
       const held = world.storage.join(world.schemas, 'foo.contracts.json');
@@ -741,7 +749,7 @@ for (const kind of ['memory', 'disk'] as const) {
       return saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.idA, doc: doc(world.idA, '/from-app'), base },
-        at(T1),
+        clockAt(LATER_DAY),
       );
     }
 
@@ -749,10 +757,11 @@ for (const kind of ['memory', 'disk'] as const) {
       const world = await createWorld(kind);
 
       expect(
-        ok(await loadContracts({ adapter: world.storage, project: world.project }, world.idA)).kind,
+        unwrap(await loadContracts({ adapter: world.storage, project: world.project }, world.idA))
+          .kind,
       ).toBe('absent');
       await putRaw(world, world.contractsPathA, appeared(world));
-      const written = ok(await writeOver(world, { kind: 'absent' }));
+      const written = unwrap(await writeOver(world, { kind: 'absent' }));
 
       expect(written.aside).toBe(world.storage.join(world.schemas, copyName));
       expect(await readRaw(world, written.aside!)).toBe(appeared(world));
@@ -763,7 +772,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
       await putRaw(world, world.contractsPathA, contractsText('sch_gone'));
       expect(
-        ok(await loadContracts({ adapter: world.storage, project: world.project }, world.idA)),
+        unwrap(await loadContracts({ adapter: world.storage, project: world.project }, world.idA)),
       ).toEqual({
         kind: 'leftover',
         ownerId: 'sch_gone',
@@ -771,7 +780,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const other = contractsText('sch_other', '/pulled');
 
       await putRaw(world, world.contractsPathA, other);
-      const written = ok(await writeOver(world, { kind: 'leftover', ownerId: 'sch_gone' }));
+      const written = unwrap(await writeOver(world, { kind: 'leftover', ownerId: 'sch_gone' }));
 
       expect(written.aside).toBe(world.storage.join(world.schemas, copyName));
       expect(await readRaw(world, written.aside!)).toBe(other);
@@ -779,20 +788,20 @@ for (const kind of ['memory', 'disk'] as const) {
     });
     it('С-21 missing + Start over: the index promised contracts, C was absent, then appeared -> copy, then the empty C', async () => {
       const world = await createWorld(kind);
-      const project = ok(
+      const project = unwrap(
         await saveSchema(
           { adapter: world.storage, project: world.project },
           withEdge(world.schemaA, 3),
-          at(T0),
+          clockAt(FIRST_DAY),
         ),
       );
 
-      expect(ok(await loadContracts({ adapter: world.storage, project }, world.idA)).kind).toBe(
+      expect(unwrap(await loadContracts({ adapter: world.storage, project }, world.idA)).kind).toBe(
         'absent',
       );
       await putRaw(world, world.contractsPathA, appeared(world));
-      const setAside = ok(
-        await setAsideContracts({ adapter: world.storage, project }, world.idA, at(T1)),
+      const setAside = unwrap(
+        await setAsideContracts({ adapter: world.storage, project }, world.idA, clockAt(LATER_DAY)),
       );
 
       expect(setAside.aside).toBe(world.storage.join(world.schemas, copyName));
@@ -807,7 +816,11 @@ for (const kind of ['memory', 'disk'] as const) {
       [
         'missing + Start over',
         (world) =>
-          setAsideContracts({ adapter: world.storage, project: world.project }, world.idA, at(T1)),
+          setAsideContracts(
+            { adapter: world.storage, project: world.project },
+            world.idA,
+            clockAt(LATER_DAY),
+          ),
       ],
     ];
 

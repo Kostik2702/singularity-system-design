@@ -10,10 +10,9 @@ import { DEFAULT_SETTINGS } from '@/storage/settings';
 import { unwrap } from '@/storage/testing/results';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
+import { ignoreCall } from '@/features/editor/test-support';
 import { EditorScreen } from './editor-screen';
 import { SavedApartWindow } from './saved-apart';
-
-function ignore() {}
 
 // jsdom has no layout engine for React Flow; the stub has one button that edits the sheet
 vi.mock('@/canvas', async (importOriginal) => {
@@ -52,7 +51,7 @@ async function createStage(autosave = false) {
     <AppContextProvider
       value={fakeAppContext({ storage, settings: { ...DEFAULT_SETTINGS, autosave } })}
     >
-      <EditorScreen dir={project.dir} onBack={ignore} />
+      <EditorScreen dir={project.dir} onBack={ignoreCall} />
     </AppContextProvider>,
   );
   await screen.findByText('edit sheet');

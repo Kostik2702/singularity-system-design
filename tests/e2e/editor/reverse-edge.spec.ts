@@ -2,24 +2,19 @@
 // the interface. Expected values come from docs/contracts/requirements.md and the mockup, not from the code.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import {
-  chooseTheme,
-  closeSettings,
-  expectTheme,
-  openSettings,
-  type Theme,
-} from '@tests/e2e/projects/support';
+import { chooseTheme, closeSettings, expectTheme, openSettings } from '@tests/e2e/projects/support';
 import { expectState, setAutosave } from '@tests/e2e/save/support';
 import {
   AUTH_WORLD as BASE_WORLD,
   clickEdge,
   enterContracts,
   fileText,
-  http,
   openWorld,
   selectEdge,
   type World,
 } from '@tests/e2e/contracts/support/world';
+import type { ThemeChoice } from '@tests/e2e/shared/types';
+import { createHttpEntry } from '@/model/fixtures-contracts';
 import { byTestId, reverseButton, visibleUndoButton } from './support';
 
 test.use({ locale: 'en-US' });
@@ -35,8 +30,8 @@ const AUTH_WORLD: World = {
   ...BASE_WORLD,
   contracts: {
     e_web_auth: [
-      http('c1', { method: 'POST', path: '/login', ...RESPONSE }),
-      http('c2', { method: 'GET', path: '/me', ...RESPONSE }),
+      createHttpEntry('c1', { method: 'POST', path: '/login', ...RESPONSE }),
+      createHttpEntry('c2', { method: 'GET', path: '/me', ...RESPONSE }),
     ],
   },
 };
@@ -73,7 +68,7 @@ const TWIN_WORLD: World = {
     { id: 'e_fwd', type: 'http', from: 'n_web', to: 'n_auth' },
     { id: 'e_back', type: 'http', from: 'n_auth', to: 'n_web' },
   ],
-  contracts: { e_fwd: [http('c1', { path: '/login' })] },
+  contracts: { e_fwd: [createHttpEntry('c1', { path: '/login' })] },
 };
 
 const LOOP_WORLD: World = {
@@ -296,7 +291,7 @@ test.describe('SSD-734: разворот связи', () => {
     );
   });
 
-  for (const theme of ['light', 'dark'] as const satisfies readonly Theme[]) {
+  for (const theme of ['light', 'dark'] as const satisfies readonly ThemeChoice[]) {
     for (const kind of ['обычная', 'петля'] as const) {
       test(`R7: axe, панель связи с кнопкой (${kind}), тема ${theme}: нет нарушений`, async ({
         page,

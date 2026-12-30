@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { initI18n } from '@/i18n';
+import { ignoreCall, confirmAlways } from '@/features/editor/test-support';
 import { SchemaList } from './schema-list';
 
 const SCHEMAS = ['a', 'b'].map((id) => ({
@@ -10,12 +11,6 @@ const SCHEMAS = ['a', 'b'].map((id) => ({
   file: `schemas/${id}.json`,
   updatedAt: '2020-01-02T12:00:00.000Z',
 }));
-
-function ignore() {}
-
-function accept() {
-  return true;
-}
 
 beforeAll(async () => {
   await initI18n('en');
@@ -60,10 +55,10 @@ async function chooseRowUnderQuestion() {
       <SchemaList
         schemas={SCHEMAS}
         activeId={activeId}
-        onSelect={ignore}
-        onCreate={accept}
-        onRename={accept}
-        onDelete={accept}
+        onSelect={ignoreCall}
+        onCreate={confirmAlways}
+        onRename={confirmAlways}
+        onDelete={confirmAlways}
         holdFirst={() => take('first')}
         holdOpen={() => take('open')}
       />

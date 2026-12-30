@@ -5,6 +5,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { serializeProject } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { FIRST_DAY, clockAt } from '@/storage/testing/clock';
 import { createProject, deleteSchema } from './projects';
 
 interface HeldCase {
@@ -38,11 +39,6 @@ interface SweepCase {
 const ROOT = '/projects';
 const DIR = '/projects/chat-app';
 const SCHEMAS = `${DIR}/schemas`;
-const T0 = '2026-01-01T00:00:00.000Z';
-
-function at(iso: string): { now: () => Date } {
-  return { now: () => new Date(iso) };
-}
 
 function contractsText(schemaId: unknown, rest: object = {}): string {
   return JSON.stringify({ formatVersion: 1, schemaId, edges: {}, ...rest });
@@ -121,7 +117,9 @@ async function projectWith(
   listed: readonly string[],
   onDisk: readonly string[],
 ) {
-  const created = unwrap(await createProject(inner, { root: ROOT, name: 'Chat App' }, at(T0)));
+  const created = unwrap(
+    await createProject(inner, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY)),
+  );
   const schemas: ProjectSchemaEntry[] = listed.map((file, i) => ({
     id: `sch_${i}`,
     file: `schemas/${file}`,
@@ -160,7 +158,7 @@ describe('deleteSchema keeps a file the file system takes for one of a live entr
       [pathOf(`${GREEK_NAME_B}.contracts.json`)]: 'dev:ino:2',
     });
 
-    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)));
     expect(await storage.readText(pathOf(`${GREEK_NAME_A}.json`))).toBe('one file for the system');
     expect(await storage.readText(pathOf(`${GREEK_NAME_A}.contracts.json`))).toBe('live contracts');
   });
@@ -177,7 +175,7 @@ describe('deleteSchema keeps a file the file system takes for one of a live entr
       [pathOf('b.contracts.json')]: 'dev:ino:4',
     });
 
-    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)));
     expect(await names(storage)).toEqual([]);
   });
 
@@ -192,7 +190,7 @@ describe('deleteSchema keeps a file the file system takes for one of a live entr
     await ownContracts(inner);
     const storage = new IdentifiedStorage(inner, {}, { isThrowing: true });
 
-    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)));
     expect(await names(storage)).toEqual([]);
   });
 
@@ -203,7 +201,7 @@ describe('deleteSchema keeps a file the file system takes for one of a live entr
     await ownContracts(inner);
     const storage = new IdentifiedStorage(inner, { [pathOf('b.json')]: 'dev:ino:3' });
 
-    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)));
     expect(await names(storage)).toEqual([]);
   });
 
@@ -212,7 +210,7 @@ describe('deleteSchema keeps a file the file system takes for one of a live entr
     const project = await projectWith(inner, ['a.json', 'b.json'], ['a.json']);
 
     await ownContracts(inner);
-    unwrap(await deleteSchema({ adapter: inner, project }, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: inner, project }, 'sch_0', clockAt(FIRST_DAY)));
     expect(await names(inner)).toEqual([]);
   });
 
@@ -221,7 +219,7 @@ describe('deleteSchema keeps a file the file system takes for one of a live entr
     const project = await projectWith(inner, ['a.json', 'a'], ['a.json', 'a.contracts.json']);
     const storage = new IdentifiedStorage(inner, {});
 
-    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)));
     expect(await names(storage)).toContain('a.contracts.json');
     // the deleted schema file is the one thing asked about
     expect(storage.calls).toEqual([pathOf('a.json')]);
@@ -235,7 +233,7 @@ describe('deleteSchema keeps a file the file system takes for one of a live entr
       [pathOf('a.contracts.json')]: 'dev:ino:2',
     });
 
-    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)));
     // S and C of the deleted entry + S and C of the remaining one, once
     expect(storage.calls).toHaveLength(4);
   });
@@ -245,7 +243,7 @@ describe('deleteSchema keeps a file the file system takes for one of a live entr
     const project = await projectWith(inner, ['a.json', 'b.json'], []);
     const storage = new IdentifiedStorage(inner, {});
 
-    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
+    unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)));
     // the candidates have no id: the live ones are never looked up
     expect(storage.calls).toEqual([pathOf('a.json'), pathOf('a.contracts.json')]);
   });
@@ -288,7 +286,9 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
 
   /** Deletes `sch_0`: it succeeds and the files of `sch_1` stay; gives the files of `sch_0` that are left. */
   const deleteSchemaA = async ({ inner, project, storage }: Awaited<ReturnType<typeof setup>>) => {
-    const deleted = unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
+    const deleted = unwrap(
+      await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)),
+    );
 
     expect(deleted.manifest.schemas.map((entry) => entry.id)).toEqual(['sch_1']);
     expect(await has(inner, 'b.json')).toBe(true);
@@ -498,7 +498,7 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
 
       await inner.writeText(`${DIR}/project.json`, serializeProject(renamed.manifest));
       const deleted = unwrap(
-        await deleteSchema({ adapter: storage, project: renamed }, BAD_ID, at(T0)),
+        await deleteSchema({ adapter: storage, project: renamed }, BAD_ID, clockAt(FIRST_DAY)),
       );
 
       expect(deleted.manifest.schemas.map((entry) => entry.id)).toEqual(['sch_1']);
@@ -609,7 +609,7 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
         return readBytes(path);
       };
 
-      unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
+      unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)));
       expect((await names(inner)).filter((name) => name.startsWith('a.'))).toEqual(left);
       expect(reads).toEqual([pathOf(heldName === sheetPathA ? contractsPath : sheetPathA)]);
     },
@@ -652,7 +652,9 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
     const { storage, project } = await setup(schemaOf('sch_1'), contractsText('sch_0'));
 
     storage.failOn('writeText', { match: `${DIR}/project.json` });
-    expect(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0))).toMatchObject({
+    expect(
+      await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)),
+    ).toMatchObject({
       ok: false,
       error: { code: 'io' },
     });

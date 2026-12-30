@@ -7,7 +7,12 @@ import type { Platform } from '@/common/types/app/platform';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorProvider } from '@/editor';
-import { SETTINGS_DIR, SETTINGS_PATH, makePlatform } from '@/features/app-context/test-support';
+import {
+  SETTINGS_DIR,
+  SETTINGS_PATH,
+  makePlatform,
+  saveStatusState,
+} from '@/features/app-context/test-support';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import {
   SCHEMA_V,
@@ -20,6 +25,8 @@ import {
 import type { Kind } from '@tests/storage/stale-project/gone';
 import { Tap, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Seed, World } from '@tests/storage/stale-project/support';
+import type { Language } from '@/common/types/i18n/languages';
+import { xOfFirstNode } from './observe';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
@@ -39,7 +46,6 @@ vi.mock('@/editor', async (importOriginal) => {
   };
 });
 
-export type Language = 'ru' | 'en' | 'uk';
 export const REMOVED: Record<Language, string> = {
   ru: 'Её больше нет в проекте: схему убрали вне этого окна.',
   en: 'It is no longer in the project: the diagram was removed outside this window.',
@@ -168,10 +174,6 @@ export function quiet() {
   }
 }
 
-export function state() {
-  return screen.getByTestId('save-status').dataset['state'];
-}
-
 export function send(command: object) {
   act(() => {
     expect(probe.store!.getState().dispatch(command as EditorCommand)).toMatchObject({ ok: true });
@@ -188,12 +190,6 @@ export function move(): number {
   return place;
 }
 
-export async function placeOf(world: World, relativePath: string): Promise<number> {
-  return (
-    JSON.parse(await world.get(relativePath)) as { layout: { nodes: { n_1: { x: number } } } }
-  ).layout.nodes.n_1.x;
-}
-
 export function placeHere(): number {
   return probe.store!.getState().schema.layout.nodes['n_1']!.x;
 }
@@ -202,8 +198,8 @@ export function placeHere(): number {
 export async function autosaved(world: World, file = SCHEMA_X.file): Promise<void> {
   const x = move();
 
-  await waitFor(async () => expect(await placeOf(world, file)).toBe(x));
-  await waitFor(() => expect(state()).toBe('saved'));
+  await waitFor(async () => expect(await xOfFirstNode(world, file)).toBe(x));
+  await waitFor(() => expect(saveStatusState()).toBe('saved'));
 }
 
 export async function select(user: Room['user'], name: string) {

@@ -9,6 +9,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import { contractsOf, makeWorld, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Seed, Window, World } from '@tests/storage/stale-project/support';
+import { backupCopies } from '@tests/storage/stale-project/observe';
 
 export const KINDS = ['memory', 'disk'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -100,15 +101,11 @@ export async function checkout(world: World, seeds: readonly Seed[]): Promise<vo
   await world.edit(() => seeds.map(({ id, file, name }) => ({ id, file, name })));
 }
 
-export async function copyNames(world: World): Promise<string[]> {
-  return (await world.names()).filter((name) => name.endsWith('.bak.json'));
-}
-
 /** The bytes of every copy, in the order of the names. */
 export async function copies(world: World): Promise<string[]> {
   const snap = await world.snap();
 
-  return (await copyNames(world)).map((name) => snap[`schemas/${name}`]!);
+  return (await backupCopies(world)).map((name) => snap[`schemas/${name}`]!);
 }
 
 export async function bytesAt(world: World, relativePath: string): Promise<string | undefined> {

@@ -3,8 +3,10 @@
 // touch.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
-import { T9, contractsOf, markOf, ok, toJsonText } from '@tests/storage/stale-project/support';
+import { contractsOf, markOf, ok, toJsonText } from '@tests/storage/stale-project/support';
 import type { Seed, Window, World } from '@tests/storage/stale-project/support';
+import { HOLIDAY } from '@/storage/testing/clock';
+import { backupCopies } from '@tests/storage/stale-project/observe';
 import {
   KINDS,
   PLACE,
@@ -17,7 +19,6 @@ import {
   changedOf,
   cleanup,
   copies,
-  copyNames,
   ids,
   idsIn,
   latin,
@@ -156,7 +157,7 @@ describe.each(KINDS)('%s', (kind: Kind) => {
       }
 
       expect(changedOf(before, await world.snap())).toEqual(changes);
-      expect(await copyNames(world)).toEqual([]);
+      expect(await backupCopies(world)).toEqual([]);
     });
   }
 
@@ -422,16 +423,16 @@ describe('S-12 unknown fields and long numbers', () => {
 
       ok((await act(one)) as never);
       const left = [
-        entry(SCHEMA_Z, 2, own === 2 ? T9 : WAS),
-        entry(SCHEMA_Y, 3, own === 3 ? T9 : WAS),
+        entry(SCHEMA_Z, 2, own === 2 ? HOLIDAY : WAS),
+        entry(SCHEMA_Y, 3, own === 3 ? HOLIDAY : WAS),
       ];
       const written = await world.get('project.json');
 
-      expect(exact(written)).toEqual(exact(manifest(left, T9)));
+      expect(exact(written)).toEqual(exact(manifest(left, HOLIDAY)));
       expect(written).not.toContain(bigNumberText(1));
       // the control: the comparison tells the last digit
       expect(exact(written)).not.toEqual(
-        exact(manifest(left, T9).replaceAll(bigNumberText(3), bigNumberText(4))),
+        exact(manifest(left, HOLIDAY).replaceAll(bigNumberText(3), bigNumberText(4))),
       );
     },
   );

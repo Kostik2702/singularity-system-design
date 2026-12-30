@@ -8,30 +8,27 @@ import { contractsSchema, messageContract, readyDoc, readyStore } from '@/editor
 import { emptyContractsFile } from '@/model/contracts';
 import { readContract } from '@/model/contracts/forms';
 import { queueGroupOf } from '@/model/contracts/queue';
-import { ModelError } from '@/model/ops';
 import {
   docOf,
   editTitle,
   http as httpOf,
   createWorld,
 } from '@tests/editor/session-contracts/support';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { createField } from '@/model/fixtures-contracts';
+import { expectRefused, dispatchCode } from './support';
 
-type Raw = Record<string, unknown>;
 type FormName = 'http' | 'grpc' | 'websocket' | 'async';
 
-const MINIMAL: Record<FormName, Raw> = {
+const MINIMAL: Record<FormName, RawRecord> = {
   http: { method: 'GET', path: '/x' },
   grpc: { service: 'S', method: 'M', call: 'unary' },
   websocket: { path: '/ws', message: { name: 'Hi', direction: 'forward' } },
   async: { name: 'Created', direction: 'forward' },
 };
 
-function part(id: string, name = id): Raw {
-  return { id, name, type: 'string' };
-}
-
-function storeWith(form: FormName, extra: Raw = {}, drop: string[] = []) {
-  const raw: Raw = { id: 'c1', form, ...MINIMAL[form], ...extra };
+function storeWith(form: FormName, extra: RawRecord = {}, drop: string[] = []) {
+  const raw: RawRecord = { id: 'c1', form, ...MINIMAL[form], ...extra };
 
   for (const key of drop) {
     delete raw[key];
@@ -44,7 +41,7 @@ function storeWith(form: FormName, extra: Raw = {}, drop: string[] = []) {
 }
 
 function contractOf(store: EditorStore, edgeId = 'web', index = 0) {
-  return readyDoc(store).edges[edgeId]![index] as unknown as Raw;
+  return readyDoc(store).edges[edgeId]![index] as unknown as RawRecord;
 }
 
 function reads(store: EditorStore) {
@@ -62,36 +59,17 @@ function set(path: ContractPath, value: unknown, where = at): EditorCommand {
   };
 }
 
-function add(path: ContractPath, item: Raw = part('n1', 'n'), where = at): EditorCommand {
+function add(
+  path: ContractPath,
+  item: RawRecord = createField('n1', 'n'),
+  where = at,
+): EditorCommand {
   return {
     type: 'addContractPart',
     ...where,
     path,
     part: item as { id: string },
   };
-}
-
-/** `ok` or the code of the refusal. */
-function answer(store: EditorStore, command: EditorCommand): string {
-  const result = store.getState().dispatch(command);
-
-  if (result.ok) {
-    return 'ok';
-  }
-
-  expect(result.error).toBeInstanceOf(ModelError);
-
-  return (result.error as ModelError).code;
-}
-
-/** Refused with the code, and nothing of the store moved: the state is the same object, its content is the same. */
-function expectRefused(store: EditorStore, command: EditorCommand, code: string) {
-  const state = store.getState();
-  const before = structuredClone(readyDoc(store));
-
-  expect(answer(store, command)).toBe(code);
-  expect(store.getState()).toBe(state);
-  expect(readyDoc(store)).toEqual(before);
 }
 
 const r1 = { id: 'r1' };
@@ -125,11 +103,11 @@ describe('setContractValue through a list or a single value (FR-1, FR-2, FR-3)',
     });
   }
 
-  it.each<[FormName, Raw, ContractPath]>([
+  it.each<[FormName, RawRecord, ContractPath]>([
     ['http', { responses: [r1] }, ['responses', r1, 'headers', 'name']],
     ['http', { responses: [r1] }, ['responses', r1, 'status', 'x']],
-    ['http', { body: [part('f1')] }, ['body', f1, 'description', 'x']],
-    ['http', { body: [part('f1')] }, ['body', f1, 'required', 'x']],
+    ['http', { body: [createField('f1')] }, ['body', f1, 'description', 'x']],
+    ['http', { body: [createField('f1')] }, ['body', f1, 'required', 'x']],
     ['http', {}, ['query', 'filter', 'name']],
     ['http', {}, ['responses', 'headers', { id: 'h1' }, 'name']],
     ['grpc', {}, ['request', 'fields', 'name']],
@@ -141,8 +119,8 @@ describe('setContractValue through a list or a single value (FR-1, FR-2, FR-3)',
     expectRefused(store, set(path, 'v'), 'invalid_path');
   });
 
-  it.each<[FormName, Raw, ContractPath]>([
-    ['http', { query: [part('q1')] }, ['query', 'name']],
+  it.each<[FormName, RawRecord, ContractPath]>([
+    ['http', { query: [createField('q1')] }, ['query', 'name']],
     ['http', { query: { name: 'x' } }, ['query', 'name']],
     ['http', { title: 'Список заказов' }, ['title', 'x']],
     ['async', { direction: 'forward' }, ['direction', 'x']],
@@ -180,19 +158,19 @@ describe('setContractValue through a list or a single value (FR-1, FR-2, FR-3)',
 
     expect(group()?.toSorted()).toEqual(['a', 'b']);
     expectRefused(store, set(['payload', 'name'], 'x', where), 'invalid_path');
-    expectRefused(store, add(['payload', 'x'], part('n1'), where), 'invalid_path');
+    expectRefused(store, add(['payload', 'x'], createField('n1'), where), 'invalid_path');
     expect(group()?.toSorted()).toEqual(['a', 'b']);
     // the control: a right path does reach both copies
-    expect(answer(store, add(['payload'], part('n1'), where))).toBe('ok');
-    expect(contractOf(store, 'out')['payload']).toEqual([part('n1')]);
-    expect(contractOf(store, 'in')['payload']).toEqual([part('n1')]);
+    expect(dispatchCode(store, add(['payload'], createField('n1'), where))).toBe('ok');
+    expect(contractOf(store, 'out')['payload']).toEqual([createField('n1')]);
+    expect(contractOf(store, 'in')['payload']).toEqual([createField('n1')]);
   });
 });
 
 describe('S-5 the history, the mark of unsaved changes and the file (FR-3)', () => {
   const commands: [string, EditorCommand][] = [
     ['setContractValue', set(['query', 'name'], 'x', { edgeId: 'e1', contractId: 'c1' })],
-    ['addContractPart', add(['query', 'x'], part('n1'), { edgeId: 'e1', contractId: 'c1' })],
+    ['addContractPart', add(['query', 'x'], createField('n1'), { edgeId: 'e1', contractId: 'c1' })],
   ];
 
   it.each(commands)(
@@ -212,7 +190,7 @@ describe('S-5 the history, the mark of unsaved changes and the file (FR-3)', () 
       const disk = await world.onDisk();
       const state = store.getState();
 
-      expect(answer(store, command)).toBe('invalid_path');
+      expect(dispatchCode(store, command)).toBe('invalid_path');
       expect(store.getState()).toBe(state);
       expect(store.getState()).toMatchObject({ canRedo: true, isDirty: false });
       await world.open().persistence.save();
@@ -228,7 +206,7 @@ describe('S-5 the history, the mark of unsaved changes and the file (FR-3)', () 
 });
 
 describe('setContractValue by a right path works as before (FR-4, FR-5)', () => {
-  const fields = [part('f1', 'n')];
+  const fields = [createField('f1', 'n')];
 
   interface RemovedKeyCase {
     form: FormName;
@@ -278,7 +256,7 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
     it(`S-7 ${form}: a missing ${key} is created by ${JSON.stringify(path)}`, () => {
       const store = storeWith(form, {}, [key]);
 
-      expect(answer(store, set(path, value))).toBe('ok');
+      expect(dispatchCode(store, set(path, value))).toBe('ok');
       expect(contractOf(store)[key]).toEqual(expected);
       expect(reads(store)).toBe(isKnown);
     });
@@ -286,21 +264,21 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
 
   const listed = {
     title: 'T',
-    query: [part('q1'), part('q2')],
-    responses: [{ id: 'r1', headers: [part('h1')] }],
+    query: [createField('q1'), createField('q2')],
+    responses: [{ id: 'r1', headers: [createField('h1')] }],
   };
 
-  it.each<[ContractPath, Raw]>([
-    [['query', { id: 'q1' }, 'name'], { query: [part('q1', 'limit'), part('q2')] }],
-    [['query', 0, 'name'], { query: [part('q1', 'limit'), part('q2')] }],
+  it.each<[ContractPath, RawRecord]>([
+    [['query', { id: 'q1' }, 'name'], { query: [createField('q1', 'limit'), createField('q2')] }],
+    [['query', 0, 'name'], { query: [createField('q1', 'limit'), createField('q2')] }],
     [
       ['responses', r1, 'headers', { id: 'h1' }, 'name'],
-      { responses: [{ id: 'r1', headers: [part('h1', 'limit')] }] },
+      { responses: [{ id: 'r1', headers: [createField('h1', 'limit')] }] },
     ],
   ])('S-8 an item of a list by %j', (path, changed) => {
     const store = storeWith('http', listed);
 
-    expect(answer(store, set(path, 'limit'))).toBe('ok');
+    expect(dispatchCode(store, set(path, 'limit'))).toBe('ok');
     expect(contractOf(store)).toEqual({
       id: 'c1',
       form: 'http',
@@ -325,7 +303,7 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
   ])('S-10 a key the table does not know, %j', (path, key, expected) => {
     const store = storeWith('http');
 
-    expect(answer(store, set(path, 'v'))).toBe('ok');
+    expect(dispatchCode(store, set(path, 'v'))).toBe('ok');
     expect(Object.hasOwn(contractOf(store), key)).toBe(true);
     expect(contractOf(store)[key]).toEqual(expected);
     expect(reads(store)).toBe(true);
@@ -366,7 +344,7 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
   ])('a name with a dot takes %s: %j', (_name, command, { key, expected }) => {
     const store = storeWith('http');
 
-    expect(answer(store, command)).toBe('ok');
+    expect(dispatchCode(store, command)).toBe('ok');
     expect(contractOf(store)[key]).toEqual(expected);
     expect(reads(store)).toBe(true);
   });
@@ -385,14 +363,14 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
     const store = storeWith('http', { title: 'T', query: { name: 'x' } });
 
     expect(reads(store)).toBe(false);
-    expect(answer(store, set(['query'], ''))).toBe('ok');
+    expect(dispatchCode(store, set(['query'], ''))).toBe('ok');
     expect(contractOf(store)).toEqual({ id: 'c1', form: 'http', ...MINIMAL.http, title: 'T' });
     expect(reads(store)).toBe(true);
   });
 });
 
 describe('addContractPart (FR-7)', () => {
-  it.each<[FormName, Raw, ContractPath]>([
+  it.each<[FormName, RawRecord, ContractPath]>([
     ['http', {}, ['title']],
     ['http', {}, ['query', 'x']],
     ['http', {}, ['title', 'headers']],
@@ -407,14 +385,14 @@ describe('addContractPart (FR-7)', () => {
     expect(store.getState().isDirty).toBe(false);
   });
 
-  const n1 = part('n1', 'n');
+  const n1 = createField('n1', 'n');
 
   interface ListItemCase {
     form: FormName;
-    extra: Raw;
+    extra: RawRecord;
     path: ContractPath;
-    item: Raw;
-    changed: Raw;
+    item: RawRecord;
+    changed: RawRecord;
   }
 
   const LIST_ITEM_CASES: ListItemCase[] = [
@@ -453,7 +431,7 @@ describe('addContractPart (FR-7)', () => {
     it(`S-14 ${form} ${JSON.stringify(extra)}: the first part creates the list at ${JSON.stringify(path)}`, () => {
       const store = storeWith(form, extra);
 
-      expect(answer(store, add(path, item))).toBe('ok');
+      expect(dispatchCode(store, add(path, item))).toBe('ok');
       expect(contractOf(store)).toEqual({ id: 'c1', form, ...MINIMAL[form], ...extra, ...changed });
       expect(reads(store)).toBe(true);
     });
@@ -465,7 +443,7 @@ describe('addContractPart (FR-7)', () => {
   ])('S-15 a key the table does not know, %j, takes a part', (path, key, expected) => {
     const store = storeWith('http');
 
-    expect(answer(store, add(path, { id: 'n1' }))).toBe('ok');
+    expect(dispatchCode(store, add(path, { id: 'n1' }))).toBe('ok');
     expect(contractOf(store)[key]).toEqual(expected);
     expect(reads(store)).toBe(true);
   });
@@ -476,8 +454,8 @@ describe('a contract or an edge that is not there keeps its own code', () => {
   const ghost = { edgeId: 'ghost', contractId: 'c1' };
 
   it.each<[string, EditorCommand, string]>([
-    ['a part, no contract', add(['title'], part('n1'), none), 'contract_not_found'],
-    ['a part, no edge', add(['title'], part('n1'), ghost), 'not_found'],
+    ['a part, no contract', add(['title'], createField('n1'), none), 'contract_not_found'],
+    ['a part, no edge', add(['title'], createField('n1'), ghost), 'not_found'],
     ['a value, no contract', set(['query', 'name'], 'x', none), 'contract_not_found'],
     ['a value, no edge', set(['query', 'name'], 'x', ghost), 'not_found'],
   ])('S-16 %s', (_name, command, code) => {
@@ -493,7 +471,7 @@ describe('a contract or an edge that is not there keeps its own code', () => {
   ])('an orphaned contract answers not_found: %s', (_name, command) => {
     const store = storeWith('http');
 
-    expect(answer(store, { type: 'removeEdges', ids: ['web'] })).toBe('ok');
+    expect(dispatchCode(store, { type: 'removeEdges', ids: ['web'] })).toBe('ok');
     expect(contractOf(store)['id']).toBe('c1');
     expectRefused(store, command, 'not_found');
   });

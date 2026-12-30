@@ -9,12 +9,10 @@ import {
   selectEdge,
   type World,
 } from '@tests/e2e/contracts/support/world';
+import type { Language } from '@/common/types/i18n/languages';
+import type { StorageLogEntry } from '@tests/e2e/shared/types';
 import { diskText, dragNode, saved, schemaPathOf, tokenWorld } from './two-files';
 
-export interface Entry {
-  op: string;
-  path: string;
-}
 export const SAVE = 'ControlOrMeta+s';
 export const CORRUPT = '{"formatVersion": 1, "edges": [oops';
 
@@ -22,17 +20,17 @@ export function startLog(page: Page) {
   return page.evaluate(() => window.__SSD_TEST__!.startLog());
 }
 
-export function takeLog(page: Page): Promise<Entry[]> {
+export function takeLog(page: Page): Promise<StorageLogEntry[]> {
   return page.evaluate(() =>
     window.__SSD_TEST__!.takeLog().map((entry) => ({ op: entry.op, path: entry.path })),
   );
 }
 
-export function writesTo(log: Entry[], path: string) {
+export function writesTo(log: StorageLogEntry[], path: string) {
   return log.filter((entry) => /^write/.test(entry.op) && entry.path === path);
 }
 
-export function touches(log: Entry[], path: string) {
+export function touches(log: StorageLogEntry[], path: string) {
   return log.filter((entry) => entry.path === path);
 }
 
@@ -153,8 +151,6 @@ export async function reopenChat(page: Page): Promise<void> {
   await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(byTestId(page, 'canvas-node')).toHaveCount(3);
 }
-
-type Language = 'en' | 'ru' | 'uk';
 
 function scopes(language: Language) {
   return (

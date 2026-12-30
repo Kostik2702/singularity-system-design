@@ -28,6 +28,7 @@ import { createProject, createSchema, saveSchema } from '@/storage/projects';
 import { DEFAULT_SETTINGS } from '@/storage/settings';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import type { TestUser } from '@/features/app-context/test-support';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
@@ -164,11 +165,9 @@ function lengths(): [number, number] {
   return [back, ahead];
 }
 
-type User = ReturnType<typeof userEvent.setup>;
-
 const WAYS = ['click', '{Enter}', ' '];
 
-async function press(user: User, id: (typeof IDS)[number], way: string) {
+async function press(user: TestUser, id: (typeof IDS)[number], way: string) {
   if (way === 'click') {
     await user.click(button(id));
   } else {
@@ -177,7 +176,7 @@ async function press(user: User, id: (typeof IDS)[number], way: string) {
 }
 
 // control: while there is a step, the same press makes it, and the focus stays
-async function expectEachWayMakesStep(user: User, id: (typeof IDS)[number]) {
+async function expectEachWayMakesStep(user: TestUser, id: (typeof IDS)[number]) {
   for (const way of WAYS) {
     const before = state().schema;
 

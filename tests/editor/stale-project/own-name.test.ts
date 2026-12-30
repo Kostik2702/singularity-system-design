@@ -11,7 +11,7 @@ import {
   toJsonText,
   without,
 } from '@tests/storage/stale-project/support';
-import { edited, until } from './stage';
+import { edited, waitUntil } from './stage';
 import type { Stage } from './stage';
 import { MANIFEST, OF_SCHEMA_Z, allWrites, docOf } from './move';
 import {
@@ -58,7 +58,7 @@ describe('S-1 one save puts the lost schema with its contracts', () => {
       {
         isAutosaveOn: true,
         edit: (stage) => stage.retitle('f'),
-        save: (stage) => until(() => expect(stage.status()).toBe('saved')),
+        save: (stage) => waitUntil(() => expect(stage.status()).toBe('saved')),
       },
     ],
   ])('%s', async (_label, { isAutosaveOn, edit, save }) => {

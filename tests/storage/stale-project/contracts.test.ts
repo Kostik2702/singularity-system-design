@@ -18,6 +18,7 @@ import {
   without,
 } from './support';
 import type { Window, World } from './support';
+import { dropSchemaXEntry, swapSchemaFiles } from './edits';
 
 const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
 const NOT_JSON = '<<<<<<< HEAD\n';
@@ -33,10 +34,6 @@ async function untouched(world: World, code: string, act: () => Promise<unknown>
 
   expect(await act()).toMatchObject({ ok: false, error: { code }, isWritten: false, aside: null });
   expect(await world.snap()).toEqual(before);
-}
-
-function lost(world: World) {
-  return world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
 }
 
 it.each<[string, string, (world: World) => Promise<unknown>]>([
@@ -148,7 +145,7 @@ describe('S-34 a name next to the contracts of another is taken', () => {
       'x-2',
       {
         arrange: async (world) => {
-          await lost(world);
+          await dropSchemaXEntry(world);
           await world.remove(SCHEMA_X.file);
           await world.put(CONTRACTS_PATH_X, toJsonText(contractsOf('sch_q')));
         },
@@ -243,7 +240,7 @@ describe('S-36 the entry is gone and the schema could not be saved: refused befo
       const world = await memoryWorld();
       const one = await world.open();
 
-      await lost(world);
+      await dropSchemaXEntry(world);
       await put(world, one);
       await untouched(world, code, () => act(one));
     });
@@ -276,24 +273,6 @@ it.each<[string, (world: World) => Promise<void>]>([
   },
 );
 
-/** The schema files of A and B were swapped and project.json corrected; the contracts files stayed. */
-async function swapSchemas(world: World): Promise<void> {
-  await world.swap(SCHEMA_A.file, SCHEMA_B.file);
-  await world.edit((all) =>
-    all.map((entry) => {
-      if (entry.id === SCHEMA_A.id) {
-        return { ...entry, file: SCHEMA_B.file };
-      }
-
-      if (entry.id === SCHEMA_B.id) {
-        return { ...entry, file: SCHEMA_A.file };
-      }
-
-      return entry;
-    }),
-  );
-}
-
 describe('S-50 the contracts of another schema at the corrected path are not replaced', () => {
   it.each<[string, (one: Window) => Promise<unknown>, (one: Window) => Promise<unknown>]>([
     ['A is written', async () => {}, (one) => one.contracts(SCHEMA_A.id, '/edit', AT_PATH_A)],
@@ -307,7 +286,7 @@ describe('S-50 the contracts of another schema at the corrected path are not rep
     const world = await memoryWorld([SCHEMA_A, SCHEMA_B, SCHEMA_D]);
     const one = await world.open();
 
-    await swapSchemas(world);
+    await swapSchemaFiles(world);
     await earlier(one);
     await untouched(world, 'schema_mismatch', () => act(one));
   });

@@ -11,23 +11,20 @@ import type { ContractSelection } from '@/common/types/model/contracts/selection
 import '@/editor/core/contract-commands';
 import { EditorProvider } from '@/editor';
 import { AppContextProvider } from '@/features/app-context';
-import { fakeAppContext } from '@/features/app-context/test-support';
+import { fakeAppContext, buttonByName } from '@/features/app-context/test-support';
 import { ContractsScreen } from '@/features/contracts';
-import {
-  createEdge,
-  http,
-  newStore,
-  createNode,
-  rowButton,
-} from '@/features/contracts/test-support';
+import { createEdge, http, newStore, rowButton } from '@/features/contracts/test-support';
 import { ContractsBranch } from '@/features/editor/screen/contracts-branch';
 import { initI18n } from '@/i18n';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import type { TestUser } from '@/features/app-context/test-support';
+import type { EditorSnapshot } from '@/editor/core/test-support';
+import { createStringField } from '@/model/fixtures-contracts';
+import { createNode } from '@/model/fixtures-graph';
 
 vi.mock('@/features/editor/screen/export-host', () => ({ ExportHost: () => null }));
 vi.mock('@/features/editor/screen/frame-alerts', () => ({ FrameAlerts: () => null }));
 
-type User = ReturnType<typeof userEvent.setup>;
-type Raw = Record<string, unknown>;
 const E1: ContractSelection = { kind: 'edge', edgeId: 'e1' };
 
 let errors: { mock: { calls: unknown[][] } };
@@ -50,7 +47,7 @@ afterEach(() => {
 });
 
 interface Host {
-  user: User;
+  user: TestUser;
   model: { isBusy: boolean };
   hold: { isOn: boolean };
   redraw(): void;
@@ -123,14 +120,14 @@ function titled(...titles: string[]) {
   );
 }
 
-function records(store: EditorStore, edgeId = 'e1'): Raw[] {
+function records(store: EditorStore, edgeId = 'e1'): RawRecord[] {
   const phase = store.getState().contracts;
 
   if (phase.kind !== 'ready') {
     throw new Error(`phase ${phase.kind}`);
   }
 
-  return ((phase.doc as ContractsFile).edges[edgeId] ?? []) as unknown as Raw[];
+  return ((phase.doc as ContractsFile).edges[edgeId] ?? []) as unknown as RawRecord[];
 }
 
 function ids(store: EditorStore) {
@@ -143,10 +140,6 @@ function line() {
 
 function undoSaid() {
   return within(line()).queryByRole('button', { name: 'Undo' });
-}
-
-function button(name: string) {
-  return screen.getByRole('button', { name });
 }
 
 function rows() {
@@ -215,16 +208,16 @@ function nodeName(store: EditorStore) {
   return store.getState().schema.nodes[0]!.name;
 }
 
-function removeInList(user: User, title: string) {
+function removeInList(user: TestUser, title: string) {
   return user.click(inRow(title, 'Delete contract'));
 }
 
-async function edit(user: User, title: string) {
+async function edit(user: TestUser, title: string) {
   await user.click(target(title));
-  await user.click(button('Edit'));
+  await user.click(buttonByName('Edit'));
 }
 
-function message(id: string, name: string, extra: Raw = {}) {
+function message(id: string, name: string, extra: RawRecord = {}) {
   return {
     id,
     form: 'async',
@@ -250,7 +243,7 @@ function queue(e1: unknown[], e2: unknown[]) {
   );
 }
 
-async function merge(store: EditorStore, user: User) {
+async function merge(store: EditorStore, user: TestUser) {
   await edit(user, 'Old @ orders');
   await user.clear(screen.getByLabelText('Message name'));
   await user.type(screen.getByLabelText('Message name'), 'Paid');
@@ -269,7 +262,7 @@ describe('S-1 «Отменить» в объявлении возвращает 
       await removeInList(user, 'B');
     } else {
       await user.click(target('B'));
-      await user.click(button('Delete contract'));
+      await user.click(buttonByName('Delete contract'));
     }
 
     expect(ids(store)).toEqual(['A', 'C']);
@@ -296,7 +289,7 @@ describe('S-1 «Отменить» в объявлении возвращает 
 
 describe('S-2 следующий шаг истории убирает объявление сразу', () => {
   interface UndoStep {
-    step: (store: EditorStore, user: User) => unknown;
+    step: (store: EditorStore, user: TestUser) => unknown;
     read: (store: EditorStore) => unknown;
     after: unknown;
   }
@@ -378,7 +371,7 @@ describe('S-2 следующий шаг истории убирает объяв
 });
 
 describe('S-3 не шаг истории объявление не убирает', () => {
-  it.each<[string, (store: EditorStore, user: User) => unknown]>([
+  it.each<[string, (store: EditorStore, user: TestUser) => unknown]>([
     ['запись закончилась', (store) => act(() => store.getState().markSaved())],
     ['текст в фильтре', (_, user) => user.type(screen.getByRole('searchbox'), 'a')],
     ['стрелка', (_, user) => user.keyboard('{ArrowUp}')],
@@ -540,7 +533,7 @@ describe('S-5 фокус после «Удалить контракт» в де�
       }
 
       await user.click(target(title));
-      await user.click(button('Delete contract'));
+      await user.click(buttonByName('Delete contract'));
       expect(focused()).toBe(focus);
       expect(within(line()).getAllByTestId('contracts-announcement')).toHaveLength(1);
       expect(line().textContent).toBe('Contract deletedUndo');
@@ -559,9 +552,9 @@ describe('S-5 фокус после «Удалить контракт» в де�
 
     await user.type(screen.getByRole('searchbox'), 'log');
     await user.click(target('Login'));
-    await user.click(button('Next contract'));
+    await user.click(buttonByName('Next contract'));
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Users');
-    await user.click(button('Delete contract'));
+    await user.click(buttonByName('Delete contract'));
     expect(focused()).toBe('row Logout');
     await user.keyboard('{Delete}');
     expect(ids(store)).toEqual(['Login', 'Orders']);
@@ -572,8 +565,8 @@ describe('S-5 фокус после «Удалить контракт» в де�
 
     await user.type(screen.getByRole('searchbox'), 'log');
     await user.click(target('Logout'));
-    await user.click(button('Next contract'));
-    await user.click(button('Delete contract'));
+    await user.click(buttonByName('Next contract'));
+    await user.click(buttonByName('Delete contract'));
     expect(focused()).toBe('row Logout');
   });
   it('очередь: место по показу, а не по файлу', async () => {
@@ -583,7 +576,7 @@ describe('S-5 фокус после «Удалить контракт» в де�
 
     expect(shown()).toEqual(['F1 @ orders', 'F2 @ orders', 'B1 @ orders']);
     await user.click(target('F2 @ orders'));
-    await user.click(button('Delete contract'));
+    await user.click(buttonByName('Delete contract'));
     expect(focused()).toBe('row B1 @ orders');
     await user.keyboard('{Delete}');
     expect(ids(store)).toEqual(['F1']);
@@ -595,7 +588,7 @@ describe('S-5 фокус после «Удалить контракт» в де�
     const { user } = await open(store);
 
     await user.click(rowButton(rows()[0]!));
-    await user.click(button('Delete contract'));
+    await user.click(buttonByName('Delete contract'));
     expect(focused()).toBe(focus);
   });
 });
@@ -611,9 +604,9 @@ describe('AC-9 повтор id контракта: удаление из дет�
     ]);
   const titles = (store: EditorStore) => records(store).map((contract) => contract['title']);
   const level = () => screen.getByTestId('contracts-view').dataset['level'];
-  const removeFromDetail = async (user: User, title: string) => {
+  const removeFromDetail = async (user: TestUser, title: string) => {
     await user.click(target(title));
-    await user.click(button('Delete contract'));
+    await user.click(buttonByName('Delete contract'));
   };
 
   it('фокус на вставшей строке, второй Enter ничего не удаляет, отмена и повтор объявлены', async () => {
@@ -621,7 +614,7 @@ describe('AC-9 повтор id контракта: удаление из дет�
     const { user } = await open(store);
 
     await user.click(target('One'));
-    act(() => button('Delete contract').focus());
+    act(() => buttonByName('Delete contract').focus());
     await user.keyboard('{Enter}');
     expect(level()).toBe('list');
     expect(focused()).toBe('row Two');
@@ -641,7 +634,7 @@ describe('AC-9 повтор id контракта: удаление из дет�
 
     await removeFromDetail(user, 'One');
     expect(focused()).toBe('row Two');
-    await user.click(button('Add contract'));
+    await user.click(buttonByName('Add contract'));
     expect(level()).toBe('detail');
     await user.click(screen.getByTestId('btn-undo'));
     expect(level()).toBe('list');
@@ -695,7 +688,7 @@ describe('AC-9 повтор id контракта: удаление из дет�
     const real = store.getState().dispatch;
 
     act(() => store.setState({ dispatch: (() => ({ ok: false, code: 'invalid_path' })) as never }));
-    const del = button('Delete contract');
+    const del = buttonByName('Delete contract');
 
     await user.click(del);
     expect(level()).toBe('detail');
@@ -704,7 +697,7 @@ describe('AC-9 повтор id контракта: удаление из дет�
     expect(undoSaid()).toBeNull();
     act(() => store.setState({ dispatch: real }));
     // a refusal left no trace: the return to the list is announced
-    await user.click(button('Back to list'));
+    await user.click(buttonByName('Back to list'));
     expect(line().textContent).toBe('List opened: 2 contracts');
     await removeFromDetail(user, 'One');
     expect(focused()).toBe('row Two');
@@ -715,13 +708,13 @@ it('S-6 отказ команды: деталь и фокус на месте; �
   const store = titled('A');
   const { user } = await open(store);
 
-  await user.click(button('Add contract'));
-  await user.click(button('Done'));
+  await user.click(buttonByName('Add contract'));
+  await user.click(buttonByName('Done'));
   const count = ids(store).length;
   const real = store.getState().dispatch;
 
   act(() => store.setState({ dispatch: (() => ({ ok: false, code: 'invalid_path' })) as never }));
-  const del = button('Delete contract');
+  const del = buttonByName('Delete contract');
 
   await user.click(del);
   expect(screen.getByTestId('contracts-view').dataset['level']).toBe('detail');
@@ -750,7 +743,7 @@ describe('S-7 вход в правку: первое обязательное т
     data: ['service', 'database', { operation: 'read', object: 'O' }, 'Data object = O'],
     generic: ['service', 'service', { operation: 'Op' }, 'Operation name = Op'],
   } as const;
-  const one = (form: keyof typeof FULL, extra: Raw = {}) => {
+  const one = (form: keyof typeof FULL, extra: RawRecord = {}) => {
     const [from, to, content] = FULL[form];
 
     return newStore(
@@ -788,7 +781,7 @@ describe('S-7 вход в правку: первое обязательное т
       await user.click(inRow('T1', 'Duplicate'));
     } else {
       await user.click(target('T1'));
-      await user.click(button('Duplicate'));
+      await user.click(buttonByName('Duplicate'));
     }
 
     expect(records(store)).toHaveLength(2);
@@ -798,16 +791,16 @@ describe('S-7 вход в правку: первое обязательное т
     const { user } = await open(titled('A', 'B'));
 
     await edit(user, 'A');
-    await user.click(button('Next contract'));
+    await user.click(buttonByName('Next contract'));
     check('Path = /p1');
-    await user.click(button('Previous contract'));
+    await user.click(buttonByName('Previous contract'));
     check('Path = /p0');
   });
   it('очередь, «Добавить сообщение» и ответ в окне -> «Имя сообщения»', async () => {
     const store = queue([], [message('m2', 'Paid')]);
     const { user } = await open(store);
 
-    await user.click(button('Add message'));
+    await user.click(buttonByName('Add message'));
     const dialog = await screen.findByRole('dialog');
 
     await user.click(within(dialog).getByRole('radio', { name: /New message/ }));
@@ -825,21 +818,21 @@ describe('S-8 без правки фокус на заголовке', () => {
     const { user } = await open(titled('A'));
 
     await edit(user, 'A');
-    await user.click(button('Done'));
+    await user.click(buttonByName('Done'));
     expect(focused()).toBe('H2 A');
   });
   it('чтение, «›»', async () => {
     const { user } = await open(titled('A', 'B'));
 
     await user.click(target('A'));
-    await user.click(button('Next contract'));
+    await user.click(buttonByName('Next contract'));
     expect(focused()).toBe('H2 B');
   });
   it('правка, «›» на незнакомую форму', async () => {
     const { user } = await open(web([http('A', { title: 'A' }), soap]));
 
     await edit(user, 'A');
-    await user.click(button('Next contract'));
+    await user.click(buttonByName('Next contract'));
     expect(focused()).toMatch(/^H2 /);
     expect(screen.getByRole('heading', { level: 2 })).toBe(document.activeElement);
     expect(screen.queryByLabelText('Path')).toBeNull();
@@ -849,18 +842,14 @@ describe('S-8 без правки фокус на заголовке', () => {
     const { user } = await open(store);
 
     await user.click(rowButton(rows()[0]!));
-    await user.click(button('Duplicate'));
+    await user.click(buttonByName('Duplicate'));
     expect(records(store)).toHaveLength(2);
     expect(focused()).toMatch(/^H2 /);
   });
 });
 
-function fieldOf(name: string) {
-  return { id: `f_${name}`, name, type: 'string' };
-}
-
 function names(list: unknown) {
-  return (list as Raw[]).map((field) => field['name']);
+  return (list as RawRecord[]).map((field) => field['name']);
 }
 
 function block(path: string, scope: ParentNode = document) {
@@ -876,17 +865,17 @@ describe('S-9 фокус после «Удалить» у части формы'
     { all: ['x'], gone: 'x', focus: 'BUTTON Add field: Request body', after: 'list' },
   ]) {
     it(`поля ${JSON.stringify(all)}, удалено ${gone} -> ${focus}, Esc: ${after}`, async () => {
-      const store = web([http('A', { title: 'A', body: all.map(fieldOf) })]);
+      const store = web([http('A', { title: 'A', body: all.map(createStringField) })]);
       const { user } = await open(store);
 
       await edit(user, 'A');
-      await user.click(button(`Delete field ${gone}`));
+      await user.click(buttonByName(`Delete field ${gone}`));
       expect(focused()).toBe(focus);
       await user.keyboard('{Escape}');
       expect(level()).toBe(after);
 
       if (after === 'detail') {
-        await user.click(button('Done'));
+        await user.click(buttonByName('Done'));
       }
 
       expect(names(records(store)[0]!['body'] ?? [])).toEqual(all.filter((name) => name !== gone));
@@ -901,7 +890,7 @@ describe('S-9 фокус после «Удалить» у части формы'
     const { user } = await open(web([http('A', { title: 'A', responses })]));
 
     await edit(user, 'A');
-    await user.click(button('Delete response: Response 1'));
+    await user.click(buttonByName('Delete response: Response 1'));
     expect(focused()).toBe('field Code = 401');
     await user.keyboard('{Escape}');
     expect(level()).toBe('detail');
@@ -930,7 +919,7 @@ describe('S-9 фокус после «Удалить» у части формы'
     const { user } = await open(store);
 
     await edit(user, 'T');
-    act(() => button('Delete error: Error 1').focus());
+    act(() => buttonByName('Delete error: Error 1').focus());
     await user.keyboard('{Enter>5/}');
     const status = screen.getByRole('combobox', { name: 'Status' });
 
@@ -946,15 +935,15 @@ describe('S-9 фокус после «Удалить» у части формы'
   });
   it('поле внутри второго ответа: следующее того же ответа, не соседнего', async () => {
     const responses = [
-      { id: 'r1', status: 200, body: [fieldOf('p'), fieldOf('q')] },
-      { id: 'r2', status: 401, body: [fieldOf('a'), fieldOf('b')] },
+      { id: 'r1', status: 200, body: [createStringField('p'), createStringField('q')] },
+      { id: 'r2', status: 401, body: [createStringField('a'), createStringField('b')] },
     ];
     const { user } = await open(web([http('A', { title: 'A', responses })]));
 
     await edit(user, 'A');
-    await user.click(button('Delete field a'));
+    await user.click(buttonByName('Delete field a'));
     expect(focused()).toBe('field Field = b');
-    await user.click(button('Delete field b'));
+    await user.click(buttonByName('Delete field b'));
     const card = screen.getByRole('group', { name: 'Response 2' });
 
     expect(card.contains(document.activeElement)).toBe(true);
@@ -971,9 +960,18 @@ describe('S-9 фокус после «Удалить» у части формы'
             form: 'websocket',
             title: 'T',
             path: '/ws',
-            message: { name: 'hi', direction: 'forward', fields: [fieldOf('m1'), fieldOf('m2')] },
+            message: {
+              name: 'hi',
+              direction: 'forward',
+              fields: [createStringField('m1'), createStringField('m2')],
+            },
             replies: [
-              { id: 'p1', name: 'R1', direction: 'backward', fields: [fieldOf('z'), fieldOf('w')] },
+              {
+                id: 'p1',
+                name: 'R1',
+                direction: 'backward',
+                fields: [createStringField('z'), createStringField('w')],
+              },
               { id: 'p2', name: 'R2', direction: 'backward' },
             ],
           } as unknown as Contract,
@@ -983,24 +981,26 @@ describe('S-9 фокус после «Удалить» у части формы'
     const { user } = await open(store);
 
     await edit(user, 'T');
-    await user.click(button('Delete field m2'));
+    await user.click(buttonByName('Delete field m2'));
     expect(focused()).toBe('field Field = m1');
-    await user.click(button('Delete field z'));
+    await user.click(buttonByName('Delete field z'));
     expect(focused()).toBe('field Field = w');
-    await user.click(button('Delete reply: Reply 1'));
+    await user.click(buttonByName('Delete reply: Reply 1'));
     expect(focused()).toBe('field Message name = R2');
-    await user.click(button('Delete reply: Reply 1'));
+    await user.click(buttonByName('Delete reply: Reply 1'));
     expect(focused()).toBe('BUTTON Add reply');
   });
   it('команда отказала: фокус на той же кнопке, черновик и части целы', async () => {
-    const store = web([http('A', { title: 'A', body: [fieldOf('x'), fieldOf('y')] })]);
+    const store = web([
+      http('A', { title: 'A', body: [createStringField('x'), createStringField('y')] }),
+    ]);
     const { user } = await open(store);
 
     await edit(user, 'A');
     const real = store.getState().dispatch;
 
     act(() => store.setState({ dispatch: (() => ({ ok: false, code: 'invalid_path' })) as never }));
-    const del = button('Delete field x');
+    const del = buttonByName('Delete field x');
 
     await user.click(del);
     expect(document.activeElement).toBe(del);
@@ -1010,7 +1010,7 @@ describe('S-9 фокус после «Удалить» у части формы'
 });
 
 describe('S-10 край списка: aria-disabled, фокус на той же кнопке, второе нажатие без шага', () => {
-  const move = async (store: EditorStore, user: User, find: () => HTMLElement) => {
+  const move = async (store: EditorStore, user: TestUser, find: () => HTMLElement) => {
     act(() => find().focus());
     await user.keyboard('{Enter}');
     expect(document.activeElement).toBe(find());
@@ -1034,12 +1034,14 @@ describe('S-10 край списка: aria-disabled, фокус на той же
   };
 
   it('поля блока, «Выше»', async () => {
-    const store = web([http('A', { title: 'A', body: ['x', 'y', 'z'].map(fieldOf) })]);
+    const store = web([http('A', { title: 'A', body: ['x', 'y', 'z'].map(createStringField) })]);
     const { user } = await open(store);
 
     await edit(user, 'A');
     await move(store, user, () =>
-      within(button('Delete field y').closest('tr')!).getByRole('button', { name: 'Move up' }),
+      within(buttonByName('Delete field y').closest('tr')!).getByRole('button', {
+        name: 'Move up',
+      }),
     );
   });
   it('карточки ответов, «Ниже»', async () => {
@@ -1065,12 +1067,15 @@ describe('S-10 край списка: aria-disabled, фокус на той же
     expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list');
   });
   it('нажатие на краю не теряет черновик имени сообщения очереди', async () => {
-    const store = queue([message('m1', 'Old', { payload: [fieldOf('x'), fieldOf('y')] })], []);
+    const store = queue(
+      [message('m1', 'Old', { payload: [createStringField('x'), createStringField('y')] })],
+      [],
+    );
     const { user } = await open(store);
 
     await edit(user, 'Old @ orders');
     await user.type(screen.getByLabelText('Message name'), 'er');
-    const first = button('Delete field x').closest('tr')!;
+    const first = buttonByName('Delete field x').closest('tr')!;
 
     await user.click(within(first).getByRole('button', { name: 'Move up' }));
     expect(screen.getByLabelText<HTMLInputElement>('Message name').value).toBe('Older');
@@ -1234,7 +1239,7 @@ describe('S-13 отмена убрала открытый контракт', () 
       await user.type(screen.getByRole('searchbox'), filter);
     }
 
-    await user.click(button('Add contract'));
+    await user.click(buttonByName('Add contract'));
     expect(ids(store)).toHaveLength(titles.length + 1);
     const heard: string[] = [];
     const watch = new MutationObserver((list) =>
@@ -1261,16 +1266,16 @@ it('S-14 повтор id части: фокус по месту, переста�
   const { user } = await open(store);
 
   await edit(user, 'A');
-  await user.click(button('Delete response: Response 1'));
+  await user.click(buttonByName('Delete response: Response 1'));
   expect(focused()).toBe('field Code = 500');
   await user.click(
     within(screen.getByRole('group', { name: 'Response 1' })).getAllByRole('button', {
       name: 'Move down',
     })[0]!,
   );
-  expect((records(store)[0]!['responses'] as Raw[]).map((response) => response['status'])).toEqual([
-    404, 500,
-  ]);
+  expect(
+    (records(store)[0]!['responses'] as RawRecord[]).map((response) => response['status']),
+  ).toEqual([404, 500]);
   const second = screen.getByRole('group', { name: 'Response 2' });
 
   expect(within(second).getByDisplayValue('500')).not.toBeNull();
@@ -1419,9 +1424,7 @@ describe('S-16 вход объявлен позже действия и не з�
   });
 });
 
-type State = ReturnType<EditorStore['getState']>;
-
-function loadResult(hasDoc: boolean): Parameters<State['settleContractsLoad']>[1] {
+function loadResult(hasDoc: boolean): Parameters<EditorSnapshot['settleContractsLoad']>[1] {
   if (hasDoc) {
     return {
       kind: 'doc',
@@ -1447,7 +1450,7 @@ describe('объявление о входе не пропадает', () => {
     }
 
     fireEvent.click(target('B'));
-    fireEvent.click(button('Back to list'));
+    fireEvent.click(buttonByName('Back to list'));
     fireEvent.click(target('A'));
     expect(line().textContent).toBe('Contract opened: A');
   });
@@ -1509,18 +1512,18 @@ describe('объявление о входе не пропадает', () => {
 });
 
 it('автоповтор: «Добавить» и кнопка удаления; одиночные Enter и пробел работают', async () => {
-  const store = web([http('A', { title: 'A', body: [fieldOf('x')] })]);
+  const store = web([http('A', { title: 'A', body: [createStringField('x')] })]);
   const { user } = await open(store);
 
   await edit(user, 'A');
-  act(() => button('Delete field x').focus());
+  act(() => buttonByName('Delete field x').focus());
   await user.keyboard('{Enter>5/}');
   expect(records(store)[0]!['body'] ?? []).toEqual([]);
   expect(focused()).toBe('BUTTON Add field: Request body');
   await user.keyboard('{Enter}');
   expect(records(store)[0]!['body']).toHaveLength(1);
   expect(focused()).toBe('field Field = ');
-  act(() => button('Add field: Request body').focus());
+  act(() => buttonByName('Add field: Request body').focus());
   await user.keyboard(' ');
   expect(records(store)[0]!['body']).toHaveLength(2);
   expect(block('body').contains(document.activeElement)).toBe(true);

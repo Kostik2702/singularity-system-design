@@ -5,27 +5,20 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, loadSchema, openProject } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { drainInAct } from '@/features/app-context/test-support';
+import { makeOldDate } from '@/storage/testing/clock';
 import { ProjectOpError } from './errors';
 import { useEditorSession } from './use-editor-session';
+import { holdManifestWrite } from './test-support';
 
 afterEach(cleanup);
-
-/** A write can be held: a rename or a creation is "schema file, then manifest"; a save is the same two writes. */
-function holdManifest(storage: ScriptedStorage) {
-  return storage.hold('writeText', (path) => path.endsWith('/project.json'));
-}
 
 function holdSchemaFile(storage: ScriptedStorage) {
   return storage.hold('writeText', (path) => path.includes('/schemas/'));
 }
 
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
 async function setup(autosave = false) {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -35,7 +28,7 @@ async function setup(autosave = false) {
   const ids: string[] = [];
 
   for (const name of ['Alpha', 'Beta']) {
-    const next = await createSchema({ adapter: storage, project }, name, { now });
+    const next = await createSchema({ adapter: storage, project }, name, { now: makeOldDate });
 
     if (!next.ok) {
       throw new Error('setup');
@@ -95,7 +88,7 @@ async function setup(autosave = false) {
 describe('closing the window during an operation of the project', () => {
   it('rename: the close waits for the manifest write, and the rename on disk is whole', async () => {
     const { storage, hook, ids, requestClose, onDisk } = await setup();
-    const manifest = holdManifest(storage);
+    const manifest = holdManifestWrite(storage);
 
     act(() => {
       void hook.result.current.rename(ids[0]!, 'Gamma');
@@ -120,7 +113,7 @@ describe('closing the window during an operation of the project', () => {
 
   it('create: the close waits for the manifest write, and the new schema is listed', async () => {
     const { storage, hook, requestClose, onDisk } = await setup();
-    const manifest = holdManifest(storage);
+    const manifest = holdManifestWrite(storage);
 
     act(() => {
       void hook.result.current.create('Gamma');
@@ -141,7 +134,7 @@ describe('closing the window during an operation of the project', () => {
 
   it('delete: the close waits for the manifest write, and the schema is gone from the manifest', async () => {
     const { storage, hook, ids, requestClose, onDisk } = await setup();
-    const manifest = holdManifest(storage);
+    const manifest = holdManifestWrite(storage);
 
     act(() => {
       void hook.result.current.remove(ids[1]!);
@@ -163,7 +156,7 @@ describe('closing the window during an operation of the project', () => {
   it('a close that comes after the operation was started, before its first write is queued, still waits', async () => {
     const { storage, hook, requestClose } = await setup();
     // `create` first makes sure the open schema is saved: that wait is not a write in the queue yet
-    const manifest = holdManifest(storage);
+    const manifest = holdManifestWrite(storage);
 
     act(() => {
       void hook.result.current.create('Gamma');
@@ -244,7 +237,7 @@ describe('closing the window after the screen has gone', () => {
     const edit = (name: string) => store.getState().dispatch({ type: 'renameSchema', name });
 
     edit('One');
-    const manifest = holdManifest(storage);
+    const manifest = holdManifestWrite(storage);
 
     void persistence.save(); // the first write: the schema file is written, the manifest is held
     await manifest.reached;
@@ -302,7 +295,7 @@ describe('a new session of the same project while the closed one is still writin
 
     // the final write moved `updatedAt` of the entry off the value `setup` gave it
     expect(project.value.manifest.schemas.find((entry) => entry.id === ids[0])?.updatedAt).not.toBe(
-      now().toISOString(),
+      makeOldDate().toISOString(),
     );
   });
 

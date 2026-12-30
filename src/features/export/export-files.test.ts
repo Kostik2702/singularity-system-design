@@ -7,10 +7,10 @@ import { exportSchemaMarkdown } from '@/export/markdown';
 import { ensureContractsNamespace, initI18n, setLanguage } from '@/i18n';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { FIRST_DAY_SHORT } from '@/storage/testing/clock';
 import { runExport } from './export-files';
 
 const LABELS = { nodes: 'Nodes', edges: 'Edges', notes: 'Notes', schemas: 'Schemas', fields: {} };
-const UPDATED = '2026-01-01T00:00:00Z';
 
 const renderer: SheetRenderer = {
   png: async () => new Uint8Array([1]),
@@ -22,9 +22,14 @@ function manifest(files: string[]): ProjectFile {
     formatVersion: 1,
     id: 'prj_1',
     name: 'P',
-    createdAt: UPDATED,
-    updatedAt: UPDATED,
-    schemas: files.map((file, i) => ({ id: `sch_${i}`, file, name: `S${i}`, updatedAt: UPDATED })),
+    createdAt: FIRST_DAY_SHORT,
+    updatedAt: FIRST_DAY_SHORT,
+    schemas: files.map((file, i) => ({
+      id: `sch_${i}`,
+      file,
+      name: `S${i}`,
+      updatedAt: FIRST_DAY_SHORT,
+    })),
   };
 }
 

@@ -7,19 +7,14 @@ import type { ContractsFrameParts } from '@/common/types/features/contracts/cont
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import { ContractsScreen } from '@/features/contracts';
-import {
-  createEdge,
-  focusRow,
-  http,
-  newStore,
-  createNode,
-  rowButton,
-} from '@/features/contracts/test-support';
+import { createEdge, focusRow, http, newStore, rowButton } from '@/features/contracts/test-support';
 import { initI18n } from '@/i18n';
+import type { TestUser } from '@/features/app-context/test-support';
+import { buttonByName } from '@/features/app-context/test-support';
+import { createNode } from '@/model/fixtures-graph';
 
 afterEach(cleanup);
 
-type User = ReturnType<typeof userEvent.setup>;
 const E1 = { kind: 'edge', edgeId: 'e1' } as const;
 
 function frame({ trail, content, status }: ContractsFrameParts) {
@@ -114,10 +109,6 @@ function field() {
   return screen.getByLabelText<HTMLInputElement>('Filter');
 }
 
-function button(name: string) {
-  return screen.getByRole('button', { name });
-}
-
 /** in words, so that a failure can be read */
 function focused(): string {
   const element = document.activeElement as HTMLElement;
@@ -137,7 +128,7 @@ function focused(): string {
   return `${element.tagName} ${element.textContent}`;
 }
 
-async function start(store: EditorStore, filter = ''): Promise<User> {
+async function start(store: EditorStore, filter = ''): Promise<TestUser> {
   const user = userEvent.setup();
 
   open(store);
@@ -150,7 +141,7 @@ async function start(store: EditorStore, filter = ''): Promise<User> {
   return user;
 }
 
-async function remove(user: User, title: string, how: string): Promise<void> {
+async function remove(user: TestUser, title: string, how: string): Promise<void> {
   if (how === 'button') {
     const item = target(title).closest('li')!;
 
@@ -253,7 +244,7 @@ it('S-3 из двух удалён единственный видимый: вт
   expect(screen.queryByText('Nothing found')).toBeNull();
   expect(shown()).toEqual(['Users']);
   expect(focused()).toBe('row Users');
-  await user.click(button('Undo'));
+  await user.click(buttonByName('Undo'));
   expect(field().value).toBe('logi');
   expect(shown()).toEqual(['Login']);
 });
@@ -289,19 +280,19 @@ describe('S-5 рядом записи без id и с повтором id', () =
 });
 
 describe('S-6 возврат к строке, которую скрыл фильтр: фокус в поле фильтра и остаётся в нём', () => {
-  const rename = async (user: User) => {
+  const rename = async (user: TestUser) => {
     await user.click(target('Login'));
-    await user.click(button('Edit'));
+    await user.click(buttonByName('Edit'));
     await user.clear(screen.getByLabelText('Title'));
     await user.type(screen.getByLabelText('Title'), 'Log');
-    await user.click(button('Done'));
+    await user.click(buttonByName('Done'));
   };
 
-  const toList = (user: User) => user.click(button('Back to list'));
+  const toList = (user: TestUser) => user.click(buttonByName('Back to list'));
 
   interface ReturnCase {
-    change: (user: User) => Promise<void>;
-    back: (user: User) => Promise<void>;
+    change: (user: TestUser) => Promise<void>;
+    back: (user: TestUser) => Promise<void>;
     count: number;
   }
 
@@ -313,7 +304,7 @@ describe('S-6 возврат к строке, которую скрыл филь
       {
         change: async (user) => {
           await user.click(target('Login'));
-          await user.click(button('Next contract'));
+          await user.click(buttonByName('Next contract'));
         },
         back: (user) => user.click(document.querySelector('[data-crumb="1"]')!),
         count: 3,
@@ -323,8 +314,8 @@ describe('S-6 возврат к строке, которую скрыл филь
       '«Добавить контракт», «К списку»',
       {
         change: async (user) => {
-          await user.click(button('Add contract'));
-          await user.click(button('Done'));
+          await user.click(buttonByName('Add contract'));
+          await user.click(buttonByName('Done'));
         },
         back: toList,
         count: 4,
@@ -361,10 +352,10 @@ describe('S-7 цель появляется в отрисовке самого �
     const user = await start(titled('Login', 'Logout', 'Users'), 'log');
 
     await user.click(target('Logout'));
-    await user.click(button('Edit'));
+    await user.click(buttonByName('Edit'));
     await user.clear(screen.getByLabelText('Title'));
     await user.type(screen.getByLabelText('Title'), 'Logoff');
-    await user.click(button('Back to list'));
+    await user.click(buttonByName('Back to list'));
     expect(shown()).toEqual(['Login', 'Logoff']);
     expect(focused()).toBe('row Logoff');
   });
@@ -377,7 +368,7 @@ describe('S-7 цель появляется в отрисовке самого �
   it('«Добавить контракт» -> поле «Путь»', async () => {
     const user = await start(titled('Login', 'Logout', 'Users'));
 
-    await user.click(button('Add contract'));
+    await user.click(buttonByName('Add contract'));
     expect(document.activeElement).toBe(screen.getByLabelText('Path'));
   });
   it('файл повреждён, «Начать заново» -> «Добавить контракт»', async () => {
@@ -462,7 +453,7 @@ describe('S-11 обновление данных не уводит фокус и
       await user.type(field(), 'log');
     } else {
       await user.click(target('Login'));
-      await user.click(button('Edit'));
+      await user.click(buttonByName('Edit'));
       await user.type(screen.getByLabelText(label), 'xy');
     }
 

@@ -5,7 +5,8 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
-import { createEdge, focusRow, http, mount, newStore, createNode, webApi } from './test-support';
+import { createNode } from '@/model/fixtures-graph';
+import { createEdge, focusRow, http, mount, newStore, webApi } from './test-support';
 
 const HOLD = '{Enter>6/}';
 const selection: ContractSelection = { kind: 'edge', edgeId: 'e1' };

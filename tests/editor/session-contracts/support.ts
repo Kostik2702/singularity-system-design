@@ -12,15 +12,8 @@ import { contractsFileOf, createProject, createSchema, saveSchema } from '@/stor
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from '@/features/editor/screen/project-session';
-
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
-/** Lets every promise that can settle without outside help settle (a macrotask after the microtasks). */
-export function settleAll() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
+import { makeOldDate } from '@/storage/testing/clock';
+import { nextTask } from '@/storage/testing/tasks';
 
 export function http(id: string, extra: Record<string, unknown> = {}): Contract {
   return { id, form: 'http', method: 'GET', path: '/x', ...extra } as Contract;
@@ -85,16 +78,20 @@ export async function createWorld(options: WorldOptions = {}) {
   let autosave = options.autosave ?? false;
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
-    await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
   );
-  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now }));
+  const first = unwrap(
+    await createSchema({ adapter: storage, project }, 'Alpha', { now: makeOldDate }),
+  );
 
   project = first.project;
   const alphaId = first.schema.id;
   let betaId = '';
 
   if (options.hasBeta || hasConflict) {
-    const next = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now }));
+    const next = unwrap(
+      await createSchema({ adapter: storage, project }, 'Beta', { now: makeOldDate }),
+    );
 
     project = next.project;
     betaId = next.schema.id;
@@ -119,7 +116,7 @@ export async function createWorld(options: WorldOptions = {}) {
     },
   });
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: makeOldDate }));
   const schemaRelativePath = project.manifest.schemas[0]!.file;
   const contractsRelativePath = contractsFileOf(schemaRelativePath);
   const schemaPath = storage.join(project.dir, schemaRelativePath);
@@ -160,7 +157,7 @@ export async function createWorld(options: WorldOptions = {}) {
   });
 
   session.start();
-  await settleAll();
+  await nextTask();
   const mark = storage.log.length;
   const open = () => session.getSnapshot().session!;
   /** Calls the session made (not the arrangement above). */

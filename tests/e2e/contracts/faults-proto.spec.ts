@@ -20,7 +20,8 @@ import {
   TOKEN,
   tokenWorld,
 } from '@tests/fixtures/contracts/two-files';
-import { fileText, http, openWorld, type World } from './support/world';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { fileText, openWorld, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 
@@ -78,7 +79,7 @@ test('С-08 ключ __proto__ в edges: «Contracts file is damaged», прот
 test('С-08 / С-10 ключ constructor в edges — сирота: список живой связи цел, прототип чист, первая запись C его убирает', async ({
   page,
 }) => {
-  const ghost = http('c_ghost', { title: 'Ghost call' });
+  const ghost = createHttpEntry('c_ghost', { title: 'Ghost call' });
   const raw = `{"formatVersion":1,"schemaId":"x","edges":{"e_web_auth":[${JSON.stringify(TOKEN)}],"constructor":[${JSON.stringify(ghost)}]}}`;
   const { contractsPath } = await openWorld(page, counted(raw));
   const contractsBefore = raw.replace(

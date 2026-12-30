@@ -5,43 +5,29 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import {
   createEdge,
   mount,
   newStore,
-  createNode,
   rowButton,
+  contractsDocOf,
+  createOrderMessage,
 } from '@/features/contracts/test-support';
+import type { TestUser } from '@/features/app-context/test-support';
+import type { EditorSnapshot } from '@/editor/core/test-support';
+import { buttonByName, undoInAct, redoInAct } from '@/features/app-context/test-support';
+import { createNode } from '@/model/fixtures-graph';
 
 afterEach(cleanup);
 
-type User = ReturnType<typeof userEvent.setup>;
 type Label = 'Message name' | 'Channel';
 const NAME: Label = 'Message name';
 const CHANNEL: Label = 'Channel';
 const QUESTION = 'Rename the message on 2 connections?';
 
-type EditorState = ReturnType<EditorStore['getState']>;
-
-function message(id: string, extra: Record<string, unknown> = {}): Contract {
-  return {
-    id,
-    form: 'async',
-    name: 'OrderCreated',
-    channel: 'orders',
-    direction: 'forward',
-    ...extra,
-  } as Contract;
-}
-
-function doc(store: EditorStore): ContractsFile {
-  return (store.getState().contracts as { doc: ContractsFile }).doc;
-}
-
 function values(store: EditorStore, key: 'name' | 'channel') {
   return ['e1', 'e2'].map(
-    (id) => (doc(store).edges[id]![0] as unknown as Record<string, unknown>)[key],
+    (id) => (contractsDocOf(store).edges[id]![0] as unknown as Record<string, unknown>)[key],
   );
 }
 
@@ -62,10 +48,6 @@ function field(label: Label) {
 
 function question() {
   return screen.queryByText(QUESTION);
-}
-
-function button(name: string) {
-  return screen.getByRole('button', { name });
 }
 
 function status() {
@@ -113,7 +95,11 @@ async function open({ own = { title: 'Created' }, third = [], copies = 2 }: Open
       createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
       createEdge({ id: 'e3', type: 'async', from: 'q', to: 's3' }),
     ],
-    { e1: [message('m1', own)], e2: copies === 2 ? [message('m2', own)] : [], e3: third },
+    {
+      e1: [createOrderMessage('m1', own)],
+      e2: copies === 2 ? [createOrderMessage('m2', own)] : [],
+      e3: third,
+    },
   );
 
   mount(store, { kind: 'edge', edgeId: 'e1' });
@@ -123,11 +109,11 @@ async function open({ own = { title: 'Created' }, third = [], copies = 2 }: Open
   return { user, store };
 }
 
-async function ask(user: User, label: Label = NAME, text = 'X') {
+async function ask(user: TestUser, label: Label = NAME, text = 'X') {
   await user.type(field(label), text);
   await user.keyboard('{Enter}');
   expect(question()).toBeTruthy();
-  expect(document.activeElement).toBe(button('Rename'));
+  expect(document.activeElement).toBe(buttonByName('Rename'));
 }
 
 describe('S-1 после «Переименовать» фокус в том поле, которое правили', () => {
@@ -144,7 +130,7 @@ describe('S-1 после «Переименовать» фокус в том п�
       await ask(user, label);
 
       if (how === 'мышь') {
-        await user.click(button('Rename'));
+        await user.click(buttonByName('Rename'));
       } else {
         await user.keyboard(how === 'Enter' ? '{Enter}' : ' ');
       }
@@ -205,9 +191,9 @@ describe('S-4 переименование, которое изменило бо
     it(title, async () => {
       const { user, store } = await open({
         own,
-        third: [message('m3', { ...third, name: 'Taken' })],
+        third: [createOrderMessage('m3', { ...third, name: 'Taken' })],
       });
-      const before = doc(store);
+      const before = contractsDocOf(store);
       const heard: string[] = [];
       const watch = new MutationObserver(() => heard.push(status() ?? ''));
 
@@ -227,24 +213,25 @@ describe('S-4 переименование, которое изменило бо
       expect(new Set(heard).size).toBe(1);
       expect(values(store, 'name')).toEqual(['Taken', 'Taken']);
       expect(steps(store)).toBe(1);
-      expect(doc(store).edges).toEqual(before.edges);
+      expect(contractsDocOf(store).edges).toEqual(before.edges);
     });
   }
 });
 
 it('S-5 команда отказала: набранное в поле, уход с поля снова задаёт вопрос', async () => {
   const { user, store } = await open();
-  const before = doc(store);
+  const before = contractsDocOf(store);
 
   await ask(user);
   act(() =>
     store.setState({
-      dispatch: () => ({ ok: false, issues: [] }) as unknown as ReturnType<EditorState['dispatch']>,
+      dispatch: () =>
+        ({ ok: false, issues: [] }) as unknown as ReturnType<EditorSnapshot['dispatch']>,
     }),
   );
   await user.keyboard('{Enter}');
   expect(status()).toBe('The change could not be applied. This is an error of the app.');
-  expect(doc(store)).toBe(before);
+  expect(contractsDocOf(store)).toBe(before);
   expectCaretAtEnd(NAME, 'OrderCreatedX');
   expect(question()).toBeNull();
   await user.tab();
@@ -257,7 +244,7 @@ describe('S-6 без «Переименовать» фокус ведёт себ
 
     await user.type(field(NAME), 'X');
     await user.tab();
-    expect(doc(store).edges['e1']![0]).toMatchObject({ name: 'OrderCreatedX' });
+    expect(contractsDocOf(store).edges['e1']![0]).toMatchObject({ name: 'OrderCreatedX' });
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'publishes' }));
   });
 
@@ -276,7 +263,7 @@ describe('S-6 без «Переименовать» фокус ведёт себ
     const { user, store } = await open();
 
     await ask(user);
-    await user.click(button('Revert'));
+    await user.click(buttonByName('Revert'));
     expect(question()).toBeNull();
     expect(values(store, 'name')).toEqual(['OrderCreated', 'OrderCreated']);
     expect(document.activeElement).toBe(field(NAME));
@@ -290,16 +277,16 @@ it('S-7 повторный Ctrl+S не спрашивает, отмена не �
 
   await user.type(field(NAME), 'X');
   ctrlS();
-  await user.click(button('Rename'));
+  await user.click(buttonByName('Rename'));
   ctrlS();
   expect(question()).toBeNull();
   expect(document.activeElement).toBe(field(NAME));
   expect(values(store, 'name')).toEqual(['OrderCreatedX', 'OrderCreatedX']);
-  act(() => button('Done').focus());
+  act(() => buttonByName('Done').focus());
   act(() => store.getState().undo());
   expect(field(NAME).value).toBe('OrderCreated');
   expect(question()).toBeNull();
-  expect(document.activeElement).toBe(button('Done'));
+  expect(document.activeElement).toBe(buttonByName('Done'));
 });
 
 describe('S-9 Enter в самом поле подтверждает открытый вопрос', () => {
@@ -345,7 +332,7 @@ it('кнопка «Переименовать» при набранном, ра�
   ctrlS();
   await user.keyboard('{Backspace}');
   await user.tab();
-  expect(document.activeElement).toBe(button('Rename'));
+  expect(document.activeElement).toBe(buttonByName('Rename'));
   await user.keyboard('{Enter}');
   expect(question()).toBeNull();
   expectCaretAtEnd(NAME, 'OrderCreated');
@@ -357,9 +344,9 @@ describe('набранное равно значению, а в очереди �
     it(how, async () => {
       const { user, store } = await open({
         own: {},
-        third: [message('m3', { description: 'When paid' })],
+        third: [createOrderMessage('m3', { description: 'When paid' })],
       });
-      const before = doc(store);
+      const before = contractsDocOf(store);
 
       await user.type(field(NAME), 'X');
       ctrlS();
@@ -369,13 +356,13 @@ describe('набранное равно значению, а в очереди �
       if (how === 'Enter в поле') {
         await user.keyboard('{Enter}');
       } else {
-        await user.click(button('Rename'));
+        await user.click(buttonByName('Rename'));
       }
 
       expect(question()).toBeNull();
       expectCaretAtEnd(NAME, 'OrderCreated');
       expect(status()).not.toContain('description filled in');
-      expect(doc(store).edges).toEqual(before.edges);
+      expect(contractsDocOf(store).edges).toEqual(before.edges);
       expect(store.getState().canUndo).toBe(false);
     });
   }
@@ -407,7 +394,7 @@ describe('S-12 значение сменилось не из поля, вопр�
       const { user, store } = await open();
 
       await ask(user, NAME, 'A');
-      await user.click(button('Rename'));
+      await user.click(buttonByName('Rename'));
 
       if (what === 'возвращён') {
         act(() => store.getState().undo());
@@ -428,14 +415,6 @@ describe('S-12 значение сменилось не из поля, вопр�
   }
 });
 
-function undo(store: EditorStore) {
-  act(() => store.getState().undo());
-}
-
-function redo(store: EditorStore) {
-  act(() => store.getState().redo());
-}
-
 /** the name was already changed once (and undone, if `isUndone`), and the question about the next one is open */
 async function askAgain(on: 'Rename' | 'Revert', isUndone = false) {
   const { user, store } = await open();
@@ -444,7 +423,7 @@ async function askAgain(on: 'Rename' | 'Revert', isUndone = false) {
   await user.keyboard('{Enter}');
 
   if (isUndone) {
-    undo(store);
+    undoInAct(store);
   }
 
   await user.keyboard('{End}');
@@ -454,7 +433,7 @@ async function askAgain(on: 'Rename' | 'Revert', isUndone = false) {
     await user.tab();
   }
 
-  expect(document.activeElement).toBe(button(on));
+  expect(document.activeElement).toBe(buttonByName(on));
 
   return { user, store };
 }
@@ -471,9 +450,9 @@ describe('AC-7 вопрос закрыла смена значения, фоку
         const { user, store } = await askAgain(on, what === 'повтор');
 
         if (what === 'отмена') {
-          undo(store);
+          undoInAct(store);
         } else if (what === 'повтор') {
-          redo(store);
+          redoInAct(store);
         } else {
           act(() => {
             store.getState().dispatch({
@@ -502,10 +481,10 @@ describe('AC-7 вопрос закрыла смена значения, фоку
   it('после этого поле фокус больше не забирает: значение сменилось позже', async () => {
     const { user, store } = await askAgain('Rename');
 
-    undo(store);
+    undoInAct(store);
     expectCaretAtEnd(NAME, 'OrderCreated');
     await user.click(screen.getByLabelText('Title'));
-    redo(store);
+    redoInAct(store);
     expect(field(NAME).value).toBe('OrderCreatedA');
     expect(document.activeElement).toBe(screen.getByLabelText('Title'));
   });
@@ -519,7 +498,7 @@ describe('AC-7 вопрос закрыла смена значения, фоку
     });
     expect(question()).toBeNull();
     expect(document.activeElement).not.toBe(field(NAME));
-    undo(store);
+    undoInAct(store);
     expect(field(NAME).value).toBe('OrderCreated');
     expect(document.activeElement).not.toBe(field(NAME));
   });
@@ -533,7 +512,7 @@ describe('AC-7 вопрос закрыла смена значения, фоку
     expect(question()).toBeNull();
     expect(document.activeElement).toBe(next);
     expect(values(store, 'name')).toEqual(['OrderCreatedA', 'OrderCreatedA']);
-    undo(store);
+    undoInAct(store);
     expect(document.activeElement).toBe(next);
   });
 
@@ -543,15 +522,15 @@ describe('AC-7 вопрос закрыла смена значения, фоку
     act(() => {
       store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'm1' });
     });
-    undo(store);
+    undoInAct(store);
     await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
     await ask(user);
-    redo(store);
+    redoInAct(store);
     expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list');
     expect(question()).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add message' }));
-    expect(doc(store).edges['e2']![0]).toMatchObject({ name: 'OrderCreated' });
+    expect(contractsDocOf(store).edges['e2']![0]).toMatchObject({ name: 'OrderCreated' });
   });
 });
 
@@ -602,7 +581,7 @@ describe('AC-8 клавиша составного ввода (IME) вопрос
       expect(store.getState().canUndo).toBe(false);
       expectEditing();
       await user.keyboard('{Enter}');
-      expect(doc(store).edges['e1']![0]).toMatchObject({ name: 'OrderCreatedX' });
+      expect(contractsDocOf(store).edges['e1']![0]).toMatchObject({ name: 'OrderCreatedX' });
     });
   }
 });

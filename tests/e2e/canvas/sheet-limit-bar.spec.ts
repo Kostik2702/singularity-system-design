@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { connect, byTestId, pressUndo, bendHandles } from '@tests/e2e/editor/support';
 import { enterContracts } from '@tests/e2e/contracts/support/world';
 import { openSeeded, seedProjects } from '@tests/e2e/export/support';
+import { pressRedoShortcut } from '@tests/e2e/shared/locators';
 import {
   expectBends,
   expectNode,
@@ -14,7 +15,6 @@ import {
   openSheet,
   panTo,
   pickEdge,
-  redo,
   sheetText,
   type Sheet,
 } from './sheet-limit-support';
@@ -388,7 +388,7 @@ test.describe('en', () => {
     await expect(byTestId(page, 'btn-undo')).toBeDisabled();
     await expectNode(page, 'A', { at: { x: 9000, y: 0 } });
     await expectCount(page, 2);
-    await redo(page);
+    await pressRedoShortcut(page);
     await expectCount(page, 0);
   });
 

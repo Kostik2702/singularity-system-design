@@ -19,14 +19,14 @@ import {
   UNDO,
 } from '@tests/fixtures/contracts/two-files';
 import { byTestId } from '@tests/e2e/editor/support';
-import { AUTH_WORLD, enterContracts, fileText, http, openWorld, selectEdge } from './support/world';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { AUTH_WORLD, enterContracts, fileText, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
 
-type Raw = Record<string, unknown>;
-
 /** `p:A` is a part with the id `p` and the name (or description) A. */
-function list(spec: string, make: (id: string, mark: string, i: number) => Raw): Raw[] {
+function list(spec: string, make: (id: string, mark: string, i: number) => RawRecord): RawRecord[] {
   return spec.split(' ').map((part, i) => {
     const [id, mark] = part.split(':') as [string, string];
 
@@ -42,7 +42,10 @@ function answers(spec: string) {
   return list(spec, (id, description, i) => ({ id, status: 200 + i, description }));
 }
 
-async function openContracts(page: Page, contracts: Raw[]): Promise<{ contractsPath: string }> {
+async function openContracts(
+  page: Page,
+  contracts: RawRecord[],
+): Promise<{ contractsPath: string }> {
   const world = await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: contracts } });
 
   await selectEdge(page, 'Web App', 'Auth Service');
@@ -96,7 +99,7 @@ for (const [kind, { extra, items, label }] of Object.entries(KINDS)) {
     test(`S-11 ${kind} [${spec}]: удержание Enter на «Удалить» убирает одну строку`, async ({
       page,
     }) => {
-      await openContracts(page, [http('c1', extra(spec))]);
+      await openContracts(page, [createHttpEntry('c1', extra(spec))]);
       await openFirst(page);
       await edit(page);
       await expectOrder(items(page), label, 'ABC');
@@ -130,7 +133,7 @@ for (const [was, becomes, focused] of [
   ['q:D r:A s:B', 'DBA', ['B']],
 ] as const) {
   test(`S-22 [${was}]: после «Выше» нажатие действует на строку с фокусом`, async ({ page }) => {
-    await openContracts(page, [http('c1', { query: fields(was) })]);
+    await openContracts(page, [createHttpEntry('c1', { query: fields(was) })]);
     await openFirst(page);
     await edit(page);
     const items = KINDS['поля'].items(page);
@@ -168,8 +171,8 @@ test('S-20 чтение: переход к следующему контракт
     }
   });
   await openContracts(page, [
-    http('c1', { query: fields('p:nA p:nB q:nD') }),
-    http('c2', { query: fields('p:nE p:nF') }),
+    createHttpEntry('c1', { query: fields('p:nA p:nB q:nD') }),
+    createHttpEntry('c2', { query: fields('p:nE p:nF') }),
   ]);
   await openFirst(page);
   const names = async () =>
@@ -186,14 +189,14 @@ test('S-20 чтение: переход к следующему контракт
 });
 
 test.describe('S-19 файл с повторами меняется только там, где была правка', () => {
-  const contracts: Raw[] = [
-    http('c1', {
+  const contracts: RawRecord[] = [
+    createHttpEntry('c1', {
       title: 'First',
       query: fields('p:a p:b'),
       responses: answers('p:one p:two q:three'),
     }),
-    http('c2', { title: 'Other' }),
-    http('c1', { title: 'Twin', responses: answers('p:x p:y') }),
+    createHttpEntry('c2', { title: 'Other' }),
+    createHttpEntry('c1', { title: 'Twin', responses: answers('p:x p:y') }),
   ];
 
   /** The file as the application writes it: an edit and its reverse, then the project opened anew. */
@@ -222,7 +225,7 @@ test.describe('S-19 файл с повторами меняется только
     await openFirst(page);
     await edit(page);
     // control: the file holds the repeats, in the form the application writes
-    const edges = (JSON.parse(text!) as { edges: Record<string, Raw[]> }).edges;
+    const edges = (JSON.parse(text!) as { edges: Record<string, RawRecord[]> }).edges;
 
     expect(edges['e_web_auth']).toEqual(contracts);
 
@@ -306,10 +309,10 @@ test.describe('S-19 файл с повторами меняется только
     await edit(page);
     expect(await values(KINDS['карточки'].items(page), 'Description')).toEqual(['one', 'three']);
     const file = JSON.parse((await fileText(page, contractsPath))!) as {
-      edges: Record<string, Raw[]>;
+      edges: Record<string, RawRecord[]>;
     };
     const [first, ...rest] = contracts;
-    const kept = (first!['responses'] as Raw[]).filter(
+    const kept = (first!['responses'] as RawRecord[]).filter(
       (response) => response['description'] !== 'two',
     );
 

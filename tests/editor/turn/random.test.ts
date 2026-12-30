@@ -4,26 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as controller from '@/features/editor/screen/project-session';
 import { StorageError } from '@/storage/errors';
 import { contractsFileOf } from '@/storage/projects';
+import { seededRandom } from '@/model/fixtures-random';
 import { calm, four } from './support';
+import type { Four } from './support';
 
 const RUNS = Number(process.env.RUNS ?? 600);
 const STEPS = 16;
 
 function begin() {
   (controller as unknown as { somethingBegun(): void }).somethingBegun();
-}
-
-function mulberry32(seed: number): () => number {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 function nobody() {
@@ -86,8 +75,6 @@ interface Way {
   isStarted?: boolean;
 }
 
-type World = Awaited<ReturnType<typeof four>>;
-
 type Running = 'open' | 'delete' | 'rename' | 'create';
 
 interface Owed {
@@ -99,7 +86,7 @@ interface Owed {
 interface Sim {
   seed: number;
   met: Met;
-  world: World;
+  world: Four;
   random: () => number;
   trace: string[];
   isXRefused: boolean;
@@ -301,7 +288,7 @@ function noteNotOpened(sim: Sim, name: string) {
   }
 }
 
-type Now = ReturnType<World['now']>;
+type Now = ReturnType<Four['now']>;
 
 function noteNotice(sim: Sim, now: Now, last: Now) {
   if (now.notice === last.notice) {
@@ -422,7 +409,7 @@ async function slowDisk(sim: Sim, stage: string, { op, path }: { op: string; pat
   }
 }
 
-function listedBy(world: World, key: 'name' | 'file') {
+function listedBy(world: Four, key: 'name' | 'file') {
   return new Map(
     world
       .now()
@@ -431,7 +418,7 @@ function listedBy(world: World, key: 'name' | 'file') {
 }
 
 async function startSim(seed: number, met: Met): Promise<Sim> {
-  const random = mulberry32(seed);
+  const random = seededRandom(seed);
   const autosave = random() < 0.6;
 
   if (!autosave) {

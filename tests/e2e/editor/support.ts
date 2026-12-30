@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { expect, type Locator, type Page } from '@playwright/test';
+import type { Point } from '@/common/types/canvas/point';
 
 export const NODE_TYPES = [
   'client',
@@ -36,11 +37,6 @@ export const EDGE_LABEL = {
 export type EdgeType = keyof typeof EDGE_LABEL;
 
 export type Side = 'top' | 'right' | 'bottom' | 'left';
-
-export interface Point {
-  x: number;
-  y: number;
-}
 
 export interface Box extends Point {
   width: number;

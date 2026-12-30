@@ -2,13 +2,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { rows } from '@tests/fixtures/contracts/two-files';
-import { AUTH_WORLD, enterContracts, fileText, http, openWorld, selectEdge } from './support/world';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { AUTH_WORLD, enterContracts, fileText, openWorld, selectEdge } from './support/world';
+import { rowTarget } from './support/rows';
 
 test.use({ locale: 'en-US' });
-
-function rowTarget(page: Page, i: number) {
-  return rows(page).nth(i).locator('[data-row-key]');
-}
 
 const UP = { name: 'Move up', exact: true } as const;
 const DOWN = { name: 'Move down', exact: true } as const;
@@ -68,7 +66,11 @@ const CASES: {
 }[] = [
   {
     name: 'E1 [null,c1,c2] Up c1 -> [c1,null,c2]',
-    records: [null, http('c1', { title: 'One' }), http('c2', { title: 'Two' })],
+    records: [
+      null,
+      createHttpEntry('c1', { title: 'One' }),
+      createHttpEntry('c2', { title: 'Two' }),
+    ],
     at: 1,
     button: UP,
     permutation: [1, 0, 2],
@@ -76,7 +78,7 @@ const CASES: {
   },
   {
     name: 'E2 [c1,0,c2] Down c1 -> [0,c1,c2]',
-    records: [http('c1', { title: 'One' }), 0, http('c2', { title: 'Two' })],
+    records: [createHttpEntry('c1', { title: 'One' }), 0, createHttpEntry('c2', { title: 'Two' })],
     at: 0,
     button: DOWN,
     permutation: [1, 0, 2],
@@ -84,7 +86,7 @@ const CASES: {
   },
   {
     name: 'E3 [c1,0,c2] Up c2 -> [c1,c2,0]',
-    records: [http('c1', { title: 'One' }), 0, http('c2', { title: 'Two' })],
+    records: [createHttpEntry('c1', { title: 'One' }), 0, createHttpEntry('c2', { title: 'Two' })],
     at: 2,
     button: UP,
     permutation: [0, 2, 1],

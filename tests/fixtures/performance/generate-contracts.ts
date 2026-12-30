@@ -5,18 +5,8 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-
-function byCodeUnits(left: string, right: string) {
-  if (left < right) {
-    return -1;
-  }
-
-  if (left > right) {
-    return 1;
-  }
-
-  return 0;
-}
+import { seededRandom } from '@/model/fixtures-random';
+import { byCodeUnits } from '@tests/fixtures/compare';
 
 // the path goes from the module file: under vitest with jsdom, new URL(x, import.meta.url) resolves against the
 // document
@@ -107,21 +97,6 @@ const SPECS: Record<Exclude<FixtureName, 'PERF500'>, Spec> = {
   },
   HEAVY1: { seed: 0x5eed0500, count: only(HEAVY1_CONTRACTS), size: usual },
 };
-
-/** mulberry32: a small deterministic generator with a seed */
-function seededRandom(seed: number): () => number {
-  let state = seed >>> 0;
-
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = state;
-
-    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 const TYPES = ['string', 'integer', 'number', 'boolean', 'object', 'array', 'string'] as const;

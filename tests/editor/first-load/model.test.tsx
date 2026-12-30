@@ -6,10 +6,12 @@ import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type {
   SchemaOperationResult,
   Session,
+  ProjectSession,
 } from '@/common/types/features/editor/project-session';
 import { createProjectSession, somethingBegun } from '@/features/editor/screen/project-session';
 import { createSchema, deleteSchema, openProject } from '@/storage/projects';
 import { putProject } from '@tests/editor/reopen/support';
+import { seededRandom } from '@/model/fixtures-random';
 import {
   DIR,
   LateDisk,
@@ -23,19 +25,6 @@ import {
 
 const RUNS = 2000;
 const STEPS = 22;
-
-function mulberry32(seed: number): () => number {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** How often the runs met what they are for: a run that never met it would prove nothing. */
 const met = {
@@ -107,9 +96,7 @@ class ModelDisk extends LateDisk {
   }
 }
 
-type ModelSession = ReturnType<typeof createProjectSession>;
-
-type Snapshot = ReturnType<ModelSession['getSnapshot']>;
+type Snapshot = ReturnType<ProjectSession['getSnapshot']>;
 
 /** What the user has asked for since nothing was under way. */
 interface Asked {
@@ -130,7 +117,7 @@ interface Model {
   trace: string[];
   disk: ModelDisk;
   files: ReturnType<typeof folder>;
-  session: ModelSession;
+  session: ProjectSession;
   parked: Kept[];
   // StrictMode calls `start` twice: two reads of X that nobody asked for
   isStrict: boolean;
@@ -215,7 +202,7 @@ function handleLeft(model: Model) {
 }
 
 async function createModel(seed: number): Promise<Model> {
-  const random = mulberry32(seed);
+  const random = seededRandom(seed);
   const disk = new ModelDisk();
   const size = 1 + Math.floor(random() * 3);
 

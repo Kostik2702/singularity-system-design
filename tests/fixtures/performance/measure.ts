@@ -213,7 +213,7 @@ export async function busyMs(cdp: CDPSession): Promise<number> {
 }
 
 /** two frames in a row mean the result of the previous action is painted */
-export function settle(page: Page): Promise<void> {
+export function nextTwoFrames(page: Page): Promise<void> {
   return page.evaluate(
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),

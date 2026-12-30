@@ -6,6 +6,7 @@ import type { ProjectFile } from '@/common/types/model/schema/project-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { FormatError, FormatResult } from '@/common/types/storage/format-error';
 import { parseProjectFile, parseSchemaFile } from '@/storage/serialization';
+import type { RawRecord } from '@/common/types/shared/raw-record';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.resolve(here, '../fixtures/format');
@@ -202,11 +203,9 @@ export function selfLoopEdgeIds(text: string): string[] {
     .map((edge) => edge.id);
 }
 
-export type Doc = Record<string, unknown>;
-
 /** The object at a dotted path ("layout.nodes"); `at` throws if it is missing. */
-export function subtreeOf(value: unknown, dotted: string): Doc {
-  return at(value, dotted) as Doc;
+export function subtreeOf(value: unknown, dotted: string): RawRecord {
+  return at(value, dotted) as RawRecord;
 }
 
 /** Same data, every object's keys in reverse insertion order (arrays keep their order). */
@@ -224,21 +223,6 @@ export function reverseKeys(value: unknown): unknown {
   }
 
   return value;
-}
-
-/** Deterministic PRNG (mulberry32) so "random" orders are the same on every run. */
-export function seeded(seed: number): () => number {
-  let state = seed >>> 0;
-
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = state;
-
-    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 export function shuffled<Item>(items: readonly Item[], nextRandom: () => number): Item[] {

@@ -12,11 +12,8 @@ import { unwrap } from '@/storage/testing/results';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { ProjectOpError } from '@/features/app-context';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
-import { settleAll } from '@tests/editor/session-contracts/support';
-
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
+import { makeOldDate } from '@/storage/testing/clock';
+import { nextTask } from '@/storage/testing/tasks';
 
 const temps: string[] = [];
 
@@ -60,9 +57,11 @@ async function createWorld() {
   temps.push(root);
   const storage = new NodeFsAdapter();
   let project: Project = unwrap(
-    await createProject(storage, { root: `${root}/p`, name: 'Chat' }, { now }),
+    await createProject(storage, { root: `${root}/p`, name: 'Chat' }, { now: makeOldDate }),
   );
-  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now }));
+  const first = unwrap(
+    await createSchema({ adapter: storage, project }, 'Alpha', { now: makeOldDate }),
+  );
 
   project = first.project;
   const schema: SchemaFile = blankSchema({
@@ -76,7 +75,7 @@ async function createWorld() {
     layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 } }, edges: { e1: { waypoints: [] } } },
   });
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: makeOldDate }));
   const contractsPath = storage.join(
     project.dir,
     contractsFileOf(project.manifest.schemas[0]!.file),
@@ -92,7 +91,7 @@ async function createWorld() {
   });
 
   session.start();
-  await settleAll();
+  await nextTask();
 
   for (let i = 0; i < 400 && session.getSnapshot().session === null; i++) {
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -120,7 +119,7 @@ describe('SSD-723 session «Start over» with an unreadable project.json', () =>
       const world = await createWorld();
 
       await world.open().contracts.enter();
-      await settleAll();
+      await nextTask();
       expect(world.phase()).toMatchObject({ kind: 'blocked', block: { code: 'corrupt' } });
       const before = await fs.readFile(world.manifest, 'utf8');
 
@@ -167,7 +166,7 @@ describe('SSD-723 session «Start over» with an unreadable project.json', () =>
     const world = await createWorld();
 
     await world.open().contracts.enter();
-    await settleAll();
+    await nextTask();
     expect(world.phase()).toMatchObject({ kind: 'blocked', block: { code: 'corrupt' } });
     const schemas = nodePath.dirname(world.contractsPath);
 

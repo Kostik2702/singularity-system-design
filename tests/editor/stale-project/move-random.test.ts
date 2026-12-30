@@ -14,24 +14,12 @@ import {
 import type { RawEntry } from '@tests/storage/stale-project/support';
 import { Meddler } from '@tests/storage/stale-project/meddler';
 import type { Event } from '@tests/storage/stale-project/meddler';
+import { seededRandom } from '@/model/fixtures-random';
 import { CONTRACTS_PATH_X, edited } from './stage';
 import type { Stage } from './stage';
 import { OF_SCHEMA_Z, docOf, guardOf, mine } from './move';
 
 afterEach(() => vi.useRealTimers());
-
-function mulberry32(seed: number): () => number {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const KINDS = [
   'sheet',
@@ -2045,9 +2033,9 @@ const UNSEEN_AT_MOST = 16;
 
 /** Every run of the seed, in the order of the generators; the failed ones, shortened. */
 async function playAll({ isMeanwhile, isLying }: Plan, counts: Counts) {
-  const random = mulberry32(SEED);
-  const randomHands = mulberry32(SEED + 1);
-  const randomScenes = mulberry32(SEED + 2);
+  const random = seededRandom(SEED);
+  const randomHands = seededRandom(SEED + 1);
+  const randomScenes = seededRandom(SEED + 2);
   const failed: string[] = [];
   const most = process.env.ACC_ALL ? 40 : 1;
 

@@ -6,11 +6,8 @@ import { createProject, createSchema, saveSchema } from '@/storage/projects';
 import { serializeContracts } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { nextTask } from '@/storage/testing/tasks';
 import { createProjectSession } from './project-session';
-
-function settle() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
 
 /** A project with X (open, contracts loaded and on disk) and Z. */
 async function createStage() {
@@ -52,7 +49,7 @@ async function createStage() {
   session.start();
 
   for (let i = 0; i < 50 && session.getSnapshot().isLoading; i += 1) {
-    await settle();
+    await nextTask();
   }
 
   expect(session.getSnapshot().notice).toBeNull();
@@ -362,7 +359,7 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
 
   const until = async (done: () => boolean) => {
     for (let i = 0; i < 50 && !done(); i += 1) {
-      await settle();
+      await nextTask();
     }
 
     expect(done()).toBe(true);
@@ -423,7 +420,7 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
       await write.reached;
 
       for (let i = 0; i < 10; i += 1) {
-        await settle();
+        await nextTask();
       }
 
       expect(stage.open()).toBe(before);
@@ -449,7 +446,7 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
     next.release();
 
     for (let i = 0; i < 10; i += 1) {
-      await settle();
+      await nextTask();
     }
 
     const write = stage.storage.hold('writeText', (path) => path === stage.CONTRACTS_PATH_X);
@@ -459,7 +456,7 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
     await write.reached;
 
     for (let i = 0; i < 10; i += 1) {
-      await settle();
+      await nextTask();
     }
 
     expect(stage.open()).toBe(before);

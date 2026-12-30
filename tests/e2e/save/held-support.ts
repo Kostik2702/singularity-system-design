@@ -3,8 +3,9 @@
 // creation ends» does not depend on the speed of the machine.
 import { expect, type Page } from '@playwright/test';
 import { nodes } from '@tests/e2e/editor/support';
+import { anyDialog, diagramNameField, alertOf } from '@tests/e2e/shared/locators';
 import { expectState, reloadToProjects, schemaItem, setDelay, byTestId } from './support';
-import { dialogs, field, openName, start } from './gesture-support';
+import { openName, start } from './gesture-support';
 
 /** A marker delay: an operation with it does not wait by the clock, `__HELD__` drives it. */
 const PARK = 77_777_777;
@@ -192,10 +193,6 @@ export async function writesOf(page: Page, file: string) {
   ).length;
 }
 
-export function alerts(page: Page) {
-  return page.getByRole('alert');
-}
-
 export function exportWindow(page: Page) {
   return byTestId(page, 'export-dialog');
 }
@@ -255,7 +252,7 @@ export function choose(page: Page, row: string) {
 }
 
 export function answerDelete(page: Page, name: 'Delete' | 'Cancel') {
-  return dialogs(page).getByRole('button', { name, exact: true }).click();
+  return anyDialog(page).getByRole('button', { name, exact: true }).click();
 }
 
 interface RenameOptions {
@@ -266,10 +263,10 @@ interface RenameOptions {
 
 export async function rename(page: Page, { from, to, delay = 0 }: RenameOptions): Promise<void> {
   await pencil(page, from);
-  await expect(field(page)).toBeFocused();
-  await expect(field(page)).toHaveValue(from);
+  await expect(diagramNameField(page)).toBeFocused();
+  await expect(diagramNameField(page)).toHaveValue(from);
   await page.keyboard.type(to, { delay });
-  await expect(field(page)).toHaveValue(to);
+  await expect(diagramNameField(page)).toHaveValue(to);
 }
 
 export function focusInDialog(page: Page) {
@@ -349,14 +346,14 @@ export async function openBroken(page: Page, total = 2): Promise<void> {
   await reloadToProjects(page);
   await byTestId(page, 'project-row').first().click();
   await expect(byTestId(page, 'schema-item')).toHaveCount(total);
-  await expect(alerts(page)).toHaveCount(1);
+  await expect(alertOf(page)).toHaveCount(1);
   expect(await openOrNone(page)).toBe('');
 }
 
 /** Enter in this field starts the creation. */
 export async function plusEnter(page: Page): Promise<void> {
   await pressPlus(page);
-  await expect(field(page)).toBeFocused();
+  await expect(diagramNameField(page)).toBeFocused();
   await page.keyboard.press('Enter');
 }
 

@@ -5,15 +5,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { Translate } from '@/common/types/features/contracts/translate';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaEdge } from '@/common/types/model/schema/schema';
-import type { ContractCommand } from '@/common/types/editor/contract-commands';
+import type { ContractCommand, ContractAddress } from '@/common/types/editor/contract-commands';
 import { createEditorStore } from '@/editor';
 import { createContractsSliceSnapshot } from '@/features/contracts/slice';
-import { createEdge, mount, createNode, rowButton } from '@/features/contracts/test-support';
+import { createEdge, mount, rowButton } from '@/features/contracts/test-support';
 import { useEditActions } from '@/features/contracts/use-edit-actions';
 import { emptyContractsFile } from '@/model';
 import { queueMessages } from '@/model/contracts';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import type { RawEdgeLists } from '@/model/fixtures-contracts';
+import { readyDoc } from '@/editor/core/test-support';
+import { withinStatus, undoInAct, redoInAct } from '@/features/app-context/test-support';
+import { createNode } from '@/model/fixtures-graph';
 
 vi.mock('@/model/contracts', async (original) => {
   const real = await original<typeof import('@/model/contracts')>();
@@ -22,9 +26,6 @@ vi.mock('@/model/contracts', async (original) => {
 });
 
 afterEach(cleanup);
-
-type UnknownRecord = Record<string, unknown>;
-type Edges = Record<string, unknown[]>;
 
 const NODES = [
   createNode('s1', 'service', 'Orders'),
@@ -43,12 +44,12 @@ const EDGES: SchemaEdge[] = [
   createEdge({ id: 'h1', type: 'http', from: 's1', to: 's2' }),
 ];
 
-function field(name: string, id: string): UnknownRecord {
+function field(name: string, id: string): RawRecord {
   return { id, name, type: 'string' };
 }
 
 interface MessageParts {
-  extra?: UnknownRecord;
+  extra?: RawRecord;
   channel?: string | null;
 }
 
@@ -64,11 +65,11 @@ function message(id: string, name: string, { extra = {}, channel = 'orders' }: M
 
 const CONTENT = { description: 'Order created', payload: [field('orderId', 'p1')] };
 
-function messageFixture(id = 'm', extra: UnknownRecord = {}) {
+function messageFixture(id = 'm', extra: RawRecord = {}) {
   return message(id, 'M', { extra: { ...CONTENT, ...extra } });
 }
 
-function storeOf(edges: Edges, now?: () => number): EditorStore {
+function storeOf(edges: RawEdgeLists, now?: () => number): EditorStore {
   const store = createEditorStore(
     {
       formatVersion: 1,
@@ -91,37 +92,22 @@ function storeOf(edges: Edges, now?: () => number): EditorStore {
   return store;
 }
 
-function docOf(store: EditorStore): ContractsFile {
-  const phase = store.getState().contracts;
-
-  if (phase.kind !== 'ready') {
-    throw new Error(`phase ${phase.kind}`);
-  }
-
-  return phase.doc;
-}
-
 function bytes(store: EditorStore) {
-  return JSON.stringify(docOf(store));
+  return JSON.stringify(readyDoc(store));
 }
 
 function at(store: EditorStore, edgeId: string, index = 0) {
-  return (docOf(store).edges[edgeId] as unknown as UnknownRecord[])[index]!;
+  return (readyDoc(store).edges[edgeId] as unknown as RawRecord[])[index]!;
 }
 
 function groups(store: EditorStore, queueId = 'q') {
-  return queueMessages(store.getState().schema, docOf(store), queueId).map((group) =>
+  return queueMessages(store.getState().schema, readyDoc(store), queueId).map((group) =>
     group.copies.map((copy) => copy.edgeId),
   );
 }
 
-interface ContractTarget {
-  edgeId: string;
-  contractId: string;
-}
-
 function rename(
-  { edgeId, contractId }: ContractTarget,
+  { edgeId, contractId }: ContractAddress,
   value: unknown,
   key = 'name',
 ): ContractCommand {
@@ -138,14 +124,6 @@ function send(store: EditorStore, command: ContractCommand) {
   return store.getState().dispatch(command);
 }
 
-function undo(store: EditorStore) {
-  act(() => store.getState().undo());
-}
-
-function redo(store: EditorStore) {
-  act(() => store.getState().redo());
-}
-
 const JOINED = 'Queue message found, description filled in';
 const MERGED = 'The message matched the message on 1 connection and is now shared with it';
 const CONFLICT = /already has a message with this channel and name but a different description/;
@@ -154,16 +132,12 @@ function detail() {
   return within(screen.getByTestId('contract-detail'));
 }
 
-function status() {
-  return within(screen.getByRole('status'));
-}
-
 function input(label: string) {
   return screen.getByLabelText(label) as HTMLInputElement;
 }
 
 function mergedCount() {
-  return status().queryAllByText(/The message matched the message/).length;
+  return withinStatus().queryAllByText(/The message matched the message/).length;
 }
 
 async function openEdit(store: EditorStore, edgeId = 'e1', index = 0) {
@@ -211,14 +185,14 @@ describe('S-1: присоединение - один шаг', () => {
       const after = bytes(store);
 
       expect(at(store, 'e2')).toEqual({ ...messageFixture('n') });
-      expect(status().getByText(JOINED)).toBeTruthy();
+      expect(withinStatus().getByText(JOINED)).toBeTruthy();
       expect(seen.size).toBe(1);
-      undo(store);
+      undoInAct(store);
       expect(bytes(store)).toBe(before);
       expect(input('Message name').value).toBe(name);
       expect(input('Channel').value).toBe(channel ?? '');
       expect(store.getState().canUndo).toBe(false);
-      redo(store);
+      redoInAct(store);
       expect(bytes(store)).toBe(after);
       expect(store.getState().canRedo).toBe(false);
     });
@@ -250,7 +224,7 @@ describe('S-2…S-6: кто получает описание', () => {
 
     expect(groups(store)).toEqual([['e1', 'e2', 'e3']]);
     expect(screen.queryByText(CONFLICT)).toBeNull();
-    undo(store);
+    undoInAct(store);
     expect(bytes(store)).toBe(before);
     expect(store.getState().canUndo).toBe(false);
   });
@@ -267,7 +241,7 @@ describe('S-2…S-6: кто получает описание', () => {
     expect(at(store, 'e1')).toEqual(messageFixture('a'));
     expect(at(store, 'e4')).toEqual(messageFixture('d'));
     expect(groups(store)).toEqual([['e1', 'e2', 'e4']]);
-    undo(store);
+    undoInAct(store);
     expect(bytes(store)).toBe(before);
     expect(at(store, 'e4')).toEqual(message('d', 'M'));
   });
@@ -307,7 +281,7 @@ describe('S-2…S-6: кто получает описание', () => {
     expect(JSON.stringify(at(store, 'e1', 1))).toBe(JSON.stringify(messageFixture('x')));
   });
 
-  const NO_JOIN: [string, UnknownRecord, Edges, boolean][] = [
+  const NO_JOIN: [string, RawRecord, RawEdgeLists, boolean][] = [
     ['своё название, M с описанием на e2', { title: 'T' }, { e2: [messageFixture()] }, true],
     [
       'своё поле, M без содержимого',
@@ -331,10 +305,10 @@ describe('S-2…S-6: кто получает описание', () => {
       const before = bytes(store);
 
       await retype(user, 'Message name', 'M');
-      expect(docOf(store).edges).toEqual({ e1: [message('a', 'M', { extra: own })], ...others });
+      expect(readyDoc(store).edges).toEqual({ e1: [message('a', 'M', { extra: own })], ...others });
       expect(screen.queryAllByText(JOINED)).toHaveLength(0);
       expect(screen.queryAllByText(CONFLICT)).toHaveLength(isWarned ? 2 : 0);
-      undo(store);
+      undoInAct(store);
       expect(bytes(store)).toBe(before);
       expect(store.getState().canUndo).toBe(false);
     });
@@ -384,11 +358,11 @@ describe('S-7…S-9: правка частей и объявление о сли
       const second = JSON.stringify(at(store, 'e2'));
 
       await press(user, button, index);
-      expect(status().getAllByText(MERGED)).toHaveLength(1);
+      expect(withinStatus().getAllByText(MERGED)).toHaveLength(1);
       expect(screen.getByText(/This message is used on 2 connections/)).toBeTruthy();
       expect(screen.queryByText(CONFLICT)).toBeNull();
       expect(JSON.stringify(at(store, 'e2'))).toBe(second);
-      await user.click(status().getByRole('button', { name: 'Undo' }));
+      await user.click(withinStatus().getByRole('button', { name: 'Undo' }));
       expect(bytes(store)).toBe(before);
       expect(groups(store)).toHaveLength(2);
     });
@@ -433,7 +407,7 @@ describe('S-7…S-9: правка частей и объявление о сли
 
   for (const [what, edges, count, left, warned] of PLAIN) {
     it(`S-8: ${what} - удаление note ничего не слило и не объявило`, async () => {
-      const store = storeOf(edges as unknown as Edges);
+      const store = storeOf(edges as unknown as RawEdgeLists);
       const user = await openEdit(store);
       const buttons = screen.getAllByRole('button', { name: /^Delete field/ });
 
@@ -491,10 +465,10 @@ describe('S-7…S-9: правка частей и объявление о сли
     expect(at(store, 'e2')).toEqual(message('b', 'M', { extra: fields('b', 'orderId') }));
     expect(groups(store)).toEqual([['e1', 'e2']]);
     expect(mergedCount()).toBe(0);
-    undo(store);
+    undoInAct(store);
     expect(at(store, 'e1')).toEqual(message('a', 'M', { extra: fields('a', 'orderId', 'note') }));
     expect(at(store, 'e2')).toEqual(message('b', 'M', { extra: fields('b', 'orderId', 'note') }));
-    undo(store);
+    undoInAct(store);
     expect(bytes(store)).toBe(before);
     expect(groups(store)).toHaveLength(2);
   });
@@ -518,13 +492,13 @@ describe('S-10: быстрые подтверждения имени и кана
 
     send(store, rename({ edgeId: 'e1', contractId: 'a' }, 'M2'));
     expect([at(store, 'e1')['name'], at(store, 'e2')['name']]).toEqual(['M2', 'M2']);
-    undo(store);
+    undoInAct(store);
     expect(bytes(store)).toBe(joined);
     expect(at(store, 'e1')).toEqual(messageFixture('a'));
-    undo(store);
+    undoInAct(store);
     expect(bytes(store)).toBe(idX);
     expect(at(store, 'e1')).toEqual(message('a', 'X'));
-    undo(store);
+    undoInAct(store);
     expect(bytes(store)).toBe(start);
     expect(store.getState().canUndo).toBe(false);
   });
@@ -539,7 +513,7 @@ describe('S-11 и признак «описание подставлено»', (
 
     await retype(user, 'Message name', 'M');
     expect(notice()).toBe(1);
-    expect(status().queryAllByText(JOINED)).toHaveLength(1);
+    expect(withinStatus().queryAllByText(JOINED)).toHaveLength(1);
 
     return { store, user };
   }
@@ -547,7 +521,7 @@ describe('S-11 и признак «описание подставлено»', (
   it('после отмены уведомления нет, сообщение пустое, деталь в правке', async () => {
     const { store } = await joined();
 
-    undo(store);
+    undoInAct(store);
     expect(notice()).toBe(0);
     expect(at(store, 'e1')).toEqual(message('a', 'New'));
     expect(screen.getByTestId('contract-detail').dataset['editing']).toBe('true');
@@ -560,12 +534,12 @@ describe('S-11 и признак «описание подставлено»', (
       store.getState().dispatch({ type: 'updateNode', id: 's4', patch: { name: 'Find' } });
     });
     expect(notice()).toBe(1);
-    undo(store);
+    undoInAct(store);
     expect(notice()).toBe(1);
-    redo(store);
+    redoInAct(store);
     expect(notice()).toBe(1);
-    undo(store);
-    undo(store);
+    undoInAct(store);
+    undoInAct(store);
     expect(at(store, 'e1')['name']).toBe('New');
     expect(notice()).toBe(0);
   });
@@ -573,10 +547,10 @@ describe('S-11 и признак «описание подставлено»', (
   it('два присоединения подряд: каждое отменяется своим шагом', async () => {
     const { store, user } = await joined();
 
-    undo(store);
+    undoInAct(store);
     await retype(user, 'Message name', 'M');
     expect(notice()).toBe(1);
-    undo(store);
+    undoInAct(store);
     expect(notice()).toBe(0);
     expect(store.getState().canUndo).toBe(false);
   });
@@ -587,8 +561,8 @@ describe('S-11 и признак «описание подставлено»', (
     await user.keyboard('{Escape}');
     await user.click(rowButton(await screen.findByTestId('contract-row')));
     expect(notice()).toBe(0);
-    undo(store);
-    redo(store);
+    undoInAct(store);
+    redoInAct(store);
     expect(notice()).toBe(0);
   });
 });
@@ -601,7 +575,7 @@ describe('S-12 и размер группы «до»: обходы очеред�
     calls.mockClear();
   });
 
-  function hook(edges: Edges, edgeId: string, id: string) {
+  function hook(edges: RawEdgeLists, edgeId: string, id: string) {
     const store = storeOf(edges);
     const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId })();
     const announce = vi.fn();
@@ -694,18 +668,18 @@ describe('S-12 и размер группы «до»: обходы очеред�
 });
 
 describe('команда joinQueueMessage вне экрана', () => {
-  const createWorld = (): Edges => ({
+  const createWorld = (): RawEdgeLists => ({
     e1: [message('a', 'New')],
     e2: [messageFixture()],
     h1: [message('h', 'New')],
   });
   const refused = (command: ContractCommand, edges = createWorld()) => {
     const store = storeOf(edges);
-    const doc = docOf(store);
+    const doc = readyDoc(store);
     const result = send(store, command);
 
     expect(result.ok).toBe(false);
-    expect(docOf(store)).toBe(doc);
+    expect(readyDoc(store)).toBe(doc);
     expect(store.getState().canUndo).toBe(false);
 
     return result.ok ? '' : result.error.code;
@@ -727,7 +701,7 @@ describe('команда joinQueueMessage вне экрана', () => {
       );
     }
 
-    expect(({} as UnknownRecord)['M']).toBeUndefined();
+    expect(({} as RawRecord)['M']).toBeUndefined();
   });
 
   it('путь не имя и не канал: то же, что правка этого значения, описание M не перенимается', () => {
@@ -754,7 +728,7 @@ describe('команда joinQueueMessage вне экрана', () => {
     });
 
     send(store, rename({ edgeId: 'e1', contractId: 'a' }, 'M'));
-    expect(docOf(store).edges).toEqual({
+    expect(readyDoc(store).edges).toEqual({
       e1: [...broken, messageFixture('a')],
       e2: [...broken, messageFixture()],
     });
@@ -778,7 +752,7 @@ const OWN = ['id', 'form', 'direction', 'responsibility', 'channel', 'name'];
 const QUEUE_EDGES = ['e1', 'e2', 'e3', 'e4'];
 
 /** the ids of parts and the order of keys mean nothing */
-function contentKey(response: UnknownRecord): string {
+function contentKey(response: RawRecord): string {
   return JSON.stringify(
     Object.keys(response)
       .filter((keyName) => !OWN.includes(keyName))
@@ -786,13 +760,13 @@ function contentKey(response: UnknownRecord): string {
       .map((keyName) => [
         keyName,
         Array.isArray(response[keyName])
-          ? (response[keyName] as UnknownRecord[]).map(({ name, type }) => [name, type])
+          ? (response[keyName] as RawRecord[]).map(({ name, type }) => [name, type])
           : response[keyName],
       ]),
   );
 }
 
-function isEmpty(response: UnknownRecord): boolean {
+function isEmpty(response: RawRecord): boolean {
   return Object.keys(response).every(
     (keyName) =>
       OWN.includes(keyName) ||
@@ -801,11 +775,11 @@ function isEmpty(response: UnknownRecord): boolean {
   );
 }
 
-function label(response: UnknownRecord): string {
+function label(response: RawRecord): string {
   return JSON.stringify([response['name'] ?? '', response['channel'] ?? '']);
 }
 
-function isNamed(response: UnknownRecord): boolean {
+function isNamed(response: RawRecord): boolean {
   return String(response['name'] ?? '').trim() !== '';
 }
 
@@ -820,14 +794,14 @@ interface TextChange {
 }
 
 function expectedRename(
-  edges: Edges,
+  edges: RawEdgeLists,
   { edgeId, id }: ResponseTarget,
   { key, value }: TextChange,
-): Edges {
-  const next = structuredClone(edges) as Record<string, UnknownRecord[]>;
+): RawEdgeLists {
+  const next = structuredClone(edges) as Record<string, RawRecord[]>;
   const all = QUEUE_EDGES.flatMap((queueEdgeId) => next[queueEdgeId] ?? []);
   const mine = next[edgeId]!.find((response) => response['id'] === id)!;
-  const same = (left: UnknownRecord, right: UnknownRecord) =>
+  const same = (left: RawRecord, right: RawRecord) =>
     label(left) === label(right) && contentKey(left) === contentKey(right);
   const old = { ...mine };
 
@@ -863,11 +837,11 @@ function expectedRename(
   return next;
 }
 
-function expectedSizes(edges: Edges): number[] {
+function expectedSizes(edges: RawEdgeLists): number[] {
   const sizes = new Map<string, number>();
 
   for (const response of QUEUE_EDGES.flatMap(
-    (queueEdgeId) => (edges[queueEdgeId] ?? []) as UnknownRecord[],
+    (queueEdgeId) => (edges[queueEdgeId] ?? []) as RawRecord[],
   )) {
     if (!isNamed(response)) {
       continue;
@@ -887,7 +861,7 @@ function expectedSizes(edges: Edges): number[] {
  */
 function ordered(store: EditorStore) {
   return JSON.stringify(
-    QUEUE_EDGES.map((queueEdgeId) => [queueEdgeId, docOf(store).edges[queueEdgeId]]),
+    QUEUE_EDGES.map((queueEdgeId) => [queueEdgeId, readyDoc(store).edges[queueEdgeId]]),
   );
 }
 
@@ -909,7 +883,7 @@ interface Totals {
 
 interface Picked {
   step: number;
-  edges: Record<string, UnknownRecord[]>;
+  edges: Record<string, RawRecord[]>;
   edgeId: string;
   id: string;
 }
@@ -929,10 +903,10 @@ function startRun(seed: number): RandomRun {
   const pick = <Item,>(list: readonly Item[]): Item => list[nextRandom(list.length)]!;
   const clock = { time: 0 };
   let inkCount = 0;
-  const make = (): UnknownRecord => {
+  const make = (): RawRecord => {
     const id = nextRandom(8) === 0 ? 'dup' : `r${inkCount++}`;
     const name = pick(['M', 'New', 'X', '']);
-    const extra: UnknownRecord = {};
+    const extra: RawRecord = {};
 
     if (nextRandom(3) === 0) {
       extra['description'] = pick(['one', 'two']);
@@ -966,9 +940,9 @@ function renameAndCompare(run: RandomRun, { step, edges, edgeId, id }: Picked, t
   const want = expectedRename(edges, { edgeId, id }, { key, value });
 
   expect(send(store, rename({ edgeId, contractId: id }, value, key)).ok).toBe(true);
-  expect(docOf(store).edges, `seed ${seed} step ${step}`).toEqual(want);
+  expect(readyDoc(store).edges, `seed ${seed} step ${step}`).toEqual(want);
   // unnamed messages are shared with nobody, so they are left out of the groups
-  const got = queueMessages(store.getState().schema, docOf(store), 'q').filter(
+  const got = queueMessages(store.getState().schema, readyDoc(store), 'q').filter(
     (group) => group.key.name !== '',
   );
 
@@ -979,10 +953,10 @@ function renameAndCompare(run: RandomRun, { step, edges, edgeId, id }: Picked, t
   countFilled(edges, want, totals);
 }
 
-function countFilled(edges: Picked['edges'], want: Edges, totals: Totals) {
+function countFilled(edges: Picked['edges'], want: RawEdgeLists, totals: Totals) {
   const filled = QUEUE_EDGES.flatMap((queueEdgeId) =>
     (edges[queueEdgeId] ?? []).filter(
-      (edge, i) => isEmpty(edge) && !isEmpty(want[queueEdgeId]![i] as UnknownRecord),
+      (edge, i) => isEmpty(edge) && !isEmpty(want[queueEdgeId]![i] as RawRecord),
     ),
   ).length;
 
@@ -999,7 +973,7 @@ function countFilled(edges: Picked['edges'], want: Edges, totals: Totals) {
 function changeOtherwise(run: RandomRun, { step, edges, edgeId, id }: Picked, kind: number) {
   const { pick, store, seed } = run;
   const mine = edges[edgeId]!.find((edge) => edge['id'] === id)!;
-  const parts = (mine['payload'] ?? []) as UnknownRecord[];
+  const parts = (mine['payload'] ?? []) as RawRecord[];
   const base = { edgeId, contractId: id };
 
   if (kind === 6) {
@@ -1025,7 +999,7 @@ function randomStep(run: RandomRun, step: number, totals: Totals) {
   const { nextRandom, pick, store, clock } = run;
 
   clock.time += nextRandom(700);
-  const edges = docOf(store).edges as unknown as Record<string, UnknownRecord[]>;
+  const edges = readyDoc(store).edges as unknown as Record<string, RawRecord[]>;
   const live = QUEUE_EDGES.filter((queueEdgeId) => (edges[queueEdgeId]?.length ?? 0) > 0);
 
   if (live.length === 0) {

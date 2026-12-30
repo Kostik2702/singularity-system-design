@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RU_LABELS } from '@/export/contracts/labels.fixture';
+import { flattenTranslations } from '@/i18n/locales/test-support';
 import en from './en.json';
 import ru from './ru.json';
 import uk from './uk.json';
@@ -12,23 +13,11 @@ const FORMS = {
   uk: ['one', 'few', 'many'],
 } as const;
 
-function flatten(source: object, prefix = ''): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-
-  for (const [keyName, value] of Object.entries(source)) {
-    const key = prefix ? `${prefix}.${keyName}` : keyName;
-
-    if (value !== null && typeof value === 'object') {
-      Object.assign(out, flatten(value, key));
-    } else {
-      out[key] = value;
-    }
-  }
-
-  return out;
-}
-
-const flat = { en: flatten(en), ru: flatten(ru), uk: flatten(uk) };
+const flat = {
+  en: flattenTranslations(en),
+  ru: flattenTranslations(ru),
+  uk: flattenTranslations(uk),
+};
 
 function baseOf(key: string) {
   return key.replace(PLURAL, '');

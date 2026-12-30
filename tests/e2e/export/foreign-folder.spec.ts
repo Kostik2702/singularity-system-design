@@ -21,10 +21,10 @@ import {
   ROOT,
   SETTINGS_FILE,
   swap,
-  type Files,
-  type Language,
 } from '@tests/e2e/save/foreign-support';
 import { byTestId } from '@tests/e2e/save/support';
+import type { Language } from '@/common/types/i18n/languages';
+import type { FileTexts } from '@/storage/testing/file-texts';
 
 const WARNING: Record<Language, string> = {
   ru: 'В папке проекта теперь другой проект. Выберите другую папку для экспорта.',
@@ -34,7 +34,7 @@ const WARNING: Record<Language, string> = {
 const OUT = '/home/user/out';
 const EXPORT = `${DIR}/export`;
 
-function theirs(names: string[]): Files {
+function theirs(names: string[]): FileTexts {
   return Object.fromEntries(names.map((name) => [`${EXPORT}/${name}`, `theirs ${name}`]));
 }
 
@@ -95,7 +95,7 @@ async function offered(page: Page, folder: string) {
 }
 
 /** The files of the disk but for the settings, where the chosen folder is remembered. */
-async function disk(page: Page): Promise<Files> {
+async function disk(page: Page): Promise<FileTexts> {
   const all = await diskFiles(page);
 
   delete all[SETTINGS_FILE];
@@ -103,7 +103,7 @@ async function disk(page: Page): Promise<Files> {
   return all;
 }
 
-function added(after: Files, before: Files) {
+function added(after: FileTexts, before: FileTexts) {
   return Object.keys(after).filter((key) => !(key in before));
 }
 
@@ -167,7 +167,7 @@ async function pressRun(page: Page, how: string, outcome: Locator): Promise<void
 
 async function expectNothingWritten(
   page: Page,
-  { before, isSeeded }: { before: Files; isSeeded: boolean },
+  { before, isSeeded }: { before: FileTexts; isSeeded: boolean },
 ): Promise<void> {
   expect(await diskFiles(page)).toEqual(before);
   expect(await onDisk(page, EXPORT)).toBe(isSeeded);
@@ -481,7 +481,7 @@ for (const found of ['открытием', 'нажатием'] as const) {
     page,
   }) => {
     await start(page);
-    let was: Files;
+    let was: FileTexts;
 
     if (found === 'открытием') {
       was = await swap(page, NEW);

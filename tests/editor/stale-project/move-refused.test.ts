@@ -10,7 +10,7 @@ import {
   schemaOf,
   toJsonText,
 } from '@tests/storage/stale-project/support';
-import { CONTRACTS_PATH_X, edited, createStage, until } from './stage';
+import { CONTRACTS_PATH_X, edited, createStage, waitUntil, expectSaved } from './stage';
 import type { Stage } from './stage';
 import {
   FORWARD,
@@ -41,12 +41,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
-
-function expectSaved(stage: Stage) {
-  expect(stage.error()).toBeUndefined();
-  expect(stage.status()).toBe('saved');
-  expect(stage.open().persistence.hasUnsavedChanges()).toBe(false);
-}
 
 function expectRefused(stage: Stage, code: string, file?: string) {
   expect(stage.status()).toBe('error');
@@ -393,7 +387,7 @@ async function expectClosedAfterWrite(
   }
 
   gate.go();
-  await until(() => {
+  await waitUntil(() => {
     if (guard.getState().open) {
       guard.answer('discard');
     }
@@ -415,7 +409,7 @@ async function expectLeftAfterWrite(
   }
 
   gate.go();
-  await until(() =>
+  await waitUntil(() =>
     way === 'leave'
       ? expect(stage.onLeave).toHaveBeenCalledTimes(1)
       : expect(stage.open().schemaId).toBe(SCHEMA_Z.id),

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { clickEdge, fileText } from '@tests/e2e/contracts/support/world';
+import type { SchemaFilePaths } from '@tests/e2e/shared/types';
 import {
   expectState,
   filesOf,
@@ -10,22 +11,13 @@ import {
   byTestId,
   isFileLive,
 } from './support';
-import { openEdited, takeOut, type Paths } from './gone-support';
+import { openEdited, takeOut } from './gone-support';
+import { backToSheet } from './list-actions';
 
 // With autosave off, a rename restores a schema removed from outside and puts its contracts next to it. The sheet is
 // not saved until asked and takes no edits; `inert` does not stop a drag already begun, so it can drop mid-write.
 
 test.use({ locale: 'en-US' });
-
-function edge(page: Page) {
-  return page.locator('[data-testid=canvas-edge][data-edge-id="e_oq"]');
-}
-
-async function toSheet(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Back to list' }).click();
-  await page.getByRole('button', { name: 'Back to schema' }).click();
-  await expect(edge(page)).toBeVisible();
-}
 
 function field(page: Page) {
   return byTestId(page, 'schema-name-editor').getByRole('textbox');
@@ -39,10 +31,10 @@ async function typeName(page: Page): Promise<void> {
   await field(page).fill('New name');
 }
 
-async function renaming(page: Page): Promise<Paths> {
+async function renaming(page: Page): Promise<SchemaFilePaths> {
   const { paths } = await openEdited(page);
 
-  await toSheet(page);
+  await backToSheet(page);
   await setAutosave(page, { isOn: false });
   await takeOut(page, paths, [paths.contractsPath]);
 
@@ -55,11 +47,11 @@ interface SheetFile {
   layout: { nodes: Record<string, { x: number }> };
 }
 
-async function sheetOf(page: Page, paths: Paths) {
+async function sheetOf(page: Page, paths: SchemaFilePaths) {
   return JSON.parse((await fileText(page, paths.schemaPath))!) as SheetFile;
 }
 
-async function placeOf(page: Page, paths: Paths) {
+async function placeOf(page: Page, paths: SchemaFilePaths) {
   return (await sheetOf(page, paths)).layout.nodes.n_o!.x;
 }
 

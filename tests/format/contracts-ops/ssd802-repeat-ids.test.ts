@@ -20,36 +20,23 @@ import {
 import { CONTRACT_FORMS, readContract } from '@/model/contracts/forms';
 import { queueGroupOf } from '@/model/contracts/queue';
 import { serializeContracts } from '@/storage/serialization';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { createNode, createEdgeBetween } from '@/model/fixtures-graph';
 
 enablePatches();
 
-type Raw = Record<string, unknown>;
-
-function node(id: string, type: string) {
-  return { id, type, name: id };
-}
-
-interface Ends {
-  from: string;
-  to: string;
-}
-
-function link(id: string, { from, to }: Ends, type = 'async') {
-  return {
-    id,
-    type,
-    from: { node: from },
-    to: { node: to },
-  };
-}
-
 const graph = {
-  nodes: [node('s1', 'service'), node('q', 'queue'), node('s2', 'service'), node('s3', 'service')],
+  nodes: [
+    createNode('s1', 'service'),
+    createNode('q', 'queue'),
+    createNode('s2', 'service'),
+    createNode('s3', 'service'),
+  ],
   edges: [
-    link('e1', { from: 's1', to: 'q' }),
-    link('e2', { from: 'q', to: 's2' }),
-    link('e3', { from: 'q', to: 's3' }),
-    link('web', { from: 's1', to: 's2' }, 'http'),
+    createEdgeBetween('e1', 'async', { from: 's1', to: 'q' }),
+    createEdgeBetween('e2', 'async', { from: 'q', to: 's2' }),
+    createEdgeBetween('e3', 'async', { from: 'q', to: 's3' }),
+    createEdgeBetween('web', 'http', { from: 's1', to: 's2' }),
   ],
 } as unknown as SchemaGraph;
 
@@ -72,7 +59,7 @@ function run(doc: ContractsFile, op: (draft: ContractsFile) => void): ContractsF
 }
 
 /** `p:A` is a part with id `p` and content A, kept in `mark` */
-function parts(spec: string, extra: (mark: string) => Raw = () => ({})): Raw[] {
+function parts(spec: string, extra: (mark: string) => RawRecord = () => ({})): RawRecord[] {
   return spec
     .split(' ')
     .filter((text) => text !== '')
@@ -84,26 +71,28 @@ function parts(spec: string, extra: (mark: string) => Raw = () => ({})): Raw[] {
 }
 
 function show(list: unknown): string {
-  return (list as Raw[]).map((part) => `${String(part['id'])}:${String(part['mark'])}`).join(' ');
+  return (list as RawRecord[])
+    .map((part) => `${String(part['id'])}:${String(part['mark'])}`)
+    .join(' ');
 }
 
 /** the address the screen builds for the part at `place` */
 function getAddress(list: unknown, place: number) {
-  return partAddresses((list as Raw[]).map((part) => part['id'] as string))[place]!;
+  return partAddresses((list as RawRecord[]).map((part) => part['id'] as string))[place]!;
 }
 
-function http(extra: Raw): Raw {
+function http(extra: RawRecord): RawRecord {
   return { id: 'h', form: 'http', method: 'GET', path: '/x', ...extra };
 }
 
 const web = { edgeId: 'web', contractId: 'h' };
 
 function at(doc: ContractsFile, edgeId: string, place = 0) {
-  return (doc.edges[edgeId] as unknown as Raw[])[place]!;
+  return (doc.edges[edgeId] as unknown as RawRecord[])[place]!;
 }
 
 describe('SSD-802 S-1: правка значения второй части с тем же id', () => {
-  it.each<[string, { contract: Raw; key: string; field: string; value: unknown }]>([
+  it.each<[string, { contract: RawRecord; key: string; field: string; value: unknown }]>([
     ['ответ HTTP', { contract: http({}), key: 'responses', field: 'description', value: 'new' }],
     ['ответ HTTP, код', { contract: http({}), key: 'responses', field: 'status', value: 503 }],
     ['ответ HTTP, пример', { contract: http({}), key: 'responses', field: 'example', value: '{}' }],
@@ -235,10 +224,10 @@ describe('SSD-802 S-9: повтор внутри повтора', () => {
       },
     ],
   ])('%s', (_name, { op, order, lastName }) => {
-    const cards = at(run(start(), op), 'web')['responses'] as Raw[];
+    const cards = at(run(start(), op), 'web')['responses'] as RawRecord[];
 
     expect(cards[0]).toEqual({ id: 'p', mark: 'A', body: body('a') });
-    const list = cards[1]!['body'] as Raw[];
+    const list = cards[1]!['body'] as RawRecord[];
 
     expect(show(list)).toBe(order);
     expect(list.at(-1)!['name']).toBe(lastName);
@@ -261,8 +250,8 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
   interface Done {
     undo: Patches;
     redo: Patches;
-    before: Raw[];
-    after: Raw[];
+    before: RawRecord[];
+    after: RawRecord[];
   }
 
   interface Counts {
@@ -277,7 +266,7 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
 
   interface Session {
     nextInteger: (count: number) => number;
-    model: Raw[]; // the reference model: a plain array
+    model: RawRecord[]; // the reference model: a plain array
     doc: ContractsFile;
     done: Done[];
     undone: Done[];
@@ -301,14 +290,14 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
     redo: 0,
     repeats: 0,
   });
-  const made = (nextInteger: Session['nextInteger'], i: number): Raw => ({
+  const made = (nextInteger: Session['nextInteger'], i: number): RawRecord => ({
     id: 'pqr'[nextInteger(3)]!,
     name: `n${i}`,
     type: 'string',
     mark: i,
   });
 
-  function act(session: Session, op: (draft: ContractsFile) => void, after: Raw[]): void {
+  function act(session: Session, op: (draft: ContractsFile) => void, after: RawRecord[]): void {
     const [next, patches, inverse] = produceWithPatches(session.doc, (draft) =>
       op(draft as ContractsFile),
     );
@@ -472,7 +461,7 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
 });
 
 describe('SSD-802 S-12: пути предупреждений', () => {
-  const warnings = (contract: Raw) =>
+  const warnings = (contract: RawRecord) =>
     CONTRACT_FORMS[(contract as { form: 'http' }).form]
       .warnings(contract as never)
       .map((warning) => `${warning.code} ${JSON.stringify(warning.path)}`);
@@ -491,7 +480,7 @@ describe('SSD-802 S-12: пути предупреждений', () => {
       'duplicate_field ["query",1,"name"]',
     ]);
   });
-  it.each<[string, (fields: Raw[]) => Raw, string]>([
+  it.each<[string, (fields: RawRecord[]) => RawRecord, string]>([
     [
       'заголовки ответа',
       (headers) =>
@@ -552,7 +541,7 @@ interface MessageHead {
   content: string;
 }
 
-function message({ id, name, content }: MessageHead, extra: Raw = {}): Raw {
+function message({ id, name, content }: MessageHead, extra: RawRecord = {}): RawRecord {
   return {
     id,
     form: 'async',
@@ -584,14 +573,14 @@ describe('SSD-802 S-13: копии меняются на том же месте'
         ]),
       ),
     );
-  const describeAt = (place: number) => (list: Raw[]) =>
+  const describeAt = (place: number) => (list: RawRecord[]) =>
     list.map((part, i) => (i === place ? { ...part, description: 'new' } : part));
 
   interface Change {
     edge: Edge;
     action: string;
     place: number;
-    expected: (list: Raw[]) => Raw[];
+    expected: (list: RawRecord[]) => RawRecord[];
   }
 
   const changes: Change[] = [
@@ -668,7 +657,7 @@ describe('SSD-802 S-13: копии меняются на том же месте'
 });
 
 describe('SSD-802 S-14: запись с другим составом - другое сообщение', () => {
-  it.each<[string, Raw[]]>([
+  it.each<[string, RawRecord[]]>([
     ['обратный порядок', parts('p:B p:A')],
     ['короче', parts('p:A')],
     ['длиннее', parts('p:A p:B p:C')],
@@ -715,7 +704,7 @@ function changed(before: ContractsFile, after: ContractsFile): string[] {
 }
 
 describe('SSD-802 S-15: повтор id контракта не уводит правку в чужое сообщение', () => {
-  const other = (id: string, form: string): Raw => ({ id, form, description: 'B' });
+  const other = (id: string, form: string): RawRecord => ({ id, form, description: 'B' });
 
   it.each<
     [
@@ -845,7 +834,7 @@ describe('SSD-802 S-15: повтор id контракта не уводит п�
 describe('SSD-802, возврат лида: очистка общего поля, когда копия - повтор id', () => {
   // a cleared key is removed by replacing the whole record, and the replacement must land on the copy, not on the first
   // one
-  const full = (id: string, name: string, mark: string): Raw =>
+  const full = (id: string, name: string, mark: string): RawRecord =>
     message(
       { id, name, content: `d${mark}` },
       {
@@ -859,7 +848,7 @@ describe('SSD-802, возврат лида: очистка общего поля
       e1: [full('m1', 'Paid', 'A'), full('m3', 'Sent', 'C'), full('m1', 'Order', 'B')],
       e2: [full('m2', 'Order', 'B')],
     });
-  const without = (raw: Raw, key: string): Raw =>
+  const without = (raw: RawRecord, key: string): RawRecord =>
     Object.fromEntries(Object.entries(raw).filter(([keyName]) => keyName !== key));
 
   it.each(['description', 'example', 'title', 'channel', 'payload'])('ключ %s', (key) => {
@@ -892,7 +881,7 @@ describe('SSD-802, возврат лида: очистка общего поля
     expect(changed(doc, next)).toEqual(['e1[2]', 'e2[0]']);
 
     for (const raw of [at(next, 'e1', 2), at(next, 'e2')]) {
-      const [first, second] = full('x', 'Order', 'B')['payload'] as Raw[];
+      const [first, second] = full('x', 'Order', 'B')['payload'] as RawRecord[];
 
       expect(raw['payload']).toEqual([first, without(second!, 'description')]);
     }
@@ -901,7 +890,7 @@ describe('SSD-802, возврат лида: очистка общего поля
 
 describe('SSD-802, возврат лида: присоединение к сообщению рядом с повтором id', () => {
   // joinQueueMessage replaces the whole record too
-  const empty = (id: string, name: string): Raw => {
+  const empty = (id: string, name: string): RawRecord => {
     const raw = message({ id, name, content: '' });
 
     delete raw['description'];
@@ -979,13 +968,13 @@ describe('SSD-802 S-17: запись и её повтор - копии одно�
 
 interface Shape {
   form: string;
-  base: Raw;
+  base: RawRecord;
 }
 
 describe('SSD-802: место на экране равно месту в файле', () => {
   // The screen takes the place from the contract as read, so a part that reading could skip makes the whole contract
   // unreadable: editing is closed and places cannot shift.
-  const LISTS: Record<string, [Raw, string[]]> = {
+  const LISTS: Record<string, [RawRecord, string[]]> = {
     http: [{ method: 'GET', path: '/x' }, ['pathParams', 'query', 'headers', 'body', 'responses']],
     grpc: [
       { service: 's', method: 'm', call: 'unary' },
@@ -999,7 +988,7 @@ describe('SSD-802: место на экране равно месту в фай�
     data: [{ operation: 'read', object: 'o' }, ['condition', 'data', 'result', 'errors']],
     generic: [{ operation: 'o' }, ['input', 'output', 'errors']],
   };
-  const good = ({ id, mark }: { id?: unknown; mark: string }): Raw => ({
+  const good = ({ id, mark }: { id?: unknown; mark: string }): RawRecord => ({
     id,
     name: mark,
     type: 'string',
@@ -1008,15 +997,15 @@ describe('SSD-802: место на экране равно месту в фай�
     mark,
   });
   const cases = Object.entries(LISTS).flatMap(([form, [base, lists]]) =>
-    lists.map((path): [string, string, Raw] => [form, path, base]),
+    lists.map((path): [string, string, RawRecord] => [form, path, base]),
   );
-  const contractWith = ({ form, base }: Shape, path: string, list: unknown[]): Raw => {
-    const contract = structuredClone({ id: 'c', form, ...base }) as Raw;
+  const contractWith = ({ form, base }: Shape, path: string, list: unknown[]): RawRecord => {
+    const contract = structuredClone({ id: 'c', form, ...base }) as RawRecord;
     const keys = path.split('.');
     let holder = contract;
 
     for (const keyName of keys.slice(0, -1)) {
-      holder = (holder[keyName] ??= {}) as Raw;
+      holder = (holder[keyName] ??= {}) as RawRecord;
     }
 
     const status = form === 'grpc' && path === 'errors' ? 'INTERNAL' : undefined;
@@ -1026,7 +1015,7 @@ describe('SSD-802: место на экране равно месту в фай�
         return part;
       }
 
-      return JSON.parse(JSON.stringify({ ...part, status })) as Raw;
+      return JSON.parse(JSON.stringify({ ...part, status })) as RawRecord;
     });
 
     return contract;

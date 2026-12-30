@@ -3,7 +3,7 @@
 // The sheet is written only when asked for, or when X lost it and nobody edited it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
-import { CONTRACTS_PATH_X, edited, until } from './stage';
+import { CONTRACTS_PATH_X, edited, waitUntil } from './stage';
 import type { Stage } from './stage';
 import {
   MANIFEST,
@@ -120,7 +120,7 @@ describe('a reversal while the refused write runs is not half of one (FR-5, S-38
     expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
     expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(false);
     stage.session.answerLeave('discard');
-    await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+    await waitUntil(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
     expect(await stage.world.get(SCHEMA_X.file)).toBe(sheet);
   });
 
@@ -171,7 +171,7 @@ describe('X is taken out once more while its contracts are written (G-26, FR-2)'
       const acting = ACTS[act](stage);
 
       if (act === 'creates a schema') {
-        await until(() => expect(stage.question()).not.toBeNull());
+        await waitUntil(() => expect(stage.question()).not.toBeNull());
         stage.session.answerLeave('discard');
       }
 
@@ -222,7 +222,7 @@ describe('an unsaved sheet is not written by it, autosave off', () => {
     const acting = ACTS[act](stage);
 
     if (act === 'creates a schema') {
-      await until(() => expect(stage.question()).not.toBeNull());
+      await waitUntil(() => expect(stage.question()).not.toBeNull());
       stage.session.answerLeave('discard');
     }
 
@@ -293,7 +293,7 @@ describe('the sheet was refused before it: the reason is shown while the sheet i
     const stage = await refusedSheet();
     const making = stage.session.create('New');
 
-    await until(() => expect(stage.question()).not.toBeNull());
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
     stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, () => {
       stage.editor().undo();
       stage.retitle('second');
@@ -375,12 +375,12 @@ describe('what begins while it runs waits for it, and ends', () => {
       await acting;
 
       if (outcome === 'refused') {
-        await until(() => expect(stage.question()).not.toBeNull());
+        await waitUntil(() => expect(stage.question()).not.toBeNull());
         expect(stage.question()!.hasHalfSavedLink ?? false).toBe(false);
         stage.session.answerLeave('discard');
       }
 
-      await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+      await waitUntil(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
       expect(await hasX(stage)).toBe(true);
 
       if (outcome !== 'refused') {
@@ -402,7 +402,7 @@ describe('what begins while it runs waits for it, and ends', () => {
       expect(guard.getState().open).toBe(false);
       go();
       await acting;
-      await until(() => expect(guard.getState().open).toBe(true));
+      await waitUntil(() => expect(guard.getState().open).toBe(true));
       expect(guard.getState().hasHalfSavedLink ?? false).toBe(false);
       guard.answer('discard');
       await closing.done;
@@ -560,14 +560,14 @@ describe('contracts left unsaved by a refusal are given up by an answer only', (
     // the entry goes once more, so that the creation brings it back over contracts that are unsaved already
     await stage.dropEntry();
     WAYS[way](stage);
-    await until(() => expect(stage.question()).not.toBeNull());
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
     expect(gone()).toBe(false);
     await cancelQuestion(stage);
     expect(stage.open()).toBe(opened);
     expect(docOf(stage)).not.toBeNull();
     WAYS[way](stage);
-    await until(() => expect(stage.question()).not.toBeNull());
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
     stage.session.answerLeave('discard');
-    await until(() => expect(gone()).toBe(true));
+    await waitUntil(() => expect(gone()).toBe(true));
   });
 });

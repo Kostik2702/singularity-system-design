@@ -5,7 +5,8 @@ import { createEditorStore } from '@/editor/core/store';
 import { createProjectWriteQueue } from '@/features/editor/screen/project-write-queue';
 import { createSessionContracts } from '@/features/editor/screen/session-contracts';
 import { serializeContracts } from '@/storage/serialization';
-import { docOf, settleAll, createWorld } from './support';
+import { nextTask } from '@/storage/testing/tasks';
+import { docOf, createWorld } from './support';
 
 /** The part built directly, on the real queue and store, with the session state in the hands of the test. */
 async function createPart() {
@@ -96,7 +97,7 @@ describe('SSD-832: arm - the release is asked from a microtask, not inside the n
     part.state.settled = true;
     // any change of the store: in the app, the one the writer makes when it marks the part saved
     part.store.setState({ hasUnsavedContracts: false });
-    await settleAll();
+    await nextTask();
     // a release nested in the notification hands the later listener "ready>unloaded" twice
     expect(handed).toEqual(['ready>ready', 'ready>unloaded']);
   });

@@ -25,11 +25,11 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { ProjectOpError } from '@/features/editor/screen/errors';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
-import { docOf, http, settleAll } from '@tests/editor/session-contracts/support';
-
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
+import { docOf, http } from '@tests/editor/session-contracts/support';
+import { makeOldDate } from '@/storage/testing/clock';
+import { nextTask } from '@/storage/testing/tasks';
+import type { StampBackend } from './support';
+import { addHttpContract } from './support';
 
 const BACKUP = /\.contracts\.\d{8}T\d{6}Z\.bak\.json$/;
 const temps: string[] = [];
@@ -42,9 +42,7 @@ afterEach(async () => {
   }
 });
 
-type Backend = 'memory' | 'disk';
-
-async function rootOf(kind: Backend): Promise<{ inner: StorageAdapter; root: string }> {
+async function rootOf(kind: StampBackend): Promise<{ inner: StorageAdapter; root: string }> {
   if (kind === 'memory') {
     return { inner: new MemoryStorage(), root: '' };
   }
@@ -58,16 +56,18 @@ async function rootOf(kind: Backend): Promise<{ inner: StorageAdapter; root: str
 
 /** A project with schema Alpha (edges e1, e2; `index` = contractCount), C as given, a session over ScriptedStorage. */
 async function createWorld(
-  kind: Backend,
+  kind: StampBackend,
   contract: ContractsFile | string | null,
   index: Record<string, number> = {},
 ) {
   const { inner, root } = await rootOf(kind);
   const storage = new ScriptedStorage(inner);
   let project: Project = unwrap(
-    await createProject(storage, { root: `${root}/p`, name: 'Chat' }, { now }),
+    await createProject(storage, { root: `${root}/p`, name: 'Chat' }, { now: makeOldDate }),
   );
-  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now }));
+  const first = unwrap(
+    await createSchema({ adapter: storage, project }, 'Alpha', { now: makeOldDate }),
+  );
 
   project = first.project;
   const alphaId = first.schema.id;
@@ -90,7 +90,7 @@ async function createWorld(
     },
   });
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: makeOldDate }));
   const contractsRelativePath = contractsFileOf(project.manifest.schemas[0]!.file);
   const contractsPath = storage.join(dir, contractsRelativePath);
   const manifest = storage.join(dir, 'project.json');
@@ -147,7 +147,7 @@ async function createWorld(
     });
 
     session.start();
-    await settleAll();
+    await nextTask();
 
     // the real file system opens the first schema later than the memory one
     for (let i = 0; i < 400 && session.getSnapshot().session === null; i++) {
@@ -170,15 +170,6 @@ async function createWorld(
     failStamp,
     openSession,
   };
-}
-
-function addContract(
-  open: () => { store: { getState(): { dispatch(action: unknown): void } } },
-  id: string,
-) {
-  open()
-    .store.getState()
-    .dispatch({ type: 'addContract', edgeId: 'e1', contract: http(id) });
 }
 
 for (const kind of ['memory', 'disk'] as const) {
@@ -333,7 +324,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const appeared = serializeContracts(docOf(world.alphaId, { e2: [http('z')] }));
 
       await world.storage.inner.writeText(world.contractsPath, appeared);
-      addContract(session.open, 'n1');
+      addHttpContract(session.open, 'n1');
       world.failStamp();
       const before = await world.raw(world.manifest);
 
@@ -367,7 +358,7 @@ for (const kind of ['memory', 'disk'] as const) {
         world.contractsPath,
         serializeContracts(docOf(world.alphaId, { e2: [http('z')] })),
       );
-      addContract(session.open, 'n1');
+      addHttpContract(session.open, 'n1');
       world.failStamp(2);
       await session.open().persistence.save();
       const backups = await world.backups();
@@ -393,7 +384,7 @@ for (const kind of ['memory', 'disk'] as const) {
         world.contractsPath,
         serializeContracts(docOf(world.alphaId, { e2: [http('z')] })),
       );
-      addContract(session.open, 'n1');
+      addHttpContract(session.open, 'n1');
       world.failStamp(1, new StorageError('io', 'parent', { path: world.project.dir }));
       await session.open().persistence.save();
       const backups = await world.backups();
@@ -419,7 +410,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const appeared = serializeContracts(docOf(world.alphaId, { e2: [http('z')] }));
 
       await world.storage.inner.writeText(world.contractsPath, appeared);
-      addContract(session.open, 'n1');
+      addHttpContract(session.open, 'n1');
       world.storage.failOn('writeBytes', { match: (path) => BACKUP.test(path) });
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeInstanceOf(ProjectOpError);
@@ -446,7 +437,7 @@ for (const kind of ['memory', 'disk'] as const) {
         world.contractsPath,
         serializeContracts(docOf(world.alphaId, { e2: [http('z')] })),
       );
-      addContract(session.open, 'n1');
+      addHttpContract(session.open, 'n1');
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeNull();
       const backups = await world.backups();
@@ -537,7 +528,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const backups = await world.backups();
       const before = await world.raw(world.manifest);
 
-      addContract(session.open, 'n1');
+      addHttpContract(session.open, 'n1');
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeNull();
       expect(await world.backups()).toEqual(backups);

@@ -14,46 +14,29 @@ import {
   removeContract,
 } from '@/model/contracts';
 import { serializeContracts, serializeSchema } from '@/storage/serialization';
-
-type Raw = Record<string, unknown>;
-
-function nodeOf(id: string, type: string) {
-  return { id, type, name: id };
-}
-
-interface Ends {
-  from: string;
-  to: string;
-}
-
-function edgeOf(id: string, { from, to }: Ends, type = 'async') {
-  return {
-    id,
-    type,
-    from: { node: from },
-    to: { node: to },
-  };
-}
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { createNode, createEdgeBetween } from '@/model/fixtures-graph';
+import { createStringField } from '@/model/fixtures-contracts';
 
 function schema(e2Type = 'async'): SchemaFile {
   const nodes = [
-    nodeOf('orders', 'service'),
-    nodeOf('billing', 'service'),
-    nodeOf('audit', 'service'),
-    nodeOf('q', 'queue'),
-    nodeOf('r', 'queue'),
+    createNode('orders', 'service'),
+    createNode('billing', 'service'),
+    createNode('audit', 'service'),
+    createNode('q', 'queue'),
+    createNode('r', 'queue'),
   ];
 
   return blankSchema({
     nodes,
     edges: [
-      edgeOf('e1', { from: 'orders', to: 'q' }),
-      edgeOf('e2', { from: 'q', to: 'billing' }, e2Type),
-      edgeOf('e3', { from: 'q', to: 'audit' }),
-      edgeOf('r1', { from: 'orders', to: 'r' }),
-      edgeOf('svc', { from: 'orders', to: 'billing' }),
-      edgeOf('loop', { from: 'q', to: 'q' }),
-      edgeOf('qr', { from: 'q', to: 'r' }),
+      createEdgeBetween('e1', 'async', { from: 'orders', to: 'q' }),
+      createEdgeBetween('e2', e2Type, { from: 'q', to: 'billing' }),
+      createEdgeBetween('e3', 'async', { from: 'q', to: 'audit' }),
+      createEdgeBetween('r1', 'async', { from: 'orders', to: 'r' }),
+      createEdgeBetween('svc', 'async', { from: 'orders', to: 'billing' }),
+      createEdgeBetween('loop', 'async', { from: 'q', to: 'q' }),
+      createEdgeBetween('qr', 'async', { from: 'q', to: 'r' }),
     ],
     layout: {
       nodes: Object.fromEntries(nodes.map((node) => [node.id, { x: 0, y: 0 }])),
@@ -62,12 +45,8 @@ function schema(e2Type = 'async'): SchemaFile {
   });
 }
 
-function field(name: string) {
-  return { id: `f_${name}`, name, type: 'string' };
-}
-
-function message(id: string, name: string | undefined, extra: Raw = {}): Raw {
-  const named: Raw = {
+function message(id: string, name: string | undefined, extra: RawRecord = {}): RawRecord {
+  const named: RawRecord = {
     id,
     form: 'async',
   };
@@ -84,16 +63,20 @@ function message(id: string, name: string | undefined, extra: Raw = {}): Raw {
   };
 }
 
-function order(extra: Raw = {}): Raw {
-  return message('o', 'Order', { title: 'Заказ', payload: [field('orderId')], ...extra });
+function order(extra: RawRecord = {}): RawRecord {
+  return message('o', 'Order', {
+    title: 'Заказ',
+    payload: [createStringField('orderId')],
+    ...extra,
+  });
 }
 
-function file(edges: Record<string, Raw[]>): ContractsFile {
+function file(edges: Record<string, RawRecord[]>): ContractsFile {
   return { ...emptyContractsFile('sch_1'), edges } as unknown as ContractsFile;
 }
 
-function list(doc: ContractsFile, edgeId: string): Raw[] {
-  return (doc.edges[edgeId] ?? []) as unknown as Raw[];
+function list(doc: ContractsFile, edgeId: string): RawRecord[] {
+  return (doc.edges[edgeId] ?? []) as unknown as RawRecord[];
 }
 
 function names(doc: ContractsFile, edgeId = 'e1') {
@@ -116,7 +99,7 @@ function dup(
   doc: ContractsFile,
   { contractId = 'o', edgeId = 'e1' }: CopyOf = {},
   extra: CopyExtra = {},
-): { doc: ContractsFile; copy: Raw } {
+): { doc: ContractsFile; copy: RawRecord } {
   const newId = `new${++sequenceNumber}`;
   const next = produce(doc, (draft) => {
     duplicateContract(draft as ContractsFile, extra.graph ?? schema(), {
@@ -145,7 +128,7 @@ describe('S-1 три дубля одного сообщения', () => {
       expect(contract).toMatchObject({
         channel: 'orders',
         title: 'Заказ (копия)',
-        payload: [field('orderId')],
+        payload: [createStringField('orderId')],
       });
     }
   });
@@ -159,7 +142,7 @@ describe('S-2 освободившееся имя', () => {
   ]) {
     it(`на e2 ${label}, удалён ${removed}`, () => {
       const all = ['Order', 'OrderCopy', 'OrderCopy2', 'OrderCopy3'];
-      const edges: Record<string, Raw[]> = {
+      const edges: Record<string, RawRecord[]> = {
         e1: all.map((name, i) => message(i === 0 ? 'o' : name, name)),
       };
 
@@ -178,10 +161,10 @@ describe('S-2 освободившееся имя', () => {
 });
 
 describe('S-3 какое имя считается занятым', () => {
-  const taken = (extra: Raw = {}): Raw =>
+  const taken = (extra: RawRecord = {}): RawRecord =>
     message('t', 'OrderCopy', { description: 'other', ...extra });
 
-  it.each<[string, { extra: Record<string, Raw[]>; want: string; e2Type?: string }]>([
+  it.each<[string, { extra: Record<string, RawRecord[]>; want: string; e2Type?: string }]>([
     ['на e2', { extra: { e2: [taken()] }, want: 'OrderCopy2' }],
     [
       'на e1 с обратным направлением',
@@ -208,7 +191,7 @@ describe('S-3 какое имя считается занятым', () => {
 });
 
 describe('S-4 пустой канал', () => {
-  const withChannel = (id: string, name: string, channel: string | undefined): Raw => {
+  const withChannel = (id: string, name: string, channel: string | undefined): RawRecord => {
     const raw = message(id, name);
 
     if (channel === undefined) {
@@ -248,7 +231,7 @@ describe('S-5 в исходном имени уже есть суффикс', ()
   });
 });
 
-function storeOf(edges: Record<string, Raw[]>) {
+function storeOf(edges: Record<string, RawRecord[]>) {
   const store = createEditorStore(schema());
   const token = store.getState().beginContractsLoad();
 
@@ -279,7 +262,9 @@ function storeOf(edges: Record<string, Raw[]>) {
 }
 
 describe('S-6 правка второго дубля других не меняет', () => {
-  it.each<[string, (send: (command: EditorCommand) => void) => void, (contract: Raw) => void]>([
+  it.each<
+    [string, (send: (command: EditorCommand) => void) => void, (contract: RawRecord) => void]
+  >([
     [
       'меняют описание',
       (send) =>
@@ -300,9 +285,13 @@ describe('S-6 правка второго дубля других не меня�
           edgeId: 'e1',
           contractId: 'd2',
           path: ['payload'],
-          part: field('extra'),
+          part: createStringField('extra'),
         }),
-      (contract) => expect(contract['payload']).toEqual([field('orderId'), field('extra')]),
+      (contract) =>
+        expect(contract['payload']).toEqual([
+          createStringField('orderId'),
+          createStringField('extra'),
+        ]),
     ],
     [
       'удаляют поле orderId',
@@ -359,7 +348,7 @@ describe('S-7 дубли двух разных описаний одного и�
   it('OrderCopy и OrderCopy2 без предупреждения', () => {
     const stage = storeOf({
       e1: [order()],
-      e2: [message('p', 'Order', { title: 'Заказ', payload: [field('id')] })],
+      e2: [message('p', 'Order', { title: 'Заказ', payload: [createStringField('id')] })],
     });
     const conflicts = () =>
       queueMessages(schema(), stage.doc(), 'q')
@@ -371,11 +360,11 @@ describe('S-7 дубли двух разных описаний одного и�
     stage.duplicate('d2', 'p', 'e2');
     expect(list(stage.doc(), 'e1')[1]).toMatchObject({
       name: 'OrderCopy',
-      payload: [field('orderId')],
+      payload: [createStringField('orderId')],
     });
     expect(list(stage.doc(), 'e2')[1]).toMatchObject({
       name: 'OrderCopy2',
-      payload: [field('id')],
+      payload: [createStringField('id')],
     });
     expect(conflicts()).toEqual(['Order', 'Order']);
   });
@@ -441,7 +430,7 @@ describe('S-10 очередь с 200 сообщениями', () => {
   /** counts how often the list of e2 and the edges of the schema are read */
   function counted(rest: string[]) {
     const e1 = [message('o', 'Order')];
-    const e2: Raw[] = [];
+    const e2: RawRecord[] = [];
 
     rest.forEach((name, i) => (i % 2 === 0 ? e2 : e1).push(message(`m${i}`, name)));
     const reads = { e2: 0, schemaEdges: 0 };

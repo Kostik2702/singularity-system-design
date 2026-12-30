@@ -18,6 +18,8 @@ import {
   textAt,
 } from './support';
 import type { World } from './support';
+import { callsOfWindow } from './observe';
+import { dropSchemaXEntry } from './edits';
 
 const CONTRACTS_PATH_X = contractsFileOf(SCHEMA_X.file);
 const MOVED = 'schemas/moved.json';
@@ -32,10 +34,6 @@ function point(world: World, file: string) {
   return world.edit((all) =>
     all.map((entry) => (entry.id === SCHEMA_X.id ? { ...entry, file } : entry)),
   );
-}
-
-function dropEntry(world: World) {
-  return world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
 }
 
 async function movePair(world: World, from: string, to: string) {
@@ -55,10 +53,6 @@ function during(one: Window, nth: number, act: () => Promise<unknown> | void) {
   one.storage.before({ op: 'readText', ends: MANIFEST, nth }, async () => {
     await act();
   });
-}
-
-function calls(world: World, one: Window) {
-  return one.storage.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`);
 }
 
 function edit(one: Window) {
@@ -102,7 +96,7 @@ describe('S-1 the text of this save lies in the file named: written', () => {
       CONTRACTS_PATH_X,
       (world, one) => {
         during(one, STAMP, async () => {
-          await dropEntry(world);
+          await dropSchemaXEntry(world);
           await world.remove(SCHEMA_X.file);
           one.storage.break('writeText', CONTRACTS_PATH_X);
         });
@@ -211,7 +205,7 @@ it('S-3 the name leads out of schemas/: nothing out of the project is touched, n
   expect(await world.inner.readText(outside)).toBe(EDIT);
   expect(one.storage.log.filter((call) => !call.path.startsWith(`${world.dir}/`))).toEqual([]);
   expect(
-    calls(world, one).filter((call) => call.includes('..') || call.includes('outside')),
+    callsOfWindow(world, one).filter((call) => call.includes('..') || call.includes('outside')),
   ).toEqual([]);
 });
 
@@ -390,7 +384,7 @@ describe('S-17 the calls, in their order (taken from 95f93e5, before the change)
 
     meddle(world, one);
     expect(await edit(one)).toMatchObject(answer);
-    expect(calls(world, one)).toEqual(journal);
+    expect(callsOfWindow(world, one)).toEqual(journal);
   });
 });
 
@@ -503,7 +497,7 @@ describe('S-18 every place of a change and every failure: the answer is what the
         await removeIfThere(world, file);
       }
 
-      await dropEntry(world);
+      await dropSchemaXEntry(world);
     },
     'takes the entry and the contracts': async (world) => {
       const file = await now(world);
@@ -512,7 +506,7 @@ describe('S-18 every place of a change and every failure: the answer is what the
         await removeIfThere(world, contractsFileOf(file));
       }
 
-      await dropEntry(world);
+      await dropSchemaXEntry(world);
     },
     'returns the entry': async (world) => {
       const named = await now(world);

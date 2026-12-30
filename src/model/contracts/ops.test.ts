@@ -4,8 +4,14 @@ import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaGraph } from '@/common/types/model/contracts/selection';
 import type { ModelOpErrorCode } from '@/common/types/model/operation-error';
-import type { SchemaEdge, SchemaNode } from '@/common/types/model/schema/schema';
 import { ModelError } from '@/model/ops/errors';
+import { createNode, createEdgeBetween } from '@/model/fixtures-graph';
+import {
+  createField,
+  createHttpEntry,
+  createMessage,
+  toOrderedFileText,
+} from '@/model/fixtures-contracts';
 import { emptyContractsFile } from './file';
 import {
   addContract,
@@ -26,23 +32,6 @@ const NO_NAME = undefined;
 
 enablePatches();
 
-function node(id: string, type: string): SchemaNode {
-  return { id, type, name: id };
-}
-
-function createEdge(
-  id: string,
-  type: string,
-  { from, to }: { from: string; to: string },
-): SchemaEdge {
-  return {
-    id,
-    type,
-    from: { node: from },
-    to: { node: to },
-  };
-}
-
 function deepFreeze<Value>(value: Value): Value {
   if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
     Object.freeze(value);
@@ -58,65 +47,27 @@ function deepFreeze<Value>(value: Value): Value {
 /** Frozen: an operation that wrote to the schema would throw. */
 const graph: SchemaGraph = deepFreeze({
   nodes: [
-    node('order', 'service'),
-    node('billing', 'service'),
-    node('pay', 'service'),
-    node('orders', 'queue'),
-    node('audit', 'queue'),
+    createNode('order', 'service'),
+    createNode('billing', 'service'),
+    createNode('pay', 'service'),
+    createNode('orders', 'queue'),
+    createNode('audit', 'queue'),
   ],
   edges: [
-    createEdge('out', 'async', { from: 'order', to: 'orders' }),
-    createEdge('in', 'async', { from: 'orders', to: 'billing' }),
-    createEdge('pay', 'http', { from: 'pay', to: 'orders' }),
-    createEdge('elsewhere', 'async', { from: 'order', to: 'audit' }),
-    createEdge('plain', 'async', { from: 'order', to: 'billing' }),
-    createEdge('web', 'http', { from: 'order', to: 'billing' }),
+    createEdgeBetween('out', 'async', { from: 'order', to: 'orders' }),
+    createEdgeBetween('in', 'async', { from: 'orders', to: 'billing' }),
+    createEdgeBetween('pay', 'http', { from: 'pay', to: 'orders' }),
+    createEdgeBetween('elsewhere', 'async', { from: 'order', to: 'audit' }),
+    createEdgeBetween('plain', 'async', { from: 'order', to: 'billing' }),
+    createEdgeBetween('web', 'http', { from: 'order', to: 'billing' }),
   ],
 });
 
 type Doc = Draft<ContractsFile>;
 type Op = (draft: Doc) => void;
 
-function field(id: string, name = id) {
-  return { id, name, type: 'string' };
-}
-
-function messageContract(
-  id: string,
-  name: string,
-  { direction, extra = {} }: { direction: string; extra?: Record<string, unknown> },
-) {
-  return {
-    id,
-    form: 'async',
-    name,
-    direction,
-    ...extra,
-  };
-}
-
-function http(id: string, extra: Record<string, unknown> = {}) {
-  return {
-    id,
-    form: 'http',
-    method: 'GET',
-    path: '/x',
-    ...extra,
-  };
-}
-
 function docOf(edges: Record<string, unknown[]>): ContractsFile {
   return deepFreeze({ ...emptyContractsFile('sch_1'), edges });
-}
-
-/** the edges by id in code units, the order in which the serializer writes them */
-function fileText(doc: ContractsFile): string {
-  return JSON.stringify({
-    ...doc,
-    edges: Object.fromEntries(
-      Object.entries(doc.edges).sort(([leftKey], [rightKey]) => (leftKey < rightKey ? -1 : 1)),
-    ),
-  });
 }
 
 /**
@@ -127,7 +78,7 @@ function run(doc: ContractsFile, op: Op) {
   const [next, patches, inverse] = produceWithPatches(doc, op);
   const back = applyPatches(next, inverse);
 
-  expect(fileText(back)).toBe(fileText(doc));
+  expect(toOrderedFileText(back)).toBe(toOrderedFileText(doc));
 
   if (Object.keys(next.edges).length >= Object.keys(doc.edges).length) {
     expect(JSON.stringify(back)).toBe(JSON.stringify(doc));
@@ -167,8 +118,8 @@ function idsOf(doc: ContractsFile, edgeId: string) {
 }
 
 describe('addContract', () => {
-  const doc = docOf({ web: [http('a'), http('b')] });
-  const added = http('n') as unknown as Contract;
+  const doc = docOf({ web: [createHttpEntry('a'), createHttpEntry('b')] });
+  const added = createHttpEntry('n') as unknown as Contract;
 
   it('appends to the list; the first contract of an edge creates its key', () => {
     expect(
@@ -193,7 +144,7 @@ describe('addContract', () => {
   });
 
   it('stores a copy: the object of the caller stays as it is', () => {
-    const mine = http('n');
+    const mine = createHttpEntry('n');
 
     run(doc, (draft) =>
       addContract(draft, graph, { edgeId: 'web', contract: mine as unknown as Contract }),
@@ -209,19 +160,28 @@ describe('addContract', () => {
       addContract(draft, graph, { edgeId: 'web', contract: added, after: 'zz' }),
     );
     expectRejected(doc, 'duplicate_id', (draft) =>
-      addContract(draft, graph, { edgeId: 'web', contract: http('a') as unknown as Contract }),
+      addContract(draft, graph, {
+        edgeId: 'web',
+        contract: createHttpEntry('a') as unknown as Contract,
+      }),
     );
 
     for (const id of ['', '__proto__', 'constructor']) {
       expectRejected(doc, 'invalid_id', (draft) =>
-        addContract(draft, graph, { edgeId: 'web', contract: http(id) as unknown as Contract }),
+        addContract(draft, graph, {
+          edgeId: 'web',
+          contract: createHttpEntry(id) as unknown as Contract,
+        }),
       );
     }
   });
 
   it('the same id on another edge is fine', () => {
     const next = run(doc, (draft) =>
-      addContract(draft, graph, { edgeId: 'plain', contract: http('a') as unknown as Contract }),
+      addContract(draft, graph, {
+        edgeId: 'plain',
+        contract: createHttpEntry('a') as unknown as Contract,
+      }),
     );
 
     expect(idsOf(next, 'plain')).toEqual(['a']);
@@ -231,11 +191,11 @@ describe('addContract', () => {
 describe('setContractValue', () => {
   const doc = docOf({
     web: [
-      http('a', {
+      createHttpEntry('a', {
         title: 'Old',
         description: 'd',
-        body: [field('f1'), field('f2')],
-        responses: [{ id: 'r1', status: 200, headers: [field('h1')] }],
+        body: [createField('f1'), createField('f2')],
+        responses: [{ id: 'r1', status: 200, headers: [createField('h1')] }],
       }),
     ],
   });
@@ -260,12 +220,14 @@ describe('setContractValue', () => {
   });
 
   it('a required key of the form keeps an empty text instead of losing the key (7.4)', () => {
-    const doc2 = docOf({ web: [http('a', { body: [field('f1')] })] });
+    const doc2 = docOf({ web: [createHttpEntry('a', { body: [createField('f1')] })] });
 
     for (const value of ['', undefined]) {
       const path = run(doc2, (draft) => set(['path'], value, draft));
 
-      expect(list(path, 'web')[0]).toEqual(http('a', { path: '', body: [field('f1')] }));
+      expect(list(path, 'web')[0]).toEqual(
+        createHttpEntry('a', { path: '', body: [createField('f1')] }),
+      );
       expect(Object.keys(list(path, 'web')[0]!)).toEqual(Object.keys(list(doc2, 'web')[0]!));
       const part = run(doc2, (draft) => set(['body', { id: 'f1' }, 'name'], value, draft));
 
@@ -295,7 +257,9 @@ describe('setContractValue', () => {
       method: 'GET',
       path: '',
     });
-    const extra = docOf({ web: [http('a', { 'x-extra': 'v', body: [field('f1')] })] });
+    const extra = docOf({
+      web: [createHttpEntry('a', { 'x-extra': 'v', body: [createField('f1')] })],
+    });
 
     expect(
       Object.keys(
@@ -319,7 +283,7 @@ describe('setContractValue', () => {
 
   it('a required key that takes no text cannot be cleared: invalid_path, nothing is written', () => {
     const doc3 = docOf({
-      out: [messageContract('a', 'M', { direction: 'forward' })],
+      out: [createMessage('a', 'M', { direction: 'forward' })],
       web: [{ id: 'w', form: 'websocket', message: { name: 'ping', direction: 'forward' } }],
     });
 
@@ -431,7 +395,7 @@ describe('setContractValue', () => {
   });
 
   it('sets an object or a list as a value, copied', () => {
-    const value = [field('n1')];
+    const value = [createField('n1')];
     const next = run(doc, (draft) => set(['query'], value, draft));
 
     expect(list(next, 'web')[0]!['query']).toEqual(value);
@@ -493,7 +457,7 @@ describe('setContractValue', () => {
 
 describe('removeContract', () => {
   it('removes one contract and keeps the others in order', () => {
-    const doc = docOf({ web: [http('a'), http('b'), http('c')] });
+    const doc = docOf({ web: [createHttpEntry('a'), createHttpEntry('b'), createHttpEntry('c')] });
 
     expect(
       idsOf(
@@ -505,8 +469,8 @@ describe('removeContract', () => {
 
   it('the last contract takes the key of the edge with it', () => {
     const doc = docOf({
-      web: [http('a')],
-      plain: [messageContract('m', 'M', { direction: 'forward' })],
+      web: [createHttpEntry('a')],
+      plain: [createMessage('m', 'M', { direction: 'forward' })],
     });
     const [next, , inverse] = produceWithPatches(doc, (draft) =>
       removeContract(draft, graph, { edgeId: 'web', contractId: 'a' }),
@@ -517,7 +481,7 @@ describe('removeContract', () => {
   });
 
   it('rejects what is not there', () => {
-    const doc = docOf({ web: [http('a')] });
+    const doc = docOf({ web: [createHttpEntry('a')] });
 
     expectRejected(doc, 'contract_not_found', (draft) =>
       removeContract(draft, graph, { edgeId: 'web', contractId: 'zz' }),
@@ -542,8 +506,12 @@ describe('duplicateContract (FR-126, FR-127)', () => {
     });
 
   it('stands right after the source with "<title> (копия)" and the content of the source', () => {
-    const source = http('a', { title: 'Выдача токена', body: [field('f1')], example: ' x\n' });
-    const doc = docOf({ web: [source, http('b', { title: 'Профиль' })] });
+    const source = createHttpEntry('a', {
+      title: 'Выдача токена',
+      body: [createField('f1')],
+      example: ' x\n',
+    });
+    const doc = docOf({ web: [source, createHttpEntry('b', { title: 'Профиль' })] });
     const next = run(doc, (draft) => dup('web', 'a', draft));
 
     expect(idsOf(next, 'web')).toEqual(['a', 'copy', 'b']);
@@ -552,32 +520,32 @@ describe('duplicateContract (FR-126, FR-127)', () => {
   });
 
   it('without a title the copy has none (S-21.2)', () => {
-    const doc = docOf({ web: [http('a'), http('b', { title: '' })] });
+    const doc = docOf({ web: [createHttpEntry('a'), createHttpEntry('b', { title: '' })] });
 
     expect(
       list(
         run(doc, (draft) => dup('web', 'a', draft)),
         'web',
       )[1],
-    ).toEqual({ ...http('a'), id: 'copy' });
+    ).toEqual({ ...createHttpEntry('a'), id: 'copy' });
     expect(
       list(
         run(doc, (draft) => dup('web', 'b', draft)),
         'web',
       )[2],
-    ).toEqual({ ...http('b', { title: '' }), id: 'copy' });
+    ).toEqual({ ...createHttpEntry('b', { title: '' }), id: 'copy' });
   });
 
   it('a message of a queue gets a new name; the copy is a message of its own (FR-127)', () => {
     const doc = docOf({
       out: [
-        messageContract('a', 'OrderCreated', {
+        createMessage('a', 'OrderCreated', {
           direction: 'forward',
           extra: { title: 'T', channel: 'c' },
         }),
       ],
       in: [
-        messageContract('b', 'OrderCreated', {
+        createMessage('b', 'OrderCreated', {
           direction: 'forward',
           extra: { title: 'T', channel: 'c' },
         }),
@@ -601,7 +569,7 @@ describe('duplicateContract (FR-126, FR-127)', () => {
 
   it('each further copy of a queue message gets the next free name: <name>Copy, <name>Copy2, <name>Copy3', () => {
     let doc = docOf({
-      out: [messageContract('a', 'Order', { direction: 'forward', extra: { channel: 'c' } })],
+      out: [createMessage('a', 'Order', { direction: 'forward', extra: { channel: 'c' } })],
     });
 
     for (const newId of ['d1', 'd2', 'd3']) {
@@ -631,12 +599,12 @@ describe('duplicateContract (FR-126, FR-127)', () => {
 
   it('a name is taken by any record of the queue with the same channel: other edges, any direction, a repeat of an id', () => {
     const doc = docOf({
-      out: [messageContract('a', 'Order', { direction: 'forward' })],
+      out: [createMessage('a', 'Order', { direction: 'forward' })],
       in: [
-        messageContract('x', 'OrderCopy', { direction: 'backward', extra: { channel: '' } }),
-        messageContract('x', 'OrderCopy2', { direction: 'forward' }),
+        createMessage('x', 'OrderCopy', { direction: 'backward', extra: { channel: '' } }),
+        createMessage('x', 'OrderCopy2', { direction: 'forward' }),
       ],
-      pay: [messageContract('y', 'OrderCopy3', { direction: 'forward' })],
+      pay: [createMessage('y', 'OrderCopy3', { direction: 'forward' })],
     });
     const next = run(doc, (draft) => dup('out', 'a', draft));
 
@@ -646,14 +614,14 @@ describe('duplicateContract (FR-126, FR-127)', () => {
 
   it('a name in another channel or another queue, or differing in case or spaces, is free', () => {
     const doc = docOf({
-      out: [messageContract('a', 'Order', { direction: 'forward', extra: { channel: 'c' } })],
+      out: [createMessage('a', 'Order', { direction: 'forward', extra: { channel: 'c' } })],
       in: [
-        messageContract('x', 'OrderCopy', { direction: 'forward', extra: { channel: 'other' } }),
-        messageContract('y', 'ordercopy', { direction: 'forward', extra: { channel: 'c' } }),
-        messageContract('z', 'OrderCopy ', { direction: 'forward', extra: { channel: 'c' } }),
+        createMessage('x', 'OrderCopy', { direction: 'forward', extra: { channel: 'other' } }),
+        createMessage('y', 'ordercopy', { direction: 'forward', extra: { channel: 'c' } }),
+        createMessage('z', 'OrderCopy ', { direction: 'forward', extra: { channel: 'c' } }),
       ],
       elsewhere: [
-        messageContract('w', 'OrderCopy', { direction: 'forward', extra: { channel: 'c' } }),
+        createMessage('w', 'OrderCopy', { direction: 'forward', extra: { channel: 'c' } }),
       ],
     });
 
@@ -669,7 +637,7 @@ describe('duplicateContract (FR-126, FR-127)', () => {
     const noName = docOf({
       out: [
         { id: 'a', form: 'async', direction: 'forward' },
-        messageContract('b', '  ', { direction: 'forward' }),
+        createMessage('b', '  ', { direction: 'forward' }),
       ],
     });
     const next = run(noName, (draft) => dup('out', 'a', draft));
@@ -678,7 +646,7 @@ describe('duplicateContract (FR-126, FR-127)', () => {
     const blank = run(noName, (draft) => dup('out', 'b', draft));
 
     expect(list(blank, 'out')[2]!['name']).toBe('  ');
-    const plain = docOf({ plain: [messageContract('a', 'M', { direction: 'forward' })] });
+    const plain = docOf({ plain: [createMessage('a', 'M', { direction: 'forward' })] });
 
     expect(
       list(
@@ -689,7 +657,7 @@ describe('duplicateContract (FR-126, FR-127)', () => {
   });
 
   it('rejects a taken id, a bad id, what is not there', () => {
-    const doc = docOf({ web: [http('a'), http('copy')] });
+    const doc = docOf({ web: [createHttpEntry('a'), createHttpEntry('copy')] });
 
     expectRejected(doc, 'duplicate_id', (draft) => dup('web', 'a', draft));
     expectRejected(doc, 'invalid_id', (draft) =>
@@ -707,7 +675,7 @@ describe('duplicateContract (FR-126, FR-127)', () => {
 });
 
 describe('moveContract (FR-128)', () => {
-  const doc = docOf({ web: [http('a'), http('b'), http('c')] });
+  const doc = docOf({ web: [createHttpEntry('a'), createHttpEntry('b'), createHttpEntry('c')] });
   const move = (id: string, to: number, contractsDoc: Doc) =>
     moveContract(contractsDoc, graph, { edgeId: 'web', contractId: id, to });
 
@@ -751,8 +719,8 @@ describe('moveContract (FR-128)', () => {
 describe('parts: addContractPart, removeContractPart, moveContractPart (FR-33, FR-40)', () => {
   const doc = docOf({
     web: [
-      http('a', {
-        body: [field('f1'), field('f2'), field('f3')],
+      createHttpEntry('a', {
+        body: [createField('f1'), createField('f2'), createField('f3')],
         responses: [{ id: 'r1', status: 200 }],
       }),
     ],
@@ -765,7 +733,7 @@ describe('parts: addContractPart, removeContractPart, moveContractPart (FR-33, F
 
   it('adds at the end of a list; a list that does not exist is created', () => {
     const next = run(doc, (draft) =>
-      addContractPart(draft, graph, { ...at(['body']), part: field('f4') }),
+      addContractPart(draft, graph, { ...at(['body']), part: createField('f4') }),
     );
 
     expect((list(next, 'web')[0]!['body'] as { id: string }[]).map((part) => part.id)).toEqual([
@@ -775,14 +743,14 @@ describe('parts: addContractPart, removeContractPart, moveContractPart (FR-33, F
       'f4',
     ]);
     const created = run(doc, (draft) =>
-      addContractPart(draft, graph, { ...at(['query']), part: field('q1') }),
+      addContractPart(draft, graph, { ...at(['query']), part: createField('q1') }),
     );
 
-    expect(list(created, 'web')[0]!['query']).toEqual([field('q1')]);
+    expect(list(created, 'web')[0]!['query']).toEqual([createField('q1')]);
     const nested = run(doc, (draft) =>
       addContractPart(draft, graph, {
         ...at(['responses', { id: 'r1' }, 'headers']),
-        part: field('h1'),
+        part: createField('h1'),
       }),
     );
 
@@ -828,7 +796,7 @@ describe('parts: addContractPart, removeContractPart, moveContractPart (FR-33, F
       [
         'duplicate_id',
         (draft: Draft<ContractsFile>) =>
-          addContractPart(draft, graph, { ...at(['body']), part: field('f2') }),
+          addContractPart(draft, graph, { ...at(['body']), part: createField('f2') }),
       ],
       [
         'invalid_id',
@@ -838,29 +806,29 @@ describe('parts: addContractPart, removeContractPart, moveContractPart (FR-33, F
       [
         'invalid_path',
         (draft: Draft<ContractsFile>) =>
-          addContractPart(draft, graph, { ...at([]), part: field('x') }),
+          addContractPart(draft, graph, { ...at([]), part: createField('x') }),
       ],
       [
         'invalid_path',
         (draft: Draft<ContractsFile>) =>
-          addContractPart(draft, graph, { ...at(['method']), part: field('x') }),
+          addContractPart(draft, graph, { ...at(['method']), part: createField('x') }),
       ],
       [
         'invalid_path',
         (draft: Draft<ContractsFile>) =>
-          addContractPart(draft, graph, { ...at(['body', 0]), part: field('x') }),
+          addContractPart(draft, graph, { ...at(['body', 0]), part: createField('x') }),
       ],
       [
         'invalid_path',
         (draft: Draft<ContractsFile>) =>
-          addContractPart(draft, graph, { ...at([0]), part: field('x') }),
+          addContractPart(draft, graph, { ...at([0]), part: createField('x') }),
       ],
       [
         'part_not_found',
         (draft: Draft<ContractsFile>) =>
           addContractPart(draft, graph, {
             ...at(['responses', { id: 'zz' }, 'body']),
-            part: field('x'),
+            part: createField('x'),
           }),
       ],
       [
@@ -890,7 +858,7 @@ describe('parts: addContractPart, removeContractPart, moveContractPart (FR-33, F
             edgeId: 'web',
             contractId: 'zz',
             path: ['body'],
-            part: field('x'),
+            part: createField('x'),
           }),
       ],
     ] as const;
@@ -903,17 +871,21 @@ describe('parts: addContractPart, removeContractPart, moveContractPart (FR-33, F
 });
 
 describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-74, Р-03)', () => {
-  const shared = { title: 'Created', description: 'd', payload: [field('p1'), field('p2')] };
+  const shared = {
+    title: 'Created',
+    description: 'd',
+    payload: [createField('p1'), createField('p2')],
+  };
   const copies = () =>
     docOf({
       out: [
-        messageContract('a', 'OrderCreated', {
+        createMessage('a', 'OrderCreated', {
           direction: 'forward',
           extra: { channel: 'orders', ...shared },
         }),
       ],
       in: [
-        messageContract('b', 'OrderCreated', {
+        createMessage('b', 'OrderCreated', {
           direction: 'forward',
           extra: {
             channel: 'orders',
@@ -923,13 +895,13 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
         }),
       ],
       pay: [
-        messageContract('c', 'OrderCreated', {
+        createMessage('c', 'OrderCreated', {
           direction: 'forward',
           extra: { channel: 'orders', ...shared },
         }),
       ],
       elsewhere: [
-        messageContract('x', 'OrderCreated', {
+        createMessage('x', 'OrderCreated', {
           direction: 'forward',
           extra: { channel: 'orders', ...shared },
         }),
@@ -990,11 +962,11 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
     }
 
     const created = run(copies(), (draft) =>
-      setCopy({ path: ['headers'], value: [field('h')] }, draft),
+      setCopy({ path: ['headers'], value: [createField('h')] }, draft),
     );
 
     for (const copyEdgeId of ['out', 'in', 'pay']) {
-      expect(field0(created, copyEdgeId, 'headers')).toEqual([field('h')]);
+      expect(field0(created, copyEdgeId, 'headers')).toEqual([createField('h')]);
     }
 
     expect(queueMessages(graph, created, 'orders')).toHaveLength(1);
@@ -1006,7 +978,7 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
         edgeId: 'in',
         contractId: 'b',
         path: ['payload'],
-        part: field('p3'),
+        part: createField('p3'),
       }),
     );
     const removed = run(copies(), (draft) =>
@@ -1091,7 +1063,7 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
       edges: {
         ...doc.edges,
         pay: [
-          messageContract('c', 'OrderCreated', {
+          createMessage('c', 'OrderCreated', {
             direction: 'forward',
             extra: { channel: 'orders', title: 'Other' },
           }),
@@ -1108,8 +1080,8 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
 
   it('a message of an edge without a queue and a contract of another form are single', () => {
     const doc = docOf({
-      plain: [messageContract('a', 'M', { direction: 'forward', extra: { description: 'x' } })],
-      out: [messageContract('b', 'M', { direction: 'forward', extra: { description: 'x' } })],
+      plain: [createMessage('a', 'M', { direction: 'forward', extra: { description: 'x' } })],
+      out: [createMessage('b', 'M', { direction: 'forward', extra: { description: 'x' } })],
     });
     const next = run(doc, (draft) =>
       setCopy({ path: ['description'], value: 'y', edgeId: 'plain', contractId: 'a' }, draft),
@@ -1161,7 +1133,7 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
   const copies = () =>
     docOf({
       out: [
-        messageContract('a', 'M', {
+        createMessage('a', 'M', {
           direction: 'forward',
           extra: {
             channel: 'c',
@@ -1172,7 +1144,7 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
         }),
       ],
       in: [
-        messageContract('b', 'M', {
+        createMessage('b', 'M', {
           direction: 'forward',
           extra: {
             channel: 'c',
@@ -1183,7 +1155,7 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
         }),
       ],
       pay: [
-        messageContract('c', 'M', {
+        createMessage('c', 'M', {
           direction: 'forward',
           extra: {
             channel: 'c',
@@ -1194,7 +1166,7 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
         }),
       ],
       elsewhere: [
-        messageContract('x', 'M', {
+        createMessage('x', 'M', {
           direction: 'forward',
           extra: {
             channel: 'c',
@@ -1351,7 +1323,7 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
         edgeId: 'out',
         contractId: 'a',
         path: ['payload'],
-        part: field('new', 'extra'),
+        part: createField('new', 'extra'),
       }),
     );
 
@@ -1368,8 +1340,8 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
       { id: `${tag}r`, status: 200, headers: [{ id: `${tag}h`, name: 'h', type: 'string' }] },
     ];
     const doc = docOf({
-      out: [messageContract('a', 'M', { direction: 'forward', extra: { replies: nested('a') } })],
-      in: [messageContract('b', 'M', { direction: 'forward', extra: { replies: nested('b') } })],
+      out: [createMessage('a', 'M', { direction: 'forward', extra: { replies: nested('a') } })],
+      in: [createMessage('b', 'M', { direction: 'forward', extra: { replies: nested('b') } })],
     });
     const next = run(doc, (draft) =>
       setPart(
@@ -1395,7 +1367,7 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
         edgeId: 'out',
         contractId: 'a',
         path: ['replies', { id: 'ar' }, 'headers'],
-        part: field('n'),
+        part: createField('n'),
       }),
     );
 
@@ -1462,7 +1434,7 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
         edgeId: 'out',
         contractId: 'a',
         path: ['payload'],
-        part: field('a2', 'n'),
+        part: createField('a2', 'n'),
       }),
     );
   });
@@ -1475,7 +1447,7 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
       edges: {
         ...doc.edges,
         pay: [
-          messageContract('c', 'M', {
+          createMessage('c', 'M', {
             direction: 'forward',
             extra: {
               channel: 'c',
@@ -1502,8 +1474,8 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
 
   it('a message without a name stays alone, with equal data and other part ids', () => {
     const doc = docOf({
-      out: [messageContract('a', '', { direction: 'forward', extra: { payload: parts('a') } })],
-      in: [messageContract('b', '', { direction: 'forward', extra: { payload: parts('b') } })],
+      out: [createMessage('a', '', { direction: 'forward', extra: { payload: parts('a') } })],
+      in: [createMessage('b', '', { direction: 'forward', extra: { payload: parts('b') } })],
     });
 
     expect(getGroup(doc).map((group) => group.copies.length)).toEqual([1, 1]);
@@ -1555,9 +1527,9 @@ describe('a message of a queue without a name is edited on its own (owner decisi
 
   const threeMessages = (name: string | undefined) => {
     return docOf({
-      out: [message('a', name, { payload: [field('p1')] })],
-      in: [message('b', name, { payload: [field('p1')] })],
-      pay: [message('c', name, { payload: [field('p1')] })],
+      out: [message('a', name, { payload: [createField('p1')] })],
+      in: [message('b', name, { payload: [createField('p1')] })],
+      pay: [message('c', name, { payload: [createField('p1')] })],
     });
   };
 
@@ -1567,7 +1539,7 @@ describe('a message of a queue without a name is edited on its own (owner decisi
         edgeId: 'pay',
         contractId: 'c',
         path: ['payload'],
-        part: field('p2'),
+        part: createField('p2'),
       }),
     );
   };
@@ -1704,7 +1676,7 @@ describe('a message of a queue without a name is edited on its own (owner decisi
 
   it('FR-71: a message without a name does not join anything, even when another message without a name has content', () => {
     const doc = docOf({
-      out: [message('a', 'Order', { title: 'T', payload: [field('p1')] })],
+      out: [message('a', 'Order', { title: 'T', payload: [createField('p1')] })],
       in: [message('b', '', { description: undefined })],
       pay: [message('c', NO_NAME, { description: 'filled' })],
     });
@@ -1771,8 +1743,8 @@ describe('a message of a queue without a name is edited on its own (owner decisi
 });
 
 describe('joinQueueMessage (FR-71)', () => {
-  const content = { title: 'T', payload: [field('p1')] };
-  const existing = messageContract('a', 'M', {
+  const content = { title: 'T', payload: [createField('p1')] };
+  const existing = createMessage('a', 'M', {
     direction: 'forward',
     extra: { channel: 'c', ...content },
   });
@@ -1781,7 +1753,7 @@ describe('joinQueueMessage (FR-71)', () => {
     const doc = docOf({
       out: [existing],
       in: [
-        messageContract('b', 'M', {
+        createMessage('b', 'M', {
           direction: 'backward',
           extra: { channel: 'c', responsibility: { to: 'billing' } },
         }),
@@ -1792,7 +1764,7 @@ describe('joinQueueMessage (FR-71)', () => {
     );
 
     expect(list(next, 'in')[0]).toEqual({
-      ...messageContract('b', 'M', {
+      ...createMessage('b', 'M', {
         direction: 'backward',
         extra: { channel: 'c', responsibility: { to: 'billing' } },
       }),
@@ -1806,7 +1778,7 @@ describe('joinQueueMessage (FR-71)', () => {
     const doc = docOf({
       out: [existing],
       in: [
-        messageContract('b', 'M', {
+        createMessage('b', 'M', {
           direction: 'backward',
           extra: {
             channel: 'c',
@@ -1822,7 +1794,7 @@ describe('joinQueueMessage (FR-71)', () => {
     );
 
     expect(list(next, 'in')[0]).toEqual({
-      ...messageContract('b', 'M', { direction: 'backward', extra: { channel: 'c' } }),
+      ...createMessage('b', 'M', { direction: 'backward', extra: { channel: 'c' } }),
       ...content,
     });
   });
@@ -1831,7 +1803,7 @@ describe('joinQueueMessage (FR-71)', () => {
     const doc = docOf({
       out: [existing],
       in: [
-        messageContract('b', 'M', {
+        createMessage('b', 'M', {
           direction: 'backward',
           extra: { channel: 'c', description: 'mine' },
         }),
@@ -1851,7 +1823,7 @@ describe('joinQueueMessage (FR-71)', () => {
       [
         docOf({
           out: [existing],
-          in: [messageContract('b', 'M', { direction: 'backward', extra: { channel: 'other' } })],
+          in: [createMessage('b', 'M', { direction: 'backward', extra: { channel: 'other' } })],
         }),
         'in',
         'b',
@@ -1859,15 +1831,15 @@ describe('joinQueueMessage (FR-71)', () => {
       [
         docOf({
           out: [existing],
-          in: [messageContract('b', 'N', { direction: 'backward', extra: { channel: 'c' } })],
+          in: [createMessage('b', 'N', { direction: 'backward', extra: { channel: 'c' } })],
         }),
         'in',
         'b',
       ],
       [
         docOf({
-          out: [messageContract('a', 'M', { direction: 'forward' })],
-          in: [messageContract('b', 'M', { direction: 'backward' })],
+          out: [createMessage('a', 'M', { direction: 'forward' })],
+          in: [createMessage('b', 'M', { direction: 'backward' })],
         }),
         'in',
         'b',
@@ -1875,7 +1847,7 @@ describe('joinQueueMessage (FR-71)', () => {
       [
         docOf({
           elsewhere: [existing],
-          in: [messageContract('b', 'M', { direction: 'backward', extra: { channel: 'c' } })],
+          in: [createMessage('b', 'M', { direction: 'backward', extra: { channel: 'c' } })],
         }),
         'in',
         'b',
@@ -1883,17 +1855,17 @@ describe('joinQueueMessage (FR-71)', () => {
       [
         docOf({
           plain: [
-            messageContract('a', 'M', {
+            createMessage('a', 'M', {
               direction: 'forward',
               extra: { channel: 'c', ...content },
             }),
-            messageContract('b', 'M', { direction: 'forward', extra: { channel: 'c' } }),
+            createMessage('b', 'M', { direction: 'forward', extra: { channel: 'c' } }),
           ],
         }),
         'plain',
         'b',
       ],
-      [docOf({ out: [existing, http('h')] }), 'out', 'h'],
+      [docOf({ out: [existing, createHttpEntry('h')] }), 'out', 'h'],
     ] as const;
 
   it('nothing happens without a match: another channel or name, a blank match, another queue, no queue, another form', () => {
@@ -1914,12 +1886,12 @@ describe('joinQueueMessage (FR-71)', () => {
   const rename = (contractsDoc: Doc, edgeId: string, contractId: string) =>
     joinQueueMessage(contractsDoc, graph, { edgeId, contractId, path: ['name'], value: 'M' });
   const empty = (id: string, name: string, direction = 'forward') =>
-    messageContract(id, name, { direction, extra: { channel: 'c' } });
+    createMessage(id, name, { direction, extra: { channel: 'c' } });
 
   it('with a path the message is renamed and every copy of the renamed group takes the content', () => {
     const doc = docOf({
       out: [
-        messageContract('b', 'New', {
+        createMessage('b', 'New', {
           direction: 'forward',
           extra: { channel: 'c', responsibility: { from: 'order' } },
         }),
@@ -1930,7 +1902,7 @@ describe('joinQueueMessage (FR-71)', () => {
     const next = run(doc, (draft) => rename(draft, 'out', 'b'));
 
     expect(list(next, 'out')[0]).toEqual({
-      ...messageContract('b', 'M', {
+      ...createMessage('b', 'M', {
         direction: 'forward',
         extra: { channel: 'c', responsibility: { from: 'order' } },
       }),
@@ -1960,7 +1932,7 @@ describe('joinQueueMessage (FR-71)', () => {
   });
 
   it('a copy that is a repeat of an id is found by its place', () => {
-    const other = messageContract('x', 'Other', { direction: 'forward', extra: { channel: 'c' } });
+    const other = createMessage('x', 'Other', { direction: 'forward', extra: { channel: 'c' } });
     const doc = docOf({
       out: [empty('b', 'New')],
       in: [other, empty('x', 'New')],
@@ -1972,7 +1944,7 @@ describe('joinQueueMessage (FR-71)', () => {
   });
 
   it('the source may be a repeat of the id of the message on the same edge', () => {
-    const source = messageContract('b', 'M', {
+    const source = createMessage('b', 'M', {
       direction: 'forward',
       extra: { channel: 'c', ...content },
     });
@@ -1983,7 +1955,7 @@ describe('joinQueueMessage (FR-71)', () => {
   });
 
   it('with a path and nothing to join only the name changes', () => {
-    const own = messageContract('b', 'New', {
+    const own = createMessage('b', 'New', {
       direction: 'forward',
       extra: { channel: 'c', description: 'mine' },
     });
@@ -2006,8 +1978,8 @@ describe('joinQueueMessage (FR-71)', () => {
 });
 
 describe('attachQueueMessage (FR-72)', () => {
-  const content = { title: 'T', payload: [field('p1')], example: 'e' };
-  const source = messageContract('a', 'M', {
+  const content = { title: 'T', payload: [createField('p1')], example: 'e' };
+  const source = createMessage('a', 'M', {
     direction: 'forward',
     extra: {
       channel: 'c',
@@ -2016,7 +1988,7 @@ describe('attachQueueMessage (FR-72)', () => {
     },
   });
   const createDoc = () =>
-    docOf({ out: [source], pay: [messageContract('z', 'Z', { direction: 'forward' })] });
+    docOf({ out: [source], pay: [createMessage('z', 'Z', { direction: 'forward' })] });
   const attach = (
     edgeId: string,
     role: 'publishes' | 'reads',
@@ -2058,7 +2030,7 @@ describe('attachQueueMessage (FR-72)', () => {
 
   it('a message without a channel stays without one; the content is a copy, not shared', () => {
     const doc = docOf({
-      out: [messageContract('a', 'M', { direction: 'forward', extra: content })],
+      out: [createMessage('a', 'M', { direction: 'forward', extra: content })],
     });
     const next = run(doc, (draft) => attach('in', 'reads', { contractsDoc: draft }));
 
@@ -2137,8 +2109,8 @@ describe('attachQueueMessage (FR-72)', () => {
 describe('the schema is read only', () => {
   it('no operation writes to the graph (it is frozen above; a write would throw)', () => {
     const doc = docOf({
-      out: [messageContract('a', 'M', { direction: 'forward', extra: { title: 't' } })],
-      in: [messageContract('b', 'M', { direction: 'forward', extra: { title: 't' } })],
+      out: [createMessage('a', 'M', { direction: 'forward', extra: { title: 't' } })],
+      in: [createMessage('b', 'M', { direction: 'forward', extra: { title: 't' } })],
     });
 
     run(doc, (draft) =>
@@ -2170,17 +2142,17 @@ describe('reverseEdgeContracts', () => {
   const bytes = (item: unknown) => JSON.stringify(item);
 
   const SIX: Record<string, Record<string, unknown>> = {
-    http: http('c', {
+    http: createHttpEntry('c', {
       responsibility: responsibilityEnds,
       futureKey: { a: 1 },
-      query: [field('q')],
+      query: [createField('q')],
     }),
     websocket: {
       id: 'c',
       form: 'websocket',
       responsibility: responsibilityEnds,
       futureKey: [1, 2],
-      message: { name: 'sub', direction: 'forward', fields: [field('f')] },
+      message: { name: 'sub', direction: 'forward', fields: [createField('f')] },
       replies: [
         { id: 'r1', name: 'ack', direction: 'backward', when: 'ok' },
         { id: 'r2', name: 'event', direction: 'forward' },
@@ -2195,15 +2167,15 @@ describe('reverseEdgeContracts', () => {
       service: 'S',
       method: 'M',
       call: 'unary',
-      request: { message: 'Req', fields: [field('x')] },
+      request: { message: 'Req', fields: [createField('x')] },
     },
-    async: messageContract('c', 'orders.created', {
+    async: createMessage('c', 'orders.created', {
       direction: 'forward',
       extra: {
         responsibility: responsibilityEnds,
         futureKey: 1,
         channel: 'ch',
-        payload: [field('p')],
+        payload: [createField('p')],
       },
     }),
     data: {
@@ -2213,7 +2185,7 @@ describe('reverseEdgeContracts', () => {
       futureKey: 'x',
       operation: 'read',
       object: 'users',
-      condition: [field('id')],
+      condition: [createField('id')],
     },
     generic: {
       id: 'c',
@@ -2221,7 +2193,7 @@ describe('reverseEdgeContracts', () => {
       responsibility: responsibilityEnds,
       futureKey: null,
       operation: 'op',
-      input: [field('i')],
+      input: [createField('i')],
     },
   };
 
@@ -2294,7 +2266,7 @@ describe('reverseEdgeContracts', () => {
     ['forward', 'backward'],
     ['backward', 'forward'],
   ])('an Async message %s becomes %s', (before, after) => {
-    const next = run(docOf({ web: [messageContract('c', 'M', { direction: before })] }), (draft) =>
+    const next = run(docOf({ web: [createMessage('c', 'M', { direction: before })] }), (draft) =>
       reverse(draft),
     );
 
@@ -2304,7 +2276,7 @@ describe('reverseEdgeContracts', () => {
   describe('responsibility', () => {
     const turn = (responsibility: unknown) =>
       list(
-        run(docOf({ web: [http('c', { responsibility })] }), (draft) => reverse(draft)),
+        run(docOf({ web: [createHttpEntry('c', { responsibility })] }), (draft) => reverse(draft)),
         'web',
       )[0]!;
 
@@ -2327,7 +2299,7 @@ describe('reverseEdgeContracts', () => {
 
     it('no responsibility, an empty one and a damaged one are not written', () => {
       const bare = list(
-        run(docOf({ web: [http('c')] }), (draft) => reverse(draft)),
+        run(docOf({ web: [createHttpEntry('c')] }), (draft) => reverse(draft)),
         'web',
       )[0]!;
 
@@ -2341,8 +2313,8 @@ describe('reverseEdgeContracts', () => {
   it('a mix: contracts of all forms turn, in their places; other edges and top-level keys stay', () => {
     const mixed = Object.values(SIX).map((contract, i) => ({ ...contract, id: `c${i}` }));
     const other = [
-      http('o', { responsibility: responsibilityEnds }),
-      messageContract('m', 'M', { direction: 'forward' }),
+      createHttpEntry('o', { responsibility: responsibilityEnds }),
+      createMessage('m', 'M', { direction: 'forward' }),
     ];
     const doc = deepFreeze({
       ...emptyContractsFile('sch_1'),
@@ -2365,7 +2337,7 @@ describe('reverseEdgeContracts', () => {
   });
 
   it('an edge with no contracts: nothing changes and it is not an error', () => {
-    const doc = docOf({ plain: [http('o', { responsibility: responsibilityEnds })] });
+    const doc = docOf({ plain: [createHttpEntry('o', { responsibility: responsibilityEnds })] });
 
     expect(produceWithPatches(doc, (draft) => reverse(draft))[1]).toEqual([]);
     expect(produceWithPatches(doc, (draft) => reverse(draft, 'out'))[1]).toEqual([]);
@@ -2376,7 +2348,10 @@ describe('reverseEdgeContracts', () => {
     // an id that is a key of Object.prototype is not an entry of the document
     const schemaGraph: SchemaGraph = {
       ...graph,
-      edges: [...graph.edges, createEdge('toString', 'http', { from: 'order', to: 'billing' })],
+      edges: [
+        ...graph.edges,
+        createEdgeBetween('toString', 'http', { from: 'order', to: 'billing' }),
+      ],
     };
 
     expect(
@@ -2390,24 +2365,24 @@ describe('reverseEdgeContracts', () => {
     const copies = () =>
       docOf({
         out: [
-          messageContract('a', 'M', {
+          createMessage('a', 'M', {
             direction: 'forward',
             extra: {
               responsibility: { from: 'order' },
-              payload: [field('p')],
+              payload: [createField('p')],
             },
           }),
         ],
         in: [
-          messageContract('b', 'M', {
+          createMessage('b', 'M', {
             direction: 'forward',
             extra: {
               responsibility: { to: 'billing' },
-              payload: [field('p')],
+              payload: [createField('p')],
             },
           }),
         ],
-        elsewhere: [messageContract('c', 'M', { direction: 'backward' })],
+        elsewhere: [createMessage('c', 'M', { direction: 'backward' })],
       });
     /** The schema after the step: the edge `swapped` has its ends turned. */
     const after = (swapped: string): SchemaGraph => ({
@@ -2458,8 +2433,8 @@ describe('reverseEdgeContracts', () => {
 
   describe('refusals leave the draft untouched', () => {
     const known = [
-      http('a', { responsibility: responsibilityEnds }),
-      messageContract('b', 'M', {
+      createHttpEntry('a', { responsibility: responsibilityEnds }),
+      createMessage('b', 'M', {
         direction: 'forward',
         extra: { responsibility: responsibilityEnds },
       }),
@@ -2493,7 +2468,10 @@ describe('reverseEdgeContracts', () => {
     it('a form that is a key of Object.prototype is unknown, not found in a table by inheritance', () => {
       expectRejected(
         docOf({
-          web: [http('a', { responsibility: responsibilityEnds }), { id: 'u', form: 'toString' }],
+          web: [
+            createHttpEntry('a', { responsibility: responsibilityEnds }),
+            { id: 'u', form: 'toString' },
+          ],
         }),
         'unknown_form',
         (draft) => reverse(draft),
@@ -2502,7 +2480,7 @@ describe('reverseEdgeContracts', () => {
 
     it('an edge that is not in the schema is not_found, with contracts in the document or without', () => {
       expectRejected(
-        docOf({ ghost: [http('a', { responsibility: responsibilityEnds })] }),
+        docOf({ ghost: [createHttpEntry('a', { responsibility: responsibilityEnds })] }),
         'not_found',
         (draft) => reverse(draft, 'ghost'),
       );
@@ -2510,7 +2488,7 @@ describe('reverseEdgeContracts', () => {
     });
 
     it('the schema is read only: the frozen graph is not written, and the step does not need it to be a draft', () => {
-      run(docOf({ web: [http('a', { responsibility: responsibilityEnds })] }), (draft) =>
+      run(docOf({ web: [createHttpEntry('a', { responsibility: responsibilityEnds })] }), (draft) =>
         reverse(draft),
       );
       expect(Object.isFrozen(graph.edges[5])).toBe(true);
@@ -2518,7 +2496,7 @@ describe('reverseEdgeContracts', () => {
 
     it('an unknown form on another edge does not block this one', () => {
       const doc = docOf({
-        web: [http('a', { responsibility: responsibilityEnds })],
+        web: [createHttpEntry('a', { responsibility: responsibilityEnds })],
         plain: [{ id: 'u', form: 'mqtt' }],
       });
       const next = run(doc, (draft) => reverse(draft));
@@ -2531,7 +2509,7 @@ describe('reverseEdgeContracts', () => {
   describe('a contract of a known form that does not read', () => {
     it('is not refused: the keys that are there turn, a value that is not a direction stays, the rest is not written', () => {
       const damaged = [
-        messageContract('a', 'M', {
+        createMessage('a', 'M', {
           direction: 'sideways',
           extra: { responsibility: responsibilityEnds },
         }),
@@ -2557,8 +2535,8 @@ describe('reverseEdgeContracts', () => {
 
   describe('an entry without a string form refuses the whole step (Q2)', () => {
     const good = [
-      http('a', { responsibility: responsibilityEnds }),
-      messageContract('b', 'M', { direction: 'forward' }),
+      createHttpEntry('a', { responsibility: responsibilityEnds }),
+      createMessage('b', 'M', { direction: 'forward' }),
     ];
 
     it.each([
@@ -2594,7 +2572,7 @@ describe('an id that repeats inside one list (SSD-802)', () => {
   const two = () =>
     docOf({
       web: [
-        http('h', {
+        createHttpEntry('h', {
           responses: [
             { id: 'p', status: 200 },
             { id: 'p', status: 500 },
@@ -2648,13 +2626,13 @@ describe('an id that repeats inside one list (SSD-802)', () => {
     const payload = (left: string, right: string) => [part(left, 'one'), part(right, 'two')];
     const doc = docOf({
       out: [
-        messageContract('m1', 'Order', {
+        createMessage('m1', 'Order', {
           direction: 'forward',
           extra: { payload: payload('x', 'y') },
         }),
       ],
       in: [
-        messageContract('m2', 'Order', {
+        createMessage('m2', 'Order', {
           direction: 'forward',
           extra: { payload: payload('p', 'p') },
         }),
@@ -2693,7 +2671,7 @@ describe('an id that repeats inside one list (SSD-802)', () => {
   };
 
   const message = (id: string, name: string, example: string) =>
-    messageContract(id, name, { direction: 'forward', extra: { example } });
+    createMessage(id, name, { direction: 'forward', extra: { example } });
 
   it('the first record of a repeated contract id is not written into the group of the repeat', () => {
     const edges = {
@@ -2716,7 +2694,7 @@ describe('an id that repeats inside one list (SSD-802)', () => {
 
   it('a first record that is no message keeps its edit to itself', () => {
     const edges = {
-      out: [http('m1'), message('m1', 'Order', 'B')],
+      out: [createHttpEntry('m1'), message('m1', 'Order', 'B')],
       in: [message('m2', 'Order', 'B')],
     };
 

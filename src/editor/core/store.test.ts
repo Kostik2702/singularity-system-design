@@ -6,26 +6,9 @@ import { abcSchema } from '@/model/fixtures';
 import { ModelError } from '@/model/ops';
 import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore } from './store';
 import { deleteSelection } from './commands';
+import { createClock } from './test-support';
 
 const base = abcSchema;
-
-function createClock(start = 1_000_000) {
-  let time = start;
-
-  return {
-    now: () => time,
-    set: (value: number) => {
-      time = value;
-
-      return time;
-    },
-    advance: (ms: number) => {
-      time += ms;
-
-      return time;
-    },
-  };
-}
 
 function setup() {
   const clock = createClock();

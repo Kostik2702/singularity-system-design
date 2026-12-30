@@ -2,16 +2,16 @@
 import { expect, test } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { rows } from '@tests/fixtures/contracts/two-files';
+import { createHttpEntry } from '@/model/fixtures-contracts';
 import {
   AUTH_WORLD,
   TYPES_WORLD,
   enterContracts,
-  http,
   openWorld,
   selectEdge,
   type World,
 } from './support/world';
-import { openAuth, rowTarget, view } from './support/rows';
+import { openAuth, rowTarget, contractsView } from './support/rows';
 
 test.use({ locale: 'en-US' });
 
@@ -93,13 +93,13 @@ test.describe('строки списка по формам и счётчик', (
       const context = await browser.newContext({ locale });
       const page = await context.newPage();
       const list = Array.from({ length: count }, (_, i) =>
-        http(`c${i + 1}`, { path: `/p${i + 1}` }),
+        createHttpEntry(`c${i + 1}`, { path: `/p${i + 1}` }),
       );
 
       await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: list } });
       await selectEdge(page, 'Web App', 'Auth Service');
       await enterContracts(page);
-      await expect(view(page).getByTestId('contracts-count')).toHaveText(text);
+      await expect(contractsView(page).getByTestId('contracts-count')).toHaveText(text);
       await context.close();
     });
   }
@@ -111,7 +111,7 @@ test.describe('деталь, дополнение', () => {
       ...AUTH_WORLD,
       contracts: {
         e_web_auth: [
-          http('c1', {
+          createHttpEntry('c1', {
             method: 'POST',
             path: '/token',
             title: 'Token issue',
@@ -145,7 +145,7 @@ test.describe('деталь, дополнение', () => {
       ...AUTH_WORLD,
       contracts: {
         e_web_auth: [
-          http('c1', {
+          createHttpEntry('c1', {
             method: 'POST',
             path: '/token',
             title: 'Token issue',
@@ -188,9 +188,9 @@ test.describe('деталь, дополнение', () => {
     await expect(byTestId(page, 'contract-editor')).toBeVisible();
     await byTestId(page, 'btn-undo').click(); // the step of typing the name
     await byTestId(page, 'btn-undo').click(); // the step of creating
-    await expect(view(page)).toHaveAttribute('data-level', 'list');
+    await expect(contractsView(page)).toHaveAttribute('data-level', 'list');
     await expect(rows(page)).toHaveCount(2);
-    await expect(view(page)).not.toContainText('Draft');
+    await expect(contractsView(page)).not.toContainText('Draft');
     await expect(byTestId(page, 'contracts-announcement')).toContainText('Contract deleted');
   });
 });
@@ -206,7 +206,7 @@ test.describe('клавиатура, дополнение', () => {
     await expect(page.getByRole('listbox')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('listbox')).toHaveCount(0);
-    await expect(view(page)).toHaveAttribute('data-level', 'detail');
+    await expect(contractsView(page)).toHaveAttribute('data-level', 'detail');
     await expect(byTestId(page, 'contract-editor')).toBeVisible();
   });
 

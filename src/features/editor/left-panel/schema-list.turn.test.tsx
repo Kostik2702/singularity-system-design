@@ -6,13 +6,8 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from '@/features/editor/screen/project-session';
+import { ignoreCall, confirmAlways } from '@/features/editor/test-support';
 import { SchemaList } from './schema-list';
-
-function ignore() {}
-
-function accept() {
-  return true;
-}
 
 // The end of a deletion leaves the focus where it went meanwhile.
 
@@ -42,9 +37,9 @@ function draw(onDelete: (id: string) => Promise<boolean> | boolean = () => true)
     <SchemaList
       schemas={entries}
       activeId="a"
-      onSelect={ignore}
-      onCreate={accept}
-      onRename={accept}
+      onSelect={ignoreCall}
+      onCreate={confirmAlways}
+      onRename={confirmAlways}
       onDelete={onDelete}
     />,
   );

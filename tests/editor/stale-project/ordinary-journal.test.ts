@@ -3,7 +3,7 @@
 // moved schema. The lists were recorded by this file then.
 import { describe, expect, it } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
-import { edited, until } from './stage';
+import { edited, waitUntil } from './stage';
 import type { Stage } from './stage';
 
 async function pressed(stage: Stage, act: () => unknown) {
@@ -37,7 +37,7 @@ const ACTIONS: Record<string, (stage: Stage) => Promise<unknown>> = {
     expect(await stage.session.remove(SCHEMA_Z.id)).toEqual({ ok: true }),
   'opens Z and its contracts': async (stage) => {
     stage.session.select(SCHEMA_Z.id);
-    await until(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
+    await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
     await stage.open().contracts.enter();
     expect(stage.editor().contracts.kind).toBe('ready');
   },
@@ -125,7 +125,7 @@ async function run(name: string): Promise<string[]> {
   const stage = await edited();
 
   await ACTIONS[name]!(stage);
-  await until(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
+  await waitUntil(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
   expect((await stage.world.places()).map(([id]) => id)).toContain(SCHEMA_X.id);
 
   return stage.calls();

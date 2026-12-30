@@ -2,6 +2,7 @@
 // A new node and a new bend while a part of the sheet beyond the limit (±8000, last place ±7992) is in view.
 import { expect, test, type Page } from '@playwright/test';
 import { canvasOf, nodes, byTestId, bendHandles, isOverlapping } from '@tests/e2e/editor/support';
+import type { Point } from '@/common/types/canvas/point';
 import {
   bendsAt,
   expectBends,
@@ -11,7 +12,6 @@ import {
   save,
   toScreen,
   undoOnly,
-  type Point,
 } from './sheet-limit-support';
 
 test.use({ locale: 'en-US' });

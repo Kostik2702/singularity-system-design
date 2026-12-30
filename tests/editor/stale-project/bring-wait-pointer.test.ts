@@ -5,7 +5,7 @@ import { StorageError } from '@/storage/errors';
 import { CONTRACTS_PATH_X, SCHEMA_X, SCHEMA_Z as fixtureY, lose, createRoom } from './loss';
 import type { Stage } from './loss';
 import { park } from './move';
-import { until } from './stage';
+import { waitUntil } from './stage';
 
 function nap(ms = 60) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -104,8 +104,8 @@ async function plainSave() {
 async function opened(stage: Stage, { isNothingWritten } = { isNothingWritten: false }) {
   const wrote = isNothingWritten ? [] : await plainSave();
 
-  await until(() => expect(openId(stage)).toBe(fixtureY.id));
-  await until(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
+  await waitUntil(() => expect(openId(stage)).toBe(fixtureY.id));
+  await waitUntil(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
   expect(writes(stage)).toEqual(wrote);
   expect(stage.question()).toBeNull();
   expect(stage.session.getSnapshot().notice).toBeNull();
@@ -181,7 +181,7 @@ describe('a button down in the header while X is written', () => {
     release();
     void stage.save();
     write.fail();
-    await until(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
+    await waitUntil(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
     expect(openId(stage)).toBe(SCHEMA_X.id);
     expect(stage.status()).toBe('error');
     stage.storage.mend();
@@ -242,7 +242,7 @@ describe('a creation, a button down in the header while the contracts of X are w
   type Creating = Awaited<ReturnType<typeof startCreating>>;
   const created = async ({ stage, done, name }: Creating) => {
     expect(await done).toEqual({ ok: true });
-    await until(() => expect(name()).toBe('N'));
+    await waitUntil(() => expect(name()).toBe('N'));
     expect(stage.session.getSnapshot()).toMatchObject({ isBusy: false, notice: null });
     expect(stage.question()).toBeNull();
   };
@@ -364,7 +364,7 @@ describe('a creation, a button down in the header while the contracts of X are w
     const sheet = park(stage, 'schemas/n.json');
     const done = stage.session.create('N');
 
-    await until(() => expect(stage.question()).not.toBeNull());
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
     stage.session.answerLeave('discard');
     await sheet.reached;
     press();

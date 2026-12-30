@@ -3,12 +3,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, openWorld, selectEdge } from './support/world';
+import { contractsView } from './support/rows';
 
 test.use({ locale: 'en-US' });
-
-function view(page: Page) {
-  return byTestId(page, 'contracts-view');
-}
 
 function slow(page: Page, ms: number) {
   return page.evaluate((delayMs) => {
@@ -71,11 +68,11 @@ test.describe('первое чтение', () => {
     await expect(byTestId(page, 'contracts-placeholder')).toBeVisible();
     await page.getByRole('button', { name: 'Back to schema' }).click();
     await expect(byTestId(page, 'canvas-node').first()).toBeVisible();
-    await expect(view(page)).toHaveCount(0);
+    await expect(contractsView(page)).toHaveCount(0);
     await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
     // The view must not open by itself when the read ends; entering afterwards is the control that it can.
     await untilContractsRead(page);
-    await expect(view(page)).toHaveCount(0);
+    await expect(contractsView(page)).toHaveCount(0);
     await slow(page, 0);
     await enterContracts(page);
     await expect(byTestId(page, 'contract-row')).toHaveCount(2);
@@ -112,7 +109,7 @@ test.describe('первое чтение', () => {
     await expect(byTestId(page, 'contracts-placeholder')).toBeVisible();
     await page.getByRole('button', { name: 'Back to schema' }).click();
     await untilContractsRead(page);
-    await expect(view(page)).toHaveCount(0);
+    await expect(contractsView(page)).toHaveCount(0);
     await expect(byTestId(page, 'canvas-node').first()).toBeVisible();
     await byTestId(page, 'contracts-entry').click();
     await expect(byTestId(page, 'contracts-placeholder')).toBeVisible();

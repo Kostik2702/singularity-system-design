@@ -24,13 +24,7 @@ import {
   makePlatform,
   SETTINGS_PATH,
 } from '@/features/app-context/test-support';
-import {
-  createEdge,
-  mount,
-  newStore,
-  createNode,
-  rowButton,
-} from '@/features/contracts/test-support';
+import { createEdge, mount, newStore, rowButton } from '@/features/contracts/test-support';
 import { contractsMarkdownLabels } from '@/features/export/contracts-labels';
 import { ensureContractsNamespace, initI18n } from '@/i18n';
 import { blankSchema } from '@/model/fixtures';
@@ -38,6 +32,10 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import { unwrap } from '@/storage/testing/results';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import type { Language } from '@/common/types/i18n/languages';
+import type { EdgeEnds } from '@/model/fixtures-graph';
+import { createNode } from '@/model/fixtures-graph';
 
 // the export and settings dialogs load their code on first open, which a slow machine takes over a second to do
 configure({ asyncUtilTimeout: 15_000 });
@@ -59,9 +57,6 @@ vi.mock('@/canvas', async (importOriginal) => {
   return { ...original, Canvas };
 });
 
-type Raw = Record<string, unknown>;
-type Language = 'en' | 'ru' | 'uk';
-
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -70,16 +65,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const HTTP: Raw = { id: 'c1', form: 'http', method: 'POST', path: '/login' };
-const WEBSOCKET_CONTRACT: Raw = { id: 'c1', form: 'websocket' };
-const GRPC: Raw = { id: 'c1', form: 'grpc', service: 'Auth', method: 'Login' };
+const HTTP: RawRecord = { id: 'c1', form: 'http', method: 'POST', path: '/login' };
+const WEBSOCKET_CONTRACT: RawRecord = { id: 'c1', form: 'websocket' };
+const GRPC: RawRecord = { id: 'c1', form: 'grpc', service: 'Auth', method: 'Login' };
 
-interface Parties {
-  from: string;
-  to: string;
-}
-
-async function openDetail(type: string, contract: Raw, { from, to }: Parties) {
+async function openDetail(type: string, contract: RawRecord, { from, to }: EdgeEnds) {
   const user = userEvent.setup();
   const store = newStore(
     [createNode('n1', 'client', from), createNode('n2', 'service', to)],
@@ -109,7 +99,7 @@ function headOf(card: HTMLElement): string[] {
 
 function spec(
   type: string,
-  contract: Raw,
+  contract: RawRecord,
   {
     from = 'Web App',
     to = 'Auth Service',
@@ -146,7 +136,7 @@ function captions(text: string): string[] {
   return text.split('\n').filter((line) => /^\*\*(Ответы|Ошибки|Ответ( [^*]+)?)\*\*$/.test(line));
 }
 
-const MIXED: Raw[] = [
+const MIXED: RawRecord[] = [
   { id: 'a', status: 401 },
   { id: 'b', status: 200, description: 'первый' },
   { id: 'c', description: 'прочее' },
@@ -275,7 +265,7 @@ it('SSD-814 S-4: ошибка в экспорте сохраняет описа�
   ]);
 });
 
-it.each<[string, Raw[] | undefined, [number, number]]>([
+it.each<[string, RawRecord[] | undefined, [number, number]]>([
   [
     'только 200 и 302',
     [
@@ -288,7 +278,7 @@ it.each<[string, Raw[] | undefined, [number, number]]>([
   ['списка ответов нет', undefined, [0, 0]],
   ['404 и ответ, где заполнен один id', [{ id: 'a', status: 404 }, { id: 'b' }], [0, 1]],
 ])('SSD-814 S-5: %s', (_name, responses, headingCounts) => {
-  const contract: Raw = { ...HTTP };
+  const contract: RawRecord = { ...HTTP };
 
   if (responses !== undefined) {
     contract['responses'] = responses;
@@ -550,9 +540,15 @@ describe('SSD-814 S-13: узел без имени', () => {
 describe('SSD-814 S-14: 200 000 абзацев не роняют экспорт', () => {
   const PARAGRAPHS = 200_000;
   const long = `${'а\n\n'.repeat(PARAGRAPHS - 1)}а`;
-  const queued: Raw = { id: 'c1', form: 'async', name: 'Paid', channel: 'o', direction: 'forward' };
+  const queued: RawRecord = {
+    id: 'c1',
+    form: 'async',
+    name: 'Paid',
+    channel: 'o',
+    direction: 'forward',
+  };
 
-  it.each<[string, string, { contract: Raw; target: string }]>([
+  it.each<[string, string, { contract: RawRecord; target: string }]>([
     [
       'контракта HTTP на связи',
       'http',
@@ -584,7 +580,7 @@ describe('SSD-814 S-14: 200 000 абзацев не роняют экспорт'
   });
 });
 
-async function createShopProject(contract: Raw) {
+async function createShopProject(contract: RawRecord) {
   const storage = new MemoryStorage();
 
   await storage.mkdir('/config/app');
@@ -636,7 +632,7 @@ async function exportMarkdown(user: UserEvent, storage: MemoryStorage, dir: stri
 
 it('SSD-814 S-2: деталь и экспорт не меняют контракт, правка идёт в порядке файла', async () => {
   const user = userEvent.setup();
-  const contract: Raw = { ...HTTP, description: 'старое', responses: MIXED };
+  const contract: RawRecord = { ...HTTP, description: 'старое', responses: MIXED };
   const { storage, project, file, before } = await createShopProject(contract);
   const platform = makePlatform(storage);
 
@@ -673,7 +669,7 @@ it('SSD-814 S-2: деталь и экспорт не меняют контрак
   fireEvent.change(screen.getByLabelText('Описание поведения'), { target: { value: 'новое' } });
   fireEvent.keyDown(window, { key: 's', code: 'KeyS', ctrlKey: true });
   await waitFor(async () => expect(await storage.readText(file)).not.toBe(before));
-  const saved = JSON.parse(await storage.readText(file)) as { edges: Record<string, Raw[]> };
+  const saved = JSON.parse(await storage.readText(file)) as { edges: Record<string, RawRecord[]> };
 
   expect(saved.edges['e1']).toEqual([{ ...contract, description: 'новое' }]);
 });

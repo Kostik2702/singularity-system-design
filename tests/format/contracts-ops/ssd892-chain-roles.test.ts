@@ -4,12 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaGraph } from '@/common/types/model/contracts/selection';
 import { chainMessages } from '@/model/contracts';
-
-type Raw = Record<string, unknown>;
-
-function nodeOf(id: string, type: string) {
-  return { id, type, name: id };
-}
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { createNode } from '@/model/fixtures-graph';
 
 function edgeOf(id: string, from: string, to: string) {
   return {
@@ -21,24 +17,24 @@ function edgeOf(id: string, from: string, to: string) {
 }
 
 const nodes = [
-  nodeOf('o', 'service'),
-  nodeOf('q', 'queue'),
-  nodeOf('b', 'service'),
-  nodeOf('z', 'service'),
+  createNode('o', 'service'),
+  createNode('q', 'queue'),
+  createNode('b', 'service'),
+  createNode('z', 'service'),
 ];
 const edges = [edgeOf('e1', 'o', 'q'), edgeOf('e2', 'q', 'b'), edgeOf('e3', 'q', 'z')];
 const graph = { nodes, edges } as unknown as SchemaGraph;
 const reversed = { nodes, edges: [...edges].reverse() } as unknown as SchemaGraph;
 
 type Role = 'pub' | 'read';
-type MessageRow = [Role, string, string, (string | undefined)?, Raw?];
+type MessageRow = [Role, string, string, (string | undefined)?, RawRecord?];
 let sequenceNumber = 0;
 
 function record(edge: 'e1' | 'e2' | 'e3', [role, name, content, channel, extra]: MessageRow) {
   // on `e1` the publisher writes forward, on the other edges backward
   const forwardRole: Role = edge === 'e1' ? 'pub' : 'read';
 
-  const sent: Raw = {
+  const sent: RawRecord = {
     id: `m${sequenceNumber++}`,
     form: 'async',
     name,

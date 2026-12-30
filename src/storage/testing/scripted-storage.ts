@@ -3,6 +3,7 @@ import type { FailureScript, PathMatch } from '@/common/types/storage/scripted-s
 import { STORAGE_OP } from '@/common/constants/storage/storage-op';
 import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
 import { StorageError } from '@/storage/errors';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 
 export type StorageOp =
   | typeof STORAGE_OP.readText
@@ -169,4 +170,11 @@ export class ScriptedStorage<
 
     return call();
   }
+}
+
+type TestStorage = ScriptedStorage<MemoryStorage>;
+
+/** Logs every call in order; the failures and the held calls are scripted by the test. */
+export function createScriptedStorage(): TestStorage {
+  return new ScriptedStorage(new MemoryStorage());
 }

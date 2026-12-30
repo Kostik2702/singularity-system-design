@@ -11,17 +11,11 @@ import { openProject } from '@/storage/projects';
 import { parseContractsFile, serializeContracts } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
 import { createProjectSession } from '@/features/editor/screen/project-session';
-import {
-  docOf,
-  editTitle,
-  http,
-  settleAll,
-  createWorld,
-} from '@tests/editor/session-contracts/support';
+import { docOf, editTitle, http, createWorld } from '@tests/editor/session-contracts/support';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { nextTask } from '@/storage/testing/tasks';
 
-type Raw = Record<string, unknown>;
-
-function field(id: string, extra: Raw = {}) {
+function field(id: string, extra: RawRecord = {}) {
   return { id, name: 'n', type: 'string', ...extra };
 }
 
@@ -30,7 +24,7 @@ function storeWith(web: unknown[] = [http('h1', { body: [field('f1')] })]) {
 }
 
 function listOf(store: EditorStore, edgeId = 'web') {
-  return (readyDoc(store).edges[edgeId] ?? []) as unknown as Raw[];
+  return (readyDoc(store).edges[edgeId] ?? []) as unknown as RawRecord[];
 }
 
 function getFirst(store: EditorStore) {
@@ -88,14 +82,14 @@ function refused(store: EditorStore, command: EditorCommand, code = 'invalid_pat
 }
 
 /** The document after the writing of the file and the reading of it. */
-function reread(store: EditorStore): Raw {
+function reread(store: EditorStore): RawRecord {
   const parsed = parseContractsFile(serializeContracts(readyDoc(store)));
 
   if (!parsed.ok) {
     throw new Error(`the file is not read: ${JSON.stringify(parsed)}`);
   }
 
-  return parsed.data as unknown as Raw;
+  return parsed.data as unknown as RawRecord;
 }
 
 /** What JSON holds of a document: a key with `undefined` is left out, `-0` is `0`; anything else stays as it is. */
@@ -144,7 +138,7 @@ function nested(levels: number): unknown {
 }
 
 function cycle() {
-  const value: Raw = {};
+  const value: RawRecord = {};
 
   value['self'] = value;
 
@@ -153,7 +147,7 @@ function cycle() {
 
 describe('S-1 an own key __proto__ is refused wherever it stands', () => {
   const bare = () => {
-    const value = Object.create(null) as Raw;
+    const value = Object.create(null) as RawRecord;
 
     Object.defineProperty(value, '__proto__', { value: 1, enumerable: true });
 
@@ -226,7 +220,7 @@ describe('S-2 keys and texts that only look like __proto__ are taken and read ba
       'a field named __proto__',
       {
         command: addPartCommand({ id: 'f2', name: '__proto__', type: 't' }),
-        at: (store) => (getFirst(store)['body'] as Raw[])[1]!['name'],
+        at: (store) => (getFirst(store)['body'] as RawRecord[])[1]!['name'],
         data: '__proto__',
       },
     ],
@@ -309,7 +303,7 @@ describe('S-5 unusual data of JSON is taken', () => {
     ['undefined inside an object', { a: 1, b: undefined }, { a: 1 }],
     [
       'an object without a prototype',
-      Object.assign(Object.create(null) as Raw, { a: 1 }),
+      Object.assign(Object.create(null) as RawRecord, { a: 1 }),
       { a: 1 },
     ],
     ['the key toJSON with a text', { toJSON: 'text' }, { toJSON: 'text' }],
@@ -318,7 +312,7 @@ describe('S-5 unusual data of JSON is taken', () => {
     const store = storeWith();
 
     expect(answer(store, set(['x-note'], value))).toBe('ok');
-    const [contract] = (reread(store)['edges'] as Record<string, Raw[]>)['web']!;
+    const [contract] = (reread(store)['edges'] as Record<string, RawRecord[]>)['web']!;
 
     expect(contract!['x-note']).toStrictEqual(inFile);
   });
@@ -389,7 +383,7 @@ describe('S-8 after a refusal the autosave works', () => {
     expect(store.getState()).toBe(state);
     expect(editTitle(world, 'after')).toEqual({ ok: true });
     await world.open().persistence.save();
-    await settleAll();
+    await nextTask();
     expect(world.contractsWriteCalls()).toHaveLength(1);
     const text = await world.storage.readText(world.contractsPath);
 
@@ -403,7 +397,7 @@ describe('S-8 after a refusal the autosave works', () => {
     });
 
     again.start();
-    await settleAll();
+    await nextTask();
     const opened = again.getSnapshot().session!;
 
     await opened.contracts.enter();
@@ -638,7 +632,7 @@ describe('S-11 the edges a copy in memory hides', () => {
     const store = storeWith();
 
     expect(answer(store, set(['x-note'], make()))).toBe('ok');
-    const [contract] = (reread(store)['edges'] as Record<string, Raw[]>)['web']!;
+    const [contract] = (reread(store)['edges'] as Record<string, RawRecord[]>)['web']!;
 
     expect(contract!['x-note']).toStrictEqual(inFile);
   });
@@ -722,7 +716,7 @@ describe('a file with a value deeper than 200 levels in an unknown key', () => {
       throw new Error('not read');
     }
 
-    const [contract] = parsed.data.edges['e1'] as Raw[];
+    const [contract] = parsed.data.edges['e1'] as RawRecord[];
 
     expect(contract!['x-deep']).toEqual(deep);
     expect(contract!['title']).toBe('t');
@@ -744,7 +738,7 @@ describe('a proxy that throws, as a whole part, contract or value', () => {
   };
 
   const createSecondField = () => field('f2');
-  const createRawContract = () => ({ ...http('n1') }) as Raw;
+  const createRawContract = () => ({ ...http('n1') }) as RawRecord;
   const PROXIES: [string, (target: object) => unknown][] = [
     ['revoked', revoke],
     ...(['getPrototypeOf', 'ownKeys', 'getOwnPropertyDescriptor', 'has', 'get'] as const).map(
@@ -880,9 +874,9 @@ describe('a list with a hole, at its end too', () => {
 
       expect(answer(store, command(nulls))).toBe('ok');
       survives(store);
-      const contracts = (reread(store)['edges'] as Record<string, Raw[]>)['web']!;
+      const contracts = (reread(store)['edges'] as Record<string, RawRecord[]>)['web']!;
       const contract = contracts[index]!;
-      const holder = (contract['x-list'] as Raw[] | undefined)?.[0] ?? contract;
+      const holder = (contract['x-list'] as RawRecord[] | undefined)?.[0] ?? contract;
 
       expect(holder['x-note']).toStrictEqual(nulls);
     });

@@ -13,6 +13,8 @@ import {
   requestClose,
   serveBuilt,
 } from '@tests/e2e/platform/support';
+import type { FileTexts } from '@/storage/testing/file-texts';
+import { anyDialog } from '@tests/e2e/shared/locators';
 import { row, rows, settingsDialog, byTestId } from './support';
 
 const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
@@ -21,7 +23,6 @@ const ROOT = '/home/user/Projects';
 const OTHER = '/home/user/Other';
 const CRASH_KEY = 'ssd.open-project.v1';
 
-type Files = Record<string, string>;
 type Stand = Window & {
   __LIST__: { shouldHold: boolean; shouldRefuse: boolean; waiting: (() => void)[] };
   __WRITES__: { shouldRefuse: boolean; waiting: (() => void)[] };
@@ -29,7 +30,7 @@ type Stand = Window & {
   __FOCUS__: string[];
   __FAKE_TAURI__: { put(path: string, text: string): void };
   __TAURI_INTERNALS__: {
-    invoke(command: string, args?: unknown, init?: { headers?: Files }): Promise<unknown>;
+    invoke(command: string, args?: unknown, init?: { headers?: FileTexts }): Promise<unknown>;
   };
 };
 
@@ -41,7 +42,7 @@ test.beforeAll(async () => {
   built = await buildPage();
 });
 
-function project(dir: string, name: string, minute: number): Files {
+function project(dir: string, name: string, minute: number): FileTexts {
   const at = new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString();
 
   return {
@@ -57,10 +58,10 @@ function project(dir: string, name: string, minute: number): Files {
 }
 
 /** "Newer" is the first row. */
-const TWO: Files = { ...project(ROOT, 'Older', 1), ...project(ROOT, 'Newer', 2) };
+const TWO: FileTexts = { ...project(ROOT, 'Older', 1), ...project(ROOT, 'Newer', 2) };
 
 interface Start {
-  files?: Files;
+  files?: FileTexts;
   /** The first reading of the list waits; `true` unless said otherwise. */
   shouldHold?: boolean;
   /** The project that was open when the page fell. */
@@ -215,12 +216,8 @@ function moves(page: Page) {
   return page.evaluate(() => (window as unknown as Stand).__FOCUS__);
 }
 
-function dialog(page: Page) {
-  return page.getByRole('dialog');
-}
-
 function field(page: Page) {
-  return dialog(page).locator('input');
+  return anyDialog(page).locator('input');
 }
 
 function gear(page: Page) {
@@ -278,7 +275,7 @@ async function pressWithoutFocus(page: Page, button: Locator): Promise<void> {
 }
 
 function cancel(page: Page) {
-  return dialog(page).getByRole('button', { name: 'Cancel' }).click();
+  return anyDialog(page).getByRole('button', { name: 'Cancel' }).click();
 }
 
 function escape(page: Page) {
@@ -302,7 +299,7 @@ async function expectListArrived(page: Page, { end, before }: Release): Promise<
 
 async function expectEnterOutcome(page: Page, { end, before }: Release): Promise<void> {
   if (end === 'refused') {
-    await expect(dialog(page).getByRole('alert')).toHaveCount(1);
+    await expect(anyDialog(page).getByRole('alert')).toHaveCount(1);
     await expect(field(page)).toHaveValue('Abcd');
     await expect(byTestId(page, 'btn-back')).toHaveCount(0);
     expect(await projectsOnDisk(page)).toEqual(before);
@@ -390,10 +387,10 @@ test('S-3 the list appears under the window at once, the same name is warned abo
   await slowStart(page, { files: project(ROOT, 'Chat', 1) });
   await byTestId(page, 'create-project').click();
   await page.keyboard.type('Chat');
-  await expect(dialog(page).getByRole('status')).toHaveCount(0);
+  await expect(anyDialog(page).getByRole('status')).toHaveCount(0);
   await listComesUnderWindow(page, 1);
   await expect(row(page, 'Chat')).toBeVisible();
-  await expect(dialog(page).getByRole('status')).toHaveCount(1);
+  await expect(anyDialog(page).getByRole('status')).toHaveCount(1);
   await expect(field(page)).toHaveValue('Chat');
   await expect(field(page)).toBeFocused();
   expect(await selection(page)).toEqual([4, 4]);
@@ -418,7 +415,7 @@ test.describe('S-4 the closed window of a new project gives the focus back to it
 
         await forget(page);
         await close(page);
-        await expect(dialog(page)).toHaveCount(0);
+        await expect(anyDialog(page)).toHaveCount(0);
         await expectFocus(page, button);
 
         if (when === 'before') {
@@ -447,14 +444,14 @@ test.describe('S-5 "Settings" opened from the keyboard keep the focus and return
     await openFromKeyboard(page);
     await listComesUnderWindow(page, 2);
     await escape(page);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await expectFocus(page, gear(page));
   });
 
   test('closed before the end of the reading', async ({ page }) => {
     await openFromKeyboard(page);
     await escape(page);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await expectFocus(page, gear(page));
     await releaseList(page);
     await expect(rows(page)).toHaveCount(2);
@@ -470,7 +467,7 @@ test.describe('S-5 "Settings" opened from the keyboard keep the focus and return
     await escape(page);
     await expect(page.getByRole('listbox')).toHaveCount(0);
     await escape(page);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await expectFocus(page, gear(page));
   });
 
@@ -484,7 +481,7 @@ test.describe('S-5 "Settings" opened from the keyboard keep the focus and return
     await listComesUnderWindow(page, 0);
     await expect(change).toBeFocused();
     await escape(page);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await expectFocus(page, gear(page));
   });
 });
@@ -498,7 +495,7 @@ test.describe('S-6 a window with nowhere to return the focus to: the list has it
     expect(await moves(page), 'specimen: the gear had no focus').not.toContain('focusin Settings');
     await listComesUnderWindow(page, 2);
     await escape(page);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await expectFocus(page, rows(page).first());
     await expect(rows(page).first()).toContainText('Newer');
   });
@@ -509,10 +506,10 @@ test.describe('S-6 a window with nowhere to return the focus to: the list has it
   ] as const) {
     test(`the message of a crash, ${name}`, async ({ page }) => {
       await slowStart(page, { files, crashed: `${ROOT}/older` });
-      await expect(dialog(page)).toHaveCount(1);
+      await expect(anyDialog(page)).toHaveCount(1);
       await listComesUnderWindow(page, Object.keys(files).length);
       await escape(page);
-      await expect(dialog(page)).toHaveCount(0);
+      await expect(anyDialog(page)).toHaveCount(0);
       await expectFocus(page, byTestId(page, target).first());
     });
   }
@@ -542,7 +539,7 @@ test.describe('S-6 a window with nowhere to return the focus to: the list has it
     await expect(byTestId(page, 'close-guard-dialog')).toHaveCount(1, { timeout: 15_000 });
     await listComesUnderWindow(page, 1);
     await escape(page);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await expectFocus(page, rows(page).first());
   });
 });
@@ -627,7 +624,7 @@ test('S-10 the button that opened the window is gone with the empty list', async
   await expect(field(page)).toHaveValue('Abcd');
   expect(await moves(page), 'the focus did not move').toEqual([]);
   await cancel(page);
-  await expect(dialog(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
   await expectFocus(page, rows(page).first());
 });
 
@@ -659,7 +656,7 @@ test.describe('one window for both buttons', () => {
         await expect(other).toHaveAttribute('aria-expanded', 'false');
         await expect(field(page)).toBeFocused();
         await escape(page);
-        await expect(dialog(page)).toHaveCount(0);
+        await expect(anyDialog(page)).toHaveCount(0);
         await expectFocus(page, button);
       }
     }
@@ -669,7 +666,7 @@ test.describe('one window for both buttons', () => {
     await slowStart(page, { files: project(ROOT, 'Chat', 1) });
     await releaseList(page);
     await expect(rows(page)).toHaveCount(1);
-    const message = dialog(page).getByRole('alert').or(dialog(page).getByRole('status'));
+    const message = anyDialog(page).getByRole('alert').or(anyDialog(page).getByRole('status'));
     const leave: (() => Promise<void>)[] = [
       () => page.keyboard.type('Chat'),
       () => page.keyboard.press('Enter'),
@@ -688,12 +685,12 @@ test.describe('one window for both buttons', () => {
       await act();
       await expect(message).toHaveCount(1);
       await escape(page);
-      await expect(dialog(page)).toHaveCount(0);
+      await expect(anyDialog(page)).toHaveCount(0);
       await byTestId(page, 'create-project').click();
       await expect(field(page)).toHaveValue('');
       await expect(message).toHaveCount(0);
       await escape(page);
-      await expect(dialog(page)).toHaveCount(0);
+      await expect(anyDialog(page)).toHaveCount(0);
     }
   });
 
@@ -717,7 +714,7 @@ test.describe('a list longer than the window stays where it was scrolled to', ()
   const MANY = Object.assign(
     {},
     ...Array.from({ length: 60 }, (_, i) => project(ROOT, `P${i}`, i)),
-  ) as Files;
+  ) as FileTexts;
   const scrolled = (page: Page) => page.evaluate(() => window.scrollY);
 
   async function longList(page: Page): Promise<void> {
@@ -741,7 +738,7 @@ test.describe('a list longer than the window stays where it was scrolled to', ()
     await gear(page).evaluate((element: HTMLElement) => element.click());
     await expect(settingsDialog(page)).toBeVisible();
     await escape(page);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await expectFocus(page, rows(page).first());
     expect(await scrolled(page)).toBe(at);
     await page.keyboard.press('Tab');
@@ -763,7 +760,7 @@ test.describe('a list longer than the window stays where it was scrolled to', ()
     await byTestId(page, 'create-project').click();
     await expect(field(page)).toBeFocused();
     await escape(page);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await expectFocus(page, byTestId(page, 'create-project'));
     expect(await scrolled(page)).toBe(60);
   });

@@ -6,8 +6,8 @@ import {
   openWorld,
   QUEUE_WORLD,
 } from '@tests/e2e/contracts/support/world';
+import { alertOf } from '@tests/e2e/shared/locators';
 import {
-  alerts,
   expectState,
   filesOf,
   PROJECT,
@@ -130,7 +130,7 @@ test('S-1: переименовал, «Отменить»: внизу не «С�
   await expectState(page, 'saved');
   expect(await isFileLive(page, paths.contractsPath)).toBe(true);
   expect((await filesOf(page, paths)).names).toEqual(['Order created']);
-  await expect(alerts(page)).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
   await readAgain(page);
   expect(errors).toEqual([]);
 });
@@ -161,10 +161,10 @@ test('S-6: запись отказала после «Отменить»: вни
   );
   await page.keyboard.press('ControlOrMeta+s');
   await expectState(page, 'error');
-  await expect(alerts(page)).toHaveCount(1);
-  await expect(alerts(page)).toContainText(paths.contractsPath);
+  await expect(alertOf(page)).toHaveCount(1);
+  await expect(alertOf(page)).toContainText(paths.contractsPath);
   await page.keyboard.press('ControlOrMeta+s');
   await expectState(page, 'saved');
-  await expect(alerts(page)).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
   expect((await filesOf(page, paths)).names).toEqual(['Order created']);
 });

@@ -2,33 +2,15 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
-import type { Contract } from '@/common/types/model/contracts/contract';
-import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import { contractsOfEdge } from '@/editor/core/test-support';
+import { createNode } from '@/model/fixtures-graph';
 import { flushContractDrafts } from './draft-flush';
-import { createEdge, mount, newStore, createNode, rowButton } from './test-support';
+import { createEdge, mount, newStore, rowButton, createOrderMessage } from './test-support';
 
 afterEach(() => {
   cleanup();
   flushContractDrafts('release');
 });
-
-function docOf(store: EditorStore): ContractsFile {
-  return (store.getState().contracts as { doc: ContractsFile }).doc;
-}
-
-function list(store: EditorStore, edgeId: string): Record<string, unknown>[] {
-  return (docOf(store).edges[edgeId] ?? []) as unknown as Record<string, unknown>[];
-}
-
-function message(id: string): Contract {
-  return {
-    id,
-    form: 'async',
-    name: 'OrderCreated',
-    channel: 'orders',
-    direction: 'forward',
-  } as Contract;
-}
 
 function queueStore(hasTwoCopies: boolean) {
   return newStore(
@@ -41,7 +23,7 @@ function queueStore(hasTwoCopies: boolean) {
       createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
       createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
     ],
-    { e1: [message('m1')], e2: hasTwoCopies ? [message('m2')] : [] },
+    { e1: [createOrderMessage('m1')], e2: hasTwoCopies ? [createOrderMessage('m2')] : [] },
   );
 }
 
@@ -67,8 +49,8 @@ describe('FR-98: закрытие окна и черновик Имени соо
 
     expect(name.value).toBe('OrderCreatedX');
     act(() => flushContractDrafts('leave'));
-    expect(list(store, 'e1')[0]!['name']).toBe('OrderCreated');
-    expect(list(store, 'e2')[0]!['name']).toBe('OrderCreated');
+    expect(contractsOfEdge(store, 'e1')[0]!['name']).toBe('OrderCreated');
+    expect(contractsOfEdge(store, 'e2')[0]!['name']).toBe('OrderCreated');
     expect(name.value).toBe('OrderCreatedX');
   });
 
@@ -77,7 +59,7 @@ describe('FR-98: закрытие окна и черновик Имени соо
 
     await typeName(store, 'X');
     act(() => flushContractDrafts('leave'));
-    expect(list(store, 'e1')[0]!['name']).toBe('OrderCreatedX');
+    expect(contractsOfEdge(store, 'e1')[0]!['name']).toBe('OrderCreatedX');
   });
 });
 
@@ -100,8 +82,8 @@ describe('FR-98: вопрос о закрытии окна забирает фо
     fireEvent.pointerDown(outsideButton());
     expect(name.value).toBe('OrderCreatedX');
     expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
-    expect(list(store, 'e1')[0]!['name']).toBe('OrderCreated');
-    expect(list(store, 'e2')[0]!['name']).toBe('OrderCreated');
+    expect(contractsOfEdge(store, 'e1')[0]!['name']).toBe('OrderCreated');
+    expect(contractsOfEdge(store, 'e2')[0]!['name']).toBe('OrderCreated');
   });
 
   it('«Отмена»: после снятия удержания черновик остаётся в поле, а следующий уход с поля спрашивает как обычно', async () => {
@@ -115,7 +97,7 @@ describe('FR-98: вопрос о закрытии окна забирает фо
     expect(name.value).toBe('OrderCreatedX');
     act(() => outsideButton().focus());
     expect(screen.getByRole('button', { name: 'Rename' })).toBeTruthy();
-    expect(list(store, 'e1')[0]!['name']).toBe('OrderCreated');
+    expect(contractsOfEdge(store, 'e1')[0]!['name']).toBe('OrderCreated');
   });
 
   it('вопрос «Переименовать?» уже открыт: диалог закрытия его не закрывает, пока окно спрашивает', async () => {
@@ -150,6 +132,6 @@ describe('FR-98: вопрос о закрытии окна забирает фо
     await typeName(store, 'X');
     act(() => flushContractDrafts('hold'));
     act(() => outsideButton().focus());
-    expect(list(store, 'e1')[0]!['name']).toBe('OrderCreatedX');
+    expect(contractsOfEdge(store, 'e1')[0]!['name']).toBe('OrderCreatedX');
   });
 });

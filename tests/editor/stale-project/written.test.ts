@@ -2,7 +2,7 @@
 // and its contracts agree is said by FORWARD and REVERSED in `move.ts`.
 import { expect, describe, it, vi } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
-import { CONTRACTS_PATH_X, edited, createStage, until } from './stage';
+import { CONTRACTS_PATH_X, edited, createStage, waitUntil, openSchemaX } from './stage';
 import type { Stage } from './stage';
 import {
   FORWARD,
@@ -142,7 +142,7 @@ describe('S-6 the edit is undone after the refusal', () => {
     stage.editor().undo();
     expect(stage.status()).not.toBe('saved');
     expect(await stage.titleOnDisk(MOVED_CONTRACTS)).toBe('undone');
-    await until(() => expect(stage.status()).toBe('saved'));
+    await waitUntil(() => expect(stage.status()).toBe('saved'));
     expect(await stage.titleOnDisk(MOVED_CONTRACTS)).toBe('loaded');
     expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
     expect(await stage.copies()).toEqual([]);
@@ -183,7 +183,7 @@ const WAYS: Record<string, (stage: Stage) => Promise<void>> = {
     const { guard, close } = guardOf(stage);
     const closing = close();
 
-    await until(() => expect(guard.getState().open).toBe(true));
+    await waitUntil(() => expect(guard.getState().open).toBe(true));
     expect(guard.getState().hasHalfSavedLink).toBe(true);
     guard.answer('discard');
 
@@ -196,7 +196,7 @@ const WAYS: Record<string, (stage: Stage) => Promise<void>> = {
   },
   async 'opens the schema Z'(stage) {
     stage.session.select(SCHEMA_Z.id);
-    await until(() => expect(stage.question()).not.toBeNull());
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
     expect(stage.question()!.hasHalfSavedLink).toBe(true);
     stage.session.answerLeave('discard');
     expect(stage.open().schemaId).toBe(SCHEMA_X.id);
@@ -242,7 +242,7 @@ it('S-9 only the schema is under the new name: no half there, "Don\'t save" lets
   const mark = stage.storage.log.length;
 
   stage.session.answerLeave('discard');
-  await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+  await waitUntil(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
   expect(allWrites(stage, mark)).toEqual([]);
   expect(await stage.world.get(MOVED)).toBe(sheet);
   expect(await stage.world.has(MOVED_CONTRACTS)).toBe(false);
@@ -414,10 +414,10 @@ async function junkCame(): Promise<Stage> {
   }
 
   stage.session.select(SCHEMA_Z.id);
-  await until(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
+  await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
   await stage.world.put(SCHEMA_X.file, toJsonText(sheet));
   await stage.world.remove(CONTRACTS_PATH_X);
-  await openX(stage);
+  await openSchemaX(stage);
   await stage.world.put(CONTRACTS_PATH_X, JUNK);
   stage.storage.log = [];
 
@@ -431,13 +431,6 @@ async function appeared(): Promise<Stage> {
   add(stage, 'c_1');
 
   return stage;
-}
-
-async function openX(stage: Stage) {
-  stage.session.select(SCHEMA_X.id);
-  await until(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
-  await stage.open().contracts.enter();
-  expect(docOf(stage)).not.toBeNull();
 }
 
 function add(stage: Stage, id: string) {
@@ -649,7 +642,7 @@ describe('X is saved while Z is read: Z opens after that write, and the copy is 
     expect(stage.open()).toBe(opened);
     writing.go();
     await saving;
-    await until(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
+    await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
     // the write did land, and its copy is there
     expect((await jsonAt(stage, file)).edges.e_1.map((contract) => contract.id)).toEqual([
       'c_late',

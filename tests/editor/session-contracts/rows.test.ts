@@ -1,16 +1,8 @@
 // Outcomes of the session with contracts, one row each; the expected values are typed by hand.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { serializeContracts } from '@/storage/serialization';
-import {
-  addContract,
-  docOf,
-  editTitle,
-  http,
-  moveNode,
-  parse,
-  settleAll,
-  createWorld,
-} from './support';
+import { nextTask } from '@/storage/testing/tasks';
+import { addContract, docOf, editTitle, http, moveNode, parse, createWorld } from './support';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -208,11 +200,11 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     editTitle(world, 'Edited');
     expect(world.session.unsavedWork.hasUnsavedChanges()).toBe(true);
     world.session.select(world.betaId);
-    await settleAll();
+    await nextTask();
     expect(world.session.getSnapshot().leaveQuestion).not.toBeNull();
     world.session.answerLeave('discard');
-    await settleAll();
-    await settleAll();
+    await nextTask();
+    await nextTask();
     expect(world.open().schemaId).toBe(world.betaId);
     expect(world.contractsWriteCalls()).toEqual([]);
     expect(await world.onDisk()).toBe(before);
@@ -224,8 +216,8 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     await world.open().contracts.enter();
     editTitle(world, 'Edited');
     world.session.select(world.betaId);
-    await settleAll();
-    await settleAll();
+    await nextTask();
+    await nextTask();
     expect(world.session.getSnapshot().leaveQuestion).toBeNull();
     expect(world.open().schemaId).toBe(world.betaId);
     const edges = parse(await world.onDisk())['edges'] as Record<string, { title?: string }[]>;
@@ -241,10 +233,10 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
 
     await held.reached;
     world.session.select(world.betaId);
-    await settleAll();
+    await nextTask();
     held.release();
     await entering;
-    await settleAll();
+    await nextTask();
     expect(world.open().schemaId).toBe(world.betaId);
     expect(world.phase().kind).toBe('unloaded');
     expect(alpha.store.getState().contracts.kind).not.toBe('ready');
@@ -378,7 +370,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(world.phase().kind).toBe('unloaded');
     held.release();
     await entering;
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('unloaded');
     await world.open().contracts.enter();
     expect(world.phase().kind).toBe('ready');

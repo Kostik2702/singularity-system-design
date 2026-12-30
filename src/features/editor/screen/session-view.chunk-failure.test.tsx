@@ -7,9 +7,8 @@ import { initI18n } from '@/i18n';
 import { blankSchema } from '@/model/fixtures';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
+import { ignoreCall } from '@/features/editor/test-support';
 import { SessionView } from './session-view';
-
-function ignore() {}
 
 // The chunk of the contracts view does not come: the editor stays on the schema.
 vi.mock('./contracts-branch', () => {
@@ -67,7 +66,7 @@ function setup() {
 
   render(
     <AppContextProvider value={fakeAppContext()}>
-      <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={ignore} />
+      <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={ignoreCall} />
     </AppContextProvider>,
   );
   act(() => store.getState().select({ nodes: [], edges: ['e'] }));

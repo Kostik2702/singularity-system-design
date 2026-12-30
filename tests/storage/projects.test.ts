@@ -15,16 +15,8 @@ import {
   saveSchema,
 } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
-import {
-  BACKENDS,
-  CLOCK_1,
-  CLOCK_2,
-  ISO_1,
-  ISO_2,
-  json,
-  leftoverTempDirs,
-  type Backend,
-} from './support';
+import { SECOND_DAY } from '@/storage/testing/clock';
+import { BACKENDS, CLOCK_1, CLOCK_2, ISO_2, json, leftoverTempDirs, type Backend } from './support';
 
 const opened: Backend[] = [];
 
@@ -93,8 +85,8 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
         id: expect.any(String),
         formatVersion: 1,
         name: 'Chat App',
-        createdAt: ISO_1,
-        updatedAt: ISO_1,
+        createdAt: SECOND_DAY,
+        updatedAt: SECOND_DAY,
         schemas: [],
       });
       expect((onDisk['id'] as string).length).toBeGreaterThan(0);
@@ -121,7 +113,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(reopened.manifest.name).toBe('Chat App');
       expect(reopened.manifest.id).toBe(created.manifest.id);
       expect(reopened.manifest.schemas).toEqual([]);
-      expect(reopened.manifest.createdAt).toBe(ISO_1);
+      expect(reopened.manifest.createdAt).toBe(SECOND_DAY);
     });
 
     it('название обрезается по краям; в манифесте хранится как введено внутри', async () => {
@@ -370,8 +362,8 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
           formatVersion: 99,
           id: 'p',
           name: 'F',
-          createdAt: ISO_1,
-          updatedAt: ISO_1,
+          createdAt: SECOND_DAY,
+          updatedAt: SECOND_DAY,
           schemas: [],
         }),
       );
@@ -452,7 +444,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
         { id: made.schema.id, file: entry?.file, name: 'System overview', updatedAt: ISO_2 },
       ]);
       expect(manifest['updatedAt']).toBe(ISO_2);
-      expect(manifest['createdAt']).toBe(ISO_1);
+      expect(manifest['createdAt']).toBe(SECOND_DAY);
       const file = json(
         await backend.readRaw(backend.adapter.join(project.dir, entry?.file ?? '?')),
       );
@@ -467,7 +459,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
         layout: { nodes: {}, edges: {} },
       });
       // the Project that was passed in is left as it was
-      expect([project.manifest.schemas, project.manifest.updatedAt]).toEqual([[], ISO_1]);
+      expect([project.manifest.schemas, project.manifest.updatedAt]).toEqual([[], SECOND_DAY]);
     });
 
     it('схемы идут в порядке создания; одинаковые имена — разные файлы и id', async () => {

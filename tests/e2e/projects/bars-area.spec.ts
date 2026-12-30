@@ -14,6 +14,8 @@ import {
   releaseWrites,
   serveBuilt,
 } from '@tests/e2e/platform/support';
+import type { Language } from '@/common/types/i18n/languages';
+import type { SchemaListEntry } from '@tests/e2e/shared/types';
 import { byTestId } from './support';
 
 const DIR = '/home/user/Documents/singularity-system-design/shop';
@@ -23,7 +25,6 @@ const SMALL = { width: 960, height: 600 };
 const ROOMY = { width: 1280, height: 1900 };
 const WIDE = 'W'.repeat(120);
 
-type Language = 'en' | 'ru' | 'uk';
 const WORDS: Record<Language, { dismiss: string; over: string }> = {
   en: { dismiss: 'Dismiss', over: 'Start over' },
   ru: { dismiss: 'Закрыть', over: 'Начать заново' },
@@ -51,12 +52,6 @@ interface World {
 
 function dirOf(world: World): string {
   return world.folder ? DIR.replace(/[^/]+$/, world.folder) : DIR;
-}
-
-interface Item {
-  id: string;
-  name: string;
-  file: string;
 }
 
 function shownName(world: World, i: number): string {
@@ -115,7 +110,7 @@ function contractsText(world: World, i: number): string {
 }
 
 function folderOf(world: World) {
-  const schemas: Item[] = [];
+  const schemas: SchemaListEntry[] = [];
   const files: Record<string, string> = {};
 
   for (let i = 0; i < world.bars; i += 1) {
@@ -147,7 +142,7 @@ function folderOf(world: World) {
   return { files, schemas };
 }
 
-function manifestOf(schemas: Item[]): string {
+function manifestOf(schemas: SchemaListEntry[]): string {
   return JSON.stringify({
     formatVersion: 1,
     id: 'prj_1',
@@ -165,7 +160,7 @@ test.beforeAll(async () => {
   built = await buildPage();
 });
 
-async function open(page: Page, world: World): Promise<Item[]> {
+async function open(page: Page, world: World): Promise<SchemaListEntry[]> {
   const { files, schemas } = folderOf(world);
 
   await serveBuilt(page, built);
@@ -615,7 +610,7 @@ test.describe('S-5: the area and the sheet do not take the keys and the wheel fr
  * The open schema is taken out of the project outside the window. The app learns it from the next write of
  * project.json: another schema is renamed, and `meanwhile` happens while that write is on its way.
  */
-async function loseOpen(page: Page, schemas: Item[], meanwhile: () => Promise<void>) {
+async function loseOpen(page: Page, schemas: SchemaListEntry[], meanwhile: () => Promise<void>) {
   const open = schemas.find((one) => one.id === 'b0')!;
 
   await putOnDisk(

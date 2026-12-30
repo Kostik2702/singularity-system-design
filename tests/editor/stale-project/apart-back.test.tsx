@@ -3,6 +3,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Tap } from '@tests/storage/stale-project/support';
+import { saveStatusState } from '@/features/app-context/test-support';
 import {
   SCHEMA_X,
   CONTRACTS_PATH_X,
@@ -24,7 +25,6 @@ import {
   listed,
   move,
   opener,
-  placeOf,
   putBack,
   ready,
   recorded,
@@ -32,7 +32,6 @@ import {
   select,
   settle,
   shut,
-  status,
   store,
   takeOut,
   titleOf,
@@ -41,6 +40,7 @@ import {
   up,
 } from './apart-room';
 import type { Room, Taken } from './apart-room';
+import { xOfFirstNode } from './observe';
 
 afterEach(shut);
 
@@ -106,7 +106,7 @@ async function over({ world, tap, seen }: Room, file = SCHEMA_X.file) {
 
   await settle();
   expect(tap.log).toHaveLength(length);
-  expect(status()).toBe('saved');
+  expect(saveStatusState()).toBe('saved');
   expect(seen).toMatchObject({ windows: [], bar: '+-' });
   await recorded(world, file);
   expect(listed().filter((name) => name === SCHEMA_X.name)).toHaveLength(1);
@@ -402,7 +402,7 @@ describe('G-54: only a save of X itself keeps its window away', () => {
     down();
     await ctrlS(user);
     await is('saved');
-    expect(await placeOf(world, SCHEMA_X.file)).toBe(x);
+    expect(await xOfFirstNode(world, SCHEMA_X.file)).toBe(x);
 
     if (next === 'Y') {
       // the keyboard's way: the button of the mouse stays down
@@ -425,7 +425,7 @@ describe('G-54: only a save of X itself keeps its window away', () => {
     await is('error');
     up();
     await comes();
-    expect(status()).toBe('error');
+    expect(saveStatusState()).toBe('error');
     await keep(user);
     await settle();
     expect(seen.windows).toHaveLength(1);

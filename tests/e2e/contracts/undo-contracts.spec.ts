@@ -1,7 +1,7 @@
 // Results are read from the contracts file on disk after autosave. See docs/code/testing.md, "tests/e2e/contracts:
 // undo".
 import { expect, test, type Page } from '@playwright/test';
-import { nodeByName, takeSnapshot, byTestId } from '@tests/e2e/editor/support';
+import { nodeByName, takeSnapshot, byTestId, visibleUndoButton } from '@tests/e2e/editor/support';
 import {
   REDO,
   TOKEN,
@@ -17,7 +17,7 @@ import {
   type ContractsFile,
   type UnknownRecord,
 } from '@tests/fixtures/contracts/two-files';
-import { enterContracts, openWorld, selectEdge, visibleUndoButton } from './support/world';
+import { enterContracts, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
 

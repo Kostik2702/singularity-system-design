@@ -1,7 +1,9 @@
 // Errors say what happened and what to do, with the path at the end. Expectations follow
 // docs/ux-review/2026-12-12-ux-epic.md, not the code.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { axeScan, expectTheme, rows, byTestId, type Theme } from './support';
+import type { ThemeChoice } from '@tests/e2e/shared/types';
+import { axeScan } from '@tests/e2e/design-system/support';
+import { expectTheme, rows, byTestId } from './support';
 
 const SNAPSHOT_KEY = 'ssd.web-storage.v1';
 const URL = '/?storage=session';
@@ -50,7 +52,7 @@ async function seedStorage(page: Page, entries: Seed): Promise<void> {
   );
 }
 
-function settings(theme: Theme = 'dark') {
+function settings(theme: ThemeChoice = 'dark') {
   return JSON.stringify({
     formatVersion: 1,
     language: 'ru',
@@ -90,7 +92,7 @@ const UNREADABLE = 'Не удалось прочитать проект. Про�
 const FOLDER_UNAVAILABLE =
   'Папка проектов недоступна: /projects. Выберите другую папку или проверьте доступ к ней.';
 
-async function open(page: Page, entries: Seed, theme: Theme = 'dark'): Promise<void> {
+async function open(page: Page, entries: Seed, theme: ThemeChoice = 'dark'): Promise<void> {
   await seedStorage(page, { '/settings.json': settings(theme), ...entries });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(URL);

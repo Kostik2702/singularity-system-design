@@ -15,15 +15,11 @@ import {
 } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '@tests/storage/support';
+import { FIRST_DAY, LATER_DAY, clockAt } from '@/storage/testing/clock';
+import { unwrap } from '@/storage/testing/results';
 
-const T0 = '2026-01-01T00:00:00.000Z';
-const T1 = '2026-12-18T10:20:30.456Z';
 // typed by hand from the time of the test clock: <base>.contracts.<YYYYMMDDTHHmmssZ>[-n].bak.json
 const STAMP = '20261218T102030Z';
-
-function at(iso: string) {
-  return { now: () => new Date(iso) };
-}
 
 function ascii(text: string) {
   return [...text].map((character) => character.charCodeAt(0));
@@ -40,14 +36,6 @@ function hex(bytes: number[] | null) {
   }
 
   return `${bytes.length} bytes sha256 ${createHash('sha256').update(Buffer.from(bytes)).digest('hex')}`;
-}
-
-function ok<Value>(result: { ok: true; value: Value } | { ok: false; error: unknown }): Value {
-  if (!result.ok) {
-    throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
-  }
-
-  return result.value;
 }
 
 // A Russian greeting of six letters in cp1251, one byte per letter, written by hand from the code page.
@@ -108,9 +96,13 @@ async function createWorld(kind: 'memory' | 'disk'): Promise<W> {
   worlds.push(backend);
   const inner = backend.adapter;
   const storage = new ScriptedStorage(inner);
-  let project = ok(await createProject(storage, { root: backend.root, name: 'Proj' }, at(T0)));
+  let project = unwrap(
+    await createProject(storage, { root: backend.root, name: 'Proj' }, clockAt(FIRST_DAY)),
+  );
 
-  project = ok(await createSchema({ adapter: storage, project }, 'A', at(T0))).project;
+  project = unwrap(
+    await createSchema({ adapter: storage, project }, 'A', clockAt(FIRST_DAY)),
+  ).project;
   const id = project.manifest.schemas[0]!.id;
   const schemasDir = inner.join(project.dir, 'schemas');
   const file = project.manifest.schemas[0]!.file;
@@ -168,11 +160,11 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       const world = await createWorld(kind);
 
       await world.put(world.contractsPath, bytes);
-      const setAside = ok(
+      const setAside = unwrap(
         await setAsideContracts(
           { adapter: world.storage, project: world.project },
           world.id,
-          at(T1),
+          clockAt(LATER_DAY),
         ),
       );
 
@@ -197,7 +189,7 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       const result = await setAsideContracts(
         { adapter: world.storage, project: world.project },
         world.id,
-        at(T1),
+        clockAt(LATER_DAY),
       );
 
       expect(result.ok).toBe(false);
@@ -214,7 +206,7 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       const result = await setAsideContracts(
         { adapter: world.storage, project: world.project },
         world.id,
-        at(T1),
+        clockAt(LATER_DAY),
       );
 
       expect(result.ok).toBe(false);
@@ -226,19 +218,19 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       const world = await createWorld(kind);
 
       await world.put(world.contractsPath, CP1251);
-      const first = ok(
+      const first = unwrap(
         await setAsideContracts(
           { adapter: world.storage, project: world.project },
           world.id,
-          at(T1),
+          clockAt(LATER_DAY),
         ),
       );
       const emptyContracts = await world.raw(world.contractsPath);
-      const second = ok(
+      const second = unwrap(
         await setAsideContracts(
           { adapter: world.storage, project: first.project },
           world.id,
-          at(T1),
+          clockAt(LATER_DAY),
         ),
       );
 
@@ -258,11 +250,11 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
         const world = await createWorld(kind);
 
         await world.put(world.contractsPath, bytes);
-        const written = ok(
+        const written = unwrap(
           await saveContracts(
             { adapter: world.storage, project: world.project },
             { schemaId: world.id, doc: doc(world.id), base: { kind: 'absent' } },
-            at(T1),
+            clockAt(LATER_DAY),
           ),
         );
 
@@ -288,11 +280,11 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       ];
 
       await world.put(world.contractsPath, bytes);
-      const written = ok(
+      const written = unwrap(
         await saveContracts(
           { adapter: world.storage, project: world.project },
           { schemaId: world.id, doc: doc(world.id), base: { kind: 'absent' } },
-          at(T1),
+          clockAt(LATER_DAY),
         ),
       );
 
@@ -308,7 +300,7 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       const result = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.id, doc: doc(world.id), base: { kind: 'absent' } },
-        at(T1),
+        clockAt(LATER_DAY),
       );
 
       expect(result.ok).toBe(false);
@@ -319,21 +311,27 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
     it('B8 leftover of the same owner with a BOM: the copy holds the BOM (SSD-804), C replaced', async () => {
       const world = await createWorld(kind);
       // a second schema B, deleted: its id is the owner of a leftover file put on A's place
-      let project = ok(
-        await createSchema({ adapter: world.storage, project: world.project }, 'B', at(T0)),
+      let project = unwrap(
+        await createSchema(
+          { adapter: world.storage, project: world.project },
+          'B',
+          clockAt(FIRST_DAY),
+        ),
       ).project;
       const ownerId = project.manifest.schemas[1]!.id;
 
-      project = ok(await deleteSchema({ adapter: world.storage, project }, ownerId, at(T0)));
+      project = unwrap(
+        await deleteSchema({ adapter: world.storage, project }, ownerId, clockAt(FIRST_DAY)),
+      );
       const text = JSON.stringify({ formatVersion: 1, schemaId: ownerId, edges: {} });
       const bytes = [0xef, 0xbb, 0xbf, ...new TextEncoder().encode(text)];
 
       await world.put(world.contractsPath, bytes);
-      const written = ok(
+      const written = unwrap(
         await saveContracts(
           { adapter: world.storage, project },
           { schemaId: world.id, doc: doc(world.id), base: { kind: 'leftover', ownerId } },
-          at(T1),
+          clockAt(LATER_DAY),
         ),
       );
 
@@ -357,14 +355,14 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       const result = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.id, doc: doc(world.id), base: { kind: 'absent' } },
-        at(T1),
+        clockAt(LATER_DAY),
       );
 
       expect(result.ok ? 'ok' : (result.error as { code: string }).code).toBe('newer_version');
       const outcome = await setAsideContracts(
         { adapter: world.storage, project: world.project },
         world.id,
-        at(T1),
+        clockAt(LATER_DAY),
       );
 
       expect(outcome.ok ? 'ok' : (outcome.error as { code: string }).code).toBe('newer_version');
@@ -404,7 +402,13 @@ describe('R1-1 order: the copy is written before C is touched (disk)', () => {
     }) as unknown as StorageAdapter;
 
     await world.put(world.contractsPath, CP1251);
-    ok(await setAsideContracts({ adapter: recorder, project: world.project }, world.id, at(T1)));
+    unwrap(
+      await setAsideContracts(
+        { adapter: recorder, project: world.project },
+        world.id,
+        clockAt(LATER_DAY),
+      ),
+    );
     const touches = ops.filter((op) => / (BAK|C)$/.test(op));
 
     expect(touches[0]).toMatch(/ BAK$/);

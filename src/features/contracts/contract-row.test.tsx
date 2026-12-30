@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import { createEdge, mount, newStore, createNode, rowButton } from './test-support';
+import { createNode } from '@/model/fixtures-graph';
+import { createEdge, mount, newStore, rowButton } from './test-support';
 
 afterEach(cleanup);
 

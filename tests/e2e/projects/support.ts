@@ -1,5 +1,4 @@
 /// <reference lib="dom" />
-import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
 import {
   blank,
@@ -10,16 +9,16 @@ import {
   place,
   byTestId,
 } from '@tests/e2e/editor/support';
+import type { Language } from '@/common/types/i18n/languages';
+import type { ThemeChoice } from '@tests/e2e/shared/types';
 
 export { blank, connect, nodeByName, nodes, edges, place, byTestId };
 
 /** Here storage and settings survive `page.reload()`. */
 export const PERSIST_URL = '/?storage=session';
 
-export type Language = 'en' | 'ru' | 'uk';
 export const LANGUAGES: Language[] = ['en', 'ru', 'uk'];
-export type Theme = 'dark' | 'light';
-export const THEMES: Theme[] = ['dark', 'light'];
+export const THEMES: ThemeChoice[] = ['dark', 'light'];
 
 /** Written by hand from the spec and the translation files; each text tells a language from the other two. */
 export const TEXT: Record<
@@ -190,9 +189,9 @@ export async function chooseLanguage(page: Page, language: Language): Promise<vo
 export async function chooseTheme(
   page: Page,
   language: Language,
-  theme: Theme | 'system',
+  theme: ThemeChoice | 'system',
 ): Promise<void> {
-  const labels: Record<Theme | 'system', string> = {
+  const labels: Record<ThemeChoice | 'system', string> = {
     dark: TEXT[language].themeDark,
     light: TEXT[language].themeLight,
     system: TEXT[language].themeSystem,
@@ -242,28 +241,8 @@ export function appBackground(page: Page): Promise<string> {
   });
 }
 
-export async function expectTheme(page: Page, theme: Theme): Promise<void> {
+export async function expectTheme(page: Page, theme: ThemeChoice): Promise<void> {
   await expect.poll(() => themeAttribute(page)).toBe(theme);
-}
-
-export async function axeScan(page: Page) {
-  const results = await new AxeBuilder({ page }).analyze();
-  const blocking = results.violations.filter(
-    (violation) => violation.impact === 'serious' || violation.impact === 'critical',
-  );
-
-  return { results, blocking };
-}
-
-export function describeViolations(
-  violations: { id: string; impact?: string | null; nodes: { target: unknown }[] }[],
-): string {
-  return violations
-    .map(
-      (violation) =>
-        `${violation.impact} ${violation.id}: ${violation.nodes.map((node) => JSON.stringify(node.target)).join(' ; ')}`,
-    )
-    .join('\n');
 }
 
 export function schemaText(id: string, name: string): string {

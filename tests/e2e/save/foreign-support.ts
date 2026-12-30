@@ -3,14 +3,14 @@
 // Shared by ./foreign-project.spec.ts and ../export/foreign-folder.spec.ts.
 import { expect, type Page } from '@playwright/test';
 import { APP_URL, buildPage, diskFiles, fakeTauri, serveBuilt } from '@tests/e2e/platform/support';
+import type { Language } from '@/common/types/i18n/languages';
+import type { FileTexts } from '@/storage/testing/file-texts';
 import { expectState, schemaItem, byTestId } from './support';
 
 export const ROOT = '/home/user/Documents/singularity-system-design';
 export const DIR = `${ROOT}/chat`;
 export const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
 export const MANIFEST = `${DIR}/project.json`;
-export type Language = 'ru' | 'en' | 'uk';
-export type Files = Record<string, string>;
 
 export function project(id: string, schemas: [string, string, string][]) {
   return JSON.stringify({
@@ -65,7 +65,7 @@ export function contracts(schemaId: string, path: string) {
   });
 }
 
-export const OLD: Files = {
+export const OLD: FileTexts = {
   [MANIFEST]: project('prj_old', [
     ['sch_x', 'Xray', 'schemas/x.json'],
     ['sch_z', 'Zulu', 'schemas/z.json'],
@@ -74,7 +74,7 @@ export const OLD: Files = {
   [`${DIR}/schemas/x.contracts.json`]: contracts('sch_x', '/mine'),
   [`${DIR}/schemas/z.json`]: sheet('sch_z', 'Zulu', { node: 'Zed' }),
 };
-export const NEW: Files = {
+export const NEW: FileTexts = {
   [MANIFEST]: project('prj_new', [['sch_y', 'Yoke', 'schemas/x.json']]),
   [`${DIR}/schemas/x.json`]: sheet('sch_y', 'Yoke', { node: 'Yard', contractCount: 1 }),
   [`${DIR}/schemas/x.contracts.json`]: contracts('sch_y', '/theirs'),
@@ -95,14 +95,14 @@ export function destroyed(page: Page) {
   return page.evaluate(() => (window as unknown as Fake).__FAKE_TAURI__.destroyed);
 }
 
-export async function folder(page: Page): Promise<Files> {
+export async function folder(page: Page): Promise<FileTexts> {
   return Object.fromEntries(
     Object.entries(await diskFiles(page)).filter(([key]) => key.startsWith(DIR)),
   );
 }
 
 /** The folder goes away whole and one with these files takes its place; gives what lay there. */
-export async function swap(page: Page, files: Files): Promise<Files> {
+export async function swap(page: Page, files: FileTexts): Promise<FileTexts> {
   const was = await folder(page);
 
   await page.evaluate(
@@ -135,7 +135,7 @@ export async function openOld(
 ): Promise<void> {
   await serveBuilt(page, built);
   await fakeTauri(page);
-  const start: Files = {
+  const start: FileTexts = {
     ...OLD,
     [SETTINGS_FILE]: JSON.stringify({
       formatVersion: 1,

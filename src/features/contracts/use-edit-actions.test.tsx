@@ -2,8 +2,9 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import { queueMessages } from '@/model/contracts';
+import { createNode } from '@/model/fixtures-graph';
 import { createContractsSliceSnapshot } from './slice';
-import { createEdge, newStore, createNode } from './test-support';
+import { createEdge, newStore } from './test-support';
 import { useEditActions } from './use-edit-actions';
 
 vi.mock('@/model/contracts', async (original) => {

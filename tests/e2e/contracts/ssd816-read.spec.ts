@@ -2,10 +2,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { rows } from '@tests/fixtures/contracts/two-files';
 import { byTestId } from '@tests/e2e/editor/support';
+import type { Language } from '@/common/types/i18n/languages';
 import { TYPES_WORLD, enterContracts, openWorld, selectEdge } from './support/world';
 import { section, sideways } from './support/ssd816';
 
-type Language = 'en' | 'ru' | 'uk';
 const LOCALE: Record<Language, string> = { en: 'en-US', ru: 'ru-RU', uk: 'uk-UA' };
 const LANGUAGES: Language[] = ['en', 'ru', 'uk'];
 const WORDS = {

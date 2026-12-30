@@ -3,14 +3,13 @@
 // disk is held by the test (held-support.ts).
 import { expect, test, type Page } from '@playwright/test';
 import { nodes } from '@tests/e2e/editor/support';
+import { anyDialog, diagramNameField, pressExport } from '@tests/e2e/shared/locators';
 import {
   centre,
   column,
   countDialogs,
-  dialogs,
   disk,
   emptySpot,
-  field,
   getPaletteItem,
   openName,
   pause,
@@ -46,7 +45,9 @@ import {
   watch,
   writesOf,
 } from './held-support';
-import { expectState, reloadAndReopen, schemaItem, byTestId, exported } from './support';
+import { expectState, reloadAndReopen, byTestId, exported } from './support';
+import { schemaRow, confirmDelete } from './list-actions';
+import { spoilSchemaFile } from './faults';
 
 test.use({ locale: 'en-US' });
 const FLOW_THREE = 'Flow 3';
@@ -63,39 +64,23 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(() => expect(errors, 'ошибок на странице нет').toEqual([]));
 
-function row(page: Page, name: string) {
-  return schemaItem(page, name).getByRole('button').first();
-}
-
 function opened(page: Page, name: string) {
   return expect.poll(() => openOrNone(page), { timeout: 10_000 }).toBe(name);
 }
 
-// Broken behind the back of the log and the snapshot.
-async function spoil(page: Page, name: string) {
-  const file = await fileOf(page, name);
-
-  await page.evaluate((end) => {
-    const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
-      nodes: { path: string }[];
-    };
-    const { path } = snap.nodes.find((node) => node.path.endsWith(`/${end}`))!;
-
-    return window.__SSD_TEST__!.putFile(path, '{ broken');
-  }, file);
-}
-
 async function markField(page: Page) {
-  await field(page).evaluate((element) => {
+  await diagramNameField(page).evaluate((element) => {
     (window as never as { __F__: Element }).__F__ = element;
   });
 
   return () =>
-    field(page).evaluate((element) => element === (window as never as { __F__: Element }).__F__);
+    diagramNameField(page).evaluate(
+      (element) => element === (window as never as { __F__: Element }).__F__,
+    );
 }
 
 function caret(page: Page) {
-  return field(page).evaluate((element) => {
+  return diagramNameField(page).evaluate((element) => {
     const input = element as HTMLInputElement;
 
     return [
@@ -105,11 +90,6 @@ function caret(page: Page) {
       document.activeElement === element,
     ];
   });
-}
-
-async function confirmTrash(page: Page, name: string) {
-  await trash(page, name);
-  await answerDelete(page, 'Delete');
 }
 
 // As in WebKit: the next click gives the button no focus.
@@ -141,14 +121,14 @@ async function byMouse(page: Page): Promise<void> {
 
 async function byKey(page: Page): Promise<void> {
   await hold(page);
-  await row(page, DIAGRAM_TWO).focus();
+  await schemaRow(page, DIAGRAM_TWO).focus();
   await page.keyboard.press('Enter');
   await waitParked(page);
 }
 
 async function byDelete(page: Page): Promise<void> {
   await hold(page);
-  await confirmTrash(page, DIAGRAM_ONE);
+  await confirmDelete(page, DIAGRAM_ONE);
   await waitParked(page);
 }
 
@@ -175,7 +155,7 @@ async function typeIntoField(page: Page, begin: Begin, what: string | null) {
     await pencil(page, what);
   }
 
-  await expect(field(page)).toBeFocused();
+  await expect(diagramNameField(page)).toBeFocused();
   await page.keyboard.type('abc');
   await page.keyboard.press('Home');
   await page.keyboard.press('ArrowRight');
@@ -228,7 +208,7 @@ async function expectNameConfirmed(page: Page, confirmed: Confirmed & { file: st
   const { what, how, file } = confirmed;
   const done = namesAfter(confirmed);
 
-  await expect(field(page)).toHaveCount(0);
+  await expect(diagramNameField(page)).toHaveCount(0);
   await expect.poll(() => onDisk(page)).toEqual(done);
   await pause(page, 300);
   expect(await onDisk(page)).toEqual(done);
@@ -299,7 +279,7 @@ test('S-2: составной ввод не обрывается сменой с
   await start(page, { total: 4 });
   await byMouse(page);
   await pencil(page, FLOW_THREE);
-  await expect(field(page)).toBeFocused();
+  await expect(diagramNameField(page)).toBeFocused();
   await page.evaluate(() => {
     const seen: string[] = [];
 
@@ -316,7 +296,7 @@ test('S-2: составной ввод не обрывается сменой с
   await opened(page, DIAGRAM_TWO);
   await pause(page, 300);
   await cdp.send('Input.insertText', { text: '漢' });
-  await expect(field(page)).toHaveValue('漢');
+  await expect(diagramNameField(page)).toHaveValue('漢');
   expect(
     await page.evaluate(() => (window as never as { __events__: string[] }).__events__),
   ).toEqual(['compositionstart', 'compositionend']);
@@ -359,18 +339,18 @@ test.describe('S-3: вопрос об удалении стоит до отве�
       await start(page, { total: 4 });
       await begin(page);
       await trash(page, whose);
-      await expect(dialogs(page)).toHaveCount(1);
+      await expect(anyDialog(page)).toHaveCount(1);
       await expect.poll(() => focusInDialog(page)).toBe(true);
       expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
       await release(page);
       await opened(page, DIAGRAM_TWO);
       await pause(page, 300);
-      await expect(dialogs(page)).toHaveCount(1);
-      await expect(dialogs(page)).toContainText(whose);
+      await expect(anyDialog(page)).toHaveCount(1);
+      await expect(anyDialog(page)).toContainText(whose);
       expect(await focusInDialog(page)).toBe(true);
       await slow(page, 0);
       await answerDelete(page, reply);
-      await expect(dialogs(page)).toHaveCount(0);
+      await expect(anyDialog(page)).toHaveCount(0);
       await settled(page, list);
       await opened(page, open);
       await pause(page, 200);
@@ -384,7 +364,7 @@ test.describe('S-3: вопрос об удалении стоит до отве�
 
 async function beginDoomedSwitch(page: Page, how: string): Promise<void> {
   if (how !== 'refuse') {
-    await spoil(page, DIAGRAM_TWO);
+    await spoilSchemaFile(page, DIAGRAM_TWO);
   }
 
   if (how === 'choose') {
@@ -422,7 +402,7 @@ async function expectBegunFinished(page: Page, begun: string, left: string[]): P
     );
     expect(await writesOf(page, file)).toBe(1);
   } else {
-    await expect(dialogs(page)).toContainText(FLOW_THREE);
+    await expect(anyDialog(page)).toContainText(FLOW_THREE);
     expect(await focusInDialog(page)).toBe(true);
     await answerDelete(page, 'Delete');
     await settled(page, [DIAGRAM_TWO, FLOW_FOUR]);
@@ -471,10 +451,6 @@ async function twoSheets(page: Page) {
   await choose(page, DIAGRAM_ONE);
   await opened(page, DIAGRAM_ONE);
   await expect(nodes(page)).toHaveCount(2);
-}
-
-function pressExport(page: Page) {
-  return byTestId(page, 'btn-export').click();
 }
 
 type Count = () => Promise<number>;
@@ -562,7 +538,7 @@ test.describe('S-5: «Экспорт», нажатый во время смен�
       await twoSheets(page);
 
       if (fault === 'spoil') {
-        await spoil(page, DIAGRAM_TWO);
+        await spoilSchemaFile(page, DIAGRAM_TWO);
       }
 
       await begin(page);
@@ -609,7 +585,7 @@ test.describe('S-5: «Экспорт», нажатый во время смен�
 
     await expectNoWindowWhileDeleting(page, windows);
     await pressPlus(page);
-    await expect(field(page)).toBeFocused();
+    await expect(diagramNameField(page)).toBeFocused();
     await page.keyboard.type('New');
     await page.keyboard.press('Enter');
     await expect.poll(() => onDisk(page)).toEqual(['New']);
@@ -766,7 +742,7 @@ test.describe('S-11: начатое после выбора схемы её от
       await pause(page, 500);
 
       if (what === 'trash') {
-        await expect(dialogs(page)).toContainText(FLOW_THREE);
+        await expect(anyDialog(page)).toContainText(FLOW_THREE);
         expect(await focusInDialog(page)).toBe(true);
       } else {
         expect(await caret(page)).toEqual(['abc', 3, 3, true]);
@@ -785,7 +761,7 @@ test.describe('S-12: подтверждённое во время чужой о�
       'удаление W, «+»',
       async (page) => {
         await hold(page);
-        await confirmTrash(page, FLOW_THREE);
+        await confirmDelete(page, FLOW_THREE);
         await waitParked(page);
       },
       null,
@@ -816,23 +792,23 @@ test.describe('S-12: подтверждённое во время чужой о�
       await page.keyboard.type('New');
       await page.keyboard.press('Enter');
       await pause(page, 100);
-      await expect(field(page)).toHaveValue('New');
+      await expect(diagramNameField(page)).toHaveValue('New');
 
       if (what !== null) {
-        await expect(field(page)).toBeDisabled();
+        await expect(diagramNameField(page)).toBeDisabled();
         const file = await fileOf(page, what);
 
         expect(await namesEver(page)).not.toContain('New');
         await release(page);
         await settled(page, list);
         await opened(page, open);
-        await expect(field(page)).toHaveCount(0);
+        await expect(diagramNameField(page)).toHaveCount(0);
         expect(await writesOf(page, file)).toBe(1);
 
         return;
       }
 
-      await expect(field(page)).toBeEnabled();
+      await expect(diagramNameField(page)).toBeEnabled();
       await release(page);
       await expect(page.locator('main [inert]')).toHaveCount(0);
       await pause(page, 700);
@@ -842,7 +818,7 @@ test.describe('S-12: подтверждённое во время чужой о�
       await page.keyboard.press('Enter');
       await settled(page, list);
       await opened(page, open);
-      await expect(field(page)).toHaveCount(0);
+      await expect(diagramNameField(page)).toHaveCount(0);
     });
   }
 });
@@ -858,13 +834,13 @@ test.describe('S-13: после выбора схемы фокус на её с�
   const press: Record<string, Begin> = {
     мышью: (page) => choose(page, FAR),
     Enter: async (page) => {
-      await row(page, FAR).evaluate((element) =>
+      await schemaRow(page, FAR).evaluate((element) =>
         (element as HTMLElement).focus({ preventScroll: true }),
       );
       await page.keyboard.press('Enter');
     },
     'удержанным Enter': async (page) => {
-      await row(page, FAR).evaluate((element) =>
+      await schemaRow(page, FAR).evaluate((element) =>
         (element as HTMLElement).focus({ preventScroll: true }),
       );
       await page.keyboard.down('Enter');
@@ -890,7 +866,7 @@ test.describe('S-13: после выбора схемы фокус на её с�
   ];
 
   async function scrollToRow(page: Page, shown: 'whole' | 'half'): Promise<number> {
-    await row(page, FAR).evaluate((element, isHalf) => {
+    await schemaRow(page, FAR).evaluate((element, isHalf) => {
       const box = document.querySelector('aside')!;
       const gap = () => element.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
 
@@ -901,7 +877,7 @@ test.describe('S-13: после выбора схемы фокус на её с�
     expect(top).toBeGreaterThan(0);
 
     if (shown === 'half') {
-      const cut = await row(page, FAR).evaluate(
+      const cut = await schemaRow(page, FAR).evaluate(
         (element) =>
           (element.getBoundingClientRect().bottom -
             document.querySelector('aside')!.getBoundingClientRect().bottom) /
@@ -923,7 +899,7 @@ test.describe('S-13: после выбора схемы фокус на её с�
     }
 
     // A click on the visible upper third: Playwright's own click would scroll the row to the middle.
-    const box = (await row(page, FAR).boundingBox())!;
+    const box = (await schemaRow(page, FAR).boundingBox())!;
 
     if (how === 'щелчком без фокуса') {
       await noFocusNext(page);
@@ -1003,13 +979,13 @@ test.describe('S-14: фокус прочих действий, палитра к
       await page.keyboard.press('Enter');
       await opened(page, 'New');
       await expectFocusSettled(page, 'btn-back');
-      await confirmTrash(page, 'New');
+      await confirmDelete(page, 'New');
       await opened(page, DIAGRAM_TWO);
       await expectFocusSettled(page, `row ${DIAGRAM_TWO}`);
-      await confirmTrash(page, DIAGRAM_ONE);
+      await confirmDelete(page, DIAGRAM_ONE);
       await expect.poll(() => onDisk(page)).toEqual([DIAGRAM_TWO]);
       await expectFocusSettled(page, `row ${DIAGRAM_TWO}`);
-      await confirmTrash(page, DIAGRAM_TWO);
+      await confirmDelete(page, DIAGRAM_TWO);
       await opened(page, '');
       await expect.poll(() => onDisk(page)).toEqual([]);
       await expectFocusSettled(page, 'create-schema');

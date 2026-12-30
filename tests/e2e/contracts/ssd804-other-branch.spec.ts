@@ -11,8 +11,12 @@ import {
   putOnDisk,
   serveBuilt,
 } from '@tests/e2e/platform/support';
-import { alerts, expectState, schemaItem, byTestId } from '@tests/e2e/save/support';
+import { expectState, schemaItem, byTestId } from '@tests/e2e/save/support';
+import type { FileTexts } from '@/storage/testing/file-texts';
+import type { SchemaTableRow } from '@tests/e2e/shared/types';
+import { alertOf } from '@tests/e2e/shared/locators';
 import { enterContracts, selectEdge } from './support/world';
+import { contractsView } from './support/rows';
 
 const DIR = '/home/user/Documents/singularity-system-design/shop';
 const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
@@ -68,13 +72,11 @@ const texts = {
   },
 } satisfies Record<Language, object>;
 
-type Files = Record<string, string>;
-type Row = [id: string, name: string, file: string];
-const ORDERS: Row = ['sch_o', 'Orders', 'schemas/orders.json'];
-const OF_SCHEMA_F: Row = ['sch_f', 'Billing', 'schemas/billing.json'];
-const OF_SCHEMA_M: Row = ['sch_m', 'Billing', 'schemas/billing.json'];
+const ORDERS: SchemaTableRow = ['sch_o', 'Orders', 'schemas/orders.json'];
+const OF_SCHEMA_F: SchemaTableRow = ['sch_f', 'Billing', 'schemas/billing.json'];
+const OF_SCHEMA_M: SchemaTableRow = ['sch_m', 'Billing', 'schemas/billing.json'];
 
-function manifest(rows: Row[]) {
+function manifest(rows: SchemaTableRow[]) {
   return JSON.stringify({
     formatVersion: 1,
     id: 'prj_shop',
@@ -149,7 +151,7 @@ const BRANCH = {
     ...orders,
     [SHEET]: sheet('sch_m', 'Billing'),
   },
-} satisfies Record<string, Files>;
+} satisfies Record<string, FileTexts>;
 
 type Fake = Window & {
   __FAKE_TAURI__: { put(path: string, text: string): void };
@@ -163,7 +165,7 @@ test.beforeAll(async () => {
   built = await buildPage();
 });
 
-async function files(page: Page): Promise<Files> {
+async function files(page: Page): Promise<FileTexts> {
   return Object.fromEntries(
     Object.entries(await diskFiles(page)).filter(([key]) => key.startsWith(DIR)),
   );
@@ -186,7 +188,7 @@ async function removeFromDisk(page: Page, path: string): Promise<void> {
 }
 
 async function checkout(page: Page, branch: keyof typeof BRANCH): Promise<void> {
-  const tracked: Files = BRANCH[branch];
+  const tracked: FileTexts = BRANCH[branch];
 
   const isSheetUntracked = !(SHEET in tracked);
 
@@ -199,7 +201,7 @@ async function checkout(page: Page, branch: keyof typeof BRANCH): Promise<void> 
   }
 }
 
-async function start(page: Page, disk: Files, language: Language = 'ru'): Promise<void> {
+async function start(page: Page, disk: FileTexts, language: Language = 'ru'): Promise<void> {
   await serveBuilt(page, built);
   await fakeTauri(page);
   await page.addInitScript(
@@ -232,12 +234,11 @@ async function leave(page: Page): Promise<void> {
   await expect(byTestId(page, 'project-row').filter({ hasText: 'Shop' })).toHaveCount(1);
 }
 
-function view(page: Page) {
-  return byTestId(page, 'contracts-view');
-}
-
 async function addContract(page: Page, language: Language, path: string): Promise<void> {
-  await view(page).getByRole('button', { name: texts[language].add, exact: true }).first().click();
+  await contractsView(page)
+    .getByRole('button', { name: texts[language].add, exact: true })
+    .first()
+    .click();
   await page.getByRole('textbox', { name: texts[language].path, exact: true }).fill(path);
   await expect
     .poll(async () => (await files(page))[PLACE] ?? '', { timeout: 10_000 })
@@ -330,8 +331,8 @@ for (const language of LANGUAGES) {
     await openSchema(page, 'Billing', 'Web sch_m');
     await selectEdge(page, 'Web sch_m', 'Ledger');
     await enterContracts(page);
-    await expect(view(page)).toContainText(texts[language].empty);
-    await expect(alerts(page)).toHaveCount(0);
+    await expect(contractsView(page)).toContainText(texts[language].empty);
+    await expect(alertOf(page)).toHaveCount(0);
     expect(await copies(page)).toEqual([]);
 
     await addContract(page, language, '/mine');
@@ -351,8 +352,10 @@ for (const language of LANGUAGES) {
       .toContain('/mine/again');
     await expectState(page, 'saved', 10_000);
     await expect(page.getByText(copy)).toHaveCount(0);
-    await view(page).getByRole('button', { name: texts[language].toList, exact: true }).click();
-    await view(page)
+    await contractsView(page)
+      .getByRole('button', { name: texts[language].toList, exact: true })
+      .click();
+    await contractsView(page)
       .getByRole('button', { name: texts[language].toSchema, exact: true })
       .first()
       .click();
@@ -386,9 +389,9 @@ for (const language of LANGUAGES) {
     await openSchema(page, 'Billing', `Web ${id}`);
     await selectEdge(page, `Web ${id}`, 'Ledger');
     await enterContracts(page);
-    await expect(view(page)).toContainText(texts[language].empty);
+    await expect(contractsView(page)).toContainText(texts[language].empty);
     await expect(byTestId(page, 'contract-row')).toHaveCount(0);
-    await view(page)
+    await contractsView(page)
       .getByRole('button', { name: texts[language].toSchema, exact: true })
       .first()
       .click();
@@ -411,8 +414,11 @@ test('S-18 вид контрактов открыли и вернулись к �
   await openSchema(page, 'Billing', 'Web sch_m');
   await selectEdge(page, 'Web sch_m', 'Ledger');
   await enterContracts(page);
-  await expect(view(page)).toContainText(texts.ru.empty);
-  await view(page).getByRole('button', { name: texts.ru.toSchema, exact: true }).first().click();
+  await expect(contractsView(page)).toContainText(texts.ru.empty);
+  await contractsView(page)
+    .getByRole('button', { name: texts.ru.toSchema, exact: true })
+    .first()
+    .click();
   await byTestId(page, 'canvas-node').filter({ hasText: 'Web sch_m' }).click();
   await page.keyboard.press('ArrowRight');
   await expect

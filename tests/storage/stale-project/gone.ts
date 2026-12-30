@@ -3,6 +3,7 @@ import { shop } from '@tests/storage/other-branch/support';
 import type { Kind } from '@tests/storage/other-branch/support';
 import type { Seed, World } from './support';
 import { schemaOf, toJsonText } from './support';
+import { dropEntries } from './edits';
 
 export { KINDS, cleanup } from '@tests/storage/other-branch/support';
 export type { Kind } from '@tests/storage/other-branch/support';
@@ -25,13 +26,9 @@ export function createWorld(
   return shop(kind, seeds);
 }
 
-export function dropEntry(world: World, ...gone: Seed[]): Promise<void> {
-  return world.edit((all) => all.filter((entry) => !gone.some((one) => one.id === entry.id)));
-}
-
 /** "Removed": the entry and the file of the sheet; the contracts, not committed as a rule, stay. */
 export async function take(world: World, ...gone: Seed[]): Promise<void> {
-  await dropEntry(world, ...gone);
+  await dropEntries(world, ...gone);
 
   for (const one of gone) {
     await world.remove(one.file);

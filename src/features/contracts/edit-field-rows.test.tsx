@@ -1,7 +1,8 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createEdge, http, mount, newStore, createNode, rowButton } from './test-support';
+import { createNode } from '@/model/fixtures-graph';
+import { createEdge, http, mount, newStore, rowButton } from './test-support';
 
 afterEach(cleanup);
 

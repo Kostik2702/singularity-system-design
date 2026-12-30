@@ -4,8 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { loadContracts, openProject } from '@/storage/projects';
+import { FIRST_DAY } from '@/storage/testing/clock';
 import {
-  T0,
   Tap,
   SCHEMA_X,
   SCHEMA_Z,
@@ -17,6 +17,8 @@ import {
   toJsonText,
 } from './support';
 import type { Window, World } from './support';
+import { callsOfWindow, backupCopies } from './observe';
+import { dropSchemaXEntry } from './edits';
 
 const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
 const CONTRACTS_PATH_Z = 'schemas/z.contracts.json';
@@ -25,20 +27,8 @@ const GONE = toJsonText(contractsOf('sch_gone', '/of/gone'));
 const NEWER = toJsonText({ ...contractsOf('sch_gone'), formatVersion: 99 });
 const MARKS = '<<<<<<< HEAD\n{"schemaId": "sch_x"}\n=======\n{}\n>>>>>>> theirs\n';
 
-function dropX(world: World) {
-  return world.edit((all) => all.filter((listedEntry) => listedEntry.id !== SCHEMA_X.id));
-}
-
-async function copies(world: World) {
-  return (await world.names()).filter((name) => name.endsWith('.bak.json'));
-}
-
-function calls(world: World, one: Window) {
-  return one.storage.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`);
-}
-
 function times(world: World, one: Window, line: string) {
-  return calls(world, one).filter((call) => call === line).length;
+  return callsOfWindow(world, one).filter((call) => call === line).length;
 }
 
 /** Right after the contracts of X were written in the pass number `pass`. */
@@ -79,7 +69,7 @@ describe('S-29 the contracts are erased right after the write: the save puts the
       {
         isGoneBefore: false,
         act: async (world) => {
-          await dropX(world);
+          await dropSchemaXEntry(world);
           await world.remove(CONTRACTS_PATH_X);
         },
         more: [],
@@ -90,7 +80,7 @@ describe('S-29 the contracts are erased right after the write: the save puts the
       {
         isGoneBefore: false,
         act: async (world) => {
-          await dropX(world);
+          await dropSchemaXEntry(world);
           await world.move(CONTRACTS_PATH_X, BACKUP);
         },
         more: [BACKUP],
@@ -104,7 +94,7 @@ describe('S-29 the contracts are erased right after the write: the save puts the
     const { world, one, first } = await start();
 
     if (isGoneBefore) {
-      await dropX(world);
+      await dropSchemaXEntry(world);
     }
 
     let kept: Record<string, string | undefined> = {};
@@ -130,7 +120,7 @@ describe('S-29 the contracts are erased right after the write: the save puts the
       part(first, [SCHEMA_X.file, SCHEMA_Z.file, CONTRACTS_PATH_Z]),
     );
     expect(part(after, more)).toEqual(kept);
-    expect(await copies(world)).toEqual(more.map((name) => name.slice('schemas/'.length)));
+    expect(await backupCopies(world)).toEqual(more.map((name) => name.slice('schemas/'.length)));
     expect((await world.entries()).find((listedEntry) => listedEntry.id === SCHEMA_Z.id)).toEqual({
       id: SCHEMA_Z.id,
       file: SCHEMA_Z.file,
@@ -154,7 +144,7 @@ describe('S-30 "Start over" under the same interference: an empty file and one c
 
     await world.put(CONTRACTS_PATH_X, BROKEN);
     afterWrite(one, async () => {
-      await dropX(world);
+      await dropSchemaXEntry(world);
 
       if (there === null) {
         await world.remove(CONTRACTS_PATH_X);
@@ -163,7 +153,7 @@ describe('S-30 "Start over" under the same interference: an empty file and one c
       }
     });
     const result = await one.startOver(SCHEMA_X.id, CONTRACTS_PATH_X);
-    const all = await copies(world);
+    const all = await backupCopies(world);
 
     expect(all).toHaveLength(1);
     expect(await world.get(`schemas/${all[0]!}`)).toBe(BROKEN);
@@ -189,13 +179,13 @@ describe('S-30 "Start over" under the same interference: an empty file and one c
 
     await world.put(CONTRACTS_PATH_X, BROKEN);
     afterWrite(one, async () => {
-      await dropX(world);
+      await dropSchemaXEntry(world);
       await world.put(CONTRACTS_PATH_X, MARKS);
     });
     const result = await one.startOver(SCHEMA_X.id, CONTRACTS_PATH_X);
 
     expect(result.ok).toBe(true);
-    const all = await copies(world);
+    const all = await backupCopies(world);
     const texts = await Promise.all(all.map((name) => world.get(`schemas/${name}`)));
 
     expect([...texts].sort()).toEqual([BROKEN, MARKS].sort());
@@ -214,7 +204,7 @@ describe('S-30 "Start over" under the same interference: an empty file and one c
       afterWrite(
         one,
         async () => {
-          await dropX(world);
+          await dropSchemaXEntry(world);
           await world.remove(CONTRACTS_PATH_X);
         },
         pass,
@@ -231,7 +221,7 @@ describe('S-30 "Start over" under the same interference: an empty file and one c
     expect(await world.fileOf(SCHEMA_X.id)).toBeUndefined();
     expect(await world.has(CONTRACTS_PATH_X)).toBe(false);
     expect(times(world, one, `writeText ${CONTRACTS_PATH_X}`)).toBe(2);
-    expect(await copies(world)).toHaveLength(1);
+    expect(await backupCopies(world)).toHaveLength(1);
   });
 });
 
@@ -252,11 +242,11 @@ describe('S-32 another file is at the contracts path by the repeat', () => {
     const { world, one, first } = await start();
 
     afterWrite(one, async () => {
-      await dropX(world);
+      await dropSchemaXEntry(world);
       await world.put(CONTRACTS_PATH_X, there);
     });
     const result = await one.contracts(SCHEMA_X.id, '/edit');
-    const all = await copies(world);
+    const all = await backupCopies(world);
 
     return { world, result, all, first };
   }
@@ -302,7 +292,7 @@ describe('S-32 another file is at the contracts path by the repeat', () => {
 
       await world.remove(CONTRACTS_PATH_X);
       afterWrite(one, async () => {
-        await dropX(world);
+        await dropSchemaXEntry(world);
         await world.put(CONTRACTS_PATH_X, there);
       });
       const result = await one.contracts(SCHEMA_X.id, '/edit', base);
@@ -342,9 +332,9 @@ describe('S-35 the check costs one read, and only when the entry comes back', ()
   ];
   const write = (one: Window) => one.contracts(SCHEMA_X.id, '/edit');
   const over = (one: Window) => one.startOver(SCHEMA_X.id, CONTRACTS_PATH_X);
-  const gone = (world: World) => dropX(world);
+  const gone = (world: World) => dropSchemaXEntry(world);
   const unread = async (world: World, one: Window) => {
-    await dropX(world);
+    await dropSchemaXEntry(world);
     afterWrite(one, async () => one.storage.break('readBytes', CONTRACTS_PATH_X));
   };
 
@@ -383,7 +373,7 @@ describe('S-35 the check costs one read, and only when the entry comes back', ()
     await arrange(world, one);
     expect(await act(one)).toMatchObject({ ok: true });
     expect(await world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
-    expect(calls(world, one)).toEqual(expected);
+    expect(callsOfWindow(world, one)).toEqual(expected);
     expect(times(world, one, `writeText ${CONTRACTS_PATH_X}`)).toBe(1);
   });
 });
@@ -401,7 +391,7 @@ async function isMarked(world: World, mark: string): Promise<boolean> {
 
 describe('the answer of a repeat says what lies on the disk (`written`)', () => {
   const lose = async (world: World) => {
-    await dropX(world);
+    await dropSchemaXEntry(world);
 
     const isThere = await world.has(CONTRACTS_PATH_X);
 
@@ -510,7 +500,7 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
 
       expect(next).toMatchObject({ ok: true });
       expect(await readAnew(world)).toBe('/later');
-      expect(await copies(world)).toHaveLength(mark === '/edit' ? 0 : 1);
+      expect(await backupCopies(world)).toHaveLength(mark === '/edit' ? 0 : 1);
     },
   );
 });
@@ -527,7 +517,7 @@ describe('base `unsure` reads the place before the write', () => {
 
     if (code === 'copied') {
       expect(result).toMatchObject({ ok: true });
-      const all = await copies(world);
+      const all = await backupCopies(world);
 
       expect(await Promise.all(all.map((name) => world.get(`schemas/${name}`)))).toEqual([there]);
       expect(await readAnew(world)).toBe('/edit');
@@ -542,7 +532,7 @@ describe('base `unsure` reads the place before the write', () => {
 
     await world.remove(CONTRACTS_PATH_X);
     expect(await one.contracts(SCHEMA_X.id, '/edit', UNSURE)).toMatchObject({ ok: true });
-    expect(await copies(world)).toEqual([]);
+    expect(await backupCopies(world)).toEqual([]);
   });
 
   it('the place cannot be read: refused, nothing is written', async () => {
@@ -588,7 +578,7 @@ describe('base `unsure` reads the place before the write', () => {
         expect(await world.get(MOVED_CONTRACTS)).toBe(there);
       }
 
-      expect(await copies(world)).toHaveLength(code === 'copied' ? 1 : 0);
+      expect(await backupCopies(world)).toHaveLength(code === 'copied' ? 1 : 0);
     }
   });
 });
@@ -653,12 +643,12 @@ it('the date of the entry that came back is the one of the write, its name the o
   const { world, one } = await start();
 
   afterWrite(one, async () => {
-    await dropX(world);
+    await dropSchemaXEntry(world);
     await world.remove(CONTRACTS_PATH_X);
   });
   ok(await one.contracts(SCHEMA_X.id, '/edit'));
   const entry = (await world.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id)!;
 
   expect(entry.updatedAt).toBe('2026-12-25T10:00:00.000Z');
-  expect(entry.updatedAt).not.toBe(T0);
+  expect(entry.updatedAt).not.toBe(FIRST_DAY);
 });

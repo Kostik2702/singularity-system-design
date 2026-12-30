@@ -3,7 +3,6 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
-import type { ContractsFrameParts } from '@/common/types/features/contracts/contracts-screen';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
 import type { SchemaEdge, SchemaNode } from '@/common/types/model/schema/schema';
@@ -11,6 +10,8 @@ import { createEditorStore } from '@/editor';
 import { ContractsScreen } from '@/features/contracts';
 import { ensureContractsNamespace, initI18n } from '@/i18n';
 import { docOf, http, createWorld, type World } from '@tests/editor/session-contracts/support';
+import { createNode, createEdgeBetween } from '@/model/fixtures-graph';
+import { frame } from '@/features/contracts/test-support';
 
 beforeAll(async () => {
   initI18n('ru');
@@ -21,16 +22,6 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
-
-function frame({ trail, content, status }: ContractsFrameParts) {
-  return (
-    <div>
-      <nav aria-label="trail">{trail.map((crumb) => crumb.label).join(' / ')}</nav>
-      <div role="status">{status}</div>
-      {content}
-    </div>
-  );
-}
 
 const E1: ContractSelection = { kind: 'edge', edgeId: 'e1' };
 
@@ -100,24 +91,6 @@ function readyStore(
   } as never);
 
   return store;
-}
-
-function node(id: string, type: string, name: string): SchemaNode {
-  return { id, type, name };
-}
-
-interface Ends {
-  from: string;
-  to: string;
-}
-
-function edge(id: string, type: string, { from, to }: Ends): SchemaEdge {
-  return {
-    id,
-    type,
-    from: { node: from },
-    to: { node: to },
-  };
 }
 
 /** The panel of the block: the nearest ancestor of the heading that holds the text and the buttons. */
@@ -379,7 +352,7 @@ describe('loading (ux.md §2.5): placeholder only after 150 ms, aria-busy, then 
   });
 });
 
-const TWO_SIDES = [node('a', 'service', 'Клиент'), node('b', 'service', 'Сервер')];
+const TWO_SIDES = [createNode('a', 'service', 'Клиент'), createNode('b', 'service', 'Сервер')];
 const FORMS: { form: string; contract: Contract; parts: string[] }[] = [
   {
     form: 'http',
@@ -444,7 +417,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
   it.each(FORMS)(
     '$form: a list with one row whose accessible name carries the signature',
     async ({ form, contract, parts }) => {
-      const store = readyStore(TWO_SIDES, [edge('e1', form, { from: 'a', to: 'b' })], {
+      const store = readyStore(TWO_SIDES, [createEdgeBetween('e1', form, { from: 'a', to: 'b' })], {
         e1: [contract],
       });
 
@@ -465,7 +438,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
   );
 
   it('FR-121: the http row name is the visible text in a row (title, signature, status tags), then the full responses and errors (typed by hand)', async () => {
-    const store = readyStore(TWO_SIDES, [edge('e1', 'http', { from: 'a', to: 'b' })], {
+    const store = readyStore(TWO_SIDES, [createEdgeBetween('e1', 'http', { from: 'a', to: 'b' })], {
       e1: [FORMS[0]!.contract],
     });
 
@@ -485,7 +458,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
 
   it('FR-121: more than six status tags - the name carries the visible «+N» after the shown tags, then the full lists', async () => {
     const statuses = [200, 201, 202, 203, 204, 205, 400, 401];
-    const store = readyStore(TWO_SIDES, [edge('e1', 'http', { from: 'a', to: 'b' })], {
+    const store = readyStore(TWO_SIDES, [createEdgeBetween('e1', 'http', { from: 'a', to: 'b' })], {
       e1: [
         {
           ...FORMS[0]!.contract,
@@ -508,7 +481,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
 
   it('FR-119 / FR-121: a row opens the detail with focus on its heading; Esc goes back with focus on the row', async () => {
     const user = userEvent.setup();
-    const store = readyStore(TWO_SIDES, [edge('e1', 'http', { from: 'a', to: 'b' })], {
+    const store = readyStore(TWO_SIDES, [createEdgeBetween('e1', 'http', { from: 'a', to: 'b' })], {
       e1: [FORMS[0]!.contract, { ...http('c2'), title: 'Обновление токена' } as Contract],
     });
 
@@ -540,8 +513,15 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
         direction: 'forward',
       }) as Contract;
     const store = readyStore(
-      [node('s', 'service', 'Заказы'), node('q', 'queue', 'Шина'), node('t', 'service', 'Оплата')],
-      [edge('e1', 'async', { from: 's', to: 'q' }), edge('e2', 'async', { from: 'q', to: 't' })],
+      [
+        createNode('s', 'service', 'Заказы'),
+        createNode('q', 'queue', 'Шина'),
+        createNode('t', 'service', 'Оплата'),
+      ],
+      [
+        createEdgeBetween('e1', 'async', { from: 's', to: 'q' }),
+        createEdgeBetween('e2', 'async', { from: 'q', to: 't' }),
+      ],
       { e1: [message('m1')], e2: [message('m2')] },
     );
     const { onSelectionChange } = mountStore(store, {

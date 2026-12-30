@@ -11,9 +11,9 @@ import { initI18n } from '@/i18n';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
-
-type Raw = Record<string, unknown>;
-type Edges = Record<string, unknown[]>;
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import type { RawEdgeLists } from '@/model/fixtures-contracts';
+import { createNode, createEdgeBetween } from '@/model/fixtures-graph';
 
 const LABELS: MarkdownLabels = {
   nodes: 'Узлы',
@@ -23,19 +23,6 @@ const LABELS: MarkdownLabels = {
   fields: {},
 };
 
-function createNode(id: string, type: string, name: string) {
-  return { id, type, name };
-}
-
-function createEdge(id: string, type: string, { from, to }: { from: string; to: string }) {
-  return {
-    id,
-    type,
-    from: { node: from },
-    to: { node: to },
-  };
-}
-
 const NODES = [
   createNode('web', 'client', 'Web App'),
   createNode('auth', 'service', 'Auth Service'),
@@ -44,9 +31,9 @@ const NODES = [
   createNode('bill', 'service', 'Billing'),
 ];
 const EDGES = [
-  createEdge('login', 'http', { from: 'web', to: 'auth' }),
-  createEdge('pub', 'async', { from: 'order', to: 'q' }),
-  createEdge('sub', 'async', { from: 'q', to: 'bill' }),
+  createEdgeBetween('login', 'http', { from: 'web', to: 'auth' }),
+  createEdgeBetween('pub', 'async', { from: 'order', to: 'q' }),
+  createEdgeBetween('sub', 'async', { from: 'q', to: 'bill' }),
 ];
 
 beforeAll(() => initI18n('ru'));
@@ -55,7 +42,7 @@ beforeAll(() => initI18n('ru'));
  * The contracts section of the exported spec, cut into blocks. The project has two schemas with the same contracts: the
  * open one lends its document, the other is read from disk, and their texts must be equal.
  */
-async function exported(edges: Edges): Promise<string[]> {
+async function exported(edges: RawEdgeLists): Promise<string[]> {
   const storage = new MemoryStorage();
   let project = unwrap(await createProject(storage, { root: '/p', name: 'Shop' }));
   const schemas: SchemaFile[] = [];
@@ -146,7 +133,7 @@ const RESPONSE_BLOCKS = [
 const HEAD = '#### Старый вход (незнакомая форма)';
 const NEW = '#### Новый контракт (незнакомая форма)';
 
-function soap(extra: Raw = {}): Raw {
+function soap(extra: RawRecord = {}): RawRecord {
   return {
     id: 'c1',
     form: 'soap',
@@ -157,7 +144,7 @@ function soap(extra: Raw = {}): Raw {
   };
 }
 
-function http(extra: Raw = {}): Raw {
+function http(extra: RawRecord = {}): RawRecord {
   return {
     id: 'h1',
     form: 'http',
@@ -183,7 +170,7 @@ describe('SSD-806: a contract of an edge', () => {
     ]);
   });
 
-  it.each<[string, Raw]>([
+  it.each<[string, RawRecord]>([
     ['the request body is a text', { body: 'текст' }],
     ['the code of a response is a text', { responses: [{ id: 'r', status: '200' }] }],
     ['the form is the number 5', { form: 5 }],
@@ -220,7 +207,7 @@ describe('SSD-806: a contract of an edge', () => {
     expect(at < 0 ? [] : known.slice(at)).toEqual(expected);
   });
 
-  it.each<[string, Raw, string[]]>([
+  it.each<[string, RawRecord, string[]]>([
     ['only Auth Service', { responsibility: { to: 'Да' } }, ['Auth Service']],
     ['Web App is blank', { responsibility: { from: '  ', to: 'Да' } }, ['Auth Service']],
     ['an empty object', { responsibility: {} }, []],
@@ -239,13 +226,13 @@ describe('SSD-806: a contract of an edge', () => {
   const TEXT = ['**Описание**', 'Есть'];
   const AUTH = RESPONSE_BLOCKS.slice(2);
 
-  it.each<[string, Raw, string[]]>([
-    ...[404, true, null, ['a'], { a: 1 }].map((description): [string, Raw, string[]] => [
+  it.each<[string, RawRecord, string[]]>([
+    ...[404, true, null, ['a'], { a: 1 }].map((description): [string, RawRecord, string[]] => [
       `description ${JSON.stringify(description)}`,
       { description },
       [HEAD, ...RESPONSE_BLOCKS],
     ]),
-    ...['текст', null, 5, ['a', 'b']].map((responsibility): [string, Raw, string[]] => [
+    ...['текст', null, 5, ['a', 'b']].map((responsibility): [string, RawRecord, string[]] => [
       `responsibility ${JSON.stringify(responsibility)}`,
       { responsibility },
       [HEAD, ...TEXT],
@@ -292,7 +279,7 @@ describe('SSD-806: a contract of an edge', () => {
       `{"responsibility":${JSON.stringify({ ...RESPONSE, toString: 'чужой' })}}`,
     ],
   ])('S-7: %s changes nothing', async (_, extra) => {
-    const special = JSON.parse(extra) as Raw;
+    const special = JSON.parse(extra) as RawRecord;
     const contract = soap({ description: 'Есть', responsibility: RESPONSE, ...special });
 
     expect(await onLogin(contract)).toEqual([HEAD, ...TEXT, ...RESPONSE_BLOCKS]);
@@ -309,7 +296,7 @@ describe('SSD-806: a message of a queue', () => {
     '**Содержимое**',
     '| Поле | Тип | Обязательное | Описание |\n| --- | --- | --- | --- |\n| orderId | string | да |  |',
   ];
-  const message = (extra: Raw = {}): Raw => ({
+  const message = (extra: RawRecord = {}): RawRecord => ({
     id: 'm1',
     form: 'async',
     name: 'OrderCreated',
@@ -390,8 +377,8 @@ describe('SSD-806: a message of a queue', () => {
   const BAD = { responsibility: 5 };
 
   interface Damaged {
-    first: Raw;
-    second: Raw;
+    first: RawRecord;
+    second: RawRecord;
     expected: string[];
   }
 
@@ -405,7 +392,7 @@ describe('SSD-806: a message of a queue', () => {
       const blocks = await exported({ pub: [message(first)], sub: [message({ id, ...second })] });
 
       expect(onQueue(blocks)).toEqual(expected);
-      const line = (raw: Raw) => (raw === BAD ? LINK : '[`OrderCreated`](#msg-q-m1)');
+      const line = (raw: RawRecord) => (raw === BAD ? LINK : '[`OrderCreated`](#msg-q-m1)');
 
       expect(onPublish(blocks)).toEqual([`- публикует ${line(first)}`]);
       expect(onSubscribe(blocks)).toEqual([`- читает ${line(second)}`]);
@@ -439,7 +426,7 @@ describe('SSD-806: a message of a queue', () => {
     ]);
   });
 
-  it.each<[string, Raw]>([
+  it.each<[string, RawRecord]>([
     ['an unknown direction', { direction: 'up' }],
     ['no id', { id: undefined }],
   ])('G-7: %s: printed on the edge without a role', async (_, damage) => {

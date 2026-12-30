@@ -14,7 +14,7 @@ import {
   latin,
   createRoom,
   sweepRooms,
-  until,
+  waitUntil,
 } from './orphan-room';
 import type { Room } from './orphan-room';
 
@@ -237,8 +237,8 @@ it('autosave: an edit while the first write is under way is written too, the cop
   await room.enter();
   room.calls.before('writeText', CONTRACTS_PATH_X, () => room.title('second'));
   room.title('first');
-  await until(async () => expect(await room.titles()).toEqual({ e1: ['second'] }));
-  await until(() => expect(room.status()).toBe('saved'));
+  await waitUntil(async () => expect(await room.titles()).toEqual({ e1: ['second'] }));
+  await waitUntil(() => expect(room.status()).toBe('saved'));
   await expectKeptOnce(room, { was: OLD, titles: { e1: ['second'] } });
 });
 
@@ -248,7 +248,7 @@ it('the window closes right after the edit, autosave is on: the copy is there', 
   await room.enter();
   room.title('mine');
   room.session.dispose();
-  await until(async () => expect(await room.titles()).toEqual({ e1: ['mine'] }));
+  await waitUntil(async () => expect(await room.titles()).toEqual({ e1: ['mine'] }));
   expect(await room.copies()).toEqual([OLD]);
 });
 

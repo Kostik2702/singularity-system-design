@@ -11,6 +11,12 @@ import {
   createWorld,
 } from '@tests/editor/session-contracts/support';
 import type { World } from '@tests/editor/session-contracts/support';
+import {
+  saveOpen,
+  saveStatusOf,
+  schemaPathOf,
+  noticeOf,
+} from '@tests/editor/session-contracts/helpers';
 
 /** The contracts of the other branch: a BOM, CRLF, a key the application does not know. */
 function branch(tag: string) {
@@ -23,24 +29,14 @@ function until(check: () => void | Promise<void>) {
   return vi.waitFor(check, { timeout: 5000, interval: 5 });
 }
 
-function status(world: World) {
-  return world.open().persistence.status;
-}
-
-function notice(world: World) {
-  return world.session.getSnapshot().notice;
-}
-
-function pathOf(world: World, name: string) {
-  return world.storage.join(world.project.dir, 'schemas', name);
-}
-
 async function copyNames(world: World) {
   return (await world.names()).filter((name) => name.endsWith('.bak.json')).sort();
 }
 
 async function copies(world: World) {
-  return Promise.all((await copyNames(world)).map((name) => disk(world, pathOf(world, name))));
+  return Promise.all(
+    (await copyNames(world)).map((name) => disk(world, schemaPathOf(world, name))),
+  );
 }
 
 /** Past `readText`, which drops a BOM. */
@@ -52,10 +48,6 @@ async function disk(world: World, path = world.contractsPath) {
 
 function add(world: World, id = 'new_1') {
   return addContract(world, 'e1', http(id, { path: `/${id}` }));
-}
-
-function save(world: World) {
-  return world.open().persistence.save();
 }
 
 /** The ids of the contracts of Alpha on the disk. */
@@ -78,7 +70,7 @@ async function overFileF(options: Parameters<typeof createWorld>[0] = {}): Promi
   const phase = world.phase();
 
   expect(phase.kind === 'ready' && phase.doc.edges).toEqual({});
-  expect(notice(world)).toBeNull();
+  expect(noticeOf(world)).toBeNull();
 
   return world;
 }
@@ -89,19 +81,19 @@ describe('S-8, S-9: a failure of the copy or of the file after it', () => {
 
     world.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
     add(world);
-    await save(world);
-    expect(status(world)).toBe('error');
+    await saveOpen(world);
+    expect(saveStatusOf(world)).toBe('error');
     expect(await disk(world)).toBe(FILE_F);
     expect(await copyNames(world)).toEqual([]);
-    expect(notice(world)).toBeNull();
+    expect(noticeOf(world)).toBeNull();
     expect(world.open().persistence.hasUnsavedChanges()).toBe(true);
-    await save(world);
-    expect(status(world)).toBe('saved');
+    await saveOpen(world);
+    expect(saveStatusOf(world)).toBe('saved');
     expect(await copies(world)).toEqual([FILE_F]);
     expect(await idsOnDisk(world)).toEqual(['new_1']);
-    expect(notice(world)).toEqual({
+    expect(noticeOf(world)).toEqual({
       kind: 'contractsAside',
-      path: pathOf(world, (await copyNames(world))[0]!),
+      path: schemaPathOf(world, (await copyNames(world))[0]!),
       other: 'unknown',
     });
   });
@@ -116,31 +108,31 @@ describe('S-8, S-9: a failure of the copy or of the file after it', () => {
 
       world.storage.failOn('writeText', { match: world.contractsPath });
       add(world);
-      await save(world);
-      expect(status(world)).toBe('error');
+      await saveOpen(world);
+      expect(saveStatusOf(world)).toBe('error');
       expect(await copies(world)).toEqual([FILE_F]);
       expect(await disk(world)).toBe(FILE_F);
-      expect(notice(world)).toBeNull();
+      expect(noticeOf(world)).toBeNull();
       const [first] = await copyNames(world);
 
       if (now !== null) {
         await world.putOutside(now);
       }
 
-      await save(world);
-      expect(status(world)).toBe('saved');
+      await saveOpen(world);
+      expect(saveStatusOf(world)).toBe('saved');
       expect(await copyNames(world)).toHaveLength(count);
       const outside = now === null ? [] : [now];
 
       expect((await copies(world)).sort()).toEqual([FILE_F, ...outside].sort());
       expect(await idsOnDisk(world)).toEqual(['new_1']);
-      const told = notice(world);
+      const told = noticeOf(world);
 
       if (told?.kind !== 'contractsAside') {
         throw new Error(`the message is ${told?.kind}`);
       }
 
-      expect(told.path === pathOf(world, first!)).toBe(now === null);
+      expect(told.path === schemaPathOf(world, first!)).toBe(now === null);
       expect(await disk(world, told.path)).toBe(now ?? FILE_F);
     },
   );
@@ -161,16 +153,16 @@ it('S-11 the contracts and the copy are written, project.json is not: the repeat
     },
   });
   add(world);
-  await save(world);
+  await saveOpen(world);
   expect(isWritten).toBe(true);
-  expect(status(world)).toBe('error');
+  expect(saveStatusOf(world)).toBe('error');
   expect(await copies(world)).toEqual([FILE_F]);
   expect(await idsOnDisk(world)).toEqual(['new_1']);
-  const path = pathOf(world, (await copyNames(world))[0]!);
+  const path = schemaPathOf(world, (await copyNames(world))[0]!);
 
-  expect(notice(world)).toEqual({ kind: 'contractsAside', path, other: 'unknown' });
-  await save(world);
-  expect(status(world)).toBe('saved');
+  expect(noticeOf(world)).toEqual({ kind: 'contractsAside', path, other: 'unknown' });
+  await saveOpen(world);
+  expect(saveStatusOf(world)).toBe('saved');
   expect(await copies(world)).toEqual([FILE_F]);
 });
 
@@ -178,15 +170,15 @@ it('the message comes once: the next writes make neither a copy nor a message', 
   const world = await overFileF();
 
   add(world);
-  await save(world);
-  expect(notice(world)?.kind).toBe('contractsAside');
+  await saveOpen(world);
+  expect(noticeOf(world)?.kind).toBe('contractsAside');
   world.session.report(null);
 
   for (const id of ['new_2', 'new_3']) {
     add(world, id);
-    await save(world);
-    expect(status(world)).toBe('saved');
-    expect(notice(world)).toBeNull();
+    await saveOpen(world);
+    expect(saveStatusOf(world)).toBe('saved');
+    expect(noticeOf(world)).toBeNull();
   }
 
   expect(await copies(world)).toEqual([FILE_F]);
@@ -198,7 +190,7 @@ it('S-16 the user has left for the projects before the copy is written', async (
   const held = world.storage.hold('writeBytes', (path: string) => path.endsWith('.bak.json'));
 
   add(world);
-  const saving = save(world);
+  const saving = saveOpen(world);
 
   await held.reached;
   expect(await copyNames(world)).toEqual([]);
@@ -219,7 +211,7 @@ it('S-16 the user has left for the projects before the copy is written', async (
 describe('S-18 what writes no contracts does not touch the file of F', () => {
   const move = async (world: World) => {
     moveNode(world);
-    await save(world);
+    await saveOpen(world);
   };
 
   it.each<[string, (world: World) => Promise<unknown>]>([
@@ -240,7 +232,7 @@ describe('S-18 what writes no contracts does not touch the file of F', () => {
         expect(
           world.open().store.getState().dispatch({ type: 'reverseEdge', id: 'e1' }),
         ).toMatchObject({ ok: true });
-        await save(world);
+        await saveOpen(world);
       },
     ],
     [
@@ -257,7 +249,7 @@ describe('S-18 what writes no contracts does not touch the file of F', () => {
     const before = (await world.names()).sort();
 
     await act(world);
-    await until(() => expect(status(world)).toBe('saved'));
+    await until(() => expect(saveStatusOf(world)).toBe('saved'));
     world.session.leave();
     await until(() => expect(world.onLeave).toHaveBeenCalledTimes(1));
     expect(await disk(world)).toBe(FILE_F);
@@ -286,12 +278,12 @@ it('S-19 «Start over» over the file of F: one copy, and none by the write afte
   });
   await world.open().contracts.startOver();
   expect(await copies(world)).toEqual([FILE_F]);
-  const path = pathOf(world, (await copyNames(world))[0]!);
+  const path = schemaPathOf(world, (await copyNames(world))[0]!);
 
-  expect(notice(world)).toMatchObject({ path });
+  expect(noticeOf(world)).toMatchObject({ path });
   add(world);
-  await save(world);
-  expect(status(world)).toBe('saved');
+  await saveOpen(world);
+  expect(saveStatusOf(world)).toBe('saved');
   expect(await copies(world)).toEqual([FILE_F]);
   expect(await idsOnDisk(world)).toEqual(['new_1']);
 });

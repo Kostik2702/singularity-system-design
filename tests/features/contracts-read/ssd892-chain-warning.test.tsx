@@ -3,16 +3,17 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import { createEdge, mount, newStore, createNode } from '@/features/contracts/test-support';
+import { createEdge, mount, newStore } from '@/features/contracts/test-support';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { createNode } from '@/model/fixtures-graph';
 
 afterEach(cleanup);
 
-type Extra = Record<string, unknown>;
 let sequenceNumber = 0;
 
 interface MessageBody {
   description: string;
-  extra?: Extra;
+  extra?: RawRecord;
 }
 
 function message(
@@ -54,11 +55,11 @@ function createThirdEdge() {
 const chain = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] } as const;
 
 // e1: forward publishes; e2: backward publishes.
-function firstPublisher(description: string, name = 'OrderCreated', extra: Extra = {}) {
+function firstPublisher(description: string, name = 'OrderCreated', extra: RawRecord = {}) {
   return message(name, 'forward', { description, extra });
 }
 
-function secondPublisher(description: string, name = 'OrderCreated', extra: Extra = {}) {
+function secondPublisher(description: string, name = 'OrderCreated', extra: RawRecord = {}) {
   return message(name, 'backward', { description, extra });
 }
 

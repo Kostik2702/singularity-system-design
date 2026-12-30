@@ -3,7 +3,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { stubSheetDom } from '@/canvas/fixtures-dom';
-import { deferred } from '@/features/app-context/test-support';
+import { deferred, saveStatusState } from '@/features/app-context/test-support';
 import {
   MANIFEST,
   SCHEMA_Q,
@@ -11,13 +11,13 @@ import {
   SCHEMA_X,
   SCHEMA_Y,
   SCHEMA_Z,
-  dropEntry,
   idsOnDisk,
   occupy,
   take,
 } from '@tests/storage/stale-project/gone';
 import { schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Seed } from '@tests/storage/stale-project/support';
+import { dropEntries } from '@tests/storage/stale-project/edits';
 import {
   REMOVED,
   active,
@@ -33,16 +33,15 @@ import {
   move,
   nameField,
   opener,
-  placeOf,
   quiet,
   rename,
   select,
   send,
   shut,
-  state,
   toContracts,
 } from './gone-room';
 import type { Room } from './gone-room';
+import { xOfFirstNode } from './observe';
 
 beforeAll(() => stubSheetDom());
 afterAll(() => {
@@ -92,7 +91,7 @@ describe('S-14 lost schemas that are not open leave the list in silence', () => 
       expect(ids).not.toContain(one.id);
     }
 
-    await waitFor(() => expect(state()).toBe('saved'));
+    await waitFor(() => expect(saveStatusState()).toBe('saved'));
   });
 
   it('Y and Z taken out: the person changes a contract of X, and it is saved', async () => {
@@ -242,7 +241,7 @@ describe('S-16 a schema that is back on the disk is in the list again', () => {
     await select(user, back.name);
     // what is on the sheet is what was put back, and an edit of it goes to the file it is in now
     move();
-    await waitFor(async () => expect(await placeOf(world, back.file)).not.toBe(777));
+    await waitFor(async () => expect(await xOfFirstNode(world, back.file)).not.toBe(777));
     expect(Object.fromEntries(await world.places())[SCHEMA_Y.id]).toBe(back.file);
     expect(active()).toBe(back.name);
     expect(alerts()).toEqual([]);
@@ -252,11 +251,11 @@ describe('S-16 a schema that is back on the disk is in the list again', () => {
 describe('S-17 a schema that is on the disk, or cannot be judged, stays in the list', () => {
   const ROWS: [string, (room: Room) => Promise<unknown>, boolean][] = [
     ['only y.json was erased', ({ world }) => world.remove(SCHEMA_Y.file), true],
-    ['only the entry was removed', ({ world }) => dropEntry(world, SCHEMA_Y), true],
+    ['only the entry was removed', ({ world }) => dropEntries(world, SCHEMA_Y), true],
     [
       'the entry was removed, y.json is damaged',
       async ({ world }) => {
-        await dropEntry(world, SCHEMA_Y);
+        await dropEntries(world, SCHEMA_Y);
         await world.put(SCHEMA_Y.file, 'not json');
       },
       true,
@@ -264,7 +263,7 @@ describe('S-17 a schema that is on the disk, or cannot be judged, stays in the l
     [
       'the entry was removed, y.json cannot be read',
       async ({ world, tap }) => {
-        await dropEntry(world, SCHEMA_Y);
+        await dropEntries(world, SCHEMA_Y);
         tap.break('readBytes', SCHEMA_Y.file);
       },
       true,
@@ -317,7 +316,7 @@ describe('S-18 a row with an open field or question does not go from under the h
       gate.release();
       await gate.promise;
     });
-    await waitFor(() => expect(state()).toBe('saved'));
+    await waitFor(() => expect(saveStatusState()).toBe('saved'));
 
     return { ...room, before: await world.snap() };
   }

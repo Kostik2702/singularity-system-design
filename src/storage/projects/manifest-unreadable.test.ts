@@ -7,6 +7,8 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { serializeContracts, serializeSchema } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage, type StorageOp } from '@/storage/testing/scripted-storage';
+import { FIRST_DAY, LATER_DAY, clockAt } from '@/storage/testing/clock';
+import { createStoredDoc } from '@/storage/testing/contracts-docs';
 import { saveContracts, setAsideContracts } from './contracts';
 import { createProject, createSchema, deleteSchema, renameSchema, saveSchema } from './projects';
 
@@ -18,12 +20,6 @@ const DIR = '/projects/chat-app';
 const MANIFEST = `${DIR}/project.json`;
 const SCHEMAS = `${DIR}/schemas`;
 const CONTRACTS_PATH = `${SCHEMAS}/orders.contracts.json`;
-const T0 = '2026-01-01T00:00:00.000Z';
-const T1 = '2026-12-18T10:20:30.456Z';
-
-function at(iso: string): { now: () => Date } {
-  return { now: () => new Date(iso) };
-}
 
 interface Fixture {
   storage: ScriptedStorage<MemoryStorage>;
@@ -34,20 +30,14 @@ interface Fixture {
 
 async function setup(): Promise<Fixture> {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0)));
+  const created = unwrap(
+    await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY)),
+  );
   const { project, schema } = unwrap(
-    await createSchema({ adapter: storage, project: created }, 'Orders', at(T0)),
+    await createSchema({ adapter: storage, project: created }, 'Orders', clockAt(FIRST_DAY)),
   );
 
   return { storage, project, schema, good: await storage.readText(MANIFEST) };
-}
-
-function docOf(schemaId: string): ContractsFile {
-  return {
-    formatVersion: 1,
-    schemaId,
-    edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: '/a' }] },
-  };
 }
 
 const MUTATIONS: StorageOp[] = ['writeText', 'writeBytes', 'mkdir', 'remove', 'removeEmptyDir'];
@@ -158,7 +148,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
     const before = await snapshot(storage);
     const changed = { ...schema, kind: 'changed' };
 
-    const result = await saveSchema({ adapter: storage, project }, changed, at(T1));
+    const result = await saveSchema({ adapter: storage, project }, changed, clockAt(LATER_DAY));
 
     const error = refusal(result);
 
@@ -183,7 +173,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
     await apply(storage, good);
     const before = await snapshot(storage);
 
-    const result = await createSchema({ adapter: storage, project }, 'Billing', at(T1));
+    const result = await createSchema({ adapter: storage, project }, 'Billing', clockAt(LATER_DAY));
 
     expect(refusal(result)).toEqual(refused);
     expect(await snapshot(storage)).toEqual(before);
@@ -199,7 +189,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
     const result = await renameSchema(
       { adapter: storage, project },
       { schemaId: schema.id, name: 'Orders v2' },
-      at(T1),
+      clockAt(LATER_DAY),
     );
 
     expect(refusal(result)).toEqual(refused);
@@ -213,7 +203,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
     await apply(storage, good);
     const before = await snapshot(storage);
 
-    const result = await deleteSchema({ adapter: storage, project }, schema.id, at(T1));
+    const result = await deleteSchema({ adapter: storage, project }, schema.id, clockAt(LATER_DAY));
 
     expect(refusal(result)).toEqual(refused);
     expect(await snapshot(storage)).toEqual(before);
@@ -226,10 +216,10 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
     const { storage, project, schema, good } = await setup();
 
     // a file of C is on disk: with a base other than `ours` it would be copied aside before the write
-    await storage.writeText(CONTRACTS_PATH, serializeContracts(docOf(schema.id)));
+    await storage.writeText(CONTRACTS_PATH, serializeContracts(createStoredDoc(schema.id)));
     await apply(storage, good);
     const before = await snapshot(storage);
-    const first = docOf(schema.id);
+    const first = createStoredDoc(schema.id);
     const next = {
       ...first,
       edges: { ...first.edges, e_2: [{ id: 'c_2', form: 'http', method: 'POST', path: '/b' }] },
@@ -238,7 +228,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
     const result = await saveContracts(
       { adapter: storage, project },
       { schemaId: schema.id, doc: next, base },
-      at(T1),
+      clockAt(LATER_DAY),
     );
 
     expect(result).toEqual({ ok: false, error: refused, isWritten: false, aside: null });
@@ -253,11 +243,15 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
   it('setAsideContracts: no copy, the file of C keeps its bytes', async () => {
     const { storage, project, schema, good } = await setup();
 
-    await storage.writeText(CONTRACTS_PATH, serializeContracts(docOf(schema.id)));
+    await storage.writeText(CONTRACTS_PATH, serializeContracts(createStoredDoc(schema.id)));
     await apply(storage, good);
     const before = await snapshot(storage);
 
-    const result = await setAsideContracts({ adapter: storage, project }, schema.id, at(T1));
+    const result = await setAsideContracts(
+      { adapter: storage, project },
+      schema.id,
+      clockAt(LATER_DAY),
+    );
 
     expect(result).toEqual({ ok: false, error: refused, isWritten: false, aside: null });
     expect(await snapshot(storage)).toEqual(before);
@@ -272,7 +266,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
         await renameSchema(
           { adapter: storage, project },
           { schemaId: schema.id, name: 'Orders v2' },
-          at(T1),
+          clockAt(LATER_DAY),
         )
       ).ok,
     ).toBe(false);
@@ -284,7 +278,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
       await renameSchema(
         { adapter: storage, project },
         { schemaId: schema.id, name: 'Orders v2' },
-        at(T1),
+        clockAt(LATER_DAY),
       ),
     );
 
@@ -293,11 +287,11 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
       await saveSchema(
         { adapter: storage, project: renamed },
         { ...schema, kind: 'changed' },
-        at(T1),
+        clockAt(LATER_DAY),
       ),
     );
 
-    expect(saved.manifest.schemas[0]!.updatedAt).toBe(T1);
+    expect(saved.manifest.schemas[0]!.updatedAt).toBe(LATER_DAY);
   });
 });
 
@@ -309,7 +303,11 @@ describe('a project.json that can be read or is not there is still written', () 
     await storage.writeText(MANIFEST, withEntries(good, [other]));
 
     const saved = unwrap(
-      await saveSchema({ adapter: storage, project }, { ...schema, kind: 'changed' }, at(T1)),
+      await saveSchema(
+        { adapter: storage, project },
+        { ...schema, kind: 'changed' },
+        clockAt(LATER_DAY),
+      ),
     );
 
     expect(saved.manifest.schemas.map((entry) => entry.id)).toEqual([schema.id, 'sch_other']);
@@ -322,7 +320,11 @@ describe('a project.json that can be read or is not there is still written', () 
     await storage.remove(MANIFEST);
 
     const saved = unwrap(
-      await saveSchema({ adapter: storage, project }, { ...schema, kind: 'changed' }, at(T1)),
+      await saveSchema(
+        { adapter: storage, project },
+        { ...schema, kind: 'changed' },
+        clockAt(LATER_DAY),
+      ),
     );
 
     expect(saved.manifest.schemas.map((entry) => entry.id)).toEqual([schema.id]);
@@ -331,7 +333,9 @@ describe('a project.json that can be read or is not there is still written', () 
 
   it('createProject in a new folder is written', async () => {
     const storage = new ScriptedStorage(new MemoryStorage());
-    const created = unwrap(await createProject(storage, { root: ROOT, name: 'Fresh' }, at(T0)));
+    const created = unwrap(
+      await createProject(storage, { root: ROOT, name: 'Fresh' }, clockAt(FIRST_DAY)),
+    );
 
     expect(JSON.parse(await storage.readText(`${created.dir}/project.json`)).name).toBe('Fresh');
   });
@@ -341,7 +345,9 @@ describe('a project.json that can be read or is not there is still written', () 
 
     await storage.remove(MANIFEST);
 
-    expect(refusal(await createSchema({ adapter: storage, project }, 'Billing', at(T1)))).toEqual({
+    expect(
+      refusal(await createSchema({ adapter: storage, project }, 'Billing', clockAt(LATER_DAY))),
+    ).toEqual({
       code: 'not_found',
       path: MANIFEST,
     });
@@ -364,12 +370,12 @@ describe('the stamp after C (the manifest breaks between the check and the stamp
       return read(path);
     };
 
-    const doc = docOf(schema.id);
+    const doc = createStoredDoc(schema.id);
 
     const result = await saveContracts(
       { adapter: storage, project },
       { schemaId: schema.id, doc, base: { kind: 'absent' } },
-      at(T1),
+      clockAt(LATER_DAY),
     );
 
     expect(result).toEqual({
@@ -405,7 +411,7 @@ describe('renameSchema and the check before its first write', () => {
     const result = await renameSchema(
       { adapter: storage, project },
       { schemaId: schema.id, name: 'Orders v2' },
-      at(T1),
+      clockAt(LATER_DAY),
     );
 
     expect(refusal(result)).toEqual({
@@ -432,7 +438,7 @@ describe('renameSchema and the check before its first write', () => {
     const result = await renameSchema(
       { adapter: storage, project },
       { schemaId: schema.id, name: 'Orders v2' },
-      at(T1),
+      clockAt(LATER_DAY),
     );
 
     expect(refusal(result)).toMatchObject({ code: 'corrupt', path });
@@ -446,7 +452,9 @@ describe('two entries of one file, the one to keep inside it (SSD-796)', () => {
 
     await storage.writeText(MANIFEST, withEntries(good, [{ id: 'sch_d2', file, name: 'D2' }]));
 
-    const created = unwrap(await createSchema({ adapter: storage, project }, 'Billing', at(T1)));
+    const created = unwrap(
+      await createSchema({ adapter: storage, project }, 'Billing', clockAt(LATER_DAY)),
+    );
 
     expect(created.project.manifest.schemas.map((entry) => entry.name)).toEqual([
       'Orders',
@@ -467,7 +475,7 @@ describe('another schema inside the file and a project.json that cannot be read 
       await apply(storage, good);
       storage.log.length = 0;
 
-      const result = await saveSchema({ adapter: storage, project }, schema, at(T1));
+      const result = await saveSchema({ adapter: storage, project }, schema, clockAt(LATER_DAY));
 
       expect(result).toMatchObject({ ok: false, error: { code: 'manifest_unreadable', reason } });
       expect((result as { error: object }).error).not.toHaveProperty('isSchemaWritten');

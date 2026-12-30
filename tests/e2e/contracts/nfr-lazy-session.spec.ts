@@ -2,26 +2,22 @@
 // has a control: the same window of the log holds a write of the schema file.
 import { expect, test, type Page } from '@playwright/test';
 import { edges, nodes, byTestId } from '@tests/e2e/editor/support';
-import { putPair, takeLog, type Placed } from './support/nfr';
+import type { StorageLogEntry } from '@tests/e2e/shared/types';
+import { putPair, takeLog, type Placed, backToFullSheet } from './support/nfr';
 import { hot } from './support/measure';
 
 test.use({ locale: 'en-US' });
 
-interface Entry {
-  op: string;
-  path: string;
-}
-
-function onContractsPath(log: Entry[]) {
+function onContractsPath(log: StorageLogEntry[]) {
   return log.filter((entry) => entry.path.endsWith('.contracts.json'));
 }
 
-function writtenSchemas(log: Entry[], placed: Placed) {
+function writtenSchemas(log: StorageLogEntry[], placed: Placed) {
   return log.filter((entry) => entry.op === 'writeText' && entry.path === placed.schemaPath);
 }
 
-async function untilSchemaSaved(page: Page, placed: Placed): Promise<Entry[]> {
-  const seen: Entry[] = [];
+async function untilSchemaSaved(page: Page, placed: Placed): Promise<StorageLogEntry[]> {
+  const seen: StorageLogEntry[] = [];
 
   await expect
     .poll(
@@ -111,18 +107,13 @@ test('NFR-23 сессия на PERF500-C без входа и экспорта (
   );
 });
 
-async function backToSheet(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Back to schema' }).click();
-  await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });
-}
-
 async function enterHotContracts(page: Page, placed: Placed): Promise<void> {
   await hot(page, placed);
   await byTestId(page, 'contracts-entry').click();
   await expect(byTestId(page, 'contract-row')).toHaveCount(5, { timeout: 30_000 });
 }
 
-async function moveNodeAndSave(page: Page, placed: Placed): Promise<Entry[]> {
+async function moveNodeAndSave(page: Page, placed: Placed): Promise<StorageLogEntry[]> {
   await takeLog(page);
   await moveNode(page, 60);
 
@@ -134,7 +125,7 @@ async function editContract(page: Page, placed: Placed): Promise<void> {
   await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('textbox', { name: 'Behavior', exact: true }).fill('NFR-23 edited');
-  const contractsWrites: Entry[] = [];
+  const contractsWrites: StorageLogEntry[] = [];
 
   await expect
     .poll(
@@ -163,7 +154,7 @@ test('NFR-23 правка листа при загруженных и чисты
   expect(read.some((entry) => entry.op === 'readText' && entry.path === placed.contractsPath)).toBe(
     true,
   );
-  await backToSheet(page);
+  await backToFullSheet(page);
   const after1 = await moveNodeAndSave(page, placed);
 
   expect(
@@ -174,7 +165,7 @@ test('NFR-23 правка листа при загруженных и чисты
   // the file is written and clean, the document is held for undo: still no write
   await enterHotContracts(page, placed);
   await editContract(page, placed);
-  await backToSheet(page);
+  await backToFullSheet(page);
   const after2 = await moveNodeAndSave(page, placed);
 
   console.log(

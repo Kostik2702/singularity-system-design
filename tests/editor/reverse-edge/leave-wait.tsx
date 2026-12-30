@@ -12,11 +12,8 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { makeOldDate } from '@/storage/testing/clock';
 import { CommandsOf, type Commands, type SheetProps } from './leave-wait-commands';
-
-function fixedNow() {
-  return new Date(2020, 0, 2, 12);
-}
 
 const realImmediate = setImmediate;
 
@@ -97,12 +94,14 @@ interface Options {
 export async function stand(options: Options = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project = unwrap(
-    await createProject(storage, { root: '/p', name: 'Chat' }, { now: fixedNow }),
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
   );
   const ids = { alpha: '', beta: '', gamma: '' };
 
   for (const name of ['Alpha', 'Beta', 'Gamma']) {
-    const made = unwrap(await createSchema({ adapter: storage, project }, name, { now: fixedNow }));
+    const made = unwrap(
+      await createSchema({ adapter: storage, project }, name, { now: makeOldDate }),
+    );
 
     ids[name.toLowerCase() as keyof typeof ids] = made.schema.id;
 
@@ -135,7 +134,7 @@ export async function stand(options: Options = {}) {
     });
 
     project = unwrap(
-      await saveSchema({ adapter: storage, project: made.project }, schema, { now: fixedNow }),
+      await saveSchema({ adapter: storage, project: made.project }, schema, { now: makeOldDate }),
     );
   }
 

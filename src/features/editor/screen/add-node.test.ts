@@ -6,6 +6,7 @@ import type { SheetRect } from '@/common/types/canvas/geometry';
 import type { Session } from '@/common/types/features/editor/project-session';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { createEditorStore, EditorProvider } from '@/editor';
+import type { Point } from '@/common/types/canvas/point';
 import { addNodeCommand } from './add-node';
 import { useSessionCommands } from './use-session-commands';
 
@@ -30,24 +31,20 @@ function addedAt(command: ReturnType<typeof addNodeCommand>) {
 }
 
 // The grid step is 12, the node is 184 x 64, the note 184 x 88.
-interface Corner {
-  x: number;
-  y: number;
-}
 
 interface StampCheck {
   height: number;
   stamp: SheetRect;
 }
 
-function isOnStamp(corner: Corner, { height, stamp }: StampCheck) {
+function isOnStamp(corner: Point, { height, stamp }: StampCheck) {
   const isAcross = corner.x < stamp.right && corner.x + NODE_WIDTH > stamp.left;
   const isDown = corner.y < stamp.bottom && corner.y + height > stamp.top;
 
   return isAcross && isDown;
 }
 
-function areOverlapping(left: Corner, right: Corner) {
+function areOverlapping(left: Point, right: Point) {
   const isAcross = left.x < right.x + NODE_WIDTH && left.x + NODE_WIDTH > right.x;
   const isDown =
     left.y < right.y + nodeHeight('service') && left.y + nodeHeight('service') > right.y;

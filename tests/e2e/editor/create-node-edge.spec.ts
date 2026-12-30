@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { Point } from '@/common/types/canvas/point';
+import { alertOf } from '@tests/e2e/shared/locators';
 import {
   NODE_TYPES,
   canvasOf,
@@ -16,7 +18,6 @@ import {
   type Box,
   paletteItem,
   blank,
-  type Point,
   rectOf,
 } from './support';
 
@@ -35,10 +36,6 @@ function selected(page: Page) {
 
 function targets(page: Page) {
   return page.locator('[data-testid=canvas-node][data-connect-target=true]');
-}
-
-function alert(page: Page) {
-  return page.getByRole('alert');
 }
 
 async function edgeCount(page: Page) {
@@ -276,7 +273,7 @@ test.describe('B-09: exact duplicate edge', () => {
     await expect(edges(page)).toHaveCount(1);
     expect(await edgeCount(page)).toBe(1);
     await link(page, first, second);
-    await expect(alert(page)).toContainText(
+    await expect(alertOf(page)).toContainText(
       'This edge already exists: Client → Service, type “Generic”. Change the type of the existing edge before adding a second one.',
     );
     await expect(edges(page)).toHaveCount(1);
@@ -323,7 +320,7 @@ test.describe('B-09: exact duplicate edge', () => {
     }
 
     await setType(page, 'HTTP');
-    await expect(alert(page)).toContainText(
+    await expect(alertOf(page)).toContainText(
       'Nodes Client and Service now have two identical edges of type “HTTP”.',
     );
     await expect(edges(page)).toHaveCount(2);
@@ -339,7 +336,7 @@ test.describe('B-09: exact duplicate edge', () => {
     await connect(page, { node: first, side: 'right' }, { node: first, side: 'top' });
     await expect(edges(page)).toHaveCount(1);
     await connect(page, { node: first, side: 'bottom' }, { node: first, side: 'left' });
-    await expect(alert(page)).toContainText('Client → Client');
+    await expect(alertOf(page)).toContainText('Client → Client');
     await expect(edges(page)).toHaveCount(1);
   });
 });

@@ -12,7 +12,10 @@ import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
+import { makeOldDate } from '@/storage/testing/clock';
+import { isContractsPath } from '@/storage/testing/paths';
 import { EditorScreen } from './editor-screen';
+import { pressRedoKeys, pressUndoKeys, isSheetUp, enterContractsView } from './test-support';
 
 const probe: { store: EditorStore | null } = { store: null };
 
@@ -63,15 +66,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
 async function open() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
+  const created = unwrap(
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
+  );
   const first = unwrap(
-    await createSchema({ adapter: storage, project: created }, 'Alpha', { now }),
+    await createSchema({ adapter: storage, project: created }, 'Alpha', { now: makeOldDate }),
   );
   const schema = blankSchema({
     id: first.schema.id,
@@ -91,7 +92,7 @@ async function open() {
     },
   });
   const project = unwrap(
-    await saveSchema({ adapter: storage, project: first.project }, schema, { now }),
+    await saveSchema({ adapter: storage, project: first.project }, schema, { now: makeOldDate }),
   );
   const file: ContractsFile = {
     formatVersion: 1,
@@ -119,10 +120,6 @@ async function open() {
   return { storage, contractsPath };
 }
 
-function isContractsPath(path: string) {
-  return path.endsWith('.contracts.json');
-}
-
 function reverseButton() {
   return screen.getByTestId('inspector-reverse');
 }
@@ -136,24 +133,12 @@ function reverseButtonState() {
   };
 }
 
-function sheetUp() {
-  return document.querySelector('.react-flow') !== null;
-}
-
 function nameOfSchemaA() {
   return probe.store!.getState().schema.nodes.find((node) => node.id === 'a')!.name;
 }
 
 function fromOfE1() {
   return probe.store!.getState().schema.edges.find((edge) => edge.id === 'e1')!.from.node;
-}
-
-function pressUndo() {
-  return fireEvent.keyDown(document, { key: 'z', code: 'KeyZ', ctrlKey: true });
-}
-
-function pressRedo() {
-  return fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
 }
 
 /** A step of the schema in the history, then "Reverse" on e1 with the read of the contracts parked. */
@@ -170,12 +155,6 @@ async function reverseWithReadParked() {
   await held.reached;
 
   return { ...world, held };
-}
-
-async function enterContracts() {
-  fireEvent.click(screen.getByTestId('contracts-entry'));
-  await waitFor(() => expect(screen.queryByTestId('contracts-pending')).not.toBeNull());
-  await waitFor(() => expect(sheetUp()).toBe(false));
 }
 
 /** Reverses the edge in the contracts view (the contracts are read there), then goes back to the schema view. */
@@ -229,11 +208,11 @@ describe('SessionView: the history stays still while a reversal waits for the co
     const { storage, contractsPath, held } = await reverseWithReadParked();
     const before = await storage.readText(contractsPath);
 
-    await enterContracts();
+    await enterContractsView();
     const schema = probe.store!.getState().schema;
 
-    pressUndo();
-    pressRedo();
+    pressUndoKeys();
+    pressRedoKeys();
     fireEvent.click(screen.getByTestId('btn-undo'));
     fireEvent.click(screen.getByTestId('btn-redo'));
     expect(probe.store!.getState().schema).toBe(schema);
@@ -250,13 +229,13 @@ describe('SessionView: the history stays still while a reversal waits for the co
   it('back on the schema during the read: the button is busy, no second reversal, undo does nothing', async () => {
     const { storage, held } = await reverseWithReadParked();
 
-    await enterContracts();
+    await enterContractsView();
     fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(sheetUp()).toBe(true));
+    await waitFor(() => expect(isSheetUp()).toBe(true));
 
     expect(reverseButtonState()).toEqual({ busy: 'true', disabled: 'true' });
     fireEvent.click(reverseButton());
-    pressUndo();
+    pressUndoKeys();
     fireEvent.click(screen.getByTestId('btn-undo'));
     const { canRedo } = probe.store!.getState();
 
@@ -288,12 +267,12 @@ describe('SessionView: the history stays still while a reversal waits for the co
     fireEvent.click(screen.getByTestId('pick-e1'));
     fireEvent.click(screen.getByTestId('contracts-entry'));
     await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('ready'));
-    await waitFor(() => expect(sheetUp()).toBe(false));
+    await waitFor(() => expect(isSheetUp()).toBe(false));
     act(() => {
       probe.store!.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c1' });
     });
     fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(sheetUp()).toBe(true));
+    await waitFor(() => expect(isSheetUp()).toBe(true));
     expect(probe.store!.getState().contracts.kind).toBe('ready');
     const reads = storage.log.length;
 

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sampleSchema } from '@/canvas/fixtures';
-import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { stubSheetDom, toClientPoint } from '@/canvas/fixtures-dom';
 import type { Platform } from '@/common/types/app/platform';
 import { AppContextProvider } from '@/features/app-context';
 import { drainInAct, fakeAppContext } from '@/features/app-context/test-support';
@@ -12,6 +12,9 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, saveSchema } from '@/storage/projects';
 import { DEFAULT_SETTINGS } from '@/storage/settings';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import type { Point } from '@/common/types/canvas/point';
+import type { TestCloseEvent } from '@/features/app-context/test-support';
+import { bendOnScreen, bendHandle, dragBend } from '@/canvas/fixtures-bend';
 import { CloseGuardDialog } from './close-guard-dialog';
 import { loadPlatform } from './platform';
 import { useCloseGuard } from './use-close-guard';
@@ -20,19 +23,14 @@ import { useUnsavedWorkRegistry } from './use-unsaved-work-registry';
 
 // See docs/code/testing.md, "src/app: a refused close after the decision".
 
-interface CloseEvent {
-  preventDefault(): void;
-  isPreventDefault(): boolean;
-}
-
 const tauri = vi.hoisted(() => ({
-  listener: null as null | ((event: CloseEvent) => Promise<void>),
+  listener: null as null | ((event: TestCloseEvent) => Promise<void>),
   destroy: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({
-    onCloseRequested: async (handler: (event: CloseEvent) => Promise<void>) => {
+    onCloseRequested: async (handler: (event: TestCloseEvent) => Promise<void>) => {
       tauri.listener = async (event) => {
         await handler(event);
 
@@ -75,10 +73,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-interface Point {
-  x: number;
-  y: number;
-}
 const BENDS = [
   { x: 192, y: 72 },
   { x: 216, y: 72 },
@@ -164,44 +158,18 @@ async function setup() {
   };
 }
 
-function handle() {
-  return screen.getAllByTestId('canvas-waypoint')[0] as unknown as SVGGElement;
-}
-
-function bendOnScreen(): Point {
-  const match = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(handle().getAttribute('transform') ?? '');
-
-  return { x: Number(match?.[1]), y: Number(match?.[2]) };
-}
-
-function client(point: Point) {
-  const [x = 0, y = 0, zoom = 1] = (
-    document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
-  )
-    .split(',')
-    .map(Number);
-
-  return { clientX: point.x * zoom + x, clientY: point.y * zoom + y };
-}
-
 function press() {
-  return fireEvent.pointerDown(handle(), {
+  return fireEvent.pointerDown(bendHandle(), {
     pointerId: 1,
     button: 0,
     buttons: 1,
-    ...client(BENDS[0]!),
+    ...toClientPoint(BENDS[0]!),
   });
-}
-
-function move(...points: Point[]) {
-  for (const point of points) {
-    fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, ...client(point) });
-  }
 }
 
 function requestClose() {
   let isPrevented = false;
-  const event: CloseEvent = {
+  const event: TestCloseEvent = {
     preventDefault: () => {
       isPrevented = true;
     },
@@ -219,7 +187,7 @@ async function dragging() {
 
   fireEvent.click(screen.getByTestId('canvas-edge'));
   press();
-  move(FIRST, SECOND);
+  dragBend(FIRST, SECOND);
   expect(bendOnScreen()).toEqual(BEFORE);
 
   return rig;
@@ -238,7 +206,7 @@ describe('the window was decided to close and did not close (autosave off)', () 
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
     expect(await rig.bendsOnDisk()).toEqual([BEFORE, BENDS[1]]);
 
-    move(LATE_POINT);
+    dragBend(LATE_POINT);
 
     expect(bendOnScreen()).toEqual(LATE);
     const second = requestClose();
@@ -261,7 +229,7 @@ describe('the window was decided to close and did not close (autosave off)', () 
     await first.settled;
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
 
-    move(LATE_POINT);
+    dragBend(LATE_POINT);
 
     expect(bendOnScreen()).toEqual(LATE);
     expect(await rig.bendsOnDisk()).toEqual(BENDS);
@@ -284,7 +252,7 @@ describe('the window was decided to close and did not close (autosave off)', () 
     await requestClose().settled;
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
 
-    move(FIRST, SECOND);
+    dragBend(FIRST, SECOND);
 
     expect(bendOnScreen()).toEqual(BEFORE);
     const second = requestClose();
@@ -306,7 +274,7 @@ describe('the window was decided to close and did not close (autosave off)', () 
     await closing.settled;
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
 
-    move(LATE_POINT);
+    dragBend(LATE_POINT);
 
     expect(bendOnScreen()).toEqual(BEFORE);
     expect(await rig.bendsOnDisk()).toEqual([BEFORE, BENDS[1]]);
@@ -320,7 +288,7 @@ describe('the window was decided to close and did not close (autosave off)', () 
     await userEvent.click(screen.getByTestId('close-guard-cancel'));
     await closing.settled;
 
-    move(LATE_POINT);
+    dragBend(LATE_POINT);
 
     expect(tauri.destroy).not.toHaveBeenCalled();
     expect(bendOnScreen()).toEqual(LATE);
@@ -360,7 +328,7 @@ describe('the window is asked to close again after the decision (autosave off)',
    */
   function ask() {
     let prevented = 0;
-    const event: CloseEvent = {
+    const event: TestCloseEvent = {
       preventDefault: () => {
         prevented += 1;
       },
@@ -400,7 +368,7 @@ describe('the window is asked to close again after the decision (autosave off)',
    * own: a drag sends nothing for the point it was at last, taken or not.
    */
   const bendAfterMove = async (point: Point) => {
-    move(point);
+    dragBend(point);
     await quiet();
 
     return bendOnScreen();
@@ -539,7 +507,7 @@ describe('the window is asked to close again after the decision (autosave off)',
     async function saving() {
       const rig = await dragging();
 
-      fireEvent.pointerUp(handle(), { pointerId: 1, button: 0, ...client(SECOND) });
+      fireEvent.pointerUp(bendHandle(), { pointerId: 1, button: 0, ...toClientPoint(SECOND) });
       const write = rig.storage.hold('writeText', rig.file);
 
       fireEvent.click(screen.getByTestId('btn-save'));
@@ -595,7 +563,7 @@ describe('the window is asked to close again after the decision (autosave off)',
 
     ask();
     await pass(0);
-    move(DECIDED);
+    dragBend(DECIDED);
     expect(bendOnScreen()).toEqual(DECIDED);
     fireEvent.click(screen.getByTestId('close-guard-save'));
     await pass(0);
@@ -603,13 +571,13 @@ describe('the window is asked to close again after the decision (autosave off)',
 
     await pass(600_000);
 
-    move(LATE_POINT);
+    dragBend(LATE_POINT);
     expect(bendOnScreen()).toEqual(DECIDED);
     ask();
     await pass(600_000);
     expect(commands).toHaveLength(2);
     expect(questions()).toBe(0);
-    move(FIRST);
+    dragBend(FIRST);
     expect(bendOnScreen()).toEqual(DECIDED);
     expect(await rig.bendsOnDisk()).toEqual([DECIDED, BENDS[1]]);
   });

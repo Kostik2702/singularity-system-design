@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
+import type { ScreenRect } from '@tests/e2e/shared/types';
 
 export { byTestId };
 
@@ -283,15 +284,8 @@ export async function openExportDialog(page: Page): Promise<void> {
   await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
 }
 
-export interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
 /** The box of an element on the page; fails when the element is absent or not drawn. */
-export async function boxOf(locator: Locator): Promise<Box> {
+export async function boxOf(locator: Locator): Promise<ScreenRect> {
   const box = await locator.boundingBox();
 
   if (!box) {

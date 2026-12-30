@@ -4,8 +4,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { SCHEMA_D, SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
-import { MANIFEST, allWrites, discardBy, docOf, takeOut } from './move';
-import { edited, until } from './stage';
+import { MANIFEST, allWrites, discardBy, takeOut } from './move';
+import { edited, openSchemaX } from './stage';
 import type { Stage } from './stage';
 
 afterEach(() => vi.useRealTimers());
@@ -35,13 +35,6 @@ async function givenUp(files: readonly string[]) {
   return { stage, from };
 }
 
-async function openX(stage: Stage) {
-  stage.session.select(SCHEMA_X.id);
-  await until(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
-  await stage.open().contracts.enter();
-  expect(docOf(stage)).not.toBeNull();
-}
-
 function onList(stage: Stage) {
   return stage.world.fileOf(SCHEMA_X.id);
 }
@@ -69,7 +62,7 @@ describe('SSD-934 "Don’t save" after a refused save of a schema whose entry is
     expect(await onList(stage)).toBeUndefined();
 
     // the list has no row of X: only a call opens it, as in run 388 of the random model
-    await openX(stage);
+    await openSchemaX(stage);
     expectStillGone(stage, from);
     expect(await onList(stage)).toBeUndefined();
 
@@ -83,7 +76,7 @@ describe('SSD-934 "Don’t save" after a refused save of a schema whose entry is
     expect(allWrites(stage, from)).toEqual([]);
     expect(listed(stage)).toContain(SCHEMA_X.id);
 
-    await openX(stage);
+    await openSchemaX(stage);
     expect(bar(stage)).toBe(false);
     expect(allWrites(stage, from)).toEqual([]);
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
@@ -100,7 +93,7 @@ describe('SSD-934 "Don’t save" after a refused save of a schema whose entry is
   it('X is edited anew: "saved" only with its entry in project.json', async () => {
     const { stage } = await givenUp([]);
 
-    await openX(stage);
+    await openSchemaX(stage);
     stage.move(900);
     stage.storage.break('writeText', MANIFEST);
     await stage.save();

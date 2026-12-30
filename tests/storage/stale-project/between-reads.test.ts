@@ -2,6 +2,7 @@
 // Another writer gets in between the two reads of project.json of one operation; also what comes back in between, or a
 // project.json gone or broken by the second read.
 import { describe, expect, it } from 'vitest';
+import { WHEN, type Moment } from '@/storage/testing/write-moments';
 import {
   SCHEMA_A,
   OF_Y,
@@ -19,14 +20,6 @@ import type { Window, World } from './support';
 
 const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
 const TWO = 'schemas/x-2.json';
-
-type When = 'before the write' | 'after the write';
-const WHEN: When[] = ['before the write', 'after the write'];
-
-interface Moment {
-  when: When;
-  file: string;
-}
 
 /**
  * Runs `act` inside the next operation of the window, once project.json was read: right before or after its write of

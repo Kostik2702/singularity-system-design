@@ -19,6 +19,8 @@ import { blankSchema } from '@/model/fixtures';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, saveSchema } from '@/storage/projects';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
+import { FIRST_DAY_SHORT } from '@/storage/testing/clock';
+import { listedExportFiles } from '@/features/export/test-support';
 
 const fault = vi.hoisted(() => ({ text: '' }));
 
@@ -37,7 +39,6 @@ vi.mock('@/export/markdown', async (original) => {
   };
 });
 
-const DATE = '2026-01-01T00:00:00Z';
 const LABELS = { nodes: 'Nodes', edges: 'Edges', notes: 'Notes', schemas: 'Schemas', fields: {} };
 
 /** A picture that says which schema it was drawn from. */
@@ -89,8 +90,8 @@ async function createWorld(files: string[], { isOnDisk = false } = {}) {
     formatVersion: 1,
     id: 'prj',
     name: 'P',
-    createdAt: DATE,
-    updatedAt: DATE,
+    createdAt: FIRST_DAY_SHORT,
+    updatedAt: FIRST_DAY_SHORT,
     schemas: [],
   };
   const schemas: SchemaFile[] = [];
@@ -106,7 +107,7 @@ async function createWorld(files: string[], { isOnDisk = false } = {}) {
       id: schema.id,
       file: `schemas/${file}.json`,
       name: schema.name,
-      updatedAt: DATE,
+      updatedAt: FIRST_DAY_SHORT,
     });
   };
 
@@ -343,10 +344,6 @@ async function windowOn(picked: string | null = null) {
   return { storage, dir: `${project.dir}/export`, user: userEvent.setup() };
 }
 
-function listed() {
-  return screen.getAllByTestId('export-result-file').map((element) => element.textContent);
-}
-
 async function contents(storage: MemoryStorage, dir: string) {
   const files: Record<string, string> = {};
 
@@ -399,7 +396,7 @@ describe('S-5: the window names the written file, a foreign index.md is kept', (
     await user.click(screen.getByTestId('export-choose-folder'));
     await user.click(screen.getByTestId('export-run'));
     await screen.findByTestId('export-success');
-    expect(listed()).toEqual(['index-2.md']);
+    expect(listedExportFiles()).toEqual(['index-2.md']);
     const files = await contents(storage, '/docs');
 
     expect(Object.keys(files).sort()).toEqual(['index-2.md', 'index.md']);

@@ -10,6 +10,8 @@ import {
   seedProjects,
   writtenFiles,
 } from '@tests/e2e/export/support';
+import type { Point } from '@/common/types/canvas/point';
+import type { ScreenRect } from '@tests/e2e/shared/types';
 import {
   blank,
   connect,
@@ -23,16 +25,6 @@ import {
 } from './support';
 
 test.use({ locale: 'en-US' });
-interface Point {
-  x: number;
-  y: number;
-}
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
 
 function pathElement(page: Page, id?: string): Locator {
   return (id ? edges(page).and(page.locator(`[data-edge-id="${id}"]`)) : edges(page).first())
@@ -266,7 +258,7 @@ async function toScreen(page: Page, point: Point): Promise<Point> {
   }, point);
 }
 
-function strictlyIn(point: Point, box: Box, margin = 2) {
+function strictlyIn(point: Point, box: ScreenRect, margin = 2) {
   const isInColumn = point.x > box.x + margin && point.x < box.x + box.width - margin;
   const isInRow = point.y > box.y + margin && point.y < box.y + box.height - margin;
 
@@ -274,14 +266,14 @@ function strictlyIn(point: Point, box: Box, margin = 2) {
 }
 
 /** How many screen points of the line lie inside a node rectangle; a routed line has none. */
-async function countPointsInside(page: Page, boxes: Box[], id?: string): Promise<number> {
+async function countPointsInside(page: Page, boxes: ScreenRect[], id?: string): Promise<number> {
   const samples = await readSamples(page, id);
 
   return samples.filter((point) => boxes.some((box) => strictlyIn(point, box))).length;
 }
 
 /** The last 10 px of the line must lie outside the node and head for its side from outside. */
-async function entersFromOutside(page: Page, box: Box, id?: string): Promise<string> {
+async function entersFromOutside(page: Page, box: ScreenRect, id?: string): Promise<string> {
   const samples = await readSamples(page, id);
   const end = samples[samples.length - 1]!;
   const before = samples[samples.length - 6]!; // about 10 px before the end
@@ -359,7 +351,7 @@ async function openWith(
   await expect(edges(page)).toHaveCount(list.length);
 }
 
-async function nodeBox(page: Page, name: string): Promise<Box> {
+async function nodeBox(page: Page, name: string): Promise<ScreenRect> {
   return (await nodeByName(page, name).boundingBox())!;
 }
 

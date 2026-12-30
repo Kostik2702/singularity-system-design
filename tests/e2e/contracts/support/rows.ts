@@ -4,7 +4,7 @@ import { byTestId } from '@tests/e2e/editor/support';
 import { rows } from '@tests/fixtures/contracts/two-files';
 import { AUTH_WORLD, enterContracts, openWorld, selectEdge } from './world';
 
-export function view(page: Page) {
+export function contractsView(page: Page) {
   return byTestId(page, 'contracts-view');
 }
 

@@ -4,15 +4,15 @@
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { nodes } from '@tests/e2e/editor/support';
+import type { Point } from '@/common/types/canvas/point';
+import { anyDialog, diagramNameField, alertOf } from '@tests/e2e/shared/locators';
+import { centreOfBox } from '@tests/e2e/shared/geometry';
 import {
   carry,
   centre,
-  dialogs,
   disk,
   drop,
   emptySpot,
-  field,
-  middle,
   openName,
   shiftAlpha,
   start,
@@ -20,10 +20,8 @@ import {
   DIAGRAM_ONE,
   DIAGRAM_TWO,
   DIAGRAM_THREE,
-  type Point,
 } from './gesture-support';
 import {
-  alerts,
   answerDelete,
   choose,
   heldDisk,
@@ -121,7 +119,7 @@ function none(list: string[]) {
 }
 
 async function stamp(page: Page) {
-  return middle((await byTestId(page, 'title-block').boundingBox())!);
+  return centreOfBox((await byTestId(page, 'title-block').boundingBox())!);
 }
 
 async function queuesInAll(page: Page): Promise<number> {
@@ -138,8 +136,8 @@ async function queuesInAll(page: Page): Promise<number> {
 async function nowhere(page: Page, list: string[], open: string): Promise<void> {
   await settled(page, list);
   await expect.poll(() => openName(page)).toBe(open);
-  await expect(alerts(page)).toHaveCount(0);
-  await expect(dialogs(page)).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
   expect(await typesOn(page)).not.toContain('queue');
   expect(await queues(page)).toEqual(none(list));
   await drop(page, 'queue');
@@ -158,10 +156,10 @@ async function saving(page: Page): Promise<void> {
 
 async function remove(page: Page, name: string): Promise<void> {
   await trash(page, name);
-  await expect(dialogs(page)).toHaveCount(1);
+  await expect(anyDialog(page)).toHaveCount(1);
   await hold(page);
   await answerDelete(page, 'Delete');
-  await expect(dialogs(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
 }
 
 async function renamed(page: Page, name: string, by: string): Promise<void> {
@@ -253,7 +251,7 @@ for (const row of [
     }
 
     await expect(byTestId(page, 'project-row')).toHaveCount(1);
-    await expect(alerts(page)).toHaveCount(0);
+    await expect(alertOf(page)).toHaveCount(0);
     expect(await queues(page)).toEqual(none(row.list));
     expect(
       (await disk(page)).sheets[DIAGRAM_ONE]!.layout.nodes['n_a']!.x,
@@ -290,7 +288,7 @@ const QUEUED = [
     confirm: async (page: Page) => {
       await trash(page, DIAGRAM_TWO);
       await answerDelete(page, 'Delete');
-      await expect(dialogs(page)).toHaveCount(0);
+      await expect(anyDialog(page)).toHaveCount(0);
     },
     list: [DIAGRAM_ONE, DIAGRAM_THREE],
   },
@@ -354,7 +352,7 @@ for (const row of QUEUED) {
 
 async function plusOpen(page: Page) {
   await pressPlus(page);
-  await expect(field(page)).toBeFocused();
+  await expect(diagramNameField(page)).toBeFocused();
   await hold(page);
 }
 
@@ -436,7 +434,7 @@ for (const row of [
       .poll(() => queues(page), { timeout: 10_000 })
       .toEqual({ ...none(list), [row.to]: 1 });
     expect((await typesOn(page)).filter((typeName) => typeName === 'queue')).toHaveLength(1);
-    await expect(alerts(page)).toHaveCount(0);
+    await expect(alertOf(page)).toHaveCount(0);
   });
 }
 

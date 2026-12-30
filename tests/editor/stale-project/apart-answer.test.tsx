@@ -26,7 +26,6 @@ import {
   listed,
   move,
   opener,
-  placeOf,
   placed,
   question,
   ready,
@@ -44,6 +43,7 @@ import {
   up,
 } from './apart-room';
 import type { Taken } from './apart-room';
+import { xOfFirstNode } from './observe';
 
 afterEach(shut);
 
@@ -177,7 +177,7 @@ describe('S-29: the deletion did not happen', () => {
     await settle();
     expect(document.querySelector('[role=dialog]')).toBeNull();
     expect(listed()).toContain('Заказы');
-    expect(await placeOf(world, SCHEMA_X.file)).toBe(x);
+    expect(await xOfFirstNode(world, SCHEMA_X.file)).toBe(x);
     expect((await world.entries()).some((entry) => entry.id === SCHEMA_X.id)).toBe(true);
 
     expectAfterQuestion(how);
@@ -267,7 +267,7 @@ describe('S-31: the way out of the project and the close: no message', () => {
     expect(listed()).toContain('Заказы');
     await settle();
     expect(seen).toMatchObject({ windows: [], bar: '' });
-    expect(await placeOf(world, SCHEMA_X.file)).toBe(x);
+    expect(await xOfFirstNode(world, SCHEMA_X.file)).toBe(x);
   };
 
   it.each([true, false])('to the projects, autosave %s', async (autosave) => {
@@ -354,7 +354,7 @@ describe('S-32: the close was cancelled: the message comes', () => {
         'Не удалось сохранить контракты схемы.',
       ),
     );
-    expect(await placeOf(world, SCHEMA_X.file)).toBe(x);
+    expect(await xOfFirstNode(world, SCHEMA_X.file)).toBe(x);
     await settle();
     expect(seen.windows).toEqual([]);
     await user.click(screen.getByTestId('close-guard-cancel'));
@@ -394,7 +394,7 @@ describe('S-32: the close was cancelled: the message comes', () => {
     expect(stopped()).toBe(false);
     await settle();
     expect(seen.windows).toEqual([]);
-    expect(await placeOf(world, SCHEMA_X.file)).toBe(x);
+    expect(await xOfFirstNode(world, SCHEMA_X.file)).toBe(x);
   });
 
   it('the window could not be closed: the message comes', async () => {
@@ -411,7 +411,7 @@ describe('S-32: the close was cancelled: the message comes', () => {
     expect(seen.windows).toEqual([]);
     room.closeFailed();
     await comes();
-    expect(await placeOf(world, SCHEMA_X.file)).toBe(x);
+    expect(await xOfFirstNode(world, SCHEMA_X.file)).toBe(x);
     await keep(user);
     await settle();
     expect(seen.windows).toHaveLength(1);

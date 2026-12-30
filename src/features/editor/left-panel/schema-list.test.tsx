@@ -10,13 +10,8 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from '@/features/editor/screen/project-session';
+import { ignoreCall, confirmAlways } from '@/features/editor/test-support';
 import { SchemaList } from './schema-list';
-
-function ignore() {}
-
-function accept() {
-  return true;
-}
 
 function refuse() {
   return false;
@@ -955,10 +950,10 @@ describe('SchemaList: a schema that left the project (SSD-835, FR-10)', () => {
     <SchemaList
       schemas={schemas}
       activeId="sch_a"
-      onSelect={ignore}
-      onCreate={accept}
+      onSelect={ignoreCall}
+      onCreate={confirmAlways}
       onRename={refuse}
-      onDelete={accept}
+      onDelete={confirmAlways}
     />
   );
   const [firstEntry, secondEntry, thirdEntry] = SCHEMAS as [

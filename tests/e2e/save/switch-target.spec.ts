@@ -4,11 +4,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { nodes } from '@tests/e2e/editor/support';
 import { clickEdge } from '@tests/e2e/contracts/support/world';
+import { anyDialog, diagramNameField } from '@tests/e2e/shared/locators';
 import {
-  dialogs,
   disk,
   drop,
-  field,
   getPaletteItem,
   openName,
   pause,
@@ -230,7 +229,7 @@ async function expectExportNames(page: Page, open: string): Promise<void> {
   // The exported file is named after the file of the schema.
   expect(written.trim()).toBe((await fileOf(page, open)).replace(/^schemas\/(.*)\.json$/, '$1.md'));
   await byTestId(page, 'export-cancel').click();
-  await expect(dialogs(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
 }
 
 function listed(page: Page, name: string) {
@@ -365,8 +364,8 @@ test('проект закрыли и открыли другой: из коло�
   await byTestId(page, 'project-row').filter({ hasText: 'Second' }).click();
 
   await expect(byTestId(page, 'title-block')).toBeVisible();
-  await expect(field(page)).toHaveCount(0);
-  await expect(dialogs(page)).toHaveCount(0);
+  await expect(diagramNameField(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
   expect(await openName(page)).toBe(DIAGRAM_ONE);
   await expect(nodes(page)).toHaveCount(2);
   await getPaletteItem(page, 'cache').click();

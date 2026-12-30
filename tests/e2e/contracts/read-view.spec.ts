@@ -3,17 +3,17 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { rows } from '@tests/fixtures/contracts/two-files';
+import { createHttpEntry } from '@/model/fixtures-contracts';
 import {
   AUTH_WORLD,
   QUEUE_WORLD,
   clickEdge,
   enterContracts,
-  http,
   openWorld,
   selectEdge,
   setTheme,
 } from './support/world';
-import { openAuth, rowTarget, view } from './support/rows';
+import { openAuth, rowTarget, contractsView } from './support/rows';
 
 test.use({ locale: 'en-US' });
 
@@ -22,13 +22,13 @@ async function openChain(page: Page): Promise<void> {
   await clickEdge(page, 'e_oq');
   await clickEdge(page, 'e_qb', 'Shift');
   await byTestId(page, 'contracts-entry').click();
-  await expect(view(page)).toBeVisible();
+  await expect(contractsView(page)).toBeVisible();
 }
 
 test.describe('список', () => {
   test('S-02.1 строки HTTP: название и «МЕТОД путь»; число в заголовке', async ({ page }) => {
     await openAuth(page);
-    await expect(view(page).getByTestId('contracts-count')).toHaveText('2 contracts');
+    await expect(contractsView(page).getByTestId('contracts-count')).toHaveText('2 contracts');
     await expect(rows(page)).toHaveCount(2);
     await expect(rowTarget(page, 0)).toHaveAccessibleName('Login, POST /login');
     await expect(rowTarget(page, 1)).toHaveAccessibleName('GET /me, GET /me');
@@ -58,7 +58,9 @@ test.describe('список', () => {
   test('S-02.5 отметка незаполненного контракта', async ({ page }) => {
     await openWorld(page, {
       ...AUTH_WORLD,
-      contracts: { e_web_auth: [http('c1', { method: 'GET', path: '' }), http('c2')] },
+      contracts: {
+        e_web_auth: [createHttpEntry('c1', { method: 'GET', path: '' }), createHttpEntry('c2')],
+      },
     });
     await selectEdge(page, 'Web App', 'Auth Service');
     await enterContracts(page);
@@ -71,16 +73,16 @@ test.describe('список', () => {
 
     await openWorld(page, {
       ...AUTH_WORLD,
-      contracts: { e_web_auth: [http('c1', { title: long })] },
+      contracts: { e_web_auth: [createHttpEntry('c1', { title: long })] },
     });
     await selectEdge(page, 'Web App', 'Auth Service');
     await enterContracts(page);
     const rowBox = (await rows(page).first().boundingBox())!;
-    const viewBox = (await view(page).boundingBox())!;
+    const viewBox = (await contractsView(page).boundingBox())!;
 
     expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(viewBox.x + viewBox.width + 1);
     await expect(rows(page).first().getByRole('button', { name: 'Delete contract' })).toBeVisible();
-    const scroll = await view(page).evaluate(
+    const scroll = await contractsView(page).evaluate(
       (element) => element.scrollWidth - element.clientWidth,
     );
 
@@ -92,7 +94,7 @@ test.describe('деталь', () => {
   test('S-03.1 деталь в режиме чтения: заголовок, сигнатура, «Interaction»', async ({ page }) => {
     await openAuth(page);
     await rowTarget(page, 0).click();
-    await expect(view(page)).toHaveAttribute('data-level', 'detail');
+    await expect(contractsView(page)).toHaveAttribute('data-level', 'detail');
     await expect(page.getByRole('heading', { name: 'Login', level: 2 })).toBeVisible();
     await expect(page.getByRole('article')).toContainText('POST /login');
     await expect(page.getByRole('heading', { name: 'Interaction', level: 3 })).toBeVisible();
@@ -113,9 +115,9 @@ test.describe('деталь', () => {
     await openAuth(page);
     await rowTarget(page, 0).click();
     await page.keyboard.press('Escape');
-    await expect(view(page)).toHaveAttribute('data-level', 'list');
+    await expect(contractsView(page)).toHaveAttribute('data-level', 'list');
     await page.keyboard.press('Escape');
-    await expect(view(page)).toHaveCount(0);
+    await expect(contractsView(page)).toHaveCount(0);
     await expect(byTestId(page, 'canvas')).toBeVisible();
   });
 
@@ -127,7 +129,7 @@ test.describe('деталь', () => {
 
     await path.focus();
     await page.keyboard.press('Escape');
-    await expect(view(page)).toHaveAttribute('data-level', 'detail');
+    await expect(contractsView(page)).toHaveAttribute('data-level', 'detail');
   });
 
   test('S-03.6/S-03.7 переход к следующему контракту; на последнем «Next» недоступна', async ({
@@ -146,11 +148,11 @@ test.describe('цепочка', () => {
   test('S-13.2 фильтрация общих сообщений: ровно 2, без чужих', async ({ page }) => {
     await openChain(page);
     await expect(rows(page)).toHaveCount(2);
-    await expect(view(page)).toContainText('OrderCreated @ orders');
-    await expect(view(page)).toContainText('RefundIssued @ refunds');
+    await expect(contractsView(page)).toContainText('OrderCreated @ orders');
+    await expect(contractsView(page)).toContainText('RefundIssued @ refunds');
 
     for (const bad of ['StockReserved', 'Heartbeat', 'Inventory', 'Analytics']) {
-      await expect(view(page)).not.toContainText(bad);
+      await expect(contractsView(page)).not.toContainText(bad);
     }
   });
 
@@ -159,9 +161,9 @@ test.describe('цепочка', () => {
     await clickEdge(page, 'e_iq');
     await clickEdge(page, 'e_qa', 'Shift');
     await byTestId(page, 'contracts-entry').click();
-    await expect(view(page)).toBeVisible();
+    await expect(contractsView(page)).toBeVisible();
     await expect(rows(page)).toHaveCount(0);
-    await expect(view(page)).toContainText(/share no messages/i);
+    await expect(contractsView(page)).toContainText(/share no messages/i);
     await expect(page.getByRole('button', { name: /Inventory/ }).first()).toBeVisible();
   });
 
@@ -201,7 +203,7 @@ for (const scheme of ['light', 'dark'] as const) {
           await rowTarget(page, 0).click();
         }
 
-        await expect(view(page)).toHaveAttribute('data-level', level);
+        await expect(contractsView(page)).toHaveAttribute('data-level', level);
         await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
         const result = await new AxeBuilder({ page }).analyze();
         const bad = result.violations.filter(
@@ -225,7 +227,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await enterContracts(page);
       await rowTarget(page, 0).click();
       await setTheme(page, scheme === 'light' ? 'dark' : 'light');
-      await expect(view(page)).toHaveAttribute('data-level', 'detail');
+      await expect(contractsView(page)).toHaveAttribute('data-level', 'detail');
       await expect(page.getByRole('heading', { name: 'Login', level: 2 })).toBeVisible();
     });
   });
@@ -248,14 +250,14 @@ test.describe('клавиатура', () => {
     await selectEdge(page, 'Web App', 'Auth Service');
     await byTestId(page, 'contracts-entry').focus();
     await page.keyboard.press('Enter');
-    await expect(view(page)).toHaveAttribute('data-level', 'list');
+    await expect(contractsView(page)).toHaveAttribute('data-level', 'list');
     await rowTarget(page, 0).focus();
     await page.keyboard.press('Enter');
-    await expect(view(page)).toHaveAttribute('data-level', 'detail');
+    await expect(contractsView(page)).toHaveAttribute('data-level', 'detail');
     await page.keyboard.press('Escape');
-    await expect(view(page)).toHaveAttribute('data-level', 'list');
+    await expect(contractsView(page)).toHaveAttribute('data-level', 'list');
     await page.keyboard.press('Escape');
-    await expect(view(page)).toHaveCount(0);
+    await expect(contractsView(page)).toHaveCount(0);
     await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   });
 

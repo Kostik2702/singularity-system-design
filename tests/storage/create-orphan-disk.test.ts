@@ -6,13 +6,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createProject, listProjects } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { FIRST_DAY, clockAt } from '@/storage/testing/clock';
 import { createDiskBackend, type Backend } from './support';
 
-function at(iso: string): { now: () => Date } {
-  return { now: () => new Date(iso) };
-}
-
-const T0 = '2026-01-01T00:00:00.000Z';
 let backend: Backend | undefined;
 
 afterEach(async () => {
@@ -27,9 +23,13 @@ describe('SSD-406 disk', () => {
     const root = path.join(backend.root, 'projects');
 
     storage.failOn('writeText', { match: (filePath) => filePath.endsWith('/project.json') });
-    expect((await createProject(storage, { root, name: 'Chat App' }, at(T0))).ok).toBe(false);
+    expect((await createProject(storage, { root, name: 'Chat App' }, clockAt(FIRST_DAY))).ok).toBe(
+      false,
+    );
     expect(await fs.readdir(root)).toEqual([]);
-    const retry = unwrap(await createProject(storage, { root, name: 'Chat App' }, at(T0)));
+    const retry = unwrap(
+      await createProject(storage, { root, name: 'Chat App' }, clockAt(FIRST_DAY)),
+    );
 
     expect(retry.dir).toBe(path.join(root, 'chat-app'));
     expect((await fs.readdir(retry.dir)).sort()).toEqual(['project.json', 'schemas']);
@@ -49,7 +49,7 @@ describe('SSD-406 disk', () => {
       match: (filePath) => filePath.endsWith('/project.json'),
       times: Infinity,
     });
-    const creating = createProject(storage, { root, name: 'Chat App' }, at(T0));
+    const creating = createProject(storage, { root, name: 'Chat App' }, clockAt(FIRST_DAY));
 
     await parked.reached;
     await fs.mkdir(path.join(dir, 'schemas'), { recursive: true });

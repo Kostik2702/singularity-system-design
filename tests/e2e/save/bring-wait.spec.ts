@@ -2,26 +2,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { editor } from '@tests/fixtures/contracts/two-files';
 import { clickEdge, enterContracts, fileText } from '@tests/e2e/contracts/support/world';
-import {
-  centre,
-  dialogs,
-  field,
-  openName,
-  pause,
-  start,
-  DIAGRAM_ONE,
-  DIAGRAM_TWO,
-} from './gesture-support';
-import {
-  alerts,
-  heldDisk,
-  hold,
-  onDisk,
-  release,
-  releaseTo,
-  rename,
-  waitParked,
-} from './held-support';
+import { anyDialog, diagramNameField, alertOf } from '@tests/e2e/shared/locators';
+import { centre, openName, pause, start, DIAGRAM_ONE, DIAGRAM_TWO } from './gesture-support';
+import { heldDisk, hold, onDisk, release, releaseTo, rename, waitParked } from './held-support';
 import { byTestId, catchStorageMaps, expectState, isFileLive, schemaItem } from './support';
 
 // Another program removes X while its contracts are only in the window. A refused write of them must leave X open and
@@ -112,7 +95,7 @@ const WAYS = {
     async begin(page: Page) {
       await hold(page, '^writeText .*/schemas/');
       await byTestId(page, 'create-schema').click();
-      await field(page).fill(ZULU);
+      await diagramNameField(page).fill(ZULU);
       await page.keyboard.press('Enter');
     },
     save: (page: Page) => bar(page).click(),
@@ -129,16 +112,16 @@ async function expectLeftOpen(page: Page, { contractsPath, list }: Unwritten): P
   await expect.poll(() => onDisk(page)).toEqual(list);
   await expect(page.locator('main [inert]')).toHaveCount(0);
   expect(await openName(page)).toBe(DIAGRAM_ONE);
-  await expect(alerts(page).filter({ hasText: OF_CONTRACTS })).toHaveCount(1);
-  await expect(alerts(page)).toHaveCount(1);
-  await expect(alerts(page)).toContainText(contractsPath);
+  await expect(alertOf(page).filter({ hasText: OF_CONTRACTS })).toHaveCount(1);
+  await expect(alertOf(page)).toHaveCount(1);
+  await expect(alertOf(page)).toContainText(contractsPath);
   await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
   expect(await isFileLive(page, contractsPath)).toBe(false);
 }
 
 async function expectContractsWritten(page: Page, contractsPath: string): Promise<void> {
   await expectState(page, 'saved');
-  await expect(alerts(page)).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
   expect(await isFileLive(page, contractsPath)).toBe(true);
   expect(await fileText(page, contractsPath)).toContain('mine');
   expect(await openName(page)).toBe(DIAGRAM_ONE);
@@ -168,7 +151,7 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
     // the move that was held back before
     await schemaItem(page, RENAMED_DIAGRAM).getByText(RENAMED_DIAGRAM, { exact: true }).click();
     await expect.poll(() => openName(page)).toBe(RENAMED_DIAGRAM);
-    await expect(alerts(page)).toHaveCount(0);
+    await expect(alertOf(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
@@ -186,7 +169,7 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
     await expectState(page, 'saved');
     await expect.poll(() => isFileLive(page, contractsPath)).toBe(true);
     expect(await fileText(page, contractsPath)).toContain('mine');
-    await expect(alerts(page)).toHaveCount(0);
+    await expect(alertOf(page)).toHaveCount(0);
     await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
@@ -194,7 +177,7 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
 
 async function expectHeldByButton(page: Page): Promise<void> {
   expect(await openName(page), 'под нажатой кнопкой схема прежняя').toBe(DIAGRAM_ONE);
-  await expect(dialogs(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
 }
 
 /** «Export» begins over X, so X stays under its window; «Settings» does not hold the new diagram back */
@@ -233,15 +216,17 @@ for (const { button, under } of BUTTONS) {
     await expectHeldByButton(page);
 
     await page.mouse.up();
-    await expect(dialogs(page).getByRole('heading', { name: button, exact: true })).toHaveCount(1);
+    await expect(anyDialog(page).getByRole('heading', { name: button, exact: true })).toHaveCount(
+      1,
+    );
     await expect.poll(() => onDisk(page)).toEqual(list);
     await expect.poll(() => openName(page)).toBe(under);
     expect(await fileText(page, contractsPath)).toContain('mine');
     await page.keyboard.press('Escape');
-    await expect(dialogs(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await pause(page, 600);
     expect(await openName(page)).toBe(under);
-    await expect(alerts(page)).toHaveCount(0);
+    await expect(alertOf(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }

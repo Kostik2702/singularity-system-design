@@ -15,12 +15,12 @@ import {
 } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { SECOND_DAY } from '@/storage/testing/clock';
 import {
   CLOCK_1,
   CLOCK_2,
   createBackend,
   failWriteAt,
-  ISO_1,
   ISO_2,
   json,
   leftoverTempDirs,
@@ -122,7 +122,7 @@ async function writeForeignFields(stage: Setup) {
       formatVersion: 1,
       id: stage.project.manifest.id,
       name: 'Chat',
-      createdAt: ISO_1,
+      createdAt: SECOND_DAY,
       updatedAt: ISO_2,
       schemas: [
         { zeta: [1, 2], id: stage.idA, color: 'red', file: stage.fileA, name: 'Alpha' },
@@ -137,7 +137,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
     it('createSchema ставит дату записи = моменту создания, у другой схемы она прежняя', async () => {
       const stage = await setup(name);
 
-      expect(await datesOnDisk(stage)).toEqual([ISO_1, ISO_2]);
+      expect(await datesOnDisk(stage)).toEqual([SECOND_DAY, ISO_2]);
       const third = unwrap(
         await createSchema(
           { adapter: stage.backend.adapter, project: stage.project },
@@ -147,7 +147,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       );
 
       expect(third.project.manifest.schemas.map((entry) => entry.updatedAt)).toEqual([
-        ISO_1,
+        SECOND_DAY,
         ISO_2,
         ISO_3,
       ]);
@@ -159,7 +159,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
         name: 'Gamma',
         updatedAt: ISO_3,
       });
-      expect(onDisk.map((entry) => entry['updatedAt'])).toEqual([ISO_1, ISO_2, ISO_3]);
+      expect(onDisk.map((entry) => entry['updatedAt'])).toEqual([SECOND_DAY, ISO_2, ISO_3]);
       expect(
         (await readManifest({ backend: stage.backend, project: third.project }))['updatedAt'],
       ).toBe(ISO_3);
@@ -196,7 +196,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
           CLOCK_3,
         ),
       );
-      expect(await datesOnDisk(stage)).toEqual([ISO_1, ISO_3]);
+      expect(await datesOnDisk(stage)).toEqual([SECOND_DAY, ISO_3]);
     });
 
     it('renameSchema(A): у A дата = updatedAt проекта = новое время, у B прежний литерал', async () => {
@@ -290,7 +290,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
           formatVersion: 1,
           id: stage.project.manifest.id,
           name: 'Chat',
-          createdAt: ISO_1,
+          createdAt: SECOND_DAY,
           updatedAt: ISO_2,
           schemas: [
             { id: stage.idA, file: stage.fileA, name: 'Alpha' },
@@ -514,7 +514,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       expect(!result.ok && result.error.code).toBe('io');
 
       expect(await stage.backend.readRaw(manifestPath(stage))).toBe(manifestBefore);
-      expect(await datesOnDisk(stage)).toEqual([ISO_1, ISO_2]);
+      expect(await datesOnDisk(stage)).toEqual([SECOND_DAY, ISO_2]);
       expect((await readManifest(stage))['updatedAt']).toBe(ISO_2);
       const fileText = await stage.backend.readRaw(
         stage.backend.adapter.join(stage.project.dir, stage.fileA),
@@ -546,7 +546,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       expect(await stage.backend.readRaw(manifestPath(stage))).toBe(manifestBefore);
       expect(await stage.backend.readRaw(filePath)).toBe(fileBefore);
       expect(json(fileBefore)['name']).toBe('Alpha');
-      expect(await datesOnDisk(stage)).toEqual([ISO_1, ISO_2]);
+      expect(await datesOnDisk(stage)).toEqual([SECOND_DAY, ISO_2]);
       expect((await readEntries(stage)).map((entry) => entry['name'])).toEqual(['Alpha', 'Beta']);
 
       unwrap(

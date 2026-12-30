@@ -7,7 +7,8 @@ import {
   type UnknownRecord,
 } from '@tests/fixtures/contracts/two-files';
 import { byTestId } from '@tests/e2e/editor/support';
-import { enterContracts, http, openWorld, selectEdge } from './world';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { enterContracts, openWorld, selectEdge } from './world';
 
 export const EDGE = 'e_web_auth';
 
@@ -29,7 +30,7 @@ function bodyField(description: string | undefined, i: number): BodyField {
 }
 
 export function bodyOf(texts: (string | undefined)[]): UnknownRecord {
-  return http('c1', {
+  return createHttpEntry('c1', {
     title: 'Login',
     description: 'about',
     example: '{"a": 1}',

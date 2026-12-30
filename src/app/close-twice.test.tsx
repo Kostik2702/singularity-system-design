@@ -16,31 +16,29 @@ import { serializeContracts } from '@/storage/serialization';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import type { TestCloseEvent } from '@/features/app-context/test-support';
+import { nextTask } from '@/storage/testing/tasks';
 import { App } from './App';
 import { createCloseGuard } from './close-guard';
 import { loadPlatform } from './platform';
 
 // See docs/code/testing.md, "src/app: a window asked to close twice".
 
-interface CloseEvent {
-  preventDefault(): void;
-  isPreventDefault(): boolean;
-}
 interface Command {
   accept(): void;
   refuse(error?: unknown): void;
 }
 
 const tauri = vi.hoisted(() => ({
-  listeners: new Set<(event: CloseEvent) => Promise<void>>(),
+  listeners: new Set<(event: TestCloseEvent) => Promise<void>>(),
   destroy: vi.fn<() => Promise<void>>(),
   storage: null as unknown,
 }));
 
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({
-    onCloseRequested: async (handler: (event: CloseEvent) => Promise<void>) => {
-      const listener = async (event: CloseEvent) => {
+    onCloseRequested: async (handler: (event: TestCloseEvent) => Promise<void>) => {
+      const listener = async (event: TestCloseEvent) => {
         await handler(event);
 
         if (!event.isPreventDefault()) {
@@ -118,7 +116,7 @@ afterEach(() => {
 /** The window asks to close: every listener hears it. Never awaited inside `act` while a command has no answer. */
 function ask() {
   let prevented = 0;
-  const event: CloseEvent = {
+  const event: TestCloseEvent = {
     preventDefault: () => {
       prevented += 1;
     },
@@ -129,10 +127,6 @@ function ask() {
   const done = Promise.all([...tauri.listeners].map((listener) => listener(event)));
 
   return { done, prevented: () => prevented };
-}
-
-function quiet() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 
 /** A small seeded generator: a failing run is named by its seed. */
@@ -159,7 +153,7 @@ describe('the platform counts the commands to close the window', () => {
       const made = ask();
 
       made.done.catch(() => {});
-      await quiet();
+      await nextTask();
 
       return made;
     };
@@ -187,7 +181,7 @@ describe('the platform counts the commands to close the window', () => {
     }
 
     prepare();
-    await quiet();
+    await nextTask();
     expect(commands).toHaveLength(before);
 
     const next = await request();
@@ -204,9 +198,9 @@ describe('the platform counts the commands to close the window', () => {
     await request();
     await request();
     commands[0]!.accept();
-    await quiet();
+    await nextTask();
     commands[1]!.refuse();
-    await quiet();
+    await nextTask();
     expect(failed).not.toHaveBeenCalled();
   });
 
@@ -222,7 +216,7 @@ describe('the platform counts the commands to close the window', () => {
       for (const number of order) {
         expect(failed).not.toHaveBeenCalled();
         commands[number - 1]!.refuse(`refusal ${number}`);
-        await quiet();
+        await nextTask();
       }
 
       expect(failed.mock.calls).toEqual([[`refusal ${order.at(-1)}`]]);
@@ -244,13 +238,13 @@ describe('the platform counts the commands to close the window', () => {
 
     await request();
     refuse?.();
-    await quiet();
+    await nextTask();
     expect(failed).toHaveBeenCalledTimes(1);
 
     await request();
     expect(asked).toHaveBeenCalledTimes(2);
     commands.at(-1)!.refuse();
-    await quiet();
+    await nextTask();
     expect(failed).toHaveBeenCalledTimes(2);
   });
 
@@ -262,13 +256,13 @@ describe('the platform counts the commands to close the window', () => {
     });
     await request();
     commands[0]!.refuse();
-    await quiet();
+    await nextTask();
     expect(failed).toHaveBeenCalledTimes(1);
 
     await request();
     expect(asked).toHaveBeenCalledTimes(2);
     commands[1]!.refuse();
-    await quiet();
+    await nextTask();
     expect(failed).toHaveBeenCalledTimes(2);
   });
 
@@ -296,12 +290,12 @@ describe('the platform counts the commands to close the window', () => {
     expect(commands).toHaveLength(2);
 
     commands[1]!.refuse();
-    await quiet();
+    await nextTask();
     expect(later).not.toHaveBeenCalled();
     expect(first.failed).not.toHaveBeenCalled();
     // the first command still answers to its own subscription
     commands[0]!.refuse();
-    await quiet();
+    await nextTask();
     expect(first.failed).toHaveBeenCalledTimes(1);
   });
 });
@@ -373,19 +367,19 @@ describe('the platform with the real guard', () => {
 
     rig.edit();
     ask();
-    await quiet();
+    await nextTask();
     guard.answer('discard');
-    await quiet();
+    await nextTask();
     ask();
-    await quiet();
+    await nextTask();
     expect(commands).toHaveLength(2);
 
     commands[0]!.refuse();
-    await quiet();
+    await nextTask();
     expect(rig.seen).toMatchObject({ drafts: ['hold'], held: 1, frozen: true });
 
     commands[1]!.refuse();
-    await quiet();
+    await nextTask();
     expect(rig.seen).toMatchObject({ drafts: ['hold', 'release'], held: 0, frozen: false });
   });
 
@@ -404,7 +398,7 @@ describe('the platform with the real guard', () => {
 
       rig.edit();
       ask();
-      await quiet();
+      await nextTask();
       guard.answer('discard');
 
       for (let i = 0; i < after; i += 1) {
@@ -413,7 +407,7 @@ describe('the platform with the real guard', () => {
 
       const second = ask();
 
-      await quiet();
+      await nextTask();
 
       expect(guard.getState().open, at).toBe(false);
       expect(second.prevented(), at).toBe(1);
@@ -425,7 +419,7 @@ describe('the platform with the real guard', () => {
         command.refuse();
       }
 
-      await quiet();
+      await nextTask();
       expect(failed, at).toHaveBeenCalledTimes(1);
       expect(rig.seen, at).toMatchObject({ frozen: false, held: 0 });
     }
@@ -719,7 +713,7 @@ describe('the whole app, autosave off', () => {
 
   const back = () => userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
   /** The screen is drawn with everything that is ready. */
-  const settled = () => act(quiet);
+  const settled = () => act(nextTask);
   const sent = async (count: number) => {
     await vi.waitFor(() => expect(commands).toHaveLength(count));
     await settled();

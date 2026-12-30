@@ -3,6 +3,7 @@
 // See docs/code/storage.md, "Contracts files".
 import { afterEach, describe, expect, it } from 'vitest';
 import { contractsOf, ok, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
+import { backupCopies } from '@tests/storage/stale-project/observe';
 import {
   SCHEMA_F,
   FILE_F,
@@ -12,7 +13,6 @@ import {
   PLACE,
   SHEET,
   cleanup,
-  copyNames,
   putBytes,
   shop,
   theirs,
@@ -72,7 +72,7 @@ describe.each(KINDS)('%s', (kind) => {
     const after = await world.snap();
 
     expect({ ...after, 'project.json': '' }).toEqual({ ...expected, 'project.json': '' });
-    expect(await copyNames(world)).toEqual([]);
+    expect(await backupCopies(world)).toEqual([]);
   });
 
   it('S-13 an ordinary schema goes with its contracts and nothing else', async () => {

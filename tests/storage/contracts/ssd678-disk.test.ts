@@ -16,20 +16,8 @@ import {
   loadSchema,
 } from '@/storage/projects';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
-
-const T0 = '2026-01-01T00:00:00.000Z';
-
-function at(iso: string) {
-  return { now: () => new Date(iso) };
-}
-
-function ok<Value>(result: { ok: true; value: Value } | { ok: false; error: unknown }): Value {
-  if (!result.ok) {
-    throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
-  }
-
-  return result.value;
-}
+import { FIRST_DAY, clockAt } from '@/storage/testing/clock';
+import { unwrap } from '@/storage/testing/results';
 
 /** Node adapter that can run a hook after a write of a given path (an outside writer stepping in). */
 class Hooked extends NodeFsAdapter {
@@ -69,9 +57,13 @@ async function createWorld(name = 'Orders'): Promise<World> {
 
   roots.push(root);
   const adapter = new Hooked();
-  const emptyProject = ok(await createProject(adapter, { root, name: 'Proj' }, at(T0)));
-  const created = ok(await createSchema({ adapter, project: emptyProject }, name, at(T0)));
-  const project = ok(await openProject(adapter, emptyProject.dir));
+  const emptyProject = unwrap(
+    await createProject(adapter, { root, name: 'Proj' }, clockAt(FIRST_DAY)),
+  );
+  const created = unwrap(
+    await createSchema({ adapter, project: emptyProject }, name, clockAt(FIRST_DAY)),
+  );
+  const project = unwrap(await openProject(adapter, emptyProject.dir));
   const entry = project.manifest.schemas.find(
     (listedEntry) => listedEntry.id === created.schema.id,
   )!;
@@ -135,7 +127,7 @@ function writeOurs(world: World, project = world.project) {
   return saveContracts(
     { adapter: world.adapter, project },
     { schemaId: world.schemaId, doc: emptyContractsFile(world.schemaId), base: { kind: 'ours' } },
-    at(T0),
+    clockAt(FIRST_DAY),
   );
 }
 
@@ -143,12 +135,12 @@ function writeAbsent(world: World, project = world.project) {
   return saveContracts(
     { adapter: world.adapter, project },
     { schemaId: world.schemaId, doc: emptyContractsFile(world.schemaId), base: { kind: 'absent' } },
-    at(T0),
+    clockAt(FIRST_DAY),
   );
 }
 
 function aside(world: World, project = world.project) {
-  return setAsideContracts({ adapter: world.adapter, project }, world.schemaId, at(T0));
+  return setAsideContracts({ adapter: world.adapter, project }, world.schemaId, clockAt(FIRST_DAY));
 }
 
 type Run = (world: World) => Promise<{ ok: boolean }>;
@@ -223,7 +215,7 @@ describe('N1-N4 refused at the first write, on disk nothing changes (criterion 1
     );
     manifest.schemas[0].file = schemaPathNfc;
     await fs.writeFile(renamedWorld.manifestAbsolutePath, `${JSON.stringify(manifest, null, 2)}\n`);
-    const project = ok(await openProject(renamedWorld.adapter, renamedWorld.dir));
+    const project = unwrap(await openProject(renamedWorld.adapter, renamedWorld.dir));
     const contractsFile = 'schemas/café.contracts.json';
     const world: World = {
       ...renamedWorld,
@@ -305,7 +297,7 @@ describe('Q1-Q3 the write queue', () => {
     const queuedContracts = saveContracts(
       { adapter: world.adapter, project: world.project },
       { schemaId: world.schemaId, doc: doc1, base: { kind: 'absent' } },
-      at(T0),
+      clockAt(FIRST_DAY),
     );
     const queuedOurs = writeOurs(world); // queued with the same stale project
     const [contractsResult, oursResult] = await Promise.all([queuedContracts, queuedOurs]);
@@ -326,20 +318,20 @@ describe('Q1-Q3 the write queue', () => {
 
   it('Q2 saveSchema and saveContracts queued together after an outside add: no deadlock, order kept, C refused', async () => {
     const world = await createWorld();
-    const schema = ok(await loadSchema(world.adapter, world.project, world.schemaId));
+    const schema = unwrap(await loadSchema(world.adapter, world.project, world.schemaId));
 
     await addOnDisk(world, { id: 'sch_ext', file: world.contractsFile });
     world.adapter.writes.length = 0;
     const schemaFile = saveSchema(
       { adapter: world.adapter, project: world.project },
       schema,
-      at(T0),
+      clockAt(FIRST_DAY),
     );
     const ours = writeOurs(world);
     const secondSchemaSave = saveSchema(
       { adapter: world.adapter, project: world.project },
       schema,
-      at(T0),
+      clockAt(FIRST_DAY),
     );
     const [schemaResult, contractsResult, secondSchemaResult] = await Promise.all([
       schemaFile,
@@ -368,7 +360,7 @@ describe('Q1-Q3 the write queue', () => {
 
   it('Q3 the T entry arrives during a queued saveSchema (stamp merges it), the next C write of the stale project refuses', async () => {
     const world = await createWorld();
-    const schema = ok(await loadSchema(world.adapter, world.project, world.schemaId));
+    const schema = unwrap(await loadSchema(world.adapter, world.project, world.schemaId));
     let hasFired = false;
 
     world.adapter.after = async (filePath) => {
@@ -384,7 +376,7 @@ describe('Q1-Q3 the write queue', () => {
     const schemaFile = saveSchema(
       { adapter: world.adapter, project: world.project },
       schema,
-      at(T0),
+      clockAt(FIRST_DAY),
     );
     const absent = writeAbsent(world);
     const [schemaResult, contractsResult] = await Promise.all([schemaFile, absent]);
@@ -449,8 +441,12 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
   // `file` of an entry is the one on disk, not the one the memory holds.
   it('X3 an entry that memory already has is edited on disk to point at C of another schema: the write is refused, the edit stays', async () => {
     const world = await createWorld();
-    const two = ok(
-      await createSchema({ adapter: world.adapter, project: world.project }, 'Second', at(T0)),
+    const two = unwrap(
+      await createSchema(
+        { adapter: world.adapter, project: world.project },
+        'Second',
+        clockAt(FIRST_DAY),
+      ),
     );
     const project = two.project;
     const manifest = JSON.parse(await fs.readFile(world.manifestAbsolutePath, 'utf8'));

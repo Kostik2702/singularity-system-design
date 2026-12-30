@@ -10,12 +10,12 @@ import {
   SCHEMA_Y,
   SCHEMA_Z,
   cleanup,
-  dropEntry,
   idsOnDisk,
   take,
   createWorld,
 } from './gone';
 import type { Op, Window, World } from './support';
+import { dropEntries } from './edits';
 
 afterEach(cleanup);
 
@@ -28,7 +28,7 @@ const STATES: Record<string, (world: World) => Promise<void>> = {
   whole: async () => undefined,
   'without Y': (world) => take(world, SCHEMA_Y),
   'without y.json': (world) => world.remove(SCHEMA_Y.file),
-  'without the entry': (world) => dropEntry(world, SCHEMA_Y),
+  'without the entry': (world) => dropEntries(world, SCHEMA_Y),
   'with half of project.json': async (world) => {
     const all = await world.get(MANIFEST);
 

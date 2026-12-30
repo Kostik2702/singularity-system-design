@@ -4,16 +4,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { rows, contractsOnDisk } from '@tests/fixtures/contracts/two-files';
 import { AUTH_WORLD, TYPES_WORLD, enterContracts, openWorld, selectEdge } from './support/world';
+import { contractsView, rowTarget } from './support/rows';
 
 test.use({ locale: 'en-US' });
-
-function rowTarget(page: Page, i: number) {
-  return rows(page).nth(i).locator('[data-row-key]');
-}
-
-function view(page: Page) {
-  return byTestId(page, 'contracts-view');
-}
 
 async function openAuth(page: Page) {
   const { contractsPath } = await openWorld(page, AUTH_WORLD);
@@ -172,7 +165,7 @@ test.describe('дубль и порядок', () => {
     await expect(rows(page)).toHaveCount(1);
     await filter.fill('zzzz-no-match');
     await expect(rows(page)).toHaveCount(0);
-    await expect(view(page)).toContainText(/no match|nothing found|No contracts match/i);
+    await expect(contractsView(page)).toContainText(/no match|nothing found|No contracts match/i);
     await filter.fill('');
     await expect(rows(page)).toHaveCount(2);
   });

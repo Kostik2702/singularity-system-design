@@ -3,6 +3,8 @@
 // press gives the middle button and the menu back to the sheet, whatever pointer it is of.
 // The mouse is real; the pen and the finger come through CDP, where a pen always has the same id.
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import type { Point } from '@/common/types/canvas/point';
+import { pressRedoShortcut } from '@tests/e2e/shared/locators';
 import {
   blank,
   connect,
@@ -16,10 +18,6 @@ import {
   pressUndo,
 } from './support';
 
-interface Point {
-  x: number;
-  y: number;
-}
 type Act = (page: Page) => Promise<void>;
 
 /** An empty place of the sheet, right of and above the link. */
@@ -35,10 +33,6 @@ function line(page: Page): Promise<string[]> {
 /** The line as it is drawn: also there when the link is not selected. */
 function drawn(page: Page) {
   return edges(page).first().locator('.react-flow__edge-path').first().getAttribute('d');
-}
-
-function redo(page: Page): Promise<void> {
-  return page.keyboard.press('ControlOrMeta+Shift+z');
 }
 
 async function centre(page: Page, index: number): Promise<Point> {
@@ -181,7 +175,13 @@ const CHANGES: { name: string; index: number; isStill?: boolean; isUndone?: bool
     },
     { name: 'undo', index: 0, act: pressUndo },
     { name: 'undo before the first move', index: 0, isStill: true, act: pressUndo },
-    { name: 'redo before the first move', index: 0, isStill: true, isUndone: true, act: redo },
+    {
+      name: 'redo before the first move',
+      index: 0,
+      isStill: true,
+      isUndone: true,
+      act: pressRedoShortcut,
+    },
   ];
 
 for (const { name, index, isStill, isUndone, act } of CHANGES) {
@@ -219,8 +219,8 @@ test('S-2 the drag and the removal are undone one at a time, and redone', async 
   await twoMovesAndRelease(page, at);
   expect(await changed(page, pressUndo)).toEqual(moved);
   expect(await changed(page, pressUndo)).toEqual(start);
-  expect(await changed(page, redo)).toEqual(moved);
-  expect(await changed(page, redo)).toEqual(removed);
+  expect(await changed(page, pressRedoShortcut)).toEqual(moved);
+  expect(await changed(page, pressRedoShortcut)).toEqual(removed);
   await expect(byTestId(page, 'btn-redo')).toBeDisabled();
 });
 
@@ -232,7 +232,7 @@ test('S-5 undo in the middle of a drag keeps the redo', async ({ page }) => {
   await changed(page, pressUndo);
   await twoMovesAndRelease(page, at);
   expect(await line(page)).toEqual(start);
-  expect(await changed(page, redo)).toEqual(moved);
+  expect(await changed(page, pressRedoShortcut)).toEqual(moved);
 });
 
 for (const [name, act] of [
@@ -265,7 +265,7 @@ test('S-11 a removal taken back at once ends the drag too, and its redo is kept'
   expect(await changed(page, pressUndo)).toEqual(moved);
   await twoMovesAndRelease(page, at);
   expect(await line(page)).toEqual(moved);
-  expect(await changed(page, redo)).toEqual(removed);
+  expect(await changed(page, pressRedoShortcut)).toEqual(removed);
 });
 
 test('S-7 a lost capture is not a change of the bends: the drag goes on past the handle', async ({
@@ -459,7 +459,7 @@ for (const [name, act] of [
     expect(await line(page)).toEqual(moved);
     expect(await changed(page, pressUndo)).toEqual(start);
     // a late move would have written over what was undone
-    expect(await changed(page, redo)).toEqual(moved);
+    expect(await changed(page, pressRedoShortcut)).toEqual(moved);
   });
 }
 

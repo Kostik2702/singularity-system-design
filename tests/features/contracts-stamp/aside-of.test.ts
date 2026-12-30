@@ -20,6 +20,7 @@ import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import { docOf, http } from '@tests/editor/session-contracts/support';
+import type { StampBackend } from './support';
 
 const BACKUP = /\.bak\.json$/i;
 // a stamp no clock of this file makes (the writes run at 2020-01-02 12:0x local time)
@@ -37,9 +38,7 @@ afterEach(async () => {
   }
 });
 
-type Backend = 'memory' | 'disk';
-
-async function createWorld(kind: Backend) {
+async function createWorld(kind: StampBackend) {
   let inner: StorageAdapter = new MemoryStorage();
   let root = '';
 

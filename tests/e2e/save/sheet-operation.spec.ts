@@ -3,11 +3,12 @@
 // Alpha and Beta, Y and Flow 3 are empty, Zulu gets created. Real mouse and keys.
 import { expect, test, type Page } from '@playwright/test';
 import { viewOf } from '@tests/e2e/contracts/support/world';
+import type { Point } from '@/common/types/canvas/point';
+import { diagramNameField, alertOf } from '@tests/e2e/shared/locators';
 import {
   centre,
   disk,
   emptySpot,
-  field,
   openName,
   pause,
   placeOf,
@@ -16,10 +17,8 @@ import {
   STEP,
   DIAGRAM_ONE,
   DIAGRAM_TWO,
-  type Point,
 } from './gesture-support';
 import {
-  alerts,
   calls,
   fileOf,
   heldDisk,
@@ -98,8 +97,8 @@ async function byKey(page: Page, button: ReturnType<typeof byTestId>) {
 
 async function rename(page: Page, of: string, to: string): Promise<void> {
   await byKey(page, schemaItem(page, of).getByRole('button', { name: 'Rename' }));
-  await expect(field(page)).toBeFocused();
-  await field(page).fill(to);
+  await expect(diagramNameField(page)).toBeFocused();
+  await diagramNameField(page).fill(to);
   await page.keyboard.press('Enter');
 }
 
@@ -110,8 +109,8 @@ async function remove(page: Page, of: string): Promise<void> {
 
 async function create(page: Page): Promise<void> {
   await byKey(page, byTestId(page, 'create-schema'));
-  await expect(field(page)).toBeFocused();
-  await field(page).fill(ZULU);
+  await expect(diagramNameField(page)).toBeFocused();
+  await diagramNameField(page).fill(ZULU);
   await page.keyboard.press('Enter');
 }
 
@@ -135,7 +134,7 @@ function lines(page: Page) {
 
 async function quiet(page: Page): Promise<void> {
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(alerts(page)).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
 }
 
 async function movedInFile(page: Page, was: Point): Promise<void> {
@@ -392,7 +391,7 @@ test.describe('S-7: операция отказала, жест цел', () => {
       await on();
       await page.mouse.up();
       await release(page);
-      await expect(alerts(page)).toHaveCount(1);
+      await expect(alertOf(page)).toHaveCount(1);
       await open(page, DIAGRAM_ONE);
       await expect(lines(page)).toHaveCount(1);
       await expect.poll(() => linksOfX(page)).toEqual(LINK);
@@ -475,7 +474,7 @@ test.describe('рядом со сценариями', () => {
 
     await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('project.json'));
     await create(page);
-    await expect(alerts(page)).toHaveCount(1);
+    await expect(alertOf(page)).toHaveCount(1);
     await on();
     await page.mouse.up();
     await expect(lines(page)).toHaveCount(1);

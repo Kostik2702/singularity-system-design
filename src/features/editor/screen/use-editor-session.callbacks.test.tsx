@@ -5,17 +5,14 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, loadSchema, openProject } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { drainInAct } from '@/features/app-context/test-support';
+import { makeOldDate } from '@/storage/testing/clock';
 import { useEditorSession } from './use-editor-session';
 
 afterEach(cleanup);
 
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
 async function makeProject() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -25,7 +22,7 @@ async function makeProject() {
   const ids: string[] = [];
 
   for (const name of ['Alpha', 'Beta']) {
-    const next = await createSchema({ adapter: storage, project }, name, { now });
+    const next = await createSchema({ adapter: storage, project }, name, { now: makeOldDate });
 
     if (!next.ok) {
       throw new Error('setup');

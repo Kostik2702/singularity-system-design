@@ -11,13 +11,19 @@ import { initI18n } from '@/i18n';
 import { ModelError } from '@/model/ops';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, openProject } from '@/storage/projects';
-import { ScriptedStorage, type HeldCall, type StorageOp } from '@/storage/testing/scripted-storage';
+import {
+  ScriptedStorage,
+  type HeldCall,
+  type StorageOp,
+  createScriptedStorage,
+} from '@/storage/testing/scripted-storage';
 import { DEFAULT_SETTINGS } from '@/storage/settings';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext, fakeUpdateSettings } from '@/features/app-context/test-support';
+import { makeOldDate } from '@/storage/testing/clock';
+import { isManifestPath } from '@/storage/testing/paths';
+import { ignoreCall } from '@/features/editor/test-support';
 import { EditorScreen } from './editor-screen';
-
-function ignore() {}
 
 // jsdom has no layout engine for React Flow; the stub draws one button per node and selects on click,
 // which is all the screen needs from the sheet.
@@ -70,17 +76,8 @@ afterEach(cleanup);
 
 type TestStorage = ScriptedStorage<MemoryStorage>;
 
-/** Logs every call in order; the failures and the held calls are scripted by the test. */
-function newStorage(): TestStorage {
-  return new ScriptedStorage(new MemoryStorage());
-}
-
 function isSchemaFile(path: string) {
   return path.includes('/schemas/');
-}
-
-function isManifest(path: string) {
-  return path.endsWith('/project.json');
 }
 
 /** Every write of a schema file from now on refuses. */
@@ -94,15 +91,15 @@ function failSchemaWrites(storage: TestStorage) {
 
 /** Every read of `project.json` from now on refuses. */
 function failManifestReads(storage: TestStorage) {
-  storage.failOn('readText', { match: isManifest, times: Infinity, error: new Error('disk gone') });
-}
-
-function oldDate() {
-  return new Date(2020, 0, 2, 12);
+  storage.failOn('readText', {
+    match: isManifestPath,
+    times: Infinity,
+    error: new Error('disk gone'),
+  });
 }
 
 async function makeProject(storage: TestStorage, names: string[]): Promise<Project> {
-  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: oldDate });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -111,7 +108,7 @@ async function makeProject(storage: TestStorage, names: string[]): Promise<Proje
   let project = created.value;
 
   for (const name of names) {
-    const next = await createSchema({ adapter: storage, project }, name, { now: oldDate });
+    const next = await createSchema({ adapter: storage, project }, name, { now: makeOldDate });
 
     if (!next.ok) {
       throw new Error('setup');
@@ -171,7 +168,7 @@ async function open(
   names: string[] = ['Alpha', 'Beta'],
   { isAutosaveOn = true }: OpenOptions = {},
 ) {
-  const storage = newStorage();
+  const storage = createScriptedStorage();
   const project = await makeProject(storage, names);
   const onBack = vi.fn();
   const onSettings = vi.fn();
@@ -241,15 +238,21 @@ async function addNode(user: ReturnType<typeof userEvent.setup>, type = 'service
 describe('EditorScreen: the project is read from the disk at every mount', () => {
   async function mount(storage: TestStorage, hint: Project) {
     render(
-      <Host storage={storage} project={hint} autosave={true} onBack={ignore} onSettings={ignore} />,
+      <Host
+        storage={storage}
+        project={hint}
+        autosave={true}
+        onBack={ignoreCall}
+        onSettings={ignoreCall}
+      />,
     );
   }
 
   it('lists the schemas of the disk, not those of the snapshot it was given', async () => {
-    const storage = newStorage();
+    const storage = createScriptedStorage();
     const stale = await makeProject(storage, []);
     const current = await createSchema({ adapter: storage, project: stale }, 'Alpha', {
-      now: oldDate,
+      now: makeOldDate,
     });
 
     if (!current.ok) {
@@ -265,17 +268,17 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   });
 
   it('shows loading, without the invitation to create a schema, until the read ends', async () => {
-    const storage = newStorage();
+    const storage = createScriptedStorage();
     const stale = await makeProject(storage, []);
     const current = await createSchema({ adapter: storage, project: stale }, 'Alpha', {
-      now: oldDate,
+      now: makeOldDate,
     });
 
     if (!current.ok) {
       throw new Error('setup');
     }
 
-    const gate = storage.hold('readText', isManifest);
+    const gate = storage.hold('readText', isManifestPath);
 
     await mount(storage, stale);
     const sheetless = await screen.findByTestId('editor-no-sheet');
@@ -292,7 +295,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   });
 
   it('shows the failure, not an empty project, when project.json cannot be read', async () => {
-    const storage = newStorage();
+    const storage = createScriptedStorage();
     const stale = await makeProject(storage, ['Alpha']);
 
     failManifestReads(storage);
@@ -312,7 +315,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   });
 
   it('shows a damaged project.json as damaged', async () => {
-    const storage = newStorage();
+    const storage = createScriptedStorage();
     const stale = await makeProject(storage, ['Alpha']);
 
     await storage.writeText('/p/chat/project.json', '{ not json');
@@ -322,7 +325,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   });
 
   it('survives the double mount of StrictMode: one list, no second sheet', async () => {
-    const storage = newStorage();
+    const storage = createScriptedStorage();
     const project = await makeProject(storage, ['Alpha']);
 
     render(
@@ -331,8 +334,8 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
           storage={storage}
           project={project}
           autosave={true}
-          onBack={ignore}
-          onSettings={ignore}
+          onBack={ignoreCall}
+          onSettings={ignoreCall}
         />
       </StrictMode>,
     );
@@ -342,7 +345,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   });
 
   it('lets the user go back while the read runs and after it failed', async () => {
-    const storage = newStorage();
+    const storage = createScriptedStorage();
     const stale = await makeProject(storage, ['Alpha']);
 
     failManifestReads(storage);
@@ -354,7 +357,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
         project={stale}
         autosave={true}
         onBack={onBack}
-        onSettings={ignore}
+        onSettings={ignoreCall}
       />,
     );
     await screen.findByRole('alert');
@@ -419,7 +422,7 @@ describe('EditorScreen: the frame without a sheet (UX-07)', () => {
   });
 
   it('schemas exist but none could be opened: the bar stays', async () => {
-    const storage = newStorage();
+    const storage = createScriptedStorage();
     const project = await makeProject(storage, ['Alpha']);
 
     storage.failOn('readText', {
@@ -432,8 +435,8 @@ describe('EditorScreen: the frame without a sheet (UX-07)', () => {
         storage={storage}
         project={project}
         autosave={true}
-        onBack={ignore}
-        onSettings={ignore}
+        onBack={ignoreCall}
+        onSettings={ignoreCall}
       />,
     );
     await waitFor(() =>
@@ -770,7 +773,7 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
 
   it('writes them when the screen fails and the user goes to the projects (autosave on)', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const storage = newStorage();
+    const storage = createScriptedStorage();
     const project = await makeProject(storage, ['Alpha']);
     const onBack = vi.fn();
 
@@ -780,8 +783,8 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
           storage={storage}
           project={project}
           autosave={true}
-          onBack={ignore}
-          onSettings={ignore}
+          onBack={ignoreCall}
+          onSettings={ignoreCall}
         />
       </Boundary>,
     );
@@ -1089,15 +1092,19 @@ describe('EditorScreen: the date in the stamp', () => {
     );
 
   it('saving schema A leaves the date of schema B alone', async () => {
-    const storage = newStorage();
-    const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: oldDate });
+    const storage = createScriptedStorage();
+    const created = await createProject(
+      storage,
+      { root: '/p', name: 'Chat' },
+      { now: makeOldDate },
+    );
 
     if (!created.ok) {
       throw new Error('setup');
     }
 
     const firstResult = await createSchema({ adapter: storage, project: created.value }, 'Alpha', {
-      now: oldDate,
+      now: makeOldDate,
     });
 
     if (!firstResult.ok) {
@@ -1135,15 +1142,19 @@ describe('EditorScreen: the date in the stamp', () => {
   });
 
   it('a project written before the field existed shows the date of the project', async () => {
-    const storage = newStorage();
-    const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: oldDate });
+    const storage = createScriptedStorage();
+    const created = await createProject(
+      storage,
+      { root: '/p', name: 'Chat' },
+      { now: makeOldDate },
+    );
 
     if (!created.ok) {
       throw new Error('setup');
     }
 
     const result = await createSchema({ adapter: storage, project: created.value }, 'Alpha', {
-      now: oldDate,
+      now: makeOldDate,
     });
 
     if (!result.ok) {

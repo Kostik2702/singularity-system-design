@@ -9,7 +9,7 @@ import {
   schemaOf,
   toJsonText,
 } from '@tests/storage/stale-project/support';
-import { CONTRACTS_PATH_X, edited, until } from './stage';
+import { CONTRACTS_PATH_X, edited, waitUntil } from './stage';
 import type { Stage } from './stage';
 
 afterEach(() => vi.useRealTimers());
@@ -222,7 +222,7 @@ describe('S-34 a reversal under the same interference: no half that can be kept'
     expect(lies).toBe(there);
     expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(false);
     stage.session.answerLeave('cancel');
-    await until(() => expect(stage.question()).toBeNull());
+    await waitUntil(() => expect(stage.question()).toBeNull());
     expect(stage.onLeave).not.toHaveBeenCalled();
 
     if (there !== null) {
@@ -255,7 +255,7 @@ describe('S-34 a reversal under the same interference: no half that can be kept'
     expect(stage.question()).not.toBeNull();
     expect(stage.onLeave).not.toHaveBeenCalled();
     stage.session.answerLeave('cancel');
-    await until(() => expect(stage.question()).toBeNull());
+    await waitUntil(() => expect(stage.question()).toBeNull());
 
     stage.storage.mend();
     await stage.save();
@@ -538,11 +538,11 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
     stage.move(5);
     await stage.save(); // the entry is back with the sheet, the contracts are refused
     stage.session.select(SCHEMA_Z.id);
-    await until(() => expect(stage.question()).not.toBeNull());
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
     stage.session.answerLeave('discard');
-    await until(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
+    await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
     stage.session.select(SCHEMA_X.id);
-    await until(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
+    await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
     await stage.open().contracts.enter();
     expect(stage.editor().contracts).toMatchObject({ kind: 'blocked', block: { code: 'foreign' } });
     expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(OF_SCHEMA_Z);

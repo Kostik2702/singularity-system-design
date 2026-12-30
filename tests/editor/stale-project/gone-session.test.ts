@@ -13,7 +13,6 @@ import {
   SCHEMA_Z,
   cleanup,
   contractsAt,
-  dropEntry,
   idsOnDisk,
   occupy,
   take,
@@ -21,8 +20,10 @@ import {
 } from '@tests/storage/stale-project/gone';
 import type { Kind } from '@tests/storage/stale-project/gone';
 import { schemaOf, toJsonText } from '@tests/storage/stale-project/support';
-import type { RawEntry, Seed, World } from '@tests/storage/stale-project/support';
-import { until } from './stage';
+import type { RawEntry, Seed } from '@tests/storage/stale-project/support';
+import { dropEntries } from '@tests/storage/stale-project/edits';
+import { waitUntil } from './stage';
+import { xOfFirstNode } from './observe';
 
 afterEach(cleanup);
 
@@ -46,7 +47,8 @@ async function sit(kind: Kind = 'memory', seeds: Seed[] = [SCHEMA_X, SCHEMA_Y, S
 
   session.start();
   const snap = () => session.getSnapshot();
-  const idle = () => until(() => expect([snap().isBusy, snap().isLoading]).toEqual([false, false]));
+  const idle = () =>
+    waitUntil(() => expect([snap().isBusy, snap().isLoading]).toEqual([false, false]));
 
   await idle();
   let place = 40;
@@ -83,12 +85,6 @@ async function sit(kind: Kind = 'memory', seeds: Seed[] = [SCHEMA_X, SCHEMA_Y, S
 }
 
 type Seat = Awaited<ReturnType<typeof sit>>;
-
-async function placeIn(world: World, relativePath: string) {
-  return (
-    JSON.parse(await world.get(relativePath)) as { layout: { nodes: { n_1: { x: number } } } }
-  ).layout.nodes.n_1.x;
-}
 
 describe.each(KINDS)('SSD-796 and a loss: the entry of Y names x.json: %s', (kind) => {
   /** Y opened, then its entry put to the file of X; `isThere`: its own file stays. */
@@ -149,7 +145,7 @@ describe.each(KINDS)('SSD-796 and a loss: the entry of Y names x.json: %s', (kin
     const file = (await seat.world.fileOf(SCHEMA_Y.id))!;
 
     expect(file).not.toBe(SCHEMA_X.file);
-    expect(await placeIn(seat.world, file)).toBe(place);
+    expect(await xOfFirstNode(seat.world, file)).toBe(place);
     expect(await seat.world.get(SCHEMA_X.file)).toBe(textX);
     expect(seat.list().filter((id) => id === SCHEMA_Y.id)).toEqual([SCHEMA_Y.id]);
     await seat.select(SCHEMA_X.id);
@@ -211,7 +207,7 @@ async function harm({ seat, steps }: Walk, { kind, seedOf }: Harm): Promise<void
   } else if (kind === 'erase') {
     await world.remove(seedOf.file);
   } else if (kind === 'entry') {
-    await dropEntry(world, seedOf);
+    await dropEntries(world, seedOf);
   } else if (kind === 'damage') {
     await world.put(seedOf.file, 'not json');
   } else {
@@ -361,7 +357,7 @@ describe('a walk of two programs: after every write the list is that of project.
       const listed = seat.list();
       const hasWritten = await insideStep(walk);
 
-      await until(() => expect(seat.snap().isBusy).toBe(false));
+      await waitUntil(() => expect(seat.snap().isBusy).toBe(false));
       await expectListFollows(walk, { listed, hasWritten });
     }
   });

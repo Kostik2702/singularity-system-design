@@ -3,6 +3,7 @@
 // The page clock is frozen so that a slow machine does not break the series (a 1 s window).
 import { expect, test, type Page } from '@playwright/test';
 import { expectState, failNextWrite, setAutosave, setDelay } from '@tests/e2e/save/support';
+import { pressRedoShortcut, holdKey } from '@tests/e2e/shared/locators';
 import {
   canvasOf,
   edges,
@@ -18,7 +19,6 @@ import {
   redoButton,
   undoButton,
 } from './support';
-import { pressRedo } from './waypoints-support';
 
 test.use({ locale: 'en-US' });
 
@@ -51,14 +51,6 @@ function at(x: number) {
 
 function expectBend(page: Page, index: number, x: number) {
   return expect(bendHandles(page).nth(index)).toHaveAttribute('transform', at(x));
-}
-
-async function hold(page: Page, key: string, repeats: number): Promise<void> {
-  for (let i = 0; i <= repeats; i++) {
-    await page.keyboard.down(key);
-  }
-
-  await page.keyboard.up(key);
 }
 
 async function open(page: Page): Promise<void> {
@@ -145,7 +137,7 @@ test('SSD-195 S-1: удержанная стрелка отменяется од
   await tabToHandle(page, 'Renamed');
   await watchArrowRepeats(page);
 
-  await hold(page, 'ArrowRight', 9);
+  await holdKey(page, 'ArrowRight', 9);
   await expectBend(page, 0, 312);
   expect(
     await page.evaluate(() => (window as unknown as { seenRepeats: boolean[] }).seenRepeats),
@@ -158,7 +150,7 @@ test('SSD-195 S-1: удержанная стрелка отменяется од
   await expect(redoButton(page)).toBeEnabled();
   await expectSilentUndo(page);
 
-  await pressRedo(page);
+  await pressRedoShortcut(page);
   await expectBend(page, 0, 312);
   await expect(redoButton(page)).toBeDisabled();
   await pressUndo(page);
@@ -174,12 +166,12 @@ test('SSD-195 S-4: сохранение между двумя удержания
 }) => {
   await open(page);
   await tabToHandle(page);
-  await hold(page, 'ArrowRight', 2);
+  await holdKey(page, 'ArrowRight', 2);
   await expectBend(page, 0, 228);
   await page.keyboard.press('ControlOrMeta+s');
   await expectState(page, 'saved');
   await expect(bendHandles(page).nth(0)).toBeFocused();
-  await hold(page, 'ArrowRight', 2);
+  await holdKey(page, 'ArrowRight', 2);
   await expectBend(page, 0, 264);
   await pressUndo(page);
   await expectBend(page, 0, 228);
@@ -188,13 +180,13 @@ test('SSD-195 S-4: сохранение между двумя удержания
   await expectBend(page, 0, 192);
   await expect(undoButton(page)).toBeDisabled();
 
-  await hold(page, 'ArrowRight', 1);
+  await holdKey(page, 'ArrowRight', 1);
   await page.keyboard.press('Tab');
   await expect(bendHandles(page).nth(1)).toBeFocused();
-  await hold(page, 'ArrowRight', 1);
+  await holdKey(page, 'ArrowRight', 1);
   await page.keyboard.press('Shift+Tab');
   await expect(bendHandles(page).nth(0)).toBeFocused();
-  await hold(page, 'ArrowRight', 1);
+  await holdKey(page, 'ArrowRight', 1);
   await expectBend(page, 0, 240);
   await expectBend(page, 1, 240);
   await pressUndo(page);
@@ -213,11 +205,11 @@ test('SSD-195 с SSD-837: лист стал занят посреди удерж
 }) => {
   await open(page);
   await tabToHandle(page);
-  await hold(page, 'ArrowRight', 2);
+  await holdKey(page, 'ArrowRight', 2);
   await expectBend(page, 0, 228);
   await page.keyboard.press('ControlOrMeta+s');
   await expectState(page, 'saved');
-  await hold(page, 'ArrowRight', 1);
+  await holdKey(page, 'ArrowRight', 1);
   await expectBend(page, 0, 252);
   await setDelay(page, 700);
   await failNextWrite(page);
@@ -230,7 +222,7 @@ test('SSD-195 с SSD-837: лист стал занят посреди удерж
   const busy = page.locator('[inert] [data-testid=canvas]');
 
   await expect(busy).toHaveCount(1);
-  await hold(page, 'ArrowRight', 4);
+  await holdKey(page, 'ArrowRight', 4);
   await expect(busy).toHaveCount(1);
   await expect(busy).toHaveCount(0, { timeout: 40_000 });
   await setDelay(page, 0);

@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { expect } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { ScriptedStorage, type HeldCall } from '@/storage/testing/scripted-storage';
@@ -204,10 +205,41 @@ export class SchemaWriteGate extends ScriptedStorage {
 
 export const CLOCK_1 = { now: () => new Date('2026-01-02T03:04:05.000Z') };
 export const CLOCK_2 = { now: () => new Date('2026-02-03T04:05:06.000Z') };
-export const ISO_1 = '2026-01-02T03:04:05.000Z';
 export const ISO_2 = '2026-02-03T04:05:06.000Z';
 
 /** Parses JSON with an explicit type: expectations are typed by hand, not taken from the product code. */
 export function json(text: string): Record<string, unknown> {
   return JSON.parse(text) as Record<string, unknown>;
+}
+
+// The value of a number text, exactly: `digits` without zeros at the end times ten to the power.
+export function toExactDecimal(text: string): string {
+  const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([-+]?\d+))?$/.exec(text);
+
+  if (!match) {
+    throw new Error(`not a number: ${text}`);
+  }
+
+  const [, sign = '', whole = '', fraction = '', power = '0'] = match;
+  let digits = BigInt(whole + fraction);
+
+  if (digits === 0n) {
+    return `${sign}0`;
+  }
+
+  let exponent = BigInt(power) - BigInt(fraction.length);
+
+  while (digits % 10n === 0n) {
+    digits /= 10n;
+    exponent += 1n;
+  }
+
+  return `${sign}${digits}e${exponent}`;
+}
+
+/** Every name the mark could be seen by. */
+export function expectNoMark(text: string) {
+  expect(text).not.toContain('\\u0000');
+  expect(text).not.toContain('\u0000');
+  expect(text).not.toContain('[object Object]');
 }

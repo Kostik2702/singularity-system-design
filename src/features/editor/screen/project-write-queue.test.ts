@@ -2,16 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Project, ProjectResult } from '@/common/types/storage/project';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, openProject } from '@/storage/projects';
+import { makeOldDate } from '@/storage/testing/clock';
+import { nextTask } from '@/storage/testing/tasks';
 import { createProjectWriteQueue } from './project-write-queue';
-
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
-/** Lets every promise that can settle without outside help settle. */
-function settleAll() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
 
 function deferred() {
   let resolve!: () => void;
@@ -26,7 +19,7 @@ function deferred() {
 
 async function setup() {
   const storage = new MemoryStorage();
-  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate });
 
   if (!created.ok) {
     throw new Error('setup');
@@ -60,11 +53,11 @@ describe('enqueue', () => {
     void queue.enqueue(async () => {
       order.push('second start');
     });
-    await settleAll();
+    await nextTask();
     expect(order).toEqual(['first start']);
 
     first.resolve();
-    await settleAll();
+    await nextTask();
     expect(order).toEqual(['first start', 'first end', 'second start']);
   });
 
@@ -91,7 +84,7 @@ describe('enqueue', () => {
       isRead = true;
     });
 
-    await settleAll();
+    await nextTask();
     expect(isRead).toBe(false);
 
     gate.resolve();
@@ -204,10 +197,10 @@ describe('idle', () => {
     });
     void queue.enqueue(() => later.promise);
 
-    await settleAll();
+    await nextTask();
     expect(isIdle).toBe(false);
     first.resolve();
-    await settleAll();
+    await nextTask();
     expect(isIdle).toBe(true);
     later.resolve();
   });

@@ -2,11 +2,12 @@
 // top of the scroll area: the scroll number would not do, as heights of unseen rows are estimated.
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { buttonNamed } from '@tests/e2e/shared/locators';
 import {
   AUTH_WORLD,
   clickEdge,
   enterContracts,
-  http,
   openWorld,
   QUEUE_WORLD,
   selectEdge,
@@ -41,7 +42,7 @@ function contractOfRow(i: number) {
     fields['responses'] = responses;
   }
 
-  return http(`c${twoDigits(i)}`, fields);
+  return createHttpEntry(`c${twoDigits(i)}`, fields);
 }
 
 interface Box {
@@ -220,20 +221,16 @@ function getRow(page: Page, id: string) {
   return page.locator(`[data-row-key$="/${id}"]`);
 }
 
-function getButton(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true });
-}
-
 function trail(page: Page) {
   return page.getByRole('navigation', { name: 'Contracts' });
 }
 
 function onDetail(page: Page) {
-  return expect(getButton(page, 'Back to list')).toBeVisible();
+  return expect(buttonNamed(page, 'Back to list')).toBeVisible();
 }
 
 function onList(page: Page) {
-  return expect(getButton(page, 'Back to schema')).toBeVisible();
+  return expect(buttonNamed(page, 'Back to schema')).toBeVisible();
 }
 
 async function openRow(page: Page, id: string) {
@@ -251,7 +248,7 @@ async function goBack(page: Page, way: Way) {
       .getByRole('button', { name: /Web App/ })
       .click();
   } else {
-    await getButton(page, 'Back to list').click();
+    await buttonNamed(page, 'Back to list').click();
   }
 
   await onList(page);
@@ -342,7 +339,7 @@ for (const times of [1, 15]) {
     await openRow(page, id);
 
     for (let i = 0; i < times; i++) {
-      await getButton(page, 'Next contract').click();
+      await buttonNamed(page, 'Next contract').click();
     }
 
     await goBack(page, 'кнопка «К списку»');
@@ -369,7 +366,7 @@ for (const action of ['Delete contract', 'Duplicate', 'Add contract'] as const) 
       await openRow(page, id);
     }
 
-    await getButton(page, action).click();
+    await buttonNamed(page, action).click();
 
     if (action !== 'Delete contract') {
       await onDetail(page);
@@ -466,7 +463,7 @@ test('S-4 «Удалить контракт», тот же id у строки н
   const before = await putAt(page, 18, () => 400);
 
   await openAt(page, 18);
-  await getButton(page, 'Delete contract').click();
+  await buttonNamed(page, 'Delete contract').click();
   await expectAfterDelete(page, { name: 'keep 17', top: before.rows[17]!.top, focus: 'drop 19' });
 });
 
@@ -478,7 +475,7 @@ test('S-4 «Удалить контракт», ниже удалённой ст�
 
   expect(whole(before)[0]).toEqual(before.rows[16]);
   await openAt(page, 16);
-  await getButton(page, 'Delete contract').click();
+  await buttonNamed(page, 'Delete contract').click();
   await expectAfterDelete(page, { name: 'keep 17', top: before.rows[17]!.top, focus: 'keep 17' });
 });
 
@@ -491,12 +488,12 @@ for (const back of [1, 2]) {
     await openAt(page, 7);
 
     for (let i = 0; i < back; i++) {
-      await getButton(page, 'Previous contract').click();
+      await buttonNamed(page, 'Previous contract').click();
     }
 
-    await getButton(page, 'Duplicate').click();
+    await buttonNamed(page, 'Duplicate').click();
     await expect(trail(page)).toBeVisible();
-    await getButton(page, 'Delete contract').click();
+    await buttonNamed(page, 'Delete contract').click();
     await onList(page);
     expect(await names(page)).toEqual(
       many(40).map((contract) => (contract as { title?: string }).title),
@@ -526,7 +523,7 @@ test(`S-4 удаление в списке отменено в детали др
   expect(first).toBeLessThan(17);
   await openAt(page, 17);
   await page.locator('[data-testid=btn-undo]:visible').click();
-  await getButton(page, 'Delete contract').click();
+  await buttonNamed(page, 'Delete contract').click();
   await onList(page);
   const now = await names(page);
 
@@ -568,9 +565,9 @@ test('S-5 место цепочки не переносится на связь:
   expect(before.scroll).toBeGreaterThan(600);
   expectWhole(before, at(before, 's33'));
   await openRow(page, 's33');
-  await getButton(page, 'Open on connection Orders Queue — Billing').click();
+  await buttonNamed(page, 'Open on connection Orders Queue — Billing').click();
   await expect(trail(page)).toContainText('Orders Queue → Billing');
-  await getButton(page, 'Back to list').click();
+  await buttonNamed(page, 'Back to list').click();
   await onList(page);
   const after = await look(page);
 
@@ -681,7 +678,7 @@ test('S-4 удалили строку, обрезанную нижним кра�
 
   await clickSeen(page, before, box);
   await onDetail(page);
-  await getButton(page, 'Delete contract').click();
+  await buttonNamed(page, 'Delete contract').click();
   await onList(page);
   const after = await look(page);
 
@@ -703,7 +700,7 @@ test('S-4 удалили строку, обрезанную верхним кр�
   expectWhole(before, next);
   await clickSeen(page, before, box);
   await onDetail(page);
-  await getButton(page, 'Delete contract').click();
+  await buttonNamed(page, 'Delete contract').click();
   await onList(page);
   const after = await look(page);
 
@@ -728,7 +725,7 @@ for (const [press, step] of [
 
     expectWhole(before, before.rows[i]!);
     await openRow(page, id);
-    await getButton(page, press).click();
+    await buttonNamed(page, press).click();
     await goBack(page, 'кнопка «К списку»');
     const after = await look(page);
 
@@ -754,7 +751,7 @@ test('S-11 открытую строку скрыл фильтр: поле фи�
   const { id } = middle(await toMiddle(page));
 
   await openRow(page, id);
-  await getButton(page, 'Edit').click();
+  await buttonNamed(page, 'Edit').click();
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill('other');
   await goBack(page, 'кнопка «К списку»');
   await expect(byTestId(page, 'contract-row')).toHaveCount(29);
@@ -769,9 +766,9 @@ test('S-11 открытую строку скрыл фильтр: поле фи�
 test('S-11 новый контракт отменён в детали: первая строка, список с начала', async ({ page }) => {
   await openList(page);
   await toMiddle(page);
-  await getButton(page, 'Add contract').click();
+  await buttonNamed(page, 'Add contract').click();
   await onDetail(page);
-  await getButton(page, 'Undo').click();
+  await buttonNamed(page, 'Undo').click();
   await onList(page);
   await expect(page.getByRole('status').filter({ hasText: 'Contract deleted' })).toHaveCount(1);
   const after = await look(page);

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sampleSchema } from '@/canvas/fixtures';
-import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { stubSheetDom, toClientPoint } from '@/canvas/fixtures-dom';
 import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
@@ -12,6 +12,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, saveSchema } from '@/storage/projects';
 import { DEFAULT_SETTINGS } from '@/storage/settings';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { bendOnScreen, bendHandle, dragBend } from '@/canvas/fixtures-bend';
 import { createCloseGuard } from './close-guard';
 import { CloseGuardDialog } from './close-guard-dialog';
 
@@ -25,11 +26,6 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 afterEach(cleanup);
-
-interface Point {
-  x: number;
-  y: number;
-}
 
 const BENDS = [
   { x: 192, y: 72 },
@@ -114,39 +110,13 @@ async function setup() {
   };
 }
 
-function handle() {
-  return screen.getAllByTestId('canvas-waypoint')[0] as unknown as SVGGElement;
-}
-
-function bendOnScreen(): Point {
-  const match = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(handle().getAttribute('transform') ?? '');
-
-  return { x: Number(match?.[1]), y: Number(match?.[2]) };
-}
-
-function client(point: Point) {
-  const [x = 0, y = 0, zoom = 1] = (
-    document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
-  )
-    .split(',')
-    .map(Number);
-
-  return { clientX: point.x * zoom + x, clientY: point.y * zoom + y };
-}
-
 function press() {
-  return fireEvent.pointerDown(handle(), {
+  return fireEvent.pointerDown(bendHandle(), {
     pointerId: 1,
     button: 0,
     buttons: 1,
-    ...client(BENDS[0]!),
+    ...toClientPoint(BENDS[0]!),
   });
-}
-
-function move(...points: Point[]) {
-  for (const point of points) {
-    fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, ...client(point) });
-  }
 }
 
 function selectEdge() {
@@ -164,7 +134,7 @@ async function dragging() {
 
   selectEdge();
   press();
-  move(FIRST, SECOND);
+  dragBend(FIRST, SECOND);
   expect(bendOnScreen()).toEqual(BEFORE);
 
   return rig;
@@ -181,7 +151,7 @@ describe('a bend drag move that comes after the window is decided to close (auto
     expect(event.preventDefault).not.toHaveBeenCalled();
     expect(await rig.bendsOnDisk()).toEqual([BEFORE, BENDS[1]]);
 
-    move(LATE_POINT);
+    dragBend(LATE_POINT);
 
     expect(bendOnScreen()).toEqual(BEFORE);
     expect(await rig.bendsOnDisk()).toEqual([BEFORE, BENDS[1]]);
@@ -197,7 +167,7 @@ describe('a bend drag move that comes after the window is decided to close (auto
     await done;
     expect(event.preventDefault).not.toHaveBeenCalled();
 
-    move(LATE_POINT);
+    dragBend(LATE_POINT);
 
     // what the person chose to throw away stays thrown away, and nothing newer is added to it
     expect(bendOnScreen()).toEqual(BEFORE);
@@ -216,7 +186,7 @@ describe('a bend drag move that comes after the window is decided to close (auto
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
     expect(event.preventDefault).not.toHaveBeenCalled();
 
-    move(FIRST, LATE_POINT);
+    dragBend(FIRST, LATE_POINT);
 
     expect(bendOnScreen()).toEqual(BENDS[0]);
     expect(await rig.bendsOnDisk()).toEqual(BENDS);
@@ -232,7 +202,7 @@ describe('a bend drag move that comes after the window is decided to close (auto
     await first.done;
     expect(first.event.preventDefault).toHaveBeenCalled();
 
-    move(LATE_POINT);
+    dragBend(LATE_POINT);
     expect(bendOnScreen()).toEqual(LATE);
 
     const second = closeRequest(rig.guard);
@@ -249,7 +219,7 @@ describe('a bend drag move that comes after the screen is decided to be left (au
   it('the late move, sent from the leave itself, does not reach the document; the document and the file are the same', async () => {
     const rig = await dragging();
 
-    rig.left.hook = () => move(LATE_POINT);
+    rig.left.hook = () => dragBend(LATE_POINT);
 
     await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
     await userEvent.click(await screen.findByTestId('leave-save'));
@@ -267,7 +237,7 @@ describe('a bend drag move that comes after the screen is decided to be left (au
     await userEvent.click(await screen.findByTestId('leave-save'));
     await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
 
-    move(LATE_POINT);
+    dragBend(LATE_POINT);
     await rig.settled();
 
     expect(bendOnScreen()).toEqual(BEFORE);
@@ -282,7 +252,7 @@ describe('a bend drag move that comes after the screen is decided to be left (au
     await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
     void userEvent.click(await screen.findByTestId('leave-save'));
     await held.reached;
-    move(LATE_POINT);
+    dragBend(LATE_POINT);
     expect(rig.onBack).not.toHaveBeenCalled();
     held.release();
     await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
@@ -302,7 +272,7 @@ describe('a bend drag move that comes after the screen is decided to be left (au
     await screen.findAllByRole('alert');
     expect(rig.onBack).not.toHaveBeenCalled();
 
-    move(LATE_POINT);
+    dragBend(LATE_POINT);
     expect(bendOnScreen()).toEqual(LATE);
 
     rig.storage.clearFailures();

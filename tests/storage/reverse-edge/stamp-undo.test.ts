@@ -12,8 +12,10 @@ import ru from '@/i18n/locales/ru.json';
 import uk from '@/i18n/locales/uk.json';
 import { StorageError } from '@/storage/errors';
 import { loadContracts, loadSchema, openProject, saveSchema } from '@/storage/projects';
+import { clockAt } from '@/storage/testing/clock';
+import { advanceTime } from '@/storage/testing/tasks';
+import { unwrap } from '@/storage/testing/results';
 import {
-  at,
   bytes,
   calm,
   closeWindow,
@@ -23,7 +25,6 @@ import {
   go,
   half,
   leaveQuestionOf,
-  ok,
   reverse,
   timesDone,
   untilReal,
@@ -34,6 +35,7 @@ import {
   type World,
   type WorldOptions,
 } from './support';
+import { openState } from './open-state';
 
 // Written literally from the requirement, not from the constants of the code.
 const AUTOSAVE_DELAY_MS = 1000;
@@ -42,10 +44,6 @@ const STRAIGHT = { from: 'orders', dir: 'forward', agree: true };
 const REVERSED = { from: 'billing', dir: 'backward', agree: true };
 /** The contracts are straight again on disk and the edge is not. */
 const HALF = { from: 'billing', dir: 'forward', agree: false };
-
-function editor(world: World) {
-  return world.open().store.getState();
-}
 
 function status(world: World) {
   return world.open().persistence.status;
@@ -79,14 +77,14 @@ async function titleOnDisk(world: World) {
 }
 
 function renameNode(world: World, name = 'Renamed') {
-  expect(editor(world).dispatch({ type: 'updateNode', id: 'orders', patch: { name } })).toEqual({
+  expect(openState(world).dispatch({ type: 'updateNode', id: 'orders', patch: { name } })).toEqual({
     ok: true,
   });
 }
 
 function moveNode(world: World) {
   expect(
-    editor(world).dispatch({
+    openState(world).dispatch({
       type: 'moveNodes',
       moves: [{ id: 'orders', x: 996, y: 996 }],
     } as never),
@@ -95,7 +93,7 @@ function moveNode(world: World) {
 
 function editContract(world: World, value = 'Edited title') {
   expect(
-    editor(world).dispatch({
+    openState(world).dispatch({
       type: 'setContractValue',
       edgeId: 'in',
       contractId: 'b',
@@ -123,10 +121,6 @@ function inOrder(written: string[]) {
 /** Only the timers of the app are fake: the files are real and need the real clock. */
 function fakeClock() {
   return vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-}
-
-function pass(ms: number) {
-  return vi.advanceTimersByTimeAsync(ms);
 }
 
 afterEach(() => vi.useRealTimers());
@@ -171,7 +165,7 @@ describe('S-1: a reversal undone after the last stamp failed goes off the disk i
 
     expect(await direction(world)).toEqual(REVERSED);
 
-    editor(world).undo();
+    openState(world).undo();
     expect({
       status: status(world),
       isUnsaved: unsaved(world),
@@ -197,8 +191,8 @@ describe('S-1: a reversal undone after the last stamp failed goes off the disk i
       isUnsaved: false,
     });
 
-    const again = ok(await openProject(world.adapter, world.dir));
-    const schema = ok(await loadSchema(world.adapter, again, world.id));
+    const again = unwrap(await openProject(world.adapter, world.dir));
+    const schema = unwrap(await loadSchema(world.adapter, again, world.id));
 
     expect(schema.edges.find((edge) => edge.id === 'in')!.from.node).toBe('orders');
     const contracts = await loadContracts({ adapter: world.adapter, project: again }, world.id);
@@ -227,14 +221,19 @@ describe('S-2: the next save writes exactly what the disk does not have', () => 
     ['nothing', { act: () => {}, writes: SCHEMA_ONLY, pair: REVERSED, marks: {} }],
     [
       'undone',
-      { act: (world) => editor(world).undo(), writes: CONTRACTS_FIRST, pair: STRAIGHT, marks: {} },
+      {
+        act: (world) => openState(world).undo(),
+        writes: CONTRACTS_FIRST,
+        pair: STRAIGHT,
+        marks: {},
+      },
     ],
     [
       'undone and redone',
       {
         act: (world) => {
-          editor(world).undo();
-          editor(world).redo();
+          openState(world).undo();
+          openState(world).redo();
         },
         writes: SCHEMA_ONLY,
         pair: REVERSED,
@@ -263,7 +262,7 @@ describe('S-2: the next save writes exactly what the disk does not have', () => 
       'undone and a node renamed',
       {
         act: (world) => {
-          editor(world).undo();
+          openState(world).undo();
           renameNode(world);
         },
         writes: CONTRACTS_FIRST,
@@ -299,7 +298,7 @@ describe('S-3: an undone edit is not left on disk under "saved"', () => {
 
     fakeClock();
     const disk = diskOf(world);
-    const run = () => (autosave ? pass(AUTOSAVE_DELAY_MS) : void save(world));
+    const run = () => (autosave ? advanceTime(AUTOSAVE_DELAY_MS) : void save(world));
 
     disk.failing.add('S-stamp');
     edit(world);
@@ -319,14 +318,14 @@ describe('S-3: an undone edit is not left on disk under "saved"', () => {
           readFileSync(world.schemaAbsolutePath, 'utf8') === before.schemaText,
         ]),
       );
-    editor(world).undo();
+    openState(world).undo();
     expect(status(world)).toBe('error');
 
     if (autosave) {
-      await pass(AUTOSAVE_DELAY_MS - 1);
+      await advanceTime(AUTOSAVE_DELAY_MS - 1);
       await calm();
       expect(status(world)).toBe('error');
-      await pass(1);
+      await advanceTime(1);
     } else {
       await run();
     }
@@ -342,7 +341,7 @@ describe('S-3: an undone edit is not left on disk under "saved"', () => {
 
 describe('S-4: the disk holds what went to the write, not what the editor has when it fails', () => {
   it.each<[string, (world: World) => void, [string, string]]>([
-    ['the reversal undone', (world) => editor(world).undo(), ['straight', 'straight']],
+    ['the reversal undone', (world) => openState(world).undo(), ['straight', 'straight']],
     ['a second edge reversed', (world) => reverse(world, 'elsewhere'), ['reversed', 'reversed']],
   ])('%s during the write of the schema', async (_what, meanwhile, end) => {
     const world = await createWorld();
@@ -487,15 +486,15 @@ describe('S-5: "the schema file is written" says what is on disk', () => {
 
   it.each(rows)('%s', async (_title, { arrange, isSchemaWritten, code }) => {
     const world = await createWorld();
-    const project = ok(await openProject(world.adapter, world.dir));
-    const schema = ok(await loadSchema(world.adapter, project, world.id));
+    const project = unwrap(await openProject(world.adapter, world.dir));
+    const schema = unwrap(await loadSchema(world.adapter, project, world.id));
     const before = (await bytes(world)).schemaText;
 
     await arrange(world);
     const result = await saveSchema(
       { adapter: world.adapter, project },
       { ...schema, name: 'Edited' },
-      at('2026-02-01T00:00:00.000Z'),
+      clockAt('2026-02-01T00:00:00.000Z'),
     );
 
     if (result.ok) {
@@ -515,13 +514,13 @@ describe('S-5: "the schema file is written" says what is on disk', () => {
 
   it('there is no such schema in the project', async () => {
     const world = await createWorld();
-    const project = ok(await openProject(world.adapter, world.dir));
-    const schema = ok(await loadSchema(world.adapter, project, world.id));
+    const project = unwrap(await openProject(world.adapter, world.dir));
+    const schema = unwrap(await loadSchema(world.adapter, project, world.id));
     const before = await bytes(world);
     const result = await saveSchema(
       { adapter: world.adapter, project },
       { ...schema, id: 'sch_none' },
-      at('2026-02-01T00:00:00.000Z'),
+      clockAt('2026-02-01T00:00:00.000Z'),
     );
 
     expect(result).toMatchObject({ ok: false, error: { code: 'schema_not_found' } });
@@ -549,7 +548,7 @@ describe('S-6: project.json is damaged between the contracts and the schema', ()
     expect(status(world)).toBe('error');
     expect(await direction(world)).toEqual(REVERSED);
 
-    editor(world).undo();
+    openState(world).undo();
     const before = await bytes(world);
 
     await save(world);
@@ -574,7 +573,7 @@ describe('S-7: the repeat after the undo fails once more', () => {
   ])('at %s', async (point, pair, isOffered) => {
     const { world, disk } = await failedAtLastStamp();
 
-    editor(world).undo();
+    openState(world).undo();
     disk.failing.add(point);
     await save(world);
     expect(await direction(world)).toEqual(pair);
@@ -603,7 +602,7 @@ describe('S-8: the mark of the old schema does not go over to the one that repla
     const saving = save(world);
 
     await held.reached;
-    editor(world).replaceSchema({ ...editor(world).schema, name: 'Another one' });
+    openState(world).replaceSchema({ ...openState(world).schema, name: 'Another one' });
     disk.failing.add('S-stamp');
     held.release();
     await saving;
@@ -643,7 +642,7 @@ async function expectAskedOnClose(world: World) {
 }
 
 describe('S-9: "Don\'t save" with both files written and the last stamp not (G-4)', () => {
-  const undo = (world: World) => editor(world).undo();
+  const undo = (world: World) => openState(world).undo();
 
   it.each<[string, DiscardCase]>([
     ['reversed, undone, leave', { what: 'reversed', way: 'leave', edit: reverse, then: undo }],
@@ -705,9 +704,9 @@ describe('S-9: "Don\'t save" with both files written and the last stamp not (G-4
 
       disk.failing.add('S-stamp');
       reverse(world);
-      await pass(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await untilReal(() => expect(status(world)).toBe('error'));
-      editor(world).undo();
+      openState(world).undo();
       let closing: ReturnType<typeof closeWindow> | null = null;
 
       if (way === 'leave') {
@@ -729,7 +728,7 @@ describe('S-9: "Don\'t save" with both files written and the last stamp not (G-4
       }
 
       disk.failing.clear();
-      await pass(AUTOSAVE_DELAY_MS * 5);
+      await advanceTime(AUTOSAVE_DELAY_MS * 5);
       await calm();
       expect(world.adapter.writes).toEqual(before);
       expect(await direction(world)).toEqual(STRAIGHT);
@@ -744,7 +743,7 @@ async function expectEditableAfterCancel(world: World, way: Way) {
     question: leaveQuestionOf(world),
     isBusy: world.session.getSnapshot().isBusy,
     waysOutDone: timesDone(world, way),
-    edgeFrom: editor(world).schema.edges.find((edge) => edge.id === 'in')!.from.node,
+    edgeFrom: openState(world).schema.edges.find((edge) => edge.id === 'in')!.from.node,
   }).toEqual({
     question: null,
     isBusy: false,
@@ -752,7 +751,7 @@ async function expectEditableAfterCancel(world: World, way: Way) {
     edgeFrom: 'billing',
   });
   renameNode(world, 'After cancel');
-  expect(editor(world).schema.nodes.find((node) => node.id === 'orders')!.name).toBe(
+  expect(openState(world).schema.nodes.find((node) => node.id === 'orders')!.name).toBe(
     'After cancel',
   );
 }
@@ -824,7 +823,7 @@ describe('S-21: project.json is never written again (G-20)', () => {
   it('the reversal put back and "Save" make "Don\'t save" possible', async () => {
     const { world } = await failedAtLastStamp();
 
-    editor(world).undo();
+    openState(world).undo();
     world.adapter.beforeWrite = null;
     world.adapter.afterWrite = null;
     world.adapter.failWrite = (filePath) => filePath === world.manifestAbsolutePath;
@@ -844,7 +843,7 @@ describe('S-21: project.json is never written again (G-20)', () => {
 
     world.session.answerLeave('cancel');
     await calm();
-    editor(world).redo();
+    openState(world).redo();
     await save(world);
     world.session.leave();
     expect(leaveQuestionOf(world)).toEqual({ name: 'Orders', error: null });
@@ -881,7 +880,7 @@ describe('the window closes after the last stamp failed and the reversal was und
     async (point, pair) => {
       const { world, disk } = await failedAtLastStamp();
 
-      editor(world).undo();
+      openState(world).undo();
       const drafts: string[] = [];
 
       world.session.unsavedWork.setDraftFlusher((request) => drafts.push(request));
@@ -916,14 +915,16 @@ describe('the window closes after the last stamp failed and the reversal was und
       expect(status(world)).toBe('saved');
       // the window goes: no edit comes after its last write
       reverse(world);
-      expect(editor(world).schema.edges.find((edge) => edge.id === 'in')!.from.node).toBe('orders');
+      expect(openState(world).schema.edges.find((edge) => edge.id === 'in')!.from.node).toBe(
+        'orders',
+      );
     },
   );
 
   it('"Cancel" keeps the schema unsaved and lets the drafts go', async () => {
     const { world } = await failedAtLastStamp();
 
-    editor(world).undo();
+    openState(world).undo();
     const drafts: string[] = [];
 
     world.session.unsavedWork.setDraftFlusher((request) => drafts.push(request));
@@ -936,7 +937,7 @@ describe('the window closes after the last stamp failed and the reversal was und
     expect(drafts.at(-1)).toBe('release');
     expect(unsaved(world)).toBe(true);
     renameNode(world, 'Still open');
-    expect(editor(world).schema.nodes.find((node) => node.id === 'orders')!.name).toBe(
+    expect(openState(world).schema.nodes.find((node) => node.id === 'orders')!.name).toBe(
       'Still open',
     );
   });
@@ -957,7 +958,7 @@ describe('autosave with a stamp that never goes through', () => {
       disk.written.length = 0;
 
       for (let index = 0; index < 60; index += 1) {
-        await pass(1000);
+        await advanceTime(1000);
         await untilReal(() => expect(status(world)).not.toBe('saving'));
       }
 
@@ -968,7 +969,7 @@ describe('autosave with a stamp that never goes through', () => {
     expect(await minute()).toEqual(['S']);
     expect(statuses).toEqual(['dirty', 'saving', 'error']);
     statuses.length = 0;
-    editor(world).undo();
+    openState(world).undo();
     expect(await minute()).toEqual(['S']);
     expect(await minute()).toEqual([]);
     // the undo does not take the error away: it turns only with the write itself
@@ -980,7 +981,7 @@ describe('what else changes the files of the schema after the last stamp failed'
   it('the schema is renamed in the same session: the undone edit goes off the disk, the new name stays', async () => {
     const { world } = await failedAtLastStamp((world) => renameNode(world, 'Undone'));
 
-    editor(world).undo();
+    openState(world).undo();
     expect(await world.session.rename(world.id, 'New title')).toEqual({ ok: true });
     expect(await nameOnDisk(world)).toBe('Undone');
     expect(unsaved(world)).toBe(true);
@@ -995,7 +996,7 @@ describe('what else changes the files of the schema after the last stamp failed'
     const foreign = JSON.stringify({ ...(await schemaOnDisk(world)), id: 'sch_foreign' });
 
     await fs.writeFile(world.schemaAbsolutePath, foreign);
-    editor(world).undo();
+    openState(world).undo();
     await save(world);
     expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(foreign);
     expect(disk.written).toEqual([]);
@@ -1029,7 +1030,7 @@ describe('what else changes the files of the schema after the last stamp failed'
     expect(status(world)).toBe('error');
     expect(await schemas()).toEqual([path.basename(world.schemaAbsolutePath), free].sort());
     expect(await freeName()).toBe('Renamed');
-    editor(world).undo();
+    openState(world).undo();
     expect(unsaved(world)).toBe(true);
     await save(world);
     expect(await schemas()).toEqual([path.basename(world.schemaAbsolutePath), free].sort());
@@ -1186,7 +1187,7 @@ describe('the first pass wrote the schema file and the repeat fails, whatever pr
 
     expect(error.projectError.isSchemaWritten).toBe(true);
 
-    editor(world).undo();
+    openState(world).undo();
     expect(status(world)).toBe('error');
     expect(unsaved(world)).toBe(true);
 
@@ -1216,7 +1217,7 @@ describe('the first pass wrote the schema file and the repeat fails, whatever pr
       world.adapter.writes.length = 0;
 
       for (let index = 0; index < 60; index += 1) {
-        await pass(1000);
+        await advanceTime(1000);
         await untilReal(() => expect(status(world)).not.toBe('saving'));
       }
 
@@ -1225,7 +1226,7 @@ describe('the first pass wrote the schema file and the repeat fails, whatever pr
 
     renameNode(world);
     expect(await minute()).toEqual([path.basename(world.schemaAbsolutePath), 'FAIL moved.json']);
-    editor(world).undo();
+    openState(world).undo();
     expect(await minute()).toEqual(['FAIL moved.json']);
     expect(await minute()).toEqual([]);
     expect(status(world)).toBe('error');
@@ -1331,7 +1332,7 @@ describe('the pair is moved between the contracts and the schema of a reversal (
       await expectNoDiscardOverHalf(world, pair);
 
       putRight();
-      editor(world).undo();
+      openState(world).undo();
       expect(status(world)).toBe('error');
       expect(unsaved(world)).toBe(true);
       await save(world);
@@ -1351,12 +1352,12 @@ describe('the pair is moved between the contracts and the schema of a reversal (
     fakeClock();
     world.settings.autosave = true;
     putRight();
-    editor(world).undo();
+    openState(world).undo();
     const seen: string[] = [];
 
     world.open().persistence.subscribe(() => seen.push(status(world)));
     world.adapter.writes.length = 0;
-    await pass(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     await untilReal(() => expect(status(world)).toBe('saved'));
     expect(await pair()).toEqual(STRAIGHT);
     expect(seen).toEqual(['saving', 'saved']);
@@ -1366,7 +1367,7 @@ describe('the pair is moved between the contracts and the schema of a reversal (
     expect(names().filter((name) => once.includes(name))).toEqual(once);
     const { length } = world.adapter.writes;
 
-    await pass(60_000);
+    await advanceTime(60_000);
     await calm();
     expect(world.adapter.writes).toHaveLength(length);
   });
@@ -1374,7 +1375,7 @@ describe('the pair is moved between the contracts and the schema of a reversal (
   it('the schema was replaced in the editor meanwhile: the new one is not unsaved', async () => {
     const { world, held, saving } = await movedBetween('written');
 
-    editor(world).replaceSchema({ ...editor(world).schema, name: 'Another one' });
+    openState(world).replaceSchema({ ...openState(world).schema, name: 'Another one' });
     held.release();
     await saving;
     expect(half(world)).toBe(false);

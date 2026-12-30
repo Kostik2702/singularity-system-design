@@ -2,40 +2,29 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Platform } from '@/common/types/app/platform';
 import { useEditor } from '@/editor';
-import { AppContextProvider } from '@/features/app-context';
-import { fakeAppContext } from '@/features/app-context/test-support';
-import { EditorScreen } from '@/features/editor/screen';
 import { initI18n } from '@/i18n';
 import { blankSchema } from '@/model/fixtures';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
 import { serializeContracts } from '@/storage/serialization';
-import { DEFAULT_SETTINGS } from '@/storage/settings';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { unwrap } from '@/storage/testing/results';
-import { CloseGuardDialog } from '@/app/close-guard-dialog';
 import { loadPlatform } from '@/app/platform';
-import { useCloseGuard } from '@/app/use-close-guard';
-import { useSettingsStore } from '@/app/use-settings-store';
-import { useUnsavedWorkRegistry } from '@/app/use-unsaved-work-registry';
+import type { TestCloseEvent } from '@/features/app-context/test-support';
+import { CloseHarness, createNamedMessage } from '@tests/features/contracts-close/support';
 
 // Only the Tauri window is replaced: handler, then destroy() unless prevented. A group of several copies is closed
 // silently.
 
-interface CloseEvent {
-  preventDefault(): void;
-  isPreventDefault(): boolean;
-}
 const tauri = vi.hoisted(() => ({
-  listener: null as null | ((event: CloseEvent) => Promise<void>),
+  listener: null as null | ((event: TestCloseEvent) => Promise<void>),
   destroy: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({
-    onCloseRequested: async (handler: (event: CloseEvent) => Promise<void>) => {
+    onCloseRequested: async (handler: (event: TestCloseEvent) => Promise<void>) => {
       tauri.listener = async (event) => {
         await handler(event);
 
@@ -105,50 +94,10 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-function ignoreBack() {}
-
-function Harness(props: {
-  platform: Platform;
-  storage: ScriptedStorage;
-  dir: string;
-  autosave: boolean;
-}) {
-  const initial = { ...DEFAULT_SETTINGS, autosave: props.autosave };
-  const settings = useSettingsStore(props.platform, initial);
-  const registry = useUnsavedWorkRegistry();
-  const guard = useCloseGuard(props.platform, registry, settings);
-
-  return (
-    <>
-      <AppContextProvider
-        value={fakeAppContext({
-          storage: props.storage,
-          settings: initial,
-          setUnsavedWork: registry.setUnsavedWork,
-        })}
-      >
-        <EditorScreen dir={props.dir} onBack={ignoreBack} />
-      </AppContextProvider>
-      <CloseGuardDialog guard={guard} />
-    </>
-  );
-}
-
 const body = {
   title: 'Created',
   payload: [{ id: 'p1', name: 'orderId', type: 'string' }],
 };
-
-function message(id: string, name: string, extra: Record<string, unknown>) {
-  return {
-    id,
-    form: 'async',
-    name,
-    channel: 'orders',
-    direction: 'forward',
-    ...extra,
-  };
-}
 
 interface Setup {
   isAutosaveOn: boolean;
@@ -204,8 +153,8 @@ async function setup({ isAutosaveOn, peer }: Setup) {
       formatVersion: 1,
       schemaId: added.schema.id,
       edges: {
-        e2: [message('m1', 'OrderCreated', body)],
-        e3: [message('m2', peer, peer === 'OrderCreated' ? body : { title: 'x' })],
+        e2: [createNamedMessage('m1', 'OrderCreated', body)],
+        e3: [createNamedMessage('m2', peer, peer === 'OrderCreated' ? body : { title: 'x' })],
       },
     } as never),
   );
@@ -221,7 +170,12 @@ async function setup({ isAutosaveOn, peer }: Setup) {
 
   expect(platform.kind).toBe('tauri');
   render(
-    <Harness platform={platform} storage={storage} dir={project.dir} autosave={isAutosaveOn} />,
+    <CloseHarness
+      platform={platform}
+      storage={storage}
+      dir={project.dir}
+      autosave={isAutosaveOn}
+    />,
   );
   await vi.waitFor(() => expect(tauri.listener).not.toBeNull());
   const user = userEvent.setup();
@@ -265,7 +219,7 @@ async function setup({ isAutosaveOn, peer }: Setup) {
 
 function requestClose() {
   let isPrevented = false;
-  const event: CloseEvent = {
+  const event: TestCloseEvent = {
     preventDefault: () => {
       isPrevented = true;
     },

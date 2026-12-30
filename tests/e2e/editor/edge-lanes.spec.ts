@@ -2,6 +2,7 @@
 // labels do not overlap; a single link is drawn byte for byte as before lanes existed.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { asText, runExport, writtenFiles } from '@tests/e2e/export/support';
+import type { Point } from '@/common/types/canvas/point';
 import {
   blank,
   connect,
@@ -17,11 +18,6 @@ import {
 } from './support';
 
 const GRID = 12;
-
-interface Point {
-  x: number;
-  y: number;
-}
 
 function lineOf(page: Page, id: string): Locator {
   return page

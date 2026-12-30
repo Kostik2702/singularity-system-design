@@ -2,7 +2,8 @@
 // contract values are written here by hand, not taken from the code.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
-import { fileText, http, type World } from '@tests/e2e/contracts/support/world';
+import { fileText, type World } from '@tests/e2e/contracts/support/world';
+import { createHttpEntry } from '@/model/fixtures-contracts';
 
 export type UnknownRecord = Record<string, unknown> & { id: string };
 export interface ContractsFile {
@@ -15,7 +16,7 @@ export const UNDO = 'ControlOrMeta+z';
 export const REDO = 'ControlOrMeta+Shift+z';
 
 /** "Token issue": POST /oauth/token, a body of username and password (both required), responses 200 and 401. */
-export const TOKEN = http('c_token', {
+export const TOKEN = createHttpEntry('c_token', {
   title: 'Issue token',
   method: 'POST',
   path: '/oauth/token',
@@ -29,7 +30,11 @@ export const TOKEN = http('c_token', {
     { id: 'r401', status: 401, description: 'bad credentials' },
   ],
 });
-export const PROFILE = http('c_profile', { title: 'Profile', method: 'GET', path: '/me' });
+export const PROFILE = createHttpEntry('c_profile', {
+  title: 'Profile',
+  method: 'GET',
+  path: '/me',
+});
 
 /** Web App calls Auth Service (HTTP) with contracts; Auth Service calls Billing without any. */
 export function tokenWorld(contracts: UnknownRecord[] = [TOKEN]): World {

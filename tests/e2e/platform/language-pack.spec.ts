@@ -14,8 +14,8 @@ import {
   row,
   settingsDialog,
   byTestId,
-  type Language,
 } from '@tests/e2e/projects/support';
+import type { Language } from '@/common/types/i18n/languages';
 import {
   APP_URL,
   buildPage,

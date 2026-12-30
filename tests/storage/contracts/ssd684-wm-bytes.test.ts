@@ -7,20 +7,19 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { writeManifest } from '@/storage/projects/manifest';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
+import { FIRST_DAY } from '@/storage/testing/clock';
 
 function expected(id: string, file: string, name = id) {
   return { id, file, name };
 }
-
-const TEXTS = '2026-01-01T00:00:00.000Z';
 
 function base(schemas: ReturnType<typeof expected>[]) {
   return {
     formatVersion: 1,
     id: 'prj_1',
     name: 'P',
-    createdAt: TEXTS,
-    updatedAt: TEXTS,
+    createdAt: FIRST_DAY,
+    updatedAt: FIRST_DAY,
     schemas,
   };
 }
@@ -32,8 +31,8 @@ function text(schemas: ReturnType<typeof expected>[]): string {
     '  "formatVersion": 1,',
     '  "id": "prj_1",',
     '  "name": "P",',
-    `  "createdAt": "${TEXTS}",`,
-    `  "updatedAt": "${TEXTS}",`,
+    `  "createdAt": "${FIRST_DAY}",`,
+    `  "updatedAt": "${FIRST_DAY}",`,
     '  "schemas": [',
     schemas
       .map((schema) =>

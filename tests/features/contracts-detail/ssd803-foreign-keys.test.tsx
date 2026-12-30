@@ -21,6 +21,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import { unwrap } from '@/storage/testing/results';
+import type { RawRecord } from '@/common/types/shared/raw-record';
 
 // the export and settings dialogs load their code on first open, which a slow machine takes over a second to do
 configure({ asyncUtilTimeout: 15_000 });
@@ -42,8 +43,6 @@ vi.mock('@/canvas', async (importOriginal) => {
   return { ...original, Canvas };
 });
 
-type Raw = Record<string, unknown>;
-
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -53,16 +52,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const BASES: Record<string, Raw> = {
+const BASES: Record<string, RawRecord> = {
   data: { id: 'c', form: 'data', operation: 'read', object: 'users' },
   async: { id: 'c', form: 'async', name: 'Created', channel: 'orders', direction: 'forward' },
   websocket: { id: 'c', form: 'websocket', message: { name: 'ping', direction: 'forward' } },
   generic: { id: 'c', form: 'generic', operation: 'resize' },
 };
-const GRPC: Raw = { id: 'c', form: 'grpc', service: 'S', method: 'M', call: 'unary' };
+const GRPC: RawRecord = { id: 'c', form: 'grpc', service: 'S', method: 'M', call: 'unary' };
 const VALUES: unknown[] = [404, '404', null, { a: 1 }, [{ a: 1 }, 'NOT_FOUND'], true];
 
-async function seed(...contracts: Raw[][]) {
+async function seed(...contracts: RawRecord[][]) {
   const storage = new MemoryStorage();
 
   await storage.mkdir('/config/app');
@@ -199,11 +198,11 @@ it.each([['5'], [{ a: 1 }], [[{ a: 1 }]], [5], [null], ['']])(
 );
 
 describe('SSD-803 S-11: an edit of another place keeps the foreign key on the disk', () => {
-  const generic = (value: unknown): Raw => ({
+  const generic = (value: unknown): RawRecord => ({
     ...BASES['generic'],
     errors: [{ id: 'e1', status: value, description: 'нет' }],
   });
-  const socket: Raw = {
+  const socket: RawRecord = {
     ...BASES['websocket'],
     message: { name: 'ping', direction: 'forward', when: { a: 1 } },
     errors: [{ id: 'e1', status: [{ a: 1 }], description: 'нет' }],
@@ -225,7 +224,7 @@ describe('SSD-803 S-11: an edit of another place keeps the foreign key on the di
       expect(await storage.readText(files[0]!.path)).not.toBe(files[0]!.text),
     );
     const saved = JSON.parse(await storage.readText(files[0]!.path)) as {
-      edges: Record<string, Raw[]>;
+      edges: Record<string, RawRecord[]>;
     };
 
     expect(saved.edges['e1']).toEqual([{ ...contract, description: 'новое' }]);

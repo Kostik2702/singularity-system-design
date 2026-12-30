@@ -1,6 +1,8 @@
-import { render, waitFor } from '@testing-library/react';
+import { render, waitFor, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { vi } from 'vitest';
+import { useState } from 'react';
+import userEvent from '@testing-library/user-event';
 import type { ContractsBlock, EditorStore } from '@/common/types/editor/store';
 import type { ContractsFrameParts } from '@/common/types/features/contracts/contracts-screen';
 import type { Contract } from '@/common/types/model/contracts/contract';
@@ -16,11 +18,10 @@ import { LANGUAGE } from '@/common/constants/shared/language';
 import { createEditorStore } from '@/editor';
 import { initI18n } from '@/i18n';
 import { emptyContractsFile } from '@/model';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { createNode } from '@/model/fixtures-graph';
 import { ContractsScreen } from './contracts-screen';
-
-export function createNode(id: string, type: string, name = id): SchemaNode {
-  return { id, type, name };
-}
 
 /** An edge of a fixture: `from` and `to` are the ids of the nodes. */
 interface FixtureEdge {
@@ -153,4 +154,79 @@ export async function focusRow(row: HTMLElement): Promise<void> {
     }
   });
   rowButton(row).focus();
+}
+
+export function contractsDocOf(store: EditorStore) {
+  return (store.getState().contracts as { doc: ContractsFile }).doc;
+}
+
+export function newQueueStore(e1: Contract[], e2: Contract[]) {
+  return newStore(
+    [
+      createNode('s1', 'service', 'Order Service'),
+      createNode('q', 'queue', 'Orders Queue'),
+      createNode('s2', 'service', 'Billing'),
+    ],
+    [
+      createEdge({ id: 'e1', type: EDGE_TYPE.async, from: 's1', to: 'q' }),
+      createEdge({ id: 'e2', type: EDGE_TYPE.async, from: 'q', to: 's2' }),
+    ],
+    { e1, e2 },
+  );
+}
+
+export function createOrderMessage(id: string, extra: Record<string, unknown> = {}): Contract {
+  return {
+    id,
+    form: EDGE_TYPE.async,
+    name: 'OrderCreated',
+    channel: 'orders',
+    direction: MESSAGE_DIRECTION.forward,
+    ...extra,
+  } as Contract;
+}
+
+/** a screen that keeps its own selection, so navigation inside the view really opens the other connection */
+export function LiveContractsScreen({
+  store,
+  first,
+}: {
+  store: EditorStore;
+  first: ContractSelection;
+}) {
+  const [selection, setSelection] = useState(first);
+
+  return (
+    <ContractsScreen
+      store={store}
+      selection={selection}
+      renderFrame={frame}
+      onExit={vi.fn()}
+      onRetry={vi.fn()}
+      onStartOver={() => Promise.resolve({ copy: null })}
+      onSelectionChange={setSelection}
+    />
+  );
+}
+
+export async function openContractEditor(user: ReturnType<typeof userEvent.setup>) {
+  const rows = await screen.findAllByTestId('contract-row');
+
+  const [first] = rows;
+
+  if (!first) {
+    throw new Error('no contract row');
+  }
+
+  await user.click(rowButton(first));
+  await user.click(await screen.findByRole('button', { name: 'Edit' }));
+}
+
+export function createFields(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `p_${i}`,
+    name: `field${i}`,
+    type: 'string',
+    description: `about ${i}`,
+  }));
 }

@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { EDGE_LABEL, NODE_LABEL, byTestId } from '@tests/e2e/editor/support';
 import { languageBox, settingsDialog } from '@tests/e2e/projects/support';
+import type { Language } from '@/common/types/i18n/languages';
+import { contractsView } from '@tests/e2e/contracts/support/rows';
 
-export type Language = 'en' | 'ru' | 'uk';
 const LANGUAGES: Language[] = ['en', 'ru', 'uk'];
 const NAMES: Record<Language, string> = { en: 'English', ru: 'Русский', uk: 'Українська' };
 
@@ -242,17 +243,13 @@ export function settle(page: Page): Promise<void> {
   });
 }
 
-export function view(page: Page): Locator {
-  return byTestId(page, 'contracts-view');
-}
-
 export function said(page: Page): Locator {
   return byTestId(page, 'contracts-announcement');
 }
 
 /** The back button of the view: the first one in it. */
 export function backButton(page: Page): Locator {
-  return view(page).locator('[data-focus=back]').first();
+  return contractsView(page).locator('[data-focus=back]').first();
 }
 
 export function settingsButton(page: Page, language: Language): Locator {

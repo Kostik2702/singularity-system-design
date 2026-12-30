@@ -1,6 +1,6 @@
 // What the scenarios of an undone edit share: another program takes the record of X, the person edits a contract, an
 // action that does not save X brings the record back, and the edit is undone.
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import {
   SCHEMA_D,
   SCHEMA_X,
@@ -105,10 +105,6 @@ export function told(stage: Stage): string[] {
 
 export function ofContracts(stage: Stage, from = 0) {
   return stage.calls(from).filter((call) => call.endsWith(CONTRACTS_PATH_X));
-}
-
-export function sleep(ms: number) {
-  return vi.advanceTimersByTimeAsync(ms);
 }
 
 /** What another program leaves at the path of the contracts of X; `own` is what the window has there. */

@@ -15,12 +15,12 @@ import {
   updateNode,
 } from '@/model/ops';
 import { serializeSchema } from '@/storage/serialization';
+import { seededRandom } from '@/model/fixtures-random';
 import {
   GOOD_SCHEMAS,
   mustParseSchema,
   readFixture,
   reverseKeys,
-  seeded,
   shuffleKeys,
   shuffled,
 } from './support';
@@ -56,7 +56,7 @@ describe('П7: порядок ключей во входном файле не �
   it.each(GOOD_SCHEMAS)('%s: 20 случайных порядков ключей (зерно зафиксировано)', (name) => {
     const text = readFixture('good', name);
     const value: unknown = JSON.parse(text);
-    const nextRandom = seeded(20261206);
+    const nextRandom = seededRandom(20261206);
 
     for (let i = 0; i < 20; i += 1) {
       const variant = JSON.stringify(shuffleKeys(value, nextRandom));
@@ -146,7 +146,7 @@ describe('П7: одна и та же модель, полученная разн
   });
 
   it('20 случайных порядков семи правок (зерно зафиксировано) дают одни байты', () => {
-    const nextRandom = seeded(7);
+    const nextRandom = seededRandom(7);
     const outputs = new Set<string>();
 
     for (let i = 0; i < 20; i += 1) {

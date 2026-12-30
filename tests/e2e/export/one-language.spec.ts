@@ -2,14 +2,9 @@
 // See docs/code/testing.md, "tests/e2e/export: one language per export".
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import {
-  gate,
-  mainText,
-  contractsText,
-  expectLanguage,
-  settle,
-  type Language,
-} from '@tests/e2e/i18n/support';
+import { gate, mainText, contractsText, expectLanguage, settle } from '@tests/e2e/i18n/support';
+import type { Language } from '@/common/types/i18n/languages';
+import { put } from '@tests/fixtures/contracts/states';
 import {
   openSeeded,
   parseXml,
@@ -176,13 +171,6 @@ async function open(page: Page, withContracts: number[] = []): Promise<void> {
   for (const index of withContracts) {
     await put(page, contractsPath(index), contractsOf(index));
   }
-}
-
-function put(page: Page, path: string, text: string): Promise<void> {
-  return page.evaluate(([filePath, content]) => window.__SSD_TEST__!.putFile(filePath!, content!), [
-    path,
-    text,
-  ] as const);
 }
 
 /** Changes the interface language the way Settings does. */

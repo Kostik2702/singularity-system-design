@@ -17,6 +17,7 @@ import {
   putProject,
 } from '@tests/editor/reopen/support';
 import type { Held } from '@tests/editor/reopen/support';
+import type { ProjectSession } from '@/common/types/features/editor/project-session';
 
 export { DIR, CONTRACTS_PATH_X, CONTRACTS_PATH_Y, arrive, calm, folder, ok };
 export type { Held };
@@ -81,9 +82,7 @@ export interface Seen {
   notice: string | null;
 }
 
-type Controller = ReturnType<typeof createProjectSession>;
-
-function noticeOf(session: Controller): string | null {
+function noticeOf(session: ProjectSession): string | null {
   const { notice, session: open } = session.getSnapshot();
   // the edges at a note are told by a bar of their own, kept with the opened schema
   const count = open?.opened?.noteEdgesDropped ?? 0;

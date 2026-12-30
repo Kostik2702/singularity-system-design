@@ -2,6 +2,7 @@
 // A bend drag with real mouse buttons: a browser reports one more button pressed as a move, not as a
 // new press, and such a move does not cut the drag off.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { Point } from '@/common/types/canvas/point';
 import {
   blank,
   connect,
@@ -13,11 +14,6 @@ import {
   shifted,
   pressUndo,
 } from './support';
-
-interface Point {
-  x: number;
-  y: number;
-}
 
 async function centre(locator: Locator): Promise<Point> {
   const bounds = (await locator.boundingBox())!;

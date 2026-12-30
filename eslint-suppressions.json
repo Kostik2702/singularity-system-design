@@ -266,7 +266,7 @@
   },
   "src/features/contracts/edit-queue-typing.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 19
+      "count": 18
     }
   },
   "src/features/contracts/edit-render-census.test.tsx": {
@@ -896,12 +896,12 @@
   },
   "tests/e2e/contracts/faults-bytes-putbytes.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 7
     }
   },
   "tests/e2e/contracts/faults-bytes.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 9
+      "count": 8
     }
   },
   "tests/e2e/contracts/faults-proto.spec.ts": {
@@ -1011,7 +1011,7 @@
   },
   "tests/e2e/contracts/save-log.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 11
+      "count": 10
     }
   },
   "tests/e2e/contracts/save-multi-edge.spec.ts": {
@@ -1371,7 +1371,7 @@
   },
   "tests/e2e/export/one-language.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 19
+      "count": 16
     }
   },
   "tests/e2e/export/png-decode-refused.spec.ts": {
@@ -1491,7 +1491,7 @@
   },
   "tests/e2e/save/called-off.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 6
     }
   },
   "tests/e2e/save/create-edit.spec.ts": {
@@ -1626,7 +1626,7 @@
   },
   "tests/e2e/save/switch-begun.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 16
+      "count": 13
     }
   },
   "tests/e2e/save/switch-target.spec.ts": {
@@ -1636,7 +1636,7 @@
   },
   "tests/e2e/save/turn.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 3
     }
   },
   "tests/e2e/save/undone-contracts.spec.ts": {
@@ -1806,12 +1806,12 @@
   },
   "tests/editor/held/sheet-gesture.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     }
   },
   "tests/editor/held/sheet-operation.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "tests/editor/held/sheet-press.ts": {
@@ -2126,12 +2126,12 @@
   },
   "tests/editor/stale-project/refused-part.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 11
+      "count": 10
     }
   },
   "tests/editor/stale-project/refused-words.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
+      "count": 6
     }
   },
   "tests/editor/stale-project/root.test.ts": {
@@ -2301,7 +2301,7 @@
   },
   "tests/features/contracts-edit/queue-draft.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 7
     }
   },
   "tests/features/contracts-edit/ssd802-repeat-ids.test.tsx": {
@@ -2491,22 +2491,22 @@
   },
   "tests/storage/contracts/ct06-recheck1.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 20
+      "count": 19
     }
   },
   "tests/storage/contracts/ct06-recheck2.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 13
+      "count": 12
     }
   },
   "tests/storage/contracts/ct06-witness.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 5
     }
   },
   "tests/storage/contracts/ct06.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 23
+      "count": 20
     }
   },
   "tests/storage/contracts/delete-schema-owner.test.ts": {
@@ -2556,7 +2556,7 @@
   },
   "tests/storage/contracts/ssd838-numbers.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 29
+      "count": 27
     }
   },
   "tests/storage/contracts/start-over-manifest.test.ts": {
@@ -2691,7 +2691,7 @@
   },
   "tests/storage/ssd844-numbers.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 44
+      "count": 42
     }
   },
   "tests/storage/stale-project/beside-lost.test.ts": {

@@ -34,8 +34,8 @@ import {
 } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
 import { createProjectSession } from '@/features/editor/screen/project-session';
-
-type Json = Record<string, unknown>;
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { toExactDecimal, expectNoMark } from '@tests/storage/support';
 
 /** A number as it is spelled in the file: stands in a document of the test until `pretty` takes its quotes off. */
 function normalize(text: string): string {
@@ -53,11 +53,11 @@ const DANGEROUS = [
 ];
 
 /** `n0`…`n6`, a number under each key. */
-function numbers(): Json {
+function numbers(): RawRecord {
   return Object.fromEntries(DANGEROUS.map((literal, i) => [`n${i}`, normalize(literal)]));
 }
 
-function deep(): Json {
+function deep(): RawRecord {
   return { list: [[{ inner: DANGEROUS.map(normalize) }]] };
 }
 
@@ -74,13 +74,6 @@ const NEIGHBOUR = {
   method: 'GET',
   path: '/n',
 };
-
-/** Every name the mark could be seen by. */
-function expectNoMark(text: string) {
-  expect(text).not.toContain('\\u0000');
-  expect(text).not.toContain('\u0000');
-  expect(text).not.toContain('[object Object]');
-}
 
 async function openWorld(textOf: ((schemaId: string) => string) | null) {
   const storage = new MemoryStorage();
@@ -188,11 +181,11 @@ async function openWorld(textOf: ((schemaId: string) => string) | null) {
   return world;
 }
 
-function fileOf(id: string, edges: Record<string, unknown[]>, top: Json = {}): string {
+function fileOf(id: string, edges: Record<string, unknown[]>, top: RawRecord = {}): string {
   return pretty({ formatVersion: 1, schemaId: id, edges, ...top });
 }
 
-function http(id: string, extra: Json = {}): Json {
+function http(id: string, extra: RawRecord = {}): RawRecord {
   return {
     id,
     form: 'http',
@@ -203,7 +196,7 @@ function http(id: string, extra: Json = {}): Json {
 }
 
 /** The neighbour on `e1`, the contracts of the case on `e2`. */
-function withNeighbour(contracts: unknown[], top: Json = {}) {
+function withNeighbour(contracts: unknown[], top: RawRecord = {}) {
   return (id: string) => fileOf(id, { e1: [NEIGHBOUR], e2: contracts }, top);
 }
 
@@ -212,8 +205,8 @@ function editNeighbour(text: string): string {
 }
 
 describe('S-1, S-8: an edit of the neighbour changes nothing else in the file', () => {
-  const field = (extra: Json) => ({ id: 'f', name: 'n', type: 'string', ...extra });
-  const PLACES: [string, unknown[], Json?][] = [
+  const field = (extra: RawRecord) => ({ id: 'f', name: 'n', type: 'string', ...extra });
+  const PLACES: [string, unknown[], RawRecord?][] = [
     ['keys of a contract of the form «soap»', [{ form: 'soap', id: 's', ...numbers() }]],
     ['a list in a list in an object of «soap»', [{ a: deep(), form: 'soap', id: 's' }]],
     ['an unknown key of an HTTP contract with a broken body', [http('h', { body: 7, x: deep() })]],
@@ -285,7 +278,7 @@ describe('S-1, S-8: an edit of the neighbour changes nothing else in the file', 
 });
 
 /** Every known key of every form and of every part filled, so that each place of a contract can be tried. */
-const FULL: Record<string, Json> = (() => {
+const FULL: Record<string, RawRecord> = (() => {
   const field = (id: string) => ({
     id,
     name: 'n',
@@ -394,18 +387,18 @@ function placesOf(value: unknown, path: Step[] = []): Step[][] {
   }
 
   const inner = Object.keys(value).flatMap((key) =>
-    placesOf((value as Json)[key], [...path, Array.isArray(value) ? Number(key) : key]),
+    placesOf((value as RawRecord)[key], [...path, Array.isArray(value) ? Number(key) : key]),
   );
 
   return path.length === 0 ? inner : [path, ...inner];
 }
 
-function replaced(value: Json, path: readonly Step[], by: unknown): Json {
+function replaced(value: RawRecord, path: readonly Step[], by: unknown): RawRecord {
   const copy = structuredClone(value);
-  let at: Json = copy;
+  let at: RawRecord = copy;
 
   for (const step of path.slice(0, -1)) {
-    at = at[step] as Json;
+    at = at[step] as RawRecord;
   }
 
   at[path[path.length - 1]!] = by;
@@ -432,10 +425,10 @@ describe('S-2: a number in the place of a known part', () => {
       expect(round(FULL[form]).written).toBe(round(FULL[form]).file);
     }
 
-    const grpc = FULL['grpc']!['request'] as Json;
+    const grpc = FULL['grpc']!['request'] as RawRecord;
 
     expect(Object.keys(grpc).sort()).toEqual([...CONTRACT_PART_KEYS.grpcPart].sort());
-    const response = (FULL['http']!['responses'] as Json[])[0]!;
+    const response = (FULL['http']!['responses'] as RawRecord[])[0]!;
 
     expect(Object.keys(response).sort()).toEqual([...CONTRACT_PART_KEYS.httpResponse].sort());
   });
@@ -492,31 +485,11 @@ describe('S-2: a number in the place of a known part', () => {
   });
 });
 
-// The value of a number text, exactly: `digits` without zeros at the end times ten to the power.
-function decimal(text: string): string {
-  const [, sign, whole, fraction = '', power = '0'] =
-    /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([-+]?\d+))?$/.exec(text)!;
-  let digits = BigInt(whole! + fraction);
-
-  if (digits === 0n) {
-    return `${sign}0`;
-  }
-
-  let exponent = BigInt(power) - BigInt(fraction.length);
-
-  while (digits % 10n === 0n) {
-    digits /= 10n;
-    exponent += 1n;
-  }
-
-  return `${sign}${digits}e${exponent}`;
-}
-
 /** The characters of the file, unless the app writes the same decimal value. */
 function kept(text: string): string {
   const written = JSON.stringify(Number(text));
 
-  return written !== 'null' && decimal(written) === decimal(text) ? written : text;
+  return written !== 'null' && toExactDecimal(written) === toExactDecimal(text) ? written : text;
 }
 
 describe('S-3: which numbers keep their characters', () => {
@@ -758,7 +731,7 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
   )(
     'S-4 %s: duplicated, the copy removed, opened again',
     async (_name, { edgeId, own, changed }) => {
-      const contract = own as Json;
+      const contract = own as RawRecord;
       const world = await openWorld((id) => fileOf(id, { [edgeId]: [contract] }));
 
       await world.enter();
@@ -788,7 +761,7 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
 
   it('S-5: removed, undone, edited, undone, redone, opened again', async () => {
     const known = { id: 'h', form: 'http', title: 'T' };
-    const file = (id: string, own: Json, neighbour = NEIGHBOUR) =>
+    const file = (id: string, own: RawRecord, neighbour = NEIGHBOUR) =>
       fileOf(id, { e1: [neighbour], e2: [own, { form: 'soap', ...extra(), id: 's' }] });
     const start = { ...known, method: 'GET', path: '/a', ...extra() };
     const world = await openWorld((id) => file(id, start));
@@ -1081,7 +1054,7 @@ describe('S-9…S-12: a file that is not read, or read as before', () => {
 });
 
 /** A schema file with its own number at a known and at an unknown place. */
-function keptSchema(extra: Json = {}) {
+function keptSchema(extra: RawRecord = {}) {
   const node = { id: 'a', type: 'service', name: 'A' };
   const edge = { id: 'e', type: 'http', from: { node: 'a' }, to: { node: 'a' } };
   const props = {
@@ -1101,7 +1074,7 @@ function keptSchema(extra: Json = {}) {
   });
 }
 
-function keptProject(extra: Json = {}) {
+function keptProject(extra: RawRecord = {}) {
   const at = '2020-01-02T00:00:00.000Z';
   const known = {
     formatVersion: 1,

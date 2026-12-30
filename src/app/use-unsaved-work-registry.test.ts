@@ -1,28 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 import { useUnsavedWorkRegistry } from './use-unsaved-work-registry';
-
-function gate() {
-  let open = () => {};
-  const opened = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-
-  return { opened, open };
-}
-
-function makeWork(overrides: Partial<UnsavedWork> = {}): UnsavedWork {
-  return {
-    hasUnsavedChanges: () => false,
-    lastError: () => null,
-    flush: async () => {},
-    save: async () => {},
-    freeze: () => {},
-    unfreeze: () => {},
-    ...overrides,
-  };
-}
+import { makeUnsavedWork, createGate } from './test-support';
 
 interface FailedWorkOptions {
   flush?: () => Promise<void>;
@@ -33,7 +12,7 @@ function failedWork({
   flush = async () => {},
   error = new Error('disk full'),
 }: FailedWorkOptions = {}) {
-  return makeWork({ hasUnsavedChanges: () => true, lastError: () => error, flush });
+  return makeUnsavedWork({ hasUnsavedChanges: () => true, lastError: () => error, flush });
 }
 
 describe('useUnsavedWorkRegistry', () => {
@@ -42,7 +21,7 @@ describe('useUnsavedWorkRegistry', () => {
     const getWork = result.current.getWork;
 
     expect(getWork()).toBeNull();
-    const work = makeWork();
+    const work = makeUnsavedWork();
 
     act(() => result.current.setUnsavedWork(work));
     // The getter taken before the registration sees it: it reads the ref, not the value of a render.
@@ -53,9 +32,9 @@ describe('useUnsavedWorkRegistry', () => {
 
   it('keeps a screen that went away in `departing` until its final write is done', async () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
-    const final = gate();
+    const final = createGate();
 
-    act(() => result.current.setUnsavedWork(makeWork({ flush: () => final.opened })));
+    act(() => result.current.setUnsavedWork(makeUnsavedWork({ flush: () => final.opened })));
     expect(result.current.getDeparting().size).toBe(0);
     act(() => result.current.setUnsavedWork(null));
     expect(result.current.getDeparting().size).toBe(1);
@@ -82,8 +61,8 @@ describe('useUnsavedWorkRegistry', () => {
   });
 
   it.each([
-    ['the last write passed', makeWork({ hasUnsavedChanges: () => true })],
-    ['nothing is unsaved', makeWork({ lastError: () => new Error('old failure') })],
+    ['the last write passed', makeUnsavedWork({ hasUnsavedChanges: () => true })],
+    ['nothing is unsaved', makeUnsavedWork({ lastError: () => new Error('old failure') })],
   ])('says nothing when %s', async (_name, work) => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
 
@@ -97,7 +76,7 @@ describe('useUnsavedWorkRegistry', () => {
 
   it('says nothing when the same work is registered again before the final write ends', async () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
-    const final = gate();
+    const final = createGate();
     const work = failedWork({ flush: () => final.opened });
 
     act(() => result.current.setUnsavedWork(work));
@@ -114,7 +93,7 @@ describe('useUnsavedWorkRegistry', () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
 
     act(() => result.current.setUnsavedWork(failedWork()));
-    act(() => result.current.setUnsavedWork(makeWork()));
+    act(() => result.current.setUnsavedWork(makeUnsavedWork()));
     expect(result.current.getDeparting().size).toBe(0);
   });
 

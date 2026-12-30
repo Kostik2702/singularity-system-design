@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { expect, type Locator, type Page } from '@playwright/test';
-import { byTestId, connect, edges, openEmptySheet, place, rectOf, type Point } from './support';
+import type { Point } from '@/common/types/canvas/point';
+import { byTestId, connect, edges, openEmptySheet, place } from './support';
 
 export function ghosts(page: Page): Locator {
   return byTestId(page, 'canvas-waypoint-ghost');
@@ -40,16 +41,6 @@ export async function bendOf(handle: Locator): Promise<Point> {
   }
 
   return { x: Number(match[1]), y: Number(match[2]) };
-}
-
-export async function centreOf(locator: Locator): Promise<Point> {
-  const bounds = await rectOf(locator);
-
-  return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-}
-
-export function pressRedo(page: Page): Promise<void> {
-  return page.keyboard.press('ControlOrMeta+Shift+z');
 }
 
 /** Service "Alpha" and database "Beta" on different levels, so the link between them is a Z line. */

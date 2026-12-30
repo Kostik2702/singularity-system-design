@@ -8,6 +8,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, saveContracts } from '@/storage/projects';
 import { serializeContracts } from '@/storage/serialization';
 import { createPersistence } from '@/editor/persistence/persistence';
+import { mockSlowClock } from '@/storage/testing/clock';
 
 // An edit made while the sliced write waits between slices is never marked saved:
 // "saved" holds only for the revision the write started with.
@@ -138,16 +139,6 @@ async function setup() {
   };
 }
 
-function everyEntryFillsASlice(): void {
-  let now = 0;
-
-  vi.spyOn(performance, 'now').mockImplementation(() => {
-    now += 10;
-
-    return now;
-  });
-}
-
 function onYield(listener: (count: number) => void | Promise<void>) {
   let count = 0;
 
@@ -157,7 +148,7 @@ function onYield(listener: (count: number) => void | Promise<void>) {
 describe('T517-P edit during a sliced write', () => {
   for (const step of [1, 3, 6]) {
     it(`T517-P1.${step} an edit at yield ${step} of 6: no "saved" for the old revision; the final disk is the edit`, async () => {
-      everyEntryFillsASlice();
+      mockSlowClock();
       const { persistence, marked, edit, schemaId, written, seen, storage, contractsPath } =
         await setup();
 
@@ -181,7 +172,7 @@ describe('T517-P edit during a sliced write', () => {
   }
 
   it('T517-P2 several edits during one write (yields 1, 2, 5): one more write with the last one, marked once', async () => {
-    everyEntryFillsASlice();
+    mockSlowClock();
     const { persistence, marked, edit, schemaId, written, storage, contractsPath } = await setup();
 
     onYield((count) => {
@@ -205,7 +196,7 @@ describe('T517-P edit during a sliced write', () => {
   });
 
   it('T517-P3 the write fails after a yield and an edit: error, nothing marked, disk unchanged', async () => {
-    everyEntryFillsASlice();
+    mockSlowClock();
     const { persistence, marked, edit, storage, contractsPath } = await setup();
     const read = () =>
       storage.readText(contractsPath).catch((error: Error) => `ABSENT ${error.message}`);
@@ -230,7 +221,7 @@ describe('T517-P edit during a sliced write', () => {
   });
 
   it('T517-P4 undo back to the saved content during the write (a new revision): not marked for the old one', async () => {
-    everyEntryFillsASlice();
+    mockSlowClock();
     const { persistence, marked, edit, schemaId, written } = await setup();
 
     onYield((count) => {
@@ -250,7 +241,7 @@ describe('T517-P edit during a sliced write', () => {
   });
 
   it('T517-P5 control: no edit -> one write, marked for rev 1, status saved', async () => {
-    everyEntryFillsASlice();
+    mockSlowClock();
     const { persistence, marked, written } = await setup();
 
     onYield(() => {});

@@ -26,8 +26,9 @@ import {
   serializeSchema,
 } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
-
-type Json = Record<string, unknown>;
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { nextTask } from '@/storage/testing/tasks';
+import { toExactDecimal, expectNoMark } from './support';
 
 /** A number as it is spelled in the file: stands in a document of the test until `pretty` takes its quotes off. */
 function normalize(text: string): string {
@@ -46,7 +47,7 @@ const DANGEROUS = [
 const BIG = DANGEROUS[0]!;
 
 /** `n0`…`n6`, a number under each key. */
-function numbers(): Json {
+function numbers(): RawRecord {
   return Object.fromEntries(DANGEROUS.map((literal, i) => [`n${i}`, normalize(literal)]));
 }
 
@@ -55,24 +56,23 @@ function pretty(doc: unknown): string {
   return `${JSON.stringify(doc, null, 2).replace(/"§([^"§]*)§"/g, '$1')}\n`;
 }
 
-/** Every name the mark could be seen by. */
-function expectNoMark(text: string) {
-  expect(text).not.toContain('\\u0000');
-  expect(text).not.toContain('\u0000');
-  expect(text).not.toContain('[object Object]');
-}
-
 const MARK_KEY = String.raw`"\u0000n"`;
 
-type Node = { id: string; type: string; name: string; description?: string; props?: Json } & Json;
+type Node = {
+  id: string;
+  type: string;
+  name: string;
+  description?: string;
+  props?: RawRecord;
+} & RawRecord;
 interface Doc {
   formatVersion: number;
   id: string;
   kind: string;
   name: string;
   nodes: Node[];
-  edges: Json[];
-  layout: { nodes: Record<string, Json>; edges: Record<string, Json> } & Json;
+  edges: RawRecord[];
+  layout: { nodes: Record<string, RawRecord>; edges: Record<string, RawRecord> } & RawRecord;
   [key: string]: unknown;
 }
 
@@ -92,7 +92,7 @@ type Place = (typeof PLACES)[number];
 
 /** Nodes `a`, `b`, `c` and the edge `e` from `a` to `b`; the numbers stand at the places `has` names. */
 function docOf(id: string, places: readonly Place[] = PLACES, name = 'Alpha'): Doc {
-  const at = (place: Place, extra: Json): Json => (places.includes(place) ? extra : {});
+  const at = (place: Place, extra: RawRecord): RawRecord => (places.includes(place) ? extra : {});
   const extraKeys = () => ({ ext: numbers() });
   const props = {
     ...at('a list in a list in an object of props', {
@@ -155,7 +155,7 @@ function docOf(id: string, places: readonly Place[] = PLACES, name = 'Alpha'): D
 
 const AT = '2026-01-02T03:04:05.678Z';
 
-type Entry = { id: string; file: string; name: string } & Json;
+type Entry = { id: string; file: string; name: string } & RawRecord;
 
 function entryOf(entry: { id: string; file: string; name: string }): Entry {
   return {
@@ -167,7 +167,7 @@ function entryOf(entry: { id: string; file: string; name: string }): Entry {
   };
 }
 
-function manifestOf(id: string, schemas: Entry[]): Json {
+function manifestOf(id: string, schemas: Entry[]): RawRecord {
   return {
     formatVersion: 1,
     id,
@@ -183,10 +183,6 @@ function manifestOf(id: string, schemas: Entry[]): Json {
 /** The dates are the only thing a save changes in project.json. */
 function undated(text: string) {
   return text.replace(/"\d{4}-\d\d-\d\dT[\d:.]+Z"/g, `"${AT}"`);
-}
-
-function settle() {
-  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 /** A project on disk with the schemas Alpha (the text of the case) and Beta, numbers in project.json too. */
@@ -217,13 +213,13 @@ async function openWorld(textOf: (id: string) => string = (id) => pretty(docOf(i
     });
 
     session.start();
-    await settle();
+    await nextTask();
 
     if (session.getSnapshot().session?.schemaId !== schemaId) {
       session.select(schemaId);
     }
 
-    await settle();
+    await nextTask();
 
     return session;
   };
@@ -252,13 +248,13 @@ async function openWorld(textOf: (id: string) => string = (id) => pretty(docOf(i
     },
     save: async () => {
       await session.getSnapshot().session!.persistence.save();
-      await settle();
+      await nextTask();
     },
     reopen: async (schemaId?: string) => {
       session = await start(schemaId);
     },
     disk: (file = path) => storage.readText(file),
-    expectManifest: async (...entries: Json[]) =>
+    expectManifest: async (...entries: RawRecord[]) =>
       expect(undated(await storage.readText(manifestPath))).toBe(
         pretty(manifestOf(project.manifest.id, entries as Entry[])),
       ),
@@ -464,7 +460,7 @@ describe('S-5: project.json keeps the numbers at every write', () => {
   const CASES: [
     string,
     (world: World, project: Project) => Promise<{ ok: boolean }>,
-    (world: World, list: Entry[]) => Json[],
+    (world: World, list: Entry[]) => RawRecord[],
   ][] = [
     [
       'a schema is created',
@@ -829,7 +825,7 @@ it('S-11: files without such numbers are read and written as before', async () =
     u4: normalize('5e-324'),
   };
   const written = { ...odd, u1: 1, u2: 100000, u3: normalize('1e+23'), u4: normalize('5e-324') };
-  const file = (props: Json) => (id: string) => {
+  const file = (props: RawRecord) => (id: string) => {
     const doc = docOf(id, []);
 
     doc.nodes[0]!.props = props;
@@ -1101,8 +1097,8 @@ it('S-15: the key of the mark came into project.json while the project is open',
 });
 
 describe('S-16: a file of an older version is read as JSON.parse reads it', () => {
-  type Raw = Record<string, unknown> & { nodes: { props: Json }[] };
-  const onProps = (change: (props: Json) => Json) => (raw: Json) => {
+  type Raw = Record<string, unknown> & { nodes: { props: RawRecord }[] };
+  const onProps = (change: (props: RawRecord) => RawRecord) => (raw: RawRecord) => {
     const { nodes } = raw as Raw;
 
     return { ...raw, nodes: [{ ...nodes[0]!, props: change(nodes[0]!.props) }, nodes[1]!] };
@@ -1124,7 +1120,7 @@ describe('S-16: a file of an older version is read as JSON.parse reads it', () =
     ],
     [
       'a new object with a number',
-      (raw: Json) => ({ ...raw, o: { k: 7 } }),
+      (raw: RawRecord) => ({ ...raw, o: { k: 7 } }),
       { a: null, b: 5 },
       { o: { k: 7 } },
     ],
@@ -1198,32 +1194,12 @@ describe('S-17: an id equal to the name of the mark', () => {
 
 // Random files: the text of a file and the text the app must write are built side by side.
 
-/** A decimal number as sign, digits without zeros at the ends and power of ten: equal only for equal values. */
-function decimal(text: string): string {
-  const [, sign, whole, fraction = '', power = '0'] =
-    /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([-+]?\d+))?$/.exec(text)!;
-  let digits = BigInt(whole! + fraction);
-
-  if (digits === 0n) {
-    return `${sign}0`;
-  }
-
-  let exponent = BigInt(power) - BigInt(fraction.length);
-
-  while (digits % 10n === 0n) {
-    digits /= 10n;
-    exponent += 1n;
-  }
-
-  return `${sign}${digits}e${exponent}`;
-}
-
 function plain(text: string): string {
   return JSON.stringify(Number(text));
 }
 
 function isDangerous(text: string): boolean {
-  return plain(text) === 'null' || decimal(plain(text)) !== decimal(text);
+  return plain(text) === 'null' || toExactDecimal(plain(text)) !== toExactDecimal(text);
 }
 
 /** Mulberry32: the same seed gives the same files. */

@@ -2,9 +2,9 @@
 // a failed disk write: memory and the old snapshot stay, so a reload gives the last state really saved.
 import { expect, test, type Page } from '@playwright/test';
 import { SNAPSHOT_KEY, nodeByName } from '@tests/e2e/editor/support';
+import { alertOf } from '@tests/e2e/shared/locators';
 import {
   addSelectedNode,
-  alerts,
   expectState,
   recordDialogs,
   reloadAndReopen,
@@ -57,8 +57,8 @@ test.describe('a snapshot that does not fit', () => {
     await addSelectedNode(page, 'Beta', { x: 360, y: 160 });
     await describe(page, 'Beta', BIG);
     await expectState(page, 'error', 30_000);
-    await expect(alerts(page).filter({ hasText: SAVE_FAILED })).toHaveCount(1);
-    await expect(alerts(page).filter({ hasText: SAVE_FAILED })).toBeVisible();
+    await expect(alertOf(page).filter({ hasText: SAVE_FAILED })).toHaveCount(1);
+    await expect(alertOf(page).filter({ hasText: SAVE_FAILED })).toBeVisible();
     await expect(status(page)).not.toHaveAttribute('data-state', 'saved');
     // the old snapshot is whole and untouched
     expect(await snapshotOf(page)).toBe(fitted);
@@ -81,13 +81,13 @@ test.describe('a snapshot that does not fit', () => {
     await addSelectedNode(page, 'Beta', { x: 360, y: 160 });
     await describe(page, 'Beta', BIG);
     await expectState(page, 'error', 30_000);
-    await expect(alerts(page).filter({ hasText: SAVE_FAILED })).toBeVisible();
+    await expect(alertOf(page).filter({ hasText: SAVE_FAILED })).toBeVisible();
 
     await selectNode(page, nodeByName(page, 'Beta'));
     await page.keyboard.press('Delete');
     await expect(nodeByName(page, 'Beta')).toHaveCount(0);
     await expectState(page, 'saved', 30_000);
-    await expect(alerts(page).filter({ hasText: SAVE_FAILED })).toHaveCount(0);
+    await expect(alertOf(page).filter({ hasText: SAVE_FAILED })).toHaveCount(0);
 
     await addSelectedNode(page, 'Gamma', { x: 360, y: 260 });
     await expectState(page, 'saved', 30_000);
@@ -117,8 +117,8 @@ test.describe('a snapshot that does not fit', () => {
     );
     await addSelectedNode(page, 'After', { x: 360, y: 160 });
     await expectState(page, 'error', 30_000);
-    await expect(alerts(page).filter({ hasText: SAVE_FAILED })).toHaveCount(1);
-    await expect(alerts(page).filter({ hasText: SAVE_FAILED })).toBeVisible();
+    await expect(alertOf(page).filter({ hasText: SAVE_FAILED })).toHaveCount(1);
+    await expect(alertOf(page).filter({ hasText: SAVE_FAILED })).toBeVisible();
     await expect(status(page)).not.toHaveAttribute('data-state', 'saved');
     expect(await snapshotOf(page)).toBe(fitted);
     await reloadAndReopen(page);
@@ -133,7 +133,7 @@ test.describe('a snapshot that does not fit', () => {
     await startPersistent(page, { isAutosaveOn: true });
     await addSelectedNode(page, 'Alpha', { x: 160, y: 160 });
     await expectState(page, 'saved');
-    await expect(alerts(page)).toHaveCount(0);
+    await expect(alertOf(page)).toHaveCount(0);
     await reloadAndReopen(page);
     await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
     expect(await status(page).getAttribute('data-state')).toBe('saved');

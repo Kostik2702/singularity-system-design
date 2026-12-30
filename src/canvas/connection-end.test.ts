@@ -1,17 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nodeIdAtRelease, releasePoint, topNodeId } from './connection-end';
-
-function nodeBody(id: string): HTMLElement {
-  const body = document.createElement('div');
-
-  body.dataset.nodeId = id;
-  const inner = document.createElement('span');
-
-  body.append(inner);
-  document.body.append(body);
-
-  return inner;
-}
+import { appendInsideNode } from './fixtures-dom';
 
 function plain(): HTMLElement {
   const element = document.createElement('div');
@@ -52,7 +41,7 @@ describe('releasePoint', () => {
 
 describe('topNodeId', () => {
   it('is the node of the first element that is a part of a node', () => {
-    expect(topNodeId([plain(), nodeBody('n_a'), nodeBody('n_b')])).toBe('n_a');
+    expect(topNodeId([plain(), appendInsideNode('n_a'), appendInsideNode('n_b')])).toBe('n_a');
   });
 
   it('is null when no element belongs to a node', () => {
@@ -65,7 +54,7 @@ describe('nodeIdAtRelease', () => {
   const doc = (elements: Element[]) => ({ elementsFromPoint: vi.fn(() => elements) });
 
   it('asks for the elements at the point of the release, not at the target of the event', () => {
-    const hit = doc([nodeBody('n_a')]);
+    const hit = doc([appendInsideNode('n_a')]);
     const event = new MouseEvent('mouseup', { clientX: 5, clientY: 6 });
 
     expect(nodeIdAtRelease(event, hit)).toBe('n_a');
@@ -73,7 +62,7 @@ describe('nodeIdAtRelease', () => {
   });
 
   it('reads the point of a touch from changedTouches', () => {
-    const hit = doc([nodeBody('n_a')]);
+    const hit = doc([appendInsideNode('n_a')]);
 
     expect(nodeIdAtRelease(touchEnd([{ clientX: 7, clientY: 8 }]), hit)).toBe('n_a');
     expect(hit.elementsFromPoint).toHaveBeenCalledWith(7, 8);
@@ -88,7 +77,7 @@ describe('nodeIdAtRelease', () => {
   });
 
   it('is null for a touch without a point', () => {
-    const hit = doc([nodeBody('n_a')]);
+    const hit = doc([appendInsideNode('n_a')]);
 
     expect(nodeIdAtRelease(touchEnd([]), hit)).toBeNull();
     expect(hit.elementsFromPoint).not.toHaveBeenCalled();

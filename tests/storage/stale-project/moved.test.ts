@@ -7,6 +7,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createTauriStorage } from '@/storage/adapters/tauri';
 import { fake } from '@/storage/adapters/tauri/fake-plugin-fs';
 import { createDiskBackend } from '@tests/storage/support';
+import { WHEN, type Moment } from '@/storage/testing/write-moments';
 import {
   OF_Y,
   SCHEMA_Q,
@@ -23,6 +24,7 @@ import {
   without,
 } from './support';
 import type { RawEntry, Seed, Window, World } from './support';
+import type { WindowAct } from './edits';
 
 // the fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
@@ -109,14 +111,6 @@ const TWO = 'schemas/x-2.json';
 const MOVED = 'schemas/moved.json';
 const MOVED_CONTRACTS_PATH = 'schemas/moved.contracts.json';
 
-type When = 'before the write' | 'after the write';
-const WHEN: When[] = ['before the write', 'after the write'];
-
-interface Moment {
-  when: When;
-  file: string;
-}
-
 /**
  * Runs `act` once inside the next operation: right before its write of `file`, or right after it (at the second read).
  */
@@ -180,8 +174,6 @@ function reads(one: Window): number {
   ).length;
 }
 
-type Act = (one: Window) => Promise<{ ok: boolean }>;
-
 function saveByWindow(one: Window): Promise<{ ok: boolean }> {
   return one.save(SCHEMA_X.id, 'edit');
 }
@@ -203,7 +195,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     const cases: [
       string,
       string,
-      Act,
+      WindowAct,
       (world: World, one: Window, result: never) => Promise<void>,
     ][] = [
       [
@@ -331,7 +323,7 @@ describe.each(KINDS)('[%s]', (kind) => {
   });
 
   describe('S-53 the repeat is refused: what X had is on the disk, project.json is the other program’s', () => {
-    const refusals: [string, string, Act, string, (world: World) => Promise<void>][] = [
+    const refusals: [string, string, WindowAct, string, (world: World) => Promise<void>][] = [
       ['rename', SCHEMA_X.file, renameByWindow, 'not_found', (world) => point(world, MOVED)],
       ['save', SCHEMA_X.file, saveByWindow, 'unsafe_path', (world) => point(world, '../x.json')],
       [
@@ -394,7 +386,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       expect(one.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     });
 
-    it.each<[string, Act]>([
+    it.each<[string, WindowAct]>([
       ['save', saveByWindow],
       ['rename', renameByWindow],
       ['contracts', writeContractsByWindow],
@@ -442,7 +434,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     );
   });
 
-  it.each<[string, Act]>([
+  it.each<[string, WindowAct]>([
     ['the contracts are written', writeContractsByWindow],
     ['the contracts are started over', startOverByWindow],
   ])(
@@ -562,7 +554,7 @@ describe.each(KINDS)('[%s]', (kind) => {
   });
 
   /** Window 2 deletes X right after the write of `act`; `then` is the disk after that. */
-  async function deletedByTwo(act: Act) {
+  async function deletedByTwo(act: WindowAct) {
     const world = await createWorld(kind);
     const one = await world.open();
     const previous = await world.get(CONTRACTS_PATH_X);
@@ -588,7 +580,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     return after;
   }
 
-  it.each<[string, Act]>([['save', saveByWindow]])(
+  it.each<[string, WindowAct]>([['save', saveByWindow]])(
     'S-58 %s, window 2 deletes X with its files after the write, nobody takes the path',
     async (_name, act) => {
       const { world, one, result, then, fired } = await deletedByTwo(act);
@@ -609,7 +601,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     },
   );
 
-  it.each<[string, Act, string]>([
+  it.each<[string, WindowAct, string]>([
     ['rename', renameByWindow, 'not_found'],
     ['contracts', writeContractsByWindow, 'schema_not_found'],
     ['start over', startOverByWindow, 'schema_not_found'],
@@ -1003,7 +995,7 @@ describe('G-54 the contracts path of X is of another schema and x.json is not th
     expect(ok(await one.loadContracts(SCHEMA_X.id))).toEqual({ kind: 'absent' });
   });
 
-  it.each<[string, Act]>([
+  it.each<[string, WindowAct]>([
     ['written', writeContractsByWindow],
     ['started over', startOverByWindow],
   ])(
@@ -1067,7 +1059,7 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
     ['not JSON', '{oops'],
     ['one that cannot be read', undefined],
   ];
-  const OPS: [string, Act][] = [
+  const OPS: [string, WindowAct][] = [
     ['save', saveByWindow],
     ['rename', renameByWindow],
     ['contracts', writeContractsByWindow],
@@ -1273,7 +1265,7 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
     },
   );
 
-  it.each<[string, Act]>([
+  it.each<[string, WindowAct]>([
     ['save', saveByWindow],
     ['contracts', writeContractsByWindow],
   ])('%s, the entry was gone at the first read and comes back: one pass', async (_op, act) => {

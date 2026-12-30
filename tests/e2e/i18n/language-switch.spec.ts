@@ -5,13 +5,14 @@ import { placeOf } from '@tests/e2e/contracts/support/page-still';
 import {
   AUTH_WORLD,
   enterContracts,
-  http,
   openWorld,
   selectEdge,
   type World,
 } from '@tests/e2e/contracts/support/world';
 import { SNAPSHOT_KEY, byTestId } from '@tests/e2e/editor/support';
 import { languageBox } from '@tests/e2e/projects/support';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { contractsView } from '@tests/e2e/contracts/support/rows';
 import {
   backButton,
   closeSettings,
@@ -26,7 +27,6 @@ import {
   said,
   settingsButton,
   settle,
-  view,
   watch,
   watched,
 } from './support';
@@ -122,7 +122,7 @@ for (const { place, was, locale, heard } of PLACES) {
 
 /** Scrolls the view and returns by how much. */
 function scrollAway(page: Page): Promise<number> {
-  return view(page).evaluate((from) => {
+  return contractsView(page).evaluate((from) => {
     let area: Element = from;
 
     while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) {
@@ -239,7 +239,7 @@ test.describe('экран на английском', () => {
     ...AUTH_WORLD,
     contracts: {
       e_web_auth: Array.from({ length: 60 }, (_, i) =>
-        http(`c${i + 1}`, { title: `T${i + 1}`, description: 'long line\n'.repeat(40) }),
+        createHttpEntry(`c${i + 1}`, { title: `T${i + 1}`, description: 'long line\n'.repeat(40) }),
       ),
     },
   };
@@ -265,7 +265,7 @@ test.describe('экран на английском', () => {
 
       expect(scrollTo).toBeGreaterThan(50);
       await openSettings(page, 'en');
-      const before = (await placeOf(view(page))).area.top;
+      const before = (await placeOf(contractsView(page))).area.top;
 
       expect(before).toBeGreaterThan(50);
       await watch(page);
@@ -279,7 +279,7 @@ test.describe('экран на английском', () => {
       expect(focused.length).toBeGreaterThan(0); // control: focus moves are recorded
       expect(focused.filter((place) => place.startsWith('view'))).toEqual([]);
       await expect(languageBox(page)).toBeFocused();
-      expect((await placeOf(view(page))).area.top).toBe(before);
+      expect((await placeOf(contractsView(page))).area.top).toBe(before);
     });
   }
 });

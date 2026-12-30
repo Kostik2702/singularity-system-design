@@ -2,7 +2,7 @@
 // Whether the system menu opens is read from a refused `contextmenu`; each test also has a place with the opposite
 // answer. See docs/code/testing.md, "tests/e2e/platform".
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { enterContracts, http, schemaText } from '@tests/e2e/contracts/support/world';
+import { enterContracts, schemaText } from '@tests/e2e/contracts/support/world';
 import {
   blank,
   canvasOf,
@@ -13,7 +13,11 @@ import {
   nodes,
 } from '@tests/e2e/editor/support';
 import { openEmptySheet, place, selectNode, byTestId } from '@tests/e2e/editor/support';
-import { alerts, expectState, saveButton, setAutosave, status } from '@tests/e2e/save/support';
+import { expectState, saveButton, setAutosave, status } from '@tests/e2e/save/support';
+import type { Point } from '@/common/types/canvas/point';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { alertOf } from '@tests/e2e/shared/locators';
+import { centreOfBox } from '@tests/e2e/shared/geometry';
 import {
   APP_URL,
   buildPage,
@@ -28,10 +32,6 @@ import {
   centre,
 } from './support';
 
-interface Point {
-  x: number;
-  y: number;
-}
 interface Menu {
   isRefused: boolean;
   selected: string;
@@ -143,13 +143,6 @@ function textBox(target: Locator, text: string, line = 0) {
     },
     [text, line] as const,
   );
-}
-
-function middle(box: { x: number; y: number; width: number; height: number }): Point {
-  return {
-    x: box.x + box.width / 2,
-    y: box.y + box.height / 2,
-  };
 }
 
 /** Selects with the mouse from the start of one text to the end of another. */
@@ -298,7 +291,7 @@ test.describe('S-2 outside text and fields the right button opens nothing', () =
       expect(await refusals(page)).toEqual(REFUSED);
 
       expect(await page.getByRole('dialog').count(), 'no new window').toBe(dialogs);
-      await expect(alerts(page)).toHaveCount(0);
+      await expect(alertOf(page)).toHaveCount(0);
       await expect(nodes(page)).toHaveCount(2);
       await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
       await expect(byTestId(page, 'canvas-waypoint')).toHaveCount(
@@ -394,12 +387,12 @@ async function openContracts(page: Page): Promise<void> {
   const id = (JSON.parse(schema[1]) as { id: string }).id;
   const contracts = {
     e1: [
-      http('c1', {
+      createHttpEntry('c1', {
         method: 'POST',
         path: '/login',
         example: '{\n  "user": "alice",\n  "age": 7\n}',
       }),
-      http('c2', { path: '/me' }),
+      createHttpEntry('c2', { path: '/me' }),
     ],
   };
   const text = schemaText({
@@ -441,7 +434,7 @@ test.describe('S-4 the menu opens on selected text', () => {
     await openApp(page);
     await byTestId(page, 'btn-settings').click();
     const folder = byTestId(page, 'settings-projects-folder');
-    const word = middle(await textBox(folder, 'Documents'));
+    const word = centreOfBox(await textBox(folder, 'Documents'));
 
     await page.mouse.dblclick(word.x, word.y);
     await expectOpensOn(page, word, 'Documents');
@@ -515,7 +508,7 @@ test.describe('S-4 the menu opens on selected text', () => {
         isBackwards ? { ...from, x: from.x + from.width - 2 } : from,
         isBackwards ? { ...to, width: 2 } : to,
       );
-      const word = middle(await textBox(block, testCase.click));
+      const word = centreOfBox(await textBox(block, testCase.click));
 
       if (testCase.name.startsWith('two lines')) {
         expect(word.y, 'the word is on the second line').toBeGreaterThan(from.y + from.height);
@@ -541,14 +534,14 @@ test.describe('S-4 the menu opens on selected text', () => {
     const words = await textBox(block, 'scrolled words');
 
     await dragOver(page, words, words);
-    await expectOpensOn(page, middle(words), 'scrolled');
+    await expectOpensOn(page, centreOfBox(words), 'scrolled');
     // the same place after the text has been scrolled away
     await block
       .locator('div')
       .first()
       .evaluate((element) => element.scrollTo(0, 100));
     await menus(page);
-    await rightClick(page, middle(words));
+    await rightClick(page, centreOfBox(words));
     expect(await refusals(page), 'specimen: the text is scrolled away').toEqual(REFUSED);
   });
 
@@ -560,7 +553,7 @@ test.describe('S-4 the menu opens on selected text', () => {
     const age = await textBox(code, '"age"');
 
     await dragOver(page, user, age);
-    await expectOpensOn(page, middle(age), '"age"');
+    await expectOpensOn(page, centreOfBox(age), '"age"');
     await rightClick(page, await emptyPoint(byTestId(page, 'contracts-view')));
     expect(await refusals(page), 'specimen: next to the example').toEqual(REFUSED);
   });
@@ -626,7 +619,7 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
   async function expectWordOpens(page: Page, target: Locator, text: string): Promise<void> {
     await selectIn(target, text);
     await menus(page);
-    await rightClick(page, middle(await textBox(target, text)));
+    await rightClick(page, centreOfBox(await textBox(target, text)));
     expect(await refusals(page), 'specimen: the selected word').toEqual(OPENS);
   }
 
@@ -656,18 +649,18 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
     );
 
     await expectWordOpens(page, block, 'words');
-    const word = middle(await textBox(block, 'words'));
-    const above = middle(await textBox(block, 'above'));
-    const below = middle(await textBox(block, 'below'));
+    const word = centreOfBox(await textBox(block, 'words'));
+    const above = centreOfBox(await textBox(block, 'above'));
+    const below = centreOfBox(await textBox(block, 'below'));
 
     for (const at of [
-      middle(await textBox(block, 'before')),
-      middle(await textBox(block, 'after')),
+      centreOfBox(await textBox(block, 'before')),
+      centreOfBox(await textBox(block, 'after')),
       { x: word.x, y: above.y },
       { x: word.x, y: below.y },
       above,
       below,
-      middle(await textBox(block, 'another')),
+      centreOfBox(await textBox(block, 'another')),
     ]) {
       await selectIn(block, 'words');
       await expectRefusedBeside(page, at, { isPressed: false });
@@ -683,7 +676,7 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
 
     await expectWordOpens(page, block, 'last');
     await block.evaluate((element) => document.getSelection()!.selectAllChildren(element));
-    await expectRefusedBeside(page, middle(await textBox(block, 'caption')));
+    await expectRefusedBeside(page, centreOfBox(await textBox(block, 'caption')));
   });
 
   test('two lines, the second is short: the place to the right of it', async ({ page }) => {
@@ -709,7 +702,7 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
 
     for (const at of [
       await emptyPoint(byTestId(page, 'inspector')),
-      middle(await textBox(byTestId(page, 'btn-export'), 'Export')),
+      centreOfBox(await textBox(byTestId(page, 'btn-export'), 'Export')),
     ]) {
       await selectPage(page);
       await expectRefusedBeside(page, at);
@@ -728,9 +721,9 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
         element.style.left = `${300 + shift.x}px`;
         element.style.top = `${200 + shift.y}px`;
       },
-      { x: at.x - middle(word).x, y: at.y - middle(word).y },
+      { x: at.x - centreOfBox(word).x, y: at.y - centreOfBox(word).y },
     );
-    expect(middle(await textBox(block, 'covered')).x).toBeCloseTo(at.x, 0);
+    expect(centreOfBox(await textBox(block, 'covered')).x).toBeCloseTo(at.x, 0);
     await selectIn(block, 'covered');
     await expectRefusedBeside(page, at);
     // specimen: the same word at the same point once nothing covers it
@@ -800,12 +793,12 @@ test.describe('S-7 the ban is in force at any moment', () => {
 
   /** Right click at an empty place: refused, no message or window appears. */
   async function expectSilent(page: Page, at: Point): Promise<void> {
-    const before = [await alerts(page).count(), await page.getByRole('dialog').count()];
+    const before = [await alertOf(page).count(), await page.getByRole('dialog').count()];
 
     await menus(page);
     await rightClick(page, at);
     expect(await refusals(page)).toEqual(REFUSED);
-    expect([await alerts(page).count(), await page.getByRole('dialog').count()]).toEqual(before);
+    expect([await alertOf(page).count(), await page.getByRole('dialog').count()]).toEqual(before);
     await expectFieldOpens(page);
   }
 
@@ -821,9 +814,9 @@ test.describe('S-7 the ban is in force at any moment', () => {
 
   test('the start failed, the error panel is on the screen', async ({ page }) => {
     await start(page, 'fail');
-    await expect(alerts(page)).toHaveCount(1);
+    await expect(alertOf(page)).toHaveCount(1);
     await expectSilent(page, corner);
-    await expect(alerts(page)).toHaveCount(1);
+    await expect(alertOf(page)).toHaveCount(1);
   });
 
   test('the list of projects, no edits', async ({ page }) => {
@@ -848,10 +841,10 @@ test.describe('S-7 the ban is in force at any moment', () => {
     await page.getByRole('dialog').locator('input').fill('Chat');
     await page.keyboard.press('Enter');
     await byTestId(page, 'create-first-schema').click();
-    await expect(alerts(page)).toHaveCount(1);
+    await expect(alertOf(page)).toHaveCount(1);
     await expect(canvasOf(page)).toHaveCount(0);
     await expectSilent(page, corner);
-    await expect(alerts(page)).toHaveCount(1);
+    await expect(alertOf(page)).toHaveCount(1);
   });
 
   test('a schema is being written', async ({ page }) => {

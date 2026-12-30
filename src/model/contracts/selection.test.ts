@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SchemaGraph } from '@/common/types/model/contracts/selection';
-import type { SchemaEdge, SchemaNode } from '@/common/types/model/schema/schema';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import { createNode } from '@/model/fixtures-graph';
 import { contractEntry, selectionEdges } from './selection';
-
-function node(id: string, type: string): SchemaNode {
-  return { id, type, name: id };
-}
 
 function edge(
   id: string,
@@ -24,12 +21,12 @@ function edge(
 /** Order and Billing (services), Orders and Audit (queues), a note, a database. */
 const graph: SchemaGraph = {
   nodes: [
-    node('order', 'service'),
-    node('billing', 'service'),
-    node('orders', 'queue'),
-    node('audit', 'queue'),
-    node('note', 'note'),
-    node('db', 'database'),
+    createNode('order', 'service'),
+    createNode('billing', 'service'),
+    createNode('orders', 'queue'),
+    createNode('audit', 'queue'),
+    createNode('note', 'note'),
+    createNode('db', 'database'),
   ],
   edges: [
     edge('pub', 'async', { from: 'order', to: 'orders', count: 3 }),

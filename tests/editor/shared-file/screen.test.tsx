@@ -9,7 +9,12 @@ import type { Platform } from '@/common/types/app/platform';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorProvider } from '@/editor';
-import { SETTINGS_DIR, SETTINGS_PATH, makePlatform } from '@/features/app-context/test-support';
+import {
+  SETTINGS_DIR,
+  SETTINGS_PATH,
+  makePlatform,
+  saveStatusState,
+} from '@/features/app-context/test-support';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import {
   SHARED,
@@ -32,6 +37,7 @@ import {
 import type { Shop } from '@tests/storage/shared-file/support';
 import { Tap, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Seed, World } from '@tests/storage/stale-project/support';
+import type { Language } from '@/common/types/i18n/languages';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
@@ -59,7 +65,6 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-type Language = 'ru' | 'en' | 'uk';
 /** The approved text of the bar. */
 const BAR: Record<Language, (file: string, kept: string, names: string) => string> = {
   ru: (file, kept, names) =>
@@ -177,13 +182,9 @@ function move() {
   });
 }
 
-function state() {
-  return screen.getByTestId('save-status').dataset['state'];
-}
-
 async function save(user: Stage['user'], end = 'saved') {
   await user.keyboard('{Control>}s{/Control}');
-  await waitFor(() => expect(state()).toBe(end));
+  await waitFor(() => expect(saveStatusState()).toBe(end));
 }
 
 async function moved(world: World, relativePath: string): Promise<boolean> {

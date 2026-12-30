@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf } from '@/storage/projects';
 import { namesake } from '@tests/storage/stale-project/support';
+import { advanceTime } from '@/storage/testing/tasks';
 import {
   allWrites,
   cancelQuestion,
@@ -18,7 +19,7 @@ import {
   FORWARD,
   REVERSED,
 } from './move';
-import { createStage, until } from './stage';
+import { createStage, waitUntil } from './stage';
 import {
   ACTIONS,
   LIES,
@@ -33,7 +34,6 @@ import {
   ofContracts,
   redo,
   returned,
-  sleep,
   takeOut,
   three,
   titleInWindow,
@@ -143,12 +143,12 @@ describe('S-3 the autosave puts them there', () => {
     vi.useFakeTimers();
     const stage = await undone({ autosave: true });
 
-    await sleep(1200);
+    await advanceTime(1200);
     expect(stage.status()).toBe('saved');
     expect(await stage.titleOnDisk()).toBe('loaded');
     const from = stage.storage.log.length;
 
-    await sleep(2000);
+    await advanceTime(2000);
     expect(stage.calls(from)).toEqual([]);
     await expectSavedBeside(stage);
   });
@@ -157,15 +157,15 @@ describe('S-3 the autosave puts them there', () => {
     const options: Options = { autosave: false };
     const stage = await undone(options);
 
-    await sleep(1000);
+    await advanceTime(1000);
     options.autosave = true;
     stage.move(40);
-    await sleep(1200);
+    await advanceTime(1200);
     expect(stage.status()).toBe('saved');
     expect((await stage.nodeOnDisk()).x).toBe(40);
     const from = stage.storage.log.length;
 
-    await sleep(2000);
+    await advanceTime(2000);
     expect(stage.calls(from)).toEqual([]);
     await expectSavedBeside(stage);
   });
@@ -387,7 +387,7 @@ describe('S-10 a way out instead of the save', () => {
 
     await stage.leave();
     stage.session.answerLeave('save');
-    await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+    await waitUntil(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
     expect(await stage.titleOnDisk()).toBe('loaded');
     await expectOpensWith(stage, 'loaded');
   });
@@ -405,9 +405,9 @@ describe('S-10 a way out instead of the save', () => {
     const stage = await undone();
 
     stage.session.select(SCHEMA_Z.id);
-    await until(() => expect(stage.question()).not.toBeNull());
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
     stage.session.answerLeave('save');
-    await until(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
+    await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
     expect(await stage.titleOnDisk()).toBe('loaded');
     // the mark was of X: Z has nothing to save
     expect(stage.status()).toBe('saved');
@@ -416,7 +416,7 @@ describe('S-10 a way out instead of the save', () => {
     await stage.save();
     expect(ofContracts(stage, from)).toEqual([]);
     stage.session.select(SCHEMA_X.id);
-    await until(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
+    await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
     await stage.open().contracts.enter();
     expect(titleInWindow(stage)).toBe('loaded');
     expect(stage.status()).toBe('saved');
@@ -430,7 +430,7 @@ describe('S-10 a way out instead of the save', () => {
     await discardBy.select(stage);
     expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
     stage.session.select(SCHEMA_X.id);
-    await until(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
+    await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
     expect(stage.status()).toBe('saved');
   });
   it.each(['save', 'discard'] as const)(
@@ -440,7 +440,7 @@ describe('S-10 a way out instead of the save', () => {
       const { guard, close } = guardOf(stage);
       const closing = close();
 
-      await until(() => expect(guard.getState().open).toBe(true));
+      await waitUntil(() => expect(guard.getState().open).toBe(true));
       expect(guard.getState().hasHalfSavedLink ?? false).toBe(false);
       guard.answer(answer);
       await closing.done;
@@ -661,7 +661,7 @@ describe('X is lost again with its sheet, the contracts wait', () => {
 
     expect(isLostBarShown(stage.session.getSnapshot(), { isAutosaveOn: false })).toBe(true);
     stage.session.saveLost();
-    await sleep(50);
+    await advanceTime(50);
     await expectWholeWithoutBar(stage);
     expect(stage.session.getSnapshot().returned).toEqual([]);
   });
@@ -669,10 +669,10 @@ describe('X is lost again with its sheet, the contracts wait', () => {
     const stage = await again(false);
 
     stage.session.leave();
-    await sleep(50);
+    await advanceTime(50);
     expect(stage.question()).not.toBeNull();
     stage.session.answerLeave('save');
-    await sleep(50);
+    await advanceTime(50);
     expect(stage.onLeave).toHaveBeenCalledTimes(1);
     expect(await stage.titleOnDisk()).toBe('loaded');
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
@@ -681,7 +681,7 @@ describe('X is lost again with its sheet, the contracts wait', () => {
   it('autosave on: it brings both files by itself, and the window "saved separately" tells of it', async () => {
     const stage = await again(true);
 
-    await sleep(1200);
+    await advanceTime(1200);
     await expectWholeWithoutBar(stage);
     expect(stage.session.getSnapshot().returned).toEqual([SCHEMA_X.id]);
   });
@@ -689,12 +689,12 @@ describe('X is lost again with its sheet, the contracts wait', () => {
     const stage = await again(true);
 
     stage.storage.break('writeText', SCHEMA_X.file);
-    await sleep(1200);
+    await advanceTime(1200);
     expect(stage.status()).toBe('error');
     expect(isLostBarShown(stage.session.getSnapshot(), { isAutosaveOn: true })).toBe(true);
     stage.storage.mend();
     stage.session.saveLost();
-    await sleep(50);
+    await advanceTime(50);
     await expectWholeWithoutBar(stage);
   });
 });

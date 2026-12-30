@@ -5,22 +5,15 @@ import { blankSchema } from '@/model/fixtures';
 import { createEditorStore } from '@/editor/core/store';
 import { createWriter } from './writer';
 import { WriteFailure } from './fixtures-failure';
+import { createBaseSchema } from './test-support';
 
 // the editor store has no contracts document loaded here: this part is never written
 function noContracts() {
   return Promise.resolve();
 }
 
-function base(): SchemaFile {
-  return blankSchema({
-    name: 'v0',
-    nodes: [{ id: 'a', type: 'client', name: 'A' }],
-    layout: { nodes: { a: { x: 1, y: 2 } }, edges: {} },
-  });
-}
-
 function setup(save: (schema: SchemaFile) => Promise<unknown> = () => Promise.resolve()) {
-  const store = createEditorStore(base());
+  const store = createEditorStore(createBaseSchema());
   const saveSpy = vi.fn(save);
   const writer = createWriter({ store, saveSchema: saveSpy, saveContracts: noContracts });
   const afterWrite = vi.fn();
@@ -247,7 +240,7 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
 
   it('the recorded steps are those applied when the write began', async () => {
     let reject!: (error: Error) => void;
-    const store = createEditorStore(base());
+    const store = createEditorStore(createBaseSchema());
     let applied: ReadonlySet<number> = new Set([1]);
     const markLinkedWritten = vi.fn();
     const linked: PersistableStore = {
@@ -294,7 +287,7 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
   const fileMoved = () => Object.assign(stampFailed(), { hasSchemaMoved: true });
 
   it('project.json names another file: the reversal steps are not recorded as written', async () => {
-    const store = createEditorStore(base());
+    const store = createEditorStore(createBaseSchema());
     const markLinkedWritten = vi.fn();
     const linked: PersistableStore = {
       getState: () => ({ ...store.getState(), linkedMark: () => new Set([1]), markLinkedWritten }),

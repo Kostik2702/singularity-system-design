@@ -16,7 +16,7 @@ import {
   openCdp,
   pooledMedian,
   putPair,
-  settle,
+  nextTwoFrames,
   startLongTasks,
   stopLongTasks,
   takeLog,
@@ -183,13 +183,13 @@ async function actSample(page: Page, act: Act, { index, tag }: Sample): Promise<
 
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await settle(page);
+    await nextTwoFrames(page);
     await startLongTasks(page);
     const baseline = await busyMs(CDP);
 
     for (let step = 1; step <= 30; step++) {
       await page.mouse.move(x - step * 4 * zoom, y - step * 2 * zoom);
-      await settle(page);
+      await nextTwoFrames(page);
     }
 
     const busy = (await busyMs(CDP)) - baseline;
@@ -213,10 +213,10 @@ async function actSample(page: Page, act: Act, { index, tag }: Sample): Promise<
 
     await page.mouse.click(x, y);
     await expect(target).toHaveAttribute('data-selected', 'true');
-    await settle(page);
+    await nextTwoFrames(page);
     await byTestId(page, 'inspector-edge-row').first().click();
     await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
-    await settle(page);
+    await nextTwoFrames(page);
     const busy = (await busyMs(CDP)) - baseline;
 
     await stopLongTasks(page);
@@ -231,13 +231,13 @@ async function actSample(page: Page, act: Act, { index, tag }: Sample): Promise<
   await field.click();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Delete');
-  await settle(page);
+  await nextTwoFrames(page);
   await startLongTasks(page);
   const baseline = await busyMs(CDP);
 
   for (const char of tag) {
     await page.keyboard.type(char);
-    await settle(page);
+    await nextTwoFrames(page);
   }
 
   const busy = (await busyMs(CDP)) - baseline;

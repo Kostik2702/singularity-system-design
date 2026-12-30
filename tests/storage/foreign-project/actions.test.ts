@@ -4,7 +4,6 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  T9,
   SCHEMA_X,
   SCHEMA_Z,
   contractsOf,
@@ -16,6 +15,9 @@ import {
 } from '@tests/storage/stale-project/support';
 import type { Seed, Window } from '@tests/storage/stale-project/support';
 import { saveContracts } from '@/storage/projects';
+import type { FileTexts } from '@/storage/testing/file-texts';
+import { HOLIDAY } from '@/storage/testing/clock';
+import { latin } from '@tests/storage/other-branch/support';
 import {
   ACTS,
   KINDS,
@@ -33,13 +35,9 @@ import {
   theirs,
   treeOf,
 } from './support';
-import type { Scene, Tree } from './support';
+import type { Scene } from './support';
 
 afterEach(cleanup);
-
-function latin(value: string) {
-  return Buffer.from(value).toString('latin1');
-}
 
 describe.each(KINDS)('S-1 no action changes the other project: %s', (kind) => {
   it.each(Object.keys(ACTS))('%s', async (label) => {
@@ -219,7 +217,7 @@ describe.each(KINDS)('S-6 the same id is the same project: %s', (kind) => {
       await lay(scene.inner, scene.dir, tree);
     },
     async 'a backup made before the last saves of X'(scene) {
-      const tree: Tree = await treeOf(scene.inner, scene.dir);
+      const tree: FileTexts = await treeOf(scene.inner, scene.dir);
 
       ok(await scene.one.save(SCHEMA_X.id, 'later'));
       ok(await scene.one.save(SCHEMA_X.id, 'latest'));
@@ -263,9 +261,9 @@ describe.each(KINDS)('S-6 the same id is the same project: %s', (kind) => {
 
 describe('S-7 project.json is not there or cannot be read: the rules of before', () => {
   const ofY = { ...theirTree() };
-  const without = (tree: Tree): Tree =>
+  const without = (tree: FileTexts): FileTexts =>
     Object.fromEntries(Object.entries(tree).filter(([relativePath]) => relativePath !== MANIFEST));
-  const withManifest = (content: string): Tree => ({ ...ofY, [MANIFEST]: latin(content) });
+  const withManifest = (content: string): FileTexts => ({ ...ofY, [MANIFEST]: latin(content) });
   const bare = JSON.parse(theirs([SCHEMA_Y])) as Record<string, unknown>;
 
   it('the own folder without project.json: it is created with the id of the window', async () => {
@@ -273,7 +271,7 @@ describe('S-7 project.json is not there or cannot be read: the rules of before',
 
     await scene.world.remove(MANIFEST);
     ok(await scene.one.save(SCHEMA_X.id, 'edit'));
-    expect(await scene.world.raw()).toMatchObject({ id: 'prj_1', updatedAt: T9 });
+    expect(await scene.world.raw()).toMatchObject({ id: 'prj_1', updatedAt: HOLIDAY });
     expect(await scene.world.markIn(SCHEMA_X.id)).toBe('edit');
   });
 
@@ -288,7 +286,7 @@ describe('S-7 project.json is not there or cannot be read: the rules of before',
     expect((await scene.inner.list(scene.root)).map((entry) => entry.name)).toEqual(['proj-old']);
   });
 
-  it.each<[string, Tree, object]>([
+  it.each<[string, FileTexts, object]>([
     ['Y in x.json, no project.json', without(ofY), { code: 'schema_mismatch' }],
     ['not JSON', withManifest('<<<<'), { code: 'manifest_unreadable', reason: 'corrupt' }],
     [

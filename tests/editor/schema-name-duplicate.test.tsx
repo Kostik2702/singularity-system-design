@@ -18,6 +18,7 @@ import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import { stubSheetDom } from '@/canvas/fixtures-dom';
 import { TempDisk, calm, putProject } from './reopen/support';
 import { mouse } from './stale-project/create-edit';
+import { settleScreen } from './settle';
 
 const probe: { store: EditorStore | null } = { store: null };
 
@@ -342,10 +343,6 @@ describe('S-6 a renaming warns as before', () => {
 
 const DIR = `${DEFAULT_PROJECTS_ROOT}/p`;
 
-function settle() {
-  return act(() => calm());
-}
-
 function shownFields() {
   return screen.queryAllByTestId('schema-name-editor').length;
 }
@@ -371,7 +368,7 @@ async function opened() {
   render(<App platform={async () => platform} />);
   await userEvent.click(await screen.findByTestId('project-row'));
   await screen.findByTestId('title-block');
-  await settle();
+  await settleScreen();
   await userEvent.click(screen.getByTestId('create-schema'));
   expect(rows()).toHaveLength(2);
 
@@ -466,7 +463,7 @@ describe('S-1 the real session: the new schema is listed while the release of th
 
 async function previousStays(name: string, seen: ReturnType<typeof watch>) {
   await waitFor(() => expect(shownFields()).toBe(0));
-  await settle();
+  await settleScreen();
   expect(rowNames()).toEqual(['X', 'Y', name]);
   expect(active()).toEqual(['X']);
   expect(probe.store!.getState().schema.layout.nodes.n_1).toEqual({ x: 96, y: 96 });

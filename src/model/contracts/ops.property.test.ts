@@ -5,6 +5,8 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import type { SchemaGraph } from '@/common/types/model/contracts/selection';
 import type { SchemaEdge, SchemaFile, SchemaNode } from '@/common/types/model/schema/schema';
 import { ModelError } from '@/model/ops/errors';
+import { seededRandom } from '@/model/fixtures-random';
+import { toOrderedFileText } from '@/model/fixtures-contracts';
 import { syncContractCounts } from './counts';
 import { emptyContractsFile } from './file';
 import * as ops from './ops';
@@ -13,20 +15,6 @@ import { isNamed, queueGroupOf, queueMembers, queueMessages, hasSameContent } fr
 enablePatches();
 
 // Properties over generated documents: the generator is a seeded PRNG, so a failure repeats.
-
-function seededRandom(seed: number): () => number {
-  let state = seed >>> 0;
-
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = state;
-
-    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 type Random = () => number;
 
@@ -601,15 +589,6 @@ const KINDS = [
   'attachQueueMessage',
 ];
 
-function fileText(doc: ContractsFile): string {
-  return JSON.stringify({
-    ...doc,
-    edges: Object.fromEntries(
-      Object.entries(doc.edges).sort(([leftKey], [rightKey]) => (leftKey < rightKey ? -1 : 1)),
-    ),
-  });
-}
-
 interface Change {
   before: ContractsFile;
   after: ContractsFile;
@@ -627,7 +606,7 @@ function applyStep(before: ContractsFile, run: Step['run']): Change {
 function expectUndoExact({ before, after, inverse, patches }: Change) {
   const back = applyPatches(after, inverse);
 
-  expect(fileText(back)).toBe(fileText(before));
+  expect(toOrderedFileText(back)).toBe(toOrderedFileText(before));
 
   if (Object.keys(after.edges).length >= Object.keys(before.edges).length) {
     expect(JSON.stringify(back)).toBe(JSON.stringify(before));

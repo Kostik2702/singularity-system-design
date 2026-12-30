@@ -15,6 +15,7 @@ import { createProject, createSchema, saveSchema } from '@/storage/projects';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext, fakeUpdateSettings } from '@/features/app-context/test-support';
 import { ExportDialog } from './index';
+import { listedExportFiles } from './test-support';
 
 const namespaceFailure = vi.hoisted(() => ({ on: false }));
 
@@ -205,10 +206,6 @@ function stems(project: Project) {
   });
 }
 
-function listed() {
-  return screen.getAllByTestId('export-result-file').map((element) => element.textContent);
-}
-
 const PICKED = '/elsewhere/out';
 
 async function openAgain(
@@ -361,7 +358,7 @@ describe('ExportDialog', () => {
     const { storage, project, dir } = exported;
     const names = expectedNames(exported, scope, format);
 
-    expect(listed()).toEqual(names);
+    expect(listedExportFiles()).toEqual(names);
     expect((await storage.list(dir)).map((entry) => entry.name).sort()).toEqual([...names].sort());
 
     if (format === 'markdown') {
@@ -508,7 +505,7 @@ describe('ExportDialog', () => {
     await storage.writeText(file, 'old text');
     await user.click(screen.getByTestId('export-run'));
     await waitFor(async () => expect(await storage.readText(file)).toContain('# Overview'));
-    expect(listed()).toEqual([`${stems(project)[0]}.md`]);
+    expect(listedExportFiles()).toEqual([`${stems(project)[0]}.md`]);
   });
 
   it.each(['markdown', 'png', 'svg'] as const)('exports an empty diagram as %s', async (format) => {
@@ -559,7 +556,7 @@ describe('ExportDialog', () => {
     );
     await user.click(screen.getByTestId('export-run'));
     await screen.findByTestId('export-result');
-    expect(listed()).toEqual([`${stems(project)[0]}.md`]);
+    expect(listedExportFiles()).toEqual([`${stems(project)[0]}.md`]);
     expect(await storage.exists('/elsewhere/out')).toBe(true);
   });
 
@@ -619,7 +616,7 @@ describe('ExportDialog', () => {
       expect(screen.getByTestId('export-folder').textContent).toBe(PICKED);
       await userEvent.click(screen.getByTestId('export-run'));
       await screen.findByTestId('export-result');
-      expect(listed()).toEqual([`${stems(project)[0]}.md`]);
+      expect(listedExportFiles()).toEqual([`${stems(project)[0]}.md`]);
       expect(await storage.exists(`${project.dir}/export`)).toBe(false);
     });
 
@@ -669,7 +666,7 @@ describe('ExportDialog', () => {
 
       await user.click(screen.getByTestId('export-run'));
       await screen.findByTestId('export-result');
-      expect(listed()).toEqual([`${stems(project)[0]}.md`]);
+      expect(listedExportFiles()).toEqual([`${stems(project)[0]}.md`]);
       expect(screen.queryByTestId('export-error')).toBeNull();
     });
   });

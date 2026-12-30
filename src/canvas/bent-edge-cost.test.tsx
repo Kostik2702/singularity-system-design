@@ -9,7 +9,8 @@ import { initI18n } from '@/i18n';
 import { blankSchema } from '@/model/fixtures';
 import * as edgePath from './edge-path';
 import { handleAnchor, layoutPosition, nearestSides } from './geometry';
-import { mountSheet, stubSheetDom } from './fixtures-dom';
+import { mountSheet, stubSheetDom, toClientPoint } from './fixtures-dom';
+import { padIndex } from './fixtures-format';
 
 /** Called at the start of every search, before it runs: what the sheet looks like at that moment. */
 const probe = vi.hoisted(() => ({
@@ -70,10 +71,6 @@ function corner(i: number) {
   };
 }
 
-function pad(index: number) {
-  return String(index).padStart(3, '0');
-}
-
 interface BendPlace {
   isHorizontal: boolean;
   ratio: number;
@@ -112,18 +109,18 @@ function bigBentSchema(): SchemaFile {
   }
 
   for (let i = 0; i < NODES; i++) {
-    schema.nodes.push({ id: `n_${pad(i)}`, type: 'service', name: `Node ${pad(i)}` });
-    schema.layout.nodes[`n_${pad(i)}`] = corner(i);
+    schema.nodes.push({ id: `n_${padIndex(i)}`, type: 'service', name: `Node ${padIndex(i)}` });
+    schema.layout.nodes[`n_${padIndex(i)}`] = corner(i);
   }
 
   pairs.forEach(([fromIndex, toIndex], position) => {
-    const id = `e_${pad(position)}`;
+    const id = `e_${padIndex(position)}`;
 
     schema.edges.push({
       id,
       type: 'http',
-      from: { node: `n_${pad(fromIndex)}` },
-      to: { node: `n_${pad(toIndex)}` },
+      from: { node: `n_${padIndex(fromIndex)}` },
+      to: { node: `n_${padIndex(toIndex)}` },
     });
     const waypoints: { x: number; y: number }[] = [];
 
@@ -153,16 +150,6 @@ function calls() {
 
 function handleAt(index: number) {
   return screen.getAllByTestId('canvas-waypoint')[index] as unknown as SVGGElement;
-}
-
-function client(point: { x: number; y: number }) {
-  const [x = 0, y = 0, zoom = 1] = (
-    document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
-  )
-    .split(',')
-    .map(Number);
-
-  return { clientX: point.x * zoom + x, clientY: point.y * zoom + y };
 }
 
 function lineOf(id: string) {
@@ -312,7 +299,12 @@ describe('A bend dragged on a big sheet', () => {
     const routed = lineOf('e_000');
     const element = handleAt(0);
 
-    fireEvent.pointerDown(element, { pointerId: 1, button: 0, buttons: 1, ...client(start) });
+    fireEvent.pointerDown(element, {
+      pointerId: 1,
+      button: 0,
+      buttons: 1,
+      ...toClientPoint(start),
+    });
     // a click that does not move is not a drag: the line stays as it is
     expect(calls()).toBe(350);
     expect(lineOf('e_000')).toBe(routed);
@@ -322,7 +314,7 @@ describe('A bend dragged on a big sheet', () => {
       fireEvent.pointerMove(element, {
         pointerId: 1,
         buttons: 1,
-        ...client({ x: start.x + 12 * step, y: start.y - 12 * step }),
+        ...toClientPoint({ x: start.x + 12 * step, y: start.y - 12 * step }),
       });
       expect(cornersOf(lineOf('e_000'))).toEqual(plainCorners(store.getState().schema, 'e_000'));
     }
@@ -357,7 +349,7 @@ describe('A bend dragged on a big sheet', () => {
         fireEvent.pointerMove(element, {
           pointerId: 1,
           buttons: 1,
-          ...client({ x: from.x + 12 * step, y: from.y - 12 * step }),
+          ...toClientPoint({ x: from.x + 12 * step, y: from.y - 12 * step }),
         });
       }
     }
@@ -366,7 +358,12 @@ describe('A bend dragged on a big sheet', () => {
       const { routed, element, start } = selected();
       const before = calls();
 
-      fireEvent.pointerDown(element, { pointerId: 1, button: 0, buttons: 1, ...client(start) });
+      fireEvent.pointerDown(element, {
+        pointerId: 1,
+        button: 0,
+        buttons: 1,
+        ...toClientPoint(start),
+      });
       expect(lineOf('e_000')).toBe(routed);
       fireEvent.pointerUp(element, { pointerId: 1 });
       expect(lineOf('e_000')).toBe(routed);
@@ -376,7 +373,12 @@ describe('A bend dragged on a big sheet', () => {
     it('the pointerup of another pointer does not end it, and a bent neighbour is not drawn plain', () => {
       const { store, neighbour, element, start } = selected();
 
-      fireEvent.pointerDown(element, { pointerId: 1, button: 0, buttons: 1, ...client(start) });
+      fireEvent.pointerDown(element, {
+        pointerId: 1,
+        button: 0,
+        buttons: 1,
+        ...toClientPoint(start),
+      });
       moveSome(element, start);
       fireEvent.pointerUp(element, { pointerId: 2 });
       expect(cornersOf(lineOf('e_000'))).toEqual(plainCorners(store.getState().schema, 'e_000'));
@@ -387,7 +389,12 @@ describe('A bend dragged on a big sheet', () => {
       it(`ends on ${end}: the line is looked for once and is the one a fresh sheet draws`, () => {
         const { store, element, start } = selected();
 
-        fireEvent.pointerDown(element, { pointerId: 1, button: 0, buttons: 1, ...client(start) });
+        fireEvent.pointerDown(element, {
+          pointerId: 1,
+          button: 0,
+          buttons: 1,
+          ...toClientPoint(start),
+        });
         moveSome(element, start);
         expect(cornersOf(lineOf('e_000'))).toEqual(plainCorners(store.getState().schema, 'e_000'));
         const before = calls();
@@ -401,7 +408,7 @@ describe('A bend dragged on a big sheet', () => {
         }
 
         if (end === 'buttons0') {
-          fireEvent.pointerMove(element, { pointerId: 1, buttons: 0, ...client(start) });
+          fireEvent.pointerMove(element, { pointerId: 1, buttons: 0, ...toClientPoint(start) });
         }
 
         if (end === 'deselect') {

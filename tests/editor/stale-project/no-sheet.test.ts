@@ -10,7 +10,7 @@ import {
   without,
 } from '@tests/storage/stale-project/support';
 import type { Seed } from '@tests/storage/stale-project/support';
-import { CONTRACTS_PATH_X, edited, createStage, until } from './stage';
+import { CONTRACTS_PATH_X, edited, createStage, waitUntil } from './stage';
 import type { Stage } from './stage';
 import {
   MANIFEST,
@@ -155,30 +155,30 @@ it('S-20 iCloud took x.json away: the sheet of the window lies beside, its file 
 });
 
 function autosaved(stage: Stage) {
-  return until(() => expect(stage.status()).toBe('saved'));
+  return waitUntil(() => expect(stage.status()).toBe('saved'));
 }
 
 async function openSchemaZ(stage: Stage) {
   stage.session.select(SCHEMA_Z.id);
-  await until(() => expect(stage.session.getSnapshot().session!.schemaId).toBe(SCHEMA_Z.id));
+  await waitUntil(() => expect(stage.session.getSnapshot().session!.schemaId).toBe(SCHEMA_Z.id));
 }
 
 async function disposeScreen(stage: Stage) {
   stage.session.dispose();
-  await until(async () => expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(true));
+  await waitUntil(async () => expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(true));
 }
 
 async function leaveAndSave(stage: Stage) {
   await stage.leave();
   stage.session.answerLeave('save');
-  await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+  await waitUntil(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
 }
 
 async function closeAndSave(stage: Stage) {
   const { guard, close } = guardOf(stage);
   const closing = close();
 
-  await until(() => expect(guard.getState().open).toBe(true));
+  await waitUntil(() => expect(guard.getState().open).toBe(true));
   guard.answer('save');
   await closing.done;
   expect(closing.stopped()).toBe(false);
@@ -402,7 +402,7 @@ describe('project.json alone is erased and another schema is touched: nothing be
     expect(await TOUCH[touch]!(stage)).toEqual({ ok: true });
 
     if (autosave || hand === 'nothing') {
-      await until(() => expect(stage.status()).toBe('saved'));
+      await waitUntil(() => expect(stage.status()).toBe('saved'));
       await expectSavedWhole(stage);
     } else {
       // the edit waits for the person: neither file is written unasked
@@ -463,9 +463,9 @@ describe('a schema without contracts (SSD-855)', () => {
     await stage.world.put(SCHEMA_X.file, toJsonText(bare));
     await stage.world.remove(CONTRACTS_PATH_X);
     stage.session.select(SCHEMA_Z.id);
-    await until(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
+    await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
     stage.session.select(SCHEMA_X.id);
-    await until(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
+    await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
 
     if (isViewOpened) {
       await stage.open().contracts.enter();

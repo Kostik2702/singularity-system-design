@@ -9,9 +9,8 @@ import { unwrap } from '@/storage/testing/results';
 import { useEditor } from '@/editor';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
+import { ignoreCall } from '@/features/editor/test-support';
 import { EditorScreen } from './editor-screen';
-
-function ignore() {}
 
 // the code of the window does not come
 vi.mock('./saved-apart', () => {
@@ -71,7 +70,7 @@ async function createStage() {
     <AppContextProvider
       value={fakeAppContext({ storage, settings: { ...DEFAULT_SETTINGS, autosave: false } })}
     >
-      <EditorScreen dir={project.dir} onBack={ignore} />
+      <EditorScreen dir={project.dir} onBack={ignoreCall} />
     </AppContextProvider>,
   );
   await screen.findByText('edit sheet');

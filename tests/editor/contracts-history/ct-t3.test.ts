@@ -8,13 +8,11 @@ import type { EditorCommand } from '@/common/types/editor/editor-command';
 import { blankSchema } from '@/model/fixtures';
 import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore, isInScope } from '@/editor/core/store';
 import { serializeContracts } from '@/storage/serialization';
+import type { ContractAddress } from '@/common/types/editor/contract-commands';
+import type { EdgeEnds } from '@/model/fixtures-graph';
+import { seededRandom } from '@/model/fixtures-random';
 
-interface Ends {
-  from: string;
-  to: string;
-}
-
-function createEdge(id: string, { from, to }: Ends, count?: number) {
+function createEdge(id: string, { from, to }: EdgeEnds, count?: number) {
   const edge = { id, type: 'http', from: { node: from }, to: { node: to } };
 
   if (count === undefined) {
@@ -89,12 +87,11 @@ function docText(store: EditorStore): string {
   return serializeContracts(phase.doc);
 }
 
-interface ContractTarget {
-  edgeId: string;
-  contractId: string;
-}
-
-function valueOf(store: EditorStore, { edgeId, contractId }: ContractTarget, key: string): unknown {
+function valueOf(
+  store: EditorStore,
+  { edgeId, contractId }: ContractAddress,
+  key: string,
+): unknown {
   const phase = store.getState().contracts;
 
   if (phase.kind !== 'ready') {
@@ -117,7 +114,7 @@ function ok(store: EditorStore, command: EditorCommand) {
 }
 
 function setDescription(
-  { edgeId, contractId }: ContractTarget,
+  { edgeId, contractId }: ContractAddress,
   value: string,
   key = 'description',
 ): EditorCommand {
@@ -404,20 +401,6 @@ describe(`H5 eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
 });
 
 // Gaps around the merge window, in a run long enough to evict history entries.
-
-function seededRandom(seed: number) {
-  let state = seed >>> 0;
-
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = state;
-
-    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 type Snap = Record<string, string | undefined>;
 interface ModelEntry {

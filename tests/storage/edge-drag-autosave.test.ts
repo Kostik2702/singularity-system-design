@@ -19,13 +19,14 @@ import {
 } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
 import { mustParseSchema, readFixture } from '@tests/format/support';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { advanceTime } from '@/storage/testing/tasks';
 import { CLOCK_1, createBackend, leftoverTempDirs, SchemaWriteGate, type Backend } from './support';
 
 interface Point extends Record<string, unknown> {
   x: number;
   y: number;
 }
-type Doc = Record<string, unknown>;
 
 const FIXTURE = readFixture('good', 'edge-waypoints.schema.json');
 const EDGE = 'e_1';
@@ -63,10 +64,6 @@ async function until(condition: () => boolean, what: string): Promise<void> {
 
     await new Promise<void>((resolve) => setImmediate(resolve));
   }
-}
-
-function tick(ms: number) {
-  return vi.advanceTimersByTimeAsync(ms);
 }
 
 interface World {
@@ -150,40 +147,41 @@ async function setup(name: 'memory' | 'disk'): Promise<World> {
 }
 
 function bendsIn(text: string, id = EDGE): unknown {
-  return ((JSON.parse(text) as Doc).layout as { edges: Record<string, Doc> }).edges[id]!.waypoints;
+  return ((JSON.parse(text) as RawRecord).layout as { edges: Record<string, RawRecord> }).edges[id]!
+    .waypoints;
 }
 
 /** All but the bends of edge e_1, which autosaves must carry through without loss. */
 function withoutDraggedBends(text: string): unknown {
-  const doc = JSON.parse(text) as Doc;
-  const edges = (doc.layout as { edges: Record<string, Doc> }).edges;
+  const doc = JSON.parse(text) as RawRecord;
+  const edges = (doc.layout as { edges: Record<string, RawRecord> }).edges;
   const rest = { ...edges[EDGE]! };
 
   delete rest.waypoints;
 
-  return { ...doc, layout: { ...(doc.layout as Doc), edges: { ...edges, [EDGE]: rest } } };
+  return { ...doc, layout: { ...(doc.layout as RawRecord), edges: { ...edges, [EDGE]: rest } } };
 }
 
 async function holdFirstWrite(world: World) {
   world.gate.isHolding = true;
 
   world.drag(pointsAt(1));
-  await tick(AUTOSAVE_DELAY_MS);
+  await advanceTime(AUTOSAVE_DELAY_MS);
   await until(() => world.gate.attempts.length === 1, 'write 1 reached the storage');
 }
 
 async function moveWhileWriting(world: World) {
   world.drag(pointsAt(2));
-  await tick(500);
+  await advanceTime(500);
   world.drag(pointsAt(3));
   // the timer fires while write 1 is in flight: it repeats when that one ends
-  await tick(AUTOSAVE_DELAY_MS);
+  await advanceTime(AUTOSAVE_DELAY_MS);
 }
 
 async function moveDuringSecondWrite(world: World) {
   world.drag(pointsAt(4));
   world.drag(pointsAt(5));
-  await tick(AUTOSAVE_DELAY_MS);
+  await advanceTime(AUTOSAVE_DELAY_MS);
 }
 
 async function releaseUntilAttempt(world: World, attempt: number) {
@@ -202,7 +200,7 @@ describe.each(['memory', 'disk'] as const)(
 
       expect(await world.raw()).toBe(serializeSchema(world.store.getState().schema));
       expect(bendsIn(await world.raw())).toEqual(pointsAt(0));
-      await tick(AUTOSAVE_DELAY_MS * 5);
+      await advanceTime(AUTOSAVE_DELAY_MS * 5);
       expect(world.gate.attempts).toEqual([]);
       expect(world.persistence.status).toBe('saved');
     });
@@ -232,7 +230,7 @@ describe.each(['memory', 'disk'] as const)(
       expect(world.store.getState().isDirty).toBe(false);
       expect(world.persistence.hasUnsavedChanges()).toBe(false);
       expect(world.persistence.lastError).toBeNull();
-      await tick(AUTOSAVE_DELAY_MS * 10);
+      await advanceTime(AUTOSAVE_DELAY_MS * 10);
       expect(world.gate.attempts).toHaveLength(3);
     });
 
@@ -288,11 +286,11 @@ describe.each(['memory', 'disk'] as const)(
       const world = await setup(backend);
 
       world.drag(pointsAt(1));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'saved', 'first autosave');
       world.drag(pointsAt(2));
       world.drag(pointsAt(3));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'saved', 'second autosave');
       world.persistence.dispose();
 
@@ -319,10 +317,10 @@ describe.each(['memory', 'disk'] as const)(
       const original = await world.raw();
 
       world.drag(pointsAt(1));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'saved', 'autosave mid-gesture');
       world.drag(pointsAt(2));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'saved', 'autosave at the end');
       expect(bendsIn(await world.raw())).toEqual(pointsAt(2));
 
@@ -330,7 +328,7 @@ describe.each(['memory', 'disk'] as const)(
       expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(0));
       expect(world.store.getState().canUndo).toBe(false);
       expect(world.persistence.status).toBe('dirty');
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'saved', 'autosave of the undo');
       expect(await world.raw()).toBe(original);
     });
@@ -340,7 +338,7 @@ describe.each(['memory', 'disk'] as const)(
 
       world.gate.isHolding = true;
       world.drag(pointsAt(1));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'write 1 reached the storage');
       world.drag(pointsAt(2)); // the last step of the gesture, the release
 
@@ -355,7 +353,7 @@ describe.each(['memory', 'disk'] as const)(
       expect(world.persistence.hasUnsavedChanges()).toBe(true);
       expect(world.gate.attempts).toHaveLength(1);
 
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 2, 'write 2 reached the storage');
       expect(bendsIn(world.gate.attempts[1]!)).toEqual(pointsAt(2));
       world.gate.releaseNext();
@@ -373,7 +371,7 @@ describe.each(['memory', 'disk'] as const)(
 
       world.gate.isHolding = true;
       world.drag(pointsAt(1));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'write 1 reached the storage');
       world.drag(pointsAt(2));
 
@@ -382,7 +380,7 @@ describe.each(['memory', 'disk'] as const)(
         isFinished = true;
       });
 
-      await tick(0);
+      await advanceTime(0);
       expect(world.gate.attempts).toHaveLength(1);
       expect(isFinished).toBe(false);
 
@@ -395,7 +393,7 @@ describe.each(['memory', 'disk'] as const)(
       expect(world.persistence.status).toBe('saved');
       expect(bendsIn(await world.raw())).toEqual(pointsAt(2));
       // the timer of the edit P(2) writes nothing a second time
-      await tick(AUTOSAVE_DELAY_MS * 10);
+      await advanceTime(AUTOSAVE_DELAY_MS * 10);
       expect(world.gate.attempts).toHaveLength(2);
       expect(world.gate.maxActive).toBe(1);
     });
@@ -405,7 +403,7 @@ describe.each(['memory', 'disk'] as const)(
 
       world.gate.isHolding = true;
       world.drag(pointsAt(1));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'write 1 reached the storage');
       world.drag(pointsAt(2));
       world.drag(pointsAt(3));
@@ -448,7 +446,7 @@ describe.each(['memory', 'disk'] as const)(
       );
 
       await until(() => world.gate.attempts.length === 1, 'first write reached the storage');
-      await tick(0);
+      await advanceTime(0);
       // the second one waits: it has not reached the storage yet
       expect(world.gate.attempts).toHaveLength(1);
       world.gate.releaseNext();
@@ -476,7 +474,7 @@ describe.each(['memory', 'disk'] as const)(
       world.gate.failNext();
 
       world.drag(pointsAt(1));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'error', 'error status');
       expect(world.persistence.lastError).toBeInstanceOf(ProjectOpError);
       expect((world.persistence.lastError as ProjectOpError).projectError.code).toBe('io');
@@ -496,10 +494,10 @@ describe.each(['memory', 'disk'] as const)(
 
       world.gate.failNext();
       world.drag(pointsAt(1));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'error', 'error status');
       world.drag(pointsAt(2));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'saved', 'recovered');
       expect(world.persistence.lastError).toBeNull();
       expect(bendsIn(await world.raw())).toEqual(pointsAt(2));
@@ -518,11 +516,11 @@ describe.each(['memory', 'disk'] as const)(
       world.gate.failNext();
       world.drag(pointsAt(1));
       world.drag(pointsAt(2));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'error', 'error status');
       expect(bendsIn(world.gate.attempts[0]!)).toEqual(pointsAt(2));
 
-      await tick(AUTOSAVE_DELAY_MS * 10);
+      await advanceTime(AUTOSAVE_DELAY_MS * 10);
       expect(world.gate.attempts).toHaveLength(1);
       expect(world.persistence.status).toBe('error');
       expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(2));
@@ -541,14 +539,14 @@ describe.each(['memory', 'disk'] as const)(
 
       world.gate.isHolding = true;
       world.drag(pointsAt(1));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'write 1 reached the storage');
       world.drag(pointsAt(2));
-      await tick(AUTOSAVE_DELAY_MS); // the timer fired during the write: a repeat is scheduled
+      await advanceTime(AUTOSAVE_DELAY_MS); // the timer fired during the write: a repeat is scheduled
 
       world.gate.releaseNext(true);
       await until(() => world.persistence.status === 'error', 'error status');
-      await tick(AUTOSAVE_DELAY_MS * 3);
+      await advanceTime(AUTOSAVE_DELAY_MS * 3);
       // no repeat after a failure; the edit P(2) is whole in memory and not on disk
       expect(world.gate.attempts).toHaveLength(1);
       expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(2));
@@ -556,7 +554,7 @@ describe.each(['memory', 'disk'] as const)(
       expect(world.persistence.hasUnsavedChanges()).toBe(true);
 
       world.drag(pointsAt(3));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 2, 'write 2 reached the storage');
       expect(bendsIn(world.gate.attempts[1]!)).toEqual(pointsAt(3));
       world.gate.releaseNext();
@@ -591,7 +589,7 @@ describe.each(['memory', 'disk'] as const)(
 
       world.drag(pointsAt(1));
       world.drag(pointsAt(2));
-      await tick(AUTOSAVE_DELAY_MS);
+      await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'saved', 'saved');
       expect(world.persistence.lastError).toBeNull();
       expect(bendsIn(await world.raw())).toEqual(pointsAt(2));

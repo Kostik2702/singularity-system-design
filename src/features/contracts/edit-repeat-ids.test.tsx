@@ -4,28 +4,28 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import { createEdge, http, mount, newStore, createNode, rowButton, webApi } from './test-support';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { createNode } from '@/model/fixtures-graph';
+import { createEdge, http, mount, newStore, rowButton, webApi } from './test-support';
 
 afterEach(cleanup);
 
-type Raw = Record<string, unknown>;
-
-function contracts(store: EditorStore, edgeId = 'e1'): Raw[] {
+function contracts(store: EditorStore, edgeId = 'e1'): RawRecord[] {
   return ((store.getState().contracts as { doc: ContractsFile }).doc.edges[edgeId] ??
-    []) as unknown as Raw[];
+    []) as unknown as RawRecord[];
 }
 
-function createField(id: string, name: string): Raw {
+function createField(id: string, name: string): RawRecord {
   return { id, name, type: 'string' };
 }
 
-function webStore(extra: Raw) {
+function webStore(extra: RawRecord) {
   const [nodes, edges] = webApi();
 
   return newStore([...nodes], [...edges], { e1: [http('c1', extra)] });
 }
 
-function queueStore(e1: Raw[], e2: Raw[]) {
+function queueStore(e1: RawRecord[], e2: RawRecord[]) {
   return newStore(
     [
       createNode('s1', 'service', 'Order Service'),
@@ -40,7 +40,7 @@ function queueStore(e1: Raw[], e2: Raw[]) {
   );
 }
 
-function message(id: string, extra: Raw = {}): Raw {
+function message(id: string, extra: RawRecord = {}): RawRecord {
   return {
     id,
     form: 'async',
@@ -128,9 +128,9 @@ describe('повтор id части: действие попадает в св�
     const user = await open(store);
 
     await user.click(within(cards()[1]!).getByRole('button', { name: 'Add field: Response body' }));
-    const list = contracts(store)[0]!['responses'] as Raw[];
+    const list = contracts(store)[0]!['responses'] as RawRecord[];
 
-    expect([list[0]!['body'], (list[1]!['body'] as Raw[] | undefined)?.length]).toEqual([
+    expect([list[0]!['body'], (list[1]!['body'] as RawRecord[] | undefined)?.length]).toEqual([
       undefined,
       1,
     ]);
@@ -190,7 +190,7 @@ describe('набранное без ухода с поля при «Удалит
   const payload = (...ids: string[]) =>
     ids.map((id, i) => ({ ...createField(id, `f${i + 1}`), description: '' }));
   const descriptions = (store: EditorStore) =>
-    (contracts(store)[0]!['payload'] as Raw[]).map((field) => field['description']);
+    (contracts(store)[0]!['payload'] as RawRecord[]).map((field) => field['description']);
   const shown = () => tableRows('payload').map((row) => input(row, 'Description').value);
 
   async function typeInSecond(ids: string[]) {

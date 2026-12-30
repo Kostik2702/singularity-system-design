@@ -16,21 +16,15 @@ import {
   schemaPathOf,
   tokenWorld,
 } from '@tests/fixtures/contracts/two-files';
+import type { StorageLogEntry } from '@tests/e2e/shared/types';
+import { startLog } from '@tests/fixtures/contracts/states';
 import { enterContracts, fileText, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
 
 type Kind = 'S' | 'C' | 'other';
-interface Entry {
-  op: string;
-  path: string;
-}
 
-function startLog(page: Page) {
-  return page.evaluate(() => window.__SSD_TEST__!.startLog());
-}
-
-function takeLog(page: Page): Promise<Entry[]> {
+function takeLog(page: Page): Promise<StorageLogEntry[]> {
   return page.evaluate(() => window.__SSD_TEST__!.takeLog().map((entry) => ({ ...entry })));
 }
 
@@ -53,12 +47,12 @@ function kindOf(contractsPath: string, path: string): Kind {
   return 'other';
 }
 
-function isWrite(entry: Entry): boolean {
+function isWrite(entry: StorageLogEntry): boolean {
   return /^write/.test(entry.op);
 }
 
 /** ['S', 'C'] means the schema file first, then the contracts file. */
-function writeOrder(contractsPath: string, log: Entry[]): Kind[] {
+function writeOrder(contractsPath: string, log: StorageLogEntry[]): Kind[] {
   const sequence: Kind[] = [];
 
   for (const entry of log.filter(isWrite)) {

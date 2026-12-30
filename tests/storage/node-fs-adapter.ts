@@ -6,18 +6,7 @@ import type { StorageAdapter, StorageEntry } from '@/common/types/storage/adapte
 import type { StorageErrorCode } from '@/common/types/storage/errors';
 import { StorageError } from '@/storage/errors';
 import { joinPath } from '@/storage/adapter';
-
-function byName(left: string, right: string) {
-  if (left < right) {
-    return -1;
-  }
-
-  if (left > right) {
-    return 1;
-  }
-
-  return 0;
-}
+import { byCodeUnits } from '@tests/fixtures/compare';
 
 async function assertParentIsDirectory(path: string, parent: string): Promise<void> {
   try {
@@ -193,7 +182,7 @@ export class NodeFsAdapter implements StorageAdapter {
         name: entry.name,
         kind: entry.isDirectory() ? 'dir' : 'file',
       }))
-      .sort((left, right) => byName(left.name, right.name));
+      .sort((left, right) => byCodeUnits(left.name, right.name));
   }
 
   async mkdir(dir: string): Promise<void> {

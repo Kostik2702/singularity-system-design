@@ -8,13 +8,8 @@ import { createProject } from '@/storage/projects';
 import { Dialog } from '@/ui/components/dialog';
 import { Select } from '@/ui/components/select';
 import { createProjectSession } from '@/features/editor/screen/project-session';
+import { ignoreCall, confirmAlways } from '@/features/editor/test-support';
 import { SchemaList } from './schema-list';
-
-function ignore() {}
-
-function accept() {
-  return true;
-}
 
 const SCHEMAS = [
   { id: 'sch_a', name: 'Alpha', file: 'schemas/a.json', updatedAt: '2020-01-02T12:00:00.000Z' },
@@ -54,10 +49,10 @@ function show() {
       <SchemaList
         schemas={SCHEMAS}
         activeId="sch_a"
-        onSelect={ignore}
+        onSelect={ignoreCall}
         onCreate={onCreate}
         onRename={onRename}
-        onDelete={accept}
+        onDelete={confirmAlways}
       />
       <Select label="Kind" options={[{ value: 'a', label: 'One' }]} />
       <Dialog open={open} title="Close?" actions={<button type="button">Stay</button>} />
@@ -203,10 +198,10 @@ describe('the second "+" at the close of the window (SSD-905)', () => {
       <SchemaList
         schemas={SCHEMAS}
         activeId="sch_a"
-        onSelect={ignore}
+        onSelect={ignoreCall}
         onCreate={onCreate}
-        onRename={accept}
-        onDelete={accept}
+        onRename={confirmAlways}
+        onDelete={confirmAlways}
         holdOpen={holdOpen}
       />,
     );

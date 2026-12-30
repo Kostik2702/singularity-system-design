@@ -16,7 +16,7 @@ import {
   createRoom,
   sheetOf,
   sweepRooms,
-  until,
+  waitUntil,
 } from './orphan-room';
 import type { Edges, Room } from './orphan-room';
 
@@ -144,7 +144,9 @@ describe('S-1: the first write lays a copy and shows the bar, the second does ne
         room.calls.before('readText', CONTRACTS_PATH_X, () => gate);
         const first = room.enter();
 
-        await until(() => expect(room.onContractsPath()).toEqual([`readText ${CONTRACTS_PATH_X}`]));
+        await waitUntil(() =>
+          expect(room.onContractsPath()).toEqual([`readText ${CONTRACTS_PATH_X}`]),
+        );
         room.leave();
         go();
         await first;
@@ -312,13 +314,13 @@ describe('S-5: one loss is one copy and one bar', () => {
 
     room.calls.before('writeText', CONTRACTS_PATH_X, () => room.session.select(SCHEMA_Z.id));
     void room.open().persistence.save();
-    await until(() => expect(room.open().schemaId).toBe(SCHEMA_Z.id));
+    await waitUntil(() => expect(room.open().schemaId).toBe(SCHEMA_Z.id));
     expect(await room.copies()).toEqual([OLD]);
-    await until(() => expect(room.bars()).toHaveLength(1));
+    await waitUntil(() => expect(room.bars()).toHaveLength(1));
     expect(room.notice()).toMatchObject({ kind: 'contractsAside', hasDropped: true });
     await expectKeptOnce(room, { was: OLD, titles: { e1: ['mine'] } });
     room.session.select(SCHEMA_X.id);
-    await until(() => expect(room.open().schemaId).toBe(SCHEMA_X.id));
+    await waitUntil(() => expect(room.open().schemaId).toBe(SCHEMA_X.id));
     await room.enter();
     await again(room);
   });

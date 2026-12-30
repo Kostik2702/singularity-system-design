@@ -3,11 +3,8 @@
 // docs/code/testing.md, "tests/storage/stale-project".
 import { expect, it } from 'vitest';
 import { SCHEMA_A, SCHEMA_B, SCHEMA_X, SCHEMA_Z, memoryWorld, ok } from './support';
-import type { Window, World } from './support';
-
-function calls(world: World, one: Window): string[] {
-  return one.storage.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`);
-}
+import type { Window } from './support';
+import { callsOfWindow } from './observe';
 
 const ORDINARY: [string, (one: Window) => Promise<{ ok: boolean }>, string[]][] = [
   [
@@ -103,7 +100,7 @@ it.each(ORDINARY)('%s', async (_name, act, expected) => {
   const one = await world.open();
 
   expect((await act(one)).ok).toBe(true);
-  expect(calls(world, one)).toEqual(expected);
+  expect(callsOfWindow(world, one)).toEqual(expected);
 });
 
 // The own entry costs nothing more: its file is read once whether the entry is there or not. A write of the contracts
@@ -141,7 +138,7 @@ it.each<[string, number, JournalCase]>([
       expect((await act(one)).ok, label).toBe(true);
       expect((await world.places()).map(([id]) => id)).toContain(SCHEMA_X.id);
 
-      return calls(world, one).sort();
+      return callsOfWindow(world, one).sort();
     };
 
     const [ordinary, lost] = [await run(false), await run(true)];
@@ -169,6 +166,8 @@ it('an entry that stays only in the list costs one read per action, and no more 
   one.storage.log = [];
   ok(await one.save(SCHEMA_Z.id, '2'));
   expect(
-    calls(world, one).filter((call) => !call.endsWith('project.json') && !call.endsWith('z.json')),
+    callsOfWindow(world, one).filter(
+      (call) => !call.endsWith('project.json') && !call.endsWith('z.json'),
+    ),
   ).toEqual(['readBytes schemas/x-2.json']);
 });

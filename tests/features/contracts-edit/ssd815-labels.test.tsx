@@ -2,22 +2,19 @@
 // number of connections. Expectations are counted by hand.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
 import type { SchemaEdge } from '@/common/types/model/schema/schema';
 import { createContractsMarkdown } from '@/export/contracts';
-import { ContractsScreen } from '@/features/contracts/contracts-screen';
 import { flushContractDrafts } from '@/features/contracts/draft-flush';
 import {
   createEdge,
-  frame,
   newStore,
-  createNode,
   rowButton,
+  contractsDocOf,
+  LiveContractsScreen,
 } from '@/features/contracts/test-support';
 import { edgesLabel } from '@/features/editor/screen/edges-label';
 import { contractsMarkdownLabels } from '@/features/export/contracts-labels';
@@ -26,10 +23,12 @@ import en from '@/i18n/locales/contracts/en.json';
 import ru from '@/i18n/locales/contracts/ru.json';
 import uk from '@/i18n/locales/contracts/uk.json';
 import { usageCount } from '@/model/contracts';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import type { Language } from '@/common/types/i18n/languages';
+import type { TestUser } from '@/features/app-context/test-support';
+import { seededRandom } from '@/model/fixtures-random';
+import { createNode } from '@/model/fixtures-graph';
 
-type Raw = Record<string, unknown>;
-type Language = 'en' | 'ru' | 'uk';
-type User = ReturnType<typeof userEvent.setup>;
 const WORDS = { en, ru, uk };
 
 beforeAll(() => {
@@ -43,41 +42,20 @@ afterEach(() => {
   cleanup();
 });
 
-/** a screen that keeps its own selection, so navigation inside the view really opens the other connection */
-function Live({ store, first }: { store: EditorStore; first: ContractSelection }) {
-  const [selection, setSelection] = useState(first);
-
-  return (
-    <ContractsScreen
-      store={store}
-      selection={selection}
-      renderFrame={frame}
-      onExit={vi.fn()}
-      onRetry={vi.fn()}
-      onStartOver={() => Promise.resolve({ copy: null })}
-      onSelectionChange={setSelection}
-    />
-  );
-}
-
 function show(store: EditorStore, first: ContractSelection | string, language: Language = 'ru') {
   initI18n(language);
   const selection = typeof first === 'string' ? { kind: 'edge' as const, edgeId: first } : first;
 
-  return render(<Live store={store} first={selection} />);
-}
-
-function docOf(store: EditorStore) {
-  return (store.getState().contracts as { doc: ContractsFile }).doc;
+  return render(<LiveContractsScreen store={store} first={selection} />);
 }
 
 function on(store: EditorStore, edgeId = 'e1') {
-  return (docOf(store).edges[edgeId] ?? []) as unknown as Raw[];
+  return (contractsDocOf(store).edges[edgeId] ?? []) as unknown as RawRecord[];
 }
 
 function names(store: EditorStore) {
-  return Object.values(docOf(store).edges).map((list) =>
-    (list as unknown as Raw[]).map((contract) => contract['name']),
+  return Object.values(contractsDocOf(store).edges).map((list) =>
+    (list as unknown as RawRecord[]).map((contract) => contract['name']),
   );
 }
 
@@ -99,7 +77,7 @@ function rowsNow() {
   return screen.findAllByTestId('contract-row');
 }
 
-async function openEditor(user: User, contractId: string, language: Language = 'ru') {
+async function openEditor(user: TestUser, contractId: string, language: Language = 'ru') {
   const row = (await rowsNow()).find((element) =>
     rowButton(element).dataset['rowKey']!.endsWith(`/${contractId}`),
   )!;
@@ -113,12 +91,12 @@ function field(key: 'name' | 'channel') {
   return document.querySelector<HTMLInputElement>(`[data-commit='["${key}"]'] input`)!;
 }
 
-async function type(user: User, key: 'name' | 'channel', text: string) {
+async function type(user: TestUser, key: 'name' | 'channel', text: string) {
   await user.clear(field(key));
   await user.type(field(key), text);
 }
 
-async function rename(user: User, key: 'name' | 'channel', text: string) {
+async function rename(user: TestUser, key: 'name' | 'channel', text: string) {
   await type(user, key, text);
   await user.tab();
 }
@@ -130,7 +108,7 @@ async function markdown(store: EditorStore, language: Language = 'ru') {
   const shown = new Map(schema.nodes.map((node) => [node.id, node.name]));
 
   return createContractsMarkdown(contractsMarkdownLabels())
-    .render(schema, docOf(store), shown)
+    .render(schema, contractsDocOf(store), shown)
     .map((block) => block.join('\n'))
     .join('\n\n');
 }
@@ -140,7 +118,7 @@ interface EndNames {
   right?: string;
 }
 
-function pair(kind: string, contracts: Raw[], { left = 'A', right = 'B' }: EndNames = {}) {
+function pair(kind: string, contracts: RawRecord[], { left = 'A', right = 'B' }: EndNames = {}) {
   return newStore(
     [createNode('a', 'service', left), createNode('b', 'service', right)],
     [createEdge({ id: 'e1', type: kind, from: 'a', to: 'b' })],
@@ -157,7 +135,7 @@ const queueEdges = [
   createEdge({ id: 'e4', type: 'async', from: 's1', to: 'q' }), // parallel to e1
 ];
 
-function queueStore(contracts: Record<string, Raw[]>, edges: SchemaEdge[] = queueEdges) {
+function queueStore(contracts: Record<string, RawRecord[]>, edges: SchemaEdge[] = queueEdges) {
   return newStore(
     [
       createNode('s1', 'service', 'Order Service'),
@@ -172,7 +150,7 @@ function queueStore(contracts: Record<string, Raw[]>, edges: SchemaEdge[] = queu
 
 interface MessageBody {
   direction?: string;
-  extra?: Raw;
+  extra?: RawRecord;
 }
 
 /** on a connection that ends at the queue forward publishes; on one that starts there forward reads */
@@ -180,7 +158,7 @@ function message(
   id: string,
   name: string,
   { direction = 'forward', extra = {} }: MessageBody = {},
-): Raw {
+): RawRecord {
   return {
     id,
     form: 'async',
@@ -366,7 +344,7 @@ describe('S-5, S-6: стрелка пути', () => {
 
 describe('S-7, S-8: роли сторон в экспорте', () => {
   const sides = { responsibility: { from: 'asks', to: 'keeps' } };
-  const FORMS: Record<string, Raw> = {
+  const FORMS: Record<string, RawRecord> = {
     http: { id: 'c', form: 'http', method: 'GET', path: '/x', ...sides },
     grpc: { id: 'c', form: 'grpc', service: 'S', method: 'M', call: 'unary', ...sides },
     generic: { id: 'c', form: 'generic', operation: 'op', ...sides },
@@ -416,7 +394,7 @@ describe('S-7, S-8: роли сторон в экспорте', () => {
 describe('S-9, S-10: число связей, а не записей', () => {
   const paid = (id: string, direction = PUBLISH_EDGE) => message(id, 'Paid', { direction });
 
-  it.each<[string, Record<string, Raw[]>, number]>([
+  it.each<[string, Record<string, RawRecord[]>, number]>([
     ['связь 1 публикует и читает', { e1: [paid('t'), paid('b', READ)] }, 1],
     ['две связи', { e1: [paid('t')], e2: [paid('c')] }, 2],
     [
@@ -433,7 +411,7 @@ describe('S-9, S-10: число связей, а не записей', () => {
     show(store, 'e1');
     await openEditor(user, 't');
     expect(
-      usageCount(store.getState().schema, docOf(store), { edgeId: 'e1', contractId: 't' }),
+      usageCount(store.getState().schema, contractsDocOf(store), { edgeId: 'e1', contractId: 't' }),
     ).toBe(links);
     const hints = screen.queryAllByText(/^Изменится на всех/).map((element) => element.textContent);
 
@@ -479,7 +457,7 @@ describe('S-11…S-14: слияние, удаление, переименова�
         message('r', 'Paid', { direction: READ }),
       ],
     });
-    const before = structuredClone(docOf(store));
+    const before = structuredClone(contractsDocOf(store));
 
     show(store, 'e1');
     await openEditor(user, 't');
@@ -489,7 +467,7 @@ describe('S-11…S-14: слияние, удаление, переименова�
     expect(status().textContent).toContain(MERGED_ONE);
     expect(used()!.textContent).toContain('на 2 связях');
     await user.click(screen.getByRole('button', { name: 'Отменить' }));
-    expect(docOf(store)).toEqual(before);
+    expect(contractsDocOf(store)).toEqual(before);
     expect(store.getState().canUndo).toBe(false);
     expect(field('name').value).toBe('New');
   });
@@ -542,20 +520,23 @@ describe('S-11…S-14: слияние, удаление, переименова�
         message('b', 'Paid', { direction: READ }),
       ],
     });
-    const before = structuredClone(docOf(store));
+    const before = structuredClone(contractsDocOf(store));
 
     show(store, 'e1');
     await openEditor(user, 't');
     await rename(user, key, value);
     expect(question()).toBeNull();
     expect(on(store)).toEqual(
-      (before.edges['e1'] as unknown as Raw[]).map((contract) => ({ ...contract, [key]: value })),
+      (before.edges['e1'] as unknown as RawRecord[]).map((contract) => ({
+        ...contract,
+        [key]: value,
+      })),
     );
     expect(screen.queryByText(/Сообщение совпало|подставлено/)).toBeNull();
     undo(store);
-    expect(docOf(store)).toEqual(before);
+    expect(contractsDocOf(store)).toEqual(before);
     expect(store.getState().canUndo).toBe(false);
-    expect(field(key).value).toBe((before.edges['e1']![0] as unknown as Raw)[key]);
+    expect(field(key).value).toBe((before.edges['e1']![0] as unknown as RawRecord)[key]);
   });
 
   it('S-13 две связи, на первой две роли: вопрос о двух', async () => {
@@ -567,17 +548,17 @@ describe('S-11…S-14: слияние, удаление, переименова�
       ],
       e2: [message('c', 'Paid')],
     });
-    const before = structuredClone(docOf(store));
+    const before = structuredClone(contractsDocOf(store));
 
     show(store, 'e1');
     await openEditor(user, 't');
     await rename(user, 'name', 'Settled');
     expect(question()!.textContent).toContain('Переименовать сообщение на 2 связях?');
-    expect(docOf(store)).toEqual(before);
+    expect(contractsDocOf(store)).toEqual(before);
     await user.click(screen.getByRole('button', { name: 'Переименовать' }));
     expect(names(store)).toEqual([['Settled', 'Settled'], ['Settled']]);
     undo(store);
-    expect(docOf(store)).toEqual(before);
+    expect(contractsDocOf(store)).toEqual(before);
     expect(store.getState().canUndo).toBe(false);
   });
 
@@ -589,7 +570,7 @@ describe('S-11…S-14: слияние, удаление, переименова�
         message('b', 'Paid', { direction: READ }),
       ],
     });
-    const before = structuredClone(docOf(store));
+    const before = structuredClone(contractsDocOf(store));
 
     show(store, 'e1');
     await openEditor(user, 't');
@@ -597,12 +578,12 @@ describe('S-11…S-14: слияние, удаление, переименова�
     expect(status().textContent).toContain(MERGED_ONE);
     expect(used()).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Отменить' }));
-    expect(docOf(store)).toEqual(before);
+    expect(contractsDocOf(store)).toEqual(before);
   });
 });
 
 describe('S-14, другие пути к слиянию', () => {
-  it.each<[string, Record<string, Raw[]>, string]>([
+  it.each<[string, Record<string, RawRecord[]>, string]>([
     [
       'на одной связи',
       { e1: [message('t', 'Paid', { direction: PUBLISH_EDGE }), other('b')] },
@@ -628,7 +609,7 @@ describe('S-14, другие пути к слиянию', () => {
   ])('правка описания %s', async (_name, contracts, text) => {
     const user = userEvent.setup();
     const store = queueStore(contracts);
-    const before = structuredClone(docOf(store));
+    const before = structuredClone(contractsDocOf(store));
 
     show(store, 'e1');
     await openEditor(user, 't');
@@ -636,7 +617,7 @@ describe('S-14, другие пути к слиянию', () => {
     await user.tab();
     expect(status().textContent).toContain(`Сообщение совпало с сообщением ${text}`);
     await user.click(screen.getByRole('button', { name: 'Отменить' }));
-    expect(docOf(store)).toEqual(before);
+    expect(contractsDocOf(store)).toEqual(before);
   });
 });
 
@@ -749,7 +730,7 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
 
     delete empty['description'];
     const store = queueStore({ e1: [empty, message('b', 'Paid', { direction: READ })] });
-    const before = structuredClone(docOf(store));
+    const before = structuredClone(contractsDocOf(store));
     const { user } = await start(store);
 
     await rename(user, 'name', 'Paid');
@@ -758,7 +739,7 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
     expect(screen.queryByText(/Сообщение совпало/)).toBeNull();
     expect(used()).toBeNull();
     undo(store);
-    expect(docOf(store)).toEqual(before);
+    expect(contractsDocOf(store)).toEqual(before);
     expect(store.getState().canUndo).toBe(false);
   });
 
@@ -781,19 +762,6 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
 
 // A second count of the connections, written from the requirements and independent of the product.
 
-function random(seed: number) {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const EDGES = [
   ...queueEdges,
   { ...createEdge({ id: 'e5', type: 'http', from: 's2', to: 'q' }) }, // the connection type does not matter
@@ -803,10 +771,10 @@ const EDGES = [
 interface Place {
   edgeId: string;
   at: number;
-  raw: Raw;
+  raw: RawRecord;
 }
 
-function isQueueMessage(raw: Raw): boolean {
+function isQueueMessage(raw: RawRecord): boolean {
   if (raw === null || typeof raw !== 'object' || raw['form'] !== 'async') {
     return false;
   }
@@ -820,12 +788,12 @@ function isQueueMessage(raw: Raw): boolean {
 function messages(edges: Record<string, unknown[]>): Place[] {
   return EDGES.filter((edge) => edge.id !== 'e6').flatMap(({ id: edgeId }) =>
     (edges[edgeId] ?? [])
-      .map((raw, at) => ({ edgeId, at, raw: raw as Raw }))
+      .map((raw, at) => ({ edgeId, at, raw: raw as RawRecord }))
       .filter(({ raw }) => isQueueMessage(raw)),
   );
 }
 
-function same(left: Raw, right: Raw) {
+function same(left: RawRecord, right: RawRecord) {
   const isSameTitle =
     left['name'] === right['name'] && (left['channel'] ?? '') === (right['channel'] ?? '');
 
@@ -836,7 +804,7 @@ function same(left: Raw, right: Raw) {
   );
 }
 
-function groupOf(edges: Record<string, unknown[]>, me: Raw) {
+function groupOf(edges: Record<string, unknown[]>, me: RawRecord) {
   return messages(edges).filter((place) => same(place.raw, me));
 }
 
@@ -909,10 +877,10 @@ function linkedSections(text: string): number {
 }
 
 async function openFile(seed: number) {
-  const edges = randomFile(random(seed * 7919));
-  const store = queueStore(edges as Record<string, Raw[]>, EDGES);
-  const before = structuredClone(docOf(store));
-  const group = groupOf(edges, edges['e1']![0] as Raw);
+  const edges = randomFile(seededRandom(seed * 7919));
+  const store = queueStore(edges as Record<string, RawRecord[]>, EDGES);
+  const before = structuredClone(contractsDocOf(store));
+  const group = groupOf(edges, edges['e1']![0] as RawRecord);
 
   return { store, before, group, links: linksIn(group).size, label: `seed ${seed}` };
 }
@@ -945,12 +913,12 @@ function renameMessage() {
 
 function confirmRename({ store, before, links, label }: OpenedFile) {
   expect(numberIn(question()), label).toBe(links);
-  expect(docOf(store), label).toEqual(before);
+  expect(contractsDocOf(store), label).toEqual(before);
   fireEvent.click(screen.getByRole('button', { name: 'Переименовать' }));
 }
 
 function expectRenamed({ store, group, label }: OpenedFile) {
-  const after = docOf(store).edges as unknown as Record<string, unknown[]>;
+  const after = contractsDocOf(store).edges as unknown as Record<string, unknown[]>;
   const isOld = (place: Place) =>
     group.some((otherPlace) => otherPlace.edgeId === place.edgeId && otherPlace.at === place.at);
   const grown = groupOf(after, on(store)[0]!);
@@ -987,13 +955,16 @@ describe('случайная сверка числа связей', () => {
     let repeated = 0;
 
     for (let seed = 1; seed <= 2000; seed++) {
-      const edges = randomFile(random(seed));
-      const store = queueStore(edges as Record<string, Raw[]>, EDGES);
-      const group = groupOf(edges, edges['e1']![0] as Raw);
+      const edges = randomFile(seededRandom(seed));
+      const store = queueStore(edges as Record<string, RawRecord[]>, EDGES);
+      const group = groupOf(edges, edges['e1']![0] as RawRecord);
       const links = linksIn(group).size;
 
       expect(
-        usageCount(store.getState().schema, docOf(store), { edgeId: 'e1', contractId: 't' }),
+        usageCount(store.getState().schema, contractsDocOf(store), {
+          edgeId: 'e1',
+          contractId: 't',
+        }),
         `seed ${seed}`,
       ).toBe(links);
       seen.set(links, (seen.get(links) ?? 0) + 1);
@@ -1040,7 +1011,7 @@ describe('случайная сверка числа связей', () => {
       met[notice]++;
       expect(numberIn(used()), label).toBe(linksIn(grown).size);
       undo(store);
-      expect(docOf(store), label).toEqual(before);
+      expect(contractsDocOf(store), label).toEqual(before);
       expect(store.getState().canUndo, label).toBe(false);
       cleanup();
     }

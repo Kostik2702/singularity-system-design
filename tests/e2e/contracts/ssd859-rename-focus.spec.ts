@@ -1,15 +1,8 @@
 // The caret and the undo of typed text belong to the browser, so jsdom cannot hold them.
 import { expect, test, type Page } from '@playwright/test';
 import { editor } from '@tests/fixtures/contracts/two-files';
-import { byTestId } from '@tests/e2e/editor/support';
-import {
-  clickEdge,
-  enterContracts,
-  fileText,
-  openWorld,
-  QUEUE_WORLD,
-  visibleUndoButton,
-} from './support/world';
+import { byTestId, visibleUndoButton } from '@tests/e2e/editor/support';
+import { clickEdge, enterContracts, fileText, openWorld, QUEUE_WORLD } from './support/world';
 
 test.use({ locale: 'en-US' });
 

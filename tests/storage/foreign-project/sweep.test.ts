@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { createProject, openProject } from '@/storage/projects';
 import { Tap, SCHEMA_X, at, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
+import type { FileTexts } from '@/storage/testing/file-texts';
 import {
   ACTS,
   KINDS,
@@ -20,7 +21,7 @@ import {
   theirTree,
   treeOf,
 } from './support';
-import type { Act, Kind, Scene, Tree } from './support';
+import type { Act, Kind, Scene } from './support';
 
 afterEach(cleanup);
 const CHANGES = /^(write|remove|mkdir)/;
@@ -216,7 +217,7 @@ const UNDER_WAY: Record<string, Record<string, string[]>> = {
   },
 };
 
-function changed(was: Tree, is: Tree) {
+function changed(was: FileTexts, is: FileTexts) {
   return [...new Set([...Object.keys(was), ...Object.keys(is)])]
     .filter((key) => was[key] !== is[key])
     .sort();

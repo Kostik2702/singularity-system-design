@@ -15,8 +15,8 @@ import {
   setContractValue,
   usageCount,
 } from '@/model/contracts';
+import type { RawRecord } from '@/common/types/shared/raw-record';
 
-type Raw = Record<string, unknown>;
 // a -> Q (e1, publishes), Q -> b (e2, reads), c -> Q (e3, publishes)
 const graph = {
   nodes: [
@@ -38,8 +38,8 @@ const NAMES: [string, string | undefined][] = [
   ['absent', undefined],
 ];
 
-function message(id: string, name: string | undefined, extra: Raw = {}): Raw {
-  const named: Raw = {
+function message(id: string, name: string | undefined, extra: RawRecord = {}): RawRecord {
+  const named: RawRecord = {
     id,
     form: 'async',
   };
@@ -56,12 +56,12 @@ function message(id: string, name: string | undefined, extra: Raw = {}): Raw {
   };
 }
 
-function file(edges: Record<string, Raw[]>) {
+function file(edges: Record<string, RawRecord[]>) {
   return { formatVersion: 1, schemaId: 's', edges } as unknown as ContractsFile;
 }
 
 function of(doc: ContractsFile, edgeId: string, id: string) {
-  return (doc.edges[edgeId] as Raw[]).find((contract) => contract['id'] === id)!;
+  return (doc.edges[edgeId] as RawRecord[]).find((contract) => contract['id'] === id)!;
 }
 
 function groups(doc: ContractsFile) {
@@ -170,7 +170,7 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
         queueNameSuffix: 'Copy',
       }),
     );
-    const list = next.edges['e1'] as Raw[];
+    const list = next.edges['e1'] as RawRecord[];
 
     expect(list.map((contract) => contract['id'])).toEqual(['m1', 'd1']);
     expect([Object.hasOwn(list[1]!, 'name'), list[1]!['name']]).toEqual([name !== undefined, name]);
@@ -237,7 +237,7 @@ describe('controls and consequences', () => {
       e2: [{ ...message('m2', 'Ord') }],
     });
 
-    delete (withoutChannel.edges['e2'] as Raw[])[0]!['channel'];
+    delete (withoutChannel.edges['e2'] as RawRecord[])[0]!['channel'];
     expect(groups(withoutChannel)).toEqual([['e1/m1', 'e2/m2']]);
   });
   it('CT-11 consequence: clearing the name of a group writes "" to all copies; they fall apart; re-typing edits one copy', () => {

@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { AUTOSAVE_DELAY_MS } from '@/editor/persistence/persistence';
 import { openProject } from '@/storage/projects';
 import { createCloseGuard } from '@/app/close-guard';
+import { nextTask } from '@/storage/testing/tasks';
+import { unwrap } from '@/storage/testing/results';
 import {
   bytes,
   direction,
@@ -12,10 +14,8 @@ import {
   flags,
   half,
   leaveQuestionOf,
-  ok,
   relativePaths,
   reverse,
-  settle,
   snap,
   until,
   createWorld,
@@ -59,13 +59,13 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     await until(() => expect(leaveQuestionOf(world)).not.toBeNull());
     expect(leaveQuestionOf(world)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
     world.session.answerLeave('discard');
-    await settle();
-    await settle();
+    await nextTask();
+    await nextTask();
     expect(leaveQuestionOf(world)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
     expect(world.onLeave).not.toHaveBeenCalled();
     expect(world.adapter.writes).toEqual([]);
     world.session.answerLeave('cancel');
-    await settle();
+    await nextTask();
     expect(leaveQuestionOf(world)).toBeNull();
     expect(world.onLeave).not.toHaveBeenCalled();
     expect(half(world)).toBe(true);
@@ -82,8 +82,8 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     await until(() => expect(leaveQuestionOf(world)?.error ?? null).not.toBeNull());
     expect(leaveQuestionOf(world)).toMatchObject({ name: 'Orders', hasHalfSavedLink: true });
     world.session.answerLeave('discard');
-    await settle();
-    await settle();
+    await nextTask();
+    await nextTask();
     expect(leaveQuestionOf(world)).not.toBeNull();
     expect(world.onLeave).not.toHaveBeenCalled();
     world.adapter.failWrite = null;
@@ -108,8 +108,8 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     await until(() => expect(leaveQuestionOf(world)).not.toBeNull());
     expect(leaveQuestionOf(world)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
     world.session.answerLeave('discard');
-    await settle();
-    await settle();
+    await nextTask();
+    await nextTask();
     expect(leaveQuestionOf(world)).not.toBeNull();
     expect(world.onLeave).not.toHaveBeenCalled();
     world.adapter.failWrite = null;
@@ -126,8 +126,8 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     await until(() => expect(leaveQuestionOf(world)).not.toBeNull());
     expect(leaveQuestionOf(world)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
     world.session.answerLeave('discard');
-    await settle();
-    await settle();
+    await nextTask();
+    await nextTask();
     expect(world.open().schemaId).toBe(world.id);
     world.adapter.failWrite = null;
     world.session.answerLeave('save');
@@ -173,7 +173,7 @@ describe('E: SSD-748 C4 — the close guard over the real unsaved work', () => {
     expect(guard.getState().hasHalfSavedLink).toBe(true);
     expect(await direction(world)).toEqual({ from: 'orders', dir: 'backward', agree: false });
     guard.answer('discard');
-    await settle();
+    await nextTask();
     expect(guard.getState().open).toBe(true);
     guard.answer('cancel');
     await done;
@@ -214,7 +214,7 @@ describe('E: SSD-749 symmetric half flag on the real disk', () => {
       writes: ['S', 'project.json'],
       disk: { from: 'orders', dir: 'forward', agree: true },
     });
-    const reopened = ok(await openProject(world.adapter, world.dir));
+    const reopened = unwrap(await openProject(world.adapter, world.dir));
 
     expect(reopened.manifest.schemas.length).toBe(1);
     expect(await direction(world)).toEqual({ from: 'orders', dir: 'forward', agree: true });

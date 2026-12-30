@@ -3,14 +3,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { editor } from '@tests/fixtures/contracts/two-files';
-import {
-  AUTH_WORLD,
-  enterContracts,
-  http,
-  openWorld,
-  selectEdge,
-  type World,
-} from './support/world';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { AUTH_WORLD, enterContracts, openWorld, selectEdge, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 
@@ -18,7 +12,7 @@ const WORLD: World = {
   ...AUTH_WORLD,
   contracts: {
     e_web_auth: [
-      http('c1', { method: 'POST', path: '/login', title: 'One' }),
+      createHttpEntry('c1', { method: 'POST', path: '/login', title: 'One' }),
       {
         id: 'c2',
         form: 'generic',

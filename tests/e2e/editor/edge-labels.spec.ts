@@ -1,5 +1,7 @@
 // A link label lies in a label layer above all lines (src/canvas/edge-label.tsx), not inside the element of its link.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { Point } from '@/common/types/canvas/point';
+import type { ScreenRect } from '@tests/e2e/shared/types';
 import {
   EDGE_LABEL,
   blank,
@@ -11,39 +13,19 @@ import {
   selectNode,
   takeSnapshot,
   byTestId,
+  rectOf,
 } from './support';
 
 test.use({ locale: 'en-US' });
 
-interface Point {
-  x: number;
-  y: number;
-}
-interface Rect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-async function readRect(locator: Locator): Promise<Rect> {
-  const bounds = await locator.boundingBox();
-
-  if (!bounds) {
-    throw new Error('no bounding box');
-  }
-
-  return bounds;
-}
-
-function isInside(rect: Rect, point: Point): boolean {
+function isInside(rect: ScreenRect, point: Point): boolean {
   const isInColumn = point.x > rect.x && point.x < rect.x + rect.width;
   const isInRow = point.y > rect.y && point.y < rect.y + rect.height;
 
   return isInColumn && isInRow;
 }
 
-function centre(rect: Rect): Point {
+function centre(rect: ScreenRect): Point {
   return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
 }
 
@@ -122,7 +104,7 @@ test.describe('Редактор: подписи связей в слое над 
     const firstLabel = edgeLabel(page, first);
 
     const expectLabelOnTop = async (stage: string) => {
-      const box = await readRect(firstLabel);
+      const box = await rectOf(firstLabel);
       // precondition: the line of the second link passes under the label of the first, else there is nothing to check
       const crossing = (await pathPoints(page, second, 400)).filter((spot) => isInside(box, spot));
 
@@ -161,8 +143,8 @@ test.describe('Редактор: подписи связей в слое над 
     page,
   }) => {
     const { first, second } = await twoCrossingEdges(page);
-    const firstBox = await readRect(edgeLabel(page, first));
-    const secondBox = await readRect(edgeLabel(page, second));
+    const firstBox = await rectOf(edgeLabel(page, first));
+    const secondBox = await rectOf(edgeLabel(page, second));
 
     // the label of the second link: only that link gets selected, the properties panel shows a link
     await page.mouse.click(centre(secondBox).x, centre(secondBox).y);
@@ -199,7 +181,7 @@ test.describe('Редактор: подписи связей в слое над 
     await blank(page);
     await expect(edgeElement(page, id)).toHaveAttribute('data-selected', 'false');
 
-    const point = centre(await readRect(edgeLabel(page, id)));
+    const point = centre(await rectOf(edgeLabel(page, id)));
 
     await page.mouse.click(point.x, point.y);
     await expect(edgeElement(page, id)).toHaveAttribute('data-selected', 'true');

@@ -3,6 +3,7 @@
 import { expect, type Page } from '@playwright/test';
 import type { SsdTestHandle } from '@/common/types/app/platform';
 import { openEmptySheet, replaceEmptySheet, byTestId } from '@tests/e2e/editor/support';
+import { createHttpEntry } from '@/model/fixtures-contracts';
 
 // the same type as the platform declares: a second description of the handle broke the typecheck
 declare global {
@@ -35,16 +36,6 @@ export interface World {
   rawContracts?: string;
 }
 
-export function http(id: string, extra: Record<string, unknown> = {}) {
-  return {
-    id,
-    form: 'http',
-    method: 'GET',
-    path: '/x',
-    ...extra,
-  };
-}
-
 export const AUTH_WORLD: World = {
   nodes: [
     { id: 'n_web', type: 'client', name: 'Web App', x: 120, y: 120 },
@@ -57,8 +48,8 @@ export const AUTH_WORLD: World = {
   ],
   contracts: {
     e_web_auth: [
-      http('c1', { method: 'POST', path: '/login', title: 'Login' }),
-      http('c2', { method: 'GET', path: '/me' }),
+      createHttpEntry('c1', { method: 'POST', path: '/login', title: 'Login' }),
+      createHttpEntry('c2', { method: 'GET', path: '/me' }),
     ],
   },
 };
@@ -220,12 +211,6 @@ async function schemaId(page: Page, schemaFilePath: string): Promise<string> {
 
     return (JSON.parse(atob(item.data!)) as { id: string }).id;
   }, schemaFilePath);
-}
-
-/** through the row of the link in the node inspector */
-/** A sheet with a top bar of its own may stay hidden in the DOM. */
-export function visibleUndoButton(page: Page) {
-  return page.locator('[data-testid=btn-undo]:visible');
 }
 
 /** The computed form of a CSS colour, with system colours taken as they are. */

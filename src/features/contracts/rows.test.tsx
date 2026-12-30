@@ -7,9 +7,10 @@ import { i18n } from '@/i18n';
 import en from '@/i18n/locales/contracts/en.json';
 import ru from '@/i18n/locales/contracts/ru.json';
 import uk from '@/i18n/locales/contracts/uk.json';
+import { createNode } from '@/model/fixtures-graph';
 import { buildListModel, trimTags } from './rows';
 import { createContractsSliceSnapshot } from './slice';
-import { createEdge, mount, newStore, createNode } from './test-support';
+import { createEdge, mount, newStore } from './test-support';
 
 afterEach(cleanup);
 

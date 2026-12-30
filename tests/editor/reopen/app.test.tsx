@@ -19,6 +19,7 @@ import {
 } from '@/features/app-context/test-support';
 import { i18n } from '@/i18n';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
+import { settleScreen } from '@tests/editor/settle';
 import { TempDisk, CONTRACTS_PATH_X, arrive, calm, folder, putProject } from './support';
 
 configure({ asyncUtilTimeout: 15_000 });
@@ -71,10 +72,6 @@ afterEach(() => {
 });
 
 const DIR = `${DEFAULT_PROJECTS_ROOT}/p`;
-
-function settle() {
-  return act(() => calm());
-}
 
 function dispatch(command: unknown) {
   act(() => {
@@ -178,7 +175,7 @@ describe('S-14 the user goes back into the project right after the sheet fell', 
     await fall();
     await back();
     await arrive(schema, 'x.json');
-    await settle();
+    await settleScreen();
     expect(loading()).toEqual({ sheet: false, text: true });
 
     await act(async () => {

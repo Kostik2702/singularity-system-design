@@ -2,6 +2,7 @@
 // A double click on a link without bends keeps its shape: every point of the old line lies within 2 px of the new one
 // and back.
 import { expect, test, type Page } from '@playwright/test';
+import type { Point } from '@/common/types/canvas/point';
 import {
   bendHandles,
   blank,
@@ -10,7 +11,6 @@ import {
   edges,
   openEmptySheet,
   place,
-  type Point,
   type Side,
 } from './support';
 import { edgePath, onLine } from './waypoints-support';

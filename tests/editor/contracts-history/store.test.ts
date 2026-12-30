@@ -1,19 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractCommand } from '@/common/types/editor/contract-commands';
+import type { ContractCommand, ContractAddress } from '@/common/types/editor/contract-commands';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { MERGE_WINDOW_MS, createEditorStore, isInScope, scopeOf } from '@/editor/core/store';
-import {
-  canon,
-  changedEdges,
-  createDoc,
-  http,
-  buildSchema,
-  createField,
-  DEFAULT_COUNTS,
-} from './support';
+import type { EditorSnapshot } from '@/editor/core/test-support';
+import { createField, createHttpEntry } from '@/model/fixtures-contracts';
+import { readyDoc } from '@/editor/core/test-support';
+import { canon, changedEdges, createDoc, buildSchema, DEFAULT_COUNTS } from './support';
 
 function createClock(start = 1_000_000) {
   let time = start;
@@ -38,16 +33,6 @@ function loaded(schema: SchemaFile = buildSchema(), doc: ContractsFile = createD
   return { store, clock };
 }
 
-function docOf(store: EditorStore): ContractsFile {
-  const phase = store.getState().contracts;
-
-  if (phase.kind !== 'ready') {
-    throw new Error(`phase ${phase.kind}`);
-  }
-
-  return phase.doc;
-}
-
 function ok(store: EditorStore, command: EditorCommand) {
   const result = store.getState().dispatch(command);
 
@@ -64,13 +49,8 @@ function lengthOf(doc: ContractsFile, id: string) {
   return (doc.edges[id] ?? []).length;
 }
 
-interface ContractTarget {
-  edgeId: string;
-  contractId: string;
-}
-
 function set(
-  { edgeId, contractId }: ContractTarget,
+  { edgeId, contractId }: ContractAddress,
   path: (string | number | { id: string })[],
   value: unknown,
 ): ContractCommand {
@@ -87,7 +67,7 @@ function set(
 const COMMANDS: { name: string; command: ContractCommand; isCounted: boolean }[] = [
   {
     name: 'addContract',
-    command: { type: 'addContract', edgeId: 'web', contract: http('h3') as never },
+    command: { type: 'addContract', edgeId: 'web', contract: createHttpEntry('h3') as never },
     isCounted: true,
   },
   {
@@ -169,12 +149,11 @@ const COMMANDS: { name: string; command: ContractCommand; isCounted: boolean }[]
   },
 ];
 
-type State = ReturnType<EditorStore['getState']>;
-type Doc = ReturnType<typeof docOf>;
+type Doc = ReturnType<typeof readyDoc>;
 
 function expectStepRecorded(
-  before: State,
-  afterEdit: State,
+  before: EditorSnapshot,
+  afterEdit: EditorSnapshot,
   { docBefore, docAfter }: { docBefore: Doc; docAfter: Doc },
 ) {
   expect(canon(docAfter)).not.toBe(canon(docBefore));
@@ -188,7 +167,7 @@ function expectStepRecorded(
   );
 }
 
-function expectCountWritten(before: State, afterEdit: State, docAfter: Doc) {
+function expectCountWritten(before: EditorSnapshot, afterEdit: EditorSnapshot, docAfter: Doc) {
   expect(afterEdit.schemaRevision).not.toBe(before.schemaRevision);
   expect(afterEdit.hasUnsavedSchema).toBe(true);
 
@@ -197,16 +176,16 @@ function expectCountWritten(before: State, afterEdit: State, docAfter: Doc) {
   }
 }
 
-function expectSchemaUntouched(before: State, afterEdit: State) {
+function expectSchemaUntouched(before: EditorSnapshot, afterEdit: EditorSnapshot) {
   expect(afterEdit.schema).toBe(before.schema);
   expect(afterEdit.schemaRevision).toBe(before.schemaRevision);
   expect(afterEdit.hasUnsavedSchema).toBe(false);
 }
 
-function expectUndone(store: EditorStore, before: State, docBefore: Doc) {
+function expectUndone(store: EditorStore, before: EditorSnapshot, docBefore: Doc) {
   const afterUndo = store.getState();
 
-  expect(canon(docOf(store))).toBe(canon(docBefore));
+  expect(canon(readyDoc(store))).toBe(canon(docBefore));
   expect(afterUndo.schema).toEqual(before.schema);
   expect(afterUndo.canUndo).toBe(false);
   expect(afterUndo.hasUnsavedSchema).toBe(false);
@@ -219,12 +198,12 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
   it.each(COMMANDS)('K1 $name', ({ command, isCounted }) => {
     const { store } = loaded();
     const before = store.getState();
-    const docBefore = docOf(store);
+    const docBefore = readyDoc(store);
 
     expect(before.canUndo).toBe(false);
     ok(store, command);
     const afterEdit = store.getState();
-    const docAfter = docOf(store);
+    const docAfter = readyDoc(store);
 
     expectStepRecorded(before, afterEdit, { docBefore, docAfter });
 
@@ -238,7 +217,7 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
     store.getState().undo();
     expectUndone(store, before, docBefore);
     store.getState().redo();
-    expect(canon(docOf(store))).toBe(canon(docAfter));
+    expect(canon(readyDoc(store))).toBe(canon(docAfter));
     expect(store.getState().schema).toEqual(afterEdit.schema);
   });
 
@@ -281,13 +260,13 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
 
   it('K1.n2 a rejected command (unknown contract) records nothing', () => {
     const { store } = loaded();
-    const docBefore = docOf(store);
+    const docBefore = readyDoc(store);
     const result = store
       .getState()
       .dispatch(set({ edgeId: 'web', contractId: 'nope' }, ['path'], '/q'));
 
     expect(result.ok).toBe(false);
-    expect(docOf(store)).toBe(docBefore);
+    expect(readyDoc(store)).toBe(docBefore);
     expect(store.getState().canUndo).toBe(false);
   });
 });
@@ -383,10 +362,10 @@ describe('K2 criterion 2: isDirtyPart by part', () => {
 describe('K3 criterion 3: scope of a step', () => {
   it('K3.1 an edit of a shared queue message: the scope is every edge the fan-out touched', () => {
     const { store } = loaded();
-    const docBefore = docOf(store);
+    const docBefore = readyDoc(store);
 
     ok(store, set({ edgeId: 'out', contractId: 'a' }, ['description'], 'new'));
-    const docAfter = docOf(store);
+    const docAfter = readyDoc(store);
     const touched = changedEdges(docBefore, docAfter);
 
     expect(touched).toEqual(expect.arrayContaining(['in', 'out']));
@@ -470,7 +449,7 @@ describe('K4 criterion 4: input merge', () => {
     clock.tick(pause);
     ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/ab'));
     expect(entries(store)).toBe(want);
-    expect(docOf(store).edges.web![0]).toMatchObject({ path: '/x' });
+    expect(readyDoc(store).edges.web![0]).toMatchObject({ path: '/x' });
   });
 
   it('K4.2 a chain of keystrokes within the window from the LAST one is one entry (default clock, fake timers)', () => {
@@ -512,7 +491,7 @@ describe('K4 criterion 4: input merge', () => {
     expect(store.getState().hasUnsavedContracts).toBe(true);
     store.getState().undo();
     expect(store.getState().hasUnsavedContracts).toBe(false);
-    expect(docOf(store).edges.web![0]).toMatchObject({ path: '/a' });
+    expect(readyDoc(store).edges.web![0]).toMatchObject({ path: '/a' });
   });
 });
 
@@ -631,13 +610,13 @@ describe('K6 criterion 6: settle drops orphans, reconciles, keeps revs/undo/dirt
     const before = store.getState();
     const disk = createDoc();
 
-    (disk.edges as Record<string, unknown[]>).ghost = [http('g1')];
-    (disk.edges as Record<string, unknown[]>).fresh = [http('f1')];
+    (disk.edges as Record<string, unknown[]>).ghost = [createHttpEntry('g1')];
+    (disk.edges as Record<string, unknown[]>).fresh = [createHttpEntry('f1')];
     const ticket = before.beginContractsLoad();
 
     before.settleContractsLoad(ticket, { kind: 'doc', doc: disk });
     const afterSettle = store.getState();
-    const doc = docOf(store);
+    const doc = readyDoc(store);
 
     expect(Object.keys(doc.edges).sort()).toEqual(['fresh', 'in', 'out', 'pay', 'plain', 'web']);
     expect([
@@ -658,7 +637,7 @@ describe('K6 criterion 6: settle drops orphans, reconciles, keeps revs/undo/dirt
     // undo the removal: the edge comes back with its index, the contracts doc is the same object
     store.getState().undo();
     expect(countOf(store.getState().schema, 'plain')).toBe(1);
-    expect(docOf(store)).toBe(doc);
+    expect(readyDoc(store)).toBe(doc);
     store.getState().redo(); // re-add fresh
     expect(countOf(store.getState().schema, 'fresh')).toBe(0);
   });
@@ -670,10 +649,10 @@ describe('K7 criterion 7: releaseContracts', () => {
 
     ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/z'));
     store.getState().markSaved('contracts');
-    const doc = docOf(store);
+    const doc = readyDoc(store);
 
     expect(store.getState().releaseContracts()).toBe(false);
-    expect(docOf(store)).toBe(doc);
+    expect(readyDoc(store)).toBe(doc);
   });
 
   it('K7.2 an undone contract step (redo-able) still holds the document', () => {
@@ -684,7 +663,7 @@ describe('K7 criterion 7: releaseContracts', () => {
     expect(store.getState().hasUnsavedContracts).toBe(false);
     expect(store.getState().releaseContracts()).toBe(false);
     store.getState().redo();
-    expect(docOf(store).edges.web![0]).toMatchObject({ path: '/z' });
+    expect(readyDoc(store).edges.web![0]).toMatchObject({ path: '/z' });
   });
 
   it('K7.3 no steps, clean -> true and unloaded; schema-only steps do not hold it', () => {
@@ -750,16 +729,16 @@ describe('K8 criterion 8: schema commands never touch the contracts document', (
     'K8.1 %s keeps the document reference; undo restores the index',
     (_, command) => {
       const { store } = loaded();
-      const doc = docOf(store);
+      const doc = readyDoc(store);
       const before = store.getState();
 
       ok(store, command);
-      expect(docOf(store)).toBe(doc);
+      expect(readyDoc(store)).toBe(doc);
       expect(store.getState().contractsRevision).toBe(before.contractsRevision);
       expect(store.getState().hasUnsavedContracts).toBe(false);
       store.getState().undo();
       expect(store.getState().schema).toEqual(before.schema);
-      expect(docOf(store)).toBe(doc);
+      expect(readyDoc(store)).toBe(doc);
     },
   );
 
@@ -772,11 +751,11 @@ describe('K8 criterion 8: schema commands never touch the contracts document', (
     const ticket = store.getState().beginContractsLoad();
 
     store.getState().settleContractsLoad(ticket, { kind: 'doc', doc: createDoc() });
-    const doc = docOf(store);
+    const doc = readyDoc(store);
 
     expect(lengthOf(doc, 'web')).toBe(2);
     store.getState().undo();
     expect(store.getState().schema).toEqual(before);
-    expect(docOf(store)).toBe(doc);
+    expect(readyDoc(store)).toBe(doc);
   });
 });

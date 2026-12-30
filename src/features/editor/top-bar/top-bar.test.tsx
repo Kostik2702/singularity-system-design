@@ -3,9 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TopBarProps } from '@/common/types/features/editor/top-bar';
 import { initI18n } from '@/i18n';
+import { ignoreCall } from '@/features/editor/test-support';
 import { TopBar } from './top-bar';
-
-function ignore() {}
 
 // jsdom has no ResizeObserver, and the Radix Popper needs one
 beforeAll(() => {
@@ -254,7 +253,7 @@ describe('TopBar without a schema', () => {
   });
 
   it('with an unknown project name has no heading and no name, but both buttons', () => {
-    render(<TopBar projectName="" onBack={ignore} onOpenSettings={ignore} />);
+    render(<TopBar projectName="" onBack={ignoreCall} onOpenSettings={ignoreCall} />);
     expect(screen.queryByRole('heading')).toBeNull();
     expect(screen.getByRole('button', { name: 'К проектам' })).toBeTruthy();
     expect(screen.getByTestId('btn-settings')).toBeTruthy();
@@ -276,7 +275,7 @@ describe('TopBar: the project button takes the focus on mount', () => {
   it('an Enter right after the autofocus does not go back', async () => {
     const onBack = vi.fn();
 
-    render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={ignore} />);
+    render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={ignoreCall} />);
     expect(document.activeElement).toBe(screen.getByTestId('btn-back'));
     await userEvent.keyboard('{Enter}');
     expect(onBack).not.toHaveBeenCalled();
@@ -285,7 +284,7 @@ describe('TopBar: the project button takes the focus on mount', () => {
   it('a new Enter after the grace period goes back, and a click always does', async () => {
     const onBack = vi.fn();
 
-    render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={ignore} />);
+    render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={ignoreCall} />);
     await new Promise((resolve) => setTimeout(resolve, 450));
     await userEvent.keyboard('{Enter}');
     expect(onBack).toHaveBeenCalledTimes(1);
@@ -296,7 +295,7 @@ describe('TopBar: the project button takes the focus on mount', () => {
   it('an auto-repeat of a held Enter after the grace period does not go back', async () => {
     const onBack = vi.fn();
 
-    render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={ignore} />);
+    render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={ignoreCall} />);
     await new Promise((resolve) => setTimeout(resolve, 450));
     // One real press (repeat=false) and two auto-repeats: only the press goes back.
     await userEvent.keyboard('{Enter>3}{/Enter}');
@@ -310,7 +309,7 @@ describe('TopBar: the project button takes the focus on mount', () => {
   it('a click right after the mount works', async () => {
     const onBack = vi.fn();
 
-    render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={ignore} />);
+    render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={ignoreCall} />);
     await userEvent.click(screen.getByTestId('btn-back'));
     expect(onBack).toHaveBeenCalledTimes(1);
   });

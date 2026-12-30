@@ -8,7 +8,6 @@ import { contractsSchema, messageContract, readyDoc, readyStore } from '@/editor
 import { emptyContractsFile } from '@/model/contracts';
 import { readContract } from '@/model/contracts/forms';
 import { queueGroupOf } from '@/model/contracts/queue';
-import { ModelError } from '@/model/ops';
 import { openProject } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
 import { createProjectSession } from '@/features/editor/screen/project-session';
@@ -16,14 +15,15 @@ import {
   docOf,
   editTitle,
   http as httpOf,
-  settleAll,
   createWorld,
 } from '@tests/editor/session-contracts/support';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { nextTask } from '@/storage/testing/tasks';
+import { expectRefused, dispatchCode } from './support';
 
-type Raw = Record<string, unknown>;
 type FormName = 'http' | 'grpc' | 'websocket' | 'async' | 'data' | 'generic';
 
-const MINIMAL: Record<FormName, Raw> = {
+const MINIMAL: Record<FormName, RawRecord> = {
   http: { method: 'GET', path: '/x' },
   grpc: { service: 'S', method: 'M', call: 'unary' },
   websocket: { path: '/ws', message: { name: 'Hi', direction: 'forward' } },
@@ -32,7 +32,7 @@ const MINIMAL: Record<FormName, Raw> = {
   generic: { operation: 'Upload' },
 };
 
-function rawOf(form: string, extra: Raw = {}): Raw {
+function rawOf(form: string, extra: RawRecord = {}): RawRecord {
   return {
     id: 'c1',
     form,
@@ -41,7 +41,7 @@ function rawOf(form: string, extra: Raw = {}): Raw {
   };
 }
 
-function storeOf(raw: Raw) {
+function storeOf(raw: RawRecord) {
   return readyStore({
     ...emptyContractsFile('sch_1'),
     edges: { web: [structuredClone(raw) as unknown as Contract] },
@@ -49,7 +49,7 @@ function storeOf(raw: Raw) {
 }
 
 function contractOf(store: EditorStore, edgeId = 'web') {
-  return readyDoc(store).edges[edgeId]![0] as unknown as Raw;
+  return readyDoc(store).edges[edgeId]![0] as unknown as RawRecord;
 }
 
 const at = { edgeId: 'web', contractId: 'c1' };
@@ -62,29 +62,6 @@ function set(path: ContractPath, value: unknown, where = at) {
   return { type: 'setContractValue', ...where, path, value } as EditorCommand;
 }
 
-/** `ok` or the code of the refusal. */
-function answer(store: EditorStore, command: EditorCommand): string {
-  const result = store.getState().dispatch(command);
-
-  if (result.ok) {
-    return 'ok';
-  }
-
-  expect(result.error).toBeInstanceOf(ModelError);
-
-  return (result.error as ModelError).code;
-}
-
-/** Refused with the code, and nothing of the store moved: the state is the same object, its content is the same. */
-function expectRefused(store: EditorStore, command: EditorCommand, code: string) {
-  const state = store.getState();
-  const before = structuredClone(readyDoc(store));
-
-  expect(answer(store, command)).toBe(code);
-  expect(store.getState()).toBe(state);
-  expect(readyDoc(store)).toEqual(before);
-}
-
 const r1 = { id: 'r1' };
 const p1 = { id: 'p1' };
 const REPLY = { id: 'p1', name: 'R', direction: 'backward' };
@@ -95,9 +72,9 @@ describe('S-1 a part the form does not read is refused', () => {
 
   interface NoPartCase {
     form: FormName;
-    extra: Raw;
+    extra: RawRecord;
     path: ContractPath;
-    part: Raw;
+    part: RawRecord;
   }
 
   const NO_PART_CASES: NoPartCase[] = [
@@ -209,8 +186,8 @@ const ALIEN: Record<Kind, readonly unknown[]> = {
 };
 
 /** The part, and each of its keys left out, set to a right value and to a wrong one; and a key no form names. */
-function variants(least: Raw, keys: Keys): Raw[] {
-  const all: Raw[] = [least, { ...least, 'x-note': { a: 1 } }];
+function variants(least: RawRecord, keys: Keys): RawRecord[] {
+  const all: RawRecord[] = [least, { ...least, 'x-note': { a: 1 } }];
 
   for (const [key, [kind, need]] of Object.entries(keys)) {
     if (need === 'must') {
@@ -231,27 +208,27 @@ function variants(least: Raw, keys: Keys): Raw[] {
 }
 
 /** The contract with the list at the path, built without the commands. */
-function withList(raw: Raw, path: ContractPath, list: unknown[]): Raw {
+function withList(raw: RawRecord, path: ContractPath, list: unknown[]): RawRecord {
   const copy = structuredClone(raw);
   let current: unknown = copy;
 
   for (const step of path.slice(0, -1)) {
     if (typeof step === 'object') {
-      current = (current as Raw[]).find((item) => item['id'] === step.id) as Raw;
+      current = (current as RawRecord[]).find((item) => item['id'] === step.id) as RawRecord;
     } else {
-      const record = current as Raw;
+      const record = current as RawRecord;
 
       record[step as string] ??= {};
       current = record[step as string];
     }
   }
 
-  (current as Raw)[path[path.length - 1] as string] = list;
+  (current as RawRecord)[path[path.length - 1] as string] = list;
 
   return copy;
 }
 
-const LISTS: [FormName, Raw, ContractPath, Raw, Keys][] = [
+const LISTS: [FormName, RawRecord, ContractPath, RawRecord, Keys][] = [
   ...['pathParams', 'query', 'headers', 'body'].map((key) => ['http', {}, [key]]),
   ...['headers', 'body'].map((key) => ['http', { responses: [r1] }, ['responses', r1, key]]),
   ['grpc', {}, ['metadata']],
@@ -262,14 +239,17 @@ const LISTS: [FormName, Raw, ContractPath, Raw, Keys][] = [
   ...['headers', 'payload'].map((key) => ['async', {}, [key]]),
   ...['condition', 'data', 'result'].map((key) => ['data', {}, [key]]),
   ...['input', 'output'].map((key) => ['generic', {}, [key]]),
-].map((row) => [...row, FIELD, FIELD_KEYS] as unknown as [FormName, Raw, ContractPath, Raw, Keys]);
+].map(
+  (row) =>
+    [...row, FIELD, FIELD_KEYS] as unknown as [FormName, RawRecord, ContractPath, RawRecord, Keys],
+);
 
 LISTS.push(
   ['http', {}, ['responses'], { id: 'n1' }, RESPONSE_KEYS],
   ['grpc', {}, ['errors'], { id: 'n1', status: 'UNKNOWN' }, GRPC_ERROR_KEYS],
   ['websocket', {}, ['replies'], { ...REPLY, id: 'n1' }, REPLY_KEYS],
   ...(['websocket', 'async', 'data', 'generic'] as const).map(
-    (form): [FormName, Raw, ContractPath, Raw, Keys] => [
+    (form): [FormName, RawRecord, ContractPath, RawRecord, Keys] => [
       form,
       {},
       ['errors'],
@@ -297,8 +277,8 @@ describe('S-2 both commands answer as the strict schema of the form reads', () =
         const byValue = storeOf(raw);
         const what = JSON.stringify(part);
 
-        expect(answer(byPart, add(path, part)), `add ${what}`).toBe(expected);
-        expect(answer(byValue, set(path, [part])), `set ${what}`).toBe(expected);
+        expect(dispatchCode(byPart, add(path, part)), `add ${what}`).toBe(expected);
+        expect(dispatchCode(byValue, set(path, [part])), `set ${what}`).toBe(expected);
         expect(contractOf(byPart), what).toEqual(contractOf(byValue));
         expect(readContract(contractOf(byPart)).isKnown, what).toBe(true);
         count[isReadable ? 'ok' : 'refused'] += 1;
@@ -331,7 +311,7 @@ describe('S-3 the history, the mark of unsaved changes and the file', () => {
     const disk = await world.onDisk();
     const state = store.getState();
 
-    expect(answer(store, add(['query'], part, where))).toBe('invalid_path');
+    expect(dispatchCode(store, add(['query'], part, where))).toBe('invalid_path');
     expect(store.getState()).toBe(state);
     await world.open().persistence.save();
     expect(world.contractsWriteCalls()).toEqual([]);
@@ -345,7 +325,7 @@ describe('S-3 the history, the mark of unsaved changes and the file', () => {
 });
 
 describe('S-4 the id of the part itself', () => {
-  it.each<[Raw, string]>([
+  it.each<[RawRecord, string]>([
     [{ ...FIELD, id: '' }, 'invalid_id'],
     [{ name: 'n', type: 'string' }, 'invalid_id'],
     [{ ...FIELD, id: 5 }, 'invalid_id'],
@@ -367,8 +347,8 @@ describe('S-4 the id of the part itself', () => {
     const store = storeOf(rawOf('http'));
     const part = Object.freeze({ ...FIELD, id: 'part' });
 
-    expect(answer(store, add(['query'], part))).toBe('ok');
-    expect(answer(store, add(['query'], FIELD))).toBe('ok');
+    expect(dispatchCode(store, add(['query'], part))).toBe('ok');
+    expect(dispatchCode(store, add(['query'], FIELD))).toBe('ok');
     expect(contractOf(store)['query']).toEqual([part, FIELD]);
     expectRefused(store, add(['query'], part), 'duplicate_id');
   });
@@ -392,7 +372,7 @@ describe('S-5 no object instead of a part', () => {
 });
 
 describe('S-7 a key no form names outlives the writing', () => {
-  it.each<[string, Raw]>([
+  it.each<[string, RawRecord]>([
     ['query', { ...FIELD, 'x-note': { a: 1 } }],
     [
       'responses',
@@ -411,7 +391,7 @@ describe('S-7 a key no form names outlives the writing', () => {
     await world.open().contracts.enter();
     const where = { edgeId: 'e1', contractId: 'c1' };
 
-    expect(answer(world.open().store, add([list], part, where))).toBe('ok');
+    expect(dispatchCode(world.open().store, add([list], part, where))).toBe('ok');
     await world.open().persistence.save();
     expect(world.contractsWriteCalls()).toHaveLength(1);
 
@@ -423,7 +403,7 @@ describe('S-7 a key no form names outlives the writing', () => {
     });
 
     again.start();
-    await settleAll();
+    await nextTask();
     const opened = again.getSnapshot().session!;
 
     expect(opened.store).not.toBe(world.open().store);
@@ -441,7 +421,7 @@ describe('S-8 a list outside the table', () => {
   ])('%j takes a part of any contents', (path, key, expected) => {
     const store = storeOf(rawOf('http'));
 
-    expect(answer(store, add(path, { id: 'n1', name: 5 }))).toBe('ok');
+    expect(dispatchCode(store, add(path, { id: 'n1', name: 5 }))).toBe('ok');
     expect(contractOf(store)[key]).toEqual(expected);
     expect(readContract(contractOf(store)).isKnown).toBe(true);
   });
@@ -470,7 +450,7 @@ describe('S-9 a contract or an edge that is not there keeps its own code', () =>
   it('a record whose edge is removed', () => {
     const store = storeOf(rawOf('http'));
 
-    expect(answer(store, { type: 'removeEdges', ids: ['web'] })).toBe('ok');
+    expect(dispatchCode(store, { type: 'removeEdges', ids: ['web'] })).toBe('ok');
     expect(contractOf(store)['id']).toBe('c1');
     expectRefused(store, add(['query'], { id: 'n1' }), 'not_found');
   });
@@ -487,7 +467,7 @@ describe('S-10 only errors depend on the form', () => {
   ])('errors of %s take an id alone', (form, isKnown) => {
     const store = storeOf(rawOf(form));
 
-    expect(answer(store, add(['errors'], { id: 'n1' }))).toBe('ok');
+    expect(dispatchCode(store, add(['errors'], { id: 'n1' }))).toBe('ok');
     expect(contractOf(store)['errors']).toEqual([{ id: 'n1' }]);
     expect(readContract(contractOf(store)).isKnown).toBe(isKnown);
   });
@@ -516,7 +496,7 @@ describe('S-11 a message of a queue', () => {
     expect(copies()).toEqual(['a', 'b']);
     expectRefused(store, add(['payload'], { id: 'n1' }, where), 'invalid_path');
     expect(copies()).toEqual(['a', 'b']);
-    expect(answer(store, add(['payload'], FIELD, where))).toBe('ok');
+    expect(dispatchCode(store, add(['payload'], FIELD, where))).toBe('ok');
     expect(contractOf(store, 'out')['payload']).toEqual([FIELD]);
     expect(contractOf(store, 'in')['payload']).toEqual([FIELD]);
     store.getState().undo();
@@ -533,7 +513,7 @@ describe('S-12 a list broken before the fix', () => {
     const store = storeOf(broken);
 
     expect(readContract(contractOf(store)).isKnown).toBe(false);
-    expect(answer(store, add(['query'], FIELD))).toBe('ok');
+    expect(dispatchCode(store, add(['query'], FIELD))).toBe('ok');
     expect(contractOf(store)['query']).toEqual([{ id: 'q1' }, FIELD]);
   });
   it('takes no wrong one', () => {
@@ -634,8 +614,8 @@ describe('unusual objects: both commands answer and write the same', () => {
     const byPart = storeOf(rawOf('http'));
     const byValue = storeOf(rawOf('http'));
 
-    expect(answer(byPart, add(path, make()))).toBe(expected);
-    expect(answer(byValue, set(path, [make()]))).toBe(expected);
+    expect(dispatchCode(byPart, add(path, make()))).toBe(expected);
+    expect(dispatchCode(byValue, set(path, [make()]))).toBe(expected);
     const key = path[0] as string;
 
     expect(contractOf(byPart)[key]).toEqual(written === null ? undefined : [written]);
@@ -647,12 +627,14 @@ describe('unusual objects: both commands answer and write the same', () => {
   });
 
   it('names of Object.prototype inside a part are plain keys no form names', () => {
-    const part = JSON.parse('{"id":"n1","name":"n","type":"string","toString":1}') as Raw;
+    const part = JSON.parse('{"id":"n1","name":"n","type":"string","toString":1}') as RawRecord;
     const store = storeOf(rawOf('http'));
 
-    expect(answer(store, add(['query'], part))).toBe('ok');
-    expect(Object.hasOwn((contractOf(store)['query'] as Raw[])[0]!, 'toString')).toBe(true);
-    const inherited = JSON.parse('{"id":"n1","__proto__":{"name":"n","type":"string"}}') as Raw;
+    expect(dispatchCode(store, add(['query'], part))).toBe('ok');
+    expect(Object.hasOwn((contractOf(store)['query'] as RawRecord[])[0]!, 'toString')).toBe(true);
+    const inherited = JSON.parse(
+      '{"id":"n1","__proto__":{"name":"n","type":"string"}}',
+    ) as RawRecord;
 
     expectRefused(storeOf(rawOf('http')), add(['query'], inherited), 'invalid_path');
     expectRefused(storeOf(rawOf('http')), set(['query'], [inherited]), 'invalid_path');

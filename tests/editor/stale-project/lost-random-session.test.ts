@@ -3,21 +3,9 @@
 // A foreign file is never lost, the file of Z never changes, and "saved" means the disk has what is on screen.
 import { expect, it } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
+import { seededRandom } from '@/model/fixtures-random';
 import { CONTRACTS_PATH_X, edited } from './stage';
 import type { Stage } from './stage';
-
-function mulberry32(seed: number): () => number {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const EDITS = ['contracts', 'contracts', 'sheet', 'both', 'nothing', 'rename Z'] as const;
 const THERE = ['nothing', 'nothing', 'Z', 'gone', 'junk', 'newer'] as const;
@@ -313,7 +301,7 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
 const RUNS = Number(process.env.ACC_RUNS ?? 150);
 
 it(`${RUNS} random runs of the session keep every rule`, async () => {
-  const random = mulberry32(Number(process.env.ACC_SEED ?? 798));
+  const random = seededRandom(Number(process.env.ACC_SEED ?? 798));
   const counts: Record<string, number> = {};
 
   for (let index = 0; index < RUNS; index += 1) {

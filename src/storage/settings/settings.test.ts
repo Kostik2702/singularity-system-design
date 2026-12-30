@@ -3,7 +3,7 @@ import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type { Settings } from '@/common/types/storage/settings';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { StorageError } from '@/storage/errors';
-import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { createScriptedStorage } from '@/storage/testing/scripted-storage';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './index';
 
 const PATH = '/cfg/settings.json';
@@ -329,10 +329,6 @@ describe('saveSettings', () => {
   });
 });
 
-function flakyRead(): ScriptedStorage<MemoryStorage> {
-  return new ScriptedStorage(new MemoryStorage());
-}
-
 describe('saveSettings keeps what this build could not use', () => {
   const FOREIGN = JSON.stringify({
     formatVersion: 1,
@@ -445,7 +441,7 @@ describe('saveSettings keeps what this build could not use', () => {
   });
 
   it('a read that failed once does not let the next save wipe the healthy file', async () => {
-    const storage = flakyRead();
+    const storage = createScriptedStorage();
 
     await storage.mkdir('/cfg');
     await storage.writeText(
@@ -472,7 +468,7 @@ describe('saveSettings keeps what this build could not use', () => {
   });
 
   it('an export folder added after a failed first read is written, the rest of the file stays', async () => {
-    const storage = flakyRead();
+    const storage = createScriptedStorage();
 
     await storage.mkdir('/cfg');
     await storage.writeText(
@@ -491,7 +487,7 @@ describe('saveSettings keeps what this build could not use', () => {
   });
 
   it('a file that stays unreadable is written as before', async () => {
-    const storage = flakyRead();
+    const storage = createScriptedStorage();
 
     await storage.mkdir('/cfg');
     await storage.writeText(PATH, JSON.stringify({ projectsRoot: '/work' }));
@@ -504,7 +500,7 @@ describe('saveSettings keeps what this build could not use', () => {
   });
 
   it('own keys named __proto__ and constructor survive a merge after a failed read', async () => {
-    const storage = flakyRead();
+    const storage = createScriptedStorage();
 
     await storage.mkdir('/cfg');
     await storage.writeText(PATH, JSON.stringify({ formatVersion: 1, projectsRoot: '/work' }));

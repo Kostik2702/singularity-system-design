@@ -11,15 +11,16 @@ import {
   fakeTauri,
   serveBuilt,
 } from '@tests/e2e/platform/support';
-import { LANGUAGES, THEMES, axeScan, describeViolations, byTestId } from './support';
-import type { Language, Theme } from './support';
+import type { Language } from '@/common/types/i18n/languages';
+import type { ThemeChoice, SchemaTableRow } from '@tests/e2e/shared/types';
+import { describeViolations, axeScan } from '@tests/e2e/design-system/support';
+import { schemaRow } from '@tests/e2e/save/list-actions';
+import { LANGUAGES, THEMES, byTestId } from './support';
 
 const ROOT = '/home/user/Documents/singularity-system-design';
 const DIR = `${ROOT}/shop`;
 const MANIFEST = `${DIR}/project.json`;
 const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
-
-type Entry = [id: string, name: string, file: string];
 
 const texts: Record<
   Language,
@@ -85,12 +86,12 @@ function contracts(schemaId: string): string {
   });
 }
 
-const SCHEMA_X: Entry = ['sch_x', 'Orders', 'schemas/x.json'];
-const SCHEMA_Z: Entry = ['sch_z', 'Delivery', 'schemas/z.json'];
-const SCHEMA_Y: Entry = ['sch_y', 'Payment', 'schemas/x.json'];
+const SCHEMA_X: SchemaTableRow = ['sch_x', 'Orders', 'schemas/x.json'];
+const SCHEMA_Z: SchemaTableRow = ['sch_z', 'Delivery', 'schemas/z.json'];
+const SCHEMA_Y: SchemaTableRow = ['sch_y', 'Payment', 'schemas/x.json'];
 
 /** The files of the folder; of the entries of one file the last one is inside it. */
-function folderOf(entries: readonly Entry[]): Record<string, string> {
+function folderOf(entries: readonly SchemaTableRow[]): Record<string, string> {
   const files: Record<string, string> = {
     [MANIFEST]: JSON.stringify({
       formatVersion: 1,
@@ -119,8 +120,8 @@ test.beforeAll(async () => {
 
 interface Start {
   language?: Language;
-  theme?: Theme;
-  entries?: readonly Entry[];
+  theme?: ThemeChoice;
+  entries?: readonly SchemaTableRow[];
   isSmall?: boolean;
 }
 
@@ -186,14 +187,6 @@ function closer(page: Page, file: string, language: Language): Locator {
     .getByRole('button', { name: texts[language].close, exact: true });
 }
 
-function item(page: Page, name: string): Locator {
-  return byTestId(page, 'schema-item').filter({ hasText: name });
-}
-
-function rowButton(page: Page, name: string): Locator {
-  return item(page, name).getByRole('button').first();
-}
-
 async function expectCommonRow(
   page: Page,
   { row, count }: { row: Locator; count: string },
@@ -219,7 +212,7 @@ for (const language of LANGUAGES) {
     ]);
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(byTestId(page, 'schema-item')).toHaveCount(2);
-    await rowButton(page, 'Payment').click();
+    await schemaRow(page, 'Payment').click();
     await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Node sch_y' })).toBeVisible();
     await clickEdge(page, 'e_1');
     await enterContracts(page);
@@ -244,7 +237,7 @@ test('S-21, S-11: only the close button takes the bar away; after a save the nex
   await open(page);
   const text = texts.en.bar('schemas/x.json', 'Payment', 'Orders');
 
-  await rowButton(page, 'Payment').click();
+  await schemaRow(page, 'Payment').click();
   await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Node sch_y' })).toBeVisible();
   await expect(bars(page)).toHaveText([text]);
   await expectSavedAfterMove(page);
@@ -254,7 +247,7 @@ test('S-21, S-11: only the close button takes the bar away; after a save the nex
   expect(manifest.schemas.map((one) => one.id)).toEqual(['sch_z', 'sch_y']);
   await closer(page, 'x.json', 'en').click();
   await expect(bars(page)).toHaveCount(0);
-  await rowButton(page, 'Delivery').click();
+  await schemaRow(page, 'Delivery').click();
   await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Node sch_z' })).toBeVisible();
   await expect(bars(page)).toHaveCount(0);
   await byTestId(page, 'btn-back').click();
@@ -269,10 +262,10 @@ function long(letter: string): string {
 }
 
 /** `count` files, each named by two entries, all the names of 120 characters without a space. */
-function many(count: number): Entry[] {
+function many(count: number): SchemaTableRow[] {
   return [
     SCHEMA_Z,
-    ...Array.from({ length: count }, (_, i): Entry[] => [
+    ...Array.from({ length: count }, (_, i): SchemaTableRow[] => [
       [`sch_a${i}`, long('Щ'), `schemas/f${i}.json`],
       [`sch_b${i}`, long('W'), `schemas/f${i}.json`],
     ]).flat(),
@@ -442,7 +435,7 @@ test('S-25 the close button pressed with Enter: where the focus goes', async ({ 
   await closer(page, 'x.json', 'en').focus();
   await page.keyboard.press('Enter');
   await expect(bars(page)).toHaveCount(2);
-  await expect(rowButton(page, 'Delivery')).toBeFocused();
+  await expect(schemaRow(page, 'Delivery')).toBeFocused();
   await clickEdge(page, 'e_1');
   await enterContracts(page);
   await closer(page, 'a.json', 'en').focus();
@@ -474,7 +467,7 @@ test('S-25 no schema has opened: the first row takes the focus', async ({ page }
   await expect(bars(page)).toHaveCount(1);
   await closer(page, 'x.json', 'en').focus();
   await page.keyboard.press('Enter');
-  await expect(rowButton(page, 'Payment')).toBeFocused();
+  await expect(schemaRow(page, 'Payment')).toBeFocused();
   await expect(page.getByRole('alert')).toHaveCount(1);
 });
 

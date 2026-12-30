@@ -1,6 +1,8 @@
 // The big-500-700 sheet with bends on every second link; written by hand-made rules, nothing from src.
 // Run: npx tsx tests/fixtures/performance/generate-big-sheet-bends.ts, then prettier --write tests/fixtures/performance
 import { writeFileSync } from 'node:fs';
+import type { Point } from '@/common/types/canvas/point';
+import { padIndex } from '@/canvas/fixtures-format';
 
 const COLUMNS = 25;
 const ROWS = 20;
@@ -18,10 +20,6 @@ const SWING = 24;
 const nodeTypes = ['service', 'client', 'database', 'cache', 'queue', 'gateway', 'external'];
 const edgeTypes = ['http', 'grpc', 'data', 'async', 'websocket', 'generic'];
 
-function pad(index: number): string {
-  return String(index).padStart(3, '0');
-}
-
 function corner(i: number) {
   return {
     x: ORIGIN_X + (i % COLUMNS) * STEP_X,
@@ -30,9 +28,9 @@ function corner(i: number) {
 }
 
 const nodes = Array.from({ length: NODES }, (_, i) => ({
-  id: `n_${pad(i)}`,
+  id: `n_${padIndex(i)}`,
   type: nodeTypes[i % nodeTypes.length],
-  name: `Node ${pad(i)}`,
+  name: `Node ${padIndex(i)}`,
 }));
 
 // the same links in the same order as in big-500-700: along the rows first, then along the columns
@@ -50,25 +48,20 @@ for (let i = 0; i + COLUMNS < NODES && pairs.length < EDGES; i++) {
 
 function edgeAt([from, to]: (typeof pairs)[number], position: number) {
   const edge = {
-    id: `e_${pad(position)}`,
+    id: `e_${padIndex(position)}`,
     type: edgeTypes[position % edgeTypes.length],
-    from: { node: `n_${pad(from)}` },
-    to: { node: `n_${pad(to)}` },
+    from: { node: `n_${padIndex(from)}` },
+    to: { node: `n_${padIndex(to)}` },
   };
 
   if (position % 5 === 0) {
-    return { ...edge, name: `Link ${pad(position)}` };
+    return { ...edge, name: `Link ${padIndex(position)}` };
   }
 
   return edge;
 }
 
 const edges = pairs.map(edgeAt);
-
-interface Point {
-  x: number;
-  y: number;
-}
 
 interface Bend {
   ratio: number;

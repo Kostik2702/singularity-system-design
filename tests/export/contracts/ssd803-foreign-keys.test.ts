@@ -14,8 +14,8 @@ import { blankSchema } from '@/model/fixtures';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
-
-type Raw = Record<string, unknown>;
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { createNode, createEdgeBetween } from '@/model/fixtures-graph';
 
 const LABELS: MarkdownLabels = {
   nodes: 'Узлы',
@@ -25,31 +25,18 @@ const LABELS: MarkdownLabels = {
   fields: {},
 };
 
-function node(id: string, type: string, name: string) {
-  return { id, type, name };
-}
-
-function createEdge(id: string, type: string, { from, to }: { from: string; to: string }) {
-  return {
-    id,
-    type,
-    from: { node: from },
-    to: { node: to },
-  };
-}
-
 /** svc -e1- api (no queue), svc -q1-> queue -q2-> bill. */
 const PARTS: Pick<SchemaFile, 'nodes' | 'edges' | 'layout'> = {
   nodes: [
-    node('svc', 'service', 'Orders'),
-    node('api', 'service', 'Store'),
-    node('q', 'queue', 'Events'),
-    node('bill', 'service', 'Billing'),
+    createNode('svc', 'service', 'Orders'),
+    createNode('api', 'service', 'Store'),
+    createNode('q', 'queue', 'Events'),
+    createNode('bill', 'service', 'Billing'),
   ],
   edges: [
-    createEdge('e1', 'http', { from: 'svc', to: 'api' }),
-    createEdge('q1', 'async', { from: 'svc', to: 'q' }),
-    createEdge('q2', 'async', { from: 'q', to: 'bill' }),
+    createEdgeBetween('e1', 'http', { from: 'svc', to: 'api' }),
+    createEdgeBetween('q1', 'async', { from: 'svc', to: 'q' }),
+    createEdgeBetween('q2', 'async', { from: 'q', to: 'bill' }),
   ],
   layout: {
     nodes: {
@@ -62,7 +49,7 @@ const PARTS: Pick<SchemaFile, 'nodes' | 'edges' | 'layout'> = {
   },
 };
 
-function spec(edges: Record<string, Raw[]>): string {
+function spec(edges: Record<string, RawRecord[]>): string {
   const schema = blankSchema({ name: 'Склад', ...PARTS });
   const doc = { formatVersion: 1, schemaId: schema.id, edges } as unknown as ContractsFile;
 
@@ -72,7 +59,7 @@ function spec(edges: Record<string, Raw[]>): string {
   });
 }
 
-function one(contract: Raw): string {
+function one(contract: RawRecord): string {
   return spec({ e1: [contract] });
 }
 
@@ -92,16 +79,16 @@ function errorRows(text: string, head = 'Код'): string[] {
   });
 }
 
-const BASES: Record<string, Raw> = {
+const BASES: Record<string, RawRecord> = {
   data: { id: 'c', form: 'data', operation: 'read', object: 'users' },
   async: { id: 'c', form: 'async', name: 'Created', channel: 'orders', direction: 'forward' },
   websocket: { id: 'c', form: 'websocket', message: { name: 'ping', direction: 'forward' } },
   generic: { id: 'c', form: 'generic', operation: 'resize' },
 };
-const GRPC: Raw = { id: 'c', form: 'grpc', service: 'S', method: 'M', call: 'unary' };
+const GRPC: RawRecord = { id: 'c', form: 'grpc', service: 'S', method: 'M', call: 'unary' };
 const VALUES: unknown[] = [404, '404', null, { a: 1 }, [{ a: 1 }, 'NOT_FOUND'], true];
 const MATRIX = Object.keys(BASES).flatMap((form) => VALUES.map((value) => ({ form, value })));
-const ROW: Raw = { id: 'e1', description: 'нет' };
+const ROW: RawRecord = { id: 'e1', description: 'нет' };
 
 describe('SSD-803 S-2: a foreign status of any value leaves the export of a schema as it is', () => {
   it.each(MATRIX)('$form, status $value', ({ form, value }) => {
@@ -115,7 +102,7 @@ describe('SSD-803 S-2: a foreign status of any value leaves the export of a sche
 describe('SSD-803 AC-1: the export of the whole project, the contract in a schema that is not open', () => {
   beforeAll(() => initI18n('ru'));
 
-  async function exportProject(contract: Raw) {
+  async function exportProject(contract: RawRecord) {
     const storage = new MemoryStorage();
     let project = unwrap(await createProject(storage, { root: '/p', name: 'Shop' }));
     const schemas: SchemaFile[] = [];
@@ -244,7 +231,7 @@ describe('SSD-803: which rows are listed', () => {
 });
 
 describe('SSD-803: the message of a queue', () => {
-  const message = (id: string, row: Raw): Raw => ({
+  const message = (id: string, row: RawRecord): RawRecord => ({
     id,
     form: 'async',
     name: 'OrderCreated',
@@ -253,9 +240,9 @@ describe('SSD-803: the message of a queue', () => {
     errors: [row],
   });
   const CONFLICT = 'то же имя и канал, другое содержимое';
-  const ROW_DLQ: Raw = { id: 'e1', description: 'в DLQ' };
-  const FOREIGN: Raw = { ...ROW_DLQ, status: 404 };
-  const read = (left: Raw, right: Raw) => {
+  const ROW_DLQ: RawRecord = { id: 'e1', description: 'в DLQ' };
+  const FOREIGN: RawRecord = { ...ROW_DLQ, status: 404 };
+  const read = (left: RawRecord, right: RawRecord) => {
     const text = spec({ q1: [message('m1', left)], q2: [message('m2', right)] });
 
     return {
@@ -292,7 +279,7 @@ describe('SSD-803: the message of a queue', () => {
 });
 
 describe('SSD-803 S-13: `when` of the first message of WebSocket', () => {
-  const webSocket = (extra: Raw) =>
+  const webSocket = (extra: RawRecord) =>
     one({
       id: 'c',
       form: 'websocket',

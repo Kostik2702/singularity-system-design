@@ -4,12 +4,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { clickEdge } from '@tests/e2e/contracts/support/world';
 import { nodes } from '@tests/e2e/editor/support';
+import { anyDialog, diagramNameField, pressExport } from '@tests/e2e/shared/locators';
+import { rows } from '@tests/e2e/projects/support';
 import {
   answer,
   centre,
   countDialogs,
-  dialogs,
-  field,
   getPaletteItem,
   pause,
   placeOf,
@@ -21,7 +21,6 @@ import {
   DIAGRAM_TWO,
 } from './gesture-support';
 import {
-  answerDelete,
   choose,
   exportWindow,
   fileOf,
@@ -43,6 +42,8 @@ import {
   writesOf,
 } from './held-support';
 import { expectState, reloadAndReopen, schemaItem, byTestId, exported } from './support';
+import { schemaRow, confirmDelete } from './list-actions';
+import { refuseDiagramOneAlways, spoilSchemaFile } from './faults';
 
 test.use({ locale: 'en-US' });
 test.setTimeout(60_000);
@@ -64,29 +65,17 @@ function alert(page: Page) {
   return page.locator('main [role=alert]');
 }
 
-function projects(page: Page) {
-  return byTestId(page, 'project-row');
-}
-
 function back(page: Page) {
   return byTestId(page, 'btn-back').click();
-}
-
-function pressExport(page: Page) {
-  return byTestId(page, 'btn-export').click();
 }
 
 function opened(page: Page, name: string) {
   return expect.poll(() => openOrNone(page), { timeout: 10_000 }).toBe(name);
 }
 
-function row(page: Page, name: string) {
-  return schemaItem(page, name).getByRole('button').first();
-}
-
 async function named(page: Page, whose: string, name: string) {
   await pencil(page, whose);
-  await expect(field(page)).toBeFocused();
+  await expect(diagramNameField(page)).toBeFocused();
   await page.keyboard.type(name);
 }
 
@@ -95,45 +84,8 @@ async function confirmName(page: Page, whose: string, name: string) {
   await page.keyboard.press('Enter');
 }
 
-async function confirmTrash(page: Page, name: string) {
-  await trash(page, name);
-  await answerDelete(page, 'Delete');
-}
-
 function failManifest(page: Page) {
   return page.evaluate(() => window.__SSD_TEST__!.failNextWrite('/project.json'));
-}
-
-async function spoil(page: Page, name: string) {
-  const file = await fileOf(page, name);
-
-  await page.evaluate((end) => {
-    const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
-      nodes: { path: string }[];
-    };
-    const { path } = snap.nodes.find((node) => node.path.endsWith(`/${end}`))!;
-
-    return window.__SSD_TEST__!.putFile(path, '{ broken');
-  }, file);
-}
-
-// The refusal is one-shot, so it is armed again before the next write of X.
-async function refuseXAlways(page: Page) {
-  const file = await fileOf(page, DIAGRAM_ONE);
-
-  await page.evaluate((end) => {
-    const testWindow = window as unknown as { __REFUSE__: ReturnType<typeof setInterval> };
-
-    window.__SSD_TEST__!.failNextWrite(end);
-    testWindow.__REFUSE__ = setInterval(() => window.__SSD_TEST__!.failNextWrite(end), 5);
-  }, file);
-
-  return () =>
-    page.evaluate(() =>
-      clearInterval(
-        (window as unknown as { __REFUSE__: ReturnType<typeof setInterval> }).__REFUSE__,
-      ),
-    );
 }
 
 function free(page: Page) {
@@ -229,13 +181,13 @@ test.describe('S-6: подтверждённое ждёт очереди', () =>
       if (what === 'открытие Y') {
         await choose(page, DIAGRAM_TWO);
       } else {
-        await confirmTrash(page, DIAGRAM_ONE);
+        await confirmDelete(page, DIAGRAM_ONE);
       }
 
       await waitParked(page);
       await confirmName(page, FLOW_THREE, 'W2');
-      await confirmTrash(page, FLOW_FOUR);
-      await confirmTrash(page, FLOW_FOUR);
+      await confirmDelete(page, FLOW_FOUR);
+      await confirmDelete(page, FLOW_FOUR);
       await confirmName(page, FLOW_FOUR, 'V2');
       await pause(page, 200);
       expect(await onDisk(page)).toEqual(ALL);
@@ -246,7 +198,7 @@ test.describe('S-6: подтверждённое ждёт очереди', () =>
       await opened(page, DIAGRAM_TWO);
       await expect(alert(page)).toHaveCount(1);
       await expect(alert(page)).toContainText(/renam/i);
-      await expect(field(page)).toHaveValue('V2');
+      await expect(diagramNameField(page)).toHaveValue('V2');
       expect(await writesOf(page, 'project.json')).toBe(list.length === 3 ? 2 : 3);
       await page.keyboard.press('Escape');
       await reloadAndReopen(page, DIAGRAM_TWO);
@@ -272,7 +224,7 @@ test.describe('S-8: уход идёт последним', () => {
       await release(page);
       await opened(page, FLOW_FOUR);
       await settled(page, [DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
-      await expect(field(page)).toHaveCount(0);
+      await expect(diagramNameField(page)).toHaveCount(0);
       await expect(alert(page)).toHaveCount(0);
       expect(await openOrNone(page)).toBe(FLOW_FOUR);
     });
@@ -281,13 +233,13 @@ test.describe('S-8: уход идёт последним', () => {
   test('W удалена, имя V, «К проектам»', async ({ page }) => {
     await start(page, { total: 4 });
     await hold(page);
-    await confirmTrash(page, FLOW_THREE);
+    await confirmDelete(page, FLOW_THREE);
     await waitParked(page);
     await confirmName(page, FLOW_FOUR, 'V2');
     await back(page);
-    await expect(projects(page)).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(0);
     await release(page);
-    await expect(projects(page)).toHaveCount(1);
+    await expect(rows(page)).toHaveCount(1);
     expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'V2']);
   });
   test('Y, «К проектам» зажато до её готовности и отпущено через 0,6 с', async ({ page }) => {
@@ -302,9 +254,9 @@ test.describe('S-8: уход идёт последним', () => {
     await release(page);
     await pause(page, 600);
     await page.mouse.up();
-    await expect(projects(page)).toHaveCount(1, { timeout: 10_000 });
+    await expect(rows(page)).toHaveCount(1, { timeout: 10_000 });
     await pause(page, 500);
-    await expect(projects(page)).toHaveCount(1);
+    await expect(rows(page)).toHaveCount(1);
   });
 
   for (const to of [DIAGRAM_TWO, DIAGRAM_ONE]) {
@@ -321,9 +273,9 @@ test.describe('S-8: уход идёт последним', () => {
       await opened(page, to);
       await free(page);
       await pause(page, 1500);
-      await expect(projects(page)).toHaveCount(0);
+      await expect(rows(page)).toHaveCount(0);
       expect(await openOrNone(page)).toBe(to);
-      await expect(dialogs(page)).toHaveCount(0);
+      await expect(anyDialog(page)).toHaveCount(0);
 
       if (to === DIAGRAM_ONE) {
         await expect(nodes(page)).toHaveCount(2);
@@ -332,7 +284,7 @@ test.describe('S-8: уход идёт последним', () => {
       // Leaving is possible again, and happens once.
       await slow(page, 0);
       await back(page);
-      await expect(projects(page)).toHaveCount(1);
+      await expect(rows(page)).toHaveCount(1);
     });
   }
 
@@ -342,16 +294,16 @@ test.describe('S-8: уход идёт последним', () => {
     await byTestId(page, 'btn-back').dblclick();
     await waitParked(page);
     await release(page);
-    await expect(projects(page)).toHaveCount(1);
+    await expect(rows(page)).toHaveCount(1);
     await pause(page, 1000);
-    await expect(projects(page)).toHaveCount(1);
+    await expect(rows(page)).toHaveCount(1);
     expect(await moved(page)).toBe(true);
   });
   // V was not deleted and the alert says so; the name of W is still being written.
   const refusedInQueue = async (page: Page, first?: string) => {
     await start(page, { total: 4 });
     await hold(page);
-    await confirmTrash(page, FLOW_FOUR);
+    await confirmDelete(page, FLOW_FOUR);
     await waitParked(page);
 
     if (first) {
@@ -386,12 +338,12 @@ test('S-9: Y, X не записалась, «Не сохранять», пока
   await choose(page, DIAGRAM_TWO);
   await waitParked(page);
   await confirmName(page, FLOW_THREE, 'W2');
-  const mend = await refuseXAlways(page);
+  const mend = await refuseDiagramOneAlways(page);
 
   await releaseTo(page, `write\\w+ .*/${(await fileOf(page, FLOW_THREE)).replace('.', '\\.')}`);
   await expect(byTestId(page, 'leave-discard')).toBeVisible();
   await answer(page, 'discard');
-  await expect(dialogs(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
   await pause(page, 1500);
   expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
   await mend();
@@ -407,7 +359,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     await release(page);
     await free(page);
     await pause(page, 5000);
-    await expect(projects(page)).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(0);
     await expect(byTestId(page, 'btn-back')).toHaveCount(1);
   };
 
@@ -423,14 +375,14 @@ test.describe('S-10: начатое после «К проектам» отме�
       await leaving(page);
 
       if (isRefused) {
-        await refuseXAlways(page);
+        await refuseDiagramOneAlways(page);
       }
 
       await named(page, FLOW_THREE, 'abc');
       await stay(page);
-      await expect(dialogs(page)).toHaveCount(0);
-      await expect(field(page)).toHaveValue('abc');
-      await expect(field(page)).toBeFocused();
+      await expect(anyDialog(page)).toHaveCount(0);
+      await expect(diagramNameField(page)).toHaveValue('abc');
+      await expect(diagramNameField(page)).toBeFocused();
       expect(await moved(page)).toBe(!isRefused);
 
       if (isRefused) {
@@ -443,16 +395,16 @@ test.describe('S-10: начатое после «К проектам» отме�
     await leaving(page);
     await trash(page, FLOW_THREE);
     await stay(page);
-    await expect(dialogs(page)).toHaveCount(1);
-    await expect(dialogs(page)).toContainText(FLOW_THREE);
+    await expect(anyDialog(page)).toHaveCount(1);
+    await expect(anyDialog(page)).toContainText(FLOW_THREE);
   });
   test('запись X, «+» и «abc»', async ({ page }) => {
     await leaving(page);
     await pressPlus(page);
-    await expect(field(page)).toBeFocused();
+    await expect(diagramNameField(page)).toBeFocused();
     await page.keyboard.type('abc');
     await stay(page);
-    await expect(field(page)).toHaveValue('abc');
+    await expect(diagramNameField(page)).toHaveValue('abc');
   });
   test('запись X, «Экспорт»', async ({ page }) => {
     await leaving(page);
@@ -480,7 +432,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     await stay(page);
     await expect(byTestId(page, 'contracts-view')).toBeVisible();
     await expect(exportWindow(page)).toHaveCount(1);
-    await expect(dialogs(page)).toHaveCount(1);
+    await expect(anyDialog(page)).toHaveCount(1);
     expect(await moved(page)).toBe(true);
     expect(await exported(page)).toContain('Alpha');
   });
@@ -493,13 +445,13 @@ test.describe('S-10: начатое после «К проектам» отме�
     await named(page, FLOW_FOUR, 'abc');
     await stay(page);
     expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
-    await expect(field(page)).toHaveValue('abc');
+    await expect(diagramNameField(page)).toHaveValue('abc');
   });
   test('создание Z, карандаш W и «abc»', async ({ page }) => {
     await start(page, { total: 4 });
     await hold(page);
     await pressPlus(page);
-    await expect(field(page)).toBeFocused();
+    await expect(diagramNameField(page)).toBeFocused();
     await page.keyboard.type('Zulu');
     await page.keyboard.press('Enter');
     await waitParked(page);
@@ -508,7 +460,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     await stay(page);
     expect(await onDisk(page)).toEqual([...ALL, 'Zulu']);
     expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
-    await expect(field(page)).toHaveValue('abc');
+    await expect(diagramNameField(page)).toHaveValue('abc');
   });
   test('запись X, карандаш W и «W2», Enter', async ({ page }) => {
     await leaving(page);
@@ -519,7 +471,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
     expect(await writesOf(page, file)).toBe(1);
     expect(await moved(page)).toBe(true);
-    await expect(field(page)).toHaveCount(0);
+    await expect(diagramNameField(page)).toHaveCount(0);
   });
   test('запись X, карандаш W, Escape', async ({ page }) => {
     await leaving(page);
@@ -534,9 +486,9 @@ test.describe('S-10: начатое после «К проектам» отме�
     await page.keyboard.press('Escape');
     await back(page);
     await release(page);
-    await expect(projects(page)).toHaveCount(1);
+    await expect(rows(page)).toHaveCount(1);
     await pause(page, 1000);
-    await expect(projects(page)).toHaveCount(1);
+    await expect(rows(page)).toHaveCount(1);
     expect(await onDisk(page)).toEqual(ALL);
     expect(await moved(page)).toBe(true);
   });
@@ -545,7 +497,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     await named(page, FLOW_THREE, 'W2');
     await back(page);
     await release(page);
-    await expect(projects(page)).toHaveCount(1);
+    await expect(rows(page)).toHaveCount(1);
     expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
     expect(await moved(page)).toBe(true);
   });
@@ -560,7 +512,7 @@ test.describe('S-13: конец удаления не забирает фоку�
       await start(page, { total: 28 });
       await schemaItem(page, NEXT).scrollIntoViewIfNeeded();
       await hold(page);
-      await confirmTrash(page, GONE);
+      await confirmDelete(page, GONE);
       await waitParked(page);
 
       if (what === 'строку 27-й') {
@@ -599,7 +551,7 @@ test.describe('S-13: конец удаления не забирает фоку�
     await start(page, { total: 28 });
     await schemaItem(page, NEXT).scrollIntoViewIfNeeded();
     await hold(page);
-    await confirmTrash(page, GONE);
+    await confirmDelete(page, GONE);
     await waitParked(page);
     await release(page);
     await expect(schemaItem(page, GONE)).toHaveCount(0);
@@ -613,13 +565,13 @@ test.describe('S-15: двойной щелчок по строке', () => {
       await start(page, { total: 4 });
 
       if (kind === 'испорченной') {
-        await spoil(page, DIAGRAM_TWO);
+        await spoilSchemaFile(page, DIAGRAM_TWO);
       }
 
       const file = await fileOf(page, DIAGRAM_TWO);
 
       await slow(page, 100);
-      await row(page, DIAGRAM_TWO).dblclick();
+      await schemaRow(page, DIAGRAM_TWO).dblclick();
 
       if (kind === 'целой') {
         await opened(page, DIAGRAM_TWO);
@@ -683,7 +635,7 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
     await expect(byTestId(page, 'create-schema')).toHaveCount(1);
     await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
     await pause(page, 1000);
-    await expect(dialogs(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
   };
 
   for (const then of ['ничего', 'закрыли, Escape на лист', 'закрыли, «Экспорт» в «Контрактах»']) {
@@ -699,7 +651,7 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
       await come();
       await expect(byTestId(page, 'contracts-view')).toBeVisible();
       await pause(page, 700);
-      await expect(dialogs(page)).toHaveCount(1);
+      await expect(anyDialog(page)).toHaveCount(1);
       await expect(exportWindow(page)).toBeVisible();
       expect(await theMost(page)).toBeLessThan(2);
 
@@ -710,14 +662,14 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
       }
 
       await page.keyboard.press('Escape');
-      await expect(dialogs(page)).toHaveCount(0);
+      await expect(anyDialog(page)).toHaveCount(0);
       await expect(byTestId(page, 'contracts-view')).toBeVisible();
 
       if (then.endsWith('Контрактах»')) {
         await pressExport(page);
         await expect(exportWindow(page)).toHaveCount(1);
         await page.keyboard.press('Escape');
-        await expect(dialogs(page)).toHaveCount(0);
+        await expect(anyDialog(page)).toHaveCount(0);
       }
 
       await noneOnTheSheet(page);
@@ -751,10 +703,10 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
       await expect(exportWindow(page)).toBeVisible();
       await pause(page, 700);
       await expect(exportWindow(page)).toHaveCount(1);
-      await expect(dialogs(page)).toHaveCount(1);
+      await expect(anyDialog(page)).toHaveCount(1);
       expect(await theMost(page)).toBeLessThan(2);
       await page.keyboard.press('Escape');
-      await expect(dialogs(page)).toHaveCount(0);
+      await expect(anyDialog(page)).toHaveCount(0);
       await noneOnTheSheet(page);
     });
   }

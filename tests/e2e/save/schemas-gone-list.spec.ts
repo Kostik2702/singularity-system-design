@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileText } from '@tests/e2e/contracts/support/world';
+import type { SchemaListEntry } from '@tests/e2e/shared/types';
+import { alertOf } from '@tests/e2e/shared/locators';
 import {
-  alerts,
   createSchema,
   FIRST_SCHEMA,
   schemaItem,
@@ -14,11 +15,6 @@ import {
 
 test.use({ locale: 'en-US' });
 
-interface Entry {
-  id: string;
-  name: string;
-  file: string;
-}
 const OPENED = 'Kept';
 const REASON =
   /^Could not open the diagram “(.+)”\. It is no longer in the project: the diagram was removed outside this window\.$/;
@@ -39,7 +35,7 @@ function manifestOf(page: Page): Promise<string> {
 
 async function takeOthers(page: Page, kept: string): Promise<void> {
   const manifest = await manifestOf(page);
-  const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: Entry[] };
+  const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: SchemaListEntry[] };
   const gone = raw.schemas.filter((entry) => entry.name !== kept);
 
   expect(gone).toHaveLength(raw.schemas.length - 1);
@@ -108,8 +104,8 @@ for (const [names, pressed] of [
 
     await target.focus();
     await page.keyboard.press('Enter');
-    await expect(alerts(page)).toHaveCount(1);
-    await expect(alerts(page)).toHaveText(REASON);
+    await expect(alertOf(page)).toHaveCount(1);
+    await expect(alertOf(page)).toHaveText(REASON);
     await expect(byTestId(page, 'schema-item')).toHaveCount(1);
     const row = schemaItem(page, OPENED).getByRole('button');
 

@@ -17,18 +17,15 @@ import {
   SETTINGS_PATH,
 } from '@/features/app-context/test-support';
 import { detailSections } from '@/features/contracts/detail-model';
-import {
-  createEdge,
-  mount,
-  newStore,
-  createNode,
-  rowButton,
-} from '@/features/contracts/test-support';
+import { createEdge, mount, newStore, rowButton } from '@/features/contracts/test-support';
 import { blankSchema } from '@/model/fixtures';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import { unwrap } from '@/storage/testing/results';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { seededRandom } from '@/model/fixtures-random';
+import { createNode } from '@/model/fixtures-graph';
 
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();
@@ -46,7 +43,6 @@ vi.mock('@/canvas', async (importOriginal) => {
   return { ...original, Canvas };
 });
 
-type Raw = Record<string, unknown>;
 type Form = 'grpc' | 'websocket' | 'async' | 'data' | 'generic';
 type ResponseForm = Form | 'http';
 
@@ -58,7 +54,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const BASES: Record<Form | 'http', Raw> = {
+const BASES: Record<Form | 'http', RawRecord> = {
   http: { id: 'c1', form: 'http', method: 'GET', path: '/x' },
   grpc: { id: 'c1', form: 'grpc', service: 'S', method: 'M', call: 'unary' },
   websocket: { id: 'c1', form: 'websocket', message: { name: 'sub', direction: 'forward' } },
@@ -90,8 +86,8 @@ interface RowTexts {
   description?: string;
 }
 
-function createRow(form: Form, id: string, { code, description }: RowTexts = {}): Raw {
-  const row: Raw = { id, ...codeField(form, code) };
+function createRow(form: Form, id: string, { code, description }: RowTexts = {}): RawRecord {
+  const row: RawRecord = { id, ...codeField(form, code) };
 
   if (description !== undefined) {
     row['description'] = description;
@@ -100,7 +96,7 @@ function createRow(form: Form, id: string, { code, description }: RowTexts = {})
   return row;
 }
 
-async function openDetail(contract: Raw) {
+async function openDetail(contract: RawRecord) {
   const user = userEvent.setup();
   const store = newStore(
     [createNode('n1', 'client', 'Web'), createNode('n2', 'service', 'API')],
@@ -138,7 +134,7 @@ function headings(detail: HTMLElement) {
   return [...detail.querySelectorAll('[data-section] > h3')].map((element) => element.textContent);
 }
 
-function spec(contract: Raw): string {
+function spec(contract: RawRecord): string {
   const schema = blankSchema({
     name: 'S',
     nodes: [createNode('n1', 'client', 'Web'), createNode('n2', 'service', 'API')],
@@ -205,7 +201,7 @@ describe('SSD-833 S-2: достаточно одного заполненног�
 });
 
 describe('SSD-833 S-3: пустой ответ HTTP не виден', () => {
-  it.each<[string, Raw]>([
+  it.each<[string, RawRecord]>([
     ['только id', {}],
     ['описание из пробелов и переноса строки', { description: '  \n ' }],
     ['пустые списки заголовков и тела', { headers: [], body: [] }],
@@ -225,7 +221,7 @@ describe('SSD-833 S-3: пустой ответ HTTP не виден', () => {
 describe('SSD-833 S-4: ответ с одной заполненной частью виден в детали и в экспорте', () => {
   const field = { id: 'f', name: 'Retry', type: 'int' };
 
-  it.each<[string, Raw, { inDetail: string; inExport: string }]>([
+  it.each<[string, RawRecord, { inDetail: string; inExport: string }]>([
     ['код 204', { status: 204 }, { inDetail: '204', inExport: '**Ответ 204**' }],
     ['код 0', { status: 0 }, { inDetail: '0', inExport: '**Ответ 0**' }],
     ['описание', { description: 'готово' }, { inDetail: 'готово', inExport: '\nготово\n' }],
@@ -254,7 +250,7 @@ describe('SSD-833 S-4: ответ с одной заполненной част�
 describe('SSD-833 S-5: от раздела без строк не остаётся заголовка', () => {
   const field = { id: 'f', name: 'a', type: 'string' };
 
-  it.each<[Form | 'http', Raw, string[]]>([
+  it.each<[Form | 'http', RawRecord, string[]]>([
     ['async', { payload: [field] }, ['Кто за что отвечает', 'Сообщение']],
     [
       'grpc',
@@ -285,20 +281,6 @@ describe('SSD-833 S-5: от раздела без строк не остаётс
   });
 });
 
-/** seeded, so every machine gets the same sequence */
-function random(seed: number): () => number {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 interface Check {
   expected: { ok: unknown[]; errors: unknown[] };
   about: string;
@@ -311,7 +293,7 @@ function isBlank(value: unknown) {
 }
 
 function fieldNames(value: unknown) {
-  return ((value ?? []) as Raw[]).map((field) => field['name'] as string);
+  return ((value ?? []) as RawRecord[]).map((field) => field['name'] as string);
 }
 
 function tableCells(table: string) {
@@ -323,11 +305,11 @@ function tableCells(table: string) {
 
 /** the order of calls defines the cases, so changing it changes what is tested */
 function diceOf(seed: number) {
-  const next = random(seed);
+  const next = seededRandom(seed);
   const pick = <Item,>(list: readonly Item[]): Item => list[Math.floor(next() * list.length)]!;
   const text = (mark: string): string | undefined =>
     pick([undefined, '', ' ', ' \n\t ', mark, mark]);
-  const put = (target: Raw, key: string, value: unknown) => {
+  const put = (target: RawRecord, key: string, value: unknown) => {
     if (value !== undefined) {
       target[key] = value;
     }
@@ -336,9 +318,9 @@ function diceOf(seed: number) {
   return { next, pick, text, put };
 }
 
-function randomRow(dice: Dice, form: ResponseForm, i: number): Raw {
+function randomRow(dice: Dice, form: ResponseForm, i: number): RawRecord {
   const { pick, text, put } = dice;
-  const response: Raw = { id: pick(['same', `r${i}`]) };
+  const response: RawRecord = { id: pick(['same', `r${i}`]) };
 
   if (form === 'http') {
     put(
@@ -363,7 +345,7 @@ function randomRow(dice: Dice, form: ResponseForm, i: number): Raw {
   return response;
 }
 
-function isFilledHttpRow(row: Raw): boolean {
+function isFilledHttpRow(row: RawRecord): boolean {
   if (row['status'] !== undefined || !isBlank(row['description']) || !isBlank(row['example'])) {
     return true;
   }
@@ -371,15 +353,15 @@ function isFilledHttpRow(row: Raw): boolean {
   return fieldNames(row['headers']).length + fieldNames(row['body']).length > 0;
 }
 
-function expectedRows(form: ResponseForm, rows: Raw[]) {
+function expectedRows(form: ResponseForm, rows: RawRecord[]) {
   // the test works out the expectation itself: which rows are filled and in what order they stand
   const cellOf = (value: unknown) => (isBlank(value) ? '' : (value as string));
   let expected: { ok: unknown[]; errors: unknown[] };
-  let filled: Raw[];
+  let filled: RawRecord[];
 
   if (form === 'http') {
     filled = rows.filter(isFilledHttpRow);
-    const shape = (response: Raw) => [
+    const shape = (response: RawRecord) => [
       response['status'] === undefined ? '' : String(response['status']),
       cellOf(response['description']),
       fieldNames(response['headers']),
@@ -477,7 +459,7 @@ function parseOutcomes(part: string[]) {
   return out;
 }
 
-function expectExported(form: ResponseForm, contract: Raw, { expected, about }: Check) {
+function expectExported(form: ResponseForm, contract: RawRecord, { expected, about }: Check) {
   const blocks = spec(contract).trimEnd().split('\n\n');
   const okAt = blocks.indexOf('**Ответы**');
   const errorsAt = blocks.indexOf('**Ошибки**');
@@ -533,7 +515,7 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
       const form = dice.pick([...FORMS, 'http' as const]);
       const size = dice.pick([0, 1, 2, 3, 5]);
       const rows = Array.from({ length: size }, (_, i) => randomRow(dice, form, i));
-      const contract: Raw = { ...BASES[form] };
+      const contract: RawRecord = { ...BASES[form] };
       const isListOmitted = size === 0 && dice.next() < 0.5;
 
       if (!isListOmitted) {
@@ -624,7 +606,7 @@ it('SSD-833 S-11: ответное сообщение только с напра
   expect(spec(contract)).toContain('**Ответное сообщение**\n\nAPI → Web\n');
 });
 
-async function openApp(contracts: Raw[]) {
+async function openApp(contracts: RawRecord[]) {
   const user = userEvent.setup();
   const storage = new MemoryStorage();
 
@@ -721,7 +703,7 @@ it('SSD-833 S-8: просмотр ничего не пишет, строка с�
 });
 
 describe('SSD-833 S-9: чужой ключ строку не заполняет и не теряется', () => {
-  it.each<[string, Raw]>([
+  it.each<[string, RawRecord]>([
     ['data', { ...BASES.data, errors: [{ id: 'e1', status: 404 }] }],
     ['grpc', { ...BASES.grpc, errors: [{ id: 'e1', status: '', code: '5' }] }],
   ])('%s', async (_name, contract) => {
@@ -736,7 +718,9 @@ describe('SSD-833 S-9: чужой ключ строку не заполняет 
     fireEvent.change(screen.getByLabelText('Описание поведения'), { target: { value: 'новое' } });
     save();
     await waitFor(async () => expect(await storage.readText(file)).not.toBe(before));
-    const saved = JSON.parse(await storage.readText(file)) as { edges: Record<string, Raw[]> };
+    const saved = JSON.parse(await storage.readText(file)) as {
+      edges: Record<string, RawRecord[]>;
+    };
 
     expect(saved.edges['e1']).toEqual([{ ...contract, description: 'новое' }]);
   });

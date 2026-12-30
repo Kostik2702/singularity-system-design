@@ -29,7 +29,6 @@ import {
   move,
   nameField,
   opener,
-  placeOf,
   placed,
   putBack,
   ready,
@@ -49,6 +48,7 @@ import {
   toSheet,
 } from './apart-room';
 import type { Room, Taken } from './apart-room';
+import { xOfFirstNode } from './observe';
 
 afterEach(shut);
 
@@ -381,7 +381,9 @@ describe('S-12: «Сохранить схему» brings X back with no window',
     await is('saved');
     await settle();
     await recorded(world);
-    expect(await placeOf(world, SCHEMA_X.file)).toBe(x ?? store().schema.layout.nodes['n_1']!.x);
+    expect(await xOfFirstNode(world, SCHEMA_X.file)).toBe(
+      x ?? store().schema.layout.nodes['n_1']!.x,
+    );
 
     const expectedTitle = () => {
       if (!isLoaded) {
@@ -520,7 +522,7 @@ describe('S-38: «Сохранить схему» when X is on the disk again', 
     await barGoes();
     await is('saved');
     await settle();
-    expect(await placeOf(world, SCHEMA_X.file)).toBe(x);
+    expect(await xOfFirstNode(world, SCHEMA_X.file)).toBe(x);
     await recorded(world);
     expect(seen.windows).toEqual([]);
   });

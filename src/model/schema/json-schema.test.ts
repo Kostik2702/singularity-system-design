@@ -1,19 +1,10 @@
 import Ajv2020 from 'ajv/dist/2020';
 import { describe, expect, it } from 'vitest';
+import { createCountedEdge } from '@/model/fixtures-graph';
 import contractsOnDisk from '../../../schema/contracts.schema.json?raw';
 import projectOnDisk from '../../../schema/project.schema.json?raw';
 import schemaOnDisk from '../../../schema/schema.schema.json?raw';
 import { renderJsonSchemas } from './json-schema';
-
-function countedEdge(count: unknown) {
-  const edge = { id: 'e_1', type: 'http', from: { node: 'n_a' }, to: { node: 'n_b' } };
-
-  if (count === undefined) {
-    return edge;
-  }
-
-  return { ...edge, contractCount: count };
-}
 
 describe('generated JSON Schema files', () => {
   it('schema/ matches the generator output (run `npm run gen:schema` after changing the Zod schemas)', () => {
@@ -146,7 +137,7 @@ describe('schema.schema.json and the index of contracts', () => {
       { id: 'n_a', type: 'service', name: 'A' },
       { id: 'n_b', type: 'service', name: 'B' },
     ],
-    edges: [countedEdge(value)],
+    edges: [createCountedEdge(value)],
     layout: {
       nodes: { n_a: { x: 0, y: 0 }, n_b: { x: 1, y: 1 } },
       edges: { e_1: { waypoints: [] } },

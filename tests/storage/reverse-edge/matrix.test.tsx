@@ -9,21 +9,18 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { setup } from './hook';
 import { bytes, relativePaths, type World, type WorldOptions } from './support';
+import { openState } from './open-state';
 
 afterEach(cleanup);
 
-function stateOf(world: World) {
-  return world.open().store.getState();
-}
-
 function ends(world: World, id: string) {
-  const edge = stateOf(world).schema.edges.find((schemaEdge) => schemaEdge.id === id)!;
+  const edge = openState(world).schema.edges.find((schemaEdge) => schemaEdge.id === id)!;
 
   return `${edge.from.node}>${edge.to.node}`;
 }
 
 function docDir(world: World) {
-  const phase = stateOf(world).contracts;
+  const phase = openState(world).contracts;
 
   return phase.kind === 'ready'
     ? (phase.doc.edges.in?.[0] as { direction?: string } | undefined)?.direction
@@ -63,7 +60,7 @@ async function untouched(
 ) {
   expect(ends(world, 'in')).toBe('orders>billing');
   expect(ends(world, 'plain')).toBe('order>billing');
-  expect(stateOf(world).isDirty).toBe(false);
+  expect(openState(world).isDirty).toBe(false);
   world.adapter.writes.length = 0;
   await world.open().persistence.save();
   expect(
@@ -105,7 +102,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     expect({
       plain: ends(world, 'plain'),
       refusals: refusals(report),
-      c: stateOf(world).hasUnsavedContracts,
+      c: openState(world).hasUnsavedContracts,
     }).toEqual({ plain: 'billing>order', refusals: [], c: false });
     await world.open().persistence.save();
     expect(relativePaths(world, world.adapter.writes)).not.toContain('C');
@@ -120,7 +117,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
   it('M3 unloaded, index > 0: the loader reads C, two-part step, C is held (FR-134); Save -> reversed pair', async () => {
     const { world, report, click, reads } = await setup({ isEntered: false });
 
-    expect(stateOf(world).contracts.kind).toBe('unloaded');
+    expect(openState(world).contracts.kind).toBe('unloaded');
     await click('in');
     expect({
       in: ends(world, 'in'),
@@ -134,7 +131,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
       plain: 'order>billing',
       cIn: 'backward',
     });
-    expect(stateOf(world).contracts.kind).toBe('ready');
+    expect(openState(world).contracts.kind).toBe('ready');
   });
 
   it('M4 unloaded, index 0, no records (Q5): C IS read, a schema-only step, C released by В-4; C bytes stay', async () => {
@@ -146,7 +143,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
       plain: ends(world, 'plain'),
       in: ends(world, 'in'),
       reads: reads(),
-      phase: stateOf(world).contracts.kind,
+      phase: openState(world).contracts.kind,
       refusals: refusals(report),
     }).toEqual({
       plain: 'billing>order',
@@ -227,7 +224,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
 
       await click('in');
       await click('plain');
-      expect(stateOf(world).contracts).toMatchObject({ kind: 'blocked', block: { code } });
+      expect(openState(world).contracts).toMatchObject({ kind: 'blocked', block: { code } });
       expect(refusals(report)).toEqual([notice, notice]);
 
       if (notice === 'reverseBlocked') {
@@ -245,7 +242,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
 
     await click('in');
     await click('in');
-    expect({ reads: reads(), kind: stateOf(world).contracts.kind }).toEqual({
+    expect({ reads: reads(), kind: openState(world).contracts.kind }).toEqual({
       reads: 2,
       kind: 'blocked',
     });
@@ -259,7 +256,10 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
 
     await click('in');
-    expect(stateOf(world).contracts).toMatchObject({ kind: 'blocked', block: { code: 'missing' } });
+    expect(openState(world).contracts).toMatchObject({
+      kind: 'blocked',
+      block: { code: 'missing' },
+    });
     expect(refusals(report)).toEqual(['reverseBlocked']);
     await untouched(world, { schemaText: schemaBefore, contracts: null });
   });
@@ -280,7 +280,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     await click('plain');
     expect({
       plain: ends(world, 'plain'),
-      phase: stateOf(world).contracts.kind,
+      phase: openState(world).contracts.kind,
       refusals: refusals(report),
     }).toEqual({ plain: 'billing>order', phase: 'unloaded', refusals: [] });
     await world.open().persistence.save();
@@ -299,7 +299,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
 
     await click('in');
     expect(refusals(report)).toEqual(['reverseUnknownForm']);
-    expect(stateOf(world).contracts.kind).toBe('unloaded');
+    expect(openState(world).contracts.kind).toBe('unloaded');
     await untouched(world, bytesBefore);
   });
 });

@@ -1,8 +1,9 @@
 /// <reference lib="dom" />
 // The key of a ghost is stable between renders: a recreated node would break its hover and its drag.
 import { expect, test } from '@playwright/test';
+import { centreOfLocator } from '@tests/e2e/shared/geometry';
 import { bendHandles, blank } from './support';
-import { centreOf, ghosts, onLine, openLinkedSheet } from './waypoints-support';
+import { ghosts, onLine, openLinkedSheet } from './waypoints-support';
 
 type Marked = Element & { __mark?: string };
 
@@ -30,7 +31,7 @@ test('K1: a ghost whose place did not change is the same DOM node while a neighb
       return element.getAttribute('transform');
     }),
   );
-  const centre = await centreOf(bendHandles(page).first());
+  const centre = await centreOfLocator(bendHandles(page).first());
 
   await page.mouse.move(centre.x, centre.y);
   await page.mouse.down();

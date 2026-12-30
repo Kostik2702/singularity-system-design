@@ -1,6 +1,7 @@
 // The «saved separately» window: when it comes, how many times, what it says.
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { Language } from '@/common/types/i18n/languages';
 import {
   DELETE,
   KEEP,
@@ -34,7 +35,6 @@ import {
   nameField,
   openName,
   opener,
-  placeOf,
   placed,
   putBack,
   ready,
@@ -51,7 +51,8 @@ import {
   toContracts,
   up,
 } from './apart-room';
-import type { Language, Room } from './apart-room';
+import type { Room } from './apart-room';
+import { xOfFirstNode } from './observe';
 
 afterEach(shut);
 
@@ -184,7 +185,7 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
     await recorded(room.world, row.file);
 
     if (x !== null) {
-      expect(await placeOf(room.world, row.file)).toBe(x);
+      expect(await xOfFirstNode(room.world, row.file)).toBe(x);
     }
 
     if (isContractEdit) {
@@ -305,7 +306,7 @@ describe('S-4: the save passed not at once: one window, and only after it', () =
     tap.mend();
     await ctrlS(user);
     await comes();
-    expect(await placeOf(world, SCHEMA_X.file)).toBe(x);
+    expect(await xOfFirstNode(world, SCHEMA_X.file)).toBe(x);
     expect(await titleOf(world)).toBe('цел');
     await recorded(world);
     await keep(user);
@@ -326,12 +327,12 @@ it('S-5: X was put back outside between the refusal and the repeat: no window, n
 
   await save(user);
   await is('error');
-  expect(await placeOf(world, SCHEMA_X.file)).toBe(x);
+  expect(await xOfFirstNode(world, SCHEMA_X.file)).toBe(x);
   await putBack(world, taken);
   await save(user);
   await is('saved');
   await settle();
-  expect(await placeOf(world, SCHEMA_X.file)).toBe(x);
+  expect(await xOfFirstNode(world, SCHEMA_X.file)).toBe(x);
   await recorded(world);
   expect(seen.windows).toEqual([]);
   expect(bars()).toEqual([]);

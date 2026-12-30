@@ -5,8 +5,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { asText, writtenFiles } from '@tests/e2e/export/support';
 import { exportVia, setAutosave } from '@tests/fixtures/contracts/states';
-import { blockOf, box, editor, rows } from '@tests/fixtures/contracts/two-files';
+import { blockOf, box, editor, rows, saveStatus } from '@tests/fixtures/contracts/two-files';
 import { clickEdge, enterContracts, fileText, openWorld, type World } from './support/world';
+import { contractsView } from './support/rows';
 
 test.use({ locale: 'ru-RU' });
 test.describe.configure({ timeout: 180_000 });
@@ -17,14 +18,6 @@ interface ContractsFile {
 }
 
 const SAVE = 'ControlOrMeta+s';
-
-function view(page: Page): Locator {
-  return byTestId(page, 'contracts-view');
-}
-
-function status(page: Page): Locator {
-  return page.locator('[data-testid=save-status]:visible').first();
-}
 
 function blur(page: Page) {
   return page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -59,10 +52,10 @@ async function addField(
 /** With autosave off nothing is written until Ctrl+S. */
 async function saveNow(page: Page): Promise<void> {
   await blur(page);
-  await expect(status(page)).toHaveAttribute('data-state', 'dirty');
+  await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
   await page.keyboard.press(SAVE);
-  await expect(status(page)).toHaveAttribute('data-state', 'saved', { timeout: 15_000 });
-  await expect(status(page)).toHaveText(/^Сохранено/);
+  await expect(saveStatus(page)).toHaveAttribute('data-state', 'saved', { timeout: 15_000 });
+  await expect(saveStatus(page)).toHaveText(/^Сохранено/);
 }
 
 async function readContracts(page: Page, contractsPath: string): Promise<ContractsFile> {
@@ -459,8 +452,8 @@ test('путь 2 — S-12.1, S-12.2: участник публикует и чи
   await fillOrderCreated(page);
   await addReadMessage(page);
 
-  const publishes = view(page).locator('[data-group="publishes"]');
-  const reads = view(page).locator('[data-group="reads"]');
+  const publishes = contractsView(page).locator('[data-group="publishes"]');
+  const reads = contractsView(page).locator('[data-group="reads"]');
 
   await expect(publishes).toContainText('OrderCreated @ orders');
   await expect(publishes).not.toContainText('PaymentFailed');
@@ -481,8 +474,9 @@ test('путь 2 — S-12.1, S-12.4: читатель берёт сообщен�
   await expect(radio(page, READ)).toBeChecked();
   await expect(editor(page)).toContainText(/используется на 2 связях этой очереди/);
   await addTotal(page);
-  await expect(view(page)).not.toContainText('Order Service'); // The view of an edge names only its two ends.
-  await expect(view(page)).not.toContainText('PaymentFailed'); // Another message of the same queue must not come along.
+  await expect(contractsView(page)).not.toContainText('Order Service'); // The view of an edge names only its two ends.
+  // Another message of the same queue must not come along.
+  await expect(contractsView(page)).not.toContainText('PaymentFailed');
 });
 
 test('путь 2 — описание общего сообщения: поля читателя видны у публикующего', async ({ page }) => {
@@ -690,7 +684,7 @@ async function openChain(page: Page): Promise<Locator> {
   const entry = await selectChain(page);
 
   await entry.click();
-  await expect(view(page)).toBeVisible();
+  await expect(contractsView(page)).toBeVisible();
 
   return entry;
 }
@@ -709,13 +703,13 @@ test('путь 3 — S-13.1, S-13.2: цепочка Order Service ⇄ Billing ч
   await expect(entry).toHaveCount(1);
   await expect(entry).toHaveAccessibleName(CHAIN_NAME);
   await entry.click();
-  await expect(view(page)).toBeVisible();
+  await expect(contractsView(page)).toBeVisible();
   await expect(rows(page)).toHaveCount(2);
   await expect(chainRow(page, 'OrderCreated @ orders')).toHaveCount(1);
   await expect(chainRow(page, 'RefundIssued @ refunds')).toHaveCount(1);
 
   for (const bad of OTHERS) {
-    await expect(view(page)).not.toContainText(bad);
+    await expect(contractsView(page)).not.toContainText(bad);
   }
 
   // The chain view is read-only.

@@ -2,6 +2,7 @@
 // The rest: tests/features/ime-keys.test.tsx.
 import { expect, test, type CDPSession, type Page, type Locator } from '@playwright/test';
 import { openEmptySheet } from '@tests/e2e/editor/support';
+import { diagramNameField, schemaItems } from '@tests/e2e/shared/locators';
 import { backToProjects, blank, gotoProjects, PERSIST_URL, rows, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
@@ -57,14 +58,6 @@ function projectField(page: Page) {
   return page.getByRole('dialog').getByLabel('Project name');
 }
 
-function schemaField(page: Page) {
-  return page.getByRole('textbox', { name: 'Diagram name' });
-}
-
-function schemas(page: Page) {
-  return byTestId(page, 'schema-item');
-}
-
 async function expectFieldKept(field: Locator, value: string): Promise<void> {
   await expect(field).toHaveValue(value);
   await expect(field).toBeFocused();
@@ -106,9 +99,9 @@ test('S-7 окно «Создать проект»: Enter ввода проек�
 
 test('S-8 щелчок мимо посреди составного ввода сохраняет схему один раз', async ({ page }) => {
   await openEmptySheet(page, { project: 'IME', url: PERSIST_URL });
-  await expect(schemas(page)).toHaveCount(1);
+  await expect(schemaItems(page)).toHaveCount(1);
   await byTestId(page, 'create-schema').click();
-  const field = schemaField(page);
+  const field = diagramNameField(page);
 
   await expect(field).toBeFocused();
   await listen(page);
@@ -121,16 +114,16 @@ test('S-8 щелчок мимо посреди составного ввода �
     { key: 'Enter', isComposing: true, keyCode: 13, repeat: false, isField: true },
   ]);
   await expectFieldKept(field, 'にほん');
-  await expect(schemas(page)).toHaveCount(1);
+  await expect(schemaItems(page)).toHaveCount(1);
 
   await blank(page);
   await expect(field).toHaveCount(0);
-  await expect(schemas(page)).toHaveText(['Diagram 1', 'にほん']);
+  await expect(schemaItems(page)).toHaveText(['Diagram 1', 'にほん']);
 
   await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
   await page.reload();
   await byTestId(page, 'project-row').click();
-  await expect(schemas(page)).toHaveText(['Diagram 1', 'にほん']);
+  await expect(schemaItems(page)).toHaveText(['Diagram 1', 'にほん']);
 });
 
 /** Playwright sends a repeated `down` of a pressed key as auto-repeat. */
@@ -173,11 +166,11 @@ test('FR-4 Enter зажат на «+» списка схем: поле откр�
   await listen(page);
   await byTestId(page, 'create-schema').focus();
   await hold(page);
-  await expect(schemas(page)).toHaveText(['Diagram 1']);
-  await expect(schemaField(page)).toBeFocused();
-  await expect(schemaField(page)).toHaveValue('Diagram 2');
+  await expect(schemaItems(page)).toHaveText(['Diagram 1']);
+  await expect(diagramNameField(page)).toBeFocused();
+  await expect(diagramNameField(page)).toHaveValue('Diagram 2');
   await expectHeld(page);
   await page.keyboard.press('Enter');
-  await expect(schemaField(page)).toHaveCount(0);
-  await expect(schemas(page)).toHaveText(['Diagram 1', 'Diagram 2']);
+  await expect(diagramNameField(page)).toHaveCount(0);
+  await expect(schemaItems(page)).toHaveText(['Diagram 1', 'Diagram 2']);
 });

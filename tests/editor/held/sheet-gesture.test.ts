@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StorageError } from '@/storage/errors';
 import { DIR } from '@tests/editor/reopen/support';
-import { A, CONTRACTS_PATH_X, calm, createWorld, type World } from './support';
+import { A, CONTRACTS_PATH_X, calm, createWorld, type World, nodeNamesOnSheet } from './support';
 import { mountMouse, type Mouse } from './sheet-press';
 
 let mouse: Mouse;
@@ -23,10 +23,6 @@ async function inFile(world: World, file = CONTRACTS_PATH_X.file) {
   return ((await world.files.json(file)) as { nodes: { name: string }[] }).nodes.map(
     (node) => node.name,
   );
-}
-
-function onSheet(world: World) {
-  return Object.values(world.now().session!.store.getState().schema.nodes).map((node) => node.name);
 }
 
 function readsOfY(world: World) {
@@ -71,7 +67,7 @@ describe('S-3: every write of X after the release is refused', () => {
     await calm();
 
     expect(world.open()).toBe('X');
-    expect(onSheet(world)).toContain('moved');
+    expect(nodeNamesOnSheet(world)).toContain('moved');
     expect(world.now().leaveQuestion?.name).toBe('X');
     expect(world.now().leaveQuestion?.error).not.toBeNull();
     expect(await inFile(world)).toEqual(before);
@@ -233,7 +229,7 @@ describe('S-6: the question about earlier changes, the node still in hand', () =
     await mouse.up({ drop: drop(world) });
     await calm();
     expect([world.open(), world.now().leaveQuestion]).toEqual(['X', null]);
-    expect(onSheet(world)).toEqual(expect.arrayContaining(['earlier', 'moved']));
+    expect(nodeNamesOnSheet(world)).toEqual(expect.arrayContaining(['earlier', 'moved']));
     expect(world.disk.writes()).toBe(0);
     free(world);
   });
@@ -468,7 +464,7 @@ describe('a write started during the wait', () => {
     expect([world.open(), gone()]).toEqual(['X', false]);
     expect(world.now().leaveQuestion?.name).toBe('X');
     expect(world.now().leaveQuestion?.error).not.toBeNull();
-    expect(onSheet(world)).toContain('by a key');
+    expect(nodeNamesOnSheet(world)).toContain('by a key');
     expect(await inFile(world)).toEqual(before);
     world.disk.mend();
     world.session.answerLeave('save');

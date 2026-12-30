@@ -30,7 +30,8 @@ import {
   TOKEN,
   blurField,
 } from '@tests/fixtures/contracts/two-files';
-import { button, diskPaths } from './support/faults';
+import { buttonNamed, contractsBlockText } from '@tests/e2e/shared/locators';
+import { diskPaths } from './support/faults';
 import { announcement, behavior } from './support/queue-merge';
 import { fileText, openWorld, selectEdge, type World } from './support/world';
 
@@ -38,13 +39,9 @@ test.use({ locale: 'en-US' });
 
 const BACKUP = /\.contracts\.\d{8}T\d{6}Z\.bak\.json$/;
 
-function panel(page: Page) {
-  return byTestId(page, 'contracts-block-text');
-}
-
 /** the button is both in the panel and in the header of the view; take the first */
 function back(page: Page) {
-  return button(page, 'Back to schema').first();
+  return buttonNamed(page, 'Back to schema').first();
 }
 
 /** a sound contracts file of this schema: two contracts on Web App → Auth Service */
@@ -74,16 +71,16 @@ test('S-16.10 файл не найден: путь и число 2, «Try again�
 
   await enterAuth(page);
   await expect(page.getByRole('heading', { name: 'Contracts file not found' })).toBeVisible();
-  await expect(panel(page)).toContainText(contractsPath);
-  await expect(panel(page)).toContainText('have 2 contracts');
-  await expect(button(page, 'Try again')).toBeVisible();
-  await expect(button(page, 'Start over')).toBeVisible();
-  await expect(button(page, 'Add contract')).toHaveCount(0);
+  await expect(contractsBlockText(page)).toContainText(contractsPath);
+  await expect(contractsBlockText(page)).toContainText('have 2 contracts');
+  await expect(buttonNamed(page, 'Try again')).toBeVisible();
+  await expect(buttonNamed(page, 'Start over')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toHaveCount(0);
   await put(page, contractsPath, await readGoodContracts(page, contractsPath));
-  await button(page, 'Try again').click();
+  await buttonNamed(page, 'Try again').click();
   await expect(rows(page)).toHaveCount(2);
   // control of "no button": the same query finds the button in an ordinary list
-  await expect(button(page, 'Add contract')).toHaveCount(1);
+  await expect(buttonNamed(page, 'Add contract')).toHaveCount(1);
 });
 
 test('S-16.11 / С-08 повреждённый файл: путь и первая ошибка; схема сохраняется, C байт в байт прежний', async ({
@@ -93,9 +90,9 @@ test('S-16.11 / С-08 повреждённый файл: путь и перва�
 
   await enterAuth(page);
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
-  await expect(panel(page)).toContainText(`${contractsPath}:`);
-  await expect(button(page, 'Try again')).toBeVisible();
-  await expect(button(page, 'Start over')).toBeVisible();
+  await expect(contractsBlockText(page)).toContainText(`${contractsPath}:`);
+  await expect(buttonNamed(page, 'Try again')).toBeVisible();
+  await expect(buttonNamed(page, 'Start over')).toBeVisible();
   await back(page).click();
   await startLog(page);
   await moveAndSaveSchema(page, schemaPathOf(contractsPath));
@@ -119,7 +116,7 @@ test('S-16.12 / С-08 «Start over» с копией: копия байт в б�
   const { contractsPath } = await openCorrupt(page);
 
   await enterAuth(page);
-  await button(page, 'Start over').click();
+  await buttonNamed(page, 'Start over').click();
   const dialog = page.getByRole('dialog');
 
   await expect(dialog).toContainText(
@@ -128,7 +125,7 @@ test('S-16.12 / С-08 «Start over» с копией: копия байт в б�
   await expect(dialog).not.toContainText(/\d{8}T\d{6}Z/);
   await expect(dialog).toContainText('start from an empty list');
   await dialog.getByRole('button', { name: 'Start over', exact: true }).click();
-  await expect(button(page, 'Add contract')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
   const backups = await diskPaths(page, BACKUP);
 
@@ -152,16 +149,16 @@ test('S-16.13 / С-08 «Start over»: «Cancel» ничего не меняет;
 
   await enterAuth(page);
   await startLog(page);
-  await button(page, 'Start over').click();
+  await buttonNamed(page, 'Start over').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
   // "Cancel" gives the focus back to "Start over": nothing has changed
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(button(page, 'Start over')).toBeFocused();
+  await expect(buttonNamed(page, 'Start over')).toBeFocused();
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.bak.json'));
-  await button(page, 'Start over').click();
+  await buttonNamed(page, 'Start over').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
-  await expect(panel(page)).toContainText('Could not start over');
+  await expect(contractsBlockText(page)).toContainText('Could not start over');
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
   const log = await takeLog(page);
 
@@ -180,13 +177,13 @@ test('S-16.14 файл не найден: «Start over» без копии — �
   const { contractsPath } = await openWorld(page, promised());
 
   await enterAuth(page);
-  await button(page, 'Start over').click();
+  await buttonNamed(page, 'Start over').click();
   const dialog = page.getByRole('dialog');
 
   await expect(dialog).toContainText('nothing to copy');
   await expect(dialog).not.toContainText('.bak.json');
   await dialog.getByRole('button', { name: 'Start over', exact: true }).click();
-  await expect(button(page, 'Add contract')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toBeVisible();
   const contractsFile = await contractsOnDisk(page, contractsPath, () => true);
 
   expect(contractsFile.edges).toEqual({});
@@ -231,10 +228,10 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
       await put(page, contractsPath, raw);
       await enterAuth(page);
       await expect(page.getByRole('heading', { name: testCase.title })).toBeVisible();
-      await expect(panel(page)).toContainText(contractsPath);
-      await expect(panel(page)).toContainText(testCase.owner);
-      await expect(button(page, 'Try again')).toHaveCount(testCase.retry);
-      await expect(button(page, 'Start over')).toHaveCount(testCase.startOver);
+      await expect(contractsBlockText(page)).toContainText(contractsPath);
+      await expect(contractsBlockText(page)).toContainText(testCase.owner);
+      await expect(buttonNamed(page, 'Try again')).toHaveCount(testCase.retry);
+      await expect(buttonNamed(page, 'Start over')).toHaveCount(testCase.startOver);
       await expect(back(page)).toBeVisible();
       await back(page).click();
       await startLog(page);
@@ -270,12 +267,12 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
     });
     await enterAuth(page);
     await expect(page.getByRole('heading', { name: 'Could not read the contracts' })).toBeVisible();
-    await expect(panel(page)).toContainText(contractsPath);
+    await expect(contractsBlockText(page)).toContainText(contractsPath);
     expect(aborted).toBeGreaterThan(0);
-    await expect(button(page, 'Try again')).toHaveCount(1);
-    await expect(button(page, 'Start over')).toHaveCount(0);
+    await expect(buttonNamed(page, 'Try again')).toHaveCount(1);
+    await expect(buttonNamed(page, 'Start over')).toHaveCount(0);
     await page.unroute('**/src/storage/projects/contracts.ts*');
-    await button(page, 'Try again').click();
+    await buttonNamed(page, 'Try again').click();
     await expect(rows(page)).toHaveCount(1);
     await back(page).click();
     await expect(byTestId(page, 'canvas-node')).toHaveCount(3);
@@ -299,11 +296,11 @@ test('S-16.17 / С-20 путь C занят схемой «Payments»: толь�
   await expect(
     page.getByRole('heading', { name: 'The contracts file path is taken by another schema' }),
   ).toBeVisible();
-  await expect(panel(page)).toContainText(contractsPath);
-  await expect(panel(page)).toContainText('Payments');
-  await expect(button(page, 'Try again')).toHaveCount(0);
-  await expect(button(page, 'Start over')).toHaveCount(0);
-  await expect(button(page, 'Add contract')).toHaveCount(0);
+  await expect(contractsBlockText(page)).toContainText(contractsPath);
+  await expect(contractsBlockText(page)).toContainText('Payments');
+  await expect(buttonNamed(page, 'Try again')).toHaveCount(0);
+  await expect(buttonNamed(page, 'Start over')).toHaveCount(0);
+  await expect(buttonNamed(page, 'Add contract')).toHaveCount(0);
   await back(page).click();
   await startLog(page);
   await moveAndSaveSchema(page, schemaPathOf(contractsPath));
@@ -330,7 +327,7 @@ test('S-16.19 / С-21 файл появился после чтения: коп�
 
   await setAutosave(page, { isOn: true });
   await enterAuth(page);
-  await expect(button(page, 'Add contract')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toBeVisible();
   const appeared = JSON.stringify({
     formatVersion: 1,
     schemaId: await schemaIdOf(page, contractsPath),
@@ -338,7 +335,7 @@ test('S-16.19 / С-21 файл появился после чтения: коп�
   });
 
   await put(page, contractsPath, appeared);
-  await button(page, 'Add contract').click();
+  await buttonNamed(page, 'Add contract').click();
   const pathBox = page.getByRole('textbox', { name: 'Path', exact: true });
 
   await pathBox.fill('/me');
@@ -374,7 +371,7 @@ test('S-16.20 файл не появлялся: копии и полосы не�
 
   await setAutosave(page, { isOn: true });
   await enterAuth(page);
-  await button(page, 'Add contract').click();
+  await buttonNamed(page, 'Add contract').click();
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
   await contractsOnDisk(
     page,
@@ -395,7 +392,7 @@ test('S-16.20 / С-21 файл появился, копию создать не 
 
   await setAutosave(page, { isOn: true });
   await enterAuth(page);
-  await expect(button(page, 'Add contract')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toBeVisible();
   const appeared = JSON.stringify({
     formatVersion: 1,
     schemaId: await schemaIdOf(page, contractsPath),
@@ -405,7 +402,7 @@ test('S-16.20 / С-21 файл появился, копию создать не 
   await put(page, contractsPath, appeared);
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.bak.json'));
   await startLog(page);
-  await button(page, 'Add contract').click();
+  await buttonNamed(page, 'Add contract').click();
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'error', { timeout: 15_000 });
   const log = await takeLog(page);
@@ -636,13 +633,13 @@ test('SSD-598 foreign: dialog without name, bar names the copy, announcement wit
   await expect(
     page.getByRole('heading', { name: 'Contracts file belongs to another schema' }),
   ).toBeVisible();
-  await button(page, 'Start over').click();
+  await buttonNamed(page, 'Start over').click();
   const dialog = page.getByRole('dialog');
 
   await expect(dialog).toContainText('its name will appear after the write');
   await expect(dialog).not.toContainText(/\d{8}T\d{6}Z/);
   await dialog.getByRole('button', { name: 'Start over', exact: true }).click();
-  await expect(button(page, 'Add contract')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toBeVisible();
   const backups = await diskPaths(page, BACKUP);
 
   expect(backups).toHaveLength(1);
@@ -661,7 +658,7 @@ test('SSD-598 written:true (stamp fails): the bar with the copy is shown, no err
   await enterAuth(page);
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('project.json'));
   await confirmStartOver(page, /^Start over$/, /^Start over$/);
-  await expect(button(page, 'Add contract')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toBeVisible();
   await expect(page.getByText(/Could not start over/)).toHaveCount(0);
   const backups = await diskPaths(page, BACKUP);
 
@@ -685,7 +682,7 @@ test('SSD-598 written:false (C write fails): no bar; the repeat — the bar name
   await expect(barOf(page)).toHaveCount(0);
   await expect(page.getByText(/Contracts started over/)).toHaveCount(0);
   await confirmStartOver(page, /^Start over$/, /^Start over$/);
-  await expect(button(page, 'Add contract')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toBeVisible();
   expect(await diskPaths(page, BACKUP)).toEqual(backups);
   await expect(barOf(page)).toHaveCount(1);
   await expect(barOf(page)).toContainText(backups[0]!);
@@ -697,9 +694,9 @@ test('SSD-598 missing without a file: no bar, announcement without a copy; missi
   await openWorld(page, promised());
 
   await enterAuth(page);
-  await button(page, 'Start over').click();
+  await buttonNamed(page, 'Start over').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
-  await expect(button(page, 'Add contract')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toBeVisible();
   await expect(announcement(page)).toHaveText('Contracts started over');
   await expect(barOf(page)).toHaveCount(0);
   expect(await diskPaths(page, BACKUP)).toEqual([]);
@@ -712,7 +709,7 @@ test('SSD-598 missing with an appeared file: the old С-21 bar (kind contractsAs
 
   await enterAuth(page);
   await put(page, contractsPath, '{"formatVersion":1,"schemaId":"x","edges":{}}');
-  await button(page, 'Start over').click();
+  await buttonNamed(page, 'Start over').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
   await expect(page.getByText(/appeared on disk after the contracts were read/)).toBeVisible();
   await expect(page.getByText(/Contracts started over\. The previous file/)).toHaveCount(0);

@@ -5,12 +5,14 @@ import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import { contractCount } from '@/model/contracts';
 import { serializeContracts, serializeSchema } from '@/storage/serialization';
+import type { ContractAddress } from '@/common/types/editor/contract-commands';
+import { seededRandom } from '@/model/fixtures-random';
+import { createField } from '@/model/fixtures-contracts';
 import { MERGE_WINDOW_MS, createEditorStore } from './store';
 import {
   createClock,
   contractsDoc,
   contractsSchema,
-  createField,
   http,
   messageContract,
   readyDoc,
@@ -20,20 +22,6 @@ import {
 // The generators are seeded, so a failure repeats: the message names the seed and the step.
 
 type Random = () => number;
-
-function seededRandom(seed: number): Random {
-  let state = seed >>> 0;
-
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = state;
-
-    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function nextInteger(random: Random, limit: number) {
   return Math.floor(random() * limit);
@@ -64,11 +52,6 @@ function recordsOf(doc: ContractsFile, edgeId: string): Records {
   return (doc.edges[edgeId] ?? []) as Records;
 }
 
-interface ContractTarget {
-  edgeId: string;
-  contractId: string;
-}
-
 interface CommandSources {
   schema: SchemaFile;
   doc: ContractsFile;
@@ -92,7 +75,7 @@ function randomNewContract(random: Random, edgeType: string, id: () => string) {
   });
 }
 
-function contractTargets(doc: ContractsFile, edgeIds: string[]): ContractTarget[] {
+function contractTargets(doc: ContractsFile, edgeIds: string[]): ContractAddress[] {
   return edgeIds.flatMap((edgeId) =>
     recordsOf(doc, edgeId).map((contract) => ({ edgeId, contractId: String(contract['id']) })),
   );
@@ -161,7 +144,7 @@ function randomPlaceCommand(random: Random, sources: PlaceSources): EditorComman
 
 interface PartSources {
   doc: ContractsFile;
-  target: ContractTarget;
+  target: ContractAddress;
   kind: number;
 }
 
@@ -183,7 +166,7 @@ function randomPartCommand(random: Random, { doc, target, kind }: PartSources): 
 
 interface QueueSources {
   edgeIds: string[];
-  target: ContractTarget;
+  target: ContractAddress;
   id: () => string;
 }
 

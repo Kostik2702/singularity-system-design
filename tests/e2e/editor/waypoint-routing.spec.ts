@@ -1,14 +1,8 @@
 // The sheet draws a link through its waypoints with horizontal and vertical segments only.
 import { expect, test, type Page } from '@playwright/test';
-import { settle } from '@tests/fixtures/performance/measure';
-import {
-  byTestId,
-  edges,
-  openEmptySheet,
-  replaceEmptySheet,
-  takeSnapshot,
-  type Point,
-} from './support';
+import { nextTwoFrames } from '@tests/fixtures/performance/measure';
+import type { Point } from '@/common/types/canvas/point';
+import { byTestId, edges, openEmptySheet, replaceEmptySheet, takeSnapshot } from './support';
 
 test.use({ locale: 'en-US' });
 
@@ -65,7 +59,7 @@ async function openWith(
 
 /** The line once the editor is idle: a bent line catches up with its node a render later. */
 async function pathOf(page: Page, id = 'e_1') {
-  await settle(page);
+  await nextTwoFrames(page);
 
   return (await takeSnapshot(page)).edges.find((edge) => edge.id === id)!.path;
 }

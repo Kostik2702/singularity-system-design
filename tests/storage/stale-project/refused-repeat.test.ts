@@ -2,6 +2,7 @@
 // The first pass has written, project.json names another file for X by the second read, and that file refuses the
 // repeat. What lies at the new path and in project.json stays as the other program left it.
 import { expect, it } from 'vitest';
+import { WHEN, type When } from '@/storage/testing/write-moments';
 import {
   SCHEMA_X,
   SCHEMA_Z,
@@ -49,7 +50,6 @@ const NEW_FILES: [string, string, (world: World, one: Window) => Promise<unknown
     },
   ],
 ];
-const WHEN = ['before the write', 'after the write'] as const;
 
 type Op = (typeof OPS)[number];
 type NewFile = (typeof NEW_FILES)[number];
@@ -57,7 +57,7 @@ type NewFile = (typeof NEW_FILES)[number];
 interface RepeatCase {
   name: string;
   there: string;
-  when: (typeof WHEN)[number];
+  when: When;
   op: Op;
   newFile: NewFile;
 }

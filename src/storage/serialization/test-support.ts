@@ -3,21 +3,7 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import { HTTP_METHOD } from '@/common/constants/model/http-method';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { CONTRACT_FORM_WRITE_KEYS } from '@/model';
-
-/** mulberry32: a small seeded generator, the same numbers on every run. */
-export function seeded(seed: number): () => number {
-  let state = seed >>> 0;
-
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = state;
-
-    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { seededRandom } from '@/model/fixtures-random';
 
 const WORDS = [
   'account',
@@ -41,7 +27,7 @@ const METHODS = [
  * on each, 10 body fields, an example of 20 lines in the response; about 14 MB of text.
  */
 export function perf500Contracts(): ContractsFile {
-  const random = seeded(0x5eed0490);
+  const random = seededRandom(0x5eed0490);
   const pick = <Item>(xs: readonly Item[]): Item => xs[Math.floor(random() * xs.length)]!;
   const token = (): string => Math.floor(random() * 0x7fffffff).toString(36);
   const edges: Record<string, unknown[]> = {};
@@ -169,7 +155,7 @@ function randomContract(random: () => number, id: string): unknown {
 
 /** A contracts document of random shape: every form, unknown forms and keys, damaged parts, unordered edge ids. */
 export function randomContractsFile(seed: number): ContractsFile {
-  const random = seeded(seed);
+  const random = seededRandom(seed);
   const edges: Record<string, unknown> = {};
 
   for (let edgeNumber = Math.floor(random() * 40); edgeNumber > 0; edgeNumber--) {

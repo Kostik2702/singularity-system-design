@@ -3,6 +3,7 @@
 // disk, whether there is a copy, what the window says and whether the ways out ask.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { part, schemaOf, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
+import { advanceTime } from '@/storage/testing/tasks';
 import {
   SCHEMA_D,
   LOSSES,
@@ -22,13 +23,9 @@ import {
 } from './loss';
 import type { Stage } from './loss';
 import { FORWARD, REVERSED, allWrites, cancelQuestion, leaveQuietly, pairAt } from './move';
-import { until } from './stage';
+import { waitUntil } from './stage';
 
 afterEach(() => vi.useRealTimers());
-
-function sleep(ms: number) {
-  return vi.advanceTimersByTimeAsync(ms);
-}
 
 async function asks(stage: Stage) {
   await stage.leave();
@@ -46,7 +43,7 @@ describe('the autosave writes by its timer, nobody presses Ctrl+S', () => {
       undo(stage);
     });
 
-    await sleep(5000);
+    await advanceTime(5000);
     expect(hook.fired()).toBe(true);
     await whole(stage);
   });
@@ -62,18 +59,18 @@ describe('the autosave writes by its timer, nobody presses Ctrl+S', () => {
         await lose(stage, loss);
         undo(stage);
       });
-      await sleep(5000);
+      await advanceTime(5000);
       owes(stage);
       const calls = stage.calls().length;
 
-      await sleep(60_000);
+      await advanceTime(60_000);
       expect(stage.calls().length - calls).toBeLessThanOrEqual(10);
       owes(stage);
       await asks(stage);
       stage.storage.mend();
       // the next edit starts the timer
       stage.move(50);
-      await sleep(5000);
+      await advanceTime(5000);
       await whole(stage, { x: 50 });
     },
   );
@@ -130,7 +127,7 @@ describe('«Вернуть» after the refusal and «Отменить»', () => 
       undo(stage);
       stage.storage.mend();
       await stage.save();
-      await until(() => expect(stage.status()).toBe('saved'));
+      await waitUntil(() => expect(stage.status()).toBe('saved'));
       expect((await stage.nodeOnDisk()).x).toBe(0);
       await whole(stage);
     },
@@ -146,12 +143,12 @@ describe('another schema is opened while the refusal stands', () => {
       await refused(stage, loss, 'the contracts are written');
       stage.storage.mend();
       stage.session.select(SCHEMA_Z.id);
-      await until(() => expect(stage.question()).not.toBeNull());
+      await waitUntil(() => expect(stage.question()).not.toBeNull());
       stage.session.answerLeave('save');
-      await until(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
+      await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
       expect(await stage.titleOnDisk()).toBe('loaded');
       stage.session.select(SCHEMA_X.id);
-      await until(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
+      await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
       await stage.open().contracts.enter();
       expect(stage.status()).toBe('saved');
       await leaveQuietly(stage);
@@ -164,9 +161,9 @@ describe('another schema is opened while the refusal stands', () => {
 
       await refused(stage, loss, 'the contracts are written');
       stage.session.select(SCHEMA_Z.id);
-      await until(() => expect(stage.question()).not.toBeNull());
+      await waitUntil(() => expect(stage.question()).not.toBeNull());
       stage.session.answerLeave('save');
-      await until(() =>
+      await waitUntil(() =>
         expect(stage.session.getSnapshot().isBusy && stage.question() === null).toBe(false),
       );
 
@@ -184,14 +181,14 @@ describe('another schema is opened while the refusal stands', () => {
 
     await refused(stage, 'files', 'the contracts are written');
     stage.session.select(SCHEMA_Z.id);
-    await until(() => expect(stage.question()).not.toBeNull());
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
     stage.session.answerLeave('discard');
-    await until(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
+    await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
     stage.storage.mend();
     const from = stage.storage.log.length;
 
     stage.session.select(SCHEMA_X.id);
-    await until(() =>
+    await waitUntil(() =>
       expect(stage.session.getSnapshot()).toMatchObject({ isBusy: false, isLoading: false }),
     );
     expect(allWrites(stage, from)).toEqual([]);
@@ -343,8 +340,8 @@ describe('another action while the refusal stands', () => {
     }
 
     await ACTIONS[what]!(stage);
-    await until(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
-    await until(() => expect(stage.open().persistence.underWay()).toBeNull());
+    await waitUntil(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
+    await waitUntil(() => expect(stage.open().persistence.underWay()).toBeNull());
 
     // "Saved" only over a whole X
     if (stage.status() === 'saved') {
@@ -390,7 +387,7 @@ describe('the files of X came back without its entry, and a rename of Z brings t
     const sheet = await stage.world.get(SCHEMA_X.file);
 
     expect(await stage.session.rename(SCHEMA_Z.id, 'New')).toEqual({ ok: true });
-    await until(() => expect(stage.open().persistence.underWay()).toBeNull());
+    await waitUntil(() => expect(stage.open().persistence.underWay()).toBeNull());
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     await stage.save();
     expect(stage.status()).toBe('saved');

@@ -10,7 +10,8 @@ import {
   saveStatus,
   tokenWorld,
 } from '@tests/fixtures/contracts/two-files';
-import { enterContracts, fileText, http, openWorld, selectEdge } from './support/world';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { enterContracts, fileText, openWorld, selectEdge } from './support/world';
 
 const LANGUAGES = {
   ru: { locale: 'ru-RU', dismiss: 'Закрыть', add: 'Добавить контракт' },
@@ -26,7 +27,7 @@ for (const language of ['ru', 'en', 'uk'] as const) {
     test(`S-2 ${language}: a yellow bar with the path of the copy, and it is closed`, async ({
       page,
     }) => {
-      const edges = { e_web_auth: [TOKEN], e_gone: [http('c_gone', { title: 'Gone' })] };
+      const edges = { e_web_auth: [TOKEN], e_gone: [createHttpEntry('c_gone', { title: 'Gone' })] };
       const { contractsPath } = await openWorld(page, {
         ...tokenWorld(),
         edges: tokenWorld().edges.map((edge) =>

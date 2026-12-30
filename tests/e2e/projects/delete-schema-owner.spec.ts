@@ -2,6 +2,7 @@
 // place the same clicks remove it.
 import { expect, test, type Page } from '@playwright/test';
 import { say } from '@tests/storage/foreign-file/texts';
+import { schemaItem } from '@tests/e2e/save/support';
 import { rows, byTestId, schemaText } from './support';
 
 const SNAPSHOT_KEY = 'ssd.web-storage.v1';
@@ -78,10 +79,6 @@ function onDisk(page: Page): Promise<Record<string, string>> {
   );
 }
 
-function item(page: Page, name: string) {
-  return byTestId(page, 'schema-item').filter({ hasText: name });
-}
-
 async function openShop(page: Page, left: string, right: string): Promise<void> {
   await seed(page, {
     '/settings.json': JSON.stringify({
@@ -99,19 +96,19 @@ async function openShop(page: Page, left: string, right: string): Promise<void> 
   await page.goto('/?storage=session');
   await rows(page).filter({ hasText: 'Магазин' }).click();
   await expect(byTestId(page, 'schema-item')).toHaveCount(2);
-  await item(page, 'Заказы').click();
+  await schemaItem(page, 'Заказы').click();
 }
 
 async function deleteOrders(page: Page): Promise<void> {
-  await item(page, 'Заказы').hover();
-  await item(page, 'Заказы').getByRole('button', { name: 'Удалить схему' }).click();
+  await schemaItem(page, 'Заказы').hover();
+  await schemaItem(page, 'Заказы').getByRole('button', { name: 'Удалить схему' }).click();
   const dialog = page.getByRole('dialog');
 
   await expect(dialog).toContainText('Удалить схему «Заказы» (1 из 2)?');
   await dialog.getByRole('button', { name: 'Удалить', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(item(page, 'Заказы')).toHaveCount(0);
-  await expect(item(page, 'Оплата')).toHaveCount(1);
+  await expect(schemaItem(page, 'Заказы')).toHaveCount(0);
+  await expect(schemaItem(page, 'Оплата')).toHaveCount(1);
   await expect(page.getByText('Не удалось удалить схему')).toHaveCount(0);
 }
 
@@ -139,8 +136,8 @@ test('S-20 a schema whose file holds another one is deleted, the content of the 
   // the same after a reload: the list comes from the disk, the opening of the project cleans nothing up
   await page.reload();
   await rows(page).filter({ hasText: 'Магазин' }).click();
-  await expect(item(page, 'Оплата')).toHaveCount(1);
-  await expect(item(page, 'Заказы')).toHaveCount(0);
+  await expect(schemaItem(page, 'Оплата')).toHaveCount(1);
+  await expect(schemaItem(page, 'Заказы')).toHaveCount(0);
   expect(await onDisk(page)).toEqual({ 'a.json': TEXT_B, 'b.json': TEXT_A });
 });
 

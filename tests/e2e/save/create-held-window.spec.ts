@@ -11,8 +11,9 @@ import {
   requestClose,
 } from '@tests/e2e/platform/support';
 import { createProject, openSheet } from '@tests/e2e/projects/support';
+import { anyDialog, diagramNameField } from '@tests/e2e/shared/locators';
 import { createSchema, setAutosave } from './support';
-import { answer, dialogs, field, getPaletteItem, pause } from './gesture-support';
+import { answer, getPaletteItem, pause } from './gesture-support';
 import {
   answerDelete,
   exportWindow,
@@ -125,16 +126,16 @@ async function oneQuestion(page: Page, list: string[]): Promise<void> {
   await expect(guard(page)).toHaveCount(1);
   await pause(page, 600);
   expect(await names(page)).toEqual(list);
-  await expect(dialogs(page)).toHaveCount(1);
+  await expect(anyDialog(page)).toHaveCount(1);
   await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
   await byTestId(page, 'close-guard-cancel').click();
-  await expect(dialogs(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
   expect(await destroyed(page)).toBe(0);
-  await expect(field(page)).toHaveCount(0);
+  await expect(diagramNameField(page)).toHaveCount(0);
   await pressPlus(page);
-  await expect(field(page)).toBeFocused();
+  await expect(diagramNameField(page)).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(field(page)).toHaveCount(0);
+  await expect(diagramNameField(page)).toHaveCount(0);
   expect(await names(page)).toEqual(list);
 }
 
@@ -165,7 +166,7 @@ test('G-36: X не сохранена, автосохранения нет, вт
   await getPaletteItem(page, 'queue').click();
   await holdWrites(page);
   await pressPlus(page);
-  await expect(field(page)).toBeFocused();
+  await expect(diagramNameField(page)).toBeFocused();
   await pressPlus(page);
   await requestClose(page);
   await releaseWrites(page);
@@ -187,13 +188,13 @@ test('G-36: имя A подтвердили, второй «+», окно зак
   await pause(page, 600);
   // the field keeps its letters because the write was refused
   expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY, DIAGRAM_THREE]);
-  await expect(dialogs(page)).toHaveCount(1);
+  await expect(anyDialog(page)).toHaveCount(1);
   await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
 });
 
 /** The text of the name field and its selection. */
 function caretOf(page: Page) {
-  return field(page).evaluate((element: HTMLInputElement) => [
+  return diagramNameField(page).evaluate((element: HTMLInputElement) => [
     element.value,
     element.selectionStart,
     element.selectionEnd,
@@ -209,7 +210,7 @@ async function expectAskedAndKept(page: Page, { close, before }: Closing): Promi
   await requestClose(page);
   await expect(guard(page)).toBeVisible();
   await pause(page, 300);
-  await expect(dialogs(page), close).toHaveCount(1);
+  await expect(anyDialog(page), close).toHaveCount(1);
   expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY]);
 
   if (close === 'мышью') {
@@ -219,7 +220,7 @@ async function expectAskedAndKept(page: Page, { close, before }: Closing): Promi
   }
 
   await expect(guard(page)).toHaveCount(0);
-  await expect(field(page)).toBeFocused();
+  await expect(diagramNameField(page)).toBeFocused();
   await expect.poll(() => caretOf(page)).toEqual(before);
 }
 
@@ -237,7 +238,7 @@ for (const kind of ['новой схемы', 'переименования']) {
         await pencil(page, DIAGRAM_ONE);
       }
 
-      await expect(field(page)).toBeFocused();
+      await expect(diagramNameField(page)).toBeFocused();
       // the click that opened the field is long over
       await pause(page, 300);
 
@@ -259,7 +260,7 @@ for (const kind of ['новой схемы', 'переименования']) {
       // an untouched name is wholly selected, so a letter replaces it as before the question
       const name = text === 'с буквами' ? 'Новюое' : 'ю';
 
-      await expect(field(page)).toHaveValue(name);
+      await expect(diagramNameField(page)).toHaveValue(name);
       await page.keyboard.press('Enter');
 
       if (kind === 'новой схемы') {
@@ -290,11 +291,11 @@ for (const kind of ['новой схемы', 'переименования']) {
       }
 
       if (isHeld) {
-        await expect(field(page)).toBeFocused();
+        await expect(diagramNameField(page)).toBeFocused();
         await page.keyboard.type('Новое');
         // the click that opened the field is long over
         await pause(page, 300);
-        const box = (await field(page).boundingBox())!;
+        const box = (await diagramNameField(page).boundingBox())!;
 
         await page.mouse.move(box.x + 20, box.y + box.height / 2);
         await page.mouse.down();
@@ -309,11 +310,11 @@ for (const kind of ['новой схемы', 'переименования']) {
       }
 
       await pause(page, 300);
-      await expect(dialogs(page)).toHaveCount(1);
+      await expect(anyDialog(page)).toHaveCount(1);
       await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
       expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY]);
       await byTestId(page, 'close-guard-cancel').click();
-      await expect(field(page)).toBeFocused();
+      await expect(diagramNameField(page)).toBeFocused();
 
       const valueLeft = () => {
         if (isHeld) {
@@ -327,7 +328,7 @@ for (const kind of ['новой схемы', 'переименования']) {
         return DIAGRAM_ONE;
       };
 
-      await expect(field(page)).toHaveValue(valueLeft());
+      await expect(diagramNameField(page)).toHaveValue(valueLeft());
       expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY]);
     });
   }

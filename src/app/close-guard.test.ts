@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 import { deferred, drain } from '@/features/app-context/test-support';
+import { nextTask } from '@/storage/testing/tasks';
 import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
 
 /**
@@ -76,10 +77,6 @@ function setup(
   return { guard, request, autosave };
 }
 
-function tick() {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
-
 describe('close guard: window close requests', () => {
   it('closes at once without a question when there is no work or nothing is unsaved', async () => {
     for (const work of [null, makeWork({ isDirty: false })]) {
@@ -123,7 +120,7 @@ describe('close guard: window close requests', () => {
     void done.then(() => {
       isSettled = true;
     });
-    await tick();
+    await nextTask();
     // the write has not finished: the close request is undecided and no question is shown
     expect(isSettled).toBe(false);
     expect(guard.getState().open).toBe(false);
@@ -141,7 +138,7 @@ describe('close guard: window close requests', () => {
     const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
 
-    await tick();
+    await nextTask();
     expect(guard.getState()).toMatchObject({ open: true, isBusy: false });
     expect(guard.getState().error?.message).toBe('disk full');
     guard.answer('cancel');
@@ -154,7 +151,7 @@ describe('close guard: window close requests', () => {
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
-    await tick();
+    await nextTask();
     expect(guard.getState()).toMatchObject({ open: true, error: null });
     expect(work.written).toBe(0);
     guard.answer('save');
@@ -169,7 +166,7 @@ describe('close guard: window close requests', () => {
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
-    await tick();
+    await nextTask();
     guard.answer('discard');
     await done;
     expect(work.save).not.toHaveBeenCalled();
@@ -183,7 +180,7 @@ describe('close guard: window close requests', () => {
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
-    await tick();
+    await nextTask();
     guard.answer('cancel');
     await done;
     expect(work.save).not.toHaveBeenCalled();
@@ -196,9 +193,9 @@ describe('close guard: window close requests', () => {
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
-    await tick();
+    await nextTask();
     guard.answer('save');
-    await tick();
+    await nextTask();
     expect(guard.getState()).toMatchObject({ open: true, isBusy: false });
     expect(guard.getState().error?.message).toBe('disk full');
     expect(event.preventDefault).not.toHaveBeenCalled(); // still undecided, not closed
@@ -220,9 +217,9 @@ describe('close guard: window close requests', () => {
       });
       const { event, done } = request();
 
-      await tick();
+      await nextTask();
       guard.answer('save');
-      await tick();
+      await nextTask();
       guard.answer(answer);
       await done;
       expect(event.preventDefault.mock.calls.length > 0).toBe(isPrevented);
@@ -242,13 +239,13 @@ describe('close guard: window close requests', () => {
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
-    await tick();
+    await nextTask();
     guard.answer('save');
-    await tick();
+    await nextTask();
     expect(guard.getState().isBusy).toBe(true);
     guard.answer('discard');
     release();
-    await tick();
+    await nextTask();
     // the write "finished" but changes remain: the question is open again, not closed by the stray answer
     expect(guard.getState()).toMatchObject({ open: true, isBusy: false });
     guard.answer('cancel');
@@ -260,7 +257,7 @@ describe('close guard: window close requests', () => {
     const { guard, request } = setup(makeWork(), { isAutosaveOn: false });
     const first = request();
 
-    await tick();
+    await nextTask();
     const second = request();
 
     await second.done;
@@ -276,12 +273,12 @@ describe('close guard: window close requests', () => {
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const first = request();
 
-    await tick();
+    await nextTask();
     guard.answer('cancel');
     await first.done;
     const second = request();
 
-    await tick();
+    await nextTask();
     expect(guard.getState().open).toBe(true);
     guard.answer('save');
     await second.done;
@@ -320,7 +317,7 @@ describe('close guard: window close requests', () => {
       work.flush.mockResolvedValue(undefined);
       const next = request();
 
-      await tick();
+      await nextTask();
       expect(next.event.preventDefault).not.toHaveBeenCalled();
       expect(guard.getState().open).toBe(true); // flush wrote nothing: the question is shown
       guard.answer('discard');
@@ -800,7 +797,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const { done } = request();
 
-    await tick();
+    await nextTask();
     expect(work.freeze).not.toHaveBeenCalled();
     guard.answer('save');
     await done;
@@ -814,9 +811,9 @@ describe('close guard: the work is frozen when the close is decided', () => {
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const { done } = request();
 
-    await tick();
+    await nextTask();
     guard.answer('save');
-    await tick();
+    await nextTask();
     expect(work.freeze).not.toHaveBeenCalled();
     work.fail = false;
     guard.answer('save');
@@ -831,7 +828,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
-    await tick();
+    await nextTask();
     guard.answer('discard');
     await done;
     expect(work.freeze).toHaveBeenCalledTimes(1);
@@ -844,14 +841,14 @@ describe('close guard: the work is frozen when the close is decided', () => {
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const first = request();
 
-    await tick();
+    await nextTask();
     guard.answer('cancel');
     await first.done;
     expect(first.event.preventDefault).toHaveBeenCalled();
     expect(work.freeze).not.toHaveBeenCalled();
     const second = request();
 
-    await tick();
+    await nextTask();
     guard.answer('discard');
     await second.done;
     expect(work.freeze).toHaveBeenCalledTimes(1);
@@ -864,7 +861,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
     const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
 
-    await tick();
+    await nextTask();
     guard.answer('cancel');
     await done;
     expect(event.preventDefault).toHaveBeenCalled();
@@ -883,14 +880,14 @@ describe('close guard: the work is frozen when the close is decided', () => {
     const { guard, request } = setup(work, { isAutosaveOn: true });
     const first = request();
 
-    await tick();
+    await nextTask();
     guard.answer('cancel');
     await first.done;
     expect(work.freeze).not.toHaveBeenCalled();
     work.failure = null;
     const second = request();
 
-    await tick();
+    await nextTask();
     guard.answer('discard');
     await second.done;
     expect(second.event.preventDefault).not.toHaveBeenCalled();
@@ -941,7 +938,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const first = request();
 
-    await tick();
+    await nextTask();
     const second = request();
 
     await second.done;
@@ -994,7 +991,7 @@ describe('close guard: the window did not close after the decision', () => {
       const { guard, request } = setup(work, { isAutosaveOn: false });
       const { done } = request();
 
-      await tick();
+      await nextTask();
       guard.answer(answer);
       await done;
       expect(work.unfreeze).not.toHaveBeenCalled();
@@ -1010,7 +1007,7 @@ describe('close guard: the window did not close after the decision', () => {
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const { done } = request();
 
-    await tick();
+    await nextTask();
     guard.answer('cancel');
     await done;
 
@@ -1055,13 +1052,13 @@ describe('close guard: a request after the decision to close', () => {
       const { guard, request } = setup(work, { isAutosaveOn: false, whenIdle });
       const first = request();
 
-      await tick();
+      await nextTask();
       guard.answer(answer);
       await first.done;
 
       const second = request();
 
-      await tick();
+      await nextTask();
 
       expect(guard.getState()).toEqual({ open: false, isBusy: false, error: null });
       await second.done;
@@ -1079,14 +1076,14 @@ describe('close guard: a request after the decision to close', () => {
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const first = request();
 
-    await tick();
+    await nextTask();
     guard.answer('discard');
     await first.done;
     guard.onCloseFailed();
 
     const second = request();
 
-    await tick();
+    await nextTask();
 
     expect(guard.getState().open).toBe(true);
     guard.answer('cancel');
@@ -1099,7 +1096,7 @@ describe('close guard: a request after the decision to close', () => {
     const guard = createCloseGuard({ getWork: () => current, isAutosaveOn: () => false });
     const first = guard.onCloseRequest({ preventDefault: vi.fn() });
 
-    await tick();
+    await nextTask();
     guard.answer('discard');
     await first;
     current = makeWork();
@@ -1107,7 +1104,7 @@ describe('close guard: a request after the decision to close', () => {
     const event = { preventDefault: vi.fn() };
     const second = guard.onCloseRequest(event);
 
-    await tick();
+    await nextTask();
 
     expect(guard.getState().open).toBe(true);
     guard.answer('cancel');
@@ -1141,7 +1138,7 @@ describe('close guard: the draft of a field while the question is open (FR-98, S
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
-    await tick();
+    await nextTask();
     expect(guard.getState().open).toBe(true);
     expect(work.calls).toEqual(['hold', 'flush']);
     guard.answer('cancel');
@@ -1156,7 +1153,7 @@ describe('close guard: the draft of a field while the question is open (FR-98, S
       const { guard, request } = setup(work, { isAutosaveOn: false });
       const { event, done } = request();
 
-      await tick();
+      await nextTask();
       guard.answer(answer);
       await done;
       expect(event.preventDefault).not.toHaveBeenCalled();
@@ -1191,7 +1188,7 @@ describe('close guard: the draft of a field while the question is open (FR-98, S
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const { done } = request();
 
-    await tick();
+    await nextTask();
     guard.answer('cancel');
     await done;
     expect(guard.getState().open).toBe(false);

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEditorStore } from '@/editor/core/store';
 import { contractsSchema, readyStore } from '@/editor/core/test-support';
+import { nextTask } from '@/storage/testing/tasks';
 import { AUTOSAVE_DELAY_MS, createPersistence } from './persistence';
 import { createWriter } from './writer';
 import { WriteFailure } from './fixtures-failure';
@@ -58,10 +59,6 @@ function saves() {
   };
 }
 
-function flushMicrotasks() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
-
 function setup() {
   const { store } = readyStore();
   const mocks = saves();
@@ -86,7 +83,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
     expect(mocks.log).toEqual(['contracts']);
     expect(mocks.saveSchema).not.toHaveBeenCalled();
     mocks.finish();
-    await flushMicrotasks();
+    await nextTask();
     expect(mocks.log).toEqual(['contracts', 'schema']);
     expect(store.getState().hasHalfSavedLink).toBe(true);
     mocks.finish();
@@ -131,7 +128,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
     writer.start(afterWrite);
     expect(mocks.log).toEqual(['contracts', 'contracts']);
     mocks.finish();
-    await flushMicrotasks();
+    await nextTask();
     expect(mocks.log).toEqual(['contracts', 'contracts', 'schema']);
     mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
@@ -160,7 +157,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
 
     writer.start(afterWrite);
     mocks.finish();
-    await flushMicrotasks();
+    await nextTask();
     mocks.fail('no space');
     await expect(writer.inFlight).resolves.toBe(false);
 
@@ -216,7 +213,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
     writer.start(afterWrite);
     expect(mocks.log).toEqual(['contracts', 'contracts']);
     mocks.finish();
-    await flushMicrotasks();
+    await nextTask();
     expect(mocks.log).toEqual(['contracts', 'contracts', 'schema']);
     mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
@@ -230,7 +227,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
 
     writer.start(afterWrite);
     mocks.finish();
-    await flushMicrotasks();
+    await nextTask();
     renameSchema(store, 'R2');
     mocks.finish();
     await writer.inFlight;
@@ -312,7 +309,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
     writer.start(afterWrite);
     expect(mocks.log).toEqual(['contracts', 'contracts']);
     mocks.finish();
-    await flushMicrotasks();
+    await nextTask();
     expect(mocks.log).toEqual(['contracts', 'contracts', 'schema']);
     mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
@@ -381,7 +378,7 @@ describe('a cycle begun before the reversal', () => {
     writer.start(afterWrite);
     expect(mocks.log).toEqual(['schema', 'contracts']);
     mocks.finish();
-    await flushMicrotasks();
+    await nextTask();
     expect(mocks.log).toEqual(['schema', 'contracts', 'schema']);
     mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
@@ -399,7 +396,7 @@ describe('a cycle begun before the reversal', () => {
     writer.start(afterWrite);
     editContracts(store, 'Edited');
     mocks.finish();
-    await flushMicrotasks();
+    await nextTask();
     expect(mocks.log).toEqual(['schema', 'contracts']);
     mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
@@ -413,7 +410,7 @@ describe('a cycle begun before the reversal', () => {
 
     writer.start(afterWrite);
     mocks.fail('no space');
-    await flushMicrotasks();
+    await nextTask();
     expect(mocks.log).toEqual(['schema', 'contracts']);
     mocks.finish();
     await expect(writer.inFlight).resolves.toBe(false);
@@ -562,7 +559,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
 
     writer.start(afterWrite);
     mocks.finish();
-    await flushMicrotasks();
+    await nextTask();
     mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
     expect(mocks.log).toEqual(['contracts', 'contracts', 'schema']);

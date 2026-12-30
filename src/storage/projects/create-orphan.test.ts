@@ -2,26 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { StorageError } from '@/storage/errors';
-import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { ScriptedStorage, createScriptedStorage } from '@/storage/testing/scripted-storage';
 import { unwrap } from '@/storage/testing/results';
+import { FIRST_DAY, clockAt } from '@/storage/testing/clock';
+import { isManifestPath } from '@/storage/testing/paths';
 import { createProject, createSchema, listProjects, openProject } from './index';
 
 const ROOT = '/projects';
 const DIR = '/projects/chat-app';
-
-function at(iso: string): { now: () => Date } {
-  return { now: () => new Date(iso) };
-}
-
-const T0 = '2026-01-01T00:00:00.000Z';
-
-function isProject(path: string): boolean {
-  return path.endsWith('/project.json');
-}
-
-function scripted(): ScriptedStorage<MemoryStorage> {
-  return new ScriptedStorage(new MemoryStorage());
-}
 
 async function names(storage: StorageAdapter, dir: string): Promise<string[]> {
   return (await storage.list(dir)).map((entry) => entry.name);
@@ -87,45 +75,56 @@ class FolderAppearsAfterListing extends ScriptedStorage<MemoryStorage> {
 describe('createProject: failures that must not leave an orphan folder', () => {
   it('A1 partial mkdir of schemas/: no folder is left and a retry gets the same name', async () => {
     const storage = new PartialMkdir();
-    const failed = await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
+    const failed = await createProject(
+      storage,
+      { root: ROOT, name: 'Chat App' },
+      clockAt(FIRST_DAY),
+    );
 
     expect(failed.ok).toBe(false);
     expect(await names(storage, ROOT)).toEqual([]);
-    const retry = unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0)));
+    const retry = unwrap(
+      await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY)),
+    );
 
     expect(retry.dir).toBe(DIR);
   });
 
   it('A2 mkdir of schemas/ fails before touching anything: no folder, same name on retry', async () => {
-    const storage = scripted();
+    const storage = createScriptedStorage();
 
     storage.failOn('mkdir', { match: (path) => path.endsWith('/schemas') });
-    expect((await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0))).ok).toBe(false);
+    expect(
+      (await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY))).ok,
+    ).toBe(false);
     expect(await names(storage, ROOT)).toEqual([]);
-    expect(unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0))).dir).toBe(
-      DIR,
-    );
+    expect(
+      unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY)))
+        .dir,
+    ).toBe(DIR);
   });
 
   it('A3 a write failure of project.json: listProjects stays empty and the retry is listed once', async () => {
-    const storage = scripted();
+    const storage = createScriptedStorage();
 
-    storage.failOn('writeText', { match: isProject });
-    expect((await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0))).ok).toBe(false);
+    storage.failOn('writeText', { match: isManifestPath });
+    expect(
+      (await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY))).ok,
+    ).toBe(false);
     expect(unwrap(await listProjects(storage, ROOT))).toEqual([]);
     expect(await names(storage, ROOT)).toEqual([]);
-    unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0)));
+    unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY)));
     const listed = unwrap(await listProjects(storage, ROOT));
 
     expect(listed.map((entry) => entry.dir)).toEqual([DIR]);
   });
 
   it('A4 a foreign sub-folder with a file (another process) keeps the folder and the file', async () => {
-    const storage = scripted();
+    const storage = createScriptedStorage();
     const parked = storage.hold('mkdir', `${DIR}/schemas`);
 
-    storage.failOn('writeText', { match: isProject, times: Infinity });
-    const creating = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
+    storage.failOn('writeText', { match: isManifestPath, times: Infinity });
+    const creating = createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY));
 
     await parked.reached;
     await storage.inner.mkdir(`${DIR}/assets`);
@@ -136,11 +135,11 @@ describe('createProject: failures that must not leave an orphan folder', () => {
   });
 
   it('A5 a foreign empty sub-folder next to schemas/ keeps the folder (it is not only our schemas/)', async () => {
-    const storage = scripted();
+    const storage = createScriptedStorage();
     const parked = storage.hold('mkdir', `${DIR}/schemas`);
 
-    storage.failOn('writeText', { match: isProject, times: Infinity });
-    const creating = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
+    storage.failOn('writeText', { match: isManifestPath, times: Infinity });
+    const creating = createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY));
 
     await parked.reached;
     await storage.inner.mkdir(`${DIR}/other`);
@@ -150,11 +149,11 @@ describe('createProject: failures that must not leave an orphan folder', () => {
   });
 
   it('A6 schemas/ holding only an empty sub-folder is not empty: the folder stays', async () => {
-    const storage = scripted();
+    const storage = createScriptedStorage();
     const parked = storage.hold('mkdir', `${DIR}/schemas`);
 
-    storage.failOn('writeText', { match: isProject, times: Infinity });
-    const creating = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
+    storage.failOn('writeText', { match: isManifestPath, times: Infinity });
+    const creating = createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY));
 
     await parked.reached;
     await storage.inner.mkdir(`${DIR}/schemas/sub`);
@@ -166,28 +165,33 @@ describe('createProject: failures that must not leave an orphan folder', () => {
   it('A7 a folder that appeared after the listing of the root (empty schemas/ only) is not removed', async () => {
     const storage = new FolderAppearsAfterListing();
 
-    storage.failOn('writeText', { match: isProject, times: Infinity });
-    expect((await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0))).ok).toBe(false);
+    storage.failOn('writeText', { match: isManifestPath, times: Infinity });
+    expect(
+      (await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY))).ok,
+    ).toBe(false);
     expect(await storage.exists(`${DIR}/schemas`)).toBe(true);
   });
 
   it('A8 suffix name: a failure of chat-app-2 removes only chat-app-2; the retry gets chat-app-2 again', async () => {
-    const storage = scripted();
+    const storage = createScriptedStorage();
 
-    unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0)));
-    storage.failOn('writeText', { match: isProject });
-    expect((await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0))).ok).toBe(false);
+    unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY)));
+    storage.failOn('writeText', { match: isManifestPath });
+    expect(
+      (await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY))).ok,
+    ).toBe(false);
     expect(await names(storage, ROOT)).toEqual(['chat-app']);
     expect(await names(storage, DIR)).toEqual(['project.json', 'schemas']);
-    expect(unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0))).dir).toBe(
-      '/projects/chat-app-2',
-    );
+    expect(
+      unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY)))
+        .dir,
+    ).toBe('/projects/chat-app-2');
   });
 
   it('A9 normal path: a successful create never removes anything', async () => {
-    const storage = scripted();
+    const storage = createScriptedStorage();
 
-    unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0)));
+    unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY)));
     expect(
       storage.log.filter((call) => call.op === 'remove' || call.op === 'removeEmptyDir'),
     ).toEqual([]);
@@ -197,27 +201,35 @@ describe('createProject: failures that must not leave an orphan folder', () => {
   it('A11 mkdir that made <dir>/schemas and still failed: the folder this call made is removed', async () => {
     const storage = new LateFailMkdir();
 
-    expect((await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0))).ok).toBe(false);
+    expect(
+      (await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY))).ok,
+    ).toBe(false);
     expect(await names(storage, ROOT)).toEqual([]);
   });
 
   it('A12 the same late mkdir failure on a folder that appeared after the listing keeps the folder', async () => {
     const storage = new FolderAppearsAfterListing(true);
 
-    expect((await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0))).ok).toBe(false);
+    expect(
+      (await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY))).ok,
+    ).toBe(false);
     expect(await storage.exists(`${DIR}/schemas`)).toBe(true);
   });
 
   it('A10 the returned error is the write error even when the cleanup (removeEmptyDir) throws a different error', async () => {
-    const storage = scripted();
+    const storage = createScriptedStorage();
 
-    storage.failOn('writeText', { match: isProject });
+    storage.failOn('writeText', { match: isManifestPath });
     storage.failOn('removeEmptyDir', {
       match: () => true,
       times: Infinity,
       error: new StorageError('not_a_directory', 'cleanup', { path: DIR }),
     });
-    const failed = await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
+    const failed = await createProject(
+      storage,
+      { root: ROOT, name: 'Chat App' },
+      clockAt(FIRST_DAY),
+    );
 
     expect(failed).toEqual({
       ok: false,
@@ -241,8 +253,16 @@ describe('createProject: the cleanup against a concurrent create of the same nam
     const emptyOnly = storage.hold('removeEmptyDir', DIR);
     // B's write is parked until A's cleanup has reached its removal of the folder.
     const manifestWrite = storage.hold('writeText', `${DIR}/project.json`);
-    const firstProject = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
-    const secondProject = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
+    const firstProject = createProject(
+      storage,
+      { root: ROOT, name: 'Chat App' },
+      clockAt(FIRST_DAY),
+    );
+    const secondProject = createProject(
+      storage,
+      { root: ROOT, name: 'Chat App' },
+      clockAt(FIRST_DAY),
+    );
 
     await Promise.race([recursive.reached, emptyOnly.reached]);
     manifestWrite.release();
@@ -262,8 +282,16 @@ describe('createProject: the cleanup against a concurrent create of the same nam
     storage.failOn('writeText', { match: `${DIR}/project.json`, times: 1 });
     const parked = storage.hold('removeEmptyDir', `${DIR}/schemas`);
     const manifestWrite = storage.hold('writeText', `${DIR}/project.json`);
-    const firstProject = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
-    const secondProject = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
+    const firstProject = createProject(
+      storage,
+      { root: ROOT, name: 'Chat App' },
+      clockAt(FIRST_DAY),
+    );
+    const secondProject = createProject(
+      storage,
+      { root: ROOT, name: 'Chat App' },
+      clockAt(FIRST_DAY),
+    );
 
     await parked.reached;
     manifestWrite.release();

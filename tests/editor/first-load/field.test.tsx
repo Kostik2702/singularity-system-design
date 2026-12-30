@@ -20,6 +20,7 @@ import { i18n } from '@/i18n';
 import { createSchema, openProject } from '@/storage/projects';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import { putProject } from '@tests/editor/reopen/support';
+import { settleScreen } from '@tests/editor/settle';
 import { LateDisk, calm, folder, ok } from './support';
 
 const probe: { store: EditorStore | null } = { store: null };
@@ -49,10 +50,6 @@ afterEach(() => {
 });
 
 const DIR = `${DEFAULT_PROJECTS_ROOT}/p`;
-
-function settle() {
-  return act(() => calm());
-}
 
 function t(key: string): string {
   return i18n.t(key as never);
@@ -114,12 +111,12 @@ function keys(text: string) {
 
 async function escape() {
   await keys('{Escape}');
-  await settle();
+  await settleScreen();
 }
 
 async function enter() {
   await keys('{Enter}');
-  await settle();
+  await settleScreen();
 }
 
 /** Every schema that was ever shown on a sheet, in order. */
@@ -180,7 +177,7 @@ async function opened({ strict = false, only = false } = {}) {
 
   render(strict ? <StrictMode>{app}</StrictMode> : app);
   await click(await screen.findByTestId('project-row'));
-  await settle();
+  await settleScreen();
   expect(reads.map((held) => held.reached())).toEqual(reads.map(() => true));
   expect(waitingShown()).toBe(true);
   const sheets = watchSheets();
@@ -206,7 +203,7 @@ function expectHeld(sheets: string[]) {
 }
 
 async function untilOpen(name: string) {
-  await settle();
+  await settleScreen();
   expect({ waiting: waitingShown(), marked: marked() }).toEqual({
     waiting: false,
     marked: [name],
@@ -283,7 +280,7 @@ describe('S-1 X has been read while the user is busy in the left column', () => 
     expectHeld(world.sheets);
     fireEvent.keyDown(input, { key: 'Escape', isComposing: true, keyCode: 229 });
     fireEvent.compositionEnd(input);
-    await settle();
+    await settleScreen();
     expectHeld(world.sheets);
     expect(field().value).toBe('にほん');
     await escape();
@@ -299,7 +296,7 @@ describe('S-1 X has been read while the user is busy in the left column', () => 
     await world.end();
     fireEvent.keyDown(input, { key: 'Escape', repeat: true });
     fireEvent.keyDown(input, { key: 'Enter', repeat: true });
-    await settle();
+    await settleScreen();
     expectHeld(world.sheets);
     expect(field()).toBe(input);
     await escape();
@@ -371,7 +368,7 @@ describe('S-2 the field is closed by an action', () => {
       }
 
       await commit();
-      await settle();
+      await settleScreen();
 
       if (!shouldFinishRead) {
         await world.end();
@@ -390,7 +387,7 @@ describe('S-2 the field is closed by an action', () => {
       });
       await click(back());
       await screen.findByTestId('project-row');
-      await settle();
+      await settleScreen();
       const [first] = await world.manifest();
 
       expect(first!.name).toBe('Payment');
@@ -480,7 +477,7 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
     const user = userEvent.setup();
 
     await user.pointer({ keys: '[MouseLeft>]', target: element });
-    await settle();
+    await settleScreen();
     expect(noField()).toBe(true);
     expectHeld(world.sheets);
 
@@ -500,7 +497,7 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
 
     await release();
     await screen.findByTestId('project-row');
-    await settle();
+    await settleScreen();
     expect(world.sheets).toEqual([]);
   });
 
@@ -508,7 +505,7 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
     const { world, release } = await pressed(plus);
 
     await release();
-    await settle();
+    await settleScreen();
     expect(field()).toBeTruthy();
     expectHeld(world.sheets);
     await escape();
@@ -519,7 +516,7 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
     const { world, release } = await pressed(() => rowButton('W', 'editor.left.rename'));
 
     await release();
-    await settle();
+    await settleScreen();
     expect(field().value).toBe('W');
     expectHeld(world.sheets);
     await escape();
@@ -572,7 +569,7 @@ it('S-5 a second field is opened while the first is being written', async () => 
   const write = world.disk.hold('writeText', '/project.json', 'temp');
 
   await keys('{Enter}');
-  await settle();
+  await settleScreen();
   expect(write.reached()).toBe(true);
   await world.end();
   await click(plus());
@@ -585,7 +582,7 @@ it('S-5 a second field is opened while the first is being written', async () => 
     write.release();
     await calm();
   });
-  await settle();
+  await settleScreen();
   expectHeld(world.sheets);
   expect(field()).toBe(input);
   expect(input.value).toBe('Payment');
@@ -614,7 +611,7 @@ describe('S-6 leaving waits neither for the field nor for the read', () => {
     await keys('Payment');
     await click(back());
     await screen.findByTestId('project-row');
-    await settle();
+    await settleScreen();
     expect((await world.manifest()).map((entry) => entry.name)).toContain('Payment');
     world.disk.log.length = 0;
     await world.end();

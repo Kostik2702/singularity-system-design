@@ -6,19 +6,7 @@ import { isLostBarShown, createProjectSession } from '@/features/editor/screen/p
 import { StorageError } from '@/storage/errors';
 import { memoryWorld } from '@tests/storage/stale-project/support';
 import type { RawEntry, Seed } from '@tests/storage/stale-project/support';
-
-function mulberry32(seed: number): () => number {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { seededRandom } from '@/model/fixtures-random';
 
 const SEEDS: Seed[] = ['x', 'y', 'z', 'v'].map((key) => ({
   id: `sch_${key}`,
@@ -896,7 +884,7 @@ it(
   `${RUNS} random runs of 40 steps lose no schema, no edit and no message`,
   { timeout: 600_000 },
   async () => {
-    const random = mulberry32(SEED);
+    const random = seededRandom(SEED);
     const counts: Record<string, number> = {};
 
     for (let index = 0; index < RUNS; index += 1) {

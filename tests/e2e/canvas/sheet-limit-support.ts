@@ -1,14 +1,12 @@
 /// <reference lib="dom" />
 // Helpers of the sheet limit tests (±8000, last grid place ±7992).
 import { expect, type Locator, type Page } from '@playwright/test';
-import { bendHandles, byTestId, canvasOf, pressUndo, rectOf } from '@tests/e2e/editor/support';
+import { bendHandles, byTestId, canvasOf, pressUndo } from '@tests/e2e/editor/support';
 import { openSeeded, seedProjects, writtenFiles, asText } from '@tests/e2e/export/support';
 import { viewOf } from '@tests/e2e/contracts/support/world';
+import type { Point } from '@/common/types/canvas/point';
+import { centreOfLocator } from '@tests/e2e/shared/geometry';
 
-export interface Point {
-  x: number;
-  y: number;
-}
 export interface SheetNode extends Point {
   id: string;
   type?: string;
@@ -187,18 +185,12 @@ export function expectBends(page: Page, at: Point[], label = 'изломы') {
   return expect.poll(() => bendsAt(page), { message: label }).toEqual(at);
 }
 
-export async function centre(locator: Locator): Promise<Point> {
-  const bounds = await rectOf(locator);
-
-  return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-}
-
 /**
  * Presses on an object and starts dragging it. React Flow counts a node shift from the pointer after the first move,
  * not from the press, so that move is small; returns the point to count the shift from.
  */
 export async function grab(page: Page, locator: Locator): Promise<Point> {
-  const point = await centre(locator);
+  const point = await centreOfLocator(locator);
 
   await page.mouse.move(point.x, point.y);
   await page.mouse.down();
@@ -272,10 +264,6 @@ export async function pickEdge(page: Page, id: string): Promise<void> {
   expect(at, 'линия связи видна на листе').not.toBeNull();
   await page.mouse.click(at!.x, at!.y);
   await expect(edge).toHaveAttribute('data-selected', 'true');
-}
-
-export function redo(page: Page) {
-  return page.keyboard.press('ControlOrMeta+Shift+z');
 }
 
 /** No edits: nothing to undo and the status is "Saved". */

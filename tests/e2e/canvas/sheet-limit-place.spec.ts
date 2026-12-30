@@ -2,7 +2,8 @@
 // The place of a new node at the sheet limit: every side, the corners, three zooms and many times in a row.
 import { expect, test, type Page } from '@playwright/test';
 import { canvasOf, nodes, byTestId, isOverlapping } from '@tests/e2e/editor/support';
-import { openSheet, panTo, save, type Point } from './sheet-limit-support';
+import type { Point } from '@/common/types/canvas/point';
+import { openSheet, panTo, save } from './sheet-limit-support';
 
 test.use({ locale: 'en-US' });
 

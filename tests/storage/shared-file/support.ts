@@ -11,7 +11,6 @@ export {
   bytesAt,
   cleanup,
   copies,
-  copyNames,
   latin,
   putBytes,
 } from '@tests/storage/other-branch/support';

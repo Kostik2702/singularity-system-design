@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { Point } from '@/common/types/canvas/point';
 import {
   blank,
   canvasOf,
@@ -17,7 +18,6 @@ import {
   type Snapshot,
   undoButton,
   redoButton,
-  type Point,
 } from './support';
 
 test.use({ locale: 'en-US' });

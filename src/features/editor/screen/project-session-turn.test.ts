@@ -6,6 +6,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession, somethingBegun } from './project-session';
+import { sessionState } from './test-support';
 
 function settle() {
   return vi.advanceTimersByTimeAsync(0);
@@ -76,26 +77,22 @@ async function setup({ autosave = true } = {}) {
   };
 }
 
-function state(session: ProjectSession) {
-  return session.getSnapshot();
-}
-
 function openId(session: ProjectSession) {
-  return state(session).session?.schemaId;
+  return sessionState(session).session?.schemaId;
 }
 
 function names(session: ProjectSession) {
-  return state(session).project.manifest.schemas.map((entry) => entry.name);
+  return sessionState(session).project.manifest.schemas.map((entry) => entry.name);
 }
 
 function edit(session: ProjectSession) {
-  return state(session)
+  return sessionState(session)
     .session!.store.getState()
     .dispatch({ type: 'renameSchema', name: 'Edited' });
 }
 
 function unsaved(session: ProjectSession) {
-  return state(session).session!.persistence.hasUnsavedChanges();
+  return sessionState(session).session!.persistence.hasUnsavedChanges();
 }
 
 type Setup = Awaited<ReturnType<typeof setup>>;
@@ -176,7 +173,7 @@ describe('what is confirmed during an operation (FR-3)', () => {
     held.fail(new Error('full'));
     await settle();
     await expect(renamed).resolves.toEqual({ ok: true });
-    expect(state(stage.session).notice?.kind).toBe('delete');
+    expect(sessionState(stage.session).notice?.kind).toBe('delete');
     expect(names(stage.session)).toContain('Beta2');
   });
 });
@@ -211,17 +208,17 @@ describe('the way out goes last (FR-4)', () => {
 
   it('a click on the open one during the deletion of another reads nothing anew', async () => {
     const stage = await setup();
-    const before = state(stage.session).session;
+    const before = sessionState(stage.session).session;
     const read = stage.reads('main');
     const held = stage.holdList();
 
     void stage.session.remove(stage.alpha);
     await settle();
     stage.session.select(stage.main);
-    expect(state(stage.session).isSwitching).toBeFalsy();
+    expect(sessionState(stage.session).isSwitching).toBeFalsy();
     held.release();
     await settle();
-    expect(state(stage.session).session).toBe(before);
+    expect(sessionState(stage.session).session).toBe(before);
     expect(stage.reads('main')).toBe(read);
   });
 
@@ -253,8 +250,8 @@ describe('the way out goes last (FR-4)', () => {
     await settle();
     expect(openId(stage.session)).toBe(stage.main);
     expect(names(stage.session)).toContain('Beta2');
-    expect(state(stage.session)).toMatchObject({ isSwitching: false, isMissed: true });
-    expect(state(stage.session).notice?.kind).toBe('delete');
+    expect(sessionState(stage.session)).toMatchObject({ isSwitching: false, isMissed: true });
+    expect(sessionState(stage.session).notice?.kind).toBe('delete');
   });
 
   it('one chosen after the failure is carried out, while a name is still written', async () => {
@@ -268,7 +265,7 @@ describe('the way out goes last (FR-4)', () => {
 
     held.fail(new Error('full'));
     await settle();
-    expect(state(stage.session).notice?.kind).toBe('delete');
+    expect(sessionState(stage.session).notice?.kind).toBe('delete');
     stage.session.select(stage.gamma);
     list.release();
     await settle();
@@ -298,7 +295,7 @@ describe('the way out goes last (FR-4)', () => {
     held.fail(new Error('broken'));
     await settle();
     expect(openId(stage.session)).toBe(stage.gamma);
-    expect(state(stage.session).notice).toBeNull();
+    expect(sessionState(stage.session).notice).toBeNull();
   });
 
   it.each([
@@ -316,9 +313,9 @@ describe('the way out goes last (FR-4)', () => {
     await settle();
     expect(names(stage.session)).toHaveLength(3);
     expect(openId(stage.session)).toBe(which === 'main' ? stage.alpha : stage.main);
-    expect(state(stage.session).notice).toBeNull();
-    expect(state(stage.session).isSwitching).toBeFalsy();
-    expect(state(stage.session).isMissed).toBeFalsy();
+    expect(sessionState(stage.session).notice).toBeNull();
+    expect(sessionState(stage.session).isSwitching).toBeFalsy();
+    expect(sessionState(stage.session).isMissed).toBeFalsy();
   });
 
   it('the schema being opened, chosen again, is read once (G-32)', async () => {
@@ -354,7 +351,7 @@ describe('the way out goes last (FR-4)', () => {
     const seen: boolean[] = [];
 
     stage.session.subscribe(() => {
-      const isSwitchingNow = state(stage.session).isSwitching === true;
+      const isSwitchingNow = sessionState(stage.session).isSwitching === true;
 
       if (isSwitchingNow !== (seen.at(-1) ?? false)) {
         seen.push(isSwitchingNow);
@@ -404,8 +401,8 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
     });
     sheet.fail(new Error('full'));
     await settle();
-    expect(state(stage.session).leaveQuestion).not.toBeNull();
-    expect(state(stage.session).isBusy).toBe(true);
+    expect(sessionState(stage.session).leaveQuestion).not.toBeNull();
+    expect(sessionState(stage.session).isBusy).toBe(true);
 
     return { stage, list, renamed };
   }
@@ -466,7 +463,7 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
     await expect(renamed).resolves.toMatchObject({ ok: false });
     expect(openId(stage.session)).toBe(stage.main);
     expect(unsaved(stage.session)).toBe(true);
-    expect(state(stage.session).notice?.kind).toBe('rename');
+    expect(sessionState(stage.session).notice?.kind).toBe('rename');
   });
 
   it('a name that failed: "save" still saves, the failure stays said', async () => {
@@ -479,7 +476,7 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
     await settle();
     expect(openId(stage.session)).toBe(stage.main);
     expect(unsaved(stage.session)).toBe(false);
-    expect(state(stage.session).notice?.kind).toBe('rename');
+    expect(sessionState(stage.session).notice?.kind).toBe('rename');
   });
 
   it('a creation is still created, and the way out follows it', async () => {
@@ -539,8 +536,8 @@ describe('something begun after "to the projects" (FR-10)', () => {
     somethingBegun();
     sheet.fail(new Error('full'));
     await settle();
-    expect(state(stage.session).leaveQuestion).toBeNull();
-    expect(state(stage.session).isBusy).toBe(false);
+    expect(sessionState(stage.session).leaveQuestion).toBeNull();
+    expect(sessionState(stage.session).isBusy).toBe(false);
   });
 
   it('a way out that waits its turn is called off too', async () => {
@@ -573,7 +570,7 @@ describe('something begun after "to the projects" (FR-10)', () => {
     });
     sheet.fail(new Error('full'));
     await settle();
-    expect(state(stage.session).leaveQuestion).not.toBeNull();
+    expect(sessionState(stage.session).leaveQuestion).not.toBeNull();
     stage.session.answerLeave('discard');
     somethingBegun();
     list.release();

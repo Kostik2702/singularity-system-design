@@ -5,6 +5,7 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { emptyContractsFile } from '@/model/contracts';
 import { blankSchema } from '@/model/fixtures';
+import { advanceTime } from '@/storage/testing/tasks';
 import { AUTOSAVE_DELAY_MS, createPersistence } from './persistence';
 import { createWriter } from './writer';
 import { WriteFailure } from './fixtures-failure';
@@ -165,10 +166,6 @@ function setup({ isAutosaveOn: autosave = true, phase = 'ready' }: SetupOptions 
   return { ...store, mocks, flag, persistence };
 }
 
-function tick(ms: number) {
-  return vi.advanceTimersByTimeAsync(ms);
-}
-
 beforeEach(() => {
   vi.useFakeTimers();
 });
@@ -181,10 +178,10 @@ describe('autosave writes only the dirty parts, the schema first', () => {
     const { editSchema, mocks, persistence } = setup();
 
     editSchema();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual(['schema']);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(mocks.saveContracts).not.toHaveBeenCalled();
     expect(persistence.status).toBe('saved');
   });
@@ -193,11 +190,11 @@ describe('autosave writes only the dirty parts, the schema first', () => {
     const { editContracts, get, mocks, persistence } = setup();
 
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual(['contracts']);
     expect(mocks.calls[0]!.arg).toBe((get().contracts as { doc: ContractsFile }).doc);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(mocks.saveSchema).not.toHaveBeenCalled();
     expect(persistence.status).toBe('saved');
   });
@@ -207,16 +204,16 @@ describe('autosave writes only the dirty parts, the schema first', () => {
 
     editSchema();
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual(['schema']);
-    await tick(5000);
+    await advanceTime(5000);
     expect(mocks.log).toEqual(['schema']);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(mocks.log).toEqual(['schema', 'contracts']);
     expect(persistence.status).toBe('saving');
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(mocks.maxActive()).toBe(1);
     expect(persistence.status).toBe('saved');
     expect(mocks.log).toEqual(['schema', 'contracts']);
@@ -226,13 +223,13 @@ describe('autosave writes only the dirty parts, the schema first', () => {
     const { editSchema, editContracts, mocks } = setup();
 
     editSchema();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     editContracts();
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(mocks.log).toEqual(['schema', 'contracts']);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(mocks.log).toEqual(['schema', 'contracts']);
   });
 
@@ -240,18 +237,18 @@ describe('autosave writes only the dirty parts, the schema first', () => {
     const { editSchema, editContracts, mocks } = setup();
 
     editSchema();
-    await tick(600);
+    await advanceTime(600);
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS - 1);
+    await advanceTime(AUTOSAVE_DELAY_MS - 1);
     expect(mocks.log).toEqual([]);
-    await tick(1);
+    await advanceTime(1);
     expect(mocks.log).toEqual(['schema']);
   });
 
   it('a clean start writes nothing', async () => {
     const { mocks, persistence } = setup();
 
-    await tick(10_000);
+    await advanceTime(10_000);
     expect(mocks.log).toEqual([]);
     expect(persistence.status).toBe('saved');
     expect(persistence.hasUnsavedChanges()).toBe(false);
@@ -264,11 +261,11 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
 
     editSchema();
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     mocks.fail('disk full: C');
-    await tick(0);
+    await advanceTime(0);
 
     expect(get().hasUnsavedSchema).toBe(false);
     expect(get().hasUnsavedContracts).toBe(true);
@@ -280,7 +277,7 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
     // the next cycle writes the contracts only
     const pending = persistence.save();
 
-    await tick(0);
+    await advanceTime(0);
     expect(mocks.log).toEqual(['schema', 'contracts', 'contracts']);
     mocks.finish();
     await pending;
@@ -294,12 +291,12 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
 
     editSchema();
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     mocks.fail('disk full: S');
-    await tick(0);
+    await advanceTime(0);
     expect(mocks.log).toEqual(['schema', 'contracts']);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
 
     expect(get().hasUnsavedSchema).toBe(true);
     expect(get().hasUnsavedContracts).toBe(false);
@@ -309,7 +306,7 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
 
     const pending = persistence.save();
 
-    await tick(0);
+    await advanceTime(0);
     expect(mocks.log).toEqual(['schema', 'contracts', 'schema']);
     mocks.finish();
     await pending;
@@ -323,11 +320,11 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
 
     editSchema();
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     mocks.fail('S');
-    await tick(0);
+    await advanceTime(0);
     mocks.fail('C');
-    await tick(0);
+    await advanceTime(0);
     expect(persistence.status).toBe('error');
     expect(persistence.lastError?.message).toBe('C');
     expect(persistence.hasUnsavedChanges()).toBe(true);
@@ -347,7 +344,7 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
     });
 
     store.editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     expect(persistence.status).toBe('error');
     expect(persistence.lastError?.message).toBe('sync C');
     expect(store.get().hasUnsavedContracts).toBe(true);
@@ -359,15 +356,15 @@ describe('the part is saved by revision, not by reference (К-08)', () => {
     const { editSchema, sweepSchema, marked, get, mocks, persistence } = setup();
 
     editSchema();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     sweepSchema();
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(marked).toEqual(['schema']);
     expect(get().hasUnsavedSchema).toBe(false);
     expect(persistence.status).toBe('saved');
     expect(persistence.hasUnsavedChanges()).toBe(false);
-    await tick(10 * AUTOSAVE_DELAY_MS);
+    await advanceTime(10 * AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual(['schema']);
   });
 
@@ -375,14 +372,14 @@ describe('the part is saved by revision, not by reference (К-08)', () => {
     const { editContracts, sweepContracts, marked, mocks, persistence } = setup();
 
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     sweepContracts();
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(marked).toEqual(['contracts']);
     expect(persistence.status).toBe('saved');
     expect(persistence.hasSettledContracts()).toBe(true);
-    await tick(10 * AUTOSAVE_DELAY_MS);
+    await advanceTime(10 * AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual(['contracts']);
   });
 
@@ -391,7 +388,7 @@ describe('the part is saved by revision, not by reference (К-08)', () => {
 
     sweepSchema();
     sweepContracts();
-    await tick(10 * AUTOSAVE_DELAY_MS);
+    await advanceTime(10 * AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual([]);
     expect(persistence.status).toBe('saved');
   });
@@ -402,17 +399,17 @@ describe('an edit during the write of a part (diskStale)', () => {
     const { editSchema, get, mocks, persistence } = setup();
 
     editSchema('first');
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     editSchema('second');
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(get().hasUnsavedSchema).toBe(true);
     expect(persistence.hasUnsavedChanges()).toBe(true);
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual(['schema', 'schema']);
     expect((mocks.calls[1]!.arg as SchemaFile).name).toBe('second');
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(persistence.status).toBe('saved');
   });
 
@@ -420,16 +417,16 @@ describe('an edit during the write of a part (diskStale)', () => {
     const { editContracts, get, mocks, persistence } = setup();
 
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     editContracts();
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(get().hasUnsavedContracts).toBe(true);
     expect(persistence.hasSettledContracts()).toBe(false);
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual(['contracts', 'contracts']);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(persistence.status).toBe('saved');
     expect(persistence.hasSettledContracts()).toBe(true);
   });
@@ -438,14 +435,14 @@ describe('an edit during the write of a part (diskStale)', () => {
     const { editContracts, set, mocks, persistence } = setup();
 
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     // the history position is back at the saved one: clean, with an older revision
     set({ hasUnsavedContracts: false, contractsRevision: 0 });
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(persistence.hasUnsavedChanges()).toBe(true);
     expect(persistence.hasSettledContracts()).toBe(false);
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual(['contracts', 'contracts']);
   });
 
@@ -454,14 +451,14 @@ describe('an edit during the write of a part (diskStale)', () => {
 
     editSchema();
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     editSchema();
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(persistence.hasUnsavedChanges()).toBe(true);
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual(['schema', 'contracts', 'schema']);
   });
 
@@ -469,7 +466,7 @@ describe('an edit during the write of a part (diskStale)', () => {
     const { editSchema, set, mocks, persistence } = setup();
 
     editSchema();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     set({
       schema: blankSchema({ name: 'loaded' }),
       hasUnsavedSchema: false,
@@ -477,7 +474,7 @@ describe('an edit during the write of a part (diskStale)', () => {
       schemaEpoch: 1,
     });
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(persistence.hasUnsavedChanges()).toBe(false);
     expect(persistence.status).toBe('saved');
   });
@@ -490,7 +487,7 @@ describe('a document that is not ready is never written', () => {
       const { set, mocks, persistence } = setup({ isAutosaveOn: true, phase: kind });
 
       set({ hasUnsavedContracts: true, contractsRevision: 1 });
-      await tick(10 * AUTOSAVE_DELAY_MS);
+      await advanceTime(10 * AUTOSAVE_DELAY_MS);
       await persistence.save();
       await persistence.flush();
       expect(await persistence.saveAll()).toBe(true);
@@ -507,10 +504,10 @@ describe('a document that is not ready is never written', () => {
 
     set({ hasUnsavedContracts: true });
     editSchema();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual(['schema']);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(mocks.log).toEqual(['schema']);
   });
 
@@ -519,10 +516,10 @@ describe('a document that is not ready is never written', () => {
 
     editSchema();
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     setPhase('blocked');
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(mocks.log).toEqual(['schema']);
     expect(persistence.status).toBe('saved');
   });
@@ -531,13 +528,13 @@ describe('a document that is not ready is never written', () => {
     const { editContracts, setPhase, marked, mocks, persistence } = setup();
 
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     setPhase('unloaded');
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(marked).toEqual([]);
     expect(persistence.hasUnsavedChanges()).toBe(false);
-    await tick(10 * AUTOSAVE_DELAY_MS);
+    await advanceTime(10 * AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual(['contracts']);
   });
 });
@@ -549,11 +546,11 @@ describe('contractsSettled', () => {
     expect(persistence.hasSettledContracts()).toBe(true);
     editContracts();
     expect(persistence.hasSettledContracts()).toBe(false);
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     expect(persistence.status).toBe('saving');
     expect(persistence.hasSettledContracts()).toBe(false);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(persistence.hasSettledContracts()).toBe(true);
   });
 
@@ -561,16 +558,16 @@ describe('contractsSettled', () => {
     const { editContracts, set, mocks, persistence } = setup();
 
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     set({ hasUnsavedContracts: false, contractsRevision: 0 });
     expect(persistence.hasSettledContracts()).toBe(false);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     // the written document is not the one the store holds now: written again, settled after that
     expect(persistence.hasSettledContracts()).toBe(false);
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(persistence.hasSettledContracts()).toBe(true);
   });
 
@@ -586,7 +583,7 @@ describe('contractsSettled', () => {
 
     editSchema();
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual(['schema']);
     expect(persistence.hasSettledContracts()).toBe(false);
   });
@@ -595,9 +592,9 @@ describe('contractsSettled', () => {
     const { editContracts, mocks, persistence } = setup();
 
     editContracts();
-    await tick(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     mocks.fail('x');
-    await tick(0);
+    await advanceTime(0);
     expect(persistence.hasSettledContracts()).toBe(false);
   });
 });
@@ -608,14 +605,14 @@ describe('save, flush, saveAll and close cover both parts', () => {
 
     editSchema();
     editContracts();
-    await tick(10 * AUTOSAVE_DELAY_MS);
+    await advanceTime(10 * AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual([]);
     expect(persistence.status).toBe('dirty');
     const pending = persistence.save();
 
-    await tick(0);
+    await advanceTime(0);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     mocks.finish();
     await pending;
     expect(mocks.log).toEqual(['schema', 'contracts']);
@@ -628,7 +625,7 @@ describe('save, flush, saveAll and close cover both parts', () => {
     editContracts();
     const pending = persistence.save();
 
-    await tick(0);
+    await advanceTime(0);
     mocks.finish();
     await pending;
     expect(mocks.log).toEqual(['contracts']);
@@ -644,12 +641,12 @@ describe('save, flush, saveAll and close cover both parts', () => {
     void persistence.flush().then(() => {
       isFlushed = true;
     });
-    await tick(0);
+    await advanceTime(0);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(isFlushed).toBe(false);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     expect(isFlushed).toBe(true);
     expect(mocks.log).toEqual(['schema', 'contracts']);
   });
@@ -670,9 +667,9 @@ describe('save, flush, saveAll and close cover both parts', () => {
     editContracts();
     const pending = persistence.saveAll();
 
-    await tick(0);
+    await advanceTime(0);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     mocks.finish();
     await expect(pending).resolves.toBe(true);
     expect(mocks.log).toEqual(['schema', 'contracts']);
@@ -685,9 +682,9 @@ describe('save, flush, saveAll and close cover both parts', () => {
     editContracts();
     const pending = persistence.saveAll();
 
-    await tick(0);
+    await advanceTime(0);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     mocks.fail('C');
     await expect(pending).resolves.toBe(false);
     expect(persistence.lastError?.message).toBe('C');
@@ -700,9 +697,9 @@ describe('save, flush, saveAll and close cover both parts', () => {
     editContracts();
     const closing = persistence.close();
 
-    await tick(0);
+    await advanceTime(0);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     mocks.finish();
     await expect(closing).resolves.toEqual({ ok: true });
     expect(mocks.log).toEqual(['schema', 'contracts']);
@@ -715,9 +712,9 @@ describe('save, flush, saveAll and close cover both parts', () => {
     editContracts();
     const closing = persistence.close();
 
-    await tick(0);
+    await advanceTime(0);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     mocks.fail('C failed');
     const result = await closing;
 
@@ -733,9 +730,9 @@ describe('save, flush, saveAll and close cover both parts', () => {
     editContracts();
     const closing = persistence.close();
 
-    await tick(0);
+    await advanceTime(0);
     mocks.fail('S failed');
-    await tick(0);
+    await advanceTime(0);
     mocks.finish();
     const result = await closing;
 
@@ -748,7 +745,7 @@ describe('save, flush, saveAll and close cover both parts', () => {
 
     await persistence.close();
     editContracts();
-    await tick(10 * AUTOSAVE_DELAY_MS);
+    await advanceTime(10 * AUTOSAVE_DELAY_MS);
     expect(mocks.log).toEqual([]);
   });
 });
@@ -783,7 +780,7 @@ describe('writer cycle', () => {
     store.editContracts();
     writer.start(afterWrite);
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     mocks.fail('C');
     await expect(writer.inFlight).resolves.toBe(false);
     expect(afterWrite).toHaveBeenCalledTimes(1);
@@ -805,7 +802,7 @@ describe('writer cycle', () => {
     writer.start(() => undefined);
     store.editSchema();
     mocks.finish();
-    await tick(0);
+    await advanceTime(0);
     store.editContracts();
     mocks.finish();
     await writer.inFlight;
@@ -830,7 +827,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     const saving = persistence.save();
 
     for (;;) {
-      await tick(0);
+      await advanceTime(0);
 
       if (!mocks.next()) {
         return saving;
@@ -844,7 +841,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
   async function alone({ persistence, mocks }: Setup, { isSaved: ok, during }: AloneOptions) {
     const bringing = persistence.bringContracts();
 
-    await tick(0);
+    await advanceTime(0);
     expect(mocks.next().part).toBe('contracts');
     during?.();
 
@@ -854,7 +851,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
       mocks.fail('no space');
     }
 
-    await tick(0);
+    await advanceTime(0);
     await bringing;
   }
 
@@ -976,7 +973,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     stage.editContracts();
     const saving = stage.persistence.save();
 
-    await tick(0);
+    await advanceTime(0);
     stage.editSchema();
     stage.mocks.fail('no space');
     await saving;
@@ -990,7 +987,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     await saveRefused(stage);
     const saving = stage.persistence.save();
 
-    await tick(0);
+    await advanceTime(0);
     stage.mocks.finish();
     await saving;
     expect(stage.persistence.lastError).toBeNull();
@@ -1031,9 +1028,9 @@ describe('which write the standing error speaks of (SSD-938)', () => {
   ) {
     const saving = persistence.save();
 
-    await tick(0);
+    await advanceTime(0);
     mocks.fail(sheet);
-    await tick(0);
+    await advanceTime(0);
     mocks.fail(contracts);
     await saving;
   }
@@ -1070,7 +1067,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     stage.editSchema();
     const saving = stage.persistence.save();
 
-    await tick(0);
+    await advanceTime(0);
     stage.mocks.fail('sheet');
     await saving;
     await alone(stage, { isSaved: false });
@@ -1097,7 +1094,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     await saveRefused(stage);
     const saving = stage.persistence.save();
 
-    await tick(0);
+    await advanceTime(0);
     stage.mocks.finish();
     await saving;
     expect(stage.persistence.failure).toBeNull();

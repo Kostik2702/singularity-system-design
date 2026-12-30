@@ -11,15 +11,16 @@ import {
   writtenFiles,
 } from '@tests/e2e/export/support';
 import { chooseTheme, closeSettings, expectTheme, openSettings } from '@tests/e2e/projects/support';
-import { nodeElement, toScreen, type Point } from './sheet-limit-support';
+import type { Point } from '@/common/types/canvas/point';
+import type { ThemeChoice } from '@tests/e2e/shared/types';
+import { nodeElement, toScreen } from './sheet-limit-support';
 
 const SCALE = 2;
 
 test.use({ locale: 'en-US', deviceScaleFactor: SCALE });
 test.describe.configure({ timeout: 90_000 });
 
-type Theme = 'dark' | 'light';
-const PAIRS: readonly (readonly [theme: Theme, palette: Theme])[] = [
+const PAIRS: readonly (readonly [theme: ThemeChoice, palette: ThemeChoice])[] = [
   ['dark', 'dark'],
   ['dark', 'light'],
   ['light', 'dark'],
@@ -74,7 +75,7 @@ function sheetText({ isFar }: { isFar: boolean }): string {
 
 async function openSheet(
   page: Page,
-  theme: Theme,
+  theme: ThemeChoice,
   { isFar = false }: { isFar?: boolean } = {},
 ): Promise<void> {
   await seedProjects(page, [
@@ -103,7 +104,7 @@ async function openSheet(
   await expect(byTestId(page, 'zoom-level')).toHaveText('100%');
 }
 
-async function force(page: Page, theme: Theme, palette: Theme): Promise<void> {
+async function force(page: Page, theme: ThemeChoice, palette: ThemeChoice): Promise<void> {
   await page.emulateMedia({ forcedColors: 'active', colorScheme: palette });
   expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
   await expectTheme(page, theme);
@@ -681,7 +682,7 @@ async function picture(page: Page, format: Format): Promise<number[]> {
 async function normalThenForced(
   page: Page,
   format: Format,
-  { theme, palette }: { theme: Theme; palette: Theme },
+  { theme, palette }: { theme: ThemeChoice; palette: ThemeChoice },
 ) {
   await page.emulateMedia({ forcedColors: 'none', colorScheme: palette });
   await expectTheme(page, theme);
@@ -700,7 +701,7 @@ test.describe('S-5 картинка листа не зависит от режи
   // the export window is driven by a helper that knows the Russian labels
   test.use({ locale: 'ru-RU', deviceScaleFactor: 1 });
 
-  const open = async (page: Page, theme: Theme, { isFar = false } = {}) => {
+  const open = async (page: Page, theme: ThemeChoice, { isFar = false } = {}) => {
     await page.emulateMedia({ colorScheme: theme });
     await seedProjects(page, [
       {

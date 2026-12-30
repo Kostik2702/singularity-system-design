@@ -8,19 +8,13 @@ import { serializeContracts } from '@/storage/serialization';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { makeOldDate } from '@/storage/testing/clock';
+import { nextTask } from '@/storage/testing/tasks';
 import { createProjectSession } from './project-session';
 
 // The order in which operations that start in ONE task reach the queue of the project is part of its contract:
 // the lazy part of the session must not put a step of its own before the queueing. Real session, real queue,
 // real storage; the journal of the storage is what is compared.
-
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
-function settleAll() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
 
 function http(id: string) {
   return { id, form: 'http', method: 'GET', path: '/x' };
@@ -29,12 +23,16 @@ function http(id: string) {
 async function createWorld(options: { contracts?: ContractsFile | string } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
-    await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
   );
-  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now }));
+  const first = unwrap(
+    await createSchema({ adapter: storage, project }, 'Alpha', { now: makeOldDate }),
+  );
 
   project = first.project;
-  const second = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now }));
+  const second = unwrap(
+    await createSchema({ adapter: storage, project }, 'Beta', { now: makeOldDate }),
+  );
 
   project = second.project;
   const alphaId = first.schema.id;
@@ -52,7 +50,7 @@ async function createWorld(options: { contracts?: ContractsFile | string } = {})
     },
   });
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: makeOldDate }));
   const entry = project.manifest.schemas[0]!;
   const contractsPath = storage.join(project.dir, contractsFileOf(entry.file));
   const schemaPath = storage.join(project.dir, entry.file);
@@ -75,7 +73,7 @@ async function createWorld(options: { contracts?: ContractsFile | string } = {})
   });
 
   session.start();
-  await settleAll();
+  await nextTask();
   const open = () => session.getSnapshot().session!;
   const mark = storage.log.length;
 

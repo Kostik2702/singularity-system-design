@@ -24,7 +24,10 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { ProjectOpError } from '@/features/editor/screen/errors';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
-import { docOf, http, settleAll } from '@tests/editor/session-contracts/support';
+import { docOf, http } from '@tests/editor/session-contracts/support';
+import { nextTask } from '@/storage/testing/tasks';
+import type { StampBackend } from './support';
+import { addHttpContract } from './support';
 
 // every copy, with or without the -N suffix of a clash
 const BACKUP = /\.bak\.json$/;
@@ -43,9 +46,7 @@ afterEach(async () => {
   }
 });
 
-type Backend = 'memory' | 'disk';
-
-async function rootOf(kind: Backend): Promise<{ inner: StorageAdapter; root: string }> {
+async function rootOf(kind: StampBackend): Promise<{ inner: StorageAdapter; root: string }> {
   if (kind === 'memory') {
     return { inner: new MemoryStorage(), root: '' };
   }
@@ -57,7 +58,7 @@ async function rootOf(kind: Backend): Promise<{ inner: StorageAdapter; root: str
   return { inner: new NodeFsAdapter(), root };
 }
 
-async function createWorld(kind: Backend, contracts: ContractsFile | string | null) {
+async function createWorld(kind: StampBackend, contracts: ContractsFile | string | null) {
   const { inner, root } = await rootOf(kind);
   const storage = new ScriptedStorage(inner);
   let project: Project = unwrap(
@@ -110,7 +111,7 @@ async function createWorld(kind: Backend, contracts: ContractsFile | string | nu
     });
 
     session.start();
-    await settleAll();
+    await nextTask();
 
     for (let i = 0; i < 400 && session.getSnapshot().session === null; i++) {
       await new Promise((resolve) => setTimeout(resolve, 5));
@@ -132,15 +133,6 @@ async function createWorld(kind: Backend, contracts: ContractsFile | string | nu
     failContracts,
     openSession,
   };
-}
-
-function addContract(
-  open: () => { store: { getState(): { dispatch(action: unknown): void } } },
-  id: string,
-) {
-  open()
-    .store.getState()
-    .dispatch({ type: 'addContract', edgeId: 'e1', contract: http(id) });
 }
 
 function appearedText(id: string) {
@@ -455,7 +447,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const appeared = appearedText(world.alphaId);
 
       await world.storage.inner.writeText(world.contractsPath, appeared);
-      addContract(session.open, 'n1');
+      addHttpContract(session.open, 'n1');
       world.failContracts();
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeInstanceOf(ProjectOpError);
@@ -482,7 +474,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const originalText = appearedText(world.alphaId);
 
       await world.storage.inner.writeText(world.contractsPath, originalText);
-      addContract(session.open, 'n1');
+      addHttpContract(session.open, 'n1');
       world.failContracts();
       await session.open().persistence.save();
       const [first] = await world.backups();
@@ -550,7 +542,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
       await session.open().contracts.enter();
       await world.storage.inner.writeText(world.contractsPath, appearedText(world.alphaId));
-      addContract(session.open, 'n1');
+      addHttpContract(session.open, 'n1');
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeNull();
       const copies = await world.backups();

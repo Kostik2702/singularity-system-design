@@ -8,8 +8,10 @@ import {
   openWorld,
   QUEUE_WORLD,
 } from '@tests/e2e/contracts/support/world';
+import type { Point } from '@/common/types/canvas/point';
+import type { SchemaListEntry, SchemaFilePaths } from '@tests/e2e/shared/types';
+import { buttonNamed, diagramNameField, alertOf } from '@tests/e2e/shared/locators';
 import {
-  alerts,
   createSchema,
   expectState,
   FIRST_SCHEMA,
@@ -42,25 +44,12 @@ const MESSAGE = {
   direction: 'forward',
 };
 
-interface Paths {
-  contractsPath: string;
-  schemaPath: string;
-}
-
 function apart(page: Page) {
   return page.getByRole('dialog', { name: TITLE });
 }
 
 function bar(page: Page) {
   return page.getByRole('status').filter({ hasText: 'will be gone if you leave without saving' });
-}
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true });
-}
-
-function nameField(page: Page) {
-  return page.getByRole('textbox', { name: 'Diagram name' });
 }
 
 function inspectorName(page: Page) {
@@ -79,21 +68,16 @@ async function center(page: Page, name: string) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-function manifestOf(paths: Paths) {
+function manifestOf(paths: SchemaFilePaths) {
   return paths.contractsPath.replace(/\/schemas\/.*$/, '/project.json');
 }
 
-interface Entry {
-  id: string;
-  name: string;
-  file: string;
+async function entries(page: Page, paths: SchemaFilePaths) {
+  return (JSON.parse((await fileText(page, manifestOf(paths)))!) as { schemas: SchemaListEntry[] })
+    .schemas;
 }
 
-async function entries(page: Page, paths: Paths) {
-  return (JSON.parse((await fileText(page, manifestOf(paths)))!) as { schemas: Entry[] }).schemas;
-}
-
-async function placeOf(page: Page, paths: Paths, id = 'n_o') {
+async function placeOf(page: Page, paths: SchemaFilePaths, id = 'n_o') {
   return (
     JSON.parse((await fileText(page, paths.schemaPath))!) as {
       layout: { nodes: Record<string, { x: number; y: number }> };
@@ -105,7 +89,7 @@ async function placeOf(page: Page, paths: Paths, id = 'n_o') {
 async function start(
   page: Page,
   { isAutosaveOn = true }: { isAutosaveOn?: boolean } = {},
-): Promise<Paths> {
+): Promise<SchemaFilePaths> {
   await catchStorageMaps(page);
   await page.addInitScript(() => {
     for (const type of ['pointerup', 'mouseup']) {
@@ -166,12 +150,14 @@ async function start(
   return { contractsPath, schemaPath: contractsPath.replace(/\.contracts\.json$/, '.json') };
 }
 
-function startManual(page: Page): Promise<Paths> {
+function startManual(page: Page): Promise<SchemaFilePaths> {
   return start(page, { isAutosaveOn: false });
 }
 
-async function takeOut(page: Page, paths: Paths): Promise<void> {
-  const raw = JSON.parse((await fileText(page, manifestOf(paths)))!) as { schemas: Entry[] };
+async function takeOut(page: Page, paths: SchemaFilePaths): Promise<void> {
+  const raw = JSON.parse((await fileText(page, manifestOf(paths)))!) as {
+    schemas: SchemaListEntry[];
+  };
   const schemas = raw.schemas.filter((entry) => !paths.schemaPath.endsWith(entry.file));
 
   expect(schemas).toHaveLength(raw.schemas.length - 1);
@@ -206,7 +192,7 @@ async function nudge(page: Page, slow = 0): Promise<void> {
   await page.keyboard.press('ArrowRight');
 }
 
-async function writtenAndQuiet(page: Page, paths: Paths): Promise<void> {
+async function writtenAndQuiet(page: Page, paths: SchemaFilePaths): Promise<void> {
   await setDelay(page, 0);
   await expect.poll(() => isFileLive(page, paths.schemaPath), { timeout: 15_000 }).toBe(true);
   await expect.poll(async () => (await entries(page, paths)).length, { timeout: 15_000 }).toBe(2);
@@ -236,7 +222,7 @@ async function comes(page: Page): Promise<number> {
 }
 
 async function keep(page: Page) {
-  await button(page, 'Keep').click();
+  await buttonNamed(page, 'Keep').click();
   await expect(apart(page)).toHaveCount(0);
 }
 
@@ -245,7 +231,7 @@ async function learn(page: Page, name = 'Shipping'): Promise<void> {
   const row = byTestId(page, 'schema-item').filter({ hasNotText: FIRST_SCHEMA });
 
   await row.getByRole('button', { name: 'Rename' }).click();
-  await nameField(page).fill(name);
+  await diagramNameField(page).fill(name);
   await page.keyboard.press('Enter');
   await expect(schemaItem(page, name)).toHaveCount(1);
   await expect(bar(page)).toHaveCount(1);
@@ -262,17 +248,13 @@ function focused(page: Page) {
   });
 }
 
-interface Spot {
-  x: number;
-  y: number;
-}
 interface Row {
   what: string;
   start(page: Page): Promise<unknown>;
   end(page: Page): Promise<unknown>;
 }
 
-async function drag(page: Page, from: Spot, by: Spot) {
+async function drag(page: Page, from: Point, by: Point) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 6 });
@@ -295,7 +277,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       what: 'тянет узел',
       start: async (page) => {
         kept.from = await center(page, 'Inventory');
-        await drag(page, kept.from as Spot, { x: 72, y: 48 });
+        await drag(page, kept.from as Point, { x: 72, y: 48 });
       },
       end: async (page) => {
         await page.mouse.up();
@@ -397,7 +379,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       what: 'открыл поле названия другой схемы',
       start: async (page) => {
         await schemaItem(page, OTHER).getByRole('button', { name: 'Rename' }).click();
-        await expect(nameField(page)).toBeFocused();
+        await expect(diagramNameField(page)).toBeFocused();
       },
       end: async (page) => {
         await page.keyboard.press('Escape');
@@ -430,7 +412,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
         await expect(page.getByRole('dialog')).toHaveCount(1);
       },
       end: async (page) => {
-        await button(page, 'Cancel').click();
+        await buttonNamed(page, 'Cancel').click();
         await expect(schemaItem(page, OTHER)).toHaveCount(1);
       },
     },
@@ -487,7 +469,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       await comes(page);
       await keep(page);
       await expectState(page, 'saved', 15_000);
-      await expect(alerts(page)).toHaveCount(0);
+      await expect(alertOf(page)).toHaveCount(0);
       expect((await entries(page, paths)).map((entry) => entry.name).sort()).toEqual(
         [OTHER, FIRST_SCHEMA].sort(),
       );
@@ -500,7 +482,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
     await clickEdge(page, 'e_oq');
     await enterContracts(page);
     await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
-    await button(page, 'Edit').click();
+    await buttonNamed(page, 'Edit').click();
     const field = page.getByRole('textbox', { name: 'Message name', exact: true }).first();
 
     await takeOut(page, paths);
@@ -514,7 +496,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
     await writtenAndQuiet(page, paths);
     await expect(field).toBeFocused();
     await expect(field).toHaveValue('Order created v2 next');
-    await button(page, 'Back to list').click();
+    await buttonNamed(page, 'Back to list').click();
     await comes(page);
     await expect(apart(page)).not.toContainText('contracts were not restored');
     await keep(page);
@@ -605,9 +587,9 @@ test.describe('S-25: границы помехи', () => {
     await typeName(page, ' two');
     await writtenAndQuiet(page, paths);
     await byTestId(page, 'create-schema').click();
-    await expect(nameField(page)).toBeFocused();
+    await expect(diagramNameField(page)).toBeFocused();
     await writtenAndQuiet(page, paths);
-    await expect(nameField(page)).toBeFocused();
+    await expect(diagramNameField(page)).toBeFocused();
     await page.keyboard.press('Escape');
     await comes(page);
   });
@@ -624,7 +606,7 @@ test.describe('S-25: границы помехи', () => {
 });
 
 interface Closing {
-  paths: Paths;
+  paths: SchemaFilePaths;
   place: string;
   how: string;
 }
@@ -675,7 +657,7 @@ async function closeWindow(page: Page, how: string): Promise<void> {
   if (how === 'Esc') {
     await page.keyboard.press('Escape');
   } else if (how === '«Оставить»') {
-    await button(page, 'Keep').click();
+    await buttonNamed(page, 'Keep').click();
   } else {
     await page.mouse.click(5, 450);
   }
@@ -692,7 +674,7 @@ test.describe('S-26: закрытие ничего не меняет и возв
       const before = await placeOf(page, paths);
       const was = await bringWindowFrom(page, { paths, place, how });
 
-      await expect(button(page, 'Keep')).toBeFocused();
+      await expect(buttonNamed(page, 'Keep')).toBeFocused();
       await expectFocusTrapped(page);
       const files = [paths.schemaPath, paths.contractsPath, manifestOf(paths)];
       const read = () => Promise.all(files.map((file) => fileText(page, file)));
@@ -766,7 +748,7 @@ async function repeatKey(page: Page, key: string): Promise<void> {
 
 // The window stays away while the key repeats (the input is not quiet), so the end of the repeats brings it under a
 // held key. They run until the write has restored the removed schema, which queues the window, and 15 more.
-async function repeatUntilWindow(page: Page, key: string, paths: Paths): Promise<void> {
+async function repeatUntilWindow(page: Page, key: string, paths: SchemaFilePaths): Promise<void> {
   let after = 0;
 
   for (let i = 0; i < 300 && after < 15; i += 1) {
@@ -812,7 +794,7 @@ test.describe('SSD-921: окно, появившееся под зажатой �
       await page.keyboard.down(key);
       await repeatUntilWindow(page, key, paths);
 
-      await expect(button(page, 'Keep')).toBeFocused();
+      await expect(buttonNamed(page, 'Keep')).toBeFocused();
       // Control: the repeats and the release really reach the button of the window.
       await countKeyEvents(page);
 
@@ -846,9 +828,9 @@ interface Twin {
   text: string | null;
 }
 
-async function makeTwin(page: Page, paths: Paths): Promise<Twin> {
+async function makeTwin(page: Page, paths: SchemaFilePaths): Promise<Twin> {
   await schemaItem(page, OTHER).getByRole('button', { name: 'Rename' }).click();
-  await nameField(page).fill(FIRST_SCHEMA);
+  await diagramNameField(page).fill(FIRST_SCHEMA);
   await page.keyboard.press('Enter');
   await expect(schemaItem(page, FIRST_SCHEMA)).toHaveCount(2);
   const twin = (await entries(page, paths)).find(
@@ -866,7 +848,7 @@ async function expectDeleteQuestion(page: Page): Promise<void> {
   await expect(question).toContainText('2 of 2');
 }
 
-async function expectOnlyTwinLeft(page: Page, paths: Paths, twin: Twin): Promise<void> {
+async function expectOnlyTwinLeft(page: Page, paths: SchemaFilePaths, twin: Twin): Promise<void> {
   await expect(schemaItem(page, FIRST_SCHEMA)).toHaveCount(1);
   await expect.poll(() => fileText(page, paths.schemaPath)).toBeNull();
   expect((await entries(page, paths)).map((entry) => entry.id)).toEqual([twin.id]);
@@ -885,7 +867,7 @@ test('S-28: «Удалить схему» спрашивает и удаляет
   await expect(apart(page)).toHaveCount(0);
   await expectDeleteQuestion(page);
   expect(await isFileLive(page, paths.schemaPath)).toBe(true);
-  await button(page, 'Delete').click();
+  await buttonNamed(page, 'Delete').click();
   await expectOnlyTwinLeft(page, paths, twin);
   // the focus is on the row that stayed, and that schema is open
   await expect.poll(() => focused(page)).toBe('row true');
@@ -929,7 +911,7 @@ test('S-33: сеть не отдала код окна: тот же текст �
   await takeOut(page, paths);
   await learn(page);
   // The button of the strip does not depend on the code of the window.
-  await expect(button(page, 'Save diagram')).toBeVisible();
+  await expect(buttonNamed(page, 'Save diagram')).toBeVisible();
   await nudge(page);
   const text = page.getByRole('status').filter({ hasText: 'saved as a separate diagram' });
 
@@ -1019,7 +1001,7 @@ test('окно и полоса при 960 на 600: кнопки видны, с�
   await takeOut(page, paths);
   await learn(page);
   const inView = async (name: string) => {
-    const box = (await button(page, name).boundingBox())!;
+    const box = (await buttonNamed(page, name).boundingBox())!;
 
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.y).toBeGreaterThanOrEqual(0);

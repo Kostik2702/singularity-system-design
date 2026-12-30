@@ -18,12 +18,9 @@ import {
   theirs,
 } from '@tests/storage/other-branch/support';
 import { schemaOf, toJsonText } from '@tests/storage/stale-project/support';
+import { waitUntil } from '@tests/editor/stale-project/stage';
 
 afterEach(cleanup);
-
-function until(check: () => void | Promise<void>) {
-  return vi.waitFor(check, { timeout: 5000, interval: 10 });
-}
 
 const SHEET_2 = 'schemas/billing-2.json';
 const PLACE_2 = 'schemas/billing-2.contracts.json';
@@ -50,7 +47,7 @@ describe.each(KINDS)('%s', (kind) => {
     });
 
     session.start();
-    await until(() => expect(session.getSnapshot().session?.schemaId).toBe(SCHEMA_F.id));
+    await waitUntil(() => expect(session.getSnapshot().session?.schemaId).toBe(SCHEMA_F.id));
     const open = () => session.getSnapshot().session!;
 
     await open().contracts.enter();

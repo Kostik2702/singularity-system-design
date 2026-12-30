@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { Language } from '@/common/types/i18n/languages';
 import {
   LANGUAGES,
   PERSIST_URL,
@@ -23,7 +24,6 @@ import {
   themeAttribute,
   themeGroup,
   byTestId,
-  type Language,
 } from './support';
 
 async function expectProjectsIn(page: Page, pageLanguage: Language): Promise<void> {

@@ -7,11 +7,11 @@ import { REDO, rows, UNDO } from '@tests/fixtures/contracts/two-files';
 import {
   AUTH_WORLD,
   enterContracts,
-  http,
   openWorld,
   selectEdge,
   setTheme,
 } from '@tests/e2e/contracts/support/world';
+import { createHttpEntry } from '@/model/fixtures-contracts';
 import { nodeByName, nodes, selectNode, setName } from './support';
 
 test.use({ locale: 'en-US' });
@@ -81,7 +81,9 @@ const SCHEMA: View = {
 };
 const CONTRACTS: View = {
   async make(page, count) {
-    const contracts = ['A', 'B', 'C', 'D'].map((id) => http(id, { title: id, path: `/${id}` }));
+    const contracts = ['A', 'B', 'C', 'D'].map((id) =>
+      createHttpEntry(id, { title: id, path: `/${id}` }),
+    );
 
     await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: contracts } });
     await selectEdge(page, 'Web App', 'Auth Service');

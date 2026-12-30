@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaGraph } from '@/common/types/model/contracts/selection';
 import { queueMessages } from '@/model/contracts';
+import type { RawRecord } from '@/common/types/shared/raw-record';
 
-type Raw = Record<string, unknown>;
 const graph = {
   nodes: [
     { id: 'a', type: 'service', name: 'a' },
@@ -20,11 +20,11 @@ const graph = {
   ],
 } as unknown as SchemaGraph;
 
-function field(id: string, extra: Raw = {}): Raw {
+function field(id: string, extra: RawRecord = {}): RawRecord {
   return { id, name: 'id', type: 'string', ...extra };
 }
 
-function message(id: string, direction: string, payload: Raw[]): Raw {
+function message(id: string, direction: string, payload: RawRecord[]): RawRecord {
   return {
     id,
     form: 'async',
@@ -37,7 +37,7 @@ function message(id: string, direction: string, payload: Raw[]): Raw {
 }
 
 /** a publishes, b reads, c publishes; every part id differs per copy; `extra` is added to the part by copy letter. */
-function three(extra: (path: string) => Raw): ContractsFile {
+function three(extra: (path: string) => RawRecord): ContractsFile {
   return {
     version: 1,
     schema: 'sch',

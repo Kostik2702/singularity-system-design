@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18next from 'i18next';
+import type { Language } from '@/common/types/i18n/languages';
 
-type Language = 'en' | 'ru' | 'uk';
 const TITLE: Record<Language, string> = { en: 'Contracts', ru: 'Контракты', uk: 'Контракти' };
 const LANGUAGES: Language[] = ['en', 'ru', 'uk'];
 

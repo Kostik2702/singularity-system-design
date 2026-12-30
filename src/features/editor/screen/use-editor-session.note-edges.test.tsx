@@ -5,13 +5,10 @@ import type { Project } from '@/common/types/storage/project';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { serializeSchema } from '@/storage/serialization';
 import { createProject, createSchema, loadSchema, saveSchema } from '@/storage/projects';
+import { makeOldDate } from '@/storage/testing/clock';
 import { useEditorSession } from './use-editor-session';
 
 afterEach(cleanup);
-
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
 
 /** a, b take edges; n is a note. Three edges are at the note (in, out, loop), two are not. */
 function withNoteEdges(base: SchemaFile): SchemaFile {
@@ -58,14 +55,14 @@ function expectedClean(base: SchemaFile): SchemaFile {
 
 async function setup(prepare: (base: SchemaFile) => SchemaFile, autosave = false) {
   const storage = new MemoryStorage();
-  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now });
+  const created = await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate });
 
   if (!created.ok) {
     throw new Error('setup');
   }
 
   const made = await createSchema({ adapter: storage, project: created.value }, 'Alpha', {
-    now,
+    now: makeOldDate,
   });
 
   if (!made.ok) {
@@ -74,7 +71,7 @@ async function setup(prepare: (base: SchemaFile) => SchemaFile, autosave = false
 
   const prepared = prepare(made.value.schema);
   const saved = await saveSchema({ adapter: storage, project: made.value.project }, prepared, {
-    now,
+    now: makeOldDate,
   });
 
   if (!saved.ok) {

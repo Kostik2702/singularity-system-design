@@ -16,36 +16,23 @@ import {
 } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { makeOldDate } from '@/storage/testing/clock';
+import { nextTask } from '@/storage/testing/tasks';
+import { createHttpEntry } from '@/model/fixtures-contracts';
 import { ProjectOpError } from './errors';
 import { createProjectSession } from './project-session';
 
 afterEach(() => vi.restoreAllMocks());
-
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
-/** Lets every promise that can settle without outside help settle. */
-function settleAll() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
-
-function http(id: string, extra: Record<string, unknown> = {}) {
-  return {
-    id,
-    form: 'http',
-    method: 'GET',
-    path: '/x',
-    ...extra,
-  };
-}
 
 /** `e1` carries one contract and `e2` two (the index); `e3` none. */
 function docOf(schemaId: string, edges?: Record<string, unknown[]>): ContractsFile {
   return {
     formatVersion: 1,
     schemaId,
-    edges: edges ?? { e1: [http('c1')], e2: [http('c2'), http('c3')] },
+    edges: edges ?? {
+      e1: [createHttpEntry('c1')],
+      e2: [createHttpEntry('c2'), createHttpEntry('c3')],
+    },
   } as ContractsFile;
 }
 
@@ -121,16 +108,20 @@ async function createWorld(options: Options = {}) {
   } = options;
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
-    await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
   );
-  const first = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now }));
+  const first = unwrap(
+    await createSchema({ adapter: storage, project }, 'Alpha', { now: makeOldDate }),
+  );
 
   project = first.project;
   const alphaId = first.schema.id;
   let betaId = '';
 
   if (hasSecond || hasConflict) {
-    const next = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now }));
+    const next = unwrap(
+      await createSchema({ adapter: storage, project }, 'Beta', { now: makeOldDate }),
+    );
 
     project = next.project;
     betaId = next.schema.id;
@@ -155,7 +146,7 @@ async function createWorld(options: Options = {}) {
     },
   });
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: makeOldDate }));
 
   if (hasConflict) {
     project = await listBetaOnFileOfAlpha({ storage, project, betaId });
@@ -177,7 +168,7 @@ async function createWorld(options: Options = {}) {
   });
 
   session.start();
-  await settleAll();
+  await nextTask();
   const open = () => session.getSnapshot().session!;
   // what the test arranged is not what the session did
   const mark = storage.log.length;
@@ -296,7 +287,7 @@ describe('enter and leave', () => {
     expect(world.phase().kind).toBe('unloaded');
     held.release();
     await entering;
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('unloaded');
     // a new entry starts a new read
     await contracts.enter();
@@ -312,11 +303,11 @@ describe('enter and leave', () => {
 
     await held.reached;
     world.session.select(world.betaId);
-    await settleAll();
+    await nextTask();
     expect(world.open().key).not.toBe(old.key);
     held.release();
     await entering;
-    await settleAll();
+    await nextTask();
     expect(old.store.getState().contracts.kind).toBe('loading');
     expect(world.phase().kind).toBe('unloaded');
     // a stale handle starts nothing
@@ -337,13 +328,15 @@ describe('enter and leave', () => {
     // the second entry finds no file: the base is `absent`
     await contracts.enter();
     // a file appears; the first read, which is still parked, will see it as the file of this schema
-    const planted = serializeContracts(docOf(world.alphaId, { e3: [http('z')] }));
+    const planted = serializeContracts(docOf(world.alphaId, { e3: [createHttpEntry('z')] }));
 
     await world.storage.writeText(world.contractsPath, planted);
     held.release();
     await first;
-    await settleAll();
-    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    await nextTask();
+    store
+      .getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n1') as never });
     await persistence.save();
     // the base is still `absent`: the file that appeared is copied before it is replaced
     const copies = (await world.fileNames()).filter((name) => name.endsWith('.bak.json'));
@@ -440,7 +433,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     expect(world.phase().kind).toBe('ready');
     held.release();
     await saving;
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('unloaded');
     expect(JSON.parse(await world.onDisk())).toEqual(JSON.parse(original));
   });
@@ -450,11 +443,11 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
 
     contracts.leave();
     store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'b', x: 9, y: 9 }] });
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('ready');
     held.release();
     await saving;
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('unloaded');
   });
 
@@ -464,7 +457,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     contracts.leave();
     held.release();
     await saving;
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('unloaded');
     expect(await contracts.readForExport()).toEqual({ ok: true, value: JSON.parse(original) });
   });
@@ -474,7 +467,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
 
     held.release();
     await saving;
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('ready');
   });
 
@@ -486,7 +479,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     await contracts.enter();
     held.release();
     await saving;
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('ready');
     expect(world.calls('readText', '.contracts.json')).toHaveLength(reads);
     // the next leave finds the part settled: the ordinary release
@@ -500,12 +493,12 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     contracts.leave();
     held.fail();
     await saving.catch(() => undefined);
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('ready');
     expect(store.getState().hasUnsavedContracts).toBe(true);
     expect(persistence.hasSettledContracts()).toBe(false);
     await persistence.save();
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('unloaded');
     expect(JSON.parse(await world.onDisk())).toEqual(JSON.parse(original));
   });
@@ -523,7 +516,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     contracts.leave();
     held.release();
     await saving;
-    await settleAll();
+    await nextTask();
     expect(persistence.hasSettledContracts()).toBe(true);
     expect(world.phase().kind).toBe('ready');
   });
@@ -536,10 +529,10 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     editTitle(world, 'U');
     held.release();
     await saving;
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('ready');
     await persistence.save();
-    await settleAll();
+    await nextTask();
     expect(persistence.hasSettledContracts()).toBe(true);
     expect(world.phase().kind).toBe('ready');
     expect(JSON.parse(await world.onDisk()).edges.e1[0].title).toBe('U');
@@ -561,11 +554,11 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
 
     world.session.select(world.betaId);
     world.session.answerLeave('discard');
-    await settleAll();
+    await nextTask();
     // control: the other schema is the open one
     expect(world.open().key).not.toBe(old.key);
     store.getState().markSaved('contracts');
-    await settleAll();
+    await nextTask();
     expect(persistence.hasSettledContracts()).toBe(true);
     expect(old.store.getState().contracts.kind).toBe('ready');
   });
@@ -597,7 +590,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     expect(counts.made).toBe(1);
     held.release();
     await saving;
-    await settleAll();
+    await nextTask();
     expect(world.phase().kind).toBe('unloaded');
     expect(counts.off).toBe(counts.made);
   });
@@ -617,7 +610,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     });
     held.release();
     await saving;
-    await settleAll();
+    await nextTask();
     expect(hasEntered).toBe(true);
     expect(world.phase().kind).toBe('ready');
   });
@@ -639,10 +632,10 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
 
     world.session.select(world.betaId);
     world.session.answerLeave('discard');
-    await settleAll();
+    await nextTask();
     expect(world.open().key).not.toBe(old.key);
     old.store.getState().markSaved('contracts');
-    await settleAll();
+    await nextTask();
     expect(old.store.getState().contracts.kind).toBe('ready');
     expect(counts.off).toBe(counts.made);
   });
@@ -800,7 +793,9 @@ describe('startOver', () => {
     // nothing was on disk: no copy
     expect(await contracts.startOver()).toEqual({ copy: null });
     expect(world.session.getSnapshot().notice).toBeNull();
-    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    store
+      .getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n1') as never });
     await persistence.save();
     expect(persistence.lastError).toBeNull();
     expect((await world.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual([]);
@@ -911,7 +906,9 @@ describe('startOver', () => {
     expect(await world.storage.readText(copy)).toBe('not json');
     expect(JSON.parse(await world.onDisk())).toMatchObject({ schemaId: world.alphaId, edges: {} });
     expect(store.getState().contracts).toEqual({ kind: 'ready', doc: docOf(world.alphaId, {}) });
-    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    store
+      .getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n1') as never });
     await persistence.save();
     expect(persistence.lastError).toBeNull();
     expect((await world.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual(copies);
@@ -1035,13 +1032,13 @@ describe('the first write of the contracts (С-21)', () => {
 
     await contracts.enter();
     expect(world.phase().kind).toBe('ready');
-    const planted = serializeContracts(docOf(world.alphaId, { e3: [http('z')] }));
+    const planted = serializeContracts(docOf(world.alphaId, { e3: [createHttpEntry('z')] }));
 
     await world.storage.writeText(world.contractsPath, planted);
     world
       .open()
       .store.getState()
-      .dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n1') as never });
     await persistence.save();
     const copies = (await world.fileNames()).filter((name) => name.endsWith('.bak.json'));
 
@@ -1059,14 +1056,14 @@ describe('the first write of the contracts (С-21)', () => {
     world
       .open()
       .store.getState()
-      .dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n2') as never });
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n2') as never });
     await persistence.save();
     expect((await world.fileNames()).filter((name) => name.endsWith('.bak.json'))).toHaveLength(1);
     expect(world.session.getSnapshot().notice).toBeNull();
   });
 
   it('base leftover: the file of the other schema goes to a copy, the path is told (SSD-804)', async () => {
-    const other = docOf('sch_deleted', { e1: [http('old')] });
+    const other = docOf('sch_deleted', { e1: [createHttpEntry('old')] });
     const world = await createWorld({ index: noIndex, contracts: other });
     const { contracts, persistence } = world.open();
 
@@ -1075,7 +1072,7 @@ describe('the first write of the contracts (С-21)', () => {
     world
       .open()
       .store.getState()
-      .dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n1') as never });
     await persistence.save();
     const copies = (await world.fileNames()).filter((name) => name.endsWith('.bak.json'));
 
@@ -1099,7 +1096,7 @@ describe('the first write of the contracts (С-21)', () => {
     world
       .open()
       .store.getState()
-      .dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n1') as never });
     // the manifest is written first by the schema part (the index changed), then by the stamp of C: fail the second
     let manifestWrites = 0;
     const original = world.storage.writeText.bind(world.storage);
@@ -1148,10 +1145,12 @@ describe('the first write of the contracts (С-21)', () => {
     const { contracts, persistence, store } = world.open();
 
     await contracts.enter();
-    const planted = serializeContracts(docOf(world.alphaId, { e3: [http('z')] }));
+    const planted = serializeContracts(docOf(world.alphaId, { e3: [createHttpEntry('z')] }));
 
     await world.storage.writeText(world.contractsPath, planted);
-    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    store
+      .getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n1') as never });
     failStamp(world);
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
@@ -1174,7 +1173,9 @@ describe('the first write of the contracts (С-21)', () => {
     const { contracts, persistence, store } = world.open();
 
     await contracts.enter();
-    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    store
+      .getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n1') as never });
     failStamp(world, new StorageError('io', 'boom', { path: world.project.dir }));
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
@@ -1189,10 +1190,12 @@ describe('the first write of the contracts (С-21)', () => {
     const { contracts, persistence, store } = world.open();
 
     await contracts.enter();
-    const planted = serializeContracts(docOf(world.alphaId, { e3: [http('z')] }));
+    const planted = serializeContracts(docOf(world.alphaId, { e3: [createHttpEntry('z')] }));
 
     await world.storage.writeText(world.contractsPath, planted);
-    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    store
+      .getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n1') as never });
     world.storage.failOn('writeText', { match: world.contractsPath });
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
@@ -1215,10 +1218,12 @@ describe('the first write of the contracts (С-21)', () => {
     const { contracts, persistence, store } = world.open();
 
     await contracts.enter();
-    const planted = serializeContracts(docOf(world.alphaId, { e3: [http('z')] }));
+    const planted = serializeContracts(docOf(world.alphaId, { e3: [createHttpEntry('z')] }));
 
     await world.storage.writeText(world.contractsPath, planted);
-    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    store
+      .getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n1') as never });
     world.storage.failOn('writeText', { match: world.contractsPath, times: 2 });
     await persistence.save();
     await persistence.save();
@@ -1234,7 +1239,9 @@ describe('the first write of the contracts (С-21)', () => {
     expect(await world.storage.readText(copy)).toBe(planted);
     expect(world.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copy });
     // after the good write the base is ours and nothing is remembered: no more copies
-    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n2') as never });
+    store
+      .getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n2') as never });
     await persistence.save();
     expect((await world.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual(copies);
   });
@@ -1246,12 +1253,14 @@ describe('the first write of the contracts (С-21)', () => {
     await contracts.enter();
     await world.storage.writeText(
       world.contractsPath,
-      serializeContracts(docOf(world.alphaId, { e3: [http('z')] })),
+      serializeContracts(docOf(world.alphaId, { e3: [createHttpEntry('z')] })),
     );
-    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    store
+      .getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n1') as never });
     world.storage.failOn('writeText', { match: world.contractsPath });
     await persistence.save();
-    const changed = serializeContracts(docOf(world.alphaId, { e3: [http('y')] }));
+    const changed = serializeContracts(docOf(world.alphaId, { e3: [createHttpEntry('y')] }));
 
     await world.storage.writeText(world.contractsPath, changed);
     await persistence.save();
@@ -1279,10 +1288,12 @@ describe('the first write of the contracts (С-21)', () => {
     const { contracts, persistence, store } = world.open();
 
     await contracts.enter();
-    const planted = serializeContracts(docOf(world.alphaId, { e3: [http('z')] }));
+    const planted = serializeContracts(docOf(world.alphaId, { e3: [createHttpEntry('z')] }));
 
     await world.storage.writeText(world.contractsPath, planted);
-    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    store
+      .getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n1') as never });
     world.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
@@ -1313,7 +1324,7 @@ describe('both parts at leaving and closing (С-15)', () => {
     editTitle(world, 'Saved title');
     world.session.leave();
     world.session.answerLeave('save');
-    await settleAll();
+    await nextTask();
     expect(world.onLeave).toHaveBeenCalledTimes(1);
     expect(JSON.parse(await world.onDisk()).edges.e1[0].title).toBe('Saved title');
     // the write went through the queue of the project: the stamp of `project.json` is its value now
@@ -1331,7 +1342,7 @@ describe('both parts at leaving and closing (С-15)', () => {
 
     world.session.leave();
     world.session.answerLeave('discard');
-    await settleAll();
+    await nextTask();
     await world.session.unsavedWork.flush();
     expect(world.onLeave).toHaveBeenCalledTimes(1);
     expect(await world.onDisk()).toBe(before);
@@ -1355,7 +1366,7 @@ describe('both parts at leaving and closing (С-15)', () => {
     await world.open().contracts.enter();
     editTitle(world, 'Disposed');
     world.session.dispose();
-    await settleAll();
+    await nextTask();
     expect(JSON.parse(await world.onDisk()).edges.e1[0].title).toBe('Disposed');
   });
 });
@@ -1365,7 +1376,10 @@ describe('entering right after Ctrl+S while S is written (К-08)', () => {
     // the document holds two contracts for e1 while the index says one: the load changes the index of the schema
     const world = await createWorld({
       contracts: ({ alpha }) =>
-        docOf(alpha, { e1: [http('c1'), http('c9')], e2: [http('c2'), http('c3')] }),
+        docOf(alpha, {
+          e1: [createHttpEntry('c1'), createHttpEntry('c9')],
+          e2: [createHttpEntry('c2'), createHttpEntry('c3')],
+        }),
     });
     const { persistence, contracts, store } = world.open();
 
@@ -1376,7 +1390,7 @@ describe('entering right after Ctrl+S while S is written (К-08)', () => {
     await held.reached;
     const entering = contracts.enter();
 
-    await settleAll();
+    await nextTask();
     held.release();
     await Promise.all([saving, entering]);
     expect(store.getState().contracts.kind).toBe('ready');
@@ -1762,7 +1776,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
     world
       .open()
       .store.getState()
-      .dispatch({ type: 'addContract', edgeId: 'e1', contract: http(id) as never });
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry(id) as never });
 
   describe.each(['a write', '"Start over"'] as const)('%s answered "written"', (operation) => {
     it.each([
@@ -2221,7 +2235,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
 });
 
 describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
-  const edges = { e1: [http('c1')], gone: [http('g')] };
+  const edges = { e1: [createHttpEntry('c1')], gone: [createHttpEntry('g')] };
   const entered = async (list: Record<string, unknown[]> = edges, autosave = false) => {
     const world = await createWorld({
       autosave,
@@ -2306,7 +2320,7 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
   });
 
   it('nothing to lose: one read, one write per save, no copy', async () => {
-    const { world, copies, save } = await entered({ e1: [http('c1')], gone: [] });
+    const { world, copies, save } = await entered({ e1: [createHttpEntry('c1')], gone: [] });
 
     await save('one');
     await save('two');
@@ -2316,9 +2330,9 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
 
   it('an edge removed in this session is not one to copy, though the file is read', async () => {
     const { world, copies, save } = await entered({
-      e1: [http('c1')],
-      e2: [http('c2')],
-      gone: [http('g')],
+      e1: [createHttpEntry('c1')],
+      e2: [createHttpEntry('c2')],
+      gone: [createHttpEntry('g')],
     });
 
     await save('one');
@@ -2345,9 +2359,9 @@ describe('whose the copied file was (SSD-968)', () => {
     world
       .open()
       .store.getState()
-      .dispatch({ type: 'addContract', edgeId: 'e1', contract: http(id) as never });
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry(id) as never });
   const own = (world: Awaited<ReturnType<typeof createWorld>>) =>
-    docOf(world.alphaId, { e1: [http('theirs')] });
+    docOf(world.alphaId, { e1: [createHttpEntry('theirs')] });
 
   it.each([
     ['of a schema of the project', (world) => serializeContracts(docOf(world.betaId)), beta],
@@ -2454,7 +2468,7 @@ describe('whose the copied file was (SSD-968)', () => {
     await contracts.enter();
     await world.storage.writeText(
       world.contractsPath,
-      serializeContracts(docOf(world.alphaId, { gone: [http('x')] })),
+      serializeContracts(docOf(world.alphaId, { gone: [createHttpEntry('x')] })),
     );
     const started = await contracts.startOver();
 

@@ -8,13 +8,14 @@ import type { EditorCommand } from '@/common/types/editor/editor-command';
 import { abcSchema, blankSchema } from '@/model/fixtures';
 import { emptyContractsFile } from '@/model/contracts';
 import { ModelError } from '@/model/ops';
+import type { ContractAddress } from '@/common/types/editor/contract-commands';
+import { createField } from '@/model/fixtures-contracts';
 import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore, isInScope, scopeOf } from './store';
 import {
   createClock,
   contractsDoc,
   contractsOfEdge,
   contractsSchema,
-  createField,
   http,
   messageContract,
   readyDoc,
@@ -42,11 +43,6 @@ interface ScopeCase {
   scope: HistoryScope | null;
   ids: string[];
   isExpected: boolean;
-}
-
-interface ContractAddress {
-  edgeId: string;
-  contractId: string;
 }
 
 function setValue(

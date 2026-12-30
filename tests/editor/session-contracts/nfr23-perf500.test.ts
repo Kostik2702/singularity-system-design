@@ -9,15 +9,9 @@ import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { buildFixture } from '@tests/fixtures/performance/generate-contracts';
-import { settleAll } from './support';
-
-function now() {
-  return new Date(2020, 0, 2, 12);
-}
-
-function isContractsFile(path: string) {
-  return path.endsWith('.contracts.json');
-}
+import { makeOldDate } from '@/storage/testing/clock';
+import { nextTask } from '@/storage/testing/tasks';
+import { isContractsPath } from '@/storage/testing/paths';
 
 const PERF500_PAIR = buildFixture('PERF500-C');
 const PERF500 = { schema: PERF500_PAIR.schema, contracts: PERF500_PAIR.contracts! };
@@ -25,18 +19,22 @@ const PERF500 = { schema: PERF500_PAIR.schema, contracts: PERF500_PAIR.contracts
 async function perf500World() {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
-    await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
+    await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
   );
-  const alpha = unwrap(await createSchema({ adapter: storage, project }, 'Alpha', { now }));
+  const alpha = unwrap(
+    await createSchema({ adapter: storage, project }, 'Alpha', { now: makeOldDate }),
+  );
 
   project = alpha.project;
-  const beta = unwrap(await createSchema({ adapter: storage, project }, 'Beta', { now }));
+  const beta = unwrap(
+    await createSchema({ adapter: storage, project }, 'Beta', { now: makeOldDate }),
+  );
 
   project = beta.project;
   const alphaId = alpha.schema.id;
   const sheet = { ...(JSON.parse(PERF500.schema) as SchemaFile), id: alphaId, name: 'Alpha' };
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, sheet, { now }));
+  project = unwrap(await saveSchema({ adapter: storage, project }, sheet, { now: makeOldDate }));
   const entry = project.manifest.schemas.find((listedEntry) => listedEntry.id === alphaId)!;
   const schemaPath = storage.join(project.dir, entry.file);
   const contractsPath = storage.join(project.dir, contractsFileOf(entry.file));
@@ -56,7 +54,7 @@ async function perf500World() {
   });
 
   session.start();
-  await settleAll();
+  await nextTask();
   const mark = storage.log.length;
   const open = () => session.getSnapshot().session!;
   const calls = (op?: string, match?: (path: string) => boolean) =>
@@ -91,7 +89,7 @@ function indexSum(world: World) {
 
 /** Every call of any kind on a contracts file. */
 function contractsCalls(world: World) {
-  return world.calls().filter((call) => isContractsFile(call.path));
+  return world.calls().filter((call) => isContractsPath(call.path));
 }
 
 describe('NFR-23 on PERF500', () => {
@@ -110,11 +108,11 @@ describe('NFR-23 on PERF500', () => {
     move(world, 8);
     await world.open().persistence.save();
     world.session.select(world.betaId);
-    await settleAll();
-    await settleAll();
+    await nextTask();
+    await nextTask();
     world.session.select(world.alphaId);
-    await settleAll();
-    await settleAll();
+    await nextTask();
+    await nextTask();
     expect(store(world).schema.edges).toHaveLength(700);
     move(world, 9);
     await world.open().persistence.save();
@@ -144,12 +142,12 @@ describe('NFR-23 on PERF500', () => {
     expect(Object.values(phase.doc.edges).flat().length).toBe(3500);
     expect(PERF500.contracts.length).toBeGreaterThan(10_000_000);
     expect(indexSum(world)).toBe(3500);
-    const before = world.calls('writeText', isContractsFile).length;
+    const before = world.calls('writeText', isContractsPath).length;
 
     move(world, 11);
     await world.open().persistence.save();
     expect(world.calls('writeText', (path) => path === world.schemaPath)).toHaveLength(1);
-    expect(world.calls('writeText', isContractsFile)).toHaveLength(before);
+    expect(world.calls('writeText', isContractsPath)).toHaveLength(before);
     expect(before).toBe(0);
     // control: a contracts edit on the same sheet is one write of C, seen by the same filter
     store(world).dispatch({

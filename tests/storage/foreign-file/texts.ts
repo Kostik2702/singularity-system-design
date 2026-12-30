@@ -1,3 +1,5 @@
+import type { Language } from '@/common/types/i18n/languages';
+
 // The four texts the owner approved, copied by hand and never taken from the locales of the product.
 export const APPROVED = {
   schemaFileForeign: {
@@ -22,7 +24,6 @@ export const APPROVED = {
   },
 } as const;
 
-export type Language = 'ru' | 'en' | 'uk';
 export const LANGUAGES: readonly Language[] = ['ru', 'en', 'uk'];
 export function say(
   key: keyof typeof APPROVED,

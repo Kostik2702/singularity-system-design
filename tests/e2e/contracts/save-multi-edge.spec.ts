@@ -11,16 +11,27 @@ import {
   type UnknownRecord,
 } from '@tests/fixtures/contracts/two-files';
 import { setAutosave } from '@tests/fixtures/contracts/states';
-import { enterContracts, fileText, http, openWorld, selectEdge, type World } from './support/world';
+import type { EdgeEnds } from '@/model/fixtures-graph';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { enterContracts, fileText, openWorld, selectEdge, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 
 const SAVE = 'ControlOrMeta+s';
 
 // ids of the edges in ascending order, the order of the keys in the contracts file: e1 first, e3 last
-const LIST = http('c_list', { title: 'List invoices', method: 'GET', path: '/invoices' });
-const PAY = http('c_pay', { title: 'Pay', method: 'POST', path: '/pay', description: 'pay it' });
-const POST = http('c_post', {
+const LIST = createHttpEntry('c_list', {
+  title: 'List invoices',
+  method: 'GET',
+  path: '/invoices',
+});
+const PAY = createHttpEntry('c_pay', {
+  title: 'Pay',
+  method: 'POST',
+  path: '/pay',
+  description: 'pay it',
+});
+const POST = createHttpEntry('c_post', {
   title: 'Post entry',
   method: 'POST',
   path: '/entries',
@@ -54,12 +65,7 @@ const EDGES: [string, string, string, string[]][] = [
   ['e3_bill_ledger', 'Billing', 'Ledger', ['Post entry']],
 ];
 
-interface Link {
-  from: string;
-  to: string;
-}
-
-async function editFirst(page: Page, { from, to }: Link, text: string): Promise<void> {
+async function editFirst(page: Page, { from, to }: EdgeEnds, text: string): Promise<void> {
   await selectEdge(page, from, to);
   await enterContracts(page);
   await rows(page).first().locator('[data-row-key]').click();

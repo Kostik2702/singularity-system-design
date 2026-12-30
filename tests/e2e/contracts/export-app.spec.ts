@@ -34,7 +34,8 @@ import {
   TOKEN,
   tokenWorld,
 } from '@tests/fixtures/contracts/two-files';
-import { fileText, http, openWorld, selectEdge } from './support/world';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { fileText, openWorld, selectEdge } from './support/world';
 
 function base(path: string) {
   return path.split('/').pop()!;
@@ -44,7 +45,11 @@ async function markdownOf(page: Page): Promise<Written[]> {
   return writtenFiles(page, '.md');
 }
 
-const CHARGE = http('c_charge', { title: 'Charge card', method: 'POST', path: '/charge' });
+const CHARGE = createHttpEntry('c_charge', {
+  title: 'Charge card',
+  method: 'POST',
+  path: '/charge',
+});
 
 test.describe('ru', () => {
   test.use({ locale: 'ru-RU' });

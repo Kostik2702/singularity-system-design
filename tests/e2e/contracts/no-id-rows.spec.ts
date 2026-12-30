@@ -2,7 +2,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { rows } from '@tests/fixtures/contracts/two-files';
-import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './support/world';
+import { createHttpEntry } from '@/model/fixtures-contracts';
+import { AUTH_WORLD, enterContracts, openWorld, selectEdge } from './support/world';
 import { rowTarget } from './support/rows';
 
 test.use({ locale: 'en-US' });
@@ -16,7 +17,7 @@ const RECORDS: unknown[] = [
   0,
   { form: 'http', method: 'GET', path: '/noid' },
   { id: 'x1', form: 'soap', title: 'Old' },
-  http('c1', { title: 'One' }),
+  createHttpEntry('c1', { title: 'One' }),
 ];
 const NO_ID = [0, 1, 2];
 const WITH_ID = [3, 4];

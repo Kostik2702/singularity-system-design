@@ -14,7 +14,7 @@ import {
   schemaOf,
   toJsonText,
 } from '@tests/storage/stale-project/support';
-import { until } from './stage';
+import { waitUntil } from './stage';
 
 const roots: string[] = [];
 
@@ -51,7 +51,7 @@ async function openOnDisk() {
     });
 
     session.start();
-    await until(() => expect(session.getSnapshot().session).not.toBeNull());
+    await waitUntil(() => expect(session.getSnapshot().session).not.toBeNull());
     const open = () => session.getSnapshot().session!;
 
     await open().contracts.enter();

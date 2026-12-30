@@ -1,5 +1,5 @@
 // The list that has just been read takes the focus only when nobody else needs it.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { AppContextProvider } from '@/features/app-context';
-import { fakeAppContext } from '@/features/app-context/test-support';
+import { fakeAppContext, settleTimersInAct } from '@/features/app-context/test-support';
 import { ProjectsScreen } from './index';
 
 const ROOT = '/projects';
@@ -51,11 +51,6 @@ async function slowList(names: string[], { isStrict = false }: { isStrict?: bool
   return { release, onOpen };
 }
 
-/** Lets the zero timers of the closing window and of the screen run. */
-function settle() {
-  return act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
-}
-
 function header() {
   return screen.getByTestId('create-project');
 }
@@ -74,7 +69,7 @@ describe('SSD-907: focus and the windows above a list being read', () => {
       await user.click(header());
       await user.keyboard('Ab');
       await release();
-      await settle();
+      await settleTimersInAct();
       expect(document.activeElement).toBe(nameField());
       await user.keyboard('cd');
       expect(nameField().value).toBe('Abcd');
@@ -107,7 +102,7 @@ describe('SSD-907: focus and the windows above a list being read', () => {
     expect(empty.getAttribute('aria-expanded')).toBe('true');
     expect(top.getAttribute('aria-expanded')).toBe('false');
     await user.keyboard('{Escape}');
-    await settle();
+    await settleTimersInAct();
     expect(empty.getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -137,7 +132,7 @@ describe('SSD-907: focus and the windows above a list being read', () => {
         await user.keyboard('{Escape}');
       }
 
-      await settle();
+      await settleTimersInAct();
       expect(document.activeElement).toBe(header());
       await release();
       expect(document.activeElement).toBe(header());
@@ -154,7 +149,7 @@ describe('SSD-907: focus and the windows above a list being read', () => {
 
     screen.getByTestId('project-row').addEventListener('focus', focused);
     await user.keyboard('{Escape}');
-    await settle();
+    await settleTimersInAct();
     expect(document.activeElement).toBe(header());
     expect(focused).not.toHaveBeenCalled();
   });
@@ -166,7 +161,7 @@ describe('SSD-907: focus and the windows above a list being read', () => {
     await screen.findByTestId('project-row');
     await user.click(header());
     await user.keyboard('{Escape}');
-    await settle();
+    await settleTimersInAct();
     expect(document.activeElement).toBe(header());
   });
 
@@ -191,11 +186,11 @@ describe('SSD-907: focus and the windows above a list being read', () => {
     held.release();
     const row = await screen.findByTestId('project-row');
 
-    await settle();
+    await settleTimersInAct();
     await user.keyboard('cd');
     expect(nameField().value).toBe('Abcd');
     await user.keyboard('{Escape}');
-    await settle();
+    await settleTimersInAct();
     expect(document.activeElement).toBe(row);
   });
 });

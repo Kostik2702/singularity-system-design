@@ -7,22 +7,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Project } from '@/common/types/storage/project';
 import { createProject, createSchema, deleteSchema, openProject } from '@/storage/projects';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
+import { FIRST_DAY, clockAt } from '@/storage/testing/clock';
+import { unwrap } from '@/storage/testing/results';
 import { mustFold } from './fs-folds';
 import { GONE_CONTRACTS } from './held-by-name';
-
-const T0 = '2026-01-01T00:00:00.000Z';
-
-function at(iso: string) {
-  return { now: () => new Date(iso) };
-}
-
-function ok<Value>(result: { ok: true; value: Value } | { ok: false; error: unknown }): Value {
-  if (!result.ok) {
-    throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
-  }
-
-  return result.value;
-}
 
 function contractsText(tag: string) {
   return `{\n  "formatVersion": 1,\n  "schemaId": "${tag}",\n  "edges": {}\n}\n`;
@@ -95,7 +83,7 @@ async function createWorld(): Promise<World> {
 
   roots.push(root);
   const adapter = new Counting();
-  const project = ok(await createProject(adapter, { root, name: 'Proj' }, at(T0)));
+  const project = unwrap(await createProject(adapter, { root, name: 'Proj' }, clockAt(FIRST_DAY)));
 
   return { adapter, dir: project.dir, schemas: path.join(project.dir, 'schemas') };
 }
@@ -109,10 +97,12 @@ async function projectWith(
   files: string[],
   write: string[] = files,
 ): Promise<Project> {
-  let project = ok(await openProject(world.adapter, world.dir));
+  let project = unwrap(await openProject(world.adapter, world.dir));
 
   for (let i = 0; i < files.length; i++) {
-    project = ok(await createSchema({ adapter: world.adapter, project }, `S${i}`, at(T0))).project;
+    project = unwrap(
+      await createSchema({ adapter: world.adapter, project }, `S${i}`, clockAt(FIRST_DAY)),
+    ).project;
   }
 
   const manifestPath = path.join(world.dir, 'project.json');
@@ -137,7 +127,7 @@ async function projectWith(
 
   await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
-  return ok(await openProject(world.adapter, world.dir));
+  return unwrap(await openProject(world.adapter, world.dir));
 }
 
 async function listing(world: World) {
@@ -177,12 +167,12 @@ describe.runIf(IS_GREEK_FOLDED)('Greek aliases on APFS', () => {
         );
         const before = await listing(world);
 
-        ok(await openProject(world.adapter, world.dir));
+        unwrap(await openProject(world.adapter, world.dir));
         expect(await readOrMissing(path.join(world.schemas, `a${entry}.contracts.json`))).toBe(
           contractsText('live'),
         );
         expect(await listing(world)).toEqual(before);
-        ok(await openProject(world.adapter, world.dir));
+        unwrap(await openProject(world.adapter, world.dir));
         expect(await listing(world)).toEqual(before);
       });
 
@@ -198,11 +188,11 @@ describe.runIf(IS_GREEK_FOLDED)('Greek aliases on APFS', () => {
 
         await fs.writeFile(path.join(world.schemas, `a${entry}.contracts.json`), own);
         const schemaBefore = await fs.readFile(path.join(world.schemas, `a${entry}.json`), 'utf8');
-        const deleted = ok(
+        const deleted = unwrap(
           await deleteSchema(
             { adapter: world.adapter, project },
             project.manifest.schemas[1]!.id,
-            at(T0),
+            clockAt(FIRST_DAY),
           ),
         );
 
@@ -211,7 +201,7 @@ describe.runIf(IS_GREEK_FOLDED)('Greek aliases on APFS', () => {
         ]);
         expect(await readOrMissing(path.join(world.schemas, `a${entry}.json`))).toBe(schemaBefore);
         expect(await readOrMissing(path.join(world.schemas, `a${entry}.contracts.json`))).toBe(own);
-        ok(await openProject(world.adapter, world.dir));
+        unwrap(await openProject(world.adapter, world.dir));
         expect(await readOrMissing(path.join(world.schemas, `a${entry}.contracts.json`))).toBe(own);
       });
     }
@@ -227,7 +217,7 @@ describe.runIf(IS_GREEK_FOLDED)('Greek aliases on APFS', () => {
       contractsText('live'),
     );
     await fs.writeFile(path.join(world.schemas, 'gone.contracts.json'), contractsText('gone'));
-    ok(await openProject(world.adapter, world.dir));
+    unwrap(await openProject(world.adapter, world.dir));
     expect(await listing(world)).toEqual(
       [`a${letter}.json`, `a${folded}.contracts.json`, 'gone.contracts.json'].sort(),
     );
@@ -244,7 +234,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
       path.join(world.schemas, 'a.contracts.json'),
       path.join(world.schemas, 'zz.contracts.json'),
     );
-    ok(await openProject(world.adapter, world.dir));
+    unwrap(await openProject(world.adapter, world.dir));
     expect(await listing(world)).toEqual(['a.contracts.json', 'a.json', 'zz.contracts.json']);
   });
 
@@ -256,11 +246,11 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
       path.join(world.schemas, 'a.json'),
       path.join(world.schemas, 'zz.contracts.json'),
     );
-    ok(await openProject(world.adapter, world.dir));
+    unwrap(await openProject(world.adapter, world.dir));
     expect(await listing(world)).toEqual(['a.json', 'zz.contracts.json']);
     // written in place, so it is still one file; its text no longer says that the owner is unknown
     await fs.writeFile(path.join(world.schemas, 'a.json'), GONE_CONTRACTS);
-    ok(await openProject(world.adapter, world.dir));
+    unwrap(await openProject(world.adapter, world.dir));
     expect(await listing(world)).toEqual(['a.json', 'zz.contracts.json']);
   });
 
@@ -270,7 +260,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     await projectWith(world, ['a.json']);
     await fs.writeFile(path.join(world.schemas, 'a.contracts.json'), contractsText('live'));
     await fs.writeFile(path.join(world.schemas, 'gone.contracts.json'), contractsText('gone'));
-    ok(await openProject(world.adapter, world.dir));
+    unwrap(await openProject(world.adapter, world.dir));
     expect(await listing(world)).toEqual(['a.contracts.json', 'a.json', 'gone.contracts.json']);
   });
 
@@ -282,11 +272,11 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     await fs.writeFile(path.join(world.schemas, 'a.contracts.json'), own);
     const schemaBefore = await fs.readFile(path.join(world.schemas, 'a.json'), 'utf8');
 
-    ok(
+    unwrap(
       await deleteSchema(
         { adapter: world.adapter, project },
         project.manifest.schemas[1]!.id,
-        at(T0),
+        clockAt(FIRST_DAY),
       ),
     );
     expect(await readOrMissing(path.join(world.schemas, 'a.json'))).toBe(schemaBefore);
@@ -303,11 +293,11 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
 
       await fs.writeFile(path.join(world.schemas, live), own);
       await fs.link(path.join(world.schemas, live), path.join(world.schemas, 'b.contracts.json'));
-      ok(
+      unwrap(
         await deleteSchema(
           { adapter: world.adapter, project },
           project.manifest.schemas[1]!.id,
-          at(T0),
+          clockAt(FIRST_DAY),
         ),
       );
       expect(await listing(world)).toEqual(
@@ -326,11 +316,11 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
       path.join(world.schemas, 'b.contracts.json'),
       contractsText(project.manifest.schemas[1]!.id),
     );
-    ok(
+    unwrap(
       await deleteSchema(
         { adapter: world.adapter, project },
         project.manifest.schemas[1]!.id,
-        at(T0),
+        clockAt(FIRST_DAY),
       ),
     );
     expect(await listing(world)).toEqual(['a.contracts.json', 'a.json']);
@@ -346,7 +336,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     await fs.writeFile(path.join(world.schemas, 'a.contracts.json'), contractsText('a'));
     await fs.writeFile(path.join(world.schemas, 'b.contracts.json'), contractsText('b'));
     world.adapter.asked.length = 0;
-    ok(await openProject(world.adapter, world.dir));
+    unwrap(await openProject(world.adapter, world.dir));
     expect(world.adapter.asked).toEqual([]);
     expect(await listing(world)).toEqual([
       'a.contracts.json',
@@ -370,13 +360,13 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
       contractsText(project.manifest.schemas[2]!.id),
     );
     world.adapter.asked.length = 0;
-    ok(await openProject(world.adapter, world.dir));
+    unwrap(await openProject(world.adapter, world.dir));
     expect(world.adapter.asked).toEqual([]);
-    ok(
+    unwrap(
       await deleteSchema(
         { adapter: world.adapter, project },
         project.manifest.schemas[2]!.id,
-        at(T0),
+        clockAt(FIRST_DAY),
       ),
     );
     expect(await listing(world)).toEqual(['a.json', 'b.json', ...others]);

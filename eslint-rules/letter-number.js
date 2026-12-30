@@ -6,9 +6,6 @@ const LETTER_NUMBER = /^[a-z]{1,2}\d{1,2}$/i;
 /** `p95` is what the percentile is called, `m22` is a field of `DOMMatrix` that a fake repeats. */
 const ALLOWED = new Set(['p95', 'm22']);
 
-// the dates the tests give to their clocks, until they live in one shared module
-const DATES_OF_TESTS = /^T\d$/;
-
 function asData(text) {
   return text.replaceAll('_', '').toLowerCase();
 }
@@ -37,7 +34,7 @@ export default {
     };
 
     const declarations = declaredNames(({ node, name }) => {
-      if (LETTER_NUMBER.test(name) && !ALLOWED.has(name) && !DATES_OF_TESTS.test(name)) {
+      if (LETTER_NUMBER.test(name) && !ALLOWED.has(name)) {
         names.push({ node, name });
       }
     });

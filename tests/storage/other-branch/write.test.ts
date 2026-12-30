@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { contractsOf, ok, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Tap, Window, World } from '@tests/storage/stale-project/support';
+import { backupCopies } from '@tests/storage/stale-project/observe';
 import {
   SCHEMA_F,
   FILE_F,
@@ -16,7 +17,6 @@ import {
   callsOf,
   cleanup,
   copies,
-  copyNames,
   expectMine,
   latin,
   putBytes,
@@ -114,7 +114,7 @@ describe.each(KINDS)('%s', (kind) => {
         ok(await stage.one.contracts(SCHEMA_M.id, '/own', stage.base));
         stage.base = stage.one.ours(SCHEMA_M.id);
 
-        for (const name of await copyNames(stage.world)) {
+        for (const name of await backupCopies(stage.world)) {
           await stage.world.remove(`schemas/${name}`);
         }
 
@@ -168,7 +168,7 @@ describe.each(KINDS)('%s', (kind) => {
 
     expect(answer).toMatchObject({ ok: false, error: { code }, isWritten: false, aside: null });
     expect(await stage.world.snap()).toEqual(before);
-    expect(await copyNames(stage.world)).toEqual([]);
+    expect(await backupCopies(stage.world)).toEqual([]);
   });
 
   // the schema file is of M, so its entry stays and the write passes with a copy, as for any other M

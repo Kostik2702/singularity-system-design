@@ -24,6 +24,9 @@ import {
   setAutosave,
   catchStorageMaps,
 } from '@tests/e2e/save/support';
+import type { Language } from '@/common/types/i18n/languages';
+import { anyDialog } from '@tests/e2e/shared/locators';
+import { exportWindow } from '@tests/e2e/save/held-support';
 import {
   chooseLanguage,
   closeSettings,
@@ -37,7 +40,7 @@ import {
   PERSIST_URL,
   TEXT,
   byTestId,
-  type Language,
+  settingsDialog,
 } from './support';
 
 test.use({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
@@ -105,24 +108,12 @@ function settingsButton(page: Page) {
   );
 }
 
-function exportWindow(page: Page) {
-  return byTestId(page, 'export-dialog');
-}
-
-function settingsWindow(page: Page) {
-  return byTestId(page, 'settings-dialog');
-}
-
 function failed(page: Page) {
   return byTestId(page, 'window-failed');
 }
 
 function pending(page: Page) {
   return byTestId(page, 'window-pending');
-}
-
-function dialogs(page: Page) {
-  return page.getByRole('dialog');
 }
 
 function retryButton(page: Page, name = 'Try again') {
@@ -174,15 +165,15 @@ for (const screen of screens) {
 
     await screen.arrange(page);
     const button = screen.window === 'export' ? exportButton(page) : settingsButton(page);
-    const testWindow = screen.window === 'export' ? exportWindow(page) : settingsWindow(page);
+    const testWindow = screen.window === 'export' ? exportWindow(page) : settingsDialog(page);
 
     expect(file.count, 'до первого открытия файл окна не читали').toBe(0);
     await button.click();
     await expect(testWindow).toBeVisible();
-    await expect(dialogs(page)).toHaveCount(1);
+    await expect(anyDialog(page)).toHaveCount(1);
     await expect.poll(() => focusInDialog(page)).toBe(true);
     await page.keyboard.press('Escape');
-    await expect(dialogs(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await expect(button).toBeFocused();
     // the second window is there in the same frame as the click: no layer and no waiting
     const isSameFrame = await button.evaluate(async (element, id) => {
@@ -213,17 +204,17 @@ test('S-2: окна помнят выбранное, язык меняется �
   const chosen = await state();
 
   await page.keyboard.press('Escape');
-  await expect(dialogs(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
   await exportButton(page).click();
   await expect(exportWindow(page)).toBeVisible();
   expect(await state()).toEqual(chosen);
   await page.keyboard.press('Escape');
   await openSettings(page);
   await chooseLanguage(page, 'ru');
-  await expect(settingsWindow(page)).toBeVisible();
+  await expect(settingsDialog(page)).toBeVisible();
   await expect(page.getByRole('dialog', { name: TEXT.ru.settings, exact: true })).toHaveCount(1);
-  await expect(settingsWindow(page)).toContainText(TEXT.ru.language);
-  await expect(settingsWindow(page)).toContainText(TEXT.ru.theme);
+  await expect(settingsDialog(page)).toContainText(TEXT.ru.language);
+  await expect(settingsDialog(page)).toContainText(TEXT.ru.theme);
   await closeSettings(page);
 });
 
@@ -304,7 +295,7 @@ for (const [name, act] of actions) {
     await expect(exportButton(page)).toBeFocused();
     await file.release();
     await expect(exportWindow(page)).toBeVisible();
-    await expect(dialogs(page)).toHaveCount(1);
+    await expect(anyDialog(page)).toHaveCount(1);
     expect(file.count).toBe(1);
     expect(await picture(page)).toEqual(before);
   });
@@ -318,10 +309,10 @@ test('S-3: пока окно загружается - Esc отменяет от�
   await exportButton(page).click();
   await expect(pending(page)).toHaveCount(1);
   await page.keyboard.press('Escape');
-  await expect(dialogs(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
   await expect(exportButton(page)).toBeFocused();
   await file.release();
-  await expect(dialogs(page)).toHaveCount(0);
+  await expect(anyDialog(page)).toHaveCount(0);
   await expect(exportButton(page)).toBeFocused();
   expect(await picture(page)).toEqual(before);
   await exportButton(page).click();
@@ -390,7 +381,7 @@ for (const row of [
       await page.mouse.click(5, 5);
     }
 
-    await expect(dialogs(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await expect(button).toBeFocused();
     await expect(nodes(page)).toHaveCount(listed);
   });
@@ -403,13 +394,13 @@ async function expectFailedAgain(
   await expect.poll(() => file.count).toBe(2);
   await expect(retryButton(page)).toHaveAttribute('aria-disabled', 'false');
   await expect(retryButton(page)).toBeFocused();
-  await expect(dialogs(page)).toHaveCount(1);
+  await expect(anyDialog(page)).toHaveCount(1);
 }
 
 async function expectExportOpened(page: Page): Promise<void> {
   await expect(exportWindow(page)).toBeVisible();
   await expect(failed(page)).toHaveCount(0);
-  await expect(dialogs(page)).toHaveCount(1);
+  await expect(anyDialog(page)).toHaveCount(1);
   await expect.poll(() => focusInDialog(page)).toBe(true);
   await settle(page);
   expect(await focusInDialog(page)).toBe(true);
@@ -432,7 +423,7 @@ for (const row of [
 
     if (row.again) {
       await failed(page).getByRole('button', { name: 'Close', exact: true }).click();
-      await expect(dialogs(page)).toHaveCount(0);
+      await expect(anyDialog(page)).toHaveCount(0);
       await exportButton(page).click();
     } else {
       await retryButton(page).click();
@@ -441,7 +432,7 @@ for (const row of [
     await expectExportOpened(page);
     expect(file.count).toBe(3);
     await page.keyboard.press('Escape');
-    await expect(dialogs(page)).toHaveCount(0);
+    await expect(anyDialog(page)).toHaveCount(0);
     await expect(exportButton(page)).toBeFocused();
   });
 }
@@ -499,7 +490,7 @@ for (const key of ['Enter', 'Space']) {
 
     await hold(page, key, { times: 30, at: { index: 15, run: () => file.release() } });
     await expect(exportWindow(page)).toBeVisible();
-    await expect(dialogs(page)).toHaveCount(1);
+    await expect(anyDialog(page)).toHaveCount(1);
     await expect(byTestId(page, 'export-success')).toHaveCount(0);
     expect(file.count).toBe(1);
   });
@@ -553,8 +544,8 @@ test.describe('S-7: приложение просят закрыть, пока �
       await expect(question).toBeVisible();
       await file.release(how);
       await expect(question).toBeVisible();
-      await expect(dialogs(page)).toHaveCount(1);
-      await expect(settingsWindow(page)).toHaveCount(0);
+      await expect(anyDialog(page)).toHaveCount(1);
+      await expect(settingsDialog(page)).toHaveCount(0);
       await expect(failed(page)).toHaveCount(0);
       expect(await focusInDialog(page)).toBe(true);
     });
@@ -613,11 +604,11 @@ test('S-7: пропавшая схема ждёт, пока «Настройки
 
   await expect(apart).toHaveCount(0);
   await file.release();
-  await expect(settingsWindow(page)).toBeVisible();
-  await expect(dialogs(page)).toHaveCount(1);
+  await expect(settingsDialog(page)).toBeVisible();
+  await expect(anyDialog(page)).toHaveCount(1);
   await page.evaluate(() => new Promise((done) => setTimeout(done, 1000)));
   await expect(apart).toHaveCount(0);
   await closeSettings(page);
   await expect(apart).toHaveCount(1);
-  await expect(dialogs(page)).toHaveCount(1);
+  await expect(anyDialog(page)).toHaveCount(1);
 });

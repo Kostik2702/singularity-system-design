@@ -12,7 +12,6 @@ ruleTester.run('letter-number', letterNumber as Rule.RuleModule, {
     'const startedAt = 1; const sha256 = 2; const base64 = 3; const abc1 = 4;',
     'const p95 = 1;',
     'class Matrix { m22 = 1; }',
-    "const T0 = '2026-01-01'; const T9 = '2026-01-09';",
     "const e1 = find('e1');",
     "const e2 = find('e_2');",
     'const E1 = { id: `e1` };',
@@ -31,6 +30,7 @@ ruleTester.run('letter-number', letterNumber as Rule.RuleModule, {
     word('interface Clock { t1?: number }'),
     word("const S4 = ['S-4'];"),
     word('const T10 = 1;'),
+    word("const T0 = '2026-01-01';"),
     word("const e1 = find('e10');"),
   ],
 });

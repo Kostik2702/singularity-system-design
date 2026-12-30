@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
+import type { RawRecord } from '@/common/types/shared/raw-record';
 import { clickEdge, enterContracts, fileText, openWorld, QUEUE_WORLD } from './support/world';
 
 // "Wholly visible" means inside the window and every scrolling area, with nothing covering the element.
@@ -11,9 +12,7 @@ const LONG = 'W'.repeat(200);
 const BIG = { width: 960, height: 600 };
 const SMALL = { width: 480, height: 300 };
 
-type Message = Record<string, unknown>;
-
-function many(count: number): Message[] {
+function many(count: number): RawRecord[] {
   return Array.from({ length: count }, (_, i) => ({
     id: `p${i + 1}`,
     form: 'async',
@@ -32,7 +31,7 @@ function onScreen(count: number) {
 
 async function openPick(
   page: Page,
-  messages: Message[],
+  messages: RawRecord[],
   options: { viewport?: typeof BIG; queue?: string; isShrunk?: boolean } = {},
 ): Promise<{ contractsPath: string }> {
   const world = {

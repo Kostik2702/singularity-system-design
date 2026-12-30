@@ -3,6 +3,7 @@ import { readyStore } from '@/editor/core/test-support';
 import { createPersistence } from './persistence';
 import { createWriter } from './writer';
 import { type FailureMarks, WriteFailure } from './fixtures-failure';
+import { editContractTitle } from './test-support';
 
 type Store = ReturnType<typeof readyStore>['store'];
 /** One answer of a save: resolves with `ok`, or rejects with an error that carries `fail`. */
@@ -18,16 +19,6 @@ function reverse(store: Store) {
 
 function editSheet(store: Store) {
   return store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
-}
-
-function editContracts(store: Store) {
-  return store.getState().dispatch({
-    type: 'setContractValue',
-    edgeId: 'web',
-    contractId: 'h1',
-    path: ['title'],
-    value: 'Edited',
-  });
 }
 
 function undo(store: Store) {
@@ -71,7 +62,7 @@ const LOST = { fail: { isSchemaLost: true } };
 
 describe('contracts refused because the schema is gone (FR-2)', () => {
   it.each([
-    ['a contracts edit', editContracts],
+    ['a contracts edit', editContractTitle],
     ['a reversal', reverse],
   ])('%s: the schema, then the contracts, and the first refusal is no error', async (_, edit) => {
     const stage = setup([{ ok: { hasSchemaReturned: true } }], [LOST]);
@@ -104,7 +95,7 @@ describe('contracts refused because the schema is gone (FR-2)', () => {
   it('the schema of the pass fails: its error alone, no contracts (FR-6)', async () => {
     const stage = setup([LOST], [LOST]);
 
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     await expect(stage.cycle()).resolves.toBe(false);
     expect(stage.log).toEqual(['contracts', 'schema']);
     expect(stage.writer.lastError?.message).toBe('schema');
@@ -152,7 +143,7 @@ describe('the signs of a refused schema (the table of K-2), after a reversal', (
     const stage = setup([LOST]);
 
     editSheet(stage.store);
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     await expect(stage.cycle()).resolves.toBe(false);
     expect(stage.log).toEqual(['schema']);
     expect(stage.state()).toMatchObject({ hasUnsavedContracts: true, hasHalfSavedLink: false });
@@ -200,7 +191,7 @@ describe('contracts written beside a schema that has no record (G-26)', () => {
   it('the clean schema is written in the same cycle, then the contracts as untouched', async () => {
     const stage = setup([{ ok: { hasSchemaReturned: true } }], [{ ok: { isSchemaLost: true } }]);
 
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     await expect(stage.cycle()).resolves.toBe(true);
     expect(stage.log).toEqual(['contracts', 'schema', 'contracts untouched']);
     expect(stage.writer.hasUnsavedChanges).toBe(false);
@@ -209,7 +200,7 @@ describe('contracts written beside a schema that has no record (G-26)', () => {
   it('its refusal leaves the window unsaved although both parts look clean', async () => {
     const stage = setup([{ fail: {} }], [{ ok: { isSchemaLost: true } }]);
 
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     await expect(stage.cycle()).resolves.toBe(false);
     expect(stage.state().isDirty).toBe(false);
     expect(stage.writer.hasUnsavedChanges).toBe(true);
@@ -233,7 +224,7 @@ describe('untouched', () => {
 
     editSheet(stage.store);
     await stage.cycle();
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     await stage.cycle();
     expect(stage.log).toEqual(['contracts']);
   });
@@ -351,7 +342,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
   it('unsaved edits of the contracts wait for their save: no write', async () => {
     const stage = session();
 
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     await expect(stage.persistence.bringContracts()).resolves.toBe(true);
     expect(stage.log).toEqual([]);
   });
@@ -495,7 +486,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
   const REFUSED = { fail: {} };
 
   it.each([
-    ['a contracts edit', editContracts],
+    ['a contracts edit', editContractTitle],
     ['a reversal', reverse],
   ])('%s undone while the contracts are written: X goes back whole', async (_, edit) => {
     const steps: Step[] = [];
@@ -513,7 +504,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     const stage = told([REFUSED, RETURNED], steps);
 
     steps.push({ ...LOST, during: () => undo(stage.store) });
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     expect(await stage.save()).toEqual(['contracts', 'schema onlyGone']);
     expect(stage.persistence.status).toBe('error');
     expect(stage.persistence.hasUnsavedChanges()).toBe(true);
@@ -531,7 +522,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     const stage = told(steps, [LOST]);
 
     steps.push({ ...REFUSED, during: isDuring ? () => undo(stage.store) : undefined }, RETURNED);
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     expect(await stage.save()).toEqual(['contracts', 'schema']);
 
     if (!isDuring) {
@@ -549,7 +540,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     const stage = told([REFUSED, { ok: { isSheetKept: true } }], steps);
 
     steps.push({ ...LOST, during: () => undo(stage.store) });
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     await stage.save();
     expect(await stage.save()).toEqual(['schema onlyGone', 'contracts keep']);
     expect(stage.persistence.status).toBe('saved');
@@ -558,7 +549,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
   it('an edit of the contracts stands: the pass writes the sheet, a repeat only adds it (G-13)', async () => {
     const stage = told([REFUSED, { ok: { isSheetKept: true } }], [LOST]);
 
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     expect(await stage.save()).toEqual(['contracts', 'schema']);
     // the edited contracts are written by the usual rules, not as kept ones
     expect(await stage.save()).toEqual(['schema onlyGone', 'contracts']);
@@ -569,7 +560,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     const stage = told([REFUSED, RETURNED], [LOST]);
 
     editSheet(stage.store);
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     await stage.save();
     expect(await stage.save()).toEqual(['schema', 'contracts']);
   });
@@ -586,7 +577,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
 
       steps.push({ ...LOST, during: isOff ? () => undo(stage.store) : undefined });
       editSheet(stage.store);
-      editContracts(stage.store);
+      editContractTitle(stage.store);
       expect(await stage.save()).toEqual(['schema', 'contracts']);
       expect(stage.persistence.status).toBe('error');
       expect(stage.persistence.hasUnsavedChanges()).toBe(true);
@@ -600,7 +591,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     const stage = told([RETURNED, RETURNED], steps);
 
     steps.push({ ...LOST, during: () => undo(stage.store) });
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     expect(await stage.save()).toEqual(['contracts', 'schema', 'contracts']);
     expect(stage.persistence.status).toBe('error');
     // the record came back in the pass, so the store holds the contracts as edited whatever the undo
@@ -610,7 +601,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
   it('a write of the sheet that passed ends it: a later one of a clean sheet is ordinary', async () => {
     const stage = told([RETURNED, RETURNED], [LOST, {}, { ok: { isSchemaLost: true } }]);
 
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     await stage.save();
     undo(stage.store);
     expect(await stage.save()).toEqual(['contracts', 'schema', 'contracts untouched']);
@@ -621,7 +612,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     const stage = told([], steps);
 
     steps.push({ ...REFUSED, during: () => undo(stage.store) });
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     expect(await stage.save()).toEqual(['contracts']);
     expect(stage.persistence.hasUnsavedChanges()).toBe(false);
     expect(stage.persistence.status).toBe('saved');
@@ -633,7 +624,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     const { schema, replaceSchema } = stage.store.getState();
 
     steps.push({ ...LOST, during: () => replaceSchema(schema) });
-    editContracts(stage.store);
+    editContractTitle(stage.store);
     expect(await stage.save()).not.toContain('schema onlyGone');
     expect(stage.persistence.hasUnsavedChanges()).toBe(false);
   });

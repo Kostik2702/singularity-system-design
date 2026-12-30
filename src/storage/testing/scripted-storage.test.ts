@@ -3,10 +3,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { StorageError } from '@/storage/errors';
 import { codeOf, unwrap } from './results';
 import { ScriptedStorage } from './scripted-storage';
-
-function tick() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
+import { nextTask } from './tasks';
 
 async function setup() {
   const inner = new MemoryStorage();
@@ -172,7 +169,7 @@ describe('ScriptedStorage.hold', () => {
     const writing = storage.writeText('/d/a.txt', 'new');
 
     await gate.reached;
-    await tick();
+    await nextTask();
     expect(await inner.readText('/d/a.txt')).toBe('old');
 
     gate.release();

@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { listProjects } from '@/storage/projects';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import {
-  T0,
   Tap,
   SCHEMA_X,
   SCHEMA_Z,
@@ -15,18 +14,15 @@ import {
   toJsonText,
 } from '@tests/storage/stale-project/support';
 import type { RawEntry, World } from '@tests/storage/stale-project/support';
+import { FIRST_DAY, FAR_FUTURE_DAY } from '@/storage/testing/clock';
+import { waitUntil } from './stage';
 
-function until(check: () => void | Promise<void>) {
-  return vi.waitFor(check, { timeout: 5000, interval: 10 });
-}
-
-const LATE = '2030-01-01T00:00:00.000Z';
 const DIGITS = '12345678901234567890';
 const ENTRIES: RawEntry[] = [
   { id: 'sch_x', file: 'schemas/x.json', name: 'x' },
   { id: 'sch_z', file: 'schemas/z.json', name: 'z' },
 ];
-const OLD = { name: 'Chat', createdAt: T0, team: 'old', gone: 1, kind: 'text' };
+const OLD = { name: 'Chat', createdAt: FIRST_DAY, team: 'old', gone: 1, kind: 'text' };
 /**
  * The root of the other program without `updatedAt`, which every action sets, and `big`, which is compared by digits.
  */
@@ -43,14 +39,14 @@ function content(root: object, updatedAt: string, entries: readonly object[]): s
 }
 
 function foreign(entries: readonly object[], root: object = NEW): string {
-  return content({ ...root, big: 'BIG' }, LATE, entries).replace('"BIG"', DIGITS);
+  return content({ ...root, big: 'BIG' }, FAR_FUTURE_DAY, entries).replace('"BIG"', DIGITS);
 }
 
 /** The window with the first schema (X) open; the root is still the one of the opening. */
 async function openScreen(autosave = false) {
   const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
 
-  await world.put('project.json', content(OLD, T0, ENTRIES));
+  await world.put('project.json', content(OLD, FIRST_DAY, ENTRIES));
   const { storage, project } = await world.open();
   const onLeave = vi.fn();
   const session = createProjectSession({
@@ -61,7 +57,7 @@ async function openScreen(autosave = false) {
   });
 
   session.start();
-  await until(() => expect(session.getSnapshot().session).not.toBeNull());
+  await waitUntil(() => expect(session.getSnapshot().session).not.toBeNull());
   const open = () => session.getSnapshot().session!;
   const dispatch = (command: unknown) =>
     expect(
@@ -200,7 +196,7 @@ describe('S-2 the window goes on with the root that was written', () => {
     const since = Date.now();
 
     screen.mark('first');
-    await until(() => expect(screen.status()).toBe('saved'));
+    await waitUntil(() => expect(screen.status()).toBe('saved'));
     await kept(screen, since);
     const own = screen.storage.log
       .filter((call) => call.path.endsWith('project.json'))
@@ -309,7 +305,7 @@ describe('S-4 a refusal leaves the root of the window, the root of the disk is w
     expect(screen.open().persistence.lastError).toMatchObject({ projectError: error });
     expect(await screen.world.get('project.json')).toBe(before);
     expect(inWindow(screen)).toStrictEqual(OF_OLD);
-    expect(screen.session.getSnapshot().project.manifest.updatedAt).toBe(T0);
+    expect(screen.session.getSnapshot().project.manifest.updatedAt).toBe(FIRST_DAY);
 
     screen.storage.mend();
     await screen.world.put('project.json', foreign(ENTRIES));
@@ -357,7 +353,7 @@ it.each([true, false])(
     expect(inWindow(screen)).toStrictEqual(OF_OLD);
     expect(screen.session.getSnapshot().leaveQuestion).toBeNull();
     screen.session.leave();
-    await until(() => expect(screen.onLeave).toHaveBeenCalledTimes(1));
+    await waitUntil(() => expect(screen.onLeave).toHaveBeenCalledTimes(1));
     expect(screen.session.getSnapshot().leaveQuestion).toBeNull();
     expect(screen.storage.log).toEqual([]);
     expect(await screen.world.snap()).toEqual(before);

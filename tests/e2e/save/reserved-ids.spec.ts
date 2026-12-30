@@ -7,7 +7,8 @@ import {
   SNAPSHOT_KEY,
   byTestId,
 } from '@tests/e2e/editor/support';
-import { alerts, expectState, FIRST_SCHEMA, PERSIST_URL, recordDialogs } from './support';
+import { alertOf } from '@tests/e2e/shared/locators';
+import { expectState, FIRST_SCHEMA, PERSIST_URL, recordDialogs } from './support';
 
 test.use({ locale: 'en-US' });
 test.beforeEach(({ page }) => {
@@ -99,7 +100,7 @@ for (const id of ['constructor', 'prototype']) {
       const section = role === 'node' ? 'Nodes' : 'Edges';
 
       // the text is the one the owner approved, typed by hand
-      await expect(alerts(page)).toHaveText([
+      await expect(alertOf(page)).toHaveText([
         `Could not open the diagram “${FIRST_SCHEMA}”. The “${section}” section has the id “${id}”, which is a reserved word. Replace it throughout the file and open the diagram again. Path: ${path}`,
       ]);
       await expect(nodes(page)).toHaveCount(0);
@@ -116,7 +117,7 @@ test('control: the same seeding with ordinary ids opens (so the alert above is c
   await expect(nodes(page)).toHaveCount(2);
   await expect(edges(page)).toHaveCount(1);
   // no refusal in any words, not only the former ones
-  await expect(alerts(page)).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
 });
 
 test('lookalikes ("Constructor", " constructor", zero-width) are ordinary ids: open and edit', async ({
@@ -229,5 +230,5 @@ test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload kee
 
   await expectReopens(page, ids);
   // no refusal in any words, not only the former ones
-  await expect(alerts(page)).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
 });

@@ -10,7 +10,7 @@ import { createProjectSession } from '@/features/editor/screen/project-session';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import { SCHEMA_X, SCHEMA_Z, makeWorld, toJsonText } from '@tests/storage/stale-project/support';
 import type { Op } from '@tests/storage/stale-project/support';
-import { CONTRACTS_PATH_X, until } from './stage';
+import { CONTRACTS_PATH_X, waitUntil } from './stage';
 
 const roots: string[] = [];
 
@@ -215,7 +215,7 @@ export async function createRoom(options: RoomOptions = {}) {
       last = notice;
     });
     session.start();
-    await until(() => expect(session.getSnapshot().session?.schemaId).toBe(SCHEMA_X.id));
+    await waitUntil(() => expect(session.getSnapshot().session?.schemaId).toBe(SCHEMA_X.id));
     calls.log = [];
 
     return session;
@@ -230,7 +230,7 @@ export async function createRoom(options: RoomOptions = {}) {
     (await world.names())
       .filter((name) => name.endsWith('.bak.json'))
       .map((name) => `schemas/${name}`);
-  const settled = () => until(() => expect(open().persistence.status).not.toBe('saving'));
+  const settled = () => waitUntil(() => expect(open().persistence.status).not.toBe('saving'));
   const room = {
     world,
     calls,
@@ -342,4 +342,4 @@ export async function expectKeptOnce(
   expect(await room.titles(relativePath)).toEqual(titles);
 }
 
-export { SCHEMA_X, CONTRACTS_PATH_X, SCHEMA_Z, until, vi };
+export { SCHEMA_X, CONTRACTS_PATH_X, SCHEMA_Z, waitUntil, vi };

@@ -5,6 +5,8 @@ import { expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { contractsFileOf } from '@/storage/projects';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { seededRandom } from '@/model/fixtures-random';
+import { isContractsPath } from '@/storage/testing/paths';
 import { Meddler, writtenBy } from './meddler';
 import type { Event } from './meddler';
 import {
@@ -19,19 +21,6 @@ import {
   toJsonText,
 } from './support';
 import type { RawEntry, World } from './support';
-
-function mulberry32(seed: number): () => number {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const KINDS = [
   'contracts',
@@ -222,10 +211,6 @@ interface Said {
   error?: { code: string; isSchemaLost?: true; isSchemaWritten?: true; hasSchemaMoved?: true };
 }
 type Counts = Record<string, number>;
-
-function isContractsPath(path: string) {
-  return path.endsWith('.contracts.json');
-}
 
 function isBackup(path: string) {
   return path.endsWith('.bak.json');
@@ -1043,7 +1028,7 @@ async function shorten(steps: Step[]): Promise<{ steps: Step[]; why: string }> {
 const RUNS = Number(process.env.ACC_RUNS ?? 4000);
 
 it(`${RUNS} random runs keep every rule`, async () => {
-  const random = mulberry32(Number(process.env.ACC_SEED ?? 20261225));
+  const random = seededRandom(Number(process.env.ACC_SEED ?? 20261225));
   const counts: Counts = {};
 
   for (let index = 0; index < RUNS; index += 1) {

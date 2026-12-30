@@ -4,6 +4,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
 import { diskFiles, expectFakeComplete, requestClose } from '@tests/e2e/platform/support';
+import type { Language } from '@/common/types/i18n/languages';
+import type { FileTexts } from '@/storage/testing/file-texts';
+import { alertOf } from '@tests/e2e/shared/locators';
 import {
   buildOnce,
   DIR,
@@ -13,12 +16,10 @@ import {
   OLD,
   openOld,
   swap,
-  type Language,
-  type Files,
   destroyed,
 } from './foreign-support';
 import { answerPicker } from './foreign-picker';
-import { alerts, expectState, schemaItem, byTestId } from './support';
+import { expectState, schemaItem, byTestId } from './support';
 
 const TEXTS: Record<Language, Record<string, string>> = {
   ru: {
@@ -71,11 +72,11 @@ async function moveNode(page: Page, name = 'Web App'): Promise<void> {
 
 /** The red strip says the reason in the words of the owner and nothing of the usual advice. */
 async function told(page: Page, language: Language): Promise<void> {
-  const strip = alerts(page).filter({ hasText: TEXTS[language].reason! });
+  const strip = alertOf(page).filter({ hasText: TEXTS[language].reason! });
 
   await expect(strip.first()).toBeVisible({ timeout: 10_000 });
 
-  for (const text of await alerts(page).allInnerTexts()) {
+  for (const text of await alertOf(page).allInnerTexts()) {
     expect(text).not.toMatch(WRONG);
   }
 }
@@ -154,7 +155,7 @@ async function runExport(page: Page, { language, scope }: ExportRun): Promise<vo
   await byTestId(page, 'export-run').click();
 }
 
-async function addedDocs(page: Page, before: Files): Promise<string[]> {
+async function addedDocs(page: Page, before: FileTexts): Promise<string[]> {
   return Object.keys(await diskFiles(page)).filter(
     (key) => !(key in before) && key.endsWith('.md'),
   );
@@ -162,7 +163,7 @@ async function addedDocs(page: Page, before: Files): Promise<string[]> {
 
 async function expectWholeRefused(
   page: Page,
-  { language, before }: { language: Language; before: Files },
+  { language, before }: { language: Language; before: FileTexts },
 ) {
   await expect(byTestId(page, 'export-error')).toContainText(
     `${TEXTS[language].exportFailed} ${TEXTS[language].reason}`,
@@ -173,7 +174,7 @@ async function expectWholeRefused(
   expect(await addedDocs(page, before)).toEqual([]);
 }
 
-async function expectOpenExported(page: Page, before: Files): Promise<void> {
+async function expectOpenExported(page: Page, before: FileTexts): Promise<void> {
   await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 30_000 });
   await expect(byTestId(page, 'export-error')).toHaveCount(0);
   const [file, ...rest] = await addedDocs(page, before);
@@ -320,7 +321,7 @@ for (const language of LANGUAGES) {
     await swap(page, was);
     await byTestId(page, 'btn-save').click();
     await expectState(page, 'saved');
-    await expect(alerts(page).filter({ hasText: TEXTS[language].reason! })).toHaveCount(0);
+    await expect(alertOf(page).filter({ hasText: TEXTS[language].reason! })).toHaveCount(0);
     const files = await folder(page);
 
     expect(Object.keys(files).sort()).toEqual(Object.keys(OLD).sort());

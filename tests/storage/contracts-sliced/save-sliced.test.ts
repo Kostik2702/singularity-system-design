@@ -6,14 +6,9 @@ import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { saveContracts } from '@/storage/projects/contracts';
 import { createProject, createSchema } from '@/storage/projects/projects';
+import { FIRST_DAY, clockAt, mockSlowClock } from '@/storage/testing/clock';
 
 // A failed yield of the sliced serializer is a failed write, never a partial file.
-
-function at(iso: string): { now: () => Date } {
-  return { now: () => new Date(iso) };
-}
-
-const T0 = '2026-01-01T00:00:00.000Z';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -23,10 +18,10 @@ afterEach(() => {
 async function setup() {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = unwrap(
-    await createProject(storage, { root: '/projects', name: 'Chat App' }, at(T0)),
+    await createProject(storage, { root: '/projects', name: 'Chat App' }, clockAt(FIRST_DAY)),
   );
   const { project, schema } = unwrap(
-    await createSchema({ adapter: storage, project: created }, 'Orders', at(T0)),
+    await createSchema({ adapter: storage, project: created }, 'Orders', clockAt(FIRST_DAY)),
   );
 
   return {
@@ -50,16 +45,6 @@ function docOf(schemaId: string, tag: string, count: number): ContractsFile {
   };
 }
 
-function everyEntryFillsASlice(): void {
-  let now = 0;
-
-  vi.spyOn(performance, 'now').mockImplementation(() => {
-    now += 10;
-
-    return now;
-  });
-}
-
 describe('T517-S saveContracts in slices', () => {
   it('T517-S1 the yield fails after two slices: io error, no writeText at all, the previous file stays', async () => {
     const { storage, project, schema, contractsPath } = await setup();
@@ -68,7 +53,7 @@ describe('T517-S saveContracts in slices', () => {
       await saveContracts(
         { adapter: storage, project },
         { schemaId: schema.id, doc: first, base: { kind: 'absent' } },
-        at(T0),
+        clockAt(FIRST_DAY),
       ),
     );
     const before = await storage.readText(contractsPath);
@@ -76,7 +61,7 @@ describe('T517-S saveContracts in slices', () => {
     expect(before).toBe(serializeContracts(first));
     const writesBefore = storage.log.filter((call) => call.op === 'writeText').length;
 
-    everyEntryFillsASlice();
+    mockSlowClock();
     let count = 0;
 
     (globalThis as { scheduler?: unknown }).scheduler = {
@@ -106,11 +91,11 @@ describe('T517-S saveContracts in slices', () => {
       await saveContracts(
         { adapter: storage, project },
         { schemaId: schema.id, doc: first, base: { kind: 'absent' } },
-        at(T0),
+        clockAt(FIRST_DAY),
       ),
     );
 
-    everyEntryFillsASlice();
+    mockSlowClock();
     let count = 0;
 
     (globalThis as { scheduler?: unknown }).scheduler = {
@@ -135,7 +120,7 @@ describe('T517-S saveContracts in slices', () => {
   it('T517-S3 without scheduler.yield (WebKit of Tauri): a zero timeout lets a page task run before the write', async () => {
     const { storage, project, schema, contractsPath } = await setup();
 
-    everyEntryFillsASlice();
+    mockSlowClock();
     const order: string[] = [];
     const write = storage.writeText.bind(storage);
 

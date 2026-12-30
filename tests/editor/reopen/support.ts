@@ -11,6 +11,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { StorageError } from '@/storage/errors';
 import { loadContracts, loadSchema, openProject } from '@/storage/projects';
 import { contractsOf, ok, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
+import { FIRST_DAY } from '@/storage/testing/clock';
 
 export { ok, toJsonText };
 
@@ -301,7 +302,6 @@ export const CONTRACTS_PATH_Y = {
   file: 'schemas/y.json',
   contracts: 'schemas/y.contracts.json',
 };
-const T0 = '2026-01-01T00:00:00.000Z';
 
 /** Puts the project P with the schemas X and Y, one contract in each, past the application. */
 export async function putProject(inner: StorageAdapter, dir: string, id = 'p_p'): Promise<void> {
@@ -326,9 +326,9 @@ export async function putProject(inner: StorageAdapter, dir: string, id = 'p_p')
     id: schemaId,
     file,
     name,
-    updatedAt: T0,
+    updatedAt: FIRST_DAY,
   }));
-  const root = { formatVersion: 1, id, name: 'P', createdAt: T0, updatedAt: T0 };
+  const root = { formatVersion: 1, id, name: 'P', createdAt: FIRST_DAY, updatedAt: FIRST_DAY };
 
   await inner.writeText(inner.join(dir, 'project.json'), toJsonText({ ...root, schemas: entries }));
 }

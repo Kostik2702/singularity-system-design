@@ -18,6 +18,7 @@ import {
 import { i18n } from '@/i18n';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import { putProject } from '@tests/editor/reopen/support';
+import { settleScreen } from '@tests/editor/settle';
 import { LateDisk, CONTRACTS_PATH_X, CONTRACTS_PATH_Y, calm, folder } from './support';
 
 configure({ asyncUtilTimeout: 15_000 });
@@ -48,10 +49,6 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 const DIR = `${DEFAULT_PROJECTS_ROOT}/p`;
-
-function settle() {
-  return act(() => calm());
-}
 
 function row(name: string) {
   return screen
@@ -88,7 +85,7 @@ async function remove(name: string) {
   const dialog = await screen.findByRole('dialog');
 
   await click(within(dialog).getByRole('button', { name: i18n.t('common.delete') }));
-  await settle();
+  await settleScreen();
 }
 
 /** The project is open on the screen, X is being read (twice in StrictMode). */
@@ -112,7 +109,7 @@ async function openedProject(isStrict = false) {
 
   render(isStrict ? <StrictMode>{app}</StrictMode> : app);
   await click(await screen.findByTestId('project-row'));
-  await settle();
+  await settleScreen();
   expect(reads.map((held) => held.reached())).toEqual(reads.map(() => true));
   expect(seen()).toEqual(waiting);
   const end = (how: 'release' | 'fail') =>
@@ -166,7 +163,7 @@ describe('S-3 the user sees the schema they chose, not the first one', () => {
     // the way back writes the edit into the file of Y
     await click(screen.getByRole('button', { name: new RegExp(i18n.t('common.backToProjects')) }));
     await screen.findByTestId('project-row');
-    await settle();
+    await settleScreen();
     expect(await files.nodes(CONTRACTS_PATH_Y.file)).toEqual(['Of s_y', 'Billing', 'N']);
     expect(await files.nodes(CONTRACTS_PATH_X.file)).toEqual(['Of s_x', 'Billing']);
   });

@@ -5,6 +5,7 @@ import { promises as fs } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { ProjectOpError } from '@/features/app-context/project-error-text';
+import { advanceTime } from '@/storage/testing/tasks';
 import {
   bytes,
   calm,
@@ -24,6 +25,7 @@ import {
   type Way,
   type World,
 } from './support';
+import { openState } from './open-state';
 
 // Written literally from the requirement, not from the constants of the code.
 const CLOSE_WAIT_LIMIT_MS = 5000;
@@ -33,10 +35,6 @@ const STRAIGHT = { from: 'orders', dir: 'forward', agree: true };
 const REVERSED = { from: 'billing', dir: 'backward', agree: true };
 /** The contracts are reversed on disk and the edge is not. */
 const HALF = { from: 'orders', dir: 'backward', agree: false };
-
-function editor(world: World) {
-  return world.open().store.getState();
-}
 
 function snapshot(world: World) {
   return world.session.getSnapshot();
@@ -55,7 +53,7 @@ const NEW_TITLE = 'Edited title';
 
 function editContract(world: World, value = NEW_TITLE) {
   expect(
-    editor(world).dispatch({
+    openState(world).dispatch({
       type: 'setContractValue',
       edgeId: 'in',
       contractId: 'b',
@@ -66,13 +64,13 @@ function editContract(world: World, value = NEW_TITLE) {
 }
 
 function renameNode(world: World, name: string) {
-  expect(editor(world).dispatch({ type: 'updateNode', id: 'orders', patch: { name } })).toEqual({
+  expect(openState(world).dispatch({ type: 'updateNode', id: 'orders', patch: { name } })).toEqual({
     ok: true,
   });
 }
 
 function nameInEditor(world: World) {
-  return editor(world).schema.nodes.find((node) => node.id === 'orders')?.name;
+  return openState(world).schema.nodes.find((node) => node.id === 'orders')?.name;
 }
 
 async function nameOnDisk(world: World) {
@@ -100,10 +98,6 @@ function fileOf(world: World, point: Point) {
 /** Only the timers of the app are fake: the files are real and need the real clock. */
 function fakeClock() {
   return vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-}
-
-function pass(ms: number) {
-  return vi.advanceTimersByTimeAsync(ms);
 }
 
 afterEach(() => vi.useRealTimers());
@@ -152,7 +146,7 @@ interface HeldCase {
 describe('S-10: a way out waits for the whole save under way and asks nothing', () => {
   const nothing = () => {};
   const undoAndRename = (world: World) => {
-    editor(world).undo();
+    openState(world).undo();
     renameNode(world, 'Renamed');
   };
 
@@ -191,7 +185,7 @@ describe('S-10: a way out waits for the whole save under way and asks nothing', 
       'held at S, meanwhile undone',
       {
         point: 'S',
-        meanwhile: (world) => editor(world).undo(),
+        meanwhile: (world) => openState(world).undo(),
         way: 'create',
         pair: STRAIGHT,
         marks: {},
@@ -263,7 +257,7 @@ describe('S-11: the awaited save fails: one question with its reason', () => {
       question: leaveQuestionOf(world),
       isBusy: snapshot(world).isBusy,
       waysOutDone: timesDone(world, way),
-      edgeFrom: editor(world).schema.edges.find((edge) => edge.id === 'in')!.from.node,
+      edgeFrom: openState(world).schema.edges.find((edge) => edge.id === 'in')!.from.node,
     }).toEqual({
       question: null,
       isBusy: false,
@@ -282,7 +276,7 @@ function expectStillWaiting(world: World, questions: Questions) {
   expect(world.onLeave).not.toHaveBeenCalled();
   expect(snapshot(world).isBusy).toBe(true);
   expect(status(world)).toBe('saving');
-  expect(editor(world).schema.edges.find((edge) => edge.id === 'in')!.from.node).toBe('billing');
+  expect(openState(world).schema.edges.find((edge) => edge.id === 'in')!.from.node).toBe('billing');
 }
 
 describe('S-12: a save that does not end', () => {
@@ -296,18 +290,18 @@ describe('S-12: a save that does not end', () => {
       const { held } = await heldSave(world, point);
 
       world.session.leave();
-      await pass(60_000);
+      await advanceTime(60_000);
       await calm();
       expectStillWaiting(world, questions);
 
       const closing = closeWindow(world);
 
-      await pass(CLOSE_WAIT_LIMIT_MS - 1);
+      await advanceTime(CLOSE_WAIT_LIMIT_MS - 1);
       expect(closing.kinds).toEqual([]);
-      await pass(1);
+      await advanceTime(1);
       expect(closing.kinds).toEqual(['slow']);
       closing.guard.answer('wait');
-      await pass(0);
+      await advanceTime(0);
       expect(closing.decided()).toBe(false);
       held.release();
       await untilReal(() => expect(closing.decided()).toBe(true));
@@ -413,7 +407,7 @@ async function expectClosingOutcome(world: World, { closing, point, pair }: Clos
   // after the end of this save nothing else is written
   const before = [...world.adapter.writes];
 
-  await pass(AUTOSAVE_DELAY_MS * 5);
+  await advanceTime(AUTOSAVE_DELAY_MS * 5);
   await calm();
   expect(world.adapter.writes).toEqual(before);
 }
@@ -498,15 +492,15 @@ describe('S-17: a save begun under the question of the window that does not end'
 
     save(world);
     await held.reached;
-    await pass(CLOSE_WAIT_LIMIT_MS * 2);
+    await advanceTime(CLOSE_WAIT_LIMIT_MS * 2);
     closing.guard.answer('discard');
-    await pass(CLOSE_WAIT_LIMIT_MS - 1);
+    await advanceTime(CLOSE_WAIT_LIMIT_MS - 1);
     expect(closing.kinds).toEqual(['unsaved']);
     expect(closing.guard.getState().isBusy).toBe(true);
-    await pass(1);
+    await advanceTime(1);
     expect(closing.kinds).toEqual(['unsaved', 'slow']);
     closing.guard.answer('discard');
-    await pass(0);
+    await advanceTime(0);
     expect(closing.closed()).toBe(true);
     held.release();
     await untilReal(() => expect(status(world)).not.toBe('saving'));
@@ -516,14 +510,14 @@ describe('S-17: a save begun under the question of the window that does not end'
 async function expectAutosaveOnNextEdit(world: World) {
   // the lead's decision: autosave waits for the next edit
   world.adapter.writes.length = 0;
-  await pass(AUTOSAVE_DELAY_MS * 5);
+  await advanceTime(AUTOSAVE_DELAY_MS * 5);
   await calm();
   expect(world.adapter.writes).toEqual([]);
   renameNode(world, 'The next edit');
-  await pass(AUTOSAVE_DELAY_MS - 1);
+  await advanceTime(AUTOSAVE_DELAY_MS - 1);
   await calm();
   expect(world.adapter.writes).toEqual([]);
-  await pass(1);
+  await advanceTime(1);
   await untilReal(() => expect(status(world)).toBe('saved'));
   expect(await direction(world)).toEqual(REVERSED);
   expect(await nameOnDisk(world)).toBe('The next edit');
@@ -539,7 +533,7 @@ describe('S-18: the changes given up are not written while the next schema opens
 
     disk.failing.add('C');
     reverse(world);
-    await pass(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     await untilReal(() => expect(status(world)).toBe('error'));
     go(world, way);
     await untilReal(() => expect(leaveQuestionOf(world)?.error).toBeInstanceOf(Error));
@@ -599,13 +593,13 @@ describe('S-18: the changes given up are not written while the next schema opens
     world.adapter.writes.length = 0;
     world.session.answerLeave('discard');
     await other.reached;
-    await pass(3000);
+    await advanceTime(3000);
     save(world); // Ctrl+S works under any window (shortcuts.ts)
     await calm();
     expect(world.adapter.writes).toEqual([]);
     other.release();
     await untilReal(() => expect(timesDone(world, 'select')).toBe(1));
-    await pass(3000);
+    await advanceTime(3000);
     await calm();
     expect(world.adapter.writes).toEqual([]);
     expect(await bytes(world)).toEqual(before);
@@ -620,7 +614,7 @@ describe('S-18: the changes given up are not written while the next schema opens
     world.session.answerLeave('discard');
     await other.reached;
     world.session.dispose();
-    await pass(3000);
+    await advanceTime(3000);
     await calm();
     expect(world.adapter.writes).toEqual([]);
     other.release();
@@ -638,7 +632,7 @@ describe('S-18: the changes given up are not written while the next schema opens
       world.adapter.writes.length = 0;
       world.session.answerLeave('discard');
       await other.reached;
-      await pass(3000);
+      await advanceTime(3000);
       await calm();
       expect(world.adapter.writes).toEqual([]);
       other.fail();
@@ -662,10 +656,10 @@ describe('S-19: autosave is switched while the save runs', () => {
     const held = disk.hold('C');
 
     reverse(world);
-    await pass(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     await held.reached;
     world.settings.autosave = false;
-    editor(world).undo();
+    openState(world).undo();
     world.session.leave();
     await calm();
     expect(questions.asked).toBe(0);
@@ -678,7 +672,7 @@ describe('S-19: autosave is switched while the save runs', () => {
 
     held.release();
     await untilReal(() => expect(leaveQuestionOf(world)).not.toBeNull());
-    await pass(AUTOSAVE_DELAY_MS * 3);
+    await advanceTime(AUTOSAVE_DELAY_MS * 3);
     await calm();
     expect(disk.written).toEqual(['C', 'C-stamp']);
     expectHalfQuestion(world, null);
@@ -825,7 +819,7 @@ describe('S-21: project.json is never written: there is still a way out', () => 
     }
 
     world.session.answerLeave('cancel');
-    editor(world).undo();
+    openState(world).undo();
     save(world);
     await untilReal(() => expect(status(world)).not.toBe('saving'));
     world.session.leave();
@@ -1115,7 +1109,7 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
     expect(await nameOnDisk(world)).toBe('By hand');
     world.settings.autosave = true;
     renameNode(world, 'By the timer');
-    await pass(AUTOSAVE_DELAY_MS);
+    await advanceTime(AUTOSAVE_DELAY_MS);
     await untilReal(() => expect(status(world)).toBe('saved'));
     expect(await nameOnDisk(world)).toBe('By the timer');
     expect((await direction(world)).agree).toBe(true);
@@ -1177,9 +1171,9 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
       closing.guard.answer('discard');
 
       if (how.startsWith('closed anyway')) {
-        await pass(CLOSE_WAIT_LIMIT_MS);
+        await advanceTime(CLOSE_WAIT_LIMIT_MS);
         closing.guard.answer('discard');
-        await pass(0);
+        await advanceTime(0);
         expect(closing.closed()).toBe(true);
         closing.guard.onCloseFailed();
         held.release();
@@ -1235,8 +1229,9 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
 
 describe('Delete while a way out is under way', () => {
   const REMOVED = 'orders';
-  const remove = (world: World) => editor(world).dispatch({ type: 'removeNodes', ids: [REMOVED] });
-  const has = (world: World) => editor(world).schema.nodes.some((node) => node.id === REMOVED);
+  const remove = (world: World) =>
+    openState(world).dispatch({ type: 'removeNodes', ids: [REMOVED] });
+  const has = (world: World) => openState(world).schema.nodes.some((node) => node.id === REMOVED);
 
   async function expectDeleteKeptOut(world: World) {
     world.session.leave();
@@ -1271,7 +1266,7 @@ describe('Delete while a way out is under way', () => {
       const world = await createWorld({ hasOtherSchema: true });
       const { disk, held } = await heldSave(world, 'C');
       const ids = () => {
-        const { nodes, edges } = editor(world).schema;
+        const { nodes, edges } = openState(world).schema;
 
         return [...nodes, ...edges].map((element) => element.id);
       };
@@ -1279,13 +1274,13 @@ describe('Delete while a way out is under way', () => {
       const before = ids();
 
       world.session.leave();
-      editor(world).dispatch(command);
+      openState(world).dispatch(command);
       expect(ids()).toEqual(before);
       disk.failing.add('C');
       held.release();
       await untilReal(() => expect(leaveQuestionOf(world)).not.toBeNull());
       world.session.answerLeave('cancel');
-      editor(world).dispatch(command);
+      openState(world).dispatch(command);
       expect(ids().length).toBeLessThan(before.length);
     },
   );
@@ -1345,10 +1340,10 @@ describe('Delete while a way out is under way', () => {
     await untilReal(() => expect(snapshot(world).isBusy).toBe(false));
     const added = { id: 'added', type: 'cache', name: 'added', position: { x: 0, y: 0 } } as const;
 
-    editor(world).dispatch({ type: 'addNode', args: added });
-    expect(editor(world).schema.nodes.map((node) => node.id)).toContain('added');
-    editor(world).dispatch({ type: 'removeNodes', ids: ['added'] });
-    expect(editor(world).schema.nodes.map((node) => node.id)).not.toContain('added');
+    openState(world).dispatch({ type: 'addNode', args: added });
+    expect(openState(world).schema.nodes.map((node) => node.id)).toContain('added');
+    openState(world).dispatch({ type: 'removeNodes', ids: ['added'] });
+    expect(openState(world).schema.nodes.map((node) => node.id)).not.toContain('added');
   });
 });
 

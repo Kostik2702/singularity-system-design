@@ -4,6 +4,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { contractsOf, ok, toJsonText } from '@tests/storage/stale-project/support';
 import type { Op, Seed, Window, World } from '@tests/storage/stale-project/support';
+import type { WindowAct } from '@tests/storage/stale-project/edits';
+import { backupCopies } from '@tests/storage/stale-project/observe';
 import {
   KINDS,
   PLACE,
@@ -15,7 +17,6 @@ import {
   bytesAt,
   changedOf,
   cleanup,
-  copyNames,
   entryOf,
   ids,
   latin,
@@ -29,7 +30,6 @@ import {
 } from './support';
 
 afterEach(cleanup);
-type Act = (one: Window) => Promise<{ ok: boolean }>;
 
 function secondRead(one: Window, run: () => Promise<void>) {
   one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, run);
@@ -78,7 +78,7 @@ describe('S-14 the owner changes between the two reads of one save of Y', () => 
 
 describe('S-15 the owner is there at the first read and gone at the second', () => {
   interface OwnerGone {
-    act: Act;
+    act: WindowAct;
     isMarked: boolean;
     files: string[];
   }
@@ -142,7 +142,7 @@ describe('S-16 a window from before the damage holds the schema that is left out
     await world.healthy();
   });
 
-  it.each<[string, Act, object]>([
+  it.each<[string, WindowAct, object]>([
     ['rename X', (one) => one.rename(SCHEMA_X.id, 'New'), { code: 'schema_not_found' }],
     [
       'write contracts of X',
@@ -162,7 +162,7 @@ describe('S-16 a window from before the damage holds the schema that is left out
 
     expect(await act(one)).toMatchObject({ ok: false, error });
     expect(await world.snap()).toEqual(before);
-    expect(await copyNames(world)).toEqual([]);
+    expect(await backupCopies(world)).toEqual([]);
   });
 
   it('delete X: its entry goes, the files of Y stay', async () => {
@@ -216,7 +216,7 @@ describe('S-19 another project in the folder, with a shared file of its own', ()
     const before = await world.snap();
 
     one.storage.log = [];
-    const acts: Act[] = [
+    const acts: WindowAct[] = [
       (it) => it.save(SCHEMA_Y.id, 'edit'),
       (it) => it.create('N'),
       (it) => it.contracts(SCHEMA_Y.id, '/n'),
@@ -250,7 +250,7 @@ const OPS: Op[] = [
 ];
 
 interface Pass {
-  act: Act;
+  act: WindowAct;
   change: (at: World) => Promise<void>;
   count: number;
 }
@@ -283,7 +283,7 @@ const JSON_READ = 'readText project.json';
 const JSON_WRITE = 'writeText project.json';
 
 /** `destroyed`: the calls right before which a sheet of X put into the shared file is lost. */
-const SWEEPS: Record<string, { act: Act; destroyed: string[] }> = {
+const SWEEPS: Record<string, { act: WindowAct; destroyed: string[] }> = {
   'save Y': { act: (one) => one.save(SCHEMA_Y.id, 'edit'), destroyed: [`writeText ${SHARED}`] },
   'save Z': { act: (one) => one.save(SCHEMA_Z.id, 'edit'), destroyed: [] },
   'rename Y': { act: (one) => one.rename(SCHEMA_Y.id, 'New'), destroyed: [`writeText ${SHARED}`] },

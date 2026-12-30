@@ -13,9 +13,10 @@ import {
   toJsonText,
 } from '@tests/storage/stale-project/support';
 import type { Seed, World } from '@tests/storage/stale-project/support';
+import { docOf } from './move';
 
 export const CONTRACTS_PATH_X = contractsFileOf(SCHEMA_X.file);
-export function until(check: () => void | Promise<void>) {
+export function waitUntil(check: () => void | Promise<void>) {
   return vi.waitFor(check, { timeout: 5000, interval: 10 });
 }
 
@@ -53,7 +54,7 @@ export async function createStage(
   });
 
   session.start();
-  await until(() => expect(session.getSnapshot().session).not.toBeNull());
+  await waitUntil(() => expect(session.getSnapshot().session).not.toBeNull());
   const open = () => session.getSnapshot().session!;
   const editor = () => open().store.getState();
   const dispatch = (command: unknown) =>
@@ -79,7 +80,7 @@ export async function createStage(
     /** The person asks to leave for the projects; the question, once it is there. */
     async leave() {
       session.leave();
-      await until(() => expect(session.getSnapshot().leaveQuestion).not.toBeNull());
+      await waitUntil(() => expect(session.getSnapshot().leaveQuestion).not.toBeNull());
 
       return session.getSnapshot().leaveQuestion!;
     },
@@ -160,4 +161,17 @@ export async function edited(options: Parameters<typeof createStage>[0] = {}): P
   stage.storage.log = [];
 
   return stage;
+}
+
+export function expectSaved(stage: Stage) {
+  expect(stage.error()).toBeUndefined();
+  expect(stage.status()).toBe('saved');
+  expect(stage.open().persistence.hasUnsavedChanges()).toBe(false);
+}
+
+export async function openSchemaX(stage: Stage) {
+  stage.session.select(SCHEMA_X.id);
+  await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
+  await stage.open().contracts.enter();
+  expect(docOf(stage)).not.toBeNull();
 }

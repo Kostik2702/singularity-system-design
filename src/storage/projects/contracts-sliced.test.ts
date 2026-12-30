@@ -4,6 +4,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { serializeContracts } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { FIRST_DAY, clockAt, mockSlowClock } from '@/storage/testing/clock';
 import { saveContracts } from './contracts';
 import { createProject, createSchema } from './projects';
 
@@ -11,11 +12,6 @@ import { createProject, createSchema } from './projects';
 // bytes.
 
 const ROOT = '/projects';
-const T0 = '2026-01-01T00:00:00.000Z';
-
-function at(iso: string): { now: () => Date } {
-  return { now: () => new Date(iso) };
-}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -24,9 +20,11 @@ afterEach(() => {
 
 async function setup() {
   const storage = new ScriptedStorage(new MemoryStorage());
-  const created = unwrap(await createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0)));
+  const created = unwrap(
+    await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY)),
+  );
   const { project, schema } = unwrap(
-    await createSchema({ adapter: storage, project: created }, 'Orders', at(T0)),
+    await createSchema({ adapter: storage, project: created }, 'Orders', clockAt(FIRST_DAY)),
   );
 
   storage.log.length = 0;
@@ -52,20 +50,9 @@ function docOf(schemaId: string, edgeCount: number): ContractsFile {
   };
 }
 
-/** Every read of the clock moves it by 10 ms: each entry of `edges` fills a slice. */
-function slowClock(): void {
-  let now = 0;
-
-  vi.spyOn(performance, 'now').mockImplementation(() => {
-    now += 10;
-
-    return now;
-  });
-}
-
 describe('saveContracts in slices', () => {
   it('gives the thread back between the entries of edges before the file is written', async () => {
-    slowClock();
+    mockSlowClock();
     const { storage, project, schema, contractsPath } = await setup();
     const yielded = vi.fn(() => Promise.resolve());
 
@@ -76,7 +63,7 @@ describe('saveContracts in slices', () => {
       await saveContracts(
         { adapter: storage, project },
         { schemaId: schema.id, doc, base: { kind: 'ours' } },
-        at(T0),
+        clockAt(FIRST_DAY),
       ),
     );
 
@@ -85,7 +72,7 @@ describe('saveContracts in slices', () => {
   });
 
   it('a task of the page runs before the write: the write waits for the slices, not the other way round', async () => {
-    slowClock();
+    mockSlowClock();
     const { storage, project, schema, contractsPath } = await setup();
     const order: string[] = [];
     const write = storage.writeText.bind(storage);
@@ -116,7 +103,7 @@ describe('saveContracts in slices', () => {
   });
 
   it('writes are still one after the other under the queue of the project', async () => {
-    slowClock();
+    mockSlowClock();
     const { storage, project, schema, contractsPath } = await setup();
     const first = docOf(schema.id, 6);
     const second = docOf(schema.id, 2);
@@ -145,7 +132,7 @@ describe('saveContracts in slices', () => {
   });
 
   it('a document that cannot be serialized is an io error and nothing is written', async () => {
-    slowClock();
+    mockSlowClock();
     const { storage, project, schema, contractsPath } = await setup();
     const doc = docOf(schema.id, 3);
 

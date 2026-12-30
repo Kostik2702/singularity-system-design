@@ -1,7 +1,7 @@
 async function expectUnder(element: Locator, pointer: Point): Promise<void> {
   await expect
     .poll(async () => {
-      const current = await centre(element);
+      const current = await centreOfLocator(element);
 
       return Math.max(Math.abs(current.x - pointer.x), Math.abs(current.y - pointer.y));
     })
@@ -12,8 +12,10 @@ async function expectUnder(element: Locator, pointer: Point): Promise<void> {
 // A node and a bend go no farther than the sheet limit (±8000, last place ±7992), by mouse and by keys.
 import { expect, test, type Locator } from '@playwright/test';
 import { canvasOf, byTestId, pressUndo, bendHandles } from '@tests/e2e/editor/support';
+import type { Point } from '@/common/types/canvas/point';
+import { pressRedoShortcut } from '@tests/e2e/shared/locators';
+import { centreOfLocator } from '@tests/e2e/shared/geometry';
 import {
-  centre,
   expectBends,
   expectNode,
   expectUntouched,
@@ -24,11 +26,9 @@ import {
   openSheet,
   panTo,
   pickEdge,
-  redo,
   save,
   selectAll,
   undoOnly,
-  type Point,
   type Sheet,
 } from './sheet-limit-support';
 
@@ -127,10 +127,10 @@ test.describe('S-1 мышью дальше границы не уведёшь', 
     await page.mouse.move(box.x + box.width - 8, point.y, { steps: 6 });
     await expectNode(page, 'A', { at: { x: 7992, y: 0 } });
     // the sheet keeps scrolling although the node already stands: on the screen the node moves left
-    const seen = (await centre(nodeElement(page, 'A'))).x;
+    const seen = (await centreOfLocator(nodeElement(page, 'A'))).x;
 
     await expect
-      .poll(async () => (await centre(nodeElement(page, 'A'))).x, { timeout: 10_000 })
+      .poll(async () => (await centreOfLocator(nodeElement(page, 'A'))).x, { timeout: 10_000 })
       .toBeLessThan(seen - 100);
     expect(await nodeAt(page, 'A')).toEqual({ x: 7992, y: 0 });
     await page.mouse.up();
@@ -213,7 +213,7 @@ test.describe('S-3 группа останавливается целиком', 
         const point = await grab(page, nodeElement(page, 'A'));
 
         await page.mouse.move(point.x + 24, point.y, { steps: 2 });
-        const spot = await centre(nodeElement(page, 'A'));
+        const spot = await centreOfLocator(nodeElement(page, 'A'));
 
         expect(spot.x - point.x, 'контроль: группа пошла').toBeGreaterThan(10);
         // far beyond the right limit and 600 down: the sheet scrolls rightwards by itself and stands in height
@@ -222,7 +222,7 @@ test.describe('S-3 группа останавливается целиком', 
         // back onto the sheet, still beyond the limit (240 with 192 to spare): the place is compared once the sheet
         // stands
         await moveAndSettle(page, { x: point.x + 240, y: point.y + y });
-        const held = await centre(nodeElement(page, 'A'));
+        const held = await centreOfLocator(nodeElement(page, 'A'));
 
         expect(
           Math.abs(held.y - (point.y + y)),
@@ -377,7 +377,7 @@ test.describe('S-5 другие правки место не меняют', () =
     await expectNode(page, 'A', { at: { x: 20000, y: 0 } });
     await pressUndo(page);
     await expectNode(page, 'D', { at: { x: 19700, y: 0 } });
-    await redo(page);
+    await pressRedoShortcut(page);
     await expectNode(page, 'D', { at: { x: 7992, y: 12 } });
     const saved = await save(page);
 

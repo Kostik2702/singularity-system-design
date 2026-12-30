@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { openProject } from '@/storage/projects';
 import { Tap, contractsOf, ok, toJsonText } from '@tests/storage/stale-project/support';
+import { backupCopies } from '@tests/storage/stale-project/observe';
 import {
   SCHEMA_F,
   FILE_F,
@@ -16,7 +17,6 @@ import {
   checkout,
   cleanup,
   copies,
-  copyNames,
   expectMine,
   latin,
   pathsOf,
@@ -139,7 +139,7 @@ describe.each(KINDS)('%s', (kind) => {
       expect(await bytesAt(world, old)).toBe(latin(theirs(SCHEMA_F.id, old)));
     }
 
-    expect(await copyNames(world)).toEqual([]);
+    expect(await backupCopies(world)).toEqual([]);
   });
 
   it.each<[string, (storage: Tap) => void]>([
@@ -196,7 +196,7 @@ describe.each(KINDS)('%s', (kind) => {
     // nothing after the copy reaches the disk
     one.storage.break('writeText', '.json');
     expect(await one.contracts(SCHEMA_M.id, '/m', base as never)).toMatchObject({ ok: false });
-    const [first, ...none] = await copyNames(world);
+    const [first, ...none] = await backupCopies(world);
 
     expect(none).toEqual([]);
     const two = await world.open();
@@ -236,7 +236,7 @@ describe.each(KINDS)('%s', (kind) => {
     await expectMine(world, { id: SCHEMA_F.id, mark: '/new' });
     // by hand: the time and `.bak` go out of the name of the copy
     await checkout(world, [SCHEMA_F, SCHEMA_O]);
-    const names = await copyNames(world);
+    const names = await backupCopies(world);
     const first = names[(await copies(world)).indexOf(latin(FILE_F))]!;
 
     expect(first.replace(/\.\d{8}T\d{6}Z(-\d+)?\.bak/, '')).toBe('billing.contracts.json');

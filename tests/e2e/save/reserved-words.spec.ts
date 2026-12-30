@@ -5,9 +5,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { enterContracts } from '@tests/e2e/contracts/support/world';
 import { openExportDialog, seedProjects, byTestId } from '@tests/e2e/export/support';
 import { edges, nodes } from '@tests/e2e/editor/support';
-import { alerts, schemaItem } from './support';
+import type { Language } from '@/common/types/i18n/languages';
+import { alertOf } from '@tests/e2e/shared/locators';
+import { schemaItem } from './support';
 
-type Language = 'ru' | 'en' | 'uk';
 type Section = 'nodes' | 'edges' | 'layout';
 type Format = 'markdown' | 'png' | 'svg';
 const LANGUAGES = ['ru', 'en', 'uk'] as const;
@@ -268,14 +269,14 @@ for (const language of LANGUAGES) {
       }) => {
         await start(page, row.text);
         await openMain(page);
-        await expect(alerts(page)).toHaveCount(0);
+        await expect(alertOf(page)).toHaveCount(0);
         const before = await files(page);
 
         await schemaItem(page, PAY).click();
-        await expect(alerts(page)).toHaveText([
+        await expect(alertOf(page)).toHaveText([
           `${say.open(PAY)} ${say.reserved(say.sections[row.section], row.word, PATH)}`,
         ]);
-        await expect(alerts(page)).not.toContainText(DAMAGED_WORD);
+        await expect(alertOf(page)).not.toContainText(DAMAGED_WORD);
         await mainIsOpen(page);
         expect(await files(page)).toEqual(before);
       });
@@ -296,7 +297,7 @@ for (const language of LANGUAGES) {
       await item.getByRole('button', { name: say.renameButton, exact: true }).click();
       await byTestId(page, 'schema-list').getByRole('textbox').fill('Платежи');
       await page.keyboard.press('Enter');
-      await expect(alerts(page)).toHaveText([
+      await expect(alertOf(page)).toHaveText([
         `${say.rename} ${say.reserved(say.sections.edges, 'constructor', PATH)}`,
       ]);
       await page.keyboard.press('Escape');
@@ -336,7 +337,7 @@ for (const language of LANGUAGES) {
         await start(page, row.text);
         await openMain(page);
         await schemaItem(page, PAY).click();
-        await expect(alerts(page)).toHaveText([
+        await expect(alertOf(page)).toHaveText([
           `${say.open(PAY)} ${say.reserved(say.sections[row.section], PROTO, PATH)}`,
         ]);
       });
@@ -382,7 +383,7 @@ for (const language of LANGUAGES) {
       for (const [i, [section, word]] of steps.entries()) {
         await edit(page, PATH, after(i));
         await schemaItem(page, PAY).click();
-        await expect(alerts(page), `шаг ${i + 1}`).toHaveText([
+        await expect(alertOf(page), `шаг ${i + 1}`).toHaveText([
           `${say.open(PAY)} ${say.reserved(say.sections[section], word, PATH)}`,
         ]);
       }
@@ -391,7 +392,7 @@ for (const language of LANGUAGES) {
       await schemaItem(page, PAY).click();
       await expect(byTestId(page, 'title-block')).toContainText(PAY);
       await expect(nodes(page)).toHaveCount(12);
-      await expect(alerts(page)).toHaveCount(0);
+      await expect(alertOf(page)).toHaveCount(0);
     });
   });
 }
@@ -433,7 +434,7 @@ test.describe('прежние тексты', () => {
       const before = await files(page);
 
       await schemaItem(page, PAY).click();
-      await expect(alerts(page)).toHaveText([`${texts.ru.open(PAY)} ${damaged(PATH)}`]);
+      await expect(alertOf(page)).toHaveText([`${texts.ru.open(PAY)} ${damaged(PATH)}`]);
       await mainIsOpen(page);
       await exportWhole(page, 'ru', 'markdown');
       await expect(byTestId(page, 'export-error')).toHaveText(`${texts.ru.export} ${unread(PATH)}`);
@@ -451,7 +452,7 @@ test.describe('прежние тексты', () => {
     await expect(byTestId(page, 'title-block')).toContainText(PAY);
     await expect(nodes(page)).toHaveCount(2);
     await expect(edges(page)).toHaveCount(1);
-    await expect(alerts(page)).toHaveCount(0);
+    await expect(alertOf(page)).toHaveCount(0);
   });
 
   const manifest = (schemaId: string, more: object = {}) =>
@@ -479,7 +480,7 @@ test.describe('прежние тексты', () => {
       // broken after the list was read: the project itself meets it
       await edit(page, MANIFEST, body);
       await row.click();
-      await expect(alerts(page)).toHaveText([damaged(MANIFEST)]);
+      await expect(alertOf(page)).toHaveText([damaged(MANIFEST)]);
       await page.reload();
       await expect(
         page.getByText(
@@ -531,9 +532,9 @@ test.describe('знаки разметки и подстановки', () => {
       const reason = texts.ru.reserved('Узлы', 'constructor', path);
 
       await byTestId(page, 'schema-item').nth(1).click();
-      await expect(alerts(page)).toHaveCount(1);
-      expect(await alerts(page).textContent()).toBe(`${texts.ru.open(odd)} ${reason}`);
-      await expect(alerts(page).locator('b')).toHaveCount(0);
+      await expect(alertOf(page)).toHaveCount(1);
+      expect(await alertOf(page).textContent()).toBe(`${texts.ru.open(odd)} ${reason}`);
+      await expect(alertOf(page).locator('b')).toHaveCount(0);
       await exportWhole(page, 'ru', 'svg');
       await expect(byTestId(page, 'export-error')).toBeVisible();
       expect(await byTestId(page, 'export-error').textContent()).toBe(

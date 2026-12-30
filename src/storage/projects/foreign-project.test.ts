@@ -1,11 +1,11 @@
 // The folder of an open project holds another project by now, one of the same folder name.
 import { describe, expect, it } from 'vitest';
-import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type { Project } from '@/common/types/storage/project';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { createStoredDoc } from '@/storage/testing/contracts-docs';
 import { loadSchema, createProject, createSchema, deleteSchema } from './projects';
 import { renameSchema, saveSchema } from './projects';
 import { saveContracts, setAsideContracts } from './contracts';
@@ -13,14 +13,6 @@ import { saveContracts, setAsideContracts } from './contracts';
 const DIR = '/p/chat';
 const MANIFEST = `${DIR}/project.json`;
 const SCHEMAS = `${DIR}/schemas`;
-
-function docOf(schemaId: string): ContractsFile {
-  return {
-    formatVersion: 1,
-    schemaId,
-    edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: '/a' }] },
-  };
-}
 
 /** A `MemoryStorage` that runs `after` once, when a call it matches has been made. */
 class Swapping extends MemoryStorage {
@@ -80,7 +72,7 @@ async function chat(storage: StorageAdapter, names: string[]) {
     ids.push(id);
     const saved = await saveContracts(
       { adapter: storage, project: made.project },
-      { schemaId: id, doc: docOf(id), base: { kind: 'absent' } },
+      { schemaId: id, doc: createStoredDoc(id), base: { kind: 'absent' } },
     );
 
     if (!saved.ok) {
@@ -150,7 +142,7 @@ const writers: Record<string, (context: Context) => Promise<{ ok: boolean }>> = 
   'write contracts of X': (context) =>
     saveContracts(
       { adapter: context.storage, project: context.project },
-      { schemaId: context.x, doc: docOf(context.x), base: { kind: 'ours' } },
+      { schemaId: context.x, doc: createStoredDoc(context.x), base: { kind: 'ours' } },
     ),
   'start over X': (context) =>
     setAsideContracts({ adapter: context.storage, project: context.project }, context.x),

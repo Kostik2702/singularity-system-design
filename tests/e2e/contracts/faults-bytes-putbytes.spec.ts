@@ -12,19 +12,14 @@ import {
   type ContractsFile,
 } from '@tests/fixtures/contracts/two-files';
 import { setAutosave } from '@tests/fixtures/contracts/states';
+import { buttonNamed } from '@tests/e2e/shared/locators';
 import { enterContracts, openWorld, selectEdge, type World } from './support/world';
+import { bytesOf, backupPaths } from './support/faults-bytes';
 
 test.use({ locale: 'en-US' });
 
-const KEY = 'ssd.web-storage.v1';
-const BACKUP = /\.contracts\.\d{8}T\d{6}Z\.bak\.json$/;
-
 function ascii(content: string) {
   return [...content].map((character) => character.charCodeAt(0));
-}
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true });
 }
 
 // The Russian word for "hello" in cp1251, byte by byte from the code page.
@@ -60,35 +55,6 @@ function putBytes(page: Page, path: string, bytes: number[]) {
   );
 }
 
-/** Bytes of a storage file from the snapshot (null: no such file). */
-function bytesOf(page: Page, path: string): Promise<number[] | null> {
-  return page.evaluate(
-    ([key, filePath]) => {
-      const snap = JSON.parse(window.sessionStorage.getItem(key!) ?? '{"nodes":[]}') as {
-        nodes: { path: string; data?: string }[];
-      };
-      const item = snap.nodes.find((node) => node.path === filePath);
-
-      return item?.data === undefined
-        ? null
-        : [...atob(item.data)].map((character) => character.charCodeAt(0));
-    },
-    [KEY, path] as const,
-  );
-}
-
-async function backupPaths(page: Page): Promise<string[]> {
-  const all = await page.evaluate((key) => {
-    const snap = JSON.parse(window.sessionStorage.getItem(key) ?? '{"nodes":[]}') as {
-      nodes: { path: string; kind: string }[];
-    };
-
-    return snap.nodes.filter((node) => node.kind === 'file').map((node) => node.path);
-  }, KEY);
-
-  return all.filter((filePath) => BACKUP.test(filePath));
-}
-
 function parsed(content: string | null): ContractsFile | null {
   try {
     return content === null ? null : (JSON.parse(content) as ContractsFile);
@@ -119,7 +85,7 @@ async function appearAfterRead(page: Page, bytes: number[]): Promise<{ contracts
   await setAutosave(page, { isOn: true });
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  await expect(button(page, 'Add contract')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toBeVisible();
   expect(await bytesOf(page, contractsPath)).toBeNull();
   await putBytes(page, contractsPath, bytes);
   // control: the bytes are in the snapshot exactly as placed, before the app reads them
@@ -143,9 +109,9 @@ test('SSD-596 PB1 putBytes: cp1251 bytes are in the snapshot, survive a reload, 
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
-  await button(page, 'Start over').click();
+  await buttonNamed(page, 'Start over').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
-  await expect(button(page, 'Add contract')).toBeVisible();
+  await expect(buttonNamed(page, 'Add contract')).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
   const backups = await backupPaths(page);
 
@@ -162,7 +128,7 @@ for (const [name, bytes] of [
   }) => {
     const { contractsPath } = await appearAfterRead(page, [...bytes]);
 
-    await button(page, 'Add contract').click();
+    await buttonNamed(page, 'Add contract').click();
     await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
     await waitForContracts(
       page,
@@ -190,7 +156,7 @@ test('SSD-596 PB3 С-21: a cp1251 C appeared, the copy fails — save error, C b
   const { contractsPath } = await appearAfterRead(page, CP1251);
 
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.bak.json'));
-  await button(page, 'Add contract').click();
+  await buttonNamed(page, 'Add contract').click();
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'error', { timeout: 15_000 });
   expect(await bytesOf(page, contractsPath)).toEqual(CP1251);

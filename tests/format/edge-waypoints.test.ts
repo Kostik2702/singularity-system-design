@@ -5,16 +5,16 @@ import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import { addEdge, addNode, setEdgeWaypoints } from '@/model/ops';
 import { parseSchemaFile, serializeSchema } from '@/storage/serialization';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { seededRandom } from '@/model/fixtures-random';
 import {
   appErrors,
   at,
   mustParseSchema,
   readFixture,
   reverseKeys,
-  seeded,
   shuffleKeys,
   subtreeOf,
-  type Doc,
 } from './support';
 
 const NAME = 'edge-waypoints.schema.json';
@@ -27,7 +27,7 @@ function model() {
   return mustParseSchema(text());
 }
 
-function edgeRecord(out: unknown, id: string): Doc {
+function edgeRecord(out: unknown, id: string): RawRecord {
   return subtreeOf(out, `layout.edges.${id}`);
 }
 
@@ -95,7 +95,7 @@ describe('SSD-175: любой порядок ключей на входе даё
 
   it('50 случайных порядков (зерно зафиксировано), в том числе в записи связи и в изломе', () => {
     const value: unknown = JSON.parse(text());
-    const nextRandom = seeded(175);
+    const nextRandom = seededRandom(175);
     const seen = new Set<string>();
 
     for (let i = 0; i < 50; i += 1) {
@@ -109,7 +109,7 @@ describe('SSD-175: любой порядок ключей на входе даё
   });
 
   it('вручную перепутанная запись: незнакомые ключи до waypoints, не по возрастанию', () => {
-    const doc = JSON.parse(text()) as { layout: { edges: Record<string, Doc> } };
+    const doc = JSON.parse(text()) as { layout: { edges: Record<string, RawRecord> } };
     const e1 = doc.layout.edges.e_1!;
 
     doc.layout.edges.e_1 = { '～': e1['～'], 'x-style': e1['x-style'], waypoints: e1.waypoints };
@@ -186,7 +186,7 @@ describe('SSD-175: правка изломов операцией модели �
 
 describe('SSD-175: негативы — потеря или порча изломов видна байтами и разбором', () => {
   it('удалённое незнакомое поле записи меняет байты (круг не «прощает» потерю)', () => {
-    const doc = JSON.parse(text()) as { layout: { edges: Record<string, Doc> } };
+    const doc = JSON.parse(text()) as { layout: { edges: Record<string, RawRecord> } };
 
     delete doc.layout.edges.e_1!['x-style'];
     expect(serializeSchema(mustParseSchema(JSON.stringify(doc)))).not.toBe(text());
@@ -214,7 +214,7 @@ describe('SSD-175: негативы — потеря или порча изло�
   });
 
   it('waypoints не массив отклоняется разбором', () => {
-    const doc = JSON.parse(text()) as { layout: { edges: Record<string, Doc> } };
+    const doc = JSON.parse(text()) as { layout: { edges: Record<string, RawRecord> } };
 
     doc.layout.edges.e_2!.waypoints = {};
     const result = parseSchemaFile(JSON.stringify(doc));
@@ -223,7 +223,7 @@ describe('SSD-175: негативы — потеря или порча изло�
   });
 
   it('запись без waypoints отклоняется, незнакомые поля её не заменяют', () => {
-    const doc = JSON.parse(text()) as { layout: { edges: Record<string, Doc> } };
+    const doc = JSON.parse(text()) as { layout: { edges: Record<string, RawRecord> } };
 
     delete doc.layout.edges.e_2!.waypoints;
     const errors = appErrors('schema', JSON.stringify(doc));
@@ -232,7 +232,7 @@ describe('SSD-175: негативы — потеря или порча изло�
   });
 
   it('formatVersion 2 с теми же изломами отклоняется как более новый', () => {
-    const doc = JSON.parse(text()) as Doc;
+    const doc = JSON.parse(text()) as RawRecord;
 
     doc.formatVersion = 2;
     expect(appErrors('schema', JSON.stringify(doc))[0]?.code).toBe('newer_version');

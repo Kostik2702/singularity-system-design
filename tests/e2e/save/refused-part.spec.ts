@@ -6,8 +6,9 @@ import {
   openWorld,
   QUEUE_WORLD,
 } from '@tests/e2e/contracts/support/world';
+import { alertOf } from '@tests/e2e/shared/locators';
+import { pressUndo } from '@tests/e2e/editor/support';
 import {
-  alerts,
   expectState,
   filesOf,
   saveButton,
@@ -125,10 +126,6 @@ async function nudge(page: Page): Promise<void> {
   await page.keyboard.press('ArrowRight');
 }
 
-function undo(page: Page) {
-  return page.keyboard.press('ControlOrMeta+z');
-}
-
 function refuse(page: Page, end: string) {
   return page.evaluate((suffix) => window.__SSD_TEST__!.failNextWrite(suffix), end);
 }
@@ -142,10 +139,10 @@ function refuseAll(page: Page, ...files: string[]) {
 
 async function barIs(page: Page, text: string, path: string): Promise<void> {
   await expectState(page, 'error');
-  await expect(alerts(page)).toHaveCount(1);
-  await expect(alerts(page)).toContainText(text);
-  await expect(alerts(page)).toContainText(path);
-  await expect(alerts(page)).not.toContainText(text === OF_SCHEMA ? OF_CONTRACTS : OF_SCHEMA);
+  await expect(alertOf(page)).toHaveCount(1);
+  await expect(alertOf(page)).toContainText(text);
+  await expect(alertOf(page)).toContainText(path);
+  await expect(alertOf(page)).not.toContainText(text === OF_SCHEMA ? OF_CONTRACTS : OF_SCHEMA);
 }
 
 test('S-1: запись схемы вернулась без контрактов, правку отменили, контракты отказали - полоса о контрактах', async ({
@@ -156,14 +153,14 @@ test('S-1: запись схемы вернулась без контракто�
   await editContract(page);
   await lose(page, paths);
   await bringBack(page, paths);
-  await undo(page);
+  await pressUndo(page);
   await expectState(page, 'dirty');
   await refuse(page, '.contracts.json');
   await saveButton(page).click();
   await barIs(page, OF_CONTRACTS, paths.contractsPath);
   await saveButton(page).click();
   await expectState(page, 'saved');
-  await expect(alerts(page)).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
   expect((await filesOf(page, paths)).names).toEqual(['Order created']);
 });
 
@@ -178,7 +175,7 @@ test('S-4: отказали обе записи - о схеме; правку л
   await saveButton(page).click();
   // the path of the very file the bar speaks of
   await barIs(page, OF_SCHEMA, paths.schemaPath);
-  await undo(page);
+  await pressUndo(page);
   await barIs(page, OF_SCHEMA, paths.schemaPath);
   await saveButton(page).click();
   await barIs(page, OF_CONTRACTS, paths.contractsPath);
@@ -196,12 +193,12 @@ test('S-7: контракты разворота отказали, развор�
   await refuse(page, paths.contractsPath);
   await saveButton(page).click();
   await barIs(page, OF_CONTRACTS, paths.contractsPath);
-  await undo(page);
+  await pressUndo(page);
   await expect(byTestId(page, 'inspector-from')).toContainText('Order Service');
   await lose(page, paths);
   await bringBack(page, paths);
   await expect.poll(() => isFileLive(page, paths.contractsPath)).toBe(true);
   await expectState(page, 'dirty');
   await expect(byTestId(page, 'save-status')).toContainText('Unsaved');
-  await expect(alerts(page)).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
 });

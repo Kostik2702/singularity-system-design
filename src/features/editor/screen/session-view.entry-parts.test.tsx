@@ -3,8 +3,7 @@ import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EditorSession } from '@/common/types/features/editor/editor-session';
 import type { Session } from '@/common/types/features/editor/project-session';
-
-function ignore() {}
+import { ignoreCall } from '@/features/editor/test-support';
 
 // A failed part must not count as loaded, and two presses in a row are one entry. Every test takes a fresh module of
 // the screen.
@@ -95,7 +94,7 @@ async function setup() {
   render(
     <StrictMode>
       <AppContextProvider value={fakeAppContext()}>
-        <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={ignore} />
+        <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={ignoreCall} />
       </AppContextProvider>
     </StrictMode>,
   );

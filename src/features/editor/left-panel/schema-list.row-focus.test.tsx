@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 import { initI18n } from '@/i18n';
+import { ignoreCall, confirmAlways } from '@/features/editor/test-support';
 import { SchemaList } from './schema-list';
 
 function entry(id: string): ProjectSchemaEntry {
@@ -16,12 +17,6 @@ function entry(id: string): ProjectSchemaEntry {
 const SCHEMAS = [entry('a'), entry('b'), entry('c')];
 const WITHOUT_ENTRY_B = [entry('a'), entry('c')];
 
-function ignore() {}
-
-function accept() {
-  return true;
-}
-
 beforeAll(async () => {
   await initI18n('en');
 });
@@ -33,15 +28,15 @@ afterEach(() => {
 
 function list(
   schemas: readonly ProjectSchemaEntry[],
-  onDelete: () => Promise<boolean> | boolean = accept,
+  onDelete: () => Promise<boolean> | boolean = confirmAlways,
 ) {
   return (
     <SchemaList
       schemas={schemas}
       activeId="a"
-      onSelect={ignore}
-      onCreate={accept}
-      onRename={accept}
+      onSelect={ignoreCall}
+      onCreate={confirmAlways}
+      onRename={confirmAlways}
       onDelete={onDelete}
     />
   );

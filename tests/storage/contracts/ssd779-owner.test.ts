@@ -17,6 +17,10 @@ import {
 } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createDiskBackend } from '@tests/storage/support';
+import { FIRST_DAY } from '@/storage/testing/clock';
+import { unwrap } from '@/storage/testing/results';
+import { utf8Bytes } from '@/storage/testing/bytes';
+import type { ManifestPair } from './support';
 
 // the fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
@@ -30,21 +34,8 @@ vi.mock(
 );
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 
-const T0 = '2026-01-01T00:00:00.000Z';
-const at = { now: () => new Date(T0) };
+const at = { now: () => new Date(FIRST_DAY) };
 const BACKUP = '.contracts.20261218T102030Z.bak.json';
-
-function ok<Value>(result: { ok: true; value: Value } | { ok: false; error: unknown }): Value {
-  if (!result.ok) {
-    throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
-  }
-
-  return result.value;
-}
-
-function utf8(text: string): Uint8Array {
-  return new TextEncoder().encode(text);
-}
 
 /** A contracts file written by hand; `tag` makes the contents of two files differ. */
 function contractsText(schemaId: unknown, tag = 'x'): string {
@@ -92,9 +83,8 @@ afterEach(async () => {
 type Kind = 'memory' | 'memory, an id for every file' | 'tauri adapter' | 'disk';
 const KINDS: Kind[] = ['memory', 'memory, an id for every file', 'tauri adapter', 'disk'];
 
-type Entry = readonly [id: string, file: string];
-const SCHEMA_A: Entry = ['sch_a', 'schemas/a.json'];
-const SCHEMA_B: Entry = ['sch_b', 'schemas/b.json'];
+const SCHEMA_A: ManifestPair = ['sch_a', 'schemas/a.json'];
+const SCHEMA_B: ManifestPair = ['sch_b', 'schemas/b.json'];
 
 class World {
   constructor(
@@ -108,7 +98,7 @@ class World {
     return this.storage.join(this.dir, 'project.json');
   }
   put(name: string, content: string | Uint8Array): Promise<void> {
-    const bytes = typeof content === 'string' ? utf8(content) : content;
+    const bytes = typeof content === 'string' ? utf8Bytes(content) : content;
 
     return this.storage.inner.writeBytes(this.path(name), bytes);
   }
@@ -119,7 +109,7 @@ class World {
   }
   async expectWhole(name: string, content: string | Uint8Array): Promise<void> {
     expect(await this.names(), `${name} is on disk`).toContain(name);
-    const bytes = typeof content === 'string' ? utf8(content) : content;
+    const bytes = typeof content === 'string' ? utf8Bytes(content) : content;
 
     expect(Buffer.from(await this.storage.inner.readBytes(this.path(name))).toString('hex')).toBe(
       Buffer.from(bytes).toString('hex'),
@@ -132,7 +122,7 @@ class World {
     return JSON.parse(await this.storage.inner.readText(this.manifest));
   }
   /** project.json written past the application, as another program would. */
-  async writeEntries(entries: readonly Entry[]): Promise<void> {
+  async writeEntries(entries: readonly ManifestPair[]): Promise<void> {
     const manifest = await this.rawManifest();
 
     manifest.schemas = entries.map(([id, file]) => ({ id, file, name: `Schema ${id}` }));
@@ -146,10 +136,10 @@ class World {
     return { dir: this.dir, manifest: (await this.rawManifest()) as never };
   }
   async open(): Promise<Project> {
-    return ok(await openProject(this.storage, this.dir));
+    return unwrap(await openProject(this.storage, this.dir));
   }
   async drop(id: string, project?: Project): Promise<Project> {
-    return ok(
+    return unwrap(
       await deleteSchema(
         { adapter: this.storage, project: project ?? (await this.inMemory()) },
         id,
@@ -182,7 +172,7 @@ class World {
  */
 async function createWorld(
   kind: Kind,
-  entries: readonly Entry[] = [SCHEMA_A],
+  entries: readonly ManifestPair[] = [SCHEMA_A],
   files: Record<string, string | Uint8Array> = {},
 ): Promise<World> {
   let inner: StorageAdapter;
@@ -202,7 +192,7 @@ async function createWorld(
     await inner.mkdir(root);
   }
 
-  const { dir } = ok(await createProject(inner, { root, name: 'Proj' }, at));
+  const { dir } = unwrap(await createProject(inner, { root, name: 'Proj' }, at));
   const world = new World(new Watched(inner), dir);
 
   await world.writeEntries(entries);
@@ -233,14 +223,14 @@ const SHELLS: [string, (id: string) => string | Uint8Array][] = [
   ['no formatVersion', (id) => JSON.stringify({ schemaId: id, edges: {} })],
   ['edges is a number', (id) => JSON.stringify({ formatVersion: 1, schemaId: id, edges: 5 })],
   ['schemaId is the last key', (id) => `{"edges":{"e_1":[{"id":"c_1"}]},"schemaId":"${id}"}`],
-  ['a BOM', (id) => Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), utf8(contractsText(id))])],
+  ['a BOM', (id) => Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), utf8Bytes(contractsText(id))])],
   [
     'bytes that are not UTF-8 outside schemaId',
     (id) =>
       Buffer.concat([
-        utf8(`{"schemaId":"${id}","note":"`),
+        utf8Bytes(`{"schemaId":"${id}","note":"`),
         Buffer.from([0xff, 0xc3, 0x28]),
-        utf8('"}'),
+        utf8Bytes('"}'),
       ]),
   ],
 ];
@@ -253,7 +243,10 @@ const UNKNOWN: [string, string | Uint8Array][] = [
   ['null', 'null'],
   ['a string', '"sch_gone"'],
   ['UTF-16', Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(ORPHAN, 'utf16le')])],
-  ['two BOMs', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf, 0xef, 0xbb, 0xbf]), utf8(ORPHAN)])],
+  [
+    'two BOMs',
+    Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf, 0xef, 0xbb, 0xbf]), utf8Bytes(ORPHAN)]),
+  ],
   ['no schemaId', '{"formatVersion":1,"edges":{}}'],
   ['schemaId only inside edges', '{"formatVersion":1,"edges":{"schemaId":"sch_gone"}}'],
   ['schemaId is 5', contractsText(5)],
@@ -264,9 +257,9 @@ const UNKNOWN: [string, string | Uint8Array][] = [
   [
     'schemaId with the lone byte 0xE9',
     Buffer.concat([
-      utf8('{"formatVersion":1,"schemaId":"sch_'),
+      utf8Bytes('{"formatVersion":1,"schemaId":"sch_'),
       Buffer.from([0xe9]),
-      utf8('","edges":{}}'),
+      utf8Bytes('","edges":{}}'),
     ]),
   ],
 ];
@@ -312,13 +305,15 @@ describe.each(KINDS)('[%s] the open leaves the contracts files alone', (kind) =>
   it('S-12 a new schema does not take the name of a file that stayed', async () => {
     const world = await createWorld(kind, [], { 'orders.contracts.json': 'not json' });
     const opened = await world.open();
-    const made = ok(await createSchema({ adapter: world.storage, project: opened }, 'Orders', at));
+    const made = unwrap(
+      await createSchema({ adapter: world.storage, project: opened }, 'Orders', at),
+    );
     const id = made.schema.id;
 
     expect(made.project.manifest.schemas[0]!.file).toBe('schemas/orders-2.json');
     const doc = { formatVersion: 1, schemaId: id, edges: {} } as never;
 
-    ok(
+    unwrap(
       await saveContracts(
         { adapter: world.storage, project: made.project },
         { schemaId: id, doc, base: { kind: 'absent' } },
@@ -348,7 +343,7 @@ describe.each(KINDS)('[%s] the open leaves the contracts files alone', (kind) =>
     ['not JSON', null],
     ['two entries of one id', [SCHEMA_A, ['sch_a', 'schemas/b.json']]],
     ['an entry of the id constructor', [['constructor', 'schemas/a.json']]],
-  ] as [string, Entry[] | null][])(
+  ] as [string, ManifestPair[] | null][])(
     'S-17 project.json is refused (%s): nothing is touched',
     async (_label, entries) => {
       const world = await createWorld(kind, [SCHEMA_A], { 'gone.contracts.json': ORPHAN });
@@ -578,7 +573,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
 // The scenarios above have one or two schemas, one to three candidates and files of some hundred bytes. The rule has no
 // such limits: here the owner and the holder of the name stand first, in the middle and last, there are many files, and
 // the files are longer than a megabyte.
-const MANY: Entry[] = ['one', 'two', 'three', 'four'].map((name) => [
+const MANY: ManifestPair[] = ['one', 'two', 'three', 'four'].map((name) => [
   `sch_${name}`,
   `schemas/${name}.json`,
 ]);
@@ -723,7 +718,7 @@ describe.each(KINDS)('[%s] many schemas, many files, long files', (kind) => {
   ];
 
   it.each(LONG)('a file of more than 1 MB, schemaId is %s: deleteSchema', async (_label, make) => {
-    expect(utf8(make('sch_two')).length).toBeGreaterThan(2 ** 20);
+    expect(utf8Bytes(make('sch_two')).length).toBeGreaterThan(2 ** 20);
 
     for (const id of ['sch_two', 'sch_gone', 'sch_b']) {
       const world = await createWorld(kind, [SCHEMA_B, ...MANY], { 'b.contracts.json': make(id) });

@@ -9,11 +9,12 @@ import {
   http,
   addContract,
   moveNode,
-  settleAll,
   createWorld,
   type World,
   type WorldOptions,
 } from '@tests/editor/session-contracts/support';
+import { nextTask } from '@/storage/testing/tasks';
+import { saveOpen, saveStatusOf } from '@tests/editor/session-contracts/helpers';
 
 const UNSAVED = { kind: 'unsaved' };
 
@@ -27,14 +28,6 @@ function snapshot(world: World) {
 
 function notice(world: World) {
   return snapshot(world).notice;
-}
-
-function status(world: World) {
-  return world.open().persistence.status;
-}
-
-function save(world: World) {
-  return world.open().persistence.save();
 }
 
 function manifestOf(world: World) {
@@ -80,11 +73,11 @@ async function refused(options: WorldOptions = { hasBeta: true }, path?: (world:
 
 function thenGoneForGood(world: World, schemaId: string) {
   expect(notice(world)).toBeNull();
-  expect(status(world)).toBe('saved');
+  expect(saveStatusOf(world)).toBe('saved');
   expect(world.open().schemaId).toBe(schemaId);
   moveNode(world, 90);
   expect(notice(world)).toBeNull();
-  expect(status(world)).toBe('dirty');
+  expect(saveStatusOf(world)).toBe('dirty');
 }
 
 describe('S-1: written or undone, the notice goes by itself', () => {
@@ -133,7 +126,7 @@ describe('S-1: written or undone, the notice goes by itself', () => {
     const world = await createWorld({ hasBeta: true });
 
     world.session.select(world.betaId);
-    await settleAll();
+    await nextTask();
     expect(world.open().schemaId).toBe(world.betaId);
     world.open().store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
     world.storage.failOn('writeText', {
@@ -144,14 +137,14 @@ describe('S-1: written or undone, the notice goes by itself', () => {
     expect(notice(world)).toEqual(UNSAVED);
     world.storage.clearFailures();
 
-    await save(world);
+    await saveOpen(world);
 
     expect(notice(world)).toBeNull();
-    expect(status(world)).toBe('saved');
+    expect(saveStatusOf(world)).toBe('saved');
     expect(world.open().schemaId).toBe(world.betaId);
     world.open().store.getState().dispatch({ type: 'renameSchema', name: 'Once more' });
     expect(notice(world)).toBeNull();
-    expect(status(world)).toBe('dirty');
+    expect(saveStatusOf(world)).toBe('dirty');
   });
 });
 
@@ -164,15 +157,15 @@ describe('S-3: saved under the question of the next way out', () => {
     await until(() => expect(snapshot(world).leaveQuestion).not.toBeNull());
     expect(notice(world)).toEqual(UNSAVED);
 
-    await save(world);
+    await saveOpen(world);
 
     expect(notice(world)).toBeNull();
     expect(snapshot(world).leaveQuestion).not.toBeNull();
     world.session.answerLeave('cancel');
-    await settleAll();
+    await nextTask();
     expect(world.open().schemaId).toBe(world.alphaId);
     expect(notice(world)).toBeNull();
-    expect(status(world)).toBe('saved');
+    expect(saveStatusOf(world)).toBe('saved');
     expect(world.onLeave).not.toHaveBeenCalled();
   });
 });
@@ -206,7 +199,7 @@ describe('S-4: not everything is written, the notice stays', () => {
     }
 
     if (action === 'save') {
-      await save(world);
+      await saveOpen(world);
     }
 
     if (action === 'leave') {
@@ -216,16 +209,16 @@ describe('S-4: not everything is written, the notice stays', () => {
     if (action === 'undo') {
       world.open().store.getState().undo();
       world.open().store.getState().undo();
-      await settleAll();
+      await nextTask();
     }
 
     expect(notice(world)).toEqual(UNSAVED);
-    expect(status(world)).toBe('error');
+    expect(saveStatusOf(world)).toBe('error');
 
     world.storage.clearFailures();
-    await save(world);
+    await saveOpen(world);
 
-    expect(status(world)).toBe('saved');
+    expect(saveStatusOf(world)).toBe('saved');
     expect(notice(world)).toBeNull();
 
     if (action === 'undo') {
@@ -248,7 +241,7 @@ describe('S-5: an action of the user takes the notice down, as before', () => {
     await world.session.unsavedWork.save().catch(() => undefined);
 
     expect(notice(world)).toBeNull();
-    expect(status(world)).toBe('error');
+    expect(saveStatusOf(world)).toBe('error');
   });
 
   it('Y renamed: X stays unsaved', async () => {
@@ -257,7 +250,7 @@ describe('S-5: an action of the user takes the notice down, as before', () => {
     expect((await world.session.rename(world.betaId, 'Gamma')).ok).toBe(true);
 
     expect(notice(world)).toBeNull();
-    expect(status(world)).toBe('error');
+    expect(saveStatusOf(world)).toBe('error');
   });
 
   it('Y chosen and "Don\'t save": Y is open, nothing of X is on disk', async () => {
@@ -271,7 +264,7 @@ describe('S-5: an action of the user takes the notice down, as before', () => {
     await until(() => expect(world.open().schemaId).toBe(world.betaId));
 
     expect(notice(world)).toBeNull();
-    expect(status(world)).toBe('saved');
+    expect(saveStatusOf(world)).toBe('saved');
     expect(nodeX(await world.onDisk(world.schemaPath))).toBe(0);
   });
 });
@@ -304,10 +297,10 @@ describe('S-6: the way out while the repeated save runs', () => {
 
     await until(() => expect(snapshot(world).leaveQuestion).not.toBeNull());
     world.session.answerLeave('cancel');
-    await settleAll();
+    await nextTask();
     expect(world.open().schemaId).toBe(world.alphaId);
     expect(notice(world)).toBeNull();
-    expect(status(world)).toBe('error');
+    expect(saveStatusOf(world)).toBe('error');
     expect(world.onLeave).not.toHaveBeenCalled();
   });
 });
@@ -347,7 +340,7 @@ describe('S-7: a save that passes leaves another notice', () => {
       async (world) => {
         world.storage.failOn('readText', { match: (filePath) => filePath.includes('/schemas/') });
         world.session.select(world.betaId);
-        await settleAll();
+        await nextTask();
       },
     ],
   ];
@@ -356,16 +349,16 @@ describe('S-7: a save that passes leaves another notice', () => {
     const world = await createWorld({ hasBeta: true });
 
     await fail(world);
-    await settleAll();
+    await nextTask();
     expect(notice(world)).toMatchObject({ kind });
     expect(world.open().schemaId).toBe(world.alphaId);
     const shown = notice(world);
 
     moveNode(world, 40);
 
-    await save(world);
+    await saveOpen(world);
 
-    expect(status(world)).toBe('saved');
+    expect(saveStatusOf(world)).toBe('saved');
     expect(notice(world)).toBe(shown);
     world.session.report(null);
     expect(notice(world)).toBeNull();
@@ -410,9 +403,9 @@ describe('S-7: a save that passes leaves another notice', () => {
     await world.putOutside(JSON.stringify(manifest), manifestOf(world));
     world.storage.clearFailures();
 
-    await save(world);
+    await saveOpen(world);
 
-    expect(status(world)).toBe('saved');
+    expect(saveStatusOf(world)).toBe('saved');
     expect(notice(world)).toMatchObject({ kind: 'contractsAside' });
     world.session.report(null);
     expect(notice(world)).toBeNull();
@@ -423,11 +416,11 @@ describe('S-8: the storage is touched as before the change', () => {
   it('refusal at the way out, a refused repeat, a save that passes, one more edit', async () => {
     const world = await refused();
 
-    await save(world);
+    await saveOpen(world);
     world.storage.clearFailures();
-    await save(world);
+    await saveOpen(world);
     moveNode(world, 90);
-    await settleAll();
+    await nextTask();
 
     const journal = world
       .calls()
@@ -464,9 +457,9 @@ describe('the screen is told nothing more', () => {
     world.session.subscribe(listener);
     moveNode(world, 40);
     expect(listener).not.toHaveBeenCalled();
-    await save(world);
+    await saveOpen(world);
     moveNode(world, 50);
-    await save(world);
+    await saveOpen(world);
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
@@ -477,10 +470,10 @@ describe('the screen is told nothing more', () => {
     const listener = vi.fn();
 
     world.session.subscribe(listener);
-    await save(world);
+    await saveOpen(world);
     expect(listener).toHaveBeenCalledTimes(2);
     moveNode(world, 50);
-    await save(world);
+    await saveOpen(world);
     expect(listener).toHaveBeenCalledTimes(3);
   });
 });

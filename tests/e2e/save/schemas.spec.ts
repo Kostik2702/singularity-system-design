@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { blank, nodes, byTestId } from '@tests/e2e/editor/support';
+import { alertOf } from '@tests/e2e/shared/locators';
 import {
   addSelectedNode,
-  alerts,
   createSchema,
   expectState,
   failNextWrite,
@@ -161,7 +161,7 @@ test('S26, П3/П4, UX-11 кр. 5: переход на другую схему, 
   await failNextWrite(page);
   await schemaItem(page, FIRST_SCHEMA).click();
   await saveOnLeave(page);
-  await expect(alerts(page).first()).toBeVisible();
+  await expect(alertOf(page).first()).toBeVisible();
   await expect(nodeByName(page, 'Beta')).toHaveCount(1);
   await expect(schemaItem(page, SECOND)).toHaveAttribute('data-active', 'true');
 

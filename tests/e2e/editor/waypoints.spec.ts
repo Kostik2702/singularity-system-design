@@ -8,16 +8,11 @@ import {
   recordDialogs,
   startPersistent,
 } from '@tests/e2e/save/support';
-import { bendHandles, blank, edges, nodes, openEmptySheet, pressUndo, type Point } from './support';
-import {
-  bendOf,
-  centreOf,
-  edgePath,
-  linkPair,
-  onLine,
-  openLinkedSheet,
-  pressRedo,
-} from './waypoints-support';
+import type { Point } from '@/common/types/canvas/point';
+import { pressRedoShortcut } from '@tests/e2e/shared/locators';
+import { centreOfLocator } from '@tests/e2e/shared/geometry';
+import { bendHandles, blank, edges, nodes, openEmptySheet, pressUndo } from './support';
+import { bendOf, edgePath, linkPair, onLine, openLinkedSheet } from './waypoints-support';
 
 /** The same point of the line in sheet coordinates. */
 function flowAt(page: Page, share: number): Promise<Point> {
@@ -129,7 +124,7 @@ async function dragFirstBend(page: Page) {
   const zoom = await edgePath(page).evaluate(
     (element) => (element as unknown as SVGPathElement).getScreenCTM()!.a,
   );
-  const point = await centreOf(first);
+  const point = await centreOfLocator(first);
 
   await page.mouse.move(point.x, point.y);
   await page.mouse.down();
@@ -144,7 +139,7 @@ async function deleteBothBends(page: Page): Promise<void> {
   await bendHandles(page).nth(1).focus();
   await page.keyboard.press('Delete');
   await expect(bendHandles(page)).toHaveCount(1);
-  const goneCentre = await centreOf(bendHandles(page).first());
+  const goneCentre = await centreOfLocator(bendHandles(page).first());
 
   await page.mouse.dblclick(goneCentre.x, goneCentre.y);
   await expect(bendHandles(page)).toHaveCount(0);
@@ -155,8 +150,8 @@ async function walkHistory(page: Page): Promise<void> {
   const steps = [
     { press: pressUndo, left: 1 },
     { press: pressUndo, left: 2 },
-    { press: pressRedo, left: 1 },
-    { press: pressRedo, left: 0 },
+    { press: pressRedoShortcut, left: 1 },
+    { press: pressRedoShortcut, left: 0 },
     { press: pressUndo, left: 1 },
     { press: pressUndo, left: 2 },
   ];
@@ -196,7 +191,7 @@ test.describe('Ручки изломов', () => {
     await expect(bendHandles(page).first()).toBeVisible();
     expectRightAngled(await lineD(page));
     // the handle lies on top: its centre hits it, not the line or the sheet
-    const handleCentre = await centreOf(bendHandles(page).first());
+    const handleCentre = await centreOfLocator(bendHandles(page).first());
     const isHandleHit = await page.evaluate(
       ({ x, y }) =>
         Boolean(document.elementFromPoint(x, y)?.closest('[data-testid=canvas-waypoint]')),
@@ -243,7 +238,7 @@ test.describe('Ручки изломов', () => {
     const handle = bendHandles(page).first();
     const start = await bendOf(handle);
     const directionsBefore = await lineD(page);
-    const point = await centreOf(handle);
+    const point = await centreOfLocator(handle);
 
     await page.mouse.move(point.x, point.y);
     await page.mouse.down();
@@ -262,7 +257,7 @@ test.describe('Ручки изломов', () => {
     await pressUndo(page);
     await expect.poll(() => lineD(page)).toBe(directionsBefore);
     await expect.poll(async () => bendOf(bendHandles(page).first())).toEqual(start);
-    await pressRedo(page);
+    await pressRedoShortcut(page);
     await expect.poll(async () => bendOf(bendHandles(page).first())).toEqual(end);
     await expectState(page, 'saved', 10000);
     await reloadAndReopen(page);
@@ -282,7 +277,7 @@ test.describe('Ручки изломов', () => {
     const keep = await bendOf(bendHandles(page).nth(0));
     const gone = bendHandles(page).nth(1);
     const goneAt = await bendOf(gone);
-    const goneCentre = await centreOf(gone);
+    const goneCentre = await centreOfLocator(gone);
 
     await page.mouse.dblclick(goneCentre.x, goneCentre.y);
     await expect(bendHandles(page)).toHaveCount(1);
@@ -334,7 +329,7 @@ test.describe('Ручки изломов', () => {
     // the whole series on one handle is one history step
     await pressUndo(page);
     await expect.poll(async () => bendOf(bendHandles(page).first())).toEqual(bendAtStart);
-    await pressRedo(page);
+    await pressRedoShortcut(page);
     await expect.poll(async () => bendOf(bendHandles(page).first())).toEqual(bendAfterShiftLeft);
   });
 
@@ -408,7 +403,7 @@ test.describe('Ручки изломов', () => {
     await page.keyboard.press('Delete');
     await expect(bendHandles(page)).toHaveCount(1);
     expect(await bendOf(bendHandles(page).first())).toEqual(dragged);
-    const goneCentre = await centreOf(bendHandles(page).first());
+    const goneCentre = await centreOfLocator(bendHandles(page).first());
 
     await page.mouse.dblclick(goneCentre.x, goneCentre.y);
     await expect(bendHandles(page)).toHaveCount(0);

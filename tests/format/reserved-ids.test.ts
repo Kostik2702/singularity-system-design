@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseProjectFile, parseSchemaFile, serializeSchema } from '@/storage/serialization';
 import { parseSchemaFile as modelParseSchema } from '@/model';
-import { at, subtreeOf, type Doc } from './support';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { at, subtreeOf } from './support';
 
 // paths of the objects that may hold unknown fields
 const HOLDERS = [
@@ -308,7 +309,7 @@ describe('SSD-190: ключи раскладки без элемента', () =>
 describe('SSD-190: незнакомые поля и ключи props с именами из Object.prototype переживают круг байт в байт', () => {
   const NAMES = ['constructor', 'prototype', ...PROTO_KEYS];
 
-  function docWithForeignNames(names: string[]): Doc {
+  function docWithForeignNames(names: string[]): RawRecord {
     const doc = {
       formatVersion: 1,
       id: 'sch_t',
@@ -323,7 +324,7 @@ describe('SSD-190: незнакомые поля и ключи props с имен
         nodes: { n_a: { x: 1, y: 2 }, n_b: { x: 3, y: 4 } },
         edges: { e_1: { waypoints: [{ x: 1, y: 1 }] } },
       },
-    } as Doc;
+    } as RawRecord;
 
     names.forEach((name, i) => {
       Object.defineProperty(doc, name, {
@@ -346,7 +347,7 @@ describe('SSD-190: незнакомые поля и ключи props с имен
     return doc;
   }
 
-  function expectNamesKept(parsedOut: Doc, names: string[]): void {
+  function expectNamesKept(parsedOut: RawRecord, names: string[]): void {
     for (const [i, key] of names.entries()) {
       expect(Object.hasOwn(parsedOut, key)).toBe(true);
       expect(parsedOut[key]).toBe(`root-${i}`);
@@ -370,7 +371,7 @@ describe('SSD-190: незнакомые поля и ключи props с имен
     }
 
     const out = serializeSchema(result.data);
-    const parsedOut = JSON.parse(out) as Doc;
+    const parsedOut = JSON.parse(out) as RawRecord;
 
     expectNamesKept(parsedOut, NAMES);
 
@@ -411,7 +412,7 @@ describe('SSD-190: незнакомые поля и ключи props с имен
       return;
     }
 
-    const out = JSON.parse(serializeSchema(result.data)) as Doc;
+    const out = JSON.parse(serializeSchema(result.data)) as RawRecord;
 
     expect(at(out, 'nodes.0.props')).toEqual(props);
     expect(Object.hasOwn(subtreeOf(out, 'nodes.0.props'), 'constructor')).toBe(true);

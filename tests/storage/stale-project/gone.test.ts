@@ -3,6 +3,7 @@
 // the same cases are in tests/editor/stale-project/gone-*.test.tsx.
 import { afterEach, describe, expect, it } from 'vitest';
 import { ACTS, createScene, cleanup as cleanupScene } from '@tests/storage/foreign-project/support';
+import { idsIn } from '@tests/storage/shared-file/support';
 import {
   KINDS,
   MANIFEST,
@@ -13,7 +14,6 @@ import {
   SCHEMA_Z,
   cleanup,
   contractsAt,
-  dropEntry,
   idsOnDisk,
   occupy,
   take,
@@ -21,6 +21,7 @@ import {
 } from './gone';
 import { contractsOf, ok, schemaOf, toJsonText } from './support';
 import type { Seed, Window, World } from './support';
+import { dropEntries } from './edits';
 
 afterEach(async () => {
   await cleanup();
@@ -47,10 +48,6 @@ function goneIn(answer: unknown): string[] | undefined {
 
 function idsOf(...seeds: Seed[]) {
   return seeds.map((seed) => seed.id).sort();
-}
-
-function inWindow(one: Window) {
-  return one.project.manifest.schemas.map((entry) => entry.id);
 }
 
 function manifestReads(one: Window) {
@@ -84,7 +81,7 @@ describe.each(KINDS)('S-14 every write names the lost schemas: %s', (kind) => {
     await take(world, SCHEMA_Y, SCHEMA_V);
     expect(goneIn(await act(one))).toEqual(idsOf(SCHEMA_Y, SCHEMA_V));
     // the window keeps them, project.json does not have them
-    expect(inWindow(one)).toEqual(expect.arrayContaining([SCHEMA_Y.id, SCHEMA_V.id]));
+    expect(idsIn(one)).toEqual(expect.arrayContaining([SCHEMA_Y.id, SCHEMA_V.id]));
     const left = await idsOnDisk(world);
 
     expect(left).not.toContain(SCHEMA_Y.id);
@@ -135,26 +132,26 @@ const KEPT: Record<
 > = {
   'only the file was erased': { does: (world) => world.remove(SCHEMA_Y.file) },
   'only the entry was removed': {
-    does: (world) => dropEntry(world, SCHEMA_Y),
+    does: (world) => dropEntries(world, SCHEMA_Y),
     isBroughtBack: true,
   },
   'the entry was removed, the file is damaged': {
     does: async (world) => {
-      await dropEntry(world, SCHEMA_Y);
+      await dropEntries(world, SCHEMA_Y);
       await world.put(SCHEMA_Y.file, '<<<<<<< HEAD\n{"id"');
     },
     isBroughtBack: true,
   },
   'the entry was removed, the file is empty (not synchronised yet)': {
     does: async (world) => {
-      await dropEntry(world, SCHEMA_Y);
+      await dropEntries(world, SCHEMA_Y);
       await world.put(SCHEMA_Y.file, '');
     },
     isBroughtBack: true,
   },
   'the entry was removed, the file is of a newer version': {
     does: async (world) => {
-      await dropEntry(world, SCHEMA_Y);
+      await dropEntries(world, SCHEMA_Y);
       await world.put(
         SCHEMA_Y.file,
         toJsonText({ ...schemaOf(SCHEMA_Y.id, SCHEMA_Y.name), formatVersion: 99 }),
@@ -164,7 +161,7 @@ const KEPT: Record<
   },
   'the entry was removed, the file has a BOM and CRLF': {
     does: async (world) => {
-      await dropEntry(world, SCHEMA_Y);
+      await dropEntries(world, SCHEMA_Y);
       await world.put(
         SCHEMA_Y.file,
         `\uFEFF${toJsonText(schemaOf(SCHEMA_Y.id, SCHEMA_Y.name)).replaceAll('\n', '\r\n')}`,
@@ -174,7 +171,7 @@ const KEPT: Record<
   },
   'the entry was removed, the file cannot be read': {
     does: async (world, one) => {
-      await dropEntry(world, SCHEMA_Y);
+      await dropEntries(world, SCHEMA_Y);
       one.storage.break('readBytes', SCHEMA_Y.file);
       one.storage.break('readText', SCHEMA_Y.file);
     },
@@ -274,7 +271,7 @@ describe.each(KINDS)('S-20 the refusal says that the schema was removed: %s', (k
     'was taken out': (world) => take(world, SCHEMA_Y),
     'was taken out, another schema is at its path': (world) => occupy(world, SCHEMA_Y),
     'has no entry, a schema of nobody is at its path': async (world) => {
-      await dropEntry(world, SCHEMA_Y);
+      await dropEntries(world, SCHEMA_Y);
       await occupy(world, SCHEMA_Y, { by: SCHEMA_Q, isListed: false });
     },
   };
@@ -474,7 +471,7 @@ it('Y was lost and is back under another file: the next write says nothing of it
   expect(one.project.manifest.schemas.filter((entry) => entry.id === SCHEMA_Y.id)).toEqual([
     { id: SCHEMA_Y.id, name: 'Оплата 2', file: 'schemas/y-2.json' },
   ]);
-  expect(inWindow(one)[0]).toBe(SCHEMA_Y.id);
+  expect(idsIn(one)[0]).toBe(SCHEMA_Y.id);
   expect(ok(await one.loadContracts(SCHEMA_X.id))).toMatchObject({
     kind: 'ours',
     doc: contractsOf(SCHEMA_X.id),

@@ -4,14 +4,18 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
-  AUTH_WORLD,
-  enterContracts,
-  openWorld,
-  selectEdge,
-} from '@tests/e2e/contracts/support/world';
-import { canvasOf, dropNode, nodeByName, nodes, openEmptySheet } from '@tests/e2e/editor/support';
+  canvasOf,
+  dropNode,
+  nodeByName,
+  nodes,
+  openEmptySheet,
+  nameField,
+} from '@tests/e2e/editor/support';
 import { place, selectNode, byTestId } from '@tests/e2e/editor/support';
-import { alerts, expectState, saveButton, setAutosave } from '@tests/e2e/save/support';
+import { expectState, saveButton, setAutosave } from '@tests/e2e/save/support';
+import type { Point } from '@/common/types/canvas/point';
+import { openAuth } from '@tests/e2e/contracts/support/rows';
+import { alertOf } from '@tests/e2e/shared/locators';
 import {
   APP_URL,
   buildPage,
@@ -24,10 +28,6 @@ import {
   centre,
 } from './support';
 
-interface Point {
-  x: number;
-  y: number;
-}
 interface Cargo {
   items: { mimeType: string; data: string }[];
   files?: string[];
@@ -257,10 +257,6 @@ function paletteItem(page: Page, type: string) {
   return page.locator(`[data-testid=palette-item][data-node-type=${type}]`);
 }
 
-function nameField(page: Page) {
-  return byTestId(page, 'inspector-name');
-}
-
 function descriptionField(page: Page) {
   return byTestId(page, 'inspector').locator('textarea').first();
 }
@@ -306,12 +302,6 @@ async function openService(page: Page, url = '/'): Promise<void> {
 async function openExport(page: Page): Promise<void> {
   await byTestId(page, 'btn-export').click();
   await expect(byTestId(page, 'export-dialog')).toBeVisible();
-}
-
-async function openContracts(page: Page): Promise<void> {
-  await openWorld(page, AUTH_WORLD);
-  await selectEdge(page, 'Web App', 'Auth Service');
-  await enterContracts(page);
 }
 
 function filterField(page: Page) {
@@ -397,7 +387,7 @@ test.describe('S-4 a dropped file opens nothing and changes nothing', () => {
   });
 
   test('the filter of the contracts', async ({ page }) => {
-    await openContracts(page);
+    await openAuth(page);
     await expectNothing(page, await centre(filterField(page)), { cargo: file('a.txt') });
     await expect(byTestId(page, 'contracts-view')).toBeVisible();
     await expectOpensElsewhere(page, file('a.txt'));
@@ -439,7 +429,7 @@ test.describe('S-5 a dropped link opens nothing and is not inserted', () => {
   }
 
   test('a dialog, the filter of the contracts', async ({ page }) => {
-    await openContracts(page);
+    await openAuth(page);
     await expectNothing(page, await centre(filterField(page)), { cargo: LINK });
     await openExport(page);
     await expectNothing(page, await inDialog(page), { cargo: LINK });
@@ -510,7 +500,7 @@ test.describe('S-6 a text dropped into an editable field is inserted', () => {
   });
 
   test('the filter of the contracts', async ({ page }) => {
-    await openContracts(page);
+    await openAuth(page);
     await expectInserted(page, filterField(page), WORDS);
   });
 
@@ -578,7 +568,7 @@ test.describe('S-9 a node let go past the sheet is not added', () => {
   });
 
   test('the sheet under the view of the contracts', async ({ page }) => {
-    await openContracts(page);
+    await openAuth(page);
     const box = (await byTestId(page, 'contracts-view').boundingBox())!;
 
     for (const share of [0.2, 0.5, 0.8]) {
@@ -752,7 +742,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
     await serveBuilt(page, built);
     await fakeTauri(page, { settings: 'fail' });
     await page.goto(APP_URL);
-    await expect(alerts(page)).toHaveCount(1);
+    await expect(alertOf(page)).toHaveCount(1);
     await expectGuarded(page);
   });
 
@@ -782,7 +772,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
     await page.getByRole('dialog').locator('input').fill('Chat');
     await page.keyboard.press('Enter');
     await byTestId(page, 'create-first-schema').click();
-    await expect(alerts(page)).toHaveCount(1);
+    await expect(alertOf(page)).toHaveCount(1);
     await expect(canvasOf(page)).toHaveCount(0);
     await expectGuarded(page);
   });

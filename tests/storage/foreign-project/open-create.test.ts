@@ -13,6 +13,8 @@ import {
   schemaOf,
   toJsonText,
 } from '@tests/storage/stale-project/support';
+import type { FileTexts } from '@/storage/testing/file-texts';
+import { latin } from '@tests/storage/other-branch/support';
 import {
   ACTS,
   KINDS,
@@ -29,16 +31,12 @@ import {
   theirTree,
   treeOf,
 } from './support';
-import type { Scene, Tree } from './support';
+import type { Scene } from './support';
 
 afterEach(cleanup);
 
-function latin(value: string) {
-  return Buffer.from(value).toString('latin1');
-}
-
 describe.each(KINDS)('S-8 another project comes while the project is created: %s', (kind) => {
-  it.each<[string, Tree]>([
+  it.each<[string, FileTexts]>([
     [
       'without schemas, the folder schemas is empty',
       { 'schemas/': '', [MANIFEST]: theirTree([])[MANIFEST]! },
@@ -76,7 +74,7 @@ it.each<[string, string, string]>([
     const { inner, root } = await rootOf('memory');
     const storage = new Tap(inner);
     const chat = inner.join(root, 'chat');
-    const tree: Tree = { 'schemas/': '', [MANIFEST]: latin(content) };
+    const tree: FileTexts = { 'schemas/': '', [MANIFEST]: latin(content) };
 
     if (label.startsWith('closed')) {
       storage.break('readText', `chat/${MANIFEST}`);

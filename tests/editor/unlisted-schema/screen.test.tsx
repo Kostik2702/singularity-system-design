@@ -9,9 +9,9 @@ import {
   select,
   send,
   shut,
-  state,
   toContracts,
 } from '@tests/editor/stale-project/gone-room';
+import { saveStatusState } from '@/features/app-context/test-support';
 import { ORDERS, PAYMENTS, STOCK, STOCK_CONTRACTS, dropEntry, putPaymentsOverOrders } from './room';
 
 beforeAll(() => stubSheetDom());
@@ -48,7 +48,7 @@ async function askAndUnlist() {
   retitle('second');
   // the list keeps the row while the question stands, so the end of the write is what tells of the loss
   await waitFor(async () => expect(await room.world.get(STOCK_CONTRACTS)).toContain('second'));
-  await waitFor(() => expect(state()).toBe('saved'));
+  await waitFor(() => expect(saveStatusState()).toBe('saved'));
   await putPaymentsOverOrders(room.world);
 
   return { ...room, dialog };

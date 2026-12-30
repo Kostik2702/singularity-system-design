@@ -3,8 +3,7 @@ import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EditorSession } from '@/common/types/features/editor/editor-session';
 import type { Session } from '@/common/types/features/editor/project-session';
-
-function ignore() {}
+import { ignoreCall } from '@/features/editor/test-support';
 
 // "Loaded" lives in the module of the screen: every test takes a fresh one, so none depends on another.
 const chunk = vi.hoisted(() => ({ failures: 0 }));
@@ -91,7 +90,7 @@ async function setup() {
   render(
     <StrictMode>
       <AppContextProvider value={fakeAppContext()}>
-        <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={ignore} />
+        <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={ignoreCall} />
       </AppContextProvider>
     </StrictMode>,
   );

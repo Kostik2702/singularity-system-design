@@ -4,23 +4,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { contractsFileOf, openProject } from '@/storage/projects';
-import { T0, T9, Tap, memoryWorld, contractsOf, markOf, ok, schemaOf, toJsonText } from './support';
+import type { FileTexts } from '@/storage/testing/file-texts';
+import { FIRST_DAY, FAR_FUTURE_DAY, HOLIDAY } from '@/storage/testing/clock';
+import { seededRandom } from '@/model/fixtures-random';
+import { isContractsPath } from '@/storage/testing/paths';
+import { Tap, memoryWorld, contractsOf, markOf, ok, schemaOf, toJsonText } from './support';
 import type { RawEntry, Window, World } from './support';
 
 const SEED = 20261225;
-
-function mulberry32(seed: number): () => number {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const WINDOW_ACTIONS = ['create', 'save', 'rename', 'delete', 'contracts'] as const;
 const MORE_WINDOW_ACTIONS = [...WINDOW_ACTIONS, 'start over', 'reopen'] as const;
@@ -81,8 +72,6 @@ function draw(random: () => number, kinds: readonly Kind[], windows: number): Ac
   };
 }
 
-type Snap = Record<string, string>;
-
 function keysIn(content: string | undefined): {
   id?: string;
   schemaId?: string;
@@ -95,7 +84,7 @@ function keysIn(content: string | undefined): {
   }
 }
 
-function entriesIn(snap: Snap): RawEntry[] {
+function entriesIn(snap: FileTexts): RawEntry[] {
   return (JSON.parse(snap['project.json']!) as { schemas: RawEntry[] }).schemas;
 }
 
@@ -105,10 +94,6 @@ function isSame(left: unknown, right: unknown): boolean {
 
 function isBackup(name: string): boolean {
   return name.endsWith('.bak.json');
-}
-
-function isContractsPath(name: string): boolean {
-  return name.endsWith('.contracts.json');
 }
 
 interface Stats {
@@ -126,7 +111,6 @@ interface Stats {
 interface Theirs {
   root: Record<string, unknown>;
 }
-const LATE = '2030-01-01T00:00:00.000Z';
 const UNKNOWN = ['team', 'gone', 'constructor', 'Name', '\u00e9'];
 const VALUES = [null, 0, '', 'text', [1], { deep: 1 }, false];
 
@@ -136,7 +120,7 @@ function newRoot({ which, other }: Action): Record<string, unknown> {
     formatVersion: 1,
     id: 'prj_1',
     name: ['Chat', '', 'Proj', 'Имя'][which % 4],
-    createdAt: other % 2 === 0 ? T0 : '2025-05-05T00:00:00.000Z',
+    createdAt: other % 2 === 0 ? FIRST_DAY : '2025-05-05T00:00:00.000Z',
     ...Object.fromEntries(
       UNKNOWN.filter((_key, i) => (which >> (i + 2)) & 1).map((key, i) => [
         key,
@@ -172,8 +156,8 @@ interface Did {
 }
 
 interface Change {
-  before: Snap;
-  after: Snap;
+  before: FileTexts;
+  after: FileTexts;
   did: Did;
 }
 
@@ -182,7 +166,7 @@ interface SnapFile {
   content: string;
 }
 
-function doubledFile(after: Snap): string | null {
+function doubledFile(after: FileTexts): string | null {
   const files = entriesIn(after).map((entry) => entry.file.toLowerCase());
 
   return new Set(files).size === files.length ? null : `two entries of one file: ${files.join()}`;
@@ -389,7 +373,7 @@ function foreignWrite({ before, after, did }: Change): string | null {
   return null;
 }
 
-function hasContracts(after: Snap, file: string, { target, mark }: Did): boolean {
+function hasContracts(after: FileTexts, file: string, { target, mark }: Did): boolean {
   const doc = after[contractsFileOf(file)] ?? '';
 
   return keysIn(doc).schemaId === target && doc.includes(mark);
@@ -407,7 +391,7 @@ function wrongLostContracts({ before, after, did }: Change, file: string): strin
   return hasContracts(after, file, did) ? null : 'lost, and the contracts are not there';
 }
 
-function wrongSchema(after: Snap, mine: RawEntry, { kind, mark, name }: Did): string | null {
+function wrongSchema(after: FileTexts, mine: RawEntry, { kind, mark, name }: Did): string | null {
   const schema = after[mine.file];
 
   if (schema === undefined) {
@@ -432,7 +416,7 @@ interface Accepting {
   bases: Map<string, ContractsBase>;
 }
 
-function wrongAcceptedContracts(after: Snap, mine: RawEntry, { did, bases }: Accepting) {
+function wrongAcceptedContracts(after: FileTexts, mine: RawEntry, { did, bases }: Accepting) {
   if (!hasContracts(after, mine.file, did)) {
     return 'accepted contracts are not there';
   }
@@ -511,7 +495,7 @@ interface Run {
   world: World;
   ones: readonly Window[];
   bases: Map<string, ContractsBase>[];
-  removed: { entry: RawEntry; files: Snap }[];
+  removed: { entry: RawEntry; files: FileTexts }[];
   theirs: Theirs;
   /** The number of the last file or id another program made up. */
   fresh: number;
@@ -529,7 +513,7 @@ interface Call {
 }
 
 interface Seen {
-  before: Snap;
+  before: FileTexts;
   isMet: boolean;
   /** The file the operation was about to write when the program came in: it cannot know what lies there by then. */
   racing?: string;
@@ -737,7 +721,7 @@ function countRepeat(stats: Stats, { one, seen }: Call, result: Result): void {
 /** Accepted: the root of the other program, on the disk and in the window; refused: the window keeps its own. */
 async function wrongRoot(run: Run, { one, action }: Call, { held, result }: Outcome) {
   const { kind } = action;
-  const root = flat({ ...run.theirs.root, updatedAt: T9 });
+  const root = flat({ ...run.theirs.root, updatedAt: HOLIDAY });
   const mine = flat({ ...one.project.manifest });
 
   if (result.ok && result.isLost && kind === 'contracts') {
@@ -770,7 +754,7 @@ async function wrongAcceptedRoot(run: Run, kind: Kind, { root, mine, held }: Roo
     return `${kind}: the window has ${mine}, not ${root}`;
   }
 
-  if (run.stats && held !== root && held !== flat({ ...run.theirs.root, updatedAt: T0 })) {
+  if (run.stats && held !== root && held !== flat({ ...run.theirs.root, updatedAt: FIRST_DAY })) {
     run.stats.staleRoots += 1;
   }
 
@@ -884,7 +868,9 @@ async function startRun(windows: number, stats: Stats | undefined): Promise<Run>
   ]);
   const ones = await Promise.all(Array.from({ length: windows }, () => world.open()));
   const bases = ones.map(() => new Map<string, ContractsBase>());
-  const theirs: Theirs = { root: { formatVersion: 1, id: 'prj_1', name: 'Proj', createdAt: T0 } };
+  const theirs: Theirs = {
+    root: { formatVersion: 1, id: 'prj_1', name: 'Proj', createdAt: FIRST_DAY },
+  };
 
   return { world, ones, bases, removed: [], theirs, fresh: 0, stats };
 }
@@ -912,7 +898,7 @@ async function run(
   return opened.ok ? null : `the project does not open: ${opened.error.code}`;
 }
 
-function filesOf(snap: Snap, entry: RawEntry): Snap {
+function filesOf(snap: FileTexts, entry: RawEntry): FileTexts {
   return Object.fromEntries(
     [entry.file, contractsFileOf(entry.file)]
       .filter((name) => name in snap)
@@ -924,7 +910,7 @@ function filesOf(snap: Snap, entry: RawEntry): Snap {
 interface Outer {
   run: Run;
   action: Action;
-  snap: Snap;
+  snap: FileTexts;
   entries: RawEntry[];
   /** One of the entries whose file is its own. */
   listedEntry: RawEntry | undefined;
@@ -973,7 +959,7 @@ async function changeRoot({ run, action, entries }: Outer): Promise<boolean> {
   run.theirs.root = newRoot(action);
   await run.world.put(
     'project.json',
-    toJsonText({ ...run.theirs.root, updatedAt: LATE, schemas: entries }),
+    toJsonText({ ...run.theirs.root, updatedAt: FAR_FUTURE_DAY, schemas: entries }),
   );
 
   return true;
@@ -1035,7 +1021,7 @@ function dropEntry({ hasDroppedFiles }: { hasDroppedFiles: boolean }): OuterChan
   });
 }
 
-async function putBack(outer: Outer, files: Snap): Promise<void> {
+async function putBack(outer: Outer, files: FileTexts): Promise<void> {
   for (const [key, content] of Object.entries(files)) {
     if (!(key in outer.snap)) {
       await put(outer, key, content);
@@ -1237,7 +1223,7 @@ async function explore(
   kinds: readonly Kind[],
   { windows, runs, length, seed = SEED, middle = [] }: Exploration,
 ) {
-  const random = mulberry32(seed);
+  const random = seededRandom(seed);
   const stats = statsOf();
 
   for (let i = 0; i < runs; i += 1) {

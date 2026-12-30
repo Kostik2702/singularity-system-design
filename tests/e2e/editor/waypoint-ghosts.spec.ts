@@ -2,6 +2,8 @@
 // Ghost bends of a selected link and a double click that does not zoom. Expected values come from
 // docs/ux-review/2026-12-12-ux-epic.md and from the geometry computed here.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { Point } from '@/common/types/canvas/point';
+import { centreOfLocator } from '@tests/e2e/shared/geometry';
 import {
   bendHandles,
   blank,
@@ -10,9 +12,8 @@ import {
   isOverlapping,
   pressUndo,
   viewportStyle,
-  type Point,
 } from './support';
-import { bendOf, centreOf, edgePath, ghosts, onLine, openLinkedSheet } from './waypoints-support';
+import { bendOf, edgePath, ghosts, onLine, openLinkedSheet } from './waypoints-support';
 
 const GRID = 12; // SNAP_STEP of the product.
 // Twice the delay of a single click on a ghost (250 ms); a single click does add its bend within this window.
@@ -147,7 +148,7 @@ test.describe('UX-03 заготовки изломов', () => {
 
         point = { x: box.x + box.width - 60, y: box.y + 60 };
       } else if (target === 'подпись') {
-        point = await centreOf(labelOf(page));
+        point = await centreOfLocator(labelOf(page));
       } else {
         const spot = await onLine(page, 0.35);
 
@@ -168,7 +169,7 @@ test.describe('UX-03 заготовки изломов', () => {
     const tokensBefore = await tokens(page);
 
     await expect(bendHandles(page)).toHaveCount(0);
-    const point = await centreOf(labelOf(page));
+    const point = await centreOfLocator(labelOf(page));
 
     await page.mouse.dblclick(point.x, point.y);
     await expect(bendHandles(page), 'двойной щелчок по подписи добавил излом').toHaveCount(1);
@@ -348,7 +349,7 @@ test.describe('UX-03 заготовки изломов', () => {
     await expect(ghosts(page).first()).toBeVisible();
     const handle = bendHandles(page).first();
     const start = await bendOf(handle);
-    const spot = await centreOf(handle);
+    const spot = await centreOfLocator(handle);
 
     await page.mouse.move(spot.x, spot.y);
     await page.mouse.down();

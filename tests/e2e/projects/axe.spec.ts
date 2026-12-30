@@ -1,15 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { describeViolations, axeScan } from '@tests/e2e/design-system/support';
 import {
   LANGUAGES,
   TEXT,
   THEMES,
-  axeScan,
   chooseLanguage,
   chooseTheme,
   closeSettings,
   backToProjects,
   createProject,
-  describeViolations,
   drawPair,
   gotoProjects,
   openProject,

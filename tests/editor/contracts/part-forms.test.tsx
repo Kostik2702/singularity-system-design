@@ -7,9 +7,10 @@ import { createProjectSession } from '@/features/editor/screen/project-session';
 import { mount } from '@/features/contracts/test-support';
 import { openProject } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
-import { docOf, settleAll, createWorld, type World } from '@tests/editor/session-contracts/support';
+import { docOf, createWorld, type World } from '@tests/editor/session-contracts/support';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { nextTask } from '@/storage/testing/tasks';
 
-type Raw = Record<string, unknown>;
 type Open = ReturnType<World['open']>;
 
 afterEach(cleanup);
@@ -21,7 +22,7 @@ const ERROR = [{ id }];
 interface FormCase {
   blocks: number;
   cards: string[];
-  expected: Raw;
+  expected: RawRecord;
 }
 
 const FORMS: [string, FormCase][] = [
@@ -86,14 +87,14 @@ const FORMS: [string, FormCase][] = [
   ],
 ];
 
-function contractOf(open: Open): Raw {
+function contractOf(open: Open): RawRecord {
   const phase = open.store.getState().contracts;
 
   if (phase.kind !== 'ready') {
     throw new Error(`The contracts are ${phase.kind}`);
   }
 
-  return phase.doc.edges['e1']![0] as unknown as Raw;
+  return phase.doc.edges['e1']![0] as unknown as RawRecord;
 }
 
 /** A second session over the same storage: what was saved is read from the disk. */
@@ -106,7 +107,7 @@ async function openAgain(world: Awaited<ReturnType<typeof createWorld>>) {
   });
 
   again.start();
-  await settleAll();
+  await nextTask();
 
   return again.getSnapshot().session!;
 }

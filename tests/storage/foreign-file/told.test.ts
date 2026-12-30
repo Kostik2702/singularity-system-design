@@ -18,9 +18,9 @@ import {
   toJsonText,
 } from '@tests/storage/stale-project/support';
 import type { World } from '@tests/storage/stale-project/support';
+import type { Language } from '@/common/types/i18n/languages';
 import { SCHEMA_A, SCHEMA_B, SCHEMA_D, broken, contracts, reserved, shop, whole } from './support';
 import { LANGUAGES, say } from './texts';
-import type { Language } from './texts';
 
 const PATH = '/work/proj/schemas/a.json';
 const OPEN: Record<Language, string> = {

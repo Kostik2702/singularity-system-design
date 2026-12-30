@@ -7,14 +7,11 @@ import { KINDS, cleanup, shop } from '@tests/storage/other-branch/support';
 import type { Kind } from '@tests/storage/other-branch/support';
 import { SCHEMA_D, SCHEMA_X, SCHEMA_Z, at, contractsOf, schemaOf, toJsonText } from './support';
 import type { Seed, Tap, World } from './support';
+import { dropEntries } from './edits';
 
 afterEach(cleanup);
 
 const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
-
-function drop(world: World, ...gone: Seed[]) {
-  return world.edit((all) => all.filter((entry) => !gone.some((one) => one.id === entry.id)));
-}
 
 function yOf(more: object = {}) {
   return toJsonText({ ...schemaOf('sch_y', 'y'), ...more });
@@ -88,7 +85,7 @@ interface Subject {
 /** The entry of X is gone; `act` runs after the reading `nth` of `file` while X is renamed. */
 async function rename(
   kind: Kind,
-  { nth, act, before = (world: World) => drop(world, SCHEMA_X) }: Renaming,
+  { nth, act, before = (world: World) => dropEntries(world, SCHEMA_X) }: Renaming,
   { file = 'schemas/x.json', who = SCHEMA_X }: Subject = {},
 ) {
   const world = await shop(kind, [SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
@@ -209,7 +206,7 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
     const world = await shop(kind, [SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
     const { storage, project } = await world.open();
 
-    await drop(world, SCHEMA_X, SCHEMA_Z, SCHEMA_D);
+    await dropEntries(world, SCHEMA_X, SCHEMA_Z, SCHEMA_D);
 
     for (const file of [SCHEMA_Z.file, SCHEMA_D.file]) {
       await world.remove(file);
@@ -242,7 +239,7 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
       {
         nth: 2,
         act: (world) => world.put(SCHEMA_Z.file, yOf()),
-        before: (world) => drop(world, SCHEMA_Z),
+        before: (world) => dropEntries(world, SCHEMA_Z),
       },
       { file: SCHEMA_Z.file, who: SCHEMA_Z },
     );
@@ -259,7 +256,7 @@ describe('S-9 the calls of a rename (NFR-1)', () => {
     const { storage, project } = await world.open();
 
     if (isLost) {
-      await drop(world, SCHEMA_X);
+      await dropEntries(world, SCHEMA_X);
     }
 
     expect(
