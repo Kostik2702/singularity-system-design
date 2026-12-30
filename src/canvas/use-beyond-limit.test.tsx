@@ -23,9 +23,11 @@ describe('useBeyondLimit', () => {
       const { result } = renderHook(() => useBeyondLimit(store));
 
       act(() => holdBendDrag(true));
+
       act(() => {
         store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: to, y: 0 }] });
       });
+
       expect(result.current).toBe(was);
       act(() => holdBendDrag(false));
       expect(result.current).toBe(is);

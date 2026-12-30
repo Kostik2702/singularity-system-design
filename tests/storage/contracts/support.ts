@@ -65,9 +65,9 @@ export async function createProjectWithFiles(
   return unwrap(await openProject(world.adapter, world.dir));
 }
 
-export async function writeRawManifest(world: World, message: unknown): Promise<void> {
+export async function writeRawManifest(world: World, manifest: unknown): Promise<void> {
   await world.adapter.writeText(
     world.adapter.join(world.dir, 'project.json'),
-    `${JSON.stringify(message, null, 2)}\n`,
+    `${JSON.stringify(manifest, null, 2)}\n`,
   );
 }

@@ -38,6 +38,7 @@ export function LoadedEditorScreen({ project: initial, onBack }: LoadedEditorScr
   useEffect(() => {
     autosave.current = settings.autosave;
   }, [settings.autosave]);
+
   const isAutosaveOn = useCallback(() => autosave.current, []);
 
   const model = useEditorSession({ storage, initial, isAutosaveOn, onLeave: onBack });
@@ -49,6 +50,7 @@ export function LoadedEditorScreen({ project: initial, onBack }: LoadedEditorScr
 
     return () => setUnsavedWork(null);
   }, [setUnsavedWork, unsavedWork]);
+
   const persistence = session?.persistence;
   const apart = useSavedApart(model);
 

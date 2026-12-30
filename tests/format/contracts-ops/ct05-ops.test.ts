@@ -166,6 +166,7 @@ describe('A contractEntry (FR-03, FR-04, FR-75, FR-76)', () => {
 
     expect(selection([], ['s1', 's2'])).toEqual({ kind: 'none' });
   });
+
   it('A3 one edge -> edge with the index number; no index -> 0; loop and unknown type enter too', () => {
     expect(selection(['e1'])).toEqual({
       kind: 'edge',
@@ -180,6 +181,7 @@ describe('A contractEntry (FR-03, FR-04, FR-75, FR-76)', () => {
     expect(selection(['loop'])).toMatchObject({ kind: 'edge', count: 0 });
     expect(selection(['unk'])).toMatchObject({ kind: 'edge' });
   });
+
   it('A4 chain: any selection order and any arrows; edges[0] is earlier in schema.edges', () => {
     const want = { kind: 'chain', selection: { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] } };
 
@@ -195,6 +197,7 @@ describe('A contractEntry (FR-03, FR-04, FR-75, FR-76)', () => {
       selection: { kind: 'chain', queueId: 'q', edges: ['e2', 'back'] },
     });
   });
+
   it('A5 FR-76 refusals', () => {
     expect(selection(['h1', 'e2'])).toEqual({
       kind: 'hint',
@@ -230,11 +233,13 @@ describe('A contractEntry (FR-03, FR-04, FR-75, FR-76)', () => {
 
     expect(loop).toMatchObject({ kind: 'hint', reason: 'notChain' });
   });
+
   it('A6 three edges -> tooMany; A7 nodes and edges -> mixed', () => {
     expect(selection(['e1', 'e2', 'e3'])).toEqual({ kind: 'hint', reason: 'tooMany' });
     expect(selection(['e1'], ['s1'])).toEqual({ kind: 'hint', reason: 'mixed' });
     expect(selection(['e1', 'e2'], ['q'])).toEqual({ kind: 'hint', reason: 'mixed' });
   });
+
   it('B selectionEdges: edge -> itself, chain -> both in order (FR-06, FR-82)', () => {
     expect(selectionEdges({ kind: 'edge', edgeId: 'e1' })).toEqual(['e1']);
     expect(selectionEdges({ kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] })).toEqual([
@@ -499,6 +504,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
       }
     }
   });
+
   it('C3 groups: one key + equal content; a different content is a conflict group; other queue apart; C4 usageCount', () => {
     const doc = groupDoc();
     const groups = queueMessages(queueGraph, doc, 'Q');
@@ -550,6 +556,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
     expect(byId(next, 'o1', 'm5')['description']).toBe('Order created');
     expect(usageCount(queueGraph, next, { edgeId: 'e1', contractId: 'm1' })).toBe(3);
   });
+
   it('C5b own keys stay own: id/form/direction/responsibility', () => {
     const doc = groupDoc();
     const address = { edgeId: 'e1', contractId: 'm1' };
@@ -580,6 +587,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
 
     rejects(setContractValue, { doc: groupDoc(), graph: queueGraph, args }, 'invalid_path');
   });
+
   it('C5c unknown keys of a message are shared content and go to the group; parts by id go to the group', () => {
     const address = { edgeId: 'e2', contractId: 'm2' };
     const doc = groupDoc();
@@ -639,6 +647,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
 
     expect(byId(result.next, 'e2', 'm2')['headers']).toEqual([{ id: 'hh' }]);
   });
+
   it('C8 FR-74: rename of name or channel goes to every copy of the group', () => {
     const doc = groupDoc();
     let result = run(
@@ -673,6 +682,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
     expect(byId(result.next, 'e2', 'm2')['channel']).toBe('ord.v2');
     expect(byId(result.next, 'o1', 'm5')['channel']).toBe('orders');
   });
+
   it('C7 FR-73 / Gherkin 2: removing one copy keeps the others unchanged', () => {
     const doc = groupDoc();
     const { next } = run(
@@ -692,6 +702,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
 
     expect(getList(result.next, 'e2').map((contract) => contract['id'])).toEqual(['h0']);
   });
+
   it('C6 FR-71: an empty message joins (content substituted, own keys kept); own content is not overwritten', () => {
     const doc = joinDoc();
 
@@ -726,6 +737,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
       'contract_not_found',
     );
   });
+
   it('C10 FR-72 attach: content copied, role -> direction by arrow, own responsibility not copied', () => {
     const doc = groupDoc();
     const result = run(
@@ -990,6 +1002,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
   ])('addContract refuses %s', (_name, args, code) => {
     rejects(addContract, { doc: opDoc(), graph: orderGraph, args }, code);
   });
+
   it('setContractValue: text kept as is, unknown keys and unknown forms untouched; errors', () => {
     const doc = opDoc();
     const txt = '  {\n\t"a": 1 }  \n\n';
@@ -1048,6 +1061,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
 
     expect(({} as RawRecord)['polluted']).toBeUndefined();
   });
+
   it('setContractValue "" on a required text key (http path) keeps the key with ""', () => {
     const doc = opDoc();
     const result = run(
@@ -1063,6 +1077,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
 
     expect(byId(result.next, 'e', 'c1')['path']).toBe('');
   });
+
   it('removeContract: middle; last removes the edge key (undo returns it, canonical bytes equal)', () => {
     const doc = opDoc();
     let result = run(removeContract, { doc, graph: orderGraph }, { edgeId: 'e', contractId: 'c2' });
@@ -1085,6 +1100,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
       'contract_not_found',
     );
   });
+
   it('duplicateContract FR-126/127: right after, title suffix, queue name suffix, no title stays without', () => {
     const doc = opDoc();
 
@@ -1133,6 +1149,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
 
     rejects(duplicateContract, { doc: opDoc(), graph: orderGraph, args }, code);
   });
+
   it('moveContract FR-128: bounds 0 and len-1; outside rejected', () => {
     const doc = opDoc();
     let result = run(
@@ -1159,6 +1176,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
       'invalid_position',
     );
   });
+
   it('parts: add/remove/move; errors part_not_found, invalid_path, bounds', () => {
     const doc = opDoc();
     const address = { edgeId: 'e', contractId: 'c1' };
@@ -1255,6 +1273,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
       code,
     );
   });
+
   it('attachQueueMessage errors: source not a queue message / edge without one queue end', () => {
     const source = { edgeId: 'e', contractId: 'c1' };
     const args = { edgeId: 'rq', newId: 'n', source, role: 'reads' };
@@ -1309,6 +1328,7 @@ describe('F syncContractCounts, G dropOrphans', () => {
 
     expect(again).toBe(all);
   });
+
   it('G С-10 (model): orphans dropped, unknown top keys kept; same reference when none', () => {
     const doc = opDoc();
     const known = new Set(orderGraph.edges.map((edge) => edge.id));

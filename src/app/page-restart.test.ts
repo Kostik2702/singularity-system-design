@@ -15,6 +15,7 @@ beforeEach(() => {
   window.sessionStorage.clear();
   builtApp();
 });
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -60,6 +61,7 @@ describe('the record of the open project', () => {
     vi.spyOn(Storage.prototype, method).mockImplementation(() => {
       throw new Error('refused');
     });
+
     // A record that cannot be erased would be reported again after every load.
     expect(takeOpenProject()).toBeNull();
     expect(() => forgetOpenProject()).not.toThrow();
@@ -70,6 +72,7 @@ describe('the record of the open project', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('full');
     });
+
     expect(() => rememberOpenProject('/p/a')).not.toThrow();
     expect(takeOpenProject()).toBeNull();
   });

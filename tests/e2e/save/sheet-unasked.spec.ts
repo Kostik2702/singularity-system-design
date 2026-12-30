@@ -109,12 +109,15 @@ test('пока контракты пишутся, кнопки, поля и кл
   await setDelay(page, 150);
   await field(page).press('Enter');
   await expectState(page, 'saving');
+
   await byTestId(page, 'inspector-reverse')
     .click({ force: true, timeout: 500 })
     .catch(() => {});
+
   await byTestId(page, 'contracts-entry')
     .click({ force: true, timeout: 500 })
     .catch(() => {});
+
   await page.keyboard.press('ControlOrMeta+z');
   await page.keyboard.press('Delete');
   await expect(byTestId(page, 'contracts-view')).toHaveCount(0);

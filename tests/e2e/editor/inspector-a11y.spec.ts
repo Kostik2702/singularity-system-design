@@ -184,6 +184,7 @@ test.describe('UX-13 п.3–4: панель узла и связи', () => {
       element.textContent = 'ID: e_control';
       panel.append(element);
     });
+
     await expect(page.getByText(/^ID:/)).toHaveCount(1);
   });
 });
@@ -334,6 +335,7 @@ async function scrimDrop(page: Page, theme: 'light' | 'dark'): Promise<number> {
       return isSame;
     })
     .toBe(true);
+
   const withDialog = await meanLuma(page, shot, box);
 
   await closeSettings(page);

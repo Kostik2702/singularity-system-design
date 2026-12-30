@@ -669,6 +669,7 @@ function expectOthersKept(
 
     expect(now).toHaveLength(was.length);
     compared += 1;
+
     was.forEach((raw, i) => {
       compared += 1;
 

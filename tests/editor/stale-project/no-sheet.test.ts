@@ -392,6 +392,7 @@ describe('project.json alone is erased and another schema is touched: nothing be
         notices.push(notice);
       }
     });
+
     const before = [await stage.world.get(SCHEMA_X.file), await stage.world.get(CONTRACTS_PATH_X)];
 
     if (hand !== 'nothing') {

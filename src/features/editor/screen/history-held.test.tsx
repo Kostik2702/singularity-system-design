@@ -42,6 +42,7 @@ vi.mock('@/canvas', async (importOriginal) => {
     }),
   };
 });
+
 vi.mock('@/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/editor')>();
 
@@ -54,6 +55,7 @@ vi.mock('@/editor', async (importOriginal) => {
     },
   };
 });
+
 // the gate of the session is the real one; the test only gets its switch
 vi.mock('./use-session-commands', async (importOriginal) => {
   const original = await importOriginal<typeof import('./use-session-commands')>();
@@ -71,10 +73,12 @@ vi.mock('./use-session-commands', async (importOriginal) => {
 });
 
 beforeAll(() => initI18n('ru'));
+
 beforeEach(() => {
   probe.store = null;
   probe.hold = null;
 });
+
 afterEach(cleanup);
 
 async function open() {
@@ -132,9 +136,11 @@ function held() {
 describe('the undo button while a reversal waits (SSD-770)', () => {
   it('schema view: dimmed for the time of the wait only', async () => {
     await open();
+
     act(() => {
       probe.store!.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
     });
+
     act(() => probe.hold!(true));
     expect(held()).toBe(true);
     act(() => probe.hold!(false));
@@ -150,9 +156,11 @@ describe('the undo button while a reversal waits (SSD-770)', () => {
     );
     await waitFor(() => expect(document.querySelector('.react-flow')).toBeNull());
     await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('ready'));
+
     act(() => {
       probe.store!.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c1' });
     });
+
     expect(undo().getAttribute('aria-disabled')).toBeNull();
     act(() => probe.hold!(true));
     expect(held()).toBe(true);

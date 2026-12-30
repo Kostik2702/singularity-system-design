@@ -110,6 +110,7 @@ function saves() {
           log.push(part);
           active += 1;
           maxActive = Math.max(maxActive, active);
+
           calls.push({
             part,
             arg,
@@ -169,6 +170,7 @@ function setup({ isAutosaveOn: autosave = true, phase = 'ready' }: SetupOptions 
 beforeEach(() => {
   vi.useFakeTimers();
 });
+
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -641,6 +643,7 @@ describe('save, flush, saveAll and close cover both parts', () => {
     void persistence.flush().then(() => {
       isFlushed = true;
     });
+
     await advanceTime(0);
     mocks.finish();
     await advanceTime(0);

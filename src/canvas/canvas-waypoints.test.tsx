@@ -670,6 +670,7 @@ function placeOf(element: Element) {
 
 describe('Canvas bend ghosts', () => {
   beforeEach(() => sizeLabel(40, 16));
+
   afterEach(() => {
     Object.defineProperties(HTMLElement.prototype, {
       offsetWidth: { configurable: true, get: () => SHEET_WIDTH },
@@ -924,6 +925,7 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
     act(() => {
       store.getState().dispatch({ type: 'setEdgeWaypoints', id: 'e_1', waypoints: [] });
     });
+
     move(pane(), { x: 360, y: 240 });
     expect(bends(store)).toEqual([]);
   });
@@ -1198,6 +1200,7 @@ describe('Canvas bend handles: the bends changed by someone else in the middle o
       move(handle, BENDS[0]!);
       move(handle, { x: 120, y: 120 });
     });
+
     act(() => store.getState().undo());
     move(handle, { x: 360, y: 360 });
     expect(bends(store)).toEqual(BENDS);
@@ -1212,6 +1215,7 @@ describe('Canvas bend handles: the bends changed by someone else in the middle o
         move(handle, { x, y: 240 });
       }
     });
+
     setBends(store, [{ x: 252, y: 240 }, BENDS[1]!]);
     move(handle, { x: 360, y: 360 });
     expect(bends(store)).toEqual([{ x: 252, y: 240 }, BENDS[1]]);
@@ -1245,6 +1249,7 @@ describe('Canvas bend handles: the bends changed by someone else in the middle o
         move(handle, { x, y: 240 });
       }
     });
+
     move(handle, { x: 360, y: 360 });
     expect(bends(store)).toEqual([{ x: 360, y: 360 }, BENDS[1]]);
     act(() => store.getState().undo());

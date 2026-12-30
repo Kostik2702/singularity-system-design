@@ -901,6 +901,7 @@ describe('MemoryStorage: a long text (NFR-21b)', () => {
     setTimeout(() => {
       hasRun = !isDone;
     }, 0);
+
     await write();
     isDone = true;
 

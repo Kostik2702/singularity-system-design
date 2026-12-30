@@ -261,6 +261,7 @@ it.each(Object.keys(WAYS))(
       stage.storage.break('writeText', CONTRACTS_PATH_X);
       stage.storage.break('writeText', SCHEMA_X.file);
     });
+
     await stage.save();
     expect(stage.status()).toBe('error');
     await back();
@@ -347,10 +348,12 @@ describe('"Start over" whose repeat was refused', () => {
     const told = messages(stage);
 
     stage.storage.break('writeText', MOVED_CONTRACTS);
+
     stage.afterWrite(async () => {
       await moveSchema(stage);
       await stage.world.put(MOVED_CONTRACTS, JUNK);
     });
+
     const before = stage.editor().contracts;
 
     expect(await stage.open().contracts.startOver()).toBeNull();
@@ -367,6 +370,7 @@ describe('"Start over" whose repeat was refused', () => {
       await movePair(stage);
       stage.storage.break('readBytes', MOVED_CONTRACTS);
     });
+
     const before = stage.editor().contracts;
 
     expect(await stage.open().contracts.startOver()).toBeNull();
@@ -546,6 +550,7 @@ describe('the copy of the first pass is named once (FR-5, G-16)', () => {
       stage.storage.break('writeText', CONTRACTS_PATH_X);
       stage.storage.break('writeText', SCHEMA_X.file);
     });
+
     await stage.save();
     expect(stage.open().persistence.lastError).toMatchObject({ hasWrittenContracts: false });
     const copy = await theOnlyCopy(stage);
@@ -568,6 +573,7 @@ describe('the copy of the first pass is named once (FR-5, G-16)', () => {
       back = await takeSchema(stage);
       await stage.world.remove(CONTRACTS_PATH_X);
     });
+
     expect(await stage.open().contracts.startOver()).toBeNull();
     expect(told).toEqual([]);
     const copy = await theOnlyCopy(stage);
@@ -676,6 +682,7 @@ describe('S-16 a file of another put at the path after "written"', () => {
       stage.storage.break('writeText', CONTRACTS_PATH_X);
       stage.storage.break('writeText', SCHEMA_X.file);
     });
+
     await stage.save();
     expect(stage.open().persistence.lastError).toMatchObject({ hasWrittenContracts: true });
     await back();
@@ -714,6 +721,7 @@ describe('S-16 a file of another put at the path after "written"', () => {
     stage.afterWrite(async () => {
       back = await takeSchema(stage);
     });
+
     expect(await stage.open().contracts.startOver()).not.toBeNull();
     const copies = await stage.copies();
 

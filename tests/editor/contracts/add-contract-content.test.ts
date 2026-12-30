@@ -280,6 +280,7 @@ describe('S-5 a wrong part inside', () => {
   const holes = [field('a'), field('b')];
 
   delete (holes as unknown[])[0];
+
   it.each<[string, FormName, RawRecord]>([
     ['second query field without type', 'http', { query: [field('a'), { id: 'b', name: 'b' }] }],
     ['status is a text', 'http', { responses: [{ id: 'r', status: '200' }] }],

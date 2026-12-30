@@ -13,6 +13,7 @@ async function openSheetWithNode(page: Page): Promise<void> {
   await openEmptySheet(page, { project: 'Settings' });
   await dropNode(page, 'service', { x: 300, y: 300 });
   await expect(byTestId(page, 'btn-undo')).toBeEnabled();
+
   await page.evaluate(() => {
     (window as unknown as { __sheetMarker: number }).__sheetMarker = 129;
   });

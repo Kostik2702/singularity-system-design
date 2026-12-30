@@ -71,6 +71,7 @@ describe('focus after "Try again"', () => {
 
     await confirmStartOver(user);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
     await act(async () => {
       fail();
       // let the failure ask for the focus first, so that one render carries both

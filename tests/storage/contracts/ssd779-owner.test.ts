@@ -28,6 +28,7 @@ vi.hoisted(() => {
 
   root.window ??= globalThis;
 });
+
 vi.mock(
   '@tauri-apps/plugin-fs',
   async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,
@@ -287,6 +288,7 @@ describe.each(KINDS)('[%s] the open leaves the contracts files alone', (kind) =>
     contents.forEach((content, i) => {
       files[`x${i}.contracts.json`] = content;
     });
+
     const world = await createWorld(kind, [SCHEMA_A], files);
 
     for (let i = 0; i < 2; i += 1) {

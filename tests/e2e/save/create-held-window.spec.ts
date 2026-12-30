@@ -172,6 +172,7 @@ test('G-36: X не сохранена, автосохранения нет, вт
   await releaseWrites(page);
   await oneQuestion(page, [DIAGRAM_ONE, XRAY, DIAGRAM_THREE]);
 });
+
 test('G-36: имя A подтвердили, второй «+», окно закрывают, запись имени отказала: лишней схемы нет', async ({
   page,
 }) => {

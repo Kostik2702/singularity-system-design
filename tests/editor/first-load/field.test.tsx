@@ -41,9 +41,11 @@ vi.mock('@/editor', async (importOriginal) => {
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 beforeAll(() => stubSheetDom());
+
 afterAll(() => {
   vi.unstubAllGlobals();
 });
+
 afterEach(() => {
   cleanup();
   document.dispatchEvent(new Event('pointercancel'));
@@ -377,6 +379,7 @@ describe('S-2 the field is closed by an action', () => {
       await untilOpen('Payment');
       expect(world.sheets).toEqual(['Payment']);
       expect(screen.getByTestId('title-block').textContent).toContain('Payment');
+
       act(() => {
         const done = probe.store!.getState().dispatch({
           type: 'addNode',
@@ -385,6 +388,7 @@ describe('S-2 the field is closed by an action', () => {
 
         expect(done).toMatchObject({ ok: true });
       });
+
       await click(back());
       await screen.findByTestId('project-row');
       await settleScreen();
@@ -544,12 +548,15 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
       move(77);
       await calm();
     });
+
     expectHeld(world.sheets);
+
     // userEvent gives its mouse the pointerId 1
     await act(async () => {
       move(1);
       await calm();
     });
+
     await untilOpen('X');
   });
 
@@ -578,10 +585,12 @@ it('S-5 a second field is opened while the first is being written', async () => 
 
   await userEvent.clear(input);
   await keys('Payment');
+
   await act(async () => {
     write.release();
     await calm();
   });
+
   await settleScreen();
   expectHeld(world.sheets);
   expect(field()).toBe(input);
@@ -631,8 +640,10 @@ describe('S-6 leaving waits neither for the field nor for the read', () => {
       void world.closing.handler!(request).then(() => {
         isDone = true;
       });
+
       await calm();
     });
+
     expect(isDone).toBe(true);
     expect(request.preventDefault).not.toHaveBeenCalled();
   });

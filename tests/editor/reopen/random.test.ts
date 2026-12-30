@@ -30,10 +30,12 @@ beforeAll(async () => {
   await import('@/features/editor/screen/session-contracts');
   await import('@/storage/projects/contracts');
 });
+
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 });
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();

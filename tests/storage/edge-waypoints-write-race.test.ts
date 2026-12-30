@@ -31,6 +31,7 @@ const opened: Backend[] = [];
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
+
 afterEach(async () => {
   vi.useRealTimers();
   await Promise.all(opened.splice(0).map((backend) => backend.cleanup()));

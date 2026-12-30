@@ -37,14 +37,17 @@ vi.mock('@/editor', async (importOriginal) => {
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
+
 beforeAll(() => {
   stubSheetDom();
   window.history.replaceState({}, '', '/');
   initI18n('ru');
 });
+
 afterAll(() => {
   vi.unstubAllGlobals();
 });
+
 afterEach(() => {
   cleanup();
   mouse.cancel();
@@ -397,9 +400,11 @@ describe('S-1 the real session: the new schema is listed while the release of th
       mouse.press();
       input.blur();
     });
+
     await act(async () => {
       mouse.move();
     });
+
     await moveNodeOfX();
     await act(() => new Promise((resolve) => setTimeout(resolve, 1300)));
 
@@ -414,6 +419,7 @@ describe('S-1 the real session: the new schema is listed while the release of th
       mouse.release();
       await calm();
     });
+
     await previousStays('Схема 3', seen);
   });
 
@@ -435,10 +441,12 @@ describe('S-1 the real session: the new schema is listed while the release of th
       await userEvent.keyboard('{Enter}');
       await act(() => calm());
       expect(file.reached()).toBe(true);
+
       await act(async () => {
         mouse.press();
         mouse.move();
       });
+
       await moveNodeOfX();
       writing(2);
       expect(screen.queryByText(WARNING)).toBeNull();

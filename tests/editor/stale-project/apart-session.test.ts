@@ -99,6 +99,7 @@ describe('G-44: `onlyGone`', () => {
     expect((await otherStage.run()).ok).toBe(true);
     expect(await otherStage.world.snap()).not.toEqual(otherStage.before);
   });
+
   it('X came back under another file name: that file stays, one entry', async () => {
     const stage = await call(async (world) => {
       await world.remove(SCHEMA_X.file);
@@ -113,6 +114,7 @@ describe('G-44: `onlyGone`', () => {
     expect((await stage.run()).ok).toBe(true);
     expect(await stage.world.snap()).toEqual(stage.before);
   });
+
   it('X comes back under another file name between the two reads of project.json: that file stays', async () => {
     const stage = await call(async (world) => {
       await drop(world);
@@ -126,6 +128,7 @@ describe('G-44: `onlyGone`', () => {
         ...all,
       ]);
     });
+
     expect((await stage.run()).ok).toBe(true);
     expect(await stage.world.get('schemas/x-9.json')).toBe(theirs);
     expect(
@@ -135,6 +138,7 @@ describe('G-44: `onlyGone`', () => {
     ).toEqual(['schemas/x-9.json']);
     await stage.world.healthy();
   });
+
   it('X comes back under its own name after the write of the sheet: that file stays', async () => {
     const stage = await call(async (world) => {
       await drop(world);
@@ -148,10 +152,12 @@ describe('G-44: `onlyGone`', () => {
         ...all,
       ]);
     });
+
     expect((await stage.run()).ok).toBe(true);
     expect(await stage.world.get(SCHEMA_X.file)).toBe(theirs);
     await stage.world.healthy();
   });
+
   it.each(['gone with its entry', 'the entry is there'])(
     'the file is not: %s: it is written',
     async (what) => {
@@ -171,6 +177,7 @@ describe('G-44: `onlyGone`', () => {
       await stage.world.healthy();
     },
   );
+
   it('project.json cannot be read: a refusal; an own file stays', async () => {
     const stage = await call(async (world) => {
       await world.put(SCHEMA_X.file, theirs);
@@ -180,6 +187,7 @@ describe('G-44: `onlyGone`', () => {
     expect(await stage.run()).toMatchObject({ ok: false, error: { code: 'manifest_unreadable' } });
     expect(await stage.world.snap()).toEqual(stage.before);
   });
+
   it('another schema lies at the path of X: it stays, X goes beside', async () => {
     const other = toJsonText(schemaOf('sch_w', 'W', 'of W'));
     const stage = await call(async (world) => {

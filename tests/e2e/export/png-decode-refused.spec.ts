@@ -133,6 +133,7 @@ const FRESH: Omit<Probe, 'release'> = {
 
 test.beforeEach(async ({ page }) => {
   await seedProjects(page, PROJECTS);
+
   await page.addInitScript((fresh) => {
     const probe: Probe = { ...structuredClone(fresh), release: null };
 
@@ -189,6 +190,7 @@ test.beforeEach(async ({ page }) => {
 
     window.requestAnimationFrame = (callback) =>
       probe.isFramesStopped ? 0 : realFrame.call(window, callback);
+
     document.addEventListener(
       'click',
       (event) => {

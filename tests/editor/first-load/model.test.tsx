@@ -60,10 +60,12 @@ beforeAll(async () => {
   await import('@/features/editor/screen/session-contracts');
   await import('@/storage/projects/contracts');
 });
+
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 });
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -295,6 +297,7 @@ function keepRead(model: Model, what: string) {
 
 function disturbDisk(model: Model) {
   model.disk.keep = (what) => keepRead(model, what);
+
   model.disk.before = (op, path, stage) => {
     if (!model.isChaos || op !== 'writeText' || stage !== 'call') {
       return;
@@ -491,6 +494,7 @@ function isInTurn(model: Model) {
 
 function takeItsTurn(model: Model, what: string, done: Promise<SchemaOperationResult>) {
   model.behind += 1;
+
   void done.then((result) => {
     model.behind -= 1;
     check(model, result.ok || result.error !== null, `${what} behind an action is lost`);

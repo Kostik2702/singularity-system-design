@@ -38,15 +38,18 @@ vi.mock('@tauri-apps/api/window', () => ({
     destroy: () => tauri.destroy(),
   }),
 }));
+
 vi.mock('@tauri-apps/api/path', () => ({
   appConfigDir: async () => '/config/app',
   documentDir: async () => '/docs',
 }));
+
 vi.mock('@/storage/adapters/tauri', async () => {
   const { MemoryStorage: Memory } = await import('@/storage/adapters/memory/memory-storage');
 
   return { createTauriStorage: () => new Memory() };
 });
+
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();
 
@@ -67,14 +70,17 @@ beforeAll(() => {
   void initI18n('en');
   Object.assign(window, { __TAURI_INTERNALS__: {} });
 });
+
 afterAll(() => {
   delete (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'];
 });
+
 beforeEach(() => {
   tauri.listener = null;
   tauri.destroy.mockReset();
   tauri.destroy.mockResolvedValue(undefined);
 });
+
 // A test that fails while a close request is still inside act() leaves React's act scope open, and every
 // later test then renders with its effects never flushed (the cascade at :153). Answer an open question
 // with "Cancel", then await every request made by the test before unmounting.
@@ -166,6 +172,7 @@ async function setup({ isAutosaveOn, peer }: Setup) {
 
     return write(path, text);
   });
+
   const platform = await loadPlatform();
 
   expect(platform.kind).toBe('tauri');

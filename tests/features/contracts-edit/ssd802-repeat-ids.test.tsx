@@ -1,6 +1,3 @@
-interface WalkStart {
-  isFresh: boolean;
-}
 // Editing a contract whose file repeats an id of a part or of a contract, on the real screen and store.
 // A row is recognised by the unknown key `mark`; expectations are worked out by hand.
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
@@ -15,6 +12,9 @@ const census = vi.hoisted(() => {
     sibling: Fiber | null;
     alternate: Fiber | null;
     type: { name?: string; type?: { name?: string } } | null;
+  }
+  interface WalkStart {
+    isFresh: boolean;
   }
   const state = { on: false, counts: new Map<string, number>() };
   const walk = (first: Fiber | null, { isFresh }: WalkStart): void => {
@@ -80,11 +80,13 @@ beforeAll(() => {
   Element.prototype.setPointerCapture = vi.fn();
   Element.prototype.releasePointerCapture = vi.fn();
 });
+
 beforeEach(() => {
   errors = vi.spyOn(console, 'error').mockImplementation(() => {});
   frozen = null;
   vi.spyOn(Date, 'now').mockImplementation(() => frozen ?? realNow());
 });
+
 afterEach(() => {
   cleanup();
   const keys = errors.mock.calls.filter((call) => /same key|unique "key"/.test(String(call[0])));
@@ -555,11 +557,13 @@ describe('SSD-802 S-5, S-6: шаги истории', () => {
 
     expect(undoAll(store)).toBe(steps);
     expect(contractsDocOf(store)).toEqual(before);
+
     act(() => {
       for (let i = 0; i < steps; i++) {
         store.getState().redo();
       }
     });
+
     expect(contractsDocOf(store)).toEqual(end);
   });
 
@@ -681,6 +685,7 @@ function stepThroughHistory(work: Work, { kind }: Draw) {
     act(() => {
       work.store.getState().redo();
     });
+
     work.past.push(work.model);
     work.model = work.future.pop()!;
   }
@@ -1261,9 +1266,11 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
     undo(store);
     expect(contractsDocOf(store)).toEqual(before);
     expect(store.getState().canUndo).toBe(false);
+
     act(() => {
       store.getState().redo();
     });
+
     expect(contractsDocOf(store).edges).toEqual(after);
   });
 
@@ -1370,6 +1377,7 @@ describe('SSD-802 S-18: строка-повтор контракта закры�
         value: 'new',
       });
     });
+
     expect(on(store).map((contract) => contract['description'])).toEqual(['A', 'new']);
     const doc = contractsDocOf(store);
     const user = userEvent.setup();
@@ -1500,6 +1508,7 @@ describe('SSD-802 S-21: отказ виден на экране', () => {
       trash.click();
       expect(contractsDocOf(store)).toBe(doc);
     });
+
     expect(failed()).not.toBeNull();
     expect(marks(partsOf(on(store)[0], 'query'))).toBe('A');
   });

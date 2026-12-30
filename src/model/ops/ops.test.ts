@@ -838,6 +838,7 @@ describe('through Immer', () => {
         renameSchema(draft, ' ');
       }),
     ).toThrow(ModelError);
+
     expect(source.name).toBe('Overview');
   });
 });

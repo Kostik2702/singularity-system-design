@@ -296,6 +296,7 @@ describe('FR-20: whose sheet lies there is asked of this very save and of the re
       );
       done.push('another file');
     });
+
     tap.before({ op: 'readText', ends: 'project.json', nth: 3 }, async () => {
       await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
       done.push('no entry');
@@ -430,6 +431,7 @@ describe('G-54: only a save of X itself keeps its window away', () => {
     await settle();
     expect(seen.windows).toHaveLength(1);
   });
+
   it('the save of the open Y goes on: the window comes, at the latest when that write is over', async () => {
     const { world, tap, user, seen } = await waiting('Y');
     const gate = hold(tap, 'writeText', SCHEMA_Y.file);
@@ -446,6 +448,7 @@ describe('G-54: only a save of X itself keeps its window away', () => {
     expect(seen.windows).toHaveLength(1);
     await recorded(world);
   });
+
   it('the next save of X itself was refused: the window waits for a save that passes', async () => {
     const { tap, user, seen } = await waiting('X');
 

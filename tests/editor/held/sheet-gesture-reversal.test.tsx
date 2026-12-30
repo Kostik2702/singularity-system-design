@@ -16,10 +16,12 @@ let mouse: Mouse;
 
 // the code of the contracts is loaded before a reversal asks for it
 beforeAll(() => import('@/features/editor/screen/session-contracts'));
+
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   mouse = mountMouse();
 });
+
 afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();
@@ -114,6 +116,7 @@ describe('a reversal started during the wait', () => {
     expect([gesture.rig.questions, gesture.rig.notices]).toEqual([[], []]);
     rest(gesture.rig);
   });
+
   it.each(both(WAYS))('done, autosave off: %s, the read ends %s the release', async (to, ends) => {
     const gesture = await begun({ to, autosave: false });
 
@@ -126,6 +129,7 @@ describe('a reversal started during the wait', () => {
     expect(await gesture.rig.pair()).toEqual(REVERSED);
     rest(gesture.rig);
   });
+
   it.each(ENDS)('with a change of the sheet, the read ends %s the release', async (ends) => {
     const gesture = await begun();
 
@@ -135,6 +139,7 @@ describe('a reversal started during the wait', () => {
     expect((await gesture.rig.schemaOnDisk()).nodes[0]!.name).toBe('moved');
     expect(gesture.rig.questions).toEqual([]);
   });
+
   it.each(ENDS)(
     'with a change and a write of it, autosave off, the read ends %s the release',
     async (ends) => {
@@ -154,6 +159,7 @@ describe('a reversal started during the wait', () => {
       expect((await gesture.rig.schemaOnDisk()).nodes[0]!.name).toBe('by a key');
     },
   );
+
   it.each(both([true, false]))(
     'refused, autosave %s: X stays with the reason, the read ends %s the release',
     async (autosave, ends) => {
@@ -171,6 +177,7 @@ describe('a reversal started during the wait', () => {
       expect(gesture.taken()).toBe(true);
     },
   );
+
   it('refused, and the way out is chosen again before the release: it goes', async () => {
     const gesture = await begun({ isRefused: true });
 
@@ -182,6 +189,7 @@ describe('a reversal started during the wait', () => {
     expect(gesture.taken()).toBe(true);
     rest(gesture.rig);
   });
+
   it.each(ENDS)('"Save" about earlier changes, the read ends %s the release', async (ends) => {
     const gesture = await begun({ earlier: 'save' });
 
@@ -192,6 +200,7 @@ describe('a reversal started during the wait', () => {
     expect(gesture.rig.questions).toHaveLength(1);
     rest(gesture.rig);
   });
+
   it.each(ENDS)('"Save", refused %s the release: X stays with everything', async (ends) => {
     const gesture = await begun({ earlier: 'save', isRefused: true });
 
@@ -210,6 +219,7 @@ describe('a reversal started during the wait', () => {
     expect(gesture.taken()).toBe(true);
     expect((await gesture.rig.schemaOnDisk()).nodes[0]!.name).toBe('earlier');
   });
+
   // "Do not save" gives up all that was done to X, an unfinished reversal too: it is not waited for
   it.each(both([false, true]))(
     '"Do not save", refused %s, the read ends %s the release: Y at once, X as it was',
@@ -245,6 +255,7 @@ describe('a reversal started during the wait', () => {
       rest(gesture.rig);
     },
   );
+
   it.each(ENDS)('the window is closed too, the read ends %s the release', async (ends) => {
     const gesture = await begun();
     const closing = gesture.rig.closeWindow();
@@ -271,6 +282,7 @@ describe('a reversal started during the wait', () => {
     expect(closing.state).toBe('closed');
     expect(await gesture.rig.pair()).toEqual(REVERSED);
   });
+
   it('let go and pressed again at once: the reversal is waited for after the second press', async () => {
     const gesture = await begun();
 

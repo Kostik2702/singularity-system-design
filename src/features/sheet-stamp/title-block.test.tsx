@@ -5,6 +5,7 @@ import { i18n, initI18n, setLanguage } from '@/i18n';
 import { TitleBlock, formatModified } from './title-block';
 
 beforeAll(() => initI18n('en'));
+
 afterEach(async () => {
   cleanup();
   await setLanguage('en');

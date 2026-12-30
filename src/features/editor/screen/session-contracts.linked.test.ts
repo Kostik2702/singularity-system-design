@@ -175,6 +175,7 @@ describe('withContracts: the load and the phase it hands to run', () => {
         throw new Error('boom');
       }),
     ).rejects.toThrow('boom');
+
     expect(world.phase().kind).toBe('unloaded');
   });
 });

@@ -18,6 +18,7 @@ vi.hoisted(() => {
 
   root.window ??= globalThis;
 });
+
 vi.mock(
   '@tauri-apps/plugin-fs',
   async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,
@@ -31,6 +32,7 @@ afterEach(async () => {
     await cleanup();
   }
 });
+
 const KINDS = ['memory', 'memory with fileId', 'tauri adapter', 'disk'] as const;
 
 type Kind = (typeof KINDS)[number];
@@ -443,6 +445,7 @@ describe('S-10 the root is changed in the middle of the action: the last one is 
       isMidway = one.storage.log.some((call) => call.op === 'writeText');
       await world.put('project.json', file(last, BOTH));
     });
+
     expect(await act(one)).toMatchObject({ ok: true });
     expect(isMidway).toBe(true);
     expect(await settled(world)).toBe(file(now(last), entries));
@@ -456,10 +459,12 @@ describe('S-10 the root is changed in the middle of the action: the last one is 
       const [, act, entries] = byLabel(label);
 
       await world.put('project.json', file(FOREIGN, BOTH));
+
       one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
         await world.move(SCHEMA_X.file, MOVED);
         await world.put('project.json', file(last, [{ ...ENTRY_X, file: MOVED }, ENTRY_Z]));
       });
+
       expect(await act(one)).toMatchObject({ ok: true });
       expect(counts(callsOfWindow(world, one))).toEqual([4, 1]);
       expect(await manifest(world)).toBe(

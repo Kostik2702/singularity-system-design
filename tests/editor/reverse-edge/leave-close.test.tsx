@@ -7,9 +7,11 @@ import { DIRECT, REVERSED, calm, holdWrite, pass, stand, type Stand } from './le
 
 vi.setConfig({ testTimeout: 30_000 });
 beforeAll(() => import('@/features/editor/screen/session-contracts'));
+
 beforeEach(() => {
   vi.useFakeTimers();
 });
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -68,6 +70,7 @@ describe('S-9: the window closes after the reversal', () => {
     gone(rig, close, []);
     expect(await rig.pair()).toEqual(REVERSED);
   });
+
   it.each(['discard', 'save'] as const)('autosave off: one question, "%s"', async (answer) => {
     const { rig, held, close } = await closing({ autosave: false });
 
@@ -158,6 +161,7 @@ describe('S-11: the read ends under "wait or close"', () => {
     gone(rig, close, ['slow']);
     expect(await rig.pair()).toEqual(REVERSED);
   });
+
   it('autosave off: the usual question takes its place', async () => {
     const { rig, held, close } = await closing({ autosave: false }, { isSlow: true });
 
@@ -168,6 +172,7 @@ describe('S-11: the read ends under "wait or close"', () => {
     await pass(20_000);
     expect(rig.windowAsked).toEqual(['slow', 'unsaved']);
   });
+
   it.each(['the answer, then the read', 'the read, then the answer'])(
     'autosave off, "close anyway" in the same task: %s',
     async (order) => {
@@ -190,6 +195,7 @@ describe('S-11: the read ends under "wait or close"', () => {
       expect(rig.windowAsked).toEqual(['slow']);
     },
   );
+
   it('autosave on, "wait" and the end of the read in the same task', async () => {
     const { rig, held, close } = await closing({}, { isSlow: true });
 
@@ -331,6 +337,7 @@ describe('S-15: the tab of a browser is closed', () => {
     expect(await rig.pair()).toEqual(autosave ? REVERSED : DIRECT);
     expect(rig.alpha.persistence.hasUnsavedChanges()).toBe(!autosave);
   });
+
   it('reversed and saved: no warning, no call', async () => {
     const rig = await stand();
 
@@ -343,6 +350,7 @@ describe('S-15: the tab of a browser is closed', () => {
     await calm();
     expect(rig.calls(mark)).toEqual([]);
   });
+
   it('the contracts are read for their view, no reversal: no warning, no call', async () => {
     const rig = await stand();
     const held = rig.storage.hold('readText', (path) => path === rig.paths.contracts);
@@ -370,6 +378,7 @@ describe('S-26: the read ends under "wait or close" and a write goes on', () => 
     gone(rig, close, ['slow']);
     expect(await rig.pair()).toEqual(REVERSED);
   });
+
   it('of the contracts file, and it fails: the usual question with the reason', async () => {
     const { rig, held, close } = await closing({}, { isSlow: true });
     const write = holdWrite(rig, rig.paths.contracts);
@@ -415,6 +424,7 @@ describe('S-27, S-32: "close anyway", and the window did not close', () => {
     expect(again.state).toBe('closed');
     expect(rig.windowAsked).toEqual(['slow']);
   });
+
   it('the read ended after that: the reversal is made by itself, one step', async () => {
     const { rig, held } = await closing({}, { isSlow: true });
 

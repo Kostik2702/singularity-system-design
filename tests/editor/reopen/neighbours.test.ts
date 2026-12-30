@@ -19,6 +19,7 @@ import {
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();

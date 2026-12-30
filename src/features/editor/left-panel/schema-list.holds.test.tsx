@@ -15,6 +15,7 @@ const SCHEMAS = ['a', 'b'].map((id) => ({
 beforeAll(async () => {
   await initI18n('en');
 });
+
 afterEach(cleanup);
 
 function deleteButtonOfFirstRow() {
@@ -69,10 +70,12 @@ async function chooseRowUnderQuestion() {
   // a click that leaves the focus nowhere, as in WebKit: the chosen row has to take it
   fireEvent.click(screen.getByRole('button', { name: 'B' }));
   document.addEventListener('focusin', noteRowFocus);
+
   await act(async () => {
     chooseSecond();
     fireEvent.click(deleteButtonOfFirstRow());
   });
+
   document.removeEventListener('focusin', noteRowFocus);
 
   return done;

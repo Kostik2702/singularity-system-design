@@ -31,10 +31,13 @@ beforeEach(() => {
 
     return lastFrame;
   });
+
   vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
     pendingFrames.delete(id);
   });
+
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(VIEW_HEIGHT_PX);
+
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     return this.tagName === 'LI' ? new DOMRect(0, rowsTop, 0, ROW_HEIGHT_PX) : new DOMRect();
   });
@@ -89,6 +92,7 @@ describe('the return to the list', () => {
 
     scrolled.scrollTop = 0;
     rowsTop = 150;
+
     // one render: the step back and the other selection
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Back to list' }));

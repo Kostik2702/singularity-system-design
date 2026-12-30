@@ -15,6 +15,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/');
   initI18n('en');
 });
+
 afterEach(cleanup);
 
 function setup(storage: MemoryStorage) {

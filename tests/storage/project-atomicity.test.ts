@@ -31,6 +31,7 @@ const opened: Backend[] = [];
 afterEach(async () => {
   await Promise.all(opened.splice(0).map((backend) => backend.cleanup()));
 });
+
 afterAll(() => {
   expect(leftoverTempDirs()).toEqual([]);
 });

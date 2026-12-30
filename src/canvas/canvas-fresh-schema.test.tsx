@@ -147,6 +147,7 @@ describe('Canvas handlers see the schema of the event, not of the opening', () =
         NonNullable<typeof before>
       >[0]);
     });
+
     expect(store.getState().schema.edges.map((edge) => edge.id)).toEqual(['e_1']);
   });
 });

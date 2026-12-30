@@ -22,6 +22,7 @@ vi.mock('@/canvas', async (importOriginal) => {
 
   return { ...original, Canvas };
 });
+
 // the code of the contracts view comes when the test says so
 const viewCode = vi.hoisted(() => {
   let come = () => {};

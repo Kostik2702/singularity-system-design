@@ -107,9 +107,11 @@ function buildOnce() {
 }
 
 test.use({ locale: 'en-US' });
+
 test.beforeEach(async ({ page }) => {
   // The address of the test never reaches the network, in an opened tab either.
   await page.context().route(ADDRESS, (route) => route.fulfill({ body: 'opened' }));
+
   // The event first, before the page can stop it; the effect last, when everybody has spoken.
   await page.addInitScript(() => {
     const seen: { event: DragEvent; effect: string }[] = [];
@@ -118,6 +120,7 @@ test.beforeEach(async ({ page }) => {
 
     for (const type of ['dragover', 'drop'] as const) {
       window.addEventListener(type, (event) => seen.push({ event, effect: '' }), true);
+
       window.addEventListener(type, (event) => {
         const mine = seen.find((seenState) => seenState.event === event);
 
@@ -438,6 +441,7 @@ test.describe('S-5 a dropped link opens nothing and is not inserted', () => {
 
   test('a link of the page itself, dragged by the mouse', async ({ page }) => {
     await openService(page);
+
     await page.evaluate((href) => {
       const link = Object.assign(document.createElement('a'), { href, textContent: 'own link' });
 
@@ -445,6 +449,7 @@ test.describe('S-5 a dropped link opens nothing and is not inserted', () => {
       link.id = 'own-link';
       document.body.append(link);
     }, ADDRESS);
+
     const before = await look(page);
 
     for (const find of [PLACES['the sheet']!, PLACES['the name of the node']!]) {
@@ -760,6 +765,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
     await fakeTauri(page);
     await page.goto(APP_URL);
     await expect(byTestId(page, 'create-project')).toBeVisible();
+
     // the sheet needs a ResizeObserver: without it the editor screen fails and nothing else does
     await page.evaluate(() => {
       window.ResizeObserver = class {
@@ -768,6 +774,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
         }
       } as unknown as typeof ResizeObserver;
     });
+
     await byTestId(page, 'create-project').click();
     await page.getByRole('dialog').locator('input').fill('Chat');
     await page.keyboard.press('Enter');
@@ -809,6 +816,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
       await started;
       await route.fallback();
     });
+
     await page.goto(APP_URL, { waitUntil: 'commit' });
     await expect(page.locator('#root')).toBeAttached();
     const cargo = file('a.txt');
@@ -823,6 +831,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
         return early.length;
       })
       .toBeGreaterThan(0);
+
     expect(
       early.filter((drag) => drag.isRefused),
       'nobody refuses it yet',

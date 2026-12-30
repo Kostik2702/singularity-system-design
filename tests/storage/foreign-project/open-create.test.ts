@@ -197,6 +197,7 @@ describe.each(KINDS)(
         expect(callsOf(scene)).toContain(`writeText ${written[label]!}`);
         await scene.swap();
       });
+
       const answer = await ACTS[label]!(scene.one);
       const { copies, last } = {
         copies: Object.keys(await treeOf(scene.inner, scene.aside)).filter((key) =>
@@ -279,6 +280,7 @@ describe.each(KINDS)('S-14 the tidying at the opening: %s', (kind) => {
 
       isReached = true;
     });
+
     const before = await scene.now();
 
     await openProject(storage, scene.dir);
@@ -307,12 +309,14 @@ describe('S-24 the calls to the disk in the own project', () => {
       storage.log.map((call) => `${call.op} ${call.path.slice(scene.dir.length + 1) || '.'}`),
     ).toEqual(['readText project.json', 'list .', 'list schemas']);
   });
+
   it('opens X', async () => {
     const scene = await createScene();
 
     ok(await scene.one.load(SCHEMA_X.id));
     expect(callsOf(scene)).toEqual([`readText ${SCHEMA_X.file}`]);
   });
+
   it('opens X whose file is gone: one reading of project.json more at the most', async () => {
     const scene = await createScene();
 

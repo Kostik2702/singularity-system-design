@@ -329,6 +329,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     expect(await world.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
     free(world);
   });
+
   it('the same, "to the projects"', async () => {
     const { world, second } = await refusedInQueue();
 
@@ -337,6 +338,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     await calm();
     expect(world.onLeave).toHaveBeenCalledTimes(1);
   });
+
   it('the same, Y was chosen before the refusal too: the click after it counts, twice is once', async () => {
     const { world: stage, second } = await refusedInQueue((world) => world.session.select(world.y));
 
@@ -349,6 +351,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     expect(await stage.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
     free(stage);
   });
+
   it('the press that chose Y came before the refusal: the click is off, the next one counts', async () => {
     const mouse = (type: 'mousedown' | 'mouseup') =>
       document.dispatchEvent(
@@ -380,6 +383,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     expect(await world.onDisk()).toEqual(['X', 'Y', 'W', 'V2']);
     free(world);
   });
+
   it('two refusals in a row: Y waits for the click after the second one', async () => {
     const { world: stage, second } = await refusedInQueue((world) => world.session.select(world.y));
 
@@ -400,6 +404,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     expect(await stage.onDisk()).toEqual(['X', 'Y', 'W', 'V2']);
     free(stage);
   });
+
   it('control: two refusals, Y chosen before the second one only, nothing opens', async () => {
     const { world, second } = await refusedInQueue();
 
@@ -410,6 +415,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     expect(reads(world, world.y)).toBe(0);
     free(world);
   });
+
   it('the same, "to the projects" was pressed before the refusal too', async () => {
     const { world: stage, second } = await refusedInQueue((world) => world.session.leave());
 
@@ -418,6 +424,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     await calm();
     expect(stage.onLeave).toHaveBeenCalledTimes(1);
   });
+
   it('control: chosen before the refusal only, nothing opens', async () => {
     const { world: stage, second } = await refusedInQueue((world) => world.session.select(world.y));
 
@@ -488,6 +495,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
       expect(await world.onDisk()).toEqual(['X', 'W', 'V']);
       free(world);
     });
+
     it('X written, no question: Y opens, is deleted, and the next one takes its place (G-13)', async () => {
       const { world, sheet, list, removed } = await chosenAndDeleted();
 
@@ -555,6 +563,7 @@ describe('S-9: X is not written and the question comes in the middle of the queu
       free(world);
     },
   );
+
   it.each(['v', 'out'] as const)('Y, the name W, then %s; "discard"', async (way) => {
     const { world: stage, list } = await asked((world) =>
       way === 'v' ? world.session.select(world.v) : world.session.leave(),
@@ -615,6 +624,7 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
     expect(await world.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
     free(world);
   });
+
   it('"Cancel", the same Y, X is refused again: asked again, and the answer goes to Y', async () => {
     const { world, list } = await asked();
 
@@ -665,6 +675,7 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
       free(world);
     },
   );
+
   it('Y, V, "to the projects" called off: one way out is kept in mind, the answer goes to Y', async () => {
     const { world: stage, list } = await asked((world) => {
       world.session.select(world.v);
@@ -678,6 +689,7 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
     expect(stage.onLeave).not.toHaveBeenCalled();
     free(stage);
   });
+
   it.each(['discard', 'save'] as const)(
     'both ways out are off, Y by the refused name; "%s": X stays and keeps its changes',
     async (answer) => {
@@ -724,6 +736,7 @@ describe('S-15: nothing changes without a second action', () => {
     expect(world.open()).toBe(kind === 'broken' ? world.x : world.y);
     free(world);
   });
+
   it('a double click with a turn of the disk between the two', async () => {
     const world = await four();
 
@@ -775,6 +788,7 @@ describe('the window is closed in the middle of the queue', () => {
     void world.session.unsavedWork.flush().then(() => {
       isClosed = true;
     });
+
     await calm();
     expect(isClosed).toBe(false);
     gate.release();
@@ -784,6 +798,7 @@ describe('the window is closed in the middle of the queue', () => {
     expect(await world.nodesOnDisk(world.x)).toContain('N');
     free(world);
   });
+
   it('X refused: the question of the way out goes, the changes stay for the question of the window', async () => {
     const world = await four();
 
@@ -799,6 +814,7 @@ describe('the window is closed in the middle of the queue', () => {
     void world.session.unsavedWork.flush().then(() => {
       isClosed = true;
     });
+
     world.disk.failOn('writeText', world.fileOf[world.x]!);
     gate.fail();
     await calm();

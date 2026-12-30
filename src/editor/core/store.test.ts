@@ -1759,6 +1759,7 @@ describe('removeSelection', () => {
     deleteSelection(store.getState().schema, { nodes: ['a'], edges: ['e2'] }, (command) => {
       return store.getState().dispatch(command).ok;
     });
+
     expect(store.getState().schema.edges.map((edge) => edge.id)).toEqual([]);
     expect(store.getState().schema.nodes.map((node) => node.id)).toEqual(['b', 'c']);
     undo(store);

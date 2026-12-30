@@ -18,6 +18,7 @@ import { saveOpen, schemaPathOf, noticeOf } from './helpers';
 beforeAll(async () => {
   await initI18n('en');
 });
+
 afterAll(async () => {
   await setLanguage('en');
 });

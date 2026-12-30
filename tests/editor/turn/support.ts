@@ -57,6 +57,7 @@ export async function four({ autosave = true }: { autosave?: boolean } = {}) {
   session.subscribe(() => {
     seen.push(now());
   });
+
   disk.log.length = 0;
   disk.events.length = 0;
 

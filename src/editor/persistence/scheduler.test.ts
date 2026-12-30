@@ -17,6 +17,7 @@ function fakeWriter() {
     isDiskStale: false,
     start: vi.fn((after: (ok: boolean) => void) => {
       afterWrite = after;
+
       state.inFlight = new Promise<boolean>((settle) => {
         resolve = settle;
       });
@@ -51,6 +52,7 @@ function setup(isDirty = true, autosave = true) {
 beforeEach(() => {
   vi.useFakeTimers();
 });
+
 afterEach(() => {
   vi.useRealTimers();
 });

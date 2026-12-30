@@ -74,6 +74,7 @@ describe('Canvas onSettled', () => {
         x += 10;
         void probe.flow?.setViewport({ x, y: 0, zoom: 1 });
       });
+
       await advance(20);
     }
 
@@ -98,9 +99,11 @@ describe('Canvas onSettled', () => {
     mount(sampleSchema(), onSettled);
     await advance(1000);
     expect(onSettled).toHaveBeenCalledTimes(1);
+
     act(() => {
       void probe.flow?.setViewport({ x: 123, y: 45, zoom: 0.7 });
     });
+
     await advance(1000);
     expect(onSettled).toHaveBeenCalledTimes(1);
   });

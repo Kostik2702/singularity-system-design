@@ -496,6 +496,7 @@ describe('AC-7 вопрос закрыла смена значения, фоку
     act(() => {
       fireEvent.pointerDown(document.body);
     });
+
     expect(question()).toBeNull();
     expect(document.activeElement).not.toBe(field(NAME));
     undoInAct(store);
@@ -522,6 +523,7 @@ describe('AC-7 вопрос закрыла смена значения, фоку
     act(() => {
       store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'm1' });
     });
+
     undoInAct(store);
     await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
     await user.click(await screen.findByRole('button', { name: 'Edit' }));

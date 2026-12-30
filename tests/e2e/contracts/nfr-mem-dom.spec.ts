@@ -109,6 +109,7 @@ async function placeList50(page: Page): Promise<Placed> {
       JSON.stringify(contracts),
     ] as const,
   );
+
   await byTestId(page, 'btn-back').click();
   await byTestId(page, 'project-row').filter({ hasText: 'Big' }).click();
   await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });

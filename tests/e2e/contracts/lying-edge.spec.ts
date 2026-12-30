@@ -24,6 +24,7 @@ for (const language of ['ru', 'en', 'uk'] as const) {
     const strings = LANGUAGES[language];
 
     test.use({ locale: strings.locale });
+
     test(`S-2 ${language}: a yellow bar with the path of the copy, and it is closed`, async ({
       page,
     }) => {

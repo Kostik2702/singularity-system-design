@@ -790,6 +790,7 @@ for (const [name, type, init] of [
     const { id } = middle(before);
 
     await openRow(page, id);
+
     await page.evaluate(
       async ([event, options]) => {
         const back = [...document.querySelectorAll('button')].find(
@@ -812,6 +813,7 @@ for (const [name, type, init] of [
       },
       [type, init] as const,
     );
+
     const after = await look(page);
 
     expect(after.focus.key).toBe(id);

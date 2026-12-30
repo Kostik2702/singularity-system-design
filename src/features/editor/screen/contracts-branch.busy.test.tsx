@@ -33,6 +33,7 @@ vi.mock('./shortcuts', () => ({
     probe.keys = keys;
   },
 }));
+
 vi.mock('@/features/editor/top-bar', () => ({
   TopBar: (props: (typeof probe)['bar']) => {
     probe.bar = props;
@@ -40,6 +41,7 @@ vi.mock('@/features/editor/top-bar', () => ({
     return null;
   },
 }));
+
 vi.mock('@/features/editor/status-bar', () => ({ StatusBar: () => null }));
 
 beforeAll(() => initI18n('en'));
@@ -144,15 +146,18 @@ describe('the contracts view while a reversal waits for the contracts (SSD-753)'
       probe.keys.undo!();
       probe.bar.onUndo!();
     });
+
     expect(contractsIn(store)).toBe(0);
     isHeld = false;
     act(() => probe.keys.undo!());
     expect(contractsIn(store)).toBe(1);
     isHeld = true;
+
     act(() => {
       probe.keys.redo!();
       probe.bar.onRedo!();
     });
+
     expect(contractsIn(store)).toBe(1);
     isHeld = false;
     act(() => probe.bar.onRedo!());

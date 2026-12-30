@@ -518,6 +518,7 @@ describe('what lies at the contracts path on the repeat is read first (FR-24)', 
       await dropEntry(world);
       await world.storage.inner.writeText(CONTRACTS_PATH, text(world));
     });
+
     const result = await save(world, base);
 
     return { world, result };
@@ -565,6 +566,7 @@ describe('what lies at the contracts path on the repeat is read first (FR-24)', 
       const world = await createWorld();
 
       await world.storage.inner.remove(CONTRACTS_PATH);
+
       afterContracts(world, async () => {
         await dropEntry(world);
         await world.storage.inner.writeText(
@@ -587,11 +589,13 @@ describe('"Start over" under the same interference (G-40)', () => {
     const world = await createWorld();
 
     await world.storage.inner.writeText(CONTRACTS_PATH, BROKEN);
+
     afterContracts(world, async () => {
       await dropEntry(world);
       await world.storage.inner.remove(CONTRACTS_PATH);
       await then(world);
     });
+
     const result = await setAsideContracts(
       { adapter: world.storage, project: world.project },
       world.schemaX.id,
@@ -663,12 +667,15 @@ describe('a refusal of a call that was not repeated has no `repeated`', () => {
     const world = await createWorld();
 
     arrange(world);
+    const saved = await save(world);
 
-    for (const result of [
-      await save(world),
-      await (arrange(world),
-      setAsideContracts({ adapter: world.storage, project: world.project }, world.schemaX.id)),
-    ]) {
+    arrange(world);
+    const setAside = await setAsideContracts(
+      { adapter: world.storage, project: world.project },
+      world.schemaX.id,
+    );
+
+    for (const result of [saved, setAside]) {
       expect(result.ok).toBe(false);
       expect(result).not.toHaveProperty('isRepeated');
     }

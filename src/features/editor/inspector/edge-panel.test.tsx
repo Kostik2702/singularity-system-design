@@ -12,6 +12,7 @@ beforeAll(() => {
   Element.prototype.releasePointerCapture = vi.fn();
   initI18n('en');
 });
+
 afterEach(cleanup);
 
 const edge: SchemaEdge = {
@@ -289,6 +290,7 @@ describe('SSD-744 acc: keys on a button that cannot act', () => {
     await user.keyboard('{Enter}');
     expect(onReverseEdge).not.toHaveBeenCalled();
   });
+
   it('control: a usual edge reached by Tab is reversed by Space and by Enter', async () => {
     const onReverseEdge = vi.fn(() => undefined);
 

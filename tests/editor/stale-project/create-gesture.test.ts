@@ -40,7 +40,8 @@ function take() {
 }
 
 function dropped() {
-  return (send('drop'), send('dragend'));
+  send('drop');
+  send('dragend');
 }
 
 afterEach(async () => {
@@ -223,6 +224,7 @@ describe('the press that is held while the creation or the renaming goes on', ()
     await advanceTime(300);
     expect([openName(stage), busy(stage)]).toEqual(['new', false]);
   });
+
   it('a second press after the first is let go: Z does not open under it, however fast the disk is', async () => {
     const stage = drawn(await edited());
 
@@ -242,6 +244,7 @@ describe('the press that is held while the creation or the renaming goes on', ()
     await advanceTime(10);
     expect([openName(stage), types(stage)]).toEqual(['new', ['queue']]);
   });
+
   it('the right button pressed beside the left one: Z waits for both', async () => {
     const stage = await createWorld();
 
@@ -257,6 +260,7 @@ describe('the press that is held while the creation or the renaming goes on', ()
     await advanceTime(10);
     expect(openName(stage)).toBe('new');
   });
+
   it('a renaming by a press outside: the drag is waited for, the type goes to X once', async () => {
     const stage = await createWorld();
     const press = take();
@@ -283,6 +287,7 @@ it('S-5 a type chosen while X is written before the creation goes to Z', async (
   stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, () => {
     isKept = choose(stage);
   });
+
   void stage.session.create('new');
   await advanceTime(50);
   expect(isKept).toBe(true);
@@ -533,6 +538,7 @@ describe('S-26, S-30 the journal of the storage', () => {
       (stage) => {
         mouse.press();
         void stage.session.create('new');
+
         setTimeout(() => {
           stage.dispatch({ type: 'updateNode', id: 'n_1', patch: { name: 'Edited' } });
           mouse.release();
@@ -553,6 +559,7 @@ describe('S-26, S-30 the journal of the storage', () => {
     expect(stage.calls()).toEqual(calls);
     expect(types(stage)).toEqual(shown);
   });
+
   it.each(['X is saved', 'X has an edit that is not written yet'])(
     'a type dragged after "+", %s: X is written only for its own edit, Z once more for the node',
     async (name) => {
@@ -760,6 +767,7 @@ describe('FR-7 no autosave, the press that began the creation went to "Save"', (
         throw new Error('full');
       }
     });
+
     mouse.press();
     void stage.session.create('new');
     await advanceTime(400);

@@ -323,6 +323,7 @@ describe('S-17: the copy and the contracts are written, project.json is not', ()
         return isContractsWritten && path === world.manifestPath;
       },
     });
+
     add(world);
     await world.open().persistence.save();
     expect(isContractsWritten).toBe(true);

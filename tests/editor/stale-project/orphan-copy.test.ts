@@ -201,6 +201,7 @@ describe('S-3: what lies on the disk at the moment of the write is copied', () =
     await room.save();
     await expectKeptOnce(room, { was: latin(theirs), titles: { e1: ['mine'] } });
   });
+
   it('the file was replaced, e2 is not in it any more: no copy, no bar', async () => {
     const room = await editedRoom();
 
@@ -211,6 +212,7 @@ describe('S-3: what lies on the disk at the moment of the write is copied', () =
     expect(room.shown).toEqual([]);
     expect(await room.titles()).toEqual({ e1: ['mine'] });
   });
+
   it('project.json gave the schema another file name: the copy is of the file that is written', async () => {
     const room = await editedRoom();
     const MOVED_CONTRACTS_PATH = 'schemas/moved.contracts.json';
@@ -274,12 +276,14 @@ describe('S-5: one loss is one copy and one bar', () => {
       room.leave();
       back = room.enter();
     });
+
     await room.save();
     expect(back).toBeDefined();
     await back;
     await expectKeptOnce(room, { was: OLD, titles: { e1: ['mine'] } });
     await again(room);
   });
+
   it('the copy is there, the contracts failed: the bar waits for the write that passes', async () => {
     const room = await editedRoom();
 
@@ -294,6 +298,7 @@ describe('S-5: one loss is one copy and one bar', () => {
     await expectKeptOnce(room, { was: OLD, titles: { e1: ['mine'] } });
     await again(room);
   });
+
   it.each([
     ['the read of project.json before the mark', 'readText'],
     ['the write of project.json', 'writeText'],
@@ -309,6 +314,7 @@ describe('S-5: one loss is one copy and one bar', () => {
     await expectKeptOnce(room, { was: OLD, titles: { e1: ['mine'] } });
     await again(room);
   });
+
   it('autosave, another schema was chosen in the middle of the write: the bar is over that one', async () => {
     const room = await editedRoom({ autosave: true });
 
@@ -343,6 +349,7 @@ describe('S-6: a refusal and the return of the schema do not call the copy off',
     expect(room.status()).toBe('saved');
     await expectKeptOnce(room, { was: OLD, titles: { e1: ['again'] } });
   });
+
   it('the sheet was gone and came back, "Save" left both files as they lay', async () => {
     const room = await createRoom();
 
@@ -367,6 +374,7 @@ describe('S-6: a refusal and the return of the schema do not call the copy off',
     expect(room.status()).toBe('saved');
     await expectKeptOnce(room, { was: OLD, titles: { e1: ['mine'] } });
   });
+
   it('e2 came with the files that were brought back, "Save" left them as they lay', async () => {
     const room = await createRoom({ file: { e1: [createCall('c1')] } });
 
@@ -463,6 +471,7 @@ describe('S-14: an edge deleted in this session is not a lying one, though the f
     expect(room.onContractsPath(from)).toContain(`readBytes ${CONTRACTS_PATH_X}`);
     await expectQuietSave(room);
   });
+
   it('the schema got another file name together with its contracts', async () => {
     const room = await createRoom({ sheet: ['e1', 'e3'], file: OWN });
 
@@ -568,6 +577,7 @@ describe('S-7: nothing to erase - no copy, no bar, no read more', () => {
     expect(await room.copies()).toEqual([]);
     expect(room.shown).toEqual([]);
   });
+
   it('a lying edge: the first write adds a read, a list and a copy, every one after it a read', async () => {
     const room = await createRoom();
 

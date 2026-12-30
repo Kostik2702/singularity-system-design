@@ -840,6 +840,7 @@ it('S-11: files without such numbers are read and written as before', async () =
       throw new Error('a write');
     },
   });
+
   await world.reopen();
   expect(world.snapshot().session!.persistence.status).toBe('saved');
   await world.save();

@@ -44,6 +44,7 @@ const OPENS = [false];
 let built = '';
 
 test.use({ locale: 'en-US' });
+
 test.beforeAll(async () => {
   test.setTimeout(180_000);
   built = await buildPage();
@@ -723,14 +724,17 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
       },
       { x: at.x - centreOfBox(word).x, y: at.y - centreOfBox(word).y },
     );
+
     expect(centreOfBox(await textBox(block, 'covered')).x).toBeCloseTo(at.x, 0);
     await selectIn(block, 'covered');
     await expectRefusedBeside(page, at);
     // specimen: the same word at the same point once nothing covers it
     await byTestId(page, 'settings-done').click();
+
     await block.evaluate((element) => {
       element.style.zIndex = '9';
     });
+
     await expectWordOpens(page, block, 'covered');
   });
 });
@@ -748,6 +752,7 @@ test.describe('S-6 the menu called from the keyboard follows the same rules', ()
     const block = await addBlock(page, '<p>some words here</p>');
 
     await focusButton(page);
+
     await block.locator('p').evaluate((element) => {
       document.getSelection()!.setBaseAndExtent(element.firstChild!, 5, element.firstChild!, 10);
     });
@@ -829,6 +834,7 @@ test.describe('S-7 the ban is in force at any moment', () => {
   test('a screen failed while running, the error panel is in its place', async ({ page }) => {
     await start(page);
     await expect(byTestId(page, 'create-project')).toBeVisible();
+
     // the sheet needs a ResizeObserver: without it the editor screen fails and nothing else does
     await page.evaluate(() => {
       window.ResizeObserver = class {
@@ -837,6 +843,7 @@ test.describe('S-7 the ban is in force at any moment', () => {
         }
       } as unknown as typeof ResizeObserver;
     });
+
     await byTestId(page, 'create-project').click();
     await page.getByRole('dialog').locator('input').fill('Chat');
     await page.keyboard.press('Enter');

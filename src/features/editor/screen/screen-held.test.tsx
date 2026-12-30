@@ -299,6 +299,7 @@ describe('the second "+" during a creation (SSD-905)', () => {
       world.work().holdDrafts!();
       flushed = world.work().flush();
     });
+
     await release(write);
     await act(() => flushed);
     // a window takes the focus as it comes up: a field left under it writes its suggested name
@@ -387,10 +388,12 @@ describe('the screen with no open schema (SSD-905, G-16)', () => {
 
     expect(screen.queryByTestId('title-block')).toBeNull();
     expect(field()).toHaveProperty('value', 'Xray');
+
     await act(async () => {
       first.release();
       second.release();
     });
+
     await view.user.keyboard('{Escape}');
     await screen.findByTestId('title-block');
     expect(activeRow()).toBe('Xray');

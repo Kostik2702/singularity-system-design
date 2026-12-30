@@ -25,6 +25,7 @@ vi.mock('@tauri-apps/api/window', () => ({
 // which is also what a page reload is.
 async function freshModules() {
   vi.resetModules();
+
   // registered again for every fresh page: a factory that already ran is not run a second time
   // otherwise, and the load counters would depend on which test came before
   vi.doMock('@/storage/adapters/tauri', async () => {
@@ -33,11 +34,13 @@ async function freshModules() {
 
     return { createTauriStorage: () => new MemoryStorage() };
   });
+
   vi.doMock('@tauri-apps/plugin-dialog', () => {
     probe.dialogModuleLoaded += 1;
 
     return { open: probe.open };
   });
+
   vi.doMock('@tauri-apps/api/path', () => {
     probe.pathModuleLoaded += 1;
 
@@ -46,6 +49,7 @@ async function freshModules() {
       documentDir: async () => '/home/me/Documents',
     };
   });
+
   const [{ MemoryStorage }, { loadPlatform, pickDirectory }] = await Promise.all([
     import('@/storage/adapters/memory/memory-storage'),
     import('./platform'),
@@ -235,6 +239,7 @@ describe('loadPlatform', () => {
               calls.push({ accept, refuse });
             }),
         );
+
         const failed = vi.fn();
 
         await platform.onCloseRequested!(async () => {}, failed);
@@ -303,6 +308,7 @@ describe('loadPlatform', () => {
         probe.destroy.mockImplementationOnce(() => {
           throw new Error('thrown');
         });
+
         await probe.windowHandler!(windowRequest());
         expect(failed).toHaveBeenCalledTimes(1);
 
@@ -319,6 +325,7 @@ describe('loadPlatform', () => {
         failed.mockImplementationOnce(() => {
           throw new Error('report failed');
         });
+
         const first = await ask();
 
         first.call.refuse('refused');

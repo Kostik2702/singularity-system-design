@@ -24,6 +24,7 @@ vi.hoisted(() => {
 
   root.window ??= globalThis;
 });
+
 vi.mock(
   '@tauri-apps/plugin-fs',
   async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,
@@ -428,6 +429,7 @@ describe.each(THREE)(
       await world.storage.inner.remove(world.manifest);
       await expectCopied(world, unwrap(await save()), { content: REMNANT });
     });
+
     it.each([
       ['bytes that are not UTF-8', [0xff]],
       ['the character U+FFFD itself', [0xef, 0xbf, 0xbd]],

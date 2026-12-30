@@ -102,6 +102,7 @@ async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
   };
 
   window.addEventListener('beforeunload', unload, true);
+
   render(
     <AppContextProvider
       value={fakeAppContext({
@@ -115,6 +116,7 @@ async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
       <EditorScreen dir={project.dir} onBack={vi.fn()} />
     </AppContextProvider>,
   );
+
   await screen.findByTestId('pick-e2');
   const user = userEvent.setup();
 

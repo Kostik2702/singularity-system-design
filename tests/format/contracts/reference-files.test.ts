@@ -95,6 +95,7 @@ describe('negative cases: both validators reject what JSON Schema can express', 
   it.each(BOTH)('%s: Zod rejects', (_, mut) => {
     expect(parseContractsFile(mut(good())).ok).toBe(false);
   });
+
   it.each(BOTH)('%s: Ajv rejects', (_, mut) => {
     expect(ajvContracts(mut(good())).isValid).toBe(false);
   });

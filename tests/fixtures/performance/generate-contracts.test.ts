@@ -133,6 +133,7 @@ afterAll(() => {
     rmSync(folder, { recursive: true, force: true });
   }
 });
+
 const sizes: string[] = [];
 
 afterAll(() => console.log(`SSD608 sizes\n${sizes.join('\n')}`));

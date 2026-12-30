@@ -135,11 +135,13 @@ async function dragging(page: Page) {
   const errors: string[] = [];
 
   page.on('pageerror', (error) => errors.push(String(error)));
+
   page.on('console', (message) => {
     if (message.type() === 'error') {
       errors.push(message.text());
     }
   });
+
   await openEmptySheet(page);
   await sheetWithBend(page);
   const before = await bendOf(page);

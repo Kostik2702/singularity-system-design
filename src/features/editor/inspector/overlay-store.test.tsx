@@ -36,6 +36,7 @@ beforeEach(() => {
   disconnected = 0;
   globalThis.MutationObserver = CountingObserver;
 });
+
 afterEach(() => {
   cleanup();
   globalThis.MutationObserver = RealObserver;
@@ -77,6 +78,7 @@ describe('Inspector: общий наблюдатель за окном', () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
+
     const spy = vi.spyOn(document, 'querySelector');
 
     await userEvent.click(name);
@@ -93,9 +95,11 @@ describe('Inspector: общий наблюдатель за окном', () => {
     const root = document.createElement('div');
 
     root.setAttribute('data-test-overlay', '');
+
     act(() => {
       document.body.appendChild(root);
     });
+
     act(() => root.setAttribute('inert', ''));
     const name = screen.getByTestId('inspector-name') as HTMLInputElement;
 

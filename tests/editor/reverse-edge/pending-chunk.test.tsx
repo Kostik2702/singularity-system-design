@@ -62,6 +62,7 @@ vi.mock('@/canvas', async (importOriginal) => {
     }),
   };
 });
+
 vi.mock('@/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/editor')>();
 
@@ -86,10 +87,13 @@ vi.mock('@/features/editor/screen/session-contracts', async (importOriginal) => 
 
   return importOriginal();
 });
+
 beforeAll(() => initI18n('ru'));
+
 beforeEach(() => {
   probe.store = null;
 });
+
 afterEach(cleanup);
 
 async function open() {
@@ -164,6 +168,7 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
   chunk.gate = new Promise<void>((resolve) => {
     go = resolve;
   });
+
   chunk.fail = true;
   // the rest of the code of the view is here already: only the chunk that waits can keep the sheet up
   await Promise.all([
@@ -171,16 +176,20 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
     import('@/features/contracts'),
   ]);
   await open();
+
   act(() => {
     probe.store!.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
   });
+
   fireEvent.click(screen.getByTestId('pick-e1'));
   fireEvent.click(reverseButton());
   expect(reverseButton().getAttribute('aria-busy')).toBe('true');
   fireEvent.click(screen.getByTestId('contracts-entry'));
+
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
   });
+
   // the view cannot open before the chunk: the sheet that waits is never taken down
   expect(isSheetUp()).toBe(true);
   expect(screen.queryByTestId('contracts-pending')).toBeNull();
@@ -189,14 +198,17 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
   pressRedoKeys();
   expect(nameOfSchemaA()).toBe('Z');
   await act(async () => go());
+
   await waitFor(() => {
     expect(text()).toMatch(/Изменение не применено/);
     expect(reverseButton().getAttribute('aria-busy')).toBeNull();
   });
+
   // nothing was applied: a late application still has the pause to show itself
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
   });
+
   expect(fromOfE1()).toBe('a');
   chunk.fail = false;
   fireEvent.click(reverseButton());

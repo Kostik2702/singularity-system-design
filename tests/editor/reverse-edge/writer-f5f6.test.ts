@@ -250,6 +250,7 @@ describe('SSD-742c writer F5/F6', () => {
     // after the undo the current C equals the saved C of before the cycle; with no `isWritten` it stays clean by stamp
     expect(stage.flags()).toMatchObject({ half: true, hasUnsavedContracts: false });
   });
+
   it('U8 (reset): F1 leaves C unrecorded, then the schema is replaced -> the new schema is clean (no phantom dirty)', async () => {
     const stage = setup();
 

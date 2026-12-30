@@ -49,6 +49,7 @@ type ResponseForm = Form | 'http';
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -192,6 +193,7 @@ describe('SSD-833 S-2: достаточно одного заполненног�
 
     expect(errorCells(detail)).toEqual([[codes[form], '']]);
   });
+
   it.each(FORMS)('%s: только описание', async (form) => {
     const errors = [createRow(form, 'e', { description: 'сбой' })];
     const { detail } = await openDetail({ ...BASES[form], errors });

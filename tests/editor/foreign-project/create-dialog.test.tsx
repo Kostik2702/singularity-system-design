@@ -14,6 +14,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/');
   initI18n('ru');
 });
+
 afterEach(cleanup);
 
 it('the dialog stays with the name and the usual text; the second try creates the project', async () => {

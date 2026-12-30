@@ -43,6 +43,7 @@ export class LateDisk extends TempDisk {
     });
 
     gate.catch(() => undefined);
+
     this.kept.push({
       ends,
       hit: () => {

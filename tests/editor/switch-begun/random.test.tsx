@@ -18,7 +18,9 @@ beforeAll(async () => {
   await initI18n('en');
   await import('@/features/export');
 });
+
 beforeEach(() => vi.useFakeTimers());
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();

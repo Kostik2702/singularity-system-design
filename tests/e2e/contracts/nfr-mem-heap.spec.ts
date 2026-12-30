@@ -203,6 +203,7 @@ async function textAfterView(opened: Opened): Promise<{ difference: number; cont
   );
 
   expect(ops.map((entry) => entry.op)).toEqual(['readText']);
+
   await opened.page.evaluate((size) => {
     (window as unknown as { __ctl: string }).__ctl = new TextDecoder().decode(
       new Uint8Array(size).fill(97),
@@ -469,6 +470,7 @@ test('NFR-03г 0 отсоединённых узлов react-flow__* в сним
       .querySelector('.react-flow__node')!
       .cloneNode(true);
   });
+
   const control = await detachedFlowNodes(opened.cdp);
 
   await opened.close();
@@ -508,6 +510,7 @@ async function cancelledRead(opened: Opened): Promise<number> {
       { message: 'чтение C началось' },
     )
     .toBe(1);
+
   // the page timer with the same delay starts after the read timer, so the read is over when it fires
   const readEnded = opened.page.evaluate(
     (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),

@@ -410,6 +410,7 @@ export function diskOf(world: World) {
   };
 
   world.adapter.failWrite = () => current !== null && failing.has(current);
+
   world.adapter.afterWrite = (filePath) => {
     const point = pointOf(filePath);
 
@@ -539,6 +540,7 @@ export function closeWindow(world: World) {
       kinds.push(kind);
     }
   });
+
   const done = guard.onCloseRequest(event).then(() => {
     run.decided = true;
   });

@@ -327,6 +327,7 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
     void guard.onCloseRequest(request).then(() => {
       isSettled = true;
     });
+
     await act(async () => {
       await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS);
     });
@@ -350,9 +351,11 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
       );
       expect(screen.queryByTestId('close-guard-save')).toBeNull();
       fireEvent.click(screen.getByTestId('close-guard-close-anyway'));
+
       await act(async () => {
         await vi.advanceTimersByTimeAsync(0);
       });
+
       expect(settled()).toBe(true);
       expect(request.preventDefault).not.toHaveBeenCalled();
     });
@@ -366,6 +369,7 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
 
     for (const language of ['ru', 'uk'] as const) {
       await initI18n(language);
+
       keys.forEach((key, index) => {
         const text = i18n.t(`closing.${key}`);
 
@@ -379,9 +383,11 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
     const { request, settled } = await openSlow();
 
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
+
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
     expect(settled()).toBe(false);
     expect(request.preventDefault).not.toHaveBeenCalled();
@@ -434,9 +440,11 @@ describe('a bend drag that is not finished', () => {
   ];
 
   beforeAll(stubSheetDom);
+
   afterAll(() => {
     vi.unstubAllGlobals();
   });
+
   // the spies of one test; the ones of `beforeAll` stay for the whole describe
   const spies: { mockRestore(): void }[] = [];
 

@@ -1,13 +1,3 @@
-async function expectUnder(element: Locator, pointer: Point): Promise<void> {
-  await expect
-    .poll(async () => {
-      const current = await centreOfLocator(element);
-
-      return Math.max(Math.abs(current.x - pointer.x), Math.abs(current.y - pointer.y));
-    })
-    .toBeLessThanOrEqual(8);
-}
-
 /// <reference lib="dom" />
 // A node and a bend go no farther than the sheet limit (±8000, last place ±7992), by mouse and by keys.
 import { expect, test, type Locator } from '@playwright/test';
@@ -35,6 +25,16 @@ import {
 test.use({ locale: 'en-US' });
 
 const MIDDLE = { x: 400, y: 330 };
+
+async function expectUnder(element: Locator, pointer: Point): Promise<void> {
+  await expect
+    .poll(async () => {
+      const current = await centreOfLocator(element);
+
+      return Math.max(Math.abs(current.x - pointer.x), Math.abs(current.y - pointer.y));
+    })
+    .toBeLessThanOrEqual(8);
+}
 
 function one(x: number, y = 0): Sheet {
   return { nodes: [{ id: 'A', x, y }] };
@@ -493,12 +493,14 @@ test('S-14 старую схему возвращают внутрь грани�
   await page.mouse.move(x, point.y);
   await expectNode(page, 'A', { at: { x: 7992, y: 0 }, label: 'ещё за границей: на границе' });
   await expectNode(page, 'B', { at: { x: 7992, y: 0 }, label: 'ещё за границей: на границе' });
+
   // dragged until C stands at -600: C is inside the limit and follows the pointer exactly
   await expect(async () => {
     x += (-600 - (await nodeAt(page, 'C')).x) * 0.48;
     await page.mouse.move(x, point.y);
     expect(await nodeAt(page, 'C')).toEqual({ x: -600, y: 120 });
   }).toPass();
+
   await page.mouse.up();
   await expectNode(page, 'A', { at: { x: 7800, y: 0 } });
   await expectNode(page, 'B', { at: { x: 7200, y: 0 } });

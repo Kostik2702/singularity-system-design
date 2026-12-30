@@ -174,6 +174,7 @@ test('S-3: удержанный Enter проходит все шаги и ост
 
   await undo.focus();
   await watchBlur(undo);
+
   await undo.evaluate((target) => {
     target.setAttribute('data-downs', '');
     target.addEventListener('keydown', (event) =>

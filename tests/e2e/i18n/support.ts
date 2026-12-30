@@ -174,6 +174,7 @@ export async function watch(page: Page): Promise<void> {
       },
       true,
     );
+
     let last = '';
     const frame = () => {
       if (entry === 'loading' && document.querySelector('[data-testid=contracts-view]')) {
@@ -204,6 +205,7 @@ export async function watch(page: Page): Promise<void> {
       root,
       { attributeFilter: ['lang'] },
     );
+
     document.addEventListener('focusin', (event) => {
       const element = event.target as HTMLElement;
       const place = element.closest('[data-testid=contracts-view]') ? 'view' : 'elsewhere';
@@ -290,6 +292,7 @@ export function complaints(
   const out = { told: [] as string[], unhandled: [] as string[] };
 
   page.on('pageerror', (error) => out.unhandled.push(error.message));
+
   page.on('console', (message) => {
     if (message.type() === 'error' && message.text().includes(`"${language}"`)) {
       out.told.push(message.text());

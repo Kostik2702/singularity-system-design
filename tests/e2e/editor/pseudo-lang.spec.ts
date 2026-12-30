@@ -153,6 +153,7 @@ test.describe('Строки не из переводов в псевдоязык
       stray.textContent = 'Stray english label';
       document.body.append(stray);
     });
+
     expect(await foreignStrings(page, allowed)).toContain('Stray english label');
 
     const dirty = Object.fromEntries(

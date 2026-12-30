@@ -122,6 +122,7 @@ export class MemoryStorage implements StorageAdapter {
   async writeText(path: string, text: string): Promise<void> {
     this.record(STORAGE_OP.writeText, path);
     await this.pause();
+
     await this.ordered(pathKey(path), async () => {
       // a long text is encoded in slices; a short one in the same turn as the commit
       const bytes =
@@ -139,6 +140,7 @@ export class MemoryStorage implements StorageAdapter {
     const copy = bytes.slice();
 
     await this.pause();
+
     await this.ordered(pathKey(path), async () => {
       commitChange(this.keeper, path, () => this.write(path, copy));
     });
@@ -165,6 +167,7 @@ export class MemoryStorage implements StorageAdapter {
   async mkdir(dir: string): Promise<void> {
     this.record(STORAGE_OP.mkdir, dir);
     await this.pause();
+
     await this.ordered(pathKey(dir), async () => {
       commitChange(this.keeper, dir, () => makeDirs(this.nodes, dir));
     });
@@ -173,6 +176,7 @@ export class MemoryStorage implements StorageAdapter {
   async remove(path: string): Promise<void> {
     this.record(STORAGE_OP.remove, path);
     await this.pause();
+
     await this.ordered(pathKey(path), async () => {
       const key = removableKey(this.nodes, path);
 
@@ -183,6 +187,7 @@ export class MemoryStorage implements StorageAdapter {
   async removeEmptyDir(path: string): Promise<void> {
     this.record(STORAGE_OP.removeEmptyDir, path);
     await this.pause();
+
     await this.ordered(pathKey(path), async () => {
       // No await from here to the delete: the emptiness is checked and the directory removed in one step.
       const key = emptyDirKey(this.nodes, path);

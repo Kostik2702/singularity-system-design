@@ -16,6 +16,7 @@ export function useBackButtonFocus() {
       focusedAt.current = Date.now();
     }
   }, []);
+
   // The Enter that opened the project must not reach the newly focused button and send the user
   // back. Auto-repeat outlives the grace window (~0.5 s), so a repeating keydown is swallowed.
   const swallowEarlyKey = (event: KeyboardEvent<HTMLButtonElement>) => {

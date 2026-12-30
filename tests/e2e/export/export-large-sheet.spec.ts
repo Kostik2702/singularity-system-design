@@ -405,6 +405,7 @@ test('большой лист не нарисовался: ошибка видн
     },
   ]);
   await openSeeded(page, 'Large', 'Limit');
+
   await page.evaluate(() => {
     const real = HTMLCanvasElement.prototype.toDataURL;
 
@@ -414,6 +415,7 @@ test('большой лист не нарисовался: ошибка видн
       return 'data:,';
     };
   });
+
   await openExportDialog(page);
   await byTestId(page, 'export-format-png').click();
   await byTestId(page, 'export-run').click();

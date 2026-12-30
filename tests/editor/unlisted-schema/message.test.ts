@@ -40,11 +40,13 @@ describe('a schema that left the list before its deletion', () => {
 
     await dropEntry(room.folder, ORDERS.id);
     await putPaymentsOverOrders(room.folder);
+
     room.session.subscribe(() => {
       if (noticeOf(room)?.kind === 'rename') {
         listsAtRefusal.push(listedIds(room));
       }
     });
+
     refuseManifestOnce(room.storage, held.promise);
     const renamed = room.session.rename(STOCK.id, 'Склад 2');
     const removed = room.session.remove(ORDERS.id);

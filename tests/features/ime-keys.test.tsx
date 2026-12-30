@@ -18,6 +18,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/');
   initI18n('en');
 });
+
 afterEach(cleanup);
 
 /** MemoryStorage has no delays of its own, so one turn lets everything the field started reach it */

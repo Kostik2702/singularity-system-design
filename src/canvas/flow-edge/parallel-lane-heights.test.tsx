@@ -17,6 +17,7 @@ const LINE_HEIGHT = 20;
 beforeAll(() => {
   initI18n('en');
   stubSheetDom();
+
   // jsdom has no layout: the box of a name is measured by its text, anything else keeps the stub's size
   Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
     configurable: true,
@@ -29,6 +30,7 @@ beforeAll(() => {
     },
   });
 });
+
 afterEach(cleanup);
 
 /** The first edge, with a name of its own when one is given. */
@@ -73,9 +75,11 @@ describe('parallel edges: a name taken off one of them', () => {
     const store = mountPair(LONG_NAME);
 
     expect(secondNamePlace()).not.toBe(besideUnnamed);
+
     act(() => {
       store.getState().dispatch({ type: 'updateEdge', id: 'e1', patch: { name: '' } });
     });
+
     expect(screen.queryByTitle(LONG_NAME)).toBeNull();
     expect(secondNamePlace()).toBe(besideUnnamed);
   });

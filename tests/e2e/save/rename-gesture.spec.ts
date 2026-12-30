@@ -286,6 +286,7 @@ test.describe('FR-11: отпустили поздно или отпускани�
     await pause(page, 400);
     expect(await typesOn(page)).toEqual([...OF_X, 'queue']);
   });
+
   test('тип тянули 2,5 с: один узел под рукой', async ({ page }) => {
     await start(page);
     await rename(page, DIAGRAM_ONE, NEW_NAME);
@@ -295,11 +296,13 @@ test.describe('FR-11: отпустили поздно или отпускани�
     await expect.poll(() => typesIn(page, NEW_NAME)).toEqual([...OF_X, 'queue']);
     await under(page, 'queue', at!);
   });
+
   test('отпускание не дошло: через секунду экран доступен, следующий щелчок даёт один узел', async ({
     page,
   }) => {
     await start(page);
     await rename(page, DIAGRAM_ONE, NEW_NAME);
+
     await page.evaluate(() => {
       const testWindow = window as unknown as { __LOST__: boolean };
 
@@ -313,10 +316,13 @@ test.describe('FR-11: отпустили поздно или отпускани�
         );
       }
     });
+
     await gesture(page, 'щелчок', () => pause(page, 50));
+
     await page.evaluate(() => {
       (window as unknown as { __LOST__: boolean }).__LOST__ = false;
     });
+
     await ended(page, NEW_NAME, [NEW_NAME, DIAGRAM_TWO]);
     await pause(page, 1200);
     expect(await typesOn(page)).toEqual(OF_X);
@@ -469,6 +475,7 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
     await column(page).evaluate((element, top) => {
       element.scrollTop = top;
     }, to);
+
     await expect.poll(() => scroll(page)).toBe(to);
   };
 

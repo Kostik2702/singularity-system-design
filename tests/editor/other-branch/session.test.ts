@@ -152,6 +152,7 @@ it('S-11 the contracts and the copy are written, project.json is not: the repeat
       return isWritten && path === manifest;
     },
   });
+
   add(world);
   await saveOpen(world);
   expect(isWritten).toBe(true);

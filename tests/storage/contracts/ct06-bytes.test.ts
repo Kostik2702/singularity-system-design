@@ -114,6 +114,7 @@ describe('K2 serializeContracts', () => {
 
     expect(serializeContracts(doc as never)).toBe(expected);
   });
+
   it('K2.1 deterministic and independent of insertion order', () => {
     const items = {
       formatVersion: 1,
@@ -126,6 +127,7 @@ describe('K2 serializeContracts', () => {
     expect(serializeContracts(items as never)).toBe(expected);
     expect(serializeContracts(items as never)).toBe(serializeContracts(items as never));
   });
+
   it('K2.3b unknown key inside a contract goes after the known ones; K2.4 parse(serialize) round trip', () => {
     const doc = {
       formatVersion: 1 as const,

@@ -47,6 +47,7 @@ test('O1: сбой записи → нет папки-сироты → повт�
     },
     [SNAPSHOT_KEY, SETTINGS] as const,
   );
+
   await page.goto('/?storage=session');
   await expect(byTestId(page, 'create-project')).toBeVisible();
 

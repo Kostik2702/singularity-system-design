@@ -168,6 +168,7 @@ async function coldStart(browser: Browser, built: Built): Promise<number> {
       body: readFileSync(file),
     });
   });
+
   const page = await context.newPage();
 
   await page.goto('http://nfr07.test/');

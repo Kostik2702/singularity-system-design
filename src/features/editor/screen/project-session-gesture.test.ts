@@ -89,6 +89,7 @@ beforeEach(() => {
   document.body.innerHTML =
     '<div class="react-flow"><div id="node"></div></div><button id="aside"></button>';
 });
+
 afterEach(() => release());
 
 describe('a way out waits for the gesture under way on the sheet (SSD-952)', () => {

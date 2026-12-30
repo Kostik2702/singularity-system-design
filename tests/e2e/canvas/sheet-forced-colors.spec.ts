@@ -355,6 +355,7 @@ async function expectEdges(page: Page, selected?: EdgeId): Promise<void> {
     got[`${id}, наконечники`] = heads;
     wanted[`${id}, наконечники`] = Array.from({ length: TIPS[id] * 2 }, () => want(id));
   });
+
   expect(got, 'линии и наконечники на снимке').toEqual(wanted);
 }
 
@@ -613,6 +614,7 @@ async function failSave(page: Page): Promise<void> {
       throw new DOMException('full', 'QuotaExceededError');
     };
   });
+
   await nodeElement(page, 'a').focus();
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowRight');

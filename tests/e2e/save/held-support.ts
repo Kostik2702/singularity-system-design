@@ -56,6 +56,7 @@ export async function heldDisk(page: Page): Promise<void> {
 
       return 0;
     }) as typeof window.setTimeout;
+
     const set = Storage.prototype.setItem;
 
     Storage.prototype.setItem = function (key: string, value: string) {
@@ -104,6 +105,7 @@ function tell<Value>(
 
 export async function slow(page: Page, ms = 200): Promise<void> {
   await page.evaluate(() => window.__SSD_TEST__!.startLog());
+
   await tell(page, (held) => {
     held.read();
     held.log.length = 0;
@@ -111,6 +113,7 @@ export async function slow(page: Page, ms = 200): Promise<void> {
 
     return held.names.length;
   });
+
   await tell(
     page,
     (held, delay) => {
@@ -119,11 +122,13 @@ export async function slow(page: Page, ms = 200): Promise<void> {
     },
     ms,
   );
+
   await setDelay(page, PARK);
 }
 
 export async function hold(page: Page, ...what: string[]): Promise<void> {
   await slow(page);
+
   await tell(
     page,
     (held, wanted) => {
@@ -320,9 +325,11 @@ export async function openWhileRead(page: Page, total = 2): Promise<void> {
 
   await reloadToProjects(page);
   await hold(page, `^read\\w+ .*/${file.replace('.', '\\.')}$`);
+
   await tell(page, (held) => {
     held.delay = 0;
   });
+
   await byTestId(page, 'project-row').first().click();
   await expect(byTestId(page, 'schema-item')).toHaveCount(total);
   await waitParked(page);
@@ -343,6 +350,7 @@ export async function openBroken(page: Page, total = 2): Promise<void> {
     snap.nodes.find((node) => node.path.endsWith(`/${filePath}`))!.data = btoa('{ broken');
     sessionStorage.setItem(key, JSON.stringify(snap));
   }, file);
+
   await reloadToProjects(page);
   await byTestId(page, 'project-row').first().click();
   await expect(byTestId(page, 'schema-item')).toHaveCount(total);
@@ -427,6 +435,7 @@ export async function watch(page: Page): Promise<() => Promise<Frame[]>> {
 export async function settled(page: Page, list: string[]): Promise<void> {
   await expect.poll(() => onDisk(page), { timeout: 15_000 }).toEqual(list);
   await expect(page.locator('main [inert]')).toHaveCount(0);
+
   // ticks of the application after the last write
   await page.evaluate(async () => {
     for (let i = 0; i < 6; i += 1) {

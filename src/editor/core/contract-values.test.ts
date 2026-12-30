@@ -661,6 +661,7 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
     path.slice(0, -1).forEach((step) => {
       node = childOf(node, step) as Record<string, unknown>;
     });
+
     node[path[path.length - 1] as string] = value;
 
     return doc;
@@ -1848,6 +1849,7 @@ describe('a proxy that throws stands for a whole argument (SSD-812, F1)', () => 
       expect(() => {
         result = state.dispatch(argument);
       }).not.toThrow();
+
       expect(result!.ok).toBe(false);
       const error = (result as unknown as { error: ModelError }).error;
 

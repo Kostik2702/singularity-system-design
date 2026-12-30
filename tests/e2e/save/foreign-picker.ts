@@ -74,6 +74,7 @@ export async function installProbe(page: Page, manifest = ''): Promise<void> {
 
 export async function answerPicker(page: Page, folder: string | null): Promise<void> {
   await installProbe(page);
+
   await page.evaluate((file) => {
     (window as unknown as ProbeWindow).__PROBE__!.pick = file;
   }, folder);

@@ -45,9 +45,11 @@ vi.setConfig({ testTimeout: 30_000 });
 let errors: ReturnType<typeof vi.spyOn>;
 
 beforeAll(() => initI18n('ru'));
+
 beforeEach(() => {
   errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
+
 afterEach(() => {
   cleanup();
   errors.mockRestore();
@@ -168,9 +170,11 @@ it('"Retry" opens the project anew while the old read is still held', async () =
   expect(screen.getByTestId('inspector-reverse').getAttribute('aria-busy')).toBeNull();
   await nothing(files);
   await files.release(held);
+
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5000);
   });
+
   await calm();
   await nothing(files);
   expect(screen.getByTestId('canvas').dataset.from).toBe('a');

@@ -399,6 +399,7 @@ describe('every run of a save answers for itself (G-18)', () => {
     const one = await world.open();
 
     await arrange(world);
+
     one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       if (isThere) {
         await world.put(NEW, toJsonText(schemaOf(SCHEMA_X.id, 'x')));
@@ -406,6 +407,7 @@ describe('every run of a save answers for itself (G-18)', () => {
 
       await point(world);
     });
+
     const result = await one.save(SCHEMA_X.id, 'edit');
 
     expect(result.ok, JSON.stringify(result)).toBe(true);

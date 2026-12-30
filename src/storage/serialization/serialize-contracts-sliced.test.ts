@@ -86,6 +86,7 @@ describe('serializeContractsSliced: the same bytes', () => {
         await serializeContractsSliced(doc, { sliceMs: 0, yieldToMain: async () => {} }),
         `seed ${seed}`,
       ).toBe(expected);
+
       expect(await serializeContractsSliced(doc), `seed ${seed}`).toBe(expected);
     }
 

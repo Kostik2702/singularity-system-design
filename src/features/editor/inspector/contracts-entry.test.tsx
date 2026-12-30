@@ -5,6 +5,7 @@ import { initI18n, setLanguage } from '@/i18n';
 import { ContractsEntry } from './contracts-entry';
 
 beforeAll(() => initI18n('en'));
+
 afterEach(async () => {
   cleanup();
   await setLanguage('en');

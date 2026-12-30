@@ -25,6 +25,7 @@ export function watchSaveEnd(context: SaveStatusContext): void {
   }
 
   context.isWatchingEnd = true;
+
   void waitUntilIdle(context).then(() => {
     context.isWatchingEnd = false;
 

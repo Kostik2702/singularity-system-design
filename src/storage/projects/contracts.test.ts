@@ -2723,6 +2723,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     const prepared = await prepare();
 
     await putEntries(prepared, []);
+
     around(prepared, { when: 'after the write', path: prepared.contractsPath }, async () => {
       await putEntries(prepared, [
         { id: 'sch_q', file: 'schemas/orders.contracts.json', name: 'Q' },

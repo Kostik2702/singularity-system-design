@@ -105,6 +105,7 @@ describe('T517-S saveContracts in slices', () => {
         return Promise.resolve();
       },
     };
+
     const next = docOf(schema.id, 'v1', 6);
 
     unwrap(
@@ -131,6 +132,7 @@ describe('T517-S saveContracts in slices', () => {
 
       return write(path, text);
     });
+
     const saving = saveContracts(
       { adapter: storage, project },
       {

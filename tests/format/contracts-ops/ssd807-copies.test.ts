@@ -155,6 +155,7 @@ describe('S-2 освободившееся имя', () => {
       doc = produce(doc, (draft) => {
         removeContract(draft as ContractsFile, schema(), { edgeId: 'e1', contractId: removed });
       });
+
       expect(dup(doc).copy['name']).toBe(want);
     });
   }
@@ -444,6 +445,7 @@ describe('S-10 очередь с 200 сообщениями', () => {
         return e2;
       },
     });
+
     const base = schema();
     const graph = {
       nodes: base.nodes,
@@ -490,6 +492,7 @@ describe('необычные имена и пустые суффиксы', () =>
       expect([one.copy['name'], two.copy['name']]).toEqual([`${name}Copy`, `${name}Copy2`]);
     },
   );
+
   it('пустой суффикс имени: дубль не сливается с исходным', () => {
     const one = dup(
       file({ e1: [order()] }),

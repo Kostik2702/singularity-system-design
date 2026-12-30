@@ -48,6 +48,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => errors.push(String(error)));
   await heldDisk(page);
 });
+
 test.afterEach(() => expect(errors).toEqual([]));
 
 type Thing = 'node' | 'two' | 'bend' | 'link';
@@ -99,6 +100,7 @@ async function buildWorld(page: Page, { isAutosaveOn, what }: World): Promise<vo
 
       sessionStorage.setItem(key, JSON.stringify(snap));
     });
+
     await reloadAndReopen(page);
     await expectState(page, 'saved');
     const at = await edges(page)
@@ -381,6 +383,7 @@ test('S-3: каждая запись X после отпускания отка�
     refuse();
     setInterval(refuse, 1);
   }, fileX);
+
   await grip.on();
   // The strip with the reason pushes the sheet down, so the place is measured from Beta, which does not move.
   const place = async () =>
@@ -489,6 +492,7 @@ test.describe('S-5: ожидание кончается отпусканием, 
     await arrived(page, DIAGRAM_TWO);
     await gesture.check();
   });
+
   test('нажали и правую, отпустили сперва левую', async ({ page }) => {
     const gesture = await held(page);
 
@@ -502,6 +506,7 @@ test.describe('S-5: ожидание кончается отпусканием, 
     await arrived(page, DIAGRAM_TWO);
     await gesture.check();
   });
+
   test('правую нажали над списком схем', async ({ page }) => {
     const gesture = await held(page);
     const list = (await schemaRow(page, FLOW_THREE).boundingBox())!;
@@ -533,6 +538,7 @@ test.describe('S-5: ожидание кончается отпусканием, 
     expect(Math.abs((await placed()).x - (alpha.x - beta.x) / zoom)).toBeLessThanOrEqual(STEP);
     expect(Math.abs((await placed()).y - (alpha.y - beta.y) / zoom)).toBeLessThanOrEqual(STEP);
   });
+
   test('отпустили за краем окна', async ({ page }) => {
     const gesture = await held(page);
 
@@ -546,6 +552,7 @@ test.describe('S-5: ожидание кончается отпусканием, 
     await arrived(page, DIAGRAM_TWO);
     expect((await placeOf(page, DIAGRAM_ONE, 'n_a'))!.x).toBeLessThan(was!.x);
   });
+
   test('отпускание до страницы не дошло', async ({ page }) => {
     await page.addInitScript(() => {
       for (const type of ['pointerup', 'mouseup']) {
@@ -560,6 +567,7 @@ test.describe('S-5: ожидание кончается отпусканием, 
         );
       }
     });
+
     const gesture = await held(page);
     const lose = (shouldLose: boolean) =>
       page.evaluate((shouldLose) => {
@@ -862,6 +870,7 @@ test.describe('рядом со сценариями', () => {
       seen.push(dialog.type());
       void dialog.accept();
     });
+
     await createManualWorld(page);
     await grab(page);
     await choose(page, DIAGRAM_TWO);
@@ -913,6 +922,7 @@ test.describe('начатое клавишей во время ожидания:
     expect(await asked()).toBe(0);
     await quiet(page);
   });
+
   test('«⇄ Развернуть»: связь и её контракт развёрнуты на диске, потом Y', async ({ page }) => {
     await start(page, { hasContract: true, total: 3 });
     await selectEdge(page, 'Alpha', 'Beta');

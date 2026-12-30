@@ -39,9 +39,11 @@ describe('смена языка в виде контрактов (SSD-900)', () 
 
     act(() => row.click());
     await screen.findByRole('button', { name: /back to list/i });
+
     act(() => {
       store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c1' });
     });
+
     await waitFor(() => expect(status().textContent).toMatch(/deleted/i));
     const outside = document.body.appendChild(document.createElement('button'));
 

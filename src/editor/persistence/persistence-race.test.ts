@@ -58,6 +58,7 @@ function edit(store: EditorStore, name: string) {
 beforeEach(() => {
   vi.useFakeTimers();
 });
+
 afterEach(() => {
   vi.useRealTimers();
 });

@@ -433,6 +433,7 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
       expect(await deleteSchemaA(await setup(content, contractsText('sch_0')))).toEqual(NONE);
       expect(await deleteSchemaA(await setup(schemaOf('sch_0'), content))).toEqual(NONE);
     });
+
     it('stays next to a file of a live schema', async () => {
       expect(await deleteSchemaA(await setup(content, contractsText('sch_1')))).toEqual([
         contractsPath,

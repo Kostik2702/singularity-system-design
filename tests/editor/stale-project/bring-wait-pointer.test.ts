@@ -30,6 +30,7 @@ beforeEach(() => {
   header.setAttribute('data-top-bar', '');
   document.body.append(header);
 });
+
 afterEach(async () => {
   release();
   await nap(10);

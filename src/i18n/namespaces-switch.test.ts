@@ -67,6 +67,7 @@ beforeEach(() => {
   reads = [];
   held = {};
 });
+
 afterEach(() => vi.restoreAllMocks());
 
 describe('смена языка и файл контрактов (SSD-900)', () => {
@@ -154,6 +155,7 @@ describe('смена языка и файл контрактов (SSD-900)', () 
     i18nModule.ensureContractsNamespace().catch(() => {
       outcome = `rejected, en=${String(i18nModule.i18n.hasResourceBundle('en', 'contracts'))}`;
     });
+
     await asked('uk');
     held.uk!.reject();
     await flush();

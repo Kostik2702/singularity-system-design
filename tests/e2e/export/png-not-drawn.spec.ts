@@ -84,6 +84,7 @@ interface Probe {
 
 test.beforeEach(async ({ page }) => {
   await seedProjects(page, PROJECTS);
+
   await page.addInitScript(() => {
     const probe: Probe = { script: [], rest: null, answers: [] };
 

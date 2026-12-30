@@ -4,6 +4,7 @@ import type { EditorCommand } from '@/common/types/editor/editor-command';
 import { ModelError } from '@/model/ops/index';
 import { readyDoc } from '@/editor/core/test-support';
 
+/** Refused with the code, and nothing of the store moved: the state is the same object with the same content. */
 export function expectRefused(store: EditorStore, command: EditorCommand, code: string) {
   const state = store.getState();
   const before = structuredClone(readyDoc(store));

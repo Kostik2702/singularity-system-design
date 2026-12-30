@@ -348,6 +348,7 @@ describe('S-7 цель появляется в отрисовке самого �
     await user.keyboard('{Escape}');
     expect(focused()).toBe('row Users');
   });
+
   it('под фильтром переименован в видимое -> строка Logoff', async () => {
     const user = await start(titled('Login', 'Logout', 'Users'), 'log');
 
@@ -359,18 +360,21 @@ describe('S-7 цель появляется в отрисовке самого �
     expect(shown()).toEqual(['Login', 'Logoff']);
     expect(focused()).toBe('row Logoff');
   });
+
   it('открыт Login -> заголовок детали', async () => {
     const user = await start(titled('Login', 'Logout', 'Users'));
 
     await user.click(target('Login'));
     expect(focused()).toBe('H2 Login');
   });
+
   it('«Добавить контракт» -> поле «Путь»', async () => {
     const user = await start(titled('Login', 'Logout', 'Users'));
 
     await user.click(buttonByName('Add contract'));
     expect(document.activeElement).toBe(screen.getByLabelText('Path'));
   });
+
   it('файл повреждён, «Начать заново» -> «Добавить контракт»', async () => {
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -390,6 +394,7 @@ describe('S-7 цель появляется в отрисовке самого �
 
       return { copy: null };
     });
+
     await user.click(await screen.findByRole('button', { name: 'Start over' }));
     const dialog = await screen.findByRole('dialog');
 
@@ -474,12 +479,15 @@ describe('S-11 обновление данных не уводит фокус и
         value: 'Logoff',
       });
     });
+
     act(() => {
       store.getState().dispatch({ type: 'addContract', ...edge, contract: http('n') });
     });
+
     act(() => {
       store.getState().dispatch({ type: 'removeContract', ...edge, contractId: 'n' });
     });
+
     // control: the neighbour's edit reached the file
     expect(records(store).map((record) => record.title)).toEqual(['Login', 'Logoff', 'Users']);
     expect(document.activeElement).toBe(input);

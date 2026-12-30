@@ -59,6 +59,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => errors.push(String(error)));
   await heldDisk(page);
 });
+
 test.afterEach(() => expect(errors, 'ошибок на странице нет').toEqual([]));
 
 function alert(page: Page) {
@@ -242,6 +243,7 @@ test.describe('S-8: уход идёт последним', () => {
     await expect(rows(page)).toHaveCount(1);
     expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'V2']);
   });
+
   test('Y, «К проектам» зажато до её готовности и отпущено через 0,6 с', async ({ page }) => {
     await start(page, { total: 4 });
     await hold(page);
@@ -299,6 +301,7 @@ test.describe('S-8: уход идёт последним', () => {
     await expect(rows(page)).toHaveCount(1);
     expect(await moved(page)).toBe(true);
   });
+
   // V was not deleted and the alert says so; the name of W is still being written.
   const refusedInQueue = async (page: Page, first?: string) => {
     await start(page, { total: 4 });
@@ -323,6 +326,7 @@ test.describe('S-8: уход идёт последним', () => {
     await opened(page, DIAGRAM_TWO);
     await settled(page, [DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
   });
+
   test('то же, Y выбирали и до отказа: щелчок после сообщения выполняется', async ({ page }) => {
     await refusedInQueue(page, DIAGRAM_TWO);
     await choose(page, DIAGRAM_TWO);
@@ -398,6 +402,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     await expect(anyDialog(page)).toHaveCount(1);
     await expect(anyDialog(page)).toContainText(FLOW_THREE);
   });
+
   test('запись X, «+» и «abc»', async ({ page }) => {
     await leaving(page);
     await pressPlus(page);
@@ -406,6 +411,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     await stay(page);
     await expect(diagramNameField(page)).toHaveValue('abc');
   });
+
   test('запись X, «Экспорт»', async ({ page }) => {
     await leaving(page);
     await pressExport(page);
@@ -414,6 +420,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
     expect(await exported(page)).toContain('Alpha');
   });
+
   test('запись X, вид «Контракты», «Экспорт»', async ({ page }) => {
     await start(page, { total: 4, hasContract: true });
     await clickEdge(page, 'e_1');
@@ -436,6 +443,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     expect(await moved(page)).toBe(true);
     expect(await exported(page)).toContain('Alpha');
   });
+
   test('запись имени W, карандаш V и «abc»', async ({ page }) => {
     await start(page, { total: 4 });
     await hold(page);
@@ -447,6 +455,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
     await expect(diagramNameField(page)).toHaveValue('abc');
   });
+
   test('создание Z, карандаш W и «abc»', async ({ page }) => {
     await start(page, { total: 4 });
     await hold(page);
@@ -462,6 +471,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
     await expect(diagramNameField(page)).toHaveValue('abc');
   });
+
   test('запись X, карандаш W и «W2», Enter', async ({ page }) => {
     await leaving(page);
     await confirmName(page, FLOW_THREE, 'W2');
@@ -473,6 +483,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     expect(await moved(page)).toBe(true);
     await expect(diagramNameField(page)).toHaveCount(0);
   });
+
   test('запись X, карандаш W, Escape', async ({ page }) => {
     await leaving(page);
     await named(page, FLOW_THREE, 'abc');
@@ -480,6 +491,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     await stay(page);
     expect(await onDisk(page)).toEqual(ALL);
   });
+
   test('запись X, карандаш W, Escape и снова «К проектам»', async ({ page }) => {
     await leaving(page);
     await pencil(page, FLOW_THREE);
@@ -492,6 +504,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     expect(await onDisk(page)).toEqual(ALL);
     expect(await moved(page)).toBe(true);
   });
+
   test('запись X, карандаш W и «W2», снова «К проектам» мышью', async ({ page }) => {
     await leaving(page);
     await named(page, FLOW_THREE, 'W2');
@@ -621,6 +634,7 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
       const testWindow = window as unknown as { __MOST__: number };
 
       testWindow.__MOST__ = 0;
+
       new MutationObserver(() => {
         testWindow.__MOST__ = Math.max(
           testWindow.__MOST__,

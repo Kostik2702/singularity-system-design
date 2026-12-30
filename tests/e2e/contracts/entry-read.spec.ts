@@ -35,6 +35,7 @@ async function untilContractsRead(page: Page): Promise<void> {
       { timeout: 10_000 },
     )
     .toBe(true);
+
   await page.evaluate(
     () =>
       new Promise<void>((resolve) =>

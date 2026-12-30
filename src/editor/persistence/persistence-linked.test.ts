@@ -746,6 +746,7 @@ describe('the persistence over a linked step', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
+
   afterEach(() => {
     vi.useRealTimers();
   });

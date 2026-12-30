@@ -56,13 +56,17 @@ vi.mock('@/editor', async (importOriginal) => {
     },
   };
 });
+
 beforeAll(() => stubSheetDom());
+
 afterAll(() => {
   vi.unstubAllGlobals();
 });
+
 beforeEach(() => {
   probe.store = null;
 });
+
 afterEach(cleanup);
 
 /** The approved text of the bar. */

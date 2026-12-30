@@ -39,10 +39,12 @@ function theirs(names: string[]): FileTexts {
 }
 
 test.use({ colorScheme: 'light' });
+
 test.beforeAll(async () => {
   test.setTimeout(180_000);
   await buildOnce();
 });
+
 test.afterEach(async ({ page }) => expectFakeComplete(page));
 
 async function start(
@@ -306,6 +308,7 @@ for (const [state, text] of Object.entries(STATES)) {
 
     expect(own).toContain('Web App');
     await closeExport(page);
+
     await page.evaluate(
       async ([path, value]) => {
         const testWindow = window as unknown as {
@@ -325,6 +328,7 @@ for (const [state, text] of Object.entries(STATES)) {
       },
       [MANIFEST, text] as const,
     );
+
     const was = (await readProbe(page)).reads;
 
     await openExport(page);

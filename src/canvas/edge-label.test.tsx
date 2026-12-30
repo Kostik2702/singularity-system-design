@@ -11,6 +11,7 @@ beforeAll(() => {
   initI18n('en');
   stubSheetDom();
 });
+
 afterEach(cleanup);
 
 const LONG = 'Synchronous request to reconcile the payment ledger with the bank';
@@ -47,6 +48,7 @@ describe('EdgeLabel: its size is watched only where somebody reads it (SSD-427)'
 
   beforeEach(() => {
     watched.clear();
+
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -66,6 +68,7 @@ describe('EdgeLabel: its size is watched only where somebody reads it (SSD-427)'
       },
     );
   });
+
   afterEach(() => {
     vi.stubGlobal(
       'ResizeObserver',

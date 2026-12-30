@@ -8,6 +8,7 @@ import { arrive, calm, four, type Four } from '@tests/editor/turn/support';
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -75,6 +76,7 @@ function reversal(world: Four, first: () => void): Off {
       end = resolve;
     }),
   );
+
   first();
   const notice = { kind: 'reverseBlocked', path: 'c.json' };
 
@@ -760,6 +762,7 @@ describe('the chosen schema is deleted before its turn (SSD-959)', () => {
     });
     expect(world.now().leaveQuestion).toBeNull();
   });
+
   it('Y deleted under the question, "Save", "To the projects", "Export": passed over, the sign goes', async () => {
     const world = await four({ autosave: false });
 
@@ -828,6 +831,7 @@ describe('"To the projects" while X is written by the answer "Save" (SSD-959)', 
     expect(world.onLeave).toHaveBeenCalledTimes(1);
     expect(sign(world)).toBe(false);
   });
+
   it('saved, "Export": the sign stands until Y opens', async () => {
     const { world, gate } = await saving();
 
@@ -839,6 +843,7 @@ describe('"To the projects" while X is written by the answer "Save" (SSD-959)', 
     expect(world.onLeave).not.toHaveBeenCalled();
     expect(signs(world)).toEqual([true, false]);
   });
+
   it('the write fails: Y is off, the sign goes, the projects are not gone to', async () => {
     const { world, gate } = await saving();
 
@@ -855,6 +860,7 @@ describe('"To the projects" while X is written by the answer "Save" (SSD-959)', 
     expect(world.onLeave).not.toHaveBeenCalled();
     expect(world.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: true });
   });
+
   it('X written by itself fails, "Cancel": the sign goes', async () => {
     const world = await four();
     const off = await slowX(world);
@@ -876,6 +882,7 @@ describe('the window of the app is closed while Y is read (SSD-959)', () => {
     void world.session.unsavedWork.flush().then(() => {
       isFlushed = true;
     });
+
     read.release();
     await calm();
     expect(isFlushed).toBe(true);

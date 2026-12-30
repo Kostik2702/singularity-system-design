@@ -28,6 +28,7 @@ vi.hoisted(() => {
 
   root.window ??= globalThis;
 });
+
 vi.mock(
   '@tauri-apps/plugin-fs',
   async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,

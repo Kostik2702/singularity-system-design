@@ -37,6 +37,7 @@ type Stand = Window & {
 let built = '';
 
 test.use({ locale: 'en-US', colorScheme: 'light', viewport: { width: 1440, height: 900 } });
+
 test.beforeAll(async () => {
   test.setTimeout(180_000);
   built = await buildPage();
@@ -71,6 +72,7 @@ interface Start {
 async function prepare(page: Page, { files = {}, shouldHold = true, crashed }: Start = {}) {
   await serveBuilt(page, built);
   await fakeTauri(page);
+
   await page.addInitScript(
     ({ disk, held, root, other, fallen, crashKey }) => {
       const testWindow = window as unknown as Stand;
@@ -517,6 +519,7 @@ test.describe('S-6 a window with nowhere to return the focus to: the list has it
   test('the question about closing: a project is still being written', async ({ page }) => {
     await prepare(page, { shouldHold: false });
     await openEmptySheet(page, { project: 'Chat', url: APP_URL });
+
     // the sheet breaks with a node unsaved and the last write hangs: the only way to the list with a write running
     await page.evaluate(() => {
       const testWindow = window as unknown as Stand;
@@ -524,6 +527,7 @@ test.describe('S-6 a window with nowhere to return the focus to: the list has it
       testWindow.__WRITES__.shouldRefuse = true;
       testWindow.__BREAK_SHEET__ = true;
     });
+
     await page.locator('[data-testid=palette-item][data-node-type=service]').press('Enter');
     const back = page.getByRole('alert').getByRole('button', { name: 'Back to projects' });
 
@@ -674,6 +678,7 @@ test.describe('one window for both buttons', () => {
         await page.evaluate(() => {
           (window as unknown as Stand).__LIST__.shouldRefuse = true;
         });
+
         await page.keyboard.type('New');
         await page.keyboard.press('Enter');
       },
@@ -726,10 +731,12 @@ test.describe('a list longer than the window stays where it was scrolled to', ()
 
   test('"Settings" without the focus on the gear', async ({ page }) => {
     await longList(page);
+
     await page.evaluate(() => {
       (document.activeElement as HTMLElement).blur();
       window.scrollTo(0, document.documentElement.scrollHeight);
     });
+
     const at = await scrolled(page);
 
     expect(at, 'specimen: the page is scrolled').toBeGreaterThan(0);

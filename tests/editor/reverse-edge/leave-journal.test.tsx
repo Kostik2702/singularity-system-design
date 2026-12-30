@@ -5,9 +5,11 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { calm, contractsText, stand, type Stand } from './leave-wait';
 
 beforeAll(() => import('@/features/editor/screen/session-contracts'));
+
 beforeEach(() => {
   vi.useFakeTimers();
 });
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();

@@ -24,9 +24,11 @@ beforeAll(() => {
   void initI18n('en');
   stubSheetDom();
 });
+
 afterAll(() => {
   vi.unstubAllGlobals();
 });
+
 afterEach(cleanup);
 
 const BENDS = [
@@ -88,6 +90,7 @@ async function setup() {
       <CloseGuardDialog guard={guard} />
     </>,
   );
+
   await screen.findByTestId('canvas-edge');
   fireEvent.click(screen.getByTestId('canvas-edge'));
   const file = storage.join(project.dir, 'schemas/alpha.json');

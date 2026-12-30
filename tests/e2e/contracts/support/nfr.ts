@@ -95,6 +95,7 @@ const REFERENCE_PRESSES = 30;
  */
 async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
   await cdp.send('Performance.enable');
+
   await page.evaluate(
     ([rows, cells]) => {
       const table = document.createElement('table');
@@ -135,10 +136,12 @@ async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
         height = table.getBoundingClientRect().height;
         table.dataset.height = String(height);
       });
+
       document.body.replaceChildren(table);
     },
     [REFERENCE_ROWS, REFERENCE_CELLS],
   );
+
   await page.locator('input').first().click();
   await page.keyboard.press('End');
 
@@ -411,6 +414,7 @@ export async function putPair(
     },
     [schemaPath, pair.schema, contractsPath, pair.contracts] as const,
   );
+
   await byTestId(page, 'btn-back').click();
   await byTestId(page, 'project-row').filter({ hasText: project }).click();
   await expect(byTestId(page, 'title-block')).toBeVisible();

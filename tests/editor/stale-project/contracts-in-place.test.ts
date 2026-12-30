@@ -242,6 +242,7 @@ describe('S-34 a reversal under the same interference: no half that can be kept'
       await lose(stage);
       stage.storage.break('writeText', 'project.json');
     });
+
     stage.reverse();
     await stage.save();
     expect(stage.status()).toBe('error');
@@ -347,6 +348,7 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       'contracts_path_conflict',
       (stage) => async () => {
         await lose(stage);
+
         // the repeat finds the place free; Y takes it before the stamp of the repeat
         stage.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
           await stage.world.put(SCHEMA_X.file, toJsonText(schemaOf('sch_y', 'x')));
@@ -475,12 +477,14 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
     const stage = await edited();
 
     stage.dispatch({ type: 'removeContract', edgeId: 'e_1', contractId: 'c_1' });
+
     // the number of contracts changed too, so the sheet is written first
     stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, () => {
       stage.storage.before({ op: 'readText', ends: 'project.json', nth: 1 }, async () => {
         await replace(stage, OF_SCHEMA_Z)();
       });
     });
+
     await stage.save();
     expect(stage.error()).toMatchObject({ code: 'schema_mismatch' });
     await stage.save();

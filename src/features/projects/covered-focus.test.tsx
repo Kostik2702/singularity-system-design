@@ -12,6 +12,7 @@ const ROOT = '/projects';
 beforeEach(() => {
   initI18n('en');
 });
+
 afterEach(cleanup);
 
 it('takes no focus while a window is above it, and takes it once the window is gone', async () => {

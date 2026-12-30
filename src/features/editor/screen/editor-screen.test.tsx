@@ -41,6 +41,7 @@ vi.mock('@/canvas', async (importOriginal) => {
     useEffect(() => {
       probe.props = props;
     });
+
     const schema = useEditor((state) => state.schema);
     const select = useEditor((state) => state.select);
 
@@ -67,11 +68,13 @@ vi.mock('@/canvas', async (importOriginal) => {
 });
 
 beforeAll(() => initI18n('en'));
+
 beforeEach(() => {
   probe.props = {};
   registry.work = null;
   registry.calls = [];
 });
+
 afterEach(cleanup);
 
 type TestStorage = ScriptedStorage<MemoryStorage>;
@@ -821,6 +824,7 @@ describe('EditorScreen: the screen goes away while a write is running', () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 200));
     });
+
     await held.reached;
   }
 
@@ -868,9 +872,11 @@ describe('EditorScreen: the screen goes away while a write is running', () => {
     await addNode(user);
     cleanup();
     held.release();
+
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 200));
     });
+
     expect(schemaWrites(storage)).toHaveLength(1);
     expect(await nodesOnDisk(storage, project)).toBe(1);
   });
@@ -1222,10 +1228,12 @@ describe('EditorScreen: autosave switch', () => {
 
     await addNode(user);
     storage.log.length = 0;
+
     // the autosave timer of the edit fires with autosave off and writes nothing
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 200));
     });
+
     expect(storage.log).toEqual([]);
     expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('dirty');
 

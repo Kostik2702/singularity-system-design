@@ -147,6 +147,7 @@ for (const key of [
 ] as const) {
   test.describe(key.language, () => {
     test.use({ locale: key.locale });
+
     test(`S-17.7 ${key.language}: раздел «${key.section}», «POST» и «401» не переведены (перенос SSD-564: не en по умолчанию)`, async ({
       page,
     }) => {

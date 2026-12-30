@@ -50,9 +50,11 @@ describe('enqueue', () => {
       await first.promise;
       order.push('first end');
     });
+
     void queue.enqueue(async () => {
       order.push('second start');
     });
+
     await nextTask();
     expect(order).toEqual(['first start']);
 
@@ -195,6 +197,7 @@ describe('idle', () => {
     void queue.idle().then(() => {
       isIdle = true;
     });
+
     void queue.enqueue(() => later.promise);
 
     await nextTask();

@@ -98,6 +98,7 @@ describe('the open question about a rename', () => {
     act(() => {
       store.getState().dispatch({ type: 'removeContract', edgeId: 'e2', contractId: 'm2' });
     });
+
     expect(question()).not.toBeNull();
 
     act(() => flushContractDrafts(reason));

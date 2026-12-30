@@ -35,6 +35,27 @@ const SHAPE_PROBES: Probe[] = EVERY_KIND.filter((file) => /\.tsx?$/.test(file)).
   ['type Row = { id: string };', 'interface Row { id: string }'],
 ]);
 
+/** Code that glues a call with a body to its neighbour, then the same code apart. */
+const BLOCK_CALL_PAIRS: [string, string][] = [
+  ['one();\nrun(() => {\n  go();\n});', 'one();\n\nrun(() => {\n  go();\n});'],
+  ['run(() => {\n  go();\n});\ntwo();', 'run(() => {\n  go();\n});\n\ntwo();'],
+  // the comment belongs to the call: the blank line goes above it
+  ['one();\n// why\nrun(() => {\n  go();\n});', 'one();\n\n// why\nrun(() => {\n  go();\n});'],
+  // the first and the last statement of a block need nothing outside it
+  [
+    'function f() {\n  one();\n  run(() => {\n    go();\n  });\n}',
+    'function f() {\n  run(() => {\n    go();\n  });\n}',
+  ],
+  [
+    'async function f() {\n  one();\n  await act(async () => {\n    await go();\n  });\n}',
+    'async function f() {\n  one();\n\n  await act(async () => {\n    await go();\n  });\n}',
+  ],
+];
+
+const BLOCK_CALL_PROBES: Probe[] = BLOCK_CALL_PAIRS.flatMap((pair): Probe[] =>
+  EVERY_KIND.map((file): Probe => ['local/blank-around-block-call', file, pair]),
+);
+
 /** Rule, the file the probe pretends to be, then the code it reports and the code it passes. */
 const PROBES: Probe[] = [
   ...NAME_PROBES,
@@ -112,6 +133,11 @@ const PROBES: Probe[] = [
     ['function f() { return void save(); }', 'function f() { void save(); }'],
   ],
   ['no-sequences', TEST, ['run(() => (stop(), save()));', 'run(() => { stop(); save(); });']],
+  [
+    'no-sequences',
+    TEST,
+    ['function f() { return (stop(), save()); }', 'function f() { stop(); return save(); }'],
+  ],
   ['one-var', TEST, ['const x = 1, y = 2;', 'const x = 1;\nconst y = 2;']],
   ['no-useless-return', TEST, ['function f() { save(); return; }', 'function f() { save(); }']],
   ['prefer-template', TEST, ["const path = dir + '/a';", 'const path = `${dir}/a`;']],
@@ -178,6 +204,12 @@ const PROBES: Probe[] = [
     CODE,
     ["import a from './a';\nimport b from '@/b';", "import b from '@/b';\nimport a from './a';"],
   ],
+  [
+    'local/imports-first',
+    CODE,
+    ["save();\nimport a from '@/a';\nsave(a);", "import a from '@/a';\nsave(a);"],
+  ],
+  ...BLOCK_CALL_PROBES,
 ];
 
 async function reportsOf(rule: string, file: string, code: string) {

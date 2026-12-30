@@ -131,6 +131,7 @@ function load(language: keyof typeof LOADERS): Promise<void> {
         i18next.addResourceBundle(language, NAMESPACE, module.default);
       })
       .finally(() => loading.delete(language));
+
     loading.set(language, pending);
   }
 

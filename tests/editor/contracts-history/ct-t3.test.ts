@@ -274,6 +274,7 @@ describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
           : { type: 'updateNode', id: 'web', patch: { name: `v${i}` } },
       );
     });
+
     let count = 0;
 
     while (store.getState().canUndo && count < 50) {

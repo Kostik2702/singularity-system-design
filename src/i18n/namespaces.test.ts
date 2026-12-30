@@ -20,6 +20,7 @@ beforeEach(async () => {
     i18nModule.i18n.removeResourceBundle(language, 'contracts');
   }
 });
+
 afterEach(() => vi.restoreAllMocks());
 
 // A key outside the types: the test checks the mechanism, not the dictionary.

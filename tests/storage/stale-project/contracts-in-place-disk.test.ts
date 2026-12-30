@@ -17,6 +17,7 @@ afterEach(async () => {
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
 const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
 const BACKUP = 'schemas/x.contracts.20260101T000000Z.bak.json';
 
@@ -67,6 +68,7 @@ describe('F5 on a real disk', () => {
         copy = await fs.readFile(at(BACKUP));
       }
     });
+
     const written = ok(await one.contracts(SCHEMA_X.id, '/edit'));
 
     const raw = JSON.parse(await fs.readFile(at('project.json'), 'utf8')) as {

@@ -389,9 +389,11 @@ async function expectCutsNothing(page: Page): Promise<void> {
   await area(page).hover();
   await page.mouse.wheel(0, 500);
   expect(await area(page).evaluate((element) => element.scrollTop)).toBe(0);
+
   await area(page).evaluate((element) => {
     element.style.overflow = 'visible';
   });
+
   expect(await geometryOf(page)).toEqual(before);
 }
 
@@ -448,6 +450,7 @@ test.describe('the place of the bars', () => {
 
   test('a bar of a shared file and the two of the opening at 960x600', async ({ page }, info) => {
     await prepare(page, { orphans: 3, noteEdges: 2 });
+
     await page.evaluate((key) => {
       const snap = JSON.parse(sessionStorage.getItem(key)!) as Snap;
       const manifest = snap.nodes.find((node) => node.path.endsWith('/project.json'))!;
@@ -459,6 +462,7 @@ test.describe('the place of the bars', () => {
       manifest.data = btoa(JSON.stringify(raw));
       sessionStorage.setItem(key, JSON.stringify(snap));
     }, SNAPSHOT_KEY);
+
     await page.setViewportSize({ width: 960, height: 600 });
     await enter(page);
     await expect(yellow(page)).toHaveCount(3);

@@ -31,6 +31,7 @@ vi.mock('@/features/editor/screen/saved-apart', () => {
 
   throw new Error('the chunk did not come');
 });
+
 afterEach(shut);
 
 function told(): HTMLElement[] {

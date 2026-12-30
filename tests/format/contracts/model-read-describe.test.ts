@@ -816,6 +816,7 @@ describe('E1: import graph', () => {
       [...reach(join(SOURCE, 'model/contracts/forms/index.ts'))].filter(bad).length,
     ).toBeGreaterThan(5);
   });
+
   it('the contract types import nothing at run time, zod included', () => {
     const dir = join(SOURCE, 'common/types/model/contracts');
     const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((file) =>

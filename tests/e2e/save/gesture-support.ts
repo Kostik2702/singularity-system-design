@@ -122,6 +122,7 @@ export async function start(
     } as never,
     options.viewport ? { viewport: options.viewport } : {},
   );
+
   // the snapshot is edited whole: the page handle writes past it, and a reload forgets such writes
   await page.evaluate(
     ([total, contracts]) => {
@@ -176,6 +177,7 @@ export async function start(
     },
     [options.total ?? 2, options.hasContract ? createHttpEntry('c_1') : null] as const,
   );
+
   await reloadAndReopen(page);
   await expect(byTestId(page, 'schema-item')).toHaveCount(options.total ?? 2);
   await expect(nodes(page)).toHaveCount(2);

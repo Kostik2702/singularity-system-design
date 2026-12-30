@@ -40,6 +40,7 @@ async function installProbe(page: Page): Promise<void> {
     };
 
     new MutationObserver(note).observe(document, { childList: true, subtree: true });
+
     document.addEventListener(
       'keydown',
       (event) => {
@@ -53,6 +54,7 @@ async function installProbe(page: Page): Promise<void> {
       },
       true,
     );
+
     document.addEventListener(
       'focusin',
       (event) => {

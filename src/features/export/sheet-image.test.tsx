@@ -139,6 +139,7 @@ describe('settle', () => {
     void settle(Promise.resolve()).then(() => {
       isDone = true;
     });
+
     await vi.advanceTimersByTimeAsync(0);
     expect(isDone).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
@@ -155,6 +156,7 @@ describe('settle', () => {
     void settle(settled).then(() => {
       isDone = true;
     });
+
     await vi.advanceTimersByTimeAsync(2800);
     expect(isDone).toBe(false);
     say();
@@ -169,6 +171,7 @@ describe('settle', () => {
     void settle(new Promise<void>(() => {})).then(() => {
       isDone = true;
     });
+
     await vi.advanceTimersByTimeAsync(2800);
     expect(isDone).toBe(false);
     await vi.advanceTimersByTimeAsync(400);

@@ -310,10 +310,12 @@ for (const isLoaded of [false, true]) {
     }
 
     await takeLog(page);
+
     await getEntry(page).evaluate((element) => {
       (element as HTMLElement).click();
       (element as HTMLElement).click();
     });
+
     await expect(row(page, 'c1')).toBeFocused();
     await expect(byTestId(page, 'contracts-view')).toHaveCount(1);
     expect(await reads(page, contractsPath)).toBe(1);
@@ -407,6 +409,7 @@ test('S-7 правка отменена, запись ещё идёт: не чи
       return writes.some((op) => op.startsWith('write'));
     })
     .toBe(true);
+
   await saved(page);
   await page.evaluate(() => window.__SSD_TEST__!.setDelay(0));
   expect(writes.filter((op) => op === 'readText')).toEqual([]);
@@ -420,6 +423,7 @@ test('S-9 повторный вход: скрытый лист снят чере
 }) => {
   await openAuth(page);
   await enterAndReturn(page);
+
   await page.evaluate(() => {
     const testWindow = window as unknown as { __sheet?: Promise<SheetPresence> };
     const canvas = () => document.querySelector('[data-testid=canvas]') !== null;
@@ -452,6 +456,7 @@ test('S-9 повторный вход: скрытый лист снят чере
       observer.observe(document.body, { childList: true, subtree: true });
     });
   });
+
   await getEntry(page).click();
   expect(
     await page.evaluate(() => (window as unknown as { __sheet: Promise<unknown> }).__sheet),

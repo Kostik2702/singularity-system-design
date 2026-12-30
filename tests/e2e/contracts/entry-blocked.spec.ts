@@ -92,6 +92,7 @@ for (const [language, [locale, chainName, mark, single]] of Object.entries(LANGU
       await expect(entry).toHaveAttribute('title', single + mark);
       await expect(entry.getByTestId('contracts-entry-count')).toHaveText('!');
     });
+
     test('без блокировки цепочка как была: имя, нет пилюли, нет title', async ({ page }) => {
       await openWorld(page, QUEUE_WORLD);
       const entry = await chain(page);
@@ -106,6 +107,7 @@ for (const [language, [locale, chainName, mark, single]] of Object.entries(LANGU
 
 test.describe('axe', () => {
   test.use({ locale: 'en-US' });
+
   test('инспектор с заблокированной цепочкой: serious/critical 0', async ({ page }) => {
     await blockViaSingle(page, BAD[0]![1]);
     await chain(page);
@@ -120,6 +122,7 @@ test.describe('axe', () => {
     expect(bad.map((violation) => violation.id)).toEqual([]);
     expect(result.passes.length).toBeGreaterThan(3);
   });
+
   const axeOf = async (page: Page) => {
     const result = await new AxeBuilder({ page }).include('[data-testid=inspector]').analyze();
 
@@ -137,12 +140,14 @@ test.describe('axe', () => {
     ).toBeVisible();
     console.log('AXE single-blocked', JSON.stringify(await axeOf(page)));
   });
+
   test('контроль: axe цепочки без блокировки', async ({ page }) => {
     await openWorld(page, QUEUE_WORLD);
     await chain(page);
     await expect(byTestId(page, 'contracts-entry')).toHaveCount(1);
     console.log('AXE chain-clean', JSON.stringify(await axeOf(page)));
   });
+
   test('axe цепочки заблокированной (вывод)', async ({ page }) => {
     await blockViaSingle(page, BAD[0]![1]);
     await chain(page);

@@ -25,6 +25,7 @@ export function useParallelLane(id: string, hasName: boolean) {
       heights.drop(id);
     }
   }, [heights, id, hasName]);
+
   useEffect(() => () => heights.drop(id), [heights, id]);
 
   return { lane, members, heights, nameHeights };

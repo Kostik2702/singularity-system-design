@@ -287,6 +287,7 @@ describe('S-31: the way out of the project and the close: no message', () => {
     expect(seen).toMatchObject({ windows: [], most: autosave ? 0 : 1 });
     await again(world, x);
   });
+
   it.each([
     { autosave: true, how: 'at once' },
     { autosave: false, how: '«Сохранить»' },
@@ -447,6 +448,7 @@ function trackApartTimers() {
 
     return id;
   }) as never;
+
   globalThis.clearInterval = ((id: never) => {
     live.delete(id);
     clear(id);

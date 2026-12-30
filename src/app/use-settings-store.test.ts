@@ -44,6 +44,7 @@ describe('useSettingsStore', () => {
     await act(async () => {
       saved = await result.current.updateSettings({ theme: 'light' });
     });
+
     expect(saved).toEqual({ ok: true });
     expect(result.current.settings.theme).toBe('light');
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
@@ -62,13 +63,16 @@ describe('useSettingsStore', () => {
         result.current.updateSettings({ theme: 'dark' }),
       ];
     });
+
     await first.reached;
     // The two newer writes wait for the first one: an older state must not land after a newer one.
     expect(writes()).toBe(1);
     first.release();
+
     await act(async () => {
       await Promise.all(results);
     });
+
     expect(writes()).toBe(3);
     const stored = await reread();
 
@@ -87,6 +91,7 @@ describe('useSettingsStore', () => {
         result.current.updateSettings({ autosave: false }),
       ];
     });
+
     await first.reached;
     first.fail();
     let settled: unknown[] = [];
@@ -94,6 +99,7 @@ describe('useSettingsStore', () => {
     await act(async () => {
       settled = await Promise.all(results);
     });
+
     expect(settled[0]).toMatchObject({ ok: false });
     expect(settled[1]).toEqual({ ok: true });
     // A failed write does not roll the applied values back; the next write carries them.
@@ -113,11 +119,13 @@ describe('useSettingsStore', () => {
     act(() => {
       saved = result.current.updateSettings({ autosave: false });
     });
+
     expect(getLatest().autosave).toBe(false);
     expect(getSaveTail()).toBe(saved);
     expect(getSaveTail()).not.toBe(before);
     await gate.reached;
     gate.release();
+
     await act(async () => {
       await saved;
     });
@@ -138,6 +146,7 @@ describe('useSettingsStore', () => {
     await act(async () => {
       await result.current.updateSettings({ language: 'ru' });
     });
+
     expect(i18n.language).toBe('ru');
     expect(i18n.t('common.save')).toBe('Сохранить');
   });
@@ -149,6 +158,7 @@ describe('useSettingsStore', () => {
     await act(async () => {
       await result.current.updateSettings({ language: null });
     });
+
     expect(i18n.language).toBe('uk');
   });
 
@@ -158,6 +168,7 @@ describe('useSettingsStore', () => {
     await act(async () => {
       await result.current.updateSettings({ theme: 'light' });
     });
+
     expect(i18n.language).toBe('en');
   });
 });

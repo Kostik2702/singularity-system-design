@@ -75,6 +75,7 @@ describe('shortcutFor', () => {
     afterEach(() => {
       added.splice(0).forEach((element) => element.remove());
     });
+
     const open = (html: string) => {
       const host = document.createElement('div');
 
@@ -124,6 +125,7 @@ describe('shortcutFor', () => {
       );
     });
   });
+
   describe('select all', () => {
     it('is Ctrl or Cmd+A outside a field, in a Latin layout and by the physical key', () => {
       expect(shortcutFor(press({ key: 'a', ctrlKey: true }))).toBe('selectAll');

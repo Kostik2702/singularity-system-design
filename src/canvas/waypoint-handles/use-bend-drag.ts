@@ -29,6 +29,7 @@ export function useBendDrag({ edgeId, waypoints, send, onMoving }: WaypointHandl
       onMoving(false);
     };
   }, [onMoving]);
+
   useEffect(() => {
     const current = drag;
     const watch = sheetWatch;

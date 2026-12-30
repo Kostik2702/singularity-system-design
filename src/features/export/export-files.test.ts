@@ -133,6 +133,7 @@ describe('the name of one exported schema is the one the project export gives it
         throw new Error('boom');
       },
     });
+
     const one = { ...request, scope: 'currentDiagram' as const, schema: broken };
     const failure = await runExport(one).catch((error: unknown) => error);
 
@@ -233,6 +234,7 @@ describe('the names of a whole-project export (SSD-809)', () => {
         throw new Error('boom');
       },
     });
+
     const failure = await runExport({ ...request, schema: broken }).catch(
       (error: unknown) => error,
     );
@@ -268,16 +270,19 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
     loads.renderer = 0;
     loads.labels = 0;
     loads.namespace = 0;
+
     vi.doMock('@/export/contracts', async (original) => {
       loads.renderer += 1;
 
       return original();
     });
+
     vi.doMock('./contracts-labels', async (original) => {
       loads.labels += 1;
 
       return original();
     });
+
     vi.doMock('@/i18n', async (original) => {
       const actual = await original<typeof import('@/i18n')>();
 
@@ -447,6 +452,7 @@ describe('a chunk of the contracts export that does not load (SSD-566)', () => {
 
       return original();
     });
+
     const { runExport: run, ExportError } = await import('./export-files');
     const storage = new MemoryStorage();
     const schema = sampleSchema();
@@ -590,6 +596,7 @@ describe('the language of the export (SSD-964)', () => {
           },
         },
       });
+
       expect(asked).toEqual(['ru', 'ru']);
     },
   );

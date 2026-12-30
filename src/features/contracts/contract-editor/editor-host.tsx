@@ -23,6 +23,7 @@ export function EditorHost({ data, commandsFor, t, form, missing }: EditorHostPr
   // Readers see the new data in this same pass, so an input gets its value with the keystroke.
   // Subscribers are told after commit, and only those whose slice changed re-render.
   source.put(data);
+
   useLayoutEffect(() => {
     source.notify();
   }, [source, data]);

@@ -24,6 +24,7 @@ async function holdRemoval() {
 
     return held.promise;
   });
+
   const removed = room.session.remove(ORDERS.id);
 
   await until(() => expect(reached).toHaveBeenCalled());

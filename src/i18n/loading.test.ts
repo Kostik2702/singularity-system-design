@@ -128,6 +128,7 @@ describe('загрузка перевода', () => {
     void i18nModule.setLanguage('ru', i18nModule.STARTUP_LIMIT_MS).then(() => {
       isDone = true;
     });
+
     await vi.advanceTimersByTimeAsync(2999);
     expect(isDone).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
@@ -147,6 +148,7 @@ describe('загрузка перевода', () => {
     void i18nModule.setLanguage('ru', i18nModule.STARTUP_LIMIT_MS).then(() => {
       isDone = true;
     });
+
     await vi.advanceTimersByTimeAsync(0);
     expect(isDone).toBe(true);
     expect(log).toHaveBeenCalledTimes(2);
@@ -177,6 +179,7 @@ describe('загрузка перевода', () => {
     void i18nModule.setLanguage('ru').then(() => {
       isDone = true;
     });
+
     await vi.advanceTimersByTimeAsync(60_000);
     expect(isDone).toBe(false);
   });

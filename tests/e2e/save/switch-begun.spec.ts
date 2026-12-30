@@ -62,6 +62,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => errors.push(String(error)));
   await heldDisk(page);
 });
+
 test.afterEach(() => expect(errors, 'ошибок на странице нет').toEqual([]));
 
 function opened(page: Page, name: string) {
@@ -280,6 +281,7 @@ test('S-2: составной ввод не обрывается сменой с
   await byMouse(page);
   await pencil(page, FLOW_THREE);
   await expect(diagramNameField(page)).toBeFocused();
+
   await page.evaluate(() => {
     const seen: string[] = [];
 
@@ -289,6 +291,7 @@ test('S-2: составной ввод не обрывается сменой с
       document.addEventListener(type, () => seen.push(type), true);
     }
   });
+
   const cdp = await page.context().newCDPSession(page);
 
   await cdp.send('Input.imeSetComposition', { text: 'かん', selectionStart: 2, selectionEnd: 2 });
@@ -633,6 +636,7 @@ test.describe('G-27: кнопку шапки нажали до открытия 
     expect(text).toContain(DIAGRAM_TWO);
     expect(text).not.toContain('Alpha');
   });
+
   test('держат 1,5 с: Y открыта, не дожидаясь', async ({ page }) => {
     await twoSheets(page);
     expect(await over(page, 'btn-export', 1500)).toBe(DIAGRAM_TWO);
@@ -872,6 +876,7 @@ test.describe('S-13: после выбора схемы фокус на её с�
 
       box.scrollTop += isHalf ? gap() - element.getBoundingClientRect().height / 2 : gap() + 60;
     }, shown === 'half');
+
     const top = await column(page).evaluate((element) => element.scrollTop);
 
     expect(top).toBeGreaterThan(0);

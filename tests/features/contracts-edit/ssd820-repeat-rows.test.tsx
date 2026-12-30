@@ -83,6 +83,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   errors = vi.spyOn(console, 'error').mockImplementation(() => {});
 });
+
 afterEach(() => {
   flushContractDrafts('release');
   cleanup();
@@ -338,11 +339,13 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
     await user.type(name, 'F3');
     await user.tab();
     expect(screen.queryAllByText('Message repeats')).toHaveLength(0);
+
     act(() => {
       while (store.getState().canUndo) {
         store.getState().undo();
       }
     });
+
     expect(screen.queryAllByText('Message repeats')).toHaveLength(1);
   });
 
@@ -546,9 +549,11 @@ describe('рядом: правка соседних строк, пока пов�
     render(<LiveContractsScreen store={store} first={view} />);
     await openRow(user, 1);
     expect(marksIn(detail())).toEqual(['<id2>']);
+
     act(() => {
       store.getState().undo();
     });
+
     // a repeated record is keyed by its place: once it moves, the open row is gone and no other record is shown
     expect(screen.queryByTestId('contract-detail')).toBeNull();
     const rows = await rowsNow();

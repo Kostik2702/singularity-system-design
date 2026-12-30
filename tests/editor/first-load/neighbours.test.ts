@@ -27,6 +27,7 @@ async function open(options?: Parameters<typeof readingX>[0]) {
 beforeEach(() => {
   world = null;
 });
+
 afterEach(() => {
   if (world !== null) {
     expectOneWait(world.states);

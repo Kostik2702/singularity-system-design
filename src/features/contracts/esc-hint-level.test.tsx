@@ -20,6 +20,7 @@ function mountSpy(store: ReturnType<typeof newStore>, selection: ContractSelecti
   const seen: ContractsFrameParts[] = [];
 
   Element.prototype.scrollIntoView = vi.fn();
+
   render(
     <ContractsScreen
       store={store}

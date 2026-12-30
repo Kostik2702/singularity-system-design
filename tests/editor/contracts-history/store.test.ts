@@ -703,6 +703,7 @@ describe('K7 criterion 7: releaseContracts', () => {
     }
 
     expect(store.getState().releaseContracts()).toBe(true);
+
     expect(() => {
       while (store.getState().canUndo) {
         store.getState().undo();

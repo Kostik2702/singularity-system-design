@@ -114,6 +114,7 @@ describe('S-2 the edit is undone earlier, or redone', () => {
     await ACTIONS['renames X']!(stage);
     await expectSavedBeside(stage);
   });
+
   it('undone before project.json is written: the same', async () => {
     const stage = await three();
 
@@ -126,6 +127,7 @@ describe('S-2 the edit is undone earlier, or redone', () => {
     );
     await expectSavedBeside(stage);
   });
+
   it('undone, redone, undone after it: unsaved until the save', async () => {
     const stage = await undone();
 
@@ -152,6 +154,7 @@ describe('S-3 the autosave puts them there', () => {
     expect(stage.calls(from)).toEqual([]);
     await expectSavedBeside(stage);
   });
+
   it('turned on a second later: with the next edit', async () => {
     vi.useFakeTimers();
     const options: Options = { autosave: false };
@@ -316,6 +319,7 @@ describe('S-8 a document without contracts', () => {
       expect(await stage.copies()).toEqual([]);
     },
   );
+
   it.each(['nothing', 'the same'])(
     'all were deleted, %s at the path: that is written',
     async (lie) => {
@@ -362,6 +366,7 @@ describe('S-9 an edge is reversed, nothing is saved, and the record comes back',
     );
     expect(await pairAt(stage, SCHEMA_X.file)).toEqual(isUndone ? FORWARD : REVERSED);
   });
+
   it('undone, refused, and X goes again: still no half of a reversal, "Don’t save" lets out', async () => {
     const stage = await three();
 
@@ -391,6 +396,7 @@ describe('S-10 a way out instead of the save', () => {
     expect(await stage.titleOnDisk()).toBe('loaded');
     await expectOpensWith(stage, 'loaded');
   });
+
   it('for the projects, "Don’t save": X stays, without contracts', async () => {
     const stage = await undone();
     const before = await stage.world.snap();
@@ -401,6 +407,7 @@ describe('S-10 a way out instead of the save', () => {
     expect(await stage.world.has(SCHEMA_X.file)).toBe(true);
     expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
   });
+
   it('to Z, "Save"; back in X the contracts are there and nothing is unsaved', async () => {
     const stage = await undone();
 
@@ -424,6 +431,7 @@ describe('S-10 a way out instead of the save', () => {
     undo(stage);
     expect(stage.status()).toBe('saved');
   });
+
   it('to Z, "Don’t save": back in X nothing is unsaved', async () => {
     const stage = await undone();
 
@@ -433,6 +441,7 @@ describe('S-10 a way out instead of the save', () => {
     await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
     expect(stage.status()).toBe('saved');
   });
+
   it.each(['save', 'discard'] as const)(
     'the window is closed, the answer is %s',
     async (answer) => {
@@ -448,6 +457,7 @@ describe('S-10 a way out instead of the save', () => {
       expect(await stage.titleOnDisk()).toBe(answer === 'save' ? 'loaded' : null);
     },
   );
+
   it('the window is closed at once with the autosave on: no question, the contracts are there', async () => {
     const stage = await undone({ autosave: true });
     const { guard, close } = guardOf(stage, { isAutosaveOn: true });
@@ -456,6 +466,7 @@ describe('S-10 a way out instead of the save', () => {
     guard.subscribe(() => {
       isAsked ||= guard.getState().open;
     });
+
     const closing = close();
 
     await closing.done;
@@ -481,6 +492,7 @@ describe('S-11 the view of the contracts is left', () => {
     undo(stage);
     expect(stage.status()).toBe('saved');
   });
+
   it('it was never opened: nothing is held and nothing read', async () => {
     const stage = await createStage();
 
@@ -511,6 +523,7 @@ describe('S-12 no schema was lost', () => {
     ]);
     await expectSavedBeside(stage);
   });
+
   it('X came back over an unsaved edit: the action asks for no more than with the contracts not loaded', async () => {
     const calls = async (make: () => Promise<Stage>) => {
       const stage = await make();
@@ -665,6 +678,7 @@ describe('X is lost again with its sheet, the contracts wait', () => {
     await expectWholeWithoutBar(stage);
     expect(stage.session.getSnapshot().returned).toEqual([]);
   });
+
   it('autosave off: a way out asks, and "Save" brings both files', async () => {
     const stage = await again(false);
 
@@ -678,6 +692,7 @@ describe('X is lost again with its sheet, the contracts wait', () => {
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     await stage.world.healthy();
   });
+
   it('autosave on: it brings both files by itself, and the window "saved separately" tells of it', async () => {
     const stage = await again(true);
 
@@ -685,6 +700,7 @@ describe('X is lost again with its sheet, the contracts wait', () => {
     await expectWholeWithoutBar(stage);
     expect(stage.session.getSnapshot().returned).toEqual([SCHEMA_X.id]);
   });
+
   it('autosave on, the write is refused: the button of the bar repeats it', async () => {
     const stage = await again(true);
 

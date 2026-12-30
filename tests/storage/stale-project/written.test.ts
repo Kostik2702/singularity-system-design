@@ -168,6 +168,7 @@ describe('S-2 something else is there: not written', () => {
         there: null,
         meddle: (world, one) => {
           during(one, STAMP, () => movePair(world, SCHEMA_X.file, MOVED));
+
           during(one, STAMP_AGAIN, async () => {
             await world.move(MOVED, AGAIN);
             await point(world, AGAIN);
@@ -196,6 +197,7 @@ it('S-3 the name leads out of schemas/: nothing out of the project is touched, n
     await world.inner.writeText(outside, EDIT);
     await point(world, '../outside.json');
   });
+
   expect(await edit(one)).toMatchObject({
     ok: false,
     error: { code: 'unsafe_path' },
@@ -235,6 +237,7 @@ describe('S-5 the file named is there and cannot be read', () => {
       await movePair(world, SCHEMA_X.file, MOVED);
       one.storage.break('readBytes', MOVED_CONTRACTS);
     });
+
     expect(await act(one)).toMatchObject({ ok: false, isWritten, isRepeated: true });
     expect(await world.get(MOVED_CONTRACTS)).toBe(sent);
   });
@@ -265,6 +268,7 @@ it('S-7 what one operation noticed is nothing to another one', async () => {
     await movePair(first.world, SCHEMA_X.file, MOVED);
     await meet();
   });
+
   // under the name of `b` lie its former contracts, and its text under the name of `a`: a trail of both misleads one
   during(second.one, STAMP, async () => {
     await movePair(second.world, SCHEMA_X.file, AGAIN);
@@ -272,6 +276,7 @@ it('S-7 what one operation noticed is nothing to another one', async () => {
     await second.world.put(CONTRACTS_PATH_A, toJsonText(contractsOf(SCHEMA_X.id)));
     await meet();
   });
+
   const [firstResult, secondResult] = await Promise.all([edit(first.one), edit(second.one)]);
 
   expect([there, firstResult, secondResult]).toMatchObject([
@@ -547,6 +552,7 @@ describe('S-18 every place of a change and every failure: the answer is what the
       ) as never,
       failures,
     );
+
     const result = (await (isOver ? one.startOver(SCHEMA_X.id) : edit(one))) as {
       ok: boolean;
       isWritten?: boolean;

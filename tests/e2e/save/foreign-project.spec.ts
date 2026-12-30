@@ -60,6 +60,7 @@ const WRONG =
   /project_mismatch|Восстановите|удалите|доступна для записи|Restore|delete|writable|Відновіть|видаліть|доступна для запису/i;
 
 test.use({ colorScheme: 'light' });
+
 test.beforeAll(async () => {
   test.setTimeout(180_000);
   await buildOnce();

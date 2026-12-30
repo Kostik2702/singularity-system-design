@@ -38,6 +38,7 @@ export function watchForWay({ latest, id, storage, lacksContracts, show }: Saved
     }
 
     isLooking = true;
+
     void lacksContracts(storage, latest.current.project, id).then((isLacking) => {
       isLooking = false;
 

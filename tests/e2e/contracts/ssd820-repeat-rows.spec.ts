@@ -48,6 +48,7 @@ for (const [button, trail, field] of [
         noise.push(message.text());
       }
     });
+
     const { contractsPath } = await openWorld(page, { ...QUEUE_WORLD, contracts });
 
     await startLog(page);

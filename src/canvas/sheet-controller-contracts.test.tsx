@@ -57,6 +57,7 @@ function mountSpied() {
       return original(command, options);
     },
   });
+
   mountSheet(store);
 
   return { store, sent };
@@ -74,6 +75,7 @@ describe('sheet controller: handler identity', () => {
     act(() => {
       store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'n_ui', x: 48, y: 48 }] });
     });
+
     act(() => store.getState().select({ nodes: ['n_ext'], edges: [] }));
     // control: the nodes array is new after the edit (the props were captured again)
     expect(store.getState().schema.layout.nodes['n_ui']).toEqual({ x: 48, y: 48 });
@@ -96,6 +98,7 @@ describe('sheet controller: drag state written synchronously', () => {
         changeset([{ type: 'position', id: 'n_ui', position: { x: 24, y: 24 }, dragging: false }]),
       );
     });
+
     const moves = sent.filter((seenState) => seenState.command.type === 'moveNodes');
 
     expect(moves).toHaveLength(1);
@@ -110,6 +113,7 @@ describe('sheet controller: drag state written synchronously', () => {
         changeset([{ type: 'position', id: 'n_ui', position: { x: 12, y: 0 }, dragging: false }]),
       );
     });
+
     const moves = sent.filter((seenState) => seenState.command.type === 'moveNodes');
 
     expect(moves).toHaveLength(1);

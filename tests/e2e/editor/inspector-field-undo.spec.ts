@@ -23,6 +23,7 @@ import {
 } from './support';
 
 test.use({ locale: 'en-US' });
+
 test.beforeEach(({ page }) => {
   recordDialogs(page);
 });

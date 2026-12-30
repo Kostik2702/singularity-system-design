@@ -23,6 +23,7 @@ vi.mock('@/ui/components/icon/icon', async (importOriginal) => {
     },
   };
 });
+
 vi.mock('./flow-edge', async (importOriginal) => {
   const original = await importOriginal<typeof import('./flow-edge')>();
 
@@ -35,6 +36,7 @@ vi.mock('./flow-edge', async (importOriginal) => {
     },
   };
 });
+
 vi.mock('./self-loop-edge', async (importOriginal) => {
   const original = await importOriginal<typeof import('./self-loop-edge')>();
 
@@ -47,6 +49,7 @@ vi.mock('./self-loop-edge', async (importOriginal) => {
     },
   };
 });
+
 vi.mock('./edge-label', async (importOriginal) => {
   const original = await importOriginal<typeof import('./edge-label')>();
 
@@ -78,6 +81,7 @@ async function mountBig(): Promise<EditorStore> {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
+
   expect(screen.getAllByTestId('canvas-node')).toHaveLength(NODES);
   expect(screen.getAllByTestId('canvas-edge')).toHaveLength(EDGES);
 

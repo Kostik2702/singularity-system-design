@@ -116,6 +116,7 @@ const met = {
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -398,6 +399,7 @@ function clickRow(run: QueueRun, step: number) {
 function createSecond(run: QueueRun) {
   run.trace.push('create');
   met.createdInQueue += 1;
+
   void run.world.session.create('More').then((result) => {
     check(run, !result.ok && result.error === null, 'a second creation runs in the queue');
   });
@@ -1640,6 +1642,7 @@ function confirmByKey(run: OperationRun, { label, start }: Operation) {
   }
 
   run.pending += 1;
+
   void start().then((result) => {
     run.pending -= 1;
     run.trace.push(`${label}: ${result.ok}`);
@@ -1696,6 +1699,7 @@ function createByKey(run: OperationRun) {
         run.isCreating = false;
       }),
   });
+
   run.isCreating = true;
 }
 

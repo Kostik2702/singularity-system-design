@@ -17,6 +17,7 @@ beforeAll(async () => {
   await ensureContractsNamespace();
   Element.prototype.scrollIntoView = vi.fn();
 });
+
 afterEach(cleanup);
 
 const SAMPLE = 'application/json';
@@ -59,6 +60,7 @@ async function showContracts() {
   await act(async () => {
     await world.open().contracts.enter();
   });
+
   const { store, persistence } = world.open();
 
   render(

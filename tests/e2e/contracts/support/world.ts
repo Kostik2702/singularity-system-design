@@ -350,6 +350,7 @@ export async function clickEdge(
         requestAnimationFrame(frame);
       }),
   );
+
   await line.click({ force: true, modifiers: modifier ? [modifier] : [] });
 }
 

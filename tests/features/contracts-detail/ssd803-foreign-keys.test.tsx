@@ -47,6 +47,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

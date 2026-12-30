@@ -187,6 +187,7 @@ describe('S-5: no message', () => {
       expect(await stage.world.get(SCHEMA_A.file)).toBe(content);
     }
   });
+
   it('the removal of a.json fails', async () => {
     const stage = await start();
 
@@ -234,6 +235,7 @@ describe('S-8: the name to give back and the title of the owner', () => {
     await stage.remove(SCHEMA_A.id);
     expect(stage.notice()).toEqual(kept('schemas/sub/b.json'));
   });
+
   it.each([
     ['blank in project.json after the opening', '   ', 'b'],
     ['renamed in project.json after the opening', 'Новое', 'Новое'],

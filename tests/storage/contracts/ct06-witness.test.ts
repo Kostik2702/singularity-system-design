@@ -138,6 +138,7 @@ describe('K6.8 Unicode normalisation on the real disk', () => {
     expect(after.kind).toBe(before.kind);
     expect(await fs.readFile(contractsPath, 'utf8')).toBe(contractsText(id));
   });
+
   it('control: the probe of the NFC and NFD names tells what the disk does (macOS default: one name)', async () => {
     const world = await createWorld('disk');
 

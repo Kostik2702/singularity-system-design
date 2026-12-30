@@ -299,6 +299,7 @@ describe('the area of the yellow bars (SSD-914)', () => {
     ) {
       return { top: this.getAttribute('data-testid') === 'warning-bars' ? 100 : 400 } as DOMRect;
     });
+
     Object.defineProperty(area(), 'scrollTop', { configurable: true, writable: true, value: 0 });
   };
 

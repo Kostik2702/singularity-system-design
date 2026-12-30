@@ -164,6 +164,7 @@ for (const kind of ['memory', 'disk'] as const) {
         unwrap(await loadContracts({ adapter: world.adapter, project: after }, live)).kind,
       ).toBe('ours');
     });
+
     it('RA1b entries a.json + a: C belongs to a.json; deleting "a" keeps it', async () => {
       const world = await createWorld(kind);
       const project = await projectWith(world, ['schemas/a.json', 'schemas/a']);
@@ -189,6 +190,7 @@ for (const kind of ['memory', 'disk'] as const) {
         unwrap(await loadContracts({ adapter: world.adapter, project: after }, live)).kind,
       ).toBe('ours');
     });
+
     it('RA4 control: the only schema a.json, its C is removed with it', async () => {
       const world = await createWorld(kind);
       const project = await projectWith(world, ['schemas/a.json']);
@@ -207,6 +209,7 @@ for (const kind of ['memory', 'disk'] as const) {
       );
       expect(await listNames(world)).toEqual([]);
     });
+
     it('RA5 control: a neighbour "b" that does not share the path does not keep a.contracts.json', async () => {
       const world = await createWorld(kind);
       const project = await projectWith(world, ['schemas/a.json', 'schemas/b']);
@@ -259,6 +262,7 @@ describe('[disk APFS] (A/E) deleteSchema by the NFC + case key', () => {
       'ours',
     );
   });
+
   it('RA3 entries café.json (NFC) + café (NFD): both refused while paired (SSD-509), deleting the NFC one keeps the C of the NFD one', async () => {
     const world = await createWorld('disk');
     const project = await projectWith(world, [`schemas/${NFC}.json`, `schemas/${NFD}`]);
@@ -358,6 +362,7 @@ describe('[disk APFS] (E) openProject', () => {
     expect(await fs.readFile(contractsPath, 'utf8')).toBe(contractsText(id));
     await expectNameKeepsAtOpen(world.adapter, world.dir, contractsPath);
   });
+
   it('RE3 C of a non-ASCII schema that is not in the project (no entry, no S) stays', async () => {
     const world = await createWorld('disk');
 
@@ -373,6 +378,7 @@ describe('[disk APFS] (E) openProject', () => {
 
     expect(await fs.readFile(contractsPath, 'utf8')).toBe(contractsText('sch_gone'));
   });
+
   it('RE4 condition 4: S file "café.json" on disk in NFD (no entry), C named NFC -> kept', async () => {
     const world = await createWorld('disk');
 
@@ -382,6 +388,7 @@ describe('[disk APFS] (E) openProject', () => {
     unwrap(await openProject(world.adapter, world.dir));
     expect(await has(world, `${NFC}.contracts.json`)).toBe(true);
   });
+
   it('RE5 condition 4 by entry: entry points at "schemas/café.json" (NFD) while C is NFC "café.contracts.json" of another id -> kept', async () => {
     const world = await createWorld('disk');
 
@@ -472,6 +479,7 @@ for (const kind of ['memory', 'disk'] as const) {
           .kind,
       ).toBe('ours');
     });
+
     it('RN2 delete the nested one: the top-level C stays', async () => {
       const world = await createWorld(kind);
       let project = await projectWith(world, ['schemas/sub/orders']);
@@ -638,6 +646,7 @@ describe('(C/F) saveContracts with a file that appeared', () => {
         .kind,
     ).toBe('ours');
   });
+
   it('RC5 boundary formatVersion 1 with the same owner as leftover -> copy (SSD-804), then written', async () => {
     const { world, project, firstId } = await setup();
 
@@ -661,6 +670,7 @@ describe('(C/F) saveContracts with a file that appeared', () => {
         .kind,
     ).toBe('ours');
   });
+
   it('RC6 setAsideContracts still refuses a newer file (no copy, no write)', async () => {
     const { world, project, firstId } = await setup();
 

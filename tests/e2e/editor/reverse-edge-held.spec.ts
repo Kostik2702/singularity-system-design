@@ -182,10 +182,12 @@ test.describe('SSD-770: кнопки истории, пока разворот �
 
     expect(isReached, 'Tab дошёл до «Отменить»').toBe(true);
     await expectHeld(visibleUndoButton(page));
+
     // The focus must not leave the button while it waits or after.
     await visibleUndoButton(page).evaluate((element) => {
       element.addEventListener('blur', () => element.setAttribute('data-blurred', ''));
     });
+
     await expect(edgeLabelOf(page)).toHaveAttribute('aria-label', BACKWARD, { timeout: 20_000 });
     await expectFree(visibleUndoButton(page));
     expect(await focused(visibleUndoButton(page))).toBe(true);
@@ -209,6 +211,7 @@ test.describe('SSD-770: кнопки истории, пока разворот �
       await gate;
       await route.abort();
     });
+
     await openWithSteps(page);
     await reverseButton(page).click();
     await expectHeld(visibleUndoButton(page));

@@ -14,6 +14,7 @@ const SCHEMAS = [entry('sch_a', 'Alpha'), entry('sch_b', 'Beta')];
 beforeAll(async () => {
   await initI18n('en');
 });
+
 afterEach(cleanup);
 
 /** "+", a name and Enter: the write of the new schema is answered by the test. */

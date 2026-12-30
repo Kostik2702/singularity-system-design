@@ -14,6 +14,7 @@ import { SessionView } from './session-view';
 vi.mock('./contracts-branch', () => {
   throw new Error('chunk failed');
 });
+
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();
 

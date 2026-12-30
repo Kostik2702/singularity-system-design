@@ -837,6 +837,7 @@ describe('a proxy that throws, as a whole part, contract or value', () => {
       expect(() => {
         code = answer(store, argument);
       }).not.toThrow();
+
       expect(['invalid_path', 'contract_not_found']).toContain(code);
       expect(store.getState()).toBe(state);
     });
@@ -869,6 +870,7 @@ describe('a list with a hole, at its end too', () => {
         refused(storeWith(), command(value));
       }
     });
+
     it.each(INTO)('with null instead, in %s, is taken and read back', (_role, command, index) => {
       const store = storeWith();
 

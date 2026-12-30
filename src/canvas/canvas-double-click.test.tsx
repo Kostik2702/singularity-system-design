@@ -15,6 +15,7 @@ vi.mock('@xyflow/react', async (importOriginal) => {
 });
 
 beforeAll(() => initI18n('en'));
+
 afterEach(() => {
   cleanup();
   flow.props = null;

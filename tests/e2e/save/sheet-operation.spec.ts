@@ -45,6 +45,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => errors.push(String(error)));
   await heldDisk(page);
 });
+
 test.afterEach(() => expect(errors).toEqual([]));
 
 type Thing = 'node' | 'link';
@@ -332,6 +333,7 @@ test.describe('S-6: лист, пока пишется имя Y', () => {
     await release(page);
     await expect(closed(page)).toHaveCount(0);
   });
+
   test('держали связь и отпустили на Beta: после отпускания живой', async ({ page }) => {
     await createWorld(page);
     const on = await grab(page, 'link');
@@ -345,6 +347,7 @@ test.describe('S-6: лист, пока пишется имя Y', () => {
     await expect(closed(page)).toHaveCount(0);
     await release(page);
   });
+
   test('держали пустое место и отпустили: после отпускания закрыт', async ({ page }) => {
     await createWorld(page);
     const at = await emptySpot(page);
@@ -360,6 +363,7 @@ test.describe('S-6: лист, пока пишется имя Y', () => {
     await release(page);
     await expect(closed(page)).toHaveCount(0);
   });
+
   test('держат кнопку на списке схем: закрыт', async ({ page }) => {
     await createWorld(page);
     const row = (await schemaItem(page, FLOW_THREE).boundingBox())!;

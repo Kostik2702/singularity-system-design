@@ -120,6 +120,7 @@ describe.each(KINDS)('SSD-796 and a loss: the entry of Y names x.json: %s', (kin
     expect(await seat.world.get(SCHEMA_X.file)).toBe(textX);
     await seat.world.healthy();
   });
+
   it.each([true, false])('Y is open without edits (y.json there: %s)', async (isThere) => {
     const seat = await sit(kind);
 
@@ -134,6 +135,7 @@ describe.each(KINDS)('SSD-796 and a loss: the entry of Y names x.json: %s', (kin
     expect(await seat.world.get(SCHEMA_X.file)).toBe(textX);
     await seat.world.healthy();
   });
+
   it.each([true, false])('Y is open with edits (y.json there: %s)', async (isThere) => {
     const seat = await sit(kind);
 
@@ -337,6 +339,7 @@ describe('a walk of two programs: after every write the list is that of project.
     expect(met.left).toBeGreaterThan(50);
     expect(met.away).toBeGreaterThan(10);
   });
+
   const random = (seed: number) => () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
 
@@ -478,6 +481,7 @@ describe('S-34 nothing is lost: the calls are those made before the ticket (take
 
   it('has a list for every action', () =>
     expect(Object.keys(REFERENCE)).toEqual(Object.keys(ACTS)));
+
   it.each(Object.keys(ACTS))('%s', async (label) => {
     const seat = await sit();
 

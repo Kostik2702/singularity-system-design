@@ -87,6 +87,7 @@ export async function timeTo(
       document.addEventListener('click', start, { capture: true, once: true });
     });
   }, target);
+
   await startLongTasks(page);
   const baseline = await busyMs(cdp);
 

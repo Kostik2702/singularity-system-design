@@ -223,6 +223,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       void result?.then(() => {
         isSettled = true;
       });
+
       await nextTask();
       expect(isSettled).toBe(false);
 

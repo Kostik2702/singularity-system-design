@@ -131,6 +131,7 @@ describe('CodeBlock', () => {
             }),
         },
       });
+
       const view = render(<CodeBlock caption="Body" code="payload" {...labels} />);
 
       await press();

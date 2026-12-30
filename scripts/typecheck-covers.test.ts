@@ -52,6 +52,7 @@ describe('findUncheckedFiles', () => {
       await writeFile(path.join(root, file), text);
     }
   });
+
   afterAll(async () => {
     await rm(root, { recursive: true, force: true });
   });

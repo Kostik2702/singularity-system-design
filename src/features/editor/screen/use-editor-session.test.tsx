@@ -93,6 +93,7 @@ describe('closing the window during an operation of the project', () => {
     act(() => {
       void hook.result.current.rename(ids[0]!, 'Gamma');
     });
+
     await manifest.reached; // the schema file is written, the manifest is not
     const close = requestClose();
 
@@ -118,6 +119,7 @@ describe('closing the window during an operation of the project', () => {
     act(() => {
       void hook.result.current.create('Gamma');
     });
+
     await manifest.reached;
     const close = requestClose();
 
@@ -139,6 +141,7 @@ describe('closing the window during an operation of the project', () => {
     act(() => {
       void hook.result.current.remove(ids[1]!);
     });
+
     await manifest.reached;
     const close = requestClose();
 
@@ -161,15 +164,18 @@ describe('closing the window during an operation of the project', () => {
     act(() => {
       void hook.result.current.create('Gamma');
     });
+
     const close = requestClose();
 
     await manifest.reached;
     await drainInAct();
     expect(close.settled()).toBe(false);
+
     await act(async () => {
       manifest.release();
       await close.result;
     });
+
     expect(close.settled()).toBe(true);
   });
 
@@ -181,6 +187,7 @@ describe('closing the window during an operation of the project', () => {
     act(() => {
       void hook.result.current.rename(ids[0]!, 'Gamma');
     });
+
     const close = requestClose();
 
     await act(async () => {
@@ -211,6 +218,7 @@ describe('a failed operation, as the close guard of the window sees it', () => {
     act(() => {
       void hook.result.current.rename(ids[0]!, 'Gamma');
     });
+
     await waitFor(() => expect(hook.result.current.notice?.kind).toBe('rename'));
     const first = hook.result.current.unsavedWork.operationError();
 
@@ -219,9 +227,11 @@ describe('a failed operation, as the close guard of the window sees it', () => {
 
     vi.restoreAllMocks();
     storage.failOn('writeText');
+
     act(() => {
       void hook.result.current.remove(ids[1]!);
     });
+
     await waitFor(() => expect(hook.result.current.notice?.kind).toBe('delete'));
     const second = hook.result.current.unsavedWork.operationError();
 
@@ -253,6 +263,7 @@ describe('closing the window after the screen has gone', () => {
       manifest.release();
       await close.result;
     });
+
     expect(persistence.hasUnsavedChanges()).toBe(false);
     expect(hook.result.current.unsavedWork.hasUnsavedChanges()).toBe(false);
   });
@@ -283,6 +294,7 @@ describe('a new session of the same project while the closed one is still writin
 
     await file.reached;
     await drainInAct();
+
     await act(async () => {
       file.release();
     });
@@ -318,6 +330,7 @@ describe('a new session of the same project while the closed one is still writin
     await act(async () => {
       file.release();
     });
+
     const loaded = await loading;
 
     if (!loaded.ok) {

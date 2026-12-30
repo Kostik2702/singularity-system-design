@@ -60,6 +60,7 @@ async function returned(page: Page) {
   const rest = raw.schemas.filter((schema) => !paths.schemaPath.endsWith(schema.file));
 
   expect(rest).toHaveLength(raw.schemas.length - 1);
+
   await page.evaluate(
     async ([path, text, gone]) => {
       await window.__SSD_TEST__!.putFile(path, text);
@@ -70,6 +71,7 @@ async function returned(page: Page) {
     },
     [manifest, JSON.stringify({ ...raw, schemas: rest }), contractsPath] as const,
   );
+
   expect(await isFileLive(page, contractsPath)).toBe(false);
   expect(await isFileLive(page, paths.schemaPath)).toBe(true);
 

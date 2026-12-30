@@ -12,6 +12,7 @@ const RUNS = Number(process.env.RUNS ?? 40);
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
+
 afterEach(() => {
   vi.restoreAllMocks();
 });

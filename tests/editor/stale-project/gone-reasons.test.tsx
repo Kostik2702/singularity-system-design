@@ -43,9 +43,11 @@ import {
 import type { Room } from './gone-room';
 
 beforeAll(() => stubSheetDom());
+
 afterAll(() => {
   vi.unstubAllGlobals();
 });
+
 afterEach(shut);
 
 const [nameX, nameY, nameZ, nameV] = [SCHEMA_X.name, SCHEMA_Y.name, SCHEMA_Z.name, SCHEMA_V.name];
@@ -262,6 +264,7 @@ describe('S-21 every other refusal keeps its words', () => {
     );
     expect(refusal()).not.toMatch(/папка/);
   });
+
   it('«Начать заново»: x.json was replaced by the file of another schema', async () => {
     const { world, user } = await missing();
 
@@ -275,6 +278,7 @@ describe('S-21 every other refusal keeps its words', () => {
     );
     expect(await world.snap()).toEqual(before);
   });
+
   it('«Начать заново»: the folder cannot be written', async () => {
     const { world, tap, user } = await missing();
 
@@ -426,6 +430,7 @@ describe('S-23 the folder holds another project: nobody is lost', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await treeOf(room.world.inner, room.world.dir)).toEqual(theirs);
   });
+
   it('the person confirms «Начать заново»', async () => {
     const { world, user } = await enter({
       seeds: XYZ,

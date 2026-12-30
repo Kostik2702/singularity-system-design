@@ -79,6 +79,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => errors.push(String(error)));
   await heldDisk(page);
 });
+
 test.afterEach(() => expect(errors).toEqual([]));
 
 const SHEETS = 'writeText .*/schemas/';
@@ -755,6 +756,7 @@ test('G-32: удаляется B, Enter в поле имени A: имя зап�
   expect([await writesOf(page, file), await openName(page)]).toEqual([1, DIAGRAM_X]);
   await expect(alertOf(page)).toHaveCount(0);
 });
+
 test('G-32: удаляется B, имя A, затем строка A: имя записано, потом открыта A', async ({
   page,
 }) => {
@@ -766,6 +768,7 @@ test('G-32: удаляется B, имя A, затем строка A: имя з
   await expect.poll(() => openName(page)).toBe(OTHER_DIAGRAM_ONE);
   expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, 'Нов', DIAGRAM_FOUR]);
 });
+
 test('G-32: удаляется B, имя A, «К проектам»: уход последним', async ({ page }) => {
   await deletingSchemaB(page);
   await enterName(page, OTHER_DIAGRAM_ONE);
@@ -775,6 +778,7 @@ test('G-32: удаляется B, имя A, «К проектам»: уход п
   await expect(byTestId(page, 'project-row')).toHaveCount(1, { timeout: 15_000 });
   expect(await onDisk(page)).toEqual(['Нов', DIAGRAM_X, DIAGRAM_FOUR]);
 });
+
 test('G-34: удаляется B, Enter в поле новой схемы: поле и имя на месте, следующий Enter создаёт одну', async ({
   page,
 }) => {

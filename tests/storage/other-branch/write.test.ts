@@ -266,6 +266,7 @@ describe('S-22 the calls of one write', () => {
       ...WRITES,
     ]);
   });
+
   it('over the own contracts, the first write and the next one: five', async () => {
     const { world, one, base } = await createStage('memory', theirs(SCHEMA_M.id));
 

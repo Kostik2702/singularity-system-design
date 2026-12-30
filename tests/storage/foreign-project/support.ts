@@ -55,6 +55,7 @@ export async function rootOf(kind: Kind): Promise<{ inner: StorageAdapter; root:
   return { inner: new NodeFsAdapter(), root };
 }
 
+/** Path to bytes as latin-1 text; a folder is its path with "/" at the end and an empty text. */
 export async function treeOf(inner: StorageAdapter, dir: string): Promise<FileTexts> {
   const out: FileTexts = {};
   const walk = async (at: string, prefix: string): Promise<void> => {

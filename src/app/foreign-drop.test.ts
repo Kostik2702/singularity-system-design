@@ -16,6 +16,7 @@ let added: [string, EventListener, boolean | AddEventListenerOptions | undefined
 beforeAll(async () => {
   await initI18n('en');
 });
+
 beforeEach(() => {
   added = [];
   const add = window.addEventListener.bind(window) as typeof window.addEventListener;
@@ -30,6 +31,7 @@ beforeEach(() => {
     },
   );
 });
+
 afterEach(() => {
   for (const [type, listener, options] of added) {
     window.removeEventListener(type, listener, options);
@@ -176,6 +178,7 @@ describe('S-8 what is dropped and where decides', () => {
       seen.push(data.dropEffect);
       data.dropEffect = 'copy';
     });
+
     const on = sheet.querySelector('b')!;
 
     expect(send(on, 'dragover', ['application/x-ssd-node-type'])).toEqual({
@@ -323,6 +326,7 @@ describe('S-13 main.tsx installs the guard everywhere, before the first drawing'
     seen.atRender = null;
     put('<div id="root"></div>');
     vi.doMock('./App', () => ({ App: () => null }));
+
     vi.doMock('react-dom/client', () => ({
       createRoot: () => ({
         render: () => {
@@ -331,6 +335,7 @@ describe('S-13 main.tsx installs the guard everywhere, before the first drawing'
       }),
     }));
   });
+
   afterAll(() => {
     vi.doUnmock('./App');
     vi.doUnmock('react-dom/client');

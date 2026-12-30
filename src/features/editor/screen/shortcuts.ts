@@ -168,6 +168,7 @@ export function useEditorShortcuts(handlers: Partial<Record<ShortcutAction, () =
   useEffect(() => {
     latest.current = handlers;
   });
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const action = shortcutFor(event);

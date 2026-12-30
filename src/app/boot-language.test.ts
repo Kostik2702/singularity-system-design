@@ -9,9 +9,11 @@ afterEach(() => {
 describe('boot: файл перевода не загрузился', () => {
   it('завершается на английском, настройка остаётся', async () => {
     vi.resetModules();
+
     vi.doMock('@/i18n/locales/ru.json', () => {
       throw new Error('404');
     });
+
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { boot } = await import('./boot');
     const { i18n } = await import('@/i18n');

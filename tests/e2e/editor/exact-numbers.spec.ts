@@ -159,12 +159,14 @@ let problems: string[];
 test.beforeEach(({ page }) => {
   problems = [];
   page.on('pageerror', (error) => problems.push(String(error)));
+
   page.on('console', (message) => {
     if (message.type() === 'error') {
       problems.push(message.text());
     }
   });
 });
+
 test.afterEach(() => {
   expect(problems).toEqual([]);
 });

@@ -170,6 +170,7 @@ test('S-20 чтение: переход к следующему контракт
       noise.push(message.text());
     }
   });
+
   await openContracts(page, [
     createHttpEntry('c1', { query: fields('p:nA p:nB q:nD') }),
     createHttpEntry('c2', { query: fields('p:nE p:nF') }),

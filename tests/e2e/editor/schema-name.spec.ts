@@ -57,6 +57,7 @@ async function watchCreationTime(page: Page): Promise<void> {
           once: true,
         },
       );
+
       const observer = new MutationObserver(() => {
         const isShown = [
           ...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]'),
@@ -88,6 +89,7 @@ async function watchWriteTime(page: Page): Promise<void> {
     const testWindow = window as unknown as { __timing: { start: number; end: number } };
 
     testWindow.__timing = { start: 0, end: 0 };
+
     document.addEventListener(
       'keydown',
       () => {
@@ -98,6 +100,7 @@ async function watchWriteTime(page: Page): Promise<void> {
         once: true,
       },
     );
+
     const observer = new MutationObserver(() => {
       const isShown = [
         ...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]'),
@@ -119,6 +122,7 @@ async function watchEarlyOpening(page: Page): Promise<void> {
 
     testWindow.__up = false;
     testWindow.__early = false;
+
     new MutationObserver(() => {
       const isOpened = [
         ...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]'),
@@ -946,6 +950,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await startWithSecond(page);
     await byTestId(page, 'create-schema').click();
     await field(page).fill('Новая');
+
     // In one task: the pointerup of the previous click is still queued, then a press on the row and the blur of the
     // field.
     await page.evaluate(() => {
@@ -953,6 +958,7 @@ test.describe('SSD-382 запись кончается между нажатие
 
       testWindow.__up = false;
       testWindow.__early = false;
+
       new MutationObserver(() => {
         const isOpened = [
           ...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]'),
@@ -965,6 +971,7 @@ test.describe('SSD-382 запись кончается между нажатие
           testWindow.__early = true;
         }
       }).observe(document.body, { subtree: true, childList: true, attributes: true });
+
       const row = [...document.querySelectorAll('[data-testid="schema-item"]')].find((element) =>
         (element.textContent ?? '').includes('Схема 1'),
       );
@@ -973,12 +980,15 @@ test.describe('SSD-382 запись кончается между нажатие
       row?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       (document.activeElement as HTMLElement | null)?.blur();
     });
+
     await expect(item(page, 'Новая')).toHaveCount(1);
     await expect(item(page, 'Бэ')).toHaveAttribute('data-active', 'true');
+
     await page.evaluate(() => {
       (window as unknown as { __up: boolean }).__up = true;
       document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
     });
+
     await expect(item(page, 'Новая')).toHaveAttribute('data-active', 'true');
     expect(await page.evaluate(() => (window as unknown as { __early: boolean }).__early)).toBe(
       false,
@@ -1070,9 +1080,11 @@ test.describe('SSD-382 запись кончается между нажатие
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
+
     await page.evaluate(() => {
       (window as unknown as { __up: boolean }).__up = true;
     });
+
     await page.mouse.up();
     await expect(item(page, FIRST)).toHaveAttribute('data-active', 'true');
     await expect(item(page, 'Новая')).toHaveCount(1);

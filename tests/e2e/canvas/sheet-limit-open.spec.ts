@@ -42,6 +42,7 @@ test('S-10 места прежние, «Сохранено», файл байт 
     dialogs.push(dialog.type());
     void dialog.accept();
   });
+
   await openSheet(page, old);
   await expect(byTestId(page, 'autosave-switch')).toHaveAttribute('aria-checked', 'true');
   await longerThanAutosave(page);

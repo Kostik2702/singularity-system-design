@@ -44,6 +44,7 @@ describe('useChangeProjectsFolder', () => {
     await act(async () => {
       hasFailed = await result.current.change();
     });
+
     expect(updateSettings).toHaveBeenCalledExactlyOnceWith({ projectsRoot: '/other' });
     expect(hasFailed).toBe(false);
     expect(result.current.hasFailed).toBe(false);
@@ -55,6 +56,7 @@ describe('useChangeProjectsFolder', () => {
     await act(async () => {
       expect(await result.current.change()).toBe(false);
     });
+
     expect(pickDirectory).toHaveBeenCalledOnce();
     expect(updateSettings).not.toHaveBeenCalled();
     expect(result.current.hasFailed).toBe(false);
@@ -66,6 +68,7 @@ describe('useChangeProjectsFolder', () => {
     await act(async () => {
       expect(await result.current.change()).toBe(false);
     });
+
     expect(updateSettings).not.toHaveBeenCalled();
     expect(result.current.hasFailed).toBe(false);
   });
@@ -76,6 +79,7 @@ describe('useChangeProjectsFolder', () => {
     await act(async () => {
       expect(await result.current.change()).toBe(true);
     });
+
     expect(updateSettings).toHaveBeenCalledOnce();
     expect(result.current.hasFailed).toBe(true);
   });
@@ -86,11 +90,14 @@ describe('useChangeProjectsFolder', () => {
     await act(async () => {
       await result.current.change();
     });
+
     expect(result.current.hasFailed).toBe(true);
     pickDirectory.mockResolvedValueOnce(null);
+
     await act(async () => {
       await result.current.change();
     });
+
     expect(result.current.hasFailed).toBe(false);
   });
 });

@@ -13,6 +13,7 @@ export function dropEntries(world: World, ...gone: Seed[]): Promise<void> {
 
 export async function swapSchemaFiles(world: World) {
   await world.swap(SCHEMA_A.file, SCHEMA_B.file);
+
   await world.edit((all) =>
     all.map((entry) => {
       if (entry.id === SCHEMA_A.id) {

@@ -39,9 +39,11 @@ describe('useUnsavedWorkRegistry', () => {
     act(() => result.current.setUnsavedWork(null));
     expect(result.current.getDeparting().size).toBe(1);
     final.open();
+
     await act(async () => {
       await Promise.all(result.current.getDeparting());
     });
+
     await act(async () => {});
     expect(result.current.getDeparting().size).toBe(0);
   });
@@ -51,10 +53,12 @@ describe('useUnsavedWorkRegistry', () => {
     const error = new Error('disk full');
 
     act(() => result.current.setUnsavedWork(failedWork({ error })));
+
     await act(async () => {
       result.current.setUnsavedWork(null);
       await Promise.all(result.current.getDeparting());
     });
+
     expect(result.current.leftover).toEqual({ error });
     act(() => result.current.dismissLeftover());
     expect(result.current.leftover).toBeNull();
@@ -67,10 +71,12 @@ describe('useUnsavedWorkRegistry', () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
 
     act(() => result.current.setUnsavedWork(work));
+
     await act(async () => {
       result.current.setUnsavedWork(null);
       await Promise.all(result.current.getDeparting());
     });
+
     expect(result.current.leftover).toBeNull();
   });
 
@@ -83,9 +89,11 @@ describe('useUnsavedWorkRegistry', () => {
     act(() => result.current.setUnsavedWork(null));
     act(() => result.current.setUnsavedWork(work));
     final.open();
+
     await act(async () => {
       await Promise.all(result.current.getDeparting());
     });
+
     expect(result.current.leftover).toBeNull();
   });
 
@@ -116,9 +124,11 @@ describe('useUnsavedWorkRegistry', () => {
       }),
     );
     act(() => result.current.setUnsavedWork(null));
+
     await act(async () => {
       await Promise.all(result.current.getDeparting());
     });
+
     expect(result.current.leftover).toEqual({ error: sheet });
   });
 });

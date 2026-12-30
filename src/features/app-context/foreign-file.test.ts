@@ -66,6 +66,7 @@ function contractsOf(id: string): string {
 beforeAll(async () => {
   await initI18n('ru');
 });
+
 afterAll(async () => {
   await setLanguage('ru');
 });
@@ -231,9 +232,11 @@ describe('a file of a deleted schema that was kept (SSD-790)', () => {
     const stage = await createStage();
 
     await stage.put('orders.json', await stage.text('payments.json'));
+
     await stage.manifest((json) => {
       json.schemas[1]!.file = 'schemas/sub/payments.json';
     });
+
     await stage.storage.inner.mkdir(stage.path('sub'));
     await stage.put('sub/payments.json', await stage.text('payments.json'));
 
@@ -244,17 +247,21 @@ describe('a file of a deleted schema that was kept (SSD-790)', () => {
     const stage = await createStage();
 
     await stage.put('orders.json', await stage.text('payments.json'));
+
     await stage.manifest((json) => {
       json.schemas[1]!.name = 'Renamed';
     });
+
     expect((await remove(stage))[0]?.owner).toBe('Renamed');
 
     const blank = await createStage();
 
     await blank.put('orders.json', await blank.text('payments.json'));
+
     await blank.manifest((json) => {
       json.schemas[1]!.name = '  ';
     });
+
     expect((await remove(blank))[0]?.owner).toBe('payments');
   });
 
@@ -277,6 +284,7 @@ describe('a file of a deleted schema that was kept (SSD-790)', () => {
       'the file of the record of its owner',
       async (stage) => {
         await stage.put('orders.json', await stage.text('payments.json'));
+
         await stage.manifest((json) => {
           json.schemas.shift();
           json.schemas[0]!.file = 'schemas/orders.json';

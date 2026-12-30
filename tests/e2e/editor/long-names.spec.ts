@@ -346,6 +346,7 @@ test('кр.4: title у обрезанных строк проекта и схе�
 
 test.describe('экспорт', () => {
   test.use({ locale: 'ru-RU' });
+
   test('кр.6: экспорт SVG и PNG: две строки, внутри рамки', async ({ page }) => {
     await open(page, { project: 'P', schema: 'S', viewportSize: { width: 1440, height: 900 } });
 

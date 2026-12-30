@@ -16,6 +16,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/');
   initI18n('en');
 });
+
 afterEach(cleanup);
 
 interface Options {

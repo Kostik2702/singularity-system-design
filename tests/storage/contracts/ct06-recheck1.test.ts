@@ -19,7 +19,8 @@ import { FIRST_DAY, LATER_DAY, clockAt } from '@/storage/testing/clock';
 import { unwrap } from '@/storage/testing/results';
 import { foldsNames, mustFold } from './fs-folds';
 import { expectNameKeepsAtDelete, expectNameKeepsAtOpen } from './held-by-name';
-import { createProjectWithEntries, writeSchemaFile } from './folder-world';
+import { writeSchemaFile } from './folder-world';
+import { createProjectWithFiles } from './support';
 
 const STAMP = '20261218T102030Z';
 
@@ -78,7 +79,7 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
   for (const kind of ['memory', 'disk'] as const) {
     it(`[${kind}] R-A1 delete "schemas/foo", live "schemas/foo.json": foo.contracts.json stays, still ours`, async () => {
       const world = await createWorld(kind);
-      const project = await createProjectWithEntries(world, ['schemas/foo', 'schemas/foo.json']);
+      const project = await createProjectWithFiles(world, ['schemas/foo', 'schemas/foo.json']);
       const live = project.manifest.schemas[1]!.id;
 
       await writeSchemaFile(world, 'foo.contracts.json', contractsText(live));
@@ -101,12 +102,10 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
         unwrap(await loadContracts({ adapter: world.adapter, project: after }, live)).kind,
       ).toBe('ours');
     });
+
     it(`[${kind}] R-A1n control: delete "schemas/foo.json" with no other holder removes its C`, async () => {
       const world = await createWorld(kind);
-      const project = await createProjectWithEntries(world, [
-        'schemas/foo.json',
-        'schemas/bar.json',
-      ]);
+      const project = await createProjectWithFiles(world, ['schemas/foo.json', 'schemas/bar.json']);
 
       await writeSchemaFile(
         world,
@@ -126,7 +125,7 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
 
   it('[memory] R-A2 case: live "schemas/FOO.json", delete "schemas/foo" -> foo.contracts.json stays', async () => {
     const world = await createWorld('memory');
-    const project = await createProjectWithEntries(world, ['schemas/foo', 'schemas/FOO.json']);
+    const project = await createProjectWithFiles(world, ['schemas/foo', 'schemas/FOO.json']);
 
     await writeSchemaFile(
       world,
@@ -148,12 +147,10 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
     );
     expect((await names(world)).includes('foo.contracts.json')).toBe(true);
   });
+
   it('[memory] R-A3 Unicode: live NFC "schemas/café.json", delete NFD "schemas/café" -> NFD C stays', async () => {
     const world = await createWorld('memory');
-    const project = await createProjectWithEntries(world, [
-      `schemas/${NFD}`,
-      `schemas/${NFC}.json`,
-    ]);
+    const project = await createProjectWithFiles(world, [`schemas/${NFD}`, `schemas/${NFC}.json`]);
 
     await writeSchemaFile(
       world,
@@ -187,7 +184,7 @@ describe('R-E the open leaves C under any spelling of the name (E)', () => {
     it(`[${kind}] R-E1 entry NFC, C written with an NFD name: ours before and after open (absent where the names differ), never removed`, async () => {
       const world = await createWorld(kind);
       const isFolding = await foldsNames(world.adapter, world.schemas, CAFE);
-      const project = await createProjectWithEntries(world, [`schemas/${NFC}.json`]);
+      const project = await createProjectWithFiles(world, [`schemas/${NFC}.json`]);
       const id = project.manifest.schemas[0]!.id;
 
       await writeSchemaFile(world, `${NFD}.contracts.json`, contractsText(id));
@@ -216,9 +213,10 @@ describe('R-E the open leaves C under any spelling of the name (E)', () => {
       await mustFold(world.schemas, ...CAFE),
     );
   });
+
   it('[memory] R-E2 entry NFC, file C named NFD (distinct strings in memory): kept', async () => {
     const world = await createWorld('memory');
-    const project = await createProjectWithEntries(world, [`schemas/${NFC}.json`]);
+    const project = await createProjectWithFiles(world, [`schemas/${NFC}.json`]);
 
     await writeSchemaFile(
       world,
@@ -237,7 +235,7 @@ describe('R-E the open leaves C under any spelling of the name (E)', () => {
   for (const kind of ['memory', 'disk'] as const) {
     it(`[${kind}] R-E2n an NFD-named C with no live entry stays too (SSD-804)`, async () => {
       const world = await createWorld(kind);
-      const project = await createProjectWithEntries(world, ['schemas/live.json']);
+      const project = await createProjectWithFiles(world, ['schemas/live.json']);
 
       await writeSchemaFile(world, `${NFD}.contracts.json`, contractsText('gone-id'));
       await writeSchemaFile(
@@ -265,7 +263,7 @@ describe('R-D createSchema never takes a name whose C a live entry holds (D)', (
   for (const held of ['schemas/orders', 'schemas/ORDERS']) {
     it(`R-D1 entry "${held}" -> new "Orders" is not schemas/orders.json`, async () => {
       const world = await createWorld('memory');
-      let project = await createProjectWithEntries(world, [held]);
+      let project = await createProjectWithFiles(world, [held]);
 
       project = unwrap(
         await createSchema({ adapter: world.adapter, project }, 'Orders', clockAt(LATER_DAY)),
@@ -276,7 +274,7 @@ describe('R-D createSchema never takes a name whose C a live entry holds (D)', (
 
   it('R-D1n control: unrelated entry -> new "Orders" is schemas/orders.json', async () => {
     const world = await createWorld('memory');
-    let project = await createProjectWithEntries(world, ['schemas/billing.json']);
+    let project = await createProjectWithFiles(world, ['schemas/billing.json']);
 
     project = unwrap(
       await createSchema({ adapter: world.adapter, project }, 'Orders', clockAt(LATER_DAY)),
@@ -405,6 +403,7 @@ describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(
       (await inner.list('/w/p/schemas')).some((entry) => entry.name.endsWith('.bak.json')),
     ).toBe(false);
   });
+
   it('R-C3 boundary: base absent, own version 1 appeared -> copy (byte for byte) at -less name, then write (С-21)', async () => {
     const { inner, storage, project, a: firstId, contractsPathA } = await scripted();
     const own = contractsText(firstId, 1);
@@ -422,6 +421,7 @@ describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(
     expect(await inner.readText(written.aside!)).toBe(own);
     expect(await inner.readText(contractsPathA)).not.toBe(own);
   });
+
   it('R-C3b base leftover, a file of ANOTHER (gone) owner at version 1 appeared -> copy then write', async () => {
     const { inner, storage, project, a: firstId, contractsPathA } = await scripted();
     const other = contractsText('someone-else', 1);
@@ -443,7 +443,7 @@ describe('R-S long s (catalog 6): APFS folds U+017F to s, the key NFC+toLowerCas
   it('[disk] probe: entry "schemas/ſ.json", C stored as "s.contracts.json" is read as ours (absent where the disk tells the names apart); open must keep it', async () => {
     const world = await createWorld('disk');
     const isFolding = await foldsNames(world.adapter, world.schemas, LONG_ESS);
-    const project = await createProjectWithEntries(world, ['schemas/ſ.json']);
+    const project = await createProjectWithFiles(world, ['schemas/ſ.json']);
     const id = project.manifest.schemas[0]!.id;
     const contractsPath = path.join(world.schemas, 's.contracts.json');
 
@@ -458,6 +458,7 @@ describe('R-S long s (catalog 6): APFS folds U+017F to s, the key NFC+toLowerCas
     );
     expect(await fs.readFile(contractsPath, 'utf8')).toBe(contractsText(id));
   });
+
   it('[disk] control: the probe of "ſ" and "s" tells what the disk does (macOS default: one name)', async () => {
     const world = await createWorld('disk');
 

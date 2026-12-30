@@ -9,6 +9,7 @@ beforeAll(() => {
   initI18n('en');
   stubSheetDom();
 });
+
 afterEach(cleanup);
 
 const LONG = 'Mobile application backend gateway for the long-running payment reconciliation';

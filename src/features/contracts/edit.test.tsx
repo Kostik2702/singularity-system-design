@@ -1824,6 +1824,7 @@ describe('SSD-813: присоединение и слияние сообщени
         value: 'other',
       });
     });
+
     expect(notice()).not.toBeNull();
     act(() => store.getState().undo());
     expect(notice()).not.toBeNull();
@@ -1912,10 +1913,12 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
 
     await user.click(within(rows[0]!).getByRole('button', { name: 'Delete contract' }));
     expect(undoInStatus()).not.toBeNull();
+
     act(() => {
       store.getState().undo();
       store.getState().redo();
     });
+
     expect(undoInStatus()).toBeNull();
     expect(titles(store)).toEqual(['Users', 'Logout']);
   });
@@ -1934,6 +1937,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
       store.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'A2' } });
       button.click();
     });
+
     expect(store.getState().schema.nodes[0]!.name).toBe('A2');
     expect(titles(store)).toEqual(['Users', 'Logout']);
     expect(undoInStatus()).toBeNull();

@@ -34,9 +34,11 @@ import type { Language } from '@/common/types/i18n/languages';
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 beforeAll(() => stubSheetDom());
+
 afterAll(() => {
   vi.unstubAllGlobals();
 });
+
 afterEach(cleanup);
 
 const PATH = '/work/proj/schemas/a.json';
@@ -118,6 +120,7 @@ describe('S-4: the bar as drawn', () => {
     expect(statuses()).toEqual([keptText('ru')]);
     expect(alerts()).toEqual([]);
   });
+
   it.each<[string, (world: World) => Promise<unknown>, string]>([
     [
       'the neighbour opened',
@@ -150,6 +153,7 @@ describe('S-6: what happens to the bar afterwards', () => {
     expect(alerts()).toEqual([]);
     expect(await stage.world.get(SCHEMA_A.file)).toBe(stage.left);
   });
+
   it('another language: the same single bar in it', async () => {
     const stage = await swappedAndDeleted();
 
@@ -157,6 +161,7 @@ describe('S-6: what happens to the bar afterwards', () => {
       await act(async () => {
         await setLanguage(language);
       });
+
       expect(statuses()).toEqual([keptText(language)]);
       expect(alerts()).toEqual([]);
     }
@@ -164,8 +169,10 @@ describe('S-6: what happens to the bar afterwards', () => {
     await act(async () => {
       await setLanguage('ru');
     });
+
     expect(await stage.world.get(SCHEMA_A.file)).toBe(stage.left);
   });
+
   it('B is chosen: the bar gives way to the refusal of B, which names «Заказы»', async () => {
     const stage = await swappedAndDeleted();
 
@@ -181,6 +188,7 @@ describe('S-6: what happens to the bar afterwards', () => {
     expect(statuses()).toEqual([]);
     expect(await stage.world.get(SCHEMA_A.file)).toBe(stage.left);
   });
+
   it('B is deleted afterwards: no bar is left', async () => {
     const stage = await swappedAndDeleted();
 

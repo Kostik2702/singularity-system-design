@@ -57,6 +57,7 @@ async function openWithBytes(page: Page, bytes: number[]): Promise<{ contractsPa
     },
     [KEY, contractsPath, bytes] as const,
   );
+
   await page.reload();
   await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(byTestId(page, 'title-block')).toBeVisible();

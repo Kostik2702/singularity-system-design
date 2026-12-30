@@ -68,6 +68,7 @@ beforeEach(() => {
   sheet.crash = false;
   document.documentElement.removeAttribute('data-theme');
 });
+
 afterEach(cleanup);
 
 async function seed(settings: Partial<Settings>, storage = new MemoryStorage()) {
@@ -156,6 +157,7 @@ describe('navigation', () => {
       },
     );
   });
+
   afterAll(() => {
     vi.unstubAllGlobals();
   });
@@ -223,6 +225,7 @@ describe('settings dialog wired through the app', () => {
     Element.prototype.hasPointerCapture = vi.fn(() => false);
     Element.prototype.setPointerCapture = vi.fn();
     Element.prototype.releasePointerCapture = vi.fn();
+
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -232,6 +235,7 @@ describe('settings dialog wired through the app', () => {
       },
     );
   });
+
   afterAll(() => {
     vi.unstubAllGlobals();
   });
@@ -397,6 +401,7 @@ describe('closing the window with unsaved work', () => {
       },
     );
   });
+
   afterAll(() => {
     vi.unstubAllGlobals();
   });
@@ -626,6 +631,7 @@ describe('closing the window waits for the settings write', () => {
     act(() => {
       saved = captured!.updateSettings({ theme: 'light' });
     });
+
     await write.started;
     const request = close();
 
@@ -638,6 +644,7 @@ describe('closing the window waits for the settings write', () => {
       write.release();
       await request.done;
     });
+
     await saved;
     expect(request.request.preventDefault).not.toHaveBeenCalled();
     expect((await reread(storage)).theme).toBe('light');
@@ -651,15 +658,18 @@ describe('closing the window waits for the settings write', () => {
       void captured!.updateSettings({ theme: 'light' });
       void captured!.updateSettings({ autosave: false });
     });
+
     await write.started;
     const request = close();
 
     await drain();
     expect(request.settled()).toBe(false);
+
     await act(async () => {
       write.release();
       await request.done;
     });
+
     expect(await reread(storage)).toMatchObject({ theme: 'light', autosave: false });
   });
 
@@ -676,9 +686,11 @@ describe('closing the window waits for the settings write', () => {
 
       return original(path, text);
     });
+
     act(() => {
       void captured!.updateSettings({ theme: 'light' });
     });
+
     await waitFor(() => expect(gates).toHaveLength(1));
     const request = close();
 
@@ -689,9 +701,11 @@ describe('closing the window waits for the settings write', () => {
     act(() => {
       void captured!.updateSettings({ autosave: false });
     });
+
     await act(async () => {
       gates[0]!();
     });
+
     await waitFor(() => expect(gates).toHaveLength(2));
     await drain();
     expect(request.settled()).toBe(false);
@@ -701,6 +715,7 @@ describe('closing the window waits for the settings write', () => {
       gates[1]!();
       await request.done;
     });
+
     expect(request.request.preventDefault).not.toHaveBeenCalled();
     expect(await reread(storage)).toMatchObject({ theme: 'light', autosave: false });
     vi.restoreAllMocks();
@@ -715,6 +730,7 @@ describe('closing the window waits for the settings write', () => {
     await act(async () => {
       result = await captured!.updateSettings({ theme: 'light' });
     });
+
     expect(result?.ok).toBe(false);
     const request = close();
 
@@ -749,6 +765,7 @@ describe('closing the window during a rename of a schema', () => {
       },
     );
   });
+
   afterAll(() => {
     vi.unstubAllGlobals();
   });
@@ -880,9 +897,11 @@ describe('closing the window around the end of an editor screen', () => {
       },
     );
   });
+
   afterAll(() => {
     vi.unstubAllGlobals();
   });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -986,6 +1005,7 @@ describe('closing the window around the end of an editor screen', () => {
       release();
       await request.done;
     });
+
     expect(request.request.preventDefault).not.toHaveBeenCalled();
     expect(await savedNodes()).toBe(1);
   });
@@ -1052,10 +1072,12 @@ describe('closing the window around the end of an editor screen', () => {
       const { work, finish } = await withFailedWork();
 
       act(() => captured!.setUnsavedWork(work));
+
       act(() => {
         captured!.setUnsavedWork(null);
         captured!.setUnsavedWork(work);
       });
+
       expect(work.flush).toHaveBeenCalledTimes(1);
       await finish();
       expect(screen.queryByTestId('left-unsaved-dialog')).toBeNull();
@@ -1108,15 +1130,18 @@ describe('closing the window around the end of an editor screen', () => {
     await act(async () => {
       release();
     });
+
     await screen.findByTestId('close-guard-dialog');
     expect(screen.getByTestId('close-guard-dialog').textContent).toBe(
       i18n.t('closing.operationDescription'),
     );
     expect(request.settled()).toBe(false);
     await userEvent.click(screen.getByTestId('close-guard-cancel'));
+
     await act(async () => {
       await request.done;
     });
+
     expect(request.request.preventDefault).toHaveBeenCalledTimes(1);
   });
 });
@@ -1134,9 +1159,11 @@ describe('retry after the editor screen failed', () => {
       },
     );
   });
+
   afterAll(() => {
     vi.unstubAllGlobals();
   });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });

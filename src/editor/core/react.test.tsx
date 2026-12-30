@@ -29,6 +29,7 @@ describe('useEditor', () => {
     act(() => {
       store.getState().dispatch({ type: 'renameSchema', name: 'Renamed' });
     });
+
     expect(screen.getByTestId('out').textContent).toBe('Renamed|dirty');
 
     act(() => store.getState().markSaved());

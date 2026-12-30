@@ -237,6 +237,7 @@ describe('S-2 the window goes on with the root that was written', () => {
       );
       await change(screen.world, last);
     });
+
     await screen.save();
     expect(screen.status()).toBe('saved');
     await kept(screen, since, last);

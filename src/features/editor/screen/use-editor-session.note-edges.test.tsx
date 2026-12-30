@@ -148,7 +148,9 @@ describe('opening a schema that has edges at a note', () => {
     act(() => {
       store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 40, y: 50 }] });
     });
+
     expect(store.getState().isDirty).toBe(true);
+
     await act(async () => {
       await persistence.save();
     });
@@ -168,9 +170,11 @@ describe('opening a schema that has edges at a note', () => {
     act(() => {
       store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 40, y: 50 }] });
     });
+
     act(() => {
       store.getState().undo();
     });
+
     expect(store.getState().schema).toEqual(expectedClean(base));
   });
 });
@@ -222,6 +226,7 @@ describe('switching to another schema', () => {
     await act(async () => {
       hook.result.current.create('Gamma');
     });
+
     await waitFor(() => expect(hook.result.current.session?.schemaId).not.toBe(schemaId));
     expect(hook.result.current.notice).toBeNull();
     expect(hook.result.current.session!.opened).toBeUndefined();
@@ -229,6 +234,7 @@ describe('switching to another schema', () => {
     await act(async () => {
       hook.result.current.select(schemaId);
     });
+
     await waitFor(() => expect(hook.result.current.session?.schemaId).toBe(schemaId));
     expect(hook.result.current.session!.opened).toEqual({
       noteEdgesDropped: 3,

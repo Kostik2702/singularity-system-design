@@ -11,6 +11,7 @@ beforeAll(() => {
   initI18n('en');
   stubSheetDom();
 });
+
 afterEach(cleanup);
 
 const FIRST_BEND = { x: 192, y: 72 };

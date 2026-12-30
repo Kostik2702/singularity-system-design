@@ -118,6 +118,7 @@ async function expectSilentUndo(page: Page): Promise<void> {
   const said = await announced(page);
 
   expect(said, `объявлено: ${JSON.stringify(said)}`).toEqual([]);
+
   await page.evaluate(() => {
     const region = document.createElement('div');
 
@@ -125,6 +126,7 @@ async function expectSilentUndo(page: Page): Promise<void> {
     document.body.append(region);
     region.append('control');
   });
+
   await expect.poll(() => announced(page)).toEqual(['control']);
   await page.evaluate(() => document.querySelector('body > [role=status]:last-child')!.remove());
 }

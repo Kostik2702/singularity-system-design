@@ -607,6 +607,7 @@ for (const kind of ['memory', 'disk'] as const) {
         world.storage.join(world.schemas, 'b.contracts.json'),
       );
     });
+
     it('С-14: deleted by 0.1.0 (entry and S gone, C left) -> C stays byte for byte', async () => {
       const world = await createWorld(kind);
 
@@ -710,6 +711,7 @@ for (const kind of ['memory', 'disk'] as const) {
       await threeRefuse(world, project, { id: world.idA, held: world.contractsPathA, owner: 'S1' });
       await expectNameKeepsAtOpen(world.storage, world.dir, world.contractsPathA);
     });
+
     it('С-20 variant 2: a schema with file "schemas/foo.contracts.json" and no "foo.json": open keeps it and it loads', async () => {
       const world = await createWorld(kind);
 
@@ -724,6 +726,7 @@ for (const kind of ['memory', 'disk'] as const) {
         world.storage.join(world.schemas, 'foo.contracts.json'),
       );
     });
+
     it('С-20 variant 2b: plus an entry "schemas/foo" whose C path is that file: the three functions of foo refuse', async () => {
       const world = await createWorld(kind);
       const seeded = await manifestWith(world, ['schemas/foo.contracts.json', 'schemas/foo']);
@@ -767,6 +770,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await readRaw(world, written.aside!)).toBe(appeared(world));
       expect(await readRaw(world, world.contractsPathA)).toContain('"/from-app"');
     });
+
     it('С-21 leftover: the owner changed -> copy, then C', async () => {
       const world = await createWorld(kind);
 
@@ -786,6 +790,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await readRaw(world, written.aside!)).toBe(other);
       expect(await readRaw(world, world.contractsPathA)).toContain('"/from-app"');
     });
+
     it('С-21 missing + Start over: the index promised contracts, C was absent, then appeared -> copy, then the empty C', async () => {
       const world = await createWorld(kind);
       const project = unwrap(
@@ -810,6 +815,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
       expect(own.ok && own.data).toEqual({ formatVersion: 1, schemaId: world.idA, edges: {} });
     });
+
     const failing: [string, (world: World) => Promise<unknown>][] = [
       ['absent', (world) => writeOver(world, { kind: 'absent' })],
       ['leftover', (world) => writeOver(world, { kind: 'leftover', ownerId: 'sch_gone' })],

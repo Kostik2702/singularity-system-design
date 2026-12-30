@@ -2589,6 +2589,7 @@ describe('an id that repeats inside one list (SSD-802)', () => {
     expect(() => {
       removed = run(two(), (draft) => removeContractPart(draft, graph, { ...at, partId: 1 }));
     }).not.toThrow();
+
     expect(responses(removed!)).toEqual([{ id: 'p', status: 200 }]);
     const moved = run(two(), (draft) =>
       moveContractPart(draft, graph, { ...at, partId: 1, to: 0 }),
@@ -2650,6 +2651,7 @@ describe('an id that repeats inside one list (SSD-802)', () => {
         }),
       );
     }).not.toThrow();
+
     expect(list(next!, 'out')[0]!['payload']).toEqual([part('x', 'one')]);
     expect(list(next!, 'in')[0]!['payload']).toEqual([part('p', 'one')]);
   });

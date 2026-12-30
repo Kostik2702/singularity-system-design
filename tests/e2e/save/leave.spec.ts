@@ -246,6 +246,7 @@ test.describe('UX-11 кр. 8: создание схемы при выключе�
  */
 async function failAllWrites(page: Page) {
   await setDelay(page, 50);
+
   await page.evaluate(() => {
     const testWindow = window as unknown as {
       __SSD_TEST__: { failNextWrite(): void };
@@ -331,12 +332,14 @@ async function pollStatus(page: Page, during: () => Promise<void>, tailMs: numbe
     const testWindow = window as unknown as { __poll: string[]; __pollId: number };
 
     testWindow.__poll = [];
+
     testWindow.__pollId = window.setInterval(() => {
       const element = document.querySelector('[data-testid="save-status"]');
 
       testWindow.__poll.push(element?.textContent?.trim() ?? '<none>');
     }, 100);
   });
+
   await during();
   await page.waitForTimeout(tailMs); // the observation window of 3 s from the criterion, not a wait for an event
 

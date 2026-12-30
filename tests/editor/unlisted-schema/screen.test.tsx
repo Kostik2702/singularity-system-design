@@ -16,6 +16,7 @@ import { ORDERS, PAYMENTS, STOCK, STOCK_CONTRACTS, dropEntry, putPaymentsOverOrd
 
 beforeAll(() => stubSheetDom());
 afterEach(shut);
+
 afterAll(() => {
   vi.unstubAllGlobals();
 });

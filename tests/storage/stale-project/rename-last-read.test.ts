@@ -219,6 +219,7 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
       await world.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'y' }]);
       lay = await world.snap();
     });
+
     const result = await renameSchema(
       { adapter: storage, project },
       { schemaId: SCHEMA_X.id, name: 'New' },
@@ -233,6 +234,7 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
     expect([...error.gone].sort()).toEqual([SCHEMA_D.id, SCHEMA_X.id, SCHEMA_Z.id]);
     expect(writes(storage)).toEqual([]);
   });
+
   it('Z is, X stays: Y comes after the reading 2 of z.json: untouched, Z alone is named', async () => {
     const { result, lay, now, storage } = await rename(
       kind,
@@ -278,6 +280,7 @@ describe('S-9 the calls of a rename (NFR-1)', () => {
   it('the entry is there: as before the ticket', async () => {
     expect(await calls(false)).toEqual([read, look, write, look, put]);
   });
+
   it('the entry is gone: one reading of x.json more, and nothing else', async () => {
     // before the ticket: read, look, read (whether X is lost), write, look, put
     expect(await calls(true)).toEqual([read, look, read, read, write, look, put]);

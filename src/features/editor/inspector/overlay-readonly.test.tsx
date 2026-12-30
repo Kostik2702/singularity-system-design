@@ -8,6 +8,7 @@ import { Inspector } from './inspector';
 beforeEach(() => {
   initI18n('ru');
 });
+
 afterEach(() => {
   cleanup();
   document.body.querySelectorAll('[data-test-overlay]').forEach((element) => element.remove());
@@ -49,6 +50,7 @@ function openDialog(): HTMLElement {
 
   dialog.setAttribute('role', 'dialog');
   dialog.setAttribute('data-test-overlay', '');
+
   act(() => {
     document.body.appendChild(dialog);
   });
@@ -86,9 +88,11 @@ describe('Inspector: поля под модальным окном', () => {
 
     dialog.setAttribute('aria-modal', 'true');
     dialog.setAttribute('data-test-overlay', '');
+
     act(() => {
       document.body.appendChild(dialog);
     });
+
     await waitFor(() => expect(textFields().every((field) => field.readOnly)).toBe(true));
     act(() => dialog.remove());
     await waitFor(() => expect(textFields().every((field) => !field.readOnly)).toBe(true));
@@ -99,9 +103,11 @@ describe('Inspector: поля под модальным окном', () => {
     const host = document.createElement('div');
 
     host.setAttribute('data-test-overlay', '');
+
     act(() => {
       document.body.appendChild(host);
     });
+
     expect(textFields().every((field) => !field.readOnly)).toBe(true);
     act(() => host.setAttribute('aria-hidden', 'true'));
     await waitFor(() => expect(textFields().every((field) => field.readOnly)).toBe(true));
@@ -192,10 +198,12 @@ describe('Inspector: поля под модальным окном', () => {
     const own = document.createElement('input');
 
     dialog.appendChild(own);
+
     act(() => {
       document.body.appendChild(dialog);
       own.focus();
     });
+
     await waitFor(() => expect(name.readOnly).toBe(true));
     expect(document.activeElement).toBe(own);
   });

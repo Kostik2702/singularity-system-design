@@ -8,6 +8,7 @@ import { createCloseGuard } from './close-guard';
 import { CloseGuardDialog } from './close-guard-dialog';
 
 beforeAll(() => initI18n('en'));
+
 afterEach(async () => {
   cleanup();
   await setLanguage('en');

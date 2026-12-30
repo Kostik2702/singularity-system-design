@@ -41,6 +41,7 @@ it('W1 the entry of the disk wins over the one in memory with the same id', () =
   expect(mergeDiskEntries(mem as never, message([onDisk]) as never).schemas).toEqual([onDisk]);
   same();
 });
+
 it('W1 of the entry of the operation only the named fields come from memory', () => {
   const onDisk = { ...expected('sch_a', 'schemas/other.json', 'X'), note: 'by hand' };
   const sheetPathB = expected('sch_b', 'schemas/b.json');
@@ -55,6 +56,7 @@ it('W1 of the entry of the operation only the named fields come from memory', ()
   expect(entries.schemas).toEqual([{ ...onDisk, name: 'Mine' }, sheetPathB]);
   same();
 });
+
 it('W2 removedId is not brought back; the order is that of the disk, what the disk lost goes last', () => {
   const lost = expected('sch_l', 'schemas/l.json');
   const disk = message([
@@ -74,6 +76,7 @@ it('W2 removedId is not brought back; the order is that of the disk, what the di
   ).toEqual([SHEET_PATH_A]);
   same();
 });
+
 it('W3 nothing added: the same content; no disk file: the manifest of memory', () => {
   const mem = message([SHEET_PATH_A]);
   const same = untouched(mem);

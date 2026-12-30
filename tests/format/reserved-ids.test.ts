@@ -104,6 +104,7 @@ describe('SSD-190: зарезервированные id отклоняются,
       expect(hit[0]!.path).toBe('nodes[1].id');
       expect(hit[0]!.message).toContain(`"${id}"`);
     });
+
     it(`id связи "${id}": reserved_id, путь edges[1].id`, () => {
       const result = parseSchemaFile(schemaText({ edges: ['e_0', id] }));
 
@@ -117,6 +118,7 @@ describe('SSD-190: зарезервированные id отклоняются,
         result.errors.some((error) => error.code === 'reserved_id' && error.path === 'edges[1].id'),
       ).toBe(true);
     });
+
     it(`id схемы в проекте "${id}": reserved_id, путь schemas[1].id`, () => {
       const text = JSON.stringify({
         formatVersion: 1,
@@ -148,6 +150,7 @@ describe('SSD-190: зарезервированные id отклоняются,
         ),
       ).toBe(true);
     });
+
     it(`конец связи на отсутствующий узел "${id}": dangling_edge, а не исключение`, () => {
       const parsed = JSON.parse(schemaText({})) as { edges: { from: { node: string } }[] };
 
@@ -162,6 +165,7 @@ describe('SSD-190: зарезервированные id отклоняются,
 
       expect(result.errors.map((error) => error.code)).toContain('dangling_edge');
     });
+
     it(`узел "${id}" дважды: сообщены и reserved_id, и duplicate_id`, () => {
       const result = parseSchemaFile(schemaText({ nodes: [id, id, 'n_z'], edges: [] }));
 
@@ -176,6 +180,7 @@ describe('SSD-190: зарезервированные id отклоняются,
       expect(codes).toContain('reserved_id');
       expect(codes).toContain('duplicate_id');
     });
+
     it(`id "${id}" у узла и у связи сразу: файл отклонён`, () => {
       const result = parseSchemaFile(schemaText({ nodes: ['n_a', id], edges: [id] }));
 
@@ -288,6 +293,7 @@ describe('SSD-190: ключи раскладки без элемента', () =>
 
     expect(result.errors.map((error) => error.code)).toContain('reserved_key');
   });
+
   it('запись раскладки настоящего узла "n_a" рядом с осиротевшей "constructor" сохраняется', () => {
     const result = parseSchemaFile(
       schemaText({

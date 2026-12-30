@@ -119,7 +119,9 @@ async function start(page: Page, options: Start = {}): Promise<App> {
       log.push(message.text());
     }
   });
+
   page.on('pageerror', (error) => stray.push(error.message));
+
   page.on('request', (request) => {
     const language = PACKS.find((pack) => new URL(request.url()).pathname === paths[pack]);
 
@@ -239,6 +241,7 @@ async function start(page: Page, options: Start = {}): Promise<App> {
     },
     [files, options.hasFallen ? PROJECT_DIR : ''] as const,
   );
+
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${APP_URL}${options.query ?? ''}`);
 
@@ -265,6 +268,7 @@ async function start(page: Page, options: Start = {}): Promise<App> {
       await page.evaluate((text) => {
         void Promise.reject(new Error(text));
       }, specimen);
+
       await expect.poll(() => stray.length).toBeGreaterThan(0);
       expect(stray, 'refusals nobody has handled').toEqual([specimen]);
     },
@@ -336,6 +340,7 @@ test.describe('S-1 the start loads only the translations it needs', () => {
   for (const { locale, setting, files, screen } of cases) {
     test.describe(() => {
       test.use({ locale });
+
       test(`system ${locale}, setting ${setting ?? 'none'}`, async ({ page }) => {
         const app = await start(page, { setting });
 
@@ -409,6 +414,7 @@ test.describe('the system is Russian', () => {
         window.addEventListener(type, (event) => seen.push(event), true);
       }
     });
+
     const app = await start(page, { answers: { ru: 'hold' } });
 
     await expect.poll(() => app.asked).toEqual(['ru']);
@@ -457,6 +463,7 @@ test.describe('S-8 the translation has not loaded at the start', () => {
   ]) {
     test.describe(() => {
       test.use({ locale });
+
       test(`system ${locale}, setting ${setting ?? 'none'}`, async ({ page }) => {
         const app = await start(page, { setting, answers: { [file]: 'refuse' } });
 
@@ -496,6 +503,7 @@ test.describe('S-13 the file of the translation is silent at the start', () => {
   ]) {
     test.describe(() => {
       test.use({ locale });
+
       test(`system ${locale}, setting ${setting ?? 'none'}`, async ({ page }) => {
         // The clock stands from the first script of the page: what passes on it is what the test lets pass.
         await page.clock.install({ time: new Date('2026-03-06T12:00:00Z') });
@@ -662,6 +670,7 @@ test.describe('the messages of the start are in the language of the system', () 
   ] as const) {
     test.describe(locale, () => {
       test.use({ locale });
+
       test('the app has not started', async ({ page }) => {
         await start(page, { isBroken: true });
         await expect(page.getByRole('alert')).toContainText(FAILED[language]);
@@ -671,6 +680,7 @@ test.describe('the messages of the start are in the language of the system', () 
           expectNoLatin(await readShown(page));
         }
       });
+
       test('the page before has fallen (SSD-852)', async ({ page }) => {
         await start(page, { hasFallen: true });
         await expect(page.getByRole('dialog', { name: FELL[language], exact: true })).toBeVisible();

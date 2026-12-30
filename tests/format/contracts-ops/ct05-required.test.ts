@@ -290,6 +290,7 @@ describe('hand table from forms/*.ts vs Zod vs the coder constants', () => {
       expect(got.sort(), form).toEqual([...HAND_CONTRACT[form]!].sort());
     }
   });
+
   it('coder REQUIRED_CONTRACT_KEYS / NON_TEXT equal the hand table', () => {
     for (const form of Object.keys(HAND_CONTRACT)) {
       const request = [...(REQUIRED_CONTRACT_KEYS as Record<string, readonly string[]>)[form]!];
@@ -305,6 +306,7 @@ describe('hand table from forms/*.ts vs Zod vs the coder constants', () => {
       }
     }
   });
+
   it('coder REQUIRED_PART_KEYS / NON_TEXT equal the hand table (all kinds, nothing extra)', () => {
     expect(Object.keys(REQUIRED_PART_KEYS).sort()).toEqual(Object.keys(HAND_PART).sort());
 
@@ -317,6 +319,7 @@ describe('hand table from forms/*.ts vs Zod vs the coder constants', () => {
       expect(got.sort(), kind).toEqual([...HAND_PART[kind]!].sort());
     }
   });
+
   it('isRequiredKey (public, no product consumer yet) answers by the hand table at the contract level', () => {
     for (const [form, keys] of Object.entries(HAND_CONTRACT)) {
       for (const key of keys) {
@@ -329,6 +332,7 @@ describe('hand table from forms/*.ts vs Zod vs the coder constants', () => {
 
     expect(isRequiredKey('no-such-form', [], 'path')).toBe(false);
   });
+
   it('control: populations of the walk (computed from the schemas, independent of test order)', () => {
     const pop = { slots: 0, refused: 0, keptEmpty: 0, removed: 0 };
 
@@ -381,17 +385,21 @@ describe('neighbours of the rule', () => {
       expect.objectContaining({ code: 'invalid_path' }),
     );
   });
+
   it('form deeper is an ordinary key (removed by "")', () => {
     expect(run(http(), { path: ['responsibility', 'form'], value: '' })['responsibility']).toEqual({
       from: 'a',
     });
   });
+
   it('unknown key at the top is removed by ""', () => {
     expect(Object.hasOwn(run(http(), { path: ['x-future'], value: '' }), 'x-future')).toBe(false);
   });
+
   it('blank-looking spaces on a required key are written as they are', () => {
     expect(run(http(), { path: ['path'], value: '  ' })['path']).toBe('  ');
   });
+
   it('an absent required text key gets "" (and the contract becomes readable)', () => {
     const contract = http() as Record<string, unknown>;
 
@@ -401,6 +409,7 @@ describe('neighbours of the rule', () => {
     expect(after['path']).toBe('');
     expect((readContract(after as never) as { isKnown: boolean }).isKnown).toBe(true);
   });
+
   it('index steps are parts too: ["body", 0, "name"] = "" keeps "", ["body", 0, "description"] = "" removes', () => {
     const contract = { ...http(), body: [{ id: 'f', name: 'n', type: 't', description: 'd' }] };
 
@@ -414,6 +423,7 @@ describe('neighbours of the rule', () => {
       expect.objectContaining({ code: 'invalid_path' }),
     );
   });
+
   it('catalog 5: prototype names as form / as an unknown key do not crash the requirement lookup', () => {
     for (const form of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
       const contract = { id: 'h', form, path: '/a', name: 'n' };
@@ -433,6 +443,7 @@ describe('neighbours of the rule', () => {
       ],
     ).toEqual({});
   });
+
   it('a contract of an unknown form: "" removes any key (no schema to keep)', () => {
     const contract = { id: 'h', form: 'x-new', path: '/a' };
 

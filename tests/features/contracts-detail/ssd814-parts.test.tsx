@@ -60,6 +60,7 @@ vi.mock('@/canvas', async (importOriginal) => {
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

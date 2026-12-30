@@ -11,6 +11,7 @@ beforeAll(async () => {
   await initI18n('en');
   await ensureContractsNamespace();
 });
+
 afterAll(() => setLanguage('en'));
 afterEach(cleanup);
 

@@ -235,6 +235,7 @@ describe('стенд', () => {
   afterAll(() => {
     expect(leftoverTempDirs()).toEqual([]);
   });
+
   it('временные папки диска создаются и убираются', async () => {
     const backend = await createDiskBackend();
 

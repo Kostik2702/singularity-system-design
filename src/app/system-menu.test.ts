@@ -13,6 +13,7 @@ let added: [EventListener, boolean | AddEventListenerOptions | undefined][] = []
 beforeAll(async () => {
   await initI18n('en');
 });
+
 beforeEach(() => {
   added = [];
   const add = window.addEventListener.bind(window) as typeof window.addEventListener;
@@ -27,6 +28,7 @@ beforeEach(() => {
     },
   );
 });
+
 afterEach(() => {
   for (const [listener, options] of added) {
     window.removeEventListener('contextmenu', listener, options);
@@ -202,6 +204,7 @@ describe('S-9 main.tsx installs the listener in the built app only', () => {
     seen.isRefusedAtRender = null;
     put('<div id="root"></div>');
     vi.doMock('./App', () => ({ App: () => null }));
+
     vi.doMock('react-dom/client', () => ({
       createRoot: () => ({
         render: () => {
@@ -210,6 +213,7 @@ describe('S-9 main.tsx installs the listener in the built app only', () => {
       }),
     }));
   });
+
   afterAll(() => {
     vi.doUnmock('./App');
     vi.doUnmock('react-dom/client');

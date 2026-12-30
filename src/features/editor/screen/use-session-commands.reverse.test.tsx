@@ -69,6 +69,7 @@ vi.mock('@/canvas', async (importOriginal) => {
     }),
   };
 });
+
 vi.mock('@/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/editor')>();
 
@@ -83,9 +84,11 @@ vi.mock('@/editor', async (importOriginal) => {
 });
 
 beforeAll(() => initI18n('en'));
+
 beforeEach(() => {
   probe.store = null;
 });
+
 afterEach(cleanup);
 
 type Edges = Record<string, ContractsFile['edges'][string]>;
@@ -439,6 +442,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     act(() => {
       first = hook.result.current.reverseEdge('e1');
     });
+
     await held.reached;
     expect(hook.result.current.isReversePending).toBe(true);
     expect(hook.result.current.undo()).toBe(false);
@@ -1114,10 +1118,12 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
 
       await rig.reverse();
       expect(rig.session.unsavedWork.hasUnsavedChanges()).toBe(true);
+
       await act(async () => {
         ways[name].go(rig);
         await nextTask();
       });
+
       expect(ways[name].taken(rig)).toBe(false);
       expect(rig.session.getSnapshot().leaveQuestion).toBeNull();
       await rig.release();
@@ -1145,10 +1151,12 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       expect(rig.notice()).toMatchObject({ kind: 'reverseBlocked' });
       expect(rig.session.unsavedWork.operationError()).toBeInstanceOf(Error);
       expect(rig.session.unsavedWork.hasUnsavedChanges()).toBe(false);
+
       await act(async () => {
         ways[name].go(rig);
         await nextTask();
       });
+
       expect(ways[name].taken(rig)).toBe(true);
     },
   );
@@ -1169,6 +1177,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     const rig = await waiting({ autosave: false });
 
     rig.real.store.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
+
     act(() => {
       rig.session.leave();
       expect(rig.session.getSnapshot().leaveQuestion).not.toBeNull();
@@ -1185,6 +1194,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     void rig.session.unsavedWork.flush().then(() => {
       isFlushed = true;
     });
+
     await act(nextTask);
     expect(isFlushed).toBe(false);
     await rig.release();
@@ -1252,6 +1262,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
         await renamed;
         await nextTask();
       });
+
       expect(rig.openId()).toBe(isChosenAfter ? rig.beta : rig.schemaId);
       expect(rig.notice()?.kind).toBe(isChosenAfter ? undefined : 'reverseBlocked');
     },
@@ -1263,6 +1274,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     await rig.reverse();
     await rig.release();
     rig.storage.failOn('writeText', { match: (path) => !isContractsPath(path) });
+
     await act(async () => {
       document.dispatchEvent(new Event('pointerdown'));
       const renamed = rig.session.rename(rig.schemaId, 'Renamed');
@@ -1273,6 +1285,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       await renamed;
       await nextTask();
     });
+
     expect(rig.openId()).toBe(rig.schemaId);
     expect(rig.notice()).toMatchObject({ kind: 'rename' });
   });
@@ -1286,9 +1299,11 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     void rig.session.unsavedWork.flush().then(() => {
       isFlushed = true;
     });
+
     await act(async () => {
       await rig.session.remove(rig.schemaId);
     });
+
     // the screen takes the old sheet down with its session
     rig.hook.unmount();
     await act(nextTask);
@@ -1327,6 +1342,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
         record.release();
         await next.reached;
       });
+
       const mark = rig.storage.log.length;
 
       if (when === 'while the neighbour is read') {
@@ -1338,6 +1354,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
         next.release();
         await removed;
       });
+
       const written = rig.storage.log
         .slice(mark)
         .filter((call) => call.op === 'writeText')
@@ -1362,6 +1379,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     void rig.session.unsavedWork.flush().then(() => {
       isFlushed = true;
     });
+
     await act(nextTask);
     expect(isFlushed).toBe(true);
     await rig.release();

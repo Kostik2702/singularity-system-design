@@ -45,6 +45,7 @@ test.describe('исследование', () => {
     await byTestId(page, 'btn-undo').click();
     await expect(behavior(page)).toHaveValue('Order created');
     await expect(editor(page)).not.toContainText(USED_ON_2);
+
     // The merged state never reached the file or was taken back: either no snapshot, or both descriptions are the
     // original ones.
     await expect
@@ -60,6 +61,7 @@ test.describe('исследование', () => {
         return `${String(description(contractsFile, 'e_oq'))}/${String(description(contractsFile, 'e_qb'))}`;
       })
       .toMatch(/^(unwritten|Order created\/Order)$/);
+
     await expect(byTestId(page, 'btn-undo')).toBeDisabled();
   });
 
@@ -153,6 +155,7 @@ test.describe('исследование', () => {
       (contractsFile) => description(contractsFile, 'e_oq') === 'Order created',
     );
   });
+
   test('X6 однострочное поле (код ошибки обработки): совпадение на время набора не переписывает копию на in', async ({
     page,
   }) => {

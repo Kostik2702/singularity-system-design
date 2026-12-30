@@ -512,6 +512,7 @@ test.describe('SSD-837 S-9: палитра на занятом экране не
 test('SSD-837 S-10: вход в контракты не отдаёт Delete спрятанному листу', async ({ page }) => {
   await openWorld(page, WORLD);
   await select(page, 'edge');
+
   // Delete goes out in the same task that hides the sheet: the observer is called right after the markup changes
   await page.evaluate(() => {
     const sheet = document.querySelector('[data-testid=canvas]')!;
@@ -529,6 +530,7 @@ test('SSD-837 S-10: вход в контракты не отдаёт Delete сп
       );
     }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
   });
+
   await enterContracts(page);
   await expect(page.locator('html')).toHaveAttribute('data-sent', 'true');
   await expect(canvasOf(page)).toHaveCount(0);

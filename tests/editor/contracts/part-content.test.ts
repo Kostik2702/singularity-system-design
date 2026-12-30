@@ -516,6 +516,7 @@ describe('S-12 a list broken before the fix', () => {
     expect(dispatchCode(store, add(['query'], FIELD))).toBe('ok');
     expect(contractOf(store)['query']).toEqual([{ id: 'q1' }, FIELD]);
   });
+
   it('takes no wrong one', () => {
     expectRefused(storeOf(broken), add(['query'], { id: 'n1' }), 'invalid_path');
   });

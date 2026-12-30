@@ -153,12 +153,15 @@ describe('SessionView: two presses in a row are one entry (SSD-875, S-5)', () =>
       button.click();
       button.click();
     });
+
     await waitFor(() => expect(view()).not.toBeNull());
     expect(contracts.enter).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('contracts-view'));
+
     await act(async () => {
       await new Promise((done) => setTimeout(done, 50));
     });
+
     expect(view()).toBeNull();
     expect(screen.getByTestId('canvas').closest('[hidden]')).toBeNull();
   });

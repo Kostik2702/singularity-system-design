@@ -108,6 +108,7 @@ for (const [language, locale, discard] of [
 ] as const) {
   test.describe(`S-1 ${language}`, () => {
     test.use({ locale });
+
     test(`S-1 ${language}: полоса при открытии старого файла и живое число`, async ({ page }) => {
       await openSheet(page, old);
       await expectCount(page, 3, language);
@@ -459,10 +460,12 @@ test.describe('en', () => {
     await expectCount(page, 2);
     await panTo(page, { x: 4500, y: 0 }, { x: 400, y: 100 });
     await panTo(page, { x: 0, y: 0 }, { x: 400, y: 300 });
+
     await pickEdge(page, 'e1').catch(async () => {
       await panTo(page, { x: 9000, y: 0 }, { x: 400, y: 300 });
       await pickEdge(page, 'e1');
     });
+
     await enterContracts(page);
     await expectCount(page, 2);
     await close(page);

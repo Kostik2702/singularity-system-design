@@ -107,6 +107,7 @@ function generate(random: RandomSource) {
       put(contract, 'contentType', opt(text));
       put(contract, 'body', fields());
       put(contract, 'example', opt(text));
+
       put(
         contract,
         'responses',
@@ -175,6 +176,7 @@ function generate(random: RandomSource) {
       };
 
       put(contract, 'path', opt(text));
+
       put(
         contract,
         'replies',
@@ -194,6 +196,7 @@ function generate(random: RandomSource) {
           }),
         ),
       );
+
       put(contract, 'errors', codes());
 
       return contract;

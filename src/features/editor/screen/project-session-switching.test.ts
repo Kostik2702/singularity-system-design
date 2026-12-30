@@ -17,6 +17,7 @@ function mouse(type: string, buttons: number, target: Element | Document = docum
 }
 
 beforeEach(() => vi.useFakeTimers());
+
 afterEach(async () => {
   mouse('mouseup', 0);
   await settle();
@@ -65,6 +66,7 @@ async function setup(names = ['Alpha', 'Beta']) {
       seen.push(isSwitchingNow);
     }
   });
+
   const read = () => storage.hold('readText', (path) => path.includes('/schemas/'));
   const write = () => storage.hold('writeText', (path) => path.endsWith('/project.json'));
   const failWrite = () =>
@@ -377,6 +379,7 @@ describe('a button pressed while a creation waits for the save of the open one (
     button.addEventListener('click', () => {
       again = save();
     });
+
     written();
     await settle();
     mouse('mouseup', 0);
@@ -447,6 +450,7 @@ describe('the same schema chosen again after its way out was called off (SSD-949
         end = resolve;
       }),
     );
+
     stage.session.select(stage.idY);
     await settle();
     const name = stage.write();
@@ -652,6 +656,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
         end = resolve;
       }),
     );
+
     const name = stage.write();
 
     if (when === 'chosen before') {

@@ -24,6 +24,7 @@ async function open(options?: Parameters<typeof readingX>[0]) {
 beforeEach(() => {
   world = null;
 });
+
 afterEach(() => {
   vi.restoreAllMocks();
 
@@ -593,6 +594,7 @@ describe('S-18 leaving does not wait for the read of X', () => {
     void app.session.unsavedWork.flush().then(() => {
       isEnded = true;
     });
+
     await calm();
     expect(isEnded).toBe(true);
     expect(app.session.unsavedWork.hasUnsavedChanges()).toBe(false);

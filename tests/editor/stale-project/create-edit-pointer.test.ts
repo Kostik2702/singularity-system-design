@@ -82,6 +82,7 @@ describe('S-16 another button and another press while it waits', () => {
     mouse.release();
     await ended(stage, done);
   });
+
   it('the right one is pressed and released, the left one is still down', async () => {
     const { stage, done } = await pressed(create);
 
@@ -91,6 +92,7 @@ describe('S-16 another button and another press while it waits', () => {
     mouse.release();
     await ended(stage, done);
   });
+
   it('the left one is released first, the right one is still down', async () => {
     const { stage, done } = await pressed(create);
 
@@ -100,6 +102,7 @@ describe('S-16 another button and another press while it waits', () => {
     mouse.release();
     await ended(stage, done);
   });
+
   it('the release is lost and a new press came: Z does not open under it', async () => {
     const { stage, done } = await pressed(create);
 

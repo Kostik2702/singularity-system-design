@@ -35,6 +35,7 @@ async function open(page: Page) {
     },
     [KEY, SETTINGS] as const,
   );
+
   await page.goto('/?storage=session');
   await expect(byTestId(page, 'create-project')).toBeVisible();
   await page.waitForFunction(

@@ -16,6 +16,7 @@ import {
 import { blank, nameField, descriptionField } from './support';
 
 test.use({ locale: 'en-US' });
+
 test.beforeEach(({ page }) => {
   recordDialogs(page);
 });
@@ -123,12 +124,14 @@ const WINDOWS: TestWindow[] = [
     title: 'окно настроек (Radix) с подложенным полем',
     open: async (page) => {
       await openSettings(page);
+
       await page.getByRole('dialog').evaluate((dialog) => {
         const input = document.createElement('input');
 
         input.setAttribute('data-testid', 'acc-window-input');
         dialog.append(input);
       });
+
       await testWindowInput(page).click();
       await expect(testWindowInput(page)).toBeFocused();
     },

@@ -38,15 +38,18 @@ vi.mock('@tauri-apps/api/window', () => ({
     destroy: () => tauri.destroy(),
   }),
 }));
+
 vi.mock('@tauri-apps/api/path', () => ({
   appConfigDir: async () => '/config/app',
   documentDir: async () => '/docs',
 }));
+
 vi.mock('@/storage/adapters/tauri', async () => {
   const { MemoryStorage: Memory } = await import('@/storage/adapters/memory/memory-storage');
 
   return { createTauriStorage: () => new Memory() };
 });
+
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();
 
@@ -76,14 +79,17 @@ beforeAll(() => {
   void initI18n('en');
   Object.assign(window, { __TAURI_INTERNALS__: {} });
 });
+
 afterAll(() => {
   delete (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'];
 });
+
 beforeEach(() => {
   tauri.listener = null;
   tauri.destroy.mockReset();
   tauri.destroy.mockResolvedValue(undefined);
 });
+
 // A close request left inside act() by a failing test would keep the act scope open and break every later test.
 const pendingCloses: Promise<void>[] = [];
 
@@ -173,6 +179,7 @@ async function setup({ autosave, peer }: SetupOptions) {
 
     return write(path, text);
   });
+
   const platform = await loadPlatform();
 
   expect(platform.kind).toBe('tauri');
@@ -395,6 +402,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
       },
       isPreventDefault: () => isSecondPrevented,
     });
+
     expect(isSecondPrevented).toBe(true);
     expect(screen.getAllByTestId('close-guard-dialog')).toHaveLength(1);
     await rig.user.click(screen.getByTestId('close-guard-cancel'));

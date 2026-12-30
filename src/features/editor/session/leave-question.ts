@@ -34,6 +34,7 @@ export function askLeave(
 
   context.question.onAnswer = answered;
   setState(context, { leaveQuestion: questionWith(context, failure) });
+
   // A save may run under the question (Ctrl+S, the timer): its end changes what the question says
   context.question.unwatchSaves =
     persistence?.onSaveEnd(() =>

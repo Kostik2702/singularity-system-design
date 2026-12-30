@@ -32,6 +32,7 @@ vi.hoisted(() => {
 
   root.window ??= globalThis;
 });
+
 vi.mock(
   '@tauri-apps/plugin-fs',
   async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,
@@ -81,6 +82,7 @@ afterEach(async () => {
     await cleanup();
   }
 });
+
 const KINDS = ['memory', 'memory with fileId', 'tauri adapter', 'disk'] as const;
 
 type Kind = (typeof KINDS)[number];
@@ -1038,6 +1040,7 @@ it('the former file is left alone when another schema is inside by the end of th
       { id: SCHEMA_Q.id, file: SCHEMA_X.file, name: SCHEMA_Q.name },
     ]);
   });
+
   ok((await saveByWindow(one)) as never);
   expect(await world.markIn(SCHEMA_X.id)).toBe('edit');
   expect(await world.get(SCHEMA_X.file)).toBe(content);
@@ -1288,11 +1291,13 @@ describe('FR-21 what the rollback of a rename finds in the file', () => {
       await world.put(MOVED, await world.get(SCHEMA_X.file));
       await point(world, MOVED);
     });
+
     let left: string | undefined;
 
     one.storage.before({ op: 'writeText', ends: MOVED, nth: 1 }, async () => {
       left = await world.get(SCHEMA_X.file);
     });
+
     ok((await renameByWindow(one)) as never);
     // it was put back to what it was before the rename
     expect(left).toBe(toJsonText(schemaOf(SCHEMA_X.id, 'x')));
@@ -1321,6 +1326,7 @@ describe('FR-21 what the rollback of a rename finds in the file', () => {
       await (there === null ? world.remove(SCHEMA_X.file) : world.put(SCHEMA_X.file, there));
       then = await world.snap();
     });
+
     expect(await renameByWindow(one)).toMatchObject({
       ok: false,
       error: { code: 'io', path: world.path('project.json') },

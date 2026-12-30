@@ -153,6 +153,7 @@ export async function focusRow(row: HTMLElement): Promise<void> {
       throw new Error('no initial focus');
     }
   });
+
   rowButton(row).focus();
 }
 

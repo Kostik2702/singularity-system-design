@@ -170,6 +170,7 @@ function expectOtherColumnsKept(
       gained += Math.max(0, gain);
     }
   });
+
   expect(gained, `прибавка прочих колонок: ${seen}`).toBeLessThanOrEqual(freed + NEAR);
 }
 
@@ -442,6 +443,7 @@ for (const [zoom, scale] of [
 ] as const) {
   test.describe(`масштаб ${zoom} %`, () => {
     test.use({ deviceScaleFactor: scale });
+
     test('копия и поле переносят одинаково', async ({ page }) => {
       test.setTimeout(120_000);
       const css = (px: number) => Math.round(px / scale);

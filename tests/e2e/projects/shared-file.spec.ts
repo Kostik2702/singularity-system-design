@@ -138,6 +138,7 @@ async function start(
 
   await serveBuilt(page, built);
   await fakeTauri(page);
+
   await page.addInitScript(
     (all) => {
       const testWindow = window as unknown as {
@@ -153,6 +154,7 @@ async function start(
       [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language, theme, autosave: false }),
     },
   );
+
   await page.setViewportSize(isSmall ? { width: 960, height: 600 } : { width: 1440, height: 900 });
   await page.goto(APP_URL);
   await expect(byTestId(page, 'project-row')).toHaveCount(1);
@@ -315,6 +317,7 @@ async function bring(page: Page, button: Locator): Promise<void> {
   const areaBox = (await area.boundingBox())!;
 
   await page.mouse.move(areaBox.x + 100, areaBox.y + areaBox.height / 2);
+
   await expect
     .poll(async () => {
       const buttonBox = (await button.boundingBox())!;
@@ -378,6 +381,7 @@ for (const view of ['schema', 'contracts'] as const) {
     const count = 5;
 
     await open(page, { language: 'ru', entries: many(count) });
+
     // the disk refuses every write from now on
     await page.evaluate(() => {
       type Invoke = (command: string, args: unknown, options: unknown) => Promise<unknown>;
@@ -390,6 +394,7 @@ for (const view of ['schema', 'contracts'] as const) {
           ? Promise.reject(new Error('Permission denied (os error 13)'))
           : real(command, args, options);
     });
+
     await byTestId(page, 'canvas-node').first().click();
     await page.keyboard.press('ArrowRight');
     await byTestId(page, 'btn-save').click();

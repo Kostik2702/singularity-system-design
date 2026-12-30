@@ -45,6 +45,7 @@ test.beforeEach(({ page }) => {
   errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
 });
+
 test.afterEach(() => expect(errors, 'ошибок на странице нет').toEqual([]));
 
 async function choose(page: Page, name: string) {
@@ -167,6 +168,7 @@ async function expectPaletteLandsIn(page: Page, { only, has }: WatchedSheet): Pr
   expect(await changed(page, () => getPaletteItem(page, 'queue').click(), has('queue'))).toEqual(
     only,
   );
+
   expect(
     await changed(
       page,
@@ -177,6 +179,7 @@ async function expectPaletteLandsIn(page: Page, { only, has }: WatchedSheet): Pr
       has('queue', 'cache'),
     ),
   ).toEqual(only);
+
   expect(
     await changed(page, () => drop(page, 'service'), has('queue', 'cache', 'service')),
   ).toEqual(only);
@@ -267,6 +270,7 @@ async function expectTrashLands(page: Page): Promise<void> {
       async () => !(await listed(page, 'Other')()),
     ),
   ).toEqual({ files: [], gone: ['Other'] });
+
   expect(await openName(page)).toBe('Mine');
 }
 
@@ -282,6 +286,7 @@ async function expectPlusLands(page: Page): Promise<void> {
       listed(page, 'Last'),
     ),
   ).toEqual({ files: ['Last'], gone: [] });
+
   await expect.poll(() => openOrNone(page)).toBe('Last');
   expect(await nodes(page).count()).toBe(0);
 }

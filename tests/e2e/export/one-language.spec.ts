@@ -182,6 +182,7 @@ async function speak(page: Page, language: Language): Promise<void> {
 
     await i18n.setLanguage(next);
   }, language);
+
   await expectLanguage(page, language);
 }
 
@@ -202,6 +203,7 @@ async function holdRead(page: Page, path: string) {
     const state = { asked: 0, release };
 
     (window as Held).__held = state;
+
     MemoryStorage.prototype.readText = async function (asked) {
       if (asked === held) {
         state.asked += 1;
@@ -296,6 +298,7 @@ test('X20 (S-1): язык сменился, пока ждали файл под�
     await opened;
     await route.continue();
   });
+
   await open(page, [1]);
   await prepare(page, { scope: 'currentDiagram', format: 'markdown', language: 'en' });
   await press(page);

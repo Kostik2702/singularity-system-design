@@ -109,6 +109,7 @@ describe('close guard with half of a linked step on disk', () => {
         release = resolve;
       });
     });
+
     const { guard, event, done } = setup(work);
 
     await nextTask();

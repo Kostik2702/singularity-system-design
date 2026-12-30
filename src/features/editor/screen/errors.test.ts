@@ -61,12 +61,14 @@ describe('texts of note_edge, quoted', () => {
       'The change was not applied: a note cannot have edges.',
     );
   });
+
   it('ru', async () => {
     await setLanguage('ru');
     expect(text(rejected('note_edge'))).toBe(
       'Изменение не применено: к узлу Note нельзя провести связь.',
     );
   });
+
   it('uk', async () => {
     await setLanguage('uk');
     expect(text(rejected('note_edge'))).toBe(

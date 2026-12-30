@@ -330,6 +330,7 @@ describe('Canvas edges', () => {
         args: { id: 'e_new', type: 'generic', from: 'n_ui', to: 'n_odd' },
       });
     });
+
     expect(screen.getAllByTestId('canvas-edge')).toHaveLength(2);
     act(() => store.getState().undo());
     expect(screen.getAllByTestId('canvas-edge')).toHaveLength(1);
@@ -404,6 +405,7 @@ describe('Canvas edges', () => {
           args: { id: 'e_new', type: 'generic', from: 'n_ui', to: 'n_ui' },
         });
       });
+
       expect(screen.getAllByTestId('canvas-edge')).toHaveLength(2);
       act(() => store.getState().undo());
       expect(screen.getAllByTestId('canvas-edge')).toHaveLength(1);
@@ -770,6 +772,7 @@ describe('Canvas drag', () => {
    */
   async function viewFitted(store: EditorStore, selected: string[]) {
     act(() => store.getState().select({ nodes: selected, edges: [] }));
+
     await waitFor(() => {
       const viewport = document.querySelector('.react-flow__viewport') as HTMLElement;
 
@@ -1013,9 +1016,11 @@ describe('Canvas drag', () => {
       await viewFitted(store, ['n_ui']);
       arrow(wrapper, 'ArrowRight');
       arrow(wrapper, 'ArrowRight');
+
       act(() => {
         store.getState().dispatch({ type: 'renameSchema', name: 'Renamed' });
       });
+
       arrow(wrapper, 'ArrowRight');
       arrow(wrapper, 'ArrowRight');
       expect(undoAll(store)).toEqual([2 * SNAP_STEP, 2 * SNAP_STEP, 0]);
@@ -1086,6 +1091,7 @@ describe('Canvas delete', () => {
         commands.push('nodes');
       }
     });
+
     act(() => store.getState().select({ nodes: ['n_note'], edges: ['e_2'] }));
     await userEvent.keyboard('{Delete}');
     await waitFor(() => expect(screen.getAllByTestId('canvas-node')).toHaveLength(3));

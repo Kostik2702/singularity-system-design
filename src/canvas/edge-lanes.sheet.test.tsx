@@ -25,6 +25,7 @@ const THREE = 'three lines '.repeat(11).trim();
 beforeAll(() => {
   initI18n('en');
   stubSheetDom();
+
   // jsdom has no layout: the box of a name is measured by its text, anything else keeps the stub's size
   Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
     configurable: true,
@@ -35,6 +36,7 @@ beforeAll(() => {
     },
   });
 });
+
 afterEach(cleanup);
 
 type Spec = Pick<SchemaEdge, 'id' | 'type'> & { from: string; to: string; name?: string };

@@ -121,6 +121,7 @@ describe('"Start over" in a session that saw the lying edge', () => {
     expect(await room.titles()).toEqual({ e1: ['new'] });
     expect(room.bars()).toMatchObject([{ hasDropped: true }]);
   });
+
   it('the file is sound and has e2 by the moment of "Start over": it is copied, and once more when put back', async () => {
     const room = await createRoom({ file: '{"broken' });
 
@@ -323,6 +324,7 @@ describe('the file is replaced by one that says the same in other bytes', () => 
     await room.save();
     await expectKeptOnce(room, { was: latin(tight(BOTH)), titles: { e1: ['mine'] } });
   });
+
   it('after it, what the window wrote in other spaces: nothing to copy', async () => {
     const room = await createRoom();
 
@@ -351,6 +353,7 @@ describe('names of the prototype', () => {
     await expectKeptOnce(room, { was: latin(lay), titles: { e1: ['again'] } });
     expect(({} as Record<string, unknown>).title).toBeUndefined();
   });
+
   it('"__proto__" is a damaged file: at the entry it is not read, before a write it is copied', async () => {
     const lay = fileOf(BOTH).replace('"e2"', '"__proto__"');
     const at = await createRoom({ file: lay });
@@ -402,6 +405,7 @@ describe('the reason goes with the copy that is named', () => {
     await room.save();
     expect(await hasDroppedOfBar(room, fileOf(edges))).toBe(isDropped);
   });
+
   it.each([
     ['without e2, then with it', { one: ONE, two: BOTH, isDropped: true }],
     ['with e2, then without it', { one: BOTH, two: ONE, isDropped: false }],

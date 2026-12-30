@@ -265,6 +265,7 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
 
       return route.abort();
     });
+
     await enterAuth(page);
     await expect(page.getByRole('heading', { name: 'Could not read the contracts' })).toBeVisible();
     await expect(contractsBlockText(page)).toContainText(contractsPath);
@@ -569,6 +570,7 @@ async function openStartOverDialog(page: Page, startPattern: RegExp) {
 for (const [language, words] of Object.entries(START_OVER_WORDS)) {
   test.describe(`SSD-598 corrupt ${language}`, () => {
     test.use({ locale: words.locale });
+
     test(`dialog without name, bar with the real copy, announcement without name`, async ({
       page,
     }) => {

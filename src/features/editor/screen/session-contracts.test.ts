@@ -608,6 +608,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
         void contracts.enter();
       }
     });
+
     held.release();
     await saving;
     await nextTask();
@@ -1112,6 +1113,7 @@ describe('the first write of the contracts (С-21)', () => {
 
       return original(path, text);
     });
+
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
     // the writer reads this mark: the contracts file of a linked step is already on disk
@@ -1556,6 +1558,7 @@ describe('after a refusal the file is read before every write until one passes (
       await dropEntry(world, manifest);
       await world.storage.inner.writeText(world.contractsPath, theirs);
     });
+
     editTitle(world, 'New');
     await persistence.save();
     expect(persistence.lastError).toMatchObject({ projectError: { code: 'schema_mismatch' } });
@@ -1584,6 +1587,7 @@ describe('after a refusal the file is read before every write until one passes (
       await dropEntry(world, manifest);
       await world.storage.inner.remove(world.contractsPath);
     });
+
     editTitle(world, 'New');
     await persistence.save();
     expect(persistence.lastError).toMatchObject({
@@ -1606,6 +1610,7 @@ describe('after a refusal the file is read before every write until one passes (
       await dropEntry(world, manifest);
       await world.storage.inner.writeText(world.contractsPath, newer);
     });
+
     editTitle(world, 'New');
     await persistence.save();
     expect(persistence.lastError).toMatchObject({ projectError: { code: 'newer_version' } });
@@ -1642,6 +1647,7 @@ describe('after a refusal the file is read before every write until one passes (
         await world.storage.inner.writeText(world.contractsPath, other);
         failReadOfRepeat(world, manifest);
       });
+
       editTitle(world, 'New');
       await persistence.save();
       expect(persistence.lastError).toMatchObject({
@@ -1677,6 +1683,7 @@ describe('after a refusal the file is read before every write until one passes (
       await world.storage.inner.remove(world.contractsPath);
       world.storage.failOn('writeText', { match: world.contractsPath });
     });
+
     editTitle(world, 'New');
     await persistence.save();
     expect(persistence.lastError).toMatchObject({
@@ -1873,6 +1880,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
       restore = await takeAway(world);
       await world.storage.inner.remove(world.contractsPath);
     });
+
     expect(await contracts.startOver()).toBeNull();
     expect(world.session.getSnapshot().notice).toBeNull();
     const copies = await copiesOf(world);
@@ -1908,6 +1916,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
       await world.storage.inner.writeText(world.contractsPath, 'not json');
       world.storage.failOn('writeText', { match: world.contractsPath });
     });
+
     await persistence.save();
     expect(persistence.lastError).toMatchObject({ hasWrittenContracts: false });
     expect(world.session.getSnapshot().notice).toBeNull();

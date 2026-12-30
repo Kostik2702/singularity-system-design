@@ -31,6 +31,7 @@ beforeAll(async () => {
 
   createProjectSession({ storage, initial: created.value, isAutosaveOn: () => true, onLeave() {} });
 });
+
 afterEach(async () => {
   cleanup();
   await released();

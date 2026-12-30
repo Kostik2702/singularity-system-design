@@ -15,6 +15,7 @@ beforeAll(() => {
   Element.prototype.hasPointerCapture = vi.fn(() => false);
   Element.prototype.setPointerCapture = vi.fn();
   Element.prototype.releasePointerCapture = vi.fn();
+
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -29,6 +30,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/');
   initI18n('ru');
 });
+
 afterEach(cleanup);
 
 const schema: SchemaFile = {

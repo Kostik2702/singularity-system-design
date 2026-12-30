@@ -1,5 +1,6 @@
 type Random = () => number;
 
+/** mulberry32: a small seeded generator, the same numbers on every run. */
 export function seededRandom(seed: number): Random {
   let state = seed >>> 0;
 

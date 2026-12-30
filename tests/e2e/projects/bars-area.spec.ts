@@ -165,6 +165,7 @@ async function open(page: Page, world: World): Promise<SchemaListEntry[]> {
 
   await serveBuilt(page, built);
   await fakeTauri(page);
+
   await page.addInitScript(
     (all) => {
       const fake = (
@@ -188,6 +189,7 @@ async function open(page: Page, world: World): Promise<SchemaListEntry[]> {
       }),
     },
   );
+
   await page.setViewportSize(ROOMY);
   await page.goto(APP_URL);
   await byTestId(page, 'project-row').click();
@@ -500,6 +502,7 @@ test('S-4: Tab passes every close button in turn, each is seen with its ring; En
   }
 
   await page.keyboard.press('Tab');
+
   expect(
     await page.evaluate(() => {
       const main = document.querySelector('main')!;
@@ -508,6 +511,7 @@ test('S-4: Tab passes every close button in turn, each is seen with its ring; En
     }),
     'the next stop is on the sheet',
   ).toBe(true);
+
   await page.keyboard.press('Shift+Tab');
   await expect(cross(bars(page).last())).toBeFocused();
   await page.keyboard.press('Enter');
@@ -525,6 +529,7 @@ test('S-4: Tab passes every close button in turn, each is seen with its ring; En
   const areaBox = (await area(page).boundingBox())!;
 
   await wheelToEnd(page);
+
   await expect
     .poll(async () => {
       const lastBox = (await bars(page).last().boundingBox())!;
@@ -618,6 +623,7 @@ async function loseOpen(page: Page, schemas: SchemaListEntry[], meanwhile: () =>
     `${DIR}/project.json`,
     manifestOf(schemas.filter((one) => one.id.startsWith('b') && one !== open)),
   );
+
   await page.evaluate(
     async (paths) => {
       type Invoke = (command: string, args: unknown) => Promise<unknown>;
@@ -630,6 +636,7 @@ async function loseOpen(page: Page, schemas: SchemaListEntry[], meanwhile: () =>
     },
     [`${DIR}/${open.file}`, `${DIR}/${open.file.replace('.json', '.contracts.json')}`],
   );
+
   await holdWrites(page);
   await byTestId(page, 'schema-item').nth(1).getByRole('button', { name: 'Rename' }).click();
   await page.getByRole('textbox', { name: 'Diagram name' }).fill('Shipping');
@@ -704,6 +711,7 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
         await page.getByRole('button', { name: 'Settings', exact: true }).focus();
         await markFocus(page);
       });
+
       await expect(bars(page)).toHaveCount(6);
       await expect(lost(page)).toHaveCount(1);
       expect(await atStart(lost(page))).toBe(true);
@@ -792,6 +800,7 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
       expect(now.at, 'the page is scrolled').toEqual([0, 5]);
       expect(now.over[1], 'and can go on').toBeGreaterThan(10);
     });
+
     await expect(lost(page)).toHaveCount(1);
     expect((await frame(page)).at).toEqual([0, 5]);
   });
@@ -810,6 +819,7 @@ test('S-10: the focus on a close button: the area does not go away from under it
     await first.focus();
     at = await first.boundingBox();
   });
+
   await expect(lost(page)).toHaveCount(1);
   await expect(first).toBeFocused();
   expect(await first.boundingBox()).toEqual(at);

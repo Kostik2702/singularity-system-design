@@ -31,6 +31,7 @@ export async function pass(ms: number): Promise<void> {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
   });
+
   await calm();
 }
 
@@ -196,6 +197,7 @@ export async function stand(options: Options = {}) {
 
     last = now;
   });
+
   session.start();
   await vi.waitFor(() => expect(session.getSnapshot().session).not.toBeNull(), { interval: 1 });
   const box = {} as { commands: Commands };
@@ -250,6 +252,7 @@ export async function stand(options: Options = {}) {
 
     shown = now;
   });
+
   const closeWindow = () => {
     const seen = { settled: false, prevented: false };
 

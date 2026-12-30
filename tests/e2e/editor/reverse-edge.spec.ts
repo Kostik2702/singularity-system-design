@@ -368,6 +368,7 @@ test.describe('SSD-734: разворот связи', () => {
         return doc.edges.find((edge) => edge.id === 'e_web_auth')?.from.node;
       })
       .toBe('n_auth');
+
     // The contracts file turns with the link: the «from» and «to» responsibilities swap places.
     await expect
       .poll(async () => {
@@ -381,6 +382,7 @@ test.describe('SSD-734: разворот связи', () => {
         { from: 'auth checks', to: 'web sends' },
         { from: 'auth checks', to: 'web sends' },
       ]);
+
     await page.reload();
     await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
     await expect(byTestId(page, 'title-block')).toBeVisible();

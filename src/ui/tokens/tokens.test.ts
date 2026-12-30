@@ -91,6 +91,7 @@ describe('tokens: contrast of the remaining pairs used by components', () => {
       it(`${name}: danger text on ${surface} is at least 4.5:1`, () => {
         expect(ratio('danger', surface)).toBeGreaterThanOrEqual(4.5);
       });
+
       // The focus ring and the selected item are not text: the threshold is 3:1 (WCAG 1.4.11).
       it(`${name}: accent focus ring on ${surface} is at least 3:1`, () => {
         expect(ratio('accent', surface)).toBeGreaterThanOrEqual(3);
@@ -108,6 +109,7 @@ describe('tokens: contrast of the remaining pairs used by components', () => {
       it(`${name}: warning text on ${surface} is at least 4.5:1`, () => {
         expect(ratio('warning', surface)).toBeGreaterThanOrEqual(4.5);
       });
+
       // The warning icon and border are not text: the threshold is 3:1 (WCAG 1.4.11).
       it(`${name}: warning icon and border on ${surface} are at least 3:1`, () => {
         expect(ratio('warning', surface)).toBeGreaterThanOrEqual(3);

@@ -29,6 +29,7 @@ vi.hoisted(() => {
 
   root.window ??= globalThis;
 });
+
 vi.mock(
   '@tauri-apps/plugin-fs',
   async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,
@@ -42,6 +43,7 @@ afterEach(async () => {
     await cleanup();
   }
 });
+
 const KINDS = ['memory', 'memory with fileId', 'tauri adapter', 'disk'] as const;
 
 type Kind = (typeof KINDS)[number];
@@ -568,6 +570,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       await lose(world);
       await world.put(SCHEMA_X.file, third);
     });
+
     ok(await one.drop(SCHEMA_X.id));
     const after = await world.snap();
 

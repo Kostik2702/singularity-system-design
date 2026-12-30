@@ -201,6 +201,7 @@ describe('S-5: X could not be put back, the edit is undone', () => {
     await whole(stage);
     await leaveQuietly(stage);
   });
+
   it.each(ROWS)('the autosave is on, %s gone, undone: %s', async (loss, when) => {
     const stage = await createRoom({ autosave: true });
 
@@ -214,6 +215,7 @@ describe('S-5: X could not be put back, the edit is undone', () => {
     await stage.save();
     await whole(stage);
   });
+
   it.each(
     ROWS.flatMap((row) =>
       (['leave', 'close', 'select'] as const).map((by) => [...row, by] as const),
@@ -257,6 +259,7 @@ describe('S-6: refused, undone, and X came back from outside with another sheet'
     // up to here nothing is owed, so nothing is written
     expect(told, 'what the window said of the refusal').toBe('error');
   });
+
   it.each(LOSSES)(
     '%s gone: the sheet alone came back: the contracts of the window go beside it',
     async (loss) => {
@@ -357,6 +360,7 @@ describe('S-7: X is gone and nothing was written: it does not come back by itsel
     expect(await stage.world.snap()).toEqual(before);
     expect(stage.status()).toBe('saved');
   });
+
   it('the control: an edit that stands is written by the timer', async () => {
     vi.useFakeTimers();
     const stage = await createRoom({ autosave: true });
@@ -382,6 +386,7 @@ describe('S-8: a write of another order finds the loss', () => {
     expect(hook.fired()).toBe(true);
     await whole(stage);
   });
+
   it.each(LOSSES)(
     'the quiet write after a rename of Z; %s gone, edited and undone',
     async (loss) => {

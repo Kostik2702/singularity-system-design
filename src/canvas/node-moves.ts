@@ -112,6 +112,7 @@ function settleMoves(
 
     return next;
   });
+
   const held = [...reported]
     .filter(([id, asked]) => isElsewhere(settled.get(id), asked))
     .map(([id]) => id);

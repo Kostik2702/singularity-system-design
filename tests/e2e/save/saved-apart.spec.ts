@@ -91,6 +91,7 @@ async function start(
   { isAutosaveOn = true }: { isAutosaveOn?: boolean } = {},
 ): Promise<SchemaFilePaths> {
   await catchStorageMaps(page);
+
   await page.addInitScript(() => {
     for (const type of ['pointerup', 'mouseup']) {
       window.addEventListener(
@@ -135,6 +136,7 @@ async function start(
       }
     }).observe(document, { childList: true, subtree: true });
   });
+
   const { contractsPath } = await openWorld(page, {
     ...QUEUE_WORLD,
     contracts: { e_oq: [MESSAGE] },
@@ -161,6 +163,7 @@ async function takeOut(page: Page, paths: SchemaFilePaths): Promise<void> {
   const schemas = raw.schemas.filter((entry) => !paths.schemaPath.endsWith(entry.file));
 
   expect(schemas).toHaveLength(raw.schemas.length - 1);
+
   await page.evaluate(
     async ([path, text, files]) => {
       await window.__SSD_TEST__!.putFile(path, text);
@@ -177,6 +180,7 @@ async function takeOut(page: Page, paths: SchemaFilePaths): Promise<void> {
       [paths.schemaPath, paths.contractsPath],
     ] as const,
   );
+
   expect(await isFileLive(page, paths.schemaPath)).toBe(false);
 }
 
@@ -337,6 +341,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
 
           return to;
         })();
+
         const to = kept.to as { x: number; y: number };
 
         await drag(page, from, { x: to.x - from.x, y: to.y - from.y });
@@ -541,9 +546,11 @@ test.describe('S-25: границы помехи', () => {
     await page.mouse.move(box.x + box.width - 40, box.y + 40);
     await page.mouse.down();
     await writtenAndQuiet(page, paths);
+
     await page.evaluate(() => {
       document.documentElement.dataset.swallow = '1';
     });
+
     await page.mouse.up();
     await page.evaluate(() => new Promise((done) => setTimeout(done, 800)));
     await expect(apart(page)).toHaveCount(0);
@@ -563,6 +570,7 @@ test.describe('S-25: границы помехи', () => {
       await gate;
       await route.continue();
     });
+
     const paths = await start(page);
 
     await takeOut(page, paths);
@@ -887,6 +895,7 @@ test('S-32: вкладку закрывают, браузер спрашивае
     asked.push(dialog.type());
     await dialog.dismiss();
   });
+
   await page.close({ runBeforeUnload: true });
   await expect.poll(() => asked).toEqual(['beforeunload']);
   await expect(apart(page)).toHaveCount(1);
@@ -906,6 +915,7 @@ test('S-33: сеть не отдала код окна: тот же текст �
     refused += 1;
     await route.abort();
   });
+
   const paths = await start(page);
 
   await takeOut(page, paths);

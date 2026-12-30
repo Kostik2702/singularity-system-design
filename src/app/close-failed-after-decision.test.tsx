@@ -44,10 +44,12 @@ vi.mock('@tauri-apps/api/window', () => ({
     destroy: () => tauri.destroy(),
   }),
 }));
+
 vi.mock('@tauri-apps/api/path', () => ({
   appConfigDir: async () => '/config/app',
   documentDir: async () => '/docs',
 }));
+
 vi.mock('@/storage/adapters/tauri', async () => {
   const { MemoryStorage: Memory } = await import('@/storage/adapters/memory/memory-storage');
 
@@ -59,15 +61,18 @@ beforeAll(() => {
   stubSheetDom();
   Object.assign(window, { __TAURI_INTERNALS__: {} });
 });
+
 afterAll(() => {
   vi.unstubAllGlobals();
   delete (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'];
 });
+
 beforeEach(() => {
   tauri.listener = null;
   tauri.destroy.mockReset();
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -305,6 +310,7 @@ describe('the window is asked to close again after the decision (autosave off)',
 
   beforeEach(() => {
     commands = [];
+
     tauri.destroy.mockImplementation(
       () =>
         new Promise<void>((resolve, reject) => {
@@ -315,6 +321,7 @@ describe('the window is asked to close again after the decision (autosave off)',
         }),
     );
   });
+
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -540,9 +547,11 @@ describe('the window is asked to close again after the decision (autosave off)',
       expect(questions()).toBe(0);
       await act(() => vi.advanceTimersByTimeAsync(1));
       expect(screen.getByTestId('close-guard-wait')).toBeTruthy();
+
       await undecided(10, 1, () => {
         fireEvent.click(screen.getByTestId('close-guard-close-anyway'));
       });
+
       expect(await bendsOnDisk()).toEqual(BENDS);
       // the write still hangs, the decision is made: the next request does not wait for it again
       ask();

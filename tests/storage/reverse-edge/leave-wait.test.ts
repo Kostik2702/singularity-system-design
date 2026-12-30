@@ -569,6 +569,7 @@ describe('S-18: the changes given up are not written while the next schema opens
     const { beforeWrite, failWrite } = world.adapter;
 
     world.adapter.beforeRead = wait;
+
     world.adapter.beforeWrite = async (path) => {
       await beforeWrite?.(path);
       await wait(path);

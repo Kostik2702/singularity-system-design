@@ -39,6 +39,7 @@ vi.mock('@/editor', async (importOriginal) => {
     },
   };
 });
+
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();
 
@@ -59,13 +60,16 @@ vi.mock('@/canvas', async (importOriginal) => {
 });
 
 beforeAll(() => stubSheetDom());
+
 afterAll(() => {
   vi.unstubAllGlobals();
 });
+
 beforeEach(() => {
   Object.assign(probe, { store: null, fall: null });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -183,6 +187,7 @@ describe('S-14 the user goes back into the project right after the sheet fell', 
       await arrive(contracts, 'x.contracts.json');
       await calm();
     });
+
     expect({ ...loading(), stolen: disk.stolen }).toEqual({ sheet: false, text: true, stolen: [] });
 
     contracts.release();
@@ -243,15 +248,19 @@ it('the window asked to close meanwhile waits for the contracts and closes witho
     closing = close()(request).then(() => {
       isClosed = true;
     });
+
     schema.release();
     await arrive(contracts, 'x.contracts.json');
     await calm();
   });
+
   expect(isClosed).toBe(false);
+
   await act(async () => {
     contracts.release();
     await closing;
   });
+
   expect(request.preventDefault).not.toHaveBeenCalled();
   expect(await files.contracts()).toEqual(['c_1', 'C']);
   expect(await files.nodes()).toContain('N');

@@ -21,6 +21,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/');
   initI18n('ru');
 });
+
 afterEach(cleanup);
 
 const SCHEMAS: ProjectSchemaEntry[] = [

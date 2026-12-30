@@ -9,6 +9,7 @@ beforeAll(() => {
   // jsdom has no hit testing; React Flow asks for the handle under the pointer
   document.elementFromPoint = vi.fn(() => null);
 });
+
 afterEach(cleanup);
 
 /** A point inside the body of the node `n_ext`, away from its handles. */
@@ -52,6 +53,7 @@ describe('SchemaNode: the mark of a node a connection is dragged to', () => {
     mountSheet();
 
     fireEvent.mouseDown(handleOfChat(), { button: 0, ...client({ x: 90, y: 24 }) });
+
     act(() => {
       fireEvent.mouseMove(document, { buttons: 1, ...client(OVER_PAYMENTS) });
     });

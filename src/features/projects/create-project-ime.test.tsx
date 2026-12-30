@@ -11,6 +11,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/');
   initI18n('en');
 });
+
 afterEach(cleanup);
 
 async function open(name: string) {

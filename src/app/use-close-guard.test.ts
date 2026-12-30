@@ -96,6 +96,7 @@ describe('useCloseGuard in the browser', () => {
     await act(async () => {
       await result.current.settings.updateSettings({ autosave: false });
     });
+
     window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
     expect(flush).toHaveBeenCalledTimes(1);
   });
@@ -180,6 +181,7 @@ describe('useCloseGuard in the desktop window', () => {
       act(() => {
         void result.current.settings.updateSettings({ theme: 'light' });
       });
+
       await first.reached;
 
       let isClosed = false;
@@ -191,15 +193,18 @@ describe('useCloseGuard in the desktop window', () => {
       act(() => {
         void result.current.settings.updateSettings({ autosave: false });
       });
+
       first.release();
       await second.reached;
       await act(async () => {});
       expect(isClosed).toBe(false);
 
       second.release();
+
       await act(async () => {
         await closing;
       });
+
       expect(isClosed).toBe(true);
     });
 
@@ -232,9 +237,11 @@ describe('useCloseGuard in the desktop window', () => {
       expect(isClosed).toBe(false);
 
       secondFinal.open();
+
       await act(async () => {
         await closing;
       });
+
       expect(isClosed).toBe(true);
     });
   });

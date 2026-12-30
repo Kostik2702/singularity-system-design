@@ -90,6 +90,7 @@ const context = {
 /** The PNG carries the drawn picture after the signature, so the options the library got show in the result. */
 function echoPng(): void {
   echoSvg();
+
   toDataUrl.mockImplementation(() => {
     const picture = decodeURIComponent(drawnUrl.slice(drawnUrl.indexOf(',') + 1));
 
@@ -113,6 +114,7 @@ beforeEach(() => {
   decodePicture = () => Promise.resolve();
   vi.stubGlobal('Image', FakeImage);
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
+
   toDataUrl = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(function (
     this: HTMLCanvasElement,
     ...args: unknown[]
@@ -121,6 +123,7 @@ beforeEach(() => {
 
     return `data:image/png;base64,${PNG_BASE64}`;
   });
+
   vi.mocked(toSvg).mockResolvedValue(
     `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVG_TEXT)}`,
   );
@@ -541,6 +544,7 @@ describe('the paint of shapes inside an SVG pattern', () => {
 
       return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVG_TEXT)}`;
     });
+
     await exportElementToPng(element);
     expect(seen).toEqual([DOT_COLOR]);
     expect(dot.getAttribute('style') ?? '').not.toContain('fill');
@@ -554,6 +558,7 @@ describe('the paint of shapes inside an SVG pattern', () => {
 
       return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVG_TEXT)}`;
     });
+
     await exportElementToSvg(element);
     expect(seen).toEqual([DOT_COLOR]);
     expect(dot.getAttribute('style') ?? '').not.toContain('fill');
@@ -568,6 +573,7 @@ describe('the paint of shapes inside an SVG pattern', () => {
 
       throw new Error('boom');
     });
+
     await expect(exportElementToPng(element)).rejects.toThrow(/PNG/);
     expect(seen).toEqual(['']);
     expect(dot.style.getPropertyValue('fill')).toBe('red');

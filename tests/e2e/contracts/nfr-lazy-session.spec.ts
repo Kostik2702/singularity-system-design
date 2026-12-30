@@ -29,6 +29,7 @@ async function untilSchemaSaved(page: Page, placed: Placed): Promise<StorageLogE
       { timeout: 20_000, message: 'автосохранение файла схемы' },
     )
     .toBeGreaterThan(0);
+
   // the tail of the write (rename, copy) that is already in the log
   seen.push(...(await takeLog(page)));
 
@@ -139,6 +140,7 @@ async function editContract(page: Page, placed: Placed): Promise<void> {
       { timeout: 30_000, message: 'запись C после правки контракта' },
     )
     .toBeGreaterThan(0);
+
   await page.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Back to list' }).click();
 }

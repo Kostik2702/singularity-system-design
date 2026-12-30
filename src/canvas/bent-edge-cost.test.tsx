@@ -54,6 +54,7 @@ beforeEach(() => {
   probe.onSearch = null;
   probe.onSmooth = null;
 });
+
 afterEach(cleanup);
 
 const COLUMNS = 25;
@@ -512,6 +513,7 @@ describe('An edit that leaves a line where it is, on a big sheet', () => {
         waypoints: [{ x: first!.x + 12, y: first!.y }, second!],
       });
     });
+
     expect(calls() - before).toBe(1);
     expect(lineOf('e_000')).not.toBe(line);
     expect(lineOf('e_000')).toBe(freshLines(store, ['e_000'])[0]);
@@ -534,6 +536,7 @@ describe('An edit that leaves a line where it is, on a big sheet', () => {
         moves: [{ id: 'n_000', x: at.x + 36, y: at.y + 36 }],
       });
     });
+
     expect(calls() - before).toBe(bent.length);
     expect(bent.map(lineOf)).not.toEqual(lines);
     expect(bent.map(lineOf)).toEqual(freshLines(store, bent));
@@ -564,11 +567,13 @@ describe('A node dragged on a big sheet', () => {
     mountSheet(store);
     // the view is fitted on the first update after the nodes are known; a drag before it would jump
     act(() => store.getState().select({ nodes: [id], edges: [] }));
+
     await waitFor(() => {
       const viewport = document.querySelector('.react-flow__viewport') as HTMLElement;
 
       expect(viewport.style.transform).not.toBe('translate(0px) scale(1)');
     });
+
     const wrapper = document.querySelector(`.react-flow__node[data-id="${id}"]`) as HTMLElement;
 
     return { store, schema, wrapper };

@@ -62,6 +62,7 @@ type Fake = Window & {
 let built = '';
 
 test.use({ colorScheme: 'light' });
+
 test.beforeAll(async () => {
   test.setTimeout(180_000);
   built = await buildPage();
@@ -136,6 +137,7 @@ async function start(page: Page, options: Start): Promise<Paths> {
 
   await serveBuilt(page, built);
   await fakeTauri(page);
+
   await page.addInitScript((all) => {
     const testWindow = window as unknown as Fake;
 
@@ -158,6 +160,7 @@ async function start(page: Page, options: Start): Promise<Paths> {
       return inner(command, args, init);
     };
   }, files);
+
   await page.setViewportSize(options.size ?? { width: 1440, height: 900 });
   await page.goto(APP_URL);
   await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();

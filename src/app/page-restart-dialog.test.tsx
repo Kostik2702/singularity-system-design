@@ -12,9 +12,11 @@ import { PageRestartDialog } from './page-restart-dialog';
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
+
 beforeEach(() => {
   window.sessionStorage.clear();
 });
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -62,6 +64,7 @@ describe('the app after a crashed page', () => {
   async function start() {
     vi.stubGlobal('__TAURI_INTERNALS__', {});
     vi.stubEnv('DEV', false);
+
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -70,6 +73,7 @@ describe('the app after a crashed page', () => {
         disconnect() {}
       },
     );
+
     const storage = new MemoryStorage();
     const created = await createProject(storage, { root: ROOT, name: 'Alpha' });
 

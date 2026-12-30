@@ -72,6 +72,7 @@ vi.mock('@/canvas', async (importOriginal) => {
     }),
   };
 });
+
 vi.mock('@/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/editor')>();
 
@@ -140,6 +141,7 @@ beforeEach(() => {
   loader.last = null;
   errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
+
 afterEach(() => {
   cleanup();
   errors.mockRestore();
@@ -319,9 +321,11 @@ function settle() {
 /** Two renames (of two nodes: renames of one node in a row are one step), then one undo: a step each way. */
 function stepEachWay() {
   setName('Y');
+
   act(() => {
     state().dispatch({ type: 'updateNode', id: 'b', patch: { name: 'W' } });
   });
+
   pressUndoKeys();
   expect(names()).toEqual(['Y', 'B']);
   expect(states()).toEqual(['on', 'on']);
@@ -568,6 +572,7 @@ describe('S-8: any outcome gives the buttons back to the history', () => {
           new Promise((resolve, reject) => {
             finish = () => (outcome === 'exception' ? reject(new Error('boom')) : resolve(null));
           });
+
         pressReverse();
       } else {
         const held = await reverseParked(world);

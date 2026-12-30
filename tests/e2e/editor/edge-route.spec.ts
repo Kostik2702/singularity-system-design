@@ -623,6 +623,7 @@ async function openRouteSheet(page: Page): Promise<void> {
 
 test.describe('UX-02: экспорт', () => {
   test.use({ locale: 'ru-RU' });
+
   test('R7 экспорт: SVG содержит тот же путь, что редактор; PNG сохраняется для осмотра; обход за изломом не обрезан', async ({
     page,
   }) => {

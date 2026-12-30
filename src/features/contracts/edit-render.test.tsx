@@ -31,6 +31,7 @@ vi.mock('@/ui/components/select', async (original) => {
     },
   };
 });
+
 vi.mock('@/ui/components/switch', async (original) => {
   const real = await original<typeof import('@/ui/components/switch')>();
   const Real = real.Switch;
@@ -44,6 +45,7 @@ vi.mock('@/ui/components/switch', async (original) => {
     },
   };
 });
+
 vi.mock('@/ui/components/input', async (original) => {
   const real = await original<typeof import('@/ui/components/input')>();
   const Real = real.Input;
@@ -62,6 +64,7 @@ vi.mock('@/ui/components/input', async (original) => {
     },
   };
 });
+
 vi.mock('@/ui/components/icon-button', async (original) => {
   const real = await original<typeof import('@/ui/components/icon-button')>();
   const Real = real.IconButton;
@@ -75,6 +78,7 @@ vi.mock('@/ui/components/icon-button', async (original) => {
     },
   };
 });
+
 vi.mock('./rows', async (original) => {
   const real = await original<typeof import('./rows')>();
 
@@ -84,6 +88,7 @@ vi.mock('./rows', async (original) => {
 });
 
 afterEach(cleanup);
+
 beforeEach(() => {
   built.list.mockClear();
 });

@@ -245,6 +245,7 @@ describe('immutability', () => {
       // @ts-expect-error readonly property
       nodeType.label = 'x';
     }).toThrow();
+
     // @ts-expect-error readonly array has no push
     expect(() => nodeType.fields.push(nodeType.fields[0])).toThrow();
   });

@@ -789,6 +789,7 @@ describe('a write started by a pressed pointer', () => {
         throw new Error('listener broke');
       }
     });
+
     const creating = session.create('Gamma');
 
     creating.catch(() => undefined);
@@ -814,6 +815,7 @@ describe('a write started by a pressed pointer', () => {
         throw new Error('listener broke');
       }
     });
+
     const file = holdSchemaFile(storage);
     const creating = session.create('Gamma');
 

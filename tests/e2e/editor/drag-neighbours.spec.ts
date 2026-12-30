@@ -70,12 +70,14 @@ let errors: string[] = [];
 test.beforeEach(({ page }) => {
   errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
+
   page.on('console', (message) => {
     if (message.type() === 'error') {
       errors.push(message.text());
     }
   });
 });
+
 test.afterEach(() => {
   expect(errors, 'errors in the console').toEqual([]);
 });
@@ -384,6 +386,7 @@ async function menusOf(page: Page, act: Act): Promise<boolean[]> {
     (window as unknown as { menus: boolean[] }).menus = seen;
     window.addEventListener('contextmenu', (event) => seen.push(event.defaultPrevented));
   });
+
   await act(page);
 
   return page.evaluate(() => (window as unknown as { menus: boolean[] }).menus);

@@ -36,6 +36,7 @@ beforeEach(() => {
   Element.prototype.releasePointerCapture = vi.fn();
   errors = vi.spyOn(console, 'error').mockImplementation(() => {});
 });
+
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
@@ -274,6 +275,7 @@ describe('S-1 «Отменить» в объявлении возвращает 
     expect(undoSaid()).toBeNull();
     expect(line().textContent).toBe('Undone: contracts edit Web App → API');
   });
+
   it('слияние: у сообщения прежнее имя, отменён один шаг', async () => {
     const store = queue([message('m1', 'Old')], [message('m2', 'Paid')]);
     const { user } = await open(store);
@@ -351,11 +353,13 @@ describe('S-2 следующий шаг истории убирает объяв
     expect(undoSaid()).toBeNull();
     expect(read(store)).toEqual(after);
   });
+
   it('слияние: правка описания того же сообщения', async () => {
     const store = queue([message('m1', 'Old')], [message('m2', 'Paid')]);
     const { user } = await open(store);
 
     await merge(store, user);
+
     act(() => {
       store.getState().dispatch({
         type: 'setContractValue',
@@ -365,6 +369,7 @@ describe('S-2 следующий шаг истории убирает объяв
         value: 'new',
       });
     });
+
     expect(undoSaid()).toBeNull();
     expect(records(store)[0]!['description']).toBe('new');
   });
@@ -421,10 +426,12 @@ describe('S-4 опоздавшее нажатие чужого не отменя
       event(store, host);
       late.click();
     });
+
     expect(ids(store)).toEqual(['A', 'C']);
     expect(nodeName(store)).toBe(name);
     expect(line().textContent).toBe('');
   });
+
   it.each<[string, (store: EditorStore, host: Host) => void, string]>([
     [
       'шаг листа',
@@ -465,10 +472,12 @@ describe('S-4 опоздавшее нажатие чужого не отменя
 
       late.click();
     });
+
     expect(records(store)[0]!['name']).toBe('Paid');
     expect(nodeName(store)).toBe(_node);
     expect(line().textContent).toBe('');
   });
+
   it('busy виден на экране: кнопка объявления молчит так же, как верхняя панель', async () => {
     const store = titled('A', 'B', 'C');
     const { user, model, redraw } = await open(store);
@@ -559,6 +568,7 @@ describe('S-5 фокус после «Удалить контракт» в де�
     await user.keyboard('{Delete}');
     expect(ids(store)).toEqual(['Login', 'Orders']);
   });
+
   it('скрытый последний: последняя видимая (G-17)', async () => {
     const store = titled('Login', 'Logout', 'Users');
     const { user } = await open(store);
@@ -569,6 +579,7 @@ describe('S-5 фокус после «Удалить контракт» в де�
     await user.click(buttonByName('Delete contract'));
     expect(focused()).toBe('row Logout');
   });
+
   it('очередь: место по показу, а не по файлу', async () => {
     const back = { direction: 'backward' };
     const store = queue([message('F1', 'F1'), message('B1', 'B1', back), message('F2', 'F2')], []);
@@ -581,6 +592,7 @@ describe('S-5 фокус после «Удалить контракт» в де�
     await user.keyboard('{Delete}');
     expect(ids(store)).toEqual(['F1']);
   });
+
   it.each([
     ['без id', [http('A', { title: 'A' }), { form: 'http', title: 'N', path: '/n' }], 'row N'],
   ])('соседняя запись %s: фокус на ней', async (_name, file, focus) => {
@@ -628,6 +640,7 @@ describe('AC-9 повтор id контракта: удаление из дет�
     expect(titles(store)).toEqual(['Two', 'Z']);
     expect(line().textContent).toBe(REDONE);
   });
+
   it('после него отмена создания: «Контракт удалён» без кнопки, фокус на первой строке', async () => {
     const store = twins();
     const { user } = await open(store);
@@ -641,6 +654,7 @@ describe('AC-9 повтор id контракта: удаление из дет�
     expect(line().textContent).toBe('Contract deleted');
     expect(focused()).toBe('row Two');
   });
+
   it('оба удалены из детали, один за другим: «Добавить контракт»', async () => {
     const store = twins();
     const { user } = await open(store);
@@ -653,6 +667,7 @@ describe('AC-9 повтор id контракта: удаление из дет�
     expect(focused()).toBe('BUTTON Add contract');
     expect(line().textContent).toBe('Contract deletedUndo');
   });
+
   it('под фильтром, который вторую запись скрывает: следующая видимая', async () => {
     const store = web([
       http('x', { title: 'Login' }),
@@ -668,6 +683,7 @@ describe('AC-9 повтор id контракта: удаление из дет�
     expect(shown()).toEqual(['Logout', 'Logs']);
     expect(focused()).toBe('row Logout');
   });
+
   it('сразу «Отменить» в объявлении: запись на прежнем месте, фокус на ней', async () => {
     const store = twins('Z');
     const { user } = await open(store);
@@ -680,6 +696,7 @@ describe('AC-9 повтор id контракта: удаление из дет�
     expect(focused()).toBe('row One');
     expect(line().textContent).toBe(UNDONE);
   });
+
   it('отказ команды: деталь и фокус на месте; потом удаление как обычно', async () => {
     const store = twins();
     const { user } = await open(store);
@@ -767,12 +784,14 @@ describe('S-7 вход в правку: первое обязательное т
     await edit(user, 'T1');
     check(FULL[form][3]);
   });
+
   it('gRPC, метод пуст -> «Метод»', async () => {
     const { user } = await open(one('grpc', { method: '' }));
 
     await edit(user, 'T1');
     check('Method = ');
   });
+
   it.each(['строка', 'деталь'])('HTTP, «Дублировать»: %s', async (from) => {
     const store = one('http');
     const { user } = await open(store);
@@ -787,6 +806,7 @@ describe('S-7 вход в правку: первое обязательное т
     expect(records(store)).toHaveLength(2);
     check('Path = /x');
   });
+
   it('HTTP, «›» и «‹» в правке', async () => {
     const { user } = await open(titled('A', 'B'));
 
@@ -796,6 +816,7 @@ describe('S-7 вход в правку: первое обязательное т
     await user.click(buttonByName('Previous contract'));
     check('Path = /p0');
   });
+
   it('очередь, «Добавить сообщение» и ответ в окне -> «Имя сообщения»', async () => {
     const store = queue([], [message('m2', 'Paid')]);
     const { user } = await open(store);
@@ -821,6 +842,7 @@ describe('S-8 без правки фокус на заголовке', () => {
     await user.click(buttonByName('Done'));
     expect(focused()).toBe('H2 A');
   });
+
   it('чтение, «›»', async () => {
     const { user } = await open(titled('A', 'B'));
 
@@ -828,6 +850,7 @@ describe('S-8 без правки фокус на заголовке', () => {
     await user.click(buttonByName('Next contract'));
     expect(focused()).toBe('H2 B');
   });
+
   it('правка, «›» на незнакомую форму', async () => {
     const { user } = await open(web([http('A', { title: 'A' }), soap]));
 
@@ -837,6 +860,7 @@ describe('S-8 без правки фокус на заголовке', () => {
     expect(screen.getByRole('heading', { level: 2 })).toBe(document.activeElement);
     expect(screen.queryByLabelText('Path')).toBeNull();
   });
+
   it('чтение незнакомой формы, «Дублировать»', async () => {
     const store = web([soap]);
     const { user } = await open(store);
@@ -895,6 +919,7 @@ describe('S-9 фокус после «Удалить» у части формы'
     await user.keyboard('{Escape}');
     expect(level()).toBe('detail');
   });
+
   it('ошибки gRPC: закрытый список «Статус» следующей; зажатый Enter его не раскрывает', async () => {
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -933,6 +958,7 @@ describe('S-9 фокус после «Удалить» у части формы'
     await user.keyboard('{Enter}');
     expect(await screen.findByRole('listbox')).not.toBeNull();
   });
+
   it('поле внутри второго ответа: следующее того же ответа, не соседнего', async () => {
     const responses = [
       { id: 'r1', status: 200, body: [createStringField('p'), createStringField('q')] },
@@ -949,6 +975,7 @@ describe('S-9 фокус после «Удалить» у части формы'
     expect(card.contains(document.activeElement)).toBe(true);
     expect(focused()).toBe('BUTTON Add field: Response body');
   });
+
   it('поле сообщения WebSocket и ответа на него', async () => {
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -990,6 +1017,7 @@ describe('S-9 фокус после «Удалить» у части формы'
     await user.click(buttonByName('Delete reply: Reply 1'));
     expect(focused()).toBe('BUTTON Add reply');
   });
+
   it('команда отказала: фокус на той же кнопке, черновик и части целы', async () => {
     const store = web([
       http('A', { title: 'A', body: [createStringField('x'), createStringField('y')] }),
@@ -1044,6 +1072,7 @@ describe('S-10 край списка: aria-disabled, фокус на той же
       }),
     );
   });
+
   it('карточки ответов, «Ниже»', async () => {
     const responses = [200, 401, 500].map((status) => ({ id: `r${status}`, status }));
     const store = web([http('A', { title: 'A', responses })]);
@@ -1059,6 +1088,7 @@ describe('S-10 край списка: aria-disabled, фокус на той же
         ).getAllByRole('button', { name: 'Move down' })[0]!,
     );
   });
+
   it('строки списка, «Ниже»', async () => {
     const store = titled('A', 'B', 'C');
     const { user } = await open(store);
@@ -1066,6 +1096,7 @@ describe('S-10 край списка: aria-disabled, фокус на той же
     await move(store, user, () => inRow('B', 'Move down'));
     expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list');
   });
+
   it('нажатие на краю не теряет черновик имени сообщения очереди', async () => {
     const store = queue(
       [message('m1', 'Old', { payload: [createStringField('x'), createStringField('y')] })],
@@ -1138,6 +1169,7 @@ describe('S-11 отмена и повтор слышны диктору', () => 
     );
     expect(screen.getByTestId('contracts-announcement').className).toBe('sr-only');
   });
+
   it('цепочка: названа вторая связь, где сделана правка', async () => {
     const store = queue([message('m1', 'Paid')], [message('m2', 'Paid')]);
 
@@ -1292,14 +1324,18 @@ describe('S-15 фокус не отнимается и не теряется', (
 
     await edit(user, 'A');
     await user.click(screen.getByLabelText('Behavior'));
+
     act(() => {
       rename(store, { id: 'B' }, 'B2');
     });
+
     act(() => {
       store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n') });
     });
+
     expect(focused()).toBe('field Behavior = dA');
   });
+
   it('в поле фильтра, объявление погасло само', async () => {
     const store = titled('A', 'B', 'C');
     const { user } = await open(store);
@@ -1307,13 +1343,16 @@ describe('S-15 фокус не отнимается и не теряется', (
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     fireEvent.click(inRow('B', 'Delete contract'));
     act(() => screen.getByRole('searchbox').focus());
+
     act(() => {
       vi.advanceTimersByTime(GONE);
     });
+
     expect(undoSaid()).toBeNull();
     expect(focused()).toBe('field Filter = ');
     void user;
   });
+
   it('с клавиатуры нажал «Отменить»: строка B', async () => {
     const store = titled('A', 'B', 'C');
     const { user } = await open(store);
@@ -1323,6 +1362,7 @@ describe('S-15 фокус не отнимается и не теряется', (
     await user.keyboard('{Enter}');
     expect(focused()).toBe('row B');
   });
+
   it('фокус на «Отменить», вышло 6 секунд: первая строка', async () => {
     const store = titled('A', 'B', 'C');
 
@@ -1330,16 +1370,21 @@ describe('S-15 фокус не отнимается и не теряется', (
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     fireEvent.click(inRow('B', 'Delete contract'));
     act(() => undoSaid()!.focus());
+
     act(() => {
       vi.advanceTimersByTime(5900);
     });
+
     expect(undoSaid()).not.toBeNull();
+
     act(() => {
       vi.advanceTimersByTime(200);
     });
+
     expect(undoSaid()).toBeNull();
     expect(focused()).toBe('row A');
   });
+
   it.each<[string, string, string]>([
     ['возвращённая строка скрыта', 'c', 'row C'],
     ['скрыты все', 'zz', 'field Filter = zz'],
@@ -1354,6 +1399,7 @@ describe('S-15 фокус не отнимается и не теряется', (
     expect(ids(store)).toEqual(['A', 'B', 'C']);
     expect(focused()).toBe(focus);
   });
+
   it('в детали объявление о слиянии ушло с фокусом на кнопке: заголовок', async () => {
     const store = queue([message('m1', 'Old')], [message('m2', 'Paid')]);
     const { user } = await open(store);
@@ -1454,6 +1500,7 @@ describe('объявление о входе не пропадает', () => {
     fireEvent.click(target('A'));
     expect(line().textContent).toBe('Contract opened: A');
   });
+
   it('вход, пока висит объявление с кнопкой, и после того, как оно погасло', async () => {
     const store = titled('A', 'B', 'C');
     const { user } = await open(store);
@@ -1463,13 +1510,16 @@ describe('объявление о входе не пропадает', () => {
     expect(line().textContent).toBe('Contract opened: A');
     await user.keyboard('{Escape}');
     await removeInList(user, 'C');
+
     act(() => {
       sheetStep(store);
     });
+
     expect(line().textContent).toBe('');
     await user.click(target('A'));
     expect(line().textContent).toBe('Contract opened: A');
   });
+
   it('после повтора чтения с диска', async () => {
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],

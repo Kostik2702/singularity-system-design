@@ -17,6 +17,7 @@ vi.mock('@/features/contracts', () => {
 
   throw new Error('chunk failed to load');
 });
+
 vi.mock('./editor-layout', () => ({ EditorLayout: () => null }));
 vi.mock('./export-host', () => ({ ExportHost: () => null }));
 vi.mock('./frame-alerts', () => ({ FrameAlerts: () => null }));

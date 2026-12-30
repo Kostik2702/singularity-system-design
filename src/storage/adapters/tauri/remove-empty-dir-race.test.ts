@@ -17,6 +17,7 @@ describe('tauri(fake): removeEmptyDir between the check and the command', () => 
     const real = ipc.invoke.getMockImplementation();
 
     expect(real).toBeDefined();
+
     ipc.invoke.mockImplementationOnce(async (...args: Parameters<NonNullable<typeof real>>) => {
       await meanwhile();
 
@@ -33,10 +34,12 @@ describe('tauri(fake): removeEmptyDir between the check and the command', () => 
 
   it('the folder replaced by a file after the check: refused (io), the file stays', async () => {
     await storage.mkdir('/work/d');
+
     beforeCommand(async () => {
       await storage.remove('/work/d');
       await storage.writeText('/work/d', 'file now');
     });
+
     expect(await codeOf(storage.removeEmptyDir('/work/d'))).toBe('io');
     expect(await storage.readText('/work/d')).toBe('file now');
   });

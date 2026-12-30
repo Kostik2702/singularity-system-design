@@ -102,6 +102,7 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
       usageCount(graph, doc, { edgeId: 'e2', contractId: 'm2' }),
     ]).toEqual([1, 1]);
   });
+
   it('an edit of shared content is not handed out (only the own copy changes)', () => {
     const doc = createDoc();
     const next = produce(doc, (draft) =>
@@ -118,6 +119,7 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
       'same',
     ]);
   });
+
   it('not in a chain (publisher on e1, reader on e2, both unnamed), no conflict counted', () => {
     const out = chainMessages(graph, createDoc(), {
       kind: 'chain',
@@ -127,11 +129,13 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
 
     expect(out).toEqual({ items: [], conflicts: 0 });
   });
+
   it('FR-61: two unnamed messages with equal channel and direction on one edge are no duplicates', () => {
     const doc = file({ e1: [message('x1', name), message('x2', name)] });
 
     expect([...duplicateMessageIds(doc, 'e1')]).toEqual([]);
   });
+
   it('attach from an unnamed source -> contract_not_found, document unchanged', () => {
     const doc = createDoc();
     const before = JSON.stringify(doc);
@@ -148,6 +152,7 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
     ).toBe('contract_not_found');
     expect(JSON.stringify(doc)).toBe(before);
   });
+
   it('an empty unnamed message does not join another unnamed one with content', () => {
     const doc = file({
       e1: [message('m1', name)],
@@ -159,6 +164,7 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
 
     expect(of(next, 'e1', 'm1')['description']).toBeUndefined();
   });
+
   it('a duplicate of an unnamed message keeps the name as it was (no Copy suffix), right after the source', () => {
     const doc = createDoc();
     const next = produce(doc, (draft) =>
@@ -217,6 +223,7 @@ describe('controls and consequences', () => {
 
     expect(of(att, 'e3', 'z')['name']).toBe('Ord');
   });
+
   it('a name given later makes a group (empty channel with a name groups too)', () => {
     const doc = file({
       e1: [message('m1', '', { description: 's' })],
@@ -240,6 +247,7 @@ describe('controls and consequences', () => {
     delete (withoutChannel.edges['e2'] as RawRecord[])[0]!['channel'];
     expect(groups(withoutChannel)).toEqual([['e1/m1', 'e2/m2']]);
   });
+
   it('CT-11 consequence: clearing the name of a group writes "" to all copies; they fall apart; re-typing edits one copy', () => {
     const doc = file({
       e1: [message('m1', 'Ord', { description: 's' })],
@@ -273,6 +281,7 @@ describe('controls and consequences', () => {
 
     expect([of(undef, 'e1', 'm1')['name'], of(undef, 'e2', 'm2')['name']]).toEqual(['', '']);
   });
+
   it('direction of a message cannot be cleared (p.3): invalid_path, nothing written', () => {
     const doc = file({ e1: [message('m1', 'Ord')], e2: [message('m2', 'Ord')] });
     const before = JSON.stringify(doc);

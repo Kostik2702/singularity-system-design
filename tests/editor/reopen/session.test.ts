@@ -21,6 +21,7 @@ let reported: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   reported = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
+
 afterEach(() => {
   vi.restoreAllMocks();
 });

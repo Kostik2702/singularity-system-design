@@ -131,10 +131,12 @@ describe('describeContract: the title (FR-15, 4.2)', () => {
   it('is the name when there is one', () => {
     expect(describeRaw(http({ title: 'Name' })).title).toBe('Name');
   });
+
   it('is the signature when there is no name', () => {
     expect(describeRaw(http()).title).toBe('POST /oauth/token');
     expect(describeRaw(http({ title: '   ' })).title).toBe('POST /oauth/token');
   });
+
   it('is null when there is neither a name nor a signature ("Новый контракт")', () => {
     expect(describeRaw(http({ method: '', path: '' })).title).toBeNull();
     expect(describeRaw({ id: 'c', form: 'generic', operation: '' }, 'generic').title).toBeNull();

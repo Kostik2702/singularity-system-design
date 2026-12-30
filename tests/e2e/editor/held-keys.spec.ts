@@ -51,6 +51,7 @@ async function hold(page: Page, key: Key, repeats: number): Promise<void> {
     Object.assign(window, { __held: seen });
     window.addEventListener('keydown', (event) => event.repeat && seen.repeats++, true);
   });
+
   await press(page, key, repeats + 1);
   await page.keyboard.up(key);
   await nextTwoFrames(page);
@@ -347,10 +348,12 @@ test.describe('S-7: выключатель под зажатой клавише�
 
         await expect(toggle).not.toBeChecked();
         await toggle.focus();
+
         await page.evaluate(() => {
           window.__SSD_TEST__!.startLog();
           window.__SSD_TEST__!.takeLog();
         });
+
         await hold(page, 'Enter', repeats);
         await expect(toggle).toBeChecked();
         await expect(toggle).toBeFocused();

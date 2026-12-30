@@ -53,6 +53,7 @@ vi.mock('@tauri-apps/api/window', () => ({
     destroy: () => tauri.destroy(),
   }),
 }));
+
 vi.mock('@tauri-apps/api/path', () => ({
   appConfigDir: async () => '/config/app',
   documentDir: async () => '/docs',
@@ -85,10 +86,12 @@ beforeAll(() => {
   stubSheetDom();
   Object.assign(window, { __TAURI_INTERNALS__: {} });
 });
+
 afterAll(() => {
   vi.unstubAllGlobals();
   delete (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'];
 });
+
 beforeEach(() => {
   storage = new ScriptedStorage(new MemoryStorage());
   tauri.storage = storage;
@@ -96,6 +99,7 @@ beforeEach(() => {
   commands = [];
   sheet.crash = false;
   tauri.destroy.mockReset();
+
   tauri.destroy.mockImplementation(
     () =>
       new Promise<void>((resolve, reject) => {
@@ -105,8 +109,10 @@ beforeEach(() => {
         });
       }),
   );
+
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -254,6 +260,7 @@ describe('the platform counts the commands to close the window', () => {
     failed.mockImplementationOnce(() => {
       throw new Error('the report failed');
     });
+
     await request();
     commands[0]!.refuse();
     await nextTask();

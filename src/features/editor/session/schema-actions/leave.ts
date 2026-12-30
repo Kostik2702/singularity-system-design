@@ -55,6 +55,7 @@ export function dispose(context: SessionContext): void {
   // The storage is told of the whole final save in this task, so a reopened project waits for it.
   // Never `operations.running`: its `loadSchema` waits for these writes and would not end.
   trackProjectWrite(storage, queue.project().dir, closing);
+
   void closing.then((result) => {
     if (!result.ok) {
       console.error('The final save of the schema failed', result.error);

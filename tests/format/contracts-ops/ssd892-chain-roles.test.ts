@@ -191,6 +191,7 @@ describe('SSD-892 S-2: a key counts once, in any roles', () => {
     expect(run({ first, second }).conflicts).toBe(count);
     expect(run({ first: second, second: first }).conflicts).toBe(count); // swapped contents: the same count
   });
+
   it('three different contents on one key still count once', () => {
     expect(
       run({
@@ -202,6 +203,7 @@ describe('SSD-892 S-2: a key counts once, in any roles', () => {
       }).conflicts,
     ).toBe(1);
   });
+
   it('__proto__ as a channel', () => {
     expect(
       run({
@@ -210,6 +212,7 @@ describe('SSD-892 S-2: a key counts once, in any roles', () => {
       }).conflicts,
     ).toBe(1);
   });
+
   it('other separators do not glue keys together', () => {
     for (const separator of ['.', '/', '|', ' ', ',', '"', ':', '\u0000']) {
       const first: MessageRow[] = [
@@ -288,6 +291,7 @@ describe('SSD-892 S-4 (model): no false difference', () => {
   it.each(rows)('%s', (_label, { first, second, third }) => {
     expect(run({ first, second, third }).conflicts).toBe(0);
   });
+
   it('control: the same pair with real different payload is counted', () => {
     const other = { payload: [{ id: 'p1', name: 'orderId', type: 'integer' }] };
 
@@ -315,6 +319,7 @@ describe('SSD-892 S-6 and neighbours', () => {
       expect(got).toEqual({ items: [], conflicts: 1 });
     }
   });
+
   it('items keep order by name, channel, publisher on the first edge', () => {
     const first: MessageRow[] = [
       [PUBLISH, 'b', labelX],

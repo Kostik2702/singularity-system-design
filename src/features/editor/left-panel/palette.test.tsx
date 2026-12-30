@@ -8,6 +8,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/');
   initI18n('ru');
 });
+
 afterEach(cleanup);
 
 const ORDER = ['client', 'service', 'database', 'cache', 'queue', 'gateway', 'external', 'note'];

@@ -76,6 +76,7 @@ export function enterContracts(
   // the read of the file goes on while the code of the view comes and the sheet goes. A failed
   // chunk of the session part fails `withViewCode` too, which reports it
   session.contracts.enter().catch(() => undefined);
+
   withViewCode(
     () => showContracts(context, selection, viewport),
     () => {

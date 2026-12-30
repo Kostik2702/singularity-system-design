@@ -46,18 +46,23 @@ describe('S-7: the text is the same byte for byte', () => {
   it('a contract title with a line break is one space', () => {
     expect(lines(spec('title', 'a\n\n   b'))).toContain('#### a b');
   });
+
   it('a contract title without a line break keeps its spaces', () => {
     expect(lines(spec('title', 'a   b'))).toContain('#### a   b');
   });
+
   it('a node name with U+00A0 and U+2028', () => {
     expect(lines(spec('node', 'a\u00a0\u2028b'))).toContain('- **a b** (service)');
   });
+
   it('an operation between a space and line breaks', () => {
     expect(spec('operation', ' a\r\nb\n')).toContain('`a b`');
   });
+
   it('an example keeps its indent, loses the blank lines and the tail', () => {
     expect(spec('example', '\n\n  x\ny  \n\n  \n')).toContain('\n```\n  x\ny\n```\n');
   });
+
   it('spaces inside the lines of an example stay', () => {
     expect(spec('example', 'a  b\nc  d\ne  f')).toContain('\n```\na  b\nc  d\ne  f\n```\n');
   });

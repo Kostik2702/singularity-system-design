@@ -36,6 +36,7 @@ vi.mock('@/canvas', async (importOriginal) => {
     useEffect(() => {
       probe.viewports.push(props.initialViewport);
     }, [props.initialViewport]);
+
     const select = useEditor((state) => state.select);
 
     return (
@@ -72,6 +73,7 @@ vi.mock('@/canvas', async (importOriginal) => {
     useCanvasApi: () => ({ ...original.useCanvasApi(), getViewport: () => VIEWPORT }),
   };
 });
+
 vi.mock('@/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/editor')>();
 
@@ -86,11 +88,13 @@ vi.mock('@/editor', async (importOriginal) => {
 });
 
 beforeAll(() => initI18n('en'));
+
 beforeEach(() => {
   probe.store = null;
   probe.viewports = [];
   probe.hasSeenHeldSheet = false;
 });
+
 afterEach(cleanup);
 
 interface Options {

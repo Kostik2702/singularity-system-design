@@ -39,13 +39,17 @@ vi.mock('@/editor', async (importOriginal) => {
     },
   };
 });
+
 beforeAll(() => stubSheetDom());
+
 afterAll(() => {
   vi.unstubAllGlobals();
 });
+
 beforeEach(() => {
   probe.store = null;
 });
+
 afterEach(cleanup);
 
 const CLOSE: Record<Language, string> = { ru: 'Закрыть', en: 'Dismiss', uk: 'Закрити' };
@@ -399,9 +403,11 @@ describe('S-2 other actions do not wipe the bar', () => {
 
   it('the language is switched to en', async () => {
     await start();
+
     await act(async () => {
       await setLanguage('en');
     });
+
     expect(texts()).toEqual([expect.stringContaining('removed 2 saved positions')]);
   });
 
@@ -494,6 +500,7 @@ describe('S-5 the bar does not go to another schema', () => {
     await pick(stage, 'Y');
     expect(records()).toEqual([]);
   });
+
   it('a new schema is created', async () => {
     const stage = await start({ X: TWO, Y: {} });
 
@@ -501,6 +508,7 @@ describe('S-5 the bar does not go to another schema', () => {
     await active('New');
     expect(records()).toEqual([]);
   });
+
   it('X is deleted and Y opens by itself', async () => {
     const stage = await start({ X: TWO, Y: {} });
 
@@ -508,6 +516,7 @@ describe('S-5 the bar does not go to another schema', () => {
     await active('Y');
     expect(records()).toEqual([]);
   });
+
   it('X is deleted, the neighbour has five entries: one bar with 5', async () => {
     const stage = await start({ X: TWO, Y: { nodes: ['a', 'b', 'c'], edges: ['d', 'f'] } });
 
@@ -515,6 +524,7 @@ describe('S-5 the bar does not go to another schema', () => {
     await active('Y');
     expect(records()).toEqual([expect.stringContaining('убрано 5 записей')]);
   });
+
   it('X is deleted, no other schema', async () => {
     const stage = await start({ X: TWO });
 
@@ -650,6 +660,7 @@ describe('S-10 reserved words in `layout`', () => {
     await active('X');
     expect(records()).toEqual([expect.stringContaining('убрана 1 запись')]);
   });
+
   it('«__proto__»: X is not opened, a refusal, no bar', async () => {
     await open({ X: { nodes: ['__proto__'] } });
     await waitFor(() => expect(red()).toHaveLength(1));

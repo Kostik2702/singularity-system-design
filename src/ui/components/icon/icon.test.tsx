@@ -52,6 +52,7 @@ describe('Icon', () => {
       expect(svg?.getAttribute('fill')).toBe('none');
       expect(svg?.getAttribute('viewBox')).toBe('0 0 16 16');
       expect(svg?.querySelectorAll('path').length).toBeGreaterThan(0);
+
       container.querySelectorAll('path').forEach((path) => {
         expect(path.getAttribute('d')?.length).toBeGreaterThan(0);
       });

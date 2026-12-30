@@ -127,6 +127,7 @@ for (const [label, fieldOf, medianLimit] of FIELDS) {
     page,
   }) => {
     await editBig(page);
+
     await verdict({
       page,
       cdp: CDP,

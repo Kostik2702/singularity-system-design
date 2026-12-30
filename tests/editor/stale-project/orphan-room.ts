@@ -214,6 +214,7 @@ export async function createRoom(options: RoomOptions = {}) {
 
       last = notice;
     });
+
     session.start();
     await waitUntil(() => expect(session.getSnapshot().session?.schemaId).toBe(SCHEMA_X.id));
     calls.log = [];

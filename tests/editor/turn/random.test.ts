@@ -62,6 +62,7 @@ type Met = ReturnType<typeof nobody>;
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -310,11 +311,13 @@ function noteOpened(sim: Sim, now: Now, last: Now) {
   const id = now.session?.schemaId ?? null;
 
   sim.trace.push(`OPEN ${nameOf(sim, id)}`);
+
   queueMicrotask(() => {
     if (sim.startedTo === id) {
       sim.startedTo = null;
     }
   });
+
   sim.isCalledOff = false;
   sim.met.opened += 1;
 
@@ -471,6 +474,7 @@ function watch(sim: Sim) {
     before = now;
     noteChange(sim, now, last);
   });
+
   world.onLeave.mockImplementation(() => noteLeft(sim));
 }
 
@@ -910,6 +914,7 @@ function pressCreate(sim: Sim) {
       sim.refused += 1;
     }
   });
+
   noteCreated(sim, `Z${sim.count}`);
 }
 

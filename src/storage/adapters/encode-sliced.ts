@@ -124,6 +124,7 @@ export function orderedByKey(): KeyedTaskQueue {
     );
 
     tails.set(key, tail);
+
     void tail.then(() => {
       if (tails.get(key) === tail) {
         tails.delete(key);

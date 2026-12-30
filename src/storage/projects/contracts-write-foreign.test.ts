@@ -92,6 +92,7 @@ async function savedIntoSwappedFolder() {
   storage.before.set(2, async () => {
     await moveFile(storage, written, `${DIR}/schemas/moved.contracts.json`);
     await moveFile(storage, `${DIR}/schemas/orders.json`, `${DIR}/schemas/moved.json`);
+
     await editJson(storage, (manifest) => {
       manifest.schemas = manifest.schemas.map((entry) => ({
         ...entry,
@@ -99,11 +100,13 @@ async function savedIntoSwappedFolder() {
       }));
     });
   });
+
   storage.before.set(3, () =>
     editJson(storage, (manifest) => {
       manifest.id = 'prj_other';
     }),
   );
+
   storage.countFromNow();
 
   return {

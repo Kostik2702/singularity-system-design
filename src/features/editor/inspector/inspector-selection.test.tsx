@@ -12,6 +12,7 @@ beforeAll(() => {
   initI18n('en');
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.hasPointerCapture = vi.fn(() => false);
+
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -21,6 +22,7 @@ beforeAll(() => {
     },
   );
 });
+
 afterEach(cleanup);
 
 const schema: SchemaFile = {

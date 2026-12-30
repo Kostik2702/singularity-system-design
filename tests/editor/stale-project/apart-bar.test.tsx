@@ -165,6 +165,7 @@ describe('S-9: the bar, the edits and the automatic save', () => {
     expect(seen).toMatchObject({ windows: [], bar: '+' });
     expect(await world.has(SCHEMA_X.file)).toBe(false);
   });
+
   it('off: X is edited and the edit undone: the bar never went', async () => {
     const { user, seen } = await stand(false);
 
@@ -175,6 +176,7 @@ describe('S-9: the bar, the edits and the automatic save', () => {
     await settle();
     expect(seen.bar).toBe('+');
   });
+
   it('off: X is edited and the automatic save is turned on: no bar, one window', async () => {
     const { world, user, seen } = await stand(false);
     const x = move();
@@ -188,6 +190,7 @@ describe('S-9: the bar, the edits and the automatic save', () => {
     expect(seen.windows).toHaveLength(1);
     expect(seen.bar).toBe('+-');
   });
+
   it('on: X is edited: the bar goes at once, then one window, and the bar is not back', async () => {
     const { world, user, seen } = await stand(true);
     const x = move();
@@ -227,6 +230,7 @@ describe('S-10: the bar goes when it is not true any more', () => {
 
     expect(seen).toMatchObject({ windows: [], bar: '+-' });
   });
+
   it('Y is opened: no bar, X is not in the list, nobody asked', async () => {
     const { world, user, seen } = await stand();
 
@@ -237,6 +241,7 @@ describe('S-10: the bar goes when it is not true any more', () => {
     expect(seen).toMatchObject({ windows: [], most: 0 });
     expect(await world.has(SCHEMA_X.file)).toBe(false);
   });
+
   it('closed by its cross, Z renamed: no bar', async () => {
     const { user, seen } = await stand();
 
@@ -246,6 +251,7 @@ describe('S-10: the bar goes when it is not true any more', () => {
     expect(seen.bar).toBe('+-');
     expect(listed()).toContain('Заказы');
   });
+
   it('closed, X back, Z renamed, X away again, Z renamed: the bar is there', async () => {
     const { world, user, taken } = await stand();
 
@@ -280,6 +286,7 @@ describe('S-11: the bar and the other messages stand side by side', () => {
     expect(alerts()).toEqual([]);
     expect(bars()).toHaveLength(1);
   });
+
   it('«Сохранить схему» was refused: neither wipes the other', async () => {
     const { world, tap, user } = await enter();
 
@@ -295,6 +302,7 @@ describe('S-11: the bar and the other messages stand side by side', () => {
     expect(bars()).toEqual([]);
     expect(alerts().join()).toContain('Не удалось сохранить схему.');
   });
+
   it('two entries of one file, the lost schema and a refused save: from the top down in this order', async () => {
     const twin = { id: 'sch_twin', name: 'Двойник', file: SCHEMA_Z.file };
     const { world, tap, user } = await enter({
@@ -335,6 +343,7 @@ describe('S-11: the bar and the other messages stand side by side', () => {
     await user.click(barCross());
     expect(said()).toEqual(['shared', 'save']);
   });
+
   it('the setting of the automatic save was not written', async () => {
     const { world, tap, user } = await enter();
 
@@ -454,6 +463,7 @@ describe('S-13: «Сохранить схему»: a refusal, a repeat, a double
     await save(user);
     await comes();
   });
+
   it('pressed twice while the write is held for 300 ms: one write, one entry', async () => {
     const { world, tap, user, seen } = await stand();
 
@@ -515,6 +525,7 @@ describe('S-38: «Сохранить схему» when X is on the disk again', 
     await recorded(world);
     expect(seen.windows).toEqual([]);
   });
+
   it('an edit of X: the usual save', async () => {
     const { world, user, x, seen } = await stand(true);
 

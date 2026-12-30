@@ -394,6 +394,7 @@ describe.each(KINDS)(
       expect(await world.get(SCHEMA_X.file)).toBe(textX);
       await world.healthy();
     });
+
     it('y.json is not there: Y is lost, X is not, and the file of X is whole', async () => {
       const { world, one, textX } = await pointed(false);
 
@@ -405,6 +406,7 @@ describe.each(KINDS)(
       expect(await world.get(SCHEMA_X.file)).toBe(textX);
       await world.healthy();
     });
+
     it.each([true, false])(
       'Y open here is saved (y.json there: %s): both live on',
       async (isThere) => {
@@ -419,6 +421,7 @@ describe.each(KINDS)(
         await world.healthy();
       },
     );
+
     it('x.json holds Y: X is lost, Y is read from there', async () => {
       const world = await createWorld(kind, [SCHEMA_X, SCHEMA_Y, SCHEMA_Z]);
       const one = await world.open();

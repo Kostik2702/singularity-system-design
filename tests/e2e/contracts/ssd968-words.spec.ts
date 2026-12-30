@@ -130,6 +130,7 @@ async function open(
 ): Promise<void> {
   await serveBuilt(page, built);
   await fakeTauri(page);
+
   await page.addInitScript(
     (all) => {
       const testWindow = window as unknown as Fake;
@@ -151,6 +152,7 @@ async function open(
       ...extra,
     },
   );
+
   await page.emulateMedia({ colorScheme: theme });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(APP_URL);

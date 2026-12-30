@@ -155,6 +155,26 @@ run(
 );
 
 run(
+  'imports-first',
+  [
+    "import a from 'a';\nfunction f() {}",
+    "// why the file is here\nimport a from 'a';",
+    "vi.mock('a');\nimport a from 'a';",
+    "const census = vi.hoisted(() => 1);\nimport a from 'a';",
+  ],
+  [
+    "function f() {}\nimport a from 'a';",
+    "interface Row { id: string }\nimport a from 'a';",
+    "const limit = 1;\nimport a from 'a';",
+    "const limit = make();\nimport a from 'a';",
+    "save();\nimport a from 'a';",
+    // one report for a file
+    "const limit = 1;\nimport a from 'a';\nsave();\nimport b from 'b';\nimport c from 'c';",
+    "import a from 'a';\nconst limit = 1;\nimport b from 'b';\nimport c from 'c';",
+  ],
+);
+
+run(
   'no-trailing-underscore',
   [
     'const world = 1; const _ = 2; const _unused = 3; window.__PROBE__ = 4; const __PROBE__ = 5;',

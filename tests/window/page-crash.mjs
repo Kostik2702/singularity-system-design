@@ -338,6 +338,7 @@ async function main() {
     server.once('error', fail);
     server.listen(port, done);
   });
+
   say(`сервер страницы на порту ${port}`);
 
   const home = mkdtempSync(join(tmpdir(), 'ssd854-'));
@@ -531,12 +532,15 @@ async function main() {
     });
     app.stdout.on('data', (chunk) => output.push(String(chunk)));
     app.stderr.on('data', (chunk) => output.push(String(chunk)));
+
     app.on('error', (error) => {
       exit = { error: error.message };
     });
+
     app.on('exit', (code, signal) => {
       exit = { code, signal };
     });
+
     say(`приложение запущено, pid ${app.pid}`);
 
     step = 'а (живая страница держит окно)';

@@ -120,6 +120,7 @@ describe('a reversal with records in the contracts (one step of both parts)', ()
     store.subscribe(() => {
       publications += 1;
     });
+
     run(store, reverse('in'));
     expect(publications).toBe(1);
   });

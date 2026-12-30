@@ -37,6 +37,7 @@ type Restarted = Window & {
 let built = '';
 
 test.use({ locale: 'en-US', colorScheme: 'light' });
+
 test.beforeAll(async () => {
   test.setTimeout(180_000);
   built = await buildPage();
@@ -63,6 +64,7 @@ async function fakeWithDisk(page: Page, settings: Record<string, unknown> = {}):
       const { invoke } = testWindow.__TAURI_INTERNALS__;
 
       testWindow.__CLOSE_LISTENERS__ = listening;
+
       testWindow.__TAURI_INTERNALS__.invoke = async (command, args, init) => {
         const answer = await invoke(command, args, init);
         const { event, eventId } = (args ?? {}) as { event?: string; eventId?: unknown };
@@ -435,9 +437,11 @@ test.describe('S-15 the process of the page really ends', () => {
         response.writeHead(404).end();
       }
     });
+
     await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
   });
+
   test.afterAll(async () => {
     server.closeAllConnections();
     await new Promise((closed) => server.close(closed));
@@ -462,6 +466,7 @@ test.describe('S-15 the process of the page really ends', () => {
       cdp.on('Inspector.targetCrashed', () => {
         falls += 1;
       });
+
       void cdp.send('Page.crash').catch(() => {});
       await expect.poll(() => falls).toBe(1);
       await cdp.send('Page.reload');
@@ -564,6 +569,7 @@ function errorsOf(page: Page) {
   const seen: string[] = [];
 
   page.on('pageerror', (error) => seen.push(error.message));
+
   page.on('console', (message) => {
     if (message.type() === 'error') {
       seen.push(message.text());
@@ -881,6 +887,7 @@ test.describe('SSD-852 S-8 a refusing sessionStorage does not get in the way', (
     test(what, async ({ page }) => {
       await serveBuilt(page, built);
       await fakeWithDisk(page);
+
       // only the record of the app: the disk of this test is kept in the same storage
       await page.addInitScript(
         ([name, key]) => {
@@ -901,6 +908,7 @@ test.describe('SSD-852 S-8 a refusing sessionStorage does not get in the way', (
         },
         [method, KEY] as const,
       );
+
       const errors = errorsOf(page);
 
       await openEmptySheet(page, { project: 'Chat', url: APP_URL });
@@ -969,6 +977,7 @@ test('SSD-852 S-4 the fall comes before the project file itself is read', async 
   await page.evaluate(() => {
     (window as unknown as { __HOLD_PROJECT__: boolean }).__HOLD_PROJECT__ = true;
   });
+
   await row(page, 'Chat').click();
   await hung(page);
   await restart(page);
@@ -1220,12 +1229,14 @@ test.describe('SSD-852 AC-8 the window "Changes were not saved" above the list',
     await byTestId(page, 'btn-back').click();
     await reopen(page);
     await expectState(page, 'saved');
+
     await page.evaluate(() => {
       const testWindow = window as unknown as Gates;
 
       testWindow.__WRITES__.shouldRefuse = true;
       testWindow.__BREAK_SHEET__ = true;
     });
+
     await page.locator('[data-testid=palette-item][data-node-type=service]').press('Enter');
     await expect(alertOf(page)).toHaveCount(1);
     await expect

@@ -55,11 +55,13 @@ export function useCommitField(path: ContractPath) {
 
   // Runs after every render: the field already holds the value that stays in it.
   useEffect(() => returnFocus(field));
+
   useEffect(() => {
     if (isAsking && isByKeyboardRef.current) {
       renameRef.current?.focus();
     }
   }, [isAsking]);
+
   useFlushOnLeave({
     path,
     draft,
@@ -69,6 +71,7 @@ export function useCommitField(path: ContractPath) {
     fix: context.fixMessage,
     setAsking,
   });
+
   // A click or focus outside the question means Revert and still lands where it was aimed.
   // `watchOutside` ignores the window close question.
   useEffect(() => {
@@ -124,6 +127,7 @@ function useFlushOnLeave(pending: PendingCommit): void {
   useEffect(() => {
     latest.current = pending;
   });
+
   useEffect(() => {
     const flush = (reason: DraftFlushReason) => flushPending(latest.current, reason);
     const unregister = registerDraftFlusher(flush);

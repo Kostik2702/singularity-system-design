@@ -52,12 +52,15 @@ beforeAll(() => {
   stubSheetDom();
   initI18n('ru');
 });
+
 afterAll(() => {
   vi.unstubAllGlobals();
 });
+
 beforeEach(() => {
   probe.store = null;
 });
+
 afterEach(cleanup);
 
 type Id = 'btn-undo' | 'btn-redo';
@@ -423,6 +426,7 @@ describe('S-7: a neighbour action brings the person back to the same button', ()
     element.addEventListener('blur', () => {
       blurs += 1;
     });
+
     const before = writes();
 
     key({ key: 's', code: 'KeyS' });

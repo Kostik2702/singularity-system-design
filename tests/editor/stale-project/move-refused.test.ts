@@ -282,6 +282,7 @@ async function startRemoval(
   void gate.reached.then(() => {
     isParked = true;
   });
+
   await vi.advanceTimersByTimeAsync(1100);
   expect(isParked).toBe(true);
   const removing = stage.session.remove(SCHEMA_X.id);
@@ -378,6 +379,7 @@ async function expectClosedAfterWrite(
   void closing.done.then(() => {
     isClosed = true;
   });
+
   await new Promise((resolve) => setTimeout(resolve, 30));
   expect(isClosed).toBe(false);
 
@@ -387,6 +389,7 @@ async function expectClosedAfterWrite(
   }
 
   gate.go();
+
   await waitUntil(() => {
     if (guard.getState().open) {
       guard.answer('discard');
@@ -394,6 +397,7 @@ async function expectClosedAfterWrite(
 
     expect(isClosed).toBe(true);
   });
+
   expect(closing.stopped()).toBe(false);
 }
 
@@ -484,6 +488,7 @@ describe('S-20 what is known of X says nothing of Z', () => {
     expect(writesOf(stage, CONTRACTS_PATH_Z)).toBe(0);
     await expectNoFilesOfX(stage);
   });
+
   it('an edge of Z is reversed and its contracts are refused: z.json is as it was', async () => {
     const stage = await atSchemaZ();
     const before = await stage.world.get(SCHEMA_Z.file);
@@ -495,6 +500,7 @@ describe('S-20 what is known of X says nothing of Z', () => {
     expect(await stage.world.get(SCHEMA_Z.file)).toBe(before);
     await expectNoFilesOfX(stage);
   });
+
   it('Z is taken out too and its sheet is edited: it comes back with its contracts, X does not', async () => {
     const stage = await atSchemaZ();
 
@@ -772,6 +778,7 @@ it('S-34 the contracts are erased once and x.json is refused: a half, as in С-2
     await takeOut(stage, [CONTRACTS_PATH_X]);
     stage.storage.break('writeText', SCHEMA_X.file);
   });
+
   stage.reverse();
   await stage.save();
   expect(stage.status()).toBe('error');
@@ -849,6 +856,7 @@ describe('S-44 the former file of X itself is put in the place of the written on
       await stage.dropEntry();
       await stage.world.put(CONTRACTS_PATH_X, old);
     });
+
     stage.retitle('work');
     await stage.save();
     expectSaved(stage);
@@ -856,6 +864,7 @@ describe('S-44 the former file of X itself is put in the place of the written on
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect(await stage.copies()).toEqual([]);
   });
+
   it('contracts of X of a newer version: refused, the edit stays in the window', async () => {
     const stage = await edited();
     const newer = mine('later', { formatVersion: 99 });
@@ -864,6 +873,7 @@ describe('S-44 the former file of X itself is put in the place of the written on
       await stage.dropEntry();
       await stage.world.put(CONTRACTS_PATH_X, newer);
     });
+
     stage.retitle('work');
     await stage.save();
     expectRefused(stage, 'newer_version', CONTRACTS_PATH_X);

@@ -27,6 +27,7 @@ vi.mock('@/features/export', () => ({
     return null;
   },
 }));
+
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();
 
@@ -42,6 +43,7 @@ vi.mock('@/canvas', async (importOriginal) => {
 
   return { ...original, Canvas };
 });
+
 vi.mock('@/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/editor')>();
 
@@ -56,10 +58,12 @@ vi.mock('@/editor', async (importOriginal) => {
 });
 
 beforeAll(() => initI18n('en'));
+
 beforeEach(() => {
   seen.store = null;
   seen.dialog = null;
 });
+
 afterEach(cleanup);
 
 async function open() {

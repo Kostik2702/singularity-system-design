@@ -44,9 +44,11 @@ import type { Room } from './gone-room';
 import { xOfFirstNode } from './observe';
 
 beforeAll(() => stubSheetDom());
+
 afterAll(() => {
   vi.unstubAllGlobals();
 });
+
 afterEach(shut);
 
 const [nameX, nameY, nameZ, nameV] = [SCHEMA_X.name, SCHEMA_Y.name, SCHEMA_Z.name, SCHEMA_V.name];
@@ -161,6 +163,7 @@ describe.each(['memory', 'disk'] as const)('S-15 everything counts what is seen:
     await select(user, nameZ);
     expect(stamp()).toContain('2 из 2');
   });
+
   it('the question of a deletion', async () => {
     const { user } = await lost();
 
@@ -168,12 +171,14 @@ describe.each(['memory', 'disk'] as const)('S-15 everything counts what is seen:
       `Удалить схему «${nameZ}» (2 из 2)?`,
     );
   });
+
   it('the name offered for a new one', async () => {
     const { user } = await lost();
 
     await user.click(screen.getByTestId('create-schema'));
     expect(nameField().value).toBe('Схема 3');
   });
+
   it('a new schema of the name of Y: no warning, and not at the path of Y', async () => {
     const { world, user } = await lost();
 
@@ -194,6 +199,7 @@ describe.each(['memory', 'disk'] as const)('S-15 everything counts what is seen:
     expect(made.id).not.toBe(SCHEMA_Y.id);
     expect(made.file).not.toBe(SCHEMA_Y.file);
   });
+
   it('the export of the whole project', async () => {
     const { world, user } = await lost();
     const exported = async () => {
@@ -305,17 +311,21 @@ describe('S-18 a row with an open field or question does not go from under the h
     const reached = vi.fn();
 
     await take(world, SCHEMA_Y);
+
     tap.before({ op: 'writeText', ends: MANIFEST, nth: 1 }, async () => {
       reached();
       await gate.promise;
     });
+
     move();
     await waitFor(() => expect(reached).toHaveBeenCalled());
     await open(user);
+
     await act(async () => {
       gate.release();
       await gate.promise;
     });
+
     await waitFor(() => expect(saveStatusState()).toBe('saved'));
 
     return { ...room, before: await world.snap() };
@@ -349,6 +359,7 @@ describe('S-18 a row with an open field or question does not go from under the h
     await user.keyboard('{Escape}');
     await waitFor(() => expect(listed()).toEqual([nameX, nameZ]));
   });
+
   it('the field, Escape: the row goes, nothing is written, the focus is on the next row', async () => {
     const { world, user, before } = await held(field);
 
@@ -360,6 +371,7 @@ describe('S-18 a row with an open field or question does not go from under the h
     expect(await world.snap()).toEqual(before);
     quiet();
   });
+
   it('the question, «Отмена»: the row goes', async () => {
     const { user } = await held((otherUser) => askDelete(otherUser, nameY));
     const dialog = screen.getByRole('dialog');
@@ -373,6 +385,7 @@ describe('S-18 a row with an open field or question does not go from under the h
     await waitFor(() => expect(document.activeElement).toBe(opener(nameZ)));
     quiet();
   });
+
   it('the question, «Удалить»: the row goes, no error, the other files are whole', async () => {
     const { world, user, before } = await held((otherUser) => askDelete(otherUser, nameY));
 
@@ -393,6 +406,7 @@ describe('S-18 a row with an open field or question does not go from under the h
 
     expect(await idsOnDisk(world)).toEqual([SCHEMA_X.id, SCHEMA_Z.id]);
   });
+
   it('the question about Y whose path another schema took: «Удалить» does not touch that schema', async () => {
     const { world, user } = await enter({ seeds: [SCHEMA_X, SCHEMA_Y, SCHEMA_Z] });
 

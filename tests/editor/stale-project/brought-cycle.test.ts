@@ -219,6 +219,7 @@ describe('an unsaved sheet is not written by it, autosave off', () => {
     stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, () => {
       wrote.push('the sheet');
     });
+
     const acting = ACTS[act](stage);
 
     if (act === 'creates a schema') {
@@ -240,12 +241,14 @@ describe('the write is refused once and repeated', () => {
       const before = await stage.world.get(SCHEMA_X.file);
 
       await takeOut(stage, [CONTRACTS_PATH_X]);
+
       stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, () => {
         stage.storage.break('writeText', CONTRACTS_PATH_X);
         stage.storage.before({ op: 'readText', ends: MANIFEST, nth: 1 }, () =>
           stage.storage.mend(),
         );
       });
+
       stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 2 }, () =>
         stage.move(40),
       );
@@ -294,10 +297,12 @@ describe('the sheet was refused before it: the reason is shown while the sheet i
     const making = stage.session.create('New');
 
     await waitUntil(() => expect(stage.question()).not.toBeNull());
+
     stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, () => {
       stage.editor().undo();
       stage.retitle('second');
     });
+
     stage.session.answerLeave('discard');
     await making;
     // no save follows the answer: the edit of the contracts is unsaved, and nothing of it was refused

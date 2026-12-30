@@ -157,6 +157,7 @@ describe('T517-P edit during a sliced write', () => {
           edit('v1');
         }
       });
+
       await persistence.save();
       expect(written[0]).toBe(serializeContracts(docOf(schemaId, 'v0')));
       expect(marked).toEqual([{ part: 'contracts', revision: 2 }]);
@@ -188,6 +189,7 @@ describe('T517-P edit during a sliced write', () => {
         edit('v3');
       }
     });
+
     await persistence.save();
     expect(marked).toEqual([{ part: 'contracts', revision: 4 }]);
     expect(written[0]).toBe(serializeContracts(docOf(schemaId, 'v0')));
@@ -203,6 +205,7 @@ describe('T517-P edit during a sliced write', () => {
     const before = await read();
 
     expect(before).toMatch(/^ABSENT/);
+
     onYield((count) => {
       if (count === 2) {
         edit('v1');
@@ -212,6 +215,7 @@ describe('T517-P edit during a sliced write', () => {
         throw new Error('yield failed');
       }
     });
+
     await persistence.save();
     expect(marked).toEqual([]);
     expect(persistence.status).toBe('error');
@@ -234,6 +238,7 @@ describe('T517-P edit during a sliced write', () => {
         edit('v0');
       }
     });
+
     await persistence.save();
     expect(marked).toEqual([{ part: 'contracts', revision: 3 }]);
     expect(written.every((text) => text === serializeContracts(docOf(schemaId, 'v0')))).toBe(true);

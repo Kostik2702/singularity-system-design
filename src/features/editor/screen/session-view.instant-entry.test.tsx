@@ -16,6 +16,7 @@ vi.mock('./contracts-branch', () => ({
   ),
 }));
 vi.mock('@/features/contracts', () => ({}));
+
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();
 
@@ -29,6 +30,7 @@ afterEach(() => {
 
 async function setup() {
   vi.resetModules();
+
   vi.doMock('./session-contracts', () => {
     if (chunk.failures > 0) {
       chunk.failures -= 1;
@@ -38,6 +40,7 @@ async function setup() {
 
     return {};
   });
+
   const { createEditorStore } = await import('@/editor');
   const { initI18n } = await import('@/i18n');
   const { blankSchema } = await import('@/model/fixtures');

@@ -41,10 +41,12 @@ function message() {
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
+
 beforeEach(() => {
   window.sessionStorage.clear();
   vi.stubGlobal('__TAURI_INTERNALS__', {});
   vi.stubEnv('DEV', false);
+
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -54,6 +56,7 @@ beforeEach(() => {
     },
   );
 });
+
 afterEach(() => {
   cleanup();
   broken.editor = false;
@@ -119,6 +122,7 @@ describe('SSD-852', () => {
 
       return platform;
     });
+
     await screen.findByRole('alert');
     expect(stored()).toBe(`${ROOT}/Alpha`);
     expect(message()).toBeNull();

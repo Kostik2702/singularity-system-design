@@ -45,6 +45,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => errors.push(String(error)));
   await heldDisk(page);
 });
+
 test.afterEach(() => expect(errors, 'ошибок на странице нет').toEqual([]));
 
 function alert(page: Page) {

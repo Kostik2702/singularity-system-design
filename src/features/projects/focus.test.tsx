@@ -14,6 +14,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/');
   initI18n('en');
 });
+
 afterEach(cleanup);
 
 describe('SSD-361: focus on entry (A-18)', () => {

@@ -21,6 +21,7 @@ test('A4 контроль: сканер видит нарушение на эк�
   page,
 }) => {
   await gotoProjects(page);
+
   await page.evaluate(() => {
     const button = document.createElement('button');
 
@@ -28,6 +29,7 @@ test('A4 контроль: сканер видит нарушение на эк�
     button.innerHTML = '<svg width="10" height="10"></svg>';
     document.querySelector('main')?.append(button);
   });
+
   const { blocking } = await axeScan(page);
 
   expect(blocking.map((violation) => violation.id)).toContain('button-name');

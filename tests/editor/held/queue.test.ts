@@ -49,6 +49,7 @@ describe('the order of what is confirmed', () => {
 
       return atLeave;
     });
+
     gate.release();
     expect(await created).toEqual(done);
     expect(await Promise.all(all)).toEqual([done, done, done, done]);

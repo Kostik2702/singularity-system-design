@@ -55,6 +55,7 @@ async function addSchemas(page: Page, more: number): Promise<void> {
     },
     [SNAPSHOT_KEY, more] as const,
   );
+
   await page.reload();
   await byTestId(page, 'project-row').first().click();
   await expect(byTestId(page, 'schema-item')).toHaveCount(more + 1);

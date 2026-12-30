@@ -29,6 +29,7 @@ function plain(type: string) {
 }
 
 beforeEach(() => vi.useFakeTimers());
+
 afterEach(async () => {
   mouse('mousemove', 0);
   plain('dragend');
@@ -309,6 +310,7 @@ describe('a type of the palette chosen during a creation (SSD-878)', () => {
         asked();
       }
     });
+
     const write = storage.hold('writeText', (path) => path.includes('/schemas/'));
 
     press();

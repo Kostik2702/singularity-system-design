@@ -357,6 +357,7 @@ describe('the way out goes last (FR-4)', () => {
         seen.push(isSwitchingNow);
       }
     });
+
     const held = stage.holdRead();
 
     stage.session.select(stage.alpha);

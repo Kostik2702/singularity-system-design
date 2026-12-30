@@ -214,6 +214,7 @@ export async function moveAndSettle(page: Page, point: Point): Promise<void> {
 
   expect(edge, 'указатель вне полос прокрутки у края').toBeGreaterThan(40);
   await page.mouse.move(point.x, point.y);
+
   await expect
     .poll(
       () =>

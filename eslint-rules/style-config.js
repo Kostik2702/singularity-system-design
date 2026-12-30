@@ -1,6 +1,7 @@
 /** The checks of the shared code style: which are on, where, and what old code and libraries force. */
 import path from 'node:path';
 import awaitInCondition from './await-in-condition.js';
+import blankAroundBlockCall from './blank-around-block-call.js';
 import commentRules from './comment-rules.js';
 import importRules, { PARENT_PATH } from './import-rules.js';
 import innerAssign from './inner-assign.js';
@@ -30,6 +31,7 @@ export const STYLE_RULES = {
   'letter-meaning': letterMeaning,
   'letter-number': letterNumber,
   'yes-no-value': yesNoValue,
+  'blank-around-block-call': blankAroundBlockCall,
 };
 
 const MAX_PARAMETERS = 3;
@@ -156,7 +158,7 @@ const EVERY_FILE = {
       },
     ],
     'no-multi-assign': 'error',
-    'no-sequences': 'error',
+    'no-sequences': ['error', { allowInParentheses: false }],
     'one-var': ['error', 'never'],
     'object-shorthand': ['error', 'properties'],
     'no-return-assign': ['error', 'always'],
@@ -169,6 +171,7 @@ const EVERY_FILE = {
     'no-implicit-coercion': ['error', { boolean: true, number: true, string: true }],
     'local/no-condition-in-spread': 'error',
     'local/no-inline-handler': 'error',
+    'local/blank-around-block-call': 'error',
     'local/max-ternary-lines': 'error',
     'local/no-nested-ternary': 'error',
     // every line counts, blank ones and comments too: the reader scrolls through all of them
@@ -190,6 +193,7 @@ const EVERY_FILE = {
     ],
     'local/no-parent-module': 'error',
     'local/import-groups': 'error',
+    'local/imports-first': 'error',
   },
 };
 

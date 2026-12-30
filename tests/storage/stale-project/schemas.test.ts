@@ -33,6 +33,7 @@ vi.hoisted(() => {
 
   root.window ??= globalThis;
 });
+
 vi.mock(
   '@tauri-apps/plugin-fs',
   async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,
@@ -490,6 +491,7 @@ describe('S-16 a path corrected in project.json by hand is not taken back', () =
   const swapSchemaFiles = async (world: World) => {
     await world.swap(SCHEMA_A.file, SCHEMA_B.file);
     await world.swap('schemas/a.contracts.json', 'schemas/b.contracts.json');
+
     await world.edit((all) =>
       all.map((entry) => {
         if (entry.id === SCHEMA_A.id) {

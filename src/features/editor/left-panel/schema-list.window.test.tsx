@@ -31,6 +31,7 @@ beforeAll(async () => {
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.releasePointerCapture ??= () => {};
 });
+
 afterEach(async () => {
   fireEvent.mouseUp(document.body);
   await settle();
@@ -113,6 +114,7 @@ describe('a window that comes up over a name field (SSD-905, G-39)', () => {
       expect(document.activeElement).toBe(field());
       expect([field().value, field().selectionStart, field().selectionEnd]).toEqual(['New', 1, 1]);
     });
+
     await world.user.keyboard('{Enter}');
     expect(world.onCreate.mock.calls.length + world.onRename.mock.calls.length).toBe(1);
   });

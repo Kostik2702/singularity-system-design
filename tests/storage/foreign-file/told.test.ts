@@ -178,6 +178,7 @@ describe('S-9: a refused renaming does not say to delete a file of something els
       expect(told).not.toMatch(forbidden);
     }
   });
+
   it('a whole B under the name of A keeps the words of the contracts mismatch (G-14)', async () => {
     const { error } = await refused(inSchemaA(whole(SCHEMA_B.id, SCHEMA_B.name)), 'rename');
 
@@ -199,6 +200,7 @@ describe('G-18: the title of the owner at a refusal is the one the window shows'
 
     expect(load(error, 'ru')).toContain('«Оплата»');
   });
+
   it('a blank title gives way to the stem of the file', async () => {
     const world = await shop();
 
@@ -214,6 +216,7 @@ describe('G-18: the title of the owner at a refusal is the one the window shows'
       `${OPEN.ru} ${say('schemaFileForeign', 'ru', { path: PATH, owner: 'b' })}`,
     );
   });
+
   it('project.json unreadable: memory only, B still in the project', async () => {
     const { error } = await refused(async (world) => {
       await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, 'в файле'));
@@ -287,6 +290,7 @@ describe('S-2: the old words stay where there is no other owner or a stronger re
       expect(await base(error)).toBe(KEPT[key]);
     }
   });
+
   it('the read fails', async () => {
     const world = await shop();
     const { storage, project } = await world.open();
@@ -298,6 +302,7 @@ describe('S-2: the old words stay where there is no other owner or a stronger re
 
     expect(told).toBe(KEPT.readFailed);
   });
+
   it('A was removed from the project', async () => {
     const { error } = await refused(async (world) => {
       await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, SCHEMA_B.name));
@@ -307,6 +312,7 @@ describe('S-2: the old words stay where there is no other owner or a stronger re
     expect(error.isRemoved).toBe(true);
     expect(await base(error)).toBe(KEPT.schemaRemoved);
   });
+
   it('the folder holds another project', async () => {
     const { error } = await refused(async (world) => {
       await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, SCHEMA_B.name));
@@ -372,6 +378,7 @@ describe('S-5: nothing to say, and the handler of a kept file stays silent', () 
       expect(await world.get(SCHEMA_A.file)).toBe(leftInSchemaA);
     }
   });
+
   it('the removal of a.json fails', async () => {
     const world = await shop();
     const { storage, project } = await world.open();
@@ -391,6 +398,7 @@ describe('S-5: nothing to say, and the handler of a kept file stays silent', () 
       await fs.rm(dir, { recursive: true, force: true });
     }
   });
+
   it('B is schemas/A.json, the same file for a real disk that folds case', async (context) => {
     const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-790-')));
 
@@ -475,6 +483,7 @@ describe('S-7: a refusal costs only reads, a success one read', () => {
       encode.mockRestore();
     }
   });
+
   // the same two reads that a refusal made before the message named the owner
   it('B in a.json: b.json is not read', async () => {
     expect(await run(whole(SCHEMA_B.id, SCHEMA_B.name))).toEqual([
@@ -482,6 +491,7 @@ describe('S-7: a refusal costs only reads, a success one read', () => {
       'readText project.json',
     ]);
   });
+
   it('deleting A with a copy of B in a.json: the writes and removals of the base', async () => {
     const world = await shop();
     const { storage, project } = await world.open();

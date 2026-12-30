@@ -23,6 +23,7 @@ beforeEach(() => {
   isBroken = true;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

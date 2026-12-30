@@ -10,6 +10,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   mouse = mountMouse();
 });
+
 afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -91,6 +92,7 @@ describe('S-4: what ends the wait', () => {
     expect(await world.onDisk()).toContain('Zulu');
     expect(end).not.toHaveBeenCalled();
   });
+
   it('a creation, the mouse stands still for 10 minutes', async () => {
     const world = await held();
     const end = vi.fn();
@@ -106,6 +108,7 @@ describe('S-4: what ends the wait', () => {
     expect(world.open()).toBe('Zulu');
     expect(end).toHaveBeenCalledWith({ ok: true });
   });
+
   it('a renaming, the release is lost: live until a move without a button', async () => {
     const world = await createWorld();
 
@@ -153,6 +156,7 @@ describe('S-5: the open schema is deleted while a node is held', () => {
     await removed;
     await gone(world);
   });
+
   it('a renaming of Y, then the deletion: live under the first, closed under the second', async () => {
     const world = await createWorld();
 
@@ -203,6 +207,7 @@ describe('S-6: the sheet while the name of Y is being written', () => {
     expect(sheet(world)).toEqual(['X', true, false]);
     await end();
   });
+
   it.each([
     ['an empty place', false],
     ['a link let go on Beta', true],
@@ -218,6 +223,7 @@ describe('S-6: the sheet while the name of Y is being written', () => {
     expect(sheet(world)).toEqual(['X', true, shouldEdit]);
     await end();
   });
+
   it.each(['header', 'list', 'inspector', 'window'] as const)(
     'a button held on the %s: closed',
     async (place) => {
@@ -320,6 +326,7 @@ describe('beside the scenarios', () => {
     await calm();
     expect(sheet(world)).toEqual(['Zulu', false, false]);
   });
+
   it('pressed again after the release, the operation still runs: the next one keeps it live', async () => {
     const world = await createWorld();
 
@@ -344,6 +351,7 @@ describe('beside the scenarios', () => {
     expect(await inFile(world)).toEqual(expect.arrayContaining(['one', 'two']));
     expect(await world.onDisk()).toEqual(['X', 'Zed', 'Gamma']);
   });
+
   it('a creation, the first gesture changes X, a second one is in hand: X stays with both', async () => {
     const world = await createWorld();
 
@@ -358,6 +366,7 @@ describe('beside the scenarios', () => {
     await calm();
     expect(await inFile(world)).toEqual(expect.arrayContaining(['one', 'two']));
   });
+
   it('the window is closed while a creation waits: it goes after the release, with the change', async () => {
     const world = await createWorld();
 

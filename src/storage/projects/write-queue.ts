@@ -47,6 +47,7 @@ export function enqueueWrite<Value>(
   const tail = settledQuietly(run);
 
   byDir.set(key, tail);
+
   void tail.then(() => {
     // A finished chain is dropped; a newer write has put its own tail in the map.
     if (byDir.get(key) === tail) {
@@ -74,6 +75,7 @@ export function trackProjectWrite(
   const done = settledQuietly(write);
 
   writes.add(done);
+
   void done.then(() => {
     writes.delete(done);
 

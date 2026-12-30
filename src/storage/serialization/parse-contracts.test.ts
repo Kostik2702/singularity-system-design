@@ -123,17 +123,22 @@ describe('parseContractsFile', () => {
     it('a later line', () => expect(lineOf('{\n  "a": 1,\n  "b": }\n')).toBe(3));
     it('CRLF is one line break', () => expect(lineOf('{\r\n  "a": 1,\r\n  "b": }\r\n')).toBe(3));
     it('a trailing comma is on its own line', () => expect(lineOf('{\n"a": 1,\n}')).toBe(3));
+
     it('a cut at the end of the file is the last line', () => {
       expect(lineOf('{\n  "a": 1,\n  "b": ')).toBe(3);
       expect(lineOf('{\n"a": [1,\n')).toBe(3);
     });
+
     it('empty text is line 1', () => expect(lineOf('')).toBe(1));
+
     it('a bad token inside a string and after the root', () => {
       expect(lineOf('{"a":\n"x\ny"}')).toBe(2);
       expect(lineOf('{"formatVersion":1}\n\nx')).toBe(3);
       expect(lineOf('{"a":"\\q"}')).toBe(1);
     });
+
     it('a BOM does not shift the line', () => expect(lineOf(`${BOM}{\n}}`)).toBe(2));
+
     it('does not depend on the engine message', () => {
       const [error] = errorsOf('{\n"a": nul}');
 

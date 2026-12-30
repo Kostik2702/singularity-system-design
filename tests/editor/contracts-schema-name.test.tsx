@@ -55,12 +55,15 @@ vi.mock('@/editor', async (importOriginal) => {
 });
 
 beforeAll(() => stubSheetDom());
+
 afterAll(() => {
   vi.unstubAllGlobals();
 });
+
 beforeEach(() => {
   probe.store = null;
 });
+
 afterEach(() => cleanup());
 
 const DIR = `${DEFAULT_PROJECTS_ROOT}/p`;
@@ -164,10 +167,12 @@ async function openApplication({ autosave = true, record = OLD, contracts }: Giv
   await userEvent.click(await screen.findByTestId('project-row'));
   await screen.findByTestId('title-block');
   await userEvent.click(within(item()).getAllByRole('button')[0]!);
+
   await waitFor(() => {
     expect(item().dataset['active']).toBe('true');
     expect(probe.store!.getState().schema.id).toBe(CONTRACTS_PATH_X.id);
   });
+
   await settleScreen();
 
   return disk;
@@ -308,10 +313,12 @@ describe('S-4 a rename does not become an edit of the sheet', () => {
 
     expect(state()).toEqual({ canUndo: false, isDirty: false });
     expect(disk.writes() - written).toBe(0);
+
     // control: an edit of the sheet is seen by the same two signs
     act(() => {
       probe.store!.getState().dispatch({ type: 'updateNode', id: 'n_web', patch: { name: 'W' } });
     });
+
     expect(state()).toEqual({ canUndo: true, isDirty: true });
   });
 });

@@ -32,6 +32,7 @@ describe('the registry of the contract commands is empty (the chunk of the contr
     expect(() => {
       result = before.dispatch(addCommand('h3'));
     }).not.toThrow();
+
     expect(result?.ok).toBe(false);
 
     if (result !== undefined && !result.ok) {

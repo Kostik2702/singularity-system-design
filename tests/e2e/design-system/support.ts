@@ -58,6 +58,7 @@ const harnessUrl = `/@fs${fileURLToPath(new URL('./live-harness.js', import.meta
 
 export async function openLive(page: Page, theme: ThemeChoice): Promise<void> {
   await openGallery(page, theme);
+
   await page.evaluate(async (url) => {
     const importedModule = await import(/* @vite-ignore */ url);
 
@@ -67,6 +68,7 @@ export async function openLive(page: Page, theme: ThemeChoice): Promise<void> {
     document.body.append(container);
     importedModule.mountLive(container);
   }, harnessUrl);
+
   await expect(page.getByTestId('live')).toBeVisible();
 }
 
@@ -152,6 +154,7 @@ export async function countClicks(target: Locator): Promise<() => Promise<number
     const element = node as HTMLElement & { __clicks?: number };
 
     element.__clicks = 0;
+
     node.addEventListener('click', () => {
       element.__clicks = (element.__clicks ?? 0) + 1;
     });

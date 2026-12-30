@@ -58,6 +58,7 @@ async function takeOut(page: Page, paths: SchemaFilePaths): Promise<void> {
   const schemas = raw.schemas.filter((schema) => !paths.schemaPath.endsWith(schema.file));
 
   expect(schemas).toHaveLength(raw.schemas.length - 1);
+
   await page.evaluate(
     async ([path, text, files]) => {
       await window.__SSD_TEST__!.putFile(path, text);
@@ -249,10 +250,12 @@ test('S-2 длинное слово в заголовке окна перено�
   const before = await measure(anyDialog(page));
 
   expectInside(before);
+
   // No window of the application takes a title this long from the user, so the word is put into a real title by hand.
   await title.evaluate((element, text) => {
     element.firstChild!.nodeValue = text;
   }, LONG);
+
   const after = await measure(anyDialog(page));
 
   expectInside(after);

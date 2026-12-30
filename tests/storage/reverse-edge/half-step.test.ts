@@ -396,6 +396,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
       interval: 20,
     });
     unsub();
+
     await vi.waitFor(
       async () => {
         expect(await direction(world)).toEqual({ from: 'orders', dir: 'forward', agree: true });
@@ -409,6 +410,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
       },
       { timeout: AUTOSAVE_DELAY_MS * 8, interval: 50 },
     );
+
     expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(schemaBefore);
   });
 
@@ -416,6 +418,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     const world = await createWorld();
 
     reverse(world);
+
     world.adapter.afterWrite = (path) => {
       if (path === world.contractsAbsolutePath) {
         world.adapter.afterWrite = null;

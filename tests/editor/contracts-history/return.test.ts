@@ -554,6 +554,7 @@ describe('R4 return item 2: walk throws outside ready, and only for a step of th
     store.setState({ contracts: { kind: 'unloaded' } });
     expect(() => store.getState().redo()).toThrow(/the contracts are unloaded/);
   });
+
   it('negative: a schema-only step undoes fine while unloaded (no throw)', () => {
     const store = createEditorStore(buildSchema());
 
@@ -561,6 +562,7 @@ describe('R4 return item 2: walk throws outside ready, and only for a step of th
     expect(() => store.getState().undo()).not.toThrow();
     expect(store.getState().schema.name).toBe(buildSchema().name);
   });
+
   it('negative: a contract step undoes fine while ready (no throw)', () => {
     const store = loadedWith(createDoc());
 
@@ -602,12 +604,14 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
     expect(countOf(stale.getState().schema, 'web')).toBe(2);
     expect(positionOf(stale)).toEqual(positionOf(right));
   });
+
   it('stale 9 (review probe), C holds 2 -> 2', () => {
     const store = run(9);
 
     store.getState().undo();
     expect(countOf(store.getState().schema, 'web')).toBe(2);
   });
+
   it('stale 3, C holds none for web -> no contractCount after undo', () => {
     const doc = createDoc();
 
@@ -620,6 +624,7 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
     expect(web).toBeDefined();
     expect('contractCount' in web).toBe(false);
   });
+
   it('redo of an added edge whose record C kept (added and undone in the session) -> index of C', () => {
     const store = createEditorStore(buildSchema());
 
@@ -648,6 +653,7 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
     expect([positionAfter[2], positionAfter[3]]).toEqual([true, false]);
     expect(positionAfter[1]).toBe(positionBefore[1]); // contractsRev unchanged by a schema-only step
   });
+
   it('unloaded: undo returns the stale index (no document), the next load reconciles it', () => {
     const store = createEditorStore(buildSchema({ ...DEFAULT_COUNTS, web: 5 }));
 
@@ -659,6 +665,7 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
     store.getState().settleContractsLoad(ticket, { kind: 'doc', doc: createDoc() });
     expect(countOf(store.getState().schema, 'web')).toBe(2);
   });
+
   it('a contract step after the reconciled undo is recorded and undone normally (index follows C)', () => {
     const store = run(5);
 
@@ -670,11 +677,13 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
     expect(lengthOf(readyDoc(store), 'web')).toBe(2);
     // the reconciled undo of the removal is not a record: the redo of it was cut by the new step
     expect([store.getState().canUndo, store.getState().canRedo]).toEqual([false, true]);
+
     expect(() => {
       while (store.getState().canRedo) {
         store.getState().redo();
       }
     }).not.toThrow();
+
     expect(countOf(store.getState().schema, 'web')).toBe(1);
   });
 });
@@ -693,6 +702,7 @@ describe('E5 prototype keys at the store level (catalog 5)', () => {
       expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
     }
   });
+
   it('toString as a key outside the table: written as an own key (looseObject), no crash', () => {
     const store = loadedWith(createDoc());
     const result = store
@@ -702,6 +712,7 @@ describe('E5 prototype keys at the store level (catalog 5)', () => {
     expect(result.ok).toBe(true);
     expect(Object.hasOwn(readyDoc(store).edges.web![0] as object, 'toString')).toBe(true);
   });
+
   it('settle drops orphan records keyed __proto__ / constructor from a parsed file; no pollution', () => {
     const disk = JSON.parse(
       JSON.stringify(createDoc()).replace(

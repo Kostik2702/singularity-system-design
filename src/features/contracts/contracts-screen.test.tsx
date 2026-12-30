@@ -102,12 +102,14 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
 
     mount(store, selection);
     await user.click(await screen.findByRole('button', { name: /^Refresh/ }));
+
     // Going back to the list and removing this contract are one render, so the row that is asked to take focus is not
     // in it.
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Back to list' }));
       store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c2' });
     });
+
     expect(screen.getAllByTestId('contract-row')).toHaveLength(1);
     const add = screen.getByRole('button', { name: 'Add contract' });
 
@@ -126,12 +128,15 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     const filter = screen.getByLabelText<HTMLInputElement>('Filter');
 
     await user.type(filter, 're');
+
     act(() => {
       store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('c3') });
     });
+
     act(() => {
       store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c3' });
     });
+
     await user.keyboard('f');
     expect(document.activeElement).toBe(filter);
     expect(filter.value).toBe('ref');
@@ -158,9 +163,11 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
 
     mount(store, selection);
     await user.click(await screen.findByRole('button', { name: /^Refresh/ }));
+
     act(() => {
       store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c2' });
     });
+
     await waitFor(() => expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list'));
     expect(screen.getAllByTestId('contracts-announcement')).toHaveLength(1);
     expect(withinStatus().getByText('Contract deleted')).toBeTruthy();
@@ -222,6 +229,7 @@ describe('вид контрактов: загрузка и блокировка'
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
+
     expect(screen.getByRole('navigation', { name: 'trail' }).textContent).toBe(
       'Orders / Web App → API · HTTP',
     );
@@ -229,14 +237,18 @@ describe('вид контрактов: загрузка и блокировка'
     expect(screen.getByTestId('contracts-sides').textContent).toContain('Web App');
     expect(screen.getByTestId('contracts-sides').textContent).toContain('API');
     expect(screen.queryByTestId('contracts-placeholder')).toBeNull();
+
     await act(async () => {
       // docs/contracts/ux.md shows the placeholder only if reading takes longer than 150 ms: a literal of the document.
       await vi.advanceTimersByTimeAsync(149);
     });
+
     expect(screen.queryByTestId('contracts-placeholder')).toBeNull();
+
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1);
     });
+
     expect(screen.getByTestId('contracts-placeholder')).toBeTruthy();
     expect(screen.queryAllByTestId('contract-row')).toHaveLength(0);
     expect(view.container.querySelector('[aria-busy="true"]')).not.toBeNull();
@@ -295,6 +307,7 @@ describe('вид контрактов: загрузка и блокировка'
         actions.canStartOver,
       );
       expect(screen.getAllByRole('button', { name: 'Back to schema' }).length).toBeGreaterThan(0);
+
       // An effect sets the focus after the commit, while findBy returns on the DOM mutation before that.
       await waitFor(() => {
         const heading = document.activeElement as HTMLElement;
@@ -302,6 +315,7 @@ describe('вид контрактов: загрузка и блокировка'
         expect(heading.tagName).toBe('H2');
         expect(heading.dataset['focus']).toBe('panel');
       });
+
       expect(code).toBe(block.code);
     },
   );

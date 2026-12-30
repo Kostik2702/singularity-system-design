@@ -267,11 +267,13 @@ test.describe('UX-04: Cmd/Ctrl+A', () => {
 
   test('К4 (ControlOrMeta, раскладка ru: key=ф, code=KeyA)', async ({ page }) => {
     await threeNodes(page);
+
     await page.evaluate(() => {
       window.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'ф', code: 'KeyA', ctrlKey: true, bubbles: true }),
       );
     });
+
     await expect(selectedNodes(page)).toHaveCount(3);
   });
 

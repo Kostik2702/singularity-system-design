@@ -22,10 +22,12 @@ vi.mock('./session-contracts', () => {
 
   return {};
 });
+
 vi.mock('./contracts-branch', () => ({
   ContractsBranch: () => <h1 data-testid="contracts-view">Contracts view</h1>,
 }));
 vi.mock('@/features/contracts', () => ({}));
+
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();
 
@@ -33,6 +35,7 @@ vi.mock('@/canvas', async (importOriginal) => {
 });
 
 beforeAll(() => initI18n('en'));
+
 afterEach(() => {
   cleanup();
   chunk.failures = 0;

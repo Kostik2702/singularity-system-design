@@ -51,6 +51,7 @@ function go(stage: Stage, way: Way, act: () => void = () => {}): { done: () => u
 
   if (way === 'create') {
     stage.storage.before({ op: 'writeText', ends: SHEET_PATH_N, nth: 1 }, act);
+
     void stage.session.create('N').then((result) => {
       done = result;
     });
@@ -368,6 +369,7 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
       expect(await stage.titleOnDisk()).toBe('loaded');
     },
   );
+
   it.each(WAYS.flatMap((way) => AUTOSAVE.map((isAutosaveOn) => [way, isAutosaveOn] as const)))(
     'the return refused in the middle of %s, the same way again, autosave %s',
     async (way, autosave) => {
@@ -378,6 +380,7 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
         stage.storage.break('writeText', CONTRACTS_PATH_X);
         void stage.save();
       });
+
       await idle(stage);
       kept(stage, old);
 
@@ -395,6 +398,7 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
       expect(await stage.world.has(SCHEMA_X.file)).toBe(true);
     },
   );
+
   it.each<[Way, boolean]>([
     ['create', false],
     ['select', true],
@@ -413,6 +417,7 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
         stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, other);
         void stage.save();
       });
+
       await idle(stage);
       kept(stage, old);
       stage.session.leave();
@@ -434,6 +439,7 @@ it.each(AUTOSAVE)(
       stage.storage.break('writeText', CONTRACTS_PATH_X);
       void stage.save();
     });
+
     await idle(stage);
     kept(stage, old, 't1');
     expect(names(stage)).toContain('N');
@@ -460,6 +466,7 @@ describe('S-6 the return and what is begun in the list during the creation', () 
     expect(openIs(stage, old)).toBe('X');
     await onDisk(stage);
   });
+
   it('the deletion of D confirmed before N is written, the return refused', async () => {
     const stage = await lost();
     const { write, old } = await standing(stage, 'create', () => {
@@ -475,6 +482,7 @@ describe('S-6 the return and what is begun in the list during the creation', () 
     kept(stage, old);
     expect(names(stage)).toContain('N');
   });
+
   it.each<[string, boolean]>([
     ['well', true],
     ['refused', false],
@@ -505,6 +513,7 @@ describe('S-6 the return and what is begun in the list during the creation', () 
       expect(openIs(stage, old)).toBe('X');
     },
   );
+
   it('a field opened and closed before N is written, the return refused', async () => {
     const stage = await lost();
     let close = () => {};
@@ -537,6 +546,7 @@ describe('S-7 the return hangs and the window is closed', () => {
       void closing.done.then(() => {
         isClosed = true;
       });
+
       await nap(5200);
       expect(guard.getState()).toMatchObject({ open: true, kind: 'slow' });
       expect(isClosed).toBe(false);
@@ -565,6 +575,7 @@ describe('S-8 the way during which nothing returned', () => {
       way === 'create' ? [`writeText ${SHEET_PATH_N}`, `writeText ${MANIFEST}`] : [],
     );
   });
+
   it('Y is chosen, Ctrl+S in the middle: nothing is written', async () => {
     const stage = await createRoom();
     const old = stage.open();
@@ -572,9 +583,11 @@ describe('S-8 the way during which nothing returned', () => {
     go(stage, 'select', () => {
       void stage.save();
     });
+
     await waitUntil(() => expect(openIs(stage, old)).toBe(fixtureY.file));
     expect(calls(stage)).toEqual([]);
   });
+
   it('the sheet is edited, autosave on: X is written before N', async () => {
     const stage = await createRoom({ autosave: true });
     const old = stage.open();
@@ -611,6 +624,7 @@ describe('S-11 the return hangs and the next thing is chosen during the choice o
     expect(stage.question()).toBeNull();
     await onDisk(stage);
   });
+
   it.each<[string, (stage: Stage) => void, string]>([
     ['to the projects', (stage) => stage.session.leave(), 'out'],
     ['D is chosen', (stage) => stage.session.select(SCHEMA_D.id), SCHEMA_D.file],
@@ -633,6 +647,7 @@ describe('S-11 the return hangs and the next thing is chosen during the choice o
 
     await onDisk(stage);
   });
+
   // under the question the way chosen last is still the aim
   const kept2 = (stage: Stage, old: ReturnType<Stage['open']>) => {
     expect(openIs(stage, old)).toBe('X');
@@ -650,6 +665,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
       stage.storage.break('writeText', CONTRACTS_PATH_X);
       void stage.save();
     });
+
     await idle(stage);
     await stage.save();
     kept(stage, old);
@@ -774,6 +790,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
       stage.retitle('t1');
       void stage.save();
     });
+
     await write.reached;
     await nap();
     expect(openIs(stage, old)).toBe('X');
@@ -815,6 +832,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     void stage.session.remove(SCHEMA_X.id).then((result) => {
       removed = result;
     });
+
     await nap();
     write[end]();
     await waitUntil(() => expect(removed).toEqual({ ok: true }));
@@ -880,6 +898,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
       void stage.save();
       closing = close();
     });
+
     await waitUntil(() => expect(guard.getState().open).toBe(true));
     kept(stage, old);
     guard.answer('cancel');
@@ -899,6 +918,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
       );
       void stage.save();
     });
+
     await waitUntil(() => expect(openIs(stage, old)).toBe(NEXT[way]));
     await idle(stage);
     expect(await stage.titleOnDisk()).toBe('theirs');

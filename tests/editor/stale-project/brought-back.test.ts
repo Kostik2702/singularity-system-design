@@ -152,10 +152,12 @@ describe('the contracts are refused (K-8)', () => {
     const doc = docOf(stage);
 
     await takeOut(stage, [CONTRACTS_PATH_X]);
+
     stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, () => {
       stage.storage.break('writeText', CONTRACTS_PATH_X);
       stage.storage.before({ op: 'readText', ends: MANIFEST, nth: 1 }, () => stage.storage.mend());
     });
+
     expect(await stage.session.create('New')).toEqual({ ok: true });
     expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(2);
     expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(doc);

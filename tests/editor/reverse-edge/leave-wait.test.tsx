@@ -22,9 +22,11 @@ import {
 vi.setConfig({ testTimeout: 30_000 });
 // the code of the contracts is loaded before the clock is faked
 beforeAll(() => import('@/features/editor/screen/session-contracts'));
+
 beforeEach(() => {
   vi.useFakeTimers();
 });
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -182,6 +184,7 @@ describe('S-3: a save runs or autosave is switched while the reversal waits', ()
       expect(await rig.pair()).toEqual(DIRECT);
       await named(rig);
     });
+
     it('the read ends first: the save under way takes the reversal, nothing is left to ask about', async () => {
       const { rig, held, write, still } = await saving();
 
@@ -195,6 +198,7 @@ describe('S-3: a save runs or autosave is switched while the reversal waits', ()
       await named(rig);
     });
   });
+
   it('control: an ordinary edit made while "Save" writes is taken by the same save', async () => {
     const rig = await stand({ autosave: false });
 
@@ -294,6 +298,7 @@ async function refusing(what: string, { isAutosaveOn, hasEdit = false }: Refusin
       new Promise<never>((resolve, reject) => {
         finish = () => (end === 'null' ? resolve(null as never) : reject(new Error('boom')));
       });
+
     await rig.press();
     expect(rig.box.commands.isReversePending).toBe(true);
 
@@ -381,6 +386,7 @@ describe('S-7: a refusal leaves nothing behind', () => {
     expect(rig.openId()).toBe(rig.ids.beta);
     expect(rig.notice()).toBeNull();
   });
+
   it('the window closes unasked', async () => {
     const rig = await refused();
     const closing = rig.closeWindow();
@@ -389,11 +395,13 @@ describe('S-7: a refusal leaves nothing behind', () => {
     expect(closing.state).toBe('closed');
     expect(rig.windowAsked).toEqual([]);
   });
+
   it('the page goes away without a warning', async () => {
     const rig = await refused();
 
     expect(rig.unload()).toBe(false);
   });
+
   it('the file is mended: the next reversal is waited for again', async () => {
     const rig = await refused();
 
@@ -421,6 +429,7 @@ describe('S-8, S-25: a way out postponed behind another operation', () => {
     void rig.session.rename(rig.ids.alpha, 'Renamed').then((outcome) => {
       result = outcome;
     });
+
     await write.reached;
     await calm();
 
@@ -442,6 +451,7 @@ describe('S-8, S-25: a way out postponed behind another operation', () => {
     expect(rig.notice()?.kind).toBe('reverseBlocked');
     await renamed(rig);
   });
+
   it('reversed, then renamed: Beta opens, both are on the disk', async () => {
     const { rig, held, write } = await renaming();
 
@@ -454,6 +464,7 @@ describe('S-8, S-25: a way out postponed behind another operation', () => {
     expect((await rig.schemaOnDisk()).name).toBe('Renamed');
     expect(await rig.pair()).toEqual(REVERSED);
   });
+
   it('refused, then Beta chosen, then renamed: Beta opens without a bar', async () => {
     const { rig, held, write } = await renaming('{ not json');
 
@@ -465,6 +476,7 @@ describe('S-8, S-25: a way out postponed behind another operation', () => {
     expect(rig.openId()).toBe(rig.ids.beta);
     expect(rig.notice()).toBeNull();
   });
+
   it('Beta chosen, then refused, then renamed: Alpha stays with the reason', async () => {
     const { rig, held, write } = await renaming('{ not json');
 
@@ -476,6 +488,7 @@ describe('S-8, S-25: a way out postponed behind another operation', () => {
     expect(rig.notice()?.kind).toBe('reverseBlocked');
     expect(rig.reads(rig.paths.beta)).toBe(0);
   });
+
   // Nothing has told the reason by then: the read threw, or gave no result when the sheet was gone. The second is kept
   // on the session only: in the app a chunk that does not come leaves the contracts view shut and the sheet in place.
   it.each([
@@ -507,6 +520,7 @@ describe('S-8, S-25: a way out postponed behind another operation', () => {
       expect(rig.notice()).toBeNull();
     },
   );
+
   it.each([
     ['refused', '{ not json'],
     ['reversed', undefined],
@@ -656,6 +670,7 @@ describe('S-19: an operation after which Alpha is still open does not drop the r
     expect(rig.notice()?.kind).toBe('delete');
     expect(await rig.pair()).toEqual(REVERSED);
   });
+
   it('Beta deleted', async () => {
     const rig = await stand();
     const held = await rig.wait();
@@ -667,6 +682,7 @@ describe('S-19: an operation after which Alpha is still open does not drop the r
     expect(rig.notices).toEqual([]);
     expect(await rig.pair()).toEqual(REVERSED);
   });
+
   it('Alpha renamed', async () => {
     const rig = await stand();
     const held = await rig.wait();
@@ -725,6 +741,7 @@ describe('S-21: the reversed edge has a twin', () => {
     expect(rig.notice()).toBeNull();
     expect((await rig.schemaOnDisk()).edges.map((edge) => edge.from.node)).toEqual(['b', 'b']);
   });
+
   it('autosave off, "Cancel": the bar stays over Alpha', async () => {
     const rig = await stand({ hasTwin: true, autosave: false });
     const held = await rig.wait();
@@ -735,6 +752,7 @@ describe('S-21: the reversed edge has a twin', () => {
     expect(rig.openId()).toBe(rig.ids.alpha);
     expect(rig.notice()?.kind).toBe('duplicateEdgeRetyped');
   });
+
   it('the bar about a copy of the contracts file, made by the save, stays over Beta', async () => {
     const rig = await stand({ hasTwin: true });
     const held = await rig.wait();
@@ -853,6 +871,7 @@ describe('S-31: the rename failed while the pointer was still down', () => {
     void rig.session.rename(rig.ids.alpha, 'New').then((outcome) => {
       result = outcome;
     });
+
     await calm();
     expect(rig.notice()?.kind).toBe('rename');
     expect(result).toBeNull(); // it is held by the pointer

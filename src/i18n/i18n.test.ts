@@ -16,6 +16,7 @@ function setUrl(search: string): void {
 }
 
 beforeEach(() => setUrl(''));
+
 afterEach(() => {
   vi.restoreAllMocks();
   setUrl('');
@@ -159,6 +160,7 @@ describe('формы числительных', () => {
         expect(i18n.t('count.nodes', { count: Number(count) }), `${language} ${count}`).toBe(text);
       }
     });
+
     it(`связи, ${language}`, () => {
       initI18n(language);
 

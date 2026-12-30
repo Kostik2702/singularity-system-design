@@ -101,6 +101,7 @@ for (const kind of ['memory', 'disk'] as const) {
         world.adapter.join(world.schemas, 'live.contracts.json'),
       );
     });
+
     it('K6.2 (a) only the exact suffix: .bak.json copies and look-alikes stay', async () => {
       const world = await createWorld(kind);
 
@@ -120,6 +121,7 @@ for (const kind of ['memory', 'disk'] as const) {
       unwrap(await openProject(world.adapter, world.dir));
       expect(await listNames(world)).toEqual([...keep].sort());
     });
+
     it('K6.3 (b) a file an entry points at stays, also in another case (Gherkin 2)', async () => {
       const world = await createWorld(kind);
 
@@ -132,6 +134,7 @@ for (const kind of ['memory', 'disk'] as const) {
       unwrap(await openProject(world.adapter, world.dir));
       expect(await listNames(world)).toEqual(['bar.contracts.json', 'foo.contracts.json']);
     });
+
     it('K6.4 (c) contractsFileOf of an entry: entry "schemas/foo" (no .json) and "schemas/Baz" keep their C', async () => {
       const world = await createWorld(kind);
 
@@ -146,6 +149,7 @@ for (const kind of ['memory', 'disk'] as const) {
         'foo.contracts.json',
       ]);
     });
+
     it('K6.5 (d) an entry points at X.json whose file is missing: C stays', async () => {
       const world = await createWorld(kind);
 
@@ -154,6 +158,7 @@ for (const kind of ['memory', 'disk'] as const) {
       unwrap(await openProject(world.adapter, world.dir));
       expect(await listNames(world)).toEqual(['lost.contracts.json']);
     });
+
     it('K6.6 (e) X.json on disk without an entry: both stay', async () => {
       const world = await createWorld(kind);
 
@@ -163,6 +168,7 @@ for (const kind of ['memory', 'disk'] as const) {
       unwrap(await openProject(world.adapter, world.dir));
       expect(await listNames(world)).toEqual(['stray.contracts.json', 'stray.json']);
     });
+
     it('K6.9 case: entry "schemas/Foo.json" keeps "foo.contracts.json"; S file "QUX.JSON" without entry keeps "qux.contracts.json"', async () => {
       const world = await createWorld(kind);
 
@@ -177,6 +183,7 @@ for (const kind of ['memory', 'disk'] as const) {
         'qux.contracts.json',
       ]);
     });
+
     it('K6.10 prototype names: nothing is removed, no throw', async () => {
       const world = await createWorld(kind);
 
@@ -192,6 +199,7 @@ for (const kind of ['memory', 'disk'] as const) {
         'toString.contracts.json',
       ]);
     });
+
     it('K6.7 nested: C of a live nested schema stays; C of a deleted nested schema is not touched by the top-level rule', async () => {
       const world = await createWorld(kind);
 
@@ -211,6 +219,7 @@ for (const kind of ['memory', 'disk'] as const) {
         'foo.json',
       ]);
     });
+
     it('K6.12 temp file of a C write is removed on open (С-02)', async () => {
       const world = await createWorld(kind);
 
@@ -250,6 +259,7 @@ for (const kind of ['memory', 'disk'] as const) {
         'b.json',
       ]);
     });
+
     it('K8.3 С-20: deleting schema "a" never removes "a.contracts.json" that is the file of schema "c"', async () => {
       const world = await createWorld(kind);
       const project = await createProjectWithFiles(world, [
@@ -326,6 +336,7 @@ describe('K7 createSchema does not hand out a name taken by a C or an entry', ()
       'schemas/billing-2.json',
     ]);
   });
+
   it('K7.2 an entry pointing at schemas/orders.contracts.json blocks "orders"', async () => {
     const world = await createWorld('memory');
     let project = await createProjectWithFiles(world, ['schemas/orders.contracts.json']);
@@ -335,6 +346,7 @@ describe('K7 createSchema does not hand out a name taken by a C or an entry', ()
     ).project;
     expect(project.manifest.schemas[1]!.file).toBe('schemas/orders-2.json');
   });
+
   it('K7.4 / K10.1 creating and saving a schema writes no contracts file (FR-96, В-2)', async () => {
     const world = await createWorld('memory');
     let project = await createProjectWithFiles(world, []);
@@ -385,6 +397,7 @@ describe('K3 loadContracts outcomes and file untouched', () => {
       ownerId: idB,
     });
   });
+
   const corrupt: Array<[string, string]> = [
     ['not json', '{не json'],
     ['wrong shape (edges array)', '{"formatVersion":1,"schemaId":"X","edges":[]}'],
@@ -428,6 +441,7 @@ describe('K3 loadContracts outcomes and file untouched', () => {
     );
     expect(unwrap(await loadContracts({ adapter: world.adapter, project }, idA)).kind).toBe('ours');
   });
+
   it('K3.8 conflict (case variant entry) -> contracts_path_conflict with ownerName, no read at all', async () => {
     const firstDayClock = clockAt(FIRST_DAY);
     const laterDayClock = clockAt(LATER_DAY);
@@ -533,6 +547,7 @@ describe('K4 saveContracts base and copy (С-21)', () => {
     expect(manifest.schemas[0].updatedAt).toBe(LATER_DAY);
     expect(manifest.schemas[1].updatedAt).not.toBe(LATER_DAY);
   });
+
   it('absent base and still absent -> no copy, aside null', async () => {
     const { inner, storage, project, idA } = await one();
     const written = unwrap(
@@ -550,6 +565,7 @@ describe('K4 saveContracts base and copy (С-21)', () => {
       'b.json',
     ]);
   });
+
   it('leftover base: the same leftover on disk -> copy; changed owner -> copy too', async () => {
     const { inner, storage, project, idA, idB, contractsPathA } = await one();
 
@@ -577,6 +593,7 @@ describe('K4 saveContracts base and copy (С-21)', () => {
     expect(await inner.readText(secondSave.aside!)).toBe(contractsText(idB));
     expect(await inner.readText(firstSave.aside!)).toBe(contractsText('sch_gone'));
   });
+
   it('absent base, a corrupt file appeared -> copy keeps its bytes before C is written', async () => {
     const { inner, storage, project, idA, contractsPathA } = await one();
 
@@ -591,6 +608,7 @@ describe('K4 saveContracts base and copy (С-21)', () => {
 
     expect(await inner.readText(written.aside!)).toBe('{не json');
   });
+
   it('copy write fails -> error, C and project.json unchanged', async () => {
     const { inner, storage, project, idA, contractsPathA } = await one();
 
@@ -615,6 +633,7 @@ describe('K4 saveContracts base and copy (С-21)', () => {
       'b.json',
     ]);
   });
+
   it('C write fails -> error, project.json unchanged', async () => {
     const { inner, storage, project, idA } = await one();
     const projectJson = await inner.readText('/w/p/project.json');
@@ -629,6 +648,7 @@ describe('K4 saveContracts base and copy (С-21)', () => {
     expect(result.ok).toBe(false);
     expect(await inner.readText('/w/p/project.json')).toBe(projectJson);
   });
+
   it('K4.10 copy name collision -> -2 (also against a case variant)', async () => {
     const { inner, storage, project, idA, contractsPathA } = await one();
 
@@ -644,6 +664,7 @@ describe('K4 saveContracts base and copy (С-21)', () => {
 
     expect(written.aside).toBe(`/w/p/schemas/a.contracts.${STAMP}-2.bak.json`);
   });
+
   // A newer file that appeared outranks the absent base: refused, no copy, no write.
   it('K4.11 absent base, a NEWER-version file appeared -> newer_version, no copy, no write', async () => {
     const { inner, storage, project, idA, contractsPathA } = await one();
@@ -711,6 +732,7 @@ describe('K5 setAsideContracts', () => {
       `/w/p/schemas/a.contracts.${STAMP}-3.bak.json`,
     ]);
   });
+
   it('K5.3 copy fails -> nothing on disk changes', async () => {
     const { inner, storage, project, id, contractsPathA } = await one();
 
@@ -728,6 +750,7 @@ describe('K5 setAsideContracts', () => {
     expect(await inner.readText('/w/p/project.json')).toBe(projectJson);
     expect((await inner.list('/w/p/schemas')).map((entry) => entry.name).sort()).toEqual(before);
   });
+
   it('K5.4 no C -> aside null, empty C written', async () => {
     const { inner, storage, project, id, contractsPathA } = await one();
     const setAside = unwrap(
@@ -741,6 +764,7 @@ describe('K5 setAsideContracts', () => {
       edges: {},
     });
   });
+
   it('K5.5 newer_version -> refused, no copy, no write', async () => {
     const { inner, storage, project, id, contractsPathA } = await one();
     const newer = `{"formatVersion":3,"schemaId":${JSON.stringify(id)},"edges":{}}`;

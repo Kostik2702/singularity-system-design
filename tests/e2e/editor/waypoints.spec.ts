@@ -444,6 +444,7 @@ for (const [locale, word] of [
 ] as const) {
   test.describe(`Имя ручки излома, ${locale}`, () => {
     test.use({ locale });
+
     test(`W6: доступное имя ручки на ${locale} — по-своему, с номером и числом`, async ({
       page,
     }) => {

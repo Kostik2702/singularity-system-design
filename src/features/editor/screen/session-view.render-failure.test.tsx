@@ -16,7 +16,9 @@ vi.mock('./contracts-branch', () => ({
     throw new Error('view failed');
   },
 }));
+
 vi.mock('@/features/contracts', () => ({ ContractsScreen: () => null }));
+
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();
 
@@ -24,6 +26,7 @@ vi.mock('@/canvas', async (importOriginal) => {
 });
 
 beforeAll(() => initI18n('en'));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

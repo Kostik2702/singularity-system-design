@@ -51,6 +51,7 @@ beforeEach(() => {
 
   return initI18n('en');
 });
+
 afterEach(cleanup);
 
 const fakeRenderer: SheetRenderer = {
@@ -836,6 +837,7 @@ describe('the read of the contracts throws: with and without the strings chunk',
     expect(await storage.exists(dir)).toBe(false);
     expect(onClose).not.toHaveBeenCalled();
   });
+
   it('T566-D4 control: the read throws, the strings load - not the load text', async () => {
     const { user } = await setup({ readContracts: throwing });
 
@@ -1080,6 +1082,7 @@ describe('ExportDialog and another project in the folder (SSD-904)', () => {
           await storage.writeText(manifestOf(project), '{');
         }
       });
+
       await user.click(runButton());
       await screen.findByTestId('export-result');
       expect(screen.queryByTestId('export-foreign-warning')).toBeNull();
@@ -1104,6 +1107,7 @@ describe('ExportDialog and another project in the folder (SSD-904)', () => {
           }),
       );
     });
+
     await reopen(() => storage.writeText(manifestOf(project), own));
     await act(async () => answer());
     expect(screen.queryByTestId('export-foreign-warning')).toBeNull();

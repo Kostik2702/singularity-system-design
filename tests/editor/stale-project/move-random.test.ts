@@ -569,6 +569,7 @@ async function run(
     }
 
     followed = persistence;
+
     persistence.subscribe(() => {
       if (persistence.status === 'saving') {
         passes.push({ at: meddler.now(), isDirty: store.getState().hasUnsavedSchema });

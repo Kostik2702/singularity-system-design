@@ -489,6 +489,7 @@ async function countKeyListeners(page: Page) {
 
       add.call(document, type, listener as EventListener, options as boolean);
     } as typeof document.addEventListener;
+
     document.removeEventListener = function (type: string, listener: unknown, options?: unknown) {
       const i = at(type, listener, options);
 
@@ -498,6 +499,7 @@ async function countKeyListeners(page: Page) {
 
       remove.call(document, type, listener as EventListener, options as boolean);
     } as typeof document.removeEventListener;
+
     Object.assign(window, { __keys: live });
   });
 

@@ -28,10 +28,12 @@ vi.mock('@xyflow/react', async (importOriginal) => {
 });
 
 beforeAll(() => initI18n('en'));
+
 beforeEach(() => {
   vi.useFakeTimers();
   flow.zoom = 1;
 });
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -53,13 +55,17 @@ describe('usePanHint', () => {
     expect(result.current.isVisible).toBe(false);
     act(() => result.current.onMove(drag()));
     expect(result.current.isVisible).toBe(true);
+
     act(() => {
       vi.advanceTimersByTime(PAN_HINT_MS - 1);
     });
+
     expect(result.current.isVisible).toBe(true);
+
     act(() => {
       vi.advanceTimersByTime(1);
     });
+
     expect(result.current.isVisible).toBe(false);
   });
 
@@ -71,9 +77,11 @@ describe('usePanHint', () => {
     const { result } = renderHook(() => usePanHint());
 
     act(() => result.current.onMove(drag()));
+
     act(() => {
       vi.advanceTimersByTime(PAN_HINT_MS);
     });
+
     act(() => result.current.onMove(drag()));
     expect(result.current.isVisible).toBe(false);
   });
@@ -82,13 +90,17 @@ describe('usePanHint', () => {
     const { result } = renderHook(() => usePanHint());
 
     act(() => result.current.onMove(drag()));
+
     act(() => {
       vi.advanceTimersByTime(3000);
     });
+
     act(() => result.current.onMove(drag()));
+
     act(() => {
       vi.advanceTimersByTime(1000);
     });
+
     expect(result.current.isVisible).toBe(false);
   });
 
@@ -160,9 +172,11 @@ describe('Canvas: view and selection', () => {
     expect(screen.queryByTestId('canvas-pan-hint')).toBeNull();
     act(() => props().onMove?.(drag(), { x: 5, y: 0, zoom: 1 }));
     expect(screen.getByTestId('canvas-pan-hint')).toBeTruthy();
+
     act(() => {
       vi.advanceTimersByTime(PAN_HINT_MS);
     });
+
     expect(screen.queryByTestId('canvas-pan-hint')).toBeNull();
     act(() => props().onMove?.(drag(), { x: 9, y: 0, zoom: 1 }));
     expect(screen.queryByTestId('canvas-pan-hint')).toBeNull();

@@ -368,6 +368,7 @@ test('S-6: тип выбрали с клавиатуры, медленно: фо
   await page.keyboard.press('Enter');
   await nodesOfSheet(page, ['client', 'client']);
 });
+
 test('S-32: Tab и сразу Enter при быстром хранилище', async ({ page }) => {
   await start(page);
   await plus(page);
@@ -495,6 +496,7 @@ test.describe('S-11: связь не получилась', () => {
     expect(await typesOn(page)).toEqual([]);
     expect((await disk(page)).sheets[DIAGRAM_ONE]!.edges).toHaveLength(0);
   });
+
   test('такая связь уже есть: видно сообщение о повторе', async ({ page }) => {
     await start(page);
     await link(page, 'точка');
@@ -607,6 +609,7 @@ for (const [speed, delay] of SPEEDS) {
         .toEqual(['database']);
       expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
     });
+
     test('«Контракты» связи', async ({ page }) => {
       await begin(page, 'edge');
       await byTestId(page, 'contracts-entry').click();
@@ -623,6 +626,7 @@ for (const [speed, delay] of SPEEDS) {
       await expect(nodes(page)).toHaveCount(2);
       expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
     });
+
     test('список типа, выбор через 900 мс', async ({ page }) => {
       await begin(page, 'node');
       await byTestId(page, 'inspector-type').click();
@@ -635,6 +639,7 @@ for (const [speed, delay] of SPEEDS) {
         .toEqual(['database', 'service']);
       expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
     });
+
     test('«Развернуть» связь', async ({ page }) => {
       await begin(page, 'edge');
       await byTestId(page, 'inspector-reverse').click();
@@ -692,10 +697,12 @@ test.describe('S-15: вопрос по другим причинам тоже ж
       const testWindow = window as unknown as { __SET__: typeof Storage.prototype.setItem };
 
       testWindow.__SET__ = Storage.prototype.setItem;
+
       Storage.prototype.setItem = () => {
         throw new DOMException('full', 'QuotaExceededError');
       };
     });
+
     await shiftAlpha(page);
     await expectState(page, 'error', 10_000);
     await plus(page);
@@ -705,16 +712,19 @@ test.describe('S-15: вопрос по другим причинам тоже ж
     expect(await seen()).toMatchObject({ open: [DIAGRAM_ONE], questions: 0 });
     await expect(byTestId(page, 'leave-dialog')).toBeVisible();
     expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(textX);
+
     await page.evaluate(() => {
       const testWindow = window as unknown as { __SET__: typeof Storage.prototype.setItem };
 
       Storage.prototype.setItem = testWindow.__SET__;
     });
+
     await answer(page, 'discard');
     await expect.poll(() => openName(page)).toBe(DIAGRAM_THREE);
     await expect.poll(() => typesOn(page)).toEqual(['queue']);
     await under(page, 'queue', at);
   });
+
   test('автосохранения нет, идёт медленная запись по Ctrl+S, и она откажет', async ({ page }) => {
     await start(page, { autosave: false });
     await shiftAlpha(page);
@@ -960,6 +970,7 @@ test.describe('S-21: отмена одним шагом в своей схеме
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect.poll(() => typesOn(page)).toEqual(['queue']);
   });
+
   test('провели связь', async ({ page }) => {
     await start(page);
     await plus(page);
@@ -1328,6 +1339,7 @@ test.describe('S-27: схема пропала с диска во время ж�
     await expect(anyDialog(page)).toHaveCount(0);
     await expect.poll(() => typesIn(page, named)).toEqual(['queue']);
   });
+
   test('X с правками убрали снаружи: окно о ней приходит после создания', async ({ page }) => {
     await catchStorageMaps(page);
     await start(page);
@@ -1348,6 +1360,7 @@ test.describe('S-27: схема пропала с диска во время ж�
       .toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
     expect(await typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database']);
   });
+
   test('файл и запись Z стёрли до первой записи узла', async ({ page }) => {
     await catchStorageMaps(page);
     await start(page);
@@ -1376,6 +1389,7 @@ test.describe('S-28: «Отменить» в шапке сразу после «
     await expect.poll(() => placeOf(page, DIAGRAM_ONE, 'n_a')).toEqual(was);
     expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
   });
+
   test('отменять нечего: открыта Z', async ({ page }) => {
     await start(page);
     await plus(page);
@@ -1451,9 +1465,11 @@ test.describe('FR-16: без жеста колонка не двигается',
       await column(page).evaluate((element) => {
         element.scrollTop = 300;
       });
+
       await expect.poll(scroll).toBe(300);
       await schemaItem(page, 'Flow 12').click();
       await expect.poll(() => openName(page)).toBe('Flow 12');
+
       await column(page).evaluate((element) => {
         element.scrollTop = 0;
       });
@@ -1489,6 +1505,7 @@ test.describe('S-30: без начатого жеста всё прежнее', 
     await ended(page, DIAGRAM_ONE, [DIAGRAM_ONE, DIAGRAM_TWO]);
     await expect.poll(() => typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database', 'queue']);
   });
+
   test('тип перетащили на лист без «+»: один узел точно под рукой', async ({ page }) => {
     await start(page);
     const at = await drop(page, 'queue');
@@ -1498,6 +1515,7 @@ test.describe('S-30: без начатого жеста всё прежнее', 
     expect(await typesOn(page)).toEqual(['client', 'database', 'queue']);
     await under(page, 'queue', at);
   });
+
   test('связь провели без «+»: одна связь в X', async ({ page }) => {
     await start(page);
     await link(page, 'точка');

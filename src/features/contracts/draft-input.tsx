@@ -57,6 +57,7 @@ export function useFieldText(value: string, isDeferred: boolean, commit: (text: 
   useEffect(() => {
     latest.current = { draft, value, isDeferred, commit };
   });
+
   useEffect(() => {
     const flush = () => flushTextDraft(latest);
     const settle = () => settleTextDraft(latest, setDraft);

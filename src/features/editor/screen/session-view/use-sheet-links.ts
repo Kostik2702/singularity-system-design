@@ -12,6 +12,7 @@ export function useSheetLinks(input: SheetLinksInput) {
   useEffect(() => {
     latest.current = { canvas, onEnterContracts, addNode };
   });
+
   // the palette stands above the key: it adds to the sheet that is open at the moment of the press
   useLayoutEffect(() => {
     addRef.current = addNode;
@@ -20,6 +21,7 @@ export function useSheetLinks(input: SheetLinksInput) {
       addRef.current = null;
     };
   });
+
   const openContracts = useCallback(
     (selection: ContractSelection) =>
       latest.current.onEnterContracts(selection, latest.current.canvas.getViewport()),

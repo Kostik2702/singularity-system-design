@@ -18,6 +18,7 @@ beforeAll(() => {
   initI18n('en');
   stubSheetDom();
 });
+
 afterEach(cleanup);
 
 const POINT_A: Point = { x: 192, y: 72 };
@@ -375,6 +376,7 @@ describe('S-5: другая правка между нажатиями начи�
     run(store, RENAME);
     clock.wait(100);
     press(ARROW_RIGHT);
+
     unwind(store, [
       () => {
         is(store, [pointAt(204), POINT_B])();
@@ -508,6 +510,7 @@ describe('S-5: другая правка между нажатиями начи�
     clock.wait(100);
     press(ARROW_RIGHT);
     expect(path()).toBe('/z');
+
     unwind(store, [
       () => {
         is(store, [pointAt(204), POINT_B])();

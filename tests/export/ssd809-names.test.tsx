@@ -40,6 +40,7 @@ vi.mock('@/export/markdown', async (original) => {
     },
   };
 });
+
 vi.mock('@/i18n', async (original) => {
   const actual = await original<typeof import('@/i18n')>();
 
@@ -64,6 +65,7 @@ beforeEach(() => {
   fault.text = '';
   fault.chunk = false;
 });
+
 afterEach(async () => {
   cleanup();
 

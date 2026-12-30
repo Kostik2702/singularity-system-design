@@ -135,6 +135,7 @@ describe('S-22 nothing is gone: the journal of the storage is what it was', () =
   it('has a list for every action', () => {
     expect(Object.keys(REFERENCE)).toEqual(Object.keys(ACTIONS));
   });
+
   it.each(Object.keys(ACTIONS))('%s', async (name) => {
     expect(await run(name)).toEqual(REFERENCE[name]);
   });

@@ -2392,6 +2392,7 @@ describe('project.json names another file by the second read of an operation (SS
 
     await putEntries(storage, all.slice(1));
     await put(storage, 'schemas/x.json', JSON.stringify({ ...schemaX, id: 'sch_third' }));
+
     around(storage, { when: 'after the write', file: 'schemas/x-2.json' }, async () => {
       await put(storage, 'schemas/x.json', own);
       await putEntries(storage, all);
@@ -2578,6 +2579,7 @@ describe('project.json names another file by the second read of an operation (SS
       const { storage, project, schemaX } = await two();
 
       storage.failOn('writeText', { match: MANIFEST });
+
       around(storage, { when: 'after the write', file: 'schemas/x.json' }, async () => {
         if (there === null) {
           await storage.inner.remove(`${DIR}/schemas/x.json`);
@@ -2607,6 +2609,7 @@ describe('project.json names another file by the second read of an operation (SS
     const path = `${DIR}/schemas/x.json`;
 
     storage.failOn('writeText', { match: MANIFEST });
+
     around(storage, { when: 'after the write', file: 'schemas/x.json' }, async () => {
       storage.failOn('readBytes', { match: path });
     });
@@ -3310,6 +3313,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
           schemas.map((listedEntry) => ({ ...listedEntry, file: 'schemas/moved.json' })),
         );
       });
+
       breakRepeat(world.storage);
 
       const result = await world.save();
@@ -3332,6 +3336,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
         schemas.map((listedEntry) => ({ ...listedEntry, file: 'schemas/moved.json' })),
       );
     });
+
     world.storage.failOn('writeText', { match: isManifestPath });
 
     const result = await world.save();

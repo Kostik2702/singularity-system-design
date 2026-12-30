@@ -50,6 +50,7 @@ test.describe('язык по умолчанию и язык системы', () 
   ] as const) {
     test.describe(`системный язык ${locale}`, () => {
       test.use({ locale });
+
       test(`P9: интерфейс на «${language}»`, async ({ page }) => {
         await gotoProjects(page);
         await expectProjectsIn(page, language);
@@ -59,6 +60,7 @@ test.describe('язык по умолчанию и язык системы', () 
 
   test.describe('системный язык ru, явный выбор побеждает', () => {
     test.use({ locale: 'ru-RU' });
+
     test('P9b: выбрав uk в настройках, после перезагрузки остаётся uk, а не язык системы', async ({
       page,
     }) => {

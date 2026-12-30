@@ -119,6 +119,7 @@ async function check(page: Page, tag: string, list: string[]): Promise<void> {
     heights = JSON.stringify(boxes.map((box) => Math.round(box.height)));
     expect(smallestGap, `${tag}: подписи не пересекаются`).toBeGreaterThan(0);
   }).toPass({ timeout: 5000 });
+
   console.log(
     'D1GAP',
     tag,

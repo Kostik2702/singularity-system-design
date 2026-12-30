@@ -47,6 +47,7 @@ vi.mock('@/canvas', async (importOriginal) => {
     }),
   };
 });
+
 vi.mock('@/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/editor')>();
 
@@ -61,9 +62,11 @@ vi.mock('@/editor', async (importOriginal) => {
 });
 
 beforeAll(() => initI18n('ru'));
+
 beforeEach(() => {
   probe.store = null;
 });
+
 afterEach(cleanup);
 
 async function open() {
@@ -148,6 +151,7 @@ async function reverseWithReadParked() {
   act(() => {
     probe.store!.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
   });
+
   const held = world.storage.hold('readText', isContractsPath);
 
   fireEvent.click(screen.getByTestId('pick-e1'));
@@ -172,6 +176,7 @@ async function reverseThroughView(id: string) {
   act(() => {
     result = probe.store!.getState().dispatch({ type: 'reverseEdge', id } as never);
   });
+
   expect(result).toMatchObject({ ok: true });
   fireEvent.keyDown(document, { key: 'Escape' });
   await waitFor(() => expect(document.querySelector('.react-flow')).not.toBeNull());
@@ -268,9 +273,11 @@ describe('SessionView: the history stays still while a reversal waits for the co
     fireEvent.click(screen.getByTestId('contracts-entry'));
     await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('ready'));
     await waitFor(() => expect(isSheetUp()).toBe(false));
+
     act(() => {
       probe.store!.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c1' });
     });
+
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(isSheetUp()).toBe(true));
     expect(probe.store!.getState().contracts.kind).toBe('ready');

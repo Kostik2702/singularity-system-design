@@ -22,6 +22,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/');
   initI18n('ru');
 });
+
 afterEach(cleanup);
 
 function setup(over: Partial<Pick<TopBarProps, 'canUndo' | 'canRedo'>> = {}) {

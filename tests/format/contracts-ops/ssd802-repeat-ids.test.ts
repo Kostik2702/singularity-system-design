@@ -480,6 +480,7 @@ describe('SSD-802 S-12: пути предупреждений', () => {
       'duplicate_field ["query",1,"name"]',
     ]);
   });
+
   it.each<[string, (fields: RawRecord[]) => RawRecord, string]>([
     [
       'заголовки ответа',
@@ -519,6 +520,7 @@ describe('SSD-802 S-12: пути предупреждений', () => {
   ])('вложенный блок второй карточки: %s', (_name, make, path) => {
     expect(warnings(make(named('')))).toEqual([`field_no_name ${path}`]);
   });
+
   it('статусы gRPC: предупреждение у второй и третьей', () => {
     const errors = [
       { id: 'p', status: 'NOT_FOUND' },
@@ -918,6 +920,7 @@ describe('SSD-802, возврат лида: присоединение к соо
     ]);
     expect(next.edges['e2']).toBe(doc.edges['e2']);
   });
+
   it('источник - запись-повтор другой связи: берётся её содержимое, а не первой с этим id', () => {
     const doc = docOf({
       e1: [

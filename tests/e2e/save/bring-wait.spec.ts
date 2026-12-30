@@ -58,6 +58,7 @@ async function lost(page: Page): Promise<{ contractsPath: string; errors: string
   const contractsPath = sheet.replace(/\.json$/, '.contracts.json');
 
   expect(await isFileLive(page, contractsPath)).toBe(true);
+
   await page.evaluate(
     async ([path, text, ...gone]) => {
       await window.__SSD_TEST__!.putFile(path!, text!);
@@ -70,6 +71,7 @@ async function lost(page: Page): Promise<{ contractsPath: string; errors: string
     },
     [manifest, JSON.stringify({ ...raw, schemas: rest }), sheet, contractsPath],
   );
+
   expect(await isFileLive(page, contractsPath)).toBe(false);
   await rename(page, { from: DIAGRAM_TWO, to: RENAMED_DIAGRAM });
   await page.keyboard.press('Enter');

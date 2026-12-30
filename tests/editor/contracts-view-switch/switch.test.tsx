@@ -37,6 +37,7 @@ vi.mock('@/canvas', async (importOriginal) => {
     useEffect(() => {
       probe.viewports.push(props.initialViewport);
     }, [props.initialViewport]);
+
     const select = useEditor((state) => state.select);
 
     return (
@@ -52,6 +53,7 @@ vi.mock('@/canvas', async (importOriginal) => {
     useCanvasApi: () => ({ ...original.useCanvasApi(), getViewport: () => probe.current }),
   };
 });
+
 vi.mock('@/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/editor')>();
 
@@ -66,11 +68,13 @@ vi.mock('@/editor', async (importOriginal) => {
 });
 
 beforeAll(() => initI18n('en'));
+
 beforeEach(() => {
   probe.store = null;
   probe.viewports = [];
   probe.current = { x: 0, y: 0, zoom: 1 };
 });
+
 afterEach(cleanup);
 
 /** Alpha with one http edge e1 (a -> b) that promises one contract; `contracts` is the text at the contracts path. */
@@ -179,6 +183,7 @@ describe('M6: the tone of the "!" pill of a blocked entry button (ux.md: danger;
     expect(pill.getAttribute('data-tone')).not.toBe('danger');
     expect(pill.getAttribute('data-tone')).not.toBe('warning');
   });
+
   it.each([
     ['a damaged file', '{,"formatVersion":1}', 'danger'],
     ['a file that is not a contracts document', '[]', 'danger'],
@@ -194,6 +199,7 @@ describe('M6: the tone of the "!" pill of a blocked entry button (ux.md: danger;
 
     expect(pill.getAttribute('data-tone')).toBe(tone);
   });
+
   it('a file of a newer version: "!" in warning', async () => {
     await open(JSON.stringify({ formatVersion: 2, schemaId: 'x', edges: {} }));
     pickE1();

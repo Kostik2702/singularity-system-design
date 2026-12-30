@@ -129,6 +129,7 @@ async function go(room: Room, way: Way) {
   }
 
   await screen.findByTestId(`${ID[way]}-save`);
+
   answerLeft = async () => {
     const cancel = screen.queryByTestId(`${ID[way]}-cancel`);
 
@@ -228,6 +229,7 @@ describe('S-1 the contracts alone were refused: the window speaks of them', () =
     expectBarTells('contracts', { file: CONTRACTS_PATH_X, language });
     await at.cancel();
   });
+
   it.each(WAYS)('the file is written, its record is refused: the contracts, %s', async (way) => {
     const room = await open({ autosave: true });
 
@@ -257,6 +259,7 @@ describe('S-2 the sheet was refused: its words, its path', () => {
     expect(buttons(at)).toEqual(ANSWERS.ru);
     await at.cancel();
   });
+
   it.each(WAYS)('both files are written, project.json refuses, %s', async (way) => {
     const room = await open({ autosave: true });
 
@@ -270,6 +273,7 @@ describe('S-2 the sheet was refused: its words, its path', () => {
     expectBarTells('schema', { file: MANIFEST });
     await at.cancel();
   });
+
   it.each(WAYS)('the sheet alone (as before), %s', async (way) => {
     const room = await open({ autosave: true });
 
@@ -314,6 +318,7 @@ describe('S-3 after the refusal of the sheet the contracts were written alone', 
     expectWindowTells(at, 'schema', { file: SCHEMA_X.file });
     await at.cancel();
   });
+
   it('a reversal with the sheet refused, then the contracts refused', async () => {
     const room = await open();
 
@@ -353,6 +358,7 @@ describe('S-4 a save under the open window changes its text', () => {
     await act(async () => {
       await setLanguage('en');
     });
+
     expectWindowTells(at, part, { file, language: 'en' });
     expectBarTells(part, { file, language: 'en' });
   }
@@ -377,6 +383,7 @@ describe('S-4 a save under the open window changes its text', () => {
     await inEnglish(at, 'schema', SCHEMA_X.file);
     await at.cancel();
   });
+
   it('the way out: both, then the contracts', async () => {
     const room = await open();
 
@@ -433,6 +440,7 @@ describe('S-5 another project in the folder: the reason and «Не сохран�
     expectBarTells('schema', { file: SCHEMA_X.file });
     await at.cancel();
   });
+
   it('the sheet was refused for it, then the contracts for the write (G-4): the last reason', async () => {
     const room = await open();
 
@@ -458,6 +466,7 @@ describe('S-5 another project in the folder: the reason and «Не сохран�
     expectWindowTells(at, 'schema', { file: CONTRACTS_PATH_X });
     await at.cancel();
   });
+
   it.each(WAYS)(
     'the contracts alone were refused for it: their words, that reason, %s',
     async (way) => {

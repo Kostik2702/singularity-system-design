@@ -54,6 +54,7 @@ test.beforeEach(async ({ page }) => {
   errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   await heldDisk(page);
+
   // The effect is read last, after every handler has answered.
   await page.addInitScript(() => {
     const seen: unknown[] = [];
@@ -72,6 +73,7 @@ test.beforeEach(async ({ page }) => {
     window.addEventListener('drop', note, true);
   });
 });
+
 test.afterEach(() => expect(errors).toEqual([]));
 
 function readSeen(page: Page): Promise<Seen[]> {
@@ -265,12 +267,14 @@ for (const row of [
 
 async function toQueued(page: Page): Promise<void> {
   await releaseTo(page, MANIFEST);
+
   // Only the write of the creation is released: the next write of the list belongs to another operation.
   await page.evaluate(() => {
     const { parked } = (window as unknown as { __HELD__: { parked: { go(): void }[] } }).__HELD__;
 
     parked.shift()!.go();
   });
+
   await expect.poll(() => onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
   await releaseTo(page, MANIFEST);
   expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);

@@ -172,11 +172,13 @@ describe('tauri storage: plugin calls', () => {
 
   it('removeEmptyDir of a folder that got a file after the check is not_empty, as the command says', async () => {
     await storage.mkdir('/work/d');
+
     ipc.invoke.mockImplementationOnce(async () => {
       await storage.writeText('/work/d/late.txt', 'late');
 
       throw { code: 'not_empty', message: 'directory is not empty' };
     });
+
     const error = await errorOf(storage.removeEmptyDir('/work/d'));
 
     expect(error.code).toBe('not_empty');
@@ -432,6 +434,7 @@ describe('tauri storage: a long text (NFR-21b)', () => {
     setTimeout(() => {
       hasRun = !isDone;
     }, 0);
+
     await write();
     isDone = true;
 
@@ -485,9 +488,11 @@ describe('tauri storage: a long text (NFR-21b)', () => {
       await new Promise<void>((resolve) => setTimeout(resolve, 20));
       spans.push('first:end');
     });
+
     ipc.invoke.mockImplementationOnce(async () => {
       spans.push('second:start');
     });
+
     await Promise.all([
       storage.writeText('/work/f.txt', long),
       storage.writeText('/work/f.txt', 'second'),
@@ -725,6 +730,7 @@ describe('tauri storage: fileId', () => {
 
       return original!(...args);
     });
+
     const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
     const write = storage.writeText('/work/a.json', 'x');
 

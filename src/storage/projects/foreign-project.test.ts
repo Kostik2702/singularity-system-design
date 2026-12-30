@@ -264,6 +264,7 @@ describe('the folder is swapped between two reads of project.json (SSD-799)', ()
     let after: Record<string, string> = {};
 
     context.storage.trigger = { op: 'writeText', path: `${SCHEMAS}/` };
+
     context.storage.after = async () => {
       await context.swap();
       after = await tree(context.storage);

@@ -89,6 +89,7 @@ export class TempDisk implements StorageAdapter {
     });
 
     gate.catch(() => undefined);
+
     this.holds.push({
       op,
       match: typeof match === 'string' ? (path) => path.endsWith(match) : match,

@@ -180,6 +180,7 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
     expect(writes(one, world)).toEqual([]);
     expect(await world.snap()).toEqual(before);
   });
+
   it('an equal file, X is gone with x.json: not a write, and the answer says that X is gone', async () => {
     const { world, one } = await setup();
 
@@ -194,6 +195,7 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
     expect(result).toMatchObject({ ok: true, isLost: true });
     expect(writes(one, world)).toEqual([]);
   });
+
   it('an equal file, only the entry is gone: the entry comes back', async () => {
     const { world, one } = await setup();
 
@@ -208,6 +210,7 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
     expect(await world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect(await copies(world)).toEqual([]);
   });
+
   it.each<[string, ContractsBase, string[]]>([
     ['untouched', UNTOUCHED, ['/theirs']],
     ['edited here', { kind: 'unsure' }, []],
@@ -228,6 +231,7 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
       kept.map((path) => toJsonText(contractsOf(SCHEMA_X.id, path))),
     );
   });
+
   it.each<[string, string, string]>([
     ['of the live Z', toJsonText(contractsOf(SCHEMA_Z.id)), 'schema_mismatch'],
     ['of X of a newer version', NEWER, 'newer_version'],
@@ -269,6 +273,7 @@ describe('S-44 the former file of X itself is put where the written one lay (G-4
     expect(await world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect(await copies(world)).toEqual([]);
   });
+
   it('a newer version: refused, whole, no entry', async () => {
     const { world, result } = await swapped(NEWER, (one) => one.contracts(SCHEMA_X.id, '/edit'));
 
@@ -276,6 +281,7 @@ describe('S-44 the former file of X itself is put where the written one lay (G-4
     expect(await world.get(CONTRACTS_PATH_X)).toBe(NEWER);
     expect(await world.fileOf(SCHEMA_X.id)).toBeUndefined();
   });
+
   it('"Start over": the empty file lies there in the end, one copy of the same bytes', async () => {
     const { world, result } = await swapped(OLD, (one) => one.startOver(SCHEMA_X.id));
 
@@ -295,10 +301,12 @@ it.each<[string, string]>([
   const { world, one } = await setup();
 
   await world.put(CONTRACTS_PATH_X, '{oops');
+
   one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
     await dropSchemaXEntry(world);
     await world.put(CONTRACTS_PATH_X, back);
   });
+
   const result = await one.contracts(SCHEMA_X.id, '/edit', { kind: 'absent' });
   const all = await copies(world);
 

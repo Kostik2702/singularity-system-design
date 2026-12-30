@@ -16,6 +16,7 @@ export function TextBar({ model, id }: SavedApartTextBarProps) {
       setLackingId(isLacking ? id : null),
     );
   }, [storage, model.project, id]);
+
   const name = model.project.manifest.schemas.find((schema) => schema.id === id)?.name;
 
   return (

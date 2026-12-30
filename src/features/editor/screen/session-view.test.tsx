@@ -39,6 +39,7 @@ vi.mock('@/canvas', async (importOriginal) => {
 
   return { ...original, Canvas: () => <div data-testid="canvas" /> };
 });
+
 vi.mock('@/features/editor/top-bar', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/features/editor/top-bar')>();
 
@@ -52,6 +53,7 @@ vi.mock('@/features/editor/top-bar', async (importOriginal) => {
     },
   };
 });
+
 vi.mock('./left-column', async (importOriginal) => {
   const original = await importOriginal<typeof import('./left-column')>();
 
@@ -65,6 +67,7 @@ vi.mock('./left-column', async (importOriginal) => {
     },
   };
 });
+
 vi.mock('@/features/editor/status-bar', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/features/editor/status-bar')>();
 
@@ -78,6 +81,7 @@ vi.mock('@/features/editor/status-bar', async (importOriginal) => {
     },
   };
 });
+
 vi.mock('@/features/editor/inspector', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/features/editor/inspector')>();
 
@@ -90,6 +94,7 @@ vi.mock('@/features/editor/inspector', async (importOriginal) => {
     },
   };
 });
+
 vi.mock('@/features/export', () => ({
   ExportDialog: (props: ExportDialogProps) => {
     seen.exportDialog++;
@@ -212,6 +217,7 @@ describe('SessionView: what follows an edit of the schema', () => {
     act(() => {
       store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 10, y: 10 }] });
     });
+
     await exportOpenedOnce();
     const before = counts();
 
@@ -431,6 +437,7 @@ describe('SessionView: keys of the sheet', () => {
     act(() => {
       store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 30, y: 30 }] });
     });
+
     press({ key: 'z', ctrlKey: true });
     expect(store.getState().schema.layout.nodes.a).toEqual({ x: 0, y: 0 });
     press({ key: 'y', ctrlKey: true });

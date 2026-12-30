@@ -350,6 +350,7 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
     expect((await onDisk(stage)).place).toEqual(MOVED_PLACE);
     await once(stage);
   });
+
   it('"Back to projects", no autosave: the question about X, "Don\'t save" leaves once', async () => {
     const { stage, opened } = await during({ autosave: false, click: toProjects });
 
@@ -362,6 +363,7 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
     expect((await onDisk(stage)).place).toEqual(START_PLACE);
     await once(stage);
   });
+
   it('the schema Y, autosave: Y is open, the shift is in the file', async () => {
     const { stage } = await during({ autosave: true, click: toY });
 
@@ -369,6 +371,7 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
     expect((await onDisk(stage)).place).toEqual(MOVED_PLACE);
     await once(stage);
   });
+
   it('the schema Y, no autosave: the question about X, "Cancel" keeps the shift', async () => {
     const { stage, opened } = await during({ autosave: false, click: toY });
 
@@ -380,6 +383,7 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
     expect(place(stage)).toEqual(MOVED_PLACE);
     await once(stage);
   });
+
   it('the schema X itself, no autosave: X as it is, no question, its file is not read', async () => {
     const { stage: scene, opened } = await during({
       autosave: false,

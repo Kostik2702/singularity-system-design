@@ -84,6 +84,7 @@ for (const theme of THEMES) {
       page,
     }) => {
       await openGallery(page, theme);
+
       await itemsOf(page, 'Tag')
         .first()
         .evaluate((host) => {
@@ -93,6 +94,7 @@ for (const theme of THEMES) {
           element.style.cssText = 'color:#999;background:#aaa';
           host.append(element);
         });
+
       const results = await new AxeBuilder({ page })
         .include('[data-gallery-item^="Tag / "]')
         .analyze();

@@ -34,6 +34,7 @@ describe('applyTheme', () => {
   beforeEach(() => {
     document.documentElement.removeAttribute('data-theme');
   });
+
   afterEach(() => {
     applyTheme('dark');
     vi.unstubAllGlobals();

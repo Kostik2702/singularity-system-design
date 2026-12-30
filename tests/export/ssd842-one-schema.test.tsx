@@ -52,6 +52,7 @@ const temps: string[] = [];
 beforeEach(() => {
   fault.text = '';
 });
+
 afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();

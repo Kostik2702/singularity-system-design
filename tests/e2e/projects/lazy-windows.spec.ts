@@ -461,6 +461,7 @@ function countShown(page: Page, id: string) {
     const testWindow = window as unknown as { shown: number };
 
     testWindow.shown = 0;
+
     new MutationObserver((list) => {
       for (const record of list) {
         for (const node of record.addedNodes) {
@@ -520,6 +521,7 @@ test.describe('S-7: приложение просят закрыть, пока �
   for (const how of ['pass', 'fail'] as const) {
     test(how === 'pass' ? 'файл приходит' : 'файл не читается', async ({ page }) => {
       await fakeTauri(page);
+
       await page.addInitScript(() => {
         (
           window as unknown as { __FAKE_TAURI__: { put(path: string, text: string): void } }
@@ -528,6 +530,7 @@ test.describe('S-7: приложение просят закрыть, пока �
           JSON.stringify({ formatVersion: 1, language: 'en', autosave: false }),
         );
       });
+
       await serveBuilt(page, built);
       const file = await installGate(page, `${APP_URL}assets/settings-*.js`, 'hold');
 

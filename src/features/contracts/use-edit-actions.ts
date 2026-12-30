@@ -61,6 +61,7 @@ export function useEditActions({
   useLayoutEffect(() => {
     latest.current = context;
   });
+
   const commandsFor = useCallback(
     (edgeId: string, contractId: string) => createEditCommands(latest, edgeId, contractId),
     [],

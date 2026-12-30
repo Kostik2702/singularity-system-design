@@ -23,6 +23,7 @@ afterEach(async () => {
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
 const OF_X = ['project.json', 'schemas/x.json', 'schemas/x.contracts.json'];
 
 async function openOnDisk() {

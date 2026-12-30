@@ -26,6 +26,7 @@ export async function takeOut(page: Page, paths: SchemaFilePaths, files: string[
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
 
   expect(raw.schemas.map((schema) => paths.schemaPath.endsWith(schema.file))).toContain(true);
+
   await page.evaluate(
     async ([path, text, gone]) => {
       await window.__SSD_TEST__!.putFile(path, text);

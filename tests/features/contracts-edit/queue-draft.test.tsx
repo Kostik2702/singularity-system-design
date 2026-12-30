@@ -30,10 +30,12 @@ describe('SSD-583: черновик описания сообщения очер
     mount(store, { kind: 'edge', edgeId: 'e1' });
     await openContractEditor(user);
     await user.type(behavior(), 'B');
+
     act(() => {
       flushContractDrafts('save');
       flushContractDrafts('leave');
     });
+
     expect(contractsOfEdge(store, 'e1')[0]!['description']).toBe('AB');
     act(() => store.getState().undo());
     expect(contractsOfEdge(store, 'e1')[0]!['description']).toBe('A');
@@ -102,6 +104,7 @@ describe('SSD-583: черновик описания сообщения очер
         .getState()
         .dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'm1' }).ok;
     });
+
     expect(isRemoved, 'контроль: контракт удалён командой').toBe(true);
     expect(contractsOfEdge(store, 'e1')).toEqual([]);
     // what the user sees: the announcement about the failed edit is not visible

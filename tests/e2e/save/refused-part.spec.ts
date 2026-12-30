@@ -52,6 +52,7 @@ async function start(page: Page) {
       return set.call(this, key, value);
     };
   });
+
   // installed second, so a refused write still tells which map holds the files
   await catchStorageMaps(page);
   const { contractsPath } = await openWorld(page, {
@@ -76,6 +77,7 @@ async function lose(page: Page, { contractsPath, schemaPath, manifest }: Paths):
   const rest = raw.schemas.filter((schema) => !schemaPath.endsWith(schema.file));
 
   expect(rest).toHaveLength(raw.schemas.length - 1);
+
   await page.evaluate(
     async ([path, text, gone]) => {
       await window.__SSD_TEST__!.putFile(path, text);
@@ -86,6 +88,7 @@ async function lose(page: Page, { contractsPath, schemaPath, manifest }: Paths):
     },
     [manifest, JSON.stringify({ ...raw, schemas: rest }), contractsPath] as const,
   );
+
   expect(await isFileLive(page, contractsPath)).toBe(false);
 }
 

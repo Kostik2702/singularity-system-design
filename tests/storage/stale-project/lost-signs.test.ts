@@ -326,6 +326,7 @@ describe('`lost` is what the last pass found, not the first one', () => {
       await drop(world, SCHEMA_X.id);
       await world.remove(SCHEMA_X.file);
     });
+
     expect(await save(one)).toMatchObject({ ok: true, isLost: true, restored: [SCHEMA_X.id] });
   });
 
@@ -334,6 +335,7 @@ describe('`lost` is what the last pass found, not the first one', () => {
     const one = await world.open();
 
     await removed(world);
+
     one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       await world.put('schemas/back.json', toJsonText(schemaOf(SCHEMA_X.id, 'x')));
       await world.edit((all) => [
@@ -341,6 +343,7 @@ describe('`lost` is what the last pass found, not the first one', () => {
         { id: SCHEMA_X.id, file: 'schemas/back.json', name: 'x' },
       ]);
     });
+
     const said = await save(one);
 
     expect(said.ok).toBe(true);
@@ -354,6 +357,7 @@ describe('`lost` is what the last pass found, not the first one', () => {
     const one = await world.open();
 
     await removed(world);
+
     one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       await world.put('schemas/back.json', toJsonText(schemaOf('sch_third', 'third')));
       await world.edit((all) => [
@@ -361,6 +365,7 @@ describe('`lost` is what the last pass found, not the first one', () => {
         { id: SCHEMA_X.id, file: 'schemas/back.json', name: 'x' },
       ]);
     });
+
     const said = await save(one);
 
     expect(said).toMatchObject({

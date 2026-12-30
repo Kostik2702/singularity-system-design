@@ -46,6 +46,7 @@ async function exportOnce(
   await byTestId(page, 'export-format-markdown').click();
   // the observer would otherwise see an old result
   await expect(byTestId(page, 'export-result').or(byTestId(page, 'export-error'))).toHaveCount(0);
+
   await page.evaluate(() => {
     const clock: ExportClock = {};
 
@@ -62,6 +63,7 @@ async function exportOnce(
         once: true,
       },
     );
+
     const observer = new MutationObserver(() => {
       if (clock.startedAt === undefined || !document.querySelector(done)) {
         return;
@@ -73,12 +75,14 @@ async function exportOnce(
 
     observer.observe(document.body, { childList: true, subtree: true });
   });
+
   await measure(page, cdp, async () => {
     await byTestId(page, 'export-run').click();
     await expect(byTestId(page, 'export-result').or(byTestId(page, 'export-error'))).toBeVisible({
       timeout: 60_000,
     });
   });
+
   const clock = await page.evaluate(() => (window as unknown as { __nfr08: ExportClock }).__nfr08);
 
   expect(clock.startedAt, 'часы страницы: нажатие «Экспорт»').toBeDefined();
@@ -116,6 +120,7 @@ test('NFR-08 экспорт Markdown всего проекта PERF500-C ≤ 2 �
       return values;
     },
   });
+
   // control: without a read of the contracts file the export without contracts would be measured
   const log = await takeLog(page);
 
@@ -193,6 +198,7 @@ async function openBuild(browser: Browser, dir: string): Promise<{ page: Page; c
       body: readFileSync(file),
     });
   });
+
   const page = await context.newPage();
 
   await openEmptySheet(page, { project: 'Big', url: 'http://nfr08.test/?storage=session' });

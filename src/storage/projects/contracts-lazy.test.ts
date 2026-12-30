@@ -142,6 +142,7 @@ describe('the loaded code is called at once', () => {
 
       return vi.importActual<typeof import('./contracts')>('./contracts');
     });
+
     const { createProject, createSchema, loadContracts } = await import('./index');
     const fresh = await import('@/storage/adapters/memory/memory-storage');
     const storage = new fresh.MemoryStorage();

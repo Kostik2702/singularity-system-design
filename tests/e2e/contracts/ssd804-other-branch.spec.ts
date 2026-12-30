@@ -160,6 +160,7 @@ type Fake = Window & {
 let built = '';
 
 test.use({ colorScheme: 'light' });
+
 test.beforeAll(async () => {
   test.setTimeout(180_000);
   built = await buildPage();
@@ -204,6 +205,7 @@ async function checkout(page: Page, branch: keyof typeof BRANCH): Promise<void> 
 async function start(page: Page, disk: FileTexts, language: Language = 'ru'): Promise<void> {
   await serveBuilt(page, built);
   await fakeTauri(page);
+
   await page.addInitScript(
     (all) => {
       const testWindow = window as unknown as Fake;
@@ -214,6 +216,7 @@ async function start(page: Page, disk: FileTexts, language: Language = 'ru'): Pr
     },
     { ...disk, [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language, autosave: true }) },
   );
+
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(APP_URL);
   await openShop(page);

@@ -103,6 +103,7 @@ describe('S-29 the contracts are erased right after the write: the save puts the
       await act(world);
       kept = part(await world.snap(), more);
     });
+
     const result = await one.contracts(SCHEMA_X.id, '/edit');
 
     expect(result).toMatchObject({ ok: true, restored: [SCHEMA_X.id], value: { aside: null } });
@@ -143,6 +144,7 @@ describe('S-30 "Start over" under the same interference: an empty file and one c
     const { world, one } = await start();
 
     await world.put(CONTRACTS_PATH_X, BROKEN);
+
     afterWrite(one, async () => {
       await dropSchemaXEntry(world);
 
@@ -152,6 +154,7 @@ describe('S-30 "Start over" under the same interference: an empty file and one c
         await world.put(CONTRACTS_PATH_X, there);
       }
     });
+
     const result = await one.startOver(SCHEMA_X.id, CONTRACTS_PATH_X);
     const all = await backupCopies(world);
 
@@ -178,10 +181,12 @@ describe('S-30 "Start over" under the same interference: an empty file and one c
     const { world, one } = await start();
 
     await world.put(CONTRACTS_PATH_X, BROKEN);
+
     afterWrite(one, async () => {
       await dropSchemaXEntry(world);
       await world.put(CONTRACTS_PATH_X, MARKS);
     });
+
     const result = await one.startOver(SCHEMA_X.id, CONTRACTS_PATH_X);
 
     expect(result.ok).toBe(true);
@@ -245,6 +250,7 @@ describe('S-32 another file is at the contracts path by the repeat', () => {
       await dropSchemaXEntry(world);
       await world.put(CONTRACTS_PATH_X, there);
     });
+
     const result = await one.contracts(SCHEMA_X.id, '/edit');
     const all = await backupCopies(world);
 
@@ -291,10 +297,12 @@ describe('S-32 another file is at the contracts path by the repeat', () => {
       const { world, one } = await start();
 
       await world.remove(CONTRACTS_PATH_X);
+
       afterWrite(one, async () => {
         await dropSchemaXEntry(world);
         await world.put(CONTRACTS_PATH_X, there);
       });
+
       const result = await one.contracts(SCHEMA_X.id, '/edit', base);
 
       expect(result.ok).toBe(code === 'copied');
@@ -470,6 +478,7 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
         await lose(world);
         inRepeat(world, one);
       });
+
       const result = await act(one);
 
       // `isRepeated`: another program had a hand in it, so the session trusts nothing it knew
@@ -646,6 +655,7 @@ it('the date of the entry that came back is the one of the write, its name the o
     await dropSchemaXEntry(world);
     await world.remove(CONTRACTS_PATH_X);
   });
+
   ok(await one.contracts(SCHEMA_X.id, '/edit'));
   const entry = (await world.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id)!;
 

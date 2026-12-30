@@ -11,9 +11,11 @@ import {
 import { blank, nameField } from './support';
 
 test.use({ locale: 'en-US' });
+
 test.beforeEach(({ page }) => {
   recordDialogs(page);
 });
+
 const UNDO = 'ControlOrMeta+z';
 const NAME = 'Under';
 
@@ -112,6 +114,7 @@ test('окно без забора фокуса: поле теряет фоку�
   page,
 }) => {
   await setup(page);
+
   await page.evaluate(() => {
     const host = document.createElement('div');
 
@@ -122,6 +125,7 @@ test('окно без забора фокуса: поле теряет фоку�
     document.body.append(host);
     document.getElementById('root')!.setAttribute('aria-hidden', 'true');
   });
+
   await expect(nameField(page)).toHaveAttribute('readonly');
   expect(await readActive(page)).not.toBe('INPUT#inspector-name');
   await expect(nodeByName(page, `${NAME}Q`)).toHaveCount(1);
@@ -131,10 +135,12 @@ test('окно без забора фокуса: поле теряет фоку�
   }
 
   await expect(nodeByName(page, `${NAME}Q`)).toHaveCount(1);
+
   await page.evaluate(() => {
     document.getElementById('acc-host')!.remove();
     document.getElementById('root')!.removeAttribute('aria-hidden');
   });
+
   await expect(nameField(page)).not.toHaveAttribute('readonly');
   await nameField(page).click();
   await page.keyboard.press('End');

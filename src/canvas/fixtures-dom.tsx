@@ -25,6 +25,7 @@ export function stubSheetDom(): void {
       disconnect() {}
     },
   );
+
   // a zero-sized container makes React Flow fit the view into nothing and auto-pan during a drag
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
     new DOMRect(0, 0, SHEET_WIDTH, SHEET_HEIGHT),
@@ -38,6 +39,7 @@ export function stubSheetDom(): void {
     configurable: true,
     value: () => ({ x: 0, y: 0, width: 40, height: 12 }),
   });
+
   vi.stubGlobal(
     'DOMMatrixReadOnly',
     class {

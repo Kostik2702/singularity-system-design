@@ -239,6 +239,7 @@ describe('orderedByKey', () => {
     void ordered('k', async () => {
       isStarted = true;
     });
+
     expect(isStarted).toBe(true);
   });
 

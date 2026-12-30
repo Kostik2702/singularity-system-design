@@ -18,6 +18,7 @@ beforeAll(async () => {
   await ensureContractsNamespace();
   Element.prototype.scrollIntoView = vi.fn();
 });
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -224,9 +225,11 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
       const world = await testCase.arrange();
 
       mountSession(world);
+
       await act(async () => {
         await world.open().contracts.enter();
       });
+
       const heading = await screen.findByRole('heading', { level: 2, name: testCase.title });
 
       expect(heading.getAttribute('tabindex')).toBe('-1');
@@ -251,9 +254,11 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
     const user = userEvent.setup();
 
     mountSession(world);
+
     await act(async () => {
       await world.open().contracts.enter();
     });
+
     await user.click(await screen.findByRole('button', { name: 'Повторить' }));
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toContain(
@@ -273,9 +278,11 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
     const user = userEvent.setup();
 
     mountSession(world);
+
     await act(async () => {
       await world.open().contracts.enter();
     });
+
     world.storage.clearFailures();
     await user.click(await screen.findByRole('button', { name: 'Повторить' }));
     const list = await screen.findByRole('list');
@@ -290,9 +297,11 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
     const user = userEvent.setup();
 
     mountSession(world);
+
     await act(async () => {
       await world.open().contracts.enter();
     });
+
     await user.click(await screen.findByRole('button', { name: 'Начать заново' }));
     const dialog = await screen.findByRole('dialog');
 
@@ -325,23 +334,30 @@ describe('loading (ux.md §2.5): placeholder only after 150 ms, aria-busy, then 
     act(() => {
       entering = world.open().contracts.enter();
     });
+
     const busy = () => document.querySelector('[aria-busy="true"]');
 
     expect(busy()).not.toBeNull();
+
     act(() => {
       vi.advanceTimersByTime(149);
     });
+
     expect(screen.queryByText('Загружаем контракты схемы…')).toBeNull();
+
     act(() => {
       vi.advanceTimersByTime(2);
     });
+
     expect(screen.getByText('Загружаем контракты схемы…')).toBeTruthy();
     vi.useRealTimers();
+
     await act(async () => {
       await held.reached;
       held.release();
       await entering;
     });
+
     await screen.findByRole('list');
     expect(busy()).toBeNull();
     expect(screen.queryByText('Загружаем контракты схемы…')).toBeNull();
@@ -547,9 +563,11 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
     });
 
     mountSession(world);
+
     await act(async () => {
       await world.open().contracts.enter();
     });
+
     const rows = within(await screen.findByRole('list')).getAllByRole('listitem');
 
     expect(rows).toHaveLength(3);

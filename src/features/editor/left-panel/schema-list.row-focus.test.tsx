@@ -20,7 +20,9 @@ const WITHOUT_ENTRY_B = [entry('a'), entry('c')];
 beforeAll(async () => {
   await initI18n('en');
 });
+
 beforeEach(() => vi.useFakeTimers());
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -58,9 +60,11 @@ describe('the focus of a row that left the list', () => {
 
     focusRowButton('B');
     view.rerender(list(WITHOUT_ENTRY_B));
+
     document.addEventListener('focusin', (event) => {
       focused.push((event.target as HTMLElement).textContent);
     });
+
     // a window gives the focus back one tick after it closed
     setTimeout(() => plus.focus(), 0);
     await runTimers();

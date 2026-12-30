@@ -113,6 +113,7 @@ describe('close guard: window close requests', () => {
       await gate;
       await write();
     });
+
     const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
     let isSettled = false;
@@ -120,6 +121,7 @@ describe('close guard: window close requests', () => {
     void done.then(() => {
       isSettled = true;
     });
+
     await nextTask();
     // the write has not finished: the close request is undecided and no question is shown
     expect(isSettled).toBe(false);
@@ -236,6 +238,7 @@ describe('close guard: window close requests', () => {
           release = resolve;
         }),
     );
+
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
@@ -350,6 +353,7 @@ describe('close guard: waits for the queued writes', () => {
     void done.then(() => {
       isSettled = true;
     });
+
     await drain();
     expect(isSettled).toBe(false);
     expect(event.preventDefault).not.toHaveBeenCalled();
@@ -372,6 +376,7 @@ describe('close guard: waits for the queued writes', () => {
     void done.then(() => {
       isSettled = true;
     });
+
     await drain();
     expect(work.flush).toHaveBeenCalledTimes(1);
     expect(isSettled).toBe(false);
@@ -668,6 +673,7 @@ describe('close guard: an operation that failed after the request', () => {
     work.flush.mockImplementation(async () => {
       await gate.promise;
     });
+
     const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
 
@@ -688,6 +694,7 @@ describe('close guard: an operation that failed after the request', () => {
     work.flush.mockImplementation(async () => {
       work.failure = new Error('rename failed');
     });
+
     const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
 
@@ -705,6 +712,7 @@ describe('close guard: an operation that failed after the request', () => {
     work.flush.mockImplementation(async () => {
       work.failure = new Error('rename failed');
     });
+
     const { guard, request } = setup(work, { isAutosaveOn: false });
     const { done } = request();
 
@@ -757,6 +765,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
       await flush();
       calls.push('flush');
     });
+
     work.save.mockImplementation(async () => {
       await save();
       calls.push('save');
@@ -877,6 +886,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
     work.flush.mockImplementation(async () => {
       work.failure = new Error('rename failed');
     });
+
     const { guard, request } = setup(work, { isAutosaveOn: true });
     const first = request();
 

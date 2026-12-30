@@ -50,6 +50,7 @@ export function useDeleteAnswer({ model, asking, setAsking }: DeleteAnswerInput)
 
     removing.current = null;
     setAsking(null);
+
     // not removed, cancelled or refused: back to where the focus was
     void removed.then((isRemoved) => {
       if (!isRemoved) {

@@ -40,12 +40,15 @@ vi.mock('@/editor', async (importOriginal) => {
 });
 
 beforeAll(() => stubSheetDom());
+
 afterAll(() => {
   vi.unstubAllGlobals();
 });
+
 beforeEach(() => {
   probe.store = null;
 });
+
 afterEach(() => cleanup());
 
 const DIR = `${DEFAULT_PROJECTS_ROOT}/p`;
@@ -133,6 +136,7 @@ describe('S-3 the user sees the schema they chose, not the first one', () => {
     const { files, end } = await openedProject(isStrict);
 
     await choose(CONTRACTS_PATH_Y.name);
+
     act(() => {
       const done = probe.store!.getState().dispatch({
         type: 'addNode',

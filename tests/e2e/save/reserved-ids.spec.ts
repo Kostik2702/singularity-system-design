@@ -11,6 +11,7 @@ import { alertOf } from '@tests/e2e/shared/locators';
 import { expectState, FIRST_SCHEMA, PERSIST_URL, recordDialogs } from './support';
 
 test.use({ locale: 'en-US' });
+
 test.beforeEach(({ page }) => {
   recordDialogs(page);
 });
@@ -191,11 +192,13 @@ test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload kee
   const errors: string[] = [];
 
   page.on('pageerror', (error) => errors.push(String(error)));
+
   page.on('console', (message) => {
     if (message.type() === 'error') {
       errors.push(`console: ${message.text()}`);
     }
   });
+
   const ids = ['toString', 'hasOwnProperty', '__defineGetter__', 'valueOf'];
 
   await prepare(page, { nodes: ids, edges: ['isPrototypeOf', 'propertyIsEnumerable'] });

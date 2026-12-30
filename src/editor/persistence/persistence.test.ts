@@ -28,6 +28,7 @@ function saveStub() {
       new Promise<void>((resolve, reject) => {
         active += 1;
         maxActive = Math.max(maxActive, active);
+
         calls.push({
           schema,
           resolve: () => {
@@ -82,6 +83,7 @@ function track(promise: Promise<void>) {
 beforeEach(() => {
   vi.useFakeTimers();
 });
+
 afterEach(() => {
   vi.useRealTimers();
 });

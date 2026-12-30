@@ -226,11 +226,13 @@ export async function startLongTasks(page: Page): Promise<void> {
 
     testWindow.__long = [];
     testWindow.__observer?.disconnect();
+
     testWindow.__observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
         testWindow.__long.push(entry.duration);
       }
     });
+
     testWindow.__observer.observe({ type: 'longtask', buffered: false });
   });
 }

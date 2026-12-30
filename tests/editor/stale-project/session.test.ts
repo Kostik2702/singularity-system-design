@@ -778,6 +778,7 @@ describe('S-53 through the session: the repeat is refused, the edit stays in the
       const screen = await openScreen({ autosave: false });
 
       await reversed(screen, async () => {});
+
       inTheMiddle(screen, { side, file: CONTRACTS_PATH_X }, async () => {
         await screen.world.put(
           'schemas/x-3.contracts.json',
@@ -789,6 +790,7 @@ describe('S-53 through the session: the repeat is refused, the edit stays in the
           { id: SCHEMA_D.id, file: 'schemas/x-3.contracts.json', name: SCHEMA_D.name },
         ]);
       });
+
       await screen.open().persistence.save();
       expect(screen.status()).toBe('error');
       expect(JSON.parse(await screen.world.get('schemas/x-3.contracts.json')).id).toBe(SCHEMA_D.id);
@@ -942,6 +944,7 @@ it('S-57 through the session: a rename, x.json is of D by the second read: D is 
       { id: SCHEMA_D.id, file: SCHEMA_X.file, name: SCHEMA_D.name },
     ]);
   });
+
   expect(await screen.session.rename(SCHEMA_X.id, 'New')).toEqual({ ok: true });
   expect(await screen.world.get(SCHEMA_X.file)).toBe(theirs);
   screen.mark('edit', 'n_edit');
@@ -1098,6 +1101,7 @@ describe('SSD-829 the file of X holds another schema, X of a newer format, or ca
             await moveX(screen.world, MOVED_SHEET_PATH, { isMovingFiles: false });
             left = await screen.world.snap();
           });
+
           await screen.open().persistence.save();
           expect(screen.status()).toBe('error');
           expect(screen.open().persistence.lastError).toMatchObject({ projectError: { code } });
@@ -1251,6 +1255,7 @@ describe('G-51 "Start over" is about the file the user was told about', () => {
           release = resolve;
         }),
     );
+
     const loading = screen.open().contracts.retry();
 
     await settle();

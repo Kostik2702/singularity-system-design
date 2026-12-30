@@ -24,9 +24,11 @@ async function removeOpenContractFromOutside() {
   mount(store, selection);
   await user.click(await screen.findByRole('button', { name: /^Refresh/ }));
   scrolled().scrollTop = 120;
+
   act(() => {
     store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c2' });
   });
+
   await waitFor(() => expect(status().textContent).toContain('Contract deleted'));
 
   return user;

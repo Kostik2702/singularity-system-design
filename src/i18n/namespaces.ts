@@ -36,6 +36,7 @@ function load(language: Language): Promise<boolean> {
         return true;
       })
       .finally(() => loading.delete(language));
+
     loading.set(language, pending);
   }
 
@@ -82,6 +83,7 @@ function followLanguage(): void {
   }
 
   isFollowingLanguage = true;
+
   i18next.on('languageChanged', (language: string) => {
     if (isSettled || !isLanguage(language)) {
       return;

@@ -173,6 +173,7 @@ test.describe('S-10 край списка: фокус на той же кноп�
     await oneStep(page);
     await expect(block.getByRole('textbox', { name: 'Field' }).first()).toHaveValue('x');
   });
+
   test('карточки ответов, «Ниже»', async ({ page }) => {
     const responses = [200, 401, 500].map((statusCode) => ({
       id: `r${statusCode}`,
@@ -207,6 +208,7 @@ test.describe('S-10 край списка: фокус на той же кноп�
     await oneStep(page);
     await expect.poll(codes).toEqual(['200', '401', '500']);
   });
+
   test('строки списка, «Ниже»', async ({ page }) => {
     await openList(page);
     await press(page, () =>
@@ -274,6 +276,7 @@ test.describe('S-11 отмена и повтор слышны диктору и 
       }
 
       await row(page, 'A').focus();
+
       await check(page, 'Web App → Auth Service', async (isRedo) => {
         if (how === 'кнопки') {
           await page.locator(`[data-testid=btn-${isRedo ? 'redo' : 'undo'}]:visible`).click();
@@ -304,6 +307,7 @@ test.describe('S-11 отмена и повтор слышны диктору и 
     await clickEdge(page, 'e_qb', 'Shift');
     await enterContracts(page);
     await expect(rows(page)).toHaveCount(2);
+
     await check(page, 'Orders Queue → Billing', async (isRedo) => {
       await page.locator(`[data-testid=btn-${isRedo ? 'redo' : 'undo'}]:visible`).click();
     });

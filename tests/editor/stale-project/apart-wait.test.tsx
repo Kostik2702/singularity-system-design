@@ -111,6 +111,7 @@ it('the layer shown while the code of a window comes is waited for as well', asy
   code.come = new Promise<void>((done) => {
     come = done;
   });
+
   click(screen.getByTestId('btn-export'));
   await screen.findByTestId('window-pending');
   await written();
@@ -186,6 +187,7 @@ describe('the end that got lost does not hold the window for ever', () => {
     fireEvent.pointerMove(document.body, { buttons: 0 });
     await comes();
   });
+
   it('the end of the drag never came: the first move without buttons', async () => {
     const room = await enter();
     const written = await back(room);
@@ -197,6 +199,7 @@ describe('the end that got lost does not hold the window for ever', () => {
     fireEvent.pointerMove(document.body, { buttons: 0 });
     await comes();
   });
+
   it('the browser window lost the focus and got it back: the field holds on', async () => {
     const room = await enter();
     const written = await back(room);
@@ -254,6 +257,7 @@ describe('a switch, a creation and a deletion under way', () => {
     await comes();
     expect(said()).toContain('«Заказы»');
   });
+
   it('the deletion of Z is held', async () => {
     const room = await enter();
     const written = await back(room);

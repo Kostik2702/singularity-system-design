@@ -20,6 +20,7 @@ vi.mock('./frame-alerts', () => ({ FrameAlerts: () => null }));
 vi.mock('./shortcuts', () => ({ useEditorShortcuts: () => undefined }));
 
 beforeAll(() => initI18n('en'));
+
 afterEach(() => {
   cleanup();
   flush.mockReset();

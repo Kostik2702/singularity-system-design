@@ -140,6 +140,7 @@ describe('S-4: not X alone is lost, or another schema is renamed', () => {
       await listY(stage);
       lay = await stage.world.snap();
     });
+
     expect(await stage.session.rename(SCHEMA_X.id, 'New')).toMatchObject({
       ok: false,
       error: { code: 'schema_not_found' },
@@ -164,6 +165,7 @@ describe('S-4: not X alone is lost, or another schema is renamed', () => {
       part(lay, [SCHEMA_X.file, CONTRACTS_PATH_X]),
     );
   });
+
   it('Z is lost and renamed, X is open and in the project', async () => {
     const stage = await createRoom();
 
@@ -233,6 +235,7 @@ describe('S-9: X is in its place: the calls are what they were, with «Отме�
     expect(stage.calls()).toEqual(next);
     await whole(stage);
   });
+
   it('X is renamed, an edit is undone meanwhile', async () => {
     const stage = await createRoom();
 

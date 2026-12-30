@@ -11,6 +11,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   mouse = mountMouse();
 });
+
 afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -208,6 +209,7 @@ describe('S-6: the question about earlier changes, the node still in hand', () =
     expect(await inFile(world)).toEqual(expect.arrayContaining(['earlier', 'moved']));
     free(world);
   });
+
   it('"Do not save" gives the end of the gesture up too', async () => {
     const world = await asked();
     const before = await inFile(world);
@@ -221,6 +223,7 @@ describe('S-6: the question about earlier changes, the node still in hand', () =
     expect(world.disk.writesOf(CONTRACTS_PATH_X.file)).toBe(0);
     free(world);
   });
+
   it('"Cancel" leaves X with both', async () => {
     const world = await asked();
 
@@ -299,6 +302,7 @@ describe('S-8: the way out meets another work with the disk', () => {
     expect(await inFile(world)).toEqual(expect.arrayContaining(['earlier', 'moved']));
     free(world);
   });
+
   it('another schema is being renamed', async () => {
     const world = await createWorld();
 
@@ -319,6 +323,7 @@ describe('S-8: the way out meets another work with the disk', () => {
     expect(await inFile(world)).toContain('moved');
     free(world);
   });
+
   it('another program has taken X off the list and removed its file', async () => {
     const world = await createWorld();
     const list = world.disk.inner.join(DIR, 'project.json');
@@ -364,6 +369,7 @@ describe('beside the scenarios', () => {
       await mouse.up();
     },
   );
+
   it('the sheet is closed again as soon as the button is up', async () => {
     const world = await createWorld();
 
@@ -385,6 +391,7 @@ describe('beside the scenarios', () => {
     expect(world.open()).toBe('Y');
     free(world);
   });
+
   it('the window is closed during the wait: it goes after the release, with the change', async () => {
     const world = await createWorld();
 
@@ -451,6 +458,7 @@ describe('a write started during the wait', () => {
     expect(world.disk.writesOf(CONTRACTS_PATH_X.file)).toBe(1);
     free(world);
   });
+
   it.each(cases)('every write is refused: autosave %s, %s', async (autosave, to) => {
     const { world, gate, gone } = await begun({ autosave, to });
     const before = await inFile(world);
@@ -473,6 +481,7 @@ describe('a write started during the wait', () => {
     expect(await inFile(world)).toContain('by a key');
     free(world);
   });
+
   it('the gesture ends while it runs: both changes are on the disk, nothing is asked', async () => {
     const { world, gate, gone } = await begun({ autosave: false, to: 'Y' });
 
@@ -484,6 +493,7 @@ describe('a write started during the wait', () => {
     expect(await inFile(world)).toEqual(expect.arrayContaining(['by a key', 'moved']));
     free(world);
   });
+
   it('it is over before the gesture ends: the question is about the gesture only', async () => {
     const { world, gate, gone } = await begun({ autosave: false, to: 'Y' });
 
@@ -496,6 +506,7 @@ describe('a write started during the wait', () => {
     expect(await inFile(world)).toContain('by a key');
     expect(await inFile(world)).not.toContain('moved');
   });
+
   it('"Save" is the answer about earlier changes, then a write is started', async () => {
     const world = await createWorld({ autosave: false });
 

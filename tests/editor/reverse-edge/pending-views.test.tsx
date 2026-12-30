@@ -70,6 +70,7 @@ vi.mock('@/canvas', async (importOriginal) => {
     }),
   };
 });
+
 vi.mock('@/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/editor')>();
 
@@ -120,6 +121,7 @@ beforeEach(() => {
   loader.last = null;
   errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
+
 afterEach(() => {
   cleanup();
   errors.mockRestore();
@@ -228,6 +230,7 @@ async function reverseWithReadParked({ isStrict = false, contractsText }: Parked
   act(() => {
     probe.store!.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
   });
+
   const held = world.storage.hold('readText', isContractsPath);
 
   fireEvent.click(screen.getByTestId('pick-e1'));
@@ -244,13 +247,16 @@ async function pressedAtOnce() {
   act(() => {
     probe.store!.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
   });
+
   const held = world.storage.hold('readText', isContractsPath);
 
   fireEvent.click(screen.getByTestId('pick-e1'));
+
   act(() => {
     reverseButton().click();
     screen.getByText('Beta').click();
   });
+
   await held.reached;
 
   return { ...world, held };
@@ -439,6 +445,7 @@ describe('SessionView: the read gives no result or throws', () => {
       new Promise((resolve, reject) => {
         done = { resolve, reject };
       });
+
     await open();
     setName('Z');
     fireEvent.click(screen.getByTestId('pick-e1'));
@@ -462,6 +469,7 @@ describe('SessionView: the read gives no result or throws', () => {
     expect(text()).toMatch(/Изменение не применено/);
     await free();
   });
+
   it('null after the round trip: the button is free and the next reversal goes through', async () => {
     const done = await parked();
 
@@ -472,6 +480,7 @@ describe('SessionView: the read gives no result or throws', () => {
     await act(async () => done.resolve(null));
     await free();
   });
+
   it.each([false, true])(
     'an exception, round trip=%s: the button is free and the next reversal goes through',
     async (isRoundTrip) => {
@@ -579,6 +588,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     expect(reads(storage)).toBe(1);
     await expectBetaFreeOfTheWait();
   });
+
   // the list of schemas is not drawn in the contracts view: the way out there is the one to the projects
   it.each([false, true])('strict=%s: from the contracts view to the projects', async (isStrict) => {
     const { storage, contractsPath, held, onBack } = await reverseWithReadParked({
@@ -597,6 +607,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(errors.mock.calls).toEqual([]);
   });
+
   // a reversal cannot be begun while a schema is being created
   it('while a schema is created the button is under inert, and it is back after a refusal', async () => {
     const { storage } = await open();
@@ -618,6 +629,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     await waitFor(() => expect(reverseButton().closest('[inert]')).toBeNull());
     expect(nameOfSchemaA()).toBe('A');
   });
+
   it.each(['schema', 'contracts'])('unmount in the %s view', async (where) => {
     const { held, unmount } = await reverseWithReadParked();
     const wait = loader.last!;
@@ -645,6 +657,7 @@ describe('SessionView: the way out is stopped by a reversal without a result', (
       new Promise((done) => {
         resolve = done;
       });
+
     const world = await open();
 
     fireEvent.click(screen.getByTestId('pick-e1'));
@@ -672,6 +685,7 @@ describe('SessionView: the way out is stopped by a reversal without a result', (
     toProjects();
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
   });
+
   it('a name of a new schema entered: not created, the field keeps the name, the bar is there', async () => {
     const { end, storage, contractsPath } = await parkedWithoutResult('schema');
 
@@ -696,6 +710,7 @@ describe('SessionView: the way out is stopped by a reversal without a result', (
     ]);
     expect(nameOfSchemaA()).toBe('A');
   });
+
   it('from the contracts view, no way out chosen: no bar, as before', async () => {
     const { end } = await parkedWithoutResult('contracts');
 

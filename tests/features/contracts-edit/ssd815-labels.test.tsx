@@ -37,6 +37,7 @@ beforeAll(() => {
   Element.prototype.setPointerCapture = vi.fn();
   Element.prototype.releasePointerCapture = vi.fn();
 });
+
 afterEach(() => {
   flushContractDrafts('release');
   cleanup();

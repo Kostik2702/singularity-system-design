@@ -83,6 +83,7 @@ for (const [language, [locale, json, shape]] of Object.entries(LANGUAGE)) {
       expect(text).not.toMatch(/[()$]/);
       expect(text).not.toMatch(/must be a JSON object/);
     });
+
     test('форма с местом: edges — массив', async ({ page }) => {
       const text = await panelText(page, counted(`${HEAD},"edges":[]}`));
 
@@ -95,6 +96,7 @@ for (const [language, [locale, json, shape]] of Object.entries(LANGUAGE)) {
 
 test.describe('axe и сырой текст', () => {
   test.use({ locale: 'en-US' });
+
   test('axe панели: serious/critical 0', async ({ page }) => {
     await panelText(page, counted(JSON_CASES[0]![1]));
     const result = await new AxeBuilder({ page }).analyze();

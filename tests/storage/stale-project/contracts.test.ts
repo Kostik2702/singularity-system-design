@@ -290,6 +290,7 @@ describe('S-50 the contracts of another schema at the corrected path are not rep
     await earlier(one);
     await untouched(world, 'schema_mismatch', () => act(one));
   });
+
   const AT_PATH_A = { kind: 'ours', file: 'schemas/a.contracts.json' } as const;
 });
 

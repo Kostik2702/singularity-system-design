@@ -22,6 +22,13 @@ const SIGNATURES =
   ':matches(TSFunctionType, TSConstructorType, TSMethodSignature, TSCallSignatureDeclaration, TSConstructSignatureDeclaration, TSEmptyBodyFunctionExpression, TSDeclareFunction)';
 const LETTER = '/^[^ixyt_]$/';
 
+/** A top statement that may not stand above an import: all but the substitutions of `vi`, which belong there. */
+const NOT_ABOVE_IMPORTS = `:not(${[
+  'ImportDeclaration',
+  'ExpressionStatement[expression.callee.object.name="vi"]',
+  'VariableDeclaration[declarations.0.init.callee.object.name="vi"]',
+].join(', ')})`;
+
 const CHECKS = {
   'yes-no-function': {
     message: 'The name of a yes/no function asks a question: is, has, can or should.',
@@ -82,6 +89,11 @@ const CHECKS = {
   'no-reduce': {
     message: 'Use a loop or a named function instead of `reduce`.',
     selector: 'CallExpression[callee.property.name=/^reduce(Right)?$/]',
+  },
+  'imports-first': {
+    message: 'Imports stand first: move the code below them.',
+    // only the first import after such code: one report for a file
+    selector: `${NOT_ABOVE_IMPORTS} ~ ImportDeclaration:not(${NOT_ABOVE_IMPORTS} ~ ImportDeclaration ~ ImportDeclaration)`,
   },
   'no-error-assign': {
     message: 'Declare the field in the error class instead of assigning it to the error.',

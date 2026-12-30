@@ -533,6 +533,7 @@ describe('S-11 и признак «описание подставлено»', (
     act(() => {
       store.getState().dispatch({ type: 'updateNode', id: 's4', patch: { name: 'Find' } });
     });
+
     expect(notice()).toBe(1);
     undoInAct(store);
     expect(notice()).toBe(1);
@@ -642,6 +643,7 @@ describe('S-12 и размер группы «до»: обходы очеред�
       expect(groups(merged.store)).toHaveLength(1);
       merged.edit.removePart(['payload'], 'a1');
     });
+
     expect(groups(merged.store)).toHaveLength(1);
     expect(merged.announce).not.toHaveBeenCalled();
     // one group is rendered and an undo split it: a repeated removal joins and announces
@@ -662,6 +664,7 @@ describe('S-12 и размер группы «до»: обходы очеред�
       store.getState().undo();
       result.current.commandsFor('e1', 'a').removePart(['payload'], 'a1');
     });
+
     expect(announce).toHaveBeenCalledTimes(1);
     expect(announce.mock.calls[0]![0]).toBe('queue.merged');
   });

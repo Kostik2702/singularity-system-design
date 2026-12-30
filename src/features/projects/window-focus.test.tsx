@@ -16,6 +16,7 @@ const ROOT = '/projects';
 beforeEach(() => {
   initI18n('en');
 });
+
 afterEach(cleanup);
 
 async function slowList(names: string[], { isStrict = false }: { isStrict?: boolean } = {}) {

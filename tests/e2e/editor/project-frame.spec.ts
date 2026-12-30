@@ -47,6 +47,7 @@ async function tooltipsDuring(page: Page, ms: number): Promise<number> {
         });
 
         observer.observe(document.body, { childList: true, subtree: true });
+
         setTimeout(() => {
           observer.disconnect();
           resolve(Math.max(seen, document.querySelectorAll('[role=tooltip]').length));

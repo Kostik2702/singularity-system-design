@@ -47,6 +47,7 @@ describe('the autosave writes by its timer, nobody presses Ctrl+S', () => {
     expect(hook.fired()).toBe(true);
     await whole(stage);
   });
+
   it.each(LOSSES)(
     '%s gone, the return is refused, undone: no storm of writes, the question, then X',
     async (loss) => {
@@ -55,10 +56,12 @@ describe('the autosave writes by its timer, nobody presses Ctrl+S', () => {
 
       stage.retitle('t1');
       refuseSheet(stage);
+
       atLook(stage, async () => {
         await lose(stage, loss);
         undo(stage);
       });
+
       await advanceTime(5000);
       owes(stage);
       const calls = stage.calls().length;
@@ -88,6 +91,7 @@ describe('«Вернуть» after the refusal and «Отменить»', () => 
     await stage.save();
     await whole(stage, { title: 't1' });
   });
+
   it.each(LOSSES)('%s gone, X came back from outside: its sheet stays', async (loss) => {
     const stage = await createRoom();
 
@@ -102,6 +106,7 @@ describe('«Вернуть» after the refusal and «Отменить»', () => 
     expect(await stage.titleOnDisk()).toBe('t1');
     expect(stage.status()).toBe('saved');
   });
+
   it.each(LOSSES)(
     '%s gone, undone, then the sheet itself is edited: it is written',
     async (loss) => {
@@ -114,6 +119,7 @@ describe('«Вернуть» after the refusal and «Отменить»', () => 
       await whole(stage, { x: 50 });
     },
   );
+
   it.each(LOSSES)(
     '%s gone, the sheet edited, half written, then undone: the disk is what the window shows',
     async (loss) => {
@@ -154,6 +160,7 @@ describe('another schema is opened while the refusal stands', () => {
       await leaveQuietly(stage);
     },
   );
+
   it.each(LOSSES)(
     '%s gone: «Сохранить» is refused again: X stays open and asks on',
     async (loss) => {
@@ -176,6 +183,7 @@ describe('another schema is opened while the refusal stands', () => {
       await asks(stage);
     },
   );
+
   it('the entry stayed, «Не сохранять», then back to X: refused, Z works on and nothing is written', async () => {
     const stage = await createRoom();
 
@@ -230,6 +238,7 @@ describe('a reversal: the contracts are first, the return of the sheet is refuse
     expect(stage.status()).toBe('saved');
     expect(await pairAt(stage, SCHEMA_X.file)).toEqual(edit === 'undone' ? FORWARD : REVERSED);
   });
+
   it.each(LOSSES)(
     '%s gone, undone after the refusal, X came back from outside: it stays',
     async (loss) => {
@@ -259,10 +268,12 @@ describe('X is lost twice', () => {
       const stage = await createRoom();
 
       stage.retitle('t1');
+
       atLook(stage, async () => {
         await lose(stage, loss);
         undo(stage);
       });
+
       // look 1 finds the loss; the return of the sheet looks twice; look 4 is of the contracts
       const again = atLook(stage, () => lose(stage, loss), 4);
 
@@ -274,6 +285,7 @@ describe('X is lost twice', () => {
       await whole(stage);
     },
   );
+
   it.each(LOSSES)(
     '%s gone once more after a save that put it back, with an edit undone again',
     async (loss) => {
@@ -367,6 +379,7 @@ describe('the files of X came back without its entry, and a rename of Z brings t
     if (isWritten) {
       stage.move(50);
       stage.retitle('t1');
+
       atLook(
         stage,
         async () => {
@@ -375,6 +388,7 @@ describe('the files of X came back without its entry, and a rename of Z brings t
         },
         3,
       );
+
       await stage.save();
     } else {
       await refused(stage, 'whole', 'the contracts are written');

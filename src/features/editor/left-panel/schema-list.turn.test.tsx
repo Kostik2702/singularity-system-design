@@ -12,6 +12,7 @@ import { SchemaList } from './schema-list';
 // The end of a deletion leaves the focus where it went meanwhile.
 
 beforeEach(() => vi.useFakeTimers());
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -101,6 +102,7 @@ describe('the end of a deletion (FR-7)', () => {
           end = resolve;
         }),
     );
+
     fireEvent.click(screen.getAllByRole('button', { name: /delete|Удалить/i })[1]!);
     await settle();
     const yes = screen.getByRole('dialog').querySelectorAll('button');

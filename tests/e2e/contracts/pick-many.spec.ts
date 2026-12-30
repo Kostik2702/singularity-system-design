@@ -189,6 +189,7 @@ async function wheelTo(page: Page, over: Locator, target: Locator): Promise<void
   const at = (await over.boundingBox())!;
 
   await page.mouse.move(at.x + at.width / 2, at.y + Math.min(at.height, 20) / 2);
+
   await expect
     .poll(
       async () => {

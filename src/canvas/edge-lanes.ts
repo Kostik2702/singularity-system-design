@@ -166,6 +166,7 @@ export function laneWatch(source: EdgesSource): SubscribeToChanges {
   kept = (listener) => {
     if (listeners.size === 0) {
       seen = laneAssignments(source.getState().edges);
+
       stop = source.subscribe((state) => {
         const next = laneAssignments(state.edges);
 

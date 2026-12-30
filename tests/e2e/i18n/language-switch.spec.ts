@@ -79,6 +79,7 @@ function expectFramesSaid(
 for (const { place, was, locale, heard } of PLACES) {
   test.describe(`S-1 ${place}, ${was}`, () => {
     test.use({ locale });
+
     test('смена языка ждёт и файл контрактов', async ({ page }) => {
       const uk = await gate(page, 'contracts', 'uk');
 
@@ -182,6 +183,7 @@ test.describe('экран на английском', () => {
         asked.push(found[1]!);
       }
     });
+
     await openSheet(page);
     await openSettings(page, 'en');
 

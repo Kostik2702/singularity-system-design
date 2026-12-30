@@ -81,6 +81,7 @@ async function enter(
     },
     [SNAPSHOT_KEY, files] as const,
   );
+
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?storage=session');
   await rows(page).filter({ hasText: 'Магазин' }).click();
