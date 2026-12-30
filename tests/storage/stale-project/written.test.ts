@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-864 (tester): another program moves the files of X right after its contracts were written, and the repeat is
-// refused. `isWritten` must say what lies in the contracts file that project.json names. Files are put and read past
-// the application; the texts expected are made here, never taken from the code under test.
+// Another program moves the files of X right after its contracts were written, and the repeat is refused. `isWritten`
+// must say what lies in the contracts file that project.json names.
 import { describe, expect, it } from 'vitest';
 import { contractsFileOf } from '@/storage/projects';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
@@ -16,6 +15,7 @@ import {
   memoryWorld,
   schemaOf,
   toJsonText,
+  textAt,
 } from './support';
 import type { World } from './support';
 
@@ -44,7 +44,9 @@ async function movePair(world: World, from: string, to: string) {
   await point(world, to);
 }
 
-/** The reads of project.json of one write: the place, then (the contracts are on the disk) the stamp; then the repeat. */
+/**
+ * The reads of project.json of one write: the place, then (the contracts are on the disk) the stamp; then the repeat.
+ */
 const STAMP = 2;
 const PLACE_AGAIN = 3;
 const STAMP_AGAIN = 4;
@@ -122,57 +124,73 @@ describe('S-2 something else is there: not written', () => {
     edges: { e_1: [{ ...(first as object), title: 'theirs' }] },
   };
 
-  it.each<[string, string, string | null, (world: World, one: Window) => void]>([
+  interface MovedFileCase {
+    file: string;
+    there: string | null;
+    meddle: (world: World, one: Window) => void;
+  }
+
+  it.each<[string, MovedFileCase]>([
     [
       'only the schema moved, the edit stayed under the former name',
-      MOVED_CONTRACTS,
-      null,
-      (world, one) =>
-        during(one, STAMP, async () => {
-          await world.move(SCHEMA_X.file, MOVED);
-          await point(world, MOVED);
-        }),
+      {
+        file: MOVED_CONTRACTS,
+        there: null,
+        meddle: (world, one) =>
+          during(one, STAMP, async () => {
+            await world.move(SCHEMA_X.file, MOVED);
+            await point(world, MOVED);
+          }),
+      },
     ],
     [
       'the contracts of X with another title are there',
-      MOVED_CONTRACTS,
-      toJsonText(other),
-      (world, one) =>
-        during(one, STAMP, async () => {
-          await movePair(world, SCHEMA_X.file, MOVED);
-          await world.put(MOVED_CONTRACTS, toJsonText(other));
-        }),
+      {
+        file: MOVED_CONTRACTS,
+        there: toJsonText(other),
+        meddle: (world, one) =>
+          during(one, STAMP, async () => {
+            await movePair(world, SCHEMA_X.file, MOVED);
+            await world.put(MOVED_CONTRACTS, toJsonText(other));
+          }),
+      },
     ],
     [
       'the contracts of the live Z are there',
-      MOVED_CONTRACTS,
-      toJsonText(contractsOf(SCHEMA_Z.id)),
-      (world, one) =>
-        during(one, STAMP, async () => {
-          await movePair(world, SCHEMA_X.file, MOVED);
-          await world.put(MOVED_CONTRACTS, toJsonText(contractsOf(SCHEMA_Z.id)));
-        }),
+      {
+        file: MOVED_CONTRACTS,
+        there: toJsonText(contractsOf(SCHEMA_Z.id)),
+        meddle: (world, one) =>
+          during(one, STAMP, async () => {
+            await movePair(world, SCHEMA_X.file, MOVED);
+            await world.put(MOVED_CONTRACTS, toJsonText(contractsOf(SCHEMA_Z.id)));
+          }),
+      },
     ],
     [
       'moved twice, the edit stayed under the first new name',
-      CONTRACTS_PATH_A,
-      null,
-      (world, one) => {
-        during(one, STAMP, () => movePair(world, SCHEMA_X.file, MOVED));
-        during(one, STAMP_AGAIN, async () => {
-          await world.move(MOVED, AGAIN);
-          await point(world, AGAIN);
-        });
+      {
+        file: CONTRACTS_PATH_A,
+        there: null,
+        meddle: (world, one) => {
+          during(one, STAMP, () => movePair(world, SCHEMA_X.file, MOVED));
+          during(one, STAMP_AGAIN, async () => {
+            await world.move(MOVED, AGAIN);
+            await point(world, AGAIN);
+          });
+        },
       },
     ],
-  ])('%s', async (_what, file, there, meddle) => {
+  ])('%s', async (_what, { file, there, meddle }) => {
     const { world, one } = await started();
 
     one.storage.break('writeText', file);
     meddle(world, one);
     expect(await edit(one)).toMatchObject({ ok: false, isWritten: false, isRepeated: true });
     expect(await world.fileOf(SCHEMA_X.id)).toBe(file.replace('.contracts.json', '.json'));
-    expect((await world.has(file)) ? await world.get(file) : null).toBe(there);
+    const left = await textAt(world, file);
+
+    expect(left).toBe(there);
   });
 });
 
@@ -207,10 +225,16 @@ it('S-4 the name differs in case only, in a storage that tells names apart: not 
 });
 
 describe('S-5 the file named is there and cannot be read', () => {
-  it.each<[string, (one: Window) => Promise<unknown>, boolean, string]>([
-    ['a save', edit, true, EDIT],
-    ['"Start over"', (one) => one.startOver(SCHEMA_X.id), false, EMPTY],
-  ])('%s', async (_what, act, written, sent) => {
+  interface UnreadableCase {
+    act: (one: Window) => Promise<unknown>;
+    written: boolean;
+    sent: string;
+  }
+
+  it.each<[string, UnreadableCase]>([
+    ['a save', { act: edit, written: true, sent: EDIT }],
+    ['"Start over"', { act: (one) => one.startOver(SCHEMA_X.id), written: false, sent: EMPTY }],
+  ])('%s', async (_what, { act, written, sent }) => {
     const { world, one } = await started();
 
     during(one, STAMP, async () => {
@@ -287,65 +311,81 @@ describe('S-17 the calls, in their order (taken from 95f93e5, before the change)
   const move = (world: World, one: Window) =>
     during(one, STAMP, () => movePair(world, SCHEMA_X.file, MOVED));
 
-  it.each<[string, (world: World, one: Window) => void, string[], object]>([
-    ['nobody meddles', () => {}, PLAIN, { ok: true }],
+  interface MeddleCase {
+    meddle: (world: World, one: Window) => void;
+    journal: string[];
+    answer: object;
+  }
+
+  it.each<[string, MeddleCase]>([
+    ['nobody meddles', { meddle: () => {}, journal: PLAIN, answer: { ok: true } }],
     [
       'project.json cannot be written',
-      (_, one) => one.storage.break('writeText', MANIFEST),
-      PLAIN,
-      { ok: false, isWritten: true },
+      {
+        meddle: (_, one) => one.storage.break('writeText', MANIFEST),
+        journal: PLAIN,
+        answer: { ok: false, isWritten: true },
+      },
     ],
     [
       'moved, the repeat passes',
-      move,
-      [
-        ...TO_REPEAT,
-        `writeText ${MOVED_CONTRACTS}`,
-        `readText ${MANIFEST}`,
-        `writeText ${MANIFEST}`,
-        // the file left behind is looked for (`removeIfOwnedBy`)
-        `readBytes ${CONTRACTS_PATH_X}`,
-      ],
-      { ok: true },
+      {
+        meddle: move,
+        journal: [
+          ...TO_REPEAT,
+          `writeText ${MOVED_CONTRACTS}`,
+          `readText ${MANIFEST}`,
+          `writeText ${MANIFEST}`,
+          // the file left behind is looked for (`removeIfOwnedBy`)
+          `readBytes ${CONTRACTS_PATH_X}`,
+        ],
+        answer: { ok: true },
+      },
     ],
     [
       'moved, the repeat wrote the file and not project.json',
-      (world, one) => {
-        move(world, one);
-        one.storage.break('writeText', MANIFEST);
+      {
+        meddle: (world, one) => {
+          move(world, one);
+          one.storage.break('writeText', MANIFEST);
+        },
+        journal: [
+          ...TO_REPEAT,
+          `writeText ${MOVED_CONTRACTS}`,
+          `readText ${MANIFEST}`,
+          `writeText ${MANIFEST}`,
+        ],
+        answer: { ok: false, isWritten: true, isRepeated: true },
       },
-      [
-        ...TO_REPEAT,
-        `writeText ${MOVED_CONTRACTS}`,
-        `readText ${MANIFEST}`,
-        `writeText ${MANIFEST}`,
-      ],
-      { ok: false, isWritten: true, isRepeated: true },
     ],
     [
       'moved, the repeat cannot write: one read more',
-      (world, one) => {
-        move(world, one);
-        one.storage.break('writeText', MOVED_CONTRACTS);
+      {
+        meddle: (world, one) => {
+          move(world, one);
+          one.storage.break('writeText', MOVED_CONTRACTS);
+        },
+        journal: [...TO_REPEAT, `writeText ${MOVED_CONTRACTS}`, `readBytes ${MOVED_CONTRACTS}`],
+        answer: { ok: false, isWritten: true, isRepeated: true },
       },
-      [...TO_REPEAT, `writeText ${MOVED_CONTRACTS}`, `readBytes ${MOVED_CONTRACTS}`],
-      { ok: false, isWritten: true, isRepeated: true },
     ],
     [
       'moved again after the repeat wrote: one read more',
-      (world, one) => {
-        move(world, one);
-        during(one, STAMP_AGAIN, () => movePair(world, MOVED, AGAIN));
+      {
+        meddle: (world, one) => {
+          move(world, one);
+          during(one, STAMP_AGAIN, () => movePair(world, MOVED, AGAIN));
+        },
+        journal: [
+          ...TO_REPEAT,
+          `writeText ${MOVED_CONTRACTS}`,
+          `readText ${MANIFEST}`,
+          `readBytes ${CONTRACTS_PATH_A}`,
+        ],
+        answer: { ok: false, isWritten: true, isRepeated: true },
       },
-      [
-        ...TO_REPEAT,
-        `writeText ${MOVED_CONTRACTS}`,
-        `readText ${MANIFEST}`,
-        `readBytes ${CONTRACTS_PATH_A}`,
-      ],
-      { ok: false, isWritten: true, isRepeated: true },
     ],
-  ])('%s', async (_what, meddle, journal, answer) => {
+  ])('%s', async (_what, { meddle, journal, answer }) => {
     const { world, one } = await started();
 
     meddle(world, one);
@@ -353,6 +393,14 @@ describe('S-17 the calls, in their order (taken from 95f93e5, before the change)
     expect(calls(world, one)).toEqual(journal);
   });
 });
+
+async function removeIfThere(world: World, file: string): Promise<void> {
+  const isThere = await world.has(file);
+
+  if (isThere) {
+    await world.remove(file);
+  }
+}
 
 describe('S-18 every place of a change and every failure: the answer is what the disk holds', () => {
   type Act = (world: World, index: number) => Promise<unknown>;
@@ -362,7 +410,13 @@ describe('S-18 every place of a change and every failure: the answer is what the
     'moves both files': async (world, index) => {
       const file = await now(world);
 
-      if (file === undefined || !(await world.has(file))) {
+      if (file === undefined) {
+        return;
+      }
+
+      const isThere = await world.has(file);
+
+      if (!isThere) {
         return;
       }
 
@@ -370,7 +424,9 @@ describe('S-18 every place of a change and every failure: the answer is what the
 
       await world.move(file, to);
 
-      if (await world.has(contractsFileOf(file))) {
+      const hasContracts = await world.has(contractsFileOf(file));
+
+      if (hasContracts) {
         await world.move(contractsFileOf(file), contractsFileOf(to));
       }
 
@@ -379,7 +435,13 @@ describe('S-18 every place of a change and every failure: the answer is what the
     'moves the schema alone': async (world, index) => {
       const file = await now(world);
 
-      if (file === undefined || !(await world.has(file))) {
+      if (file === undefined) {
+        return;
+      }
+
+      const isThere = await world.has(file);
+
+      if (!isThere) {
         return;
       }
 
@@ -397,12 +459,20 @@ describe('S-18 every place of a change and every failure: the answer is what the
     'copies the files, the first ones stay': async (world, index) => {
       const file = await now(world);
 
-      if (file === undefined || !(await world.has(file))) {
+      if (file === undefined) {
+        return;
+      }
+
+      const isThere = await world.has(file);
+
+      if (!isThere) {
         return;
       }
 
       for (const [i, from] of both(file).entries()) {
-        if (await world.has(from)) {
+        const isFromThere = await world.has(from);
+
+        if (isFromThere) {
           await world.put(both(`schemas/copy${index}.json`)[i]!, await world.get(from));
         }
       }
@@ -414,7 +484,9 @@ describe('S-18 every place of a change and every failure: the answer is what the
 
       await ACTS['moves both files']!(world, index);
 
-      if (file === undefined || (await now(world)) === file) {
+      const moved = await now(world);
+
+      if (file === undefined || moved === file) {
         return;
       }
 
@@ -427,8 +499,8 @@ describe('S-18 every place of a change and every failure: the answer is what the
     'takes the entry and the schema file': async (world) => {
       const file = await now(world);
 
-      if (file !== undefined && (await world.has(file))) {
-        await world.remove(file);
+      if (file !== undefined) {
+        await removeIfThere(world, file);
       }
 
       await dropEntry(world);
@@ -436,18 +508,22 @@ describe('S-18 every place of a change and every failure: the answer is what the
     'takes the entry and the contracts': async (world) => {
       const file = await now(world);
 
-      if (file !== undefined && (await world.has(contractsFileOf(file)))) {
-        await world.remove(contractsFileOf(file));
+      if (file !== undefined) {
+        await removeIfThere(world, contractsFileOf(file));
       }
 
       await dropEntry(world);
     },
     'returns the entry': async (world) => {
-      if ((await now(world)) !== undefined) {
+      const named = await now(world);
+
+      if (named !== undefined) {
         return;
       }
 
-      if (!(await world.has(SCHEMA_X.file))) {
+      const hasSheet = await world.has(SCHEMA_X.file);
+
+      if (!hasSheet) {
         await world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_X.id, 'x')));
       }
 
@@ -482,9 +558,54 @@ describe('S-18 every place of a change and every failure: the answer is what the
       isWritten?: boolean;
       isRepeated?: true;
     };
-    const { is } = writtenBy(meddler.events, await meddler.files(), world.dir, SCHEMA_X.id, !over);
+    const { is } = writtenBy({
+      events: meddler.events,
+      files: await meddler.files(),
+      dir: world.dir,
+      schemaId: SCHEMA_X.id,
+      isUnreadable: !over,
+    });
 
     return { result, is, calls: meddler.events.filter((event) => event.who === 'window').length };
+  }
+
+  type Change = [number, string];
+  type Judge = (acts: Change[], failures: number[]) => Promise<number>;
+
+  /** Every change at every call, then a failure or a second change anywhere after it. */
+  async function everySchedule(judge: Judge): Promise<void> {
+    for (const one of names) {
+      for (let index = 1; index <= 6; index += 1) {
+        await afterChange(judge, [index, one]);
+      }
+    }
+  }
+
+  async function afterChange(judge: Judge, first: Change): Promise<void> {
+    const [index] = first;
+    const length = await judge([first], []);
+
+    // one failure anywhere after the change
+    for (let position = index; position <= length + 1; position += 1) {
+      await judge([first], [position]);
+    }
+
+    // a second change anywhere after the first, and the last write refused as well as not
+    for (const two of names) {
+      await afterSecond(judge, first, { two, length });
+    }
+  }
+
+  async function afterSecond(judge: Judge, first: Change, { two, length }: Second): Promise<void> {
+    for (let laterIndex = first[0] + 1; laterIndex <= length + 1; laterIndex += 1) {
+      await judge([first, [laterIndex, two]], []);
+      await judge([first, [laterIndex, two]], [laterIndex]);
+    }
+  }
+
+  interface Second {
+    two: string;
+    length: number;
   }
 
   it.each([
@@ -517,41 +638,12 @@ describe('S-18 every place of a change and every failure: the answer is what the
         return length;
       };
 
-      for (const one of names) {
-        for (let index = 1; index <= 6; index += 1) {
-          const length = await judge([[index, one]], []);
-
-          // one failure anywhere after the change
-          for (let position = index; position <= length + 1; position += 1) {
-            await judge([[index, one]], [position]);
-          }
-
-          // a second change anywhere after the first, and the last write refused as well as not
-          for (const two of names) {
-            for (let laterIndex = index + 1; laterIndex <= length + 1; laterIndex += 1) {
-              await judge(
-                [
-                  [index, one],
-                  [laterIndex, two],
-                ],
-                [],
-              );
-              await judge(
-                [
-                  [index, one],
-                  [laterIndex, two],
-                ],
-                [laterIndex],
-              );
-            }
-          }
-        }
-      }
+      await everySchedule(judge);
 
       expect(bad).toEqual([]);
       expect(seen.true).toBeGreaterThanOrEqual(100);
       expect(seen.false).toBeGreaterThanOrEqual(100);
-      // changed after the repeat wrote it and looked at project.json: nobody could see that (Р-23)
+      // changed after the repeat wrote it and looked at project.json: nobody could see that
       expect(seen.unknown).toBeLessThan((seen.true + seen.false) / 5);
     },
     60_000,

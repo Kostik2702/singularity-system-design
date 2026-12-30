@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-798, stage A (tester): F5 of SSD-789 on a real disk, as SSD-855 has it. The project lies in a folder of the file
-// system; the other program works through `fs`, and what is left is read through `fs` too.
+// The lost entry and its contracts on a real disk: the other program works through `fs`, and what is left is read
+// through `fs` too.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

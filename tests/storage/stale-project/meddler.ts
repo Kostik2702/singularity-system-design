@@ -1,7 +1,5 @@
-// SSD-798, stage A (tester): the storage of one window with another program inside every operation. It may act right
-// before any call of the window, and any call may fail. Everything that happens to a file is kept in one list with one
-// clock, so a model judges an operation by what was read, written and changed, and in what order; the code under test
-// is not asked.
+// The storage of one window with another program inside every operation. All that happens to a file is kept on one
+// clock, so a model judges by what was read and written; the code under test is not asked.
 import type { StorageAdapter, StorageEntry } from '@/common/types/storage/adapter';
 import { StorageError } from '@/storage/errors';
 import type { Op } from './support';
@@ -18,37 +16,54 @@ export interface Event {
   after: string | null;
 }
 
+interface JudgedPath extends WriteQuestion {
+  path: string;
+}
+
+interface WriteQuestion {
+  events: readonly Event[];
+  files: ReadonlyMap<string, string>;
+  dir: string;
+  schemaId: string;
+  isUnreadable: boolean;
+}
+
+function isContractsWrite(event: Event): boolean {
+  return event.path.endsWith('.contracts.json');
+}
+
+/** The file that the first look at project.json after `wrote` names for the schema; undefined when it names none. */
+function fileNamedAfter(mine: readonly Event[], wrote: Event, { dir, schemaId }: WriteQuestion) {
+  const look = mine.find(
+    (event) =>
+      event.at > wrote.at && event.op === 'readText' && event.path === `${dir}/project.json`,
+  );
+
+  if (look === undefined || look.failed || look.after === null) {
+    return undefined;
+  }
+
+  const { schemas } = JSON.parse(look.after) as { schemas: { id: string; file: string }[] };
+
+  return schemas.find((schema) => schema.id === schemaId)?.file;
+}
+
 /**
- * SSD-864: what a refusal must say of the contracts, by the events alone. The file asked about is the one that the first
- * look at project.json after the last write of contracts names for the schema; the one written, when that look failed,
- * did not come, or found no entry. `undefined`: nobody looked at that file after another program changed it.
+ * What a refusal must say of the contracts, by the events alone: of the file named by the first look at project.json
+ * after the last write of them, else of the one written. `undefined`: nobody could know.
  */
-export function writtenBy(
-  events: readonly Event[],
-  files: ReadonlyMap<string, string>,
-  dir: string,
-  schemaId: string,
-  unreadable: boolean,
-): { path: string; is: boolean | undefined } {
-  const isContractsPath = (event: Event) => event.path.endsWith('.contracts.json');
+export function writtenBy(question: WriteQuestion): { path: string; is: boolean | undefined } {
+  const { events, dir } = question;
   const mine = events.filter((event) => event.who === 'window');
   const wrote = mine.findLast(
-    (event) => event.op === 'writeText' && isContractsPath(event) && !event.failed,
+    (event) => event.op === 'writeText' && isContractsWrite(event) && !event.failed,
   );
 
   if (wrote === undefined) {
     return { path: '', is: false };
   }
 
-  const look = mine.find(
-    (event) =>
-      event.at > wrote.at && event.op === 'readText' && event.path === `${dir}/project.json`,
-  );
-  const schemas =
-    look === undefined || look.failed || look.after === null
-      ? []
-      : (JSON.parse(look.after) as { schemas: { id: string; file: string }[] }).schemas;
-  const file = schemas.find((schema) => schema.id === schemaId)?.file;
+  const file = fileNamedAfter(mine, wrote, question);
 
   if (file !== undefined && !file.startsWith('schemas/')) {
     return { path: file, is: false };
@@ -56,12 +71,22 @@ export function writtenBy(
 
   const path =
     file === undefined ? wrote.path : `${dir}/${file.replace(/\.json$/, '.contracts.json')}`;
+
+  return judgedAt(mine, wrote, { ...question, path });
+}
+
+/** What the events say of the file at `path`, written or not by the last write of contracts `wrote`. */
+function judgedAt(
+  mine: readonly Event[],
+  wrote: Event,
+  { events, files, path, isUnreadable }: JudgedPath,
+): { path: string; is: boolean | undefined } {
   const check = mine.findLast(
     (event) => event.at > wrote.at && event.op === 'readBytes' && event.path === path,
   );
 
   if (check?.failed && check === mine[mine.length - 1]) {
-    return { path, is: unreadable };
+    return { path, is: isUnreadable };
   }
 
   // a name that is not the one written must have been looked at: without a look the disk is what counts
@@ -123,8 +148,9 @@ export class Meddler implements StorageAdapter {
       const [was, is] = [before.get(path) ?? null, after.get(path) ?? null];
 
       if (was !== is) {
+        this.clock += 1;
         this.events.push({
-          at: (this.clock += 1),
+          at: this.clock,
           who: 'outside',
           op: 'touch',
           path,
@@ -148,13 +174,14 @@ export class Meddler implements StorageAdapter {
       await this.outside(act);
     }
 
-    const at = (this.clock += 1);
+    this.clock += 1;
+    const at = this.clock;
     const before = await this.text(path);
-    const note = (failed: boolean, after: string | null) =>
+    const note = ({ failed, after }: Pick<Event, 'failed' | 'after'>) =>
       this.events.push({ at, who: 'window', op, path, failed, before, after });
 
     if (this.failures.has(index)) {
-      note(true, before);
+      note({ failed: true, after: before });
 
       throw new StorageError('io', `broken ${op}: ${path}`, { path });
     }
@@ -162,11 +189,11 @@ export class Meddler implements StorageAdapter {
     try {
       const result = await call();
 
-      note(false, await this.text(path));
+      note({ failed: false, after: await this.text(path) });
 
       return result;
     } catch (error) {
-      note(false, await this.text(path));
+      note({ failed: false, after: await this.text(path) });
 
       throw error;
     }

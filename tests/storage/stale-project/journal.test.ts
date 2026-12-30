@@ -1,8 +1,6 @@
 // @vitest-environment node
-// SSD-789, part 1 (tester), NFR-1: the calls to the storage in ordinary work. The lists were taken on the commit before
-// the ticket (42eb96c) by this very file and typed in: the ticket adds no call where nobody interferes. SSD-829 (NFR-1)
-// adds exactly one: the schema file is read once, after project.json and before the first write, by a save of the
-// schema and by a write of its contracts.
+// The storage calls of ordinary work: nothing is added where nobody interferes, but one read of the schema file. See
+// docs/code/testing.md, "tests/storage/stale-project".
 import { expect, it } from 'vitest';
 import { SCHEMA_A, SCHEMA_B, SCHEMA_X, SCHEMA_Z, memoryWorld, ok } from './support';
 import type { Window, World } from './support';
@@ -108,23 +106,30 @@ it.each(ORDINARY)('%s', async (_name, act, expected) => {
   expect(calls(world, one)).toEqual(expected);
 });
 
-// The own entry costs nothing more: its file is read once whether the entry is there or not (SSD-829, NFR-1).
-// SSD-798, FR-21: a write of the contracts looks at them once before the lost entry comes back.
-it.each<[string, number, (one: Window) => Promise<{ ok: boolean }>, string?]>([
-  ['saves Z', 1, (one) => one.save(SCHEMA_Z.id, 'edit')],
-  ['saves X itself', 0, (one) => one.save(SCHEMA_X.id, 'edit')],
-  ['renames Z', 1, (one) => one.rename(SCHEMA_Z.id, 'New')],
-  ['writes the contracts of Z', 1, (one) => one.contracts(SCHEMA_Z.id, '/edit')],
+// The own entry costs nothing more: its file is read once whether the entry is there or not. A write of the contracts
+// looks at them once before the lost entry comes back.
+interface JournalCase {
+  act: (one: Window) => Promise<{ ok: boolean }>;
+  also?: string;
+}
+
+it.each<[string, number, JournalCase]>([
+  ['saves Z', 1, { act: (one) => one.save(SCHEMA_Z.id, 'edit') }],
+  ['saves X itself', 0, { act: (one) => one.save(SCHEMA_X.id, 'edit') }],
+  ['renames Z', 1, { act: (one) => one.rename(SCHEMA_Z.id, 'New') }],
+  ['writes the contracts of Z', 1, { act: (one) => one.contracts(SCHEMA_Z.id, '/edit') }],
   [
     'writes the contracts of X itself',
     0,
-    (one) => one.contracts(SCHEMA_X.id, '/edit'),
-    'readBytes schemas/x.contracts.json',
+    {
+      act: (one) => one.contracts(SCHEMA_X.id, '/edit'),
+      also: 'readBytes schemas/x.contracts.json',
+    },
   ],
-  ['deletes Z', 1, (one) => one.drop(SCHEMA_Z.id)],
+  ['deletes Z', 1, { act: (one) => one.drop(SCHEMA_Z.id) }],
 ])(
   'a lost entry with its file in place: %s, %i more read(s) of it',
-  async (label, more, act, also) => {
+  async (label, more, { act, also }) => {
     const run = async (lost: boolean): Promise<string[]> => {
       const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
       const one = await world.open();
@@ -142,9 +147,13 @@ it.each<[string, number, (one: Window) => Promise<{ ok: boolean }>, string?]>([
     const [ordinary, lost] = [await run(false), await run(true)];
     const read = 'readBytes schemas/x.json';
 
-    expect(lost).toEqual(
-      [...ordinary, ...Array<string>(more).fill(read), ...(also ? [also] : [])].sort(),
-    );
+    const expected = [...ordinary, ...Array<string>(more).fill(read)];
+
+    if (also) {
+      expected.push(also);
+    }
+
+    expect(lost).toEqual(expected.sort());
     expect(lost.filter((content) => content === read)).toHaveLength(1);
   },
 );

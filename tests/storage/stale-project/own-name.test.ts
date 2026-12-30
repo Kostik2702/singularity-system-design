@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-877 (tester), scenarios S-2 to S-5 and S-12 to S-15: the name a schema gets in the window when its file is taken
-// and the folder cannot be looked through, and the files of others under such names. The names are typed in from the
-// ticket; the files are read past the application.
+// The name a schema gets in the window when its file is taken and the folder cannot be listed, and the files of others
+// under such names. Names are typed in; files are read past the application.
 import { describe, expect, it } from 'vitest';
 import { StorageError } from '@/storage/errors';
 import { fileByOwnId, isNamedByOwnId } from '@/storage/projects/contracts-sweep';
@@ -289,10 +288,19 @@ it('S-12 Y itself is deleted and the folder is not read: X gets its own name, th
 });
 
 describe('S-13, S-15 a deletion of X leaves the files of others', () => {
-  it.each<[string, string, string, boolean]>([
-    ['S-13 under the name of its id', OWN, OWN_CONTRACTS_PATH, false],
-    ['S-15 under x-2.json, project.json is erased', TWO, TWO_CONTRACTS_PATH, true],
-  ])('%s', async (_label, file, contracts, erased) => {
+  interface DeletionCase {
+    file: string;
+    contracts: string;
+    erased: boolean;
+  }
+
+  it.each<[string, DeletionCase]>([
+    ['S-13 under the name of its id', { file: OWN, contracts: OWN_CONTRACTS_PATH, erased: false }],
+    [
+      'S-15 under x-2.json, project.json is erased',
+      { file: TWO, contracts: TWO_CONTRACTS_PATH, erased: true },
+    ],
+  ])('%s', async (_label, { file, contracts, erased }) => {
     const world = await memoryWorld();
     const one = await world.open();
 
@@ -317,11 +325,17 @@ describe('S-13, S-15 a deletion of X leaves the files of others', () => {
 });
 
 describe('S-14 one more write of the list gives X no file of another', () => {
-  it.each<[string, string, 'list' | 'readBytes', 'saves' | 'deletes']>([
-    ['merge marks', MARKS, 'list', 'saves'],
-    ['a third schema', THIRD, 'readBytes', 'saves'],
-    ['a third schema', THIRD, 'readBytes', 'deletes'],
-  ])('x-2.json has %s: %#', async (_label, content, trouble, act) => {
+  interface TroubleCase {
+    content: string;
+    trouble: 'list' | 'readBytes';
+    act: 'saves' | 'deletes';
+  }
+
+  it.each<[string, TroubleCase]>([
+    ['merge marks', { content: MARKS, trouble: 'list', act: 'saves' }],
+    ['a third schema', { content: THIRD, trouble: 'readBytes', act: 'saves' }],
+    ['a third schema', { content: THIRD, trouble: 'readBytes', act: 'deletes' }],
+  ])('x-2.json has %s: %#', async (_label, { content, trouble, act }) => {
     const world = await memoryWorld();
     const one = await world.open();
 
@@ -441,21 +455,16 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
 
   type Row = [keyof typeof SHEETS, keyof typeof DOCS, boolean, (typeof ACTS)[number]];
   const mine = (kind: string) => kind === 'own' || kind === 'none';
-  const rows: Row[] = [];
+  // a save without project.json goes to the file the window names, whoever lies there: a named limit
+  const isBeyondLimit = ([sheet, , erased, act]: Row) =>
+    erased && act.endsWith('save') && !mine(sheet);
+  const everyRow = (Object.keys(SHEETS) as Row[0][]).flatMap((sheet) =>
+    (Object.keys(DOCS) as Row[1][]).flatMap((doc) => rowsOf(sheet, doc)),
+  );
+  const rows: Row[] = everyRow.filter((row) => !isBeyondLimit(row));
 
-  for (const sheet of Object.keys(SHEETS) as Row[0][]) {
-    for (const doc of Object.keys(DOCS) as Row[1][]) {
-      for (const erased of [false, true]) {
-        for (const act of ACTS) {
-          // a save without project.json goes to the file the window names, whoever lies there: a limit of R-23
-          if (erased && act.endsWith('save') && !mine(sheet)) {
-            continue;
-          }
-
-          rows.push([sheet, doc, erased, act]);
-        }
-      }
-    }
+  function rowsOf(sheet: Row[0], doc: Row[1]): Row[] {
+    return [false, true].flatMap((erased) => ACTS.map((act): Row => [sheet, doc, erased, act]));
   }
 
   /** X lost its place to Y and is called by its id in the window, whatever lies there. */
@@ -476,8 +485,8 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
     return { world, one };
   };
 
-  it.each(rows)('sheet: %s, contracts: %s, project.json erased: %s, %s', async (...row) => {
-    const [sheet, doc, erased, act] = row;
+  /** The files of the row lie under the name of X, and the window has done its act. */
+  async function acted([sheet, doc, erased, act]: Row) {
     const lying: Record<string, string> = {};
 
     if (SHEETS[sheet] !== null) {
@@ -506,6 +515,13 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
     } else {
       ok(await one.drop(SCHEMA_X.id));
     }
+
+    return { world, one, lying, yours, file };
+  }
+
+  it.each(rows)('sheet: %s, contracts: %s, project.json erased: %s, %s', async (...row) => {
+    const [sheet, doc, , act] = row;
+    const { world, lying, yours, file } = await acted(row);
 
     if (!mine(sheet)) {
       expect(await world.get(OWN)).toBe(lying[OWN]);
@@ -538,6 +554,36 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
   // the first 50 signs of the id are in the name; a hyphen at the cut is dropped. Names counted by hand.
   const keyOfLength = (count: number) => 'k'.repeat(count);
 
+  interface Waiting {
+    held: number;
+    stem: string;
+    file: string;
+    doc: string;
+    there: string;
+    thereDoc: string;
+  }
+
+  /** The path of X is given to Y, `held` names are taken, and the window has looked for the name of X. */
+  async function waiting(id: string, { held, stem, file, doc, there, thereDoc }: Waiting) {
+    const seed = { id, name: 'x', file: SCHEMA_X.file };
+    const world = await memoryWorld([seed, SCHEMA_Z]);
+    const one = await world.open();
+
+    await giveToY(world, seed);
+    const others = [`schemas/${stem}.json`, `schemas/${stem}-2.json`].slice(0, held);
+
+    await world.edit((all) => [
+      ...all,
+      ...others.map((other, i) => ({ id: `sch_h${i}`, file: other, name: `h${i}` })),
+    ]);
+    await world.put(file, there);
+    await world.put(doc, thereDoc);
+    once(one, 'list', 'schemas');
+    ok(await one.rename(SCHEMA_Z.id, 'New'));
+
+    return { world, one };
+  }
+
   it.each<[string, string, string]>([
     ['the 50th sign is a hyphen', `${keyOfLength(49)}_zzz`, `x-${keyOfLength(49)}`],
     ['the 51st sign is a hyphen', `${keyOfLength(50)}_zzz`, `x-${keyOfLength(50)}`],
@@ -561,21 +607,8 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
         [MARKS, MARKS, true],
         [toJsonText(schemaOf(id, 'x', 'own')), toJsonText(contractsOf(id)), false],
       ] as const) {
-        const seed = { id, name: 'x', file: SCHEMA_X.file };
-        const world = await memoryWorld([seed, SCHEMA_Z]);
-        const one = await world.open();
+        const { world, one } = await waiting(id, { held, stem, file, doc, there, thereDoc });
 
-        await giveToY(world, seed);
-        const others = [`schemas/${stem}.json`, `schemas/${stem}-2.json`].slice(0, held);
-
-        await world.edit((all) => [
-          ...all,
-          ...others.map((other, i) => ({ id: `sch_h${i}`, file: other, name: `h${i}` })),
-        ]);
-        await world.put(file, there);
-        await world.put(doc, thereDoc);
-        once(one, 'list', 'schemas');
-        ok(await one.rename(SCHEMA_Z.id, 'New'));
         expect(one.fileOf(id)).toBe(file);
 
         // the file is not read: the entry waits

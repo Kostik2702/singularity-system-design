@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-789, part 1 (tester): what the window keeps in its own list and project.json does not have (FR-8), and which files
-// a deletion removes (FR-9, S-32). "Namesake": window 2 deleted X and made Y, which has x.json.
+// What the window keeps in its list and project.json does not have, and which files a deletion removes. "Namesake":
+// window 2 deleted X and made Y, which has x.json.
 import { expect, it } from 'vitest';
 import {
   SCHEMA_A,

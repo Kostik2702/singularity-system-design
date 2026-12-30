@@ -1,6 +1,5 @@
 // @vitest-environment node
-// SSD-789, part 1 (tester): a window with a stale copy of the project writes contracts or starts them over.
-// Scenarios S-20, S-31, S-34, S-35, S-36, S-48, S-50, S-51 of the ticket.
+// A window with a stale copy of the project writes contracts or starts them over.
 import { describe, expect, it } from 'vitest';
 import {
   SCHEMA_A,
@@ -116,37 +115,47 @@ describe('S-34 a name next to the contracts of another is taken', () => {
     await world.put(file, content);
   };
 
-  it.each<[string, string, (world: World) => Promise<void>, boolean]>([
+  interface ForeignMateCase {
+    arrange: (world: World) => Promise<void>;
+    own: boolean;
+  }
+
+  it.each<[string, string, ForeignMateCase]>([
     [
       'another schemaId in x-2.contracts.json',
       'x-3',
-      mate(two, toJsonText(contractsOf('sch_q'))),
-      false,
+      { arrange: mate(two, toJsonText(contractsOf('sch_q'))), own: false },
     ],
-    ['x-2.contracts.json is not JSON', 'x-3', mate(two, NOT_JSON), false],
+    ['x-2.contracts.json is not JSON', 'x-3', { arrange: mate(two, NOT_JSON), own: false }],
     [
       'the schemaId of X in x-2.contracts.json',
       'x-2',
-      mate(two, toJsonText(contractsOf(SCHEMA_X.id))),
-      true,
+      { arrange: mate(two, toJsonText(contractsOf(SCHEMA_X.id))), own: true },
     ],
     [
       'only a copy next to the name',
       'x-2',
-      mate('schemas/x-2.contracts.20261225T100000Z.bak.json', toJsonText(contractsOf('sch_q'))),
-      false,
+      {
+        arrange: mate(
+          'schemas/x-2.contracts.20261225T100000Z.bak.json',
+          toJsonText(contractsOf('sch_q')),
+        ),
+        own: false,
+      },
     ],
     [
       'no namesake, no x.json, another schemaId in x.contracts.json',
       'x-2',
-      async (world) => {
-        await lost(world);
-        await world.remove(SCHEMA_X.file);
-        await world.put(CONTRACTS_PATH_X, toJsonText(contractsOf('sch_q')));
+      {
+        arrange: async (world) => {
+          await lost(world);
+          await world.remove(SCHEMA_X.file);
+          await world.put(CONTRACTS_PATH_X, toJsonText(contractsOf('sch_q')));
+        },
+        own: false,
       },
-      false,
     ],
-  ])('%s: %s', async (_label, name, arrange, own) => {
+  ])('%s: %s', async (_label, name, { arrange, own }) => {
     const world = await memoryWorld();
     const one = await world.open();
     const base = one.ours(SCHEMA_X.id);
@@ -164,9 +173,13 @@ describe('S-34 a name next to the contracts of another is taken', () => {
     expect(JSON.parse(await world.get(made[1]!))).toEqual(contractsOf(SCHEMA_X.id, '/edit'));
     const after = await world.snap();
 
-    expect(without(after, ...made, 'project.json')).toEqual(
-      without(before, 'project.json', ...(own ? [two] : [])),
-    );
+    const rewritten = ['project.json'];
+
+    if (own) {
+      rewritten.push(two);
+    }
+
+    expect(without(after, ...made, 'project.json')).toEqual(without(before, ...rewritten));
     await world.healthy();
   });
 });
@@ -223,25 +236,25 @@ describe('S-36 the entry is gone and the schema could not be saved: refused befo
     ],
   ];
 
-  it.each(
-    files.flatMap(([file, code, put]) =>
-      acts.map(([actText, act]) => [file, actText, code, put, act] as const),
-    ),
-  )('%s, window 1 %s: %s', async (_file, _act, code, put, act) => {
-    const world = await memoryWorld();
-    const one = await world.open();
+  for (const { file, actText, code, put, act } of files.flatMap(([file, code, put]) =>
+    acts.map(([actText, act]) => ({ file, actText, code, put, act })),
+  )) {
+    it(`${file}, window 1 ${actText}: ${code}`, async () => {
+      const world = await memoryWorld();
+      const one = await world.open();
 
-    await lost(world);
-    await put(world, one);
-    await untouched(world, code, () => act(one));
-  });
+      await lost(world);
+      await put(world, one);
+      await untouched(world, code, () => act(one));
+    });
+  }
 });
 
 it.each<[string, (world: World) => Promise<void>]>([
   ['the entry is in project.json', async () => {}],
   ['there is no project.json', (world) => world.remove('project.json')],
 ])(
-  // SSD-877: they are not saved yet, the answer sends for the schema
+  // they are not saved yet, the answer sends for the schema
   'S-48 there is no schema file, the contracts of X lie there: written alone, as lost: %s',
   async (_label, arrange) => {
     const world = await memoryWorld();

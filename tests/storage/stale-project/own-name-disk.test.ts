@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-877 (tester) on a real disk: the name of the id and the pair of files that one save puts where there was none.
-// The other program works through `fs`, and what is left is read through `fs`. No name differs from another by case
-// alone, so the disk may tell cases apart or not.
+// The name made of the id and the pair of files that one save puts where there was none, on a real disk. No two names
+// differ by case alone, so the disk may tell cases apart or not.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -80,13 +79,14 @@ it.each([false, true])(
     const stem = third ? 'x-sch-x-2' : 'x-sch-x';
 
     expect(await world.fileOf(SCHEMA_X.id)).toBe(`schemas/${stem}.json`);
+    const names = ['x', 'x-sch-x', 'z'];
+
+    if (third) {
+      names.push('x-sch-x-2');
+    }
+
     expect(await listed()).toEqual(
-      [
-        ...['x', 'x-sch-x', 'z', ...(third ? ['x-sch-x-2'] : [])].flatMap((name) => [
-          `${name}.contracts.json`,
-          `${name}.json`,
-        ]),
-      ].sort(),
+      names.flatMap((name) => [`${name}.contracts.json`, `${name}.json`]).sort(),
     );
     expect((await fs.readFile(at(SCHEMA_X.file))).equals(yours[0]!)).toBe(true);
     expect((await fs.readFile(at('schemas/x.contracts.json'))).equals(yours[1]!)).toBe(true);

@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-829 (tester): the id inside the schema file is asked before a write. Scenarios S-10, S-11, S-27, S-37, S-44, S-45,
-// S-46, S-49, S-56 of the ticket on every storage, the start over of a file the user was not told about (G-51), and what
-// a deletion removes when project.json has lost the entry (FR-20). "Whole" is byte for byte, read past the application.
+// The id inside the schema file is asked before a write, on every storage; also what a deletion removes when
+// project.json has lost the entry. "Whole" is byte for byte, read past the application.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTauriStorage } from '@/storage/adapters/tauri';
 import { fake } from '@/storage/adapters/tauri/fake-plugin-fs';
@@ -74,8 +73,13 @@ const CONTRACTS_PATH_A = 'schemas/a.contracts.json';
 const third = toJsonText(schemaOf('sch_third', 'third', 'work of the third'));
 const newerX = toJsonText({ ...schemaOf(SCHEMA_X.id, SCHEMA_X.name), formatVersion: 2 });
 
+interface Refusal {
+  code: string;
+  more?: object;
+}
+
 /** Refused with the code, and every file of the project folder is as it was: no new one, no folder. */
-async function refused(world: World, code: string, act: () => Promise<unknown>, more: object = {}) {
+async function refused(world: World, { code, more = {} }: Refusal, act: () => Promise<unknown>) {
   const [before, folders] = [await world.snap(), await world.inner.list(world.dir)];
   const result = await act();
 
@@ -145,7 +149,9 @@ describe.each(KINDS)('[%s]', (kind) => {
     const there = JSON.parse(await world.get(SCHEMA_A.file)) as { id: string };
 
     expect(there.id).not.toBe(SCHEMA_A.id);
-    const refusal = await refused(world, 'schema_mismatch', () => one.save(SCHEMA_A.id, 'edit'));
+    const refusal = await refused(world, { code: 'schema_mismatch' }, () =>
+      one.save(SCHEMA_A.id, 'edit'),
+    );
 
     expect(refusal.error).toMatchObject({ path: world.path(SCHEMA_A.file), schemaId: there.id });
     // the file is back: the same edit is saved
@@ -156,7 +162,7 @@ describe.each(KINDS)('[%s]', (kind) => {
 
   it.each<[string, (world: World, one: Window, seedY: Seed) => Promise<unknown>]>([
     [
-      // SSD-796: with a file of X or of Y the entries are put right, see below
+      // with a file of X or of Y the entries are put right, see below
       'has entries of X and Y with one file, and that file is of neither',
       async (world) => {
         await world.put(SCHEMA_X.file, third);
@@ -172,7 +178,9 @@ describe.each(KINDS)('[%s]', (kind) => {
 
     await world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_X.id, 'x', 'work of X')));
     await breakIt(world, one, schemaY);
-    const refusal = await refused(world, 'manifest_unreadable', () => one.save(schemaY.id, 'edit'));
+    const refusal = await refused(world, { code: 'manifest_unreadable' }, () =>
+      one.save(schemaY.id, 'edit'),
+    );
 
     expect(refusal.error).not.toHaveProperty('isSchemaWritten');
     expect(refusal.error.path).toBe(world.path('project.json'));
@@ -204,11 +212,23 @@ describe.each(KINDS)('[%s]', (kind) => {
     await world.healthy();
   });
 
-  it.each<[string, number, number, (one: Window) => Promise<{ ok: boolean }>]>([
-    ['a save of the schema', 1, 1, (one) => one.save(SCHEMA_X.id, 'edit')],
-    ['a rename of the schema', 1, 1, (one) => one.rename(SCHEMA_X.id, 'New')],
-    ['a write of the own contracts', 1, 0, (one) => one.contracts(SCHEMA_X.id, '/edit')],
-  ])('S-27 the calls of ordinary work: %s', async (_, reads, writes, act) => {
+  interface OrdinaryCallCase {
+    reads: number;
+    writes: number;
+    act: (one: Window) => Promise<{ ok: boolean }>;
+  }
+
+  it.each<[string, OrdinaryCallCase]>([
+    ['a save of the schema', { reads: 1, writes: 1, act: (one) => one.save(SCHEMA_X.id, 'edit') }],
+    [
+      'a rename of the schema',
+      { reads: 1, writes: 1, act: (one) => one.rename(SCHEMA_X.id, 'New') },
+    ],
+    [
+      'a write of the own contracts',
+      { reads: 1, writes: 0, act: (one) => one.contracts(SCHEMA_X.id, '/edit') },
+    ],
+  ])('S-27 the calls of ordinary work: %s', async (_, { reads, writes, act }) => {
     const world = await createWorld(kind);
     const one = await world.open();
 
@@ -248,27 +268,27 @@ describe.each(KINDS)('[%s]', (kind) => {
     ],
   ];
 
-  it.each(
-    FILES.flatMap(([label, code, prepare]) =>
-      CONTRACTS.map(([op, act]) => [label, op, code, prepare, act] as const),
-    ),
-  )('S-37 the entry is whole, %s: window 1 %s, %s', async (_, _op, code, arrange, act) => {
-    const world = await createWorld(kind);
-    const one = await world.open();
+  for (const { label, op, code, arrange, act } of FILES.flatMap(([label, code, arrange]) =>
+    CONTRACTS.map(([op, act]) => ({ label, op, code, arrange, act })),
+  )) {
+    it(`S-37 the entry is whole, ${label}: window 1 ${op}, ${code}`, async () => {
+      const world = await createWorld(kind);
+      const one = await world.open();
 
-    expect(ok(await one.loadContracts(SCHEMA_X.id)).kind).toBe('ours');
-    await arrange(world, one);
-    const refusal = await refused(world, code, () => act(one), NOTHING);
+      expect(ok(await one.loadContracts(SCHEMA_X.id)).kind).toBe('ours');
+      await arrange(world, one);
+      const refusal = await refused(world, { code, more: NOTHING }, () => act(one));
 
-    expect(refusal.error.path).toBe(world.path(SCHEMA_X.file));
-  });
+      expect(refusal.error.path).toBe(world.path(SCHEMA_X.file));
+    });
+  }
 
   it.each(FILES)('S-44 the entry is whole, %s: the save is refused, %s', async (_, code, act) => {
     const world = await createWorld(kind);
     const one = await world.open();
 
     await act(world, one);
-    const refusal = await refused(world, code, () => one.save(SCHEMA_X.id, 'edit'));
+    const refusal = await refused(world, { code }, () => one.save(SCHEMA_X.id, 'edit'));
 
     expect(refusal.error.path).toBe(world.path(SCHEMA_X.file));
   });
@@ -278,12 +298,14 @@ describe.each(KINDS)('[%s]', (kind) => {
     const one = await world.open();
 
     await world.swap(SCHEMA_X.file, SCHEMA_Z.file);
-    const refusal = await refused(world, 'schema_mismatch', () => one.rename(SCHEMA_X.id, 'New'));
+    const refusal = await refused(world, { code: 'schema_mismatch' }, () =>
+      one.rename(SCHEMA_X.id, 'New'),
+    );
 
     expect(refusal.error).toMatchObject({ path: world.path(SCHEMA_X.file), schemaId: SCHEMA_Z.id });
-    // FR-3: the same without project.json
+    // the same without project.json
     await world.remove('project.json');
-    await refused(world, 'schema_mismatch', () => one.rename(SCHEMA_X.id, 'New'));
+    await refused(world, { code: 'schema_mismatch' }, () => one.rename(SCHEMA_X.id, 'New'));
   });
 
   it.each([true, false])(
@@ -300,7 +322,9 @@ describe.each(KINDS)('[%s]', (kind) => {
           await world.remove('project.json');
         }
 
-        const refusal = await refused(world, 'schema_mismatch', () => act(one), NOTHING);
+        const refusal = await refused(world, { code: 'schema_mismatch', more: NOTHING }, () =>
+          act(one),
+        );
 
         expect(refusal.error, label).toMatchObject({
           path: world.path(SCHEMA_X.file),
@@ -324,11 +348,11 @@ describe.each(KINDS)('[%s]', (kind) => {
 
   it.each(
     OPS.flatMap(([title, act, more]) =>
-      [false, true].map((renamed) => [title, renamed, act, more] as const),
+      [false, true].map((renamed) => [title, renamed, { act, more }] as const),
     ),
   )(
     'S-49 the entries of A and B are swapped, the files are not: window 1 %s (the third renamed before: %s)',
-    async (_, renamed, act, more) => {
+    async (_, renamed, { act, more }) => {
       const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B, SCHEMA_D]);
       const one = await world.open();
       const base = one.ours(SCHEMA_A.id);
@@ -341,94 +365,138 @@ describe.each(KINDS)('[%s]', (kind) => {
         expect(one.fileOf(SCHEMA_A.id)).toBe(SCHEMA_B.file);
       }
 
-      const refusal = await refused(world, 'schema_mismatch', () => act(one), more);
+      const refusal = await refused(world, { code: 'schema_mismatch', more }, () => act(one));
 
       expect(refusal.error).toMatchObject({
         path: world.path(SCHEMA_B.file),
         schemaId: SCHEMA_B.id,
       });
       // the base of the earlier read changes nothing
-      await refused(
-        world,
-        'schema_mismatch',
-        () => one.contracts(SCHEMA_A.id, '/edit', base),
-        NOTHING,
+      await refused(world, { code: 'schema_mismatch', more: NOTHING }, () =>
+        one.contracts(SCHEMA_A.id, '/edit', base),
       );
     },
   );
 
-  it.each<[string, string, string, boolean, boolean]>([
+  interface SwappedEntryCase {
+    schema: string;
+    contracts: string;
+    stays: boolean;
+    contractsStay: boolean;
+  }
+
+  it.each<[string, SwappedEntryCase]>([
     [
       'schema Y without an entry, the contracts of Y',
-      toJsonText(schemaOf('sch_y', 'x')),
-      toJsonText(contractsOf('sch_y')),
-      true,
-      true,
+      {
+        schema: toJsonText(schemaOf('sch_y', 'x')),
+        contracts: toJsonText(contractsOf('sch_y')),
+        stays: true,
+        contractsStay: true,
+      },
     ],
-    ['JSON without `id`, contracts without `schemaId`', '{"nodes":[]}', '{"edges":{}}', true, true],
+    [
+      'JSON without `id`, contracts without `schemaId`',
+      { schema: '{"nodes":[]}', contracts: '{"edges":{}}', stays: true, contractsStay: true },
+    ],
     [
       'schema X, the contracts of X',
-      toJsonText(schemaOf(SCHEMA_X.id, 'x')),
-      toJsonText(contractsOf(SCHEMA_X.id)),
-      false,
-      false,
+      {
+        schema: toJsonText(schemaOf(SCHEMA_X.id, 'x')),
+        contracts: toJsonText(contractsOf(SCHEMA_X.id)),
+        stays: false,
+        contractsStay: false,
+      },
     ],
     [
       'schema Y without an entry, the contracts of X',
-      toJsonText(schemaOf('sch_y', 'x')),
-      toJsonText(contractsOf(SCHEMA_X.id)),
-      true,
-      false,
+      {
+        schema: toJsonText(schemaOf('sch_y', 'x')),
+        contracts: toJsonText(contractsOf(SCHEMA_X.id)),
+        stays: true,
+        contractsStay: false,
+      },
     ],
-    // the rest of the pairs and of the owners FR-20 names
+    // the rest of the pairs and of the owners
     [
       'schema X, the contracts of Y',
-      toJsonText(schemaOf(SCHEMA_X.id, 'x')),
-      toJsonText(contractsOf('sch_y')),
-      false,
-      true,
+      {
+        schema: toJsonText(schemaOf(SCHEMA_X.id, 'x')),
+        contracts: toJsonText(contractsOf('sch_y')),
+        stays: false,
+        contractsStay: true,
+      },
     ],
-    ['not JSON, not JSON', '{oops', '{oops', true, true],
-    ['not JSON, the contracts of X', '{oops', toJsonText(contractsOf(SCHEMA_X.id)), true, false],
-    ['schema X, not JSON', toJsonText(schemaOf(SCHEMA_X.id, 'x')), '{oops', false, true],
+    [
+      'not JSON, not JSON',
+      { schema: '{oops', contracts: '{oops', stays: true, contractsStay: true },
+    ],
+    [
+      'not JSON, the contracts of X',
+      {
+        schema: '{oops',
+        contracts: toJsonText(contractsOf(SCHEMA_X.id)),
+        stays: true,
+        contractsStay: false,
+      },
+    ],
+    [
+      'schema X, not JSON',
+      {
+        schema: toJsonText(schemaOf(SCHEMA_X.id, 'x')),
+        contracts: '{oops',
+        stays: false,
+        contractsStay: true,
+      },
+    ],
     [
       'the ids of X in another case',
-      toJsonText(schemaOf('SCH_X', 'x')),
-      toJsonText(contractsOf('SCH_X')),
-      true,
-      true,
+      {
+        schema: toJsonText(schemaOf('SCH_X', 'x')),
+        contracts: toJsonText(contractsOf('SCH_X')),
+        stays: true,
+        contractsStay: true,
+      },
     ],
     [
       'the ids that could not be decoded',
-      toJsonText(schemaOf('sch_\uFFFD', 'x')),
-      toJsonText(contractsOf('sch_\uFFFD')),
-      true,
-      true,
+      {
+        schema: toJsonText(schemaOf('sch_\uFFFD', 'x')),
+        contracts: toJsonText(contractsOf('sch_\uFFFD')),
+        stays: true,
+        contractsStay: true,
+      },
     ],
     [
       'the id of X under the key of the other file',
-      '{"schemaId":"sch_x"}',
-      '{"id":"sch_x"}',
-      true,
-      true,
+      {
+        schema: '{"schemaId":"sch_x"}',
+        contracts: '{"id":"sch_x"}',
+        stays: true,
+        contractsStay: true,
+      },
     ],
     [
       'schema X and its contracts of a newer format',
-      newerX,
-      toJsonText({ ...contractsOf(SCHEMA_X.id), formatVersion: 2 }),
-      false,
-      false,
+      {
+        schema: newerX,
+        contracts: toJsonText({ ...contractsOf(SCHEMA_X.id), formatVersion: 2 }),
+        stays: false,
+        contractsStay: false,
+      },
     ],
     [
       'schema Z once more, its contracts',
-      toJsonText(schemaOf(SCHEMA_Z.id, 'z')),
-      toJsonText(contractsOf(SCHEMA_Z.id)),
-      true,
-      true,
+      {
+        schema: toJsonText(schemaOf(SCHEMA_Z.id, 'z')),
+        contracts: toJsonText(contractsOf(SCHEMA_Z.id)),
+        stays: true,
+        contractsStay: true,
+      },
     ],
   ])(
     'S-56 the entry of X is gone, x.json is %s',
-    async (_, schema, contracts, stays, contractsStay) => {
+    async (_, { schema, contracts, stays, contractsStay }) => {
       const world = await createWorld(kind);
       const one = await world.open();
 
@@ -439,10 +507,15 @@ describe.each(KINDS)('[%s]', (kind) => {
 
       ok(await one.drop(SCHEMA_X.id));
       expect((await world.places()).map(([id]) => id)).toEqual([SCHEMA_Z.id]);
-      const gone = [
-        ...(stays ? [] : [SCHEMA_X.file]),
-        ...(contractsStay ? [] : [CONTRACTS_PATH_X]),
-      ];
+      const gone: string[] = [];
+
+      if (!stays) {
+        gone.push(SCHEMA_X.file);
+      }
+
+      if (!contractsStay) {
+        gone.push(CONTRACTS_PATH_X);
+      }
 
       expect(without(await world.snap(), 'project.json')).toEqual(
         without(before, 'project.json', ...gone),
@@ -518,13 +591,13 @@ describe.each(KINDS)('[%s]', (kind) => {
     );
   });
 
-  // SSD-777 stays for what the user sees as X: the entry is there, or there is no project.json to say otherwise
+  // as long as the user sees it as X: the entry is there, or there is no project.json to say otherwise
   it.each<[string, (world: World) => Promise<unknown>]>([
     ['the entry is there', async () => {}],
     ['no project.json', (world) => world.remove('project.json')],
   ])('SSD-777 is as it was but for the contracts of others (SSD-804), %s', async (_, arrange) => {
     const rows: [string, string, boolean, boolean][] = [
-      // SSD-804: the contracts of a schema that is not in the project stay
+      // the contracts of a schema that is not in the project stay
       [third, toJsonText(contractsOf('sch_third')), false, true],
       ['{oops', '{oops', false, false],
       [toJsonText(schemaOf(SCHEMA_X.id, 'x')), toJsonText(contractsOf(SCHEMA_X.id)), false, false],
@@ -552,7 +625,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     const one = await world.open();
 
     await world.put('project.json', '{oops');
-    await refused(world, 'manifest_unreadable', () => one.drop(SCHEMA_X.id));
+    await refused(world, { code: 'manifest_unreadable' }, () => one.drop(SCHEMA_X.id));
     const two = await (async () => {
       const again = await createWorld(kind);
 
@@ -560,39 +633,49 @@ describe.each(KINDS)('[%s]', (kind) => {
     })();
 
     two.one.storage.break('readText', 'project.json');
-    await refused(two.world, 'manifest_unreadable', () => two.one.drop(SCHEMA_X.id));
+    await refused(two.world, { code: 'manifest_unreadable' }, () => two.one.drop(SCHEMA_X.id));
   });
 
   describe('G-51 the contracts the user was told about lie elsewhere by now', () => {
     const MOVED = 'schemas/moved.json';
     const MOVED_CONTRACTS = 'schemas/moved.contracts.json';
 
-    it.each<[string, string, string | null, 'before' | 'after']>([
+    interface ContractsThereCase {
+      there: string | null;
+      when: 'before' | 'after';
+    }
+
+    it.each<[string, string, ContractsThereCase]>([
       [
         'the own contracts',
         'contracts_path_conflict',
-        toJsonText(contractsOf(SCHEMA_X.id, '/moved')),
-        'before',
+        { there: toJsonText(contractsOf(SCHEMA_X.id, '/moved')), when: 'before' },
       ],
-      ['nothing', 'contracts_path_conflict', null, 'before'],
-      ['not JSON', 'contracts_path_conflict', '{oops', 'before'],
+      ['nothing', 'contracts_path_conflict', { there: null, when: 'before' }],
+      ['not JSON', 'contracts_path_conflict', { there: '{oops', when: 'before' }],
       [
         'the contracts of a schema not in the project',
         'contracts_path_conflict',
-        toJsonText(contractsOf('sch_gone')),
-        'before',
+        { there: toJsonText(contractsOf('sch_gone')), when: 'before' },
       ],
-      ['the contracts of Z', 'schema_mismatch', toJsonText(contractsOf(SCHEMA_Z.id)), 'before'],
+      [
+        'the contracts of Z',
+        'schema_mismatch',
+        { there: toJsonText(contractsOf(SCHEMA_Z.id)), when: 'before' },
+      ],
       [
         'the own contracts',
         'contracts_path_conflict',
-        toJsonText(contractsOf(SCHEMA_X.id, '/moved')),
-        'after',
+        { there: toJsonText(contractsOf(SCHEMA_X.id, '/moved')), when: 'after' },
       ],
-      ['nothing', 'contracts_path_conflict', null, 'after'],
-      ['not JSON', 'contracts_path_conflict', '{oops', 'after'],
-      ['the contracts of Z', 'schema_mismatch', toJsonText(contractsOf(SCHEMA_Z.id)), 'after'],
-    ])('%s there: %s (%#)', async (_, code, there, when) => {
+      ['nothing', 'contracts_path_conflict', { there: null, when: 'after' }],
+      ['not JSON', 'contracts_path_conflict', { there: '{oops', when: 'after' }],
+      [
+        'the contracts of Z',
+        'schema_mismatch',
+        { there: toJsonText(contractsOf(SCHEMA_Z.id)), when: 'after' },
+      ],
+    ])('%s there: %s (%#)', async (_, code, { there, when }) => {
       const world = await createWorld(kind);
       const one = await world.open();
 
@@ -613,11 +696,8 @@ describe.each(KINDS)('[%s]', (kind) => {
         expect(one.fileOf(SCHEMA_X.id)).toBe(MOVED);
       }
 
-      const refusal = await refused(
-        world,
-        code,
-        () => one.startOver(SCHEMA_X.id, CONTRACTS_PATH_X),
-        NOTHING,
+      const refusal = await refused(world, { code, more: NOTHING }, () =>
+        one.startOver(SCHEMA_X.id, CONTRACTS_PATH_X),
       );
 
       expect(refusal.error.path).toBe(world.path(MOVED_CONTRACTS));
@@ -664,6 +744,8 @@ it('control: `refused` sees a changed byte, a new file and a new empty folder', 
   ]) {
     const world = await memoryWorld();
 
-    await expect(refused(world, 'io', async () => (await act(world), no))).rejects.toThrow();
+    await expect(
+      refused(world, { code: 'io' }, async () => (await act(world), no)),
+    ).rejects.toThrow();
   }
 });

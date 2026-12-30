@@ -1,6 +1,5 @@
-// SSD-789 (tester): several application windows over one project folder. Every window has a storage object of its own
-// (so a write queue of its own, as two processes have) over the same files. The files are put, read and compared past
-// the application; the expectations of the suites come from the ticket, never from the code under test.
+// Several application windows over one project folder, each with a storage object, and so a write queue, of its own.
+// Files are put and compared past the application; no expectation comes from the code.
 import { expect } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
@@ -146,13 +145,22 @@ export class Tap implements StorageAdapter {
 /** Memory where every file has an id of its own, as a file system that gives them. */
 export class MemoryWithIds extends MemoryStorage {
   async fileId(path: string): Promise<string | null> {
-    return (await this.exists(path)) ? `mem:${path}` : null;
+    const isThere = await this.exists(path);
+
+    return isThere ? `mem:${path}` : null;
   }
+}
+
+/** The text of the file, or null when there is none. */
+export async function textAt(world: World, file: string): Promise<string | null> {
+  const isThere = await world.has(file);
+
+  return isThere ? world.get(file) : null;
 }
 
 /** A schema of two nodes and an edge; `mark` becomes one more node: by it an edit is recognised. */
 export function schemaOf(id: string, name: string, mark?: string): SchemaFile {
-  return {
+  const schema = {
     formatVersion: 1,
     id,
     kind: 'architecture',
@@ -160,18 +168,23 @@ export function schemaOf(id: string, name: string, mark?: string): SchemaFile {
     nodes: [
       { id: 'n_1', type: 'client', name: `Of ${id}` },
       { id: 'n_2', type: 'service', name: 'Billing' },
-      ...(mark === undefined ? [] : [{ id: 'n_mark', type: 'service', name: mark }]),
     ],
     edges: [{ id: 'e_1', type: 'http', from: { node: 'n_1' }, to: { node: 'n_2' } }],
     layout: {
       nodes: {
         n_1: { x: 0, y: 0 },
         n_2: { x: 300, y: 0 },
-        ...(mark === undefined ? {} : { n_mark: { x: 600, y: 0 } }),
       },
       edges: { e_1: { waypoints: [] } },
     },
-  } as unknown as SchemaFile;
+  };
+
+  if (mark !== undefined) {
+    schema.nodes.push({ id: 'n_mark', type: 'service', name: mark });
+    Object.assign(schema.layout.nodes, { n_mark: { x: 600, y: 0 } });
+  }
+
+  return schema as unknown as SchemaFile;
 }
 
 export function contractsOf(schemaId: string, path = `/of/${schemaId}`): ContractsFile {
@@ -370,12 +383,19 @@ export class Window {
       (done) => (done as unknown as { value: { project: Project } }).value.project,
     );
   }
-  /** `file`: the contracts file the user was told about (G-51). */
+  /** `file`: the contracts file the user was told about */
   async startOver(id: string, file?: string) {
-    const result = await setAsideContracts({ adapter: this.storage, project: this.project }, id, {
-      ...at,
-      ...(file === undefined ? {} : { file }),
-    });
+    const options: Parameters<typeof setAsideContracts>[2] = { ...at };
+
+    if (file !== undefined) {
+      options.file = file;
+    }
+
+    const result = await setAsideContracts(
+      { adapter: this.storage, project: this.project },
+      id,
+      options,
+    );
 
     return this.keep(
       result,

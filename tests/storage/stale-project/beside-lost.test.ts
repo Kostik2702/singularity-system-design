@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-798, stage B (tester), the storage: what a write of the contracts does when the schema is gone from the project
-// (G-26, G-29), when the window has no edits of its own (`isUntouched`, G-28), and when the former bytes are put back
-// in the middle of it: S-44 and S-46 of the ticket. The files are read past the application.
+// What a write of the contracts does in the storage when the schema is gone from the project: with no edits of the
+// window's own and with the former bytes put back in the middle of it. Files are read past the application.
 import { describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { saveContracts } from '@/storage/projects';
@@ -71,13 +70,28 @@ describe('G-26 the entry and x.json are gone', () => {
     );
   });
 
-  it.each<[string, string | null, string, true | undefined]>([
-    ['nothing', null, 'schema_not_found', true],
-    ['the contracts of Z', toJsonText(contractsOf(SCHEMA_Z.id)), 'schema_not_found', true],
-    ['contracts of a gone schema', toJsonText(contractsOf('sch_gone')), 'schema_not_found', true],
-    ['not JSON', '<<<<<<< HEAD', 'schema_not_found', true],
-    ['the contracts of X of a newer version', NEWER, 'newer_version', undefined],
-  ])('%s lies there: refused, the disk is as it was', async (_label, there, code, lost) => {
+  interface LostPathCase {
+    there: string | null;
+    code: string;
+    lost: true | undefined;
+  }
+
+  it.each<[string, LostPathCase]>([
+    ['nothing', { there: null, code: 'schema_not_found', lost: true }],
+    [
+      'the contracts of Z',
+      { there: toJsonText(contractsOf(SCHEMA_Z.id)), code: 'schema_not_found', lost: true },
+    ],
+    [
+      'contracts of a gone schema',
+      { there: toJsonText(contractsOf('sch_gone')), code: 'schema_not_found', lost: true },
+    ],
+    ['not JSON', { there: '<<<<<<< HEAD', code: 'schema_not_found', lost: true }],
+    [
+      'the contracts of X of a newer version',
+      { there: NEWER, code: 'newer_version', lost: undefined },
+    ],
+  ])('%s lies there: refused, the disk is as it was', async (_label, { there, code, lost }) => {
     const { world, one } = await setup();
 
     await dropEntry(world);

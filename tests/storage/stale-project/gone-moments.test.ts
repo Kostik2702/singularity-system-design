@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-835, S-17 (tester): another program changes the folder right before every single call an operation makes to the
-// storage. A schema may be called lost only if its entry AND its file were both away on one side of the change; the
-// others never. And whatever a call has caught, the next write tells what the disk holds then.
+// Another program changes the folder right before every single storage call. A schema may be called lost only if its
+// entry and its file were both away on one side of the change.
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   KINDS,
@@ -63,14 +62,14 @@ function goneIn(answer: unknown): string[] {
 
 const OPS: Op[] = ['readText', 'readBytes', 'writeText', 'writeBytes', 'exists', 'list', 'remove'];
 
+interface Change {
+  from: string;
+  to: string;
+  count: number;
+}
+
 /** One pass; `count` = 0: the change never comes, the calls are counted. */
-async function pass(
-  kind: (typeof KINDS)[number],
-  act: string,
-  from: string,
-  to: string,
-  count: number,
-) {
+async function pass(kind: (typeof KINDS)[number], act: string, { from, to, count }: Change) {
   const world = await createWorld(kind);
   const kept = { manifest: await world.get(MANIFEST), sheet: await world.get(SCHEMA_Y.file) };
   const one = await world.open();
@@ -105,6 +104,40 @@ const PAIRS = Object.keys(STATES).flatMap((from) =>
     .map((to) => [from, to] as const),
 );
 
+/** Only Y may be named, and only where it can be gone. */
+function namedOf(gone: string[], mayBe: boolean): string[] {
+  return gone.includes(SCHEMA_Y.id) && mayBe ? [SCHEMA_Y.id] : [];
+}
+
+function isSheetKept(act: string, to: string): boolean {
+  return act !== 'renames Y' && to !== 'without Y' && to !== 'without y.json';
+}
+
+/** The other program left project.json cut in the middle. */
+async function isHalfWritten(world: World, to: string): Promise<boolean> {
+  if (to !== 'with half of project.json') {
+    return false;
+  }
+
+  const manifest = await world.get(MANIFEST);
+
+  return manifest.at(-2) !== '}';
+}
+
+/** project.json lists no Y and there is no file of Y. */
+async function isLostY(world: World): Promise<boolean> {
+  const hasManifest = await world.has(MANIFEST);
+
+  if (!hasManifest) {
+    return false;
+  }
+
+  const ids = await idsOnDisk(world);
+  const hasSheet = await world.has(SCHEMA_Y.file);
+
+  return !ids.includes(SCHEMA_Y.id) && !hasSheet;
+}
+
 describe.each(KINDS)('%s', (kind) => {
   describe.each(Object.keys(ACTS))('%s', (act) => {
     it.each(
@@ -112,34 +145,32 @@ describe.each(KINDS)('%s', (kind) => {
         ? PAIRS
         : PAIRS.filter(([first, second]) => `${first}${second}`.includes('without Y')),
     )('the folder %s becomes one %s', async (from, to) => {
-      const total = (await pass(kind, act, from, to, 0)).calls;
+      const total = (await pass(kind, act, { from, to, count: 0 })).calls;
 
       expect(total).toBeGreaterThanOrEqual(1);
       const mayBe = [from, to].includes('without Y');
       let told = 0;
 
       for (let index = 1; index <= total; index += 1) {
-        const { world, one, answer, kept } = await pass(kind, act, from, to, index);
+        const { world, one, answer, kept } = await pass(kind, act, { from, to, count: index });
         const gone = goneIn(answer);
 
-        expect(gone, `before call ${index}`).toEqual(
-          gone.includes(SCHEMA_Y.id) && mayBe ? [SCHEMA_Y.id] : [],
-        );
+        expect(gone, `before call ${index}`).toEqual(namedOf(gone, mayBe));
         told += gone.length;
 
         // the file another program left is not touched by an operation on another schema
-        if (act !== 'renames Y' && to !== 'without Y' && to !== 'without y.json') {
+        if (isSheetKept(act, to)) {
           expect(await world.get(SCHEMA_Y.file)).toBe(kept.sheet);
         }
 
         // what the disk holds now is what the next write says
-        if (to === 'with half of project.json' && (await world.get(MANIFEST)).at(-2) !== '}') {
+        const isCut = await isHalfWritten(world, to);
+
+        if (isCut) {
           continue;
         }
 
-        const entry =
-          (await world.has(MANIFEST)) && !(await idsOnDisk(world)).includes(SCHEMA_Y.id);
-        const lost = entry && !(await world.has(SCHEMA_Y.file));
+        const lost = await isLostY(world);
         const next = (await one.rename(SCHEMA_Z.id, `Снова ${index}`)) as { ok: boolean };
 
         expect(next.ok).toBe(true);

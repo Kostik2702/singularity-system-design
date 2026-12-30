@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-789, part 1 (tester): another writer gets in between the two reads of project.json of one operation.
-// Scenarios S-24, S-40, S-41, S-42 of the ticket, then what the ticket leaves open: the entry of X was corrected or came
-// back in between, project.json is gone or broken by the second read.
+// Another writer gets in between the two reads of project.json of one operation; also what comes back in between, or a
+// project.json gone or broken by the second read.
 import { describe, expect, it } from 'vitest';
 import {
   SCHEMA_A,
@@ -24,8 +23,16 @@ const TWO = 'schemas/x-2.json';
 type When = 'before the write' | 'after the write';
 const WHEN: When[] = ['before the write', 'after the write'];
 
-/** Runs `act` inside the next operation of the window, once project.json was read: right before or after its write of `file`. */
-function during(one: Window, when: When, file: string, act: () => Promise<unknown>): () => boolean {
+interface Moment {
+  when: When;
+  file: string;
+}
+
+/**
+ * Runs `act` inside the next operation of the window, once project.json was read: right before or after its write of
+ * `file`.
+ */
+function during(one: Window, { when, file }: Moment, act: () => Promise<unknown>): () => boolean {
   let fired = false;
   const run = async (): Promise<void> => {
     await act();
@@ -68,7 +75,7 @@ it.each(['W', 'Y'])(
     const world = await memoryWorld([SCHEMA_Z]);
     const one = await world.open();
     const idY = 'sch_y';
-    const fired = during(one, 'after the write', SCHEMA_X.file, async () => {
+    const fired = during(one, { when: 'after the write', file: SCHEMA_X.file }, async () => {
       expect(await world.has(SCHEMA_X.file)).toBe(true);
 
       if (inside === 'Y') {
@@ -105,7 +112,7 @@ it.each(WHEN)('S-40 the path of X is taken %s of a save: X moves to a free name'
   const world = await memoryWorld();
   const one = await world.open();
   const box = boxOf();
-  const fired = during(one, when, SCHEMA_X.file, () => takeOver(world, box));
+  const fired = during(one, { when, file: SCHEMA_X.file }, () => takeOver(world, box));
 
   ok(await one.save(SCHEMA_X.id, 'edit'));
 
@@ -133,7 +140,7 @@ it.each(WHEN)('S-41 the path of X is taken %s of a rename: refused', async (when
   const world = await memoryWorld();
   const one = await world.open();
   const box = boxOf();
-  const fired = during(one, when, SCHEMA_X.file, () => takeOver(world, box));
+  const fired = during(one, { when, file: SCHEMA_X.file }, () => takeOver(world, box));
 
   expect(await one.rename(SCHEMA_X.id, 'Brand new')).toMatchObject({
     ok: false,
@@ -169,7 +176,7 @@ describe('S-42 the path of X is taken in the middle of a write of its contracts'
       const previous = await world.get(CONTRACTS_PATH_X);
       const one = await world.open();
       const box = boxOf();
-      const fired = during(one, when, CONTRACTS_PATH_X, () => takeOver(world, box));
+      const fired = during(one, { when, file: CONTRACTS_PATH_X }, () => takeOver(world, box));
 
       const result = (await act(one)) as { aside: string | null };
 
@@ -185,7 +192,7 @@ describe('S-42 the path of X is taken in the middle of a write of its contracts'
         expect(await world.inner.readText(result.aside!)).toBe(previous);
       }
 
-      // nothing of the write lies on disk: `isWritten: true` would lock the screen after a reversal (G-49)
+      // nothing of the write lies on disk: `isWritten: true` would lock the screen after a reversal
       expect(result).toMatchObject({ isWritten: false });
       await world.healthy();
     },
@@ -195,7 +202,9 @@ describe('S-42 the path of X is taken in the middle of a write of its contracts'
     const world = await memoryWorld();
     const one = await world.open();
 
-    during(one, 'before the write', CONTRACTS_PATH_X, () => takeOver(world, boxOf()));
+    during(one, { when: 'before the write', file: CONTRACTS_PATH_X }, () =>
+      takeOver(world, boxOf()),
+    );
     one.storage.break('remove', CONTRACTS_PATH_X);
     expect(await one.contracts(SCHEMA_X.id, '/edit')).toMatchObject({
       ok: false,
@@ -209,11 +218,15 @@ describe('S-42 the path of X is taken in the middle of a write of its contracts'
 describe('beyond the ticket: the other writer changes the entry of X itself', () => {
   const MOVED = 'schemas/moved.json';
   const correct = async (world: World): Promise<void> => {
-    if (await world.has(SCHEMA_X.file)) {
+    const hasSheet = await world.has(SCHEMA_X.file);
+
+    if (hasSheet) {
       await world.move(SCHEMA_X.file, MOVED);
     }
 
-    if (await world.has(CONTRACTS_PATH_X)) {
+    const hasContracts = await world.has(CONTRACTS_PATH_X);
+
+    if (hasContracts) {
       await world.move(CONTRACTS_PATH_X, 'schemas/moved.contracts.json');
     }
 
@@ -227,7 +240,7 @@ describe('beyond the ticket: the other writer changes the entry of X itself', ()
   it.each(WHEN)('its path was corrected %s of a save: the edit is in the project', async (when) => {
     const world = await memoryWorld();
     const one = await world.open();
-    const fired = during(one, when, SCHEMA_X.file, () => correct(world));
+    const fired = during(one, { when, file: SCHEMA_X.file }, () => correct(world));
     const result = await one.save(SCHEMA_X.id, 'edit');
 
     expect(fired()).toBe(true);
@@ -240,7 +253,7 @@ describe('beyond the ticket: the other writer changes the entry of X itself', ()
     const world = await memoryWorld();
     const one = await world.open();
 
-    during(one, when, SCHEMA_X.file, () => correct(world));
+    during(one, { when, file: SCHEMA_X.file }, () => correct(world));
     const result = await one.rename(SCHEMA_X.id, 'New');
     const entry = (await world.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id)!;
 
@@ -255,7 +268,7 @@ describe('beyond the ticket: the other writer changes the entry of X itself', ()
       const world = await memoryWorld();
       const one = await world.open();
 
-      during(one, when, CONTRACTS_PATH_X, () => correct(world));
+      during(one, { when, file: CONTRACTS_PATH_X }, () => correct(world));
       ok(await one.contracts(SCHEMA_X.id, '/edit'));
       expect(ok(await (await world.open()).loadContracts(SCHEMA_X.id))).toEqual({
         kind: 'ours',
@@ -271,7 +284,7 @@ describe('beyond the ticket: the other writer changes the entry of X itself', ()
     const world = await memoryWorld();
     const one = await world.open();
 
-    during(one, 'after the write', SCHEMA_X.file, () => spoil(world));
+    during(one, { when: 'after the write', file: SCHEMA_X.file }, () => spoil(world));
     const result = await one.save(SCHEMA_X.id, 'edit');
 
     expect(markOf(JSON.parse(await world.get(SCHEMA_X.file)))).toBe('edit');
@@ -301,7 +314,7 @@ describe('beyond the ticket: the other writer changes the entry of X itself', ()
       await takeOver(world, box);
       const files = await world.snap();
 
-      during(one, 'after the write', TWO, () =>
+      during(one, { when: 'after the write', file: TWO }, () =>
         label === 'gone' ? world.remove('project.json') : world.put('project.json', '{oops'),
       );
       const result = await one.save(SCHEMA_X.id, 'edit');

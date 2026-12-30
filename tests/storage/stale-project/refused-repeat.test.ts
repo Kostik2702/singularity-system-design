@@ -1,8 +1,6 @@
 // @vitest-environment node
-// SSD-829 with FR-19 and FR-21 (tester): the first pass of an operation has written, project.json names another file for X
-// by the second read, and the repeat is refused by what that file holds. What lies at the new path is whole, project.json
-// is as the other program left it, a rename puts its first file back. What the first pass of a save wrote stays, and
-// the save says so with `isSchemaWritten` (SSD-828, AC-22).
+// The first pass has written, project.json names another file for X by the second read, and that file refuses the
+// repeat. What lies at the new path and in project.json stays as the other program left it.
 import { expect, it } from 'vitest';
 import {
   SCHEMA_X,
@@ -53,11 +51,24 @@ const THERE: [string, string, (world: World, one: Window) => Promise<unknown>][]
 ];
 const WHEN = ['before the write', 'after the write'] as const;
 
-it.each(
-  OPS.flatMap((op) =>
-    THERE.flatMap((there) => WHEN.map((when) => [op[0], there[0], when, op, there] as const)),
-  ),
-)('%s, the new path holds %s, changed %s', async (name, _, when, [, file, act], [, code, put]) => {
+type Op = (typeof OPS)[number];
+type There = (typeof THERE)[number];
+
+interface RepeatCase {
+  name: string;
+  there: string;
+  when: (typeof WHEN)[number];
+  op: Op;
+  holds: There;
+}
+
+const CASES: RepeatCase[] = OPS.flatMap((op) =>
+  THERE.flatMap((holds) => WHEN.map((when) => ({ name: op[0], there: holds[0], when, op, holds }))),
+);
+
+async function refusedRepeat({ when, op, holds }: RepeatCase) {
+  const [, file, act] = op;
+  const [, code, put] = holds;
   const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
   const one = await world.open();
   const first = await world.snap();
@@ -79,53 +90,80 @@ it.each(
 
   const result = (await act(one)) as { error: object; isWritten?: boolean };
 
-  expect(result).toMatchObject({ ok: false, error: { code, path: world.path(MOVED) } });
+  return { world, one, act, code, first, left, result };
+}
 
+function expectSchemaWritten(name: string, error: object): void {
   if (name === 'save') {
-    expect(result.error).toHaveProperty('isSchemaWritten', true);
+    expect(error).toHaveProperty('isSchemaWritten', true);
   } else {
-    expect(result.error).not.toHaveProperty('isSchemaWritten');
+    expect(error).not.toHaveProperty('isSchemaWritten');
   }
+}
 
-  const after = await world.snap();
-  const rest = [MOVED, MOVED_CONTRACTS, 'project.json', SCHEMA_Z.file, 'schemas/z.contracts.json'];
+for (const repeatCase of CASES) {
+  const { name, there, when } = repeatCase;
 
-  expect(part(after, rest)).toEqual(part(left, rest));
-  // the window keeps its own path: nothing was accepted
-  expect(one.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+  it(`${name}, the new path holds ${there}, changed ${when}`, async () => {
+    const { world, one, code, first, left, result } = await refusedRepeat(repeatCase);
 
-  if (name === 'rename') {
-    expect(after[SCHEMA_X.file]).toBe(first[SCHEMA_X.file]);
-  }
+    expect(result).toMatchObject({ ok: false, error: { code, path: world.path(MOVED) } });
 
-  if (name === 'save') {
-    expect(markOf(JSON.parse(after[SCHEMA_X.file]!))).toBe('edit');
-  }
+    expectSchemaWritten(name, result.error);
 
-  if (result.isWritten !== undefined) {
-    expect(result.isWritten).toBe(false);
-    expect(after[SCHEMA_X.file]).toBe(first[SCHEMA_X.file]);
-  }
+    const after = await world.snap();
+    const rest = [
+      MOVED,
+      MOVED_CONTRACTS,
+      'project.json',
+      SCHEMA_Z.file,
+      'schemas/z.contracts.json',
+    ];
 
-  if (name === 'start over') {
+    expect(part(after, rest)).toEqual(part(left, rest));
+    // the window keeps its own path: nothing was accepted
+    expect(one.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+
+    if (name === 'rename') {
+      expect(after[SCHEMA_X.file]).toBe(first[SCHEMA_X.file]);
+    }
+
+    if (name === 'save') {
+      expect(markOf(JSON.parse(after[SCHEMA_X.file]!))).toBe('edit');
+    }
+
+    if (result.isWritten !== undefined) {
+      expect(result.isWritten).toBe(false);
+      expect(after[SCHEMA_X.file]).toBe(first[SCHEMA_X.file]);
+    }
+
+    if (name === 'start over') {
+      expect(
+        Object.entries(after)
+          .filter(([key]) => key.endsWith('.bak.json'))
+          .map(([, content]) => content),
+      ).toEqual([first[CONTRACTS_PATH_X]]);
+    }
+
+    // project.json was read once in each pass before its write, and once more by the first
     expect(
-      Object.entries(after)
-        .filter(([key]) => key.endsWith('.bak.json'))
-        .map(([, content]) => content),
-    ).toEqual([first[CONTRACTS_PATH_X]]);
-  }
+      one.storage.log.filter((call) => call.path.endsWith('project.json')).map((call) => call.op),
+    ).toEqual(Array(3).fill('readText'));
+  });
 
-  // project.json was read once in each pass before its write, and once more by the first
-  expect(
-    one.storage.log.filter((call) => call.path.endsWith('project.json')).map((call) => call.op),
-  ).toEqual(Array(3).fill('readText'));
-  // the disk is put right: the operation goes through where the entry points
-  one.storage.mend();
-  await world.put(MOVED, toJsonText(schemaOf(SCHEMA_X.id, 'x')));
-  await world.put(MOVED_CONTRACTS, toJsonText(contractsOf(SCHEMA_X.id)));
-  expect(await act(name === 'start over' ? await world.open() : one)).toMatchObject(
-    name === 'start over'
-      ? { ok: false, error: { code: 'contracts_path_conflict' } }
-      : { ok: true },
-  );
-});
+  it(`${name}, the new path holds ${there}, changed ${when}: put right, it goes through`, async () => {
+    const { world, one, act } = await refusedRepeat(repeatCase);
+
+    // the disk is put right: the operation goes through where the entry points
+    one.storage.mend();
+    await world.put(MOVED, toJsonText(schemaOf(SCHEMA_X.id, 'x')));
+    await world.put(MOVED_CONTRACTS, toJsonText(contractsOf(SCHEMA_X.id)));
+    const again = await act(name === 'start over' ? await world.open() : one);
+
+    expect(again).toMatchObject(
+      name === 'start over'
+        ? { ok: false, error: { code: 'contracts_path_conflict' } }
+        : { ok: true },
+    );
+  });
+}

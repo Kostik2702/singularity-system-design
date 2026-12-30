@@ -5700,320 +5700,80 @@
   "tests/storage/stale-project/beside-lost.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/storage/stale-project/between-reads.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-await-in-condition": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/storage/stale-project/contracts-in-place-disk.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
   "tests/storage/stale-project/contracts-in-place.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 4
-    },
-    "no-negated-condition": {
-      "count": 1
     }
   },
   "tests/storage/stale-project/contracts.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "tests/storage/stale-project/gone-moments.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/storage/stale-project/gone.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 12
-    },
-    "local/no-await-in-condition": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
-    }
-  },
-  "tests/storage/stale-project/gone.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/storage/stale-project/journal.test.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/storage/stale-project/lost-random.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 16
-    },
-    "complexity": {
-      "count": 3
-    },
-    "local/max-comment-lines": {
-      "count": 4
-    },
-    "local/max-condition-parts": {
-      "count": 4
-    },
-    "local/no-await-in-condition": {
-      "count": 2
-    },
-    "local/no-condition-in-spread": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 11
-    },
-    "max-depth": {
-      "count": 6
-    },
-    "max-params": {
-      "count": 1
-    },
-    "no-negated-condition": {
-      "count": 1
     }
   },
   "tests/storage/stale-project/lost-signs.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 2
-    }
-  },
-  "tests/storage/stale-project/meddler.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/named-argument": {
-      "count": 3
-    },
-    "local/no-inner-assign": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
-    },
-    "no-multi-assign": {
       "count": 1
     }
   },
   "tests/storage/stale-project/moved.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 20
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
-    },
-    "max-params": {
-      "count": 6
-    },
-    "no-negated-condition": {
-      "count": 1
     }
   },
   "tests/storage/stale-project/orphans.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 2
     }
   },
   "tests/storage/stale-project/own-name-disk.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/storage/stale-project/own-name.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 11
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "tests/storage/stale-project/owner.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 6
-    },
-    "max-params": {
-      "count": 6
     }
   },
   "tests/storage/stale-project/random.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 24
-    },
-    "complexity": {
-      "count": 3
-    },
-    "local/max-comment-lines": {
-      "count": 3
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 3
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 11
-    },
-    "max-depth": {
-      "count": 3
-    },
-    "max-params": {
-      "count": 3
-    },
-    "no-negated-condition": {
-      "count": 1
+      "count": 23
     }
   },
   "tests/storage/stale-project/refused-repeat.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
       "count": 1
     }
   },
@@ -6023,151 +5783,36 @@
     },
     "local/max-comment-lines": {
       "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 3
-    },
-    "no-cond-assign": {
-      "count": 1
     }
   },
   "tests/storage/stale-project/root.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
-    }
-  },
-  "tests/storage/stale-project/schemas.test.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 3
     }
   },
   "tests/storage/stale-project/support.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/storage/stale-project/table.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 2
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 8
-    },
-    "max-params": {
-      "count": 1
-    },
-    "no-negated-condition": {
-      "count": 1
+      "count": 10
     }
   },
   "tests/storage/stale-project/twice.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 20
-    },
-    "complexity": {
-      "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 2
-    },
-    "local/named-argument": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 5
-    },
-    "max-depth": {
-      "count": 1
+      "count": 19
     }
   },
   "tests/storage/stale-project/window-only.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/storage/stale-project/written-disk.test.ts": {
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
   "tests/storage/stale-project/written.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 11
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 3
     }
   }
 }

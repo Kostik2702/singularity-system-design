@@ -1,5 +1,4 @@
-// SSD-835 (tester): schemas taken out of a project past the window that holds it. X, Y, Z and V as the ticket names
-// them. Files are put, taken and compared past the application; what is expected comes from the ticket.
+// Schemas taken out of a project past the window that holds it. Files are put, taken and compared past the application.
 import { shop } from '@tests/storage/other-branch/support';
 import type { Kind } from '@tests/storage/other-branch/support';
 import type { Seed, World } from './support';
@@ -30,7 +29,7 @@ export function dropEntry(world: World, ...gone: Seed[]): Promise<void> {
   return world.edit((all) => all.filter((entry) => !gone.some((one) => one.id === entry.id)));
 }
 
-/** «Убрали»: the entry and the file of the sheet; the contracts, not committed as a rule, stay. */
+/** "Removed": the entry and the file of the sheet; the contracts, not committed as a rule, stay. */
 export async function take(world: World, ...gone: Seed[]): Promise<void> {
   await dropEntry(world, ...gone);
 

@@ -64,3 +64,10 @@ ways: inside the real settings window (a Radix dialog: `role=dialog`, `aria-moda
 trap); in a block added to `body` beforehand and turned into a window by attributes (`role=dialog`, `aria-modal`,
 `aria-hidden` on `#root`), so that opening and closing insert no nodes; as a layer with no role and `aria-hidden` on
 `#root` (how Radix lists and popovers hide the page); and as a layer with `inert` on `#root`.
+
+## tests/storage/stale-project
+
+Suites on a project another window or program changes under the open one. Expectations are written by hand or read from the files past the application.
+
+- `journal.test.ts`: the lists of storage calls were taken on commit 42eb96c, before the storage looked at the schema file, and typed in. Since then one call was added: the schema file is read once, after project.json and before the first write.
+- `rename-last-read.test.ts`: the change of the other program comes right after reading number n of x.json ended, and every file is compared byte for byte with what lay there once that program was done.

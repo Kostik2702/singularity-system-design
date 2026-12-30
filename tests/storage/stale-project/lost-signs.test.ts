@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-798, stage A (tester): what the storage says of a schema that is gone from project.json. S-1 and S-2 of
-// the ticket (`isLost`, `isSchemaLost`), and `restored`: the ids an operation brought back,
-// compared with project.json before and after.
+// What the storage says of a schema that is gone from project.json: `isLost`, `isSchemaLost`, and `restored`, compared
+// with project.json before and after.
 import { describe, expect, it } from 'vitest';
 import {
   SCHEMA_D,
@@ -58,65 +57,92 @@ function startOver(one: Window) {
 const OK = 'saved';
 
 describe('S-1 a lost X is named, in a success and in a refusal', () => {
-  type Row = [
-    string,
-    (world: World, one: Window) => unknown,
-    (one: Window) => Promise<Said>,
-    string,
-    { schemaWritten?: boolean },
-  ];
+  interface LostNamedCase {
+    arrange: (world: World, one: Window) => unknown;
+    act: (one: Window) => Promise<Said>;
+    code: string;
+    more: { schemaWritten?: boolean };
+  }
+
+  type Row = [string, LostNamedCase];
   const rows: Row[] = [
-    ['X removed: saved', removed, save, OK, {}],
-    ['a namesake: saved', takenByY, save, OK, {}],
+    ['X removed: saved', { arrange: removed, act: save, code: OK, more: {} }],
+    ['a namesake: saved', { arrange: takenByY, act: save, code: OK, more: {} }],
     [
       'X removed, x.json cannot be written',
-      async (world, one) => {
-        await removed(world);
-        one.storage.break('writeText', SCHEMA_X.file);
+      {
+        arrange: async (world, one) => {
+          await removed(world);
+          one.storage.break('writeText', SCHEMA_X.file);
+        },
+        act: save,
+        code: 'io',
+        more: { schemaWritten: false },
       },
-      save,
-      'io',
-      { schemaWritten: false },
     ],
     [
       'a namesake, x-2.json is written, project.json cannot be',
-      async (world, one) => {
-        await takenByY(world);
-        one.storage.break('writeText', 'project.json');
+      {
+        arrange: async (world, one) => {
+          await takenByY(world);
+          one.storage.break('writeText', 'project.json');
+        },
+        act: save,
+        code: 'io',
+        more: { schemaWritten: true },
       },
-      save,
-      'io',
-      { schemaWritten: true },
     ],
-    ['X removed: contracts', removed, contracts, 'schema_not_found', {}],
-    ['X removed: started over', removed, startOver, 'schema_not_found', {}],
-    ['a namesake: contracts', takenByY, contracts, 'contracts_path_conflict', {}],
-    ['a namesake: started over', takenByY, startOver, 'contracts_path_conflict', {}],
-    ['a third schema in x.json: contracts', third, contracts, 'schema_mismatch', {}],
-    ['a third schema in x.json: started over', third, startOver, 'schema_mismatch', {}],
+    [
+      'X removed: contracts',
+      { arrange: removed, act: contracts, code: 'schema_not_found', more: {} },
+    ],
+    [
+      'X removed: started over',
+      { arrange: removed, act: startOver, code: 'schema_not_found', more: {} },
+    ],
+    [
+      'a namesake: contracts',
+      { arrange: takenByY, act: contracts, code: 'contracts_path_conflict', more: {} },
+    ],
+    [
+      'a namesake: started over',
+      { arrange: takenByY, act: startOver, code: 'contracts_path_conflict', more: {} },
+    ],
+    [
+      'a third schema in x.json: contracts',
+      { arrange: third, act: contracts, code: 'schema_mismatch', more: {} },
+    ],
+    [
+      'a third schema in x.json: started over',
+      { arrange: third, act: startOver, code: 'schema_mismatch', more: {} },
+    ],
     [
       'the path is given to Y between the two reads: contracts',
-      (world, one) =>
-        one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
-          await takenByY(world);
-        }),
-      contracts,
-      'contracts_path_conflict',
-      {},
+      {
+        arrange: (world, one) =>
+          one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
+            await takenByY(world);
+          }),
+        act: contracts,
+        code: 'contracts_path_conflict',
+        more: {},
+      },
     ],
     [
       'the path is given to Y between the two reads: saved',
-      (world, one) =>
-        one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
-          await takenByY(world);
-        }),
-      save,
-      OK,
-      {},
+      {
+        arrange: (world, one) =>
+          one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
+            await takenByY(world);
+          }),
+        act: save,
+        code: OK,
+        more: {},
+      },
     ],
   ];
 
-  it.each(rows)('%s', async (label, arrange, act, code, more) => {
+  it.each(rows)('%s', async (label, { arrange, act, code, more }) => {
     const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
     const one = await world.open();
 
@@ -157,90 +183,103 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
 describe('S-2 the same answer without the sign when X is not lost', () => {
   const foreignInside = (world: World) =>
     world.put(SCHEMA_X.file, toJsonText(schemaOf('sch_third', 'third')));
-  const rows: [
-    string,
-    (world: World, one: Window) => unknown,
-    (one: Window) => Promise<Said>,
-    string,
-  ][] = [
+
+  interface SharedPathCase {
+    arrange: (world: World, one: Window) => unknown;
+    act: (one: Window) => Promise<Said>;
+    code: string;
+  }
+
+  const rows: [string, SharedPathCase][] = [
     [
       'X and a live Y share the contracts path',
-      (world) => world.edit((all) => [...all, { id: 'sch_y', file: 'schemas/X.json', name: 'x' }]),
-      contracts,
-      'contracts_path_conflict',
+      {
+        arrange: (world) =>
+          world.edit((all) => [...all, { id: 'sch_y', file: 'schemas/X.json', name: 'x' }]),
+        act: contracts,
+        code: 'contracts_path_conflict',
+      },
     ],
     [
       'the entry is there, x.json is of another: contracts',
-      foreignInside,
-      contracts,
-      'schema_mismatch',
+      { arrange: foreignInside, act: contracts, code: 'schema_mismatch' },
     ],
     [
       'the entry is there, x.json is of another: started over',
-      foreignInside,
-      startOver,
-      'schema_mismatch',
+      { arrange: foreignInside, act: startOver, code: 'schema_mismatch' },
     ],
-    ['the entry is there, x.json is of another: saved', foreignInside, save, 'schema_mismatch'],
-    ['only project.json was rolled back: saved', (world) => drop(world, SCHEMA_X.id), save, OK],
+    [
+      'the entry is there, x.json is of another: saved',
+      { arrange: foreignInside, act: save, code: 'schema_mismatch' },
+    ],
+    [
+      'only project.json was rolled back: saved',
+      { arrange: (world) => drop(world, SCHEMA_X.id), act: save, code: OK },
+    ],
     [
       'only project.json was rolled back: contracts',
-      (world) => drop(world, SCHEMA_X.id),
-      contracts,
-      OK,
+      { arrange: (world) => drop(world, SCHEMA_X.id), act: contracts, code: OK },
     ],
     [
       'only project.json was rolled back: started over',
-      (world) => drop(world, SCHEMA_X.id),
-      startOver,
-      OK,
+      { arrange: (world) => drop(world, SCHEMA_X.id), act: startOver, code: OK },
     ],
     [
       'neither project.json nor x.json is there: saved',
-      async (world) => {
-        await world.remove('project.json');
-        await world.remove(SCHEMA_X.file);
+      {
+        arrange: async (world) => {
+          await world.remove('project.json');
+          await world.remove(SCHEMA_X.file);
+        },
+        act: save,
+        code: OK,
       },
-      save,
-      OK,
     ],
     [
       'project.json cannot be parsed: contracts',
-      (world) => world.put('project.json', '{oops'),
-      contracts,
-      'manifest_unreadable',
+      {
+        arrange: (world) => world.put('project.json', '{oops'),
+        act: contracts,
+        code: 'manifest_unreadable',
+      },
     ],
     [
       'project.json cannot be parsed: saved',
-      (world) => world.put('project.json', '{oops'),
-      save,
-      'manifest_unreadable',
+      {
+        arrange: (world) => world.put('project.json', '{oops'),
+        act: save,
+        code: 'manifest_unreadable',
+      },
     ],
     // a refusal the loss has nothing to do with (the decision on step 1 of the plan)
     [
       'the entry is gone, x.json is of a newer format: contracts',
-      async (world) => {
-        await drop(world, SCHEMA_X.id);
-        await world.put(
-          SCHEMA_X.file,
-          toJsonText({ ...schemaOf(SCHEMA_X.id, 'x'), formatVersion: 99 }),
-        );
+      {
+        arrange: async (world) => {
+          await drop(world, SCHEMA_X.id);
+          await world.put(
+            SCHEMA_X.file,
+            toJsonText({ ...schemaOf(SCHEMA_X.id, 'x'), formatVersion: 99 }),
+          );
+        },
+        act: contracts,
+        code: 'newer_version',
       },
-      contracts,
-      'newer_version',
     ],
     [
       'the entry is gone, x.json is whole, the contracts cannot be written',
-      async (world, one) => {
-        await drop(world, SCHEMA_X.id);
-        one.storage.break('writeText', CONTRACTS_PATH_X);
+      {
+        arrange: async (world, one) => {
+          await drop(world, SCHEMA_X.id);
+          one.storage.break('writeText', CONTRACTS_PATH_X);
+        },
+        act: contracts,
+        code: 'io',
       },
-      contracts,
-      'io',
     ],
   ];
 
-  it.each(rows)('%s', async (_label, arrange, act, code) => {
+  it.each(rows)('%s', async (_label, { arrange, act, code }) => {
     const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
     const one = await world.open();
 
@@ -393,7 +432,7 @@ describe('`restored`: every operation that writes project.json names the entries
     expect(Object.keys(result).sort()).toEqual(['ok', 'value']);
   });
 
-  // SSD-877: the write that creates the file brings back every entry it holds
+  // the write that creates the file brings back every entry it holds
   it.each(OPS)('%s, project.json is gone whole: every entry is named', async (label, act) => {
     const world = await memoryWorld([SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
     const one = await world.open();

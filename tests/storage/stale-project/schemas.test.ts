@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-789, part 1 (tester): a window with a stale copy of the project saves, renames, creates and deletes schemas.
-// Scenarios S-1 ... S-4, S-6, S-8, S-12 ... S-17, S-19, S-23, S-25, S-29, S-30, S-32, S-33, S-43 of the ticket; X, Y, Z,
-// "window 1", "window 2" and "namesake" are its words.
+// A window with a stale copy of the project saves, renames, creates and deletes schemas. A "namesake" is a schema of
+// the same name made by the other window.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTauriStorage } from '@/storage/adapters/tauri';
 import { fake } from '@/storage/adapters/tauri/fake-plugin-fs';
@@ -85,13 +84,15 @@ function added(before: Record<string, string>, after: Record<string, string>): s
 }
 
 /** Another writer deleted X: its entry and, unless told, its files. */
-async function xGone(world: World, files = true): Promise<void> {
-  await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
+function dropEntryOfX(world: World): Promise<unknown> {
+  return world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
+}
 
-  if (files) {
-    for (const file of OF_Y) {
-      await world.remove(file);
-    }
+async function xGone(world: World): Promise<void> {
+  await dropEntryOfX(world);
+
+  for (const file of OF_Y) {
+    await world.remove(file);
   }
 }
 
@@ -348,7 +349,7 @@ describe.each<Kind>(['memory', 'tauri adapter', 'disk'])(
       const world = await createWorld(kind);
       const one = await world.open();
 
-      await xGone(world, false);
+      await dropEntryOfX(world);
       await world.put(
         SCHEMA_X.file,
         toJsonText({ ...schemaOf(SCHEMA_X.id, 'x'), formatVersion: 2 }),
@@ -508,14 +509,34 @@ describe('S-16 a path corrected in project.json by hand is not taken back', () =
     );
   };
 
-  it.each<
-    [string, (world: World) => Promise<void>, (one: Window) => Promise<{ ok: boolean }>, string]
-  >([
-    ['moved, A is saved', moveSchemaA, (one) => one.save(SCHEMA_A.id, 'edit'), MOVED],
-    ['moved, A is renamed', moveSchemaA, (one) => one.rename(SCHEMA_A.id, 'New'), MOVED],
-    ['moved, B is saved', moveSchemaA, (one) => one.save(SCHEMA_B.id, 'edit'), MOVED],
-    ['swapped, A is saved', swapSchemaFiles, (one) => one.save(SCHEMA_A.id, 'edit'), SCHEMA_B.file],
-  ])('%s', async (label, arrange, act, fileOfSchemaA) => {
+  interface MovedSchemaCase {
+    arrange: (world: World) => Promise<void>;
+    act: (one: Window) => Promise<{ ok: boolean }>;
+    fileOfSchemaA: string;
+  }
+
+  it.each<[string, MovedSchemaCase]>([
+    [
+      'moved, A is saved',
+      { arrange: moveSchemaA, act: (one) => one.save(SCHEMA_A.id, 'edit'), fileOfSchemaA: MOVED },
+    ],
+    [
+      'moved, A is renamed',
+      { arrange: moveSchemaA, act: (one) => one.rename(SCHEMA_A.id, 'New'), fileOfSchemaA: MOVED },
+    ],
+    [
+      'moved, B is saved',
+      { arrange: moveSchemaA, act: (one) => one.save(SCHEMA_B.id, 'edit'), fileOfSchemaA: MOVED },
+    ],
+    [
+      'swapped, A is saved',
+      {
+        arrange: swapSchemaFiles,
+        act: (one) => one.save(SCHEMA_A.id, 'edit'),
+        fileOfSchemaA: SCHEMA_B.file,
+      },
+    ],
+  ])('%s', async (label, { arrange, act, fileOfSchemaA }) => {
     const world = await memoryWorld([SCHEMA_A, SCHEMA_B, SCHEMA_D]);
     const one = await world.open();
 
@@ -656,45 +677,50 @@ it.each([
 });
 
 describe('S-29 the entry is gone and the file cannot be read: io, no second copy', () => {
-  it.each<
-    [
-      string,
-      string,
-      (world: World, one: Window) => Promise<unknown>,
-      (world: World, one: Window) => Promise<void>,
-    ]
-  >([
+  interface RepairCase {
+    name: string;
+    arrange: (world: World, one: Window) => Promise<unknown>;
+    repair: (world: World, one: Window) => Promise<void>;
+  }
+
+  it.each<[string, RepairCase]>([
     [
       'the read of x.json fails',
-      'x.json',
-      async (world, one) => {
-        await xGone(world, false);
-        one.storage.break('readBytes', SCHEMA_X.file);
-        one.storage.break('readText', SCHEMA_X.file);
+      {
+        name: 'x.json',
+        arrange: async (world, one) => {
+          await dropEntryOfX(world);
+          one.storage.break('readBytes', SCHEMA_X.file);
+          one.storage.break('readText', SCHEMA_X.file);
+        },
+        repair: async (_, one) => one.storage.mend(),
       },
-      async (_, one) => one.storage.mend(),
     ],
     [
       'a folder in the place of x.json',
-      'x.json',
-      async (world) => {
-        await xGone(world);
-        await world.inner.mkdir(world.path(SCHEMA_X.file));
+      {
+        name: 'x.json',
+        arrange: async (world) => {
+          await xGone(world);
+          await world.inner.mkdir(world.path(SCHEMA_X.file));
+        },
+        repair: (world) => world.remove(SCHEMA_X.file),
       },
-      (world) => world.remove(SCHEMA_X.file),
     ],
     [
       'the namesake, the read of our own x-2.json without an entry fails',
-      'x-2.json',
-      async (world, one) => {
-        await namesake(world);
-        await world.put('schemas/x-2.json', toJsonText(schemaOf(SCHEMA_X.id, 'x', 'older')));
-        one.storage.break('readBytes', 'schemas/x-2.json');
-        one.storage.break('readText', 'schemas/x-2.json');
+      {
+        name: 'x-2.json',
+        arrange: async (world, one) => {
+          await namesake(world);
+          await world.put('schemas/x-2.json', toJsonText(schemaOf(SCHEMA_X.id, 'x', 'older')));
+          one.storage.break('readBytes', 'schemas/x-2.json');
+          one.storage.break('readText', 'schemas/x-2.json');
+        },
+        repair: async (_, one) => one.storage.mend(),
       },
-      async (_, one) => one.storage.mend(),
     ],
-  ])('%s', async (_label, name, arrange, repair) => {
+  ])('%s', async (_label, { name, arrange, repair }) => {
     const world = await memoryWorld();
     const one = await world.open();
 
@@ -723,7 +749,7 @@ it.each<[string, string]>([
     const world = await memoryWorld();
     const one = await world.open();
 
-    await xGone(world, false);
+    await dropEntryOfX(world);
     await world.put(SCHEMA_X.file, content);
     const before = await world.snap();
 
@@ -854,48 +880,64 @@ describe('S-43 the previous name is taken: the next one is looked for in schemas
     ]);
   };
 
-  it.each<[string, string, (world: World) => Promise<void>, string]>([
+  interface TakenPathCase {
+    previous: string;
+    arrange: (world: World) => Promise<void>;
+    wanted: string;
+  }
+
+  it.each<[string, TakenPathCase]>([
     [
       'Y has schemas/sub/x.json',
-      SUBSCRIBE_EDGE,
-      (world) => taken(world, SUBSCRIBE_EDGE),
-      'schemas/x-2.json',
+      {
+        previous: SUBSCRIBE_EDGE,
+        arrange: (world) => taken(world, SUBSCRIBE_EDGE),
+        wanted: 'schemas/x-2.json',
+      },
     ],
     [
       'the same, x-2.json is of a live schema',
-      SUBSCRIBE_EDGE,
-      async (world) => {
-        await taken(world, SUBSCRIBE_EDGE);
-        await world.put('schemas/x-2.json', toJsonText(schemaOf('sch_q', 'q')));
-        await world.edit((all) => [...all, createEntry('sch_q', 'schemas/x-2.json')]);
+      {
+        previous: SUBSCRIBE_EDGE,
+        arrange: async (world) => {
+          await taken(world, SUBSCRIBE_EDGE);
+          await world.put('schemas/x-2.json', toJsonText(schemaOf('sch_q', 'q')));
+          await world.edit((all) => [...all, createEntry('sch_q', 'schemas/x-2.json')]);
+        },
+        wanted: 'schemas/x-3.json',
       },
-      'schemas/x-3.json',
     ],
     [
       'a third schema in schemas/sub/x.json without an entry',
-      SUBSCRIBE_EDGE,
-      async (world) => {
-        await world.put(SUBSCRIBE_EDGE, third);
-        await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
+      {
+        previous: SUBSCRIBE_EDGE,
+        arrange: async (world) => {
+          await world.put(SUBSCRIBE_EDGE, third);
+          await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
+        },
+        wanted: 'schemas/x-2.json',
       },
-      'schemas/x-2.json',
     ],
     [
       'Y has schemas/x-2.json',
-      'schemas/x-2.json',
-      (world) => taken(world, 'schemas/x-2.json'),
-      'schemas/x-2-2.json',
+      {
+        previous: 'schemas/x-2.json',
+        arrange: (world) => taken(world, 'schemas/x-2.json'),
+        wanted: 'schemas/x-2-2.json',
+      },
     ],
     [
       'the path is free, no file, the folder is there',
-      SUBSCRIBE_EDGE,
-      async (world) => {
-        await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
-        await world.remove(SUBSCRIBE_EDGE);
+      {
+        previous: SUBSCRIBE_EDGE,
+        arrange: async (world) => {
+          await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
+          await world.remove(SUBSCRIBE_EDGE);
+        },
+        wanted: SUBSCRIBE_EDGE,
       },
-      SUBSCRIBE_EDGE,
     ],
-  ])('%s', async (_label, previous, arrange, wanted) => {
+  ])('%s', async (_label, { previous, arrange, wanted }) => {
     const world = await memoryWorld([
       { id: SCHEMA_X.id, name: 'Orders', file: previous, contracts: false },
       SCHEMA_Z,

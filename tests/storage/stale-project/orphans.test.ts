@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-893 (tester): `saveContracts` over a file with contracts of an edge that the caller does not know (S-3, S-9, G-15,
-// G-16, G-17 of the ticket). X has the edge `e_1`; `e_9` lies in the file alone.
+// `saveContracts` over a file with contracts of an edge the caller does not know. X has the edge `e_1`; `e_9` lies in
+// the file alone.
 import { expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { contractsFileOf, saveContracts } from '@/storage/projects';
@@ -132,7 +132,7 @@ it.each<[string, object, number]>([
   );
 
   expect(result).toMatchObject({ ok: true, isLost: true });
-  // the look that tells the contracts lie there without their sheet (G-26), and the one before the write (G-15)
+  // the look that tells the contracts lie there without their sheet, and the one before the write
   expect(
     one.storage.log.filter(
       (call) => call.path.endsWith(CONTRACTS_PATH_X) && call.op.startsWith('read'),

@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-864, S-4 (tester), on a real disk: project.json names the file of X in another case or another Unicode form, the
-// files keep their names. Whether that name opens the file is asked of the disk itself, past the application.
+// project.json names the file of X in another case or Unicode form, the files keep their names. Whether that name opens
+// the file is asked of the disk itself.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

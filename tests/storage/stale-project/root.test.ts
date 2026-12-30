@@ -1,8 +1,6 @@
 // @vitest-environment node
-// SSD-860 (tester): the root of project.json (the name of the project, the dates, the keys the application does not know)
-// is changed by another program while the project is open. Scenarios S-1, S-5 … S-10, S-12, S-13 and S-15 of the ticket
-// and two windows in turn; S-2, S-4, S-11 and S-16 are in tests/editor/stale-project/root.test.ts. The files are put and
-// read past the application; the whole text of project.json that must come out is written here by hand (`file`).
+// Another program changes the root of project.json while the project is open. The text that must come out is written by
+// hand (`file`). The screens are in tests/editor/stale-project/root.test.ts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTauriStorage } from '@/storage/adapters/tauri';
 import { fake } from '@/storage/adapters/tauri/fake-plugin-fs';
@@ -98,7 +96,7 @@ const FOREIGN: Root = {
   more: { added: 'yes', big: BIG, kind: { deep: [1] }, team: 'new' },
 };
 
-/** What the window holds in place of a number a double cannot keep (SSD-844). */
+/** What the window holds in place of a number a double cannot keep. */
 function mark(name: string) {
   return { ['\u0000n']: name };
 }
@@ -234,16 +232,23 @@ describe('S-1 the action keeps the root of the other program and puts its own da
   });
 });
 
-// SSD-799 (FR-1, FR-3, FR-4): a file of another project is not written over any more, the action is refused. That its
-// root is not taken is seen where it still can be: in the window after the refusal, and in the first file the window
-// writes after that, when its own file is back and when there is none.
+// A file of another project is not written over, the action is refused. That its root is not taken is seen in the
+// window after the refusal and in the first file it writes once its own file is back or gone.
 describe('S-5 the file of another project does not become the one that is open', () => {
   const other: Root = { ...FOREIGN, id: 'prj_2' };
-  const refused = (world: World, label: string) => ({
-    ok: false,
-    error: { code: 'project_mismatch', path: world.path('project.json') },
-    ...(label.includes('contracts') ? { isWritten: false, aside: null } : {}),
-  });
+
+  function refused(world: World, label: string) {
+    const answer = {
+      ok: false,
+      error: { code: 'project_mismatch', path: world.path('project.json') },
+    };
+
+    if (label.includes('contracts')) {
+      return { ...answer, isWritten: false, aside: null };
+    }
+
+    return answer;
+  }
 
   it.each(SIX)('another id: %s', async (label, act, entries) => {
     const { world, one } = await opened();

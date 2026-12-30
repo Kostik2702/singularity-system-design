@@ -1,7 +1,5 @@
-// SSD-944 (tester), S-3, S-4 and the last step of S-9 at the level of `renameSchema`: the entry of X is gone, and another
-// program puts something else at x.json between two readings of it. The moment is «right after the reading number n
-// ended», so it is the same instant whether the code reads the file once more or not. Every file is compared byte for
-// byte with what lay there after the other program was done, in memory and on a real folder.
+// The entry of X is gone and another program puts something else at x.json between two readings of it, «right after
+// reading number n»: the same instant however often the code reads. See docs/code/testing.md, "tests/storage/stale-project".
 import { afterEach, describe, expect, it } from 'vitest';
 import { renameSchema } from '@/storage/projects';
 import { KINDS, cleanup, shop } from '@tests/storage/other-branch/support';
@@ -34,8 +32,13 @@ const CONTENT: Record<string, () => string | null> = {
     toJsonText({ ...schemaOf(SCHEMA_X.id, SCHEMA_X.name), formatVersion: 999 }),
 };
 
+interface Reading {
+  file: string;
+  nth: number;
+}
+
 /** After the first reading: right before the second, when project.json was looked at. */
-function afterRead(storage: Tap, file: string, nth: number, act: () => Promise<unknown>) {
+function afterRead(storage: Tap, { file, nth }: Reading, act: () => Promise<unknown>) {
   let left = nth;
 
   if (nth === 1) {
@@ -52,8 +55,12 @@ function afterRead(storage: Tap, file: string, nth: number, act: () => Promise<u
   storage.readBytes = async (path) => {
     const bytes = await read(path);
 
-    if (path.endsWith(file) && (left -= 1) === 0) {
-      await act();
+    if (path.endsWith(file)) {
+      left -= 1;
+
+      if (left === 0) {
+        await act();
+      }
     }
 
     return bytes;
@@ -66,20 +73,29 @@ function writes(storage: Tap) {
   return storage.log.filter((call) => /^(write|remove)/.test(call.op));
 }
 
+interface Renaming {
+  nth: number;
+  act: (world: World, storage: Tap) => Promise<unknown>;
+  before?: (world: World) => Promise<unknown>;
+}
+
+interface Subject {
+  file?: string;
+  who?: Seed;
+}
+
 /** The entry of X is gone; `act` runs after the reading `nth` of `file` while X is renamed. */
 async function rename(
   kind: Kind,
-  nth: number,
-  act: (world: World, storage: Tap) => Promise<unknown>,
-  { file = 'schemas/x.json', who = SCHEMA_X }: { file?: string; who?: Seed } = {},
-  before: (world: World) => Promise<unknown> = (world) => drop(world, SCHEMA_X),
+  { nth, act, before = (world: World) => drop(world, SCHEMA_X) }: Renaming,
+  { file = 'schemas/x.json', who = SCHEMA_X }: Subject = {},
 ) {
   const world = await shop(kind, [SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
   const { storage, project } = await world.open();
 
   await before(world);
   let lay: Record<string, string> = {};
-  const fired = afterRead(storage, file, nth, async () => {
+  const fired = afterRead(storage, { file, nth }, async () => {
     await act(world, storage);
     lay = await world.snap();
   });
@@ -102,10 +118,13 @@ function errorOf(result: { ok: boolean }) {
 
 describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) => {
   it.each([1, 2])('Y with its entry comes after the reading %i: untouched', async (nth) => {
-    const { result, lay, now, storage } = await rename(kind, nth, async (world) => {
-      await world.put(SCHEMA_X.file, yOf());
-      await world.put(CONTRACTS_PATH_X, toJsonText(contractsOf('sch_y')));
-      await world.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'y' }]);
+    const { result, lay, now, storage } = await rename(kind, {
+      nth,
+      act: async (world) => {
+        await world.put(SCHEMA_X.file, yOf());
+        await world.put(CONTRACTS_PATH_X, toJsonText(contractsOf('sch_y')));
+        await world.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'y' }]);
+      },
     });
 
     expect(now).toEqual(lay);
@@ -117,45 +136,51 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
     expect(writes(storage)).toEqual([]);
   });
 
-  it.each([
-    [1, 'Y without an entry', 'schema_not_found', true],
-    [2, 'Y without an entry', 'schema_not_found', true],
-    [2, 'Y with a BOM', 'schema_not_found', true],
-    [2, 'Y of a newer version', 'schema_not_found', true],
-    [2, 'nothing', 'not_found', true],
-    [2, 'a sheet without an id', 'corrupt', false],
-    [2, 'a text that is no JSON', 'corrupt', false],
-    [2, 'an empty file', 'corrupt', false],
-    [2, 'X of a newer version', 'newer_version', false],
-  ] as const)('after the reading %i lies %s: %s, X is lost: %s', async (nth, what, code, lost) => {
-    const { result, lay, now, storage } = await rename(kind, nth, async (world) => {
-      const content = CONTENT[what]!();
+  for (const { nth, what, code, lost } of [
+    { nth: 1, what: 'Y without an entry', code: 'schema_not_found', lost: true },
+    { nth: 2, what: 'Y without an entry', code: 'schema_not_found', lost: true },
+    { nth: 2, what: 'Y with a BOM', code: 'schema_not_found', lost: true },
+    { nth: 2, what: 'Y of a newer version', code: 'schema_not_found', lost: true },
+    { nth: 2, what: 'nothing', code: 'not_found', lost: true },
+    { nth: 2, what: 'a sheet without an id', code: 'corrupt', lost: false },
+    { nth: 2, what: 'a text that is no JSON', code: 'corrupt', lost: false },
+    { nth: 2, what: 'an empty file', code: 'corrupt', lost: false },
+    { nth: 2, what: 'X of a newer version', code: 'newer_version', lost: false },
+  ]) {
+    it(`after the reading ${nth} lies ${what}: ${code}, X is lost: ${lost}`, async () => {
+      const { result, lay, now, storage } = await rename(kind, {
+        nth,
+        act: async (world) => {
+          const content = CONTENT[what]!();
 
-      if (content === null) {
-        await world.remove(SCHEMA_X.file);
+          if (content === null) {
+            await world.remove(SCHEMA_X.file);
+          } else {
+            await world.put(SCHEMA_X.file, content);
+          }
+        },
+      });
+
+      expect(now).toEqual(lay);
+      const error = errorOf(result);
+
+      expect(error).toMatchObject({ code });
+
+      if (lost) {
+        expect(error).toMatchObject({ isRemoved: true, gone: [SCHEMA_X.id] });
       } else {
-        await world.put(SCHEMA_X.file, content);
+        expect(error).not.toHaveProperty('isRemoved');
       }
+
+      expect(writes(storage)).toEqual([]);
     });
-
-    expect(now).toEqual(lay);
-    const error = errorOf(result);
-
-    expect(error).toMatchObject({ code });
-
-    if (lost) {
-      expect(error).toMatchObject({ isRemoved: true, gone: [SCHEMA_X.id] });
-    } else {
-      expect(error).not.toHaveProperty('isRemoved');
-    }
-
-    expect(writes(storage)).toEqual([]);
-  });
+  }
 
   it('after the reading 2 the file cannot be read: `io`, nothing is written', async () => {
-    const { result, lay, now, storage } = await rename(kind, 2, async (_, tap) =>
-      tap.break('readBytes', 'schemas/x.json'),
-    );
+    const { result, lay, now, storage } = await rename(kind, {
+      nth: 2,
+      act: async (_, tap) => tap.break('readBytes', 'schemas/x.json'),
+    });
 
     expect(now).toEqual(lay);
     expect(errorOf(result)).toMatchObject({ code: 'io' });
@@ -164,9 +189,11 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
   });
 
   it('another sheet of X itself comes after the reading 2: it is that one that gets the name', async () => {
-    const { result, now } = await rename(kind, 2, (world) =>
-      world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_X.id, SCHEMA_X.name, 'theirs'))),
-    );
+    const { result, now } = await rename(kind, {
+      nth: 2,
+      act: (world) =>
+        world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_X.id, SCHEMA_X.name, 'theirs'))),
+    });
 
     expect(result.ok).toBe(true);
     const sheet = JSON.parse(now[SCHEMA_X.file]!) as { name: string; nodes: { id: string }[] };
@@ -211,10 +238,12 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
   it('Z is, X stays: Y comes after the reading 2 of z.json: untouched, Z alone is named', async () => {
     const { result, lay, now, storage } = await rename(
       kind,
-      2,
-      (world) => world.put(SCHEMA_Z.file, yOf()),
+      {
+        nth: 2,
+        act: (world) => world.put(SCHEMA_Z.file, yOf()),
+        before: (world) => drop(world, SCHEMA_Z),
+      },
       { file: SCHEMA_Z.file, who: SCHEMA_Z },
-      (world) => drop(world, SCHEMA_Z),
     );
 
     expect(now).toEqual(lay);

@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-798, stage A (tester), from SSD-855: the entry of X comes back to project.json only with its contracts in place.
-// S-29, S-30, S-32, S-35 of the ticket, `isWritten` after a repeat (K-3), and the base `unsure` on the storage.
-// What other programs do comes right after the write of the contracts: before the second read of project.json.
+// The entry of X comes back to project.json only with its contracts in place. What other programs do comes right after
+// the write of the contracts: before the second read of project.json.
 import { describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { loadContracts, openProject } from '@/storage/projects';
@@ -68,32 +67,40 @@ async function start() {
 }
 
 describe('S-29 the contracts are erased right after the write: the save puts them there again', () => {
-  it.each<[string, boolean, (world: World) => Promise<unknown>, string[]]>([
+  interface DropCase {
+    goneBefore: boolean;
+    act: (world: World) => Promise<unknown>;
+    more: string[];
+  }
+
+  it.each<[string, DropCase]>([
     [
       'the entry is dropped and the contracts are erased',
-      false,
-      async (world) => {
-        await dropX(world);
-        await world.remove(CONTRACTS_PATH_X);
+      {
+        goneBefore: false,
+        act: async (world) => {
+          await dropX(world);
+          await world.remove(CONTRACTS_PATH_X);
+        },
+        more: [],
       },
-      [],
     ],
     [
       'the entry is dropped and the contracts are renamed to a copy',
-      false,
-      async (world) => {
-        await dropX(world);
-        await world.move(CONTRACTS_PATH_X, BACKUP);
+      {
+        goneBefore: false,
+        act: async (world) => {
+          await dropX(world);
+          await world.move(CONTRACTS_PATH_X, BACKUP);
+        },
+        more: [BACKUP],
       },
-      [BACKUP],
     ],
     [
       'the entry was gone before, the contracts are erased',
-      true,
-      (world) => world.remove(CONTRACTS_PATH_X),
-      [],
+      { goneBefore: true, act: (world) => world.remove(CONTRACTS_PATH_X), more: [] },
     ],
-  ])('%s', async (_label, goneBefore, act, more) => {
+  ])('%s', async (_label, { goneBefore, act, more }) => {
     const { world, one, first } = await start();
 
     if (goneBefore) {
@@ -241,7 +248,7 @@ const OUTCOMES: [string, string, 'copied' | 'schema_mismatch' | 'newer_version']
 ];
 
 describe('S-32 another file is at the contracts path by the repeat', () => {
-  it.each(OUTCOMES)('%s', async (_label, there, code) => {
+  async function repeatOver(there: string) {
     const { world, one, first } = await start();
 
     afterWrite(one, async () => {
@@ -251,27 +258,35 @@ describe('S-32 another file is at the contracts path by the repeat', () => {
     const result = await one.contracts(SCHEMA_X.id, '/edit');
     const all = await copies(world);
 
-    if (code === 'copied') {
-      expect(all).toHaveLength(1);
-      expect(await world.get(`schemas/${all[0]!}`)).toBe(there);
-      expect(result).toMatchObject({
-        ok: true,
-        restored: [SCHEMA_X.id],
-        value: { aside: world.path(`schemas/${all[0]!}`) },
-      });
-      expect(await readAnew(world)).toBe('/edit');
-      expect(await world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
-    } else {
-      expect(result).toMatchObject({ ok: false, isWritten: false, aside: null, error: { code } });
-      expect((result as { error: object }).error).not.toHaveProperty('isSchemaLost');
-      expect(all).toEqual([]);
-      expect(await world.get(CONTRACTS_PATH_X)).toBe(there);
-      expect(await world.fileOf(SCHEMA_X.id)).toBeUndefined();
-    }
+    return { world, result, all, first };
+  }
 
-    expect(part(await world.snap(), [SCHEMA_X.file, SCHEMA_Z.file, CONTRACTS_PATH_Z])).toEqual(
-      part(first, [SCHEMA_X.file, SCHEMA_Z.file, CONTRACTS_PATH_Z]),
-    );
+  const UNTOUCHED = [SCHEMA_X.file, SCHEMA_Z.file, CONTRACTS_PATH_Z];
+
+  it.each(OUTCOMES.filter(([, , code]) => code === 'copied'))('%s', async (_label, there) => {
+    const { world, result, all, first } = await repeatOver(there);
+
+    expect(all).toHaveLength(1);
+    expect(await world.get(`schemas/${all[0]!}`)).toBe(there);
+    expect(result).toMatchObject({
+      ok: true,
+      restored: [SCHEMA_X.id],
+      value: { aside: world.path(`schemas/${all[0]!}`) },
+    });
+    expect(await readAnew(world)).toBe('/edit');
+    expect(await world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(part(await world.snap(), UNTOUCHED)).toEqual(part(first, UNTOUCHED));
+  });
+
+  it.each(OUTCOMES.filter(([, , code]) => code !== 'copied'))('%s', async (_label, there, code) => {
+    const { world, result, all, first } = await repeatOver(there);
+
+    expect(result).toMatchObject({ ok: false, isWritten: false, aside: null, error: { code } });
+    expect((result as { error: object }).error).not.toHaveProperty('isSchemaLost');
+    expect(all).toEqual([]);
+    expect(await world.get(CONTRACTS_PATH_X)).toBe(there);
+    expect(await world.fileOf(SCHEMA_X.id)).toBeUndefined();
+    expect(part(await world.snap(), UNTOUCHED)).toEqual(part(first, UNTOUCHED));
   });
 
   // the rules of the bases `absent` and `leftover` stay, a live schema is refused by both on the repeat
@@ -334,14 +349,35 @@ describe('S-35 the check costs one read, and only when the entry comes back', ()
   };
 
   type Act = (one: Window) => Promise<{ ok: boolean }>;
-  it.each<[string, (world: World, one: Window) => Promise<unknown>, Act, string[]]>([
-    ['the entry is there: contracts', async () => {}, write, CONTRACTS],
-    ['the entry is gone, both files whole: contracts', gone, write, checked(CONTRACTS)],
-    ['the entry is gone, both files whole: started over', gone, over, checked(START_OVER)],
-    ['the read of the check fails: contracts', unread, write, checked(CONTRACTS)],
-    ['the read of the check fails: started over', unread, over, checked(START_OVER)],
-    ['the entry is there: started over', async () => {}, over, START_OVER],
-  ])('%s', async (_label, arrange, act, expected) => {
+  interface EntryFilesCase {
+    arrange: (world: World, one: Window) => Promise<unknown>;
+    act: Act;
+    expected: string[];
+  }
+
+  it.each<[string, EntryFilesCase]>([
+    ['the entry is there: contracts', { arrange: async () => {}, act: write, expected: CONTRACTS }],
+    [
+      'the entry is gone, both files whole: contracts',
+      { arrange: gone, act: write, expected: checked(CONTRACTS) },
+    ],
+    [
+      'the entry is gone, both files whole: started over',
+      { arrange: gone, act: over, expected: checked(START_OVER) },
+    ],
+    [
+      'the read of the check fails: contracts',
+      { arrange: unread, act: write, expected: checked(CONTRACTS) },
+    ],
+    [
+      'the read of the check fails: started over',
+      { arrange: unread, act: over, expected: checked(START_OVER) },
+    ],
+    [
+      'the entry is there: started over',
+      { arrange: async () => {}, act: over, expected: START_OVER },
+    ],
+  ])('%s', async (_label, { arrange, act, expected }) => {
     const { world, one } = await start();
 
     await arrange(world, one);
@@ -352,11 +388,24 @@ describe('S-35 the check costs one read, and only when the entry comes back', ()
   });
 });
 
+/** The contracts file at the path of X is there and holds `mark`. */
+async function isMarked(world: World, mark: string): Promise<boolean> {
+  const isThere = await world.has(CONTRACTS_PATH_X);
+
+  if (!isThere) {
+    return false;
+  }
+
+  return (await world.get(CONTRACTS_PATH_X)).includes(mark);
+}
+
 describe('the answer of a repeat says what lies on the disk (`written`)', () => {
   const lose = async (world: World) => {
     await dropX(world);
 
-    if (await world.has(CONTRACTS_PATH_X)) {
+    const isThere = await world.has(CONTRACTS_PATH_X);
+
+    if (isThere) {
       await world.remove(CONTRACTS_PATH_X);
     }
   };
@@ -422,9 +471,9 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
     ],
   ];
 
-  it.each(rows.flatMap((row) => ACTS.map((act) => [row[0], act[0], row, act] as const)))(
+  it.each(rows.flatMap((row) => ACTS.map((act) => [row[0], act[0], { row, act }] as const)))(
     '%s: %s',
-    async (_label, _action, [, inRepeat, code, written], [, act, mark]) => {
+    async (_label, _action, { row: [, inRepeat, code, written], act: [, act, mark] }) => {
       const { world, one, first } = await start();
 
       afterWrite(one, async () => {
@@ -433,15 +482,14 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
       });
       const result = await act(one);
 
-      // `isRepeated`: another program had a hand in it, so the session trusts nothing it knew (G-39)
+      // `isRepeated`: another program had a hand in it, so the session trusts nothing it knew
       expect(result).toMatchObject({
         ok: false,
         isWritten: written,
         isRepeated: true,
         error: { code },
       });
-      const there =
-        (await world.has(CONTRACTS_PATH_X)) && (await world.get(CONTRACTS_PATH_X)).includes(mark);
+      const there = await isMarked(world, mark);
 
       expect(there).toBe(written);
 
@@ -534,10 +582,10 @@ describe('base `unsure` reads the place before the write', () => {
 
       expect(result.ok, code).toBe(code !== 'schema_mismatch');
 
-      if (!result.ok) {
-        expect(await world.get(MOVED_CONTRACTS)).toBe(there);
-      } else {
+      if (result.ok) {
         expect(await readAnew(world)).toBe('/edit');
+      } else {
+        expect(await world.get(MOVED_CONTRACTS)).toBe(there);
       }
 
       expect(await copies(world)).toHaveLength(code === 'copied' ? 1 : 0);
@@ -546,32 +594,46 @@ describe('base `unsure` reads the place before the write', () => {
 });
 
 describe('a refusal of the first pass is no refusal of a repeat', () => {
-  it.each<[string, (world: World, one: Window) => Promise<unknown>, string, boolean]>([
+  interface FailedWriteCase {
+    arrange: (world: World, one: Window) => Promise<unknown>;
+    code: string;
+    written: boolean;
+  }
+
+  it.each<[string, FailedWriteCase]>([
     [
       'the contracts cannot be written',
-      async (_, one) => one.storage.break('writeText', CONTRACTS_PATH_X),
-      'io',
-      false,
+      {
+        arrange: async (_, one) => one.storage.break('writeText', CONTRACTS_PATH_X),
+        code: 'io',
+        written: false,
+      },
     ],
     [
       'project.json cannot be read',
-      async (world) => world.put('project.json', '{oops'),
-      'manifest_unreadable',
-      false,
+      {
+        arrange: async (world) => world.put('project.json', '{oops'),
+        code: 'manifest_unreadable',
+        written: false,
+      },
     ],
     [
       'project.json cannot be written',
-      async (_, one) => one.storage.break('writeText', 'project.json'),
-      'io',
-      true,
+      {
+        arrange: async (_, one) => one.storage.break('writeText', 'project.json'),
+        code: 'io',
+        written: true,
+      },
     ],
     [
       'x.json is of Z',
-      (world) => world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_Z.id, 'z'))),
-      'schema_mismatch',
-      false,
+      {
+        arrange: (world) => world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_Z.id, 'z'))),
+        code: 'schema_mismatch',
+        written: false,
+      },
     ],
-  ])('%s', async (_label, arrange, code, written) => {
+  ])('%s', async (_label, { arrange, code, written }) => {
     for (const act of [
       (one: Window) => one.contracts(SCHEMA_X.id, '/edit'),
       (one: Window) => one.startOver(SCHEMA_X.id, CONTRACTS_PATH_X),

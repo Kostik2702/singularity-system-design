@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-835, FR-9, FR-13, FR-15, FR-22 (tester): what every answer of the storage says of the schemas that were taken out
-// of the project, in memory and in a real folder. S-14, S-17, S-20, S-21 and S-23 at the level of the storage; the
-// screens of the same scenarios are in tests/editor/stale-project/gone-*.test.tsx.
+// What every storage answer says of schemas taken out of the project, in memory and in a real folder. The screens of
+// the same cases are in tests/editor/stale-project/gone-*.test.tsx.
 import { afterEach, describe, expect, it } from 'vitest';
 import { ACTS, createScene, cleanup as cleanupScene } from '@tests/storage/foreign-project/support';
 import {
@@ -127,7 +126,7 @@ describe.each(KINDS)('S-14 every write names the lost schemas: %s', (kind) => {
   });
 });
 
-/** What another program did to Y, whose own schema is on the disk or cannot be judged (S-17). */
+/** What another program did to Y, whose own schema is on the disk or cannot be judged. */
 const KEPT: Record<
   string,
   { does: (world: World, one: Window) => Promise<unknown>; back?: boolean }
@@ -176,6 +175,12 @@ const KEPT: Record<
   'nothing at all': { does: async () => undefined },
 };
 
+async function sheetOf(world: World): Promise<string | null> {
+  const isThere = await world.has(SCHEMA_Y.file);
+
+  return isThere ? world.get(SCHEMA_Y.file) : null;
+}
+
 describe.each(KINDS)('S-17 what is on the disk or cannot be judged is not lost: %s', (kind) => {
   it.each(Object.keys(KEPT))('%s', async (label) => {
     const { does, back } = KEPT[label]!;
@@ -183,7 +188,7 @@ describe.each(KINDS)('S-17 what is on the disk or cannot be judged is not lost: 
     const one = await world.open();
 
     await does(world, one);
-    const file = (await world.has(SCHEMA_Y.file)) ? await world.get(SCHEMA_Y.file) : null;
+    const file = await sheetOf(world);
     // the refusal to open, where there is one, does not say it either
     const opened = said(await one.load(SCHEMA_Y.id));
 
@@ -195,7 +200,9 @@ describe.each(KINDS)('S-17 what is on the disk or cannot be judged is not lost: 
     expect(goneIn(answer)).toBeUndefined();
     expect(answer.restored).toEqual(back ? [SCHEMA_Y.id] : undefined);
     expect(await world.fileOf(SCHEMA_Y.id)).toBe(SCHEMA_Y.file);
-    expect((await world.has(SCHEMA_Y.file)) ? await world.get(SCHEMA_Y.file) : null).toBe(file);
+    const sheet = await sheetOf(world);
+
+    expect(sheet).toBe(file);
   });
 
   it.each(['is damaged', 'is cut in the middle of a write', 'cannot be read'])(
@@ -277,7 +284,7 @@ describe.each(KINDS)('S-20 the refusal says that the schema was removed: %s', (k
 
     expect(opened).toMatchObject({ ok: false, error: { isRemoved: true } });
     expect(goneIn(opened)).toEqual(idsOf(SCHEMA_Y, SCHEMA_V));
-    // FR-9: one reading, the one SSD-799 brought
+    // one reading of project.json serves the whole action
     expect(manifestReads(one)).toBe(1);
     const renamed = said(await one.rename(SCHEMA_Y.id, 'Новая'));
 
@@ -425,7 +432,7 @@ describe.each(KINDS)(
   },
 );
 
-// `constructor` and `__proto__` are refused by the format of project.json itself (SSD-201)
+// `constructor` and `__proto__` are refused by the format of project.json itself
 describe('ids that are names of Object or have a quote in them', () => {
   it.each(['toString', 'hasOwnProperty', 'a"]b', "it's"])('%s', async (id) => {
     const odd: Seed = { id, name: 'Odd', file: 'schemas/odd.json' };
