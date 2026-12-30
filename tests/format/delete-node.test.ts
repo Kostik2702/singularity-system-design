@@ -1,6 +1,5 @@
 // @vitest-environment node
-// П6 «удаление узла убирает его связи и его раскладку» (docs/test-plan.md §5) и контракт ошибок
-// операций над схемой (src/model/ops: ModelError.code).
+// removing a node takes its links and their layout with it, plus the error codes of the schema operations
 import { createDraft, finishDraft, produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import type { ModelOpErrorCode } from '@/common/types/model/operation-error';
@@ -28,7 +27,7 @@ function ids(items: readonly { id: string }[]) {
   return items.map((item) => item.id);
 }
 
-/** Нет ни одной ссылки в никуда: концы связей, ключи раскладки. */
+/** no reference leads nowhere: ends of links and keys of the layout */
 function expectConsistent(schema: SchemaFile): void {
   const nodeIds = new Set(ids(schema.nodes));
   const edgeIds = new Set(ids(schema.edges));
@@ -396,7 +395,7 @@ describe('Операции: коды ошибок публичного конт�
     const text = serializeSchema(after);
 
     expect(ajvText('schema', text).valid).toBe(true);
-    expect(serializeSchema(mustParseSchema(text))).toBe(text); // круг записи без потерь
+    expect(serializeSchema(mustParseSchema(text))).toBe(text);
     expect(selfLoopEdgeIds(text)).toEqual(['e_new']);
   });
 
@@ -409,7 +408,7 @@ describe('Операции: коды ошибок публичного конт�
     expect(codeOf(() => loop('e_ws', 'n_ui'))).toBe('duplicate_id');
     expect(codeOf(() => loop('', 'n_ui'))).toBe('invalid_id');
     expect(codeOf(() => loop('__proto__', 'n_ui'))).toBe('invalid_id');
-    expect(codeOf(() => loop('n_ui', 'n_ui'))).toBe('duplicate_id'); // id связи не может совпасть с id узла
+    expect(codeOf(() => loop('n_ui', 'n_ui'))).toBe('duplicate_id'); // a link id cannot repeat a node id
     expect(codeOf(() => loop('e_new', 'n_ghost'))).toBe('unknown_node');
     const before = schema();
     const draft = createDraft(before);
@@ -419,26 +418,26 @@ describe('Операции: коды ошибок публичного конт�
     ).toThrow(ModelError);
     expect(serializeSchema(finishDraft(draft))).toBe(
       readFixture('good', 'chat-overview.schema.json'),
-    ); // «сироты» не появилось
+    ); // no orphan appeared
   });
 
   it('T9.3: удаление узла убирает его связь с самим собой вместе с раскладкой; чужие остаются', () => {
     const loopSchema = () => mustParseSchema(readFixture('good', 'self-loop.schema.json'));
 
     expect(ids(loopSchema().edges)).toEqual(['e_retry', 'e_pull']);
-    // n_queue: уходит e_pull, петля n_worker остаётся
+    // removing n_queue takes e_pull and leaves the loop on n_worker
     const keepLoop = produce(loopSchema(), (editedDraft) => removeNodes(editedDraft, ['n_queue']));
 
     expect(ids(keepLoop.edges)).toEqual(['e_retry']);
     expectConsistent(keepLoop);
-    // n_worker: уходят обе (петля и e_pull), раскладка обеих тоже
+    // removing n_worker takes the loop and e_pull, with the layout of both
     const noEdges = produce(loopSchema(), (editedDraft) => removeNodes(editedDraft, ['n_worker']));
 
     expect(noEdges.edges).toEqual([]);
     expect(ids(noEdges.nodes)).toEqual(['n_queue']);
     expectConsistent(noEdges);
     expect(Object.keys(noEdges.layout.edges)).toEqual([]);
-    // removeEdges убирает только петлю
+    // removeEdges takes the loop only
     const noLoop = produce(loopSchema(), (editedDraft) => removeEdges(editedDraft, ['e_retry']));
 
     expect(ids(noLoop.edges)).toEqual(['e_pull']);

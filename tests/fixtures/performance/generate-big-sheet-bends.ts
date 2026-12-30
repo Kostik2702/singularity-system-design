@@ -1,9 +1,5 @@
-// Генератор эталона `big-500-700-bends.schema.json`: та же схема, что `big-500-700.schema.json`
-// (500 узлов, 700 связей, сетка 25x20), но у каждой второй связи (k чётное, 350 из 700) ручные изломы
-// `layout.edges[id].waypoints`, по 2, 3 или 4 (число = 2 + (k/2) % 3). Случайности нет: файл целиком
-// определяется индексом связи, повторный запуск даёт тот же файл побайтно.
-// Запуск: npx tsx tests/fixtures/performance/generate-big-sheet-bends.ts && npx prettier --write tests/fixtures/performance
-// Ничего не импортирует из src: эталон описывает формат проекта (docs/format), а не вывод кода продукта.
+// The big-500-700 sheet with bends on every second link; written by hand-made rules, nothing from src.
+// Run: npx tsx tests/fixtures/performance/generate-big-sheet-bends.ts, then prettier --write tests/fixtures/performance
 import { writeFileSync } from 'node:fs';
 
 const COLUMNS = 25;
@@ -16,7 +12,7 @@ const NODE_WIDTH = 184;
 const NODE_HEIGHT = 64;
 const ORIGIN_X = 72;
 const ORIGIN_Y = 96;
-/** Отступ излома от прямой между ручками узлов, чередуется по знаку: ломаная идёт зигзагом. */
+/** how far a bend leaves the straight line between the handles; the sign alternates, so the line zigzags */
 const SWING = 24;
 
 const nodeTypes = ['service', 'client', 'database', 'cache', 'queue', 'gateway', 'external'];
@@ -39,7 +35,7 @@ const nodes = Array.from({ length: NODES }, (_, i) => ({
   name: `Node ${pad(i)}`,
 }));
 
-// Связи те же и в том же порядке, что у big-500-700: по строке (i -> i+1), затем по столбцу (i -> i+COLS).
+// the same links in the same order as in big-500-700: along the rows first, then along the columns
 const pairs: Array<[number, number]> = [];
 
 for (let i = 0; i < NODES; i++) {
@@ -52,15 +48,48 @@ for (let i = 0; i + COLUMNS < NODES && pairs.length < EDGES; i++) {
   pairs.push([i, i + COLUMNS]);
 }
 
-const edges = pairs.map(([from, to], position) => ({
-  id: `e_${pad(position)}`,
-  type: edgeTypes[position % edgeTypes.length],
-  from: { node: `n_${pad(from)}` },
-  to: { node: `n_${pad(to)}` },
-  ...(position % 5 === 0 ? { name: `Link ${pad(position)}` } : {}),
-}));
+function edgeAt([from, to]: (typeof pairs)[number], position: number) {
+  const edge = {
+    id: `e_${pad(position)}`,
+    type: edgeTypes[position % edgeTypes.length],
+    from: { node: `n_${pad(from)}` },
+    to: { node: `n_${pad(to)}` },
+  };
 
-/** Изломы на прямой от ручки до ручки (по строке — правая к левой, по столбцу — нижняя к верхней). */
+  if (position % 5 === 0) {
+    return { ...edge, name: `Link ${pad(position)}` };
+  }
+
+  return edge;
+}
+
+const edges = pairs.map(edgeAt);
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface Bend {
+  ratio: number;
+  swing: number;
+}
+
+function alongRow(from: Point, to: Point, { ratio, swing }: Bend): Point {
+  return {
+    x: Math.round(from.x + NODE_WIDTH + (to.x - from.x - NODE_WIDTH) * ratio),
+    y: from.y + NODE_HEIGHT / 2 + swing,
+  };
+}
+
+function alongColumn(from: Point, to: Point, { ratio, swing }: Bend): Point {
+  return {
+    x: from.x + NODE_WIDTH / 2 + swing,
+    y: Math.round(from.y + NODE_HEIGHT + (to.y - from.y - NODE_HEIGHT) * ratio),
+  };
+}
+
+/** bends lie on the straight line from handle to handle: right to left side in a row, bottom to top side in a column */
 function bends(position: number): Array<{ x: number; y: number }> {
   if (position % 2 !== 0) {
     return [];
@@ -70,7 +99,7 @@ function bends(position: number): Array<{ x: number; y: number }> {
   const [first, second] = pairs[position]!;
   const from = corner(first);
   const to = corner(second);
-  const horizontal = second === first + 1;
+  const isHorizontal = second === first + 1;
   const points: Array<{ x: number; y: number }> = [];
 
   for (let step = 1; step <= count; step++) {
@@ -78,15 +107,7 @@ function bends(position: number): Array<{ x: number; y: number }> {
     const swing = step % 2 === 1 ? -SWING : SWING;
 
     points.push(
-      horizontal
-        ? {
-            x: Math.round(from.x + NODE_WIDTH + (to.x - from.x - NODE_WIDTH) * ratio),
-            y: from.y + NODE_HEIGHT / 2 + swing,
-          }
-        : {
-            x: from.x + NODE_WIDTH / 2 + swing,
-            y: Math.round(from.y + NODE_HEIGHT + (to.y - from.y - NODE_HEIGHT) * ratio),
-          },
+      isHorizontal ? alongRow(from, to, { ratio, swing }) : alongColumn(from, to, { ratio, swing }),
     );
   }
 

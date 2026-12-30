@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Реестр типов PoC по спецификации §7 (опора для П3: что считается «известным», а что нет).
+// the registry of node and link types of the PoC, see docs/concept-and-poc-plan.md
 import { describe, expect, it } from 'vitest';
 import {
   EDGE_TYPES,
@@ -13,7 +13,7 @@ import {
 } from '@/model/registry';
 import { at, mustParseSchema, readFixture } from './support';
 
-// §7: «Узлы: Client, Service, Database, Cache, Queue, Gateway, External, Note.»
+// the node types as the specification lists them
 const SPEC_NODES: [string, string][] = [
   ['client', 'Client'],
   ['service', 'Service'],
@@ -24,7 +24,7 @@ const SPEC_NODES: [string, string][] = [
   ['external', 'External'],
   ['note', 'Note'],
 ];
-// §7: «Связи: HTTP, WebSocket, gRPC, Async, Data, Generic.»
+// the link types as the specification lists them
 const SPEC_EDGES: [string, string][] = [
   ['http', 'HTTP'],
   ['websocket', 'WebSocket'],

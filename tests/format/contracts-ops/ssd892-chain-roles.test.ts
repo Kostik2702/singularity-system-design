@@ -1,5 +1,5 @@
-// SSD-892 (tester): S-2, S-4 (model level) and S-6 of the ticket. Expectations are typed from the scenarios by hand.
-// e1 is `o -> q`: `forward` publishes, `backward` reads. e2 is `q -> b`: `forward` reads, `backward` publishes.
+// Expectations are typed by hand. e1 is `o -> q`: forward publishes, backward reads. e2 is `q -> b`: forward reads,
+// backward publishes.
 import { describe, expect, it } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaGraph } from '@/common/types/model/contracts/selection';
@@ -38,23 +38,28 @@ function record(edge: 'e1' | 'e2' | 'e3', [role, name, content, channel, extra]:
   // on `e1` the publisher writes forward, on the other edges backward
   const forwardRole: Role = edge === 'e1' ? 'pub' : 'read';
 
-  return {
+  const sent: Raw = {
     id: `m${sequenceNumber++}`,
     form: 'async',
     name,
     direction: role === forwardRole ? 'forward' : 'backward',
     description: content,
-    ...(channel === undefined ? {} : { channel }),
-    ...extra,
   };
+
+  if (channel !== undefined) {
+    sent['channel'] = channel;
+  }
+
+  return { ...sent, ...extra };
 }
 
-function run(
-  first: MessageRow[],
-  second: MessageRow[],
-  third: MessageRow[] = [],
-  schemaGraph: SchemaGraph = graph,
-) {
+interface Rows {
+  first: MessageRow[];
+  second: MessageRow[];
+  third?: MessageRow[];
+}
+
+function run({ first, second, third = [] }: Rows, schemaGraph: SchemaGraph = graph) {
   return chainMessages(
     schemaGraph,
     {
@@ -75,116 +80,138 @@ const PUBLISH = 'pub' as const;
 const READ = 'read' as const;
 
 describe('SSD-892 S-2: a key counts once, in any roles', () => {
-  const rows: [string, MessageRow[], MessageRow[], number][] = [
-    ['r01 read/read', [[READ, 'M', labelX]], [[READ, 'M', labelY]], 1],
-    ['r02 publish/read', [[PUBLISH, 'M', labelX]], [[READ, 'M', labelY]], 1],
+  const rows: [string, { first: MessageRow[]; second: MessageRow[]; count: number }][] = [
+    ['r01 read/read', { first: [[READ, 'M', labelX]], second: [[READ, 'M', labelY]], count: 1 }],
+    [
+      'r02 publish/read',
+      { first: [[PUBLISH, 'M', labelX]], second: [[READ, 'M', labelY]], count: 1 },
+    ],
     [
       'r03 two channels both differ',
-      [
-        [PUBLISH, 'M', labelX, 'a'],
-        [PUBLISH, 'M', labelX, 'b'],
-      ],
-      [
-        [PUBLISH, 'M', labelY, 'a'],
-        [PUBLISH, 'M', labelY, 'b'],
-      ],
-      2,
+      {
+        first: [
+          [PUBLISH, 'M', labelX, 'a'],
+          [PUBLISH, 'M', labelX, 'b'],
+        ],
+        second: [
+          [PUBLISH, 'M', labelY, 'a'],
+          [PUBLISH, 'M', labelY, 'b'],
+        ],
+        count: 2,
+      },
     ],
     [
       'r04 two channels one differs',
-      [
-        [PUBLISH, 'M', labelX, 'a'],
-        [PUBLISH, 'M', labelX, 'b'],
-      ],
-      [
-        [PUBLISH, 'M', labelY, 'a'],
-        [PUBLISH, 'M', labelX, 'b'],
-      ],
-      1,
+      {
+        first: [
+          [PUBLISH, 'M', labelX, 'a'],
+          [PUBLISH, 'M', labelX, 'b'],
+        ],
+        second: [
+          [PUBLISH, 'M', labelY, 'a'],
+          [PUBLISH, 'M', labelX, 'b'],
+        ],
+        count: 1,
+      },
     ],
     [
       'r05 publishes and reads on both',
-      [
-        [PUBLISH, 'M', labelX],
-        [READ, 'M', labelX],
-      ],
-      [
-        [PUBLISH, 'M', labelY],
-        [READ, 'M', labelY],
-      ],
-      1,
+      {
+        first: [
+          [PUBLISH, 'M', labelX],
+          [READ, 'M', labelX],
+        ],
+        second: [
+          [PUBLISH, 'M', labelY],
+          [READ, 'M', labelY],
+        ],
+        count: 1,
+      },
     ],
     [
       'r06 second edge reads differently',
-      [[PUBLISH, 'M', labelX]],
-      [
-        [PUBLISH, 'M', labelX],
-        [READ, 'M', labelY],
-      ],
-      1,
+      {
+        first: [[PUBLISH, 'M', labelX]],
+        second: [
+          [PUBLISH, 'M', labelX],
+          [READ, 'M', labelY],
+        ],
+        count: 1,
+      },
     ],
     [
       'r07 first edge reads differently',
-      [
-        [PUBLISH, 'M', labelX],
-        [READ, 'M', labelY],
-      ],
-      [[PUBLISH, 'M', labelX]],
-      1,
+      {
+        first: [
+          [PUBLISH, 'M', labelX],
+          [READ, 'M', labelY],
+        ],
+        second: [[PUBLISH, 'M', labelX]],
+        count: 1,
+      },
     ],
     [
       'r08 repeat',
-      [
-        [PUBLISH, 'M', labelX],
-        [PUBLISH, 'M', labelY],
-      ],
-      [[PUBLISH, 'M', labelX]],
-      0,
+      {
+        first: [
+          [PUBLISH, 'M', labelX],
+          [PUBLISH, 'M', labelY],
+        ],
+        second: [[PUBLISH, 'M', labelX]],
+        count: 0,
+      },
     ],
     [
       'r09 separators',
-      [
-        [PUBLISH, 'b:c', labelX, 'a'],
-        [PUBLISH, 'c', labelX, 'a:b'],
-      ],
-      [
-        [PUBLISH, 'b:c', labelY, 'a'],
-        [PUBLISH, 'c', labelY, 'a:b'],
-      ],
-      2,
+      {
+        first: [
+          [PUBLISH, 'b:c', labelX, 'a'],
+          [PUBLISH, 'c', labelX, 'a:b'],
+        ],
+        second: [
+          [PUBLISH, 'b:c', labelY, 'a'],
+          [PUBLISH, 'c', labelY, 'a:b'],
+        ],
+        count: 2,
+      },
     ],
     [
       'r10 __proto__ / constructor',
-      [
-        [PUBLISH, '__proto__', labelX],
-        [PUBLISH, 'constructor', labelX],
-      ],
-      [
-        [PUBLISH, '__proto__', labelY],
-        [PUBLISH, 'constructor', labelY],
-      ],
-      2,
+      {
+        first: [
+          [PUBLISH, '__proto__', labelX],
+          [PUBLISH, 'constructor', labelX],
+        ],
+        second: [
+          [PUBLISH, '__proto__', labelY],
+          [PUBLISH, 'constructor', labelY],
+        ],
+        count: 2,
+      },
     ],
   ];
 
-  it.each(rows)('%s', (_, first, second, count) => {
-    expect(run(first, second).conflicts).toBe(count);
-    expect(run(second, first).conflicts).toBe(count); // swapped contents: the same count
+  it.each(rows)('%s', (_label, { first, second, count }) => {
+    expect(run({ first, second }).conflicts).toBe(count);
+    expect(run({ first: second, second: first }).conflicts).toBe(count); // swapped contents: the same count
   });
   it('three different contents on one key still count once', () => {
     expect(
-      run(
-        [
+      run({
+        first: [
           [PUBLISH, 'M', labelX],
           [READ, 'M', labelZ],
         ],
-        [[PUBLISH, 'M', labelY]],
-      ).conflicts,
+        second: [[PUBLISH, 'M', labelY]],
+      }).conflicts,
     ).toBe(1);
   });
   it('__proto__ as a channel', () => {
     expect(
-      run([[PUBLISH, 'M', labelX, '__proto__']], [[PUBLISH, 'M', labelY, '__proto__']]).conflicts,
+      run({
+        first: [[PUBLISH, 'M', labelX, '__proto__']],
+        second: [[PUBLISH, 'M', labelY, '__proto__']],
+      }).conflicts,
     ).toBe(1);
   });
   it('other separators do not glue keys together', () => {
@@ -194,74 +221,85 @@ describe('SSD-892 S-2: a key counts once, in any roles', () => {
         [PUBLISH, 'c', labelY, `a${separator}b`],
       ];
 
-      expect(run(first, first).conflicts, JSON.stringify(separator)).toBe(0);
+      expect(run({ first, second: first }).conflicts, JSON.stringify(separator)).toBe(0);
     }
   });
 });
 
 describe('SSD-892 S-4 (model): no false difference', () => {
   const field = (id: string) => ({ payload: [{ id, name: 'orderId', type: 'string' }] });
-  const rows: [string, MessageRow[], MessageRow[], MessageRow[]][] = [
+  const rows: [string, { first: MessageRow[]; second: MessageRow[]; third: MessageRow[] }][] = [
     [
       'field ids differ',
-      [[PUBLISH, 'M', labelX, undefined, field('p1')]],
-      [[PUBLISH, 'M', labelX, undefined, field('p9')]],
-      [],
+      {
+        first: [[PUBLISH, 'M', labelX, undefined, field('p1')]],
+        second: [[PUBLISH, 'M', labelX, undefined, field('p9')]],
+        third: [],
+      },
     ],
     [
       'responsibility differs',
-      [[PUBLISH, 'M', labelX, undefined, { responsibility: { from: 'a' } }]],
-      [[PUBLISH, 'M', labelX, undefined, { responsibility: { to: 'b' } }]],
-      [],
+      {
+        first: [[PUBLISH, 'M', labelX, undefined, { responsibility: { from: 'a' } }]],
+        second: [[PUBLISH, 'M', labelX, undefined, { responsibility: { to: 'b' } }]],
+        third: [],
+      },
     ],
-    ['different channels', [[PUBLISH, 'M', labelX, 'a']], [[PUBLISH, 'M', labelY, 'b']], []],
+    [
+      'different channels',
+      { first: [[PUBLISH, 'M', labelX, 'a']], second: [[PUBLISH, 'M', labelY, 'b']], third: [] },
+    ],
     [
       'channel differs by a space',
-      [[PUBLISH, 'M', labelX, 'a']],
-      [[PUBLISH, 'M', labelY, 'a ']],
-      [],
+      { first: [[PUBLISH, 'M', labelX, 'a']], second: [[PUBLISH, 'M', labelY, 'a ']], third: [] },
     ],
     [
       'only on the first edge',
-      [
-        [PUBLISH, 'M', labelX],
-        [READ, 'M', labelY],
-      ],
-      [],
-      [],
+      {
+        first: [
+          [PUBLISH, 'M', labelX],
+          [READ, 'M', labelY],
+        ],
+        second: [],
+        third: [],
+      },
     ],
     [
       'unnamed and blank names',
-      [
-        [PUBLISH, '', labelX],
-        [PUBLISH, '   ', labelX],
-      ],
-      [
-        [PUBLISH, '', labelY],
-        [PUBLISH, '   ', labelY],
-      ],
-      [],
+      {
+        first: [
+          [PUBLISH, '', labelX],
+          [PUBLISH, '   ', labelX],
+        ],
+        second: [
+          [PUBLISH, '', labelY],
+          [PUBLISH, '   ', labelY],
+        ],
+        third: [],
+      },
     ],
     [
       'third edge differs',
-      [[PUBLISH, 'M', labelX]],
-      [[PUBLISH, 'M', labelX]],
-      [[PUBLISH, 'M', labelY]],
+      {
+        first: [[PUBLISH, 'M', labelX]],
+        second: [[PUBLISH, 'M', labelX]],
+        third: [[PUBLISH, 'M', labelY]],
+      },
     ],
-    ['second edge empty', [[PUBLISH, 'M', labelX]], [], []],
+    ['second edge empty', { first: [[PUBLISH, 'M', labelX]], second: [], third: [] }],
   ];
 
-  it.each(rows)('%s', (_, first, second, third) => {
-    expect(run(first, second, third).conflicts).toBe(0);
+  it.each(rows)('%s', (_label, { first, second, third }) => {
+    expect(run({ first, second, third }).conflicts).toBe(0);
   });
   it('control: the same pair with real different payload is counted', () => {
     const other = { payload: [{ id: 'p1', name: 'orderId', type: 'integer' }] };
 
     expect(
-      run(
-        [[PUBLISH, 'M', labelX, undefined, field('p1')]],
-        [[PUBLISH, 'M', labelX, undefined, other]],
-      ).conflicts,
+      run({
+        first: [[PUBLISH, 'M', labelX, undefined, field('p1')]],
+        second: [[PUBLISH, 'M', labelX, undefined, other]],
+      }).conflicts,
     ).toBe(1);
   });
 });
@@ -270,9 +308,11 @@ describe('SSD-892 S-6 and neighbours', () => {
   it('schema edge order changes nothing; a difference is not an item', () => {
     for (const schemaGraph of [graph, reversed]) {
       const got = run(
-        [[PUBLISH, 'OrderCreated', labelX]],
-        [[PUBLISH, 'OrderCreated', labelY]],
-        [],
+        {
+          first: [[PUBLISH, 'OrderCreated', labelX]],
+          second: [[PUBLISH, 'OrderCreated', labelY]],
+          third: [],
+        },
         schemaGraph,
       );
 
@@ -292,7 +332,7 @@ describe('SSD-892 S-6 and neighbours', () => {
       [PUBLISH, 'a', labelX, 'a'],
       [PUBLISH, 'b', labelY],
     ];
-    const got = run(first, second);
+    const got = run({ first, second });
 
     expect(
       got.items.map((item) => [item.key.name, item.key.channel, item.publisher.edgeId]),

@@ -1,8 +1,6 @@
 // @vitest-environment node
-// SSD-250 (SSD-247 F1): охрана порядка записи элемента массива `schemas` в project.json.
-// Порядок байтов закреплён литералом: id, file, name, затем ВСЕ прочие ключи (и updatedAt среди них) по
-// кодовым единицам UTF-16. Это байты уже записанных файлов; порядок не выводится из
-// PROJECT_SCHEMA_ENTRY_KEYS (там updatedAt четвёртый) — такая замена должна краснеть здесь.
+// Guards the key order of an entry of `schemas` in project.json: id, file, name, then every other key by UTF-16 code
+// units. These are bytes of files already written; updatedAt is not the fourth key.
 import { describe, expect, it } from 'vitest';
 import { serializeProject } from '@/storage/serialization';
 

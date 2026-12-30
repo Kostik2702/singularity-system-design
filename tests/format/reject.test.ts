@@ -1,6 +1,5 @@
 // @vitest-environment node
-// П4 «отклоняются с понятной ошибкой: битый JSON, нет обязательного поля, повтор id, связь на
-// несуществующий узел, версия новее поддерживаемой» (docs/test-plan.md §5).
+// broken JSON, a missing field, a repeated id, a dangling link and a newer version are refused with a clear error
 import { describe, expect, it } from 'vitest';
 import type { FormatErrorCode } from '@/common/types/storage/format-error';
 import { SCHEMA_FORMAT_VERSION } from '@/model';
@@ -9,18 +8,18 @@ import { appErrors, kindOf, listDir, readFixture } from './support';
 
 interface Expectation {
   file: string;
-  /** Допустимые коды; несколько — когда спецификация не различает случаи. */
+  /** several codes where the specification does not tell the cases apart */
   codes: FormatErrorCode[];
-  /** Место в файле в нотации `nodes[1].name` из doc-комментария FormatError.path. */
+  /** the place in the file, in the notation of FormatError.path */
   path?: string;
-  /** Подстроки, которые сообщение обязано назвать (поле, id, версию). */
+  /** what the message must name: the field, the id, the version */
   mentions: string[];
 }
 
 const MISSING_OR_SHAPE: FormatErrorCode[] = ['invalid_shape', 'missing_version'];
 
 const BAD: Expectation[] = [
-  // нет обязательного поля / неверная форма
+  // a missing required field or a wrong shape
   { file: 'not-object.schema.json', codes: ['invalid_shape'], mentions: [] },
   {
     file: 'missing-format-version.schema.json',
@@ -107,15 +106,15 @@ const BAD: Expectation[] = [
     path: 'layout.edges.e_ws.waypoints',
     mentions: ['waypoints'],
   },
-  // повтор id
+  // repeated id
   { file: 'duplicate-node-id.schema.json', codes: ['duplicate_id'], mentions: ['n_ui'] },
   { file: 'duplicate-edge-id.schema.json', codes: ['duplicate_id'], mentions: ['e_ws'] },
-  // принцип 6: id уникальны в пределах проекта — узел и связь не делят один id
+  // ids are unique across the project: a node and a link cannot share one
   { file: 'node-edge-id-collision.schema.json', codes: ['duplicate_id'], mentions: ['n_ui'] },
-  // связь на несуществующий узел
+  // a link to a missing node
   { file: 'dangling-edge-from.schema.json', codes: ['dangling_edge'], mentions: ['n_ghost'] },
   { file: 'dangling-edge-to.schema.json', codes: ['dangling_edge'], mentions: ['n_ghost'] },
-  // решение лида 2026-12-06: ключ `__proto__` отклоняется, а не сохраняется
+  // the key __proto__ is refused, not kept
   {
     file: 'reserved-key-proto.schema.json',
     codes: ['reserved_key'],
@@ -128,7 +127,7 @@ const BAD: Expectation[] = [
     path: 'schemas[0].__proto__',
     mentions: ['__proto__'],
   },
-  // решение владельца (SSD-190): id `constructor` и `prototype` зарезервированы наравне с `__proto__`
+  // constructor and prototype are reserved ids just as __proto__ is
   {
     file: 'reserved-id-constructor.schema.json',
     codes: ['reserved_id'],
@@ -141,17 +140,16 @@ const BAD: Expectation[] = [
     path: 'edges[0].id',
     mentions: ['prototype'],
   },
-  // версия новее: отдельный код и обе версии в сообщении
+  // a newer version has its own code and names both versions
   {
     file: 'format-version-newer.schema.json',
     codes: ['newer_version'],
     mentions: [String(SCHEMA_FORMAT_VERSION + 1), String(SCHEMA_FORMAT_VERSION)],
   },
-  // битый JSON
+  // broken JSON
   { file: 'truncated.schema.txt', codes: ['invalid_json'], mentions: [] },
   { file: 'trailing-comma.schema.txt', codes: ['invalid_json'], mentions: [] },
   { file: 'empty.schema.txt', codes: ['invalid_json'], mentions: [] },
-  // project.json
   { file: 'truncated.project.txt', codes: ['invalid_json'], mentions: [] },
   {
     file: 'missing-schemas.project.json',

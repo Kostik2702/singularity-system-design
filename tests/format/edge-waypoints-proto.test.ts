@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-175 + SSD-190: ключи и id из Object.prototype в layout.edges и вокруг; оракул — текст, написанный руками.
-// Зарезервированы только __proto__, constructor и prototype как id (reserved_id); остальные имена Object.prototype — обычные id,
-// а как имена незнакомых полей записи раскладки связи constructor и прочие проходят круг байт в байт.
+// Keys and ids from Object.prototype in layout.edges and around it, against text written by hand. Only __proto__,
+// constructor and prototype are reserved as ids; as unknown field names they all round-trip.
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import { setEdgeWaypoints } from '@/model/ops';
@@ -150,7 +149,7 @@ describe('SSD-175: ключи из Object.prototype', () => {
 
   it('setEdgeWaypoints на связи без записи (id hasOwnProperty): создаёт собственную запись, прототип чист', () => {
     const base = parse();
-    // убираем запись у связи 'hasOwnProperty' из layout
+    // drops the layout entry of the link 'hasOwnProperty'
     const noEntry = produce(base, (draft) => {
       delete draft.layout.edges['hasOwnProperty'];
     });
@@ -169,7 +168,7 @@ describe('SSD-175: ключи из Object.prototype', () => {
 
     expect(out.layout.edges.hasOwnProperty).toEqual({ waypoints: [{ x: 3, y: 4 }] });
     expect(({} as Record<string, unknown>)['waypoints']).toBeUndefined();
-    // второй круг
+    // second round
     expect(serializeSchema(parseOk(serializeSchema(made)))).toBe(serializeSchema(made));
   });
 
@@ -275,7 +274,7 @@ describe('SSD-175: числа и юникод в изломах и незнак�
   });
 
   it('юникод в ключах и значениях незнакомых полей: одиночный суррогат, управляющие, U+2028, эмодзи', () => {
-    // порядок вставки = ожидаемый порядок по кодовым единицам
+    // the insertion order is the expected order by code units
     const extra: Record<string, unknown> = {};
 
     for (const key of [

@@ -1,6 +1,6 @@
-// Генератор эталона `big-500-700.schema.json`: 500 узлов, 700 связей, сетка 25x20.
-// Запуск: npx tsx tests/fixtures/performance/generate-big-sheet.ts && npx prettier --write tests/fixtures/performance
-// Ничего не импортирует из src: эталон описывает формат проекта (docs/format), а не вывод кода продукта.
+// Writes the reference big-500-700.schema.json. Nothing from src: the reference describes the saved format, not the
+// output of the product code.
+// Run: npx tsx tests/fixtures/performance/generate-big-sheet.ts && npx prettier --write tests/fixtures/performance
 import { writeFileSync } from 'node:fs';
 
 const COLUMNS = 25;
@@ -23,7 +23,7 @@ const nodes = Array.from({ length: NODES }, (_, i) => ({
   name: `Node ${pad(i)}`,
 }));
 
-// Связи: сначала по строке (i -> i+1, 480 штук), затем по столбцу (i -> i+COLS), всего EDGES.
+// links along the rows first, then along the columns, EDGES in all
 const pairs: Array<[number, number]> = [];
 
 for (let i = 0; i < NODES; i++) {
@@ -36,13 +36,22 @@ for (let i = 0; i + COLUMNS < NODES && pairs.length < EDGES; i++) {
   pairs.push([i, i + COLUMNS]);
 }
 
-const edges = pairs.map(([from, to], index) => ({
-  id: `e_${pad(index)}`,
-  type: edgeTypes[index % edgeTypes.length],
-  from: { node: `n_${pad(from)}` },
-  to: { node: `n_${pad(to)}` },
-  ...(index % 5 === 0 ? { name: `Link ${pad(index)}` } : {}),
-}));
+function edgeAt([from, to]: (typeof pairs)[number], index: number) {
+  const edge = {
+    id: `e_${pad(index)}`,
+    type: edgeTypes[index % edgeTypes.length],
+    from: { node: `n_${pad(from)}` },
+    to: { node: `n_${pad(to)}` },
+  };
+
+  if (index % 5 === 0) {
+    return { ...edge, name: `Link ${pad(index)}` };
+  }
+
+  return edge;
+}
+
+const edges = pairs.map(edgeAt);
 
 const layout = {
   nodes: Object.fromEntries(

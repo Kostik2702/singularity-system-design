@@ -1,7 +1,5 @@
 // @vitest-environment node
-// П5 «каждый эталонный файл проходит и Zod, и JSON Schema; каждый заведомо плохой файл не проходит
-// обе проверки» (docs/test-plan.md §5; §3 п.3). Два способа независимы: разбор приложения
-// (src/storage/serialization) и Ajv по schema/*.schema.json.
+// every good reference file passes both Zod and Ajv with schema/*.schema.json, every bad one fails both
 import { describe, expect, it } from 'vitest';
 import { serializeProject, serializeSchema } from '@/storage/serialization';
 import {
@@ -86,18 +84,14 @@ describe('П5: заведомо плохие файлы, выразимые в J
 });
 
 describe('П5: дефекты, которые JSON Schema выразить не может', () => {
-  // Повтор id, ссылка связи на несуществующий узел и общий id узла и связи — это ограничения между
-  // элементами. В JSON Schema нет способа сказать «значения поля уникальны в массиве» или «значение
-  // есть среди id другого массива». Поэтому такие файлы валидны для Ajv; их отклоняет только
-  // приложение. Они НЕ входят в число «отклонены обоими способами».
-  // Так же с ключом `__proto__` (решение лида 2026-12-06): JSON Schema не умеет запретить имя ключа,
-  // additionalProperties пропускает любое, поэтому Ajv принимает такой файл, а приложение — reserved_key.
+  // JSON Schema cannot say that ids are unique or refer to another list, nor forbid the key __proto__.
+  // Ajv accepts such files and only the app refuses them, so they are not counted as refused by both.
   it('набор не пуст', () => {
     expect(BAD_APP_ONLY.length).toBeGreaterThanOrEqual(5);
   });
 
   it('ключ __proto__: Ajv пропускает собственное свойство, приложение отвергает с reserved_key', () => {
-    // JSON.parse создаёт собственное свойство "__proto__": для Ajv это обычное лишнее поле.
+    // JSON.parse makes "__proto__" an own property, so for Ajv it is an ordinary extra field
     for (const name of RESERVED_KEY_FILES) {
       const text = readFixture('bad', name);
 
@@ -208,7 +202,7 @@ describe('SSD-89, §6 п.9: связь узла с самим собой доп�
     const text = JSON.stringify(doc);
 
     expect(appParse('schema', text).ok).toBe(false);
-    expect(ajvText('schema', text).valid).toBe(true); // ссылки между полями JSON Schema не выражает
+    expect(ajvText('schema', text).valid).toBe(true); // JSON Schema cannot express references between fields
   });
 
   it('среди заведомо плохих файлов нет файла со связью узла с самим собой', () => {
@@ -218,7 +212,7 @@ describe('SSD-89, §6 п.9: связь узла с самим собой доп�
         try {
           return selfLoopEdgeIds(readFixture('bad', name)).length > 0;
         } catch {
-          return false; // эти файлы — не схемы или не тот разбор: их петли не касаются
+          return false; // these files are not schemas or go to another parser: the loop does not cover them
         }
       });
 

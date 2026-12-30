@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-190: отмена и повтор через хранилище для КАЖДОГО ключа Object.prototype, который допустим как id (модульный тест
-// хранилища берёт только toString и valueOf), плюс обходные пути: ключи props, упаковка истории, removeSelection.
+// Undo and redo through the store for every Object.prototype key that is a legal id, plus the side ways: keys of props,
+// packed history, removeSelection.
 import { describe, expect, it } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
@@ -70,47 +70,51 @@ function toJson(value: unknown) {
   return JSON.stringify(value);
 }
 
+function lifeOfNode(id: string): EditorCommand[] {
+  return [
+    { type: 'addNode', args: { id, type: 'service', name: 'N', position: { x: 10, y: 11 } } },
+    { type: 'addEdge', args: { id: 'ex', type: 'http', from: id, to: 'a' } },
+    { type: 'moveNodes', moves: [{ id, x: 20, y: 21 }] },
+    {
+      type: 'moveNodes',
+      moves: [
+        { id, x: 22, y: 23 },
+        { id: 'a', x: 5, y: 5 },
+      ],
+    },
+    {
+      type: 'updateNode',
+      id,
+      patch: { props: { constructor: 'x', prototype: { y: 1 }, toString: 2 } },
+    },
+    { type: 'updateNode', id, patch: { props: { constructor: 'z' } } },
+    {
+      type: 'setEdgeWaypoints',
+      id: 'ex',
+      waypoints: [
+        { x: 1, y: 1 },
+        { x: 2, y: 2 },
+      ],
+    },
+    { type: 'updateEdge', id: 'ex', patch: { props: { constructor: 1 } } },
+    { type: 'removeSelection', nodes: [id], edges: [] },
+  ];
+}
+
 describe('SSD-190: хранилище, каждый допустимый ключ Object.prototype как id узла и id связи', () => {
   for (const id of [...PROTO_KEYS, ...EXTRA_IDS]) {
     it(`id узла ${toJson(id)}: добавление, перемещения (со склейкой и без), props, изломы связи к нему, removeSelection; отмена до начала и повтор до конца дают те же состояния`, () => {
       const store = fresh();
       const pol = snap();
       const states: string[] = [toJson(stateOf(store))];
-      const cmds: EditorCommand[] = [
-        { type: 'addNode', args: { id, type: 'service', name: 'N', position: { x: 10, y: 11 } } },
-        { type: 'addEdge', args: { id: 'ex', type: 'http', from: id, to: 'a' } },
-        { type: 'moveNodes', moves: [{ id, x: 20, y: 21 }] },
-        {
-          type: 'moveNodes',
-          moves: [
-            { id, x: 22, y: 23 },
-            { id: 'a', x: 5, y: 5 },
-          ],
-        },
-        {
-          type: 'updateNode',
-          id,
-          patch: { props: { constructor: 'x', prototype: { y: 1 }, toString: 2 } },
-        },
-        { type: 'updateNode', id, patch: { props: { constructor: 'z' } } },
-        {
-          type: 'setEdgeWaypoints',
-          id: 'ex',
-          waypoints: [
-            { x: 1, y: 1 },
-            { x: 2, y: 2 },
-          ],
-        },
-        { type: 'updateEdge', id: 'ex', patch: { props: { constructor: 1 } } },
-        { type: 'removeSelection', nodes: [id], edges: [] },
-      ];
+      const cmds = lifeOfNode(id);
 
       for (const command of cmds) {
         run(store, command);
         states.push(toJson(stateOf(store)));
       }
 
-      // после removeSelection узла и его связи нет, записей раскладки тоже
+      // after removeSelection neither the node, its link nor their layout entries remain
       expect(Object.hasOwn(stateOf(store).layout.nodes, id)).toBe(false);
       expect(stateOf(store).edges.map((edge) => edge.id)).toEqual(['e1']);
 
@@ -143,7 +147,7 @@ describe('SSD-190: хранилище, каждый допустимый клю�
       step({ type: 'addEdge', args: { id, type: 'http', from: 'b', to: 'a' } });
       step({ type: 'setEdgeWaypoints', id, waypoints: [{ x: 1, y: 1 }] }, { gesture: 'g1' });
       step({ type: 'setEdgeWaypoints', id, waypoints: [{ x: 2, y: 2 }] }, { gesture: 'g1' });
-      states.splice(-2, 1); // один жест = один шаг истории: промежуточного состояния нет
+      states.splice(-2, 1); // one gesture is one history step, so there is no state in between
       step({ type: 'setEdgeWaypoints', id, waypoints: [] });
       step({ type: 'removeEdges', ids: [id] });
       expect(Object.hasOwn(stateOf(store).layout.edges, id)).toBe(false);
@@ -260,7 +264,7 @@ describe('SSD-190: хранилище, схема из файла, где у id 
 
       file.nodes.push({ id, type: 'service', name: 'N' });
       file.edges.push({ id, type: 'http', from: { node: 'a' }, to: { node: id } } as never);
-      // у узла и связи не может быть общего id: id связи другой, с тем же ключом внутри
+      // a node and a link cannot share an id: the link gets another one with the same key inside
       file.edges[file.edges.length - 1]!.id = `E:${id}`;
       file.edges.push({ id: `${id}#`, type: 'http', from: { node: 'a' }, to: { node: 'b' } });
       const store = createEditorStore(file, { now: () => time });

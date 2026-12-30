@@ -1,19 +1,6 @@
-// Генератор пар фикстур НФТ контрактов (SSD-608, CT-T7a; architecture.md §5.2): файл схемы S с индексом
-// `contractCount` и файл контрактов C в окончательном формате CT-01 (`src/common/types/model/contracts/`), из эталона
-// PERF500 `big-500-700.schema.json`:
-//   PERF500     — эталон без контрактов (S байт в байт как файл эталона, C нет): база сравнения тех же замеров;
-//   PERF500-C   — у каждой из 700 связей индекс 5 и 5 контрактов формы её типа, 10 полей, пример 20 строк;
-//   PERF500-C50 — PERF500-C, но у связи HOT_EDGE 50 контрактов: список из 50 строк переходов NFR-04 (SSD-810), и у
-//                 цепочки e_045 + e_501 пять общих сообщений: пять строк входа в цепочку (SSD-875);
-//   PERF500-C1  — индекс и 5 таких контрактов только у связи HOT_EDGE (NFR-03а);
-//   EDGE200     — связь HOT_EDGE (HTTP): 200 контрактов, у первого («большого») 50 полей тела, 20 ответов и пример
-//                 1000 строк ≥ 100 КБ (NFR-06, NFR-09, объём NFR-10; SSD-613), у остальных обычный размер;
-//   HEAVY1      — связь HOT_EDGE: 500 контрактов по 10 полей, пример 20 строк (неделимая задача записи, SSD-517 F4).
-// C пишется каноническим текстом продукта (порядок ключей форм, отступ 2, LF, перевод строки в конце): тест
-// генератора сверяет его с `serializeContracts`. S — текст эталона со вставленным индексом (последний ключ связи).
-// Детерминирован: зерно у каждой фикстуры своё и фиксировано, ни дат, ни Math.random. Из src ничего не берёт.
-// В git не попадает: файлы пишутся в test-results/ (каталог в .gitignore). Из спеки — buildFixture (в памяти) или
-// writeFixture (файлы). Из командной строки: npx tsx tests/fixtures/performance/generate-contracts.ts [каталог].
+// Generator of the fixture pairs for the contract measurements: schema S with contractCount and contracts file C, made
+// from the PERF500 reference; see docs/contracts/architecture.md.
+// Deterministic: a fixed seed per fixture, no dates, no Math.random, nothing from src.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -31,7 +18,8 @@ function byCodeUnits(left: string, right: string) {
   return 0;
 }
 
-// Путь от файла модуля: под vitest с jsdom `new URL(x, import.meta.url)` разрешается от адреса документа (http:).
+// the path goes from the module file: under vitest with jsdom, new URL(x, import.meta.url) resolves against the
+// document
 const BIG_FILE = join(dirname(fileURLToPath(import.meta.url)), 'big-500-700.schema.json');
 
 export const FIXTURES = [
@@ -44,9 +32,9 @@ export const FIXTURES = [
 ] as const;
 export type FixtureName = (typeof FIXTURES)[number];
 
-/** Связь одиночных фикстур (C1, EDGE200, HEAVY1): первая связь эталона, тип http, «Link 000» n_000 → n_001. */
+/** the link the single-link fixtures give contracts to: the first one of the reference, of type http */
 export const HOT_EDGE = 'e_000';
-/** Id схемы в файлах по умолчанию (как в эталоне); подкладка в приложение подставляет id созданной схемы. */
+/** the schema id of the reference; loading a pair into the app replaces it with the id of the created schema */
 export const DEFAULT_SCHEMA_ID = 'sch_big500';
 export const DEFAULT_OUT_DIR = 'test-results/contracts-nfr';
 
@@ -57,27 +45,25 @@ export const EDGE200_CONTRACTS = 200;
 export const EDGE200_BIG_FIELDS = 50;
 export const EDGE200_BIG_EXAMPLE_LINES = 1000;
 export const EDGE200_BIG_RESPONSES = 20;
-/** Слов в значении строки примера большого контракта: подобрано так, чтобы пример вышел за 100 КБ (NFR-10). */
+/** words per example line of the large contract, picked so that the example passes 100 KB */
 export const EDGE200_BIG_EXAMPLE_TOKENS = 16;
-/** Ответов у обычного контракта HTTP. */
 export const RESPONSES_PER_CONTRACT = 2;
 export const HEAVY1_CONTRACTS = 500;
-/** Контрактов у связи HOT_EDGE в PERF500-C50 (NFR-04: «список связи с 50 контрактами»). */
+/** the list of one link with 50 contracts is one of the measured cases */
 export const LIST50_CONTRACTS = 50;
 
-/** Цепочка NFR-04 (SSD-875): связи через очередь n_046 с общими сообщениями только в PERF500-C50. */
-export const CHAIN_EDGES = ['e_501', 'e_045'] as const; // в очередь (издаёт) и из очереди (читает)
+/** links through the queue n_046 that share messages, in PERF500-C50 only */
+export const CHAIN_EDGES = ['e_501', 'e_045'] as const; // into the queue (publishes) and out of it (reads)
 export const CHAIN_MESSAGES = 5;
 
 type Spec = {
   seed: number;
-  /** Число контрактов связи; 0 — у связи ни контрактов, ни индекса. */
+  /** 0 means the link has neither contracts nor a count */
   count: (edgeId: string) => number;
-  /** Размер k-го контракта связи. */
   size: (edgeId: string, index: number) => Size;
 };
 
-/** Размер контракта; `responses` и `tokens` необязательны (обычный контракт: 2 ответа, 3 слова в строке примера). */
+/** an ordinary contract leaves out responses and tokens */
 type Size = { fields: number; lines: number; responses?: number; tokens?: number };
 
 function usual() {
@@ -86,6 +72,19 @@ function usual() {
 
 function only(count: number) {
   return (edgeId: string) => (edgeId === HOT_EDGE ? count : 0);
+}
+
+function edge200Size(index: number): Size {
+  if (index !== 0) {
+    return usual();
+  }
+
+  return {
+    fields: EDGE200_BIG_FIELDS,
+    lines: EDGE200_BIG_EXAMPLE_LINES,
+    responses: EDGE200_BIG_RESPONSES,
+    tokens: EDGE200_BIG_EXAMPLE_TOKENS,
+  };
 }
 
 const SPECS: Record<Exclude<FixtureName, 'PERF500'>, Spec> = {
@@ -99,20 +98,12 @@ const SPECS: Record<Exclude<FixtureName, 'PERF500'>, Spec> = {
   EDGE200: {
     seed: 0x5eed0200,
     count: only(EDGE200_CONTRACTS),
-    size: (_, index) =>
-      index === 0
-        ? {
-            fields: EDGE200_BIG_FIELDS,
-            lines: EDGE200_BIG_EXAMPLE_LINES,
-            responses: EDGE200_BIG_RESPONSES,
-            tokens: EDGE200_BIG_EXAMPLE_TOKENS,
-          }
-        : usual(),
+    size: (_, index) => edge200Size(index),
   },
   HEAVY1: { seed: 0x5eed0500, count: only(HEAVY1_CONTRACTS), size: usual },
 };
 
-/** mulberry32: маленький детерминированный генератор с семенем. */
+/** mulberry32: a small deterministic generator with a seed */
 function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
 
@@ -153,7 +144,6 @@ type Sheet = {
   [key: string]: unknown;
 };
 
-/** Текст эталона PERF500 без изменений. */
 export function perf500Text(): string {
   return readFileSync(BIG_FILE, 'utf8');
 }
@@ -174,7 +164,7 @@ function randomOf(seed: number): Random {
   };
 }
 
-/** Пример: ровно `lines` строк (объект JSON), без перевода строки в конце. */
+/** exactly `lines` lines of a JSON object, with no line break at the end */
 function example(random: Random, lines: number, tokens = 3): string {
   if (lines < 3) {
     return Array.from({ length: lines }, () => random.token()).join('\n');
@@ -189,7 +179,7 @@ function example(random: Random, lines: number, tokens = 3): string {
   return ['{', ...inner, '}'].join('\n');
 }
 
-/** Поля в порядке записи продукта: id, name, type, required, description. */
+/** keys in the order the product writes them */
 function fields(random: Random, prefix: string, count: number) {
   return Array.from({ length: count }, (_, index) => ({
     id: `${prefix}_${index}`,
@@ -200,14 +190,19 @@ function fields(random: Random, prefix: string, count: number) {
   }));
 }
 
-/** Коды ответов большого контракта: все различны (продукт отвергает повтор) и в 100…599. */
+/** all codes differ, because the product refuses a repeated one */
 const STATUSES = [
   200, 201, 202, 204, 301, 304, 400, 401, 403, 404, 409, 410, 422, 429, 500, 501, 502, 503, 504,
   505,
 ] as const;
 
-/** `count` ответов с различными кодами и описаниями (n ≤ числа кодов); описания зависят от семени. */
-function manyResponses(random: Random, id: string, resource: string, count: number) {
+interface Subject {
+  id: string;
+  resource: string;
+}
+
+/** count must not exceed the number of codes; descriptions depend on the seed */
+function manyResponses(random: Random, { id, resource }: Subject, count: number) {
   if (count > STATUSES.length) {
     throw new Error(`ответов не больше ${STATUSES.length}`);
   }
@@ -219,13 +214,27 @@ function manyResponses(random: Random, id: string, resource: string, count: numb
   }));
 }
 
+interface Kind {
+  form: string;
+  id: string;
+}
+
+function responsesOf(random: Random, { id, resource }: Subject, count: number | undefined) {
+  if (count !== undefined && count !== RESPONSES_PER_CONTRACT) {
+    return manyResponses(random, { id, resource }, count);
+  }
+
+  return [
+    { id: `r${id.slice(1)}_0`, status: 200, description: `The ${resource} was accepted` },
+    { id: `r${id.slice(1)}_1`, status: 422, description: 'The request body was rejected' },
+  ];
+}
+
 /**
- * Контракт формы `form` (тип связи эталона; все шесть — формы CT-01). Ключи — в порядке записи продукта: общие
- * (id, form, title, description), затем ключи формы в порядке её схемы. «10 полей» — главный список формы
- * (тело HTTP, поля сообщения WebSocket, поля запроса gRPC, полезная нагрузка async, данные data, вход generic),
- * «пример» — пример того же списка.
+ * Keys go in the order the product writes them: the common ones, then those of the form in the order of its schema.
+ * The sizes apply to the main list of the form and to the example of that same list.
  */
-function contract(random: Random, form: string, id: string, size: Size) {
+function contract(random: Random, { form, id }: Kind, size: Size) {
   const resource = random.pick(WORDS);
   const head = {
     id,
@@ -245,21 +254,7 @@ function contract(random: Random, form: string, id: string, size: Size) {
         contentType: 'application/json',
         body: list,
         example: text,
-        responses:
-          size.responses === undefined || size.responses === RESPONSES_PER_CONTRACT
-            ? [
-                {
-                  id: `r${id.slice(1)}_0`,
-                  status: 200,
-                  description: `The ${resource} was accepted`,
-                },
-                {
-                  id: `r${id.slice(1)}_1`,
-                  status: 422,
-                  description: 'The request body was rejected',
-                },
-              ]
-            : manyResponses(random, id, resource, size.responses),
+        responses: responsesOf(random, { id, resource }, size.responses),
       };
     case 'websocket':
       return {
@@ -299,9 +294,8 @@ type AsyncMessage = Record<string, unknown> & {
 };
 
 /**
- * Делает сообщения двух связей цепочки общими: у k-го контракта читающей связи всё содержимое, кроме своих id,
- * берётся у k-го контракта издающей, имя и канал — свои на каждое k. Правка идёт ПОСЛЕ генерации: поток случайных
- * чисел, а с ним все остальные связи, не меняется.
+ * Makes the messages of the two chain links shared: all content but the own ids is copied from the publishing link.
+ * It runs after generation, so the random stream and with it all other links stay the same.
  */
 function shareMessages(edges: Record<string, unknown[]>): void {
   const [from, to] = CHAIN_EDGES.map((id) => edges[id] as AsyncMessage[]);
@@ -321,7 +315,7 @@ function shareMessages(edges: Record<string, unknown[]>): void {
   }
 }
 
-/** Текст эталона с другим id схемы (строка `"id"` верхнего уровня — третья строка файла). */
+/** the top-level "id" of the reference is its third line */
 function withId(text: string, schemaId: string): string {
   const line = `  "id": ${JSON.stringify(DEFAULT_SCHEMA_ID)},\n`;
 
@@ -332,10 +326,37 @@ function withId(text: string, schemaId: string): string {
   return text.replace(line, `  "id": ${JSON.stringify(schemaId)},\n`);
 }
 
+function isInEdges(line: string, wasInEdges: boolean): boolean {
+  if (line === '  "edges": [') {
+    return true;
+  }
+
+  return wasInEdges && !line.startsWith('  ]');
+}
+
+function withInlineCount(line: string, counts: Readonly<Record<string, number>>): string | null {
+  const one = /^ {4}\{ "id": "(e_\d+)", .* \}(,?)$/.exec(line);
+
+  if (one === null || counts[one[1]!] === undefined) {
+    return null;
+  }
+
+  const tail = one[2]!;
+  const body = line.slice(0, line.length - tail.length - 2);
+
+  return `${body}, "contractCount": ${counts[one[1]!]} }${tail}`;
+}
+
+function appendCount(out: string[], count: number | undefined): void {
+  if (count !== undefined) {
+    out[out.length - 1] += ',';
+    out.push(`      "contractCount": ${count}`);
+  }
+}
+
 /**
- * Вставляет индекс `contractCount` последним ключом связей прямо в текст эталона (форматирование эталона
- * сохраняется: S отличается от PERF500 только вставками, и замеры «PERF500-C против PERF500» сравнивают один текст).
- * Связь в эталоне — одной строкой `    { "id": "e_…", … }` или блоком с `      "id": "e_…",` и закрывающей `    }`.
+ * Inserts contractCount as the last key of a link straight into the reference text, so S differs from PERF500 only by
+ * insertions. A link there is either one line or a block that ends with " }".
  */
 function withIndex(text: string, counts: Readonly<Record<string, number>>): string {
   const lines = text.split('\n');
@@ -344,33 +365,23 @@ function withIndex(text: string, counts: Readonly<Record<string, number>>): stri
   let open: string | null = null;
 
   for (const line of lines) {
-    if (line === '  "edges": [') {
-      inEdges = true;
-    } else if (inEdges && line.startsWith('  ]')) {
-      inEdges = false;
-    }
+    inEdges = isInEdges(line, inEdges);
 
-    const one = inEdges ? /^ {4}\{ "id": "(e_\d+)", .* \}(,?)$/.exec(line) : null;
-    const head = inEdges ? /^ {6}"id": "(e_\d+)",$/.exec(line) : null;
+    const counted = inEdges ? withInlineCount(line, counts) : null;
 
-    if (one !== null && counts[one[1]!] !== undefined) {
-      const tail = one[2]!;
-      const body = line.slice(0, line.length - tail.length - 2);
-
-      out.push(`${body}, "contractCount": ${counts[one[1]!]} }${tail}`);
+    if (counted !== null) {
+      out.push(counted);
       continue;
     }
+
+    const head = inEdges ? /^ {6}"id": "(e_\d+)",$/.exec(line) : null;
 
     if (head !== null) {
       open = head[1]!;
     }
 
     if (open !== null && /^ {4}\}(,?)$/.test(line)) {
-      if (counts[open] !== undefined) {
-        out[out.length - 1] += ',';
-        out.push(`      "contractCount": ${counts[open]}`);
-      }
-
+      appendCount(out, counts[open]);
       open = null;
     }
 
@@ -382,20 +393,18 @@ function withIndex(text: string, counts: Readonly<Record<string, number>>): stri
 
 export type Pair = {
   name: FixtureName;
-  /** Файл схемы: текст эталона с `contractCount` последним ключом у связей с контрактами. */
   schema: string;
-  /** Файл контрактов, канонический текст продукта; null — файла нет (PERF500). */
+  /** null when there is no file (PERF500) */
   contracts: string | null;
-  /** Число контрактов у каждой связи, у которой они есть. */
+  /** only links that have contracts */
   counts: Readonly<Record<string, number>>;
   contractTotal: number;
-  /** Связь одиночных фикстур и имена её узлов (для выбора на листе). */
   hot: { edgeId: string; from: string; to: string };
-  /** Размер C одной строкой (JSON.stringify без отступов), байт — мера «контракты одной строкой» НФТ-03б/22в. */
+  /** size of C as one line without indentation, in bytes */
   compactBytes: number;
 };
 
-/** Пара фикстуры `name` в памяти. `schemaId` — id схемы в S и в C (по умолчанию как в эталоне). */
+/** schemaId goes into both S and C */
 export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEMA_ID): Pair {
   const sheet = JSON.parse(perf500Text()) as Sheet;
   const hotEdge = sheet.edges.find((edge) => edge.id === HOT_EDGE)!;
@@ -414,7 +423,7 @@ export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEM
   const counts: Record<string, number> = {};
   let total = 0;
 
-  // эталон уже упорядочен по id (e_000…e_699): порядок ключей edges совпадает с порядком записи продукта
+  // the reference is already sorted by id, so the keys of edges come in the order the product writes them
   for (const edge of [...sheet.edges].sort((left, right) => byCodeUnits(left.id, right.id))) {
     const count = spec.count(edge.id);
 
@@ -425,7 +434,7 @@ export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEM
     const tail = edge.id.slice(2);
 
     edges[edge.id] = Array.from({ length: count }, (_, index) =>
-      contract(random, edge.type, `c_${tail}_${index}`, spec.size(edge.id, index)),
+      contract(random, { form: edge.type, id: `c_${tail}_${index}` }, spec.size(edge.id, index)),
     );
     counts[edge.id] = count;
     total += count;
@@ -452,7 +461,7 @@ export function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
-/** Файл фикстуры в каталоге: `<имя>.schema.json` и `<имя>.contracts.json` (имя строчными). */
+/** the name in lower case, plus .schema.json and .contracts.json */
 export function fixturePaths(name: FixtureName, outDir: string = DEFAULT_OUT_DIR) {
   const stem = name.toLowerCase();
 
@@ -462,7 +471,6 @@ export function fixturePaths(name: FixtureName, outDir: string = DEFAULT_OUT_DIR
   };
 }
 
-/** Пишет пару в каталог (по умолчанию test-results/contracts-nfr) и возвращает пути, суммы и размеры. */
 export function writeFixture(name: FixtureName, outDir: string = DEFAULT_OUT_DIR) {
   const pair = buildFixture(name);
   const { schemaPath, contractsPath } = fixturePaths(name, outDir);

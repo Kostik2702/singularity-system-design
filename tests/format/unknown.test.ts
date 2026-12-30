@@ -1,6 +1,5 @@
 // @vitest-environment node
-// П2 «незнакомые поля на любом уровне сохраняются» и П3 «узел незнакомого типа читается и
-// записывается без потерь» (docs/test-plan.md §5; спецификация §6, принцип 4).
+// unknown fields at every level and nodes of unknown types survive reading and writing
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import {
@@ -25,7 +24,7 @@ import {
 
 const UNKNOWN_FIELDS = readFixture('good', 'unknown-fields.schema.json');
 
-// Путь → значение, выписано по файлу unknown-fields.schema.json (а не вычислено кодом).
+// path and value, copied by hand from unknown-fields.schema.json
 const UNKNOWN_AT: [string, unknown][] = [
   ['Alpha', 'upper-case key sorts before lower-case'],
   ['x-owner', 'qa'],
@@ -78,7 +77,7 @@ describe('П2: незнакомые поля схемы сохраняются �
 });
 
 describe('П2: незнакомое поле со скалярным массивом на каждом уровне', () => {
-  // В файле-эталоне скалярный массив не удержать: prettier стягивает его в одну строку. Добавляем в памяти.
+  // prettier would put a scalar array of a reference file on one line, so it is added in memory
   const SCALARS = [3, 1, 2, 'b', 'a', null, true, 0.5];
   const LEVELS = [
     '',
@@ -97,7 +96,7 @@ describe('П2: незнакомое поле со скалярным масси�
       string,
       unknown
     >;
-    // chat-overview: добавляем незнакомое поле на нужный уровень
+    // adds an unknown field to chat-overview at the wanted level
     const holder = (level === '' ? doc : at(doc, level)) as Record<string, unknown>;
 
     holder['x-scalars'] = SCALARS;
@@ -180,8 +179,7 @@ describe('П2: незнакомые поля переживают операци
 });
 
 describe('П2: поле с именем из Object.prototype не теряется и не ломает запись', () => {
-  // §6 принцип 4: незнакомые поля сохраняются на любом уровне; имя поля спецификация не ограничивает.
-  // Исключение — `__proto__`: решение лида 2026-12-06, такой файл отклоняется (блок ниже).
+  // the specification does not limit the names of unknown fields; __proto__ is the exception and is refused
   const KEYS = ['constructor', 'toString', 'hasOwnProperty', 'valueOf'];
   const LEVELS: [string, string][] = [
     ['схема', ''],
@@ -209,7 +207,7 @@ describe('П2: поле с именем из Object.prototype не теряет�
     expect(text).toContain(JSON.stringify(key));
 
     const written = serializeSchema(mustParseSchema(text));
-    const out = JSON.parse(written) as unknown; // запись обязана оставаться корректным JSON
+    const out = JSON.parse(written) as unknown; // the written text must stay valid JSON
     const target = level === '' ? out : at(out, level);
 
     expect(Object.hasOwn(target as object, key)).toBe(true);
@@ -232,32 +230,49 @@ describe('П2: поле с именем из Object.prototype не теряет�
 });
 
 describe('П2: ключ __proto__ отклоняется разбором (решение лида 2026-12-06)', () => {
-  // Объектный литерал JS с `__proto__` задаёт прототип, а не свойство, поэтому текст файла собирается
-  // строкой JSON: ключ вставляется в готовый хороший текст на нужном уровне.
+  // a __proto__ in a JS object literal sets the prototype, so the key is inserted into the file text instead
   const SCHEMA_TEXT = readFixture('good', 'chat-overview.schema.json');
   const PROJECT_TEXT = readFixture('good', 'chat-app.project.json');
 
   const withKey = (text: string, anchor: string): string => {
-    expect(text.split(anchor).length).toBe(2); // якорь встречается ровно один раз
+    expect(text.split(anchor).length).toBe(2); // the anchor occurs exactly once
 
     return text.replace(anchor, `${anchor}\n"__proto__": {"v": 1},`);
   };
 
-  // [уровень, текст файла, ожидаемый путь — выписан руками]
-  const CASES: [string, 'schema' | 'project', string, string][] = [
-    ['корень схемы', 'schema', withKey(SCHEMA_TEXT, '{\n  "formatVersion": 1,'), '__proto__'],
-    ['узел', 'schema', withKey(SCHEMA_TEXT, '"id": "n_ui",'), 'nodes[0].__proto__'],
-    ['связь', 'schema', withKey(SCHEMA_TEXT, '"id": "e_ws",'), 'edges[0].__proto__'],
-    ['корень проекта', 'project', withKey(PROJECT_TEXT, '{\n  "formatVersion": 1,'), '__proto__'],
+  // level, file text, expected path written by hand
+  const CASES: [string, { kind: 'schema' | 'project'; text: string; path: string }][] = [
+    [
+      'корень схемы',
+      { kind: 'schema', text: withKey(SCHEMA_TEXT, '{\n  "formatVersion": 1,'), path: '__proto__' },
+    ],
+    [
+      'узел',
+      { kind: 'schema', text: withKey(SCHEMA_TEXT, '"id": "n_ui",'), path: 'nodes[0].__proto__' },
+    ],
+    [
+      'связь',
+      { kind: 'schema', text: withKey(SCHEMA_TEXT, '"id": "e_ws",'), path: 'edges[0].__proto__' },
+    ],
+    [
+      'корень проекта',
+      {
+        kind: 'project',
+        text: withKey(PROJECT_TEXT, '{\n  "formatVersion": 1,'),
+        path: '__proto__',
+      },
+    ],
     [
       'запись схемы',
-      'project',
-      withKey(PROJECT_TEXT, '"id": "sch_8fk2m1",'),
-      'schemas[0].__proto__',
+      {
+        kind: 'project',
+        text: withKey(PROJECT_TEXT, '"id": "sch_8fk2m1",'),
+        path: 'schemas[0].__proto__',
+      },
     ],
   ];
 
-  it.each(CASES)('%s: ok=false, reserved_key с путём до ключа', (_level, kind, text, path) => {
+  it.each(CASES)('%s: ok=false, reserved_key с путём до ключа', (_level, { kind, text, path }) => {
     expect(text).toContain('"__proto__"');
     const result = appParse(kind, text);
 
@@ -267,7 +282,7 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
     expect(errors).toContainEqual(expect.objectContaining({ code: 'reserved_key', path }));
   });
 
-  // Уровни, где ключ лежит внутри вложенного объекта: подставляется после разбора в обычный JSON.
+  // levels inside a nested object: the key is put in after parsing to plain JSON
   const NESTED: [string, string, string][] = [
     ['props узла', 'nodes.1.props', 'nodes[1].props.__proto__'],
     ['конец связи', 'edges.0.from', 'edges[0].from.__proto__'],

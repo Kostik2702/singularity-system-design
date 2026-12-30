@@ -1,5 +1,4 @@
-// SSD-807 (tester): каждый дубль сообщения очереди получает своё имя (FR-1, FR-2, NFR-1, S-1 … S-10).
-// Ожидания взяты из сценариев тикета, не из кода.
+// Every duplicate of a queue message gets its own name; expectations come from the scenarios, not from the code.
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
@@ -22,7 +21,12 @@ function nodeOf(id: string, type: string) {
   return { id, type, name: id };
 }
 
-function edgeOf(id: string, from: string, to: string, type = 'async') {
+interface Ends {
+  from: string;
+  to: string;
+}
+
+function edgeOf(id: string, { from, to }: Ends, type = 'async') {
   return {
     id,
     type,
@@ -43,13 +47,13 @@ function schema(e2Type = 'async'): SchemaFile {
   return blankSchema({
     nodes,
     edges: [
-      edgeOf('e1', 'orders', 'q'),
-      edgeOf('e2', 'q', 'billing', e2Type),
-      edgeOf('e3', 'q', 'audit'),
-      edgeOf('r1', 'orders', 'r'),
-      edgeOf('svc', 'orders', 'billing'),
-      edgeOf('loop', 'q', 'q'),
-      edgeOf('qr', 'q', 'r'),
+      edgeOf('e1', { from: 'orders', to: 'q' }),
+      edgeOf('e2', { from: 'q', to: 'billing' }, e2Type),
+      edgeOf('e3', { from: 'q', to: 'audit' }),
+      edgeOf('r1', { from: 'orders', to: 'r' }),
+      edgeOf('svc', { from: 'orders', to: 'billing' }),
+      edgeOf('loop', { from: 'q', to: 'q' }),
+      edgeOf('qr', { from: 'q', to: 'r' }),
     ],
     layout: {
       nodes: Object.fromEntries(nodes.map((node) => [node.id, { x: 0, y: 0 }])),
@@ -63,10 +67,17 @@ function field(name: string) {
 }
 
 function message(id: string, name: string | undefined, extra: Raw = {}): Raw {
-  return {
+  const named: Raw = {
     id,
     form: 'async',
-    ...(name === undefined ? {} : { name }),
+  };
+
+  if (name !== undefined) {
+    named['name'] = name;
+  }
+
+  return {
+    ...named,
     channel: 'orders',
     direction: 'forward',
     ...extra,
@@ -91,11 +102,20 @@ function names(doc: ContractsFile, edgeId = 'e1') {
 
 let sequenceNumber = 0;
 
+interface CopyOf {
+  contractId?: string;
+  edgeId?: string;
+}
+interface CopyExtra {
+  titleSuffix?: string;
+  queueNameSuffix?: string;
+  graph?: SchemaGraph;
+}
+
 function dup(
   doc: ContractsFile,
-  contractId = 'o',
-  edgeId = 'e1',
-  extra: { titleSuffix?: string; queueNameSuffix?: string; graph?: SchemaGraph } = {},
+  { contractId = 'o', edgeId = 'e1' }: CopyOf = {},
+  extra: CopyExtra = {},
 ): { doc: ContractsFile; copy: Raw } {
   const newId = `new${++sequenceNumber}`;
   const next = produce(doc, (draft) => {
@@ -132,43 +152,58 @@ describe('S-1 три дубля одного сообщения', () => {
 });
 
 describe('S-2 освободившееся имя', () => {
-  it.each([
-    ['ничего', 'OrderCopy2', false, 'OrderCopy2'],
-    ['ничего', 'OrderCopy', false, 'OrderCopy'],
-    ['копия OrderCopy2', 'OrderCopy2', true, 'OrderCopy4'],
-  ])('на e2 %s, удалён %s', (_label, removed, onE2, want) => {
-    const all = ['Order', 'OrderCopy', 'OrderCopy2', 'OrderCopy3'];
-    let doc = file({
-      e1: all.map((name, i) => message(i === 0 ? 'o' : name, name)),
-      ...(onE2 ? { e2: [message('z', 'OrderCopy2')] } : {}),
-    });
+  for (const { label, removed, onE2, want } of [
+    { label: 'ничего', removed: 'OrderCopy2', onE2: false, want: 'OrderCopy2' },
+    { label: 'ничего', removed: 'OrderCopy', onE2: false, want: 'OrderCopy' },
+    { label: 'копия OrderCopy2', removed: 'OrderCopy2', onE2: true, want: 'OrderCopy4' },
+  ]) {
+    it(`на e2 ${label}, удалён ${removed}`, () => {
+      const all = ['Order', 'OrderCopy', 'OrderCopy2', 'OrderCopy3'];
+      const edges: Record<string, Raw[]> = {
+        e1: all.map((name, i) => message(i === 0 ? 'o' : name, name)),
+      };
 
-    doc = produce(doc, (draft) => {
-      removeContract(draft as ContractsFile, schema(), { edgeId: 'e1', contractId: removed });
+      if (onE2) {
+        edges['e2'] = [message('z', 'OrderCopy2')];
+      }
+
+      let doc = file(edges);
+
+      doc = produce(doc, (draft) => {
+        removeContract(draft as ContractsFile, schema(), { edgeId: 'e1', contractId: removed });
+      });
+      expect(dup(doc).copy['name']).toBe(want);
     });
-    expect(dup(doc).copy['name']).toBe(want);
-  });
+  }
 });
 
 describe('S-3 какое имя считается занятым', () => {
   const taken = (extra: Raw = {}): Raw =>
     message('t', 'OrderCopy', { description: 'other', ...extra });
 
-  it.each<[string, Record<string, Raw[]>, string, string?]>([
-    ['на e2', { e2: [taken()] }, 'OrderCopy2'],
-    ['на e1 с обратным направлением', { e1: [taken({ direction: 'backward' })] }, 'OrderCopy2'],
-    ['без содержимого на e2', { e2: [message('t', 'OrderCopy')] }, 'OrderCopy2'],
-    ['на e2 повтором id соседа', { e2: [message('t', 'Other'), taken()] }, 'OrderCopy2'],
-    ['на e2 типа HTTP', { e2: [taken()] }, 'OrderCopy2', 'http'],
-    ['на r1 другой очереди', { r1: [taken()] }, 'OrderCopy'],
-    ['канал refunds', { e2: [taken({ channel: 'refunds' })] }, 'OrderCopy'],
-    ['ordercopy', { e2: [message('t', 'ordercopy')] }, 'OrderCopy'],
-    ['OrderCopy с пробелом', { e2: [message('t', 'OrderCopy ')] }, 'OrderCopy'],
-  ])('%s', (_label, extra, want, e2Type) => {
+  it.each<[string, { extra: Record<string, Raw[]>; want: string; e2Type?: string }]>([
+    ['на e2', { extra: { e2: [taken()] }, want: 'OrderCopy2' }],
+    [
+      'на e1 с обратным направлением',
+      { extra: { e1: [taken({ direction: 'backward' })] }, want: 'OrderCopy2' },
+    ],
+    ['без содержимого на e2', { extra: { e2: [message('t', 'OrderCopy')] }, want: 'OrderCopy2' }],
+    [
+      'на e2 повтором id соседа',
+      { extra: { e2: [message('t', 'Other'), taken()] }, want: 'OrderCopy2' },
+    ],
+    ['на e2 типа HTTP', { extra: { e2: [taken()] }, want: 'OrderCopy2', e2Type: 'http' }],
+    ['на r1 другой очереди', { extra: { r1: [taken()] }, want: 'OrderCopy' }],
+    ['канал refunds', { extra: { e2: [taken({ channel: 'refunds' })] }, want: 'OrderCopy' }],
+    ['ordercopy', { extra: { e2: [message('t', 'ordercopy')] }, want: 'OrderCopy' }],
+    ['OrderCopy с пробелом', { extra: { e2: [message('t', 'OrderCopy ')] }, want: 'OrderCopy' }],
+  ])('%s', (_label, { extra, want, e2Type }) => {
     const { e1 = [], ...rest } = extra;
     const doc = file({ e1: [order(), ...e1], ...rest });
 
-    expect(dup(doc, 'o', 'e1', { graph: schema(e2Type) }).copy['name']).toBe(want);
+    expect(
+      dup(doc, { contractId: 'o', edgeId: 'e1' }, { graph: schema(e2Type) }).copy['name'],
+    ).toBe(want);
   });
 });
 
@@ -354,8 +389,8 @@ describe('S-8 где имя не меняется', () => {
     ['петля Q-Q', 'loop', 'Order'],
     ['связь Q-R', 'qr', 'Order'],
   ])('%s', (_label, edgeId, name) => {
-    const one = dup(file({ [edgeId]: [message('o', name)] }), 'o', edgeId);
-    const two = dup(one.doc, 'o', edgeId);
+    const one = dup(file({ [edgeId]: [message('o', name)] }), { contractId: 'o', edgeId });
+    const two = dup(one.doc, { contractId: 'o', edgeId });
 
     for (const { copy } of [one, two]) {
       expect(copy['name']).toBe(name);
@@ -403,7 +438,7 @@ describe('S-9 одно нажатие - один шаг (стор)', () => {
 });
 
 describe('S-10 очередь с 200 сообщениями', () => {
-  /** Дубль Order с подсчётом обращений к списку e2 и к `edges` схемы. */
+  /** counts how often the list of e2 and the edges of the schema are read */
   function counted(rest: string[]) {
     const e1 = [message('o', 'Order')];
     const e2: Raw[] = [];
@@ -460,7 +495,11 @@ describe('необычные имена и пустые суффиксы', () =>
     },
   );
   it('пустой суффикс имени: дубль не сливается с исходным', () => {
-    const one = dup(file({ e1: [order()] }), 'o', 'e1', { queueNameSuffix: '', titleSuffix: '' });
+    const one = dup(
+      file({ e1: [order()] }),
+      { contractId: 'o', edgeId: 'e1' },
+      { queueNameSuffix: '', titleSuffix: '' },
+    );
 
     expect(one.copy['name']).toBe('Order2');
     expect(one.copy['title']).toBe('Заказ ');

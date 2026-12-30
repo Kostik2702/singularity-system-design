@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-466 CT-T1, criterion 2 (NFR-11, C-18): a schema file with the contract index written by the 0.1.0 serializer
-// (commit 13c748f, which keeps `contractCount` as an unknown edge key, after the known ones) is read and written
-// by the current serializer byte for byte. The fixtures were produced by the 13c748f code itself, not by hand.
+// A schema with the contract index written by the 0.1.0 serializer, which keeps contractCount as an unknown key,
+// survives reading and writing byte for byte. That serializer itself produced the fixtures.
 import { describe, expect, it } from 'vitest';
 import { contractCount } from '@/model/contracts';
 import { EDGE_KEYS } from '@/model/schema/format';

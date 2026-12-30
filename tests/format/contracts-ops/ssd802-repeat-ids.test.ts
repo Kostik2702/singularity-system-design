@@ -1,5 +1,5 @@
-// SSD-802 (тестер, T-full): операции модели при повторе id частей и контрактов. Сценарии S-1…S-3, S-7, S-9, S-12…S-17.
-// Ожидания посчитаны руками по правилам FR-1…FR-10: часть узнают по незнакомому ключу `mark`, запись - по месту на связи.
+// Model operations when part and contract ids repeat. Expectations are counted by hand: a part is recognised by the
+// unknown key `mark`, a contract by its place on the link.
 import { applyPatches, enablePatches, produceWithPatches } from 'immer';
 import { describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
@@ -29,7 +29,12 @@ function node(id: string, type: string) {
   return { id, type, name: id };
 }
 
-function link(id: string, from: string, to: string, type = 'async') {
+interface Ends {
+  from: string;
+  to: string;
+}
+
+function link(id: string, { from, to }: Ends, type = 'async') {
   return {
     id,
     type,
@@ -41,10 +46,10 @@ function link(id: string, from: string, to: string, type = 'async') {
 const graph = {
   nodes: [node('s1', 'service'), node('q', 'queue'), node('s2', 'service'), node('s3', 'service')],
   edges: [
-    link('e1', 's1', 'q'),
-    link('e2', 'q', 's2'),
-    link('e3', 'q', 's3'),
-    link('web', 's1', 's2', 'http'),
+    link('e1', { from: 's1', to: 'q' }),
+    link('e2', { from: 'q', to: 's2' }),
+    link('e3', { from: 'q', to: 's3' }),
+    link('web', { from: 's1', to: 's2' }, 'http'),
   ],
 } as unknown as SchemaGraph;
 
@@ -52,7 +57,7 @@ function docOf(edges: Record<string, unknown[]>): ContractsFile {
   return { ...emptyContractsFile('sch_1'), edges } as ContractsFile;
 }
 
-/** Операция с проверкой отмены и повтора: содержимое и текст файла возвращаются точно. */
+/** also checks that undo and redo restore the content and the file text exactly */
 function run(doc: ContractsFile, op: (draft: ContractsFile) => void): ContractsFile {
   const [next, patches, inverse] = produceWithPatches(doc, (draft) => {
     op(draft as ContractsFile);
@@ -66,7 +71,7 @@ function run(doc: ContractsFile, op: (draft: ContractsFile) => void): ContractsF
   return next;
 }
 
-/** `p:A` - часть с id `p` и содержимым A; в `mark` - буква. */
+/** `p:A` is a part with id `p` and content A, kept in `mark` */
 function parts(spec: string, extra: (mark: string) => Raw = () => ({})): Raw[] {
   return spec
     .split(' ')
@@ -82,7 +87,7 @@ function show(list: unknown): string {
   return (list as Raw[]).map((part) => `${String(part['id'])}:${String(part['mark'])}`).join(' ');
 }
 
-/** Адрес части на месте `place`, каким его строит экран. */
+/** the address the screen builds for the part at `place` */
 function getAddress(list: unknown, place: number) {
   return partAddresses((list as Raw[]).map((part) => part['id'] as string))[place]!;
 }
@@ -98,35 +103,44 @@ function at(doc: ContractsFile, edgeId: string, place = 0) {
 }
 
 describe('SSD-802 S-1: правка значения второй части с тем же id', () => {
-  it.each<[string, Raw, string, string, unknown]>([
-    ['ответ HTTP', http({}), 'responses', 'description', 'new'],
-    ['ответ HTTP, код', http({}), 'responses', 'status', 503],
-    ['ответ HTTP, пример', http({}), 'responses', 'example', '{}'],
+  it.each<[string, { contract: Raw; key: string; field: string; value: unknown }]>([
+    ['ответ HTTP', { contract: http({}), key: 'responses', field: 'description', value: 'new' }],
+    ['ответ HTTP, код', { contract: http({}), key: 'responses', field: 'status', value: 503 }],
+    ['ответ HTTP, пример', { contract: http({}), key: 'responses', field: 'example', value: '{}' }],
     [
       'ответное сообщение',
-      { id: 'h', form: 'websocket', message: { name: 'm', direction: 'forward' } },
-      'replies',
-      'direction',
-      'backward',
+      {
+        contract: { id: 'h', form: 'websocket', message: { name: 'm', direction: 'forward' } },
+        key: 'replies',
+        field: 'direction',
+        value: 'backward',
+      },
     ],
     [
       'ошибка gRPC',
-      { id: 'h', form: 'grpc', service: 's', method: 'm', call: 'unary' },
-      'errors',
-      'status',
-      'ABORTED',
+      {
+        contract: { id: 'h', form: 'grpc', service: 's', method: 'm', call: 'unary' },
+        key: 'errors',
+        field: 'status',
+        value: 'ABORTED',
+      },
     ],
     [
       'ошибка Data',
-      { id: 'h', form: 'data', operation: 'read', object: 'o' },
-      'errors',
-      'code',
-      'E9',
+      {
+        contract: { id: 'h', form: 'data', operation: 'read', object: 'o' },
+        key: 'errors',
+        field: 'code',
+        value: 'E9',
+      },
     ],
-    ['поле запроса, имя', http({}), 'query', 'name', 'x'],
-    ['поле запроса, тип', http({}), 'query', 'type', 'number'],
-    ['поле запроса, обязательность', http({}), 'query', 'required', true],
-  ])('%s', (_name, contract, key, field, value) => {
+    ['поле запроса, имя', { contract: http({}), key: 'query', field: 'name', value: 'x' }],
+    ['поле запроса, тип', { contract: http({}), key: 'query', field: 'type', value: 'number' }],
+    [
+      'поле запроса, обязательность',
+      { contract: http({}), key: 'query', field: 'required', value: true },
+    ],
+  ])('%s', (_name, { contract, key, field, value }) => {
     const list = parts('p:A p:B');
     const doc = docOf({ web: [{ ...contract, [key]: list }] });
     const next = run(doc, (draft) =>
@@ -156,25 +170,27 @@ describe('SSD-802 S-2, S-3: удаление и порядок', () => {
     }
   });
 
-  it.each([
-    ['p:A p:B', 1, 0, 'p:B p:A'],
-    ['p:A p:B', 0, 1, 'p:B p:A'],
-    ['p:A q:C p:B', 2, 1, 'p:A p:B q:C'],
-    ['p:A p:B p:C', 1, 2, 'p:A p:C p:B'],
-    ['p:A p:B q:C', 2, 1, 'p:A q:C p:B'],
-  ])('S-3 [%s], с места %i на %i', (was, from, to, becomes) => {
-    const list = parts(was);
-    const next = run(docOf({ web: [http({ responses: list })] }), (draft) =>
-      moveContractPart(draft, graph, {
-        ...web,
-        path: ['responses'],
-        partId: getAddress(list, from),
-        to,
-      }),
-    );
+  for (const { was, from, to, becomes } of [
+    { was: 'p:A p:B', from: 1, to: 0, becomes: 'p:B p:A' },
+    { was: 'p:A p:B', from: 0, to: 1, becomes: 'p:B p:A' },
+    { was: 'p:A q:C p:B', from: 2, to: 1, becomes: 'p:A p:B q:C' },
+    { was: 'p:A p:B p:C', from: 1, to: 2, becomes: 'p:A p:C p:B' },
+    { was: 'p:A p:B q:C', from: 2, to: 1, becomes: 'p:A q:C p:B' },
+  ]) {
+    it(`S-3 [${was}], с места ${from} на ${to}`, () => {
+      const list = parts(was);
+      const next = run(docOf({ web: [http({ responses: list })] }), (draft) =>
+        moveContractPart(draft, graph, {
+          ...web,
+          path: ['responses'],
+          partId: getAddress(list, from),
+          to,
+        }),
+      );
 
-    expect(show(at(next, 'web')['responses'])).toBe(becomes);
-  });
+      expect(show(at(next, 'web')['responses'])).toBe(becomes);
+    });
+  }
 });
 
 describe('SSD-802 S-9: повтор внутри повтора', () => {
@@ -192,27 +208,33 @@ describe('SSD-802 S-9: повтор внутри повтора', () => {
     });
   const inBody: ContractPath = ['responses', 1, 'body'];
 
-  it.each<[string, (draft: ContractsFile) => void, string, string]>([
+  it.each<[string, { op: (draft: ContractsFile) => void; order: string; lastName: string }]>([
     [
       'меняют имя',
-      (draft) =>
-        setContractValue(draft, graph, { ...web, path: [...inBody, 1, 'name'], value: 'new' }),
-      'f:bX f:bY',
-      'new',
+      {
+        op: (draft) =>
+          setContractValue(draft, graph, { ...web, path: [...inBody, 1, 'name'], value: 'new' }),
+        order: 'f:bX f:bY',
+        lastName: 'new',
+      },
     ],
     [
       'удаляют',
-      (draft) => removeContractPart(draft, graph, { ...web, path: inBody, partId: 1 }),
-      'f:bX',
-      'nbX',
+      {
+        op: (draft) => removeContractPart(draft, graph, { ...web, path: inBody, partId: 1 }),
+        order: 'f:bX',
+        lastName: 'nbX',
+      },
     ],
     [
       'двигают выше',
-      (draft) => moveContractPart(draft, graph, { ...web, path: inBody, partId: 1, to: 0 }),
-      'f:bY f:bX',
-      'nbX',
+      {
+        op: (draft) => moveContractPart(draft, graph, { ...web, path: inBody, partId: 1, to: 0 }),
+        order: 'f:bY f:bX',
+        lastName: 'nbX',
+      },
     ],
-  ])('%s', (_name, op, order, lastName) => {
+  ])('%s', (_name, { op, order, lastName }) => {
     const cards = at(run(start(), op), 'web')['responses'] as Raw[];
 
     expect(cards[0]).toEqual({ id: 'p', mark: 'A', body: body('a') });
@@ -224,7 +246,7 @@ describe('SSD-802 S-9: повтор внутри повтора', () => {
 });
 
 describe('SSD-802 S-7: длинная работа совпадает с эталоном', () => {
-  /** mulberry32: одинаковая последовательность при одном начальном числе. */
+  /** mulberry32: the same sequence for the same seed */
   const random = (seed: number) => () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -234,107 +256,191 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 
-  function play(seed: number) {
-    const nextRandom = random(seed);
-    const nextInteger = (count: number) => Math.floor(nextRandom() * count);
-    const made = (i: number): Raw => ({
-      id: 'pqr'[nextInteger(3)]!,
-      name: `n${i}`,
-      type: 'string',
-      mark: i,
-    });
-    let model = Array.from({ length: 2 + nextInteger(7) }, (_, i) => made(i)); // эталон: простой массив
-    const first = structuredClone(model);
-    let doc = docOf({ web: [http({ query: structuredClone(model) })] });
-    const start = doc;
+  type Patches = Parameters<typeof applyPatches>[1];
 
-    type Step = {
-      undo: Parameters<typeof applyPatches>[1];
-      redo: Parameters<typeof applyPatches>[1];
-    };
-    const undo: (Step & { before: Raw[]; after: Raw[] })[] = [];
-    const redo: typeof undo = [];
-    const seen = { set: 0, remove: 0, move: 0, add: 0, undo: 0, redo: 0, repeats: 0 };
-    let made2 = 100;
-    const act = (op: (draft: ContractsFile) => void, after: Raw[]) => {
-      const [next, patches, inverse] = produceWithPatches(doc, (draft) =>
-        op(draft as ContractsFile),
-      );
+  interface Done {
+    undo: Patches;
+    redo: Patches;
+    before: Raw[];
+    after: Raw[];
+  }
 
-      doc = next;
-      undo.push({ undo: inverse, redo: patches, before: model, after });
-      redo.length = 0;
-      model = after;
-    };
+  interface Counts {
+    set: number;
+    remove: number;
+    move: number;
+    add: number;
+    undo: number;
+    redo: number;
+    repeats: number;
+  }
 
-    for (let i = 0; i < 200; i++) {
-      const place = nextInteger(model.length);
-      const partId = model.length > 0 ? getAddress(model, place) : '';
+  interface Session {
+    nextInteger: (count: number) => number;
+    model: Raw[]; // the reference model: a plain array
+    doc: ContractsFile;
+    done: Done[];
+    undone: Done[];
+    seen: Counts;
+    nextMark: number;
+  }
 
-      if (typeof partId === 'number') {
-        seen.repeats += 1;
-      }
+  interface Drawn {
+    step: number;
+    place: number;
+    partId: ReturnType<typeof getAddress> | '';
+    kind: number;
+  }
 
-      const kind = nextInteger(12);
+  const counts = (): Counts => ({
+    set: 0,
+    remove: 0,
+    move: 0,
+    add: 0,
+    undo: 0,
+    redo: 0,
+    repeats: 0,
+  });
+  const made = (nextInteger: Session['nextInteger'], i: number): Raw => ({
+    id: 'pqr'[nextInteger(3)]!,
+    name: `n${i}`,
+    type: 'string',
+    mark: i,
+  });
 
-      if (kind < 4 && model.length > 0) {
-        seen.set += 1;
-        const after = model.map((part, index) =>
-          index === place ? { ...part, name: `s${i}` } : part,
-        );
-        const path = ['query', partStep(partId), 'name'];
+  function act(session: Session, op: (draft: ContractsFile) => void, after: Raw[]): void {
+    const [next, patches, inverse] = produceWithPatches(session.doc, (draft) =>
+      op(draft as ContractsFile),
+    );
 
-        act((draft) => setContractValue(draft, graph, { ...web, path, value: `s${i}` }), after);
-      } else if (kind < 6 && model.length > 0) {
-        seen.remove += 1;
-        const after = model.filter((_, index) => index !== place);
+    session.doc = next;
+    session.done.push({ undo: inverse, redo: patches, before: session.model, after });
+    session.undone.length = 0;
+    session.model = after;
+  }
 
-        act(
-          (draft) => removeContractPart(draft, graph, { ...web, path: ['query'], partId }),
-          after,
-        );
-      } else if (kind < 8 && model.length > 1) {
-        seen.move += 1;
-        const to = nextInteger(model.length);
-        const after = model.filter((_, index) => index !== place);
+  function setName(session: Session, { step, place, partId }: Drawn): void {
+    const value = `s${step}`;
+    const after = session.model.map((part, index) =>
+      index === place ? { ...part, name: value } : part,
+    );
+    const path = ['query', partStep(partId as Parameters<typeof partStep>[0]), 'name'];
 
-        after.splice(to, 0, model[place]!);
-        act(
-          (draft) => moveContractPart(draft, graph, { ...web, path: ['query'], partId, to }),
-          after,
-        );
-      } else if (kind < 9) {
-        // приложение добавляет только новый id; повтор получают из начального списка
-        seen.add += 1;
-        const part = { ...made(made2++), id: `new${i}` };
+    session.seen.set += 1;
+    act(session, (draft) => setContractValue(draft, graph, { ...web, path, value }), after);
+  }
 
-        act(
-          (draft) => addContractPart(draft, graph, { ...web, path: ['query'], part }),
-          [...model, part],
-        );
-      } else if (kind < 11 && undo.length > 0) {
-        seen.undo += 1;
-        const step = undo.pop()!;
+  function removeAt(session: Session, { place, partId }: Drawn): void {
+    const after = session.model.filter((_, index) => index !== place);
+    const args = { ...web, path: ['query'], partId: partId as Exclude<Drawn['partId'], ''> };
 
-        doc = applyPatches(doc, step.undo);
-        redo.push(step);
-        model = step.before;
-      } else if (redo.length > 0) {
-        seen.redo += 1;
-        const step = redo.pop()!;
+    session.seen.remove += 1;
+    act(session, (draft) => removeContractPart(draft, graph, args), after);
+  }
 
-        doc = applyPatches(doc, step.redo);
-        undo.push(step);
-        model = step.after;
-      }
+  function moveFrom(session: Session, { place, partId }: Drawn): void {
+    const to = session.nextInteger(session.model.length);
+    const after = session.model.filter((_, index) => index !== place);
+    const args = { ...web, path: ['query'], partId: partId as Exclude<Drawn['partId'], ''>, to };
 
-      expect(at(doc, 'web')['query'] ?? []).toEqual(model);
+    session.seen.move += 1;
+    after.splice(to, 0, session.model[place]!);
+    act(session, (draft) => moveContractPart(draft, graph, args), after);
+  }
+
+  // the application only ever adds a new id: repeats come from the starting list
+  function addPart(session: Session, { step }: Drawn): void {
+    const part = { ...made(session.nextInteger, session.nextMark++), id: `new${step}` };
+
+    session.seen.add += 1;
+    act(session, (draft) => addContractPart(draft, graph, { ...web, path: ['query'], part }), [
+      ...session.model,
+      part,
+    ]);
+  }
+
+  function undoLast(session: Session): void {
+    const last = session.done.pop()!;
+
+    session.seen.undo += 1;
+    session.doc = applyPatches(session.doc, last.undo);
+    session.undone.push(last);
+    session.model = last.before;
+  }
+
+  function redoLast(session: Session): void {
+    const last = session.undone.pop()!;
+
+    session.seen.redo += 1;
+    session.doc = applyPatches(session.doc, last.redo);
+    session.done.push(last);
+    session.model = last.after;
+  }
+
+  function hasChangedList(session: Session, drawn: Drawn): boolean {
+    const { length } = session.model;
+
+    if (drawn.kind < 4 && length > 0) {
+      setName(session, drawn);
+    } else if (drawn.kind < 6 && length > 0) {
+      removeAt(session, drawn);
+    } else if (drawn.kind < 8 && length > 1) {
+      moveFrom(session, drawn);
+    } else if (drawn.kind < 9) {
+      addPart(session, drawn);
+    } else {
+      return false;
     }
 
+    return true;
+  }
+
+  function playStep(session: Session, step: number): void {
+    const place = session.nextInteger(session.model.length);
+    const partId = session.model.length > 0 ? getAddress(session.model, place) : '';
+
+    if (typeof partId === 'number') {
+      session.seen.repeats += 1;
+    }
+
+    const drawn = { step, place, partId, kind: session.nextInteger(12) };
+
+    if (hasChangedList(session, drawn)) {
+      return;
+    }
+
+    if (drawn.kind < 11 && session.done.length > 0) {
+      undoLast(session);
+    } else if (session.undone.length > 0) {
+      redoLast(session);
+    }
+  }
+
+  function startSession(seed: number): Session {
+    const nextRandom = random(seed);
+    const nextInteger = (count: number) => Math.floor(nextRandom() * count);
+    const model = Array.from({ length: 2 + nextInteger(7) }, (_, i) => made(nextInteger, i));
+    const doc = docOf({ web: [http({ query: structuredClone(model) })] });
+
+    return { nextInteger, model, doc, done: [], undone: [], seen: counts(), nextMark: 100 };
+  }
+
+  function play(seed: number) {
+    const session = startSession(seed);
+    const first = structuredClone(session.model);
+    const start = session.doc;
+
+    for (let i = 0; i < 200; i++) {
+      playStep(session, i);
+      expect(at(session.doc, 'web')['query'] ?? []).toEqual(session.model);
+    }
+
+    const { done, seen } = session;
+    let { doc } = session;
     const end = JSON.stringify(doc);
 
-    while (undo.length > 0) {
-      doc = applyPatches(doc, undo.pop()!.undo);
+    while (done.length > 0) {
+      doc = applyPatches(doc, done.pop()!.undo);
     }
 
     expect(doc).toEqual(start);
@@ -344,7 +450,7 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
   }
 
   it('100 начальных чисел по 200 действий; повторный запуск даёт то же', () => {
-    const total = { set: 0, remove: 0, move: 0, add: 0, undo: 0, redo: 0, repeats: 0 };
+    const total = counts();
 
     for (let seed = 1; seed <= 100; seed++) {
       const { end, seen } = play(seed);
@@ -358,7 +464,7 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
       }
     }
 
-    // контроль: каждый вид действия был, и повторы среди адресов встречались
+    // control: every kind of action happened, and repeated ids were among the addresses
     for (const count of Object.values(total)) {
       expect(count).toBeGreaterThan(300);
     }
@@ -440,7 +546,13 @@ describe('SSD-802 S-12: пути предупреждений', () => {
   });
 });
 
-function message(id: string, name: string, content: string, extra: Raw = {}): Raw {
+interface MessageHead {
+  id: string;
+  name: string;
+  content: string;
+}
+
+function message({ id, name, content }: MessageHead, extra: Raw = {}): Raw {
   return {
     id,
     form: 'async',
@@ -463,50 +575,96 @@ describe('SSD-802 S-13: копии меняются на том же месте'
       Object.fromEntries(
         (Object.keys(ids) as Edge[]).map((edgeId) => [
           edgeId,
-          [message(`m_${edgeId}`, 'Order', 'same', { payload: payload(edgeId) })],
+          [
+            message(
+              { id: `m_${edgeId}`, name: 'Order', content: 'same' },
+              { payload: payload(edgeId) },
+            ),
+          ],
         ]),
       ),
     );
   const describeAt = (place: number) => (list: Raw[]) =>
     list.map((part, i) => (i === place ? { ...part, description: 'new' } : part));
 
-  it.each<[Edge, string, number, (list: Raw[]) => Raw[]]>([
-    ['e2', 'описание', 1, describeAt(1)],
-    ['e2', 'удалить', 1, ([first, , contract]) => [first!, contract!]],
-    ['e2', 'выше', 1, ([first, second, contract]) => [second!, first!, contract!]],
-    ['e2', 'описание', 2, describeAt(2)],
-    ['e3', 'ниже', 1, ([first, second, contract]) => [first!, contract!, second!]],
-    ['e1', 'удалить', 1, ([first, , contract]) => [first!, contract!]],
-    ['e2', 'добавить', 0, (list) => [...list, { id: 'new', name: '', type: 'string' }]],
-  ])('%s: %s, место %i', (edge, action, place, expected) => {
-    const address = { edgeId: edge, contractId: `m_${edge}` };
-    const path = ['payload'];
-    const partId = getAddress(payload(edge), place);
-    const next = run(start(), (draft) => {
-      if (action === 'описание') {
-        const step = partStep(partId);
+  interface Change {
+    edge: Edge;
+    action: string;
+    place: number;
+    expected: (list: Raw[]) => Raw[];
+  }
 
-        setContractValue(draft, graph, {
-          ...address,
-          path: [...path, step, 'description'],
-          value: 'new',
-        });
-      } else if (action === 'удалить') {
-        removeContractPart(draft, graph, { ...address, path, partId });
-      } else if (action === 'добавить') {
-        const part = { id: 'new', name: '', type: 'string' };
+  const changes: Change[] = [
+    { edge: 'e2', action: 'описание', place: 1, expected: describeAt(1) },
+    {
+      edge: 'e2',
+      action: 'удалить',
+      place: 1,
+      expected: ([first, , contract]) => [first!, contract!],
+    },
+    {
+      edge: 'e2',
+      action: 'выше',
+      place: 1,
+      expected: ([first, second, contract]) => [second!, first!, contract!],
+    },
+    { edge: 'e2', action: 'описание', place: 2, expected: describeAt(2) },
+    {
+      edge: 'e3',
+      action: 'ниже',
+      place: 1,
+      expected: ([first, second, contract]) => [first!, contract!, second!],
+    },
+    {
+      edge: 'e1',
+      action: 'удалить',
+      place: 1,
+      expected: ([first, , contract]) => [first!, contract!],
+    },
+    {
+      edge: 'e2',
+      action: 'добавить',
+      place: 0,
+      expected: (list) => [...list, { id: 'new', name: '', type: 'string' }],
+    },
+  ];
 
-        addContractPart(draft, graph, { ...address, path, part });
-      } else {
-        moveContractPart(draft, graph, { ...address, path, partId, to: action === 'выше' ? 0 : 2 });
+  for (const { edge, action, place, expected } of changes) {
+    it(`${edge}: ${action}, место ${place}`, () => {
+      const address = { edgeId: edge, contractId: `m_${edge}` };
+      const path = ['payload'];
+      const partId = getAddress(payload(edge), place);
+      const next = run(start(), (draft) => {
+        if (action === 'описание') {
+          const step = partStep(partId);
+
+          setContractValue(draft, graph, {
+            ...address,
+            path: [...path, step, 'description'],
+            value: 'new',
+          });
+        } else if (action === 'удалить') {
+          removeContractPart(draft, graph, { ...address, path, partId });
+        } else if (action === 'добавить') {
+          const part = { id: 'new', name: '', type: 'string' };
+
+          addContractPart(draft, graph, { ...address, path, part });
+        } else {
+          moveContractPart(draft, graph, {
+            ...address,
+            path,
+            partId,
+            to: action === 'выше' ? 0 : 2,
+          });
+        }
+      });
+
+      for (const edgeId of Object.keys(ids) as Edge[]) {
+        expect(at(next, edgeId)['payload'], edgeId).toEqual(expected(payload(edgeId)));
+        expect(usageCount(graph, next, { edgeId, contractId: `m_${edgeId}` }), edgeId).toBe(3);
       }
     });
-
-    for (const edgeId of Object.keys(ids) as Edge[]) {
-      expect(at(next, edgeId)['payload'], edgeId).toEqual(expected(payload(edgeId)));
-      expect(usageCount(graph, next, { edgeId, contractId: `m_${edgeId}` }), edgeId).toBe(3);
-    }
-  });
+  }
 });
 
 describe('SSD-802 S-14: запись с другим составом - другое сообщение', () => {
@@ -518,9 +676,9 @@ describe('SSD-802 S-14: запись с другим составом - друг
   ])('%s', (_name, other) => {
     const same = () => parts('p:A p:B');
     const doc = docOf({
-      e1: [message('m1', 'Order', 'd', { payload: same() })],
-      e2: [message('m2', 'Order', 'd', { payload: same() })],
-      e3: [message('m3', 'Order', 'd', { payload: other })],
+      e1: [message({ id: 'm1', name: 'Order', content: 'd' }, { payload: same() })],
+      e2: [message({ id: 'm2', name: 'Order', content: 'd' }, { payload: same() })],
+      e3: [message({ id: 'm3', name: 'Order', content: 'd' }, { payload: other })],
     });
 
     expect(queueGroupOf(graph, doc, { edgeId: 'e2', contractId: 'm2' })).toMatchObject({
@@ -545,7 +703,7 @@ describe('SSD-802 S-14: запись с другим составом - друг
   });
 });
 
-/** Места записей, которые отличаются от исходных: `e1[1]`. */
+/** places of the records that differ from the original, like `e1[1]` */
 function changed(before: ContractsFile, after: ContractsFile): string[] {
   return Object.keys(before.edges).flatMap((edgeId) =>
     before.edges[edgeId]!.flatMap((contract, i) => {
@@ -559,83 +717,122 @@ function changed(before: ContractsFile, after: ContractsFile): string[] {
 describe('SSD-802 S-15: повтор id контракта не уводит правку в чужое сообщение', () => {
   const other = (id: string, form: string): Raw => ({ id, form, description: 'B' });
 
-  it.each<[string, Record<string, unknown[]>, string, string, string[]]>([
+  it.each<
+    [
+      string,
+      { edges: Record<string, unknown[]>; edgeId: string; contractId: string; expected: string[] },
+    ]
+  >([
     [
       '1',
       {
-        e1: [message('m2', 'Order', 'B')],
-        e2: [message('m1', 'Order', 'A'), message('m1', 'Order', 'B')],
+        edges: {
+          e1: [message({ id: 'm2', name: 'Order', content: 'B' })],
+          e2: [
+            message({ id: 'm1', name: 'Order', content: 'A' }),
+            message({ id: 'm1', name: 'Order', content: 'B' }),
+          ],
+        },
+        edgeId: 'e2',
+        contractId: 'm1',
+        expected: ['e2[0]'],
       },
-      'e2',
-      'm1',
-      ['e2[0]'],
     ],
     [
       '2',
       {
-        e1: [message('m1', 'Paid', 'A'), message('m1', 'Order', 'B')],
-        e2: [message('m2', 'Order', 'B')],
+        edges: {
+          e1: [
+            message({ id: 'm1', name: 'Paid', content: 'A' }),
+            message({ id: 'm1', name: 'Order', content: 'B' }),
+          ],
+          e2: [message({ id: 'm2', name: 'Order', content: 'B' })],
+        },
+        edgeId: 'e2',
+        contractId: 'm2',
+        expected: ['e1[1]', 'e2[0]'],
       },
-      'e2',
-      'm2',
-      ['e1[1]', 'e2[0]'],
     ],
     [
       '3',
       {
-        e1: [{ ...http({}), id: 'm1', description: 'B' }, message('m1', 'Order', 'B')],
-        e2: [message('m2', 'Order', 'B')],
+        edges: {
+          e1: [
+            { ...http({}), id: 'm1', description: 'B' },
+            message({ id: 'm1', name: 'Order', content: 'B' }),
+          ],
+          e2: [message({ id: 'm2', name: 'Order', content: 'B' })],
+        },
+        edgeId: 'e1',
+        contractId: 'm1',
+        expected: ['e1[0]'],
       },
-      'e1',
-      'm1',
-      ['e1[0]'],
     ],
     [
       '4',
       {
-        e1: [other('m1', 'future'), message('m1', 'Order', 'B')],
-        e2: [message('m2', 'Order', 'B')],
+        edges: {
+          e1: [other('m1', 'future'), message({ id: 'm1', name: 'Order', content: 'B' })],
+          e2: [message({ id: 'm2', name: 'Order', content: 'B' })],
+        },
+        edgeId: 'e2',
+        contractId: 'm2',
+        expected: ['e1[1]', 'e2[0]'],
       },
-      'e2',
-      'm2',
-      ['e1[1]', 'e2[0]'],
     ],
     [
       '5',
       {
-        e1: [message('m1', 'Paid', 'A'), message('m1', 'Sent', 'C'), message('m1', 'Order', 'B')],
-        e2: [message('m2', 'Order', 'B')],
+        edges: {
+          e1: [
+            message({ id: 'm1', name: 'Paid', content: 'A' }),
+            message({ id: 'm1', name: 'Sent', content: 'C' }),
+            message({ id: 'm1', name: 'Order', content: 'B' }),
+          ],
+          e2: [message({ id: 'm2', name: 'Order', content: 'B' })],
+        },
+        edgeId: 'e2',
+        contractId: 'm2',
+        expected: ['e1[2]', 'e2[0]'],
       },
-      'e2',
-      'm2',
-      ['e1[2]', 'e2[0]'],
     ],
     [
       '6',
       {
-        e1: [
-          null,
-          message('m1', 'Paid', 'A'),
-          { form: 'async', name: 'x' },
-          message('m1', 'Order', 'B'),
-        ],
-        e2: [message('m2', 'Order', 'B')],
+        edges: {
+          e1: [
+            null,
+            message({ id: 'm1', name: 'Paid', content: 'A' }),
+            { form: 'async', name: 'x' },
+            message({ id: 'm1', name: 'Order', content: 'B' }),
+          ],
+          e2: [message({ id: 'm2', name: 'Order', content: 'B' })],
+        },
+        edgeId: 'e2',
+        contractId: 'm2',
+        expected: ['e1[3]', 'e2[0]'],
       },
-      'e2',
-      'm2',
-      ['e1[3]', 'e2[0]'],
     ],
     [
       '7',
       {
-        e1: [message('m2', 'Paid', 'A'), message('m2', 'Order', 'B')],
-        e2: [message('m1', 'Paid', 'D'), message('m1', 'Order', 'B'), message('m3', 'Order', 'B')],
+        edges: {
+          e1: [
+            message({ id: 'm2', name: 'Paid', content: 'A' }),
+            message({ id: 'm2', name: 'Order', content: 'B' }),
+          ],
+          e2: [
+            message({ id: 'm1', name: 'Paid', content: 'D' }),
+            message({ id: 'm1', name: 'Order', content: 'B' }),
+            message({ id: 'm3', name: 'Order', content: 'B' }),
+          ],
+        },
+        edgeId: 'e2',
+        contractId: 'm3',
+        expected: ['e1[1]', 'e2[1]', 'e2[2]'],
       },
-      'e2',
-      'm3',
-      ['e1[1]', 'e2[1]', 'e2[2]'],
     ],
-  ])('строка %s', (_, edges, edgeId, contractId, expected) => {
+  ])('строка %s', (_label, { edges, edgeId, contractId, expected }) => {
     const doc = docOf(edges);
     const next = run(doc, (draft) =>
       setContractValue(draft, graph, { edgeId, contractId, path: ['description'], value: 'new' }),
@@ -646,13 +843,17 @@ describe('SSD-802 S-15: повтор id контракта не уводит п�
 });
 
 describe('SSD-802, возврат лида: очистка общего поля, когда копия - повтор id', () => {
-  // Очищенный ключ удаляют заменой записи целиком: замена должна встать на место копии, а не первой записи связи.
+  // a cleared key is removed by replacing the whole record, and the replacement must land on the copy, not on the first
+  // one
   const full = (id: string, name: string, mark: string): Raw =>
-    message(id, name, `d${mark}`, {
-      title: `t${mark}`,
-      example: `x${mark}`,
-      payload: parts('p:A p:B', () => ({ description: `f${mark}` })),
-    });
+    message(
+      { id, name, content: `d${mark}` },
+      {
+        title: `t${mark}`,
+        example: `x${mark}`,
+        payload: parts('p:A p:B', () => ({ description: `f${mark}` })),
+      },
+    );
   const start = () =>
     docOf({
       e1: [full('m1', 'Paid', 'A'), full('m3', 'Sent', 'C'), full('m1', 'Order', 'B')],
@@ -699,9 +900,9 @@ describe('SSD-802, возврат лида: очистка общего поля
 });
 
 describe('SSD-802, возврат лида: присоединение к сообщению рядом с повтором id', () => {
-  // `joinQueueMessage` тоже заменяет запись целиком.
+  // joinQueueMessage replaces the whole record too
   const empty = (id: string, name: string): Raw => {
-    const raw = message(id, name, '');
+    const raw = message({ id, name, content: '' });
 
     delete raw['description'];
 
@@ -710,44 +911,57 @@ describe('SSD-802, возврат лида: присоединение к соо
 
   it('содержимое получает первая запись с этим id на своём месте, соседи и повтор прежние', () => {
     const doc = docOf({
-      e1: [message('m9', 'Paid', 'A'), empty('m1', 'Order'), message('m1', 'Sent', 'C')],
-      e2: [message('m2', 'Order', 'B')],
+      e1: [
+        message({ id: 'm9', name: 'Paid', content: 'A' }),
+        empty('m1', 'Order'),
+        message({ id: 'm1', name: 'Sent', content: 'C' }),
+      ],
+      e2: [message({ id: 'm2', name: 'Order', content: 'B' })],
     });
     const next = run(doc, (draft) =>
       joinQueueMessage(draft, graph, { edgeId: 'e1', contractId: 'm1' }),
     );
 
     expect(next.edges['e1']).toEqual([
-      message('m9', 'Paid', 'A'),
-      message('m1', 'Order', 'B'),
-      message('m1', 'Sent', 'C'),
+      message({ id: 'm9', name: 'Paid', content: 'A' }),
+      message({ id: 'm1', name: 'Order', content: 'B' }),
+      message({ id: 'm1', name: 'Sent', content: 'C' }),
     ]);
     expect(next.edges['e2']).toBe(doc.edges['e2']);
   });
   it('источник - запись-повтор другой связи: берётся её содержимое, а не первой с этим id', () => {
     const doc = docOf({
-      e1: [message('m1', 'Paid', 'A'), message('m1', 'Order', 'B')],
-      e2: [message('m9', 'Sent', 'C'), empty('m2', 'Order')],
+      e1: [
+        message({ id: 'm1', name: 'Paid', content: 'A' }),
+        message({ id: 'm1', name: 'Order', content: 'B' }),
+      ],
+      e2: [message({ id: 'm9', name: 'Sent', content: 'C' }), empty('m2', 'Order')],
     });
     const next = run(doc, (draft) =>
       joinQueueMessage(draft, graph, { edgeId: 'e2', contractId: 'm2' }),
     );
 
-    expect(next.edges['e2']).toEqual([message('m9', 'Sent', 'C'), message('m2', 'Order', 'B')]);
+    expect(next.edges['e2']).toEqual([
+      message({ id: 'm9', name: 'Sent', content: 'C' }),
+      message({ id: 'm2', name: 'Order', content: 'B' }),
+    ]);
     expect(next.edges['e1']).toBe(doc.edges['e1']);
   });
 });
 
 describe('SSD-802 S-17: запись и её повтор - копии одного сообщения', () => {
-  it.each<[string, string, string, string]>([
-    ['e2, описание', 'e2', 'm2', 'description'],
-    ['первая e1, описание', 'e1', 'm1', 'description'],
-    ['e2, имя', 'e2', 'm2', 'name'],
-    ['первая e1, канал', 'e1', 'm1', 'channel'],
-  ])('%s', (_name, edgeId, contractId, key) => {
+  it.each<[string, { edgeId: string; contractId: string; key: string }]>([
+    ['e2, описание', { edgeId: 'e2', contractId: 'm2', key: 'description' }],
+    ['первая e1, описание', { edgeId: 'e1', contractId: 'm1', key: 'description' }],
+    ['e2, имя', { edgeId: 'e2', contractId: 'm2', key: 'name' }],
+    ['первая e1, канал', { edgeId: 'e1', contractId: 'm1', key: 'channel' }],
+  ])('%s', (_name, { edgeId, contractId, key }) => {
     const doc = docOf({
-      e1: [message('m1', 'Order', 'A'), message('m1', 'Order', 'A')],
-      e2: [message('m2', 'Order', 'A')],
+      e1: [
+        message({ id: 'm1', name: 'Order', content: 'A' }),
+        message({ id: 'm1', name: 'Order', content: 'A' }),
+      ],
+      e2: [message({ id: 'm2', name: 'Order', content: 'A' })],
     });
     const next = run(doc, (draft) =>
       setContractValue(draft, graph, { edgeId, contractId, path: [key], value: 'new' }),
@@ -758,14 +972,19 @@ describe('SSD-802 S-17: запись и её повтор - копии одно�
       Object.values(next.edges).map((list) => (list as Contract[]).map((contract) => contract.id)),
     ).toEqual([['m1', 'm1'], ['m2']]);
     expect(queueGroupOf(graph, next, { edgeId, contractId })).toMatchObject({ hasConflict: false });
-    // было 3 (записи), стало 2 (связи e1 и e2): SSD-815, FR-5 - повтор id лежит на той же связи
+    // 2 because a repeated id on one link counts that link once
     expect(usageCount(graph, next, { edgeId, contractId })).toBe(2);
   });
 });
 
+interface Shape {
+  form: string;
+  base: Raw;
+}
+
 describe('SSD-802: место на экране равно месту в файле', () => {
-  // Экран берёт место из прочитанного контракта. Часть, которую чтение могло бы пропустить (не запись, без id, id не
-  // строка), делает нечитаемым весь контракт: правка закрыта, и место не съезжает.
+  // The screen takes the place from the contract as read, so a part that reading could skip makes the whole contract
+  // unreadable: editing is closed and places cannot shift.
   const LISTS: Record<string, [Raw, string[]]> = {
     http: [{ method: 'GET', path: '/x' }, ['pathParams', 'query', 'headers', 'body', 'responses']],
     grpc: [
@@ -780,7 +999,7 @@ describe('SSD-802: место на экране равно месту в фай�
     data: [{ operation: 'read', object: 'o' }, ['condition', 'data', 'result', 'errors']],
     generic: [{ operation: 'o' }, ['input', 'output', 'errors']],
   };
-  const good = (id: unknown, mark: string): Raw => ({
+  const good = ({ id, mark }: { id?: unknown; mark: string }): Raw => ({
     id,
     name: mark,
     type: 'string',
@@ -791,7 +1010,7 @@ describe('SSD-802: место на экране равно месту в фай�
   const cases = Object.entries(LISTS).flatMap(([form, [base, lists]]) =>
     lists.map((path): [string, string, Raw] => [form, path, base]),
   );
-  const contractWith = (form: string, base: Raw, path: string, list: unknown[]): Raw => {
+  const contractWith = ({ form, base }: Shape, path: string, list: unknown[]): Raw => {
     const contract = structuredClone({ id: 'c', form, ...base }) as Raw;
     const keys = path.split('.');
     let holder = contract;
@@ -814,13 +1033,25 @@ describe('SSD-802: место на экране равно месту в фай�
   };
 
   it.each(cases)('%s, %s', (form, path, base) => {
-    const known = (list: unknown[]) => readContract(contractWith(form, base, path, list)).isKnown;
+    const known = (list: unknown[]) =>
+      readContract(contractWith({ form, base }, path, list)).isKnown;
 
-    // контроль: повтор id, в том числе вместе с незнакомым ключом, читается
-    expect(known([good('p', 'A'), good('p', 'B')])).toBe(true);
+    // control: a repeated id is readable, also with an unknown key
+    expect(known([good({ id: 'p', mark: 'A' }), good({ id: 'p', mark: 'B' })])).toBe(true);
 
-    for (const bad of [null, 'text', 5, [], good(undefined, 'X'), good(1, 'X'), good('', 'X')]) {
-      expect(known([good('p', 'A'), bad, good('p', 'B')]), JSON.stringify(bad)).toBe(false);
+    for (const bad of [
+      null,
+      'text',
+      5,
+      [],
+      good({ mark: 'X' }),
+      good({ id: 1, mark: 'X' }),
+      good({ id: '', mark: 'X' }),
+    ]) {
+      expect(
+        known([good({ id: 'p', mark: 'A' }), bad, good({ id: 'p', mark: 'B' })]),
+        JSON.stringify(bad),
+      ).toBe(false);
     }
   });
 
@@ -831,8 +1062,8 @@ describe('SSD-802: место на экране равно месту в фай�
       return part;
     });
     const doc = docOf({
-      e1: [message('m1', 'Order', 'd', { payload: noId })],
-      e2: [message('m2', 'Order', 'd', { payload: parts('p:A p:B') })],
+      e1: [message({ id: 'm1', name: 'Order', content: 'd' }, { payload: noId })],
+      e2: [message({ id: 'm2', name: 'Order', content: 'd' }, { payload: parts('p:A p:B') })],
     });
     const at2 = { edgeId: 'e2', contractId: 'm2', path: ['payload'], partId: 1 };
     const next = run(doc, (draft) => removeContractPart(draft, graph, at2));

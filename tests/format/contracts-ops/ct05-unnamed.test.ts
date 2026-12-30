@@ -1,7 +1,5 @@
-// SSD-500 recheck 1 (C): owner decision 2026-12-18 + lead confirmations (feed SSD-464 16:19, 16:29, 16:43).
-// A queue message whose name is '', spaces or absent belongs to no group: edited alone, a group of ONE copy in
-// queueMessages (FR-69), usage 1, not in a chain, not in FR-61; attach from it -> contract_not_found; its duplicate
-// gets no 'Copy'; clearing the name of a group writes '' to every copy and they fall apart into singles.
+// A queue message with no name belongs to no group: it is edited alone, is in no chain, cannot be attached from, gets
+// no 'Copy' when duplicated, and clearing the name of a group splits it into singles.
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
@@ -41,10 +39,17 @@ const NAMES: [string, string | undefined][] = [
 ];
 
 function message(id: string, name: string | undefined, extra: Raw = {}): Raw {
-  return {
+  const named: Raw = {
     id,
     form: 'async',
-    ...(name === undefined ? {} : { name }),
+  };
+
+  if (name !== undefined) {
+    named['name'] = name;
+  }
+
+  return {
+    ...named,
     channel: 'c',
     direction: 'forward',
     ...extra,

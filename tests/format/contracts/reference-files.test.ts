@@ -1,14 +1,12 @@
 // @vitest-environment node
-// SSD-466 CT-T1, criterion 1: every hand-written reference contracts file passes BOTH the app parser (Zod) and
-// Ajv over schema/contracts.schema.json (test-plan §3); bad files fail both, except what JSON Schema cannot say.
+// every hand-written reference file passes both Zod and Ajv, bad files fail both, except what JSON Schema cannot say
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ContractsFileSchema, parseContractsFile } from '@/model/contracts';
 import { FIX, ajvContracts, readText } from './support';
 
 const GOOD = ['all-forms.contracts.json', 'empty.contracts.json'];
-// An unknown form (a newer version, FR-95) is kept by the app as is; the JSON Schema is generated from the
-// per-form document schemas (architecture 3.2.3, a oneOf by `form`) and rejects it by design. App-only acceptance.
+// the app keeps an unknown form of a newer version, but the JSON Schema is a choice by `form` and refuses it
 const APP_ONLY = ['unknown.contracts.json'];
 const ALL = [...GOOD, ...APP_ONLY];
 

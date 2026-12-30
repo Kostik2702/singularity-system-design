@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-190: случайные команды хранилища с id разных классов (зарезервированные, ключи Object.prototype, обычные) против
-// независимой модели на Map: id не должен ломать отмену и повтор, портить встроенные объекты или проскакивать мимо резерва.
-// Зёрна фиксированы (линейный конгруэнтный генератор), прогон детерминирован.
+// Random store commands with reserved, prototype and ordinary ids against a Map model: an id must not break undo and
+// redo, damage built-in objects or slip past the reservation. Fixed seeds.
 import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
@@ -48,23 +47,19 @@ function norm(ref: Ref) {
   });
 }
 
+function withProps(record: object, props: unknown) {
+  if (props === undefined) {
+    return record;
+  }
+
+  return { ...record, props };
+}
+
 function fromSchema(schema: SchemaFile) {
   return JSON.stringify({
-    nodes: schema.nodes
-      .map((node) => [
-        node.id,
-        { name: node.name, ...(node.props === undefined ? {} : { props: node.props }) },
-      ])
-      .sort(),
+    nodes: schema.nodes.map((node) => [node.id, withProps({ name: node.name }, node.props)]).sort(),
     edges: schema.edges
-      .map((edge) => [
-        edge.id,
-        {
-          from: edge.from.node,
-          to: edge.to.node,
-          ...(edge.props === undefined ? {} : { props: edge.props }),
-        },
-      ])
+      .map((edge) => [edge.id, withProps({ from: edge.from.node, to: edge.to.node }, edge.props)])
       .sort(),
     ln: Object.entries(schema.layout.nodes)
       .map(([nodeId, value]) => [nodeId, [value.x, value.y]])
@@ -75,184 +70,255 @@ function fromSchema(schema: SchemaFile) {
   });
 }
 
+function ownKeysOfMembers() {
+  const members = [
+    Object.prototype.toString,
+    Object.prototype.hasOwnProperty,
+    Object.prototype.valueOf,
+  ];
+
+  return members.map((member) => Reflect.ownKeys(member).join());
+}
+
+interface Session {
+  store: ReturnType<typeof createEditorStore>;
+  random: () => number;
+  pick: <Item>(items: readonly Item[]) => Item;
+  clock: { now: number };
+  current: Ref;
+  undoStack: Ref[];
+  redoStack: Ref[];
+}
+
+interface Attempt {
+  command: EditorCommand;
+  apply: ((reference: Ref) => void) | null; // null means a refusal is expected
+}
+
+interface Draw {
+  id: string;
+  step: number;
+}
+
+function startSchema(): SchemaFile {
+  return {
+    formatVersion: 1,
+    id: 's',
+    kind: 'architecture',
+    name: 'S',
+    nodes: [
+      { id: 'a', type: 'client', name: 'a' },
+      { id: 'b', type: 'client', name: 'b' },
+    ],
+    edges: [],
+    layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 1, y: 1 } }, edges: {} },
+  };
+}
+
+function startRef(): Ref {
+  return {
+    nodes: new Map([
+      ['a', { name: 'a' }],
+      ['b', { name: 'b' }],
+    ]),
+    edges: new Map(),
+    lineSpans: new Map([
+      ['a', [0, 0]],
+      ['b', [1, 1]],
+    ]),
+    lineEnds: new Map(),
+  };
+}
+
+function startSession(seed: number): Session {
+  const random = prng(seed);
+  const clock = { now: 1_000_000 };
+
+  return {
+    store: createEditorStore(startSchema(), { now: () => clock.now }),
+    random,
+    pick: <Item>(items: readonly Item[]): Item => items[Math.floor(random() * items.length)]!,
+    clock,
+    current: startRef(),
+    undoStack: [],
+    redoStack: [],
+  };
+}
+
+function isFreeId(id: string, { nodes, edges }: Ref): boolean {
+  if (id === '' || RESERVED.has(id)) {
+    return false;
+  }
+
+  return !nodes.has(id) && !edges.has(id);
+}
+
+function addNodeAttempt({ current }: Session, { id, step }: Draw): Attempt {
+  const command: EditorCommand = {
+    type: 'addNode',
+    args: { id, type: 'service', name: 'N', position: { x: step, y: step } },
+  };
+  const apply = (reference: Ref) => {
+    reference.nodes.set(id, { name: 'N' });
+    reference.lineSpans.set(id, [step, step]);
+  };
+
+  return { command, apply: isFreeId(id, current) ? apply : null };
+}
+
+function addEdgeAttempt({ current, pick }: Session, { id }: Draw): Attempt {
+  const nodeIds = [...current.nodes.keys()];
+  const from = pick(nodeIds);
+  const to = pick(nodeIds);
+  const command: EditorCommand = { type: 'addEdge', args: { id, type: 'http', from, to } };
+  const apply = (reference: Ref) => {
+    reference.edges.set(id, { from, to });
+    reference.lineEnds.set(id, '[]');
+  };
+
+  return { command, apply: isFreeId(id, current) ? apply : null };
+}
+
+function moveAttempt({ current }: Session, { id, step }: Draw): Attempt {
+  const command: EditorCommand = {
+    type: 'moveNodes',
+    moves: [{ id, x: step + 100, y: step + 200 }],
+  };
+  const apply = (reference: Ref) => {
+    reference.lineSpans.set(id, [step + 100, step + 200]);
+  };
+
+  return { command, apply: current.nodes.has(id) ? apply : null };
+}
+
+function removeNode(reference: Ref, id: string): void {
+  reference.nodes.delete(id);
+  reference.lineSpans.delete(id);
+
+  const attached = [...reference.edges].filter(([, edge]) => edge.from === id || edge.to === id);
+
+  for (const [eid] of attached) {
+    reference.edges.delete(eid);
+    reference.lineEnds.delete(eid);
+  }
+}
+
+function removeAttempt({ current }: Session, { id }: Draw): Attempt {
+  const command: EditorCommand = { type: 'removeNodes', ids: [id] };
+
+  return {
+    command,
+    apply: current.nodes.has(id) ? (reference) => removeNode(reference, id) : null,
+  };
+}
+
+function waypointsAttempt({ current }: Session, { id, step }: Draw): Attempt {
+  const waypoints = [{ x: step, y: 1 }];
+  const command: EditorCommand = { type: 'setEdgeWaypoints', id, waypoints };
+  const apply = (reference: Ref) => {
+    reference.lineEnds.set(id, JSON.stringify(waypoints));
+  };
+
+  return { command, apply: current.edges.has(id) ? apply : null };
+}
+
+function propsAttempt({ current }: Session, { id, step }: Draw): Attempt {
+  const props = { constructor: step, [id === '' ? 'k' : id]: step };
+  const command: EditorCommand = { type: 'updateNode', id, patch: { props } };
+  const apply = (reference: Ref) => {
+    reference.nodes.get(id)!.props = props;
+  };
+
+  return { command, apply: current.nodes.has(id) ? apply : null };
+}
+
+const ATTEMPTS = [
+  addNodeAttempt,
+  addEdgeAttempt,
+  moveAttempt,
+  removeAttempt,
+  waypointsAttempt,
+  propsAttempt,
+];
+
+function undoStep(session: Session): void {
+  if (session.undoStack.length > 0) {
+    session.redoStack.push(session.current);
+    session.current = session.undoStack.pop()!;
+  }
+
+  session.store.getState().undo();
+}
+
+function redoStep(session: Session): void {
+  if (session.redoStack.length > 0) {
+    session.undoStack.push(session.current);
+    session.current = session.redoStack.pop()!;
+  }
+
+  session.store.getState().redo();
+}
+
+function expectOutcome(session: Session, { command, apply }: Attempt): void {
+  const result = session.store.getState().dispatch(command);
+
+  if (apply === null) {
+    expect(result.ok, `${JSON.stringify(command)} должна быть отклонена`).toBe(false);
+
+    if (!result.ok) {
+      expect(['invalid_id', 'not_found', 'duplicate_id'].includes(result.error.code)).toBe(true);
+    }
+
+    return;
+  }
+
+  expect(result.ok, `${JSON.stringify(command)} должна пройти`).toBe(true);
+  session.undoStack.push(session.current);
+  session.redoStack.length = 0;
+  session.current = cloneRef(session.current);
+  apply(session.current);
+}
+
+function playStep(session: Session, step: number): void {
+  session.clock.now += MERGE_WINDOW_MS + 5;
+  const ratio = session.random();
+
+  if (ratio < 0.15) {
+    undoStep(session);
+
+    return;
+  }
+
+  if (ratio < 0.25) {
+    redoStep(session);
+
+    return;
+  }
+
+  const id = session.pick(IDS);
+  const attempt = session.pick(ATTEMPTS);
+
+  expectOutcome(session, attempt(session, { id, step }));
+}
+
 describe('SSD-190: случайные команды с id из Object.prototype против модели на Map', () => {
   for (let seed = 1; seed <= 40; seed++) {
     it(`зерно ${seed}`, () => {
-      const nextRandom = prng(seed);
-      const pick = <Item>(items: readonly Item[]): Item =>
-        items[Math.floor(nextRandom() * items.length)]!;
-      let now = 1_000_000;
-      const base: SchemaFile = {
-        formatVersion: 1,
-        id: 's',
-        kind: 'architecture',
-        name: 'S',
-        nodes: [
-          { id: 'a', type: 'client', name: 'a' },
-          { id: 'b', type: 'client', name: 'b' },
-        ],
-        edges: [],
-        layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 1, y: 1 } }, edges: {} },
-      };
-      const store = createEditorStore(base, { now: () => now });
-      const ref: Ref = {
-        nodes: new Map([
-          ['a', { name: 'a' }],
-          ['b', { name: 'b' }],
-        ]),
-        edges: new Map(),
-        lineSpans: new Map([
-          ['a', [0, 0]],
-          ['b', [1, 1]],
-        ]),
-        lineEnds: new Map(),
-      };
-      const undoStack: Ref[] = [];
-      const redoStack: Ref[] = [];
+      const session = startSession(seed);
       const protoBefore = Object.getOwnPropertyNames(Object.prototype).join();
-      const savesBefore = [
-        Object.prototype.toString,
-        Object.prototype.hasOwnProperty,
-        Object.prototype.valueOf,
-      ].map((member) => Reflect.ownKeys(member).join());
-      let current = ref;
+      const savesBefore = ownKeysOfMembers();
 
       for (let step = 0; step < 60; step++) {
-        now += MERGE_WINDOW_MS + 5;
-        const ratio = nextRandom();
+        playStep(session, step);
 
-        if (ratio < 0.15) {
-          if (undoStack.length > 0) {
-            redoStack.push(current);
-            current = undoStack.pop()!;
-          }
-
-          store.getState().undo();
-        } else if (ratio < 0.25) {
-          if (redoStack.length > 0) {
-            undoStack.push(current);
-            current = redoStack.pop()!;
-          }
-
-          store.getState().redo();
-        } else {
-          const id = pick(IDS);
-          const kind = Math.floor(nextRandom() * 6);
-          let command: EditorCommand;
-          let apply: ((reference: Ref) => void) | null = null; // null = ожидается отказ
-          const nodeIds = [...current.nodes.keys()];
-
-          if (kind === 0) {
-            command = {
-              type: 'addNode',
-              args: { id, type: 'service', name: 'N', position: { x: step, y: step } },
-            };
-
-            if (
-              id !== '' &&
-              !RESERVED.has(id) &&
-              !current.nodes.has(id) &&
-              !current.edges.has(id)
-            ) {
-              apply = (reference) => {
-                reference.nodes.set(id, { name: 'N' });
-                reference.lineSpans.set(id, [step, step]);
-              };
-            }
-          } else if (kind === 1) {
-            const from = pick(nodeIds),
-              to = pick(nodeIds);
-
-            command = { type: 'addEdge', args: { id, type: 'http', from, to } };
-
-            if (
-              id !== '' &&
-              !RESERVED.has(id) &&
-              !current.nodes.has(id) &&
-              !current.edges.has(id)
-            ) {
-              apply = (reference) => {
-                reference.edges.set(id, { from, to });
-                reference.lineEnds.set(id, '[]');
-              };
-            }
-          } else if (kind === 2) {
-            command = { type: 'moveNodes', moves: [{ id, x: step + 100, y: step + 200 }] };
-
-            if (current.nodes.has(id)) {
-              apply = (reference) => {
-                reference.lineSpans.set(id, [step + 100, step + 200]);
-              };
-            }
-          } else if (kind === 3) {
-            command = { type: 'removeNodes', ids: [id] };
-
-            if (current.nodes.has(id)) {
-              apply = (reference) => {
-                reference.nodes.delete(id);
-                reference.lineSpans.delete(id);
-
-                for (const [eid, edge] of [...reference.edges]) {
-                  if (edge.from === id || edge.to === id) {
-                    reference.edges.delete(eid);
-                    reference.lineEnds.delete(eid);
-                  }
-                }
-              };
-            }
-          } else if (kind === 4) {
-            const waypointsCommand = [{ x: step, y: 1 }];
-
-            command = { type: 'setEdgeWaypoints', id, waypoints: waypointsCommand };
-
-            if (current.edges.has(id)) {
-              apply = (reference) => {
-                reference.lineEnds.set(id, JSON.stringify(waypointsCommand));
-              };
-            }
-          } else {
-            const props = { constructor: step, [id === '' ? 'k' : id]: step };
-
-            command = { type: 'updateNode', id, patch: { props } };
-
-            if (current.nodes.has(id)) {
-              apply = (reference) => {
-                reference.nodes.get(id)!.props = props;
-              };
-            }
-          }
-
-          const result = store.getState().dispatch(command);
-
-          if (apply === null) {
-            expect(result.ok, `${JSON.stringify(command)} должна быть отклонена`).toBe(false);
-
-            if (!result.ok) {
-              expect(['invalid_id', 'not_found', 'duplicate_id'].includes(result.error.code)).toBe(
-                true,
-              );
-            }
-          } else {
-            expect(result.ok, `${JSON.stringify(command)} должна пройти`).toBe(true);
-            undoStack.push(current);
-            redoStack.length = 0;
-            current = cloneRef(current);
-            apply(current);
-          }
-        }
-
-        // команды без изменения состояния (например, то же перемещение) могут не создать шаг: сверяем только модель
-        expect(fromSchema(store.getState().schema), `зерно ${seed}, шаг ${step}`).toBe(
-          norm(current),
+        // a command that changes nothing may make no history step, so only the model is compared
+        expect(fromSchema(session.store.getState().schema), `зерно ${seed}, шаг ${step}`).toBe(
+          norm(session.current),
         );
       }
 
       expect(Object.getOwnPropertyNames(Object.prototype).join()).toBe(protoBefore);
-      expect(
-        [Object.prototype.toString, Object.prototype.hasOwnProperty, Object.prototype.valueOf].map(
-          (member) => Reflect.ownKeys(member).join(),
-        ),
-      ).toEqual(savesBefore);
+      expect(ownKeysOfMembers()).toEqual(savesBefore);
     });
   }
 });

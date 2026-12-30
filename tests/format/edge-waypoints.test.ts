@@ -1,8 +1,6 @@
 // @vitest-environment node
-// SSD-175: изломы связей (layout.edges[id].waypoints) и незнакомые поля записи раскладки связи проходят
-// круг «прочитать → записать» байт в байт; formatVersion остаётся 1 (спецификация §6, принципы 4 и 7).
-// Эталон edge-waypoints.schema.json написан руками: порядок ключей записи — waypoints, затем незнакомые
-// по возрастанию кодовых единиц UTF-16 (не кодовых точек).
+// Edge waypoints and unknown fields of an edge layout entry survive read and write byte for byte. The reference is
+// written by hand: waypoints first, then unknown keys in UTF-16 code unit order.
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import { addEdge, addNode, setEdgeWaypoints } from '@/model/ops';
@@ -60,7 +58,7 @@ describe('SSD-175: файл с изломами и незнакомыми пол
       '😀',
       '～',
     ]);
-    // порядок по кодовым точкам был бы другим: U+FF5E раньше U+1F600
+    // the order by code points would differ: U+FF5E comes before U+1F600
     expect('～'.codePointAt(0)!).toBeLessThan('😀'.codePointAt(0)!);
   });
 
@@ -142,7 +140,6 @@ describe('SSD-175: правка изломов операцией модели �
     );
     expect(out).not.toBe(text());
     expect(serializeSchema(mustParseSchema(out))).toBe(out);
-    // остальные записи байт в байт те же
     expect(edgeRecord(parsed, 'e_4')).toEqual(edgeRecord(JSON.parse(text()), 'e_4'));
   });
 

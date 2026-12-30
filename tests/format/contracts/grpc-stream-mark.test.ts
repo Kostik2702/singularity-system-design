@@ -1,5 +1,5 @@
-// SSD-487 witness (finding D-1): a server-streaming gRPC contract with no response name and no statuses —
-// criterion 7 «gRPC-поток помечен», ux.md §2.2 «поток … у стрелки той стороны», FR-52, FR-12 «вид вызова, если не unary».
+// a server-streaming gRPC contract with no response name and no statuses must still mark the stream, see
+// docs/contracts/ux.md
 import { expect, it } from 'vitest';
 import { describeContract, readContract } from '@/model/contracts/forms';
 

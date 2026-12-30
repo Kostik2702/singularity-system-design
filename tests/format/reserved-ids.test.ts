@@ -1,12 +1,12 @@
 // @vitest-environment node
-// SSD-190: парсер. Оракул — решение владельца, перечисленное здесь руками, а не прочитанное из кода: id constructor, prototype
-// и __proto__ зарезервированы (reserved_id), любое другое имя из Object.prototype и двойники регистра/Unicode — обычные id.
+// The parser against a list written by hand: constructor, prototype and __proto__ are reserved ids, every other
+// Object.prototype name and every case or Unicode look-alike is an ordinary id.
 import { describe, expect, it } from 'vitest';
 import { parseProjectFile, parseSchemaFile, serializeSchema } from '@/storage/serialization';
 import { parseSchemaFile as modelParseSchema } from '@/model';
 import { at, subtreeOf, type Doc } from './support';
 
-// Пути держателей незнакомых полей: узел, связь, конец связи, layout, записи раскладки, излом.
+// paths of the objects that may hold unknown fields
 const HOLDERS = [
   'nodes.0',
   'edges.0',
@@ -18,7 +18,7 @@ const HOLDERS = [
 ];
 
 const RESERVED = ['__proto__', 'constructor', 'prototype'] as const;
-// Собственные имена Object.prototype в этой среде (список берётся из среды как инструмент; оракул поверх него написан руками).
+// the names are taken from the running environment; the oracle built on top of them is written by hand
 const PROTO_KEYS = Object.getOwnPropertyNames(Object.prototype).filter(
   (name) => !(RESERVED as readonly string[]).includes(name),
 );
@@ -36,7 +36,7 @@ const LOOKALIKES = [
   'proto',
   'constructors',
   'constructor\u0000',
-  'сonstructor', // первая буква кириллическая
+  'сonstructor', // the first letter is Cyrillic
 ];
 
 function schemaText(options: {
@@ -72,7 +72,7 @@ function schemaText(options: {
   });
 }
 
-// Собственный ключ (в том числе "__proto__") без обращения к сеттеру прототипа
+// sets an own key, __proto__ included, without calling the prototype setter
 function own(key: string, value: unknown): Record<string, unknown> {
   const record: Record<string, unknown> = {};
 
@@ -188,17 +188,22 @@ describe('SSD-190: зарезервированные id отклоняются,
     expect(result.ok).toBe(true);
   });
 
+  function textWithId(role: 'node' | 'edge', id: string): string {
+    if (role === 'node') {
+      return schemaText({
+        nodes: ['n_a', id],
+        edges: ['e_1'],
+        layoutNodes: own(id, { x: 7, y: 9 }),
+      });
+    }
+
+    return schemaText({ edges: [id], layoutEdges: own(id, { waypoints: [{ x: 1, y: 2 }] }) });
+  }
+
   for (const role of ['node', 'edge'] as const) {
     for (const id of [...PROTO_KEYS, ...LOOKALIKES]) {
       it(`${role === 'node' ? 'id узла' : 'id связи'} ${JSON.stringify(id)} — обычный id (с раскладкой), переживает чтение → запись → чтение`, () => {
-        const text =
-          role === 'node'
-            ? schemaText({
-                nodes: ['n_a', id],
-                edges: ['e_1'],
-                layoutNodes: own(id, { x: 7, y: 9 }),
-              })
-            : schemaText({ edges: [id], layoutEdges: own(id, { waypoints: [{ x: 1, y: 2 }] }) });
+        const text = textWithId(role, id);
         const before = [
           Object.getOwnPropertyNames(Object.prototype).join(),
           Object.getOwnPropertyNames(Object.prototype.hasOwnProperty).join(),
@@ -303,7 +308,7 @@ describe('SSD-190: ключи раскладки без элемента', () =>
 describe('SSD-190: незнакомые поля и ключи props с именами из Object.prototype переживают круг байт в байт', () => {
   const NAMES = ['constructor', 'prototype', ...PROTO_KEYS];
 
-  it('имена незнакомых полей в узле, связи, конце связи, layout, записях раскладки и корне файла', () => {
+  function docWithForeignNames(names: string[]): Doc {
     const doc = {
       formatVersion: 1,
       id: 'sch_t',
@@ -320,7 +325,7 @@ describe('SSD-190: незнакомые поля и ключи props с имен
       },
     } as Doc;
 
-    NAMES.forEach((name, i) => {
+    names.forEach((name, i) => {
       Object.defineProperty(doc, name, {
         value: `root-${i}`,
         enumerable: true,
@@ -337,6 +342,24 @@ describe('SSD-190: незнакомые поля и ключи props с имен
         });
       }
     });
+
+    return doc;
+  }
+
+  function expectNamesKept(parsedOut: Doc, names: string[]): void {
+    for (const [i, key] of names.entries()) {
+      expect(Object.hasOwn(parsedOut, key)).toBe(true);
+      expect(parsedOut[key]).toBe(`root-${i}`);
+
+      for (const contractsDoc of HOLDERS.map((holderPath) => subtreeOf(parsedOut, holderPath))) {
+        expect(Object.hasOwn(contractsDoc, key)).toBe(true);
+        expect(contractsDoc[key]).toEqual({ deep: [i, key] });
+      }
+    }
+  }
+
+  it('имена незнакомых полей в узле, связи, конце связи, layout, записях раскладки и корне файла', () => {
+    const doc = docWithForeignNames(NAMES);
     const text = JSON.stringify(doc);
     const result = parseSchemaFile(text);
 
@@ -349,17 +372,9 @@ describe('SSD-190: незнакомые поля и ключи props с имен
     const out = serializeSchema(result.data);
     const parsedOut = JSON.parse(out) as Doc;
 
-    for (const [i, key] of NAMES.entries()) {
-      expect(Object.hasOwn(parsedOut, key)).toBe(true);
-      expect(parsedOut[key]).toBe(`root-${i}`);
+    expectNamesKept(parsedOut, NAMES);
 
-      for (const contractsDoc of HOLDERS.map((holderPath) => subtreeOf(parsedOut, holderPath))) {
-        expect(Object.hasOwn(contractsDoc, key)).toBe(true);
-        expect(contractsDoc[key]).toEqual({ deep: [i, key] });
-      }
-    }
-
-    // устойчиво: второй круг даёт те же байты
+    // stable: the second round gives the same bytes
     const r2 = parseSchemaFile(out);
 
     expect(r2.ok).toBe(true);

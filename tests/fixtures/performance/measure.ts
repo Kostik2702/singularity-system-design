@@ -1,35 +1,32 @@
-// Общая методика замеров времени в Chromium (SSD-608): калибровка скорости машины и замедление CPU до эталона ×4,
-// медианы, busy (TaskDuration CDP), длинные задачи, ожидание кадров. Вынесено из tests/e2e/editor/performance.spec.ts
-// (PERF500, SSD-409/437) без изменения чисел и вывода; им же пользуются замеры НФТ контрактов
-// (tests/e2e/contracts/support/nfr.ts, architecture.md §5.3).
+// The common method of time measurements in Chromium: calibration to a reference machine, medians, busy time, long
+// tasks and frame waits. See docs/contracts/architecture.md.
 import type { CDPSession, Page } from '@playwright/test';
 
-/** Замедление CPU, при котором сняты пороги (машина разработчика). */
+/** the CPU slowdown the thresholds were taken at, on the developer's machine */
 export const TARGET_RATE = 4;
-/** Время эталона на машине разработчика без замедления, мс (медиана пяти замеров). */
+/** time of the probe on the developer's machine without slowdown, median of five runs */
 export const REFERENCE_MS = 87;
-/** Выше этого замедления CPU не поднимаем: на очень быстрой машине замер просто получится легче. */
+/** no higher slowdown: on a very fast machine the measurement just comes out easier */
 export const MAX_RATE = 12;
 
 export type Machine = {
-  /** время эталона на этой машине (с имитацией, если она включена), мс */
+  /** time of the probe on this machine, with the simulation when it is on, ms */
   referenceMs: number;
-  /** выбранное по эталону замедление CPU */
   chosen: number;
-  /** замедление CPU, выставленное в браузере: имитация x выбранное */
+  /** the slowdown set in the browser: simulation times chosen */
   applied: number;
-  /** во сколько раз пороги по времени растянуты: машина медленнее, чем можно скомпенсировать */
+  /** how much the time thresholds are stretched when the machine is slower than can be made up for */
   stretch: number;
 };
 
-/** Медиана: при чётном числе — верхнее из двух средних (как в PERF500). */
+/** with an even count it takes the upper of the two middle values */
 export function median(xs: number[]): number {
   const sorted = [...xs].sort((left, right) => left - right);
 
   return sorted[Math.floor(sorted.length / 2)] ?? 0;
 }
 
-/** Медиана объединённых серий: при чётном числе замеров — среднее двух средних значений. */
+/** with an even count it takes the mean of the two middle values */
 export function pooledMedian(xs: number[]): number {
   const sorted = [...xs].sort((left, right) => left - right);
   const height = Math.floor(sorted.length / 2);
@@ -38,10 +35,16 @@ export function pooledMedian(xs: number[]): number {
 }
 
 export function sum(xs: number[]): number {
-  return xs.reduce((total, value) => total + value, 0);
+  let total = 0;
+
+  for (const value of xs) {
+    total += value;
+  }
+
+  return total;
 }
 
-/** Имитация более медленной машины из `PERF_SIM_SLOWDOWN` (по умолчанию 1); не число ≥ 1 — ошибка. */
+/** simulates a slower machine; a value below 1 is an error */
 export function simSlowdown(): number {
   const sim = Number(process.env.PERF_SIM_SLOWDOWN ?? 1);
 
@@ -52,10 +55,7 @@ export function simSlowdown(): number {
   return sim;
 }
 
-/**
- * Эталон скорости: синхронная работа страницы (чистый JS и DOM с раскладкой), около 85 мс на
- * машине разработчика. Выполняется в странице, функция самодостаточна.
- */
+/** runs inside the page, so the function is self-contained: synchronous work of plain JS and of DOM with layout */
 export function speedProbe(): number {
   const t0 = performance.now();
   let accumulated = 0;
@@ -109,9 +109,8 @@ export function speedProbe(): number {
 }
 
 /**
- * Части эталона `speedProbe` по отдельности, только для справочной печати (SSD-966): `script` — объекты, сортировка и
- * JSON, `dom` — 400 блоков и 120 чтений раскладки; раундов и объёма столько же. Выполняется в странице, функция
- * самодостаточна (поэтому повторяет код эталона, а сам эталон не меняется).
+ * The two parts of speedProbe timed apart, for reference output only. Runs inside the page, so it repeats the code of
+ * the probe instead of calling it, and the probe stays unchanged.
  */
 export function speedProbeParts(): { script: number; dom: number } {
   let script = 0;
@@ -171,9 +170,8 @@ export function speedProbeParts(): { script: number; dom: number } {
 }
 
 /**
- * Измеряет скорость машины и выбирает замедление CPU так, чтобы эффективная скорость была как у
- * машины разработчика при замедлении x4: на медленной машине замедление меньше, на быстрой больше.
- * Печатает `<label> calibration runs=[…] min=…`. `sim` — имитация медленной машины (замедление до калибровки).
+ * Picks the CPU slowdown that makes this machine as fast as the developer's one at TARGET_RATE, and prints the runs.
+ * sim imitates a slow machine: it slows down before the calibration.
  */
 export async function calibrate(
   page: Page,
@@ -196,7 +194,7 @@ export async function calibrate(
   const applied = sim * chosen;
 
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: applied });
-  // эталон медленнее цели даже без замедления (chosen = 1): растягиваем пороги на этот остаток
+  // even without slowdown the machine is slower than the target: the thresholds are stretched by the rest
   const stretch = Math.max((chosen * referenceMs) / (TARGET_RATE * REFERENCE_MS), 1);
 
   console.log(
@@ -206,7 +204,7 @@ export async function calibrate(
   return { referenceMs, chosen, applied, stretch };
 }
 
-/** Суммарное время задач главного потока страницы, мс (CDP Performance; нужен `Performance.enable`). */
+/** needs Performance.enable on the session */
 export async function busyMs(cdp: CDPSession): Promise<number> {
   const { metrics } = await cdp.send('Performance.getMetrics');
   const task = metrics.find((metric) => metric.name === 'TaskDuration');
@@ -214,7 +212,7 @@ export async function busyMs(cdp: CDPSession): Promise<number> {
   return (task?.value ?? 0) * 1000;
 }
 
-/** Ждёт, пока браузер отрисует результат предыдущего действия: два кадра подряд. */
+/** two frames in a row mean the result of the previous action is painted */
 export function settle(page: Page): Promise<void> {
   return page.evaluate(
     () =>
@@ -222,7 +220,6 @@ export function settle(page: Page): Promise<void> {
   );
 }
 
-/** Длинные задачи главного потока (дольше 50 мс) копятся в странице, пока идёт замер. */
 export async function startLongTasks(page: Page): Promise<void> {
   await page.evaluate(() => {
     const testWindow = window as unknown as { __long: number[]; __observer?: PerformanceObserver };
@@ -238,10 +235,7 @@ export async function startLongTasks(page: Page): Promise<void> {
   });
 }
 
-/**
- * Длительности длинных задач (мс) с `startLongTasks`; наблюдение снимается. По умолчанию (`pending: 'drop'`, как
- * в PERF500) записи, ещё не отданные наблюдателю, отбрасываются; `'keep'` добавляет их к результату.
- */
+/** 'drop' loses the entries the observer has not delivered yet, 'keep' adds them to the result */
 export async function stopLongTasks(
   page: Page,
   pending: 'drop' | 'keep' = 'drop',

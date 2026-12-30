@@ -1,6 +1,5 @@
-// SSD-538 (witness G9c of the SSD-534 check of SSD-526): grouping of queue messages is strict by data; only the `id`
-// of a list item (a part) is left out. An `id` of an object that sits INSIDE a part (not a list item itself) is data:
-// copies differing only there are other groups and conflict. Expectations come from the owner decision, not from queue.ts.
+// Grouping of queue messages compares the data strictly and leaves out only the id of a list item. An id of an object
+// inside a part is data, so copies that differ there fall into other groups and conflict.
 import { describe, expect, it } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaGraph } from '@/common/types/model/contracts/selection';

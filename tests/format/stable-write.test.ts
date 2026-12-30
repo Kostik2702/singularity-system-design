@@ -1,7 +1,6 @@
 // @vitest-environment node
-// П7 «запись стабильна: одинаковая модель даёт одинаковые байты независимо от порядка операций,
-// которыми она получена» (docs/test-plan.md §5; спецификация §6, принцип 7: «фиксированный порядок
-// ключей и элементов»). Решение лида от 2026-12-06 по Q1: порядок узлов и связей — часть модели.
+// the same model gives the same bytes whatever operations produced it; the order of nodes and links is part of the
+// model
 import { produce, type Draft } from 'immer';
 import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
@@ -114,7 +113,7 @@ describe('П7: порядок ключей во входном файле не �
 });
 
 describe('П7: одна и та же модель, полученная разным порядком операций, даёт одни байты', () => {
-  // Правки без изменения состава и порядка элементов: независимы друг от друга.
+  // edits that do not change which elements there are or their order, so they do not depend on each other
   const independent: Op[] = [
     (draft) => renameSchema(draft, 'Переименована'),
     (draft) => updateNode(draft, 'n_gw', { name: 'Edge Gateway', description: 'Точка входа' }),
@@ -211,11 +210,10 @@ describe('П7: одна и та же модель, полученная разн
 });
 
 describe('П7: одна итоговая модель, разные цепочки операций (решение лида от 2026-12-06 по Q1)', () => {
-  // Порядок узлов и связей в массивах — часть модели (§6 принцип 7), поэтому «одинаковая модель» —
-  // это те же узлы и связи В ТОМ ЖЕ ПОРЯДКЕ с теми же полями и позициями. Цепочки разные, итог один.
+  // the order of nodes and links is part of the model: the chains differ, the result is one
   const base = () => mustParseSchema(readFixture('good', 'minimal.schema.json'));
 
-  // Эталон, написанный руками: узлы A,B,C, связи e_1,e_2, у A описание, у C props, у e_2 имя.
+  // a reference written by hand
   const expected = `{
   "formatVersion": 1,
   "id": "sch_min001",

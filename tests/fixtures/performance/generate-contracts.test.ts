@@ -1,6 +1,5 @@
-// SSD-608 (CT-T7a): генератор пар фикстур НФТ. Ожидания — из architecture.md §5.2 и тикета (числа выписаны здесь
-// руками, не взяты из генератора); формат C проверяет код продукта: loadContracts (оболочка), readEdgeContracts
-// (форма каждого контракта), serializeContracts (канонический текст), syncContractCounts (индекс S против C).
+// Expected volumes are written here by hand from docs/contracts/architecture.md, not taken from the generator; the
+// format of C is checked by the product code.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,13 +30,13 @@ import {
 
 const NOW = { now: () => new Date('2026-12-19T12:00:00.000Z') };
 
-/** Ожидаемые объёмы (§5.2, тикет SSD-608): число связей с контрактами, контрактов у каждой, размеры. */
+/** the expected volumes, see docs/contracts/architecture.md */
 const EXPECTED: Record<
   Exclude<FixtureName, 'PERF500'>,
   {
     edges: number;
     perEdge: number;
-    /** контрактов у HOT_EDGE, если их не perEdge */
+    /** contracts of HOT_EDGE when they differ from perEdge */
     hot?: number;
     total: number;
     big?: { fields: number; lines: number };
@@ -53,7 +52,9 @@ const EXPECTED: Record<
 type IdentifiedContract = Record<string, unknown> & { id: string; form: string };
 type List = Array<{ id: string; name: string; type: string }>;
 
-/** Главный список полей и пример формы — своя таблица теста, по типам src/common/types/model/contracts, независимо от генератора. */
+/**
+ * the test's own table of the main list and example of every form, written from the model types, not from the generator
+ */
 function mainOf(contract: IdentifiedContract): { list: List; example: string } {
   const at = (value: unknown, key: string) => (value as Record<string, unknown>)[key];
 
@@ -81,7 +82,7 @@ function mainOf(contract: IdentifiedContract): { list: List; example: string } {
   }
 }
 
-/** Подкладывает пару в свежий проект хранилища продукта и читает её кодом продукта. */
+/** puts the pair into a fresh project of the product storage and reads it with the product code */
 async function loadThroughProduct(name: FixtureName) {
   const storage = new MemoryStorage();
   const created = await createProject(storage, { root: '/projects', name: 'Big' }, NOW);
@@ -136,9 +137,120 @@ const sizes: string[] = [];
 
 afterAll(() => console.log(`SSD608 sizes\n${sizes.join('\n')}`));
 
+type PairName = Exclude<FixtureName, 'PERF500'>;
+
+interface Sizes {
+  fields: number;
+  lines: number;
+}
+
+const USUAL_SIZE: Sizes = { fields: 10, lines: 20 };
+const loaded = new Map<PairName, ReturnType<typeof loadPair>>();
+
+async function loadPair(name: PairName) {
+  const { pair, id, schema, contracts } = await loadThroughProduct(name);
+
+  expect(schema.ok, JSON.stringify(!schema.ok && schema.error)).toBe(true);
+  expect(contracts.ok, JSON.stringify(!contracts.ok && contracts.error)).toBe(true);
+
+  if (!schema.ok || !contracts.ok || contracts.value.kind !== 'ours') {
+    throw new Error(`C прочитан как ${JSON.stringify(contracts)}`);
+  }
+
+  const sheet: SchemaFile = schema.value;
+
+  return { pair, id, sheet, doc: contracts.value.doc };
+}
+
+// loading a pair takes seconds and no test changes what it gets, so the tests share one load
+function readPair(name: PairName) {
+  const pair = loaded.get(name) ?? loadPair(name);
+
+  loaded.set(name, pair);
+
+  return pair;
+}
+
+type Doc = Awaited<ReturnType<typeof loadPair>>['doc'];
+
+function indexed(sheet: SchemaFile) {
+  return sheet.edges.filter((edge) => 'contractCount' in edge);
+}
+
+function knownContracts(doc: Doc, edgeId: string): IdentifiedContract[] {
+  return readEdgeContracts(doc, edgeId).map((result, index) => {
+    expect(
+      result.isKnown,
+      `${edgeId}[${index}] ${JSON.stringify(!result.isKnown && result.reason)}`,
+    ).toBe(true);
+
+    return (result as unknown as { contract: IdentifiedContract }).contract;
+  });
+}
+
+function expectForms(doc: Doc, edge: SchemaFile['edges'][number]): void {
+  if (!('contractCount' in edge)) {
+    return;
+  }
+
+  for (const contract of knownContracts(doc, edge.id)) {
+    expect(contract.form, `${edge.id} типа ${edge.type}`).toBe(formOfEdgeType(edge.type));
+  }
+}
+
+function expectedCount(want: { perEdge: number; hot?: number }, isHot: boolean): number {
+  return isHot ? (want.hot ?? want.perEdge) : want.perEdge;
+}
+
+function expectSizes(contract: IdentifiedContract, want: Sizes, at: string): void {
+  const { list, example } = mainOf(contract);
+
+  expect(list, `${at} полей`).toHaveLength(want.fields);
+  expect(example.split('\n'), `${at} строк примера`).toHaveLength(want.lines);
+  expect(new Set(list.map((field) => field.id)).size).toBe(list.length);
+}
+
+function withoutCounts(schema: string, id: string): string {
+  return schema
+    .replace(/,\n {6}"contractCount": \d+\n/g, '\n')
+    .replace(/, "contractCount": \d+ \}/g, ' }')
+    .replace(`"id": ${JSON.stringify(id)},`, '"id": "sch_big500",');
+}
+
+interface Raw200Contract {
+  id: string;
+  form: string;
+  body: Array<{ id: string }>;
+  example: string;
+  responses: Array<{ id: string; status: number; description: string }>;
+}
+
+interface Raw200 {
+  edges: Record<string, Raw200Contract[]>;
+}
+
+function edge200List(): Raw200Contract[] {
+  return (JSON.parse(buildFixture('EDGE200').contracts!) as Raw200).edges['e_000']!;
+}
+
+function isHttpStatus(status: number): boolean {
+  return Number.isInteger(status) && status >= 100 && status <= 599;
+}
+
+function expectDistinctResponses({ responses }: Raw200Contract): void {
+  expect(responses).toHaveLength(20);
+  expect(new Set(responses.map((response) => response.status)).size).toBe(20);
+  expect(new Set(responses.map((response) => response.description)).size).toBe(20);
+  expect(new Set(responses.map((response) => response.id)).size).toBe(20);
+
+  for (const response of responses) {
+    expect(isHttpStatus(response.status), response.id).toBe(true);
+  }
+}
+
 describe('SSD-608: генератор пар S+C', () => {
   it.each(FIXTURES)('%s: две генерации байт в байт равны (в памяти и на диске)', (name) => {
-    // суммы, а не строки: diff двух разных строк по 12 МБ вешает раннер (подсадка P4, SSD-608)
+    // compare hashes, not strings: a diff of two different 12 MB strings hangs the runner
     const first = buildFixture(name);
     const second = buildFixture(name);
 
@@ -157,7 +269,7 @@ describe('SSD-608: генератор пар S+C', () => {
     expect(fileSha(w2.schemaPath)).toBe(fileSha(w1.schemaPath));
     expect(w2.schemaSha).toBe(w1.schemaSha);
     expect(w2.contractsSha).toBe(w1.contractsSha);
-    // контроль: сумма — от файла на диске и от того, что в памяти, а не от пустого
+    // control: the hash is of the file on disk and of what is in memory, not of nothing
     expect(fileSha(w1.schemaPath)).toBe(w1.schemaSha);
     expect(w1.schemaSha).toBe(sha256(first.schema));
 
@@ -187,76 +299,64 @@ describe('SSD-608: генератор пар S+C', () => {
     expect(pair.schema).not.toContain('contractCount');
   });
 
-  it.each(Object.keys(EXPECTED) as Exclude<FixtureName, 'PERF500'>[])(
+  const PAIRS = Object.keys(EXPECTED) as PairName[];
+
+  it.each(PAIRS)(
     '%s: загрузка продуктом, формы по типам связей, индекс согласован, объёмы §5.2',
     async (name) => {
-      const want = EXPECTED[name];
-      const { pair, id, schema, contracts } = await loadThroughProduct(name);
-
-      expect(schema.ok, JSON.stringify(!schema.ok && schema.error)).toBe(true);
-      expect(contracts.ok, JSON.stringify(!contracts.ok && contracts.error)).toBe(true);
-
-      if (!schema.ok || !contracts.ok || contracts.value.kind !== 'ours') {
-        throw new Error(`C прочитан как ${JSON.stringify(contracts)}`);
-      }
-
-      const doc = contracts.value.doc;
-      const sheet: SchemaFile = schema.value;
+      const { id, pair, sheet, doc } = await readPair(name);
 
       expect(doc.schemaId).toBe(id);
-      // канонический текст: продукт записал бы ровно эти байты
+      // canonical text: the product would write exactly these bytes
       expect(sha256(serializeContracts(doc))).toBe(sha256(pair.contracts!));
 
-      // индекс S против C — сверкой продукта: на согласованной паре она ничего не меняет
+      for (const edge of sheet.edges) {
+        expectForms(doc, edge);
+      }
+    },
+    120_000,
+  );
+
+  it.each(PAIRS)(
+    '%s: индекс в S равен числу контрактов в C',
+    async (name) => {
+      const want = EXPECTED[name];
+      const { sheet, doc } = await readPair(name);
       const synced = structuredClone(sheet);
 
+      // the product's own reconciliation changes nothing on a consistent pair
       syncContractCounts(synced, doc);
-      expect(synced).toEqual(sheet);
-      // и руками: связь с контрактами — индекс равен длине списка, без контрактов — нет ни ключа, ни записи в C
-      const withIndex = sheet.edges.filter((edge) => 'contractCount' in edge);
 
-      expect(withIndex).toHaveLength(want.edges);
+      // by hand as well: a link without contracts has neither the count in S nor an entry in C
+      expect(synced).toEqual(sheet);
+      expect(indexed(sheet)).toHaveLength(want.edges);
       expect(Object.keys(doc.edges)).toHaveLength(want.edges);
 
       for (const edge of sheet.edges) {
-        const count = contractsOf(doc, edge.id).length;
-
-        expect(edge.contractCount ?? 0, edge.id).toBe(count);
+        expect(edge.contractCount ?? 0, edge.id).toBe(contractsOf(doc, edge.id).length);
       }
+    },
+    120_000,
+  );
 
-      // формы и объёмы
+  it.each(PAIRS)(
+    '%s: число контрактов и размеры их списков и примеров',
+    async (name) => {
+      const want = EXPECTED[name];
+      const { pair, sheet, doc } = await readPair(name);
       let total = 0;
       let big = 0;
-      const formsSeen = new Set<string>();
 
-      for (const edge of withIndex) {
-        const reads = readEdgeContracts(doc, edge.id);
+      for (const edge of indexed(sheet)) {
+        const contracts = knownContracts(doc, edge.id);
 
-        expect(reads).toHaveLength(
-          edge.id === pair.hot.edgeId ? (want.hot ?? want.perEdge) : want.perEdge,
-        );
+        expect(contracts).toHaveLength(expectedCount(want, edge.id === pair.hot.edgeId));
 
-        for (const [index, result] of reads.entries()) {
-          expect(
-            result.isKnown,
-            `${edge.id}[${index}] ${JSON.stringify(!result.isKnown && result.reason)}`,
-          ).toBe(true);
-          const contract = (result as unknown as { contract: IdentifiedContract }).contract;
-
-          expect(contract.form, `${edge.id} типа ${edge.type}`).toBe(formOfEdgeType(edge.type));
-          formsSeen.add(contract.form);
-          const { list, example } = mainOf(contract);
+        for (const [index, contract] of contracts.entries()) {
           const isBig = want.big !== undefined && index === 0;
 
-          if (isBig) {
-            big++;
-          }
-
-          expect(list, `${edge.id}[${index}] полей`).toHaveLength(isBig ? want.big!.fields : 10);
-          expect(example.split('\n'), `${edge.id}[${index}] строк примера`).toHaveLength(
-            isBig ? want.big!.lines : 20,
-          );
-          expect(new Set(list.map((field) => field.id)).size).toBe(list.length);
+          expectSizes(contract, isBig ? want.big! : USUAL_SIZE, `${edge.id}[${index}]`);
+          big += isBig ? 1 : 0;
           total++;
         }
       }
@@ -264,77 +364,66 @@ describe('SSD-608: генератор пар S+C', () => {
       expect(total).toBe(want.total);
       expect(pair.contractTotal).toBe(want.total);
       expect(big).toBe(want.big === undefined ? 0 : 1);
+    },
+    120_000,
+  );
+
+  it.each(PAIRS)(
+    '%s: какие формы контрактов есть в паре',
+    async (name) => {
+      const { pair, sheet, doc } = await readPair(name);
+      const forms = indexed(sheet).flatMap((edge) =>
+        knownContracts(doc, edge.id).map((contract) => contract.form),
+      );
+      const formsSeen = [...new Set(forms)];
 
       if (name === 'PERF500-C' || name === 'PERF500-C50') {
-        expect([...formsSeen].sort()).toEqual([
-          'async',
-          'data',
-          'generic',
-          'grpc',
-          'http',
-          'websocket',
-        ]);
+        expect(formsSeen.sort()).toEqual(['async', 'data', 'generic', 'grpc', 'http', 'websocket']);
       } else {
-        expect([...formsSeen]).toEqual(['http']); // одиночная связь — HTTP (EDGE200 по §5.2)
-        expect(withIndex[0]!.id).toBe(pair.hot.edgeId);
+        expect(formsSeen).toEqual(['http']); // the single link with contracts is an HTTP one
+        expect(indexed(sheet)[0]!.id).toBe(pair.hot.edgeId);
       }
+    },
+    120_000,
+  );
 
-      // всё, кроме индекса и id схемы, — эталон без изменений
+  it.each(PAIRS)(
+    '%s: S без индекса и id схемы равна эталону',
+    async (name) => {
+      const { pair, id } = await readPair(name);
       const source = JSON.parse(perf500Text()) as SchemaFile;
       const stripped = JSON.parse(pair.schema) as SchemaFile;
 
+      // apart from the counts and the schema id, the reference is unchanged
       for (const edge of stripped.edges) {
         delete edge.contractCount;
       }
 
       expect({ ...stripped, id: source.id }).toEqual(source);
-      // и байты: без вставок индекса и с прежним id это ровно текст эталона
-      const bare = pair.schema
-        .replace(/,\n {6}"contractCount": \d+\n/g, '\n')
-        .replace(/, "contractCount": \d+ \}/g, ' }')
-        .replace(`"id": ${JSON.stringify(id)},`, '"id": "sch_big500",');
-
-      expect(sha256(bare)).toBe(sha256(perf500Text()));
+      // and the bytes: without the inserted counts and with the old id it is exactly the reference text
+      expect(sha256(withoutCounts(pair.schema, id))).toBe(sha256(perf500Text()));
     },
     120_000,
   );
 
-  // Числа берутся из сгенерированного C (разбор текста файла), а не из констант генератора (SSD-613, NFR-10).
+  // the numbers come from the parsed text of the generated C, not from the constants of the generator
   it('EDGE200: большой контракт — 20 ответов, 50 полей тела, пример ≥ 1000 строк и ≥ 100 КБ; остальные обычные', () => {
-    const doc = JSON.parse(buildFixture('EDGE200').contracts!) as {
-      edges: Record<
-        string,
-        Array<{
-          id: string;
-          form: string;
-          body: Array<{ id: string }>;
-          example: string;
-          responses: Array<{ id: string; status: number; description: string }>;
-        }>
-      >;
-    };
-    const list = doc.edges['e_000']!;
+    const big = edge200List()[0]!;
+
+    expect(big.form).toBe('http');
+    expectDistinctResponses(big);
+    expect(big.body).toHaveLength(50);
+    expect(big.example.split('\n').length).toBeGreaterThanOrEqual(1000);
+    expect(Buffer.byteLength(big.example)).toBeGreaterThanOrEqual(100 * 1024);
+  });
+
+  it('EDGE200: остальные 199 контрактов обычного размера', () => {
+    const list = edge200List();
+    const rest = list.slice(1);
+    // the same measure on an ordinary pair gives small numbers, so the large ones above mean something
+    const small = (JSON.parse(buildFixture('PERF500-C1').contracts!) as Raw200).edges['e_000']![0]!;
 
     expect(list).toHaveLength(200);
-    const [big, ...rest] = list;
-
-    expect(big!.form).toBe('http');
-    expect(big!.responses).toHaveLength(20);
-    expect(new Set(big!.responses.map((response) => response.status)).size).toBe(20);
-    expect(new Set(big!.responses.map((response) => response.description)).size).toBe(20);
-    expect(new Set(big!.responses.map((response) => response.id)).size).toBe(20);
-
-    for (const response of big!.responses) {
-      expect(
-        Number.isInteger(response.status) && response.status >= 100 && response.status <= 599,
-        response.id,
-      ).toBe(true);
-    }
-
-    expect(big!.body).toHaveLength(50);
-    expect(big!.example.split('\n').length).toBeGreaterThanOrEqual(1000);
-    expect(Buffer.byteLength(big!.example)).toBeGreaterThanOrEqual(100 * 1024);
-    // остальные 199 — как в PERF500-C
     expect(rest).toHaveLength(199);
 
     for (const contract of rest) {
@@ -343,17 +432,11 @@ describe('SSD-608: генератор пар S+C', () => {
       expect(contract.example.split('\n'), contract.id).toHaveLength(20);
     }
 
-    // контроль: считаем тем же способом, что и у обычного контракта в PERF500-C1 — там цифры малые
-    const small = (JSON.parse(buildFixture('PERF500-C1').contracts!) as typeof doc).edges[
-      'e_000'
-    ]![0]!;
-
     expect(small.responses).toHaveLength(2);
     expect(Buffer.byteLength(small.example)).toBeLessThan(100 * 1024);
   });
 
-  // Остальные фикстуры не менялись: суммы S и C сняты до правки SSD-613 (generate-contracts.ts на d117252/e099b87).
-  // Сумма C у PERF500-C50 новая с SSD-875 (общие сообщения цепочки); «остальное» сверяет тест выше.
+  // these hashes pin the bytes of fixtures that measurements compare between runs
   it.each([
     ['PERF500', '370742ce5bf6', null],
     ['PERF500-C', 'a6c21d200651', 'c05b4821a4c1'],
@@ -371,8 +454,8 @@ describe('SSD-608: генератор пар S+C', () => {
     }
   });
 
-  // S-10 (SSD-875): числа руками — 5 общих сообщений, по 5 контрактов у двух связей, 50 у e_000, всего 3545. Суммы
-  // «остального» сняты на fd5a633 (до правки): файл C без e_045 и e_501, те же ключи и тот же отступ.
+  // The numbers are counted by hand. The hash of everything outside the two chain links was taken before they got
+  // shared messages: same keys, same indent.
   it('PERF500-C50: у цепочки e_045 + e_501 пять общих сообщений, остальные связи прежние', async () => {
     const { schema, contracts } = await loadThroughProduct('PERF500-C50');
 

@@ -66,11 +66,10 @@ export const BAD_APP_ONLY = [
   'duplicate-node-id.schema.json',
   'duplicate-schema-id.project.json',
   'node-edge-id-collision.schema.json',
-  // Решение лида 2026-12-06: ключ `__proto__` на любом уровне отклоняется разбором (reserved_key).
-  // JSON Schema запрета на имя ключа не выражает: additionalProperties разрешает любое имя.
+  // the key __proto__ is refused at any level; JSON Schema cannot forbid a key name
   'reserved-key-proto.project.json',
   'reserved-key-proto.schema.json',
-  // SSD-190: id `constructor`/`prototype` зарезервированы наравне с `__proto__` (reserved_id); для JSON Schema это обычная строка.
+  // reserved ids are ordinary strings for JSON Schema
   'reserved-id-constructor.schema.json',
   'reserved-id-prototype.schema.json',
 ] as const;
@@ -203,7 +202,6 @@ export function selfLoopEdgeIds(text: string): string[] {
     .map((edge) => edge.id);
 }
 
-/** Plain JSON object. */
 export type Doc = Record<string, unknown>;
 
 /** The object at a dotted path ("layout.nodes"); `at` throws if it is missing. */

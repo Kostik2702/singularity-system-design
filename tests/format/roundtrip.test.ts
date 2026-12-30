@@ -1,6 +1,5 @@
 // @vitest-environment node
-// П1 «круг прочитать → записать байт в байт» (docs/test-plan.md §5, «Формат и модель»).
-// Эталоны в tests/fixtures/format/good написаны руками по docs/concept-and-poc-plan.md §6.
+// read and write gives the same bytes; the references in tests/fixtures/format/good are written by hand
 import { describe, expect, it } from 'vitest';
 import {
   parseProjectFile,
