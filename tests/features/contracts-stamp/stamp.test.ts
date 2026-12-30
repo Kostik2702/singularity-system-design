@@ -1,8 +1,5 @@
-// SSD-592 (tester, T-full), check of SSD-579 / review-epic R1-2: the write of C went through and only the stamp in
-// project.json failed. Storage results (written, aside), the session (С-21 notice with the copy path at the write and
-// at «Start over», kept on repeat, no second copy), «Start over» by the disk (C empty + copy → ready, reopen reads the
-// disk), and the "only the stamp" boundary against "C itself failed" — on MemoryStorage and on the real file system
-// (NodeFsAdapter in a temp folder). Oracles: the criteria of SSD-579 and the bytes read past the product.
+// The write went through and only the stamp in project.json failed: that must not look like a failed write.
+// Checked in memory and on the real file system, reading bytes past the product.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
@@ -351,7 +348,6 @@ for (const kind of ['memory', 'disk'] as const) {
         path: backups[0],
       });
       expect(JSON.parse(await world.raw(world.contractsPath)).edges).toHaveProperty('e1');
-      // the repeat
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeNull();
       expect(await world.backups()).toEqual(backups);
@@ -485,7 +481,6 @@ for (const kind of ['memory', 'disk'] as const) {
         schemaId: world.alphaId,
         edges: {},
       });
-      // reopen: what is on the disk
       session.session.dispose();
       const again = await world.openSession();
 

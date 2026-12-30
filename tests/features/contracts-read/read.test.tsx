@@ -1,5 +1,4 @@
-// SSD-476 CT-T4: ContractsScreen with a real store (and a real session where the phase comes from storage).
-// Texts, buttons and focus are typed from ux.md §2.5 / §5 and FR-119/FR-121 by hand (ru).
+// The contracts screen with a real store; texts, buttons and focus are typed by hand from the UX document.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -107,7 +106,12 @@ function node(id: string, type: string, name: string): SchemaNode {
   return { id, type, name };
 }
 
-function edge(id: string, type: string, from: string, to: string): SchemaEdge {
+interface Ends {
+  from: string;
+  to: string;
+}
+
+function edge(id: string, type: string, { from, to }: Ends): SchemaEdge {
   return {
     id,
     type,
@@ -133,11 +137,7 @@ function panelOf(heading: HTMLElement): HTMLElement {
   return element!;
 }
 
-/**
- * The row's own target button (`[data-row-key]`). Since CT-11 a list row also holds its action buttons
- * (duplicate, delete, move: ux.md §2.1, §1.4), so the row is no longer a single button; the target is still
- * exactly one per row and is a real button.
- */
+/** a row also holds its action buttons, so the target is the one real button marked with `data-row-key` */
 function rowTarget(row: HTMLElement): HTMLElement {
   const targets = row.querySelectorAll<HTMLElement>('[data-row-key]');
 
@@ -268,7 +268,7 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
       expect(text.includes(UNCHANGED)).toBe(code !== 'newer_version');
       expect(buttonNames(panel).sort()).toEqual([...testCase.buttons].sort());
       expect(screen.queryByRole('alert')).toBeNull();
-      // the row of 3.2.6 is in the name of the case table
+      // the case names start with their row in the requirements table of notices
       expect(testCase.row).toMatch(/^С-\d\d$/);
     },
   );
@@ -444,7 +444,9 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
   it.each(FORMS)(
     '$form: a list with one row whose accessible name carries the signature',
     async ({ form, contract, parts }) => {
-      const store = readyStore(TWO_SIDES, [edge('e1', form, 'a', 'b')], { e1: [contract] });
+      const store = readyStore(TWO_SIDES, [edge('e1', form, { from: 'a', to: 'b' })], {
+        e1: [contract],
+      });
 
       mountStore(store);
       const list = await screen.findByRole('list');
@@ -463,7 +465,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
   );
 
   it('FR-121: the http row name is the visible text in a row (title, signature, status tags), then the full responses and errors (typed by hand)', async () => {
-    const store = readyStore(TWO_SIDES, [edge('e1', 'http', 'a', 'b')], {
+    const store = readyStore(TWO_SIDES, [edge('e1', 'http', { from: 'a', to: 'b' })], {
       e1: [FORMS[0]!.contract],
     });
 
@@ -483,7 +485,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
 
   it('FR-121: more than six status tags - the name carries the visible «+N» after the shown tags, then the full lists', async () => {
     const statuses = [200, 201, 202, 203, 204, 205, 400, 401];
-    const store = readyStore(TWO_SIDES, [edge('e1', 'http', 'a', 'b')], {
+    const store = readyStore(TWO_SIDES, [edge('e1', 'http', { from: 'a', to: 'b' })], {
       e1: [
         {
           ...FORMS[0]!.contract,
@@ -506,7 +508,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
 
   it('FR-119 / FR-121: a row opens the detail with focus on its heading; Esc goes back with focus on the row', async () => {
     const user = userEvent.setup();
-    const store = readyStore(TWO_SIDES, [edge('e1', 'http', 'a', 'b')], {
+    const store = readyStore(TWO_SIDES, [edge('e1', 'http', { from: 'a', to: 'b' })], {
       e1: [FORMS[0]!.contract, { ...http('c2'), title: 'Обновление токена' } as Contract],
     });
 
@@ -539,7 +541,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
       }) as Contract;
     const store = readyStore(
       [node('s', 'service', 'Заказы'), node('q', 'queue', 'Шина'), node('t', 'service', 'Оплата')],
-      [edge('e1', 'async', 's', 'q'), edge('e2', 'async', 'q', 't')],
+      [edge('e1', 'async', { from: 's', to: 'q' }), edge('e2', 'async', { from: 'q', to: 't' })],
       { e1: [message('m1')], e2: [message('m2')] },
     );
     const { onSelectionChange } = mountStore(store, {

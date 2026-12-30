@@ -1,6 +1,5 @@
-// SSD-820 (тестер): у двух сообщений очереди один id - цепочка, роль и «Сообщение повторяется» берутся у своей записи.
-// Сценарии S-1…S-11 на настоящем экране, сторе и словарях; соседние пути; случайная сверка с моделью, написанной
-// здесь по требованиям. Запись узнают по метке `<…>` в имени поля payload: её видно и в таблице, и в JSON детали.
+// Two queue messages with one id: the chain, the role and the repeat warning must follow each record itself.
+// A record is recognised by the `<…>` mark in a payload field name, visible in the table and the JSON.
 import { createHash } from 'node:crypto';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -42,8 +41,12 @@ const EDGES = [
   createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
 ];
 
-/** Forward на e1 - «публикует», на e2 - «читает». */
-function message(id: string, name: string, mark: string, extra: Raw = {}): Raw {
+interface MessageBody {
+  mark: string;
+  extra?: Raw;
+}
+
+function message(id: string, name: string, { mark, extra = {} }: MessageBody): Raw {
   return {
     id,
     form: 'async',
@@ -56,11 +59,11 @@ function message(id: string, name: string, mark: string, extra: Raw = {}): Raw {
 }
 
 function createFirstMessage(id: string, extra: Raw = {}) {
-  return message(id, 'F1', 'id1', extra);
+  return message(id, 'F1', { mark: 'id1', extra });
 }
 
 function createSecondMessage(id: string, extra: Raw = {}) {
-  return message(id, 'F2', 'id2', extra);
+  return message(id, 'F2', { mark: 'id2', extra });
 }
 
 const BACK = { direction: 'backward' };
@@ -90,7 +93,7 @@ afterEach(() => {
   expect(keys).toEqual([]);
 });
 
-/** Экран со своей выборкой: «Открыть на связи …» действительно открывает другую связь. */
+/** a screen that keeps its own selection, so "Open on connection" really opens the other one */
 function Live({ store, first }: { store: EditorStore; first: ContractSelection }) {
   const [selection, setSelection] = useState(first);
 
@@ -162,7 +165,6 @@ function modelOf(lists: Lists, selection: ContractSelection = on('e1')): Contrac
   return buildListModel(createContractsSliceSnapshot(storeOf(lists), selection)())!;
 }
 
-/** Группы списка: место каждой записи в файле. */
 function groupsOf(model: ContractListModel) {
   return Object.fromEntries(
     model.groups.map((group) => [group.key, group.rows.map((row) => row.index)]),
@@ -203,31 +205,37 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
     expect(second.textContent).toContain('F2 @ orders · publishes');
   });
 
-  it.each<[string, string, string, string, 'e1' | 'e2']>([
-    ['x', 'x', 'r1', 'r2', 'e1'],
-    ['x', 'x', 'r1', 'r2', 'e2'],
-    ['p1', 'p2', 'x', 'x', 'e2'],
-    ['x', 'x', 'x', 'x', 'e1'],
-    ['x', 'x', 'x', 'x', 'e2'],
-  ])('S-2 e1 [%s, %s], e2 [%s, %s]: переход на %s', async (a1, a2, b1, b2, to) => {
-    // содержимое копий разное, чтобы отличить запись одной связи от записи другой
-    const reader = (id: string, name: string) => message(id, name, `${name}-e2`);
-    const { user } = show({
-      e1: [createFirstMessage(a1), createSecondMessage(a2)],
-      e2: [reader(b1, 'F1'), reader(b2, 'F2')],
-    });
+  for (const { a1, a2, b1, b2, to } of [
+    { a1: 'x', a2: 'x', b1: 'r1', b2: 'r2', to: 'e1' },
+    { a1: 'x', a2: 'x', b1: 'r1', b2: 'r2', to: 'e2' },
+    { a1: 'p1', a2: 'p2', b1: 'x', b2: 'x', to: 'e2' },
+    { a1: 'x', a2: 'x', b1: 'x', b2: 'x', to: 'e1' },
+    { a1: 'x', a2: 'x', b1: 'x', b2: 'x', to: 'e2' },
+  ] as const) {
+    it(`S-2 e1 [${a1}, ${a2}], e2 [${b1}, ${b2}]: переход на ${to}`, async () => {
+      // the copies differ in content, to tell a record of one connection from a record of the other
+      const reader = (id: string, name: string) => message(id, name, { mark: `${name}-e2` });
+      const { user } = show({
+        e1: [createFirstMessage(a1), createSecondMessage(a2)],
+        e2: [reader(b1, 'F1'), reader(b2, 'F2')],
+      });
 
-    await openRow(user, 1);
-    await press(user, GO[to]);
-    expect(trail()).toContain(to === 'e1' ? 'Orders → Q' : 'Q → Billing');
-    expect(marksIn(detail())).toEqual([to === 'e1' ? '<id2>' : '<F2-e2>']);
-    expect(screen.getByText('2 of 2')).toBeTruthy();
-  });
+      await openRow(user, 1);
+      await press(user, GO[to]);
+      expect(trail()).toContain(to === 'e1' ? 'Orders → Q' : 'Q → Billing');
+      expect(marksIn(detail())).toEqual([to === 'e1' ? '<id2>' : '<F2-e2>']);
+      expect(screen.getByText('2 of 2')).toBeTruthy();
+    });
+  }
 
   it.each<[string, Raw, string]>([
     ['контракт HTTP GET /a', createHttpContract('x'), '1 of 2'],
     ['незнакомая форма soap', { id: 'x', form: 'soap', name: 'F1', channel: 'orders' }, '1 of 2'],
-    ['Async F9 с испорченным списком полей', message('x', 'F9', '', { payload: 'bad' }), '2 of 2'],
+    [
+      'Async F9 с испорченным списком полей',
+      message('x', 'F9', { mark: '', extra: { payload: 'bad' } }),
+      '2 of 2',
+    ],
   ])('S-3 первой стоит %s', async (_name, first, position) => {
     const { user } = show({ e1: [first, createFirstMessage('x')], e2: [createFirstMessage('r1')] });
     const rows = await rowsNow();
@@ -239,7 +247,7 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
     await press(user, GO.e1);
     expect(trail()).toContain('Orders → Q');
     expect(marksIn(detail())).toEqual(['<id1>']);
-    // чужая форма роли не имеет и стоит в «прочих», после сообщений
+    // a form the view does not know has no role and stands among the others, after the messages
     expect(screen.getByText(position)).toBeTruthy();
   });
 });
@@ -325,14 +333,20 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
 
     await openRow(user, place - 1);
     await press(user, 'Edit');
-    await screen.findByRole('button', { name: 'Done' }); // контроль: форма открыта
+    await screen.findByRole('button', { name: 'Done' }); // control: the form is open
     expect(screen.queryAllByText('Message repeats')).toHaveLength(count);
   });
 
-  // содержимое у «F2 (y)» своё: иначе это одно сообщение очереди, и имя сменилось бы у обеих записей
+  // "F2 (y)" has its own content: otherwise both are one queue message and the rename would change both
   it('S-7 отметка в форме уходит, когда имя стало другим, и возвращается после отмены', async () => {
     const { store, user } = show(
-      { e1: [createFirstMessage('x'), createSecondMessage('x'), message('y', 'F2', 'id3')] },
+      {
+        e1: [
+          createFirstMessage('x'),
+          createSecondMessage('x'),
+          message('y', 'F2', { mark: 'id3' }),
+        ],
+      },
       on('e1'),
     );
 
@@ -354,7 +368,7 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
 
   it('S-11 повторены и id, и сообщение: одна строка, от первой записи', async () => {
     const { user } = show({
-      e1: [createFirstMessage('x'), message('x', 'F1', 'id2')],
+      e1: [createFirstMessage('x'), message('x', 'F1', { mark: 'id2' })],
       e2: [createFirstMessage('r1')],
     });
     const rows = await rowsNow();
@@ -405,7 +419,10 @@ describe('S-8, S-9: листание, фокус, одинаковый id на �
   it.each(['e1', 'e2'] as const)(
     'S-9 один id на e1 и e2 - не повтор, переход на %s',
     async (to) => {
-      const { user } = show({ e1: [createFirstMessage('x')], e2: [message('x', 'F1', 'F1-e2')] });
+      const { user } = show({
+        e1: [createFirstMessage('x')],
+        e2: [message('x', 'F1', { mark: 'F1-e2' })],
+      });
       const rows = await rowsNow();
 
       expect(rows).toHaveLength(1);
@@ -419,10 +436,24 @@ describe('S-8, S-9: листание, фокус, одинаковый id на �
   );
 });
 
+function watched(raw: unknown, counter: { reads: number }): unknown {
+  if (typeof raw !== 'object' || raw === null) {
+    return raw;
+  }
+
+  return new Proxy(raw, {
+    get: (target, property, self) => {
+      counter.reads++;
+
+      return Reflect.get(target, property, self) as unknown;
+    },
+  });
+}
+
 describe('S-10: без повторов модель прежняя', () => {
   const many = (edgeId: string) =>
     Array.from({ length: 200 }, (_, i) =>
-      message(`${edgeId}-${i}`, `M${i % 190}`, `u${i}`, i % 3 === 0 ? BACK : {}),
+      message(`${edgeId}-${i}`, `M${i % 190}`, { mark: `u${i}`, extra: i % 3 === 0 ? BACK : {} }),
     );
   const mix = [
     createFirstMessage('a'),
@@ -454,18 +485,9 @@ describe('S-10: без повторов модель прежняя', () => {
         .update(text(models(lists)))
         .digest('hex'),
     ).toBe(GOLD[key].sum);
-    // обращения к записям: те же данные через Proxy, мимо стора, который сделал бы копию
-    let reads = 0;
-    const watch = (raw: unknown): unknown =>
-      typeof raw !== 'object' || raw === null
-        ? raw
-        : new Proxy(raw, {
-            get: (target, property, self) => {
-              reads++;
-
-              return Reflect.get(target, property, self) as unknown;
-            },
-          });
+    // the same data behind a Proxy, past the store, which would make its own copy
+    const counter = { reads: 0 };
+    const watch = (raw: unknown) => watched(raw, counter);
     const doc = {
       edges: Object.fromEntries(
         Object.entries(lists).map(([edgeId, list]) => [edgeId, list.map(watch)]),
@@ -477,8 +499,8 @@ describe('S-10: без повторов модель прежняя', () => {
       buildListModel(createContractsSliceSnapshot(fake, selection)());
     }
 
-    expect(reads).toBeGreaterThan(0);
-    expect(reads).toBeLessThanOrEqual(GOLD[key].reads);
+    expect(counter.reads).toBeGreaterThan(0);
+    expect(counter.reads).toBeLessThanOrEqual(GOLD[key].reads);
   });
 
   it('смесь: ключи, группы и роли посчитаны руками', () => {
@@ -506,7 +528,7 @@ function fakeStore(doc: () => ContractsFile, edges = EDGES, nodes = NODES): Edit
 }
 
 describe('рядом: правка соседних строк, пока повтор на экране', () => {
-  const firstMessage = () => message('a', 'A0', 'idA');
+  const firstMessage = () => message('a', 'A0', { mark: 'idA' });
 
   it('удалена первая запись с этим id: повтор стал первым, цепочка открывает его', async () => {
     const { user } = show(
@@ -547,7 +569,7 @@ describe('рядом: правка соседних строк, пока пов�
     act(() => {
       store.getState().undo();
     });
-    // G-11: ключ повтора - место; место сдвинулось, и открытой строки больше нет, чужую запись экран не показывает
+    // a repeated record is keyed by its place: once it moves, the open row is gone and no other record is shown
     expect(screen.queryByTestId('contract-detail')).toBeNull();
     const rows = await rowsNow();
 
@@ -582,14 +604,14 @@ describe('рядом: правка соседних строк, пока пов�
   });
 });
 
-// ---- случайная сверка: модель ниже написана по FR-1…FR-3, G-1…G-11 и не берёт ничего из кода вида ----
+// The model below is written from the requirements and takes nothing from the code of the view.
 
 const QUEUE_NODES = [
   ...NODES,
   createNode('s3', 'service', 'Stock'),
   createNode('q2', 'queue', 'Q2'),
 ];
-/** Конец очереди q: e1, e3, e5 - «Куда», e2, e4 - «Откуда»; у e6 очереди с обоих концов. */
+/** e1, e3 and e5 end at the queue q, e2 and e4 start there; e6 has queues at both ends */
 const QUEUE_EDGES = [
   ...EDGES,
   createEdge({ id: 'e3', type: 'async', from: 's3', to: 'q' }),
@@ -627,10 +649,13 @@ function randomLists(pick: Pick): Lists {
   const record = (): unknown => {
     const id = pick(['x', 'x', 'y', 'z', 'constructor', '__proto__']);
     const mark = `u${count++}`;
-    const base = message(id, pick(['F1', 'F1', 'F1', 'F2', 'F2', ' F1 ', '  ']), mark, {
-      direction: pick(['forward', 'forward', 'backward']),
-      channel: pick(['orders', 'orders', 'orders', 'orders', 'refunds', undefined]),
-      ...pick<Raw>([{}, {}, {}, { title: `T${count}` }, { title: ' ' }]),
+    const base = message(id, pick(['F1', 'F1', 'F1', 'F2', 'F2', ' F1 ', '  ']), {
+      mark,
+      extra: {
+        direction: pick(['forward', 'forward', 'backward']),
+        channel: pick(['orders', 'orders', 'orders', 'orders', 'refunds', undefined]),
+        ...pick<Raw>([{}, {}, {}, { title: `T${count}` }, { title: ' ' }]),
+      },
     });
 
     if (base['channel'] === undefined) {
@@ -659,7 +684,7 @@ function randomLists(pick: Pick): Lists {
       const list: unknown[] = [];
 
       for (let i = pick(SIZES); i > 0; i--) {
-        // та же самая запись дважды: один объект на двух местах
+        // the very same record twice: one object in two places
         list.push(list.length > 0 && pick([0, 0, 0, 0, 0, 1]) === 1 ? pick(list) : record());
       }
 
@@ -714,11 +739,15 @@ function wantRow(edgeId: string, list: readonly unknown[], i: number): Want {
   const raw = objectOf(list[i]);
   const known = isMessage(raw) && ['forward', 'backward'].includes(String(raw['direction']));
   const toward = TOWARD[edgeId];
-  const twin = (other: unknown, otherIndex: number) =>
-    otherIndex !== i &&
-    isMessage(other) &&
-    keyOfMessage(other) === keyOfMessage(raw) &&
-    objectOf(other)['direction'] === raw['direction'];
+  const twin = (other: unknown, otherIndex: number) => {
+    if (otherIndex === i || !isMessage(other)) {
+      return false;
+    }
+
+    const isSameName = keyOfMessage(other) === keyOfMessage(raw);
+
+    return isSameName && objectOf(other)['direction'] === raw['direction'];
+  };
 
   const roleOf = () => {
     if (!known || toward === undefined) {
@@ -749,15 +778,22 @@ function got(row: ContractListModel['rows'][number]): Want {
 
 function wantGroups(edgeId: string, list: readonly unknown[]) {
   const all = list.map((_, i) => wantRow(edgeId, list, i));
-  const groups: [string, Want[]][] =
-    TOWARD[edgeId] === undefined
-      ? [['all', all]]
-      : ['publishes', 'reads', 'other'].map((key) => [
-          key,
-          all.filter((wanted) => (wanted.role ?? 'other') === key),
-        ]);
 
-  return TOWARD[edgeId] === undefined ? groups : groups.filter(([, rows]) => rows.length > 0);
+  if (TOWARD[edgeId] === undefined) {
+    return [['all', all]] as [string, Want[]][];
+  }
+
+  const groups = ['publishes', 'reads', 'other'].map((key): [string, Want[]] => [
+    key,
+    all.filter((wanted) => (wanted.role ?? 'other') === key),
+  ]);
+
+  return groups.filter(([, rows]) => rows.length > 0);
+}
+
+interface ChainCase {
+  lists: Lists;
+  want: Pair[];
 }
 
 interface Pair {
@@ -803,7 +839,7 @@ function wantChain(lists: Lists, [first, second]: readonly [string, string]): Pa
     }
   }
 
-  // имена и каналы здесь ASCII: порядок строк JS - порядок кодовых точек; при равных раньше публикация с первой связи
+  // names and channels are ASCII here, so string order is code point order; on a tie the first connection leads
   const cmp = (left: string, right: string) => {
     if (left < right) {
       return -1;
@@ -838,8 +874,136 @@ const PAIRS = [
   ['e3', 'e5'],
 ] as const;
 
+function randomProject(pick: ReturnType<typeof randomOf>) {
+  let doc = {
+    formatVersion: 1,
+    schemaId: 's',
+    edges: randomLists(pick),
+  } as unknown as ContractsFile;
+  const store = fakeStore(() => doc, QUEUE_EDGES, QUEUE_NODES);
+  // one snapshot per selection, as the screen has, so the caches between edits are checked too
+  const snaps = new Map<string, () => ContractsSlice>();
+  const snapshot = (selection: ContractSelection) => {
+    const key = JSON.stringify(selection);
+
+    if (!snaps.has(key)) {
+      snaps.set(key, createContractsSliceSnapshot(store, selection));
+    }
+
+    return snaps.get(key)!();
+  };
+
+  const start = doc;
+  const listsNow = () =>
+    Object.fromEntries(
+      QUEUE_EDGES.map((queueEdge) => [queueEdge.id, (doc.edges[queueEdge.id] ?? []) as unknown[]]),
+    );
+  const graph = { nodes: QUEUE_NODES, edges: QUEUE_EDGES };
+
+  /** `false` means the drawn connection had nothing to edit */
+  const edit = (newId: string) => {
+    const edgeId = pick(['e1', 'e2']);
+    const list = listsNow()[edgeId]!;
+    const contractId = list.length === 0 ? null : idAt(pick(list));
+
+    if (contractId === null) {
+      return false;
+    }
+
+    const run = pick<(draft: ContractsFile) => void>([
+      (draft) => removeContract(draft, graph, { edgeId, contractId }),
+      (draft) =>
+        moveContract(draft, graph, { edgeId, contractId, to: pick(list.map((_, i) => i)) }),
+      (draft) =>
+        duplicateContract(draft, graph, {
+          edgeId,
+          contractId,
+          newId,
+          titleSuffix: '(copy)',
+          queueNameSuffix: 'Copy',
+        }),
+    ]);
+
+    doc = produce(doc, (draft) => run(draft as unknown as ContractsFile));
+
+    return true;
+  };
+
+  const revert = () => {
+    doc = start;
+  };
+
+  return { listsNow, snapshot, edit, revert };
+}
+
+/** button 0 leads to e1, button 1 to e2 */
+function buttonsOf(want: Pair[]) {
+  return want.flatMap((pair, i) =>
+    ([0, 1] as const).map((button) => {
+      const edgeId = button === 0 ? 'e1' : 'e2';
+
+      return { i, button, pair, at: pair.publisher.edgeId === edgeId ? pair.publisher : pair.read };
+    }),
+  );
+}
+
 describe('случайная сверка с требованиями', () => {
   let met = { rows: 0, repeats: 0, chainRepeats: 0, peerRepeats: 0, marked: 0 };
+
+  function chainRow(lists: Lists, { publisher, read }: Pair) {
+    const readers = lists[read.edgeId]!;
+    const peer = { edgeId: read.edgeId, contractId: idAt(readers[read.index]) };
+
+    if (isRepeat(readers, read.index)) {
+      Object.assign(peer, { index: read.index });
+    }
+
+    return {
+      ...wantRow(publisher.edgeId, lists[publisher.edgeId]!, publisher.index),
+      edgeId: publisher.edgeId,
+      peer,
+    };
+  }
+
+  function expectChainTexts(model: ContractListModel, { lists, want }: ChainCase) {
+    for (const [i, row] of model.rows.entries()) {
+      const raw = objectOf(lists[row.edgeId]![row.index]);
+      const title = String(raw['title'] ?? '').trim();
+
+      // a damaged record that is not a duplicate is shown by its form instead
+      if (row.hasDuplicateId || row.read.isKnown) {
+        expect(row.steps[0]!.label).toBe(labelOf(want[i]!));
+        expect(row.description.title).toBe(title === '' ? labelOf(want[i]!) : title);
+      }
+
+      if (row.hasDuplicateId) {
+        met.chainRepeats++;
+      }
+
+      if (row.peer!.index !== undefined) {
+        met.peerRepeats++;
+      }
+    }
+  }
+
+  function compareChains(lists: Lists, snapshot: (selection: ContractSelection) => ContractsSlice) {
+    for (const edges of PAIRS) {
+      const model = buildListModel(snapshot({ kind: 'chain', queueId: 'q', edges: [...edges] }))!;
+      const want = wantChain(lists, edges);
+
+      expect(
+        model.rows.map((row) => ({ ...got(row), edgeId: row.edgeId, peer: row.peer })),
+      ).toEqual(
+        want.map((pair) => {
+          return chainRow(lists, pair);
+        }),
+      );
+
+      expectChainTexts(model, { lists, want });
+
+      expect(new Set(model.rows.map((row) => row.key)).size).toBe(model.rows.length);
+    }
+  }
 
   function compare(lists: Lists, snapshot: (selection: ContractSelection) => ContractsSlice) {
     for (const { id } of QUEUE_EDGES) {
@@ -871,49 +1035,7 @@ describe('случайная сверка с требованиями', () => {
       }
     }
 
-    for (const edges of PAIRS) {
-      const model = buildListModel(snapshot({ kind: 'chain', queueId: 'q', edges: [...edges] }))!;
-      const want = wantChain(lists, edges);
-
-      expect(
-        model.rows.map((row) => ({ ...got(row), edgeId: row.edgeId, peer: row.peer })),
-      ).toEqual(
-        want.map(({ publisher, read }) => {
-          const readers = lists[read.edgeId]!;
-
-          return {
-            ...wantRow(publisher.edgeId, lists[publisher.edgeId]!, publisher.index),
-            edgeId: publisher.edgeId,
-            peer: {
-              edgeId: read.edgeId,
-              contractId: idAt(readers[read.index]),
-              ...(isRepeat(readers, read.index) ? { index: read.index } : {}),
-            },
-          };
-        }),
-      );
-
-      for (const [i, row] of model.rows.entries()) {
-        const raw = objectOf(lists[row.edgeId]![row.index]);
-        const title = String(raw['title'] ?? '').trim();
-
-        // испорченная запись без повтора показана формой, как до SSD-820
-        if (row.hasDuplicateId || row.read.isKnown) {
-          expect(row.steps[0]!.label).toBe(labelOf(want[i]!));
-          expect(row.description.title).toBe(title === '' ? labelOf(want[i]!) : title);
-        }
-
-        if (row.hasDuplicateId) {
-          met.chainRepeats++;
-        }
-
-        if (row.peer!.index !== undefined) {
-          met.peerRepeats++;
-        }
-      }
-
-      expect(new Set(model.rows.map((row) => row.key)).size).toBe(model.rows.length);
-    }
+    compareChains(lists, snapshot);
   }
 
   it.each([1, 2, 3, 4])('списки и цепочки, до и после правок, зерно %i', (seed) => {
@@ -921,68 +1043,21 @@ describe('случайная сверка с требованиями', () => {
     const pick = randomOf(seed);
 
     for (let round = 0; round < 150; round++) {
-      let doc = {
-        formatVersion: 1,
-        schemaId: 's',
-        edges: randomLists(pick),
-      } as unknown as ContractsFile;
-      const store = fakeStore(() => doc, QUEUE_EDGES, QUEUE_NODES);
-      // один снимок на выборку, как у экрана: проверяются и кэши между правками
-      const snaps = new Map<string, () => ContractsSlice>();
-      const snapshot = (selection: ContractSelection) => {
-        const key = JSON.stringify(selection);
-
-        if (!snaps.has(key)) {
-          snaps.set(key, createContractsSliceSnapshot(store, selection));
-        }
-
-        return snaps.get(key)!();
-      };
-
-      const start = doc;
-      const listsNow = () =>
-        Object.fromEntries(
-          QUEUE_EDGES.map((queueEdge) => [
-            queueEdge.id,
-            (doc.edges[queueEdge.id] ?? []) as unknown[],
-          ]),
-        );
+      const { listsNow, snapshot, edit, revert } = randomProject(pick);
 
       compare(listsNow(), snapshot);
-      const graph = { nodes: QUEUE_NODES, edges: QUEUE_EDGES };
 
       for (let step = 0; step < 2; step++) {
-        const edgeId = pick(['e1', 'e2']);
-        const list = listsNow()[edgeId]!;
-        const contractId = list.length === 0 ? null : idAt(pick(list));
-
-        if (contractId === null) {
-          continue;
+        if (edit(`n${round}-${step}`)) {
+          compare(listsNow(), snapshot);
         }
-
-        const run = pick<(draft: ContractsFile) => void>([
-          (draft) => removeContract(draft, graph, { edgeId, contractId }),
-          (draft) =>
-            moveContract(draft, graph, { edgeId, contractId, to: pick(list.map((_, i) => i)) }),
-          (draft) =>
-            duplicateContract(draft, graph, {
-              edgeId,
-              contractId,
-              newId: `n${round}-${step}`,
-              titleSuffix: '(copy)',
-              queueNameSuffix: 'Copy',
-            }),
-        ]);
-
-        doc = produce(doc, (draft) => run(draft as unknown as ContractsFile));
-        compare(listsNow(), snapshot);
       }
 
-      doc = start; // отмена
+      revert();
       compare(listsNow(), snapshot);
     }
 
-    // контроль: сверка встретила то, ради чего написана
+    // control: the comparison met what it was written for
     for (const count of Object.values(met)) {
       expect(count).toBeGreaterThan(20);
     }
@@ -1000,26 +1075,21 @@ describe('случайная сверка с требованиями', () => {
       const markOf = (at: Pair['publisher']) =>
         /<u\d+>/.exec(JSON.stringify(lists[at.edgeId]![at.index]))![0];
 
-      for (const [i, pair] of want.entries()) {
-        for (const [button, at] of [
-          [0, pair.publisher.edgeId === 'e1' ? pair.publisher : pair.read],
-          [1, pair.publisher.edgeId === 'e2' ? pair.publisher : pair.read],
-        ] as const) {
-          const view = render(<Live store={store} first={CHAIN} />);
+      for (const { i, button, pair, at } of buttonsOf(want)) {
+        const view = render(<Live store={store} first={CHAIN} />);
 
-          expect(await rowsNow()).toHaveLength(want.length);
-          await openRow(user, i);
-          expect(marksIn(detail())).toEqual([markOf(pair.publisher)]);
-          await user.click(screen.getAllByRole('button', { name: /^Open on connection/ })[button]!);
-          expect(trail()).toContain(button === 0 ? 'Orders → Q' : 'Q → Billing');
-          expect(marksIn(detail())).toEqual([markOf(at)]);
+        expect(await rowsNow()).toHaveLength(want.length);
+        await openRow(user, i);
+        expect(marksIn(detail())).toEqual([markOf(pair.publisher)]);
+        await user.click(screen.getAllByRole('button', { name: /^Open on connection/ })[button]!);
+        expect(trail()).toContain(button === 0 ? 'Orders → Q' : 'Q → Billing');
+        expect(marksIn(detail())).toEqual([markOf(at)]);
 
-          if (isRepeat(lists[at.edgeId]!, at.index)) {
-            repeats++;
-          }
-
-          view.unmount();
+        if (isRepeat(lists[at.edgeId]!, at.index)) {
+          repeats++;
         }
+
+        view.unmount();
       }
     }
 

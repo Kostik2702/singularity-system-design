@@ -1,6 +1,5 @@
-// SSD-859 (проверка): вопрос «Переименовать сообщение на N связях?» и фокус поля. Сценарии S-1, S-2, S-4…S-7, S-9 и
-// S-12 тикета, каждая строка Examples; ожидания из FR-1…FR-5, AC-7…AC-9 и решений G-1…G-11, не из кода. S-3, S-8, S-10 и S-11
-// требуют настоящего браузера: tests/e2e/contracts/ssd830-held-enter.spec.ts и ssd859-rename-focus.spec.ts.
+// The question about renaming a message on several connections, and where the focus goes. Cases that need
+// a real browser are in tests/e2e/contracts/ssd830-held-enter.spec.ts and ssd859-rename-focus.spec.ts.
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -84,7 +83,6 @@ function expectEditing() {
   expect(screen.getByTestId('contract-detail').dataset['editing']).toBe('true');
 }
 
-/** FR-1: фокус в поле, курсор в конце, ничего не выделено. */
 function expectCaretAtEnd(label: Label, value: string) {
   expect(document.activeElement).toBe(field(label));
   expect(field(label).value).toBe(value);
@@ -94,12 +92,14 @@ function expectCaretAtEnd(label: Label, value: string) {
   ]);
 }
 
-/** Общее начало: очередь, OrderCreated на двух связях (`own` - описание), деталь первой копии в правке. */
-async function open(
-  own: Record<string, unknown> = { title: 'Created' },
-  third: Contract[] = [],
-  copies = 2,
-) {
+interface OpenOptions {
+  own?: Record<string, unknown>;
+  third?: Contract[];
+  copies?: number;
+}
+
+/** a queue with OrderCreated on two connections, the detail of the first copy open in edit mode */
+async function open({ own = { title: 'Created' }, third = [], copies = 2 }: OpenOptions = {}) {
   const user = userEvent.setup();
   const store = newStore(
     [
@@ -123,7 +123,6 @@ async function open(
   return { user, store };
 }
 
-/** Дописать в поле и открыть вопрос клавишей Enter: фокус на «Переименовать». */
 async function ask(user: User, label: Label = NAME, text = 'X') {
   await user.type(field(label), text);
   await user.keyboard('{Enter}');
@@ -204,7 +203,10 @@ describe('S-4 переименование, которое изменило бо
     ],
   ] as const) {
     it(title, async () => {
-      const { user, store } = await open(own, [message('m3', { ...third, name: 'Taken' })]);
+      const { user, store } = await open({
+        own,
+        third: [message('m3', { ...third, name: 'Taken' })],
+      });
       const before = doc(store);
       const heard: string[] = [];
       const watch = new MutationObserver(() => heard.push(status() ?? ''));
@@ -221,7 +223,7 @@ describe('S-4 переименование, которое изменило бо
       expectCaretAtEnd(NAME, 'Taken');
       expect(question()).toBeNull();
       expect(status()).toContain(said);
-      // объявление одно: за время действия в области не звучало ничего другого
+      // one announcement: nothing else was spoken in the region during the action
       expect(new Set(heard).size).toBe(1);
       expect(values(store, 'name')).toEqual(['Taken', 'Taken']);
       expect(steps(store)).toBe(1);
@@ -251,7 +253,7 @@ it('S-5 команда отказала: набранное в поле, ухо�
 
 describe('S-6 без «Переименовать» фокус ведёт себя по-прежнему', () => {
   it('одна связь: Tab записывает имя и ведёт на роль', async () => {
-    const { user, store } = await open(undefined, [], 1);
+    const { user, store } = await open({ third: [], copies: 1 });
 
     await user.type(field(NAME), 'X');
     await user.tab();
@@ -353,7 +355,10 @@ it('кнопка «Переименовать» при набранном, ра�
 describe('набранное равно значению, а в очереди есть то же сообщение с описанием: ответ только закрывает вопрос', () => {
   for (const how of ['Enter в поле', 'кнопка «Переименовать»'] as const) {
     it(how, async () => {
-      const { user, store } = await open({}, [message('m3', { description: 'When paid' })]);
+      const { user, store } = await open({
+        own: {},
+        third: [message('m3', { description: 'When paid' })],
+      });
       const before = doc(store);
 
       await user.type(field(NAME), 'X');
@@ -380,7 +385,7 @@ it('S-10 автоповтор, пришедший в само поле при о
   const { user, store } = await open();
 
   await user.click(field(NAME));
-  // нажатие началось в поле: правило SSD-830 такой повтор пропускает, решает само поле
+  // the press began in the field: the guard against a held key lets it through and the field decides
   fireEvent.keyDown(field(NAME), { key: 'Enter' });
   await user.type(field(NAME), 'X');
   ctrlS();
@@ -431,7 +436,7 @@ function redo(store: EditorStore) {
   act(() => store.getState().redo());
 }
 
-/** Имя уже меняли на «…A» (`undone` - и отменили), открыт вопрос о следующем «X», фокус на кнопке вопроса. */
+/** the name was already changed once (and undone, if `undone`), and the question about the next one is open */
 async function askAgain(on: 'Rename' | 'Revert', undone = false) {
   const { user, store } = await open();
 
@@ -508,7 +513,7 @@ describe('AC-7 вопрос закрыла смена значения, фоку
   it('щелчок мимо снял вопрос: фокус в поле не возвращается ни сразу, ни при смене значения', async () => {
     const { store } = await askAgain('Rename');
 
-    // только нажатие: фокус, который переводит сам щелчок, скрыл бы возврат в поле
+    // press only: the focus a click moves by itself would hide a return to the field
     act(() => {
       fireEvent.pointerDown(document.body);
     });
@@ -588,7 +593,7 @@ describe('AC-8 клавиша составного ввода (IME) вопрос
     });
 
     it(`${title}: одна связь`, async () => {
-      const { user, store } = await open(undefined, [], 1);
+      const { user, store } = await open({ third: [], copies: 1 });
 
       await user.type(field(NAME), 'X');
       press('Enter');

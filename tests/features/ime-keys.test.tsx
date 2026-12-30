@@ -1,7 +1,5 @@
-// SSD-863 (проверка): Enter и Esc, которыми заканчивают составной ввод (IME), поле не принимает за команду; автоповтор
-// зажатых Enter и Esc ничего не делает. Сценарии S-1…S-6 и S-10 тикета, каждая строка Examples; ожидания из FR-1…FR-4 и
-// решений G-2, G-5, G-6. Строки поля очереди в S-1: contracts-edit/ssd859-rename-focus.test.tsx, AC-8. S-7, S-8 и зажатый
-// Enter на кнопках требуют настоящего браузера: tests/e2e/projects/ime-keys.spec.ts.
+// Enter and Escape that end composed input are not commands, and a held key repeats nothing.
+// Cases that need a real browser are in tests/e2e/projects/ime-keys.spec.ts.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -22,7 +20,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-/** Всё, что поле успело запустить, доходит до хранилища: у MemoryStorage своих задержек нет. */
+/** MemoryStorage has no delays of its own, so one turn lets everything the field started reach it */
 function settle() {
   return act(async () => {
     for (let i = 0; i < 20; i++) {
@@ -33,12 +31,24 @@ function settle() {
 
 interface Opened {
   input: HTMLInputElement;
-  /** Выполненные команды поля: названия проектов на диске либо вызовы создания и переименования схемы. */
+  /** project names on disk, or the calls that create and rename a schema */
   done(): Promise<string[]>;
-  /** Сколько раз поле пробовало записать, и удачно, и нет. */
+  /** failed tries count as well */
   attempts(): number;
-  /** Запись отказывает (`true`) или снова проходит. */
+  /** `true` makes writing fail, `false` lets it pass again */
   refuse(on: boolean): void;
+}
+
+function ignoreOpen() {
+  // the suite never leaves the projects screen
+}
+
+function ignoreSelect() {
+  // switching schemas is not under test
+}
+
+function refuseDelete() {
+  return false;
 }
 
 async function openProject(): Promise<Opened> {
@@ -46,7 +56,7 @@ async function openProject(): Promise<Opened> {
 
   render(
     <AppContextProvider value={fakeAppContext({ storage, projectsRoot: ROOT })}>
-      <ProjectsScreen onOpen={() => {}} />
+      <ProjectsScreen onOpen={ignoreOpen} />
     </AppContextProvider>,
   );
   await screen.findByTestId('projects-empty');
@@ -59,7 +69,9 @@ async function openProject(): Promise<Opened> {
       await settle();
       const { inner } = storage;
 
-      if (!(await inner.exists(ROOT))) {
+      const hasRoot = await inner.exists(ROOT);
+
+      if (!hasRoot) {
         return [];
       }
 
@@ -68,7 +80,9 @@ async function openProject(): Promise<Opened> {
       for (const entry of await inner.list(ROOT)) {
         const file = inner.join(ROOT, entry.name, 'project.json');
 
-        if (await inner.exists(file)) {
+        const hasFile = await inner.exists(file);
+
+        if (hasFile) {
           names.push((JSON.parse(await inner.readText(file)) as { name: string }).name);
         }
       }
@@ -104,32 +118,34 @@ async function openSchema(button: 'New diagram' | 'Rename'): Promise<Opened> {
   function Panel() {
     const [schemas, setSchemas] = useState([{ id: 'a', file: 'schemas/a.json', name: 'Заказы' }]);
 
+    async function handleCreate(name: string) {
+      const ok = await run(name);
+
+      if (ok) {
+        setSchemas((all) => [...all, { id: 'b', file: 'schemas/b.json', name }]);
+      }
+
+      return ok;
+    }
+
+    async function handleRename(id: string, name: string) {
+      const ok = await run(name);
+
+      if (ok) {
+        setSchemas((all) => all.map((schema) => (schema.id === id ? { ...schema, name } : schema)));
+      }
+
+      return ok;
+    }
+
     return (
       <SchemaList
         schemas={schemas}
         activeId="a"
-        onSelect={() => {}}
-        onDelete={() => false}
-        onCreate={async (name) => {
-          const ok = await run(name);
-
-          if (ok) {
-            setSchemas((all) => [...all, { id: 'b', file: 'schemas/b.json', name }]);
-          }
-
-          return ok;
-        }}
-        onRename={async (id, name) => {
-          const ok = await run(name);
-
-          if (ok) {
-            setSchemas((all) =>
-              all.map((schema) => (schema.id === id ? { ...schema, name } : schema)),
-            );
-          }
-
-          return ok;
-        }}
+        onSelect={ignoreSelect}
+        onDelete={refuseDelete}
+        onCreate={handleCreate}
+        onRename={handleRename}
       />
     );
   }
@@ -162,7 +178,7 @@ const SIGNS = [
   ['keyCode 229', { keyCode: 229 }],
 ] as const;
 const PAIRS = FIELDS.flatMap(([field, open]) =>
-  SIGNS.map(([sign, ime]) => [field, sign, open, ime] as const),
+  SIGNS.map(([sign, ime]) => [field, sign, { open, ime }] as const),
 );
 
 function type(input: HTMLInputElement, value: string) {
@@ -187,7 +203,7 @@ function expectOpen(input: HTMLInputElement, value: string) {
 describe('SSD-863 клавиши составного ввода', () => {
   it.each(PAIRS)(
     'S-1 %s, %s: Enter команду не выполняет, действие клавиши не отменено',
-    async (_field, _sign, open, ime) => {
+    async (_field, _sign, { open, ime }) => {
       const { input, done } = await open();
 
       type(input, '日本');

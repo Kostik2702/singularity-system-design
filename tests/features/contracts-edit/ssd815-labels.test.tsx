@@ -1,5 +1,5 @@
-// SSD-815 (тестер): подписи контрактов говорят то же, что требования. Сценарии S-1…S-14 на настоящем экране, сторе и
-// словарях; экспорт Data (G-13); случайная сверка числа связей. Ожидания - из сценариев и посчитаны руками.
+// Contract labels on the real screen, store and dictionaries, the Data export and a random check of the
+// number of connections. Expectations are counted by hand.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -43,7 +43,7 @@ afterEach(() => {
   cleanup();
 });
 
-/** Экран со своей выборкой: переходы внутри вида действительно открывают другую связь. */
+/** a screen that keeps its own selection, so navigation inside the view really opens the other connection */
 function Live({ store, first }: { store: EditorStore; first: ContractSelection }) {
   const [selection, setSelection] = useState(first);
 
@@ -108,7 +108,7 @@ async function openEditor(user: User, contractId: string, language: Language = '
   await user.click(await screen.findByRole('button', { name: WORDS[language].edit }));
 }
 
-/** Поле «Имя» или «Канал»: живёт в черновике до ухода с поля. */
+/** the field lives in a draft until it loses focus */
 function field(key: 'name' | 'channel') {
   return document.querySelector<HTMLInputElement>(`[data-commit='["${key}"]'] input`)!;
 }
@@ -135,7 +135,12 @@ async function markdown(store: EditorStore, language: Language = 'ru') {
     .join('\n\n');
 }
 
-function pair(kind: string, contracts: Raw[], left = 'A', right = 'B') {
+interface EndNames {
+  left?: string;
+  right?: string;
+}
+
+function pair(kind: string, contracts: Raw[], { left = 'A', right = 'B' }: EndNames = {}) {
   return newStore(
     [createNode('a', 'service', left), createNode('b', 'service', right)],
     [createEdge({ id: 'e1', type: kind, from: 'a', to: 'b' })],
@@ -149,7 +154,7 @@ const queueEdges = [
   createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
   createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
   createEdge({ id: 'e3', type: 'async', from: 'q', to: 's3' }),
-  createEdge({ id: 'e4', type: 'async', from: 's1', to: 'q' }), // параллельна e1
+  createEdge({ id: 'e4', type: 'async', from: 's1', to: 'q' }), // parallel to e1
 ];
 
 function queueStore(contracts: Record<string, Raw[]>, edges: SchemaEdge[] = queueEdges) {
@@ -165,8 +170,17 @@ function queueStore(contracts: Record<string, Raw[]>, edges: SchemaEdge[] = queu
   );
 }
 
-/** Связь, где очередь на конце «Куда» (e1, e4): forward - публикует; «Откуда» (e2, e3): forward - читает. */
-function message(id: string, name: string, direction = 'forward', extra: Raw = {}): Raw {
+interface MessageBody {
+  direction?: string;
+  extra?: Raw;
+}
+
+/** on a connection that ends at the queue forward publishes; on one that starts there forward reads */
+function message(
+  id: string,
+  name: string,
+  { direction = 'forward', extra = {} }: MessageBody = {},
+): Raw {
   return {
     id,
     form: 'async',
@@ -181,9 +195,9 @@ function message(id: string, name: string, direction = 'forward', extra: Raw = {
 const PUBLISH_EDGE = 'forward';
 const READ = 'backward';
 
-/** То же имя, другое описание: совпадёт, когда в описание «d» допишут 2. */
+/** the same name with another description: they match once 2 is typed after the d */
 function other(id: string, direction = READ) {
-  return message(id, 'Paid', direction, { description: 'd2' });
+  return message(id, 'Paid', { direction, extra: { description: 'd2' } });
 }
 
 function used() {
@@ -244,7 +258,7 @@ describe('S-1, S-2: операция Data как в файле', () => {
   it('ключей dataOp нет ни в одном языке (AC-6)', () => {
     for (const words of [ru, uk, en]) {
       expect(Object.keys(words)).not.toContain('dataOp');
-      expect(Object.keys(words)).toContain('openOnEdge'); // контроль: тот же запрос находит ключ
+      expect(Object.keys(words)).toContain('openOnEdge'); // control: the same query does find the key
     }
   });
 });
@@ -253,8 +267,8 @@ describe('S-3, S-4: кнопки цепочки', () => {
   const chain: ContractSelection = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] };
   const conflict = () =>
     queueStore({
-      e1: [message('m1', 'Paid', PUBLISH_EDGE, { description: 'one' })],
-      e2: [message('m2', 'Paid', PUBLISH_EDGE, { description: 'two' })],
+      e1: [message('m1', 'Paid', { direction: PUBLISH_EDGE, extra: { description: 'one' } })],
+      e2: [message('m2', 'Paid', { direction: PUBLISH_EDGE, extra: { description: 'two' } })],
     });
 
   it.each<[Language, string, string]>([
@@ -370,14 +384,17 @@ describe('S-7, S-8: роли сторон в экспорте', () => {
     ['uk', 'ініціатор', 'сховище'],
     ['en', 'initiator', 'storage'],
   ])('S-7 %s: %s и %s', async (language, from, to) => {
-    const text = await markdown(pair('data', [FORMS['data']!], 'Orders', 'Users DB'), language);
+    const text = await markdown(
+      pair('data', [FORMS['data']!], { left: 'Orders', right: 'Users DB' }),
+      language,
+    );
 
     expect(text).toContain(`- Orders (${from})\n- Users DB (${to})`);
     const word = WORDS[language].export.responsibility;
 
     expect(text).toContain(`**${word}: Orders (${from})**`);
     expect(text).toContain(`**${word}: Users DB (${to})**`);
-    expect(to).toBe(WORDS[language].role.storage); // то же слово, что в интерфейсе
+    expect(to).toBe(WORDS[language].role.storage); // the same word as the interface uses
   });
 
   it.each([
@@ -397,7 +414,7 @@ describe('S-7, S-8: роли сторон в экспорте', () => {
 });
 
 describe('S-9, S-10: число связей, а не записей', () => {
-  const paid = (id: string, direction = PUBLISH_EDGE) => message(id, 'Paid', direction);
+  const paid = (id: string, direction = PUBLISH_EDGE) => message(id, 'Paid', { direction });
 
   it.each<[string, Record<string, Raw[]>, number]>([
     ['связь 1 публикует и читает', { e1: [paid('t'), paid('b', READ)] }, 1],
@@ -457,7 +474,10 @@ describe('S-11…S-14: слияние, удаление, переименова�
     const user = userEvent.setup();
     const store = queueStore({
       e1: [message('t', 'New')],
-      e2: [message('p', 'Paid', PUBLISH_EDGE), message('r', 'Paid', READ)],
+      e2: [
+        message('p', 'Paid', { direction: PUBLISH_EDGE }),
+        message('r', 'Paid', { direction: READ }),
+      ],
     });
     const before = structuredClone(docOf(store));
 
@@ -478,7 +498,10 @@ describe('S-11…S-14: слияние, удаление, переименова�
     const user = userEvent.setup();
     const store = queueStore({
       e1: [message('t', 'Paid')],
-      e2: [message('p', 'Paid', PUBLISH_EDGE), message('r', 'Paid', READ)],
+      e2: [
+        message('p', 'Paid', { direction: PUBLISH_EDGE }),
+        message('r', 'Paid', { direction: READ }),
+      ],
     });
     const shown = async () => {
       cleanup();
@@ -503,7 +526,7 @@ describe('S-11…S-14: слияние, удаление, переименова�
     await removeOn2();
     expect(on(store, 'e2')).toEqual([]);
     expect(await shown()).toBeNull();
-    // правка открыта: отмена обновляет число на месте
+    // editing stays open: undo updates the number in place
     undo(store);
     expect(used()!.textContent).toContain('на 2 связях');
   });
@@ -514,7 +537,10 @@ describe('S-11…S-14: слияние, удаление, переименова�
   ] as const)('S-13 одна связь, две записи: %s меняется у обеих сразу', async (key, value) => {
     const user = userEvent.setup();
     const store = queueStore({
-      e1: [message('t', 'Paid', PUBLISH_EDGE), message('b', 'Paid', READ)],
+      e1: [
+        message('t', 'Paid', { direction: PUBLISH_EDGE }),
+        message('b', 'Paid', { direction: READ }),
+      ],
     });
     const before = structuredClone(docOf(store));
 
@@ -535,7 +561,10 @@ describe('S-11…S-14: слияние, удаление, переименова�
   it('S-13 две связи, на первой две роли: вопрос о двух', async () => {
     const user = userEvent.setup();
     const store = queueStore({
-      e1: [message('t', 'Paid', PUBLISH_EDGE), message('b', 'Paid', READ)],
+      e1: [
+        message('t', 'Paid', { direction: PUBLISH_EDGE }),
+        message('b', 'Paid', { direction: READ }),
+      ],
       e2: [message('c', 'Paid')],
     });
     const before = structuredClone(docOf(store));
@@ -555,7 +584,10 @@ describe('S-11…S-14: слияние, удаление, переименова�
   it('S-14 слияние внутри одной связи объявлено', async () => {
     const user = userEvent.setup();
     const store = queueStore({
-      e1: [message('t', 'New', PUBLISH_EDGE), message('b', 'Paid', READ)],
+      e1: [
+        message('t', 'New', { direction: PUBLISH_EDGE }),
+        message('b', 'Paid', { direction: READ }),
+      ],
     });
     const before = structuredClone(docOf(store));
 
@@ -571,16 +603,23 @@ describe('S-11…S-14: слияние, удаление, переименова�
 
 describe('S-14, другие пути к слиянию', () => {
   it.each<[string, Record<string, Raw[]>, string]>([
-    ['на одной связи', { e1: [message('t', 'Paid', PUBLISH_EDGE), other('b')] }, 'на 1 связи '],
+    [
+      'на одной связи',
+      { e1: [message('t', 'Paid', { direction: PUBLISH_EDGE }), other('b')] },
+      'на 1 связи ',
+    ],
     [
       'с двумя ролями на другой связи',
-      { e1: [message('t', 'Paid', PUBLISH_EDGE)], e2: [other('c'), other('r', PUBLISH_EDGE)] },
+      {
+        e1: [message('t', 'Paid', { direction: PUBLISH_EDGE })],
+        e2: [other('c'), other('r', PUBLISH_EDGE)],
+      },
       'на 1 связи ',
     ],
     [
       'с двумя связями, на одной две роли',
       {
-        e1: [message('t', 'Paid', PUBLISH_EDGE)],
+        e1: [message('t', 'Paid', { direction: PUBLISH_EDGE })],
         e2: [other('c'), other('r', PUBLISH_EDGE)],
         e3: [other('s')],
       },
@@ -603,7 +642,12 @@ describe('S-14, другие пути к слиянию', () => {
 
 describe('рядом: черновик, Ctrl+S, Enter, присоединение при одной связи с двумя записями', () => {
   const twins = () =>
-    queueStore({ e1: [message('t', 'Paid', PUBLISH_EDGE), message('b', 'Paid', READ)] });
+    queueStore({
+      e1: [
+        message('t', 'Paid', { direction: PUBLISH_EDGE }),
+        message('b', 'Paid', { direction: READ }),
+      ],
+    });
   const start = async (store: EditorStore) => {
     const user = userEvent.setup();
     const view = show(store, 'e1');
@@ -652,7 +696,10 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
     cleanup();
     flushContractDrafts('release');
     const two = queueStore({
-      e1: [message('t', 'Paid', PUBLISH_EDGE), message('b', 'Paid', READ)],
+      e1: [
+        message('t', 'Paid', { direction: PUBLISH_EDGE }),
+        message('b', 'Paid', { direction: READ }),
+      ],
       e2: [message('c', 'Paid')],
     });
     const next = await start(two);
@@ -679,7 +726,10 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
     oneStep(store, ['Settled', 'Settled']);
     cleanup();
     const two = queueStore({
-      e1: [message('t', 'Paid', PUBLISH_EDGE), message('b', 'Paid', READ)],
+      e1: [
+        message('t', 'Paid', { direction: PUBLISH_EDGE }),
+        message('b', 'Paid', { direction: READ }),
+      ],
       e2: [message('c', 'Paid')],
     });
     const next = await start(two);
@@ -689,7 +739,7 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
     const button = screen.getByRole('button', { name: 'Переименовать' });
 
     expect(document.activeElement).toBe(button);
-    // `false` - автоповтор отменён и кнопку не нажмёт
+    // `false` means the auto-repeat is cancelled and will not press the button
     expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
     expect(names(two)).toEqual([['Paid', 'Paid'], ['Paid']]);
   });
@@ -698,7 +748,7 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
     const empty = message('t', 'New');
 
     delete empty['description'];
-    const store = queueStore({ e1: [empty, message('b', 'Paid', READ)] });
+    const store = queueStore({ e1: [empty, message('b', 'Paid', { direction: READ })] });
     const before = structuredClone(docOf(store));
     const { user } = await start(store);
 
@@ -714,7 +764,10 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
 
   it('объявление «Отменить» уходит, когда шаг уже не последний (SSD-808)', async () => {
     const store = queueStore({
-      e1: [message('t', 'New', PUBLISH_EDGE), message('b', 'Paid', READ)],
+      e1: [
+        message('t', 'New', { direction: PUBLISH_EDGE }),
+        message('b', 'Paid', { direction: READ }),
+      ],
     });
     const { user } = await start(store);
 
@@ -726,7 +779,7 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
   });
 });
 
-// ---- случайная сверка: второй подсчёт, написанный по правилам FR-70, FR-71 и G-9
+// A second count of the connections, written from the requirements and independent of the product.
 
 function random(seed: number) {
   let state = seed;
@@ -743,8 +796,8 @@ function random(seed: number) {
 
 const EDGES = [
   ...queueEdges,
-  { ...createEdge({ id: 'e5', type: 'http', from: 's2', to: 'q' }) }, // тип связи не важен
-  { ...createEdge({ id: 'e6', type: 'async', from: 's1', to: 's2' }) }, // не связь очереди
+  { ...createEdge({ id: 'e5', type: 'http', from: 's2', to: 'q' }) }, // the connection type does not matter
+  { ...createEdge({ id: 'e6', type: 'async', from: 's1', to: 's2' }) }, // not a queue connection
 ].map((edge) => ({ ...edge, name: `NAME-${edge.id}` }));
 
 interface Place {
@@ -753,27 +806,31 @@ interface Place {
   raw: Raw;
 }
 
-/** Сообщение очереди: форма async, непустой id строкой, известное направление; прочитана ли запись, не важно. */
+function isQueueMessage(raw: Raw): boolean {
+  if (raw === null || typeof raw !== 'object' || raw['form'] !== 'async') {
+    return false;
+  }
+
+  const hasId = typeof raw['id'] === 'string' && raw['id'] !== '';
+
+  return hasId && ['forward', 'backward'].includes(raw['direction'] as string);
+}
+
+/** a queue message counts even when the record cannot be read in full */
 function messages(edges: Record<string, unknown[]>): Place[] {
   return EDGES.filter((edge) => edge.id !== 'e6').flatMap(({ id: edgeId }) =>
     (edges[edgeId] ?? [])
       .map((raw, at) => ({ edgeId, at, raw: raw as Raw }))
-      .filter(
-        ({ raw }) =>
-          raw !== null &&
-          typeof raw === 'object' &&
-          raw['form'] === 'async' &&
-          typeof raw['id'] === 'string' &&
-          raw['id'] !== '' &&
-          ['forward', 'backward'].includes(raw['direction'] as string),
-      ),
+      .filter(({ raw }) => isQueueMessage(raw)),
   );
 }
 
 function same(left: Raw, right: Raw) {
+  const isSameTitle =
+    left['name'] === right['name'] && (left['channel'] ?? '') === (right['channel'] ?? '');
+
   return (
-    left['name'] === right['name'] &&
-    (left['channel'] ?? '') === (right['channel'] ?? '') &&
+    isSameTitle &&
     left['description'] === right['description'] &&
     JSON.stringify(left['payload']) === JSON.stringify(right['payload'])
   );
@@ -795,20 +852,18 @@ function randomFile(nextRandom: () => number): Record<string, unknown[]> {
       return pick([null, 7, 'text', { form: 'async', name: 'A' }]);
     }
 
-    const raw = message(
-      pick(['x', 'y', 'z', 't']),
-      pick(['A', 'A', 'B']),
-      pick([PUBLISH_EDGE, READ]),
-      {
+    const raw = message(pick(['x', 'y', 'z', 't']), pick(['A', 'A', 'B']), {
+      direction: pick([PUBLISH_EDGE, READ]),
+      extra: {
         description: pick(['d', 'd', 'd', 'other']),
       },
-    );
+    });
 
     if (nextRandom() < 0.15) {
       delete raw['channel'];
     }
 
-    // запись не читается, а ключ свой и в сравнение содержимого не входит: она копия того же сообщения
+    // an unreadable record with its own key, which is not compared as content: a copy of the same message
     if (nextRandom() < 0.12) {
       raw['responsibility'] = 5;
     }
@@ -836,12 +891,11 @@ function randomFile(nextRandom: () => number): Record<string, unknown[]> {
     EDGES.map((edge) => [edge.id, Array.from({ length: Math.floor(nextRandom() * 4) }, record)]),
   );
 
-  edges['e1'] = [message('t', 'A', pick([PUBLISH_EDGE, READ])), ...edges['e1']!];
+  edges['e1'] = [message('t', 'A', { direction: pick([PUBLISH_EDGE, READ]) }), ...edges['e1']!];
 
   return edges;
 }
 
-/** Сколько разделов связей в экспорте ссылаются на то же описание, что первое сообщение e1. */
 function linkedSections(text: string): number {
   const sections = text.split(/^### /m).slice(1);
   const own = sections.filter((section) => /^.*NAME-e\d/.test(section));
@@ -852,6 +906,79 @@ function linkedSections(text: string): number {
   expect(text.split(`<a id="${anchor}"></a>`).length, 'описание в разделе очереди одно').toBe(2);
 
   return own.filter((section) => section.includes(`](#${anchor})`)).length;
+}
+
+async function openFile(seed: number) {
+  const edges = randomFile(random(seed * 7919));
+  const store = queueStore(edges as Record<string, Raw[]>, EDGES);
+  const before = structuredClone(docOf(store));
+  const group = groupOf(edges, edges['e1']![0] as Raw);
+
+  return { store, before, group, links: linksIn(group).size, label: `seed ${seed}` };
+}
+
+type OpenedFile = Awaited<ReturnType<typeof openFile>>;
+
+async function editFirstMessage(store: EditorStore) {
+  show(store, 'e1');
+  await rowsNow();
+  fireEvent.click(document.querySelector('[data-row-key="e1/t"]')!);
+  fireEvent.click(screen.getByRole('button', { name: 'Изменить' }));
+}
+
+/** a text without a number speaks of one connection */
+function numberIn(element: Element | null) {
+  return Number(/на(?: всех)? (\d+) /.exec(element?.textContent ?? '')?.[1] ?? 1);
+}
+
+function expectCounts(links: number, label: string) {
+  expect(numberIn(used()), label).toBe(links);
+  const hints = screen.queryAllByText(/^Изменится на всех/);
+
+  expect(hints.map(numberIn), label).toEqual(links > 1 ? [links, links] : []);
+}
+
+function renameMessage() {
+  fireEvent.change(field('name'), { target: { value: 'B' } });
+  fireEvent.blur(field('name'));
+}
+
+function confirmRename({ store, before, links, label }: OpenedFile) {
+  expect(numberIn(question()), label).toBe(links);
+  expect(docOf(store), label).toEqual(before);
+  fireEvent.click(screen.getByRole('button', { name: 'Переименовать' }));
+}
+
+function expectRenamed({ store, group, label }: OpenedFile) {
+  const after = docOf(store).edges as unknown as Record<string, unknown[]>;
+  const isOld = (place: Place) =>
+    group.some((otherPlace) => otherPlace.edgeId === place.edgeId && otherPlace.at === place.at);
+  const grown = groupOf(after, on(store)[0]!);
+
+  expect(grown.filter(isOld).length, `${label}: имя у всех записей`).toBe(group.length);
+  const joined = grown.filter((place) => !isOld(place));
+  const others = linksIn(joined);
+
+  others.delete('e1');
+  const told = screen.queryByText(/^Сообщение совпало с сообщением/);
+
+  if (joined.length === 0) {
+    expect(told, label).toBeNull();
+
+    return { grown, notice: 'silent' as const };
+  }
+
+  expect(numberIn(told), label).toBe(Math.max(1, others.size));
+
+  return { grown, notice: noticeOf(others.size) };
+}
+
+function noticeOf(others: number): 'inside' | 'one' | 'more' {
+  if (others === 0) {
+    return 'inside';
+  }
+
+  return others === 1 ? 'one' : 'more';
 }
 
 describe('случайная сверка числа связей', () => {
@@ -876,7 +1003,7 @@ describe('случайная сверка числа связей', () => {
       }
     }
 
-    // контроль: выборка встретила все случаи
+    // control: the sample met every case
     for (const count of [1, 2, 3, 4, 5]) {
       expect(seen.get(count) ?? 0, `связей ${count}`).toBeGreaterThan(5);
     }
@@ -888,36 +1015,18 @@ describe('случайная сверка числа связей', () => {
     const met = { silent: 0, one: 0, inside: 0, more: 0, asked: 0, twins: 0 };
 
     for (let seed = 1; seed <= 80; seed++) {
-      const edges = randomFile(random(seed * 7919));
-      const store = queueStore(edges as Record<string, Raw[]>, EDGES);
-      const before = structuredClone(docOf(store));
-      const me = edges['e1']![0] as Raw;
-      const group = groupOf(edges, me);
-      const links = linksIn(group).size;
-      const label = `seed ${seed}`;
+      const file = await openFile(seed);
+      const { store, before, group, links, label } = file;
 
       expect(linkedSections(await markdown(store)), label).toBe(links);
+      await editFirstMessage(store);
+      expectCounts(links, label);
 
-      show(store, 'e1');
-      await rowsNow();
-      fireEvent.click(document.querySelector('[data-row-key="e1/t"]')!);
-      fireEvent.click(screen.getByRole('button', { name: 'Изменить' }));
-      const number = (element: Element | null) =>
-        Number(/на(?: всех)? (\d+) /.exec(element?.textContent ?? '')?.[1] ?? 1);
-
-      expect(number(used()), label).toBe(links);
-      const hints = screen.queryAllByText(/^Изменится на всех/);
-
-      expect(hints.map(number), label).toEqual(links > 1 ? [links, links] : []);
-
-      fireEvent.change(field('name'), { target: { value: 'B' } });
-      fireEvent.blur(field('name'));
+      renameMessage();
 
       if (links > 1) {
         met.asked++;
-        expect(number(question()), label).toBe(links);
-        expect(docOf(store), label).toEqual(before);
-        fireEvent.click(screen.getByRole('button', { name: 'Переименовать' }));
+        confirmRename(file);
       } else {
         expect(question(), label).toBeNull();
 
@@ -926,36 +1035,10 @@ describe('случайная сверка числа связей', () => {
         }
       }
 
-      const after = docOf(store).edges as unknown as Record<string, unknown[]>;
-      const isOld = (place: Place) =>
-        group.some(
-          (otherPlace) => otherPlace.edgeId === place.edgeId && otherPlace.at === place.at,
-        );
-      const grown = groupOf(after, on(store)[0]!);
+      const { grown, notice } = expectRenamed(file);
 
-      expect(grown.filter(isOld).length, `${label}: имя у всех записей`).toBe(group.length);
-      const joined = grown.filter((place) => !isOld(place));
-      const others = linksIn(joined);
-
-      others.delete('e1');
-      const told = screen.queryByText(/^Сообщение совпало с сообщением/);
-
-      if (joined.length === 0) {
-        met.silent++;
-        expect(told, label).toBeNull();
-      } else {
-        expect(number(told), label).toBe(Math.max(1, others.size));
-
-        if (others.size === 0) {
-          met.inside++;
-        } else if (others.size === 1) {
-          met.one++;
-        } else {
-          met.more++;
-        }
-      }
-
-      expect(number(used()), label).toBe(linksIn(grown).size);
+      met[notice]++;
+      expect(numberIn(used()), label).toBe(linksIn(grown).size);
       undo(store);
       expect(docOf(store), label).toEqual(before);
       expect(store.getState().canUndo, label).toBe(false);

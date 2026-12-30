@@ -1,5 +1,5 @@
-// SSD-583 (проверка SSD-578): черновик описания сообщения очереди — повторная запись, StrictMode, флаш в удалённый контракт.
-// Ожидания — из критериев SSD-578 (одним шагом истории, без потери текста) и отчёта кодера (UNVERIFIED), не из кода.
+// The description draft of a queue message: no second write, one history step and no lost text, even under
+// StrictMode or when the contract is deleted first.
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -135,7 +135,7 @@ describe('SSD-583: черновик описания сообщения очер
     mount(store, { kind: 'edge', edgeId: 'e1' });
     await openDetail(user);
     await user.type(behavior(), 'B');
-    // удаление контракта не через интерфейс (в интерфейсе любой клик сначала снимает фокус с поля)
+    // removed past the interface: there every click first takes focus away from the field
     let removed = false;
 
     act(() => {
@@ -145,7 +145,7 @@ describe('SSD-583: черновик описания сообщения очер
     });
     expect(removed, 'контроль: контракт удалён командой').toBe(true);
     expect(list(store, 'e1')).toEqual([]);
-    // наблюдение: пользователь видит «Contract deleted» (объявление editFailed кодера не видно)
+    // what the user sees: the announcement about the failed edit is not visible
     expect(screen.getByRole('status').textContent).toBe('Contract deleted');
     act(() => store.getState().undo());
     expect(list(store, 'e1').map((contract) => contract['description'])).toEqual(['A']);

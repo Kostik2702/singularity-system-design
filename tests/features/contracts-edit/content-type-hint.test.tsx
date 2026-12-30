@@ -1,5 +1,5 @@
-// SSD-873 (тестер): образец в пустом «Типе содержимого» запроса HTTP не становится значением. Сценарий S-8 тикета;
-// ожидания из FR-4 и AC-5, не из кода. Экран стоит над настоящей сессией проекта с хранилищем в памяти.
+// The sample text in an empty content type field must never become a value.
+// The screen stands on a real project session with storage in memory.
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -50,69 +50,91 @@ async function inFile(world: World) {
   return (JSON.parse(await world.onDisk()) as { edges: Record<string, object[]> }).edges['e1']![0]!;
 }
 
+async function showContracts() {
+  const world = await createWorld({
+    contracts: ({ alpha }) => docOf(alpha, { e1: [http('c1', { title: 'T' })], e2: [] }),
+    index: { e1: 1 },
+  });
+
+  await act(async () => {
+    await world.open().contracts.enter();
+  });
+  const { store, persistence } = world.open();
+
+  render(
+    <ContractsScreen
+      store={store}
+      selection={{ kind: 'edge', edgeId: 'e1' }}
+      onSelectionChange={vi.fn()}
+      onExit={vi.fn()}
+      onRetry={vi.fn()}
+      onStartOver={vi.fn(() => Promise.resolve(null))}
+      renderFrame={frame}
+    />,
+  );
+
+  return { world, store, persistence };
+}
+
+async function openEditor(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await row());
+  await user.click(await screen.findByRole('button', { name: 'Edit' }));
+}
+
+async function saveNow(persistence: { save: () => Promise<unknown> }) {
+  await act(async () => {
+    await persistence.save();
+  });
+}
+
+function expectEmptyWithSample() {
+  expect(field().value).toBe('');
+  expect(field().getAttribute('placeholder')).toBe(SAMPLE);
+}
+
 describe('S-8 образец в пустом «Типе содержимого»', () => {
   it('виден, пока поле пустое, и не попадает ни в файл, ни в экспорт, ни в историю', async () => {
     const user = userEvent.setup();
-    const world = await createWorld({
-      contracts: ({ alpha }) => docOf(alpha, { e1: [http('c1', { title: 'T' })], e2: [] }),
-      index: { e1: 1 },
-    });
-
-    await act(async () => {
-      await world.open().contracts.enter();
-    });
-    const { store, persistence } = world.open();
-
-    render(
-      <ContractsScreen
-        store={store}
-        selection={{ kind: 'edge', edgeId: 'e1' }}
-        onSelectionChange={vi.fn()}
-        onExit={vi.fn()}
-        onRetry={vi.fn()}
-        onStartOver={vi.fn(() => Promise.resolve(null))}
-        renderFrame={frame}
-      />,
-    );
+    const { world, store, persistence } = await showContracts();
     const file = await world.onDisk();
     const markdown = exported(world);
     const name = (await row()).getAttribute('aria-label');
 
     expect(file).not.toContain('contentType');
-    expect(markdown).toContain('GET /x'); // контроль: контракт в экспорте есть
+    expect(markdown).toContain('GET /x'); // control: the contract is in the export
     expect(markdown).not.toContain(SAMPLE);
 
-    await user.click(await row());
-    await user.click(await screen.findByRole('button', { name: 'Edit' }));
-    expect(field().value).toBe('');
-    expect(field().getAttribute('placeholder')).toBe(SAMPLE);
+    await openEditor(user);
+    expectEmptyWithSample();
     expect(samples()).toEqual([field()]);
 
     await user.click(field());
     await user.tab();
     expect(document.activeElement).not.toBe(field());
     expect(store.getState().canUndo).toBe(false);
-    await act(async () => {
-      await persistence.save();
-    });
+    await saveNow(persistence);
     expect(await world.onDisk()).toBe(file);
     expect(exported(world)).toBe(markdown);
     await user.click(screen.getByRole('button', { name: 'Back to list' }));
     expect((await row()).getAttribute('aria-label')).toBe(name);
+  });
 
-    await user.click(await row());
-    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+  it('набранный и стёртый тип уходит из файла, и образец виден снова', async () => {
+    const user = userEvent.setup();
+    const { world, persistence } = await showContracts();
+
+    await openEditor(user);
     await user.type(field(), 'text/plain');
-    await act(async () => {
-      await persistence.save();
-    });
-    expect(await inFile(world)).toMatchObject({ contentType: 'text/plain' }); // контроль: запись доходит до файла
+    await saveNow(persistence);
+    const typed = await inFile(world);
+
+    expect(typed).toMatchObject({ contentType: 'text/plain' }); // control: a typed value does reach the file
+
     await user.clear(field());
-    expect(field().value).toBe('');
-    expect(field().getAttribute('placeholder')).toBe(SAMPLE);
-    await act(async () => {
-      await persistence.save();
-    });
-    expect(Object.keys(await inFile(world))).not.toContain('contentType');
+    expectEmptyWithSample();
+    await saveNow(persistence);
+    const cleared = await inFile(world);
+
+    expect(Object.keys(cleared)).not.toContain('contentType');
   });
 });

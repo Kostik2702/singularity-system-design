@@ -1,10 +1,5 @@
-// SSD-603 (tester, T-full), check of SSD-602: `reuseAside` is kept only when it is a copy of THIS schema's contracts
-// file — in the folder of that file, named `<stem>.<YYYYMMDDTHHMMSSZ>[-n].bak.json` (without case) — and holds the
-// same bytes; any other path is neither read nor written and a copy of its own is made. Boundaries from the
-// criteria: the project folder, a neighbour folder, `..` and `//` in the path, the copy of another schema with the
-// same bytes, a nested schema, the name's case (accepted) and the folder's case, `-2` / `-10`, a stamp of 13 and 15
-// digits, lookalike names. On MemoryStorage and on the real file system (NodeFsAdapter in a temp folder). Oracles:
-// the criteria; files and bytes read past the product (storage.inner), calls on the reuse path from storage.log.
+// A spare copy is reused only when it is a copy of this schema's contracts file, lies next to it, has the
+// backup name and holds the same bytes. Files and bytes are read past the product.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
@@ -126,7 +121,6 @@ function asideOf(result: unknown): string | null {
 
 for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] reuseAside is a copy of this schema's C (SSD-602 crit. 1)`, () => {
-    // ---- accepted: the path is kept, nothing new is written -------------------------------------------------
     const accepted: Array<[string, (world: World) => string]> = [
       ['AC1 own copy', (world) => `${world.schemasDir}/${world.alphaStem}.${OLD}.bak.json`],
       ['AC2 own copy -2', (world) => `${world.schemasDir}/${world.alphaStem}.${OLD}-2.bak.json`],
@@ -160,7 +154,6 @@ for (const kind of ['memory', 'disk'] as const) {
       });
     }
 
-    // ---- refused: a copy of its own, the reuse path neither read nor written -------------------------------
     const refused: Array<[string, (world: World) => string]> = [
       [
         'RF1 the project folder (RU6)',

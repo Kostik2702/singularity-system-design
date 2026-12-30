@@ -1,12 +1,12 @@
-// SSD-833 (тестер): незаполненная строка ошибки или ответа HTTP не видна ни в детали, ни в экспорте, а в правке и в
-// файле остаётся. Настоящий экран со стором; S-8 и S-9 - всё приложение с хранилищем в памяти. Что строка
-// заполнена, тест решает сам по G-1, G-2, G-4 и G-6 тикета, функций продукта для этого не берёт.
+// A row nobody filled in is hidden from the detail and the export but stays in the form and the file.
+// The test decides on its own which rows are filled, without any product function.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app/App';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { DetailItem } from '@/common/types/features/contracts/detail-model';
 import { useEditor } from '@/editor';
 import { createContractsMarkdown } from '@/export/contracts';
 import { RU_LABELS } from '@/export/contracts/labels.fixture';
@@ -48,6 +48,7 @@ vi.mock('@/canvas', async (importOriginal) => {
 
 type Raw = Record<string, unknown>;
 type Form = 'grpc' | 'websocket' | 'async' | 'data' | 'generic';
+type ResponseForm = Form | 'http';
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -67,12 +68,11 @@ const BASES: Record<Form | 'http', Raw> = {
 };
 const FORMS: Form[] = ['grpc', 'websocket', 'async', 'data', 'generic'];
 
-/** Ключ кода формы: у gRPC это статус. */
 function keyOf(form: Form) {
   return form === 'grpc' ? 'status' : 'code';
 }
 
-/** Статус gRPC в файле обязателен, поэтому «не задан» у него - пустая строка. */
+/** the file requires a gRPC status, so an unset one is an empty string */
 function codeField(form: Form, code?: string) {
   if (code !== undefined) {
     return { [keyOf(form)]: code };
@@ -85,12 +85,19 @@ function codeField(form: Form, code?: string) {
   return {};
 }
 
-function createRow(form: Form, id: string, code?: string, description?: string): Raw {
-  return {
-    id,
-    ...codeField(form, code),
-    ...(description === undefined ? {} : { description }),
-  };
+interface RowTexts {
+  code?: string;
+  description?: string;
+}
+
+function createRow(form: Form, id: string, { code, description }: RowTexts = {}): Raw {
+  const row: Raw = { id, ...codeField(form, code) };
+
+  if (description !== undefined) {
+    row['description'] = description;
+  }
+
+  return row;
 }
 
 async function openDetail(contract: Raw) {
@@ -111,7 +118,6 @@ function sectionOf(detail: HTMLElement, key: string) {
   return detail.querySelector<HTMLElement>(`[data-section="${key}"]`);
 }
 
-/** Строки таблицы ошибок: ячейки «код, описание». */
 function errorCells(detail: HTMLElement): string[][] {
   return [...(sectionOf(detail, 'errors')?.querySelectorAll('tbody tr') ?? [])].map((row) =>
     [...row.children].map((cell) => cell.textContent ?? ''),
@@ -156,10 +162,10 @@ describe('SSD-833 S-1: пустая строка ошибки в детали н
     const { detail } = await openDetail({
       ...BASES[form],
       errors: [
-        createRow(form, 'e1', 'A1', 'один'),
+        createRow(form, 'e1', { code: 'A1', description: 'один' }),
         createRow(form, 'e2'),
-        createRow(form, 'e3', 'B2', 'два'),
-        createRow(form, 'e4', '  ', ' \n '),
+        createRow(form, 'e3', { code: 'B2', description: 'два' }),
+        createRow(form, 'e4', { code: '  ', description: ' \n ' }),
       ],
     });
 
@@ -185,13 +191,13 @@ describe('SSD-833 S-2: достаточно одного заполненног�
   it.each(FORMS)('%s: только код', async (form) => {
     const { detail } = await openDetail({
       ...BASES[form],
-      errors: [createRow(form, 'e', codes[form])],
+      errors: [createRow(form, 'e', { code: codes[form] })],
     });
 
     expect(errorCells(detail)).toEqual([[codes[form], '']]);
   });
   it.each(FORMS)('%s: только описание', async (form) => {
-    const errors = [createRow(form, 'e', undefined, 'сбой')];
+    const errors = [createRow(form, 'e', { description: 'сбой' })];
     const { detail } = await openDetail({ ...BASES[form], errors });
 
     expect(errorCells(detail)).toEqual([['', 'сбой']]);
@@ -219,25 +225,24 @@ describe('SSD-833 S-3: пустой ответ HTTP не виден', () => {
 describe('SSD-833 S-4: ответ с одной заполненной частью виден в детали и в экспорте', () => {
   const field = { id: 'f', name: 'Retry', type: 'int' };
 
-  it.each<[string, Raw, string, string]>([
-    ['код 204', { status: 204 }, '204', '**Ответ 204**'],
-    ['код 0', { status: 0 }, '0', '**Ответ 0**'],
-    ['описание', { description: 'готово' }, 'готово', '\nготово\n'],
-    ['один заголовок', { headers: [field] }, 'Retry', '| Retry | int |'],
-    ['одно поле тела', { body: [field] }, 'Retry', '| Retry | int |'],
+  it.each<[string, Raw, { inDetail: string; inExport: string }]>([
+    ['код 204', { status: 204 }, { inDetail: '204', inExport: '**Ответ 204**' }],
+    ['код 0', { status: 0 }, { inDetail: '0', inExport: '**Ответ 0**' }],
+    ['описание', { description: 'готово' }, { inDetail: 'готово', inExport: '\nготово\n' }],
+    ['один заголовок', { headers: [field] }, { inDetail: 'Retry', inExport: '| Retry | int |' }],
+    ['одно поле тела', { body: [field] }, { inDetail: 'Retry', inExport: '| Retry | int |' }],
     [
       'поле тела без всего',
       { body: [{ id: 'f', name: '', type: '' }] },
-      'Поле',
-      '|  |  | нет |  |',
+      { inDetail: 'Поле', inExport: '|  |  | нет |  |' },
     ],
-    ['пример', { example: '{"a":1}' }, '{"a":1}', '{"a":1}'],
-  ])('%s', async (_name, content, inDetail, inExport) => {
+    ['пример', { example: '{"a":1}' }, { inDetail: '{"a":1}', inExport: '{"a":1}' }],
+  ])('%s', async (_name, content, { inDetail, inExport }) => {
     const contract = { ...BASES.http, responses: [{ id: 'r1', ...content }] };
     const { detail } = await openDetail(contract);
     const part = sectionOf(detail, 'responses')!;
 
-    expect([...part.children]).toHaveLength(2); // заголовок и одна карточка
+    expect([...part.children]).toHaveLength(2); // the heading and one card
     expect(part.textContent).toContain(inDetail);
     const text = spec(contract);
 
@@ -266,7 +271,9 @@ describe('SSD-833 S-5: от раздела без строк не остаётс
     const empty =
       form === 'http'
         ? { responses: [{ id: 'r1' }, { id: 'r2', description: ' ', headers: [] }] }
-        : { errors: [createRow(form, 'e1'), createRow(form, 'e2', ' ', ' ')] };
+        : {
+            errors: [createRow(form, 'e1'), createRow(form, 'e2', { code: ' ', description: ' ' })],
+          };
     const { detail } = await openDetail({
       ...BASES[form],
       responsibility: { from: 'шлёт' },
@@ -278,7 +285,7 @@ describe('SSD-833 S-5: от раздела без строк не остаётс
   });
 });
 
-/** Генератор с зерном: последовательность одна и та же на любой машине. */
+/** seeded, so every machine gets the same sequence */
 function random(seed: number): () => number {
   let state = seed;
 
@@ -292,248 +299,263 @@ function random(seed: number): () => number {
   };
 }
 
+interface Check {
+  expected: { ok: unknown[]; errors: unknown[] };
+  about: string;
+}
+
+type Dice = ReturnType<typeof diceOf>;
+
+function isBlank(value: unknown) {
+  return typeof value !== 'string' || value.trim() === '';
+}
+
+function fieldNames(value: unknown) {
+  return ((value ?? []) as Raw[]).map((field) => field['name'] as string);
+}
+
+function tableCells(table: string) {
+  return table
+    .split('\n')
+    .slice(2)
+    .map((line) => line.split('|').map((cell) => cell.trim()));
+}
+
+/** the order of calls defines the cases, so changing it changes what is tested */
+function diceOf(seed: number) {
+  const next = random(seed);
+  const pick = <Item,>(list: readonly Item[]): Item => list[Math.floor(next() * list.length)]!;
+  const text = (mark: string): string | undefined =>
+    pick([undefined, '', ' ', ' \n\t ', mark, mark]);
+  const put = (target: Raw, key: string, value: unknown) => {
+    if (value !== undefined) {
+      target[key] = value;
+    }
+  };
+
+  return { next, pick, text, put };
+}
+
+function randomRow(dice: Dice, form: ResponseForm, i: number): Raw {
+  const { pick, text, put } = dice;
+  const response: Raw = { id: pick(['same', `r${i}`]) };
+
+  if (form === 'http') {
+    put(
+      response,
+      'status',
+      pick([undefined, undefined, 0, 99, 200, 200, 204.5, 302, 399, 400, 401, 401, 599, 1000]),
+    );
+    put(response, 'description', text(`d${i}`));
+    put(response, 'example', text(`x${i}`));
+
+    for (const key of ['headers', 'body']) {
+      const name = pick(['', `${key[0]}${i}`]);
+
+      put(response, key, pick([undefined, undefined, [], [{ id: 'f', name, type: '' }]]));
+    }
+  } else {
+    put(response, keyOf(form), text(`c${i}`) ?? (form === 'grpc' ? '' : undefined));
+    put(response, 'description', text(`d${i}`));
+    put(response, form === 'grpc' ? 'code' : 'status', pick([undefined, 'FOREIGN']));
+  }
+
+  return response;
+}
+
+function isFilledHttpRow(row: Raw): boolean {
+  if (row['status'] !== undefined || !isBlank(row['description']) || !isBlank(row['example'])) {
+    return true;
+  }
+
+  return fieldNames(row['headers']).length + fieldNames(row['body']).length > 0;
+}
+
+function expectedRows(form: ResponseForm, rows: Raw[]) {
+  // the test works out the expectation itself: which rows are filled and in what order they stand
+  const cellOf = (value: unknown) => (isBlank(value) ? '' : (value as string));
+  let expected: { ok: unknown[]; errors: unknown[] };
+  let filled: Raw[];
+
+  if (form === 'http') {
+    filled = rows.filter(isFilledHttpRow);
+    const shape = (response: Raw) => [
+      response['status'] === undefined ? '' : String(response['status']),
+      cellOf(response['description']),
+      fieldNames(response['headers']),
+      fieldNames(response['body']),
+      cellOf(response['example']),
+    ];
+    const codes = [...new Set(filled.map((response) => response['status'] as number | undefined))];
+    const known = codes.filter((code) => code !== undefined).sort((left, right) => left - right);
+    const by = (list: (number | undefined)[]) =>
+      list
+        .flatMap((status) => filled.filter((response) => response['status'] === status))
+        .map(shape);
+
+    expected = {
+      ok: by([...known.filter((status) => status < 400), undefined]),
+      errors: by(known.filter((status) => status >= 400)),
+    };
+  } else {
+    filled = rows.filter((row) => !isBlank(row[keyOf(form)]) || !isBlank(row['description']));
+    expected = {
+      ok: [],
+      errors: filled.map((response) => [
+        cellOf(response[keyOf(form)]),
+        cellOf(response['description']),
+      ]),
+    };
+  }
+
+  return { expected, filled };
+}
+
+function shownSection(sections: ReturnType<typeof detailSections>, key: string, about: string) {
+  return sections
+    .filter((section) => section.key === key)
+    .flatMap((section) => {
+      expect(section.items.length, `раздел без строк, ${about}`).toBeGreaterThan(0);
+
+      return section.items;
+    })
+    .flatMap(shownRows);
+}
+
+function shownRows(item: DetailItem): unknown[] {
+  if (item.kind === 'codes') {
+    return item.rows.map((row) => [row.code.trim(), row.description.trim()]);
+  }
+
+  if (item.kind !== 'outcome') {
+    return [];
+  }
+
+  const block = (label: string) =>
+    item.items.flatMap((entry) =>
+      entry.kind === 'fields' && entry.label === label
+        ? entry.fields.map((field) => field.name)
+        : [],
+    );
+  const example = item.items.flatMap((entry) => (entry.kind === 'example' ? [entry.text] : []));
+
+  return [
+    [
+      item.code,
+      item.description.trim(),
+      block('block.headers'),
+      block('block.responseBody'),
+      example.join(''),
+    ],
+  ];
+}
+
+function parseOutcomes(part: string[]) {
+  const out: [string, string, string[], string[], string][] = [];
+
+  part.forEach((block, i) => {
+    const caption = /^\*\*Ответ ?([^*]*)\*\*$/.exec(block);
+
+    if (caption) {
+      return void out.push([caption[1]!, '', [], [], '']);
+    }
+
+    const last = out.at(-1)!;
+    const under = part[i - 1];
+
+    if (block.startsWith('```')) {
+      last[4] = block.split('\n')[1]!;
+    } else if (block.startsWith('| ')) {
+      last[under === '**Заголовки**' ? 2 : 3] = tableCells(block).map((row) => row[1]!);
+    } else if (!block.startsWith('**')) {
+      last[1] = block;
+    }
+  });
+
+  return out;
+}
+
+function expectExported(form: ResponseForm, contract: Raw, { expected, about }: Check) {
+  const blocks = spec(contract).trimEnd().split('\n\n');
+  const okAt = blocks.indexOf('**Ответы**');
+  const errorsAt = blocks.indexOf('**Ошибки**');
+
+  expect([okAt >= 0, errorsAt >= 0], `заголовки, ${about}`).toEqual([
+    expected.ok.length > 0,
+    expected.errors.length > 0,
+  ]);
+
+  if (form === 'http') {
+    const end = errorsAt < 0 ? blocks.length : errorsAt;
+
+    expect(
+      {
+        ok: okAt < 0 ? [] : parseOutcomes(blocks.slice(okAt + 1, end)),
+        errors: errorsAt < 0 ? [] : parseOutcomes(blocks.slice(errorsAt + 1)),
+      },
+      `экспорт, ${about}`,
+    ).toEqual(expected);
+  } else {
+    const table =
+      errorsAt < 0 ? [] : tableCells(blocks[errorsAt + 1]!).map((row) => [row[1], row[2]]);
+
+    expect(table, `экспорт, ${about}`).toEqual(expected.errors);
+  }
+}
+
+function hiddenKind(size: number, hidden: number) {
+  if (hidden === 0) {
+    return 'none';
+  }
+
+  if (hidden === size) {
+    return 'all';
+  }
+
+  return 'some';
+}
+
+function listKeyOf(form: ResponseForm) {
+  return form === 'http' ? 'responses' : 'errors';
+}
+
 describe('SSD-833 S-6: деталь и экспорт показывают один набор строк', () => {
   const COUNT = 600;
   const SEED = 833;
-  const blank = (value: unknown) => typeof value !== 'string' || value.trim() === '';
 
   it(`${COUNT} контрактов шести форм, зерно ${SEED}`, () => {
-    const next = random(SEED);
-    const pick = <Item,>(list: readonly Item[]): Item => list[Math.floor(next() * list.length)]!;
-    const text = (mark: string): string | undefined =>
-      pick([undefined, '', ' ', ' \n\t ', mark, mark]);
-    const put = (target: Raw, key: string, value: unknown) => {
-      if (value !== undefined) {
-        target[key] = value;
-      }
-    };
-
+    const dice = diceOf(SEED);
     const totals = { some: 0, all: 0, none: 0 };
 
     for (let index = 0; index < COUNT; index++) {
-      const form = pick([...FORMS, 'http' as const]);
-      const size = pick([0, 1, 2, 3, 5]);
-      const rows: Raw[] = [];
+      const form = dice.pick([...FORMS, 'http' as const]);
+      const size = dice.pick([0, 1, 2, 3, 5]);
+      const rows = Array.from({ length: size }, (_, i) => randomRow(dice, form, i));
+      const contract: Raw = { ...BASES[form] };
+      const isListOmitted = size === 0 && dice.next() < 0.5;
 
-      for (let i = 0; i < size; i++) {
-        const response: Raw = { id: pick(['same', `r${i}`]) };
-
-        if (form === 'http') {
-          put(
-            response,
-            'status',
-            pick([
-              undefined,
-              undefined,
-              0,
-              99,
-              200,
-              200,
-              204.5,
-              302,
-              399,
-              400,
-              401,
-              401,
-              599,
-              1000,
-            ]),
-          );
-          put(response, 'description', text(`d${i}`));
-          put(response, 'example', text(`x${i}`));
-
-          for (const key of ['headers', 'body']) {
-            const name = pick(['', `${key[0]}${i}`]);
-
-            put(response, key, pick([undefined, undefined, [], [{ id: 'f', name, type: '' }]]));
-          }
-        } else {
-          put(response, keyOf(form), text(`c${i}`) ?? (form === 'grpc' ? '' : undefined));
-          put(response, 'description', text(`d${i}`));
-          put(response, form === 'grpc' ? 'code' : 'status', pick([undefined, 'FOREIGN']));
-        }
-
-        rows.push(response);
+      if (!isListOmitted) {
+        contract[listKeyOf(form)] = rows;
       }
 
-      const contract: Raw = {
-        ...BASES[form],
-        ...(size === 0 && next() < 0.5 ? {} : { [form === 'http' ? 'responses' : 'errors']: rows }),
-      };
       const about = `зерно ${SEED}, контракт ${index}: ${JSON.stringify(contract)}`;
       const frozen = JSON.stringify(contract);
-
-      // Ожидание считает тест: какие строки заполнены и в каком порядке они стоят.
-      const cellOf = (value: unknown) => (blank(value) ? '' : (value as string));
-      const fieldsOf = (value: unknown) =>
-        ((value ?? []) as Raw[]).map((field) => field['name'] as string);
-      let expected: { ok: unknown[]; errors: unknown[] };
-      let filled: Raw[];
-
-      if (form === 'http') {
-        filled = rows.filter(
-          (row) =>
-            row['status'] !== undefined ||
-            !blank(row['description']) ||
-            !blank(row['example']) ||
-            fieldsOf(row['headers']).length + fieldsOf(row['body']).length > 0,
-        );
-        const shape = (response: Raw) => [
-          response['status'] === undefined ? '' : String(response['status']),
-          cellOf(response['description']),
-          fieldsOf(response['headers']),
-          fieldsOf(response['body']),
-          cellOf(response['example']),
-        ];
-        const codes = [
-          ...new Set(filled.map((response) => response['status'] as number | undefined)),
-        ];
-        const known = codes
-          .filter((code) => code !== undefined)
-          .sort((left, right) => left - right);
-        const by = (list: (number | undefined)[]) =>
-          list
-            .flatMap((status) => filled.filter((response) => response['status'] === status))
-            .map(shape);
-
-        expected = {
-          ok: by([...known.filter((status) => status < 400), undefined]),
-          errors: by(known.filter((status) => status >= 400)),
-        };
-      } else {
-        filled = rows.filter((row) => !blank(row[keyOf(form)]) || !blank(row['description']));
-        expected = {
-          ok: [],
-          errors: filled.map((response) => [
-            cellOf(response[keyOf(form)]),
-            cellOf(response['description']),
-          ]),
-        };
-      }
-
-      // Деталь.
+      const { expected, filled } = expectedRows(form, rows);
       const sections = detailSections(contract as unknown as Contract);
-      const shown = (key: string): unknown[] =>
-        sections
-          .filter((section) => section.key === key)
-          .flatMap((section) => {
-            expect(section.items.length, `раздел без строк, ${about}`).toBeGreaterThan(0);
-
-            return section.items;
-          })
-          .flatMap((item): unknown[] => {
-            if (item.kind === 'codes') {
-              return item.rows.map((row) => [row.code.trim(), row.description.trim()]);
-            }
-
-            if (item.kind !== 'outcome') {
-              return [];
-            }
-
-            const block = (label: string) =>
-              item.items.flatMap((entry) =>
-                entry.kind === 'fields' && entry.label === label
-                  ? entry.fields.map((field) => field.name)
-                  : [],
-              );
-            const example = item.items.flatMap((entry) =>
-              entry.kind === 'example' ? [entry.text] : [],
-            );
-
-            return [
-              [
-                item.code,
-                item.description.trim(),
-                block('block.headers'),
-                block('block.responseBody'),
-                example.join(''),
-              ],
-            ];
-          });
+      const shown = (key: string) => shownSection(sections, key, about);
 
       expect({ ok: shown('responses'), errors: shown('errors') }, `деталь, ${about}`).toEqual(
         expected,
       );
-
-      // Экспорт: блоки после заголовков «Ответы» и «Ошибки».
-      const blocks = spec(contract).trimEnd().split('\n\n');
-      const okAt = blocks.indexOf('**Ответы**');
-      const errorsAt = blocks.indexOf('**Ошибки**');
-
-      expect([okAt >= 0, errorsAt >= 0], `заголовки, ${about}`).toEqual([
-        expected.ok.length > 0,
-        expected.errors.length > 0,
-      ]);
-      const cells = (table: string) =>
-        table
-          .split('\n')
-          .slice(2)
-          .map((line) => line.split('|').map((cell) => cell.trim()));
-
-      if (form !== 'http') {
-        const table =
-          errorsAt < 0 ? [] : cells(blocks[errorsAt + 1]!).map((row) => [row[1], row[2]]);
-
-        expect(table, `экспорт, ${about}`).toEqual(expected.errors);
-      } else {
-        const parse = (part: string[]) => {
-          const out: [string, string, string[], string[], string][] = [];
-
-          part.forEach((block, i) => {
-            const caption = /^\*\*Ответ ?([^*]*)\*\*$/.exec(block);
-
-            if (caption) {
-              return void out.push([caption[1]!, '', [], [], '']);
-            }
-
-            const last = out.at(-1)!;
-            const under = part[i - 1];
-
-            if (block.startsWith('```')) {
-              last[4] = block.split('\n')[1]!;
-            } else if (block.startsWith('| ')) {
-              last[under === '**Заголовки**' ? 2 : 3] = cells(block).map((row) => row[1]!);
-            } else if (!block.startsWith('**')) {
-              last[1] = block;
-            }
-          });
-
-          return out;
-        };
-
-        const end = errorsAt < 0 ? blocks.length : errorsAt;
-
-        expect(
-          {
-            ok: okAt < 0 ? [] : parse(blocks.slice(okAt + 1, end)),
-            errors: errorsAt < 0 ? [] : parse(blocks.slice(errorsAt + 1)),
-          },
-          `экспорт, ${about}`,
-        ).toEqual(expected);
-      }
-
+      expectExported(form, contract, { expected, about });
       expect(JSON.stringify(contract), 'контракт не изменён').toBe(frozen);
 
       if (size > 0) {
-        const hidden = size - filled.length;
-
-        const hiddenKind = () => {
-          if (hidden === 0) {
-            return 'none';
-          }
-
-          if (hidden === size) {
-            return 'all';
-          }
-
-          return 'some';
-        };
-
-        totals[hiddenKind()]++;
+        totals[hiddenKind(size, size - filled.length)]++;
       }
     }
 
-    // Контроль выборки: случаи, ради которых она нужна, в ней есть.
+    // control: the sample holds the cases it was made for
     for (const kind of ['some', 'all', 'none'] as const) {
       expect(totals[kind], kind).toBeGreaterThan(20);
     }
@@ -565,7 +587,10 @@ describe('SSD-833 S-10: у строки без кода нет пустой ме
     ['data', ''],
     ['generic', '  '],
   ])('%s, код %j', async (form, code) => {
-    const errors = [createRow(form, 'e1', code, 'сбой'), createRow(form, 'e2', 'E2', 'отказ')];
+    const errors = [
+      createRow(form, 'e1', { code, description: 'сбой' }),
+      createRow(form, 'e2', { code: 'E2', description: 'отказ' }),
+    ];
     const { detail } = await openDetail({ ...BASES[form], errors });
     const rows = [...sectionOf(detail, 'errors')!.querySelectorAll('tbody tr')];
     const tags = rows.map((row) =>
@@ -596,8 +621,6 @@ it('SSD-833 S-11: ответное сообщение только с напра
   expect(cardTexts(detail, 'messages')).toEqual([['sub', 'Web → API'], ['API → Web']]);
   expect(spec(contract)).toContain('**Ответное сообщение**\n\nAPI → Web\n');
 });
-
-// ---- S-8, S-9: всё приложение
 
 async function openApp(contracts: Raw[]) {
   const user = userEvent.setup();

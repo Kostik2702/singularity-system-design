@@ -1,10 +1,5 @@
-// SSD-601 (tester, T-full), check of SSD-597 / the owner's decision 2026-12-19: a repeat after a failed write of C
-// (written: false, the copy made) does not make a second copy of the same content but reuses the one made; the С-21
-// notice with the copy path comes when the write finally passes. Boundaries: C changed between the attempts, the copy
-// deleted / damaged / unreadable between the attempts (new copy, the old one not overwritten), a copy of another
-// schema with the same bytes, «Start over» with the same failure, and no carry-over after a passed write. On
-// MemoryStorage and on the real file system (NodeFsAdapter in a temp folder). Oracles: the criteria and the bytes
-// read past the product (storage.inner).
+// A retry after a failed write must reuse the copy already made instead of making a second one with the same
+// content. Checked in memory and on the real file system, reading bytes past the product.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';

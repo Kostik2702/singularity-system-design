@@ -1,4 +1,4 @@
-// SSD-892 (tester): S-1, S-3, S-4, S-5, S-6 on the screen. Texts are typed from the ticket scenarios by hand.
+// The warning about messages of one name described differently; the texts are typed by hand.
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,11 +10,15 @@ afterEach(cleanup);
 type Extra = Record<string, unknown>;
 let sequenceNumber = 0;
 
+interface MessageBody {
+  description: string;
+  extra?: Extra;
+}
+
 function message(
   name: string,
   direction: 'forward' | 'backward',
-  description: string,
-  extra: Extra = {},
+  { description, extra = {} }: MessageBody,
 ) {
   return {
     id: `m${sequenceNumber++}`,
@@ -51,11 +55,11 @@ const chain = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] } as const;
 
 // e1: forward publishes; e2: backward publishes.
 function firstPublisher(description: string, name = 'OrderCreated', extra: Extra = {}) {
-  return message(name, 'forward', description, extra);
+  return message(name, 'forward', { description, extra });
 }
 
 function secondPublisher(description: string, name = 'OrderCreated', extra: Extra = {}) {
-  return message(name, 'backward', description, extra);
+  return message(name, 'backward', { description, extra });
 }
 
 function openers() {
@@ -69,6 +73,13 @@ function names(list: HTMLElement[]) {
 }
 
 const WARN = '1 message matches by name but is described differently';
+
+async function expectTabOrder(user: ReturnType<typeof userEvent.setup>, buttons: HTMLElement[]) {
+  for (const button of buttons) {
+    await user.tab();
+    expect(document.activeElement).toBe(button);
+  }
+}
 
 describe('S-1 empty chain says about the difference', () => {
   it('title focused, text, warning after the text, only two buttons, each to its edge', async () => {
@@ -97,10 +108,7 @@ describe('S-1 empty chain says about the difference', () => {
     ]);
     const user = userEvent.setup();
 
-    await user.tab();
-    expect(document.activeElement).toBe(openers()[0]);
-    await user.tab();
-    expect(document.activeElement).toBe(openers()[1]);
+    await expectTabOrder(user, openers());
     await user.click(openers()[1]!);
     await user.click(openers()[0]!);
     expect(onSelectionChange.mock.calls).toEqual([
@@ -123,9 +131,9 @@ describe('S-6 edge drawn earlier in the schema', () => {
 
     expect(note.textContent).toContain(WARN);
     expect(document.querySelectorAll('[data-row-key]')).toHaveLength(0);
-    // the announcement, if any, is on screen (S-3 is the control)
+    // the announcement, if there is one, has had time to appear; another case proves that it does
     await new Promise((resolve) => setTimeout(resolve, 100));
-    // The entry announcement (unchanged by the diff) says zero: the difference is not a shared message.
+    // the announcement on entry counts no shared messages: a difference in description does not make one
     expect(screen.getByRole('status').textContent).toBe('List opened: 0 messages');
     const user = userEvent.setup();
 
@@ -144,7 +152,7 @@ describe('S-3 list with a shared message and a different one', () => {
   it('one row, count of one, warning under the list with Open on connection buttons', async () => {
     const store = newStore(nodes(), [createFirstEdge(), createSecondEdge()], {
       e1: [firstPublisher('p', 'Paid'), firstPublisher('a')],
-      e2: [message('Paid', 'forward', 'p'), secondPublisher('b')],
+      e2: [message('Paid', 'forward', { description: 'p' }), secondPublisher('b')],
     });
 
     mount(store, chain);
@@ -165,47 +173,59 @@ describe('S-3 list with a shared message and a different one', () => {
 
 describe('S-4 no false difference', () => {
   const field = (id: string) => ({ payload: [{ id, name: 'orderId', type: 'string' }] });
-  const rows: [string, Contract[], Contract[], Contract[]][] = [
+  const rows: [string, Record<'e1' | 'e2' | 'e3', Contract[]>][] = [
     [
       'field ids differ',
-      [firstPublisher('a', 'M', field('p1'))],
-      [secondPublisher('a', 'M', field('p2'))],
-      [],
+      {
+        e1: [firstPublisher('a', 'M', field('p1'))],
+        e2: [secondPublisher('a', 'M', field('p2'))],
+        e3: [],
+      },
     ],
     [
       'responsibility differs',
-      [firstPublisher('a', 'M', { responsibility: { from: 'x' } })],
-      [secondPublisher('a', 'M', { responsibility: { to: 'y' } })],
-      [],
+      {
+        e1: [firstPublisher('a', 'M', { responsibility: { from: 'x' } })],
+        e2: [secondPublisher('a', 'M', { responsibility: { to: 'y' } })],
+        e3: [],
+      },
     ],
     [
       'different channels',
-      [firstPublisher('a', 'M', { channel: 'c1' })],
-      [secondPublisher('b', 'M', { channel: 'c2' })],
-      [],
+      {
+        e1: [firstPublisher('a', 'M', { channel: 'c1' })],
+        e2: [secondPublisher('b', 'M', { channel: 'c2' })],
+        e3: [],
+      },
     ],
     [
       'only on the first edge, both roles',
-      [firstPublisher('a', 'M'), message('M', 'backward', 'b')],
-      [],
-      [],
+      {
+        e1: [firstPublisher('a', 'M'), message('M', 'backward', { description: 'b' })],
+        e2: [],
+        e3: [],
+      },
     ],
     [
       'unnamed and blank',
-      [firstPublisher('a', ''), firstPublisher('a', '  ')],
-      [secondPublisher('b', ''), secondPublisher('b', '  ')],
-      [],
+      {
+        e1: [firstPublisher('a', ''), firstPublisher('a', '  ')],
+        e2: [secondPublisher('b', ''), secondPublisher('b', '  ')],
+        e3: [],
+      },
     ],
     [
       'third edge differs',
-      [firstPublisher('a', 'M')],
-      [secondPublisher('a', 'M')],
-      [message('M', 'backward', 'z')],
+      {
+        e1: [firstPublisher('a', 'M')],
+        e2: [secondPublisher('a', 'M')],
+        e3: [message('M', 'backward', { description: 'z' })],
+      },
     ],
-    ['second edge has no contracts', [firstPublisher('a', 'M')], [], []],
+    ['second edge has no contracts', { e1: [firstPublisher('a', 'M')], e2: [], e3: [] }],
   ];
 
-  it.each(rows)('%s', async (_, e1, e2, e3) => {
+  it.each(rows)('%s', async (_, { e1, e2, e3 }) => {
     mount(
       newStore(nodes(), [createFirstEdge(), createSecondEdge(), createThirdEdge()], { e1, e2, e3 }),
       chain,

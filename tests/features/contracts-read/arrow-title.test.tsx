@@ -1,5 +1,4 @@
-// SSD-873 (тестер): подсказка подписи стрелки в строке списка контрактов. Сценарии S-6 и S-7 тикета, каждая строка
-// Examples; тексты выписаны из FR-3, FR-121 и решений G-4, G-5, G-10, G-13, не из кода.
+// The tooltip of an arrow label in a row of the contract list; the texts are written out by hand.
 import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -16,7 +15,6 @@ afterEach(cleanup);
 
 type Raw = Record<string, unknown>;
 
-/** Строка списка связи `type` с одним контрактом. */
 async function rowOf(type: string, contract: Raw) {
   const store = newStore(
     [createNode('a', 'service', 'Orders'), createNode('b', 'service', 'Billing')],
@@ -58,7 +56,6 @@ function arrows(root: Element) {
   return [...root.querySelectorAll('li[data-step]')];
 }
 
-/** Подсказки внутри стрелки: своя у подписи и, если есть, у метки «+N». */
 function titles(arrow: Element) {
   return [...arrow.querySelectorAll('[title]')].map((element) => element.getAttribute('title'));
 }
@@ -75,12 +72,11 @@ function reply(id: string, name: string) {
 }
 
 describe('S-6 подсказка подписи стрелки равна полному тексту', () => {
-  it.each<[string, () => Promise<HTMLElement>, string, string[][]]>([
+  it.each<[string, () => Promise<HTMLElement>, { name: string; expected: string[][] }]>([
     [
       'HTTP',
       () => rowOf('http', { title: 'T', method: 'POST', path: PATH }),
-      `T, POST ${PATH}`,
-      [[`POST ${PATH}`]],
+      { name: `T, POST ${PATH}`, expected: [[`POST ${PATH}`]] },
     ],
     [
       'gRPC',
@@ -92,8 +88,10 @@ describe('S-6 подсказка подписи стрелки равна пол
           call: 'unary',
           request: { message: 'LoginWithOneTimePasswordRequest' },
         }),
-      'T, LoginWithOneTimePassword(LoginWithOneTimePasswordRequest)',
-      [['LoginWithOneTimePassword(LoginWithOneTimePasswordRequest)']],
+      {
+        name: 'T, LoginWithOneTimePassword(LoginWithOneTimePasswordRequest)',
+        expected: [['LoginWithOneTimePassword(LoginWithOneTimePasswordRequest)']],
+      },
     ],
     [
       'WebSocket',
@@ -103,20 +101,23 @@ describe('S-6 подсказка подписи стрелки равна пол
           path: '/ws',
           message: { name: 'chat.conversation.message.send', direction: 'forward' },
         }),
-      'T, Orders → Billing, chat.conversation.message.send',
-      [['chat.conversation.message.send']],
+      {
+        name: 'T, Orders → Billing, chat.conversation.message.send',
+        expected: [['chat.conversation.message.send']],
+      },
     ],
     [
       'Async',
       () => rowOf('async', { title: 'T', name: MESSAGE, channel: CHANNEL, direction: 'forward' }),
-      `T, Orders → Billing, ${MESSAGE} @ ${CHANNEL}`,
-      [[`${MESSAGE} @ ${CHANNEL}`]],
+      {
+        name: `T, Orders → Billing, ${MESSAGE} @ ${CHANNEL}`,
+        expected: [[`${MESSAGE} @ ${CHANNEL}`]],
+      },
     ],
     [
       'Data',
       () => rowOf('data', { title: 'T', operation: 'read', object: 'warehouse.public.orders' }),
-      'T, read warehouse.public.orders',
-      [['read warehouse.public.orders']],
+      { name: 'T, read warehouse.public.orders', expected: [['read warehouse.public.orders']] },
     ],
     [
       'Generic',
@@ -126,14 +127,18 @@ describe('S-6 подсказка подписи стрелки равна пол
           operation: 'UploadMonthlyStatementOfTheCustomer',
           direction: 'forward',
         }),
-      'T, UploadMonthlyStatementOfTheCustomer',
-      [['UploadMonthlyStatementOfTheCustomer']],
+      {
+        name: 'T, UploadMonthlyStatementOfTheCustomer',
+        expected: [['UploadMonthlyStatementOfTheCustomer']],
+      },
     ],
     [
       'Async, цепочка',
       chainRow,
-      `Created, ${MESSAGE} @ ${CHANNEL} · publishes, reads`,
-      [[`${MESSAGE} @ ${CHANNEL} · publishes`], ['reads']],
+      {
+        name: `Created, ${MESSAGE} @ ${CHANNEL} · publishes, reads`,
+        expected: [[`${MESSAGE} @ ${CHANNEL} · publishes`], ['reads']],
+      },
     ],
     [
       'HTTP, восемь ответов',
@@ -144,8 +149,10 @@ describe('S-6 подсказка подписи стрелки равна пол
           path: '/x',
           responses: CODES.map((status) => ({ id: `r${status}`, status })),
         }),
-      'T, GET /x, 200, 201, 204, 400, 401, 403, +2, responses 200, 201, 204, errors 400, 401, 403, 404, 500',
-      [['GET /x'], ['200, 201, 204, 400, 401, 403, 404, 500', '2 more']],
+      {
+        name: 'T, GET /x, 200, 201, 204, 400, 401, 403, +2, responses 200, 201, 204, errors 400, 401, 403, 404, 500',
+        expected: [['GET /x'], ['200, 201, 204, 400, 401, 403, 404, 500', '2 more']],
+      },
     ],
     [
       'WebSocket, два ответа и ошибка',
@@ -160,20 +167,23 @@ describe('S-6 подсказка подписи стрелки равна пол
           ],
           errors: [{ id: 'c', code: '4001' }],
         }),
-      'T, Orders → Billing, chat.send, chat.message.accepted.by.server, chat.message.delivered.to.everyone, 4001, ' +
-        'responses chat.message.accepted.by.server, chat.message.delivered.to.everyone, errors 4001',
-      [
-        ['chat.send'],
-        ['chat.message.accepted.by.server, chat.message.delivered.to.everyone, 4001'],
-      ],
+      {
+        name:
+          'T, Orders → Billing, chat.send, chat.message.accepted.by.server, chat.message.delivered.to.everyone, 4001, ' +
+          'responses chat.message.accepted.by.server, chat.message.delivered.to.everyone, errors 4001',
+        expected: [
+          ['chat.send'],
+          ['chat.message.accepted.by.server, chat.message.delivered.to.everyone, 4001'],
+        ],
+      },
     ],
-  ])('%s', async (_name, open, name, expected) => {
+  ])('%s', async (_name, open, { name, expected }) => {
     const row = await open();
 
     expect(row.getAttribute('aria-label')).toBe(name);
     expect(arrows(row).map(titles)).toEqual(expected);
 
-    // схема скрыта от диктора: подсказка второй раз не звучит (G-5)
+    // the diagram is hidden from screen readers, so the tooltip is not read a second time
     for (const arrow of arrows(row)) {
       expect(arrow.closest('[aria-hidden="true"]')).not.toBeNull();
     }
@@ -206,7 +216,7 @@ describe('S-7 подсказки нет там, где нет текста, и �
       responses: [{ id: 'r1', status: 200 }],
     });
 
-    // контроль: у той же подписи в строке списка подсказка есть
+    // control: the same label in a list row does have the tooltip
     expect(arrows(row).map(titles)).toEqual([[`POST ${PATH}`], ['200']]);
     await userEvent.setup().click(row);
     const shown = arrows(await screen.findByTestId('contract-detail'));

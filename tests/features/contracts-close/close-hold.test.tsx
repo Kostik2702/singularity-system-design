@@ -1,7 +1,5 @@
-// SSD-590 (tester, check of SSD-587): FR-98 - a draft of a queue message Name of a group > 1 lives through the
-// question of the Tauri close guard. Real path: platform, registry, guard, dialog, editor screen with the contracts
-// view (harness taken from tests/editor/contracts-close/close-draft.test.tsx, SSD-568/SSD-479). Oracles come from the
-// criteria 1-6 of SSD-587 (brief-w7) and review-epic.md R2-4, not from the code under test.
+// The close question of the Tauri window must not lose the unfinished name of a message shared by several connections.
+// Everything from the platform to the editor screen is real.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,9 +22,7 @@ import { useCloseGuard } from '@/app/use-close-guard';
 import { useSettingsStore } from '@/app/use-settings-store';
 import { useUnsavedWorkRegistry } from '@/app/use-unsaved-work-registry';
 
-// SSD-568 (tester): the REAL close path of the Tauri window — platform, registry, guard, dialog, editor screen with
-// the contracts view. Only the Tauri window is replaced (handler, then destroy() unless prevented).
-// Oracles come from the criteria of SSD-552 and the owner decision (group > 1 at close: silently as "Revert").
+// The whole close path is real; only the Tauri window is replaced by the same order of calls: handler, then destroy.
 
 type CloseEvent = { preventDefault(): void; isPreventDefault(): boolean };
 const tauri = vi.hoisted(() => ({
@@ -96,9 +92,7 @@ beforeEach(() => {
   tauri.destroy.mockReset();
   tauri.destroy.mockResolvedValue(undefined);
 });
-// A test that fails while a close request is still inside act() leaves React's act scope open, and every
-// later test then renders with its effects never flushed (the cascade at :153). Answer an open question
-// with "Cancel", then await every request made by the test before unmounting.
+// A close request left inside act() by a failing test would keep the act scope open and break every later test.
 const pendingCloses: Promise<void>[] = [];
 
 afterEach(async () => {
@@ -114,6 +108,10 @@ afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();
 });
+
+function ignoreBack() {
+  // the suite never leaves the editor
+}
 
 function Harness(props: {
   platform: Platform;
@@ -135,7 +133,7 @@ function Harness(props: {
           setUnsavedWork: registry.setUnsavedWork,
         })}
       >
-        <EditorScreen dir={props.dir} onBack={() => {}} />
+        <EditorScreen dir={props.dir} onBack={ignoreBack} />
       </AppContextProvider>
       <CloseGuardDialog guard={guard} />
     </>
@@ -158,8 +156,13 @@ function message(id: string, name: string, extra: Record<string, unknown>) {
   };
 }
 
+interface SetupOptions {
+  autosave: boolean;
+  peer: string;
+}
+
 /** A -e2-> Q -e3-> C. peer === 'OrderCreated' -> a group of two (same name and body). */
-async function setup(autosave: boolean, peer: string) {
+async function setup({ autosave, peer }: SetupOptions) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
   const added = unwrap(await createSchema({ adapter: storage, project }, 'Alpha'));
@@ -304,7 +307,7 @@ function nameField() {
 
 /** Group of two, autosave off, a schema change unsaved, 'X' typed into the Name; the field keeps the focus. */
 async function typedWithQuestion() {
-  const rig = await setup(false, 'OrderCreated');
+  const rig = await setup({ autosave: false, peer: 'OrderCreated' });
 
   await rig.dirtySchema();
   await rig.enter();
@@ -314,6 +317,12 @@ async function typedWithQuestion() {
   expect(screen.queryByText(RENAME_QUESTION)).toBeNull();
 
   return rig;
+}
+
+function expectWindowKept(close: ReturnType<typeof requestClose>) {
+  expect(close.prevented()).toBe(true);
+  expect(tauri.destroy).not.toHaveBeenCalled();
+  expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
 }
 
 describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', () => {
@@ -326,9 +335,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     expect(document.activeElement).not.toBe(nameField());
     await rig.user.click(screen.getByTestId('close-guard-cancel'));
     await close.settled;
-    expect(close.prevented()).toBe(true);
-    expect(tauri.destroy).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
+    expectWindowKept(close);
     expect(nameField().value).toBe('OrderCreatedX');
     await waitFor(() => expect(document.activeElement).toBe(nameField()));
     expect(screen.queryByText(RENAME_QUESTION)).toBeNull();
@@ -469,7 +476,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
 
 describe('SSD-590: the Channel field of the same group (crit. 1)', () => {
   it('H12 crit.1 Channel, group 2: "Cancel" keeps the typed channel in the field, disk unchanged', async () => {
-    const rig = await setup(false, 'OrderCreated');
+    const rig = await setup({ autosave: false, peer: 'OrderCreated' });
 
     await rig.dirtySchema();
     await rig.enter();
@@ -491,7 +498,7 @@ describe('SSD-590: the Channel field of the same group (crit. 1)', () => {
 
 describe('SSD-590: no question / group 1 (crit. 3, 5)', () => {
   it('H9 crit.3 group > 1, nothing else unsaved: no question, destroyed, nothing written', async () => {
-    const rig = await setup(false, 'OrderCreated');
+    const rig = await setup({ autosave: false, peer: 'OrderCreated' });
 
     await rig.enter();
     await rig.typeX();
@@ -505,7 +512,7 @@ describe('SSD-590: no question / group 1 (crit. 3, 5)', () => {
   });
 
   it('H10 crit.5 group 1 with a schema change: question; "Cancel" -> the name stays put in the document, one Ctrl+Z takes it back', async () => {
-    const rig = await setup(false, 'Other');
+    const rig = await setup({ autosave: false, peer: 'Other' });
 
     await rig.dirtySchema();
     await rig.enter();
@@ -524,7 +531,7 @@ describe('SSD-590: no question / group 1 (crit. 3, 5)', () => {
   });
 
   it('H11 crit.5 group 1 with a schema change: "Save and close" writes the typed name to C', async () => {
-    const rig = await setup(false, 'Other');
+    const rig = await setup({ autosave: false, peer: 'Other' });
 
     await rig.dirtySchema();
     await rig.enter();
@@ -605,7 +612,7 @@ describe('SSD-590 exploratory: keyboard, overlay, repeated close, autosave on', 
   });
 
   it('X4 autosave on, schema change, group 2: the schema is written, no question, destroyed, the draft not in C', async () => {
-    const rig = await setup(true, 'OrderCreated');
+    const rig = await setup({ autosave: true, peer: 'OrderCreated' });
 
     await rig.dirtySchema();
     await rig.enter();

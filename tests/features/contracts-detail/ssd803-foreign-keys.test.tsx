@@ -1,5 +1,4 @@
-// SSD-803: a key of an error row that the form does not know, in the real app (project list -> editor -> contracts ->
-// detail, the storage in memory; only the sheet is replaced). Expectations come from FR-3, FR-5 and S-1, S-9…S-11.
+// A key of an error row that the form does not know, followed through the whole app with storage in memory.
 import {
   cleanup,
   configure,
@@ -23,7 +22,7 @@ import { contractsFileOf, createProject, createSchema, saveSchema } from '@/stor
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import { unwrap } from '@/storage/testing/results';
 
-// SSD-936: окна «Экспорт» и «Настройки» читают свой код при первом открытии; на медленной машине это дольше 1 с.
+// the export and settings dialogs load their code on first open, which a slow machine takes over a second to do
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -63,7 +62,6 @@ const BASES: Record<string, Raw> = {
 const GRPC: Raw = { id: 'c', form: 'grpc', service: 'S', method: 'M', call: 'unary' };
 const VALUES: unknown[] = [404, '404', null, { a: 1 }, [{ a: 1 }, 'NOT_FOUND'], true];
 
-/** A project of the schemas «Заказы» and «Склад», each with one edge; the contracts by schema. */
 async function seed(...contracts: Raw[][]) {
   const storage = new MemoryStorage();
 
@@ -81,6 +79,17 @@ async function seed(...contracts: Raw[][]) {
     const list = contracts[i] ?? [];
     const added = unwrap(await createSchema({ adapter: storage, project }, name));
 
+    const edge = {
+      id: 'e1',
+      type: 'http',
+      from: { node: 'a' },
+      to: { node: 'b' },
+    };
+
+    if (list.length > 0) {
+      Object.assign(edge, { contractCount: list.length });
+    }
+
     project = unwrap(
       await saveSchema(
         { adapter: storage, project: added.project },
@@ -90,15 +99,7 @@ async function seed(...contracts: Raw[][]) {
             { id: 'a', type: 'service', name: 'A' },
             { id: 'b', type: 'service', name: 'B' },
           ],
-          edges: [
-            {
-              id: 'e1',
-              type: 'http',
-              from: { node: 'a' },
-              to: { node: 'b' },
-              ...(list.length === 0 ? {} : { contractCount: list.length }),
-            },
-          ],
+          edges: [edge],
           layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 200, y: 0 } }, edges: {} },
         },
       ),
@@ -156,7 +157,6 @@ async function openDetail(storage: MemoryStorage) {
   return screen.getByTestId('contract-detail');
 }
 
-/** The cells of the errors table of the detail, row by row. */
 function errorCells(detail: HTMLElement): string[][] {
   const section = detail.querySelector<HTMLElement>('[data-section="errors"]');
 
