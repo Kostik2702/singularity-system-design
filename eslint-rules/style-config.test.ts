@@ -5,7 +5,9 @@ import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
 const root = path.resolve(import.meta.dirname, '..');
-const eslint = new ESLint({ cwd: root });
+// a probe is not the file on disk, and in CI the parser would take the first one from there
+const parserOptions = { disallowAutomaticSingleRunInference: true };
+const eslint = new ESLint({ cwd: root, overrideConfig: { languageOptions: { parserOptions } } });
 
 // the files of the probes exist: the rules that need types read them as files of the project
 const CODE = 'src/app/App/App.tsx';

@@ -131,7 +131,7 @@ test('NFR-07 gzip index и большего файла перевода ≤ 328,
 
   expect(Number(/LIMIT_GZIP_KB = ([\d.]+)/.exec(script)?.[1])).toBe(INDEX_LIMIT_KB);
   // Тот же файл, что и здесь: основной перевод, а не `locales/contracts`.
-  expect(script).toContain('`src/i18n/locales/${lang}.json`');
+  expect(script).toMatch(/`src\/i18n\/locales\/\$\{\w+\}\.json`/);
   const after = await buildRevision('tree');
   const packs = (['ru', 'uk'] as const).map((lang) => {
     const files = packsOf(after, lang);
