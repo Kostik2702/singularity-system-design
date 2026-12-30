@@ -1,5 +1,5 @@
 // What is confirmed during a creation and while the confirmed runs, through the session, and the journal of the storage
-// with nothing begun. The mouse and the keys are in tests/e2e/save/create/held.spec.ts.
+// with nothing begun. The mouse and the keys are in tests/e2e/save/create/held/.
 import { describe, expect, it } from 'vitest';
 import { A, arrive, calm, createWorld } from './support';
 import type { World } from './support';

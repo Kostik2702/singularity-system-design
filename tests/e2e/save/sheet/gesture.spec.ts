@@ -689,7 +689,7 @@ test.describe('something else is done by keyboard while a node is held', () => {
     ['Enter on Y again', DIAGRAM_TWO, (page) => choose(page, DIAGRAM_TWO)],
     ['Flow 3 is chosen', FLOW_THREE, (page) => choose(page, FLOW_THREE)],
     ['X is chosen', DIAGRAM_ONE, (page) => choose(page, DIAGRAM_ONE)],
-    ['«К проектам»', PROJECTS, (page) => choose(page, PROJECTS)],
+    ['"Back to projects"', PROJECTS, (page) => choose(page, PROJECTS)],
     ['Delete', DIAGRAM_TWO, (page) => onSheet(page, 'Alpha', 'Delete')],
     ['Cmd+Z', DIAGRAM_TWO, (page) => page.keyboard.press('ControlOrMeta+z')],
     ['Cmd+S', DIAGRAM_TWO, (page) => page.keyboard.press('ControlOrMeta+s')],
@@ -705,7 +705,7 @@ test.describe('something else is done by keyboard while a node is held', () => {
         await page.keyboard.press('Enter');
       },
     ],
-    ['«Экспорт»', DIAGRAM_TWO, (page) => pressKey(page, 'btn-export')],
+    ['"Export"', DIAGRAM_TWO, (page) => pressKey(page, 'btn-export')],
     [
       'the title is edited in the right column',
       DIAGRAM_TWO,
@@ -744,7 +744,7 @@ test.describe('something else is done by keyboard while a node is held', () => {
     name: string,
     asked: () => Promise<number>,
   ): Promise<void> {
-    if (name === '«Экспорт»') {
+    if (name === '"Export"') {
       await expect(exportWindow(page)).toBeVisible();
       expect(await openName(page)).toBe(DIAGRAM_TWO);
       await pause(page, 300);

@@ -290,7 +290,7 @@ describe('the way out of the project and the close: no message', () => {
 
   it.each([
     { autosave: true, how: 'at once' },
-    { autosave: false, how: '«Сохранить»' },
+    { autosave: false, how: '"Save"' },
     { autosave: true, how: 'waiting in the name field' },
     { autosave: true, how: 'the window of X is open' },
   ])('the window is closed: $how, autosave $autosave', async ({ autosave, how }) => {
@@ -336,7 +336,7 @@ describe('the way out of the project and the close: no message', () => {
 });
 
 describe('the close was cancelled: the message comes', () => {
-  it('the contracts were refused, «Отмена», then «Сохранить» in the header', async () => {
+  it('the contracts were refused, "Cancel", then "Save" in the header', async () => {
     const room = await enter({ autosave: false });
     const { world, tap, user, seen } = room;
 

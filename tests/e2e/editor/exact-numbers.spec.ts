@@ -254,7 +254,7 @@ test('the SVG picture and the page opened again have the characters of the file'
   expect((await otherProps(page)).sort()).toEqual(shownProps());
 });
 
-test('a value typed into «Технология», undone and redone, leaves the numbers beside it', async ({
+test('a value typed into "Technology", undone and redone, leaves the numbers beside it', async ({
   page,
 }) => {
   const props = PROPS.replace(/\n {6}\}$/, `,\n        "zz": -0\n      }`);

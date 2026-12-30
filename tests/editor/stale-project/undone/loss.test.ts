@@ -73,7 +73,7 @@ describe('"Undo" while the contracts are written does not keep X from coming bac
   ] as const;
 
   for (const { what, loss, isAutosaveOn, title, x } of CASES) {
-    it(`${what}, ${loss} gone, autosave ${isAutosaveOn}: «${title}»`, async () => {
+    it(`${what}, ${loss} gone, autosave ${isAutosaveOn}: "${title}"`, async () => {
       const go = async (act: (stage: Stage) => void) => {
         const stage = await createRoom({ autosave: isAutosaveOn });
 
@@ -220,7 +220,7 @@ describe('X could not be put back, the edit is undone', () => {
     ROWS.flatMap((row) =>
       (['leave', 'close', 'select'] as const).map((by) => [...row, by] as const),
     ),
-  )('%s gone, undone: %s; «Не сохранять» by %s writes nothing', async (loss, when, by) => {
+  )('%s gone, undone: %s; "Don\'t save" by %s writes nothing', async (loss, when, by) => {
     const stage = await createRoom();
 
     await refused(stage, loss, when);

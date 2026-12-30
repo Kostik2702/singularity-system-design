@@ -7,6 +7,10 @@ function russian(code: string) {
   return { code, errors: [{ messageId: 'russian' }] };
 }
 
+function guillemets(code: string) {
+  return { code, errors: [{ messageId: 'guillemets' }] };
+}
+
 function numbered(code: string) {
   return { code, errors: [{ messageId: 'number' }] };
 }
@@ -24,7 +28,7 @@ const WORDS = [
   'the edge E1 is removed',
   '45 drops keep the stamp',
   'the button "Сохранить" is focused',
-  'the toast «Готово» is shown',
+  'the toast "Удалить «Заказы»?" is shown',
 ];
 
 const CODES = [
@@ -71,6 +75,11 @@ ruleTester.run('test-text', testText as Rule.RuleModule, {
     russian('expect.poll(read, { message: "нет подписи" }).toBe(1);'),
     russian('throw new Error("нет узла");'),
     russian('throw Error("нет узла");'),
+    russian('it("the toast «Готово» is shown", f);'),
+    russian('test.step("press «Дублировать»", f);'),
+    russian('expect(a, "no «Сбросить изломы»").toBe(1);'),
+    russian('throw new Error("no «Отмена»");'),
+    guillemets('it("the toast «Saved» is shown", f);'),
     numbered('expect(a, "kept (SSD-1)").toBe(1);'),
   ],
 });

@@ -311,7 +311,7 @@ describe('return to a row hidden by the filter: focus is in the filter field and
       },
     ],
     [
-      '«Добавить контракт», «К списку»',
+      '"Add contract", "Back to list"',
       {
         change: async (user) => {
           await user.click(buttonByName('Add contract'));

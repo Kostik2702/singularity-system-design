@@ -119,7 +119,7 @@ describe('X came back with edits: one window, the edits on the disk', () => {
       },
     },
     {
-      what: 'moves a node, goes to Y and answers «Сохранить»',
+      what: 'moves a node, goes to Y, then "Save"',
       autosave: false,
       file: SCHEMA_X.file,
       open: 'Оплата',
@@ -374,7 +374,7 @@ describe('several returns: the windows come one by one', () => {
     }
   });
 
-  it('X came back on the way to Y, Y came back as well: «Заказы», then «Оплата»', async () => {
+  it('X came back on the way to Y, Y came back as well: "Заказы", then "Оплата"', async () => {
     const { world, user, seen } = await enter();
 
     await takeOut(world, SCHEMA_X);

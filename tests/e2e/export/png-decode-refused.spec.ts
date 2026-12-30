@@ -299,7 +299,7 @@ for (const [step, which, scope, file, refusal, decodes] of [
 }
 
 for (const [way, close] of [
-  ['«Отмена»', (page: Page) => byTestId(page, 'export-cancel').click()],
+  ['"Cancel"', (page: Page) => byTestId(page, 'export-cancel').click()],
   ['Escape', (page: Page) => page.keyboard.press('Escape')],
   ['a click outside the dialog', (page: Page) => page.mouse.click(8, 450)],
 ] as const) {

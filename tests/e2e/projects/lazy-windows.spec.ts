@@ -343,7 +343,7 @@ async function inLanguage(page: Page, language: Language): Promise<void> {
 }
 
 for (const row of [
-  { language: 'ru', window: 'export', how: '«Закрыть»' },
+  { language: 'ru', window: 'export', how: '"Close"' },
   { language: 'en', window: 'settings', how: 'Esc' },
   { language: 'uk', window: 'settings', how: 'a click outside' },
 ] as const) {
@@ -377,7 +377,7 @@ for (const row of [
 
     if (row.how === 'Esc') {
       await page.keyboard.press('Escape');
-    } else if (row.how === '«Закрыть»') {
+    } else if (row.how === '"Close"') {
       await failed(page).getByRole('button', { name: text.close, exact: true }).click();
     } else {
       await page.mouse.click(5, 5);

@@ -10,7 +10,7 @@ import {
   focusOutside,
   readHost,
   tryAgain,
-} from './blocked-support';
+} from './testing/blocked-store';
 
 afterEach(async () => {
   cleanup();

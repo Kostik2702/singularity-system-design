@@ -544,7 +544,7 @@ describe('An edit that leaves a line where it is, on a big sheet', () => {
 });
 
 describe('A node dragged on a big sheet', () => {
-  // `d3-drag` reads `event.view` and listens on it for the rest of the gesture (see `canvas.test.tsx`)
+  // `d3-drag` reads `event.view` and listens on it for the rest of the gesture (see `node-drag.test.tsx`)
   function mouse(target: Element, type: 'mouseDown' | 'mouseMove' | 'mouseUp', { x, y }: Point) {
     const event = createEvent[type](target, { clientX: x, clientY: y, button: 0 });
 

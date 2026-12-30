@@ -185,7 +185,7 @@ describe('the new schema is already in the list, the field says nothing about a 
 });
 
 describe('a real repeat stays through the whole write and is not announced again', () => {
-  it('« alpha » beside «Alpha»', async () => {
+  it('" alpha " beside "Alpha"', async () => {
     const world = mount(['Alpha']);
 
     await openCreation();

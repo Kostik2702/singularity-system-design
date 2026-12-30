@@ -86,7 +86,7 @@ describe('the autosave writes by its timer, nobody presses Ctrl+S', () => {
   );
 });
 
-describe('«Вернуть» after the refusal and «Отменить»', () => {
+describe('"Redo" after the refusal and "Undo"', () => {
   it.each(LOSSES)('%s gone: the edit stands again, X goes back with it', async (loss) => {
     const stage = await createRoom();
 
@@ -149,7 +149,7 @@ describe('«Вернуть» after the refusal and «Отменить»', () => 
 
 describe('another schema is opened while the refusal stands', () => {
   it.each(LOSSES)(
-    '%s gone: «Сохранить» in the question puts X back, and X opens again',
+    '%s gone: "Save" in the question puts X back, and X opens again',
     async (loss) => {
       const stage = await createRoom();
 
@@ -168,30 +168,27 @@ describe('another schema is opened while the refusal stands', () => {
     },
   );
 
-  it.each(LOSSES)(
-    '%s gone: «Сохранить» is refused again: X stays open and asks on',
-    async (loss) => {
-      const stage = await createRoom();
+  it.each(LOSSES)('%s gone: "Save" is refused again: X stays open and asks on', async (loss) => {
+    const stage = await createRoom();
 
-      await refused(stage, loss, 'the contracts are written');
-      stage.session.select(SCHEMA_Z.id);
-      await waitUntil(() => expect(stage.question()).not.toBeNull());
-      stage.session.answerLeave('save');
-      await waitUntil(() =>
-        expect(stage.session.getSnapshot().isBusy && stage.question() === null).toBe(false),
-      );
+    await refused(stage, loss, 'the contracts are written');
+    stage.session.select(SCHEMA_Z.id);
+    await waitUntil(() => expect(stage.question()).not.toBeNull());
+    stage.session.answerLeave('save');
+    await waitUntil(() =>
+      expect(stage.session.getSnapshot().isBusy && stage.question() === null).toBe(false),
+    );
 
-      if (stage.question() !== null) {
-        await cancelQuestion(stage);
-      }
+    if (stage.question() !== null) {
+      await cancelQuestion(stage);
+    }
 
-      expect(stage.open().schemaId).toBe(SCHEMA_X.id);
-      owes(stage);
-      await asks(stage);
-    },
-  );
+    expect(stage.open().schemaId).toBe(SCHEMA_X.id);
+    owes(stage);
+    await asks(stage);
+  });
 
-  it('the entry stayed, «Не сохранять», then back to X: refused, Z works on and nothing is written', async () => {
+  it('the entry stayed, "Don\'t save", then back to X: refused, Z works on and nothing is written', async () => {
     const stage = await createRoom();
 
     await refused(stage, 'files', 'the contracts are written');

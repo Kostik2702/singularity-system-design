@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // Renaming by a press outside the field, scroll and focus of the column, the unsaved question, a held Enter, plus the
-// rules for a held key. Creation with gestures as a whole: create/gesture.spec.ts.
+// rules for a held key. Creation with gestures as a whole: create/gesture/.
 import { expect, test, type Page } from '@playwright/test';
 import { edges, nodes } from '@tests/e2e/editor/support';
 import type { Point } from '@/common/types/canvas/point';

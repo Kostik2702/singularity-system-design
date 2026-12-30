@@ -143,7 +143,7 @@ describe('the reason of a refusal for a schema taken out of the project', () => 
   it.each([
     ['X was taken out', (world: World) => take(world, SCHEMA_X)],
     ['only x.json was erased', (world: World) => world.remove(SCHEMA_X.file)],
-  ])('«Начать заново»: %s', async (_label, does) => {
+  ])('"Start over": %s', async (_label, does) => {
     const { world, user } = await enter({
       seeds: XYZ,
       autosave: false,
@@ -245,7 +245,7 @@ describe('every other refusal keeps its words', () => {
     return room;
   };
 
-  it('«Начать заново»: Q took the path of the contracts', async () => {
+  it('"Start over": Q took the path of the contracts', async () => {
     const { world, user } = await missing();
 
     await occupy(
@@ -265,7 +265,7 @@ describe('every other refusal keeps its words', () => {
     expect(refusal()).not.toMatch(/папка/);
   });
 
-  it('«Начать заново»: x.json was replaced by the file of another schema', async () => {
+  it('"Start over": x.json was replaced by the file of another schema', async () => {
     const { world, user } = await missing();
 
     await world.put(SCHEMA_X.file, toJsonText(schemaOf('sch_t', 'Третья')));
@@ -279,7 +279,7 @@ describe('every other refusal keeps its words', () => {
     expect(await world.snap()).toEqual(before);
   });
 
-  it('«Начать заново»: the folder cannot be written', async () => {
+  it('"Start over": the folder cannot be written', async () => {
     const { world, tap, user } = await missing();
 
     tap.break('writeText', CONTRACTS_PATH_X);
@@ -431,7 +431,7 @@ describe('the folder holds another project: nobody is lost', () => {
     expect(await treeOf(room.world.inner, room.world.dir)).toEqual(theirs);
   });
 
-  it('the person confirms «Начать заново»', async () => {
+  it('the person confirms "Start over"', async () => {
     const { world, user } = await enter({
       seeds: XYZ,
       prepare: (at) => at.put(CONTRACTS_PATH_X, 'not json'),
@@ -466,7 +466,7 @@ it.each([
   ['the sheet', SCHEMA_X.file],
   ['the contracts', contractsAt(SCHEMA_X)],
 ])(
-  '«Начать заново», %s cannot be read: nobody is sent to check the folder is writable',
+  '"Start over", %s cannot be read: nobody is sent to check the folder is writable',
   async (_, file) => {
     const { tap, user } = await enter({
       seeds: XYZ,

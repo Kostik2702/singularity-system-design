@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // A held Enter or space acts only where the key was pressed. The window "diagram saved apart" is in
-// tests/e2e/save/saved-apart.spec.ts. The repeat is real: `keyboard.down` without `up` gives `repeat: true`.
+// tests/e2e/save/saved-apart/. The repeat is real: `keyboard.down` without `up` gives `repeat: true`.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { blockOf, editor } from '@tests/fixtures/contracts/two-files';
 import {
@@ -134,7 +134,7 @@ test.describe('the question gets one answer', () => {
     ['Delete', 'Enter'],
     ['Delete', ' '],
   ] as const) {
-    test(`«${name}», ${nameOf(key)}`, async ({ page }) => {
+    test(`"${name}", ${nameOf(key)}`, async ({ page }) => {
       await openWorld(page, AUTH_WORLD);
       await createSchema(page, 'B');
       await createSchema(page, 'X');

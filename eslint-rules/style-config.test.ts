@@ -12,7 +12,7 @@ const eslint = new ESLint({ cwd: root, overrideConfig: { languageOptions: { pars
 
 // The files of the probes exist: the rules that need types read them as files of the project
 const CODE = 'src/app/App/App.tsx';
-const TEST = 'src/app/close-twice.test.tsx';
+const TEST = 'src/app/platform-close-count.test.tsx';
 const SCRIPT = 'scripts/check-index-size.mjs';
 const RULE = 'eslint-rules/declared-names.js';
 const SUITE = 'tests/e2e/editor/edges/lanes-names.spec.ts';
@@ -277,7 +277,7 @@ describe('the style checks of the config', { timeout: TYPED_LINT_TIMEOUT }, () =
   // Read from the config: the probe holds for a file that is not there yet
   it.each([
     ['src/canvas/edge-path/search.ts', 0],
-    ['src/canvas/edge-path/edge-path.test.ts', 2],
+    ['src/canvas/edge-path/line-rules.test.ts', 2],
     ['src/canvas/edge/flow-edge/flow-edge.tsx', 2],
   ])('gives the ban of `!` in %s the severity %i', async (file, severity) => {
     const config = await eslint.calculateConfigForFile(path.join(root, file));

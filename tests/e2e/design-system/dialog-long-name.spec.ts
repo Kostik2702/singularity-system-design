@@ -51,7 +51,7 @@ async function openNamed(page: Page, name: string): Promise<SchemaFilePaths> {
   return { contractsPath, schemaPath: contractsPath.replace(/\.contracts\.json$/, '.json') };
 }
 
-/** The diagram, its entry and its contracts are removed from outside, as in ../save/saved-apart.spec.ts. */
+/** The diagram, its entry and its contracts are removed from outside, as in ../save/saved-apart/. */
 async function takeOut(page: Page, paths: SchemaFilePaths): Promise<void> {
   const manifest = paths.contractsPath.replace(/\/schemas\/.*$/, '/project.json');
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
@@ -268,7 +268,7 @@ test('a long word in the dialog title wraps, the dialog width stays the same', a
 
 for (const one of [DELETE, APART]) {
   for (const [what, name] of [
-    ['«Payment flow»', PLAIN],
+    ['"Payment flow"', PLAIN],
     ['199 characters in words', WORDS],
   ] as const) {
     test(`"${one.title}", ${what}: words stay whole, no scrolling`, async ({ page }) => {

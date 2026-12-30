@@ -48,7 +48,7 @@ export interface Unloaded {
 }`;
 }
 
-tester.run('no-literal-of-constant: two «or»s above one variant', rule as Rule.RuleModule, {
+tester.run('no-literal-of-constant: two "or"s above one variant', rule as Rule.RuleModule, {
   valid: [],
   invalid: [
     {

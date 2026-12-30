@@ -25,7 +25,7 @@ const block = { code: 'foreign', path: PATH, ownerId: 'sch_a' } as ContractsBloc
 
 describe.each(LANGUAGES)('the panel, %s', (language) => {
   it.each([
-    ['its name is «Заказы»', 'Заказы', 'contracts:blocked.foreign.text'],
+    ['its name is "Заказы"', 'Заказы', 'contracts:blocked.foreign.text'],
     ['its name is empty', '', 'contracts:blocked.foreign.textNoOwner'],
     ['its name is spaces', ' \n ', 'contracts:blocked.foreign.textNoOwner'],
     ['it has left the list of the window', undefined, 'contracts:blocked.foreign.textNoOwner'],

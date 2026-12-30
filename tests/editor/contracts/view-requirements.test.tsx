@@ -167,7 +167,7 @@ describe('the responsibility fields name the node and the role', () => {
   it.each([
     ['Отвечает Web App (инициатор)', 'from'],
     ['Отвечает API (поставщик)', 'to'],
-  ])('«%s» is a multiline field of the side «%s»', async (label, side) => {
+  ])('"%s" is a multiline field of the side "%s"', async (label, side) => {
     const { user, store } = await openDetail(createContract({}));
 
     await user.click(screen.getByRole('button', { name: 'Изменить' }));

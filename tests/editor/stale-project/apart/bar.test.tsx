@@ -118,7 +118,7 @@ describe('the open X without edits is gone: one bar', () => {
     expect(what).toBeTruthy();
   });
 
-  it('«Начать заново» was refused in the contracts view', async () => {
+  it('"Start over" was refused in the contracts view', async () => {
     const {
       world: stage,
       user,
@@ -287,7 +287,7 @@ describe('the bar and the other messages stand side by side', () => {
     expect(bars()).toHaveLength(1);
   });
 
-  it('«Сохранить схему» was refused: neither wipes the other', async () => {
+  it('"Save diagram" was refused: neither wipes the other', async () => {
     const { world, tap, user } = await enter();
 
     await takeOut(world, SCHEMA_X);

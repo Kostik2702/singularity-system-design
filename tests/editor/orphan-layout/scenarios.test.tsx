@@ -300,7 +300,7 @@ describe('the bar names the number of entries', () => {
   ];
 
   for (const { nodes, edges, language, text } of COUNTED) {
-    it(`${nodes} node + ${edges} edge entries, ${language}: «${text}»`, async () => {
+    it(`${nodes} node + ${edges} edge entries, ${language}: "${text}"`, async () => {
       // The same id in both sections on the row 1+1
       await open({ X: { nodes: ids(nodes, 'gone'), edges: ids(edges, 'gone') } }, { language });
       await active('X');
@@ -363,7 +363,7 @@ describe('other actions do not wipe the bar', () => {
     stands();
   });
 
-  it('X is edited, Y clicked, the answer is «Отмена»', async () => {
+  it('X is edited, Y clicked, the answer is "Cancel"', async () => {
     const stage = await start();
 
     move();
@@ -655,13 +655,13 @@ describe('no bar when there is nothing to tell', () => {
 });
 
 describe('reserved words in `layout`', () => {
-  it.each(['constructor', 'prototype'])('«%s» is one entry of nothing', async (word) => {
+  it.each(['constructor', 'prototype'])('"%s" is one entry of nothing', async (word) => {
     await open({ X: { nodes: [word] } });
     await active('X');
     expect(records()).toEqual([expect.stringContaining('убрана 1 запись')]);
   });
 
-  it('«__proto__»: X is not opened, a refusal, no bar', async () => {
+  it('"__proto__": X is not opened, a refusal, no bar', async () => {
     await open({ X: { nodes: ['__proto__'] } });
     await waitFor(() => expect(red()).toHaveLength(1));
     expect(red()[0]).toContain('X');

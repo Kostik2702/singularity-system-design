@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectError } from '@/common/types/storage/projects/project';
 import { mount } from '@/features/contracts/test-support';
-import { blockedStore, confirmStartOver, readHost, tryAgain } from './blocked-support';
+import { blockedStore, confirmStartOver, readHost, tryAgain } from './testing/blocked-store';
 
 afterEach(() => {
   cleanup();

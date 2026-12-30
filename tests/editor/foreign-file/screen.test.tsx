@@ -173,7 +173,7 @@ describe('what happens to the bar afterwards', () => {
     expect(await stage.world.get(SCHEMA_A.file)).toBe(stage.left);
   });
 
-  it('B is chosen: the bar gives way to the refusal of B, which names «Заказы»', async () => {
+  it('B is chosen: the bar gives way to the refusal of B, which names "Заказы"', async () => {
     const stage = await swappedAndDeleted();
 
     await stage.user.click(within(item('Оплата')).getByText('Оплата'));

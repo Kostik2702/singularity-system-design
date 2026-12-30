@@ -14,6 +14,7 @@ const TESTING_AT_ANY_DEPTH = '(testing/|.*/testing/)';
 /** Helpers of tests: a `testing/` folder of any layer. */
 const TESTING = `^src/${TESTING_AT_ANY_DEPTH}`;
 const TESTING_FOLDER = '(^|/)testing/';
+const TEST_SUPPORT = '(^|/)test-support\\.tsx?$';
 
 function testingOf(layer) {
   return `^src/${layer}/${TESTING_AT_ANY_DEPTH}`;
@@ -57,7 +58,7 @@ function onlyForTests(name, testPath, testData = []) {
     comment: `${testPath} is test data: only *.test.ts(x), */test-support.ts(x), a testing/ folder, ${['the folder itself', ...testData].join(', ')} import it.`,
     from: {
       path: '^src/',
-      pathNot: [testPath, '\\.test\\.tsx?$', TESTING, '(^|/)test-support\\.tsx?$', ...testData],
+      pathNot: [testPath, '\\.test\\.tsx?$', TESTING, TEST_SUPPORT, ...testData],
     },
     to: { path: testPath },
   };
@@ -211,6 +212,11 @@ module.exports = {
     },
     onlyForTests('model-fixtures-only-for-tests', '^src/model/fixtures'),
     onlyForTests('testing-only-for-tests', TESTING, ['^src/model/fixtures', '\\.fixture\\.tsx?$']),
+    {
+      ...onlyForTests('test-support-only-for-tests', TEST_SUPPORT),
+      comment:
+        'A test-support.ts(x) holds helpers of tests: only *.test.ts(x), another test-support.ts(x) and a testing/ folder import it.',
+    },
     onlyLayers('storage', ['model']),
     onlyLayers('export', ['model']),
     onlyLayers('editor', ['model', 'storage']),
@@ -227,16 +233,22 @@ module.exports = {
     featureOnlyThroughIndex({
       name: 'feature-only-through-index',
       comment:
-        'A feature takes another one only through its index.ts. The exception use-change-projects-folder.ts imports app-context itself, so an export through index would be a cycle. For */test-support.ts(x) and */testing/ see feature-only-through-index-tests.',
-      from: { path: '^src/features/([^/]+)/', pathNot: '\\.test\\.tsx?$' },
+        'A feature takes another one only through its index.ts. The exception use-change-projects-folder.ts imports app-context itself, so an export through index would be a cycle. For *.test.ts(x), */test-support.ts(x) and */testing/ see feature-only-through-index-tests.',
+      from: {
+        path: '^src/features/([^/]+)/',
+        pathNot: ['\\.test\\.tsx?$', TESTING_FOLDER, TEST_SUPPORT],
+      },
       allowed: [],
     }),
     featureOnlyThroughIndex({
       name: 'feature-only-through-index-tests',
       comment:
-        'The same rule for tests (*.test.ts(x)), which may also take */test-support.ts(x) and */testing/ of another feature; use-change-projects-folder.ts is excepted here too.',
-      from: { path: '^src/features/([^/]+)/.*\\.test\\.tsx?$' },
-      allowed: ['(^|/)test-support\\.tsx?$', TESTING_FOLDER],
+        'The same rule for the code of tests (*.test.ts(x), */test-support.ts(x), */testing/), which may also take */test-support.ts(x) and */testing/ of another feature; use-change-projects-folder.ts is excepted here too.',
+      // Without an optional group around `.*`: dependency-cruiser refuses such a pattern as unsafe
+      from: {
+        path: '^src/features/([^/]+)/(.*\\.test\\.tsx?$|testing/|.*/testing/|test-support\\.tsx?$|.*/test-support\\.tsx?$)',
+      },
+      allowed: [TEST_SUPPORT, TESTING_FOLDER],
     }),
     // `no-circular` lives in `.dependency-cruiser.cycles.cjs`: it needs a graph without `src/common/types`.
   ],

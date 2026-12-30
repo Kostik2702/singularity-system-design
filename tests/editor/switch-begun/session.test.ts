@@ -1,5 +1,5 @@
 // Through the session: what is confirmed or chosen while another schema is on its way waits for it, and how long the
-// sign "on its way" stands when the way goes through a question. Mouse and keys: tests/e2e/save/switch-begun.spec.ts.
+// sign "on its way" stands when the way goes through a question. Mouse and keys: tests/e2e/save/switch-begun/.
 import { describe, expect, it } from 'vitest';
 import { A, arrive, calm, createWorld } from '@tests/editor/held/support';
 

@@ -1,7 +1,22 @@
 {
-  "src/app/App.test.tsx": {
+  "src/app/App/close-twice.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 21
+      "count": 26
+    }
+  },
+  "src/app/App/closing.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/app/App/editor-screen-end.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/app/App/navigation.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
     }
   },
   "src/app/bend-drag-after-leave.test.tsx": {
@@ -24,14 +39,14 @@
       "count": 7
     }
   },
-  "src/app/close-guard.test.ts": {
+  "src/app/close-guard/after-decision.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
+      "count": 2
     }
   },
-  "src/app/close-twice.test.tsx": {
+  "src/app/close-guard/window-close.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 51
+      "count": 1
     }
   },
   "src/app/foreign-drop.test.ts": {
@@ -42,6 +57,11 @@
   "src/app/list-focus.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
+    }
+  },
+  "src/app/platform-close-count.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 25
     }
   },
   "src/app/platform.test.ts": {
@@ -64,11 +84,6 @@
       "count": 2
     }
   },
-  "src/canvas/canvas.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    }
-  },
   "src/canvas/delete-keys.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -89,14 +104,34 @@
       "count": 54
     }
   },
-  "src/canvas/edge-path/edge-path.test.ts": {
+  "src/canvas/edge-path/hairpins.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 33
+      "count": 3
+    }
+  },
+  "src/canvas/edge-path/line-rules.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 22
+    }
+  },
+  "src/canvas/edge-path/path-shape.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/canvas/edge/drawn-edges.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "src/canvas/edge/edge-label.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
+    }
+  },
+  "src/canvas/flow-conversion/drawn-names.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "src/canvas/node/palette-drop.test.ts": {
@@ -124,9 +159,24 @@
       "count": 8
     }
   },
-  "src/canvas/waypoints/canvas-waypoints.test.tsx": {
+  "src/canvas/waypoints/bend-drag.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 17
+      "count": 6
+    }
+  },
+  "src/canvas/waypoints/bend-ghosts.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/canvas/waypoints/drag-other-input.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/canvas/waypoints/testing/bent-canvas.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "src/canvas/waypoints/waypoint-edit.test.ts": {
@@ -139,19 +189,24 @@
       "count": 10
     }
   },
-  "src/editor/core/contract-values.test.ts": {
+  "src/editor/core/contract-dirty-parts.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 15
+      "count": 7
+    }
+  },
+  "src/editor/core/contract-entries.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/editor/core/contract-phases.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "src/editor/core/contracts-property.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    }
-  },
-  "src/editor/core/contracts-store.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 10
     }
   },
   "src/editor/core/history-parts.test.ts": {
@@ -164,9 +219,49 @@
       "count": 1
     }
   },
-  "src/editor/core/store.test.ts": {
+  "src/editor/core/non-json-values.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/editor/core/prototype-keys.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/editor/core/refused-paths.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/editor/core/removal.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/editor/core/unreadable-forms.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/editor/core/wrong-value-types.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
+    }
+  },
+  "src/editor/persistence/autosave.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/editor/persistence/flush-and-close.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 24
+    }
+  },
+  "src/editor/persistence/part-writes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "src/editor/persistence/persistence-linked.test.ts": {
@@ -174,19 +269,29 @@
       "count": 13
     }
   },
-  "src/editor/persistence/persistence-parts.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    }
-  },
   "src/editor/persistence/persistence-race.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
     }
   },
-  "src/editor/persistence/persistence.test.ts": {
+  "src/editor/persistence/testing/parts-store.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 73
+      "count": 3
+    }
+  },
+  "src/editor/persistence/undo-to-saved.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/editor/persistence/write-errors.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/editor/persistence/write-in-progress.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 25
     }
   },
   "src/editor/persistence/writer-lost.test.ts": {
@@ -254,6 +359,11 @@
       "count": 1
     }
   },
+  "src/features/contracts/edit/contract-lifecycle.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
   "src/features/contracts/edit/edit-description.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
@@ -284,19 +394,44 @@
       "count": 20
     }
   },
-  "src/features/contracts/edit/edit.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 121
-    }
-  },
   "src/features/contracts/edit/queue-draft-close.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
     }
   },
+  "src/features/contracts/edit/queue-messages.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 25
+    }
+  },
+  "src/features/contracts/edit/row-order.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/features/contracts/edit/rows-without-id.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 28
+    }
+  },
+  "src/features/contracts/edit/testing/contract-list.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/edit/typing.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 35
+    }
+  },
   "src/features/contracts/edit/use-edit-actions.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
+    }
+  },
+  "src/features/contracts/edit/view-focus.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
     }
   },
   "src/features/contracts/esc-hint-level.test.tsx": {
@@ -359,11 +494,6 @@
       "count": 6
     }
   },
-  "src/features/editor/left-panel/schema-list.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
-    }
-  },
   "src/features/editor/left-panel/schema-list.turn.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
@@ -372,6 +502,26 @@
   "src/features/editor/left-panel/schema-list.window.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
+    }
+  },
+  "src/features/editor/left-panel/schema-list/focus-loss.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/features/editor/left-panel/schema-list/naming.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/features/editor/left-panel/schema-list/selection-deletion.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/features/editor/left-panel/schema-list/testing/rendered-list.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "src/features/editor/screen/close-draft.test.tsx": {
@@ -399,9 +549,14 @@
       "count": 2
     }
   },
-  "src/features/editor/screen/editor-screen.test.tsx": {
+  "src/features/editor/screen/editor-screen/mounting.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 16
+      "count": 5
+    }
+  },
+  "src/features/editor/screen/editor-screen/unmount.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
     }
   },
   "src/features/editor/screen/frame-alerts.test.tsx": {
@@ -424,59 +579,89 @@
       "count": 14
     }
   },
-  "src/features/editor/screen/project-session-foreign.test.ts": {
+  "src/features/editor/screen/project-session/create-remove.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
+      "count": 20
     }
   },
-  "src/features/editor/screen/project-session-gesture.test.ts": {
+  "src/features/editor/screen/project-session/first-schema.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
     }
   },
-  "src/features/editor/screen/project-session-held.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 11
-    }
-  },
-  "src/features/editor/screen/project-session-kept.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    }
-  },
-  "src/features/editor/screen/project-session-later.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 26
-    }
-  },
-  "src/features/editor/screen/project-session-linked.test.ts": {
+  "src/features/editor/screen/project-session/foreign.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
-  "src/features/editor/screen/project-session-lost.test.ts": {
+  "src/features/editor/screen/project-session/gesture.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/features/editor/screen/project-session/held.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/features/editor/screen/project-session/kept.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
     }
   },
-  "src/features/editor/screen/project-session-removed.test.ts": {
+  "src/features/editor/screen/project-session/later.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 26
+    }
+  },
+  "src/features/editor/screen/project-session/leave-question.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/features/editor/screen/project-session/leave.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "src/features/editor/screen/project-session/linked.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/features/editor/screen/project-session/lost.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/features/editor/screen/project-session/name-write.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 23
+    }
+  },
+  "src/features/editor/screen/project-session/pressed-write.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/features/editor/screen/project-session/removed.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 10
     }
   },
-  "src/features/editor/screen/project-session-switching.test.ts": {
+  "src/features/editor/screen/project-session/selection.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/features/editor/screen/project-session/switching.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 17
     }
   },
-  "src/features/editor/screen/project-session-turn.test.ts": {
+  "src/features/editor/screen/project-session/turn.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    }
-  },
-  "src/features/editor/screen/project-session.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 90
     }
   },
   "src/features/editor/screen/saved-apart-chunk.test.tsx": {
@@ -504,14 +689,29 @@
       "count": 1
     }
   },
-  "src/features/editor/screen/session-contracts.linked.test.ts": {
+  "src/features/editor/screen/session-contracts/enter-leave.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/features/editor/screen/session-contracts/first-write.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/features/editor/screen/session-contracts/linked.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     }
   },
-  "src/features/editor/screen/session-contracts.test.ts": {
+  "src/features/editor/screen/session-contracts/removed.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 39
+      "count": 3
+    }
+  },
+  "src/features/editor/screen/session-contracts/start-over.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
     }
   },
   "src/features/editor/screen/session-view.contracts.test.tsx": {
@@ -522,6 +722,11 @@
   "src/features/editor/screen/session-view.reversal.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 22
+    }
+  },
+  "src/features/editor/screen/testing/contracts-world.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
     }
   },
   "src/features/editor/screen/use-editor-session.callbacks.test.tsx": {
@@ -539,14 +744,29 @@
       "count": 8
     }
   },
-  "src/features/editor/screen/use-session-commands.reverse.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 63
-    }
-  },
   "src/features/editor/screen/use-session-commands.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
+    }
+  },
+  "src/features/editor/screen/use-session-commands/reverse-button.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 28
+    }
+  },
+  "src/features/editor/screen/use-session-commands/reverse-edge.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 25
+    }
+  },
+  "src/features/editor/screen/use-session-commands/reverse-refusals.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/features/editor/screen/use-session-commands/testing/reversal.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
     }
   },
   "src/features/export/export-contracts.test.ts": {
@@ -554,7 +774,7 @@
       "count": 30
     }
   },
-  "src/features/export/export-dialog.test.tsx": {
+  "src/features/export/export-dialog-failures.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
     }
@@ -629,14 +849,64 @@
       "count": 2
     }
   },
-  "src/model/contracts/ops/ops.property.test.ts": {
+  "src/model/contracts/ops/contract-list.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 10
+      "count": 5
     }
   },
-  "src/model/contracts/ops/ops.test.ts": {
+  "src/model/contracts/ops/ops.property.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 93
+      "count": 1
+    }
+  },
+  "src/model/contracts/ops/parts.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/model/contracts/ops/queue-group.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "src/model/contracts/ops/queue-join.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/model/contracts/ops/repeated-ids.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/model/contracts/ops/reverse.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 22
+    }
+  },
+  "src/model/contracts/ops/set-value.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 20
+    }
+  },
+  "src/model/contracts/ops/testing/random.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/model/contracts/ops/testing/sound-data.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/model/contracts/ops/testing/step-scope.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/model/contracts/ops/unnamed-message.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
     }
   },
   "src/model/contracts/queue.test.ts": {
@@ -659,9 +929,19 @@
       "count": 1
     }
   },
-  "src/model/ops/ops.test.ts": {
+  "src/model/ops/ops/edge-layout.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 15
+      "count": 2
+    }
+  },
+  "src/model/ops/ops/edges.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/model/ops/ops/testing/base-graph.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "src/model/schema/json-schema.test.ts": {
@@ -684,9 +964,14 @@
       "count": 1
     }
   },
-  "src/storage/projects/contracts/contracts.test.ts": {
+  "src/storage/projects/contracts/aside-copy.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 19
+      "count": 1
+    }
+  },
+  "src/storage/projects/contracts/deleted-or-moved.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "src/storage/projects/contracts/projects-contracts.test.ts": {
@@ -694,7 +979,32 @@
       "count": 7
     }
   },
+  "src/storage/projects/contracts/save.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/storage/projects/contracts/second-read.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/storage/projects/contracts/set-aside.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
   "src/storage/projects/contracts/sliced.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/storage/projects/contracts/testing/room.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/storage/projects/contracts/whole-entry.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
@@ -709,9 +1019,19 @@
       "count": 2
     }
   },
-  "src/storage/projects/manifest/lost-restored.test.ts": {
+  "src/storage/projects/manifest/other-writer.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/storage/projects/manifest/restored-contracts.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
+    }
+  },
+  "src/storage/projects/manifest/second-read.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
     }
   },
   "src/storage/projects/manifest/unreadable.test.ts": {
@@ -719,9 +1039,19 @@
       "count": 8
     }
   },
-  "src/storage/projects/projects.test.ts": {
+  "src/storage/projects/schema/changed-elsewhere.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 10
+      "count": 1
+    }
+  },
+  "src/storage/projects/schema/entry-date.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/storage/projects/schema/id-inside-file.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "src/storage/projects/schema/orphan-layout.test.ts": {
@@ -1424,9 +1754,29 @@
       "count": 5
     }
   },
-  "tests/e2e/platform/page-restart.spec.ts": {
+  "tests/e2e/platform/page-restart/disk.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 17
+      "count": 2
+    }
+  },
+  "tests/e2e/platform/page-restart/faulty-start.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "tests/e2e/platform/page-restart/fresh-list.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "tests/e2e/platform/page-restart/message-focus.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/e2e/platform/page-restart/reopen-message.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "tests/e2e/platform/support.ts": {
@@ -1444,9 +1794,29 @@
       "count": 1
     }
   },
-  "tests/e2e/projects/bars-area.spec.ts": {
+  "tests/e2e/projects/bars-area/area.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 36
+      "count": 4
+    }
+  },
+  "tests/e2e/projects/bars-area/keys-and-focus.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "tests/e2e/projects/bars-area/late-bar.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "tests/e2e/projects/bars-area/long-word.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "tests/e2e/projects/bars-area/scrolling.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
     }
   },
   "tests/e2e/projects/delete-schema-owner.spec.ts": {
@@ -1499,9 +1869,34 @@
       "count": 14
     }
   },
-  "tests/e2e/save/create/gesture.spec.ts": {
+  "tests/e2e/save/create/gesture/drag-after-plus.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 21
+      "count": 3
+    }
+  },
+  "tests/e2e/save/create/gesture/gone-from-disk.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "tests/e2e/save/create/gesture/leaving.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/e2e/save/create/gesture/picked-type.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/e2e/save/create/gesture/still-column.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/e2e/save/create/gesture/unsaved-question.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
     }
   },
   "tests/e2e/save/create/held-window.spec.ts": {
@@ -1509,9 +1904,24 @@
       "count": 4
     }
   },
-  "tests/e2e/save/create/held.spec.ts": {
+  "tests/e2e/save/create/held/creation-steps.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 9
+      "count": 3
+    }
+  },
+  "tests/e2e/save/create/held/dropped-type.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "tests/e2e/save/create/held/export-code.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/e2e/save/create/held/typed-field.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "tests/e2e/save/foreign-picker.ts": {
@@ -1584,9 +1994,29 @@
       "count": 1
     }
   },
-  "tests/e2e/save/saved-apart.spec.ts": {
+  "tests/e2e/save/saved-apart/answering.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 21
+      "count": 5
+    }
+  },
+  "tests/e2e/save/saved-apart/apart-steps.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "tests/e2e/save/saved-apart/interference-limits.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/e2e/save/saved-apart/waits-for-input.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/e2e/save/saved-apart/yellow-bar.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "tests/e2e/save/schema-gone.spec.ts": {
@@ -1624,9 +2054,24 @@
       "count": 5
     }
   },
-  "tests/e2e/save/switch-begun.spec.ts": {
+  "tests/e2e/save/switch-begun/delete-and-failure.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 13
+      "count": 1
+    }
+  },
+  "tests/e2e/save/switch-begun/export.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/e2e/save/switch-begun/focus-after-pick.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "tests/e2e/save/switch-begun/header-buttons.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
     }
   },
   "tests/e2e/save/switch-target.spec.ts": {
@@ -1691,7 +2136,22 @@
   },
   "tests/editor/contracts/focus-after-action.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 42
+      "count": 2
+    }
+  },
+  "tests/editor/contracts/focus-screen.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "tests/editor/contracts/form-focus.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 20
+    }
+  },
+  "tests/editor/contracts/history-announcements.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "tests/editor/contracts/json-only.test.ts": {
@@ -1706,7 +2166,12 @@
   },
   "tests/editor/contracts/message-rename-join.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 13
+      "count": 6
+    }
+  },
+  "tests/editor/contracts/message-rename-random.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
     }
   },
   "tests/editor/contracts/part-content.test.ts": {
@@ -1722,6 +2187,11 @@
   "tests/editor/contracts/part-place.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
+    }
+  },
+  "tests/editor/contracts/undo-announcement.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
     }
   },
   "tests/editor/contracts/value-path.test.ts": {
@@ -1744,9 +2214,19 @@
       "count": 13
     }
   },
-  "tests/editor/first-load/model.test.tsx": {
+  "tests/editor/first-load/model/actions.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 3
+    }
+  },
+  "tests/editor/first-load/model/expectations.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/editor/first-load/model/reads.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
     }
   },
   "tests/editor/first-load/neighbours.test.ts": {
@@ -1794,9 +2274,29 @@
       "count": 7
     }
   },
-  "tests/editor/held/random.test.ts": {
+  "tests/editor/held/random/gesture-operations.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 21
+      "count": 1
+    }
+  },
+  "tests/editor/held/random/gesture.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/editor/held/random/queued-changes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "tests/editor/held/random/run.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "tests/editor/held/random/unsaved-changes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
     }
   },
   "tests/editor/held/sheet-gesture-reversal.test.tsx": {
@@ -2084,9 +2584,34 @@
       "count": 15
     }
   },
-  "tests/editor/stale-project/move-random.test.ts": {
+  "tests/editor/stale-project/move-random/draw.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 17
+      "count": 3
+    }
+  },
+  "tests/editor/stale-project/move-random/end-rules.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/editor/stale-project/move-random/scene.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/editor/stale-project/move-random/shorten.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/editor/stale-project/move-random/step-rules.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "tests/editor/stale-project/move-random/write-rules.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "tests/editor/stale-project/move-refused.test.ts": {
@@ -2139,9 +2664,14 @@
       "count": 1
     }
   },
+  "tests/editor/stale-project/session-window.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
   "tests/editor/stale-project/session.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
+      "count": 4
     }
   },
   "tests/editor/stale-project/stage.ts": {
@@ -2204,9 +2734,34 @@
       "count": 1
     }
   },
-  "tests/editor/turn/random.test.ts": {
+  "tests/editor/turn/random/actions.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 11
+      "count": 3
+    }
+  },
+  "tests/editor/turn/random/ending.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/editor/turn/random/expectations.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/editor/turn/random/notices.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/editor/turn/random/sheets.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "tests/editor/turn/random/sim.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "tests/editor/turn/session.test.ts": {
@@ -2294,9 +2849,19 @@
       "count": 6
     }
   },
+  "tests/features/contracts-edit/chain-random.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 26
+    }
+  },
   "tests/features/contracts-edit/chain-repeat-ids.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 44
+      "count": 15
+    }
+  },
+  "tests/features/contracts-edit/chain-screen.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
     }
   },
   "tests/features/contracts-edit/content-type-hint.test.tsx": {
@@ -2304,9 +2869,24 @@
       "count": 3
     }
   },
+  "tests/features/contracts-edit/labels-merge.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "tests/features/contracts-edit/labels-random.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "tests/features/contracts-edit/labels-screen.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
   "tests/features/contracts-edit/labels.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 25
+      "count": 6
     }
   },
   "tests/features/contracts-edit/queue-draft.test.tsx": {
@@ -2319,9 +2899,29 @@
       "count": 6
     }
   },
+  "tests/features/contracts-edit/repeat-contract-ids.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "tests/features/contracts-edit/repeat-ids-history.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "tests/features/contracts-edit/repeat-ids-messages.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
   "tests/features/contracts-edit/repeat-ids.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 63
+      "count": 21
+    }
+  },
+  "tests/features/contracts-edit/repeat-screen.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
     }
   },
   "tests/features/contracts-read/arrow-title.test.tsx": {
@@ -2384,9 +2984,24 @@
       "count": 5
     }
   },
+  "tests/format/contracts-ops/chain-messages.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/format/contracts-ops/contract-entry.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/format/contracts-ops/op-runs.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
   "tests/format/contracts-ops/operations.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 21
+      "count": 5
     }
   },
   "tests/format/contracts-ops/queue-copy-names.test.ts": {
@@ -2394,9 +3009,34 @@
       "count": 3
     }
   },
+  "tests/format/contracts-ops/queue-groups.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/format/contracts-ops/random-operations/builders.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/format/contracts-ops/random-operations/expectations.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/format/contracts-ops/repeat-ids-graph.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
   "tests/format/contracts-ops/repeat-ids.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 25
+      "count": 7
+    }
+  },
+  "tests/format/contracts-ops/repeat-message-copies.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
     }
   },
   "tests/format/contracts-ops/required-keys.test.ts": {
@@ -2484,9 +3124,24 @@
       "count": 20
     }
   },
-  "tests/storage/contracts/delete-schema-owner.test.ts": {
+  "tests/storage/contracts/delete-schema-owner/documents.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
+      "count": 1
+    }
+  },
+  "tests/storage/contracts/delete-schema-owner/failures.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "tests/storage/contracts/delete-schema-owner/live-schema.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/storage/contracts/delete-schema-owner/world.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "tests/storage/contracts/failures.test.ts": {
@@ -2534,9 +3189,29 @@
       "count": 19
     }
   },
-  "tests/storage/contracts/kept-numbers.test.ts": {
+  "tests/storage/contracts/kept-numbers/known-places.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 27
+      "count": 10
+    }
+  },
+  "tests/storage/contracts/kept-numbers/operations.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "tests/storage/contracts/kept-numbers/random-files.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/storage/contracts/kept-numbers/unread-and-exported.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "tests/storage/contracts/kept-numbers/world.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
     }
   },
   "tests/storage/contracts/name-collisions.test.ts": {
@@ -2604,9 +3279,49 @@
       "count": 11
     }
   },
-  "tests/storage/kept-numbers.test.ts": {
+  "tests/storage/kept-numbers/after-actions.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 42
+      "count": 16
+    }
+  },
+  "tests/storage/kept-numbers/documents.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/storage/kept-numbers/known-places.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "tests/storage/kept-numbers/mark-key.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "tests/storage/kept-numbers/project-file.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/storage/kept-numbers/random-samples.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/storage/kept-numbers/random-values.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/storage/kept-numbers/unusual-files.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "tests/storage/kept-numbers/world.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
     }
   },
   "tests/storage/other-branch/moments.test.ts": {
@@ -2649,9 +3364,29 @@
       "count": 4
     }
   },
-  "tests/storage/reverse-edge/leave-wait.test.ts": {
+  "tests/storage/reverse-edge/leave-wait/held-writes.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 13
+      "count": 3
+    }
+  },
+  "tests/storage/reverse-edge/leave-wait/save-under-way.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "tests/storage/reverse-edge/leave-wait/under-question.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/storage/reverse-edge/leave-wait/way-out.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/storage/reverse-edge/leave-wait/window-close.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "tests/storage/reverse-edge/matrix.test.tsx": {
@@ -2669,9 +3404,24 @@
       "count": 11
     }
   },
-  "tests/storage/reverse-edge/stamp-undo.test.ts": {
+  "tests/storage/reverse-edge/stamp-undo/disk-after-undo.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 20
+      "count": 3
+    }
+  },
+  "tests/storage/reverse-edge/stamp-undo/leaving.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "tests/storage/reverse-edge/stamp-undo/repeats.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/storage/reverse-edge/stamp-undo/schema-written.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "tests/storage/reverse-edge/support.ts": {
@@ -2729,9 +3479,29 @@
       "count": 12
     }
   },
-  "tests/storage/stale-project/lost-random.test.ts": {
+  "tests/storage/stale-project/lost-random/acts.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 16
+      "count": 2
+    }
+  },
+  "tests/storage/stale-project/lost-random/answer-checks.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "tests/storage/stale-project/lost-random/file-checks.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/storage/stale-project/lost-random/session.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "tests/storage/stale-project/lost-random/view.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "tests/storage/stale-project/lost-signs.test.ts": {
@@ -2739,9 +3509,14 @@
       "count": 1
     }
   },
-  "tests/storage/stale-project/moved.test.ts": {
+  "tests/storage/stale-project/moved/corrected-entry.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 20
+      "count": 17
+    }
+  },
+  "tests/storage/stale-project/moved/gone-entry.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
     }
   },
   "tests/storage/stale-project/orphans.test.ts": {
@@ -2764,9 +3539,29 @@
       "count": 1
     }
   },
-  "tests/storage/stale-project/random.test.ts": {
+  "tests/storage/stale-project/random/actions.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 23
+      "count": 2
+    }
+  },
+  "tests/storage/stale-project/random/checks.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/storage/stale-project/random/explore.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/storage/stale-project/random/other-program.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/storage/stale-project/random/window-steps.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
     }
   },
   "tests/storage/stale-project/refused-repeat.test.ts": {

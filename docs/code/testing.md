@@ -102,7 +102,7 @@ The tests use the real build of the app with a fake Tauri (`support.ts`); the re
 - `language-pack.spec.ts`: a file of a translation is found by its strings, not by its name, because the
   translations of the contracts are named `ru` and `uk` too. An observer installed before the app writes down
   everything the page has ever shown; the limit of the wait is counted by the clock of the page, moved by the test.
-- `page-restart.spec.ts`: the test loads the dead page again (in the app Rust does it, `src-tauri/src/page_crash.rs`).
+- `page-restart/`: the test loads the dead page again (in the app Rust does it, `src-tauri/src/page_crash.rs`).
   The disk outlives the page: it is put into the storage of the tab before the page goes away. A page that fell with
   a project open says so once, over the list, and offers to return to the project.
 - `system-menu.spec.ts`: a test cannot see the menu, so it reads whether `contextmenu` was refused.
@@ -111,7 +111,7 @@ The tests use the real build of the app with a fake Tauri (`support.ts`); the re
 
 Browser tests of the list of projects and of what happens to a project's files.
 
-- `bars-area.spec.ts`: the numbers are those of the requirements (a third of the window, 220 and 112 px), and what
+- `bars-area/`: the numbers are those of the requirements (a third of the window, 220 and 112 px), and what
   is on the screen is asked from the points of the page. "The same pixels as before the change" is not tested here:
   it needs the tree before the change.
 - `hold-enter.spec.ts`: headless Chromium makes no auto-repeat of its own. Playwright sends `keydown` with
@@ -119,7 +119,7 @@ Browser tests of the list of projects and of what happens to a project's files.
   every 33 ms. The test checks that repeats reached `btn-back` after the 400 ms window.
 - `list-focus.spec.ts`: the reading of the projects folder waits for `releaseList`, and every move of the focus is
   recorded, so a focus that went away and came back is seen. The cases with a real crash of the page are in
-  `platform/page-restart.spec.ts`.
+  `platform/page-restart/`.
 
 ## tests/e2e/editor: the measurements on 500 nodes
 
@@ -285,7 +285,7 @@ neighbour would itself justify that growth.
 
 ## tests/editor/held: random runs
 
-`random.test.ts` presses, confirms and chooses at random over a disk where any call may stop or be refused. A run is
+The files of `random/` press, confirm and choose at random over a disk where any call may stop or be refused. A run is
 fixed by its seed: the trace in a failure message is what the seed did. Counters say how often the runs met what they are
 for; a counter under its threshold means the runs no longer reach that case. The sets of runs hold that:
 

@@ -182,7 +182,7 @@ describe('interface texts', () => {
     }
   });
 
-  it('en: no « and » quotes, only “ ”', () => {
+  it('en: no "«" and "»" quotes, only “ ”', () => {
     const bad = Object.entries(flat.en).filter(([, value]) => /[«»]/.test(String(value)));
 
     expect(bad.map(([keyName]) => keyName)).toEqual([]);

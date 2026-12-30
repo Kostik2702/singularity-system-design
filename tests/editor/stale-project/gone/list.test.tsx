@@ -372,7 +372,7 @@ describe('a row with an open field or question does not go from under the hands'
     quiet();
   });
 
-  it('the question, «Отмена»: the row goes', async () => {
+  it('the question, "Cancel": the row goes', async () => {
     const { user } = await held((otherUser) => askDelete(otherUser, nameY));
     const dialog = screen.getByRole('dialog');
 
@@ -386,7 +386,7 @@ describe('a row with an open field or question does not go from under the hands'
     quiet();
   });
 
-  it('the question, «Удалить»: the row goes, no error, the other files are whole', async () => {
+  it('the question, "Delete": the row goes, no error, the other files are whole', async () => {
     const { world, user, before } = await held((otherUser) => askDelete(otherUser, nameY));
 
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));
@@ -407,7 +407,7 @@ describe('a row with an open field or question does not go from under the hands'
     expect(await idsOnDisk(world)).toEqual([SCHEMA_X.id, SCHEMA_Z.id]);
   });
 
-  it('the question about Y whose path another schema took: «Удалить» does not touch that schema', async () => {
+  it('the question about Y whose path another schema took: "Delete" does not touch that schema', async () => {
     const { world, user } = await enter({ seeds: [SCHEMA_X, SCHEMA_Y, SCHEMA_Z] });
 
     await occupy(world, SCHEMA_Y);

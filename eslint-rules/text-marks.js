@@ -15,7 +15,7 @@ export const REFERENCE = new RegExp(
 export const RUSSIAN = /[а-яёіїєґ]/iu;
 
 /** A label of the interface or a piece of data: it may stay in its own language. */
-const QUOTED = /"[^"]*"|«[^»]*»/gu;
+const QUOTED = /"[^"]*"/gu;
 
 // Real words of the same shape as a code: encodings, hashes, the test schemas, the control characters
 const WORD = String.raw`(?!(?:UTF|SHA|MD|PERF|EDGE|ES)-?\d|C[01] (?:control|character))`;
@@ -34,6 +34,11 @@ const BRACKETED_CODE = new RegExp(
 
 export function hasRussian(text) {
   return RUSSIAN.test(text.replaceAll(QUOTED, ''));
+}
+
+/** Guillemets belong to Russian text, so an English one has them only inside a quoted label. */
+export function hasGuillemets(text) {
+  return /[«»]/u.test(text.replaceAll(QUOTED, ''));
 }
 
 /** A number anywhere in the text: of a task, of a requirement, or a code of a test case in brackets. */

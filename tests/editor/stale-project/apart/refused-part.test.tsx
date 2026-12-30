@@ -128,7 +128,7 @@ describe('the contracts alone were refused: the bar speaks of them', () => {
     return room;
   }
 
-  it.each(['Diagram', 'Contracts'])('the edit undone, the view «%s»', async (view) => {
+  it.each(['Diagram', 'Contracts'])('the edit undone, the view "%s"', async (view) => {
     const room = await returned();
 
     await undo(room);
@@ -345,7 +345,7 @@ describe('the texts are as they were', () => {
 });
 
 describe('the contracts are written alone, the sheet is unsaved', () => {
-  it('the refused contracts of a reversal undone: no bar, «Не сохранено»', async () => {
+  it('the refused contracts of a reversal undone: no bar, "Unsaved"', async () => {
     const room = await open();
 
     move();
@@ -364,7 +364,7 @@ describe('the contracts are written alone, the sheet is unsaved', () => {
     expect(screen.getByTestId('save-status').textContent).toContain('Не сохранено');
   });
 
-  it('the refused sheet: the bar of the schema stays, «Ошибка сохранения»', async () => {
+  it('the refused sheet: the bar of the schema stays, "Save failed"', async () => {
     const room = await loaded();
 
     move();

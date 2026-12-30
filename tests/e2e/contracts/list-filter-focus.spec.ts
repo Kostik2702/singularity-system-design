@@ -50,7 +50,7 @@ for (const [how, clear] of [
   ['Backspace', 'one by one'],
   ['button', 'one by one'],
   ['Delete', 'all, Backspace'],
-  ['Delete', 'all, «u»'],
+  ['Delete', 'all, "u"'],
 ] as const) {
   test(`no visible rows left, focus in the filter field: ${how}; ${clear}`, async ({ page }) => {
     await openList(page, ['Login', 'Logout', 'Users'], 'logi');
@@ -73,10 +73,10 @@ for (const [how, clear] of [
       }
     } else {
       await pressInFilter(page, 'ControlOrMeta+a');
-      await pressInFilter(page, clear === 'all, «u»' ? 'u' : 'Backspace');
+      await pressInFilter(page, clear === 'all, "u"' ? 'u' : 'Backspace');
     }
 
-    await expect(filter(page)).toHaveValue(clear === 'all, «u»' ? 'u' : '');
+    await expect(filter(page)).toHaveValue(clear === 'all, "u"' ? 'u' : '');
     await expectRows(page, ['Logout', 'Users']);
     await pressInFilter(page, 'Backspace');
     await pressInFilter(page, 'Backspace');

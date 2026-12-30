@@ -116,7 +116,7 @@ test.describe('the arrow', () => {
     ['websocket', '↔'],
     ['http', '→'],
   ] as const) {
-    test(`${type}: «${arrow}»`, async ({ page }) => {
+    test(`${type}: "${arrow}"`, async ({ page }) => {
       const contract =
         type === 'websocket'
           ? { id: 'w1', form: 'websocket', message: { name: 'ping', direction: 'forward' } }

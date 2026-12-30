@@ -1,5 +1,5 @@
 // A palette type, a link or a field worked on by the very press that began a creation; X is open, Z is new.
-// The rest needs the real mouse: tests/e2e/save/create/gesture.spec.ts.
+// The rest needs the real mouse: tests/e2e/save/create/gesture/.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { advanceTime } from '@/storage/testing/tasks';
 import { OF_SCHEMA_Z, guardOf, takeOut } from '@tests/editor/stale-project/move';

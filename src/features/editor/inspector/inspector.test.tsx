@@ -477,7 +477,7 @@ describe('Inspector: property controls', () => {
   });
 });
 
-describe('Inspector: «Сбросить изломы»', () => {
+describe('Inspector: "Reset bends"', () => {
   const resetButton = () => screen.queryByRole('button', { name: 'Сбросить изломы' });
 
   it('an edge with bends has the button and passes the edge id', async () => {

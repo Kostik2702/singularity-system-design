@@ -1,5 +1,5 @@
 // The window waits while something is in the way: every hindrance alone and in pairs, and a lost end.
-// Real presses are in tests/e2e/save/saved-apart.spec.ts.
+// Real presses are in tests/e2e/save/saved-apart/.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
