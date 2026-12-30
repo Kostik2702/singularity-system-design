@@ -3,6 +3,8 @@ import { afterTwoTicks } from '@/features/app-context';
 import { focusRow, isFocusFree, screenOf } from '@/features/editor/left-panel/focus-row';
 
 const ROW_SELECTOR = '[data-schema-id]';
+// A row, or the name field that stands instead of it
+const LISTED_SELECTOR = `${ROW_SELECTOR}, [data-renamed-id]`;
 
 /** The row `id` has left the list with the focus: a neighbour takes it. */
 export function passFocusOn(element: Element, id: string, ids: readonly string[]) {
@@ -16,12 +18,17 @@ function focusInsteadOf(isScreenAlive: () => boolean, id: string, ids: readonly 
     return;
   }
 
-  // Not a selector: an id in `project.json` is any string
-  const rows = [...document.querySelectorAll<HTMLElement>(ROW_SELECTOR)];
-
-  if (!rows.some((row) => row.dataset.schemaId === id)) {
+  // Looked at only now: a row is also reported gone when it is merely drawn anew
+  if (!isListed(id)) {
     focusRow(ids);
   }
+}
+
+function isListed(id: string): boolean {
+  // Not a selector: an id in `project.json` is any string
+  const listed = [...document.querySelectorAll<HTMLElement>(LISTED_SELECTOR)];
+
+  return listed.some(({ dataset }) => dataset.schemaId === id || dataset.renamedId === id);
 }
 
 export function useChosenRow(activeId: string | null, onSelect: (id: string) => void) {

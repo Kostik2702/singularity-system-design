@@ -184,6 +184,10 @@ whatever else wants the focus runs after it:
 - a window of a question gives the focus back after one tick, so `passFocusOn` and `afterTwoTicks` wait
   for two.
 
+A row replaced by its own name field has not left the list: `passFocusOn` looks at the screen after
+the two ticks and leaves the focus alone. While any name field of the list is open, the end of a
+deletion does not move the focus either: a field loses it for the write and takes it back.
+
 The right column is left out of the tree, not emptied, when there is nothing for it: its effects are
 then cleaned up before those of the centre.
 

@@ -25,6 +25,7 @@ export function NameEditor(props: SchemaNameEditorProps) {
   return (
     <div
       data-testid="schema-name-editor"
+      data-renamed-id={props.renamedId}
       className="flex flex-col gap-1 [&_label]:sr-only"
       aria-busy={shown.isPending || undefined}
     >

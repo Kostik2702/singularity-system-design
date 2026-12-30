@@ -29,6 +29,8 @@ export interface HeldSchemaRow {
 }
 
 export interface SchemaNameEditorProps {
+  /** The schema whose row the field stands instead of; none for a new one. */
+  renamedId?: string;
   initial: string;
   /** Losing the focus with this name saves nothing: a rename with no edit. */
   unchanged?: string;

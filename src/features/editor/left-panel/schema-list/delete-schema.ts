@@ -6,6 +6,8 @@ import type {
 } from '@/common/types/features/editor/left-panel/schema-deletion';
 import { focusRow, neighbours, screenOf } from '@/features/editor/left-panel/focus-row';
 
+const NAME_FIELD_SELECTOR = '[data-testid="schema-name-editor"]';
+
 export async function deleteSchema({ entry, rows, section, onDelete }: SchemaDeletion) {
   const ids = neighbours(rows, entry.id);
   // Before the write: after it the screen may be gone
@@ -33,8 +35,8 @@ export async function deleteSchema({ entry, rows, section, onDelete }: SchemaDel
 }
 
 function focusAfterDeletion({ section, hasPressed, isScreenAlive, ids }: FocusAfterDeletion) {
-  // Not out of a name field or a window begun meanwhile
-  if (isOverlayOpen() || document.activeElement?.matches('input, textarea')) {
+  // Not out of a window or a text field begun meanwhile
+  if (isOverlayOpen() || hasFieldInUse()) {
     return;
   }
 
@@ -46,4 +48,11 @@ function focusAfterDeletion({ section, hasPressed, isScreenAlive, ids }: FocusAf
   if (isScreenAlive?.()) {
     focusRow(ids);
   }
+}
+
+function hasFieldInUse(): boolean {
+  // A name field has no focus while its name is written, and takes it back after a refusal
+  const hasNameField = document.querySelector(NAME_FIELD_SELECTOR) !== null;
+
+  return hasNameField || document.activeElement?.matches('input, textarea') === true;
 }

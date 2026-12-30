@@ -39,6 +39,7 @@ export function SchemaList(props: SchemaListProps) {
       return (
         <NameEditor
           key={schema.id}
+          renamedId={schema.id}
           initial={schema.name}
           unchanged={schema.name}
           otherNames={rows.filter((other) => other.id !== schema.id).map((other) => other.name)}
