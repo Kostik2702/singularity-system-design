@@ -10,7 +10,7 @@ const selection = { kind: 'edge', edgeId: 'e1' } as const;
 async function onlyRow(type: string, contract: Contract): Promise<HTMLElement> {
   const store = newStore(
     [node('web', 'client', 'Web'), node('api', 'service', 'API')],
-    [edge('e1', type, 'web', 'api')],
+    [edge({ id: 'e1', type, from: 'web', to: 'api' })],
     { e1: [contract] },
   );
 

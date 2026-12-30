@@ -179,7 +179,9 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
           responses: [{ id: 'r1', status: 200 }],
         }),
       ],
-      out: [msg('a', 'OrderCreated', 'forward', { channel: 'orders' })],
+      out: [
+        msg({ id: 'a', name: 'OrderCreated', direction: 'forward', extra: { channel: 'orders' } }),
+      ],
     },
   });
   const set = (
@@ -745,7 +747,7 @@ describe('the store refuses a list or an object the form cannot read (SSD-518)',
     const grpc = { id: 'g1', form: 'grpc', service: 's', method: 'm', call: 'unary' };
     const both = {
       ...emptyContractsFile('sch_1'),
-      edges: { web: [grpc as never], out: [msg('a', 'N', 'forward')] },
+      edges: { web: [grpc as never], out: [msg({ id: 'a', name: 'N', direction: 'forward' })] },
     };
     const { store } = readyStore(both);
     const state = store.getState();

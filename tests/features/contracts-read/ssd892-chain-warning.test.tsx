@@ -29,9 +29,9 @@ const nodes = () => [
   node('s2', 'service', 'Billing'),
   node('s3', 'service', 'Audit'),
 ];
-const E1 = () => edge('e1', 'async', 's1', 'q');
-const E2 = () => edge('e2', 'async', 'q', 's2');
-const E3 = () => edge('e3', 'async', 'q', 's3');
+const E1 = () => edge({ id: 'e1', type: 'async', from: 's1', to: 'q' });
+const E2 = () => edge({ id: 'e2', type: 'async', from: 'q', to: 's2' });
+const E3 = () => edge({ id: 'e3', type: 'async', from: 'q', to: 's3' });
 const chain = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] } as const;
 // e1: forward publishes; e2: backward publishes.
 const pub1 = (d: string, name = 'OrderCreated', extra: Extra = {}) =>

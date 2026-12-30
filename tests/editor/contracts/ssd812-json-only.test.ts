@@ -369,7 +369,8 @@ describe('S-8 after a refusal the autosave works', () => {
 
 describe('S-9 a shared message of a queue lies on three edges', () => {
   it('changes no record on a refusal and all three in one step', () => {
-    const message = (id: string) => msg(id, 'OrderCreated', 'forward', { channel: 'orders' });
+    const message = (id: string) =>
+      msg({ id, name: 'OrderCreated', direction: 'forward', extra: { channel: 'orders' } });
     const { store } = readyStore({
       ...emptyContractsFile('sch_1'),
       edges: { out: [message('a')], in: [message('b')], pay: [message('c')] },

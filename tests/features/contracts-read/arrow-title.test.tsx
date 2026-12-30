@@ -14,7 +14,7 @@ type Raw = Record<string, unknown>;
 async function rowOf(type: string, contract: Raw) {
   const store = newStore(
     [node('a', 'service', 'Orders'), node('b', 'service', 'Billing')],
-    [edge('e1', type, 'a', 'b')],
+    [edge({ id: 'e1', type, from: 'a', to: 'b' })],
     { e1: [{ id: 'c1', form: type, ...contract } as unknown as Contract] },
   );
 
@@ -32,7 +32,10 @@ async function chainRow() {
   const sent = (id: string) => ({ ...contract(id), direction: 'forward' }) as unknown as Contract;
   const store = newStore(
     [node('s1', 'service', 'S1'), node('q', 'queue', 'Q'), node('s2', 'service', 'S2')],
-    [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+    [
+      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+    ],
     { e1: [sent('m1')], e2: [sent('m2')] },
   );
 

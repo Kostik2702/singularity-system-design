@@ -1,3 +1,4 @@
+import type { NodeCornerAt } from '@/common/types/canvas/keep-clear';
 import type { PlacedNode } from '@/common/types/canvas/palette-drop';
 import type { SheetRect } from '@/common/types/canvas/geometry';
 import type { Point } from '@/common/types/canvas/point';
@@ -17,4 +18,16 @@ export interface RowSearch {
   nodes: readonly PlacedNode[];
   /** Where the corner of a node centred on the cell goes. */
   clear(corner: Point): Point;
+}
+
+/** The node to add: its type and where its middle is asked to be. */
+export interface NewNodeSpot {
+  center: Point;
+  typeKey: string;
+}
+
+/** How the place is chosen; with a `view` the nodes are laid out in rows inside it. */
+export interface NewNodePlacing {
+  cornerAt?: NodeCornerAt;
+  view?: SheetRect | undefined;
 }

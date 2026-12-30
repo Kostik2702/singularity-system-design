@@ -11,7 +11,7 @@ async function openEditor() {
   const user = userEvent.setup();
   const store = newStore(
     [node('a', 'client', 'A'), node('b', 'service', 'B')],
-    [edge('e1', 'http', 'a', 'b')],
+    [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
     {
       e1: [http('c1', { title: 'one', body: [{ id: 'p_1', name: 'x', type: 'string' }] })],
     },

@@ -66,10 +66,15 @@ function randomContractCommand(r: Rand, schema: SchemaFile, doc: ContractsFile, 
   const newContract = () =>
     edge.type === 'http'
       ? http(id(), { title: pick(r, ['List', 'Get', 'Put']) })
-      : msg(id(), pick(r, NAMES), pick(r, ['forward', 'backward']), {
-          channel: pick(r, ['orders', 'audit']),
-          title: 'T',
-          payload: [field(id())],
+      : msg({
+          id: id(),
+          name: pick(r, NAMES),
+          direction: pick(r, ['forward', 'backward']),
+          extra: {
+            channel: pick(r, ['orders', 'audit']),
+            title: 'T',
+            payload: [field(id())],
+          },
         });
   const kind = int(r, 11);
 

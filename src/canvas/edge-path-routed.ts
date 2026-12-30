@@ -10,7 +10,7 @@ import type { RouteAttempt, RouteRun } from '@/common/types/canvas/route-search'
 import { bodiesOf, boxBehind, isInsideBox } from './edge-path-boxes';
 import { pointAt, routeGrid } from './edge-path-grid';
 import { separated } from './edge-path-hairpins';
-import { HEADING_COUNT, simplify } from './edge-path-legs';
+import { DIRECTION_COUNT, simplify } from './edge-path-legs';
 import { searchWay } from './edge-path-search';
 
 /** On the small grid a way that is not found soon is mostly not there; with lanes it may take longer. */
@@ -135,10 +135,10 @@ function untangledWithClosed(
     const more = new Set(closed);
 
     for (const [from, to, heading] of moves) {
-      const opposite = (heading + 2) % HEADING_COUNT;
+      const opposite = (heading + 2) % DIRECTION_COUNT;
 
-      more.add((stretch * run.grid.total + from) * HEADING_COUNT + heading);
-      more.add((stretch * run.grid.total + to) * HEADING_COUNT + opposite);
+      more.add((stretch * run.grid.total + from) * DIRECTION_COUNT + heading);
+      more.add((stretch * run.grid.total + to) * DIRECTION_COUNT + opposite);
     }
 
     const found = untangled(run, more);
@@ -153,7 +153,7 @@ function untangledWithClosed(
 
 function lineOf(grid: RouteGrid, way: readonly number[]): Point[] {
   return simplify(
-    way.map((state) => pointAt(grid, Math.floor(state / HEADING_COUNT) % grid.total)),
+    way.map((state) => pointAt(grid, Math.floor(state / DIRECTION_COUNT) % grid.total)),
   );
 }
 
@@ -167,9 +167,9 @@ function sharedStretches(
 
   for (let i = 1; i < way.length; i++) {
     const state = way[i - 1]!;
-    const from = Math.floor(state / HEADING_COUNT) % total;
-    const passed = Math.floor(state / HEADING_COUNT / total);
-    const heading = way[i]! % HEADING_COUNT;
+    const from = Math.floor(state / DIRECTION_COUNT) % total;
+    const passed = Math.floor(state / DIRECTION_COUNT / total);
+    const heading = way[i]! % DIRECTION_COUNT;
     const to = from + step[heading]!;
     const piece = Math.min(from, to) * total + Math.max(from, to);
     const before = first.get(piece);

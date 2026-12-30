@@ -34,7 +34,7 @@ const HTTP_UNTITLED = { id: 'c2', form: 'http', method: 'GET', path: '/me' } as 
 async function buttonOf(contract: Contract): Promise<HTMLElement> {
   const store = newStore(
     [node('a', 'service'), node('b', 'service')],
-    [edge('e1', 'http', 'a', 'b')],
+    [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
     { e1: [contract] },
   );
 
@@ -80,7 +80,7 @@ async function nameOf(
 ): Promise<{ name: string; visible: string }> {
   const store = newStore(
     [node('a', 'service'), node('b', 'service')],
-    [edge('e1', type, 'a', 'b')],
+    [edge({ id: 'e1', type, from: 'a', to: 'b' })],
     { e1: [contract], ...extra },
   );
 
@@ -122,7 +122,10 @@ describe('формат имени: видимое подряд, затем по�
   it('роли шагов цепочки: подпись с ролью идёт в имени после заголовка', async () => {
     const store = newStore(
       [node('s1', 'service', 'S1'), node('q', 'queue', 'Q'), node('s2', 'service', 'S2')],
-      [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+      [
+        edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+        edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      ],
       {
         e1: [
           {
@@ -270,7 +273,7 @@ describe('повтор сообщения Async (FR-61, S-09.3): счётчик 
   it('оба повтора: счётчик «1 warning» в строке и «Message repeats» в детали', async () => {
     const store = newStore(
       [node('a', 'service'), node('b', 'service')],
-      [edge('e1', 'async', 'a', 'b')],
+      [edge({ id: 'e1', type: 'async', from: 'a', to: 'b' })],
       { e1: [MSG, { ...MSG, id: 'm2' } as Contract] },
     );
 
@@ -291,7 +294,7 @@ describe('повтор сообщения Async (FR-61, S-09.3): счётчик 
   it('разные имена — повтора нет (негатив)', async () => {
     const store = newStore(
       [node('a', 'service'), node('b', 'service')],
-      [edge('e1', 'async', 'a', 'b')],
+      [edge({ id: 'e1', type: 'async', from: 'a', to: 'b' })],
       { e1: [MSG, { ...MSG, id: 'm2', name: 'Other' } as Contract] },
     );
 

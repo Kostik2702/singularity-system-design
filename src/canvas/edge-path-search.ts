@@ -2,7 +2,7 @@ import type { RouteGrid } from '@/common/types/canvas/route-grid';
 import type { GridSearch, RouteRun } from '@/common/types/canvas/route-search';
 import { Frontier } from './edge-path-frontier';
 import { apart } from './edge-path-grid';
-import { DX, DY, HEADING_COUNT } from './edge-path-legs';
+import { DX, DY, DIRECTION_COUNT } from './edge-path-legs';
 
 /** Three quarter turns one way are one the other way. */
 const OTHER_SIDE_TURN = 3;
@@ -53,13 +53,13 @@ export function searchWay(run: RouteRun, closed: ReadonlySet<number>): number[] 
 }
 
 /** The target is entered from outside, with every bend passed. */
-function isArrival({ total, goal, arrival, last }: RouteGrid, state: number): boolean {
-  const vertex = Math.floor(state / HEADING_COUNT) % total;
+function isArrival({ total, goal, arrival, bendCount }: RouteGrid, state: number): boolean {
+  const vertex = Math.floor(state / DIRECTION_COUNT) % total;
 
   return (
     vertex === goal &&
-    state % HEADING_COUNT === arrival &&
-    Math.floor(state / HEADING_COUNT / total) === last
+    state % DIRECTION_COUNT === arrival &&
+    Math.floor(state / DIRECTION_COUNT / total) === bendCount
   );
 }
 
@@ -76,12 +76,12 @@ function wayTo(from: Int32Array, state: number): number[] {
 // straight on; a turn is made at once together with the first step after it, so it can never be a U-turn
 function pushMoves(search: GridSearch, item: number, state: number): void {
   const { total, start } = search.grid;
-  const heading = state % HEADING_COUNT;
-  const vertex = Math.floor(state / HEADING_COUNT) % total;
+  const heading = state % DIRECTION_COUNT;
+  const vertex = Math.floor(state / DIRECTION_COUNT) % total;
   const turns = vertex === start ? 1 : TURNS.length;
 
   for (let turn = 0; turn < turns; turn++) {
-    const next = stateAfter(search, state, (heading + TURNS[turn]!) % HEADING_COUNT);
+    const next = stateAfter(search, state, (heading + TURNS[turn]!) % DIRECTION_COUNT);
 
     if (next !== -1) {
       pushMove(search, item, next);
@@ -92,14 +92,14 @@ function pushMoves(search: GridSearch, item: number, state: number): void {
 /** -1 when the move is not to be made. */
 function stateAfter(search: GridSearch, state: number, turnedTo: number): number {
   const { grid, closed, done } = search;
-  const { total, last } = grid;
+  const { total, bendCount } = grid;
   // the vertex and the bends passed, without the heading
-  const place = Math.floor(state / HEADING_COUNT);
+  const place = Math.floor(state / DIRECTION_COUNT);
   const vertex = place % total;
 
   if (
-    grid.open[vertex * HEADING_COUNT + turnedTo] !== 1 ||
-    closed.has(place * HEADING_COUNT + turnedTo)
+    grid.open[vertex * DIRECTION_COUNT + turnedTo] !== 1 ||
+    closed.has(place * DIRECTION_COUNT + turnedTo)
   ) {
     return -1;
   }
@@ -110,15 +110,15 @@ function stateAfter(search: GridSearch, state: number, turnedTo: number): number
     return -1;
   }
 
-  const passed = Math.floor(state / HEADING_COUNT / total);
+  const passed = Math.floor(state / DIRECTION_COUNT / total);
 
   // the target is entered once, from outside, when every bend has been passed
-  if (next === grid.goal && (turnedTo !== grid.arrival || passed !== last)) {
+  if (next === grid.goal && (turnedTo !== grid.arrival || passed !== bendCount)) {
     return -1;
   }
 
-  const reached = passed < last && next === grid.stops[passed] ? passed + 1 : passed;
-  const nextState = (reached * total + next) * HEADING_COUNT + turnedTo;
+  const reached = passed < bendCount && next === grid.stops[passed] ? passed + 1 : passed;
+  const nextState = (reached * total + next) * DIRECTION_COUNT + turnedTo;
 
   return done[nextState] === 1 ? -1 : nextState;
 }
@@ -127,12 +127,12 @@ function pushMove(search: GridSearch, item: number, nextState: number): void {
   const { grid, queue } = search;
   const { xs, ys, ny, total, beyond } = grid;
   const state = queue.state[item]!;
-  const heading = state % HEADING_COUNT;
+  const heading = state % DIRECTION_COUNT;
   // every turn changes the heading
-  const isTurn = nextState % HEADING_COUNT !== heading;
-  const vertex = Math.floor(state / HEADING_COUNT) % total;
-  const next = Math.floor(nextState / HEADING_COUNT) % total;
-  const reached = Math.floor(nextState / HEADING_COUNT / total);
+  const isTurn = nextState % DIRECTION_COUNT !== heading;
+  const vertex = Math.floor(state / DIRECTION_COUNT) % total;
+  const next = Math.floor(nextState / DIRECTION_COUNT) % total;
+  const reached = Math.floor(nextState / DIRECTION_COUNT / total);
   const hx = xs[Math.floor(vertex / ny)]!;
   const hy = ys[vertex % ny]!;
   const further =

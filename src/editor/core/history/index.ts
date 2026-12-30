@@ -16,7 +16,7 @@ export function createHistory(options: HistoryOptions): History {
   const state = createHistoryState(options);
 
   return {
-    record: (patches, merge, time, scope) => recordChange(state, { patches, merge, time, scope }),
+    record: (change) => recordChange(state, change),
     undo: () => undoLast(state),
     redo: () => redoLast(state),
     peekUndo: () => lastScope(state.undoStack),

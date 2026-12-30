@@ -35,7 +35,11 @@ export function addNodeAt(context: AddNodeContext, type: string, at?: Point) {
   const shown = sheetRectOf(canvas, rect);
   // a given point is kept as it is: no rows of the view, as at a drop on the open sheet
   const view = rect === undefined || at !== undefined ? undefined : shown;
-  const command = addNodeCommand(store.getState().schema, center, type, measureCorner(), view);
+  const command = addNodeCommand(
+    store.getState().schema,
+    { center, typeKey: type },
+    { cornerAt: measureCorner(), view },
+  );
 
   if (command !== null && send(command) && command.type === SCHEMA_COMMAND.addNode) {
     store.getState().select({ nodes: [command.args.id], edges: [] });

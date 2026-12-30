@@ -51,7 +51,10 @@ function message(id: string): Contract {
 function queueStore() {
   return newStore(
     [node('s1', 'service'), node('q', 'queue'), node('s2', 'service')],
-    [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+    [
+      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+    ],
     { e1: [message('m1')], e2: [message('m2')] },
   );
 }

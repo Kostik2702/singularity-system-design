@@ -4,7 +4,7 @@ import type { Point } from '@/common/types/canvas/point';
 /** East, south, west, north: the number of a direction indexes `DX` and `DY`; +2 is the opposite. */
 export const DX = [1, 0, -1, 0] as const;
 export const DY = [0, 1, 0, -1] as const;
-export const HEADING_COUNT = DX.length;
+export const DIRECTION_COUNT = DX.length;
 export const OUT: Record<PathAnchor['side'], number> = { right: 0, bottom: 1, left: 2, top: 3 };
 
 export function isHeading(from: Point, to: Point, direction: number) {

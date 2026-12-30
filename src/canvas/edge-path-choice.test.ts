@@ -8,7 +8,7 @@ import { handleAnchor } from './geometry';
 function lineFrom(side: Position, to: { corner: Point; side: Position }, bends: Point[]) {
   const source = handleAnchor({ x: 0, y: 0 }, side);
 
-  return orthogonalPath(source, handleAnchor(to.corner, to.side), bends).points;
+  return orthogonalPath({ source, target: handleAnchor(to.corner, to.side) }, bends).points;
 }
 
 function pointsOf(...pairs: [number, number][]): Point[] {

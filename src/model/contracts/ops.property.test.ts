@@ -483,7 +483,7 @@ function expectInScope(
   const group =
     s.target === undefined
       ? null
-      : queueGroupOf(c.graph, before, s.target.edgeId, s.target.contractId);
+      : queueGroupOf(c.graph, before, { edgeId: s.target.edgeId, contractId: s.target.contractId });
   const members = new Set(
     s.target === undefined
       ? []
@@ -756,7 +756,8 @@ describe('a random sequence of operations keeps the data sound', () => {
 
         if (
           s.target !== undefined &&
-          (queueGroupOf(c.graph, doc, s.target.edgeId, s.target.contractId)?.copies.length ?? 0) > 1
+          (queueGroupOf(c.graph, doc, { edgeId: s.target.edgeId, contractId: s.target.contractId })
+            ?.copies.length ?? 0) > 1
         ) {
           groupEdits += 1;
         }

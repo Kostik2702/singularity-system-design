@@ -17,7 +17,7 @@ export function useBendAdding(edge: BendableEdge, send: WaypointCommandSender | 
 
     const source: PathAnchor = { x: edge.sourceX, y: edge.sourceY, side: edge.sourcePosition };
     const target: PathAnchor = { x: edge.targetX, y: edge.targetY, side: edge.targetPosition };
-    const next = insertedWaypoints(source, target, edge.data?.waypoints ?? [], at);
+    const next = insertedWaypoints({ source, target }, edge.data?.waypoints ?? [], at);
 
     if (next !== null) {
       send({ type: SCHEMA_COMMAND.setEdgeWaypoints, id: edge.id, waypoints: next });

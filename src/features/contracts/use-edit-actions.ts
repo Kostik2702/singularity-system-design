@@ -1,15 +1,13 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import type { EditorStore } from '@/common/types/editor/store';
 import type {
   ContractEditActions,
   EditActionsContext,
-  EditAnnounce,
+  EditActionsSources,
   JoinedContract,
 } from '@/common/types/features/contracts/edit-actions';
 import type { ContractEditData, QueueInfo } from '@/common/types/features/contracts/edit-context';
 import type { ContractListRow } from '@/common/types/features/contracts/rows';
-import type { ContractsSlice, SliceEdge } from '@/common/types/features/contracts/slice';
-import type { Translate } from '@/common/types/features/contracts/translate';
+import type { SliceEdge } from '@/common/types/features/contracts/slice';
 import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
 import type { QueueMessageGroup } from '@/common/types/model/contracts/queue';
 import type { RawRecord } from '@/common/types/shared/raw-record';
@@ -32,13 +30,13 @@ import { linksOf, readyDoc } from './run-command';
  * A refused command gets only a generic message: the fields send values of the right type,
  * so `invalid_path` coming from this view is a bug.
  */
-export function useEditActions(
-  store: EditorStore,
-  slice: ContractsSlice,
-  t: Translate,
-  announce: EditAnnounce,
-  isHistoryHeld?: () => boolean,
-): ContractEditActions {
+export function useEditActions({
+  store,
+  slice,
+  t,
+  announce,
+  isHistoryHeld,
+}: EditActionsSources): ContractEditActions {
   // `rev` is the document revision right after joining: below it the join is undone, so is the notice.
   const [joined, setJoined] = useState<JoinedContract | null>(null);
 
@@ -75,7 +73,7 @@ export function useEditActions(
     addMessage: (edge, source) => addMessage(context, edge, source),
     duplicate: (edge, contractId) => duplicateContract(context, edge, contractId),
     remove: (edge, contractId) => removeContract(context, edge, contractId),
-    move: (edge, contractId, to) => moveContract(context, edge, contractId, to),
+    move: (edge, contractId, to) => moveContract(context, { edge, contractId }, to),
     pickable: (edge) => pickableMessages(context, edge),
     clearJoined: () => setJoined(null),
   };

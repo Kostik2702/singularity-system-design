@@ -296,7 +296,7 @@ describe('the errors of the model refuse the whole step', () => {
       edges: {
         ...contractsDoc().edges,
         in: [
-          msg('b', 'M', 'forward', { channel: 'orders' }),
+          msg({ id: 'b', name: 'M', direction: 'forward', extra: { channel: 'orders' } }),
           { id: 'z', form: 'telepathy' } as never,
         ],
       },

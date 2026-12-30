@@ -32,7 +32,10 @@ function queueStore(twoCopies: boolean) {
       node('q', 'queue', 'Orders Queue'),
       node('s2', 'service', 'Billing'),
     ],
-    [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+    [
+      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+    ],
     { e1: [message('m1')], e2: twoCopies ? [message('m2')] : [] },
   );
 }

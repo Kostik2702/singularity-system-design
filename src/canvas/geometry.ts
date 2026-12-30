@@ -64,11 +64,11 @@ export function sheetBounds(schema: SchemaFile): SheetBounds {
     const from = layoutPosition(schema, edge.from.node);
     const to = layoutPosition(schema, edge.to.node);
     const sides = nearestSides(from, to);
-    const line = orthogonalPath(
-      handleAnchor(from, sides.source),
-      handleAnchor(to, sides.target),
-      bends,
-    ).points;
+    const ends = {
+      source: handleAnchor(from, sides.source),
+      target: handleAnchor(to, sides.target),
+    };
+    const line = orthogonalPath(ends, bends).points;
 
     // the two ends are on the nodes
     for (const { x, y } of [...bends, ...line.slice(1, -1)]) {

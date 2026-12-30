@@ -107,7 +107,7 @@ async function open(
 const web = (records: unknown[]) =>
   newStore(
     [node('a', 'client', 'Web App'), node('b', 'service', 'API')],
-    [edge('e1', 'http', 'a', 'b')],
+    [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
     { e1: records as Contract[] },
   );
 /** HTTP-контракты; id - само название. */
@@ -189,7 +189,10 @@ const message = (id: string, name: string, extra: Raw = {}) => ({
 const queue = (e1: unknown[], e2: unknown[]) =>
   newStore(
     [node('s1', 'service', 'Shop'), node('q', 'queue', 'Orders'), node('s2', 'service', 'Billing')],
-    [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+    [
+      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+    ],
     { e1: e1 as Contract[], e2: e2 as Contract[] },
   );
 
@@ -614,9 +617,13 @@ describe('S-7 вход в правку: первое обязательное т
   const one = (form: keyof typeof FULL, extra: Raw = {}) => {
     const [from, to, content] = FULL[form];
 
-    return newStore([node('a', from, 'A'), node('b', to, 'B')], [edge('e1', form, 'a', 'b')], {
-      e1: [{ id: 'c1', form, title: 'T1', ...content, ...extra } as unknown as Contract],
-    });
+    return newStore(
+      [node('a', from, 'A'), node('b', to, 'B')],
+      [edge({ id: 'e1', type: form, from: 'a', to: 'b' })],
+      {
+        e1: [{ id: 'c1', form, title: 'T1', ...content, ...extra } as unknown as Contract],
+      },
+    );
   };
 
   const check = (field: string) => {
@@ -757,7 +764,7 @@ describe('S-9 фокус после «Удалить» у части формы'
   it('ошибки gRPC: закрытый список «Статус» следующей; зажатый Enter его не раскрывает', async () => {
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'grpc', 'a', 'b')],
+      [edge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' })],
       {
         e1: [
           {
@@ -811,7 +818,7 @@ describe('S-9 фокус после «Удалить» у части формы'
   it('поле сообщения WebSocket и ответа на него', async () => {
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'websocket', 'a', 'b')],
+      [edge({ id: 'e1', type: 'websocket', from: 'a', to: 'b' })],
       {
         e1: [
           {
@@ -1280,7 +1287,7 @@ describe('объявление о входе не пропадает', () => {
   it('после повтора чтения с диска', async () => {
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { code: 'corrupt', detail: 'x' } as never,
     );
 

@@ -11,9 +11,13 @@ import {
   SNAP_STEP,
 } from '@/canvas';
 import type { SheetRect } from '@/common/types/canvas/geometry';
-import type { GridAxis, RowSearch } from '@/common/types/features/editor/add-node';
+import type {
+  GridAxis,
+  NewNodePlacing,
+  NewNodeSpot,
+  RowSearch,
+} from '@/common/types/features/editor/add-node';
 import type { PlacedNode } from '@/common/types/canvas/palette-drop';
-import type { NodeCornerAt } from '@/common/types/canvas/keep-clear';
 import type { Point } from '@/common/types/canvas/point';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
@@ -103,10 +107,8 @@ function freeRowCorner(search: RowSearch): Point | null {
  */
 export function addNodeCommand(
   schema: SchemaFile,
-  center: Point,
-  typeKey: string,
-  cornerAt: NodeCornerAt = nodeCornerAt,
-  view?: SheetRect,
+  { center, typeKey }: NewNodeSpot,
+  { cornerAt = nodeCornerAt, view }: NewNodePlacing = {},
 ): EditorCommand | null {
   if (!isNodeTypeKey(typeKey)) {
     return null;
@@ -126,7 +128,7 @@ export function addNodeCommand(
     }
   }
 
-  const corner = freeCorner(asked, typeKey, nodes, clear);
+  const corner = freeCorner(asked, typeKey, { nodes, clear });
 
   return newNodeCommand(newId(ID_PREFIX.node), typeKey, corner);
 }

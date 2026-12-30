@@ -82,8 +82,7 @@ describe('Экспорт: связь с изломами в картинке', (
       const [d] = drawn[0]!;
       const { source, target } = ends(plain);
       const expected = orthogonalPath(
-        { ...source, side: 'right' },
-        { ...target, side: 'left' },
+        { source: { ...source, side: 'right' }, target: { ...target, side: 'left' } },
         bends,
         EDGE_CORNER_RADIUS,
       );

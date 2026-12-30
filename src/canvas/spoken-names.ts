@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { SpokenNames } from '@/common/types/canvas/spoken-names';
+import type { EdgeEndNames, SpokenNames } from '@/common/types/canvas/spoken-names';
 import type { SchemaEdge } from '@/common/types/model/schema/schema';
 import { i18n } from '@/i18n';
 import { ownName } from './edge-style';
@@ -17,11 +17,6 @@ export function spokenNames(t: TFunction): SpokenNames {
 /** For callers that choose no language (the tests). */
 export const currentLanguage: SpokenNames = spokenNames(i18n.t);
 
-export function spokenEdge(
-  edge: SchemaEdge,
-  source: string,
-  target: string,
-  spoken: SpokenNames,
-): string {
-  return spoken.edge(ownName(edge), source, target);
+export function spokenEdge(edge: SchemaEdge, ends: EdgeEndNames, spoken: SpokenNames): string {
+  return spoken.edge(ownName(edge), ends.source, ends.target);
 }

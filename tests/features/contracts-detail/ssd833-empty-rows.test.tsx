@@ -86,7 +86,7 @@ async function openDetail(contract: Raw) {
   const user = userEvent.setup();
   const store = newStore(
     [node('n1', 'client', 'Web'), node('n2', 'service', 'API')],
-    [edge('e1', 'http', 'n1', 'n2')],
+    [edge({ id: 'e1', type: 'http', from: 'n1', to: 'n2' })],
     { e1: [contract as unknown as Contract] },
   );
 
@@ -116,7 +116,7 @@ function spec(contract: Raw): string {
   const schema = blankSchema({
     name: 'S',
     nodes: [node('n1', 'client', 'Web'), node('n2', 'service', 'API')],
-    edges: [edge('e1', 'http', 'n1', 'n2')],
+    edges: [edge({ id: 'e1', type: 'http', from: 'n1', to: 'n2' })],
     layout: { nodes: { n1: { x: 0, y: 0 }, n2: { x: 200, y: 0 } }, edges: {} },
   });
   const doc = { formatVersion: 1, schemaId: schema.id, edges: { e1: [contract] } };
@@ -580,7 +580,12 @@ async function openApp(contracts: Raw[]) {
       {
         ...added.schema,
         nodes: [node('n1', 'client', 'Web'), node('n2', 'service', 'API')],
-        edges: [{ ...edge('e1', 'http', 'n1', 'n2'), contractCount: contracts.length }],
+        edges: [
+          {
+            ...edge({ id: 'e1', type: 'http', from: 'n1', to: 'n2' }),
+            contractCount: contracts.length,
+          },
+        ],
         layout: { nodes: { n1: { x: 0, y: 0 }, n2: { x: 200, y: 0 } }, edges: {} },
       },
     ),

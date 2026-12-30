@@ -14,7 +14,7 @@ import { isOnLeg } from './edge-path-legs';
  * on the line in order, or the line cannot be pinned. See docs/code/canvas-lines.md.
  */
 export function pinned(line: DrawnBentLine, spot: NearestLegPoint): Point[] | null {
-  const { source, target, points, waypoints } = line;
+  const { points, waypoints } = line;
   const { leg, point: clicked } = spot;
   const along = distancesAlong(points);
   const spots = bendSpots(points, along, waypoints);
@@ -32,7 +32,7 @@ export function pinned(line: DrawnBentLine, spot: NearestLegPoint): Point[] | nu
 
   for (let tries = 0; tries < points.length; tries++) {
     const bends = inOrderAlong(spots);
-    const drawn = orthogonalPath(source, target, bends).points;
+    const drawn = orthogonalPath(line, bends).points;
 
     if (hasSamePoints(drawn, points)) {
       return bends;

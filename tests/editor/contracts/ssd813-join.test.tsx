@@ -37,12 +37,12 @@ const NODES = [
   node('q2', 'queue', 'Other queue'),
 ];
 const EDGES: SchemaEdge[] = [
-  edge('e1', 'async', 's1', 'q'),
-  edge('e2', 'async', 'q', 's2'),
-  edge('e3', 'async', 'q', 's3'),
-  edge('e4', 'async', 'q', 's4'),
-  edge('f1', 'async', 's1', 'q2'),
-  edge('h1', 'http', 's1', 's2'),
+  edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+  edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+  edge({ id: 'e3', type: 'async', from: 'q', to: 's3' }),
+  edge({ id: 'e4', type: 'async', from: 'q', to: 's4' }),
+  edge({ id: 'f1', type: 'async', from: 's1', to: 'q2' }),
+  edge({ id: 'h1', type: 'http', from: 's1', to: 's2' }),
 ];
 
 const field = (name: string, id: string): Rec => ({ id, name, type: 'string' });
@@ -518,7 +518,7 @@ describe('S-12 и размер группы «до»: обходы очеред�
     const store = storeOf(edges);
     const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId })();
     const announce = vi.fn();
-    const { result } = renderHook(() => useEditActions(store, slice, t, announce));
+    const { result } = renderHook(() => useEditActions({ store, slice, t, announce }));
 
     calls.mockClear();
 
@@ -593,7 +593,7 @@ describe('S-12 и размер группы «до»: обходы очеред�
     });
     const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
     const announce = vi.fn();
-    const { result } = renderHook(() => useEditActions(store, slice, t, announce));
+    const { result } = renderHook(() => useEditActions({ store, slice, t, announce }));
 
     act(() => {
       store.getState().undo();

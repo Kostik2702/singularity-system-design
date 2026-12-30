@@ -10,7 +10,7 @@ import type {
 import type { RouteAttempt } from '@/common/types/canvas/route-search';
 import { SIDE } from '@/common/constants/canvas/side';
 import { isCrossingBox } from './edge-path-boxes';
-import { DX, DY, HEADING_COUNT, OUT } from './edge-path-legs';
+import { DX, DY, DIRECTION_COUNT, OUT } from './edge-path-legs';
 import { HANDLE_SIZE, SNAP_STEP } from './metrics';
 
 /** 2 grid steps round a node and beside a bend: a line the route may turn on, not a leg it must make. */
@@ -60,15 +60,15 @@ export function routeGrid(input: RouteGridInput, attempt: RouteAttempt): RouteGr
     offX,
     offY,
     total,
-    states: (bends.length + 1) * total * HEADING_COUNT,
-    startState: start * HEADING_COUNT + OUT[source.side],
+    states: (bends.length + 1) * total * DIRECTION_COUNT,
+    startState: start * DIRECTION_COUNT + OUT[source.side],
     start,
     goal,
     stops,
     aims,
     rest: restLengths(lines, aims),
-    last: bends.length,
-    arrival: (OUT[target.side] + 2) % HEADING_COUNT,
+    bendCount: bends.length,
+    arrival: (OUT[target.side] + 2) % DIRECTION_COUNT,
     step,
     open: openMoves(lines, step, isSolid ? boxes : null),
     beyond: Math.max(...xs.map(Math.abs), ...ys.map(Math.abs)),
@@ -159,13 +159,13 @@ function openMoves(
   const { xs, ny } = grid;
   const nx = xs.length;
   const total = nx * ny;
-  const open = new Uint8Array(total * HEADING_COUNT);
+  const open = new Uint8Array(total * DIRECTION_COUNT);
 
   for (let vertex = 0; vertex < total; vertex++) {
     const ix = Math.floor(vertex / ny);
     const iy = vertex % ny;
 
-    for (let heading = 0; heading < HEADING_COUNT; heading++) {
+    for (let heading = 0; heading < DIRECTION_COUNT; heading++) {
       const jx = ix + DX[heading]!;
       const jy = iy + DY[heading]!;
 
@@ -181,7 +181,7 @@ function openMoves(
         continue;
       }
 
-      open[vertex * HEADING_COUNT + heading] = 1;
+      open[vertex * DIRECTION_COUNT + heading] = 1;
     }
   }
 

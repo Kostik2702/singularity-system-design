@@ -4,7 +4,7 @@ import type {
   FlowNodeView,
   SchemaFlowNode,
 } from '@/common/types/canvas/flow-nodes';
-import type { Point } from '@/common/types/canvas/point';
+import type { FlowConversionSettings } from '@/common/types/canvas/flow-conversion';
 import type { SpokenNames } from '@/common/types/canvas/spoken-names';
 import type { SchemaFile, SchemaNode } from '@/common/types/model/schema/schema';
 import { NODE_HANDLES, NO_DRAG, layoutPosition } from './geometry';
@@ -25,7 +25,7 @@ export function createFlowNodes(spoken: SpokenNames = currentLanguage): FlowNode
   let entries = new Map<string, FlowNodeCacheEntry>();
   let previous: SchemaFlowNode[] = [];
 
-  return (schema, selectedIds, dragged = NO_DRAG, renewed = NONE_RENEWED) => {
+  return (schema, selectedIds, { dragged = NO_DRAG, renewed = NONE_RENEWED } = {}) => {
     const next = new Map<string, FlowNodeCacheEntry>();
     const flows = schema.nodes.map((node) => {
       const { x, y } = dragged.get(node.id) ?? layoutPosition(schema, node.id);
@@ -93,8 +93,7 @@ function buildFlowNode(node: SchemaNode, view: FlowNodeView, spoken: SpokenNames
 export function toFlowNodes(
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,
-  dragged: ReadonlyMap<string, Point> = NO_DRAG,
-  spoken: SpokenNames = currentLanguage,
+  { dragged = NO_DRAG, spoken = currentLanguage }: FlowConversionSettings = {},
 ): SchemaFlowNode[] {
-  return createFlowNodes(spoken)(schema, selectedIds, dragged);
+  return createFlowNodes(spoken)(schema, selectedIds, { dragged });
 }

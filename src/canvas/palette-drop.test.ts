@@ -277,26 +277,26 @@ describe('freeCorner', () => {
   const start = { x: 100, y: 100 };
 
   it('returns the start when the node there would touch no other', () => {
-    expect(freeCorner(start, 'service', [])).toEqual(start);
+    expect(freeCorner(start, 'service', { nodes: [] })).toEqual(start);
     // next to a node (edges meet) is not an overlap
     expect(
-      freeCorner(start, 'service', [
-        { typeKey: 'service', position: { x: 100 + NODE_WIDTH, y: 100 } },
-      ]),
+      freeCorner(start, 'service', {
+        nodes: [{ typeKey: 'service', position: { x: 100 + NODE_WIDTH, y: 100 } }],
+      }),
     ).toEqual(start);
   });
 
   it('moves down and to the right by 2 * SNAP_STEP (24) at a time until it clears every node', () => {
     const nodes = [{ typeKey: 'service', position: { x: 100, y: 100 } }];
 
-    expect(freeCorner(start, 'service', nodes)).toEqual({ x: 172, y: 172 });
+    expect(freeCorner(start, 'service', { nodes })).toEqual({ x: 172, y: 172 });
   });
 
   it('measures the existing node by its own type (a note is 88 high)', () => {
     const nodes = [{ typeKey: 'note', position: { x: 100, y: 100 } }];
 
     // 88 high: 4 steps (96)
-    expect(freeCorner(start, 'service', nodes)).toEqual({ x: 196, y: 196 });
+    expect(freeCorner(start, 'service', { nodes })).toEqual({ x: 196, y: 196 });
   });
 
   it('steps over a row of nodes that each cover the next place', () => {
@@ -305,14 +305,14 @@ describe('freeCorner', () => {
       { typeKey: 'service', position: { x: 124, y: 124 } },
     ];
 
-    expect(freeCorner(start, 'service', nodes)).toEqual({ x: 196, y: 196 });
+    expect(freeCorner(start, 'service', { nodes })).toEqual({ x: 196, y: 196 });
   });
 
   it('ends when the place cannot move on, and still not on the very corner of a node', () => {
     const nodes = [{ typeKey: 'service', position: start }];
 
     // one step of 24 into the sheet, past the only node
-    expect(freeCorner(start, 'service', nodes, () => start)).toEqual({ x: 76, y: 76 });
+    expect(freeCorner(start, 'service', { nodes, clear: () => start })).toEqual({ x: 76, y: 76 });
   });
 
   describe('a view with room for 5 x 4 corners', () => {
@@ -326,7 +326,10 @@ describe('freeCorner', () => {
       places.map((position) => ({ typeKey: 'service', position }));
 
     it('all taken: ends, and gives a free place one step past the edge of the view', () => {
-      const found = freeCorner({ x: 96, y: 96 }, 'service', nodesAt(corners), view);
+      const found = freeCorner({ x: 96, y: 96 }, 'service', {
+        nodes: nodesAt(corners),
+        clear: view,
+      });
 
       expect(corners).not.toContainEqual(found);
       expect(found.x).toBeGreaterThanOrEqual(96 - 24);
@@ -340,7 +343,9 @@ describe('freeCorner', () => {
       const taken = corners.filter((c) => c.x !== free.x || c.y !== free.y);
 
       expect(taken).toHaveLength(19);
-      expect(freeCorner({ x: 96, y: 96 }, 'service', nodesAt(taken), view)).toEqual(free);
+      expect(
+        freeCorner({ x: 96, y: 96 }, 'service', { nodes: nodesAt(taken), clear: view }),
+      ).toEqual(free);
     });
   });
 });
@@ -373,12 +378,18 @@ describe('the limit of the sheet', () => {
   const corner = { typeKey: 'service', position: { x: 7992, y: 7992 } };
 
   it('a place beyond it is the last one inside', () => {
-    expect(freeCorner({ x: 12000, y: -12000 }, 'service', [])).toEqual({ x: 7992, y: -7992 });
+    expect(freeCorner({ x: 12000, y: -12000 }, 'service', { nodes: [] })).toEqual({
+      x: 7992,
+      y: -7992,
+    });
   });
 
   it('goes into the sheet when the last place is taken', () => {
     // 3 steps of 24 clear the 64 of a node
-    expect(freeCorner({ x: 12000, y: 12000 }, 'service', [corner])).toEqual({ x: 7920, y: 7920 });
+    expect(freeCorner({ x: 12000, y: 12000 }, 'service', { nodes: [corner] })).toEqual({
+      x: 7920,
+      y: 7920,
+    });
   });
 
   it('a second drop beyond it does not land on the first', () => {
@@ -464,7 +475,7 @@ describe('drops at the limit of the sheet, with the stamp over the view', () => 
     let ids = 0;
     const ctx = dropDeps({
       toFlowPosition: () => point,
-      cornerAt: (c, key) => keepClear(c, key, view, stamp),
+      cornerAt: (c, key) => keepClear(c, key, { view, stamp }),
       getSchema: () => schema,
       newId: () => `n_${++ids}`,
       dispatch: (command) => {
@@ -606,7 +617,8 @@ describe('drop after drop at one point of the view', () => {
       right: view.right - 16 / zoom,
       bottom: view.bottom - 16 / zoom,
     };
-    const cornerAt = (center: Point, typeKey: string) => keepClear(center, typeKey, view, stamp);
+    const cornerAt = (center: Point, typeKey: string) =>
+      keepClear(center, typeKey, { view, stamp });
 
     return { view, stamp, cornerAt };
   };

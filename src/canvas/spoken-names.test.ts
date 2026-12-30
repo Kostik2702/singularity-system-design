@@ -69,11 +69,17 @@ describe('spokenNames', () => {
 
 describe('spokenEdge', () => {
   it('tells the own name trimmed, and the ends alone for no name', () => {
-    expect(spokenEdge(edge(' x '), 'A', 'B', currentLanguage)).toBe('Edge x from A to B');
-    expect(spokenEdge(edge('Orders'), 'A', 'B', currentLanguage)).toBe('Edge Orders from A to B');
+    expect(spokenEdge(edge(' x '), { source: 'A', target: 'B' }, currentLanguage)).toBe(
+      'Edge x from A to B',
+    );
+    expect(spokenEdge(edge('Orders'), { source: 'A', target: 'B' }, currentLanguage)).toBe(
+      'Edge Orders from A to B',
+    );
 
     for (const name of [undefined, '', '  ']) {
-      expect(spokenEdge(edge(name), 'A', 'B', currentLanguage)).toBe('Edge from A to B');
+      expect(spokenEdge(edge(name), { source: 'A', target: 'B' }, currentLanguage)).toBe(
+        'Edge from A to B',
+      );
     }
   });
 });

@@ -16,7 +16,7 @@ describe('длинное имя безымянного gRPC не растяги�
     mount(
       newStore(
         [node('a', 'client', 'A'), node('b', 'service', 'B')],
-        [edge('e1', 'grpc', 'a', 'b')],
+        [edge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' })],
         { e1: [contract as Contract] },
       ),
       { kind: 'edge', edgeId: 'e1' },

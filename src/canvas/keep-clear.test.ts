@@ -40,13 +40,18 @@ describe('keepClear', () => {
     (typeKey) => {
       const center = { x: 300, y: 250 };
 
-      expect(keepClear(center, typeKey, VIEW, STAMP)).toEqual(nodeCornerAt(center, typeKey));
+      expect(keepClear(center, typeKey, { view: VIEW, stamp: STAMP })).toEqual(
+        nodeCornerAt(center, typeKey),
+      );
     },
   );
 
   it('does not move a node that stands right next to the allowed margin', () => {
     // the node 12 from the left and top edge of the view: corner (12, 12), centre (104, 44)
-    expect(keepClear({ x: 104, y: 44 }, 'service', VIEW, STAMP)).toEqual({ x: 12, y: 12 });
+    expect(keepClear({ x: 104, y: 44 }, 'service', { view: VIEW, stamp: STAMP })).toEqual({
+      x: 12,
+      y: 12,
+    });
   });
 
   it.each(['service', 'note', 'gateway'])(
@@ -54,26 +59,35 @@ describe('keepClear', () => {
     (typeKey) => {
       for (const x of [0, 360, 720]) {
         for (const y of [0, 315, 630]) {
-          expectClear(keepClear({ x, y }, typeKey, VIEW, STAMP), typeKey);
+          expectClear(keepClear({ x, y }, typeKey, { view: VIEW, stamp: STAMP }), typeKey);
         }
       }
     },
   );
 
   it('moves a node centred outside the view to the margin, by the least', () => {
-    expect(keepClear({ x: 0, y: 0 }, 'service', VIEW, STAMP)).toEqual({ x: 12, y: 12 });
-    expect(keepClear({ x: 720, y: 0 }, 'service', VIEW, null)).toEqual({ x: 516, y: 12 });
+    expect(keepClear({ x: 0, y: 0 }, 'service', { view: VIEW, stamp: STAMP })).toEqual({
+      x: 12,
+      y: 12,
+    });
+    expect(keepClear({ x: 720, y: 0 }, 'service', { view: VIEW, stamp: null })).toEqual({
+      x: 516,
+      y: 12,
+    });
   });
 
   it('moves a node that would lie under the stamp to the nearest side of it, above here', () => {
     // centre (544, 570): the corner (456, 540) lies under the stamp; the floor above is 96 away,
     // the left side 276
-    expect(keepClear({ x: 544, y: 570 }, 'service', VIEW, STAMP)).toEqual({ x: 456, y: 444 });
+    expect(keepClear({ x: 544, y: 570 }, 'service', { view: VIEW, stamp: STAMP })).toEqual({
+      x: 456,
+      y: 444,
+    });
   });
 
   it('prefers the left of the stamp when that is nearer than the top', () => {
     // the corner (192, 540) reaches 4 into the stamp's margin: 12 to the left, 96 up
-    const corner = keepClear({ x: 284, y: 572 }, 'service', VIEW, STAMP);
+    const corner = keepClear({ x: 284, y: 572 }, 'service', { view: VIEW, stamp: STAMP });
 
     expect(corner).toEqual({ x: 180, y: 540 });
     expectClear(corner, 'service');
@@ -84,15 +98,20 @@ describe('keepClear', () => {
     // the note (corner y 432, bottom 520) does not
     const center = { x: 544, y: 476 };
 
-    expect(keepClear(center, 'service', VIEW, STAMP)).toEqual(nodeCornerAt(center, 'service'));
-    const note = keepClear(center, 'note', VIEW, STAMP);
+    expect(keepClear(center, 'service', { view: VIEW, stamp: STAMP })).toEqual(
+      nodeCornerAt(center, 'service'),
+    );
+    const note = keepClear(center, 'note', { view: VIEW, stamp: STAMP });
 
     expect(note).toEqual({ x: 456, y: 420 });
     expectClear(note, 'note');
   });
 
   it('only clamps to the view when there is no stamp', () => {
-    expect(keepClear({ x: 544, y: 570 }, 'service', VIEW, null)).toEqual({ x: 456, y: 540 });
+    expect(keepClear({ x: 544, y: 570 }, 'service', { view: VIEW, stamp: null })).toEqual({
+      x: 456,
+      y: 540,
+    });
   });
 
   it('works on a view that does not start at the origin of the sheet (panned)', () => {
@@ -104,14 +123,14 @@ describe('keepClear', () => {
       { x: -1000, y: -500 },
       { x: -450, y: 80 },
     ]) {
-      expectClear(keepClear(point, 'note', view, stamp), 'note', view, stamp);
+      expectClear(keepClear(point, 'note', { view, stamp }), 'note', view, stamp);
     }
   });
 
   it('leaves the corner as nodeCornerAt gives it when the view has no room for the node', () => {
     const small = { left: 0, top: 0, right: 200, bottom: 300 };
 
-    expect(keepClear({ x: 190, y: 290 }, 'service', small, null)).toEqual(
+    expect(keepClear({ x: 190, y: 290 }, 'service', { view: small, stamp: null })).toEqual(
       nodeCornerAt({ x: 190, y: 290 }, 'service'),
     );
   });
@@ -119,13 +138,16 @@ describe('keepClear', () => {
   it('leaves the corner as nodeCornerAt gives it when no side of the stamp has room', () => {
     const everything = { left: 0, top: 0, right: 720, bottom: 630 };
 
-    expect(keepClear({ x: 360, y: 315 }, 'service', VIEW, everything)).toEqual(
+    expect(keepClear({ x: 360, y: 315 }, 'service', { view: VIEW, stamp: everything })).toEqual(
       nodeCornerAt({ x: 360, y: 315 }, 'service'),
     );
   });
 
   it('never returns -0', () => {
-    const corner = keepClear({ x: 0, y: 0 }, 'service', { ...VIEW, left: -12, top: -12 }, null);
+    const corner = keepClear({ x: 0, y: 0 }, 'service', {
+      view: { ...VIEW, left: -12, top: -12 },
+      stamp: null,
+    });
 
     expect(Object.is(corner.x, 0) && Object.is(corner.y, 0)).toBe(true);
   });
@@ -156,7 +178,7 @@ describe('placeClear', () => {
     const point = { x: 544, y: 570 };
 
     expect(placeClear(view, stamp, toSheet)(point, 'service')).toEqual(
-      keepClear(point, 'service', VIEW, STAMP),
+      keepClear(point, 'service', { view: VIEW, stamp: STAMP }),
     );
   });
 

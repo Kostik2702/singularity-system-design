@@ -33,7 +33,10 @@ function queueStore(e1: Contract[], e2: Contract[]) {
       node('q', 'queue', 'Orders Queue'),
       node('s2', 'service', 'Billing'),
     ],
-    [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+    [
+      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+    ],
     { e1, e2 },
   );
 }
@@ -63,7 +66,7 @@ describe('создание контракта: шесть форм (критер
       const user = userEvent.setup();
       const store = newStore(
         [node('a', from, 'A'), node('b', to, 'B')],
-        [edge('e1', form, 'a', 'b')],
+        [edge({ id: 'e1', type: form, from: 'a', to: 'b' })],
         {
           e1: [],
         },
@@ -82,7 +85,7 @@ describe('создание контракта: шесть форм (критер
     const user = userEvent.setup();
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       {
         e1: [],
       },
@@ -99,7 +102,7 @@ describe('ввод в поле (критерий 2)', () => {
   const webStore = () =>
     newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       {
         e1: [http('c1', { path: '' })],
       },
@@ -136,7 +139,7 @@ describe('ввод в поле (критерий 2)', () => {
     const user = userEvent.setup();
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [http('c1', { contentType: 'text/plain', title: 'T' })] },
     );
 
@@ -205,7 +208,7 @@ describe('удаление (критерий 3)', () => {
   const two = () =>
     newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       {
         e1: [http('c1', { title: 'One' }), http('c2', { title: 'Two' })],
       },
@@ -282,7 +285,7 @@ describe('дублирование (критерий 4)', () => {
       const user = userEvent.setup();
       const store = newStore(
         [node('a', 'client', 'A'), node('b', 'service', 'B')],
-        [edge('e1', 'http', 'a', 'b')],
+        [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
         { e1: [http('c1', { title: 'One' }), http('c2', { title: 'Two' })] },
       );
 
@@ -507,7 +510,7 @@ describe('порядок и фильтр (FR-128, FR-129)', () => {
   const three = () =>
     newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       {
         e1: [
           http('c1', { title: 'Alpha' }),
@@ -551,7 +554,10 @@ describe('другие формы: правка частей', () => {
     const user = userEvent.setup();
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'grpc', 'a', 'b'), edge('e2', 'websocket', 'a', 'b')],
+      [
+        edge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' }),
+        edge({ id: 'e2', type: 'websocket', from: 'a', to: 'b' }),
+      ],
       {
         e1: [{ id: 'g1', form: 'grpc', service: 'S', method: 'M', call: 'unary' } as Contract],
         e2: [
@@ -579,7 +585,7 @@ describe('другие формы: правка частей', () => {
     const user = userEvent.setup();
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [{ id: 'x1', form: 'soap', title: 'Old' } as unknown as Contract] },
     );
 
@@ -604,7 +610,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
   const two = () =>
     newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       {
         e1: [
           http('c1', { path: '/one', title: 'One' }),
@@ -658,7 +664,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     const user = userEvent.setup();
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [{ id: 'x1', form: 'soap', title: 'Old' } as unknown as Contract] },
     );
 
@@ -691,7 +697,7 @@ describe('SSD-649: у контракта без id в файле (null, не-о�
   const unknownStore = (records: unknown[]) =>
     newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       {
         e1: records as Contract[],
       },
@@ -746,7 +752,7 @@ describe('SSD-654: у контракта без id в файле нет и «В�
   const mixed = (bad: unknown) =>
     newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [bad, http('c1', { title: 'One' }), http('c2', { title: 'Two' })] as Contract[] },
     );
 
@@ -783,7 +789,7 @@ describe('SSD-654: у контракта без id в файле нет и «В�
     const user = userEvent.setup();
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [http('c1', { title: 'One' }), http('c2', { title: 'Two' })] },
     );
 
@@ -802,7 +808,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
   const hashStore = (records: unknown[]) =>
     newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: records as Contract[] },
     );
   const keysOnScreen = () =>
@@ -903,7 +909,7 @@ describe('SSD-668: два контракта связи с одним id - ра�
   const dupStore = () =>
     newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [http('x', { title: 'First' }), http('x', { title: 'Second' })] as Contract[] },
     );
   const keysOnScreen = () =>
@@ -1124,7 +1130,7 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
     const user = userEvent.setup();
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [http('c1', { path: '/x' })] },
     );
 
@@ -1155,7 +1161,7 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
       }) as Contract;
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'grpc', 'a', 'b')],
+      [edge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' })],
       { e1: [grpc(errors('NOT_FOUND', 'NOT_FOUND'))] },
     );
 
@@ -1165,7 +1171,7 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
     cleanup();
     const other = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'grpc', 'a', 'b')],
+      [edge({ id: 'e1', type: 'grpc', from: 'a', to: 'b' })],
       { e1: [grpc(errors('NOT_FOUND', 'UNKNOWN'))] },
     );
 
@@ -1178,7 +1184,7 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
     const user = userEvent.setup();
     const store = newStore(
       [node('a', 'service', 'Orders'), node('b', 'service', 'Payments')],
-      [edge('e1', 'async', 'a', 'b')],
+      [edge({ id: 'e1', type: 'async', from: 'a', to: 'b' })],
       { e1: [message('m1', 'RefundRequested')] },
     );
 
@@ -1206,7 +1212,7 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
   const store3 = (records: unknown[]) =>
     newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: records as Contract[] },
     );
   const shape = (s: EditorStore) =>
@@ -1288,7 +1294,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
   const store3 = (records: unknown[]) =>
     newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: records as Contract[] },
     );
   const shape = (s: EditorStore) =>
@@ -1440,7 +1446,7 @@ describe('SSD-674: строка-повтор id не адресует перву
   const mk = (records: unknown[]) =>
     newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: records as Contract[] },
     );
   const titles = (s: EditorStore) => list(s).map((c) => c['title']);
@@ -1552,7 +1558,7 @@ describe('SSD-800: фокус в списке под фильтром не ух�
   const webStore = (records: unknown[]) =>
     newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: records as Contract[] },
     );
   /** Контракты с названиями; id - само название. */
@@ -1848,7 +1854,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
   const three = () =>
     newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       {
         e1: [
           http('c1', { title: 'Login' }),
@@ -1924,7 +1930,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     const user = userEvent.setup();
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [http('x', { title: 'One' }), http('x', { title: 'Two' })] },
     );
 
@@ -2022,7 +2028,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
   const withBody = (names: string[]) =>
     newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [http('c1', { body: names.map((n) => field(n, `p_${n}`)) })] },
     );
   const fieldName = () => (document.activeElement as HTMLInputElement).value;

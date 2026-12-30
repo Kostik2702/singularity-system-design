@@ -45,3 +45,9 @@ export interface RingWalk {
   readonly toward: Point;
   readonly place: (corner: Point) => Point;
 }
+
+/** What the corner of a new node keeps off; `clear` moves a corner into what is seen. */
+export interface CornerSurroundings {
+  nodes: readonly PlacedNode[];
+  clear?: (corner: Point) => Point;
+}

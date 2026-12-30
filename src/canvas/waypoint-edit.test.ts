@@ -83,12 +83,18 @@ describe('nudgedWaypoint', () => {
 
 describe('insertedWaypoints', () => {
   it('puts the first bend on the line, snapped along it', () => {
-    expect(insertedWaypoints(SOURCE, TARGET, [], { x: 205, y: 40 })).toEqual([{ x: 204, y: 32 }]);
+    expect(insertedWaypoints({ source: SOURCE, target: TARGET }, [], { x: 205, y: 40 })).toEqual([
+      { x: 204, y: 32 },
+    ]);
   });
 
   it('keeps the new bend inside the leg it was put on', () => {
-    expect(insertedWaypoints(SOURCE, TARGET, [], { x: 900, y: 32 })).toEqual([{ x: 240, y: 32 }]);
-    expect(insertedWaypoints(SOURCE, TARGET, [], { x: -900, y: 32 })).toEqual([{ x: 184, y: 32 }]);
+    expect(insertedWaypoints({ source: SOURCE, target: TARGET }, [], { x: 900, y: 32 })).toEqual([
+      { x: 240, y: 32 },
+    ]);
+    expect(insertedWaypoints({ source: SOURCE, target: TARGET }, [], { x: -900, y: 32 })).toEqual([
+      { x: 184, y: 32 },
+    ]);
   });
 
   it('goes to the leg that is nearest to the point, on a bent line', () => {
@@ -98,11 +104,9 @@ describe('insertedWaypoints', () => {
     ];
 
     // the vertical leg at x 192 from y 32 to y 72
-    expect(insertedWaypoints(SOURCE, TARGET, bends, { x: 195, y: 49 })).toEqual([
-      { x: 192, y: 48 },
-      bends[0],
-      bends[1],
-    ]);
+    expect(insertedWaypoints({ source: SOURCE, target: TARGET }, bends, { x: 195, y: 49 })).toEqual(
+      [{ x: 192, y: 48 }, bends[0], bends[1]],
+    );
   });
 
   it('puts the bend into the list where it lies, and leaves the line as it was', () => {
@@ -110,24 +114,29 @@ describe('insertedWaypoints', () => {
       { x: 192, y: 72 },
       { x: 216, y: 72 },
     ];
-    const before = orthogonalPath(SOURCE, TARGET, bends).points;
-    const next = insertedWaypoints(SOURCE, TARGET, bends, { x: 205, y: 70 });
+    const before = orthogonalPath({ source: SOURCE, target: TARGET }, bends).points;
+    const next = insertedWaypoints({ source: SOURCE, target: TARGET }, bends, { x: 205, y: 70 });
 
     expect(next).toEqual([bends[0], { x: 204, y: 72 }, bends[1]]);
-    expect(orthogonalPath(SOURCE, TARGET, next ?? []).points).toEqual(before);
+    expect(orthogonalPath({ source: SOURCE, target: TARGET }, next ?? []).points).toEqual(before);
   });
 
   it('adds one bend, and does not change the list it was given', () => {
     const bends = [{ x: 192, y: 72 }];
     const copy = structuredClone(bends);
 
-    expect(insertedWaypoints(SOURCE, TARGET, bends, { x: 200, y: 50 })).toHaveLength(2);
+    expect(
+      insertedWaypoints({ source: SOURCE, target: TARGET }, bends, { x: 200, y: 50 }),
+    ).toHaveLength(2);
     expect(bends).toEqual(copy);
   });
 
   it('is null when the line has no leg to put a bend on', () => {
     expect(
-      insertedWaypoints(at(0, 0, 'right'), at(0, 0, 'left'), [{ x: 0, y: 0 }], { x: 5, y: 5 }),
+      insertedWaypoints({ source: at(0, 0, 'right'), target: at(0, 0, 'left') }, [{ x: 0, y: 0 }], {
+        x: 5,
+        y: 5,
+      }),
     ).toBeNull();
   });
 });
@@ -189,10 +198,10 @@ describe('insertedWaypoints on an edge without bends', () => {
         for (const t of [0.15, 0.5, 0.85]) {
           // a click a few pixels beside the leg, as a real one is
           const click = { x: a.x + (b.x - a.x) * t + 3, y: a.y + (b.y - a.y) * t + 3 };
-          const next = insertedWaypoints(source, target, [], click);
+          const next = insertedWaypoints({ source, target }, [], click);
 
           expect(next, `leg ${i} t ${t}`).not.toBeNull();
-          expect(orthogonalPath(source, target, next ?? []).points, `leg ${i} t ${t}`).toEqual(
+          expect(orthogonalPath({ source, target }, next ?? []).points, `leg ${i} t ${t}`).toEqual(
             drawn,
           );
 
@@ -225,7 +234,7 @@ describe('insertedWaypoints on an edge without bends', () => {
     const source = at(358, 200, 'right');
     const target = at(606, 524, 'left');
 
-    expect(insertedWaypoints(source, target, [], { x: 482, y: 276.8 })).toEqual([
+    expect(insertedWaypoints({ source, target }, [], { x: 482, y: 276.8 })).toEqual([
       { x: 482, y: 276 },
     ]);
   });
@@ -234,7 +243,9 @@ describe('insertedWaypoints on an edge without bends', () => {
     const source = at(358, 200, 'bottom');
     const target = at(606, 524, 'left');
 
-    expect(insertedWaypoints(source, target, [], { x: 358, y: 300 })).toEqual([{ x: 358, y: 300 }]);
+    expect(insertedWaypoints({ source, target }, [], { x: 358, y: 300 })).toEqual([
+      { x: 358, y: 300 },
+    ]);
   });
 });
 
@@ -281,7 +292,7 @@ describe('insertedWaypoints on an edge with bends: a double click does not chang
   ];
 
   it.each(scenarios)('%s', (_name, source, target, bends) => {
-    const before = orthogonalPath(source, target, bends).points;
+    const before = orthogonalPath({ source, target }, bends).points;
 
     expect(before.length).toBeGreaterThan(2);
 
@@ -291,11 +302,11 @@ describe('insertedWaypoints on an edge with bends: a double click does not chang
 
       for (const t of [0.15, 0.5, 0.85]) {
         const click = { x: a.x + (b.x - a.x) * t + 3, y: a.y + (b.y - a.y) * t + 3 };
-        const next = insertedWaypoints(source, target, bends, click);
+        const next = insertedWaypoints({ source, target }, bends, click);
 
         expect(keepsOrder(next ?? [], bends), `leg ${i} t ${t}`).toBe(true);
         expect(next!.length, `leg ${i} t ${t}`).toBeGreaterThan(bends.length);
-        expect(orthogonalPath(source, target, next ?? []).points, `leg ${i} t ${t}`).toEqual(
+        expect(orthogonalPath({ source, target }, next ?? []).points, `leg ${i} t ${t}`).toEqual(
           before,
         );
       }
@@ -308,7 +319,7 @@ describe('insertedWaypoints on an edge with bends: a double click does not chang
     const target = at(606, 524, 'left');
     const bends = [{ x: 482, y: 276 }];
 
-    expect(insertedWaypoints(source, target, bends, { x: 485, y: 420 })).toEqual([
+    expect(insertedWaypoints({ source, target }, bends, { x: 485, y: 420 })).toEqual([
       { x: 482, y: 276 },
       { x: 482, y: 420 },
     ]);
@@ -320,12 +331,12 @@ describe('insertedWaypoints on an edge with bends: a double click does not chang
     const source = handleAnchor(nodeA, 'bottom' as never);
     const target = handleAnchor(nodeB, 'top' as never);
     const bends = [{ x: 700, y: 276 }];
-    const before = orthogonalPath(source, target, bends).points;
-    const next = insertedWaypoints(source, target, bends, { x: 503, y: 250 });
+    const before = orthogonalPath({ source, target }, bends).points;
+    const next = insertedWaypoints({ source, target }, bends, { x: 503, y: 250 });
 
     expect(next).not.toBeNull();
     expect(next![0]).toEqual({ x: 500, y: 252 });
-    expect(orthogonalPath(source, target, next!).points).toEqual(before);
+    expect(orthogonalPath({ source, target }, next!).points).toEqual(before);
     // fewer than all the corners of the line (four) with the new bend and the old one
     expect(next!.length).toBeLessThan(before.length - 2 + 2);
   });
@@ -334,11 +345,11 @@ describe('insertedWaypoints on an edge with bends: a double click does not chang
     const source = handleAnchor({ x: 0, y: 0 }, 'top' as never);
     const target = handleAnchor({ x: 60, y: -312 }, 'bottom' as never);
     const bends = [{ x: -492, y: -396 }];
-    const before = orthogonalPath(source, target, bends).points;
-    const next = insertedWaypoints(source, target, bends, { x: 43.29676102460211, y: -242 });
+    const before = orthogonalPath({ source, target }, bends).points;
+    const next = insertedWaypoints({ source, target }, bends, { x: 43.29676102460211, y: -242 });
 
     expect(next).not.toBeNull();
-    expect(orthogonalPath(source, target, next!).points).toEqual(before);
+    expect(orthogonalPath({ source, target }, next!).points).toEqual(before);
   });
 
   it('keeps the shape for a click on any leg, whatever the sides, the nodes and the bends', () => {
@@ -366,7 +377,7 @@ describe('insertedWaypoints on an edge with bends: a double click does not chang
               { x: 240, y: 120 },
             ],
           ]) {
-            const before = orthogonalPath(source, target, bends).points;
+            const before = orthogonalPath({ source, target }, bends).points;
 
             for (let i = 1; i < before.length; i++) {
               const a = before[i - 1]!;
@@ -379,11 +390,11 @@ describe('insertedWaypoints on an edge with bends: a double click does not chang
               const click = { x: a.x + (b.x - a.x) * 0.4, y: a.y + (b.y - a.y) * 0.4 };
 
               clicks++;
-              const next = insertedWaypoints(source, target, bends, click) ?? [];
+              const next = insertedWaypoints({ source, target }, bends, click) ?? [];
 
               if (
                 !keepsOrder(next, bends) ||
-                JSON.stringify(orthogonalPath(source, target, next).points) !==
+                JSON.stringify(orthogonalPath({ source, target }, next).points) !==
                   JSON.stringify(before)
               ) {
                 changed.push(`${sourceSide}->${targetSide} ${corner.x},${corner.y} leg ${i}`);
@@ -430,7 +441,7 @@ describe('bends and the limit of the sheet', () => {
     const source = at(15190, 9032, 'right');
     const target = at(15594, 9632, 'left');
 
-    expect(insertedWaypoints(source, target, [], { x: 15392, y: 9332 })).toEqual([
+    expect(insertedWaypoints({ source, target }, [], { x: 15392, y: 9332 })).toEqual([
       { x: 7992, y: 7992 },
     ]);
   });
@@ -440,11 +451,11 @@ describe('bends and the limit of the sheet', () => {
     const target = at(15594, 32, 'left');
     const had = [{ x: 15396, y: 300 }];
 
-    expect(insertedWaypoints(source, target, had, { x: 15480, y: 300 })).toEqual(
+    expect(insertedWaypoints({ source, target }, had, { x: 15480, y: 300 })).toEqual(
       expect.arrayContaining([had[0]!]),
     );
 
-    for (const p of insertedWaypoints(source, target, had, { x: 15480, y: 300 })!) {
+    for (const p of insertedWaypoints({ source, target }, had, { x: 15480, y: 300 })!) {
       if (p.x !== had[0]!.x) {
         expect(Math.max(Math.abs(p.x), Math.abs(p.y))).toBeLessThan(7993);
       }
@@ -455,7 +466,7 @@ describe('bends and the limit of the sheet', () => {
     const source = at(15190, 9032, 'right');
     const target = at(15594, 9632, 'left');
     const had = [{ x: 7992, y: 7992 }];
-    const next = insertedWaypoints(source, target, had, { x: 15594, y: 9332 })!;
+    const next = insertedWaypoints({ source, target }, had, { x: 15594, y: 9332 })!;
 
     expect(next.filter((p) => p.x === 7992 && p.y === 7992)).toHaveLength(1);
   });

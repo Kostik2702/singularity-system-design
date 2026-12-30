@@ -55,9 +55,13 @@ function open(
 }
 
 const web = (records: Contract[]) =>
-  newStore([node('a', 'client', 'A'), node('b', 'service', 'B')], [edge('e1', 'http', 'a', 'b')], {
-    e1: records,
-  });
+  newStore(
+    [node('a', 'client', 'A'), node('b', 'service', 'B')],
+    [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
+    {
+      e1: records,
+    },
+  );
 /** HTTP-контракты; id - само название, путь искомого текста не содержит. */
 const titled = (...titles: string[]) =>
   web(titles.map((title, i) => http(title, { title, path: `/p${i}`, example: '{"a":1}' })));
@@ -166,7 +170,7 @@ describe('S-1 после удаления под фильтром фокус н�
       ({ id, form: 'async', name: id, channel: 'orders', direction }) as Contract;
     const store = newStore(
       [node('s', 'service', 'S'), node('q', 'queue', 'Q')],
-      [edge('e1', 'async', 's', 'q')],
+      [edge({ id: 'e1', type: 'async', from: 's', to: 'q' })],
       { e1: [message('LogA', 'forward'), message('LogB', 'backward'), message('LogC', 'forward')] },
     );
     const user = await start(store, 'log');
@@ -345,7 +349,7 @@ describe('S-7 цель появляется в отрисовке самого �
   it('файл повреждён, «Начать заново» -> «Добавить контракт»', async () => {
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { code: 'corrupt', detail: 'x' } as never,
     );
     const user = userEvent.setup();

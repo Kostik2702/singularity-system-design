@@ -1,5 +1,8 @@
 import { CONTRACT_COMMAND } from '@/common/constants/editor/contract-command';
-import type { EditActionsContext } from '@/common/types/features/contracts/edit-actions';
+import type {
+  EditActionsContext,
+  SliceContractRef,
+} from '@/common/types/features/contracts/edit-actions';
 import type { SliceEdge } from '@/common/types/features/contracts/slice';
 import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
@@ -110,8 +113,7 @@ export function removeContract(
 
 export function moveContract(
   context: EditActionsContext,
-  edge: SliceEdge,
-  contractId: string,
+  { edge, contractId }: SliceContractRef,
   to: number,
 ): void {
   dispatchOrAnnounce(context, {

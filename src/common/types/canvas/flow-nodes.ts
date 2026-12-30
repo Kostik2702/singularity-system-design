@@ -21,9 +21,14 @@ export interface FlowNodeView extends Point {
   selected: boolean;
 }
 
+/** What the canvas holds over the schema: the places of dragged nodes and the counts of renewals. */
+export interface FlowNodesLiveState {
+  dragged?: ReadonlyMap<string, Point>;
+  renewed?: ReadonlyMap<string, number>;
+}
+
 export type FlowNodesConverter = (
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,
-  dragged?: ReadonlyMap<string, Point>,
-  renewed?: ReadonlyMap<string, number>,
+  live?: FlowNodesLiveState,
 ) => SchemaFlowNode[];

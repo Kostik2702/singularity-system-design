@@ -465,7 +465,7 @@ describe('SSD-802 S-13: копии меняются на том же месте'
 
     for (const e of Object.keys(ids) as Edge[]) {
       expect(at(next, e)['payload'], e).toEqual(expected(payload(e)));
-      expect(usageCount(graph, next, e, `m_${e}`), e).toBe(3);
+      expect(usageCount(graph, next, { edgeId: e, contractId: `m_${e}` }), e).toBe(3);
     }
   });
 });
@@ -484,7 +484,7 @@ describe('SSD-802 S-14: запись с другим составом - друг
       e3: [msg('m3', 'Order', 'd', { payload: other })],
     });
 
-    expect(queueGroupOf(graph, doc, 'e2', 'm2')).toMatchObject({
+    expect(queueGroupOf(graph, doc, { edgeId: 'e2', contractId: 'm2' })).toMatchObject({
       hasConflict: true,
       copies: [{ edgeId: 'e1' }, { edgeId: 'e2' }],
     });
@@ -624,7 +624,7 @@ describe('SSD-802, возврат лида: очистка общего поля
 
     expect(serializeContracts(next)).toBe(serializeContracts(expected));
     expect(next.edges['e1']![0]).toBe(doc.edges['e1']![0]);
-    expect(usageCount(graph, next, 'e2', 'm2')).toBe(2);
+    expect(usageCount(graph, next, { edgeId: 'e2', contractId: 'm2' })).toBe(2);
   });
 
   it('описание второй части payload: очищено у обеих копий, первая запись и первые части прежние', () => {
@@ -700,9 +700,9 @@ describe('SSD-802 S-17: запись и её повтор - копии одно�
       ['m1', 'm1'],
       ['m2'],
     ]);
-    expect(queueGroupOf(graph, next, edgeId, contractId)).toMatchObject({ hasConflict: false });
+    expect(queueGroupOf(graph, next, { edgeId, contractId })).toMatchObject({ hasConflict: false });
     // было 3 (записи), стало 2 (связи e1 и e2): SSD-815, FR-5 - повтор id лежит на той же связи
-    expect(usageCount(graph, next, edgeId, contractId)).toBe(2);
+    expect(usageCount(graph, next, { edgeId, contractId })).toBe(2);
   });
 });
 

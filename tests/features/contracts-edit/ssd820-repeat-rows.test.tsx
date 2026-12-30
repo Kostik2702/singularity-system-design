@@ -31,7 +31,10 @@ const NODES = [
   node('q', 'queue', 'Q'),
   node('s2', 'service', 'Billing'),
 ];
-const EDGES = [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')];
+const EDGES = [
+  edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+  edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+];
 
 /** Forward на e1 - «публикует», на e2 - «читает». */
 const msg = (id: string, name: string, mark: string, extra: Raw = {}): Raw => ({
@@ -466,10 +469,10 @@ const G_NODES = [...NODES, node('s3', 'service', 'Stock'), node('q2', 'queue', '
 /** Конец очереди q: e1, e3, e5 - «Куда», e2, e4 - «Откуда»; у e6 очереди с обоих концов. */
 const G_EDGES = [
   ...EDGES,
-  edge('e3', 'async', 's3', 'q'),
-  edge('e4', 'async', 'q', 's3'),
-  edge('e5', 'http', 's1', 'q'),
-  edge('e6', 'async', 'q', 'q2'),
+  edge({ id: 'e3', type: 'async', from: 's3', to: 'q' }),
+  edge({ id: 'e4', type: 'async', from: 'q', to: 's3' }),
+  edge({ id: 'e5', type: 'http', from: 's1', to: 'q' }),
+  edge({ id: 'e6', type: 'async', from: 'q', to: 'q2' }),
 ];
 const TOWARD: Record<string, string> = {
   e1: 'forward',

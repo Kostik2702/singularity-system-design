@@ -76,7 +76,7 @@ async function openDetail(type: string, contract: Raw, from: string, to: string)
   const user = userEvent.setup();
   const store = newStore(
     [node('n1', 'client', from), node('n2', 'service', to)],
-    [edge('e1', type, 'n1', 'n2')],
+    [edge({ id: 'e1', type, from: 'n1', to: 'n2' })],
     { e1: [contract as unknown as Contract] },
   );
 
@@ -104,7 +104,7 @@ function spec(
 ): string {
   initI18n(lang);
   const nodes: SchemaNode[] = [node('n1', 'client', from), node('n2', target, to)];
-  const edges: SchemaEdge[] = [edge('e1', type, 'n1', 'n2')];
+  const edges: SchemaEdge[] = [edge({ id: 'e1', type, from: 'n1', to: 'n2' })];
   const schema = blankSchema({
     name: 'S',
     nodes,
@@ -195,7 +195,7 @@ describe('SSD-814 S-3: граница ошибок одна в списке, д�
     const user = userEvent.setup();
     const store = newStore(
       [node('n1', 'client', 'Web'), node('n2', 'service', 'API')],
-      [edge('e1', 'http', 'n1', 'n2')],
+      [edge({ id: 'e1', type: 'http', from: 'n1', to: 'n2' })],
       { e1: [contract as unknown as Contract] },
     );
 
@@ -544,7 +544,7 @@ it('SSD-814 S-2: деталь и экспорт не меняют контрак
       {
         ...added.schema,
         nodes: [node('n1', 'client', 'Web App'), node('n2', 'service', 'Auth Service')],
-        edges: [{ ...edge('e1', 'http', 'n1', 'n2'), contractCount: 1 }],
+        edges: [{ ...edge({ id: 'e1', type: 'http', from: 'n1', to: 'n2' }), contractCount: 1 }],
         layout: { nodes: { n1: { x: 0, y: 0 }, n2: { x: 200, y: 0 } }, edges: {} },
       },
     ),

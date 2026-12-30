@@ -36,7 +36,10 @@ function chainStore(a: Contract[] = [message('m1', 'forward')], b = [message('m2
       node('q', 'queue', 'Orders Queue'),
       node('s2', 'service', 'Billing'),
     ],
-    [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+    [
+      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+    ],
     { e1: a, e2: b },
   );
 }
@@ -194,7 +197,7 @@ describe('шапка сторон: роли по типам связи (FR-11)',
     mount(
       newStore(
         [node('a', 'service', 'A'), node('b', 'service', 'B')],
-        [edge('e1', type, 'a', 'b')],
+        [edge({ id: 'e1', type, from: 'a', to: 'b' })],
         { e1: [] },
       ),
       { kind: 'edge', edgeId: 'e1' },
@@ -210,7 +213,7 @@ describe('шапка сторон: роли по типам связи (FR-11)',
     mount(
       newStore(
         [node('s', 'service', 'S'), node('q', 'queue', 'Q')],
-        [edge('e1', 'async', 's', 'q')],
+        [edge({ id: 'e1', type: 'async', from: 's', to: 'q' })],
         { e1: [] },
       ),
       { kind: 'edge', edgeId: 'e1' },
@@ -248,7 +251,7 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
     mount(
       newStore(
         [node('a', 'service', 'A'), node('b', 'service', 'B')],
-        [edge('e1', type, 'a', 'b')],
+        [edge({ id: 'e1', type, from: 'a', to: 'b' })],
         {
           e1: [contract],
         },

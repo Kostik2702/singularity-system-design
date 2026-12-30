@@ -34,7 +34,10 @@ const queueStore = (e1: Contract[], e2: Contract[]) =>
       node('q', 'queue', 'Orders Queue'),
       node('s2', 'service', 'Billing'),
     ],
-    [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+    [
+      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+    ],
     { e1, e2 },
   );
 const behavior = () => screen.getByLabelText('Behavior') as HTMLTextAreaElement;

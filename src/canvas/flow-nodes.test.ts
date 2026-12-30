@@ -106,7 +106,7 @@ describe('toFlowNodes', () => {
 
   it('prefers a position held during a drag over the layout, for that node only', () => {
     const dragged = new Map([['n_ui', { x: 36, y: 48 }]]);
-    const nodes = toFlowNodes(sampleSchema(), none, dragged);
+    const nodes = toFlowNodes(sampleSchema(), none, { dragged });
 
     expect(nodes[0]?.position).toEqual({ x: 36, y: 48 });
     expect(nodes[1]?.position).toEqual({ x: 240, y: 0 });

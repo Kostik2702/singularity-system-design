@@ -61,12 +61,11 @@ export function ProjectRow({ listing, repeated, onOpen }: ProjectRowProps) {
       </span>
       <span className="w-48 text-muted">
         {t('projects.modified', {
-          date: formatDate(
-            manifest.updatedAt,
-            i18n.language,
-            DATE_STYLE.medium,
-            manifest.updatedAt,
-          ),
+          date: formatDate(manifest.updatedAt, {
+            language: i18n.language,
+            dateStyle: DATE_STYLE.medium,
+            fallback: manifest.updatedAt,
+          }),
         })}
       </span>
     </button>

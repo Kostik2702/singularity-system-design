@@ -521,7 +521,7 @@ describe('S-10 the order of the refusals', () => {
       edges: {
         web: [httpOf('h1'), httpOf('h2')],
         // the record that stays after its edge is removed
-        elsewhere: [msg('x', 'N', 'forward')],
+        elsewhere: [msg({ id: 'x', name: 'N', direction: 'forward' })],
       },
     });
 
@@ -623,7 +623,12 @@ describe('S-13 the neighbour commands with a damaged and a newer contract', () =
   const badField = [{ id: broken.id, type: 'string' }];
 
   it('attachQueueMessage copies a damaged message', () => {
-    const source = msg('a', 'OrderCreated', 'forward', { payload: badField });
+    const source = msg({
+      id: 'a',
+      name: 'OrderCreated',
+      direction: 'forward',
+      extra: { payload: badField },
+    });
     const { store } = readyStore({ ...emptyContractsFile('sch_1'), edges: { out: [source] } });
 
     expect(
@@ -644,7 +649,9 @@ describe('S-13 the neighbour commands with a damaged and a newer contract', () =
   it('reverseEdge turns a damaged async message', () => {
     const { store } = readyStore({
       ...emptyContractsFile('sch_1'),
-      edges: { plain: [msg('a', 'N', 'forward', { payload: badField })] },
+      edges: {
+        plain: [msg({ id: 'a', name: 'N', direction: 'forward', extra: { payload: badField } })],
+      },
     });
 
     expect(answer(store, { type: 'reverseEdge', id: 'plain' })).toBe('ok');

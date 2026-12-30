@@ -1,5 +1,5 @@
 import type { SheetRect } from '@/common/types/canvas/geometry';
-import type { NodeCornerAt, NodePlacing } from '@/common/types/canvas/keep-clear';
+import type { ClearView, NodeCornerAt, NodePlacing } from '@/common/types/canvas/keep-clear';
 import type { Point } from '@/common/types/canvas/point';
 import { nodeCornerAt } from './geometry';
 import { NODE_WIDTH, SHEET_LAST, SNAP_STEP } from './metrics';
@@ -22,12 +22,7 @@ function ceilToGrid(value: number) {
  * The new node must be seen: in `view`, off `stamp` (what lies over it), inside the sheet's limit and on the
  * grid, moved by the least. With no room for that it stays at `nodeCornerAt`, even beyond the limit.
  */
-export function keepClear(
-  center: Point,
-  typeKey: string,
-  view: SheetRect,
-  stamp: SheetRect | null,
-): Point {
+export function keepClear(center: Point, typeKey: string, { view, stamp }: ClearView): Point {
   const start = nodeCornerAt(center, typeKey);
   const height = nodeHeight(typeKey);
   const room = cornerRoom(view, height);
@@ -123,6 +118,7 @@ export function placeClear(
 
   const seen = sheetRect(view, toSheet);
   const over = stamp && sheetRect(stamp, toSheet);
+  const visible: ClearView = { view: seen, stamp: over };
 
-  return (center, typeKey) => keepClear(center, typeKey, seen, over);
+  return (center, typeKey) => keepClear(center, typeKey, visible);
 }

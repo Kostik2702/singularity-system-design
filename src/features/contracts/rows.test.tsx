@@ -83,7 +83,7 @@ const FORMS: { type: string; contract: Contract }[] = [
 function modelOf(type: string, contract: Contract) {
   const store = newStore(
     [node('a', 'service'), node('b', 'service')],
-    [edge('e1', type, 'a', 'b')],
+    [edge({ id: 'e1', type, from: 'a', to: 'b' })],
     { e1: [contract] },
   );
   const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
@@ -169,7 +169,7 @@ describe('строка списка: подпись, стрелки и теги 
     const { model } = (() => {
       const store = newStore(
         [node('s', 'service'), node('q', 'queue')],
-        [edge('e1', 'async', 's', 'q')],
+        [edge({ id: 'e1', type: 'async', from: 's', to: 'q' })],
         {
           e1: [
             {
@@ -212,7 +212,7 @@ describe('SSD-665: ключ строки уникален, синтетичес�
   const keysOf = (records: unknown[], edgeId = 'e1') => {
     const store = newStore(
       [node('a', 'client'), node('b', 'service')],
-      [edge(edgeId, 'http', 'a', 'b')],
+      [edge({ id: edgeId, type: 'http', from: 'a', to: 'b' })],
       { [edgeId]: records as Contract[] },
     );
     const model = buildListModel(createContractsSliceSnapshot(store, { kind: 'edge', edgeId })())!;
@@ -258,7 +258,7 @@ describe('SSD-668: два контракта связи с одним насто
   const keysOf = (records: unknown[]) => {
     const store = newStore(
       [node('a', 'client'), node('b', 'service')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: records as Contract[] },
     );
     const model = buildListModel(
@@ -311,7 +311,7 @@ describe('срез выборки: мемоизация', () => {
   it('до ready контракты и группы - null, концы есть', () => {
     const store = newStore(
       [node('a', 'service'), node('b', 'service')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       'loading',
     );
     const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
@@ -493,7 +493,10 @@ describe('repeated id of a queue message: each row is its own record (SSD-820)',
   const listOf = (e1: Contract[], selection: 'edge' | 'chain' = 'edge', e2: Contract[] = []) => {
     const store = newStore(
       [node('s', 'service'), node('q', 'queue'), node('b', 'service')],
-      [edge('e1', 'async', 's', 'q'), edge('e2', 'async', 'q', 'b')],
+      [
+        edge({ id: 'e1', type: 'async', from: 's', to: 'q' }),
+        edge({ id: 'e2', type: 'async', from: 'q', to: 'b' }),
+      ],
       { e1, e2 },
     );
     const sel =

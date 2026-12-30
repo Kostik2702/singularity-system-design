@@ -80,9 +80,9 @@ async function open(
       node('s3', 'service', 'Audit'),
     ],
     [
-      edge('e1', 'async', 's1', 'q'),
-      edge('e2', 'async', 'q', 's2'),
-      edge('e3', 'async', 'q', 's3'),
+      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      edge({ id: 'e3', type: 'async', from: 'q', to: 's3' }),
     ],
     { e1: [message('m1', own)], e2: copies === 2 ? [message('m2', own)] : [], e3: third },
   );

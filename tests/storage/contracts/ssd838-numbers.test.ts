@@ -809,7 +809,7 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
         q3: [m('m3', 'Fresh words')],
       }),
     );
-    const group = queueGroupOf(schema, w.doc(), 'q3', 'm3')!;
+    const group = queueGroupOf(schema, w.doc(), { edgeId: 'q3', contractId: 'm3' })!;
 
     expect([group.copies.length, group.hasConflict]).toEqual([3, false]);
     const names = new Map(schema.nodes.map((node) => [node.id, node.name] as const));
@@ -829,7 +829,7 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
     );
 
     await w.enter();
-    const group = queueGroupOf(w.store().schema, w.doc(), 'q1', 'm1')!;
+    const group = queueGroupOf(w.store().schema, w.doc(), { edgeId: 'q1', contractId: 'm1' })!;
 
     expect([group.copies.length, group.hasConflict]).toEqual([1, true]);
   });

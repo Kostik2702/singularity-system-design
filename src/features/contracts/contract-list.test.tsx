@@ -17,7 +17,10 @@ function store(first: string, second: string) {
       node('q', 'queue', 'events'),
       node('s2', 'service', 'Billing'),
     ],
-    [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+    [
+      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+    ],
     { e1: [message('m1', 'forward', first)], e2: [message('m2', 'backward', second)] },
   );
 }

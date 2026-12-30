@@ -192,8 +192,8 @@ describe('SSD-802 S-21: места нет в списке', () => {
   const payload = [row('p', 'A'), row('p', 'B')];
   const start = () =>
     storeOf({
-      out: [msg('m1', 'Order', 'forward', { payload })],
-      in: [msg('m2', 'Order', 'forward', { payload })],
+      out: [msg({ id: 'm1', name: 'Order', direction: 'forward', extra: { payload } })],
+      in: [msg({ id: 'm2', name: 'Order', direction: 'forward', extra: { payload } })],
     }).store;
   const a = { edgeId: 'in', contractId: 'm2' };
   const path: ContractPath = ['payload'];

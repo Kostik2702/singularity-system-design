@@ -115,7 +115,7 @@ export function affectedRoots(
     return [own];
   }
 
-  const group = queueGroupOf(graph, plain(doc) as ContractsFile, edgeId, contractId);
+  const group = queueGroupOf(graph, plain(doc) as ContractsFile, { edgeId, contractId });
 
   if (group === null || group.copies.length < 2) {
     return [own];

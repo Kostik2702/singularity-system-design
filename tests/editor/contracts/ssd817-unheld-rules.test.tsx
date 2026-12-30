@@ -102,7 +102,7 @@ describe('FR-10: the contracts view shows neither the diagram list nor the palet
 function screenWith(contracts: Contract[], type = 'http') {
   const store = newStore(
     [node('web', 'client', 'Web App'), node('api', 'service', 'API')],
-    [edge('e1', type, 'web', 'api')],
+    [edge({ id: 'e1', type, from: 'web', to: 'api' })],
     { e1: contracts },
   );
 

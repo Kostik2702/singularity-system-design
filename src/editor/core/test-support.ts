@@ -51,12 +51,19 @@ function edge(id: string, type: string, { from, to, count }: FixtureEdgeEnds): S
 }
 
 export const field = (id: string, name = id) => ({ id, name, type: 'string' });
-export const msg = (
-  id: string,
-  name: string,
-  direction: string,
-  extra: Record<string, unknown> = {},
-): Contract => ({ id, form: EDGE_TYPE.async, name, direction, ...extra }) as Contract;
+
+/** A queue message of a fixture; `extra` is what else its record holds. */
+interface FixtureMessage {
+  id: string;
+  name: string;
+  direction: string;
+  extra?: Record<string, unknown>;
+}
+
+export function msg({ id, name, direction, extra = {} }: FixtureMessage): Contract {
+  return { id, form: EDGE_TYPE.async, name, direction, ...extra } as Contract;
+}
+
 export const http = (id: string, extra: Record<string, unknown> = {}): Contract =>
   ({ id, form: EDGE_TYPE.http, method: HTTP_METHOD.GET, path: '/x', ...extra }) as Contract;
 
@@ -98,16 +105,33 @@ export function contractsDoc(): ContractsFile {
   return {
     ...emptyContractsFile('sch_1'),
     edges: {
-      out: [msg('a', 'OrderCreated', MESSAGE_DIRECTION.forward, { channel: 'orders', ...shared })],
+      out: [
+        msg({
+          id: 'a',
+          name: 'OrderCreated',
+          direction: MESSAGE_DIRECTION.forward,
+          extra: { channel: 'orders', ...shared },
+        }),
+      ],
       in: [
-        msg('b', 'OrderCreated', MESSAGE_DIRECTION.forward, {
-          channel: 'orders',
-          responsibility: { to: 'billing' },
-          ...shared,
+        msg({
+          id: 'b',
+          name: 'OrderCreated',
+          direction: MESSAGE_DIRECTION.forward,
+          extra: {
+            channel: 'orders',
+            responsibility: { to: 'billing' },
+            ...shared,
+          },
         }),
       ],
       elsewhere: [
-        msg('x', 'OrderCreated', MESSAGE_DIRECTION.forward, { channel: 'audit', ...shared }),
+        msg({
+          id: 'x',
+          name: 'OrderCreated',
+          direction: MESSAGE_DIRECTION.forward,
+          extra: { channel: 'audit', ...shared },
+        }),
       ],
       web: [http('h1', { title: 'List' }), http('h2', { title: 'Get' })],
     },

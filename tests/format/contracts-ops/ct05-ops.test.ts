@@ -440,9 +440,9 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
     ]);
     expect(main.hasConflict).toBe(true);
     expect(groups.every((g) => g.hasConflict)).toBe(true);
-    expect(usageCount(qg, doc, 'e2', 'm2')).toBe(3);
-    expect(usageCount(qg, doc, 'e4', 'm4')).toBe(1);
-    expect(usageCount(qg, doc, 'e2', 'h0')).toBe(0);
+    expect(usageCount(qg, doc, { edgeId: 'e2', contractId: 'm2' })).toBe(3);
+    expect(usageCount(qg, doc, { edgeId: 'e4', contractId: 'm4' })).toBe(1);
+    expect(usageCount(qg, doc, { edgeId: 'e2', contractId: 'h0' })).toBe(0);
     expect(queueMessages(qg, doc, 'Q2').flatMap((g) => g.copies.map((c) => c.contractId))).toEqual([
       'm5',
     ]);
@@ -467,7 +467,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
 
     expect(byId(next, 'e4', 'm4')['description']).toBe('DIFFERENT');
     expect(byId(next, 'o1', 'm5')['description']).toBe('Order created');
-    expect(usageCount(qg, next, 'e1', 'm1')).toBe(3);
+    expect(usageCount(qg, next, { edgeId: 'e1', contractId: 'm1' })).toBe(3);
   });
   it('C5b own keys stay own: id/form/direction/responsibility', () => {
     const doc = groupDoc();
@@ -610,7 +610,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
 
     expect(next.edges['e3']).toBeUndefined();
     expect(byId(next, 'e2', 'm2')).toEqual(byId(doc, 'e2', 'm2'));
-    expect(usageCount(qg, next, 'e2', 'm2')).toBe(2);
+    expect(usageCount(qg, next, { edgeId: 'e2', contractId: 'm2' })).toBe(2);
     const r = run(removeContract, doc, qg, { edgeId: 'e2', contractId: 'm2' });
 
     expect(list(r.next, 'e2').map((c) => c['id'])).toEqual(['h0']);
@@ -634,7 +634,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
     expect(j['payload']).toEqual(shared.payload);
     expect(j['responsibility']).toEqual({ to: 'mine' });
     expect(j['direction']).toBe('forward');
-    expect(usageCount(qg, r.next, 'e2', 'm2')).toBe(2);
+    expect(usageCount(qg, r.next, { edgeId: 'e2', contractId: 'm2' })).toBe(2);
     const r2 = run(joinQueueMessage, doc, qg, { edgeId: 'e3', contractId: 'm3' });
 
     expect(r2.next).toBe(doc); // no write at all
@@ -654,7 +654,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
     expect(a['responsibility']).toBeUndefined();
     expect(a['payload']).toEqual(shared.payload);
     expect(a['x-unknown']).toEqual(shared['x-unknown']);
-    expect(usageCount(qg, r.next, 'e4', 'n1')).toBe(4);
+    expect(usageCount(qg, r.next, { edgeId: 'e4', contractId: 'n1' })).toBe(4);
   });
 });
 
@@ -958,8 +958,8 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
       queueNameSuffix: 'Copy',
     });
     expect(byId(r.next, 'pq', 'dq')['name']).toBe('EvtCopy');
-    expect(usageCount(og, r.next, 'pq', 'dq')).toBe(1);
-    expect(usageCount(og, r.next, 'pq', 'q1')).toBe(2);
+    expect(usageCount(og, r.next, { edgeId: 'pq', contractId: 'dq' })).toBe(1);
+    expect(usageCount(og, r.next, { edgeId: 'pq', contractId: 'q1' })).toBe(2);
     rejects(
       duplicateContract,
       d,

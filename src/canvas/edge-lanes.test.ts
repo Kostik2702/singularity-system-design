@@ -107,7 +107,9 @@ function groupLines(b: Point, count: number, reversedAt: number[] = []) {
   return Array.from({ length: count }, (_, index) => {
     const reversed = reversedAt.includes(index);
     const { source, target } = reversed ? anchors(b, A) : anchors(A, b);
-    const drawn = lanePath(source, target, lane(index, count, reversed), EDGE_CORNER_RADIUS);
+    const drawn = lanePath({ source, target }, lane(index, count, reversed), {
+      cornerRadius: EDGE_CORNER_RADIUS,
+    });
 
     return { isReversed: reversed, drawn, source, target };
   });
@@ -163,7 +165,9 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
   it('moves the first stretch of a line by one grid step per lane, centred on the handle, and keeps its legs right-angled', () => {
     const { source, target } = anchors(A, { x: 360, y: 120 });
     const ys = [0, 1, 2, 3].map((index) => {
-      const drawn = lanePath(source, target, lane(index, 4), EDGE_CORNER_RADIUS)!;
+      const drawn = lanePath({ source, target }, lane(index, 4), {
+        cornerRadius: EDGE_CORNER_RADIUS,
+      })!;
       const pts = drawn.points;
 
       for (let i = 1; i < pts.length; i++) {
@@ -178,7 +182,7 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
 
   it('keeps the middle line of an odd group on the line the edge had alone, byte for byte (no path of its own)', () => {
     const { source, target } = anchors(A, { x: 360, y: 120 });
-    const drawn = lanePath(source, target, lane(1, 3), EDGE_CORNER_RADIUS)!;
+    const drawn = lanePath({ source, target }, lane(1, 3), { cornerRadius: EDGE_CORNER_RADIUS })!;
 
     expect(drawn.path).toBeNull();
     expect(drawn.points).toEqual(smoothStepCorners(source, target));
@@ -238,7 +242,7 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
     // the gap between the handles is 40 px, so each leg next to a handle is 20 px: less than the 24 px
     // the outer line of five is moved
     const { source, target } = anchors(A, { x: NODE_WIDTH + 52, y: 48 });
-    const drawn = lanePath(source, target, lane(0, 5), EDGE_CORNER_RADIUS);
+    const drawn = lanePath({ source, target }, lane(0, 5), { cornerRadius: EDGE_CORNER_RADIUS });
 
     expect(drawn.path).toBeNull();
     expect(drawn.points).toEqual(smoothStepCorners(source, target));
@@ -248,7 +252,9 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
     const { source, target } = anchors(A, { x: 360, y: 120 });
 
     for (const index of [0, 6]) {
-      const drawn = lanePath(source, target, lane(index, 7), EDGE_CORNER_RADIUS)!;
+      const drawn = lanePath({ source, target }, lane(index, 7), {
+        cornerRadius: EDGE_CORNER_RADIUS,
+      })!;
 
       expect(Math.abs(drawn.points[0]!.y - source.y)).toBeLessThan(NODE_HEIGHT / 2);
     }
@@ -302,8 +308,10 @@ describe('lanePath: the names are put apart by their measured heights (SSD-355)'
       : Array.from({ length: heights.length }, (_, index) => {
           const { source, target } = anchors(A, b);
 
-          return lanePath(source, target, lane(index, heights.length), EDGE_CORNER_RADIUS, heights)
-            .labelY;
+          return lanePath({ source, target }, lane(index, heights.length), {
+            cornerRadius: EDGE_CORNER_RADIUS,
+            heights,
+          }).labelY;
         });
 
   it.each(PLACES.map((b) => [JSON.stringify(b), b] as const))(

@@ -109,15 +109,19 @@ async function markdown(store: EditorStore, lang: Lang = 'ru') {
 }
 
 const pair = (kind: string, contracts: Raw[], a = 'A', b = 'B') =>
-  newStore([node('a', 'service', a), node('b', 'service', b)], [edge('e1', kind, 'a', 'b')], {
-    e1: contracts as unknown as Contract[],
-  });
+  newStore(
+    [node('a', 'service', a), node('b', 'service', b)],
+    [edge({ id: 'e1', type: kind, from: 'a', to: 'b' })],
+    {
+      e1: contracts as unknown as Contract[],
+    },
+  );
 
 const queueEdges = [
-  edge('e1', 'async', 's1', 'q'),
-  edge('e2', 'async', 'q', 's2'),
-  edge('e3', 'async', 'q', 's3'),
-  edge('e4', 'async', 's1', 'q'), // параллельна e1
+  edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+  edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+  edge({ id: 'e3', type: 'async', from: 'q', to: 's3' }),
+  edge({ id: 'e4', type: 'async', from: 's1', to: 'q' }), // параллельна e1
 ];
 const queueStore = (contracts: Record<string, Raw[]>, edges: SchemaEdge[] = queueEdges) =>
   newStore(
@@ -270,9 +274,13 @@ describe('S-5, S-6: стрелка пути', () => {
   });
 
   it('S-6 петля WebSocket', async () => {
-    const store = newStore([node('c', 'service', 'Chat')], [edge('e1', 'websocket', 'c', 'c')], {
-      e1: [{ id: 'w', form: 'websocket' } as unknown as Contract],
-    });
+    const store = newStore(
+      [node('c', 'service', 'Chat')],
+      [edge({ id: 'e1', type: 'websocket', from: 'c', to: 'c' })],
+      {
+        e1: [{ id: 'w', form: 'websocket' } as unknown as Contract],
+      },
+    );
 
     show(store, 'e1');
     await rowsNow();
@@ -283,7 +291,10 @@ describe('S-5, S-6: стрелка пути', () => {
     const both = { e1: [msg('m1', 'Paid')], e2: [msg('m2', 'Paid')] };
 
     for (const kind of ['async', 'websocket']) {
-      const edges = [edge('e1', kind, 's1', 'q'), edge('e2', kind, 'q', 's2')];
+      const edges = [
+        edge({ id: 'e1', type: kind, from: 's1', to: 'q' }),
+        edge({ id: 'e2', type: kind, from: 'q', to: 's2' }),
+      ];
 
       show(queueStore(both, edges), { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] });
       await rowsNow();
@@ -358,7 +369,9 @@ describe('S-9, S-10: число связей, а не записей', () => {
 
     show(store, 'e1');
     await openEditor(user, 't');
-    expect(usageCount(store.getState().schema, docOf(store), 'e1', 't')).toBe(links);
+    expect(
+      usageCount(store.getState().schema, docOf(store), { edgeId: 'e1', contractId: 't' }),
+    ).toBe(links);
     const hints = screen.queryAllByText(/^Изменится на всех/).map((h) => h.textContent);
 
     if (links === 1) {
@@ -384,7 +397,7 @@ describe('S-9, S-10: число связей, а не записей', () => {
       Object.fromEntries(
         ids.map((id, i) => [id, i === 0 ? [paid('t'), paid('b', READ)] : [paid('c')]]),
       ),
-      ids.map((id) => edge(id, 'async', 's1', 'q')),
+      ids.map((id) => edge({ id, type: 'async', from: 's1', to: 'q' })),
     );
 
     show(store, 'e1', lang);
@@ -673,8 +686,8 @@ function random(seed: number) {
 
 const EDGES = [
   ...queueEdges,
-  { ...edge('e5', 'http', 's2', 'q') }, // тип связи не важен
-  { ...edge('e6', 'async', 's1', 's2') }, // не связь очереди
+  { ...edge({ id: 'e5', type: 'http', from: 's2', to: 'q' }) }, // тип связи не важен
+  { ...edge({ id: 'e6', type: 'async', from: 's1', to: 's2' }) }, // не связь очереди
 ].map((e) => ({ ...e, name: `NAME-${e.id}` }));
 
 interface Place {
@@ -778,9 +791,10 @@ describe('случайная сверка числа связей', () => {
       const group = groupOf(edges, edges['e1']![0] as Raw);
       const links = linksIn(group).size;
 
-      expect(usageCount(store.getState().schema, docOf(store), 'e1', 't'), `seed ${seed}`).toBe(
-        links,
-      );
+      expect(
+        usageCount(store.getState().schema, docOf(store), { edgeId: 'e1', contractId: 't' }),
+        `seed ${seed}`,
+      ).toBe(links);
       seen.set(links, (seen.get(links) ?? 0) + 1);
 
       if (group.length > links) {

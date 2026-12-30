@@ -27,7 +27,7 @@ export function useSheetElements(t: TFunction, { schema, selection, dragged }: D
     });
   }, []);
   const nodes = useMemo(
-    () => flowNodes(schema, new Set(selection.nodes), dragged, renewed),
+    () => flowNodes(schema, new Set(selection.nodes), { dragged, renewed }),
     [flowNodes, schema, selection, dragged, renewed],
   );
   const edges = useMemo(

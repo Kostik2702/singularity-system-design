@@ -123,7 +123,7 @@ const webStore = (extra: Raw, more: Contract[] = []) => {
 const formStore = (type: string, contract: Raw) => {
   const [nodes] = webApi();
 
-  return newStore([...nodes], [edge('e1', type, 'web', 'api')], {
+  return newStore([...nodes], [edge({ id: 'e1', type, from: 'web', to: 'api' })], {
     e1: [{ id: 'c1', ...contract } as unknown as Contract],
   });
 };
@@ -137,9 +137,9 @@ const queueStore = (edges: Record<string, unknown[]>) =>
       node('s3', 'service', 'Stock'),
     ],
     [
-      edge('e1', 'async', 's1', 'q'),
-      edge('e2', 'async', 'q', 's2'),
-      edge('e3', 'async', 'q', 's3'),
+      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      edge({ id: 'e3', type: 'async', from: 'q', to: 's3' }),
     ],
     edges as Record<string, Contract[]>,
   );

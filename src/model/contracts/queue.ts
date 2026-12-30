@@ -1,3 +1,4 @@
+import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type {
   QueueBucket,
@@ -148,9 +149,9 @@ export function groupOfRecord(
 export function queueGroupOf(
   schema: SchemaGraph,
   contracts: ContractsFile,
-  edgeId: string,
-  contractId: string,
+  ref: EdgeContractRef,
 ): QueueMessageGroup | null {
+  const { edgeId, contractId } = ref;
   const edge = schema.edges.find((candidate) => candidate.id === edgeId);
 
   if (edge === undefined) {
@@ -185,10 +186,9 @@ export function queueGroupOf(
 export function usageCount(
   schema: SchemaGraph,
   contracts: ContractsFile,
-  edgeId: string,
-  contractId: string,
+  ref: EdgeContractRef,
 ): number {
-  const group = queueGroupOf(schema, contracts, edgeId, contractId);
+  const group = queueGroupOf(schema, contracts, ref);
 
   return group === null ? 0 : linkCount(group.copies);
 }

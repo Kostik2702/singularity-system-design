@@ -49,8 +49,15 @@ function joinable(): ContractsFile {
   return {
     ...emptyContractsFile('sch_1'),
     edges: {
-      out: [msg('a', 'M', 'forward', { channel: 'c', title: 'T', payload: [field('p1')] })],
-      in: [msg('b', 'M', 'forward', { channel: 'c' })],
+      out: [
+        msg({
+          id: 'a',
+          name: 'M',
+          direction: 'forward',
+          extra: { channel: 'c', title: 'T', payload: [field('p1')] },
+        }),
+      ],
+      in: [msg({ id: 'b', name: 'M', direction: 'forward', extra: { channel: 'c' } })],
       web: [http('h1', { title: 'List' }), http('h2', { title: 'Get' })],
     },
   };

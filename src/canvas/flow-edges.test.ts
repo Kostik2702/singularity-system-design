@@ -359,7 +359,9 @@ describe('nearestSides', () => {
     const [rest] = toFlowEdges(schema, none);
 
     expect([rest?.sourceHandle, rest?.targetHandle]).toEqual(['right', 'left']);
-    const [dragged] = toFlowEdges(schema, none, new Map([['n_ext', { x: 0, y: 240 }]]));
+    const [dragged] = toFlowEdges(schema, none, {
+      dragged: new Map([['n_ext', { x: 0, y: 240 }]]),
+    });
 
     expect([dragged?.sourceHandle, dragged?.targetHandle]).toEqual(['bottom', 'top']);
   });

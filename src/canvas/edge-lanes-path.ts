@@ -1,5 +1,5 @@
-import type { EdgeLane, EdgeLanePath } from '@/common/types/canvas/edge-lanes';
-import type { OrthogonalPath, PathAnchor } from '@/common/types/canvas/edge-path';
+import type { EdgeLane, EdgeLanePath, LaneDrawing } from '@/common/types/canvas/edge-lanes';
+import type { LineEnds, OrthogonalPath } from '@/common/types/canvas/edge-path';
 import type { Point } from '@/common/types/canvas/point';
 import { middle, parallelPath } from './edge-path';
 import { NODE_HEIGHT, SNAP_STEP, SPACING_STEP } from './metrics';
@@ -127,13 +127,9 @@ function hasKeptHeadings(moved: readonly Point[], headings: readonly Point[]): b
  * A line that cannot be moved keeps the place it has alone. Every edge of the pair places the names of all
  * lanes the same way, so they do not depend on which edge is asked. See docs/code/canvas-lines.md.
  */
-export function lanePath(
-  source: PathAnchor,
-  target: PathAnchor,
-  lane: EdgeLane,
-  cornerRadius: number,
-  heights: readonly number[] = [],
-): EdgeLanePath {
+export function lanePath(ends: LineEnds, lane: EdgeLane, drawing: LaneDrawing): EdgeLanePath {
+  const { source, target } = ends;
+  const { cornerRadius, heights = [] } = drawing;
   const base = smoothStepCorners(source, target);
   const shift = laneShift(lane);
   const moved = shift === 0 ? null : offsetPolyline(base, shift);

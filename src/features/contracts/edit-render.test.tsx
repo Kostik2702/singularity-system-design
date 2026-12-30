@@ -109,7 +109,7 @@ async function openBig(extra = 3) {
   const user = userEvent.setup();
   const store = newStore(
     [node('a', 'client', 'A'), node('b', 'service', 'B')],
-    [edge('e1', 'http', 'a', 'b')],
+    [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
     {
       e1: [
         bigContract('c_big', ROWS),
@@ -251,7 +251,7 @@ describe('деталь не строит список (NFR-06)', () => {
     const user = userEvent.setup();
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [bigContract('c_big', 5), http('c_2', { title: 'second' })] },
     );
 

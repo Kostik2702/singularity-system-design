@@ -209,7 +209,10 @@ describe('across the border of the view (G-4)', () => {
   it('a chain selection is guarded the same way', async () => {
     const store = newStore(
       [node('a', 'client', 'A'), node('q', 'queue', 'Q'), node('b', 'service', 'B')],
-      [edge('e1', 'async', 'a', 'q'), edge('e2', 'async', 'q', 'b')],
+      [
+        edge({ id: 'e1', type: 'async', from: 'a', to: 'q' }),
+        edge({ id: 'e2', type: 'async', from: 'q', to: 'b' }),
+      ],
       {},
     );
 

@@ -13,7 +13,7 @@ const nodes = [node('a', 'client', 'Web App'), node('b', 'service', 'API')];
 async function openDetail(contract: Contract, type = 'http') {
   const user = userEvent.setup();
 
-  mount(newStore(nodes, [edge('e1', type, 'a', 'b')], { e1: [contract] }), {
+  mount(newStore(nodes, [edge({ id: 'e1', type, from: 'a', to: 'b' })], { e1: [contract] }), {
     kind: 'edge',
     edgeId: 'e1',
   });

@@ -72,12 +72,12 @@ function dispatchSchema(
 
   const { history, now } = context;
 
-  history.record(
-    { schema: packedChange(undoPatches, redoPatches) },
-    mergePolicy(command, options),
-    now(),
-    scopeOf(command, []),
-  );
+  history.record({
+    patches: { schema: packedChange(undoPatches, redoPatches) },
+    merge: mergePolicy(command, options),
+    time: now(),
+    scope: scopeOf(command, []),
+  });
   publish(context, { schema: next });
 
   return { ok: true };
@@ -123,7 +123,7 @@ function dispatchContract(
 
   const { history, now } = context;
 
-  history.record(parts, mergePolicy(command, options), now(), scope);
+  history.record({ patches: parts, merge: mergePolicy(command, options), time: now(), scope });
   const changed: ChangedDocuments = {};
 
   if (redoSchema.length > 0) {
@@ -181,7 +181,7 @@ function dispatchLinked(context: EditorStoreContext, command: LinkedCommand): Di
 
   const { history, now } = context;
 
-  history.record(parts, null, now(), scopeOf(command, redoDoc));
+  history.record({ patches: parts, merge: null, time: now(), scope: scopeOf(command, redoDoc) });
   const changed: ChangedDocuments = {};
 
   if (parts.schema !== undefined) {

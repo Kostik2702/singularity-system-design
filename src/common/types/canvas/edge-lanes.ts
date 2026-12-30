@@ -42,3 +42,9 @@ export interface EdgeLanePath {
   labelX: number;
   labelY: number;
 }
+
+/** How the line of a lane is drawn; `heights` of the names of the lanes spread them apart. */
+export interface LaneDrawing {
+  cornerRadius: number;
+  heights?: readonly number[];
+}

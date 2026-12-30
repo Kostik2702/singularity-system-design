@@ -12,6 +12,7 @@ import type {
 } from '@/common/types/canvas/flow-edges';
 import type { FacingSides } from '@/common/types/canvas/geometry';
 import type { Point } from '@/common/types/canvas/point';
+import type { FlowConversionSettings } from '@/common/types/canvas/flow-conversion';
 import type { SpokenNames } from '@/common/types/canvas/spoken-names';
 import type { SchemaEdge, SchemaFile } from '@/common/types/model/schema/schema';
 import { EDGE_LINE } from '@/common/constants/model/edge-line';
@@ -247,7 +248,7 @@ function buildFlowEdge(
     markerStart: arrows === EDGE_ARROWS.both ? marker : undefined,
     // the name is drawn by `EdgeLabel`, not inside the edge; the library's own text is English and spells out ids.
     // Spoken: the kind of object, its own name (not the type's, which is no name), and the two ends.
-    ariaLabel: spokenEdge(edge, sourceName, targetName, spoken),
+    ariaLabel: spokenEdge(edge, { source: sourceName, target: targetName }, spoken),
     domAttributes: attributes,
   };
 }
@@ -256,8 +257,7 @@ function buildFlowEdge(
 export function toFlowEdges(
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,
-  dragged: ReadonlyMap<string, Point> = NO_DRAG,
-  spoken: SpokenNames = currentLanguage,
+  { dragged = NO_DRAG, spoken = currentLanguage }: FlowConversionSettings = {},
 ): SchemaFlowEdge[] {
   return createFlowEdges(spoken)(schema, selectedIds, dragged);
 }

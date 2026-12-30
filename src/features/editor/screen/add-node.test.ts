@@ -35,7 +35,7 @@ describe('addNodeCommand', () => {
 
   it('centres an ordinary node by its height 64, named by its type', () => {
     // x: 500 - 92 = 408 = 34 * 12; y: 500 - 32 = 468 = 39 * 12
-    const args = addedAt(addNodeCommand(emptySchema(), center, 'service'));
+    const args = addedAt(addNodeCommand(emptySchema(), { center, typeKey: 'service' }));
 
     expect(args).toMatchObject({ type: 'service', name: 'Service', position: { x: 408, y: 468 } });
     expect(args.id).toMatch(/^n_[a-z0-9]{8}$/);
@@ -43,7 +43,7 @@ describe('addNodeCommand', () => {
 
   it('centres a note by its height 88', () => {
     // x: 408; y: 500 - 44 = 456 = 38 * 12
-    expect(addedAt(addNodeCommand(emptySchema(), center, 'note')).position).toEqual({
+    expect(addedAt(addNodeCommand(emptySchema(), { center, typeKey: 'note' })).position).toEqual({
       x: 408,
       y: 456,
     });
@@ -53,12 +53,15 @@ describe('addNodeCommand', () => {
     // the node is 64 high: the first shift of 24 that clears it in y is 3 steps (72)
     const schema = emptySchema({ n1: { x: 408, y: 456 } });
 
-    expect(addedAt(addNodeCommand(schema, center, 'note')).position).toEqual({ x: 480, y: 528 });
+    expect(addedAt(addNodeCommand(schema, { center, typeKey: 'note' })).position).toEqual({
+      x: 480,
+      y: 528,
+    });
   });
 
   it('moves off a node that is only partly under the new one, not just off the same corner', () => {
     const schema = emptySchema({ n1: { x: 420, y: 470 } });
-    const position = addedAt(addNodeCommand(schema, center, 'service')).position;
+    const position = addedAt(addNodeCommand(schema, { center, typeKey: 'service' })).position;
 
     expect(position).toEqual({ x: 408 + 72, y: 468 + 72 });
   });
@@ -66,12 +69,15 @@ describe('addNodeCommand', () => {
   it('keeps moving while the next place is covered too', () => {
     const schema = emptySchema({ n1: { x: 408, y: 456 }, n2: { x: 432, y: 480 } });
 
-    expect(addedAt(addNodeCommand(schema, center, 'note')).position).toEqual({ x: 504, y: 552 });
+    expect(addedAt(addNodeCommand(schema, { center, typeKey: 'note' })).position).toEqual({
+      x: 504,
+      y: 552,
+    });
   });
 
   it('puts the node at the corner `cornerAt` gives for the centre and the type', () => {
     const cornerAt = vi.fn(() => ({ x: 60, y: 24 }));
-    const args = addedAt(addNodeCommand(emptySchema(), center, 'note', cornerAt));
+    const args = addedAt(addNodeCommand(emptySchema(), { center, typeKey: 'note' }, { cornerAt }));
 
     expect(cornerAt).toHaveBeenCalledExactlyOnceWith(center, 'note');
     expect(args.position).toEqual({ x: 60, y: 24 });
@@ -80,7 +86,7 @@ describe('addNodeCommand', () => {
   it('shifts the centre, not the corner, off an occupied place, so that `cornerAt` has its say again', () => {
     const cornerAt = vi.fn((c: { x: number; y: number }) => ({ x: c.x, y: c.y }));
     const schema = emptySchema({ n1: { x: 500, y: 500 } });
-    const args = addedAt(addNodeCommand(schema, center, 'service', cornerAt));
+    const args = addedAt(addNodeCommand(schema, { center, typeKey: 'service' }, { cornerAt }));
 
     expect(cornerAt.mock.calls.map(([c]) => c)).toEqual([
       { x: 500, y: 500 },
@@ -94,7 +100,7 @@ describe('addNodeCommand', () => {
   it('gives up shifting when the corner cannot move on (the edge of the view)', () => {
     const schema = emptySchema({ n1: { x: 60, y: 24 } });
     const cornerAt = vi.fn(() => ({ x: 60, y: 24 }));
-    const args = addedAt(addNodeCommand(schema, center, 'service', cornerAt));
+    const args = addedAt(addNodeCommand(schema, { center, typeKey: 'service' }, { cornerAt }));
 
     // one step of 24 towards the origin, past the only node: never on its very corner
     expect(args.position).toEqual({ x: 36, y: 0 });
@@ -111,7 +117,9 @@ describe('addNodeCommand', () => {
     const seen = new Set<string>();
 
     for (let i = 0; i < 6; i++) {
-      const args = addedAt(addNodeCommand(schema, { x: 0, y: 0 }, 'service', cornerAt));
+      const args = addedAt(
+        addNodeCommand(schema, { center: { x: 0, y: 0 }, typeKey: 'service' }, { cornerAt }),
+      );
 
       schema.nodes.push({ id: `n${i}`, type: 'service', name: 'x' });
       schema.layout.nodes[`n${i}`] = args.position;
@@ -122,15 +130,15 @@ describe('addNodeCommand', () => {
   });
 
   it('gives every node its own id', () => {
-    const first = addedAt(addNodeCommand(emptySchema(), center, 'service'));
-    const second = addedAt(addNodeCommand(emptySchema(), center, 'service'));
+    const first = addedAt(addNodeCommand(emptySchema(), { center, typeKey: 'service' }));
+    const second = addedAt(addNodeCommand(emptySchema(), { center, typeKey: 'service' }));
 
     expect(first.id).not.toBe(second.id);
   });
 
   it('adds nothing for a type that is not in the registry', () => {
-    expect(addNodeCommand(emptySchema(), center, 'no-such-type')).toBeNull();
-    expect(addNodeCommand(emptySchema(), center, '')).toBeNull();
+    expect(addNodeCommand(emptySchema(), { center, typeKey: 'no-such-type' })).toBeNull();
+    expect(addNodeCommand(emptySchema(), { center, typeKey: '' })).toBeNull();
   });
 
   describe('with the visible part of the sheet: rows from left to right', () => {
@@ -155,7 +163,7 @@ describe('addNodeCommand', () => {
       };
       const mid = { x: view.right / 2, y: view.bottom / 2 };
       const cornerAt = (c: { x: number; y: number }, typeKey: string) =>
-        keepClear(c, typeKey, view, stamp);
+        keepClear(c, typeKey, { view, stamp });
 
       return { view, stamp, mid, cornerAt };
     };
@@ -170,7 +178,11 @@ describe('addNodeCommand', () => {
 
       for (let i = 0; i < times; i++) {
         const { position } = addedAt(
-          addNodeCommand(schema, env.mid, typeKey, env.cornerAt, env.view),
+          addNodeCommand(
+            schema,
+            { center: env.mid, typeKey },
+            { cornerAt: env.cornerAt, view: env.view },
+          ),
         );
         const id = `r${schema.nodes.length}`;
 
@@ -295,7 +307,9 @@ describe('addNodeCommand', () => {
     it('without a stamp or a roomy view, falls back to the diagonal for a view too small for a node', () => {
       const view: SheetRect = { left: 0, top: 0, right: 100, bottom: 50 };
       const cornerAt = vi.fn(() => ({ x: 60, y: 24 }));
-      const args = addedAt(addNodeCommand(emptySchema(), center, 'service', cornerAt, view));
+      const args = addedAt(
+        addNodeCommand(emptySchema(), { center, typeKey: 'service' }, { cornerAt, view }),
+      );
 
       expect(args.position).toEqual({ x: 60, y: 24 });
     });
@@ -317,9 +331,15 @@ describe('addNodeCommand at the limit of the sheet', () => {
     [7600, 0],
   ])('two nodes added with the view from %i, %i are inside it and apart', (left, top) => {
     const v = view(left, top);
-    const first = addedAt(addNodeCommand(emptySchema(), centre(v), 'service', undefined, v));
+    const first = addedAt(
+      addNodeCommand(emptySchema(), { center: centre(v), typeKey: 'service' }, { view: v }),
+    );
     const second = addedAt(
-      addNodeCommand(emptySchema({ n1: first.position }), centre(v), 'service', undefined, v),
+      addNodeCommand(
+        emptySchema({ n1: first.position }),
+        { center: centre(v), typeKey: 'service' },
+        { view: v },
+      ),
     );
 
     for (const { x, y } of [first.position, second.position]) {
@@ -361,7 +381,11 @@ describe('sixty Enter in a row at the limit of the sheet, with the stamp', () =>
 
     for (let i = 0; i < 60; i++) {
       const { position } = addedAt(
-        addNodeCommand(schema, mid, 'service', (c, key) => keepClear(c, key, view, stamp), view),
+        addNodeCommand(
+          schema,
+          { center: mid, typeKey: 'service' },
+          { cornerAt: (c, key) => keepClear(c, key, { view, stamp }), view },
+        ),
       );
 
       schema.nodes.push({ id: `n${i}`, type: 'service', name: 'x' });

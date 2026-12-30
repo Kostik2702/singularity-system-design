@@ -49,7 +49,7 @@ export interface RouteGrid extends RouteGridLines {
   /** The least length left from each of `aims` to the goal. */
   rest: number[];
   /** The number of bends to pass. */
-  last: number;
+  bendCount: number;
   /** The heading the line has to enter the target in. */
   arrival: number;
   /** What a move in each direction adds to a vertex. */

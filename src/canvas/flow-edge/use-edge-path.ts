@@ -1,7 +1,7 @@
 import { getSmoothStepPath } from '@xyflow/react';
 import { useMemo, useState } from 'react';
 import type { EdgeLineShape, ShapedEdge } from '@/common/types/canvas/flow-edge';
-import type { PathAnchor } from '@/common/types/canvas/edge-path';
+import type { LineEnds, PathAnchor } from '@/common/types/canvas/edge-path';
 import { parseHeights } from '@/canvas/edge-label-sizes';
 import { lanePath } from '@/canvas/edge-lanes';
 import { orthogonalPath, plainPath } from '@/canvas/edge-path';
@@ -19,6 +19,7 @@ export function useEdgePath(edge: ShapedEdge, { lane, nameHeights }: EdgeLineSha
   const line = useMemo(() => {
     const from: PathAnchor = { x: sourceX, y: sourceY, side: sourcePosition };
     const to: PathAnchor = { x: targetX, y: targetY, side: targetPosition };
+    const ends: LineEnds = { source: from, target: to };
 
     if (bends === undefined || bends.length === 0) {
       const [alone, x, y] = getSmoothStepPath({
@@ -36,20 +37,15 @@ export function useEdgePath(edge: ShapedEdge, { lane, nameHeights }: EdgeLineSha
       }
 
       const heights = parseHeights(nameHeights);
-      const { path, labelX, labelY, points } = lanePath(
-        from,
-        to,
-        lane,
-        EDGE_CORNER_RADIUS,
-        heights,
-      );
+      const drawing = { cornerRadius: EDGE_CORNER_RADIUS, heights };
+      const { path, labelX, labelY, points } = lanePath(ends, lane, drawing);
 
       // the middle lane of an odd group keeps the path the edge would have alone
       return [path ?? alone, labelX, labelY, points] as const;
     }
 
     const draw = isPlain ? plainPath : orthogonalPath;
-    const { path, labelX, labelY, points } = draw(from, to, bends, EDGE_CORNER_RADIUS);
+    const { path, labelX, labelY, points } = draw(ends, bends, EDGE_CORNER_RADIUS);
 
     return [path, labelX, labelY, points] as const;
   }, [

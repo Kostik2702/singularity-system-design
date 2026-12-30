@@ -73,3 +73,18 @@ export interface MessageFix {
   path: ContractPath;
   value: string;
 }
+
+/** What the edit actions of the screen are made from. */
+export interface EditActionsSources {
+  store: EditorStore;
+  slice: ContractsSlice;
+  t: Translate;
+  announce: EditAnnounce;
+  isHistoryHeld?: (() => boolean) | undefined;
+}
+
+/** A contract of a connection of the screen. */
+export interface SliceContractRef {
+  edge: SliceEdge;
+  contractId: string;
+}

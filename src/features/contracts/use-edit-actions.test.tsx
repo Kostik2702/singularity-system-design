@@ -25,18 +25,21 @@ const message = (id: string, description: string): Contract =>
 function setup(e1: Contract[], e2: Contract[]) {
   const store = newStore(
     [node('s1', 'service'), node('q', 'queue'), node('s2', 'service')],
-    [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+    [
+      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+    ],
     { e1, e2 },
   );
   const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
   const announce = vi.fn();
   const { result } = renderHook(() =>
-    useEditActions(
+    useEditActions({
       store,
       slice,
-      (key, options) => `${key}:${String(options?.['count'] ?? '')}`,
+      t: (key, options) => `${key}:${String(options?.['count'] ?? '')}`,
       announce,
-    ),
+    }),
   );
 
   vi.mocked(queueMessages).mockClear();
@@ -65,11 +68,13 @@ describe('SSD-550: размер группы сообщений очереди -
   it('связь без очереди: ни одного вызова', () => {
     const store = newStore(
       [node('s1', 'service'), node('s2', 'service')],
-      [edge('e1', 'http', 's1', 's2')],
+      [edge({ id: 'e1', type: 'http', from: 's1', to: 's2' })],
       { e1: [{ id: 'h1', form: 'http', method: 'GET', path: '/a' } as unknown as Contract] },
     );
     const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
-    const { result } = renderHook(() => useEditActions(store, slice, (k) => k, vi.fn()));
+    const { result } = renderHook(() =>
+      useEditActions({ store, slice, t: (k) => k, announce: vi.fn() }),
+    );
 
     vi.mocked(queueMessages).mockClear();
     result.current.commandsFor('e1', 'h1').set(['description'], 'x');
@@ -121,9 +126,9 @@ describe('SSD-858: размер «до» при смене схемы между
     const store = newStore(
       [node('s1', 'service'), node('q', 'queue'), node('s2', 'service')],
       [
-        edge('e1', 'async', 's1', 'q'),
-        edge('e2', 'async', 'q', 's2'),
-        edge('e3', 'async', 'q', 's2'),
+        edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+        edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+        edge({ id: 'e3', type: 'async', from: 'q', to: 's2' }),
       ],
       { e1: [message('m1', 'A')], e2: [message('m2', 'A')], e3: [message('m3', 'B')] },
     );
@@ -138,12 +143,12 @@ describe('SSD-858: размер «до» при смене схемы между
     const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
     const announce = vi.fn();
     const { result } = renderHook(() =>
-      useEditActions(
+      useEditActions({
         store,
         slice,
-        (key, options) => `${key}:${String(options?.['count'] ?? '')}`,
+        t: (key, options) => `${key}:${String(options?.['count'] ?? '')}`,
         announce,
-      ),
+      }),
     );
 
     if (appears) {

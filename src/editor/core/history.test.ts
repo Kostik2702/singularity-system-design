@@ -24,7 +24,7 @@ function setup(limit = 200) {
 
   return {
     record: (patches: ChangePatches, merge: MergePolicy | null, time: number) =>
-      h.record({ schema: patches }, merge, time, { kind: 'schema' }),
+      h.record({ patches: { schema: patches }, merge, time, scope: { kind: 'schema' } }),
     undo: () => h.undo()?.schema?.undo ?? null,
     redo: () => h.redo()?.schema?.redo ?? null,
     markSaved: () => h.markSaved('schema'),
@@ -411,8 +411,9 @@ describe('history: linked (reversal) entries', () => {
 
     return {
       h,
-      reverse: (time = 0) => h.record(both, null, time, reversal),
-      edit: (time = 0) => h.record({ schema: change(3) }, null, time, plain),
+      reverse: (time = 0) => h.record({ patches: both, merge: null, time, scope: reversal }),
+      edit: (time = 0) =>
+        h.record({ patches: { schema: change(3) }, merge: null, time, scope: plain }),
       saveBoth: () => {
         h.markSaved('schema');
         h.markSaved('contracts');
@@ -535,7 +536,7 @@ describe('history: linked (reversal) entries', () => {
   it('half saved: a step of the schema alone (no contracts records) is never it', () => {
     const { h, edit } = linked();
 
-    h.record({ schema: change(1) }, null, 0, plain);
+    h.record({ patches: { schema: change(1) }, merge: null, time: 0, scope: plain });
     h.markSaved('schema');
     expect(h.hasHalfSavedLink()).toBe(false);
     edit();
@@ -570,9 +571,9 @@ describe('history: linked (reversal) entries', () => {
   it('a reversal (no merge policy) neither takes the entry before it nor is taken by the one after it', () => {
     const h = createHistory({ limit: 200, mergeWindow: WINDOW });
 
-    h.record({ schema: change(1) }, field('x'), 0, plain);
-    h.record(both, null, 1, reversal);
-    h.record({ schema: change(3) }, field('x'), 2, plain);
+    h.record({ patches: { schema: change(1) }, merge: field('x'), time: 0, scope: plain });
+    h.record({ patches: both, merge: null, time: 1, scope: reversal });
+    h.record({ patches: { schema: change(3) }, merge: field('x'), time: 2, scope: plain });
     expect(h.steps('schema')).toBe(3);
     expect(h.steps('contracts')).toBe(1);
   });

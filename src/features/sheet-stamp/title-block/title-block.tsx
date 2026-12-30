@@ -10,7 +10,7 @@ export const STAMP_INSET = 16;
 
 /** The date in the language of the interface; a value that is not a date shows a dash. */
 export function formatModified(iso: string, language: string): string {
-  return formatDate(iso, language, DATE_STYLE.long, '—');
+  return formatDate(iso, { language, dateStyle: DATE_STYLE.long, fallback: '—' });
 }
 
 /** The stamp in the lower right corner of the sheet. */

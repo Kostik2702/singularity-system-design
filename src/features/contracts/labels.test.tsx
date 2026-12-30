@@ -12,7 +12,7 @@ describe('подписи вида контрактов (SSD-815)', () => {
     const user = userEvent.setup();
     const store = newStore(
       [node('s', 'service'), node('d', 'database')],
-      [edge('e1', 'data', 's', 'd')],
+      [edge({ id: 'e1', type: 'data', from: 's', to: 'd' })],
       { e1: [{ id: 'd1', form: 'data', operation: 'read', object: 'orders' } as Contract] },
     );
 
@@ -35,7 +35,7 @@ describe('подписи вида контрактов (SSD-815)', () => {
     const user = userEvent.setup();
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', type, 'a', 'b')],
+      [edge({ id: 'e1', type, from: 'a', to: 'b' })],
       { e1: [{ id: 'w', form: 'websocket', path: '/ws' } as Contract] },
     );
 
@@ -60,7 +60,10 @@ describe('подписи вида контрактов (SSD-815)', () => {
       }) as Contract;
     const store = newStore(
       [node('s1', 'service', 'S1'), node('q', 'queue', 'Q'), node('s2', 'service', 'S2')],
-      [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+      [
+        edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+        edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+      ],
       { e1: [message('m1', 'a')], e2: [message('m2', 'b')] },
     );
 

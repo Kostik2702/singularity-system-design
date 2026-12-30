@@ -13,6 +13,11 @@ export type ConstantFiles = Map<string, Map<string, ConstantMap>>;
 /** Where an import leads: the path of the file, if there is one. */
 export type ResolveImport = (source: string) => Promise<string | undefined>;
 
+export interface ModuleSource {
+  code: string;
+  id: string;
+}
+
 interface ImportedMap {
   name: string;
   entries: ConstantMap;
@@ -41,7 +46,7 @@ export function inlineConstantsPlugin(dir: string): Plugin {
       async handler(code, id) {
         const resolveImport = async (source: string) => (await this.resolve(source, id))?.id;
 
-        return inlineConstants(code, id, files, resolveImport);
+        return inlineConstants({ code, id }, files, resolveImport);
       },
     },
   };
@@ -57,8 +62,7 @@ export function readConstantFiles(dir: string): ConstantFiles {
 
 /** The module with the values written in place, or null when there is nothing to write. */
 export async function inlineConstants(
-  code: string,
-  id: string,
+  { code, id }: ModuleSource,
   files: ConstantFiles,
   resolveImport: ResolveImport,
 ) {

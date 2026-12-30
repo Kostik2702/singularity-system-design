@@ -32,7 +32,11 @@ const resolveColors = async (source: string) => (source === './colors' ? COLORS 
 
 /** The module after the plugin, without its import line; null when the plugin leaves the module alone. */
 async function inlined(body: string, importLine = IMPORT) {
-  const result = await inlineConstants(importLine + body, '/app/src/a.ts', FILES, resolveColors);
+  const result = await inlineConstants(
+    { code: importLine + body, id: '/app/src/a.ts' },
+    FILES,
+    resolveColors,
+  );
 
   return result ? result.code.slice(importLine.length) : null;
 }
@@ -128,7 +132,7 @@ it('counts the places in characters, whatever stands before them', async () => {
 it('gives no source map and adds no line', async () => {
   const code = `${IMPORT}f(COLOR.red);\nf(COLOR.one);\n`;
 
-  const result = await inlineConstants(code, '/app/src/a.ts', FILES, resolveColors);
+  const result = await inlineConstants({ code, id: '/app/src/a.ts' }, FILES, resolveColors);
 
   expect(result?.map).toBeNull();
   expect(result?.code.split('\n')).toHaveLength(code.split('\n').length);

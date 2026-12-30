@@ -1,4 +1,4 @@
-import type { BentLine, LineEnds, PathAnchor } from '@/common/types/canvas/edge-path';
+import type { BentLine, LineEnds } from '@/common/types/canvas/edge-path';
 import type { Point } from '@/common/types/canvas/point';
 import type { DrawnBentLine, NearestLegPoint } from '@/common/types/canvas/waypoint-edit';
 import { hasSamePoints } from '@/model';
@@ -50,15 +50,15 @@ export function nudgedWaypoint(point: Point, key: string, isLargeStep: boolean):
 }
 
 /** Where the line through `list` stays as it is; when `point` is not on it, where it lengthens the line least. */
-function placed({ source, target }: LineEnds, list: readonly Point[], point: Point): Point[] {
+function placed(ends: LineEnds, list: readonly Point[], point: Point): Point[] {
   const copy = list.map(({ x, y }) => ({ x, y }));
-  const before = orthogonalPath(source, target, copy).points;
+  const before = orthogonalPath(ends, copy).points;
   let chosen = 0;
   let shortest = Infinity;
 
   for (let position = 0; position <= copy.length; position++) {
     const candidate = [...copy.slice(0, position), point, ...copy.slice(position)];
-    const points = orthogonalPath(source, target, candidate).points;
+    const points = orthogonalPath(ends, candidate).points;
 
     if (hasSamePoints(points, before)) {
       chosen = position;
@@ -109,12 +109,11 @@ function insideLimit(next: readonly Point[], had: readonly Point[]): Point[] {
  * would change. Beyond the sheet's limit it does change. See docs/code/canvas-lines.md.
  */
 export function insertedWaypoints(
-  source: PathAnchor,
-  target: PathAnchor,
+  ends: LineEnds,
   waypoints: readonly Point[],
   at: Point,
 ): Point[] | null {
-  const next = bendOnLine({ source, target, waypoints }, at);
+  const next = bendOnLine({ ...ends, waypoints }, at);
 
   return next === null ? null : insideLimit(next, waypoints);
 }
@@ -123,7 +122,7 @@ function bendOnLine(line: BentLine, at: Point): Point[] | null {
   const { source, target, waypoints } = line;
   const isAutomatic = waypoints.length === 0;
   const corners = isAutomatic ? smoothStepCorners(source, target).slice(1, -1) : [];
-  const points = orthogonalPath(source, target, isAutomatic ? corners : waypoints).points;
+  const points = orthogonalPath(line, isAutomatic ? corners : waypoints).points;
   const best = nearestLegPoint(points, at);
 
   if (best === null) {
@@ -136,7 +135,7 @@ function bendOnLine(line: BentLine, at: Point): Point[] | null {
 
   const alone = [best.point];
 
-  if (hasSamePoints(orthogonalPath(source, target, alone).points, points)) {
+  if (hasSamePoints(orthogonalPath(line, alone).points, points)) {
     return alone;
   }
 
@@ -180,13 +179,13 @@ function stepsApart(one: Point, other: Point): number {
 }
 
 function bendOnBentLine(line: DrawnBentLine, best: NearestLegPoint, at: Point): Point[] {
-  const { source, target, waypoints, points } = line;
+  const { waypoints, points } = line;
   const { point, leg } = best;
 
   for (const spot of [point, ...freeLegEnds(line, leg, at)]) {
     const next = placed(line, waypoints, { x: spot.x, y: spot.y });
 
-    if (hasSamePoints(orthogonalPath(source, target, next).points, points)) {
+    if (hasSamePoints(orthogonalPath(line, next).points, points)) {
       return next;
     }
   }

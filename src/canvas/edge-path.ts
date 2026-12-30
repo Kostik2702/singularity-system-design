@@ -1,6 +1,7 @@
 import type {
   AloneLine,
   BentLine,
+  LineEnds,
   PathAnchor,
   OrthogonalPath,
   RouteSearchSpent,
@@ -9,7 +10,7 @@ import type { Point } from '@/common/types/canvas/point';
 import { isGoingThroughNode } from './edge-path-boxes';
 import { directRoute } from './edge-path-direct';
 import {
-  HEADING_COUNT,
+  DIRECTION_COUNT,
   isHeading,
   legLength,
   middle,
@@ -28,11 +29,11 @@ export { middle, polylineLength } from './edge-path-legs';
  * See docs/code/canvas-lines.md.
  */
 export function orthogonalPath(
-  source: PathAnchor,
-  target: PathAnchor,
+  ends: LineEnds,
   waypoints: readonly Point[],
   cornerRadius = 0,
 ): OrthogonalPath {
+  const { source, target } = ends;
   const direct = directRoute(source, target, waypoints);
   const points = isFollowingRules(direct, source, target)
     ? direct
@@ -99,12 +100,11 @@ function withoutRings(line: BentLine, direct: Point[], spent: RouteSearchSpent):
  * nothing, and it is not always the line `orthogonalPath` gives once they stop.
  */
 export function plainPath(
-  source: PathAnchor,
-  target: PathAnchor,
+  ends: LineEnds,
   waypoints: readonly Point[],
   cornerRadius = 0,
 ): OrthogonalPath {
-  const points = directRoute(source, target, waypoints);
+  const points = directRoute(ends.source, ends.target, waypoints);
 
   return { path: toPath(points, cornerRadius), points, ...middle(points) };
 }
@@ -139,7 +139,7 @@ function ruleBreaks(points: readonly Point[], source: PathAnchor, target: PathAn
 
   return [
     isHeading(points[0]!, points[1]!, OUT[source.side]) ? 0 : 1,
-    isHeading(points[count - 2]!, points[count - 1]!, (OUT[target.side] + 2) % HEADING_COUNT)
+    isHeading(points[count - 2]!, points[count - 1]!, (OUT[target.side] + 2) % DIRECTION_COUNT)
       ? 0
       : 1,
     isGoingThroughNode(points, source, target) ? 1 : 0,
@@ -163,7 +163,9 @@ function isFollowingRules(
     return false;
   }
 
-  if (!isHeading(points[count - 2]!, points[count - 1]!, (OUT[target.side] + 2) % HEADING_COUNT)) {
+  if (
+    !isHeading(points[count - 2]!, points[count - 1]!, (OUT[target.side] + 2) % DIRECTION_COUNT)
+  ) {
     return false;
   }
 

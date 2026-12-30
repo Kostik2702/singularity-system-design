@@ -5,6 +5,7 @@ import type {
   PlacedNode,
   DropDeps,
   CornerSearch,
+  CornerSurroundings,
   RingWalk,
 } from '@/common/types/canvas/palette-drop';
 import type { Point } from '@/common/types/canvas/point';
@@ -73,8 +74,7 @@ export function clearCorner(typeKey: string, cornerAt: NodeCornerAt) {
 export function freeCorner(
   wanted: Point,
   typeKey: string,
-  nodes: readonly PlacedNode[],
-  clear: (corner: Point) => Point = (corner) => corner,
+  { nodes, clear = (corner) => corner }: CornerSurroundings,
 ): Point {
   const occupied = new Set(nodes.map(({ position }) => cornerKey(position)));
   const first = clampPoint(clear(wanted));
@@ -212,12 +212,10 @@ export function handleDrop(event: DragEventLike, deps: DropDeps): void {
 
   const point = deps.toFlowPosition({ x: event.clientX, y: event.clientY });
   const cornerAt = deps.cornerAt ?? nodeCornerAt;
-  const corner = freeCorner(
-    nodeCornerAt(point, key),
-    key,
-    placedNodes(deps.getSchema()),
-    clearCorner(key, cornerAt),
-  );
+  const corner = freeCorner(nodeCornerAt(point, key), key, {
+    nodes: placedNodes(deps.getSchema()),
+    clear: clearCorner(key, cornerAt),
+  });
   const id = deps.newId();
   const isAdded = createCommandRunner(
     deps.dispatch,

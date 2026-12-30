@@ -19,12 +19,18 @@ import { emptyContractsFile } from '@/model';
 import { ContractsScreen } from './contracts-screen';
 
 export const node = (id: string, type: string, name = id): SchemaNode => ({ id, type, name });
-export const edge = (id: string, type: string, from: string, to: string): SchemaEdge => ({
-  id,
-  type,
-  from: { node: from },
-  to: { node: to },
-});
+
+/** An edge of a fixture: `from` and `to` are the ids of the nodes. */
+interface FixtureEdge {
+  id: string;
+  type: string;
+  from: string;
+  to: string;
+}
+
+export function edge({ id, type, from, to }: FixtureEdge): SchemaEdge {
+  return { id, type, from: { node: from }, to: { node: to } };
+}
 
 export function newStore(
   nodes: SchemaNode[],
@@ -75,7 +81,7 @@ export function newStore(
 export const webApi = () =>
   [
     [node('web', NODE_TYPE.client, 'Web App'), node('api', NODE_TYPE.service, 'API')],
-    [edge('e1', EDGE_TYPE.http, 'web', 'api')],
+    [edge({ id: 'e1', type: EDGE_TYPE.http, from: 'web', to: 'api' })],
   ] as const;
 
 export const http = (id: string, extra: Record<string, unknown> = {}): Contract =>

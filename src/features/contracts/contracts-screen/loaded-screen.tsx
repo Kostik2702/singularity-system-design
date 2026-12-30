@@ -37,7 +37,13 @@ export function LoadedScreen(props: ContractsScreenFullProps): ReactNode {
   const announcer = useAnnouncer();
 
   useDraftFlushTriggers();
-  const edit = useEditActions(store, slice, t, announcer.announce, isHistoryHeld);
+  const edit = useEditActions({
+    store,
+    slice,
+    t,
+    announce: announcer.announce,
+    isHistoryHeld,
+  });
   const view = useScreenView({ slice, selection, phase });
   const retry = useRetryState(phase, block);
   const focus = useViewFocus(phase);

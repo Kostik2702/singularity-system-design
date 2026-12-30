@@ -29,7 +29,10 @@ function queueStore(e1: Raw[], e2: Raw[]) {
       node('q', 'queue', 'Orders Queue'),
       node('s2', 'service', 'Billing'),
     ],
-    [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+    [
+      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+    ],
     { e1: e1 as unknown as Contract[], e2: e2 as unknown as Contract[] },
   );
 }
@@ -132,22 +135,26 @@ describe('повтор id части: действие попадает в св�
 
     try {
       const [nodes] = webApi();
-      const store = newStore([...nodes], [edge('e1', 'grpc', 'web', 'api')], {
-        e1: [
-          {
-            id: 'c1',
-            form: 'grpc',
-            service: 'S',
-            method: 'M',
-            call: 'unary',
-            metadata: [field('p', 'a'), field('p', 'b')],
-            errors: [
-              { id: 'p', status: 'INTERNAL' },
-              { id: 'p', status: 'NOT_FOUND' },
-            ],
-          } as unknown as Contract,
-        ],
-      });
+      const store = newStore(
+        [...nodes],
+        [edge({ id: 'e1', type: 'grpc', from: 'web', to: 'api' })],
+        {
+          e1: [
+            {
+              id: 'c1',
+              form: 'grpc',
+              service: 'S',
+              method: 'M',
+              call: 'unary',
+              metadata: [field('p', 'a'), field('p', 'b')],
+              errors: [
+                { id: 'p', status: 'INTERNAL' },
+                { id: 'p', status: 'NOT_FOUND' },
+              ],
+            } as unknown as Contract,
+          ],
+        },
+      );
 
       await open(store, 'e1', false);
       expect(screen.getByText('NOT_FOUND', { selector: 'td *' })).toBeTruthy();

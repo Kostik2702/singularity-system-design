@@ -256,8 +256,8 @@ describe('queueMessages', () => {
         in: [msg('c2', 'M', 'forward', { payload: [field('q_a')] })],
       });
 
-      expect(usageCount(graph, doc, 'out', 'c1')).toBe(2);
-      expect(queueGroupOf(graph, doc, 'in', 'c2')!.copies).toHaveLength(2);
+      expect(usageCount(graph, doc, { edgeId: 'out', contractId: 'c1' })).toBe(2);
+      expect(queueGroupOf(graph, doc, { edgeId: 'in', contractId: 'c2' })!.copies).toHaveLength(2);
     });
 
     it('ids inside nested lists of parts do not count either', () => {
@@ -364,11 +364,13 @@ describe('queueMessages', () => {
 
         expect(groups.map((g) => g.copies.map((c) => c.contractId))).toEqual([['m1'], ['m2']]);
         expect(groups.map((g) => g.hasConflict)).toEqual([false, false]);
-        expect(usageCount(graph, doc, 'out', 'm1')).toBe(1);
-        expect(usageCount(graph, doc, 'in', 'm2')).toBe(1);
-        expect(queueGroupOf(graph, doc, 'out', 'm1')!.copies.map((c) => c.contractId)).toEqual([
-          'm1',
-        ]);
+        expect(usageCount(graph, doc, { edgeId: 'out', contractId: 'm1' })).toBe(1);
+        expect(usageCount(graph, doc, { edgeId: 'in', contractId: 'm2' })).toBe(1);
+        expect(
+          queueGroupOf(graph, doc, { edgeId: 'out', contractId: 'm1' })!.copies.map(
+            (c) => c.contractId,
+          ),
+        ).toEqual(['m1']);
       },
     );
 
@@ -395,8 +397,8 @@ describe('queueMessages', () => {
       expect(
         queueMessages(graph, doc, 'orders').map((g) => g.copies.map((c) => c.contractId)),
       ).toEqual([['m2'], ['n1', 'n3']]);
-      expect(usageCount(graph, doc, 'in', 'm2')).toBe(1);
-      expect(usageCount(graph, doc, 'out', 'n1')).toBe(2);
+      expect(usageCount(graph, doc, { edgeId: 'in', contractId: 'm2' })).toBe(1);
+      expect(usageCount(graph, doc, { edgeId: 'out', contractId: 'n1' })).toBe(2);
     });
 
     it('the name is given: the copies with the same key and content form a group; an empty channel with a name groups as before', () => {
@@ -413,7 +415,7 @@ describe('queueMessages', () => {
         ['m3', 'm4'],
         ['m1', 'm2'],
       ]);
-      expect(usageCount(graph, named, 'out', 'm3')).toBe(2);
+      expect(usageCount(graph, named, { edgeId: 'out', contractId: 'm3' })).toBe(2);
     });
 
     it('isNamed: only a text with a visible character is a name', () => {
@@ -451,24 +453,23 @@ describe('queueGroupOf and usageCount (FR-70)', () => {
   });
 
   it('the size of the group of the copy, not of the key', () => {
-    expect(usageCount(graph, doc, 'out', 'c1')).toBe(2);
-    expect(usageCount(graph, doc, 'in', 'c2')).toBe(2);
-    expect(usageCount(graph, doc, 'pay', 'c3')).toBe(1);
-    expect(usageCount(graph, doc, 'out', 'c9')).toBe(1);
+    expect(usageCount(graph, doc, { edgeId: 'out', contractId: 'c1' })).toBe(2);
+    expect(usageCount(graph, doc, { edgeId: 'in', contractId: 'c2' })).toBe(2);
+    expect(usageCount(graph, doc, { edgeId: 'pay', contractId: 'c3' })).toBe(1);
+    expect(usageCount(graph, doc, { edgeId: 'out', contractId: 'c9' })).toBe(1);
   });
 
   it('0 for a contract that is no message of a queue and for what is not there', () => {
-    expect(usageCount(graph, doc, 'plain', 'c4')).toBe(0);
-    expect(usageCount(graph, doc, 'out', 'nope')).toBe(0);
-    expect(usageCount(graph, doc, 'nope', 'c1')).toBe(0);
+    expect(usageCount(graph, doc, { edgeId: 'plain', contractId: 'c4' })).toBe(0);
+    expect(usageCount(graph, doc, { edgeId: 'out', contractId: 'nope' })).toBe(0);
+    expect(usageCount(graph, doc, { edgeId: 'nope', contractId: 'c1' })).toBe(0);
   });
 
   it('queueGroupOf returns the group that holds the copy', () => {
-    expect(queueGroupOf(graph, doc, 'in', 'c2')!.copies.map((c) => c.contractId)).toEqual([
-      'c1',
-      'c2',
-    ]);
-    expect(queueGroupOf(graph, doc, 'plain', 'c4')).toBeNull();
+    expect(
+      queueGroupOf(graph, doc, { edgeId: 'in', contractId: 'c2' })!.copies.map((c) => c.contractId),
+    ).toEqual(['c1', 'c2']);
+    expect(queueGroupOf(graph, doc, { edgeId: 'plain', contractId: 'c4' })).toBeNull();
   });
 });
 
@@ -549,9 +550,9 @@ describe('a contract id that repeats on an edge (SSD-802)', () => {
   });
 
   it('the group of a contract is the group of its first record, never of a repeat', () => {
-    expect(usageCount(graph, doc, 'out', 'c1')).toBe(1);
-    expect(usageCount(graph, doc, 'out', 'c2')).toBe(0);
-    expect(usageCount(graph, doc, 'in', 'c3')).toBe(2);
+    expect(usageCount(graph, doc, { edgeId: 'out', contractId: 'c1' })).toBe(1);
+    expect(usageCount(graph, doc, { edgeId: 'out', contractId: 'c2' })).toBe(0);
+    expect(usageCount(graph, doc, { edgeId: 'in', contractId: 'c3' })).toBe(2);
   });
 });
 
@@ -568,6 +569,6 @@ describe('usageCount counts connections, not records (FR-70, SSD-815)', () => {
     ],
     ['a repeated id on the second', { out: [paid('a')], in: [paid('c'), paid('c')] }, 2],
   ])('%s', (_, edges, links) => {
-    expect(usageCount(graph, docOf(edges), 'out', 'a')).toBe(links);
+    expect(usageCount(graph, docOf(edges), { edgeId: 'out', contractId: 'a' })).toBe(links);
   });
 });

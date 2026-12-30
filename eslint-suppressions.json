@@ -14,11 +14,6 @@
       "count": 1
     }
   },
-  "scripts/inline-constants.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/app/App.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 21
@@ -430,11 +425,6 @@
       "count": 4
     }
   },
-  "src/canvas/edge-lanes-path.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/canvas/edge-lanes.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 59
@@ -516,11 +506,6 @@
       "count": 8
     }
   },
-  "src/canvas/edge-path.ts": {
-    "max-params": {
-      "count": 2
-    }
-  },
   "src/canvas/edge-style.test.ts": {
     "id-length": {
       "count": 1
@@ -568,19 +553,9 @@
       "count": 2
     }
   },
-  "src/canvas/flow-edges.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/canvas/flow-nodes.test.ts": {
     "id-length": {
       "count": 7
-    }
-  },
-  "src/canvas/flow-nodes.ts": {
-    "max-params": {
-      "count": 2
     }
   },
   "src/canvas/keep-clear.test.ts": {
@@ -590,11 +565,6 @@
     "local/max-condition-parts": {
       "count": 1
     },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/canvas/keep-clear.ts": {
     "max-params": {
       "count": 1
     }
@@ -633,11 +603,6 @@
     },
     "max-params": {
       "count": 4
-    }
-  },
-  "src/canvas/palette-drop.ts": {
-    "max-params": {
-      "count": 1
     }
   },
   "src/canvas/pan-hint.test.tsx": {
@@ -718,11 +683,6 @@
       "count": 1
     }
   },
-  "src/canvas/spoken-names.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/canvas/use-beyond-limit.test.tsx": {
     "max-params": {
       "count": 1
@@ -754,11 +714,6 @@
       "count": 2
     }
   },
-  "src/canvas/waypoint-edit.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/canvas/waypoint-ghosts.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 10
@@ -776,11 +731,6 @@
     }
   },
   "src/canvas/xyflow-adapter.test.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/common/types/canvas/flow-nodes.ts": {
     "max-params": {
       "count": 1
     }
@@ -906,11 +856,6 @@
       "count": 4
     }
   },
-  "src/editor/core/history/index.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/editor/core/linked-command.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -971,10 +916,7 @@
   },
   "src/editor/core/test-support.ts": {
     "local/function-declaration": {
-      "count": 4
-    },
-    "max-params": {
-      "count": 1
+      "count": 3
     }
   },
   "src/editor/persistence/persistence-epoch.test.ts": {
@@ -1290,11 +1232,6 @@
       "count": 2
     },
     "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/features/contracts/contract-actions.ts": {
-    "max-params": {
       "count": 1
     }
   },
@@ -1642,10 +1579,7 @@
       "count": 1
     },
     "local/function-declaration": {
-      "count": 7
-    },
-    "max-params": {
-      "count": 1
+      "count": 6
     }
   },
   "src/features/contracts/use-edit-actions.test.tsx": {
@@ -1660,11 +1594,6 @@
     },
     "max-params": {
       "count": 3
-    }
-  },
-  "src/features/contracts/use-edit-actions.ts": {
-    "max-params": {
-      "count": 1
     }
   },
   "src/features/contracts/warning-text.test.ts": {
@@ -1837,16 +1766,8 @@
     "local/max-condition-parts": {
       "count": 4
     },
-    "local/named-argument": {
-      "count": 2
-    },
     "max-params": {
       "count": 2
-    }
-  },
-  "src/features/editor/screen/add-node.ts": {
-    "max-params": {
-      "count": 1
     }
   },
   "src/features/editor/screen/close-draft.test.tsx": {
@@ -2620,11 +2541,6 @@
       "count": 1
     }
   },
-  "src/i18n/format-date.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/i18n/i18n.test.ts": {
     "id-length": {
       "count": 2
@@ -2913,11 +2829,6 @@
     "local/function-declaration": {
       "count": 4
     },
-    "max-params": {
-      "count": 2
-    }
-  },
-  "src/model/contracts/queue.ts": {
     "max-params": {
       "count": 2
     }

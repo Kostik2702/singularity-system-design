@@ -23,7 +23,7 @@ function sheet(store: EditorStore) {
     nodes: (dragged: ReadonlyMap<string, Point> = NOT_DRAGGED) => {
       const { schema, selection } = store.getState();
 
-      return flowNodes(schema, new Set(selection.nodes), dragged);
+      return flowNodes(schema, new Set(selection.nodes), { dragged });
     },
     edges: (dragged: ReadonlyMap<string, Point> = NOT_DRAGGED) => {
       const { schema, selection } = store.getState();

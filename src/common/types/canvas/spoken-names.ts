@@ -8,3 +8,9 @@ export interface SpokenNames {
   /** `name` is the edge's own name; an edge without one is told by its ends alone. */
   edge(name: string | undefined, source: string, target: string): string;
 }
+
+/** The names of the nodes at the two ends of an edge. */
+export interface EdgeEndNames {
+  source: string;
+  target: string;
+}

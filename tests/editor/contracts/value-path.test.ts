@@ -136,12 +136,15 @@ describe('setContractValue through a list or a single value (FR-1, FR-2, FR-3)',
     const { store } = readyStore({
       ...emptyContractsFile('sch_1'),
       edges: {
-        out: [msg('a', 'OrderCreated', 'forward', shared)],
-        in: [msg('b', 'OrderCreated', 'forward', shared)],
+        out: [msg({ id: 'a', name: 'OrderCreated', direction: 'forward', extra: shared })],
+        in: [msg({ id: 'b', name: 'OrderCreated', direction: 'forward', extra: shared })],
       },
     });
     const group = () =>
-      queueGroupOf(contractsSchema(), readyDoc(store), 'out', 'a')?.copies.map((c) => c.contractId);
+      queueGroupOf(contractsSchema(), readyDoc(store), {
+        edgeId: 'out',
+        contractId: 'a',
+      })?.copies.map((c) => c.contractId);
     const where = { edgeId: 'out', contractId: 'a' };
 
     expect(group()?.toSorted()).toEqual(['a', 'b']);

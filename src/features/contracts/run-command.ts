@@ -171,5 +171,5 @@ export function contentOf(
 export function linksOf({ store }: EditActionsContext, edgeId: string, contractId: string): number {
   const doc = readyDoc(store);
 
-  return doc === null ? 1 : usageCount(store.getState().schema, doc, edgeId, contractId);
+  return doc === null ? 1 : usageCount(store.getState().schema, doc, { edgeId, contractId });
 }

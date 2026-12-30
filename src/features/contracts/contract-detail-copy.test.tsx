@@ -13,7 +13,7 @@ async function copyNames(type: string, contract: Contract, lang: 'en' | 'ru' = '
   const user = userEvent.setup();
 
   mount(
-    newStore(nodes, [edge('e1', type, 'a', 'b')], { e1: [contract] }),
+    newStore(nodes, [edge({ id: 'e1', type, from: 'a', to: 'b' })], { e1: [contract] }),
     {
       kind: 'edge',
       edgeId: 'e1',
@@ -158,7 +158,7 @@ describe('имена кнопок копирования на карточке �
     const user = userEvent.setup();
 
     mount(
-      newStore(nodes, [edge('e1', 'http', 'a', 'b')], {
+      newStore(nodes, [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })], {
         e1: [{ id: 'z1', form: 'http' } as Contract],
       }),
       { kind: 'edge', edgeId: 'e1' },

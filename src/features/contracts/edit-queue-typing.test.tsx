@@ -32,7 +32,10 @@ function queueStore(e1: Contract[], e2: Contract[]) {
       node('q', 'queue', 'Orders Queue'),
       node('s2', 'service', 'Billing'),
     ],
-    [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+    [
+      edge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
+      edge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
+    ],
     { e1, e2 },
   );
 }
@@ -164,7 +167,7 @@ describe('SSD-578: описание сообщения очереди слива
     const user = userEvent.setup();
     const store = newStore(
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
-      [edge('e1', 'http', 'a', 'b')],
+      [edge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: [http('c1', { title: 'One' })] },
     );
 

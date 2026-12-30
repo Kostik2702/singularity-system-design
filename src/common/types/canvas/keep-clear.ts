@@ -9,3 +9,9 @@ export interface NodePlacing {
   height: number;
   room: SheetRect;
 }
+
+/** The visible part of the sheet and what lies over it. */
+export interface ClearView {
+  view: SheetRect;
+  stamp: SheetRect | null;
+}

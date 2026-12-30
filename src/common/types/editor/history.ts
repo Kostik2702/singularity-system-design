@@ -60,7 +60,7 @@ export interface HistoryOptions {
  */
 export interface History {
   /** A new change: merges into the last entry when the policy allows, otherwise cuts off redo. */
-  record(patches: PartPatches, merge: MergePolicy | null, time: number, scope: HistoryScope): void;
+  record(change: HistoryChange): void;
   /** The last entry (apply `.undo` of each part), or null when there is nothing to undo. Closes merging. */
   undo(): PartPatches | null;
   /** The last undone entry (apply `.redo` of each part), or null when there is nothing to redo. */

@@ -82,7 +82,10 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
 
     expect(groups(d)).toEqual([['e1/m1'], ['e2/m2'], ['e3/n3']]);
     expect(queueMessages(g, d, 'Q').every((gr) => !gr.hasConflict)).toBe(true);
-    expect([usageCount(g, d, 'e1', 'm1'), usageCount(g, d, 'e2', 'm2')]).toEqual([1, 1]);
+    expect([
+      usageCount(g, d, { edgeId: 'e1', contractId: 'm1' }),
+      usageCount(g, d, { edgeId: 'e2', contractId: 'm2' }),
+    ]).toEqual([1, 1]);
   });
   it('an edit of shared content is not handed out (only the own copy changes)', () => {
     const d = doc();
@@ -142,7 +145,7 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
 
     expect(list.map((c) => c['id'])).toEqual(['m1', 'd1']);
     expect([Object.hasOwn(list[1]!, 'name'), list[1]!['name']]).toEqual([name !== undefined, name]);
-    expect(usageCount(g, next, 'e1', 'd1')).toBe(1);
+    expect(usageCount(g, next, { edgeId: 'e1', contractId: 'd1' })).toBe(1);
   });
 });
 
@@ -154,7 +157,7 @@ describe('controls and consequences', () => {
     });
 
     expect(groups(d)).toEqual([['e1/m1', 'e2/m2']]);
-    expect(usageCount(g, d, 'e1', 'm1')).toBe(2);
+    expect(usageCount(g, d, { edgeId: 'e1', contractId: 'm1' })).toBe(2);
     expect(
       chainMessages(g, d, { kind: 'chain', queueId: 'Q', edges: ['e1', 'e2'] }).items,
     ).toHaveLength(1);
