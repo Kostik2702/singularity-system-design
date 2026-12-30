@@ -283,18 +283,27 @@ describe('the unedited save of a schema held as removed writes only what is miss
   });
 });
 
+interface ReadPoint {
+  path: string;
+  nth: number;
+}
+
 describe('rename of a schema whose entry is gone: the file read last decides (SSD-944)', () => {
   type Stage = Awaited<ReturnType<typeof createStage>>;
-  const bytes = async (stage: Stage, path: string) =>
-    (await stage.storage.inner.exists(path)) ? await stage.storage.inner.readText(path) : null;
+  const bytes = async (stage: Stage, path: string) => {
+    const isPresent = await stage.storage.inner.exists(path);
+
+    return isPresent ? await stage.storage.inner.readText(path) : null;
+  };
+
+  async function asNewerVersion(stage: Stage) {
+    const saved = await stage.storage.inner.readText(stage.file('x'));
+
+    return JSON.stringify({ ...JSON.parse(saved), formatVersion: 999 });
+  }
 
   /** Renames X; `change` comes before the `nth` read of `path`. */
-  async function renameAround(
-    stage: Stage,
-    path: string,
-    nth: number,
-    change: () => Promise<void>,
-  ) {
+  async function renameAround(stage: Stage, { path, nth }: ReadPoint, change: () => Promise<void>) {
     let reads = 0;
     const held = stage.storage.hold(
       'readBytes',
@@ -352,7 +361,7 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
       text = JSON.stringify({ ...JSON.parse(text), formatVersion: 999 });
     }
 
-    const result = await renameAround(stage, stage.file('x'), nth, async () => {
+    const result = await renameAround(stage, { path: stage.file('x'), nth }, async () => {
       await stage.storage.inner.writeText(stage.file('x'), text);
 
       if (entry) {
@@ -373,7 +382,7 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
     const stage = await createStage();
 
     await stage.drop(stage.ids.idX);
-    const result = await renameAround(stage, stage.file('x'), 3, () =>
+    const result = await renameAround(stage, { path: stage.file('x'), nth: 3 }, () =>
       stage.storage.inner.remove(stage.file('x')),
     );
 
@@ -393,14 +402,8 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
     const stage = await createStage();
 
     await stage.drop(stage.ids.idX);
-    const put =
-      text === 'newer'
-        ? JSON.stringify({
-            ...JSON.parse(await stage.storage.inner.readText(stage.file('x'))),
-            formatVersion: 999,
-          })
-        : text;
-    const result = await renameAround(stage, stage.file('x'), 3, () =>
+    const put = text === 'newer' ? await asNewerVersion(stage) : text;
+    const result = await renameAround(stage, { path: stage.file('x'), nth: 3 }, () =>
       stage.storage.inner.writeText(stage.file('x'), put),
     );
 
@@ -439,7 +442,7 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
 
     await stage.drop(stage.ids.idY, 'y');
     await stage.drop(stage.ids.idZ, 'z');
-    const result = await renameAround(stage, stage.file('z'), 1, () =>
+    const result = await renameAround(stage, { path: stage.file('z'), nth: 1 }, () =>
       stage.storage.inner.writeText(stage.file('x'), text),
     );
 
@@ -447,7 +450,6 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
       ok: false,
       error: { code: 'schema_not_found', isRemoved: true },
     });
-    // the one found by the last read is named after the others
     const gone = result.result.ok ? [] : result.result.error.gone;
 
     expect([...(gone ?? [])].sort()).toEqual([stage.ids.idX, stage.ids.idY, stage.ids.idZ].sort());

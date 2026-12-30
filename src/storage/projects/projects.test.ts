@@ -28,7 +28,7 @@ function at(iso: string): { now: () => Date } {
   return { now: () => new Date(iso) };
 }
 
-/** Memory storage whose writes, removals and listings the test can make fail, to prove the order of operations on disk. */
+/** Storage whose writes, removals and listings the test can make fail, to prove the order of the operations on disk. */
 function scripted(): ScriptedStorage<MemoryStorage> {
   return new ScriptedStorage(new MemoryStorage());
 }
@@ -61,6 +61,15 @@ function isProject(path: string): boolean {
 function isSchemaFile(path: string): boolean {
   return path.includes('/schemas/');
 }
+
+const UNREADABLE_MANIFEST = {
+  ok: false,
+  error: {
+    code: 'manifest_unreadable',
+    reason: 'corrupt',
+    path: '/projects/chat-app/project.json',
+  },
+};
 
 describe('createProject', () => {
   it('creates the root, the project folder, schemas/ and project.json', async () => {
@@ -237,19 +246,10 @@ describe('createProject', () => {
         await storage.inner.mkdir('/projects/chat-app');
         await storage.inner.writeText(`/projects/chat-app/${stranger}`, 'theirs');
         parked.release();
-        // a project.json of the other process is not written over (SSD-710): the refusal replaces the scripted failure
-        expect(await creating).toEqual(
-          stranger === 'project.json'
-            ? {
-                ok: false,
-                error: {
-                  code: 'manifest_unreadable',
-                  reason: 'corrupt',
-                  path: '/projects/chat-app/project.json',
-                },
-              }
-            : FAILED,
-        );
+        // a project.json of the other process is not written over: the refusal replaces the scripted failure
+        const created = await creating;
+
+        expect(created).toEqual(stranger === 'project.json' ? UNREADABLE_MANIFEST : FAILED);
         expect(await storage.readText(`/projects/chat-app/${stranger}`)).toBe('theirs');
       },
     );
@@ -361,7 +361,7 @@ describe('listProjects', () => {
     await storage.mkdir('/projects/0-newer');
     await storage.writeText('/projects/0-newer/project.json', '{ "formatVersion": 2 }');
     await storage.writeText('/projects/notes.txt', 'a stranger file');
-    await storage.writeText('/projects/project.json', '{}'); // a file named like a manifest, in the root
+    await storage.writeText('/projects/project.json', '{}');
     await storage.mkdir('/projects/empty-folder');
     await storage.mkdir('/projects/folder-with-stuff');
     await storage.writeText('/projects/folder-with-stuff/readme.md', 'hi');
@@ -533,6 +533,16 @@ describe('reserved Windows names', () => {
   });
 });
 
+interface ListedSchema {
+  slug: string;
+  name: string;
+  at: string;
+}
+
+function listedEntry(id: string, { slug, name, at }: ListedSchema) {
+  return { id, file: `schemas/${slug}.json`, name, updatedAt: at };
+}
+
 describe('createSchema', () => {
   it('adds schemas in creation order, with files named after the titles', async () => {
     const { storage, project } = await setup(new MemoryStorage());
@@ -546,25 +556,17 @@ describe('createSchema', () => {
       await createSchema({ adapter: storage, project: first.project }, 'Message exchange', at(T2)),
     );
 
-    expect(project.manifest.schemas).toEqual([]); // the input is not touched
+    expect(project.manifest.schemas).toEqual([]);
     expect(second.project.dir).toBe('/projects/chat-app');
+    const listed = [
+      listedEntry(first.schema.id, { slug: 'system-overview', name: 'System Overview', at: T1 }),
+      listedEntry(second.schema.id, { slug: 'message-exchange', name: 'Message exchange', at: T2 }),
+    ];
+
     expect(second.project.manifest).toEqual({
       ...project.manifest,
       updatedAt: T2,
-      schemas: [
-        {
-          id: first.schema.id,
-          file: 'schemas/system-overview.json',
-          name: 'System Overview',
-          updatedAt: T1,
-        },
-        {
-          id: second.schema.id,
-          file: 'schemas/message-exchange.json',
-          name: 'Message exchange',
-          updatedAt: T2,
-        },
-      ],
+      schemas: listed,
     });
     expect(first.schema.id).toMatch(/^sch_[a-z0-9]{8}$/);
     expect(second.schema.id).not.toBe(first.schema.id);
@@ -835,7 +837,6 @@ describe('renameSchema', () => {
     const { storage, project } = await setup(scripted());
     const created = unwrap(await createSchema({ adapter: storage, project }, 'Overview', at(T1)));
     const file = '/projects/chat-app/schemas/overview.json';
-    // Unknown field and odd formatting: only the raw text restores these.
     const raw = `{ "extra": [1,  2],\n${(await storage.readText(file)).trimStart().slice(1)}`;
 
     await storage.writeText(file, raw);
@@ -1621,15 +1622,13 @@ describe('a project.json changed by another writer since this copy was read', ()
         at(T3),
       );
 
-      expect(saved).toEqual({
-        ok: false,
-        error: {
-          code: 'manifest_unreadable',
-          reason,
-          path: MANIFEST,
-          ...(reason === 'newer_version' ? {} : { isSchemaWritten: true }),
-        },
-      });
+      const error = { code: 'manifest_unreadable', reason, path: MANIFEST };
+
+      if (reason !== 'newer_version') {
+        Object.assign(error, { isSchemaWritten: true });
+      }
+
+      expect(saved).toEqual({ ok: false, error });
       expect(await storage.readText(MANIFEST)).toBe(text);
     },
   );
@@ -1789,7 +1788,6 @@ describe('a schema that another writer deleted, moved or gave the name of (SSD-7
     const storage = scripted();
     const { project } = await setup(storage);
     const createdX = unwrap(await createSchema({ adapter: storage, project }, 'x', at(T1)));
-    /** The other writer replaces X by Y, whose file is `x.json`. */
     const takeOver = async (): Promise<void> => {
       await putEntries(storage.inner as unknown as ScriptedStorage<MemoryStorage>, [
         { id: 'sch_y', file: 'schemas/x.json', name: 'Y' },
@@ -2019,6 +2017,19 @@ describe('a schema that another writer deleted, moved or gave the name of (SSD-7
   });
 });
 
+interface Hook {
+  op: 'readText' | 'writeText';
+  file: string;
+  at: number[];
+}
+
+type When = 'before the write' | 'after the write';
+
+interface Moment {
+  when: When;
+  file: string;
+}
+
 describe('project.json names another file by the second read of an operation (SSD-789, FR-19)', () => {
   const DIR = '/projects/chat-app';
   const MANIFEST = `${DIR}/project.json`;
@@ -2052,9 +2063,7 @@ describe('project.json names another file by the second read of an operation (SS
   /** Runs `act` right before each of the calls number `at` of `op` on `file` (of the project folder). */
   const during = (
     storage: Storage,
-    op: 'readText' | 'writeText',
-    file: string,
-    at: number[],
+    { op, file, at }: Hook,
     act: (call: number) => Promise<void>,
   ): void => {
     const real = storage[op].bind(storage) as (path: string, text?: string) => Promise<unknown>;
@@ -2069,14 +2078,13 @@ describe('project.json names another file by the second read of an operation (SS
     }) as never;
   };
 
-  type When = 'before the write' | 'after the write';
   const WHEN: When[] = ['before the write', 'after the write'];
   /** `act` comes before the write of `file`, or between it and the second read of `project.json`. */
-  const around = (storage: Storage, when: When, file: string, act: () => Promise<void>): void => {
+  const around = (storage: Storage, { when, file }: Moment, act: () => Promise<void>): void => {
     if (when === 'before the write') {
-      during(storage, 'writeText', file, [1], act);
+      during(storage, { op: 'writeText', file, at: [1] }, act);
     } else {
-      during(storage, 'readText', 'project.json', [2], act);
+      during(storage, { op: 'readText', file: 'project.json', at: [2] }, act);
     }
   };
 
@@ -2109,7 +2117,7 @@ describe('project.json names another file by the second read of an operation (SS
   it.each(WHEN)('a save, the file moved %s: the edit is where the entry points', async (when) => {
     const { storage, project, schemaX, schemaZ, move } = await two();
 
-    around(storage, when, 'schemas/x.json', move);
+    around(storage, { when, file: 'schemas/x.json' }, move);
 
     const saved = unwrap(
       await saveSchema({ adapter: storage, project }, { ...schemaX, kind: 'edit' }, at(T3)),
@@ -2130,7 +2138,7 @@ describe('project.json names another file by the second read of an operation (SS
   it.each(WHEN)('a rename, the file moved %s: one name in the entry and the file', async (when) => {
     const { storage, project, schemaX, move } = await two();
 
-    around(storage, when, 'schemas/x.json', async () => {
+    around(storage, { when, file: 'schemas/x.json' }, async () => {
       await move();
       const theirs = await schemaAt(storage, 'schemas/moved.json');
 
@@ -2158,7 +2166,7 @@ describe('project.json names another file by the second read of an operation (SS
     const { storage, project, schemaX, move } = await two();
     const theirs = JSON.stringify({ ...schemaX, id: 'sch_third' });
 
-    around(storage, 'after the write', 'schemas/x.json', async () => {
+    around(storage, { when: 'after the write', file: 'schemas/x.json' }, async () => {
       await move();
       await put(storage, 'schemas/x.json', theirs);
     });
@@ -2175,7 +2183,7 @@ describe('project.json names another file by the second read of an operation (SS
 
     await putEntries(storage, all.slice(1));
     await put(storage, 'schemas/x.json', JSON.stringify({ ...schemaX, id: 'sch_third' }));
-    around(storage, 'after the write', 'schemas/x-2.json', async () => {
+    around(storage, { when: 'after the write', file: 'schemas/x-2.json' }, async () => {
       await put(storage, 'schemas/x.json', own);
       await putEntries(storage, all);
     });
@@ -2195,7 +2203,7 @@ describe('project.json names another file by the second read of an operation (SS
     const before = await textOf(storage, 'schemas/x.json');
     let theirs = '';
 
-    around(storage, 'before the write', 'schemas/x.json', async () => {
+    around(storage, { when: 'before the write', file: 'schemas/x.json' }, async () => {
       await point(storage, schemaX.id, 'schemas/moved.json');
       theirs = await storage.inner.readText(MANIFEST);
     });
@@ -2216,7 +2224,7 @@ describe('project.json names another file by the second read of an operation (SS
     const { storage, project, schemaX } = await two();
     let theirs = '';
 
-    around(storage, 'before the write', 'schemas/x.json', async () => {
+    around(storage, { when: 'before the write', file: 'schemas/x.json' }, async () => {
       await point(storage, schemaX.id, '../x.json');
       theirs = await storage.inner.readText(MANIFEST);
     });
@@ -2239,7 +2247,7 @@ describe('project.json names another file by the second read of an operation (SS
       const own = await textOf(storage, 'schemas/x.json');
       let theirs = '';
 
-      during(storage, 'readText', 'project.json', [2, 4], async (call) => {
+      during(storage, { op: 'readText', file: 'project.json', at: [2, 4] }, async (call) => {
         if (call === 2) {
           await move();
         } else {
@@ -2270,7 +2278,7 @@ describe('project.json names another file by the second read of an operation (SS
   it('a path corrected in case only: the file of X is not removed', async () => {
     const { storage, project, schemaX } = await two();
 
-    around(storage, 'before the write', 'schemas/x.json', () =>
+    around(storage, { when: 'before the write', file: 'schemas/x.json' }, () =>
       point(storage, schemaX.id, 'schemas/X.json'),
     );
 
@@ -2320,7 +2328,7 @@ describe('project.json names another file by the second read of an operation (SS
       const { storage, project, schemaX } = fixture;
       let theirs = '';
 
-      around(storage, 'after the write', 'schemas/x.json', async () => {
+      around(storage, { when: 'after the write', file: 'schemas/x.json' }, async () => {
         await act(fixture);
         theirs = await textOf(storage, 'schemas/x.json');
       });
@@ -2349,7 +2357,7 @@ describe('project.json names another file by the second read of an operation (SS
       const { storage, project, schemaX } = await two();
 
       storage.failOn('writeText', { match: MANIFEST });
-      around(storage, 'after the write', 'schemas/x.json', async () => {
+      around(storage, { when: 'after the write', file: 'schemas/x.json' }, async () => {
         if (there === null) {
           await storage.inner.remove(`${DIR}/schemas/x.json`);
         } else {
@@ -2378,7 +2386,7 @@ describe('project.json names another file by the second read of an operation (SS
     const path = `${DIR}/schemas/x.json`;
 
     storage.failOn('writeText', { match: MANIFEST });
-    around(storage, 'after the write', 'schemas/x.json', async () => {
+    around(storage, { when: 'after the write', file: 'schemas/x.json' }, async () => {
       storage.failOn('readBytes', { match: path });
     });
 
@@ -2400,7 +2408,9 @@ describe('project.json names another file by the second read of an operation (SS
       (await entries(storage)).filter((listedEntry) => listedEntry.id !== schemaX.id),
     );
 
-    if (await storage.inner.exists(`${DIR}/schemas/x.json`)) {
+    const isPresent = await storage.inner.exists(`${DIR}/schemas/x.json`);
+
+    if (isPresent) {
       await storage.inner.remove(`${DIR}/schemas/x.json`);
     }
   };
@@ -2412,7 +2422,7 @@ describe('project.json names another file by the second read of an operation (SS
     const fixture = await two();
     const { storage, project, schemaX } = fixture;
 
-    around(storage, when, 'schemas/x.json', () => drop(fixture));
+    around(storage, { when, file: 'schemas/x.json' }, () => drop(fixture));
 
     const saved = unwrap(
       await saveSchema({ adapter: storage, project }, { ...schemaX, kind: 'edit' }, at(T3)),
@@ -2430,7 +2440,7 @@ describe('project.json names another file by the second read of an operation (SS
     const fixture = await two();
     const { storage, project, schemaX, schemaZ } = fixture;
 
-    around(storage, 'after the write', 'schemas/x.json', () => drop(fixture));
+    around(storage, { when: 'after the write', file: 'schemas/x.json' }, () => drop(fixture));
 
     const result = await renameSchema(
       { adapter: storage, project },
@@ -2448,7 +2458,7 @@ describe('project.json names another file by the second read of an operation (SS
     const { storage, project, schemaX } = fixture;
     const all = await entries(storage);
 
-    during(storage, 'readText', 'project.json', [2, 3, 4], async (call) => {
+    during(storage, { op: 'readText', file: 'project.json', at: [2, 3, 4] }, async (call) => {
       if (call === 3) {
         await putEntries(storage, all);
       } else {
@@ -2481,7 +2491,7 @@ describe('project.json names another file by the second read of an operation (SS
       const fixture = await two();
       const { storage, project, schemaX } = fixture;
 
-      around(storage, 'after the write', 'schemas/x.json', () => forget(fixture));
+      around(storage, { when: 'after the write', file: 'schemas/x.json' }, () => forget(fixture));
 
       const place = { adapter: storage, project };
 
@@ -2508,7 +2518,7 @@ describe('project.json names another file by the second read of an operation (SS
       const fixture = await two();
       const { storage, project, schemaX, schemaZ } = fixture;
 
-      around(storage, 'after the write', 'schemas/x.json', async () => {
+      around(storage, { when: 'after the write', file: 'schemas/x.json' }, async () => {
         await forget(fixture);
         await put(storage, 'schemas/x.json', SCHEMA_Q_TEXT);
       });
@@ -2543,7 +2553,7 @@ describe('project.json names another file by the second read of an operation (SS
     const newer = JSON.stringify({ ...schemaX, formatVersion: 99 });
 
     storage.failOn('writeText', { match: MANIFEST });
-    around(storage, 'after the write', 'schemas/x.json', () =>
+    around(storage, { when: 'after the write', file: 'schemas/x.json' }, () =>
       put(storage, 'schemas/x.json', newer),
     );
 
@@ -2655,13 +2665,14 @@ describe('the id inside the schema file, with the entry whole (SSD-829)', () => 
     const path = `/projects/chat-app/${project.manifest.schemas[0]!.file}`;
     const save = () =>
       saveSchema({ adapter: storage, project }, { ...schema, name: 'Edited' }, at(T2));
-    /** Every file of the project with its text. */
     const files = async () => {
       const paths = (await names(storage, '/projects/chat-app/schemas')).map(
         (name) => `/projects/chat-app/schemas/${name}`,
       );
 
-      if (await storage.exists(MANIFEST)) {
+      const isManifestPresent = await storage.exists(MANIFEST);
+
+      if (isManifestPresent) {
         paths.push(MANIFEST);
       }
 
@@ -2769,12 +2780,12 @@ describe('the id inside the schema file, with the entry whole (SSD-829)', () => 
   });
 
   it.each([
-    ['another', 'sch_other', 'sch_other', false],
-    ['unknown', '', 'no-id', false],
-    ['of the deleted schema', null, null, true],
+    ['another', { id: 'sch_other', schemaId: 'sch_other', removed: false }],
+    ['unknown', { id: '', schemaId: 'no-id', removed: false }],
+    ['of the deleted schema', { id: null, schemaId: null, removed: true }],
   ])(
     'deletion of a schema whose entry is gone: files that are %s',
-    async (_, id, schemaId, removed) => {
+    async (_, { id, schemaId, removed }) => {
       const world = await createWorld();
       const contractsPath = world.path.replace(/json$/, 'contracts.json');
 
@@ -2800,7 +2811,13 @@ describe('the id inside the schema file, with the entry whole (SSD-829)', () => 
   );
 });
 
-// FR-1: `isSchemaWritten` is said exactly when this save wrote a file of the schema and then failed.
+interface CallPoint {
+  op: 'readText' | 'writeText';
+  file: string;
+  number: number;
+}
+
+// `isSchemaWritten` is said exactly when this save wrote a file of the schema and then failed.
 describe('saveSchema tells whether the schema file was written before it failed (SSD-828)', () => {
   const DIR = '/projects/chat-app';
   const MANIFEST = `${DIR}/project.json`;
@@ -2838,9 +2855,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
   /** Runs `act` right before the call number `number` of `op` on `file` (of the project folder). */
   const before = (
     storage: Storage,
-    op: 'readText' | 'writeText',
-    file: string,
-    number: number,
+    { op, file, number }: CallPoint,
     act: () => Promise<void>,
   ): void => {
     const real = storage[op].bind(storage) as (path: string, text?: string) => Promise<unknown>;
@@ -2877,7 +2892,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
     async (_, text, reason) => {
       const world = await createWorld();
 
-      before(world.storage, 'readText', 'project.json', 2, () =>
+      before(world.storage, { op: 'readText', file: 'project.json', number: 2 }, () =>
         world.storage.inner.writeText(MANIFEST, text),
       );
 
@@ -2914,7 +2929,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
     const world = await createWorld();
 
     await world.storage.inner.writeText(`${DIR}/schemas/y.json`, world.before);
-    before(world.storage, 'readText', 'project.json', 2, () =>
+    before(world.storage, { op: 'readText', file: 'project.json', number: 2 }, () =>
       rewrite(world.storage, (schemas) =>
         schemas.map((listedEntry) => ({ ...listedEntry, file: 'schemas/y.json' })),
       ),
@@ -2959,7 +2974,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
     const world = await movedToY();
 
     await world.storage.inner.writeText(`${DIR}/schemas/z.json`, world.before);
-    before(world.storage, 'readText', 'project.json', 4, () =>
+    before(world.storage, { op: 'readText', file: 'project.json', number: 4 }, () =>
       rewrite(world.storage, (schemas) =>
         schemas.map((listedEntry) => ({ ...listedEntry, file: 'schemas/z.json' })),
       ),
@@ -2978,7 +2993,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
   async function taken() {
     const world = await createWorld();
 
-    before(world.storage, 'readText', 'project.json', 2, () =>
+    before(world.storage, { op: 'readText', file: 'project.json', number: 2 }, () =>
       rewrite(world.storage, (schemas) =>
         schemas.map((listedEntry) => ({ ...listedEntry, id: 'sch_other' })),
       ),
@@ -3014,7 +3029,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
         storageCode: 'io',
         isSchemaWritten: true,
         isSchemaLost: true,
-        // SSD-835: the loss is named apart from that of the file alone
+        // the loss is named apart from that of the file alone
         gone: [world.id],
       },
     });
@@ -3036,7 +3051,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
     [
       'project.json turns newer',
       (storage) =>
-        before(storage, 'readText', 'project.json', 3, () =>
+        before(storage, { op: 'readText', file: 'project.json', number: 3 }, () =>
           storage.inner.writeText(MANIFEST, JSON.stringify({ formatVersion: 99, schemas: [] })),
         ),
       { code: 'manifest_unreadable', reason: 'newer_version' },
@@ -3046,7 +3061,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
     async (_, breakRepeat, error) => {
       const world = await createWorld();
 
-      before(world.storage, 'readText', 'project.json', 2, async () => {
+      before(world.storage, { op: 'readText', file: 'project.json', number: 2 }, async () => {
         await world.storage.inner.writeText(MOVED, await world.storage.inner.readText(world.path));
         await world.storage.inner.remove(world.path);
         await rewrite(world.storage, (schemas) =>
@@ -3068,7 +3083,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
   it('the repeat writes the moved file, then project.json fails: no schemaMoved', async () => {
     const world = await createWorld();
 
-    before(world.storage, 'readText', 'project.json', 2, async () => {
+    before(world.storage, { op: 'readText', file: 'project.json', number: 2 }, async () => {
       await world.storage.inner.writeText(MOVED, await world.storage.inner.readText(world.path));
       await world.storage.inner.remove(world.path);
       await rewrite(world.storage, (schemas) =>

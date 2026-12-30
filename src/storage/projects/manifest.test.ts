@@ -1,4 +1,4 @@
-// SSD-860: the root of project.json is that of the disk; only updatedAt and the schema list are the operation's.
+// The root of project.json is that of the disk; only updatedAt and the schema list are the operation's.
 import { describe, expect, it } from 'vitest';
 import type { ProjectFile } from '@/common/types/model/schema/project-file';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
@@ -73,7 +73,7 @@ describe('the root of project.json', () => {
     const other = { ...theirs, id };
 
     expect(mergeDiskEntries(mine, other)).toStrictEqual(mine);
-    // SSD-799: and the file of another project is not written over at all
+    // The file of another project is not written over at all.
     const storage = new MemoryStorage();
 
     await storage.mkdir('/p');
@@ -89,6 +89,10 @@ describe('the root of project.json', () => {
   });
 });
 
+interface NameOptions {
+  isListFailing?: boolean;
+}
+
 describe('SSD-877: the name of an entry whose file is taken, when the folder cannot be listed', () => {
   const LONG = 'a'.repeat(60);
   const id = 'sch_4y7vj81i';
@@ -97,7 +101,7 @@ describe('SSD-877: the name of an entry whose file is taken, when the folder can
   async function namesOf(
     mine: ProjectFile['schemas'],
     theirs: ProjectFile['schemas'],
-    listFails = true,
+    { isListFailing: listFails = true }: NameOptions = {},
   ): Promise<string[]> {
     const storage = new ScriptedStorage(new MemoryStorage());
 
@@ -128,15 +132,20 @@ describe('SSD-877: the name of an entry whose file is taken, when the folder can
   const also = (file: string, taken: string) => [at(file, 'sch_y'), at(taken, 'sch_q')];
 
   it.each([
-    ['its own id', 'schemas/x.json', 'sch_x', 'schemas/x-sch-x.json'],
+    ['its own id', { file: 'schemas/x.json', own: 'sch_x', expected: 'schemas/x-sch-x.json' }],
     [
       'a long base gives way',
-      `schemas/${LONG}.json`,
-      id,
-      `schemas/${'a'.repeat(47)}-sch-4y7vj81i.json`,
+      {
+        file: `schemas/${LONG}.json`,
+        own: id,
+        expected: `schemas/${'a'.repeat(47)}-sch-4y7vj81i.json`,
+      },
     ],
-    ['an id that is not latin', 'schemas/sub/x.json', 'Б/../ЖЖ', 'schemas/x-b-zhzh.json'],
-  ])('%s', async (_, file, own, expected) => {
+    [
+      'an id that is not latin',
+      { file: 'schemas/sub/x.json', own: 'Б/../ЖЖ', expected: 'schemas/x-b-zhzh.json' },
+    ],
+  ])('%s', async (_, { file, own, expected }) => {
     expect(await namesOf([at(file, own)], held(file))).toEqual([expected]);
   });
 
@@ -169,9 +178,15 @@ describe('SSD-877: the name of an entry whose file is taken, when the folder can
   it('a folder that is listed gives the next number, as before', async () => {
     const mine = [at('schemas/x.json', 'sch_x')];
 
-    expect(await namesOf(mine, held('schemas/x.json'), false)).toEqual(['schemas/x-2.json']);
+    expect(await namesOf(mine, held('schemas/x.json'), { isListFailing: false })).toEqual([
+      'schemas/x-2.json',
+    ]);
   });
 });
+
+interface MergeOptions {
+  isReadFailing?: boolean;
+}
 
 describe('SSD-877: an entry gone from project.json whose file is named by its own id', () => {
   const BY_ID = 'schemas/x-sch-x.json';
@@ -179,7 +194,11 @@ describe('SSD-877: an entry gone from project.json whose file is named by its ow
   const OWN = JSON.stringify({ id: 'sch_x' });
 
   /** X is gone from project.json and has `file`, under which lies `text`. */
-  async function mergedOf(file: string, text: string, readFails = false) {
+  async function mergedOf(
+    file: string,
+    text: string,
+    { isReadFailing: readFails = false }: MergeOptions = {},
+  ) {
     const storage = new ScriptedStorage(new MemoryStorage());
 
     await storage.mkdir('/p/schemas');
@@ -228,7 +247,10 @@ describe('SSD-877: an entry gone from project.json whose file is named by its ow
   );
 
   it('the file cannot be read: not written, the name stays', async () => {
-    expect(await mergedOf(BY_ID, OWN, true)).toEqual({ written: [], kept: [BY_ID] });
+    expect(await mergedOf(BY_ID, OWN, { isReadFailing: true })).toEqual({
+      written: [],
+      kept: [BY_ID],
+    });
   });
 
   it('its own file: the entry is brought back', async () => {
@@ -241,6 +263,9 @@ describe('SSD-877: an entry gone from project.json whose file is named by its ow
   ])('an ordinary name that %s: brought back, as before', async (_, text, readFails) => {
     const file = 'schemas/x.json';
 
-    expect(await mergedOf(file, text, readFails)).toEqual({ written: [file], kept: [file] });
+    expect(await mergedOf(file, text, { isReadFailing: readFails })).toEqual({
+      written: [file],
+      kept: [file],
+    });
   });
 });

@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { readyStore } from '@/editor/core/test-support';
 import { createPersistence } from './persistence';
 import { createWriter } from './writer';
+import { type FailureMarks, WriteFailure } from './fixtures-failure';
 
 type Store = ReturnType<typeof readyStore>['store'];
 /** One answer of a save: resolves with `ok`, or rejects with an error that carries `fail`. */
-type Step = { ok?: object; fail?: object; during?: () => void };
+type Step = { ok?: object; fail?: FailureMarks; during?: () => void };
 
 function reverse(store: Store) {
   return store.getState().dispatch({ type: 'reverseEdge', id: 'in' });
@@ -39,7 +40,7 @@ function setup(schema: Step[] = [], contracts: Step[] = []) {
     step.during?.();
 
     if (step.fail) {
-      throw Object.assign(new Error(part), step.fail);
+      throw new WriteFailure(part, step.fail);
     }
 
     return step.ok;
@@ -107,7 +108,7 @@ describe('contracts refused because the schema is gone (FR-2)', () => {
 });
 
 describe('the signs of a refused schema (the table of K-2), after a reversal', () => {
-  // the contracts are on disk first (rows 1-2, 4-7), then the schema fails
+  // the contracts are on disk first, then the schema fails
   it.each([
     ['1 no sign: the half stands', {}, { half: true, contracts: false, schema: true }],
     [
@@ -234,9 +235,21 @@ describe('untouched', () => {
   });
 });
 
+interface SessionOptions {
+  contracts?: Step[];
+  isAutosaveOn?: boolean;
+  isParked?: boolean;
+  schema?: Step[];
+}
+
 describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
   /** A session over the store: each write of the contracts answers by the next step, or waits for `finish`. */
-  function session(contracts: Step[] = [], autosave = false, parked = false, schema: Step[] = []) {
+  function session({
+    contracts = [],
+    isAutosaveOn: autosave = false,
+    isParked: parked = false,
+    schema = [],
+  }: SessionOptions = {}) {
     const { store } = readyStore();
     const log: string[] = [];
     let finish: (fail?: object) => void = () => {};
@@ -247,7 +260,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
         const step = schema.shift() ?? {};
 
         if (step.fail) {
-          throw Object.assign(new Error('schema'), step.fail);
+          throw new WriteFailure('schema', step.fail);
         }
       },
       saveContracts: (_doc, untouched) => {
@@ -256,7 +269,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
 
         step.during?.();
         const answer = (fail: object | undefined) =>
-          fail ? Promise.reject(Object.assign(new Error('contracts'), fail)) : Promise.resolve();
+          fail ? Promise.reject(new WriteFailure('contracts', fail)) : Promise.resolve();
 
         if (!parked || log.length > 1) {
           return answer(step.fail).then(() => step.ok);
@@ -293,7 +306,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
 
   it('the timer of an edit of the sheet is not reset by it', async () => {
     vi.useFakeTimers();
-    const stage = session([], true);
+    const stage = session({ contracts: [], isAutosaveOn: true });
 
     editSheet(stage.store);
     await vi.advanceTimersByTimeAsync(600);
@@ -305,7 +318,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
   });
 
   it('written beside a schema that is gone: the schema goes back at once', async () => {
-    const stage = session([{ ok: { isSchemaLost: true } }]);
+    const stage = session({ contracts: [{ ok: { isSchemaLost: true } }] });
 
     await expect(stage.persistence.bringContracts()).resolves.toBe(true);
     expect(stage.log).toEqual(['contracts untouched', 'schema']);
@@ -313,7 +326,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
   });
 
   it('the same under unsaved edits of the sheet: the sheet waits, the answer is false', async () => {
-    const stage = session([{ ok: { isSchemaLost: true } }]);
+    const stage = session({ contracts: [{ ok: { isSchemaLost: true } }] });
 
     editSheet(stage.store);
     await expect(stage.persistence.bringContracts()).resolves.toBe(false);
@@ -322,7 +335,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
   });
 
   it('refused under a hold: false, with the reason in the status', async () => {
-    const stage = session([{ fail: {} }]);
+    const stage = session({ contracts: [{ fail: {} }] });
 
     stage.persistence.hold();
     await expect(stage.persistence.bringContracts()).resolves.toBe(false);
@@ -340,7 +353,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
   });
 
   it('a way out waits for the running cycle', async () => {
-    const stage = session([], false, true);
+    const stage = session({ contracts: [], isAutosaveOn: false, isParked: true });
     const bringing = stage.persistence.bringContracts();
 
     await stage.started();
@@ -363,7 +376,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
   it.each(['save', 'close'] as const)(
     'refused while `%s` waits for it: the sheet is still written',
     async (way) => {
-      const stage = session([], true, true);
+      const stage = session({ contracts: [], isAutosaveOn: true, isParked: true });
       const bringing = stage.persistence.bringContracts();
 
       await stage.started();
@@ -379,7 +392,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
 
   it('the autosave that fired during a refused cycle still writes the sheet', async () => {
     vi.useFakeTimers();
-    const stage = session([], true, true);
+    const stage = session({ contracts: [], isAutosaveOn: true, isParked: true });
     const bringing = stage.persistence.bringContracts();
 
     await stage.started();
@@ -394,7 +407,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
   });
 
   it('a sheet edited while the refused contracts are repeated is not written unasked (K-9)', async () => {
-    const stage = session([{ fail: {} }, { during: () => editSheet(stage.store) }]);
+    const stage = session({ contracts: [{ fail: {} }, { during: () => editSheet(stage.store) }] });
 
     await expect(stage.persistence.bringContracts()).resolves.toBe(true);
     expect(stage.log).toEqual(['contracts untouched', 'contracts untouched']);
@@ -406,7 +419,12 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
   });
 
   it('the reason of a refused sheet outlives it, until the sheet is written (FR-6)', async () => {
-    const stage = session([], false, false, [{ fail: {} }]);
+    const stage = session({
+      contracts: [],
+      isAutosaveOn: false,
+      isParked: false,
+      schema: [{ fail: {} }],
+    });
 
     editSheet(stage.store);
     await stage.persistence.save();
@@ -433,7 +451,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
       step.during?.();
 
       if (step.fail) {
-        throw Object.assign(new Error(call.split(' ')[0]), step.fail);
+        throw new WriteFailure(call.split(' ')[0], step.fail);
       }
 
       return step.ok;

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 
-// The setup file of vitest fills the registry of the contract commands in the module graph of every test file.
-// Here the graph is loaded afresh, so that the registry is empty as it is in the first load of the app (NFR-07);
-// classes of the two graphs differ, so the errors are judged by name and code.
+// The setup file of vitest fills the registry of the contract commands in every test file. Here the graph is loaded
+// afresh, so the registry is empty as at the first load of the app; classes of the two graphs differ, so errors are
+// judged by name and code.
 type Support = typeof import('./test-support');
 type Store = typeof import('./store');
 let support: Support;
@@ -70,7 +70,7 @@ describe('the registry of the contract commands is empty (the chunk of the contr
     expect(editorStore.getState().canUndo).toBe(true);
   });
 
-  // FR-84, FR-88: the steps of the schema never reach the registry, in or out of the contracts view.
+  // The steps of the schema never reach the registry, in or out of the contracts view.
   describe.each([
     [
       'without the document of the contracts',

@@ -9,8 +9,8 @@ import { createProject, createSchema, saveContracts } from '@/storage/projects';
 import { serializeContracts } from '@/storage/serialization';
 import { createPersistence } from './persistence';
 
-// CT-15, criterion 3: an edit made while the sliced write of the contracts waits (the page has the thread back)
-// must not be marked saved (К-08); the snapshot written is the one the write started with.
+// An edit made while the sliced write of the contracts waits (the page has the thread back) must not be marked saved;
+// the snapshot written is the one the write started with.
 
 afterEach(() => {
   vi.restoreAllMocks();

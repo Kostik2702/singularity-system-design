@@ -269,9 +269,8 @@ describe('tauri storage: plugin errors become StorageError', () => {
   });
 });
 
-// SSD-153: the window has no `fs:allow-remove`; the removal is the app's command `remove_entry`, which refuses
-// the roots of the scope and what holds one. The Rust tests and the window's self-check prove the refusals; here
-// is what the adapter makes of them.
+// The window has no `fs:allow-remove`; removal is the app's command `remove_entry`, which refuses the roots of the
+// scope. Rust tests prove the refusals; here is what the adapter makes of them.
 describe('tauri storage: remove through remove_entry (SSD-153)', () => {
   const storage = createTauriStorage();
 
@@ -313,9 +312,8 @@ describe('tauri storage: remove through remove_entry (SSD-153)', () => {
   });
 });
 
-// SSD-86: the window may probe only $DOCUMENT and $CONFIG (capabilities/default.json); the plugin rejects
-// exists/stat for anything else, the home folder included. On an account without ~/Documents or ~/.config the
-// climb to the nearest existing ancestor reaches $HOME, and that rejection must not become a failure.
+// The plugin rejects exists/stat outside $DOCUMENT and $CONFIG, the home folder included. Without ~/Documents or
+// ~/.config the climb to an existing ancestor reaches $HOME, and that rejection must not fail.
 describe('tauri storage: first run without ~/Documents and ~/.config (SSD-86)', () => {
   const storage = createTauriStorage();
   const GRANTED = ['/home/u/Documents', '/home/u/.config'];

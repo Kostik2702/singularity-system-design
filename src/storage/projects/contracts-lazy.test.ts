@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { unwrap } from '@/storage/testing/results';
 
-// NFR-07: `./contracts` (reading and writing the contracts file) is not part of the first load. The factory runs
-// when the module is evaluated for the first time, so the counter says whether anything imported it.
+// `./contracts` is not part of the first load. The factory runs when the module is first evaluated, so the counter says
+// whether anything imported it.
 const evaluated = vi.hoisted(() => ({ count: 0 }));
 
 vi.mock('./contracts', async (importOriginal) => {

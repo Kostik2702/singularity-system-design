@@ -22,7 +22,6 @@ import {
   written,
 } from './test-support';
 
-/** The edges of a scope that is a scope of contracts. */
 function scopeEdges(scope: HistoryScope | null): readonly string[] {
   if (scope === null || scope.kind !== 'contracts') {
     throw new Error('Not a scope of contracts');
@@ -39,13 +38,37 @@ function run(store: EditorStore, command: EditorCommand) {
   expect(send(store, command)).toEqual({ ok: true });
 }
 
+interface ScopeCase {
+  scope: HistoryScope | null;
+  ids: string[];
+  expected: boolean;
+}
+
+interface ContractAddress {
+  edgeId: string;
+  contractId: string;
+}
+
 function setValue(
-  edgeId: string,
-  contractId: string,
+  { edgeId, contractId }: ContractAddress,
   path: ContractPath,
   value: unknown,
 ): EditorCommand {
   return { type: 'setContractValue', edgeId, contractId, path, value };
+}
+
+/** Exactly one entry: one undo returns both documents, the next one has nothing to undo. */
+function expectSingleHistoryEntry(
+  store: EditorStore,
+  before: ReturnType<typeof written>,
+  after: ReturnType<typeof written>,
+) {
+  store.getState().undo();
+  expect(store.getState().canUndo).toBe(false);
+  expect(written(store)).toEqual(before);
+  expect(store.getState()).toMatchObject({ hasUnsavedSchema: false, hasUnsavedContracts: false });
+  store.getState().redo();
+  expect(written(store)).toEqual(after);
 }
 
 /** A document in which `in` carries a message with nothing of its own: `joinQueueMessage` has something to do. */
@@ -85,7 +108,7 @@ const CASES: Case[] = [
   },
   {
     name: 'setContractValue',
-    command: setValue('web', 'h1', ['title'], 'Renamed'),
+    command: setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'Renamed'),
     schema: false,
     scope: ['web'],
   },
@@ -191,13 +214,7 @@ describe('contract commands: one history entry with the parts they change (crite
     expect(state.isDirty).toBe(true);
     expect(state.undoScope?.kind).toBe('contracts');
     expect([...scopeEdges(state.undoScope)].sort()).toEqual([...scope].sort());
-    // exactly one entry: one undo returns both documents, the next one has nothing to undo
-    state.undo();
-    expect(store.getState().canUndo).toBe(false);
-    expect(written(store)).toEqual(before);
-    expect(store.getState()).toMatchObject({ hasUnsavedSchema: false, hasUnsavedContracts: false });
-    store.getState().redo();
-    expect(written(store)).toEqual(after);
+    expectSingleHistoryEntry(store, before, after);
   });
 
   it('the index of the schema follows the document: add, remove, the last contract of an edge', () => {
@@ -235,7 +252,7 @@ describe('contract commands: one history entry with the parts they change (crite
     const { store } = readyStore();
     const state = store.getState();
 
-    run(store, setValue('web', 'h1', ['title'], 'List'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'List'));
     expect(store.getState().canUndo).toBe(false);
     expect(store.getState().hasUnsavedContracts).toBe(false);
     expect(store.getState().contracts).toBe(state.contracts);
@@ -293,7 +310,7 @@ describe('isDirtyPart by part (criterion 2)', () => {
   it('a contract text edit makes the contracts dirty and the schema not; a schema edit the other way', () => {
     const { store } = readyStore();
 
-    run(store, setValue('web', 'h1', ['title'], 'X'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'X'));
     expect(store.getState()).toMatchObject({
       hasUnsavedSchema: false,
       hasUnsavedContracts: true,
@@ -318,11 +335,11 @@ describe('isDirtyPart by part (criterion 2)', () => {
   it('an undo to the saved state of the part makes it clean, and the other part keeps its flag', () => {
     const { store, clock } = readyStore();
 
-    run(store, setValue('web', 'h1', ['title'], 'X'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'X'));
     store.getState().markSaved('contracts');
     clock.advance(10 * MERGE_WINDOW_MS);
     run(store, { type: 'renameSchema', name: 'Renamed' });
-    run(store, setValue('web', 'h1', ['title'], 'Y'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'Y'));
     expect(store.getState()).toMatchObject({ hasUnsavedSchema: true, hasUnsavedContracts: true });
     store.getState().undo();
     expect(store.getState()).toMatchObject({ hasUnsavedSchema: true, hasUnsavedContracts: false });
@@ -371,17 +388,29 @@ describe('the scope of a step (criterion 3)', () => {
   const contracts = (...edges: string[]): HistoryScope => ({ kind: 'contracts', edges });
   const SCHEMA: HistoryScope = { kind: 'schema' };
 
-  it.each<[string, HistoryScope | null, string[], boolean]>([
-    ['no step', null, ['e1'], false],
-    ['a schema step, any edges', SCHEMA, ['e1'], false],
-    ['a schema step, no edges', SCHEMA, [], false],
-    ['an edge of the selection is in the scope', contracts('e1'), ['e1'], true],
-    ['another edge', contracts('e1'), ['e2'], false],
-    ['the scope has several edges, one of them is selected', contracts('e1', 'e2'), ['e2'], true],
-    ['a chain: any of its two edges', contracts('e2'), ['e1', 'e2'], true],
-    ['a chain: none of its two edges', contracts('e3'), ['e1', 'e2'], false],
-    ['nothing selected', contracts('e1'), [], false],
-  ])('scopeIn: %s', (_name, scope, ids, expected) => {
+  it.each<[string, ScopeCase]>([
+    ['no step', { scope: null, ids: ['e1'], expected: false }],
+    ['a schema step, any edges', { scope: SCHEMA, ids: ['e1'], expected: false }],
+    ['a schema step, no edges', { scope: SCHEMA, ids: [], expected: false }],
+    [
+      'an edge of the selection is in the scope',
+      { scope: contracts('e1'), ids: ['e1'], expected: true },
+    ],
+    ['another edge', { scope: contracts('e1'), ids: ['e2'], expected: false }],
+    [
+      'the scope has several edges, one of them is selected',
+      { scope: contracts('e1', 'e2'), ids: ['e2'], expected: true },
+    ],
+    [
+      'a chain: any of its two edges',
+      { scope: contracts('e2'), ids: ['e1', 'e2'], expected: true },
+    ],
+    [
+      'a chain: none of its two edges',
+      { scope: contracts('e3'), ids: ['e1', 'e2'], expected: false },
+    ],
+    ['nothing selected', { scope: contracts('e1'), ids: [], expected: false }],
+  ])('scopeIn: %s', (_name, { scope, ids, expected }) => {
     expect(isInScope(scope, ids)).toBe(expected);
   });
 
@@ -395,7 +424,7 @@ describe('the scope of a step (criterion 3)', () => {
   });
 
   it('scopeOf: a contract command is the edges of the patches, each once, deep paths included', () => {
-    const command = setValue('e1', 'a', ['title'], 'T');
+    const command = setValue({ edgeId: 'e1', contractId: 'a' }, ['title'], 'T');
 
     expect(
       scopeOf(command, [
@@ -408,7 +437,7 @@ describe('the scope of a step (criterion 3)', () => {
   });
 
   it('scopeOf: a patch outside the records of edges names no edge', () => {
-    const command = setValue('e1', 'a', ['title'], 'T');
+    const command = setValue({ edgeId: 'e1', contractId: 'a' }, ['title'], 'T');
 
     expect(scopeOf(command, [{ op: 'replace', path: ['schemaId'], value: 'x' }])).toEqual(
       contracts(),
@@ -418,7 +447,7 @@ describe('the scope of a step (criterion 3)', () => {
   it('a schema command in the store gives the scope of the schema; the contracts view cannot undo it (Gherkin)', () => {
     const { store } = readyStore();
 
-    run(store, setValue('web', 'h1', ['title'], 'X'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'X'));
     run(store, { type: 'moveNodes', moves: [{ id: 'order', x: 5, y: 5 }] });
     expect(store.getState().undoScope).toEqual({ kind: 'schema' });
     expect(isInScope(store.getState().undoScope, ['web'])).toBe(false);
@@ -432,7 +461,7 @@ describe('the scope of a step (criterion 3)', () => {
   it('a step of a queue message edited on one edge has the edges of the group in the scope', () => {
     const { store } = readyStore();
 
-    run(store, setValue('out', 'a', ['description'], 'new text'));
+    run(store, setValue({ edgeId: 'out', contractId: 'a' }, ['description'], 'new text'));
     expect([...scopeEdges(store.getState().undoScope)].sort()).toEqual(['in', 'out']);
     expect(contractsOfEdge(store, 'in')[0]!['description']).toBe('new text');
     expect(contractsOfEdge(store, 'elsewhere')[0]!['description']).toBe('d');
@@ -451,11 +480,11 @@ describe('typing into a field (criterion 4)', () => {
   it('the same field within the window is one entry; one undo returns the text from before the typing', () => {
     const { store, clock } = readyStore();
 
-    run(store, setValue('web', 'h1', ['title'], 'L'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'L'));
     clock.advance(300);
-    run(store, setValue('web', 'h1', ['title'], 'Li'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'Li'));
     clock.advance(MERGE_WINDOW_MS);
-    run(store, setValue('web', 'h1', ['title'], 'Lis'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'Lis'));
     expect(contractsOfEdge(store, 'web')[0]!['title']).toBe('Lis');
     store.getState().undo();
     expect(contractsOfEdge(store, 'web')[0]!['title']).toBe('List');
@@ -467,9 +496,9 @@ describe('typing into a field (criterion 4)', () => {
   it('after a pause longer than the window it is a new entry', () => {
     const { store, clock } = readyStore();
 
-    run(store, setValue('web', 'h1', ['title'], 'L'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'L'));
     clock.advance(MERGE_WINDOW_MS + 1);
-    run(store, setValue('web', 'h1', ['title'], 'Li'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'Li'));
     store.getState().undo();
     expect(contractsOfEdge(store, 'web')[0]!['title']).toBe('L');
     expect(store.getState().canUndo).toBe(true);
@@ -478,10 +507,10 @@ describe('typing into a field (criterion 4)', () => {
   it('another field, another contract or another edge is a new entry', () => {
     const { store } = readyStore();
 
-    run(store, setValue('web', 'h1', ['title'], 'A'));
-    run(store, setValue('web', 'h1', ['description'], 'B'));
-    run(store, setValue('web', 'h2', ['description'], 'C'));
-    run(store, setValue('out', 'a', ['title'], 'D'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'A'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['description'], 'B'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h2' }, ['description'], 'C'));
+    run(store, setValue({ edgeId: 'out', contractId: 'a' }, ['title'], 'D'));
     const revision = store.getState().contractsRevision;
     let undone = 0;
 
@@ -498,9 +527,9 @@ describe('typing into a field (criterion 4)', () => {
   it('the save of the contracts closes the merging: the next typing is a new entry, the saved text is one undo away', () => {
     const { store } = readyStore();
 
-    run(store, setValue('web', 'h1', ['title'], 'Li'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'Li'));
     store.getState().markSaved('contracts');
-    run(store, setValue('web', 'h1', ['title'], 'Lis'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'Lis'));
     store.getState().undo();
     expect(contractsOfEdge(store, 'web')[0]!['title']).toBe('Li');
     expect(store.getState().hasUnsavedContracts).toBe(false);
@@ -509,9 +538,9 @@ describe('typing into a field (criterion 4)', () => {
   it('the save of the schema does not close the merging of the contracts', () => {
     const { store } = readyStore();
 
-    run(store, setValue('web', 'h1', ['title'], 'Li'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'Li'));
     store.getState().markSaved('schema');
-    run(store, setValue('web', 'h1', ['title'], 'Lis'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'Lis'));
     store.getState().undo();
     expect(contractsOfEdge(store, 'web')[0]!['title']).toBe('List');
   });
@@ -895,7 +924,7 @@ describe('releaseContracts (criterion 7)', () => {
   it('a step of the contracts holds the document: false and the document is where it was (Gherkin)', () => {
     const { store } = readyStore();
 
-    run(store, setValue('web', 'h1', ['title'], 'X'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'X'));
     const held = store.getState().contracts;
 
     expect(store.getState().releaseContracts()).toBe(false);
@@ -905,7 +934,7 @@ describe('releaseContracts (criterion 7)', () => {
   it('a saved part with steps is still held: the steps can be undone from the schema view', () => {
     const { store } = readyStore();
 
-    run(store, setValue('web', 'h1', ['title'], 'X'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'X'));
     store.getState().markSaved('contracts');
     expect(store.getState().hasUnsavedContracts).toBe(false);
     expect(store.getState().releaseContracts()).toBe(false);
@@ -916,7 +945,7 @@ describe('releaseContracts (criterion 7)', () => {
   it('an undone step is still a step (redo): the document is held', () => {
     const { store } = readyStore();
 
-    run(store, setValue('web', 'h1', ['title'], 'X'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'X'));
     store.getState().undo();
     expect(store.getState().releaseContracts()).toBe(false);
   });
@@ -924,7 +953,7 @@ describe('releaseContracts (criterion 7)', () => {
   it('an unsaved part without steps in the history is held too: the entry fell out of the history', () => {
     const { store, clock } = readyStore();
 
-    run(store, setValue('web', 'h1', ['title'], 'X'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'X'));
 
     for (let i = 0; i < HISTORY_LIMIT; i += 1) {
       clock.advance(MERGE_WINDOW_MS + 1);
@@ -1057,7 +1086,7 @@ describe('the index after an undo or a redo while the document is held (С-18)',
   const countOf = (store: EditorStore, id: string) =>
     store.getState().schema.edges.find((edge) => edge.id === id)?.contractCount;
 
-  /** The index of `web` on disk says 5, the document has 2; `web` is removed before the load (the case K7.6). */
+  /** The index of `web` on disk says 5, the document has 2; `web` is removed before the load. */
   function removedBeforeLoad() {
     const schema = contractsSchema();
     const stale = {
@@ -1150,7 +1179,7 @@ describe('a step of the contracts that cannot be applied is not skipped silently
     for (const phase of ['unloaded', 'loading'] as const) {
       const { store } = readyStore();
 
-      run(store, setValue('web', 'h1', ['title'], 'X'));
+      run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'X'));
       // the invariant "a step of the contracts holds the document" is broken from outside
       store.setState({ contracts: { kind: phase } });
       expect(() => store.getState().undo()).toThrow(`the contracts are ${phase}`);
@@ -1158,7 +1187,7 @@ describe('a step of the contracts that cannot be applied is not skipped silently
 
     const { store } = readyStore();
 
-    run(store, setValue('web', 'h1', ['title'], 'X'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'X'));
     store.getState().undo();
     store.setState({ contracts: { kind: 'unloaded' } });
     expect(() => store.getState().redo()).toThrow('the contracts are unloaded');
@@ -1176,7 +1205,7 @@ describe('a step of the contracts that cannot be applied is not skipped silently
   it('a step of the contracts walks as before while the document is held', () => {
     const { store } = readyStore();
 
-    run(store, setValue('web', 'h1', ['title'], 'X'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'X'));
     expect(() => store.getState().undo()).not.toThrow();
     expect(contractsOfEdge(store, 'web')[0]!['title']).toBe('List');
   });
@@ -1189,7 +1218,7 @@ describe('the store is what persistence reads (7.6)', () => {
     const state = persistable.getState();
 
     expect(state.contracts.kind).toBe('ready');
-    run(store, setValue('web', 'h1', ['title'], 'X'));
+    run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'X'));
     const edited = persistable.getState();
 
     expect(edited).toMatchObject({ hasUnsavedSchema: false, hasUnsavedContracts: true });

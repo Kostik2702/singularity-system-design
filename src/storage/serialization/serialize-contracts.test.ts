@@ -420,6 +420,42 @@ describe('serializeContracts', () => {
   });
 });
 
+function knownFormsText(big: string): string {
+  return `{
+  "formatVersion": 1,
+  "schemaId": "s",
+  "edges": {
+    "e": [
+      {
+        "id": "c",
+        "form": "http",
+        "responsibility": {
+          "from": "a",
+          "future": ${big}
+        },
+        "method": "GET",
+        "path": "/a",
+        "responses": [
+          {
+            "id": "r",
+            "status": 200,
+            "future": [
+              1e400
+            ]
+          }
+        ],
+        "future": -0
+      },
+      ${big}
+    ]
+  },
+  "future": {
+    "deep": ${big}
+  }
+}
+`;
+}
+
 describe('numbers a JS number cannot hold are written back as they are (SSD-838)', () => {
   const textOf = (value: string) => `{
   "formatVersion": 1,
@@ -445,7 +481,7 @@ describe('numbers a JS number cannot hold are written back as they are (SSD-838)
     return serializeContracts(read.data);
   };
 
-  // expected by G-7: a number whose value the app would change keeps its characters, the others are written as ever
+  // A number whose value the app would change keeps its characters, the others are written as ever.
   it.each([
     ['12345678901234567890', '12345678901234567890'],
     ['9007199254740993', '9007199254740993'],
@@ -487,39 +523,7 @@ describe('numbers a JS number cannot hold are written back as they are (SSD-838)
 
   it('known forms keep them in unknown keys, in slices as in one piece', async () => {
     const big = '12345678901234567890';
-    const text = `{
-  "formatVersion": 1,
-  "schemaId": "s",
-  "edges": {
-    "e": [
-      {
-        "id": "c",
-        "form": "http",
-        "responsibility": {
-          "from": "a",
-          "future": ${big}
-        },
-        "method": "GET",
-        "path": "/a",
-        "responses": [
-          {
-            "id": "r",
-            "status": 200,
-            "future": [
-              1e400
-            ]
-          }
-        ],
-        "future": -0
-      },
-      ${big}
-    ]
-  },
-  "future": {
-    "deep": ${big}
-  }
-}
-`;
+    const text = knownFormsText(big);
     const read = parseContractsFile(text);
 
     if (!read.ok) {

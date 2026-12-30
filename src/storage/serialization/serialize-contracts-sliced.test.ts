@@ -3,8 +3,8 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import { serializeContracts, serializeContractsSliced } from './index';
 import { perf500Contracts, randomContractsFile } from './test-support';
 
-// The sliced text is the text of `serializeContracts`, byte for byte: the file on disk must not depend on how it
-// was written (NFR-19). The clock is faked where a test counts slices: every read of it moves it by one millisecond.
+// The file on disk must not depend on how it was written: sliced or in one piece. The clock is faked where a test
+// counts slices: every read moves it by one millisecond.
 
 afterEach(() => {
   vi.restoreAllMocks();

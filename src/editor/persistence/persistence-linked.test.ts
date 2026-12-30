@@ -6,6 +6,7 @@ import { createEditorStore } from '@/editor/core/store';
 import { contractsSchema, readyStore } from '@/editor/core/test-support';
 import { AUTOSAVE_DELAY_MS, createPersistence } from './persistence';
 import { createWriter } from './writer';
+import { WriteFailure } from './fixtures-failure';
 
 type Store = ReturnType<typeof createEditorStore>;
 
@@ -296,7 +297,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
     reverse(store);
 
     writer.start(afterWrite);
-    mocks.calls[0]!.reject(Object.assign(new Error('stamp'), { hasWrittenContracts: true }));
+    mocks.calls[0]!.reject(new WriteFailure('stamp', { hasWrittenContracts: true }));
     await expect(writer.inFlight).resolves.toBe(false);
 
     expect(mocks.saveSchema).not.toHaveBeenCalled();
@@ -327,7 +328,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
 
     reverse(store);
     writer.start(afterWrite);
-    mocks.calls[0]!.reject(Object.assign(new Error('refused'), { hasWrittenContracts: false }));
+    mocks.calls[0]!.reject(new WriteFailure('refused', { hasWrittenContracts: false }));
     await writer.inFlight;
     expect(store.getState().hasHalfSavedLink).toBe(false);
   });
@@ -421,67 +422,83 @@ describe('a cycle begun before the reversal', () => {
   });
 });
 
+/** A real disk that holds the pair as the store does, and a writer whose stamp can be made to fail. */
+async function openLinkedDisk(dir: string, stampFailure: () => Error) {
+  const schemaFile = path.join(dir, 'schema.json');
+  const contractsFile = path.join(dir, 'schema.contracts.json');
+  const stamp = { isFailing: false };
+  const calls: string[] = [];
+  const { store } = readyStore();
+  const writer = createWriter({
+    store,
+    saveSchema: async (schema) => {
+      calls.push('schema');
+      await fsp.writeFile(schemaFile, JSON.stringify(schema));
+    },
+    saveContracts: async (doc) => {
+      calls.push('contracts');
+      await fsp.writeFile(contractsFile, JSON.stringify(doc));
+
+      if (stamp.isFailing) {
+        throw stampFailure();
+      }
+    },
+  });
+  // the disk before the reversal: the pair as the store holds it
+  const state0 = store.getState();
+
+  await fsp.writeFile(schemaFile, JSON.stringify(state0.schema));
+  await fsp.writeFile(contractsFile, JSON.stringify((state0.contracts as { doc: unknown }).doc));
+  const schemaBefore = await fsp.readFile(schemaFile, 'utf8');
+  const contractsBefore = await fsp.readFile(contractsFile, 'utf8');
+  const direction = async () => {
+    const schema = JSON.parse(await fsp.readFile(schemaFile, 'utf8')) as {
+      edges: { id: string; from: { node: string } }[];
+    };
+    const contracts = JSON.parse(await fsp.readFile(contractsFile, 'utf8')) as {
+      edges: Record<string, { direction?: string }[]>;
+    };
+
+    return {
+      from: schema.edges.find((edge) => edge.id === 'in')!.from.node,
+      dir: contracts.edges.in![0]!.direction,
+    };
+  };
+
+  return {
+    schemaFile,
+    contractsFile,
+    store,
+    writer,
+    calls,
+    stamp,
+    direction,
+    schemaBefore,
+    contractsBefore,
+  };
+}
+
 describe('the part follows the disk after a write whose stamp failed (F5, F6)', () => {
-  const stampFailure = () => Object.assign(new Error('stamp'), { hasWrittenContracts: true });
+  const stampFailure = () => new WriteFailure('stamp', { hasWrittenContracts: true });
 
   it('F5: a reversal written, the stamp failed, the reversal undone: the next save writes the contracts back', async () => {
     const dir = await fsp.mkdtemp(path.join(tmpdir(), 'ssd729-f5-'));
 
     try {
-      const schemaFile = path.join(dir, 'schema.json');
-      const contractsFile = path.join(dir, 'schema.contracts.json');
-      let failStamp = false;
-      const calls: string[] = [];
-      const { store } = readyStore();
-      const writer = createWriter({
-        store,
-        saveSchema: async (schema) => {
-          calls.push('schema');
-          await fsp.writeFile(schemaFile, JSON.stringify(schema));
-        },
-        saveContracts: async (doc) => {
-          calls.push('contracts');
-          await fsp.writeFile(contractsFile, JSON.stringify(doc));
-
-          if (failStamp) {
-            throw stampFailure();
-          }
-        },
-      });
-      // the disk before the reversal: the pair as the store holds it
-      const state0 = store.getState();
-
-      await fsp.writeFile(schemaFile, JSON.stringify(state0.schema));
-      await fsp.writeFile(
-        contractsFile,
-        JSON.stringify((state0.contracts as { doc: unknown }).doc),
-      );
-      const schemaBefore = await fsp.readFile(schemaFile, 'utf8');
-      const contractsBefore = await fsp.readFile(contractsFile, 'utf8');
-      const direction = async () => {
-        const schema = JSON.parse(await fsp.readFile(schemaFile, 'utf8')) as {
-          edges: { id: string; from: { node: string } }[];
-        };
-        const contracts = JSON.parse(await fsp.readFile(contractsFile, 'utf8')) as {
-          edges: Record<string, { direction?: string }[]>;
-        };
-
-        return {
-          from: schema.edges.find((edge) => edge.id === 'in')!.from.node,
-          dir: contracts.edges.in![0]!.direction,
-        };
-      };
+      const disk = await openLinkedDisk(dir, stampFailure);
+      const { schemaFile, contractsFile, store, writer, calls, stamp, direction } = disk;
+      const { schemaBefore, contractsBefore } = disk;
 
       const before = await direction();
 
       reverse(store);
-      failStamp = true;
+      stamp.isFailing = true;
       writer.start(vi.fn());
       await expect(writer.inFlight).resolves.toBe(false);
       expect(store.getState()).toMatchObject({ hasHalfSavedLink: true, hasUnsavedLink: true });
       expect(await direction()).not.toEqual(before);
 
-      failStamp = false;
+      stamp.isFailing = false;
       store.getState().undo();
       // the contracts on the disk are the reversed ones: the part is dirty although the state is the saved one
       expect(store.getState()).toMatchObject({
@@ -557,7 +574,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
 
     reverse(store);
     writer.start(afterWrite);
-    mocks.calls[0]!.reject(Object.assign(new Error('refused'), { hasWrittenContracts: false }));
+    mocks.calls[0]!.reject(new WriteFailure('refused', { hasWrittenContracts: false }));
     await writer.inFlight;
     store.getState().undo();
     expect(store.getState()).toMatchObject({ isDirty: false, hasUnsavedContracts: false });
@@ -633,18 +650,24 @@ describe('the saved halves of a linked step on a real disk, in either direction 
     return { dir, store, fail, calls, pair, save };
   }
 
+  async function expectReversalSaved(harness: Awaited<ReturnType<typeof createHarness>>) {
+    const forward = await harness.pair();
+
+    reverse(harness.store);
+    await expect(harness.save()).resolves.toBe(true);
+    const reversed = await harness.pair();
+
+    expect(reversed).not.toEqual(forward);
+    expect(harness.store.getState().hasHalfSavedLink).toBe(false);
+
+    return { forward, reversed };
+  }
+
   it('a saved reversal undone, the contracts written back, the schema refused: half saved, the leave is not offered; the next save writes the schema', async () => {
     const harness = await createHarness('ssd743-m5-');
 
     try {
-      const forward = await harness.pair();
-
-      reverse(harness.store);
-      await expect(harness.save()).resolves.toBe(true);
-      const reversed = await harness.pair();
-
-      expect(reversed).not.toEqual(forward);
-      expect(harness.store.getState().hasHalfSavedLink).toBe(false);
+      const { forward, reversed } = await expectReversalSaved(harness);
 
       harness.store.getState().undo();
       harness.fail.schema = true;
@@ -653,8 +676,7 @@ describe('the saved halves of a linked step on a real disk, in either direction 
       expect(harness.calls).toEqual(['contracts', 'schema']);
       const split = await harness.pair();
 
-      expect(split.dir).toBe(forward.dir);
-      expect(split.from).toBe(reversed.from);
+      expect(split).toEqual({ dir: forward.dir, from: reversed.from });
       expect(harness.store.getState()).toMatchObject({
         hasHalfSavedLink: true,
         hasUnsavedLink: true,

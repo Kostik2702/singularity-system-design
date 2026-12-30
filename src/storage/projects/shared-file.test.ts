@@ -11,7 +11,7 @@ import {
   saveSchema,
 } from './projects';
 
-// SSD-796: entries of `project.json` that name one schema file are repaired by the id inside that file.
+// Entries of `project.json` that name one schema file are repaired by the id inside that file.
 
 const ROOT = '/projects';
 const DIR = '/projects/shop';
@@ -77,17 +77,22 @@ function schemaReads(storage: ScriptedStorage) {
 
 describe('a project whose entries share a schema file (SSD-796)', () => {
   it.each([
-    ['sch_y', ['Delivery', 'Payment'], 'Payment', ['Orders']],
-    ['sch_x', ['Orders', 'Delivery'], 'Orders', ['Payment']],
-  ])('keeps the entry of %s in its place and tells the others', async (id, left, kept, removed) => {
-    const storage = await setup([SCHEMA_X, SHEET_PATH_Z, SCHEMA_Y], id);
-    const opened = await openProject(storage, DIR);
+    ['sch_y', { left: ['Delivery', 'Payment'], kept: 'Payment', removed: ['Orders'] }],
+    ['sch_x', { left: ['Orders', 'Delivery'], kept: 'Orders', removed: ['Payment'] }],
+  ])(
+    'keeps the entry of %s in its place and tells the others',
+    async (id, { left, kept, removed }) => {
+      const storage = await setup([SCHEMA_X, SHEET_PATH_Z, SCHEMA_Y], id);
+      const opened = await openProject(storage, DIR);
 
-    expect(names(unwrap(opened).manifest.schemas)).toEqual(left);
-    expect(opened).toMatchObject({ shared: [{ file: 'schemas/x.json', kept, removed }] });
-    expect(await storage.readText(MANIFEST)).toBe(manifestText([SCHEMA_X, SHEET_PATH_Z, SCHEMA_Y]));
-    expect(storage.log.filter((call) => call.op.startsWith('write'))).toEqual([]);
-  });
+      expect(names(unwrap(opened).manifest.schemas)).toEqual(left);
+      expect(opened).toMatchObject({ shared: [{ file: 'schemas/x.json', kept, removed }] });
+      expect(await storage.readText(MANIFEST)).toBe(
+        manifestText([SCHEMA_X, SHEET_PATH_Z, SCHEMA_Y]),
+      );
+      expect(storage.log.filter((call) => call.op.startsWith('write'))).toEqual([]);
+    },
+  );
 
   it('two shared files and three entries on one: an owner per file, names in the order of project.json', async () => {
     const storage = await setup(

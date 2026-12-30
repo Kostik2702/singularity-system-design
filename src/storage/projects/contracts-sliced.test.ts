@@ -7,8 +7,8 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { saveContracts } from './contracts';
 import { createProject, createSchema } from './projects';
 
-// saveContracts writes the file in slices (CT-15): the page gets control back between the entries of `edges`
-// while the text is built, and the file is the same bytes as before.
+// saveContracts writes in slices: the page gets control back between the entries of `edges`, and the file is the same
+// bytes.
 
 const ROOT = '/projects';
 const T0 = '2026-01-01T00:00:00.000Z';

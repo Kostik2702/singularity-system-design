@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { MigrationTable } from '@/common/types/storage/migrations';
 import { parseProjectFile, parseSchemaFile, serializeProject, serializeSchema } from './index';
 
-// Numbers of a schema file and project.json that the app would write differently keep their text (SSD-844). Files are
-// written by hand in the canonical form, so "nothing is lost" reads as "the same bytes back".
+// Numbers the app would write differently keep their text. Files are written by hand in the canonical form, so "nothing
+// is lost" reads as "the same bytes back".
 
 const DANGEROUS = [
   '12345678901234567890',

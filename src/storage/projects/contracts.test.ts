@@ -38,7 +38,6 @@ interface Fixture {
   storage: ScriptedStorage<MemoryStorage>;
   project: Project;
   schema: SchemaFile;
-  /** Path of the contracts file of `schema`. */
   contractsPath: string;
 }
 
@@ -72,7 +71,10 @@ function put(storage: StorageAdapter, path: string, text: string): Promise<void>
   return storage.writeText(path, text);
 }
 
-/** The check of a write against the entries on disk reads `project.json` (SSD-678); the rest of the log is what a test looks at. */
+/**
+ * A write is checked against the entries on disk, so it reads `project.json`; the rest of the log is what a test looks
+ * at.
+ */
 function withoutManifestRead(storage: ScriptedStorage): ScriptedStorage['log'] {
   return storage.log.filter(
     (call) => !(call.op === 'readText' && call.path === `${DIR}/project.json`),
@@ -1508,7 +1510,7 @@ describe('setAsideContracts', () => {
   });
 });
 
-// R1-1: a copy is the bytes that lay on disk, not a re-encoded text
+// a copy is the bytes that lay on disk, not a re-encoded text
 describe('a copy of a file that is not clean UTF-8 is byte for byte (R1-1)', () => {
   const utf8 = (text: string): number[] => [...new TextEncoder().encode(text)];
   const cases: [string, number[]][] = [
@@ -1593,7 +1595,7 @@ describe('a copy of a file that is not clean UTF-8 is byte for byte (R1-1)', () 
   });
 });
 
-// SSD-602: reuseAside is a copy of THIS schema's contracts file, not any path that holds the same bytes
+// reuseAside is a copy of the contracts file of this schema, not any path that holds the same bytes.
 describe('reuseAside is accepted only for a copy of the contracts file of this schema (SSD-602)', () => {
   const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
   const own = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
@@ -1763,6 +1765,22 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
   });
 });
 
+interface ClashFields {
+  clash: string | undefined;
+  file: string;
+}
+
+/** A clash with a schema file names no `clash`; one with a contracts file names it and the entry file. */
+function expectClashFields(error: object, { clash, file }: ClashFields) {
+  if (clash === undefined) {
+    expect(error).not.toHaveProperty('clash');
+    expect(error).not.toHaveProperty('ownerFile');
+  } else {
+    expect(error).toHaveProperty('clash', clash);
+    expect(error).toHaveProperty('ownerFile', file);
+  }
+}
+
 describe('a write of C counts the entries another writer added to project.json (SSD-678)', () => {
   const MANIFEST = `${DIR}/project.json`;
 
@@ -1829,13 +1847,7 @@ describe('a write of C counts the entries another writer added to project.json (
           ownerId: 'sch_ext',
         });
 
-        if (clash === undefined) {
-          expect(error).not.toHaveProperty('clash');
-          expect(error).not.toHaveProperty('ownerFile');
-        } else {
-          expect(error).toHaveProperty('clash', clash);
-          expect(error).toHaveProperty('ownerFile', file);
-        }
+        expectClashFields(error, { clash, file });
 
         expect(result).toMatchObject({ ok: false, isWritten: false, aside: null });
         expect(withoutManifestRead(storage)).toEqual([]);
@@ -1973,7 +1985,6 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
   const copies = async (storage: ScriptedStorage<MemoryStorage>): Promise<string[]> =>
     (await names(storage.inner)).filter((name) => name.endsWith('.bak.json'));
 
-  /** Every file of the project with its bytes. */
   async function snapshot(storage: ScriptedStorage<MemoryStorage>) {
     const files = [MANIFEST, ...(await names(storage.inner)).map((name) => `${SCHEMAS}/${name}`)];
 
@@ -2259,7 +2270,9 @@ describe('the contracts of a schema that another writer deleted or moved (SSD-78
     expect(JSON.parse(await storage.readText(MANIFEST)).schemas).toMatchObject([{ id: schema.id }]);
   });
 
-  /** The files and the entry of the schema were moved to `moved.*` elsewhere; `there` lies at the new contracts path. */
+  /**
+   * The files and the entry of the schema were moved to `moved.*` elsewhere; `there` lies at the new contracts path.
+   */
   const moved = async (there: string | null) => {
     const made = await setup();
     const { storage, project, schema, contractsPath } = made;
@@ -2400,6 +2413,19 @@ describe('the contracts of a schema that another writer deleted or moved (SSD-78
   );
 });
 
+interface Hook {
+  op: 'readText' | 'writeText';
+  path: string;
+  calls: number[];
+}
+
+type When = 'before the write' | 'after the write';
+
+interface Moment {
+  when: When;
+  path: string;
+}
+
 describe('the contracts and a project.json that changes by the second read (SSD-789, FR-19)', () => {
   const MANIFEST = `${DIR}/project.json`;
   const MOVED = 'schemas/moved.json';
@@ -2453,7 +2479,9 @@ describe('the contracts and a project.json that changes by the second read (SSD-
       [`${SCHEMAS}/orders.json`, `${SCHEMAS}/moved.json`],
       [prepared.contractsPath, MOVED_CONTRACTS_PATH],
     ] as const) {
-      if (!(await inner.exists(from))) {
+      const isPresent = await inner.exists(from);
+
+      if (!isPresent) {
         continue;
       }
 
@@ -2467,9 +2495,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
   /** Runs `act` right before each of the calls number `at` of `op` on `path`. */
   const during = (
     { storage }: Made,
-    op: 'readText' | 'writeText',
-    path: string,
-    calls: number[],
+    { op, path, calls }: Hook,
     act: (call: number) => Promise<void>,
   ): void => {
     const real = storage[op].bind(storage) as (path: string, text?: string) => Promise<unknown>;
@@ -2484,20 +2510,19 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     }) as never;
   };
 
-  type When = 'before the write' | 'after the write';
   const WHEN: When[] = ['before the write', 'after the write'];
-  const around = (prepared: Made, when: When, path: string, act: () => Promise<void>): void => {
+  const around = (prepared: Made, { when, path }: Moment, act: () => Promise<void>): void => {
     if (when === 'before the write') {
-      during(prepared, 'writeText', path, [1], act);
+      during(prepared, { op: 'writeText', path, calls: [1] }, act);
     } else {
-      during(prepared, 'readText', MANIFEST, [2], act);
+      during(prepared, { op: 'readText', path: MANIFEST, calls: [2] }, act);
     }
   };
 
   it.each(WHEN)('a write, the files moved %s: the edit is next to the schema', async (when) => {
     const prepared = await prepare();
 
-    around(prepared, when, prepared.contractsPath, () => move(prepared));
+    around(prepared, { when, path: prepared.contractsPath }, () => move(prepared));
 
     const saved = unwrap(await saveContracts(placeInProject(prepared), editOf(prepared), at(T1)));
 
@@ -2513,7 +2538,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
   it.each(WHEN)('"Start over", the files moved %s: empty, the old ones in a copy', async (when) => {
     const prepared = await prepare();
 
-    around(prepared, when, prepared.contractsPath, () => move(prepared));
+    around(prepared, { when, path: prepared.contractsPath }, () => move(prepared));
 
     const done = unwrap(
       await setAsideContracts(
@@ -2544,7 +2569,9 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     for (const operation of ['write', 'start over']) {
       const prepared = await prepare();
 
-      around(prepared, 'after the write', prepared.contractsPath, () => refused(prepared));
+      around(prepared, { when: 'after the write', path: prepared.contractsPath }, () =>
+        refused(prepared),
+      );
 
       const result =
         operation === 'write'
@@ -2578,7 +2605,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
       );
     }
 
-    during(prepared, 'readText', MANIFEST, [2, 4], (call) =>
+    during(prepared, { op: 'readText', path: MANIFEST, calls: [2, 4] }, (call) =>
       point(prepared, `schemas/moved-${call}.json`),
     );
 
@@ -2600,7 +2627,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     const prepared = await prepare();
 
     await put(prepared.storage.inner, `${SCHEMAS}/Orders.json`, serializeSchema(prepared.schema));
-    around(prepared, 'before the write', prepared.contractsPath, () =>
+    around(prepared, { when: 'before the write', path: prepared.contractsPath }, () =>
       point(prepared, 'schemas/Orders.json'),
     );
 
@@ -2612,7 +2639,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
 
   /** Another window takes `orders.json` for Y between the two reads; `also` is what else befalls the contracts file. */
   const takeOver = (prepared: Made, also: () => Promise<void> | void): void => {
-    around(prepared, 'after the write', prepared.contractsPath, async () => {
+    around(prepared, { when: 'after the write', path: prepared.contractsPath }, async () => {
       await putEntries(prepared, [{ id: 'sch_y', file: 'schemas/orders.json', name: 'Y' }]);
       await also();
     });
@@ -2675,7 +2702,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     const prepared = await prepare();
 
     await putEntries(prepared, []);
-    around(prepared, 'after the write', prepared.contractsPath, async () => {
+    around(prepared, { when: 'after the write', path: prepared.contractsPath }, async () => {
       await putEntries(prepared, [
         { id: 'sch_q', file: 'schemas/orders.contracts.json', name: 'Q' },
       ]);
@@ -2700,7 +2727,9 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     await putEntries(prepared, []);
 
     for (const path of [`${SCHEMAS}/orders.json`, prepared.contractsPath]) {
-      if (await prepared.storage.inner.exists(path)) {
+      const isPresent = await prepared.storage.inner.exists(path);
+
+      if (isPresent) {
         await prepared.storage.inner.remove(path);
       }
     }
@@ -2711,7 +2740,9 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     async (operation) => {
       const prepared = await prepare();
 
-      around(prepared, 'after the write', prepared.contractsPath, () => drop(prepared));
+      around(prepared, { when: 'after the write', path: prepared.contractsPath }, () =>
+        drop(prepared),
+      );
 
       const result =
         operation === 'write'
@@ -2732,7 +2763,9 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     async (operation) => {
       const prepared = await prepare();
 
-      around(prepared, 'after the write', prepared.contractsPath, () => putEntries(prepared, []));
+      around(prepared, { when: 'after the write', path: prepared.contractsPath }, () =>
+        putEntries(prepared, []),
+      );
 
       const result =
         operation === 'write'
@@ -2756,7 +2789,6 @@ describe('the contracts and a project.json that changes by the second read (SSD-
       operation === 'write'
         ? saveContracts(placeInProject(prepared), editOf(prepared), at(T1))
         : setAsideContracts(placeInProject(prepared), prepared.schema.id, at(T1));
-    /** What the operation writes. */
     const sent = (prepared: Made, operation: Operation): string =>
       textOf(
         operation === 'write'
@@ -2765,7 +2797,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
       );
     /** Right after the contracts are written: before the second read of `project.json`. */
     const meddle = (prepared: Made, act: () => Promise<void> | void): void =>
-      during(prepared, 'readText', MANIFEST, [2], async () => act());
+      during(prepared, { op: 'readText', path: MANIFEST, calls: [2] }, async () => act());
     const movedAndRefused = (prepared: Made): void =>
       meddle(prepared, async () => {
         await move(prepared);
@@ -2800,7 +2832,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     it('project.json cannot be read on the repeat: written, by the name seen before', async () => {
       const prepared = await prepare();
 
-      during(prepared, 'readText', MANIFEST, [2, 3], async (call) => {
+      during(prepared, { op: 'readText', path: MANIFEST, calls: [2, 3] }, async (call) => {
         if (call === 2) {
           await move(prepared);
         } else {
@@ -2858,7 +2890,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     it('moved twice: written, by the last name', async () => {
       const prepared = await prepare();
 
-      during(prepared, 'readText', MANIFEST, [2, 4], async (call) => {
+      during(prepared, { op: 'readText', path: MANIFEST, calls: [2, 4] }, async (call) => {
         if (call === 2) {
           return move(prepared);
         }
@@ -3044,10 +3076,13 @@ describe('the schema file under an entry that is whole (SSD-829)', () => {
       }
 
       const entry = project.manifest.schemas[0]!;
-      const now = withSchemas(project, [
-        { ...entry, file: 'schemas/moved.json' },
-        ...(owner ? [{ id: owner, file: 'schemas/live.json', name: 'Live' }] : []),
-      ]);
+      const listed = [{ ...entry, file: 'schemas/moved.json' }];
+
+      if (owner) {
+        listed.push({ id: owner, file: 'schemas/live.json', name: 'Live' });
+      }
+
+      const now = withSchemas(project, listed);
 
       await onDiskToo(storage, now);
       await put(storage, contractsPath, textOf(docOf(schema.id)));

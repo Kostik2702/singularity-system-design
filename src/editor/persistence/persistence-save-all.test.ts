@@ -8,9 +8,14 @@ function noContracts() {
   return Promise.resolve();
 }
 
+interface SetupOptions {
+  isAutosaveOn: boolean;
+  save?: (schema: SchemaFile) => Promise<unknown>;
+}
+
 /** `saveAll`: what a caller does before it drops the schema — flush, then save what is still unsaved. */
 
-function setup(autosave: boolean, save?: (schema: SchemaFile) => Promise<unknown>) {
+function setup({ isAutosaveOn: autosave, save }: SetupOptions) {
   const store = createEditorStore(blankSchema({ name: 'v0' }));
   const written: string[] = [];
   const write = vi.fn(async (schema: SchemaFile) => {
@@ -30,7 +35,7 @@ function setup(autosave: boolean, save?: (schema: SchemaFile) => Promise<unknown
 
 describe('saveAll', () => {
   it('nothing unsaved: true, and nothing is written', async () => {
-    const { persistence, write } = setup(false);
+    const { persistence, write } = setup({ isAutosaveOn: false });
 
     expect(await persistence.saveAll()).toBe(true);
     expect(write).not.toHaveBeenCalled();
@@ -38,7 +43,7 @@ describe('saveAll', () => {
   });
 
   it('autosave off: writes the unsaved schema, which flush alone would leave', async () => {
-    const { persistence, written, edit } = setup(false);
+    const { persistence, written, edit } = setup({ isAutosaveOn: false });
 
     edit('v1');
     await persistence.flush();
@@ -52,7 +57,7 @@ describe('saveAll', () => {
   });
 
   it('autosave on, the quiet period not over: one write, of the latest state', async () => {
-    const { persistence, written, edit } = setup(true);
+    const { persistence, written, edit } = setup({ isAutosaveOn: true });
 
     edit('v1');
     edit('v2');
@@ -67,7 +72,7 @@ describe('saveAll', () => {
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const { persistence, written, edit } = setup(true, () => held);
+    const { persistence, written, edit } = setup({ isAutosaveOn: true, save: () => held });
 
     edit('v1');
     const saving = persistence.saveAll();
@@ -82,7 +87,10 @@ describe('saveAll', () => {
   });
 
   it('a failed write: false, the error stays, the schema stays unsaved', async () => {
-    const { persistence, edit } = setup(false, () => Promise.reject(new Error('disk gone')));
+    const { persistence, edit } = setup({
+      isAutosaveOn: false,
+      save: () => Promise.reject(new Error('disk gone')),
+    });
 
     edit('v1');
 
@@ -94,7 +102,10 @@ describe('saveAll', () => {
   });
 
   it('autosave on and the write fails: the repeat by save() is made, then false', async () => {
-    const { persistence, write, edit } = setup(true, () => Promise.reject(new Error('disk gone')));
+    const { persistence, write, edit } = setup({
+      isAutosaveOn: true,
+      save: () => Promise.reject(new Error('disk gone')),
+    });
 
     edit('v1');
 
@@ -106,9 +117,10 @@ describe('saveAll', () => {
 
   it('after a failure the next call writes again and returns true', async () => {
     let fail = true;
-    const { persistence, written, edit } = setup(false, () =>
-      fail ? Promise.reject(new Error('disk gone')) : Promise.resolve(),
-    );
+    const { persistence, written, edit } = setup({
+      isAutosaveOn: false,
+      save: () => (fail ? Promise.reject(new Error('disk gone')) : Promise.resolve()),
+    });
 
     edit('v1');
     expect(await persistence.saveAll()).toBe(false);

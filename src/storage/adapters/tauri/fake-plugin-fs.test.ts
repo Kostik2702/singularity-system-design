@@ -1,5 +1,5 @@
-// The fake `remove_entry` repeats the refusal of the Rust command on a key that is `emptyOnly` in another spelling
-// (SSD-430, remove_entry.rs `misspells`), so a test that sends such a key cannot pass on a fake that removes the folder.
+// The fake `remove_entry` refuses `emptyOnly` in another spelling, as the Rust command does (`misspells`), so a test
+// that sends such a key cannot pass on a fake that removes the folder.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fake, ipc } from './fake-plugin-fs';
 

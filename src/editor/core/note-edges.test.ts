@@ -52,9 +52,14 @@ describe('a node becomes a note', () => {
     const after = bytes(store);
 
     expect(after).not.toBe(before);
-    expect(edgeIds(store)).toEqual(['own']);
-    expect(Object.keys(store.getState().schema.layout.edges)).toEqual(['own']);
-    expect(store.getState().schema.nodes.find((node) => node.id === 's')?.type).toBe('note');
+    const { layout, nodes } = store.getState().schema;
+    const left = {
+      edges: edgeIds(store),
+      layout: Object.keys(layout.edges),
+      type: nodes.find((node) => node.id === 's')?.type,
+    };
+
+    expect(left).toEqual({ edges: ['own'], layout: ['own'], type: 'note' });
 
     // one command is one history entry: the first undo is the last one
     store.getState().undo();

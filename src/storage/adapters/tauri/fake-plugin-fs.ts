@@ -210,25 +210,7 @@ export const fsModule = {
       throw new Error(`File exists (os error 17): ${path}`);
     }
 
-    const parts = key(path).slice(1).split('/');
-    let current = '';
-
-    for (const [index, part] of parts.entries()) {
-      current += `/${part}`;
-      const node = nodes.get(current);
-
-      if (node?.kind === STORAGE_ENTRY_KIND.file) {
-        throw new Error(`Not a directory (os error 20): ${path}`);
-      }
-
-      if (node === undefined) {
-        if (options?.recursive !== true && index < parts.length - 1) {
-          throw enoent(path);
-        }
-
-        nodes.set(current, { kind: STORAGE_ENTRY_KIND.dir });
-      }
-    }
+    makeDirs(path, options?.recursive === true);
   }),
   remove: vi.fn(async (path: string, options?: { recursive?: boolean }) => {
     checkInjected(STORAGE_OP.remove, path);
@@ -255,6 +237,29 @@ export const fsModule = {
     }
   }),
 };
+
+/** Makes the folder level by level, as the plugin does. */
+function makeDirs(path: string, isRecursive: boolean): void {
+  const parts = key(path).slice(1).split('/');
+  let current = '';
+
+  for (const [index, part] of parts.entries()) {
+    current += `/${part}`;
+    const node = nodes.get(current);
+
+    if (node?.kind === STORAGE_ENTRY_KIND.file) {
+      throw new Error(`Not a directory (os error 20): ${path}`);
+    }
+
+    if (node === undefined) {
+      if (!isRecursive && index < parts.length - 1) {
+        throw enoent(path);
+      }
+
+      nodes.set(current, { kind: STORAGE_ENTRY_KIND.dir });
+    }
+  }
+}
 
 /** `remove_entry` with `emptyOnly`: `fs::remove_dir`, which fails on a folder with anything in it. */
 function removeEmptyDir(path: string): void {
@@ -301,27 +306,31 @@ function isMisspellingEmptyOnly(keyName: string): boolean {
   return keyName !== 'emptyOnly' && plain(keyName) === plain('emptyOnly');
 }
 
+function removeEntry(args: unknown): void {
+  const path = (args as { path?: unknown } | undefined)?.path;
+
+  if (typeof path !== 'string') {
+    throw new Error('remove_entry: a path is required');
+  }
+
+  if (Object.keys(args as object).some((keyName) => isMisspellingEmptyOnly(keyName))) {
+    throw 'emptyOnly must be spelled exactly emptyOnly';
+  }
+
+  checkInjected(TAURI_COMMAND.removeEntry, path);
+
+  if ((args as { emptyOnly?: unknown }).emptyOnly === true) {
+    removeEmptyDir(path);
+  } else {
+    removeTree(path);
+  }
+}
+
 export const ipc = {
   invoke: vi.fn(
     async (command: string, args?: unknown, options?: { headers?: Record<string, string> }) => {
       if (command === TAURI_COMMAND.removeEntry) {
-        const path = (args as { path?: unknown } | undefined)?.path;
-
-        if (typeof path !== 'string') {
-          throw new Error('remove_entry: a path is required');
-        }
-
-        if (Object.keys(args as object).some((keyName) => isMisspellingEmptyOnly(keyName))) {
-          throw 'emptyOnly must be spelled exactly emptyOnly';
-        }
-
-        checkInjected(TAURI_COMMAND.removeEntry, path);
-
-        if ((args as { emptyOnly?: unknown }).emptyOnly === true) {
-          removeEmptyDir(path);
-        } else {
-          removeTree(path);
-        }
+        removeEntry(args);
 
         return;
       }
@@ -373,7 +382,6 @@ export const fake = {
 
     return error;
   },
-  /** Sorted names of the direct children of `dir`, straight from the fake (bypasses the adapter). */
   names(dir: string): string[] {
     return children(dir)
       .map(([name]) => name)

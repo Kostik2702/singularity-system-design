@@ -32,7 +32,6 @@ function docOf(schemaId: string, path = '/a'): ContractsFile {
 
 interface World {
   storage: Storage;
-  /** The copy of the window: read before anything was changed from outside. */
   project: Project;
   schemaX: SchemaFile;
   schemaZ: SchemaFile;
@@ -59,7 +58,6 @@ async function ids(world: World): Promise<string[]> {
   return (await entries(world)).map((entry) => entry.id);
 }
 
-/** Another writer takes the entry of the schema out of `project.json`. */
 async function dropEntry(world: World, id = world.schemaX.id): Promise<void> {
   const raw = JSON.parse(await world.storage.inner.readText(MANIFEST)) as Project['manifest'];
   const schemas = raw.schemas.filter((entry) => entry.id !== id);
@@ -67,7 +65,6 @@ async function dropEntry(world: World, id = world.schemaX.id): Promise<void> {
   await world.storage.inner.writeText(MANIFEST, JSON.stringify({ ...raw, schemas }));
 }
 
-/** The whole of X is deleted elsewhere. */
 async function removeX(world: World): Promise<void> {
   await dropEntry(world);
   await world.storage.inner.remove(X_FILE);
@@ -87,14 +84,14 @@ async function namesake(world: World): Promise<void> {
   await world.storage.inner.writeText(MANIFEST, JSON.stringify(raw));
 }
 
+interface Hook {
+  op: 'readText' | 'writeText';
+  path: string;
+  calls: number[];
+}
+
 /** Runs `act` right before each of the calls number `calls` of `op` on `path`. */
-function before(
-  { storage }: World,
-  op: 'readText' | 'writeText',
-  path: string,
-  calls: number[],
-  act: () => Promise<void>,
-): void {
+function before({ storage }: World, { op, path, calls }: Hook, act: () => Promise<void>): void {
   const real = storage[op].bind(storage) as (path: string, text?: string) => Promise<unknown>;
   let seen = 0;
 
@@ -109,7 +106,7 @@ function before(
 
 /** Right after the contracts were written: before the read of `project.json` that stamps them. */
 function afterContracts(world: World, act: () => Promise<void>, calls = [2]): void {
-  before(world, 'readText', MANIFEST, calls, act);
+  before(world, { op: 'readText', path: MANIFEST, calls }, act);
 }
 
 function written(world: World, path: string): number {
@@ -216,7 +213,7 @@ describe('saveSchema says that the schema was lost', () => {
   it('the path is given to another between the two reads: lost', async () => {
     const world = await createWorld();
 
-    before(world, 'readText', MANIFEST, [2], () => namesake(world));
+    before(world, { op: 'readText', path: MANIFEST, calls: [2] }, () => namesake(world));
 
     const saved = await saveSchema(
       { adapter: world.storage, project: world.project },
@@ -483,7 +480,7 @@ describe('an entry comes back only with its contracts in place (FR-21 - FR-23)',
     const world = await createWorld();
 
     // the second read of each of the two runs: after its write of the contracts
-    before(world, 'readText', MANIFEST, [2, 4], () => dropContracts(world));
+    before(world, { op: 'readText', path: MANIFEST, calls: [2, 4] }, () => dropContracts(world));
 
     const result = await save(world);
 
@@ -919,7 +916,9 @@ describe('SSD-877: a schema whose file is not there', () => {
     const whole = await world.storage.inner.readText(MANIFEST);
 
     await dropEntry(world);
-    before(world, 'readText', MANIFEST, [2], () => world.storage.inner.writeText(MANIFEST, whole));
+    before(world, { op: 'readText', path: MANIFEST, calls: [2] }, () =>
+      world.storage.inner.writeText(MANIFEST, whole),
+    );
 
     expect(
       await saveSchema({ adapter: world.storage, project: world.project }, world.schemaX),

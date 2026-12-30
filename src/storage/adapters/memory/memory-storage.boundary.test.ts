@@ -155,7 +155,6 @@ describe('snapshot estimate: an exact number on known sets, the limit is inclusi
     expect((await open(store).readBytes('/wx')).length).toBe(3 * 2_621_405 - 2);
   });
 
-  // Set C: '/p' 42, '/p/q' 44, file '/p/q/r' 46 + 4c, envelope 40 -> 172 + 4c; c = 2 621 397 -> LIMIT.
   const FILE_C_TRIPLES = 2_621_397;
 
   it('C: nested folders, exactly LIMIT written, LIMIT + 1 (/p/q/rr) refused', async () => {
@@ -196,6 +195,24 @@ describe('snapshot estimate: an exact number on known sets, the limit is inclusi
     expect(await open(store).readText('/ff')).toBe('small');
   });
 });
+
+/** Each step with whether the store throws on the next `setItem`. */
+function mixedOperations(storage: ReturnType<typeof open>): [boolean, () => Promise<unknown>][] {
+  return [
+    [false, () => storage.writeText('/d/1.txt', '1'.repeat(50))],
+    [true, () => storage.writeText('/d/2.txt', '2'.repeat(60))],
+    [true, () => storage.writeText('/d/2.txt', '2'.repeat(61))],
+    [true, () => storage.mkdir('/d/e')],
+    [false, () => storage.remove('/d/1.txt')],
+    [true, () => storage.writeText('/d/3.txt', '3')],
+    [false, () => storage.writeText('/d/3.txt', '3'.repeat(500))],
+    [true, () => storage.writeText('/d/4.txt', '4'.repeat(800))],
+    [false, () => storage.mkdir('/d/f')],
+    [false, () => storage.writeText('/d/4.txt', '4')],
+    [true, () => storage.remove('/d/3.txt')],
+    [false, () => storage.writeBytes('/d/5.bin', new Uint8Array(10))],
+  ];
+}
 
 describe('the remembered refusal', () => {
   afterEach(() => {
@@ -280,20 +297,7 @@ describe('the remembered refusal', () => {
     const storage = open(store);
 
     await storage.mkdir('/d');
-    const steps: [boolean, () => Promise<unknown>][] = [
-      [false, () => storage.writeText('/d/1.txt', '1'.repeat(50))],
-      [true, () => storage.writeText('/d/2.txt', '2'.repeat(60))],
-      [true, () => storage.writeText('/d/2.txt', '2'.repeat(61))],
-      [true, () => storage.mkdir('/d/e')],
-      [false, () => storage.remove('/d/1.txt')],
-      [true, () => storage.writeText('/d/3.txt', '3')],
-      [false, () => storage.writeText('/d/3.txt', '3'.repeat(500))],
-      [true, () => storage.writeText('/d/4.txt', '4'.repeat(800))],
-      [false, () => storage.mkdir('/d/f')],
-      [false, () => storage.writeText('/d/4.txt', '4')],
-      [true, () => storage.remove('/d/3.txt')],
-      [false, () => storage.writeBytes('/d/5.bin', new Uint8Array(10))],
-    ];
+    const steps = mixedOperations(storage);
     const outcomes: string[] = [];
 
     for (const [throwing, step] of steps) {
@@ -313,10 +317,8 @@ describe('the remembered refusal', () => {
       outcomes.push(failure === undefined ? 'ok' : (failure as StorageError).code);
     }
 
-    // Counted by hand from the ticket's rule (refused while the estimate is at or above the remembered one; a
-    // success forgets it) and the lead's decision (a store with room again stays refused until the state shrinks):
-    // step 7 is that decision; step 11 removes a file whose write was refused (step 6), so it is not_found.
-    // The list doubles as the control: both branches occur.
+    // By hand: refused while the estimate is at or above the remembered one (a success forgets it); a store with room
+    // again stays refused until the state shrinks (step 7). Step 11: the file of step 6 was never written.
     expect(outcomes).toEqual([
       'ok',
       'io',

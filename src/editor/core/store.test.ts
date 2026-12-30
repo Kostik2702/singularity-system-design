@@ -9,7 +9,6 @@ import { deleteSelection } from './commands';
 
 const base = abcSchema;
 
-/** A clock the test drives by hand. */
 function createClock(start = 1_000_000) {
   let time = start;
 
@@ -68,37 +67,59 @@ function redo(store: EditorStore) {
   store.getState().redo();
 }
 
+function twentyCommands(): EditorCommand[] {
+  return [
+    addServiceNode('d'),
+    addServiceNode('f'),
+    { type: 'addEdge', args: { id: 'e4', type: 'http', from: 'd', to: 'f' } },
+    { type: 'addEdge', args: { id: 'e5', type: 'http', from: 'a', to: 'd' } },
+    nodeName('a', 'A2'),
+    { type: 'updateNode', id: 'b', patch: { description: 'new desc' } },
+    { type: 'updateNode', id: 'c', patch: { type: 'cache' } },
+    { type: 'updateNode', id: 'd', patch: { props: { k: 1 } } },
+    { type: 'updateEdge', id: 'e1', patch: { name: 'N' } },
+    { type: 'updateEdge', id: 'e2', patch: { type: 'grpc' } },
+    { type: 'updateEdge', id: 'e3', patch: { description: 'x' } },
+    {
+      type: 'moveNodes',
+      moves: [
+        { id: 'a', x: 10, y: 20 },
+        { id: 'b', x: 30, y: 40 },
+      ],
+    },
+    { type: 'moveNodes', moves: [{ id: 'c', x: 50, y: 60 }] },
+    rename('Renamed'),
+    { type: 'removeEdges', ids: ['e3'] },
+    { type: 'removeNodes', ids: ['b'] },
+    addServiceNode('g'),
+    { type: 'addEdge', args: { id: 'e6', type: 'http', from: 'g', to: 'c' } },
+    nodeName('f', 'F2'),
+    { type: 'removeNodes', ids: ['d', 'f'] },
+  ];
+}
+
+// the end state of the twenty commands, written by hand
+const END_STATE = {
+  formatVersion: 1,
+  id: 'sch_1',
+  kind: 'architecture',
+  name: 'Renamed',
+  nodes: [
+    { id: 'a', type: 'client', name: 'A2' },
+    { id: 'c', type: 'cache', name: 'C' },
+    { id: 'g', type: 'service', name: 'G' },
+  ],
+  edges: [{ id: 'e6', type: 'http', from: { node: 'g' }, to: { node: 'c' } }],
+  layout: {
+    nodes: { a: { x: 10, y: 20 }, c: { x: 50, y: 60 }, g: { x: 0, y: 0 } },
+    edges: { e6: { waypoints: [] } },
+  },
+};
+
 describe('history chain', () => {
   it('undoes 20 distinct commands step by step to the original schema and redoes them to the end', () => {
     const { store, clock } = setup();
-    const chain: EditorCommand[] = [
-      addServiceNode('d'),
-      addServiceNode('f'),
-      { type: 'addEdge', args: { id: 'e4', type: 'http', from: 'd', to: 'f' } },
-      { type: 'addEdge', args: { id: 'e5', type: 'http', from: 'a', to: 'd' } },
-      nodeName('a', 'A2'),
-      { type: 'updateNode', id: 'b', patch: { description: 'new desc' } },
-      { type: 'updateNode', id: 'c', patch: { type: 'cache' } },
-      { type: 'updateNode', id: 'd', patch: { props: { k: 1 } } },
-      { type: 'updateEdge', id: 'e1', patch: { name: 'N' } },
-      { type: 'updateEdge', id: 'e2', patch: { type: 'grpc' } },
-      { type: 'updateEdge', id: 'e3', patch: { description: 'x' } },
-      {
-        type: 'moveNodes',
-        moves: [
-          { id: 'a', x: 10, y: 20 },
-          { id: 'b', x: 30, y: 40 },
-        ],
-      },
-      { type: 'moveNodes', moves: [{ id: 'c', x: 50, y: 60 }] },
-      rename('Renamed'),
-      { type: 'removeEdges', ids: ['e3'] },
-      { type: 'removeNodes', ids: ['b'] }, // takes e1 and e2 with it
-      addServiceNode('g'),
-      { type: 'addEdge', args: { id: 'e6', type: 'http', from: 'g', to: 'c' } },
-      nodeName('f', 'F2'),
-      { type: 'removeNodes', ids: ['d', 'f'] }, // takes e4 and e5 with it
-    ];
+    const chain = twentyCommands();
 
     expect(chain).toHaveLength(20);
     expect(new Set(chain.map((command) => command.type)).size).toBe(8);
@@ -113,39 +134,21 @@ describe('history chain', () => {
 
     expect(snapshots).toHaveLength(21);
     expect(snapshots[0]).toEqual(base());
-    // the end state, written by hand
-    expect(store.getState().schema).toEqual({
-      formatVersion: 1,
-      id: 'sch_1',
-      kind: 'architecture',
-      name: 'Renamed',
-      nodes: [
-        { id: 'a', type: 'client', name: 'A2' },
-        { id: 'c', type: 'cache', name: 'C' },
-        { id: 'g', type: 'service', name: 'G' },
-      ],
-      edges: [{ id: 'e6', type: 'http', from: { node: 'g' }, to: { node: 'c' } }],
-      layout: {
-        nodes: { a: { x: 10, y: 20 }, c: { x: 50, y: 60 }, g: { x: 0, y: 0 } },
-        edges: { e6: { waypoints: [] } },
-      },
-    });
+    expect(store.getState().schema).toEqual(END_STATE);
 
     for (let step = 20; step >= 1; step--) {
       undo(store);
       expect(store.getState().schema).toEqual(snapshots[step - 1]);
     }
 
-    expect(store.getState().canUndo).toBe(false);
-    expect(store.getState().canRedo).toBe(true);
+    expect(store.getState()).toMatchObject({ canUndo: false, canRedo: true });
 
     for (let step = 1; step <= 20; step++) {
       redo(store);
       expect(store.getState().schema).toEqual(snapshots[step]);
     }
 
-    expect(store.getState().canRedo).toBe(false);
-    expect(store.getState().canUndo).toBe(true);
+    expect(store.getState()).toMatchObject({ canRedo: false, canUndo: true });
   });
 
   it('a new command after undo clears redo', () => {
@@ -544,7 +547,7 @@ describe('merging', () => {
 
       press(store, at('a', 10));
       clock.advance(10);
-      run(store, at('a', 20)); // the mouse: no mark
+      run(store, at('a', 20));
       clock.advance(10);
       press(store, at('a', 30));
       clock.advance(10);
@@ -641,6 +644,19 @@ describe('merging', () => {
     expect(store.getState().canUndo).toBe(false);
   });
 });
+
+/** From the redone drag: dirty off the saved state, clean on it. */
+function expectDirtyFollowsSave(store: EditorStore) {
+  undo(store);
+  expect(store.getState().isDirty).toBe(true);
+  redo(store);
+  store.getState().markSaved();
+  expect(store.getState().isDirty).toBe(false);
+  undo(store);
+  expect(store.getState().isDirty).toBe(true);
+  redo(store);
+  expect(store.getState().isDirty).toBe(false);
+}
 
 describe('edge waypoints', () => {
   // e1 has no layout entry at all, e2 has one point, e3 has an entry with no points
@@ -1140,7 +1156,7 @@ describe('edge waypoints', () => {
       clock.advance(10);
       drag(store, 'g', waypointsCommand('e1', 2));
       expect(store.getState().isDirty).toBe(true);
-      store.getState().markSaved(); // an autosave in the middle of the drag
+      store.getState().markSaved();
       expect(store.getState().isDirty).toBe(false);
       clock.advance(10);
       drag(store, 'g', waypointsCommand('e1', 3));
@@ -1151,21 +1167,12 @@ describe('edge waypoints', () => {
 
       undo(store);
       expect('e1' in layoutEdges(store)).toBe(false);
-      expect(store.getState().canUndo).toBe(false);
-      expect(store.getState().isDirty).toBe(true); // the saved file has the middle of the drag
+      // the saved file has the middle of the drag
+      expect(store.getState()).toMatchObject({ canUndo: false, isDirty: true });
       redo(store);
       expect(points(store, 'e1')).toEqual([{ x: 4, y: 5 }]);
-      expect(store.getState().canRedo).toBe(false);
-      expect(store.getState().isDirty).toBe(true);
-      undo(store);
-      expect(store.getState().isDirty).toBe(true);
-      redo(store);
-      store.getState().markSaved();
-      expect(store.getState().isDirty).toBe(false);
-      undo(store);
-      expect(store.getState().isDirty).toBe(true);
-      redo(store);
-      expect(store.getState().isDirty).toBe(false);
+      expect(store.getState()).toMatchObject({ canRedo: false, isDirty: true });
+      expectDirtyFollowsSave(store);
     });
 
     it('markSaved after the first event of a drag: undo and redo of the whole drag keep isDirty right at each step', () => {
@@ -1873,8 +1880,73 @@ describe('removeNodes / removeEdges with nothing to remove', () => {
   });
 });
 
-// SSD-190: ids that are keys of Object.prototype (except the reserved constructor/prototype/__proto__) go through
-// edit, undo and redo like any other id, and the layout maps stay plain own-key maps.
+function expectNodeUndone(store: EditorStore, id: string) {
+  const own = (target: object, key: string) => Object.hasOwn(target, key);
+  const layout = () => store.getState().schema.layout.nodes;
+  const findNode = () => store.getState().schema.nodes.find((node) => node.id === id);
+
+  undo(store);
+  expect(findNode()?.props).toBeUndefined();
+  expect(layout()[id]).toEqual({ x: 30, y: 40 });
+  undo(store);
+  expect(layout()[id]).toEqual({ x: 1, y: 2 });
+  undo(store);
+  expect(findNode()).toBeUndefined();
+  expect(own(layout(), id)).toBe(false);
+  expect(Object.keys(layout()).sort()).toEqual(['a', 'b', 'c']);
+}
+
+function expectNodeRedone(store: EditorStore, id: string) {
+  const layout = () => store.getState().schema.layout.nodes;
+  const findNode = () => store.getState().schema.nodes.find((node) => node.id === id);
+
+  redo(store);
+  expect(layout()[id]).toEqual({ x: 1, y: 2 });
+  redo(store);
+  expect(layout()[id]).toEqual({ x: 30, y: 40 });
+  redo(store);
+  expect(findNode()?.props).toEqual({ tech: 'Go', constructor: 'x' });
+  expect(store.getState().canRedo).toBe(false);
+  expect(Object.getPrototypeOf(layout())).toBe(Object.prototype);
+}
+
+function expectEdgeUndone(store: EditorStore, id: string) {
+  const own = (target: object, key: string) => Object.hasOwn(target, key);
+  const layout = () => store.getState().schema.layout.edges;
+  const findEdge = () => store.getState().schema.edges.find((edge) => edge.id === id);
+
+  undo(store);
+  expect(findEdge()?.props).toBeUndefined();
+  undo(store);
+  expect(layout()[id]).toEqual({ waypoints: [{ x: 7, y: 8 }] });
+  undo(store);
+  expect(layout()[id]).toEqual({ waypoints: [] });
+  undo(store);
+  expect(findEdge()).toBeUndefined();
+  expect(own(layout(), id)).toBe(false);
+  expect(Object.keys(layout()).sort()).toEqual(['e1', 'e2', 'e3']);
+}
+
+function expectEdgeRedone(store: EditorStore, id: string) {
+  const layout = () => store.getState().schema.layout.edges;
+  const findEdge = () => store.getState().schema.edges.find((edge) => edge.id === id);
+
+  redo(store);
+  redo(store);
+  redo(store);
+  redo(store);
+  expect(layout()[id]).toEqual({
+    waypoints: [
+      { x: 7, y: 8 },
+      { x: 9, y: 10 },
+    ],
+  });
+  expect(findEdge()?.props).toEqual({ constructor: 1, prototype: 2 });
+  expect(store.getState().canRedo).toBe(false);
+}
+
+// Ids that are keys of Object.prototype (but not the reserved constructor, prototype, __proto__) go through edit, undo
+// and redo like any other, and the layout maps stay plain own-key maps.
 describe('ids that are Object.prototype keys (SSD-190)', () => {
   const own = (target: object, id: string) => Object.hasOwn(target, id);
   const protoKeys = () => [
@@ -1906,24 +1978,8 @@ describe('ids that are Object.prototype keys (SSD-190)', () => {
       expect(layout()[id]).toEqual({ x: 30, y: 40 });
       expect(findNode()?.props).toEqual({ tech: 'Go', constructor: 'x' });
 
-      undo(store);
-      expect(findNode()?.props).toBeUndefined();
-      expect(layout()[id]).toEqual({ x: 30, y: 40 });
-      undo(store);
-      expect(layout()[id]).toEqual({ x: 1, y: 2 });
-      undo(store);
-      expect(findNode()).toBeUndefined();
-      expect(own(layout(), id)).toBe(false);
-      expect(Object.keys(layout()).sort()).toEqual(['a', 'b', 'c']);
-
-      redo(store);
-      expect(layout()[id]).toEqual({ x: 1, y: 2 });
-      redo(store);
-      expect(layout()[id]).toEqual({ x: 30, y: 40 });
-      redo(store);
-      expect(findNode()?.props).toEqual({ tech: 'Go', constructor: 'x' });
-      expect(store.getState().canRedo).toBe(false);
-      expect(Object.getPrototypeOf(layout())).toBe(Object.prototype);
+      expectNodeUndone(store, id);
+      expectNodeRedone(store, id);
       expect(protoKeys()).toEqual(pollution);
     });
 
@@ -1955,29 +2011,8 @@ describe('ids that are Object.prototype keys (SSD-190)', () => {
       });
       expect(findEdge()?.props).toEqual({ constructor: 1, prototype: 2 });
 
-      undo(store);
-      expect(findEdge()?.props).toBeUndefined();
-      undo(store);
-      expect(layout()[id]).toEqual({ waypoints: [{ x: 7, y: 8 }] });
-      undo(store);
-      expect(layout()[id]).toEqual({ waypoints: [] });
-      undo(store);
-      expect(findEdge()).toBeUndefined();
-      expect(own(layout(), id)).toBe(false);
-      expect(Object.keys(layout()).sort()).toEqual(['e1', 'e2', 'e3']);
-
-      redo(store);
-      redo(store);
-      redo(store);
-      redo(store);
-      expect(layout()[id]).toEqual({
-        waypoints: [
-          { x: 7, y: 8 },
-          { x: 9, y: 10 },
-        ],
-      });
-      expect(findEdge()?.props).toEqual({ constructor: 1, prototype: 2 });
-      expect(store.getState().canRedo).toBe(false);
+      expectEdgeUndone(store, id);
+      expectEdgeRedone(store, id);
       expect(Object.getPrototypeOf(layout())).toBe(Object.prototype);
       expect(protoKeys()).toEqual(pollution);
     });

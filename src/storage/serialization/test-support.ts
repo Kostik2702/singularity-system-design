@@ -85,38 +85,42 @@ export function perf500Contracts(): ContractsFile {
 const FORMS = Object.keys(CONTRACT_FORM_WRITE_KEYS) as ContractFormKey[];
 const STRINGS = ['', 'a', 'Привіт', 'tab\tquote"back\\slash', 'line\nbreak', ' \u0000\u001f', '😀'];
 
+function jsonScalar(random: () => number): unknown {
+  const pickedScalar = random();
+
+  if (pickedScalar < 0.3) {
+    return STRINGS[Math.floor(random() * STRINGS.length)];
+  }
+
+  if (pickedScalar < 0.5) {
+    return Math.floor(random() * 2000) - 1000;
+  }
+
+  if (pickedScalar < 0.6) {
+    return random() * 1e6;
+  }
+
+  if (pickedScalar < 0.7) {
+    return random() < 0.5;
+  }
+
+  if (pickedScalar < 0.8) {
+    return null;
+  }
+
+  if (pickedScalar < 0.9) {
+    return undefined;
+  }
+
+  return -0;
+}
+
 /** A random JSON value: scalars, nested arrays and objects with keys in no good order, integer-like ones too. */
 function jsonValue(random: () => number, depth: number): unknown {
   const roll = random();
 
   if (depth <= 0 || roll < 0.45) {
-    const pickedScalar = random();
-
-    if (pickedScalar < 0.3) {
-      return STRINGS[Math.floor(random() * STRINGS.length)];
-    }
-
-    if (pickedScalar < 0.5) {
-      return Math.floor(random() * 2000) - 1000;
-    }
-
-    if (pickedScalar < 0.6) {
-      return random() * 1e6;
-    }
-
-    if (pickedScalar < 0.7) {
-      return random() < 0.5;
-    }
-
-    if (pickedScalar < 0.8) {
-      return null;
-    }
-
-    if (pickedScalar < 0.9) {
-      return undefined;
-    }
-
-    return -0;
+    return jsonScalar(random);
   }
 
   if (roll < 0.7) {

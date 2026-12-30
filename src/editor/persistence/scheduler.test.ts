@@ -220,7 +220,8 @@ describe('scheduler settle and detach', () => {
     await scheduler.settle(() => true);
     expect(starts()).toBe(0);
 
-    const done = scheduler.settle(() => true, true);
+    const isAfterDetach = true;
+    const done = scheduler.settle(() => true, isAfterDetach);
 
     expect(starts()).toBe(1);
     finish(false);

@@ -4,12 +4,13 @@ import { emptyContractsFile } from '@/model/contracts';
 import { contractsDoc, http, readyStore } from '@/editor/core/test-support';
 import { AUTOSAVE_DELAY_MS, createPersistence } from './persistence';
 import { createWriter } from './writer';
+import { type FailureMarks, WriteFailure } from './fixtures-failure';
 
-// SSD-931: contracts that did not go beside the returned record of the schema stay unsaved until a write of them
+// Contracts that did not go beside the returned record of the schema stay unsaved until a write of them.
 
 type Store = ReturnType<typeof readyStore>['store'];
 /** One answer of a save: resolves with `ok`, or rejects with an error that carries `fail`. */
-type Step = { ok?: object; fail?: object; during?: () => void };
+type Step = { ok?: object; fail?: FailureMarks; during?: () => void };
 
 function editContracts(store: Store) {
   return store.getState().dispatch({
@@ -38,7 +39,7 @@ function setup({ doc = contractsDoc() as ContractsFile, autosave = false } = {})
     step.during?.();
 
     if (step.fail) {
-      throw Object.assign(new Error(entry), step.fail);
+      throw new WriteFailure(entry, step.fail);
     }
 
     return step.ok;

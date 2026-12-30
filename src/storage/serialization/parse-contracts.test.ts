@@ -162,7 +162,7 @@ describe('parseContractsFile and numbers a JS number cannot hold (SSD-838)', () 
     expect(errorsOf(file('2', '"\\u0000n":"1"'))[0]!.code).toBe('newer_version');
   });
 
-  // G-8: the root version is a plain number whatever its spelling, also with an escaped key
+  // The root version is a plain number whatever its spelling, also with an escaped key.
   it.each(['"formatVersion"', '"format\\u0056ersion"'])(
     'a version of 20 digits under %s is a newer version, not a damaged file',
     (key) => {
@@ -172,17 +172,19 @@ describe('parseContractsFile and numbers a JS number cannot hold (SSD-838)', () 
     },
   );
 
-  // G-8: the envelope reads as before, and the mark is never named
-  it.each([
-    ['1e400', '"s"', '{}', 'formatVersion'],
-    ['1', '1e400', '{}', 'schemaId'],
-    ['1', '"s"', '1e400', 'edges'],
-    ['1', '"s"', '12345678901234567890', 'edges'],
-  ])('version %s, schema id %s, edges %s: damaged at %s', (version, id, edges, path) => {
-    const text = `{"formatVersion":${version},"schemaId":${id},"edges":${edges}}`;
+  // The envelope reads the same way, and the mark is never named.
+  for (const { version, id, edges, path } of [
+    { version: '1e400', id: '"s"', edges: '{}', path: 'formatVersion' },
+    { version: '1', id: '1e400', edges: '{}', path: 'schemaId' },
+    { version: '1', id: '"s"', edges: '1e400', path: 'edges' },
+    { version: '1', id: '"s"', edges: '12345678901234567890', path: 'edges' },
+  ]) {
+    it(`version ${version}, schema id ${id}, edges ${edges}: damaged at ${path}`, () => {
+      const text = `{"formatVersion":${version},"schemaId":${id},"edges":${edges}}`;
 
-    expect(errorsOf(text).map((error) => error.path)).toEqual([path]);
-  });
+      expect(errorsOf(text).map((error) => error.path)).toEqual([path]);
+    });
+  }
 
   it.each(['1e400', '-0'])('a file that is just %s has a wrong root', (text) => {
     expect(errorsOf(text).map((error) => [error.code, error.path])).toEqual([

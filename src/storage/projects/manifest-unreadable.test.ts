@@ -10,8 +10,8 @@ import { ScriptedStorage, type StorageOp } from '@/storage/testing/scripted-stor
 import { saveContracts, setAsideContracts } from './contracts';
 import { createProject, createSchema, deleteSchema, renameSchema, saveSchema } from './projects';
 
-// SSD-710: a write never replaces a `project.json` that cannot be read; the order of the writes per operation is the
-// owner's hybrid (saveSchema writes its schema file for `corrupt` / `io`, everything else writes nothing).
+// A write never replaces a `project.json` that cannot be read. saveSchema still writes its schema file when the
+// manifest is corrupt or unreadable; every other operation writes nothing.
 
 const ROOT = '/projects';
 const DIR = '/projects/chat-app';
@@ -29,7 +29,6 @@ interface Fixture {
   storage: ScriptedStorage<MemoryStorage>;
   project: Project;
   schema: SchemaFile;
-  /** The valid `project.json` text the fixture was made with. */
   good: string;
 }
 
@@ -51,7 +50,6 @@ function docOf(schemaId: string): ContractsFile {
   };
 }
 
-/** The adapter calls that change what is on disk. */
 const MUTATIONS: StorageOp[] = ['writeText', 'writeBytes', 'mkdir', 'remove', 'removeEmptyDir'];
 
 type Reason = 'corrupt' | 'newer_version' | 'io';
@@ -93,7 +91,7 @@ const BREAKAGES: Breakage[] = [
     ),
   },
   {
-    // no `schemas/d.json`: the entry to keep cannot be told (SSD-796)
+    // no `schemas/d.json`: the entry to keep cannot be told
     name: 'duplicate_file with no owner',
     reason: 'corrupt',
     apply: text((good) =>

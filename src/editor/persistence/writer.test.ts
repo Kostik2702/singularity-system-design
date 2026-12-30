@@ -4,6 +4,7 @@ import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { blankSchema } from '@/model/fixtures';
 import { createEditorStore } from '@/editor/core/store';
 import { createWriter } from './writer';
+import { WriteFailure } from './fixtures-failure';
 
 // the editor store has no contracts document loaded here: this part is never written
 function noContracts() {
@@ -204,7 +205,7 @@ describe('writer', () => {
 
 // `saveSchema` rejected after the schema file was written: only the stamp in `project.json` failed
 function stampFailed() {
-  return Object.assign(new Error('stamp'), { isSchemaWritten: true });
+  return new WriteFailure('stamp', { isSchemaWritten: true });
 }
 
 describe('writer: the schema file is written and the save rejects (SSD-828)', () => {
@@ -232,7 +233,7 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
 
   it('a rejection without the flag: the undo makes the part clean again', async () => {
     const { store, writer, afterWrite } = setup(() =>
-      Promise.reject(Object.assign(new Error('file'), { isSchemaWritten: false })),
+      Promise.reject(new WriteFailure('file', { isSchemaWritten: false })),
     );
 
     rename(store, 'v1');

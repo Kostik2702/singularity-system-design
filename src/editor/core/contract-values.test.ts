@@ -13,6 +13,49 @@ import { ModelError } from '@/model/ops';
 import { assertContractValue, assertContractValueType, valueKindOf } from './contract-values';
 import { createField, http, messageContract, readyDoc, readyStore } from './test-support';
 
+const MISSING: unknown = undefined;
+
+interface Verdict {
+  isKnown: boolean;
+  key: string;
+}
+
+interface ContractAddress {
+  edgeId: string;
+  contractId: string;
+}
+
+interface WrongValue {
+  edgeId: string;
+  path: ContractPath;
+  value: unknown;
+}
+
+interface RightValue {
+  edgeId: string;
+  path: ContractPath;
+  value: unknown;
+  read: (contract: Record<string, unknown>) => unknown;
+  expected: unknown;
+}
+
+interface Created {
+  command: EditorCommand;
+  key: string;
+  expected: unknown;
+}
+
+interface PartCase {
+  path: ContractPath;
+  part: unknown;
+  at?: object;
+}
+
+interface AddedCase {
+  at: object;
+  code: string;
+}
+
 const part = { id: 'f1' };
 
 describe('valueKindOf: the kind of the value by the key', () => {
@@ -160,7 +203,7 @@ describe('assertContractValue', () => {
       ['direction'],
     ] satisfies ContractPath[]) {
       expect(refused(path, '')).toBeNull();
-      expect(refused(path, undefined)).toBeNull();
+      expect(refused(path, MISSING)).toBeNull();
     }
   });
 
@@ -192,8 +235,7 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
     },
   });
   const set = (
-    edgeId: string,
-    contractId: string,
+    { edgeId, contractId }: ContractAddress,
     path: ContractPath,
     value: unknown,
   ): EditorCommand => ({
@@ -207,109 +249,143 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
     store.getState().dispatch(command);
 
   // one wrong type per kind of key, on the key that carries it
-  const WRONG: [string, string, ContractPath, unknown][] = [
-    ['text of the form (the witness of the tester)', 'web', ['path'], 42],
-    ['text of a contract', 'web', ['title'], { a: 1 }],
-    ['text of a field', 'web', ['body', part, 'name'], 7],
-    ['flag of a field', 'web', ['body', part, 'required'], 'yes'],
-    ['code of a response', 'web', ['responses', { id: 'r1' }, 'status'], '200'],
-    ['direction of a message', 'out', ['direction'], 'sideways'],
-    ['a block of fields', 'web', ['query'], 'text'],
-    ['an object', 'web', ['responsibility'], ['from']],
+  const WRONG: [string, WrongValue][] = [
+    ['text of the form (the witness of the tester)', { edgeId: 'web', path: ['path'], value: 42 }],
+    ['text of a contract', { edgeId: 'web', path: ['title'], value: { a: 1 } }],
+    ['text of a field', { edgeId: 'web', path: ['body', part, 'name'], value: 7 }],
+    ['flag of a field', { edgeId: 'web', path: ['body', part, 'required'], value: 'yes' }],
+    [
+      'code of a response',
+      { edgeId: 'web', path: ['responses', { id: 'r1' }, 'status'], value: '200' },
+    ],
+    ['direction of a message', { edgeId: 'out', path: ['direction'], value: 'sideways' }],
+    ['a block of fields', { edgeId: 'web', path: ['query'], value: 'text' }],
+    ['an object', { edgeId: 'web', path: ['responsibility'], value: ['from'] }],
   ];
 
-  it.each(WRONG)('%s: refused, no change, no step, no revision', (_name, edgeId, path, value) => {
-    const { store } = readyStore(doc());
-    const state = store.getState();
-    const result = dispatch(store, set(edgeId, edgeId === 'web' ? 'h1' : 'a', path, value));
+  it.each(WRONG)(
+    '%s: refused, no change, no step, no revision',
+    (_name, { edgeId, path, value }) => {
+      const { store } = readyStore(doc());
+      const state = store.getState();
+      const result = dispatch(
+        store,
+        set({ edgeId, contractId: edgeId === 'web' ? 'h1' : 'a' }, path, value),
+      );
 
-    expect(result.ok).toBe(false);
+      expect(result.ok).toBe(false);
 
-    if (!result.ok) {
-      expect(result.error).toBeInstanceOf(ModelError);
-      expect(result.error.code).toBe('invalid_path');
-    }
+      if (!result.ok) {
+        expect(result.error).toBeInstanceOf(ModelError);
+        expect(result.error.code).toBe('invalid_path');
+      }
 
-    // nothing was published: the very same state object, so neither the documents, the revisions nor the flags moved
-    expect(store.getState()).toBe(state);
-    expect(store.getState().canUndo).toBe(false);
-    expect(store.getState().hasUnsavedContracts).toBe(false);
-  });
+      // nothing was published: the very same state object, so neither the documents, the revisions nor the flags moved
+      expect(store.getState()).toBe(state);
+      expect(store.getState().canUndo).toBe(false);
+      expect(store.getState().hasUnsavedContracts).toBe(false);
+    },
+  );
 
   it('after a refusal the next right command works as usual', () => {
     const { store } = readyStore(doc());
 
-    expect(dispatch(store, set('web', 'h1', ['path'], 42)).ok).toBe(false);
-    expect(dispatch(store, set('web', 'h1', ['path'], '/x')).ok).toBe(true);
-    expect(dispatch(store, set('web', 'h1', ['path'], '/orders')).ok).toBe(true);
+    expect(dispatch(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], 42)).ok).toBe(false);
+    expect(dispatch(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/x')).ok).toBe(true);
+    expect(dispatch(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/orders')).ok).toBe(
+      true,
+    );
     expect((readyDoc(store).edges['web']![0] as { path: unknown }).path).toBe('/orders');
     expect(store.getState().canUndo).toBe(true);
   });
 
-  const RIGHT: [
-    string,
-    string,
-    ContractPath,
-    unknown,
-    (contract: Record<string, unknown>) => unknown,
-    unknown,
-  ][] = [
-    ['text', 'web', ['path'], '/orders', (contract) => contract['path'], '/orders'],
-    ['empty text of a required key', 'web', ['path'], '', (contract) => contract['path'], ''],
+  const RIGHT: [string, RightValue][] = [
+    [
+      'text',
+      {
+        edgeId: 'web',
+        path: ['path'],
+        value: '/orders',
+        read: (contract) => contract['path'],
+        expected: '/orders',
+      },
+    ],
+    [
+      'empty text of a required key',
+      {
+        edgeId: 'web',
+        path: ['path'],
+        value: '',
+        read: (contract) => contract['path'],
+        expected: '',
+      },
+    ],
     [
       'empty text of an optional key removes it',
-      'web',
-      ['title'],
-      '',
-      (contract) => 'title' in contract,
-      false,
+      {
+        edgeId: 'web',
+        path: ['title'],
+        value: '',
+        read: (contract) => 'title' in contract,
+        expected: false,
+      },
     ],
     [
       'flag',
-      'web',
-      ['body', part, 'required'],
-      true,
-      (contract) => (contract['body'] as { required?: boolean }[])[0]!.required,
-      true,
+      {
+        edgeId: 'web',
+        path: ['body', part, 'required'],
+        value: true,
+        read: (contract) => (contract['body'] as { required?: boolean }[])[0]!.required,
+        expected: true,
+      },
     ],
     [
       'code',
-      'web',
-      ['responses', { id: 'r1' }, 'status'],
-      404,
-      (contract) => (contract['responses'] as { status: number }[])[0]!.status,
-      404,
+      {
+        edgeId: 'web',
+        path: ['responses', { id: 'r1' }, 'status'],
+        value: 404,
+        read: (contract) => (contract['responses'] as { status: number }[])[0]!.status,
+        expected: 404,
+      },
     ],
     [
       'direction',
-      'out',
-      ['direction'],
-      'backward',
-      (contract) => contract['direction'],
-      'backward',
+      {
+        edgeId: 'out',
+        path: ['direction'],
+        value: 'backward',
+        read: (contract) => contract['direction'],
+        expected: 'backward',
+      },
     ],
     [
       'a block of fields',
-      'web',
-      ['query'],
-      [createField('q1')],
-      (contract) => (contract['query'] as unknown[]).length,
-      1,
+      {
+        edgeId: 'web',
+        path: ['query'],
+        value: [createField('q1')],
+        read: (contract) => (contract['query'] as unknown[]).length,
+        expected: 1,
+      },
     ],
     [
       'an object',
-      'web',
-      ['responsibility'],
-      { to: 'billing' },
-      (contract) => contract['responsibility'],
-      { to: 'billing' },
+      {
+        edgeId: 'web',
+        path: ['responsibility'],
+        value: { to: 'billing' },
+        read: (contract) => contract['responsibility'],
+        expected: { to: 'billing' },
+      },
     ],
   ];
 
-  it.each(RIGHT)('%s: accepted as before', (_name, edgeId, path, value, read, expected) => {
+  it.each(RIGHT)('%s: accepted as before', (_name, { edgeId, path, value, read, expected }) => {
     const { store } = readyStore(doc());
     const contractId = edgeId === 'web' ? 'h1' : 'a';
-    const result = dispatch(store, set(edgeId, contractId, path, value));
+    const result = dispatch(store, set({ edgeId, contractId }, path, value));
 
     expect(result).toEqual({ ok: true });
     const contract = readyDoc(store).edges[edgeId]!.find(
@@ -322,7 +398,7 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
 
 describe('the contents of a list and of an object (SSD-518)', () => {
   const FIELD_OK = { id: 'f1', name: 'n', type: 'string' };
-  // The values of the witness of the tester (W-Q3) and their kin: each is a list or an object the form cannot read.
+  // Each of these is a list or an object the form cannot read.
   const BAD_LISTS: [string, unknown][] = [
     ['an empty item', [{}]],
     ['numbers', [1, 2]],
@@ -410,7 +486,7 @@ describe('the contents of a list and of an object (SSD-518)', () => {
 
   it('a list or an object of a blank value is not judged here: clearing is the model’s', () => {
     expect(() => assertContractValue(['query'], '')).not.toThrow();
-    expect(() => assertContractValue(['responsibility'], undefined)).not.toThrow();
+    expect(() => assertContractValue(['responsibility'], MISSING)).not.toThrow();
   });
 });
 
@@ -812,20 +888,20 @@ describe('Return 2: holes, inherited keys, edges named like Object.prototype key
   delete (holes as unknown[])[0];
   const inherited = { __proto__: { id: 'p', name: 'n', type: 't' } } as unknown;
   const own = (extra: object) => Object.assign(Object.create(null) as object, extra);
-  const set = (edgeId: string, contractId: string, path: ContractPath, value: unknown) => ({
+  const set = ({ edgeId, contractId }: ContractAddress, path: ContractPath, value: unknown) => ({
     type: 'setContractValue' as const,
     edgeId,
     contractId,
     path,
     value,
   });
-  const run = (edgeId: string, contractId: string, path: ContractPath, value: unknown) => {
+  const run = (address: ContractAddress, path: ContractPath, value: unknown) => {
     const { store } = readyStore({
       ...emptyContractsFile('sch_1'),
       edges: { web: [http('h1', { body: [createField('f1')] })] },
     });
     const state = store.getState();
-    const result = store.getState().dispatch(set(edgeId, contractId, path, value));
+    const result = store.getState().dispatch(set(address, path, value));
 
     return { result, same: store.getState() === state };
   };
@@ -854,7 +930,7 @@ describe('Return 2: holes, inherited keys, edges named like Object.prototype key
   ] satisfies [string, ContractPath, unknown][])(
     '%s: invalid_path through the store, nothing published',
     (_, path, value) => {
-      const { result, same } = run('web', 'h1', path, value);
+      const { result, same } = run({ edgeId: 'web', contractId: 'h1' }, path, value);
 
       expect(result.ok).toBe(false);
 
@@ -867,8 +943,10 @@ describe('Return 2: holes, inherited keys, edges named like Object.prototype key
   );
 
   it('negative: an object with no prototype and own keys passes', () => {
-    expect(run('web', 'h1', ['responsibility'], own({ from: 'a' })).result.ok).toBe(true);
-    expect(run('web', 'h1', ['query'], [own(F1)]).result.ok).toBe(true);
+    expect(
+      run({ edgeId: 'web', contractId: 'h1' }, ['responsibility'], own({ from: 'a' })).result.ok,
+    ).toBe(true);
+    expect(run({ edgeId: 'web', contractId: 'h1' }, ['query'], [own(F1)]).result.ok).toBe(true);
   });
 
   it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf'])(
@@ -880,14 +958,14 @@ describe('Return 2: holes, inherited keys, edges named like Object.prototype key
         [['query'], [{}]],
         [['query'], [F1]],
       ] satisfies [ContractPath, unknown][]) {
-        const { result, same } = run(edgeId, 'h1', path, value);
+        const { result, same } = run({ edgeId, contractId: 'h1' }, path, value);
 
         expect(result.ok).toBe(false);
         expect(same).toBe(true);
       }
 
       const code = (id: string) => {
-        const { result } = run(id, 'h1', ['query'], [{}]);
+        const { result } = run({ edgeId: id, contractId: 'h1' }, ['query'], [{}]);
 
         return result.ok ? null : result.error.code;
       };
@@ -904,7 +982,7 @@ describe('Return 2: holes, inherited keys, edges named like Object.prototype key
     ];
 
     for (const [edgeId, contractId] of missing) {
-      const content = run(edgeId!, contractId!, ['pathParams'], [{}]);
+      const content = run({ edgeId: edgeId!, contractId: contractId! }, ['pathParams'], [{}]);
 
       expect(content.result.ok).toBe(false);
 
@@ -912,7 +990,7 @@ describe('Return 2: holes, inherited keys, edges named like Object.prototype key
         expect(content.result.error.code).not.toBe('invalid_path');
       }
 
-      const kind = run(edgeId!, contractId!, ['title'], 0);
+      const kind = run({ edgeId: edgeId!, contractId: contractId! }, ['title'], 0);
 
       if (!kind.result.ok) {
         expect(kind.result.error.code).toBe('invalid_path');
@@ -1002,7 +1080,7 @@ describe('the store refuses a path the model would break the form with (SSD-766)
     ['a key under a number of a part', set(['responses', { id: 'r1' }, 'status', 'x'], 'v')],
     ['a wrong step under a missing object', set(['request', 'fields', 'name'], 'v')],
     ['clearing through a missing list', set(['query', 'name'], '')],
-    ['clearing through a missing text', set(['title', 'x'], undefined)],
+    ['clearing through a missing text', set(['title', 'x'], MISSING)],
     ['a part into a missing text', add(['title'])],
     ['a part under a missing list', add(['query', 'x'])],
     ['a part into a missing object', add(['responsibility'])],
@@ -1065,39 +1143,51 @@ describe('the store refuses a path the model would break the form with (SSD-766)
     },
   );
 
-  const CREATED: [string, EditorCommand, string, unknown][] = [
-    ['an object with its text', set(['responsibility', 'to'], 'b'), 'responsibility', { to: 'b' }],
-    ['a list with its first part', add(['query']), 'query', [createField('n1')]],
-    ['a key the table does not know', set(['toString', 'x'], 'v'), 'toString', { x: 'v' }],
-    ['a part into an unknown key', add(['x-newer']), 'x-newer', [createField('n1')]],
+  const CREATED: [string, Created][] = [
+    [
+      'an object with its text',
+      { command: set(['responsibility', 'to'], 'b'), key: 'responsibility', expected: { to: 'b' } },
+    ],
+    [
+      'a list with its first part',
+      { command: add(['query']), key: 'query', expected: [createField('n1')] },
+    ],
+    [
+      'a key the table does not know',
+      { command: set(['toString', 'x'], 'v'), key: 'toString', expected: { x: 'v' } },
+    ],
+    [
+      'a part into an unknown key',
+      { command: add(['x-newer']), key: 'x-newer', expected: [createField('n1')] },
+    ],
     // a name with a dot is one key of its own, not the two keys of the table it reads like
     [
       'an unknown key named like a list',
-      set(['responses.headers', 'inner'], 'x'),
-      'responses.headers',
-      { inner: 'x' },
+      {
+        command: set(['responses.headers', 'inner'], 'x'),
+        key: 'responses.headers',
+        expected: { inner: 'x' },
+      },
     ],
     [
       'an unknown key named like a text',
-      set(['request.message', 'inner'], 'x'),
-      'request.message',
-      { inner: 'x' },
+      {
+        command: set(['request.message', 'inner'], 'x'),
+        key: 'request.message',
+        expected: { inner: 'x' },
+      },
     ],
     [
       'a part into an unknown key named like a text',
-      add(['request.message']),
-      'request.message',
-      [createField('n1')],
+      { command: add(['request.message']), key: 'request.message', expected: [createField('n1')] },
     ],
     [
       'a text in an unknown key named like a list',
-      set(['responses.headers'], 'x'),
-      'responses.headers',
-      'x',
+      { command: set(['responses.headers'], 'x'), key: 'responses.headers', expected: 'x' },
     ],
   ];
 
-  it.each(CREATED)('still creates %s', (_name, command, key, expected) => {
+  it.each(CREATED)('still creates %s', (_name, { command, key, expected }) => {
     const { store } = readyStore(doc());
 
     expect(store.getState().dispatch(command)).toEqual({ ok: true });
@@ -1153,36 +1243,60 @@ describe('the store refuses a part the form cannot read (SSD-774)', () => {
   const grpc = { contractId: 'g1' };
   const field = createField('n1');
 
-  const CONTENTS: [string, ContractPath, unknown, object?][] = [
-    ['a field without a name and a type', ['query'], { id: 'n1' }],
-    ['a field with a flag of a wrong type', ['query'], { ...field, required: 'yes' }],
-    ['a field of a response', ['responses', { id: 'r1' }, 'headers'], { id: 'n1', name: 'n' }],
-    ['a field of a response that is not there', ['responses', { id: 'zz' }, 'body'], { id: 'n1' }],
-    ['a response with a wrong field', ['responses'], { id: 'n1', body: [{ id: 'b', name: 'b' }] }],
-    ['a nested field with a blank id', ['responses'], { id: 'n1', body: [{ ...field, id: '' }] }],
-    ['a nested field without an id', ['responses'], { id: 'n1', body: [{ name: 'b', type: 't' }] }],
-    ['a reply without a direction', ['replies'], { id: 'n1', name: 'R' }],
-    ['a reply without a name', ['replies'], { id: 'n1', direction: 'forward' }],
-    ['a gRPC error without a status', ['errors'], { id: 'n1' }, grpc],
-    ['a list that another form holds', ['query'], { id: 'n1' }, grpc],
+  const CONTENTS: [string, PartCase][] = [
+    ['a field without a name and a type', { path: ['query'], part: { id: 'n1' } }],
+    [
+      'a field with a flag of a wrong type',
+      { path: ['query'], part: { ...field, required: 'yes' } },
+    ],
+    [
+      'a field of a response',
+      { path: ['responses', { id: 'r1' }, 'headers'], part: { id: 'n1', name: 'n' } },
+    ],
+    [
+      'a field of a response that is not there',
+      { path: ['responses', { id: 'zz' }, 'body'], part: { id: 'n1' } },
+    ],
+    [
+      'a response with a wrong field',
+      { path: ['responses'], part: { id: 'n1', body: [{ id: 'b', name: 'b' }] } },
+    ],
+    [
+      'a nested field with a blank id',
+      { path: ['responses'], part: { id: 'n1', body: [{ ...field, id: '' }] } },
+    ],
+    [
+      'a nested field without an id',
+      { path: ['responses'], part: { id: 'n1', body: [{ name: 'b', type: 't' }] } },
+    ],
+    ['a reply without a direction', { path: ['replies'], part: { id: 'n1', name: 'R' } }],
+    ['a reply without a name', { path: ['replies'], part: { id: 'n1', direction: 'forward' } }],
+    ['a gRPC error without a status', { path: ['errors'], part: { id: 'n1' }, at: grpc }],
+    ['a list that another form holds', { path: ['query'], part: { id: 'n1' }, at: grpc }],
   ];
 
-  it.each(CONTENTS)('%s: invalid_path', (_name, path, part, at) => {
+  it.each(CONTENTS)('%s: invalid_path', (_name, { path, part, at }) => {
     expect(codeOf(add(path, part, at))).toBe('invalid_path');
     // the same rule judges the item of the list in the other command
     expect(codeOf(set(path, [part], at))).toBe('invalid_path');
   });
 
-  const ACCEPTED: [string, ContractPath, unknown, object?][] = [
-    ['a field with blank texts', ['query'], { id: 'n1', name: '', type: '' }],
-    ['a response of an id alone', ['responses'], { id: 'n1' }],
-    ['a reply with a blank name', ['replies'], { id: 'n1', name: '', direction: 'backward' }],
-    ['an error of an id alone', ['errors'], { id: 'n1' }],
-    ['a gRPC error with a status', ['errors'], { id: 'n1', status: 'UNKNOWN' }, grpc],
-    ['a key of a newer version', ['query'], { ...field, 'x-note': { a: 1 } }],
+  const ACCEPTED: [string, PartCase][] = [
+    ['a field with blank texts', { path: ['query'], part: { id: 'n1', name: '', type: '' } }],
+    ['a response of an id alone', { path: ['responses'], part: { id: 'n1' } }],
+    [
+      'a reply with a blank name',
+      { path: ['replies'], part: { id: 'n1', name: '', direction: 'backward' } },
+    ],
+    ['an error of an id alone', { path: ['errors'], part: { id: 'n1' } }],
+    [
+      'a gRPC error with a status',
+      { path: ['errors'], part: { id: 'n1', status: 'UNKNOWN' }, at: grpc },
+    ],
+    ['a key of a newer version', { path: ['query'], part: { ...field, 'x-note': { a: 1 } } }],
   ];
 
-  it.each(ACCEPTED)('takes %s', (_name, path, part, at) => {
+  it.each(ACCEPTED)('takes %s', (_name, { path, part, at }) => {
     expect(codeOf(add(path, part, at))).toBeNull();
     expect(codeOf(set(path, [part], at))).toBeNull();
   });
@@ -1290,6 +1404,14 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
     { fields: [{}] },
   ];
 
+  function isSameVerdict(error: ModelError | null, { isKnown, key }: Verdict) {
+    if (error === null) {
+      return isKnown;
+    }
+
+    return !isKnown && error.code === 'invalid_path' && error.message.includes(`"${key}"`);
+  }
+
   it.each(FORMS)(
     '%s: written exactly when readContract reads it as known, on every key',
     (form) => {
@@ -1319,10 +1441,7 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
             refused += 1;
           }
 
-          const agrees =
-            error === null
-              ? known
-              : !known && error.code === 'invalid_path' && error.message.includes(`"${key}"`);
+          const agrees = isSameVerdict(error, { isKnown: known, key });
 
           if (!agrees) {
             differ.push(`${key} <- ${JSON.stringify(contract)}: known ${known}, ${error?.message}`);
@@ -1331,7 +1450,6 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
       }
 
       expect(differ).toEqual([]);
-      // both verdicts occur
       expect(written).toBeGreaterThan(0);
       expect(refused).toBeGreaterThan(0);
     },
@@ -1393,15 +1511,15 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
   const NO_PATH = { id: 'n1', form: 'http', method: 'GET' };
 
   it.each([
-    ['no edge, no contract', null, { edgeId: 'ghost' }, 'not_found'],
-    ['no edge, a wrong contract', NO_PATH, { edgeId: 'ghost' }, 'not_found'],
-    ['wrong contents and a blank id', { ...NO_PATH, id: '' }, {}, 'invalid_path'],
-    ['wrong contents and a taken id', { ...NO_PATH, id: 'h1' }, {}, 'invalid_path'],
-    ['wrong contents and no such after', NO_PATH, { after: 'zz' }, 'invalid_path'],
-    ['a blank id', { ...BASE.http, id: '' }, {}, 'invalid_id'],
-    ['a taken id', { ...BASE.http, id: 'h1' }, { after: 'zz' }, 'duplicate_id'],
-    ['no such after', BASE.http, { after: 'zz' }, 'contract_not_found'],
-  ] as [string, unknown, object, string][])('%s: %s', (_name, contract, at, code) => {
+    ['no edge, no contract', null, { at: { edgeId: 'ghost' }, code: 'not_found' }],
+    ['no edge, a wrong contract', NO_PATH, { at: { edgeId: 'ghost' }, code: 'not_found' }],
+    ['wrong contents and a blank id', { ...NO_PATH, id: '' }, { at: {}, code: 'invalid_path' }],
+    ['wrong contents and a taken id', { ...NO_PATH, id: 'h1' }, { at: {}, code: 'invalid_path' }],
+    ['wrong contents and no such after', NO_PATH, { at: { after: 'zz' }, code: 'invalid_path' }],
+    ['a blank id', { ...BASE.http, id: '' }, { at: {}, code: 'invalid_id' }],
+    ['a taken id', { ...BASE.http, id: 'h1' }, { at: { after: 'zz' }, code: 'duplicate_id' }],
+    ['no such after', BASE.http, { at: { after: 'zz' }, code: 'contract_not_found' }],
+  ] as [string, unknown, AddedCase][])('%s: %s', (_name, contract, { at, code }) => {
     expect(codeOf(add(contract, at))).toBe(code);
   });
 });

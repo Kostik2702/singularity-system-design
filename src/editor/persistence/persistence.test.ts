@@ -26,7 +26,6 @@ interface WriteCall {
   reject(error: unknown): void;
 }
 
-/** A `save` the test finishes by hand, so that "while a write is running" can be observed. */
 function saveStub() {
   const calls: WriteCall[] = [];
   let active = 0;
@@ -660,6 +659,43 @@ describe('autosave switched at run time', () => {
   });
 });
 
+/** A store the test drives by hand: the schema reference stays, only the revision moves. */
+function handDrivenStore() {
+  let state: PersistableState = {
+    schema: base(),
+    contracts: { kind: 'unloaded' },
+    hasUnsavedSchema: false,
+    hasUnsavedContracts: false,
+    schemaEpoch: 0,
+    schemaRevision: 0,
+    contractsRevision: 0,
+    hasUnsavedLink: false,
+    hasHalfSavedLink: false,
+    markSaved: () => {},
+  };
+  const listeners = new Set<(state: PersistableState, previous: PersistableState) => void>();
+  const set = (patch: Partial<PersistableState>) => {
+    const previous = state;
+
+    state = { ...state, ...patch };
+
+    for (const listener of [...listeners]) {
+      listener(state, previous);
+    }
+  };
+
+  const store: PersistableStore = {
+    getState: () => state,
+    subscribe: (listener) => {
+      listeners.add(listener);
+
+      return () => listeners.delete(listener);
+    },
+  };
+
+  return { store, set };
+}
+
 describe('undo to the saved state', () => {
   it('is saved again at once, the timer writes nothing', async () => {
     const { store, persistence, stub } = setup();
@@ -771,38 +807,7 @@ describe('undo to the saved state', () => {
   });
 
   it('a new revision of the same schema reference restarts the quiet period', async () => {
-    // a store the test drives by hand: the schema reference stays, only the revision moves
-    let state: PersistableState = {
-      schema: base(),
-      contracts: { kind: 'unloaded' },
-      hasUnsavedSchema: false,
-      hasUnsavedContracts: false,
-      schemaEpoch: 0,
-      schemaRevision: 0,
-      contractsRevision: 0,
-      hasUnsavedLink: false,
-      hasHalfSavedLink: false,
-      markSaved: () => {},
-    };
-    const listeners = new Set<(state: PersistableState, previous: PersistableState) => void>();
-    const set = (patch: Partial<PersistableState>) => {
-      const previous = state;
-
-      state = { ...state, ...patch };
-
-      for (const listener of [...listeners]) {
-        listener(state, previous);
-      }
-    };
-
-    const store: PersistableStore = {
-      getState: () => state,
-      subscribe: (listener) => {
-        listeners.add(listener);
-
-        return () => listeners.delete(listener);
-      },
-    };
+    const { store, set } = handDrivenStore();
     const stub = saveStub();
 
     createPersistence({
@@ -811,7 +816,11 @@ describe('undo to the saved state', () => {
       saveContracts: noContracts,
       isAutosaveOn: () => true,
     });
-    set({ schema: { ...state.schema, name: 'v1' }, schemaRevision: 1, hasUnsavedSchema: true });
+    set({
+      schema: { ...store.getState().schema, name: 'v1' },
+      schemaRevision: 1,
+      hasUnsavedSchema: true,
+    });
     await tick(600);
     // the same reference, the next revision: the quiet period starts over at 600 ms
     set({ schemaRevision: 2 });

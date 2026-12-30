@@ -9,7 +9,7 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { contractsFileOf } from './contracts';
 import { createProject, createSchema, deleteSchema, openProject, renameSchema } from './projects';
 
-// Project operations with the contracts file (docs/contracts/architecture.md 3.2.2): create, delete, rename, open.
+// Project operations with the contracts file: create, delete, rename, open. See docs/contracts/architecture.md.
 
 const ROOT = '/projects';
 const DIR = '/projects/chat-app';
@@ -114,8 +114,8 @@ describe('openProject leaves every contracts file alone (SSD-804)', () => {
   });
 });
 
-// APFS folds more than ASCII case: U+00DF (sharp s) reads as "ss" and U+017F (long s) as "s". A path that APFS sees as the
-// file of a live schema is never removed and never handed to a new schema, so `pathKey` folds as wide as APFS does.
+// APFS folds more than ASCII case: U+00DF reads as "ss" and U+017F as "s". A path APFS sees as the file of a live
+// schema is never removed or handed to a new schema, so `pathKey` folds as wide as APFS does.
 const FOLDED_PAIRS = [
   ['straße', 'strasse'],
   ['ſx', 'sx'],
@@ -168,10 +168,8 @@ describe.each(FOLDED_PAIRS)('paths compare as APFS folds them: %s and %s', (wide
   );
 });
 
-// Two folds in a row: capital sharp s (U+1E9E) lower-cases to U+00DF, which only the second pass turns into "ss". The
-// key ends in NFC: Greek iota with dialytika and tonos is one code point (U+0390) or a capital letter plus an accent
-// (U+03AA U+0301), and a sharp s with an accent folds to "ss" plus the accent, which NFC composes to "s" and an accented
-// "s" (U+015B) on the other spelling's side: without the last NFC these pairs get different keys.
+// U+1E9E lower-cases to U+00DF, which only a second pass turns into "ss". The key ends in NFC: without it "ss" plus an
+// accent and the accented "s" (U+015B) of the other spelling get different keys.
 const SHARP_ESS = ['stra\u1e9ee', 'stra\u00dfe', 'strasse'] as const;
 const ALIASES: (readonly [string, string])[] = [
   ...SHARP_ESS.flatMap((left) =>

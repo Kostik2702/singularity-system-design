@@ -39,8 +39,8 @@ function nextInteger(random: Random, limit: number) {
   return Math.floor(random() * limit);
 }
 
-function pick<Item>(random: Random, xs: readonly Item[]): Item {
-  return xs[nextInteger(random, xs.length)]!;
+function pick<Item>(random: Random, items: readonly Item[]): Item {
+  return items[nextInteger(random, items.length)]!;
 }
 
 function chance(random: Random, probability: number) {
@@ -64,128 +64,151 @@ function recordsOf(doc: ContractsFile, edgeId: string): Records {
   return (doc.edges[edgeId] ?? []) as Records;
 }
 
-function randomContractCommand(
-  random: Random,
-  schema: SchemaFile,
-  doc: ContractsFile,
-  id: () => string,
-) {
+interface ContractTarget {
+  edgeId: string;
+  contractId: string;
+}
+
+interface CommandSources {
+  schema: SchemaFile;
+  doc: ContractsFile;
+  id: () => string;
+}
+
+function randomNewContract(random: Random, edgeType: string, id: () => string) {
+  if (edgeType === 'http') {
+    return http(id(), { title: pick(random, ['List', 'Get', 'Put']) });
+  }
+
+  return messageContract({
+    id: id(),
+    name: pick(random, ['Created', 'Paid', '']),
+    direction: pick(random, ['forward', 'backward']),
+    extra: {
+      channel: pick(random, ['orders', 'audit']),
+      title: 'T',
+      payload: [createField(id())],
+    },
+  });
+}
+
+function contractTargets(doc: ContractsFile, edgeIds: string[]): ContractTarget[] {
+  return edgeIds.flatMap((edgeId) =>
+    recordsOf(doc, edgeId).map((contract) => ({ edgeId, contractId: String(contract['id']) })),
+  );
+}
+
+function randomContractCommand(random: Random, { schema, doc, id }: CommandSources): EditorCommand {
   const edgeIds = schema.edges.map((schemaEdge) => schemaEdge.id);
   const edgeId = pick(random, edgeIds);
   const edge = schema.edges.find((schemaEdge) => schemaEdge.id === edgeId)!;
-  const existing = edgeIds.flatMap((existingEdgeId) =>
-    recordsOf(doc, existingEdgeId).map((contract) => ({
-      edgeId: existingEdgeId,
-      contractId: String(contract['id']),
-    })),
-  );
+  const existing = contractTargets(doc, edgeIds);
   const target = existing.length === 0 ? null : pick(random, existing);
-  const NAMES = ['Created', 'Paid', ''];
-  const newContract = () =>
-    edge.type === 'http'
-      ? http(id(), { title: pick(random, ['List', 'Get', 'Put']) })
-      : messageContract({
-          id: id(),
-          name: pick(random, NAMES),
-          direction: pick(random, ['forward', 'backward']),
-          extra: {
-            channel: pick(random, ['orders', 'audit']),
-            title: 'T',
-            payload: [createField(id())],
-          },
-        });
   const kind = nextInteger(random, 11);
 
   if (target === null || kind === 0) {
-    return { type: 'addContract', edgeId, contract: newContract() } satisfies EditorCommand;
+    return { type: 'addContract', edgeId, contract: randomNewContract(random, edge.type, id) };
   }
 
-  const { edgeId: targetEdgeId, contractId: targetContractId } = target;
-  const payload = (recordsOf(doc, targetEdgeId).find(
-    (contract) => contract['id'] === targetContractId,
+  // the kinds from 1 to 9 change one contract, the last one shares a queue message
+  if (kind <= 3) {
+    return {
+      type: 'setContractValue',
+      ...target,
+      path: [pick(random, ['title', 'description', 'name', 'channel'])],
+      value: pick(random, ['', 'x', 'y', 'Created', 'Paid', 'orders']),
+    };
+  }
+
+  if (kind === 4) {
+    return { type: 'removeContract', ...target };
+  }
+
+  if (kind <= 6) {
+    return randomPlaceCommand(random, { doc, target, kind, id });
+  }
+
+  if (kind === 7) {
+    return { type: 'addContractPart', ...target, path: ['payload'], part: createField(id()) };
+  }
+
+  return kind <= 9
+    ? randomPartCommand(random, { doc, target, kind })
+    : randomQueueCommand(random, { edgeIds, target, id });
+}
+
+interface PlaceSources extends PartSources {
+  id: () => string;
+}
+
+function randomPlaceCommand(random: Random, sources: PlaceSources): EditorCommand {
+  const { doc, target, kind, id } = sources;
+
+  if (kind === 5) {
+    return {
+      type: 'duplicateContract',
+      ...target,
+      newId: id(),
+      titleSuffix: '(copy)',
+      queueNameSuffix: 'Copy',
+    };
+  }
+
+  const to = nextInteger(random, recordsOf(doc, target.edgeId).length + 1);
+
+  return { type: 'moveContract', ...target, to };
+}
+
+interface PartSources {
+  doc: ContractsFile;
+  target: ContractTarget;
+  kind: number;
+}
+
+function randomPartCommand(random: Random, { doc, target, kind }: PartSources): EditorCommand {
+  const payload = (recordsOf(doc, target.edgeId).find(
+    (contract) => contract['id'] === target.contractId,
   )?.['payload'] ?? []) as Records;
+  const part = payload.length === 0 ? null : pick(random, payload);
+  const partId = part === null ? 'none' : String(part['id']);
 
-  switch (kind) {
-    case 1:
-    case 2:
-    case 3:
-      return {
-        type: 'setContractValue',
-        edgeId: targetEdgeId,
-        contractId: targetContractId,
-        path: [pick(random, ['title', 'description', 'name', 'channel'])],
-        value: pick(random, ['', 'x', 'y', 'Created', 'Paid', 'orders']),
-      } satisfies EditorCommand;
-    case 4:
-      return {
-        type: 'removeContract',
-        edgeId: targetEdgeId,
-        contractId: targetContractId,
-      } satisfies EditorCommand;
-    case 5:
-      return {
-        type: 'duplicateContract',
-        edgeId: targetEdgeId,
-        contractId: targetContractId,
-        newId: id(),
-        titleSuffix: '(copy)',
-        queueNameSuffix: 'Copy',
-      } satisfies EditorCommand;
-    case 6:
-      return {
-        type: 'moveContract',
-        edgeId: targetEdgeId,
-        contractId: targetContractId,
-        to: nextInteger(random, recordsOf(doc, targetEdgeId).length + 1),
-      } satisfies EditorCommand;
-    case 7:
-      return {
-        type: 'addContractPart',
-        edgeId: targetEdgeId,
-        contractId: targetContractId,
-        path: ['payload'],
-        part: createField(id()),
-      } satisfies EditorCommand;
-    case 8: {
-      const part = payload.length === 0 ? null : pick(random, payload);
-
-      return {
-        type: 'removeContractPart',
-        edgeId: targetEdgeId,
-        contractId: targetContractId,
-        path: ['payload'],
-        partId: part === null ? 'none' : String(part['id']),
-      } satisfies EditorCommand;
-    }
-
-    case 9: {
-      const part = payload.length === 0 ? null : pick(random, payload);
-
-      return {
-        type: 'moveContractPart',
-        edgeId: targetEdgeId,
-        contractId: targetContractId,
-        path: ['payload'],
-        partId: part === null ? 'none' : String(part['id']),
-        to: nextInteger(random, payload.length + 1),
-      } satisfies EditorCommand;
-    }
-
-    default:
-      return chance(random, 0.5)
-        ? ({
-            type: 'joinQueueMessage',
-            edgeId: targetEdgeId,
-            contractId: targetContractId,
-          } satisfies EditorCommand)
-        : ({
-            type: 'attachQueueMessage',
-            edgeId: pick(random, edgeIds),
-            newId: id(),
-            source: target,
-            role: pick(random, ['publishes', 'reads'] as const),
-          } satisfies EditorCommand);
+  if (kind === 8) {
+    return { type: 'removeContractPart', ...target, path: ['payload'], partId };
   }
+
+  const to = nextInteger(random, payload.length + 1);
+
+  return { type: 'moveContractPart', ...target, path: ['payload'], partId, to };
+}
+
+interface QueueSources {
+  edgeIds: string[];
+  target: ContractTarget;
+  id: () => string;
+}
+
+function randomQueueCommand(random: Random, { edgeIds, target, id }: QueueSources): EditorCommand {
+  if (chance(random, 0.5)) {
+    return { type: 'joinQueueMessage', ...target };
+  }
+
+  return {
+    type: 'attachQueueMessage',
+    edgeId: pick(random, edgeIds),
+    newId: id(),
+    source: target,
+    role: pick(random, ['publishes', 'reads'] as const),
+  };
+}
+
+function randomEdgeRemoval(random: Random, schema: SchemaFile, id: () => string): EditorCommand {
+  if (schema.edges.length === 0) {
+    return { type: 'renameSchema', name: `N${id()}` };
+  }
+
+  const edgeIds = schema.edges.map((schemaEdge) => schemaEdge.id);
+
+  return { type: 'removeEdges', ids: [pick(random, edgeIds)] };
 }
 
 function randomSchemaCommand(random: Random, schema: SchemaFile, id: () => string): EditorCommand {
@@ -204,17 +227,7 @@ function randomSchemaCommand(random: Random, schema: SchemaFile, id: () => strin
     case 2:
       return { type: 'updateNode', id: pick(random, nodeIds), patch: { name: `n${id()}` } };
     case 3:
-      return schema.edges.length === 0
-        ? { type: 'renameSchema', name: `N${id()}` }
-        : {
-            type: 'removeEdges',
-            ids: [
-              pick(
-                random,
-                schema.edges.map((schemaEdge) => schemaEdge.id),
-              ),
-            ],
-          };
+      return randomEdgeRemoval(random, schema, id);
     default:
       return {
         type: 'addEdge',
@@ -231,8 +244,425 @@ function randomSchemaCommand(random: Random, schema: SchemaFile, id: () => strin
 const SEQUENCES = 400;
 const STEPS = 45;
 
+interface HistoryState {
+  schema: string;
+  contracts: string;
+}
+
+interface Coverage {
+  sequences: number;
+  steps: number;
+  contractSteps: number;
+  undoOfContractStep: number;
+  releaseTrue: number;
+  releaseFalse: number;
+  releaseTrueAfterContractEdit: number;
+  reloaded: number;
+  cancelled: number;
+  lateSettle: number;
+  refused: number;
+  missing: number;
+}
+
+interface Sequence {
+  random: Random;
+  id: () => string;
+  store: EditorStore;
+  coverage: Coverage;
+  diskDoc: ContractsFile;
+  diskText: string;
+  token: number | null;
+  staleToken: number | null;
+  everEdited: boolean;
+  // the model of the history: every state a reader of the history can reach, and where we stand
+  reachable: HistoryState[];
+  at: number;
+}
+
+type SequenceStep = (sequence: Sequence, note: string) => void;
+
+function docOf({ store }: Sequence): ContractsFile | null {
+  const { contracts } = store.getState();
+
+  return contracts.kind === 'ready' ? contracts.doc : null;
+}
+
+function contractsTextOf(sequence: Sequence) {
+  const current = docOf(sequence);
+
+  return current === null ? sequence.diskText : serializeContracts(current);
+}
+
+function textsOf(sequence: Sequence): [string, string] {
+  return [schemaText(sequence.store.getState().schema), contractsTextOf(sequence)];
+}
+
+function record(sequence: Sequence) {
+  sequence.reachable.length = sequence.at + 1;
+  const [schema, contracts] = textsOf(sequence);
+
+  sequence.reachable.push({ schema, contracts });
+  sequence.at += 1;
+}
+
+function restartHistory(sequence: Sequence) {
+  const schema = schemaText(sequence.store.getState().schema);
+
+  sequence.at = 0;
+  sequence.reachable.length = 0;
+  sequence.reachable.push({ schema, contracts: sequence.diskText });
+}
+
+function load(sequence: Sequence) {
+  const state = sequence.store.getState();
+
+  const token = state.beginContractsLoad();
+
+  sequence.token = token;
+
+  return token;
+}
+
+function contractStep(sequence: Sequence, note: string) {
+  const { random, store, id, coverage } = sequence;
+  const state = store.getState();
+  const current = docOf(sequence);
+
+  if (current === null) {
+    const result = state.dispatch({ type: 'addContract', edgeId: 'web', contract: http('z') });
+
+    expect(result.ok, note).toBe(false);
+    coverage.refused += 1;
+
+    return;
+  }
+
+  const before = [schemaText(state.schema), serializeContracts(current)];
+  const command = randomContractCommand(random, { schema: state.schema, doc: current, id });
+  const result = state.dispatch(command);
+  const after = textsOf(sequence);
+
+  if (!result.ok) {
+    expect(after, `${note}: a refused command changes nothing`).toEqual(before);
+  } else if (after[0] !== before[0] || after[1] !== before[1]) {
+    record(sequence);
+    coverage.contractSteps += 1;
+    sequence.everEdited = true;
+  }
+}
+
+function schemaStep(sequence: Sequence, note: string) {
+  const { random, store, id } = sequence;
+  const state = store.getState();
+  const before = textsOf(sequence);
+  const result = state.dispatch(randomSchemaCommand(random, state.schema, id));
+  const after = textsOf(sequence);
+
+  if (!result.ok) {
+    expect(after, note).toEqual(before);
+  } else if (after[0] !== before[0]) {
+    record(sequence);
+  }
+
+  expect(after[1], `${note}: a schema command leaves the contracts`).toBe(before[1]);
+}
+
+function undoStep(sequence: Sequence) {
+  const { reachable, at, coverage, store } = sequence;
+
+  if (at > 0 && reachable[at - 1]!.contracts !== reachable[at]!.contracts) {
+    coverage.undoOfContractStep += 1;
+  }
+
+  store.getState().undo();
+
+  if (at > 0) {
+    sequence.at -= 1;
+  }
+}
+
+function redoStep(sequence: Sequence) {
+  sequence.store.getState().redo();
+
+  if (sequence.at < sequence.reachable.length - 1) {
+    sequence.at += 1;
+  }
+}
+
+function beginLoadStep(sequence: Sequence) {
+  const state = sequence.store.getState();
+
+  if (state.contracts.kind !== 'unloaded' && state.contracts.kind !== 'blocked') {
+    state.beginContractsLoad();
+
+    return;
+  }
+
+  if (chance(sequence.random, 0.3) && sequence.token !== null) {
+    sequence.staleToken = sequence.token;
+  }
+
+  load(sequence);
+}
+
+function settleLoadedDoc(sequence: Sequence, token: number, note: string) {
+  const { store, coverage, diskDoc } = sequence;
+
+  store.getState().settleContractsLoad(token, { kind: 'doc', doc: structuredClone(diskDoc) });
+  coverage.reloaded += 1;
+  expect(contractsTextOf(sequence), `${note}: the load gives the disk`).toBe(sequence.diskText);
+}
+
+function settleAbsent(sequence: Sequence, token: number, note: string) {
+  const { store, coverage } = sequence;
+  const { schema } = store.getState();
+  const hasIndex = schema.edges.some((schemaEdge) => contractCount(schemaEdge) > 0);
+
+  store.getState().settleContractsLoad(token, { kind: 'absent', path: 'c.json' });
+
+  if (store.getState().contracts.kind === 'blocked') {
+    coverage.missing += 1;
+  }
+
+  expect(store.getState().contracts.kind === 'blocked', note).toBe(hasIndex);
+
+  if (!hasIndex) {
+    expect(docOf(sequence), note).not.toBeNull();
+  }
+}
+
+function settleBlocked({ store }: Sequence, token: number, note: string) {
+  store.getState().settleContractsLoad(token, {
+    kind: 'blocked',
+    block: { code: 'corrupt', path: 'p' },
+  });
+  expect(store.getState().contracts.kind, note).toBe('blocked');
+}
+
+// an absent file with no index: the memory has the empty document, and so does the model
+function takeLoadedAsDisk(sequence: Sequence) {
+  const loaded = docOf(sequence);
+
+  if (loaded === null || serializeContracts(loaded) === sequence.diskText) {
+    return;
+  }
+
+  sequence.diskDoc = structuredClone(loaded);
+  sequence.diskText = serializeContracts(loaded);
+
+  for (const state of sequence.reachable) {
+    state.contracts = sequence.diskText;
+  }
+}
+
+function settleStep(sequence: Sequence, note: string) {
+  const { token, store, random } = sequence;
+
+  if (token === null || store.getState().contracts.kind !== 'loading') {
+    return;
+  }
+
+  const outcome = nextInteger(random, 10);
+
+  if (outcome < 6) {
+    settleLoadedDoc(sequence, token, note);
+  } else if (outcome < 8) {
+    settleAbsent(sequence, token, note);
+  } else {
+    settleBlocked(sequence, token, note);
+  }
+
+  sequence.token = null;
+  takeLoadedAsDisk(sequence);
+}
+
+function cancelStep(sequence: Sequence, note: string) {
+  const { store, coverage } = sequence;
+  const state = store.getState();
+
+  if (state.contracts.kind !== 'loading') {
+    return;
+  }
+
+  state.cancelContractsLoad();
+  coverage.cancelled += 1;
+  sequence.staleToken = sequence.token;
+  sequence.token = null;
+  expect(store.getState().contracts.kind, note).toBe('unloaded');
+}
+
+// a result of a load that is not the current one
+function lateSettleStep(sequence: Sequence, note: string) {
+  const { staleToken, store, diskDoc, coverage } = sequence;
+
+  if (staleToken === null) {
+    return;
+  }
+
+  const phase = store.getState().contracts;
+
+  store.getState().settleContractsLoad(staleToken, { kind: 'doc', doc: structuredClone(diskDoc) });
+  expect(store.getState().contracts, `${note}: a late result is skipped`).toBe(phase);
+  coverage.lateSettle += 1;
+}
+
+function releaseStep(sequence: Sequence, note: string) {
+  const { store, coverage, reachable, diskText } = sequence;
+  const state = store.getState();
+  const phase = state.contracts;
+  const released = state.releaseContracts();
+  const now = store.getState();
+  const current = contractsTextOf(sequence);
+  const needed =
+    phase.kind === 'ready' &&
+    (reachable.some((sent) => sent.contracts !== current) || current !== diskText);
+
+  expect(
+    released,
+    `${note}: released exactly when no state of the history needs the document`,
+  ).toBe(!needed);
+
+  if (!released) {
+    coverage.releaseFalse += 1;
+    expect(now.contracts, `${note}: the document stays`).toBe(phase);
+
+    return;
+  }
+
+  coverage.releaseTrue += 1;
+
+  if (sequence.everEdited) {
+    coverage.releaseTrueAfterContractEdit += 1;
+  }
+
+  expect(now.contracts.kind, note).toBe(phase.kind === 'ready' ? 'unloaded' : phase.kind);
+}
+
+function saveStep(sequence: Sequence) {
+  const state = sequence.store.getState();
+  const part = pick(sequence.random, ['schema', 'contracts'] as const);
+
+  if (part !== 'contracts') {
+    state.markSaved('schema');
+
+    return;
+  }
+
+  const current = docOf(sequence);
+
+  if (current !== null) {
+    state.markSaved('contracts');
+    sequence.diskDoc = structuredClone(current);
+    sequence.diskText = serializeContracts(current);
+  }
+}
+
+function replaceStep(sequence: Sequence, note: string) {
+  const { store } = sequence;
+
+  store.getState().replaceSchema(contractsSchema());
+  sequence.token = null;
+  sequence.staleToken = null;
+  restartHistory(sequence);
+  expect(store.getState().contracts.kind, note).toBe('unloaded');
+}
+
+// each step takes the rolls below its limit that the steps before it have not taken
+const SEQUENCE_STEPS: [number, SequenceStep][] = [
+  [32, contractStep],
+  [48, schemaStep],
+  [62, undoStep],
+  [70, redoStep],
+  [74, beginLoadStep],
+  [82, settleStep],
+  [86, cancelStep],
+  [89, lateSettleStep],
+  [96, releaseStep],
+  [99, saveStep],
+  [100, replaceStep],
+];
+
+// a part that says "saved" is what was written; the index of an edge is the length of its list
+function checkDocument(sequence: Sequence, current: ContractsFile, note: string) {
+  const state = sequence.store.getState();
+
+  if (!state.hasUnsavedContracts) {
+    expect(serializeContracts(current), `${note}: a false clean`).toBe(sequence.diskText);
+  }
+
+  for (const edge of state.schema.edges) {
+    expect(contractCount(edge), `${note}: the index of ${edge.id}`).toBe(
+      recordsOf(current, edge.id).length,
+    );
+  }
+}
+
+function checkInvariants(sequence: Sequence, note: string) {
+  const state = sequence.store.getState();
+  const expected = sequence.reachable[sequence.at]!;
+  const current = docOf(sequence);
+
+  expect(schemaText(state.schema), `${note}: the schema is the state of the history`).toBe(
+    expected.schema,
+  );
+  expect(contractsTextOf(sequence), `${note}: the contracts`).toBe(expected.contracts);
+
+  if (current !== null) {
+    checkDocument(sequence, current, note);
+  }
+
+  expect(state.isDirty, note).toBe(state.hasUnsavedSchema || state.hasUnsavedContracts);
+  expect(sequence.store.getState().canUndo, `${note}: canUndo`).toBe(sequence.at > 0);
+  expect(sequence.store.getState().canRedo, `${note}: canRedo`).toBe(
+    sequence.at < sequence.reachable.length - 1,
+  );
+}
+
+function runSequence(seed: number, coverage: Coverage) {
+  const random = seededRandom(seed);
+  let counter = 0;
+  const clock = createClock();
+  const sequence: Sequence = {
+    random,
+    id: () => `g${counter++}`,
+    store: createEditorStore(contractsSchema(), { now: clock.now }),
+    coverage,
+    diskDoc: contractsDoc(),
+    diskText: serializeContracts(contractsDoc()),
+    token: null,
+    staleToken: null,
+    everEdited: false,
+    reachable: [],
+    at: 0,
+  };
+
+  restartHistory(sequence);
+
+  // starts loaded half of the time
+  if (chance(random, 0.5)) {
+    const token = load(sequence);
+    const doc = structuredClone(sequence.diskDoc);
+
+    sequence.store.getState().settleContractsLoad(token, { kind: 'doc', doc });
+    sequence.token = null;
+  }
+
+  for (let step = 0; step < STEPS; step += 1) {
+    coverage.steps += 1;
+    clock.advance(2 * MERGE_WINDOW_MS); // no merging: one command is one state of the model
+    const roll = nextInteger(random, 100);
+    const note = `seed ${seed}, step ${step}`;
+    const [, takeStep] = SEQUENCE_STEPS.find(([limit]) => roll < limit)!;
+
+    takeStep(sequence, note);
+    checkInvariants(sequence, note);
+  }
+
+  coverage.sequences += 1;
+}
+
 describe('Р-14: random sequences of commands, undos, loads and releases', () => {
-  const coverage = {
+  const coverage: Coverage = {
     sequences: 0,
     steps: 0,
     contractSteps: 0,
@@ -249,7 +679,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
 
   it(`${SEQUENCES} sequences: no undo fails or loses an edit, the document is released only when nothing needs it`, () => {
     for (let seed = 1; seed <= SEQUENCES; seed += 1) {
-      runSequence(seed);
+      runSequence(seed, coverage);
     }
 
     expect(coverage.sequences).toBe(SEQUENCES);
@@ -267,284 +697,6 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
     expect(coverage.refused).toBeGreaterThan(50);
     expect(coverage.missing).toBeGreaterThan(5);
   });
-
-  function runSequence(seed: number) {
-    const random = seededRandom(seed);
-    const where = (step: number) => `seed ${seed}, step ${step}`;
-    let counter = 0;
-    const id = () => `g${counter++}`;
-    const clock = createClock();
-
-    const store = createEditorStore(contractsSchema(), { now: clock.now });
-    let diskDoc: ContractsFile = contractsDoc();
-    let diskText = serializeContracts(diskDoc);
-    let token: number | null = null;
-    let staleToken: number | null = null;
-    let everEdited = false;
-
-    const doc = (): ContractsFile | null => {
-      const { contracts } = store.getState();
-
-      return contracts.kind === 'ready' ? contracts.doc : null;
-    };
-
-    const contractsText = () => {
-      const current = doc();
-
-      return current === null ? diskText : serializeContracts(current);
-    };
-
-    // The model of the history: every state a reader of the history can reach, and where we stand
-    const reachable: { schema: string; contracts: string }[] = [];
-    let at = 0;
-    const record = () => {
-      reachable.length = at + 1;
-      reachable.push({ schema: schemaText(store.getState().schema), contracts: contractsText() });
-      at += 1;
-    };
-
-    reachable.push({ schema: schemaText(store.getState().schema), contracts: diskText });
-
-    const load = () => {
-      const state = store.getState();
-
-      token = state.beginContractsLoad();
-    };
-
-    // starts loaded half of the time
-    if (chance(random, 0.5)) {
-      load();
-      store.getState().settleContractsLoad(token!, { kind: 'doc', doc: structuredClone(diskDoc) });
-      token = null;
-    }
-
-    for (let step = 0; step < STEPS; step += 1) {
-      coverage.steps += 1;
-      clock.advance(2 * MERGE_WINDOW_MS); // no merging: one command is one state of the model
-      const state = store.getState();
-      const op = nextInteger(random, 100);
-      const note = where(step);
-
-      if (op < 32) {
-        const current = doc();
-
-        if (current === null) {
-          const result = state.dispatch({
-            type: 'addContract',
-            edgeId: 'web',
-            contract: http('z'),
-          });
-
-          expect(result.ok, note).toBe(false);
-          coverage.refused += 1;
-        } else {
-          const before = [schemaText(state.schema), serializeContracts(current)];
-          const command = randomContractCommand(random, state.schema, current, id);
-          const result = state.dispatch(command);
-          const now = store.getState();
-          const after = [schemaText(now.schema), contractsText()];
-
-          if (!result.ok) {
-            expect(after, `${note}: a refused command changes nothing`).toEqual(before);
-          } else if (after[0] !== before[0] || after[1] !== before[1]) {
-            record();
-            coverage.contractSteps += 1;
-            everEdited = true;
-          }
-        }
-      } else if (op < 48) {
-        const before = [schemaText(state.schema), contractsText()];
-        const result = state.dispatch(randomSchemaCommand(random, state.schema, id));
-        const now = store.getState();
-        const after = [schemaText(now.schema), contractsText()];
-
-        if (!result.ok) {
-          expect(after, note).toEqual(before);
-        } else if (after[0] !== before[0]) {
-          record();
-        }
-
-        expect(after[1], `${note}: a schema command leaves the contracts`).toBe(before[1]);
-      } else if (op < 62) {
-        if (at > 0 && reachable[at - 1]!.contracts !== reachable[at]!.contracts) {
-          coverage.undoOfContractStep += 1;
-        }
-
-        state.undo();
-
-        if (at > 0) {
-          at -= 1;
-        }
-      } else if (op < 70) {
-        state.redo();
-
-        if (at < reachable.length - 1) {
-          at += 1;
-        }
-      } else if (op < 74) {
-        if (state.contracts.kind === 'unloaded' || state.contracts.kind === 'blocked') {
-          if (chance(random, 0.3) && token !== null) {
-            staleToken = token;
-          }
-
-          load();
-        } else {
-          state.beginContractsLoad();
-        }
-      } else if (op < 82) {
-        if (token !== null && state.contracts.kind === 'loading') {
-          const outcome = nextInteger(random, 10);
-          const hasIndex = state.schema.edges.some((schemaEdge) => contractCount(schemaEdge) > 0);
-
-          if (outcome < 6) {
-            store
-              .getState()
-              .settleContractsLoad(token, { kind: 'doc', doc: structuredClone(diskDoc) });
-            coverage.reloaded += 1;
-            expect(contractsText(), `${note}: the load gives the disk`).toBe(diskText);
-          } else if (outcome < 8) {
-            store.getState().settleContractsLoad(token, { kind: 'absent', path: 'c.json' });
-
-            if (store.getState().contracts.kind === 'blocked') {
-              coverage.missing += 1;
-            }
-
-            expect(store.getState().contracts.kind === 'blocked', note).toBe(hasIndex);
-
-            if (!hasIndex) {
-              expect(doc(), note).not.toBeNull();
-            }
-          } else {
-            store.getState().settleContractsLoad(token, {
-              kind: 'blocked',
-              block: { code: 'corrupt', path: 'p' },
-            });
-            expect(store.getState().contracts.kind, note).toBe('blocked');
-          }
-
-          token = null;
-          const loaded = doc();
-
-          if (loaded !== null && serializeContracts(loaded) !== diskText) {
-            // an absent file with no index: the memory has the empty document, and so does the model
-            diskDoc = structuredClone(loaded);
-            diskText = serializeContracts(loaded);
-
-            for (const state of reachable) {
-              state.contracts = diskText;
-            }
-          }
-        }
-      } else if (op < 86) {
-        if (state.contracts.kind === 'loading') {
-          state.cancelContractsLoad();
-          coverage.cancelled += 1;
-          staleToken = token;
-          token = null;
-          expect(store.getState().contracts.kind, note).toBe('unloaded');
-        }
-      } else if (op < 89) {
-        // a result of a load that is not the current one
-        if (staleToken !== null) {
-          const phase = store.getState().contracts;
-
-          store
-            .getState()
-            .settleContractsLoad(staleToken, { kind: 'doc', doc: structuredClone(diskDoc) });
-          expect(store.getState().contracts, `${note}: a late result is skipped`).toBe(phase);
-          coverage.lateSettle += 1;
-        }
-      } else if (op < 96) {
-        const phase = state.contracts;
-        const released = state.releaseContracts();
-        const now = store.getState();
-        const current = contractsText();
-        const needed =
-          phase.kind === 'ready' &&
-          (reachable.some((sent) => sent.contracts !== current) || current !== diskText);
-
-        expect(
-          released,
-          `${note}: released exactly when no state of the history needs the document`,
-        ).toBe(!needed);
-
-        if (released) {
-          coverage.releaseTrue += 1;
-
-          if (everEdited) {
-            coverage.releaseTrueAfterContractEdit += 1;
-          }
-
-          expect(now.contracts.kind, note).toBe(phase.kind === 'ready' ? 'unloaded' : phase.kind);
-        } else {
-          coverage.releaseFalse += 1;
-          expect(now.contracts, `${note}: the document stays`).toBe(phase);
-        }
-      } else if (op < 99) {
-        const part = pick(random, ['schema', 'contracts'] as const);
-
-        if (part === 'contracts') {
-          const current = doc();
-
-          if (current !== null) {
-            state.markSaved('contracts');
-            diskDoc = structuredClone(current);
-            diskText = serializeContracts(current);
-          }
-        } else {
-          state.markSaved('schema');
-        }
-      } else {
-        store.getState().replaceSchema(contractsSchema());
-        token = null;
-        staleToken = null;
-        at = 0;
-        reachable.length = 0;
-        reachable.push({ schema: schemaText(store.getState().schema), contracts: diskText });
-        expect(store.getState().contracts.kind, note).toBe('unloaded');
-      }
-
-      checkInvariants(store, note, reachable[at]!, diskText, doc());
-      expect(store.getState().canUndo, `${note}: canUndo`).toBe(at > 0);
-      expect(store.getState().canRedo, `${note}: canRedo`).toBe(at < reachable.length - 1);
-    }
-
-    coverage.sequences += 1;
-  }
-
-  function checkInvariants(
-    store: EditorStore,
-    note: string,
-    expected: { schema: string; contracts: string },
-    diskText: string,
-    current: ContractsFile | null,
-  ) {
-    const state = store.getState();
-
-    expect(schemaText(state.schema), `${note}: the schema is the state of the history`).toBe(
-      expected.schema,
-    );
-    expect(
-      current === null ? diskText : serializeContracts(current),
-      `${note}: the contracts`,
-    ).toBe(expected.contracts);
-
-    if (current !== null) {
-      // Р-15: a part that says "saved" is what was written
-      if (!state.hasUnsavedContracts) {
-        expect(serializeContracts(current), `${note}: a false clean`).toBe(diskText);
-      }
-
-      // the index of an edge in the schema is the length of its list
-      for (const edge of state.schema.edges) {
-        expect(contractCount(edge), `${note}: the index of ${edge.id}`).toBe(
-          recordsOf(current, edge.id).length,
-        );
-      }
-    }
-
-    expect(state.isDirty, note).toBe(state.hasUnsavedSchema || state.hasUnsavedContracts);
-  }
 });
 
 describe('С-11: any command of the schema leaves the contracts the same object', () => {

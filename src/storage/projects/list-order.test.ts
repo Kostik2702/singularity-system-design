@@ -1,5 +1,5 @@
-// SSD-361 acceptance (tester): listProjects order and "listing writes nothing". Expectations are written by hand
-// from UX-08 (docs/ux-review/2026-12-12-ux-epic.md, criteria 1-2), never taken from the code under test.
+// The order of listProjects, and that listing writes nothing. Expectations are written by hand from the rules of the UX
+// review (docs/ux-review/2026-12-12-ux-epic.md), never taken from the code.
 import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
@@ -13,13 +13,14 @@ function at(iso: string) {
   return { now: () => new Date(iso) };
 }
 
-/** Every file of the tree under `dir` with its text, plus every folder: a full picture of what is on "disk". */
 async function snapshot(
   adapter: StorageAdapter,
   dir: string,
   out: string[] = [],
 ): Promise<string[]> {
-  if (!(await adapter.exists(dir))) {
+  const isPresent = await adapter.exists(dir);
+
+  if (!isPresent) {
     return out;
   }
 

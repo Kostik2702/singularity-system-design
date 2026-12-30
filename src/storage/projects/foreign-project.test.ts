@@ -1,4 +1,4 @@
-// SSD-799: the folder of an open project holds another project by now, of the same folder name.
+// The folder of an open project holds another project by now, one of the same folder name.
 import { describe, expect, it } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
@@ -52,7 +52,6 @@ class Swapping extends MemoryStorage {
   }
 }
 
-/** Every file and folder of the project, each file with its text. */
 async function tree(storage: StorageAdapter, dir = DIR): Promise<Record<string, string>> {
   const found: Record<string, string> = {};
 
@@ -175,11 +174,13 @@ async function swapped() {
 }
 
 function refused(contracts: boolean) {
-  return {
-    ok: false,
-    error: { code: 'project_mismatch', path: MANIFEST },
-    ...(contracts ? { isWritten: false, aside: null } : {}),
-  };
+  const refusal = { ok: false, error: { code: 'project_mismatch', path: MANIFEST } };
+
+  if (contracts) {
+    return { ...refusal, isWritten: false, aside: null };
+  }
+
+  return refusal;
 }
 
 describe('another project in the folder (SSD-799)', () => {
@@ -318,7 +319,7 @@ describe('a project that appears in the folder being created (SSD-799)', () => {
   });
 });
 
-// NFR-1: the check asks nothing of the disk on its own. These counts are those of the code before it.
+// The check asks nothing of the disk on its own: the operations read project.json as often as without it.
 describe('reads of project.json by operations that pass', () => {
   it.each([
     ['save X', 2],

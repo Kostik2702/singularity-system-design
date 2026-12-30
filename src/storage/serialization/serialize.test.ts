@@ -11,10 +11,8 @@ import {
   serializeSchema,
 } from './index';
 
-// Expected texts below are written by hand from docs/concept-and-poc-plan.md §6 (key order
-// of the contract) and the ticket: 2-space indent, LF, trailing newline, known keys first,
-// unknown keys by UTF-16 code units, arrays as stored, layout entries in array order.
-// String.raw keeps the JSON escapes (\" \\ \t) exactly as they appear in the file.
+// Expected texts are written by hand from the file format (docs/concept-and-poc-plan.md): key order, 2-space indent,
+// LF, unknown keys by code units. String.raw keeps the JSON escapes as they stand in the file.
 
 const CANONICAL_SCHEMA = String.raw`{
   "formatVersion": 1,
@@ -418,10 +416,8 @@ describe('layout entries without an element', () => {
 });
 
 describe('stable bytes for equal models', () => {
-  // Hand-written output for the two models below. Layout entries follow the `nodes` / `edges`
-  // arrays ("10", "9", "n_b", "n_a"), not the order a JS object would list them in; unknown
-  // file keys "10", "a", "b" come after the known ones in code-unit order; props keys
-  // "～" and "😀" show code-unit (not code-point) order: the surrogate 0xD83D < 0xFF5E.
+  // Hand-written output. Layout entries follow the `nodes` / `edges` arrays, not the order of a JS object; props keys
+  // "～" and "😀" show code-unit, not code-point, order.
   const EXPECTED = `{
   "formatVersion": 1,
   "id": "s",
