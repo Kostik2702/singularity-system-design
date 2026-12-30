@@ -5,7 +5,7 @@ import ru from './ru.json';
 import uk from './uk.json';
 
 const PLURAL = /_(zero|one|two|few|many|other)$/;
-// Формы числительных те же, что в locales.test.ts: en - one/other, ru и uk - one/few/many.
+// The same plural forms as in locales.test.ts: en has one and other, ru and uk have one, few and many.
 const FORMS = {
   en: ['one', 'other'],
   ru: ['one', 'few', 'many'],
@@ -87,7 +87,7 @@ describe('пространство contracts: паритет языков', () =
       }
     }
 
-    // контроль: разбор подстановки находит
+    // control: the search for substitutions does find them
     expect(seen).toBeGreaterThan(100);
   });
 
@@ -102,8 +102,8 @@ describe('пространство contracts: паритет языков', () =
 });
 
 /**
- * Ключи `ContractsMarkdownLabels`, развёрнутые в точки (`forms` - по формам), берутся из эталона
- * src/export/contracts/labels.fixture.ts, а не из проверяемых локалей.
+ * The keys of `ContractsMarkdownLabels` as dotted paths (`forms` by form) come from
+ * src/export/contracts/labels.fixture.ts, not from the locales under check.
  */
 const EXPORT_LABEL_KEYS: readonly string[] = Object.entries(RU_LABELS).flatMap(([key, value]) =>
   typeof value === 'string' ? [key] : Object.keys(value).map((childKey) => `${key}.${childKey}`),

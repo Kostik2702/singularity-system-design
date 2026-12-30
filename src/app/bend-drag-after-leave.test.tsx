@@ -15,12 +15,7 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createCloseGuard } from './close-guard';
 import { CloseGuardDialog } from './close-guard-dialog';
 
-// SSD-205: the way out is decided (the window closes, or the screen is left), the screen is still
-// mounted, and one more move of a bend drag arrives. It must not reach the document: the document and
-// the file stay the same. The real screen on a project in memory; the "pointer" is the events of the
-// handle. Autosave is off throughout, so nothing writes by itself after the decision.
-//
-// What came BEFORE the decision stays (SSD-178: close-guard-dialog.test.tsx).
+// See docs/code/testing.md, "src/app: a bend drag after the way out is decided".
 
 beforeAll(() => {
   void initI18n('en');
@@ -120,7 +115,6 @@ function handle() {
   return screen.getAllByTestId('canvas-waypoint')[0] as unknown as SVGGElement;
 }
 
-/** The first bend as the screen draws it: the document, read from the page. */
 function bendOnScreen(): Point {
   const match = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(handle().getAttribute('transform') ?? '');
 
@@ -162,7 +156,6 @@ function closeRequest(guard: ReturnType<typeof createCloseGuard>) {
   return { event, done: guard.onCloseRequest(event) };
 }
 
-/** A drag that is under way: pressed, and two moves made. */
 async function dragging() {
   const rig = await setup();
 

@@ -2,198 +2,61 @@
   "src/app/App.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 21
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/app/bend-drag-after-leave.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
   "src/app/bend-drag-close.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/no-inline-handler": {
-      "count": 1
-    }
-  },
-  "src/app/boot-language.test.ts": {
-    "local/no-russian-comment": {
-      "count": 1
     }
   },
   "src/app/close-failed-after-decision.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-inline-handler": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    }
-  },
-  "src/app/close-guard-dialog-linked.test.tsx": {
-    "local/named-argument": {
-      "count": 7
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/app/close-guard-dialog.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-error-assign": {
-      "count": 1
-    },
-    "local/no-inline-handler": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
-    }
-  },
-  "src/app/close-guard-linked.test.ts": {
-    "local/named-argument": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/app/close-guard.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "local/named-argument": {
-      "count": 68
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
     }
   },
   "src/app/close-twice.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 52
-    },
-    "complexity": {
-      "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-depth": {
-      "count": 17
-    },
-    "no-multi-assign": {
-      "count": 2
+      "count": 51
     }
   },
   "src/app/foreign-drop.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 15
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/app/leftover-dialog.test.tsx": {
-    "local/no-inline-handler": {
-      "count": 3
     }
   },
   "src/app/list-focus.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/app/page-restart.screen.test.tsx": {
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
   "src/app/platform.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 44
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
-    }
-  },
-  "src/app/screen-boundary.test.tsx": {
-    "local/no-inline-handler": {
-      "count": 6
     }
   },
   "src/app/system-menu.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 11
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "src/app/use-close-guard.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    }
-  },
-  "src/app/use-unsaved-work-registry.test.ts": {
-    "local/named-argument": {
-      "count": 2
     }
   },
   "src/canvas/bent-edge-cost.test.tsx": {
@@ -541,31 +404,9 @@
       "count": 4
     }
   },
-  "src/features/app-context/held-keys.test.tsx": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
   "src/features/app-context/lazy-window.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/no-inline-handler": {
-      "count": 1
-    }
-  },
-  "src/features/app-context/project-error-text.test.ts": {
-    "local/named-argument": {
-      "count": 3
-    },
-    "local/no-error-assign": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "src/features/contracts/blocked-panel.test.tsx": {
@@ -1354,88 +1195,19 @@
       "count": 1
     }
   },
-  "src/features/projects/create-race.test.tsx": {
-    "local/no-await-in-condition": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/features/projects/focus.test.tsx": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
   "src/features/projects/projects.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 31
-    },
-    "local/max-test-expects": {
-      "count": 1
-    }
-  },
-  "src/features/projects/window-focus.test.tsx": {
-    "local/named-argument": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/features/settings/settings-change-folder.test.tsx": {
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
-  "src/features/settings/settings.test.tsx": {
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
-  "src/i18n/i18n.test.ts": {
-    "local/named-argument": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
-  "src/i18n/loading.test.ts": {
-    "local/no-russian-comment": {
-      "count": 4
-    }
-  },
-  "src/i18n/locales.test.ts": {
-    "local/no-russian-comment": {
-      "count": 7
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/i18n/locales/contracts/contracts-locales.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 3
     }
   },
   "src/i18n/namespaces-switch.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
-    },
-    "local/named-argument": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 3
-    }
-  },
-  "src/i18n/namespaces.test.ts": {
-    "local/no-russian-comment": {
-      "count": 4
     }
   },
   "src/model/contracts/chain.test.ts": {

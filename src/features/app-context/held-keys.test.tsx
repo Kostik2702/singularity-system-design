@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// SSD-921: the rule of a held key has several holders and covers Enter and space.
+// The rule of a held key has several holders and covers Enter and space.
 import { fireEvent, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useHeldKeyGuard } from './held-keys';

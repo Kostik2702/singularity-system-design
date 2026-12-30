@@ -1,4 +1,4 @@
-// SSD-907: the windows of the app above the list being read hold its focus back.
+// The windows of the app above the list being read hold its focus back.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { DEFAULT_PROJECTS_ROOT, makePlatform } from '@/features/app-context/test-support';

@@ -1,5 +1,5 @@
-// SSD-365: a repeated trigger of "Create" must not create a second project (idempotency),
-// and the created project is opened once. Slow storage (setDelay) keeps the first create in flight.
+// A repeated "Create" must not make a second project, and the created one is opened once.
+// Slow storage (setDelay) keeps the first create in flight.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,14 +37,18 @@ function setup(storage: MemoryStorage) {
 async function projectFolders(storage: MemoryStorage): Promise<string[]> {
   storage.setDelay(0);
 
-  if (!(await storage.exists(ROOT))) {
+  const isRootThere = await storage.exists(ROOT);
+
+  if (!isRootThere) {
     return [];
   }
 
   const out: string[] = [];
 
   for (const entry of await storage.list(ROOT)) {
-    if (await storage.exists(storage.join(ROOT, entry.name, 'project.json'))) {
+    const isProject = await storage.exists(storage.join(ROOT, entry.name, 'project.json'));
+
+    if (isProject) {
       out.push(entry.name);
     }
   }

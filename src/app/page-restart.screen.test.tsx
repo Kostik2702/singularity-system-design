@@ -1,5 +1,5 @@
-// SSD-852: what the built page of e2e cannot do: a screen that throws, StrictMode, a failed start, a storage
-// that refuses as a whole.
+// What the built page of e2e cannot do: a screen that throws, StrictMode, a failed start,
+// a storage that refuses as a whole.
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';

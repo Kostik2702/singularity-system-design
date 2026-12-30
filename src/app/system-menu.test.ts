@@ -5,9 +5,7 @@ import { initI18n } from '@/i18n';
 import { ScreenBoundary } from './screen-boundary';
 import { canShowSystemMenu, installSystemMenuGuard } from './system-menu';
 
-// SSD-840. The real right click, real text rectangles and the built page are in tests/e2e/platform/system-menu.spec.ts.
-// Here: the rule on elements that need no layout, the listener next to what may get in its way, and where main.tsx
-// installs it. jsdom has no layout: `elementFromPoint` and the rectangles of a range are set by hand.
+// See docs/code/testing.md, "src/app: the system menu".
 
 /** Every `contextmenu` listener put on the window during a test is taken off after it: a module has no way to do it. */
 let added: [EventListener, boolean | AddEventListenerOptions | undefined][] = [];
@@ -53,7 +51,6 @@ function put(html: string): HTMLElement {
   return box;
 }
 
-/** Sends the menu event the way the browser does; true when it was refused. */
 function isMenuRefused(on: Element, x = 5, y = 5): boolean {
   return !on.dispatchEvent(
     new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }),
@@ -122,10 +119,10 @@ describe('allowsSystemMenu: fields', () => {
 describe('allowsSystemMenu: selected text that cannot be selected by hand', () => {
   // WebKit (the app on a Mac and Linux) knows only the prefixed property, so one of the two is enough
   it.each([
-    ['neither property', 'auto', 'auto', true],
-    ['the plain property only', 'none', '', false],
-    ['the prefixed property only', undefined, 'none', false],
-  ])('%s', (_name, plain, prefixed, allowed) => {
+    ['neither property', { plain: 'auto', prefixed: 'auto', allowed: true }],
+    ['the plain property only', { plain: 'none', prefixed: '', allowed: false }],
+    ['the prefixed property only', { plain: undefined, prefixed: 'none', allowed: false }],
+  ])('%s', (_name, { plain, prefixed, allowed }) => {
     const text = put('<p>words</p>').firstElementChild!;
 
     document.getSelection()!.selectAllChildren(text);
@@ -140,7 +137,6 @@ describe('allowsSystemMenu: selected text that cannot be selected by hand', () =
 });
 
 describe('S-8 the ban depends neither on the screen nor on other handlers', () => {
-  /** The place is refused, the field next to it is not. */
   const expectBan = (place: Element) => {
     const field = put('<input>').querySelector('input')!;
 

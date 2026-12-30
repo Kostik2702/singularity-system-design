@@ -1,5 +1,5 @@
-// SSD-361 acceptance (tester): A-18 on the projects screen — focus never lands on a row that cannot be opened.
-// With "broken last" ordering a broken row is first only when every project is broken.
+// Focus never lands on a row that cannot be opened. Broken rows sort last,
+// so a broken row is first only when every project is broken.
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '@/i18n';

@@ -289,9 +289,13 @@ describe('ProjectsScreen: создание', () => {
     await userEvent.type(field, '   ');
     expect((create as HTMLButtonElement).disabled).toBe(true);
     await userEvent.keyboard('{Enter}');
-    expect(within(dialog).getByRole('alert').textContent).toBe('Enter a name');
-    expect(field.getAttribute('aria-invalid')).toBe('true');
-    expect(field.getAttribute('aria-describedby')).toBe(within(dialog).getByRole('alert').id);
+    const alert = within(dialog).getByRole('alert');
+
+    expect({
+      message: alert.textContent,
+      isInvalid: field.getAttribute('aria-invalid'),
+      describedBy: field.getAttribute('aria-describedby'),
+    }).toEqual({ message: 'Enter a name', isInvalid: 'true', describedBy: alert.id });
     await userEvent.type(field, 'x');
     expect(within(dialog).queryByRole('alert')).toBeNull();
     expect(field.getAttribute('aria-invalid')).toBeNull();

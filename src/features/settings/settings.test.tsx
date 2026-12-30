@@ -12,7 +12,7 @@ import { SettingsDialog } from './index';
 
 const ROOT = '/projects';
 
-// jsdom не знает этих API, а Radix Select их вызывает.
+// jsdom lacks these APIs, and Radix Select calls them.
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.hasPointerCapture = vi.fn(() => false);

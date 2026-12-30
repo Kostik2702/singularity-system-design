@@ -54,6 +54,15 @@ const EXPECTED: Record<ProjectErrorPhase, Record<ProjectErrorCode, string>> = {
   },
 };
 
+/** An error with the fields of a project failure that is not one. */
+class LookalikeError extends Error {
+  projectError = { code: 'io', path: PATH };
+
+  constructor() {
+    super('x');
+  }
+}
+
 describe('projectErrorText', () => {
   const cases = (Object.keys(EXPECTED) as ProjectErrorPhase[]).flatMap((phase) =>
     (Object.keys(EXPECTED[phase]) as ProjectErrorCode[]).map(
@@ -183,7 +192,7 @@ describe('contracts codes', () => {
       ).toBe(`errors.contractsPathConflictNoOwner|${PATH}|undefined|undefined`);
     });
 
-    // Expected texts are typed out from variant 2.1 of the mock (SSD-689), not read from the locale files.
+    // Expected texts are typed out from the approved mock, not read from the locale files.
     const VERBATIM = {
       en: `The path ${PATH} is the contracts file of the schema “Payments” (pay.json). Two schemas cannot share one contracts file. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again.`,
       ru: `Путь ${PATH} — это файл контрактов схемы «Payments» (pay.json). Две схемы не могут делить один файл контрактов. Переименуйте файл одной из схем вручную — сам файл и его запись в project.json — и откройте проект снова.`,
@@ -268,7 +277,7 @@ describe('errorReason', () => {
   });
 
   it('an error that only has the shape of a project failure gives nothing', () => {
-    const lookalike = Object.assign(new Error('x'), { projectError: { code: 'io', path: PATH } });
+    const lookalike = new LookalikeError();
 
     expect(errorReason(t, lookalike)).toBe('');
   });
@@ -392,7 +401,7 @@ describe('manifest_unreadable', () => {
     ).toBe(`errors.manifestTooNew|${MANIFEST}`);
   });
 
-  // The expectations are literals from the mock of SSD-704 (section 2 and A2 of section 5), not read from the locales.
+  // The expectations are literals from the approved mock, not read from the locales.
   const manifestPath = '/home/me/payments-arch/project.json';
   const VERBATIM = {
     en: {
@@ -449,9 +458,16 @@ describe('manifest_unreadable', () => {
   });
 });
 
+interface ReservedWordCase {
+  section: 'nodes' | 'edges' | 'layout';
+  at: number;
+  name: string;
+  isId?: boolean;
+}
+
 describe('a schema file refused for reserved words only (SSD-201)', () => {
-  const word = (section: 'nodes' | 'edges' | 'layout', at: number, name: string, id = true) => ({
-    code: id ? ('reserved_id' as const) : ('reserved_key' as const),
+  const word = ({ section, at, name, isId = true }: ReservedWordCase) => ({
+    code: isId ? ('reserved_id' as const) : ('reserved_key' as const),
     message: '',
     reserved: { section, word: name, at },
   });
@@ -469,15 +485,17 @@ describe('a schema file refused for reserved words only (SSD-201)', () => {
   const damaged = `The file is damaged. Restore it from a copy or delete it. Path: ${PATH}`;
 
   it.each(['read', 'write'] as const)('names the section and the word, phase %s', (phase) => {
-    expect(say(corrupt(word('edges', 0, 'prototype')), phase)).toBe(text('Edges', 'prototype'));
+    expect(say(corrupt(word({ section: 'edges', at: 0, name: 'prototype' })), phase)).toBe(
+      text('Edges', 'prototype'),
+    );
   });
 
   it('names one word: nodes, edges, layout; by element number; the id before a key', () => {
-    const layout = word('layout', 0, '__proto__', false);
-    const edge = word('edges', 0, '__proto__', false);
-    const tenth = word('nodes', 10, 'constructor');
-    const key = word('nodes', 2, '__proto__', false);
-    const second = word('nodes', 2, 'prototype');
+    const layout = word({ section: 'layout', at: 0, name: '__proto__', isId: false });
+    const edge = word({ section: 'edges', at: 0, name: '__proto__', isId: false });
+    const tenth = word({ section: 'nodes', at: 10, name: 'constructor' });
+    const key = word({ section: 'nodes', at: 2, name: '__proto__', isId: false });
+    const second = word({ section: 'nodes', at: 2, name: 'prototype' });
 
     expect(say(corrupt(layout, edge, tenth, key, second))).toBe(text('Nodes', 'prototype'));
     expect(say(corrupt(layout, edge, tenth))).toBe(text('Nodes', 'constructor'));
@@ -488,7 +506,9 @@ describe('a schema file refused for reserved words only (SSD-201)', () => {
   it('keeps the old text when another error stands beside it, or there are no errors', () => {
     const other = { code: 'dangling_edge' as const, message: '' };
 
-    expect(say(corrupt(word('nodes', 0, 'constructor'), other))).toBe(damaged);
+    expect(say(corrupt(word({ section: 'nodes', at: 0, name: 'constructor' }), other))).toBe(
+      damaged,
+    );
     expect(say(corrupt())).toBe(damaged);
   });
 });

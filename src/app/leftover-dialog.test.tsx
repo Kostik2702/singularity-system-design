@@ -8,9 +8,11 @@ import { LeftoverDialog } from './leftover-dialog';
 beforeAll(() => initI18n('en'));
 afterEach(cleanup);
 
+function keepOpen() {}
+
 describe('LeftoverDialog', () => {
   it('shows nothing while no screen has left unsaved work behind', () => {
-    render(<LeftoverDialog leftover={null} onClose={() => {}} />);
+    render(<LeftoverDialog leftover={null} onClose={keepOpen} />);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByTestId('left-unsaved-dialog')).toBeNull();
   });
@@ -18,7 +20,7 @@ describe('LeftoverDialog', () => {
   it('tells what was left and why the write failed', () => {
     const error = new ProjectOpError({ code: 'io', path: '/notes/a.json' });
 
-    render(<LeftoverDialog leftover={{ error }} onClose={() => {}} />);
+    render(<LeftoverDialog leftover={{ error }} onClose={keepOpen} />);
     expect(screen.getByTestId('left-unsaved-dialog').textContent).toBe(
       i18n.t('closing.leftDescription'),
     );
@@ -31,7 +33,7 @@ describe('LeftoverDialog', () => {
   });
 
   it('shows no reason for an error that carries no project failure, but still shows the dialog', () => {
-    render(<LeftoverDialog leftover={{ error: new Error('boom') }} onClose={() => {}} />);
+    render(<LeftoverDialog leftover={{ error: new Error('boom') }} onClose={keepOpen} />);
     expect(screen.getByTestId('left-unsaved-dialog')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });

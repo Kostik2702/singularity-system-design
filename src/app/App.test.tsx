@@ -30,8 +30,7 @@ function Capture() {
   return null;
 }
 
-// Renders the app with a context probe next to the screens; the probe lives inside the provider
-// because it is the placeholder ProjectsScreen's neighbour: we reach the value through a screen.
+// The probe stands next to the screens, inside the provider, to reach the context value.
 vi.mock('@/features/projects', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/features/projects')>();
 
@@ -181,7 +180,7 @@ describe('navigation', () => {
     await userEvent.click(await screen.findByTestId('create-project'));
     await userEvent.type(screen.getByLabelText('Project name'), 'Alpha');
     await userEvent.keyboard('{Enter}');
-    // A-12 (SSD-348): a created project opens at once, with no click on its row.
+    // A created project opens at once, with no click on its row.
     expect((await screen.findByTestId('editor-no-sheet')).getAttribute('data-kind')).toBe('empty');
     expect(screen.queryByRole('heading', { name: 'Projects' })).toBeNull();
     expect(screen.queryByTestId('project-row')).toBeNull();
@@ -402,7 +401,6 @@ describe('closing the window with unsaved work', () => {
     vi.unstubAllGlobals();
   });
 
-  /** Opens the editor of a project with one schema and adds a node, so there is something unsaved. */
   async function openDirty(autosave: boolean) {
     const storage = await seed({ autosave });
     const created = await createProject(storage, { root: ROOT, name: 'Alpha' });
@@ -755,7 +753,7 @@ describe('closing the window during a rename of a schema', () => {
     vi.unstubAllGlobals();
   });
 
-  it('waits for the write of project.json, and the rename on disk is whole', async () => {
+  async function seedAlphaWithMain() {
     const storage = await seed({ autosave: false });
     const created = await createProject(storage, { root: ROOT, name: 'Alpha' });
 
@@ -769,6 +767,10 @@ describe('closing the window during a rename of a schema', () => {
       throw new Error('setup');
     }
 
+    return { storage, dir: created.value.dir, schemaId: made.value.schema.id };
+  }
+
+  async function openAlphaScreen(storage: MemoryStorage) {
     let handler: CloseRequestHandler | null = null;
     const platform: Platform = {
       ...makePlatform(storage),
@@ -783,10 +785,14 @@ describe('closing the window during a rename of a schema', () => {
     await userEvent.click(await screen.findByTestId('project-row'));
     await screen.findByTestId('title-block');
 
-    // the rename writes the schema file first, then project.json: hold the second write
+    return handler!;
+  }
+
+  // the rename writes the schema file first, then project.json: hold the second write
+  function holdManifestWrite(storage: MemoryStorage) {
     let release = () => {};
     let reached = () => {};
-    const open = new Promise<void>((resolve) => {
+    const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
     const started = new Promise<void>((resolve) => {
@@ -797,11 +803,38 @@ describe('closing the window during a rename of a schema', () => {
       if (path.endsWith('/project.json')) {
         spy.mockImplementation(original);
         reached();
-        await open;
+        await gate;
       }
 
       return original(path, text);
     });
+
+    return { started, release: () => release() };
+  }
+
+  async function readNames(storage: MemoryStorage, dir: string, schemaId: string) {
+    const opened = await openProject(storage, dir);
+
+    if (!opened.ok) {
+      throw new Error('reopen');
+    }
+
+    const loaded = await loadSchema(storage, opened.value, schemaId);
+
+    if (!loaded.ok) {
+      throw new Error('reload');
+    }
+
+    return {
+      listed: opened.value.manifest.schemas.map((entry) => entry.name),
+      own: loaded.value.name,
+    };
+  }
+
+  it('waits for the write of project.json, and the rename on disk is whole', async () => {
+    const { storage, dir, schemaId } = await seedAlphaWithMain();
+    const handler = await openAlphaScreen(storage);
+    const { started, release } = holdManifestWrite(storage);
 
     await userEvent.click(screen.getByRole('button', { name: 'Rename' }));
     const field = screen.getByLabelText('Diagram name');
@@ -812,11 +845,12 @@ describe('closing the window during a rename of a schema', () => {
 
     const request = { preventDefault: vi.fn() };
     let settled = false;
-    const done = handler!(request).then(() => {
+    const done = handler(request).then(() => {
       settled = true;
     });
 
     await drainInAct();
+
     expect(settled).toBe(false);
     expect(request.preventDefault).not.toHaveBeenCalled();
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
@@ -825,21 +859,11 @@ describe('closing the window during a rename of a schema', () => {
       release();
       await done;
     });
+
     expect(request.preventDefault).not.toHaveBeenCalled();
-    const opened = await openProject(storage, created.value.dir);
+    const names = await readNames(storage, dir, schemaId);
 
-    if (!opened.ok) {
-      throw new Error('reopen');
-    }
-
-    expect(opened.value.manifest.schemas.map((entry) => entry.name)).toEqual(['Overview']);
-    const loaded = await loadSchema(storage, opened.value, made.value.schema.id);
-
-    if (!loaded.ok) {
-      throw new Error('reload');
-    }
-
-    expect(loaded.value.name).toBe('Overview');
+    expect(names).toEqual({ listed: ['Overview'], own: 'Overview' });
   });
 });
 

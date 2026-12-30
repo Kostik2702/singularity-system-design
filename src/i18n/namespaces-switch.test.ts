@@ -14,12 +14,12 @@ function flush() {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-/** Запрос дошёл до файла: под нагрузкой `import()` занимает больше одного тика. */
+/** The request has reached the file: under load `import()` takes more than one tick. */
 function asked(language: Language) {
   return vi.waitFor(() => expect(held[language]).toBeDefined());
 }
 
-/** Файл контрактов языка: задерживается до `held[language]`, остальные приходят сразу. */
+/** The contracts file of a language waits for `held[language]`, the others arrive at once. */
 function mockFiles(delayed: readonly Language[]): void {
   for (const language of LANGUAGES) {
     vi.doMock(`./locales/contracts/${language}.json`, async () => {
@@ -36,15 +36,18 @@ function mockFiles(delayed: readonly Language[]): void {
   }
 }
 
-/** Свежие копии модулей: основные файлы всех языков загружены, вид контрактов открыт на en. */
-async function open(delayed: readonly Language[], viewOpen = true): Promise<void> {
+/** Fresh module copies: the main files of all languages are loaded, the contracts view is opened on en. */
+async function open(
+  delayed: readonly Language[],
+  { isViewOpen = true }: { isViewOpen?: boolean } = {},
+): Promise<void> {
   mockFiles(delayed);
   i18nModule = await import('./index');
   await i18nModule.setLanguage('ru');
   await i18nModule.setLanguage('uk');
   await i18nModule.setLanguage('en');
 
-  if (viewOpen) {
+  if (isViewOpen) {
     await i18nModule.ensureContractsNamespace();
   }
 
@@ -68,7 +71,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('смена языка и файл контрактов (SSD-900)', () => {
   it('вид не открывали: язык меняется в том же вызове, файлы контрактов не читаются', async () => {
-    await open(['uk'], false);
+    await open(['uk'], { isViewOpen: false });
     void i18nModule.setLanguage('uk');
     expect(i18nModule.i18n.language).toBe('uk');
     expect(reads).toEqual([]);
@@ -144,7 +147,7 @@ describe('смена языка и файл контрактов (SSD-900)', () 
   });
 
   it('экспорт при отказе файла языка отклоняется, когда английские строки уже есть', async () => {
-    await open(['en', 'uk'], false);
+    await open(['en', 'uk'], { isViewOpen: false });
     await i18nModule.setLanguage('uk');
     let outcome = 'pending';
 

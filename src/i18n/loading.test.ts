@@ -1,10 +1,8 @@
-// Загрузка файлов перевода. Общая подготовка (vitest-setup.ts) сюда не дотягивается: каждый тест
-// берёт свежую копию модуля, а она при импорте собирает хранилище i18next заново, только с en.
+// See docs/code/testing.md, "src/i18n: loading of translation files".
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type IndexModule = typeof import('./index');
 
-/** Файл перевода, который приходит, отказывает или молчит по команде теста. */
 function file(language: 'ru' | 'uk', save: string) {
   let arrive!: () => void;
   let refuse!: () => void;
@@ -13,7 +11,7 @@ function file(language: 'ru' | 'uk', save: string) {
     refuse = () => reject(new Error('404'));
   });
 
-  gate.catch(() => {}); // отказать можно раньше, чем файл успели запросить
+  gate.catch(() => {}); // a refusal may come before the file was asked for
   const requested = vi.fn();
 
   vi.doMock(`./locales/${language}.json`, async () => {
@@ -34,7 +32,7 @@ function screen() {
   return [i18nModule.i18n.t('common.save'), document.documentElement.lang];
 }
 
-// Дать `import()` и его продолжениям дойти до конца.
+// Lets `import()` and its continuations run to the end.
 function settle() {
   return vi.dynamicImportSettled();
 }

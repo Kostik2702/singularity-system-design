@@ -1,4 +1,4 @@
-// SSD-907: the list that has just been read takes the focus only when nobody else needs it.
+// The list that has just been read takes the focus only when nobody else needs it.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -18,7 +18,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-async function slowList(names: string[], strict = false) {
+async function slowList(names: string[], { isStrict = false }: { isStrict?: boolean } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
 
   await storage.mkdir(ROOT);
@@ -36,9 +36,9 @@ async function slowList(names: string[], strict = false) {
     </AppContextProvider>
   );
 
-  render(strict ? <StrictMode>{view}</StrictMode> : view);
+  render(isStrict ? <StrictMode>{view}</StrictMode> : view);
 
-  if (strict) {
+  if (isStrict) {
     // The first run of StrictMode took the hold and was cancelled; the second one reads at once.
     held.release();
   }
@@ -162,7 +162,7 @@ describe('SSD-907: focus and the windows above a list being read', () => {
   it('returns the focus to the button in StrictMode as well', async () => {
     const user = userEvent.setup();
 
-    await slowList(['Alpha'], true);
+    await slowList(['Alpha'], { isStrict: true });
     await screen.findByTestId('project-row');
     await user.click(header());
     await user.keyboard('{Escape}');

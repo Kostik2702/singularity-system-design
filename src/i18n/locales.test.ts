@@ -4,7 +4,7 @@ import ru from './locales/ru.json';
 import uk from './locales/uk.json';
 
 const PLURAL = /_(zero|one|two|few|many|other)$/;
-// Формы числительных обязательны ровно в этих наборах: en - one/other, ru и uk - one/few/many.
+// Exactly these plural forms are required: en has one and other, ru and uk have one, few and many.
 const FORMS = {
   en: ['one', 'other'],
   ru: ['one', 'few', 'many'],
@@ -101,8 +101,8 @@ describe('locales', () => {
     }
   });
 
-  // Строки, которые одинаковы во всех языках по смыслу: имя продукта и сокращение «ID».
-  // Список короткий и явный: каждая новая запись - решение, что слово не переводится.
+  // Strings that are the same in every language by meaning: the product name and "ID".
+  // Each new entry is a decision that a word is not translated.
   const SAME_IN_ALL_LANGUAGES = ['projects.appName', 'editor.inspector.id'];
 
   it('исключения из перевода существуют (список не устаревает)', () => {
@@ -111,8 +111,8 @@ describe('locales', () => {
     }
   });
 
-  // Сравнение по ключам, есть и в en, и в языке: формы числительных ru/uk (_few, _many) в en нет,
-  // их полнота проверена выше.
+  // Only the keys present in both en and the language are compared: en has no _few and _many forms,
+  // and their completeness is checked above.
   for (const language of ['ru', 'uk'] as const) {
     it(`${language}: ни одно значение не скопировано из en, кроме явных исключений`, () => {
       const copied = Object.keys(flat.en).filter(
@@ -142,14 +142,14 @@ describe('locales', () => {
     expect(keys.length).toBeGreaterThan(0);
     expect(same.length / keys.length, `совпали: ${same.join(', ')}`).toBeLessThan(0.5);
 
-    // Контрольные ключи, где слова в языках различаются.
+    // Control keys whose words differ between the languages.
     for (const key of ['common.save', 'common.cancel', 'common.delete']) {
       expect(flat.uk[key], key).not.toBe(flat.ru[key]);
     }
   });
 });
 
-// Ключи, которые завела UX-12 для задач эпика SSD-336 (Приложение A спецификации): код их подхватит позже.
+// Keys added ahead of the features that will use them.
 const EPIC_KEYS = [
   'editor.inspector.bendHint',
   'editor.canvas.addBend',
@@ -199,8 +199,8 @@ describe('тексты интерфейса', () => {
     expect(bad.map(([keyName]) => keyName)).toEqual([]);
   });
 
-  // Решение владельца (C-03): в сообщениях тип назван как в палитре («Note»), не «заметкой».
-  // Заголовок раздела Markdown-экспорта (export.markdown.notes) остаётся словом языка.
+  // The owner decided that messages name the type as the palette does ("Note").
+  // The heading of the Markdown export (export.markdown.notes) stays a word of the language.
   for (const language of ['ru', 'uk'] as const) {
     it(`${language}: сообщения editor.screen.alerts.* не называют тип «заметкой»`, () => {
       const bad = Object.entries(flat[language]).filter(
@@ -213,7 +213,7 @@ describe('тексты интерфейса', () => {
     });
   }
 
-  // Правило точек: подсказка — предложение, поэтому с точкой; заголовки и подписи без точки.
+  // A hint is a sentence, so it ends with a full stop; titles and labels do not.
   it('подсказки (*.hint, *Hint) во всех языках заканчиваются точкой', () => {
     for (const language of ['en', 'ru', 'uk'] as const) {
       const hints = Object.entries(flat[language]).filter(([keyName]) =>

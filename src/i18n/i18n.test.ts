@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { detectLanguage, i18n, initI18n, setLanguage } from './index';
 
-function mockNavigator(languages: readonly string[] | undefined, language = ''): void {
+interface NavigatorMock {
+  languages?: readonly string[] | undefined;
+  language?: string;
+}
+
+function mockNavigator({ languages, language = '' }: NavigatorMock): void {
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages as string[]);
   vi.spyOn(navigator, 'language', 'get').mockReturnValue(language);
 }
@@ -28,25 +33,25 @@ describe('detectLanguage', () => {
     [['uk-UA', 'ru-RU'], 'uk'],
     [['ru-RU', 'uk-UA'], 'ru'],
   ] as const)('%j -> %s', (languages, expected) => {
-    mockNavigator(languages);
+    mockNavigator({ languages });
     expect(detectLanguage()).toBe(expected);
   });
 
   it.each([[['de-DE']], [['fr', 'ja-JP']], [['be-BY']], [['']], [[]]] as const)(
     'неподдерживаемое %j -> en',
     (languages) => {
-      mockNavigator(languages);
+      mockNavigator({ languages });
       expect(detectLanguage()).toBe('en');
     },
   );
 
   it('без navigator.languages берёт navigator.language', () => {
-    mockNavigator(undefined, 'ru-RU');
+    mockNavigator({ language: 'ru-RU' });
     expect(detectLanguage()).toBe('ru');
   });
 
   it('без всякой информации -> en', () => {
-    mockNavigator(undefined, '');
+    mockNavigator({ language: '' });
     expect(detectLanguage()).toBe('en');
   });
 });
@@ -54,7 +59,7 @@ describe('detectLanguage', () => {
 describe('импорт модуля', () => {
   it('даёт переводы на en, а запуск включает язык системы, загрузив его файл', async () => {
     vi.resetModules();
-    mockNavigator(['ru-RU']);
+    mockNavigator({ languages: ['ru-RU'] });
     const fresh = await import('./index');
 
     expect(fresh.i18n.isInitialized).toBe(true);
@@ -66,13 +71,13 @@ describe('импорт модуля', () => {
 
 describe('initI18n / setLanguage', () => {
   it('null определяет язык системы', () => {
-    mockNavigator(['uk-UA']);
+    mockNavigator({ languages: ['uk-UA'] });
     initI18n(null);
     expect(i18n.t('common.save')).toBe('Зберегти');
   });
 
   it('явный язык важнее языка системы', () => {
-    mockNavigator(['uk-UA']);
+    mockNavigator({ languages: ['uk-UA'] });
     initI18n('ru');
     expect(i18n.t('common.save')).toBe('Сохранить');
   });
@@ -106,7 +111,7 @@ describe('initI18n / setLanguage', () => {
 });
 
 describe('формы числительных', () => {
-  // Ожидаемые строки написаны вручную.
+  // The expected strings are written by hand.
   const nodes = {
     en: { 0: '0 nodes', 1: '1 node', 2: '2 nodes', 5: '5 nodes', 21: '21 nodes', 101: '101 nodes' },
     ru: {
@@ -180,7 +185,7 @@ describe('псевдоязык ?lang=qps', () => {
 
   it('работает при определении языка системы и после setLanguage', async () => {
     setUrl('?lang=qps');
-    mockNavigator(['uk-UA']);
+    mockNavigator({ languages: ['uk-UA'] });
     initI18n(null);
     expect(i18n.t('common.done')).toBe('⟦Готово⟧');
     await setLanguage('en');
@@ -223,10 +228,10 @@ describe('<html lang>', () => {
   });
 
   it('при старте с языком системы ставит его, при неподдерживаемом - en', () => {
-    mockNavigator(['uk-UA']);
+    mockNavigator({ languages: ['uk-UA'] });
     initI18n(null);
     expect(document.documentElement.lang).toBe('uk');
-    mockNavigator(['de-DE']);
+    mockNavigator({ languages: ['de-DE'] });
     initI18n(null);
     expect(document.documentElement.lang).toBe('en');
   });
@@ -234,7 +239,7 @@ describe('<html lang>', () => {
   it('импорт модуля ставит lang=en, запуск - язык системы вместе с его строками', async () => {
     document.documentElement.lang = 'zz';
     vi.resetModules();
-    mockNavigator(['ru-RU']);
+    mockNavigator({ languages: ['ru-RU'] });
     const fresh = await import('./index');
 
     expect(document.documentElement.lang).toBe('en');

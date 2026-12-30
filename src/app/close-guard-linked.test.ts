@@ -3,8 +3,8 @@ import type { UnsavedWork } from '@/common/types/features/app-context/app-contex
 import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
 
 /**
- * Unsaved work with half of a linked step on disk (С-27): the flag stays until a write works. `flush`
- * writes only with autosave on, like the real one.
+ * Half of a linked step is on disk, so the flag stays until a write works.
+ * `flush` writes only with autosave on, like the real one.
  */
 function makeWork(options: { halfSaved?: boolean; failWrites?: boolean; autosave?: boolean } = {}) {
   let dirty = true;
@@ -51,8 +51,11 @@ function tick() {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-function setup(work: ReturnType<typeof makeWork>, autosave = false) {
-  const guard = createCloseGuard({ getWork: () => work, isAutosaveOn: () => autosave });
+function setup(
+  work: ReturnType<typeof makeWork>,
+  { isAutosaveOn = false }: { isAutosaveOn?: boolean } = {},
+) {
+  const guard = createCloseGuard({ getWork: () => work, isAutosaveOn: () => isAutosaveOn });
   const event = { preventDefault: vi.fn() };
   const done = guard.onCloseRequest(event);
 
@@ -150,7 +153,7 @@ describe('close guard with half of a linked step on disk', () => {
 
   it('autosave on: writes quietly first, and when the schema refused asks with the flag', async () => {
     const work = makeWork({ failWrites: true, autosave: true });
-    const { guard, done } = setup(work, true);
+    const { guard, done } = setup(work, { isAutosaveOn: true });
 
     await tick();
     expect(work.flush).toHaveBeenCalledTimes(1);
@@ -167,7 +170,7 @@ describe('close guard with half of a linked step on disk', () => {
 
   it('autosave on, the write works: no question', async () => {
     const work = makeWork({ autosave: true });
-    const { guard, event, done } = setup(work, true);
+    const { guard, event, done } = setup(work, { isAutosaveOn: true });
 
     await done;
     expect(guard.getState().open).toBe(false);

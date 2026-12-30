@@ -1,0 +1,45 @@
+# Tests
+
+## src/app: a bend drag after the way out is decided
+
+The way out is decided (the window closes, or the screen is left), the screen is still mounted, and one
+more move of a bend drag arrives. It must not reach the document: the document and the file stay the same.
+The real screen on a project in memory; the "pointer" is the events of the handle. Autosave is off, so
+nothing writes by itself after the decision. What happens before the decision is held by
+`close-guard-dialog.test.tsx`.
+
+## src/app: a refused close after the decision
+
+The guard decided to close the window and froze the screen, and then `destroy` was refused. The screen
+lives on, so it must take edits again, and the next close request must ask again. The whole flow is real:
+`loadPlatform` in a Tauri window, the hook, the guard, the dialog and the editor screen. Only the Tauri
+window is replaced, by a copy of what `Window.onCloseRequested` does: the handler, then `destroy()` unless
+it prevented, with no catch.
+
+## src/app: a bend drag that is not finished
+
+The window is closed, or the screen is left, while a bend handle is being dragged. The real screen (sheet,
+store, history, persistence, close guard, dialog) on a project in memory; the "pointer" is the events of
+the handle. An unfinished drag is committed, not cancelled: every move is already in the store, so what the
+guard flushes or saves is where the pointer was.
+
+## src/app: a window asked to close twice
+
+The window was decided to close, its command (`destroy`) is sent and not refused, and the window is asked
+to close again. Three levels: the real platform alone; the platform with the real guard around a hand-made
+work; the whole app. Only the Tauri window is replaced, by a copy of what `Window.onCloseRequested` does:
+the handler, then `destroy()` unless it prevented, with no catch. The tests answer every command by hand.
+
+## src/app: a drag from outside
+
+Real drops, which the browser answers by opening a file or a link, are in
+`tests/e2e/platform/foreign-drop.spec.ts`. The unit suite holds which drag over which element is let
+through, both events of it (Chromium never sends `drop` after a refused `dragover`, the app on a Mac does),
+and where `main.tsx` installs the guard.
+
+## src/app: the system menu
+
+The real right click, real text rectangles and the built page are in
+`tests/e2e/platform/system-menu.spec.ts`. The unit suite holds the rule on elements that need no layout, the
+listener next to what may get in its way, and where `main.tsx` installs it. jsdom has no layout:
+`elementFromPoint` and the rectangles of a range are set by hand.

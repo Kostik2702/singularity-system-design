@@ -14,6 +14,10 @@ function Screen() {
   return <p>screen ok</p>;
 }
 
+function stayOnScreen() {}
+
+function ignoreRetry() {}
+
 beforeEach(() => {
   initI18n('en');
   broken = true;
@@ -29,7 +33,7 @@ describe('ScreenBoundary', () => {
     render(
       <>
         <p>outside</p>
-        <ScreenBoundary onBack={() => {}}>
+        <ScreenBoundary onBack={stayOnScreen}>
           <Screen />
         </ScreenBoundary>
       </>,
@@ -42,7 +46,7 @@ describe('ScreenBoundary', () => {
 
   it('says the screen failed to open, and where to go back to', () => {
     render(
-      <ScreenBoundary onBack={() => {}}>
+      <ScreenBoundary onBack={stayOnScreen}>
         <Screen />
       </ScreenBoundary>,
     );
@@ -53,7 +57,7 @@ describe('ScreenBoundary', () => {
 
   it('Try again renders the screen again', async () => {
     render(
-      <ScreenBoundary onBack={() => {}}>
+      <ScreenBoundary onBack={stayOnScreen}>
         <Screen />
       </ScreenBoundary>,
     );
@@ -64,7 +68,7 @@ describe('ScreenBoundary', () => {
 
   it('Try again on a still broken screen shows the message again', async () => {
     render(
-      <ScreenBoundary onBack={() => {}}>
+      <ScreenBoundary onBack={stayOnScreen}>
         <Screen />
       </ScreenBoundary>,
     );
@@ -87,7 +91,7 @@ describe('ScreenBoundary', () => {
 
 describe('ErrorPanel for a failed start', () => {
   it('says the app did not start, and not that a screen did not open', () => {
-    render(<ErrorPanel onRetry={() => {}} />);
+    render(<ErrorPanel onRetry={ignoreRetry} />);
     const text = screen.getByRole('alert').textContent ?? '';
 
     expect(text).toContain('The app failed to start.');
@@ -102,7 +106,7 @@ describe('ErrorPanel for a failed start', () => {
     await setLanguage(language);
 
     try {
-      render(<ErrorPanel onRetry={() => {}} />);
+      render(<ErrorPanel onRetry={ignoreRetry} />);
       expect(screen.getByRole('alert').textContent).toContain(text);
     } finally {
       await setLanguage('en');

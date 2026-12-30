@@ -1,4 +1,4 @@
-// Отказ файла перевода не должен дойти до `boot`: иначе вместо интерфейса - «не запустилось».
+// A refused translation file must not reach `boot`: the user would see a failed start instead of the interface.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(() => {

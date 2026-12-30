@@ -33,6 +33,15 @@ function failingWork(error: Error = new Error('disk full')): UnsavedWork {
   };
 }
 
+/** An error with the fields of a project failure that is not one. */
+class LookalikeError extends Error {
+  projectError = { code: 'io', path: '/notes/a.json' };
+
+  constructor() {
+    super('x');
+  }
+}
+
 describe('CloseGuardDialog', () => {
   it('shows nothing until a question is open', () => {
     const guard = createCloseGuard({ getWork: () => null, isAutosaveOn: () => false });
@@ -89,9 +98,7 @@ describe('CloseGuardDialog', () => {
     });
 
     it('an error that only looks like a project failure gets the general text only', async () => {
-      const lookalike = Object.assign(new Error('x'), {
-        projectError: { code: 'io', path: '/notes/a.json' },
-      });
+      const lookalike = new LookalikeError();
       const text = await failedText(lookalike);
 
       expect(text).not.toContain('/notes/a.json');
@@ -412,10 +419,7 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
   });
 });
 
-// SSD-178: the window is closed, or the screen is left, while a bend handle is being dragged. The real
-// screen (sheet, store, history, persistence, close guard, dialog) on a project in memory; the
-// "pointer" is the events of the handle. An unfinished drag is committed, not cancelled: every move is
-// already in the store, so what the guard flushes or saves is where the pointer was.
+// See docs/code/testing.md, "src/app: a bend drag that is not finished".
 describe('a bend drag that is not finished', () => {
   const BENDS = [
     { x: 192, y: 72 },
@@ -516,20 +520,25 @@ describe('a bend drag that is not finished', () => {
 
       control.reopen = () => setShown(true);
 
-      return shown ? (
-        <ScreenBoundary onBack={() => {}}>
+      function handleBack() {
+        onBack();
+        setShown(false);
+      }
+
+      function stayOnScreen() {}
+
+      if (!shown) {
+        return null;
+      }
+
+      return (
+        <ScreenBoundary onBack={stayOnScreen}>
           <AppContextProvider value={value}>
-            <EditorScreen
-              dir={project.dir}
-              onBack={() => {
-                onBack();
-                setShown(false);
-              }}
-            />
+            <EditorScreen dir={project.dir} onBack={handleBack} />
           </AppContextProvider>
           <Bomb />
         </ScreenBoundary>
-      ) : null;
+      );
     }
 
     render(
@@ -682,30 +691,45 @@ describe('a bend drag that is not finished', () => {
     });
   });
 
+  function recordListeners() {
+    const added: string[] = [];
+    const removed: string[] = [];
+
+    for (const target of [window, document]) {
+      const add = target.addEventListener.bind(target);
+      const remove = target.removeEventListener.bind(target);
+
+      spies.push(
+        vi.spyOn(target, 'addEventListener').mockImplementation((type, ...rest) => {
+          added.push(type);
+          add(type, ...(rest as [EventListenerOrEventListenerObject]));
+        }),
+        vi.spyOn(target, 'removeEventListener').mockImplementation((type, ...rest) => {
+          removed.push(type);
+          remove(type, ...(rest as [EventListenerOrEventListenerObject]));
+        }),
+      );
+    }
+
+    return { added, removed };
+  }
+
+  // the modal question of the leave locks the page scroll (touchmove/wheel on the document) while it is open
+  function expectScrollLockReleased(added: string[], removed: string[]) {
+    const count = (list: string[], type: string) => list.filter((item) => item === type).length;
+
+    for (const type of ['touchmove', 'wheel']) {
+      expect(count(removed, type), type).toBe(count(added, type));
+    }
+  }
+
   describe('the screen is left in the middle of it', () => {
     it('writes where the pointer was once, then nothing: no listener of the window left, no write or error after', async () => {
       const rig = await setup(false);
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       spies.push(errors);
-      const added: string[] = [];
-      const removed: string[] = [];
-
-      for (const target of [window, document]) {
-        const add = target.addEventListener.bind(target);
-        const remove = target.removeEventListener.bind(target);
-
-        spies.push(
-          vi.spyOn(target, 'addEventListener').mockImplementation((type, ...rest) => {
-            added.push(type);
-            add(type, ...(rest as [EventListenerOrEventListenerObject]));
-          }),
-          vi.spyOn(target, 'removeEventListener').mockImplementation((type, ...rest) => {
-            removed.push(type);
-            remove(type, ...(rest as [EventListenerOrEventListenerObject]));
-          }),
-        );
-      }
+      const { added, removed } = recordListeners();
 
       selectEdge();
       const stale = handle();
@@ -718,7 +742,7 @@ describe('a bend drag that is not finished', () => {
       expect(added.slice(before)).toEqual([]);
 
       await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
-      // UX-11 (C-02): autosave off and an unsaved drag: the leave asks first; "Save" writes, then leaves
+      // Autosave is off and the drag is unsaved: the leave asks first.
       expect(rig.onBack).not.toHaveBeenCalled();
       await userEvent.click(await screen.findByTestId('leave-save'));
       await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
@@ -739,13 +763,7 @@ describe('a bend drag that is not finished', () => {
         expect(added).not.toContain(type);
       }
 
-      // UX-11: the modal question of the leave locks the page scroll (touchmove/wheel on the document)
-      // while it is open; nothing of it outlives the screen
-      const count = (list: string[], type: string) => list.filter((item) => item === type).length;
-
-      for (const type of ['touchmove', 'wheel']) {
-        expect(count(removed, type), type).toBe(count(added, type));
-      }
+      expectScrollLockReleased(added, removed);
     });
 
     it('a move that comes while the write runs is written too; the screen is left only when the file is current', async () => {
@@ -775,7 +793,7 @@ describe('a bend drag that is not finished', () => {
       press();
       move(...DRAG);
       await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
-      // UX-11 (C-02): autosave off and an unsaved drag: the leave asks first; "Save" writes, then leaves
+      // Autosave is off and the drag is unsaved: the leave asks first.
       expect(rig.onBack).not.toHaveBeenCalled();
       await userEvent.click(await screen.findByTestId('leave-save'));
       await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));

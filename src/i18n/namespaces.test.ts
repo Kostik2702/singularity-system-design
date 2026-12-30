@@ -1,18 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Строки подменены: настоящие файлы пока пустые, а тест проверяет загрузку и переключение.
+// The strings are replaced: the test checks loading and switching, not the words of the real files.
 vi.mock('./locales/contracts/en.json', () => ({ default: { view: { title: 'Contracts' } } }));
 vi.mock('./locales/contracts/ru.json', () => ({ default: { view: { title: 'Контракты' } } }));
 vi.mock('./locales/contracts/uk.json', () => ({ default: { view: { title: 'Контракти' } } }));
 
 import * as i18nModule from './index';
 
-// i18next - общий для всех копий модуля пакет, поэтому модуль не пересоздаётся: перед каждым тестом
-// пакеты пространства убираются, язык - en. Слушатель языка модуль ставит один раз за жизнь.
+// i18next is shared by all copies of the module, so the module is not recreated: its bundles are removed
+// and the language is set to en before each test. The language listener is installed once per module.
 beforeEach(async () => {
   window.history.replaceState({}, '', '/');
   await i18nModule.setLanguage('en');
-  // Дать слушателю языка (если он уже стоит) дозагрузить и перерисовать, и только потом чистить.
+  // Let an installed language listener finish loading and redrawing before the cleanup.
   await i18nModule.ensureContractsNamespace();
   await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -22,7 +22,7 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-// Ключ вне типов (файлы пока пусты): тест проверяет механизм, не словарь.
+// A key outside the types: the test checks the mechanism, not the dictionary.
 function title() {
   return (i18nModule.i18n.t as (key: string, options: object) => string)('view.title', {
     ns: 'contracts',

@@ -19,12 +19,18 @@ const EXPLANATION = {
   uk: 'Файл контрактів розвернутого зв’язку вже записано, а схему — ні. Піти без збереження не можна: напрям зв’язку та його контрактів розійдеться. «Зберегти» повторить запис схеми.',
 };
 
-/** Work whose schema write keeps failing; `hasHalfSaved` is the flag of С-27. */
-function work(halfSaved: boolean, error: Error | null = null): UnsavedWork {
+/** Work whose schema write keeps failing; `hasHalfSavedLink` says one file of a linked step is already written. */
+function work({
+  isHalfSaved,
+  error = null,
+}: {
+  isHalfSaved: boolean;
+  error?: Error | null;
+}): UnsavedWork {
   return {
     hasUnsavedChanges: () => true,
     lastError: () => error,
-    hasHalfSavedLink: () => halfSaved,
+    hasHalfSavedLink: () => isHalfSaved,
     flush: async () => {},
     save: async () => {},
     freeze: vi.fn(),
@@ -32,8 +38,11 @@ function work(halfSaved: boolean, error: Error | null = null): UnsavedWork {
   };
 }
 
-async function open(unsaved: UnsavedWork, autosave = false) {
-  const guard = createCloseGuard({ getWork: () => unsaved, isAutosaveOn: () => autosave });
+async function open(
+  unsaved: UnsavedWork,
+  { isAutosaveOn = false }: { isAutosaveOn?: boolean } = {},
+) {
+  const guard = createCloseGuard({ getWork: () => unsaved, isAutosaveOn: () => isAutosaveOn });
 
   render(<CloseGuardDialog guard={guard} />);
   const request = { preventDefault: vi.fn() };
@@ -46,7 +55,7 @@ async function open(unsaved: UnsavedWork, autosave = false) {
 
 describe('CloseGuardDialog with half of a linked step on disk', () => {
   it('two buttons, the usual title and text, the explanation under the text', async () => {
-    const { guard, done } = await open(work(true));
+    const { guard, done } = await open(work({ isHalfSaved: true }));
     const dialog = screen.getByRole('dialog');
 
     expect(
@@ -77,7 +86,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
 
   it.each(['ru', 'uk'] as const)('the text in %s is the one of the mockup', async (language) => {
     await setLanguage(language);
-    const { guard, done } = await open(work(true));
+    const { guard, done } = await open(work({ isHalfSaved: true }));
 
     expect(screen.getByTestId('close-guard-linked').textContent).toBe(EXPLANATION[language]);
     guard.answer('cancel');
@@ -85,7 +94,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
   });
 
   it('the focus is on "Save"', async () => {
-    const { guard, done } = await open(work(true));
+    const { guard, done } = await open(work({ isHalfSaved: true }));
 
     expect(document.activeElement).toBe(screen.getByTestId('close-guard-save'));
     guard.answer('cancel');
@@ -93,7 +102,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
   });
 
   it('Esc is "Cancel": the window stays', async () => {
-    const { request, done } = await open(work(true));
+    const { request, done } = await open(work({ isHalfSaved: true }));
 
     await userEvent.keyboard('{Escape}');
     await done;
@@ -101,7 +110,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
   });
 
   it('a "discard" that does not come from the button does not close the window', async () => {
-    const unsaved = work(true);
+    const unsaved = work({ isHalfSaved: true });
     const { guard, request, done } = await open(unsaved);
 
     act(() => guard.answer('discard'));
@@ -114,7 +123,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
 
   it('a failed write: the reason in the alert, the explanation stays, still no "Don\'t save"', async () => {
     const error = new ProjectOpError({ code: 'io', path: '/p/a.json' });
-    const { guard, done } = await open(work(true, error), true);
+    const { guard, done } = await open(work({ isHalfSaved: true, error }), { isAutosaveOn: true });
     const alert = screen.getByRole('alert');
 
     expect(alert.textContent).toContain('Could not save the diagram.');
@@ -127,7 +136,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
 
 describe('CloseGuardDialog without the flag', () => {
   it('three buttons, no explanation', async () => {
-    const { guard, done } = await open(work(false));
+    const { guard, done } = await open(work({ isHalfSaved: false }));
 
     expect(
       within(screen.getByRole('dialog'))
@@ -150,17 +159,26 @@ describe('what the window says was not saved (SSD-943)', () => {
 
   const at = (path: string) => new ProjectOpError({ code: 'io', path });
 
-  /** The last refusal is that of the contracts; `contracts`: they alone were refused. */
-  const refused = (contracts: boolean, halfSaved = false): UnsavedWork => {
+  /** The last refusal is that of the contracts; `isOfContracts`: they alone were refused. */
+  const refused = ({
+    isOfContracts,
+    isHalfSaved = false,
+  }: {
+    isOfContracts: boolean;
+    isHalfSaved?: boolean;
+  }): UnsavedWork => {
     const last = at('/p/x.contracts.json');
-    const error = contracts ? last : at('/p/x.json');
+    const error = isOfContracts ? last : at('/p/x.json');
 
-    return { ...work(halfSaved, last), failure: () => ({ error, isContractsOnly: contracts }) };
+    return {
+      ...work({ isHalfSaved, error: last }),
+      failure: () => ({ error, isContractsOnly: isOfContracts }),
+    };
   };
 
   it.each(['ru', 'en', 'uk'] as const)('the contracts alone, in %s', async (language) => {
     await setLanguage(language);
-    const { guard, done } = await open(refused(true), true);
+    const { guard, done } = await open(refused({ isOfContracts: true }), { isAutosaveOn: true });
 
     expect(screen.getByRole('alert').textContent).toContain(`${CONTRACTS[language]} `);
     expect(screen.getByRole('alert').textContent).toContain('/p/x.contracts.json');
@@ -169,7 +187,7 @@ describe('what the window says was not saved (SSD-943)', () => {
   });
 
   it('both files: the diagram and its file', async () => {
-    const { guard, done } = await open(refused(false), true);
+    const { guard, done } = await open(refused({ isOfContracts: false }), { isAutosaveOn: true });
 
     expect(screen.getByRole('alert').textContent).toContain(`${SCHEMA_EN} `);
     expect(screen.getByRole('alert').textContent).toContain('/p/x.json');
@@ -180,7 +198,9 @@ describe('what the window says was not saved (SSD-943)', () => {
   });
 
   it('half of a reversal on disk: the words of the diagram, the reason as it is', async () => {
-    const { guard, done } = await open(refused(true, true), true);
+    const { guard, done } = await open(refused({ isOfContracts: true, isHalfSaved: true }), {
+      isAutosaveOn: true,
+    });
 
     expect(screen.getByRole('alert').textContent).toContain(`${SCHEMA_EN} `);
     expect(screen.getByRole('alert').textContent).toContain('/p/x.contracts.json');

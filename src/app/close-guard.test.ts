@@ -46,12 +46,16 @@ function makeWork(options: { dirty?: boolean; failWrites?: boolean } = {}) {
   return work satisfies UnsavedWork;
 }
 
+interface SetupOptions {
+  isAutosaveOn?: boolean;
+  whenIdle?: (() => Promise<void>) | undefined;
+}
+
 function setup(
   work: ReturnType<typeof makeWork> | null,
-  autosaveOn: boolean,
-  whenIdle?: () => Promise<void>,
+  { isAutosaveOn = false, whenIdle }: SetupOptions = {},
 ) {
-  const autosave = { on: autosaveOn };
+  const autosave = { on: isAutosaveOn };
 
   if (work !== null) {
     work.autosaveOn = () => autosave.on;
@@ -79,7 +83,7 @@ function tick() {
 describe('close guard: window close requests', () => {
   it('closes at once without a question when there is no work or nothing is unsaved', async () => {
     for (const work of [null, makeWork({ dirty: false })]) {
-      const { guard, request } = setup(work, false);
+      const { guard, request } = setup(work, { isAutosaveOn: false });
       const { event, done } = request();
 
       await done;
@@ -90,7 +94,7 @@ describe('close guard: window close requests', () => {
 
   it('autosave on: waits for the flush and closes without a question', async () => {
     const work = makeWork();
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
 
     await done;
@@ -112,7 +116,7 @@ describe('close guard: window close requests', () => {
       await gate;
       await write();
     });
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
     let settled = false;
 
@@ -134,7 +138,7 @@ describe('close guard: window close requests', () => {
 
   it('autosave on: a failed write keeps the window and shows the error', async () => {
     const work = makeWork({ failWrites: true });
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
 
     await tick();
@@ -147,7 +151,7 @@ describe('close guard: window close requests', () => {
 
   it('autosave off: asks, and "Save" writes and closes', async () => {
     const work = makeWork();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
     await tick();
@@ -162,7 +166,7 @@ describe('close guard: window close requests', () => {
 
   it('autosave off: "Don\'t save" closes and writes nothing', async () => {
     const work = makeWork();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
     await tick();
@@ -176,7 +180,7 @@ describe('close guard: window close requests', () => {
 
   it('autosave off: "Cancel" keeps the window and writes nothing', async () => {
     const work = makeWork();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
     await tick();
@@ -189,7 +193,7 @@ describe('close guard: window close requests', () => {
 
   it('autosave off: a failed save keeps the question open with the error, and can be retried', async () => {
     const work = makeWork({ failWrites: true });
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
     await tick();
@@ -211,7 +215,7 @@ describe('close guard: window close requests', () => {
       ['discard', false],
       ['cancel', true],
     ] as const) {
-      const { guard, request } = setup(makeWork({ failWrites: true }), false);
+      const { guard, request } = setup(makeWork({ failWrites: true }), { isAutosaveOn: false });
       const { event, done } = request();
 
       await tick();
@@ -233,7 +237,7 @@ describe('close guard: window close requests', () => {
           release = resolve;
         }),
     );
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
     await tick();
@@ -251,7 +255,7 @@ describe('close guard: window close requests', () => {
   });
 
   it('a second request while the first is decided neither asks again nor closes', async () => {
-    const { guard, request } = setup(makeWork(), false);
+    const { guard, request } = setup(makeWork(), { isAutosaveOn: false });
     const first = request();
 
     await tick();
@@ -267,7 +271,7 @@ describe('close guard: window close requests', () => {
 
   it('after "Cancel" the next request works as the first one', async () => {
     const work = makeWork();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const first = request();
 
     await tick();
@@ -285,7 +289,7 @@ describe('close guard: window close requests', () => {
 
   it('reads the autosave setting at the moment of the request', async () => {
     const work = makeWork();
-    const { guard, request, autosave } = setup(work, false);
+    const { guard, request, autosave } = setup(work, { isAutosaveOn: false });
 
     autosave.on = true;
     await request().done;
@@ -303,7 +307,7 @@ describe('close guard: window close requests', () => {
       const work = makeWork();
 
       work.flush.mockRejectedValue(new Error('boom'));
-      const { guard, request } = setup(work, true);
+      const { guard, request } = setup(work, { isAutosaveOn: true });
       const { event, done } = request();
 
       await done;
@@ -327,7 +331,7 @@ describe('close guard: waits for the queued writes', () => {
   it('nothing queued and nothing unsaved: closes at once, no question, no write', async () => {
     const work = makeWork({ dirty: false });
     const whenIdle = vi.fn(async () => {});
-    const { guard, request } = setup(work, true, whenIdle);
+    const { guard, request } = setup(work, { isAutosaveOn: true, whenIdle });
     const { event, done } = request();
 
     await done;
@@ -340,7 +344,7 @@ describe('close guard: waits for the queued writes', () => {
 
   it('a write of the app is queued (no screen with work): the window stays until it is done', async () => {
     const gate = deferred();
-    const { guard, request } = setup(null, false, () => gate.promise);
+    const { guard, request } = setup(null, { isAutosaveOn: false, whenIdle: () => gate.promise });
     const { event, done } = request();
     let settled = false;
 
@@ -362,7 +366,7 @@ describe('close guard: waits for the queued writes', () => {
     const work = makeWork({ dirty: false });
 
     work.flush.mockImplementation(() => operation.promise);
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
     let settled = false;
 
@@ -381,7 +385,7 @@ describe('close guard: waits for the queued writes', () => {
   it('the screen is asked only after the queued writes of the app are done', async () => {
     const gate = deferred();
     const work = makeWork({ dirty: false });
-    const { guard, request } = setup(work, false, () => gate.promise);
+    const { guard, request } = setup(work, { isAutosaveOn: false, whenIdle: () => gate.promise });
     const { event, done } = request();
 
     await drain();
@@ -396,7 +400,10 @@ describe('close guard: waits for the queued writes', () => {
 
   it('the question appears only after the wait, and "Cancel" still keeps the window', async () => {
     const gate = deferred();
-    const { guard, request } = setup(makeWork(), false, () => gate.promise);
+    const { guard, request } = setup(makeWork(), {
+      isAutosaveOn: false,
+      whenIdle: () => gate.promise,
+    });
     const { event, done } = request();
 
     await drain();
@@ -411,8 +418,11 @@ describe('close guard: waits for the queued writes', () => {
 
   it('a failed wait keeps the window, is logged, and does not wedge the guard', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { guard, request } = setup(makeWork({ dirty: false }), false, async () => {
-      throw new Error('queue broke');
+    const { guard, request } = setup(makeWork({ dirty: false }), {
+      isAutosaveOn: false,
+      whenIdle: async () => {
+        throw new Error('queue broke');
+      },
     });
     const { event, done } = request();
 
@@ -434,7 +444,7 @@ describe('close guard: page unload (browser)', () => {
   };
 
   it('warns while changes are unsaved', () => {
-    const { guard } = setup(makeWork(), false);
+    const { guard } = setup(makeWork(), { isAutosaveOn: false });
     const event = unload(guard);
 
     expect(event.preventDefault).toHaveBeenCalled();
@@ -443,7 +453,7 @@ describe('close guard: page unload (browser)', () => {
 
   it('does not warn without work or without unsaved changes', () => {
     for (const work of [null, makeWork({ dirty: false })]) {
-      const event = unload(setup(work, false).guard);
+      const event = unload(setup(work, { isAutosaveOn: false }).guard);
 
       expect(event.preventDefault).not.toHaveBeenCalled();
       expect(event.returnValue).toBeUndefined();
@@ -454,7 +464,7 @@ describe('close guard: page unload (browser)', () => {
     const work = makeWork();
 
     work.flush.mockImplementation(async () => {}); // the write has not landed yet
-    const { guard } = setup(work, true);
+    const { guard } = setup(work, { isAutosaveOn: true });
     const event = unload(guard);
 
     expect(work.flush).toHaveBeenCalledTimes(1);
@@ -464,7 +474,7 @@ describe('close guard: page unload (browser)', () => {
   it('autosave off: does not write', () => {
     const work = makeWork();
 
-    unload(setup(work, false).guard);
+    unload(setup(work, { isAutosaveOn: false }).guard);
     expect(work.flush).not.toHaveBeenCalled();
     expect(work.save).not.toHaveBeenCalled();
   });
@@ -498,7 +508,7 @@ describe('close guard: the wait for the writes has a limit', () => {
 
   it('asks only after the limit, not before', async () => {
     const { work } = hung();
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { done } = request();
 
     void done;
@@ -516,7 +526,7 @@ describe('close guard: the wait for the writes has a limit', () => {
   it('the limit is five seconds: no question at 4999 ms, the question at 5000 ms', async () => {
     expect(CLOSE_WAIT_LIMIT_MS).toBe(5000);
     const { work } = hung();
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { done } = request();
 
     void done;
@@ -528,7 +538,7 @@ describe('close guard: the wait for the writes has a limit', () => {
 
   it('"close anyway" closes the window without waiting and without a write', async () => {
     const { work } = hung({ dirty: true });
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
     const isDone = settled(done);
 
@@ -543,7 +553,7 @@ describe('close guard: the wait for the writes has a limit', () => {
 
   it('"keep waiting" closes the question and asks again after the next limit; the window closes when the write ends', async () => {
     const { work, gate } = hung();
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
     const isDone = settled(done);
 
@@ -563,7 +573,7 @@ describe('close guard: the wait for the writes has a limit', () => {
 
   it('the write ends while the question is open: the question goes away and the window closes', async () => {
     const { work, gate } = hung();
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
 
     await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS);
@@ -576,7 +586,7 @@ describe('close guard: the wait for the writes has a limit', () => {
 
   it('the write ends in time: no question, and no timer is left running', async () => {
     const { work, gate } = hung();
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { done } = request();
 
     await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS - 1);
@@ -588,7 +598,10 @@ describe('close guard: the wait for the writes has a limit', () => {
 
   it('a hung queue of the app itself (`whenIdle`) is limited the same way', async () => {
     vi.useFakeTimers();
-    const { guard, request } = setup(makeWork({ dirty: false }), true, () => new Promise(() => {}));
+    const { guard, request } = setup(makeWork({ dirty: false }), {
+      isAutosaveOn: true,
+      whenIdle: () => new Promise(() => {}),
+    });
     const { done } = request();
 
     await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS);
@@ -599,7 +612,7 @@ describe('close guard: the wait for the writes has a limit', () => {
 
   it('the question ignores the answers that are not its own', async () => {
     const { work } = hung();
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
     const isDone = settled(done);
 
@@ -619,7 +632,7 @@ describe('close guard: the wait for the writes has a limit', () => {
     const work = makeWork();
 
     work.save.mockImplementation(() => new Promise(() => {}));
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
     await vi.advanceTimersByTimeAsync(0);
@@ -656,7 +669,7 @@ describe('close guard: an operation that failed after the request', () => {
     work.flush.mockImplementation(async () => {
       await gate.promise;
     });
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
 
     await drain();
@@ -676,7 +689,7 @@ describe('close guard: an operation that failed after the request', () => {
     work.flush.mockImplementation(async () => {
       work.failure = new Error('rename failed');
     });
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
 
     await drain();
@@ -693,7 +706,7 @@ describe('close guard: an operation that failed after the request', () => {
     work.flush.mockImplementation(async () => {
       work.failure = new Error('rename failed');
     });
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { done } = request();
 
     await drain();
@@ -709,7 +722,7 @@ describe('close guard: an operation that failed after the request', () => {
     const work = withOperations();
 
     work.failure = new Error('rename failed earlier');
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
 
     await done;
@@ -719,7 +732,7 @@ describe('close guard: an operation that failed after the request', () => {
 
   it('no failure: closes without a question', async () => {
     const work = withOperations();
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { done } = request();
 
     await done;
@@ -727,8 +740,8 @@ describe('close guard: an operation that failed after the request', () => {
   });
 });
 
-// SSD-205: the work is told the window is closing, on every way out that does not keep the window, and
-// only there. After that the screen takes no edit (the screen stays mounted until the window is gone).
+// The work hears of the close on every way out that does not keep the window, and only there:
+// the screen stays mounted until the window is gone, so it must take no edit.
 describe('close guard: the work is frozen when the close is decided', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -763,7 +776,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
 
   it('nothing unsaved: frozen after the flush, before the request settles', async () => {
     const work = freezable({ dirty: false });
-    const { event, done } = setup(work, false).request();
+    const { event, done } = setup(work, { isAutosaveOn: false }).request();
 
     await done;
     expect(work.calls).toEqual(['flush', 'freeze']);
@@ -772,7 +785,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
 
   it('autosave on: frozen after the flush has written', async () => {
     const work = freezable();
-    const { event, done } = setup(work, true).request();
+    const { event, done } = setup(work, { isAutosaveOn: true }).request();
 
     await done;
     expect(work.calls).toEqual(['flush', 'freeze']);
@@ -782,7 +795,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
 
   it('"Save": frozen after the save has written, once', async () => {
     const work = freezable();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { done } = request();
 
     await tick();
@@ -796,7 +809,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
     const work = freezable();
 
     work.fail = true;
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { done } = request();
 
     await tick();
@@ -813,7 +826,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
 
   it('"Don\'t save": frozen, nothing written', async () => {
     const work = freezable();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
     await tick();
@@ -826,7 +839,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
 
   it('"Cancel": not frozen, the next request works as the first one', async () => {
     const work = freezable();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const first = request();
 
     await tick();
@@ -846,7 +859,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
     const work = freezable();
 
     work.fail = true;
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { event, done } = request();
 
     await tick();
@@ -865,7 +878,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
     work.flush.mockImplementation(async () => {
       work.failure = new Error('rename failed');
     });
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const first = request();
 
     await tick();
@@ -888,7 +901,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
     const gate = deferred();
 
     work.flush.mockImplementation(() => gate.promise);
-    const { guard, request } = setup(work, true);
+    const { guard, request } = setup(work, { isAutosaveOn: true });
     const { done } = request();
 
     await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS);
@@ -901,14 +914,14 @@ describe('close guard: the work is frozen when the close is decided', () => {
     expect(work.freeze).toHaveBeenCalledTimes(1);
   });
 
-  // SSD-324: the long SAVE has its own "close anyway" (the `!isDone` half of the condition after `save`).
+  // A long `save` has its own "close anyway": the `!isDone` half of the condition after it.
   it('"close anyway" in a long save: frozen, the window is not kept', async () => {
     vi.useFakeTimers();
     const work = freezable();
     const gate = deferred();
 
     work.save.mockImplementation(() => gate.promise);
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
     await vi.advanceTimersByTimeAsync(0);
@@ -923,7 +936,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
 
   it('a request refused because another is being decided does not freeze', async () => {
     const work = freezable();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const first = request();
 
     await tick();
@@ -937,7 +950,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
   });
 
   it('no work at all closes as before', async () => {
-    const { event, done } = setup(null, false).request();
+    const { event, done } = setup(null, { isAutosaveOn: false }).request();
 
     await done;
     expect(event.preventDefault).not.toHaveBeenCalled();
@@ -945,7 +958,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
 
   it('a page unload (browser) does not freeze: it is a warning, not a decision', () => {
     const work = freezable();
-    const { guard } = setup(work, true);
+    const { guard } = setup(work, { isAutosaveOn: true });
 
     guard.onBeforeUnload({
       preventDefault: vi.fn(),
@@ -955,14 +968,13 @@ describe('close guard: the work is frozen when the close is decided', () => {
   });
 });
 
-// SSD-326: the platform decided to close the window and could not (`destroy` was refused); the screen
-// lives on, so the freeze must not stay.
+// `destroy` was refused after the decision: the screen lives on, so the freeze must not stay.
 describe('close guard: the window did not close after the decision', () => {
   const freezable = () => makeWork({ dirty: false });
 
   it('nothing unsaved: the freeze is taken back, once', async () => {
     const work = freezable();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
 
     await request().done;
     expect(work.freeze).toHaveBeenCalledTimes(1);
@@ -977,7 +989,7 @@ describe('close guard: the window did not close after the decision', () => {
   it('"Save" and "Don\'t save": the freeze is taken back after each', async () => {
     for (const answer of ['save', 'discard'] as const) {
       const work = makeWork();
-      const { guard, request } = setup(work, false);
+      const { guard, request } = setup(work, { isAutosaveOn: false });
       const { done } = request();
 
       await tick();
@@ -993,7 +1005,7 @@ describe('close guard: the window did not close after the decision', () => {
 
   it('"Cancel": nothing was frozen, so nothing is taken back', async () => {
     const work = makeWork();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { done } = request();
 
     await tick();
@@ -1008,7 +1020,7 @@ describe('close guard: the window did not close after the decision', () => {
 
   it('a close that failed leaves the guard able to freeze and take back again', async () => {
     const work = freezable();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
 
     await request().done;
     guard.onCloseFailed();
@@ -1020,25 +1032,25 @@ describe('close guard: the window did not close after the decision', () => {
 
   it('no decision to close, or no work: nothing happens', async () => {
     const work = freezable();
-    const { guard } = setup(work, false);
+    const { guard } = setup(work, { isAutosaveOn: false });
 
     expect(() => guard.onCloseFailed()).not.toThrow();
     expect(work.unfreeze).not.toHaveBeenCalled();
-    const none = setup(null, false);
+    const none = setup(null, { isAutosaveOn: false });
 
     await none.request().done;
     expect(() => none.guard.onCloseFailed()).not.toThrow();
   });
 });
 
-// SSD-330: the close was decided and the window is still there; it is asked to close again.
+// The close was decided, the window is still there and is asked to close again.
 describe('close guard: a request after the decision to close', () => {
   it.each(['save', 'discard'] as const)(
     'after "%s" the work of the decision passes at once, without a question or a wait',
     async (answer) => {
       const work = Object.assign(makeWork(), { holdDrafts: vi.fn(), releaseDrafts: vi.fn() });
       const whenIdle = vi.fn(async () => {});
-      const { guard, request } = setup(work, false, whenIdle);
+      const { guard, request } = setup(work, { isAutosaveOn: false, whenIdle });
       const first = request();
 
       await tick();
@@ -1062,7 +1074,7 @@ describe('close guard: a request after the decision to close', () => {
 
   it('the close failed: the same work is asked about again', async () => {
     const work = makeWork();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const first = request();
 
     await tick();
@@ -1124,7 +1136,7 @@ describe('close guard: the draft of a field while the question is open (FR-98, S
 
   it('holds the drafts before the first flush, and "Cancel" lets them go: the text stays in the field', async () => {
     const work = makeDraftWork();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
     await tick();
@@ -1139,7 +1151,7 @@ describe('close guard: the draft of a field while the question is open (FR-98, S
   it('a confirmed close ("Close without saving", "Save") keeps the hold: the draft goes with the window', async () => {
     for (const answer of ['discard', 'save'] as const) {
       const work = makeDraftWork();
-      const { guard, request } = setup(work, false);
+      const { guard, request } = setup(work, { isAutosaveOn: false });
       const { event, done } = request();
 
       await tick();
@@ -1153,7 +1165,7 @@ describe('close guard: the draft of a field while the question is open (FR-98, S
 
   it('nothing else unsaved: the window closes without a question and without letting the draft go', async () => {
     const work = makeDraftWork({ dirty: false });
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
     await done;
@@ -1164,7 +1176,7 @@ describe('close guard: the draft of a field while the question is open (FR-98, S
 
   it('the platform could not close the window: the drafts are let go with the freeze', async () => {
     const work = makeDraftWork({ dirty: false });
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
 
     await request().done;
     guard.onCloseFailed();
@@ -1174,7 +1186,7 @@ describe('close guard: the draft of a field while the question is open (FR-98, S
 
   it('work without the draft hooks (any other screen) is asked as before', async () => {
     const work = makeWork();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { done } = request();
 
     await tick();
@@ -1224,7 +1236,7 @@ describe('close guard: a write under the open question (SSD-801)', () => {
 
   it('"Don\'t save" waits for the write and closes only after it', async () => {
     const { work, release, end } = saving();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
     await drain();
@@ -1243,7 +1255,7 @@ describe('close guard: a write under the open question (SSD-801)', () => {
 
   it('"Don\'t save" over a write that leaves half: the window stays, the same question without the button', async () => {
     const { work, release, end } = saving();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
     await drain();
@@ -1266,7 +1278,7 @@ describe('close guard: a write under the open question (SSD-801)', () => {
 
   it('the open question follows the end of a write: the button goes, then comes back', async () => {
     const { work, end, ended } = saving();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { done } = request();
 
     await drain();
@@ -1289,7 +1301,7 @@ describe('close guard: a write under the open question (SSD-801)', () => {
   it('a write that does not end: after "Don\'t save" the window asks at 5 s and can be closed anyway', async () => {
     vi.useFakeTimers();
     const { work } = saving();
-    const { guard, request } = setup(work, false);
+    const { guard, request } = setup(work, { isAutosaveOn: false });
     const { event, done } = request();
 
     await vi.advanceTimersByTimeAsync(0);

@@ -42,6 +42,8 @@ const NEXT_SNAPPED = { x: 204, y: 36 };
 /** `buttons` is a bit set: 1 the main button, 2 the secondary, 4 the middle one. */
 const MAIN = 1;
 
+function stayOnScreen() {}
+
 async function setup() {
   const storage = new MemoryStorage();
   const created = await createProject(storage, { root: '/p', name: 'Chat' });
@@ -81,7 +83,7 @@ async function setup() {
           },
         })}
       >
-        <EditorScreen dir={project.dir} onBack={() => {}} />
+        <EditorScreen dir={project.dir} onBack={stayOnScreen} />
       </AppContextProvider>
       <CloseGuardDialog guard={guard} />
     </>,
@@ -108,7 +110,6 @@ function handle() {
   return screen.getAllByTestId('canvas-waypoint')[0] as unknown as SVGGElement;
 }
 
-/** The first bend as the screen draws it. */
 function bendOnScreen(): Point {
   const match = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(handle().getAttribute('transform') ?? '');
 

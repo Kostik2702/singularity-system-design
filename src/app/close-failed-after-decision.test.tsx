@@ -18,11 +18,7 @@ import { useCloseGuard } from './use-close-guard';
 import { useSettingsStore } from './use-settings-store';
 import { useUnsavedWorkRegistry } from './use-unsaved-work-registry';
 
-// SSD-326: the guard decided to close the window and froze the screen (SSD-205), and then the window did
-// not close: `destroy` was refused. The screen lives on, so it must take edits again, and the next close
-// request must ask again. The whole flow is real: the real platform (`loadPlatform` in a Tauri window),
-// the real hook, the guard, the dialog and the editor screen. Only the Tauri window is replaced, by a
-// copy of what `Window.onCloseRequested` does: the handler, then `destroy()` unless it prevented, with no catch.
+// See docs/code/testing.md, "src/app: a refused close after the decision".
 
 type CloseEvent = { preventDefault(): void; isPreventDefault(): boolean };
 
@@ -112,12 +108,14 @@ function Harness({
           setUnsavedWork: registry.setUnsavedWork,
         })}
       >
-        <EditorScreen dir={dir} onBack={() => {}} />
+        <EditorScreen dir={dir} onBack={stayOnScreen} />
       </AppContextProvider>
       <CloseGuardDialog guard={guard} />
     </>
   );
 }
+
+function stayOnScreen() {}
 
 async function setup() {
   const storage = new ScriptedStorage(new MemoryStorage());
@@ -195,7 +193,6 @@ function move(...points: Point[]) {
   }
 }
 
-/** The window asks to close, as the Tauri window does; settles with what its listener settles with. */
 function requestClose() {
   let prevented = false;
   const event: CloseEvent = {
@@ -211,7 +208,6 @@ function requestClose() {
   return { settled };
 }
 
-/** A bend drag under way: pressed, two moves made. */
 async function dragging() {
   const rig = await setup();
 
@@ -325,8 +321,7 @@ describe('the window was decided to close and did not close (autosave off)', () 
   });
 });
 
-// SSD-330: the close is decided and its command (`destroy`) sent, the window is still there and is asked to close
-// again. Until every command is refused the screen of the decision takes no edit and asks no second question.
+// The window stays after `destroy` was sent: until every command is refused the screen takes no edit and asks nothing.
 describe('the window is asked to close again after the decision (autosave off)', () => {
   interface Command {
     accept(): void;

@@ -35,6 +35,12 @@ function source() {
 function Screen({ load, asked = false }: { load(): Promise<Code>; asked?: boolean }) {
   const [open, setOpen] = useState(false);
 
+  function handleOpenChange(next: boolean) {
+    if (!next) {
+      setOpen(false);
+    }
+  }
+
   return (
     <>
       <button onClick={() => setOpen(true)}>Open</button>
@@ -43,11 +49,7 @@ function Screen({ load, asked = false }: { load(): Promise<Code>; asked?: boolea
         {(code) => (
           <Dialog
             open={open}
-            onOpenChange={(next) => {
-              if (!next) {
-                setOpen(false);
-              }
-            }}
+            onOpenChange={handleOpenChange}
             title="Export"
             actions={<Button>Inside</Button>}
           >
@@ -84,7 +86,6 @@ function focusOnRetry() {
   return waitFor(() => expect(document.activeElement).toBe(retry()));
 }
 
-/** The keydown as the page gets it: false when somebody took it. */
 function press(key: string, more: KeyboardEventInit = {}) {
   return fireEvent.keyDown(document.activeElement ?? document.body, { key, ...more });
 }

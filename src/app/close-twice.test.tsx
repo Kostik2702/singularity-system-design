@@ -20,10 +20,7 @@ import { App } from './App';
 import { createCloseGuard } from './close-guard';
 import { loadPlatform } from './platform';
 
-// SSD-330, SSD-331: the window was decided to close, its command (`destroy`) is sent and not refused, and the window
-// is asked to close again. Three levels: the real platform alone; the platform with the real guard around a hand-made
-// work; the whole app. Only the Tauri window is replaced, by a copy of what `Window.onCloseRequested` does: the
-// handler, then `destroy()` unless it prevented, with no catch. The test answers every command by hand.
+// See docs/code/testing.md, "src/app: a window asked to close twice".
 
 type CloseEvent = { preventDefault(): void; isPreventDefault(): boolean };
 interface Command {
@@ -131,7 +128,6 @@ function ask() {
   return { done, prevented: () => prevented };
 }
 
-/** Everything that is ready to run has run. */
 function quiet() {
   return new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
@@ -368,7 +364,9 @@ describe('the platform with the real guard', () => {
 
   it('S-6: a draft is held once and let go once, by the last refusal', async () => {
     const { open, guard } = await guarded();
-    const rig = (open.current = makeWork());
+    const rig = makeWork();
+
+    open.current = rig;
 
     rig.edit();
     ask();
@@ -397,7 +395,9 @@ describe('the platform with the real guard', () => {
       commands = [];
       tauri.listeners.clear();
       const { open, guard, failed } = await guarded();
-      const rig = (open.current = makeWork());
+      const rig = makeWork();
+
+      open.current = rig;
 
       rig.edit();
       ask();
@@ -431,144 +431,221 @@ describe('the platform with the real guard', () => {
     expect([...met]).toEqual([1, 2]);
   });
 
+  interface Model {
+    isQuestionOpen: boolean;
+    sent: number;
+    reports: number;
+    /** The commands not refused: in flight or accepted. */
+    alive: Set<number>;
+    waiting: number[];
+  }
+
+  interface ScreenState {
+    rig: Rig;
+    isDirty: boolean;
+    isFrozen: boolean;
+    isHeld: boolean;
+  }
+
+  type Met = Record<
+    'again' | 'asked' | 'partial' | 'reported' | 'afterAccepted' | 'newScreen',
+    number
+  >;
+
+  interface Walk extends Awaited<ReturnType<typeof guarded>> {
+    pick: ReturnType<typeof random>;
+    met: Met;
+    // The expected rule, with no look at how the code counts.
+    model: Model;
+    screens: ScreenState[];
+    current: ScreenState | null;
+    trail: string[];
+  }
+
+  async function startWalk(seed: number, met: Met): Promise<Walk> {
+    const pick = random(seed);
+
+    commands = [];
+    tauri.listeners.clear();
+    const app = await guarded();
+    const model = {
+      isQuestionOpen: false,
+      sent: 0,
+      reports: 0,
+      alive: new Set<number>(),
+      waiting: [],
+    };
+
+    return { ...app, pick, met, model, screens: [], current: null, trail: [] };
+  }
+
+  function send({ current, model }: Walk) {
+    if (current !== null) {
+      current.isFrozen = true;
+    }
+
+    model.alive.add(model.sent);
+    model.waiting.push(model.sent);
+    model.sent += 1;
+  }
+
+  function predictRequest(walk: Walk) {
+    const { current, model, met } = walk;
+
+    if (current?.isFrozen) {
+      met.again += 1;
+    }
+
+    if (current === null || current.isFrozen || !current.isDirty) {
+      send(walk);
+
+      return;
+    }
+
+    model.isQuestionOpen = true;
+    met.asked += 1;
+
+    if (model.alive.size > 0) {
+      met.newScreen += 1;
+    }
+  }
+
+  function requestClose(walk: Walk) {
+    walk.trail.push('request');
+
+    if (!walk.model.isQuestionOpen) {
+      predictRequest(walk);
+    }
+
+    ask();
+  }
+
+  function giveAnswer(walk: Walk) {
+    const answer = (['save', 'discard', 'cancel'] as const)[walk.pick(3)]!;
+
+    walk.trail.push(answer);
+    walk.model.isQuestionOpen = false;
+
+    if (answer === 'save') {
+      walk.current!.isDirty = false;
+    }
+
+    if (answer === 'discard') {
+      walk.current!.isHeld = true;
+    }
+
+    if (answer !== 'cancel') {
+      send(walk);
+    }
+
+    walk.guard.answer(answer);
+  }
+
+  function predictRefusal({ model, met, screens }: Walk) {
+    if (model.alive.size > 0) {
+      met.partial += 1;
+
+      if (model.waiting.length === 0) {
+        met.afterAccepted += 1;
+      }
+
+      return;
+    }
+
+    model.reports += 1;
+    met.reported += 1;
+
+    for (const one of screens) {
+      Object.assign(one, { isFrozen: false, isHeld: false });
+    }
+  }
+
+  function settleCommand(walk: Walk) {
+    const { model, pick, trail } = walk;
+    const [index] = model.waiting.splice(pick(model.waiting.length), 1);
+
+    if (pick(6) === 0) {
+      trail.push(`accept ${index}`);
+      commands[index!]!.accept();
+
+      return;
+    }
+
+    trail.push(`refuse ${index}`);
+    model.alive.delete(index!);
+    predictRefusal(walk);
+    commands[index!]!.refuse();
+  }
+
+  // the person leaves the screen or opens one; the old one is kept to see that it is let go too
+  function leaveOrOpen(walk: Walk) {
+    const isOpening = walk.current === null;
+
+    walk.current = isOpening
+      ? { rig: makeWork(), isDirty: false, isFrozen: false, isHeld: false }
+      : null;
+    walk.trail.push(isOpening ? 'open' : 'leave');
+
+    if (walk.current !== null) {
+      walk.screens.push(walk.current);
+    }
+
+    walk.open.current = walk.current?.rig ?? null;
+  }
+
+  function editScreen({ trail }: Walk, current: ScreenState) {
+    trail.push('edit');
+
+    if (!current.isFrozen) {
+      current.isDirty = true;
+    }
+
+    current.rig.edit();
+  }
+
+  function takeStep(walk: Walk) {
+    const action = walk.pick(10);
+
+    if (action < 3) {
+      requestClose(walk);
+    } else if (action < 5 && walk.model.isQuestionOpen) {
+      giveAnswer(walk);
+    } else if (action < 7 && walk.model.waiting.length > 0) {
+      settleCommand(walk);
+    } else if (action === 7 && !walk.model.isQuestionOpen) {
+      leaveOrOpen(walk);
+    } else if (walk.current !== null) {
+      editScreen(walk, walk.current);
+    }
+  }
+
+  function expectRuleFollowed({ guard, failed, model, screens, trail }: Walk, seed: number) {
+    expect(
+      {
+        question: guard.getState().open,
+        sent: commands.length,
+        reports: failed.mock.calls.length,
+        screens: screens.map(({ rig: { seen } }) => [seen.dirty, seen.frozen, seen.held]),
+      },
+      `seed ${seed}: ${trail.join(', ')}`,
+    ).toEqual({
+      question: model.isQuestionOpen,
+      sent: model.sent,
+      reports: model.reports,
+      screens: screens.map((one) => [one.isDirty, one.isFrozen, one.isHeld ? 1 : 0]),
+    });
+  }
+
   it('any sequence of requests, answers, refusals and changes of the screen follows the rule', async () => {
     const met = { again: 0, asked: 0, partial: 0, reported: 0, afterAccepted: 0, newScreen: 0 };
 
     for (let seed = 0; seed < 150; seed += 1) {
-      const pick = random(seed);
-
-      commands = [];
-      tauri.listeners.clear();
-      const { open, guard, failed } = await guarded();
-      // The rule as FR-1 ... FR-4 say it, with no look at how the code counts.
-      const model = {
-        question: false,
-        sent: 0,
-        reports: 0,
-        /** The commands not refused: in flight or accepted. */
-        alive: new Set<number>(),
-        waiting: [] as number[],
-      };
-      const screens: { rig: Rig; dirty: boolean; frozen: boolean; held: boolean }[] = [];
-      let current: (typeof screens)[number] | null = null;
-      const send = () => {
-        if (current !== null) {
-          current.frozen = true;
-        }
-
-        model.alive.add(model.sent);
-        model.waiting.push(model.sent);
-        model.sent += 1;
-      };
-
-      const trail: string[] = [];
+      const walk = await startWalk(seed, met);
 
       for (let step = 0; step < 40; step += 1) {
-        const action = pick(10);
-
-        if (action < 3) {
-          trail.push('request');
-
-          if (!model.question) {
-            if (current?.frozen) {
-              met.again += 1;
-            }
-
-            if (current === null || current.frozen || !current.dirty) {
-              send();
-            } else {
-              model.question = true;
-              met.asked += 1;
-
-              if (model.alive.size > 0) {
-                met.newScreen += 1;
-              }
-            }
-          }
-
-          ask();
-        } else if (action < 5 && model.question) {
-          const answer = (['save', 'discard', 'cancel'] as const)[pick(3)]!;
-
-          trail.push(answer);
-          model.question = false;
-
-          if (answer === 'save') {
-            current!.dirty = false;
-          }
-
-          if (answer === 'discard') {
-            current!.held = true;
-          }
-
-          if (answer !== 'cancel') {
-            send();
-          }
-
-          guard.answer(answer);
-        } else if (action < 7 && model.waiting.length > 0) {
-          const [index] = model.waiting.splice(pick(model.waiting.length), 1);
-
-          if (pick(6) === 0) {
-            trail.push(`accept ${index}`);
-            commands[index!]!.accept();
-          } else {
-            trail.push(`refuse ${index}`);
-            model.alive.delete(index!);
-
-            if (model.alive.size > 0) {
-              met.partial += 1;
-
-              if (model.waiting.length === 0) {
-                met.afterAccepted += 1;
-              }
-            } else {
-              model.reports += 1;
-              met.reported += 1;
-
-              for (const one of screens) {
-                Object.assign(one, { frozen: false, held: false });
-              }
-            }
-
-            commands[index!]!.refuse();
-          }
-        } else if (action === 7 && !model.question) {
-          // the person leaves the screen or opens one; the old one is kept to see that it is let go too
-          current =
-            current === null ? { rig: makeWork(), dirty: false, frozen: false, held: false } : null;
-          trail.push(current === null ? 'leave' : 'open');
-
-          if (current !== null) {
-            screens.push(current);
-          }
-
-          open.current = current?.rig ?? null;
-        } else if (current !== null) {
-          trail.push('edit');
-
-          if (!current.frozen) {
-            current.dirty = true;
-          }
-
-          current.rig.edit();
-        }
-
+        takeStep(walk);
         await drain();
-        expect(
-          {
-            question: guard.getState().open,
-            sent: commands.length,
-            reports: failed.mock.calls.length,
-            screens: screens.map(({ rig: { seen } }) => [seen.dirty, seen.frozen, seen.held]),
-          },
-          `seed ${seed}: ${trail.join(', ')}`,
-        ).toEqual({
-          question: model.question,
-          sent: model.sent,
-          reports: model.reports,
-          screens: screens.map((one) => [one.dirty, one.frozen, one.held ? 1 : 0]),
-        });
+        expectRuleFollowed(walk, seed);
       }
     }
 
@@ -883,147 +960,207 @@ describe('the whole app, autosave off', () => {
     expect(await dragBend(pointB)).toEqual(pointB);
   });
 
-  it('any sequence on the real screens: two projects, one window', async () => {
-    const root = await configure();
-    const projects = {
+  async function addTwoProjects(root: string) {
+    return {
       Alpha: { ...(await addProject(root, 'Alpha', ['Main'])), saved: BENDS[0]! },
       Beta: { ...(await addProject(root, 'Beta', ['Main'])), saved: BENDS[0]! },
     };
+  }
 
-    await start();
-    const pick = random(330);
-    const model = { question: false, sent: 0, alive: new Set<number>(), waiting: [] as number[] };
-    let current: {
-      project: keyof typeof projects;
-      bend: Point;
-      dirty: boolean;
-      frozen: boolean;
-    } | null = null;
-    const send = () => {
-      if (current !== null) {
-        current.frozen = true;
-      }
+  interface OpenScreen {
+    project: 'Alpha' | 'Beta';
+    bend: Point;
+    isDirty: boolean;
+    isFrozen: boolean;
+  }
 
-      model.alive.add(model.sent);
-      model.waiting.push(model.sent);
-      model.sent += 1;
-    };
+  interface ScreenWalk {
+    pick: ReturnType<typeof random>;
+    projects: Awaited<ReturnType<typeof addTwoProjects>>;
+    model: { isQuestionOpen: boolean; sent: number; alive: Set<number>; waiting: number[] };
+    current: OpenScreen | null;
+    met: Record<'again' | 'askedWithCommands' | 'refusedEdits' | 'takenAfterRefusal', number>;
+    trail: string[];
+  }
 
-    const met = { again: 0, askedWithCommands: 0, refusedEdits: 0, takenAfterRefusal: 0 };
-    const trail: string[] = [];
+  function sendFromScreen({ current, model }: ScreenWalk) {
+    if (current !== null) {
+      current.isFrozen = true;
+    }
 
-    for (let step = 0; step < 70; step += 1) {
-      const action = pick(10);
+    model.alive.add(model.sent);
+    model.waiting.push(model.sent);
+    model.sent += 1;
+  }
 
-      if (model.question) {
-        if (action < 2) {
-          trail.push('request');
-          ask();
-        } else {
-          const given = (['save', 'discard', 'cancel'] as const)[pick(3)]!;
+  async function stepUnderQuestion(walk: ScreenWalk, action: number) {
+    if (action < 2) {
+      walk.trail.push('request');
+      ask();
 
-          trail.push(given);
-          model.question = false;
+      return;
+    }
 
-          if (given === 'save') {
-            projects[current!.project].saved = current!.bend;
-            current!.dirty = false;
-          }
+    const given = (['save', 'discard', 'cancel'] as const)[walk.pick(3)]!;
 
-          if (given !== 'cancel') {
-            send();
-          }
+    walk.trail.push(given);
+    walk.model.isQuestionOpen = false;
 
-          await answer(given);
-        }
-      } else if (action < 2) {
-        trail.push('request');
+    if (given === 'save') {
+      walk.projects[walk.current!.project].saved = walk.current!.bend;
+      walk.current!.isDirty = false;
+    }
 
-        if (current?.frozen) {
-          met.again += 1;
-        }
+    if (given !== 'cancel') {
+      sendFromScreen(walk);
+    }
 
-        if (current === null || current.frozen || !current.dirty) {
-          send();
-        } else {
-          model.question = true;
+    await answer(given);
+  }
 
-          if (model.alive.size > 0) {
-            met.askedWithCommands += 1;
-          }
-        }
+  function stepRequest(walk: ScreenWalk) {
+    const { current, model, met } = walk;
 
-        ask();
-      } else if (action < 3 && model.waiting.length > 0) {
-        const [index] = model.waiting.splice(pick(model.waiting.length), 1);
+    walk.trail.push('request');
 
-        trail.push(`refuse ${index}`);
-        model.alive.delete(index!);
+    if (current?.isFrozen) {
+      met.again += 1;
+    }
 
-        if (model.alive.size === 0 && current !== null) {
-          current.frozen = false;
-        }
+    if (current === null || current.isFrozen || !current.isDirty) {
+      sendFromScreen(walk);
+    } else {
+      model.isQuestionOpen = true;
 
-        commands[index!]!.refuse();
-      } else if (current === null) {
-        const project = (['Alpha', 'Beta'] as const)[pick(2)]!;
-
-        trail.push(`open ${project}`);
-        await openProject(project);
-        current = { project, bend: projects[project].saved, dirty: false, frozen: false };
-      } else if (action < 5) {
-        trail.push('leave');
-        await back();
-
-        if (current.dirty) {
-          await userEvent.click(await screen.findByTestId('leave-discard'));
-        }
-
-        await screen.findAllByTestId('project-row');
-        current = null;
-      } else {
-        const to = [pointA, pointB, pointC].filter(({ x }) => x !== current!.bend.x)[pick(2)]!;
-
-        trail.push(`edit ${to.x}`);
-        await dragBend(to);
-
-        if (current.frozen) {
-          met.refusedEdits += 1;
-        } else {
-          if (model.sent > 0) {
-            met.takenAfterRefusal += 1;
-          }
-
-          Object.assign(current, { bend: to, dirty: true });
-        }
-      }
-
-      await settled();
-      const at = `step ${step}: ${trail.join(', ')}`;
-
-      expect(question() !== null, at).toBe(model.question);
-      expect(commands.length, at).toBe(model.sent);
-
-      if (current !== null) {
-        if (screen.queryAllByTestId('canvas-waypoint').length === 0) {
-          fireEvent.click(screen.getByTestId('canvas-edge'));
-        }
-
-        expect(bend(), at).toEqual(current.bend);
-      }
-
-      for (const { bends, saved } of Object.values(projects)) {
-        expect((await bends())[0], at).toEqual(saved);
+      if (model.alive.size > 0) {
+        met.askedWithCommands += 1;
       }
     }
 
-    for (const [name, times] of Object.entries(met)) {
+    ask();
+  }
+
+  function stepRefuse({ current, model, pick, trail }: ScreenWalk) {
+    const [index] = model.waiting.splice(pick(model.waiting.length), 1);
+
+    trail.push(`refuse ${index}`);
+    model.alive.delete(index!);
+
+    if (model.alive.size === 0 && current !== null) {
+      current.isFrozen = false;
+    }
+
+    commands[index!]!.refuse();
+  }
+
+  async function stepOpen(walk: ScreenWalk) {
+    const project = (['Alpha', 'Beta'] as const)[walk.pick(2)]!;
+
+    walk.trail.push(`open ${project}`);
+    await openProject(project);
+    walk.current = { project, bend: walk.projects[project].saved, isDirty: false, isFrozen: false };
+  }
+
+  async function stepLeave(walk: ScreenWalk, current: OpenScreen) {
+    walk.trail.push('leave');
+    await back();
+
+    if (current.isDirty) {
+      await userEvent.click(await screen.findByTestId('leave-discard'));
+    }
+
+    await screen.findAllByTestId('project-row');
+    walk.current = null;
+  }
+
+  async function stepEdit({ pick, model, met, trail }: ScreenWalk, current: OpenScreen) {
+    const to = [pointA, pointB, pointC].filter(({ x }) => x !== current.bend.x)[pick(2)]!;
+
+    trail.push(`edit ${to.x}`);
+    await dragBend(to);
+
+    if (current.isFrozen) {
+      met.refusedEdits += 1;
+
+      return;
+    }
+
+    if (model.sent > 0) {
+      met.takenAfterRefusal += 1;
+    }
+
+    Object.assign(current, { bend: to, isDirty: true });
+  }
+
+  async function takeScreenStep(walk: ScreenWalk) {
+    const action = walk.pick(10);
+
+    if (walk.model.isQuestionOpen) {
+      await stepUnderQuestion(walk, action);
+    } else if (action < 2) {
+      stepRequest(walk);
+    } else if (action < 3 && walk.model.waiting.length > 0) {
+      stepRefuse(walk);
+    } else if (walk.current === null) {
+      await stepOpen(walk);
+    } else if (action < 5) {
+      await stepLeave(walk, walk.current);
+    } else {
+      await stepEdit(walk, walk.current);
+    }
+  }
+
+  function reselectEdge() {
+    if (screen.queryAllByTestId('canvas-waypoint').length === 0) {
+      fireEvent.click(screen.getByTestId('canvas-edge'));
+    }
+  }
+
+  async function expectScreensFollow(
+    { model, current, projects, trail }: ScreenWalk,
+    step: number,
+  ) {
+    const at = `step ${step}: ${trail.join(', ')}`;
+
+    expect(question() !== null, at).toBe(model.isQuestionOpen);
+    expect(commands.length, at).toBe(model.sent);
+
+    if (current !== null) {
+      reselectEdge();
+      expect(bend(), at).toEqual(current.bend);
+    }
+
+    for (const { bends, saved } of Object.values(projects)) {
+      expect((await bends())[0], at).toEqual(saved);
+    }
+  }
+
+  it('any sequence on the real screens: two projects, one window', async () => {
+    const root = await configure();
+    const projects = await addTwoProjects(root);
+
+    await start();
+    const walk: ScreenWalk = {
+      pick: random(330),
+      projects,
+      model: { isQuestionOpen: false, sent: 0, alive: new Set<number>(), waiting: [] },
+      current: null,
+      met: { again: 0, askedWithCommands: 0, refusedEdits: 0, takenAfterRefusal: 0 },
+      trail: [],
+    };
+
+    for (let step = 0; step < 70; step += 1) {
+      await takeScreenStep(walk);
+      await settled();
+      await expectScreensFollow(walk, step);
+    }
+
+    for (const [name, times] of Object.entries(walk.met)) {
       expect(times, name).toBeGreaterThan(0);
     }
   }, 30_000);
 
-  it('the text of a contract typed on the frozen screen does not reach the document or the disk', async () => {
-    const root = await configure();
+  async function addProjectWithContract(root: string) {
     let project = unwrap(await createProject(storage, { root, name: 'Alpha' }));
     const added = unwrap(await createSchema({ adapter: storage, project }, 'Main'));
     const schema = blankSchema({
@@ -1053,7 +1190,11 @@ describe('the whole app, autosave off', () => {
     } as never);
 
     await storage.writeText(file, text);
-    await start();
+
+    return file;
+  }
+
+  async function editContractName() {
     await openProject('Alpha');
     fireEvent.click(screen.getByTestId('canvas-edge'));
     await userEvent.click(await screen.findByTestId('contracts-entry'));
@@ -1061,37 +1202,46 @@ describe('the whole app, autosave off', () => {
 
     await userEvent.click(row.querySelector<HTMLElement>('[data-row-key]')!);
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    const name = () => screen.getByLabelText<HTMLInputElement>('Message name');
-    const nameOnDisk = async () => JSON.parse(await storage.readText(file)).edges.e2[0].name;
+  }
 
-    await userEvent.type(name(), 'X');
+  const contractName = () => screen.getByLabelText<HTMLInputElement>('Message name');
+  const nameOnDisk = async (file: string) =>
+    JSON.parse(await storage.readText(file)).edges.e2[0].name;
+
+  // typed, left and saved: with no freeze all three would put it on the disk, as the last part of the test shows
+  const typeAndSave = async (text: string) => {
+    await userEvent.clear(contractName());
+    await userEvent.type(contractName(), text);
+    await userEvent.tab();
+    await userEvent.keyboard('{Control>}s{/Control}');
+    await settled();
+    await settled();
+  };
+
+  it('the text of a contract typed on the frozen screen does not reach the document or the disk', async () => {
+    const file = await addProjectWithContract(await configure());
+
+    await start();
+    await editContractName();
+
+    await userEvent.type(contractName(), 'X');
     ask();
     await answer('save');
     await sent(1);
-    expect(await nameOnDisk()).toBe('CreatedX');
-
-    // typed, left and saved: with no freeze all three would put it on the disk, as the last part of the test shows
-    const typeAndSave = async (text: string) => {
-      await userEvent.clear(name());
-      await userEvent.type(name(), text);
-      await userEvent.tab();
-      await userEvent.keyboard('{Control>}s{/Control}');
-      await settled();
-      await settled();
-    };
+    expect(await nameOnDisk(file)).toBe('CreatedX');
 
     await typeAndSave('Late');
-    expect(await nameOnDisk()).toBe('CreatedX');
+    expect(await nameOnDisk(file)).toBe('CreatedX');
     ask();
     await settled();
     expect(question()).toBeNull();
     await sent(2);
-    expect(await nameOnDisk()).toBe('CreatedX');
+    expect(await nameOnDisk(file)).toBe('CreatedX');
 
     commands[0]!.refuse();
     commands[1]!.refuse();
     await settled();
     await typeAndSave('After');
-    expect(await nameOnDisk()).toBe('After');
+    expect(await nameOnDisk(file)).toBe('After');
   });
 });

@@ -152,8 +152,8 @@ describe('loadPlatform', () => {
     expect(probe.destroy).not.toHaveBeenCalled();
   });
 
-  // SSD-326: the window API destroys the window after the handler with no catch; the platform does it
-  // itself, so that a refused `destroy` is seen.
+  // The window API destroys the window after the handler with no catch;
+  // the platform does it itself, so that a refused `destroy` is seen.
   describe('closing the window after the handler', () => {
     it('not prevented: the platform destroys the window once, and the API is told it is handled', async () => {
       Object.assign(window, { __TAURI_INTERNALS__: {} });
@@ -191,8 +191,8 @@ describe('loadPlatform', () => {
       error.mockRestore();
     });
 
-    // SSD-329: Tauri's IPC rejects a command with what the command returned as its error — a string
-    // (e.g. a missing `core:window:allow-destroy` permission), not an `Error`; any refusal counts.
+    // Tauri's IPC rejects with what the command returned, a string (a missing `core:window:allow-destroy` permission),
+    // not an `Error`: any refusal counts.
     it.each([
       ['a string, as the IPC rejects', 'window.destroy not allowed'],
       ['a plain object', { message: 'refused' }],
@@ -218,8 +218,8 @@ describe('loadPlatform', () => {
       },
     );
 
-    // SSD-330: a close asked for again sends one more `destroy`, and any of those not refused may still
-    // close the window, so the refusal is reported only with the last of them.
+    // Every close asked again sends one more `destroy`, and any not refused may still close the window:
+    // the refusal is reported only with the last of them.
     describe('several destroy calls', () => {
       /** Every `destroy` waits for the test to answer it, by its number. */
       async function byHand() {
@@ -430,7 +430,7 @@ describe('loadPlatform', () => {
       expect(window.__SSD_TEST__!.takeLog()).toEqual([{ op: 'list', path: '/projects/p/schemas' }]);
     });
 
-    // SSD-585: the bytes of a cp1251 file are not UTF-8; putFile cannot place them and skips the snapshot.
+    // The bytes of a cp1251 file are not UTF-8: putFile cannot place them and skips the snapshot.
     const CP1251 = new Uint8Array([
       0x7b, 0x22, 0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2, 0x22, 0x3a, 0x31, 0x7d,
     ]);

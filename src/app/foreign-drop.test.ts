@@ -6,9 +6,7 @@ import { installForeignDropGuard } from './foreign-drop';
 import { ScreenBoundary } from './screen-boundary';
 import { canShowSystemMenu } from './system-menu';
 
-// SSD-845. Real drops, which the browser answers by opening a file or a link, are in
-// tests/e2e/platform/foreign-drop.spec.ts. Here: which drag over which element is let through, both events of it
-// (Chromium never sends `drop` after a refused `dragover`, the app on a Mac does), and where main.tsx installs the guard.
+// See docs/code/testing.md, "src/app: a drag from outside".
 
 const DRAG_EVENTS = ['dragover', 'drop'] as const;
 
@@ -69,7 +67,6 @@ function send(on: Element, type: string, types: readonly string[] | null): Answe
   return { refused, effect: data?.dropEffect };
 }
 
-/** Whether `dragover` and `drop` were refused. */
 function refusals(on: Element, types: readonly string[] | null): boolean[] {
   return DRAG_EVENTS.map((type) => send(on, type, types).refused);
 }
@@ -84,38 +81,62 @@ describe('S-8 what is dropped and where decides', () => {
   const FIELD = '<input>';
 
   it.each([
-    [TEXT, 'an input', FIELD, LET_THROUGH],
-    [['text/plain', 'text/html'], 'a textarea', '<textarea></textarea>', LET_THROUGH],
-    [['text/html', 'text/plain'], 'an input', FIELD, LET_THROUGH],
-    [TEXT, 'a number', '<input type="number">', LET_THROUGH],
-    [TEXT, 'a search', '<input type="search">', LET_THROUGH],
-    [TEXT, 'an editable element', '<div contenteditable></div>', LET_THROUGH],
-    [TEXT, 'a read-only input', '<input readonly>', REFUSED],
-    [TEXT, 'a read-only textarea', '<textarea readonly></textarea>', REFUSED],
-    [TEXT, 'a disabled input', '<input disabled>', REFUSED],
-    [TEXT, 'an input in a disabled group', '<fieldset disabled><input></fieldset>', REFUSED],
-    [TEXT, 'a checkbox', '<input type="checkbox">', REFUSED],
-    [TEXT, 'a file field', '<input type="file">', REFUSED],
-    [TEXT, 'a button', '<button>b</button>', REFUSED],
-    [TEXT, 'an own link', '<a href="https://example.com/">a</a>', REFUSED],
-    [TEXT, 'a plain element', '<div></div>', REFUSED],
-    [['Files', 'text/plain'], 'an input', FIELD, REFUSED],
-    [['text/plain', 'Files'], 'an editable element', '<div contenteditable></div>', REFUSED],
-    [['Files'], 'an input', FIELD, REFUSED],
-    [['Files'], 'a file field', '<input type="file">', REFUSED],
-    [['Files'], 'a plain element', '<div></div>', REFUSED],
-    [['text/uri-list', 'text/plain'], 'an input', FIELD, REFUSED],
-    [['text/plain', 'text/uri-list', 'text/html'], 'a textarea', '<textarea></textarea>', REFUSED],
-    [['text/uri-list'], 'an input', FIELD, REFUSED],
-    [['text/uri-list', 'text/html', 'Files'], 'a picture of a page on an input', FIELD, REFUSED],
-    [['text/html'], 'an input, no plain text', FIELD, REFUSED],
-    [['application/x-ssd-node-type'], 'an input', FIELD, REFUSED],
-    [['application/x-ssd-node-type', 'Files'], 'a plain element', '<div></div>', REFUSED],
-    [[], 'an input, an unknown drag', FIELD, REFUSED],
-    [[], 'a plain element, an unknown drag', '<div></div>', REFUSED],
-    [null, 'a plain element, no data at all', '<div></div>', REFUSED],
-    [null, 'an input, no data at all', FIELD, REFUSED],
-  ])('%j on %s', (types, _name, html, expected) => {
+    [TEXT, 'an input', { html: FIELD, expected: LET_THROUGH }],
+    [
+      ['text/plain', 'text/html'],
+      'a textarea',
+      { html: '<textarea></textarea>', expected: LET_THROUGH },
+    ],
+    [['text/html', 'text/plain'], 'an input', { html: FIELD, expected: LET_THROUGH }],
+    [TEXT, 'a number', { html: '<input type="number">', expected: LET_THROUGH }],
+    [TEXT, 'a search', { html: '<input type="search">', expected: LET_THROUGH }],
+    [TEXT, 'an editable element', { html: '<div contenteditable></div>', expected: LET_THROUGH }],
+    [TEXT, 'a read-only input', { html: '<input readonly>', expected: REFUSED }],
+    [TEXT, 'a read-only textarea', { html: '<textarea readonly></textarea>', expected: REFUSED }],
+    [TEXT, 'a disabled input', { html: '<input disabled>', expected: REFUSED }],
+    [
+      TEXT,
+      'an input in a disabled group',
+      { html: '<fieldset disabled><input></fieldset>', expected: REFUSED },
+    ],
+    [TEXT, 'a checkbox', { html: '<input type="checkbox">', expected: REFUSED }],
+    [TEXT, 'a file field', { html: '<input type="file">', expected: REFUSED }],
+    [TEXT, 'a button', { html: '<button>b</button>', expected: REFUSED }],
+    [TEXT, 'an own link', { html: '<a href="https://example.com/">a</a>', expected: REFUSED }],
+    [TEXT, 'a plain element', { html: '<div></div>', expected: REFUSED }],
+    [['Files', 'text/plain'], 'an input', { html: FIELD, expected: REFUSED }],
+    [
+      ['text/plain', 'Files'],
+      'an editable element',
+      { html: '<div contenteditable></div>', expected: REFUSED },
+    ],
+    [['Files'], 'an input', { html: FIELD, expected: REFUSED }],
+    [['Files'], 'a file field', { html: '<input type="file">', expected: REFUSED }],
+    [['Files'], 'a plain element', { html: '<div></div>', expected: REFUSED }],
+    [['text/uri-list', 'text/plain'], 'an input', { html: FIELD, expected: REFUSED }],
+    [
+      ['text/plain', 'text/uri-list', 'text/html'],
+      'a textarea',
+      { html: '<textarea></textarea>', expected: REFUSED },
+    ],
+    [['text/uri-list'], 'an input', { html: FIELD, expected: REFUSED }],
+    [
+      ['text/uri-list', 'text/html', 'Files'],
+      'a picture of a page on an input',
+      { html: FIELD, expected: REFUSED },
+    ],
+    [['text/html'], 'an input, no plain text', { html: FIELD, expected: REFUSED }],
+    [['application/x-ssd-node-type'], 'an input', { html: FIELD, expected: REFUSED }],
+    [
+      ['application/x-ssd-node-type', 'Files'],
+      'a plain element',
+      { html: '<div></div>', expected: REFUSED },
+    ],
+    [[], 'an input, an unknown drag', { html: FIELD, expected: REFUSED }],
+    [[], 'a plain element, an unknown drag', { html: '<div></div>', expected: REFUSED }],
+    [null, 'a plain element, no data at all', { html: '<div></div>', expected: REFUSED }],
+    [null, 'an input, no data at all', { html: FIELD, expected: REFUSED }],
+  ])('%j on %s', (types, _name, { html, expected }) => {
     const box = put(html);
     const on = box.querySelector('input') ?? box.firstElementChild!;
 

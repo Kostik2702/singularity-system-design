@@ -24,7 +24,15 @@ function makeWork(overrides: Partial<UnsavedWork> = {}): UnsavedWork {
   };
 }
 
-function failedWork(flush: () => Promise<void> = async () => {}, error = new Error('disk full')) {
+interface FailedWorkOptions {
+  flush?: () => Promise<void>;
+  error?: Error;
+}
+
+function failedWork({
+  flush = async () => {},
+  error = new Error('disk full'),
+}: FailedWorkOptions = {}) {
   return makeWork({ hasUnsavedChanges: () => true, lastError: () => error, flush });
 }
 
@@ -63,7 +71,7 @@ describe('useUnsavedWorkRegistry', () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
     const error = new Error('disk full');
 
-    act(() => result.current.setUnsavedWork(failedWork(undefined, error)));
+    act(() => result.current.setUnsavedWork(failedWork({ error })));
     await act(async () => {
       result.current.setUnsavedWork(null);
       await Promise.all(result.current.getDeparting());
@@ -90,7 +98,7 @@ describe('useUnsavedWorkRegistry', () => {
   it('says nothing when the same work is registered again before the final write ends', async () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
     const final = gate();
-    const work = failedWork(() => final.opened);
+    const work = failedWork({ flush: () => final.opened });
 
     act(() => result.current.setUnsavedWork(work));
     act(() => result.current.setUnsavedWork(null));
@@ -120,7 +128,7 @@ describe('useUnsavedWorkRegistry', () => {
   it('reports the error of the diagram when the contracts failed after it (SSD-943)', async () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
     const sheet = new Error('x.json');
-    const failed = failedWork(undefined, new Error('x.contracts.json'));
+    const failed = failedWork({ error: new Error('x.contracts.json') });
 
     act(() =>
       result.current.setUnsavedWork({
