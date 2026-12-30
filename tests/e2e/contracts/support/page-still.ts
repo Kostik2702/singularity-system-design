@@ -1,16 +1,15 @@
-// SSD-901 (тестер): страница экрана проекта стоит на месте. Общие замеры для ssd901-page-still.spec.ts и
-// editor/page-still.spec.ts: размеры страницы, области прокрутки и видимость элемента в ней.
+// Shared with editor/page-still.spec.ts. See docs/code/testing.md, "tests/e2e: the page stays still".
 import { expect, type Locator, type Page } from '@playwright/test';
 
 export interface Place {
-  /** Содержимое и окно страницы, её прокрутка, верх шапки. */
+  /** `header` is the top of the page header */
   page: { height: number; width: number; y: number; x: number; header: number };
   window: { height: number; width: number };
-  /** Область: ближайший прокручиваемый по вертикали предок элемента. */
+  /** the closest ancestor of the element that scrolls vertically */
   area: { top: number; max: number; scrollWidth: number };
 }
 
-/** Замер после того, как ничего не менялось 8 кадров подряд. `inside` - любой элемент внутри области. */
+/** Measures once nothing has changed for 8 frames in a row. `inside` is any element within the area. */
 export async function placeOf(inside: Locator): Promise<Place> {
   return inside.evaluate(async (from) => {
     let area: Element | null = from;
@@ -59,7 +58,7 @@ export async function placeOf(inside: Locator): Promise<Place> {
   });
 }
 
-/** Прокрутка области до конца: высота невиденных строк приблизительная, поэтому до тех пор, пока конец не уйдёт дальше. */
+/** the height of rows not yet seen is approximate, so it repeats until the end stops moving away */
 export async function areaToEnd(inside: Locator): Promise<Place> {
   for (let i = 0; i < 40; i++) {
     const now = await placeOf(inside);
@@ -82,17 +81,16 @@ export async function areaToEnd(inside: Locator): Promise<Place> {
   throw new Error('область не дошла до конца');
 }
 
-/** Контроль: область прокручивается сама, иначе проверка страницы пустая. */
+/** control: without a scrolling area the check of the page proves nothing */
 export function expectAreaScrolls(place: Place): void {
   expect(place.area.max, 'содержимое области длиннее области').toBeGreaterThan(100);
 }
 
-/** FR-1: содержимое страницы не выше и не шире окна, страница не прокручена, шапка у верхнего края. */
 export function expectPageStill(place: Place): void {
   expect(place.page).toEqual({ ...place.window, y: 0, x: 0, header: 0 });
 }
 
-/** Элемент виден целиком: его четыре края внутри окна и ни одна прокручиваемая область его не обрезает. */
+/** inside the window and cut by no scrolling ancestor */
 export async function expectWhole(what: Locator): Promise<void> {
   const cut = await what.evaluate((element) => {
     const box = element.getBoundingClientRect();
@@ -119,7 +117,6 @@ export async function expectWhole(what: Locator): Promise<void> {
   expect(cut).toEqual([]);
 }
 
-/** Колесо над серединой элемента `over`: `times` щелчков вниз. */
 export async function wheelDown(page: Page, over: Locator, times: number): Promise<void> {
   const box = (await over.boundingBox())!;
   const { height } = page.viewportSize()!;

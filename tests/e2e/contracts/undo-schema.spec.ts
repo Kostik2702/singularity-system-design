@@ -1,6 +1,5 @@
-// SSD-479 CT-T6, группа «отмена»: US-15 — S-15.1…S-15.3, S-15.5…S-15.9 (FR-89…FR-95). Критерий 3 тикета:
-// после отмены удаления связи и узла ОБА файла на «диске» хранилища побайтно равны состоянию до удаления (после
-// сохранения). S-15.4 — в export-*.spec.ts, S-15.10 — в compat-*.spec.ts.
+// After an undo both files must be byte-equal to the state before. See docs/code/testing.md, "tests/e2e/contracts:
+// undo".
 import { expect, test, type Page } from '@playwright/test';
 import { nodeByName, selectNode, setName, setType, byTestId } from '@tests/e2e/editor/support';
 import {
@@ -17,20 +16,22 @@ import {
   tokenWorld,
   type UnknownRecord,
 } from '@tests/fixtures/contracts/two-files';
-import { enterContracts, fileText, http, openWorld, selectEdge, type World } from './support/world';
+import {
+  enterContracts,
+  fileText,
+  http,
+  openWorld,
+  selectEdge,
+  visibleUndoButton,
+  type World,
+} from './support/world';
 
 test.use({ locale: 'en-US' });
-
-// видимая кнопка: лист со своей верхней панелью может оставаться в DOM скрытым
-function undoButton(page: Page) {
-  return page.locator('[data-testid=btn-undo]:visible');
-}
 
 function backToSchema(page: Page) {
   return page.getByRole('button', { name: 'Back to schema' }).click();
 }
 
-/** Пять контрактов связи (критерий 1 US-15): «Выдача токена», «Профиль» и ещё три. */
 const FIVE: UnknownRecord[] = [
   TOKEN,
   PROFILE,
@@ -39,10 +40,7 @@ const FIVE: UnknownRecord[] = [
   http('c_5', { title: 'Keys', method: 'GET', path: '/.well-known/jwks.json' }),
 ];
 
-/**
- * Оба файла переписаны самим приложением (иначе «до» — текст теста, а не сериализатора): правка названия
- * контракта и её отмена пишут C, сдвиг узла пишет S. Возвращает байты S и C после «Saved».
- */
+/** The app itself rewrites both files first, or "before" would be the text of the test and not of the serializer. */
 async function settle(
   page: Page,
   contractsPath: string,
@@ -58,7 +56,7 @@ async function settle(
     (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.title === 'Issue token!',
   );
   await blurField(page);
-  await undoButton(page).click();
+  await visibleUndoButton(page).click();
   await contractsOnDisk(
     page,
     contractsPath,
@@ -99,15 +97,15 @@ test('S-15.1 удаление связи с 5 контрактами без ди
     (text) => text !== null && !text.includes('e_web_auth'),
   );
   await saved(page);
-  // FR-89: удаление связи не пишет C
+  // deleting a link does not write the contracts file
   expect(await fileText(page, contractsPath)).toBe(before.contractsText);
-  await undoButton(page).click();
+  await visibleUndoButton(page).click();
   await expect(page.locator('[data-testid=canvas-edge][data-edge-id="e_web_auth"]')).toHaveCount(1);
   await diskText(page, schemaPathOf(contractsPath), (text) => text === before.schemaText);
   await saved(page);
   expect(await fileText(page, schemaPathOf(contractsPath))).toBe(before.schemaText);
   expect(await fileText(page, contractsPath)).toBe(before.contractsText);
-  // контракты со всем содержимым — и в интерфейсе
+  // the contracts with all their content are in the interface too
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(5);
@@ -129,7 +127,7 @@ test('S-15.2 удаление узла удаляет контракты его 
     (text) => text !== null && !text.includes('n_auth'),
   );
   await saved(page);
-  await undoButton(page).click();
+  await visibleUndoButton(page).click();
   await expect(nodeByName(page, 'Auth Service')).toHaveCount(1);
   await expect(byTestId(page, 'canvas-edge')).toHaveCount(2);
   await diskText(page, schemaPathOf(contractsPath), (text) => text === before.schemaText);
@@ -165,7 +163,7 @@ test('S-15.3 смена типа связи HTTP → gRPC → HTTP: контра
   );
 
   expect(contractsFile.edges.e_web_auth![2]!.form).toBe('grpc');
-  // старые контракты не тронуты
+  // the old contracts are untouched
   expect(contractsFile.edges.e_web_auth!.slice(0, 2)).toEqual([TOKEN, PROFILE]);
   await page.getByRole('button', { name: 'Back to list' }).click();
   await backToSchema(page);
@@ -219,7 +217,7 @@ test('S-15.5 очередь перестаёт быть очередью: соо
 
   await selectEdge(page, 'Order Service', 'Orders Queue');
   await enterContracts(page);
-  await expect(page.getByText(/used on 2 connections of this queue/)).toHaveCount(0); // список
+  await expect(page.getByText(/used on 2 connections of this queue/)).toHaveCount(0); // the list
   await backToSchema(page);
   await selectNode(page, nodeByName(page, 'Orders Queue'));
   await setType(page, 'Service');
@@ -239,7 +237,7 @@ test('S-15.5 очередь перестаёт быть очередью: соо
     expect(JSON.stringify(message)).toContain('orderId');
   }
 
-  // в интерфейсе: сообщение на связи Order Service → Orders Queue — уже не общее сообщение очереди
+  // in the interface the message of this link is no longer a shared queue message
   await selectEdge(page, 'Order Service', 'Orders Queue');
   await enterContracts(page);
   await rows(page).first().locator('[data-row-key]').click();
@@ -247,55 +245,56 @@ test('S-15.5 очередь перестаёт быть очередью: соо
   await expect(page.getByText(/used on \d+ connections? of this queue/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to list' }).click();
   await backToSchema(page);
-  await undoButton(page).click();
+  await visibleUndoButton(page).click();
   await expect(nodeByName(page, 'Orders Queue')).toHaveAttribute('data-node-type', 'queue');
   await selectEdge(page, 'Order Service', 'Orders Queue');
   await enterContracts(page);
   await rows(page).first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
-  // контроль того же запроса: общее сообщение очереди снова видно
+  // control of the same query: the shared queue message is visible again
   await expect(page.getByText(/used on 2 connections of this queue/)).toHaveCount(1);
 });
+
+const DIVERGED_WORLD: World = {
+  nodes: [
+    { id: 'n_a', type: 'service', name: 'A', x: 60, y: 80 },
+    { id: 'n_h', type: 'service', name: 'Hub', x: 380, y: 80 },
+    { id: 'n_bb', type: 'service', name: 'B', x: 700, y: 80 },
+  ],
+  edges: [
+    { id: 'e_ah', type: 'async', from: 'n_a', to: 'n_h' },
+    { id: 'e_hb', type: 'async', from: 'n_h', to: 'n_bb' },
+  ],
+  contracts: {
+    e_ah: [
+      {
+        id: 'g1',
+        form: 'async',
+        name: 'Ping',
+        channel: 'ch',
+        direction: 'forward',
+        payload: [{ id: 'x1', name: 'x', type: 'string' }],
+      },
+    ],
+    e_hb: [
+      {
+        id: 'g2',
+        form: 'async',
+        name: 'Ping',
+        channel: 'ch',
+        direction: 'forward',
+        payload: [{ id: 'y1', name: 'y', type: 'string' }],
+      },
+    ],
+  },
+};
 
 test('S-15.6 узел становится очередью, описания расходятся: поля сохранены, у обоих предупреждение', async ({
   page,
 }) => {
-  const world: World = {
-    nodes: [
-      { id: 'n_a', type: 'service', name: 'A', x: 60, y: 80 },
-      { id: 'n_h', type: 'service', name: 'Hub', x: 380, y: 80 },
-      { id: 'n_bb', type: 'service', name: 'B', x: 700, y: 80 },
-    ],
-    edges: [
-      { id: 'e_ah', type: 'async', from: 'n_a', to: 'n_h' },
-      { id: 'e_hb', type: 'async', from: 'n_h', to: 'n_bb' },
-    ],
-    contracts: {
-      e_ah: [
-        {
-          id: 'g1',
-          form: 'async',
-          name: 'Ping',
-          channel: 'ch',
-          direction: 'forward',
-          payload: [{ id: 'x1', name: 'x', type: 'string' }],
-        },
-      ],
-      e_hb: [
-        {
-          id: 'g2',
-          form: 'async',
-          name: 'Ping',
-          channel: 'ch',
-          direction: 'forward',
-          payload: [{ id: 'y1', name: 'y', type: 'string' }],
-        },
-      ],
-    },
-  };
-  const { contractsPath } = await openWorld(page, world);
+  const { contractsPath } = await openWorld(page, DIVERGED_WORLD);
 
-  // вход читает C (иначе контрактов в сессии нет); затем — смена типа на схеме
+  // the entry reads the contracts file, or the session holds no contracts
   await selectEdge(page, 'A', 'Hub');
   await enterContracts(page);
   await backToSchema(page);
@@ -342,13 +341,13 @@ test('S-15.7 узел становится заметкой: подтвержд�
   await expect(byTestId(page, 'change-type-confirm')).toContainText('1 edge');
   await byTestId(page, 'change-type-confirm-ok').click();
   await expect(byTestId(page, 'canvas-edge')).toHaveCount(0);
-  await undoButton(page).click();
+  await visibleUndoButton(page).click();
   await expect(byTestId(page, 'canvas-edge')).toHaveCount(1);
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(2);
   await saved(page);
-  // FR-89/FR-90: ни удаление связей сменой типа, ни отмена не переписывают C (журнал ручки с начала шага)
+  // neither removing links by a type change nor the undo rewrites the contracts file (storage log since the step began)
   const writes = (await page.evaluate(() => window.__SSD_TEST__!.takeLog())).filter(
     (entry) => entry.path === contractsPath && !/read|exists|stat|list/i.test(entry.op),
   );
@@ -360,7 +359,7 @@ test('S-15.7 узел становится заметкой: подтвержд�
 test('S-15.7 (Should, FR-92) текст диалога смены на Note называет число удаляемых контрактов', async ({
   page,
 }) => {
-  // FR-92, решение владельца 2026-12-20 (вариант A): «…Will be removed from this node: N edges and M contracts.»
+  // the warning counts both the edges and their contracts
   const world = tokenWorld([TOKEN, PROFILE]);
 
   world.edges = world.edges.filter((edge) => edge.id === 'e_web_auth');
@@ -384,7 +383,7 @@ test('S-15.8 переименование узла: путь и деталь н�
   await enterContracts(page);
   const trail = page.getByRole('navigation', { name: 'Contracts' });
 
-  // «<проект> / <схема> / <связь>»: проект — кнопка выхода к проектам перед путём, разделители «/»
+  // the project is the button back to the projects, in front of the path
   await expect(byTestId(page, 'btn-back')).toContainText('Chat');
   await expect(trail).toHaveText('/Overview/Web App → Identity · HTTP');
   await expect(byTestId(page, 'contracts-sides')).toContainText('Identity');
@@ -398,7 +397,7 @@ test('S-15.9 незнакомая форма из новой версии: за�
   page,
 }) => {
   const GRAPHQL: UnknownRecord = {
-    // ключи в каноническом порядке (так файл пишет и более новая версия); значения — с вложенностью и Юникодом
+    // keys in canonical order, as a newer version writes them too; values nested and with Unicode
     form: 'graphql',
     future: { nested: [1, 'two', { three: true }], ключ: 'значение' },
     id: 'c_gql',
@@ -412,7 +411,7 @@ test('S-15.9 незнакомая форма из новой версии: за�
   const gqlRow = rows(page).filter({ hasText: 'Viewer query' });
 
   await expect(gqlRow).toContainText('unknown form');
-  // правка другого контракта и явное сохранение
+  // an edit of another contract and an explicit save
   await rows(page).filter({ hasText: 'Issue token' }).locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await box(byTestId(page, 'contract-editor'), 'Title').fill('Issue token v2');
@@ -433,7 +432,7 @@ test('S-15.9 незнакомая форма из новой версии: за�
   await expect(page.getByRole('article')).toContainText('unknown form');
   await expect(page.getByRole('article').getByRole('textbox')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
-  // контроль того же запроса: у знакомой формы кнопка правки есть
+  // control of the same query: a known form has the edit button
   await page.getByRole('button', { name: 'Back to list' }).click();
   await rows(page).filter({ hasText: 'Issue token v2' }).locator('[data-row-key]').click();
   await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);

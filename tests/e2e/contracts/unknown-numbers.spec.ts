@@ -1,6 +1,4 @@
-// SSD-838: numbers the app cannot hold, in contracts it does not know, seen the way of the user: list, detail, clipboard,
-// edit of the neighbour, duplicate, undo, reversal, export, «Start over». Scenarios S-1, S-2, S-7, S-10, S-11, S-13.
-// The file is compared as text (`JSON.parse` loses these numbers); the expected texts are built here from the scenarios.
+// The file is compared as text, because `JSON.parse` loses these numbers; the expected texts are built by the test.
 import { expect, test, type Page } from '@playwright/test';
 import { asText, writtenFiles } from '@tests/e2e/export/support';
 import { byTestId } from '@tests/e2e/editor/support';
@@ -108,12 +106,23 @@ async function setTitle(page: Page, from: string, to: string): Promise<void> {
   await backToList(page);
 }
 
-test('S-7, S-1, S-4, S-5: the detail and the clipboard have the numbers of the file, and so has the file after every step', async ({
+/** The numbers of the soap contract are in the file as written, once in each of its two copies. */
+function expectNumbersTwice(text: string): void {
+  for (const line of [
+    '"limit": 12345678901234567890,',
+    '"one": 9007199254740993,',
+    '"tiny": 1e-400,',
+  ]) {
+    expect(text.split(`        ${line}\n`)).toHaveLength(3);
+  }
+}
+
+test('S-7, S-1, S-4, S-5: the detail and the clipboard have the numbers of the file', async ({
   page,
   context,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  const { contractsPath, file } = await openWith(page, [NEIGHBOUR, SOAP]);
+  await openWith(page, [NEIGHBOUR, SOAP]);
 
   await setAutosave(page, { isOn: true });
   await expect(row(page, 'Soap call')).toContainText('unknown form');
@@ -127,6 +136,15 @@ test('S-7, S-1, S-4, S-5: the detail and the clipboard have the numbers of the f
   await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
   await expect(article(page).getByRole('textbox')).toHaveCount(0);
   await expectNoMark(page);
+});
+
+test('S-7, S-1, S-4, S-5: the file has the numbers after every step', async ({ page }) => {
+  const { contractsPath, file } = await openWith(page, [NEIGHBOUR, SOAP]);
+
+  await setAutosave(page, { isOn: true });
+  await openRow(page, 'Soap call');
+  const block = article(page).locator('pre');
+
   await backToList(page);
 
   await setTitle(page, 'Neighbour', 'Neighbour 2');
@@ -145,14 +163,7 @@ test('S-7, S-1, S-4, S-5: the detail and the clipboard have the numbers of the f
     (text) => text?.split('"form": "soap"').length === 3,
   );
 
-  for (const line of [
-    '"limit": 12345678901234567890,',
-    '"one": 9007199254740993,',
-    '"tiny": 1e-400,',
-  ]) {
-    expect(doubled!.split(`        ${line}\n`)).toHaveLength(3);
-  }
-
+  expectNumbersTwice(doubled!);
   expect(doubled).not.toContain('u0000');
 
   // both soap contracts go, both come back

@@ -1057,258 +1057,76 @@
   "tests/e2e/contracts/ssd859-rename-focus.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/e2e/contracts/ssd875-instant-entry.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 15
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 7
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/contracts/ssd892-chain-warning.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/contracts/ssd901-page-still.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/e2e/contracts/ssd911-action-row.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 19
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 16
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/e2e/contracts/ssd928-row-focus.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 11
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 16
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/e2e/contracts/ssd932-arrow-heads.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "local/max-comment-lines": {
-      "count": 3
-    },
-    "local/no-russian-comment": {
-      "count": 15
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/e2e/contracts/ssd968-words.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/e2e/contracts/support/nfr.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 11
-    },
-    "local/max-comment-lines": {
-      "count": 4
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 30
-    },
-    "local/no-ticket-in-comment": {
-      "count": 12
     }
   },
   "tests/e2e/contracts/support/page-still.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 9
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/e2e/contracts/support/ssd816.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 7
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/e2e/contracts/support/vite-build.ts": {
-    "local/no-russian-comment": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/contracts/support/world.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 14
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 17
-    },
-    "local/no-ticket-in-comment": {
-      "count": 6
     }
   },
   "tests/e2e/contracts/undo-contracts.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "local/no-russian-comment": {
-      "count": 10
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
     }
   },
   "tests/e2e/contracts/undo-schema.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 13
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 17
-    },
-    "local/no-ticket-in-comment": {
-      "count": 5
     }
   },
   "tests/e2e/contracts/unknown-numbers.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/design-system/dialog-long-name.spec.ts": {

@@ -152,6 +152,10 @@ the lines the suites print, so keep their wording. Shared helpers: `support/nfr.
   checked on the production build only (project `nfr-prod`), with the CPU slowed to the reference speed. A transition is
   timed in the page (`timeTo`); polling from the test side gives steps of 100 ms. The autosave window runs from "Saving"
   to "Saved" plus two frames, and an undo between runs stays outside it. HEAVY1 has no limit, only numbers.
+- **Series and verdict** (`verdict` in `support/nfr.ts`). A first median within the limit times the stretch of its
+  calibration passes. Otherwise the calibration is repeated on a clean page and a second series is taken: with slowdowns
+  within `POOL_TOLERANCE` of each other the pooled median is judged against the larger stretch, else the second series
+  alone against its own limit. In `nfr-prod` a `NFR reference` line is printed from the same clean page.
 - **Time of reading a file** (`nfr-time-numbers`). The median of the doubled file against the median of the file. A
   ratio above the limit is measured once more, and all ten samples count then.
 - **Bundle size and cold start** (`nfr-bundle-size`). The index chunk plus the bigger translation pack, as in
@@ -301,3 +305,17 @@ at a named call of the storage, and what lies on the disk is read past the appli
 (a project in memory), `move.ts` and `whole.ts` (both files of X wherever they lie), `loss.ts` and `undone.ts` (an edit
 undone while the loss is found), `orphan-room.ts` (a real folder whose contracts file has an edge the sheet lacks).
 A helper that only checks is named `expect…`.
+
+## tests/e2e: the page stays still
+
+`contracts/ssd901-page-still.spec.ts` and `editor/page-still.spec.ts`, with the shared measures of
+`contracts/support/page-still.ts`. In the contracts view only its own area scrolls: the page is no taller and no wider
+than the window, is not scrolled, and the header stays at the top. A measure is taken after eight still frames, and
+each check of the page has a control that the area itself does scroll, or it would prove nothing.
+
+## tests/e2e/contracts: undo
+
+`undo-contracts.spec.ts` and `undo-schema.spec.ts`. The result of an edit is read from the contracts file in the storage
+after autosave, and whether undo is available from the button of the top bar and its hint (docs/contracts/ux.md 5).
+After undoing the removal of a link or a node, the schema file and the contracts file are byte-equal to the state before
+the removal, once saved. Export is held by `export-*.spec.ts`, compatibility by `compat-*.spec.ts`.

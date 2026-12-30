@@ -1,4 +1,4 @@
-// SSD-892 (tester): S-1 and S-7 in a real browser; place of the warning in the empty chain (mockup, question 14 A).
+// The warning stands in the empty chain, under its explanation.
 import { expect, test, type Page } from '@playwright/test';
 import { box, editor, saved } from '@tests/fixtures/contracts/two-files';
 import { byTestId } from '@tests/e2e/editor/support';
@@ -49,6 +49,39 @@ async function openChain(page: Page) {
   await expect(byTestId(page, 'contracts-empty')).toBeVisible();
 }
 
+/** The boxes of the empty chain and of its warning, and what the page overflows by. */
+function measureWarning(page: Page) {
+  return page.evaluate(() => {
+    const empty = document.querySelector('[data-testid=contracts-empty]') as HTMLElement;
+    const notice = document
+      .querySelector('[data-testid=contracts-chain-conflicts]')!
+      .closest('.border') as HTMLElement;
+    const rectOf = (element: Element) => {
+      const bounds = element.getBoundingClientRect();
+
+      return {
+        x: Math.round(bounds.x),
+        y: Math.round(bounds.y),
+        width: Math.round(bounds.width),
+        height: Math.round(bounds.height),
+      };
+    };
+
+    const view = document.querySelector('[data-testid=contracts-view]')!;
+
+    return {
+      view: rectOf(view),
+      empty: rectOf(empty),
+      text: rectOf(empty.querySelector('p')!),
+      notice: rectOf(notice),
+      buttons: [...notice.querySelectorAll('button')].map(rectOf),
+      span: rectOf(notice.querySelector('span')!),
+      border: getComputedStyle(notice).borderColor,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`layout of the warning, ${theme}`, async ({ page }) => {
     const logs: string[] = [];
@@ -59,35 +92,7 @@ for (const theme of ['light', 'dark'] as const) {
     await setTheme(page, theme);
     await openChain(page);
     await expect(warning(page)).toContainText(WARN);
-    const geometry = await page.evaluate(() => {
-      const empty = document.querySelector('[data-testid=contracts-empty]') as HTMLElement;
-      const notice = document
-        .querySelector('[data-testid=contracts-chain-conflicts]')!
-        .closest('.border') as HTMLElement;
-      const rectOf = (element: Element) => {
-        const bounds = element.getBoundingClientRect();
-
-        return {
-          x: Math.round(bounds.x),
-          y: Math.round(bounds.y),
-          width: Math.round(bounds.width),
-          height: Math.round(bounds.height),
-        };
-      };
-
-      const view = document.querySelector('[data-testid=contracts-view]')!;
-
-      return {
-        view: rectOf(view),
-        empty: rectOf(empty),
-        text: rectOf(empty.querySelector('p')!),
-        notice: rectOf(notice),
-        buttons: [...notice.querySelectorAll('button')].map(rectOf),
-        span: rectOf(notice.querySelector('span')!),
-        border: getComputedStyle(notice).borderColor,
-        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      };
-    });
+    const geometry = await measureWarning(page);
 
     // Under the explanation, a sibling of the empty block, over its whole width, no horizontal overflow.
     expect(geometry.notice.y).toBeGreaterThanOrEqual(geometry.empty.y + geometry.empty.height);

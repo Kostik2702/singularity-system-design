@@ -1,6 +1,5 @@
-// SSD-875: когда код вида контрактов уже загружен, вид меняется в самом нажатии. Сценарии S-1…S-3, S-5…S-7, S-9 тикета
-// в настоящем браузере; ожидания из FR-1…FR-3. S-4 и счёт вызовов S-5 — юнит-уровень, в этом файле их нет. «В самом нажатии» = в первой же задаче после события click: сообщение
-// MessageChannel, отправленное перехватом click, обрабатывается раньше всего, что приложение отложило из обработчика.
+// "In the press itself" is the first task after the click: a MessageChannel message sent by a click interceptor is
+// handled before anything the app has put off from its handler.
 import { expect, test, type Page } from '@playwright/test';
 import { blockOf, box, editor, rows, saved } from '@tests/fixtures/contracts/two-files';
 import { byTestId } from '@tests/e2e/editor/support';
@@ -35,15 +34,22 @@ function status(page: Page) {
   return page.locator('[data-testid=frame-status]:visible');
 }
 
-type State = { view: boolean; sheetHidden: boolean };
+interface SheetPresence {
+  isShownAtOnce: boolean;
+  isShownLater: boolean;
+}
 
-/** Что в документе в первой задаче после следующего события click. */
+interface ShownState {
+  hasView: boolean;
+  isSheetHidden: boolean;
+}
+
+/** What the document holds in the first task after the next click. */
 async function armFirstTask(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const testWindow = window as unknown as { __first?: Promise<State> };
+    const testWindow = window as unknown as { __first?: Promise<ShownState> };
 
-    type State = { view: boolean; sheetHidden: boolean };
-    testWindow.__first = new Promise<State>((resolve) => {
+    testWindow.__first = new Promise<ShownState>((resolve) => {
       document.addEventListener(
         'click',
         () => {
@@ -53,8 +59,8 @@ async function armFirstTask(page: Page): Promise<void> {
             const canvas = document.querySelector('[data-testid=canvas]');
 
             resolve({
-              view: document.querySelector('[data-testid=contracts-view]') !== null,
-              sheetHidden: canvas !== null && canvas.closest('[hidden]') !== null,
+              hasView: document.querySelector('[data-testid=contracts-view]') !== null,
+              isSheetHidden: canvas !== null && canvas.closest('[hidden]') !== null,
             });
           };
 
@@ -67,12 +73,11 @@ async function armFirstTask(page: Page): Promise<void> {
 }
 
 function firstTask(page: Page) {
-  return page.evaluate(() => (window as unknown as { __first: Promise<State> }).__first);
+  return page.evaluate(() => (window as unknown as { __first: Promise<ShownState> }).__first);
 }
 
-const SHOWN: State = { view: true, sheetHidden: true };
+const SHOWN: ShownState = { hasView: true, isSheetHidden: true };
 
-/** Вход мышью с проверкой первой задачи. */
 async function instantClick(page: Page): Promise<void> {
   await armFirstTask(page);
   await getEntry(page).click();
@@ -91,7 +96,7 @@ async function reads(page: Page, contractsPath: string) {
   ).length;
 }
 
-/** Правка контракта, после которой документ удержан шагом истории. */
+/** Leaves the document held by a history step. */
 async function editDetail(page: Page, id: string, edge = EDGE): Promise<void> {
   await row(page, id, edge).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -110,7 +115,7 @@ async function openAuth(page: Page) {
   return world;
 }
 
-/** Первый вход и возврат: код вида после этого загружен. */
+/** After this the code of the view is loaded. */
 async function enterAndReturn(page: Page): Promise<void> {
   await getEntry(page).click();
   await expect(row(page, 'c1')).toBeFocused();
@@ -186,7 +191,7 @@ test('S-1 повторный вход в цепочку e_oq и e_qb, докум
   await expect(status(page)).toHaveText(first);
 });
 
-/** Вторая схема с одним контрактом: того же проекта или другого, без перезагрузки страницы. */
+/** No page reload, so the loaded code stays. */
 async function otherSchema(page: Page, where: 'схема' | 'проект'): Promise<string> {
   const world: World = {
     ...AUTH_WORLD,
@@ -335,7 +340,7 @@ for (const count of [2, 0] as const) {
     await getEntry(page).click();
     await expect(first).toBeFocused();
     await toSheet(page);
-    // первый повтор без паузы: keydown, keydown подряд
+    // the first repeat without a pause: keydown right after keydown
     await page.keyboard.down('Enter');
     await page.keyboard.down('Enter');
 
@@ -416,7 +421,7 @@ test('S-9 повторный вход: скрытый лист снят чере
   await openAuth(page);
   await enterAndReturn(page);
   await page.evaluate(() => {
-    const testWindow = window as unknown as { __sheet?: Promise<{ now: boolean; later: boolean }> };
+    const testWindow = window as unknown as { __sheet?: Promise<SheetPresence> };
     const canvas = () => document.querySelector('[data-testid=canvas]') !== null;
     const task = () =>
       new Promise<void>((done) => {
@@ -427,29 +432,29 @@ test('S-9 повторный вход: скрытый лист снят чере
       });
 
     testWindow.__sheet = new Promise((resolve) => {
-      const seen = new MutationObserver(() => {
+      const observer = new MutationObserver(() => {
         if (document.querySelector('[data-testid=contracts-view]') === null) {
           return;
         }
 
-        seen.disconnect();
-        const now = canvas();
+        observer.disconnect();
+        const isShownAtOnce = canvas();
 
         requestAnimationFrame(() =>
           setTimeout(async () => {
             await task();
             await task();
-            resolve({ now, later: canvas() });
+            resolve({ isShownAtOnce, isShownLater: canvas() });
           }, 0),
         );
       });
 
-      seen.observe(document.body, { childList: true, subtree: true });
+      observer.observe(document.body, { childList: true, subtree: true });
     });
   });
   await getEntry(page).click();
   expect(
     await page.evaluate(() => (window as unknown as { __sheet: Promise<unknown> }).__sheet),
-  ).toEqual({ now: true, later: false });
+  ).toEqual({ isShownAtOnce: true, isShownLater: false });
   await expect(byTestId(page, 'contracts-view')).toBeVisible();
 });

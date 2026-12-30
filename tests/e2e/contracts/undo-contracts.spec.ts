@@ -1,6 +1,5 @@
-// SSD-479 CT-T6, группа «отмена»: US-14 — S-14.1…S-14.6 (FR-83…FR-87). Результат правки читается из файла
-// контрактов на «диске» хранилища после автосохранения (по умолчанию включено), доступность отмены — по кнопке
-// верхней панели и её подсказке (ux.md §5), без внутренностей компонентов.
+// Results are read from the contracts file on disk after autosave. See docs/code/testing.md, "tests/e2e/contracts:
+// undo".
 import { expect, test, type Page } from '@playwright/test';
 import { nodeByName, takeSnapshot, byTestId } from '@tests/e2e/editor/support';
 import {
@@ -18,22 +17,17 @@ import {
   type ContractsFile,
   type UnknownRecord,
 } from '@tests/fixtures/contracts/two-files';
-import { enterContracts, openWorld, selectEdge } from './support/world';
+import { enterContracts, openWorld, selectEdge, visibleUndoButton } from './support/world';
 
 test.use({ locale: 'en-US' });
 
 const UNDO_ELSEWHERE = 'The next undo step is on the schema. Go back to the schema to undo it';
 
-// видимая кнопка: лист со своей верхней панелью может оставаться в DOM скрытым
-function undoButton(page: Page) {
-  return page.locator('[data-testid=btn-undo]:visible');
-}
-
 function token(contractsFile: ContractsFile): UnknownRecord | undefined {
   return contractsFile.edges.e_web_auth?.find((contract) => contract.id === 'c_token');
 }
 
-/** Равенство значений без учёта порядка ключей (файл пишет сериализатор приложения, предыстория — тест). */
+/** key order is ignored: the file is written by the app serializer, the earlier state by the test */
 function norm(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(norm);
@@ -50,7 +44,7 @@ function norm(value: unknown): unknown {
   );
 }
 
-function same(left: unknown, right: unknown) {
+function isSame(left: unknown, right: unknown) {
   return JSON.stringify(norm(left)) === JSON.stringify(norm(right));
 }
 
@@ -66,7 +60,7 @@ async function openTokenDetail(page: Page): Promise<string> {
   return contractsPath;
 }
 
-/** Действия S-14.1: каждое — ровно один шаг истории. Ожидаемое «после» записано руками из примера сценария. */
+/** Each action is exactly one history step; the expected result is written by hand. */
 const ACTIONS: [string, (page: Page) => Promise<void>, (contract: UnknownRecord) => boolean][] = [
   [
     'добавляет поле в тело запроса',
@@ -144,7 +138,7 @@ test.describe('S-14.1 каждая правка — один шаг', () => {
   for (const [label, act, isAfter] of ACTIONS) {
     test(`S-14.1 ${label}: одна отмена — как до, один повтор — как после`, async ({ page }) => {
       const contractsPath = await openTokenDetail(page);
-      const before: UnknownRecord = TOKEN; // предыстория: контракт в файле до действия
+      const before: UnknownRecord = TOKEN; // the contract in the file before the action
 
       await act(page);
       const after = token(
@@ -153,17 +147,17 @@ test.describe('S-14.1 каждая правка — один шаг', () => {
         ),
       )!;
 
-      expect(same(after, before)).toBe(false);
+      expect(isSame(after, before)).toBe(false);
       await blurField(page);
       await page.keyboard.press(UNDO);
       await contractsOnDisk(page, contractsPath, (contractsFile) =>
-        same(token(contractsFile), before),
+        isSame(token(contractsFile), before),
       );
       await page.keyboard.press(REDO);
       await contractsOnDisk(page, contractsPath, (contractsFile) =>
-        same(token(contractsFile), after),
+        isSame(token(contractsFile), after),
       );
-      // негатив: соседняя связь файла не получила контрактов
+      // negative: the neighbouring link of the file got no contracts
       const contractsFile = await contractsOnDisk(page, contractsPath, () => true);
 
       expect(contractsFile.edges.e_auth_bill ?? []).toHaveLength(0);
@@ -180,18 +174,18 @@ test('S-14.2 отмена шага вне выборки недоступна в
 
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  await expect(undoButton(page)).toHaveAttribute('aria-disabled', 'true');
-  await expect(undoButton(page)).toHaveAccessibleDescription(UNDO_ELSEWHERE);
+  await expect(visibleUndoButton(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(visibleUndoButton(page)).toHaveAccessibleDescription(UNDO_ELSEWHERE);
   await blurField(page);
   await page.keyboard.press(UNDO);
-  await undoButton(page).click({ force: true });
+  await visibleUndoButton(page).click({ force: true });
   await page.getByRole('button', { name: 'Back to schema' }).click();
   await expect(byTestId(page, 'canvas')).toBeVisible();
   expect((await takeSnapshot(page)).nodes.find((node) => node.id === 'n_web')).toEqual(moved);
-  // контроль: шаг есть и отменяется в виде схемы — узел возвращается
-  await expect(undoButton(page)).toBeEnabled();
-  await expect(undoButton(page)).not.toHaveAttribute('aria-disabled', 'true');
-  await undoButton(page).click();
+  // control: the step exists and is undone in the schema view, the node returns
+  await expect(visibleUndoButton(page)).toBeEnabled();
+  await expect(visibleUndoButton(page)).not.toHaveAttribute('aria-disabled', 'true');
+  await visibleUndoButton(page).click();
   await expect
     .poll(async () => (await takeSnapshot(page)).nodes.find((node) => node.id === 'n_web')!.y)
     .toBeLessThan(moved.y - 100);
@@ -207,15 +201,15 @@ test('S-14.3 отмена удаления контракта в виде схе
   await expect(rows(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to schema' }).click();
   await expect(byTestId(page, 'contracts-entry')).not.toHaveText(/Contracts\s*1$/);
-  await undoButton(page).click();
+  await visibleUndoButton(page).click();
   await expect(byTestId(page, 'contracts-entry')).toHaveText(/Contracts\s*1$/);
-  // FR-85: сообщение доступно диктору — текст внутри живой области
+  // a screen reader gets the message only from inside a live region
   await expect(
     page
       .locator('[aria-live], [role=status]')
       .filter({ hasText: 'Undone: contracts edit Web App → Auth Service' }),
   ).not.toHaveCount(0);
-  // повтор — «Redone: …» и контракта снова нет
+  // redo gives "Redone: …" and the contract is gone again
   await byTestId(page, 'btn-redo').click();
   await expect(
     page
@@ -231,15 +225,15 @@ test('S-14.4 шаг другой связи не отменяется из эт�
   await enterContracts(page);
   await page.getByRole('button', { name: 'Add contract' }).click();
   await expect(editor(page)).toBeVisible();
-  // контроль: в своей выборке шаг отменяем — кнопка без подсказки «на схеме»
-  await expect(undoButton(page)).toBeEnabled();
-  await expect(undoButton(page)).not.toHaveAttribute('aria-disabled', 'true');
+  // control: in its own selection the step can be undone, the button has no hint about the schema
+  await expect(visibleUndoButton(page)).toBeEnabled();
+  await expect(visibleUndoButton(page)).not.toHaveAttribute('aria-disabled', 'true');
   await page.getByRole('button', { name: 'Back to list' }).click();
   await page.getByRole('button', { name: 'Back to schema' }).click();
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  await expect(undoButton(page)).toHaveAttribute('aria-disabled', 'true');
-  await expect(undoButton(page)).toHaveAccessibleDescription(UNDO_ELSEWHERE);
+  await expect(visibleUndoButton(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(visibleUndoButton(page)).toHaveAccessibleDescription(UNDO_ELSEWHERE);
   await expect(rows(page)).toHaveCount(1);
 });
 
@@ -247,20 +241,20 @@ test('S-14.5 навигация не пишет историю: вход, дет
   page,
 }) => {
   await openWorld(page, tokenWorld());
-  await expect(undoButton(page)).toBeDisabled();
+  await expect(visibleUndoButton(page)).toBeDisabled();
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  await expect(undoButton(page)).toBeDisabled();
+  await expect(visibleUndoButton(page)).toBeDisabled();
   await rows(page).first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(editor(page)).toHaveCount(0);
-  await expect(undoButton(page)).toBeDisabled();
+  await expect(visibleUndoButton(page)).toBeDisabled();
   await page.getByRole('button', { name: 'Back to list' }).click();
   await page.getByRole('button', { name: 'Back to schema' }).click();
   await expect(byTestId(page, 'canvas')).toBeVisible();
-  await expect(undoButton(page)).toBeDisabled();
+  await expect(visibleUndoButton(page)).toBeDisabled();
   await expect(byTestId(page, 'btn-redo')).toBeDisabled();
 });
 

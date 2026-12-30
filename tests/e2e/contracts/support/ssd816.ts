@@ -1,4 +1,3 @@
-// SSD-816: помощники проверок чтения адресов и многострочного описания поля.
 import { expect, type Locator, type Page } from '@playwright/test';
 import {
   box,
@@ -12,23 +11,33 @@ import { enterContracts, http, openWorld, selectEdge } from './world';
 
 export const EDGE = 'e_web_auth';
 
-/** Контракт HTTP, у которого в теле запроса поля `p1`, `p2`, … с описаниями `texts`. */
+interface BodyField {
+  id: string;
+  name: string;
+  type: string;
+  description?: string;
+}
+
+function bodyField(description: string | undefined, i: number): BodyField {
+  const field: BodyField = { id: `p${i + 1}`, name: `f${i + 1}`, type: 'string' };
+
+  if (description !== undefined) {
+    field.description = description;
+  }
+
+  return field;
+}
+
 export function bodyOf(texts: (string | undefined)[]): UnknownRecord {
   return http('c1', {
     title: 'Login',
     description: 'about',
     example: '{"a": 1}',
-    body: texts.map((description, i) => ({
-      id: `p${i + 1}`,
-      name: `f${i + 1}`,
-      type: 'string',
-      ...(description === undefined ? {} : { description }),
-    })),
+    body: texts.map(bodyField),
     responses: [{ id: 'r200', status: 200, description: 'ok' }],
   });
 }
 
-/** Первый контракт связи Web App → Auth Service открыт в правке. */
 export async function openEdit(
   page: Page,
   contract: UnknownRecord,
@@ -53,7 +62,7 @@ export async function editFirst(page: Page): Promise<void> {
   await expect(editor(page)).toBeVisible();
 }
 
-/** Строка блока полей по месту (с нуля) и её описание. */
+/** `i` counts from 0 */
 export function fieldRow(page: Page, i: number, block = 'body'): Locator {
   return editor(page).locator(`[data-block="${block}"] tbody tr`).nth(i);
 }
@@ -64,7 +73,7 @@ export function descriptionAt(page: Page, i: number, block = 'body'): Locator {
 
 export interface Fit {
   height: number;
-  /** Сколько нужно тексту: вторая, независимая мерка - пустое по высоте поле той же ширины. */
+  /** a second, independent measure: a field of the same width with no height of its own */
   need: number;
   hiddenY: number;
   hiddenX: number;
@@ -99,7 +108,7 @@ export function fitOf(field: Locator): Promise<Fit> {
   });
 }
 
-/** Текст виден целиком, лишнего места нет, ручки размера и прокрутки нет. */
+/** no hidden text, no spare room, no resize handle and no inner scroll */
 export async function expectFits(field: Locator, what: string): Promise<Fit> {
   const fit = await fitOf(field);
 
@@ -112,7 +121,7 @@ export async function expectFits(field: Locator, what: string): Promise<Fit> {
   return fit;
 }
 
-/** Прокрутка вбок: страница и всё, что прокручивается внутри вида контрактов. */
+/** the page and everything that scrolls sideways inside the contracts view */
 export function sideways(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = [];

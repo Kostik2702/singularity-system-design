@@ -1,11 +1,17 @@
 /// <reference lib="dom" />
-// SSD-928 (тестер): рамка фокуса строки списка контрактов видна со всех четырёх сторон. Сценарии S-1, S-2, S-3 (строка
-// под нажатой кнопкой мыши), S-4. Рамка ищется по точкам снимка: класс в `className` есть и тогда, когда он проигрывает
-// другому, а рамка срезана. Ожидания: 2 px и просвет 1 px из FR-1 и S-4; места - от краёв самого элемента на странице,
-// поэтому шрифт системы на них не влияет.
+// The ring is looked for in screenshot points: the class stays in `className` even when it loses and the ring is cut
+// off.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
-import { clickEdge, enterContracts, http, openWorld, setTheme, type World } from './support/world';
+import {
+  clickEdge,
+  colorOf,
+  enterContracts,
+  http,
+  openWorld,
+  setTheme,
+  type World,
+} from './support/world';
 
 const SCALE = 4;
 
@@ -53,32 +59,46 @@ const WORLD: World = {
 
 type Theme = 'dark' | 'light';
 
+interface SheetMode {
+  isForced?: boolean;
+}
+
 function rows(page: Page): Locator {
   return page.locator('[data-row-key]');
 }
 
-async function openSheet(page: Page, theme: Theme, forced = false): Promise<void> {
+async function openSheet(
+  page: Page,
+  theme: Theme,
+  { isForced = false }: SheetMode = {},
+): Promise<void> {
   await openWorld(page, WORLD, { viewport: { width: 1440, height: 900 } });
   await setTheme(page, theme);
 
-  if (forced) {
+  if (isForced) {
     await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
   }
 }
 
-async function openList(page: Page, theme: Theme, forced = false): Promise<void> {
-  await openSheet(page, theme, forced);
+async function openList(
+  page: Page,
+  theme: Theme,
+  { isForced = false }: SheetMode = {},
+): Promise<void> {
+  await openSheet(page, theme, { isForced });
   await clickEdge(page, 'eh');
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(12);
 }
 
-/** Нажимает `key`, пока фокус не встанет на `target`: фокус приходит с клавиатуры, как у пользователя. */
+/** Focus has to arrive from the keyboard, as it does for a user. */
 async function tabTo(page: Page, target: Locator, key: 'Tab' | 'Shift+Tab' = 'Tab') {
   for (let i = 0; i < 120; i++) {
     await page.keyboard.press(key);
 
-    if (await target.evaluate((element) => element === document.activeElement)) {
+    const isFocused = await target.evaluate((element) => element === document.activeElement);
+
+    if (isFocused) {
       return;
     }
   }
@@ -86,7 +106,7 @@ async function tabTo(page: Page, target: Locator, key: 'Tab' | 'Shift+Tab' = 'Ta
   throw new Error(`${key}: фокус не дошёл до элемента`);
 }
 
-/** Место элемента, когда оно перестало меняться (невиденные строки получают высоту при прокрутке). */
+/** Rows not yet seen get their height while scrolling. */
 async function settled(target: Locator) {
   return target.evaluate(async (element) => {
     let last = '';
@@ -111,35 +131,20 @@ async function settled(target: Locator) {
   });
 }
 
-/** Цвет `css` на этой странице: `rgb(...)`; системные цвета берутся как есть, без подмены режимом. */
-function colorOf(page: Page, css: string): Promise<string> {
-  return page.evaluate((css) => {
-    const probe = document.createElement('i');
-
-    probe.style.cssText = `forced-color-adjust:none;background-color:${css}`;
-    document.body.append(probe);
-    const got = getComputedStyle(probe).backgroundColor;
-
-    probe.remove();
-
-    return got;
-  }, css);
-}
-
 interface Side {
-  /** Цвет посередине линии рамки, если он один на всей стороне. */
+  /** the colour at the middle of the ring line, when the whole side has one */
   color: string;
-  /** Доля точек стороны, где линия идёт на всю толщину 2 px этим цветом. */
+  /** share of side points where the line has its full 2 px in this colour */
   solid: number;
-  /** Доля точек стороны, где линия не толще: сразу за обоими её краями другой цвет. */
+  /** share of side points where the line is no thicker: another colour right past both of its edges */
   thin: number;
-  /** Самый частый цвет на 3 px внутри от края элемента. */
+  /** the most frequent colour 3 px inside the element */
   inside: string;
 }
 
 /**
- * Четыре стороны рамки 2 px, наружный край которой отстоит от края элемента на `at` px внутрь (снаружи - минус).
- * Скруглённые углы не в счёт; у каждого края линии пропускается одна точка снимка: она бывает сглаженной.
+ * `at` is how far inside the element edge the outer edge of the ring is, negative outside. One screenshot point at each
+ * edge of the line is skipped, as it may be antialiased.
  */
 async function ring(page: Page, element: Locator, at: number): Promise<Side[]> {
   const box = await settled(element);
@@ -168,7 +173,10 @@ async function ring(page: Page, element: Locator, at: number): Promise<Side[]> {
       const point = (x: number, y: number): string => {
         const [i, row] = [Math.floor(x * scale), Math.floor(y * scale)];
 
-        if (i < 0 || row < 0 || i >= width || row >= height) {
+        const isBefore = i < 0 || row < 0;
+        const isPast = i >= width || row >= height;
+
+        if (isBefore || isPast) {
           return 'за краем снимка';
         }
 
@@ -189,7 +197,7 @@ async function ring(page: Page, element: Locator, at: number): Promise<Side[]> {
 
       const px = 1 / scale;
       const inset = box.radius + 4;
-      /** `depth` - расстояние от края внутрь, `offset` - вдоль стороны. */
+      /** `depth` goes from the edge inwards, `offset` along the side */
       const sides: [number, (offset: number, depth: number) => string][] = [
         [box.width, (offset, depth) => point(left + offset, top + depth)],
         [box.height, (offset, depth) => point(left + box.width - depth, top + offset)],
@@ -212,7 +220,8 @@ async function ring(page: Page, element: Locator, at: number): Promise<Side[]> {
         }
 
         const part = (ok: (offset: number) => boolean) => along.filter(ok).length / along.length;
-        // браузер рисует край на целом пикселе, а место элемента бывает дробным: сдвиг до половины пикселя
+        // the browser draws an edge on a whole pixel while the element may sit on a fraction: a shift of up to half a
+        // pixel
         const shifted = [0, 1, -1, 2, -2].map((shift) => {
           const by = shift * px;
           const beyond = [at - 1.5 * px + by, at + 2 + 1.5 * px + by];
@@ -234,8 +243,14 @@ async function ring(page: Page, element: Locator, at: number): Promise<Side[]> {
   );
 }
 
-/** Рамка 2 px одного цвета `color` со всех сторон; `at` как в `ring`. */
-async function expectRing(page: Page, element: Locator, name: string, color: string, at = 0) {
+interface Ring {
+  name: string;
+  color: string;
+  at?: number;
+}
+
+/** `at` as in `ring` */
+async function expectRing(page: Page, element: Locator, { name, color, at = 0 }: Ring) {
   const got = await ring(page, element, at);
 
   expect(
@@ -261,39 +276,39 @@ for (const theme of ['dark', 'light'] as const) {
 
     if (theme === 'dark') {
       await tabTo(page, rows(page).first());
-      await expectRing(page, rows(page).first(), 'первая', color);
+      await expectRing(page, rows(page).first(), { name: 'первая', color });
     }
 
     const middle = rows(page).nth(5);
 
     await tabTo(page, middle);
-    const [rest] = await expectRing(page, middle, 'средняя', color);
+    const [rest] = await expectRing(page, middle, { name: 'средняя', color });
 
     await middle.hover({ position: { x: 60, y: 20 } });
-    const [hovered] = await expectRing(page, middle, 'средняя под указателем', color);
+    const [hovered] = await expectRing(page, middle, { name: 'средняя под указателем', color });
 
-    // контроль: указатель и правда меняет фон строки
+    // control: the pointer really does change the row background
     expect(hovered!.inside).not.toBe(rest!.inside);
 
     if (theme === 'dark') {
       await page.mouse.move(0, 0);
       await tabTo(page, rows(page).last());
-      await expectRing(page, rows(page).last(), 'последняя', color);
+      await expectRing(page, rows(page).last(), { name: 'последняя', color });
     }
   });
 
   test(`S-1 рамка строки в forced-colors, палитра ${theme}`, async ({ page }) => {
-    await openList(page, theme, true);
+    await openList(page, theme, { isForced: true });
     const middle = rows(page).nth(5);
 
     await tabTo(page, middle);
     const [top] = await ring(page, middle, 0);
-    // режим действует в самом снимке: фон строки и цвет рамки системные
+    // the mode works in the screenshot itself: the row background and the ring colour are system ones
     const system = await Promise.all(['Canvas', 'ButtonFace'].map((name) => colorOf(page, name)));
 
     expect(system).toContain(top!.inside);
     expect(top!.color, 'цвет рамки задаёт система, а не тема').not.toBe(await accent(page));
-    await expectRing(page, middle, 'средняя', top!.color);
+    await expectRing(page, middle, { name: 'средняя', color: top!.color });
   });
 }
 
@@ -304,7 +319,7 @@ test('S-2 рамка строки после возврата из контра�
   await expect(byTestId(page, 'contract-detail')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(rows(page).nth(5)).toBeFocused();
-  await expectRing(page, rows(page).nth(5), 'после Esc', await accent(page));
+  await expectRing(page, rows(page).nth(5), { name: 'после Esc', color: await accent(page) });
 });
 
 test('S-2 рамка строки в цепочке через очередь, она только для чтения', async ({ page }) => {
@@ -315,7 +330,7 @@ test('S-2 рамка строки в цепочке через очередь, �
   await expect(rows(page).first()).toBeVisible();
   await expect(byTestId(page, 'row-actions')).toHaveCount(0);
   await tabTo(page, rows(page).first());
-  await expectRing(page, rows(page).first(), 'цепочка', await accent(page));
+  await expectRing(page, rows(page).first(), { name: 'цепочка', color: await accent(page) });
 });
 
 test('S-2 ход назад Shift+Tab по прокрученному списку: рамка каждой строки видна', async ({
@@ -342,7 +357,7 @@ test('S-2 ход назад Shift+Tab по прокрученному списк
 
   for (let i = 10; i >= 0; i--) {
     await tabTo(page, rows(page).nth(i), 'Shift+Tab');
-    await expectRing(page, rows(page).nth(i), `вверх, строка ${i}`, color);
+    await expectRing(page, rows(page).nth(i), { name: `вверх, строка ${i}`, color });
   }
 
   expect(await scrolled()).toBeLessThan(end);
@@ -358,18 +373,18 @@ test('S-3 у строки, на которой держат кнопку мыш�
   await expect(row).toBeFocused();
 
   for (const side of await ring(page, row, 0)) {
-    // сплошной фон от края внутрь, цвета фокуса нет
+    // a solid background from the edge inwards, without the focus colour
     expect(side.color).toBe(side.inside);
     expect(side.color).not.toBe(color);
     expect(side.solid).toBe(1);
   }
 
-  // контроль: с клавиатуры та же выборка находит рамку на той же строке
+  // control: from the keyboard the same sampling finds the ring on the same row
   await page.mouse.move(0, 0);
   await page.mouse.up();
   await tabTo(page, rows(page).nth(3));
   await tabTo(page, row, 'Shift+Tab');
-  await expectRing(page, row, 'та же строка с клавиатуры', color);
+  await expectRing(page, row, { name: 'та же строка с клавиатуры', color });
 });
 
 test('S-4 рамка кнопок строки, списка схем и связи узла снаружи, просвет 1 px', async ({
@@ -382,11 +397,11 @@ test('S-4 рамка кнопок строки, списка схем и свя�
   const edge = byTestId(page, 'inspector-edge-row').first();
 
   await tabTo(page, edge);
-  await expectRing(page, edge, 'связь узла', color, -3);
+  await expectRing(page, edge, { name: 'связь узла', color, at: -3 });
   const schema = page.locator('button[aria-current="true"]').first();
 
   await tabTo(page, schema, 'Shift+Tab');
-  await expectRing(page, schema, 'строка списка схем', color, -3);
+  await expectRing(page, schema, { name: 'строка списка схем', color, at: -3 });
 
   await clickEdge(page, 'eh');
   await enterContracts(page);
@@ -394,9 +409,9 @@ test('S-4 рамка кнопок строки, списка схем и свя�
   const buttons = item.getByTestId('row-actions').getByRole('button');
 
   await tabTo(page, buttons.first());
-  await expectRing(page, buttons.first(), 'первая кнопка строки', color, -3);
+  await expectRing(page, buttons.first(), { name: 'первая кнопка строки', color, at: -3 });
   await tabTo(page, buttons.last());
-  await expectRing(page, buttons.last(), 'последняя кнопка строки', color, -3);
+  await expectRing(page, buttons.last(), { name: 'последняя кнопка строки', color, at: -3 });
   expect(await item.evaluate((listItem) => getComputedStyle(listItem).contentVisibility)).toBe(
     'auto',
   );

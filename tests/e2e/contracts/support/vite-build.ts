@@ -1,13 +1,12 @@
-// SSD-810: `vite build` для спек НФТ, пережидающий чужую сборку. Vite отказывает во второй сборке одного проекта
-// («Found another Vite build process», замок по корню, конфигу и режиму): соседний воркер, `npm run check:size` или
-// сборка из соседнего терминала. Такой отказ пережидается не дольше WAIT_MS, любой другой — ошибка сразу.
+// Vite refuses a second build of one project (a lock on root, config and mode): another worker, check:size or a
+// terminal. Only that refusal is waited out, up to WAIT_MS.
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 const BUSY = 'Found another Vite build process';
 const WAIT_MS = 180_000;
 
-/** Сборка дерева `source` в каталог `out`; stdout сборки (отчёт о размерах). */
+/** returns the stdout of the build, which holds the size report */
 export async function viteBuild(source: string, out: string): Promise<string> {
   const vite = join(source, 'node_modules', 'vite', 'bin', 'vite.js');
   const giveUpAt = Date.now() + WAIT_MS;

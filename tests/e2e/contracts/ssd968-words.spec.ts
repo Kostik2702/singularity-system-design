@@ -1,8 +1,5 @@
 /// <reference lib="dom" />
-// SSD-968 (tester): the words on the screen of the built application with a fake Tauri: the strip of the copy that
-// holds another schema's contracts, "Start over" over it, the panel of a foreign file, the three refusals of a taken
-// path (S-1, S-4, S-5, S-6). The texts are those of the requirement, typed here. With SHOTS=<dir> the screens are
-// saved for the eyes.
+// The texts are typed from the requirement, not read from the app. With SHOTS=<dir> the screens are saved for the eyes.
 import { expect, test, type Page } from '@playwright/test';
 import {
   APP_URL,
@@ -15,6 +12,7 @@ import {
 import { expectState, schemaItem, byTestId } from '@tests/e2e/save/support';
 import { LANGUAGES, say, type Language } from '@tests/editor/session-contracts/ssd968-texts';
 import { enterContracts, selectEdge } from './support/world';
+import { view } from './support/rows';
 
 const DIR = '/home/user/Documents/singularity-system-design/a-rather-long-folder-name-of-the-shop';
 const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
@@ -119,12 +117,16 @@ async function copy(page: Page) {
   return found[0]!;
 }
 
+interface Opened {
+  language: Language;
+  theme: 'light' | 'dark';
+  orders?: string;
+  extra?: Files;
+}
+
 async function open(
   page: Page,
-  language: Language,
-  theme: 'light' | 'dark',
-  orders = ORDERS,
-  extra: Files = {},
+  { language, theme, orders = ORDERS, extra = {} }: Opened,
 ): Promise<void> {
   await serveBuilt(page, built);
   await fakeTauri(page);
@@ -159,10 +161,6 @@ async function open(
   await enterContracts(page);
 }
 
-function view(page: Page) {
-  return byTestId(page, 'contracts-view');
-}
-
 async function addContract(page: Page, language: Language): Promise<void> {
   await view(page).getByRole('button', { name: TEXTS[language].add, exact: true }).first().click();
   await page.getByRole('textbox', { name: TEXTS[language].path, exact: true }).fill('/new');
@@ -178,7 +176,7 @@ function panelText(page: Page) {
   return byTestId(page, 'contracts-block-text');
 }
 
-/** «Начать заново» of the panel and of its question. */
+/** the button of the panel and then the one of its question */
 async function startOver(page: Page, language: Language, name: string): Promise<void> {
   await view(page).getByRole('button', { name: TEXTS[language].drop }).click();
   const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
@@ -190,7 +188,7 @@ async function startOver(page: Page, language: Language, name: string): Promise<
 for (const language of LANGUAGES) {
   for (const theme of ['light', 'dark'] as const) {
     test(`S-1 the strip after a write names the owner: ${language} ${theme}`, async ({ page }) => {
-      await open(page, language, theme, LONG);
+      await open(page, { language, theme, orders: LONG });
       await putOnDisk(page, PLACE, contracts('sch_o'));
       await addContract(page, language);
       await expectState(page, 'saved', 15_000);
@@ -210,7 +208,7 @@ for (const language of LANGUAGES) {
     test(`S-4, S-5 the panel of a foreign file and "Start over": ${language} ${theme}`, async ({
       page,
     }) => {
-      await open(page, language, theme, LONG, { [PLACE]: contracts('sch_o') });
+      await open(page, { language, theme, orders: LONG, extra: { [PLACE]: contracts('sch_o') } });
       await expect(panelText(page)).toBeVisible();
       expect(await panelText(page).locator('p').first().textContent()).toBe(
         say('contracts:blocked.foreign.text', language, { path: PLACE, owner: LONG.trim() }),
@@ -235,7 +233,7 @@ for (const language of LANGUAGES) {
     test(`S-5 the owner has no name, S-2 a file of nobody: ${language} ${theme}`, async ({
       page,
     }) => {
-      await open(page, language, theme, '  ', { [PLACE]: contracts('sch_o') });
+      await open(page, { language, theme, orders: '  ', extra: { [PLACE]: contracts('sch_o') } });
       await expect(panelText(page)).toBeVisible();
       expect(await panelText(page).locator('p').first().textContent()).toBe(
         say('contracts:blocked.foreign.textNoOwner', language, { path: PLACE }),
@@ -245,7 +243,7 @@ for (const language of LANGUAGES) {
     });
 
     test(`S-2 the strip about a file of nobody: ${language} ${theme}`, async ({ page }) => {
-      await open(page, language, theme);
+      await open(page, { language, theme });
       await putOnDisk(page, PLACE, 'not json');
       await addContract(page, language);
       await expectState(page, 'saved', 15_000);
@@ -264,7 +262,7 @@ for (const language of LANGUAGES) {
       ['errors.contractsPathConflictContracts', 'schemas/billing'],
     ] as const) {
       test(`S-6 ${variant}: ${language} ${theme}`, async ({ page }) => {
-        await open(page, language, theme);
+        await open(page, { language, theme });
         await addContract(page, language);
         await expectState(page, 'saved', 15_000);
         const before = (await files(page))[PLACE];
@@ -295,7 +293,7 @@ for (const language of LANGUAGES) {
     }
 
     test(`S-6 errors.contractsPathConflictNoOwner: ${language} ${theme}`, async ({ page }) => {
-      await open(page, language, theme, ORDERS, { [PLACE]: '{oops' });
+      await open(page, { language, theme, orders: ORDERS, extra: { [PLACE]: '{oops' } });
       await expect(panelText(page)).toBeVisible();
       await putOnDisk(page, at('b2.json'), sheet('sch_b', 'Billing'));
       await putOnDisk(

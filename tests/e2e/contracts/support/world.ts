@@ -1,12 +1,10 @@
-// SSD-478 CT-T5: помощники сквозных тестов контрактов (веб-сборка, ?storage=session).
-// Схема и файл контрактов подкладываются в хранилище приложения (тестовая ручка window.__SSD_TEST__.putFile, 7.7);
-// всё остальное — через интерфейс: роли и имена DOM из ux.md §5, а не внутренности компонентов.
+// The files are put into the storage of the app by its test handle; everything else goes through the roles and names of
+// docs/contracts/ux.md (5).
 import { expect, type Page } from '@playwright/test';
 import type { SsdTestHandle } from '@/common/types/app/platform';
 import { openEmptySheet, replaceEmptySheet, byTestId } from '@tests/e2e/editor/support';
 
-// Тип тестовой ручки хранилища — тот же SsdTestHandle, что объявляет src/app/platform.ts (только тип, SSD-479):
-// своё описание расходилось с ним и ломало typecheck (TS2717) при юнитах, видящих оба объявления.
+// the same type as the platform declares: a second description of the handle broke the typecheck
 declare global {
   interface Window {
     __SSD_TEST__?: SsdTestHandle;
@@ -25,15 +23,15 @@ export interface WorldEdge {
   type: string;
   from: string;
   to: string;
-  /** Число контрактов в индексе схемы (S); по умолчанию — число контрактов в `contracts[id]`. */
+  /** the count in the schema index; by default the number of `contracts[id]` */
   count?: number;
 }
 export interface World {
   nodes: WorldNode[];
   edges: WorldEdge[];
-  /** Контракты по связям: ровно то, что лежит в файле контрактов (C). `null` — файла нет. */
+  /** exactly what lies in the contracts file; null means there is no file */
   contracts?: Record<string, Record<string, unknown>[]> | null;
-  /** Сырой текст C вместо документа (повреждённый файл и т. п.). */
+  /** raw text of the file in place of a document, for a damaged one */
   rawContracts?: string;
 }
 
@@ -65,18 +63,31 @@ export const AUTH_WORLD: World = {
   },
 };
 
+interface SchemaEdgeRecord {
+  id: string;
+  type: string;
+  from: { node: string };
+  to: { node: string };
+  contractCount?: number;
+}
+
 export function schemaText(world: World): string {
   const nodes = world.nodes.map(({ id, type, name }) => ({ id, type, name }));
   const edges = world.edges.map((edge) => {
     const count = edge.count ?? world.contracts?.[edge.id]?.length ?? 0;
 
-    return {
+    const record: SchemaEdgeRecord = {
       id: edge.id,
       type: edge.type,
       from: { node: edge.from },
       to: { node: edge.to },
-      ...(count > 0 ? { contractCount: count } : {}),
     };
+
+    if (count > 0) {
+      record.contractCount = count;
+    }
+
+    return record;
   });
 
   return JSON.stringify({
@@ -95,7 +106,7 @@ export function schemaText(world: World): string {
   });
 }
 
-/** Путь файла схемы в хранилище приложения (из снимка sessionStorage). */
+/** read from the snapshot in sessionStorage */
 async function schemaPath(page: Page): Promise<string> {
   return page.evaluate(() => {
     const snap = JSON.parse(window.sessionStorage.getItem('ssd.web-storage.v1')!) as {
@@ -118,10 +129,7 @@ async function schemaPath(page: Page): Promise<string> {
   });
 }
 
-/**
- * Запись схемы в project.json получает название из её файла: в настоящем проекте они совпадают, а путь вида
- * «Контракты» называет схему по записи (SSD-872).
- */
+/** A real project has one name in both places, and the path of the contracts view names the schema by the record. */
 async function nameRecordAsFile(page: Page, schemaFilePath: string): Promise<void> {
   await page.evaluate((path) => {
     const key = 'ssd.web-storage.v1';
@@ -155,10 +163,7 @@ async function nameRecordAsFile(page: Page, schemaFilePath: string): Promise<voi
   }, schemaFilePath);
 }
 
-/**
- * Проект «Chat» с одной схемой из `world`, открытый в редакторе; файл контрактов положен рядом со схемой
- * после открытия (первый вход читает его, S-01.10). Лист схемы виден.
- */
+/** The contracts file is laid next to the schema after it was opened: the first entry reads it. */
 export async function openWorld(
   page: Page,
   world: World,
@@ -169,8 +174,7 @@ export async function openWorld(
     url: '/?storage=session',
     viewport: options.viewport,
   });
-  // Название в файле схемы и в записи project.json одно и то же: без `schemaName` файл берёт название записи
-  // (replaceEmptySheet подставляет его вместо отсутствующего), с ним название получают оба.
+  // without `schemaName` the file takes the name of the record, with it both get the given one
   const doc = JSON.parse(schemaText(world)) as { name?: string };
 
   doc.name = options.schemaName;
@@ -195,7 +199,6 @@ export async function openWorld(
   if (text !== undefined) {
     await page.evaluate(
       async ([path, body]) => {
-        // schemaId берётся из файла схемы: он равен id схемы, который заменил replaceEmptySheet
         const snapId = (JSON.parse(body!) as { schemaId: string }).schemaId;
 
         void snapId;
@@ -222,7 +225,27 @@ async function schemaId(page: Page, schemaFilePath: string): Promise<string> {
   }, schemaFilePath);
 }
 
-/** Выделяет связь на листе через строку «связи узла» панели свойств узла `from`. */
+/** through the row of the link in the node inspector */
+/** A sheet with a top bar of its own may stay hidden in the DOM. */
+export function visibleUndoButton(page: Page) {
+  return page.locator('[data-testid=btn-undo]:visible');
+}
+
+/** The computed form of a CSS colour, with system colours taken as they are. */
+export function colorOf(page: Page, css: string): Promise<string> {
+  return page.evaluate((css) => {
+    const probe = document.createElement('i');
+
+    probe.style.cssText = `forced-color-adjust:none;background-color:${css}`;
+    document.body.append(probe);
+    const got = getComputedStyle(probe).backgroundColor;
+
+    probe.remove();
+
+    return got;
+  }, css);
+}
+
 export async function selectEdge(page: Page, fromName: string, neighbour: string): Promise<void> {
   const node = byTestId(page, 'canvas-node').filter({ hasText: fromName }).first();
 
@@ -236,7 +259,7 @@ export async function enterContracts(page: Page): Promise<void> {
   await expect(byTestId(page, 'contracts-view')).toBeVisible();
 }
 
-/** Содержимое файла хранилища (текст) по пути; null — файла нет. */
+/** null means there is no file */
 export async function fileText(page: Page, path: string): Promise<string | null> {
   return page.evaluate((filePath) => {
     const snap = JSON.parse(
@@ -254,7 +277,7 @@ export async function fileText(page: Page, path: string): Promise<string | null>
   }, path);
 }
 
-/** Масштаб и сдвиг листа (transform области просмотра React Flow). */
+/** taken from the transform of the React Flow viewport */
 export async function viewOf(page: Page): Promise<{ x: number; y: number; zoom: number }> {
   return page.evaluate(() => {
     const element = document.querySelector('.react-flow__viewport') as HTMLElement | null;
@@ -275,7 +298,7 @@ export async function viewOf(page: Page): Promise<{ x: number; y: number; zoom: 
   });
 }
 
-/** Мир со всеми шестью типами связей и странностями файла (S-01.2…S-01.4): у каждой связи своя пара узлов, линии не накладываются. */
+/** every link has its own pair of nodes, so the lines do not overlap */
 const TYPE_KEYS = ['http', 'websocket', 'grpc', 'async', 'data', 'generic', 'soap'] as const;
 
 export const TYPES_WORLD: World = {
@@ -312,7 +335,7 @@ export const TYPES_WORLD: World = {
   contracts: null,
 };
 
-/** Выделяет связь по id прямо в сторе листа не получится (без src), поэтому — щелчком по ней на листе. */
+/** Tests do not reach into the store, so the edge is clicked on the sheet. */
 export async function clickEdge(
   page: Page,
   edgeId: string,
@@ -321,8 +344,8 @@ export async function clickEdge(
   const edge = page.locator(`[data-testid=canvas-edge][data-edge-id="${edgeId}"]`);
   const line = edge.locator('path').first();
 
-  // `force` пропускает ожидание неподвижности самого Playwright, а только что открытый лист ещё подгоняет вид:
-  // место, посчитанное до подгонки, после неё приходится на пустое поле (SSD-948). Ждём два кадра без сдвига.
+  // `force` skips Playwright's wait for stillness, while a freshly opened sheet still fits its view: a point computed
+  // before the fit lands on empty space. Wait for two frames without a shift.
   await line.evaluate(
     (path) =>
       new Promise<void>((done) => {
@@ -381,7 +404,7 @@ export const QUEUE_WORLD: World = {
   },
 };
 
-/** Явная тема через окно «Settings» (по умолчанию тема не светлая и не тёмная по настройке системы). */
+/** by default the theme follows the system setting */
 export async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('radio', { name: theme === 'dark' ? 'Dark' : 'Light', exact: true }).click();

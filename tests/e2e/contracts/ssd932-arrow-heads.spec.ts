@@ -1,12 +1,18 @@
 /// <reference lib="dom" />
-// SSD-932 (тестер): в режиме высокой контрастности (`forced-colors: active`) наконечник стрелки на схемах контрактов -
-// треугольник острием к получателю, того же цвета, что линия. Сценарии S-1, S-2, S-3. Форма и цвет берутся из точек
-// снимка, место и размер наконечника - из его размеров на странице, поэтому шрифт системы на них не влияет.
-// Режим эмулирует Chromium. `screenshot({ fullPage: true })` эмуляцию сбрасывает, поэтому снимается только область.
+// Shape and colour come from screenshot points, place and size from the page, so the system font does not matter.
+// `screenshot({ fullPage: true })` drops the emulation, so only the area is shot.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { item, openGallery } from '@tests/e2e/design-system/support';
 import { byTestId } from '@tests/e2e/editor/support';
-import { clickEdge, enterContracts, http, openWorld, setTheme, type World } from './support/world';
+import {
+  clickEdge,
+  colorOf,
+  enterContracts,
+  http,
+  openWorld,
+  setTheme,
+  type World,
+} from './support/world';
 
 const SCALE = 4;
 
@@ -88,22 +94,21 @@ async function openChain(page: Page, theme: Theme): Promise<Locator> {
 
 type End = 'left' | 'right';
 interface Head {
-  /** У какого конца линии стоит наконечник. */
   end: End;
-  /** Высота закрашенного столбца (доля высоты наконечника) у основания, в середине и ближе к острию, если острие к `end`. */
+  /** painted share of a column near the base, in the middle and near the tip, if the tip points to `end` */
   columns: [number, number, number];
-  /** Цвета точек внутри треугольника, без сглаженного края. */
+  /** points inside the triangle, without its antialiased edge */
   colors: string[];
 }
 interface Arrow {
   dashed: boolean;
-  /** Цвета закрашенных точек линии вдали от наконечников. */
+  /** painted points of the line, away from the heads */
   line: string[];
   background: string;
   heads: Head[];
 }
 
-/** Стрелки внутри `root` по порядку: линия - элемент нулевой высоты с рамкой сверху, наконечники - `::before` и `::after`. */
+/** A line is an element of zero height with a top border, its heads are ::before and ::after. */
 async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
   await root.scrollIntoViewIfNeeded();
   const found = await root.evaluate((element) =>
@@ -118,7 +123,7 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
           return [];
         }
 
-        // `border-box`: рамки, из которых нарисован наконечник, уже входят в размер
+        // `border-box`: the borders that draw the head are already counted in the size
         if (style.boxSizing !== 'border-box') {
           throw new Error(`box-sizing: ${style.boxSizing}`);
         }
@@ -198,7 +203,7 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
             return [...count.values()].sort((left, right) => right.counts - left.counts)[0]!.color;
           };
 
-          // фон: самый частый цвет вокруг линии вдали от наконечников
+          // the background is the most frequent colour around the line, away from the heads
           const middle = range(line.x + line.width * 0.3, line.x + line.width * 0.7);
           const background = common(
             middle.flatMap((x) => range(line.y + 2, line.y + 5).map((y) => point(x, y))),
@@ -215,7 +220,7 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
               head.x + head.width / 2 > line.x + line.width / 2
                 ? ('right' as const)
                 : ('left' as const);
-            // `part` от основания (0) к острию (1)
+            // `part` goes from the base (0) to the tip (1)
             const at = (part: number) =>
               end === 'right' ? head.x + head.width * part : head.x + head.width * (1 - part);
             const column = (part: number) => {
@@ -244,7 +249,7 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
 
           return {
             dashed: line.dashed,
-            // у пунктира часть точек - фон и сглаженные концы штрихов
+            // some points of a dashed line are background and antialiased ends of dashes
             line: line.dashed ? [text(ink)] : [...new Set(strip.map(text))],
             background: text(background),
             heads,
@@ -258,27 +263,12 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
   return result;
 }
 
-function colorOf(page: Page, name: string): Promise<string> {
-  return page.evaluate((name) => {
-    const probe = document.createElement('i');
-
-    probe.style.cssText = `forced-color-adjust:none;background-color:${name}`;
-    document.body.append(probe);
-    const got = getComputedStyle(probe).backgroundColor;
-
-    probe.remove();
-
-    return got;
-  }, name);
+interface Expected {
+  name: string;
+  want: { ends: End[]; dashed: boolean }[];
 }
 
-/** Стрелки `root` - ровно `want` (концы с наконечниками и вид линии), каждый наконечник - треугольник цвета линии. */
-async function expectArrows(
-  page: Page,
-  root: Locator,
-  name: string,
-  want: { ends: End[]; dashed: boolean }[],
-): Promise<Arrow[]> {
+async function expectArrows(page: Page, root: Locator, { name, want }: Expected): Promise<Arrow[]> {
   const got = await arrows(page, root);
 
   expect(
@@ -288,7 +278,7 @@ async function expectArrows(
     })),
     `${name}: стрелки`,
   ).toEqual(want);
-  // режим действует в самом снимке: фон системный
+  // the mode works in the screenshot itself: the background is a system one
   const system = await Promise.all(['Canvas', 'ButtonFace'].map((one) => colorOf(page, one)));
 
   for (const [i, arrow] of got.entries()) {
@@ -300,8 +290,8 @@ async function expectArrows(
       const say = `${name}, стрелка ${i}, наконечник ${head.end}: столбцы ${head.columns.join(' / ')}`;
       const [base, middle, tip] = head.columns;
 
-      // треугольник в этих местах закрывает 7/8, 1/2 и 1/4 высоты, квадрат - всю. Самый конец острия не берётся:
-      // в полном виде через него идёт линия жизни того же цвета. Допуск - половина пикселя на привязку к точкам
+      // the triangle covers 7/8, 1/2 and 1/4 of the height here, a square all of it. The very tip is skipped, as the
+      // lifeline of the same colour runs through it in the full view. The tolerance is half a pixel.
       expect(Math.abs(base - 7 / 8), say).toBeLessThan(0.15);
       expect(Math.abs(middle - 1 / 2), say).toBeLessThan(0.15);
       expect(Math.abs(tip - 1 / 4), say).toBeLessThan(0.15);
@@ -320,27 +310,30 @@ const DASHED_LEFT = { ...LEFT, dashed: true };
 for (const theme of THEMES) {
   test(`S-1, S-3 HTTP: шапка, строка и контракт, палитра ${theme}`, async ({ page }) => {
     const row = await openHttp(page, theme);
-    // отправитель слева, получатель справа
+    // the sender on the left, the receiver on the right
     const cards = byTestId(page, 'contracts-sides').locator('[data-end]');
 
     expect(
       await cards.evaluateAll((all) => all.map((element) => element.getAttribute('data-end'))),
     ).toEqual(['a', 'b']);
-    await expectArrows(page, byTestId(page, 'contracts-sides'), 'шапка', [RIGHT]);
-    await expectArrows(page, row, 'строка', [RIGHT, LEFT]);
-    // в эмуляции цвет текста кнопки и окна один, в палитре пользователя они бывают разные
+    await expectArrows(page, byTestId(page, 'contracts-sides'), { name: 'шапка', want: [RIGHT] });
+    await expectArrows(page, row, { name: 'строка', want: [RIGHT, LEFT] });
+    // the emulation has one colour for button and window text, a user's palette may have two
     await page.addStyleTag({ content: '[data-row-key] { color: LinkText; }' });
     const link = await colorOf(page, 'LinkText');
-    const inRow = await expectArrows(page, row, 'строка другого цвета', [RIGHT, LEFT]);
+    const inRow = await expectArrows(page, row, {
+      name: 'строка другого цвета',
+      want: [RIGHT, LEFT],
+    });
 
     expect(inRow.map((arrow) => arrow.line[0])).toEqual([link, link]);
     await row.click();
     await expect(byTestId(page, 'contract-detail')).toBeVisible();
     await page.mouse.move(0, 0);
-    const inDetail = await expectArrows(page, byTestId(page, 'contract-detail'), 'контракт', [
-      RIGHT,
-      LEFT,
-    ]);
+    const inDetail = await expectArrows(page, byTestId(page, 'contract-detail'), {
+      name: 'контракт',
+      want: [RIGHT, LEFT],
+    });
 
     for (const arrow of inDetail) {
       expect(arrow.line[0]).not.toBe(link);
@@ -350,20 +343,21 @@ for (const theme of THEMES) {
   test(`S-1 цепочка через очередь: шапка и строка, палитра ${theme}`, async ({ page }) => {
     const row = await openChain(page, theme);
 
-    await expectArrows(page, row, 'строка', [DASHED_RIGHT, DASHED_RIGHT]);
-    await expectArrows(page, byTestId(page, 'contracts-sides'), 'шапка', [
-      DASHED_RIGHT,
-      DASHED_RIGHT,
-    ]);
+    await expectArrows(page, row, { name: 'строка', want: [DASHED_RIGHT, DASHED_RIGHT] });
+    await expectArrows(page, byTestId(page, 'contracts-sides'), {
+      name: 'шапка',
+      want: [DASHED_RIGHT, DASHED_RIGHT],
+    });
   });
 
   test(`S-2 WebSocket: у линии в шапке два наконечника, палитра ${theme}`, async ({ page }) => {
     await openSheet(page, theme);
     await clickEdge(page, 'ew');
     await enterContracts(page);
-    await expectArrows(page, byTestId(page, 'contracts-sides'), 'шапка', [
-      { ends: ['left', 'right'], dashed: false },
-    ]);
+    await expectArrows(page, byTestId(page, 'contracts-sides'), {
+      name: 'шапка',
+      want: [{ ends: ['left', 'right'], dashed: false }],
+    });
   });
 
   test(`S-1 галерея, полный вид и строка: пунктир влево, палитра ${theme}`, async ({ page }) => {
@@ -371,7 +365,10 @@ for (const theme of THEMES) {
     await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
 
     for (const name of ['full / 2 дорожки', 'compact']) {
-      await expectArrows(page, item(page, `Sequence / ${name}`), name, [RIGHT, LEFT, DASHED_LEFT]);
+      await expectArrows(page, item(page, `Sequence / ${name}`), {
+        name,
+        want: [RIGHT, LEFT, DASHED_LEFT],
+      });
     }
   });
 }

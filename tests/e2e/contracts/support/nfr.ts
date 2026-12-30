@@ -1,7 +1,4 @@
-// SSD-608 (CT-T7a): помощники замеров НФТ контрактов для nfr-*.spec.ts (SSD-609 — время, SSD-610 — память, ленивость,
-// бандл, экспорт). Методика — architecture.md §5.3; калибровка и медианы — общие с PERF500
-// (tests/fixtures/performance/measure.ts). Пара S+C подкладывается тестовой ручкой `window.__SSD_TEST__.putFile`
-// в хранилище в памяти БЕЗ `?storage=session` (снимок C больше квоты не пишется, лента SSD-480, SSD-504).
+// See docs/code/testing.md, "tests/e2e/contracts: measurements".
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import type { StorageLogEntry } from '@/common/types/storage/memory-storage';
 import {
@@ -27,11 +24,11 @@ export * from '@tests/fixtures/performance/measure';
 export { buildFixture, FIXTURES, HOT_EDGE } from '@tests/fixtures/performance/generate-contracts';
 export type { FixtureName, Pair } from '@tests/fixtures/performance/generate-contracts';
 
-/** Прогревочных замеров перед серией и замеров в серии (§5.3: прогрев плюс медиана пяти). */
+/** a warm-up and a median of five */
 export const WARMUP = 1;
 export const SAMPLES = 5;
 
-/** CDP-сессия страницы с включённым `Performance` (нужно `busyMs`, `heapBytes`). */
+/** `busyMs` and `heapBytes` need `Performance` enabled */
 export async function openCdp(page: Page): Promise<CDPSession> {
   const cdp = await page.context().newCDPSession(page);
 
@@ -40,22 +37,17 @@ export async function openCdp(page: Page): Promise<CDPSession> {
   return cdp;
 }
 
-/** Итог одного замера `measure`. */
-export type Sample = {
-  /** от начала действия до двух кадров после его конца, мс */
+export interface Sample {
+  /** from the start of the action to two frames after its end */
   ms: number;
-  /** сумма TaskDuration за то же окно, мс */
+  /** TaskDuration over the same window */
   busy: number;
-  /** длительности длинных задач (≥ 50 мс) окна, включая не отданные наблюдателю */
+  /** includes tasks not yet handed to the observer; a long task is 50 ms or more */
   longs: number[];
-  /** самая длинная задача окна, мс; 0 — задач ≥ 50 мс не было */
+  /** 0 means there was no long task */
   longest: number;
-};
+}
 
-/**
- * Один замер действия `act`: время до двух кадров после него (`settle`), busy (TaskDuration CDP) и длинные задачи
- * окна. Самая длинная задача видна только от 50 мс (Long Tasks API); меньше — `longest` 0.
- */
 export async function measure(
   page: Page,
   cdp: CDPSession,
@@ -74,10 +66,7 @@ export async function measure(
   return { ms, busy, longs, longest: longs.length === 0 ? 0 : Math.max(...longs) };
 }
 
-/**
- * Серия: `WARMUP` прогревочных и `samples` замеров `one(index)` (k — номер замера с 0, прогрев включительно);
- * возвращает прогрев отдельно, `values` — без него.
- */
+/** `index` counts from 0, warm-up included; `values` come without the warm-up */
 export async function runSeries<Item>(
   one: (index: number) => Promise<Item>,
   samples: number = SAMPLES,
@@ -91,19 +80,18 @@ export async function runSeries<Item>(
   return { warm: all.slice(0, WARMUP), values: all.slice(WARMUP) };
 }
 
-/** Допуск различия замедлений двух серий, при котором их медианы можно объединять (SSD-620). */
+/** the largest difference of slowdowns at which the medians of two series may be pooled */
 export const POOL_TOLERANCE = 0.05;
 
-/** Эталон «ввод» (SSD-966): строк таблицы, ячеек с текстом в строке, прогревочных и замеренных нажатий. */
+/** the size of the typing reference and the number of its presses */
 const REFERENCE_ROWS = 50;
 const REFERENCE_CELLS = 20;
 const REFERENCE_WARM = 5;
 const REFERENCE_PRESSES = 30;
 
 /**
- * Busy настоящих нажатий в поле нейтральной страницы без кода приложения (SSD-966): таблица из полей с подписями,
- * обработчик `input` на каждое нажатие пишет текст в 12 подписей и один раз читает размер. Меряется так же, как
- * ввод в приложении (`typing` в nfr-time-edge200). Заменяет содержимое `page`.
+ * Busy time of real presses on a neutral page without app code, measured the way typing in the app is. It replaces the
+ * content of `page`.
  */
 async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
   await cdp.send('Performance.enable');
@@ -111,7 +99,7 @@ async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
     ([rows, cells]) => {
       const table = document.createElement('table');
 
-      // без переносов: иначе объём работы скачет в разы, как только таблица перестаёт помещаться в окно
+      // no wrapping: the work jumps severalfold once the table stops fitting the window
       table.style.whiteSpace = 'nowrap';
       const labels: HTMLElement[] = [];
 
@@ -136,7 +124,7 @@ async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
       let height = 0;
 
       table.addEventListener('input', (event) => {
-        // текст постоянной длины: иначе подписи растут и работа на нажатие дрейфует внутри серии
+        // a text of constant length, or the labels grow and the work per press drifts within a series
         const { value } = event.target as HTMLInputElement;
         const text = `${value.slice(-5)} ${value.length}`;
 
@@ -174,9 +162,7 @@ async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
 }
 
 /**
- * Справочная строка `NFR reference …` (SSD-966): части эталона `speedProbe` (медиана пяти после прогрева) и нажатия
- * эталона «ввод», всё без замедления (только имитация `PERF_SIM_SLOWDOWN`, как при калибровке). Ни на замедление,
- * ни на вердикты не влияет.
+ * Parts of the speed probe and the typing reference, without slowdown. It changes neither the slowdown nor verdicts.
  */
 async function printReference(page: Page, cdp: CDPSession, label: string): Promise<void> {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: simSlowdown() });
@@ -196,11 +182,8 @@ async function printReference(page: Page, cdp: CDPSession, label: string): Promi
 }
 
 /**
- * Повторная калибровка на ЧИСТОЙ странице того же браузерного контекста (SSD-620): проба на странице с открытым
- * тяжёлым видом медленнее (114–129 мс против 87–91, SSD-619) и занижает замедление. Новая страница `about:blank`,
- * своя CDP-сессия, `calibrate` на ней, затем выбранное замедление выставляется основной странице (`cdp`);
- * чистая страница закрывается. Возвращает `Machine` с `applied`, уже применённым к `cdp`.
- * В проекте `nfr-prod` на той же чистой странице после калибровки печатается справочная строка (`printReference`).
+ * A probe on a page with a heavy view open is slower and understates the slowdown, so it runs on a clean page and the
+ * chosen rate goes to `cdp`. See docs/code/testing.md, "tests/e2e/contracts: measurements".
  */
 export async function calibrateClean(
   page: Page,
@@ -214,13 +197,13 @@ export async function calibrateClean(
     const cleanCdp = await clean.context().newCDPSession(clean);
     const machine = await calibrate(clean, cleanCdp, options);
 
-    // до замедления основной страницы: у страниц одного браузера может быть общий процесс отрисовки
+    // before the main page is slowed down: pages of one browser may share a renderer process
     if (test.info().project.name === 'nfr-prod') {
       await printReference(clean, cleanCdp, options.label ?? 'NFR');
     }
 
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: machine.applied });
-    // отдельная строка: по журналу видно, что калибровка шла на чистой странице (SSD-609, находка SSD-629)
+    // a line of its own, so the log shows that the calibration ran on a clean page
     console.log(
       `calibration clean label=${options.label ?? 'NFR'} ref=${Math.round(machine.referenceMs)} chosen=${machine.chosen.toFixed(2)} applied=${machine.applied}`,
     );
@@ -233,13 +216,8 @@ export async function calibrateClean(
 }
 
 /**
- * Вердикт по порогу с второй серией (§5.3, коммит b6bd58b; как `busyVerdict` PERF500): медиана первой серии
- * не больше `limit × stretch` — проверка пройдена (порог включительно, SSD-609 S4); иначе повторная калибровка
- * на чистой странице (`calibrateClean`) и вторая серия. Если замедления (`chosen`) обеих калибровок различаются не
- * больше чем на `POOL_TOLERANCE`, вердикт — по объединённой медиане (`pooledMedian`) против порога с большим
- * stretch; иначе серии на одной шкале не сравнить, и вердикт — по второй серии одной против её порога
- * (первая на своём пороге уже не прошла). `series(seriesNumber)` возвращает числа серии n (1 или 2) без прогрева.
- * Печатает строку `<label> <name> verdict …`. Возвращает последнюю калибровку и серии.
+ * The limit is inclusive. A first series over it is judged again after a new calibration. See docs/code/testing.md,
+ * "tests/e2e/contracts: measurements".
  */
 export async function verdict(options: {
   page: Page;
@@ -270,27 +248,24 @@ export async function verdict(options: {
   const machine = await calibrateClean(page, cdp, { label });
   const second = await series(2);
   const all = [...first, ...second];
-  const comparable = Math.abs(machine.chosen / options.machine.chosen - 1) <= POOL_TOLERANCE;
-  const stretch = comparable ? Math.max(stretch1, machine.stretch) : machine.stretch;
-  const value = comparable ? pooledMedian(all) : median(second);
+  const isComparable = Math.abs(machine.chosen / options.machine.chosen - 1) <= POOL_TOLERANCE;
+  const stretch = isComparable ? Math.max(stretch1, machine.stretch) : machine.stretch;
+  const value = isComparable ? pooledMedian(all) : median(second);
 
   console.log(
     `${label} ${name} verdict series=2 median1=${median(first)} median2=${median(second)} pooled=${pooledMedian(all)} limit=${Math.round(limit * stretch)}`,
   );
   console.log(
-    `${label} ${name} recalibration chosen1=${options.machine.chosen.toFixed(2)} chosen2=${machine.chosen.toFixed(2)} mode=${comparable ? 'pooled' : 'second-only'}`,
+    `${label} ${name} recalibration chosen1=${options.machine.chosen.toFixed(2)} chosen2=${machine.chosen.toFixed(2)} mode=${isComparable ? 'pooled' : 'second-only'}`,
   );
-  expect(value, comparable ? `${what}, две серии` : `${what}, вторая серия`).toBeLessThanOrEqual(
+  expect(value, isComparable ? `${what}, две серии` : `${what}, вторая серия`).toBeLessThanOrEqual(
     limit * stretch,
   );
 
   return { machine, first, second, value };
 }
 
-/**
- * Ждёт установления (§5.3 «нет задач 500 мс»): окно `windowMs`, за которое busy вырос не больше `epsilonMs`.
- * Не дождался за `timeoutMs` — ошибка (замер в неустановившейся странице не годится).
- */
+/** A sample on a page that has not settled is worthless, hence the error on timeout. */
 export async function waitQuiet(
   cdp: CDPSession,
   options: { windowMs?: number; epsilonMs?: number; timeoutMs?: number } = {},
@@ -304,7 +279,9 @@ export async function waitQuiet(
 
     await new Promise((done) => setTimeout(done, windowMs));
 
-    if ((await busyMs(cdp)) - baseline <= epsilon) {
+    const busyGrowth = (await busyMs(cdp)) - baseline;
+
+    if (busyGrowth <= epsilon) {
       return;
     }
 
@@ -314,9 +291,7 @@ export async function waitQuiet(
   }
 }
 
-/**
- * Куча (§5.3): установление (`waitQuiet`), `HeapProfiler.collectGarbage` дважды, затем `JSHeapUsedSize`, байт.
- */
+/** Garbage is collected twice before the reading. */
 export async function heapBytes(cdp: CDPSession): Promise<number> {
   await waitQuiet(cdp);
   await cdp.send('HeapProfiler.collectGarbage');
@@ -331,10 +306,7 @@ export async function heapBytes(cdp: CDPSession): Promise<number> {
   return used.value;
 }
 
-/**
- * Минимум кучи из `count` замеров (оператор NFR-22а, n ≥ 16 — решение владельца). `between(index)` вызывается перед
- * k-м замером (k с 0): например, перезагрузка или возврат в состояние. Возвращает минимум и все замеры, байт.
- */
+/** `between` runs before every sample, for a reload or a return to the state measured. */
 export async function minHeap(
   cdp: CDPSession,
   count: number,
@@ -353,7 +325,7 @@ export async function minHeap(
   return { min: Math.min(...all), all };
 }
 
-/** Счётчики DOM после двух сборок мусора (`Memory.getDOMCounters`): документы, узлы, слушатели. */
+/** read after two garbage collections */
 export async function domCounters(
   cdp: CDPSession,
 ): Promise<{ documents: number; nodes: number; eventListeners: number }> {
@@ -368,31 +340,27 @@ export async function domCounters(
   return { documents, nodes, eventListeners };
 }
 
-/** Включает журнал хранилища ручки (`startLog`); до вызова журнал не ведётся. */
 export async function startLog(page: Page): Promise<void> {
   await page.evaluate(() => window.__SSD_TEST__!.startLog());
 }
 
-/** Журнал хранилища с `startLog` или прошлого `takeLog` (журнал очищается и остаётся включённым). */
+/** the log is emptied and stays on */
 export async function takeLog(page: Page): Promise<StorageLogEntry[]> {
   return page.evaluate(() => [...window.__SSD_TEST__!.takeLog()]);
 }
 
-/** Итог `putPair`: id созданной схемы и пути файлов в хранилище приложения. */
-export type Placed = {
+export interface Placed {
   pair: Pair;
   schemaId: string;
   schemaPath: string;
   contractsPath: string;
-  /** журнал хранилища за повторное открытие проекта (после подкладки файлов) */
+  /** the storage log of the reopening, after the files were put */
   openLog: StorageLogEntry[];
-};
+}
 
 /**
- * Открывает приложение на хранилище в памяти (адрес `/`, без `?storage=session`), создаёт интерфейсом проект
- * `project` с одной схемой, кладёт поверх её файла S фикстуры (id — созданной схемы) и рядом C (у PERF500 C нет),
- * и открывает проект заново: схема читается с диска (C при открытии не читается), лист показан полностью.
- * Журнал ручки после вызова включён и пуст (путь схемы берётся из него); журнал повторного открытия — `openLog`. Генерация PERF500-C — около секунды.
+ * The storage is in memory, without `?storage=session`: a large contracts file does not fit the session quota. The
+ * project is opened again, so the schema is read from disk; after the call the log is on and empty.
  */
 export async function putPair(
   page: Page,
@@ -403,7 +371,7 @@ export async function putPair(
 
   await page.setViewportSize(options.viewport ?? { width: 1440, height: 900 });
   await page.goto('/');
-  // ручка появляется, когда платформа веба создана (асинхронно после загрузки)
+  // the handle appears once the web platform is created, which happens after the load
   await page.waitForFunction(() => window.__SSD_TEST__ !== undefined);
   await startLog(page);
   await byTestId(page, 'create-project').click();

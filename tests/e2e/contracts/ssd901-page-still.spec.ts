@@ -1,5 +1,4 @@
-// SSD-901 (тестер): в виде контрактов прокручивается только он сам, страница стоит на месте. S-1 (кроме левой колонки
-// и правой панели: editor/page-still.spec.ts), S-2, S-3, S-4 и липкая строка из S-5. Ожидания из FR-1 и FR-2, не из кода.
+// The left column and the right panel are held by editor/page-still.spec.ts.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import {
@@ -19,30 +18,42 @@ import {
   QUEUE_WORLD,
   selectEdge,
 } from './support/world';
+import { view } from './support/rows';
 
 test.use({ locale: 'en-US' });
 
 const WIDE = { width: 1280, height: 800 };
 const SMALL = { width: 960, height: 600 };
-/** Окно 1280 x 800 при масштабе 150 %. */
+/** a window of 1280 x 800 at the zoom of 150 % */
 const ZOOMED = { width: 853, height: 533 };
 
 type Size = typeof WIDE;
 
-const LONG = 'veryLongFieldName'.repeat(10).slice(0, 147);
-
-function fields(options: { required?: boolean; long?: boolean } = {}) {
-  return Array.from({ length: 50 }, (_, i) => ({
-    id: `f${i}`,
-    name: `${options.long ? LONG : 'field'}_${String(i).padStart(2, '0')}`,
-    type: 'string',
-    description: `about ${i}`,
-    ...(options.required === false ? {} : { required: true }),
-  }));
+interface BodyField {
+  id: string;
+  name: string;
+  type: string;
+  description: string;
+  required?: boolean;
 }
 
-function view(page: Page): Locator {
-  return byTestId(page, 'contracts-view');
+const LONG = 'veryLongFieldName'.repeat(10).slice(0, 147);
+
+function fields(options: { isRequired?: boolean; isLong?: boolean } = {}) {
+  return Array.from({ length: 50 }, (_, i) => {
+    const field: BodyField = {
+      id: `f${i}`,
+      name: `${options.isLong ? LONG : 'field'}_${String(i).padStart(2, '0')}`,
+      type: 'string',
+      description: `about ${i}`,
+    };
+
+    if (options.isRequired !== false) {
+      field.required = true;
+    }
+
+    return field;
+  });
 }
 
 async function openList(page: Page, contracts: Record<string, unknown>[], size: Size) {
@@ -106,7 +117,7 @@ const PLACES: { title: string; size: Size; open: (page: Page) => Promise<Locator
           name: 'Big',
           channel: 'orders',
           direction: 'forward',
-          payload: fields({ required: false }),
+          payload: fields({ isRequired: false }),
         },
       ];
 
@@ -157,11 +168,13 @@ for (const { title, size, open } of PLACES) {
 test('S-2 длинные имена полей прокручивают вбок таблицу, а не страницу и не вид', async ({
   browser,
 }) => {
-  const measure = async (required: boolean) => {
+  const measure = async (isRequired: boolean) => {
     const page = await browser.newPage({ locale: 'en-US' });
 
-    await openRead(page, ZOOMED, fields({ required, long: true }));
-    await expect(view(page).getByText('required', { exact: true })).toHaveCount(required ? 50 : 0);
+    await openRead(page, ZOOMED, fields({ isRequired, isLong: true }));
+    await expect(view(page).getByText('required', { exact: true })).toHaveCount(
+      isRequired ? 50 : 0,
+    );
     const table = view(page)
       .getByRole('region')
       .filter({ has: page.locator('tbody') })
@@ -229,7 +242,13 @@ test('S-4 Tab от первого поля до нижнего: страница
   const last = names(page).last();
   const focused = () => last.evaluate((element) => element === document.activeElement);
 
-  for (let i = 0; i < 600 && !(await focused()); i++) {
+  for (let i = 0; i < 600; i++) {
+    const isFocused = await focused();
+
+    if (isFocused) {
+      break;
+    }
+
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => window.scrollY), `прокрутка страницы, Tab ${i + 1}`).toBe(0);
   }
@@ -269,7 +288,7 @@ test('S-4 клавиши прокрутки двигают вид, за его �
 test('S-5 строка действий прижата к верху прокрученного вида', async ({ page }) => {
   await openEdit(page, WIDE);
   const back = page.getByRole('button', { name: /^Back to / });
-  // SSD-911: строка липнет к самому краю области, её поле над строкой не остаётся.
+  // the bar sticks to the very edge of the area: the padding of the area does not stay above it
   const gap = () =>
     back.evaluate((element) => {
       let bar: Element = element;

@@ -1,7 +1,5 @@
-// SSD-911 (тестер): строка действий «Контрактов» прилипает к самому верху области (FR-1), выключатель и значки строки
-// полей стоят по середине первой строки (FR-3), фокус не прячется под строку (FR-4). Сценарии S-1, S-2, S-3, S-6.
-// Ожидания: 21 px = отступ области 20 и рамка листа 1 (G-6); 24 px из AC-5; высоты строк без переноса текста
-// (заданная высота поля и line-height) и число узлов - замер на 2ecd9a4.
+// Heights of rows without text wrapping come from the set field height and line-height; 21 px above the bar is the area
+// padding of 20 and the sheet border of 1.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './support/world';
@@ -45,7 +43,7 @@ async function openEdit(page: Page, body: unknown[] = fields(50)) {
   await expect(names(page)).toHaveCount(body.length);
 }
 
-/** Прокручивает область вида и ждёт, пока положение строки действий перестанет меняться. */
+/** Waits until the action bar stops moving. */
 async function scrollArea(page: Page, to: number | 'end'): Promise<void> {
   const got = await bar(page).evaluate(async (element, to) => {
     let area = element.parentElement!;
@@ -58,7 +56,7 @@ async function scrollArea(page: Page, to: number | 'end'): Promise<void> {
     let last = '';
 
     for (let i = 0, still = 0; i < 300 && still < 8; i++) {
-      // высота невиденных строк приблизительная, поэтому конец задаётся заново на каждом кадре
+      // the height of rows not yet seen is approximate, so the end is set again on every frame
       area.scrollTop = to === 'end' ? area.scrollHeight : to;
       await frame();
       const now = `${area.scrollTop} ${area.scrollHeight} ${element.getBoundingClientRect().top}`;
@@ -77,12 +75,17 @@ async function scrollArea(page: Page, to: number | 'end'): Promise<void> {
   }
 }
 
+interface Band {
+  from: number;
+  to: number;
+  step?: number;
+}
+
 /**
- * Что лежит сверху в точках полосы области: от `from` до `to` px от её верха, по всей ширине листа без боковых рамок.
- * `gap` - зазор над строкой действий; `foreign` - точки, где сверху не строка действий, не фон листа и не фон области.
- * `step` - шаг по высоте: 1 там, где чужих точек быть не должно; реже - только для контроля.
+ * What lies on top at the points of a band of the area, from `from` to `to` px below its top. `step` is 1 where no
+ * foreign point may be and coarser only for a control.
  */
-function strip(page: Page, from: number, to: number, step = 1) {
+function strip(page: Page, { from, to, step = 1 }: Band) {
   return bar(page).evaluate(
     (element, [from, to, step]) => {
       let area = element.parentElement!;
@@ -105,7 +108,7 @@ function strip(page: Page, from: number, to: number, step = 1) {
 
       for (let y = bounds.top + from! + 0.5; y < bounds.top + to!; y += step!) {
         for (const x of xs) {
-          // один верхний элемент, без всего стека под точкой: на этом тест не укладывался в срок на CI (SSD-950)
+          // only the top element, not the whole stack under the point: with the stack the test ran out of time on CI
           const top = document.elementFromPoint(x, y)!;
 
           if (element.contains(top)) {
@@ -115,7 +118,7 @@ function strip(page: Page, from: number, to: number, step = 1) {
           } else if (top === area) {
             seen.area++;
           } else
-          // подпись нужна только первым точкам (в сообщении о падении): textContent крупного предка дорог
+          // only the first points need a label for the failure message: textContent of a large ancestor is costly
           {
             foreign.push(
               foreign.length < 5
@@ -133,19 +136,19 @@ function strip(page: Page, from: number, to: number, step = 1) {
 }
 
 /**
- * Непрозрачность фона строки действий (0-255) в обеих палитрах: попадание по точке прозрачности не видит.
- * Палитра выбирается тем же атрибутом, что ставит приложение, и возвращается в том же кадре.
+ * A hit test does not see transparency. The palette is switched by the attribute the app sets and put back in the same
+ * frame.
  */
 function barBackground(page: Page) {
   return bar(page).evaluate((element) => {
     const root = document.documentElement;
     const was = root.getAttribute('data-theme')!;
-    // цвет рисуется на холсте, поэтому запись любая: rgb, oklch, color(), transparent
+    // the colour is painted on a canvas, so any notation will do: rgb, oklch, color(), transparent
     const paint = document.createElement('canvas').getContext('2d')!;
     const read = (theme: string) => {
       root.setAttribute('data-theme', theme);
       paint.clearRect(0, 0, 1, 1);
-      paint.fillStyle = 'transparent'; // непонятая холстом запись оставит его, и проверка покраснеет
+      paint.fillStyle = 'transparent'; // a notation the canvas does not know leaves this value, and the check goes red
       paint.fillStyle = getComputedStyle(element).backgroundColor;
       paint.fillRect(0, 0, 1, 1);
 
@@ -165,16 +168,16 @@ function barBackground(page: Page) {
 
 async function expectStuck(page: Page, at: number | 'end') {
   await scrollArea(page, at);
-  const top = await strip(page, 0, 47);
+  const top = await strip(page, { from: 0, to: 47 });
 
   expect(Math.abs(top.gap), `зазор над строкой при прокрутке ${at}: ${top.gap}`).toBeLessThan(0.5);
   expect(top.foreign.slice(0, 5), `в верхних 47 px при прокрутке ${at}`).toEqual([]);
   expect(top.seen.bar).toBeGreaterThan(1000);
-  // фон листа виден только в скруглённых углах прилипшей строки (G-7)
+  // the sheet background shows only in the rounded corners of the stuck bar
   expect(top.seen.sheet + top.seen.area, 'фон сверх углов строки').toBeLessThan(60);
-  // контроль: та же выборка точек ниже строки действий находит содержимое вида (по высоте реже: полнота тут не нужна)
-  expect((await strip(page, 52, 200, 8)).foreign.length).toBeGreaterThan(50);
-  // фон строки непрозрачный в обеих палитрах (AC-4): иначе вид виден сквозь неё
+  // control: the same sampling below the bar finds the content of the view; full density is not needed here
+  expect((await strip(page, { from: 52, to: 200, step: 8 })).foreign.length).toBeGreaterThan(50);
+  // the bar background is opaque in both palettes, or the view shows through it
   const { dark, light } = await barBackground(page);
 
   expect(dark.token, 'контроль: палитра переключилась').not.toBe(light.token);
@@ -218,17 +221,17 @@ test('S-2 до 21 px строка действий едет вместе с ли
     [20, 1],
   ] as const) {
     await scrollArea(page, at);
-    const got = await strip(page, 0, gap);
+    const got = await strip(page, { from: 0, to: gap });
 
     expect(Math.abs(got.gap - gap), `прокрутка ${at}: зазор ${got.gap}`).toBeLessThan(0.5);
     expect(got.foreign, `прокрутка ${at}`).toEqual([]);
 
-    // нажатие на границе пикселя уже достаётся строке, поэтому последний пиксель зазора за строку не считается
+    // a press on a pixel border already reaches the bar, so the last pixel of the gap is not counted for it
     if (gap === 1) {
       continue;
     }
 
-    const above = await strip(page, 0, gap - 1);
+    const above = await strip(page, { from: 0, to: gap - 1 });
 
     expect(above.seen.bar, `прокрутка ${at}`).toBe(0);
     expect(above.seen.area + above.seen.sheet, `прокрутка ${at}`).toBeGreaterThan(1000);
@@ -260,11 +263,62 @@ const ROWS = [
   {
     title: 'пустое имя, под ним предупреждение',
     field: { name: '', description: 'a' },
-    // число строк предупреждения зависит от ширины букв, поэтому высота строки считается от ячеек
+    // the number of lines of the warning depends on glyph widths, so the row height is derived from the cells
     height: null,
     nodes: 42,
   },
 ];
+
+/** The height of a row of fields, the height its fields ask for and how far its controls are off the name field. */
+function measureRow(row: Locator) {
+  return row.evaluate((tableRow) => {
+    const mid = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+
+      return rect.top + rect.height / 2;
+    };
+
+    const name = tableRow.querySelector('input')!;
+    const controls = [
+      tableRow.querySelector('[role=switch]')!,
+      ...tableRow.querySelector('td:last-child')!.querySelectorAll('button'),
+    ];
+    // Cells of the switch and the icons do not count: they must not stretch the row.
+    const px = (value: string) => parseFloat(value);
+    const byFields = Math.max(
+      ...[...tableRow.children]
+        .filter((cell) => cell.querySelector('input, textarea, [role=combobox]') !== null)
+        .map((cell) => {
+          const inner = [...cell.children].map((element) => {
+            const rect = element.getBoundingClientRect();
+            const style = getComputedStyle(element);
+
+            return [rect.top - px(style.marginTop), rect.bottom + px(style.marginBottom)] as const;
+          });
+          const own = getComputedStyle(cell);
+          // border-collapse: a row gets half of the line above and half of the one below (the last one has none of its
+          // own)
+          const under = (row: Element) => px(getComputedStyle(row).borderBottomWidth);
+          const line = (under(tableRow.previousElementSibling ?? tableRow) + under(tableRow)) / 2;
+
+          return (
+            Math.max(...inner.map((range) => range[1])) -
+            Math.min(...inner.map((range) => range[0])) +
+            px(own.paddingTop) +
+            px(own.paddingBottom) +
+            line
+          );
+        }),
+    );
+
+    return {
+      byFields,
+      height: tableRow.getBoundingClientRect().height,
+      nodes: tableRow.querySelectorAll('*').length,
+      off: controls.map((control) => Math.round((mid(control) - mid(name)) * 100) / 100),
+    };
+  });
+}
 
 test('S-3 выключатель «Обяз.» и значки стоят по середине поля имени', async ({ page }) => {
   await openEdit(
@@ -274,56 +328,7 @@ test('S-3 выключатель «Обяз.» и значки стоят по �
 
   for (const [i, want] of ROWS.entries()) {
     const row = names(page).nth(i).locator('xpath=ancestor::tr[1]');
-    const got = await row.evaluate((tableRow) => {
-      const mid = (element: Element) => {
-        const rect = element.getBoundingClientRect();
-
-        return rect.top + rect.height / 2;
-      };
-
-      const name = tableRow.querySelector('input')!;
-      const controls = [
-        tableRow.querySelector('[role=switch]')!,
-        ...tableRow.querySelector('td:last-child')!.querySelectorAll('button'),
-      ];
-      // Высота, которую строке задают поля: содержимое самой высокой ячейки с полем (и предупреждением под ним),
-      // отступы ячейки и линия строки. Ячейки выключателя и значков не в счёт: они растянуть строку не должны.
-      const px = (value: string) => parseFloat(value);
-      const byFields = Math.max(
-        ...[...tableRow.children]
-          .filter((cell) => cell.querySelector('input, textarea, [role=combobox]') !== null)
-          .map((cell) => {
-            const inner = [...cell.children].map((element) => {
-              const rect = element.getBoundingClientRect();
-              const style = getComputedStyle(element);
-
-              return [
-                rect.top - px(style.marginTop),
-                rect.bottom + px(style.marginBottom),
-              ] as const;
-            });
-            const own = getComputedStyle(cell);
-            // border-collapse: строке достаётся половина линии сверху и половина снизу (у последней своей линии нет)
-            const under = (row: Element) => px(getComputedStyle(row).borderBottomWidth);
-            const line = (under(tableRow.previousElementSibling ?? tableRow) + under(tableRow)) / 2;
-
-            return (
-              Math.max(...inner.map((range) => range[1])) -
-              Math.min(...inner.map((range) => range[0])) +
-              px(own.paddingTop) +
-              px(own.paddingBottom) +
-              line
-            );
-          }),
-      );
-
-      return {
-        byFields,
-        height: tableRow.getBoundingClientRect().height,
-        nodes: tableRow.querySelectorAll('*').length,
-        off: controls.map((control) => Math.round((mid(control) - mid(name)) * 100) / 100),
-      };
-    });
+    const got = await measureRow(row);
 
     expect(
       Math.abs(got.height - (want.height ?? got.byFields)),
@@ -364,7 +369,7 @@ test('S-6 Shift+Tab вверх по правке не прячет элемен�
       const bottom = sheet.parentElement!.getBoundingClientRect().bottom;
 
       return {
-        whole: rect.top >= barBottom - 0.5,
+        isWhole: rect.top >= barBottom - 0.5,
         shown: Math.min(rect.bottom, bottom) - Math.max(rect.top, barBottom),
         what: `${element.tagName} ${element.getAttribute('aria-label') ?? ''}`,
       };
@@ -376,7 +381,7 @@ test('S-6 Shift+Tab вверх по правке не прячет элемен�
 
     inView++;
 
-    if ((!seen.whole && seen.shown < 24) || seen.shown <= 0) {
+    if ((!seen.isWhole && seen.shown < 24) || seen.shown <= 0) {
       hidden.push(`${i}: ${seen.what} видно ${seen.shown}`);
     }
   }
