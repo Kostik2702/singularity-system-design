@@ -1,5 +1,4 @@
-// removeEmptyDir on memory (SSD-412, from the acceptance of SSD-411): the emptiness is checked and the folder
-// removed in one step, so a file written into the folder is never lost; the root is not removable.
+// The check and the removal are one step, so a file written into the folder is never lost; the root stays.
 import { describe, expect, it } from 'vitest';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { codeOf } from '@/storage/testing/results';

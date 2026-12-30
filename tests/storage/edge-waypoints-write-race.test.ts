@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-175: автосохранение изломов связи сверх базового набора — смена жеста, отмена во время записи, отказ записи
-// project.json, отклонённая команда, отказ повторной записи, чтение проекта во время записи.
+// Autosave of bends beyond the basic set: a change of gesture, undo during a write, a refused write, a rejected
+// command, a read of the project during a write.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEditorStore, MERGE_WINDOW_MS } from '@/editor/core/store';
 import { AUTOSAVE_DELAY_MS, createPersistence } from '@/editor/persistence';
@@ -83,7 +83,7 @@ async function setup(name: 'memory' | 'disk') {
 
       project = result.value;
     },
-    // документ контрактов в этих сценариях не открывается (фаза unloaded): писать нечего, запись не вызывается
+    // the contracts document is not opened in these scenarios, so there is nothing to write
     saveContracts: () => Promise.resolve(),
     isAutosaveOn: () => true,
   });
@@ -126,7 +126,7 @@ describe.each(['memory', 'disk'] as const)(
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'w1');
       world.drag(pointsAt(2), 'g1');
-      world.drag(pointsAt(3), 'g2'); // новый жест = новый шаг
+      world.drag(pointsAt(3), 'g2'); // a new gesture is a new history step
       await tick(AUTOSAVE_DELAY_MS);
       world.gate.releaseNext();
       await until(() => world.gate.attempts.length === 2, 'w2');
@@ -176,7 +176,7 @@ describe.each(['memory', 'disk'] as const)(
       await until(() => world.persistence.status === 'error', 'error');
       expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(1));
       expect(world.persistence.hasUnsavedChanges()).toBe(true);
-      expect(bends(await world.raw())).toEqual(pointsAt(1)); // схема записана до отказа манифеста
+      expect(bends(await world.raw())).toEqual(pointsAt(1)); // the schema was written before the manifest write failed
       world.drag(pointsAt(2));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'saved', 'recovered');
@@ -224,7 +224,7 @@ describe.each(['memory', 'disk'] as const)(
       world.gate.releaseNext();
       await until(() => world.gate.attempts.length === 2, 'w2');
       world.drag(pointsAt(3));
-      world.gate.releaseNext(true); // вторая запись падает
+      world.gate.releaseNext(true); // the second write fails
       await until(() => world.persistence.status === 'error', 'error');
       expect(bends(await world.raw())).toEqual(pointsAt(1));
       expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(3));

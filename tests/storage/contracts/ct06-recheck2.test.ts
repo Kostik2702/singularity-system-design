@@ -1,9 +1,5 @@
-// SSD-497 re-check 2 (tester, T-full): decision (H) of the lead — every comparison of schema/C paths goes through one
-// key that folds as APFS does. Expectations come from (H), 3.2.2 and an on-disk APFS probe made in this run
-// ($S/probe.log, $S/apfs-all.log: every pair below is ONE name on this APFS volume, both directions), never from the
-// code under test. The disk cases run on the real file system under the OS temp dir: 'ours' is the answer of APFS
-// (case-insensitive, normalization-insensitive). SSD-761: a disk that tells the two spellings apart (ext4, case-sensitive
-// APFS) has no C for the schema ('absent'), and the other file must stay all the same (3.2.2, the safe side of the key).
+// Schema and contracts paths are compared by one key that folds like APFS; every pair here is one name there.
+// A disk that tells them apart (ext4) has no contracts for the schema, and the other file stays all the same.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -99,7 +95,7 @@ function put(world: World, name: string, text: string) {
   return world.adapter.writeText(world.adapter.join(world.schemas, name), text);
 }
 
-// [label, spelling in project.json, spelling on disk] — one name on APFS (probe in this run).
+// [label, spelling in project.json, spelling on disk]: one name on APFS
 const FOLDS = [
   ['sharp s', 'ß', 'ss'],
   ['long s', 'ſ', 's'],
@@ -133,12 +129,10 @@ describe.each(FOLDS)('R2-C the open, %s', (_label, letter, folded) => {
     });
     it(`[disk] entry "schemas/a${entry}.json", C "a${onDisk}.contracts.json": ours before and after open (absent where the disk tells the names apart), never removed`, async () => {
       const world = await createWorld('disk');
-      const folds = await foldsNames(
-        world.adapter,
-        world.schemas,
+      const folds = await foldsNames(world.adapter, world.schemas, [
         `a${entry}.contracts.json`,
         `a${onDisk}.contracts.json`,
-      );
+      ]);
       const project = await projectWith(world, [`schemas/a${entry}.json`]);
       const id = project.manifest.schemas[0]!.id;
       const contractsPath = path.join(world.schemas, `a${onDisk}.contracts.json`);
@@ -158,7 +152,7 @@ describe.each(FOLDS)('R2-C the open, %s', (_label, letter, folded) => {
       const world = await createWorld('disk');
       const pair = [`a${entry}.contracts.json`, `a${onDisk}.contracts.json`] as const;
 
-      expect(await foldsNames(world.adapter, world.schemas, ...pair)).toBe(
+      expect(await foldsNames(world.adapter, world.schemas, pair)).toBe(
         await mustFold(world.schemas, ...pair),
       );
     });
@@ -177,7 +171,10 @@ describe.each(FOLDS)('R2-D deleteSchema, %s', (_label, letter, folded) => {
       await put(world, `b${gone}.contracts.json`, contractsText(project.manifest.schemas[1]!.id));
       const file = world.adapter.join(world.schemas, `b${gone}.contracts.json`);
 
-      await expectNameKeepsAtDelete(world.adapter, project, project.manifest.schemas[0]!.id, file);
+      await expectNameKeepsAtDelete(world.adapter, project, {
+        schemaId: project.manifest.schemas[0]!.id,
+        file,
+      });
       ok(
         await deleteSchema(
           { adapter: world.adapter, project },
@@ -259,12 +256,10 @@ describe('R2-O observation (safe side of (H)): dotless i folds in the key, not o
 
     await put(world, 'di.contracts.json', contractsText(idI));
     await put(world, 'dz.contracts.json', contractsText(idZ));
-    await expectNameKeepsAtDelete(
-      world.adapter,
-      project,
-      idI,
-      world.adapter.join(world.schemas, 'di.contracts.json'),
-    );
+    await expectNameKeepsAtDelete(world.adapter, project, {
+      schemaId: idI,
+      file: world.adapter.join(world.schemas, 'di.contracts.json'),
+    });
     const next = ok(await deleteSchema({ adapter: world.adapter, project }, idI, at(T1)));
 
     // control: a name that folds onto nothing goes with its schema
@@ -275,7 +270,7 @@ describe('R2-O observation (safe side of (H)): dotless i folds in the key, not o
   });
 });
 
-// Cases where only one place of the rule can save the file (added after plants p4-p6 stayed green on the cases above).
+// Cases where only one place of the rule can save the file.
 describe.each([
   ['sharp s', 'ß', 'ss'],
   ['long s', 'ſ', 's'],

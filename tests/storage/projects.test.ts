@@ -1,8 +1,8 @@
 // @vitest-environment node
-// Сценарии проектов (docs/test-plan.md §5 «Хранение и проекты», п.2–5), каждый на хранилище в памяти и на
-// временной папке диска. Ожидания написаны руками по docs/concept-and-poc-plan.md §6 и контракту
-// src/common/types/storage/project.ts; содержимое файлов читается напрямую и разбирается JSON.parse.
+// Project scenarios on memory and on a temp folder of the disk; files are read past the product with JSON.parse.
+// See docs/code/storage.md, "Operations on a project".
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type { Project, ProjectListing } from '@/common/types/storage/project';
 import {
   createProject,
@@ -64,6 +64,18 @@ function manifestEntries(listing: ProjectListing[]): { dir: string; name: string
   );
 }
 
+async function createTwoSchemas(adapter: StorageAdapter, project: Project) {
+  const first = unwrap(await createSchema({ adapter, project }, 'Old name', CLOCK_1));
+  const second = unwrap(await createSchema({ adapter, project: first.project }, 'Other', CLOCK_1));
+  const before = second.project;
+
+  return { first, before, entryBefore: before.manifest.schemas[0] };
+}
+
+async function schemaFileNames(adapter: StorageAdapter, dir: string) {
+  return (await adapter.list(adapter.join(dir, 'schemas'))).map((entry) => entry.name);
+}
+
 describe.each(BACKENDS)('проекты, $name', ({ create }) => {
   describe('создание, список, открытие', () => {
     it('createProject в отсутствующем корне создаёт корень, папку проекта, project.json и schemas/', async () => {
@@ -77,12 +89,14 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(project.dir).toBe(backend.adapter.join(root, 'chat-app'));
       const onDisk = json(await backend.readRaw(backend.adapter.join(project.dir, 'project.json')));
 
-      expect(onDisk['formatVersion']).toBe(1);
-      expect(onDisk['name']).toBe('Chat App');
-      expect(onDisk['createdAt']).toBe(ISO_1);
-      expect(onDisk['updatedAt']).toBe(ISO_1);
-      expect(onDisk['schemas']).toEqual([]);
-      expect(typeof onDisk['id']).toBe('string');
+      expect(onDisk).toEqual({
+        id: expect.any(String),
+        formatVersion: 1,
+        name: 'Chat App',
+        createdAt: ISO_1,
+        updatedAt: ISO_1,
+        schemas: [],
+      });
       expect((onDisk['id'] as string).length).toBeGreaterThan(0);
       expect(await backend.adapter.list(project.dir)).toEqual([
         { name: 'project.json', kind: 'file' },
@@ -120,7 +134,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       const onDisk = json(await backend.readRaw(backend.adapter.join(project.dir, 'project.json')));
 
       expect(onDisk['name']).toBe('Мой чат');
-      // Папка проекта — безопасное имя: только латиница, цифры и дефисы.
+      // The project folder is a safe name: Latin letters, digits and hyphens only.
       expect(project.dir.slice(root.length + 1)).toMatch(/^[a-z0-9-]+$/);
     });
 
@@ -149,7 +163,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
         expect(unwrap(await openProject(backend.adapter, dir)).manifest.schemas).toEqual([]);
       }
 
-      // Первый проект не затёрт повторным созданием.
+      // the first project is not overwritten by the second creation
       expect(
         json(await backend.readRaw(backend.adapter.join(first.dir, 'project.json')))['id'],
       ).toBe(first.manifest.id);
@@ -407,14 +421,17 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
         await createSchema({ adapter: backend.adapter, project }, 'System overview', CLOCK_2),
       );
 
-      expect(made.schema.name).toBe('System overview');
-      expect(made.schema.kind).toBe('architecture');
-      expect(made.schema.nodes).toEqual([]);
-      expect(made.schema.edges).toEqual([]);
+      const { name, kind, nodes, edges } = made.schema;
+
+      expect({ name, kind, nodes, edges }).toEqual({
+        name: 'System overview',
+        kind: 'architecture',
+        nodes: [],
+        edges: [],
+      });
       const entry = made.project.manifest.schemas[0];
 
-      expect(entry?.id).toBe(made.schema.id);
-      expect(entry?.name).toBe('System overview');
+      expect([entry?.id, entry?.name]).toEqual([made.schema.id, 'System overview']);
       expect(entry?.file).toMatch(/^schemas\/[a-z0-9-]+\.json$/);
 
       const manifest = json(
@@ -439,9 +456,8 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
         edges: [],
         layout: { nodes: {}, edges: {} },
       });
-      // Исходный Project не изменён.
-      expect(project.manifest.schemas).toEqual([]);
-      expect(project.manifest.updatedAt).toBe(ISO_1);
+      // the Project that was passed in is left as it was
+      expect([project.manifest.schemas, project.manifest.updatedAt]).toEqual([[], ISO_1]);
     });
 
     it('схемы идут в порядке создания; одинаковые имена — разные файлы и id', async () => {
@@ -496,17 +512,8 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
     it('renameSchema: имя меняется в манифесте и в файле схемы, имя файла и id — нет', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
-      const first = unwrap(
-        await createSchema({ adapter: backend.adapter, project }, 'Old name', CLOCK_1),
-      );
-      const second = unwrap(
-        await createSchema({ adapter: backend.adapter, project: first.project }, 'Other', CLOCK_1),
-      );
-      const before = second.project;
-      const entryBefore = before.manifest.schemas[0];
-      const filesBefore = (
-        await backend.adapter.list(backend.adapter.join(before.dir, 'schemas'))
-      ).map((entry) => entry.name);
+      const { first, before, entryBefore } = await createTwoSchemas(backend.adapter, project);
+      const filesBefore = await schemaFileNames(backend.adapter, before.dir);
 
       const naming = { schemaId: first.schema.id, name: 'Совсем новое имя' };
       const renamed = unwrap(
@@ -535,11 +542,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
 
       expect(file['name']).toBe('Совсем новое имя');
       expect(file['id']).toBe(first.schema.id);
-      expect(
-        (await backend.adapter.list(backend.adapter.join(before.dir, 'schemas'))).map(
-          (entry) => entry.name,
-        ),
-      ).toEqual(filesBefore);
+      expect(await schemaFileNames(backend.adapter, before.dir)).toEqual(filesBefore);
       expect(unwrap(await loadSchema(backend.adapter, renamed, first.schema.id)).name).toBe(
         'Совсем новое имя',
       );

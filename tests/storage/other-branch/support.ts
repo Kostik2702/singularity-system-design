@@ -1,6 +1,5 @@
-// SSD-804 (tester): a project folder with two branches. Another program (git) changes project.json and the schema files;
-// the contracts files are not committed, so a checkout leaves them. Everything is put and read past the application,
-// the bytes compared as latin-1. The expectations of the suites come from the ticket, never from the code under test.
+// A project folder with two branches: git changes project.json and the schema files, the contracts files are not
+// committed and stay. Everything is put and read past the application, the bytes compared as latin-1.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -116,17 +115,13 @@ export async function bytesAt(world: World, relativePath: string): Promise<strin
   return (await world.snap())[relativePath];
 }
 
-/** The contracts at the place are those of the schema, with the one path the test wrote. */
 export async function expectMine(
   world: World,
-  id: string,
-  mark: string,
-  relativePath = PLACE,
+  { id, mark, relativePath = PLACE }: { id: string; mark: string; relativePath?: string },
 ): Promise<void> {
   expect(JSON.parse(await world.get(relativePath))).toEqual(contractsOf(id, mark));
 }
 
-/** The window reads the contracts of the schema; gives the base of its first write. */
 export async function read(one: Window, id: string) {
   const answer = await one.loadContracts(id);
 

@@ -1,8 +1,5 @@
-// SSD-513 (check SSD-666, tester, T-full): before a file is removed — the cleanup at open and deleteSchema, both the
-// schema file S and the contracts file C — the file system has the last word: a file that is one file with a live S
-// or C is kept, whatever its spelling. Expectations come from the criteria of SSD-513 and an on-disk probe of this run
-// (every Greek pair below is ONE file on the macOS temp volume, both directions, while the string keys differ),
-// never from the code under test. Real disk through the Node adapter, whose fileId is dev:ino of stat(2).
+// Before a file is removed the file system has the last word: a file that is one with a live schema or contracts file
+// is kept, whatever its spelling. Every Greek pair here is one file on macOS while the string keys differ.
 import { promises as fs, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,7 +28,7 @@ function contractsText(tag: string) {
   return `{\n  "formatVersion": 1,\n  "schemaId": "${tag}",\n  "edges": {}\n}\n`;
 }
 
-// [label, spelling A, spelling B]: one file on APFS, two strings that fold apart (probe: $S/probe.mjs of SSD-666).
+// [label, spelling A, spelling B]: one file on APFS, two strings that fold apart
 const GREEK = [
   ['ᾷ U+1FB7 / ᾼ͂ U+1FBC U+0342', 'ᾷ', 'ᾼ͂'],
   ['ῷ U+1FF7 / ῼ͂ U+1FFC U+0342', 'ῷ', 'ῼ͂'],
@@ -104,8 +101,8 @@ async function createWorld(): Promise<World> {
 }
 
 /**
- * A project whose entries have the files `files` (under schemas/); of them those in `write` are on the disk, each with the
- * schema of its own entry inside (SSD-777: the id inside a schema file says whose it is).
+ * A project whose entries have `files` under schemas/; those in `write` are on disk, each with the schema of its own
+ * entry inside, because the id inside a schema file says whose it is.
  */
 async function projectWith(
   world: World,
@@ -152,8 +149,8 @@ function readOrMissing(file: string) {
 }
 
 it('precondition: the probe tells what the temp volume does with each Greek pair (macOS default: one file)', async () => {
-  // Where the volume tells the names apart (CI ubuntu, ext4; case-sensitive APFS) the Greek cases below have no alias
-  // to keep. SSD-761: the answer is checked there too, not taken from the probe itself.
+  // Where the volume tells the names apart (ext4) the Greek cases have no alias to keep; the answer is checked there
+  // too, and not taken from the probe itself.
   const world = await createWorld();
   const folded: boolean[] = [];
 
@@ -196,7 +193,7 @@ describe.runIf(FOLDS)('Greek aliases on APFS', () => {
           [`a${entry}.json`, `a${other}.json`],
           [`a${entry}.json`],
         );
-        // the id of the deleted schema: only the identity of the file keeps it (SSD-804)
+        // the id of the deleted schema: only the identity of the file keeps it
         const own = contractsText(project.manifest.schemas[1]!.id);
 
         await fs.writeFile(path.join(world.schemas, `a${entry}.contracts.json`), own);
@@ -261,7 +258,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     );
     ok(await openProject(world.adapter, world.dir));
     expect(await listing(world)).toEqual(['a.json', 'zz.contracts.json']);
-    // SSD-779: written in place, so it is still one file; its text no longer says that the owner is unknown
+    // written in place, so it is still one file; its text no longer says that the owner is unknown
     await fs.writeFile(path.join(world.schemas, 'a.json'), GONE_CONTRACTS);
     ok(await openProject(world.adapter, world.dir));
     expect(await listing(world)).toEqual(['a.json', 'zz.contracts.json']);

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// SSD-804 (tester): S-5 ... S-8, S-17, S-22: the first write of the contracts of a schema over those of another one.
+// The first write of the contracts of a schema over those of another one.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { contractsOf, ok, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
@@ -61,10 +61,10 @@ describe.each(KINDS)('%s', (kind) => {
     await putBytes(world, PLACE, FILE_F);
     expect(ok(await one.contracts(SCHEMA_M.id, '/one', base)).aside).toBe(world.path(COPY));
     expect(await copies(world)).toEqual([latin(FILE_F)]);
-    await expectMine(world, SCHEMA_M.id, '/one');
+    await expectMine(world, { id: SCHEMA_M.id, mark: '/one' });
     expect(ok(await one.contracts(SCHEMA_M.id, '/two')).aside).toBeNull();
     expect(await copies(world)).toEqual([latin(FILE_F)]);
-    await expectMine(world, SCHEMA_M.id, '/two');
+    await expectMine(world, { id: SCHEMA_M.id, mark: '/two' });
   });
 
   const BAD = Buffer.concat([
@@ -95,7 +95,7 @@ describe.each(KINDS)('%s', (kind) => {
     await change(world);
     expect(ok(await one.contracts(SCHEMA_M.id, '/m', base)).aside).toBe(world.path(COPY));
     expect(await copies(world)).toEqual([latin(content)]);
-    await expectMine(world, SCHEMA_M.id, '/m');
+    await expectMine(world, { id: SCHEMA_M.id, mark: '/m' });
   });
 
   const NEW_SHEET = 'schemas/moved.json';
@@ -171,7 +171,7 @@ describe.each(KINDS)('%s', (kind) => {
     expect(await copyNames(stage.world)).toEqual([]);
   });
 
-  // SSD-796, G-32: the schema file is of M, so its entry stays and the write passes with a copy, as for any other M
+  // the schema file is of M, so its entry stays and the write passes with a copy, as for any other M
   it('S-7 two entries of project.json name one schema file, that of M: F goes to a copy', async () => {
     const { world, one, base } = await createStage(kind);
 
@@ -180,7 +180,7 @@ describe.each(KINDS)('%s', (kind) => {
 
     expect(ok(await one.contracts(SCHEMA_M.id, '/m', base)).aside).toBe(world.path(COPY));
     expect(await copies(world)).toEqual([latin(FILE_F)]);
-    await expectMine(world, SCHEMA_M.id, '/m');
+    await expectMine(world, { id: SCHEMA_M.id, mark: '/m' });
     expect((await world.entries()).map((entry) => entry.id)).toEqual([SCHEMA_M.id, SCHEMA_O.id]);
     expect(await bytesAt(world, SHEET)).toBe(before[SHEET]);
   });
@@ -231,7 +231,7 @@ describe.each(KINDS)('%s', (kind) => {
     one.storage.mend();
     ok(await one.contracts(SCHEMA_M.id, '/m', base));
     expect(await copies(world)).toEqual([latin(FILE_F)]);
-    await expectMine(world, SCHEMA_M.id, '/m');
+    await expectMine(world, { id: SCHEMA_M.id, mark: '/m' });
   });
 
   it('S-17 the second window was first to write the contracts of M', async () => {
@@ -245,7 +245,7 @@ describe.each(KINDS)('%s', (kind) => {
 
     expect(ofTwo).toContain('/refund');
     ok(await one.contracts(SCHEMA_M.id, '/charge', base));
-    await expectMine(world, SCHEMA_M.id, '/charge');
+    await expectMine(world, { id: SCHEMA_M.id, mark: '/charge' });
     expect((await copies(world)).sort()).toEqual([latin(FILE_F), ofTwo].sort());
   });
 });

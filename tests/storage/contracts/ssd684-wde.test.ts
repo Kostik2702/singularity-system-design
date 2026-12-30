@@ -1,5 +1,5 @@
-// SSD-684, SSD-789: mergeDiskEntries — the entries and their order are those of the disk; of the entry the operation works
-// with only the named fields come from memory; removedId is not brought back; what the disk lost goes last.
+// `mergeDiskEntries`: entries and their order are those of the disk; only the named fields of the entry worked with
+// come from memory; `removedId` is not brought back; what the disk lost goes last.
 import { expect, it } from 'vitest';
 import { mergeDiskEntries } from '@/storage/projects/manifest';
 

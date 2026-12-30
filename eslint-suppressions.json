@@ -6191,405 +6191,114 @@
       "count": 4
     }
   },
-  "tests/storage/contract.test.ts": {
-    "local/no-russian-comment": {
-      "count": 5
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "tests/storage/contracts-sliced/persistence-sliced.test.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    }
-  },
-  "tests/storage/contracts-sliced/save-sliced.test.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 2
-    }
-  },
   "tests/storage/contracts/ct06-bytes.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
       "count": 2
     }
   },
   "tests/storage/contracts/ct06-paths.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 36
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 6
     }
   },
   "tests/storage/contracts/ct06-r1-witness.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
   "tests/storage/contracts/ct06-recheck1.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 20
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/storage/contracts/ct06-recheck2.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 13
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/storage/contracts/ct06-witness.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
     }
   },
   "tests/storage/contracts/ct06.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 23
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
     }
   },
   "tests/storage/contracts/delete-schema-owner.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
-    },
-    "max-params": {
-      "count": 3
     }
   },
   "tests/storage/contracts/failures.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 11
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "tests/storage/contracts/fs-folds.ts": {
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/storage/contracts/held-by-name.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "tests/storage/contracts/r1-bytes.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 14
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/storage/contracts/returned-owner.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
-    },
-    "max-params": {
-      "count": 3
     }
   },
   "tests/storage/contracts/ssd513-identity.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 12
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 6
     }
   },
   "tests/storage/contracts/ssd664-twins.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 17
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/storage/contracts/ssd678-disk.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 5
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "tests/storage/contracts/ssd684-reads.test.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/storage/contracts/ssd684-wde.test.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/storage/contracts/ssd684-wm-bytes.test.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/storage/contracts/ssd779-owner.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
     }
   },
   "tests/storage/contracts/ssd838-numbers.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 29
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 4
-    },
-    "no-negated-condition": {
-      "count": 1
     }
   },
   "tests/storage/contracts/start-over-manifest.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/storage/create-orphan-disk.test.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/storage/edge-drag-autosave.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 12
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 2
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 24
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/storage/edge-waypoints-write-race.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "local/no-russian-comment": {
-      "count": 5
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/storage/foreign-file/support.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
   "tests/storage/foreign-file/texts.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/storage/foreign-file/told.test.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 3
     }
   },
   "tests/storage/foreign-project/actions.test.ts": {
@@ -6642,187 +6351,34 @@
       "count": 4
     }
   },
-  "tests/storage/node-fs-adapter.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/storage/other-branch/delete.test.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 2
-    }
-  },
   "tests/storage/other-branch/moments.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 2
     }
   },
   "tests/storage/other-branch/open.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/storage/other-branch/support.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
       "count": 1
     }
   },
   "tests/storage/other-branch/write.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    }
-  },
-  "tests/storage/project-atomicity.test.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 4
-    },
-    "local/no-russian-comment": {
-      "count": 4
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/storage/projects.test.ts": {
-    "local/max-test-expects": {
-      "count": 2
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 4
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/storage/remove-empty-dir-below-file.test.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/storage/remove-empty-dir-disk-race.test.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    }
-  },
-  "tests/storage/remove-empty-dir-links.test.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/storage/remove-empty-dir-memory.test.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/storage/rename-bom.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 12
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    }
-  },
-  "tests/storage/rename-precheck.test.ts": {
-    "local/no-russian-comment": {
-      "count": 8
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/storage/reserved-ids-storage.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/storage/reverse-edge/half-step.test.ts": {
@@ -6973,25 +6529,6 @@
       "count": 2
     }
   },
-  "tests/storage/schema-date.test.ts": {
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/storage/settings.test.ts": {
-    "local/no-russian-comment": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
   "tests/storage/shared-file/calls.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -7047,27 +6584,6 @@
   "tests/storage/ssd844-numbers.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 44
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 7
-    },
-    "local/no-condition-in-spread": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
-    },
-    "max-params": {
-      "count": 9
     }
   },
   "tests/storage/stale-project/beside-lost.test.ts": {
@@ -7541,11 +7057,6 @@
     },
     "max-params": {
       "count": 3
-    }
-  },
-  "tests/storage/support.ts": {
-    "local/no-russian-comment": {
-      "count": 16
     }
   }
 }

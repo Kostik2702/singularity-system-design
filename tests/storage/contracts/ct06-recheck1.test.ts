@@ -1,6 +1,5 @@
-// SSD-497 recheck 1 (tester a6bc1b5b84087b005, T-full): cases for return 1 of SSD-465, decisions (A)-(G) of the lead.
-// Expectations come from the lead's decisions in the SSD-465 feed, 3.2.2, С-09/С-21 and hand-written names;
-// never from the code under test.
+// Expected names are typed by hand, never taken from the code under test.
+// See docs/code/storage.md, "File names and owners".
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -126,7 +125,10 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
       await put(world, 'foo.contracts.json', contractsText(live));
       const file = world.adapter.join(world.schemas, 'foo.contracts.json');
 
-      await expectNameKeepsAtDelete(world.adapter, project, project.manifest.schemas[0]!.id, file);
+      await expectNameKeepsAtDelete(world.adapter, project, {
+        schemaId: project.manifest.schemas[0]!.id,
+        file,
+      });
       const after = ok(
         await deleteSchema(
           { adapter: world.adapter, project },
@@ -163,7 +165,10 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
     await put(world, 'foo.contracts.json', contractsText(project.manifest.schemas[1]!.id));
     const file = world.adapter.join(world.schemas, 'foo.contracts.json');
 
-    await expectNameKeepsAtDelete(world.adapter, project, project.manifest.schemas[0]!.id, file);
+    await expectNameKeepsAtDelete(world.adapter, project, {
+      schemaId: project.manifest.schemas[0]!.id,
+      file,
+    });
     ok(
       await deleteSchema(
         { adapter: world.adapter, project },
@@ -180,7 +185,10 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
     await put(world, `${NFD}.contracts.json`, contractsText(project.manifest.schemas[1]!.id));
     const file = world.adapter.join(world.schemas, `${NFD}.contracts.json`);
 
-    await expectNameKeepsAtDelete(world.adapter, project, project.manifest.schemas[0]!.id, file);
+    await expectNameKeepsAtDelete(world.adapter, project, {
+      schemaId: project.manifest.schemas[0]!.id,
+      file,
+    });
     ok(
       await deleteSchema(
         { adapter: world.adapter, project },
@@ -196,12 +204,12 @@ const CAFE = [`${NFC}.contracts.json`, `${NFD}.contracts.json`] as const;
 const LONG_ESS = ['ſ.contracts.json', 's.contracts.json'] as const;
 
 describe('R-E the open leaves C under any spelling of the name (E)', () => {
-  // SSD-761: a store that tells the two spellings apart (ext4; the memory one always) has no C for the schema, and the
-  // file with the other spelling still must not be removed (3.2.2, the safe side of the key).
+  // A store that tells the two spellings apart (ext4; memory always) has no contracts file for the schema,
+  // and the file with the other spelling still must not be removed: the key errs to the safe side.
   for (const kind of ['memory', 'disk'] as const) {
     it(`[${kind}] R-E1 entry NFC, C written with an NFD name: ours before and after open (absent where the names differ), never removed`, async () => {
       const world = await createWorld(kind);
-      const folds = await foldsNames(world.adapter, world.schemas, ...CAFE);
+      const folds = await foldsNames(world.adapter, world.schemas, CAFE);
       const project = await projectWith(world, [`schemas/${NFC}.json`]);
       const id = project.manifest.schemas[0]!.id;
 
@@ -227,7 +235,7 @@ describe('R-E the open leaves C under any spelling of the name (E)', () => {
   it('[disk] control: the probe of the NFC and NFD names tells what the disk does (macOS default: one name)', async () => {
     const world = await createWorld('disk');
 
-    expect(await foldsNames(world.adapter, world.schemas, ...CAFE)).toBe(
+    expect(await foldsNames(world.adapter, world.schemas, CAFE)).toBe(
       await mustFold(world.schemas, ...CAFE),
     );
   });
@@ -443,7 +451,7 @@ describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(
 describe('R-S long s (catalog 6): APFS folds U+017F to s, the key NFC+toLowerCase does not', () => {
   it('[disk] probe: entry "schemas/ſ.json", C stored as "s.contracts.json" is read as ours (absent where the disk tells the names apart); open must keep it', async () => {
     const world = await createWorld('disk');
-    const folds = await foldsNames(world.adapter, world.schemas, ...LONG_ESS);
+    const folds = await foldsNames(world.adapter, world.schemas, LONG_ESS);
     const project = await projectWith(world, ['schemas/ſ.json']);
     const id = project.manifest.schemas[0]!.id;
     const contractsPath = path.join(world.schemas, 's.contracts.json');
@@ -462,7 +470,7 @@ describe('R-S long s (catalog 6): APFS folds U+017F to s, the key NFC+toLowerCas
   it('[disk] control: the probe of "ſ" and "s" tells what the disk does (macOS default: one name)', async () => {
     const world = await createWorld('disk');
 
-    expect(await foldsNames(world.adapter, world.schemas, ...LONG_ESS)).toBe(
+    expect(await foldsNames(world.adapter, world.schemas, LONG_ESS)).toBe(
       await mustFold(world.schemas, ...LONG_ESS),
     );
   });

@@ -1,6 +1,5 @@
-// SSD-678: a write of C after another writer added an entry T to project.json on
-// disk. Expectations come from the criteria of SSD-678 and the 3.2.2 rule "a path held by a schema of project.json is
-// never overwritten", never from the code under test. Real disk through the Node adapter (APFS on macOS).
+// A contracts write after another program added an entry to project.json on disk: a path that an entry of
+// project.json holds is never overwritten. See docs/code/storage.md, "Contracts files".
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -59,8 +58,8 @@ interface World {
   dir: string;
   project: Project;
   schemaId: string;
-  schemaFile: string; // relative, as in project.json
-  contractsFile: string; // relative
+  schemaFile: string;
+  contractsFile: string;
   contractsAbsolutePath: string;
   manifestAbsolutePath: string;
 }
@@ -77,7 +76,7 @@ async function createWorld(name = 'Orders'): Promise<World> {
     (listedEntry) => listedEntry.id === created.schema.id,
   )!;
   const schemaFile = entry.file;
-  // expectation of the C name from the spec (3.2.2): schemas/<stem>.json -> schemas/<stem>.contracts.json
+  // the name the contracts file is expected to have, typed from the rule of the format
   const contractsFile = schemaFile.replace(/\.json$/, '') + '.contracts.json';
 
   return {
@@ -93,7 +92,10 @@ async function createWorld(name = 'Orders'): Promise<World> {
 }
 
 /** Another writer appends an entry to project.json on disk (a copy of the first entry with a new id, name, file). */
-async function addOnDisk(world: World, id: string, file: string, name = 'Ext'): Promise<void> {
+async function addOnDisk(
+  world: World,
+  { id, file, name = 'Ext' }: { id: string; file: string; name?: string },
+): Promise<void> {
   const manifest = JSON.parse(await fs.readFile(world.manifestAbsolutePath, 'utf8'));
 
   manifest.schemas.push({ ...manifest.schemas[0], id, file, name });
@@ -104,6 +106,25 @@ const CBYTES = '{\n  "formatVersion": 1,\n  "schemaId": "OUTSIDE",\n  "edges": {
 
 function readOr(file: string) {
   return fs.readFile(file, 'utf8').catch(() => 'MISSING');
+}
+
+/** What a refused write must leave as it was: project.json, the list of files and the project in memory. */
+async function stateOf(world: World) {
+  return {
+    manifest: await fs.readFile(world.manifestAbsolutePath, 'utf8'),
+    listing: await listing(world),
+    memory: JSON.stringify(world.project),
+  };
+}
+
+function expectClash(failure: unknown, clash: string | undefined, ownerFile: string): void {
+  if (clash) {
+    expect(failure).toHaveProperty('clash', clash);
+    expect(failure).toHaveProperty('ownerFile', ownerFile);
+  } else {
+    expect(failure).not.toHaveProperty('clash');
+    expect(failure).not.toHaveProperty('ownerFile');
+  }
 }
 
 async function listing(world: World) {
@@ -158,10 +179,8 @@ describe('N1-N4 refused at the first write, on disk nothing changes (criterion 1
         const world = await createWorld();
 
         await fs.writeFile(world.contractsAbsolutePath, CBYTES);
-        await addOnDisk(world, 'sch_ext', fileOf(world));
-        const manifestBefore = await fs.readFile(world.manifestAbsolutePath, 'utf8');
-        const listingBefore = await listing(world);
-        const memBefore = JSON.stringify(world.project);
+        await addOnDisk(world, { id: 'sch_ext', file: fileOf(world) });
+        const before = await stateOf(world);
 
         world.adapter.writes.length = 0;
 
@@ -174,20 +193,12 @@ describe('N1-N4 refused at the first write, on disk nothing changes (criterion 1
           ownerName: 'Ext',
         });
 
-        if (clash) {
-          expect(result.error).toHaveProperty('clash', clash);
-          expect(result.error).toHaveProperty('ownerFile', fileOf(world));
-        } else {
-          expect(result.error).not.toHaveProperty('clash');
-          expect(result.error).not.toHaveProperty('ownerFile');
-        }
+        expectClash(result.error, clash, fileOf(world));
 
         expect(result).toMatchObject({ isWritten: false, aside: null });
         expect(world.adapter.writes).toEqual([]);
         expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(CBYTES);
-        expect(await fs.readFile(world.manifestAbsolutePath, 'utf8')).toBe(manifestBefore);
-        expect(await listing(world)).toEqual(listingBefore);
-        expect(JSON.stringify(world.project)).toBe(memBefore);
+        expect(await stateOf(world)).toEqual(before);
 
         // idempotent: a repeated trigger refuses again, still nothing written
         const again = (await run(world)) as { ok: boolean; error?: Record<string, unknown> };
@@ -222,7 +233,7 @@ describe('N1-N4 refused at the first write, on disk nothing changes (criterion 1
 
     expect(nfd).not.toBe(world.contractsFile.normalize('NFC')); // control: the name has a composed letter
     await fs.writeFile(world.contractsAbsolutePath, CBYTES);
-    await addOnDisk(world, 'sch_ext', nfd);
+    await addOnDisk(world, { id: 'sch_ext', file: nfd });
     world.adapter.writes.length = 0;
     const ours = (await writeOurs(world)) as { ok: boolean; error?: Record<string, unknown> };
 
@@ -235,7 +246,7 @@ describe('N1-N4 refused at the first write, on disk nothing changes (criterion 1
   it('C absent on disk, T.file = C: the write does not create T`s file (base absent)', async () => {
     const world = await createWorld();
 
-    await addOnDisk(world, 'sch_ext', world.contractsFile);
+    await addOnDisk(world, { id: 'sch_ext', file: world.contractsFile });
     world.adapter.writes.length = 0;
     const absent = (await writeAbsent(world)) as { ok: boolean; error?: Record<string, unknown> };
 
@@ -249,7 +260,7 @@ describe('P1 controls (positive)', () => {
   it('an added entry with another path: the write passes and project.json keeps T', async () => {
     const world = await createWorld();
 
-    await addOnDisk(world, 'sch_ext', 'schemas/ext.json');
+    await addOnDisk(world, { id: 'sch_ext', file: 'schemas/ext.json' });
     const result = await writeAbsent(world);
 
     expect(result.ok).toBe(true);
@@ -282,7 +293,8 @@ describe('Q1-Q3 the write queue', () => {
     world.adapter.after = async (filePath) => {
       if (!fired && path.resolve(filePath) === path.resolve(world.contractsAbsolutePath)) {
         fired = true;
-        await addOnDisk(world, 'sch_ext', world.contractsFile); // the outside writer steps in right after write 1 of C
+        // the outside writer steps in right after write 1 of C
+        await addOnDisk(world, { id: 'sch_ext', file: world.contractsFile });
       }
     };
 
@@ -313,7 +325,7 @@ describe('Q1-Q3 the write queue', () => {
     const world = await createWorld();
     const schema = ok(await loadSchema(world.adapter, world.project, world.schemaId));
 
-    await addOnDisk(world, 'sch_ext', world.contractsFile);
+    await addOnDisk(world, { id: 'sch_ext', file: world.contractsFile });
     world.adapter.writes.length = 0;
     const schemaFile = saveSchema(
       { adapter: world.adapter, project: world.project },
@@ -358,7 +370,7 @@ describe('Q1-Q3 the write queue', () => {
         path.resolve(filePath) === path.resolve(path.join(world.dir, world.schemaFile))
       ) {
         fired = true;
-        await addOnDisk(world, 'sch_ext', world.contractsFile);
+        await addOnDisk(world, { id: 'sch_ext', file: world.contractsFile });
       }
     };
 
@@ -377,8 +389,7 @@ describe('Q1-Q3 the write queue', () => {
   });
 });
 
-// Recorded decisions, not criteria of SSD-678 (SSD-678 feed 13:20, concept "Запись манифеста при внешних правках"):
-// these paths are NOT stopped, and the tests pin what the owner accepted so that a change of it is noticed.
+// Accepted by the owner, not a requirement: these paths are not stopped, and the tests pin that so a change is noticed.
 describe('X accepted behaviour next to the check (decisions of the lead and the owner)', () => {
   const contractsText = async (world: World) =>
     JSON.parse(await fs.readFile(world.contractsAbsolutePath, 'utf8'));
@@ -391,7 +402,7 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
       path.basename(world.contractsAbsolutePath),
       path.join(world.dir, 'schemas', 'alias.json'),
     );
-    await addOnDisk(world, 'sch_ext', 'schemas/alias.json');
+    await addOnDisk(world, { id: 'sch_ext', file: 'schemas/alias.json' });
     const result = await writeOurs(world);
 
     expect(result.ok).toBe(true);
@@ -404,14 +415,13 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
     ).toEqual([world.schemaId, 'sch_ext']);
   });
 
-  // SSD-710 (owner decision 20.12, variant A): an unreadable project.json is never written over; the write of C is
-  // refused before C and its copy (`manifest_unreadable`, reason `corrupt`). Before SSD-710 the check went by memory
-  // and the entry on disk was lost.
+  // An unreadable project.json is never written over: the write of contracts is refused before them and their copy.
+  // A check that went by memory lost the entry that was only on disk.
   it('X2 the added entry has a reserved id (constructor): project.json is invalid, the write of C is refused, nothing on disk changes (SSD-710)', async () => {
     const world = await createWorld();
 
     await fs.writeFile(world.contractsAbsolutePath, CBYTES);
-    await addOnDisk(world, 'constructor', world.contractsFile);
+    await addOnDisk(world, { id: 'constructor', file: world.contractsFile });
     const manifestBefore = await fs.readFile(world.manifestAbsolutePath, 'utf8');
     const schemasBefore = await listing(world);
     const result = await writeOurs(world);
@@ -423,14 +433,13 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
       aside: null,
     });
     expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(CBYTES); // C is not written
-    // project.json byte for byte, the entry kept
     expect(await fs.readFile(world.manifestAbsolutePath, 'utf8')).toBe(manifestBefore);
-    expect(await listing(world)).toEqual(schemasBefore); // no copy of C, no temporary file
+    expect(await listing(world)).toEqual(schemasBefore);
     expect(Object.prototype.hasOwnProperty.call(Object.prototype, 'sch_ext')).toBe(false);
     expect(Object.prototype.hasOwnProperty.call(Object.prototype, 'file')).toBe(false);
   });
 
-  // SSD-789 (G-10, G-40, 25.12.2026) replaced the decision of SSD-678 "memory wins": `file` is the one on disk.
+  // `file` of an entry is the one on disk, not the one the memory holds.
   it('X3 an entry that memory already has is edited on disk to point at C of another schema: the write is refused, the edit stays', async () => {
     const world = await createWorld();
     const two = ok(

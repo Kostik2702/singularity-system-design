@@ -1,6 +1,5 @@
-// SSD-406 (проверка SSD-368) на настоящем диске (NodeFsAdapter во временной папке): сбой записи project.json
-// не оставляет папку; повтор получает то же имя; существовавшая папка с чужим содержимым цела.
-// Ожидания — по критериям SSD-368, наблюдение — через fs, не через адаптер.
+// On a real disk a failed write of project.json leaves no folder, a repeat gets the same name,
+// and a folder that existed keeps its content. The disk is observed through `fs`, not through the adapter.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';

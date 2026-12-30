@@ -1,6 +1,6 @@
 // @vitest-environment node
-// Контракт хранилища (docs/test-plan.md §5, п.1 и п.7): набор describeStorageContract на памяти и на
-// настоящем диске (свой адаптер tests/storage/node-fs-adapter.ts), плюс атомарность записи.
+// The adapter contract and atomic writes, in memory and on a real disk.
+// See docs/code/storage.md, "Paths and adapters".
 import { afterAll, describe, expect, it } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { describeStorageContract } from '@/storage/adapters/contract';
@@ -30,7 +30,7 @@ describeStorageContract('node fs on a temporary directory', async () => {
   return { adapter: backend.adapter, root: backend.root, cleanup: () => backend.cleanup() };
 });
 
-// SSD-586: ведущий BOM читается одинаково на памяти и на диске (как TextDecoder в Tauri).
+// A leading BOM is read alike in memory and on disk, the way TextDecoder in Tauri reads it.
 describe.each(BACKENDS)('BOM при чтении, $name', ({ create }) => {
   const BOM = [0xef, 0xbb, 0xbf];
   const cases: [string, number[], string, number[]][] = [
@@ -40,7 +40,9 @@ describe.each(BACKENDS)('BOM при чтении, $name', ({ create }) => {
     ['без BOM (контроль)', [0x7b, 0x7d], '{}', [0x7b, 0x7d]],
   ];
 
-  it.each(cases)('%s: readText без U+FEFF, readBytes с BOM', async (_, bytes, text, kept) => {
+  const rows = cases.map(([name, bytes, text, kept]) => [name, { bytes, text, kept }] as const);
+
+  it.each(rows)('%s: readText без U+FEFF, readBytes с BOM', async (_, { bytes, text, kept }) => {
     const backend = await create();
 
     try {
@@ -194,7 +196,7 @@ describe('атомарность: обрыв процесса посреди з�
         (entry) => entry.name !== 'settings.json',
       );
 
-      // Проверка самого стенда: обрыв действительно оставил недописанный временный файл.
+      // The stand itself: the cut really left a half written temp file.
       expect(debris).toHaveLength(1);
       expect(debris[0]?.kind).toBe('file');
       expect(
@@ -231,7 +233,6 @@ describe('join: единая спецификация на памяти, дис�
 
 describe('стенд', () => {
   afterAll(() => {
-    // Все временные папки убраны после каждого теста.
     expect(leftoverTempDirs()).toEqual([]);
   });
   it('временные папки диска создаются и убираются', async () => {
@@ -248,8 +249,8 @@ async function expectIo(promise: Promise<unknown>): Promise<void> {
 }
 
 /**
- * Адаптер, у которого ближайшая запись упадёт. Память: штатный failNextWrite хранилища. Диск: свой адаптер
- * с отказом после записи временного файла и до переименования (то место, где настоящая запись рвётся).
+ * An adapter whose next write fails. On disk it fails after the temp file is written and before the rename,
+ * where a real write breaks.
  */
 function armOneFailure(backend: Backend): StorageAdapter {
   if (backend.name === 'memory') {

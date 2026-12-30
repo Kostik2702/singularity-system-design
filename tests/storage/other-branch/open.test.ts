@@ -1,6 +1,5 @@
 // @vitest-environment node
-// SSD-804 (tester): S-1 ... S-4, S-10, S-14, S-21, S-24: what the opening of a project leaves of the contracts files of
-// another branch, on the memory storage and on a real disk.
+// What the opening of a project leaves of the contracts files of another branch, on memory and on a real disk.
 import { afterEach, describe, expect, it } from 'vitest';
 import { openProject } from '@/storage/projects';
 import { Tap, contractsOf, ok, toJsonText } from '@tests/storage/stale-project/support';
@@ -134,7 +133,7 @@ describe.each(KINDS)('%s', (kind) => {
     expect(base).toEqual({ kind: 'absent' });
     expect(ok(await one.contracts(id, '/new', base as never)).aside).toBeNull();
     expect(await world.fileOf(id)).toBe(`schemas/${name}.json`);
-    await expectMine(world, id, '/new', `schemas/${name}.contracts.json`);
+    await expectMine(world, { id, mark: '/new', relativePath: `schemas/${name}.contracts.json` });
 
     for (const old of there) {
       expect(await bytesAt(world, old)).toBe(latin(theirs(SCHEMA_F.id, old)));
@@ -209,7 +208,7 @@ describe.each(KINDS)('%s', (kind) => {
 
     expect(saved.aside).not.toBe(world.path(`schemas/${first}`));
     expect(await copies(world)).toEqual([latin(FILE_F), latin(FILE_F)]);
-    await expectMine(world, SCHEMA_M.id, '/m');
+    await expectMine(world, { id: SCHEMA_M.id, mark: '/m' });
   });
 
   it('S-21 both branches write contracts under one name, nothing is lost', async () => {
@@ -234,7 +233,7 @@ describe.each(KINDS)('%s', (kind) => {
     await world.open();
     expect((await copies(world)).sort()).toEqual([latin(FILE_F), ofMain].sort());
     expect(await bytesAt(world, PLACE)).toBe(ofFeature);
-    await expectMine(world, SCHEMA_F.id, '/new');
+    await expectMine(world, { id: SCHEMA_F.id, mark: '/new' });
     // by hand: the time and `.bak` go out of the name of the copy
     await checkout(world, [SCHEMA_F, SCHEMA_O]);
     const names = await copyNames(world);

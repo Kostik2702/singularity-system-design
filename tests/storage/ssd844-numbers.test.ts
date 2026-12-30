@@ -1,8 +1,6 @@
 // @vitest-environment node
-// SSD-844 (tester, T-full): a schema file and project.json keep the value of every number the app does not understand
-// (scenarios S-1…S-6, S-8…S-18; S-7 and the bar of S-15 are in tests/e2e/editor/exact-numbers.spec.ts). Files are
-// compared as text: `JSON.parse` loses these numbers itself. The expected texts are built here, by an indenter of the
-// test, the order of keys of the format and the rule of a dangerous number in exact decimal arithmetic (BigInt).
+// A schema file and project.json keep every number the app does not understand. Texts are compared, built by an
+// indenter of the test and exact decimal arithmetic, because `JSON.parse` loses such numbers.
 import { describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { Project } from '@/common/types/storage/project';
@@ -565,18 +563,25 @@ it('S-6: the numbers of the disk and of the memory of the window meet in one pro
 });
 
 /** A one-line schema file of one node `n`, its parts given as raw JSON text. */
-function small({
-  version = '1',
-  id = '"s"',
-  name = '"S"',
-  node = '',
-  nodeId = '"n"',
-  description = '"d"',
-  props = '{}',
-  edges = '',
-  layout = '{"nodes":{},"edges":{}}',
-  root = '',
-} = {}): string {
+const SMALL_PARTS = {
+  version: '1',
+  id: '"s"',
+  name: '"S"',
+  node: '',
+  nodeId: '"n"',
+  description: '"d"',
+  props: '{}',
+  edges: '',
+  layout: '{"nodes":{},"edges":{}}',
+  root: '',
+};
+
+function small(parts: Partial<typeof SMALL_PARTS> = {}): string {
+  const { version, id, name, node, nodeId, description, props, edges, layout, root } = {
+    ...SMALL_PARTS,
+    ...parts,
+  };
+
   return (
     `{"formatVersion":${version},"id":${id},"kind":"architecture","name":${name},"nodes":[{"id":${nodeId},` +
     `"type":"service","name":"N","description":${description},"props":${props}${node}},` +
@@ -621,7 +626,7 @@ describe('S-8: what «Other properties» and the export show', () => {
   };
   const likeMark = JSON.stringify('{"\\u0000n": "1e400"}');
 
-  it.each([
+  const shownValues = [
     ['v', '1e400', 'v: 1e400.', '1e400'],
     ['v', '-0', 'v: -0.', '-0'],
     ['v', BIG, `v: ${BIG}.`, BIG],
@@ -635,15 +640,20 @@ describe('S-8: what «Other properties» and the export show', () => {
     ],
     ['v', likeMark, 'v: {"\\\\u0000n": "1e400"}.', '{"\\u0000n": "1e400"}'],
     ['tech', '1e400', 'Технология: 1e400.', undefined],
-  ])('%s = %s', (key, value, spec, shown) => {
-    const { data } = read(small({ props: `{"${key}":${value}}` }));
-    const text = exportSchemaMarkdown(data, LABELS);
+  ] as const;
 
-    expect(text).toContain(` — d. ${spec}\n`);
-    const items = otherNodeProperties(data.nodes[0]!, ['tech']).map((property) => property.text);
+  it.each(shownValues.map(([key, value, spec, shown]) => [key, value, { spec, shown }] as const))(
+    '%s = %s',
+    (key, value, { spec, shown }) => {
+      const { data } = read(small({ props: `{"${key}":${value}}` }));
+      const text = exportSchemaMarkdown(data, LABELS);
 
-    expect(items).toEqual(shown === undefined ? [] : [shown]);
-  });
+      expect(text).toContain(` — d. ${spec}\n`);
+      const items = otherNodeProperties(data.nodes[0]!, ['tech']).map((property) => property.text);
+
+      expect(items).toEqual(shown === undefined ? [] : [shown]);
+    },
+  );
 
   it('S-7 below the window: an unknown key of the node, the props of an edge', () => {
     const { data } = read(
@@ -666,21 +676,21 @@ describe('S-8: what «Other properties» and the export show', () => {
 });
 
 describe('S-9: one name at its own place and at another', () => {
-  const layout = (entry = '"x":0,"y":0', bend = '"x":1,"y":1', edge = '', rest = '') =>
+  const layout = ({ entry = '"x":0,"y":0', bend = '"x":1,"y":1', edge = '', rest = '' } = {}) =>
     `{"nodes":{"n":{${entry}}},"edges":{"e":{"waypoints":[{${bend}}]${edge}}}${rest}}`;
   const withEdge = (own = '', at = layout()) => small({ edges: edgeText(own), layout: at });
 
-  it.each([
+  const places: [string, string, string, string | undefined][] = [
     [
       'x of a node',
-      withEdge('', layout('"x":72.12345678901234567890,"y":0')),
+      withEdge('', layout({ entry: '"x":72.12345678901234567890,"y":0' })),
       'x',
       '72.12345678901235',
     ],
-    ['y of a node', withEdge('', layout('"x":5,"y":-0')), 'y', '0'],
+    ['y of a node', withEdge('', layout({ entry: '"x":5,"y":-0' })), 'y', '0'],
     [
       'x of a bend',
-      withEdge('', layout(undefined, `"x":${BIG},"y":1`)),
+      withEdge('', layout({ bend: `"x":${BIG},"y":1` })),
       'x',
       '12345678901234567000',
     ],
@@ -689,18 +699,23 @@ describe('S-9: one name at its own place and at another', () => {
     [`contractCount ${BIG}`, withEdge(`,"contractCount":${BIG}`), 'contractCount', undefined],
     ['formatVersion', small({ version: '1.0000000000000000001' }), 'formatVersion', '1'],
     ['x of props', small({ props: '{"x":-0}' }), 'x', '-0'],
-    ['x of an object of an entry', withEdge('', layout('"x":5,"y":5,"o":{"x":-0}')), 'x', '-0'],
-    ['x of an edge entry', withEdge('', layout(undefined, undefined, ',"x":1e400')), 'x', '1e400'],
-    ['y of layout', withEdge('', layout(undefined, undefined, '', ',"y":1e-400')), 'y', '1e-400'],
+    [
+      'x of an object of an entry',
+      withEdge('', layout({ entry: '"x":5,"y":5,"o":{"x":-0}' })),
+      'x',
+      '-0',
+    ],
+    ['x of an edge entry', withEdge('', layout({ edge: ',"x":1e400' })), 'x', '1e400'],
+    ['y of layout', withEdge('', layout({ edge: '', rest: ',"y":1e-400' })), 'y', '1e-400'],
     [
       'x of an object like nodes',
-      withEdge('', layout('"x":5,"y":5,"nodes":{"n":{"x":-0}}')),
+      withEdge('', layout({ entry: '"x":5,"y":5,"nodes":{"n":{"x":-0}}' })),
       'x',
       '-0',
     ],
     [
       'x in a list of a bend',
-      withEdge('', layout(undefined, '"x":1,"y":1,"l":[{"x":-0}]')),
+      withEdge('', layout({ bend: '"x":1,"y":1,"l":[{"x":-0}]' })),
       'x',
       '-0',
     ],
@@ -718,23 +733,28 @@ describe('S-9: one name at its own place and at another', () => {
       '-0',
     ],
     ['formatVersion of props', small({ props: '{"formatVersion":-0}' }), 'formatVersion', '-0'],
-  ])('%s', (_name, text, key, expected) => {
-    const values = [...rewritten(text).matchAll(new RegExp(`"${key}": ([^,\n]+)`, 'g'))].map(
-      (match) => match[1],
-    );
-    const usual = { x: ['0', '1', '5'], y: ['0', '1', '5'], formatVersion: ['1'] }[key] ?? [];
+  ];
 
-    if (expected === undefined) {
-      expect(values).toEqual([]);
-    } else if (usual.includes(expected)) {
-      expect(values).toContain(expected);
-    } else {
-      expect(values.filter((value) => !usual.includes(value!))).toEqual([expected]);
-    }
-  });
+  it.each(places.map(([name, text, key, expected]) => [name, { text, key, expected }] as const))(
+    '%s',
+    (_name, { text, key, expected }) => {
+      const values = [...rewritten(text).matchAll(new RegExp(`"${key}": ([^,\n]+)`, 'g'))].map(
+        (match) => match[1],
+      );
+      const usual = { x: ['0', '1', '5'], y: ['0', '1', '5'], formatVersion: ['1'] }[key] ?? [];
+
+      if (expected === undefined) {
+        expect(values).toEqual([]);
+      } else if (usual.includes(expected)) {
+        expect(values).toContain(expected);
+      } else {
+        expect(values.filter((value) => !usual.includes(value!))).toEqual([expected]);
+      }
+    },
+  );
 
   it('a coordinate and contractCount are numbers in the model', () => {
-    const at = layout(`"x":${BIG},"y":-0`, `"x":0.1234567890123456789,"y":${BIG}`);
+    const at = layout({ entry: `"x":${BIG},"y":-0`, bend: `"x":0.1234567890123456789,"y":${BIG}` });
     const { data } = read(withEdge(',"contractCount":3.0000000000000000001', at));
     const point = data.layout.edges['e']!.waypoints[0]!;
     const all = [data.layout.nodes['n']!.x, data.layout.nodes['n']!.y, point.x, point.y];
@@ -892,8 +912,8 @@ describe('S-12: an unusual file with a dangerous number', () => {
     );
   });
 
-  // The write recurses, as before SSD-844: it ends with a RangeError between 2000 and 3000 lists, and between 1000 and
-  // 2000 objects. The reading has no such limit, so the deeper rows look at the model.
+  // The write recurses and ends with a RangeError past some thousands of nesting levels; the reading has no such
+  // limit, so the deeper rows look at the model.
   const nested = (open: string, close: string, depth: number) =>
     small({ props: `{"a":${open.repeat(depth)}1e400${close.repeat(depth)}}` });
 
@@ -921,7 +941,7 @@ describe('S-12: an unusual file with a dangerous number', () => {
   });
 });
 
-it('a schema of 500 nodes and 700 edges: a number of its own at every place, all where they were', () => {
+function numberedSchema() {
   let count = 0;
   // 20 digits, the last one is 1: no two are equal, and the application would round each of them
   const next = () => normalize(`${1000000000000000 + ++count}0001`);
@@ -965,6 +985,12 @@ it('a schema of 500 nodes and 700 edges: a number of its own at every place, all
     ext: next(),
   });
 
+  return { text, count };
+}
+
+it('a schema of 500 nodes and 700 edges: a number of its own at every place, all where they were', () => {
+  const { text, count } = numberedSchema();
+
   expect(count).toBe(500 * 5 + 700 * 7 + 1);
   expect(new Set(text.match(/\b\d{20}\b/g)).size).toBe(count);
   const written = rewritten(text).split('\n');
@@ -1005,21 +1031,26 @@ describe('S-13: a file with the key of the mark is not opened and not written', 
     await expectRefused(text, [`reserved_key ${path}`]);
   });
 
-  it.each([
+  const projectPlaces = [
     ['an unknown key of the root', '"list": [', `"list": [\n    {${MARK_KEY}: "1"},`, 'list[0]'],
     ['an entry', '"name": "Alpha",', `"name": "Alpha",\n      ${MARK_KEY}: 1,`, 'schemas[0]'],
-  ])('project.json, %s', async (_name, from, to, path) => {
-    const world = await openWorld();
-    const text = world.manifest.replace(from, to);
+  ] as const;
 
-    expect(outcome(parseProjectFile(text))).toEqual([`reserved_key ${path}`]);
-    await world.storage.writeText(world.manifestPath, text);
-    expect(await openProject(world.storage, world.dir)).toMatchObject({
-      ok: false,
-      error: { code: 'corrupt' },
-    });
-    expect(await world.disk(world.manifestPath)).toBe(text);
-  });
+  it.each(projectPlaces.map(([name, from, to, path]) => [name, { from, to, path }] as const))(
+    'project.json, %s',
+    async (_name, { from, to, path }) => {
+      const world = await openWorld();
+      const text = world.manifest.replace(from, to);
+
+      expect(outcome(parseProjectFile(text))).toEqual([`reserved_key ${path}`]);
+      await world.storage.writeText(world.manifestPath, text);
+      expect(await openProject(world.storage, world.dir)).toMatchObject({
+        ok: false,
+        error: { code: 'corrupt' },
+      });
+      expect(await world.disk(world.manifestPath)).toBe(text);
+    },
+  );
 });
 
 describe('S-14: the name of the mark that is not a key, and the order of the reasons', () => {
@@ -1077,7 +1108,7 @@ describe('S-16: a file of an older version is read as JSON.parse reads it', () =
     return { ...raw, nodes: [{ ...nodes[0]!, props: change(nodes[0]!.props) }, nodes[1]!] };
   };
 
-  it.each([
+  const migrations = [
     ['nothing', onProps((properties) => properties), { a: null, b: 5 }, {}],
     [
       'props go into a new key',
@@ -1103,37 +1134,42 @@ describe('S-16: a file of an older version is read as JSON.parse reads it', () =
       { a: null, b: 10 },
       {},
     ],
-  ])('%s', (_name, step, props, root) => {
-    const result = parseSchemaFile(small({ version: '0', props: '{"a":1e400,"b":5}' }), {
-      0: step as never,
-    });
+  ] as const;
 
-    if (!result.ok) {
-      throw new Error(JSON.stringify(result.errors));
-    }
+  it.each(migrations.map(([name, step, props, root]) => [name, { step, props, root }] as const))(
+    '%s',
+    (_name, { step, props, root }) => {
+      const result = parseSchemaFile(small({ version: '0', props: '{"a":1e400,"b":5}' }), {
+        0: step as never,
+      });
 
-    expect(serializeSchema(result.data)).toBe(
-      pretty({
-        formatVersion: 1,
-        id: 's',
-        kind: 'architecture',
-        name: 'S',
-        nodes: [
-          { id: 'n', type: 'service', name: 'N', description: 'd', props },
-          { id: 'm', type: 'service', name: 'M' },
-        ],
-        edges: [],
-        layout: { nodes: {}, edges: {} },
-        ...root,
-      }),
-    );
-  });
+      if (!result.ok) {
+        throw new Error(JSON.stringify(result.errors));
+      }
+
+      expect(serializeSchema(result.data)).toBe(
+        pretty({
+          formatVersion: 1,
+          id: 's',
+          kind: 'architecture',
+          name: 'S',
+          nodes: [
+            { id: 'n', type: 'service', name: 'N', description: 'd', props },
+            { id: 'm', type: 'service', name: 'M' },
+          ],
+          edges: [],
+          layout: { nodes: {}, edges: {} },
+          ...root,
+        }),
+      );
+    },
+  );
 });
 
 describe('S-17: an id equal to the name of the mark', () => {
   it.each([
     ['a node', small({ nodeId: MARK_KEY }), 'nodes[0].id'],
-    ['an edge', small({ edges: edgeText('', undefined, MARK_KEY) }), 'edges[0].id'],
+    ['an edge', small({ edges: edgeText('', '{"node":"m"}', MARK_KEY) }), 'edges[0].id'],
   ])('%s is refused', async (_name, text, path) => {
     await expectRefused(text, [`reserved_key ${path}`]);
   });
@@ -1160,7 +1196,7 @@ describe('S-17: an id equal to the name of the mark', () => {
   });
 });
 
-// --- S-18: random files. The text of a file and the text the app must write are built side by side.
+// Random files: the text of a file and the text the app must write are built side by side.
 
 /** A decimal number as sign, digits without zeros at the ends and power of ten: equal only for equal values. */
 function decimal(text: string): string {
@@ -1297,12 +1333,16 @@ const KEYS = [
 ];
 
 /** `known` are in the order of the format, the rest follow by code units; `gone` is in the file and not written. */
+interface ObjectKeys {
+  known: [string, Spelled][];
+  unknown: [string, Spelled][];
+  gone?: [string, Spelled][];
+}
+
 function object(
   { random }: Kit,
   depth: number,
-  known: [string, Spelled][],
-  unknown: [string, Spelled][],
-  gone: [string, Spelled][] = [],
+  { known, unknown, gone = [] }: ObjectKeys,
 ): Spelled {
   const members: [string, Spelled][] = [];
 
@@ -1375,15 +1415,17 @@ function anyValue(kit: Kit, depth: number, level = 0): Spelled {
     );
   }
 
-  return object(kit, depth, [], foreignKeys(kit, depth, [], level + 1));
+  return object(kit, depth, {
+    known: [],
+    unknown: foreignKeys(kit, depth, { own: [], level: level + 1 }),
+  });
 }
 
 /** Up to three keys the object does not know, `own` are the ones it does. */
 function foreignKeys(
   kit: Kit,
   depth: number,
-  own: readonly string[],
-  level = 0,
+  { own, level = 0 }: { own: readonly string[]; level?: number },
 ): [string, Spelled][] {
   const keys = new Set(
     Array.from({ length: kit.random.nextInteger(4) }, () => kit.random.pick(KEYS)),
@@ -1435,19 +1477,23 @@ const IDS = ['a', '10', 'x', '9', 'contractCount', 'waypoints', 'Узел', 'nod
 function schemaSample(kit: Kit, fault: Fault): Sample {
   const { random } = kit;
   const point = (depth: number, item = coordinate(kit)) =>
-    object(
-      kit,
-      depth,
-      [
+    object(kit, depth, {
+      known: [
         ['x', item],
         ['y', coordinate(kit)],
       ],
-      foreignKeys(kit, depth, ['x', 'y']),
-    );
-  const props = (depth: number): [string, Spelled][] =>
-    random.nextInteger(3) === 0
-      ? []
-      : [['props', object(kit, depth, [], foreignKeys(kit, depth, []))]];
+      unknown: foreignKeys(kit, depth, { own: ['x', 'y'] }),
+    });
+  const props = (depth: number): [string, Spelled][] => {
+    if (random.nextInteger(3) === 0) {
+      return [];
+    }
+
+    const unknown = foreignKeys(kit, depth, { own: [] });
+
+    return [['props', object(kit, depth, { known: [], unknown })]];
+  };
+
   const ids = IDS.slice(0, 2 + random.nextInteger(4));
   const edgeIds = IDS.slice(ids.length, ids.length + random.nextInteger(4));
 
@@ -1459,44 +1505,47 @@ function schemaSample(kit: Kit, fault: Fault): Sample {
   const warnings: string[] = [];
 
   const NODE = ['id', 'type', 'name', 'description', 'props'];
+  const ownProps = (broken: boolean): [string, Spelled][] =>
+    broken ? [['props', same('1e400')]] : props(3);
+  const countIf = (isListed: boolean, count: [string, Spelled]): [string, Spelled][] =>
+    isListed ? [count] : [];
   const nodes = ids.map((id) => {
     const broken = fault === 'shape' && id === faulty;
 
-    return object(
-      kit,
-      2,
-      [
+    return object(kit, 2, {
+      known: [
         ['id', string(id)],
         ['type', string('service')],
         ['name', string('Имя 1e400')],
-        ...(broken ? ([['props', same('1e400')]] as [string, Spelled][]) : props(3)),
+        ...ownProps(broken),
       ],
-      foreignKeys(kit, 2, NODE),
-    );
+      unknown: foreignKeys(kit, 2, { own: NODE }),
+    });
   });
   const EDGE = ['id', 'type', 'from', 'to', 'name', 'description', 'props', 'contractCount'];
   const end = (id: string) =>
-    object(kit, 3, [['node', string(id)]], foreignKeys(kit, 3, ['node', 'port']));
+    object(kit, 3, {
+      known: [['node', string(id)]],
+      unknown: foreignKeys(kit, 3, { own: ['node', 'port'] }),
+    });
   const edges = edgeIds.map((id, i) => {
     const [text, canonical] = random.pick(COUNTS);
     const count: [string, Spelled] = ['contractCount', { text, canonical: canonical ?? '' }];
     const to = fault === 'reference' && i === 0 ? 'nobody' : random.pick(ids);
     const has = random.nextInteger(2) === 0;
 
-    return object(
-      kit,
-      2,
-      [
+    return object(kit, 2, {
+      known: [
         ['id', string(id)],
         ['type', string('http')],
         ['from', end(random.pick(ids))],
         ['to', end(to)],
         ...props(3),
-        ...(has && canonical !== null ? [count] : []),
+        ...countIf(has && canonical !== null, count),
       ],
-      foreignKeys(kit, 2, EDGE),
-      has && canonical === null ? [count] : [],
-    );
+      unknown: foreignKeys(kit, 2, { own: EDGE }),
+      gone: has && canonical === null ? [count] : [],
+    });
   });
   const placed = (all: string[], entry: () => Spelled, section: string): Spelled => {
     const kept = all
@@ -1511,14 +1560,12 @@ function schemaSample(kit: Kit, fault: Fault): Sample {
       warnings.push(`orphan_layout layout.${section}.${id}`);
     }
 
-    return object(kit, 2, kept, [], gone);
+    return object(kit, 2, { known: kept, unknown: [], gone });
   };
 
   const bends = () =>
-    object(
-      kit,
-      3,
-      [
+    object(kit, 3, {
+      known: [
         [
           'waypoints',
           list(
@@ -1528,22 +1575,18 @@ function schemaSample(kit: Kit, fault: Fault): Sample {
           ),
         ],
       ],
-      foreignKeys(kit, 3, ['waypoints']),
-    );
-  const layout = object(
-    kit,
-    1,
-    [
+      unknown: foreignKeys(kit, 3, { own: ['waypoints'] }),
+    });
+  const layout = object(kit, 1, {
+    known: [
       ['nodes', placed(ids, () => point(3), 'nodes')],
       ['edges', placed(edgeIds, bends, 'edges')],
     ],
-    foreignKeys(kit, 1, ['nodes', 'edges']),
-  );
+    unknown: foreignKeys(kit, 1, { own: ['nodes', 'edges'] }),
+  });
   const ROOT = ['formatVersion', 'id', 'kind', 'name', 'nodes', 'edges', 'layout'];
-  const file = object(
-    kit,
-    0,
-    [
+  const file = object(kit, 0, {
+    known: [
       ['formatVersion', version(kit, fault)],
       ['id', string('s')],
       ['kind', string('architecture')],
@@ -1552,13 +1595,17 @@ function schemaSample(kit: Kit, fault: Fault): Sample {
       ['edges', list(kit, 1, edges)],
       ['layout', layout],
     ],
-    foreignKeys(kit, 0, ROOT),
-  );
+    unknown: foreignKeys(kit, 0, { own: ROOT }),
+  });
   const at = ids.indexOf(faulty);
 
-  return withFault(kit, file, fault, warnings, {
-    shape: `invalid_shape nodes[${at}].props`,
-    reference: 'dangling_edge edges[0].to.node',
+  return withFault(kit, file, {
+    fault,
+    warnings,
+    said: {
+      shape: `invalid_shape nodes[${at}].props`,
+      reference: 'dangling_edge edges[0].to.node',
+    },
   });
 }
 
@@ -1569,7 +1616,7 @@ function projectSample(kit: Kit, fault: Fault): Sample {
   const schemas = ids.map((id, i) => {
     // `updatedAt` of an entry is written among the unknown keys
     const date = fault === 'shape' && i === 0 ? same('1e400') : string(AT);
-    const unknown = foreignKeys(kit, 2, ENTRY);
+    const unknown = foreignKeys(kit, 2, { own: ENTRY });
 
     if (i === 0 || random.nextInteger(2) === 0) {
       unknown.push(['updatedAt', date]);
@@ -1577,22 +1624,18 @@ function projectSample(kit: Kit, fault: Fault): Sample {
 
     const own = fault === 'reference' && i === 1 ? ids[0]! : id;
 
-    return object(
-      kit,
-      2,
-      [
+    return object(kit, 2, {
+      known: [
         ['id', string(own)],
         ['file', string(`schemas/${i}.json`)],
         ['name', string('1e400')],
       ],
       unknown,
-    );
+    });
   });
   const ROOT = ['formatVersion', 'id', 'name', 'createdAt', 'updatedAt', 'schemas'];
-  const file = object(
-    kit,
-    0,
-    [
+  const file = object(kit, 0, {
+    known: [
       ['formatVersion', version(kit, fault)],
       ['id', string('p')],
       ['name', string('P')],
@@ -1600,23 +1643,27 @@ function projectSample(kit: Kit, fault: Fault): Sample {
       ['updatedAt', string(AT)],
       ['schemas', list(kit, 1, schemas)],
     ],
-    foreignKeys(kit, 0, ROOT),
-  );
+    unknown: foreignKeys(kit, 0, { own: ROOT }),
+  });
 
-  return withFault(kit, file, fault, [], {
-    shape: 'invalid_shape schemas[0].updatedAt',
-    reference: 'duplicate_id schemas[1].id',
+  return withFault(kit, file, {
+    fault,
+    warnings: [],
+    said: {
+      shape: 'invalid_shape schemas[0].updatedAt',
+      reference: 'duplicate_id schemas[1].id',
+    },
   });
 }
 
 /** The BOM and the faults that are put into the finished text. */
-function withFault(
-  { random }: Kit,
-  file: Spelled,
-  fault: Fault,
-  warnings: string[],
-  said: { shape: string; reference: string },
-): Sample {
+interface Faulting {
+  fault: Fault;
+  warnings: string[];
+  said: { shape: string; reference: string };
+}
+
+function withFault({ random }: Kit, file: Spelled, { fault, warnings, said }: Faulting): Sample {
   const bom = random.pick(['', '', '\uFEFF']);
   const text = bom + random.pick(['', '\n', '\r\n']) + file.text;
   const open = `${text.slice(0, -1)},`;
@@ -1693,13 +1740,20 @@ const projectKind = {
 
 describe('S-18: random files against the reference of the test', () => {
   it.each([
-    ['a schema file with dangerous numbers', schemaSample, true, schemaKind],
-    ['a schema file without them', schemaSample, false, schemaKind],
-    ['project.json with dangerous numbers', projectSample, true, projectKind],
-    ['project.json without them', projectSample, false, projectKind],
+    [
+      'a schema file with dangerous numbers',
+      { build: schemaSample, dangerous: true, kind: schemaKind },
+    ],
+    ['a schema file without them', { build: schemaSample, dangerous: false, kind: schemaKind }],
+    [
+      'project.json with dangerous numbers',
+      { build: projectSample, dangerous: true, kind: projectKind },
+    ],
+    ['project.json without them', { build: projectSample, dangerous: false, kind: projectKind }],
   ] as const)(
     '%s',
-    (_name, build, dangerous, { parse, write }) => {
+    (_name, { build, dangerous, kind }) => {
+      const { parse, write } = kind;
       const seen = { opened: 0, refused: 0, dangerous: 0 };
 
       for (const sample of samples(build, dangerous)) {

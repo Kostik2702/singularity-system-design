@@ -1,13 +1,7 @@
 // @vitest-environment node
-// SSD-413 acceptance, carried over by SSD-423: removeEmptyDir on a real disk never takes a file that is written into
-// the folder at the same moment. Each round races the removal of an empty folder against a write of a file into it;
-// two orders are allowed and nothing else:
-//   - the removal came first: it succeeded, the write failed loudly (ENOENT, or EINVAL on macOS when the folder goes
-//     while the file is being made), and the folder is gone;
-//   - the write came first: the removal answered not_empty, and the file is there with what was written.
-// A round where the write succeeded and the file is not there is a lost file, whatever the removal answered.
-// The rounds start the removal first and the write first in turn, so that both orders occur on any machine: the
-// write-first rounds are the ones where a removal that takes contents (rm recursive) loses the file.
+// A removal of an empty folder races a write into it: either the removal wins and the write fails loudly, or the
+// write wins and the removal answers `not_empty`. A written file that is gone is lost, whatever the removal said.
+// The two start in turn, so that both orders occur: a removal that takes contents loses the write-first files.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -51,6 +45,76 @@ async function present(target: string): Promise<boolean> {
   );
 }
 
+type Round =
+  | { kind: 'removed' }
+  | { kind: 'kept' }
+  | { kind: 'lost'; told: string }
+  | { kind: 'other'; told: string };
+
+interface Target {
+  folder: string;
+  file: string;
+  text: string;
+}
+
+async function removeAgainstWrite(adapter: NodeFsAdapter, { folder, file, text }: Target) {
+  return Promise.allSettled([adapter.removeEmptyDir(folder), fs.writeFile(file, text)]);
+}
+
+async function writeAgainstRemove(adapter: NodeFsAdapter, { folder, file, text }: Target) {
+  const [written, result] = await Promise.allSettled([
+    fs.writeFile(file, text),
+    adapter.removeEmptyDir(folder),
+  ]);
+
+  return [result, written] as const;
+}
+
+type Settled = PromiseSettledResult<void>;
+
+function isFailedWith(settled: Settled, codes: string[]): boolean {
+  return settled.status === 'rejected' && codes.includes(errnoOf(settled.reason) ?? '');
+}
+
+function statusOf(settled: Settled): string {
+  return settled.status === 'fulfilled' ? 'ok' : `${errnoOf(settled.reason)}`;
+}
+
+async function runRound(adapter: NodeFsAdapter, root: string, round: number): Promise<Round> {
+  const folder = path.join(root, `p${round}`);
+  const file = path.join(folder, 'late.txt');
+  const text = `v${round}`;
+
+  await fs.mkdir(folder);
+  const race = round % 2 === 0 ? removeAgainstWrite : writeAgainstRemove;
+  const [removal, write] = await race(adapter, { folder, file, text });
+  const content = await contentOf(file);
+
+  if (write.status === 'fulfilled' && content !== text) {
+    return {
+      kind: 'lost',
+      told: `round ${round}: written, now ${content}, removal ${removal.status}`,
+    };
+  }
+
+  if (removal.status === 'fulfilled' && isFailedWith(write, ['ENOENT', 'EINVAL'])) {
+    const isFolderLeft = await present(folder);
+
+    if (!isFolderLeft) {
+      return { kind: 'removed' };
+    }
+  }
+
+  if (isFailedWith(removal, ['not_empty']) && write.status === 'fulfilled') {
+    return { kind: 'kept' };
+  }
+
+  return {
+    kind: 'other',
+    told: `round ${round}: removal ${statusOf(removal)}, write ${statusOf(write)}`,
+  };
+}
+
 describe('node fs: removeEmptyDir against a write into the folder', () => {
   it(`a written file is never lost (${ROUNDS} rounds)`, async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd423-race-'));
@@ -63,43 +127,16 @@ describe('node fs: removeEmptyDir against a write into the folder', () => {
     let kept = 0;
 
     for (let round = 0; round < ROUNDS; round++) {
-      const folder = path.join(root, `p${round}`);
-      const file = path.join(folder, 'late.txt');
-      const text = `v${round}`;
+      const result = await runRound(adapter, root, round);
 
-      await fs.mkdir(folder);
-      const [removal, write] =
-        round % 2 === 0
-          ? await Promise.allSettled([adapter.removeEmptyDir(folder), fs.writeFile(file, text)])
-          : await Promise.allSettled([
-              fs.writeFile(file, text),
-              adapter.removeEmptyDir(folder),
-            ]).then(([written, result]) => [result, written] as const);
-      const content = await contentOf(file);
-
-      if (write.status === 'fulfilled' && content !== text) {
-        lost.push(`round ${round}: written, now ${content}, removal ${removal.status}`);
-        continue;
-      }
-
-      if (
-        removal.status === 'fulfilled' &&
-        write.status === 'rejected' &&
-        ['ENOENT', 'EINVAL'].includes(errnoOf(write.reason)) &&
-        !(await present(folder))
-      ) {
+      if (result.kind === 'removed') {
         removed += 1;
-      } else if (
-        removal.status === 'rejected' &&
-        errnoOf(removal.reason) === 'not_empty' &&
-        write.status === 'fulfilled'
-      ) {
+      } else if (result.kind === 'kept') {
         kept += 1;
+      } else if (result.kind === 'lost') {
+        lost.push(result.told);
       } else {
-        const removalWas = removal.status === 'fulfilled' ? 'ok' : `${errnoOf(removal.reason)}`;
-        const writeWas = write.status === 'fulfilled' ? 'ok' : `${errnoOf(write.reason)}`;
-
-        other.push(`round ${round}: removal ${removalWas}, write ${writeWas}`);
+        other.push(result.told);
       }
     }
 
@@ -113,8 +150,7 @@ describe('node fs: removeEmptyDir against a write into the folder', () => {
     expect(lost, 'a written file went with its folder').toEqual([]);
     expect(other, 'a round ended in neither allowed order').toEqual([]);
     expect(removed + kept).toBe(ROUNDS);
-    // No minimum is asked of either order: a single rmdir is so quick that the write wins only a few rounds in a
-    // hundred, and a machine where it wins none must not turn the test red. A removal that takes contents is
-    // slower, and its write-first rounds are many (SSD-423: 279 of 300 files lost under rm recursive).
+    // No minimum of either order: a single rmdir is so quick that the write may win no round on some machine.
+    // A removal that takes contents is slower, and then its write-first rounds are many.
   });
 });

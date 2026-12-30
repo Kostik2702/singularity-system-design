@@ -1,9 +1,6 @@
 // @vitest-environment node
-// SSD-175: автосохранение во время перетаскивания излома связи идёт через очередь записи проекта (SSD-147)
-// и ничего не теряет. Холста с ручками ещё нет (SSD-174): «перетаскивание» — серия команд
-// setEdgeWaypoints с одним gesture. Настоящие createEditorStore + createPersistence + saveSchema/loadSchema
-// на хранилище в памяти и на диске; запись схемы удерживает и роняет по команде теста (SchemaWriteGate), таймеры
-// автосохранения фальшивые. Ожидания написаны руками: какие состояния ушли на диск и в каком порядке.
+// Autosave while a bend is dragged goes through the write queue and loses nothing. A drag is a series of
+// setEdgeWaypoints commands of one gesture, over the real store, persistence and repository.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Persistence } from '@/common/types/editor/persistence';
 import type { EditorStore } from '@/common/types/editor/store';
@@ -32,7 +29,7 @@ const EDGE = 'e_1';
 const W0: Point = { x: 200, y: 0 };
 const W2: Point = { x: 0.1 + 0.2, y: 1e-7 };
 
-/** Состояние излома после i-го шага перетаскивания средней ручки; P(0) — как в файле. */
+/** The bends after step i of dragging the middle handle; P(0) is what the file has. */
 function pointsAt(i: number): Point[] {
   return [W0, { x: 200 + 10 * i, y: -150.5 + i }, W2];
 }
@@ -48,11 +45,11 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  // только таймеры автосохранения: ввод-вывод диска и очереди идут в настоящем времени
+  // only the autosave timers are fake: the input and output of the disk and the queues run in real time
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
 
-/** Ждёт условия настоящим временем (диск отвечает не сразу); не бесконечно. */
+/** Waits in real time, because a disk does not answer at once, but not for ever. */
 async function until(condition: () => boolean, what: string): Promise<void> {
   const deadline = Date.now() + 5000;
 
@@ -78,9 +75,8 @@ interface World {
   store: EditorStore;
   persistence: Persistence;
   clock: { time: number };
-  /** Один шаг перетаскивания: пауза дольше окна слияния правок, затем setEdgeWaypoints того же жеста. */
+  /** A pause longer than the merge window of edits, then setEdgeWaypoints of the same gesture. */
   drag(points: Point[], gesture?: string): void;
-  /** Текст файла схемы, прочитанный прямо из хранилища, мимо продукта. */
   raw(): Promise<string>;
 }
 
@@ -96,7 +92,7 @@ async function setup(name: 'memory' | 'disk'): Promise<World> {
   const root = gate.join(backend.root, 'projects');
   let project = unwrap(await createProject(gate, { root, name: 'Chat' }, CLOCK_1));
   const created = unwrap(await createSchema({ adapter: gate, project }, 'Sheet', CLOCK_1));
-  // файл с изломами и незнакомыми полями записи layout.edges кладём на место схемы проекта
+  // the schema file of the project gets bends and unknown fields in its `layout.edges` entry
   const seeded: SchemaFile = { ...mustParseSchema(FIXTURE), id: created.schema.id };
 
   project = unwrap(await saveSchema({ adapter: gate, project: created.project }, seeded, CLOCK_1));
@@ -107,7 +103,7 @@ async function setup(name: 'memory' | 'disk'): Promise<World> {
   const store = createEditorStore(loaded, { now: () => clock.time });
   const persistence = createPersistence({
     store,
-    // как в use-editor-session: отказ репозитория становится ошибкой записи
+    // a refusal of the repository becomes a write error, as in the editor session
     saveSchema: async (schema) => {
       const result = await saveSchema({ adapter: gate, project }, schema, CLOCK_1);
 
@@ -117,7 +113,7 @@ async function setup(name: 'memory' | 'disk'): Promise<World> {
 
       project = result.value;
     },
-    // документ контрактов в этих сценариях не открывается (фаза unloaded): писать нечего, запись не вызывается
+    // the contracts document is not opened in these scenarios, so there is nothing to write
     saveContracts: () => Promise.resolve(),
     isAutosaveOn: () => true,
   });
@@ -154,7 +150,7 @@ function bendsIn(text: string, id = EDGE): unknown {
   return ((JSON.parse(text) as Doc).layout as { edges: Record<string, Doc> }).edges[id]!.waypoints;
 }
 
-/** Всё, что в файле не изломы связи e_1: должно пройти через автосохранения без потерь. */
+/** All but the bends of edge e_1, which autosaves must carry through without loss. */
 function withoutDraggedBends(text: string): unknown {
   const doc = JSON.parse(text) as Doc;
   const edges = (doc.layout as { edges: Record<string, Doc> }).edges;
@@ -163,6 +159,36 @@ function withoutDraggedBends(text: string): unknown {
   delete rest.waypoints;
 
   return { ...doc, layout: { ...(doc.layout as Doc), edges: { ...edges, [EDGE]: rest } } };
+}
+
+async function holdFirstWrite(world: World) {
+  world.gate.holding = true;
+
+  world.drag(pointsAt(1));
+  await tick(AUTOSAVE_DELAY_MS);
+  await until(() => world.gate.attempts.length === 1, 'write 1 reached the storage');
+}
+
+async function moveWhileWriting(world: World) {
+  world.drag(pointsAt(2));
+  await tick(500);
+  world.drag(pointsAt(3));
+  // the timer fires while write 1 is in flight: it repeats when that one ends
+  await tick(AUTOSAVE_DELAY_MS);
+}
+
+async function moveDuringSecondWrite(world: World) {
+  world.drag(pointsAt(4));
+  world.drag(pointsAt(5));
+  await tick(AUTOSAVE_DELAY_MS);
+}
+
+async function releaseUntilAttempt(world: World, attempt: number) {
+  const label =
+    attempt === 2 ? 'write 2 (repeat) reached the storage' : 'write 3 reached the storage';
+
+  world.gate.releaseNext();
+  await until(() => world.gate.attempts.length === attempt, label);
 }
 
 describe.each(['memory', 'disk'] as const)(
@@ -180,46 +206,16 @@ describe.each(['memory', 'disk'] as const)(
 
     it('автосохранение срабатывает посреди жеста дважды: записи идут по одной, в порядке, последняя = итог жеста', async () => {
       const world = await setup(backend);
-      const original = await world.raw();
 
-      world.gate.holding = true;
-
-      world.drag(pointsAt(1));
-      await tick(AUTOSAVE_DELAY_MS);
-      await until(() => world.gate.attempts.length === 1, 'write 1 reached the storage');
-      expect(world.persistence.status).toBe('saving');
-      expect(bendsIn(world.gate.attempts[0]!)).toEqual(pointsAt(1));
-      // удержанная запись ещё не на диске
-      expect(await world.raw()).toBe(original);
-
-      world.drag(pointsAt(2));
-      await tick(500);
-      world.drag(pointsAt(3));
-      await tick(AUTOSAVE_DELAY_MS); // таймер сработал, пока идёт запись 1: повтор по окончании
-      expect(world.gate.attempts).toHaveLength(1);
-      expect(world.gate.held()).toBe(1);
-
-      world.gate.releaseNext();
-      await until(() => world.gate.attempts.length === 2, 'write 2 (repeat) reached the storage');
-      expect(bendsIn(world.gate.attempts[1]!)).toEqual(pointsAt(3));
-      // запись 1 закончилась и лежит на диске, запись 2 ещё нет
-      expect(bendsIn(await world.raw())).toEqual(pointsAt(1));
-
-      world.drag(pointsAt(4));
-      world.drag(pointsAt(5));
-      await tick(AUTOSAVE_DELAY_MS);
-      expect(world.gate.attempts).toHaveLength(2);
-
-      world.gate.releaseNext();
-      await until(() => world.gate.attempts.length === 3, 'write 3 reached the storage');
-      expect(bendsIn(world.gate.attempts[2]!)).toEqual(pointsAt(5));
-      expect(bendsIn(await world.raw())).toEqual(pointsAt(3));
-      expect(world.persistence.status).toBe('saving');
-
+      await holdFirstWrite(world);
+      await moveWhileWriting(world);
+      await releaseUntilAttempt(world, 2);
+      await moveDuringSecondWrite(world);
+      await releaseUntilAttempt(world, 3);
       world.gate.releaseNext();
       await until(() => world.persistence.status === 'saved', 'saved');
 
-      // ни одна запись не потеряна, не обогнана более старой, не шла параллельно с другой
+      // no write was lost, overtaken by an older one or run beside another
       expect(world.gate.schemaWrites().map((text) => bendsIn(text))).toEqual([
         pointsAt(1),
         pointsAt(3),
@@ -235,8 +231,49 @@ describe.each(['memory', 'disk'] as const)(
       expect(world.persistence.lastError).toBeNull();
       await tick(AUTOSAVE_DELAY_MS * 10);
       expect(world.gate.attempts).toHaveLength(3);
+    });
 
-      // всё остальное в файле, включая незнакомые поля записи связи и соседних связей, прошло без потерь
+    it('автосохранение посреди жеста дважды: пока запись удержана, следующая ждёт, на диске прежний файл', async () => {
+      const world = await setup(backend);
+      const original = await world.raw();
+
+      await holdFirstWrite(world);
+      expect(world.persistence.status).toBe('saving');
+      expect(bendsIn(world.gate.attempts[0]!)).toEqual(pointsAt(1));
+      // the held write is not on the disk yet
+      expect(await world.raw()).toBe(original);
+
+      await moveWhileWriting(world);
+      expect([world.gate.attempts.length, world.gate.held()]).toEqual([1, 1]);
+
+      await releaseUntilAttempt(world, 2);
+      expect(bendsIn(world.gate.attempts[1]!)).toEqual(pointsAt(3));
+      // write 1 is on the disk, write 2 is not yet
+      expect(bendsIn(await world.raw())).toEqual(pointsAt(1));
+
+      await moveDuringSecondWrite(world);
+      expect(world.gate.attempts).toHaveLength(2);
+
+      await releaseUntilAttempt(world, 3);
+      expect(bendsIn(world.gate.attempts[2]!)).toEqual(pointsAt(5));
+      expect(bendsIn(await world.raw())).toEqual(pointsAt(3));
+      expect(world.persistence.status).toBe('saving');
+    });
+
+    it('автосохранение посреди жеста дважды: остальное в файле, включая незнакомые поля, цело', async () => {
+      const world = await setup(backend);
+      const original = await world.raw();
+
+      await holdFirstWrite(world);
+      await moveWhileWriting(world);
+      await releaseUntilAttempt(world, 2);
+      await moveDuringSecondWrite(world);
+      await releaseUntilAttempt(world, 3);
+      world.gate.releaseNext();
+      await until(() => world.persistence.status === 'saved', 'saved');
+      const finalText = await world.raw();
+
+      // everything else in the file, unknown fields of the edge entry and of the other edges included
       expect(withoutDraggedBends(finalText)).toEqual(withoutDraggedBends(original));
 
       for (const id of ['e_2', 'e_3', 'e_4']) {
@@ -262,7 +299,7 @@ describe.each(['memory', 'disk'] as const)(
       expect(schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(3));
       expect(schema).toEqual(world.store.getState().schema);
       expect(serializeSchema(schema)).toBe(await world.raw());
-      // незнакомые поля записи пережили запись и чтение
+      // unknown fields of the entry survived the write and the read
       expect(schema.layout.edges[EDGE]).toMatchObject({
         'x-style': 'dashed',
         'x-meta': { color: '#336699', dash: true },
@@ -302,7 +339,7 @@ describe.each(['memory', 'disk'] as const)(
       world.drag(pointsAt(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'write 1 reached the storage');
-      world.drag(pointsAt(2)); // последний шаг жеста, «отпускание»
+      world.drag(pointsAt(2)); // the last step of the gesture, the release
 
       world.gate.releaseNext();
       await until(
@@ -310,7 +347,7 @@ describe.each(['memory', 'disk'] as const)(
         'write 1 ended, the end of the drag is not on disk',
       );
       expect(bendsIn(await world.raw())).toEqual(pointsAt(1));
-      // нельзя считать итог сохранённым: на диске P(1), в памяти P(2)
+      // the result must not count as saved: the disk holds P(1), memory holds P(2)
       expect(world.store.getState().isDirty).toBe(true);
       expect(world.persistence.hasUnsavedChanges()).toBe(true);
       expect(world.gate.attempts).toHaveLength(1);
@@ -354,7 +391,7 @@ describe.each(['memory', 'disk'] as const)(
       await saving;
       expect(world.persistence.status).toBe('saved');
       expect(bendsIn(await world.raw())).toEqual(pointsAt(2));
-      // таймер правки P(2) ничего не пишет второй раз
+      // the timer of the edit P(2) writes nothing a second time
       await tick(AUTOSAVE_DELAY_MS * 10);
       expect(world.gate.attempts).toHaveLength(2);
       expect(world.gate.maxActive).toBe(1);
@@ -409,7 +446,7 @@ describe.each(['memory', 'disk'] as const)(
 
       await until(() => world.gate.attempts.length === 1, 'first write reached the storage');
       await tick(0);
-      // вторая ждёт: к хранилищу ещё не дошла
+      // the second one waits: it has not reached the storage yet
       expect(world.gate.attempts).toHaveLength(1);
       world.gate.releaseNext();
       await until(() => world.gate.attempts.length === 2, 'second write reached the storage');
@@ -445,10 +482,20 @@ describe.each(['memory', 'disk'] as const)(
       expect(world.persistence.hasUnsavedChanges()).toBe(true);
       expect(await world.raw()).toBe(original);
 
-      // жест продолжается: ошибка видна, шаги принимаются, та же запись истории
+      // the gesture goes on: the error is shown, steps are accepted, it stays one history entry
       world.drag(pointsAt(2));
       expect(world.persistence.status).toBe('error');
       expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(2));
+    });
+
+    it('упала запись посреди жеста: следующий шаг пишет итог, и это одна запись истории', async () => {
+      const world = await setup(backend);
+
+      world.gate.failNext();
+      world.drag(pointsAt(1));
+      await tick(AUTOSAVE_DELAY_MS);
+      await until(() => world.persistence.status === 'error', 'error status');
+      world.drag(pointsAt(2));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'saved', 'recovered');
       expect(world.persistence.lastError).toBeNull();
@@ -494,12 +541,12 @@ describe.each(['memory', 'disk'] as const)(
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'write 1 reached the storage');
       world.drag(pointsAt(2));
-      await tick(AUTOSAVE_DELAY_MS); // таймер сработал во время записи: повтор запланирован
+      await tick(AUTOSAVE_DELAY_MS); // the timer fired during the write: a repeat is scheduled
 
       world.gate.releaseNext(true);
       await until(() => world.persistence.status === 'error', 'error status');
       await tick(AUTOSAVE_DELAY_MS * 3);
-      // повтор после неудачи не идёт; правка P(2) цела в памяти и не на диске
+      // no repeat after a failure; the edit P(2) is whole in memory and not on disk
       expect(world.gate.attempts).toHaveLength(1);
       expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(2));
       expect(await world.raw()).toBe(original);
@@ -513,7 +560,7 @@ describe.each(['memory', 'disk'] as const)(
       await until(() => world.persistence.status === 'saved', 'saved');
       expect(bendsIn(await world.raw())).toEqual(pointsAt(3));
       expect(world.gate.maxActive).toBe(1);
-      // очередь не встала после ошибки
+      // the queue did not stall after the error
       expect(world.gate.schemaWrites().map((text) => bendsIn(text))).toEqual([pointsAt(3)]);
     });
 

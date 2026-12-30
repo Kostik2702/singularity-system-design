@@ -1,8 +1,6 @@
 // @vitest-environment node
-// SSD-779 (tester, T-full) for SSD-769: whose a contracts file is, is said by the `schemaId` inside it. The scenarios
-// S-1 ... S-34 of the ticket, on the memory storage (without `fileId`, and with an id of its own for every file, as ext4
-// gives), on the Tauri adapter over the fake plugin and on a real disk. Files are written and read past the scripted
-// layer; the expectations come from the scenarios, never from the code under test.
+// The `schemaId` inside a contracts file says whose it is. Files are written and read past the scripted layer,
+// on memory with and without `fileId`, on the Tauri adapter and on a real disk.
 import { promises as fs } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
@@ -77,7 +75,9 @@ class Watched extends ScriptedStorage {
 class MemoryWithIds extends MemoryStorage {
   readonly sameAs = new Map<string, string>();
   async fileId(path: string): Promise<string | null> {
-    return (await this.exists(path)) ? `mem:${this.sameAs.get(path) ?? path}` : null;
+    const isPresent = await this.exists(path);
+
+    return isPresent ? `mem:${this.sameAs.get(path) ?? path}` : null;
   }
 }
 
@@ -117,7 +117,6 @@ class World {
       .map((entry) => entry.name)
       .sort();
   }
-  /** The file is there, byte for byte. */
   async expectWhole(name: string, content: string | Uint8Array): Promise<void> {
     expect(await this.names(), `${name} is on disk`).toContain(name);
     const bytes = typeof content === 'string' ? utf8(content) : content;
@@ -178,8 +177,8 @@ class World {
 }
 
 /**
- * A project with `entries`; `files` are the files of `schemas/`; a schema file of an entry is written if not given. It
- * holds the `id` of its entry, as a real one does (SSD-777: the id inside a schema file says whose it is).
+ * A project with `entries`; `files` are the files of schemas/; a schema file of an entry is written if not given. It
+ * holds the `id` of its entry, as a real one does, because the id inside says whose it is.
  */
 async function createWorld(
   kind: Kind,
@@ -272,8 +271,8 @@ const UNKNOWN: [string, string | Uint8Array][] = [
   ],
 ];
 
-// SSD-804: the open cleans up no contracts file. What the rows of the cleanup said about the `schemaId`, the name and the
-// `fileId` is asked of the deletion below; here is what is left of them: every file whole, none read.
+// The open cleans up no contracts file, so every file stays whole and unread;
+// what is asked about names and ids is asked of the deletion below.
 describe.each(KINDS)('[%s] the open leaves the contracts files alone', (kind) => {
   const OPEN = ['readText project.json', 'list', 'list schemas'];
 
@@ -421,7 +420,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
     },
   );
 
-  // SSD-804: an id that is not that of the deleted schema is another schema, in the project or not
+  // an id that is not that of the deleted schema is another schema, in the project or not
   it.each([
     ['sch_b', 'sch_gone'],
     ['sch_b', 'SCH_B'],
@@ -751,7 +750,9 @@ describe.each(KINDS)('[%s] many schemas, many files, long files', (kind) => {
       });
 
       await world.drop(`${id}1`);
-      expect(await world.names()).toEqual(['a.json', ...(kept ? ['b.contracts.json'] : [])]);
+      const keptFiles = kept ? ['b.contracts.json'] : [];
+
+      expect(await world.names()).toEqual(['a.json', ...keptFiles]);
     }
   });
 });

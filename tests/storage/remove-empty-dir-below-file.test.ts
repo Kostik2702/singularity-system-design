@@ -1,7 +1,6 @@
 // @vitest-environment node
-// removeEmptyDir on memory and on a real disk answers alike (SSD-412, from the acceptance of SSD-411): a path
-// below a file is not_found (Q2: the path is not there, the file is no folder it could be in), a trailing slash
-// is the same folder, names that are keys of Object.prototype are plain names.
+// removeEmptyDir answers alike on memory and on disk: a path below a file is `not_found`, a trailing slash is the
+// same folder, names that are keys of Object.prototype are plain names.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

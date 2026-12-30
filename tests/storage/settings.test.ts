@@ -1,7 +1,6 @@
 // @vitest-environment node
-// Настройки (docs/test-plan.md §5, п.6 и п.7). Ожидания по контракту src/storage/settings (Settings, SettingsWarning)
-// и docs/concept-and-poc-plan.md §9; значения по умолчанию написаны руками: язык «системный» (null), тёмная
-// тема (§3), автосохранение включено (§9), папка проектов — по умолчанию платформы (null).
+// Settings against values typed by hand: language follows the system (null), dark theme, autosave on,
+// the projects folder is the platform default (null). See docs/code/storage.md, "Settings file".
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import type { Settings } from '@/common/types/storage/settings';
 import { loadSettings, saveSettings } from '@/storage/settings';
@@ -156,7 +155,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       alpha: 'keep',
       '7': true,
     });
-    // Известные ключи идут первыми, неизвестные по порядку кодовых единиц.
+    // Known keys go first, unknown ones in the order of code units.
     const rawKeys = [...(await backend.readRaw(file)).matchAll(/^ {2}"([^"]+)":/gm)].map(
       (match) => match[1],
     );
@@ -191,7 +190,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       expect(loaded.settings).toEqual(DEFAULTS);
       expect(loaded.warnings.map((warning) => warning.code)).toEqual([code]);
       expect(loaded.warnings[0]?.message.length).toBeGreaterThan(0);
-      // Чтение ничего не записывает: битый файл остаётся как был, для разбора.
+      // Reading writes nothing: a broken file stays as it was, to be examined.
       expect(await backend.readRaw(file)).toBe(text);
     });
 

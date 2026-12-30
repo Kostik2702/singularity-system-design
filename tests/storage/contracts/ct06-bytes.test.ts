@@ -1,7 +1,5 @@
-// SSD-497 (tester), moved by SSD-470: FR-95 — contractCount on an edge is the last edge key and adds exactly one
-// line to the schema text; serializeContracts order by a hand-written expected text (А-10, CONTRACTS_FILE_KEYS,
-// unknown keys after known). The differential against the pre-CT-06 serializer was a one-off check of SSD-497 (it
-// imported a private copy) and is not carried over; the remaining oracle is the hand-written key order below.
+// `contractCount` of an edge is its last known key and adds exactly one line; the order of keys is typed by hand.
+// See docs/code/storage.md, "Text of the files".
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -37,12 +35,12 @@ describe('K1.2 serializeSchema with contractCount (FR-95)', () => {
     for (const file of files) {
       const raw = JSON.parse(await fs.readFile(file, 'utf8'));
 
-      if (
+      const hasNoPlainEdge =
         !Array.isArray(raw?.edges) ||
         raw.edges.length === 0 ||
-        raw.edges[0].contractCount !== undefined ||
-        !parseSchemaFile(JSON.stringify(raw)).ok
-      ) {
+        raw.edges[0].contractCount !== undefined;
+
+      if (hasNoPlainEdge || !parseSchemaFile(JSON.stringify(raw)).ok) {
         continue;
       }
 
@@ -62,8 +60,8 @@ describe('K1.2 serializeSchema with contractCount (FR-95)', () => {
       const known = keys.filter((key) => (EDGE_KEYS as readonly string[]).includes(key as string));
 
       expect(known.at(-1), file).toBe('contractCount');
-      // hand oracle: dropping the one line (and, when it closes the edge, the comma it added before itself)
-      // gives the plain text; unknown edge keys stay after it (А-10)
+      // Without that line, and the comma before it when it closes the edge, the text is the plain one; unknown keys
+      // stay after it.
       const lines = out.split('\n');
       const at = lines.findIndex((line) => /^ {6}"contractCount": 2,?$/.test(line));
 

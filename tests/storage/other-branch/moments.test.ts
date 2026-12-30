@@ -1,8 +1,7 @@
 // @vitest-environment node
-// SSD-804 (tester): another program puts the contracts of F at the place right before every single call an operation
-// makes to the storage. Afterwards those bytes lie at the place or in a copy. The moments where they are lost are typed
-// by hand and nothing else may appear among them: the operation has read the place already (Р-20 for a write, Р-18 for a
-// deletion), or it does not read it at all, the contracts being its own (G-5).
+// Another program puts the contracts of F at the place right before every single call an operation makes: those
+// bytes end up at the place or in a copy. The moments where they are lost are typed by hand, and no other may appear:
+// the operation has read the place already, or does not read it at all.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { contractsOf, ok, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
@@ -55,7 +54,7 @@ const CASES: Record<string, Case> = {
   'a write over the own contracts': {
     there: theirs(SCHEMA_M.id),
     act: (one) => write(one, one.ours(SCHEMA_M.id)),
-    // G-5: the place is not read
+    // the place is not read
     lost: ['readText project.json', `readBytes ${SHEET}`, `writeText ${PLACE}`],
   },
   'start over': { there: FILE_F, act: (one) => one.startOver(SCHEMA_M.id), lost: COPYING },

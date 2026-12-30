@@ -1,10 +1,6 @@
 // @vitest-environment node
-// SSD-419/SSD-423: removeEmptyDir of the node-fs test adapter answers a symbolic link the way the Tauri adapter does.
-// Expected codes come from the Tauri chain, not from node-fs-adapter.ts: tauri-storage.ts removeEmptyDir asks the
-// fs plugin `exists` (Path::exists, follows links: a dangling link is not there -> not_found) and `stat`
-// (std::fs::metadata, follows links: a link to a file is a file -> not_a_directory); a link to a folder passes both
-// and reaches remove_entry with emptyOnly, which looks with symlink_metadata, refuses the link as no folder with an
-// io error, and the adapter wraps it as `io`. Nothing is removed in any of the three cases.
+// removeEmptyDir of the Node test adapter answers a symbolic link as the Tauri one does: `not_found` for a
+// dangling link, `not_a_directory` for a link to a file, `io` for a link to a folder. Nothing is removed.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

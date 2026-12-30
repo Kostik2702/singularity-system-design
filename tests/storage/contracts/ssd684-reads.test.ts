@@ -1,6 +1,5 @@
-// SSD-678 (criterion 2: the extra reads of project.json per write of C are counted): one write of C reads project.json
-// twice - once for the check against the entries other writers added (the decision of the lead: one read), once in the
-// stamp of the manifest that follows (`writeManifest`, which already read it before SSD-678).
+// One write of contracts reads project.json twice: for the check against entries other writers added,
+// and in the stamp of the manifest that follows.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

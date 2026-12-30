@@ -1,5 +1,4 @@
-// SSD-497 (tester, T-full): independent cases for CT-06 (SSD-465). Expectations come from epic-plan ## CT-06,
-// architecture 3.2.2 / 3.2.5 / 3.2.6 / 7.6 and hand-computed names; never from the code under test.
+// Independent cases for contracts files: expected names are computed by hand, never taken from the code under test.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type { Project } from '@/common/types/storage/project';
@@ -308,7 +307,10 @@ for (const kind of ['memory', 'disk'] as const) {
       const project = await projectWith(world, ['schemas/a.json', 'schemas/a.contracts.json']);
       const file = world.adapter.join(world.schemas, 'a.contracts.json');
 
-      await expectNameKeepsAtDelete(world.adapter, project, project.manifest.schemas[0]!.id, file);
+      await expectNameKeepsAtDelete(world.adapter, project, {
+        schemaId: project.manifest.schemas[0]!.id,
+        file,
+      });
       ok(
         await deleteSchema(
           { adapter: world.adapter, project },
@@ -623,7 +625,7 @@ describe('K4 saveContracts base and copy (С-21)', () => {
     const projectJson = await inner.readText('/w/p/project.json');
 
     storage.failOn('writeText', { match: (target: string) => target.endsWith('.bak.json') });
-    // the copy is written as bytes since SSD-577 (R1-1); either write of the copy fails
+    // the copy is written as bytes, so either write of the copy has to fail
     storage.failOn('writeBytes', { match: (target: string) => target.endsWith('.bak.json') });
     const result = await saveContracts(
       { adapter: storage, project },
@@ -669,7 +671,7 @@ describe('K4 saveContracts base and copy (С-21)', () => {
 
     expect(written.aside).toBe(`/w/p/schemas/a.contracts.${STAMP}-2.bak.json`);
   });
-  // flipped in re-check 1 (SSD-497) by lead decision (C)/(F): С-09 outranks С-21 — refused, no copy, no write
+  // A newer file that appeared outranks the absent base: refused, no copy, no write.
   it('K4.11 absent base, a NEWER-version file appeared -> newer_version, no copy, no write', async () => {
     const { inner, storage, project, idA, contractsPathA } = await one();
     const newer = `{"formatVersion":2,"schemaId":${JSON.stringify(idA)},"edges":{}}`;
@@ -738,7 +740,7 @@ describe('K5 setAsideContracts', () => {
     const projectJson = await inner.readText('/w/p/project.json');
 
     storage.failOn('writeText', { match: (path: string) => path.endsWith('.bak.json') });
-    // the copy is written as bytes since SSD-577 (R1-1); either write of the copy fails
+    // the copy is written as bytes, so either write of the copy has to fail
     storage.failOn('writeBytes', { match: (path: string) => path.endsWith('.bak.json') });
     expect((await setAsideContracts({ adapter: storage, project }, id, at(T1))).ok).toBe(false);
     expect(await inner.readText(contractsPathA)).toBe('{broken');

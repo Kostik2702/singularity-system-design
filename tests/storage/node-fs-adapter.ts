@@ -1,5 +1,5 @@
-// Независимая реализация StorageAdapter на файловой системе Node. Написана по контракту
-// src/storage/adapter.ts и таблице кодов src/storage/errors.ts, а не по адаптеру Tauri.
+// A second StorageAdapter on the Node file system, written from the adapter contract and error codes,
+// not from the Tauri adapter. See docs/code/storage.md, "Paths and adapters".
 import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import type { StorageAdapter, StorageEntry } from '@/common/types/storage/adapter';
@@ -19,11 +19,37 @@ function byName(left: string, right: string) {
   return 0;
 }
 
-/** Бросается из onBeforeRename, чтобы изобразить смерть процесса: временный файл остаётся на диске. */
+async function assertParentIsDirectory(path: string, parent: string): Promise<void> {
+  try {
+    const parentStat = await fs.stat(parent);
+
+    if (!parentStat.isDirectory()) {
+      throw fail('not_a_directory', path);
+    }
+  } catch (error) {
+    if (error instanceof StorageError) {
+      throw error;
+    }
+
+    const code = errno(error);
+
+    if (code === 'ENOENT') {
+      throw fail('not_found', path, error);
+    }
+
+    if (code === 'ENOTDIR') {
+      throw fail('not_a_directory', path, error);
+    }
+
+    throw fail('io', path, error);
+  }
+}
+
+/** Thrown from onBeforeRename to act out a process death: the temp file stays on disk. */
 export class SimulatedCrash extends Error {}
 
 export interface NodeFsAdapterOptions {
-  /** Вызывается после записи временного файла и до переименования в целевой. */
+  /** Called after the temp file is written and before it is renamed to the target. */
   onBeforeRename?: (target: string) => void | Promise<void>;
 }
 
@@ -33,7 +59,7 @@ function errno(error: unknown): string | undefined {
     : undefined;
 }
 
-function fail(code: StorageErrorCode, path: string, cause: unknown): StorageError {
+function fail(code: StorageErrorCode, path: string, cause?: unknown): StorageError {
   return new StorageError(code, `${code}: ${path}`, { path, cause });
 }
 
@@ -44,10 +70,9 @@ function parentOf(path: string): string {
 }
 
 /**
- * The code of an ENOTDIR from rmdir of `path`, which is both "the path is a file" and "a folder of the path is a
- * file" (that path is not there). The Tauri adapter looks at a path the way `stat` does, which follows links, and
- * its command refuses a link as no folder: a link to a folder is `io`, a dangling link is not there (`not_found`),
- * a link to a file is a file (`not_a_directory`).
+ * rmdir says ENOTDIR both when `path` is a file and when a folder of the path is one (then it is not there).
+ * The Tauri adapter looks like `stat`, following links: a link to a folder is `io`, a dangling one `not_found`,
+ * a link to a file `not_a_directory`.
  */
 async function notADirectoryCode(path: string): Promise<StorageErrorCode> {
   const own = await fs.lstat(path).then(
@@ -84,7 +109,7 @@ export class NodeFsAdapter implements StorageAdapter {
 
   async readText(path: string): Promise<string> {
     try {
-      // Как TextDecoder по умолчанию (Tauri и память): ровно один ведущий BOM снимается.
+      // Like TextDecoder by default (Tauri and memory): exactly one leading BOM is dropped.
       return new TextDecoder().decode(await fs.readFile(path));
     } catch (error) {
       const code = errno(error);
@@ -97,7 +122,7 @@ export class NodeFsAdapter implements StorageAdapter {
     }
   }
 
-  /** Байты файла как они лежат на диске, без декодирования; ошибки — как у readText (каталог — EISDIR → io). */
+  /** The bytes as they lie on disk, not decoded; errors as for readText (a folder is EISDIR, so `io`). */
   async readBytes(path: string): Promise<Uint8Array> {
     try {
       return new Uint8Array(await fs.readFile(path));
@@ -121,8 +146,8 @@ export class NodeFsAdapter implements StorageAdapter {
   }
 
   /**
-   * По контракту `fileId` (src/storage/adapter.ts, SSD-513): `dev:ino` из stat(2), который, как `stat` плагина fs,
-   * идёт по ссылке; файла нет или stat не удался — null, никогда не бросает. bigint — чтобы большой ino не округлялся.
+   * `dev:ino` of stat, which follows links like the fs plugin; no file or a failed stat is null and never throws.
+   * bigint keeps a large ino from being rounded.
    */
   async fileId(path: string): Promise<string | null> {
     try {
@@ -226,29 +251,7 @@ export class NodeFsAdapter implements StorageAdapter {
   private async atomicWrite(path: string, data: Buffer): Promise<void> {
     const parent = parentOf(path);
 
-    try {
-      const parentStat = await fs.stat(parent);
-
-      if (!parentStat.isDirectory()) {
-        throw fail('not_a_directory', path, undefined);
-      }
-    } catch (error) {
-      if (error instanceof StorageError) {
-        throw error;
-      }
-
-      const code = errno(error);
-
-      if (code === 'ENOENT') {
-        throw fail('not_found', path, error);
-      }
-
-      if (code === 'ENOTDIR') {
-        throw fail('not_a_directory', path, error);
-      }
-
-      throw fail('io', path, error);
-    }
+    await assertParentIsDirectory(path, parent);
 
     const target = await fs.stat(path).then(
       (stat) => stat,
@@ -256,7 +259,7 @@ export class NodeFsAdapter implements StorageAdapter {
     );
 
     if (target?.isDirectory()) {
-      throw fail('io', path, undefined);
+      throw fail('io', path);
     }
 
     const temporaryPath = `${parent === '/' ? '' : parent}/.${randomBytes(6).toString('hex')}.tmp`;
@@ -270,9 +273,11 @@ export class NodeFsAdapter implements StorageAdapter {
         await fs.rm(temporaryPath, { force: true });
       }
 
-      throw error instanceof StorageError || error instanceof SimulatedCrash
-        ? error
-        : fail('io', path, error);
+      if (error instanceof StorageError || error instanceof SimulatedCrash) {
+        throw error;
+      }
+
+      throw fail('io', path, error);
     }
   }
 }

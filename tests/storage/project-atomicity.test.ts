@@ -1,7 +1,6 @@
 // @vitest-environment node
-// Атомарность на уровне продукта (docs/test-plan.md §5, п.7): отказ записи посреди операции проектов не портит
-// прежние файлы, а манифест не ссылается на несуществующие файлы. Отказ вызывает ScriptedStorage
-// (src/storage/testing) через failWriteAt из tests/storage/support.ts (k-я запись операции падает с кодом io). Память и диск.
+// A failed write in the middle of a project operation does not spoil the old files, and the manifest never points
+// at a missing file. The k-th write fails with `io`, on memory and on disk.
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import type { Project } from '@/common/types/storage/project';
 import {
@@ -47,7 +46,7 @@ interface Setup {
   fileB: string;
 }
 
-/** Проект с двумя схемами, в схеме A есть узел; всё записано через исправный адаптер. */
+/** A project with two schemas, schema A has a node; all written through a healthy adapter. */
 async function setup(name: 'memory' | 'disk'): Promise<Setup> {
   let faulty: ScriptedStorage | undefined;
   const backend = await createBackend(name, (inner) => {
@@ -94,7 +93,7 @@ async function setup(name: 'memory' | 'disk'): Promise<Setup> {
   };
 }
 
-/** Инварианты, которые обязаны держаться после ЛЮБОГО отказа. */
+/** Invariants that must hold after any failure. */
 async function expectConsistent(stage: Setup): Promise<void> {
   const manifestText = await stage.backend.readRaw(
     stage.backend.adapter.join(stage.project.dir, 'project.json'),
@@ -117,6 +116,44 @@ async function expectConsistent(stage: Setup): Promise<void> {
 
 function sizeOf(tree: Map<string, string>): number {
   return tree.size;
+}
+
+async function expectRenamedSchemaFile(stage: Setup) {
+  const file = json(
+    await stage.backend.readRaw(stage.backend.adapter.join(stage.project.dir, stage.fileA)),
+  );
+
+  expect(file['name']).toBe('Alpha v2');
+  expect((file['nodes'] as { id: string }[]).map((node) => node.id)).toEqual(['n_ui', 'n_srv']);
+  expect(file['layout']).toEqual({
+    nodes: { n_ui: { x: 1, y: 2 }, n_srv: { x: 3, y: 4 } },
+    edges: {},
+  });
+}
+
+async function expectNameHealed(stage: Setup, schema: Parameters<typeof saveSchema>[1]) {
+  const reopened = unwrap(await openProject(stage.backend.adapter, stage.project.dir));
+
+  expect(unwrap(await loadSchema(stage.backend.adapter, reopened, stage.schemaA)).name).toBe(
+    'Alpha v2',
+  );
+
+  const healed = unwrap(
+    await saveSchema({ adapter: stage.backend.adapter, project: reopened }, schema, CLOCK_2),
+  );
+
+  expect(
+    healed.manifest.schemas.find((listedEntry) => listedEntry.id === stage.schemaA)?.name,
+  ).toBe('Alpha v2');
+  const after = json(
+    await stage.backend.readRaw(stage.backend.adapter.join(stage.project.dir, 'project.json')),
+  );
+
+  expect(
+    (after['schemas'] as { id: string; name: string }[]).find(
+      (listedEntry) => listedEntry.id === stage.schemaA,
+    )?.name,
+  ).toBe('Alpha v2');
 }
 
 describe.each(BACKENDS)('атомарность операций проектов, $name', ({ name }) => {
@@ -160,7 +197,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
         expect(after.get(file)).toBe(text);
       }
 
-      // Допустим не больше одного файла-сироты, на который манифест не ссылается.
+      // At most one orphan file that the manifest does not point at is allowed.
       expect(sizeOf(after) - sizeOf(before)).toBeLessThanOrEqual(1);
       await expectConsistent(stage);
     });
@@ -252,11 +289,11 @@ describe.each(BACKENDS)('атомарность операций проекто�
   });
 
   describe('saveSchema', () => {
-    const edited = (stage: Setup, renamed: boolean) => ({
+    const edited = (stage: Setup, { isRenamed }: { isRenamed: boolean }) => ({
       formatVersion: 1 as const,
       id: stage.schemaA,
       kind: 'architecture',
-      name: renamed ? 'Alpha v2' : 'Alpha',
+      name: isRenamed ? 'Alpha v2' : 'Alpha',
       nodes: [
         { id: 'n_ui', type: 'client', name: 'Chat UI' },
         { id: 'n_srv', type: 'service', name: 'Chat Server' },
@@ -272,7 +309,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
       failWriteAt(stage.faulty, 1);
       const result = await saveSchema(
         { adapter: stage.faulty, project: stage.project },
-        edited(stage, true),
+        edited(stage, { isRenamed: true }),
         CLOCK_2,
       );
 
@@ -290,7 +327,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
       failWriteAt(stage.faulty, 2);
       const result = await saveSchema(
         { adapter: stage.faulty, project: stage.project },
-        edited(stage, false),
+        edited(stage, { isRenamed: false }),
         CLOCK_2,
       );
 
@@ -313,22 +350,13 @@ describe.each(BACKENDS)('атомарность операций проекто�
       failWriteAt(stage.faulty, 2);
       const result = await saveSchema(
         { adapter: stage.faulty, project: stage.project },
-        edited(stage, true),
+        edited(stage, { isRenamed: true }),
         CLOCK_2,
       );
 
       expect(!result.ok && result.error.code).toBe('io');
 
-      const file = json(
-        await stage.backend.readRaw(stage.backend.adapter.join(stage.project.dir, stage.fileA)),
-      );
-
-      expect(file['name']).toBe('Alpha v2');
-      expect((file['nodes'] as { id: string }[]).map((node) => node.id)).toEqual(['n_ui', 'n_srv']);
-      expect(file['layout']).toEqual({
-        nodes: { n_ui: { x: 1, y: 2 }, n_srv: { x: 3, y: 4 } },
-        edges: {},
-      });
+      await expectRenamedSchemaFile(stage);
 
       const manifestText = await stage.backend.readRaw(
         stage.backend.adapter.join(stage.project.dir, 'project.json'),
@@ -344,32 +372,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
       expect(manifest['updatedAt']).toBe(stage.project.manifest.updatedAt);
       await expectConsistent(stage);
 
-      const reopened = unwrap(await openProject(stage.backend.adapter, stage.project.dir));
-
-      expect(unwrap(await loadSchema(stage.backend.adapter, reopened, stage.schemaA)).name).toBe(
-        'Alpha v2',
-      );
-
-      const healed = unwrap(
-        await saveSchema(
-          { adapter: stage.backend.adapter, project: reopened },
-          edited(stage, true),
-          CLOCK_2,
-        ),
-      );
-
-      expect(
-        healed.manifest.schemas.find((listedEntry) => listedEntry.id === stage.schemaA)?.name,
-      ).toBe('Alpha v2');
-      const after = json(
-        await stage.backend.readRaw(stage.backend.adapter.join(stage.project.dir, 'project.json')),
-      );
-
-      expect(
-        (after['schemas'] as { id: string; name: string }[]).find(
-          (listedEntry) => listedEntry.id === stage.schemaA,
-        )?.name,
-      ).toBe('Alpha v2');
+      await expectNameHealed(stage, edited(stage, { isRenamed: true }));
     });
   });
 

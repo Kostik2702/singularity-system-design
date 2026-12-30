@@ -1,9 +1,6 @@
-// SSD-497 re-check 1 (tester): witness — APFS folds "ß"/"ss" and "ſ"/"s" into one name, the key NFC + toLowerCase
-// of decision (E) does not (catalog 7.2 no. 6 names `ſ`). Probe on this disk: writeFileSync("straße.t") then
-// existsSync("strasse.t") === true; same for "ſx"/"sx". Expectation from the lead's rule: a file that reads as the C
-// of a live schema is never removed by the cleanup at open. SSD-761: where the disk takes the two spellings for two
-// files (ext4, case-sensitive APFS) the schema has no C ('absent') and the other file still must not be removed: the
-// key folds more than the disk, which errs to the safe side (architecture 3.2.2).
+// APFS reads "ß"/"ss" and "ſ"/"s" as one name, while the key NFC + toLowerCase does not. A file that reads as the
+// contracts of a live schema is never removed at open. Where the disk tells them apart the schema has no contracts,
+// and the other file still stays: the key folds more than the disk, which errs to the safe side.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -65,7 +62,7 @@ for (const [entryStem, contractsStem] of [
       const id = project.manifest.schemas[0]!.id;
       const schemas = adapter.join(project.dir, 'schemas');
       const names = [`${entryStem}.contracts.json`, `${contractsStem}.contracts.json`] as const;
-      const folds = await foldsNames(adapter, schemas, ...names);
+      const folds = await foldsNames(adapter, schemas, names);
 
       expect(folds).toBe(await mustFold(schemas, ...names));
       const kind = folds ? 'ours' : 'absent';

@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-804 (tester): S-12, S-13: which contracts file a deletion takes away. Every pair of `schemaId` and `id` in the
-// contracts file is typed out against the rule of FR-4: a `schemaId` that can be read and names another schema keeps
-// the file; what else decides is as it was before the ticket.
+// Which contracts file a deletion takes away: a `schemaId` that can be read and names another schema keeps the file.
+// See docs/code/storage.md, "Contracts files".
 import { afterEach, describe, expect, it } from 'vitest';
 import { contractsOf, ok, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import {
@@ -26,7 +25,7 @@ function newer(id: string) {
 }
 
 describe.each(KINDS)('%s', (kind) => {
-  it.each<[string, string | Uint8Array, boolean, string?]>([
+  const holdings: [string, string | Uint8Array, boolean, string?][] = [
     ['the contracts of M', theirs(SCHEMA_M.id), false],
     ['the contracts of F, which is not in the project', FILE_F, true],
     ['the contracts of another schema of the project', theirs(SCHEMA_O.id), true],
@@ -42,7 +41,11 @@ describe.each(KINDS)('%s', (kind) => {
     ['not JSON', '{oops', false],
     ['JSON without `schemaId`', '{"formatVersion":1,"edges":{}}', false],
     ['the contracts of F, the schema file is broken', FILE_F, true, '{oops'],
-  ])('S-12 the place holds %s', async (_, content, stays, sheet) => {
+  ];
+
+  it.each(
+    holdings.map(([name, content, stays, sheet]) => [name, { content, stays, sheet }] as const),
+  )('S-12 the place holds %s', async (_, { content, stays, sheet }) => {
     const world = await shop(kind, [SCHEMA_M, SCHEMA_O]);
 
     await putBytes(world, PLACE, content);
@@ -112,18 +115,25 @@ describe('every pair of `schemaId` and `id` in the contracts file', () => {
       JSON.stringify({ formatVersion: 1, schemaId: VALUES[schemaId], id: VALUES[id], edges: {} }),
     );
     ok(await (await world.open()).drop(SCHEMA_M.id));
-    // FR-4 for F and O; by the id of a live schema as before (decision of the lead); the rest is named by the file name
+    // a `schemaId` of another schema, or an `id` of a live one, keeps the file; the rest is told by the file name
     const stays = schemaId === 'F' || schemaId === 'O' || id === 'O';
 
     expect(await world.has(PLACE)).toBe(stays);
     expect(await world.has(SHEET)).toBe(false);
   });
 
-  it.each([
+  const owners = [
     ['of O, the contracts of F', SCHEMA_O.id, SCHEMA_F.id, true, true],
     ['of O, the contracts of M', SCHEMA_O.id, SCHEMA_M.id, true, false],
     ['of F, the contracts of F', SCHEMA_F.id, SCHEMA_F.id, false, true],
-  ])('the schema file is %s', async (_, inSheet, inPlace, sheetStays, stays) => {
+  ] as const;
+
+  it.each(
+    owners.map(
+      ([name, inSheet, inPlace, sheetStays, stays]) =>
+        [name, { inSheet, inPlace, sheetStays, stays }] as const,
+    ),
+  )('the schema file is %s', async (_, { inSheet, inPlace, sheetStays, stays }) => {
     const world = await shop('memory', [SCHEMA_M, SCHEMA_O]);
 
     await world.put(SHEET, toJsonText(schemaOf(inSheet, 'x')));

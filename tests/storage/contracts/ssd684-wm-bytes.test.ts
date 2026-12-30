@@ -1,11 +1,6 @@
-// SSD-678/SSD-684: the bytes `writeManifest` leaves in project.json on 10 manifests, against an expected text written by
-// hand. The rule is docs/concept-and-poc-plan.md "Запись манифеста при внешних правках" and manifest.ts:13-18: the file on
-// disk is read; its entries (but for `removedId`) are written as they lie, in disk order, also when memory has the same id
-// with other content (SSD-789, FR-9); a missing file is not merged: the manifest from memory is written. A file that is there but
-// cannot be read (empty, unparsable, invalid with a reserved id, of a newer format, unreadable) is never written over
-// (SSD-710, owner decision 20.12, variant A): `manifest_unreadable` with `reason` and `path`, the bytes stay as they were.
-// The text format is the canonical one of serialize.test.ts (CANONICAL_PROJECT): 2-space indent, known keys first,
-// trailing LF, no BOM.
+// The bytes `writeManifest` leaves in project.json, against text typed by hand: 2-space indent, known keys first,
+// trailing LF, no BOM. A file that cannot be read is never written over.
+// See docs/code/storage.md, "`project.json`".
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -179,8 +174,8 @@ interface Refused {
   unreadable?: true; // the file is made unreadable (mode 000) for the write
 }
 
-// There but not read as a manifest: the write is refused, project.json stays byte for byte (SSD-710). Before SSD-710
-// the first three were overwritten from memory and the entries that existed only on disk were lost.
+// There but not read as a manifest: the write is refused and project.json stays byte for byte. Overwriting it from
+// memory would lose the entries that exist only on disk.
 const REFUSED: Refused[] = [
   { label: 'disk unparsable', disk: '{oops', reason: 'corrupt' },
   { label: 'disk empty', disk: '', reason: 'corrupt' },
@@ -233,7 +228,7 @@ it.each(REFUSED.map((testCase) => [testCase.label, testCase] as const))(
         error: { code: 'manifest_unreadable', reason, path: file },
       });
       expect(await fs.readFile(file, 'utf8')).toBe(disk); // byte for byte
-      expect(await fs.readdir(dir)).toEqual(['project.json']); // no temporary file left
+      expect(await fs.readdir(dir)).toEqual(['project.json']);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }

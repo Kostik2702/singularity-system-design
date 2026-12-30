@@ -1,6 +1,5 @@
-// SSD-664 (tester, T-full) for SSD-509: two entries of project.json whose contracts files are one file (C).
-// Expectations come from the SSD-509 criteria, the lead's decision (both refused, before any read or write, whatever
-// the order of schemas[]) and hand-computed paths; never from the code under test. Disk = NodeFsAdapter on APFS.
+// Two entries of project.json whose contracts files are one file: both are refused before any read or write,
+// whatever the order of `schemas[]`.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -233,10 +232,7 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
           const project = await projectWith(world, [fileA, fileB]);
           const dead = project.manifest.schemas[gone]!;
           const live = project.manifest.schemas[1 - gone]!;
-          const contractsPath = world.adapter.join(
-            world.dir,
-            ...contractsPathOf(live.file).split('/'),
-          );
+          const contractsPath = contractsFileOf(world, live.file);
 
           await world.adapter.writeText(contractsPath, contractsText(live.id, 'live'));
           expect(
@@ -245,7 +241,10 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
           expect(
             error(await loadContracts({ adapter: world.adapter, project }, dead.id)).clash,
           ).toBe('contracts');
-          await expectNameKeepsAtDelete(world.adapter, project, dead.id, contractsPath);
+          await expectNameKeepsAtDelete(world.adapter, project, {
+            schemaId: dead.id,
+            file: contractsPath,
+          });
           const after = ok(
             await deleteSchema({ adapter: world.adapter, project }, dead.id, at(T1)),
           );
@@ -423,9 +422,13 @@ for (const kind of ['memory', 'disk'] as const) {
   });
 }
 
+function contractsFileOf(world: Awaited<ReturnType<typeof createWorld>>, schemaFile: string) {
+  return world.adapter.join(world.dir, ...contractsPathOf(schemaFile).split('/'));
+}
+
 describe('[disk] exploratory: what the disk itself folds', () => {
-  // SSD-761: one file on APFS; on a disk that tells the names apart (ext4) nothing is there under the other name. On
-  // either disk the file written stays, byte for byte, under its own name and is the only entry.
+  // One file on APFS; on ext4 nothing is there under the other name. On either disk the written file stays,
+  // byte for byte, under its own name and is the only entry.
   it.each([
     ['X1 case', 'A.contracts.json', 'a.contracts.json'],
     ['X1 NFD / NFC', `${NFD}.contracts.json`, `${NFC}.contracts.json`],
@@ -441,7 +444,9 @@ describe('[disk] exploratory: what the disk itself folds', () => {
 
       expect(await fs.readdir(world.schemas)).toEqual([left]);
       expect(await fs.readFile(path.join(world.schemas, left), 'utf8')).toBe('x');
-      expect(read).toBe((await mustFold(world.schemas, left, right)) ? 'x' : 'MISSING');
+      const isFolding = await mustFold(world.schemas, left, right);
+
+      expect(read).toBe(isFolding ? 'x' : 'MISSING');
     },
   );
 });

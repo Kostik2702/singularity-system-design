@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-756 (проверка SSD-717) на настоящем диске: renameSchema при нечитаемом project.json не пишет ничего.
-// Ожидания — по критериям тикета; состояние диска наблюдается через fs (байты, inode, mtime файлов и папок), не
-// через адаптер. mtime папки ловит и временный файл, созданный и убранный во время операции.
+// On a real disk renameSchema with an unreadable project.json writes nothing. Bytes, inode and mtime are read
+// through `fs`; the mtime of a folder also catches a temp file made and removed during the operation.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -28,7 +27,7 @@ let idB: string;
 let manifest: string;
 let fileA: string;
 let fileB: string;
-/** Байты, с которыми стартует каждый тест. Форматирование не такое, как пишет продукт: пересериализация видна. */
+/** The bytes every test starts with, not formatted as the product writes, so that a rewrite shows. */
 let goodManifest: string;
 let textA: string;
 let textB: string;
@@ -71,7 +70,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  // права могли остаться снятыми, если тест упал раньше починки
+  // the permissions may still be off if the test failed before the repair
   await fs.chmod(manifest, 0o755).catch(() => undefined);
   await backend.cleanup();
 });
@@ -82,7 +81,7 @@ interface Mark {
   bytes: string;
 }
 
-/** Каждый файл и папка проекта: inode, mtime, байты (у папки — список имён, у нечитаемого файла — код отказа). */
+/** Every file and folder: inode, mtime and bytes (for a folder the names, for an unreadable file the refusal code). */
 async function marks(): Promise<Record<string, Mark>> {
   const out: Record<string, Mark> = {};
   const walk = async (at: string): Promise<void> => {
@@ -114,7 +113,7 @@ async function marks(): Promise<Record<string, Mark>> {
   return out;
 }
 
-/** Старит всё дерево: запись в тот же тик часов тоже видна по mtime. */
+/** Ages the whole tree, so that a write within the same clock tick shows in mtime too. */
 async function age(): Promise<void> {
   for (const name of Object.keys(await marks())) {
     await fs.utimes(path.join(project.dir, name), LONG_AGO, LONG_AGO);
@@ -158,7 +157,7 @@ const BREAKAGES: { name: string; reason: Reason; apply: () => Promise<void> }[] 
     reason: 'io',
     apply: async () => {
       await fs.chmod(manifest, 0o000);
-      // контроль: под root права не действуют, и случай ничего бы не проверял
+      // control: under root the permissions do not apply, and the case would check nothing
       await expect(fs.readFile(manifest)).rejects.toMatchObject({ code: 'EACCES' });
     },
   },
@@ -243,14 +242,14 @@ describe.each(BREAKAGES)('renameSchema, project.json is $name', ({ reason, apply
 
     await parked.reached;
     await apply();
-    storage.failOn('writeBytes', { match: fileA }); // откат пишет байты, а не текст (SSD-762)
+    storage.failOn('writeBytes', { match: fileA }); // the rollback writes bytes, not text
     parked.release();
 
     await expect(renaming).resolves.toEqual({
       ok: false,
       error: { code: 'manifest_unreadable', reason, path: manifest },
     });
-    // откат действительно пробовали, а файл остался целым документом
+    // the rollback really was tried, and the file stayed a whole document
     expect(mutations().map((call) => call.path)).toEqual([fileA, fileA]);
     expect(await nameInFile(fileA)).toBe('Renamed');
 

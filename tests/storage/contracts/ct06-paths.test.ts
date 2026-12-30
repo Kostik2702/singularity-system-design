@@ -1,6 +1,5 @@
-// SSD-497 re-check 1 (tester, T-full): cases for the lead's decisions (A)-(G) of the SSD-465 return.
-// Expectations come from the decisions in the SSD-465 feed, architecture 3.2.2 / 3.2.5 / 3.2.6 and hand-computed
-// names; never from the code under test. NFC/NFD cases run on the real disk (NodeFsAdapter, macOS APFS).
+// Expected names are computed by hand, never taken from the code under test. NFC/NFD cases run on the real disk.
+// See docs/code/storage.md, "File names and owners".
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -22,7 +21,7 @@ import { expectNameKeepsAtDelete, expectNameKeepsAtOpen } from './held-by-name';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
-const STAMP = '20261218T102030Z'; // hand-computed from T1 (3.2.2)
+const STAMP = '20261218T102030Z'; // typed by hand from the time of the test clock
 
 function at(iso: string) {
   return { now: () => new Date(iso) };
@@ -148,7 +147,7 @@ function raw(world: World, name: string) {
   return fs.writeFile(path.join(world.schemas, name), '');
 }
 
-// ---------- (A) deleteSchema: a path held by a live schema (its file or its contractsFileOf) is never removed ----------
+// deleteSchema never removes a path that a live schema holds, its file or its contracts file
 for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] (A) deleteSchema`, () => {
     it('RA1 entries a.json + a: C belongs to "a" (no .json); both refused while paired (SSD-509), deleting a.json keeps it', async () => {
@@ -159,7 +158,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
       await put(world, 'a.contracts.json', contractsText(live));
 
-      // SSD-509: two entries share one C, so neither reads it; the deletion below is built without loading by the pair
+      // Two entries share one contracts file, so neither reads it: the deletion goes without loading by the pair.
       for (const [own, other] of [
         [live, dead],
         [dead, live],
@@ -171,12 +170,10 @@ for (const kind of ['memory', 'disk'] as const) {
         });
       }
 
-      await expectNameKeepsAtDelete(
-        world.adapter,
-        project,
-        dead,
-        world.adapter.join(world.schemas, 'a.contracts.json'),
-      );
+      await expectNameKeepsAtDelete(world.adapter, project, {
+        schemaId: dead,
+        file: world.adapter.join(world.schemas, 'a.contracts.json'),
+      });
       const after = ok(
         await deleteSchema(
           { adapter: world.adapter, project },
@@ -198,7 +195,10 @@ for (const kind of ['memory', 'disk'] as const) {
       await put(world, 'a.contracts.json', contractsText(live));
       const file = world.adapter.join(world.schemas, 'a.contracts.json');
 
-      await expectNameKeepsAtDelete(world.adapter, project, project.manifest.schemas[1]!.id, file);
+      await expectNameKeepsAtDelete(world.adapter, project, {
+        schemaId: project.manifest.schemas[1]!.id,
+        file,
+      });
       const after = ok(
         await deleteSchema(
           { adapter: world.adapter, project },
@@ -253,7 +253,10 @@ describe('[disk APFS] (A/E) deleteSchema by the NFC + case key', () => {
     await put(world, 'A.contracts.json', contractsText(live));
     const file = world.adapter.join(world.schemas, 'A.contracts.json');
 
-    await expectNameKeepsAtDelete(world.adapter, project, project.manifest.schemas[0]!.id, file);
+    await expectNameKeepsAtDelete(world.adapter, project, {
+      schemaId: project.manifest.schemas[0]!.id,
+      file,
+    });
     const after = ok(
       await deleteSchema(
         { adapter: world.adapter, project },
@@ -275,7 +278,7 @@ describe('[disk APFS] (A/E) deleteSchema by the NFC + case key', () => {
 
     await fs.writeFile(path.join(world.schemas, `${NFD}.contracts.json`), contractsText(live));
 
-    // SSD-509: one C for the NFC and the NFD entry, so neither reads it
+    // One contracts file for the NFC and the NFD entry, so neither reads it.
     for (const [own, other] of [
       [live, dead],
       [dead, live],
@@ -289,7 +292,7 @@ describe('[disk APFS] (A/E) deleteSchema by the NFC + case key', () => {
 
     const file = world.adapter.join(world.schemas, `${NFD}.contracts.json`);
 
-    await expectNameKeepsAtDelete(world.adapter, project, dead, file);
+    await expectNameKeepsAtDelete(world.adapter, project, { schemaId: dead, file });
     const after = ok(
       await deleteSchema(
         { adapter: world.adapter, project },
@@ -305,14 +308,13 @@ describe('[disk APFS] (A/E) deleteSchema by the NFC + case key', () => {
   });
 });
 
-// SSD-761: where the store tells the two spellings apart (ext4; the memory one always) the NFD file is not the C of the
-// NFC entry. The deletion removes the paths of the schema only (3.2.2: S, then its C), so that file stays byte for
-// byte, after the next open too (SSD-804).
+// Where the store tells the two spellings apart (ext4; memory always) the NFD file is not the contracts of the NFC
+// entry. The deletion removes only the paths of the schema, so that file stays byte for byte, after the next open too.
 for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] (A/E) NFC entry, NFD-named C`, () => {
     it('RA3c control: café.json alone (NFC entry, NFD-named C) — deletion removes its C (a file of another name stays, after an open too)', async () => {
       const world = await createWorld(kind);
-      const folds = await foldsNames(world.adapter, world.schemas, ...CAFE);
+      const folds = await foldsNames(world.adapter, world.schemas, CAFE);
       const project = await projectWith(world, [`schemas/${NFC}.json`]);
       const text = contractsText(project.manifest.schemas[0]!.id);
 
@@ -342,17 +344,17 @@ describe('[disk] control of the probe', () => {
   it('foldsNames of the NFC and NFD names tells what the disk does (macOS default: one name)', async () => {
     const world = await createWorld('disk');
 
-    expect(await foldsNames(world.adapter, world.schemas, ...CAFE)).toBe(
+    expect(await foldsNames(world.adapter, world.schemas, CAFE)).toBe(
       await mustFold(world.schemas, ...CAFE),
     );
   });
 });
 
-// ---------- (E) the open leaves every contracts file, whatever its spelling ----------
 describe('[disk APFS] (E) openProject', () => {
   it('RE2 entry NFD, C stored NFC: survives open (ours; absent where the disk tells the names apart)', async () => {
     const world = await createWorld('disk');
-    const kind = (await foldsNames(world.adapter, world.schemas, ...CAFE)) ? 'ours' : 'absent';
+    const isFolding = await foldsNames(world.adapter, world.schemas, CAFE);
+    const kind = isFolding ? 'ours' : 'absent';
     const project = await projectWith(world, [`schemas/${NFD}.json`]);
     const id = project.manifest.schemas[0]!.id;
     const contractsPath = path.join(world.schemas, `${NFC}.contracts.json`);
@@ -395,7 +397,7 @@ describe('[disk APFS] (E) openProject', () => {
     const world = await createWorld('disk');
 
     await projectWith(world, [`schemas/${NFD}.json`]);
-    // the S file was written under NFD; remove nothing; C belongs to someone else -> still not removed (condition 2/3/4)
+    // The schema file was written under NFD; the contracts belong to someone else and are still not removed.
     await fs.writeFile(
       path.join(world.schemas, `${NFC}.contracts.json`),
       contractsText('sch_other'),
@@ -405,7 +407,6 @@ describe('[disk APFS] (E) openProject', () => {
   });
 });
 
-// ---------- (D) createSchema never hands out a name whose C is the C of an entry ----------
 for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] (D) createSchema`, () => {
     for (const entry of ['schemas/orders', 'schemas/ORDERS', 'schemas/Orders.json']) {
@@ -435,7 +436,6 @@ for (const kind of ['memory', 'disk'] as const) {
   });
 }
 
-// ---------- nested entry no longer reserves the top-level name: no loss of C ----------
 for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] nested entry "schemas/sub/orders" vs new top-level "orders.json"`, () => {
     it('RN1 both C live side by side through save, open, delete of either', async () => {
@@ -474,7 +474,6 @@ for (const kind of ['memory', 'disk'] as const) {
         world.dir,
         world.adapter.join(world.schemas, 'orders.contracts.json'),
       );
-      // delete the top one: the nested C stays
       const p2 = ok(await deleteSchema({ adapter: world.adapter, project }, top.id, at(T1)));
 
       expect(ok(await loadContracts({ adapter: world.adapter, project: p2 }, nested)).kind).toBe(
@@ -510,7 +509,6 @@ for (const kind of ['memory', 'disk'] as const) {
   });
 }
 
-// ---------- (B) schema_mismatch before any read or write ----------
 describe('(B) saveContracts schema_mismatch', () => {
   for (const base of [
     { kind: 'ours' },
@@ -564,7 +562,7 @@ describe('(B) saveContracts schema_mismatch', () => {
   });
 });
 
-// ---------- (C/F) newer version that appeared: refused; own version: copy + write (С-21) ----------
+// a newer version that appeared is refused; a file of our version is copied and written over
 describe('(C/F) saveContracts with a file that appeared', () => {
   const newer = (id: string) => `{"formatVersion":2,"schemaId":${JSON.stringify(id)},"edges":{}}`;
 
@@ -676,7 +674,6 @@ describe('(C/F) saveContracts with a file that appeared', () => {
   });
 });
 
-// ---------- (G) the first suffixed copy name is -2 ----------
 describe('(G) copy names', () => {
   it('RG1 saveContracts: base name taken (only it) -> exactly -2', async () => {
     const world = await createWorld('memory');

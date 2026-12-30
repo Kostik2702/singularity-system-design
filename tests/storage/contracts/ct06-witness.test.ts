@@ -1,5 +1,4 @@
-// SSD-497 (tester, T-full): independent cases for CT-06 (SSD-465). Expectations come from epic-plan ## CT-06,
-// architecture 3.2.2 / 3.2.5 / 3.2.6 / 7.6 and hand-computed names; never from the code under test.
+// Independent cases for contracts files: expected names are computed by hand, never taken from the code under test.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -135,14 +134,12 @@ for (const kind of ['memory', 'disk'] as const) {
       const liveId = project.manifest.schemas[1]!.id;
 
       await put(world, 'foo.contracts.json', contractsText(liveId));
-      await expectNameKeepsAtDelete(
-        world.adapter,
-        project,
-        deadId,
-        world.adapter.join(world.schemas, 'foo.contracts.json'),
-      );
+      await expectNameKeepsAtDelete(world.adapter, project, {
+        schemaId: deadId,
+        file: world.adapter.join(world.schemas, 'foo.contracts.json'),
+      });
 
-      // SSD-509: "foo" and "foo.json" share one C, so neither reads it while both are listed
+      // "foo" and "foo.json" share one contracts file, so neither reads it while both are listed.
       for (const [own, other] of [
         [liveId, deadId],
         [deadId, liveId],
@@ -165,7 +162,7 @@ for (const kind of ['memory', 'disk'] as const) {
         ),
       );
 
-      // openProject keeps this file (condition c); deleteSchema should not be less careful than the cleanup
+      // openProject keeps this file as the contracts of a live schema; deleteSchema must not be less careful
       expect((await names(world)).includes('foo.contracts.json')).toBe(true);
       expect(ok(await loadContracts({ adapter: world.adapter, project: after }, liveId)).kind).toBe(
         'ours',
@@ -185,15 +182,15 @@ describe('witness K7.5', () => {
 });
 
 describe('K6.8 Unicode normalisation on the real disk', () => {
-  // SSD-761: "the same answer before and after" also held where the disk tells the spellings apart (ext4: absent twice),
-  // even with the file removed; the answer itself and the file are stated for either disk.
+  // The answer is the same before and after even where the disk tells the spellings apart, so the file and the answer
+  // are stated for either disk.
   const nfc = 'café';
   const nfd = 'café';
   const pair = [`${nfc}.contracts.json`, `${nfd}.contracts.json`] as const;
 
   it('entry "schemas/café.json" (NFC); C stored with an NFD name is the same file for the reader (absent where the disk tells the names apart) and must survive open', async () => {
     const world = await createWorld('disk');
-    const folds = await foldsNames(world.adapter, world.schemas, ...pair);
+    const folds = await foldsNames(world.adapter, world.schemas, pair);
     const project = await projectWith(world, [`schemas/${nfc}.json`]);
     const id = project.manifest.schemas[0]!.id;
     const contractsPath = path.join(world.schemas, `${nfd}.contracts.json`);
@@ -211,7 +208,7 @@ describe('K6.8 Unicode normalisation on the real disk', () => {
   it('control: the probe of the NFC and NFD names tells what the disk does (macOS default: one name)', async () => {
     const world = await createWorld('disk');
 
-    expect(await foldsNames(world.adapter, world.schemas, ...pair)).toBe(
+    expect(await foldsNames(world.adapter, world.schemas, pair)).toBe(
       await mustFold(world.schemas, ...pair),
     );
   });

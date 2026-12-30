@@ -1,5 +1,5 @@
 // @vitest-environment node
-// SSD-190: хранилище вокруг парсера. Файл с зарезервированным id отклоняется понятной ошибкой и остаётся байт в байт прежним.
+// A file with a reserved id is refused with a clear error and stays byte for byte as it was.
 import { describe, expect, it } from 'vitest';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import {
@@ -32,16 +32,10 @@ function badSchema(id: string, role: 'node' | 'edge', schemaId: string) {
         id: schemaId,
         kind: 'architecture',
         name: 'Bad',
-        nodes:
-          role === 'node'
-            ? [
-                { id, type: 'service', name: 'A' },
-                { id: 'n_b', type: 'service', name: 'B' },
-              ]
-            : [
-                { id: 'n_a', type: 'service', name: 'A' },
-                { id: 'n_b', type: 'service', name: 'B' },
-              ],
+        nodes: [
+          { id: role === 'node' ? id : 'n_a', type: 'service', name: 'A' },
+          { id: 'n_b', type: 'service', name: 'B' },
+        ],
         edges: [
           {
             id: role === 'edge' ? id : 'e_1',
@@ -181,7 +175,7 @@ describe('SSD-190: файл с зарезервированным id откло�
     await storage.writeText(manifestPath, JSON.stringify(doc, null, 2) + '\n');
     const reopened = await openProject(storage, project.dir);
 
-    // Резервируются id узлов, связей и схем проекта; собственный id проекта ключом нигде не служит.
+    // Ids of nodes, edges and schemas are reserved; the id of the project is never used as a key.
     expect(reopened.ok).toBe(true);
     const next = unwrap(reopened);
     const s2 = unwrap(await createSchema({ adapter: storage, project: next }, 'S2'));

@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-838: a contracts file keeps the value of every number the app does not know how to hold (scenarios S-1…S-15).
-// Files are compared as text: `JSON.parse` loses these numbers itself. The expected texts are built here, by an
-// indenter of the test and the rule of G-7 in exact decimal arithmetic (BigInt), never by the code under test.
+// A contracts file keeps every number the app cannot hold. Texts are compared, as `JSON.parse` loses such numbers;
+// they are built by an indenter of the test and exact decimal arithmetic, never by the code under test.
 import { describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
@@ -93,18 +92,18 @@ async function openWorld(textOf: ((schemaId: string) => string) | null) {
 
   project = beta.project;
   const id = made.schema.id;
-  const edge = (key: string, type: string, from: string, to: string) => ({
+  const edge = (key: string, type: string, { from, to }: { from: string; to: string }) => ({
     id: key,
     type,
     from: { node: from },
     to: { node: to },
   });
   const edges = [
-    edge('e1', 'http', 'a', 'b'),
-    edge('e2', 'http', 'b', 'c'),
-    edge('q1', 'async', 'a', 'q'),
-    edge('q2', 'async', 'q', 'b'),
-    edge('q3', 'async', 'q', 'c'),
+    edge('e1', 'http', { from: 'a', to: 'b' }),
+    edge('e2', 'http', { from: 'b', to: 'c' }),
+    edge('q1', 'async', { from: 'a', to: 'q' }),
+    edge('q2', 'async', { from: 'q', to: 'b' }),
+    edge('q3', 'async', { from: 'q', to: 'c' }),
   ];
   const nodes = ['a', 'b', 'c'].map((key) => ({ id: key, type: 'service', name: key }));
   const schema = blankSchema({
@@ -167,8 +166,11 @@ async function openWorld(textOf: ((schemaId: string) => string) | null) {
       return phase.doc;
     },
     do: (command: Command) => store().dispatch(command),
-    set: (edgeId: string, contractId: string, key: string, value: string) =>
-      store().dispatch({ type: 'setContractValue', edgeId, contractId, path: [key], value }),
+    set: (
+      { edgeId, contractId }: { edgeId: string; contractId: string },
+      key: string,
+      value: string,
+    ) => store().dispatch({ type: 'setContractValue', edgeId, contractId, path: [key], value }),
     save: () => open().persistence.save(),
     disk: (path = contractsPath) => storage.readText(path),
     copies: async () =>
@@ -245,13 +247,13 @@ describe('S-1, S-8: an edit of the neighbour changes nothing else in the file', 
     expect(world.open().persistence.hasSettledContracts()).toBe(true);
     await world.save();
     expect(await world.disk()).toBe(world.text);
-    world.set('e1', 'cn', 'description', 'new');
+    world.set({ edgeId: 'e1', contractId: 'cn' }, 'description', 'new');
     await world.save();
     expect(await world.disk()).toBe(editNeighbour(world.text!));
     // the second round: the file the app wrote is read and written again
     await world.reopen();
     await world.enter();
-    world.set('e1', 'cn', 'description', 'old');
+    world.set({ edgeId: 'e1', contractId: 'cn' }, 'description', 'old');
     await world.save();
     expect(await world.disk()).toBe(world.text);
   });
@@ -276,7 +278,7 @@ describe('S-1, S-8: an edit of the neighbour changes nothing else in the file', 
     );
     await world.save();
     expect(await world.disk()).toBe(before);
-    world.set('e1', 'cn', 'description', 'new');
+    world.set({ edgeId: 'e1', contractId: 'cn' }, 'description', 'new');
     await world.save();
     expect(await world.disk()).toBe(editNeighbour(before));
   });
@@ -458,10 +460,10 @@ describe('S-2: a number in the place of a known part', () => {
           expect(describeContract(read, 'http').flags.isUnknownForm, where).toBe(true);
 
           // a contract whose `form` is the number has no form: all its keys are written by code units
-          if (place[0] !== 'form') {
-            expect(written, where).toBe(file);
-          } else {
+          if (place[0] === 'form') {
             expect(written, where).toContain(`"form": ${literal},`);
+          } else {
+            expect(written, where).toBe(file);
           }
 
           expectNoMark(written);
@@ -484,7 +486,7 @@ describe('S-2: a number in the place of a known part', () => {
     expect(world.doc().edges['e2']!.map((contract) => readContract(contract).isKnown)).toEqual(
       list.map(() => false),
     );
-    world.set('e1', 'cn', 'description', 'new');
+    world.set({ edgeId: 'e1', contractId: 'cn' }, 'description', 'new');
     await world.save();
     expect(await world.disk()).toBe(editNeighbour(world.text!));
   });
@@ -510,7 +512,7 @@ function decimal(text: string): string {
   return `${sign}${digits}e${exponent}`;
 }
 
-/** G-7: the characters of the file unless the app writes the same decimal value. */
+/** The characters of the file, unless the app writes the same decimal value. */
 function kept(text: string): string {
   const written = JSON.stringify(Number(text));
 
@@ -657,7 +659,7 @@ function randomValue(random: Random, depth: number): { text: string; canonical: 
     };
   }
 
-  // The last letter of a key is never an escape: JSON.parse of Node 24 (V8 13.6) alone can read the key `"k\n"` as `k\`.
+  // The last letter of a key is never an escape: JSON.parse of Node 24 alone can read the key `"k\n"` as `k\`.
   const spelled = items.map((item) => [`${randomText(random).slice(0, -1)}z"`, item] as const);
   const keyed = new Map(spelled.map(([key, item]) => [JSON.parse(key) as string, item]));
   const sorted = [...keyed.keys()].sort();
@@ -745,35 +747,44 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
   };
   const copyId = 'copy';
 
-  it.each([
+  const duplicated = [
     ['soap', 'e2', { form: 'soap', ...extra(), id: 's', title: 'T' }, { title: 'T (c)' }],
     ['HTTP', 'e2', http('h', extra()), {}],
     ['a message of a queue', 'q1', { ...MESSAGE, ...extra() }, { name: 'Made2' }],
-  ])('S-4 %s: duplicated, the copy removed, opened again', async (_name, edgeId, own, changed) => {
-    const contract = own as Json;
-    const world = await openWorld((id) => fileOf(id, { [edgeId]: [contract] }));
+  ] as const;
 
-    await world.enter();
-    world.do({
-      type: 'duplicateContract',
-      edgeId,
-      contractId: contract['id'] as string,
-      newId: copyId,
-      titleSuffix: '(c)',
-      queueNameSuffix: '2',
-    });
-    await world.save();
-    const copy = { ...contract, id: copyId, ...changed };
+  it.each(
+    duplicated.map(([name, edgeId, own, changed]) => [name, { edgeId, own, changed }] as const),
+  )(
+    'S-4 %s: duplicated, the copy removed, opened again',
+    async (_name, { edgeId, own, changed }) => {
+      const contract = own as Json;
+      const world = await openWorld((id) => fileOf(id, { [edgeId]: [contract] }));
 
-    expect(await world.disk()).toBe(fileOf(world.id, { [edgeId]: [contract, copy] }));
-    world.do({ type: 'removeContract', edgeId, contractId: copyId });
-    await world.save();
-    await world.reopen();
-    await world.enter();
-    world.do({ type: 'addContract', edgeId: 'e1', contract: http('new') as unknown as Contract });
-    await world.save();
-    expect(await world.disk()).toBe(fileOf(world.id, { e1: [http('new')], [edgeId]: [contract] }));
-  });
+      await world.enter();
+      world.do({
+        type: 'duplicateContract',
+        edgeId,
+        contractId: contract['id'] as string,
+        newId: copyId,
+        titleSuffix: '(c)',
+        queueNameSuffix: '2',
+      });
+      await world.save();
+      const copy = { ...contract, id: copyId, ...changed };
+
+      expect(await world.disk()).toBe(fileOf(world.id, { [edgeId]: [contract, copy] }));
+      world.do({ type: 'removeContract', edgeId, contractId: copyId });
+      await world.save();
+      await world.reopen();
+      await world.enter();
+      world.do({ type: 'addContract', edgeId: 'e1', contract: http('new') as unknown as Contract });
+      await world.save();
+      expect(await world.disk()).toBe(
+        fileOf(world.id, { e1: [http('new')], [edgeId]: [contract] }),
+      );
+    },
+  );
 
   it('S-5: removed, undone, edited, undone, redone, opened again', async () => {
     const known = { id: 'h', form: 'http', title: 'T' };
@@ -791,8 +802,8 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
     world.store().undo();
     await world.save();
     expect(await world.disk()).toBe(world.text);
-    world.set('e2', 'h', 'path', '/b');
-    world.set('e2', 'h', 'description', 'D');
+    world.set({ edgeId: 'e2', contractId: 'h' }, 'path', '/b');
+    world.set({ edgeId: 'e2', contractId: 'h' }, 'description', 'D');
     await world.save();
     const edited = { ...known, description: 'D', method: 'GET', path: '/b', ...extra() };
 
@@ -807,7 +818,7 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
     expect(await world.disk()).toBe(file(world.id, edited));
     await world.reopen();
     await world.enter();
-    world.set('e1', 'cn', 'description', 'new');
+    world.set({ edgeId: 'e1', contractId: 'cn' }, 'description', 'new');
     await world.save();
     expect(await world.disk()).toBe(file(world.id, edited, { ...NEIGHBOUR, description: 'new' }));
   });
@@ -820,7 +831,7 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
     );
 
     await world.enter();
-    world.set('q1', 'm1', 'description', 'Fresh words');
+    world.set({ edgeId: 'q1', contractId: 'm1' }, 'description', 'Fresh words');
     world.do({
       type: 'attachQueueMessage',
       edgeId: 'q3',
@@ -903,7 +914,7 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
     world.select(world.id);
     await expect.poll(() => world.store().schema.id).toBe(world.id);
     await world.enter();
-    world.set('e2', 'h', 'path', '/b');
+    world.set({ edgeId: 'e2', contractId: 'h' }, 'path', '/b');
     await world.save();
     expect(await world.disk()).toBe(
       world.text!.replace('"path": "/a",\n        "future"', '"path": "/b",\n        "future"'),
@@ -945,19 +956,19 @@ describe('S-9…S-12: a file that is not read, or read as before', () => {
     },
   );
 
-  const root = (id: string, version: string, edges = '{}', key = '"formatVersion"') =>
+  const root = (id: string, version: string, { edges = '{}', key = '"formatVersion"' } = {}) =>
     `{${key}: ${version}, "schemaId": "${id}", "edges": ${edges}}`;
 
   it.each([
     ['a version of 20 digits', (id: string) => root(id, '12345678901234567890'), 'newer_version'],
     [
       'the same under an escaped key',
-      (id: string) => root(id, '12345678901234567890', '{}', '"format\\u0056ersion"'),
+      (id: string) => root(id, '12345678901234567890', { key: '"format\\u0056ersion"' }),
       'newer_version',
     ],
     ['the version 1e400', (id: string) => root(id, '1e400'), 'formatVersion'],
     ['a file that is 1e400', () => '1e400', ''],
-    ['edges is 1e400', (id: string) => root(id, '1', '1e400'), 'edges'],
+    ['edges is 1e400', (id: string) => root(id, '1', { edges: '1e400' }), 'edges'],
   ])('S-10: %s', async (_name, text, outcome) => {
     const world = await openWorld(text);
 
@@ -980,7 +991,7 @@ describe('S-9…S-12: a file that is not read, or read as before', () => {
     const world = await openWorld(withNeighbour([soap]));
 
     await world.enter();
-    world.set('e1', 'cn', 'description', 'new');
+    world.set({ edgeId: 'e1', contractId: 'cn' }, 'description', 'new');
     await world.save();
     expect(await world.disk()).toBe(editNeighbour(world.text!));
   });
@@ -995,7 +1006,7 @@ describe('S-9…S-12: a file that is not read, or read as before', () => {
     const world = await openWorld(withNeighbour([{ form: 'soap', id: 's', x: value }]));
 
     await world.enter();
-    world.set('e1', 'cn', 'description', 'new');
+    world.set({ edgeId: 'e1', contractId: 'cn' }, 'description', 'new');
     await world.save();
     // not `toBe`: a difference of texts of 4 MB is not to be printed
     expect((await world.disk()) === editNeighbour(world.text!)).toBe(true);
@@ -1046,7 +1057,7 @@ describe('S-9…S-12: a file that is not read, or read as before', () => {
     );
 
     await world.enter();
-    world.set('e1', 'cn', 'description', 'new');
+    world.set({ edgeId: 'e1', contractId: 'cn' }, 'description', 'new');
     await world.save();
     expect(await world.disk()).toBe(editNeighbour(world.text!));
   });
@@ -1068,6 +1079,41 @@ describe('S-9…S-12: a file that is not read, or read as before', () => {
     await expectUntouched(otherWorld);
   });
 });
+
+/** A schema file with its own number at a known and at an unknown place. */
+function keptSchema(extra: Json = {}) {
+  const node = { id: 'a', type: 'service', name: 'A' };
+  const edge = { id: 'e', type: 'http', from: { node: 'a' }, to: { node: 'a' } };
+  const props = {
+    big: normalize('12345678901234567890'),
+    inf: normalize('1e400'),
+    ...extra,
+    zero: normalize('-0'),
+  };
+  const layout = { nodes: { a: { x: 0, y: 0 } }, edges: {} };
+  const head = { formatVersion: 1, id: 's', kind: 'architecture', name: 'S' };
+
+  return pretty({
+    ...head,
+    nodes: [{ ...node, props }],
+    edges: [{ ...edge, future: normalize('12345678901234567890') }],
+    layout,
+  });
+}
+
+function keptProject(extra: Json = {}) {
+  const at = '2020-01-02T00:00:00.000Z';
+  const known = {
+    formatVersion: 1,
+    id: 'p',
+    name: 'P',
+    createdAt: at,
+    updatedAt: at,
+    schemas: [],
+  };
+
+  return pretty({ ...known, future: { big: normalize('12345678901234567890'), ...extra } });
+}
 
 describe('S-13, S-14, S-15: what is written elsewhere', () => {
   it('S-13: the spec has neither the mark nor the numbers of a contract it could not read', async () => {
@@ -1103,48 +1149,17 @@ describe('S-13, S-14, S-15: what is written elsewhere', () => {
 
   it('S-14: the schema file and project.json keep their numbers too, an object with the key of the mark is refused (SSD-844)', () => {
     const own = { '\u0000n': '1e400' };
-    const node = { id: 'a', type: 'service', name: 'A' };
-    const edge = { id: 'e', type: 'http', from: { node: 'a' }, to: { node: 'a' } };
-    const schema = (extra: Json = {}) => {
-      const props = {
-        big: normalize('12345678901234567890'),
-        inf: normalize('1e400'),
-        ...extra,
-        zero: normalize('-0'),
-      };
-      const layout = { nodes: { a: { x: 0, y: 0 } }, edges: {} };
-      const head = { formatVersion: 1, id: 's', kind: 'architecture', name: 'S' };
+    const read = parseSchemaFile(keptSchema());
 
-      return pretty({
-        ...head,
-        nodes: [{ ...node, props }],
-        edges: [{ ...edge, future: normalize('12345678901234567890') }],
-        layout,
-      });
-    };
-
-    const read = parseSchemaFile(schema());
-
-    expect(read.ok && serializeSchema(read.data)).toBe(schema());
-    expect(parseSchemaFile(schema({ own }))).toMatchObject({
+    expect(read.ok && serializeSchema(read.data)).toBe(keptSchema());
+    expect(parseSchemaFile(keptSchema({ own }))).toMatchObject({
       ok: false,
       errors: [{ code: 'reserved_key', path: 'nodes[0].props.own' }],
     });
-    const at = '2020-01-02T00:00:00.000Z';
-    const known = {
-      formatVersion: 1,
-      id: 'p',
-      name: 'P',
-      createdAt: at,
-      updatedAt: at,
-      schemas: [],
-    };
-    const manifest = (extra: Json = {}) =>
-      pretty({ ...known, future: { big: normalize('12345678901234567890'), ...extra } });
-    const project = parseProjectFile(manifest());
+    const project = parseProjectFile(keptProject());
 
-    expect(project.ok && serializeProject(project.data)).toBe(manifest());
-    expect(parseProjectFile(manifest({ own }))).toMatchObject({
+    expect(project.ok && serializeProject(project.data)).toBe(keptProject());
+    expect(parseProjectFile(keptProject({ own }))).toMatchObject({
       ok: false,
       errors: [{ code: 'reserved_key', path: 'future.own' }],
     });

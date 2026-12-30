@@ -1,6 +1,5 @@
-// SSD-790 (tester): S-1, S-2, S-5 (storage half), S-7, S-9. The file of «Заказы» holds something else; what the refusal
-// says, in three languages, and that telling it costs no write. Expected texts: ./texts.ts (approved) and, for the texts
-// that stay, the lines of the base 623fedb copied below by hand.
+// The file of one schema holds something else: what the refusal says in three languages, and that telling it costs
+// no write. The texts that stay are typed by hand below.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -139,8 +138,12 @@ const S1: Row[] = [
   ],
 ];
 
+function toCase([name, prepare, key, owner]: Row) {
+  return [name, { prepare, key, owner }] as const;
+}
+
 describe('S-1: opening names the schema in the file and never says to delete it', () => {
-  it.each(S1)('%s', async (_name, prepare, key, owner) => {
+  it.each(S1.map(toCase))('%s', async (_name, { prepare, key, owner }) => {
     const { error } = await refused(prepare);
 
     expect(error.code).toBe('corrupt');
@@ -157,11 +160,13 @@ describe('S-1: opening names the schema in the file and never says to delete it'
 });
 
 describe('S-9: a refused renaming does not say to delete a file of something else', () => {
-  it.each<Row>([
+  const rows: Row[] = [
     ['broken B', inSchemaA(broken(SCHEMA_B.id, SCHEMA_B.name)), 'schemaFileForeign', 'Оплата'],
     ['contracts of B', inSchemaA(contracts(SCHEMA_B.id)), 'schemaFileNotThis'],
     ['broken outsider', inSchemaA(broken('sch_z', 'Чужая')), 'schemaFileOutsider', 'Чужая'],
-  ])('%s', async (_name, prepare, key, owner) => {
+  ];
+
+  it.each(rows.map(toCase))('%s', async (_name, { prepare, key, owner }) => {
     const { error } = await refused(prepare, 'rename');
 
     for (const language of LANGUAGES) {
@@ -268,7 +273,9 @@ describe('S-2: the old words stay where there is no other owner or a stronger re
     ],
   ];
 
-  it.each(cases)('%s', async (_name, prepare, key, code) => {
+  const rows = cases.map(([name, prepare, key, code]) => [name, { prepare, key, code }] as const);
+
+  it.each(rows)('%s', async (_name, { prepare, key, code }) => {
     const { error } = await refused(prepare);
 
     expect(error.code).toBe(code);
@@ -287,7 +294,9 @@ describe('S-2: the old words stay where there is no other owner or a stronger re
     storage.break('readText', SCHEMA_A.file);
     const result = await loadSchema(storage, project, SCHEMA_A.id);
 
-    expect(!result.ok && (await base(result.error))).toBe(KEPT.readFailed);
+    const told = result.ok ? false : await base(result.error);
+
+    expect(told).toBe(KEPT.readFailed);
   });
   it('A was removed from the project', async () => {
     const { error } = await refused(async (world) => {
@@ -391,7 +400,9 @@ describe('S-5: nothing to say, and the handler of a kept file stays silent', () 
 
     await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, SCHEMA_B.name));
 
-    if (!(await world.has('schemas/A.json'))) {
+    const hasUpperName = await world.has('schemas/A.json');
+
+    if (!hasUpperName) {
       context.skip();
     }
 
@@ -464,7 +475,7 @@ describe('S-7: a refusal costs only reads, a success one read', () => {
       encode.mockRestore();
     }
   });
-  // taken from 623fedb by the probe: the same two reads for a refusal
+  // the same two reads that a refusal made before the message named the owner
   it('B in a.json: b.json is not read', async () => {
     expect(await run(whole(SCHEMA_B.id, SCHEMA_B.name))).toEqual([
       'readText schemas/a.json',

@@ -1,5 +1,4 @@
-// SSD-790 (tester): the four texts approved by the owner on 29.12, copied verbatim from the ticket, never from the
-// locales of the product.
+// The four texts the owner approved, copied by hand and never taken from the locales of the product.
 export const APPROVED = {
   schemaFileForeign: {
     ru: 'В файле {{path}} лежит другая схема, «{{owner}}». Похоже, файлы схем переставили или скопировали вне приложения. Не удаляйте этот файл: верните файлы на свои места, например из git, и попробуйте ещё раз.',

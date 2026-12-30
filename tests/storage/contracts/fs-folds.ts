@@ -1,6 +1,5 @@
-// SSD-761: whether two spellings of a name are one file is a property of the file system under the temp folder, not of
-// the platform: APFS folds case and Unicode forms, case-sensitive APFS only the forms, ext4 neither. The disk cases of
-// ct06-* ask `foldsNames` for the exact pair they use and state an expectation for either answer.
+// Whether two spellings are one file depends on the file system of the temp folder, not on the platform: APFS folds
+// case and Unicode forms, case-sensitive APFS only the forms, ext4 neither. So the disk cases ask for the exact pair.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
@@ -13,8 +12,7 @@ import { StorageError } from '@/storage/errors';
 export async function foldsNames(
   adapter: StorageAdapter,
   dir: string,
-  left: string,
-  right: string,
+  [left, right]: readonly [string, string],
 ): Promise<boolean> {
   const probe = adapter.join(dir, 'fold-probe');
 
@@ -49,8 +47,12 @@ async function ignoresCase(dir: string): Promise<boolean> {
  * the weaker "another file" ones. Elsewhere both names are written, and one directory entry means one name.
  */
 export async function mustFold(dir: string, left: string, right: string): Promise<boolean> {
-  if (process.platform === 'darwin' && (await ignoresCase(dir))) {
-    return true;
+  if (process.platform === 'darwin') {
+    const isCaseless = await ignoresCase(dir);
+
+    if (isCaseless) {
+      return true;
+    }
   }
 
   const probe = await fs.mkdtemp(path.join(dir, 'fold-control-'));

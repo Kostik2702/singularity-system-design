@@ -1,4 +1,3 @@
-// SSD-517 tester (T517-P), moved by SSD-473 (CT-T3) per the lead's note SSD-517 F2.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DocPart } from '@/common/types/editor/doc-part';
 import type { PersistableState, PersistableStore } from '@/common/types/editor/persistable-store';
@@ -10,8 +9,8 @@ import { createProject, createSchema, saveContracts } from '@/storage/projects';
 import { serializeContracts } from '@/storage/serialization';
 import { createPersistence } from '@/editor/persistence/persistence';
 
-// SSD-517 criterion 3, own scenarios: an edit while the sliced write waits between slices is never marked saved.
-// Oracle: the revision rule of CT-13 (К-08) — "saved" only for the revision the write started with.
+// An edit made while the sliced write waits between slices is never marked saved:
+// "saved" holds only for the revision the write started with.
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -166,7 +165,6 @@ describe('T517-P edit during a sliced write', () => {
       await persistence.save();
       expect(written[0]).toBe(serializeContracts(docOf(schemaId, 'v0')));
       expect(marked).toEqual([{ part: 'contracts', revision: 2 }]);
-      // never "saved" while the store held rev 2 but the disk only rev 1
       expect(
         seen
           .filter((seenState) => seenState.status === 'saved')

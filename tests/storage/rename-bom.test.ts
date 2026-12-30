@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-767 (проверка SSD-762): откат renameSchema возвращает файл схемы байт в байт. Файл собран руками (BOM, битый
-// UTF-8, CRLF, свои отступы), итог читается через fs, не через адаптер. Удачное переименование пишет файл заново в
-// UTF-8 без BOM, как и раньше: это не проверка сохранения BOM, а закрепление прежнего поведения.
+// The rollback of renameSchema puts the schema file back byte for byte: it is built by hand with a BOM, broken UTF-8
+// and CRLF, and read through `fs`. A successful rename writes UTF-8 without BOM, which pins old behaviour.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,7 +22,7 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { NodeFsAdapter } from './node-fs-adapter';
 import { CLOCK_1, CLOCK_2, createDiskBackend, json, type Backend } from './support';
 
-// подставной плагин fs ставит команды Tauri на window, а в окружении node его нет
+// the fake fs plugin puts the Tauri commands on `window`, which the node environment lacks
 vi.hoisted(() => {
   const root = globalThis as { window?: unknown };
 
@@ -36,11 +35,11 @@ vi.mock(
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 
 const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
-/** Не UTF-8: одинокий 0xFF и начало двухбайтного знака без продолжения. */
+/** not UTF-8: a lone 0xFF and the start of a two-byte character with no continuation */
 const BROKEN = Buffer.from([0xff, 0xc3, 0x28]);
 const LABEL = 'Сервис';
 
-/** Документ схемы с меткой узла и полем, которого формат не знает. */
+/** A schema document with a node label and a field the format does not know. */
 function docOf(id: string, label = LABEL): Record<string, unknown> {
   return {
     formatVersion: 1,
@@ -54,7 +53,7 @@ function docOf(id: string, label = LABEL): Record<string, unknown> {
   };
 }
 
-/** Вставляет байты сразу после первого вхождения `marker`. */
+/** Inserts the bytes right after the first occurrence of `marker`. */
 function insertAfter(bytes: Buffer, marker: string, extra: Buffer): Buffer {
   const at = bytes.indexOf(marker);
 
@@ -123,7 +122,7 @@ describe('renameSchema on a real disk', () => {
   const writesOn = (at: string) => opsOn(at).filter((op) => op.startsWith('write'));
   const readsOn = (at: string) => opsOn(at).filter((op) => op.startsWith('read'));
 
-  /** Как отказывает project.json: сценарий запускает переименование сам, отдаёт результат и ждущую ошибку. */
+  /** How project.json refuses: the scenario runs the rename itself and gives the result and the awaited error. */
   const REFUSALS: {
     refusal: string;
     run: () => ReturnType<typeof rename>;
@@ -142,7 +141,7 @@ describe('renameSchema on a real disk', () => {
       refusal: 'the system refuses the write (a read-only project folder)',
       run: async () => {
         await fs.chmod(project.dir, 0o555);
-        // контроль: под root права не действуют, и случай ничего бы не проверял
+        // control: under root the permissions do not apply, and the case would check nothing
         await expect(fs.writeFile(path.join(project.dir, 'probe'), '')).rejects.toMatchObject({
           code: 'EACCES',
         });
@@ -177,7 +176,7 @@ describe('renameSchema on a real disk', () => {
 
       expect(result).toEqual({ ok: false, error: error() });
       expect([...(await fs.readFile(file))]).toEqual([...original]);
-      // файл действительно заменяли и вернули; прочитали до записи и перед откатом: чей он сейчас (SSD-789, FR-21)
+      // the file really was replaced and put back; it was read before the write and again before the rollback
       expect(writesOn(file)).toHaveLength(2);
       expect(readsOn(file)).toHaveLength(2);
       expect(await fs.readdir(path.dirname(file))).toEqual(['alpha.json']);
@@ -210,7 +209,7 @@ describe('renameSchema on a real disk', () => {
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
       await fs.readFile(file),
     );
-    // битые байты метки прочитаны как U+FFFD: 0xFF и 0xC3 по одному, 0x28 — скобка
+    // the broken bytes of the label are read as U+FFFD, one for 0xFF and one for 0xC3; 0x28 is a bracket
     const label = original.includes(Buffer.concat([Buffer.from('Сер'), BROKEN]))
       ? 'Сер\uFFFD\uFFFD(вис'
       : LABEL;
@@ -246,7 +245,7 @@ describe('renameSchema on a real disk', () => {
 interface Stand {
   adapter: StorageAdapter;
   root: string;
-  /** Чтение файла запрещено; у памяти такого отказа нет. */
+  /** Reading the file is refused; memory has no such refusal. */
   deny?: (file: string) => Promise<void>;
   cleanup: () => Promise<void>;
 }
@@ -355,16 +354,11 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
         await stand.adapter.mkdir(file);
       },
     },
-    ...(adapterName === 'memory'
-      ? []
-      : [
-          {
-            what: 'a refused read',
-            code: 'io' as const,
-            apply: async () => stand.deny!(file),
-          },
-        ]),
   ];
+
+  if (adapterName !== 'memory') {
+    UNREADABLE.push({ what: 'a refused read', code: 'io', apply: async () => stand.deny!(file) });
+  }
 
   it.each(UNREADABLE)('$what: $code, the same for text and bytes', async ({ code, apply }) => {
     await apply();
@@ -379,7 +373,7 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
   });
 
   describe('a schema file long enough to be encoded in slices', () => {
-    // пары суррогатов и двухбайтные знаки: граница куска попадает и внутрь знака
+    // surrogate pairs and two-byte characters, so that a slice border falls inside a character too
     const label = 'я😀'.repeat(Math.ceil(SLICED_ABOVE_CHARS / 3) + 1000);
     let original: Buffer;
 
@@ -408,7 +402,7 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
     it('two renames at once, the first is rolled back: the second starts from the old bytes and wins', async () => {
       storage.failOn('writeText', { match: manifest });
       let restored: Promise<boolean> | undefined;
-      // третье чтение файла — начало второго переименования: к нему откат первого уже закончен (второе — перед откатом)
+      // the third read of the file starts the second rename: the rollback of the first one is over by then
       let reads = 0;
       const onThirdRead = (at: string) => {
         if (at === file && ++reads === 3) {

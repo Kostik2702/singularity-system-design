@@ -1,7 +1,5 @@
-// SSD-724 (moved from the SSD-723 check): SSD-715 at the session level, on the real file system: «Start over» while
-// project.json is unreadable rejects with ProjectOpError(manifest_unreadable, reason, path of project.json), writes no
-// byte, the session is not stuck (a later start after the file is fixed goes through). Oracles: SSD-710/715 criteria,
-// the bytes read past the product with node:fs.
+// "Start over" on a real disk while project.json is unreadable: it is refused, writes no byte,
+// and a later start after the file is fixed goes through. Bytes are read past the product.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';

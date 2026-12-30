@@ -1,9 +1,7 @@
 // @vitest-environment node
-// The first write of the contracts of B over the remnant of A when A is back in the project by then: the file of A goes
-// to a copy first (FR-136, С-21). Scenarios S-1 ... S-7, S-11, S-15, S-16, S-18, S-20 at the level of the storage, on the
-// memory (without `fileId`, and with an id for every file), the Tauri adapter over the fake plugin and a real disk where
-// the scenario asks for them. `project.json` and the files are changed past the scripted layer, as another program does.
-// Every expectation comes from the scenarios and is typed by hand, never from the code under test.
+// The first write of the contracts of B over the remnant of A, when A is back by then: the file of A is copied first.
+// Files are changed past the scripted layer, as another program does.
+// See docs/code/storage.md, "Contracts files".
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
@@ -70,7 +68,9 @@ const OURS = {
 
 class MemoryWithIds extends MemoryStorage {
   async fileId(path: string): Promise<string | null> {
-    return (await this.exists(path)) ? `mem:${path}` : null;
+    const isPresent = await this.exists(path);
+
+    return isPresent ? `mem:${path}` : null;
   }
 }
 
@@ -158,7 +158,6 @@ class World {
 
     return out;
   }
-  /** The names of the copies in `schemas/`. */
   async copies(): Promise<string[]> {
     return (await this.storage.inner.list(this.storage.join(this.dir, 'schemas')))
       .map((entry) => entry.name)
@@ -256,8 +255,7 @@ async function bringBack(world: World): Promise<void> {
 async function expectCopied(
   world: World,
   saved: { aside: string | null },
-  content: string | Uint8Array,
-  name = COPY,
+  { content, name = COPY }: { content: string | Uint8Array; name?: string },
 ): Promise<void> {
   expect(saved.aside).toBe(world.path(name));
   expect(await world.copies()).toEqual([name]);
@@ -272,7 +270,7 @@ describe.each(ALL)('S-1: the owner is back, its contracts go to a copy (%s)', (k
     const { world, save } = await remnantRead(kind);
 
     await bringBack(world);
-    await expectCopied(world, ok(await save()), REMNANT);
+    await expectCopied(world, ok(await save()), { content: REMNANT });
     expect((await world.ids()).sort()).toEqual(['sch_a', 'sch_b']);
     expect(await world.raw('a2.json')).toBe('{"schema file":"a2"}');
     expect(await world.raw('b.json')).toBe('{"schema file":"b"}');
@@ -289,7 +287,7 @@ describe('S-2: the owner is found wherever its entry is and whenever it came', (
     await bringBack(world);
     world.project = ok(await openProject(world.storage.inner, world.dir));
     expect(world.project.manifest.schemas.map((entry) => entry.id)).toContain('sch_a');
-    await expectCopied(world, ok(await save()), REMNANT);
+    await expectCopied(world, ok(await save()), { content: REMNANT });
   });
 
   it('the project in memory knows A, project.json does not any more', async () => {
@@ -298,7 +296,7 @@ describe('S-2: the owner is found wherever its entry is and whenever it came', (
     await world.entries([SCHEMA_A, SCHEMA_B]);
     world.project = ok(await openProject(world.storage.inner, world.dir));
     await world.entries([SCHEMA_B]);
-    await expectCopied(world, ok(await save()), REMNANT);
+    await expectCopied(world, ok(await save()), { content: REMNANT });
   });
 
   it('A came back after the open and before the read, which still gives a remnant', async () => {
@@ -307,7 +305,7 @@ describe('S-2: the owner is found wherever its entry is and whenever it came', (
     await bringBack(world);
     const { save } = await read(world);
 
-    await expectCopied(world, ok(await save()), REMNANT);
+    await expectCopied(world, ok(await save()), { content: REMNANT });
   });
 
   it.each(['first', 'last'])('200 schemas in project.json, A is the %s', async (place) => {
@@ -317,7 +315,7 @@ describe('S-2: the owner is found wherever its entry is and whenever it came', (
     await world.entries(
       place === 'first' ? [SCHEMA_A, SCHEMA_B, ...others] : [SCHEMA_B, ...others, SCHEMA_A],
     );
-    await expectCopied(world, ok(await save()), REMNANT);
+    await expectCopied(world, ok(await save()), { content: REMNANT });
     expect(await world.ids()).toHaveLength(200);
   });
 
@@ -325,11 +323,10 @@ describe('S-2: the owner is found wherever its entry is and whenever it came', (
     const { world, save } = await remnantRead('memory', contractsText(id));
 
     await world.entries([SCHEMA_B, [id, 'schemas/a2.json']]);
-    await expectCopied(world, ok(await save()), contractsText(id));
+    await expectCopied(world, ok(await save()), { content: contractsText(id) });
   });
 });
 
-/** A contracts file of A of exactly `size` bytes; the `schemaId` is the last key. */
 function ofSize(size: number): Uint8Array {
   const head = '{"formatVersion":1,"edges":{"e_1":[{"id":"c_1","form":"http","path":"/';
   const tail = '"}]},"schemaId":"sch_a"}';
@@ -366,7 +363,7 @@ describe.each(THREE)('S-3: the copy is made of the bytes on disk at the write (%
     const now = make();
 
     await world.put(CONTRACTS_PATH, now);
-    await expectCopied(world, ok(await save()), now);
+    await expectCopied(world, ok(await save()), { content: now });
   });
 });
 
@@ -376,7 +373,7 @@ describe('S-4: contracts that A already has do not replace the copy', () => {
 
     await bringBack(world);
     await world.put('a2.contracts.json', contractsText('sch_a', 'own'));
-    await expectCopied(world, ok(await save()), REMNANT);
+    await expectCopied(world, ok(await save()), { content: REMNANT });
     expect(await world.raw('a2.contracts.json')).toBe(contractsText('sch_a', 'own'));
   });
 });
@@ -394,7 +391,7 @@ describe('S-5: a file that changed after the read still goes to a copy, the owne
 
     await world.entries([SCHEMA_B, ['sch_c', 'schemas/c.json']]);
     await world.put(CONTRACTS_PATH, now);
-    await expectCopied(world, ok(await save()), now);
+    await expectCopied(world, ok(await save()), { content: now });
   });
 });
 
@@ -414,7 +411,7 @@ describe('S-6: the owner is not back, its contracts go to a copy as well (SSD-80
     const { world, save } = await remnantRead('memory');
 
     await change(world);
-    await expectCopied(world, ok(await save()), REMNANT);
+    await expectCopied(world, ok(await save()), { content: REMNANT });
   });
 
   it('A is back and the file is gone: there is nothing to copy', async () => {
@@ -437,7 +434,7 @@ describe.each(THREE)(
       const { world, save } = await remnantRead(kind);
 
       await world.storage.inner.remove(world.manifest);
-      await expectCopied(world, ok(await save()), REMNANT);
+      await expectCopied(world, ok(await save()), { content: REMNANT });
     });
     it.each([
       ['bytes that are not UTF-8', [0xff]],
@@ -446,7 +443,7 @@ describe.each(THREE)(
       const bytes = join(ID_HEAD, bad, ID_TAIL);
       const { world, save } = await remnantRead(kind, bytes);
 
-      await expectCopied(world, ok(await save()), bytes);
+      await expectCopied(world, ok(await save()), { content: bytes });
     });
   },
 );
@@ -471,7 +468,7 @@ describe.each(THREE)(
       });
       expect(await world.tree()).toEqual(before);
       // the control: the next write goes through, with the copy
-      await expectCopied(world, ok(await save()), REMNANT);
+      await expectCopied(world, ok(await save()), { content: REMNANT });
     });
   },
 );
@@ -498,19 +495,19 @@ describe('S-14, S-15: the repeat after the contracts file itself was not written
   it('S-14: A is still there, the copy is used again and told', async () => {
     const { world, save } = await failedOnce();
 
-    await expectCopied(world, ok(await save(again(world))), REMNANT);
+    await expectCopied(world, ok(await save(again(world))), { content: REMNANT });
   });
 
   it('S-15: A left the project again, the copy is used again and told, no new one', async () => {
     const { world, save } = await failedOnce();
 
     await world.entries([SCHEMA_B]);
-    await expectCopied(world, ok(await save(again(world))), REMNANT);
+    await expectCopied(world, ok(await save(again(world))), { content: REMNANT });
   });
 });
 
 describe('S-16: the refusals of before come first, no copy and no write', () => {
-  it.each<[string, string, (world: World) => Promise<void> | void, unknown?]>([
+  const refusals: [string, string, (world: World) => Promise<void> | void, unknown?][] = [
     [
       'the entries of A and B have one file',
       'manifest_unreadable',
@@ -562,17 +559,22 @@ describe('S-16: the refusals of before come first, no copy and no write', () => 
       () => {},
       { ...OURS, schemaId: 'sch_other' },
     ],
-  ])('%s: %s', async (_name, code, wrong, doc = OURS) => {
-    const { world, save } = await remnantRead('memory');
+  ];
 
-    await bringBack(world);
-    await wrong(world);
-    const before = await world.tree();
-    const failed = await save(T1, doc);
+  it.each(refusals.map(([name, code, wrong, doc]) => [name, code, { wrong, doc }] as const))(
+    '%s: %s',
+    async (_name, code, { wrong, doc = OURS }) => {
+      const { world, save } = await remnantRead('memory');
 
-    expect(failed).toMatchObject({ ok: false, error: { code }, isWritten: false, aside: null });
-    expect(await world.tree()).toEqual(before);
-  });
+      await bringBack(world);
+      await wrong(world);
+      const before = await world.tree();
+      const failed = await save(T1, doc);
+
+      expect(failed).toMatchObject({ ok: false, error: { code }, isWritten: false, aside: null });
+      expect(await world.tree()).toEqual(before);
+    },
+  );
 });
 
 describe.each<Kind>(['memory', 'disk'])(
@@ -608,10 +610,16 @@ describe.each<Kind>(['memory', 'disk'])(
 );
 
 describe('S-20: no more calls to the disk than promised', () => {
-  it.each([
+  const remnants = [
     ['a remnant, A is not back', false, 1, 1, 1],
     ['a remnant, A is back', true, 1, 1, 1],
-  ])('%s', async (_name, back, file, folder, copy) => {
+  ] as const;
+
+  it.each(
+    remnants.map(
+      ([name, back, file, folder, copy]) => [name, { back, file, folder, copy }] as const,
+    ),
+  )('%s', async (_name, { back, file, folder, copy }) => {
     const { world, save } = await remnantRead('memory');
 
     if (back) {
@@ -626,7 +634,7 @@ describe('S-20: no more calls to the disk than promised', () => {
     ).toBe(file);
     expect(world.count('list')).toBe(folder);
     expect(world.count('writeBytes')).toBe(copy);
-    // the file of the schema, once (SSD-829, NFR-1)
+    // the file of the schema is read once
     expect(world.count('readBytes', world.path('b.json'))).toBe(1);
     // and nothing beside them: the contracts and the stamp
     expect(world.storage.log).toHaveLength(2 + 1 + file + folder + copy + 2);
@@ -651,7 +659,7 @@ describe('S-20: no more calls to the disk than promised', () => {
 
     expect(ok(saved).aside).toBeNull();
     expect(world.count('readText', world.manifest)).toBe(2);
-    // the file of the schema, once (SSD-829, NFR-1), and no other one
+    // the file of the schema is read once, and no other one
     expect(world.count('readBytes', world.path('b.json'))).toBe(1);
     expect(world.count('readBytes') + world.count('list') + world.count('writeBytes')).toBe(1);
     expect(world.count('readText', world.path(CONTRACTS_PATH))).toBe(0);

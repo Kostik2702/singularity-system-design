@@ -1,7 +1,6 @@
 // @vitest-environment node
-// Дата изменения схемы (SSD-80; docs/concept-and-poc-plan.md §6): необязательное поле `updatedAt` записи схемы в
-// project.json. Ожидания — литералы от фиксированных часов, написаны руками по спецификации; манифест и файлы схем
-// читаются напрямую и разбираются JSON.parse. Память и диск.
+// The `updatedAt` of a schema entry in project.json, against literals of fixed clocks, on memory and on disk.
+// See docs/code/storage.md, "`project.json`".
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import type { Project } from '@/common/types/storage/project';
 import {
@@ -54,7 +53,7 @@ interface Setup {
   fileB: string;
 }
 
-/** Проект с двумя схемами: A создана при ISO_1, B при ISO_2; updatedAt проекта = ISO_2. */
+/** A project with two schemas: A made at ISO_1, B at ISO_2, so `updatedAt` of the project is ISO_2. */
 async function setup(name: 'memory' | 'disk'): Promise<Setup> {
   let faulty: ScriptedStorage | undefined;
   const backend = await createBackend(name, (inner) => {
@@ -111,9 +110,26 @@ async function readEntries(stage: {
   return (await readManifest(stage))['schemas'] as Record<string, unknown>[];
 }
 
-/** Даты записей по порядку; undefined — поля нет. */
+/** The dates of the entries in order; undefined where the field is absent. */
 async function datesOnDisk(stage: { backend: Backend; project: Project }): Promise<unknown[]> {
   return (await readEntries(stage)).map((entry) => entry['updatedAt']);
+}
+
+async function writeForeignFields(stage: Setup) {
+  await stage.backend.adapter.writeText(
+    manifestPath(stage),
+    JSON.stringify({
+      formatVersion: 1,
+      id: stage.project.manifest.id,
+      name: 'Chat',
+      createdAt: ISO_1,
+      updatedAt: ISO_2,
+      schemas: [
+        { zeta: [1, 2], id: stage.idA, color: 'red', file: stage.fileA, name: 'Alpha' },
+        { id: stage.idB, file: stage.fileB, name: 'Beta', note: 'keep', updatedAt: ISO_2 },
+      ],
+    }),
+  );
 }
 
 describe.each(['memory', 'disk'] as const)('дата изменения схемы, %s', (name) => {
@@ -262,7 +278,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
   });
 
   describe('проект, записанный до появления поля', () => {
-    /** project.json руками, текстом: у записей нет updatedAt. */
+    /** project.json written by hand as text: its entries have no `updatedAt`. */
     async function legacy(): Promise<Setup> {
       const stage = await setup(name);
       const text = JSON.stringify(
@@ -371,20 +387,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
     it('formatVersion остаётся 1; неизвестные поля записи сохраняются, порядок ключей: id, file, name, затем по кодовым единицам', async () => {
       const stage = await setup(name);
 
-      await stage.backend.adapter.writeText(
-        manifestPath(stage),
-        JSON.stringify({
-          formatVersion: 1,
-          id: stage.project.manifest.id,
-          name: 'Chat',
-          createdAt: ISO_1,
-          updatedAt: ISO_2,
-          schemas: [
-            { zeta: [1, 2], id: stage.idA, color: 'red', file: stage.fileA, name: 'Alpha' },
-            { id: stage.idB, file: stage.fileB, name: 'Beta', note: 'keep', updatedAt: ISO_2 },
-          ],
-        }),
-      );
+      await writeForeignFields(stage);
       const reopened = unwrap(await openProject(stage.backend.adapter, stage.project.dir));
       const model = unwrap(await loadSchema(stage.backend.adapter, reopened, stage.idA));
       const saved = unwrap(
@@ -479,7 +482,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
 
       unwrap(await saveSchema({ adapter: stage.backend.adapter, project: p1 }, model, CLOCK_5));
       expect(await stage.backend.readRaw(path)).toBe(first);
-      // Дата при этом сдвинулась: различие часов реально дошло до продукта.
+      // and the date moved, so the difference of the clocks really reached the product
       expect(await datesOnDisk(stage)).toEqual([ISO_5, ISO_2]);
     });
   });
@@ -513,7 +516,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
 
       expect(json(fileText)['nodes']).toEqual([{ id: 'n_ui', type: 'client', name: 'Chat UI' }]);
 
-      // Контроль: тот же вызов без отказа дату ставит.
+      // control: the same call with no failure does set the date
       unwrap(await saveSchema({ adapter: stage.faulty, project: stage.project }, model, CLOCK_4));
       expect(await datesOnDisk(stage)).toEqual([ISO_4, ISO_2]);
     });

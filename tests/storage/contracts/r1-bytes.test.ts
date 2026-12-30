@@ -1,8 +1,6 @@
 // @vitest-environment node
-// SSD-584 (tester, T-full), check of SSD-577 / review-epic R1-1: the copy of «Start over» (FR-132, requirements.md:1469
-// crit. 7) and the copy of С-21 (requirements.md:1471) are the file's bytes, byte for byte, on a real file system
-// (tests/storage/node-fs-adapter.ts) and in memory. Oracles: hand-written byte arrays read back past the product
-// (node:fs on disk, the raw node in memory); never the code under test.
+// The copies made by "Start over" and before a write are the bytes of the file, on a real disk and in memory.
+// The bytes are typed by hand and read back past the product.
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -20,7 +18,7 @@ import { createBackend, type Backend } from '@tests/storage/support';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
-// hand-computed from T1 by 3.2.2 / К-18: <base>.contracts.<YYYYMMDDTHHmmssZ>[-n].bak.json
+// typed by hand from the time of the test clock: <base>.contracts.<YYYYMMDDTHHmmssZ>[-n].bak.json
 const STAMP = '20261218T102030Z';
 
 function at(iso: string) {
@@ -31,7 +29,7 @@ function ascii(text: string) {
   return [...text].map((character) => character.charCodeAt(0));
 }
 
-/** Comparable form of bytes: hex for short files, length + sha-256 for long ones (a diff of 256 KiB arrays stalls the reporter). */
+/** Hex for short files, length and sha-256 for long ones: a diff of 256 KiB arrays stalls the reporter. */
 function hex(bytes: number[] | null) {
   if (bytes === null) {
     return '(no file)';
@@ -52,7 +50,7 @@ function ok<Value>(result: { ok: true; value: Value } | { ok: false; error: unkn
   return result.value;
 }
 
-// «Привет» in cp1251, written by hand from the code page: П=CF р=F0 и=E8 в=E2 е=E5 т=F2
+// A Russian greeting of six letters in cp1251, one byte per letter, written by hand from the code page.
 const CP1251 = [
   ...ascii('{"formatVersion": 1, "edges": "'),
   0xcf,

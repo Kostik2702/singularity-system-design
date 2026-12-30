@@ -1,8 +1,6 @@
 // @vitest-environment node
-// SSD-777 (tester, T-full): deleting a schema removes only what is its own. Whose a file is, is said by `id` and
-// `schemaId` inside it, not by its name. The scenarios S-1 ... S-19 of the ticket, plus the cases of AC-10, a deleted
-// schema whose id holds U+FFFD, the last schema of a project and calls that follow each other without waiting. Files are
-// written and read past the scripted layer; the expectations come from the ticket, never from the code under test.
+// Deleting a schema removes only what is its own: `id` and `schemaId` inside a file say whose it is, not its name.
+// Files are written and read past the scripted layer. See docs/code/storage.md, "File names and owners".
 import { promises as fs } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
@@ -79,6 +77,10 @@ function sheetOf(id: unknown, more: object = {}): string {
   return `${JSON.stringify(schemaDoc(id, more), null, 2)}\n`;
 }
 
+function sheetWithoutId(more: object): string {
+  return `${JSON.stringify({ ...schemaDoc('', more), id: undefined }, null, 2)}\n`;
+}
+
 function contractsDoc(schemaId: unknown) {
   return {
     formatVersion: 1,
@@ -89,7 +91,6 @@ function contractsDoc(schemaId: unknown) {
   };
 }
 
-/** The contracts of a schema, as a file. */
 function contractsOf(schemaId: unknown): string {
   return `${JSON.stringify(contractsDoc(schemaId), null, 2)}\n`;
 }
@@ -113,7 +114,9 @@ class Watched extends ScriptedStorage {
 class MemoryWithIds extends MemoryStorage {
   readonly sameAs = new Map<string, string>();
   async fileId(path: string): Promise<string | null> {
-    return (await this.exists(path)) ? `mem:${this.sameAs.get(path) ?? path}` : null;
+    const isPresent = await this.exists(path);
+
+    return isPresent ? `mem:${this.sameAs.get(path) ?? path}` : null;
   }
 }
 
@@ -165,7 +168,6 @@ class World {
       .map((entry) => entry.name)
       .sort();
   }
-  /** `schemas/` holds exactly these files, byte for byte. */
   async expectOnly(files: Files): Promise<void> {
     expect(await this.names()).toEqual(Object.keys(files).sort());
 
@@ -330,9 +332,11 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
     await world.storage.inner.writeText(inside, 'keep');
     await world.drop();
 
+    const ownFiles = kept ? [CONTRACTS_PATH_A] : [];
+
     for (let i = 0; i < 2; i += 1) {
       expect(await world.names()).toEqual(
-        [SHEET_FILE_A, ...(kept ? [CONTRACTS_PATH_A] : []), ...Object.keys(OWN_FILE_B)].sort(),
+        [SHEET_FILE_A, ...ownFiles, ...Object.keys(OWN_FILE_B)].sort(),
       );
       expect(await world.storage.inner.readText(inside)).toBe('keep');
 
@@ -464,7 +468,7 @@ describe('the pair under the name of the deleted schema', () => {
     ['no file | contracts B', null, contractsOf('sch_b'), [CONTRACTS_PATH_A]],
     ['no file | not JSON', null, NOT_JSON, []],
     ['contracts A | schema A', contractsOf('sch_a'), sheetOf('sch_a'), []],
-    // AC-10: the owner is known by the key of the other kind
+    // the owner is known by the key of the other kind
     [
       'AC-10 contracts A | contracts B',
       contractsOf('sch_a'),
@@ -560,7 +564,7 @@ describe('S-7 a file without a live owner goes with the schema', () => {
     ['0 bytes', ''],
     ['null', 'null'],
     ['an array', '[{"id":"sch_b"}]'],
-    ['no id, a node has the id sch_b', sheetOf(undefined, { nodes: [{ id: 'sch_b' }] })],
+    ['no id, a node has the id sch_b', sheetWithoutId({ nodes: [{ id: 'sch_b' }] })],
     ['id is a number', sheetOf(5)],
     ['id is an array', sheetOf(['sch_b'])],
     ['id is empty', sheetOf('')],
@@ -594,7 +598,7 @@ describe('S-8 a live schema is every one project.json has after the deletion', (
 
   // `entryB`: what project.json has for B afterwards; `left`: the files that stay
   type Row = [string, Entry[], (world: World) => Promise<void>, Entry | null, string[]];
-  it.each<Row>([
+  const states: Row[] = [
     [
       'only project.json on disk has B',
       [SCHEMA_A],
@@ -602,7 +606,7 @@ describe('S-8 a live schema is every one project.json has after the deletion', (
       SCHEMA_B,
       FILES_OF_SCHEMA_B,
     ],
-    // SSD-789 (FR-8): in b.json there is the id of A, so the lost entry of B is not written; the window still has B
+    // b.json holds the id of A, so the lost entry of B is not written; the window still has B
     [
       'only the project in memory has B',
       [SCHEMA_A, SCHEMA_B],
@@ -618,7 +622,7 @@ describe('S-8 a live schema is every one project.json has after the deletion', (
       FILES_OF_SCHEMA_B,
     ],
     [
-      // SSD-789 (FR-9): the files to remove are those of the path on disk, where each file is with its own schema
+      // the files to remove are those of the path on disk, where each file is with its own schema
       'the paths are swapped in project.json, not in memory',
       [SCHEMA_A, SCHEMA_B],
       (world) =>
@@ -631,7 +635,14 @@ describe('S-8 a live schema is every one project.json has after the deletion', (
     ],
     ['200 schemas, B is the first', many(true), async () => {}, SCHEMA_B, FILES_OF_SCHEMA_B],
     ['200 schemas, B is the last', many(false), async () => {}, SCHEMA_B, FILES_OF_SCHEMA_B],
-  ])('%s', async (_label, inMemory, onDisk, entryB, left) => {
+  ];
+
+  it.each(
+    states.map(
+      ([label, inMemory, onDisk, entryB, left]) =>
+        [label, { inMemory, onDisk, entryB, left }] as const,
+    ),
+  )('%s', async (_label, { inMemory, onDisk, entryB, left }) => {
     const world = await createWorld('memory', inMemory, SWAPPED);
     const project = await world.inMemory();
 
@@ -910,13 +921,19 @@ describe('project.json, failures and repeats', () => {
 describe('S-18, S-19 the journal of one deletion', () => {
   const PAIR = [`schemas/${SHEET_FILE_A}`, `schemas/${CONTRACTS_PATH_A}`];
 
-  it.each<[string, Content, Content, string[]]>([
+  const journals: [string, Content, Content, string[]][] = [
     ['schema A, contracts A', sheetOf('sch_a'), contractsOf('sch_a'), PAIR],
     ['schema B, contracts A', sheetOf('sch_b'), contractsOf('sch_a'), [PAIR[1]!]],
     ['not JSON, contracts B', NOT_JSON, contractsOf('sch_b'), []],
-  ])(
+  ];
+
+  it.each(
+    journals.map(
+      ([label, schema, contracts, removed]) => [label, { schema, contracts, removed }] as const,
+    ),
+  )(
     'S-18 project.json, both reads, then the removals: %s',
-    async (_label, schema, contracts, removed) => {
+    async (_label, { schema, contracts, removed }) => {
       const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], {
         ...OWN_FILE_B,
         [SHEET_FILE_A]: schema,
@@ -947,7 +964,7 @@ describe('S-18, S-19 the journal of one deletion', () => {
     },
   );
 
-  it.each<[string, Entry, Files, string[], number, number]>([
+  const stateReads: [string, Entry, Files, string[], number, number][] = [
     [
       'the files of A in place',
       SCHEMA_B,
@@ -1004,9 +1021,17 @@ describe('S-18, S-19 the journal of one deletion', () => {
       0,
       0,
     ],
-  ])('S-19 %s', async (_label, entryB, own, unread, schemaReads, contractsReads) => {
+  ];
+
+  it.each(
+    stateReads.map(
+      ([label, entryB, own, unread, schemaReads, contractsReads]) =>
+        [label, { entryB, own, unread, schemaReads, contractsReads }] as const,
+    ),
+  )('S-19 %s', async (_label, { entryB, own, unread, schemaReads, contractsReads }) => {
+    const others = entryB === SCHEMA_B ? OWN_FILE_B : {};
     const files = {
-      ...(entryB === SCHEMA_B ? OWN_FILE_B : {}),
+      ...others,
       'd.json': sheetOf('sch_d'),
       ...own,
     };
@@ -1022,12 +1047,12 @@ describe('S-18, S-19 the journal of one deletion', () => {
     // "not more than": the exact number is what these states give
     expect(world.readsOf(`schemas/${SHEET_FILE_A}`)).toBe(schemaReads);
     expect(world.readsOf(`schemas/${CONTRACTS_PATH_A}`)).toBe(contractsReads);
-    const others = world
+    const otherReads = world
       .calls()
       .filter((call) => /^read/.test(call) && call.includes('schemas/'))
       .filter((call) => !PAIR.some((file) => call.endsWith(` ${file}`)));
 
-    expect(others).toEqual([]);
+    expect(otherReads).toEqual([]);
   });
 });
 

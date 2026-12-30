@@ -1,6 +1,5 @@
-// SSD-470 (CT-T2): the rows of the failure table 3.2.6 at the storage level, one block per row, with injected
-// failures (ScriptedStorage). Expectations come from architecture 3.2.2, 3.2.5 p. 3, 3.2.6 and 7.6, never from the
-// code under test. Every scenario runs on the in-memory storage and on the real disk.
+// The failure table of the contracts files at the storage level, one block per row, on memory and on a real disk.
+// See docs/code/storage.md, "Contracts files".
 import { promises as fs } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
@@ -67,23 +66,55 @@ function doc(schemaId: string, path = '/v1'): ContractsFile {
   } as unknown as ContractsFile;
 }
 
-/** The schema with two services and one http edge; `count` is the index `contractCount` (FR-95). */
+async function saveFirstCycle(world: World) {
+  const withSchema = ok(
+    await saveSchema(
+      { adapter: world.storage, project: world.project },
+      withEdge(world.schemaA, 1),
+      at(T0),
+    ),
+  );
+  const { project } = ok(
+    await saveContracts(
+      { adapter: world.storage, project: withSchema },
+      { schemaId: world.idA, doc: doc(world.idA, '/v1'), base: { kind: 'absent' } },
+      at(T0),
+    ),
+  );
+
+  return { project, contracts: await readRaw(world, world.contractsPathA) };
+}
+
+async function loadOwnContracts(world: World, project: World['project']) {
+  const load = ok(await loadContracts({ adapter: world.storage, project }, world.idA));
+
+  if (load.kind !== 'ours') {
+    throw new Error(load.kind);
+  }
+
+  return load;
+}
+
+/** The schema with two services and one http edge; `count` is its index `contractCount`. */
 function withEdge(schema: SchemaFile, count?: number): SchemaFile {
+  const edge: Record<string, unknown> = {
+    id: 'e_1',
+    type: 'http',
+    from: { node: 'n_a' },
+    to: { node: 'n_b' },
+  };
+
+  if (count !== undefined) {
+    edge.contractCount = count;
+  }
+
   return {
     ...schema,
     nodes: [
       { id: 'n_a', type: 'service', name: 'A' },
       { id: 'n_b', type: 'service', name: 'B' },
     ],
-    edges: [
-      {
-        id: 'e_1',
-        type: 'http',
-        from: { node: 'n_a' },
-        to: { node: 'n_b' },
-        ...(count === undefined ? {} : { contractCount: count }),
-      },
-    ],
+    edges: [edge],
   } as unknown as SchemaFile;
 }
 
@@ -95,7 +126,6 @@ interface World {
   project: Project;
   idA: string;
   schemaA: SchemaFile;
-  /** Absolute path of the contracts file of schema A, `schemas/a.contracts.json`. */
   contractsPathA: string;
 }
 const backends: Backend[] = [];
@@ -230,22 +260,9 @@ for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] С-03 a failed C after a written S of one cycle`, () => {
     it('С-03 (Gherkin): S is new after reopen, C is the last good one; the index may disagree with C until loaded', async () => {
       const world = await createWorld(kind);
-      let project = ok(
-        await saveSchema(
-          { adapter: world.storage, project: world.project },
-          withEdge(world.schemaA, 1),
-          at(T0),
-        ),
-      );
-
-      project = ok(
-        await saveContracts(
-          { adapter: world.storage, project },
-          { schemaId: world.idA, doc: doc(world.idA, '/v1'), base: { kind: 'absent' } },
-          at(T0),
-        ),
-      ).project;
-      const readGoodContracts = await readRaw(world, world.contractsPathA);
+      const seeded = await saveFirstCycle(world);
+      let { project } = seeded;
+      const readGoodContracts = seeded.contracts;
 
       // the cycle: S with two contracts on e_1, then C with two
       project = ok(
@@ -269,13 +286,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
       expect((schema.edges[0] as { contractCount?: number }).contractCount).toBe(2);
       expect(await readRaw(world, world.contractsPathA)).toBe(readGoodContracts);
-      const load = ok(
-        await loadContracts({ adapter: world.storage, project: reopened }, world.idA),
-      );
-
-      if (load.kind !== 'ours') {
-        throw new Error(load.kind);
-      }
+      const load = await loadOwnContracts(world, reopened);
 
       expect(load.doc.edges['e_1']).toHaveLength(1);
       await expectNameKeepsAtOpen(world.storage, world.dir, world.contractsPathA);
@@ -380,7 +391,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const projectJson = await readRaw(world, world.storage.join(world.dir, 'project.json'));
 
       world.storage.failOn('writeText', { match: (path) => path.endsWith('.bak.json') });
-      // the copy is written as bytes since SSD-577 (R1-1); either write of the copy fails
+      // the copy is written as bytes, so either write of the copy has to fail
       world.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
       expect(
         error(
@@ -474,7 +485,7 @@ for (const kind of ['memory', 'disk'] as const) {
           at(T1),
         ),
       );
-      // hand oracle: the file is the same text without the orphan record
+      // the file is the same text without the orphan record, typed by hand
       expect(await readRaw(world, world.contractsPathA)).toBe(contractsText(world.idA));
     });
   });
@@ -643,9 +654,7 @@ for (const kind of ['memory', 'disk'] as const) {
     async function threeRefuse(
       world: World,
       project: Project,
-      id: string,
-      held: string,
-      owner: string,
+      { id, held, owner }: { id: string; held: string; owner: string },
     ) {
       const heldText = await readRaw(world, held);
       const projectJson = await readRaw(world, world.storage.join(world.dir, 'project.json'));
@@ -690,7 +699,7 @@ for (const kind of ['memory', 'disk'] as const) {
       ok(await loadSchema(world.storage, project, world.idA));
       ok(await loadSchema(world.storage, project, idHolder));
       expect(p0.manifest.schemas[1]!.name).toBe('S1');
-      await threeRefuse(world, project, world.idA, world.contractsPathA, 'S1');
+      await threeRefuse(world, project, { id: world.idA, held: world.contractsPathA, owner: 'S1' });
       await expectNameKeepsAtOpen(world.storage, world.dir, world.contractsPathA);
     });
     it('С-20 variant 2: a schema with file "schemas/foo.contracts.json" and no "foo.json": open keeps it and it loads', async () => {
@@ -715,13 +724,11 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await namesIn(world)).toEqual(['foo', 'foo.contracts.json']);
       const held = world.storage.join(world.schemas, 'foo.contracts.json');
 
-      await threeRefuse(
-        world,
-        project,
-        p0.manifest.schemas[1]!.id,
+      await threeRefuse(world, project, {
+        id: p0.manifest.schemas[1]!.id,
         held,
-        p0.manifest.schemas[0]!.name,
-      );
+        owner: p0.manifest.schemas[0]!.name,
+      });
       await expectNameKeepsAtOpen(world.storage, world.dir, held);
     });
   });
@@ -813,7 +820,7 @@ for (const kind of ['memory', 'disk'] as const) {
         const projectJson = await readRaw(world, world.storage.join(world.dir, 'project.json'));
 
         world.storage.failOn('writeText', { match: (path) => path.endsWith('.bak.json') });
-        // the copy is written as bytes since SSD-577 (R1-1); either write of the copy fails
+        // the copy is written as bytes, so either write of the copy has to fail
         world.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
         const result = (await act(world)) as { ok: boolean };
 

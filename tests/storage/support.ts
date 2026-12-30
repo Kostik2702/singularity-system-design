@@ -6,22 +6,22 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { ScriptedStorage, type HeldCall } from '@/storage/testing/scripted-storage';
 import { NodeFsAdapter } from './node-fs-adapter';
 
-/** Хранилище для сценария: адаптер, корень и средства прочитать результат независимо от продукта. */
+/** A storage for a scenario: the adapter, the root and ways to read the result past the product. */
 export interface Backend {
   name: 'memory' | 'disk';
   adapter: StorageAdapter;
-  /** Существующая пустая папка. */
+  /** An existing empty folder. */
   root: string;
-  /** Содержимое файла прямым путём (на диске — через fs, не через адаптер). */
+  /** The content of a file read directly (on disk through `fs`, not through the adapter). */
   readRaw(file: string): Promise<string>;
-  /** Все файлы под папкой: относительный путь -> текст. */
+  /** All files under a folder: relative path to text. */
   tree(dir: string): Promise<Map<string, string>>;
   cleanup(): Promise<void>;
 }
 
 const created: string[] = [];
 
-/** Папки, созданные и не убранные; тесты проверяют, что список пуст. */
+/** Folders made and not removed; the tests check that the list is empty. */
 export function leftoverTempDirs(): string[] {
   return created.slice();
 }
@@ -101,7 +101,7 @@ export const BACKENDS = [
   { name: 'disk' as const, create: () => createDiskBackend() },
 ];
 
-/** Диск с адаптером-обёрткой: тот же каталог, но отказы записи/удаления под управлением теста. */
+/** A disk with a wrapping adapter: the same folder, with write and remove failures driven by the test. */
 export async function createBackend(
   name: 'memory' | 'disk',
   wrap?: (inner: StorageAdapter) => StorageAdapter,
@@ -112,9 +112,8 @@ export async function createBackend(
 }
 
 /**
- * Отказать k-й записи (с 1, writeText и writeBytes считаются вместе), считая с этого вызова. Отказ наступает ДО
- * обращения к внутреннему хранилищу: это то, что обещает атомарный адаптер при ошибке записи — прежнее
- * содержимое остаётся.
+ * Fails the k-th write (from 1, text and bytes counted together) counted from this call. It fails before the inner
+ * storage is reached, which is what an atomic adapter promises: the old content stays.
  */
 export function failWriteAt(storage: ScriptedStorage, index: number): void {
   let seen = 0;
@@ -129,17 +128,16 @@ export function failWriteAt(storage: ScriptedStorage, index: number): void {
 }
 
 /**
- * ScriptedStorage со счётом записей файла схемы для тестов автосохранения: попытки (в том числе неудачные)
- * с текстом на входе, дошедшие до конца записи, наибольшее число записей одновременно. Запись `watch`-файла
- * можно удерживать (`holding`, `releaseNext`) и ронять (`failNext`); остальные файлы идут как есть.
+ * A ScriptedStorage that counts writes of the watched file, for autosave tests. A write of that file can be held
+ * (`holding`, `releaseNext`) or failed (`failNext`); other files go as they are.
  */
 export class SchemaWriteGate extends ScriptedStorage {
-  /** Попытки записи наблюдаемого файла, с текстом на входе. */
+  /** Attempts to write the watched file, with the text passed in. */
   attempts: string[] = [];
-  /** Записи любых файлов, дошедшие до конца успешно: путь и текст. */
+  /** Writes of any file that ended well: path and text. */
   done: { path: string; text: string }[] = [];
   maxActive = 0;
-  /** Пока истинно, каждая следующая запись наблюдаемого файла ждёт `releaseNext`. */
+  /** While true, every next write of the watched file waits for `releaseNext`. */
   holding = false;
   private active = 0;
   private watched = '';
@@ -150,13 +148,13 @@ export class SchemaWriteGate extends ScriptedStorage {
     this.watched = path;
   }
 
-  /** Ближайшая запись наблюдаемого файла падает сразу, без обращения к внутреннему хранилищу. */
+  /** The next write of the watched file fails at once, without reaching the inner storage. */
   failNext(): void {
     this.failing += 1;
     this.failOn('writeText', { match: (path) => path === this.watched });
   }
 
-  /** Отпускает самую раннюю удержанную запись; `fail` — она падает, а не пишется. */
+  /** Lets the oldest held write go; with `fail` it fails instead of writing. */
   releaseNext(fail = false): void {
     const next = this.waiting.shift();
 
@@ -175,7 +173,7 @@ export class SchemaWriteGate extends ScriptedStorage {
     return this.waiting.length;
   }
 
-  /** Сколько записей файла схемы дошло до конца. */
+  /** How many writes of the schema file ended. */
   schemaWrites(): string[] {
     return this.done.filter((world) => world.path === this.watched).map((world) => world.text);
   }
@@ -188,7 +186,7 @@ export class SchemaWriteGate extends ScriptedStorage {
       if (path === this.watched) {
         this.attempts.push(text);
 
-        // отказ, назначенный failNext, срабатывает раньше удержания: удержание ему не готовим
+        // a failure set by failNext comes before the hold, so no hold is prepared for it
         if (this.failing > 0) {
           this.failing -= 1;
         } else if (this.holding) {
@@ -209,7 +207,7 @@ export const CLOCK_2 = { now: () => new Date('2026-02-03T04:05:06.000Z') };
 export const ISO_1 = '2026-01-02T03:04:05.000Z';
 export const ISO_2 = '2026-02-03T04:05:06.000Z';
 
-/** Разбор JSON с явным типом: ожидания в тестах пишутся руками, не берутся из кода продукта. */
+/** Parses JSON with an explicit type: expectations are typed by hand, not taken from the product code. */
 export function json(text: string): Record<string, unknown> {
   return JSON.parse(text) as Record<string, unknown>;
 }
