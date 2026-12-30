@@ -141,3 +141,33 @@ median at or above the limit is not yet a verdict: the calibration runs again, a
 taken and the median of all ten samples is compared with the limit stretched by the larger `stretch`. Both series are
 printed (`series=1`, `series=2`) with a `verdict` line. "Repeat and pass once" was rejected: a regression of x1.5 would
 pass in about a third of the cases. A healthy run takes no second series.
+
+## tests/e2e/contracts: measurements
+
+The `nfr-*.spec.ts` suites of contracts. The thresholds and the method are in docs/contracts/architecture.md (5.1
+"thresholds", 5.3 "method") and docs/contracts/requirements.md (6). Their numbers are a verdict in CI only; CI reads
+the lines the suites print, so keep their wording. Shared helpers: `support/nfr.ts` and `support/measure.ts`.
+
+- **Time of typing, scrolling, transitions and autosave** (`nfr-time-edge200`, `-entry`, `-prod`). An absolute limit is
+  checked on the production build only (project `nfr-prod`), with the CPU slowed to the reference speed. A transition is
+  timed in the page (`timeTo`); polling from the test side gives steps of 100 ms. The autosave window runs from "Saving"
+  to "Saved" plus two frames, and an undo between runs stays outside it. HEAVY1 has no limit, only numbers.
+- **Time of reading a file** (`nfr-time-numbers`). The median of the doubled file against the median of the file. A
+  ratio above the limit is measured once more, and all ten samples count then.
+- **Bundle size and cold start** (`nfr-bundle-size`). The index chunk plus the bigger translation pack, as in
+  check:size. Both builds, of this tree and of the commit before contracts (from `git archive`, the tree of the
+  repository is not touched), use the `node_modules` of this tree and are served by request interception.
+- **Export** (`nfr-export-markdown`). The builds of this tree and of v0.1.0 run on two pages with the same slowdown,
+  their samples in turn. The sheet is placed by the `?storage=session` snapshot, as 0.1.0 has no `putFile`.
+- **DOM size** (`nfr-mem-dom`). The whole document is counted. The list of 50 and the detail are EDGE200 with the hot
+  edge cut to 50 contracts, its big contract given 20 responses and an example of 1000 lines of at least 100 KB.
+- **Heap** (`nfr-mem-heap`). A sample follows two garbage collections. The schema view is compared by the minimum of 16
+  or more samples, the view opened anew between them, as different openings give different heap levels
+  (docs/measurements/contracts-s0.md). The base PERF500 holds the same bytes of the contracts file as PERF500-C: in the
+  web build the file lies in the memory of the page, in the app on disk. The text of the file is an external string
+  outside `JSHeapUsedSize`, so `textBytes` counts it apart with the same threshold.
+- **Heap after a cancelled read** (S-01.13). "Before" and "after" are one opening of the sheet with the edge selected;
+  only the file read differs, 5 contracts or all of them. The stack counter of React is pinned (`openPinned`) and the
+  project is opened again after it, or the same point varies by megabytes with the speed of the processor. The first
+  reads warm up the JIT; the minimum of two reads and the median of three pages remove a rare jump. Each page is new,
+  because a document held in one slot shows at the first read only.

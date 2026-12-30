@@ -1,11 +1,9 @@
-// SSD-610 (CT-T7c): NFR-23 — файл контрактов не читается и не пишется без нужды (architecture.md §5.1, §5.3
-// «Ленивость»; requirements.md S-20.8, S-20.9). Пара PERF500-C подкладывается `putPair` (веб-хранилище в памяти без
-// `?storage=session`); оракул — журнал тестовой ручки `__SSD_TEST__` (§7.7): операции `{op, path}` хранилища.
-// Рядом с каждой проверкой «путей C нет» стоит контроль: тот же журнал за то же окно содержит запись файла схемы
-// (журнал вёл запись и сохранение было), иначе пустой отбор ничего не доказывает.
+// The contracts file is neither read nor written without need; the oracle is the storage log. Each "no contracts path"
+// has a control: the same window of the log holds a write of the schema file.
 import { expect, test, type Page } from '@playwright/test';
 import { edges, nodes, byTestId } from '@tests/e2e/editor/support';
 import { putPair, takeLog, type Placed } from './support/nfr';
+import { hot } from './support/measure';
 
 test.use({ locale: 'en-US' });
 
@@ -19,7 +17,6 @@ function writtenSchemas(log: Entry[], placed: Placed) {
   return log.filter((entry) => entry.op === 'writeText' && entry.path === placed.schemaPath);
 }
 
-/** Журнал до первой записи файла схемы (автосохранение); собранное по пути возвращается целиком. */
 async function untilSchemaSaved(page: Page, placed: Placed): Promise<Entry[]> {
   const seen: Entry[] = [];
 
@@ -33,14 +30,16 @@ async function untilSchemaSaved(page: Page, placed: Placed): Promise<Entry[]> {
       { timeout: 20_000, message: 'автосохранение файла схемы' },
     )
     .toBeGreaterThan(0);
-  // хвост записи (переименование, копия), уже попавший в журнал
+  // the tail of the write (rename, copy) that is already in the log
   seen.push(...(await takeLog(page)));
 
   return seen;
 }
 
-/** Двигает мышью первый узел листа, центр которого — цель попадания (не под панелью «Схемы проекта» и не за краем
- * окна), и проверяет, что узел сдвинулся: без этого «правка листа» могла не случиться вовсе. */
+/**
+ * A node under the panel or past the window edge cannot be grabbed; the move is checked, or the "edit of the sheet"
+ * might not have happened.
+ */
 async function moveNode(page: Page, dx: number): Promise<void> {
   const id = await page.evaluate(() => {
     for (const element of document.querySelectorAll<HTMLElement>('[data-testid=canvas-node]')) {
@@ -48,7 +47,10 @@ async function moveNode(page: Page, dx: number): Promise<void> {
       const x = rect.x + rect.width / 2;
       const y = rect.y + rect.height / 2;
 
-      if (x < 0 || y < 0 || x + 200 > innerWidth || y + 40 > innerHeight) {
+      const isBeforeWindow = x < 0 || y < 0;
+      const isPastWindow = x + 200 > innerWidth || y + 40 > innerHeight;
+
+      if (isBeforeWindow || isPastWindow) {
         continue;
       }
 
@@ -74,27 +76,13 @@ async function moveNode(page: Page, dx: number): Promise<void> {
   await expect.poll(async () => (await node.boundingBox())!.x).toBeGreaterThan(box.x + dx / 2);
 }
 
-/** Выделяет связь HOT_EDGE: узел — событием click (узел у левого края лежит под панелью «Схемы проекта», React Flow
- * слушает click на узле; так же SSD-609), связь — строкой панели по data-edge-id. */
-async function hot(page: Page, placed: Placed): Promise<void> {
-  const from = JSON.parse(placed.pair.schema).edges.find(
-    (edge: { id: string }) => edge.id === placed.pair.hot.edgeId,
-  ).from.node as string;
-
-  await page.locator(`[data-testid=canvas-node][data-node-id="${from}"]`).dispatchEvent('click');
-  await page
-    .locator(`[data-testid=inspector-edge-row][data-edge-id="${placed.pair.hot.edgeId}"]`)
-    .click();
-  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
-}
-
 test('NFR-23 сессия на PERF500-C без входа и экспорта (выделить, двигать, удалить и отменить связь с контрактами, сохранить) — журнал без *.contracts.json', async ({
   page,
 }) => {
   test.setTimeout(120_000);
   const placed = await putPair(page, 'PERF500-C');
 
-  // открытие: C не читается; контроль — журнал открытия видит чтение S
+  // control of "not read": the log of the opening does see the read of the schema file
   expect(onContractsPath(placed.openLog)).toEqual([]);
   expect(
     placed.openLog.some((entry) => entry.op === 'readText' && entry.path === placed.schemaPath),
@@ -120,37 +108,26 @@ test('NFR-23 сессия на PERF500-C без входа и экспорта (
   );
 });
 
-test('NFR-23 правка листа при загруженных и чистых контрактах — 0 записей C', async ({ page }) => {
-  test.setTimeout(180_000);
-  const placed = await putPair(page, 'PERF500-C');
-  const back = async () => {
-    await page.getByRole('button', { name: 'Back to schema' }).click();
-    await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });
-  };
+async function backToSheet(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });
+}
 
-  // (1) вход и просмотр без правок: C прочитан (контроль журнала), возврат, правка листа — C не пишется
+async function enterHotContracts(page: Page, placed: Placed): Promise<void> {
   await hot(page, placed);
   await byTestId(page, 'contracts-entry').click();
   await expect(byTestId(page, 'contract-row')).toHaveCount(5, { timeout: 30_000 });
-  const read = await takeLog(page);
+}
 
-  expect(read.some((entry) => entry.op === 'readText' && entry.path === placed.contractsPath)).toBe(
-    true,
-  );
-  await back();
+async function moveNodeAndSave(page: Page, placed: Placed): Promise<Entry[]> {
   await takeLog(page);
   await moveNode(page, 60);
-  const after1 = await untilSchemaSaved(page, placed);
 
-  expect(
-    onContractsPath(after1).filter((entry) => entry.op !== 'readText'),
-    'после просмотра: правка листа не пишет C',
-  ).toEqual([]);
+  return untilSchemaSaved(page, placed);
+}
 
-  // (2) правка контракта, C записан и чист (удержан для отмены), возврат, правка листа — C не пишется
-  await hot(page, placed);
-  await byTestId(page, 'contracts-entry').click();
-  await expect(byTestId(page, 'contract-row')).toHaveCount(5, { timeout: 30_000 });
+/** Edits the first contract, waits for the write of C and returns to the list. */
+async function editContract(page: Page, placed: Placed): Promise<void> {
   await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('textbox', { name: 'Behavior', exact: true }).fill('NFR-23 edited');
@@ -170,10 +147,32 @@ test('NFR-23 правка листа при загруженных и чисты
     .toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Back to list' }).click();
-  await back();
-  await takeLog(page);
-  await moveNode(page, 60);
-  const after2 = await untilSchemaSaved(page, placed);
+}
+
+test('NFR-23 правка листа при загруженных и чистых контрактах — 0 записей C', async ({ page }) => {
+  test.setTimeout(180_000);
+  const placed = await putPair(page, 'PERF500-C');
+
+  // a view without edits: then an edit of the sheet writes no contracts file
+  await enterHotContracts(page, placed);
+  const read = await takeLog(page);
+
+  expect(read.some((entry) => entry.op === 'readText' && entry.path === placed.contractsPath)).toBe(
+    true,
+  );
+  await backToSheet(page);
+  const after1 = await moveNodeAndSave(page, placed);
+
+  expect(
+    onContractsPath(after1).filter((entry) => entry.op !== 'readText'),
+    'после просмотра: правка листа не пишет C',
+  ).toEqual([]);
+
+  // the file is written and clean, the document is held for undo: still no write
+  await enterHotContracts(page, placed);
+  await editContract(page, placed);
+  await backToSheet(page);
+  const after2 = await moveNodeAndSave(page, placed);
 
   console.log(
     `NFR-23 clean-loaded log ops=${after2.length} S-writes=${writtenSchemas(after2, placed).length} C=${JSON.stringify(onContractsPath(after2))}`,

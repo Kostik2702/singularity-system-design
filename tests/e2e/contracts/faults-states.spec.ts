@@ -1,14 +1,25 @@
-// SSD-479 CT-T6, группа «сбои»: US-16 — S-16.10…S-16.15, S-16.17…S-16.20 (FR-131, FR-132, FR-135, FR-136),
-// строки 3.2.6 С-05, С-08, С-20, С-21 сквозные. Переносы: SSD-473 (С-05 — сбой записи с явным ожиданием ошибки и
-// ограничением числа циклов записи), SSD-551 (сбой загрузки модуля хранения контрактов → «Не удалось прочитать»).
-// Ожидания — из сценариев requirements.md US-16 и таблицы 3.2.6 architecture.md, тексты — словарь contracts (en).
-// «Файл не изменён» доказывается журналом ручки (ни одной записи по пути C) и байтами C в снимке хранилища.
+// States and write failures of the contracts file. "The file is unchanged" is proven by the storage log (no write to
+// its path) and by its bytes in the snapshot. See docs/contracts/architecture.md, 3.2.6.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import {
+  CORRUPT,
+  SAVE,
+  addPayments,
+  enterAuth,
+  moveAndSaveSchema,
+  promised,
+  put,
+  reopenChat,
+  schemaIdOf,
+  setAutosave,
+  startLog,
+  takeLog,
+  writesTo,
+} from '@tests/fixtures/contracts/states';
+import {
   contractsOnDisk,
-  diskText,
   dragNode,
   editor,
   rows,
@@ -19,80 +30,24 @@ import {
   TOKEN,
   blurField,
 } from '@tests/fixtures/contracts/two-files';
-import { enterContracts, fileText, openWorld, selectEdge, type World } from './support/world';
+import { button, diskPaths } from './support/faults';
+import { announcement, behavior } from './support/queue-merge';
+import { fileText, openWorld, selectEdge, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 
-type Entry = { op: string; path: string };
-const SAVE = 'ControlOrMeta+s';
 const BACKUP = /\.contracts\.\d{8}T\d{6}Z\.bak\.json$/;
-
-function startLog(page: Page) {
-  return page.evaluate(() => window.__SSD_TEST__!.startLog());
-}
-
-function takeLog(page: Page): Promise<Entry[]> {
-  return page.evaluate(() => window.__SSD_TEST__!.takeLog().map((entry) => ({ ...entry })));
-}
-
-function writesTo(log: Entry[], path: string) {
-  return log.filter((entry) => /^write/.test(entry.op) && entry.path === path);
-}
-
-function put(page: Page, path: string, text: string) {
-  return page.evaluate(([filePath, content]) => window.__SSD_TEST__!.putFile(filePath!, content!), [
-    path,
-    text,
-  ] as const);
-}
 
 function panel(page: Page) {
   return byTestId(page, 'contracts-block-text');
 }
 
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true });
-}
-
-/** «Back to schema» есть и в панели, и в шапке вида — берём первую. */
+/** the button is both in the panel and in the header of the view; take the first */
 function back(page: Page) {
   return button(page, 'Back to schema').first();
 }
 
-async function setAutosave(page: Page, on: boolean): Promise<void> {
-  const autosaveSwitch = page.locator('[data-testid=autosave-switch]:visible').first();
-
-  if ((await autosaveSwitch.getAttribute('aria-checked')) !== String(on)) {
-    await autosaveSwitch.click();
-  }
-
-  await expect(autosaveSwitch).toHaveAttribute('aria-checked', String(on));
-}
-
-/** Пути файлов снимка хранилища (сессионный «диск»), подходящие под шаблон. */
-async function diskPaths(page: Page, pattern: RegExp): Promise<string[]> {
-  const all = await page.evaluate(() => {
-    const snap = JSON.parse(
-      window.sessionStorage.getItem('ssd.web-storage.v1') ?? '{"nodes":[]}',
-    ) as {
-      nodes: { path: string; kind: string }[];
-    };
-
-    return snap.nodes
-      .filter((schemaNode) => schemaNode.kind === 'file')
-      .map((schemaNode) => schemaNode.path);
-  });
-
-  return all.filter((filePath) => pattern.test(filePath));
-}
-
-async function schemaIdOf(page: Page, contractsPath: string): Promise<string> {
-  const content = await diskText(page, schemaPathOf(contractsPath), (content) => content !== null);
-
-  return (JSON.parse(content!) as { id: string }).id;
-}
-
-/** Исправный C этой схемы: контракты `TOKEN` и «Profile» у связи Web App → Auth Service. */
+/** a sound contracts file of this schema: two contracts on Web App → Auth Service */
 async function readGoodContracts(page: Page, contractsPath: string): Promise<string> {
   const edges = { e_web_auth: [TOKEN, { id: 'c_p', form: 'http', method: 'GET', path: '/me' }] };
 
@@ -103,39 +58,7 @@ async function readGoodContracts(page: Page, contractsPath: string): Promise<str
   });
 }
 
-/** Мир, где по схеме у связи 2 контракта, а файла C нет (или он сырой). */
-function promised(rawContracts?: string): World {
-  return {
-    ...tokenWorld(),
-    edges: tokenWorld().edges.map((edge) =>
-      edge.id === 'e_web_auth' ? { ...edge, count: 2 } : edge,
-    ),
-    contracts: null,
-    ...(rawContracts === undefined ? {} : { rawContracts }),
-  };
-}
-
-async function enterAuth(page: Page): Promise<void> {
-  await selectEdge(page, 'Web App', 'Auth Service');
-  await enterContracts(page);
-}
-
-/** Любая запись приложения переносит «диск» хранилища в снимок; правка листа — шаг схемы. */
-async function moveAndSaveSchema(page: Page, schemaPath: string): Promise<void> {
-  const schemaBefore = await fileText(page, schemaPath);
-
-  await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Billing' }), {
-    dx: 60,
-    dy: 40,
-  });
-  await page.keyboard.press(SAVE);
-  await diskText(page, schemaPath, (content) => content !== null && content !== schemaBefore);
-  await saved(page);
-}
-
-const CORRUPT = '{"formatVersion": 1, "edges": [oops';
-
-/** Схема с контрактом по индексу, а на месте C — не JSON (openWorld разбирает тело как JSON, поэтому putFile отдельно). */
+/** openWorld parses the body as JSON, so a file that is not JSON is put apart */
 async function openCorrupt(page: Page): Promise<{ contractsPath: string }> {
   const { contractsPath } = await openWorld(page, promised());
 
@@ -159,7 +82,7 @@ test('S-16.10 файл не найден: путь и число 2, «Try again�
   await put(page, contractsPath, await readGoodContracts(page, contractsPath));
   await button(page, 'Try again').click();
   await expect(rows(page)).toHaveCount(2);
-  // контроль запроса «нет кнопки»: та же выборка находит кнопку в обычном списке
+  // control of "no button": the same query finds the button in an ordinary list
   await expect(button(page, 'Add contract')).toHaveCount(1);
 });
 
@@ -176,8 +99,8 @@ test('S-16.11 / С-08 повреждённый файл: путь и перва�
   await back(page).click();
   await startLog(page);
   await moveAndSaveSchema(page, schemaPathOf(contractsPath));
-  // автосохранение тоже не трогает C: включить и сдвинуть ещё раз
-  await setAutosave(page, true);
+  // autosave must leave the contracts file alone too
+  await setAutosave(page, { isOn: true });
   await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Web App' }), {
     dx: 40,
     dy: 40,
@@ -232,7 +155,7 @@ test('S-16.13 / С-08 «Start over»: «Cancel» ничего не меняет;
   await button(page, 'Start over').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
-  // «Cancel» возвращает фокус на «Start over» (диалог закрыт, ничего не изменилось)
+  // "Cancel" gives the focus back to "Start over": nothing has changed
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(button(page, 'Start over')).toBeFocused();
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.bak.json'));
@@ -243,7 +166,7 @@ test('S-16.13 / С-08 «Start over»: «Cancel» ничего не меняет;
   const log = await takeLog(page);
 
   expect(writesTo(log, contractsPath)).toEqual([]);
-  // копия пыталась записаться (контроль: сбой случился именно на ней)
+  // control: the copy was tried, so the failure hit exactly it
   expect(log.filter((entry) => /^write/.test(entry.op) && BACKUP.test(entry.path)).length).toBe(1);
   await back(page).click();
   await moveAndSaveSchema(page, schemaPathOf(contractsPath));
@@ -285,7 +208,7 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
     },
     {
       state: 'записан более новой версией',
-      raw: (sid: string) => JSON.stringify({ formatVersion: 2, schemaId: sid, edges: {} }),
+      raw: (schemaId: string) => JSON.stringify({ formatVersion: 2, schemaId, edges: {} }),
       title: 'Contracts were saved by a newer version of the app',
       retry: 0,
       startOver: 0,
@@ -299,9 +222,9 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
     }) => {
       const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
 
-      // живая схема-владелец «Payments» в проекте (C неизвестной схемы — остаток, не чужой файл)
+      // a live schema owns the foreign file; a file of an unknown schema is a leftover, not a foreign one
       await moveAndSaveSchema(page, schemaPathOf(contractsPath));
-      await addSchemaEntry(page, 'schemas/payments.json');
+      await addPayments(page, 'schemas/payments.json');
       await reopenChat(page);
       const raw = testCase.raw(await schemaIdOf(page, contractsPath));
 
@@ -316,7 +239,7 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
       await back(page).click();
       await startLog(page);
       await moveAndSaveSchema(page, schemaPathOf(contractsPath));
-      await setAutosave(page, true);
+      await setAutosave(page, { isOn: true });
       await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Web App' }), {
         dx: 40,
         dy: 40,
@@ -330,7 +253,7 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
     });
   }
 
-  // перенос SSD-551 (storage-chunk-fail): ошибка чтения — модуль хранения контрактов не загрузился
+  // a read error: the chunk that stores the contracts does not load
   test('S-16.15 ошибка чтения: «Could not read the contracts», только «Try again»; лист цел, повтор читает', async ({
     page,
   }) => {
@@ -360,58 +283,6 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
   });
 });
 
-/** Правит снимок хранилища (сессионный «диск»): вторая схема «Payments» в project.json, её файл — `file`. */
-async function addSchemaEntry(page: Page, file: string): Promise<void> {
-  await page.evaluate((relativePath) => {
-    const KEY = 'ssd.web-storage.v1';
-    const snap = JSON.parse(window.sessionStorage.getItem(KEY)!) as {
-      nodes: { path: string; kind: string; data?: string }[];
-    };
-    const enc = (content: string) =>
-      btoa(String.fromCharCode(...new TextEncoder().encode(content)));
-    const decode = (pathData: string) =>
-      new TextDecoder().decode(
-        Uint8Array.from(atob(pathData), (character) => character.charCodeAt(0)),
-      );
-    const projectJson = snap.nodes.find(
-      (schemaNode) => schemaNode.kind === 'file' && schemaNode.path.endsWith('/project.json'),
-    )!;
-    const dir = projectJson.path.slice(0, -'/project.json'.length);
-    const project = JSON.parse(decode(projectJson.data!)) as { schemas: Record<string, unknown>[] };
-    const first = project.schemas[0]!;
-
-    project.schemas.push({ ...first, id: 'sch_payments', name: 'Payments', file: relativePath });
-    projectJson.data = enc(JSON.stringify(project, null, 2));
-    const firstPath = `${dir}/${String(first['file'])}`;
-    const firstNode = snap.nodes.find((schemaNode) => schemaNode.path === firstPath)!;
-    const schema = JSON.parse(decode(firstNode.data!)) as Record<string, unknown>;
-    const body = {
-      ...schema,
-      id: 'sch_payments',
-      name: 'Payments',
-      edges: [],
-      nodes: [],
-      layout: { nodes: {}, edges: {} },
-    };
-    const path = `${dir}/${relativePath}`;
-    const node = snap.nodes.find((schemaNode) => schemaNode.path === path);
-
-    if (node) {
-      node.data = enc(JSON.stringify(body));
-    } else {
-      snap.nodes.push({ ...firstNode, path, data: enc(JSON.stringify(body)) });
-    }
-
-    window.sessionStorage.setItem(KEY, JSON.stringify(snap));
-  }, file);
-}
-
-async function reopenChat(page: Page): Promise<void> {
-  await page.reload();
-  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
-  await expect(byTestId(page, 'canvas-node')).toHaveCount(3);
-}
-
 test('S-16.17 / С-20 путь C занят схемой «Payments»: только «Back to schema»; схема сохраняется, файл «Payments» байт в байт', async ({
   page,
 }) => {
@@ -420,7 +291,7 @@ test('S-16.17 / С-20 путь C занят схемой «Payments»: толь�
   await moveAndSaveSchema(page, schemaPathOf(contractsPath));
   const relativePath = `schemas/${contractsPath.split('/').pop()!}`;
 
-  await addSchemaEntry(page, relativePath);
+  await addPayments(page, relativePath);
   const held = await fileText(page, contractsPath);
 
   await reopenChat(page);
@@ -457,7 +328,7 @@ test('S-16.19 / С-21 файл появился после чтения: коп�
 }) => {
   const { contractsPath } = await openWorld(page, WITHOUT_CONTRACTS);
 
-  await setAutosave(page, true);
+  await setAutosave(page, { isOn: true });
   await enterAuth(page);
   await expect(button(page, 'Add contract')).toBeVisible();
   const appeared = JSON.stringify({
@@ -501,7 +372,7 @@ test('S-16.19 / С-21 файл появился после чтения: коп�
 test('S-16.20 файл не появлялся: копии и полосы нет', async ({ page }) => {
   const { contractsPath } = await openWorld(page, WITHOUT_CONTRACTS);
 
-  await setAutosave(page, true);
+  await setAutosave(page, { isOn: true });
   await enterAuth(page);
   await button(page, 'Add contract').click();
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
@@ -513,7 +384,7 @@ test('S-16.20 файл не появлялся: копии и полосы не�
   await saved(page);
   await expect(page.getByText(/appeared on disk/)).toHaveCount(0);
   expect(await diskPaths(page, BACKUP)).toEqual([]);
-  // контроль выборки копий: путь C в снимке есть
+  // control of the query for copies: it finds a path that is in the snapshot
   expect(await diskPaths(page, /\.contracts\.json$/)).toEqual([contractsPath]);
 });
 
@@ -522,7 +393,7 @@ test('S-16.20 / С-21 файл появился, копию создать не 
 }) => {
   const { contractsPath } = await openWorld(page, WITHOUT_CONTRACTS);
 
-  await setAutosave(page, true);
+  await setAutosave(page, { isOn: true });
   await enterAuth(page);
   await expect(button(page, 'Add contract')).toBeVisible();
   const appeared = JSON.stringify({
@@ -546,7 +417,7 @@ test('S-16.20 / С-21 файл появился, копию создать не 
   await expect(page.getByRole('textbox', { name: 'Path', exact: true })).toHaveValue('/me');
   await expect(page.getByText(/appeared on disk/)).toHaveCount(0);
   expect(await diskPaths(page, BACKUP)).toEqual([]);
-  // сбой устранён, «Save»: сначала копия появившегося файла байт в байт, затем C из приложения
+  // the failure is gone: first a byte-for-byte copy of the file that appeared, then the file of the app
   await page.keyboard.press(SAVE);
   await contractsOnDisk(
     page,
@@ -560,24 +431,21 @@ test('S-16.20 / С-21 файл появился, копию создать не 
   expect(await fileText(page, backups[0]!)).toBe(appeared);
 });
 
-// перенос SSD-473: сбой записи с явным ожиданием ошибки и ограничением числа циклов (зависание = красный по таймауту)
+// a write cycle that hangs turns the test red by its timeout
 test.describe('С-05 / С-04 сбой одной из двух записей: ошибка видна, циклов записи не больше двух', () => {
   test.setTimeout(45_000);
 
-  /** Деталь «Issue token» в режиме правки; лист уже сохранён один раз (S в снимке). */
-  async function tokenEdit(page: Page, autosave: boolean) {
+  /** the detail in edit mode; the sheet has been saved once, so the schema file is in the snapshot */
+  async function tokenEdit(page: Page, { isAutosaveOn }: { isAutosaveOn: boolean }) {
     const { contractsPath } = await openWorld(page, tokenWorld());
     const schemaPath = schemaPathOf(contractsPath);
 
-    await setAutosave(page, false);
+    await setAutosave(page, { isOn: false });
     await moveAndSaveSchema(page, schemaPath);
-    await setAutosave(page, autosave);
+    await setAutosave(page, { isOn: isAutosaveOn });
 
     return { contractsPath, schemaPath };
   }
-
-  const behavior = (page: Page) =>
-    editor(page).getByRole('textbox', { name: 'Behavior', exact: true });
 
   async function openEdit(page: Page) {
     await enterAuth(page);
@@ -589,7 +457,7 @@ test.describe('С-05 / С-04 сбой одной из двух записей: �
   test('С-05 сбой записи S при Ctrl+S: C записан, S прежний, ошибка; S пытались записать один раз', async ({
     page,
   }) => {
-    const { contractsPath, schemaPath } = await tokenEdit(page, false);
+    const { contractsPath, schemaPath } = await tokenEdit(page, { isAutosaveOn: false });
 
     await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Billing' }), {
       dx: 50,
@@ -624,7 +492,7 @@ test.describe('С-05 / С-04 сбой одной из двух записей: �
   test('С-04 сбой записи C при автосохранении: ошибка, C прежний, записей C не больше двух', async ({
     page,
   }) => {
-    const { contractsPath, schemaPath } = await tokenEdit(page, true);
+    const { contractsPath, schemaPath } = await tokenEdit(page, { isAutosaveOn: true });
 
     await openEdit(page);
     await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.contracts.json'));
@@ -644,14 +512,9 @@ test.describe('С-05 / С-04 сбой одной из двух записей: �
   });
 });
 
-// SSD-604 (check of SSD-598): «Start over» on a damaged/foreign C — the dialog names no copy, after the write a one-off
-// С-21 bar (role=status) names the copy actually written; the announcement carries no name.
+// "Start over": the dialog cannot name the copy yet, the bar after the write does, the announcement never does
 function barOf(page: Page) {
   return page.locator('[role=status]').filter({ hasText: /\.bak\.json/ });
-}
-
-function announcement(page: Page) {
-  return byTestId(page, 'contracts-announcement');
 }
 
 async function confirmStartOver(page: Page, start: RegExp, confirm: RegExp) {
@@ -667,58 +530,59 @@ async function seriousAxe(page: Page) {
     .map((violation) => violation.id);
 }
 
-const SO = {
-  en: [
-    'en-US',
-    /^Start over$/,
-    /kept next to it as a \.bak\.json copy; its name will appear after the write\./,
-    /^Contracts started over$/,
-    /^Dismiss$/,
-    'Contracts started over. The previous file has been kept next to it as ',
-    /Add contract/,
-  ],
-  ru: [
-    'ru-RU',
-    /^Начать заново$/,
-    /Текущий файл сохранится рядом копией \.bak\.json — её имя появится после записи\. Контракты схемы «.+» начнутся с пустого списка\. Отменить это нельзя: прежние контракты останутся только в копии\./,
-    /^Контракты начаты заново$/,
-    /^Закрыть$/,
-    'Контракты начаты заново. Прежний файл сохранён рядом как ',
-    /Добавить контракт/,
-  ],
-  uk: [
-    'uk-UA',
-    /^Почати заново$/,
-    /Поточний файл збережеться поруч копією \.bak\.json — її ім’я з’явиться після запису\./,
-    /^Контракти почато заново$/,
-    /^Закрити$/,
-    'Контракти почато заново. Попередній файл збережено поруч як ',
-    /Додати контракт/,
-  ],
+const START_OVER_WORDS = {
+  en: {
+    locale: 'en-US',
+    startPattern: /^Start over$/,
+    dialogPattern: /kept next to it as a \.bak\.json copy; its name will appear after the write\./,
+    announcementPattern: /^Contracts started over$/,
+    closePattern: /^Dismiss$/,
+    barPrefix: 'Contracts started over. The previous file has been kept next to it as ',
+  },
+  ru: {
+    locale: 'ru-RU',
+    startPattern: /^Начать заново$/,
+    dialogPattern:
+      /Текущий файл сохранится рядом копией \.bak\.json — её имя появится после записи\. Контракты схемы «.+» начнутся с пустого списка\. Отменить это нельзя: прежние контракты останутся только в копии\./,
+    announcementPattern: /^Контракты начаты заново$/,
+    closePattern: /^Закрыть$/,
+    barPrefix: 'Контракты начаты заново. Прежний файл сохранён рядом как ',
+  },
+  uk: {
+    locale: 'uk-UA',
+    startPattern: /^Почати заново$/,
+    dialogPattern:
+      /Поточний файл збережеться поруч копією \.bak\.json — її ім’я з’явиться після запису\./,
+    announcementPattern: /^Контракти почато заново$/,
+    closePattern: /^Закрити$/,
+    barPrefix: 'Контракти почато заново. Попередній файл збережено поруч як ',
+  },
 } as const;
 
-for (const [
-  language,
-  [locale, startPattern, dialogPattern, announcementPattern, closePattern, barPrefix],
-] of Object.entries(SO)) {
+/** Opens the damaged contracts file and the dialog of «Start over». */
+async function openStartOverDialog(page: Page, startPattern: RegExp) {
+  const { contractsPath } = await openCorrupt(page);
+
+  await enterAuth(page);
+  await page.getByRole('button', { name: startPattern }).first().click();
+
+  return { contractsPath, dialog: page.getByRole('dialog') };
+}
+
+for (const [language, words] of Object.entries(START_OVER_WORDS)) {
   test.describe(`SSD-598 corrupt ${language}`, () => {
-    test.use({ locale });
-    test(`dialog without name, bar with the real copy, announcement without name, focus, close, axe`, async ({
+    test.use({ locale: words.locale });
+    test(`dialog without name, bar with the real copy, announcement without name`, async ({
       page,
     }) => {
-      const { contractsPath } = await openCorrupt(page);
+      const { contractsPath, dialog } = await openStartOverDialog(page, words.startPattern);
 
-      await enterAuth(page);
-      await page.getByRole('button', { name: startPattern }).first().click();
-      const dialog = page.getByRole('dialog');
-
-      await expect(dialog).toContainText(dialogPattern);
+      await expect(dialog).toContainText(words.dialogPattern);
       await expect(dialog).not.toContainText(/\d{8}T\d{6}Z/);
       await expect(dialog).not.toContainText(
         contractsPath.split('/').pop()!.replace('.contracts.json', ''),
       );
-      expect(await seriousAxe(page)).toEqual([]);
-      await dialog.getByRole('button', { name: startPattern }).click();
+      await dialog.getByRole('button', { name: words.startPattern }).click();
       const bar = barOf(page);
 
       await expect(bar).toHaveCount(1);
@@ -726,19 +590,33 @@ for (const [
 
       expect(backups).toHaveLength(1);
       expect(await fileText(page, backups[0]!)).toBe(CORRUPT);
-      await expect(bar).toHaveText(`${barPrefix}${backups[0]!}.`);
+      await expect(bar).toHaveText(`${words.barPrefix}${backups[0]!}.`);
       await expect(bar).toContainText(backups[0]!);
-      await expect(announcement(page)).toHaveText(announcementPattern);
+      await expect(announcement(page)).toHaveText(words.announcementPattern);
       await expect(announcement(page)).not.toContainText('.bak.json');
-      // focus does not move to the bar
-      expect(
-        await page.evaluate(() => document.activeElement?.closest('[role=status]') !== null),
-      ).toBe(false);
+    });
+
+    test(`dialog and bar pass axe, the focus stays off the bar, close removes it`, async ({
+      page,
+    }) => {
+      const { contractsPath, dialog } = await openStartOverDialog(page, words.startPattern);
+
       expect(await seriousAxe(page)).toEqual([]);
-      await bar.getByRole('button', { name: closePattern }).click();
+      await dialog.getByRole('button', { name: words.startPattern }).click();
+      const bar = barOf(page);
+
+      await expect(bar).toHaveCount(1);
+      const isFocusOnBar = await page.evaluate(
+        () => document.activeElement?.closest('[role=status]') !== null,
+      );
+
+      expect(isFocusOnBar).toBe(false);
+      expect(await seriousAxe(page)).toEqual([]);
+      await bar.getByRole('button', { name: words.closePattern }).click();
       await expect(barOf(page)).toHaveCount(0);
-      // control: the same query finds the bar of the same shape when present is proven above (count 1)
-      expect((await contractsOnDisk(page, contractsPath, () => true)).edges).toEqual({});
+      const contracts = await contractsOnDisk(page, contractsPath, () => true);
+
+      expect(contracts.edges).toEqual({});
     });
   });
 }
@@ -749,7 +627,7 @@ test('SSD-598 foreign: dialog without name, bar names the copy, announcement wit
   const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
 
   await moveAndSaveSchema(page, schemaPathOf(contractsPath));
-  await addSchemaEntry(page, 'schemas/payments.json');
+  await addPayments(page, 'schemas/payments.json');
   await reopenChat(page);
   const raw = JSON.stringify({ formatVersion: 1, schemaId: 'sch_payments', edges: {} });
 
@@ -816,7 +694,7 @@ test('SSD-598 written:false (C write fails): no bar; the repeat — the bar name
 test('SSD-598 missing without a file: no bar, announcement without a copy; missing with an appeared file: the old С-21 bar', async ({
   page,
 }) => {
-  const { contractsPath } = await openWorld(page, promised());
+  await openWorld(page, promised());
 
   await enterAuth(page);
   await button(page, 'Start over').click();
@@ -825,7 +703,6 @@ test('SSD-598 missing without a file: no bar, announcement without a copy; missi
   await expect(announcement(page)).toHaveText('Contracts started over');
   await expect(barOf(page)).toHaveCount(0);
   expect(await diskPaths(page, BACKUP)).toEqual([]);
-  void contractsPath;
 });
 
 test('SSD-598 missing with an appeared file: the old С-21 bar (kind contractsAside)', async ({

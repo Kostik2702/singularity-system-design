@@ -1,14 +1,5 @@
-// SSD-610 (CT-T7c): NFR-07 — начальный чанк и запуск (architecture.md §5.1, §5.3 «Бандл»; requirements.md §6).
-// Решение владельца 24.12.2026 (SSD-768): порог один — gzip index ≤ 328,57 КБ (решение 19.12.2026, SSD-589); прирост к
-// версии до эпика отдельно не ограничивается. С SSD-895 переводы ru и uk лежат отдельными файлами, и порог сравнивается
-// с суммой index и большего из них, как в check:size: владелец утверждал его, когда они были внутри. Холодный старт — ≤ 103 % запуска до эпика.
-// Сборка дерева, в котором лежит эта спека (`vite build --outDir` в каталог прогона, не в dist/), и, для холодного старта,
-// сборка базы до эпика `cab63e5` из `git archive` (не checkout: дерево репозитория не трогается) в каталоге прогона.
-// Зависимости у обеих —
-// node_modules этого дерева: package.json и package-lock.json между cab63e5 и HEAD отличаются только строкой
-// скрипта check:size. Размер gzip берётся из отчёта самой сборки, как в scripts/check-index-size.mjs (1 КБ = 1000 Б).
-// Запуск: обе сборки отдаются странице перехватом запросов (без сервера и порта), холодный старт до кнопки
-// «Создать проект» (окно со списком проектов) по очереди база/после, усечённые средние (`typical`).
+// Size of the initial chunk with a translation, and the cold start against the build from before contracts. See
+// docs/code/testing.md, "tests/e2e/contracts: measurements".
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
@@ -17,15 +8,14 @@ import { expect, test, type Browser } from '@playwright/test';
 import { viteBuild } from './support/vite-build';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
-/** Откуда брать базу `git archive`: по умолчанию это же дерево; частная копия без .git задаёт репозиторий. */
+/** the tree with the history for `git archive`; a private copy without .git names the repository */
 const GIT_DIR = process.env.NFR_GIT_DIR ?? ROOT;
 const BEFORE_EPIC = 'cab63e5';
-/** Порог index вместе с большим файлом перевода из scripts/check-index-size.mjs (решение владельца 19.12.2026, SSD-589). */
+/** the owner approved the limit when the translations were inside index, so the bigger pack counts with it */
 const INDEX_LIMIT_KB = 328.57;
 const STARTUP = 1.03;
 /**
- * Замеров на сторону в серии (SSD-784). При девяти две одинаковые сборки давали бы красный примерно в каждом пятом
- * прогоне (бутстреп по замерам CI 51620741609), при ста с `typical` — меньше чем в одном из ста.
+ * with 9 samples two equal builds were red about once in five runs, with 100 and `typical` less than once in a hundred
  */
 const RUNS = 100;
 
@@ -35,7 +25,6 @@ function workDir() {
   return join(test.info().project.outputDir, 'nfr-bundle');
 }
 
-/** Размеры файла сборки `name` из её отчёта. */
 function sizeOf(report: string, name: string): { rawKb: number; gzipKb: number } {
   const line = report.split('\n').find((textLine) => textLine.includes(`/${name} `));
   const match = line?.match(/([\d,.]+) kB\s*│\s*gzip:\s*([\d,.]+) kB/);
@@ -55,8 +44,8 @@ function leaves(value: unknown): string[] {
 }
 
 /**
- * Файлы сборки, кроме входного, в которых лежит весь основной перевод `language`. Ищутся по строкам, а не по имени (у
- * переводов контрактов имена такие же) и не по манифесту: им пользуется check:size, а это независимый счёт.
+ * Found by their strings, not by name (contract packs share names) nor by the manifest, which check:size uses: this is
+ * an independent count.
  */
 function packsOf(built: Built, language: 'ru' | 'uk'): string[] {
   const source = readFileSync(join(ROOT, 'src', 'i18n', 'locales', `${language}.json`), 'utf8');
@@ -89,7 +78,7 @@ async function build(source: string, out: string): Promise<Built> {
 
 const builds = new Map<string, Built>();
 
-/** Сборка ревизии `revision` из git archive (или этого дерева, rev = 'tree'); одна на прогон. */
+/** one build of a revision per run; 'tree' is this tree */
 async function buildRevision(revision: string): Promise<Built> {
   const known = builds.get(revision);
 
@@ -130,7 +119,6 @@ test('NFR-07 gzip index и большего файла перевода ≤ 328,
   const script = readFileSync(join(ROOT, 'scripts', 'check-index-size.mjs'), 'utf8');
 
   expect(Number(/LIMIT_GZIP_KB = ([\d.]+)/.exec(script)?.[1])).toBe(INDEX_LIMIT_KB);
-  // Тот же файл, что и здесь: основной перевод, а не `locales/contracts`.
   expect(script).toMatch(/`src\/i18n\/locales\/\$\{\w+\}\.json`/);
   const after = await buildRevision('tree');
   const packs = (['ru', 'uk'] as const).map((language) => {
@@ -157,7 +145,6 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
 };
 
-/** Холодный старт сборки `built` в новом контексте: мс от начала навигации до кнопки «Создать проект». */
 async function coldStart(browser: Browser, built: Built): Promise<number> {
   const context = await browser.newContext({ locale: 'en-US' });
 
@@ -186,16 +173,25 @@ async function coldStart(browser: Browser, built: Built): Promise<number> {
   return ms;
 }
 
+function sumOf(values: number[]): number {
+  let sum = 0;
+
+  for (const value of values) {
+    sum += value;
+  }
+
+  return sum;
+}
+
 /**
- * Усечённое среднее: без десятой части самых быстрых и самых медленных замеров. Медиана здесь не годится: замеры одной
- * сборки ложатся в две кучки (около 73 и 82 мс), и медиана прыгает между ними. Замедление только части запусков
- * усечение не прячет, если их больше десятой доли (SSD-784).
+ * Without the fastest and slowest tenth. Samples of one build form two clusters (about 73 and 82 ms) and a median jumps
+ * between them; a slowdown of more than a tenth of the starts still shows.
  */
 function typical(values: number[]): number {
   const cut = Math.floor(values.length / 10);
   const kept = [...values].sort((x, y) => x - y).slice(cut, values.length - cut);
 
-  return kept.reduce((sum, x) => sum + x, 0) / kept.length;
+  return sumOf(kept) / kept.length;
 }
 
 test('NFR-07 запуск после эпика ≤ 103 % запуска до эпика (холодный старт в Chromium)', async ({

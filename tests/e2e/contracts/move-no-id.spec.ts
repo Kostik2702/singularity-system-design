@@ -1,14 +1,10 @@
-// SSD-672 (перенос проверки SSD-671 для SSD-659): живой путь - Up/Down строки с id через соседа без id; экран,
-// файл C после сохранения, Undo (экран и файл после повторного сохранения).
+// Moving a row past a neighbour without an id: screen, saved file, and undo of both.
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
+import { rows } from '@tests/fixtures/contracts/two-files';
 import { AUTH_WORLD, enterContracts, fileText, http, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
-
-function rows(page: Page) {
-  return byTestId(page, 'contract-row');
-}
 
 function rowTarget(page: Page, i: number) {
   return rows(page).nth(i).locator('[data-row-key]');
@@ -18,17 +14,17 @@ const UP = { name: 'Move up', exact: true } as const;
 const DOWN = { name: 'Move down', exact: true } as const;
 
 async function names(page: Page) {
-  const out: string[] = [];
+  const shown: string[] = [];
   const count = await rows(page).count();
 
   for (let i = 0; i < count; i++) {
-    out.push(
+    shown.push(
       (await rowTarget(page, i).getAttribute('aria-label')) ??
         (await rowTarget(page, i).innerText()),
     );
   }
 
-  return out;
+  return shown;
 }
 
 function shapeOf(text: string | null) {

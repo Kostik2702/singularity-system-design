@@ -1,13 +1,4 @@
-// SSD-610 (CT-T7c): пороги кучи вида схемы и вида контрактов — NFR-22 (а, б, в), NFR-03 (а, б, в, г), S-01.13
-// (architecture.md §5.1 колонка «Под Б», §5.3 «Куча», «DOM и утечки»; requirements.md S-20.2, S-20.6, S-20.7, S-01.13).
-// Куча — `heapBytes` (установление, `HeapProfiler.collectGarbage` ×2, `JSHeapUsedSize`). Оператор NFR-22 — минимум из
-// ≥ 16 замеров на вариант (решение владельца 2026-12-18): между замерами вид схемы открывается заново (режимы кучи
-// 53/57/59/60 МБ — это разные открытия, docs/measurements/contracts-s0.md §3.5).
-// База PERF500 подкладывается с ТЕМИ ЖЕ байтами C PERF500-C по тому же пути (лента SSD-610, лид 2026-12-19): в веб-режиме
-// C лежит в MemoryStorage страницы, а в приложении — на диске; S базы без индекса, продукт C не читает (проверяется
-// журналом). Разница без выравнивания печатается для сведения. Порог NFR-03б/22в — 1,5 × Pair.compactBytes.
-// Текст файла контрактов — внешняя строка (TextDecoder), в `JSHeapUsedSize` она не входит. Её в NFR-22б и S-01.13
-// видит второй счётчик, `textBytes`, с тем же порогом (SSD-795).
+// Heap of the schema view and of the contracts view. See docs/code/testing.md, "tests/e2e/contracts: measurements".
 import { expect, test, type Browser, type CDPSession, type Page } from '@playwright/test';
 import { nodes, byTestId } from '@tests/e2e/editor/support';
 import {
@@ -23,12 +14,13 @@ import {
   type FixtureName,
   type Placed,
 } from './support/nfr';
+import { hot } from './support/measure';
 
 test.use({ locale: 'en-US' });
 
 const MEGABYTE = 1024 * 1024;
 const TOTAL_SAMPLES = 16;
-/** Замеров на состояние там, где оператор порога не минимум из 16 (NFR-03, 22в): тот же минимум. */
+/** where the operator is not the minimum of 16 */
 const PART_SAMPLES = 8;
 const NFR22_LIMIT = 0.5 * MEGABYTE;
 const CYCLES = 20;
@@ -43,20 +35,6 @@ function preciseMegabytes(bytes: number) {
 
 function list(xs: number[]) {
   return `[${xs.map(megabytes).join(', ')}]`;
-}
-
-/** Выделяет связь HOT_EDGE: узел — событием click (узел у левого края лежит под панелью «Схемы проекта», React Flow
- * слушает click на узле; так же SSD-609), связь — строкой панели по data-edge-id. */
-async function hot(page: Page, placed: Placed): Promise<void> {
-  const from = JSON.parse(placed.pair.schema).edges.find(
-    (edge: { id: string }) => edge.id === placed.pair.hot.edgeId,
-  ).from.node as string;
-
-  await page.locator(`[data-testid=canvas-node][data-node-id="${from}"]`).dispatchEvent('click');
-  await page
-    .locator(`[data-testid=inspector-edge-row][data-edge-id="${placed.pair.hot.edgeId}"]`)
-    .click();
-  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
 }
 
 async function reopen(page: Page): Promise<void> {
@@ -77,10 +55,8 @@ async function back(page: Page): Promise<void> {
 }
 
 /**
- * Память вне кучи V8: внешние строки и буферы (`Runtime.getHeapUsage`, `backingStorageSize`) после двух сборок мусора,
- * байт. Установление — за вызывающим. Сюда входят и байты файлов в MemoryStorage, поэтому «до» снимается, когда файл
- * уже положен, но ещё не прочитан. Строки с одинаковым содержанием Chromium хранит одной копией: текст, который
- * страница уже читала и удержала, второй раз разницы не даст (SSD-788).
+ * Strings and buffers outside the V8 heap. Bytes of files in MemoryStorage count too, so "before" is taken with the
+ * file put and not yet read. Chromium keeps equal strings once: a text already held adds nothing.
  */
 async function textBytes(cdp: CDPSession): Promise<number> {
   await cdp.send('HeapProfiler.collectGarbage');
@@ -100,7 +76,6 @@ async function open(browser: Browser, fixture: FixtureName): Promise<Opened> {
   return { page, cdp, placed, close: () => context.close() };
 }
 
-/** Кладёт текст файла контрактов открытой схемы в хранилище страницы. */
 async function putContracts(opened: Opened, text: string): Promise<void> {
   await opened.page.evaluate(([path, content]) => window.__SSD_TEST__!.putFile(path!, content!), [
     opened.placed.contractsPath,
@@ -108,10 +83,10 @@ async function putContracts(opened: Opened, text: string): Promise<void> {
   ] as const);
 }
 
-/** Закрепляет счётчик стеков владельцев React DEV на пределе. jsxDEV хранит Error со стеком у первых 10 000 элементов за
- * ~1 с рендера (react-jsx-dev-runtime, `recentlyCreatedOwnerStacks`), поэтому на листе их от 37 до 6084 (до 3–4 МБ) — по
- * скорости машины, а не по коду приложения. Это «режимы» кучи листа; в сборке приложения таких стеков нет (SSD-787).
- * Действует на листы, показанные после вызова: первый лист (`putPair`) до замеров открывается заново. */
+/**
+ * React DEV keeps owner stacks for 37 to 6084 elements by the speed of the machine (up to 4 MB), which the built app
+ * has not; the counter is pinned at its limit. It acts on sheets shown after the call.
+ */
 async function openPinned(browser: Browser, fixture: FixtureName): Promise<Opened> {
   const opened = await open(browser, fixture);
 
@@ -139,17 +114,17 @@ async function openPinned(browser: Browser, fixture: FixtureName): Promise<Opene
   return opened;
 }
 
-/** База PERF500: с байтами C PERF500-C в хранилище (`aligned`) или без них; минимум из N открытий. */
+/** with or without the bytes of the contracts file in storage; the minimum of the openings */
 const bases = new Map<boolean, Promise<{ min: number; all: number[] }>>();
 
-function perf500(browser: Browser, aligned: boolean) {
-  if (!bases.has(aligned)) {
+function perf500(browser: Browser, { isAligned }: { isAligned: boolean }) {
+  if (!bases.has(isAligned)) {
     bases.set(
-      aligned,
+      isAligned,
       (async () => {
         const opened = await openPinned(browser, 'PERF500');
 
-        if (aligned) {
+        if (isAligned) {
           const contracts = buildFixture('PERF500-C', opened.placed.schemaId).contracts!;
 
           await opened.page.evaluate(
@@ -161,14 +136,14 @@ function perf500(browser: Browser, aligned: boolean) {
         const heap = await minHeap(opened.cdp, TOTAL_SAMPLES, () => reopen(opened.page));
         const log = await takeLog(opened.page);
 
-        // продукт не тронул C базы (иначе база мерила бы его загрузку); контроль — открытия читали S
+        // a base that loaded the contracts file would measure its loading; control: the openings read the schema file
         expect(log.filter((entry) => entry.path === opened.placed.contractsPath)).toEqual([]);
         expect(
           log.some((entry) => entry.op === 'readText' && entry.path === opened.placed.schemaPath),
         ).toBe(true);
         await opened.close();
         console.log(
-          `NFR heap PERF500 aligned=${aligned} min=${megabytes(heap.min)} all=${list(heap.all)}`,
+          `NFR heap PERF500 aligned=${isAligned} min=${megabytes(heap.min)} all=${list(heap.all)}`,
         );
 
         return heap;
@@ -176,15 +151,15 @@ function perf500(browser: Browser, aligned: boolean) {
     );
   }
 
-  return bases.get(aligned)!;
+  return bases.get(isAligned)!;
 }
 
 test('NFR-22а куча вида схемы до входа: PERF500-C − PERF500 ≤ 0,5 МБ (минимум из ≥ 16)', async ({
   browser,
 }) => {
   test.setTimeout(600_000);
-  const base = await perf500(browser, true);
-  const plain = await perf500(browser, false);
+  const base = await perf500(browser, { isAligned: true });
+  const plain = await perf500(browser, { isAligned: false });
   const opened = await openPinned(browser, 'PERF500-C');
   const heap = await minHeap(opened.cdp, TOTAL_SAMPLES, () => reopen(opened.page));
   const log = await takeLog(opened.page);
@@ -203,9 +178,8 @@ test('NFR-22а куча вида схемы до входа: PERF500-C − PERF5
 });
 
 /**
- * Прирост `textBytes` за один просмотр полного C без правок. Прогрев — просмотр малого C: он вытесняет большой текст из
- * ячейки «последний прочитанный файл», иначе удержание было бы уже в «до». Полный C кладётся с лишним переводом строки:
- * такого текста страница ещё не читала. `control` — прирост от 1 МБ текста, удержанного нарочно.
+ * A view of a small file first pushes the big text out of the "last read file" slot; the full file is put with one more
+ * line break, as a text never read. `control` is 1 MB held on purpose.
  */
 async function textAfterView(opened: Opened): Promise<{ difference: number; control: number }> {
   const view = async () => {
@@ -222,7 +196,7 @@ async function textAfterView(opened: Opened): Promise<{ difference: number; cont
 
   await view();
   const after = await textBytes(opened.cdp);
-  // «после» измерено после чтения именно этого файла, и сам файл за это время не менялся
+  // "after" followed a read of exactly this file, which was not changed meanwhile
   const ops = (await takeLog(opened.page)).filter(
     (entry) => entry.path === opened.placed.contractsPath,
   );
@@ -237,9 +211,8 @@ async function textAfterView(opened: Opened): Promise<{ difference: number; cont
   return { difference: after - before, control: (await textBytes(opened.cdp)) - after };
 }
 
-// База NFR-22б проходит тот же путь, что и PERF500-C: в каждом замере новое открытие листа, вход в вид контрактов и
-// возврат. Разница — то, что осталось от самих контрактов. Код вида (чанк и функции, скомпилированные при первом входе)
-// остаётся в куче навсегда, одинаково при 0, 5 и 3500 контрактах, и из разницы уходит (SSD-787).
+// The base goes the same way as PERF500-C, so that the code of the view, which stays in the heap after the first entry,
+// drops out of the difference.
 test('NFR-22б после входа без правок и возврата: PERF500-C − PERF500 ≤ 0,5 МБ (минимум из ≥ 16)', async ({
   browser,
 }) => {
@@ -249,12 +222,12 @@ test('NFR-22б после входа без правок и возврата: PE
     const heap = await minHeap(opened.cdp, TOTAL_SAMPLES, async () => {
       await reopen(opened.page);
       await enter(opened.page, opened.placed, rows);
-      // контроль: вид дошёл до списка или до пустого состояния, а не остался на плейсхолдере
+      // control: the view got to the list or to the empty state, not stayed on the placeholder
       await expect(byTestId(opened.page, 'contracts-empty')).toHaveCount(rows === 0 ? 1 : 0);
       await back(opened.page);
     });
     const log = await takeLog(opened.page);
-    // отдельно и после серии: на замеры кучи не влияет
+    // after the series, so it does not touch the heap samples
     const text = rows === 0 ? null : await textAfterView(opened);
 
     await opened.close();
@@ -281,7 +254,7 @@ test('NFR-22б после входа без правок и возврата: PE
     difference,
     'NFR-22б: куча после просмотра без правок − PERF500, байт',
   ).toBeLessThanOrEqual(NFR22_LIMIT);
-  // каждый цикл перечитал C (документ был отпущен): чтений не меньше циклов
+  // each cycle read the file again: the document had been let go
   expect(view.reads).toBeGreaterThanOrEqual(TOTAL_SAMPLES);
   expect(text.control, 'контроль: удержанный текст виден счётчику').toBeGreaterThan(NFR22_LIMIT);
   expect(
@@ -294,7 +267,7 @@ test('NFR-22в после входа с правками: PERF500-C − PERF500 
   browser,
 }) => {
   test.setTimeout(600_000);
-  const base = await perf500(browser, true);
+  const base = await perf500(browser, { isAligned: true });
   const opened = await openPinned(browser, 'PERF500-C');
   const limit = 1.5 * opened.placed.pair.compactBytes;
 
@@ -307,7 +280,7 @@ test('NFR-22в после входа с правками: PERF500-C − PERF500 
   await back(opened.page);
   const heap = await minHeap(opened.cdp, PART_SAMPLES);
 
-  // документ удержан: «Отменить» на виде схемы отменяет правку контракта без чтения C (S-20.7)
+  // the document is held: undo on the schema view reads no contracts file
   await takeLog(opened.page);
   await byTestId(opened.page, 'btn-undo').click();
   const log = await takeLog(opened.page);
@@ -321,7 +294,7 @@ test('NFR-22в после входа с правками: PERF500-C − PERF500 
   expect(
     log.filter((entry) => entry.op === 'readText' && entry.path === opened.placed.contractsPath),
   ).toEqual([]);
-  // контроль: C удержан — разница кучи заметно больше шума NFR-22а
+  // control: the document is held, the growth is well above noise
   expect(difference).toBeGreaterThan(NFR22_LIMIT);
   expect(difference, 'NFR-22в: куча после правок − PERF500, байт').toBeLessThanOrEqual(limit);
 });
@@ -374,8 +347,8 @@ test('NFR-03б на PERF500-C куча вида контрактов − куч�
   );
   expect(difference, 'NFR-03б: куча вида контрактов − вида схемы, байт').toBeLessThanOrEqual(limit);
 
-  // SSD-824. Разность выше включает выгрузку листа (около 30 МБ), и в этом запасе прячутся лишние копии контрактов.
-  // Здесь лист снят с обеих сторон: PERF500-C1 — та же схема с 5 контрактами, замеры тем же порядком.
+  // The difference above includes the unload of the sheet (about 30 MB), where extra copies of the contracts can hide.
+  // Here the sheet is off both sides: PERF500-C1 is the same schema with 5 contracts.
   const one = await open(browser, 'PERF500-C1');
 
   await minHeap(one.cdp, PART_SAMPLES, (index) =>
@@ -401,9 +374,8 @@ test('NFR-03б на PERF500-C куча вида контрактов − куч�
   ).toBeLessThanOrEqual(limit);
 });
 
-// Счётчик стеков React закреплён (`openPinned`), иначе первая точка скачет: после первого возврата лист хранит от 54 до
-// 6084 стеков, по скорости машины, и куча там от 49,8 до 54,3 МБ, а дальше их число почти не меняется. С закреплённым
-// счётчиком стеков 54 в каждой точке. Остальной рост за 20 циклов, около 3,6 %, — скомпилированный код V8 (SSD-839).
+// The counter of React stacks is pinned (`openPinned`), or the first point jumps by the speed of the machine. The rest
+// of the growth over 20 cycles, about 3.6 %, is compiled V8 code.
 test('NFR-03в 20 циклов «вход — выход» без правок на PERF500-C: рост кучи и счётчиков DOM ≤ 5 %', async ({
   browser,
 }) => {
@@ -435,7 +407,6 @@ test('NFR-03в 20 циклов «вход — выход» без правок �
   expect(last.documents, 'NFR-03в: документы').toBeLessThanOrEqual(first.documents);
 });
 
-/** Снимок кучи: число отсоединённых узлов DOM, в имени которых есть `react-flow__`. */
 async function detachedFlowNodes(cdp: CDPSession): Promise<{ count: number; sample: string[] }> {
   await cdp.send('HeapProfiler.collectGarbage');
   const chunks: string[] = [];
@@ -491,7 +462,7 @@ test('NFR-03г 0 отсоединённых узлов react-flow__* в сним
   await heapBytes(opened.cdp);
   const after = await detachedFlowNodes(opened.cdp);
 
-  // контроль поиска: удержанная копия узла листа вне документа находится тем же поиском
+  // control of the search: a copy of a sheet node held outside the document is found the same way
   await opened.page.evaluate(() => {
     (window as unknown as { __ctl: Node }).__ctl = document
       .querySelector('.react-flow__node')!
@@ -507,14 +478,12 @@ test('NFR-03г 0 отсоединённых узлов react-flow__* в сним
   expect(after.count, 'NFR-03г: отсоединённые узлы листа после возврата').toBe(0);
 });
 
-/** Пауза чтения в S-01.13: возврат к схеме должен успеть раньше неё (проверяется часами). */
+/** the return to the schema has to come before the read ends, checked by the clock */
 const READ_DELAY = 6000;
-/** S-01.13: страниц, отменённых чтений на прогрев и на каждое состояние в одной странице. */
 const PAGES = 3;
 const WARM_READS = 3;
 const READS = 2;
 
-/** Вход, возврат к схеме до конца чтения C, конец чтения; затем связь выделена заново — и куча. */
 async function cancelledRead(opened: Opened): Promise<number> {
   await takeLog(opened.page);
   await opened.page.evaluate((ms) => window.__SSD_TEST__!.setDelay(ms), READ_DELAY);
@@ -538,8 +507,7 @@ async function cancelledRead(opened: Opened): Promise<number> {
       { message: 'чтение C началось' },
     )
     .toBe(1);
-  // таймер страницы с той же паузой заведён позже таймера чтения и сработает после него: чтение к этому времени
-  // кончилось, а разбор C дожидается waitQuiet
+  // the page timer with the same delay starts after the read timer, so the read is over when it fires
   const readEnded = opened.page.evaluate(
     (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
     READ_DELAY,
@@ -556,68 +524,68 @@ async function cancelledRead(opened: Opened): Promise<number> {
   return heapBytes(opened.cdp);
 }
 
+/** One page: cancelled reads with the small file, then with the full one. */
+async function measureCancelledReads(opened: Opened) {
+  await reopen(opened.page);
+  const small = buildFixture('PERF500-C1', opened.placed.schemaId).contracts!;
+  const texts: number[] = [];
+  const series = async (count: number) => {
+    const all: number[] = [];
+
+    for (let attempt = 0; attempt < count; attempt++) {
+      all.push(await cancelledRead(opened));
+      texts.push(await textBytes(opened.cdp));
+    }
+
+    return all;
+  };
+
+  await hot(opened.page, opened.placed);
+  // the file lies in storage as bytes, outside JSHeapUsedSize but inside textBytes
+  await putContracts(opened, small);
+  const warm = await series(WARM_READS);
+  const before = await series(READS);
+
+  await putContracts(opened, opened.placed.pair.contracts!);
+  const textBefore = await textBytes(opened.cdp);
+  const control = textBefore - texts.at(-1)!;
+  const after = await series(READS);
+  const difference = Math.min(...after) - Math.min(...before);
+  const textDifference = Math.min(...texts.slice(-READS)) - textBefore;
+
+  return { warm, before, after, control, difference, textDifference };
+}
+
+async function enterAgain(page: Page): Promise<void> {
+  await page.evaluate(() => window.__SSD_TEST__!.setDelay(1500));
+  await byTestId(page, 'contracts-entry').click();
+  await expect(byTestId(page, 'contracts-placeholder')).toBeVisible();
+  await expect(byTestId(page, 'contract-row')).toHaveCount(5, { timeout: 30_000 });
+}
+
 test('S-01.13 куча после отменённого чтения не больше кучи до входа + допуск NFR-22б', async ({
   browser,
 }) => {
   test.setTimeout(900_000);
-  // SSD-783. «До» и «после» — одно и то же состояние одного открытия листа: отменённое чтение позади, связь выделена.
-  // Отличается только прочитанный файл: «до» — 5 контрактов (18 КБ), «после» — полный C (11,9 МБ), поэтому разница —
-  // то, что осталось от документа. Прежде «до» было новым открытием без выделения, и разницу давало не чтение:
-  // код вида контрактов, загруженный первым входом (+2 МБ), и прежний лист, который отпускает выделение (−4 МБ).
-  // Счётчик стеков владельцев React DEV закреплён (`openPinned`, SSD-935). Без этого лист, показанный после возврата,
-  // хранит от 4684 до 10223 стеков — по скорости процессора, и куча той же точки от 51,8 до 55,3 МБ, около 0,65 МБ на
-  // 1000 стеков. Число менялось и между соседними чтениями одной страницы — два уровня, и разница «после − до» выходила
-  // выше порога без удержанного документа. Лист, показанный до закрепления, держит свои стеки, поэтому до первого
-  // замера проект открывается заново.
-  // Первые чтения — прогрев: дальше куча растёт на 0,05–0,15 МБ за чтение (код JIT). Редкий скачок после прогрева
-  // снимают минимум из двух и медиана страниц. Прогрев переоткрытием листа не годится (SSD-661).
-  // Каждая разница — на новой странице: документ, удержанный в одной ячейке, виден только при первом чтении C.
-  // Удержанный текст файла в куче не виден; его видит `textBytes`: «до» снято, когда полный C положен, но не прочитан.
+  // What is measured and why each step is there: docs/code/testing.md, "tests/e2e/contracts: measurements".
   const diffs: number[] = [];
   const textDiffs: number[] = [];
 
   for (let pageIndex = 0; pageIndex < PAGES; pageIndex++) {
     const opened = await openPinned(browser, 'PERF500-C');
+    const { warm, before, after, control, difference, textDifference } =
+      await measureCancelledReads(opened);
 
-    await reopen(opened.page);
-    const small = buildFixture('PERF500-C1', opened.placed.schemaId).contracts!;
-    const texts: number[] = [];
-    const series = async (count: number) => {
-      const all: number[] = [];
-
-      for (let attempt = 0; attempt < count; attempt++) {
-        all.push(await cancelledRead(opened));
-        texts.push(await textBytes(opened.cdp));
-      }
-
-      return all;
-    };
-
-    await hot(opened.page, opened.placed);
-    // содержимое файла лежит в хранилище байтами (Uint8Array): в JSHeapUsedSize не входит, в textBytes входит
-    await putContracts(opened, small);
-    const warm = await series(WARM_READS);
-    const before = await series(READS);
-
-    await putContracts(opened, opened.placed.pair.contracts!);
-    const textBefore = await textBytes(opened.cdp);
-    const control = textBefore - texts.at(-1)!;
-    const after = await series(READS);
-
-    diffs.push(Math.min(...after) - Math.min(...before));
-    textDiffs.push(Math.min(...texts.slice(-READS)) - textBefore);
+    diffs.push(difference);
+    textDiffs.push(textDifference);
     console.log(
       `S-01.13 page=${pageIndex + 1} warm=${list(warm)} before=${list(before)} after=${list(after)} diff=${megabytes(diffs[pageIndex]!)} text-control=${preciseMegabytes(control)} text-diff=${preciseMegabytes(textDiffs[pageIndex]!)}`,
     );
-    // контроль: замена малого файла полным видна счётчику, иначе нулевая разница ничего не значит
+    // control: without it a zero difference means nothing
     expect(control, 'контроль: байты полного C видны счётчику').toBeGreaterThan(NFR22_LIMIT);
 
     if (pageIndex === PAGES - 1) {
-      // повторный вход в ту же связь: снова плейсхолдер, затем список
-      await opened.page.evaluate(() => window.__SSD_TEST__!.setDelay(1500));
-      await byTestId(opened.page, 'contracts-entry').click();
-      await expect(byTestId(opened.page, 'contracts-placeholder')).toBeVisible();
-      await expect(byTestId(opened.page, 'contract-row')).toHaveCount(5, { timeout: 30_000 });
+      await enterAgain(opened.page);
     }
 
     await opened.close();

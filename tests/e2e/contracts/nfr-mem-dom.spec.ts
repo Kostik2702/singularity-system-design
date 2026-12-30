@@ -1,14 +1,9 @@
-// SSD-610 (CT-T7c): NFR-02 — в виде контрактов лист не отрисован; ≤ 2500 элементов DOM на списке из 50 контрактов
-// (вариант B «Дорожки сторон» — единственный, ux.md §2.1) и на детали контракта с 50 полями (architecture.md §5.1;
-// requirements.md S-20.1). Список из 50 и деталь — пара EDGE200 (SSD-608), у которой связь HOT_EDGE урезана до 50
-// контрактов (индекс S тоже 50); большой контракт c_000_0 (50 полей тела, пример 1000 строк) получает 20 ответов —
-// объём NFR-10 «20 ответов в контракте», которого нет в фикстурах SSD-608, а его пример (1000 строк, у генератора около
-// 41 КБ) расширяется до ≥ 100 КБ теми же 1000 строками — объём NFR-10 «пример 1000 строк / 100 КБ» (решение лида по
-// 20 ответам, лента SSD-610 2026-12-19; EDGE200 под объём NFR-10 доводит SSD-613). Счёт элементов — весь документ
-// (`document.querySelectorAll('*')`), то есть экран целиком, а не только корень вида.
+// No sheet in the contracts view, and a limit on DOM elements of the whole screen. See docs/code/testing.md,
+// "tests/e2e/contracts: measurements".
 import { expect, test, type Page } from '@playwright/test';
 import { nodes, byTestId } from '@tests/e2e/editor/support';
 import { buildFixture, HOT_EDGE, putPair, takeLog, type Placed } from './support/nfr';
+import { hot } from './support/measure';
 
 test.use({ locale: 'en-US' });
 
@@ -17,12 +12,11 @@ const LIST = 50;
 const RESPONSES = 20;
 const EXAMPLE_BYTES = 100_000;
 
-/** Значения строк примера JSON дополнены до 100 знаков: строк столько же, JSON прежний, байт ≥ 100 КБ. */
+/** the same number of lines, still JSON, at least 100 KB */
 function widen(text: string) {
   return text.replace(/": "([^"]*)"/g, (_, value: string) => `": "${value.padEnd(100, 'x')}"`);
 }
 
-/** Заменяет пример `from` везде в контракте (тело, запрос, сообщение — где форма его держит). */
 function swapExample(input: unknown, from: string, to: string): unknown {
   if (input === from) {
     return to;
@@ -69,24 +63,10 @@ function sheetCount(page: Page) {
   return page.evaluate((selector) => document.querySelectorAll(selector).length, SHEET);
 }
 
-/** Выделяет связь HOT_EDGE: узел — событием click (узел у левого края лежит под панелью «Схемы проекта», React Flow
- * слушает click на узле; так же SSD-609), связь — строкой панели по data-edge-id. */
-async function hot(page: Page, placed: Placed): Promise<void> {
-  const from = JSON.parse(placed.pair.schema).edges.find(
-    (edge: { id: string }) => edge.id === placed.pair.hot.edgeId,
-  ).from.node as string;
-
-  await page.locator(`[data-testid=canvas-node][data-node-id="${from}"]`).dispatchEvent('click');
-  await page
-    .locator(`[data-testid=inspector-edge-row][data-edge-id="${placed.pair.hot.edgeId}"]`)
-    .click();
-  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
-}
-
 type Doc = { edges: Record<string, Record<string, unknown>[]> };
 type Sheet = { edges: { id: string; contractCount?: number }[] };
 
-/** S и C EDGE200, у которой HOT_EDGE — 50 контрактов (индекс тоже 50), а у большого контракта 20 ответов. */
+/** EDGE200 cut to 50 contracts on the hot edge, its big contract given 20 responses */
 function list50(schema: string, contracts: string): { schema: Sheet; contracts: Doc } {
   const sheet = JSON.parse(schema) as Sheet;
 
@@ -109,7 +89,6 @@ function list50(schema: string, contracts: string): { schema: Sheet; contracts: 
   return { schema: sheet, contracts: doc };
 }
 
-/** Подкладывает `list50` поверх EDGE200 и открывает проект заново. */
 async function placeList50(page: Page): Promise<Placed> {
   const placed = await putPair(page, 'EDGE200');
   const { schema, contracts } = list50(placed.pair.schema, placed.pair.contracts!);
@@ -139,7 +118,7 @@ test('NFR-02 0 элементов листа в виде контрактов (P
 }) => {
   test.setTimeout(120_000);
   const placed = await putPair(page, 'PERF500-C');
-  // контроль запроса: на виде схемы тот же запрос находит лист
+  // control of the query: on the schema view it finds the sheet
   const before = await sheetCount(page);
 
   expect(before).toBeGreaterThan(1000);
@@ -189,9 +168,9 @@ test('NFR-02 ≤ 2500 элементов DOM на детали контракт�
   const detail = byTestId(page, 'contract-detail');
 
   await expect(detail).toBeVisible();
-  // оракул объёма: деталь показывает 50 полей тела и 20 ответов большого контракта
+  // the detail really shows the big contract
   await expect(detail.getByText('Outcome 19 of the big contract')).toBeVisible();
-  // строки с ячейками (без строки заголовка таблицы)
+  // without the header row of the table
   const fields = await detail
     .getByRole('row')
     .filter({ has: page.getByRole('cell') })
@@ -204,14 +183,21 @@ test('NFR-02 ≤ 2500 элементов DOM на детали контракт�
   expect(all, 'элементы DOM экрана с деталью из 50 полей').toBeLessThanOrEqual(LIMIT);
 });
 
+function contractsIn(document: Doc): number {
+  let count = 0;
+
+  for (const contracts of Object.values(document.edges)) {
+    count += contracts.length;
+  }
+
+  return count;
+}
+
 test('NFR-10 объёмы раздела 6 требований держат фикстуры замеров', () => {
-  // requirements.md §6 NFR-10: 200 контрактов на связь, 3500 на схему, 50 полей в блоке, 20 ответов в контракте,
-  // пример 1000 строк / 100 КБ
+  // the volumes: contracts per edge and per schema, fields in a block, responses in a contract, lines and bytes of an
+  // example
   const performanceContracts = JSON.parse(buildFixture('PERF500-C').contracts!) as Doc;
-  const perSchema = Object.values(performanceContracts.edges).reduce(
-    (count, xs) => count + xs.length,
-    0,
-  );
+  const perSchema = contractsIn(performanceContracts);
   const edge = buildFixture('EDGE200');
   const e200 = JSON.parse(edge.contracts!) as Doc;
   const big = e200.edges[HOT_EDGE]![0]! as { body: unknown[] };
@@ -219,7 +205,7 @@ test('NFR-10 объёмы раздела 6 требований держат ф�
   const responses = (contracts.edges[HOT_EDGE]![0]! as { responses: unknown[] }).responses.length;
   const example = exampleOf(contracts.edges[HOT_EDGE]![0])!;
 
-  JSON.parse(example); // расширенный пример — по-прежнему JSON
+  JSON.parse(example); // the widened example is still JSON
   const lines = example.split('\n').length;
   const bytes = new TextEncoder().encode(example).length;
   const rawBytes = new TextEncoder().encode(exampleOf(big)!).length;

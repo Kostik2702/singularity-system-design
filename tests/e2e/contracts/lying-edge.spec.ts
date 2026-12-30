@@ -1,6 +1,5 @@
-// SSD-893 (tester), S-2: the contracts file has contracts of an edge that the open diagram lacks. The first edit of the
-// contracts keeps the file beside and says so in a yellow bar, on three languages. The texts are typed from the table of
-// the ticket (`LYING_BAR`), those of the buttons by hand.
+// The contracts file holds contracts of an edge that the open diagram lacks: the first edit keeps the file beside and
+// says so in a yellow bar.
 import { expect, test } from '@playwright/test';
 import { schemaIdOf, setAutosave } from '@tests/fixtures/contracts/states';
 import {

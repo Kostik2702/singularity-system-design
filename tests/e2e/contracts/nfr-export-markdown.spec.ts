@@ -1,11 +1,5 @@
-// SSD-610 (CT-T7c): NFR-08 — быстрый экспорт Markdown (architecture.md §5.1; requirements.md §6). Методика времени —
-// как PERF500 (§5.3): калибровка и замедление ЦП до эталона ×4, прогрев плюс медиана пяти, вторая серия при выходе за
-// порог (`verdict`, `pooledMedian`). Замер — от «Экспорт» в окне до результата на экране плюс два кадра (`measure`).
-// (1) весь проект PERF500-C ≤ 2 с — dev-сервер прогона, пара `putPair`;
-// (2) схема без контрактов (PERF500) — не больше +5 % к версии 0.1.0 (тег v0.1.0 = коммит 13c748f): обе версии
-//     собираются `vite build` (0.1.0 — из `git archive`, дерево репозитория не трогается) и отдаются странице
-//     перехватом запросов; лист подкладывается снимком `?storage=session`, как в performance.spec.ts (у 0.1.0 нет
-//     `putFile`); замеры двух версий чередуются на двух страницах с одинаковым замедлением.
+// Fast Markdown export: the whole project against a time limit, a schema without contracts against version 0.1.0. See
+// docs/code/testing.md, "tests/e2e/contracts: measurements".
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -36,12 +30,7 @@ const BIG = readFileSync(join(ROOT, 'tests/fixtures/performance/big-500-700.sche
 
 type ExportClock = { t0?: number; t1?: number };
 
-/**
- * Один экспорт Markdown: окно, область, формат, «Экспорт» — замер до результата, закрытие окна. Время меряет
- * страница: `performance.now()` от нажатия «Экспорт» (click в фазе захвата) до появления результата или ошибки в
- * DOM (MutationObserver). Время со стороны теста (Date.now() вокруг ожиданий Playwright и `settle`) квантовано
- * ~15 мс (серии SSD-610: уровни ~110 / ~125 мс при пороге 5 % ≈ 5,5 мс) и не различает 5 %.
- */
+/** The page takes the time itself: the clock of the test side is quantised at about 15 ms and cannot tell 5 %. */
 async function exportOnce(
   page: Page,
   cdp: CDPSession,
@@ -52,7 +41,7 @@ async function exportOnce(
   await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
   await byTestId(page, 'export-scope').getByText(scope, { exact: true }).click();
   await byTestId(page, 'export-format-markdown').click();
-  // часы ставятся, пока результата нет: иначе наблюдатель увидел бы старый результат
+  // the observer would otherwise see an old result
   await expect(byTestId(page, 'export-result').or(byTestId(page, 'export-error'))).toHaveCount(0);
   await page.evaluate(() => {
     const clock: ExportClock = {};
@@ -124,7 +113,7 @@ test('NFR-08 экспорт Markdown всего проекта PERF500-C ≤ 2 �
       return values;
     },
   });
-  // контроль: экспорт читал C (иначе мерили бы экспорт без контрактов)
+  // control: without a read of the contracts file the export without contracts would be measured
   const log = await takeLog(page);
 
   expect(log.some((entry) => entry.op === 'readText' && entry.path === placed.contractsPath)).toBe(
@@ -132,10 +121,6 @@ test('NFR-08 экспорт Markdown всего проекта PERF500-C ≤ 2 �
   );
   expect(seen.flat().length).toBeGreaterThanOrEqual(5);
 });
-
-// ---------------------------------------------------------------------------------------------
-// (2) против 0.1.0
-// ---------------------------------------------------------------------------------------------
 
 function workDir() {
   return join(test.info().project.outputDir, 'nfr-export');
@@ -188,7 +173,6 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
 };
 
-/** Страница со сборкой `dir` на адресе http://nfr08.test и открытым листом PERF500 (снимок sessionStorage). */
 async function openBuild(browser: Browser, dir: string): Promise<{ page: Page; cdp: CDPSession }> {
   const context = await browser.newContext({ locale: 'en-US' });
 
@@ -224,8 +208,8 @@ test('NFR-08 экспорт схемы без контрактов (PERF500) ≤
   const machine = await calibrateClean(old.page, old.cdp, { label: 'NFR-08-010' });
 
   await now.cdp.send('Emulation.setCPUThrottlingRate', { rate: machine.applied });
-  // 18 пар и вторая серия 27; после двух серий — медиана отношений соседних замеров. Перевыборка 28 серий GitHub
-  // (SSD-894): ложное красное 0,011 % на прогон (было 0,63 % при 9+9), +6 мс красные в 82 % прогонов (было 80 %).
+  // 18 pairs and a second series of 27: by 28 series of CI the false red is 0.011 % a run, and +6 ms stays red in 82 %
+  // of runs
   const series = async (pairs: number) => {
     const beforeSeries: number[] = [];
     const afterSeries: number[] = [];
@@ -233,7 +217,7 @@ test('NFR-08 экспорт схемы без контрактов (PERF500) ≤
     await exportOnce(old.page, old.cdp, 'Current diagram');
     await exportOnce(now.page, now.cdp, 'Current diagram');
 
-    // не меньше 9 замеров на сборку: медиана из 5 переключалась между уровнями времени (серия 3 SSD-610)
+    // a median of 5 switched between levels of time, so no fewer than 9 samples a build
     for (let index = 0; index < pairs; index++) {
       beforeSeries.push(await exportOnce(old.page, old.cdp, 'Current diagram'));
       afterSeries.push(await exportOnce(now.page, now.cdp, 'Current diagram'));

@@ -1,10 +1,5 @@
-// SSD-609 (CT-T7b): пороги времени на одной длинной связи EDGE200 (200 контрактов, у первого 50 полей тела и пример
-// 1000 строк; tests/fixtures/performance/generate-contracts.ts) — NFR-06 (ввод) и NFR-09 (прокрутка), architecture.md
-// §5.1, методика §5.3, требования NFR-06/NFR-09 (requirements.md, таблица НФТ): busy на одно нажатие в поле описания
-// и в полях имени и описания блока из 50 полей — медиана ≤ 16 мс для описания контракта и ≤ 22 мс для ячеек (решение владельца
-// 2026-12-20, лента SSD-446: браузерная раскладка и живая подпись шага, SSD-634/637/640), 95-й процентиль ≤ 50 мс,
-// ни одной задачи > 100 мс за 50 нажатий;
-// прокрутка списка сверху вниз колесом за ≈ 2 с — 0 задач > 50 мс. Калибровка ×4; пороги растягиваются на stretch.
+// Typing and scrolling time on one connection with 200 contracts. See docs/code/testing.md, "tests/e2e/contracts:
+// measurements".
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { blockOf, editor, rows, saved } from '@tests/fixtures/contracts/two-files';
 import { byTestId } from '@tests/e2e/editor/support';
@@ -20,6 +15,7 @@ import {
   verdict,
   type Machine,
 } from './support/nfr';
+import { p95 } from './support/measure';
 
 test.use({ locale: 'en-US', actionTimeout: 30_000, navigationTimeout: 30_000 });
 
@@ -31,14 +27,6 @@ const LIMIT = { median: 16, medianField: 22, p95: 50, task06: 100, task09: 50 } 
 let CDP: CDPSession;
 let MACHINE: Machine;
 
-/** 95-й процентиль по ближайшему рангу: ceil(0,95·n)-е значение по возрастанию. */
-function p95(xs: number[]): number {
-  const sorted = [...xs].sort((left, right) => left - right);
-
-  return sorted[Math.max(Math.ceil(0.95 * sorted.length) - 1, 0)] ?? 0;
-}
-
-/** Список EDGE200 открыт: связь e_000 (n_000 вне видимой части листа выделяется событием click), 200 строк. */
 async function openList(page: Page): Promise<void> {
   await putPair(page, 'EDGE200');
   await saved(page);
@@ -51,19 +39,18 @@ async function openList(page: Page): Promise<void> {
   await expect(rows(page)).toHaveCount(CONTRACTS);
 }
 
-/** Правка первого контракта (50 полей тела, пример 1000 строк). */
 async function editBig(page: Page): Promise<void> {
   await rows(page).first().locator('[data-row-key]').click();
   await expect(byTestId(page, 'contract-detail')).toBeVisible();
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
-  // контроль, что это большой контракт: 50 полей тела
+  // control that this is the big contract
   expect(
     await editor(page).getByRole('textbox', { name: 'Field', exact: true }).count(),
   ).toBeGreaterThanOrEqual(50);
 }
 
-/** Поле ввода: подпись для названия теста, где его искать и порог медианы busy нажатия (мс). */
+/** label for the test title, where the field is, and the limit of the median busy time of a press (ms) */
 const FIELDS: [string, (page: Page) => Locator, number][] = [
   [
     'описание',
@@ -75,7 +62,7 @@ const FIELDS: [string, (page: Page) => Locator, number][] = [
     (page) => editor(page).getByRole('textbox', { name: 'Field', exact: true }).first(),
     LIMIT.medianField,
   ],
-  // ячейка той же таблицы, что и имя поля: порог тот же (SSD-816, G-12)
+  // a cell of the same table as the field name, so the same limit
   [
     'описание поля в блоке из 50 полей',
     (page) =>
@@ -86,7 +73,7 @@ const FIELDS: [string, (page: Page) => Locator, number][] = [
   ],
 ];
 
-/** 50 нажатий в поле: busy каждого (TaskDuration от нажатия до двух кадров) и длинные задачи всей серии. */
+/** busy time is TaskDuration from the press to two frames */
 async function typing(
   page: Page,
   field: Locator,
@@ -116,7 +103,7 @@ async function typing(
 
   const longs = await stopLongTasks(page, 'keep');
 
-  // контроль, что меряли ввод: в поле добавились все 50 знаков
+  // control that typing was what got measured
   expect((await field.inputValue()).length).toBe(before.length + PRESSES);
   await saved(page);
 
@@ -124,7 +111,7 @@ async function typing(
 }
 
 test.beforeEach(async ({ page }) => {
-  // абсолютный порог: вердикт только на production-сборке (решение владельца, лента SSD-609 18:37)
+  // an absolute limit holds only on the production build
   test.skip(
     test.info().project.name !== 'nfr-prod',
     'абсолютный порог — только на production-сборке: npx playwright test -c playwright.nfr-prod.config.ts',
@@ -194,11 +181,9 @@ for (const [label, fieldOf, medianLimit] of FIELDS) {
   });
 }
 
-test('NFR-09 прокрутка списка EDGE200 сверху вниз колесом за ≈ 2 с — 0 задач > 50 мс', async ({
-  page,
-}) => {
-  // прокручиваемый предок строк списка
-  const max = await page.evaluate(() => {
+/** Marks the scrolling ancestor of the list rows and returns how far it scrolls. */
+function markListScroller(page: Page): Promise<number> {
+  return page.evaluate(() => {
     let element: HTMLElement | null = document.querySelector('[data-testid=contract-row]');
 
     while (
@@ -219,6 +204,19 @@ test('NFR-09 прокрутка списка EDGE200 сверху вниз ко�
 
     return element.scrollHeight - element.clientHeight;
   });
+}
+
+async function scroll(page: Page, { steps, delta }: { steps: number; delta: number }) {
+  for (let i = 0; i < steps; i++) {
+    await page.mouse.wheel(0, delta);
+    await settle(page);
+  }
+}
+
+test('NFR-09 прокрутка списка EDGE200 сверху вниз колесом за ≈ 2 с — 0 задач > 50 мс', async ({
+  page,
+}) => {
+  const max = await markListScroller(page);
 
   expect(max, 'список длиннее окна').toBeGreaterThan(2000);
   const list = page.locator('[data-nfr-scroll="1"]');
@@ -226,16 +224,11 @@ test('NFR-09 прокрутка списка EDGE200 сверху вниз ко�
   const bounds = (await list.boundingBox())!;
 
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-  const steps = 60; // по два кадра на шаг: ≈ 2 с при 60 кадрах/с
+  const steps = 60; // two frames a step: about 2 s at 60 frames a second
   const delta = Math.ceil(max / steps) + 20;
-  const pass = async (sign: 1 | -1) => {
-    for (let i = 0; i < steps; i++) {
-      await page.mouse.wheel(0, sign * delta);
-      await settle(page);
-    }
-  };
+  const pass = (sign: 1 | -1) => scroll(page, { steps, delta: sign * delta });
 
-  // прогрев: вниз и обратно наверх
+  // warm-up: down and back up
   await pass(1);
   await pass(-1);
   await expect.poll(top).toBe(0);

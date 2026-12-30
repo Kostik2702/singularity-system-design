@@ -1,7 +1,8 @@
-// SSD-800: фокус списка контрактов под фильтром и удержание клавиши в настоящем браузере. Сценарии S-2, S-6 (строка 1),
-// S-8, S-10 тикета; остальные - tests/editor/contracts/list-filter-focus.test.tsx. Ожидания - из правил FR-1…FR-5.
+// Focus of the filtered contract list and a held key, which need a real browser. The other cases:
+// tests/editor/contracts/list-filter-focus.test.tsx.
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
+import { rows } from '@tests/fixtures/contracts/two-files';
 import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './support/world';
 
 function filter(page: Page) {
@@ -12,11 +13,7 @@ function row(page: Page, id: string) {
   return page.locator(`[data-row-key="e_web_auth/${id}"]`);
 }
 
-function rows(page: Page) {
-  return byTestId(page, 'contract-row');
-}
-
-/** Связь с контрактами `titles` (id - само название), открыт их список. */
+/** the id of a contract is its title */
 async function openList(page: Page, titles: string[], text = ''): Promise<void> {
   const contracts = titles.map((title, i) => http(title, { title, path: `/p${i}` }));
 
@@ -34,20 +31,20 @@ async function openList(page: Page, titles: string[], text = ''): Promise<void> 
 
 async function expectRows(page: Page, ids: string[]) {
   await expect(rows(page)).toHaveCount(ids.length);
-  const got = await rows(page).evaluateAll((elements) =>
+  const shownIds = await rows(page).evaluateAll((elements) =>
     elements.map((element) => (element as HTMLElement).dataset['contractId']),
   );
 
-  expect(got).toEqual(ids);
+  expect(shownIds).toEqual(ids);
 }
 
-/** Нажатие в поле фильтра: фокус остаётся в нём. */
+/** the focus must stay in the field */
 async function pressInFilter(page: Page, key: string) {
   await page.keyboard.press(key);
   await expect(filter(page)).toBeFocused();
 }
 
-/** Одно нажатие и `repeats` автоповторов (повторный down без up браузер получает с `repeat`). */
+/** a second down without up reaches the browser as an auto-repeat */
 async function hold(page: Page, key: string, repeats: number) {
   for (let i = 0; i <= repeats; i++) {
     await page.keyboard.down(key);
@@ -127,7 +124,7 @@ for (const key of ['Backspace', 'Delete']) {
     await page.keyboard.press(key);
     await expectRows(page, ['A', 'D']);
     await expect(row(page, 'D')).toBeFocused();
-    // Два нажатия - два шага истории: удержание не добавило лишних.
+    // two presses are two history steps: holding added none
     await page.keyboard.press('ControlOrMeta+z');
     await expectRows(page, ['A', 'C', 'D']);
     await page.keyboard.press('ControlOrMeta+z');
@@ -142,7 +139,7 @@ test('S-10 клавишу держат, пока фокус уходит с по
   await row(page, 'Login').focus();
   await hold(page, 'Backspace', 10);
   await expect(filter(page)).toBeFocused();
-  // Образец: повторы дошли до поля и стёрли текст (G-8).
+  // control: the repeats reached the field and erased its text
   await expect(filter(page)).toHaveValue('');
   await expectRows(page, ['Logout', 'Users']);
 });
