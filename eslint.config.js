@@ -52,8 +52,8 @@ const LOCAL = {
 };
 
 /**
- * Tests and their support are not held to the length of a function: a `describe` is a list of cases, and
- * ESLint cannot exempt it by name. The other limits of size hold for them too.
+ * Tests and their support: `max-lines-per-function` cannot exempt a `describe` by name, so it is off and
+ * `local/max-test-lines` and `local/max-helper-lines` hold their functions. A file has up to 1000 lines.
  */
 const ANY_LENGTH = [
   'tests/**',

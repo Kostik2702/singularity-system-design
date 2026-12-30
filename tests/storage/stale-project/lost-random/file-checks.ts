@@ -1,4 +1,3 @@
-// @vitest-environment node
 // The rules a run keeps for the files: what another wrote is not overwritten, changed or lost.
 import { isContractsPath } from '@/storage/testing/paths';
 import type { Event } from '@tests/storage/stale-project/meddler';

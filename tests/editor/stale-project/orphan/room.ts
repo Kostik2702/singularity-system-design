@@ -4,13 +4,13 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, vi } from 'vitest';
-import type { StorageAdapter } from '@/common/types/storage/adapter';
-import { StorageError } from '@/storage/errors';
-import { createProjectSession } from '@/features/editor/screen/project-session';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import { SCHEMA_X, SCHEMA_Z, makeWorld, toJsonText } from '@tests/storage/stale-project/support';
-import type { Op } from '@tests/storage/stale-project/support';
+import type { World } from '@tests/storage/stale-project/support';
 import { CONTRACTS_PATH_X, waitUntil } from '@tests/editor/stale-project/stage';
+import { Calls } from './room/calls';
+import { filesOf, lossesOf } from './room/files';
+import { handsOf, openRoom } from './room/window';
 
 const roots: string[] = [];
 
@@ -87,69 +87,6 @@ export function sheetOf(
   });
 }
 
-/** The storage of the window: every call is numbered and logged, may fail and may be preceded by an act. */
-export class Calls {
-  log: string[] = [];
-  /** Asked before every call; `true` makes it fail with `io`. */
-  fails: ((entry: string, at: number) => boolean) | null = null;
-  /** What the window wrote over or removed in the contracts files: the bytes that lay there. */
-  over: Uint8Array[] = [];
-  private acts: { entry: string; act: () => unknown }[] = [];
-
-  /** Once, right before the next such call. */
-  before(op: Op, file: string, act: () => unknown): void {
-    this.acts.push({ entry: `${op} ${file}`, act });
-  }
-  /** The next such call fails, those after it do not. */
-  failNext(op: Op, file: string): void {
-    this.before(op, file, () => {
-      throw new StorageError('io', `broken ${op} ${file}`, { path: file });
-    });
-  }
-  wrap(inner: StorageAdapter, dir: string): StorageAdapter {
-    return new Proxy(inner, {
-      get: (target, key) => {
-        const value = Reflect.get(target, key) as unknown;
-
-        if (typeof value !== 'function') {
-          return value;
-        }
-
-        const method = value as (...args: unknown[]) => unknown;
-
-        if (key === 'join' || key === 'fileId') {
-          return method.bind(target);
-        }
-
-        return async (file: string, ...rest: unknown[]) => {
-          const name = file.startsWith(`${dir}/`) ? file.slice(dir.length + 1) : '.';
-          const entry = `${String(key)} ${name.replace(/\d{8}T\d{6}Z(-\d+)?/, '<time>')}`;
-
-          this.log.push(entry);
-          const at = this.acts.findIndex((act) => act.entry === entry);
-
-          if (at >= 0) {
-            await this.acts.splice(at, 1)[0]!.act();
-          }
-
-          if (this.fails?.(entry, this.log.length)) {
-            throw new StorageError('io', `broken ${entry}`, { path: file });
-          }
-
-          const isErasing = /^(writeText|remove) .*\.contracts\.json$/.test(entry);
-          const lay = isErasing ? await inner.readBytes(file).catch(() => null) : null;
-          const done: unknown = await method.call(target, file, ...rest);
-
-          if (lay !== null) {
-            this.over.push(lay);
-          }
-
-          return done;
-        };
-      },
-    });
-  }
-}
 export const BACKUP = 'schemas/x.contracts.<time>.bak.json';
 
 export interface RoomOptions {
@@ -166,13 +103,8 @@ export interface RoomOptions {
   }) => unknown;
 }
 
-export async function createRoom(options: RoomOptions = {}) {
-  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-893-')));
-
-  roots.push(root);
-  const disk = new NodeFsAdapter();
-  const world = await makeWorld(disk, root, [SCHEMA_X, SCHEMA_Z]);
-  const { sheet = ['e1'], note, file = BOTH, autosave = false } = options;
+async function putFiles(world: World, options: RoomOptions) {
+  const { sheet = ['e1'], note, file = BOTH } = options;
 
   await world.put(
     SCHEMA_X.file,
@@ -189,127 +121,34 @@ export async function createRoom(options: RoomOptions = {}) {
     dir: world.dir,
     put: (relativePath, content) => world.put(relativePath, content),
   });
+}
 
-  const calls = new Calls();
-  /** Every message shown, in order; the same one that stays is one. */
-  const shown: { kind: string; path?: string; hasDropped?: boolean }[] = [];
-  let isAutosaveOn = autosave;
-  /** A window over the folder: opened again, it is a new session of the schema. */
-  const start = async () => {
-    const { project } = await world.open();
-    const session = createProjectSession({
-      storage: calls.wrap(disk, world.dir),
-      initial: project,
-      isAutosaveOn: () => isAutosaveOn,
-      onLeave: () => {},
-    });
-    let last: unknown = null;
+export async function createRoom(options: RoomOptions = {}) {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-893-')));
 
-    session.subscribe(() => {
-      const { notice } = session.getSnapshot();
+  roots.push(root);
+  const disk = new NodeFsAdapter();
+  const world = await makeWorld(disk, root, [SCHEMA_X, SCHEMA_Z]);
 
-      if (notice !== last && notice !== null) {
-        shown.push(notice as never);
-      }
-
-      last = notice;
-    });
-
-    session.start();
-    await waitUntil(() => expect(session.getSnapshot().session?.schemaId).toBe(SCHEMA_X.id));
-    calls.log = [];
-
-    return session;
-  };
-
-  let session = await start();
-  const open = () => session.getSnapshot().session!;
-  const editor = () => open().store.getState();
-  const dispatch = (command: unknown) =>
-    expect(editor().dispatch(command as never)).toMatchObject({ ok: true });
-  const names = async () =>
-    (await world.names())
-      .filter((name) => name.endsWith('.bak.json'))
-      .map((name) => `schemas/${name}`);
-  const settled = () => waitUntil(() => expect(open().persistence.status).not.toBe('saving'));
+  await putFiles(world, options);
+  const view = await openRoom({
+    world,
+    disk,
+    calls: new Calls(),
+    shown: [],
+    isAutosaveOn: options.autosave ?? false,
+  });
   const room = {
     world,
-    calls,
-    shown,
+    calls: view.calls,
+    shown: view.shown,
     dir: world.dir,
     get session() {
-      return session;
+      return view.session;
     },
-    open,
-    editor,
-    dispatch,
-    settled,
-    autosave: (isOn: boolean) => {
-      isAutosaveOn = isOn;
-    },
-    async restart() {
-      session.dispose();
-      session = await start();
-    },
-    enter: () => open().contracts.enter(),
-    leave: () => open().contracts.leave(),
-    phase: () => editor().contracts.kind,
-    title: (value: string, edgeId = 'e1', contractId = 'c1') =>
-      dispatch({ type: 'setContractValue', edgeId, contractId, path: ['title'], value }),
-    remove: (id: string) => dispatch({ type: 'removeEdges', ids: [id] }),
-    async save() {
-      await open().persistence.save();
-      await settled();
-    },
-    status: () => open().persistence.status,
-    error: () =>
-      (open().persistence.lastError as { projectError?: { code: string } } | null)?.projectError
-        ?.code,
-    notice: () => session.getSnapshot().notice as { kind: string; path?: string } | null,
-    /** The bars about a copy, each once. */
-    bars: () => shown.filter((notice) => notice.kind === 'contractsAside'),
-    copyNames: names,
-    /** The copies as text, byte for byte (latin-1). */
-    copies: async () => {
-      const snap = await world.snap();
-
-      return (await names()).map((name) => snap[name]!);
-    },
-    disk: async (relativePath = CONTRACTS_PATH_X) => (await world.snap())[relativePath],
-    /** The files with contracts of `id` that the window wrote over, with no copy of the same bytes beside them. */
-    lost: async (id = 'e2') => {
-      const kept = await room.copies();
-
-      return calls.over
-        .map((bytes) => Buffer.from(bytes))
-        .filter((bytes) => {
-          const content = bytes.toString('utf8').replace(/^\uFEFF/, '');
-
-          // Not JSON: nobody can say whose contracts are there, so a copy is owed too
-          if (!content.trimEnd().endsWith('}')) {
-            return true;
-          }
-
-          const { edges } = JSON.parse(content) as { edges: Record<string, unknown[]> };
-
-          return Object.hasOwn(edges, id) && edges[id]!.length > 0;
-        })
-        .map((bytes) => bytes.toString('latin1'))
-        .filter((content) => !kept.includes(content));
-    },
-    /** The titles by edges in the contracts file on the disk; edges with no contract too. */
-    titles: async (relativePath = CONTRACTS_PATH_X) => {
-      const doc = JSON.parse(await world.get(relativePath)) as {
-        edges: Record<string, { title: string }[]>;
-      };
-
-      return Object.fromEntries(
-        Object.entries(doc.edges).map(([id, list]) => [id, list.map((contract) => contract.title)]),
-      );
-    },
-    /** The calls that touch the contracts file or the copies, from entry `from` of the log. */
-    onContractsPath: (from = 0) =>
-      calls.log.slice(from).filter((call) => /contracts|^list schemas$/.test(call)),
+    ...handsOf(view),
+    ...filesOf(view),
+    ...lossesOf(view),
   };
 
   return room;
@@ -343,4 +182,4 @@ export async function expectKeptOnce(
   expect(await room.titles(relativePath)).toEqual(titles);
 }
 
-export { SCHEMA_X, CONTRACTS_PATH_X, SCHEMA_Z, waitUntil, vi };
+export { Calls, SCHEMA_X, CONTRACTS_PATH_X, SCHEMA_Z, waitUntil, vi };

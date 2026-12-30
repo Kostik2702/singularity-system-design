@@ -1,4 +1,3 @@
-// @vitest-environment node
 // A schema file and project.json keep every number the app does not understand. Texts are compared, built by an
 // indenter of the test and exact decimal arithmetic, because `JSON.parse` loses such numbers.
 import { parseSchemaFile, serializeSchema } from '@/storage/serialization';

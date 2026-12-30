@@ -2,7 +2,7 @@
 // The open project `chat` and the other project that takes its folder, on the built application with a fake Tauri.
 // Shared by ./foreign-project.spec.ts and ../export/foreign-folder.spec.ts.
 import { expect, type Page } from '@playwright/test';
-import { APP_URL, buildPage, diskFiles, fakeTauri, serveBuilt } from '@tests/e2e/platform/support';
+import { APP_URL, app, diskFiles, fakeTauri, serveBuilt } from '@tests/e2e/platform/support';
 import type { Language } from '@/common/types/i18n/languages';
 import type { FileTexts } from '@/storage/testing/file-texts';
 import { expectState, schemaItem, byTestId } from './support';
@@ -84,13 +84,6 @@ export type Fake = Window & {
   __FAKE_TAURI__: { destroyed: number; put(path: string, text: string): void };
   __TAURI_INTERNALS__: { invoke(command: string, args: unknown): Promise<unknown> };
 };
-let built = '';
-
-/** Call in `beforeAll` of the spec, before `openOld`. */
-export async function buildOnce(): Promise<void> {
-  built = await buildPage();
-}
-
 export function destroyed(page: Page) {
   return page.evaluate(() => (window as unknown as Fake).__FAKE_TAURI__.destroyed);
 }
@@ -134,7 +127,7 @@ export async function openOld(
   page: Page,
   { language, isAutosaveOn = true, settings = {} }: OpenOldOptions,
 ): Promise<void> {
-  await serveBuilt(page, built);
+  await serveBuilt(page, app.built);
   await fakeTauri(page);
   const start: FileTexts = {
     ...OLD,

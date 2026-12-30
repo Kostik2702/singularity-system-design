@@ -18,7 +18,7 @@ import {
 import type { Language } from '@/common/types/i18n/languages';
 import {
   APP_URL,
-  buildPage,
+  buildAppFirst,
   diskFiles,
   expectFakeComplete,
   fakeTauri,
@@ -50,12 +50,7 @@ const FELL = {
   uk: 'Застосунок почав роботу заново',
 } as const;
 
-let built = '';
-
-test.beforeAll(async () => {
-  test.setTimeout(180_000);
-  built = await buildPage();
-});
+const build = buildAppFirst();
 
 function leaves(value: unknown): string[] {
   return typeof value === 'string' ? [value] : Object.values(value as object).flatMap(leaves);
@@ -70,12 +65,12 @@ function packPath(language: Pack): string {
     (leaf) => !/["'`\\\n]/.test(leaf),
   );
   const entry = /<script\b[^>]*\bsrc="([^"]+)"/.exec(
-    readFileSync(join(built, 'index.html'), 'utf8'),
+    readFileSync(join(build.built, 'index.html'), 'utf8'),
   )![1]!;
-  const found = readdirSync(join(built, 'assets'))
+  const found = readdirSync(join(build.built, 'assets'))
     .filter((name) => name.endsWith('.js') && !entry.endsWith(`/${name}`))
     .filter((name) => {
-      const code = readFileSync(join(built, 'assets', name), 'utf8');
+      const code = readFileSync(join(build.built, 'assets', name), 'utf8');
 
       return strings.every((text) => code.includes(text));
     });
@@ -106,14 +101,30 @@ interface App {
   expectNoStrayFailures(): Promise<void>;
 }
 
-async function start(page: Page, options: Start = {}): Promise<App> {
-  const paths = { ru: packPath('ru'), uk: packPath('uk') };
-  const answers: Record<Pack, Answer> = { ru: 'serve', uk: 'serve', ...options.answers };
-  const asked: Pack[] = [];
-  const log: string[] = [];
-  const stray: string[] = [];
-  const gates = { ru: [] as (() => void)[], uk: [] as (() => void)[] };
+/** What one started page is served and what has been heard from it. */
+interface Watch {
+  /** The file of the build of each translation */
+  paths: Record<Pack, string>;
+  answers: Record<Pack, Answer>;
+  /** The requests of each translation that are held */
+  gates: Record<Pack, (() => void)[]>;
+  asked: Pack[];
+  log: string[];
+  stray: string[];
+}
 
+function createWatch(answers: Start['answers']): Watch {
+  return {
+    paths: { ru: packPath('ru'), uk: packPath('uk') },
+    answers: { ru: 'serve', uk: 'serve', ...answers },
+    gates: { ru: [], uk: [] },
+    asked: [],
+    log: [],
+    stray: [],
+  };
+}
+
+function listen(page: Page, { paths, asked, log, stray }: Watch): void {
   page.on('console', (message) => {
     if (message.type() === 'error') {
       log.push(message.text());
@@ -129,9 +140,10 @@ async function start(page: Page, options: Start = {}): Promise<App> {
       asked.push(language);
     }
   });
+}
 
-  await serveBuilt(page, built);
-
+/** Answers for the file of each translation as `answers` says at the moment of the request. */
+async function routePacks(page: Page, { paths, answers, gates }: Watch): Promise<void> {
   for (const language of PACKS) {
     if (paths[language] === '') {
       continue;
@@ -149,8 +161,10 @@ async function start(page: Page, options: Start = {}): Promise<App> {
       return route.fallback();
     });
   }
+}
 
-  await fakeTauri(page, options.isBroken ? { settings: 'fail' } : {});
+/** The files of the disk: an empty project and, with `setting`, the settings file. */
+function diskOf(setting: Start['setting']): Record<string, string> {
   const files: Record<string, string> = {
     [`${PROJECT_DIR}/project.json`]: JSON.stringify({
       formatVersion: 1,
@@ -162,116 +176,142 @@ async function start(page: Page, options: Start = {}): Promise<App> {
     }),
   };
 
-  if (options.setting) {
-    files[SETTINGS_FILE] = JSON.stringify({ formatVersion: 1, language: options.setting });
+  if (setting) {
+    files[SETTINGS_FILE] = JSON.stringify({ formatVersion: 1, language: setting });
   }
 
-  await page.addInitScript(
-    ([disk, fell]) => {
-      const testWindow = window as unknown as Recorded & {
-        __FAKE_TAURI__: { put(path: string, text: string): void };
-      };
+  return files;
+}
 
-      for (const [path, text] of Object.entries(disk)) {
-        testWindow.__FAKE_TAURI__.put(path, text);
+/** A page script: puts the files on the fake disk; `fell` is the folder the page before this one had open. */
+function fillDisk([disk, fell]: readonly [Record<string, string>, string]): void {
+  const testWindow = window as unknown as {
+    __FAKE_TAURI__: { put(path: string, text: string): void };
+  };
+
+  for (const [path, text] of Object.entries(disk)) {
+    testWindow.__FAKE_TAURI__.put(path, text);
+  }
+
+  if (fell !== '') {
+    sessionStorage.setItem('ssd.open-project.v1', fell);
+  }
+}
+
+/** A page script: collects every new set of texts the page has shown. */
+function recordShownTexts(): void {
+  const testWindow = window as unknown as Recorded;
+
+  testWindow.__SHOWN__ = [];
+  const attributesOf = (element: Element) => {
+    const found: string[] = [];
+
+    for (const name of ['aria-label', 'title', 'placeholder']) {
+      const value = element.getAttribute(name);
+
+      if (value) {
+        found.push(value);
       }
+    }
 
-      if (fell !== '') {
-        sessionStorage.setItem('ssd.open-project.v1', fell);
+    return found;
+  };
+
+  const visibleTextOf = (node: Node) => {
+    if (node.nodeType !== Node.TEXT_NODE) {
+      return '';
+    }
+
+    const isCode = /^(SCRIPT|STYLE)$/.test(node.parentElement!.tagName);
+
+    return isCode ? '' : node.textContent!.trim();
+  };
+
+  const write = () => {
+    if (!document.body) {
+      return;
+    }
+
+    const parts: string[] = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ALL);
+
+    for (let node: Node | null = walk.currentNode; node; node = walk.nextNode()) {
+      if (node instanceof Element) {
+        parts.push(...attributesOf(node));
+      } else {
+        const shown = visibleTextOf(node);
+
+        if (shown !== '') {
+          parts.push(shown);
+        }
       }
+    }
 
-      testWindow.__SHOWN__ = [];
-      const attributesOf = (element: Element) => {
-        const found: string[] = [];
+    const text = parts.join('\n');
 
-        for (const name of ['aria-label', 'title', 'placeholder']) {
-          const value = element.getAttribute(name);
+    if (text !== (testWindow.__SHOWN__.at(-1)?.text ?? '')) {
+      testWindow.__SHOWN__.push({ text, language: document.documentElement.lang });
+    }
+  };
 
-          if (value) {
-            found.push(value);
-          }
-        }
+  new MutationObserver(write).observe(document, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+  });
+}
 
-        return found;
-      };
-
-      const visibleTextOf = (node: Node) => {
-        if (node.nodeType !== Node.TEXT_NODE) {
-          return '';
-        }
-
-        const isCode = /^(SCRIPT|STYLE)$/.test(node.parentElement!.tagName);
-
-        return isCode ? '' : node.textContent!.trim();
-      };
-
-      const write = () => {
-        if (!document.body) {
-          return;
-        }
-
-        const parts: string[] = [];
-        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ALL);
-
-        for (let node: Node | null = walk.currentNode; node; node = walk.nextNode()) {
-          if (node instanceof Element) {
-            parts.push(...attributesOf(node));
-          } else {
-            const shown = visibleTextOf(node);
-
-            if (shown !== '') {
-              parts.push(shown);
-            }
-          }
-        }
-
-        const text = parts.join('\n');
-
-        if (text !== (testWindow.__SHOWN__.at(-1)?.text ?? '')) {
-          testWindow.__SHOWN__.push({ text, language: document.documentElement.lang });
-        }
-      };
-
-      new MutationObserver(write).observe(document, {
-        subtree: true,
-        childList: true,
-        characterData: true,
-        attributes: true,
-      });
-    },
-    [files, options.hasFallen ? PROJECT_DIR : ''] as const,
+async function arrive(page: Page, watch: Watch, language: Pack): Promise<void> {
+  watch.answers[language] = 'serve';
+  watch.gates[language].splice(0).forEach((go) => go());
+  // The same module of the same page: it has run, and what the app waits for it with has had its turn.
+  await page.evaluate(
+    `import(${JSON.stringify(watch.paths[language])}).then(() => new Promise((done) => {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = done;
+      port2.postMessage(0);
+    }))`,
   );
+}
 
+function countReasons({ log }: Watch, language: Pack): number {
+  return log.filter((message) => message.startsWith(`Translation "${language}" is not loaded`))
+    .length;
+}
+
+/** A refusal of the test's own is heard, and it is the only one. */
+async function expectNoStrayFailures(page: Page, { stray }: Watch): Promise<void> {
+  const specimen = 'specimen: nobody handles this';
+
+  await page.evaluate((text) => {
+    void Promise.reject(new Error(text));
+  }, specimen);
+
+  await expect.poll(() => stray.length).toBeGreaterThan(0);
+  expect(stray, 'refusals nobody has handled').toEqual([specimen]);
+}
+
+async function start(page: Page, options: Start = {}): Promise<App> {
+  const watch = createWatch(options.answers);
+
+  listen(page, watch);
+  await serveBuilt(page, build.built);
+  await routePacks(page, watch);
+  await fakeTauri(page, options.isBroken ? { settings: 'fail' } : {});
+  const fell = options.hasFallen ? PROJECT_DIR : '';
+
+  await page.addInitScript(fillDisk, [diskOf(options.setting), fell] as const);
+  await page.addInitScript(recordShownTexts);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${APP_URL}${options.query ?? ''}`);
 
   return {
-    asked,
-    answers,
-    async arrive(language) {
-      answers[language] = 'serve';
-      gates[language].splice(0).forEach((go) => go());
-      // The same module of the same page: it has run, and what the app waits for it with has had its turn.
-      await page.evaluate(
-        `import(${JSON.stringify(paths[language])}).then(() => new Promise((done) => {
-          const { port1, port2 } = new MessageChannel();
-          port1.onmessage = done;
-          port2.postMessage(0);
-        }))`,
-      );
-    },
-    reasons: (language) =>
-      log.filter((message) => message.startsWith(`Translation "${language}" is not loaded`)).length,
-    async expectNoStrayFailures() {
-      const specimen = 'specimen: nobody handles this';
-
-      await page.evaluate((text) => {
-        void Promise.reject(new Error(text));
-      }, specimen);
-
-      await expect.poll(() => stray.length).toBeGreaterThan(0);
-      expect(stray, 'refusals nobody has handled').toEqual([specimen]);
-    },
+    asked: watch.asked,
+    answers: watch.answers,
+    arrive: (language) => arrive(page, watch, language),
+    reasons: (language) => countReasons(watch, language),
+    expectNoStrayFailures: () => expectNoStrayFailures(page, watch),
   };
 }
 

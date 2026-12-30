@@ -1,14 +1,8 @@
 // @vitest-environment node
 // Random schema files and `project.json` files, checked against the reference of the test.
 import { describe, expect, it } from 'vitest';
-import {
-  schemaSample,
-  projectSample,
-  FILES,
-  samples,
-  schemaKind,
-  projectKind,
-} from './random-samples';
+import { projectSample, FILES, samples, schemaKind, projectKind } from './random-samples';
+import { schemaSample } from './schema-sample';
 import { outcome } from './world';
 
 describe('random files against the reference of the test', () => {

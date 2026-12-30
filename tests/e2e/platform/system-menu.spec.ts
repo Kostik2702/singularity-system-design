@@ -20,7 +20,7 @@ import { alertOf } from '@tests/e2e/shared/locators';
 import { centreOfBox } from '@tests/e2e/shared/geometry';
 import {
   APP_URL,
-  buildPage,
+  buildAppFirst,
   diskFiles,
   expectFakeComplete,
   fakeTauri,
@@ -41,14 +41,9 @@ const IS_MAC = process.platform === 'darwin';
 const REFUSED = [true];
 const OPENS = [false];
 
-let built = '';
-
 test.use({ locale: 'en-US' });
 
-test.beforeAll(async () => {
-  test.setTimeout(180_000);
-  built = await buildPage();
-});
+const app = buildAppFirst();
 
 /** Records every menu event before anything else on the page can stop it; the answer is read after the dispatch. */
 async function recordMenus(page: Page): Promise<void> {
@@ -177,7 +172,7 @@ async function addBlock(page: Page, html: string, style = ''): Promise<Locator> 
 
 /** The built app in its window with an empty sheet; autosave off, so that an edit stays unsaved. */
 async function openApp(page: Page): Promise<void> {
-  await serveBuilt(page, built);
+  await serveBuilt(page, app.built);
   await fakeTauri(page);
   await recordMenus(page);
   await openEmptySheet(page, { project: 'Chat', url: APP_URL });
@@ -335,7 +330,7 @@ test.describe('an editable field keeps the menu', () => {
   });
 
   test('the project name in the dialog that creates a project', async ({ page }) => {
-    await serveBuilt(page, built);
+    await serveBuilt(page, app.built);
     await fakeTauri(page);
     await recordMenus(page);
     await page.goto(APP_URL);
@@ -790,7 +785,7 @@ test.describe('the menu called from the keyboard follows the same rules', () => 
 
 test.describe('the ban is in force at any moment', () => {
   async function start(page: Page, settings?: 'hold' | 'fail'): Promise<void> {
-    await serveBuilt(page, built);
+    await serveBuilt(page, app.built);
     await fakeTauri(page, settings ? { settings } : {});
     await recordMenus(page);
     await page.goto(APP_URL);
@@ -912,7 +907,7 @@ test.describe('the ban is in force at any moment', () => {
 
 test.describe('in a browser nothing has changed', () => {
   test.beforeEach(async ({ page }) => {
-    await serveBuilt(page, built);
+    await serveBuilt(page, app.built);
     await recordMenus(page);
   });
 

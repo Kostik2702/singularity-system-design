@@ -1,19 +1,10 @@
 // The built app for the files of this folder, opened on the folder of a project with the bars asked for.
-import { expect, test, type Page } from '@playwright/test';
-import { APP_URL, buildPage, fakeTauri, serveBuilt } from '@tests/e2e/platform/support';
+import { expect, type Page } from '@playwright/test';
+import { APP_URL, app, fakeTauri, serveBuilt } from '@tests/e2e/platform/support';
 import type { SchemaListEntry } from '@tests/e2e/shared/types';
 import { byTestId } from '@tests/e2e/projects/support';
 import { bars } from './area';
 import { ROOMY, SETTINGS, dirOf, folderOf, manifestOf, type World } from './world';
-
-const app = { built: '' };
-
-export function buildAppFirst(): void {
-  test.beforeAll(async () => {
-    test.setTimeout(180_000);
-    app.built = await buildPage();
-  });
-}
 
 export async function open(page: Page, world: World): Promise<SchemaListEntry[]> {
   const { files, schemas } = folderOf(world);

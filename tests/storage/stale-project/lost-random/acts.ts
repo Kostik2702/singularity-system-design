@@ -1,4 +1,3 @@
-// @vitest-environment node
 // The steps of a random run: the operation of the window and what another program does before and inside it.
 import { contractsFileOf } from '@/storage/projects';
 import {

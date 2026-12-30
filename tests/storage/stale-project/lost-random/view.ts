@@ -1,4 +1,3 @@
-// @vitest-environment node
 // What one operation saw and did, read from its events: an expectation comes from them alone.
 import { isContractsPath } from '@/storage/testing/paths';
 import type { Event } from '@tests/storage/stale-project/meddler';

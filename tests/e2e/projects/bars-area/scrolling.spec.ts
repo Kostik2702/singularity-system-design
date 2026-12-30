@@ -2,11 +2,11 @@
 // Yellow bars scroll in an area of their own, red ones and the sheet stay on screen; real wheel, mouse and keys. See
 // docs/code/testing.md, "tests/e2e/projects".
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { expectFakeComplete } from '@tests/e2e/platform/support';
+import { expectFakeComplete, buildAppFirst } from '@tests/e2e/platform/support';
 import { byTestId } from '@tests/e2e/projects/support';
 import { bars, cross, area, node, whole, frame, STILL, wheelToEnd, toContracts } from './area';
 import { SMALL, WIDE } from './world';
-import { open, buildAppFirst } from './app';
+import { open } from './app';
 
 function red(page: Page): Locator {
   return page.locator('main').getByRole('alert');

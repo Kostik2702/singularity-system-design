@@ -1,7 +1,7 @@
-// @vitest-environment node
 // Reading and marking the files of a random run.
 import { toJsonText } from '@tests/storage/stale-project/support';
 import type { RawEntry } from '@tests/storage/stale-project/support';
+import type { Setting, Sheet } from './shapes';
 
 export function last<Item>(all: readonly Item[]): Item | undefined {
   return all[all.length - 1];
@@ -49,4 +49,14 @@ export function withLying(content: string, mark: string): string {
 
 export function entriesIn(content: string | null) {
   return json<{ schemas: RawEntry[] }>(content)?.schemas ?? [];
+}
+
+/** The contracts as this run keeps them: with a lying edge when the run is one of those. */
+export function mark({ isLying }: Setting, content: string, tag: string): string {
+  return isLying ? withLying(content, tag) : content;
+}
+
+/** What tells one sheet from another: the end its edge goes from and the place of the node. */
+export function sheetOf(of: Sheet) {
+  return `${of.edges[0]!.from.node} ${of.layout.nodes.n_1.x}`;
 }

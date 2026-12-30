@@ -11,6 +11,7 @@ import { isContractsPath } from '@/storage/testing/paths';
 import { noticeText } from '@/features/editor/screen/errors';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { useSessionCommands } from '@/features/editor/screen/use-session-commands';
+import { warmContractsCode } from '@/features/editor/screen/testing/warm-contracts';
 import { createWorld, openSession, mountHook, ends } from './testing/reversal';
 import { probe } from './testing/editor-probe';
 
@@ -23,6 +24,7 @@ vi.mock('@/editor', async (original) =>
 );
 
 beforeAll(() => initI18n('en'));
+beforeAll(warmContractsCode);
 
 beforeEach(() => {
   probe.store = null;
@@ -30,7 +32,6 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-// The tests of the way out pass only after other tests of the reversal have run in the same file
 describe('noticeText of the refusals of the reversal', () => {
   it('names the file for a blocked read and says nothing of a path for the others', () => {
     const translate = ((key: string, options?: { path?: string }) =>

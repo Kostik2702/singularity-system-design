@@ -73,10 +73,7 @@ function contractCountSum({ edges }: SchemaFile): number {
   return sum;
 }
 
-export async function createWorld(options: WorldOptions = {}) {
-  const { index = { e1: 1, e2: 2 }, hasConflict = false } = options;
-  let autosave = options.autosave ?? false;
-  const storage = new ScriptedStorage(new MemoryStorage());
+async function createChat(storage: ScriptedStorage, hasBeta: boolean) {
   let project: Project = unwrap(
     await createProject(storage, { root: '/p', name: 'Chat' }, { now: makeOldDate }),
   );
@@ -88,7 +85,7 @@ export async function createWorld(options: WorldOptions = {}) {
   const alphaId = first.schema.id;
   let betaId = '';
 
-  if (options.hasBeta || hasConflict) {
+  if (hasBeta) {
     const next = unwrap(
       await createSchema({ adapter: storage, project }, 'Beta', { now: makeOldDate }),
     );
@@ -97,8 +94,12 @@ export async function createWorld(options: WorldOptions = {}) {
     betaId = next.schema.id;
   }
 
-  const schema: SchemaFile = blankSchema({
-    id: alphaId,
+  return { project, alphaId, betaId };
+}
+
+function alphaSchema(id: string, index: Record<string, number>): SchemaFile {
+  return blankSchema({
+    id,
     name: 'Alpha',
     nodes: [
       { id: 'a', type: 'client', name: 'A' },
@@ -115,39 +116,82 @@ export async function createWorld(options: WorldOptions = {}) {
       edges: { e1: { waypoints: [] }, e2: { waypoints: [] }, e3: { waypoints: [] } },
     },
   });
+}
 
-  project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now: makeOldDate }));
+/** Where the two files of Alpha lie. */
+function alphaPaths(storage: ScriptedStorage, project: Project) {
   const schemaRelativePath = project.manifest.schemas[0]!.file;
   const contractsRelativePath = contractsFileOf(schemaRelativePath);
-  const schemaPath = storage.join(project.dir, schemaRelativePath);
-  const contractsPath = storage.join(project.dir, contractsRelativePath);
+
+  return {
+    contractsRelativePath,
+    schemaPath: storage.join(project.dir, schemaRelativePath),
+    contractsPath: storage.join(project.dir, contractsRelativePath),
+  };
+}
+
+/** Beta's schema file is moved onto the contracts path of Alpha, as a hand or an agent could do it. */
+async function moveBetaOntoContracts(storage: ScriptedStorage, project: Project, betaId: string) {
+  const { contractsPath, contractsRelativePath } = alphaPaths(storage, project);
+  const betaEntry = project.manifest.schemas.find((entry) => entry.id === betaId)!;
+  const betaText = await storage.readText(storage.join(project.dir, betaEntry.file));
+
+  await storage.writeText(contractsPath, betaText);
+  const schemas = project.manifest.schemas.map((entry) =>
+    entry.id === betaId ? { ...entry, file: contractsRelativePath } : entry,
+  );
+  const moved: Project = { ...project, manifest: { ...project.manifest, schemas } };
+
+  await storage.writeText(
+    storage.join(project.dir, 'project.json'),
+    JSON.stringify(moved.manifest),
+  );
+
+  return moved;
+}
+
+/** The project on the disk before the session starts. */
+async function arrange(storage: ScriptedStorage, options: WorldOptions) {
+  const { index = { e1: 1, e2: 2 }, hasConflict = false } = options;
+  const chat = await createChat(storage, options.hasBeta || hasConflict);
+  const { alphaId, betaId } = chat;
+  const schema = alphaSchema(alphaId, index);
+  let project = unwrap(
+    await saveSchema({ adapter: storage, project: chat.project }, schema, { now: makeOldDate }),
+  );
+  const paths = alphaPaths(storage, project);
 
   if (hasConflict) {
-    // Beta's schema file is moved onto the contracts path of Alpha, as a hand or an agent could do it
-    const betaEntry = project.manifest.schemas.find((entry) => entry.id === betaId)!;
-    const betaText = await storage.readText(storage.join(project.dir, betaEntry.file));
-
-    await storage.writeText(contractsPath, betaText);
-    const schemas = project.manifest.schemas.map((entry) =>
-      entry.id === betaId ? { ...entry, file: contractsRelativePath } : entry,
-    );
-
-    project = { ...project, manifest: { ...project.manifest, schemas } };
-    await storage.writeText(
-      storage.join(project.dir, 'project.json'),
-      JSON.stringify(project.manifest),
-    );
+    project = await moveBetaOntoContracts(storage, project, betaId);
   }
 
   const contracts = contractsBefore(options, { alpha: alphaId, beta: betaId });
 
   if (contracts !== null) {
     await storage.writeText(
-      contractsPath,
+      paths.contractsPath,
       typeof contracts === 'string' ? contracts : serializeContracts(contracts),
     );
   }
 
+  return { project, alphaId, betaId, ...paths };
+}
+
+/** The calls made after entry `mark` of the log, by operation and path. */
+function callsAfter(storage: ScriptedStorage, mark: number) {
+  return (op?: string, match?: (path: string) => boolean) =>
+    storage.log.slice(mark).filter((call) => {
+      const isOp = op === undefined || call.op === op;
+
+      return isOp && (match === undefined || match(call.path));
+    });
+}
+
+export async function createWorld(options: WorldOptions = {}) {
+  let autosave = options.autosave ?? false;
+  const storage = new ScriptedStorage(new MemoryStorage());
+  const arranged = await arrange(storage, options);
+  const { project, contractsPath, schemaPath } = arranged;
   const onLeave = vi.fn();
   const session = createProjectSession({
     storage,
@@ -158,26 +202,15 @@ export async function createWorld(options: WorldOptions = {}) {
 
   session.start();
   await nextTask();
-  const mark = storage.log.length;
   const open = () => session.getSnapshot().session!;
   /** Calls the session made (not the arrangement above). */
-  const calls = (op?: string, match?: (path: string) => boolean) =>
-    storage.log.slice(mark).filter((call) => {
-      const isOp = op === undefined || call.op === op;
-
-      return isOp && (match === undefined || match(call.path));
-    });
+  const calls = callsAfter(storage, storage.log.length);
   const isContractsPath = (path: string) => path === contractsPath;
 
   return {
+    ...arranged,
     storage,
     session,
-    project,
-    alphaId,
-    betaId,
-    schemaPath,
-    contractsPath,
-    contractsRelativePath,
     open,
     onLeave,
     setAutosave: (isOn: boolean) => {

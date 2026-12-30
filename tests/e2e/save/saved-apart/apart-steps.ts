@@ -19,7 +19,7 @@ import {
   isFileLive,
 } from '@tests/e2e/save/support';
 
-// The folder of import('../saved-apart'): the host next to it comes with the first load of the page
+// The folder of `@/features/editor/screen/saved-apart`: the host next to it comes with the first load of the page
 export const SAVED_APART_CODE = '**/src/features/editor/screen/saved-apart/**';
 const TITLE = 'Diagram saved separately';
 

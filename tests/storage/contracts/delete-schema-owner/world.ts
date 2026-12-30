@@ -1,4 +1,3 @@
-// @vitest-environment node
 // Deleting a schema removes only what is its own: `id` and `schemaId` inside a file say whose it is, not its name.
 // Files are written and read past the scripted layer. See docs/code/storage.md, "File names and owners".
 import { afterEach, expect } from 'vitest';

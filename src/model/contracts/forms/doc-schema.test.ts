@@ -38,262 +38,366 @@ type RandomSource = ReturnType<typeof seededRandom>;
 const WORDS = ['id', 'login', 'order', 'пользователь', 'a.b', 'items[].sku', '', ' x ', 'ключ'];
 const TEXTS = ['', 'text', '{"a": 1}', 'не JSON', 'line\nbreak ', '[1, 2'];
 
-function generate(random: RandomSource) {
-  let counter = 0;
-  const id = (prefix: string) => `${prefix}_${(counter++).toString(36)}`;
-  const text = () => random.pick(TEXTS);
-  const opt = <Value>(make: () => Value): Value | undefined =>
-    random.chance(0.7) ? make() : undefined;
-  const put = (target: RawRecord, key: string, value: unknown) => {
-    if (value !== undefined) {
-      target[key] = value;
-    }
+/** The random numbers and the count of the ids given out: every id of a run is new. */
+interface DocSource {
+  random: RandomSource;
+  counter: number;
+}
 
-    return target;
+function nextId(source: DocSource, prefix: string) {
+  return `${prefix}_${(source.counter++).toString(36)}`;
+}
+
+function sampleText(source: DocSource) {
+  return source.random.pick(TEXTS);
+}
+
+function optional<Value>(source: DocSource, make: () => Value): Value | undefined {
+  return source.random.chance(0.7) ? make() : undefined;
+}
+
+function put(target: RawRecord, key: string, value: unknown) {
+  if (value !== undefined) {
+    target[key] = value;
+  }
+
+  return target;
+}
+
+function createField(source: DocSource): RawRecord {
+  const { random } = source;
+
+  return put(
+    put(
+      {
+        id: nextId(source, 'p'),
+        name: random.pick(WORDS),
+        type: random.pick(['string', 'integer', 'any', 'future-type']),
+      },
+      'required',
+      optional(source, () => random.chance(0.5)),
+    ),
+    'description',
+    optional(source, () => sampleText(source)),
+  );
+}
+
+function createFields(source: DocSource) {
+  return optional(source, () =>
+    Array.from({ length: source.random.nextInteger(4) }, () => createField(source)),
+  );
+}
+
+function createCode(source: DocSource): RawRecord {
+  return put(
+    put(
+      { id: nextId(source, 'p') },
+      'code',
+      optional(source, () => source.random.pick(['404', 'not_found', '4401', ''])),
+    ),
+    'description',
+    optional(source, () => sampleText(source)),
+  );
+}
+
+function createCodes(source: DocSource) {
+  return optional(source, () =>
+    Array.from({ length: source.random.nextInteger(3) }, () => createCode(source)),
+  );
+}
+
+function pickDirection(source: DocSource) {
+  return source.random.pick(['forward', 'backward'] as const);
+}
+
+function createBase(source: DocSource, form: string): RawRecord {
+  const contract: RawRecord = { id: nextId(source, 'c'), form };
+  const text = () => sampleText(source);
+
+  put(contract, 'title', optional(source, text));
+  put(contract, 'description', optional(source, text));
+  put(
+    contract,
+    'responsibility',
+    optional(source, () =>
+      put(put({}, 'from', optional(source, text)), 'to', optional(source, text)),
+    ),
+  );
+
+  return contract;
+}
+
+function createHttpResponse(source: DocSource): RawRecord {
+  const { random } = source;
+  const result: RawRecord = { id: nextId(source, 'p') };
+
+  put(
+    result,
+    'status',
+    optional(source, () => random.pick([100, 200, 204, 302, 400, 404, 500, 99, 200.5])),
+  );
+  put(
+    result,
+    'description',
+    optional(source, () => sampleText(source)),
+  );
+  put(result, 'headers', createFields(source));
+  put(result, 'body', createFields(source));
+  put(
+    result,
+    'example',
+    optional(source, () => sampleText(source)),
+  );
+
+  return result;
+}
+
+function createHttp(source: DocSource): RawRecord {
+  const { random } = source;
+  const text = () => sampleText(source);
+  const contract = {
+    ...createBase(source, 'http'),
+    method: random.pick(HTTP_METHODS),
+    path: random.pick(['/a', 'b', '', '/o/{id}']),
   };
 
-  const field = (): RawRecord =>
-    put(
+  put(contract, 'pathParams', createFields(source));
+  put(contract, 'query', createFields(source));
+  put(contract, 'headers', createFields(source));
+  put(contract, 'contentType', optional(source, text));
+  put(contract, 'body', createFields(source));
+  put(contract, 'example', optional(source, text));
+  put(
+    contract,
+    'responses',
+    optional(source, () =>
+      Array.from({ length: random.nextInteger(5) }, () => createHttpResponse(source)),
+    ),
+  );
+
+  return contract;
+}
+
+function createGrpcPart(source: DocSource): RawRecord {
+  const part: RawRecord = {};
+
+  put(
+    part,
+    'message',
+    optional(source, () => sampleText(source)),
+  );
+  put(part, 'fields', createFields(source));
+  put(
+    part,
+    'example',
+    optional(source, () => sampleText(source)),
+  );
+
+  return part;
+}
+
+function createGrpcError(source: DocSource): RawRecord {
+  return put(
+    { id: nextId(source, 'p'), status: source.random.pick(GRPC_STATUSES) },
+    'description',
+    optional(source, () => sampleText(source)),
+  );
+}
+
+function createGrpc(source: DocSource): RawRecord {
+  const { random } = source;
+  const contract = {
+    ...createBase(source, 'grpc'),
+    service: random.pick(['', 'Auth', 'a.v1.Auth']),
+    method: random.pick(['', 'Login']),
+    call: random.pick(GRPC_CALLS),
+  };
+
+  put(contract, 'metadata', createFields(source));
+  put(
+    contract,
+    'request',
+    optional(source, () => createGrpcPart(source)),
+  );
+  put(
+    contract,
+    'response',
+    optional(source, () => createGrpcPart(source)),
+  );
+  put(
+    contract,
+    'errors',
+    optional(source, () =>
+      Array.from({ length: random.nextInteger(3) }, () => createGrpcError(source)),
+    ),
+  );
+
+  return contract;
+}
+
+function createReply(source: DocSource): RawRecord {
+  const reply: RawRecord = {
+    id: nextId(source, 'p'),
+    name: source.random.pick(['ack', 'event']),
+    direction: pickDirection(source),
+  };
+
+  put(
+    reply,
+    'when',
+    optional(source, () => sampleText(source)),
+  );
+  put(reply, 'fields', createFields(source));
+  put(
+    reply,
+    'example',
+    optional(source, () => sampleText(source)),
+  );
+
+  return reply;
+}
+
+function createWebSocket(source: DocSource): RawRecord {
+  const { random } = source;
+  const text = () => sampleText(source);
+  const contract = {
+    ...createBase(source, 'websocket'),
+    message: put(
       put(
-        {
-          id: id('p'),
-          name: random.pick(WORDS),
-          type: random.pick(['string', 'integer', 'any', 'future-type']),
-        },
-        'required',
-        opt(() => random.chance(0.5)),
+        { name: random.pick(['', 'chat.send']), direction: pickDirection(source) },
+        'fields',
+        createFields(source),
       ),
-      'description',
-      opt(text),
-    );
-  const fields = () => opt(() => Array.from({ length: random.nextInteger(4) }, field));
-  const code = (): RawRecord =>
-    put(
-      put(
-        { id: id('p') },
-        'code',
-        opt(() => random.pick(['404', 'not_found', '4401', ''])),
-      ),
-      'description',
-      opt(text),
-    );
-  const codes = () => opt(() => Array.from({ length: random.nextInteger(3) }, code));
-  const dir = () => random.pick(['forward', 'backward'] as const);
-  const base = (form: string): RawRecord => {
-    const contract: RawRecord = { id: id('c'), form };
-
-    put(contract, 'title', opt(text));
-    put(contract, 'description', opt(text));
-    put(
-      contract,
-      'responsibility',
-      opt(() => put(put({}, 'from', opt(text)), 'to', opt(text))),
-    );
-
-    return contract;
+      'example',
+      optional(source, text),
+    ),
   };
 
-  const makers: Record<string, () => RawRecord> = {
-    http: () => {
-      const contract = {
-        ...base('http'),
-        method: random.pick(HTTP_METHODS),
-        path: random.pick(['/a', 'b', '', '/o/{id}']),
-      };
+  put(contract, 'path', optional(source, text));
+  put(
+    contract,
+    'replies',
+    optional(source, () =>
+      Array.from({ length: random.nextInteger(3) }, () => createReply(source)),
+    ),
+  );
+  put(contract, 'errors', createCodes(source));
 
-      put(contract, 'pathParams', fields());
-      put(contract, 'query', fields());
-      put(contract, 'headers', fields());
-      put(contract, 'contentType', opt(text));
-      put(contract, 'body', fields());
-      put(contract, 'example', opt(text));
+  return contract;
+}
 
-      put(
-        contract,
-        'responses',
-        opt(() =>
-          Array.from({ length: random.nextInteger(5) }, () => {
-            const result: RawRecord = { id: id('p') };
-
-            put(
-              result,
-              'status',
-              opt(() => random.pick([100, 200, 204, 302, 400, 404, 500, 99, 200.5])),
-            );
-            put(result, 'description', opt(text));
-            put(result, 'headers', fields());
-            put(result, 'body', fields());
-            put(result, 'example', opt(text));
-
-            return result;
-          }),
-        ),
-      );
-
-      return contract;
-    },
-    grpc: () => {
-      const contract = {
-        ...base('grpc'),
-        service: random.pick(['', 'Auth', 'a.v1.Auth']),
-        method: random.pick(['', 'Login']),
-        call: random.pick(GRPC_CALLS),
-      };
-
-      put(contract, 'metadata', fields());
-      const createPart = (): RawRecord => {
-        const part: RawRecord = {};
-
-        put(part, 'message', opt(text));
-        put(part, 'fields', fields());
-        put(part, 'example', opt(text));
-
-        return part;
-      };
-
-      put(contract, 'request', opt(createPart));
-      put(contract, 'response', opt(createPart));
-      put(
-        contract,
-        'errors',
-        opt(() =>
-          Array.from({ length: random.nextInteger(3) }, () =>
-            put({ id: id('p'), status: random.pick(GRPC_STATUSES) }, 'description', opt(text)),
-          ),
-        ),
-      );
-
-      return contract;
-    },
-    websocket: () => {
-      const contract = {
-        ...base('websocket'),
-        message: put(
-          put({ name: random.pick(['', 'chat.send']), direction: dir() }, 'fields', fields()),
-          'example',
-          opt(text),
-        ),
-      };
-
-      put(contract, 'path', opt(text));
-
-      put(
-        contract,
-        'replies',
-        opt(() =>
-          Array.from({ length: random.nextInteger(3) }, () => {
-            const reply: RawRecord = {
-              id: id('p'),
-              name: random.pick(['ack', 'event']),
-              direction: dir(),
-            };
-
-            put(reply, 'when', opt(text));
-            put(reply, 'fields', fields());
-            put(reply, 'example', opt(text));
-
-            return reply;
-          }),
-        ),
-      );
-
-      put(contract, 'errors', codes());
-
-      return contract;
-    },
-    async: () => {
-      const contract = {
-        ...base('async'),
-        name: random.pick(['', 'OrderCreated']),
-        direction: dir(),
-      };
-
-      put(contract, 'channel', opt(text));
-      put(contract, 'headers', fields());
-      put(contract, 'payload', fields());
-      put(contract, 'example', opt(text));
-      put(contract, 'errors', codes());
-
-      return contract;
-    },
-    data: () => {
-      const contract = {
-        ...base('data'),
-        operation: random.pick(DATA_OPERATIONS),
-        object: random.pick(['', 'orders']),
-      };
-
-      put(contract, 'condition', fields());
-      put(contract, 'conditionText', opt(text));
-      put(contract, 'data', fields());
-      put(contract, 'result', fields());
-      put(contract, 'example', opt(text));
-      put(contract, 'errors', codes());
-      put(contract, 'consistency', opt(text));
-
-      return contract;
-    },
-    generic: () => {
-      const contract = { ...base('generic'), operation: random.pick(['', 'Upload']) };
-
-      put(contract, 'input', fields());
-      put(contract, 'output', fields());
-      put(contract, 'inputExample', opt(text));
-      put(contract, 'outputExample', opt(text));
-      put(contract, 'errors', codes());
-
-      return contract;
-    },
-  };
-  const createContract = () => makers[random.pick(CONTRACT_FORM_KEYS)]!();
-  // Breaks one contract in a way that the full schema must notice but the envelope must not.
-  const damage = (contract: RawRecord): RawRecord => {
-    const keys = Object.keys(contract).filter((keyName) => keyName !== 'form');
-    const copy = { ...contract };
-
-    switch (random.nextInteger(4)) {
-      case 0:
-        delete copy[random.pick(keys)];
-
-        return copy;
-      case 1:
-        copy[random.pick(keys)] = random.pick([7, null, [], {}, true]);
-
-        return copy;
-      case 2:
-        copy.form = 'form-of-a-newer-version';
-
-        return copy;
-      default:
-        return { ...copy, unknown: { deep: [1, { x: null }] } };
-    }
+function createAsync(source: DocSource): RawRecord {
+  const text = () => sampleText(source);
+  const contract = {
+    ...createBase(source, 'async'),
+    name: source.random.pick(['', 'OrderCreated']),
+    direction: pickDirection(source),
   };
 
-  const doc = (isDamaged: boolean): RawRecord => {
-    const edges: Record<string, unknown[]> = {};
-    // 1 to 4 edges, never none; most edges hold a few contracts, some up to 20
-    const edgeCount = 1 + random.nextInteger(4);
+  put(contract, 'channel', optional(source, text));
+  put(contract, 'headers', createFields(source));
+  put(contract, 'payload', createFields(source));
+  put(contract, 'example', optional(source, text));
+  put(contract, 'errors', createCodes(source));
 
-    for (let index = 0; index < edgeCount; index++) {
-      const size = random.chance(0.3) ? 6 + random.nextInteger(15) : 1 + random.nextInteger(5);
+  return contract;
+}
 
-      edges[id('e')] = Array.from({ length: size }, () => {
-        const contract = createContract();
-
-        return isDamaged && random.chance(0.4) ? damage(contract) : contract;
-      });
-    }
-
-    const out: RawRecord = { formatVersion: 1, schemaId: id('sch'), edges };
-
-    if (random.chance(0.3)) {
-      out.futureKey = { a: [1] };
-    }
-
-    return out;
+function createData(source: DocSource): RawRecord {
+  const { random } = source;
+  const text = () => sampleText(source);
+  const contract = {
+    ...createBase(source, 'data'),
+    operation: random.pick(DATA_OPERATIONS),
+    object: random.pick(['', 'orders']),
   };
 
-  return { doc, contract: createContract };
+  put(contract, 'condition', createFields(source));
+  put(contract, 'conditionText', optional(source, text));
+  put(contract, 'data', createFields(source));
+  put(contract, 'result', createFields(source));
+  put(contract, 'example', optional(source, text));
+  put(contract, 'errors', createCodes(source));
+  put(contract, 'consistency', optional(source, text));
+
+  return contract;
+}
+
+function createGeneric(source: DocSource): RawRecord {
+  const text = () => sampleText(source);
+  const contract = {
+    ...createBase(source, 'generic'),
+    operation: source.random.pick(['', 'Upload']),
+  };
+
+  put(contract, 'input', createFields(source));
+  put(contract, 'output', createFields(source));
+  put(contract, 'inputExample', optional(source, text));
+  put(contract, 'outputExample', optional(source, text));
+  put(contract, 'errors', createCodes(source));
+
+  return contract;
+}
+
+const MAKERS: Record<string, (source: DocSource) => RawRecord> = {
+  http: createHttp,
+  grpc: createGrpc,
+  websocket: createWebSocket,
+  async: createAsync,
+  data: createData,
+  generic: createGeneric,
+};
+
+function createContract(source: DocSource) {
+  return MAKERS[source.random.pick(CONTRACT_FORM_KEYS)]!(source);
+}
+
+/** Breaks one contract in a way that the full schema must notice but the envelope must not. */
+function damageContract({ random }: DocSource, contract: RawRecord): RawRecord {
+  const keys = Object.keys(contract).filter((keyName) => keyName !== 'form');
+  const copy = { ...contract };
+
+  switch (random.nextInteger(4)) {
+    case 0:
+      delete copy[random.pick(keys)];
+
+      return copy;
+    case 1:
+      copy[random.pick(keys)] = random.pick([7, null, [], {}, true]);
+
+      return copy;
+    case 2:
+      copy.form = 'form-of-a-newer-version';
+
+      return copy;
+    default:
+      return { ...copy, unknown: { deep: [1, { x: null }] } };
+  }
+}
+
+function createDoc(source: DocSource, isDamaged: boolean): RawRecord {
+  const { random } = source;
+  const edges: Record<string, unknown[]> = {};
+  // 1 to 4 edges, never none; most edges hold a few contracts, some up to 20
+  const edgeCount = 1 + random.nextInteger(4);
+
+  for (let index = 0; index < edgeCount; index++) {
+    const size = random.chance(0.3) ? 6 + random.nextInteger(15) : 1 + random.nextInteger(5);
+
+    edges[nextId(source, 'e')] = Array.from({ length: size }, () => {
+      const contract = createContract(source);
+
+      return isDamaged && random.chance(0.4) ? damageContract(source, contract) : contract;
+    });
+  }
+
+  const result: RawRecord = { formatVersion: 1, schemaId: nextId(source, 'sch'), edges };
+
+  if (random.chance(0.3)) {
+    result.futureKey = { a: [1] };
+  }
+
+  return result;
 }
 
 type PartName = keyof typeof CONTRACT_PART_KEYS;
@@ -402,9 +506,8 @@ function markContract(seen: SeenKeys, contract: RawRecord) {
 }
 
 describe('ContractDocSchema and ContractsFileSchema', () => {
-  const random = seededRandom(460);
-  const generated = generate(random);
-  const docs = Array.from({ length: 400 }, (_, i) => generated.doc(i % 2 === 1));
+  const source: DocSource = { random: seededRandom(460), counter: 0 };
+  const docs = Array.from({ length: 400 }, (_, i) => createDoc(source, i % 2 === 1));
 
   it('whatever passes the full schema passes the envelope (property over 400 random documents)', () => {
     let full = 0;

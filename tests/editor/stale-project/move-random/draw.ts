@@ -1,4 +1,3 @@
-// @vitest-environment node
 // What the user and the other program may do in a step, drawn by the seed.
 
 const KINDS = [

@@ -18,7 +18,8 @@ import { openAuth } from '@tests/e2e/contracts/support/rows';
 import { alertOf } from '@tests/e2e/shared/locators';
 import {
   APP_URL,
-  buildPage,
+  app,
+  buildAppFirst,
   expectFakeComplete,
   fakeTauri,
   holdWrites,
@@ -95,15 +96,6 @@ function picture(): Cargo {
       { mimeType: 'text/html', data: `<img src="${ADDRESS}">` },
     ],
   };
-}
-
-let built = '';
-
-function buildOnce() {
-  test.beforeAll(async () => {
-    test.setTimeout(180_000);
-    built = await buildPage();
-  });
 }
 
 test.use({ locale: 'en-US' });
@@ -535,7 +527,7 @@ test.describe('a text past an editable field is refused', () => {
 });
 
 test.describe('a node let go past the sheet is not added', () => {
-  buildOnce();
+  buildAppFirst();
 
   /** The same node on the open sheet is added: otherwise "nothing was added" would prove nothing. */
   async function expectSheetTakes(page: Page): Promise<void> {
@@ -588,7 +580,7 @@ test.describe('a node let go past the sheet is not added', () => {
   });
 
   test('the sheet that waits for a write before it is left', async ({ page }) => {
-    await serveBuilt(page, built);
+    await serveBuilt(page, app.built);
     await fakeTauri(page);
     await openService(page, APP_URL);
     const at = await PLACES['the sheet']!(page);
@@ -714,7 +706,7 @@ test('a word dragged from field to field inside the app moves', async ({ page })
 });
 
 test.describe('the guard is there on every start and every screen', () => {
-  buildOnce();
+  buildAppFirst();
   const MIDDLE = { x: 700, y: 600 };
 
   async function expectGuarded(page: Page, at = MIDDLE): Promise<void> {
@@ -737,14 +729,14 @@ test.describe('the guard is there on every start and every screen', () => {
   });
 
   test('a browser, the built page: the list of projects', async ({ page }) => {
-    await serveBuilt(page, built);
+    await serveBuilt(page, app.built);
     await page.goto(APP_URL);
     await expect(byTestId(page, 'create-project')).toBeVisible();
     await expectGuarded(page);
   });
 
   test('the app window, the start has failed: the error panel', async ({ page }) => {
-    await serveBuilt(page, built);
+    await serveBuilt(page, app.built);
     await fakeTauri(page, { settings: 'fail' });
     await page.goto(APP_URL);
     await expect(alertOf(page)).toHaveCount(1);
@@ -752,7 +744,7 @@ test.describe('the guard is there on every start and every screen', () => {
   });
 
   test('the app window, the start is not over yet', async ({ page }) => {
-    await serveBuilt(page, built);
+    await serveBuilt(page, app.built);
     await fakeTauri(page, { settings: 'hold' });
     await page.goto(APP_URL);
     await expect(page.locator('#root > *').first()).toBeAttached();
@@ -761,7 +753,7 @@ test.describe('the guard is there on every start and every screen', () => {
   });
 
   test('the app window, a screen has failed: the error panel', async ({ page }) => {
-    await serveBuilt(page, built);
+    await serveBuilt(page, app.built);
     await fakeTauri(page);
     await page.goto(APP_URL);
     await expect(byTestId(page, 'create-project')).toBeVisible();
@@ -785,7 +777,7 @@ test.describe('the guard is there on every start and every screen', () => {
   });
 
   test('the app window, the question "Close the window?"', async ({ page }) => {
-    await serveBuilt(page, built);
+    await serveBuilt(page, app.built);
     await fakeTauri(page);
     await openService(page, APP_URL);
     await requestClose(page);
@@ -804,7 +796,7 @@ test.describe('the guard is there on every start and every screen', () => {
   });
 
   test('a file carried in before the page has loaded and let go after it', async ({ page }) => {
-    await serveBuilt(page, built);
+    await serveBuilt(page, app.built);
     let start = () => {};
     const started = new Promise<void>((resolve) => {
       start = resolve;

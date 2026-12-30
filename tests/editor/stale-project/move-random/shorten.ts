@@ -1,4 +1,3 @@
-// @vitest-environment node
 // Cutting a failed run down to the fewest steps that still fail.
 import type { Step } from './draw';
 import { run } from './run';

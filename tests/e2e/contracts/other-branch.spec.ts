@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   APP_URL,
-  buildPage,
+  buildAppFirst,
   diskFiles,
   expectFakeComplete,
   fakeTauri,
@@ -157,14 +157,10 @@ type Fake = Window & {
   __FAKE_TAURI__: { put(path: string, text: string): void };
   __TAURI_INTERNALS__: { invoke(command: string, args: unknown): Promise<unknown> };
 };
-let built = '';
 
 test.use({ colorScheme: 'light' });
 
-test.beforeAll(async () => {
-  test.setTimeout(180_000);
-  built = await buildPage();
-});
+const app = buildAppFirst();
 
 async function files(page: Page): Promise<FileTexts> {
   return Object.fromEntries(
@@ -203,7 +199,7 @@ async function checkout(page: Page, branch: keyof typeof BRANCH): Promise<void> 
 }
 
 async function start(page: Page, disk: FileTexts, language: Language = 'ru'): Promise<void> {
-  await serveBuilt(page, built);
+  await serveBuilt(page, app.built);
   await fakeTauri(page);
 
   await page.addInitScript(

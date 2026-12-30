@@ -117,9 +117,8 @@ interface SetupOptions {
   peer: string;
 }
 
-/** A -e2-> Q -e3-> C. peer === 'OrderCreated' -> a group of two (same name and body). */
-async function setup({ autosave, peer }: SetupOptions) {
-  const storage = new ScriptedStorage(new MemoryStorage());
+/** The project "Chat" with the schema A -e2-> Q -e3-> C saved in the storage. */
+async function saveQueueSchema(storage: ScriptedStorage) {
   let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
   const added = unwrap(await createSchema({ adapter: storage, project }, 'Alpha'));
 
@@ -155,6 +154,18 @@ async function setup({ autosave, peer }: SetupOptions) {
   });
 
   project = unwrap(await saveSchema({ adapter: storage, project }, schema));
+
+  return { project, schemaId: added.schema.id };
+}
+
+type QueueSchema = Awaited<ReturnType<typeof saveQueueSchema>>;
+
+/** The contracts file of the schema: a message on each connection; returns its path. */
+async function writeMessages(
+  storage: ScriptedStorage,
+  { project, schemaId }: QueueSchema,
+  peer: string,
+) {
   const contractsPath = storage.join(
     project.dir,
     contractsFileOf(project.manifest.schemas[0]!.file),
@@ -164,13 +175,19 @@ async function setup({ autosave, peer }: SetupOptions) {
     contractsPath,
     serializeContracts({
       formatVersion: 1,
-      schemaId: added.schema.id,
+      schemaId,
       edges: {
         e2: [createNamedMessage('m1', 'OrderCreated', body)],
         e3: [createNamedMessage('m2', peer, peer === 'OrderCreated' ? body : { title: 'x' })],
       },
     } as never),
   );
+
+  return contractsPath;
+}
+
+/** The paths written from now on, in order. */
+function recordWrites(storage: ScriptedStorage) {
   const writes: string[] = [];
   const write = storage.writeText.bind(storage);
 
@@ -180,64 +197,82 @@ async function setup({ autosave, peer }: SetupOptions) {
     return write(path, text);
   });
 
+  return writes;
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+/** The names of the two messages in the contracts file. */
+async function readMessageNames(storage: ScriptedStorage, contractsPath: string) {
+  const file = JSON.parse(await storage.readText(contractsPath)) as {
+    edges: Record<string, { name: string }[]>;
+  };
+
+  return [file.edges['e2']![0]!.name, file.edges['e3']![0]!.name];
+}
+
+/** Opens the message of the connection `e2` for editing. */
+async function editMessage(user: User) {
+  await user.click(await screen.findByTestId('pick-e2'));
+  await user.click(await screen.findByTestId('contracts-entry'));
+  const row = await screen.findByTestId('contract-row');
+
+  await user.click(row.querySelector<HTMLElement>('[data-row-key]')!);
+  await user.click(await screen.findByRole('button', { name: 'Edit' }));
+}
+
+async function typeX(user: User) {
+  const name = screen.getByLabelText('Message name') as HTMLInputElement;
+
+  await user.type(name, 'X');
+  expect(name.value).toBe('OrderCreatedX');
+
+  return name;
+}
+
+async function typeMore(user: User, more: string, expected: string) {
+  const name = screen.getByLabelText('Message name') as HTMLInputElement;
+
+  await user.type(name, more);
+  expect(name.value).toBe(expected);
+}
+
+/** A second unsaved change (schema), so that the close asks; made on the sheet before the contracts view. */
+async function dirtySchema(user: User) {
+  await user.click(await screen.findByTestId('dirty-schema'));
+}
+
+/** A -e2-> Q -e3-> C. peer === 'OrderCreated' -> a group of two (same name and body). */
+async function setup({ autosave, peer }: SetupOptions) {
+  const storage = new ScriptedStorage(new MemoryStorage());
+  const saved = await saveQueueSchema(storage);
+  const contractsPath = await writeMessages(storage, saved, peer);
+  const writes = recordWrites(storage);
   const platform = await loadPlatform();
 
   expect(platform.kind).toBe('tauri');
   render(
-    <CloseHarness platform={platform} storage={storage} dir={project.dir} autosave={autosave} />,
+    <CloseHarness
+      platform={platform}
+      storage={storage}
+      dir={saved.project.dir}
+      autosave={autosave}
+    />,
   );
   await vi.waitFor(() => expect(tauri.listener).not.toBeNull());
   const user = userEvent.setup();
-  const namesOnDisk = async () => {
-    const file = JSON.parse(await storage.readText(contractsPath)) as {
-      edges: Record<string, { name: string }[]>;
-    };
-
-    return [file.edges['e2']![0]!.name, file.edges['e3']![0]!.name];
-  };
-
-  const enter = async () => {
-    await user.click(await screen.findByTestId('pick-e2'));
-    await user.click(await screen.findByTestId('contracts-entry'));
-    const row = await screen.findByTestId('contract-row');
-
-    await user.click(row.querySelector<HTMLElement>('[data-row-key]')!);
-    await user.click(await screen.findByRole('button', { name: 'Edit' }));
-  };
-
-  const typeX = async () => {
-    const name = screen.getByLabelText('Message name') as HTMLInputElement;
-
-    await user.type(name, 'X');
-    expect(name.value).toBe('OrderCreatedX');
-
-    return name;
-  };
-
-  const typeMore = async (more: string, expected: string) => {
-    const name = screen.getByLabelText('Message name') as HTMLInputElement;
-
-    await user.type(name, more);
-    expect(name.value).toBe(expected);
-  };
-
-  const contractsWrites = () => writes.filter((path) => path === contractsPath).length;
-  /** A second unsaved change (schema), so that the close asks; made on the sheet before the contracts view. */
-  const dirtySchema = async () => {
-    await user.click(await screen.findByTestId('dirty-schema'));
-  };
 
   return {
     user,
-    namesOnDisk,
-    enter,
-    typeX,
-    typeMore,
-    cWrites: contractsWrites,
+    namesOnDisk: () => readMessageNames(storage, contractsPath),
+    enter: () => editMessage(user),
+    typeX: () => typeX(user),
+    typeMore: (more: string, expected: string) => typeMore(user, more, expected),
+    cWrites: () => writes.filter((path) => path === contractsPath).length,
     storage,
     cPath: contractsPath,
     writes,
-    dirtySchema,
+    dirtySchema: () => dirtySchema(user),
   };
 }
 

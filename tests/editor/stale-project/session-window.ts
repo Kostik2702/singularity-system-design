@@ -1,4 +1,3 @@
-// @vitest-environment node
 // The screen of a project (window 1) while another window deletes, renames or moves schemas, also in the middle of a
 // save and of "Start over". The files are read past the application.
 import { expect, vi } from 'vitest';

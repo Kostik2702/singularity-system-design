@@ -1,4 +1,3 @@
-// @vitest-environment node
 // The actions of a random run and what the run remembers: all chance is drawn from the seed before the run.
 import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import type { FileTexts } from '@/storage/testing/file-texts';

@@ -11,7 +11,7 @@ import {
 } from '@tests/e2e/contracts/support/world';
 import {
   APP_URL,
-  buildPage,
+  buildAppFirst,
   fakeTauri,
   requestClose,
   serveBuilt,
@@ -513,12 +513,7 @@ test('Enter is held and the file fails to load', async ({ page }) => {
 });
 
 test.describe('the app is asked to close while "Settings" is loading', () => {
-  let built = '';
-
-  test.beforeAll(async () => {
-    test.setTimeout(180_000);
-    built = await buildPage();
-  });
+  const app = buildAppFirst();
 
   for (const how of ['pass', 'fail'] as const) {
     test(how === 'pass' ? 'the file arrives' : 'the file fails to load', async ({ page }) => {
@@ -533,7 +528,7 @@ test.describe('the app is asked to close while "Settings" is loading', () => {
         );
       });
 
-      await serveBuilt(page, built);
+      await serveBuilt(page, app.built);
       const file = await installGate(page, `${APP_URL}assets/settings-*.js`, 'hold');
 
       await page.goto(APP_URL);

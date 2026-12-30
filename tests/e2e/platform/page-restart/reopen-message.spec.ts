@@ -4,7 +4,15 @@ import { expect, test, type Page } from '@playwright/test';
 import { dropNode, nodeByName, nodes, openEmptySheet, byTestId } from '@tests/e2e/editor/support';
 import { addSelectedNode, expectState, setAutosave } from '@tests/e2e/save/support';
 import { anyDialog, alertOf } from '@tests/e2e/shared/locators';
-import { APP_URL, diskFiles, holdWrites, putOnDisk, serveBuilt } from '@tests/e2e/platform/support';
+import {
+  APP_URL,
+  diskFiles,
+  holdWrites,
+  putOnDisk,
+  serveBuilt,
+  app,
+  buildAppFirst,
+} from '@tests/e2e/platform/support';
 import { SETTINGS_FILE, type Restarted, fakeWithDisk, keepDisk, restart } from './disk';
 import {
   TEXTS,
@@ -16,7 +24,7 @@ import {
   row,
   addProject,
 } from './fall-message';
-import { app, openApp, buildAppFirst } from './app';
+import { openApp } from './app';
 
 test.use({ locale: 'en-US', colorScheme: 'light' });
 

@@ -2354,9 +2354,24 @@
       "count": 9
     }
   },
-  "tests/editor/reopen/random.test.ts": {
+  "tests/editor/reopen/random/chaos.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
+      "count": 2
+    }
+  },
+  "tests/editor/reopen/random/judge.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/editor/reopen/random/person.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/editor/reopen/random/screen.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "tests/editor/reopen/session.test.ts": {
@@ -2396,7 +2411,17 @@
   },
   "tests/editor/reverse-edge/leave-wait.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 1
+    }
+  },
+  "tests/editor/reverse-edge/leave-wait/files.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/editor/reverse-edge/leave-wait/project.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "tests/editor/reverse-edge/pending-chunk.test.tsx": {
@@ -2411,7 +2436,12 @@
   },
   "tests/editor/reverse-edge/pending-walk.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
+      "count": 1
+    }
+  },
+  "tests/editor/reverse-edge/pending-walk/session.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "tests/editor/schema-name-duplicate.test.tsx": {
@@ -2474,9 +2504,39 @@
       "count": 7
     }
   },
-  "tests/editor/stale-project/apart/random.test.ts": {
+  "tests/editor/stale-project/apart/random/act.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 16
+      "count": 3
+    }
+  },
+  "tests/editor/stale-project/apart/random/disk.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/editor/stale-project/apart/random/finish.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "tests/editor/stale-project/apart/random/model.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "tests/editor/stale-project/apart/random/other-program.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/editor/stale-project/apart/random/person.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/editor/stale-project/apart/random/steps.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "tests/editor/stale-project/apart/refused-part.test.tsx": {
@@ -2574,7 +2634,7 @@
       "count": 18
     }
   },
-  "tests/editor/stale-project/lost-random-session.test.ts": {
+  "tests/editor/stale-project/lost-random-session/steps.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
@@ -2582,6 +2642,11 @@
   "tests/editor/stale-project/move-disk.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 15
+    }
+  },
+  "tests/editor/stale-project/move-random/documents.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "tests/editor/stale-project/move-random/draw.ts": {
@@ -2596,7 +2661,7 @@
   },
   "tests/editor/stale-project/move-random/scene.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "tests/editor/stale-project/move-random/shorten.ts": {
@@ -2651,7 +2716,22 @@
   },
   "tests/editor/stale-project/orphan/room.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
+      "count": 1
+    }
+  },
+  "tests/editor/stale-project/orphan/room/calls.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/editor/stale-project/orphan/room/files.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/editor/stale-project/orphan/room/window.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "tests/editor/stale-project/own-name.test.ts": {
@@ -2674,9 +2754,19 @@
       "count": 4
     }
   },
-  "tests/editor/stale-project/stage.ts": {
+  "tests/editor/stale-project/stage/disk.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
+      "count": 2
+    }
+  },
+  "tests/editor/stale-project/stage/seeds.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/editor/stale-project/stage/session.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "tests/editor/stale-project/undone/loss-autosave.test.ts": {

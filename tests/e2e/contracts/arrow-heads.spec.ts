@@ -108,10 +108,26 @@ interface Arrow {
   heads: Head[];
 }
 
+/** A line with heads as the page lays it out. */
+interface FoundLine {
+  x: number;
+  y: number;
+  width: number;
+  thick: number;
+  isDashed: boolean;
+  heads: { x: number; y: number; width: number; height: number }[];
+}
+interface Shot {
+  /** A PNG of the area of one line, in base64 */
+  base64: string;
+  line: FoundLine;
+  clip: { x: number; y: number };
+  scale: number;
+}
+
 /** A line is an element of zero height with a top border, its heads are ::before and ::after. */
-async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
-  await root.scrollIntoViewIfNeeded();
-  const found = await root.evaluate((element) =>
+function findLines(root: Locator): Promise<FoundLine[]> {
+  return root.evaluate((element) =>
     [...element.querySelectorAll('*')].flatMap((line) => {
       const own = getComputedStyle(line);
       const px = (value: string) => parseFloat(value);
@@ -144,12 +160,106 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
           y: rect.y,
           width: rect.width,
           thick: px(own.borderTopWidth),
-          dashed: own.borderTopStyle === 'dashed',
+          isDashed: own.borderTopStyle === 'dashed',
           heads,
         },
       ];
     }),
   );
+}
+
+/** A page script: what is painted on the shot of one line. */
+async function readShot({ base64, line, clip, scale }: Shot): Promise<Arrow> {
+  const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+  const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+  const canvas = new OffscreenCanvas(image.width, image.height);
+  const context = canvas.getContext('2d')!;
+
+  context.drawImage(image, 0, 0);
+  const { data, width } = context.getImageData(0, 0, image.width, image.height);
+
+  type Rgb = [number, number, number];
+  const point = (x: number, y: number): Rgb => {
+    const index = (Math.floor((y - clip.y) * scale) * width + Math.floor((x - clip.x) * scale)) * 4;
+
+    return [data[index]!, data[index + 1]!, data[index + 2]!];
+  };
+
+  const text = (color: Rgb) => `rgb(${color.join(', ')})`;
+  const range = (from: number, to: number) => {
+    const all: number[] = [];
+
+    for (let coordinate = from + 0.5 / scale; coordinate < to; coordinate += 1 / scale) {
+      all.push(coordinate);
+    }
+
+    return all;
+  };
+
+  const common = (all: Rgb[]): Rgb => {
+    const count = new Map<string, { counts: number; color: Rgb }>();
+
+    for (const color of all) {
+      const was = count.get(text(color));
+
+      count.set(text(color), { counts: (was?.counts ?? 0) + 1, color });
+    }
+
+    return [...count.values()].sort((left, right) => right.counts - left.counts)[0]!.color;
+  };
+
+  // The background is the most frequent colour around the line, away from the heads
+  const middle = range(line.x + line.width * 0.3, line.x + line.width * 0.7);
+  const background = common(
+    middle.flatMap((x) => range(line.y + 2, line.y + 5).map((y) => point(x, y))),
+  );
+  const far = (left: Rgb, right: Rgb) =>
+    Math.abs(left[0] - right[0]) + Math.abs(left[1] - right[1]) + Math.abs(left[2] - right[2]);
+  const strip = middle.map((x) => point(x, line.y + line.thick / 2));
+  const ink = common(strip.filter((color) => far(color, background) > 60));
+  const inked = (color: Rgb) => far(color, ink) < far(color, background);
+  const heads = line.heads.map((head) => {
+    const end =
+      head.x + head.width / 2 > line.x + line.width / 2 ? ('right' as const) : ('left' as const);
+    // `part` goes from the base (0) to the tip (1)
+    const at = (part: number) =>
+      end === 'right' ? head.x + head.width * part : head.x + head.width * (1 - part);
+    const column = (part: number) => {
+      const ys = range(head.y, head.y + head.height);
+
+      return ys.filter((y) => inked(point(at(part), y))).length / ys.length;
+    };
+
+    const colors = new Set<string>();
+
+    for (const part of [0.15, 0.3, 0.45, 0.6]) {
+      const half = (head.height / 2) * (1 - part) - 1;
+      const mid = head.y + head.height / 2;
+
+      for (const y of range(mid - half, mid + half)) {
+        colors.add(text(point(at(part), y)));
+      }
+    }
+
+    return {
+      end,
+      columns: [column(0.125), column(0.5), column(0.75)] as [number, number, number],
+      colors: [...colors],
+    };
+  });
+
+  return {
+    isDashed: line.isDashed,
+    // Some points of a dashed line are background and antialiased ends of dashes
+    line: line.isDashed ? [text(ink)] : [...new Set(strip.map(text))],
+    background: text(background),
+    heads,
+  };
+}
+
+async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
+  await root.scrollIntoViewIfNeeded();
+  const found = await findLines(root);
   const result: Arrow[] = [];
 
   for (const line of found) {
@@ -160,104 +270,9 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
       height: 22,
     };
     const png = await page.screenshot({ clip, animations: 'disabled' });
+    const shot: Shot = { base64: png.toString('base64'), line, clip, scale: SCALE };
 
-    result.push(
-      await page.evaluate(
-        async ([base64, line, clip, scale]) => {
-          const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
-          const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-          const canvas = new OffscreenCanvas(image.width, image.height);
-          const context = canvas.getContext('2d')!;
-
-          context.drawImage(image, 0, 0);
-          const { data, width } = context.getImageData(0, 0, image.width, image.height);
-
-          type Rgb = [number, number, number];
-          const point = (x: number, y: number): Rgb => {
-            const index =
-              (Math.floor((y - clip.y) * scale) * width + Math.floor((x - clip.x) * scale)) * 4;
-
-            return [data[index]!, data[index + 1]!, data[index + 2]!];
-          };
-
-          const text = (color: Rgb) => `rgb(${color.join(', ')})`;
-          const range = (from: number, to: number) => {
-            const all: number[] = [];
-
-            for (let coordinate = from + 0.5 / scale; coordinate < to; coordinate += 1 / scale) {
-              all.push(coordinate);
-            }
-
-            return all;
-          };
-
-          const common = (all: Rgb[]): Rgb => {
-            const count = new Map<string, { counts: number; color: Rgb }>();
-
-            for (const color of all) {
-              const was = count.get(text(color));
-
-              count.set(text(color), { counts: (was?.counts ?? 0) + 1, color });
-            }
-
-            return [...count.values()].sort((left, right) => right.counts - left.counts)[0]!.color;
-          };
-
-          // The background is the most frequent colour around the line, away from the heads
-          const middle = range(line.x + line.width * 0.3, line.x + line.width * 0.7);
-          const background = common(
-            middle.flatMap((x) => range(line.y + 2, line.y + 5).map((y) => point(x, y))),
-          );
-          const far = (left: Rgb, right: Rgb) =>
-            Math.abs(left[0] - right[0]) +
-            Math.abs(left[1] - right[1]) +
-            Math.abs(left[2] - right[2]);
-          const strip = middle.map((x) => point(x, line.y + line.thick / 2));
-          const ink = common(strip.filter((color) => far(color, background) > 60));
-          const inked = (color: Rgb) => far(color, ink) < far(color, background);
-          const heads = line.heads.map((head) => {
-            const end =
-              head.x + head.width / 2 > line.x + line.width / 2
-                ? ('right' as const)
-                : ('left' as const);
-            // `part` goes from the base (0) to the tip (1)
-            const at = (part: number) =>
-              end === 'right' ? head.x + head.width * part : head.x + head.width * (1 - part);
-            const column = (part: number) => {
-              const ys = range(head.y, head.y + head.height);
-
-              return ys.filter((y) => inked(point(at(part), y))).length / ys.length;
-            };
-
-            const colors = new Set<string>();
-
-            for (const part of [0.15, 0.3, 0.45, 0.6]) {
-              const half = (head.height / 2) * (1 - part) - 1;
-              const mid = head.y + head.height / 2;
-
-              for (const y of range(mid - half, mid + half)) {
-                colors.add(text(point(at(part), y)));
-              }
-            }
-
-            return {
-              end,
-              columns: [column(0.125), column(0.5), column(0.75)] as [number, number, number],
-              colors: [...colors],
-            };
-          });
-
-          return {
-            isDashed: line.dashed,
-            // Some points of a dashed line are background and antialiased ends of dashes
-            line: line.dashed ? [text(ink)] : [...new Set(strip.map(text))],
-            background: text(background),
-            heads,
-          };
-        },
-        [png.toString('base64'), line, clip, SCALE] as const,
-      ),
-    );
+    result.push(await page.evaluate(readShot, shot));
   }
 
   return result;

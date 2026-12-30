@@ -22,8 +22,8 @@ const TYPES: Record<string, string> = {
 };
 
 /**
- * Builds the page once per worker; the folder of the build. Call it in `beforeAll`. Vite refuses a second build of one
- * project at a time (another worker, another spec that builds), so a refusal of that kind is waited out.
+ * Builds the page once per worker; the folder of the build. Call it through `buildAppFirst()`. Vite refuses a second
+ * build of one project at a time (another worker, another spec that builds), so a refusal of that kind is waited out.
  */
 export async function buildPage(): Promise<string> {
   const out = join(test.info().project.outputDir, `built-page-${test.info().workerIndex}`);
@@ -50,6 +50,19 @@ export async function buildPage(): Promise<string> {
 
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
+}
+
+/** The folder of the built app; filled before the first test of a file that has called `buildAppFirst()`. */
+export const app = { built: '' };
+
+/** Builds the page before the first test of the calling file or group; the answer holds the folder of the build. */
+export function buildAppFirst(): typeof app {
+  test.beforeAll(async () => {
+    test.setTimeout(180_000);
+    app.built = await buildPage();
+  });
+
+  return app;
 }
 
 /** Serves the folder `dir` at `APP_URL`. */

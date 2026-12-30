@@ -1,4 +1,3 @@
-// @vitest-environment node
 // One window over one project: its operations with the other program around them, and the cut of a failing run.
 import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';

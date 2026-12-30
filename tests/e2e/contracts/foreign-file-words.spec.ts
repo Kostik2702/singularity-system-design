@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   APP_URL,
-  buildPage,
+  buildAppFirst,
   diskFiles,
   fakeTauri,
   putOnDisk,
@@ -96,12 +96,8 @@ function contracts(schemaId: string) {
 }
 
 type Fake = Window & { __FAKE_TAURI__: { put(path: string, text: string): void } };
-let built = '';
 
-test.beforeAll(async () => {
-  test.setTimeout(180_000);
-  built = await buildPage();
-});
+const app = buildAppFirst();
 
 async function files(page: Page): Promise<FileTexts> {
   return Object.fromEntries(
@@ -128,7 +124,7 @@ async function open(
   page: Page,
   { language, theme, orders = ORDERS, extra = {} }: Opened,
 ): Promise<void> {
-  await serveBuilt(page, built);
+  await serveBuilt(page, app.built);
   await fakeTauri(page);
 
   await page.addInitScript(

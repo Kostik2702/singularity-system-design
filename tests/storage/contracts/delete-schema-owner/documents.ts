@@ -1,4 +1,3 @@
-// @vitest-environment node
 // Schema and contracts files as texts, and the schemas a deletion starts with.
 import type { ManifestPair } from '@tests/storage/contracts/support';
 

@@ -12,10 +12,11 @@ import {
   expectFakeComplete,
   holdWrites,
   requestClose,
+  buildAppFirst,
 } from '@tests/e2e/platform/support';
 import { SETTINGS_FILE, restart, destroyed, closeListeners, question } from './disk';
 import { type Language, expectMessageAndBack, expectClosesAtOnce, reopen } from './fall-message';
-import { openApp, buildAppFirst } from './app';
+import { openApp } from './app';
 
 test.use({ locale: 'en-US', colorScheme: 'light' });
 

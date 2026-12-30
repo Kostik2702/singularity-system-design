@@ -3,21 +3,16 @@
 // so the folder can be taken away and the window closed. The texts are typed by hand.
 import { expect, test, type Page } from '@playwright/test';
 import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
-import { diskFiles, expectFakeComplete, requestClose } from '@tests/e2e/platform/support';
+import {
+  diskFiles,
+  expectFakeComplete,
+  requestClose,
+  buildAppFirst,
+} from '@tests/e2e/platform/support';
 import type { Language } from '@/common/types/i18n/languages';
 import type { FileTexts } from '@/storage/testing/file-texts';
 import { alertOf } from '@tests/e2e/shared/locators';
-import {
-  buildOnce,
-  DIR,
-  folder,
-  MANIFEST,
-  NEW,
-  OLD,
-  openOld,
-  swap,
-  destroyed,
-} from './foreign-support';
+import { DIR, folder, MANIFEST, NEW, OLD, openOld, swap, destroyed } from './foreign-support';
 import { answerPicker } from './foreign-picker';
 import { expectState, schemaItem, byTestId } from './support';
 
@@ -61,10 +56,7 @@ const WRONG =
 
 test.use({ colorScheme: 'light' });
 
-test.beforeAll(async () => {
-  test.setTimeout(180_000);
-  await buildOnce();
-});
+buildAppFirst();
 
 async function moveNode(page: Page, name = 'Web App'): Promise<void> {
   await byTestId(page, 'canvas-node').filter({ hasText: name }).click();

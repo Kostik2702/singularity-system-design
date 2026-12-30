@@ -1,4 +1,3 @@
-// @vitest-environment node
 // One action of a window in a random run, with what another program does in its middle.
 import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import { openProject } from '@/storage/projects';

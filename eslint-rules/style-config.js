@@ -38,6 +38,7 @@ export const STYLE_RULES = {
 
 const MAX_PARAMETERS = 3;
 const MAX_FILE_LINES = 300;
+const MAX_TEST_FILE_LINES = 1000;
 
 /** Calls of the browser, the language and libraries that take a bare value among their arguments. */
 const FOREIGN_CALLS = [
@@ -254,7 +255,10 @@ function wholeNames(root) {
   ];
 }
 
-/** `testFiles` are tests and their support: they keep literal numbers and have no line limit. */
+/**
+ * `testFiles` are tests and their support: they keep literal numbers, a file has up to 1000 lines, and
+ * a function that is no `describe`, test or hook up to 100; `tests/window/**` is free of that last one.
+ */
 export function styleConfig({ root, testFiles }) {
   return [
     EVERY_FILE,
@@ -267,7 +271,16 @@ export function styleConfig({ root, testFiles }) {
     },
     {
       files: [...testFiles, ...MORE_TEST_SUPPORT],
-      rules: { '@typescript-eslint/no-magic-numbers': 'off', 'max-lines': 'off' },
+      rules: {
+        '@typescript-eslint/no-magic-numbers': 'off',
+        'max-lines': ['error', { max: MAX_TEST_FILE_LINES }],
+      },
+    },
+    {
+      files: [...testFiles, ...MORE_TEST_SUPPORT],
+      // The files of the self-check of the window stay as they are
+      ignores: ['tests/window/**'],
+      rules: { 'local/max-helper-lines': 'error' },
     },
     { files: ['src/common/types/**', '**/*.d.ts'], rules: { 'max-lines': 'off' } },
     { files: [...testFiles, ...MORE_TEST_SUPPORT], rules: { 'local/test-text': 'error' } },

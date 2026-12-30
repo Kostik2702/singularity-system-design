@@ -2,6 +2,7 @@
 // The keyboard and the wheel over the bars and over the sheet: Tab, Enter and the focus stay where they belong.
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/projects/support';
+import { buildAppFirst } from '@tests/e2e/platform/support';
 import {
   bars,
   cross,
@@ -16,7 +17,7 @@ import {
   saveIt,
 } from './area';
 import { SMALL } from './world';
-import { open, buildAppFirst } from './app';
+import { open } from './app';
 
 function scrolled(page: Page): Promise<number> {
   return area(page).evaluate((element) => element.scrollTop);

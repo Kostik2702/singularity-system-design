@@ -461,8 +461,8 @@ describe('both parts at leaving and closing', () => {
     editTitle(world, 'Saved title');
     world.session.leave();
     world.session.answerLeave('save');
-    await nextTask();
-    expect(world.onLeave).toHaveBeenCalledTimes(1);
+    // A slow write of the contracts yields between its parts, so the leave is more than one turn away
+    await vi.waitFor(() => expect(world.onLeave).toHaveBeenCalledTimes(1));
     expect(JSON.parse(await world.onDisk()).edges.e1[0].title).toBe('Saved title');
     // The write went through the queue of the project: the stamp of `project.json` is its value now
     expect(world.session.getSnapshot().project.manifest.schemas[0]!.updatedAt).not.toBe(stamped);
@@ -503,8 +503,10 @@ describe('both parts at leaving and closing', () => {
     await world.open().contracts.enter();
     editTitle(world, 'Disposed');
     world.session.dispose();
-    await nextTask();
-    expect(JSON.parse(await world.onDisk()).edges.e1[0].title).toBe('Disposed');
+
+    await vi.waitFor(async () => {
+      expect(JSON.parse(await world.onDisk()).edges.e1[0].title).toBe('Disposed');
+    });
   });
 });
 

@@ -1,7 +1,12 @@
 /// <reference lib="dom" />
 // A word wider than a bar wraps.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { expectFakeComplete, diskFiles, putOnDisk } from '@tests/e2e/platform/support';
+import {
+  expectFakeComplete,
+  diskFiles,
+  putOnDisk,
+  buildAppFirst,
+} from '@tests/e2e/platform/support';
 import {
   bars,
   cross,
@@ -16,7 +21,7 @@ import {
   saveIt,
 } from './area';
 import { DIR, SMALL, WIDE, WORDS } from './world';
-import { open, buildAppFirst } from './app';
+import { open } from './app';
 
 /**
  * A line must lie inside the scrolled area with its text on top at start, middle and end; returns the lines that do

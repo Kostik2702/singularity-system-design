@@ -1,9 +1,9 @@
-// @vitest-environment node
 // The shapes of the state that the parts of a random run pass to each other.
-import type { RawEntry } from '@tests/storage/stale-project/support';
-import type { Event } from '@tests/storage/stale-project/meddler';
+import type { RawEntry, World } from '@tests/storage/stale-project/support';
+import type { Event, Meddler } from '@tests/storage/stale-project/meddler';
 import type { Stage } from '@tests/editor/stale-project/stage';
 import { docOf } from '@tests/editor/stale-project/move';
+import type { Counts } from './counts';
 import type { Kind, Step } from './draw';
 
 export interface Sheet {
@@ -19,6 +19,89 @@ export interface Doc {
 export interface Setting {
   autosave: boolean;
   isLying: boolean;
+}
+
+export interface RunInput extends Setting {
+  steps: readonly Step[];
+  counts: Counts;
+}
+
+/** The texts of X as the window first saved them. */
+export interface FirstTexts {
+  schemaText: string;
+  contracts: string;
+}
+
+export interface BareSave {
+  from: number;
+  schema: number;
+  contracts: number;
+}
+
+export interface LeftThere {
+  there: string;
+  doc: string;
+}
+
+export interface Pass {
+  at: number;
+  isDirty: boolean;
+}
+
+/** One run: the window, the other program, the counters, what was handed out and what was asked to be saved. */
+export interface Run extends Setting {
+  counts: Counts;
+  /** `outside()` acts past the window: with the tap under it only the calls of the window are numbered */
+  meddler: Meddler;
+  stage: Stage;
+  room: World;
+  manifest: string;
+  ofSchemaZ: string;
+  first: FirstTexts;
+  /** How many times the other program has acted: it marks what it puts. */
+  outsideCount: number;
+  /** Contents this window did not write: each is put once. */
+  foreign: Set<string>;
+  /** The other program put another x.json there, and the window has not saved its sheet over it since. */
+  isSheetTheirs: boolean;
+  /**
+   * The events of the renames of X: a refused one leaves its file written and is told by a notice, not by the status.
+   */
+  renames: Set<Event>;
+  title: number;
+  /** "Don't save" was answered while the contracts were unsaved: X may stay on the disk without them. */
+  isGivenUp: boolean;
+  /** The sheets that the disk may get with autosave off: those it had, and those the user asked to save. */
+  asked: Set<string>;
+  /**
+   * A save asked for while X was gone and nothing of it was edited (the bar stood): the event it began with and the
+   * revisions. It goes on, refused or not, until something is edited or a save has passed.
+   */
+  bare: BareSave | null;
+  left: LeftThere | null;
+  /** The clock at the start of every step. */
+  starts: number[];
+  /**
+   * When a save began and whether the sheet was edited by then: with autosave off, a silent pass that brings X back
+   * takes an edit made inside it along, one that begins over an edited sheet must not.
+   */
+  passes: Pass[];
+  followed: unknown;
+  /** The user in the middle of an action asks for a save, or the step does. */
+  isSaving: boolean;
+  /**
+   * X was left by "Don't save" after its entry was taken out, so what was written before promises no entry,
+   * until this window writes X anew or puts the entry back. The sheet on the disk is still judged.
+   */
+  givenUpAt: number;
+  isLacking: boolean;
+  /** How many events the check of the lying edge has gone over. */
+  judgedEvents: number;
+  /**
+   * The loaded pair was a half already: another program turned one file. Both ends change sides together all the same,
+   * so a half of a reversal of this window looks like a whole pair.
+   */
+  isHalfLoaded: boolean;
 }
 
 export interface Scene {
@@ -39,6 +122,11 @@ export interface Judging {
   kind: Kind | undefined;
   isSettled: boolean;
   files: Map<string, string>;
+}
+
+export interface Judged extends Judging {
+  /** The place of the event among all of them. */
+  index: number;
 }
 
 export interface Beside {
@@ -69,7 +157,6 @@ export interface Seen {
   path: string;
   outside: number;
   back: number;
-  unseen: (path: string) => boolean;
 }
 
 /** One step of a run: what was there before the action, and what the action has found out about itself. */
@@ -98,6 +185,15 @@ export interface CameBack {
 export interface Echo {
   event: Event;
   i: number;
+}
+
+export interface OwnEcho extends Echo {
+  own: Event[];
+}
+
+export interface Replacement {
+  mine: Event;
+  event: Event;
 }
 
 export interface Cut {

@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
 import {
   APP_URL,
-  buildPage,
+  buildAppFirst,
   diskFiles,
   expectFakeComplete,
   fakeTauri,
@@ -111,12 +111,7 @@ function folderOf(entries: readonly SchemaTableRow[]): Record<string, string> {
   return files;
 }
 
-let built = '';
-
-test.beforeAll(async () => {
-  test.setTimeout(180_000);
-  built = await buildPage();
-});
+const app = buildAppFirst();
 
 interface Start {
   language?: Language;
@@ -136,7 +131,7 @@ async function start(
 ) {
   const files = folderOf(entries);
 
-  await serveBuilt(page, built);
+  await serveBuilt(page, app.built);
   await fakeTauri(page);
 
   await page.addInitScript(

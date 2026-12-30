@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { toExactDecimal } from '@tests/storage/support';
 import { DANGEROUS } from './documents';
 

@@ -1,4 +1,3 @@
-// @vitest-environment node
 // A random run step by step, over many seeds; a failing one is cut down to the actions that still fail it.
 import { expect } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';

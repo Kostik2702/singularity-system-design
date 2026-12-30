@@ -17,12 +17,17 @@ const SCRIPT = 'scripts/check-index-size.mjs';
 const RULE = 'eslint-rules/declared-names.js';
 const SUITE = 'tests/e2e/editor/edges/lanes-names.spec.ts';
 const DOM_SUITE = 'tests/editor/contracts/list-filter-focus.test.tsx';
+const TESTING = 'src/storage/testing/bytes.ts';
 const EVERY_KIND = [CODE, TEST, SCRIPT, RULE, SUITE, DOM_SUITE];
 
 const TYPED = 'declare const value: unknown;\n';
 const UNION = "declare const side: 'left' | 'right';\n";
 
 type Probe = [string, string, [string, string]];
+
+// The first and the last line of the function are lines of code too
+const HELPER_TOO_LONG = `function build() {\n${'f();\n'.repeat(99)}}`;
+const HELPER_AT_LIMIT = `function build() {\n${'f();\n'.repeat(98)}}`;
 
 /** Checks of every kind of file; a type is written only in a TypeScript one. */
 const NAME_PROBES: Probe[] = EVERY_KIND.flatMap((file): Probe[] => [
@@ -175,6 +180,10 @@ const PROBES: Probe[] = [
     ['const n = a ? b : c ?? (d ? e : f);', 'const n = a ? b : call(() => (d ? e : f));'],
   ],
   ['max-lines', CODE, ['\n'.repeat(301), '\n'.repeat(300)]],
+  ['max-lines', TEST, ['\n'.repeat(1001), '\n'.repeat(1000)]],
+  ['max-lines', TESTING, ['\n'.repeat(1001), '\n'.repeat(1000)]],
+  ['local/max-helper-lines', TEST, [HELPER_TOO_LONG, HELPER_AT_LIMIT]],
+  ['local/max-helper-lines', TESTING, [HELPER_TOO_LONG, HELPER_AT_LIMIT]],
   ['local/one-component', CODE, ['function A1a() {}\nfunction B1b() {}', 'function Row() {}']],
   ['local/function-declaration', CODE, ['const f = () => 1;', 'function f() {}']],
   ['local/no-ticket-in-comment', CODE, ['// SSD-1', '// why']],
@@ -274,6 +283,15 @@ describe('the style checks of the config', { timeout: TYPED_LINT_TIMEOUT }, () =
     },
   );
 
+  it.each([
+    ['tests/window/page-crash.mjs', undefined],
+    ['tests/e2e/platform/support.ts', 2],
+  ])('gives the length of a helper in %s the severity %s', async (file, severity) => {
+    const config = await eslint.calculateConfigForFile(path.join(root, file));
+
+    expect(config?.rules?.['local/max-helper-lines']?.[0]).toBe(severity);
+  });
+
   // Read from the config: the probe holds for a file that is not there yet
   it.each([
     ['src/canvas/edge-path/search.ts', 0],
@@ -291,7 +309,6 @@ describe('the style checks of the config', { timeout: TYPED_LINT_TIMEOUT }, () =
 
   it.each([
     ['@typescript-eslint/no-magic-numbers', TEST, 'send(10);'],
-    ['max-lines', TEST, '\n'.repeat(301)],
     ['max-lines', 'src/common/types/app/platform.ts', '\n'.repeat(301)],
     ['local/max-test-lines', CODE, `it('a', () => {\n${'f();\n'.repeat(41)}});`],
   ])('leaves %s off in %s', async (rule, file, code) => {

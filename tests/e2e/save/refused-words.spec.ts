@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
 import {
   APP_URL,
-  buildPage,
+  buildAppFirst,
   diskFiles,
   expectFakeComplete,
   fakeTauri,
@@ -62,14 +62,9 @@ type Fake = Window & {
   __REFUSED__?: string[];
 };
 
-let built = '';
-
 test.use({ colorScheme: 'light' });
 
-test.beforeAll(async () => {
-  test.setTimeout(180_000);
-  built = await buildPage();
-});
+const app = buildAppFirst();
 
 interface Paths {
   manifest: string;
@@ -138,7 +133,7 @@ async function start(page: Page, options: Start): Promise<Paths> {
     }),
   };
 
-  await serveBuilt(page, built);
+  await serveBuilt(page, app.built);
   await fakeTauri(page);
 
   await page.addInitScript((all) => {

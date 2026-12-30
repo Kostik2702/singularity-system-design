@@ -1,4 +1,3 @@
-// @vitest-environment node
 // The entry of X is corrected, comes back, is given away or is deleted between the two reads of project.json of one
 // operation, on every storage.
 import { afterEach } from 'vitest';

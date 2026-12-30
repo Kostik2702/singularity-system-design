@@ -1,4 +1,3 @@
-// @vitest-environment node
 // The rules a run keeps for the answer of an operation, accepted or refused, and the judgement of a whole operation.
 import { contractsFileOf } from '@/storage/projects';
 import { writtenBy } from '@tests/storage/stale-project/meddler';

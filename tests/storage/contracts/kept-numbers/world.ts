@@ -1,4 +1,3 @@
-// @vitest-environment node
 // A contracts file keeps every number the app cannot hold. Texts are compared, as `JSON.parse` loses such numbers;
 // they are built by an indenter of the test and exact decimal arithmetic, never by the code under test.
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';

@@ -2,7 +2,7 @@
 // See docs/code/testing.md, "tests/e2e/export: folder of another project".
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
-import { diskFiles, expectFakeComplete } from '@tests/e2e/platform/support';
+import { diskFiles, expectFakeComplete, buildAppFirst } from '@tests/e2e/platform/support';
 import {
   holdNextRead,
   installProbe,
@@ -12,7 +12,6 @@ import {
   answerPicker,
 } from '@tests/e2e/save/foreign-picker';
 import {
-  buildOnce,
   DIR,
   MANIFEST,
   NEW,
@@ -40,10 +39,7 @@ function theirs(names: string[]): FileTexts {
 
 test.use({ colorScheme: 'light' });
 
-test.beforeAll(async () => {
-  test.setTimeout(180_000);
-  await buildOnce();
-});
+buildAppFirst();
 
 test.afterEach(async ({ page }) => expectFakeComplete(page));
 

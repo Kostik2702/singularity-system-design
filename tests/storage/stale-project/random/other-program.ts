@@ -1,4 +1,3 @@
-// @vitest-environment node
 // The changes another program makes to the folder of the project during a random run.
 import { contractsFileOf } from '@/storage/projects';
 import type { FileTexts } from '@/storage/testing/file-texts';

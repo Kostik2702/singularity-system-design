@@ -1,4 +1,3 @@
-// @vitest-environment node
 // A project on disk whose files hold such numbers, and what the reader must say about a file.
 import { expect } from 'vitest';
 import { createProjectSession } from '@/features/editor/screen/project-session';

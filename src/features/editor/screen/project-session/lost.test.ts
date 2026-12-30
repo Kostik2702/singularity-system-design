@@ -536,9 +536,12 @@ describe('a save asked for while the next schema is made or read', () => {
       match: (path) => path === stage.CONTRACTS_PATH_X,
       times: Infinity,
     });
-    void stage.save();
+    const saving = stage.save();
+
     next.release();
     await idle(stage);
+    // The screen can be free before a slow write of the contracts has failed
+    await saving;
     expect(stage.open()).toBe(before);
     expect(before.persistence.status).toBe('error');
     expect(stage.session.takeLater!(before.key)).toEqual([{ type: 'service' }]);

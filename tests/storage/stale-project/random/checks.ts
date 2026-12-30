@@ -1,4 +1,3 @@
-// @vitest-environment node
 // What must not happen to the files during an action: they are read past the application.
 import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import { contractsFileOf } from '@/storage/projects';

@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 // A bar that appears later is seen at once.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { buildAppFirst } from '@tests/e2e/platform/support';
 import {
   bars,
   cross,
@@ -16,7 +17,7 @@ import {
   saveIt,
 } from './area';
 import { SMALL, WIDE } from './world';
-import { open, buildAppFirst } from './app';
+import { open } from './app';
 
 /** Remembers what has the focus, outside the bars; `focusKept`: it still has it. */
 function markFocus(page: Page): Promise<void> {

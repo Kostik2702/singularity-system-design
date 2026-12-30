@@ -1,5 +1,5 @@
-// Contract labels on the real screen, store and dictionaries, the Data export and a random check of the
-// number of connections. Expectations are counted by hand.
+// Contract labels on the real screen, store and dictionaries: the Data operation as in the file, chain buttons, the
+// path arrow, side roles in the export and the number of edges. Expectations are counted by hand.
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';

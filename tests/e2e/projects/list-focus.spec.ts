@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openEmptySheet } from '@tests/e2e/editor/support';
 import {
   APP_URL,
-  buildPage,
+  buildAppFirst,
   diskFiles,
   fakeTauri,
   holdWrites,
@@ -34,14 +34,9 @@ type Stand = Window & {
   };
 };
 
-let built = '';
-
 test.use({ locale: 'en-US', colorScheme: 'light', viewport: { width: 1440, height: 900 } });
 
-test.beforeAll(async () => {
-  test.setTimeout(180_000);
-  built = await buildPage();
-});
+const app = buildAppFirst();
 
 function project(dir: string, name: string, minute: number): FileTexts {
   const at = new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString();
@@ -70,7 +65,7 @@ interface Start {
 }
 
 async function prepare(page: Page, { files = {}, shouldHold = true, crashed }: Start = {}) {
-  await serveBuilt(page, built);
+  await serveBuilt(page, app.built);
   await fakeTauri(page);
 
   await page.addInitScript(

@@ -1,4 +1,4 @@
-// Editing a contract whose file repeats an id of a part or of a contract, on the real screen and store.
+// Editing a contract whose file repeats an id of a part, on the real screen and store.
 // A row is recognised by the unknown key `mark`; expectations are worked out by hand.
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
