@@ -1,5 +1,4 @@
-// SSD-815 (тестер): подписи контрактов в настоящем браузере. Сценарии S-3, S-5, S-9, S-13; остальное -
-// tests/features/contracts-edit/ssd815-labels.test.tsx. Ожидания - из сценариев тикета.
+// Labels of contracts in the real browser; the rest is in tests/features/contracts-edit/ssd815-labels.test.tsx.
 import { expect, test, type Page } from '@playwright/test';
 import { exportVia } from '@tests/fixtures/contracts/states';
 import {
@@ -25,16 +24,13 @@ import {
 
 test.use({ locale: 'ru-RU' });
 
-function message(id: string, name: string, direction: string, extra = {}): UnknownRecord {
-  return {
-    id,
-    form: 'async',
-    name,
-    channel: 'orders',
-    direction,
-    description: 'd',
-    ...extra,
-  };
+interface Sent {
+  direction: string;
+  description?: string;
+}
+
+function message(id: string, name: string, sent: Sent): UnknownRecord {
+  return { id, form: 'async', name, channel: 'orders', description: 'd', ...sent };
 }
 
 function queue(contracts: Record<string, UnknownRecord[]>): World {
@@ -51,7 +47,6 @@ async function edit(page: Page, i = 0) {
   await expect(editor(page)).toBeVisible();
 }
 
-/** Правка первого сообщения связи Order Service → Orders Queue. */
 async function openMessage(page: Page, contracts: Record<string, UnknownRecord[]>) {
   const { contractsPath } = await openWorld(page, queue(contracts));
 
@@ -70,8 +65,8 @@ for (const [name, trail] of [
     await openWorld(
       page,
       queue({
-        e_oq: [message('m1', 'Paid', 'forward', { description: 'one' })],
-        e_qb: [message('m2', 'Paid', 'forward', { description: 'two' })],
+        e_oq: [message('m1', 'Paid', { direction: 'forward', description: 'one' })],
+        e_qb: [message('m2', 'Paid', { direction: 'forward', description: 'two' })],
       }),
     );
     await clickEdge(page, 'e_oq');
@@ -128,17 +123,23 @@ for (const [type, arrow] of [
 
 test('S-9 одна связь в двух ролях: строки «используется на …» нет', async ({ page }) => {
   await openMessage(page, {
-    e_oq: [message('m1', 'Paid', 'forward'), message('m2', 'Paid', 'backward')],
+    e_oq: [
+      message('m1', 'Paid', { direction: 'forward' }),
+      message('m2', 'Paid', { direction: 'backward' }),
+    ],
   });
-  await expect(box(editor(page), 'Имя сообщения')).toHaveValue('Paid'); // контроль: правка открыта
+  await expect(box(editor(page), 'Имя сообщения')).toHaveValue('Paid'); // control: the edit mode is open
   await expect(editor(page).getByText(/используется на|Изменится на всех/)).toHaveCount(0);
 });
 
 test('S-9 три связи, на первой две роли: «на 3 связях»', async ({ page }) => {
   await openMessage(page, {
-    e_oq: [message('m1', 'Paid', 'forward'), message('m2', 'Paid', 'backward')],
-    e_qb: [message('m3', 'Paid', 'forward')],
-    e_iq: [message('m4', 'Paid', 'forward')],
+    e_oq: [
+      message('m1', 'Paid', { direction: 'forward' }),
+      message('m2', 'Paid', { direction: 'backward' }),
+    ],
+    e_qb: [message('m3', 'Paid', { direction: 'forward' })],
+    e_iq: [message('m4', 'Paid', { direction: 'forward' })],
   });
   await expect(editor(page)).toContainText('Сообщение используется на 3 связях этой очереди');
   await expect(editor(page).getByText('Изменится на всех 3 связях')).toHaveCount(2);
@@ -148,7 +149,10 @@ test('S-13 одна связь: удержание Enter меняет имя у 
   page,
 }) => {
   const contractsPath = await openMessage(page, {
-    e_oq: [message('m1', 'Paid', 'forward'), message('m2', 'Paid', 'backward')],
+    e_oq: [
+      message('m1', 'Paid', { direction: 'forward' }),
+      message('m2', 'Paid', { direction: 'backward' }),
+    ],
   });
   const name = box(editor(page), 'Имя сообщения');
 
@@ -176,8 +180,11 @@ test('S-13 одна связь: удержание Enter меняет имя у 
 
 test('S-13 две связи: вопрос о двух, после подтверждения имя у трёх записей', async ({ page }) => {
   const contractsPath = await openMessage(page, {
-    e_oq: [message('m1', 'Paid', 'forward'), message('m2', 'Paid', 'backward')],
-    e_qb: [message('m3', 'Paid', 'forward')],
+    e_oq: [
+      message('m1', 'Paid', { direction: 'forward' }),
+      message('m2', 'Paid', { direction: 'backward' }),
+    ],
+    e_qb: [message('m3', 'Paid', { direction: 'forward' })],
   });
 
   await box(editor(page), 'Имя сообщения').fill('Settled');

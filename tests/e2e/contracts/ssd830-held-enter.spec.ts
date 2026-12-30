@@ -1,9 +1,9 @@
-// SSD-830: одно удержание Enter в виде контрактов выполняет одно действие и не нажимает то, на что после него перешёл
-// фокус. Сценарии S-1…S-8 тикета, каждая строка Examples; ожидания из FR-1…FR-3 и решений G-1…G-7. Автоповтор
-// настоящий: повторный `keyboard.down` приходит с `repeat: true` тому, кто в фокусе, а щелчок делает сам браузер.
+// One hold of Enter does one action and does not press what gets the focus next. The auto-repeat is real: a second
+// `keyboard.down` arrives with `repeat: true` at the focused element, and the browser itself makes the click.
 import { expect, test, type Page } from '@playwright/test';
 import { blockOf, editor, rows } from '@tests/fixtures/contracts/two-files';
 import { byTestId } from '@tests/e2e/editor/support';
+import { settle } from '@tests/fixtures/performance/measure';
 import {
   AUTH_WORLD,
   clickEdge,
@@ -14,6 +14,8 @@ import {
   QUEUE_WORLD,
   selectEdge,
 } from './support/world';
+import { button } from './support/faults';
+import { order } from './support/rows';
 
 test.use({ locale: 'en-US' });
 
@@ -21,10 +23,6 @@ const EDGE = 'e_web_auth';
 
 function row(page: Page, id: string, edge = EDGE) {
   return page.locator(`[data-row-key="${edge}/${id}"]`);
-}
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true });
 }
 
 function field(page: Page, name: string) {
@@ -45,32 +43,18 @@ function inRow(page: Page, id: string, name: string) {
     .getByRole('button', { name, exact: true });
 }
 
-function order(page: Page) {
-  return rows(page).evaluateAll((elements) =>
-    elements.map((element) => (element as HTMLElement).dataset['contractId']),
-  );
-}
-
-/** Два кадра: React дорисовал и перевёл фокус раньше следующего повтора, как между повторами настоящей клавиши. */
-function drawn(page: Page) {
-  return page.evaluate(
-    () =>
-      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
-  );
-}
-
 async function repeats(page: Page, key: string, count: number): Promise<void> {
   for (let i = 0; i < count; i++) {
     await page.keyboard.down(key);
-    await drawn(page);
+    await settle(page);
   }
 }
 
-/** Удержание тикета: нажатие и пять автоповторов, затем отпускание. */
+/** A press and five auto-repeats, then the release. */
 async function hold(page: Page, key = 'Enter'): Promise<void> {
   await repeats(page, key, 6);
   await page.keyboard.up(key);
-  await drawn(page);
+  await settle(page);
 }
 
 async function expectList(page: Page, ids: string[]): Promise<void> {
@@ -78,14 +62,14 @@ async function expectList(page: Page, ids: string[]): Promise<void> {
   expect(await order(page)).toEqual(ids);
 }
 
-/** Шагов в истории ровно столько: отменяем, пока кнопка верхней панели активна. */
+/** Exactly that many steps in the history: undo while the button of the top bar is enabled. */
 async function expectSteps(page: Page, count: number): Promise<void> {
   const undo = page.locator('[data-testid=btn-undo]:visible');
 
   for (let i = 0; i < count; i++) {
     await expect(undo).toBeEnabled();
     await undo.click();
-    await drawn(page);
+    await settle(page);
   }
 
   await expect(undo).toBeDisabled();
@@ -210,7 +194,7 @@ for (const how of ['клавиша отпущена', 'окно потеряло
       await page.keyboard.press('Enter');
     } else {
       await page.evaluate(() => window.dispatchEvent(new FocusEvent('blur')));
-      // `keyboard.down` без `up` дал бы повтор; новое нажатие без отпускания шлёт только протокол браузера
+      // `keyboard.down` without `up` repeats; only the protocol of the browser sends a new press without a release
       const cdp = await page.context().newCDPSession(page);
       const press = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' };
 
@@ -319,12 +303,11 @@ for (const first of ['нажатие', 'удержание'] as const) {
   });
 }
 
-// SSD-859: удержание Enter в вопросе «Переименовать сообщение на 2 связях?» (сценарии S-8 и S-10 того тикета)
 test.describe('SSD-859: вопрос «Переименовать?» и удержание Enter', () => {
   const name = (page: Page) => field(page, 'Message name');
   const rename = (page: Page) => page.getByRole('group', { name: /^Rename the message/ });
   let contractsPath = '';
-  /** Имена обеих копий в файле контрактов: автосохранение пишет каждую правку документа; `null` - ещё не писало. */
+  /** Autosave writes every edit of the document; `null` means nothing is written yet. */
   const names = async (page: Page) => {
     const text = await fileText(page, contractsPath);
 
@@ -358,7 +341,7 @@ test.describe('SSD-859: вопрос «Переименовать?» и удер
     await expect(editor(page)).toBeVisible();
     await expect.poll(() => names(page)).toEqual(['OrderCreatedX', 'OrderCreatedX']);
     await page.keyboard.press('Enter');
-    await drawn(page);
+    await settle(page);
     await expect(name(page)).toBeFocused();
     await expect(rename(page)).toHaveCount(0);
     await expectSteps(page, 1);
@@ -440,7 +423,7 @@ test('S-6 «Начать заново»: окно вопроса открыто,
   await expect(byTestId(page, 'contracts-block-text')).toHaveCount(1);
 });
 
-// вход грузит код вида и файл контрактов: клавишу держат, пока фокус не встал, и ещё пять повторов
+// the entry loads the code of the view and the file: the key is held until the focus lands, and five repeats more
 for (const ids of [['A', 'B'], []]) {
   test(`S-7 вход в вид, контрактов ${ids.length}: ничего не открыто и не создано`, async ({
     page,
@@ -453,7 +436,7 @@ for (const ids of [['A', 'B'], []]) {
     await expect(first).toBeFocused();
     await repeats(page, 'Enter', 5);
     await page.keyboard.up('Enter');
-    await drawn(page);
+    await settle(page);
     await expectList(page, ids);
     await expect(first).toBeFocused();
     await expect(page.locator('[data-testid=btn-undo]:visible')).toBeDisabled();
@@ -467,7 +450,7 @@ test('S-7 «К схеме»: вид не открыт снова, новое н�
   await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   await repeats(page, 'Enter', 5);
   await page.keyboard.up('Enter');
-  await drawn(page);
+  await settle(page);
   await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
   await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   await page.keyboard.press('Enter');
@@ -481,14 +464,13 @@ test('S-8 пробел: до отпускания ничего, после не�
   await expectList(page, ['A', 'B', 'C']);
   await page.keyboard.up(' ');
   await expect(rows(page)).toHaveCount(2);
-  await drawn(page);
+  await settle(page);
   await expectList(page, ['A', 'C']);
   await expect(row(page, 'C')).toBeFocused();
 });
 
-test('после ухода из вида слушателей клавиш на документе столько же, сколько до входа', async ({
-  page,
-}) => {
+/** Counts the key listeners on the document from the load of the page on; the returned call reads the number. */
+async function countKeyListeners(page: Page) {
   await page.addInitScript(() => {
     const live: [string, unknown, boolean][] = [];
     const captured = (options: unknown) =>
@@ -518,8 +500,14 @@ test('после ухода из вида слушателей клавиш на
     } as typeof document.removeEventListener;
     Object.assign(window, { __keys: live });
   });
-  const listeners = () =>
-    page.evaluate(() => (window as unknown as { __keys: unknown[] }).__keys.length);
+
+  return () => page.evaluate(() => (window as unknown as { __keys: unknown[] }).__keys.length);
+}
+
+test('после ухода из вида слушателей клавиш на документе столько же, сколько до входа', async ({
+  page,
+}) => {
+  const listeners = await countKeyListeners(page);
 
   await openSchema(page, ['A']);
   const before = await listeners();
@@ -534,7 +522,8 @@ test('после ухода из вида слушателей клавиш на
   await button(page, 'Back to schema').first().focus();
   await page.keyboard.down('Enter');
   await expect(byTestId(page, 'contracts-entry')).toBeFocused();
-  expect(await listeners()).toBe(before); // клавиша зажата, но правило держит и экран проекта: лишних нет (SSD-921)
+  // the key is still held, but the project screen holds the rule with its own listener: there is no extra one
+  expect(await listeners()).toBe(before);
   await page.keyboard.up('Enter');
   expect(await listeners()).toBe(before);
 });

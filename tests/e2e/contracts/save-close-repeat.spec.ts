@@ -1,6 +1,4 @@
-// SSD-479 CT-T6: перенос свидетелей SSD-568 (тестер, $S/t552/e2e-src/t568/repeat.spec.ts, R1/R2) — повторный уход со
-// страницы с черновиком Имени сообщения очереди группы 1: первый уход отменён, снова набор, второй уход видит второй
-// черновик (FR-98, S-16.5 веб). Смысл тестов не менялся.
+// A second leave of the page with a second draft of a message name, after the first one was cancelled.
 import { expect, test, type Page } from '@playwright/test';
 import {
   EDGE_LABEL,
@@ -13,9 +11,7 @@ import {
   byTestId,
 } from '@tests/e2e/editor/support';
 
-// SSD-568 return (tester): a SECOND leave of the page after the first one was answered "stay", group 1.
-// Oracle (SSD-552 criterion 4, owner decision): every beforeunload sees the draft typed in «Message name»
-// at that moment — the warning is raised although the document was saved after the first leave.
+// The warning is raised for the draft of that moment, although the document was saved after the first leave.
 test.use({ locale: 'en-US' });
 test.setTimeout(120_000);
 

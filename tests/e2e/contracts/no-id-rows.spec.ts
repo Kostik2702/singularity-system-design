@@ -1,23 +1,16 @@
-// SSD-656 (долг SSD-649): у строки контракта без собственного id в файле C (null, примитив, объект без id)
-// кнопок «Duplicate» и «Delete contract» нет ни в списке, ни в детали; у контракта с id (в том числе неизвестной формы) они работают.
+// A contract row without its own id in the file (null, a primitive, an object without id) has no copy and delete.
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
+import { rows } from '@tests/fixtures/contracts/two-files';
 import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './support/world';
+import { rowTarget } from './support/rows';
 
 test.use({ locale: 'en-US' });
-
-function rows(page: Page) {
-  return byTestId(page, 'contract-row');
-}
-
-function rowTarget(page: Page, i: number) {
-  return rows(page).nth(i).locator('[data-row-key]');
-}
 
 const DUP = { name: 'Duplicate', exact: true } as const;
 const DEL = { name: 'Delete contract', exact: true } as const;
 
-/** Порядок строк: 0-2 без id, 3 - soap с id (форма неизвестна), 4 - обычный http. */
+/** Rows 0-2 have no id, row 3 is soap with an id (an unknown form), row 4 is an ordinary http one. */
 const RECORDS: unknown[] = [
   null,
   0,

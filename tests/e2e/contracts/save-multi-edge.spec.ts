@@ -1,8 +1,5 @@
-// SSD-479 CT-T6 (возврат): запись файла контрактов при нескольких связях с контрактами — US-16, FR-96 (S-16.1,
-// S-16.2 на мире из трёх связей). Правка контракта ОДНОЙ связи → запись → C на диске хранит контракты КАЖДОЙ связи
-// ровно такими, как их положили (ожидания заданы здесь руками, не из кода), и после перезапуска все контракты видны.
-// Свидетель подсадки лида LEAD-last-edge-dropped (контракты последней связи теряются при записи, ≥ 2 связей).
-import { expect, test, type Locator, type Page } from '@playwright/test';
+// An edit of one edge writes the contracts of every edge, as they were put; the expected ones are typed here by hand.
+import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import {
   box,
@@ -13,13 +10,14 @@ import {
   type ContractsFile,
   type UnknownRecord,
 } from '@tests/fixtures/contracts/two-files';
+import { setAutosave } from '@tests/fixtures/contracts/states';
 import { enterContracts, fileText, http, openWorld, selectEdge, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 
 const SAVE = 'ControlOrMeta+s';
 
-// идентификаторы связей по возрастанию (порядок ключей edges в C): e1 — первая, e3 — последняя
+// ids of the edges in ascending order, the order of the keys in the contracts file: e1 first, e3 last
 const LIST = http('c_list', { title: 'List invoices', method: 'GET', path: '/invoices' });
 const PAY = http('c_pay', { title: 'Pay', method: 'POST', path: '/pay', description: 'pay it' });
 const POST = http('c_post', {
@@ -33,7 +31,7 @@ const C0: Record<string, UnknownRecord[]> = {
   e2_auth_bill: [LIST, PAY],
   e3_bill_ledger: [POST],
 };
-/** Три связи с контрактами и одна без них (её в C быть не должно). */
+/** Three edges with contracts and one without, which must not get into the contracts file. */
 const WORLD: World = {
   nodes: [
     { id: 'n_web', type: 'client', name: 'Web App', x: 80, y: 120 },
@@ -49,29 +47,19 @@ const WORLD: World = {
   ],
   contracts: C0,
 };
-/** Связь → (узел-источник, сосед, заголовки контрактов в списке). */
+/** An edge, its source node, the other node and the titles of the contracts in its list. */
 const EDGES: [string, string, string, string[]][] = [
   ['e1_web_auth', 'Web App', 'Auth Service', ['Issue token']],
   ['e2_auth_bill', 'Auth Service', 'Billing', ['List invoices', 'Pay']],
   ['e3_bill_ledger', 'Billing', 'Ledger', ['Post entry']],
 ];
 
-function visible(page: Page, id: string): Locator {
-  return page.locator(`[data-testid=${id}]:visible`).first();
+interface Link {
+  from: string;
+  to: string;
 }
 
-async function setAutosave(page: Page, on: boolean): Promise<void> {
-  const autosaveSwitch = visible(page, 'autosave-switch');
-
-  if ((await autosaveSwitch.getAttribute('aria-checked')) !== String(on)) {
-    await autosaveSwitch.click();
-  }
-
-  await expect(autosaveSwitch).toHaveAttribute('aria-checked', String(on));
-}
-
-/** Описание первого контракта связи `from → to` меняется на `text` в режиме правки детали. */
-async function editFirst(page: Page, from: string, to: string, text: string): Promise<void> {
+async function editFirst(page: Page, { from, to }: Link, text: string): Promise<void> {
   await selectEdge(page, from, to);
   await enterContracts(page);
   await rows(page).first().locator('[data-row-key]').click();
@@ -80,14 +68,12 @@ async function editFirst(page: Page, from: string, to: string, text: string): Pr
   await box(editor(page), 'Behavior').fill(text);
 }
 
-/** C на диске, разобранный; null — файла нет. */
 async function readContracts(page: Page, contractsPath: string): Promise<ContractsFile | null> {
   const text = await fileText(page, contractsPath);
 
   return text === null ? null : (JSON.parse(text) as ContractsFile);
 }
 
-/** После перезапуска: у каждой связи с контрактами число и заголовки контрактов прежние, у связи без них — нет. */
 async function allVisibleAfterReload(page: Page): Promise<void> {
   await page.reload();
   await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
@@ -109,7 +95,7 @@ async function allVisibleAfterReload(page: Page): Promise<void> {
     await expect(byTestId(page, 'canvas')).toBeVisible();
   }
 
-  // правка дошла до перезапуска; связь без контрактов их не получила
+  // the edit survived the restart; the edge without contracts got none
   await selectEdge(page, 'Web App', 'Ledger');
   await expect(byTestId(page, 'contracts-entry')).not.toHaveText(/Contracts\s*[1-9]/);
 }
@@ -119,8 +105,8 @@ test('S-16.2 Ctrl+S правка контракта первой из трёх �
 }) => {
   const { contractsPath } = await openWorld(page, WORLD);
 
-  await setAutosave(page, false);
-  await editFirst(page, 'Web App', 'Auth Service', 'Новое');
+  await setAutosave(page, { isOn: false });
+  await editFirst(page, { from: 'Web App', to: 'Auth Service' }, 'Новое');
   await page.keyboard.press(SAVE);
   await saved(page);
   const expected = { ...C0, e1_web_auth: [{ ...TOKEN, description: 'Новое' }] };
@@ -128,7 +114,7 @@ test('S-16.2 Ctrl+S правка контракта первой из трёх �
   await expect
     .poll(async () => (await readContracts(page, contractsPath))?.edges, { timeout: 5_000 })
     .toEqual(expected);
-  // ключи edges — ровно три связи с контрактами, по возрастанию; связи без контрактов нет
+  // the keys are exactly the three edges with contracts, in ascending order
   expect(Object.keys((await readContracts(page, contractsPath))!.edges)).toEqual([
     'e1_web_auth',
     'e2_auth_bill',
@@ -147,8 +133,8 @@ test('S-16.1 автосохранение правки контракта пос
 }) => {
   const { contractsPath } = await openWorld(page, WORLD);
 
-  await setAutosave(page, true);
-  await editFirst(page, 'Billing', 'Ledger', 'Новое');
+  await setAutosave(page, { isOn: true });
+  await editFirst(page, { from: 'Billing', to: 'Ledger' }, 'Новое');
   const expected = { ...C0, e3_bill_ledger: [{ ...POST, description: 'Новое' }] };
 
   await expect

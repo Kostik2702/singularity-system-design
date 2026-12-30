@@ -252,3 +252,24 @@ waiting for ever. The answers are faked: `HTMLImageElement.prototype.decode`, th
 `requestAnimationFrame` are replaced in the page. No hashes here: an export is compared with itself and with a
 drawing the page makes from the SVG export of the same schema. The limit on the decode time has unit tests in
 src/export/image/export-image.test.ts.
+
+## tests/e2e/contracts: the sheet with contracts
+
+`nfr-time-sheet.spec.ts`: the thresholds are in docs/contracts/architecture.md (5.1, 5.3). PERF500 and PERF500-C lie in
+one storage and are opened in turn in one page. The actions of the busy-time check repeat those of
+`tests/e2e/editor/performance.spec.ts` (the typed name is shorter), and every sample ends with the autosave done.
+
+A series is a warm-up and the median of the samples. A ratio above the limit gets a new calibration and a second series
+in the reverse order, judged by the pooled medians (`ratioVerdict`, `PLANS`, `alternated`). The second series is the
+wide one, as it is taken only after a failure. The short and noisy selection and typing take three blocks in the first
+series too, so that a slowdown of 1.3 times does not pass it by chance.
+
+## tests/e2e/contracts: the height of a description
+
+`ssd816-height.spec.ts`: the minimum width of a description is a number of the code, not the width of a one-line field
+in the browser, which differs by machine (164 px in Chromium on macOS, 184 px on Linux). A substituted one-line field
+is the measure of the columns: the table adds no shift to the description beyond the difference of the fields.
+
+The growth allowed to the other columns includes `freed`: a description narrower than a one-line field gives its place
+to the neighbours, but no more than the difference of their minimums. Otherwise a description squeezed by a grown
+neighbour would itself justify that growth.

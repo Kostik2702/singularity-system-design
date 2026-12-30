@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
-// SSD-804 (tester): what the person sees when the folder of the project keeps the contracts of a schema of another git
-// branch: S-1, S-4, S-12, S-13, S-14, S-15, S-18. The page is the built application with a fake Tauri, whose disk is
-// changed past the application, as `git checkout` does. The texts of the strip are typed by hand.
+// What the person sees when the project folder keeps the contracts of a schema of another git branch: the built
+// application with a fake Tauri, whose disk changes past it, as by `git checkout`. Strip texts are typed by hand.
 import { expect, test, type Page } from '@playwright/test';
 import {
   APP_URL,
@@ -86,6 +85,21 @@ function manifest(rows: Row[]) {
   });
 }
 
+function httpEdge(count: number) {
+  const edge: Record<string, unknown> = {
+    id: 'e_1',
+    type: 'http',
+    from: { node: 'n_1' },
+    to: { node: 'n_2' },
+  };
+
+  if (count > 0) {
+    edge['contractCount'] = count;
+  }
+
+  return edge;
+}
+
 function sheet(id: string, name: string, count = 0) {
   return JSON.stringify({
     formatVersion: 1,
@@ -96,15 +110,7 @@ function sheet(id: string, name: string, count = 0) {
       { id: 'n_1', type: 'client', name: `Web ${id}` },
       { id: 'n_2', type: 'service', name: 'Ledger' },
     ],
-    edges: [
-      {
-        id: 'e_1',
-        type: 'http',
-        from: { node: 'n_1' },
-        to: { node: 'n_2' },
-        ...(count > 0 ? { contractCount: count } : {}),
-      },
-    ],
+    edges: [httpEdge(count)],
     layout: {
       nodes: { n_1: { x: 120, y: 120 }, n_2: { x: 480, y: 120 } },
       edges: { e_1: { waypoints: [] } },
@@ -167,14 +173,25 @@ async function copies(page: Page) {
   return Object.keys(await files(page)).filter((key) => key.endsWith('.bak.json'));
 }
 
+async function removeFromDisk(page: Page, path: string): Promise<void> {
+  const onDisk = await files(page);
+
+  if (path in onDisk) {
+    await page.evaluate(
+      (removed) =>
+        (window as unknown as Fake).__TAURI_INTERNALS__.invoke('remove_entry', { path: removed }),
+      path,
+    );
+  }
+}
+
 async function checkout(page: Page, branch: keyof typeof BRANCH): Promise<void> {
   const tracked: Files = BRANCH[branch];
 
-  if (!(SHEET in tracked) && SHEET in (await files(page))) {
-    await page.evaluate(
-      (path) => (window as unknown as Fake).__TAURI_INTERNALS__.invoke('remove_entry', { path }),
-      SHEET,
-    );
+  const isSheetUntracked = !(SHEET in tracked);
+
+  if (isSheetUntracked) {
+    await removeFromDisk(page, SHEET);
   }
 
   for (const [path, text] of Object.entries(tracked)) {
@@ -287,6 +304,26 @@ test('S-4 новая схема с тем же названием получае
   await expectFakeComplete(page);
 });
 
+async function expectOneCopy(page: Page): Promise<string> {
+  const [copy, ...more] = await copies(page);
+
+  expect(more).toEqual([]);
+  expect(copy!.slice(`${DIR}/schemas/`.length)).toMatch(COPY);
+
+  return copy!;
+}
+
+/** The file found in the place is in the copy, and the place holds the contracts typed here. */
+async function expectFileKeptAside(page: Page, copy: string): Promise<void> {
+  const now = await files(page);
+
+  expect(now[copy]).toBe(FILE_F);
+  expect(JSON.parse(now[PLACE]!)).toMatchObject({
+    schemaId: 'sch_m',
+    edges: { e_1: [{ path: '/mine' }] },
+  });
+}
+
 for (const language of LANGUAGES) {
   test(`S-15 ${language}: полоса один раз называет настоящий путь копии`, async ({ page }) => {
     await start(page, { ...BRANCH.main, [PLACE]: FILE_F }, language);
@@ -298,20 +335,11 @@ for (const language of LANGUAGES) {
     expect(await copies(page)).toEqual([]);
 
     await addContract(page, language, '/mine');
-    const [copy, ...more] = await copies(page);
-
-    expect(more).toEqual([]);
-    expect(copy!.slice(`${DIR}/schemas/`.length)).toMatch(COPY);
-    const strip = page.getByText(texts[language].aside(copy!), { exact: true });
+    const copy = await expectOneCopy(page);
+    const strip = page.getByText(texts[language].aside(copy), { exact: true });
 
     await expect(strip).toBeVisible();
-    const now = await files(page);
-
-    expect(now[copy!]).toBe(FILE_F);
-    expect(JSON.parse(now[PLACE]!)).toMatchObject({
-      schemaId: 'sch_m',
-      edges: { e_1: [{ path: '/mine' }] },
-    });
+    await expectFileKeptAside(page, copy);
 
     await page.getByRole('button', { name: texts[language].dismiss, exact: true }).first().click();
     await expect(strip).toHaveCount(0);
@@ -322,14 +350,14 @@ for (const language of LANGUAGES) {
       .poll(async () => (await files(page))[PLACE], { timeout: 10_000 })
       .toContain('/mine/again');
     await expectState(page, 'saved', 10_000);
-    await expect(page.getByText(copy!)).toHaveCount(0);
+    await expect(page.getByText(copy)).toHaveCount(0);
     await view(page).getByRole('button', { name: texts[language].toList, exact: true }).click();
     await view(page)
       .getByRole('button', { name: texts[language].toSchema, exact: true })
       .first()
       .click();
     await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Web sch_m' })).toBeVisible();
-    await expect(page.getByText(copy!)).toHaveCount(0);
+    await expect(page.getByText(copy)).toHaveCount(0);
     expect(await copies(page)).toEqual([copy]);
     await expectFakeComplete(page);
   });

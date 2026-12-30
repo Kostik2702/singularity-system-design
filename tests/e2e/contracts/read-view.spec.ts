@@ -1,7 +1,8 @@
-// SSD-478 CT-T5, группа «чтение»: S-02.*, S-03.* (список и деталь), S-13.2, S-13.4…S-13.6 (цепочка), S-18.* (темы, axe), S-19.* (клавиатура).
+// Reading of contracts in the real browser: list, detail, chain, themes with axe and keyboard.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
+import { rows } from '@tests/fixtures/contracts/two-files';
 import {
   AUTH_WORLD,
   QUEUE_WORLD,
@@ -12,26 +13,9 @@ import {
   selectEdge,
   setTheme,
 } from './support/world';
+import { openAuth, rowTarget, view } from './support/rows';
 
 test.use({ locale: 'en-US' });
-
-function rows(page: Page) {
-  return byTestId(page, 'contract-row');
-}
-
-function rowTarget(page: Page, i: number) {
-  return rows(page).nth(i).locator('[data-row-key]');
-}
-
-function view(page: Page) {
-  return byTestId(page, 'contracts-view');
-}
-
-async function openAuth(page: Page): Promise<void> {
-  await openWorld(page, AUTH_WORLD);
-  await selectEdge(page, 'Web App', 'Auth Service');
-  await enterContracts(page);
-}
 
 async function openChain(page: Page): Promise<void> {
   await openWorld(page, QUEUE_WORLD);
@@ -48,7 +32,7 @@ test.describe('список', () => {
     await expect(rows(page)).toHaveCount(2);
     await expect(rowTarget(page, 0)).toHaveAccessibleName('Login, POST /login');
     await expect(rowTarget(page, 1)).toHaveAccessibleName('GET /me, GET /me');
-    // негатив: строки нет для несуществующего контракта (с контролем выше)
+    // the query finds no row for a contract that does not exist; the rows above are its control
     await expect(page.getByRole('button', { name: 'DELETE /nothing' })).toHaveCount(0);
   });
 
@@ -113,7 +97,7 @@ test.describe('деталь', () => {
     await expect(page.getByRole('article')).toContainText('POST /login');
     await expect(page.getByRole('heading', { name: 'Interaction', level: 3 })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible();
-    await expect(page.getByRole('textbox')).toHaveCount(0); // чтение: полей ввода нет
+    await expect(page.getByRole('textbox')).toHaveCount(0);
   });
 
   test('S-03.3 пустые части не показываются (нет раздела Responses без ответов)', async ({
@@ -122,7 +106,7 @@ test.describe('деталь', () => {
     await openAuth(page);
     await rowTarget(page, 1).click();
     await expect(page.getByRole('heading', { name: 'Responses' })).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Interaction', level: 3 })).toBeVisible(); // контроль
+    await expect(page.getByRole('heading', { name: 'Interaction', level: 3 })).toBeVisible();
   });
 
   test('S-03.4 Esc в детали возвращает к списку; Esc в списке — к схеме', async ({ page }) => {
@@ -272,7 +256,7 @@ test.describe('клавиатура', () => {
     await expect(view(page)).toHaveAttribute('data-level', 'list');
     await page.keyboard.press('Escape');
     await expect(view(page)).toHaveCount(0);
-    await expect(byTestId(page, 'contracts-entry')).toBeFocused(); // FR-121: фокус на кнопке входа
+    await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   });
 
   test('S-19.4 доступное имя строки включает название и сигнатуру', async ({ page }) => {

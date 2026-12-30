@@ -1,11 +1,8 @@
-// SSD-479 CT-T6, группа «сохранение двух файлов»: US-16 — S-16.1…S-16.4, S-16.6 (FR-96…FR-101), строки 3.2.6
-// С-04 (S-16.6) и С-15 (S-16.4, тихая запись при автосохранении). S-16.5 (закрытие окна Tauri) — ручной файл
-// tests/manual/contracts-platforms.md; S-16.7 — compat-*.spec.ts; журнал ручки (S-16.8, S-16.9, S-16.16) —
-// save-log.spec.ts. Ожидания — из сценариев requirements.md US-16, значения контрактов — two-files.ts.
+// Saving of the schema and contracts files. Expected values come from the scenarios and two-files.ts.
+// The closing of the Tauri window is checked by hand: tests/manual/contracts-platforms.md.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import {
-  box,
   contractsOnDisk,
   editor,
   rows,
@@ -14,7 +11,9 @@ import {
   tokenWorld,
   type ContractsFile,
 } from '@tests/fixtures/contracts/two-files';
+import { setAutosave } from '@tests/fixtures/contracts/states';
 import { enterContracts, fileText, openWorld, selectEdge } from './support/world';
+import { behavior } from './support/queue-merge';
 
 test.use({ locale: 'en-US' });
 
@@ -22,36 +21,22 @@ function visible(page: Page, id: string): Locator {
   return page.locator(`[data-testid=${id}]:visible`).first();
 }
 
-function behavior(page: Page): Locator {
-  return box(editor(page), 'Behavior');
-}
-
 const SAVE = 'ControlOrMeta+s';
 
-async function setAutosave(page: Page, on: boolean): Promise<void> {
-  const autosaveSwitch = visible(page, 'autosave-switch');
-
-  if ((await autosaveSwitch.getAttribute('aria-checked')) !== String(on)) {
-    await autosaveSwitch.click();
-  }
-
-  await expect(autosaveSwitch).toHaveAttribute('aria-checked', String(on));
-}
-
-/** Деталь «Issue token» в режиме правки; автосохранение в нужном положении (переключатель — в виде схемы). */
+/** The switch of autosave is in the view of the schema, so it is set before the entry into the contracts. */
 async function tokenDetail(
   page: Page,
-  autosave: boolean,
+  { isAutosaveOn }: { isAutosaveOn: boolean },
 ): Promise<{ contractsPath: string; contractsBefore: string | null }> {
   const { contractsPath } = await openWorld(page, tokenWorld());
 
-  await setAutosave(page, autosave);
+  await setAutosave(page, { isOn: isAutosaveOn });
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await rows(page).first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
-  // «до»: C из предыстории (снимок хранилища обновляется при следующей записи приложения)
+  // the contracts as the history left them: the snapshot of the storage changes at the next write of the app
   const contractsBefore = await fileText(page, contractsPath);
 
   expect(
@@ -62,7 +47,7 @@ async function tokenDetail(
   return { contractsPath, contractsBefore };
 }
 
-/** Открыть проект «Chat» из списка (та же страница — хранилище то же), войти в деталь «Issue token». */
+/** The same page, so the storage is the same. */
 async function reopenToken(page: Page): Promise<void> {
   await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(byTestId(page, 'title-block')).toBeVisible();
@@ -78,10 +63,10 @@ function dialog(page: Page): Locator {
 test('S-16.1 автосохранение правки контракта переживает перезапуск: у связи «GET /me»', async ({
   page,
 }) => {
-  // по схеме контрактов нет и файла C нет — его создаёт первая правка (FR-96)
+  // the schema has no contracts and there is no contracts file: the first edit creates it
   const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
 
-  await setAutosave(page, true);
+  await setAutosave(page, { isOn: true });
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await page.getByRole('button', { name: 'Add contract' }).click();
@@ -100,7 +85,7 @@ test('S-16.1 автосохранение правки контракта пер
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText(/GET\s*\/me/);
-  // негатив: соседняя связь контракта не получила
+  // the neighbouring edge did not get the contract
   await page.getByRole('button', { name: 'Back to schema' }).click();
   await selectEdge(page, 'Auth Service', 'Billing');
   await expect(byTestId(page, 'contracts-entry')).not.toHaveText(/Contracts\s*[1-9]/);
@@ -109,12 +94,12 @@ test('S-16.1 автосохранение правки контракта пер
 test('S-16.2 явное сохранение Ctrl+S из детали: «Не сохранено» → «Сохранено», режим правки и фокус те же', async ({
   page,
 }) => {
-  const { contractsPath, contractsBefore } = await tokenDetail(page, false);
+  const { contractsPath, contractsBefore } = await tokenDetail(page, { isAutosaveOn: false });
 
   await behavior(page).fill('Новое');
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
   await expect(saveStatus(page)).toHaveText(/^Unsaved/);
-  // при выключенном автосохранении правка в файл не ушла
+  // with autosave off the edit did not reach the file
   expect(await fileText(page, contractsPath)).toBe(contractsBefore);
   await page.keyboard.press(SAVE);
   await saved(page);
@@ -125,7 +110,7 @@ test('S-16.2 явное сохранение Ctrl+S из детали: «Не с
   );
 
   expect(contractsFile.edges.e_web_auth).toHaveLength(1);
-  // FR-101: уровень вида, режим правки и фокус не меняются
+  // the level of the view, the edit mode and the focus do not change
   await expect(editor(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
   await expect(behavior(page)).toBeFocused();
@@ -135,7 +120,7 @@ test('S-16.2 явное сохранение Ctrl+S из детали: «Не с
 test('S-16.3 «К списку» и «К схеме» с несохранёнными правками не спрашивают; видно «Не сохранено»', async ({
   page,
 }) => {
-  await tokenDetail(page, false);
+  await tokenDetail(page, { isAutosaveOn: false });
   await behavior(page).fill('Новое');
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
   await page.getByRole('button', { name: 'Done' }).click();
@@ -146,7 +131,7 @@ test('S-16.3 «К списку» и «К схеме» с несохранённ�
   await expect(dialog(page)).toHaveCount(0);
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
   await expect(saveStatus(page)).toHaveText(/^Unsaved/);
-  // контроль того же запроса: уход к проектам с теми же правками вопрос показывает (FR-99)
+  // control of the same query: leaving to the projects with the same edits does ask
   await page.getByRole('button', { name: /Back to projects/ }).click();
   await expect(dialog(page)).toBeVisible();
 });
@@ -155,7 +140,7 @@ test.describe('S-16.4 выход к проектам из детали с нес
   async function leaveWithEdit(
     page: Page,
   ): Promise<{ contractsPath: string; contractsBefore: string | null }> {
-    const opened = await tokenDetail(page, false);
+    const opened = await tokenDetail(page, { isAutosaveOn: false });
 
     await behavior(page).fill('Новое');
     await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
@@ -190,7 +175,7 @@ test.describe('S-16.4 выход к проектам из детали с нес
     await reopenToken(page);
     await expect(byTestId(page, 'contracts-view')).toContainText('abc');
     await expect(byTestId(page, 'contracts-view')).not.toContainText('Новое');
-    // «Не сохранять» ничего не записало
+    // "Do not save" wrote nothing
     expect(await fileText(page, contractsPath)).toBe(contractsBefore);
   });
 
@@ -210,10 +195,10 @@ test.describe('S-16.4 выход к проектам из детали с нес
 test('С-15 при автосохранении уход к проектам из детали — без вопроса, правка контракта записана', async ({
   page,
 }) => {
-  const { contractsPath } = await tokenDetail(page, true);
+  const { contractsPath } = await tokenDetail(page, { isAutosaveOn: true });
 
   await behavior(page).fill('Новое');
-  await visible(page, 'btn-back').click(); // сразу, раньше таймера автосохранения
+  await visible(page, 'btn-back').click(); // at once, before the timer of autosave
   await expect(byTestId(page, 'project-row').filter({ hasText: 'Chat' })).toBeVisible();
   await expect(dialog(page)).toHaveCount(0);
   await contractsOnDisk(
@@ -228,14 +213,14 @@ test('С-15 при автосохранении уход к проектам и�
 test('S-16.6 / С-04 ошибка записи из вида контрактов: ошибка видна, вид и правки на месте; повтор записывает', async ({
   page,
 }) => {
-  const { contractsPath, contractsBefore } = await tokenDetail(page, false);
+  const { contractsPath, contractsBefore } = await tokenDetail(page, { isAutosaveOn: false });
 
   await behavior(page).fill('Новое');
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite());
   await page.keyboard.press(SAVE);
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'error');
   await expect(saveStatus(page)).toContainText('Save failed');
-  // FR-100: пользователь остаётся в виде, правки в памяти, файл не записан
+  // the user stays in the view, the edits are in memory, the file is not written
   await expect(byTestId(page, 'contracts-view')).toBeVisible();
   await expect(editor(page)).toBeVisible();
   await expect(behavior(page)).toHaveValue('Новое');

@@ -1,5 +1,5 @@
-// SSD-820 (тестер): в файле у двух сообщений очереди один id - цепочка и «Открыть на связи …» в настоящем браузере.
-// Остальные сценарии - tests/features/contracts-edit/ssd820-repeat-rows.test.tsx.
+// Two messages of a queue with one id in the file: the chain and "open on the connection" in the real browser.
+// The rest is in tests/features/contracts-edit/ssd820-repeat-rows.test.tsx.
 import { expect, test, type Page } from '@playwright/test';
 import { startLog, takeLog, touches, writesTo } from '@tests/fixtures/contracts/states';
 import { rows } from '@tests/fixtures/contracts/two-files';
@@ -8,7 +8,7 @@ import { QUEUE_WORLD, clickEdge, openWorld } from './support/world';
 
 test.use({ locale: 'ru-RU' });
 
-/** Запись узнают по имени поля payload: оно видно и в таблице полей, и в JSON детали. */
+/** A record is told by the name of its payload field, shown both in the table of fields and in the JSON. */
 function messageContract(id: string, name: string, field: string) {
   return {
     id,
@@ -68,10 +68,10 @@ for (const [button, trail, field] of [
     await expect(page.getByRole('navigation', { name: 'Контракты' })).toContainText(trail);
     await expectOnly(page, field);
     await expect(byTestId(page, 'contracts-view')).toContainText('2 из 2');
-    // файл прежний: просмотр ничего не пишет
+    // the file is as before: viewing writes nothing
     const log = await takeLog(page);
 
-    expect(touches(log, contractsPath).length).toBeGreaterThan(0); // контроль: журнал видит чтение этого файла
+    expect(touches(log, contractsPath).length).toBeGreaterThan(0); // control: the log sees the read of this file
     expect(writesTo(log, contractsPath)).toEqual([]);
     expect(noise.filter((text) => /same key/.test(text))).toEqual([]);
   });

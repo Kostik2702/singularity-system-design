@@ -981,292 +981,77 @@
   },
   "tests/e2e/contracts/nfr-time-sheet.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 15
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 21
-    },
-    "local/no-ticket-in-comment": {
-      "count": 6
-    },
-    "max-params": {
-      "count": 3
-    }
-  },
-  "tests/e2e/contracts/no-id-rows.spec.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
+      "count": 14
     }
   },
   "tests/e2e/contracts/pick-many.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 22
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 2
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 14
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 2
-    }
-  },
-  "tests/e2e/contracts/read-more.spec.ts": {
-    "local/no-russian-comment": {
-      "count": 8
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/contracts/read-view.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 5
-    },
-    "local/no-ticket-in-comment": {
       "count": 2
     }
   },
   "tests/e2e/contracts/repeat-ids.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 9
-    },
-    "local/no-russian-comment": {
-      "count": 8
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/e2e/contracts/save-close-repeat.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/e2e/contracts/save-draft.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/e2e/contracts/save-log.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 11
-    },
-    "local/no-russian-comment": {
-      "count": 8
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
     }
   },
   "tests/e2e/contracts/save-multi-edge.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 2
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 9
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
       "count": 1
     }
   },
   "tests/e2e/contracts/save-two-files.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 6
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 12
-    },
-    "local/no-ticket-in-comment": {
-      "count": 5
     }
   },
   "tests/e2e/contracts/ssd804-other-branch.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
+      "count": 5
     }
   },
   "tests/e2e/contracts/ssd808-focus.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "local/no-russian-comment": {
-      "count": 7
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/contracts/ssd815-labels.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "tests/e2e/contracts/ssd816-data.spec.ts": {
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
   "tests/e2e/contracts/ssd816-height.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 18
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 3
-    },
-    "local/no-await-in-condition": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 12
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "no-negated-condition": {
-      "count": 1
     }
   },
   "tests/e2e/contracts/ssd816-read.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/e2e/contracts/ssd820-repeat-rows.spec.ts": {
-    "local/no-russian-comment": {
-      "count": 4
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/contracts/ssd830-held-enter.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 9
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
     }
   },
   "tests/e2e/contracts/ssd859-rename-focus.spec.ts": {

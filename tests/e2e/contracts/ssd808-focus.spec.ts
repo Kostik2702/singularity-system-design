@@ -1,6 +1,5 @@
-// SSD-808: части сценариев S-3, S-5, S-7, S-9…S-12, S-15 тикета, которые показывает только настоящий браузер: фокус
-// после исчезнувшей кнопки и после закрытия окна, кнопка на краю списка, текст только для диктора, отмена в поле, axe.
-// Остальное - tests/editor/contracts/ssd808-focus.test.tsx. Ожидания - из правил FR-1…FR-6 и NFR-2.
+// What only a real browser shows: focus, the button at the edge of the list, the text for a screen reader, undo
+// in a field and axe. The rest is in tests/editor/contracts/ssd808-focus.test.tsx.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { blockOf, editor, REDO, rows, saved, UNDO } from '@tests/fixtures/contracts/two-files';
@@ -15,6 +14,8 @@ import {
   selectEdge,
   setTheme,
 } from './support/world';
+import { button } from './support/faults';
+import { order, view } from './support/rows';
 
 test.use({ locale: 'en-US' });
 
@@ -22,13 +23,9 @@ function row(page: Page, id: string) {
   return page.locator(`[data-row-key="e_web_auth/${id}"]`);
 }
 
-// строка видимой рамки: сама область с текстом только для диктора на экране места не занимает
+// the visible frame row: the area of the text for a screen reader takes no place on the screen
 function status(page: Page) {
   return page.locator('footer:visible').getByTestId('frame-status');
-}
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true });
 }
 
 function getField(page: Page, name: string) {
@@ -37,16 +34,6 @@ function getField(page: Page, name: string) {
 
 function field(name: string) {
   return { id: `f_${name}`, name, type: 'string' };
-}
-
-function view(page: Page) {
-  return byTestId(page, 'contracts-view');
-}
-
-function order(page: Page) {
-  return rows(page).evaluateAll((elements) =>
-    elements.map((element) => (element as HTMLElement).dataset['contractId']),
-  );
 }
 
 async function openList(page: Page, extra: Record<string, unknown> = {}): Promise<void> {
@@ -122,7 +109,7 @@ test('S-7 «Добавить сообщение» и ответ в окне: ф�
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(getField(page, 'Message name')).toBeFocused();
-  // окно возвращает фокус само и с задержкой: через два кадра он всё ещё в поле
+  // the window returns the focus itself and late: after two frames it is still in the field
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
@@ -136,7 +123,7 @@ test('S-9 удалено среднее поле тела: фокус в име�
   await openEdit(page, 'A');
   await button(page, 'Delete field y').focus();
 
-  // зажатый Enter: повторы не удаляют следующее поле
+  // a held Enter: the repeats do not delete the next field
   for (let i = 0; i < 5; i++) {
     await page.keyboard.down('Enter');
   }
@@ -165,7 +152,7 @@ test.describe('S-10 край списка: фокус на той же кноп�
     await expect(find()).toHaveCSS('cursor', 'not-allowed');
   };
 
-  /** Один шаг: одна отмена возвращает порядок, и отменять больше нечего. */
+  /** One step: one undo returns the order, and nothing more is left to undo. */
   const oneStep = async (page: Page) => {
     const undo = page.locator('[data-testid=btn-undo]:visible');
 
@@ -352,7 +339,7 @@ test('S-15 «Отменить» в объявлении с клавиатуры:
   await status(page).getByRole('button', { name: 'Undo' }).focus();
   await page.keyboard.press('Enter');
   await expect(row(page, 'B')).toBeFocused();
-  // повторный запрос фокуса не держит: человек уходит сам
+  // a repeated request of focus does not hold it: the person leaves on their own
   await page.keyboard.press('Tab');
   await expect(row(page, 'B')).not.toBeFocused();
 });
@@ -366,7 +353,7 @@ for (const theme of ['light', 'dark'] as const) {
       responses: [{ id: 'r', status: 200, description: 'ok' }],
     });
     await setTheme(page, theme);
-    // закрытое окно возвращает фокус на свою кнопку не сразу: иначе Delete придётся на неё, а не на строку
+    // a closed window returns the focus to its button late: without the wait Delete would hit it, not the row
     await expect(button(page, 'Settings')).toBeFocused();
     const scan = async () => {
       const result = await new AxeBuilder({ page }).analyze();

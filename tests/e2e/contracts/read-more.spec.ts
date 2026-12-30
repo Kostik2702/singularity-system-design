@@ -1,6 +1,7 @@
-// SSD-478 CT-T5 (второй заход), группа «чтение, дополнение»: S-02.3, S-02.7, S-03.2, S-03.8, S-19.2, S-19.3.
-import { expect, test, type Page } from '@playwright/test';
+// Reading of contracts of the other forms and of the chain of a queue in the real browser.
+import { expect, test } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
+import { rows } from '@tests/fixtures/contracts/two-files';
 import {
   AUTH_WORLD,
   TYPES_WORLD,
@@ -10,26 +11,9 @@ import {
   selectEdge,
   type World,
 } from './support/world';
+import { openAuth, rowTarget, view } from './support/rows';
 
 test.use({ locale: 'en-US' });
-
-function rows(page: Page) {
-  return byTestId(page, 'contract-row');
-}
-
-function rowTarget(page: Page, i: number) {
-  return rows(page).nth(i).locator('[data-row-key]');
-}
-
-function view(page: Page) {
-  return byTestId(page, 'contracts-view');
-}
-
-async function openAuth(page: Page): Promise<void> {
-  await openWorld(page, AUTH_WORLD);
-  await selectEdge(page, 'Web App', 'Auth Service');
-  await enterContracts(page);
-}
 
 const TYPED: World = {
   ...TYPES_WORLD,
@@ -89,7 +73,7 @@ test.describe('строки списка по формам и счётчик', (
         await expect(rows(page).first()).toContainText(text);
       }
 
-      // негатив: текст чужой формы в строке отсутствует
+      // the text of another form is not in the row
       await expect(rows(page).first()).not.toContainText(key === 'grpc' ? 'orders' : 'LoginReply');
     });
   }
@@ -149,7 +133,7 @@ test.describe('деталь, дополнение', () => {
       await expect(article).toContainText(code);
     }
 
-    await expect(article).not.toContainText('404'); // негатив: чужого исхода нет
+    await expect(article).not.toContainText('404');
     await expect(article).toContainText('Auth Service');
     await expect(article).toContainText('Web App');
   });
@@ -179,7 +163,8 @@ test.describe('деталь, дополнение', () => {
     await rowTarget(page, 0).click();
     const steps = page.getByRole('list', { name: 'Interaction' }).getByRole('listitem');
 
-    await expect(steps).toHaveCount(2); // запрос и ответ; исходы — метки в одной стрелке ответа
+    // the request and the reply; the outcomes are tags on the one arrow of the reply
+    await expect(steps).toHaveCount(2);
     const request = steps.filter({ hasText: 'Web App → Auth Service:' });
     const back = steps.filter({ hasText: 'Auth Service → Web App:' });
 
@@ -188,10 +173,10 @@ test.describe('деталь, дополнение', () => {
 
     for (const code of ['200', '400', '401']) {
       await expect(back).toContainText(code);
-      await expect(request).not.toContainText(code); // исход не на стрелке запроса
+      await expect(request).not.toContainText(code);
     }
 
-    await expect(back).not.toContainText('404'); // негатив: чужого исхода нет
+    await expect(back).not.toContainText('404');
   });
 
   test('S-03.8 отмена шага создания: список без нового контракта, диктор «Contract deleted»', async ({
@@ -201,8 +186,8 @@ test.describe('деталь, дополнение', () => {
     await page.getByRole('button', { name: 'Add contract' }).click();
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Draft');
     await expect(byTestId(page, 'contract-editor')).toBeVisible();
-    await byTestId(page, 'btn-undo').click(); // шаг ввода названия
-    await byTestId(page, 'btn-undo').click(); // шаг создания
+    await byTestId(page, 'btn-undo').click(); // the step of typing the name
+    await byTestId(page, 'btn-undo').click(); // the step of creating
     await expect(view(page)).toHaveAttribute('data-level', 'list');
     await expect(rows(page)).toHaveCount(2);
     await expect(view(page)).not.toContainText('Draft');

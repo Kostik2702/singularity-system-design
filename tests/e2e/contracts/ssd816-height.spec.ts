@@ -1,10 +1,18 @@
-// SSD-816, высота описания поля: S-3…S-6, сверка невидимой копии с полем, фокус и состояния. Высота сверяется со второй
-// меркой (support/ssd816.ts, fitOf), а не с копией, на которой её держит код.
-import { expect, test, type Page } from '@playwright/test';
+// The height of the description of a field, compared with a second measure (fitOf in support/ssd816.ts),
+// not with the hidden copy on which the code itself holds it.
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { box, editor } from '@tests/fixtures/contracts/two-files';
 import { byTestId } from '@tests/e2e/editor/support';
 import { setTheme } from './support/world';
-import { bodyOf, descriptionAt, expectFits, fieldRow, fitOf, openEdit } from './support/ssd816';
+import {
+  bodyOf,
+  descriptionAt,
+  expectFits,
+  fieldRow,
+  fitOf,
+  type Fit,
+  openEdit,
+} from './support/ssd816';
 
 test.use({ locale: 'en-US' });
 
@@ -50,10 +58,10 @@ for (const [name, text, tall] of [
     await expect(field).toHaveValue(text);
     const fit = await expectFits(field, name);
 
-    if (tall !== null) {
-      expect(fit.height).toBe(tall);
-    } else {
+    if (tall === null) {
       expect(fit.height).toBeGreaterThan(32 + 10);
+    } else {
+      expect(fit.height).toBe(tall);
     }
 
     const wide = await columns(page);
@@ -61,7 +69,7 @@ for (const [name, text, tall] of [
     expect(await regionOverflow(page)).toBe(0);
 
     if (name === 'три строки') {
-      // на две строки текста больше: высота строки из вычисленного стиля поля
+      // two lines of text more: the height of a line comes from the computed style of the field
       const line = await field.evaluate((element) =>
         parseFloat(getComputedStyle(element).lineHeight),
       );
@@ -75,7 +83,7 @@ for (const [name, text, tall] of [
           const [rect, style] = [element.getBoundingClientRect(), getComputedStyle(element)];
           const line = parseFloat(style.lineHeight);
 
-          // первая строка: у однострочного поля текст по центру, у многострочного - от верхнего отступа
+          // the first line: a one-line field centres its text, a multi-line one starts at the top padding
           return element.tagName === 'INPUT'
             ? rect.top + rect.height / 2
             : rect.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop) + line / 2;
@@ -92,14 +100,78 @@ for (const [name, text, tall] of [
   });
 }
 
-// Минимум описания - число из кода (`min-w-41`, ui/components/textarea), а не ширина однострочного поля в браузере: та
-// зависит от машины (Chromium на Mac - 164 px, на Linux - 184). Подставленное однострочное поле - мерка колонок: таблица
-// не добавляет описанию сдвига сверх разницы самих полей.
-// Допуск роста прочих колонок включает freed: поле описания уже однострочного отдаёт освободившееся место соседним, но
-// не больше разницы их минимумов - иначе описание, сжатое разросшейся соседней колонкой, само оправдывало бы её рост.
+// The minimum is the number of the code (`min-w-41` in ui/components/textarea): the width of a one-line field depends
+// on the machine. See docs/code/testing.md, "tests/e2e/contracts: the height of a description".
 const MIN_DESCRIPTION = 164;
-// Допуск прочих колонок: их доли зависят от ширины подставленного поля и шрифта машины.
+// The shares of the other columns depend on the width of the substituted field and on the font of the machine.
 const NEAR = 8;
+
+// every description cell gets a copy of the name field of its row, in the ordinary font of a description
+function swapForSingleLines(block: Locator) {
+  return block.locator('tbody tr').evaluateAll((rows) =>
+    rows
+      .map((row) => {
+        const copy = row.querySelector('input')!.parentElement!.cloneNode(true) as HTMLElement;
+        const input = copy.querySelector('input')!;
+
+        input.classList.remove('font-mono');
+        row.querySelector('textarea')!.closest('td')!.replaceChildren(copy);
+
+        return input;
+      })
+      .map((input) => input.getBoundingClientRect().width),
+  );
+}
+
+// the own width of a one-line field on this machine: a copy outside the table, where nothing stretches it
+function naturalWidth(block: Locator, column: number) {
+  return block
+    .locator(`tbody tr:first-child td:nth-child(${column + 1}) input`)
+    .evaluate((element) => {
+      const loose = element.cloneNode() as HTMLInputElement;
+
+      loose.style.width = 'auto';
+      document.body.append(loose);
+      const { width } = loose.getBoundingClientRect();
+
+      loose.remove();
+
+      return width;
+    });
+}
+
+interface Columns {
+  now: number[];
+  before: number[];
+}
+
+interface Substitution {
+  column: number;
+  shrunk: number;
+  freed: number;
+  seen: string;
+}
+
+/** The description column gave up what its field did; no other column moved past NEAR plus what was freed. */
+function expectOtherColumnsKept(
+  { now, before }: Columns,
+  { column, shrunk, freed, seen }: Substitution,
+): void {
+  let gained = 0;
+
+  now.forEach((widthNow, i) => {
+    const gain = widthNow - before[i]!;
+
+    if (i === column) {
+      expect(Math.abs(-gain - shrunk), `колонка описания: ${seen}`).toBeLessThanOrEqual(1);
+    } else {
+      expect(gain, `колонка ${i} уже: ${seen}`).toBeGreaterThanOrEqual(-NEAR);
+      expect(gain, `колонка ${i} шире: ${seen}`).toBeLessThanOrEqual(NEAR + freed);
+      gained += Math.max(0, gain);
+    }
+  });
+  expect(gained, `прибавка прочих колонок: ${seen}`).toBeLessThanOrEqual(freed + NEAR);
+}
 
 for (const width of [800, 700, 640]) {
   test(`S-3 узкое окно ${width}: описание не уже своего минимума, колонки те же`, async ({
@@ -112,61 +184,21 @@ for (const width of [800, 700, 640]) {
     const own = await field.evaluate((element) => element.getBoundingClientRect().width);
     const column = await field.evaluate((element) => element.closest('td')!.cellIndex);
     const now = await columns(page);
-    // каждая ячейка описания получает копию поля имени своей строки (подпись и ввод), шрифт - обычный, как у описания
-    const single = await block.locator('tbody tr').evaluateAll((rows) =>
-      rows
-        .map((row) => {
-          const copy = row.querySelector('input')!.parentElement!.cloneNode(true) as HTMLElement;
-          const input = copy.querySelector('input')!;
-
-          input.classList.remove('font-mono');
-          row.querySelector('textarea')!.closest('td')!.replaceChildren(copy);
-
-          return input;
-        })
-        .map((input) => input.getBoundingClientRect().width),
-    );
+    const single = await swapForSingleLines(block);
 
     await expect(block.locator('textarea'), 'контроль: описания подменены').toHaveCount(0);
     expect(single).toHaveLength(2);
     const before = await columns(page);
-    // собственная ширина однострочного поля на этой машине: копия вне таблицы, где её ничто не растягивает
-    const natural = await block
-      .locator(`tbody tr:first-child td:nth-child(${column + 1}) input`)
-      .evaluate((element) => {
-        const loose = element.cloneNode() as HTMLInputElement;
-
-        loose.style.width = 'auto';
-        document.body.append(loose);
-        const { width } = loose.getBoundingClientRect();
-
-        loose.remove();
-
-        return width;
-      });
+    const natural = await naturalWidth(block, column);
     const seen = `колонки есть ${now.join(' ')} / с однострочным ${before.join(' ')}, поле ${own} / ${single[0]}, своя ${natural}`;
 
     expect(own, `ширина описания: ${seen}`).toBeGreaterThanOrEqual(MIN_DESCRIPTION - 1);
     expect(now).toHaveLength(5);
     expect(before).toHaveLength(5);
     const freed = Math.max(0, Math.min(single[0]! - own, natural - MIN_DESCRIPTION));
-    let gained = 0;
+    const shrunk = single[0]! - own;
 
-    now.forEach((widthNow, i) => {
-      const gain = widthNow - before[i]!;
-
-      if (i === column) {
-        expect(
-          Math.abs(-gain - (single[0]! - own)),
-          `колонка описания: ${seen}`,
-        ).toBeLessThanOrEqual(1);
-      } else {
-        expect(gain, `колонка ${i} уже: ${seen}`).toBeGreaterThanOrEqual(-NEAR);
-        expect(gain, `колонка ${i} шире: ${seen}`).toBeLessThanOrEqual(NEAR + freed);
-        gained += Math.max(0, gain);
-      }
-    });
-    expect(gained, `прибавка прочих колонок: ${seen}`).toBeLessThanOrEqual(freed + NEAR);
+    expectOtherColumnsKept({ now, before }, { column, shrunk, freed, seen });
   });
 }
 
@@ -215,14 +247,20 @@ test.describe('S-5 текст сменился не набором', () => {
     await page.keyboard.type('three');
     const tall = (await expectFits(field, 'три строки')).height;
 
-    while ((await field.inputValue()) !== 'one') {
+    let value = await field.inputValue();
+
+    while (value !== 'one') {
       await byTestId(page, 'btn-undo').click();
+      value = await field.inputValue();
     }
 
     expect((await expectFits(field, 'после отмены')).height).toBe(32);
 
-    while (await byTestId(page, 'btn-redo').isEnabled()) {
+    let isRedoable = await byTestId(page, 'btn-redo').isEnabled();
+
+    while (isRedoable) {
       await byTestId(page, 'btn-redo').click();
+      isRedoable = await byTestId(page, 'btn-redo').isEnabled();
     }
 
     await expect(field).toHaveValue('one\ntwo\nthree');
@@ -256,13 +294,8 @@ test.describe('S-5 текст сменился не набором', () => {
   });
 });
 
-test('S-6 набор в последнем из 50 полей не дёргает экран', async ({ page }) => {
-  await openEdit(page, bodyOf(Array.from({ length: 50 }, () => 'text')), WIDE);
-  const field = descriptionAt(page, 49);
-
-  await field.click();
-  await page.keyboard.press('End');
-  // вид прокручен до конца и устоялся: вход в правку и щелчок сами двигают его ещё сотни мс
+// the entry into the edit mode and the click scroll the view for hundreds of ms more: wait until it stays
+async function scrollToEndAndStay(page: Page): Promise<void> {
   let still = 0;
 
   await expect
@@ -289,42 +322,31 @@ test('S-6 набор в последнем из 50 полей не дёргае�
       { intervals: [150] },
     )
     .toBeGreaterThan(5);
-  const place = () =>
-    field.evaluate((fieldElement) => {
-      const at = [Math.round(fieldElement.getBoundingClientRect().top)];
+}
 
-      for (let element = fieldElement.parentElement; element; element = element.parentElement) {
-        if (element.scrollHeight > element.clientHeight) {
-          at.push(Math.round(element.scrollTop));
-        }
+/** The top of the field on the screen, then the scroll of every scrolled ancestor. */
+function scrollPlace(field: Locator) {
+  return field.evaluate((fieldElement) => {
+    const at = [Math.round(fieldElement.getBoundingClientRect().top)];
+
+    for (let element = fieldElement.parentElement; element; element = element.parentElement) {
+      if (element.scrollHeight > element.clientHeight) {
+        at.push(Math.round(element.scrollTop));
       }
+    }
 
-      return at;
-    });
-  const before = await place();
+    return at;
+  });
+}
 
-  expect(before[1], 'контроль: вид прокручен').toBeGreaterThan(1000);
-
-  for (const key of 'abcdefghij') {
-    await page.keyboard.type(key);
-    await expect.poll(() => field.inputValue()).toMatch(new RegExp(`${key}$`));
-    const now = await place();
-
-    expect(now).toHaveLength(before.length);
-    now.forEach((value, i) =>
-      expect(Math.abs(value - before[i]!), `${key}: ${now} против ${before}`).toBeLessThanOrEqual(
-        1,
-      ),
-    );
-  }
-
-  // отложенная прокрутка (запаздывает на сотни мс): место держится и после набора
+// a late scroll comes after hundreds of ms: the place has to hold after the typing too
+async function expectPlaceHeld(field: Locator, before: number[]): Promise<void> {
   let calm = 0;
 
   await expect
     .poll(
       async () => {
-        const now = await place();
+        const now = await scrollPlace(field);
 
         now.forEach((value, i) =>
           expect(Math.abs(value - before[i]!), `${now}`).toBeLessThanOrEqual(1),
@@ -335,9 +357,36 @@ test('S-6 набор в последнем из 50 полей не дёргае�
       { intervals: [150] },
     )
     .toBeGreaterThan(5);
+}
+
+test('S-6 набор в последнем из 50 полей не дёргает экран', async ({ page }) => {
+  await openEdit(page, bodyOf(Array.from({ length: 50 }, () => 'text')), WIDE);
+  const field = descriptionAt(page, 49);
+
+  await field.click();
+  await page.keyboard.press('End');
+  await scrollToEndAndStay(page);
+  const before = await scrollPlace(field);
+
+  expect(before[1], 'контроль: вид прокручен').toBeGreaterThan(1000);
+
+  for (const key of 'abcdefghij') {
+    await page.keyboard.type(key);
+    await expect.poll(() => field.inputValue()).toMatch(new RegExp(`${key}$`));
+    const now = await scrollPlace(field);
+
+    expect(now).toHaveLength(before.length);
+    now.forEach((value, i) =>
+      expect(Math.abs(value - before[i]!), `${key}: ${now} против ${before}`).toBeLessThanOrEqual(
+        1,
+      ),
+    );
+  }
+
+  await expectPlaceHeld(field, before);
 });
 
-// Тексты, на которых копия (псевдоэлемент) и поле могли бы переноситься по-разному.
+// Texts on which the copy (a pseudo-element) and the field could wrap differently.
 const HARD: [string, string][] = [
   ['хвостовые переносы', 'one\n\n\n'],
   ['перенос в начале', '\none'],
@@ -357,6 +406,12 @@ const HARD: [string, string][] = [
   ['кавычки и косые', "\"\\a \\'attr(x)\\' ".repeat(20)],
 ];
 
+function isMisfit(fit: Fit): boolean {
+  const isHidden = fit.hiddenY > 0 || fit.hiddenX > 0;
+
+  return isHidden || fit.scrolled !== 0 || Math.abs(fit.height - fit.need) > 1;
+}
+
 async function sweep(page: Page, widths: number[], height = 900) {
   await openEdit(page, bodyOf(HARD.map(([, text]) => text)), { width: widths[0]!, height });
   const bad: string[] = [];
@@ -367,12 +422,7 @@ async function sweep(page: Page, widths: number[], height = 900) {
     for (const [i, [name]] of HARD.entries()) {
       const fit = await fitOf(descriptionAt(page, i));
 
-      if (
-        fit.hiddenY > 0 ||
-        fit.hiddenX > 0 ||
-        fit.scrolled !== 0 ||
-        Math.abs(fit.height - fit.need) > 1
-      ) {
+      if (isMisfit(fit)) {
         bad.push(`${width} ${name}: ${JSON.stringify(fit)}`);
       }
     }
@@ -417,6 +467,46 @@ test('набор по одному знаку через край строки: 
   expect(seen.size, 'контроль: строка переносилась').toBeGreaterThan(1);
 });
 
+function lookOf(element: Locator) {
+  return element.evaluate((node) => {
+    const style = getComputedStyle(node);
+
+    return {
+      border: `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor} ${style.borderTopLeftRadius}`,
+      outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor} ${style.outlineOffset}`,
+      back: style.backgroundColor,
+      color: style.color,
+      opacity: style.opacity,
+      cursor: style.cursor,
+    };
+  });
+}
+
+// the focus ring (2px and 1px offset) is not clipped by any ancestor
+function clippingAncestor(field: Locator) {
+  return field.evaluate((fieldElement) => {
+    const rect = fieldElement.getBoundingClientRect();
+
+    for (let element = fieldElement.parentElement; element; element = element.parentElement) {
+      const style = getComputedStyle(element);
+
+      if (style.overflowX === 'visible' && !/paint|strict|content/.test(style.contain)) {
+        continue;
+      }
+
+      const bounds = element.getBoundingClientRect();
+
+      const isCutAcross = rect.left - 3 < bounds.left || rect.right + 3 > bounds.right;
+
+      if (isCutAcross || rect.top - 3 < bounds.top) {
+        return element.className;
+      }
+    }
+
+    return null;
+  });
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`рамка, наведение и фокус как у имени поля, тема ${theme}`, async ({ page }, info) => {
     await openEdit(page, bodyOf([lines(3), 'x']), WIDE);
@@ -428,63 +518,27 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     const field = descriptionAt(page, 0);
     const name = box(fieldRow(page, 0), 'Field');
-    const look = (element: typeof field) =>
-      element.evaluate((node) => {
-        const style = getComputedStyle(node);
-
-        return {
-          border: `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor} ${style.borderTopLeftRadius}`,
-          outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor} ${style.outlineOffset}`,
-          back: style.backgroundColor,
-          color: style.color,
-          opacity: style.opacity,
-          cursor: style.cursor,
-        };
-      });
     const block = editor(page).locator('[data-block="body"]');
     const shot = (state: string) => block.screenshot({ path: info.outputPath(`${state}.png`) });
-    const calm = await look(field);
+    const calm = await lookOf(field);
 
-    expect(calm).toEqual(await look(name));
+    expect(calm).toEqual(await lookOf(name));
     await name.hover();
-    const hoverName = await look(name);
+    const hoverName = await lookOf(name);
 
     await field.hover();
-    expect(await look(field)).toEqual(hoverName);
-    expect(hoverName.border).not.toBe(calm.border); // контроль: наведение меняет рамку
+    expect(await lookOf(field)).toEqual(hoverName);
+    expect(hoverName.border).not.toBe(calm.border); // control: hovering changes the border
     await shot('hover');
     await page.mouse.move(2, 2);
     await name.focus();
-    const focusName = await look(name);
+    const focusName = await lookOf(name);
 
     await field.focus();
-    expect(await look(field)).toEqual(focusName);
+    expect(await lookOf(field)).toEqual(focusName);
     expect(focusName.outline).not.toBe(calm.outline);
     await shot('focus');
-    // рамка фокуса (2px и отступ 1px) не обрезана ни одним предком
-    const cut = await field.evaluate((fieldElement) => {
-      const rect = fieldElement.getBoundingClientRect();
-
-      for (let element = fieldElement.parentElement; element; element = element.parentElement) {
-        const style = getComputedStyle(element);
-
-        if (style.overflowX === 'visible' && !/paint|strict|content/.test(style.contain)) {
-          continue;
-        }
-
-        const bounds = element.getBoundingClientRect();
-
-        if (
-          rect.left - 3 < bounds.left ||
-          rect.right + 3 > bounds.right ||
-          rect.top - 3 < bounds.top
-        ) {
-          return element.className;
-        }
-      }
-
-      return null;
-    });
+    const cut = await clippingAncestor(field);
 
     expect(cut).toBeNull();
 
@@ -494,7 +548,7 @@ for (const theme of ['light', 'dark'] as const) {
       });
     }
 
-    expect(await look(field)).toEqual(await look(name));
+    expect(await lookOf(field)).toEqual(await lookOf(name));
     await shot('disabled');
   });
 }

@@ -1,6 +1,4 @@
-// SSD-479 CT-T6, группа «сохранение двух файлов», журнал ручки хранилища (критерий 4 тикета): S-16.8 — правка листа
-// пишет только S и не читает C; S-16.9 — правка текста контракта пишет только C; добавление и удаление контракта —
-// S, затем C (FR-96, S-20.9 функционально); S-16.16 / С-04 — сбой записи одного из двух файлов (FR-100).
+// Saving of the two files, judged by the log of the storage calls: which file is written and in what order.
 import { expect, test, type Page } from '@playwright/test';
 import { nodeByName } from '@tests/e2e/editor/support';
 import {
@@ -37,7 +35,7 @@ function base(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
 }
 
-/** К какому из двух файлов относится операция (временный файл атомарной записи носит имя целевого). */
+/** A temporary file of an atomic write carries the name of its target. */
 function kindOf(contractsPath: string, path: string): Kind {
   const fileName = base(path);
 
@@ -56,7 +54,7 @@ function isWrite(entry: Entry): boolean {
   return /^write/.test(entry.op);
 }
 
-/** Последовательность записываемых файлов без повторов подряд: ['S', 'C'] — сначала S, затем C. */
+/** ['S', 'C'] means the schema file first, then the contracts file. */
 function writeOrder(contractsPath: string, log: Entry[]): Kind[] {
   const sequence: Kind[] = [];
 
@@ -71,7 +69,7 @@ function writeOrder(contractsPath: string, log: Entry[]): Kind[] {
   return sequence;
 }
 
-/** Оба файла переписаны приложением; возвращает их байты после «Saved» (лист виден, контракты загружены). */
+/** The application rewrites both files first, so that later bytes can be compared with its own form. */
 async function settle(
   page: Page,
   contractsPath: string,
@@ -119,12 +117,12 @@ test('S-16.8 правка листа (C не загружен) пишет S и �
   await saved(page);
   const log = await takeLog(page);
 
-  // контроль журнала: запись S в нём есть
+  // control of the log: it does hold a write of the schema file
   expect(
     log.filter((entry) => isWrite(entry) && kindOf(contractsPath, entry.path) === 'S').length,
   ).toBeGreaterThan(0);
   expect(log.filter((entry) => kindOf(contractsPath, entry.path) === 'C')).toEqual([]);
-  // C из предыстории на месте: вход показывает тот же контракт
+  // the contracts from the history are in place: the entry shows the same contract
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(1);
@@ -259,7 +257,7 @@ test('S-16.16 / С-04 сбой записи C при удачной записи
   await page.keyboard.press('ControlOrMeta+s');
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'error');
   await expect(saveStatus(page)).toContainText('Save failed');
-  // FR-100: S записан независимо, C — нет
+  // the schema file is written on its own, the contracts file is not
   await diskText(
     page,
     schemaPathOf(contractsPath),
@@ -275,6 +273,6 @@ test('S-16.16 / С-04 сбой записи C при удачной записи
     contractsPath,
     (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.description === 'Новое',
   );
-  // повтор пишет только не записанную часть (С-04)
+  // the retry writes only the part that was not written
   expect(writeOrder(contractsPath, await takeLog(page))).toEqual(['C']);
 });

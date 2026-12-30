@@ -1,6 +1,5 @@
-// SSD-802 (тестер, T-full): повтор id частей и контрактов в настоящем браузере. Сценарии S-11, S-19, S-20 (строка 2),
-// S-22; остальные - tests/features/contracts-edit/ssd802-repeat-ids.test.tsx и tests/format/contracts-ops. Ожидания -
-// из правил FR-3, FR-4, FR-12, FR-13, посчитаны руками.
+// Repeated ids of parts and contracts in the real browser; the rest is in tests/features/contracts-edit and
+// tests/format/contracts-ops. Expected values are counted by hand from the rules, not taken from the code.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   exportVia,
@@ -26,7 +25,7 @@ test.use({ locale: 'en-US' });
 
 type Raw = Record<string, unknown>;
 
-/** `p:A` - часть с id `p` и именем (или описанием) A. */
+/** `p:A` is a part with the id `p` and the name (or description) A. */
 function list(spec: string, make: (id: string, mark: string, i: number) => Raw): Raw[] {
   return spec.split(' ').map((part, i) => {
     const [id, mark] = part.split(':') as [string, string];
@@ -107,7 +106,7 @@ for (const [kind, { extra, items, label }] of Object.entries(KINDS)) {
         .first()
         .focus();
 
-      // первое нажатие и пять автоповторов: повторный down без up браузер получает с `repeat`
+      // a press and five auto-repeats: the browser marks a second `down` without `up` as `repeat`
       for (let i = 0; i < 6; i++) {
         await page.keyboard.down('Enter');
       }
@@ -117,7 +116,7 @@ for (const [kind, { extra, items, label }] of Object.entries(KINDS)) {
       await blurField(page);
       await page.keyboard.press(UNDO);
       await expectOrder(items(page), label, 'ABC');
-      // второй шаг отмены был бы виден: состав больше не меняется
+      // a second step of undo would show: the parts change no more
       await page.keyboard.press(UNDO);
       await expectOrder(items(page), label, 'ABC');
     });
@@ -126,7 +125,7 @@ for (const [kind, { extra, items, label }] of Object.entries(KINDS)) {
 
 for (const [was, becomes, focused] of [
   ['q:D q2:C p:A r:E p:B', 'DCABE', ['B']],
-  // G-8: у пары с одним id фокус может остаться на прежнем месте
+  // two rows of one id cannot be told apart, so the focus may stay at the former place
   ['q:D p:A p:B', 'DBA', ['A', 'B']],
   ['q:D r:A s:B', 'DBA', ['B']],
 ] as const) {
@@ -197,7 +196,7 @@ test.describe('S-19 файл с повторами меняется только
     http('c1', { title: 'Twin', responses: answers('p:x p:y') }),
   ];
 
-  /** Файл в виде, который пишет приложение: правка и обратная правка, затем проект открыт заново. */
+  /** The file as the application writes it: an edit and its reverse, then the project opened anew. */
   async function inAppForm(page: Page): Promise<{ contractsPath: string; text: string }> {
     const { contractsPath } = await openContracts(page, contracts);
 
@@ -222,7 +221,7 @@ test.describe('S-19 файл с повторами меняется только
     await enterContracts(page);
     await openFirst(page);
     await edit(page);
-    // контроль: повторы в файле есть, и форма у них та, что пишет приложение
+    // control: the file holds the repeats, in the form the application writes
     const edges = (JSON.parse(text!) as { edges: Record<string, Raw[]> }).edges;
 
     expect(edges['e_web_auth']).toEqual(contracts);
@@ -252,7 +251,7 @@ test.describe('S-19 файл с повторами меняется только
     const log = await takeLog(page);
 
     expect(writesTo(log, contractsPath)).toEqual([]);
-    // контроль: журнал вёлся, выгрузка в нём есть
+    // control: the log was kept, the export is in it
     expect(log.length).toBeGreaterThan(0);
     expect(await fileText(page, contractsPath)).toBe(text);
   });

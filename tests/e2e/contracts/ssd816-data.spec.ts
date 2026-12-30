@@ -1,5 +1,5 @@
-// SSD-816, описание поля и файл: S-7…S-12. Набор настоящей клавиатурой, итог читается из файла контрактов.
-import { expect, test, type Page } from '@playwright/test';
+// Descriptions of fields are typed with a real keyboard, and the result is read from the contracts file.
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   box,
   contractsOnDisk,
@@ -18,7 +18,7 @@ function bodyIn(contractsFile: ContractsFile, edge = EDGE, key = 'body') {
   return (contractsFile.edges[edge]?.[0]?.[key] ?? []) as UnknownRecord[];
 }
 
-/** Описание поля `id` в файле, когда файл дошёл до `until`. */
+/** The descriptions of the fields by id in the file, once the file has reached `until`. */
 async function fileAfter(
   page: Page,
   contractsPath: string,
@@ -199,7 +199,7 @@ test.describe('сообщение очереди на двух связях', ()
     const contractsPath = await openQueue(page, 'old');
     const field = descriptionAt(page, 0, 'payload');
 
-    // правка имени: файл записан, дальше виден любой уход описания в него
+    // the name is edited: the file is written, and any loss of the descriptions would show in it
     await box(fieldRow(page, 0, 'payload'), 'Field').fill('orderKey');
     await page.keyboard.press('Tab');
     await contractsOnDisk(
@@ -267,22 +267,27 @@ test.describe('сообщение очереди на двух связях', ()
   });
 });
 
+/** Names the new field and walks from its name to the description by Tab. */
+async function expectTabToDescription(page: Page, row: Locator): Promise<void> {
+  await expect(box(row, 'Field')).toBeFocused();
+  await page.keyboard.type('note');
+  await page.keyboard.press('Tab');
+  await expect(row.getByRole('combobox', { name: 'Type' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(row.getByRole('switch', { name: 'Req.' })).toBeFocused();
+  await page.keyboard.press('Tab');
+}
+
 test('S-11 клавиатура, диктор и число шагов отмены', async ({ page }) => {
   await openEdit(page, bodyOf(['first']));
   const undo = byTestId(page, 'btn-undo');
-  /** Добавляет поле с описанием и возвращает число шагов отмены до исходного вида. */
+  /** Adds a field with a description and returns how many steps of undo lead back to the start. */
   const steps = async (lines: string[]) => {
     await expect(undo).toBeDisabled();
     await page.getByRole('button', { name: 'Add field: Request body' }).click();
     const row = fieldRow(page, 1);
 
-    await expect(box(row, 'Field')).toBeFocused();
-    await page.keyboard.type('note');
-    await page.keyboard.press('Tab');
-    await expect(row.getByRole('combobox', { name: 'Type' })).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(row.getByRole('switch', { name: 'Req.' })).toBeFocused();
-    await page.keyboard.press('Tab');
+    await expectTabToDescription(page, row);
     const field = box(row, 'Description');
 
     await expect(field).toBeFocused();
@@ -299,15 +304,18 @@ test('S-11 клавиатура, диктор и число шагов отме�
     await page.keyboard.press('Tab');
     await expect(row.getByRole('button', { name: 'Move up' })).toBeFocused();
     await expect(field).toHaveValue(lines.join('\n'));
-    // у диктора текст описания один раз: невидимая копия в имя ячейки не попадает
+    // a screen reader meets the description once: the hidden copy is not in the name of the cell
     const cell = await row.getByRole('cell').nth(3).ariaSnapshot();
 
     expect(cell).toContain(`cell "Description ${lines.join(' ')}"`);
     let count = 0;
 
-    while (await undo.isEnabled()) {
+    let isUndoable = await undo.isEnabled();
+
+    while (isUndoable) {
       await undo.click();
       count++;
+      isUndoable = await undo.isEnabled();
     }
 
     await expect(editor(page).locator('[data-block="body"] tbody tr')).toHaveCount(1);
@@ -323,7 +331,7 @@ test('S-11 клавиатура, диктор и число шагов отме�
 });
 
 test.describe('S-12 остальные поля прежние', () => {
-  // высоты сняты на базе e83c4ee: [поле, высота, ручка, итог]
+  // the heights are those of the fields before the description could grow
   const REST: [string, (page: Page) => ReturnType<typeof box>, number, string, string][] = [
     [
       'описание поведения',

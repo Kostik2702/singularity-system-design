@@ -3,8 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { clickEdge, enterContracts, fileText, openWorld, QUEUE_WORLD } from './support/world';
 
-// SSD-906: окно «Добавить сообщение» при длинном списке - прокручивается только список (сценарии S-1, S-2, S-4..S-6).
-// «Видно целиком» - рамка элемента внутри окна приложения и внутри каждой области прокрутки, и точки элемента не накрыты.
+// "Wholly visible" means inside the window and every scrolling area, with nothing covering the element.
 
 test.use({ locale: 'en-US' });
 
@@ -24,7 +23,7 @@ function many(count: number): Message[] {
   }));
 }
 
-/** Порядок на экране - по имени: Message9 после Message60. */
+/** The screen orders by name: Message9 comes after Message60. */
 function onScreen(count: number) {
   return many(count)
     .map((message) => message.name as string)
@@ -34,7 +33,7 @@ function onScreen(count: number) {
 async function openPick(
   page: Page,
   messages: Message[],
-  options: { viewport?: typeof BIG; queue?: string; small?: boolean } = {},
+  options: { viewport?: typeof BIG; queue?: string; isShrunk?: boolean } = {},
 ): Promise<{ contractsPath: string }> {
   const world = {
     ...QUEUE_WORLD,
@@ -48,7 +47,7 @@ async function openPick(
   await clickEdge(page, 'e_qb');
   await enterContracts(page);
 
-  if (options.small) {
+  if (options.isShrunk) {
     await page.setViewportSize(SMALL);
   }
 
@@ -90,7 +89,7 @@ function textOf(page: Page) {
     .first();
 }
 
-/** `ring` - сколько пикселей вокруг рамки элемента тоже должно быть видно (рамка фокуса). */
+/** `ring` is how many pixels around the element must be visible too, for the focus ring. */
 async function fullyVisible(target: Locator, ring = 0): Promise<boolean> {
   return target.evaluate((host, pad) => {
     const bounds = host.getBoundingClientRect();
@@ -100,13 +99,16 @@ async function fullyVisible(target: Locator, ring = 0): Promise<boolean> {
       right: bounds.right + pad,
       bottom: bounds.bottom + pad,
     };
-    const inside = (left: number, top: number, right: number, bottom: number) =>
-      box.left >= left - 0.5 &&
-      box.top >= top - 0.5 &&
-      box.right <= right + 0.5 &&
-      box.bottom <= bottom + 0.5;
+    const isInside = (area: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>) => {
+      const isWithinAcross = box.left >= area.left - 0.5 && box.right <= area.right + 0.5;
+      const isWithinDown = box.top >= area.top - 0.5 && box.bottom <= area.bottom + 0.5;
 
-    if (!inside(0, 0, window.innerWidth, window.innerHeight)) {
+      return isWithinAcross && isWithinDown;
+    };
+
+    const appWindow = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+
+    if (!isInside(appWindow)) {
       return false;
     }
 
@@ -121,7 +123,10 @@ async function fullyVisible(target: Locator, ring = 0): Promise<boolean> {
       const left = bounds.left + element.clientLeft;
       const top = bounds.top + element.clientTop;
 
-      if (!inside(left, top, left + element.clientWidth, top + element.clientHeight)) {
+      const right = left + element.clientWidth;
+      const bottom = top + element.clientHeight;
+
+      if (!isInside({ left, top, right, bottom })) {
         return false;
       }
     }
@@ -135,7 +140,6 @@ async function fullyVisible(target: Locator, ring = 0): Promise<boolean> {
   }, ring);
 }
 
-/** Окно прокручивается само (а не только список). */
 function overflow(target: Locator) {
   return target.evaluate((element) => ({
     scroll: element.scrollHeight,
@@ -143,7 +147,7 @@ function overflow(target: Locator) {
   }));
 }
 
-/** Область прокрутки списка: ближайший прокручиваемый предок группы карточек (может оказаться всем окном). */
+/** The nearest scrolling ancestor of the group of cards, which may turn out to be the whole window. */
 async function scroller(page: Page) {
   return dialog(page)
     .getByRole('radiogroup')
@@ -182,19 +186,20 @@ async function places(page: Page) {
   );
 }
 
-/** Колесо над `over`, пока `target` не станет виден целиком. */
-async function wheelTo(page: Page, over: Locator, target: Locator, dir = 1): Promise<void> {
+async function wheelTo(page: Page, over: Locator, target: Locator): Promise<void> {
   const at = (await over.boundingBox())!;
 
   await page.mouse.move(at.x + at.width / 2, at.y + Math.min(at.height, 20) / 2);
   await expect
     .poll(
       async () => {
-        if (await fullyVisible(target)) {
+        const isShown = await fullyVisible(target);
+
+        if (isShown) {
           return true;
         }
 
-        await page.mouse.wheel(0, dir * 40);
+        await page.mouse.wheel(0, 40);
 
         return false;
       },
@@ -214,7 +219,6 @@ async function savedOnLink(page: Page, contractsPath: string, name: string): Pro
     .toEqual([name]);
 }
 
-/** Цвета пикселей снимка страницы в заданных точках. */
 async function pixels(page: Page, points: [number, number][]): Promise<string[]> {
   const png = (await page.screenshot({ scale: 'css' })).toString('base64');
 
@@ -240,7 +244,7 @@ async function pixels(page: Page, points: [number, number][]): Promise<string[]>
   );
 }
 
-/** Рамка фокуса карточки видна на снимке посередине каждой из четырёх сторон. */
+/** The ring is read from the screenshot: a clipped ring keeps its computed style. */
 async function expectRingPainted(page: Page, target: Locator): Promise<void> {
   const ring = await target.evaluate((element) => {
     const style = getComputedStyle(element);
@@ -283,6 +287,43 @@ function ringSize(target: Locator) {
   });
 }
 
+async function expectKeyboardReachesEnd(page: Page, last: Locator): Promise<void> {
+  await page.keyboard.press('End', { delay: 40 });
+  await expect(last).toBeFocused();
+  await expect.poll(() => fullyVisible(last, 3)).toBe(true);
+  await page.keyboard.press('Space');
+  await expect(last).toBeChecked();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(addButton(page)).toBeFocused();
+  await expect.poll(() => fullyVisible(addButton(page))).toBe(true);
+}
+
+interface WheelTarget {
+  listBox: Locator;
+  last: Locator;
+  isPanelScrolling: boolean;
+}
+
+async function expectWheelReachesEnd(
+  page: Page,
+  { listBox, last, isPanelScrolling }: WheelTarget,
+): Promise<void> {
+  // the wheel is tried from the start of the list
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add message' }).click();
+  await expect(cards(page).first()).toBeFocused();
+
+  if (!isPanelScrolling) {
+    await expectFrameVisible(page);
+  }
+
+  await wheelTo(page, listBox, last);
+  await wheelTo(page, listBox, addButton(page));
+  await expect.poll(() => fullyVisible(cancelButton(page))).toBe(true);
+}
+
 test.describe('SSD-906 окно выбора сообщения', () => {
   const PICKS: [string, number][] = [
     ['первое после «Нового»', 0],
@@ -300,7 +341,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
 
       expect(Math.round(box.y)).toBe(30);
       expect(Math.round(box.y + box.height)).toBe(570);
-      // контроль проверки «видно»: последняя карточка при открытии не видна
+      // control of the check of visibility: the last card is not visible at the opening
       const name = onScreen(60)[index]!;
 
       expect(await fullyVisible(card(page, onScreen(60)[59]!))).toBe(false);
@@ -352,7 +393,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
     await savedOnLink(page, contractsPath, names[59]!);
   });
 
-  for (const [count, scrolls] of [
+  for (const [count, isScrolling] of [
     [4, false],
     [5, true],
   ] as const) {
@@ -360,10 +401,10 @@ test.describe('SSD-906 окно выбора сообщения', () => {
       await openPick(page, many(count));
       const list = await scroller(page);
 
-      expect(list.scroll > list.client).toBe(scrolls);
+      expect(list.scroll > list.client).toBe(isScrolling);
 
-      // высоты окна зависят от шрифта; от него не зависит одно: прокручиваемое окно стоит в 30 px от краёв
-      if (scrolls) {
+      // the heights of the window depend on the font; a scrolling window's 30 px from the edges do not
+      if (isScrolling) {
         const box = (await dialog(page).boundingBox())!;
 
         expect([Math.round(box.y), Math.round(box.y + box.height)]).toEqual([30, 570]);
@@ -375,7 +416,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
     });
   }
 
-  // FR-3: когда выбирать не из чего, в окне одна карточка - под ней только обычный промежуток до кнопок
+  // with nothing to choose from there is one card, and only the usual gap lies between it and the buttons
   for (const count of [0, 1]) {
     test(`FR-3 без пустого места под списком: чужих сообщений ${count}`, async ({ page }) => {
       await openPick(page, many(count));
@@ -389,7 +430,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
   for (const field of ['name', 'channel'] as const) {
     test(`S-5 слово из 200 букв переносится внутри карточки: ${field}`, async ({ page }) => {
       const [first, ...rest] = many(3);
-      // имя «AAA…» остаётся первым по порядку
+      // the name "AAA…" stays the first in the order
       const long = field === 'name' ? 'A'.repeat(200) : LONG;
 
       await openPick(page, [{ ...first, [field]: long }, ...rest]);
@@ -406,17 +447,16 @@ test.describe('SSD-906 окно выбора сообщения', () => {
 
         return {
           lines: lines.length,
-          inside: lines.every(
-            (bounds) =>
-              bounds.left >= own.left &&
-              bounds.right <= own.right &&
-              bounds.top >= own.top &&
-              bounds.bottom <= own.bottom,
-          ),
+          isInside: lines.every((bounds) => {
+            const isWithinAcross = bounds.left >= own.left && bounds.right <= own.right;
+            const isWithinDown = bounds.top >= own.top && bounds.bottom <= own.bottom;
+
+            return isWithinAcross && isWithinDown;
+          }),
         };
       });
 
-      expect(fits.inside).toBe(true);
+      expect(fits.isInside).toBe(true);
       expect(fits.lines).toBeGreaterThan(1);
       const list = await scroller(page);
 
@@ -433,12 +473,12 @@ test.describe('SSD-906 окно выбора сообщения', () => {
     });
   }
 
-  for (const [label, queue, panelScrolls] of [
+  for (const [label, queue, isPanelScrolling] of [
     ['Orders Queue', undefined, false],
     ['из 200 букв', LONG, true],
   ] as const) {
     test(`S-6 окно 480 x 300, имя очереди ${label}`, async ({ page }) => {
-      await openPick(page, many(60), { queue, small: true });
+      await openPick(page, many(60), { queue, isShrunk: true });
       const list = await scroller(page);
       const first = (await cards(page).first().boundingBox())!;
 
@@ -446,34 +486,13 @@ test.describe('SSD-906 окно выбора сообщения', () => {
       expect(list.inner).toBeGreaterThanOrEqual(Math.floor(first.height));
       const panel = await overflow(dialog(page));
 
-      expect(panel.scroll > panel.client).toBe(panelScrolls);
+      expect(panel.scroll > panel.client).toBe(isPanelScrolling);
       const last = card(page, onScreen(60)[59]!);
       const listBox = dialog(page).getByRole('radiogroup').locator('..');
 
-      // клавиатурой
-      await page.keyboard.press('End', { delay: 40 });
-      await expect(last).toBeFocused();
-      await expect.poll(() => fullyVisible(last, 3)).toBe(true);
-      await page.keyboard.press('Space');
-      await expect(last).toBeChecked();
-      await page.keyboard.press('Tab');
-      await page.keyboard.press('Tab');
-      await expect(addButton(page)).toBeFocused();
-      await expect.poll(() => fullyVisible(addButton(page))).toBe(true);
+      await expectKeyboardReachesEnd(page, last);
 
-      // колесом: от начала списка
-      await page.keyboard.press('Escape');
-      await expect(dialog(page)).toHaveCount(0);
-      await page.getByRole('button', { name: 'Add message' }).click();
-      await expect(cards(page).first()).toBeFocused();
-
-      if (!panelScrolls) {
-        await expectFrameVisible(page);
-      }
-
-      await wheelTo(page, listBox, last);
-      await wheelTo(page, listBox, addButton(page));
-      await expect.poll(() => fullyVisible(cancelButton(page))).toBe(true);
+      await expectWheelReachesEnd(page, { listBox, last, isPanelScrolling });
     });
   }
 });

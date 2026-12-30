@@ -1,4 +1,4 @@
-// SSD-816, чтение контракта: S-1, S-2, S-14 и AC-8. Подписи набраны руками из согласованного макета (SSD-847, вопрос 11).
+// Reading of a contract. The labels are typed by hand from the agreed design mock-up.
 import { expect, test, type Page } from '@playwright/test';
 import { rows } from '@tests/fixtures/contracts/two-files';
 import { byTestId } from '@tests/e2e/editor/support';
@@ -53,7 +53,7 @@ async function read(page: Page, key: 'websocket' | 'grpc' | 'http', contract: ob
   await expect(byTestId(page, 'contract-detail')).toBeVisible();
 }
 
-/** Прямые части раздела: заголовок, затем строки по порядку. */
+/** The direct parts of a section: the heading, then the rows in order. */
 async function parts(page: Page, key: string) {
   await expect(section(page, key), 'раздел есть').toHaveCount(1);
 
@@ -140,6 +140,36 @@ for (const language of LANGUAGES) {
   });
 }
 
+function titleAndSaid(page: Page) {
+  return page.evaluate(() => {
+    const element = document.querySelector('[data-testid=contract-detail] h2')!;
+    const target = document.querySelector('[data-testid=contracts-announcement]')!;
+    const box = (holder: Element) => {
+      const rect = holder.getBoundingClientRect();
+
+      return { text: holder.textContent, height: rect.height, right: rect.right };
+    };
+
+    return { title: box(element), said: box(target), isQuiet: target.className === 'sr-only' };
+  });
+}
+
+interface Expected {
+  text: string;
+  shortHeight: number;
+}
+
+/** The announcement is on the screen, not only for a screen reader, and wraps inside the window. */
+function expectSaidOnScreen(
+  long: Awaited<ReturnType<typeof titleAndSaid>>,
+  { text, shortHeight }: Expected,
+): void {
+  expect(long.isQuiet, 'объявление видно на экране').toBe(false);
+  expect(long.said.text).toContain(text);
+  expect(long.said.height).toBeGreaterThan(shortHeight + 10);
+  expect(long.said.right).toBeLessThanOrEqual(1024);
+}
+
 test.describe('чтение, вид и пустые значения', () => {
   test.use({ locale: 'en-US' });
 
@@ -155,7 +185,7 @@ test.describe('чтение, вид и пустые значения', () => {
       await read(page, key, contract);
       const detail = byTestId(page, 'contract-detail');
 
-      await expect(detail.locator('h2')).not.toBeEmpty(); // контроль: деталь показана
+      await expect(detail.locator('h2')).not.toBeEmpty(); // control: the detail is shown
       await expect(detail).not.toContainText(key === 'grpc' ? 'Service:' : 'Connection path');
 
       if (key === 'grpc') {
@@ -250,21 +280,20 @@ test.describe('чтение, вид и пустые значения', () => {
       const [tagBox, placeBox] = [(await tag.boundingBox())!, (await place.boundingBox())!];
 
       expect(tagBox.x + tagBox.width).toBeLessThanOrEqual(placeBox.x + placeBox.width + 0.5);
-      expect(tagBox.height).toBeGreaterThan(18 + 10); // перенесено: выше однострочной метки на строку
-      // каждый знак внутри рамки метки
+      expect(tagBox.height).toBeGreaterThan(18 + 10); // wrapped: taller than a tag of one line by a line
+      // every character is inside the frame of the tag
       const outside = await tag.evaluate((element) => {
         const range = document.createRange();
 
         range.selectNodeContents(element);
         const bounds = element.getBoundingClientRect();
 
-        return Array.from(range.getClientRects()).filter(
-          (rect) =>
-            rect.left < bounds.left - 0.5 ||
-            rect.right > bounds.right + 0.5 ||
-            rect.top < bounds.top - 1 ||
-            rect.bottom > bounds.bottom + 1,
-        ).length;
+        return Array.from(range.getClientRects()).filter((rect) => {
+          const isOutAcross = rect.left < bounds.left - 0.5 || rect.right > bounds.right + 0.5;
+          const isOutDown = rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1;
+
+          return isOutAcross || isOutDown;
+        }).length;
       });
 
       expect(outside).toBe(0);
@@ -275,37 +304,21 @@ test.describe('чтение, вид и пустые значения', () => {
   test('AC-8 заголовок и объявление безымянного gRPC переносятся, короткие в одну строку', async ({
     page,
   }) => {
-    const look = () =>
-      page.evaluate(() => {
-        const element = document.querySelector('[data-testid=contract-detail] h2')!;
-        const target = document.querySelector('[data-testid=contracts-announcement]')!;
-        const box = (holder: Element) => {
-          const rect = holder.getBoundingClientRect();
-
-          return { text: holder.textContent, height: rect.height, right: rect.right };
-        };
-
-        return { title: box(element), said: box(target), quiet: target.className === 'sr-only' };
-      });
-
     await read(page, 'grpc', grpc({ service: AUTH }));
     await expect(byTestId(page, 'contracts-announcement')).toContainText(AUTH);
-    const short = await look();
+    const short = await titleAndSaid(page);
 
     expect(short.title.text).toBe(`${AUTH}.Login`);
-    expect(short.title.height).toBeCloseTo(21, 0); // высота строки заголовка до правки
+    expect(short.title.height).toBeCloseTo(21, 0); // the height of the title line before wrapping was allowed
     await page.evaluate(() => window.sessionStorage.clear());
     await read(page, 'grpc', grpc({ service: LONG_SERVICE }));
     await expect(byTestId(page, 'contracts-announcement')).toContainText(LONG_SERVICE);
-    const long = await look();
+    const long = await titleAndSaid(page);
 
     expect(long.title.text).toBe(`${LONG_SERVICE}.Login`);
     expect(long.title.height).toBeCloseTo(2 * short.title.height, 0);
     expect(long.title.right).toBeLessThanOrEqual(1024);
-    expect(long.quiet, 'объявление видно на экране').toBe(false);
-    expect(long.said.text).toContain(LONG_SERVICE);
-    expect(long.said.height).toBeGreaterThan(short.said.height + 10);
-    expect(long.said.right).toBeLessThanOrEqual(1024);
+    expectSaidOnScreen(long, { text: LONG_SERVICE, shortHeight: short.said.height });
     expect(await sideways(page)).toEqual([]);
   });
 });

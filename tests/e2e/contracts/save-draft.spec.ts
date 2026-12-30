@@ -1,6 +1,5 @@
-// SSD-479 CT-T6, группа «сохранение»: закрытие страницы с черновиком имени сообщения очереди (FR-98, группа из
-// одной связи) — черновик уходит в файл контрактов при КАЖДОМ beforeunload, а не только при первом (лента SSD-479,
-// подсадка лида LEAD1-flush-once). Закрытие окна Tauri — tests/manual/contracts-platforms.md.
+// The draft of a message name reaches the contracts file at every beforeunload, not only at the first.
+// The closing of the Tauri window is checked by hand: tests/manual/contracts-platforms.md.
 import { expect, test, type Page } from '@playwright/test';
 import {
   EDGE_LABEL,
@@ -15,14 +14,13 @@ import { enterContracts } from './support/world';
 
 test.use({ locale: 'en-US' });
 
-/** Событие beforeunload, как при закрытии вкладки; страница остаётся (ответ «остаться»). */
+/** As on closing the tab; the page stays, as after the answer to stay. */
 function beforeUnload(page: Page) {
   return page.evaluate(() => {
     window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
   });
 }
 
-/** Все файлы контрактов из снимка хранилища, текстом. */
 function storedContracts(page: Page) {
   return page.evaluate(() => {
     const raw = sessionStorage.getItem('ssd.web-storage.v1');
@@ -44,8 +42,7 @@ function storedContracts(page: Page) {
   });
 }
 
-// Регрессия: на HEAD f5387aa зелёный (draft-flush.ts слушает beforeunload на каждом событии); SSD-552 переносит
-// сброс черновиков в сессию — тест держит «второй черновик учтён» и после его правки.
+// The drafts are flushed at every beforeunload, so the second draft has to be counted too.
 test('S-16.5 / FR-98 черновик имени сообщения (группа 1) дважды: второй beforeunload учитывает второй черновик', async ({
   page,
 }) => {
@@ -63,11 +60,11 @@ test('S-16.5 / FR-98 черновик имени сообщения (групп�
 
   await expect(name).toBeFocused();
   await page.keyboard.type('OrderYak');
-  // черновик ещё не в файле: поле не покидали
+  // the draft is not in the file yet: the field was not left
   expect(await storedContracts(page)).not.toContain('"OrderYak"');
   await beforeUnload(page);
   await expect.poll(() => storedContracts(page), { timeout: 5000 }).toContain('"OrderYak"');
-  // страница осталась; новый набор в том же поле — второй черновик
+  // the page stayed; new typing in the same field is the second draft
   await expect(name).toBeFocused();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('OrderZed');
