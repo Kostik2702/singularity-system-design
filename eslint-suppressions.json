@@ -1806,7 +1806,7 @@
   },
   "tests/e2e/projects/bars-area/late-bar.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 6
     }
   },
   "tests/e2e/projects/bars-area/long-word.spec.ts": {
