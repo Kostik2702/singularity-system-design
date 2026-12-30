@@ -499,7 +499,7 @@ describe('the window is closed right after the drop, autosave', () => {
   });
 });
 
-// The lists of the actions without a gesture were taken by this very file on 45e43ca, before the change of the ticket.
+// The lists of the actions without a gesture were taken by this very file on 45e43ca.
 describe('the journal of the storage', () => {
   const CREATE = [
     'exists project.json',

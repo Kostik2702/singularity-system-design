@@ -406,7 +406,7 @@ function contractsFileOf(world: Awaited<ReturnType<typeof createWorld>>, schemaF
   return world.adapter.join(world.dir, ...contractsPathOf(schemaFile).split('/'));
 }
 
-describe('[disk] exploratory: what the disk itself folds', () => {
+describe('[disk] what the disk itself folds', () => {
   // One file on APFS; on ext4 nothing is there under the other name. On either disk the written file stays,
   // byte for byte, under its own name and is the only entry.
   it.each([

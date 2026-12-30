@@ -49,7 +49,7 @@ describe('noticeText of the refusals of the reversal', () => {
   });
 });
 
-describe('acc: the refusals of the reversal', () => {
+describe('the refusals of the reversal', () => {
   it.each([
     ['conflict', { code: 'conflict', path: '/p/other.contracts.json', ownerId: 's2' }],
     ['io', { code: 'io', path: '/p/io.contracts.json' }],

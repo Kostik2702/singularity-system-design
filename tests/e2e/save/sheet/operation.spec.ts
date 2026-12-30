@@ -201,7 +201,7 @@ test.describe('an edge released before the write ends is created', () => {
   }
 
   for (const [what, act, , list] of cases) {
-    test(`a node, ${what}: regression`, async ({ page }) => {
+    test(`a node, ${what}: the drag is kept`, async ({ page }) => {
       await createWorld(page);
       const was = (await placeOf(page, DIAGRAM_ONE, 'n_a'))!;
       const on = await grab(page, 'node');

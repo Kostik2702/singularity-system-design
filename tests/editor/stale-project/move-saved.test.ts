@@ -407,7 +407,7 @@ interface TwoEdits {
 describe('an edit between the writes of the return: the disk has what the screen shows', () => {
   it.each<[string, TwoEdits]>([
     [
-      'a reversal',
+      'a reversal, undone during the write of the schema file',
       {
         first: (stage) => stage.reverse(),
         file: SCHEMA_X.file,
@@ -417,7 +417,7 @@ describe('an edit between the writes of the return: the disk has what the screen
       },
     ],
     [
-      'a reversal',
+      'a reversal, undone during the write of the contracts file',
       {
         first: (stage) => stage.reverse(),
         file: CONTRACTS_PATH_X,
@@ -427,7 +427,7 @@ describe('an edit between the writes of the return: the disk has what the screen
       },
     ],
     [
-      'a field',
+      'a field, then a reversal during the write',
       {
         first: (stage) => stage.retitle('w'),
         file: SCHEMA_X.file,
@@ -437,7 +437,7 @@ describe('an edit between the writes of the return: the disk has what the screen
       },
     ],
     [
-      'the sheet',
+      'the sheet, then a field during the write',
       {
         first: (stage) => stage.move(4),
         file: SCHEMA_X.file,
@@ -446,28 +446,25 @@ describe('an edit between the writes of the return: the disk has what the screen
         title: 'w',
       },
     ],
-  ])(
-    '%s, and another edit during a write (row %#)',
-    async (_action, { first, file, then, pair, title }) => {
-      const stage = await edited();
+  ])('%s', async (_action, { first, file, then, pair, title }) => {
+    const stage = await edited();
 
-      await takeOut(stage);
-      first(stage);
-      const gate = park(stage, file);
-      const saving = stage.save();
+    await takeOut(stage);
+    first(stage);
+    const gate = park(stage, file);
+    const saving = stage.save();
 
-      await parkedIn(gate, saving);
-      then(stage);
-      gate.go();
-      await saving;
-      expectSaved(stage);
-      expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
-      expect(await pairAt(stage, SCHEMA_X.file)).toEqual(pair);
-      expect(await stage.titleOnDisk()).toBe(title);
-      expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(docOf(stage));
-      expect(stage.editor().schema.edges[0]!.from.node).toBe((pair as { from: string }).from);
-    },
-  );
+    await parkedIn(gate, saving);
+    then(stage);
+    gate.go();
+    await saving;
+    expectSaved(stage);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await pairAt(stage, SCHEMA_X.file)).toEqual(pair);
+    expect(await stage.titleOnDisk()).toBe(title);
+    expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(docOf(stage));
+    expect(stage.editor().schema.edges[0]!.from.node).toBe((pair as { from: string }).from);
+  });
 });
 
 it('the reversal is undone between the writes and x.json is written no more: no half can be kept', async () => {

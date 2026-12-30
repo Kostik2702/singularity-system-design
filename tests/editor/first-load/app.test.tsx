@@ -59,7 +59,7 @@ function row(name: string) {
     .find((element) => element.textContent!.includes(name))!;
 }
 
-/** What the user sees in the three places the ticket names. */
+/** What the user sees in the three places. */
 function seen() {
   return {
     opening: screen.queryByText(i18n.t('editor.screen.loading')) !== null,

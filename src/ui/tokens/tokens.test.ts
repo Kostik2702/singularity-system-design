@@ -147,7 +147,7 @@ describe('tokens: new contract components use tokens only', () => {
 });
 
 describe('tokens: sizes and text', () => {
-  it('has the sizes from the ticket', () => {
+  it('has the agreed sizes', () => {
     expect(darkTokens).toMatchObject({
       '--spacing': '4px',
       '--spacing-control-xs': '24px',

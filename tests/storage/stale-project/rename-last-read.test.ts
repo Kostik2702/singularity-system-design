@@ -277,12 +277,12 @@ describe('the calls of a rename', () => {
   const [read, write] = ['readBytes schemas/x.json', 'writeText schemas/x.json'];
   const [look, put] = ['readText project.json', 'writeText project.json'];
 
-  it('the entry is there: as before the ticket', async () => {
+  it('the entry is there: x.json is read once, project.json before and after the write', async () => {
     expect(await calls(false)).toEqual([read, look, write, look, put]);
   });
 
   it('the entry is gone: one reading of x.json more, and nothing else', async () => {
-    // Before the ticket: read, look, read (whether X is lost), write, look, put
+    // Read, look, read (whether X is lost), write, look, put
     expect(await calls(true)).toEqual([read, look, read, read, write, look, put]);
   });
 });

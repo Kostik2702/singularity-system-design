@@ -491,7 +491,7 @@ describe('the text of the error stays as it was', () => {
 
       return locales[language][group][name].replace('{{path}}', file);
     }) as unknown as TFunction;
-  // Literal beginnings, by hand from the locales of the commit before the ticket
+  // Literal beginnings, by hand from the locales
   const COULD_NOT_WRITE = {
     en: 'Check that the folder is writable and try again. File: ',
     ru: 'Проверьте, что папка доступна для записи, и попробуйте ещё раз. Файл: ',

@@ -44,7 +44,7 @@ async function edgeCount(page: Page) {
 
 test.describe('after creation the node is selected', () => {
   for (const type of NODE_TYPES) {
-    test(`+ drop ${type}: one selected, inspector shows it`, async ({ page }) => {
+    test(`drop ${type}: one selected, inspector shows it`, async ({ page }) => {
       await openEmptySheet(page);
       const first = await dropNode(page, 'client', { x: 100, y: 100 });
       const node = await dropNode(page, type, { x: 500, y: 300 });
@@ -56,7 +56,7 @@ test.describe('after creation the node is selected', () => {
     });
   }
 
-  test('+ Enter and click on the palette item select the new node', async ({ page }) => {
+  test('Enter and click on the palette item select the new node', async ({ page }) => {
     await openEmptySheet(page);
     await paletteItem(page, 'service').focus();
     await page.keyboard.press('Enter');
@@ -71,7 +71,7 @@ test.describe('after creation the node is selected', () => {
     await expect(nodes(page).last()).toHaveAttribute('data-node-type', 'cache');
   });
 
-  test('+ click on a palette item adds one node and selects it', async ({ page }) => {
+  test('click on a palette item adds one node and selects it', async ({ page }) => {
     await openEmptySheet(page);
     await paletteItem(page, 'cache').click();
     await expect(nodes(page)).toHaveCount(1);
@@ -91,7 +91,7 @@ test.describe('after creation the node is selected', () => {
     await expect(byTestId(page, 'node-count')).toHaveText('1 node');
   });
 
-  test('+ Ctrl+Z after a drop removes the node and the selection', async ({ page }) => {
+  test('Ctrl+Z after a drop removes the node and the selection', async ({ page }) => {
     await openEmptySheet(page);
     await dropNode(page, 'service', { x: 300, y: 300 });
     await expect(selected(page)).toHaveCount(1);
@@ -120,7 +120,7 @@ async function placeHighlightSheet(page: Page) {
 }
 
 test.describe('target highlight while a connection is dragged', () => {
-  test('+ target only: border = selection colour; none after leaving the node and after release; no note', async ({
+  test('only the target is marked: border = selection colour; none after leaving the node and after release; no note', async ({
     page,
   }) => {
     const { first, second, note, third } = await placeHighlightSheet(page);
@@ -163,7 +163,7 @@ test.describe('target highlight while a connection is dragged', () => {
     expect(await edgeCount(page)).toBe(0);
   });
 
-  test('+ release on the body of the target: the edge is made and no node stays highlighted', async ({
+  test('release on the body of the target: the edge is made and no node stays highlighted', async ({
     page,
   }) => {
     const { first, second } = await placeHighlightSheet(page);
@@ -199,7 +199,7 @@ test.describe('target highlight while a connection is dragged', () => {
 });
 
 test.describe('a dropped node does not cover another', () => {
-  test('+ drop 5 px from the centre of an existing node: no overlap; free drop keeps place', async ({
+  test('drop 5 px from the centre of an existing node: no overlap; free drop keeps place', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -221,7 +221,7 @@ test.describe('a dropped node does not cover another', () => {
     expect(Math.abs(contentBounds.y + contentBounds.height / 2 - (sheet.y + 150))).toBeLessThan(16);
   });
 
-  test('+ many drops on the same point never overlap pairwise', async ({ page }) => {
+  test('many drops on the same point never overlap pairwise', async ({ page }) => {
     await openEmptySheet(page);
 
     for (let i = 0; i < 4; i++) {
@@ -288,7 +288,7 @@ test.describe('exact duplicate edge', () => {
     await expect(edges(page)).toHaveCount(3);
   });
 
-  test('+ retyping to a twin is applied and noticed', async ({ page }) => {
+  test('retyping to a twin is applied and noticed', async ({ page }) => {
     await openEmptySheet(page);
     const first = await place(page, { type: 'client', name: 'Client', x: 100, y: 100 });
     const second = await place(page, { type: 'service', name: 'Service', x: 600, y: 100 });

@@ -165,7 +165,7 @@ function randomTexts(count: number): string[] {
   ];
 }
 
-describe('random texts against the patterns of 42eb96c', () => {
+describe('random texts against the former patterns', () => {
   const texts = randomTexts(2000);
 
   it('the sample holds what it is meant to hold', () => {

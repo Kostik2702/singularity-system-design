@@ -345,7 +345,7 @@ describe('the window is closed', () => {
   );
 });
 
-describe('the journal of the storage; taken by this very file on b91385b', () => {
+describe('the journal of the storage is the recorded one', () => {
   const renameLog = (file: string) => [
     `readBytes ${file}`,
     'readText project.json',

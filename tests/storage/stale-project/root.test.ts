@@ -159,7 +159,7 @@ function counts(list: string[]) {
 const MADE = 'made by the action';
 const TOUCHED_ENTRY_X = { ...ENTRY_X, updatedAt: HOLIDAY };
 
-/** The six actions of the ticket and the entries they leave. */
+/** The six actions and the entries they leave. */
 const SIX: [string, WindowAct, object[]][] = [
   [
     'creates a schema',

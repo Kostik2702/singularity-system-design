@@ -146,7 +146,7 @@ test('no sheet elements in the contracts view (PERF500-C), the sheet returns aft
   expect(await sheetCount(page)).toBeGreaterThan(1000);
 });
 
-test('≤ 2500 DOM elements on a list of 50 contracts (variant B)', async ({ page }) => {
+test('≤ 2500 DOM elements on a list of 50 contracts', async ({ page }) => {
   test.setTimeout(120_000);
   const placed = await placeList50(page);
 

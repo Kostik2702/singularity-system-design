@@ -46,7 +46,7 @@ test.describe('leaving while the name is written on blur', () => {
   }
 
   for (const delay of [100, 300]) {
-    test(`(create): "+", type, click another schema: the schema is created, then the clicked one opens (${delay} ms)`, async ({
+    test(`create: "+", type, click another schema: the schema is created, then the clicked one opens (${delay} ms)`, async ({
       page,
     }) => {
       await start(page);
@@ -64,7 +64,7 @@ test.describe('leaving while the name is written on blur', () => {
       await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
     });
 
-    test(`(create): "+", type, "Back to projects": the schema is created, then the projects screen (${delay} ms)`, async ({
+    test(`create: "+", type, "Back to projects": the schema is created, then the projects screen (${delay} ms)`, async ({
       page,
     }) => {
       await start(page);
@@ -77,7 +77,7 @@ test.describe('leaving while the name is written on blur', () => {
       await expect(schemaItems(page)).toHaveText([FIRST, 'Уход']);
     });
 
-    test(`(rename): a new name, click another schema: the name is written, then that schema opens (${delay} ms)`, async ({
+    test(`rename: a new name, click another schema: the name is written, then that schema opens (${delay} ms)`, async ({
       page,
     }) => {
       await start(page);
@@ -93,7 +93,7 @@ test.describe('leaving while the name is written on blur', () => {
       await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ новое']);
     });
 
-    test(`(rename): a new name, "Back to projects": the name is written, then the projects screen (${delay} ms)`, async ({
+    test(`rename: a new name, "Back to projects": the name is written, then the projects screen (${delay} ms)`, async ({
       page,
     }) => {
       await start(page);
@@ -107,7 +107,7 @@ test.describe('leaving while the name is written on blur', () => {
     });
   }
 
-  test('(create, failed write): click on another schema is not done: field with text, error, old schema open', async ({
+  test('create, failed write: click on another schema is not done: field with text, error, old schema open', async ({
     page,
   }) => {
     await start(page);
@@ -130,7 +130,7 @@ test.describe('leaving while the name is written on blur', () => {
     await expect(item(page, FIRST)).toHaveAttribute('data-active', 'false');
   });
 
-  test('(rename, failed write): "Back to projects" is not done: field with text, error, schema screen', async ({
+  test('rename, failed write: "Back to projects" is not done: field with text, error, schema screen', async ({
     page,
   }) => {
     await start(page);
@@ -147,7 +147,7 @@ test.describe('leaving while the name is written on blur', () => {
     await expect(projectRow(page)).toHaveCount(0);
   });
 
-  test('(create, failed write): "Back to projects" is not done: field with text, error, schema screen', async ({
+  test('create, failed write: "Back to projects" is not done: field with text, error, schema screen', async ({
     page,
   }) => {
     await start(page);

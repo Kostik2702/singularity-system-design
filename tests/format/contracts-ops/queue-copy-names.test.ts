@@ -484,15 +484,17 @@ describe('a queue with 200 messages', () => {
 });
 
 describe('unusual names and empty suffixes', () => {
-  it.each(['constructor', '__proto__', 'toString', 'prototype', 'ЗаказКопия', 'x'.repeat(10_000)])(
-    'name %#',
-    (name) => {
-      const one = dup(file({ e1: [message('o', name)] }));
-      const two = dup(one.doc);
+  it.each([
+    ...['constructor', '__proto__', 'toString', 'prototype', 'ЗаказКопия'].map(
+      (name) => [`"${name}"`, name] as const,
+    ),
+    ['of 10 000 characters', 'x'.repeat(10_000)] as const,
+  ])('a name %s', (_, name) => {
+    const one = dup(file({ e1: [message('o', name)] }));
+    const two = dup(one.doc);
 
-      expect([one.copy['name'], two.copy['name']]).toEqual([`${name}Copy`, `${name}Copy2`]);
-    },
-  );
+    expect([one.copy['name'], two.copy['name']]).toEqual([`${name}Copy`, `${name}Copy2`]);
+  });
 
   it('an empty name suffix: the duplicate does not merge with the original', () => {
     const one = dup(

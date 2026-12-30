@@ -1,4 +1,4 @@
-// Exploratory run of queue message editing by keyboard and top-bar buttons: a lost draft, extra history steps, focus
+// Queue message editing by keyboard and top-bar buttons: a lost draft, extra history steps, focus
 // after a merge. Messages merge only when a field is left (docs/contracts/requirements.md).
 import { expect, test } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';

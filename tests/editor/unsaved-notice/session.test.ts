@@ -412,7 +412,7 @@ describe('a save that passes leaves another notice', () => {
   });
 });
 
-describe('the storage is touched as before the change', () => {
+describe('the calls of the storage are the recorded ones', () => {
   it('refusal at the way out, a refused repeat, a save that passes, one more edit', async () => {
     const world = await refused();
 

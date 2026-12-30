@@ -42,7 +42,7 @@ import {
 afterEach(() => vi.useRealTimers());
 
 async function expectAutosaveOnNextEdit(world: World) {
-  // The lead's decision: autosave waits for the next edit
+  // Autosave waits for the next edit
   world.adapter.writes.length = 0;
   await advanceTime(AUTOSAVE_DELAY_MS * 5);
   await calm();

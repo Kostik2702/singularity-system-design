@@ -67,7 +67,7 @@ describe('Canvas test contract', () => {
     expect(screen.getByTestId('canvas').getAttribute('aria-label')).toBe('Diagram sheet');
   });
 
-  describe('look of a node (mockup, section 5)', () => {
+  describe('look of a node', () => {
     const classes = (id: string) => nodeElement(id).className.split(/\s+/);
 
     it('draws a node with radius 8 and its type key in 11px mono, in the colour of hints', () => {

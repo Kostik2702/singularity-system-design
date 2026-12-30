@@ -196,7 +196,7 @@ async function openTokenEdge(page: Page): Promise<void> {
   await clickEdge(page, 'e_web_api');
 }
 
-test('path 1: Web App → API, POST /oauth/token with 200/400/401 responses, saving', async ({
+test('HTTP: Web App → API, POST /oauth/token with 200/400/401 responses, saving', async ({
   page,
 }) => {
   const contractsPath = await createTokenContract(page);
@@ -234,7 +234,7 @@ function expectTokenResponses(responses: UnknownRecord[]): void {
   );
 }
 
-test('path 1: after restart the contract is in place in the list row', async ({ page }) => {
+test('HTTP: after restart the contract is in place in the list row', async ({ page }) => {
   await openTokenEdge(page);
   await expect(byTestId(page, 'contracts-entry')).toHaveText(/Контракты\s*\(?1\)?$/);
 
@@ -257,7 +257,7 @@ async function openTokenDetail(page: Page): Promise<Locator> {
   return page.getByRole('article');
 }
 
-test('path 1: after restart the detail shows codes under their headings, the neighbour edge is empty', async ({
+test('HTTP: after restart the detail shows codes under their headings, the neighbour edge is empty', async ({
   page,
 }) => {
   const article = await openTokenDetail(page);
@@ -308,7 +308,7 @@ async function exportTokenSpec(page: Page): Promise<TokenSpec> {
   return { markdown, contracts, edge };
 }
 
-test('path 1: Markdown export has a "Contracts" section after "Connections", with this contract', async ({
+test('HTTP: Markdown export has a "Contracts" section after "Connections", with this contract', async ({
   page,
 }) => {
   const { markdown, contracts, edge } = await exportTokenSpec(page);
@@ -329,7 +329,7 @@ test('path 1: Markdown export has a "Contracts" section after "Connections", wit
   ).toBe('');
 });
 
-test('path 1: Markdown export: the field table, error codes and the response example', async ({
+test('HTTP: Markdown export: the field table, error codes and the response example', async ({
   page,
 }) => {
   const { edge } = await exportTokenSpec(page);
@@ -455,7 +455,7 @@ async function joinFromInventory(page: Page): Promise<void> {
   await fillMessage(page, { channel: 'orders', name: 'OrderCreated' });
 }
 
-test('path 2: a participant publishes and reads through a queue', async ({ page }) => {
+test('queue: a participant publishes and reads through a queue', async ({ page }) => {
   await openQueueEdge(page);
   await newMessage(page);
   await expect(radio(page, PUBLISH_EDGE)).toBeChecked();
@@ -471,7 +471,7 @@ test('path 2: a participant publishes and reads through a queue', async ({ page 
   await expect(reads).not.toContainText('OrderCreated');
 });
 
-test('path 2: a reader takes a message from the queue messages', async ({ page }) => {
+test('queue: a reader takes a message from the queue messages', async ({ page }) => {
   await openQueueEdge(page);
   await newMessage(page);
   await fillOrderCreated(page);
@@ -489,7 +489,7 @@ test('path 2: a reader takes a message from the queue messages', async ({ page }
   await expect(contractsView(page)).not.toContainText('PaymentFailed');
 });
 
-test("path 2: description of a shared message: the reader's fields show at the publisher", async ({
+test("queue: description of a shared message: the reader's fields show at the publisher", async ({
   page,
 }) => {
   await buildSharedMessage(page);
@@ -504,7 +504,7 @@ test("path 2: description of a shared message: the reader's fields show at the p
   await expect(art).toContainText('total');
 });
 
-test('path 2: an empty message with the same channel and name is joined', async ({ page }) => {
+test('queue: an empty message with the same channel and name is joined', async ({ page }) => {
   await buildSharedMessage(page);
   await toEdge(page, 'e_iq');
   await newMessage(page);
@@ -531,7 +531,7 @@ function orderCreatedOn(contractsFile: ContractsFile, edgeId: string): UnknownRe
   return contractsFile.edges[edgeId]!.find((schemaEdge) => schemaEdge.name === 'OrderCreated')!;
 }
 
-test('path 2: saving: OrderCreated on three edges, arrows and the neighbour message in the file', async ({
+test('queue: saving: OrderCreated on three edges, arrows and the neighbour message in the file', async ({
   page,
 }) => {
   const contractsFile = await saveThreeParticipants(page);
@@ -576,7 +576,7 @@ async function exportQueueSpec(page: Page): Promise<QueueSpec> {
   return { markdown, contracts, queue };
 }
 
-test('path 2: the spec describes the message once, in the queue subsection', async ({ page }) => {
+test('queue: the spec describes the message once, in the queue subsection', async ({ page }) => {
   const { contracts, queue } = await exportQueueSpec(page);
 
   expect(contracts, 'the "Contracts" section').not.toBe('');
@@ -598,7 +598,7 @@ function expectParticipants(created: string): void {
   expect(readLine).not.toContain('Order Service');
 }
 
-test('path 2: spec: one field table, the edge subsection links to the description', async ({
+test('queue: spec: one field table, the edge subsection links to the description', async ({
   page,
 }) => {
   const { markdown, contracts, queue } = await exportQueueSpec(page);
@@ -703,7 +703,7 @@ function chainRow(page: Page, address: string): Locator {
 
 const CHAIN_NAME = 'Контракты Order Service ⇄ Billing через Orders Queue';
 
-test('path 3: chain Order Service ⇄ Billing via Orders Queue: only shared messages', async ({
+test('chain: chain Order Service ⇄ Billing via Orders Queue: only shared messages', async ({
   page,
 }) => {
   const entry = await selectChain(page);
@@ -729,7 +729,7 @@ function stepX(row: Locator, kind: 'publish' | 'read'): Promise<number> {
   return centerX(row.locator(`[data-step="${kind}"]`));
 }
 
-test('path 3: direction by participant names: steps on their own side of the queue', async ({
+test('chain: direction by participant names: steps on their own side of the queue', async ({
   page,
 }) => {
   await openChain(page);
@@ -760,7 +760,7 @@ async function selectedEdgeIds(selected: Locator): Promise<(string | null)[]> {
   return ids.sort();
 }
 
-test('path 3: "Back to schema": both edges of the chain are selected and only them', async ({
+test('chain: "Back to schema": both edges of the chain are selected and only them', async ({
   page,
 }) => {
   const entry = await openChain(page);
@@ -777,7 +777,7 @@ test('path 3: "Back to schema": both edges of the chain are selected and only th
   await expect(entry).toHaveAccessibleName(CHAIN_NAME);
 });
 
-test('path 3: from the chain detail to the edge', async ({ page }) => {
+test('chain: from the chain detail to the edge', async ({ page }) => {
   const entry = await openChain(page);
 
   await page.getByRole('button', { name: 'К схеме' }).click();

@@ -276,9 +276,7 @@ test.describe('data fields', () => {
 });
 
 test.describe('HTTP', () => {
-  test("owner's example: POST /oauth/token, responses 200, 400, 401: row and detail", async ({
-    page,
-  }) => {
+  test('POST /oauth/token, responses 200, 400, 401: row and detail', async ({ page }) => {
     const { contractsPath, edge } = await openNew(page, 'http');
 
     await editor(page).getByRole('combobox', { name: 'Method' }).click();

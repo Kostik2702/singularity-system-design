@@ -83,7 +83,9 @@ for (const [language, [locale, chainName, mark, single]] of Object.entries(LANGU
       });
     }
 
-    test('one edge while blocked: no regression', async ({ page }) => {
+    test('one edge while blocked: the name and the title carry the mark, the pill shows "!"', async ({
+      page,
+    }) => {
       await blockViaSingle(page, BAD[0]![1]);
       await clickEdge(page, 'e_oq');
       const entry = byTestId(page, 'contracts-entry');

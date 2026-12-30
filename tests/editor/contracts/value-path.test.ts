@@ -359,7 +359,7 @@ describe('setContractValue by a right path works as before', () => {
     expectRefused(storeWith(form), command, 'invalid_path');
   });
 
-  it('a key broken before the fix is cleared, and the contract reads again', () => {
+  it('a key already broken in the file is cleared, and the contract reads again', () => {
     const store = storeWith('http', { title: 'T', query: { name: 'x' } });
 
     expect(reads(store)).toBe(false);

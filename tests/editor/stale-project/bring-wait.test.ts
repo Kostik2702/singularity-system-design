@@ -656,7 +656,7 @@ describe('the return hangs and the next thing is chosen during the choice of Y',
   };
 });
 
-describe('beyond the scenarios: nothing is lost silently, nobody is locked in', () => {
+describe('nothing is lost silently, nobody is locked in', () => {
   it.each(WAYS)('%s: two refusals in a row, then "Save", then the same way', async (way) => {
     const stage = await lost();
     const old = stage.open();

@@ -153,11 +153,11 @@ describe('the contracts of a schema that another writer deleted or moved', () =>
     (await names(storage)).filter((name) => name.endsWith('.bak.json'));
 
   it.each([
-    ['nothing', null, 0],
-    ['its own file', 'own', 0],
-    ['a file that is not JSON', '{', 1],
-    ['the file of no schema of the project', textOf(docOf('sch_gone')), 1],
-  ])('ours moved, %s there: written, %#', async (_, there, count) => {
+    ['nothing there: written, no copy', null, 0],
+    ['its own file there: written, no copy', 'own', 0],
+    ['a file that is not JSON there: written, one copy', '{', 1],
+    ['the file of no schema of the project there: written, one copy', textOf(docOf('sch_gone')), 1],
+  ])('ours moved, %s', async (_, there, count) => {
     const made = await moved(null);
     const { storage, project, schema, target, base } = made;
 

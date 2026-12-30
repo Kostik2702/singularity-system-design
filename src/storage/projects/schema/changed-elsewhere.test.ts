@@ -312,16 +312,20 @@ describe('a schema that another writer deleted, moved or gave the name of', () =
   const third = JSON.stringify({ id: 'sch_third', schemaId: 'sch_third' });
 
   it.each<[string, Record<string, string>, string]>([
-    ['its own file', {}, 'x.json'],
-    ['the file of a third schema', { 'x.json': third }, 'x-2.json'],
-    ['a file that does not say whose it is', { 'x.json': '{' }, 'x-2.json'],
+    ['its own file: saved into x.json', {}, 'x.json'],
+    ['the file of a third schema: saved into x-2.json', { 'x.json': third }, 'x-2.json'],
+    ['a file that does not say whose it is: saved into x-2.json', { 'x.json': '{' }, 'x-2.json'],
     [
-      'a foreign contracts file under the next name',
+      'a foreign contracts file under the next name: saved into x-3.json',
       { 'x.json': third, 'x-2.contracts.json': third },
       'x-3.json',
     ],
-    ['a foreign file under the next name', { 'x.json': third, 'x-2.json': third }, 'x-3.json'],
-  ])('gone, with %s: saved into %#', async (_, put, name) => {
+    [
+      'a foreign file under the next name: saved into x-3.json',
+      { 'x.json': third, 'x-2.json': third },
+      'x-3.json',
+    ],
+  ])('gone, with %s', async (_, put, name) => {
     const { storage, project, schemaX } = await gone(put);
 
     unwrap(await saveSchema({ adapter: storage, project }, schemaX, clockAt(FOURTH_DAY)));

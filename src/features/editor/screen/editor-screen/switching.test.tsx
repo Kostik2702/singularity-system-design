@@ -27,7 +27,7 @@ beforeEach(forgetScreen);
 
 afterEach(cleanup);
 
-describe('EditorScreen: switching schemas (decision 1)', () => {
+describe('EditorScreen: switching schemas', () => {
   it('flushes the old schema before it reads the next one', async () => {
     const { storage, project, user } = await open(['Alpha', 'Beta'], { isAutosaveOn: true });
 
@@ -90,7 +90,7 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
   });
 });
 
-describe('EditorScreen: leaving (decision 2)', () => {
+describe('EditorScreen: leaving', () => {
   it('saves before it goes back to the projects', async () => {
     const { storage, project, user, onBack } = await open(['Alpha'], { isAutosaveOn: false });
 

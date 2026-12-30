@@ -506,7 +506,7 @@ describe('a reversal: the contracts are written, their record is not', () => {
   });
 });
 
-describe('beyond the scenarios: the close waits for a write', () => {
+describe('the close waits for a write', () => {
   it('"Saving…", the long write and "Keep waiting", then the refusal of the contracts', async () => {
     const room = await open();
 

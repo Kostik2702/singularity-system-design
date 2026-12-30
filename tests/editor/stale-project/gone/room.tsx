@@ -51,7 +51,7 @@ export const REMOVED: Record<Language, string> = {
   en: 'It is no longer in the project: the diagram was removed outside this window.',
   uk: 'Її більше немає в проєкті: схему прибрали поза цим вікном.',
 };
-/** The two messages of the second part of the ticket, by a piece of each: neither is expected in these suites. */
+/** Two later messages of the window, by a piece of each: neither is expected in these suites. */
 const LATER = /Схема сохранена отдельно|исчезнет, если уйти без сохранения/;
 
 export interface Options {

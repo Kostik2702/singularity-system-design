@@ -133,8 +133,11 @@ test.describe('another button performs one action', () => {
     await expect(row(page, 'C')).toBeFocused();
   });
 
-  for (const name of [/^Back to list$/, /Web App → Auth Service/]) {
-    test(`${name.source}: the list, the detail is not opened again`, async ({ page }) => {
+  for (const [label, name] of [
+    ['Back to list', /^Back to list$/],
+    ['Web App → Auth Service', /Web App → Auth Service/],
+  ] as const) {
+    test(`"${label}": the list, the detail is not opened again`, async ({ page }) => {
       await openDetail(page, 'B');
       await page.getByRole('button', { name }).first().focus();
       await hold(page);

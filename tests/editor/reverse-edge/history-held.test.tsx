@@ -692,7 +692,7 @@ describe('nothing to wait for', () => {
 
   // All attributes but the shared ones (type, data-*, the classes of IconButton), recorded before the hold existed. One
   // thing differs since: without a step a button is `aria-disabled`, not `disabled`, and dimmed by it.
-  it('the attributes of both buttons in both views are those of the base e19b34f', async () => {
+  it('the attributes of both buttons in both views are the recorded ones', async () => {
     const seen = () =>
       [undo(), redo()].map((element) => {
         const own = element

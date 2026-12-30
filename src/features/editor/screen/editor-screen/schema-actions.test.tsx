@@ -333,7 +333,7 @@ describe('EditorScreen: autosave switch', () => {
   });
 });
 
-describe('EditorScreen: shortcuts (decision 5)', () => {
+describe('EditorScreen: shortcuts', () => {
   const key = (init: KeyboardEventInit, target: Element = document.body) =>
     fireEvent.keyDown(target, init);
 

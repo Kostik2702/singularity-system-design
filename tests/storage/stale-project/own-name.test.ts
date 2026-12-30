@@ -332,10 +332,10 @@ describe('one more write of the list gives X no file of another', () => {
   }
 
   it.each<[string, TroubleCase]>([
-    ['merge marks', { content: MARKS, trouble: 'list', act: 'saves' }],
-    ['a third schema', { content: THIRD, trouble: 'readBytes', act: 'saves' }],
-    ['a third schema', { content: THIRD, trouble: 'readBytes', act: 'deletes' }],
-  ])('x-2.json has %s: %#', async (_label, { content, trouble, act }) => {
+    ['merge marks: one saves', { content: MARKS, trouble: 'list', act: 'saves' }],
+    ['a third schema: one saves', { content: THIRD, trouble: 'readBytes', act: 'saves' }],
+    ['a third schema: one deletes', { content: THIRD, trouble: 'readBytes', act: 'deletes' }],
+  ])('x-2.json has %s', async (_label, { content, trouble, act }) => {
     const world = await memoryWorld();
     const one = await world.open();
 

@@ -488,7 +488,7 @@ function known(raw: Record<string, unknown>) {
 }
 
 describe('D / FL: describeContract', () => {
-  it('Gherkin: HTTP POST /oauth/token with 401, 200, 400 given out of order', () => {
+  it('HTTP POST /oauth/token with 401, 200, 400 given out of order', () => {
     const description = describeContract(
       known({
         id: 'c',

@@ -223,9 +223,7 @@ test.describe('Shift+click and multiple selection', () => {
     await expect(first).toHaveAttribute('data-selected', 'true');
   });
 
-  test('Shift+press on a node and drag makes a selection box (as on BASE), the node stays', async ({
-    page,
-  }) => {
+  test('Shift+press on a node and drag makes a selection box, the node stays', async ({ page }) => {
     const { first, second } = await threeNodes(page);
 
     await selectNode(page, first);

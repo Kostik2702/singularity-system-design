@@ -309,7 +309,7 @@ test.describe('the draft is not lost', () => {
     expect(description(contractsFile, 'e_qb')).toBe('Order');
   });
 
-  test('group 2, Ctrl+S while typing a description: shared content on both edges, nothing lost', async ({
+  test('a message of two connections, Ctrl+S while typing a description: shared content on both edges, nothing lost', async ({
     page,
   }) => {
     const contractsPath = await openFirst(page, SHARED2, 'e_oq');

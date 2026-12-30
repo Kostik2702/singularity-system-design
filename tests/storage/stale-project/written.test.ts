@@ -293,7 +293,7 @@ it('what one operation noticed is nothing to another one', async () => {
   expect(again).not.toHaveProperty('isRepeated');
 });
 
-describe('the calls, in their order (taken before the change)', () => {
+describe('the calls, in their order', () => {
   const PLAIN = [
     `readText ${MANIFEST}`,
     `readBytes ${SCHEMA_X.file}`,

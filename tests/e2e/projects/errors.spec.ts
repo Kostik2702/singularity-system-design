@@ -100,7 +100,7 @@ async function open(page: Page, entries: Seed, theme: ThemeChoice = 'dark'): Pro
   await expect(page.getByRole('heading', { name: 'Проекты', exact: true })).toBeVisible();
 }
 
-test.describe('criterion: a write failure shows a sentence, the step and the path at the end', () => {
+test.describe('a write failure shows a sentence, the step and the path at the end', () => {
   test('creating and renaming a schema when the write fails', async ({ page }) => {
     await open(page, { '/projects/w1/project.json': manifest('Рабочий') });
     await rows(page).filter({ hasText: 'Рабочий' }).click();
@@ -168,7 +168,7 @@ test.describe('criterion: a write failure shows a sentence, the step and the pat
   });
 });
 
-test.describe('criterion: the projects folder is unavailable', () => {
+test.describe('the projects folder is unavailable', () => {
   test('/projects is a file: the text with the step is next to "Change folder", without the word "file"', async ({
     page,
   }) => {
@@ -274,7 +274,7 @@ async function contrastOf(locator: Locator): Promise<number> {
   });
 }
 
-test.describe('criteria: rows of broken projects', () => {
+test.describe('rows of broken projects', () => {
   test('three reasons by error code, not "damaged" for io; control: a healthy row', async ({
     page,
   }) => {

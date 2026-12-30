@@ -294,7 +294,7 @@ async function expectLeftWindow(language: keyof typeof LEFT, file: string) {
   const text = await screen.findByTestId('left-unsaved-dialog');
   const dialog = text.closest<HTMLElement>('[role=dialog]')!;
 
-  // The reason and the button first: on the version before the change they already hold
+  // The reason and the button first: they hold whether or not the rest of the text is right
   expect(within(dialog).getByRole('alert').textContent).toBe(`${want.reason}${DIR}/${file}`);
   expect(within(dialog).getByRole('button', { name: want.done })).toBeTruthy();
   expect(within(dialog).getByRole('heading').textContent).toBe(want.title);

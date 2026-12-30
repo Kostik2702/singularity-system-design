@@ -330,7 +330,7 @@ test.describe('shared message content', () => {
 });
 
 test.describe('group rename', () => {
-  test('group 2: leaving the field asks; "Rename" changes the name on both edges', async ({
+  test('a message of two connections: leaving the field asks; "Rename" changes the name on both edges', async ({
     page,
   }) => {
     const contractsPath = await openEdge(page, SHARED, 'e_qb');
@@ -353,7 +353,9 @@ test.describe('group rename', () => {
     expect(contractsFile.edges.e_oq![0]!.name).toBe('OrderPlaced');
   });
 
-  test('group 2: "Revert" restores the name, the file does not change', async ({ page }) => {
+  test('a message of two connections: "Revert" restores the name, the file does not change', async ({
+    page,
+  }) => {
     const contractsPath = await openEdge(page, SHARED, 'e_qb');
 
     await open(page, 0);
@@ -424,7 +426,7 @@ test.describe('role change and duplicate', () => {
 });
 
 test.describe('a draft without blur, Ctrl+S', () => {
-  test('group 1: Ctrl+S commits the typed name, the entry is in the file, the field stays focused', async ({
+  test('a message of one connection: Ctrl+S commits the typed name, the entry is in the file, the field stays focused', async ({
     page,
   }) => {
     const contractsPath = await openEdge(page, SHARED, 'e_iq');

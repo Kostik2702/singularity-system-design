@@ -43,7 +43,7 @@ function storedContracts(page: Page) {
 }
 
 // The drafts are flushed at every beforeunload, so the second draft has to be counted too.
-test('a message name draft (group 1) typed twice: the second beforeunload takes the second draft into account', async ({
+test('a draft of the name of a message of one connection, typed twice: the second beforeunload takes the second draft into account', async ({
   page,
 }) => {
   await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });

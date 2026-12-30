@@ -126,7 +126,7 @@ const CASES: [string, string, string | undefined][] = [
   ['edge toString + node hasOwnProperty', 'toString', 'hasOwnProperty'],
 ];
 
-describe('№5: link ids named like Object.prototype members (not reserved) survive the reversal on the real disk', () => {
+describe('link ids named like Object.prototype members (not reserved) survive the reversal on the real disk', () => {
   for (const [label, edge, node] of CASES) {
     const renamed = createRenaming(edge, { node });
     const nodeId = node ?? 'orders';
@@ -245,7 +245,7 @@ describe('№5: link ids named like Object.prototype members (not reserved) surv
   });
 });
 
-describe('№5: reserved ids are refused — a command with one changes nothing, a file with one is not opened', () => {
+describe('reserved ids are refused — a command with one changes nothing, a file with one is not opened', () => {
   for (const id of RESERVED) {
     it(`reverseEdge "${id}" on an open session: refused, file bytes and flags unchanged, prototype clean`, async () => {
       const world = await createWorld();

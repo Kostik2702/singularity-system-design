@@ -198,7 +198,7 @@ describe('a repeated contract id does not send an edit into another message', ()
     ]
   >([
     [
-      '1',
+      'the edited record is the first of two with one id on its edge',
       {
         edges: {
           e1: [message({ id: 'm2', name: 'Order', content: 'B' })],
@@ -213,7 +213,7 @@ describe('a repeated contract id does not send an edit into another message', ()
       },
     ],
     [
-      '2',
+      'the copy is a repeat of an id on the other edge',
       {
         edges: {
           e1: [
@@ -228,7 +228,7 @@ describe('a repeated contract id does not send an edit into another message', ()
       },
     ],
     [
-      '3',
+      'the edited record is an HTTP one, the first of its id',
       {
         edges: {
           e1: [
@@ -243,7 +243,7 @@ describe('a repeated contract id does not send an edit into another message', ()
       },
     ],
     [
-      '4',
+      'the copy repeats the id of a record of a newer form',
       {
         edges: {
           e1: [other('m1', 'future'), message({ id: 'm1', name: 'Order', content: 'B' })],
@@ -255,7 +255,7 @@ describe('a repeated contract id does not send an edit into another message', ()
       },
     ],
     [
-      '5',
+      'the copy is the third record of its edge',
       {
         edges: {
           e1: [
@@ -271,7 +271,7 @@ describe('a repeated contract id does not send an edit into another message', ()
       },
     ],
     [
-      '6',
+      'broken entries lie before the repeated id',
       {
         edges: {
           e1: [
@@ -288,7 +288,7 @@ describe('a repeated contract id does not send an edit into another message', ()
       },
     ],
     [
-      '7',
+      'a repeated id on each edge, the edit is of a third record',
       {
         edges: {
           e1: [
@@ -306,7 +306,7 @@ describe('a repeated contract id does not send an edit into another message', ()
         expected: ['e1[1]', 'e2[1]', 'e2[2]'],
       },
     ],
-  ])('row %s', (_label, { edges, edgeId, contractId, expected }) => {
+  ])('%s', (_label, { edges, edgeId, contractId, expected }) => {
     const doc = docOf(edges);
     const next = run(doc, (draft) =>
       setContractValue(draft, graph, { edgeId, contractId, path: ['description'], value: 'new' }),

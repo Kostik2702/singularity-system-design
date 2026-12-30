@@ -16,7 +16,7 @@ const NO_NAME = undefined;
 
 enablePatches();
 
-describe('a message of a queue without a name is edited on its own (owner decision)', () => {
+describe('a message of a queue without a name is edited on its own', () => {
   const setNameless = (
     {
       path,

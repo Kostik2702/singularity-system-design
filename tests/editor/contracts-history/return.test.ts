@@ -585,7 +585,7 @@ describe('an undo/redo in ready brings an edge back with the index of the contra
     return store;
   }
 
-  it('stale 5, the file holds 2 → after undo in ready the index is 2; positions equal those with a right index', () => {
+  it('the schema says 5, the file holds 2: after undo in ready the index is 2; positions equal those with a right index', () => {
     const stale = run(5);
     const right = run(2);
     const doc = readyDoc(stale);
@@ -605,14 +605,14 @@ describe('an undo/redo in ready brings an edge back with the index of the contra
     expect(positionOf(stale)).toEqual(positionOf(right));
   });
 
-  it('stale 9 (review probe), the file holds 2 -> 2', () => {
+  it('the schema says 9, the file holds 2: the index is 2', () => {
     const store = run(9);
 
     store.getState().undo();
     expect(countOf(store.getState().schema, 'web')).toBe(2);
   });
 
-  it('stale 3, the file holds none for web -> no contractCount after undo', () => {
+  it('the schema says 3, the file holds none for web: no contractCount after undo', () => {
     const doc = createDoc();
 
     delete (doc.edges as Record<string, unknown>).web;

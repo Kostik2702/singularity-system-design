@@ -81,7 +81,7 @@ async function deleteByKeyboard(page: Page, name: string): Promise<void> {
 }
 
 test.describe('schema name field', () => {
-  test('(+): "+", "Платежи", a click on the canvas creates and opens the schema; after reload it is there once', async ({
+  test('"+", "Платежи", a click on the canvas creates and opens the schema; after reload it is there once', async ({
     page,
   }) => {
     await start(page);
@@ -96,7 +96,7 @@ test.describe('schema name field', () => {
     await expect(item(page, 'Платежи')).toHaveCount(1);
   });
 
-  test('(+): rename to "Через клик мимо", click elsewhere: the name is in the list and title block, also after reload', async ({
+  test('rename to "Через клик мимо", click elsewhere: the name is in the list and title block, also after reload', async ({
     page,
   }) => {
     await start(page);
@@ -112,7 +112,7 @@ test.describe('schema name field', () => {
     await expect(item(page, FIRST)).toHaveCount(0);
   });
 
-  test('(−): Esc creates and changes nothing, no error', async ({ page }) => {
+  test('Esc creates and changes nothing, no error', async ({ page }) => {
     await start(page);
     await byTestId(page, 'create-schema').click();
     await field(page).fill('Платежи');
@@ -127,7 +127,7 @@ test.describe('schema name field', () => {
     await expectOnlyFirst(page);
   });
 
-  test('(−): an empty field and a click elsewhere create and change nothing, no error', async ({
+  test('an empty field and a click elsewhere create and change nothing, no error', async ({
     page,
   }) => {
     await start(page);
@@ -169,7 +169,7 @@ test.describe('schema name field', () => {
     });
   }
 
-  test('(create): a failed write keeps the text in the field, the error above the sheet; Enter again creates', async ({
+  test('create: a failed write keeps the text in the field, the error above the sheet; Enter again creates', async ({
     page,
   }) => {
     await start(page);
@@ -192,7 +192,7 @@ test.describe('schema name field', () => {
     await expect(item(page, 'Сбой')).toHaveCount(1);
   });
 
-  test('(create by click elsewhere): a failed write leaves the field with the text; Enter in it creates', async ({
+  test('create by click elsewhere: a failed write leaves the field with the text; Enter in it creates', async ({
     page,
   }) => {
     await start(page);
@@ -208,7 +208,7 @@ test.describe('schema name field', () => {
     await expect(schemaItems(page)).toHaveCount(2);
   });
 
-  test('(rename): a failed write keeps the text, an error, the old name; Enter again renames', async ({
+  test('rename: a failed write keeps the text, an error, the old name; Enter again renames', async ({
     page,
   }) => {
     await start(page);
@@ -376,7 +376,7 @@ test.describe('schema name field', () => {
     });
   }
 
-  test('(−): a failed delete keeps the row, shows an error, the focus does not move to the next row', async ({
+  test('a failed delete keeps the row, shows an error, the focus does not move to the next row', async ({
     page,
   }) => {
     await start(page);

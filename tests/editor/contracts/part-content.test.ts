@@ -506,7 +506,7 @@ describe('a message of a queue', () => {
   });
 });
 
-describe('a list broken before the fix', () => {
+describe('a list that is already broken in the file', () => {
   const broken = rawOf('http', { query: [{ id: 'q1' }] });
 
   it('takes a right part at its end', () => {

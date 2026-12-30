@@ -490,7 +490,7 @@ for (const kind of ['memory', 'disk'] as const) {
   });
 
   describe(`[${kind}] contracts left by a deleted schema read as absent`, () => {
-    it('Gherkin: a schemaId not in project.json → leftover with its ownerId; the first write copies, then replaces it', async () => {
+    it('a schemaId not in project.json → leftover with its ownerId; the first write copies, then replaces it', async () => {
       const world = await createWorld(kind);
 
       await putRaw(world, world.contractsPathA, contractsText('sch_gone'));

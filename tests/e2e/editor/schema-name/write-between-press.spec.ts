@@ -161,7 +161,7 @@ test.describe('the write ends between press and release', () => {
     await setDelay(page, 0);
   }
 
-  test('(create, delay 0, plain click): "+", type, click another schema: schema created, then that one opens', async ({
+  test('create, delay 0, plain click: "+", type, click another schema: schema created, then that one opens', async ({
     page,
   }) => {
     await startWithSecond(page);
@@ -175,7 +175,7 @@ test.describe('the write ends between press and release', () => {
     await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
   });
 
-  test('(projects, delay 0, plain click): "+", type, "Back to projects": schema created, then projects screen', async ({
+  test('projects, delay 0, plain click: "+", type, "Back to projects": schema created, then projects screen', async ({
     page,
   }) => {
     await start(page);
@@ -190,7 +190,7 @@ test.describe('the write ends between press and release', () => {
     await expect(schemaItems(page)).toHaveText([FIRST, 'Уход']);
   });
 
-  test('(held till the write ends): a click on another schema opens it after release', async ({
+  test('held till the write ends: a click on another schema opens it after release', async ({
     page,
   }) => {
     await startWithSecond(page);
@@ -205,7 +205,7 @@ test.describe('the write ends between press and release', () => {
     await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
   });
 
-  test('(held till the write ends): "Back to projects" gives the projects screen after release', async ({
+  test('held till the write ends: "Back to projects" gives the projects screen after release', async ({
     page,
   }) => {
     await start(page);
@@ -219,7 +219,7 @@ test.describe('the write ends between press and release', () => {
     await expect(byTestId(page, 'title-block')).toHaveCount(0);
   });
 
-  test('(rename, held till the write ends): a click on another schema: name written, that schema opens', async ({
+  test('rename, held till the write ends: a click on another schema: name written, that schema opens', async ({
     page,
   }) => {
     await startWithSecond(page);
@@ -236,7 +236,7 @@ test.describe('the write ends between press and release', () => {
     await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ новое']);
   });
 
-  test('(failed create, delay 0): "Back to projects" does not leave, field with text, error visible', async ({
+  test('failed create, delay 0: "Back to projects" does not leave, field with text, error visible', async ({
     page,
   }) => {
     await start(page);
@@ -251,7 +251,7 @@ test.describe('the write ends between press and release', () => {
     await expect(byTestId(page, 'title-block')).toContainText(FIRST);
   });
 
-  test('(failed create, held till the error): another schema is not opened, field with text, error visible', async ({
+  test('failed create, held till the error: another schema is not opened, field with text, error visible', async ({
     page,
   }) => {
     await startWithSecond(page);
@@ -265,7 +265,7 @@ test.describe('the write ends between press and release', () => {
     await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ']);
   });
 
-  test('(delay 0, plain click): "+", type, click on the open "Бэ": "Новая" is created, then "Бэ" opens again', async ({
+  test('delay 0, plain click: "+", type, click on the open "Бэ": "Новая" is created, then "Бэ" opens again', async ({
     page,
   }) => {
     await startWithSecond(page);
@@ -282,7 +282,7 @@ test.describe('the write ends between press and release', () => {
     await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
   });
 
-  test('(held till the write ends): a click on the open "Бэ" reopens "Бэ" after release', async ({
+  test('held till the write ends: a click on the open "Бэ" reopens "Бэ" after release', async ({
     page,
   }) => {
     await startWithSecond(page);

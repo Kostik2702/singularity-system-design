@@ -197,7 +197,7 @@ describe('what the contracts view of an edge may undo', () => {
   });
 });
 
-describe('ticket scenario: undo back to the saved state makes the contracts part clean', () => {
+describe('undo back to the saved state makes the contracts part clean', () => {
   it('saved → edit the description → undo: contracts clean, schema untouched (reference and rev)', () => {
     const { store } = loaded();
 

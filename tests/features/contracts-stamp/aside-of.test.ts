@@ -275,7 +275,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.storage.inner.readText(beta)).toBe(world.unseenContracts);
     });
 
-    it('own copy, other bytes: refused as before (regression)', async () => {
+    it('own copy, other bytes: refused', async () => {
       const world = await createWorld(kind);
       const own = `${world.schemasDir}/${world.alphaStem}.${OLD}.bak.json`;
 

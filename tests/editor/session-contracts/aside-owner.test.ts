@@ -109,7 +109,7 @@ async function says(
   await setLanguage('en');
 }
 
-// The texts of the file of this schema are not changed by the ticket: typed from the product before it
+// The texts of the file of this schema were typed by hand from the product
 const OWN: Record<Language, (path: string) => string> = {
   ru: (filePath) =>
     `Файл контрактов появился на диске после того, как контракты были прочитаны. Он сохранён рядом как ${filePath}; записаны контракты из приложения.`,

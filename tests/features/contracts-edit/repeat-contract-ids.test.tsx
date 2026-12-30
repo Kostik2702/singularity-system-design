@@ -127,13 +127,13 @@ describe('duplicate contract id', () => {
     e2: [message('m1', 'Order', { content: 'A' }), message('m1', 'Order', { content: 'B' })],
   };
 
-  it('row 1: no shared message, there is a warning', async () => {
+  it('no shared message, there is a warning', async () => {
     await open(queueStore(secondTwin), { edgeId: 'e2' });
     expect(screen.queryByText(/used on/)).toBeNull();
     expect(conflict()).toBeGreaterThan(0);
   });
 
-  it('row 2: no rename question, the name changes only in this record', async () => {
+  it('no rename question, the name changes only in this record', async () => {
     const store = queueStore(secondTwin);
     const user = await open(store, { edgeId: 'e2' });
 
@@ -142,7 +142,7 @@ describe('duplicate contract id', () => {
     expect(contents(store, 'name')).toEqual([['Order'], ['Zed', 'Order']]);
   });
 
-  it('row 3: no warning about a different description', async () => {
+  it('no warning about a different description', async () => {
     const e2 = [message('m1', 'Zed', { content: 'A' }), message('m1', 'Order', { content: 'B' })];
 
     await open(queueStore({ e1: [message('m2', 'Order', { content: 'C' })], e2 }), {
@@ -152,7 +152,7 @@ describe('duplicate contract id', () => {
     expect(conflict()).toBe(0);
   });
 
-  it('row 4: the merge is announced, there is "Undo"', async () => {
+  it('the merge is announced, there is "Undo"', async () => {
     const store = queueStore({
       e1: [message('m2', 'Order', { content: 'B' }), message('m3', 'Created', { content: 'A' })],
       e2: [message('m1', 'Paid', { content: 'A' }), message('m1', 'Order', { content: 'B' })],
@@ -168,7 +168,7 @@ describe('duplicate contract id', () => {
     ]);
   });
 
-  it('row 5, control: the question about two edges', async () => {
+  it('control: the question about two edges', async () => {
     const store = queueStore({
       e1: [message('m2', 'Order', { content: 'A' })],
       e2: [message('m1', 'Order', { content: 'A' }), message('m1', 'Paid', { content: 'B' })],
@@ -180,7 +180,7 @@ describe('duplicate contract id', () => {
     expect(contents(store, 'name')).toEqual([['Order'], ['Order', 'Paid']]);
   });
 
-  it('row 3: the name from e2 changes in the record, its duplicate and the copy', async () => {
+  it('the name from e2 changes in the record, its duplicate and the copy', async () => {
     const store = queueStore({
       e1: [message('m1', 'Order', { content: 'A' }), message('m1', 'Order', { content: 'A' })],
       e2: [message('m2', 'Order', { content: 'A' })],

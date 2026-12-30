@@ -83,6 +83,11 @@ ruleTester.run('test-text', testText as Rule.RuleModule, {
     'it("→, ↓ move the bend", f);',
     // A bracket or a dash at the start is a fault of a title only
     'new Error("(root) is missing");',
+    'it("+1e400 on line 7 is kept", f);',
+    'test.skip(isSlow, "needs a real disk");',
+    'test.skip(isSlow, "- a slow disk");',
+    'test.slow();',
+    'test.skip("is kept", async () => {});',
     'expect(a, "- a line").toBe(1);',
   ],
   invalid: [
@@ -113,5 +118,15 @@ ruleTester.run('test-text', testText as Rule.RuleModule, {
     opening('test("(rename): a write", f);'),
     opening('describe("- a state", f);'),
     opening('it(`(${key}): click`, f);'),
+    opening('it("+ a drop selects", f);'),
+    opening('it("№5: link ids", f);'),
+    russian('test.skip(isSlow, "нет диска");'),
+    russian('test.fixme(isSlow, `нет ${name}`);'),
+    russian('test.slow(isSlow, "долго");'),
+    russian('test.fail(isSlow, "падает");'),
+    russian('it.skip(isSlow, "долго");'),
+    russian('test.skip("нет диска");'),
+    russian('test.skip("черновик", async () => {});'),
+    numbered('test.skip(isSlow, "waits for SSD-1");'),
   ],
 });

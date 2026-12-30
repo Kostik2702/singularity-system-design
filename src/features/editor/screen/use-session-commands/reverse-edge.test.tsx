@@ -393,7 +393,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
   });
 });
 
-describe('tester: unmount while the contracts are read', () => {
+describe('unmount while the contracts are read', () => {
   it('busy is lifted by the end of the read, no console errors, undo works again', async () => {
     const world = await createWorld();
     const openedSession = await openSession(world);

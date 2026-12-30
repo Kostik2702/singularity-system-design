@@ -366,7 +366,7 @@ describe('a walk of two programs: after every write the list is that of project.
   });
 });
 
-describe('nothing is lost: the calls are those made before the change (taken on 176db14)', () => {
+describe('nothing is lost: the calls are the recorded ones', () => {
   const CONTRACTS_PATH_X = contractsAt(SCHEMA_X);
   const requested = (seat: Seat) => ({
     storage: seat.storage,

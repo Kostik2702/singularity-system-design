@@ -134,7 +134,7 @@ describe('lost schemas that are not open leave the list in silence', () => {
 
     await take(world, SCHEMA_X, SCHEMA_Y);
     await rename(user, nameZ, 'Новая');
-    // The entry the disk does not have goes last (as before the ticket)
+    // The entry the disk does not have goes last
     await waitFor(() => expect(listed()).toEqual(['Новая', nameV, nameX]));
     expect(active()).toBe(nameX);
     await select(user, 'Новая');

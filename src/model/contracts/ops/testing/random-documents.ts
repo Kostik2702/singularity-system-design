@@ -11,7 +11,7 @@ export interface Case {
   next(prefix: string): string;
 }
 
-// '' and '  ' are names too: a message without one belongs to no group (owner decision)
+// '' and '  ' are names too: a message without one belongs to no group
 export const NAMES = ['Created', 'Paid', 'Shipped', 'Рождён', '\u{1F600}', '', '  '];
 export const CHANNELS = [undefined, 'orders', 'billing'];
 const TYPES = ['async', 'async', 'async', 'http', 'grpc', 'data', 'generic', 'mystery'];

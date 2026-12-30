@@ -260,8 +260,8 @@ describe.each(Object.keys(SCHEMAS))('form %s: every key × "" / undefined', (for
   }
 });
 
-describe('hand table from forms/*.ts vs Zod vs the coder constants', () => {
-  // Read by me from forms/{http,websocket,grpc,async,data,generic,parts}.ts; "!" = type takes no ''
+describe('the hand table of required keys, the Zod schemas and the constants agree', () => {
+  // Read from forms/{http,websocket,grpc,async,data,generic,parts}.ts; "!" = type takes no ''
   const HAND_CONTRACT: Record<string, string[]> = {
     http: ['method', 'path'],
     websocket: ['message!'],
@@ -292,7 +292,7 @@ describe('hand table from forms/*.ts vs Zod vs the coder constants', () => {
     }
   });
 
-  it('coder REQUIRED_CONTRACT_KEYS / NON_TEXT equal the hand table', () => {
+  it('REQUIRED_CONTRACT_KEYS and the keys that take no text equal the hand table', () => {
     for (const form of Object.keys(HAND_CONTRACT)) {
       const request = [...(REQUIRED_CONTRACT_KEYS as Record<string, readonly string[]>)[form]!];
       const nonText =
@@ -308,7 +308,7 @@ describe('hand table from forms/*.ts vs Zod vs the coder constants', () => {
     }
   });
 
-  it('coder REQUIRED_PART_KEYS / NON_TEXT equal the hand table (all kinds, nothing extra)', () => {
+  it('REQUIRED_PART_KEYS and the keys that take no text equal the hand table (all kinds, nothing extra)', () => {
     expect(Object.keys(REQUIRED_PART_KEYS).sort()).toEqual(Object.keys(HAND_PART).sort());
 
     for (const kind of Object.keys(HAND_PART)) {
@@ -425,7 +425,7 @@ describe('neighbours of the rule', () => {
     );
   });
 
-  it('catalog 5: prototype names as form / as an unknown key do not crash the requirement lookup', () => {
+  it('prototype names as form / as an unknown key do not crash the requirement lookup', () => {
     for (const form of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
       const contract = { id: 'h', form, path: '/a', name: 'n' };
 

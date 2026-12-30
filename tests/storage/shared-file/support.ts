@@ -70,7 +70,7 @@ export async function put(
   }
 }
 
-/** «Shop» as the ticket describes it: broken from the start, no contracts. */
+/** «Shop»: broken from the start, no contracts. */
 export async function broken({
   kind = 'memory',
   entries = [SCHEMA_X, SCHEMA_Z, SCHEMA_Y],

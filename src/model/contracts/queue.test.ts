@@ -372,7 +372,7 @@ describe('queueMessages', () => {
     });
   });
 
-  describe('a message without a name belongs to no group (owner decision)', () => {
+  describe('a message without a name belongs to no group', () => {
     const blank = (id: string, extra: Record<string, unknown> = {}) => ({
       id,
       form: 'async',

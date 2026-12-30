@@ -131,7 +131,7 @@ test.describe('Enter held while creating a project', () => {
     await expect(row(page, 'Held-Then-Press')).toHaveCount(1);
   });
 
-  test('negative, oracle control: without a hold, going back by button shows the list after the editor in the probe', async ({
+  test('control: without a hold, going back by button shows the list after the editor in the probe', async ({
     page,
   }) => {
     await installProbe(page);

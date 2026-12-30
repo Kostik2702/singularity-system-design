@@ -655,35 +655,51 @@ describe.each(KINDS)('[%s]', (kind) => {
 
     it.each<[string, string, ContractsThereCase]>([
       [
-        'the own contracts',
+        'the own contracts there, the window has not learnt the path',
         'contracts_path_conflict',
         { there: toJsonText(contractsOf(SCHEMA_X.id, '/moved')), when: 'before' },
       ],
-      ['nothing', 'contracts_path_conflict', { there: null, when: 'before' }],
-      ['not JSON', 'contracts_path_conflict', { there: '{oops', when: 'before' }],
       [
-        'the contracts of a schema not in the project',
+        'nothing there, the window has not learnt the path',
+        'contracts_path_conflict',
+        { there: null, when: 'before' },
+      ],
+      [
+        'not JSON there, the window has not learnt the path',
+        'contracts_path_conflict',
+        { there: '{oops', when: 'before' },
+      ],
+      [
+        'the contracts of a schema not in the project there, the window has not learnt the path',
         'contracts_path_conflict',
         { there: toJsonText(contractsOf('sch_gone')), when: 'before' },
       ],
       [
-        'the contracts of Z',
+        'the contracts of Z there, the window has not learnt the path',
         'schema_mismatch',
         { there: toJsonText(contractsOf(SCHEMA_Z.id)), when: 'before' },
       ],
       [
-        'the own contracts',
+        'the own contracts there, the window has learnt the path',
         'contracts_path_conflict',
         { there: toJsonText(contractsOf(SCHEMA_X.id, '/moved')), when: 'after' },
       ],
-      ['nothing', 'contracts_path_conflict', { there: null, when: 'after' }],
-      ['not JSON', 'contracts_path_conflict', { there: '{oops', when: 'after' }],
       [
-        'the contracts of Z',
+        'nothing there, the window has learnt the path',
+        'contracts_path_conflict',
+        { there: null, when: 'after' },
+      ],
+      [
+        'not JSON there, the window has learnt the path',
+        'contracts_path_conflict',
+        { there: '{oops', when: 'after' },
+      ],
+      [
+        'the contracts of Z there, the window has learnt the path',
         'schema_mismatch',
         { there: toJsonText(contractsOf(SCHEMA_Z.id)), when: 'after' },
       ],
-    ])('%s there: %s (%#)', async (_, code, { there, when }) => {
+    ])('%s: %s', async (_, code, { there, when }) => {
       const world = await createWorld(kind);
       const one = await world.open();
 

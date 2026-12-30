@@ -61,7 +61,7 @@ describe('the store refuses a value of the wrong type', () => {
 
   // One wrong type per kind of key, on the key that carries it
   const WRONG: [string, WrongValue][] = [
-    ['text of the form (the witness of the tester)', { edgeId: 'web', path: ['path'], value: 42 }],
+    ['text of the form', { edgeId: 'web', path: ['path'], value: 42 }],
     ['text of a contract', { edgeId: 'web', path: ['title'], value: { a: 1 } }],
     ['text of a field', { edgeId: 'web', path: ['body', part, 'name'], value: 7 }],
     ['flag of a field', { edgeId: 'web', path: ['body', part, 'required'], value: 'yes' }],
@@ -261,7 +261,7 @@ describe('the contents of a list and of an object', () => {
     ['a nested block of a message <- a bad item', ['message', 'fields'], [1]],
   ];
 
-  it('the witness has at least 30 cases', () => {
+  it('the list of wrong values has at least 30 cases', () => {
     expect(BAD_KEYS.length).toBeGreaterThanOrEqual(30);
   });
 

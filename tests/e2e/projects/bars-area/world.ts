@@ -6,7 +6,7 @@ import type { SchemaListEntry } from '@tests/e2e/shared/types';
 export const DIR = '/home/user/Documents/singularity-system-design/shop';
 export const SETTINGS = '/home/user/.config/com.singularity.systemdesign/settings.json';
 export const SMALL = { width: 960, height: 600 };
-/** Everything is prepared in a window where every bar fits, before the change too. */
+/** Everything is prepared in a window where every bar fits. */
 export const ROOMY = { width: 1280, height: 1900 };
 export const WIDE = 'W'.repeat(120);
 

@@ -14,6 +14,8 @@ import {
 const TITLE_ROOTS = new Set(['it', 'test', 'describe']);
 /** Members of `it`, `test` and `describe` whose first argument is not a title. */
 const NOT_TITLED = new Set(['each', 'for', 'skipIf', 'runIf', 'extend', 'use', 'setTimeout']);
+/** Members that either declare a test with a title or switch one off with a reason. */
+const WITH_REASON = new Set(['skip', 'fixme', 'slow', 'fail']);
 
 function partsOf(node) {
   if (node.type === 'MemberExpression') {
@@ -77,6 +79,19 @@ function isExpect(callee) {
   return name === 'expect' || name === 'expect.soft' || name === 'expect.poll';
 }
 
+/** `test.skip(isSlow, 'why')` or `it.skip('why')`: a title is a text with the body of the test after it. */
+function isSwitchOff(callee, passed) {
+  const parts = partsOf(callee);
+
+  if (!TITLE_ROOTS.has(parts[0]) || !WITH_REASON.has(parts.at(-1))) {
+    return false;
+  }
+
+  const hasBody = passed.slice(1).some((node) => /FunctionExpression$/u.test(node.type));
+
+  return !hasBody || textsOf(passed[0]).length === 0;
+}
+
 /** The node of a call that is printed by a run, and whether it is a title. */
 function printedBy({ callee, arguments: passed }) {
   if (partsOf(callee).join('.') === 'Error') {
@@ -85,6 +100,10 @@ function printedBy({ callee, arguments: passed }) {
 
   if (isExpect(callee)) {
     return { node: passed[1] && messageOptionOf(passed[1]), isTitle: false };
+  }
+
+  if (isSwitchOff(callee, passed)) {
+    return { node: passed[1] ?? passed[0], isTitle: false };
   }
 
   return { node: isTitled(callee) ? passed[0] : undefined, isTitle: true };
@@ -122,7 +141,7 @@ export default {
       number:
         'No number of a task or a case and no letter for a file in a title or a message: use words.',
       opening:
-        'Start a title with a word, not with a bracket or a dash: say a condition in words; marks of a test plan are not needed.',
+        'Start a title with a word, not with a bracket, a dash, a plus or №: say a condition in words; marks of a test plan are not needed.',
     },
   },
   create(context) {

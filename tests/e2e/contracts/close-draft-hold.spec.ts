@@ -79,8 +79,8 @@ async function closeAnswering(page: Page, answer: 'stay' | 'leave'): Promise<str
   return seen;
 }
 
-test.describe('web: a draft of a group > 1 and the beforeunload question', () => {
-  test('group 2, "Stay": text and focus stay in the field, no "Rename?" question, the contracts file unchanged; Tab asks', async ({
+test.describe('web: a message name being typed and the beforeunload question', () => {
+  test('a message of two connections, "Stay": text and focus stay in the field, no "Rename?" question, the contracts file unchanged; Tab asks', async ({
     page,
   }) => {
     const contractsPath = await typed(page, { edgeId: 'e_oq', isSchemaDirty: true });
@@ -101,7 +101,7 @@ test.describe('web: a draft of a group > 1 and the beforeunload question', () =>
     await expect(nameField(page)).toHaveValue('OrderCreatedX');
   });
 
-  test('group 2, "Leave" (reload): the draft did not get into the contracts file', async ({
+  test('a message of two connections, "Leave" (reload): the draft did not get into the contracts file', async ({
     page,
   }) => {
     const contractsPath = await typed(page, { edgeId: 'e_oq', isSchemaDirty: true });
@@ -115,7 +115,7 @@ test.describe('web: a draft of a group > 1 and the beforeunload question', () =>
     ]);
   });
 
-  test('group 1, "Stay": the name is applied before the question (sheet unsaved), text in the field; Ctrl+Z undoes', async ({
+  test('a message of one connection, "Stay": the name is applied before the question (sheet unsaved), text in the field; Ctrl+Z undoes', async ({
     page,
   }) => {
     const contractsPath = await typed(page, { edgeId: 'e_iq', isSchemaDirty: false });

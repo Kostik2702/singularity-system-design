@@ -257,9 +257,13 @@ describe('the contracts and a project.json that changes by the second read', () 
   };
 
   it.each<[string, (prepared: Made) => Promise<void> | void, boolean]>([
-    ['is gone', (prepared) => prepared.storage.inner.remove(prepared.contractsPath), false],
     [
-      'goes between its read and its removal',
+      'is gone: not written',
+      (prepared) => prepared.storage.inner.remove(prepared.contractsPath),
+      false,
+    ],
+    [
+      'goes between its read and its removal: not written',
       (prepared) =>
         prepared.storage.failOn('remove', {
           match: prepared.contractsPath,
@@ -269,16 +273,16 @@ describe('the contracts and a project.json that changes by the second read', () 
       false,
     ],
     [
-      'cannot be read',
+      'cannot be read: written',
       (prepared) => prepared.storage.failOn('readBytes', { match: prepared.contractsPath }),
       true,
     ],
     [
-      'cannot be removed',
+      'cannot be removed: written',
       (prepared) => prepared.storage.failOn('remove', { match: prepared.contractsPath }),
       true,
     ],
-  ])('the path given away and the contracts file %s: written %#', async (_, also, isWritten) => {
+  ])('the path given away and the contracts file %s', async (_, also, isWritten) => {
     const prepared = await prepare();
 
     takeOver(prepared, () => also(prepared));

@@ -187,7 +187,7 @@ describe('queue', () => {
     ).toEqual(['m5']);
   });
 
-  it('Gherkin: a shared edit goes to every copy of the group, not to own keys, conflicts or other queues; undo bytes', () => {
+  it('a shared edit goes to every copy of the group, not to own keys, conflicts or other queues; undo bytes', () => {
     const doc = groupDoc();
     const { next } = run(
       setContractValue,
@@ -339,7 +339,7 @@ describe('queue', () => {
     expect(byId(result.next, 'o1', 'm5')['channel']).toBe('orders');
   });
 
-  it('Gherkin: removing one copy keeps the others unchanged', () => {
+  it('removing one copy keeps the others unchanged', () => {
     const doc = groupDoc();
     const { next } = run(
       removeContract,

@@ -251,7 +251,7 @@ describe('the same answer without the sign when X is not lost', () => {
         code: 'manifest_unreadable',
       },
     ],
-    // A refusal the loss has nothing to do with (the decision on step 1 of the plan)
+    // A refusal the loss has nothing to do with
     [
       'the entry is gone, x.json is of a newer format: contracts',
       {

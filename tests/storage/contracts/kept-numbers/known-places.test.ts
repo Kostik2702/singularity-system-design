@@ -311,7 +311,7 @@ describe('which numbers keep their characters', () => {
     ['1.0', '1'],
     ['0e999999999', '0'],
   ])('%s -> %s', (before, after) => {
-    expect(kept(before)).toBe(after); // The reference of the random check agrees with the table of the ticket
+    expect(kept(before)).toBe(after); // The reference of the random check agrees with the table of expected values
     const rowOf = (value: string) => ({ form: 'soap', id: 's', x: normalize(value) });
 
     expect(round(rowOf(before)).written).toBe(fileOf('s', { e: [rowOf(after)] }));

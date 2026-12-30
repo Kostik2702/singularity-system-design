@@ -339,7 +339,7 @@ describe('after the open schema is deleted the nearest one that is left opens', 
       ([label, seeds, open, gone, next, left]) =>
         [label, { seeds, open, gone, next, left }] as const,
     ),
-  )('%s the deletion of the open one (%#)', async (_, { seeds, open, gone, next, left }) => {
+  )('%s the deletion of the open one', async (_, { seeds, open, gone, next, left }) => {
     const { world, user } = await enter({ seeds, autosave: false });
 
     if (open.id !== seeds[0]!.id) {

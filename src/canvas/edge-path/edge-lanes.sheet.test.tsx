@@ -291,29 +291,26 @@ describe('the names of a pair that wrap to several lines do not overlap', () => 
   });
 
   it.each([
-    [ONE, TWO, THREE],
-    [THREE, TWO, ONE],
-    [TWO, THREE, ONE],
-    [TWO, ONE, THREE],
-  ])(
-    'keeps three names of 1, 2 and 3 lines apart, both ways, level or not (order %#)',
-    (...names) => {
-      for (const dy of [0, 120]) {
-        cleanup();
-        mount(
-          pair(
-            [
-              { id: 'e1', type: 'http', from: 'a', to: 'b', name: names[0] },
-              { id: 'e2', type: 'grpc', from: 'b', to: 'a', name: names[1] },
-              { id: 'e3', type: 'async', from: 'a', to: 'b', name: names[2] },
-            ],
-            dy,
-          ),
-        );
-        expectNamesApart(['e1', 'e2', 'e3']);
-      }
-    },
-  );
+    ['one, two, three lines', [ONE, TWO, THREE]],
+    ['three, two, one lines', [THREE, TWO, ONE]],
+    ['two, three, one lines', [TWO, THREE, ONE]],
+    ['two, one, three lines', [TWO, ONE, THREE]],
+  ])('keeps three names of 1, 2 and 3 lines apart, both ways, level or not (%s)', (_, names) => {
+    for (const dy of [0, 120]) {
+      cleanup();
+      mount(
+        pair(
+          [
+            { id: 'e1', type: 'http', from: 'a', to: 'b', name: names[0] },
+            { id: 'e2', type: 'grpc', from: 'b', to: 'a', name: names[1] },
+            { id: 'e3', type: 'async', from: 'a', to: 'b', name: names[2] },
+          ],
+          dy,
+        ),
+      );
+      expectNamesApart(['e1', 'e2', 'e3']);
+    }
+  });
 
   it('keeps them apart on the sheet of the picture, which has no handles', () => {
     mountSheet(

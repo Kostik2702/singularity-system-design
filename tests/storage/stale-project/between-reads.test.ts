@@ -208,7 +208,7 @@ describe('the path of X is taken in the middle of a write of its contracts', () 
   });
 });
 
-describe('beyond the ticket: the other writer changes the entry of X itself', () => {
+describe('the other writer changes the entry of X itself', () => {
   const MOVED = 'schemas/moved.json';
   const correct = async (world: World): Promise<void> => {
     const hasSheet = await world.has(SCHEMA_X.file);

@@ -318,7 +318,7 @@ describe('the remembered refusal', () => {
     }
 
     // By hand: refused while the estimate is at or above the remembered one (a success forgets it); a store with room
-    // again stays refused until the state shrinks (step 7). Step 11: the file of step 6 was never written.
+    // again stays refused until the state shrinks. The "not_found" is for a file whose write was refused.
     expect(outcomes).toEqual([
       'ok',
       'io',

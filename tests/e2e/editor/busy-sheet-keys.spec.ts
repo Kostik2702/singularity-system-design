@@ -257,8 +257,8 @@ const ROWS: Row[] = [
 ];
 
 test.describe('Delete and Backspace delete nothing on a busy sheet', () => {
-  for (const [i, row] of ROWS.entries()) {
-    test(`row ${i + 1}: ${row.title}; ${row.what}, ${row.key}`, async ({ page }) => {
+  for (const row of ROWS) {
+    test(`${row.title}; ${row.what}, ${row.key}`, async ({ page }) => {
       await openWorld(page, WORLD);
       await setAutosave(page, { isOn: true });
 
