@@ -65,8 +65,6 @@ async function during(stage: Stage, act: () => Promise<unknown>, meanwhile: () =
   await done;
 }
 
-const AUTOSAVE = { off: false, on: true };
-
 describe('S-1 "Undo" after the record came back: unsaved, and the save puts the contracts there', () => {
   const WAYS: Record<string, (stage: Stage) => Promise<unknown>> = {
     ...Object.fromEntries(
@@ -644,7 +642,7 @@ describe('X is lost again with its sheet, the contracts wait', () => {
 
   const expectWholeWithoutBar = async (stage: Stage) => {
     expect(stage.status()).toBe('saved');
-    expect(isLostBarShown(stage.session.getSnapshot(), AUTOSAVE.off)).toBe(false);
+    expect(isLostBarShown(stage.session.getSnapshot(), { isAutosaveOn: false })).toBe(false);
     await expectSavedBeside(stage);
     await stage.world.healthy();
   };
@@ -652,7 +650,7 @@ describe('X is lost again with its sheet, the contracts wait', () => {
   it('autosave off: the bar stands, its button brings both files, and no window tells of it', async () => {
     const stage = await again(false);
 
-    expect(isLostBarShown(stage.session.getSnapshot(), AUTOSAVE.off)).toBe(true);
+    expect(isLostBarShown(stage.session.getSnapshot(), { isAutosaveOn: false })).toBe(true);
     stage.session.saveLost();
     await sleep(50);
     await expectWholeWithoutBar(stage);
@@ -684,7 +682,7 @@ describe('X is lost again with its sheet, the contracts wait', () => {
     stage.storage.break('writeText', SCHEMA_X.file);
     await sleep(1200);
     expect(stage.status()).toBe('error');
-    expect(isLostBarShown(stage.session.getSnapshot(), AUTOSAVE.on)).toBe(true);
+    expect(isLostBarShown(stage.session.getSnapshot(), { isAutosaveOn: true })).toBe(true);
     stage.storage.mend();
     stage.session.saveLost();
     await sleep(50);

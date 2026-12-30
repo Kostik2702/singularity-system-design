@@ -83,7 +83,7 @@ async function loseAgain(stage: Stage, { loss }: Row, content: string | null) {
 
 /** The bar saves what is lost; without it the person saves, unless the autosave does. */
 function startSave(stage: Stage, isAutosaveOn: boolean) {
-  if (isLostBarShown(stage.session.getSnapshot(), isAutosaveOn)) {
+  if (isLostBarShown(stage.session.getSnapshot(), { isAutosaveOn })) {
     stage.session.saveLost();
   } else if (!isAutosaveOn) {
     void stage.save();

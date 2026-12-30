@@ -495,7 +495,7 @@ async function run(
     const isIdle = stage.open().persistence.underWay() === null;
     const isUntouched = isIdle && !isSchemaDirty && !isContractsDirty;
 
-    if (isUntouched && isLostBarShown(stage.session.getSnapshot(), autosave)) {
+    if (isUntouched && isLostBarShown(stage.session.getSnapshot(), { isAutosaveOn: autosave })) {
       bare = { from: meddler.events.length, schema: schemaRevision, contracts: contractsRevision };
     }
 

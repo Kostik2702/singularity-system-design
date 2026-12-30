@@ -1,6 +1,10 @@
 import type { BentLine, LineEnds } from '@/common/types/canvas/edge-path';
 import type { Point } from '@/common/types/canvas/point';
-import type { DrawnBentLine, NearestLegPoint } from '@/common/types/canvas/waypoint-edit';
+import type {
+  DrawnBentLine,
+  NearestLegPoint,
+  WaypointNudge,
+} from '@/common/types/canvas/waypoint-edit';
 import { hasSamePoints } from '@/model';
 import { orthogonalPath, polylineLength } from './edge-path';
 import { clampPoint, limitedMoves } from './sheet-limit';
@@ -31,16 +35,20 @@ const ARROWS: Record<string, readonly [number, number]> = {
 
 /**
  * Snapped on the axis of the arrow only, so that a bend off the grid on the other axis keeps its line.
- * `isLargeStep` is `WAYPOINT_LARGE_STEP`; `null` for a key that is not an arrow.
+ * `isLarge` steps by `WAYPOINT_LARGE_STEP`; `null` for a key that is not an arrow.
  */
-export function nudgedWaypoint(point: Point, key: string, isLargeStep: boolean): Point | null {
+export function nudgedWaypoint(
+  point: Point,
+  key: string,
+  { isLarge }: WaypointNudge,
+): Point | null {
   const direction = ARROWS[key];
 
   if (direction === undefined) {
     return null;
   }
 
-  const step = isLargeStep ? WAYPOINT_LARGE_STEP : SNAP_STEP;
+  const step = isLarge ? WAYPOINT_LARGE_STEP : SNAP_STEP;
   const to = {
     x: direction[0] === 0 ? point.x : snapToGrid(point.x + direction[0] * step),
     y: direction[1] === 0 ? point.y : snapToGrid(point.y + direction[1] * step),

@@ -14,9 +14,6 @@ import {
   withoutWaypoint,
 } from './waypoint-edit';
 
-const SMALL = { isLarge: false };
-const LARGE = { isLarge: true };
-
 const SOURCE = at(184, 32, 'right');
 const TARGET = at(240, 32, 'left');
 
@@ -58,7 +55,7 @@ describe('nudgedWaypoint', () => {
     ['ArrowRight', true, { x: WAYPOINT_LARGE_STEP, y: 0 }],
     ['ArrowUp', true, { x: 0, y: -WAYPOINT_LARGE_STEP }],
   ])('%s (large: %s) moves a bend on the grid by one step', (key, isLarge, expected) => {
-    expect(nudgedWaypoint({ x: 0, y: 0 }, key, isLarge)).toEqual(expected);
+    expect(nudgedWaypoint({ x: 0, y: 0 }, key, { isLarge })).toEqual(expected);
   });
 
   it('is a multiple of the grid step, and four of them', () => {
@@ -67,20 +64,20 @@ describe('nudgedWaypoint', () => {
 
   it('moves a bend that is off the grid forward by something, and leaves the other axis alone', () => {
     for (const x of [97, 101, 105, 107, 110]) {
-      const moved = nudgedWaypoint({ x, y: 75 }, 'ArrowRight', SMALL.isLarge);
+      const moved = nudgedWaypoint({ x, y: 75 }, 'ArrowRight', { isLarge: false });
 
       expect(moved?.y).toBe(75);
       expect(moved?.x).toBeGreaterThan(x);
       expect((moved?.x ?? 1) % SNAP_STEP).toBe(0);
-      const back = nudgedWaypoint({ x, y: 75 }, 'ArrowLeft', SMALL.isLarge);
+      const back = nudgedWaypoint({ x, y: 75 }, 'ArrowLeft', { isLarge: false });
 
       expect(back?.x).toBeLessThan(x);
     }
   });
 
   it('is null for a key that is not an arrow', () => {
-    expect(nudgedWaypoint({ x: 0, y: 0 }, 'a', SMALL.isLarge)).toBeNull();
-    expect(nudgedWaypoint({ x: 0, y: 0 }, 'Delete', LARGE.isLarge)).toBeNull();
+    expect(nudgedWaypoint({ x: 0, y: 0 }, 'a', { isLarge: false })).toBeNull();
+    expect(nudgedWaypoint({ x: 0, y: 0 }, 'Delete', { isLarge: true })).toBeNull();
   });
 });
 
@@ -464,12 +461,12 @@ describe('bends and the limit of the sheet', () => {
 
   for (const { x, key, isLarge, expected } of limitRows) {
     it(`a key takes a bend at x = ${x} no further than the limit (${key})`, () => {
-      expect(nudgedWaypoint({ x, y: 0 }, key, isLarge)).toEqual({ x: expected, y: 0 });
+      expect(nudgedWaypoint({ x, y: 0 }, key, { isLarge })).toEqual({ x: expected, y: 0 });
     });
   }
 
   it('a key across brings a bend from beyond to the limit', () => {
-    expect(nudgedWaypoint({ x: 15000, y: 300 }, 'ArrowDown', SMALL.isLarge)).toEqual({
+    expect(nudgedWaypoint({ x: 15000, y: 300 }, 'ArrowDown', { isLarge: false })).toEqual({
       x: 7992,
       y: 312,
     });

@@ -23,7 +23,7 @@ export function handleKeyDown(
     return;
   }
 
-  const moved = nudgedWaypoint(point, event.key, event.shiftKey);
+  const moved = nudgedWaypoint(point, event.key, { isLarge: event.shiftKey });
 
   if (moved === null) {
     return;

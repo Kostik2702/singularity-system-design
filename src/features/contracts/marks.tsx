@@ -5,6 +5,7 @@ import type { SliceEdge } from '@/common/types/features/contracts/slice';
 import type { Translate } from '@/common/types/features/contracts/translate';
 import { getEdgeType } from '@/model/registry';
 import { Icon } from '@/ui/components/icon';
+import { joinClassNames } from '@/ui/components/styles';
 import { isSameValue } from './same-value';
 
 /** A warning mark: what is heard is what is seen. */
@@ -72,7 +73,10 @@ export const Marks = memo(function Marks({ marks }: MarksProps) {
           <span
             title={mark.a11y}
             data-mark={mark.key}
-            className={`inline-flex shrink-0 items-center gap-1 text-caption whitespace-nowrap ${mark.tone === 'warning' ? 'text-warning' : 'text-faint'}`}
+            className={joinClassNames(
+              'inline-flex shrink-0 items-center gap-1 text-caption whitespace-nowrap',
+              mark.tone === 'warning' ? 'text-warning' : 'text-faint',
+            )}
           >
             {mark.icon ? <Icon name={mark.icon} size="xs" aria-hidden="true" /> : null}
             <span aria-hidden={mark.a11y === mark.text ? undefined : 'true'}>{mark.text}</span>

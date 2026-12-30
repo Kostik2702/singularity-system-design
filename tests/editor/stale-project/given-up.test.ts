@@ -8,8 +8,6 @@ import { MANIFEST, allWrites, discardBy, docOf, takeOut } from './move';
 import { edited, until } from './stage';
 import type { Stage } from './stage';
 
-const SETTINGS = { autosave: false };
-
 afterEach(() => vi.useRealTimers());
 
 function listed(stage: Stage) {
@@ -17,7 +15,7 @@ function listed(stage: Stage) {
 }
 
 function bar(stage: Stage) {
-  return isLostBarShown(stage.session.getSnapshot(), SETTINGS.autosave);
+  return isLostBarShown(stage.session.getSnapshot(), { isAutosaveOn: false });
 }
 
 /** The files named and the entry of X are gone; X is edited, the save is refused, "Don't save" on the way to Z. */

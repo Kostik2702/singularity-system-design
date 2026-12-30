@@ -44,7 +44,7 @@ export function labelHeightsOf(owner: object): EdgeLabelHeights {
   return kept;
 }
 
-function nothing() {
+function subscribeNothing() {
   return () => {};
 }
 
@@ -58,7 +58,7 @@ export function useLabelHeights(
   members: readonly string[] | undefined,
 ): string {
   return useSyncExternalStore(
-    members === undefined ? nothing : heights.subscribe,
+    members === undefined ? subscribeNothing : heights.subscribe,
     members === undefined ? none : () => heights.read(members),
   );
 }

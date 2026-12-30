@@ -4,6 +4,7 @@ import type { StatusBarProps } from '@/common/types/features/editor/status-bar';
 import { PERSISTENCE_STATUS } from '@/common/constants/editor/persistence-status';
 import { useTranslation } from '@/i18n';
 import { Icon } from '@/ui/components/icon';
+import { joinClassNames } from '@/ui/components/styles';
 import { Switch } from '@/ui/components/switch';
 import { BarActions } from './bar-actions';
 import { BarCounts } from './bar-counts';
@@ -38,7 +39,11 @@ export function StatusBar(props: StatusBarProps) {
         role="status"
         data-testid="save-status"
         data-state={saveState}
-        className={`inline-flex items-center gap-2${saveState === PERSISTENCE_STATUS.error ? ' text-danger' : ''}${shouldSave ? ' text-accent' : ''}`}
+        className={joinClassNames(
+          'inline-flex items-center gap-2',
+          saveState === PERSISTENCE_STATUS.error && 'text-danger',
+          shouldSave && 'text-accent',
+        )}
       >
         {saveState === PERSISTENCE_STATUS.saved && (
           <Icon name="check" size="xs" className="text-success" />

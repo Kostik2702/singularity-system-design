@@ -40,7 +40,7 @@ describe('S-12: loaded contracts, no edit: «Сохранить схему» wri
     const { contracts } = await out(stage.world);
 
     expect((await stage.session.rename(SCHEMA_Z.id, 'zed')).ok).toBe(true);
-    expect(isLostBarShown(stage.session.getSnapshot(), autosave)).toBe(true);
+    expect(isLostBarShown(stage.session.getSnapshot(), { isAutosaveOn: autosave })).toBe(true);
     stage.session.saveLost();
     await until(() => expect(stage.status()).toBe('saved'));
     await until(async () => expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(true));

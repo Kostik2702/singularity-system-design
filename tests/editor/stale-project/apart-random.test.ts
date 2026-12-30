@@ -588,7 +588,9 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     }
 
     const pressed =
-      dirtyNow() === null && isLostBarShown(now(), autosave) ? current.schemaId : null;
+      dirtyNow() === null && isLostBarShown(now(), { isAutosaveOn: autosave })
+        ? current.schemaId
+        : null;
 
     await saveAsked(() => current.persistence.save(), pressed);
 
@@ -596,7 +598,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
   };
 
   const pressButton = async () => {
-    if (now().session === null || !isLostBarShown(now(), autosave)) {
+    if (now().session === null || !isLostBarShown(now(), { isAutosaveOn: autosave })) {
       return;
     }
 

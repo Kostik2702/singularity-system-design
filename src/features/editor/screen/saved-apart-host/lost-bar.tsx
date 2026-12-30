@@ -17,7 +17,7 @@ export function LostBar({ model, session }: SavedApartLostBarProps) {
     return hasUnsavedSchema || hasUnsavedContracts;
   });
 
-  if (!isLostBarShown(model, settings.autosave)) {
+  if (!isLostBarShown(model, { isAutosaveOn: settings.autosave })) {
     return null;
   }
 

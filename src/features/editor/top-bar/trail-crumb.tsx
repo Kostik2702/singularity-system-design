@@ -1,11 +1,15 @@
 import type { TrailCrumbProps } from '@/common/types/features/editor/top-bar';
 import { Button } from '@/ui/components/button';
+import { joinClassNames } from '@/ui/components/styles';
 
 export function TrailCrumb({ item, isCurrent }: TrailCrumbProps) {
   if (item.onActivate === undefined) {
     return (
       <span
-        className={`min-w-0 truncate font-semibold${item.isMonospace ? ' font-mono' : ''}`}
+        className={joinClassNames(
+          'min-w-0 truncate font-semibold',
+          item.isMonospace && 'font-mono',
+        )}
         title={item.label}
         aria-current={isCurrent ? 'page' : undefined}
       >

@@ -2,7 +2,10 @@ import type {
   LostSchemaSets,
   SessionContext,
 } from '@/common/types/features/editor/session-context';
-import type { ProjectSessionState } from '@/common/types/features/editor/project-session';
+import type {
+  LostBarOptions,
+  ProjectSessionState,
+} from '@/common/types/features/editor/project-session';
 import type { ProjectFailure, ProjectResult, ProjectSuccess } from '@/common/types/storage/project';
 import { setState } from './session-context';
 
@@ -66,7 +69,7 @@ export function settleLost(context: SessionContext, removed: ReadonlySet<string>
 /** With autosave on and unsaved edits there is no bar: the write brings the window. */
 export function isLostBarShown(
   { removed, hushed, session }: ProjectSessionState,
-  isAutosaveOn: boolean,
+  { isAutosaveOn }: LostBarOptions,
 ): boolean {
   if (session === null || !removed.has(session.schemaId) || hushed === session.schemaId) {
     return false;

@@ -58,7 +58,15 @@ export function makeSession(
     saveContracts: parts.write,
     isAutosaveOn: () => !sessions.discarded.has(key) && context.callbacks.isAutosaveOn(),
     // "Save" of the header and of the keys is the button of the bar while nothing is edited
-    isGone: () => isBarSave(context, store, schema.id),
+    isGone: () => {
+      const isByBar = isBarSave(context, store);
+
+      if (isByBar) {
+        context.lost.savingId = schema.id;
+      }
+
+      return isByBar;
+    },
   });
 
   // The "unsaved" notice holds only while something is unsaved. Follows the state, not the end of a
@@ -107,21 +115,14 @@ function asideNotice(
   return aside;
 }
 
-/** Also notes the save as made by the button of the bar of a lost schema. */
-function isBarSave(context: SessionContext, store: EditorStore, schemaId: string): boolean {
+function isBarSave(context: SessionContext, store: EditorStore): boolean {
   const { hasUnsavedSchema, hasUnsavedContracts } = store.getState();
 
-  if (
-    hasUnsavedSchema ||
-    hasUnsavedContracts ||
-    !isLostBarShown(context.state, context.callbacks.isAutosaveOn())
-  ) {
+  if (hasUnsavedSchema || hasUnsavedContracts) {
     return false;
   }
 
-  context.lost.savingId = schemaId;
-
-  return true;
+  return isLostBarShown(context.state, { isAutosaveOn: context.callbacks.isAutosaveOn() });
 }
 
 function dropUnsavedNotice(context: SessionContext, persistence: Persistence): void {

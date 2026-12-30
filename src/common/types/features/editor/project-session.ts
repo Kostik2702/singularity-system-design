@@ -84,6 +84,10 @@ export interface SchemaOperationFailed {
   error: ProjectError | null;
 }
 
+export interface LostBarOptions {
+  isAutosaveOn: boolean;
+}
+
 /** A new object whenever one of the fields changes. */
 export interface ProjectSessionState {
   /** As the list shows it: without the schemas of `removed`, except the open one. */

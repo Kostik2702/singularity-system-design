@@ -38,7 +38,7 @@ async function lost(autosave = false): Promise<Stage> {
   await lose(stage, 'whole');
   await stage.session.rename(fixtureY.id, 'Y1');
   expect(stage.session.getSnapshot().removed.has(SCHEMA_X.id)).toBe(true);
-  expect(isLostBarShown(stage.session.getSnapshot(), autosave)).toBe(true);
+  expect(isLostBarShown(stage.session.getSnapshot(), { isAutosaveOn: autosave })).toBe(true);
   expect(stage.open().persistence.hasUnsavedChanges()).toBe(false);
   stage.storage.log = [];
 

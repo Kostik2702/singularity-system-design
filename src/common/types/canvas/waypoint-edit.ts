@@ -21,3 +21,7 @@ export interface LineMarks {
   along: readonly number[];
   spots: readonly LineSpot[];
 }
+
+export interface WaypointNudge {
+  isLarge: boolean;
+}

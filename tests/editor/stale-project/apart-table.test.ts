@@ -137,7 +137,7 @@ const SETTINGS = { autosave: false };
 
 function pressOf(stage: Stage, row: Row) {
   return async () => {
-    const isOffered = isLostBarShown(stage.session.getSnapshot(), SETTINGS.autosave);
+    const isOffered = isLostBarShown(stage.session.getSnapshot(), { isAutosaveOn: false });
 
     if (row.how === 'button' && isOffered) {
       stage.session.saveLost();
@@ -184,7 +184,7 @@ async function loseX(row: Row) {
   const renamed = await stage.session.rename(SCHEMA_Z.id, 'zed');
 
   expect(renamed.ok).toBe(true);
-  const isOffered = isLostBarShown(stage.session.getSnapshot(), SETTINGS.autosave);
+  const isOffered = isLostBarShown(stage.session.getSnapshot(), { isAutosaveOn: false });
 
   expect(isOffered).toBe(true);
   const used = limit(stage);

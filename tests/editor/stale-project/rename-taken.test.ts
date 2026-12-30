@@ -18,8 +18,6 @@ import type { Stage } from './loss';
 import { allWrites } from './move';
 import { until } from './stage';
 
-const SETTINGS = { autosave: false };
-
 function yOf(more: object = {}) {
   return toJsonText({ ...schemaOf('sch_y', 'y'), ...more });
 }
@@ -29,7 +27,7 @@ function listY(stage: Stage) {
 }
 
 function isBarShown(stage: Stage) {
-  return isLostBarShown(stage.session.getSnapshot(), SETTINGS.autosave);
+  return isLostBarShown(stage.session.getSnapshot(), { isAutosaveOn: false });
 }
 
 function list(stage: Stage) {

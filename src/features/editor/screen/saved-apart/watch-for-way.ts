@@ -8,8 +8,10 @@ import { isPointerIdle } from '@/features/editor/screen/project-session';
 const LOOK_MS = 50;
 
 function isTyping(): boolean {
-  return !!document.activeElement?.closest(
-    'textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]), [contenteditable]:not([contenteditable="false"])',
+  return Boolean(
+    document.activeElement?.closest(
+      'textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]), [contenteditable]:not([contenteditable="false"])',
+    ),
   );
 }
 
