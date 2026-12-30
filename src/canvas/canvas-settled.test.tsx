@@ -72,7 +72,7 @@ describe('Canvas onSettled', () => {
     for (let i = 0; i < 20; i += 1) {
       act(() => {
         x += 10;
-        void probe.flow?.setViewport({ x: x, y: 0, zoom: 1 });
+        void probe.flow?.setViewport({ x, y: 0, zoom: 1 });
       });
       await advance(20);
     }

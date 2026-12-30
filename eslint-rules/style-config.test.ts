@@ -3,6 +3,7 @@
 import path from 'node:path';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
+import { TYPED_LINT_TIMEOUT } from './rule-tester.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 // a probe is not the file on disk, and in CI the parser would take the first one from there
@@ -103,6 +104,7 @@ const PROBES: Probe[] = [
     ],
   ],
   ['eqeqeq', CODE, ['send(a == b);', 'send(a === b);']],
+  ['object-shorthand', CODE, ['send({ x: x });', 'send({ x });']],
   ['no-negated-condition', CODE, ['send(!a ? b : c);', 'send(a ? c : b);']],
   ['local/no-reduce', CODE, ['rows.reduce(add, 0);', 'rows.map(add);']],
   [
@@ -146,7 +148,7 @@ async function reportsOf(rule: string, file: string, code: string) {
   return result.messages.filter((message) => message.ruleId === rule).length;
 }
 
-describe('the style checks of the config', { timeout: 60_000 }, () => {
+describe('the style checks of the config', { timeout: TYPED_LINT_TIMEOUT }, () => {
   it.each(PROBES)('%s reports its case in %s', async (rule, file, [bad, good]) => {
     expect(await reportsOf(rule, file, bad)).toBeGreaterThan(0);
     expect(await reportsOf(rule, file, good)).toBe(0);

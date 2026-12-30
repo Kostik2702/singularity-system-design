@@ -2,15 +2,10 @@
 import path from 'node:path';
 import { RuleTester, type Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { describe, it, vi } from 'vitest';
+import { vi } from 'vitest';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import rule from './no-literal-of-constant.js';
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-// the first case builds the type program of the project, which takes seconds on a busy machine
-const TYPED_LINT_TIMEOUT = 60_000;
+import { TYPED_LINT_TIMEOUT } from './rule-tester.js';
 
 vi.setConfig({ testTimeout: TYPED_LINT_TIMEOUT });
 

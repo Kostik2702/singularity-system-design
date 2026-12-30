@@ -3,8 +3,11 @@ import path from 'node:path';
 import type { Rule } from 'eslint';
 import { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
+import { vi } from 'vitest';
 import letterMeaning from './letter-meaning.js';
-import './rule-tester.js';
+import { TYPED_LINT_TIMEOUT } from './rule-tester.js';
+
+vi.setConfig({ testTimeout: TYPED_LINT_TIMEOUT });
 
 // the rule reads types, so the probes are files of a project of their own
 const typed = new RuleTester({

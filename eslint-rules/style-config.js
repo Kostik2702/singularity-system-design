@@ -135,6 +135,7 @@ const EVERY_FILE = {
       },
     ],
     'no-multi-assign': 'error',
+    'object-shorthand': ['error', 'properties'],
     'no-return-assign': ['error', 'always'],
     'no-cond-assign': ['error', 'always'],
     'local/no-inner-assign': 'error',

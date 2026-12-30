@@ -13,3 +13,6 @@ export const ruleTester = new RuleTester({
     parserOptions: { ecmaFeatures: { jsx: true } },
   },
 });
+
+/** The first case of a typed rule builds the type program of the project: seconds on a busy machine. */
+export const TYPED_LINT_TIMEOUT = 60_000;
