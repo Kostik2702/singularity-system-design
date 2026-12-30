@@ -1,9 +1,6 @@
 /// <reference lib="dom" />
-// SSD-846: the page of the window has died and is loaded again. The page is the real build with a fake Tauri
-// (support.ts). Here the test loads the page again; that the app does it on Windows and Linux is Rust
-// (src-tauri/src/page_crash.rs), and the real window is checked by a person (tests/manual/desktop.md, block M).
-// The disk outlives the page, as the real one does: it is put into the storage of the tab before the page goes away.
-// SSD-852: a page that fell with a project open says so once, over the list, and offers to return to the project.
+// The page of the window died and is loaded again, with the built app and a fake Tauri. See docs/code/testing.md,
+// "platform".
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -33,7 +30,6 @@ type Restarted = Window & {
   __TAURI_INTERNALS__: {
     invoke(command: string, args?: unknown, init?: unknown): Promise<unknown>;
   };
-  /** The listeners of the close request that this page has now. */
   __CLOSE_LISTENERS__: Set<unknown>;
 };
 
@@ -112,7 +108,7 @@ function question(page: Page) {
 }
 
 const KEY = 'ssd.open-project.v1';
-/** The texts of the message, word for word as approved (SSD-852, G-1). */
+/** The texts of the message, word for word as approved. */
 const TEXTS = {
   ru: {
     title: 'Приложение начало работу заново',
@@ -170,7 +166,6 @@ async function expectFreshList(page: Page, language: Language = 'en'): Promise<v
   expect(await destroyed(page), 'the window is not closed without a request').toBe(0);
 }
 
-/** One request closes the window, and nothing is asked. */
 async function expectClosesAtOnce(page: Page): Promise<void> {
   await requestClose(page);
   await expect.poll(() => destroyed(page)).toBe(1);
@@ -212,6 +207,14 @@ test.describe('S-10 the list of projects in the theme and the language of the se
   }
 });
 
+async function expectOnlySavedReopened(page: Page): Promise<void> {
+  await expect(nodes(page)).toHaveCount(1);
+  await expect(nodeByName(page, 'Kept')).toHaveCount(1);
+  await expect(byTestId(page, 'autosave-switch')).toHaveAttribute('aria-checked', 'false');
+  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
+  await expectState(page, 'saved');
+}
+
 test('S-11 what was not saved is gone, and new edits are asked about as usual', async ({
   page,
 }) => {
@@ -229,11 +232,7 @@ test('S-11 what was not saved is gone, and new edits are asked about as usual', 
   await restart(page);
   await expectFreshList(page);
   await reopen(page);
-  await expect(nodes(page)).toHaveCount(1);
-  await expect(nodeByName(page, 'Kept')).toHaveCount(1);
-  await expect(byTestId(page, 'autosave-switch')).toHaveAttribute('aria-checked', 'false');
-  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
-  await expectState(page, 'saved');
+  await expectOnlySavedReopened(page);
 
   await addSelectedNode(page, 'New', { x: 500, y: 300 });
   await expectState(page, 'dirty');
@@ -339,8 +338,11 @@ test.describe('S-13 a project whose writing was cut off by the fall opens', () =
         ...files,
         [path]: onDisk(schema),
         [contracts]: JSON.stringify({ formatVersion: 1, schemaId: id, edges: OLD.contracts }),
-        ...(temp ? { [cut]: onDisk(NEW).slice(0, 200) } : {}),
       };
+
+      if (temp) {
+        left[cut] = onDisk(NEW).slice(0, 200);
+      }
 
       await restart(page, left);
       await expectFreshList(page);
@@ -368,8 +370,50 @@ test.describe('S-13 a project whose writing was cut off by the fall opens', () =
   }
 });
 
+async function evaluate<Value>(cdp: CDPSession, expression: string): Promise<Value> {
+  const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', {
+    expression,
+    returnByValue: true,
+    awaitPromise: true,
+  });
+
+  if (exceptionDetails) {
+    throw new Error(`${expression}: ${exceptionDetails.text}`);
+  }
+
+  return result.value as Value;
+}
+
 // After a real crash Playwright answers "Target crashed" to everything about the page, and an answer of `page.route`
 // does not reach it. The commands of the debugging protocol work, and so does a real server.
+function countIn(cdp: CDPSession, selector: string): Promise<number> {
+  return evaluate<number>(cdp, `document.querySelectorAll(${JSON.stringify(selector)}).length`);
+}
+
+async function crashAndReload(
+  cdp: CDPSession,
+  { countFalls, time }: { countFalls: () => number; time: number },
+): Promise<void> {
+  await evaluate(cdp, `window.__SAME_PAGE__ = true`);
+  // the command is not answered: the process that would answer is gone
+  void cdp.send('Page.crash').catch(() => {});
+  await expect.poll(countFalls, 'the process of the page ended').toBe(time);
+  await cdp.send('Page.reload');
+  await expect
+    .poll(() => countIn(cdp, '[data-testid=project-row]').catch(() => -1), { timeout: 15_000 })
+    .toBe(1);
+  expect(await evaluate(cdp, `window.__SAME_PAGE__ === undefined`), 'a new page').toBe(true);
+  expect(await countIn(cdp, '[data-testid=title-block]')).toBe(0);
+}
+
+async function expectSettledPage(cdp: CDPSession): Promise<void> {
+  expect(
+    await evaluate(cdp, `[document.documentElement.lang, document.documentElement.dataset.theme]`),
+  ).toEqual(['uk', 'light']);
+  await expect.poll(() => evaluate(cdp, `window.__CLOSE_LISTENERS__.size`), 'one listener').toBe(1);
+  expect(await evaluate(cdp, `window.__FAKE_TAURI__.destroyed`)).toBe(0);
+}
+
 test.describe('S-15 the process of the page really ends', () => {
   const TYPES: Record<string, string> = {
     '.html': 'text/html',
@@ -401,20 +445,6 @@ test.describe('S-15 the process of the page really ends', () => {
     server.closeAllConnections();
     await new Promise((closed) => server.close(closed));
   });
-
-  async function evaluate<Value>(cdp: CDPSession, expression: string): Promise<Value> {
-    const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true,
-    });
-
-    if (exceptionDetails) {
-      throw new Error(`${expression}: ${exceptionDetails.text}`);
-    }
-
-    return result.value as Value;
-  }
 
   for (const language of ['ru', 'en', 'uk'] as const) {
     test(`SSD-852 S-1 ${language}: the list and the message, word for word, the focus on "open"`, async ({
@@ -485,16 +515,7 @@ test.describe('S-15 the process of the page really ends', () => {
     });
 
     for (const time of [1, 2]) {
-      await evaluate(cdp, `window.__SAME_PAGE__ = true`);
-      // the command is not answered: the process that would answer is gone
-      void cdp.send('Page.crash').catch(() => {});
-      await expect.poll(() => falls, 'the process of the page ended').toBe(time);
-      await cdp.send('Page.reload');
-      await expect
-        .poll(() => count('[data-testid=project-row]').catch(() => -1), { timeout: 15_000 })
-        .toBe(1);
-      expect(await evaluate(cdp, `window.__SAME_PAGE__ === undefined`), 'a new page').toBe(true);
-      expect(await count('[data-testid=title-block]')).toBe(0);
+      await crashAndReload(cdp, { countFalls: () => falls, time });
       // the first fall is with a project open: the message, answered; the second is on the list: none
       await expect.poll(() => count('[role=dialog]')).toBe(time === 1 ? 1 : 0);
 
@@ -507,16 +528,7 @@ test.describe('S-15 the process of the page really ends', () => {
         await expect.poll(() => count('[role=dialog]')).toBe(0);
       }
 
-      expect(
-        await evaluate(
-          cdp,
-          `[document.documentElement.lang, document.documentElement.dataset.theme]`,
-        ),
-      ).toEqual(['uk', 'light']);
-      await expect
-        .poll(() => evaluate(cdp, `window.__CLOSE_LISTENERS__.size`), 'one listener')
-        .toBe(1);
-      expect(await evaluate(cdp, `window.__FAKE_TAURI__.destroyed`)).toBe(0);
+      await expectSettledPage(cdp);
     }
 
     await evaluate(cdp, `window.__FAKE_TAURI__.requestClose()`);
@@ -525,7 +537,6 @@ test.describe('S-15 the process of the page really ends', () => {
   });
 });
 
-// SSD-852: the scenarios of the message.
 const ROOT_DIR = '/home/user/Documents';
 const HANG = 'test.hang-project-read';
 const FAIL_START = 'test.fail-start';
@@ -640,29 +651,32 @@ async function faults(page: Page): Promise<void> {
       const testWindow = window as unknown as Restarted;
       const { invoke } = testWindow.__TAURI_INTERNALS__;
 
+      const isProjectHeld = (path: string) =>
+        Boolean((window as unknown as { __HOLD_PROJECT__?: boolean }).__HOLD_PROJECT__) &&
+        path.endsWith('/chat/project.json');
+      const isDiagramHung = (path: string) =>
+        sessionStorage.getItem(hang!) !== null &&
+        path.includes('/chat/') &&
+        !path.endsWith('/project.json');
+      const neverAnswered = () => {
+        (window as unknown as { __HUNG__: boolean }).__HUNG__ = true;
+
+        return new Promise<never>(() => {});
+      };
+
       testWindow.__TAURI_INTERNALS__.invoke = (command, args, init) => {
         const path = (args as { path?: unknown } | undefined)?.path;
 
         if (typeof path === 'string') {
-          if (
-            (window as unknown as { __HOLD_PROJECT__?: boolean }).__HOLD_PROJECT__ &&
-            command === 'plugin:fs|read_text_file' &&
-            path.endsWith('/chat/project.json')
-          ) {
-            (window as unknown as { __HUNG__: boolean }).__HUNG__ = true;
+          const isRead = command === 'plugin:fs|read_text_file';
 
-            return new Promise(() => {});
+          // __HOLD_PROJECT__ is raised by a test in the running page
+          if (isRead && isProjectHeld(path)) {
+            return neverAnswered();
           }
 
-          if (
-            sessionStorage.getItem(hang!) !== null &&
-            command === 'plugin:fs|read_text_file' &&
-            path.includes('/chat/') &&
-            !path.endsWith('/project.json')
-          ) {
-            (window as unknown as { __HUNG__: boolean }).__HUNG__ = true;
-
-            return new Promise(() => {});
+          if (isRead && isDiagramHung(path)) {
+            return neverAnswered();
           }
 
           if (sessionStorage.getItem(fail!) !== null && path.startsWith('/home/user/.config')) {
@@ -677,14 +691,12 @@ async function faults(page: Page): Promise<void> {
   );
 }
 
-function flag(page: Page, key: string, on: boolean) {
-  return page.evaluate(
-    ([storageKey, value]) =>
-      value
-        ? sessionStorage.setItem(storageKey as string, '1')
-        : sessionStorage.removeItem(storageKey as string),
-    [key, on] as const,
-  );
+function raiseFlag(page: Page, key: string) {
+  return page.evaluate((storageKey) => sessionStorage.setItem(storageKey, '1'), key);
+}
+
+function lowerFlag(page: Page, key: string) {
+  return page.evaluate((storageKey) => sessionStorage.removeItem(storageKey), key);
 }
 
 function hung(page: Page) {
@@ -704,7 +716,7 @@ test('SSD-852 S-4 a project that brings the page down does not lock the app', as
   await byTestId(page, 'btn-back').click();
   await expect(row(page, 'Chat')).toBeVisible();
 
-  await flag(page, HANG, true);
+  await raiseFlag(page, HANG);
   await row(page, 'Chat').click();
   await hung(page);
   await expect(byTestId(page, 'title-block'), 'still being read').toHaveCount(0);
@@ -923,13 +935,13 @@ test('SSD-852 S-9 a failed start does not eat the message', async ({ page }) => 
   await fakeWithDisk(page);
   await faults(page);
   await openEmptySheet(page, { project: 'Chat', url: APP_URL });
-  await flag(page, FAIL_START, true);
+  await raiseFlag(page, FAIL_START);
   await keepDisk(page, await diskFiles(page));
   await page.reload();
   await expect(alerts(page)).toHaveCount(1);
   await expect(dialog(page)).toHaveCount(0);
   expect(await record(page), 'the failed start leaves the record').not.toBeNull();
-  await flag(page, FAIL_START, false);
+  await lowerFlag(page, FAIL_START);
   await alerts(page).getByRole('button').click();
   await expect(row(page, 'Chat')).toBeVisible();
   await expectMessageAndBack(page, 'en');
@@ -966,7 +978,7 @@ test('SSD-852 S-4 the fall comes before the project file itself is read', async 
   await expectMessageAndBack(page, 'en');
 });
 
-// AC-8: while a window is above the list, the list does not take the focus; the window gone, the first row has it.
+// While a window is above the list, the list does not take the focus; with the window gone the first row has it.
 type Gates = Window & {
   __LIST__: { hold: boolean; fail: boolean; waiting: (() => void)[] };
   __WRITES__: { refuse: boolean; waiting: (() => void)[] };
@@ -1104,7 +1116,7 @@ async function fallInOlder(page: Page, keys: string[] = []): Promise<void> {
   await reopen(page);
 
   for (const key of keys) {
-    await flag(page, key, true);
+    await raiseFlag(page, key);
   }
 
   await keepDisk(page, await diskFiles(page));

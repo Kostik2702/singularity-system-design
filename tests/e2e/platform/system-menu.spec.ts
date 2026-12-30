@@ -1,9 +1,6 @@
 /// <reference lib="dom" />
-// SSD-840: the page inside the built app offers no "Reload": the system menu opens only in editable text fields and on
-// selected text. The page is the real build with a fake Tauri (support.ts), the mouse button is real. A test cannot
-// see the menu itself, so it reads whether the `contextmenu` event was refused; every test also has a place with the
-// opposite answer, otherwise "refused" would prove nothing. What the menu holds is checked by a person
-// (tests/manual/desktop.md, block K).
+// Whether the system menu opens is read from a refused `contextmenu`; each test also has a place with the opposite
+// answer. See docs/code/testing.md, "platform".
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { enterContracts, http, schemaText } from '@tests/e2e/contracts/support/world';
 import {
@@ -28,6 +25,7 @@ import {
   releaseWrites,
   requestClose,
   serveBuilt,
+  centre,
 } from './support';
 
 type Point = { x: number; y: number };
@@ -59,7 +57,6 @@ async function recordMenus(page: Page): Promise<void> {
   });
 }
 
-/** The menu events since the last call. */
 function menus(page: Page): Promise<Menu[]> {
   return page.evaluate(() =>
     (window as unknown as { __MENUS__: { event: Event; selected: string }[] }).__MENUS__
@@ -76,12 +73,6 @@ function rightClick(page: Page, at: Point) {
   return page.mouse.click(at.x, at.y, { button: 'right' });
 }
 
-async function centre(target: Locator): Promise<Point> {
-  const box = (await target.boundingBox())!;
-
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-
 /** A point inside `area` where no text, field or button is drawn. */
 async function emptyPoint(area: Locator): Promise<Point> {
   const found = await area.evaluate((element) => {
@@ -91,10 +82,11 @@ async function emptyPoint(area: Locator): Promise<Point> {
       for (let x = rect.left + 6; x < rect.right; x += 12) {
         const top = document.elementFromPoint(x, y);
 
-        if (!top || !element.contains(top) || top.closest('button, [role], input, textarea, svg')) {
-          if (top !== element) {
-            continue;
-          }
+        const isOccupied = (hit: Element) =>
+          !element.contains(hit) || hit.closest('button, [role], input, textarea, svg') !== null;
+
+        if (!top || (top !== element && isOccupied(top))) {
+          continue;
         }
 
         if (
@@ -591,11 +583,14 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
     page.evaluate(() => document.getSelection()!.selectAllChildren(document.body));
 
   /**
-   * The click at `at` is refused while something is selected. A press on a Mac (and on other systems beside the
-   * selection) may drop the selection first, and the click would prove nothing about it, so the same place is also asked
-   * with the event alone, the selection in force.
+   * On a Mac and beside a selection a press may drop it first and the click would prove nothing, so the place is also
+   * asked with the event alone.
    */
-  async function expectRefusedBeside(page: Page, at: Point, press = true): Promise<void> {
+  async function expectRefusedBeside(
+    page: Page,
+    at: Point,
+    { isPressed = true }: { isPressed?: boolean } = {},
+  ): Promise<void> {
     await menus(page);
     const refused = await page.evaluate(({ x, y }) => {
       return !document.elementFromPoint(x, y)!.dispatchEvent(
@@ -613,7 +608,7 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
     expect(refused).toBe(true);
 
     // on a Mac a press on a text selects its word first, and the click is then on selected text
-    if (!press) {
+    if (!isPressed) {
       return;
     }
 
@@ -669,7 +664,7 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
       middle(await textBox(block, 'another')),
     ]) {
       await selectIn(block, 'words');
-      await expectRefusedBeside(page, at, false);
+      await expectRefusedBeside(page, at, { isPressed: false });
     }
   });
 

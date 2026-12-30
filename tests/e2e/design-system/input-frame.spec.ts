@@ -1,7 +1,5 @@
-// SSD-811: рамка элементов ввода в приложении, в обеих темах. Сценарии S-1…S-6 тикета, каждая строка Examples - свой тест.
-// Ожидания: порог 3:1 из AC-1 (расчёт WCAG по вычисленным цветам и настоящему фону под элементом), прежние цвета
-// линий - значения токенов до правки (OLD), размеры и места - запись на ea23468, числа выключателя - из S-5.
-// SSD-911: «Обяз.» в правке ниже на 8 px (середина первой строки). SSD-923: описание поля с SSD-816 - textarea.
+// Expectations: a contrast of 3:1 by WCAG against the real background, the old line colours (OLD), sizes and places as
+// recorded before the change. See docs/code/testing.md, "design-system".
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import {
@@ -23,7 +21,6 @@ test.use({ locale: 'en-US' });
 type Name = keyof typeof CONTROLS;
 const SWITCHES: readonly Name[] = ['required', 'autosave'];
 
-/** Открывает экран элемента; выключатель переводит в выключенное положение, мышь убирает в угол. */
 async function rest(page: Page, name: Name, theme: 'dark' | 'light'): Promise<Locator> {
   const { place, at } = CONTROLS[name];
 
@@ -42,7 +39,7 @@ async function rest(page: Page, name: Name, theme: 'dark' | 'light'): Promise<Lo
 
 test('контроль расчёта: контраст известных пар', () => {
   expect(contrast([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 5);
-  // #767676 на белом - известная граница 4,54
+  // #767676 on white is the known borderline value 4.54.
   expect(contrast([0x76, 0x76, 0x76], [255, 255, 255])).toBeCloseTo(4.54, 2);
 });
 
@@ -115,7 +112,7 @@ for (const theme of THEMES) {
         expect(look.frame, 'рамка есть').not.toBeNull();
         expect(contrast(look.frame!, look.under), 'к фону под ним').toBeGreaterThanOrEqual(3);
 
-        // у выключателя считается только фон под ним (G-5)
+        // Only the background under a switch is counted for it.
         if (!SWITCHES.includes(name)) {
           expect(contrast(look.frame!, look.own), 'к своему фону').toBeGreaterThanOrEqual(3);
         }
@@ -249,7 +246,7 @@ for (const theme of THEMES) {
       await expect.poll(look).toEqual({ own: old.accentHover, kind: 'none' });
     });
 
-    // В приложении недоступное поле живёт доли секунды (идёт запись), поэтому берётся образец галереи.
+    // In the application a field is disabled for a split second while it is written, so the gallery specimen is used.
     test('S-4 недоступное поле: прозрачность 0,5, рамка на мышь не отвечает', async ({ page }) => {
       await openGalleryAt(page, theme);
       const inputField = item(page, 'Input / disabled').getByRole('textbox');
@@ -278,73 +275,97 @@ const S5 = [
   { size: 'малый', place: 'sheet', id: 'autosave-switch', width: 30, height: 16, on: 16, grow: 4 },
 ] as const;
 
+interface SwitchShape {
+  width: number;
+  height: number;
+}
+
+function geometryOf(autosaveSwitch: Locator) {
+  return autosaveSwitch.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const bounds = element.firstElementChild!.getBoundingClientRect();
+
+    return [
+      rect.width,
+      rect.height,
+      bounds.x - rect.x,
+      bounds.y - rect.y,
+      bounds.width,
+      bounds.height,
+    ];
+  });
+}
+
+async function isGeometryNear(autosaveSwitch: Locator, want: number[]): Promise<boolean> {
+  const got = await geometryOf(autosaveSwitch);
+
+  return got.length === want.length && got.every((value, i) => Math.abs(value - want[i]!) <= 0.5);
+}
+
+async function expectKnobThroughFlips(
+  autosaveSwitch: Locator,
+  { width, height, on }: SwitchShape & { on: number },
+): Promise<void> {
+  const state = () => autosaveSwitch.getAttribute('aria-checked');
+  const knob = height - 4;
+
+  for (let i = 0; i < 2; i++) {
+    const checkedState = await state();
+    const x = checkedState === 'true' ? on : 2;
+
+    await expect
+      .poll(() => isGeometryNear(autosaveSwitch, [width, height, x, 2, knob, knob]), {
+        message: `кружок на ${x} px`,
+      })
+      .toBe(true);
+    const was = await state();
+
+    await autosaveSwitch.click();
+    await expect.poll(state).not.toBe(was);
+  }
+}
+
+async function expectPressArea(
+  page: Page,
+  autosaveSwitch: Locator,
+  { width, height, grow }: SwitchShape & { grow: number },
+): Promise<void> {
+  const state = () => autosaveSwitch.getAttribute('aria-checked');
+  const box = (await autosaveSwitch.boundingBox())!;
+  const centerX = box.x + width / 2;
+
+  for (const [dy, isHit] of [
+    [-3.5, grow > 0],
+    [height + 3.5, grow > 0],
+    [-5.5, false],
+    [height + 5.5, false],
+    [height / 2, true], // control: a press on the track itself does switch
+  ] as const) {
+    const was = await state();
+
+    await page.mouse.click(centerX, box.y + dy);
+
+    if (isHit) {
+      await expect.poll(state, { message: `нажатие на ${dy} px` }).not.toBe(was);
+    } else {
+      expect(await state(), `нажатие на ${dy} px`).toBe(was);
+    }
+  }
+}
+
 for (const { size, place, id, width, height, on, grow } of S5) {
   test(`S-5 выключатель ${size}: дорожка ${width} x ${height}, кружок на месте, область нажатия ${width} x ${height + 2 * grow}`, async ({
     page,
   }) => {
     await openPlace(page, place, 'dark');
     const autosaveSwitch = byTestId(page, id);
-    const state = () => autosaveSwitch.getAttribute('aria-checked');
-    const geometry = () =>
-      autosaveSwitch.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        const bounds = element.firstElementChild!.getBoundingClientRect();
 
-        return [
-          rect.width,
-          rect.height,
-          bounds.x - rect.x,
-          bounds.y - rect.y,
-          bounds.width,
-          bounds.height,
-        ];
-      });
-    const near = async (want: number[]) => {
-      const got = await geometry();
-
-      return (
-        got.length === want.length && got.every((value, i) => Math.abs(value - want[i]!) <= 0.5)
-      );
-    };
-
-    const knob = height - 4;
-
-    for (let i = 0; i < 2; i++) {
-      const x = (await state()) === 'true' ? on : 2;
-
-      await expect
-        .poll(() => near([width, height, x, 2, knob, knob]), { message: `кружок на ${x} px` })
-        .toBe(true);
-      const was = await state();
-
-      await autosaveSwitch.click();
-      await expect.poll(state).not.toBe(was);
-    }
-
-    const box = (await autosaveSwitch.boundingBox())!;
-    const centerX = box.x + width / 2;
-
-    for (const [dy, hits] of [
-      [-3.5, grow > 0],
-      [height + 3.5, grow > 0],
-      [-5.5, false],
-      [height + 5.5, false],
-      [height / 2, true], // контроль: нажатие по самой дорожке переключает
-    ] as const) {
-      const was = await state();
-
-      await page.mouse.click(centerX, box.y + dy);
-
-      if (hits) {
-        await expect.poll(state, { message: `нажатие на ${dy} px` }).not.toBe(was);
-      } else {
-        expect(await state(), `нажатие на ${dy} px`).toBe(was);
-      }
-    }
+    await expectKnobThroughFlips(autosaveSwitch, { width, height, on });
+    await expectPressArea(page, autosaveSwitch, { width, height, grow });
   });
 }
 
-// Окно 1440 x 900, macOS: места зависят от ширины букв, на других платформах числа были бы другими.
+// Window of 1440 x 900 on macOS: places depend on the width of letters and differ on other platforms.
 const S6: Record<
   'edit' | 'settings dark' | 'settings light' | 'export',
   [string, number, number, number, number][]
@@ -411,7 +432,7 @@ for (const theme of THEMES) {
         'места сняты на macOS, ширина букв у платформ разная',
       );
       await openPlace(page, place, theme);
-      // выбранный сегмент полужирный, поэтому в настройках ширина сегментов зависит от темы
+      // The selected segment is bold, so in the settings the widths of segments depend on the theme.
       const was = S6[place === 'settings' ? (`settings ${theme}` as const) : place];
       const moved = async () => {
         const got = await inputBoxes(page);

@@ -1,5 +1,4 @@
-// SSD-466 CT-T1 (architecture 7.7): the test handle of the web build — putFile, the operation log, failNextWrite(suffix).
-// The storage is observed through the sessionStorage snapshot (`?storage=session`), as in the projects specs.
+// The storage is observed through the sessionStorage snapshot (`?storage=session`).
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/projects/support';
 
@@ -107,7 +106,7 @@ test('H2: журнал пуст, пока не включён; после startL
   expect(first.every((entry) => typeof entry.op === 'string' && entry.path.startsWith('/'))).toBe(
     true,
   );
-  expect(await onHandle(page, (handle) => handle.takeLog())).toEqual([]); // emptied
+  expect(await onHandle(page, (handle) => handle.takeLog())).toEqual([]);
   await createProject(page, 'Log Two');
   await page.keyboard.press('Enter');
   await expect(byTestId(page, 'editor-no-sheet')).toBeVisible();
@@ -115,7 +114,7 @@ test('H2: журнал пуст, пока не включён; после startL
 
   expect(
     second.some((entry) => entry.op === 'writeText' && entry.path.endsWith('/project.json')),
-  ).toBe(true); // still on
+  ).toBe(true);
 });
 
 test('H3: putFile не попадает в журнал и снимок, не гасит заданный сбой, а приложение файл видит', async ({
@@ -139,7 +138,8 @@ test('H3: putFile не попадает в журнал и снимок, не г
   const paths = underProjects(await stored(page));
 
   expect(paths).toContain('/projects/chat-app-2/project.json');
-  expect(paths).toContain('/projects/chat-app/project.json'); // the snapshot catches up with the file on the next operation
+  // the snapshot catches up with the file on the next operation
+  expect(paths).toContain('/projects/chat-app/project.json');
 });
 
 test('H4: failNextWrite(суффикс) роняет только запись с этим суффиксом; чужие записи проходят, сбой остаётся; сбой одноразовый', async ({

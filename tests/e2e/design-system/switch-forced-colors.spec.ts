@@ -1,14 +1,11 @@
 /// <reference lib="dom" />
-// SSD-902: выключатель в режиме высокой контрастности (`forced-colors: active`), вариант 27А. Сценарии S-1…S-3 тикета,
-// каждая строка Examples - свой тест. S-4 (вид вне режима) держат снимки галереи в snapshots.spec.ts.
-// Ожидаемый цвет берётся у образца с тем же системным цветом на той же странице, а не числом: `Highlight` у браузера
-// полупрозрачный, а палитра зависит от схемы. Что рамка и кружок нарисованы, видно по точкам снимка: у псевдоэлемента
-// без `content` вычисленные цвета есть, а рамки нет.
+// The switch in forced colours: expected colours come from a specimen of the same system colour, drawing is read from
+// screenshot pixels. See docs/code/testing.md, "design-system".
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { CONTROLS, openPlace, type Place } from './input-frame-support';
-import { THEMES, captionOf, item, openGallery, tabTo, type Theme } from './support';
+import { THEMES, captionOf, item, forceColors, openGallery, tabTo } from './support';
 
-// Четыре точки снимка на 1 px: линия в 1 px не сливается со сглаженным краем.
+// Four screenshot pixels per px: a 1 px line does not blend into the smoothed edge.
 const SCALE = 4;
 
 test.use({ locale: 'en-US', deviceScaleFactor: SCALE });
@@ -32,20 +29,19 @@ const SIZES = [
 
 type Size = (typeof SIZES)[number];
 
-function labelOf(size: Size, checked: boolean, state: 'normal' | 'disabled') {
-  return `Switch / ${checked ? 'включён' : 'выключен'} / ${size.infix}${state}`;
+interface SwitchCase {
+  isChecked: boolean;
+  state: 'normal' | 'disabled';
+}
+
+function labelOf(size: Size, { isChecked, state }: SwitchCase) {
+  return `Switch / ${isChecked ? 'включён' : 'выключен'} / ${size.infix}${state}`;
 }
 
 function switchIn(page: Page, label: string) {
   return item(page, label).getByRole('switch');
 }
 
-async function forceColors(page: Page, theme: Theme): Promise<void> {
-  await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
-  expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
-}
-
-/** Вычисленные цвета образцов: фон, залитый системным цветом. */
 async function specimens(page: Page): Promise<Record<System, string>> {
   const got = await page.evaluate((names) => {
     const box = document.createElement('div');
@@ -66,7 +62,7 @@ async function specimens(page: Page): Promise<Record<System, string>> {
     return Object.fromEntries(entries);
   }, SYSTEM);
 
-  // Контроль: краска образцов различима, иначе равенство ниже ничего не значит.
+  // Specimens that look alike would make every equality below empty.
   expect(new Set([got['Canvas'], got['ButtonText'], got['Highlight'], got['GrayText']]).size).toBe(
     4,
   );
@@ -109,10 +105,7 @@ function geometryOf(autosaveSwitch: Locator) {
 
 type Point = [x: number, y: number];
 
-/**
- * Точки снимка страницы; координаты в px от левого верхнего угла дорожки. Браузер рисует прямоугольники с целого px,
- * поэтому дробное место угла (в галерее 266,72) округляется так же.
- */
+/** The browser snaps rectangles to whole px, so a fractional corner (266.72 in the gallery) is rounded the same way. */
 async function pixels(
   page: Page,
   autosaveSwitch: Locator,
@@ -147,13 +140,16 @@ async function pixels(
   );
 }
 
-/** Рамка, дорожка и кружок цветов `want`; рамка и кружок видны на снимке, рамка - по самому краю дорожки. */
+interface ExpectedPaint {
+  size: Size;
+  isChecked: boolean;
+  want: Paint;
+}
+
 async function expectPaint(
   page: Page,
   autosaveSwitch: Locator,
-  size: Size,
-  checked: boolean,
-  want: Paint,
+  { size, isChecked, want }: ExpectedPaint,
 ) {
   const color = await specimens(page);
 
@@ -169,13 +165,12 @@ async function expectPaint(
     .poll(() => geometryOf(autosaveSwitch))
     .toEqual({
       track: [size.width, size.height],
-      thumb: [checked ? size.on : 2, 2, size.height - 4, size.height - 4],
+      thumb: [isChecked ? size.on : 2, 2, size.height - 4, size.height - 4],
     });
 
   const [x, y] = [size.width / 2, size.height / 2];
-  const thumbX = (checked ? size.on : 2) + (size.height - 4) / 2;
-  // Окно настроек стоит на дробном месте, и край дорожки уходит от целого px до половины px в любую сторону: рамка
-  // ищется на отрезке от -0,5 до 1,5 px поперёк края.
+  const thumbX = (isChecked ? size.on : 2) + (size.height - 4) / 2;
+  // The settings window sits at a fraction of a px, so the frame is searched from -0.5 to 1.5 px across the edge.
   const across = Array.from({ length: 2 * SCALE }, (_, i) => (i + 0.5) / SCALE - 0.5);
   const [page0, thumb, track, ...dots] = await pixels(page, autosaveSwitch, [
     [x, -0.75],
@@ -188,7 +183,7 @@ async function expectPaint(
   ]);
   const frames = ['сверху', 'справа', 'снизу', 'слева'].map((side, i) => {
     const line = dots.slice(i * across.length, (i + 1) * across.length);
-    // первый сплошной цвет от края: две одинаковые точки подряд, сглаженный край одной точкой не в счёт
+    // two equal pixels in a row are a solid colour; a single smoothed pixel does not count
     const solid = line.find((dot, index) => dot !== page0 && dot === line[index + 1]);
 
     expect(solid, `рамка видна на фоне окна: ${side}`).toBeDefined();
@@ -215,10 +210,10 @@ function outlineOf(autosaveSwitch: Locator) {
 }
 
 const S1 = [
-  { title: 'включён', checked: true, state: 'normal', want: ON },
-  { title: 'выключен', checked: false, state: 'normal', want: OFF },
-  { title: 'включён и недоступен', checked: true, state: 'disabled', want: DISABLED },
-  { title: 'выключен и недоступен', checked: false, state: 'disabled', want: DISABLED },
+  { title: 'включён', isChecked: true, state: 'normal', want: ON },
+  { title: 'выключен', isChecked: false, state: 'normal', want: OFF },
+  { title: 'включён и недоступен', isChecked: true, state: 'disabled', want: DISABLED },
+  { title: 'выключен и недоступен', isChecked: false, state: 'disabled', want: DISABLED },
 ] as const;
 
 for (const theme of THEMES) {
@@ -229,53 +224,52 @@ for (const theme of THEMES) {
     });
 
     for (const size of SIZES) {
-      for (const { title, checked, state, want } of S1) {
+      for (const { title, isChecked, state, want } of S1) {
         test(`S-1 ${size.size}, ${title}: рамка ${want.frame}, дорожка ${want.track}, кружок ${want.thumb}`, async ({
           page,
         }) => {
-          const autosaveSwitch = switchIn(page, labelOf(size, checked, state));
+          const autosaveSwitch = switchIn(page, labelOf(size, { isChecked, state }));
 
-          await expect(autosaveSwitch).toHaveAttribute('aria-checked', String(checked));
+          await expect(autosaveSwitch).toHaveAttribute('aria-checked', String(isChecked));
           await autosaveSwitch.scrollIntoViewIfNeeded();
-          await expectPaint(page, autosaveSwitch, size, checked, want);
+          await expectPaint(page, autosaveSwitch, { size, isChecked, want });
           expect(await outlineOf(autosaveSwitch)).toBe('none');
 
           if (state === 'normal') {
             return;
           }
 
-          // под мышью недоступный тот же
           await autosaveSwitch.hover({ force: true });
           expect(await autosaveSwitch.evaluate((element) => element.matches(':hover'))).toBe(true);
-          await expectPaint(page, autosaveSwitch, size, checked, want);
+          await expectPaint(page, autosaveSwitch, { size, isChecked, want });
         });
       }
 
-      for (const checked of [true, false]) {
-        const name = checked ? 'включённый' : 'выключенный';
-        const want = checked ? ON : OFF;
+      for (const isChecked of [true, false]) {
+        const name = isChecked ? 'включённый' : 'выключенный';
+        const want = isChecked ? ON : OFF;
 
         test(`S-2 ${size.size}, ${name} под мышью: цвета те же, контура фокуса нет`, async ({
           page,
         }) => {
-          const autosaveSwitch = switchIn(page, labelOf(size, checked, 'normal'));
+          const autosaveSwitch = switchIn(page, labelOf(size, { isChecked, state: 'normal' }));
 
           await autosaveSwitch.hover();
           expect(await autosaveSwitch.evaluate((element) => element.matches(':hover'))).toBe(true);
-          await expectPaint(page, autosaveSwitch, size, checked, want);
+          await expectPaint(page, autosaveSwitch, { size, isChecked, want });
           expect(await outlineOf(autosaveSwitch)).toBe('none');
         });
 
         test(`S-2 ${size.size}, ${name} с фокусом от Tab: цвета те же, контур 2 px снаружи рамки`, async ({
           page,
         }) => {
-          const label = labelOf(size, checked, 'normal');
+          const label = labelOf(size, { isChecked, state: 'normal' });
           const autosaveSwitch = switchIn(page, label);
 
           await tabTo(page, autosaveSwitch, { from: captionOf(page, label), limit: 3 });
           expect(await outlineOf(autosaveSwitch)).toBe('solid 2px');
-          // между рамкой и контуром остаётся просвет в 1 px: точка -0,75 в expectPaint - фон окна
-          await expectPaint(page, autosaveSwitch, size, checked, want);
+          // a 1 px gap stays between the frame and the focus outline: point -0.75 in expectPaint is the window behind
+          await expectPaint(page, autosaveSwitch, { size, isChecked, want });
           const [gap, ring, out] = await pixels(page, autosaveSwitch, [
             [size.width / 2, -0.75],
             [size.width / 2, -2],
@@ -284,9 +278,8 @@ for (const theme of THEMES) {
 
           expect(ring, 'контур виден').not.toBe(gap);
           expect(out, 'контур кончается на 3 px').toBe(gap);
-          // мышь поверх фокуса положение тоже не прячет
           await autosaveSwitch.hover();
-          await expectPaint(page, autosaveSwitch, size, checked, want);
+          await expectPaint(page, autosaveSwitch, { size, isChecked, want });
         });
       }
     }
@@ -298,7 +291,7 @@ for (const size of SIZES) {
     page,
   }) => {
     await openGallery(page, 'dark');
-    const autosaveSwitch = switchIn(page, labelOf(size, false, 'normal'));
+    const autosaveSwitch = switchIn(page, labelOf(size, { isChecked: false, state: 'normal' }));
 
     await autosaveSwitch.scrollIntoViewIfNeeded();
     const knob = size.height - 4;
@@ -309,13 +302,13 @@ for (const size of SIZES) {
     const before = await place();
 
     await forceColors(page, 'dark');
-    await expectPaint(page, autosaveSwitch, size, false, OFF);
+    await expectPaint(page, autosaveSwitch, { size, isChecked: false, want: OFF });
     expect(await place()).toEqual(before);
 
     const state = () => autosaveSwitch.getAttribute('aria-checked');
     const grow = size.size === 'малый' ? 4 : 0;
 
-    for (const [dy, hits] of [
+    for (const [dy, isHit] of [
       [size.height / 2, true],
       [-3.5, grow > 0],
       [size.height + 3.5, grow > 0],
@@ -326,25 +319,27 @@ for (const size of SIZES) {
 
       await page.mouse.click(before!.x + size.width / 2, before!.y + dy);
 
-      if (hits) {
+      if (isHit) {
         await expect.poll(state, { message: `щелчок на ${dy} px` }).not.toBe(was);
       } else {
         expect(await state(), `щелчок на ${dy} px`).toBe(was);
       }
     }
 
-    if ((await state()) === 'false') {
+    const checkedAfterClicks = await state();
+
+    if (checkedAfterClicks === 'false') {
       await autosaveSwitch.click();
     }
 
-    await expectPaint(page, autosaveSwitch, size, true, ON);
+    await expectPaint(page, autosaveSwitch, { size, isChecked: true, want: ON });
     await page.emulateMedia({ forcedColors: 'none' });
     await expect.poll(() => geometryOf(autosaveSwitch)).toEqual(at(size.on));
     expect(await place()).toEqual(before);
   });
 }
 
-// Настоящие места: у выключателя другие предки, чем в галерее, и рамка обязана остаться на нём.
+// The ancestors differ from the gallery ones, and the frame must still stay on the switch.
 const PLACES: { title: string; place: Place; at: (page: Page) => Locator; size: Size }[] = [
   { title: 'строка состояния', place: 'sheet', at: CONTROLS.autosave.at, size: SIZES[1] },
   {
@@ -367,15 +362,15 @@ for (const { title, place, at, size } of PLACES) {
 
     for (let i = 0; i < 2; i++) {
       await autosaveSwitch.scrollIntoViewIfNeeded();
-      const checked = (await autosaveSwitch.getAttribute('aria-checked')) === 'true';
-      const want = checked ? ON : OFF;
+      const isChecked = (await autosaveSwitch.getAttribute('aria-checked')) === 'true';
+      const want = isChecked ? ON : OFF;
 
       await page.mouse.move(0, 0);
-      await expectPaint(page, autosaveSwitch, size, checked, want);
+      await expectPaint(page, autosaveSwitch, { size, isChecked, want });
       await autosaveSwitch.hover();
-      await expectPaint(page, autosaveSwitch, size, checked, want);
+      await expectPaint(page, autosaveSwitch, { size, isChecked, want });
       await autosaveSwitch.click();
-      await expect(autosaveSwitch).toHaveAttribute('aria-checked', String(!checked));
+      await expect(autosaveSwitch).toHaveAttribute('aria-checked', String(!isChecked));
     }
   });
 }

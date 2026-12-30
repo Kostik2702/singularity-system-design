@@ -1,6 +1,4 @@
-// SSD-860 (tester), S-3: another program gives the open project a new name in project.json. The window shows the old
-// name until its first save, then the new one everywhere: the header, the stamp, the exports, the list of projects.
-// The sheet, the selection and the history go on as if nothing had happened. Expectations come from the ticket.
+// Another program renames the open project: the new name shows after the first save, and nothing else changes.
 import { expect, test, type Page } from '@playwright/test';
 import { nodeByName, selectEdgeVia } from '@tests/e2e/editor/support';
 import {
@@ -72,7 +70,6 @@ async function drag(page: Page, name: string): Promise<void> {
   await expect.poll(async () => (await boxOf(page, name)).y - from.y).toBeGreaterThan(100);
 }
 
-/** The project Chat is open, its node is selected, the sheet element is marked, then the name changes outside. */
 async function open(page: Page): Promise<string[]> {
   const errors: string[] = [];
 
@@ -106,7 +103,6 @@ async function open(page: Page): Promise<string[]> {
   return errors;
 }
 
-/** The node is moved and the autosave has written it. */
 async function moveAndSave(page: Page): Promise<void> {
   await drag(page, 'Alpha');
   await expect(async () => expect((await onDisk(page)).updatedAt).not.toMatch(/^2030/)).toPass();
@@ -139,6 +135,16 @@ test('S-3 the new name is seen in the header, the stamp and the export after the
   expect(errors).toEqual([]);
 });
 
+async function expectPictureStamped(page: Page, name: string): Promise<void> {
+  const [svg] = await runExport(page, 'Текущая схема', 'svg');
+
+  expect(svg).toMatch(/(^|\/)x\.svg$/);
+  const written = await writtenFiles(page, '.svg');
+
+  expect(written.map((file) => file.path)).toEqual(['/projects/chat/export/x.svg']);
+  expect((await parseXml(page, asText(written[0]!))).stamp).toContain(name);
+}
+
 test('the history, the contracts view, the picture and the list of projects after the new name', async ({
   page,
 }) => {
@@ -156,13 +162,7 @@ test('the history, the contracts view, the picture and the list of projects afte
   await shows(page, 'Chat 2');
   expect(await onDisk(page)).toMatchObject({ name: 'Chat 2', team: 'new' });
 
-  const [svg] = await runExport(page, 'Текущая схема', 'svg');
-
-  expect(svg).toMatch(/(^|\/)x\.svg$/);
-  const written = await writtenFiles(page, '.svg');
-
-  expect(written.map((file) => file.path)).toEqual(['/projects/chat/export/x.svg']);
-  expect((await parseXml(page, asText(written[0]!))).stamp).toContain('Chat 2');
+  await expectPictureStamped(page, 'Chat 2');
 
   await selectEdgeVia(page, nodeByName(page, 'Alpha'), 'Beta');
   await byTestId(page, 'contracts-entry').click();

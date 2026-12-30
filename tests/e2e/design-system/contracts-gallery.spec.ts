@@ -1,6 +1,4 @@
-// SSD-466 CT-T1: new and extended gallery components of CT-04 (Tag, DataTable, CodeBlock, Sequence, Notice,
-// Input/Select hideLabel, ListItem auto, --color-warning) in both themes (NFR-13 axe and contrast, NFR-16).
-// Inventory and expectations are written by hand from ux.md section 6 and the CT-04 criteria.
+// Inventory and expectations are written by hand, not read from the components.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { THEMES, describeViolations, itemsOf, openGallery } from './support';
@@ -32,7 +30,6 @@ for (const theme of THEMES) {
         }
       }
 
-      // SSD-835: the bar with a button, the button before the cross
       const bar = page.locator('[data-gallery-item="Notice / warning / bar with a button"]');
 
       await expect(bar.getByRole('status')).toBeVisible();
@@ -110,9 +107,9 @@ for (const theme of THEMES) {
       const svg = async (tone: string) => {
         const locator = page.locator(`[data-gallery-item="Notice / ${tone} / inline"] svg`);
 
-        return (await locator.count()) === 0
-          ? null
-          : await locator.first().evaluate((element) => element.innerHTML);
+        const count = await locator.count();
+
+        return count === 0 ? null : await locator.first().evaluate((element) => element.innerHTML);
       };
 
       const icons = Object.fromEntries(
@@ -187,7 +184,7 @@ test('CodeBlock: «Копировать» кладёт в буфер ровно 
   const without = page.locator('[data-gallery-item="CodeBlock / без метки и кнопки"]');
 
   expect(await without.getByRole('button').count()).toBe(0);
-  expect(await withButton.getByRole('button').count()).toBe(1); // control for the line above
+  expect(await withButton.getByRole('button').count()).toBe(1);
   const shown = (await withButton.locator('pre').textContent()) ?? '';
 
   expect(shown.length).toBeGreaterThan(0);

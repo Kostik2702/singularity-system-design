@@ -18,9 +18,6 @@ import {
   expectTheme,
 } from './support';
 
-// П3: на экранах проектов, редактора и окна настроек нет нарушений serious/critical.
-// Ни одно правило и ни одна область не исключены.
-
 test('A4 контроль: сканер видит нарушение на экране проектов (кнопка без имени)', async ({
   page,
 }) => {
@@ -40,7 +37,7 @@ test('A4 контроль: сканер видит нарушение на эк�
 for (const theme of THEMES) {
   test(`A1: экран проектов, тема ${theme}: нет serious/critical`, async ({ page }, info) => {
     await gotoProjects(page);
-    await createProject(page, 'Chat'); // непустой список: строки проекта тоже сканируются
+    await createProject(page, 'Chat'); // a row of the list must be scanned too
     await backToProjects(page);
     await openSettings(page);
     await chooseTheme(page, 'en', theme);
@@ -53,7 +50,7 @@ for (const theme of THEMES) {
       body: JSON.stringify(results.violations, null, 2),
       contentType: 'application/json',
     });
-    // правило контраста действительно выполнялось на тексте экрана
+    // The contrast rule must really have run on the text of the screen.
     const contrast = [...results.passes, ...results.violations].find(
       (violation) => violation.id === 'color-contrast',
     );
@@ -99,7 +96,7 @@ for (const theme of THEMES) {
       await expectTheme(page, theme);
       await expect(page.getByRole('dialog', { name: TEXT[language].settings })).toBeVisible();
       const { results, blocking } = await axeScan(page);
-      // сканер видит само окно: кнопка «Готово» попала в проверенные узлы
+      // the scanner must see the window itself, so its "Done" button has to be among the checked nodes
       const scanned = [...results.passes, ...results.violations].some((violation) =>
         violation.nodes.some((node) => JSON.stringify(node.target).includes('settings-done')),
       );

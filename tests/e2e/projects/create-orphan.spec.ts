@@ -1,7 +1,5 @@
-// SSD-406 (проверка SSD-368): сбой записи нового проекта через окно «Создать проект» на ?storage=session не оставляет
-// в хранилище папку без project.json; повтор с тем же именем получает то же имя (chat-app, не chat-app-2).
-// Ожидания — по критериям SSD-368. Хранилище наблюдается через снимок sessionStorage (ssd.web-storage.v1),
-// который веб-хранилище пишет после каждой операции; после перезагрузки снимок читается снова.
+// A failed write of a new project leaves no folder without project.json, and a retry gets the same name. The storage is
+// read from its sessionStorage snapshot.
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from './support';
 
@@ -62,19 +60,17 @@ test('O1: сбой записи → нет папки-сироты → повт�
   await page.keyboard.press('Enter');
   await expect(dialog.getByRole('alert')).toBeVisible();
 
-  // после сбоя: под /projects ничего (папка проектов сама может остаться)
+  // the projects folder itself may stay
   expect(underProjects(await storedPaths(page))).toEqual([]);
 
-  // повтор без сбоя в том же окне
   await page.keyboard.press('Enter');
   await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
   const after = underProjects(await storedPaths(page));
 
-  // контроль присутствия: тот же запрос находит созданный проект
+  // control: the same query finds the created project
   expect(after).toContain('/projects/chat-app/project.json');
   expect(after.filter((path) => path.startsWith('/projects/chat-app-2'))).toEqual([]);
 
-  // состояние после перезагрузки
   await page.reload();
   const reloaded = underProjects(await storedPaths(page));
 

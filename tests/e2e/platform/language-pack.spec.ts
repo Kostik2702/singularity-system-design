@@ -1,9 +1,6 @@
 /// <reference lib="dom" />
-// SSD-895: ru and uk are files of the build of their own, loaded when they are needed; en is inside the main chunk. The
-// page is the real build with a fake Tauri (support.ts): only the build has these files. A file of a translation is
-// found by its strings, not by its name: the translations of the contracts are named `ru` and `uk` too.
-// Everything the page has ever shown is written down by an observer that is there before the app. The limit of the wait
-// is counted by the clock of the page, which the test moves by hand.
+// ru and uk are files of the build loaded on demand, en is in the main chunk. Only a real build has these files. See
+// docs/code/testing.md, "platform".
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -106,7 +103,6 @@ interface App {
   expectNoStrayFailures(): Promise<void>;
 }
 
-/** Opens the app; does not wait for anything on the page. */
 async function start(page: Page, options: Start = {}): Promise<App> {
   const paths = { ru: packPath('ru'), uk: packPath('uk') };
   const answers: Record<Pack, Answer> = { ru: 'serve', uk: 'serve', ...options.answers };
@@ -159,10 +155,11 @@ async function start(page: Page, options: Start = {}): Promise<App> {
       updatedAt: '2026-03-05T12:00:00.000Z',
       schemas: [],
     }),
-    ...(options.setting
-      ? { [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language: options.setting }) }
-      : {}),
   };
+
+  if (options.setting) {
+    files[SETTINGS_FILE] = JSON.stringify({ formatVersion: 1, language: options.setting });
+  }
 
   await page.addInitScript(
     ([disk, fell]) => {
@@ -179,6 +176,30 @@ async function start(page: Page, options: Start = {}): Promise<App> {
       }
 
       testWindow.__SHOWN__ = [];
+      const attributesOf = (element: Element) => {
+        const found: string[] = [];
+
+        for (const name of ['aria-label', 'title', 'placeholder']) {
+          const value = element.getAttribute(name);
+
+          if (value) {
+            found.push(value);
+          }
+        }
+
+        return found;
+      };
+
+      const visibleTextOf = (node: Node) => {
+        if (node.nodeType !== Node.TEXT_NODE) {
+          return '';
+        }
+
+        const isCode = /^(SCRIPT|STYLE)$/.test(node.parentElement!.tagName);
+
+        return isCode ? '' : node.textContent!.trim();
+      };
+
       const write = () => {
         if (!document.body) {
           return;
@@ -189,19 +210,12 @@ async function start(page: Page, options: Start = {}): Promise<App> {
 
         for (let node: Node | null = walk.currentNode; node; node = walk.nextNode()) {
           if (node instanceof Element) {
-            for (const name of ['aria-label', 'title', 'placeholder']) {
-              const value = node.getAttribute(name);
+            parts.push(...attributesOf(node));
+          } else {
+            const shown = visibleTextOf(node);
 
-              if (value) {
-                parts.push(value);
-              }
-            }
-          } else if (
-            node.nodeType === Node.TEXT_NODE &&
-            !/^(SCRIPT|STYLE)$/.test(node.parentElement!.tagName)
-          ) {
-            if (node.textContent!.trim() !== '') {
-              parts.push(node.textContent!.trim());
+            if (shown !== '') {
+              parts.push(shown);
             }
           }
         }

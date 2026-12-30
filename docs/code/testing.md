@@ -71,3 +71,47 @@ Suites on a project another window or program changes under the open one. Expect
 
 - `journal.test.ts`: the lists of storage calls were taken on commit 42eb96c, before the storage looked at the schema file, and typed in. Since then one call was added: the schema file is read once, after project.json and before the first write.
 - `rename-last-read.test.ts`: the change of the other program comes right after reading number n of x.json ended, and every file is compared byte for byte with what lay there once that program was done.
+
+## design-system
+
+Browser tests of the component gallery and of the screens built from it. Expectations are written by hand.
+
+- `input-frame.spec.ts`: the contrast of 3:1 is computed by WCAG from the computed colours and the real background
+  under the element; the old line colours, the sizes and the places of the elements are numbers recorded before the
+  frames were made stronger.
+- `selected-forced-colors.spec.ts`, `switch-forced-colors.spec.ts`: `forced-colors: active`. An expected colour is
+  read from a specimen of the same system colour in the same container, because `Highlight` is translucent and the
+  palette follows the colour scheme. Whether a fill, a frame or a knob is really drawn is read from screenshot
+  pixels: computed style does not show a window-coloured backplate under letters, and a pseudo-element without
+  `content` has computed colours but no frame. The look outside this mode is held by `snapshots.spec.ts`.
+
+## platform
+
+The tests use the real build of the app with a fake Tauri (`support.ts`); the real window is checked by a person
+(`tests/manual/desktop.md`).
+
+- `foreign-drop.spec.ts`: a foreign drop is sent by the protocol command `Input.dispatchDragEvent`. The browser acts
+  on it as on a real one, while on a `drop` made by a script it opens nothing with or without the guard. Every test
+  also makes the same drop where it has to work: a file and a link open a tab on an empty page, a text is let into
+  a field. Chromium never leaves the page for a dropped address, WebKit does, so for a text the cancelled event is read.
+- `language-pack.spec.ts`: a file of a translation is found by its strings, not by its name, because the
+  translations of the contracts are named `ru` and `uk` too. An observer installed before the app writes down
+  everything the page has ever shown; the limit of the wait is counted by the clock of the page, moved by the test.
+- `page-restart.spec.ts`: the test loads the dead page again (in the app Rust does it, `src-tauri/src/page_crash.rs`).
+  The disk outlives the page: it is put into the storage of the tab before the page goes away. A page that fell with
+  a project open says so once, over the list, and offers to return to the project.
+- `system-menu.spec.ts`: a test cannot see the menu, so it reads whether `contextmenu` was refused.
+
+## projects
+
+Browser tests of the list of projects and of what happens to a project's files.
+
+- `bars-area.spec.ts`: the numbers are those of the requirements (a third of the window, 220 and 112 px), and what
+  is on the screen is asked from the points of the page. "The same pixels as before the change" is not tested here:
+  it needs the tree before the change.
+- `hold-enter.spec.ts`: headless Chromium makes no auto-repeat of its own. Playwright sends `keydown` with
+  `repeat: true` when `keyboard.down` is called for a key that is already down, so a hold is modelled as a `down`
+  every 33 ms. The test checks that repeats reached `btn-back` after the 400 ms window.
+- `list-focus.spec.ts`: the reading of the projects folder waits for `releaseList`, and every move of the focus is
+  recorded, so a focus that went away and came back is seen. The cases with a real crash of the page are in
+  `platform/page-restart.spec.ts`.

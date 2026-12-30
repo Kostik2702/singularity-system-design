@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 export type Theme = 'dark' | 'light';
 export const THEMES: readonly Theme[] = ['dark', 'light'];
 
-/** Список написан руками: компонент, пропавший из галереи, должен ронять тесты. */
+/** Written by hand: a component missing from the gallery must fail the tests. */
 export const COMPONENTS = [
   'Button',
   'IconButton',
@@ -29,7 +29,7 @@ export const COMPONENTS = [
   'Notice',
 ] as const;
 
-/** data-gallery-item имеет вид «Компонент / пример»; « / » отличает Icon от IconButton. */
+/** The « / » keeps Icon from matching IconButton. */
 export function itemsOf(page: Page, component: string): Locator {
   return page.locator(`[data-gallery-item^="${component} / "]`);
 }
@@ -38,13 +38,13 @@ export function item(page: Page, label: string): Locator {
   return page.locator(`[data-gallery-item="${label}"]`);
 }
 
-/** Открывает галерею и включает тему кнопкой самой галереи (так её включает пользователь). */
+/** The theme is switched with the gallery's own button, as a user does it. */
 export async function openGallery(page: Page, theme: Theme): Promise<void> {
   await page.goto('/?gallery');
   await expect(page.locator('[data-gallery-item]').first()).toBeVisible();
   const switcher = page.getByTestId('gallery-theme');
-  // Атрибут data-theme галерея сама не ставит: нужная тема задаётся переключением туда и обратно,
-  // потому что выбор уже выбранного значения событие не порождает.
+  // The gallery does not set data-theme by itself, and choosing the chosen value raises no event, so it goes there and
+  // back.
   const other: Theme = theme === 'dark' ? 'light' : 'dark';
 
   await switcher.getByRole('radio', { name: other }).click();
@@ -56,7 +56,6 @@ export async function openGallery(page: Page, theme: Theme): Promise<void> {
 
 const harnessUrl = '/@fs' + fileURLToPath(new URL('./live-harness.js', import.meta.url));
 
-/** Открывает галерею, выбирает тему и монтирует на странице настоящие Dialog и Tooltip. */
 export async function openLive(page: Page, theme: Theme): Promise<void> {
   await openGallery(page, theme);
   await page.evaluate(async (url) => {
@@ -71,7 +70,7 @@ export async function openLive(page: Page, theme: Theme): Promise<void> {
   await expect(page.getByTestId('live')).toBeVisible();
 }
 
-/** Достаточно нарушений serious/critical для провала; остальные возвращаются для отчёта. */
+/** Only serious and critical violations fail a test; the rest are returned for the report. */
 export async function axeScan(page: Page) {
   const results = await new AxeBuilder({ page }).analyze();
   const blocking = results.violations.filter(
@@ -92,7 +91,6 @@ export function describeViolations(
     .join('\n');
 }
 
-/** Всё, что может показывать фокус: контур, тень, рамка, фон. */
 export async function focusLook(element: Locator): Promise<string> {
   return element.evaluate((node) => {
     const style = getComputedStyle(node);
@@ -106,7 +104,6 @@ export async function focusLook(element: Locator): Promise<string> {
   });
 }
 
-/** Контур или тень настоящие: не none и не нулевой ширины. */
 export async function hasFocusIndicator(element: Locator): Promise<boolean> {
   return element.evaluate((node) => {
     const style = getComputedStyle(node);
@@ -117,10 +114,7 @@ export async function hasFocusIndicator(element: Locator): Promise<boolean> {
   });
 }
 
-/**
- * Нажимает Tab, пока фокус не попадёт на элемент; возвращает число нажатий. Не нашёл за limit — тест красный.
- * from: куда щёлкнуть, чтобы задать точку отсчёта (как делает пользователь); без него отсчёт идёт с начала страницы.
- */
+/** `from` is clicked to set where Tab starts, as a user would; without it the walk starts at the top of the page. */
 export async function tabTo(
   page: Page,
   target: Locator,
@@ -137,7 +131,9 @@ export async function tabTo(
   for (let i = 1; i <= limit; i++) {
     await page.keyboard.press('Tab');
 
-    if (await target.evaluate((node) => node === document.activeElement)) {
+    const isFocused = await target.evaluate((node) => node === document.activeElement);
+
+    if (isFocused) {
       return i;
     }
   }
@@ -145,12 +141,12 @@ export async function tabTo(
   throw new Error(`Tab не дошёл до элемента за ${limit} нажатий`);
 }
 
-/** Подпись примера галереи: от неё отсчитывается Tab, чтобы ловушка в соседнем примере не скрывала этот. */
+/** Tab is counted from here, so that a trap in the specimen before does not hide this one. */
 export function captionOf(page: Page, label: string): Locator {
   return item(page, label).locator('figcaption');
 }
 
-/** Считает клики по элементу: клавиатурная активация родной кнопки даёт click. */
+/** A native button gives a click for activation by keys too. */
 export async function countClicks(target: Locator): Promise<() => Promise<number>> {
   await target.evaluate((node) => {
     const element = node as HTMLElement & { __clicks?: number };
@@ -166,8 +162,7 @@ export async function countClicks(target: Locator): Promise<() => Promise<number
 }
 
 /**
- * Контур фокуса нарисован самим компонентом: сплошной, не тоньше 2 px. Контур браузера по умолчанию
- * (outline-style: auto) не считается: он появляется и у компонента без собственного стиля фокуса.
+ * The default outline of the browser (auto) does not count: a component without a focus style of its own has it too.
  */
 export async function outlineVisible(element: Locator): Promise<boolean> {
   return element.evaluate((node) => {
@@ -177,9 +172,11 @@ export async function outlineVisible(element: Locator): Promise<boolean> {
   });
 }
 
-/**
- * Элементы, до которых обязан дойти Tab; список написан руками, независимо от компонентов.
- * Радиокнопки сюда не входят: в группе Tab берёт одну (проверяется по role=radiogroup отдельно).
- */
+/** Written by hand; radios are left out because Tab takes one of a group, which is checked through role=radiogroup. */
 export const TABBABLE_SELECTOR =
   'button:not([disabled]):not([role="radio"]), input:not([disabled]), textarea:not([disabled]), [role="switch"]:not([disabled]), [role="combobox"]:not([disabled])';
+
+export async function forceColors(page: Page, theme: Theme): Promise<void> {
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
+  expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+}

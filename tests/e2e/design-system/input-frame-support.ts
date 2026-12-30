@@ -1,6 +1,5 @@
 /// <reference lib="dom" />
-// SSD-811: помощники спеки input-frame.spec.ts. Экраны приложения открываются через интерфейс, цвета читаются
-// вычисленными и сводятся к непрозрачному цвету с учётом всех слоёв под элементом.
+// Colours are read as computed and flattened through every layer under the element to an opaque one.
 import { expect, type Locator, type Page } from '@playwright/test';
 import {
   enterContracts,
@@ -14,7 +13,7 @@ import { openGallery, type Theme } from './support';
 
 export type Rgb = [number, number, number];
 
-/** Значения токенов до SSD-811 (src/ui/tokens/tokens.css на ea23468), записаны руками. */
+/** Token values of src/ui/tokens/tokens.css before the frames were made stronger, copied by hand. */
 export const OLD: Record<Theme, Record<'border' | 'edge' | 'accent' | 'accentHover', Rgb>> = {
   dark: {
     border: [0x36, 0x3c, 0x46],
@@ -31,19 +30,17 @@ export const OLD: Record<Theme, Record<'border' | 'edge' | 'accent' | 'accentHov
 };
 
 export interface Look {
-  /** Видимая рамка: внутренняя тень 1 px, иначе border; null, если нет ни той ни другой. */
+  /** An inset 1 px shadow, else the border; null when there is neither. */
   frame: Rgb | null;
   kind: 'border' | 'inset' | 'none';
-  /** Свой фон элемента поверх того, что под ним. */
   own: Rgb;
-  /** Фон под элементом: слои предков, сложенные до первого непрозрачного. */
+  /** Layers of the ancestors, put together up to the first opaque one. */
   under: Rgb;
-  /** Произведение прозрачностей элемента и предков. */
   opacity: number;
   color: Rgb;
 }
 
-/** Что нарисовано у элемента. Четыре стороны рамки обязаны быть одного цвета и по 1 px. */
+/** The four sides of the frame must be of one colour and 1 px wide. */
 export async function lookOf(target: Locator): Promise<Look> {
   return target.evaluate((node) => {
     const context = document
@@ -69,38 +66,48 @@ export async function lookOf(target: Locator): Promise<Look> {
 
     const rgb = (color: Rgba): [number, number, number] => [color[0], color[1], color[2]];
 
-    const layers: Rgba[] = [];
-    let opacity = Number(getComputedStyle(node).opacity);
-    let solid = false;
+    // the opacity of the node with its ancestors and the colour painted under it
+    const surfaceOf = () => {
+      const layers: Rgba[] = [];
+      let opacity = Number(getComputedStyle(node).opacity);
+      let solid = false;
 
-    for (let element = node.parentElement; element; element = element.parentElement) {
-      const parentStyle = getComputedStyle(element);
+      for (let element = node.parentElement; element; element = element.parentElement) {
+        const parentStyle = getComputedStyle(element);
 
-      opacity *= Number(parentStyle.opacity);
+        opacity *= Number(parentStyle.opacity);
 
-      if (solid) {
-        continue;
+        if (solid) {
+          continue;
+        }
+
+        if (parentStyle.backgroundImage !== 'none') {
+          throw new Error('под элементом картинка, фон не посчитать');
+        }
+
+        const color = parse(parentStyle.backgroundColor);
+
+        layers.push(color);
+        solid = color[3] === 1;
       }
 
-      if (parentStyle.backgroundImage !== 'none') {
-        throw new Error('под элементом картинка, фон не посчитать');
+      if (!solid) {
+        throw new Error('под элементом нет непрозрачного фона');
       }
 
-      const color = parse(parentStyle.backgroundColor);
+      let under: Rgba = [0, 0, 0, 1];
 
-      layers.push(color);
-      solid = color[3] === 1;
-    }
+      for (const layer of [...layers].reverse()) {
+        under = over(layer, under);
+      }
 
-    if (!solid) {
-      throw new Error('под элементом нет непрозрачного фона');
-    }
+      return { opacity, under };
+    };
 
-    const under = layers.reduceRight<Rgba>((below, top) => over(top, below), [0, 0, 0, 1]);
-
+    const { opacity, under } = surfaceOf();
     const nodeStyle = getComputedStyle(node);
     const own = over(parse(nodeStyle.backgroundColor), under);
-    // «rgb(…) 0px 0px 0px 1px inset»: слои тени делятся запятыми вне скобок
+    // The layers of a shadow are separated by commas that are outside brackets.
     const ring = nodeStyle.boxShadow
       .split(/,(?![^(]*\))/)
       .map((layer) => /^\s*(.+?) 0px 0px 0px 1px inset\s*$/.exec(layer)?.[1])
@@ -137,7 +144,6 @@ export async function lookOf(target: Locator): Promise<Look> {
   });
 }
 
-/** Контраст WCAG 2.x двух непрозрачных цветов. */
 export function contrast(left: Rgb, right: Rgb): number {
   const lum = (rgb: Rgb) => {
     const [red, green, blue] = rgb.map((channel) => {
@@ -229,7 +235,7 @@ function textbox(page: Page, name: string) {
   return byTestId(page, 'contract-editor').getByRole('textbox', { name, exact: true });
 }
 
-/** Элементы ввода на своих экранах; каждый локатор обязан находить ровно один элемент. */
+/** Every locator must match exactly one element. */
 export const CONTROLS = {
   input: { place: 'edit', at: (page: Page) => textbox(page, 'Title') },
   textarea: { place: 'edit', at: (page: Page) => textbox(page, 'Behavior') },
@@ -255,7 +261,9 @@ export const CONTROLS = {
 export async function turnOff(page: Page, autosaveSwitch: Locator): Promise<void> {
   await expect(autosaveSwitch).toBeVisible();
 
-  if ((await autosaveSwitch.getAttribute('aria-checked')) === 'true') {
+  const checkedState = await autosaveSwitch.getAttribute('aria-checked');
+
+  if (checkedState === 'true') {
     await autosaveSwitch.click();
   }
 
@@ -271,7 +279,6 @@ export interface Box {
   height: number;
 }
 
-/** Прямоугольники всех элементов ввода экрана в порядке DOM. */
 export async function inputBoxes(page: Page): Promise<Box[]> {
   return page.evaluate(() => {
     const all = document.querySelectorAll<HTMLElement>(

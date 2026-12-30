@@ -1,7 +1,5 @@
-// UX-10 (SSD-350), проверка SSD-371: ошибки по-человечески — фраза и шаг, путь в конце; «Папка недоступна» с шагом
-// рядом с «Изменить папку»; читаемые строки сломанных проектов с причиной по коду ошибки и путём в title.
-// Ожидания написаны по спецификации docs/ux-review/2026-12-12-ux-epic.md, раздел UX-10 (критерии 3–6) и
-// Приложение A (тексты ключей errors.*, projects.*), а не по коду. Язык интерфейса — русский (тексты спеки).
+// Errors say what happened and what to do, with the path at the end. Expectations follow
+// docs/ux-review/2026-12-12-ux-epic.md, not the code.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { axeScan, expectTheme, rows, byTestId, type Theme } from './support';
 
@@ -10,7 +8,6 @@ const URL = '/?storage=session';
 
 type Seed = Record<string, string | { dir: true }>;
 
-/** Снимок веб-хранилища до загрузки страницы: файлы (путь → текст) и папки ({ dir: true }). */
 async function seedStorage(page: Page, entries: Seed): Promise<void> {
   await page.addInitScript(
     ([key, all]) => {
@@ -84,7 +81,7 @@ async function text(locator: Locator) {
   return ((await locator.textContent()) ?? '').replace(/\s+/g, ' ').trim();
 }
 
-/** Тексты из Приложения A спеки (ru). */
+/** Texts of the spec appendix (ru). */
 const WRITE_STEP = 'Проверьте, что папка доступна для записи, и попробуйте ещё раз.';
 const CORRUPT =
   'Файл проекта повреждён. Восстановите project.json из копии или удалите папку проекта.';
@@ -120,7 +117,6 @@ test.describe('UX-10 критерий 3: сбой записи — фраза, �
     expect(created).toMatch(/ Файл: \/projects\/w1\/\S+\.json$/);
     expect(created).not.toMatch(/Не удалось.*Не удалось/);
 
-    // повтор без сбоя создаёт схему; затем переименование со сбоем
     await byTestId(page, 'create-first-schema').click();
     await expect(byTestId(page, 'title-block')).toBeVisible();
     const item = byTestId(page, 'schema-item').first();
@@ -164,7 +160,7 @@ test.describe('UX-10 критерий 3: сбой записи — фраза, �
         'Не удалось создать проект. Проверьте, что папка проектов доступна для записи, и попробуйте ещё раз.',
       ),
     ).toBe(true);
-    expect(message).toMatch(/: \/projects$/); // путь в конце
+    expect(message).toMatch(/: \/projects$/); // the path comes last
     expect(message).not.toMatch(/Не удалось.*Не удалось/);
     expect(message.toLowerCase()).not.toContain('файл');
   });
@@ -183,7 +179,7 @@ test.describe('UX-10 критерий 4: папка проектов недос�
     const change = page.getByRole('button', { name: 'Изменить папку' });
 
     await expect(change).toBeVisible();
-    // «рядом / в одном блоке»: у алерта и кнопки общий ближайший блок footer
+    // "side by side" means the alert and the button share the nearest block, the footer
     const sameBlock = await alert.evaluate((element) => {
       const changeButton = [...document.querySelectorAll('button')].find(
         (button) => button.textContent?.trim() === 'Изменить папку',
@@ -194,7 +190,6 @@ test.describe('UX-10 критерий 4: папка проектов недос�
     });
 
     expect(sameBlock).toBe(true);
-    // «Создать проект» остаётся активной
     await expect(byTestId(page, 'create-project')).toBeEnabled();
   });
 
@@ -221,7 +216,7 @@ test.describe('UX-10 критерий 4: папка проектов недос�
 const BROKEN: Seed = {
   '/projects/a-corrupt/project.json': '{ "formatVersion": ',
   '/projects/b-newer/project.json': JSON.stringify({ formatVersion: 99 }),
-  '/projects/c-io/project.json': { dir: true }, // чтение «файла», который папка, — ошибка io
+  '/projects/c-io/project.json': { dir: true }, // reading a "file" that is a folder is an io error
   '/projects/d-ok/project.json': manifest('Исправный'),
 };
 
@@ -229,7 +224,7 @@ function brokenRow(page: Page, dir: string) {
   return rows(page).filter({ hasText: dir });
 }
 
-/** Контраст двух цветов rgb(a) по WCAG 2.x; фон — первый непрозрачный предок. Вторая реализация к axe. */
+/** A second implementation besides axe: WCAG 2.x contrast against the first opaque ancestor. */
 async function contrastOf(locator: Locator): Promise<number> {
   return locator.evaluate((element) => {
     const parse = (color: string) => {
@@ -286,7 +281,7 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
     expect(await reason('b-newer')).toBe(NEWER);
     expect(await reason('c-io')).toBe(UNREADABLE);
     expect(await reason('c-io')).not.toContain('повреждён');
-    // контроль: у исправной строки нет причины
+    // control: a healthy row has no reason
     await expect(
       rows(page).filter({ hasText: 'Исправный' }).getByTestId('project-error'),
     ).toHaveCount(0);
@@ -315,7 +310,6 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
 
       for (const dir of ['a-corrupt', 'b-newer', 'c-io']) {
         const row = brokenRow(page, dir);
-        // непрозрачность самой строки и всех предков до body
         const opacities = await row.evaluate((element) => {
           const out: string[] = [];
 
@@ -352,8 +346,8 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
           violation.nodes.map((node) => JSON.stringify(node.target)),
         ),
       ).toEqual([]);
-      // axe не меряет контраст текста внутри disabled-кнопки (замер SSD-371: 0 узлов project-error в color-contrast
-      // на обеих темах), поэтому оракул контраста причины — ручной расчёт выше, axe — только «нет нарушений».
+      // axe skips the contrast of text in a disabled button, so the reason is measured by hand above and axe only
+      // checks for violations.
     });
   }
 

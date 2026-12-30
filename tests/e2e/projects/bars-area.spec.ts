@@ -1,9 +1,6 @@
 /// <reference lib="dom" />
-// SSD-914 (tester): the yellow bars scroll in an area of their own, the red ones and the sheet stay on the screen. The
-// built application with a fake Tauri: real wheel, mouse and keys. The numbers are those of the criteria (a third of
-// the window, 220 and 112 px), what is on the screen is asked from the points of the page. The scenarios are S-1, S-2
-// and S-4…S-10 of the ticket; S-3 (the same pixels as before) needs the tree before the change and is no test.
-// SSD-954 (tester), the last block: a word wider than a bar wraps in every yellow bar. Its S-4 (pixels) is no test.
+// Yellow bars scroll in an area of their own, red ones and the sheet stay on screen; real wheel, mouse and keys. See
+// docs/code/testing.md, "projects".
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
 import {
@@ -27,7 +24,6 @@ const ROOMY = { width: 1280, height: 1900 };
 const WIDE = 'W'.repeat(120);
 
 type Language = 'en' | 'ru' | 'uk';
-/** The names of the close button of a bar and of the button that starts the contracts over. */
 const WORDS: Record<Language, { dismiss: string; over: string }> = {
   en: { dismiss: 'Dismiss', over: 'Start over' },
   ru: { dismiss: 'Закрыть', over: 'Начать заново' },
@@ -40,20 +36,16 @@ interface World {
   long?: number;
   /** The name of the first schema, the one that opens. */
   openName?: string;
-  /** The names of the two nodes of every sheet. */
   nodeNames?: [string, string];
   /** The second node of this schema stands beyond the limit of the sheet: one more yellow bar. */
   beyond?: number;
-  /** The contracts file of the first schema is damaged. */
   damaged?: boolean;
   /** The first schema of the list cannot be read: no schema is open. */
   unreadable?: boolean;
-  /** The first schema has no contracts file yet. */
   noContracts?: boolean;
   language?: Language;
   /** The name of the schema file of the first schema, without the extension. */
   fileName?: string;
-  /** The name of the folder of the project. */
   folder?: string;
 }
 
@@ -67,74 +59,84 @@ interface Item {
   file: string;
 }
 
+function shownName(world: World, i: number): string {
+  if (i === 0 && world.openName) {
+    return world.openName;
+  }
+
+  if (i < (world.long ?? 0)) {
+    return WIDE;
+  }
+
+  return `Kept ${i}`;
+}
+
+function diagramText(world: World, { i, name }: { i: number; name: string }): string {
+  const [from, to] = world.nodeNames ?? ['Client', 'Billing'];
+  const x = world.beyond === i ? 8200 : 420;
+
+  return JSON.stringify({
+    formatVersion: 1,
+    id: `b${i}`,
+    kind: 'architecture',
+    name,
+    nodes: [
+      { id: 'n_1', type: 'client', name: from },
+      { id: 'n_2', type: 'service', name: to },
+    ],
+    edges: [
+      {
+        id: 'e_1',
+        type: 'http',
+        from: { node: 'n_1' },
+        to: { node: 'n_2' },
+        contractCount: i === 0 && world.noContracts ? 0 : 1,
+      },
+    ],
+    layout: {
+      nodes: { n_1: { x: x - 360, y: 60 }, n_2: { x, y: 60 } },
+      edges: { e_1: { waypoints: [] } },
+    },
+  });
+}
+
+function contractsText(world: World, i: number): string {
+  if (i === 0 && world.damaged) {
+    return '{"formatVersion": 1, "edges": [oops';
+  }
+
+  return JSON.stringify({
+    formatVersion: 1,
+    schemaId: `b${i}`,
+    edges: {
+      e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: '/x' }],
+    },
+  });
+}
+
 function folderOf(world: World) {
   const schemas: Item[] = [];
   const files: Record<string, string> = {};
-  const [from, to] = world.nodeNames ?? ['Client', 'Billing'];
 
   for (let i = 0; i < world.bars; i += 1) {
     const stem = i === 0 && world.fileName ? world.fileName : `f${i}`;
     const file = `schemas/${stem}.json`;
     const long = i < (world.long ?? 0);
 
-    const shownName = () => {
-      if (i === 0 && world.openName) {
-        return world.openName;
-      }
-
-      if (long) {
-        return WIDE;
-      }
-
-      return `Kept ${i}`;
-    };
-
-    const name = shownName();
+    const name = shownName(world, i);
 
     schemas.push(
       { id: `a${i}`, name: long ? WIDE : `Gone ${i}`, file },
       { id: `b${i}`, name, file },
     );
-    const x = world.beyond === i ? 8200 : 420;
 
-    files[`${dirOf(world)}/${file}`] = JSON.stringify({
-      formatVersion: 1,
-      id: `b${i}`,
-      kind: 'architecture',
-      name,
-      nodes: [
-        { id: 'n_1', type: 'client', name: from },
-        { id: 'n_2', type: 'service', name: to },
-      ],
-      edges: [
-        {
-          id: 'e_1',
-          type: 'http',
-          from: { node: 'n_1' },
-          to: { node: 'n_2' },
-          contractCount: i === 0 && world.noContracts ? 0 : 1,
-        },
-      ],
-      layout: {
-        nodes: { n_1: { x: x - 360, y: 60 }, n_2: { x, y: 60 } },
-        edges: { e_1: { waypoints: [] } },
-      },
-    });
+    files[`${dirOf(world)}/${file}`] = diagramText(world, { i, name });
 
     if (i === 0 && world.noContracts) {
       continue;
     }
 
-    files[`${dirOf(world)}/schemas/${stem}.contracts.json`] =
-      i === 0 && world.damaged
-        ? '{"formatVersion": 1, "edges": [oops'
-        : JSON.stringify({
-            formatVersion: 1,
-            schemaId: `b${i}`,
-            edges: {
-              e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: '/x' }],
-            },
-          });
+    files[`${dirOf(world)}/schemas/${stem}.contracts.json`] = contractsText(world, i);
   }
 
   if (world.unreadable) {
@@ -251,7 +253,6 @@ function whole(one: Locator): Promise<boolean> {
   });
 }
 
-/** The page: how far it can be scrolled and is scrolled; the yellow bars, what is below all the bars, the status bar. */
 function frame(page: Page) {
   return page.evaluate(() => {
     const root = document.documentElement;
@@ -301,7 +302,6 @@ async function wheelToEnd(page: Page): Promise<void> {
   }
 }
 
-/** The disk refuses every write from now on. */
 function refuseWrites(page: Page) {
   return page.evaluate(() => {
     type Invoke = (command: string, args: unknown, options: unknown) => Promise<unknown>;
@@ -318,7 +318,13 @@ function refuseWrites(page: Page) {
 
 /** Both red bars: the link that is there already is drawn once more, then the schema cannot be written. */
 async function twoReds(page: Page): Promise<void> {
-  for (let i = 0; i < 2 && (await red(page).count()) === 0; i += 1) {
+  for (let i = 0; i < 2; i += 1) {
+    const redCount = await red(page).count();
+
+    if (redCount !== 0) {
+      break;
+    }
+
     await node(page, 0).hover();
     const from = (await node(page, 0).locator('.react-flow__handle-right').first().boundingBox())!;
     const to = (await node(page, 1).locator('.react-flow__handle-left').first().boundingBox())!;
@@ -374,10 +380,10 @@ test.describe('S-1: eight bars scroll in their area, the page stands', () => {
       expect(await whole(bars(page).last())).toBe(true);
       expect(await frame(page)).toEqual(before);
 
-      if (where !== 'no schema open') {
-        expect(await whole(byTestId(page, 'save-status'))).toBe(true);
-      } else {
+      if (where === 'no schema open') {
         expect(await whole(red(page))).toBe(true);
+      } else {
+        expect(await whole(byTestId(page, 'save-status'))).toBe(true);
       }
 
       await expectFakeComplete(page);
@@ -876,13 +882,13 @@ test('S-8: without bars the area takes no place, no stop of Tab and says nothing
   await start.focus();
   const stops: (string | null)[] = [];
 
+  let isBack: boolean;
+
   do {
     await page.keyboard.press('Tab');
     stops.push(await page.evaluate(() => document.activeElement!.getAttribute('data-testid')));
-  } while (
-    stops.length < 150 &&
-    !(await start.evaluate((element) => element === document.activeElement))
-  );
+    isBack = await start.evaluate((element) => element === document.activeElement);
+  } while (stops.length < 150 && !isBack);
 
   expect(stops.length).toBeLessThan(150);
   expect(stops.length).toBeGreaterThan(10);
@@ -907,8 +913,8 @@ test('the height of the window changes: the area follows it, the last bar is sti
 });
 
 /**
- * SSD-954. The text of the bar, line by line: the area is scrolled down to the line, as a person does it, and the line
- * must lie inside the area with the text on top of it at its start, middle and end. Returns the lines that do not.
+ * A line must lie inside the scrolled area with its text on top at start, middle and end; returns the lines that do
+ * not.
  */
 function linesHidden(bar: Locator): Promise<string[]> {
   return bar.evaluate((element) => {
@@ -934,18 +940,16 @@ function linesHidden(bar: Locator): Promise<string[]> {
       const line = range.getClientRects()[i]!;
       const y = (line.top + line.bottom) / 2;
       const xs = [line.left + 1, (line.left + line.right) / 2, line.right - 1];
-      const inside =
-        line.left >= bounds.left &&
-        line.right <= bounds.left + box.clientWidth &&
-        line.top >= bounds.top - 1 &&
-        line.bottom <= bounds.bottom + 1;
+      const isAcross = line.left >= bounds.left && line.right <= bounds.left + box.clientWidth;
+      const isDown = line.top >= bounds.top - 1 && line.bottom <= bounds.bottom + 1;
+      const isInside = isAcross && isDown;
       const seen = xs.every((x) => {
         const top = document.elementFromPoint(x, y);
 
         return top !== null && text.contains(top);
       });
 
-      if (!inside || !seen) {
+      if (!isInside || !seen) {
         hidden.push(
           `line ${i} of ${count}: ${line.left}..${line.right} in ${bounds.left}..${bounds.right}`,
         );

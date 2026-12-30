@@ -1,8 +1,6 @@
 /// <reference lib="dom" />
-// SSD-907: the list of projects that has just been read takes the focus only when nobody else needs it.
-// The page is the real build with a fake Tauri (../platform/support.ts); the reading of the projects folder waits
-// for `releaseList`. Every move of the focus is recorded, so a focus that went away and came back is seen too.
-// The rows "Changes were not saved" and "the message of a crash" with a real crash are in ../platform/page-restart.spec.ts.
+// The list just read takes the focus only when nobody else needs it; every move of the focus is recorded. See
+// docs/code/testing.md, "projects".
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openEmptySheet } from '@tests/e2e/editor/support';
 import {
@@ -92,20 +90,23 @@ async function prepare(page: Page, { files = {}, hold = true, crashed }: Start =
         testWindow.__FAKE_TAURI__.put(path, text);
       }
 
+      const pathOf = (args: unknown, init?: { headers?: Record<string, string> }) => {
+        const named = (args as { path?: unknown } | undefined)?.path;
+
+        return typeof named === 'string'
+          ? named
+          : decodeURIComponent(init?.headers?.['path'] ?? '');
+      };
+
       testWindow.__TAURI_INTERNALS__.invoke = async (command, args, init) => {
         if (command === 'plugin:dialog|open') {
           return other;
         }
 
-        const named = (args as { path?: unknown } | undefined)?.path;
-        const path =
-          typeof named === 'string' ? named : decodeURIComponent(init?.headers?.['path'] ?? '');
+        const path = pathOf(args, init);
+        const isListedFolder = path === root || path === other;
 
-        if (
-          command === 'plugin:fs|read_dir' &&
-          (path === root || path === other) &&
-          testWindow.__LIST__.hold
-        ) {
+        if (command === 'plugin:fs|read_dir' && isListedFolder && testWindow.__LIST__.hold) {
           await new Promise<void>((go) => testWindow.__LIST__.waiting.push(go));
         }
 
@@ -284,6 +285,33 @@ function escape(page: Page) {
   return page.keyboard.press('Escape');
 }
 
+interface Release {
+  end: string;
+  before: string[];
+}
+
+async function expectListArrived(page: Page, { end, before }: Release): Promise<void> {
+  if (end === 'refused') {
+    await expect(page.locator('main footer [role=alert]')).toHaveCount(1);
+  } else if (before.length) {
+    await expect(rows(page)).toHaveCount(before.length);
+  } else {
+    await expect(byTestId(page, 'create-project-empty')).toHaveCount(1);
+  }
+}
+
+async function expectEnterOutcome(page: Page, { end, before }: Release): Promise<void> {
+  if (end === 'refused') {
+    await expect(dialog(page).getByRole('alert')).toHaveCount(1);
+    await expect(field(page)).toHaveValue('Abcd');
+    await expect(byTestId(page, 'btn-back')).toHaveCount(0);
+    expect(await projectsOnDisk(page)).toEqual(before);
+  } else {
+    await expect(byTestId(page, 'btn-back')).toContainText('Abcd');
+    expect(await projectsOnDisk(page)).toEqual([...before, 'Abcd'].sort());
+  }
+}
+
 test.describe('S-1 the name is typed while the list is being read', () => {
   for (const { name, files, end } of [
     { name: 'two projects', files: TWO, end: 'created' },
@@ -300,13 +328,7 @@ test.describe('S-1 the name is typed while the list is being read', () => {
       await forget(page);
       await releaseList(page, end === 'refused');
 
-      if (end === 'refused') {
-        await expect(page.locator('main footer [role=alert]')).toHaveCount(1);
-      } else if (before.length) {
-        await expect(rows(page)).toHaveCount(before.length);
-      } else {
-        await expect(byTestId(page, 'create-project-empty')).toHaveCount(1);
-      }
+      await expectListArrived(page, { end, before });
 
       await settle(page);
       await page.keyboard.type('cd');
@@ -316,15 +338,7 @@ test.describe('S-1 the name is typed while the list is being read', () => {
 
       await page.keyboard.press('Enter');
 
-      if (end === 'refused') {
-        await expect(dialog(page).getByRole('alert')).toHaveCount(1);
-        await expect(field(page)).toHaveValue('Abcd');
-        await expect(byTestId(page, 'btn-back')).toHaveCount(0);
-        expect(await projectsOnDisk(page)).toEqual(before);
-      } else {
-        await expect(byTestId(page, 'btn-back')).toContainText('Abcd');
-        expect(await projectsOnDisk(page)).toEqual([...before, 'Abcd'].sort());
-      }
+      await expectEnterOutcome(page, { end, before });
     });
   }
 });

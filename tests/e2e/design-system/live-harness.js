@@ -1,7 +1,5 @@
-// Страница ?gallery показывает Dialog и Tooltip только как «встроенные» превью (inline, всегда открыты):
-// живое поведение (Escape, возврат фокуса, показ по фокусу) в галерее недоступно.
-// Этот модуль подгружается в страницу через Vite (/@fs/...) и монтирует НАСТОЯЩИЕ компоненты
-// в обычном (не inline) режиме. Он только собирает их вместе, логики продукта здесь нет.
+// The gallery shows Dialog and Tooltip only inline and always open. This module mounts the real components into the
+// page through Vite (/@fs/...); it only puts them together, with no product logic.
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button } from '@/ui/components/button';

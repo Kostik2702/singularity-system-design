@@ -1829,176 +1829,29 @@
       "count": 1
     }
   },
-  "tests/e2e/design-system/axe.spec.ts": {
-    "local/no-russian-comment": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/e2e/design-system/codeblock-scroll.spec.ts": {
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 4
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/e2e/design-system/components.spec.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
-  "tests/e2e/design-system/contracts-gallery.spec.ts": {
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    }
-  },
   "tests/e2e/design-system/dialog-long-name.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "local/no-russian-comment": {
-      "count": 8
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "no-multi-assign": {
-      "count": 1
     }
   },
   "tests/e2e/design-system/input-frame-support.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-reduce": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 11
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/e2e/design-system/input-frame.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 8
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    }
-  },
-  "tests/e2e/design-system/keyboard.spec.ts": {
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 10
-    }
-  },
-  "tests/e2e/design-system/live-harness.js": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
     }
   },
   "tests/e2e/design-system/selected-forced-colors.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 11
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 2
-    },
-    "local/max-test-lines": {
-      "count": 2
-    },
-    "local/named-argument": {
-      "count": 3
-    },
-    "local/no-russian-comment": {
-      "count": 16
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    }
-  },
-  "tests/e2e/design-system/snapshots.spec.ts": {
-    "local/no-russian-comment": {
-      "count": 4
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/e2e/design-system/support.ts": {
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 13
     }
   },
   "tests/e2e/design-system/switch-forced-colors.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 3
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 12
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "tests/e2e/design-system/typography.spec.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/editor/add-node-rows.spec.ts": {
@@ -2679,324 +2532,72 @@
   },
   "tests/e2e/platform/foreign-drop.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 26
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 3
+      "count": 25
     }
   },
   "tests/e2e/platform/language-pack.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 1
+      "count": 5
     }
   },
   "tests/e2e/platform/page-restart.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 17
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 2
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 4
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
     }
   },
   "tests/e2e/platform/support.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/platform/system-menu.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 25
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/named-argument": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 1
+      "count": 24
     }
   },
   "tests/e2e/platform/test-handle.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/e2e/projects/axe.spec.ts": {
-    "local/no-russian-comment": {
-      "count": 4
     }
   },
   "tests/e2e/projects/bars-area.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 36
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "no-negated-condition": {
-      "count": 1
-    }
-  },
-  "tests/e2e/projects/create-orphan.spec.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 5
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/projects/delete-schema-owner.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/projects/errors.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 12
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    }
-  },
-  "tests/e2e/projects/foreign-file.spec.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "tests/e2e/projects/hold-enter.spec.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/e2e/projects/html-lang.spec.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/e2e/projects/ime-keys.spec.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 5
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/projects/lazy-windows.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 8
-    },
-    "local/no-ticket-in-comment": {
-      "count": 6
-    },
-    "max-params": {
-      "count": 1
-    },
-    "no-multi-assign": {
-      "count": 1
-    }
-  },
-  "tests/e2e/projects/list-focus.spec.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/e2e/projects/projects.spec.ts": {
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 4
     }
   },
   "tests/e2e/projects/root-changed-outside.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/projects/settings.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 10
     }
   },
   "tests/e2e/projects/shared-file.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    }
-  },
-  "tests/e2e/projects/support.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 10
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/e2e/projects/ux08.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/save/bring-wait.spec.ts": {

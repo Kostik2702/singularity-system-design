@@ -9,6 +9,7 @@ import {
   viewOf,
 } from '@tests/e2e/contracts/support/world';
 import {
+  catchStorageMaps,
   createSchema,
   expectState,
   nodeByName,
@@ -18,9 +19,7 @@ import {
 } from '@tests/e2e/save/support';
 import { openLive } from './support';
 
-// SSD-922: слово, которое шире окна, переносится внутри него; окно не выше экрана. Ожидания - из сценариев тикета
-// (S-1, S-2, S-3, S-5). Окна открывает пользователь: схема с таким названием, кнопки приложения. Чисел ширины текста
-// здесь нет: шрифт на Linux рисуется иначе.
+// A word wider than a window wraps inside it. No widths of text are checked: the font is drawn differently on Linux.
 
 test.use({ locale: 'en-US' });
 
@@ -33,7 +32,6 @@ declare global {
 const LONG = 'W'.repeat(200);
 const HUGE = 'W'.repeat(2000);
 const PLAIN = 'Payment flow';
-/** 199 знаков обычными словами через пробел. */
 const WORDS = 'Payment flow between shops and banks '.repeat(6).slice(0, 199);
 const OTHER = 'Delivery';
 const HEIGHT = 800;
@@ -57,7 +55,7 @@ async function openNamed(page: Page, name: string): Promise<Paths> {
   return { contractsPath, schemaPath: contractsPath.replace(/\.contracts\.json$/, '.json') };
 }
 
-/** Схему, её запись и контракты убирают из проекта снаружи (как в ../save/saved-apart.spec.ts). */
+/** The diagram, its entry and its contracts are removed from outside, as in ../save/saved-apart.spec.ts. */
 async function takeOut(page: Page, paths: Paths): Promise<void> {
   const manifest = paths.contractsPath.replace(/\/schemas\/.*$/, '/project.json');
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
@@ -96,19 +94,7 @@ const DELETE: Case = {
 const APART: Case = {
   title: 'Diagram saved separately',
   open: async (page, name) => {
-    // Карты, в которых хранилище страницы держит файлы: стирания файла у тестовой ручки нет
-    await page.addInitScript(() => {
-      const maps = (window.__MAPS__ = new Set());
-      const set = Map.prototype.set;
-
-      Map.prototype.set = function (key: unknown, value: unknown) {
-        if (typeof key === 'string' && key.startsWith('/projects')) {
-          maps.add(this);
-        }
-
-        return set.call(this, key, value);
-      };
-    });
+    await catchStorageMaps(page);
     const paths = await openNamed(page, name);
 
     await createSchema(page, OTHER);
@@ -155,7 +141,6 @@ async function openCase(page: Page, { title, open }: Case, name: string): Promis
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** Окно, его прокрутка и всё, что нарисовано текстом: слова за краем окна и слова, разорванные переносом. */
 function measure(panel: Locator) {
   return panel.evaluate((element) => {
     const box = element.getBoundingClientRect();
@@ -211,7 +196,6 @@ function measure(panel: Locator) {
 
 type Measured = Awaited<ReturnType<typeof measure>>;
 
-/** Всё содержимое внутри окна, окно на экране, прокручивать нечего. */
 function expectInside(measured: Measured): void {
   expect(measured.outside, 'слова за краем окна').toEqual([]);
   expect(measured.sideways, 'прокрутка вбок').toBe(0);
@@ -266,7 +250,7 @@ test('S-2 длинное слово в заголовке окна перено�
   const before = await measure(dialog(page));
 
   expectInside(before);
-  // Окна, где заголовок пишет пользователь, в приложении нет: слово кладётся в заголовок настоящего окна стенда
+  // No window of the application takes a title this long from the user, so the word is put into a real title by hand.
   await title.evaluate((element, text) => {
     element.firstChild!.nodeValue = text;
   }, LONG);
@@ -329,7 +313,6 @@ test.describe('S-5: название из 2000 букв, экран 1280 x 800',
     await page.mouse.wheel(0, 10_000);
     await expect.poll(async () => (await scroll(page)).below).toBeLessThanOrEqual(1);
     await expectAnswersSeen(page, 2);
-    // у самого края колесо не достаётся листу
     await page.mouse.wheel(0, 500);
     await page.mouse.wheel(0, -10_000);
     await expect.poll(async () => (await scroll(page)).above).toBe(0);

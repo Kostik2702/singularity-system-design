@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { THEMES, itemsOf, openGallery } from './support';
 
-// SSD-134: раздел Typography показывает ровно шесть размеров текста. Юнит-тесты не ловят
-// пропавшую строку галереи, поэтому размер читается из getComputedStyle живой страницы.
+// Unit tests would not notice a missing row of the gallery, so sizes are read from the live page.
 const EXPECTED = [
   ['display', 28],
   ['title', 15],

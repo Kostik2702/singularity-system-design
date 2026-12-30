@@ -1,13 +1,11 @@
 /// <reference lib="dom" />
-// The page of the built app (SSD-840): `vite build` of this very tree, opened with a fake Tauri in the window.
-// The dev server of playwright.config.ts cannot show what only the build does (`import.meta.env.DEV` is true there).
-// The build goes to the output folder of the run, not to dist/, and is served by intercepting the requests, so no
-// second server and no port. `http://tauri.localhost` is the address the page has in the app on Windows.
+// The built app with a fake Tauri: the dev server of playwright.config.ts cannot show what only the build does. See
+// docs/code/testing.md, "platform".
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Locator } from '@playwright/test';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 
@@ -323,7 +321,6 @@ export function requestClose(page: Page) {
   return call(page, 'requestClose');
 }
 
-/** The files on the fake disk: path -> text. */
 export function diskFiles(page: Page) {
   return page.evaluate(() => (window as unknown as FakeWindow).__FAKE_TAURI__.files());
 }
@@ -342,4 +339,14 @@ export async function expectFakeComplete(page: Page): Promise<void> {
     await page.evaluate(() => (window as unknown as FakeWindow).__FAKE_TAURI__.unknown),
     'commands the fake Tauri does not know',
   ).toEqual([]);
+}
+
+export async function centre(target: Locator): Promise<{ x: number; y: number }> {
+  const box = await target.boundingBox();
+
+  if (box === null) {
+    throw new Error('the target is not drawn, so it has no centre');
+  }
+
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }

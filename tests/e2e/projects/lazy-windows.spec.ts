@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
-// SSD-920: код окон «Экспорт» и «Настройки» читается при первом открытии. Сценарии S-1…S-7 тикета: настоящие мышь и
-// клавиши, задержка и отказ - перехватом запроса файла. Ожидания - из требований FR-1…FR-6 и решений G-1…G-12.
+// The code of "Export" and "Settings" is read on first opening; delay and failure are made by intercepting the file
+// request.
 import { expect, test, type Page, type Request, type Route } from '@playwright/test';
 import {
   clickEdge,
@@ -22,6 +22,7 @@ import {
   FIRST_SCHEMA,
   schemaItem,
   setAutosave,
+  catchStorageMaps,
 } from '@tests/e2e/save/support';
 import {
   chooseLanguage,
@@ -45,7 +46,7 @@ const EXPORT_FILE = '**/src/features/export/index.ts*';
 const EXPORT_NESTED = '**/src/features/export/export-dialog.tsx*';
 const SETTINGS_FILE = '**/src/features/settings/index.ts*';
 
-/** Запрос файла окна: `pass` отдаёт, `fail` обрывает, `hold` ждёт `release()`. */
+/** `pass` serves, `fail` aborts, `hold` waits for `release()`. */
 async function installGate(page: Page, pattern: string, start: 'pass' | 'fail' | 'hold' = 'pass') {
   const gate = {
     count: 0,
@@ -85,7 +86,7 @@ async function installGate(page: Page, pattern: string, start: 'pass' | 'fail' |
   return gate;
 }
 
-/** Ответ файла дошёл и отрисован: два кадра и два нулевых таймера приложения. */
+/** The answer is drawn after two frames and two zero timers of the app. */
 function settle(page: Page) {
   return page.evaluate(async () => {
     for (let i = 0; i < 4; i += 1) {
@@ -183,7 +184,7 @@ for (const screen of screens) {
     await page.keyboard.press('Escape');
     await expect(dialogs(page)).toHaveCount(0);
     await expect(button).toBeFocused();
-    // второе окно стоит в том же кадре, что и щелчок: ни слоя, ни ожидания
+    // the second window is there in the same frame as the click: no layer and no waiting
     const sameFrame = await button.evaluate(async (element, id) => {
       (element as HTMLElement).click();
       await Promise.resolve();
@@ -225,8 +226,6 @@ test('S-2: окна помнят выбранное, язык меняется �
   await expect(settingsWindow(page)).toContainText(TEXT.ru.theme);
   await closeSettings(page);
 });
-
-// S-3 --------------------------------------------------------------------------------------------------
 
 async function twoNodes(page: Page): Promise<void> {
   await sheet(page);
@@ -330,8 +329,6 @@ test('S-3: пока окно загружается - Esc отменяет от�
   expect(file.count).toBe(1);
 });
 
-// S-4 --------------------------------------------------------------------------------------------------
-
 const FAIL_TEXT: Record<Language, { close: string; retry: string; exportTitle: string }> = {
   en: { close: 'Close', retry: 'Try again', exportTitle: 'Export' },
   ru: { close: 'Закрыть', retry: 'Повторить', exportTitle: 'Экспорт' },
@@ -399,7 +396,24 @@ for (const row of [
   });
 }
 
-// S-5 --------------------------------------------------------------------------------------------------
+async function expectFailedAgain(
+  page: Page,
+  file: Awaited<ReturnType<typeof installGate>>,
+): Promise<void> {
+  await expect.poll(() => file.count).toBe(2);
+  await expect(retryButton(page)).toHaveAttribute('aria-disabled', 'false');
+  await expect(retryButton(page)).toBeFocused();
+  await expect(dialogs(page)).toHaveCount(1);
+}
+
+async function expectExportOpened(page: Page): Promise<void> {
+  await expect(exportWindow(page)).toBeVisible();
+  await expect(failed(page)).toHaveCount(0);
+  await expect(dialogs(page)).toHaveCount(1);
+  await expect.poll(() => focusInDialog(page)).toBe(true);
+  await settle(page);
+  expect(await focusInDialog(page)).toBe(true);
+}
 
 for (const row of [
   { name: 'файл окна, «Повторить»', file: EXPORT_FILE, again: false },
@@ -413,10 +427,7 @@ for (const row of [
     await exportButton(page).click();
     await expect(failed(page)).toBeVisible();
     await retryButton(page).click();
-    await expect.poll(() => file.count).toBe(2);
-    await expect(retryButton(page)).toHaveAttribute('aria-disabled', 'false');
-    await expect(retryButton(page)).toBeFocused();
-    await expect(dialogs(page)).toHaveCount(1);
+    await expectFailedAgain(page, file);
     file.mode = 'pass';
 
     if (row.again) {
@@ -427,12 +438,7 @@ for (const row of [
       await retryButton(page).click();
     }
 
-    await expect(exportWindow(page)).toBeVisible();
-    await expect(failed(page)).toHaveCount(0);
-    await expect(dialogs(page)).toHaveCount(1);
-    await expect.poll(() => focusInDialog(page)).toBe(true);
-    await settle(page);
-    expect(await focusInDialog(page)).toBe(true);
+    await expectExportOpened(page);
     expect(file.count).toBe(3);
     await page.keyboard.press('Escape');
     await expect(dialogs(page)).toHaveCount(0);
@@ -440,16 +446,18 @@ for (const row of [
   });
 }
 
-// S-6 --------------------------------------------------------------------------------------------------
+interface Held {
+  times: number;
+  at?: { index: number; run: () => Promise<void> };
+}
 
-/** Первое нажатие и повторы с `repeat: true`, по кадру между ними. */
-async function hold(page: Page, key: string, times: number, at?: [number, () => Promise<void>]) {
+async function hold(page: Page, key: string, { times, at }: Held) {
   for (let i = 0; i < times; i += 1) {
     await page.keyboard.down(key);
     await settle(page);
 
-    if (at && i === at[0]) {
-      await at[1]();
+    if (at && i === at.index) {
+      await at.run();
     }
   }
 
@@ -457,7 +465,6 @@ async function hold(page: Page, key: string, times: number, at?: [number, () => 
   await settle(page);
 }
 
-/** Сколько раз на странице появлялся элемент с этим `data-testid`. */
 function countShown(page: Page, id: string) {
   return page.evaluate((testid) => {
     const testWindow = window as unknown as { shown: number };
@@ -485,12 +492,12 @@ for (const key of ['Enter', 'Space']) {
     await exportButton(page).focus();
 
     if (key === 'Space') {
-      // пробел нажимает кнопку отпусканием: окно открыто первым нажатием, дальше клавишу держат
+      // Space presses a button on release: the first press opened the window, then the key is held.
       await page.keyboard.press('Space');
       await expect(pending(page)).toHaveCount(1);
     }
 
-    await hold(page, key, 30, [15, () => file.release()]);
+    await hold(page, key, { times: 30, at: { index: 15, run: () => file.release() } });
     await expect(exportWindow(page)).toBeVisible();
     await expect(dialogs(page)).toHaveCount(1);
     await expect(byTestId(page, 'export-success')).toHaveCount(0);
@@ -504,14 +511,12 @@ test('S-6: удержанный Enter, файл не читается', async ({
 
   await countShown(page, 'window-failed');
   await exportButton(page).focus();
-  await hold(page, 'Enter', 30);
+  await hold(page, 'Enter', { times: 30 });
   await expect(failed(page)).toBeVisible();
   await expect(retryButton(page)).toBeFocused();
   expect(await page.evaluate(() => (window as unknown as { shown: number }).shown)).toBe(1);
   expect(file.count).toBe(1);
 });
-
-// S-7 --------------------------------------------------------------------------------------------------
 
 test.describe('S-7: приложение просят закрыть, пока «Настройки» загружаются', () => {
   let built = '';
@@ -556,27 +561,8 @@ test.describe('S-7: приложение просят закрыть, пока �
   }
 });
 
-test('S-7: пропавшая схема ждёт, пока «Настройки» не закроют', async ({ page }) => {
-  await page.addInitScript(() => {
-    const maps = ((window as unknown as { maps: Set<Map<unknown, unknown>> }).maps = new Set());
-    const set = Map.prototype.set;
-
-    Map.prototype.set = function (key: unknown, value: unknown) {
-      if (typeof key === 'string' && key.startsWith('/projects')) {
-        maps.add(this);
-      }
-
-      return set.call(this, key, value);
-    };
-  });
-  const file = await installGate(page, SETTINGS_FILE, 'hold');
-  const { contractsPath } = await openWorld(page, QUEUE_WORLD);
-
-  await createSchema(page, 'Delivery');
-  await expectState(page, 'saved');
-  await schemaItem(page, FIRST_SCHEMA).click();
-  await expect(nodes(page)).toHaveCount(6);
-  await setAutosave(page, { isOn: true });
+// The schema file leaves the disk together with its entry in the manifest, as after a removal by another program.
+async function removeFromManifest(page: Page, contractsPath: string): Promise<void> {
   const schemaPath = contractsPath.replace(/\.contracts\.json$/, '.json');
   const manifest = contractsPath.replace(/\/schemas\/.*$/, '/project.json');
   const raw = JSON.parse((await fileText(page, manifest))!) as {
@@ -588,13 +574,31 @@ test('S-7: пропавшая схема ждёт, пока «Настройки
     async ([path, text, gone]) => {
       await window.__SSD_TEST__!.putFile(path!, text!);
 
-      for (const map of (window as unknown as { maps: Set<Map<unknown, unknown>> }).maps) {
+      if (window.__MAPS__ === undefined) {
+        throw new Error('catchStorageMaps was not called before the page loaded');
+      }
+
+      for (const map of window.__MAPS__) {
         map.delete(gone);
       }
     },
     [manifest, JSON.stringify({ ...raw, schemas: left }), schemaPath],
   );
-  // правка, потом сразу «Настройки»: запись начнётся уже под слоем
+}
+
+test('S-7: пропавшая схема ждёт, пока «Настройки» не закроют', async ({ page }) => {
+  await catchStorageMaps(page);
+  const file = await installGate(page, SETTINGS_FILE, 'hold');
+  const { contractsPath } = await openWorld(page, QUEUE_WORLD);
+
+  await createSchema(page, 'Delivery');
+  await expectState(page, 'saved');
+  await schemaItem(page, FIRST_SCHEMA).click();
+  await expect(nodes(page)).toHaveCount(6);
+  await setAutosave(page, { isOn: true });
+  const manifest = contractsPath.replace(/\/schemas\/.*$/, '/project.json');
+
+  await removeFromManifest(page, contractsPath);
   await nodeByName(page, 'Order Service').click();
   await page.keyboard.press('ArrowRight');
   await byTestId(page, 'btn-settings').click();

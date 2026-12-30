@@ -1,8 +1,6 @@
-// SSD-863: составной ввод (IME) в названиях проекта и схемы в настоящем браузере. Сценарии S-7 и S-8 тикета и зажатый
-// Enter на кнопках, которые открывают эти поля (FR-4, G-6). Ввод идёт через CDP: он не зависит от раскладки и системы.
-// Слушатель `seen` - контроль: без заявленных признаков у страницы проверка ничего не доказывает.
-// Остальное: tests/features/ime-keys.test.tsx.
-import { expect, test, type CDPSession, type Page } from '@playwright/test';
+// IME input goes through CDP, so it does not depend on layout or system; `seen` is the control that the page saw it.
+// The rest: tests/features/ime-keys.test.tsx.
+import { expect, test, type CDPSession, type Page, type Locator } from '@playwright/test';
 import { openEmptySheet } from '@tests/e2e/editor/support';
 import { backToProjects, blank, gotoProjects, PERSIST_URL, rows, byTestId } from './support';
 
@@ -55,6 +53,11 @@ function schemas(page: Page) {
   return byTestId(page, 'schema-item');
 }
 
+async function expectFieldKept(field: Locator, value: string): Promise<void> {
+  await expect(field).toHaveValue(value);
+  await expect(field).toBeFocused();
+}
+
 test('S-7 окно «Создать проект»: Enter ввода проект не создаёт, обычный Enter создаёт один', async ({
   page,
 }) => {
@@ -72,17 +75,15 @@ test('S-7 окно «Создать проект»: Enter ввода проек�
   expect(await seen(page)).toEqual([
     { key: 'Enter', isComposing: true, keyCode: 13, repeat: false, field: true },
   ]);
-  await expect(field).toHaveValue('にほん');
-  await expect(field).toBeFocused();
+  await expectFieldKept(field, 'にほん');
 
-  // WebKit присылает тот же Enter уже после конца ввода
+  // WebKit sends the same Enter once more after composition has ended
   await cdp.send('Input.insertText', { text: '日本' });
   await press(cdp, 229);
   expect(await seen(page)).toEqual([
     { key: 'Enter', isComposing: false, keyCode: 229, repeat: false, field: true },
   ]);
-  await expect(field).toHaveValue('日本');
-  await expect(field).toBeFocused();
+  await expectFieldKept(field, '日本');
 
   await page.keyboard.press('Enter');
   await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
@@ -107,22 +108,20 @@ test('S-8 щелчок мимо посреди составного ввода �
   expect(await seen(page)).toEqual([
     { key: 'Enter', isComposing: true, keyCode: 13, repeat: false, field: true },
   ]);
-  await expect(field).toHaveValue('にほん');
-  await expect(field).toBeFocused();
+  await expectFieldKept(field, 'にほん');
   await expect(schemas(page)).toHaveCount(1);
 
   await blank(page);
   await expect(field).toHaveCount(0);
   await expect(schemas(page)).toHaveText(['Diagram 1', 'にほん']);
 
-  // то же на диске: после перезагрузки схем по-прежнему две
   await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
   await page.reload();
   await byTestId(page, 'project-row').click();
   await expect(schemas(page)).toHaveText(['Diagram 1', 'にほん']);
 });
 
-/** Повторный `down` нажатой клавиши Playwright отправляет автоповтором. */
+/** Playwright sends a repeated `down` of a pressed key as auto-repeat. */
 async function hold(page: Page): Promise<void> {
   for (let i = 0; i < 6; i++) {
     await page.keyboard.down('Enter');
@@ -132,7 +131,7 @@ async function hold(page: Page): Promise<void> {
   await page.keyboard.up('Enter');
 }
 
-/** Контроль: нажатие началось на кнопке, а автоповторы дошли до поля. */
+/** Control: the press began on the button and the repeats reached the field. */
 async function expectHeld(page: Page): Promise<void> {
   const keys = await seen(page);
 

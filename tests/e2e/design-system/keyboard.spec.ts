@@ -11,10 +11,7 @@ import {
   tabTo,
 } from './support';
 
-// П3 / К3: каждый интерактивный компонент достижим Tab, фокус виден, срабатывает с клавиатуры.
-// Берутся примеры «normal»: у примеров «focus» контур нарисован всегда и ничего не доказывает.
-
-/** Фокус пришёл по Tab, контур был невиден до этого и виден после (контроль: «до» красное при неверной выборке). */
+/** Red when the outline was visible before the focus came, which is what a wrong selector would give. */
 async function expectFocusRingByTab(
   page: Page,
   focusTarget: Locator,
@@ -31,9 +28,8 @@ async function expectFocusRingByTab(
 }
 
 /**
- * Escape, нажатый в первые миллисекунды после появления окна или подсказки, иногда не доходит
- * (измерено: 2 из 10 без паузы, 0 из 10 после паузы 600 мс). Нажатие повторяется, пока результат
- * не наступит; если Escape не работает вовсе, тест краснеет по таймауту.
+ * Escape pressed right after a window appears is sometimes lost (2 of 10 without a pause, 0 after 600 ms), so it is
+ * repeated; a dead Escape still ends in a timeout.
  */
 async function pressEscapeUntil(page: Page, check: () => Promise<void>): Promise<void> {
   await expect(async () => {
@@ -42,13 +38,75 @@ async function pressEscapeUntil(page: Page, check: () => Promise<void>): Promise
   }).toPass({ timeout: 8000 });
 }
 
+interface TabStop {
+  tag: string;
+  role: string;
+  disabled: boolean;
+  where: string;
+}
+
+// What must be in the Tab order by the hand-written selector.
+function countExpectedStops(page: Page) {
+  return page.evaluate((selection) => {
+    const visible = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+
+      return rect.width > 0 && rect.height > 0;
+    };
+
+    const direct = Array.from(document.querySelectorAll(selection)).filter(visible);
+    const groups = Array.from(
+      document.querySelectorAll('[role="radiogroup"]:has([role="radio"]:not([disabled]))'),
+    ).map(
+      (element) => element.closest('[data-gallery-item]')?.getAttribute('data-gallery-item') ?? '',
+    );
+
+    // The theme switch of the header is already behind: the walk starts where openGallery clicked.
+    return { direct: direct.length, groups: groups.filter((group) => group !== '') };
+  }, TABBABLE_SELECTOR);
+}
+
+function focusedStop(page: Page): Promise<TabStop | null> {
+  return page.evaluate(() => {
+    const element = document.activeElement;
+
+    if (!element || element === document.body) {
+      return null;
+    }
+
+    return {
+      tag: element.tagName,
+      role: element.getAttribute('role') ?? '',
+      disabled: (element as HTMLButtonElement).disabled === true,
+      where: element.closest('[data-gallery-item]')?.getAttribute('data-gallery-item') ?? '',
+    };
+  });
+}
+
+async function walkByTab(page: Page, limit: number) {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const reached: TabStop[] = [];
+
+  for (let i = 0; i < limit; i++) {
+    await page.keyboard.press('Tab');
+    const stop = await focusedStop(page);
+
+    if (stop === null) {
+      return { reached, isTrapped: false };
+    }
+
+    reached.push(stop);
+  }
+
+  return { reached, isTrapped: true };
+}
+
 for (const theme of THEMES) {
   test.describe(`клавиатура, тема ${theme}`, () => {
     test.beforeEach(async ({ page }) => {
       await openGallery(page, theme);
     });
 
-    // Button, IconButton, ListItem: родная кнопка, Enter и пробел дают по одному срабатыванию.
     for (const [component, label] of [
       ['Button', 'Button / default / normal'],
       ['IconButton', 'IconButton / 30 / normal'],
@@ -175,7 +233,7 @@ for (const theme of THEMES) {
       await expect(target).toHaveAttribute('aria-checked', 'false');
     });
 
-    // Radix RadioGroup: стрелку нужно удерживать, иначе нажатие не успевает обработаться.
+    // A radio group needs the arrow held down, or the press is not handled in time.
     test('SegmentedControl: Tab берёт выбранный сегмент, стрелки меняют выбор', async ({
       page,
     }) => {
@@ -229,68 +287,23 @@ for (const theme of THEMES) {
     test('обход Tab по всей галерее: нет ловушки, достигнуты все интерактивные элементы, отключённые пропущены', async ({
       page,
     }) => {
-      // ожидаемое: всё, что по руками написанному списку должно быть в порядке Tab
-      const expected = await page.evaluate((selection) => {
-        const visible = (element: Element) => {
-          const rect = element.getBoundingClientRect();
-
-          return rect.width > 0 && rect.height > 0;
-        };
-
-        const direct = Array.from(document.querySelectorAll(selection)).filter(visible);
-        const groups = Array.from(
-          document.querySelectorAll('[role="radiogroup"]:has([role="radio"]:not([disabled]))'),
-        ).map(
-          (element) =>
-            element.closest('[data-gallery-item]')?.getAttribute('data-gallery-item') ?? '',
-        );
-
-        // переключатель темы в шапке уже пройден: обход идёт с места, куда щёлкнул openGallery
-        return { direct: direct.length, groups: groups.filter((group) => group !== '') };
-      }, TABBABLE_SELECTOR);
+      const expected = await countExpectedStops(page);
 
       expect(expected.direct).toBeGreaterThan(30);
       expect(expected.groups.length).toBeGreaterThan(0);
 
-      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-      const reached: { tag: string; role: string; disabled: boolean; where: string }[] = [];
       const limit = expected.direct + expected.groups.length + 20;
-      let trapped = true;
-
-      for (let i = 0; i < limit; i++) {
-        await page.keyboard.press('Tab');
-        const info = await page.evaluate(() => {
-          const element = document.activeElement;
-
-          if (!element || element === document.body) {
-            return null;
-          }
-
-          return {
-            tag: element.tagName,
-            role: element.getAttribute('role') ?? '',
-            disabled: (element as HTMLButtonElement).disabled === true,
-            where: element.closest('[data-gallery-item]')?.getAttribute('data-gallery-item') ?? '',
-          };
-        });
-
-        if (info === null) {
-          trapped = false;
-          break;
-        }
-
-        reached.push(info);
-      }
+      const { reached, isTrapped } = await walkByTab(page, limit);
 
       expect(
-        trapped,
+        isTrapped,
         `Tab не вышел из галереи за ${limit} нажатий (ловушка клавиатуры), последние остановки: ${[...new Set(reached.slice(-5).map((stop) => stop.where))].join(' | ')}`,
       ).toBe(false);
       expect(reached.filter((stop) => stop.disabled)).toEqual([]);
       expect(reached.filter((stop) => stop.role !== 'radio').length).toBeGreaterThanOrEqual(
         expected.direct,
       );
-      // в каждой группе с доступными переключателями Tab берёт ровно один
+      // Tab stops on exactly one radio of each group that has an enabled one.
       const radioStops = reached.filter((stop) => stop.role === 'radio').map((stop) => stop.where);
 
       expect([...radioStops].sort()).toEqual([...expected.groups].sort());
@@ -298,8 +311,8 @@ for (const theme of THEMES) {
   });
 }
 
-// Dialog и Tooltip в галерее показаны только «на месте» (inline); живое поведение проверяется
-// настоящими компонентами, собранными на странице (live-harness.js).
+// The gallery shows Dialog and Tooltip only inline; live behaviour is checked on real components mounted by
+// live-harness.js.
 for (const theme of THEMES) {
   test.describe(`Dialog и Tooltip с клавиатуры, тема ${theme}`, () => {
     test.beforeEach(async ({ page }) => {
@@ -364,7 +377,7 @@ for (const theme of THEMES) {
       await expect(tip).toHaveText('Undo last change');
       await expect(anchor).toHaveAttribute('aria-describedby', /.+/);
       await pressEscapeUntil(page, async () => expect(tip).toHaveCount(0, { timeout: 700 }));
-      // повторный фокус: уход фокуса прячет подсказку
+      // leaving the element hides the tooltip, so focus can open it again
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Tab');
       await expect(anchor).toBeFocused();

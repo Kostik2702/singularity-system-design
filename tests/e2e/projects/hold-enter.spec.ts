@@ -1,12 +1,4 @@
-// SSD-377, проверка SSD-400: удержание Enter при создании проекта. Автоповтор удерживаемого Enter
-// (keydown с event.repeat=true) не активирует btn-back ни в окне 400 мс после автофокуса, ни после;
-// новый Enter (repeat=false) по btn-back по-прежнему уводит на список.
-//
-// Как получается repeat в Chromium: headless-браузер сам автоповтор не порождает (keyboard.down и пауза
-// дают ОДИН keydown). Playwright отправляет keydown с autoRepeat=true, когда keyboard.down вызван для
-// клавиши, которая уже нажата; поэтому удержание моделируется так: down, затем down каждые ~33 мс
-// (частота автоповтора ОС) до конца срока, затем up. Тест сам проверяет, что до btn-back дошли
-// keydown с repeat=true и что часть из них пришла позже окна 400 мс — иначе удержание ничего не проверило.
+// Auto-repeat of a held Enter must not press btn-back; a new Enter still does. See docs/code/testing.md, "projects".
 import { expect, test, type Page } from '@playwright/test';
 import { backToProjects, gotoProjects, row, rows, byTestId } from './support';
 
@@ -16,7 +8,6 @@ type Probe = {
   backFocusedAt: number | null;
 };
 
-/** Пишет смену экранов (projects/editor) и каждый keydown Enter с его repeat и целью. */
 async function installProbe(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const probe = {
@@ -77,7 +68,6 @@ function readProbe(page: Page): Promise<Probe> {
   return page.evaluate(() => (window as unknown as { __probe: Probe }).__probe);
 }
 
-/** Удерживает Enter `ms` миллисекунд: первый keydown с repeat=false, дальше автоповтор каждые ~33 мс. */
 async function holdEnter(page: Page, ms: number): Promise<void> {
   const start = Date.now();
 
@@ -105,21 +95,18 @@ test.describe('SSD-377: удержание Enter при создании про�
       await gotoProjects(page);
       await openDialogWithName(page, `Held-${ms}`);
       await holdEnter(page, ms);
-      // Спокойный кадр после отпускания: экран не меняется, пока проба не стабильна.
       await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
       await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
       const probe = await readProbe(page);
-      // Контроль: удержание действительно дало автоповтор по btn-back позже окна 400 мс.
-      const lateRepeats = probe.keys.filter(
-        (key) =>
-          key.repeat &&
-          key.target === 'btn-back' &&
-          probe.backFocusedAt !== null &&
-          key.time - probe.backFocusedAt > 450,
-      );
+      // Without repeats after the 400 ms window the hold would have checked nothing.
+      const lateRepeats = probe.keys.filter((key) => {
+        const isRepeatOnBack = key.repeat && key.target === 'btn-back';
+        const isLate = probe.backFocusedAt !== null && key.time - probe.backFocusedAt > 450;
+
+        return isRepeatOnBack && isLate;
+      });
 
       expect(lateRepeats.length).toBeGreaterThan(0);
-      // Оракул: список проектов после редактора не появлялся ни разу.
       expect(probe.screens).toEqual(['projects', 'editor']);
       await expect(byTestId(page, 'create-project')).toHaveCount(0);
       await expect(byTestId(page, 'btn-back')).toBeFocused();

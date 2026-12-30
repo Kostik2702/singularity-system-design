@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { THEMES, axeScan, describeViolations, openGallery, openLive } from './support';
 
-// П2 / К2: axe без нарушений serious/critical в обеих темах. Ни одно правило и ни одна область
-// не исключены; контраст текста (color-contrast, 4,5:1) входит в набор правил по умолчанию.
+// Contrast of text is among the rules axe runs by default, so none is switched on by hand and none is excluded.
 for (const theme of THEMES) {
   test(`axe: галерея, тема ${theme}, нет serious/critical`, async ({ page }, info) => {
     await openGallery(page, theme);
@@ -12,7 +11,7 @@ for (const theme of THEMES) {
       body: JSON.stringify(results.violations, null, 2),
       contentType: 'application/json',
     });
-    // правило контраста действительно выполнялось на текстовых узлах
+    // The contrast rule must really have run on text nodes, or a clean result proves nothing.
     const contrast = [...results.passes, ...results.violations].find(
       (violation) => violation.id === 'color-contrast',
     );
@@ -31,7 +30,7 @@ for (const theme of THEMES) {
     expect(withDialog.blocking.length, describeViolations(withDialog.blocking)).toBe(0);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
-    // UX-07: подсказка по фокусу только после Tab (программный focus() её не открывает) — открываем наведением.
+    // A focus set by a script does not open the tooltip, so it is opened by hovering.
     await page.getByRole('button', { name: 'Undo' }).hover();
     await expect(page.getByRole('tooltip')).toBeVisible();
     const withTooltip = await axeScan(page);

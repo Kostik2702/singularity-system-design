@@ -1,6 +1,5 @@
-// UX-08 (SSD-348), проверка SSD-361: экран проектов — порядок «недавние сверху», повтор имени, открытие после
-// создания (A-12), пустое имя, пустое состояние, заметка про смену папки, загрузка, фокус.
-// Ожидания написаны по спецификации docs/ux-review/2026-12-12-ux-epic.md, раздел UX-08, критерии 3–10.
+// The list of projects: newest first, a repeated name, opening after creation, empty states, focus. Expectations follow
+// docs/ux-review/2026-12-12-ux-epic.md.
 import { expect, test, type Page } from '@playwright/test';
 import {
   backToProjects,
@@ -16,7 +15,7 @@ import {
 
 const SNAPSHOT_KEY = 'ssd.web-storage.v1';
 
-/** Кладёт файлы (путь → текст) в снимок веб-хранилища до загрузки страницы; перезагрузка снимок не затирает. */
+/** A reload does not overwrite the snapshot. */
 async function seedFiles(page: Page, files: Record<string, string>): Promise<void> {
   await page.addInitScript(
     ([key, entries]) => {
@@ -70,7 +69,7 @@ async function rowNames(page: Page): Promise<string[]> {
   return (await rows(page).allTextContents()).map((text) => text.replace(/\s+/g, ' ').trim());
 }
 
-/** Порядок строк списка как имена из `names` (строка начинается с имени проекта, дальше счётчик схем). */
+/** A row begins with the name of the project, the count of diagrams follows. */
 async function order(page: Page, names: string[]): Promise<(string | undefined)[]> {
   return (await rowNames(page)).map((text) => names.find((name) => text.startsWith(name)));
 }
@@ -98,7 +97,7 @@ test.describe('UX-08: порядок «недавние сверху»', () => {
     }
 
     await expect(rows(page)).toHaveCount(4);
-    // порядок по папкам (analitika, avtorizatsiya, billing, crm) был бы ровно обратным
+    // the order by folders would be exactly the reverse
     expect(await order(page, C3)).toEqual(['CRM', 'Биллинг', 'Авторизация', 'Аналитика']);
 
     await row(page, 'Аналитика').click();
@@ -157,7 +156,7 @@ test.describe('UX-08: повтор имени', () => {
     const create = dialog.getByRole('button', { name: 'Create' });
 
     await field.fill('Уникальный');
-    await expect(create).toBeEnabled(); // контроль: поле принято, окно живое
+    await expect(create).toBeEnabled(); // control: the field is accepted and the window is alive
     await expect(warning).toHaveCount(0);
     await field.fill('broken-one');
     await expect(warning).toHaveCount(0);
@@ -191,7 +190,7 @@ test.describe('UX-08: открытие после создания (A-12)', () =
       await expect(page.getByRole('heading', { name: 'Projects' })).toHaveCount(0);
       await expect(byTestId(page, 'project-row')).toHaveCount(0);
       await expect(page.getByRole('dialog')).toHaveCount(0);
-      // это редактор именно нового проекта: после первой схемы имя проекта в верхней панели
+      // this is the editor of the new project: the top bar shows its name after the first diagram
       await byTestId(page, 'create-first-schema').click();
       await expect(page.getByRole('button', { name: /Fresh\s+Back to projects/ })).toBeVisible();
     });

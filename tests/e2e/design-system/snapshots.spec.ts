@@ -1,9 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { COMPONENTS, THEMES, itemsOf, openGallery } from './support';
 
-// П1: снимки галереи в обеих темах. Содержимое проверяется на любой платформе; сравнение
-// пикселей с эталоном выполняется только на macOS (решение лида, SSD-43): эталоны сняты на
-// darwin, рендеринг шрифтов на Linux отличается побайтно, эталонов linux нет.
+// Pixels are compared only on macOS: the references were taken on darwin and Linux draws fonts differently.
 const PIXEL_SKIP_REASON =
   'сравнение пикселей с эталоном только на macOS (darwin): эталоны сняты на darwin, на других платформах рендеринг отличается; содержимое галереи проверено соседним тестом';
 const SCREENSHOT_OPTIONS = { fullPage: true, animations: 'disabled', caret: 'hide' } as const;
@@ -20,11 +18,10 @@ for (const theme of THEMES) {
       await expect(items.first()).toBeVisible();
     }
 
-    // подписи заголовков разделов совпадают с рукописным списком: лишних компонентов нет
+    // no extra component may appear among the hand-written ones
     const headings = await page.locator('main > section > h2').allTextContents();
 
     expect([...headings].sort()).toEqual([...COMPONENTS].sort());
-    // кнопка переключения темы показывает выбранную тему
     await expect(
       page.getByTestId('gallery-theme').getByRole('radio', { name: theme }),
     ).toHaveAttribute('aria-checked', 'true');
@@ -36,8 +33,7 @@ for (const theme of THEMES) {
     await expect(page).toHaveScreenshot(`gallery-${theme}.png`, SCREENSHOT_OPTIONS);
   });
 
-  // Общий снимок идёт с допуском по умолчанию (threshold 0.2): смена оттенка при близкой
-  // яркости его не краснит. Раздел Color снимается отдельно, без допуска, чтобы любой токен был виден.
+  // The default tolerance does not see a change of hue at equal brightness, so this section is also compared with none.
   test(`снимок раздела Color, тема ${theme}: совпадает с эталоном без допуска`, async ({
     page,
   }) => {

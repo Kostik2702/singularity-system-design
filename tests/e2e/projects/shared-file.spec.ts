@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
-// SSD-796 (tester): a project whose project.json has several entries of one schema file, in the built application with a
-// fake Tauri: S-1, S-9, S-11, S-21, S-24, S-25 of the ticket and what the ticket leaves to a look in Chromium, three and
-// more files in the smallest window. The texts are those the owner approved on 25.12 (SSD-836, T-1), typed by hand.
+// Several entries of project.json name one schema file, in the built app with a fake Tauri. Texts: as approved by the
+// owner, typed by hand.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
 import {
@@ -190,6 +189,16 @@ function rowButton(page: Page, name: string): Locator {
   return item(page, name).getByRole('button').first();
 }
 
+async function expectCommonRow(
+  page: Page,
+  { row, count }: { row: Locator; count: string },
+): Promise<void> {
+  await expect(row).toBeEnabled();
+  await expect(row).toContainText('Shop');
+  await expect(row).toContainText(count);
+  await expect(byTestId(page, 'project-error')).toHaveCount(0);
+}
+
 for (const language of LANGUAGES) {
   test(`S-1, S-9 ${language}: a common row, the schemas that stay open with what is theirs, the bar`, async ({
     page,
@@ -197,10 +206,7 @@ for (const language of LANGUAGES) {
     const files = await start(page, { language });
     const row = byTestId(page, 'project-row');
 
-    await expect(row).toBeEnabled();
-    await expect(row).toContainText('Shop');
-    await expect(row).toContainText(texts[language].count);
-    await expect(byTestId(page, 'project-error')).toHaveCount(0);
+    await expectCommonRow(page, { row, count: texts[language].count });
     await row.click();
     await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Node sch_z' })).toBeVisible();
     await expect(bars(page)).toHaveText([
@@ -219,6 +225,14 @@ for (const language of LANGUAGES) {
   });
 }
 
+async function expectSavedAfterMove(page: Page): Promise<void> {
+  await byTestId(page, 'canvas-node').filter({ hasText: 'Node sch_y' }).click();
+  await page.keyboard.press('ArrowRight');
+  await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'dirty');
+  await byTestId(page, 'btn-save').click();
+  await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
+}
+
 test('S-21, S-11: only the close button takes the bar away; after a save the next opening has none', async ({
   page,
 }) => {
@@ -228,11 +242,7 @@ test('S-21, S-11: only the close button takes the bar away; after a save the nex
   await rowButton(page, 'Payment').click();
   await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Node sch_y' })).toBeVisible();
   await expect(bars(page)).toHaveText([text]);
-  await byTestId(page, 'canvas-node').filter({ hasText: 'Node sch_y' }).click();
-  await page.keyboard.press('ArrowRight');
-  await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'dirty');
-  await byTestId(page, 'btn-save').click();
-  await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
+  await expectSavedAfterMove(page);
   await expect(bars(page)).toHaveText([text]);
   const manifest = JSON.parse((await folder(page))[MANIFEST]!) as { schemas: { id: string }[] };
 
@@ -272,8 +282,11 @@ async function reachable(page: Page, button: Locator): Promise<void> {
 
     text.selectNodeContents(element.parentElement!.querySelector('span')!);
 
+    const isPastStart = box.left >= 0 && box.top >= 0;
+    const isBeforeEnd = box.right <= innerWidth && box.bottom <= innerHeight;
+
     return {
-      whole: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+      whole: isPastStart && isBeforeEnd,
       size: [box.width, box.height],
       onTop: element.contains(
         document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
@@ -298,7 +311,7 @@ async function reachable(page: Page, button: Locator): Promise<void> {
   });
 }
 
-/** Turns the wheel over the bars until the button is inside their area: two bars of long names are higher (SSD-914). */
+/** Two bars of long names are taller than the area, so the wheel is turned until the button is inside it. */
 async function bring(page: Page, button: Locator): Promise<void> {
   const area = byTestId(page, 'warning-bars');
   const areaBox = (await area.boundingBox())!;

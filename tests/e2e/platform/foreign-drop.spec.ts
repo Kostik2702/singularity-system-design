@@ -1,10 +1,6 @@
 /// <reference lib="dom" />
-// SSD-845: the window leaves drag and drop to the page. A palette node lands on the sheet; a foreign file, a link or a
-// text dropped past a field opens nothing and changes nothing. A foreign drop is sent by the protocol command
-// `Input.dispatchDragEvent`: the browser acts on it the way it acts on a real one, while on a `drop` made by a script it
-// opens nothing with or without the guard. Every test also makes the same drop where it has to work: a file and a link
-// open a tab on an empty page, a text is let into a field. Chromium never leaves the page for a dropped address, WebKit
-// does, so for a text the cancelled event is read. The real window is checked by a person (tests/manual/desktop.md, block L).
+// A foreign file, link or text dropped past a field opens nothing and changes nothing. Drops are sent by the protocol
+// command. See docs/code/testing.md, "platform".
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
@@ -25,6 +21,7 @@ import {
   releaseWrites,
   requestClose,
   serveBuilt,
+  centre,
 } from './support';
 
 type Point = { x: number; y: number };
@@ -129,7 +126,6 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-/** The drag events since the last call. */
 function drags(page: Page): Promise<Seen[]> {
   return page.evaluate(() =>
     (window as unknown as { __DRAGS__: { event: DragEvent; effect: string }[] }).__DRAGS__
@@ -143,12 +139,16 @@ function drags(page: Page): Promise<Seen[]> {
 }
 
 /** Sends the steps of one drag: `dragOver` may be repeated, as it is while a real drag stays over the window. */
+interface Drag {
+  cargo: Cargo;
+  steps: readonly ('dragEnter' | 'dragOver' | 'drop' | 'dragCancel')[];
+  modifiers?: number;
+}
+
 async function sendDrag(
   page: Page,
   at: Point,
-  cargo: Cargo,
-  steps: readonly ('dragEnter' | 'dragOver' | 'drop' | 'dragCancel')[],
-  modifiers = 0,
+  { cargo, steps, modifiers = 0 }: Drag,
 ): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
 
@@ -194,15 +194,15 @@ async function tabsOpenedBy(page: Page, act: () => Promise<void>): Promise<numbe
   return opened.length - 1;
 }
 
-/** Carries `cargo` into the page at `at` and lets it go there; the number of tabs opened for it. */
-function throwAt(
-  page: Page,
-  at: Point,
-  cargo: Cargo,
-  { end = 'drop', modifiers = 0 }: { end?: 'drop' | 'dragCancel'; modifiers?: number } = {},
-): Promise<number> {
+interface Throw {
+  cargo: Cargo;
+  end?: 'drop' | 'dragCancel';
+  modifiers?: number;
+}
+
+function throwAt(page: Page, at: Point, { cargo, end = 'drop', modifiers = 0 }: Throw) {
   return tabsOpenedBy(page, () =>
-    sendDrag(page, at, cargo, ['dragEnter', 'dragOver', end], modifiers),
+    sendDrag(page, at, { cargo, steps: ['dragEnter', 'dragOver', end], modifiers }),
   );
 }
 
@@ -211,7 +211,7 @@ async function expectOpensElsewhere(page: Page, cargo: Cargo): Promise<void> {
   const empty = await page.context().newPage();
 
   await empty.goto('about:blank');
-  expect(await throwAt(empty, { x: 100, y: 100 }, cargo), 'specimen: an empty page').toBe(
+  expect(await throwAt(empty, { x: 100, y: 100 }, { cargo }), 'specimen: an empty page').toBe(
     cargo.files?.length ?? 1,
   );
   await empty.close();
@@ -238,27 +238,16 @@ function look(page: Page) {
 }
 
 /** Drops `cargo` at `at`: no tab, the page as it was, every event refused and told "not here". */
-async function expectNothing(
-  page: Page,
-  at: Point,
-  cargo: Cargo,
-  options: { end?: 'drop' | 'dragCancel'; modifiers?: number } = {},
-): Promise<void> {
+async function expectNothing(page: Page, at: Point, dragged: Throw): Promise<void> {
   const before = await look(page);
 
   await drags(page);
-  expect(await throwAt(page, at, cargo, options), 'tabs opened').toBe(0);
+  expect(await throwAt(page, at, dragged), 'tabs opened').toBe(0);
   const seen = await drags(page);
 
   expect(seen[0]).toEqual({ type: 'dragover', refused: true, effect: 'none' });
   expect(seen.filter((drag) => !drag.refused)).toEqual([]);
   expect(await look(page)).toEqual(before);
-}
-
-async function centre(target: Locator): Promise<Point> {
-  const box = (await target.boundingBox())!;
-
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
 function paletteItem(page: Page, type: string) {
@@ -341,7 +330,7 @@ async function expectFieldTakes(page: Page, cargo: Cargo): Promise<void> {
   const specimen = page.locator('#specimen');
 
   await drags(page);
-  await throwAt(page, await centre(specimen), cargo);
+  await throwAt(page, await centre(specimen), { cargo });
   const seen = await drags(page);
 
   expect(seen.map((drag) => drag.type)).toContain('dragover');
@@ -390,7 +379,7 @@ test.describe('S-4 a dropped file opens nothing and changes nothing', () => {
       await openService(page);
       const cargo = name === 'the left panel' ? file('a.txt', 'b.txt') : file('a.txt');
 
-      await expectNothing(page, await find(page), cargo);
+      await expectNothing(page, await find(page), { cargo });
       await expectOpensElsewhere(page, cargo);
     });
   }
@@ -398,15 +387,15 @@ test.describe('S-4 a dropped file opens nothing and changes nothing', () => {
   test('an open dialog and the shade beside it', async ({ page }) => {
     await openService(page);
     await openExport(page);
-    await expectNothing(page, await inDialog(page), file('a.txt'));
-    await expectNothing(page, await besideDialog(page), file('a.txt'));
+    await expectNothing(page, await inDialog(page), { cargo: file('a.txt') });
+    await expectNothing(page, await besideDialog(page), { cargo: file('a.txt') });
     await expect(byTestId(page, 'export-dialog')).toBeVisible();
     await expectOpensElsewhere(page, file('a.txt'));
   });
 
   test('the filter of the contracts', async ({ page }) => {
     await openContracts(page);
-    await expectNothing(page, await centre(filterField(page)), file('a.txt'));
+    await expectNothing(page, await centre(filterField(page)), { cargo: file('a.txt') });
     await expect(byTestId(page, 'contracts-view')).toBeVisible();
     await expectOpensElsewhere(page, file('a.txt'));
   });
@@ -420,12 +409,12 @@ test.describe('S-4 a dropped file opens nothing and changes nothing', () => {
 
     // Alt, Ctrl, Cmd, Shift
     for (const modifiers of [1, 2, 4, 8]) {
-      await expectNothing(page, sheet, file('a.txt'), { modifiers });
+      await expectNothing(page, sheet, { cargo: file('a.txt'), modifiers });
     }
 
     for (const at of [sheet, field]) {
-      await expectNothing(page, at, folder());
-      await expectNothing(page, at, picture());
+      await expectNothing(page, at, { cargo: folder() });
+      await expectNothing(page, at, { cargo: picture() });
     }
 
     await expectOpensElsewhere(page, picture());
@@ -438,8 +427,8 @@ test.describe('S-5 a dropped link opens nothing and is not inserted', () => {
       await openService(page);
       const at = await find(page);
 
-      await expectNothing(page, at, LINK);
-      await expectNothing(page, at, BARE_LINK);
+      await expectNothing(page, at, { cargo: LINK });
+      await expectNothing(page, at, { cargo: BARE_LINK });
       await expect(nameField(page)).toHaveValue('Service');
       await expectOpensElsewhere(page, LINK);
       await expectOpensElsewhere(page, BARE_LINK);
@@ -448,9 +437,9 @@ test.describe('S-5 a dropped link opens nothing and is not inserted', () => {
 
   test('a dialog, the filter of the contracts', async ({ page }) => {
     await openContracts(page);
-    await expectNothing(page, await centre(filterField(page)), LINK);
+    await expectNothing(page, await centre(filterField(page)), { cargo: LINK });
     await openExport(page);
-    await expectNothing(page, await inDialog(page), LINK);
+    await expectNothing(page, await inDialog(page), { cargo: LINK });
     await expectOpensElsewhere(page, LINK);
   });
 
@@ -493,7 +482,7 @@ test.describe('S-6 a text dropped into an editable field is inserted', () => {
     await drags(page);
     const url = page.url();
 
-    expect(await throwAt(page, await centre(field), text(data))).toBe(0);
+    expect(await throwAt(page, await centre(field), { cargo: text(data) })).toBe(0);
     const seen = await drags(page);
 
     expect(seen.at(-1)).toMatchObject({ type: 'drop' });
@@ -533,8 +522,8 @@ test.describe('S-7 a text past an editable field is refused', () => {
   for (const name of ['the sheet', 'the left panel']) {
     test(name, async ({ page }) => {
       await openService(page);
-      await expectNothing(page, await PLACES[name]!(page), text(ADDRESS));
-      await expectNothing(page, await PLACES[name]!(page), text(WORDS));
+      await expectNothing(page, await PLACES[name]!(page), { cargo: text(ADDRESS) });
+      await expectNothing(page, await PLACES[name]!(page), { cargo: text(WORDS) });
       await expectFieldTakes(page, text(ADDRESS));
     });
   }
@@ -542,7 +531,7 @@ test.describe('S-7 a text past an editable field is refused', () => {
   test('an empty place of a dialog', async ({ page }) => {
     await openService(page);
     await openExport(page);
-    await expectNothing(page, await inDialog(page), text(ADDRESS));
+    await expectNothing(page, await inDialog(page), { cargo: text(ADDRESS) });
     await expectFieldTakes(page, text(ADDRESS));
   });
 });
@@ -554,7 +543,7 @@ test.describe('S-9 a node let go past the sheet is not added', () => {
   async function expectSheetTakes(page: Page): Promise<void> {
     const before = await nodes(page).count();
 
-    expect(await throwAt(page, await PLACES['the sheet']!(page), NODE)).toBe(0);
+    expect(await throwAt(page, await PLACES['the sheet']!(page), { cargo: NODE })).toBe(0);
     await expect(nodes(page)).toHaveCount(before + 1);
   }
 
@@ -577,9 +566,9 @@ test.describe('S-9 a node let go past the sheet is not added', () => {
   test('an open dialog, and the sheet under its shade', async ({ page }) => {
     await openService(page);
     await openExport(page);
-    await expectNothing(page, await inDialog(page), NODE);
-    await expectNothing(page, await besideDialog(page), NODE);
-    await expectNothing(page, await PLACES['the sheet']!(page), NODE);
+    await expectNothing(page, await inDialog(page), { cargo: NODE });
+    await expectNothing(page, await besideDialog(page), { cargo: NODE });
+    await expectNothing(page, await PLACES['the sheet']!(page), { cargo: NODE });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expectSheetTakes(page);
@@ -593,7 +582,7 @@ test.describe('S-9 a node let go past the sheet is not added', () => {
       await expectNothing(
         page,
         { x: box.x + box.width * share, y: box.y + box.height * 0.7 },
-        NODE,
+        { cargo: NODE },
       );
     }
 
@@ -611,8 +600,8 @@ test.describe('S-9 a node let go past the sheet is not added', () => {
     await expectState(page, 'saving');
     await byTestId(page, 'btn-back').click();
     await expect(page.locator('[inert]').filter({ has: canvasOf(page) })).toHaveCount(1);
-    await expectNothing(page, at, NODE);
-    await expectNothing(page, at, file('a.txt'));
+    await expectNothing(page, at, { cargo: NODE });
+    await expectNothing(page, at, { cargo: file('a.txt') });
     await releaseWrites(page);
     await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
     await expect(nodes(page)).toHaveCount(1);
@@ -624,7 +613,7 @@ test.describe('S-9 a node let go past the sheet is not added', () => {
 test.describe('S-10 a drag that was broken off leaves nothing behind', () => {
   const ways: Record<string, (page: Page, over: Point) => Promise<void>> = {
     'a file is carried out of the window': (page, over) =>
-      expectNothing(page, over, file('a.txt'), { end: 'dragCancel' }),
+      expectNothing(page, over, { cargo: file('a.txt'), end: 'dragCancel' }),
     'a palette node, Escape': async (page, over) => {
       await lift(page, 'service', over);
       expect((await drags(page)).at(-1)!.effect, 'it was over the sheet').toBe('copy');
@@ -661,11 +650,11 @@ test('S-11 a palette node together with a file: one node on the sheet, nothing o
   await setAutosave(page, { isOn: false });
   const both: Cargo = { ...file('a.txt'), items: [NODE_ITEM], dragOperationsMask: 1 };
 
-  await expectNothing(page, await PLACES['the left panel']!(page), both);
+  await expectNothing(page, await PLACES['the left panel']!(page), { cargo: both });
   await expect(nodes(page)).toHaveCount(0);
   const url = page.url();
 
-  expect(await throwAt(page, await PLACES['the sheet']!(page), both)).toBe(0);
+  expect(await throwAt(page, await PLACES['the sheet']!(page), { cargo: both })).toBe(0);
   await expect(nodes(page)).toHaveCount(1);
   await expect(nodes(page).first()).toContainText('Queue');
   expect(page.url()).toBe(url);
@@ -684,7 +673,7 @@ test('S-11 a palette node with keys held lands once each time', async ({ page })
       y: canvasBox.y + 150 + 200 * Math.floor(i / 2),
     };
 
-    await throwAt(page, at, NODE, { modifiers });
+    await throwAt(page, at, { cargo: NODE, modifiers });
     await expect(nodes(page)).toHaveCount(i + 1);
   }
 });
@@ -731,9 +720,9 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
   const MIDDLE = { x: 700, y: 600 };
 
   async function expectGuarded(page: Page, at = MIDDLE): Promise<void> {
-    await expectNothing(page, at, file('a.txt'));
-    await expectNothing(page, at, LINK);
-    await expectNothing(page, at, text(ADDRESS));
+    await expectNothing(page, at, { cargo: file('a.txt') });
+    await expectNothing(page, at, { cargo: LINK });
+    await expectNothing(page, at, { cargo: text(ADDRESS) });
     await expectOpensElsewhere(page, file('a.txt'));
   }
 
@@ -746,7 +735,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
   test('a browser, development: the gallery', async ({ page }) => {
     await page.goto('/?gallery');
     await expect(page.getByRole('button').first()).toBeVisible();
-    await expectNothing(page, { x: 3, y: 3 }, file('a.txt'));
+    await expectNothing(page, { x: 3, y: 3 }, { cargo: file('a.txt') });
   });
 
   test('a browser, the built page: the list of projects', async ({ page }) => {
@@ -803,8 +792,8 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
     const question = byTestId(page, 'close-guard-dialog');
 
     await expect(question).toBeVisible();
-    await expectNothing(page, await inDialog(page), file('a.txt'));
-    await expectNothing(page, await besideDialog(page), file('a.txt'));
+    await expectNothing(page, await inDialog(page), { cargo: file('a.txt') });
+    await expectNothing(page, await besideDialog(page), { cargo: file('a.txt') });
     await expect(question).toBeVisible();
     await byTestId(page, 'close-guard-cancel').click();
     await expect(question).toHaveCount(0);
@@ -835,7 +824,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
     // The browser drops a drag while the style sheet still holds rendering back, so it is sent until the page sees it.
     await expect
       .poll(async () => {
-        await sendDrag(page, MIDDLE, cargo, ['dragEnter', 'dragOver']);
+        await sendDrag(page, MIDDLE, { cargo, steps: ['dragEnter', 'dragOver'] });
         early.push(...(await drags(page)));
 
         return early.length;
@@ -849,7 +838,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
     start();
     await expect(byTestId(page, 'create-project')).toBeVisible();
     const opened = await tabsOpenedBy(page, () =>
-      sendDrag(page, MIDDLE, cargo, ['dragOver', 'drop']),
+      sendDrag(page, MIDDLE, { cargo, steps: ['dragOver', 'drop'] }),
     );
 
     expect(opened).toBe(0);

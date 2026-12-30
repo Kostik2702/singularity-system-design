@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { COMPONENTS, THEMES, itemsOf, openGallery } from './support';
 
-// П1 / К1: каждый из 12 компонентов найден в галерее по data-gallery-item в обеих темах.
 for (const theme of THEMES) {
   test.describe(`галерея, тема ${theme}`, () => {
     test.beforeEach(async ({ page }) => {

@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { PERSIST_URL, chooseLanguage, closeSettings, gotoProjects, openSettings } from './support';
 
-// UX-12, критерий 3 / C-06: <html lang> следует языку интерфейса (ожидания - из спецификации: ru, uk, en).
 test.describe('html[lang] следует языку интерфейса', () => {
   test('смена языка в настройках меняет lang: en -> ru -> uk -> en', async ({ page }) => {
     await gotoProjects(page);

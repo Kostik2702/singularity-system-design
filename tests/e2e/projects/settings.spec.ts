@@ -26,9 +26,8 @@ import {
   type Language,
 } from './support';
 
-/** Видны надписи языка `pageLanguage` на экране проектов и нет заглавия экрана на двух других. */
 async function expectProjectsIn(page: Page, pageLanguage: Language): Promise<void> {
-  // Под открытым модальным окном содержимое страницы скрыто от дерева доступности, поэтому не getByRole.
+  // A modal window hides the page from the accessibility tree, so getByRole would not find it.
   await expect(page.locator('h1')).toHaveText(TEXT[pageLanguage].projectsTitle);
   await expect(byTestId(page, 'create-project')).toContainText(TEXT[pageLanguage].newProject);
 
@@ -87,7 +86,6 @@ test.describe('окно настроек', () => {
     const folder = byTestId(page, 'settings-projects-folder');
 
     await expect(folder).toHaveText(/\S/);
-    // тот же путь показан и на экране проектов
     const shown = (await folder.textContent())!.trim();
 
     await closeSettings(page);
@@ -130,7 +128,7 @@ test.describe('язык: применяется сразу и сохраняет
       page,
     }) => {
       await gotoProjects(page);
-      // сначала уходим на другой язык, чтобы выбор «en» тоже был сменой, а не значением по умолчанию
+      // another language first, so that choosing "en" is a change too and not the default
       const start: Language = language === 'ru' ? 'uk' : 'ru';
 
       await openSettings(page);
@@ -138,7 +136,6 @@ test.describe('язык: применяется сразу и сохраняет
       await expectProjectsIn(page, start);
 
       await chooseLanguage(page, language);
-      // применилось сразу: окно всё ещё открыто и само переведено
       await expect(settingsDialog(page)).toBeVisible();
       await expect(page.getByRole('dialog', { name: TEXT[language].settings })).toBeVisible();
       await expect(settingsDialog(page)).toContainText(TEXT[language].language);
@@ -173,7 +170,7 @@ test.describe('язык: применяется сразу и сохраняет
     await expect(page.getByRole('button', { name: TEXT.ru.newDiagram })).toBeVisible();
     await expect(page.getByText(TEXT.ru.diagrams, { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: TEXT.en.back })).toHaveCount(0);
-    // имена типов узлов остаются английскими, введённые имена не тронуты
+    // type names of nodes stay English, typed names are untouched
     await expect(page.getByTestId('palette-item').filter({ hasText: 'Service' })).toHaveCount(1);
     await expect(nodeByName(page, 'Gateway-A')).toHaveCount(1);
     await expect(nodeByName(page, 'Billing-B')).toHaveCount(1);
@@ -188,7 +185,7 @@ test.describe('язык: применяется сразу и сохраняет
     await closeSettings(page);
     await expectProjectsIn(page, 'uk');
     await page.reload();
-    await expectProjectsIn(page, 'uk'); // контроль: в этом контексте язык действительно сохранён
+    await expectProjectsIn(page, 'uk'); // control: in this context the language really was saved
 
     const other = await browser.newContext();
 
@@ -215,7 +212,7 @@ test.describe('тема: применяется сразу и сохраняет
       page,
     }) => {
       await gotoProjects(page);
-      // начальная точка противоположна выбираемой: проверяем именно смену
+      // the start is the opposite theme, so that a change is what is checked
       const other = theme === 'dark' ? 'light' : 'dark';
 
       await openSettings(page);
@@ -225,7 +222,7 @@ test.describe('тема: применяется сразу и сохраняет
 
       await chooseTheme(page, 'en', theme);
       await expectTheme(page, theme);
-      await expect(settingsDialog(page)).toBeVisible(); // окно ещё открыто: применилось сразу
+      await expect(settingsDialog(page)).toBeVisible();
       await expect.poll(() => appBackground(page)).not.toBe(otherBackground);
       const background = await appBackground(page);
 
@@ -282,7 +279,7 @@ test.describe('тема: применяется сразу и сохраняет
     await expectProjectsIn(page, 'ru');
     await expectTheme(page, 'light');
     await openSettings(page, 'ru');
-    // смена одного не откатывает другое
+    // changing one must not roll back the other
     await chooseTheme(page, 'ru', 'dark');
     await page.reload();
     await expectProjectsIn(page, 'ru');

@@ -2,11 +2,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator } from '@playwright/test';
 import { THEMES, item, openGallery, tabTo } from './support';
 
-// SSD-496: прокручиваемая область кода достижима с клавиатуры (WCAG 2.1.1), имеет роль и имя, axe чист.
 const LABEL = 'CodeBlock / длинный / ограничение высоты';
 const ACCESSIBLE_NAME = 'Response body';
 
-/** Плавная прокрутка анимирована: ждём, пока scrollTop перестанет меняться (два чтения подряд равны). */
+/** Smooth scrolling is animated: two equal reads in a row mean it has stopped. */
 async function settledScrollTop(pre: Locator): Promise<number> {
   let previous = -1;
 
@@ -24,6 +23,14 @@ async function settledScrollTop(pre: Locator): Promise<number> {
   return pre.evaluate((element) => element.scrollTop);
 }
 
+async function expectNamedRegion(block: Locator): Promise<void> {
+  const pre = block.locator('pre');
+
+  await expect(pre).toHaveAttribute('role', 'region');
+  await expect(block.getByRole('region', { name: ACCESSIBLE_NAME })).toHaveCount(1);
+  expect(await pre.evaluate((element) => element.tabIndex)).toBe(0);
+}
+
 for (const theme of THEMES) {
   test.describe(`CodeBlock, прокрутка с клавиатуры, тема ${theme}`, () => {
     test.beforeEach(async ({ page }) => {
@@ -36,16 +43,14 @@ for (const theme of THEMES) {
     }) => {
       const block = item(page, LABEL);
       const pre = block.locator('pre');
-      // Контроль: содержимое действительно длиннее окна, иначе прокрутка ничего не доказывает.
+      // Without overflow the scrolling below would prove nothing.
       const geo = await pre.evaluate((element) => ({
         scrollHeight: element.scrollHeight,
         clientHeight: element.clientHeight,
       }));
 
       expect(geo.scrollHeight).toBeGreaterThan(geo.clientHeight);
-      await expect(pre).toHaveAttribute('role', 'region');
-      await expect(block.getByRole('region', { name: ACCESSIBLE_NAME })).toHaveCount(1);
-      expect(await pre.evaluate((element) => element.tabIndex)).toBe(0);
+      await expectNamedRegion(block);
 
       await tabTo(page, pre, { from: block.getByRole('button', { name: 'Copy' }) });
       await expect(pre).toBeFocused();
@@ -93,7 +98,7 @@ for (const theme of THEMES) {
       expect(
         bad.map((violation) => `${violation.id}:${violation.nodes.map((node) => node.target)}`),
       ).toEqual([]);
-      // Контроль: правило действительно отработало на этой области (оно в passes, а не пропущено).
+      // A rule that was skipped would be clean too, so it must be among the passed ones.
       expect(result.passes.some((pass) => pass.id === 'scrollable-region-focusable')).toBe(true);
     });
   });

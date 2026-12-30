@@ -1,31 +1,11 @@
-// SSD-777 (tester, T-full), S-20 / AC-19: the schema files of A and B were swapped outside the application, the user
-// opens A, reads that another diagram lies in the file (SSD-790) and deletes A anyway. A leaves the list, B stays, no
-// error of the deletion is shown, a warning says that the file was kept, and the content of B under the name of A is
-// whole on the disk. The control: the same clicks on a project
-// whose files are in place do remove the file. Expectations come from the ticket and the texts of the interface.
+// Schema files of A and B were swapped outside; deleting A must keep the file that holds B. The control: with files in
+// place the same clicks remove it.
 import { expect, test, type Page } from '@playwright/test';
 import { say } from '@tests/storage/foreign-file/texts';
-import { rows, byTestId } from './support';
+import { rows, byTestId, schemaText } from './support';
 
 const SNAPSHOT_KEY = 'ssd.web-storage.v1';
 const DIR = '/projects/shop';
-
-/** The two schemas have different names of nodes, so that the text of one is not taken for the text of the other. */
-function schemaText(id: string, name: string): string {
-  return JSON.stringify(
-    {
-      formatVersion: 1,
-      id,
-      kind: 'architecture',
-      name,
-      nodes: [{ id: 'n_1', type: 'service', name: `Узел ${name}` }],
-      edges: [],
-      layout: { nodes: { n_1: { x: 120, y: 120 } }, edges: {} },
-    },
-    null,
-    2,
-  );
-}
 
 const TEXT_A = schemaText('sch_a', 'Заказы');
 const TEXT_B = schemaText('sch_b', 'Оплата');
@@ -68,15 +48,14 @@ async function seed(page: Page, files: Record<string, string>): Promise<void> {
         nodes.push({ path, kind: 'file', data: btoa(bin) });
       }
 
-      const all_ = [...[...dirs].map((path) => ({ path, kind: 'dir' })), ...nodes];
+      const entries = [...[...dirs].map((path) => ({ path, kind: 'dir' })), ...nodes];
 
-      sessionStorage.setItem(key as string, JSON.stringify({ version: 1, nodes: all_ }));
+      sessionStorage.setItem(key as string, JSON.stringify({ version: 1, nodes: entries }));
     },
     [SNAPSHOT_KEY, files] as const,
   );
 }
 
-/** The files of `schemas/` on the web disk: name -> text. */
 function onDisk(page: Page): Promise<Record<string, string>> {
   return page.evaluate(
     ([key, prefix]) => {

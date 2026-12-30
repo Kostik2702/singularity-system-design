@@ -13,7 +13,7 @@ import {
 
 export { blank, connect, nodeByName, nodes, edges, place, byTestId };
 
-/** Адрес веб-сборки, где хранилище (и настройки) переживает `page.reload()`. */
+/** Here storage and settings survive `page.reload()`. */
 export const PERSIST_URL = '/?storage=session';
 
 export type Language = 'en' | 'ru' | 'uk';
@@ -21,7 +21,7 @@ export const LANGUAGES: Language[] = ['en', 'ru', 'uk'];
 export type Theme = 'dark' | 'light';
 export const THEMES: Theme[] = ['dark', 'light'];
 
-/** Надписи, написаны руками по спецификации и файлам переводов; каждая отличает язык от двух остальных. */
+/** Written by hand from the spec and the translation files; each text tells a language from the other two. */
 export const TEXT: Record<
   Language,
   {
@@ -125,11 +125,7 @@ export async function gotoProjects(page: Page, url = PERSIST_URL): Promise<void>
   await expect(byTestId(page, 'create-project')).toBeVisible();
 }
 
-/**
- * Создаёт проект через окно «New project» (Enter в поле). Новый проект открывается сам (A-12, SSD-348):
- * хелпер ждёт редактор этого проекта без схем, экрана проектов уже нет. Сценарий, которому нужен список,
- * возвращается к нему явно — `backToProjects`.
- */
+/** A new project opens by itself, so this ends in its empty editor; go back with `backToProjects` to get the list. */
 export async function createProject(page: Page, name: string): Promise<void> {
   await byTestId(page, 'create-project').click();
   await page.getByRole('dialog').locator('input').fill(name);
@@ -138,19 +134,19 @@ export async function createProject(page: Page, name: string): Promise<void> {
   await expect(byTestId(page, 'create-project')).toHaveCount(0);
 }
 
-/** Открывает проект строкой списка; если в нём нет схем — создаёт первую. Ждёт лист. */
 export async function openProject(page: Page, rowLocator: Locator): Promise<void> {
   await rowLocator.click();
   await openSheet(page);
 }
 
-/** В уже открытом проекте: ждёт лист; если схем нет — создаёт первую. */
 export async function openSheet(page: Page): Promise<void> {
   await expect(
     byTestId(page, 'title-block').or(byTestId(page, 'create-first-schema')),
   ).toBeVisible();
 
-  if (await byTestId(page, 'create-first-schema').isVisible()) {
+  const isFirstOffered = await byTestId(page, 'create-first-schema').isVisible();
+
+  if (isFirstOffered) {
     await byTestId(page, 'create-first-schema').click();
   }
 
@@ -161,7 +157,6 @@ export async function openSheet(page: Page): Promise<void> {
   await expect(active).toHaveCount(1);
 }
 
-/** Два узла с именами и связь между ними; ждёт, пока связь появится на листе. */
 export async function drawPair(page: Page, left: string, right: string): Promise<void> {
   const nodeA = await place(page, { type: 'client', name: left, x: 120, y: 140 });
   const noteBox = await place(page, { type: 'service', name: right, x: 480, y: 140 });
@@ -171,7 +166,7 @@ export async function drawPair(page: Page, left: string, right: string): Promise
 }
 
 export async function backToProjects(page: Page, language: Language = 'en'): Promise<void> {
-  // UX-07: в пустом проекте имя «К проектам» у двух кнопок (шапка и пустое состояние) — берём кнопку шапки.
+  // An empty project has two "Back to projects" buttons; the header one is taken.
   await page.getByRole('banner').getByRole('button', { name: TEXT[language].back }).click();
   await expect(byTestId(page, 'create-project')).toBeVisible();
 }
@@ -186,7 +181,7 @@ export async function closeSettings(page: Page): Promise<void> {
   await expect(settingsDialog(page)).toBeHidden();
 }
 
-/** Выбирает язык в выпадающем списке окна настроек (названия языков не переводятся). */
+/** Names of languages are not translated. */
 export async function chooseLanguage(page: Page, language: Language): Promise<void> {
   await languageBox(page).click();
   await page.getByRole('option', { name: TEXT[language].languageName, exact: true }).click();
@@ -207,16 +202,13 @@ export async function chooseTheme(
   await themeGroup(page).getByRole('radio', { name: label, exact: true }).click();
 }
 
-/** Признак темы на документе. */
 export function themeAttribute(page: Page): Promise<string | null> {
   return page.evaluate(() => document.documentElement.getAttribute('data-theme'));
 }
 
 /**
- * Фактический цвет фона корня экрана: тема видна глазом, а не только атрибутом.
- * Корень экрана не обязан быть прямым потомком #root: в редакторе над ним стоит обёртка
- * `display: contents` без своего фона. Поэтому обход вглубь от #root берёт первый
- * показанный элемент с непрозрачным фоном и не опирается на firstElementChild.
+ * The colour really seen: the first shown element under #root with an opaque background, as the editor wraps it in a
+ * `display: contents` element.
  */
 export function appBackground(page: Page): Promise<string> {
   return page.evaluate(() => {
@@ -272,4 +264,20 @@ export function describeViolations(
         `${violation.impact} ${violation.id}: ${violation.nodes.map((node) => JSON.stringify(node.target)).join(' ; ')}`,
     )
     .join('\n');
+}
+
+export function schemaText(id: string, name: string): string {
+  return JSON.stringify(
+    {
+      formatVersion: 1,
+      id,
+      kind: 'architecture',
+      name,
+      nodes: [{ id: 'n_1', type: 'service', name: `Узел ${name}` }],
+      edges: [],
+      layout: { nodes: { n_1: { x: 120, y: 120 } }, edges: {} },
+    },
+    null,
+    2,
+  );
 }
